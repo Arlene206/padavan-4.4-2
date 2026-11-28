@@ -1770,9 +1770,11 @@ for signature in ("mdev_sd_main(int argc, char **argv)",
     require(handler.count("queue_storage_hotplug_notification(device_name,") == 2 and
             "notify_rc(" not in handler,
             "both add/remove transitions must use checked notification in " + signature)
-    removal = handler.split("if (!get_hotplug_action(action))", 1)[1].split(
-        "goto out_unlock;", 1
-    )[0]
+    action_gate = handler.index("if (hotplug_action < 0)")
+    remove_branch = handler.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE)")
+    require(action_gate < remove_branch,
+            "invalid hotplug actions must be rejected before storage removal: " + signature)
+    removal = handler[remove_branch:handler.index("goto out_unlock;", remove_branch)]
     require("report_device_swapoff(device_name)" in removal and
             removal.index("report_device_swapoff(device_name)") <
             removal.index('queue_storage_hotplug_notification(device_name, "on_unplug_mass_storage")'),
