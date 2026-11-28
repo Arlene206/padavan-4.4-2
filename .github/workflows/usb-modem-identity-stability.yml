@@ -1256,6 +1256,10 @@ jobs:
           assert "uqmi_wms_address_is_7bit_ascii(_send.smsc)" in wms_source
           assert "uqmi_wms_address_is_7bit_ascii(_send.target)" in wms_source
           assert "SMS addresses must be 7-bit ASCII" in wms_source
+          # Decoded SMS content must never be emitted to stderr/system logs.
+          assert 'fprintf(stderr, "Raw text:")' not in wms_source
+          assert 'fprintf(stderr, " %02x", c)' not in wms_source
+          assert 'fprintf(stderr, "\\n")' not in wms_source
           assert "uqmi_wms_address_has_payload_after_prefix(_send.smsc)" in wms_source
           assert "uqmi_wms_address_has_payload_after_prefix(_send.target)" in wms_source
           assert "Invalid SMS address" in wms_source

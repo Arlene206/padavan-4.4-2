@@ -67,7 +67,6 @@ pdu_decode_7bit_char(char *dest, int len, unsigned char c, bool *escape)
 	int cur_len = 0;
 	uint16_t outc;
 
-	fprintf(stderr, " %02x", c);
 	dest += len;
 	if (*escape) {
 		switch(c) {
@@ -139,7 +138,6 @@ pdu_decode_7bit_str(char *dest, const unsigned char *data, int data_len, int bit
 	int len = 0;
 	int i;
 
-	fprintf(stderr, "Raw text:");
 	for (i = 0; i < data_len; i++) {
 		int pos = (i + bit_offset) % 7;
 
@@ -157,7 +155,6 @@ pdu_decode_7bit_str(char *dest, const unsigned char *data, int data_len, int bit
 		}
 	}
 	dest[len] = 0;
-	fprintf(stderr, "\n");
 	return len;
 }
 
