@@ -106,7 +106,11 @@ samba_share_section_header_matches(const char *line, const char *header)
 		if (left != right)
 			return 0;
 	}
-	return line[i] == '\0' || line[i] == '\n' || line[i] == '\r';
+	if (line[i] == '\0' || line[i] == '\n')
+		return 1;
+	/* A carriage return is only a line ending when no data follows it. */
+	return line[i] == '\r' &&
+	       (line[i + 1] == '\0' || line[i + 1] == '\n');
 }
 
 

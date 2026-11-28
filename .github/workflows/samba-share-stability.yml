@@ -264,6 +264,16 @@ jobs:
           assert "ferror(tp)" in check
           assert "fclose(tp)" in check
 
+          # Scan physical lines, not fgets() fragments; ignore overlong lines
+          # and reject embedded NUL instead of treating it as an early terminator.
+          check_compact = "".join(check.split())
+          assert "while((ch=fgetc(tp))!=EOF)" in check_compact
+          assert "line_too_long" in check
+          assert "memchr(buf,'\\0',line_length)==NULL" in check_compact
+          assert "fgets(buf,sizeof(buf),tp)" not in check_compact
+          assert "if(ch=='\\n')" in check_compact
+          assert "line[i]=='\\r'&&(line[i+1]=='\\0'||line[i+1]=='\\n')" in "".join(share_policy.split())
+
           wins_reader = function_body(services, "samba_ex_read_boolean_status(const char *name, int missing_value, int *enabled)")
           assert "nvram_get_checked(name, &value)" in wins_reader
           assert "rc_wan_nvram_read_int_status(api_result, saved_errno" in wins_reader

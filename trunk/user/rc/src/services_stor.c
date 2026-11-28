@@ -895,6 +895,8 @@ check_existed_share(const char *string, const char *config_path)
 	FILE *tp;
 	char buf[4096], target[258];
 	int target_len, found = 0, result = 0;
+	int ch, line_too_long = 0;
+	size_t line_length = 0;
 
 	if (!string || !*string || !config_path || !*config_path)
 		return -1;
@@ -907,11 +909,42 @@ check_existed_share(const char *string, const char *config_path)
 	if (!tp)
 		return -1;
 
-	while (fgets(buf, sizeof(buf), tp) != NULL) {
-		if (samba_share_section_header_matches(buf, target)) {
-			found = 1;
-			break;
+	/*
+	 * Read complete physical lines. fgets() chunks an overlong line into
+	 * multiple buffers; treating a continuation chunk as a new line could
+	 * mistake embedded "[share]" text for an existing Samba section.
+	 * Also reject embedded NUL bytes rather than silently matching a prefix.
+	 */
+	while ((ch = fgetc(tp)) != EOF) {
+		if (ch == '\n') {
+			if (!line_too_long) {
+				buf[line_length] = '\0';
+				if (memchr(buf, '\0', line_length) == NULL &&
+				    samba_share_section_header_matches(buf, target)) {
+					found = 1;
+					break;
+				}
+			}
+			line_length = 0;
+			line_too_long = 0;
+			continue;
 		}
+
+		if (line_too_long)
+			continue;
+		if (line_length >= sizeof(buf) - 1) {
+			line_too_long = 1;
+			continue;
+		}
+		buf[line_length++] = (char)ch;
+	}
+
+	/* A final, newline-free line is complete at EOF and may still be a header. */
+	if (!found && !line_too_long && line_length > 0 && !ferror(tp)) {
+		buf[line_length] = '\0';
+		if (memchr(buf, '\0', line_length) == NULL &&
+		    samba_share_section_header_matches(buf, target))
+			found = 1;
 	}
 	if (ferror(tp))
 		result = -1;

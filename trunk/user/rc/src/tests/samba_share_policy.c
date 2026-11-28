@@ -28,6 +28,9 @@ int main(void)
 	assert(samba_share_name_is_safe("USB Disk"));
 	assert(samba_share_section_header_matches("[Media]\n", "[media]"));
 	assert(samba_share_section_header_matches("[media]\r\n", "[MEDIA]"));
+	assert(samba_share_section_header_matches("[media]\r", "[media]"));
+	assert(!samba_share_section_header_matches("[media]\rignored\n", "[media]"));
+	assert(!samba_share_section_header_matches("[media]\r[global]\n", "[media]"));
 	assert(!samba_share_section_header_matches("[Media2]\n", "[media]"));
 	assert(!samba_share_section_header_matches("[m]", "[media]"));
 	assert(!samba_share_section_header_matches("[Media] extra\n", "[media]"));
