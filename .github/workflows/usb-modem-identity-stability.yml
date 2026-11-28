@@ -360,8 +360,10 @@ jobs:
           assert "return notification_status == 0 ? 0 : 1;" in printer
 
           net = body(hotplug, "int mdev_net_main(")
-          net_remove_start = net.index("if(!get_hotplug_action(action)){")
+          net_action_gate = net.index("if (hotplug_action < 0)")
+          net_remove_start = net.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE) {")
           net_remove_end = net.index("goto out_unlock;", net_remove_start)
+          assert net_action_gate < net_remove_start
           net_remove = net[net_remove_start:net_remove_end]
           assert "interface_down_status = ifconfig(device_name, 0, \"0.0.0.0\", NULL);" in net_remove
           assert "interface_flags = get_interface_flags(device_name);" in net_remove
@@ -407,8 +409,10 @@ jobs:
           assert "test_hotplug_notification_queue_failure_reaches_handler_result" in retry_test
 
           tty = body(hotplug, "int mdev_tty_main(")
-          tty_remove_start = tty.index("if(!get_hotplug_action(action)){")
+          tty_action_gate = tty.index("if (hotplug_action < 0)")
+          tty_remove_start = tty.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE) {")
           tty_remove_end = tty.index("goto out_unlock;", tty_remove_start)
+          assert tty_action_gate < tty_remove_start
           tty_remove = tty[tty_remove_start:tty_remove_end]
           assert "notify_usb_hotplug_event(\"on_unplug_usb_modem\", device_name)" in tty_remove
           assert tty_remove.index("modem_wan_unplug_notification_required_for_node(device_name)") < tty_remove.index("modem_node_file_remove(MODEM_NODE_DIR, device_name)")
@@ -502,10 +506,11 @@ jobs:
           assert "unlink_status = unlink(QMI_CLIENT_ID);" in wdm
           assert "unlink_errno = errno;" in wdm
           assert "modem_qmi_handle_file_unlink_status(unlink_status," in wdm
+          wdm_action_gate = wdm.index("if (hotplug_action < 0)")
           marker_unlink = wdm.index("unlink_status = unlink(QMI_CLIENT_ID);")
           marker_status = wdm.index("client_id_status = modem_qmi_handle_file_unlink_status(", marker_unlink)
-          remove_event = wdm.index("if (!get_hotplug_action(action))", marker_status)
-          assert marker_unlink < marker_status < remove_event
+          remove_event = wdm.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE)", marker_status)
+          assert wdm_action_gate < marker_unlink < marker_status < remove_event
           remove_branch_end = wdm.index("goto out_unlock;", remove_event)
           remove_branch = wdm[remove_event:remove_branch_end]
           assert "if (client_id_status != 0)" in remove_branch
@@ -904,7 +909,7 @@ jobs:
           assert reconnect_identity < reconnect_arguments < reconnect_failed < reconnect_break < reconnect_queue
           assert "get_usb_modem_wan(" not in wan_network
 
-          net_unplug_start = net.index("if(!get_hotplug_action(action)){")
+          net_unplug_start = net.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE) {")
           net_unplug_end = net.index("goto out_unlock;", net_unplug_start)
           net_unplug = net[net_unplug_start:net_unplug_end]
           assert "modem_wan_unplug_notification_required_for_node(device_name)" in net_unplug
@@ -914,7 +919,7 @@ jobs:
           assert 'notify_usb_hotplug_event("on_unplug_usb_modem", device_name)' in net_unplug
 
           tty = body(hotplug, "int mdev_tty_main(")
-          tty_unplug_start = tty.index("if(!get_hotplug_action(action)){")
+          tty_unplug_start = tty.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE) {")
           tty_unplug_end = tty.index("goto out_unlock;", tty_unplug_start)
           tty_unplug = tty[tty_unplug_start:tty_unplug_end]
           assert "modem_wan_unplug_notification_required_for_node(device_name)" in tty_unplug
