@@ -1,36 +1,36 @@
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. Parent for the checker newline fix: `f989bde7bae783e11aa9f54e3155121b784da6a1`; fetch live refs before any subsequent write.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. Parent for the shell-comment parser correction: `56a081a8869d2b0aeaa6077bd73c79deb0065992`; fetch live refs before subsequent writes.
 - Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable/read-only.
-- PR #1 remains closed/unmerged. QMI/WMS fixes and NVRAM directory-fsync fix are complete; exact NVRAM profile pass on `146f5c8`.
-- SmartDNS redirect reconciliation: `b13ebe5`; comment-aware checker: `f989bde`; newline-literal fix is this commit.
+- PR #1 remains closed/unmerged. QMI/WMS work and NVRAM profile directory-fsync are complete; NVRAM profile workflow passed on `146f5c8`.
+- SmartDNS redirect reconciliation: `b13ebe5`; checker comment scanner: `f989bde`; newline fix: `56a081a`; shell-comment parser correction is THIS COMMIT.
 
 ## Active task
 
-- SmartDNS restart now reconciles old saved redirect rules before stopping its daemon or overwriting resolver state. Host regressions on `b13ebe5` and `f989bde` all passed, including mode-2 port replacement, mode2→mode1, mode1→mode2, and failed-delete retention.
-- The checker first misread a shell comment apostrophe; `f989bde` added comment skipping but over-escaped the newline search, causing it to skip to EOF. THIS COMMIT corrects both comment scanners to search for real newline characters.
-- Exact AI run #46167387655 passed on `f989bde`; the checker correction requires exact-head DNSMasq and AI validation.
+- SmartDNS restart now reconciles saved old firewall rules before it stops the old daemon or overwrites saved resolver state. All firewall shell regressions passed on `b13ebe5`, `f989bde` and `56a081a`.
+- Checker failures were not source regressions: first an apostrophe in a shell comment; next an over-escaped newline search; then C comment parsing misclassified a valid shell glob `*/*`. This commit restricts comment skipping to actual unquoted shell `#` comments, which is the syntax of the files consumed by this parser.
+- Exact AI check #46167519851 PASS on `56a081a`; the latest parser correction requires fresh DNSMasq/AI validation.
 
 ## Exact-head Actions checkpoint
 
-- Parent `f989bde7bae783e11aa9f54e3155121b784da6a1`:
-  - DNSMasq lifecycle #46167387634: completed / failure. All shell tests PASS; Python checker failed at line 60 because the line-comment scanner searched for literal backslash+n and skipped to EOF.
-  - AI handoff #46167387655: completed / success.
-  - USB storage, Process inventory/lifecycle and XY-C1 on parent `b13ebe5`: USB and both Process workflows PASS; XY-C1 was pending at last check.
-- The newline-scan correction must be checked by exact `head_sha`. Local test commands were NOT run.
+- Parent `56a081a8869d2b0aeaa6077bd73c79deb0065992`:
+  - DNSMasq lifecycle #46167519858: completed / failure. Every shell test passed; source checker stopped at `smartdns_config_publish_deduplicated` because it mistook `*/*` for a C block comment.
+  - AI handoff #46167519851: completed / success.
+  - Parent `b13ebe5`: USB storage and Process inventory/lifecycle PASS; XY-C1 run #46167232588 was still in progress at last check.
+- This correction must be checked by exact `head_sha`; local tests were NOT run.
 
 ## Verification boundary
 
-- L1: SmartDNS stale firewall rule ownership fixed in `b13ebe5`.
-- L2: all shell regressions passed twice (on `b13ebe5` and `f989bde`); Python source checker still needs exact-head PASS after the newline fix.
+- L1: SmartDNS stale redirect ownership defect fixed in `b13ebe5`.
+- L2: all SmartDNS shell regressions passed on the three prior source/checker SHAs; exact-head checker validation is pending for THIS COMMIT.
 - L3: no current-source XY-C1 Build/TRX/artifact PASS claimed.
 - L4: physical router DNS ownership and real client traffic NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Check exact-head DNSMasq lifecycle and AI handoff runs for this newline-scanner fix. Inspect logs and repair any remaining failure atomically.
-2. Check XY-C1 Build/TRX/artifact only on the same production source SHA before making L3 claims; do not transfer status from parent revisions.
-3. After PASS, continue an independent userland stability/security defect. Do not repeat completed QMI/WMS or NVRAM profile-directory fixes.
+1. Check exact-head DNSMasq lifecycle and AI handoff runs for this shell-only comment-parser correction. Inspect any failure logs and fix the cause atomically.
+2. Check XY-C1 Build/TRX/artifact on a SHA containing the final production SmartDNS source before claiming L3; do not transfer unrelated-source results.
+3. After PASS, continue the next independent P1/P2 userland stability/security defect without repeating the completed QMI/WMS or NVRAM profile fixes.
 
 ## Mandatory handoff checkpoint
 
@@ -42,4 +42,4 @@ Before context exhaustion, finish the current bounded source slice, commit atomi
 
 - one atomic main commit per logical task: create all blobs, one complete Git tree and one commit, then update `main` with `force:false` and the expected parent SHA. Preserve existing executable file modes.
 - PASS continues; FAIL is diagnosed and fixed; PENDING permits independent work without waiting.
-- Never fabricate tests, commits, build results, firmware artifacts or physical-device checks. L4 remains explicit without hardware verification.
+- Never fabricate tests, commits, builds, firmware artifacts or physical-device checks. L4 stays NOT VERIFIED without hardware evidence.

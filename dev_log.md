@@ -1,3 +1,12 @@
+## 2026-11-28 — Restrict source comment parsing to shell syntax
+
+- Exact DNSMasq run #46167519858 on `56a081a` again passed the complete SmartDNS shell regression suite, then the Python checker failed while parsing `smartdns_config_publish_deduplicated`.
+- The previous generic scanner treated the valid shell glob pattern `*/*` as the start of a C block comment (`/*`). The function-body parser is used on shell sources, so C/C++ comment skipping was unnecessary and incorrect. It now skips only unquoted shell comments beginning with `#`, while leaving glob tokens untouched.
+- Exact AI handoff #46167519851 PASS on `56a081a`. Exact-head DNSMasq and AI reruns are required for this correction. Local Python/shell execution NOT RUN.
+- Parent main SHA: `56a081a8869d2b0aeaa6077bd73c79deb0065992`; result: THIS COMMIT.
+
+---
+
 ## 2026-11-28 — Fix newline scanning in SmartDNS comment-aware checker
 
 - Exact DNSMasq run #46167387634 on `f989bde` passed every SmartDNS shell regression, including redirect reconciliation, then the Python checker failed at `smartdns_dnsmasq_ensure_stage_separator`.

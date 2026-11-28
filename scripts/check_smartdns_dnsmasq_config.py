@@ -32,16 +32,9 @@ def body(source, name):
         else:
             # Ignore comments before balancing braces/quotes. An apostrophe
             # or brace in a shell/C comment is not part of the function body.
-            if source.startswith("/*", pos):
-                end = source.find("*/", pos + 2)
-                if end < 0:
-                    raise AssertionError("unterminated block comment in " + name)
-                pos = end + 2
-                continue
-            if source.startswith("//", pos):
-                end = source.find("\n", pos)
-                pos = len(source) if end < 0 else end
-                continue
+            # These inputs are shell sources: only an unquoted '#' at the
+            # beginning of a shell word starts a comment. C-style comment
+            # tokens also occur in valid shell glob patterns such as */*.
             if ch == "#" and (pos == 0 or source[pos - 1].isspace()):
                 end = source.find("\n", pos)
                 pos = len(source) if end < 0 else end
