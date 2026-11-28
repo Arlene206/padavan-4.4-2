@@ -11,6 +11,7 @@
 
 static char last_temp[512];
 static int write_mode, write_calls, fsync_mode, fsync_calls;
+static int directory_fsync_mode, directory_fsync_calls;
 
 static int test_mkstemp(char *path)
 {
@@ -40,7 +41,16 @@ static ssize_t test_write(int fd, const void *buffer, size_t length)
 
 static int test_fsync(int fd)
 {
+    struct stat st;
+
     ++fsync_calls;
+    if (fstat(fd, &st) == 0 && S_ISDIR(st.st_mode)) {
+        ++directory_fsync_calls;
+        if (directory_fsync_mode) {
+            errno = EIO;
+            return -1;
+        }
+    }
     if (fsync_mode == 1 && fsync_calls == 1) {
         errno = EINTR;
         return -1;
@@ -86,6 +96,16 @@ static void ops_init(struct nvram_profile_file_ops *ops)
     ops->close_fn = close;
     ops->rename_fn = rename;
     ops->unlink_fn = unlink;
+}
+
+static void reset_faults(void)
+{
+    write_mode = 0;
+    write_calls = 0;
+    fsync_mode = 0;
+    fsync_calls = 0;
+    directory_fsync_mode = 0;
+    directory_fsync_calls = 0;
 }
 
 static void put_file(const char *path, const char *value, mode_t mode)
@@ -162,13 +182,15 @@ int main(void)
     /* The new file is private, complete and atomically replaces the old file. */
     put_file(target, "old-good-profile", 0640);
     ops_init(&ops);
+    reset_faults();
     write_mode = 1;
     write_calls = 0;
     fsync_mode = 1;
     fsync_calls = 0;
     last_temp[0] = '\0';
     assert(save(target, &ops) == 0);
-    assert(write_calls >= 3 && fsync_calls == 2);
+    assert(write_calls >= 3 && fsync_calls == 3);
+    assert(directory_fsync_calls == 1);
     assert(stat(target, &st) == 0 && (st.st_mode & 0777) == 0600);
     expect_published_profile(target);
     expect_temp_removed();
@@ -182,7 +204,24 @@ int main(void)
     last_temp[0] = '\0';
     assert(save(new_target, &ops) == 0);
     assert(stat(new_target, &st) == 0 && (st.st_mode & 0777) == 0600);
+    assert(fsync_calls == 2 && directory_fsync_calls == 1);
     expect_temp_removed();
+
+    /*
+     * Directory fsync failure is reported after rename; the visible profile
+     * is complete, but the caller must not be told that its name is durable.
+     */
+    put_file(target, "last-good", 0640);
+    ops_init(&ops);
+    reset_faults();
+    directory_fsync_mode = 1;
+    last_temp[0] = '\0';
+    errno = 0;
+    assert(save(target, &ops) < 0 && errno == EIO);
+    assert(directory_fsync_calls == 1);
+    expect_published_profile(target);
+    expect_temp_removed();
+    put_file(target, "last-good", 0640);
 
     /* Short write followed by a hard write error keeps the old profile. */
     put_file(target, "last-good", 0640);

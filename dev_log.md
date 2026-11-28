@@ -1,3 +1,13 @@
+## 2026-11-28 — Sync the NVRAM profile directory after atomic rename
+
+- The NVRAM profile publisher fsynced and closed its private staging file, then renamed it over the target and returned success without syncing the containing directory. A completed nvram save could therefore lose the new directory entry after sudden power loss even though the file contents had been synchronized.
+- Added a bounded-EINTR fsync helper and a containing-directory sync after successful rename. Parent-directory sync errors now return failure rather than claiming a durable save; the already-renamed complete file remains visible because no rollback snapshot exists.
+- Extended the GNU89/Werror/ASan/UBSan host regression to assert both file and directory fsyncs, inject a directory-only EIO, and verify that the error is surfaced after atomic publication. Added a push/PR workflow for the NVRAM source subtree.
+- Local execution NOT RUN in this GitHub-API-only session. Exact-head profile durability Actions pending; this is an L2 regression candidate, not a firmware or hardware verification.
+- Parent main SHA: `36dd2270def0044528223a2bf9c63b5b378bc323`; result: THIS COMMIT.
+
+---
+
 ## 2026-11-28 — Restore executable mode on QMI code generator
 
 - Exact XY-C1 firmware runs #46164684483 (`7d67423`) and #46164829528 (`c6d166e`) both compiled uqmi core sources and then failed at `data/gen-code.pl: Permission denied`. This was not a C compile error: the complete-tree update had recreated the edited Perl generator as mode `100644`, while the Makefile invokes it directly as an executable.

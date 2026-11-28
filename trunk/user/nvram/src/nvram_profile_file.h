@@ -2,6 +2,8 @@
 #define NVRAM_PROFILE_FILE_H
 
 #include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,6 +51,89 @@ nvram_profile_file_write_segment(int fd, const void *buffer, size_t length,
         written += (size_t)result;
     }
 
+    return 0;
+}
+
+
+/* Bound transient fsync interruption while preserving real durability errors. */
+static inline int
+nvram_profile_file_sync_fd(int fd,
+                           const struct nvram_profile_file_ops *ops)
+{
+    unsigned int interruptions = 0;
+    int status;
+
+    for (;;) {
+        errno = 0;
+        status = ops->fsync_fn(fd);
+        if (status == 0 || errno != EINTR)
+            return status;
+        if (interruptions >= 8U)
+            return status;
+        ++interruptions;
+    }
+}
+
+/*
+ * Persist the directory entry installed by rename(). File fsync alone does
+ * not make the new profile name durable across sudden power loss.
+ */
+static inline int
+nvram_profile_file_sync_parent(const char *target_path,
+                               const struct nvram_profile_file_ops *ops)
+{
+    char parent_path[PATH_MAX];
+    const char *slash;
+    size_t parent_length;
+    int directory_fd;
+    int status;
+    int saved_errno;
+
+    if (!target_path || !*target_path || !ops || !ops->fsync_fn ||
+        !ops->close_fn) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    slash = strrchr(target_path, '/');
+    if (!slash) {
+        parent_path[0] = '.';
+        parent_path[1] = '\0';
+    } else if (slash == target_path) {
+        parent_path[0] = '/';
+        parent_path[1] = '\0';
+    } else {
+        parent_length = (size_t)(slash - target_path);
+        if (parent_length >= sizeof(parent_path)) {
+            errno = ENAMETOOLONG;
+            return -1;
+        }
+        memcpy(parent_path, target_path, parent_length);
+        parent_path[parent_length] = '\0';
+    }
+
+#if !defined(O_DIRECTORY)
+    errno = ENOTSUP;
+    return -1;
+#else
+    /* Follow a caller-supplied parent symlink just as rename() does. */
+    directory_fd = open(parent_path, O_RDONLY | O_DIRECTORY);
+#endif
+    if (directory_fd < 0)
+        return -1;
+
+    status = nvram_profile_file_sync_fd(directory_fd, ops);
+    saved_errno = status != 0 ? (errno ? errno : EIO) : 0;
+    if (ops->close_fn(directory_fd) != 0 && status == 0) {
+        status = -1;
+        saved_errno = errno ? errno : EIO;
+    }
+    if (status != 0) {
+        errno = saved_errno;
+        return -1;
+    }
+
+    errno = 0;
     return 0;
 }
 
@@ -131,9 +216,7 @@ nvram_profile_write_atomic_with_ops(const char *path,
         nvram_profile_file_write_segment(fd, padding, padding_length, ops) != 0)
         goto fail;
 
-    do {
-        result = ops->fsync_fn(fd);
-    } while (result < 0 && errno == EINTR);
+    result = nvram_profile_file_sync_fd(fd, ops);
     if (result != 0)
         goto fail;
 
@@ -145,6 +228,17 @@ nvram_profile_write_atomic_with_ops(const char *path,
 
     if (ops->rename_fn(temporary, path) != 0)
         goto fail;
+
+    /*
+     * The rename is already visible. If the parent cannot be synchronized,
+     * report uncertain durability instead of claiming a successful save.
+     */
+    if (nvram_profile_file_sync_parent(path, ops) != 0) {
+        saved_errno = errno ? errno : EIO;
+        free(temporary);
+        errno = saved_errno;
+        return -1;
+    }
 
     free(temporary);
     return 0;

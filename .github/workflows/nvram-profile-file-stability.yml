@@ -1,0 +1,32 @@
+name: NVRAM profile file durability regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/nvram-profile-file-stability.yml"
+      - "trunk/user/nvram/src/**"
+  pull_request:
+    paths:
+      - ".github/workflows/nvram-profile-file-stability.yml"
+      - "trunk/user/nvram/src/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nvram-profile-file-stability-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nvram-profile-file:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run profile atomic-publication durability regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/nvram/src \
+            trunk/user/nvram/src/tests/nvram_profile_file.c \
+            -o "$RUNNER_TEMP/nvram-profile-file"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/nvram-profile-file"

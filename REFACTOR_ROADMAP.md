@@ -1,3 +1,9 @@
+## 2026-11-28 — NVRAM profile rename durability
+
+- The profile writer now synchronizes its containing directory after atomic rename, with bounded EINTR handling and an injected directory-fsync failure regression. A dedicated push/PR GNU89 + ASan/UBSan workflow covers the NVRAM source subtree. Exact-head CI pending; no firmware/hardware claim.
+
+---
+
 ## 2026-11-28 — Reject SmartDNS NVRAM directive injection
 
 - Validate base daemon tokens, numeric selectors and static upstream address/group/port before emitting generated directives; regress newline injection in the config generator.
