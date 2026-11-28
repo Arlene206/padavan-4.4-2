@@ -228,6 +228,15 @@ assert adbyby_change.index("nvram set adbyby_add=1") < adbyby_change.index('host
 
 start = body(smartdns, "Start_smartdns")
 stop = body(smartdns, "Stop_smartdns")
+redirect_reconcile = body(smartdns, "smartdns_reconcile_previous_redirect")
+assert '[ "$smartdns_state_saved" = "1" ] || return 0' in redirect_reconcile
+assert 'case "$sdns_redirected:$sdns_redirect" in' in redirect_reconcile
+assert '2:*|1:0|1:2)' in redirect_reconcile
+assert 'Change_iptable stop' in redirect_reconcile
+assert 'smartdns_previous_redirected=0' in redirect_reconcile
+assert 'return "$smartdns_redirect_cleanup_status"' in redirect_reconcile
+assert start.index("smartdns_reconcile_previous_redirect") < start.index("smartdns_stop_process")
+assert start.index("smartdns_stop_process") < start.index("smartdns_dnsmasq_remove_saved_directives")
 enable_preflight = start.index('case "$sdns_enable" in')
 enable_persist = start.index('if nvram set sdns_enable=1; then')
 saved_state_read = start.index('smartdns_previous_redirected="$sdns_redirected"')

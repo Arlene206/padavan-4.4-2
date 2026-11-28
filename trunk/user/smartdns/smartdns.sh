@@ -990,6 +990,29 @@ Change_iptable () {
     return 0
 }
 
+smartdns_reconcile_previous_redirect()
+{
+    # The saved mode/port describe the firewall rules currently installed;
+    # sdns_redirect describes the desired next configuration. Remove the old
+    # rule set before replacing its saved tuple or stopping its daemon.
+    [ "$smartdns_state_saved" = "1" ] || return 0
+    case "$sdns_redirected:$sdns_redirect" in
+        2:*|1:0|1:2) ;;
+        *) return 0 ;;
+    esac
+
+    if Change_iptable stop; then
+        # Change_iptable's start path now knows it must install the desired
+        # mode-2 rules, including a changed port or TCP/IPv6 listener set.
+        smartdns_previous_redirected=0
+        return 0
+    else
+        smartdns_redirect_cleanup_status=$?
+        logger -t "SmartDNS" "Previous DNS redirect rules could not be reconciled; preserving saved resolver state (status=$smartdns_redirect_cleanup_status)"
+        return "$smartdns_redirect_cleanup_status"
+    fi
+}
+
 smartdns_restore_previous_instance()
 {
     [ "${smartdns_previous_running:-0}" = 1 ] || return 0
@@ -1096,21 +1119,31 @@ Start_smartdns () {
     smartdns_process_state
     smartdns_state=$?
     case "$smartdns_state" in
-        0)
-            smartdns_previous_running=1
-            smartdns_stop_process
-            stop_status=$?
-            if [ "$stop_status" -ne 0 ]; then
-                logger -t "SmartDNS" "Existing SmartDNS instance did not stop cleanly (status=$stop_status)"
-                return "$stop_status"
-            fi
-            ;;
+        0) smartdns_previous_running=1 ;;
         1) smartdns_previous_running=0 ;;
         *)
             logger -t "SmartDNS" "Cannot determine SmartDNS process state; startup aborted"
             return 2
             ;;
     esac
+
+    # Reconcile redirects from the saved state before stopping the old daemon
+    # or overwriting its mode/port with the new NVRAM configuration.
+    if smartdns_reconcile_previous_redirect; then
+        :
+    else
+        smartdns_redirect_cleanup_status=$?
+        return "$smartdns_redirect_cleanup_status"
+    fi
+
+    if [ "$smartdns_previous_running" = "1" ]; then
+        smartdns_stop_process
+        stop_status=$?
+        if [ "$stop_status" -ne 0 ]; then
+            logger -t "SmartDNS" "Existing SmartDNS instance did not stop cleanly (status=$stop_status)"
+            return "$stop_status"
+        fi
+    fi
 
     if [ "$smartdns_state_saved" = "1" ]; then
         if smartdns_dnsmasq_remove_saved_directives "$dnsmasq_Conf" "$sdns_redirected" "$sdns_ported" "$smartdns_state_version"; then

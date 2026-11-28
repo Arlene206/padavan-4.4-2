@@ -1,3 +1,13 @@
+## 2026-11-28 — Reconcile saved SmartDNS redirects before restart
+
+- A SmartDNS restart persisted the new redirect mode/port but only added mode-2 firewall rules when the previous mode was not 2. A mode-2 port change (or TCP/IPv6 listener change) therefore left the old rule set active; a mode-2 to non-redirect transition also failed to remove it. The next stop used the newly saved port and could not remove rules targeting the old port.
+- Added a saved-state reconciliation step before stopping the old daemon or replacing the saved tuple. It removes all possible mode-2 rules on every mode-2 restart, and removes mode-1 rules when leaving that mode. Only successful cleanup clears the previous-mode marker so the desired mode-2 listener set is reinstalled. A failed/unknown delete leaves the old saved state and running daemon intact for retry.
+- Added shell regressions for 6053→5353, mode-2→mode-1, mode-1→mode-2, and a deletion failure; the source checker verifies reconciliation occurs before daemon stop and state replacement.
+- Local shell execution NOT RUN in this GitHub-API-only session. The DNSMasq lifecycle workflow must pass on the resulting exact SHA; runtime router DNS ownership / physical L4 remain NOT VERIFIED.
+- Previous main SHA: `191875127d08cc8ba99e0e969efeba6e974b56ce`; result: THIS COMMIT.
+
+---
+
 ## 2026-11-28 — Match the case-sensitive atomic handoff rule
 
 - Exact AI handoff run #46166377809 on `fcc4a0a` failed with: `handoff is missing cross-session execution rule: one atomic main commit`. The handoff contained “One atomic…” with an uppercase O; the validator checks the required literal case-sensitively.

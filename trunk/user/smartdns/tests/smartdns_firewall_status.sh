@@ -13,6 +13,7 @@ LOG="$T/firewall.log"
 sed -n '/^smartdns_firewall_add () {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^smartdns_firewall_delete () {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^Change_iptable () {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
+sed -n '/^smartdns_reconcile_previous_redirect()/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 [ -s "$FUNCTIONS" ] || fail "firewall policy functions were not found"
 . "$FUNCTIONS"
 logger() { :; }
@@ -88,6 +89,78 @@ run_change start
 [ "$RUN_STATUS" -eq 0 ] || fail "successful redirect setup returned $RUN_STATUS"
 [ "$(grep -c ' -A ' "$LOG")" -eq 4 ] || fail "IPv4/IPv6 TCP/UDP redirect rules were not all installed"
 pass "IPv4/IPv6 TCP/UDP redirects install through checked command wrapper"
+
+# A restart must remove the saved mode-2 rule set before replacing its saved
+# port and installing the desired rules. The former code skipped this when
+# both old and new modes were 2, leaving traffic redirected to the stale port.
+reset_mock
+smartdns_state_saved=1
+smartdns_previous_redirected=2
+sdns_redirected=2
+sdns_redirect=2
+sdns_ported=6053
+sdns_port=5353
+action=restart
+smartdns_reconcile_previous_redirect || fail "mode-2 prior rule cleanup failed"
+[ "$smartdns_previous_redirected" = 0 ] || fail "successful old-rule cleanup did not enable desired mode-2 installation"
+[ "$(grep -c ' -D ' "$LOG")" -eq 4 ] || fail "mode-2 transition did not remove all possible old rules"
+grep -q -- '--to-ports 6053' "$LOG" || fail "old mode-2 port was not used for cleanup"
+: > "$LOG"
+sdns_ported=5353
+run_change restart
+[ "$RUN_STATUS" -eq 0 ] || fail "new mode-2 rule installation failed after reconciliation"
+[ "$(grep -c ' -A ' "$LOG")" -eq 4 ] || fail "new mode-2 TCP/UDP IPv4/IPv6 rule set was incomplete"
+grep -q -- '--to-ports 5353' "$LOG" || fail "new mode-2 port was not installed"
+if grep ' -A ' "$LOG" | grep -q -- '--to-ports 6053'; then fail "stale mode-2 port was reinstalled"; fi
+pass "mode-2 restart replaces the saved port and refreshes its complete listener rule set"
+
+# Leaving mode 2 must remove its old redirect rules rather than carry them
+# into a newly persisted DNSMasq ownership mode.
+reset_mock
+smartdns_state_saved=1
+smartdns_previous_redirected=2
+sdns_redirected=2
+sdns_redirect=1
+sdns_ported=6053
+smartdns_reconcile_previous_redirect || fail "mode-2 to mode-1 cleanup failed"
+[ "$(grep -c ' -D ' "$LOG")" -eq 4 ] || fail "mode-2 to mode-1 did not delete all old redirects"
+: > "$LOG"
+run_change restart
+[ ! -s "$LOG" ] || fail "mode-2 to mode-1 transition unexpectedly installed new redirects"
+pass "mode-2 to DNSMasq upstream mode removes stale client redirects"
+
+# Entering mode 2 from mode 1 first removes the legacy port-53 redirect so
+# the two ownership modes cannot coexist.
+reset_mock
+smartdns_state_saved=1
+smartdns_previous_redirected=1
+sdns_redirected=1
+sdns_redirect=2
+sdns_ported=53
+smartdns_reconcile_previous_redirect || fail "mode-1 to mode-2 cleanup failed"
+[ "$(grep -c ' -D ' "$LOG")" -eq 1 ] || fail "mode-1 cleanup did not remove its legacy UDP redirect"
+grep -q -- '--to-ports 53' "$LOG" || fail "mode-1 cleanup did not target port 53"
+[ "$smartdns_previous_redirected" = 0 ] || fail "mode-1 cleanup did not allow new mode-2 rules"
+pass "mode-1 to mode-2 transition removes legacy DNS ownership before takeover"
+
+# If old-rule deletion cannot be verified, leave its saved ownership tuple
+# intact and fail before any new rules or daemon state can be published.
+reset_mock
+smartdns_state_saved=1
+smartdns_previous_redirected=2
+sdns_redirected=2
+sdns_redirect=2
+sdns_ported=6053
+DELETE_STATUS=19
+if smartdns_reconcile_previous_redirect; then
+    fail "prior redirect deletion failure was accepted"
+else
+    RUN_STATUS=$?
+fi
+[ "$RUN_STATUS" -eq 19 ] || fail "prior redirect deletion status was lost ($RUN_STATUS)"
+[ "$smartdns_previous_redirected" = 2 ] || fail "failed cleanup discarded prior redirect ownership"
+[ "$(grep -c ' -D ' "$LOG")" -eq 4 ] || fail "cleanup did not continue checking remaining old rules"
+pass "failed old-rule cleanup preserves saved DNS ownership for retry"
 
 reset_mock
 sdns_redirect=1; sdns_redirected=0; ADD_STATUS=23

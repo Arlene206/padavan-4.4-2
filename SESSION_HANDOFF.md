@@ -1,40 +1,36 @@
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. Parent for the handoff-contract repair: `146f5c8adca30ff4ac1ad37db6d5a68dfaae04a0`; fetch the live ref before future writes.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. Parent for the SmartDNS redirect reconciliation slice: `191875127d08cc8ba99e0e969efeba6e974b56ce`; fetch live refs before any subsequent write.
 - Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable/read-only.
 - PR #1 remains closed and unmerged.
 - QMI response arena/parser: `7d67423`; generator local declaration: `c6d166e`; WMS odd-digit BCD: `066d7fd`; WMS checker: `ba732e5`; generator executable mode: `36dd227`.
-- NVRAM profile directory durability: `2cf0b5d`; test fixture counter reset: `146f5c8`.
+- NVRAM profile directory durability: `2cf0b5d`; fixture counter correction: `146f5c8`. The exact-head NVRAM profile workflow passed on `146f5c8`.
+- Handoff validator case-sensitive token correction: `1918751`; exact-head AI handoff run #46166506617 PASS.
 
 ## Active task
 
-- NVRAM profile publication fsyncs its containing directory after atomic rename and reports a parent-sync error without claiming durability.
-- The first regression failure was caused by the test retaining `directory_fsync_calls` across independent cases; `146f5c8` now invokes `reset_faults()` before the second successful save. The NVRAM profile workflow passed on that exact SHA.
-- The same `146f5c8` handoff run failed because an earlier handoff edit replaced the required end-of-session checkpoint and cross-session execution sections with a short “Execution contract”. This commit restores the validator's mandatory contract without changing source behavior.
+- SmartDNS DNS ownership during restart had a concrete stale-firewall defect: a saved mode-2 redirect to the old port was not removed when the service restarted in mode 2 with a new port or listener set. Leaving mode 2 also failed to remove the previous mode-2 redirect set. The saved state then described the new port, so a later stop could not match the old rules.
+- Added reconciliation using the prior saved mode/port before stopping the existing daemon or replacing the saved resolver tuple. Mode-2 saved rules are removed on every mode-2 restart; mode-1 rules are removed when transitioning away. Cleanup failure preserves the saved tuple and aborts before daemon stop.
+- Added shell regressions for old port 6053 to new port 5353, both mode transitions, and injected deletion failure. The Python source checker enforces the lifecycle ordering.
 
 ## Exact-head Actions checkpoint
 
-- Parent `146f5c8adca30ff4ac1ad37db6d5a68dfaae04a0`:
-  - NVRAM profile durability #46166255440: completed / success.
-  - HTTPD authentication/security #46166255377: completed / success.
-  - Process lifecycle inventory #46166255445: completed / success.
-  - AI handoff documentation #46166255470: completed / failure; checker reported that the current handoff did not require an end-of-session accuracy checkpoint.
-  - NVRAM transaction audit #46166255407: completed / success.
-  - XY-C1 firmware validation #46166255402: completed / success as a host-only workflow, but Build XY-C1, TRX verification and artifact upload were skipped by the production-input detector. This is NOT L3 firmware validation; the generator executable-mode repair still lacks a Build/TRX/artifact run.
-- The current handoff-only repair requires a fresh exact-head AI check. Earlier parent/push status is not evidence for this SHA.
+- Parent `191875127d08cc8ba99e0e969efeba6e974b56ce`: exact AI handoff run #46166506617 completed / success. No other workflow result for this docs-only parent was needed; source checks remain inherited only from their own exact source SHAs.
+- The SmartDNS source/test/checker commit created from this parent must be checked by exact `head_sha`; expected workflow is DNSMasq lifecycle stability. Do not transfer prior DNSMasq passes from unrelated SHAs.
+- Local shell tests and router-level DNS traffic were NOT run in this GitHub-API-only session.
 
 ## Verification boundary
 
-- L1: the NVRAM test failure was a fixture-state leak; the production helper was not implicated. The NVRAM profile, HTTPD and Process checks passed on `146f5c8`.
-- L2: test fixture correction has exact-head GitHub PASS; this handoff repair needs exact-head AI validation.
-- L3: no XY-C1 Build/TRX/artifact PASS is claimed for this handoff-only commit.
-- L4: physical router/NVRAM flash behavior NOT VERIFIED.
+- L1: source inspection proved the old saved mode-2 firewall tuple was not reconciled on restart; changes are now staged in this commit.
+- L2: shell regression cases and source-order checker added; exact-head Actions pending.
+- L3: no matching-source XY-C1 Build/TRX/artifact PASS is claimed.
+- L4: physical router DNS ownership and real client traffic NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head AI handoff validation for this repair. Confirm it accepts the mandatory checkpoint and execution sections.
-2. Check NVRAM audit and XY-C1 run outcomes for the relevant production-source SHA; verify Build XY-C1, TRX validation and artifact upload before recording L3.
-3. On PASS, continue with the next independent userland stability/security defect. Do not repeat completed QMI/WMS parser, odd-digit BCD or NVRAM profile directory-fsync work.
+1. Fetch live main and inspect the exact-head DNSMasq lifecycle workflow for this SmartDNS redirect reconciliation; confirm the firewall regression and Python source checker pass. Diagnose any failure and make an atomic follow-up.
+2. On PASS, continue the next independent P1/P2 userland stability/security defect. Do not repeat completed QMI/WMS parser work or the NVRAM profile-directory fsync fix.
+3. When checking redirect behavior, verify runtime IPv4/IPv6/TCP/UDP DNS traffic on hardware before making any L4 claim; host CI only proves the scripted contract.
 
 ## Mandatory handoff checkpoint
 
