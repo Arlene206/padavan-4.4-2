@@ -4,7 +4,23 @@ HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 . "$HERE/../smartdns_config_file.sh"
 . "$HERE/../smartdns_dnsmasq_config.sh"
 T=$(mktemp -d "${TMPDIR:-/tmp}/smartdns-config-file.XXXXXX")
-trap 'rm -rf "$T"' 0
+TEST_WHITELIST_LINK=0
+TEST_BLACKLIST_LINK=0
+cleanup()
+{
+    if [ "$TEST_WHITELIST_LINK" = 1 ] &&
+       [ -L /tmp/whitelist.conf ] &&
+       [ "$(readlink /tmp/whitelist.conf)" = "$T/whitelist-sentinel" ]; then
+        rm -f /tmp/whitelist.conf
+    fi
+    if [ "$TEST_BLACKLIST_LINK" = 1 ] &&
+       [ -L /tmp/blacklist.conf ] &&
+       [ "$(readlink /tmp/blacklist.conf)" = "$T/blacklist-sentinel" ]; then
+        rm -f /tmp/blacklist.conf
+    fi
+    rm -rf "$T"
+}
+trap cleanup 0
 trap 'exit 1' HUP INT TERM
 fail() { echo "SmartDNS atomic config regression: FAIL: $*" >&2; exit 1; }
 pass() { echo "SmartDNS atomic config regression: PASS: $*"; }
@@ -230,6 +246,50 @@ smartdns_nvram_read_checked()
 }
 pass "static SmartDNS upstream address, port and group reject line injection"
 
+# The former fixed route include names were root-truncated in /tmp. Put
+# symlinks there and prove the production generator writes only its private
+# staging config, preserving both files behind the links.
+for legacy_path in /tmp/whitelist.conf /tmp/blacklist.conf; do
+    [ ! -e "$legacy_path" ] && [ ! -L "$legacy_path" ] ||
+        fail "cannot safely run fixed-path symlink regression: $legacy_path already exists"
+done
+printf '%s\n' 'preserve-whitelist-sentinel' > "$T/whitelist-sentinel"
+printf '%s\n' 'preserve-blacklist-sentinel' > "$T/blacklist-sentinel"
+ln -s "$T/whitelist-sentinel" /tmp/whitelist.conf ||
+    fail "could not create whitelist symlink fixture"
+TEST_WHITELIST_LINK=1
+ln -s "$T/blacklist-sentinel" /tmp/blacklist.conf ||
+    fail "could not create blacklist symlink fixture"
+TEST_BLACKLIST_LINK=1
+printf '1.1.1.0/24\n2.2.2.0/24\n' > "$T/chnroute.txt"
+chn_Route="$T/chnroute.txt"
+sdns_white=1
+sdns_black=1
+smartdns_tmp_Conf="$T/inline-route-config.conf"
+: > "$smartdns_tmp_Conf"
+Get_sdns_conf || fail "route directives failed to append to private SmartDNS staging config"
+grep -Fqx 'whitelist-ip 1.1.1.0/24' "$smartdns_tmp_Conf" ||
+    fail "whitelist directive was not emitted inline"
+grep -Fqx 'blacklist-ip 1.1.1.0/24' "$smartdns_tmp_Conf" ||
+    fail "blacklist directive was not emitted inline"
+! grep -Fq '/tmp/whitelist.conf' "$smartdns_tmp_Conf" ||
+    fail "config retained the predictable whitelist include"
+! grep -Fq '/tmp/blacklist.conf' "$smartdns_tmp_Conf" ||
+    fail "config retained the predictable blacklist include"
+[ "$(cat "$T/whitelist-sentinel")" = preserve-whitelist-sentinel ] ||
+    fail "whitelist symlink target was modified"
+[ "$(cat "$T/blacklist-sentinel")" = preserve-blacklist-sentinel ] ||
+    fail "blacklist symlink target was modified"
+[ -L /tmp/whitelist.conf ] && [ -L /tmp/blacklist.conf ] ||
+    fail "route generator replaced a fixed-path symlink"
+rm -f /tmp/whitelist.conf /tmp/blacklist.conf
+TEST_WHITELIST_LINK=0
+TEST_BLACKLIST_LINK=0
+pass "SmartDNS route generation avoids predictable /tmp symlink clobbering"
+
+sdns_white=0
+sdns_black=0
+chn_Route=
 # A secondary listener write error must still propagate from the first write.
 smartdns_tmp_Conf=/dev/full
 [ -e "$smartdns_tmp_Conf" ] || fail "/dev/full is unavailable for write-failure injection"

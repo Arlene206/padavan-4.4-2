@@ -381,10 +381,12 @@ unchecked_config_appends = re.findall(
 )
 assert not unchecked_config_appends, unchecked_config_appends
 assert ': > "$smartdns_tmp_Conf" || return $?' in config_generator
-assert ': > /tmp/whitelist.conf || return $?' in config_generator
-assert '>> /tmp/whitelist.conf || return $?' in config_generator
-assert ': > /tmp/blacklist.conf || return $?' in config_generator
-assert '>> /tmp/blacklist.conf || return $?' in config_generator
+assert "whitelist-ip %s" in config_generator
+assert "blacklist-ip %s" in config_generator
+assert '>> "$smartdns_tmp_Conf" || return $?' in config_generator
+assert "/tmp/whitelist.conf" not in config_generator
+assert "/tmp/blacklist.conf" not in config_generator
+assert "SmartDNS route generation avoids predictable /tmp symlink clobbering" in config_file_test
 assert "base config generator propagates the exact mid-file append failure" in config_file_test
 assert "base config generator rejects an unwritable staged file" in config_file_test
 assert "secondary UDP bind write failure propagates" in config_file_test
