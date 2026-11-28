@@ -115,6 +115,7 @@ on:
       - "trunk/user/rc/src/tests/firewall_mangle_ttl_policy.c"
       - "trunk/user/rc/src/firewall_rp_filter_policy.h"
       - "trunk/user/rc/src/tests/firewall_rp_filter_policy.c"
+      - "scripts/check_firewall_rp_filter_transaction.py"
       - "trunk/user/rc/src/firewall_restore_transaction.h"
       - "trunk/user/rc/src/firewall_adbyby_restore_policy.h"
       - "trunk/user/rc/src/firewall_command_status.h"
