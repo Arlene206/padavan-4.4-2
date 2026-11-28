@@ -1,4 +1,5 @@
 #include "qmi-message.h"
+#include "uqmi-wms-index-policy.h"
 
 static void cmd_wms_list_messages_cb(struct qmi_dev *qmi, struct qmi_request *req, struct qmi_msg *msg)
 {
@@ -9,8 +10,8 @@ static void cmd_wms_list_messages_cb(struct qmi_dev *qmi, struct qmi_request *re
 	blobmsg_alloc_string_buffer(&status, "messages", 1);
 	for (i = 0; i < res.data.message_list_n; i++) {
 		len += sprintf(blobmsg_realloc_string_buffer(&status, len + 12) + len,
-		               " %d" + (len ? 0 : 1),
-					   res.data.message_list[i].memory_index);
+		               " %u" + (len ? 0 : 1),
+					   (unsigned int)res.data.message_list[i].memory_index);
 	}
 	blobmsg_add_string_buffer(&status);
 }
@@ -360,11 +361,9 @@ cmd_wms_get_message_prepare(struct qmi_dev *qmi, struct qmi_request *req, struct
 		),
 		QMI_INIT(message_mode, QMI_WMS_MESSAGE_MODE_GSM_WCDMA),
 	};
-	char *err;
-	int id;
+	uint32_t id;
 
-	id = strtoul(arg, &err, 10);
-	if (err && *err) {
+	if (uqmi_parse_wms_message_index(arg, &id) != 0) {
 		blobmsg_add_string(&status, "error", "Invalid message ID");
 		return QMI_CMD_EXIT;
 	}
