@@ -1,3 +1,13 @@
+## 2026-11-28 — Keep AdGuardHome procfs test fixture consistent with stopped state
+
+- Base main SHA: 10b2c57af2c305fbade6dd901f3fc5e7848e60ae; result: THIS COMMIT. Changed only the AdGuardHome lifecycle regression fixture plus SESSION_HANDOFF.md and dev_log.md.
+- Exact-SHA AdGuard config-security run #46198464364 on 10b2: launcher `sh -n` passed; secret-config, workdir, resolver, lock, redirect and selector subtests passed; the combined detached-startup postcondition block failed. Process inventory #46198464369 and AI handoff #46198464362 passed. XY-C1 #46198464511 was still in progress.
+- Failure diagnosis: the pre-existing fake pidof returned ABSENT for `stopped` but left a fake numeric procfs directory from the immediately preceding intentionally stuck-daemon test. The new complete procfs scanner correctly sees that directory as an extant candidate; the old pidof-only logic had hidden the stale fixture inconsistency.
+- Corrected the pidof test double so a declared `stopped` state removes the fake process directories before returning status 1. This makes the fake procfs inventory agree with the modeled process state; it does not weaken the production scanner. The fixture-only change needs exact-SHA reruns.
+- No local test execution or physical-router behavior is claimed.
+
+---
+
 ## 2026-11-28 — Require complete procfs inventory for AdGuardHome lifecycle state
 
 - Base main SHA: c2358f4e8a721284fac4f0f9d07fc0070408b0c0; result: THIS COMMIT. Changed AdGuardHome launcher, shell regression, source-contract checker, SESSION_HANDOFF.md and dev_log.md.

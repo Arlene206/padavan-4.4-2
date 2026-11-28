@@ -14,9 +14,9 @@
 
 - Base main SHA for this source slice: c2358f4e8a721284fac4f0f9d07fc0070408b0c0. Re-fetch live main before every later write and use force:false expected-SHA update.
 - AdGuardHome process discovery currently treats pidof output as exhaustive and a readable /proc/1/stat as proof of ABSENT. A BusyBox pidof omission can permit duplicate startup or resolver/firewall cleanup while the managed daemon remains live.
-- This source slice adds complete numeric procfs enumeration, strict PID/stat parsing and exact executable/config/workdir/argv/start_time identity checks. Two clean scans are required before ABSENT is authoritative.
+- This source slice adds complete numeric procfs enumeration, strict PID/stat parsing and exact executable/config/workdir/argv/start_time identity checks. Two clean scans are required before ABSENT is authoritative. The first exact-SHA shell regression exposed a stale fake `/proc` fixture, not a launcher syntax error; this commit makes the stopped fixture accurately remove all fake PID directories.
 - Tests cover a live daemon omitted by pidof, an incomplete numeric proc entry and a failed/partial ls listing. Duplicate startup must be refused; stop must signal only the validated procfs PID.
-- Exact-SHA AdGuard, Process inventory and XY-C1 workflows for this commit are pending at creation; no result from parent c2358f4 is transferred to this commit.
+- Exact-SHA Process inventory #46198464369 completed SUCCESS. AI handoff #46198464362 completed SUCCESS. AdGuard config-security #46198464364 FAILED in the shell regression after the earlier config, DNS and lifecycle subtests passed; launcher `sh -n` passed. The failure was the detached-startup aggregate: the old fake pidof fixture modeled `stopped` without removing a procfs PID left by the immediately preceding stuck-daemon case. The new scanner correctly found that stale fake live PID, so the fixture must clean directories whenever state is stopped. XY-C1 #46198464511 remains IN_PROGRESS; Build/TRX/artifact pending.
 
 ## Active task
 
@@ -27,15 +27,15 @@
 ## Verification boundary
 
 - L1: complete numeric procfs scan; per-PID stat prefix/state/start_time validation; exact executable, config/workdir argv and start_time identity; two complete scans before ABSENT.
-- L2: new AdGuardHome shell regression and Python source checker have not yet run on this commit. AdGuard config-security, Process inventory and XY-C1 paths are covered.
+- L2: 10b2 AdGuard config-security #46198464364 failed only at the combined detached-startup postcondition block; individual earlier subtests all passed and shell syntax passed. Process inventory #46198464369 and AI handoff #46198464362 passed. The stopped-fixture correction in this follow-up needs a fresh exact-SHA config-security and process-inventory run.
 - L3: parent 3bd07f6 XY-C1 Build/TRX/artifact was still pending at last observation. No firmware validation claim for this commit until Build XY-C1, Verify TRX and artifact upload all PASS on this identical SHA.
 - L4: process race behavior, DNS/firewall stop behavior and sustained operation on physical hardware are NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect this commit's exact-SHA AdGuard config-security, Process inventory and XY-C1 Actions; inspect the first failure if any.
-2. Recheck c2358f4 AI handoff #46198089703 (already SUCCESS on that parent); never transfer parent Actions results to this commit.
-3. Once host checks pass, choose the next concrete unaudited stability/security defect and continue the modify-test-atomic-commit-expected-SHA-Action loop.
+1. Inspect the exact-SHA AdGuard config-security rerun for the stopped-fixture correction and process inventory Actions; diagnose any remaining failure.
+2. Recheck XY-C1 #46198464511 on 10b2 for Build, TRX and artifact. Do not transfer its result to the fixture-only follow-up SHA.
+3. Once exact-SHA host gates pass, proceed to another concrete unaudited P1 stability/security item.
 
 ## Mandatory handoff checkpoint
 

@@ -686,6 +686,14 @@ pidof() {
 			mkdir -p "$ADG_PROC_ROOT/404"
 			return 1
 			;;
+		stopped)
+			# A stopped fixture must not leave stale process directories behind:
+			# the new procfs scanner correctly treats those as live candidates.
+			for adg_test_pid in ${TEST_ADG_PID_OUTPUT:-24680}; do
+				rm -rf "$ADG_PROC_ROOT/$adg_test_pid"
+			done
+			return 1
+			;;
 		running)
 			for adg_test_pid in ${TEST_ADG_PID_OUTPUT:-24680}; do
 				case "$TEST_ADG_PROC_CASE" in
