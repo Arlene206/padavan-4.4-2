@@ -13,6 +13,40 @@ sed -n '/^automount_prepare_mountpoint()$/,/^}/p' "$automount" > "$tmpdir/mountp
 [ -s "$tmpdir/mountpoint-function.sh" ]
 . "$tmpdir/mountpoint-function.sh"
 
+sed -n '/^automount_publish_private_log()$/,/^}/p' "$automount" > "$tmpdir/private-log-function.sh"
+[ -s "$tmpdir/private-log-function.sh" ]
+. "$tmpdir/private-log-function.sh"
+
+# A predictable result-name symlink in sticky /tmp must never be followed.
+log_root="$tmpdir/logs"
+mkdir "$log_root"
+protected_file="$tmpdir/protected"
+printf '%s' 'keep-this-content' > "$protected_file"
+private_log="$log_root/fsck.fat_result_sda1"
+ln -s "$protected_file" "$private_log"
+log_tmp=$(mktemp "$log_root/fsck.fat_result_sda1.XXXXXX")
+chmod 600 "$log_tmp"
+printf '%s' 'safe checker output' > "$log_tmp"
+automount_publish_private_log "$log_tmp" "$private_log"
+[ ! -L "$private_log" ]
+[ -f "$private_log" ]
+[ "$(stat -c %a "$private_log")" = "600" ]
+grep -Fqx 'safe checker output' "$private_log"
+grep -Fqx 'keep-this-content' "$protected_file"
+
+# An attacker-created directory at the final name is also rejected. Without
+# this check mv could treat the directory as a container and change semantics.
+mkdir "$log_root/chkntfs_result_sda1"
+log_tmp=$(mktemp "$log_root/chkntfs_result_sda1.XXXXXX")
+chmod 600 "$log_tmp"
+printf '%s' 'ntfs output' > "$log_tmp"
+if automount_publish_private_log "$log_tmp" "$log_root/chkntfs_result_sda1"; then
+	echo "private log publisher accepted a directory destination" >&2
+	exit 1
+fi
+[ -d "$log_root/chkntfs_result_sda1" ]
+rm -f "$log_tmp"
+
 # An unmounted placeholder stays private even when the caller has umask 0000.
 media_root="$tmpdir/media"
 mkdir "$media_root"

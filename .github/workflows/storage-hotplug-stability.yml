@@ -943,6 +943,20 @@ jobs:
           assert 'chmod 700 "$automount_mount_path"' in mountpoint_prepare
           assert 'if ! automount_prepare_mountpoint /media "$dev_mount"; then' in automount
           assert 'mkdir -p "$dev_mount"' not in automount
+          private_log = automount[automount.index("automount_publish_private_log()"):automount.index("# Keep the unmounted placeholder root-only.")]
+          assert 'if ! (umask 077; set -C; : > "$automount_log_target"); then' in private_log
+          assert 'mv -f "$automount_log_tmp_arg" "$automount_log_target"' in private_log
+          assert "automount_publish_private_log" in automount
+          for unsafe_log in (
+              '> "/tmp/fsck.fat_result_$1"',
+              '>> "/tmp/fsck.fat_result_$1"',
+              '> "/tmp/chkntfs_result_$1"',
+              '> "/tmp/e2fsck_result_$1"',
+          ):
+              assert unsafe_log not in automount
+          assert 'mktemp "${fsck_fat_result_path}.XXXXXX"' in automount
+          assert 'mktemp "${chkntfs_result_path}.XXXXXX"' in automount
+          assert 'mktemp "${e2fsck_result_path}.XXXXXX"' in automount
           spindown = Path("trunk/user/scripts/files/sbin/spindown.sh").read_text()
           assert 'automount_lock_file="/tmp/automount_mountpoint.lock"' in automount
           assert 'if [ -L "$automount_lock_file" ] || [ ! -f "$automount_lock_file" ]; then' in automount
