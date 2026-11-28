@@ -479,7 +479,11 @@ int mdev_net_main(int argc, char **argv)
 			}
 		}
 
-		/* Unknown per-device identity still takes the conservative fallback. */
+		/*
+		 * Preserve mandatory WAN cleanup on physical unplug. Exact per-device
+		 * identity avoids restarting WAN for a different USB modem; UNKNOWN
+		 * identity deliberately retains the conservative global fallback.
+		 */
 		if (notify_modem_unplug)
 			metadata_status = modem_wan_hotplug_notification_result(
 				metadata_status,
