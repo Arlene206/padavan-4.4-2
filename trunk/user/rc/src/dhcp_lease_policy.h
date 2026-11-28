@@ -293,9 +293,11 @@ struct dhcp_lease_bound_ops {
 };
 
 /* Apply address, gateway and resolver changes as one recoverable LAN DHCP
- * transition. The resolver callback must publish atomically. Network changes
- * are rolled back on any failed operation because BusyBox's script runner
- * discards this callback's exit status and will not roll its lease state back. */
+ * transition. The resolver callback must publish atomically. Roll back all
+ * network changes on failure: BusyBox does not commit a new DHCP lease when
+ * the bound/renew callback fails. An initial bind is deconfigured before
+ * rediscovery, while a failed renewal preserves the old lease and its original
+ * T2/expiry deadlines. */
 static inline int
 dhcp_lease_bound_apply(const char *old_ipaddr, const char *old_netmask,
 		       const char *old_gateway, const char *new_ipaddr,

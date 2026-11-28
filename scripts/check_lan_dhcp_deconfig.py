@@ -435,6 +435,35 @@ assert "test_ap_same_value_renew_always_refreshes_hosts" in callback_test
 assert "lan_dhcp_hosts_refresh_required(0, 1, 0) == 0" in callback_test
 assert "lan_dhcp_hosts_refresh_required(0, 1, 1) == 1" in callback_test
 
+# The DHCPACK callback's exit status controls BusyBox's lease commit:
+# initial BOUND failures are deconfigured, while RENEW failures retain the
+# previous lease and retry against its original T2/expiry deadlines.
+script_runner = c_function_body(busybox, "udhcp_run_script(")
+assert "status = spawn_and_wait(argv);" in script_runner
+assert "return status;" in script_runner
+ack_script_call = "script_status = udhcp_run_script(&packet, script_name);"
+ack_script_start = busybox.index(ack_script_call)
+ack_lease_commit = busybox.index(
+    "lease_t1_deadline = start + renewal_seconds;", ack_script_start
+)
+ack_transition = busybox[ack_script_start:ack_lease_commit]
+failure_start = ack_transition.index("if (script_status != 0)")
+failure_end = ack_transition.index(
+    "lease_plan_status = udhcpc_lease_script_plan(", failure_start
+)
+failure_body = ack_transition[failure_start:failure_end]
+assert "if (state == REQUESTING)" in failure_body
+assert "udhcpc_script_failure_prepare_retry(1," in failure_body
+assert "udhcpc_active_lease_expired(" in failure_body
+assert "udhcpc_active_lease_retry_plan(" in failure_body
+assert "udhcpc_bound_script_failure_requires_deconfig(state == REQUESTING)" in failure_body
+assert 'deconfig_status = udhcp_run_script(NULL, "deconfig");' in failure_body
+assert "udhcpc_deconfig_retry_required(deconfig_status)" in failure_body
+assert "udhcpc_schedule_deconfig_retry(INIT_SELECTING, 0," in failure_body
+assert failure_body.index("if (script_status != 0)") < failure_body.index(
+    "udhcpc_bound_script_failure_requires_deconfig(state == REQUESTING)"
+)
+
 assert "#define DECONFIG_PENDING 7" in busybox
 pending = busybox.rindex("case DECONFIG_PENDING:")
 pending_end = busybox.index("case RELEASED:", pending)
