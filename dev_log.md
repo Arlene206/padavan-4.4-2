@@ -1,3 +1,14 @@
+## 2026-11-28 — Close XY-C1 L3 for current source and confirm handoff contract
+
+- XY-C1 Firmware Validation run #46169863881 completed SUCCESS on exact production/source SHA a3d886abb7a8283c54f7d4af86208e4d38de9c01. Build XY-C1, Verify TRX output and actions/upload-artifact all completed SUCCESS. This closes L3 for the current source tree; physical-router L4 remains NOT VERIFIED.
+- Exact documentation-only handoff validation run #46170671298 completed SUCCESS on main SHA 12fd0c29b2a596ecdc38af0e4dfcc4db6dc4ff53. The earlier #46170447735 failure was fixed by matching the validator's exact lowercase atomic-commit phrase; the corrected rerun #46170541291 also passed on 3485a586.
+- Main source changes remain those recorded above; current descendants 94eade28, 3485a586 and 12fd0c29 change only SESSION_HANDOFF.md and dev_log.md. No production source change occurred after the a3d886ab firmware build, so the L3 result remains applicable.
+- The LAN DHCP leasefail/NAK stubs and BusyBox NAK transition were inspected; they are advisory/logging hooks while BusyBox owns deconfiguration/retry. No concrete defect was demonstrated in those stubs, so no speculative change was made. The end-to-end LAN bound/renew callback and lease-timer failure path remains the next focused candidate.
+- Parent main SHA: 12fd0c29b2a596ecdc38af0e4dfcc4db6dc4ff53; result: THIS COMMIT.
+- Exact first action: inspect the state transaction in net_lan.c::udhcpc_lan_bound against BusyBox dhcpc.c script-failure/lease-expiry retry transitions. Prove a concrete mismatch before altering behavior; then add a regression and perform the exact-SHA test/commit/Actions loop.
+
+---
+
 ## 2026-11-28 — Fix NVRAM profile table-key allowlist and latch WAN DHCP retry intent
 
 - Found a profile-restore allowlist bypass in trunk/user/nvram/src/nvram.c: is_sys_param() used strstr(profile_key, table_default), so a key such as evil_vts_port_x0 or vts_port_x0_evil could match a privileged table prefix. Replaced it with a bounded grammar: exact table key or exact table prefix plus one or more decimal digits. Added GNU89 unit cases for valid indexed names and adversarial substring/malformed names; added source-contract checks in scripts/check_nvram_transaction_boundary.py.
