@@ -272,6 +272,21 @@ test_probe_result_keeps_local_errors_distinct(void)
     return 0;
 }
 
+
+static int
+test_arp_probe_requires_complete_request_transmission(void)
+{
+    CHECK(detect_wan_arp_send_status(60, 60U, 0) == 0);
+    CHECK(detect_wan_arp_send_status(59, 60U, 0) == EIO);
+    CHECK(detect_wan_arp_send_status(1, 60U, 0) == EIO);
+    CHECK(detect_wan_arp_send_status(0, 60U, 0) == EIO);
+    CHECK(detect_wan_arp_send_status(-1, 60U, EACCES) == EACCES);
+    CHECK(detect_wan_arp_send_status(-1, 60U, EINTR) == EINTR);
+    CHECK(detect_wan_arp_send_status(-1, 60U, 0) == EIO);
+    CHECK(detect_wan_arp_send_status(0, 0U, 0) == EINVAL);
+    return 0;
+}
+
 static int
 test_dhcp_renew_requires_three_real_no_reply_probes(void)
 {
@@ -296,6 +311,7 @@ main(void)
     CHECK(test_local_ipv4_lookup_errors_are_not_absent_addresses() == 0);
     CHECK(test_arp_probe_deadline_applies_after_interrupted_receives() == 0);
     CHECK(test_probe_result_keeps_local_errors_distinct() == 0);
+    CHECK(test_arp_probe_requires_complete_request_transmission() == 0);
     CHECK(test_dhcp_renew_requires_three_real_no_reply_probes() == 0);
     puts("WAN ARP reply validation and DHCP-renewal policy: PASS");
     return 0;

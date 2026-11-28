@@ -4,6 +4,7 @@
 #include <arpa/inet.h>
 #include <stdint.h>
 #include <string.h>
+#include <sys/types.h>
 #include <net/if_arp.h>
 #include <netinet/if_ether.h>
 #include <netinet/in.h>
@@ -11,6 +12,23 @@
 #define DETECT_WAN_ARP_PROBE_ERROR (-1)
 #define DETECT_WAN_ARP_PROBE_NO_REPLY 0
 #define DETECT_WAN_ARP_PROBE_REPLY 1
+
+/*
+ * A short positive packet-socket write is not a successful ARP probe. Keep
+ * local transmission failures distinct from a real timeout/no-reply result.
+ */
+static inline int
+detect_wan_arp_send_status(ssize_t bytes_sent, size_t expected_bytes,
+                           int send_errno)
+{
+    if (expected_bytes == 0U)
+        return EINVAL;
+    if (bytes_sent >= 0 && (size_t)bytes_sent == expected_bytes)
+        return 0;
+    if (bytes_sent < 0 && send_errno > 0)
+        return send_errno;
+    return EIO;
+}
 
 /*
  * Parse only a four-octet dotted-decimal gateway. inet_aton() also accepts

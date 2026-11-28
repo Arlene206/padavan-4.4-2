@@ -188,6 +188,8 @@ arpping_gateway(int ap_mode)
     char hardware_address_storage[18];
     char interface_storage[IFNAMSIZ];
     int s, rv, rcv_bytes, probe_errno = 0, config_status;
+    int send_errno;
+    ssize_t sent_bytes;
     int ip_lookup_errno, ip_lookup_status;
     struct sockaddr addr;
     struct ifreq ifr;
@@ -311,8 +313,16 @@ arpping_gateway(int ap_mode)
         return detect_wan_arp_probe_result(0, probe_errno);
     }
 
-    if (sendto(s, &arp, sizeof(arp), 0, &addr, sizeof(addr)) < 0) {
-        probe_errno = errno ? errno : EIO;
+    errno = 0;
+    sent_bytes = sendto(s, &arp, sizeof(arp), 0, &addr, sizeof(addr));
+    send_errno = errno;
+    probe_errno = detect_wan_arp_send_status(
+        sent_bytes, sizeof(arp), send_errno);
+    if (probe_errno != 0) {
+        if (sent_bytes >= 0)
+            logmessage("detect_wan",
+                       "short gateway ARP request send (%ld of %lu bytes)",
+                       (long)sent_bytes, (unsigned long)sizeof(arp));
         (void)close(s);
         return detect_wan_arp_probe_result(0, probe_errno);
     }
