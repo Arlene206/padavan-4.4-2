@@ -1694,7 +1694,8 @@ ordered(server_acl_writer,[
     "lstat(vpns_ccd, &ccd_stat)",
     "for (i = 0; i < entry_count; ++i)",
     "openvpn_config_file_open(ccf, staged_ccf",
-    "openvpn_config_file_publish(&fp_ccf, staged_ccf, ccf, 0644)"
+    "openvpn_config_file_publish(&fp_ccf, staged_ccf, ccf, 0644,",
+    "&ccf_dir_fd) != 0"
 ],"OpenVPN CCD publication must consume a complete validated ACL snapshot")
 require("nvram_get_int" not in server_acl_writer and
         "nvram_safe_get" not in server_acl_writer and

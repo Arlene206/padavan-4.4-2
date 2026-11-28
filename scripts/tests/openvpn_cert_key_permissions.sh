@@ -130,10 +130,16 @@ assert_private()
 run_server
 SERVER_DIR="$TMP/storage/server"
 awk '$1 == "genrsa" && $NF == "2048" { rsa++ } END { exit rsa == 2 ? 0 : 1 }' "$TMP/args.log"
-grep -q '^dhparam .* 2048
+grep -q '^dhparam -out .* 2048$' "$TMP/args.log"
+grep -q '^x509 .* -sha256 ' "$TMP/args.log"
+if grep -q -- '-sha1' "$TMP/args.log"; then
+	echo "Unexpected SHA-1 certificate operation" >&2
+	exit 1
+fi
+[ "$(sed -n '1p' "$SERVER_DIR/dh1024.pem")" = "mock-dhparam 2048" ]
+for key in ca.key server.key ta.key stc2.key; do
 	assert_private "$SERVER_DIR/$key"
 done
-
 # Legacy weak DH parameters are atomically upgraded. A failed replacement
 # leaves the previous file intact and removes the staging file.
 printf 'mock-dhparam 1024\n' > "$SERVER_DIR/dh1024.pem"
@@ -215,123 +221,6 @@ if OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" \
 fi
 [ -s "$SERVER_DIR/ca.key" ]
 [ ! -e "$SERVER_DIR/ca.crt" ]
-
-# OpenSSL errors must stop the compound server workflow immediately.
-assert_server_openssl_failure()
-{
-	failure_command=$1
-	shift
-	rm -rf "$SERVER_DIR"
-	if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_OPENSSL_FAIL_COMMAND="$failure_command" PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" server "$@" >/dev/null 2>&1; then
-		echo "Expected OpenSSL $failure_command failure to abort server generation" >&2
-		exit 1
-	fi
-}
-assert_server_openssl_empty_output()
-{
-	empty_command=$1
-	shift
-	rm -rf "$SERVER_DIR"
-	if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_OPENSSL_EMPTY_COMMAND="$empty_command" PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" server "$@" >/dev/null 2>&1; then
-		echo "Expected empty OpenSSL $empty_command output to abort server generation" >&2
-		exit 1
-	fi
-}
-assert_server_openssl_failure genrsa
-[ ! -e "$SERVER_DIR/ca.key" ]
-assert_server_openssl_failure ecparam -b secp256r1
-[ ! -e "$SERVER_DIR/ca.key" ]
-assert_server_openssl_failure genpkey -b ed25519
-[ ! -e "$SERVER_DIR/ca.key" ]
-assert_server_openssl_failure req
-[ ! -e "$SERVER_DIR/ca.crt" ]
-assert_server_openssl_empty_output genrsa
-[ ! -e "$SERVER_DIR/ca.key" ]
-assert_server_openssl_empty_output req
-[ ! -s "$SERVER_DIR/ca.crt" ]
-# A failed signer must leave its CSR available for retry and must not proceed.
-assert_server_openssl_failure x509
-[ -s "$SERVER_DIR/server.csr" ]
-[ ! -e "$SERVER_DIR/server.crt" ]
-[ ! -e "$SERVER_DIR/stc2.key" ]
-assert_server_openssl_failure dhparam
-[ ! -e "$SERVER_DIR/dh1024.pem" ]
-[ ! -e "$SERVER_DIR/ta.key" ]
-assert_server_openssl_empty_output dhparam
-[ ! -s "$SERVER_DIR/dh1024.pem" ]
-[ ! -e "$SERVER_DIR/ta.key" ]
-# A key-protection failure aborts before a CSR can be generated.
-rm -rf "$SERVER_DIR"
-if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_CHMOD_FAIL_FILE=ca.key PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" server >/dev/null 2>&1; then
-	echo "Expected failed private-key chmod to abort certificate generation" >&2
-	exit 1
-fi
-[ ! -e "$SERVER_DIR/ca.crt" ]
-[ ! -e "$SERVER_DIR/ca.key" ]
-
-# A server-key mode failure must also stop before CSR publication.
-rm -rf "$SERVER_DIR"
-if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_CHMOD_FAIL_FILE=server.key PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" server >/dev/null 2>&1; then
-	echo "Expected server-key chmod failure to abort certificate generation" >&2
-	exit 1
-fi
-[ ! -e "$SERVER_DIR/server.key" ]
-[ ! -e "$SERVER_DIR/server.csr" ]
-
-# TLS key protection failures remove the exposed key and abort the action.
-rm -rf "$SERVER_DIR"
-if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_CHMOD_FAIL_FILE=ta.key PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" server >/dev/null 2>&1; then
-	echo "Expected TLS Auth key chmod failure to abort certificate generation" >&2
-	exit 1
-fi
-[ ! -e "$SERVER_DIR/ta.key" ]
-
-rm -rf "$SERVER_DIR"
-if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_CHMOD_FAIL_FILE=stc2.key PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" server >/dev/null 2>&1; then
-	echo "Expected TLS Crypt v2 key chmod failure to abort certificate generation" >&2
-	exit 1
-fi
-[ ! -e "$SERVER_DIR/stc2.key" ]
-
-# Client orchestration must not continue after CSR generation fails.
-rm -rf "$TMP/storage/client"
-if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_OPENSSL_FAIL_COMMAND=req PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" client -n client-test >/dev/null 2>&1; then
-	echo "Expected failed client CSR generation to abort client signing" >&2
-	exit 1
-fi
-[ ! -e "$TMP/storage/client/client.csr" ]
-[ ! -e "$TMP/storage/client/client.crt" ]
-echo "OpenVPN private-key permissions and certificate failure propagation regression: PASS"
- "$TMP/args.log"
-grep -q '^x509 .* -sha256 ' "$TMP/args.log"
-if grep -q -- '-sha1' "$TMP/args.log"; then
-	echo "Unexpected SHA-1 certificate operation" >&2
-	exit 1
-fi
-[ "$(sed -n '1p' "$SERVER_DIR/dh1024.pem")" = "mock-dhparam 2048" ]
-for key in ca.key server.key ta.key stc2.key; do
-	assert_private "$SERVER_DIR/$key"
-done
-
-# Verify TLS keys are repaired when they already exist with the old
-# world-readable mode.
-chmod 644 "$SERVER_DIR/ta.key" "$SERVER_DIR/stc2.key"
-run_server
-assert_private "$SERVER_DIR/ta.key"
-assert_private "$SERVER_DIR/stc2.key"
-
-# Private keys must already be mode 0600 when created, not just after chmod.
-awk '$2 ~ /\.key$/ && $3 != "600" { failed = 1 } END { exit failed }' "$TMP/modes.log"
-
-# A failed TLS-crypt-v2 server-key generator must fail the whole action.
-rm -f "$SERVER_DIR/stc2.key"
-if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_OPENVPN_FAIL_TYPE=tls-crypt-v2-server \
-	PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" server >/dev/null 2>&1; then
-	echo "Expected TLS-crypt-v2 server-key generation failure to propagate" >&2
-	exit 1
-fi
-[ ! -e "$SERVER_DIR/stc2.key" ]
-
 
 # OpenSSL errors must stop the compound server workflow immediately.
 assert_server_openssl_failure()

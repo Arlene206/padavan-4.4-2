@@ -1,41 +1,32 @@
 # Session Handoff
 
-## 2026-11-28 — OpenVPN cryptographic strength and legacy-key validation
+## 2026-11-29 — Repair OpenVPN crypto validation regressions
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Parent source SHA: `7fb2debe1c946e2673113646c1a6a51b7f4f001f`. This atomic slice raises OpenVPN RSA/DH defaults, makes SHA-256 mandatory and verifies reused RSA/DH strength before use; fetch the resulting main SHA before later writes.
-- Exact-SHA checks on parent 7fb2debe: HTTPD #46200951139 PASS; AI handoff #46200951135 PASS; Process inventory #46200951143 PASS; NVRAM transaction audit #46200951174 PASS. XY-C1 #46200951149 remained at Build XY-C1; no same-SHA TRX/artifact completion was recorded.
-- The preceding HTTPD change strictly parses trusted PPP interface names and skips getifaddrs entries with missing netmasks. Do not reopen without new evidence.
-- The only fully proven same-SHA L3 checkpoint remains `9a89a0dd330593e611fe0a6086195bfd04d608bc` (Build + Verify TRX + artifact `15283731502`). Do not transfer L3 to later SHAs.
+- Source parent: `74fa07c1c98a633660a453e15d4a6b40ee233606` (`fix(openvpn): raise certificate and DH cryptographic strength`). The production crypto change remains unchanged: RSA/DH defaults 2048, mandatory SHA-256, reused RSA strength checks and atomic weak-DH upgrade.
+- On the parent exact SHA, OpenVPN certificate permissions run #46201627639 failed because the shell regression contained an unterminated DH grep quote and an accidentally duplicated tail; production script syntax passed. VPN lifecycle run #46201627589 failed only because its source checker expected the old four-argument CCD publish call. The current implementation passes `&ccf_dir_fd` to the staged-file publisher for directory durability, so the checker assertion was stale.
+- Parent exact-SHA AI handoff run #46201627590 PASS and Process lifecycle run #46201627641 PASS. XY-C1 run #46201627592 was still building; TRX verification and artifact upload were not complete at last observation. The prior NVRAM PASS on `7fb2debe1c946e2673113646c1a6a51b7f4f001f` is not transferable to newer SHAs.
+- This atomic follow-up restores the default DH-2048, SHA-256/no-SHA-1 and 0600 key assertions; removes the duplicated script tail; and updates the CCD checker to require the directory-fd argument. Fetch live `main` and exact-SHA Actions to obtain the new commit's validation state.
 
 ## Current repository state
 
-- OpenVPN certificate generation previously used 1024-bit RSA and DH defaults and silently fell back to SHA-1 when the installed OpenSSL did not list SHA-256.
-- Existing non-empty RSA keys were not parsed before reuse, so weak legacy CA/server keys could remain in service.
-- Numeric RSA override values now require canonical 2048..8192 decimal values; named EC/Ed algorithms remain supported. Existing RSA keys are rejected if their size cannot be read or is below 2048 bits.
-- DH generation defaults to 2048 bits. Existing DH parameters are parsed before reuse; weak legacy material is regenerated into a same-directory temporary file and atomically replaced only after size verification. The legacy filename `dh1024.pem` is retained for existing OpenVPN configs.
-- SHA-256 is required up front; SHA-1 fallback is removed.
-- The fake-OpenSSL regression covers key-size defaults, no SHA-1, invalid `-b` values, weak/unparseable RSA keys, legacy weak-DH upgrade and failure preservation. The existing workflow watches both changed files and runs shell syntax plus the isolated regression.
+- OpenVPN certificate generation now defaults to RSA-2048 and DH-2048, requires SHA-256, rejects unsupported/weak numeric RSA sizes and refuses to reuse an RSA key whose strength cannot be verified or is below 2048 bits.
+- Existing DH parameters are parsed; weak legacy material is regenerated to a same-directory temporary file, verified before atomic replacement, and kept under the compatibility filename `dh1024.pem`.
+- The OpenVPN key-permissions regression uses disposable fake OpenSSL/OpenVPN executables and temporary storage. Its shell syntax check had passed on the parent; the execution test had been blocked by a malformed test-script splice. The follow-up restores the missing assertions and removes duplicated trailing content.
+- VPN's CCD generator uses a complete transactional ACL snapshot and publishes each staged CCD file with its opened parent-directory fd. The checker now matches that actual durability-aware API.
 
 ## Active task
 
-- Validate this exact SHA through OpenVPN certificate key-permissions, VPN server stability, AI handoff, Process inventory/lifecycle, NVRAM audit and XY-C1 firmware; inspect only exact `head_sha` matches.
-- If OpenVPN tests fail, inspect job logs and fix the source/test contract without weakening the 2048-bit floor or SHA-256 requirement.
-- If XY-C1 is pending, continue an independent stability/security task; do not claim L3 until Build, Verify TRX and artifact upload pass on this same SHA.
-- Next source slice should be independent of recent HTTPD trust, Networkmap peer/output, RAETH RX/QDMA, LAN DHCP, SmartDNS, AdGuardHome and process-identity work.
+- First action: fetch live `main` and exact-`head_sha` results for OpenVPN certificate key permissions, VPN server stability, AI handoff, Process lifecycle, NVRAM audit and XY-C1.
+- Diagnose any new exact-SHA FAIL from its job log. Do not weaken the 2048-bit RSA/DH floor or SHA-256 requirement to make a test pass.
+- If XY-C1 is PENDING, continue an independent security/stability fix. Do not claim L3 until Build, TRX verification and artifact upload pass on the same SHA.
 
 ## Verification boundary
 
-- L1: crypto policy, legacy-key checks, atomic DH upgrade and regression test are committed here; exact-SHA Actions must be fetched.
-- L2: parent HTTPD/AI/Process/NVRAM checks passed on 7fb2debe; XY-C1 remained in Build at last observation.
-- L3: only `9a89a0dd330593e611fe0a6086195bfd04d608bc` has full same-SHA Build + TRX + artifact PASS.
-- L4: no physical router crypto test, MIPS/uClibc OpenSSL compatibility test, key-generation timing benchmark or live VPN handshake is claimed.
-
-## Exact first action for the next GPT
-
-1. Fetch live `main` and exact-SHA Actions for this OpenVPN crypto slice; inspect OpenVPN cert permissions, VPN stability, AI, Process, NVRAM and XY-C1.
-2. Diagnose any actual FAIL from logs; PENDING firmware does not block independent work.
-3. Continue the next distinct stability/security defect and refresh this handoff with exact SHA and observed statuses.
+- Parent SHA `74fa07c1c98a633660a453e15d4a6b40ee233606`: AI handoff and Process PASS; OpenVPN key-permissions and VPN lifecycle FAIL for the two test/contract defects above; XY-C1 Build IN_PROGRESS, TRX/artifact PENDING at last observation.
+- This follow-up has restored the failing test and corrected the checker; exact-SHA execution results are pending until workflows run on its resulting SHA.
+- L3: only `9a89a0dd330593e611fe0a6086195bfd04d608bc` has a same-SHA Build + TRX + artifact PASS. Do not transfer L3 to later SHAs.
+- L4: no physical router crypto validation, MIPS/uClibc runtime test, live VPN handshake or hardware modem/storage test is claimed.
 
 ## Mandatory handoff checkpoint
 

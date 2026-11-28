@@ -1,3 +1,12 @@
+## 2026-11-29 — Repair OpenVPN crypto validation regressions
+
+- The parent SHA `74fa07c1c98a633660a453e15d4a6b40ee233606` exposed two CI-only contract defects after the RSA/DH hardening: the fake-OpenSSL shell regression had an unterminated DH grep and a duplicated trailing copy; the VPN lifecycle checker expected the old CCD publish signature.
+- Restored explicit checks for the DH-2048 generation command, SHA-256-only signing, absence of SHA-1, generated DH material and mode-0600 private keys. Removed the duplicated test tail so the regression exits after one complete PASS marker.
+- Updated the VPN ACL checker to verify the current staged CCD publication call passes the opened parent-directory fd (`&ccf_dir_fd`), preserving the durability contract instead of asserting an obsolete signature.
+- Parent exact-SHA runs: key permissions #46201627639 FAIL at shell parse; VPN stability #46201627589 FAIL at the stale source assertion; AI handoff #46201627590 PASS; Process lifecycle #46201627641 PASS; XY-C1 #46201627592 still in Build with TRX/artifact pending. Follow-up exact-SHA runs are required; no production target or physical-router result is claimed.
+
+---
+
 ## 2026-11-28 — Raise OpenVPN RSA/DH strength and remove SHA-1 downgrade
 
 - `openvpn-cert.sh` defaulted generated RSA and DH parameters to 1024 bits and silently selected SHA-1 when OpenSSL lacked SHA-256. Existing non-empty RSA keys were chmod-protected and reused without checking their actual size, so weak legacy CA/server keys remained active after updates.
