@@ -18,6 +18,7 @@
 #include "raeth_qdma_queue_mapping_policy.h"
 #include "raeth_qdma_register_offset_policy.h"
 #include "raeth_qdma_idle_policy.h"
+#include "raeth_qdma_tx_map_rollback_policy.h"
 
 /* skb->mark to queue mapping table */
 struct QDMA_txdesc *free_head;
@@ -731,6 +732,11 @@ int rt2880_qdma_eth_send_tso(struct END_DEVICE *ei_local,
 	dma_addr_t offset;
 	unsigned long flags;
 	int i;
+	unsigned int j;
+	int first_ctx_idx, rollback_idx;
+	unsigned int linear_txd_num, mapped_page_txd_num = 0;
+	unsigned int rollback_count, rollback_len;
+	struct QDMA_txdesc *rollback_desc;
 	int init_qid, init_qid1;
 	struct ipv6hdr *ip6h = NULL;
 	struct PSEUDO_ADAPTER *p_ad;
@@ -739,6 +745,7 @@ int rt2880_qdma_eth_send_tso(struct END_DEVICE *ei_local,
 	cpu_ptr = &init_dummy_desc;
 
 	len = length - skb->data_len;
+	linear_txd_num = cal_frag_txd_num(len);
 	dma_sync_single_for_device(&ei_local->qdma_pdev->dev,
 				   virt_to_phys(skb->data),
 				   len,
@@ -837,6 +844,7 @@ int rt2880_qdma_eth_send_tso(struct END_DEVICE *ei_local,
 	cpu_ptr->txd_info3.SWC_bit = 1;
 
 	ctx_idx = get_free_txd(ei_local, ring_no);
+	first_ctx_idx = ctx_idx;
 	cpu_ptr->txd_info2.NDP = get_phy_addr(ei_local, ctx_idx);
 	/*prev_cpu_ptr->txd_info1 = dummy_desc.txd_info1;
 	 *prev_cpu_ptr->txd_info2 = dummy_desc.txd_info2;
@@ -921,9 +929,12 @@ int rt2880_qdma_eth_send_tso(struct END_DEVICE *ei_local,
 					 offset, size, DMA_TO_DEVICE);
 			if (unlikely(dma_mapping_error
 					(&ei_local->qdma_pdev->dev,
-					 cpu_ptr->txd_info1.SDP)))
-				pr_err("[%s]dma_map_page() failed...\n",
+					 cpu_ptr->txd_info1.SDP))) {
+				pr_err("[%s]dma_map_page() failed; aborting TSO packet\n",
 				       __func__);
+				goto err_dma_map;
+			}
+			mapped_page_txd_num++;
 
 			cpu_ptr->txd_info3.SDL = (size & 0x3FFF);
 			if (ei_local->chip_name == MT7622_FE ||
@@ -1040,8 +1051,33 @@ int rt2880_qdma_eth_send_tso(struct END_DEVICE *ei_local,
 	}
 
 	return length;
-}
 
+err_dma_map:
+	/* The staged chain has not been published to QDMA_CTX_PTR. Walk the
+	 * original free-list links, unmap successful page chunks, and return
+	 * every descriptor popped for this packet, including the failed map. */
+	rollback_count = raeth_qdma_tx_rollback_allocated_count(
+		linear_txd_num, mapped_page_txd_num);
+	rollback_idx = first_ctx_idx;
+	for (j = 0; j < rollback_count; j++) {
+		if (raeth_qdma_tx_rollback_entry_has_page_mapping(
+				j, linear_txd_num, mapped_page_txd_num)) {
+			rollback_desc = ei_local->txd_pool + rollback_idx;
+			rollback_len = rollback_desc->txd_info3.SDL;
+			if (ei_local->chip_name == MT7622_FE ||
+			    ei_local->chip_name == LEOPARD_FE)
+				rollback_len |= rollback_desc->txd_info4.SDL << 14;
+			dma_unmap_page(&ei_local->qdma_pdev->dev,
+				       rollback_desc->txd_info1.SDP,
+				       rollback_len, DMA_TO_DEVICE);
+		}
+		ei_local->skb_free[rollback_idx] = NULL;
+		rollback_idx = ei_local->txd_pool_info[rollback_idx];
+	}
+	ei_local->free_txd_head[ring_no] = first_ctx_idx;
+	atomic_add(rollback_count, &ei_local->free_txd_num[ring_no]);
+	return -EIO;
+}
 /* QDMA functions */
 int fe_qdma_wait_dma_idle(void)
 {
@@ -1275,6 +1311,7 @@ int ei_qdma_start_xmit(struct sk_buff *skb, struct net_device *dev, int gmac_no)
 	struct skb_frag_struct *frag;
 	struct PSEUDO_ADAPTER *p_ad;
 	int ring_no;
+	int tx_result;
 
 	ring_no = skb->queue_mapping + (gmac_no - 1) * gmac1_txq_num;
 
@@ -1308,11 +1345,26 @@ int ei_qdma_start_xmit(struct sk_buff *skb, struct net_device *dev, int gmac_no)
 	if (likely(atomic_read(&ei_local->free_txd_num[ring_no]) >
 		   (num_of_txd + 1))) {
 		if (num_of_txd == 1)
-			rt2880_qdma_eth_send(ei_local, dev, skb,
-					     gmac_no, ring_no);
-		else
-			rt2880_qdma_eth_send_tso(ei_local, dev, skb,
+			tx_result = rt2880_qdma_eth_send(ei_local, dev, skb,
 						 gmac_no, ring_no);
+		else
+			tx_result = rt2880_qdma_eth_send_tso(ei_local, dev, skb,
+							 gmac_no, ring_no);
+		if (unlikely(tx_result < 0)) {
+			if (ei_local->features & FE_GE2_SUPPORT) {
+				if (gmac_no == 2) {
+					if (ei_local->pseudo_dev) {
+						p_ad = netdev_priv(ei_local->pseudo_dev);
+						p_ad->stat.tx_dropped++;
+					}
+				} else {
+					ei_local->stat.tx_dropped++;
+				}
+			} else {
+				ei_local->stat.tx_dropped++;
+			}
+			dev_kfree_skb_any(skb);
+		}
 	} else {
 		if (ei_local->features & FE_GE2_SUPPORT) {
 			if (gmac_no == 2) {

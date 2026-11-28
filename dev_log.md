@@ -1,4 +1,16 @@
-## 2026-11-29 — Bound RAETH QDMA DMA-idle startup polling
+## 2026-11-28 — Fail closed on QDMA TSO fragment DMA-map errors
+
+- Base main SHA: `9a89a0dd330593e611fe0a6086195bfd04d608bc`; result: THIS COMMIT. Changed `raether_qdma.c`, added a descriptor-ordinal rollback policy/header regression and source checker, wired Switch CLI host CI and XY-C1 production-input filtering, and refreshed handoff/log state.
+- Confirmed defect: `rt2880_qdma_eth_send_tso()` logged a failed `dma_map_page()` but continued to write the invalid mapping into the descriptor and could publish an incomplete chain. Since QDMA TSO descriptors are staged until tail publication, mapping failure can be unwound before hardware sees the chain.
+- On failure, the new rollback unmaps only previously successful fragment chunks, skips linear and failed descriptors, clears all reserved skb markers, restores the per-ring free-list head/count and returns `-EIO`. The xmit wrapper increments `tx_dropped` and frees the skb exactly once.
+- Added a shared descriptor-ordinal policy and GNU89 regression for first-map, linear-only, partial and multi-chunk failure shapes; a source checker verifies the error branch, mapping cleanup, free-list restoration, publication ordering and xmit drop path. Switch CLI runs the host regression under ASan/UBSan; XY-C1 path filters track the new production header.
+- Parent QDMA idle commit `9a89a0d` is fully validated: Switch CLI `#46195097208`, AI handoff `#46195097224`, Process inventory `#46195097227`, NVRAM audit `#46195097332`, and XY-C1 `#46195097205` all SUCCESS on the exact SHA. XY-C1 Build, TRX verification and artifact upload passed; artifact ID `15283731502`.
+- No local checkout exists; no local compile is claimed. Exact-SHA validation for THIS COMMIT is pending. Physical hardware remains NOT VERIFIED.
+- Successful-path QDMA mapping lifetime is a distinct follow-up: inspect target MIPS DMA ops and TX completion before changing the current no-explicit-unmap path.
+
+---
+
+## 2026-11-28 — Bound RAETH QDMA DMA-idle startup polling
 
 - Base main SHA: `6ffb1ac058fdcf652d8ef606448c4df04418945a`; result: THIS COMMIT. Changed `raether_qdma.c`, added a shared QDMA idle policy/header regression and source contract checker, wired Switch CLI host CI and XY-C1 production-input filtering, and refreshed handoff/log state.
 - Concrete fault: `fe_qdma_wait_dma_idle()` used `while (1)` and continued forever when `RX_DMA_BUSY` or `TX_DMA_BUSY` remained asserted. Unlike its PDMA counterpart, it had no timeout. Both `ei_init_qtx_prx()` and `ei_init_qtx_qrx()` call it during initialization and already propagate a nonzero result before RX allocation.
@@ -9,7 +21,7 @@
 
 ---
 
-## 2026-11-29 — Complete handoff execution contract and correct current validation state
+## 2026-11-28 — Complete handoff execution contract and correct current validation state
 
 - Base main SHA: `a532375c46e0ccb86cc03f7a8553801062d81f01`; this is a documentation checkpoint correction.
 - AI handoff run `#46194342589` on `a532375c` failed because the handoff lacked the exact required phrase `Before context exhaustion`. The handoff now contains that phrase alongside the mandatory accuracy-checkpoint and one-atomic-main-commit wording.
@@ -20,7 +32,7 @@
 
 ---
 
-## 2026-11-29 — Handoff contract and LAN DHCP verification checkpoint
+## 2026-11-28 — Handoff contract and LAN DHCP verification checkpoint
 
 - Base main SHA: `6b2c218b3e72ededbc663c75970dc97b837dfcb2`; result: THIS COMMIT.
 - WAN DHCP run `#46194202250` on exact SHA `6b2c218` is SUCCESS. Its GNU89 DHCP lease policy step and full LAN source checker completed successfully, validating malformed DNS/WINS/domain recovery.
@@ -31,7 +43,7 @@
 
 ---
 
-## 2026-11-29 — Correct LAN DHCP checker whitespace and handoff gate
+## 2026-11-28 — Correct LAN DHCP checker whitespace and handoff gate
 
 - Base main SHA: `f5f67d2dc299adb1bf532880aa0f6e8d79feb2c3`; result: THIS COMMIT. Only `scripts/check_lan_dhcp_deconfig.py`, `SESSION_HANDOFF.md` and `dev_log.md` change; no production source changes.
 - Exact-head WAN DHCP run `#46194049694` compiled and ran the new GNU89 DHCP regression successfully (`DHCP lease input policy regression: OK`), then failed because the source checker expected compacted arguments without spaces while `compact()` normalizes whitespace to one space. Corrected the assertion to match actual normalized text.
@@ -41,7 +53,7 @@
 
 ---
 
-## 2026-11-29 — Preserve last-known-good LAN DHCP optional values
+## 2026-11-28 — Preserve last-known-good LAN DHCP optional values
 
 - Base main SHA: `5392b2c6fdeaf23d52b79579f5fbca4dbfad6db5`; result: THIS COMMIT. Changed `trunk/user/rc/src/net_lan.c`, `trunk/user/rc/src/tests/dhcp_lease_policy.c`, `scripts/check_lan_dhcp_deconfig.py`, `SESSION_HANDOFF.md`, and this log.
 - Confirmed LAN DHCP callback defect: malformed non-empty DNS/WINS/domain options were sanitized to empty and published, erasing previously valid values during bound/renew despite the shared policy requiring malformed candidates to retain a valid prior value. Wired that policy into all three LAN option paths. Missing or valid-empty options still withdraw; invalid prior snapshots are never carried forward.

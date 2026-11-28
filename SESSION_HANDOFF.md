@@ -1,49 +1,46 @@
 # Session Handoff
 
-## 2026-11-29 — RAETH QDMA idle timeout and validation checkpoint
+## 2026-11-28 — QDMA TSO DMA-map rollback and validation checkpoint
 
 - Repository `Arlene206/padavan-4.4-2`; develop only on `main`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave it untouched.
-- LAN production fix `f5f67d2dc299adb1bf532880aa0f6e8d79feb2c3` preserves syntax-valid last-known-good DNS/WINS/domain when malformed non-empty DHCP renewal options arrive. Missing/valid-empty remains withdrawal; corrupted previous values are cleared.
-- Exact WAN DHCP regression run `#46194202250` on `6b2c218` is SUCCESS, including the GNU89 ASan/UBSan policy regression and LAN source checker.
-- AI handoff correction landed in `6ffb1ac058fdcf652d8ef606448c4df04418945a`; exact-head AI handoff run `#46194466775` on that SHA is SUCCESS. Required checkpoint sentence and `one atomic main commit` wording remain mandatory.
-- Process lifecycle run `#46194049649` on source SHA `f5f67d2` is SUCCESS; Process inventory run `#46194049706` is also recorded SUCCESS. The earlier `_eval()`/PID1 SIGCHLD race fix is `8327215fe4fce0a1f3ed8310c4ae7e5b4c9c24d7`.
-- XY-C1 product run `#46194049713` on production SHA `f5f67d2` remained IN_PROGRESS at last observation. Docs-only XY run `#46194202225` on `6b2c218` skipped Build/TRX/artifact and is not L3 evidence. Require exact same-SHA Build, Verify TRX, artifact upload all SUCCESS before claiming L3.
-- PR #1 is closed/unmerged; all non-document implementation/test/workflow/checker paths are represented on main, and PR-only docs are stale. Do not reopen it or repeat the inventory.
-- No local checkout exists in this API-only session; no local compile is claimed. Physical-router behavior remains NOT VERIFIED.
+- LAN DHCP optional-value fix `f5f67d2` was verified by exact WAN DHCP regression `#46194202250` on `6b2c218` (PASS).
+- QDMA idle-wait fix `9a89a0d` has complete exact-SHA validation: Switch CLI `#46195097208` PASS; AI handoff `#46195097224` PASS; Process inventory `#46195097227` PASS; NVRAM audit `#46195097332` PASS; XY-C1 `#46195097205` PASS. XY-C1 Build XY-C1, Verify TRX, artifact upload all succeeded on `9a89a0dd330593e611fe0a6086195bfd04d608bc`; artifact `XY-C1-firmware-9a89a0dd330593e611fe0a6086195bfd04d608bc` ID `15283731502`, non-expired (12,851,495 bytes). L3 is verified for that SHA only.
+- PR #1 is closed/unmerged; all non-document implementation/test/workflow/checker files are represented on main. PR-only docs are stale. Do not reopen or repeat that inventory.
+- No local checkout exists in this API-only session; no local compile is claimed. Physical-router verification remains NOT VERIFIED.
 
 ## Current repository state
 
-- Parent main SHA for the QDMA idle-timeout slice: `6ffb1ac058fdcf652d8ef606448c4df04418945a`; result: THIS COMMIT. Fetch live `main` before each subsequent write.
-- Backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and is frozen.
-- The exact defect was `fe_qdma_wait_dma_idle()` in `raether_qdma.c`: `while (1)` continues forever if either `RX_DMA_BUSY` or `TX_DMA_BUSY` remains asserted. Both `ei_init_qtx_prx()` and `ei_init_qtx_qrx()` already propagate a nonzero wait result before RX allocation.
-- This change caps QDMA startup polling at 1000 reads, checks both busy masks, logs the final GLO_CFG value and returns `-ETIMEDOUT`. A shared GNU89 policy and ASan/UBSan regression plus source checker are wired into Switch CLI stability; the XY-C1 path filter includes the new production policy header.
+- Parent main SHA for this TSO map-error slice: `9a89a0dd330593e611fe0a6086195bfd04d608bc`; result: THIS COMMIT. Fetch live `main` before every next write.
+- Confirmed defect: `rt2880_qdma_eth_send_tso()` logged a failed `dma_map_page()` but continued to use the invalid DMA address and could publish an incomplete descriptor chain.
+- The new failure path aborts before `QDMA_CTX_PTR` publication, unmaps only earlier successful fragment chunks, clears `skb_free` markers, restores the original ring free-list head/count and returns `-EIO`. The xmit wrapper drops/frees the skb once and updates the appropriate `tx_dropped` counter.
+- A shared descriptor-ordinal policy, GNU89 ASan/UBSan test and source-contract checker are wired into Switch CLI. The new production helper header is added to XY-C1 path filtering.
 
 ## Active task
 
-- First inspect exact-SHA Switch CLI Actions for the new QDMA policy regression/source checker and XY-C1 Build/TRX/artifact. On FAIL inspect the first causal job log; on PENDING continue independent source work.
-- The older product run `#46194049713` on `f5f67d2` was IN_PROGRESS at last observation. Do not wait on it or transfer its state to this commit.
-- After this bounded-wait slice is verified, continue RAETH DMA/RX review. Next candidate: map QDMA TSO fragment `dma_map_page()` failure rollback and matching unmap/lifetime before editing; do not make speculative ownership changes.
-- PR #1 preservation inventory is complete. Do not repeat USB storage/hotplug, LAN optional-field, PID1 SIGCHLD, or PR #1 audits without new evidence.
+- Inspect this commit's exact-SHA Switch CLI regression/checker and XY-C1 Build/TRX/artifact. On FAIL read the first causal job log and repair; on PENDING continue independent work.
+- Parent `9a89a0d` Switch CLI, AI handoff, Process inventory, NVRAM audit and XY-C1 are all SUCCESS. Do not transfer these results to THIS COMMIT.
+- After this rollback slice passes, inspect the successful-path QDMA page mapping lifetime. Completion housekeeping frees the skb without an explicit `dma_unmap_page()`; inspect the supported MIPS DMA API/ops and completion contract before changing this path.
+- Do not repeat LAN optional-option, QDMA idle-wait, USB storage/hotplug, PID1 SIGCHLD or PR #1 preservation work without new evidence.
 
 ## Verification boundary
 
-- L1: QDMA idle polling is now bounded by a 1000-read policy, checks RX/TX busy bits, and returns `-ETIMEDOUT`; both init callers stop before RX allocation on error. LAN DHCP optional-option recovery remains in place.
-- L2: new GNU89 ASan/UBSan policy regression and source checker are included in Switch CLI Actions. Exact-SHA result for THIS COMMIT is pending.
-- L3: NOT YET VERIFIED. The prior source SHA `f5f67d2` build run was still pending; the docs-only `6b2c218` XY run skipped Build/TRX/artifact. Require all three product steps to pass on one SHA.
-- L4: physical-router QDMA busy-stuck recovery, throughput under load and LAN DHCP resolver behavior NOT VERIFIED.
+- L1: source path now rejects a failed TSO page mapping, unwinds earlier successful maps, restores descriptors and prevents submission of an invalid chain.
+- L2: GNU89 ASan/UBSan policy regression and static integration checker are added to Switch CLI; exact-SHA result for THIS COMMIT is pending.
+- L3: verified for parent `9a89a0d` only. THIS COMMIT requires its own Build XY-C1, Verify TRX and artifact upload PASS on the exact same SHA.
+- L4: physical-router TSO map failure, descriptor reuse and throughput under load NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and backup refs; inspect exact-head Switch CLI QDMA host regression/source checker and XY-C1 Build, Verify TRX, artifact upload. Claim L3 only if all three XY steps succeed for the same SHA.
-2. AI handoff run `#46194466775` is SUCCESS on parent `6ffb1ac`. The older XY product run `#46194049713` on `f5f67d2` was IN_PROGRESS at last observation; do not infer L3 from `6b2c218` because its product steps were skipped.
-3. Continue QDMA/PDMA RX/TX ownership review. Map QDMA TSO fragment `dma_map_page()` failure rollback and matching unmap lifecycle before attempting a separate fix. Preserve backup and use one complete tree plus expected-SHA non-forced main update.
+1. Fetch live `main` and backup refs; inspect this commit's exact-head Switch CLI map-rollback regression and XY-C1 Build, Verify TRX, artifact upload. Claim L3 only when all product steps pass on the same SHA.
+2. Inspect supported MIPS DMA mapping ops and QDMA TX completion lifecycle to establish whether successful page mappings are explicitly unmapped. Do not modify successful-path lifetime without proving the required DMA API behavior.
+3. Preserve frozen backup; every multi-file task is one complete Git tree and one atomic main commit with non-forced expected-SHA update.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and compare it with this handoff before ending. Verify the source baseline, active task, exact-head Actions, validation boundary, blockers and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
 
-## Cross-session execution mandate
+# Cross-session execution mandate
 
 The mandatory execution rule is one atomic main commit per logical task: create all blobs, one complete Git tree and one commit, then update `main` using `force:false` and the expected parent SHA. Preserve the frozen backup and executable file modes.
 
