@@ -461,8 +461,8 @@ assert "udhcpc_bound_script_failure_requires_deconfig(state==REQUESTING)" in fai
 assert 'deconfig_status = udhcp_run_script(NULL, "deconfig");' in failure_body
 assert "udhcpc_deconfig_retry_required(deconfig_status)" in failure_body
 assert "udhcpc_schedule_deconfig_retry(INIT_SELECTING, 0," in failure_body
-assert failure_body.index("if (script_status != 0)") < failure_body.index(
-    "udhcpc_bound_script_failure_requires_deconfig(state == REQUESTING)"
+assert failure_compact.index("if(script_status!=0)") < failure_compact.index(
+    "udhcpc_bound_script_failure_requires_deconfig(state==REQUESTING)"
 )
 
 assert "#define DECONFIG_PENDING 7" in busybox
