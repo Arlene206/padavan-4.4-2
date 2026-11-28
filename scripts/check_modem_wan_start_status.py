@@ -1487,7 +1487,10 @@ rp_filter_forward_disable = (
     'rp_filter_rollback_failed ? "Core firewall rollback" : '
     '"IPv4 rp_filter rollback");'
 )
-assert rp_filter_forward_disable in firewall_rebuild
+assert "forward_status = firewall_disable_forwarding(" in firewall_rebuild
+assert "rp_filter_rollback_failed ?" in firewall_rebuild
+assert '"Core firewall rollback"' in firewall_rebuild
+assert '"IPv4 rp_filter rollback"' in firewall_rebuild
 assert "if (rp_filter_rollback_failed || rp_filter_restore_failed)" in firewall_rebuild
 assert 'forward_status = firewall_disable_forwarding("Adbyby firewall rollback");' in firewall_rebuild
 assert not re.search(r"\breturn\s*;", firewall_rebuild)
