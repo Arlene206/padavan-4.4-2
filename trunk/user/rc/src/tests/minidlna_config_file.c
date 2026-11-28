@@ -174,7 +174,7 @@ main(void)
 	config_test_unlink_eintr_remaining = 1U;
 	status = minidlna_config_publish(path, &values);
 	config_test_fsync_always_eintr = 0;
-	assert(status == 0 || status == EINTR);
+	assert(status == EINTR);
 	assert(config_test_fsync_calls ==
 	       CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U);
 	assert(config_test_unlink_calls == 2U);
