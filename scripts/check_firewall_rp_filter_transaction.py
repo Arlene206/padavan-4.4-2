@@ -65,7 +65,9 @@ assert startup.index("firewall_rp_filter_read_current(man_if, &rp_filter_previou
 assert startup.index('set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)') < startup.index(
     "firewall_core_restore_transaction_active = 1"
 )
-assert "firewall_rp_filter_restore_if_current(man_if, i_rp, rp_filter_previous)" in startup
+startup_compact = "".join(startup.split())
+assert ("firewall_rp_filter_restore_if_current(man_if,i_rp,"
+        "rp_filter_previous)") in startup_compact
 assert "rp_filter_operation_failed = 1;" in startup
 assert "rp_filter_rollback_failed = firewall_restore_transaction_rollback_failed(" in startup
 assert "firewall_rp_filter_should_restore_snapshot(" in startup
