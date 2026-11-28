@@ -759,6 +759,19 @@ get_qmi_handle(const char *fn)
 static int qmi_control_network(const char *, int);
 
 static int
+qmi_control_network_rollback_start(const char *device_path)
+{
+	const char *control_node;
+
+	if (!device_path)
+		return EINVAL;
+	control_node = strrchr(device_path, '/');
+	if (!control_node || !control_node[1])
+		return EINVAL;
+	return qmi_control_network(control_node + 1, 0);
+}
+
+static int
 qmi_control_network_start(const char *device_path)
 {
 	struct nvram_transaction transaction;
@@ -974,6 +987,28 @@ qmi_control_network_start(const char *device_path)
 		start_argv[argc++] = apn;
 		start_argv[argc++] = "--autoconnect";
 		start_argv[argc] = NULL;
+
+		/*
+		 * The modem can accept a start request before uqmi persists the PDH.
+		 * Reserve a nonnumeric recovery marker first; uqmi atomically replaces
+		 * it only after the numeric handle is safely published.
+		 */
+		if (modem_qmi_status_file_publish_pending(QMI_HANDLE_PDH) != 0) {
+			status = errno > 0 ? errno : EIO;
+			if (has_credentials) {
+				cleanup_status = modem_qmi_credentials_file_cleanup_retry(
+					&credentials_file);
+				if (cleanup_status != 0)
+					logmessage(LOGNAME,
+						   "cannot remove QMI authentication staging directory after pending-marker failure (status=%d)",
+						   cleanup_status);
+			}
+			logmessage(LOGNAME,
+				   "cannot reserve QMI packet-data recovery marker; refusing network start (status=%d)",
+				   status);
+			goto done;
+		}
+
 		start_status = _eval(start_argv, NULL, 0, NULL);
 		errno = 0;
 		pdh_handle = get_qmi_handle(QMI_HANDLE_PDH);
@@ -997,12 +1032,9 @@ qmi_control_network_start(const char *device_path)
 				if (modem_qmi_start_cleanup_failure_requires_stop(
 					    cleanup_status, attempt_status,
 					    ambiguous_session)) {
-					const char *control_node = strrchr(device_path, '/');
-					int rollback_status = EINVAL;
+					int rollback_status =
+						qmi_control_network_rollback_start(device_path);
 
-					if (control_node && control_node[1])
-						rollback_status = qmi_control_network(
-							control_node + 1, 0);
 					if (rollback_status != 0)
 						logmessage(LOGNAME,
 							   "QMI session rollback after credential cleanup failure failed (status=%d); preserving session markers",
@@ -1020,10 +1052,23 @@ qmi_control_network_start(const char *device_path)
 			   "uqmi start-network did not publish a valid packet-data handle (command status=%d, handle=%d)",
 			   start_status, pdh_handle);
 
-		/* Preserve valid or unreadable PDH state if a session may exist. */
-		if (modem_qmi_start_attempt_preserve_handle(ambiguous_session,
-								   pdh_handle, handle_read_status))
+		/*
+		 * The modem may have accepted the request even when uqmi did not leave
+		 * a numeric PDH (for example, if status-file publication failed).
+		 * Stop using the persisted WDS CID before returning failure. A failed
+		 * stop leaves the pending marker and CID in place, blocking new starts.
+		 */
+		if (modem_qmi_start_attempt_requires_stop(attempt_status,
+							  ambiguous_session)) {
+			int rollback_status =
+				qmi_control_network_rollback_start(device_path);
+
+			if (rollback_status != 0)
+				logmessage(LOGNAME,
+					   "ambiguous QMI start rollback failed (status=%d); preserving session markers",
+					   rollback_status);
 			goto done;
+		}
 
 		/* Remove any partial/invalid publication before a retry. */
 		unlink_status = unlink(QMI_HANDLE_PDH);
@@ -1035,12 +1080,6 @@ qmi_control_network_start(const char *device_path)
 				   cleanup_status);
 			goto done;
 		}
-		/*
-		 * A failed command with a published handle may have created a live
-		 * session. Do not launch a duplicate session blindly.
-		 */
-		if (ambiguous_session)
-			goto done;
 		/* Complete the backoff before retry; sleep() returns a remainder on EINTR. */
 		if (i + 1 < MAX_QMI_TRIES)
 			modem_wait_full_delay(1U, sleep);

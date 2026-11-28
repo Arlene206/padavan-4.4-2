@@ -106,14 +106,16 @@ modem_qmi_stop_preflight(int client_id, int client_id_status,
 	return packet_data_status > 0 ? packet_data_status : EIO;
 }
 
-/* A valid PDH from an ambiguous start may be the only recovery handle. */
-/* Preserve non-missing PDH state while a start result is ambiguous. */
+/*
+ * A start result can be ambiguous even when no numeric PDH was published:
+ * the modem may have accepted the request before handle publication or the
+ * command transport failed. Recover using the persisted WDS CID.
+ */
 static inline int
-modem_qmi_start_attempt_preserve_handle(int ambiguous_session,
-					int packet_data_handle, int handle_read_status)
+modem_qmi_start_attempt_requires_stop(int attempt_status,
+				      int ambiguous_session)
 {
-	return ambiguous_session &&
-		(packet_data_handle >= 0 || handle_read_status != ENOENT);
+	return attempt_status != 0 && ambiguous_session != 0;
 }
 
 /*

@@ -3,12 +3,20 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
 
 #include "modem_wan_start_policy.h"
+#include "config_file_sync.h"
+
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
 
 #ifndef O_NOFOLLOW
 #error "QMI status-file reads require O_NOFOLLOW support"
@@ -31,6 +39,91 @@ modem_qmi_status_file_metadata_status(const struct stat *st)
 	    (st->st_mode & 07777) != 0600 || st->st_nlink != 1)
 		return EPERM;
 	return 0;
+}
+
+/*
+ * Reserve the PDH marker before asking the modem to start a data session.
+ * uqmi atomically replaces this sentinel with the numeric handle on success.
+ * If handle publication fails after the modem accepted the request, the
+ * invalid sentinel makes subsequent starts fail closed until stop-network
+ * reconciles the possibly live WDS session.
+ */
+static inline int
+modem_qmi_status_file_publish_pending(const char *path)
+{
+	static const char pending[] = "pending";
+	char staging[PATH_MAX];
+	struct stat st;
+	int length, fd = -1, saved_errno;
+	size_t offset = 0;
+	ssize_t written;
+
+	if (!path || path[0] != '/') {
+		errno = EINVAL;
+		return -1;
+	}
+	length = snprintf(staging, sizeof(staging), "%s.tmp.XXXXXX", path);
+	if (length < 0 || (size_t)length >= sizeof(staging)) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+
+	fd = mkstemp(staging);
+	if (fd < 0)
+		return -1;
+	if (fcntl(fd, F_SETFD, FD_CLOEXEC) != 0)
+		goto failed;
+	if (fchmod(fd, 0600) != 0 || fstat(fd, &st) != 0)
+		goto failed;
+	if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() ||
+	    (st.st_mode & 07777) != 0600 || st.st_nlink != 1) {
+		errno = EPERM;
+		goto failed;
+	}
+
+	while (offset < sizeof(pending) - 1) {
+		written = write(fd, pending + offset,
+				sizeof(pending) - 1 - offset);
+		if (written < 0) {
+			if (errno == EINTR)
+				continue;
+			goto failed;
+		}
+		if (written == 0) {
+			errno = EIO;
+			goto failed;
+		}
+		offset += (size_t)written;
+	}
+	if (config_file_sync_fd(fd) != 0)
+		goto failed;
+	if (close(fd) != 0) {
+		fd = -1;
+		goto failed;
+	}
+	fd = -1;
+
+	/* link() gives us an atomic no-replace publication on the same /tmp fs. */
+	if (link(staging, path) != 0)
+		goto failed;
+	if (unlink(staging) != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		if (unlink(staging) != 0 && errno != ENOENT) {
+			(void)unlink(path);
+			errno = saved_errno;
+			goto failed;
+		}
+	}
+	return 0;
+
+failed:
+	saved_errno = errno > 0 ? errno : EIO;
+	if (fd >= 0)
+		(void)close(fd);
+	if (staging[0])
+		(void)unlink(staging);
+	errno = saved_errno;
+	return -1;
 }
 
 /*

@@ -76,6 +76,8 @@ cmd_wds_start_network_cb(struct qmi_dev *qmi, struct qmi_request *req, struct qm
 					   (unsigned long)res.data.packet_data_handle) != 0) {
 			blobmsg_add_string(&status, "error",
 					   "Failed to publish packet data handle");
+			/* The modem may already have started the session. */
+			req->ret = QMI_ERROR_NO_DATA;
 			return;
 		}
 		blobmsg_add_u32(&status, "handle", res.data.packet_data_handle);

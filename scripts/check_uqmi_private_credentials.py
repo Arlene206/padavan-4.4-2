@@ -26,6 +26,9 @@ def main() -> None:
     modem_test = (RC / "tests/modem_qmi_credentials_file.c").read_text()
     start_policy = (RC / "modem_wan_start_policy.h").read_text()
     start_policy_test = (RC / "tests/modem_wan_start_policy.c").read_text()
+    status_reader = (RC / "modem_qmi_status_file.h").read_text()
+    status_reader_test = (RC / "tests/modem_qmi_status_file.c").read_text()
+    wds_start = body((UQMI / "commands-wds.c").read_text(), "cmd_wds_start_network_cb(")
     parser = (UQMI / "uqmi-private-credentials.c").read_text()
     parser_header = (UQMI / "uqmi-private-credentials.h").read_text()
     parser_test = (UQMI / "tests/private_credentials.c").read_text()
@@ -80,12 +83,33 @@ def main() -> None:
         "if(modem_qmi_start_cleanup_failure_requires_stop(cleanup_status,attempt_status,ambiguous_session))",
         credential_cleanup,
     )
-    rollback_call = qmi_start_compact.index("qmi_control_network(control_node+1,0)", rollback_gate)
+    rollback_call = qmi_start_compact.index(
+        "qmi_control_network_rollback_start(device_path)", rollback_gate
+    )
     rollback_log = qmi_start_compact.index("if(rollback_status!=0)", rollback_call)
     preserve_errno = qmi_start_compact.index("errno=cleanup_status;", rollback_log)
     assert credential_cleanup < rollback_gate < rollback_call < rollback_log < preserve_errno
+    rollback_helper = body(modem, "qmi_control_network_rollback_start(")
+    assert "return qmi_control_network(control_node + 1, 0);" in rollback_helper
+    pending_publish = qmi_start_compact.index(
+        "modem_qmi_status_file_publish_pending(QMI_HANDLE_PDH)"
+    )
+    start_network = qmi_start_compact.index(
+        "start_status=_eval(start_argv,NULL,0,NULL)", pending_publish
+    )
+    assert pending_publish < start_network
     assert "modem_qmi_start_cleanup_failure_requires_stop" in start_policy
     assert "test_qmi_credential_cleanup_failure_rolls_back_possible_session" in start_policy_test
+    assert "modem_qmi_status_file_publish_pending(QMI_HANDLE_PDH)" in qmi_start
+    assert "qmi_control_network_rollback_start(device_path)" in qmi_start
+    assert "modem_qmi_start_attempt_requires_stop(attempt_status, ambiguous_session)" in "".join(qmi_start.split())
+    assert "modem_qmi_start_attempt_requires_stop" in start_policy
+    assert "test_qmi_ambiguous_start_rolls_back_before_returning_failure" in start_policy_test
+    assert "uqmi_status_file_write(\"/tmp/qmi-handle\"" in wds_start
+    assert "req->ret = QMI_ERROR_NO_DATA;" in wds_start
+    assert 'static const char pending[] = "pending";' in status_reader
+    assert "link(staging, path)" in status_reader
+    assert "test_qmi_status_file_pending_marker_blocks_duplicate_start" in status_reader_test
 
     assert '#include "modem_qmi_credentials_file.h"' in modem
     assert "mkdtemp(" in modem_header

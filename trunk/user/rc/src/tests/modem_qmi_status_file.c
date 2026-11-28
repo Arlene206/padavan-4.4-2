@@ -68,6 +68,42 @@ test_qmi_status_file_metadata_policy(void)
 }
 
 static void
+test_qmi_status_file_pending_marker_blocks_duplicate_start(const char *directory)
+{
+	char path[512], contents[16] = { 0 };
+	struct stat st;
+	ssize_t count;
+	int fd, handle = 71;
+
+	make_path(path, sizeof(path), directory, "pending");
+	assert(modem_qmi_status_file_publish_pending(path) == 0);
+	assert(stat(path, &st) == 0);
+	assert(S_ISREG(st.st_mode));
+	assert(st.st_uid == geteuid());
+	assert((st.st_mode & 07777) == 0600);
+	assert(st.st_nlink == 1);
+
+	fd = open(path, O_RDONLY | O_NOFOLLOW);
+	assert(fd >= 0);
+	count = read(fd, contents, sizeof(contents) - 1);
+	assert(count == 7);
+	assert(close(fd) == 0);
+	assert(strcmp(contents, "pending") == 0);
+
+	/* The numeric reader rejects the in-flight sentinel, preventing another
+	 * start from mistaking a possibly active session for an absent PDH. */
+	assert(modem_qmi_status_file_read(path, &handle) == EINVAL);
+	assert(handle == -1);
+	assert(modem_qmi_existing_pdh_start_status(-1, EINVAL) == EINVAL);
+
+	/* Publishing over any existing marker is prohibited. */
+	errno = 0;
+	assert(modem_qmi_status_file_publish_pending(path) == -1);
+	assert(errno == EEXIST);
+	assert(unlink(path) == 0);
+}
+
+static void
 test_qmi_status_file_reads_only_valid_numeric_handle(const char *directory)
 {
 	char path[512];
@@ -188,6 +224,7 @@ main(void)
 	assert(directory != NULL);
 	assert(chmod(directory, 0700) == 0);
 	test_qmi_status_file_metadata_policy();
+	test_qmi_status_file_pending_marker_blocks_duplicate_start(directory);
 	test_qmi_status_file_reads_only_valid_numeric_handle(directory);
 	test_qmi_status_file_rejects_symlinks_and_fifo_without_blocking(directory);
 	test_qmi_status_file_enforces_permissions_and_link_count(directory);

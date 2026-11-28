@@ -80,19 +80,17 @@ test_qmi_start_retry_is_blocked_when_session_may_exist(void)
 }
 
 static void
-test_qmi_ambiguous_start_preserves_published_handle(void)
+test_qmi_ambiguous_start_rolls_back_before_returning_failure(void)
 {
-	assert(modem_qmi_start_attempt_preserve_handle(1, 17, 0));
-	assert(modem_qmi_start_attempt_preserve_handle(1, 0, 0));
-	assert(modem_qmi_start_attempt_preserve_handle(1, -1, EACCES));
-	assert(modem_qmi_start_attempt_preserve_handle(1, -1, EINVAL));
-	assert(modem_qmi_start_attempt_preserve_handle(1, -1, EIO));
-	assert(!modem_qmi_start_attempt_preserve_handle(1, -1, ENOENT));
-	assert(!modem_qmi_start_attempt_preserve_handle(0, -1, ENOENT));
-	assert(!modem_qmi_start_attempt_preserve_handle(0, 17, 0));
-	assert(!modem_qmi_start_attempt_preserve_handle(0, 0, 0));
-}
+	/* A missing, invalid or readable PDH can all accompany a live session. */
+	assert(modem_qmi_start_attempt_requires_stop(EIO, 1));
+	assert(modem_qmi_start_attempt_requires_stop(EPERM, 1));
 
+	/* A certain failure with no session evidence remains retryable. */
+	assert(!modem_qmi_start_attempt_requires_stop(EIO, 0));
+	assert(!modem_qmi_start_attempt_requires_stop(0, 1));
+	assert(!modem_qmi_start_attempt_requires_stop(0, 0));
+}
 static void
 test_qmi_credential_cleanup_failure_rolls_back_possible_session(void)
 {
@@ -984,7 +982,7 @@ main(void)
 	test_qmi_stop_status_requires_success_before_cleanup();
 	test_qmi_start_requires_command_success_and_valid_handle();
 	test_qmi_start_retry_is_blocked_when_session_may_exist();
-	test_qmi_ambiguous_start_preserves_published_handle();
+	test_qmi_ambiguous_start_rolls_back_before_returning_failure();
 	test_qmi_credential_cleanup_failure_rolls_back_possible_session();
 	test_qmi_start_preflight_reuses_cid_and_blocks_duplicate_pdh();
 	test_qmi_stop_preflight_uses_only_the_persisted_wds_client_id();
