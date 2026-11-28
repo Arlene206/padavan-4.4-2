@@ -15,6 +15,7 @@
 static char last_temp[PATH_MAX];
 static int write_mode, write_calls;
 static int fsync_mode, fsync_calls;
+static int sync_parent_mode, sync_parent_calls;
 
 struct scripted_read_fixture {
   const char *data;
@@ -113,10 +114,20 @@ static int fail_rename(const char *a, const char *b) {
 static int fail_close(int fd) {
   int rc = close(fd); if (rc != 0) return rc; errno = EIO; return -1;
 }
+static int test_sync_parent(const char *path) {
+  ++sync_parent_calls;
+  if (sync_parent_mode) {
+    errno = EIO;
+    return -1;
+  }
+  return rstats_file_sync_parent(path);
+}
 static void ops_init(struct rstats_file_ops *o) {
   fsync_mode = 0; fsync_calls = 0;
+  sync_parent_mode = 0; sync_parent_calls = 0;
   o->mkstemp_fn = test_mkstemp; o->fchmod_fn = fchmod; o->write_fn = test_write;
   o->fsync_fn = test_fsync; o->close_fn = close; o->rename_fn = rename; o->unlink_fn = unlink;
+  o->sync_parent_fn = test_sync_parent;
 }
 static void put(const char *p, const char *s) {
   int fd = open(p, O_WRONLY|O_CREAT|O_TRUNC, 0600);
@@ -370,6 +381,39 @@ static void test_null_safe_system_time_policy(void) {
   value.tm_year = 121; /* a year beyond the boundary */
   assert(rstats_time_has_valid_year(&value, 2020));
 }
+
+static void
+test_parent_directory_sync_failure_is_reported_after_publication(
+    const char *target)
+{
+  struct rstats_file_ops ops;
+  FILE *stream;
+  char temporary[PATH_MAX];
+
+  ops_init(&ops);
+  sync_parent_mode = 1;
+  assert(rstats_file_write_atomic_with_ops(
+      target, "raw-visible-sync-failed", 23, &ops) == -1);
+  assert(errno == EIO && sync_parent_calls == 1);
+  /* rename already committed the new inode; only durability is uncertain. */
+  expect(target, "raw-visible-sync-failed");
+  temp_gone();
+
+  ops_init(&ops);
+  stream = rstats_file_open_stream(target, temporary, sizeof(temporary));
+  assert(stream != NULL);
+  assert(fputs("stream-visible-sync-failed", stream) >= 0);
+  sync_parent_mode = 1;
+  errno = 0;
+  assert(rstats_file_publish_stream_with_sync(
+      stream, temporary, target, test_sync_parent) == -1);
+  assert(errno == EIO && sync_parent_calls == 1);
+  expect(target, "stream-visible-sync-failed");
+  assert(access(temporary, F_OK) < 0 && errno == ENOENT);
+
+  sync_parent_mode = 0;
+}
+
 
 static void test_atomic_write_and_fsync_retries(const char *target) {
   struct rstats_file_ops ops;
@@ -721,6 +765,7 @@ int main(void) {
   expect(target, "json-new"); assert(access(stage, F_OK) < 0 && errno == ENOENT);
 
   test_atomic_write_and_fsync_retries(target);
+  test_parent_directory_sync_failure_is_reported_after_publication(target);
   test_nvram_selector_status_results();
   test_history_selector_copy_results();
   test_nvram_history_load_status();

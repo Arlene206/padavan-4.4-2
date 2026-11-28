@@ -290,7 +290,9 @@ jobs:
                         "rename", "unlink", "lstat", "S_ISREG"):
               assert token in file_policy, "missing atomic-file guarantee: " + token
           for token in ("fflush(stream)", "ferror(stream)", "fclose(stream)",
-                        "rename(temporary, target)"):
+                        "rename(temporary, target)", "rstats_file_sync_parent",
+                        "O_DIRECTORY | O_CLOEXEC", "sync_parent_fn(path)",
+                        "sync_parent_fn(target)"):
               assert token in file_policy, "missing stream-publication check: " + token
           for token in ("RSTATS_PENDING_TIME_REFRESH", "RSTATS_PENDING_SPEED_EXPORT",
                         "RSTATS_PENDING_HISTORY_EXPORT", "RSTATS_PENDING_TERMINATE",
@@ -301,6 +303,7 @@ jobs:
                         "test_bounded_open_eintr",
                         "test_exact_read_retries_eintr_and_short_reads",
                         "test_atomic_write_and_fsync_retries",
+                        "test_parent_directory_sync_failure_is_reported_after_publication",
                         "test_new_file_modes_follow_umask", "scripted_read",
                         "fail_fsync", "fail_close", "fail_rename", "/dev/full",
                         "rstats persistence and signal policy: PASS"):
@@ -309,6 +312,11 @@ jobs:
           for token in ("rstats_file_creation_mode", "umask(0)", "umask(mask)",
                         "0666 & ~mask"):
               assert token in file_policy
+          raw_publisher = body(file_policy, "rstats_file_write_atomic_with_ops(")
+          stream_publisher = body(file_policy, "rstats_file_publish_stream_with_sync(")
+          assert raw_publisher.index("rename_fn(temporary, path)") < raw_publisher.index("sync_parent_fn(path)")
+          assert stream_publisher.index("rename(temporary, target)") < stream_publisher.index("sync_parent_fn(target)")
+          assert "replacement is already visible" in file_policy
           assert file_policy.count("mode = rstats_file_creation_mode();") == 2
 
           assert '{ "rstats",' in dispatcher and "rstats_main" in dispatcher

@@ -180,6 +180,9 @@ rstats_file_read_close_result(int read_result, int read_errno,
   return read_result;
 }
 
+typedef int (*rstats_file_sync_parent_fn)(const char *path);
+static inline int rstats_file_sync_parent(const char *path);
+
 struct rstats_file_ops {
   int (*mkstemp_fn)(char *template_path);
   int (*fchmod_fn)(int fd, mode_t mode);
@@ -188,10 +191,12 @@ struct rstats_file_ops {
   int (*close_fn)(int fd);
   int (*rename_fn)(const char *old_path, const char *new_path);
   int (*unlink_fn)(const char *path);
+  rstats_file_sync_parent_fn sync_parent_fn;
 };
 
 static const struct rstats_file_ops rstats_file_system_ops = {
-  mkstemp, fchmod, write, fsync, close, rename, unlink
+  mkstemp, fchmod, write, fsync, close, rename, unlink,
+  rstats_file_sync_parent
 };
 
 /*
@@ -229,8 +234,60 @@ rstats_file_fsync_retry(int fd, int (*fsync_fn)(int))
 }
 
 /*
- * Publish a complete replacement in the target directory. A failed write,
- * sync, close or rename leaves the previous target untouched.
+ * Persist the directory entry after an atomic rename. File-content fsync
+ * alone does not make the renamed directory entry durable across a crash.
+ */
+static inline int
+rstats_file_sync_parent(const char *path)
+{
+  char parent[PATH_MAX];
+  char *slash;
+  size_t path_length;
+  int fd;
+  int saved_errno;
+
+  if (!path || !*path) {
+    errno = EINVAL;
+    return -1;
+  }
+  path_length = strlen(path);
+  if (path_length >= sizeof(parent)) {
+    errno = ENAMETOOLONG;
+    return -1;
+  }
+  memcpy(parent, path, path_length + 1U);
+  slash = strrchr(parent, '/');
+  if (!slash) {
+    parent[0] = '.';
+    parent[1] = '\0';
+  } else if (slash == parent) {
+    slash[1] = '\0';
+  } else {
+    *slash = '\0';
+  }
+
+  fd = open(parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  if (fd < 0)
+    return -1;
+  if (rstats_file_fsync_retry(fd, fsync) != 0) {
+    saved_errno = errno > 0 ? errno : EIO;
+    (void)close(fd);
+    errno = saved_errno;
+    return -1;
+  }
+  if (close(fd) != 0) {
+    if (errno == 0)
+      errno = EIO;
+    return -1;
+  }
+  return 0;
+}
+
+
+/*
+ * File write, data sync, close and rename failures leave the previous target
+ * untouched. A parent-directory sync failure is reported after rename: the
+ * replacement is already visible, but crash durability is unconfirmed.
  */
 static inline int
 rstats_file_write_atomic_with_ops(const char *path, const void *buffer,
@@ -255,7 +312,7 @@ rstats_file_write_atomic_with_ops(const char *path, const void *buffer,
     ops = &rstats_file_system_ops;
   if (!ops->mkstemp_fn || !ops->fchmod_fn || !ops->write_fn ||
       !ops->fsync_fn || !ops->close_fn || !ops->rename_fn ||
-      !ops->unlink_fn) {
+      !ops->unlink_fn || !ops->sync_parent_fn) {
     errno = EINVAL;
     return -1;
   }
@@ -313,6 +370,11 @@ rstats_file_write_atomic_with_ops(const char *path, const void *buffer,
 
   if (ops->rename_fn(temporary, path) != 0)
     goto fail;
+  created = 0;
+  if (ops->sync_parent_fn(path) != 0) {
+    errno = errno > 0 ? errno : EIO;
+    return -1;
+  }
 
   return 0;
 
@@ -391,16 +453,19 @@ fail:
 
 /*
  * Finish a stdio-generated staging file only after buffered output, fsync and
- * close have succeeded. The caller must use a same-directory staging path.
+ * close have succeeded. A successful rename is followed by a parent-directory
+ * sync; failure of that final sync is reported after the new file is visible.
  */
 static inline int
-rstats_file_publish_stream(FILE *stream, const char *temporary,
-                           const char *target)
+rstats_file_publish_stream_with_sync(
+    FILE *stream, const char *temporary, const char *target,
+    rstats_file_sync_parent_fn sync_parent_fn)
 {
   int fd;
   int saved_errno = 0;
 
-  if (!stream || !temporary || !*temporary || !target || !*target) {
+  if (!stream || !temporary || !*temporary || !target || !*target ||
+      !sync_parent_fn) {
     errno = EINVAL;
     return -1;
   }
@@ -418,14 +483,29 @@ rstats_file_publish_stream(FILE *stream, const char *temporary,
     saved_errno = errno ? errno : EIO;
 
   if (saved_errno == 0) {
-    if (rename(temporary, target) == 0)
-      return 0;
-    saved_errno = errno ? errno : EIO;
+    if (rename(temporary, target) != 0) {
+      saved_errno = errno ? errno : EIO;
+    } else {
+      if (sync_parent_fn(target) == 0)
+        return 0;
+      /* Rename already published the new file; don't pretend rollback. */
+      saved_errno = errno ? errno : EIO;
+      errno = saved_errno;
+      return -1;
+    }
   }
 
   (void) unlink(temporary);
   errno = saved_errno;
   return -1;
+}
+
+static inline int
+rstats_file_publish_stream(FILE *stream, const char *temporary,
+                           const char *target)
+{
+  return rstats_file_publish_stream_with_sync(
+      stream, temporary, target, rstats_file_sync_parent);
 }
 
 #endif /* RSTATS_FILE_POLICY_H */
