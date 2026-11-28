@@ -263,6 +263,15 @@ publish = c_function_body(lan, "lan_dhcp_publish_hosts_and_schedule_retry(")
 assert "lan_hosts_retry" not in lan
 
 bound_compact = compact(bound)
+# Malformed optional fields must retain valid prior values, while withdrawals clear them.
+assert bound.count("dhcp_lease_optional_value_select(") == 3
+for selected in ("lease_dns", "lease_wins", "lease_domain"):
+    assert (selected + " = (char *)dhcp_lease_optional_value_select(") in bound
+for previous in ("previous_dns", "previous_wins"):
+    assert ("dhcp_lease_ipv4_list_is_valid(nvram_state." + previous + ",255,16,1)") in bound_compact
+assert "previous_domain_valid = !*nvram_state.previous_domain ||" in bound
+assert "dnsmasq_valid_server_domain(nvram_state.previous_domain)" in bound
+assert "test_lan_dhcp_optional_values_keep_last_valid_when_malformed" in test
 assert "ap_mode_status = get_ap_mode_status(&is_ap_mode);" in bound_compact
 assert "refresh_mode_status = lan_dhcp_hosts_refresh_ap_mode_resolve( ap_mode_status, is_ap_mode, &refresh_as_ap);" in bound_compact
 assert "if (refresh_mode_status != 0)" in bound_compact

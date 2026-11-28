@@ -3269,6 +3269,8 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	int networkmap_status, networkmap_retry_status;
 	int is_ap_mode = 1, refresh_as_ap = 1;
 	int ap_mode_status, refresh_mode_status;
+	int lease_dns_valid, lease_wins_valid, lease_domain_valid;
+	int previous_dns_valid, previous_wins_valid, previous_domain_valid;
 	struct dhcp_lease_nvram_value lease_state[7];
 	struct lan_dhcp_bound_context context;
 	struct lan_dhcp_bound_nvram_state nvram_state;
@@ -3320,30 +3322,44 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	if (!has_gateway)
 		gateway_buf[0] = '\0';
 
+	/* Missing/empty optional options are withdrawals. A malformed option
+	 * must not erase a previously validated value from the last good lease. */
 	value = getenv("dns");
 	lease_dns = value ? trim_r(value) : "";
-	if (!dhcp_lease_ipv4_list_is_valid(lease_dns, 255, 16, 1)) {
+	lease_dns_valid = dhcp_lease_ipv4_list_is_valid(lease_dns, 255, 16, 1);
+	previous_dns_valid = dhcp_lease_ipv4_list_is_valid(
+		nvram_state.previous_dns, 255, 16, 1);
+	if (!lease_dns_valid)
 		logmessage("DHCP LAN Client",
 			"ignoring invalid DHCP DNS list on %s", lan_ifname);
-		lease_dns = "";
-	}
+	lease_dns = (char *)dhcp_lease_optional_value_select(
+		lease_dns, nvram_state.previous_dns,
+		lease_dns_valid, previous_dns_valid);
 
 	value = getenv("wins");
 	lease_wins = value ? trim_r(value) : "";
-	if (!dhcp_lease_ipv4_list_is_valid(lease_wins, 255, 16, 1)) {
+	lease_wins_valid = dhcp_lease_ipv4_list_is_valid(lease_wins, 255, 16, 1);
+	previous_wins_valid = dhcp_lease_ipv4_list_is_valid(
+		nvram_state.previous_wins, 255, 16, 1);
+	if (!lease_wins_valid)
 		logmessage("DHCP LAN Client",
 			"ignoring invalid DHCP WINS list on %s", lan_ifname);
-		lease_wins = "";
-	}
+	lease_wins = (char *)dhcp_lease_optional_value_select(
+		lease_wins, nvram_state.previous_wins,
+		lease_wins_valid, previous_wins_valid);
 
 	value = getenv("domain");
 	lease_domain = value ? trim_r(value) : "";
-	if (*lease_domain && !dnsmasq_valid_server_domain(lease_domain)) {
+	lease_domain_valid = !*lease_domain ||
+		dnsmasq_valid_server_domain(lease_domain);
+	previous_domain_valid = !*nvram_state.previous_domain ||
+		dnsmasq_valid_server_domain(nvram_state.previous_domain);
+	if (!lease_domain_valid)
 		logmessage("DHCP LAN Client",
 			"ignoring invalid DHCP domain on %s", lan_ifname);
-		lease_domain = "";
-	}
-
+	lease_domain = (char *)dhcp_lease_optional_value_select(
+		lease_domain, nvram_state.previous_domain,
+		lease_domain_valid, previous_domain_valid);
 	value = getenv("lease");
 	status = lan_dhcp_effective_lease_seconds(
 		value ? trim_r(value) : NULL, &parsed_lease);

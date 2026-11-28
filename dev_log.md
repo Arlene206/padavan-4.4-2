@@ -1,3 +1,13 @@
+## 2026-11-29 — Preserve last-known-good LAN DHCP optional values
+
+- Base main SHA: `5392b2c6fdeaf23d52b79579f5fbca4dbfad6db5`; result: THIS COMMIT. Changed `trunk/user/rc/src/net_lan.c`, `trunk/user/rc/src/tests/dhcp_lease_policy.c`, `scripts/check_lan_dhcp_deconfig.py`, `SESSION_HANDOFF.md`, and this log.
+- Confirmed LAN DHCP callback defect: malformed non-empty DNS/WINS/domain options were sanitized to empty and published, erasing previously valid values during bound/renew despite the shared policy requiring malformed candidates to retain a valid prior value. Wired that policy into all three LAN option paths. Missing or valid-empty options still withdraw; invalid prior snapshots are never carried forward.
+- Added GNU89 policy cases for malformed DNS/WINS/domain values, valid replacement, explicit withdrawal and corrupt prior values; extended the LAN production source contract to require all three selection callsites and prior-value validation.
+- Local compile/test NOT RUN (API-only session with no local checkout). WAN DHCP callback and XY-C1 exact-SHA Actions are pending after this commit; firmware L3 and physical-router L4 are not claimed.
+- Existing workflow path filters cover all changed production/test/checker paths; no filter update was necessary.
+
+---
+
 ## 2026-11-28 — Harden USB storage hotplug and automount boundaries
 
 - SD/MMC removal now queues the global eject worker only for canonical whole-disk names; MMC boot0/boot1/RPMB/GPP and partition nodes are excluded. SD partition-base derivation is validated before tuning/mount, rejecting malformed identities such as `sda1x2` → `sda1x`.

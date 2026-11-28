@@ -1021,6 +1021,66 @@ test_dhcp_lease_optional_value_select_preserves_valid_previous(void)
 }
 
 static void
+test_lan_dhcp_optional_values_keep_last_valid_when_malformed(void)
+{
+	const char *candidate, *previous, *selected;
+
+	/* A malformed DNS/WINS list keeps the validated value already in NVRAM. */
+	candidate = "8.8.8.8;reboot";
+	previous = "1.1.1.1";
+	selected = dhcp_lease_optional_value_select(
+		candidate, previous,
+		dhcp_lease_ipv4_list_is_valid(candidate, 255, 16, 1),
+		dhcp_lease_ipv4_list_is_valid(previous, 255, 16, 1));
+	assert(strcmp(selected, previous) == 0);
+
+	candidate = "192.0.2.53;192.0.2.999";
+	previous = "192.0.2.10";
+	selected = dhcp_lease_optional_value_select(
+		candidate, previous,
+		dhcp_lease_ipv4_list_is_valid(candidate, 255, 16, 1),
+		dhcp_lease_ipv4_list_is_valid(previous, 255, 16, 1));
+	assert(strcmp(selected, previous) == 0);
+
+	/* A valid replacement is accepted; a valid empty option is a withdrawal. */
+	candidate = "8.8.4.4";
+	selected = dhcp_lease_optional_value_select(
+		candidate, previous,
+		dhcp_lease_ipv4_list_is_valid(candidate, 255, 16, 1),
+		dhcp_lease_ipv4_list_is_valid(previous, 255, 16, 1));
+	assert(strcmp(selected, candidate) == 0);
+	candidate = "";
+	selected = dhcp_lease_optional_value_select(
+		candidate, previous,
+		dhcp_lease_ipv4_list_is_valid(candidate, 255, 16, 1),
+		dhcp_lease_ipv4_list_is_valid(previous, 255, 16, 1));
+	assert(strcmp(selected, "") == 0);
+
+	/* The domain option uses the same rule with its dedicated grammar. */
+	candidate = "lan.example/reboot";
+	previous = "lan.example";
+	selected = dhcp_lease_optional_value_select(
+		candidate, previous,
+		!*candidate || dnsmasq_valid_server_domain(candidate),
+		!*previous || dnsmasq_valid_server_domain(previous));
+	assert(strcmp(selected, previous) == 0);
+	candidate = "";
+	selected = dhcp_lease_optional_value_select(
+		candidate, previous,
+		!*candidate || dnsmasq_valid_server_domain(candidate),
+		!*previous || dnsmasq_valid_server_domain(previous));
+	assert(strcmp(selected, "") == 0);
+
+	/* A malformed value must not resurrect a corrupt previous snapshot. */
+	candidate = "bad-option";
+	previous = "also-bad";
+	selected = dhcp_lease_optional_value_select(
+		candidate, previous,
+		dhcp_lease_ipv4_list_is_valid(candidate, 255, 16, 1),
+		dhcp_lease_ipv4_list_is_valid(previous, 255, 16, 1));
+	assert(strcmp(selected, "") == 0);
+}
+static void
 test_dhcp_lease_mtu_option_withdrawal_restores_default(void)
 {
 	int mtu = 0, supported = 0, reapply = 0;
@@ -1456,6 +1516,7 @@ main(void)
 	test_dhcp_lease_nvram_reverse_snapshot_validates_complete_tuple();
 	test_dhcp_lease_text_fits_buffer();
 	test_dhcp_lease_optional_value_select_preserves_valid_previous();
+	test_lan_dhcp_optional_values_keep_last_valid_when_malformed();
 	test_dhcp_lease_nvram_publish_restores_full_wan_bound_tuple();
 	test_dhcp_lease_fast_renew_publishes_dltime_as_one_checked_value();
 	puts("DHCP lease input policy regression: OK");
