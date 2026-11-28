@@ -5,20 +5,24 @@ from pathlib import Path
 ROOT = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth")
 QDMA = (ROOT / "raether_qdma.c").read_text()
 
+
 def compact(source: str) -> str:
     return " ".join(source.split())
 
-assert compact(function_body('int f(void) { /* } { */ if (1) { } // }\\n return 0; }', "int f(void)")) == "/* } { */ if (1) { } // } return 0;"
 
 def mask_comments_and_literals(source: str) -> str:
-    """Blank non-code regions while preserving source offsets and newlines."""
+    """Blank C comments and literals while preserving offsets and line breaks."""
     masked = list(source)
     state = "code"
     quote = ""
     position = 0
+    slash = chr(47)
+    star = chr(42)
+    backslash = chr(92)
+    newline = chr(10)
 
     def blank(index: int) -> None:
-        if masked[index] not in ("\\n", "\\r"):
+        if masked[index] != newline and masked[index] != chr(13):
             masked[index] = " "
 
     while position < len(source):
@@ -26,36 +30,36 @@ def mask_comments_and_literals(source: str) -> str:
         following = source[position + 1] if position + 1 < len(source) else ""
 
         if state == "code":
-            if char == "/" and following == "*":
+            if char == slash and following == star:
                 blank(position)
                 blank(position + 1)
                 state = "block_comment"
                 position += 2
                 continue
-            if char == "/" and following == "/":
+            if char == slash and following == slash:
                 blank(position)
                 blank(position + 1)
                 state = "line_comment"
                 position += 2
                 continue
-            if char in ('"', "'"):
+            if char == chr(34) or char == chr(39):
                 quote = char
                 blank(position)
                 state = "literal"
         elif state == "block_comment":
             blank(position)
-            if char == "*" and following == "/":
+            if char == star and following == slash:
                 blank(position + 1)
                 state = "code"
                 position += 2
                 continue
         elif state == "line_comment":
-            if char == "\\n":
+            if char == newline:
                 state = "code"
             else:
                 blank(position)
         else:
-            if char == "\\\\":
+            if char == backslash:
                 blank(position)
                 if following:
                     blank(position + 1)
@@ -86,6 +90,15 @@ def function_body(source: str, signature: str) -> str:
             if depth == 0:
                 return source[opening + 1:position]
     raise AssertionError(f"unterminated function: {signature}")
+
+
+# Regression: braces inside comments, string literals and character literals
+# must not terminate a function body.
+probe = ('int sample(void) { /* } { */ if (1) { } // }' + chr(10) +
+         ' const char *s = "}"; char c = \'}\'; return 0; }')
+assert compact(function_body(probe, "int sample(void)")) == (
+    '/* } { */ if (1) { } // } const char *s = "}"; char c = \'}\'; return 0;'
+)
 
 assert '#include "raeth_qdma_tx_map_rollback_policy.h"' in QDMA
 tso = compact(function_body(QDMA, "int rt2880_qdma_eth_send_tso("))

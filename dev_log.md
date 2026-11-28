@@ -1,3 +1,13 @@
+## 2026-11-29 — Correct QDMA checker parser ordering and handoff section contract
+
+- Base main SHA: 66bfd4c039ddd9f476ae1e8e832b540e12175121; result: THIS COMMIT. Changed scripts/check_raeth_qdma_tso_map_rollback.py, SESSION_HANDOFF.md, and dev_log.md; no production source changed.
+- Exact Switch CLI run #46196787568 failed after the QDMA rollback GNU89 ASan/UBSan executable and earlier RAETH source checks passed. The newly inserted parser fixture executed before function_body was defined and raised NameError. Rewrote the checker in definition-before-use order and added a C-aware scanner that masks comments and string/character literals without shifting source offsets or line endings; fixture covers braces in all three non-code forms.
+- Exact AI handoff run #46196787537 failed only because the handoff heading was written as '## Active engineering task' rather than the required literal '## Active task'. Restored the exact contract heading. The earlier exact Switch CLI run #46196540844 on parent 15aaad4 failed before this parser correction on braces inside commented code.
+- XY-C1 run #46196540846 on 15aaad4 was still building XY-C1 at checkpoint; Verify TRX and artifact upload were pending. NVRAM run #46196540894 on 15aaad4 completed SUCCESS. Neither result is transferable to this new SHA.
+- No local checkout or local C/kernel build is available in this session. Exact-head Switch CLI and AI handoff checks must pass before treating the QDMA rollback slice as verified. L3 requires Build XY-C1, Verify TRX and artifact upload on one identical SHA; L4 physical-router testing remains NOT VERIFIED.
+
+---
+
 ## 2026-11-29 — Make QDMA TSO source checker brace-aware
 
 - Base main SHA: 15aaad4c7c215e2d66b4551b572ea2eccc9afb4e; result: THIS COMMIT. Changed scripts/check_raeth_qdma_tso_map_rollback.py, SESSION_HANDOFF.md, and dev_log.md; no production source changed.

@@ -11,13 +11,13 @@
 
 ## Current repository state
 
-- Current main SHA before this checkpoint: 15aaad4c7c215e2d66b4551b572ea2eccc9afb4e; this checkpoint is based on that SHA. Re-fetch live main before every write.
-- Latest Switch CLI run #46196540844 (push, exact head 15aaad4c7c215e2d66b4551b572ea2eccc9afb4e) FAILED in scripts/check_raeth_qdma_tso_map_rollback.py after the GNU89 ASan/UBSan policy executable and the preceding RAETH contracts passed. The causal failure is the checker's brace matcher counting braces inside C comments in ei_qdma_start_xmit(), not a production compile/test failure.
-- The checker now masks C comments, string literals and character literals while preserving source offsets/newlines before matching braces; a focused fixture includes braces inside comments. Exact-SHA rerun is required.
-- XY-C1 run #46196540846 on 15aaad4 was IN_PROGRESS at the last observation; NVRAM audit #46196540894 was also IN_PROGRESS. Do not report either as PASS until final results are fetched. The exact 15aaad4 AI/Process suites were not triggered by this commit's path set.
+- Current main SHA before this checkpoint: 66bfd4c039ddd9f476ae1e8e832b540e12175121; this checkpoint is based on that SHA. Re-fetch live main before every write.
+- Switch CLI run #46196540844 on exact SHA 15aaad4 failed because the checker brace matcher counted braces inside C comments. The follow-up run #46196787568 on exact SHA 66bfd4 also FAILED: the new parser fixture called function_body before its definition, raising NameError before source checks. The GNU89 ASan/UBSan rollback policy executable and preceding RAETH checks passed in both runs; neither failure indicates a production compile/runtime regression.
+- This correction defines the comment/literal-aware parser before executing its fixture, uses character codes for newline/backslash handling to avoid escaping mistakes, and keeps the fixture after the parser definition. Exact-SHA Switch CLI rerun is required.
+- XY-C1 run #46196540846 on 15aaad4 remains IN_PROGRESS at Build XY-C1; TRX and artifact upload are pending. NVRAM audit #46196540894 on the same SHA completed SUCCESS. AI handoff run #46196787537 on 66bfd4 failed because this handoff used heading 'Active engineering task' instead of the required exact heading '## Active task'; that heading is corrected here. Exact 66bfd4 AI handoff did not pass.
 - Rollback-count reasoning: TSO's first staged descriptor is the already allocated/published head; the rollback list starts at the next descriptor. For nonzero linear data, only linear_txd_num - 1 linear descriptors are followed by page descriptors; a zero-length linear head begins page mapping at ordinal zero. The corrected helper covers both cases.
 
-## Active engineering task
+## Active task
 
 - Finish the exact-head Switch CLI checker failure first. Inspect its rerun and exact-SHA XY-C1 Build/TRX/artifact status.
 - Then continue the established QDMA DMA lifetime investigation: successful TSO dma_map_page() calls are not currently paired with dma_unmap_page() in TX completion or teardown. MIPS dma_unmap_page() must be called as the counterpart to dma_map_page(), including the non-coherent cache/post-DMA and DMA-debug paths; do not substitute physical-address assumptions for the DMA API.
@@ -28,7 +28,7 @@
 ## Verification boundary
 
 - L1: failed TSO page-map error now aborts before publishing the staged chain, unmaps earlier successful fragment maps, restores the descriptor free list/count, clears skb markers, and propagates -EIO. A follow-up corrected rollback descriptor ordinals.
-- L2: GNU89 ASan/UBSan QDMA rollback-policy test PASSED on exact SHA 15aaad4; source checker FAILED because of its comment-unaware brace matcher. This checker correction still requires exact-head Switch CLI PASS.
+- L2: GNU89 ASan/UBSan QDMA rollback-policy test PASSED on exact SHAs 15aaad4 and 66bfd4. Source-contract checker FAILED on 15aaad4 because of comment braces, then failed on 66bfd4 due to the parser fixture NameError. The corrected parser/fixture requires exact-head Switch CLI PASS.
 - L3: verified only for parent 9a89a0dd330593e611fe0a6086195bfd04d608bc. No L3 claim for 735783d or 15aaad4 until Build XY-C1, Verify TRX and artifact upload all PASS on one identical SHA.
 - L4: TSO map-failure recovery, descriptor reuse and sustained traffic on physical router NOT VERIFIED.
 
