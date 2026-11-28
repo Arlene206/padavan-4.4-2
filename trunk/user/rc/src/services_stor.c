@@ -799,7 +799,7 @@ samba_run_smbpasswd(const char *passdb_path, const char *username,
 {
 	char input_path[] = "/tmp/.smbpasswd-input.XXXXXX";
 	char newline = '\n';
-	int input_fd = -1, status;
+	int input_fd = -1, status, saved_errno;
 	pid_t child, waited;
 
 	if (!samba_passdb_password_is_safe(password))
@@ -815,7 +815,7 @@ samba_run_smbpasswd(const char *passdb_path, const char *username,
 	    samba_write_all(input_fd, password, strlen(password)) != 0 ||
 	    samba_write_all(input_fd, &newline, 1) != 0 ||
 	    lseek(input_fd, 0, SEEK_SET) < 0 ||
-	    unlink(input_path) != 0)
+	    config_file_unlink_staged(input_path) != 0)
 		goto failed;
 
 	child = fork();
@@ -853,13 +853,34 @@ samba_run_smbpasswd(const char *passdb_path, const char *username,
 	return 0;
 
 failed:
-	if (input_fd >= 0)
-		close(input_fd);
-	unlink(input_path);
+	saved_errno = errno ? errno : EIO;
+	if (input_fd >= 0) {
+		(void)close(input_fd);
+		input_fd = -1;
+	}
+	if (config_file_unlink_staged(input_path) != 0) {
+		int cleanup_errno = errno ? errno : EIO;
+		logmessage("Samba Server",
+			   "unable to remove private smbpasswd stdin staging file (errno %d)",
+			   cleanup_errno);
+		saved_errno = cleanup_errno;
+	}
+	errno = saved_errno;
 	return -1;
 }
 
 #if defined (APP_SMBD36)
+static int
+samba_remove_private_passdb(const char *staged_path)
+{
+	if (config_file_unlink_staged(staged_path) == 0)
+		return 0;
+	logmessage("Samba Server",
+		   "unable to remove private passdb staging file %s (errno %d)",
+		   staged_path ? staged_path : "(null)", errno ? errno : EIO);
+	return -1;
+}
+
 static int
 samba_prepare_private_passdb(char *staged_path, size_t staged_path_size)
 {
@@ -874,13 +895,19 @@ samba_prepare_private_passdb(char *staged_path, size_t staged_path_size)
 	if (fd < 0)
 		return -1;
 	if (fchmod(fd, 0600) != 0) {
-		close(fd);
-		unlink(staged_path);
+		int saved_errno = errno ? errno : EIO;
+		(void)close(fd);
+		if (samba_remove_private_passdb(staged_path) != 0)
+			saved_errno = errno ? errno : EIO;
+		errno = saved_errno;
 		return -1;
 	}
 	close_result = close(fd);
 	if (close_result != 0) {
-		unlink(staged_path);
+		int saved_errno = errno ? errno : EIO;
+		if (samba_remove_private_passdb(staged_path) != 0)
+			saved_errno = errno ? errno : EIO;
+		errno = saved_errno;
 		return -1;
 	}
 
@@ -2063,7 +2090,7 @@ account_snapshot_done:
 
 	if (credential_failed) {
 #if defined (APP_SMBD36)
-		unlink(staged_passdb);
+		samba_remove_private_passdb(staged_passdb);
 #endif
 		logmessage("Samba Server", "credential provisioning failed; four-file account/passdb/config transaction will roll back");
 		goto out;
@@ -2073,7 +2100,7 @@ account_snapshot_done:
 	/* Flush the staged private database before making it visible. */
 	if (samba_config_transaction_sync_file(staged_passdb) != 0) {
 		saved_errno = errno ? errno : EIO;
-		unlink(staged_passdb);
+		samba_remove_private_passdb(staged_passdb);
 		logmessage("Samba Server",
 			   "staged passdb could not be durably synchronized (errno %d)",
 			   saved_errno);
@@ -2082,7 +2109,7 @@ account_snapshot_done:
 	}
 	if (rename(staged_passdb, SAMBA_CONFIG_TRANSACTION_PASSDB) != 0) {
 		saved_errno = errno ? errno : EIO;
-		unlink(staged_passdb);
+		samba_remove_private_passdb(staged_passdb);
 		logmessage("Samba Server", "unable to publish staged passdb (errno %d)",
 			   saved_errno);
 		errno = saved_errno;

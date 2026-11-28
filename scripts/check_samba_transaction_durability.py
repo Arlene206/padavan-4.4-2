@@ -186,6 +186,20 @@ assert "samba_config_transaction_recover_with_accounts(" in run_samba
 assert "stagedpassdbcouldnotbedurablysynchronized" in run_samba
 
 
+# Credential-bearing temporary files must always use bounded EINTR-safe cleanup.
+smbpasswd_stdin = compact(function_body(SERVICES, "samba_run_smbpasswd("))
+assert smbpasswd_stdin.count("config_file_unlink_staged(input_path)") == 2
+assert "unable to remove private smbpasswd stdin staging file" in SERVICES
+passdb_remove = compact(function_body(SERVICES, "samba_remove_private_passdb("))
+assert "config_file_unlink_staged(staged_path)" in passdb_remove
+passdb_prepare = compact(function_body(SERVICES, "samba_prepare_private_passdb("))
+assert "samba_remove_private_passdb(staged_path)" in passdb_prepare
+assert "unable to remove private passdb staging file" in SERVICES
+assert "samba_remove_private_passdb(staged_passdb)" in SERVICES
+assert "unlink(input_path)" not in smbpasswd_stdin
+assert "unlink(staged_path)" not in passdb_prepare
+
+print("Samba private credential staging cleanup contract: PASS")
 print("Samba committed-versus-rolled-back recovery reporting: PASS")
 
 
