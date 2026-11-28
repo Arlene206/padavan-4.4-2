@@ -1259,6 +1259,8 @@ jobs:
           assert "uqmi_wms_address_has_payload_after_prefix(_send.smsc)" in wms_source
           assert "uqmi_wms_address_has_payload_after_prefix(_send.target)" in wms_source
           assert "Invalid SMS address" in wms_source
+          assert "if (text[0] == '+')" in wms_number_policy
+          assert "if (!text[0])" in wms_number_policy
           assert "for (; *text; ++text)" in wms_number_policy
           assert '#include "uqmi-nas-mode-policy.h"' in nas_source
           assert "uqmi_parse_nas_mode_mask(arg, modes, ARRAY_SIZE(modes), &val)" in nas_source

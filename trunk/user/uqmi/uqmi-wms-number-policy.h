@@ -10,8 +10,15 @@
 static inline int
 uqmi_wms_number_is_decimal(const char *text)
 {
-	if (!text)
+	if (!text || !text[0])
 		return 0;
+
+	/* '+' is the international-number marker consumed by the BCD encoder. */
+	if (text[0] == '+') {
+		++text;
+		if (!text[0])
+			return 0;
+	}
 
 	for (; *text; ++text)
 		if (*text < '0' || *text > '9')

@@ -8,7 +8,8 @@ test_decimal_addresses_use_semi_octet_encoding(void)
 {
 	assert(uqmi_wms_number_is_decimal("1234567890"));
 	assert(uqmi_wms_number_is_decimal("001234"));
-	assert(uqmi_wms_number_is_decimal(""));
+	assert(uqmi_wms_number_is_decimal("+12345"));
+	assert(!uqmi_wms_number_is_decimal(""));
 }
 
 static void
@@ -17,7 +18,9 @@ test_alphanumeric_addresses_use_gsm_7bit_encoding(void)
 	assert(!uqmi_wms_number_is_decimal("alice"));
 	assert(!uqmi_wms_number_is_decimal("12INFO"));
 	assert(!uqmi_wms_number_is_decimal("service-code"));
-	assert(!uqmi_wms_number_is_decimal("+12345"));
+	assert(!uqmi_wms_number_is_decimal("+"));
+	assert(!uqmi_wms_number_is_decimal("++12345"));
+	assert(!uqmi_wms_number_is_decimal("12+345"));
 	assert(!uqmi_wms_number_is_decimal(NULL));
 }
 
