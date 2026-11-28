@@ -252,7 +252,11 @@ static void qmi_connect_service_cb(struct qmi_dev *qmi, struct qmi_request *req,
 	if (!msg)
 		return;
 
-	qmi_parse_ctl_allocate_cid_response(msg, &res);
+	if (qmi_parse_ctl_allocate_cid_response(msg, &res) != 0) {
+		req->ret = QMI_ERROR_INVALID_DATA;
+		creq->cid = -1;
+		return;
+	}
 	creq->cid = res.data.allocation_info.cid;
 }
 

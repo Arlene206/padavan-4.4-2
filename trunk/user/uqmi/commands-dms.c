@@ -24,7 +24,10 @@ static void cmd_dms_get_pin_status_cb(struct qmi_dev *qmi, struct qmi_request *r
 {
 	struct qmi_dms_uim_get_pin_status_response res;
 
-	qmi_parse_dms_uim_get_pin_status_response(msg, &res);
+	if (qmi_parse_dms_uim_get_pin_status_response(msg, &res) != 0) {
+		req->ret = QMI_ERROR_INVALID_DATA;
+		return;
+	}
 	if (res.set.pin1_status) {
 		blobmsg_add_string(&status, "pin1_status", get_pin_status(res.data.pin1_status.current_status));
 		blobmsg_add_u32(&status, "pin1_verify_tries", (int32_t) res.data.pin1_status.verify_retries_left);
@@ -76,7 +79,10 @@ static void cmd_dms_get_imsi_cb(struct qmi_dev *qmi, struct qmi_request *req, st
 {
 	struct qmi_dms_uim_get_imsi_response res;
 
-	qmi_parse_dms_uim_get_imsi_response(msg, &res);
+	if (qmi_parse_dms_uim_get_imsi_response(msg, &res) != 0) {
+		req->ret = QMI_ERROR_INVALID_DATA;
+		return;
+	}
 	if (res.data.imsi)
 		blobmsg_add_string(&status, "number", res.data.imsi);
 }

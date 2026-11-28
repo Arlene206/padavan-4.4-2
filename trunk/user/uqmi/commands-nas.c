@@ -100,7 +100,10 @@ cmd_nas_get_signal_info_cb(struct qmi_dev *qmi, struct qmi_request *req, struct 
 {
 	struct qmi_nas_get_signal_info_response res;
 
-	qmi_parse_nas_get_signal_info_response(msg, &res);
+	if (qmi_parse_nas_get_signal_info_response(msg, &res) != 0) {
+		req->ret = QMI_ERROR_INVALID_DATA;
+		return;
+	}
 
 	if (res.set.cdma_signal_strength) {
 		blobmsg_add_string(&status, "type", "cdma");
@@ -159,7 +162,10 @@ cmd_nas_get_serving_system_cb(struct qmi_dev *qmi, struct qmi_request *req, stru
 		[QMI_NAS_REGISTRATION_STATE_UNKNOWN] = "unknown",
 	};
 
-	qmi_parse_nas_get_serving_system_response(msg, &res);
+	if (qmi_parse_nas_get_serving_system_response(msg, &res) != 0) {
+		req->ret = QMI_ERROR_INVALID_DATA;
+		return;
+	}
 
 	if (res.set.serving_system) {
 		int state = res.data.serving_system.registration_state;

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 
 #include "qmi-message.h"
+#include "uqmi-response-arena-policy.h"
 
 static uint8_t buf[QMI_BUFFER_LEN];
 static unsigned int buf_ofs;
@@ -21,15 +22,48 @@ void __qmi_alloc_reset(void)
 void *__qmi_alloc_static(unsigned int len)
 {
 	void *ret;
+	size_t offset, next_used;
 
-	if (buf_ofs + len > sizeof(buf)) {
+	if (uqmi_qmi_response_arena_reserve(sizeof(buf), buf_ofs, len,
+	                                    &offset, &next_used) != 0) {
 		fprintf(stderr, "ERROR: static buffer for message data too small\n");
 		abort();
 	}
+	ret = &buf[offset];
+	buf_ofs = (unsigned int)next_used;
+	if (len)
+		memset(ret, 0, len);
+	return ret;
+}
 
-	ret = &buf[buf_ofs];
-	buf_ofs += len;
-	memset(ret, 0, len);
+void *__qmi_alloc_response(size_t len)
+{
+	void *ret;
+	size_t offset, next_used;
+
+	if (uqmi_qmi_response_arena_reserve(sizeof(buf), buf_ofs, len,
+	                                    &offset, &next_used) != 0)
+		return NULL;
+	ret = &buf[offset];
+	buf_ofs = (unsigned int)next_used;
+	if (len)
+		memset(ret, 0, len);
+	return ret;
+}
+
+void *__qmi_alloc_array_response(size_t count, size_t element_size)
+{
+	void *ret;
+	size_t offset, next_used;
+
+	if (uqmi_qmi_response_arena_reserve_array(sizeof(buf), buf_ofs,
+	                                          count, element_size,
+	                                          &offset, &next_used) != 0)
+		return NULL;
+	ret = &buf[offset];
+	buf_ofs = (unsigned int)next_used;
+	if (count && element_size)
+		memset(ret, 0, count * element_size);
 	return ret;
 }
 
@@ -37,9 +71,13 @@ char *__qmi_copy_string(void *data, unsigned int len)
 {
 	char *res;
 
-	res = (char *) &buf[buf_ofs];
-	buf_ofs += len + 1;
-	memcpy(res, data, len);
+	if (len == (unsigned int)-1)
+		return NULL;
+	res = __qmi_alloc_response((size_t)len + 1);
+	if (!res)
+		return NULL;
+	if (len)
+		memcpy(res, data, len);
 	res[len] = 0;
 	return res;
 }
@@ -115,22 +153,25 @@ int qmi_check_message_status(void *tlv_buf, unsigned int len)
 		uint16_t status;
 		uint16_t code;
 	} __packed *status;
+	int result = QMI_ERROR_NO_DATA;
+	int have_status = 0;
 
-	while ((tlv = tlv_get_next(&tlv_buf, &len)) != NULL) {
+	/* Validate the whole TLV stream, not only the prefix before result code. */
+	while (len != 0) {
+		tlv = tlv_get_next(&tlv_buf, &len);
+		if (!tlv)
+			return QMI_ERROR_INVALID_DATA;
 		if (tlv->type != 2)
 			continue;
-
 		if (tlv_data_len(tlv) != sizeof(*status))
 			return QMI_ERROR_INVALID_DATA;
-
-		status = (void *) tlv->data;
-		if (!status->status)
-			return 0;
-
-		return le16_to_cpu(status->code);
+		if (have_status)
+			continue;
+		status = (void *)tlv->data;
+		result = status->status ? le16_to_cpu(status->code) : 0;
+		have_status = 1;
 	}
-
-	return QMI_ERROR_NO_DATA;
+	return result;
 }
 
 void *qmi_msg_get_tlv_buf(struct qmi_msg *qm, int *tlv_len)

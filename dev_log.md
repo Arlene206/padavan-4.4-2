@@ -1,3 +1,13 @@
+## 2026-11-28 — Bound QMI generated response parsing and arena allocation
+
+- Generated response parsing copied peer-sized strings into a fixed 2048-byte arena through an unchecked `__qmi_copy_string()`; variable arrays multiplied peer-controlled element counts without checking remaining capacity. A malformed modem response could overrun the arena or abort uqmi.
+- Generated parsers treated an incomplete trailing TLV header as normal end-of-stream. The shared result-status scanner also returned immediately after finding the result TLV and skipped later malformed bytes.
+- Added checked byte/array reservations, non-aborting response allocators, generated allocation and malformed-TLV error paths, full-stream status validation, and parser-result guards at all 10 CLI response callbacks plus the CTL client-ID allocation callback.
+- Added GNU89 ASan/UBSan boundary tests and a source checker tying the policy to the allocator, generator, parser loop and callback sites. Local host execution NOT RUN in this API-only session; exact-head USB and XY-C1 checks are required. Physical modem/router L4 NOT VERIFIED.
+- Parent main SHA: `13d765deb2aa1f941a0c726dac4752981fcf2c59`; result: THIS COMMIT.
+
+---
+
 ## 2026-11-28 — Align WMS GSM septet workflow contract and handoff validator
 
 - On parent `8718963033aaf0d188ba64699203dd999be9e84d`, exact USB run #46163111045 passed the WMS GNU89 ASan/UBSan classification test but failed its Python source contract: a negative substring assertion also matched the valid `(*cursor >= 0x25U && *cursor <= 0x3fU)` predicate. Removed that redundant assertion and obsolete references to the superseded ASCII-only helper; retained the positive current-policy checks.

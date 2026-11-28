@@ -80,7 +80,9 @@ sub gen_tlv_parse_field($$$$) {
 
 			$var_data .= $indent."\t$var\_n++;\n";
 			$data .= $indent."$iterator = $size;\n";
-			$data .= $indent."$var = __qmi_alloc_static($iterator * sizeof($var\[0]));\n";
+			$data .= $indent."$var = __qmi_alloc_array_response($iterator, sizeof($var\[0]));\n";
+			$data .= $indent."if (!$var)\n";
+			$data .= $indent."\tgoto error_alloc;\n";
 			$data .= $indent."while($iterator\-- > 0) {\n";
 		}
 
@@ -124,6 +126,8 @@ sub gen_tlv_parse_field($$$$) {
 			$data .= $indent."\t$iterator = $maxsize;\n";
 		};
 		$data .= $indent.$var." = __qmi_copy_string(get_next($iterator), $iterator);\n";
+		$data .= $indent."if (!$var)\n";
+		$data .= $indent."\tgoto error_alloc;\n";
 		return $data, 1;
 	} elsif ($type eq "guint-sized") {
 		my $size = $elem->{"guint-size"};
@@ -208,8 +212,14 @@ EOF
 	memset(res, 0, sizeof(*res));
 
 	__qmi_alloc_reset();
-	while ((tlv = tlv_get_next(&tlv_buf, &tlv_len)) != NULL) {
-		unsigned int cur_tlv_len = le16_to_cpu(tlv->len);
+	while (tlv_len) {
+		unsigned int cur_tlv_len;
+		unsigned int ofs = 0;
+
+		tlv = tlv_get_next(&tlv_buf, &tlv_len);
+		if (!tlv)
+			goto error_len;
+		cur_tlv_len = le16_to_cpu(tlv->len);
 		unsigned int ofs = 0;
 
 		switch(tlv->type) {
@@ -227,9 +237,15 @@ EOF
 
 	return 0;
 
+error_alloc:
+	fprintf(stderr, "%s: response data exceeds the static buffer\\n", __func__);
+	return QMI_ERROR_INVALID_DATA;
 error_len:
-	fprintf(stderr, "%s: Invalid TLV length in message, tlv=0x%02x, len=%d\\n",
-	        __func__, tlv->type, le16_to_cpu(tlv->len));
+	if (tlv)
+		fprintf(stderr, "%s: Invalid TLV length in message, tlv=0x%02x, len=%d\\n",
+		        __func__, tlv->type, le16_to_cpu(tlv->len));
+	else
+		fprintf(stderr, "%s: Invalid or incomplete TLV header in message\\n", __func__);
 	return QMI_ERROR_INVALID_DATA;
 EOF
 	} else {

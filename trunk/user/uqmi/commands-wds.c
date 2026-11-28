@@ -67,7 +67,10 @@ cmd_wds_start_network_cb(struct qmi_dev *qmi, struct qmi_request *req, struct qm
 {
 	struct qmi_wds_start_network_response res;
 
-	qmi_parse_wds_start_network_response(msg, &res);
+	if (qmi_parse_wds_start_network_response(msg, &res) != 0) {
+		req->ret = QMI_ERROR_INVALID_DATA;
+		return;
+	}
 	if (res.set.packet_data_handle) {
 		if (uqmi_status_file_write("/tmp/qmi-handle",
 					   (unsigned long)res.data.packet_data_handle) != 0) {
@@ -116,7 +119,10 @@ cmd_wds_get_packet_service_status_cb(struct qmi_dev *qmi, struct qmi_request *re
 	};
 	int s = 0;
 
-	qmi_parse_wds_get_packet_service_status_response(msg, &res);
+	if (qmi_parse_wds_get_packet_service_status_response(msg, &res) != 0) {
+		req->ret = QMI_ERROR_INVALID_DATA;
+		return;
+	}
 	if (res.set.connection_status &&
 	    res.data.connection_status < ARRAY_SIZE(data_status))
 		s = res.data.connection_status;

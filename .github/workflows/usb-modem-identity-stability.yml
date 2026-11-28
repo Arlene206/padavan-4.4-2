@@ -35,6 +35,13 @@ on:
       - "trunk/user/rc/src/tests/modem_qmi_status_file.c"
       - "trunk/user/uqmi/main.c"
       - "trunk/user/uqmi/dev.c"
+      - "trunk/user/uqmi/qmi-message.c"
+      - "trunk/user/uqmi/qmi-message.h"
+      - "trunk/user/uqmi/data/gen-code.pl"
+      - "trunk/user/uqmi/commands-dms.c"
+      - "trunk/user/uqmi/uqmi-response-arena-policy.h"
+      - "trunk/user/uqmi/tests/qmi_response_arena_policy.c"
+      - "scripts/check_uqmi_response_parser_bounds.py"
       - "trunk/user/uqmi/uqmi-qmi-frame-policy.h"
       - "trunk/user/uqmi/tests/qmi_frame_bounds.c"
       - "scripts/check_uqmi_receive_frame_bounds.py"
@@ -116,6 +123,13 @@ on:
       - "trunk/user/rc/src/tests/modem_qmi_status_file.c"
       - "trunk/user/uqmi/main.c"
       - "trunk/user/uqmi/dev.c"
+      - "trunk/user/uqmi/qmi-message.c"
+      - "trunk/user/uqmi/qmi-message.h"
+      - "trunk/user/uqmi/data/gen-code.pl"
+      - "trunk/user/uqmi/commands-dms.c"
+      - "trunk/user/uqmi/uqmi-response-arena-policy.h"
+      - "trunk/user/uqmi/tests/qmi_response_arena_policy.c"
+      - "scripts/check_uqmi_response_parser_bounds.py"
       - "trunk/user/uqmi/uqmi-qmi-frame-policy.h"
       - "trunk/user/uqmi/tests/qmi_frame_bounds.c"
       - "scripts/check_uqmi_receive_frame_bounds.py"
@@ -1074,6 +1088,18 @@ jobs:
             trunk/user/uqmi/tests/wms_number_policy.c \
             -o /tmp/uqmi-wms-number-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-wms-number-policy
+
+      - name: Compile and run bounded QMI response-arena allocation regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi \
+            trunk/user/uqmi/tests/qmi_response_arena_policy.c \
+            -o /tmp/uqmi-response-arena-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-response-arena-policy
+
+      - name: Verify generated QMI response parser bounds and callback guards
+        run: python3 scripts/check_uqmi_response_parser_bounds.py
 
       - name: Compile and run strict QMI NAS mode-list parser regression
         run: |

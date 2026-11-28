@@ -34,7 +34,10 @@ static void cmd_version_cb(struct qmi_dev *qmi, struct qmi_request *req, struct 
 	char name_buf[16];
 	int i;
 
-	qmi_parse_ctl_get_version_info_response(msg, &res);
+	if (qmi_parse_ctl_get_version_info_response(msg, &res) != 0) {
+		req->ret = QMI_ERROR_INVALID_DATA;
+		return;
+	}
 	for (i = 0; i < res.data.service_list_n; i++) {
 		sprintf(name_buf, "service_%d", res.data.service_list[i].service);
 		blobmsg_printf(&status, name_buf, "%d,%d",

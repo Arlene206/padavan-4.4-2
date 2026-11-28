@@ -3,6 +3,7 @@
 
 #include <libubox/utils.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 #include "qmi-struct.h"
 #include "qmi-enums.h"
@@ -80,6 +81,8 @@ enum {
 
 void __qmi_alloc_reset(void);
 void *__qmi_alloc_static(unsigned int len);
+void *__qmi_alloc_response(size_t len);
+void *__qmi_alloc_array_response(size_t count, size_t element_size);
 char *__qmi_copy_string(void *data, unsigned int len);
 uint8_t *__qmi_get_buf(unsigned int *ofs);
 

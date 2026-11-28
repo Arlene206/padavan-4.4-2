@@ -7,7 +7,10 @@ static void cmd_wms_list_messages_cb(struct qmi_dev *qmi, struct qmi_request *re
 	struct qmi_wms_list_messages_response res;
 	int i, len = 0;
 
-	qmi_parse_wms_list_messages_response(msg, &res);
+	if (qmi_parse_wms_list_messages_response(msg, &res) != 0) {
+		req->ret = QMI_ERROR_INVALID_DATA;
+		return;
+	}
 	blobmsg_alloc_string_buffer(&status, "messages", 1);
 	for (i = 0; i < res.data.message_list_n; i++) {
 		len += sprintf(blobmsg_realloc_string_buffer(&status, len + 12) + len,
@@ -262,7 +265,10 @@ static void cmd_wms_get_message_cb(struct qmi_dev *qmi, struct qmi_request *req,
 	bool sent;
 	unsigned char first, dcs;
 
-	qmi_parse_wms_raw_read_response(msg, &res);
+	if (qmi_parse_wms_raw_read_response(msg, &res) != 0) {
+		req->ret = QMI_ERROR_INVALID_DATA;
+		return;
+	}
 	data = (unsigned char *) res.data.raw_message_data.raw_data;
 	end = data + res.data.raw_message_data.raw_data_n;
 
@@ -380,7 +386,10 @@ static void cmd_wms_get_raw_message_cb(struct qmi_dev *qmi, struct qmi_request *
 	char *str;
 	int i;
 
-	qmi_parse_wms_raw_read_response(msg, &res);
+	if (qmi_parse_wms_raw_read_response(msg, &res) != 0) {
+		req->ret = QMI_ERROR_INVALID_DATA;
+		return;
+	}
 	data = (unsigned char *) res.data.raw_message_data.raw_data;
 	str = blobmsg_alloc_string_buffer(&status, "data", res.data.raw_message_data.raw_data_n * 3);
 	for (i = 0; i < res.data.raw_message_data.raw_data_n; i++) {
