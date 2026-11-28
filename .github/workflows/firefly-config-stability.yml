@@ -6,12 +6,14 @@ on:
       - ".github/workflows/firefly-config-stability.yml"
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/rc/src/firefly_config_file.h"
+      - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/tests/firefly_config_file.c"
   pull_request:
     paths:
       - ".github/workflows/firefly-config-stability.yml"
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/rc/src/firefly_config_file.h"
+      - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/tests/firefly_config_file.c"
 
 permissions:

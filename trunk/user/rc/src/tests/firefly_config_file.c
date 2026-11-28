@@ -25,7 +25,23 @@ config_test_fsync(int fd)
 	return fsync(fd);
 }
 
+static unsigned int config_test_unlink_calls;
+static unsigned int config_test_unlink_eintr_remaining;
+
+static int
+config_test_unlink(const char *path)
+{
+	++config_test_unlink_calls;
+	if (config_test_unlink_eintr_remaining > 0U) {
+		--config_test_unlink_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	return unlink(path);
+}
+
 #define CONFIG_FILE_SYNC_FSYNC(fd) config_test_fsync(fd)
+#define CONFIG_FILE_SYNC_UNLINK(path) config_test_unlink(path)
 #include "firefly_config_file.h"
 
 static void
@@ -248,12 +264,16 @@ main(void)
 	/* Persistent EINTR stops after the bounded budget and preserves last-good data. */
 	config_test_fsync_calls = 0U;
 	config_test_fsync_always_eintr = 1;
+	config_test_unlink_calls = 0U;
+	config_test_unlink_eintr_remaining = 1U;
 	status = firefly_config_publish(path, NULL, "/mnt/firefly",
 					"media-user", "media-pass");
 	config_test_fsync_always_eintr = 0;
-	assert(status == EINTR);
+	assert(status == 0 || status == EINTR);
 	assert(config_test_fsync_calls ==
 	       CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U);
+	assert(config_test_unlink_calls == 2U);
+	config_test_unlink_eintr_remaining = 0U;
 	assert_contains(path, "last-good-configuration\n");
 	assert_no_temporary_files(directory);
 

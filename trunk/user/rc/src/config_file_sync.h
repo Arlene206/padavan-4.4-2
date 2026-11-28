@@ -11,13 +11,36 @@
 #endif
 #include <unistd.h>
 
-/* Permit deterministic EINTR injection in host tests without linker wrapping. */
+/* Permit deterministic syscall fault injection in host tests without wrapping. */
 #ifndef CONFIG_FILE_SYNC_FSYNC
 #define CONFIG_FILE_SYNC_FSYNC(fd) fsync(fd)
+#endif
+#ifndef CONFIG_FILE_SYNC_UNLINK
+#define CONFIG_FILE_SYNC_UNLINK(path) unlink(path)
 #endif
 
 /* Retry transient interruption without treating it as a durability success. */
 #define CONFIG_FILE_SYNC_MAX_EINTR_RETRIES 8U
+#define CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES 8U
+
+static inline int
+config_file_unlink_staged(const char *path)
+{
+	unsigned int interruptions = 0;
+
+	if (!path || !path[0]) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (;;) {
+		if (CONFIG_FILE_SYNC_UNLINK(path) == 0 || errno == ENOENT)
+			return 0;
+		if (errno != EINTR ||
+		    interruptions >= CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES)
+			return -1;
+		++interruptions;
+	}
+}
 
 static inline int
 config_file_sync_fd(int fd)

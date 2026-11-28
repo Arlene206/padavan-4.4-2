@@ -294,9 +294,6 @@ firefly_config_publish(const char *path, const char *source_path,
 		else if (config_file_sync_parent(path) != 0)
 			status = errno ? errno : EIO;
 	}
-	if (status != 0)
-		unlink(temporary_path);
-
 out:
 	if (source != NULL)
 		fclose(source);
@@ -307,8 +304,8 @@ out:
 	if (fd >= 0)
 		close(fd);
 	if (temporary_path != NULL) {
-		if (status != 0)
-			unlink(temporary_path);
+		if (status != 0 && config_file_unlink_staged(temporary_path) != 0)
+			status = errno ? errno : EIO;
 		free(temporary_path);
 	}
 	return status;

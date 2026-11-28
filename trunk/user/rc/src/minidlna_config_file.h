@@ -236,8 +236,8 @@ out:
 		fclose(output);
 	if (fd >= 0)
 		close(fd);
-	if (status != 0)
-		unlink(temporary_path);
+	if (status != 0 && config_file_unlink_staged(temporary_path) != 0)
+		status = errno ? errno : EIO;
 	free(temporary_path);
 	return status;
 }
