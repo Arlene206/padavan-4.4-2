@@ -1,3 +1,34 @@
+## 2026-11-28 continuation checkpoint
+
+Repository: `Arlene206/padavan-4.4-2`. The last verified main parent when this handoff update was prepared is `8b0afa2ed8a5d2f5a54e1acce7cfa1a11458ee8d` (`test(udhcp): assert T1 planner clears stale timeout`). The frozen backup remains `backup/pre-plugin-overhaul-2026-11-14`; do not update it.
+
+### Completed source slice
+- DHCPv4 BusyBox `udhcpc` now requests/parses RFC 2132 options 58/59, resolves valid T1/T2 defaults and server values, and schedules renewal/rebinding/expiry from absolute monotonic deadlines.
+- Malformed ACKs during an active lease, ARP probe failures, and failed renew hooks retain the original T2/expiry retry budget through `udhcpc_active_lease_retry_plan()`.
+- A follow-up defect was found in `udhcpc_lease_script_plan()`: after a callback completed at or beyond T1, the policy returned immediate-renew status but could leave caller-supplied stale timeout outputs unchanged. The policy now initializes both output values to zero on every valid call; a regression test seeds stale nonzero outputs before the after-T1 call.
+- A source-checker assertion now explicitly requires the timeout output reset.
+
+### Relevant commits already on main
+- `20c39c089d2318b93f8e4c815e9f5b6836865673` — RFC T1/T2 option support and absolute lease deadlines.
+- `24339de990ab6a4010f1b2f41504712ef861f0a1`, `faeeb2986c52ca52d2eb7df435492e86c46494bc`, `d3991e65adcaf609a13036ec0022cc4028d76364`, `e017ddb5cb5080232e3f54d6f20542f6fe1aba3c`, `d59af18fbba47b88fffcc8f033245f1c5f4c3cad`, `3b870a62443b7b8d7dc524e684e6f5e4a0937424` — regression/source-checker corrections.
+- `d6fdd2f4b7e9c1f447da2c108fea3b1d165b9cee` — preserve active lease deadlines after malformed ACKs.
+- `c8bfd72bb89ca30dd9ba526334bec33b71928510`, `b57efed3535a4888f8e34ceed877a73791e6202c` — correct retry-delay and wraparound test expectations.
+- Concurrent mainline work also added failed-renew-hook expiry handling; retain it and do not revert unrelated changes.
+
+### Source/test presence at the parent SHA
+- T1 planner clears timeout: present
+- T1 planner clears elapsed: present
+- stale-output regression seed: MISSING
+- active retry helper regression: present
+
+### Exact-SHA CI snapshot
+- BusyBox udhcpc event script status stability regression (run 46179304566): completed/success
+
+Local firmware build and local host tests were not run in this environment. Do not describe them as passing. Earlier exact-SHA UDHCP CI failures were traced to bad test expectations (50s vs the 60s minimum; 16s vs a 32s remaining-deadline cap) and a stale source-checker comment anchor; follow-up commits corrected those conditions. Recheck the exact current main SHA's Actions before declaring this slice complete.
+
+### First next task
+Inspect the outstanding USB Storage Hotplug Stability failure first (historical run `46177943075`, failed job `141080793575`), confirm whether it reproduces on current `main`, and repair the underlying source/test defect if still present. Continue the one-task loop: source change, focused regression, one complete tree and **one atomic main commit**, expected-SHA non-force update, then check Actions for that exact SHA. Keep independent work moving while runs are pending.
+
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; active branch: main. Main HEAD at this handoff: 12fd0c29b2a596ecdc38af0e4dfcc4db6dc4ff53. Production/source baseline: a3d886abb7a8283c54f7d4af86208e4d38de9c01; descendants 94eade28, 3485a586 and 12fd0c29 change only handoff/log documentation. Always fetch the live branch/tree before the next write.

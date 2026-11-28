@@ -485,3 +485,7 @@
 
 ---
 
+## 2026-11-28
+- Handoff checkpoint refreshed at parent main SHA `8b0afa2ed8a5d2f5a54e1acce7cfa1a11458ee8d`; see `SESSION_HANDOFF.md` for current UDHCP source/test state, exact-SHA CI snapshot, and next task.
+- Fixed stale output propagation in the DHCP T1 callback planner: valid calls now zero `timeout` and `already_waited_sec` before returning, and the test seeds stale values before an after-T1 call.
+- Local builds/tests remain unrun; use exact-SHA Actions for verification.
