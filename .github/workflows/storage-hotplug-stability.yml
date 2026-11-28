@@ -42,6 +42,8 @@ on:
       - "trunk/user/nfs-utils/nfsd.sh"
       - "trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh"
       - "trunk/user/rc/src/hotplug_stor.c"
+      - "trunk/user/rc/src/hotplug_action_policy.h"
+      - "trunk/user/rc/src/tests/hotplug_action_policy.c"
       - "trunk/user/scripts/files/sbin/hddtune.sh"
       - "trunk/user/scripts/tests/hddtune_status.sh"
       - "trunk/user/rc/src/storage_hotplug_name_policy.h"
@@ -148,6 +150,8 @@ on:
       - "trunk/user/nfs-utils/nfsd.sh"
       - "trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh"
       - "trunk/user/rc/src/hotplug_stor.c"
+      - "trunk/user/rc/src/hotplug_action_policy.h"
+      - "trunk/user/rc/src/tests/hotplug_action_policy.c"
       - "trunk/user/scripts/files/sbin/hddtune.sh"
       - "trunk/user/scripts/tests/hddtune_status.sh"
       - "trunk/user/rc/src/storage_hotplug_name_policy.h"
@@ -224,6 +228,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Compile and run exact add/remove hotplug action regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/hotplug_action_policy.c \
+            -o /tmp/hotplug-action-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/hotplug-action-policy
       - name: Compile and run storage hotplug share-name formatting regression
         run: |
           set -eu
@@ -591,6 +603,9 @@ jobs:
           nfs_script = Path("trunk/user/nfs-utils/nfsd.sh").read_text()
           rc_header = (rc_dir / "rc.h").read_text()
           common_ex = (rc_dir / "common_ex.c").read_text()
+          hotplug_usb = (rc_dir / "hotplug_usb.c").read_text()
+          action_policy = (rc_dir / "hotplug_action_policy.h").read_text()
+          action_policy_test = (rc_dir / "tests/hotplug_action_policy.c").read_text()
           init_source = (rc_dir / "init.c").read_text()
 
           def function_body(text, signature):
@@ -606,8 +621,42 @@ jobs:
                           return text[brace + 1:pos]
               raise AssertionError(f"unterminated function: {signature}")
 
+          get_action = function_body(common_ex, "get_hotplug_action(")
+          assert "return hotplug_action_parse(action);" in get_action
+          assert '#include "hotplug_action_policy.h"' in common_ex
+          assert 'strcmp(action, "add") == 0' in action_policy
+          assert 'strcmp(action, "remove") == 0' in action_policy
+          for marker in (
+              "HOTPLUG_ACTION_INVALID",
+              "hotplug_action_parse(NULL)",
+              'hotplug_action_parse("change")',
+              'hotplug_action_parse("remove-extra")',
+              "hotplug action parser exact add/remove policy: PASS",
+          ):
+              assert marker in action_policy + action_policy_test
+
           sd_hotplug = function_body(hotplug_stor, "mdev_sd_main(")
           mmc_hotplug = function_body(hotplug_stor, "mdev_mmc_main(")
+          for body in (sd_hotplug, mmc_hotplug):
+              assert "hotplug_action = get_hotplug_action(action);" in body
+              assert body.index("if (hotplug_action < 0)") < body.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE)")
+              assert body.index("if (hotplug_action < 0)") < body.index("report_device_swapoff")
+          usb_hotplug_signatures = (
+              "int mdev_lp_main(",
+              "int mdev_sg_main(",
+              "int mdev_sr_main(",
+              "mdev_wdm_main(",
+              "int mdev_net_main(",
+              "int mdev_tty_main(",
+          )
+          for signature in usb_hotplug_signatures:
+              body = function_body(hotplug_usb, signature)
+              assert "hotplug_action = get_hotplug_action(action);" in body
+              assert "if (hotplug_action < 0)" in body
+              assert body.index("if (hotplug_action < 0)") < body.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE)")
+          wdm_hotplug = function_body(hotplug_usb, "mdev_wdm_main(")
+          assert wdm_hotplug.index("if (hotplug_action < 0)") < wdm_hotplug.index("unlink(QMI_CLIENT_ID)")
+
           assert "tune_status = _eval(tune_argv, NULL, 0, NULL);" in sd_hotplug
           assert "disk tuning failed for %s" in sd_hotplug
           assert "if (tune_status != 0)" in sd_hotplug

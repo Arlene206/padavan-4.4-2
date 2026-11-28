@@ -96,6 +96,7 @@ int
 mdev_sd_main(int argc, char **argv)
 {
 	int isLock, storage_lock;
+	int hotplug_action;
 	int swapoff_status = 0;
 	int mount_status = 0;
 	int notification_status = 0;
@@ -127,9 +128,15 @@ mdev_sd_main(int argc, char **argv)
 		file_unlock(isLock);
 		return 1;
 	}
+	hotplug_action = get_hotplug_action(action);
+	if (hotplug_action < 0) {
+		logmessage("Storage", "ignoring invalid hotplug action '%s' for %s", action, device_name);
+		topology_status = 1;
+		goto out_unlock;
+	}
 
 	// If remove the device?
-	if (!get_hotplug_action(action)) {
+	if (hotplug_action == HOTPLUG_ACTION_REMOVE) {
 		swapoff_status = report_device_swapoff(device_name);
 		/* Only a canonical whole-disk node can trigger the global eject worker. */
 		if (storage_disk_name_is_valid(device_name, 0))
@@ -216,6 +223,7 @@ int
 mdev_mmc_main(int argc, char **argv)
 {
 	int isLock, storage_lock;
+	int hotplug_action;
 	int swapoff_status = 0;
 	int mount_status = 0;
 	int notification_status = 0;
@@ -247,11 +255,17 @@ mdev_mmc_main(int argc, char **argv)
 		file_unlock(isLock);
 		return 1;
 	}
+	hotplug_action = get_hotplug_action(action);
+	if (hotplug_action < 0) {
+		logmessage("Storage", "ignoring invalid hotplug action '%s' for %s", action, device_name);
+		topology_status = 1;
+		goto out_unlock;
+	}
 
 	len = strlen(device_name);
 
 	// If remove the device?
-	if (!get_hotplug_action(action)) {
+	if (hotplug_action == HOTPLUG_ACTION_REMOVE) {
 		swapoff_status = report_device_swapoff(device_name);
 		/* Ignore partition and auxiliary boot/RPMB/GPP block nodes. */
 		if (storage_disk_name_is_valid(device_name, 1))

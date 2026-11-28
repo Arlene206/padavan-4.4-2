@@ -36,6 +36,7 @@
 #include <sys/wait.h>
 
 #include "storage_optware_start_policy.h"
+#include "hotplug_action_policy.h"
 #include "storage_rwfs_mount_policy.h"
 #include "service_start_status.h"
 
@@ -1919,8 +1920,5 @@ file_size(const char *filepath)
 int
 get_hotplug_action(const char *action)
 {
-	if (!strcmp(action, "remove"))
-		return 0;
-
-	return 1;
+	return hotplug_action_parse(action);
 }

@@ -126,6 +126,7 @@ usb_port_module_used(const char *mod_usb)
 int mdev_lp_main(int argc, char **argv)
 {
 	int isLock, notification_status;
+	int hotplug_action;
 	char *device_name, *action;
 
 	if (argc != 3){
@@ -148,9 +149,15 @@ int mdev_lp_main(int argc, char **argv)
 		usb_dbg("(%s): Can't set the file lock!\n", device_name);
 		return 1;
 	}
+	hotplug_action = get_hotplug_action(action);
+	if (hotplug_action < 0) {
+		usb_dbg("(%s): Ignoring invalid hotplug action '%s'.\n", device_name, action);
+		notification_status = 1;
+		goto out_unlock;
+	}
 
 	// If remove the device?
-	if (!get_hotplug_action(action)){
+	if (hotplug_action == HOTPLUG_ACTION_REMOVE) {
 		notification_status = notify_usb_hotplug_event("on_unplug_usb_printer", device_name);
 		goto out_unlock;
 	}
@@ -168,6 +175,7 @@ out_unlock:
 int mdev_sg_main(int argc, char **argv)
 {
 	int isLock, module_load_status, module_presence;
+	int hotplug_action;
 	int modem_zcd_api_result, modem_zcd_read_errno, modem_zcd_status, use_sr_mod;
 	char *modem_zcd_value = NULL;
 	char *device_name, *action;
@@ -179,6 +187,11 @@ int mdev_sg_main(int argc, char **argv)
 
 	device_name = argv[1];
 	action = argv[2];
+	hotplug_action = get_hotplug_action(action);
+	if (hotplug_action < 0) {
+		usb_dbg("(%s): Ignoring invalid hotplug action '%s'.\n", device_name, action);
+		return 1;
+	}
 
 	usb_dbg("(%s): action=%s.\n", device_name, action);
 
@@ -186,7 +199,7 @@ int mdev_sg_main(int argc, char **argv)
 		return 1;
 
 	// If remove the device?
-	if(!get_hotplug_action(action)){
+	if (hotplug_action == HOTPLUG_ACTION_REMOVE) {
 		usb_dbg("(%s): Remove sg device.\n", device_name);
 		return 1;
 	}
@@ -252,6 +265,7 @@ int mdev_sg_main(int argc, char **argv)
 int mdev_sr_main(int argc, char **argv)
 {
 	int isLock, path_len, eject_status, unload_status, module_status;
+	int hotplug_action;
 	char *device_name, *action;
 
 	if (argc != 3){
@@ -261,6 +275,11 @@ int mdev_sr_main(int argc, char **argv)
 
 	device_name = argv[1];
 	action = argv[2];
+	hotplug_action = get_hotplug_action(action);
+	if (hotplug_action < 0) {
+		usb_dbg("(%s): Ignoring invalid hotplug action '%s'.\n", device_name, action);
+		return 1;
+	}
 
 	usb_dbg("(%s): action=%s.\n", device_name, action);
 
@@ -270,7 +289,7 @@ int mdev_sr_main(int argc, char **argv)
 	}
 
 	// If remove the device?
-	if (!get_hotplug_action(action)){
+	if (hotplug_action == HOTPLUG_ACTION_REMOVE) {
 		usb_dbg("(%s): Remove CD device.\n", device_name);
 		return 1;
 	}
@@ -323,6 +342,7 @@ int
 mdev_wdm_main(int argc, char **argv)
 {
 	int isLock, devnum, data_len, publish_status, metadata_status = 0;
+	int hotplug_action;
 	int unlink_status, unlink_errno, client_id_status;
 	char usb_port_id[64], node_data[128];
 	char *device_name, *action;
@@ -343,6 +363,12 @@ mdev_wdm_main(int argc, char **argv)
 	// Check Lock.
 	if ((isLock = file_lock(device_name)) == -1)
 		return 1;
+	hotplug_action = get_hotplug_action(action);
+	if (hotplug_action < 0) {
+		usb_dbg("(%s): Ignoring invalid hotplug action '%s'.\n", device_name, action);
+		metadata_status = 1;
+		goto out_unlock;
+	}
 
 	errno = 0;
 	unlink_status = unlink(QMI_CLIENT_ID);
@@ -355,7 +381,7 @@ mdev_wdm_main(int argc, char **argv)
 
 	// If remove the device, always remove per-device metadata even when the
 	// global QMI marker could not be cleared; report both cleanup outcomes.
-	if (!get_hotplug_action(action)){
+	if (hotplug_action == HOTPLUG_ACTION_REMOVE) {
 		if (client_id_status != 0)
 			metadata_status = 1;
 		if (modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0) {
@@ -423,6 +449,7 @@ out_unlock:
 int mdev_net_main(int argc, char **argv)
 {
 	int isLock, devnum, data_len, publish_status, metadata_status = 0;
+	int hotplug_action;
 	int interface_down_status, interface_down_errno;
 	int interface_flags, interface_error, interface_cleanup_status;
 	int notify_modem_unplug;
@@ -446,9 +473,15 @@ int mdev_net_main(int argc, char **argv)
 	// Check Lock.
 	if ((isLock = file_lock(device_name)) == -1)
 		return 1;
+	hotplug_action = get_hotplug_action(action);
+	if (hotplug_action < 0) {
+		usb_dbg("(%s): Ignoring invalid hotplug action '%s'.\n", device_name, action);
+		metadata_status = 1;
+		goto out_unlock;
+	}
 
 	// If remove the device?
-	if(!get_hotplug_action(action)){
+	if (hotplug_action == HOTPLUG_ACTION_REMOVE) {
 		/* Snapshot the exact USB devnum before deleting the node metadata. */
 		notify_modem_unplug = modem_wan_unplug_notification_required_for_node(device_name);
 		if (modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0) {
@@ -552,6 +585,7 @@ out_unlock:
 int mdev_tty_main(int argc, char **argv)
 {
 	int isLock, devnum, has_int_pipe, data_len, publish_status, metadata_status = 0;
+	int hotplug_action;
 	int notify_modem_unplug;
 	int modem_hotplug_policy_status, notify_modem;
 	char usb_port_id[64], usb_interface_id[64], node_data[128];
@@ -573,9 +607,15 @@ int mdev_tty_main(int argc, char **argv)
 	// Check Lock.
 	if((isLock = file_lock(device_name)) == -1)
 		return 1;
+	hotplug_action = get_hotplug_action(action);
+	if (hotplug_action < 0) {
+		usb_dbg("(%s): Ignoring invalid hotplug action '%s'.\n", device_name, action);
+		metadata_status = 1;
+		goto out_unlock;
+	}
 
 	// If remove the device?
-	if(!get_hotplug_action(action)){
+	if (hotplug_action == HOTPLUG_ACTION_REMOVE) {
 		/* Snapshot the exact USB devnum before deleting the node metadata. */
 		notify_modem_unplug = modem_wan_unplug_notification_required_for_node(device_name);
 		if (modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0) {
