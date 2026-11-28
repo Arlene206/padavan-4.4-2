@@ -146,6 +146,13 @@ main(void)
 	assert(symlink(directory, linked_parent) == 0);
 	assert(snprintf(linked_secret, sizeof(linked_secret),
 			"%s/secret", linked_parent) > 0);
+	/* Parent symlinks must not redirect a privileged credential publication. */
+	errno = 0;
+	assert(openvpn_client_secret_publish(
+		linked_secret, "redirected-user", "redirected-password") == -1);
+	assert(errno == ELOOP || errno == ENOTDIR);
+	read_exact(secret, "retry-user\nretry-password\n");
+	assert(count_staged_files(directory, "secret.tmp.") == 0);
 	errno = 0;
 	assert(config_file_sync_parent(linked_secret) != 0);
 	assert(unlink(linked_parent) == 0);

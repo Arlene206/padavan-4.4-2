@@ -36,34 +36,47 @@ openvpn_client_secret_unlink_staged(const char *path)
 	}
 }
 
-/* Publish credentials only after a private, same-directory staging file is
- * complete. mkstemp creates mode 0600 regardless of the caller's umask. */
+/* Publish credentials in a pinned, no-follow parent directory. */
 static inline int
 openvpn_client_secret_publish(const char *path, const char *username,
                               const char *password)
 {
 	char staged_path[PATH_MAX];
+	char target_name[PATH_MAX];
+	const char *staged_name;
+	const char *slash;
+	int directory_fd = -1;
 	int fd = -1;
 	int saved_errno;
 	int path_len;
 	FILE *fp = NULL;
 	struct stat st;
 
+	staged_path[0] = '\0';
 	if (!path || !path[0] || !username || !password ||
 	    strpbrk(username, "\r\n") || strpbrk(password, "\r\n")) {
 		errno = EINVAL;
 		return -1;
 	}
 
-	path_len = snprintf(staged_path, sizeof(staged_path), "%s.tmp.XXXXXX", path);
-	if (path_len < 0 || (size_t)path_len >= sizeof(staged_path)) {
-		errno = ENAMETOOLONG;
+	directory_fd = config_file_open_parent_dir(
+		path, target_name, sizeof(target_name));
+	if (directory_fd < 0)
 		return -1;
+	path_len = snprintf(staged_path, sizeof(staged_path),
+			    "/proc/self/fd/%d/%s.tmp.XXXXXX",
+			    directory_fd, target_name);
+	if (path_len < 0 || (size_t)path_len >= sizeof(staged_path)) {
+		staged_path[0] = '\0';
+		errno = ENAMETOOLONG;
+		goto failed;
 	}
 
 	fd = mkstemp(staged_path);
 	if (fd < 0)
-		return -1;
+		goto failed;
+	if (fcntl(fd, F_SETFD, FD_CLOEXEC) != 0)
+		goto failed;
 
 	if (fstat(fd, &st) != 0)
 		goto failed;
@@ -101,11 +114,24 @@ openvpn_client_secret_publish(const char *path, const char *username,
 	}
 	fp = NULL;
 
-	if (rename(staged_path, path) != 0)
+	slash = strrchr(staged_path, '/');
+	if (!slash || !slash[1]) {
+		errno = EINVAL;
 		goto failed;
-	if (config_file_sync_parent(path) != 0)
+	}
+	staged_name = slash + 1;
+	if (renameat(directory_fd, staged_name,
+		     directory_fd, target_name) != 0)
 		goto failed;
-
+	if (config_file_sync_fd(directory_fd) != 0)
+		goto failed;
+	if (close(directory_fd) != 0) {
+		directory_fd = -1;
+		if (!errno)
+			errno = EIO;
+		goto failed;
+	}
+	directory_fd = -1;
 	return 0;
 
 failed:
@@ -114,8 +140,13 @@ failed:
 		(void)fclose(fp);
 	else if (fd >= 0)
 		(void)close(fd);
-	if (openvpn_client_secret_unlink_staged(staged_path) != 0)
-		saved_errno = errno ? errno : EIO;
+	if (directory_fd >= 0) {
+		if (staged_path[0] &&
+		    openvpn_client_secret_unlink_staged(staged_path) != 0)
+			saved_errno = errno ? errno : EIO;
+		if (close(directory_fd) != 0 && !saved_errno)
+			saved_errno = errno ? errno : EIO;
+	}
 	errno = saved_errno;
 	return -1;
 }

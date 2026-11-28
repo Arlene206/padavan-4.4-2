@@ -157,7 +157,14 @@ assert 'strpbrk(password, "\\r\\n")' in helper
 assert helper.index('strpbrk(username, "\\r\\n")') < helper.index("fd = mkstemp(staged_path)")
 assert helper.index('strpbrk(password, "\\r\\n")') < helper.index("fd = mkstemp(staged_path)")
 
+assert "config_file_open_parent_dir(" in helper
+assert "fcntl(fd, F_SETFD, FD_CLOEXEC)" in helper
+assert "fcntl(fd, F_SETFD, FD_CLOEXEC)" in config_helper
+assert "O_DIRECTORY | O_NOFOLLOW" in sync_helper
+assert "openat(directory_fd, component" in sync_helper
+assert '"/proc/self/fd/%d/%s.tmp.XXXXXX"' in helper
 ordered(helper, [
+    "directory_fd = config_file_open_parent_dir(",
     "fd = mkstemp(staged_path)",
     "fchmod(fd, S_IRUSR | S_IWUSR)",
     'fp = fdopen(fd, "w")',
@@ -165,8 +172,9 @@ ordered(helper, [
     "fflush(fp)",
     "config_file_sync_fd(fileno(fp))",
     "fclose(fp)",
-    "rename(staged_path, path)",
-], "private staging and atomic credential publication")
+    "renameat(directory_fd, staged_name,",
+    "config_file_sync_fd(directory_fd)",
+], "private credential publication through a pinned parent directory")
 assert "config_file_sync_fd(int fd)" in sync_helper
 assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES 8U" in sync_helper
 assert "interruptions >= CONFIG_FILE_SYNC_MAX_EINTR_RETRIES" in sync_helper
@@ -190,8 +198,9 @@ for signature, label in (
     ("static int\nopenvpn_create_client_conf", "client"),
 ):
     config_body = body(source, signature)
-    assert "openvpn_config_file_open(conf_file" in config_body, label
-    assert "openvpn_config_file_publish(&fp, staged_conf, conf_file, 0644)" in config_body, label
+    config_compact = "".join(config_body.split())
+    assert "openvpn_config_file_open(conf_file,staged_conf,sizeof(staged_conf),&staged_dir_fd)" in config_compact, label
+    assert "openvpn_config_file_publish(&fp,staged_conf,conf_file,0644,&staged_dir_fd)" in config_compact, label
     assert 'fopen(conf_file, "w+")' not in config_body, label
     assert "chmod(conf_file, 0644)" not in config_body, label
 
@@ -199,17 +208,18 @@ ccd_body = body(source, "static int\nopenvpn_create_server_acl")
 server_body = body(source, "static int\nopenvpn_create_server_conf")
 assert "lstat(vpns_ccd, &ccd_stat)" in ccd_body
 assert "!S_ISDIR(ccd_stat.st_mode)" in ccd_body
-assert "openvpn_config_file_open(ccf, staged_ccf" in ccd_body
-assert "openvpn_config_file_publish(&fp_ccf, staged_ccf, ccf, 0644)" in ccd_body
+ccd_compact = "".join(ccd_body.split())
+assert "openvpn_config_file_open(ccf,staged_ccf,sizeof(staged_ccf),&ccf_dir_fd)" in ccd_compact
+assert "openvpn_config_file_publish(&fp_ccf,staged_ccf,ccf,0644,&ccf_dir_fd)" in ccd_compact
 assert 'fopen(ccf, "w+")' not in ccd_body
 assert "chmod(ccf, 0644)" not in ccd_body
 acl_gate = 'if (!openvpn_create_server_acl(fp, "ccd", vnet, vmsk))'
 assert acl_gate in server_body
 assert server_body.index(acl_gate) < server_body.index(
-    "openvpn_config_file_publish(&fp, staged_conf, conf_file, 0644)")
-assert "unlink(staged_conf)" in server_body[server_body.index(acl_gate):]
+    "openvpn_config_file_publish(&fp, staged_conf, conf_file, 0644,")
+assert "openvpn_config_file_discard(&fp, staged_conf" in server_body[server_body.index(acl_gate):]
 assert server_body.index("return 1;", server_body.index(acl_gate)) < server_body.index(
-    "openvpn_config_file_publish(&fp, staged_conf, conf_file, 0644)")
+    "openvpn_config_file_publish(&fp, staged_conf, conf_file, 0644,")
 
 lease_parent = body(source, "static int\nopenvpn_server_lease_parent_is_current")
 lease_update = body(source, "static int\nopenvpn_server_lease_update")
@@ -229,7 +239,7 @@ ordered(lease_update, [
     'source = fdopen(source_fd, "r")',
     "openvpn_config_file_open(path, staged_path",
     "openvpn_server_lease_copy(source, stage",
-    "openvpn_config_file_publish(&stage, staged_path, path, 0644)",
+    "openvpn_config_file_publish(&stage, staged_path, path, 0644,",
     "vpn_server_lease_lock_release(lock_fd)",
 ], "shared locked, current-daemon OpenVPN lease update")
 assert "return stale_callback ? -2 : -1;" in lease_update
@@ -278,8 +288,10 @@ assert "errno == ENXIO" in lease_lock_test
 assert "if (source_fd < 0 && (!is_add || errno != ENOENT))" in lease_update
 assert "openvpn_server_lease_copy(source, stage" in lease_update
 assert "fclose(source)" in lease_update
-assert "openvpn_config_file_publish(&stage, staged_path, path, 0644)" in lease_update
-assert "unlink(staged_path)" in lease_update
+lease_compact = "".join(lease_update.split())
+assert "openvpn_config_file_open(path,staged_path,sizeof(staged_path),&stage_dir_fd)" in lease_compact
+assert "openvpn_config_file_publish(&stage,staged_path,path,0644,&stage_dir_fd)" in lease_compact
+assert "openvpn_config_file_discard(&stage,staged_path,&stage_dir_fd)" in lease_compact
 assert "openvpn_server_lease_update(VPN_SERVER_LEASE_FILE, 1" in lease_connect
 assert "openvpn_server_lease_update(VPN_SERVER_LEASE_FILE, 0" in lease_disconnect
 for callback, label in ((lease_connect, "connect"), (lease_disconnect, "disconnect")):
@@ -291,7 +303,13 @@ for callback, label in ((lease_connect, "connect"), (lease_disconnect, "disconne
 
 assert 'fopen(clients_l2, "w")' not in source
 assert "rename(clients_l2, clients_l1)" not in source
+assert "config_file_open_parent_dir(" in sync_helper
+assert "openat(directory_fd, component" in sync_helper
+assert "O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC" in sync_helper
+assert "O_DIRECTORY | O_NOFOLLOW" in sync_helper
+assert '"/proc/self/fd/%d/%s.tmp.XXXXXX"' in config_helper
 ordered(config_helper, [
+    "parent_fd = config_file_open_parent_dir(",
     "fd = mkstemp(staged_path)",
     "fstat(fd, &st)",
     "fchmod(fd, S_IRUSR | S_IWUSR)",
@@ -302,21 +320,21 @@ ordered(config_helper, [
     "fchmod(fd, mode)",
     "sync_result = config_file_sync_fd(fd)",
     "fclose(fp)",
-    "rename(staged_path, path)",
-    "config_file_sync_parent(path)",
+    "renameat(*directory_fd, staged_name,",
+    "config_file_sync_fd(*directory_fd)",
 ], "private staged atomic OpenVPN configuration publication")
-ordered(helper, [
-    "rename(staged_path, path)",
-    "config_file_sync_parent(path)",
-], "private OpenVPN credential parent-directory durability")
-assert "O_DIRECTORY | O_NOFOLLOW" in sync_helper
-assert "config_file_sync_fd(directory_fd)" in sync_helper
+assert "renameat(directory_fd, staged_name," in helper
+assert "config_file_sync_fd(directory_fd)" in helper
+assert "unlinkat(*directory_fd, staged_name, 0)" in config_helper
+assert "openvpn_config_file_discard(stream, staged_path, directory_fd)" in config_helper
 assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES 8U" in sync_helper
 sync_fd = body(sync_helper, "config_file_sync_fd(")
 assert "interruptions >= CONFIG_FILE_SYNC_MAX_EINTR_RETRIES" in sync_fd
 assert "errno != EINTR" in sync_fd
 assert "CONFIG_FILE_SYNC_FSYNC(fd)" in sync_fd
 assert "config_file_test_fsync_always_eintr" in config_test
+assert "FD_CLOEXEC" in config_test
+assert "stage_directory_fd == -1" in config_test
 assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U" in config_test
 assert "config_file_test_fsync_fail_from_call" in config_test
 assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 2U" in config_test
@@ -324,6 +342,14 @@ assert "do {\n\t\tsync_result = fsync(fd);" not in config_helper
 for (label, source_test) in (("credential", test), ("config", config_test)):
     assert "config_file_sync_parent(" in source_test, label
     assert "linked-parent" in source_test, label
+assert 'openvpn_client_secret_publish(' in test
+assert 'linked_secret, "redirected-user"' in test
+assert "read_exact(secret, \"retry-user\\nretry-password\\n\")" in test
+assert "begin_config(linked_config" in config_test
+assert "stage_directory_fd == -1" in config_test
+assert "read_exact(config, \"new-config\\n\")" in config_test
+assert "errno == ELOOP || errno == ENOTDIR" in test
+assert "errno == ELOOP || errno == ENOTDIR" in config_test
 
 assert "unlink(staged_path)" in config_helper
 assert "errno = saved_errno" in config_helper
@@ -383,6 +409,9 @@ assert "secret_key = (strcmp(key_sect, \"key\") == 0" in export_key_reader
 assert "(st.st_mode & 0077) != 0" in export_key_reader
 assert "if (skip_head || !seen_end)" in export_key_reader
 export_fn = body(source, "int\novpn_server_expcli_main(int argc, char **argv)")
+export_compact = "".join(export_fn.split())
+assert "openvpn_config_file_open(tmp_ovpn_conf,staged_ovpn_conf,sizeof(staged_ovpn_conf),&staged_dir_fd)" in export_compact
+assert "openvpn_config_file_publish(&fp,staged_ovpn_conf,tmp_ovpn_conf,0600,&staged_dir_fd)" in export_compact
 ordered(export_fn, [
     'char tmp_ovpn_path[] = "/tmp/export_ovpn.XXXXXX"',
     "if (!mkdtemp(tmp_ovpn_path))",
@@ -401,11 +430,13 @@ ordered(export_fn, [
     "openvpn_export_remove_tempdir(tmp_ovpn_path)",
     "openvpn_config_file_publish(&fp, staged_ovpn_conf",
 ], "private, fail-closed OpenVPN client export")
+assert "openvpn_config_file_discard(&fp, staged_ovpn_conf" in export_fn
 assert 'fopen(tmp_ovpn_conf, "w+")' not in export_fn
 assert "unix2dos" not in export_fn
 assert "chmod(tmp_ovpn_conf" not in export_fn
 assert "if (env_set && unsetenv(" in export_fn
-assert "unlink(staged_ovpn_conf)" in export_fn
+assert "staged_dir_fd >= 0" in export_fn
+assert "openvpn_config_file_discard(&fp, staged_ovpn_conf" in export_fn
 assert "if (temp_dir_created)" in export_fn
 
 print("OpenVPN client credential and private export source/workflow contracts: PASS")

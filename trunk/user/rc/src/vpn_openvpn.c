@@ -537,6 +537,7 @@ openvpn_create_server_acl(FILE *fp, const char *ccd, unsigned int vnet, unsigned
 	for (i = 0; i < entry_count; ++i) {
 		FILE *fp_ccf;
 		char ccf[80], staged_ccf[128];
+		int ccf_dir_fd = -1;
 		int ccf_len;
 		unsigned int address_offset;
 
@@ -550,7 +551,8 @@ openvpn_create_server_acl(FILE *fp, const char *ccd, unsigned int vnet, unsigned
 				   "client-config path too long for user entry %d", i);
 			return 0;
 		}
-		fp_ccf = openvpn_config_file_open(ccf, staged_ccf, sizeof(staged_ccf));
+		fp_ccf = openvpn_config_file_open(ccf, staged_ccf, sizeof(staged_ccf),
+					  &ccf_dir_fd);
 		if (!fp_ccf) {
 			logmessage(SERVER_LOG_NAME,
 				   "cannot stage client-config file %s (errno=%d)", ccf, errno);
@@ -569,7 +571,8 @@ openvpn_create_server_acl(FILE *fp, const char *ccd, unsigned int vnet, unsigned
 		}
 		fprintf(fp_ccf, "iroute %s %s\n",
 			entries[i].remote_network, entries[i].remote_netmask);
-		if (openvpn_config_file_publish(&fp_ccf, staged_ccf, ccf, 0644) != 0) {
+		if (openvpn_config_file_publish(&fp_ccf, staged_ccf, ccf, 0644,
+						    &ccf_dir_fd) != 0) {
 			logmessage(SERVER_LOG_NAME,
 				   "cannot publish client-config file %s (errno=%d)", ccf, errno);
 			return 0;
@@ -1058,6 +1061,7 @@ openvpn_create_server_conf(const char *conf_file,
 {
 	FILE *fp;
 	char staged_conf[128];
+	int staged_dir_fd = -1;
 	int i, i_prot, i_prot_ori, i_atls, i_tcv2, i_rdgw, i_dhcp, i_items;
 	int protocol_status;
 	unsigned int laddr, lmask;
@@ -1118,7 +1122,7 @@ openvpn_create_server_conf(const char *conf_file,
 	/* Keep the configured protocol unchanged; use the supported IPv4 fallback only here. */
 
 	fp = openvpn_config_file_open(conf_file, staged_conf,
-				       sizeof(staged_conf));
+				       sizeof(staged_conf), &staged_dir_fd);
 	if (!fp)
 		return 1;
 
@@ -1140,11 +1144,10 @@ openvpn_create_server_conf(const char *conf_file,
 		if (!openvpn_create_server_acl(fp, "ccd", vnet, vmsk)) {
 			int saved_errno = errno ? errno : EIO;
 
-			if (fclose(fp) != 0)
-				logmessage(SERVER_LOG_NAME, "failed to close staged server config after CCD error");
-			fp = NULL;
-			if (unlink(staged_conf) != 0 && errno != ENOENT)
-				logmessage(SERVER_LOG_NAME, "failed to remove staged server config after CCD error");
+			if (openvpn_config_file_discard(&fp, staged_conf,
+						&staged_dir_fd) != 0)
+				logmessage(SERVER_LOG_NAME,
+					   "failed to discard staged server config after CCD error");
 			errno = saved_errno;
 			return 1;
 		}
@@ -1244,7 +1247,8 @@ openvpn_create_server_conf(const char *conf_file,
 
 	load_user_config(fp, SERVER_CERT_DIR, "server.conf", forbidden_list);
 
-	if (openvpn_config_file_publish(&fp, staged_conf, conf_file, 0644) != 0) {
+	if (openvpn_config_file_publish(&fp, staged_conf, conf_file, 0644,
+					    &staged_dir_fd) != 0) {
 		int saved_errno = errno ? errno : EIO;
 		logmessage(SERVER_LOG_NAME,
 			   "cannot publish OpenVPN server configuration (errno=%d)",
@@ -1396,6 +1400,7 @@ openvpn_create_client_conf(const char *conf_file,
 {
 	FILE *fp;
 	char staged_conf[128];
+	int staged_dir_fd = -1;
 	int i, i_prot, i_prot_ori, i_auth, i_atls;
 	int protocol_status;
 	const char *p_peer, *p_prot;
@@ -1460,7 +1465,7 @@ openvpn_create_client_conf(const char *conf_file,
 	}
 
 	fp = openvpn_config_file_open(conf_file, staged_conf,
-				       sizeof(staged_conf));
+				       sizeof(staged_conf), &staged_dir_fd);
 	if (!fp)
 		return 1;
 
@@ -1507,7 +1512,8 @@ openvpn_create_client_conf(const char *conf_file,
 
 	load_user_config(fp, CLIENT_CERT_DIR, "client.conf", forbidden_list);
 
-	if (openvpn_config_file_publish(&fp, staged_conf, conf_file, 0644) != 0) {
+	if (openvpn_config_file_publish(&fp, staged_conf, conf_file, 0644,
+					    &staged_dir_fd) != 0) {
 		int saved_errno = errno ? errno : EIO;
 		logmessage(CLIENT_LOG_NAME,
 			   "cannot publish OpenVPN client configuration (errno=%d)",
@@ -1932,7 +1938,7 @@ openvpn_server_lease_update(const char *path, int is_add,
 {
 	FILE *source = NULL, *stage = NULL;
 	char staged_path[256];
-	int lock_fd = -1, source_fd = -1;
+	int lock_fd = -1, source_fd = -1, stage_dir_fd = -1;
 	int saved_errno, stale_callback = 0;
 	int trailing_newline = 1;
 	struct stat source_stat;
@@ -1979,7 +1985,8 @@ openvpn_server_lease_update(const char *path, int is_add,
 			goto failed;
 		source_fd = -1;
 	}
-	stage = openvpn_config_file_open(path, staged_path, sizeof(staged_path));
+	stage = openvpn_config_file_open(path, staged_path, sizeof(staged_path),
+					  &stage_dir_fd);
 	if (!stage)
 		goto failed;
 
@@ -2002,7 +2009,8 @@ openvpn_server_lease_update(const char *path, int is_add,
 			    peer_addr_r, common_name) < 0)
 			goto failed;
 	}
-	if (openvpn_config_file_publish(&stage, staged_path, path, 0644) != 0)
+	if (openvpn_config_file_publish(&stage, staged_path, path, 0644,
+					    &stage_dir_fd) != 0)
 		goto failed;
 	if (vpn_server_lease_lock_release(lock_fd) != 0) {
 		lock_fd = -1;
@@ -2017,10 +2025,8 @@ failed:
 		(void)fclose(source);
 	if (source_fd >= 0)
 		(void)close(source_fd);
-	if (stage)
-		(void)fclose(stage);
-	if (staged_path[0])
-		(void)unlink(staged_path);
+	if (stage || stage_dir_fd >= 0)
+		(void)openvpn_config_file_discard(&stage, staged_path, &stage_dir_fd);
 	if (lock_fd >= 0)
 		(void)vpn_server_lease_lock_release(lock_fd);
 	errno = saved_errno;
@@ -2630,7 +2636,7 @@ ovpn_server_expcli_main(int argc, char **argv)
 #if defined (USE_IPV6)
 	int wan_addr6_status;
 #endif
-	int saved_errno, path_len;
+	int saved_errno, path_len, staged_dir_fd = -1;
 	const char *p_prot, *wan_addr, *rsa_bits;
 	char tmp_ovpn_path[] = "/tmp/export_ovpn.XXXXXX";
 	char tmp_ovpn_conf[] = "/tmp/client.ovpn";
@@ -2768,7 +2774,7 @@ ovpn_server_expcli_main(int argc, char **argv)
 	if (!wan_addr)
 		wan_addr = "{wan_address}";
 	fp = openvpn_config_file_open(tmp_ovpn_conf, staged_ovpn_conf,
-				       sizeof(staged_ovpn_conf));
+				       sizeof(staged_ovpn_conf), &staged_dir_fd);
 	if (!fp)
 		goto failed;
 	fprintf(fp, "client\n");
@@ -2828,21 +2834,19 @@ ovpn_server_expcli_main(int argc, char **argv)
 		goto failed;
 	temp_dir_created = 0;
 	if (openvpn_config_file_publish(&fp, staged_ovpn_conf,
-					tmp_ovpn_conf, 0600) != 0)
+					tmp_ovpn_conf, 0600, &staged_dir_fd) != 0)
 		goto failed;
 	return 0;
 failed:
 	saved_errno = errno ? errno : EIO;
 	if (env_set && unsetenv("CRT_PATH_CLI") != 0)
 		logmessage(SERVER_LOG_NAME, "failed to clear OpenVPN certificate-generation environment");
-	if (fp) {
-		if (fclose(fp) != 0)
-			logmessage(SERVER_LOG_NAME, "failed to close staged OpenVPN client export");
-		fp = NULL;
+	if (fp || staged_dir_fd >= 0) {
+		if (openvpn_config_file_discard(&fp, staged_ovpn_conf,
+						&staged_dir_fd) != 0)
+			logmessage(SERVER_LOG_NAME,
+				   "failed to discard staged OpenVPN client export");
 	}
-	if (staged_ovpn_conf[0] &&
-	    unlink(staged_ovpn_conf) != 0 && errno != ENOENT)
-		logmessage(SERVER_LOG_NAME, "failed to remove staged OpenVPN client export");
 	if (temp_dir_created)
 		(void)openvpn_export_remove_tempdir(tmp_ovpn_path);
 	errno = saved_errno;

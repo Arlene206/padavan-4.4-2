@@ -66,9 +66,10 @@ count_staged_files(const char *directory, const char *prefix)
 }
 
 static FILE *
-begin_config(const char *path, char *staged, size_t staged_size)
+begin_config(const char *path, char *staged, size_t staged_size,
+             int *directory_fd)
 {
-	return openvpn_config_file_open(path, staged, staged_size);
+	return openvpn_config_file_open(path, staged, staged_size, directory_fd);
 }
 
 int
@@ -83,7 +84,7 @@ main(void)
 	mode_t old_umask;
 	FILE *fp;
 	void (*old_signal)(int);
-	int write_errno, directory_fd;
+	int write_errno, directory_fd, stage_directory_fd = -1;
 
 	assert(mkdtemp(directory) != NULL);
 	assert(snprintf(config, sizeof(config), "%s/client.conf", directory) > 0);
@@ -117,18 +118,21 @@ main(void)
 	assert(stat(config, &before) == 0);
 
 	/* Staging is private and leaves the live file intact until rename. */
-	fp = begin_config(config, staged, sizeof(staged));
+	fp = begin_config(config, staged, sizeof(staged), &stage_directory_fd);
 	assert(fp != NULL);
 	assert(fstat(fileno(fp), &staged_stat) == 0);
 	assert((staged_stat.st_mode & 0777) == 0600);
+	assert((fcntl(fileno(fp), F_GETFD) & FD_CLOEXEC) != 0);
+	assert((fcntl(stage_directory_fd, F_GETFD) & FD_CLOEXEC) != 0);
 	assert(fputs("new-config\n", fp) >= 0);
 	read_exact(config, "last-good-config\n");
 	/* The two staged-file syncs and the post-rename directory sync all retry. */
 	config_file_test_fsync_eintr_remaining = 3U;
 	config_file_test_fsync_calls = 0U;
-	assert(openvpn_config_file_publish(&fp, staged, config, 0644) == 0);
+	assert(openvpn_config_file_publish(&fp, staged, config, 0644, &stage_directory_fd) == 0);
 	assert(config_file_test_fsync_calls == 6U);
 	assert(fp == NULL);
+	assert(stage_directory_fd == -1);
 	assert(stat(config, &after) == 0);
 	assert((after.st_mode & 0777) == 0644);
 	assert(after.st_nlink == 1);
@@ -136,13 +140,13 @@ main(void)
 	read_exact(config, "new-config\n");
 
 	/* The post-fchmod data sync must also stop after bounded persistent EINTR. */
-	fp = begin_config(config, staged, sizeof(staged));
+	fp = begin_config(config, staged, sizeof(staged), &stage_directory_fd);
 	assert(fp != NULL);
 	assert(fputs("must-not-publish-after-mode-sync\n", fp) >= 0);
 	config_file_test_fsync_calls = 0U;
 	config_file_test_fsync_fail_from_call = 2U;
 	errno = 0;
-	assert(openvpn_config_file_publish(&fp, staged, config, 0644) == -1);
+	assert(openvpn_config_file_publish(&fp, staged, config, 0644, &stage_directory_fd) == -1);
 	assert(errno == EINTR);
 	assert(config_file_test_fsync_calls ==
 	       CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 2U);
@@ -162,13 +166,21 @@ main(void)
 	assert(symlink(directory, linked_parent) == 0);
 	assert(snprintf(linked_config, sizeof(linked_config),
 			"%s/client.conf", linked_parent) > 0);
+	/* Reject symlinked parent components before staging or publication. */
+	errno = 0;
+	assert(begin_config(linked_config, staged, sizeof(staged),
+			    &stage_directory_fd) == NULL);
+	assert(errno == ELOOP || errno == ENOTDIR);
+	assert(stage_directory_fd == -1);
+	assert(count_staged_files(directory, "client.conf.tmp.") == 0);
+	read_exact(config, "new-config\n");
 	errno = 0;
 	assert(config_file_sync_parent(linked_config) != 0);
 	assert(unlink(linked_parent) == 0);
 
 	/* A failed flush must not replace the previous usable configuration. */
 	assert(getrlimit(RLIMIT_FSIZE, &old_limit) == 0);
-	fp = begin_config(config, staged, sizeof(staged));
+	fp = begin_config(config, staged, sizeof(staged), &stage_directory_fd);
 	assert(fp != NULL);
 	assert(fputs("must-not-publish\n", fp) >= 0);
 	old_signal = signal(SIGXFSZ, SIG_IGN);
@@ -177,7 +189,7 @@ main(void)
 	zero_limit.rlim_cur = 0;
 	assert(setrlimit(RLIMIT_FSIZE, &zero_limit) == 0);
 	errno = 0;
-	assert(openvpn_config_file_publish(&fp, staged, config, 0644) == -1);
+	assert(openvpn_config_file_publish(&fp, staged, config, 0644, &stage_directory_fd) == -1);
 	write_errno = errno;
 	assert(setrlimit(RLIMIT_FSIZE, &old_limit) == 0);
 	assert(signal(SIGXFSZ, old_signal) != SIG_ERR);
@@ -192,10 +204,10 @@ main(void)
 	assert(fputs("preserve-victim\n", fp) >= 0);
 	assert(fclose(fp) == 0);
 	assert(symlink(victim, symlink_path) == 0);
-	fp = begin_config(symlink_path, staged, sizeof(staged));
+	fp = begin_config(symlink_path, staged, sizeof(staged), &stage_directory_fd);
 	assert(fp != NULL);
 	assert(fputs("replacement\n", fp) >= 0);
-	assert(openvpn_config_file_publish(&fp, staged, symlink_path, 0644) == 0);
+	assert(openvpn_config_file_publish(&fp, staged, symlink_path, 0644, &stage_directory_fd) == 0);
 	assert(lstat(symlink_path, &after) == 0 && S_ISREG(after.st_mode));
 	read_exact(victim, "preserve-victim\n");
 	read_exact(symlink_path, "replacement\n");
@@ -206,21 +218,21 @@ main(void)
 	assert(fp != NULL);
 	assert(fputs("keep\n", fp) >= 0);
 	assert(fclose(fp) == 0);
-	fp = begin_config(blocked, staged, sizeof(staged));
+	fp = begin_config(blocked, staged, sizeof(staged), &stage_directory_fd);
 	assert(fp != NULL);
 	assert(fputs("unused\n", fp) >= 0);
 	errno = 0;
-	assert(openvpn_config_file_publish(&fp, staged, blocked, 0644) == -1);
+	assert(openvpn_config_file_publish(&fp, staged, blocked, 0644, &stage_directory_fd) == -1);
 	assert(errno != 0);
 	read_exact(sentinel, "keep\n");
 	assert(count_staged_files(directory, "blocked.tmp.") == 0);
 
 	/* Invalid and undersized path arguments fail before creating a stage. */
 	errno = 0;
-	assert(openvpn_config_file_open(NULL, staged, sizeof(staged)) == NULL);
+	assert(openvpn_config_file_open(NULL, staged, sizeof(staged), &stage_directory_fd) == NULL);
 	assert(errno == EINVAL);
 	errno = 0;
-	assert(openvpn_config_file_open(config, short_staged, sizeof(short_staged)) == NULL);
+	assert(openvpn_config_file_open(config, short_staged, sizeof(short_staged), &stage_directory_fd) == NULL);
 	assert(errno == ENAMETOOLONG);
 
 	assert(umask(old_umask) == 0000);
