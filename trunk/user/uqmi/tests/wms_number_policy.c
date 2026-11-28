@@ -38,12 +38,18 @@ test_address_must_contain_data_after_international_prefix(void)
 static void
 test_addresses_must_fit_seven_bit_encoder(void)
 {
-	assert(uqmi_wms_address_is_7bit_ascii("12345"));
-	assert(uqmi_wms_address_is_7bit_ascii("+INFO"));
-	assert(uqmi_wms_address_is_7bit_ascii("service-code"));
-	assert(!uqmi_wms_address_is_7bit_ascii("\xc3\xa9"));
-	assert(!uqmi_wms_address_is_7bit_ascii("\xff"));
-	assert(!uqmi_wms_address_is_7bit_ascii(NULL));
+	assert(uqmi_wms_address_is_gsm_7bit_identity("12345"));
+	assert(uqmi_wms_address_is_gsm_7bit_identity("+INFO"));
+	assert(uqmi_wms_address_is_gsm_7bit_identity("service-code"));
+	assert(uqmi_wms_address_is_gsm_7bit_identity("ABC xyz!?"));
+	assert(!uqmi_wms_address_is_gsm_7bit_identity("\xc3\xa9"));
+	assert(!uqmi_wms_address_is_gsm_7bit_identity("\xff"));
+	assert(!uqmi_wms_address_is_gsm_7bit_identity("@"));
+	assert(!uqmi_wms_address_is_gsm_7bit_identity("$"));
+	assert(!uqmi_wms_address_is_gsm_7bit_identity("["));
+	assert(!uqmi_wms_address_is_gsm_7bit_identity("\\"));
+	assert(!uqmi_wms_address_is_gsm_7bit_identity("_"));
+	assert(!uqmi_wms_address_is_gsm_7bit_identity(NULL));
 }
 
 int

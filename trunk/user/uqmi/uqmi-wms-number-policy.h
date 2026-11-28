@@ -43,15 +43,30 @@ uqmi_wms_address_has_payload_after_prefix(const char *text)
  * alphanumeric destination/SMSC value.
  */
 static inline int
-uqmi_wms_address_is_7bit_ascii(const char *text)
+uqmi_wms_address_is_gsm_7bit_identity(const char *text)
 {
 	const unsigned char *cursor = (const unsigned char *)text;
 
 	if (!cursor)
 		return 0;
-	for (; *cursor; ++cursor)
-		if (*cursor > 0x7fU)
-			return 0;
+	for (; *cursor; ++cursor) {
+		/*
+		 * pdu_encode_7bit_str() packs byte values directly as GSM septets.
+		 * Only characters whose ASCII and GSM 03.38 default-alphabet codes
+		 * are identical are safe; e.g. ASCII '@', '
+
+#endif /* UQMI_WMS_NUMBER_POLICY_H */
+, '[' and '\\' are
+		 * different GSM characters and must not silently address someone else.
+		 */
+		if (*cursor == 0x20U ||
+		    (*cursor >= 0x21U && *cursor <= 0x23U) ||
+		    (*cursor >= 0x25U && *cursor <= 0x3fU) ||
+		    (*cursor >= 0x41U && *cursor <= 0x5aU) ||
+		    (*cursor >= 0x61U && *cursor <= 0x7aU))
+			continue;
+		return 0;
+	}
 	return 1;
 }
 
