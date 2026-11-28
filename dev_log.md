@@ -1,3 +1,13 @@
+## 2026-11-28 — Fix odd-digit WMS semi-octet PDU length accounting
+
+- `pdu_encode_semioctet()` wrote an odd final digit into a complete byte with the required high-nibble `0xf` filler but returned only the number of complete digit pairs. For odd-length SMSC/recipient numbers, the following TPDU field could overwrite the final digit and the SMSC length byte was short by one.
+- Added a shared checked BCD encoder that validates the entire decimal string before writing, uses low-nibble-first digit order, includes the final filler byte in its returned length and rejects invalid/empty/null input without partial writes.
+- The production number encoder now consumes and checks the full octet count; SMSC and destination call sites abort preparation on an unexpected encoding failure. Added exact byte/count tests for 1–5 digits and invalid-input sentinel preservation, plus workflow source-contract assertions.
+- Local host execution NOT RUN for this exact test file yet; predecessor QMI arena arithmetic regression passed locally. Exact-head USB/AI/XY-C1 Actions are required. Physical SMS send/receive L4 NOT VERIFIED.
+- Parent main SHA: `c6d166ea6e0d4ba1a1062fe77ae077c65938d196`; result: THIS COMMIT.
+
+---
+
 ## 2026-11-28 — Correct generated TLV iterator declaration
 
 - While reviewing the just-created `7d67423` generator diff before relying on its asynchronous build, found that the replacement inserted `unsigned int ofs = 0` before the TLV read but left the old declaration after it. The generated response parser would redeclare the same local in one scope and fail compilation.

@@ -435,22 +435,7 @@ cmd_wms_send_message_flash_prepare(struct qmi_dev *qmi, struct qmi_request *req,
 static int
 pdu_encode_semioctet(unsigned char *dest, const char *str)
 {
-	int len = 0;
-	bool lower = true;
-
-	while (*str) {
-		char digit = *str - '0';
-
-		if (lower)
-			dest[len] = 0xf0 | digit;
-		else
-			dest[len++] &= (digit << 4) | 0xf;
-
-		lower = !lower;
-		str++;
-	}
-
-	return len;
+	return uqmi_wms_encode_semioctets(dest, str);
 }
 
 static int
@@ -486,6 +471,7 @@ pdu_encode_number(unsigned char *dest, const char *str, bool smsc)
 {
 	unsigned char format;
 	bool ascii;
+	int encoded_len;
 	int len = 0;
 
 	dest[len++] = 0;
@@ -502,10 +488,14 @@ pdu_encode_number(unsigned char *dest, const char *str, bool smsc)
 		format |= 0x40;
 
 	dest[len++] = format;
-	if (!ascii)
-		len += pdu_encode_semioctet(&dest[len], str);
-	else
+	if (!ascii) {
+		encoded_len = pdu_encode_semioctet(&dest[len], str);
+		if (encoded_len < 0)
+			return -1;
+		len += encoded_len;
+	} else {
 		len += pdu_encode_7bit_str(&dest[len], str);
+	}
 
 	if (smsc)
 		dest[0] = len - 1;
@@ -542,6 +532,7 @@ cmd_wms_send_message_prepare(struct qmi_dev *qmi, struct qmi_request *req, struc
 	unsigned char first_octet = 0x11;
 	unsigned char protocol_id = 0x00;
 	unsigned char dcs = 0x00;
+	int encoded_len;
 
 	if (!_send.smsc || !*_send.smsc || !_send.target || !*_send.target) {
 		blobmsg_add_string(&status, "error", "Missing argument");
@@ -568,11 +559,21 @@ cmd_wms_send_message_prepare(struct qmi_dev *qmi, struct qmi_request *req, struc
 		return QMI_CMD_EXIT;
 	}
 
-	cur += pdu_encode_number(cur, _send.smsc, true);
+	encoded_len = pdu_encode_number(cur, _send.smsc, true);
+	if (encoded_len < 0) {
+		blobmsg_add_string(&status, "error", "Invalid SMSC address");
+		return QMI_CMD_EXIT;
+	}
+	cur += encoded_len;
 	*(cur++) = first_octet;
 	*(cur++) = 0; /* reference */
 
-	cur += pdu_encode_number(cur, _send.target, false);
+	encoded_len = pdu_encode_number(cur, _send.target, false);
+	if (encoded_len < 0) {
+		blobmsg_add_string(&status, "error", "Invalid SMS destination address");
+		return QMI_CMD_EXIT;
+	}
+	cur += encoded_len;
 	*(cur++) = protocol_id;
 	*(cur++) = dcs;
 

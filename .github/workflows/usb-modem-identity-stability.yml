@@ -1293,6 +1293,23 @@ jobs:
           assert "uqmi_wms_address_has_payload_after_prefix(_send.smsc)" in wms_source
           assert "uqmi_wms_address_has_payload_after_prefix(_send.target)" in wms_source
           assert "Invalid SMS address" in wms_source
+          wms_semioctet_start = wms_source.index("pdu_encode_semioctet(unsigned char *dest")
+          wms_semioctet_end = wms_source.index("static int\npdu_encode_7bit_str", wms_semioctet_start)
+          wms_semioctet_function = wms_source[wms_semioctet_start:wms_semioctet_end]
+          assert "uqmi_wms_encode_semioctets(dest, str)" in wms_semioctet_function
+          assert "test_semioctet_encoder_counts_odd_digit_octets" in wms_number_test
+          assert "test_semioctet_encoder_rejects_invalid_input_without_partial_write" in wms_number_test
+          assert 'uqmi_wms_encode_semioctets(encoded, "123")' in wms_number_test
+          assert "encoded[1] == 0xf3" in wms_number_test
+          assert "encoded_len = pdu_encode_semioctet(&dest[len], str);" in wms_number_function
+          assert "if (encoded_len < 0)" in wms_number_function
+          wms_prepare_start = wms_source.index("cmd_wms_send_message_prepare(struct qmi_dev")
+          wms_prepare_end = wms_source.index("\n#define cmd_wms_", wms_prepare_start)
+          wms_prepare_function = wms_source[wms_prepare_start:wms_prepare_end]
+          assert wms_prepare_function.count("if (encoded_len < 0)") == 2
+          assert wms_prepare_function.count("cur += encoded_len;") == 2
+          assert "Invalid SMSC address" in wms_prepare_function
+          assert "Invalid SMS destination address" in wms_prepare_function
           assert "if (text[0] == '+')" in wms_number_policy
           assert "if (!text[0])" in wms_number_policy
           assert "for (; *text; ++text)" in wms_number_policy

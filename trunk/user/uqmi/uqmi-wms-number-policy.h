@@ -77,4 +77,38 @@ uqmi_wms_address_is_gsm_7bit_identity(const char *text)
 	return 1;
 }
 
+/*
+ * Encode decimal address digits as low-nibble-first semi-octets. A final
+ * odd digit occupies a full byte with 0xf in its unused high nibble.
+ * Validate the complete input before writing so malformed suffixes never
+ * leave a partially encoded address in the caller's PDU buffer.
+ *
+ * Returns the number of bytes written, or -1 for invalid input.
+ */
+static inline int
+uqmi_wms_encode_semioctets(unsigned char *dest, const char *digits)
+{
+	const unsigned char *cursor = (const unsigned char *)digits;
+	int len = 0;
+
+	if (!dest || !cursor || !cursor[0])
+		return -1;
+
+	for (; *cursor; ++cursor)
+		if (*cursor < '0' || *cursor > '9')
+			return -1;
+
+	while (*digits) {
+		unsigned char value = (unsigned char)(*digits++ - '0');
+
+		if (*digits)
+			value |= (unsigned char)((*digits++ - '0') << 4);
+		else
+			value |= 0xf0U;
+		dest[len++] = value;
+	}
+
+	return len;
+}
+
 #endif /* UQMI_WMS_NUMBER_POLICY_H */

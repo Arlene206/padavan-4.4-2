@@ -56,6 +56,41 @@ test_addresses_must_fit_seven_bit_encoder(void)
 	assert(!uqmi_wms_address_is_gsm_7bit_identity(NULL));
 }
 
+static void
+test_semioctet_encoder_counts_odd_digit_octets(void)
+{
+	unsigned char encoded[3];
+	int length;
+
+	length = uqmi_wms_encode_semioctets(encoded, "1");
+	assert(length == 1 && encoded[0] == 0xf1);
+	length = uqmi_wms_encode_semioctets(encoded, "12");
+	assert(length == 1 && encoded[0] == 0x21);
+	length = uqmi_wms_encode_semioctets(encoded, "123");
+	assert(length == 2 && encoded[0] == 0x21 && encoded[1] == 0xf3);
+	length = uqmi_wms_encode_semioctets(encoded, "1234");
+	assert(length == 2 && encoded[0] == 0x21 && encoded[1] == 0x43);
+	length = uqmi_wms_encode_semioctets(encoded, "12345");
+	assert(length == 3 && encoded[0] == 0x21 &&
+	       encoded[1] == 0x43 && encoded[2] == 0xf5);
+}
+
+static void
+test_semioctet_encoder_rejects_invalid_input_without_partial_write(void)
+{
+	unsigned char encoded[2];
+	int length;
+
+	encoded[0] = 0xaa;
+	encoded[1] = 0xbb;
+	length = uqmi_wms_encode_semioctets(encoded, "12x4");
+	assert(length == -1);
+	assert(encoded[0] == 0xaa && encoded[1] == 0xbb);
+	assert(uqmi_wms_encode_semioctets(encoded, "") == -1);
+	assert(uqmi_wms_encode_semioctets(encoded, NULL) == -1);
+	assert(uqmi_wms_encode_semioctets(NULL, "12") == -1);
+}
+
 int
 main(void)
 {
@@ -63,6 +98,8 @@ main(void)
 	test_alphanumeric_addresses_use_gsm_7bit_encoding();
 	test_address_must_contain_data_after_international_prefix();
 	test_addresses_must_fit_seven_bit_encoder();
-	puts("uqmi WMS decimal/alphanumeric address validation: PASS");
+	test_semioctet_encoder_counts_odd_digit_octets();
+	test_semioctet_encoder_rejects_invalid_input_without_partial_write();
+	puts("uqmi WMS decimal/alphanumeric address encoding: PASS");
 	return 0;
 }
