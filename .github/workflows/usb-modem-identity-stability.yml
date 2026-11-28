@@ -53,6 +53,8 @@ on:
       - "trunk/user/uqmi/commands-wms.c"
       - "trunk/user/uqmi/uqmi-wms-index-policy.h"
       - "trunk/user/uqmi/tests/wms_index_policy.c"
+      - "trunk/user/uqmi/uqmi-wms-number-policy.h"
+      - "trunk/user/uqmi/tests/wms_number_policy.c"
       - "trunk/user/uqmi/uqmi-private-credentials.c"
       - "trunk/user/uqmi/uqmi-private-credentials.h"
       - "trunk/user/uqmi/tests/private_credentials.c"
@@ -132,6 +134,8 @@ on:
       - "trunk/user/uqmi/commands-wms.c"
       - "trunk/user/uqmi/uqmi-wms-index-policy.h"
       - "trunk/user/uqmi/tests/wms_index_policy.c"
+      - "trunk/user/uqmi/uqmi-wms-number-policy.h"
+      - "trunk/user/uqmi/tests/wms_number_policy.c"
       - "trunk/user/uqmi/uqmi-private-credentials.c"
       - "trunk/user/uqmi/uqmi-private-credentials.h"
       - "trunk/user/uqmi/tests/private_credentials.c"
@@ -714,6 +718,8 @@ jobs:
               "trunk/user/uqmi/commands-wms.c",
               "trunk/user/uqmi/uqmi-wms-index-policy.h",
               "trunk/user/uqmi/tests/wms_index_policy.c",
+              "trunk/user/uqmi/uqmi-wms-number-policy.h",
+              "trunk/user/uqmi/tests/wms_number_policy.c",
               "trunk/user/uqmi/commands-nas.c",
               "trunk/user/uqmi/uqmi-nas-mode-policy.h",
               "trunk/user/uqmi/tests/nas_mode_policy.c",
@@ -1060,6 +1066,15 @@ jobs:
             -o /tmp/uqmi-wms-index-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-wms-index-policy
 
+      - name: Compile and run WMS decimal/alphanumeric address classification regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi \
+            trunk/user/uqmi/tests/wms_number_policy.c \
+            -o /tmp/uqmi-wms-number-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-wms-number-policy
+
       - name: Compile and run strict QMI NAS mode-list parser regression
         run: |
           set -eu
@@ -1087,6 +1102,8 @@ jobs:
           wms_source = Path("trunk/user/uqmi/commands-wms.c").read_text()
           wms_index_policy = Path("trunk/user/uqmi/uqmi-wms-index-policy.h").read_text()
           wms_index_test = Path("trunk/user/uqmi/tests/wms_index_policy.c").read_text()
+          wms_number_policy = Path("trunk/user/uqmi/uqmi-wms-number-policy.h").read_text()
+          wms_number_test = Path("trunk/user/uqmi/tests/wms_number_policy.c").read_text()
           nas_source = Path("trunk/user/uqmi/commands-nas.c").read_text()
           nas_mode_policy = Path("trunk/user/uqmi/uqmi-nas-mode-policy.h").read_text()
           nas_mode_test = Path("trunk/user/uqmi/tests/nas_mode_policy.c").read_text()
@@ -1225,6 +1242,14 @@ jobs:
           assert wms_read_function.index("uqmi_parse_wms_message_index") < wms_read_function.index("qmi_set_wms_raw_read_request")
           assert "strtoul(arg, &err, 10)" not in wms_read_function
           assert '" %u" + (len ? 0 : 1)' in wms_source
+          wms_number_start = wms_source.index("pdu_encode_number(unsigned char *dest")
+          wms_number_end = wms_source.index("static int\npdu_encode_data", wms_number_start)
+          wms_number_function = wms_source[wms_number_start:wms_number_end]
+          assert '#include "uqmi-wms-number-policy.h"' in wms_source
+          assert "ascii = !uqmi_wms_number_is_decimal(str);" in wms_number_function
+          assert "str[i] >= '0' || str[i] <= '9'" not in wms_number_function
+          assert "test_alphanumeric_addresses_use_gsm_7bit_encoding" in wms_number_test
+          assert "for (; *text; ++text)" in wms_number_policy
           assert '#include "uqmi-nas-mode-policy.h"' in nas_source
           assert "uqmi_parse_nas_mode_mask(arg, modes, ARRAY_SIZE(modes), &val)" in nas_source
           assert "strtok(arg" not in nas_source

@@ -1,5 +1,6 @@
 #include "qmi-message.h"
 #include "uqmi-wms-index-policy.h"
+#include "uqmi-wms-number-policy.h"
 
 static void cmd_wms_list_messages_cb(struct qmi_dev *qmi, struct qmi_request *req, struct qmi_msg *msg)
 {
@@ -478,9 +479,8 @@ static int
 pdu_encode_number(unsigned char *dest, const char *str, bool smsc)
 {
 	unsigned char format;
-	bool ascii = false;
+	bool ascii;
 	int len = 0;
-	int i;
 
 	dest[len++] = 0;
 	if (*str == '+') {
@@ -490,13 +490,7 @@ pdu_encode_number(unsigned char *dest, const char *str, bool smsc)
 		format = 0x81;
 	}
 
-	for (i = 0; str[i]; i++) {
-		if (str[i] >= '0' || str[i] <= '9')
-			continue;
-
-		ascii = true;
-		break;
-	}
+	ascii = !uqmi_wms_number_is_decimal(str);
 
 	if (ascii)
 		format |= 0x40;
