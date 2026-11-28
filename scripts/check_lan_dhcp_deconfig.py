@@ -268,7 +268,7 @@ assert bound.count("dhcp_lease_optional_value_select(") == 3
 for selected in ("lease_dns", "lease_wins", "lease_domain"):
     assert (selected + " = (char *)dhcp_lease_optional_value_select(") in bound
 for previous in ("previous_dns", "previous_wins"):
-    assert ("dhcp_lease_ipv4_list_is_valid(nvram_state." + previous + ",255,16,1)") in bound_compact
+    assert ("dhcp_lease_ipv4_list_is_valid( nvram_state." + previous + ", 255, 16, 1)") in bound_compact
 assert "previous_domain_valid = !*nvram_state.previous_domain ||" in bound
 assert "dnsmasq_valid_server_domain(nvram_state.previous_domain)" in bound
 assert "test_lan_dhcp_optional_values_keep_last_valid_when_malformed" in test

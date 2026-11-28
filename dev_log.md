@@ -1,9 +1,19 @@
+## 2026-11-29 — Correct LAN DHCP checker whitespace and handoff gate
+
+- Base main SHA: `f5f67d2dc299adb1bf532880aa0f6e8d79feb2c3`; result: THIS COMMIT. Only `scripts/check_lan_dhcp_deconfig.py`, `SESSION_HANDOFF.md` and `dev_log.md` change; no production source changes.
+- Exact-head WAN DHCP run `#46194049694` compiled and ran the new GNU89 DHCP regression successfully (`DHCP lease input policy regression: OK`), then failed because the source checker expected compacted arguments without spaces while `compact()` normalizes whitespace to one space. Corrected the assertion to match actual normalized text.
+- Exact-head AI handoff run `#46194049555` failed because the handoff used an equivalent but non-literal checkpoint description; the checker requires `The checkpoint is mandatory; a document edit is conditional.` The exact contract sentence is now present.
+- The exact-head Process run `#46194049649` and XY-C1 run `#46194049713` were still IN_PROGRESS at last check. Recheck them and the follow-up SHA; do not call any overall workflow or firmware result PASS prematurely.
+- PR #1 is closed and unmerged, but its 10 non-document implementation/test/workflow files are all present on main. The two Makefiles are identical; main's other copies include the HMAC EVP_MAC helper, process-argument privacy test, CA bootstrap test and workflow/checker, with later hardening/extensions. The old PR roadmap/handoff/log snapshots are stale and should not be ported.
+
+---
+
 ## 2026-11-29 — Preserve last-known-good LAN DHCP optional values
 
 - Base main SHA: `5392b2c6fdeaf23d52b79579f5fbca4dbfad6db5`; result: THIS COMMIT. Changed `trunk/user/rc/src/net_lan.c`, `trunk/user/rc/src/tests/dhcp_lease_policy.c`, `scripts/check_lan_dhcp_deconfig.py`, `SESSION_HANDOFF.md`, and this log.
 - Confirmed LAN DHCP callback defect: malformed non-empty DNS/WINS/domain options were sanitized to empty and published, erasing previously valid values during bound/renew despite the shared policy requiring malformed candidates to retain a valid prior value. Wired that policy into all three LAN option paths. Missing or valid-empty options still withdraw; invalid prior snapshots are never carried forward.
 - Added GNU89 policy cases for malformed DNS/WINS/domain values, valid replacement, explicit withdrawal and corrupt prior values; extended the LAN production source contract to require all three selection callsites and prior-value validation.
-- Local compile/test NOT RUN (API-only session with no local checkout). WAN DHCP callback and XY-C1 exact-SHA Actions are pending after this commit; firmware L3 and physical-router L4 are not claimed.
+- Local compile/test NOT RUN (API-only session with no local checkout). On exact SHA `f5f67d2`, the GNU89 DHCP lease regression compiled and printed `DHCP lease input policy regression: OK`; WAN run `#46194049694` then failed only in the new checker because its matcher ignored `compact()`'s normalized spaces. AI handoff run `#46194049555` failed because the handoff omitted the exact sentence required by the documentation contract. Both non-production false negatives are corrected in the follow-up; XY-C1 `#46194049713` and Process `#46194049649` were IN_PROGRESS at last check. L3 and physical-router L4 are not claimed.
 - Existing workflow path filters cover all changed production/test/checker paths; no filter update was necessary.
 
 ---

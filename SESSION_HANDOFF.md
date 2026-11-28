@@ -36,6 +36,8 @@
 
 ## Mandatory handoff checkpoint
 
+The checkpoint is mandatory; a document edit is conditional.
+
 Before ending, compare this checkpoint with live refs and exact-head Actions; update only when active task, source baseline, validation or blocker materially changes.
 
 ## Cross-session execution mandate
