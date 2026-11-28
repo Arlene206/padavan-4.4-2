@@ -1384,8 +1384,12 @@ jobs:
 
           root = Path("trunk/user/rc/src")
           helper = (root / "config_file_sync.h").read_text()
-          assert "open(parent_path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)" in helper
+          assert "config_file_open_parent_dir(" in helper
+          assert "openat(directory_fd, component," in helper
+          assert "O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC" in helper
           assert "config_file_sync_fd(directory_fd)" in helper
+          sync_parent = helper[helper.index("config_file_sync_parent("):]
+          assert "config_file_open_parent_dir(" in sync_parent
           assert "errno != EINTR" in helper
           assert "interruptions >= CONFIG_FILE_SYNC_MAX_EINTR_RETRIES" in helper
           assert "++interruptions;" in helper
