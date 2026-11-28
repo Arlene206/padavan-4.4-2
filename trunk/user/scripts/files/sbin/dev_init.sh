@@ -69,7 +69,8 @@ fi
 required_mount -t tmpfs tmpfs /dev   -o size=8K || exit 1
 required_mount -t tmpfs tmpfs /etc   -o size=$size_etc,noatime || exit 1
 mount -t tmpfs tmpfs /home  -o size=1M
-mount -t tmpfs tmpfs /media -o size=8K
+mount -t tmpfs tmpfs /media -o size=8K,mode=0755
+required_dir 755 /media || exit 1
 mount -t tmpfs tmpfs /mnt   -o size=8K
 required_mount -t tmpfs tmpfs /tmp   -o size=$size_tmp || exit 1
 required_dir 1777 /tmp || exit 1

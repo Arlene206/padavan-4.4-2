@@ -79,6 +79,16 @@ def body(source, signature):
     raise AssertionError("unterminated function: " + signature)
 
 
+# The media tmpfs is a privileged mountpoint namespace. Keep its root
+# non-writable before mdev begins processing block-device events, so users
+# cannot pre-create a mount directory that root later mounts over.
+dev_init = read("trunk/user/scripts/files/sbin/dev_init.sh")
+media_mount = dev_init.index("mount -t tmpfs tmpfs /media -o size=8K,mode=0755")
+media_dir_mode = dev_init.index("required_dir 755 /media", media_mount)
+mdev_scan = dev_init.index("mdev -s || exit 1")
+require(media_mount < media_dir_mode < mdev_scan,
+        "/media must be root-only before the first mdev scan")
+
 # A forward declaration must not bind the checker to the next function body.
 _probe = "static int probe(void);\nstatic int probe(void) { return 1; }\n"
 require("return 1;" in body(_probe, "probe(void)"),
