@@ -1,6 +1,6 @@
 # Session Handoff
 
-## 2026-11-29 — QDMA TSO rollback checker correction checkpoint
+## 2026-11-29 — Pair QDMA TSO page mappings with descriptor lifetime
 
 - Repository: Arlene206/padavan-4.4-2; development remains on main.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; it was read only and must remain untouched.
@@ -11,31 +11,31 @@
 
 ## Current repository state
 
-- Current main SHA before this checkpoint: 66bfd4c039ddd9f476ae1e8e832b540e12175121; this checkpoint is based on that SHA. Re-fetch live main before every write.
-- Switch CLI run #46196540844 on exact SHA 15aaad4 failed because the checker brace matcher counted braces inside C comments. The follow-up run #46196787568 on exact SHA 66bfd4 also FAILED: the new parser fixture called function_body before its definition, raising NameError before source checks. The GNU89 ASan/UBSan rollback policy executable and preceding RAETH checks passed in both runs; neither failure indicates a production compile/runtime regression.
-- This correction defines the comment/literal-aware parser before executing its fixture, uses character codes for newline/backslash handling to avoid escaping mistakes, and keeps the fixture after the parser definition. Exact-SHA Switch CLI rerun is required.
-- XY-C1 run #46196540846 on 15aaad4 remains IN_PROGRESS at Build XY-C1; TRX and artifact upload are pending. NVRAM audit #46196540894 on the same SHA completed SUCCESS. AI handoff run #46196787537 on 66bfd4 failed because this handoff used heading 'Active engineering task' instead of the required exact heading '## Active task'; that heading is corrected here. Exact 66bfd4 AI handoff did not pass.
+- Current main SHA before this checkpoint: 4cce4e33d2330a4c9a048c3601a756ea6a9e1691; this source slice is based on that SHA. Re-fetch live main before every write.
+- Switch CLI #46196540844 on 15aaad4 failed because its parser counted braces inside comments; run #46196787568 on 66bfd4 failed because the fixture called function_body before its definition. Both were repaired in 4cce4e3; exact-head Switch CLI #46196910083 is IN_PROGRESS. AI handoff #46196787537 on 66bfd4 failed because the handoff heading did not match `## Active task`; corrected heading is on 4cce4e3 and exact-head docs run #46196910192 is IN_PROGRESS.
+- XY-C1 run #46196540846 on 15aaad4 was IN_PROGRESS at Build XY-C1 with TRX/artifact pending at last observation. NVRAM audit #46196540894 on the same SHA completed SUCCESS. Neither applies to 4cce4e3.
 - Rollback-count reasoning: TSO's first staged descriptor is the already allocated/published head; the rollback list starts at the next descriptor. For nonzero linear data, only linear_txd_num - 1 linear descriptors are followed by page descriptors; a zero-length linear head begins page mapping at ordinal zero. The corrected helper covers both cases.
 
 ## Active task
 
-- Finish the exact-head Switch CLI checker failure first. Inspect its rerun and exact-SHA XY-C1 Build/TRX/artifact status.
-- Then continue the established QDMA DMA lifetime investigation: successful TSO dma_map_page() calls are not currently paired with dma_unmap_page() in TX completion or teardown. MIPS dma_unmap_page() must be called as the counterpart to dma_map_page(), including the non-coherent cache/post-DMA and DMA-debug paths; do not substitute physical-address assumptions for the DMA API.
-- QDMA completion housekeeping advances through NDP and frees the packet at the resulting ctx_offset. Any page-map metadata must be attached to the descriptor whose SDP/SDL was mapped and released exactly once when that descriptor is completed. Preserve the chip-specific length extension (txd_info4.SDL << 14) when reconstructing the map length.
-- Teardown order observed in ei_close(): stop the TX queue, call ra2880stop(), disable interrupt/NAPI/workers, reset the frame engine with fe_reset(), then call ei_deinit_dma() and fe_qdma_tx_dma_deinit(). Validate the stop/reset contract before relying on it to unmap any still-live descriptors at deinit.
+- Pair every successful QDMA TSO `dma_map_page()` with exactly one `dma_unmap_page()` on descriptor completion or post-reset teardown; keep exact DMA address/length metadata per TX descriptor instead of reconstructing it from packed descriptor fields.
+- Completion housekeeping must take and clear metadata for the descriptor reached through NDP before skb cleanup and before that descriptor can re-enter the free list. Teardown must drain remaining records after frame-engine reset and before freeing the TXD ring or skbs.
+- Use the same per-descriptor metadata for rollback so error unwind, normal completion and teardown share one owner model.
+- Add host regression coverage for take-once/reuse and source-order assertions; make XY-C1 path filters include `raether.h` for the new END_DEVICE field.
+- In parallel, inspect exact-head Switch CLI #46196910083 and AI handoff #46196910192 on 4cce4e3; PENDING does not block independent implementation.
 - Do not repeat prior LAN DHCP, QDMA idle-timeout, USB hotplug, PID1 SIGCHLD, or PR #1 preservation work without new evidence.
 
 ## Verification boundary
 
 - L1: failed TSO page-map error now aborts before publishing the staged chain, unmaps earlier successful fragment maps, restores the descriptor free list/count, clears skb markers, and propagates -EIO. A follow-up corrected rollback descriptor ordinals.
-- L2: GNU89 ASan/UBSan QDMA rollback-policy test PASSED on exact SHAs 15aaad4 and 66bfd4. Source-contract checker FAILED on 15aaad4 because of comment braces, then failed on 66bfd4 due to the parser fixture NameError. The corrected parser/fixture requires exact-head Switch CLI PASS.
-- L3: verified only for parent 9a89a0dd330593e611fe0a6086195bfd04d608bc. No L3 claim for 735783d or 15aaad4 until Build XY-C1, Verify TRX and artifact upload all PASS on one identical SHA.
-- L4: TSO map-failure recovery, descriptor reuse and sustained traffic on physical router NOT VERIFIED.
+- L2: GNU89 ASan/UBSan QDMA rollback-policy executable passed on 15aaad4 and 66bfd4. Source-checker and AI docs failures on 66bfd4 were repaired on 4cce4e3; exact-head reruns are pending. This source slice adds per-descriptor map metadata tests and rollback/completion/teardown ordering assertions.
+- L3: verified only for parent 9a89a0dd330593e611fe0a6086195bfd04d608bc. No L3 claim for TSO rollback/lifetime commits until Build XY-C1, Verify TRX and artifact upload all PASS on one identical SHA.
+- L4: TSO map-failure recovery, successful fragment unmapping, descriptor reuse and sustained traffic on physical router NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-SHA Switch CLI rerun for this checker correction, plus XY-C1 run #46196540846 and NVRAM audit #46196540894; diagnose any first causal failure.
-2. Once the current failed gate is green, finish the successful-path QDMA page DMA unmap lifecycle with per-descriptor mapping state, completion unmap, rollback unmap and teardown unmap; add GNU89 regression and source-order checks.
+1. Check exact-head Switch CLI and AI handoff Actions for this mapping-lifetime commit; diagnose any failed host regression/source contract. Check XY-C1 Build, TRX and artifact on the exact same SHA before any L3 claim.
+2. If the map-lifetime tests pass, resume broad stability work in the next unaudited subsystem; do not repeat familiar RAETH review without new evidence.
 3. Keep all writes on main; create all blobs and one complete tree, then make one commit and update the main ref with force:false and the expected SHA. Preserve the frozen backup.
 
 ## Mandatory handoff checkpoint

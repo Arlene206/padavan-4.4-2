@@ -12,6 +12,7 @@
  * GNU General Public License for more details.
  */
 #include <linux/errno.h>
+#include <linux/slab.h>
 #include "raether.h"
 #include "ra_ioctl.h"
 #include "raether_qdma.h"
@@ -185,6 +186,19 @@ bool qdma_tx_desc_alloc(void)
 	struct END_DEVICE *ei_local = netdev_priv(dev);
 	unsigned int txd_idx;
 	int i = 0;
+
+	/* Each TSO page descriptor owns one streaming DMA mapping. */
+	if (ei_local->qdma_tx_page_mapping) {
+		pr_err("QDMA TX page mapping table is already allocated!\n");
+		return 0;
+	}
+	ei_local->qdma_tx_page_mapping =
+		kcalloc(num_tx_desc, sizeof(*ei_local->qdma_tx_page_mapping),
+			GFP_KERNEL);
+	if (!ei_local->qdma_tx_page_mapping) {
+		pr_err("QDMA TX page mapping table allocation failed!\n");
+		return 0;
+	}
 
 	/* Keep failure teardown safe even when coherent TXD allocation fails. */
 	for (i = 0; i < num_tx_desc; i++)
@@ -736,7 +750,7 @@ int rt2880_qdma_eth_send_tso(struct END_DEVICE *ei_local,
 	int first_ctx_idx, rollback_idx;
 	unsigned int linear_txd_num, mapped_page_txd_num = 0;
 	unsigned int rollback_count, rollback_len;
-	struct QDMA_txdesc *rollback_desc;
+	unsigned long long rollback_dma_addr;
 	int init_qid, init_qid1;
 	struct ipv6hdr *ip6h = NULL;
 	struct PSEUDO_ADAPTER *p_ad;
@@ -934,6 +948,24 @@ int rt2880_qdma_eth_send_tso(struct END_DEVICE *ei_local,
 				       __func__);
 				goto err_dma_map;
 			}
+			if (unlikely(raeth_qdma_tx_page_mapping_record(
+					&ei_local->qdma_tx_page_mapping[ctx_idx],
+					(unsigned long long)cpu_ptr->txd_info1.SDP,
+					size))) {
+				/* A free descriptor must never retain an older map. Reap it. */
+				if (raeth_qdma_tx_page_mapping_take(
+						&ei_local->qdma_tx_page_mapping[ctx_idx],
+						&rollback_dma_addr, &rollback_len))
+					dma_unmap_page(&ei_local->qdma_pdev->dev,
+						       (dma_addr_t)rollback_dma_addr,
+						       rollback_len, DMA_TO_DEVICE);
+				dma_unmap_page(&ei_local->qdma_pdev->dev,
+					       cpu_ptr->txd_info1.SDP, size,
+					       DMA_TO_DEVICE);
+				pr_err("[%s]QDMA TX descriptor still owns a page mapping\n",
+				       __func__);
+				goto err_dma_map;
+			}
 			mapped_page_txd_num++;
 
 			cpu_ptr->txd_info3.SDL = (size & 0x3FFF);
@@ -1062,14 +1094,16 @@ err_dma_map:
 	for (j = 0; j < rollback_count; j++) {
 		if (raeth_qdma_tx_rollback_entry_has_page_mapping(
 				j, linear_txd_num, mapped_page_txd_num)) {
-			rollback_desc = ei_local->txd_pool + rollback_idx;
-			rollback_len = rollback_desc->txd_info3.SDL;
-			if (ei_local->chip_name == MT7622_FE ||
-			    ei_local->chip_name == LEOPARD_FE)
-				rollback_len |= rollback_desc->txd_info4.SDL << 14;
-			dma_unmap_page(&ei_local->qdma_pdev->dev,
-				       rollback_desc->txd_info1.SDP,
-				       rollback_len, DMA_TO_DEVICE);
+			if (raeth_qdma_tx_page_mapping_take(
+					&ei_local->qdma_tx_page_mapping[rollback_idx],
+					&rollback_dma_addr, &rollback_len)) {
+				dma_unmap_page(&ei_local->qdma_pdev->dev,
+					       (dma_addr_t)rollback_dma_addr,
+					       rollback_len, DMA_TO_DEVICE);
+			} else {
+				pr_err("[%s]QDMA rollback descriptor lost its DMA mapping\n",
+				       __func__);
+			}
 		}
 		ei_local->skb_free[rollback_idx] = NULL;
 		rollback_idx = ei_local->txd_pool_info[rollback_idx];
@@ -1237,9 +1271,28 @@ void fe_qdma_rx_dma_deinit(struct net_device *dev)
 void fe_qdma_tx_dma_deinit(struct net_device *dev)
 {
 	struct END_DEVICE *ei_local = netdev_priv(dev);
+	unsigned long long mapped_dma_addr;
+	unsigned int mapped_len;
 	int i;
 
 	sfq_deinit(dev);
+
+	/*
+	 * ei_close() resets the frame engine before DMA teardown. Release any
+	 * outstanding TSO page mappings before freeing the descriptor ring or skb.
+	 */
+	if (ei_local->qdma_tx_page_mapping) {
+		for (i = 0; i < num_tx_desc; i++) {
+			if (raeth_qdma_tx_page_mapping_take(
+					&ei_local->qdma_tx_page_mapping[i],
+					&mapped_dma_addr, &mapped_len))
+				dma_unmap_page(&ei_local->qdma_pdev->dev,
+					       (dma_addr_t)mapped_dma_addr,
+					       mapped_len, DMA_TO_DEVICE);
+		}
+		kfree(ei_local->qdma_tx_page_mapping);
+		ei_local->qdma_tx_page_mapping = NULL;
+	}
 
 	/* free TX Ring */
 	if (ei_local->txd_pool) {
@@ -1393,6 +1446,8 @@ int ei_qdma_xmit_housekeeping(struct net_device *netdev, int budget)
 	struct END_DEVICE *ei_local = netdev_priv(netdev);
 
 	dma_addr_t dma_ptr;
+	unsigned long long mapped_dma_addr;
+	unsigned int mapped_len;
 	struct QDMA_txdesc *cpu_ptr = NULL;
 	dma_addr_t tmp_ptr;
 	unsigned int ctx_offset = 0;
@@ -1417,6 +1472,14 @@ int ei_qdma_xmit_housekeeping(struct net_device *netdev, int budget)
 		/* atomic_add(1, &ei_local->free_txd_num[ring_no]); */
 		/* 3. update ctx_offset and free skb memory */
 		ctx_offset = (tmp_ptr - ei_local->phy_txd_pool) / QTXD_LEN;
+		/* Release the page mapping for this completed NDP target exactly once. */
+		if (ei_local->qdma_tx_page_mapping &&
+		    raeth_qdma_tx_page_mapping_take(
+			    &ei_local->qdma_tx_page_mapping[ctx_offset],
+			    &mapped_dma_addr, &mapped_len))
+			dma_unmap_page(&ei_local->qdma_pdev->dev,
+				       (dma_addr_t)mapped_dma_addr,
+				       mapped_len, DMA_TO_DEVICE);
 		if (ei_local->features & FE_TSO) {
 			if (ei_local->skb_free[ctx_offset] != magic_id) {
 				dev_kfree_skb_any(ei_local->skb_free

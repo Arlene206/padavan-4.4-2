@@ -1,3 +1,14 @@
+## 2026-11-29 — Pair QDMA TSO page mappings with descriptor lifetime
+
+- Base main SHA: 4cce4e33d2330a4c9a048c3601a756ea6a9e1691; result: THIS COMMIT. Changed raether_qdma.c, raether.h, raeth_qdma_tx_map_rollback_policy.h, its C regression/source checker, XY-C1 input filters, SESSION_HANDOFF.md and dev_log.md.
+- Confirmed DMA API lifetime gap: QDMA TSO mapped skb page fragments with dma_map_page(), but successful transmissions had no matching dma_unmap_page() during TX completion or teardown. MIPS dma_unmap_page() must be paired with dma_map_page() for platform/DMA-ops post-DMA handling and DMA-debug accounting, even where a platform-specific unmap hook is empty.
+- Added per-descriptor sidecar metadata containing the exact DMA address, length and ownership flag. Successful maps are recorded before descriptor staging; metadata collision reaps any stale slot record and the current map, then aborts.
+- Rollback now takes/unmaps sidecar records instead of reconstructing the DMA tuple from descriptor bitfields. Completion housekeeping takes and clears the NDP-reached descriptor record before skb cleanup/free-list reuse. TX teardown drains outstanding records after close/reset and before freeing the TXD ring or skbs, then frees the sidecar.
+- Added GNU89 regression cases for tuple retention, take-once behavior, duplicate/zero-length rejection, valid zero DMA address and slot reuse; source assertions cover sidecar allocation failure plus rollback/completion/teardown unmap ordering. XY-C1 path filtering now includes raether.h.
+- Exact-head Switch CLI and AI handoff runs for this source slice are pending at commit creation. XY-C1 #46196540846 on older SHA 15aaad4 was still at Build XY-C1 at its last observation; NVRAM #46196540894 on 15aaad4 passed. No local kernel/firmware build is claimed; L3/L4 remain unverified.
+
+---
+
 ## 2026-11-29 — Correct QDMA checker parser ordering and handoff section contract
 
 - Base main SHA: 66bfd4c039ddd9f476ae1e8e832b540e12175121; result: THIS COMMIT. Changed scripts/check_raeth_qdma_tso_map_rollback.py, SESSION_HANDOFF.md, and dev_log.md; no production source changed.

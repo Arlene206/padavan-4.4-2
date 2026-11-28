@@ -192,6 +192,8 @@ enum mtk_clks_map {
 	MTK_CLK_MAX
 };
 
+struct raeth_qdma_tx_page_mapping;
+
 struct END_DEVICE {
 	struct device *dev;
 	unsigned int tx_cpu_owner_idx0;
@@ -219,6 +221,8 @@ struct END_DEVICE {
 	unsigned int *free_txd_head;
 	unsigned int *free_txd_tail;
 	struct QDMA_txdesc *txd_pool;
+	/* Streaming DMA mappings owned by individual QDMA TSO page descriptors. */
+	struct raeth_qdma_tx_page_mapping *qdma_tx_page_mapping;
 	dma_addr_t phy_txd_pool;
 	/* unsigned int txd_pool_info[NUM_TX_DESC]; */
 	unsigned int *txd_pool_info;
