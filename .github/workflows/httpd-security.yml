@@ -4244,7 +4244,10 @@ jobs:
           assert failure_notice < failure_return < forwarding_enable
           assert "assert(!firewall_restore_transaction_ok(&tx));" in transaction_test
           assert "assert(!firewall_restore_transaction_rollback_failed(&tx));" in transaction_test
-          assert "firewall_restore_transaction_rollback_failed(&firewall_core_restore_transaction)" in firewall_main
+          assert re.search(
+              r"firewall_restore_transaction_rollback_failed\s*\(\s*&firewall_core_restore_transaction\s*\)",
+              firewall_main
+          )
           assert "firewall_restore_transaction_prepare_reset" in firewall_main
           assert firewall_main.index("firewall_restore_transaction_prepare_reset") < firewall_main.index("ipt_raw_rules();")
           assert "Refusing firewall rebuild: previous recovery state remains unresolved" in firewall_main

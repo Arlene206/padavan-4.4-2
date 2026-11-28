@@ -348,7 +348,9 @@ jobs:
           rp_filter_write = rp_filter_source.index("firewall_rp_filter_write_status(")
           rp_filter_abort = rp_filter_source.index("return status;", rp_filter_write)
           assert rp_filter_source.index('set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)') < rp_filter_write
-          assert rp_filter_source.index("man_if[0] && is_interface_exist(man_if)", rp_filter_write) < rp_filter_abort
+          rp_filter_interface_check = rp_filter_source.index("man_interface_present = man_if[0] && is_interface_exist(man_if);")
+          assert rp_filter_interface_check < rp_filter_write
+          assert "if (man_interface_present)" in rp_filter_source[rp_filter_interface_check:rp_filter_write]
           assert "IPv4 rp_filter update failed" in rp_filter_source[rp_filter_write:rp_filter_abort]
           rp_filter_policy = Path("trunk/user/rc/src/firewall_rp_filter_policy.h").read_text()
           rp_filter_test = Path("trunk/user/rc/src/tests/firewall_rp_filter_policy.c").read_text()
