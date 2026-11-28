@@ -655,7 +655,7 @@ assert "else if (state == DECLINE_PENDING)" in resume_pending
 assert "timeout = 0;" in resume_pending
 arp_conflict_cleanup = arp_conflict[arp_conflict.index("if (arp_probe_status == 0)"):]
 assert arp_conflict_cleanup.index("udhcpc_schedule_deconfig_retry") < arp_conflict_cleanup.index("change_listen_mode(LISTEN_RAW)")
-expiry_start = dhcpc.index('bb_info_msg("Lease lost, entering init state")')
+expiry_start = dhcpc.index('bb_info_msg("Lease expired, entering init state")')
 expiry_end = dhcpc.index("case DECONFIG_PENDING:", expiry_start)
 expiry = dhcpc[expiry_start:expiry_end]
 assert "udhcpc_deconfig_retry_required(deconfig_status)" in expiry
