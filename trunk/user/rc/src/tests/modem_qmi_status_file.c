@@ -125,7 +125,14 @@ test_qmi_status_file_pending_marker_blocks_duplicate_start(const char *directory
 	assert(errno == EEXIST);
 	assert(unlink(path) == 0);
 
-	/* Refuse to launch QMI when the pending directory entry cannot be synced. */
+}
+
+static void
+test_qmi_status_file_pending_marker_sync_failure_removes_file(const char *directory)
+{
+	char path[512];
+	struct stat st;
+
 	make_path(path, sizeof(path), directory, "pending-sync-failure");
 	qmi_status_test_fail_directory_fsync = 1;
 	errno = 0;
@@ -257,6 +264,7 @@ main(void)
 	assert(chmod(directory, 0700) == 0);
 	test_qmi_status_file_metadata_policy();
 	test_qmi_status_file_pending_marker_blocks_duplicate_start(directory);
+	test_qmi_status_file_pending_marker_sync_failure_removes_file(directory);
 	test_qmi_status_file_reads_only_valid_numeric_handle(directory);
 	test_qmi_status_file_rejects_symlinks_and_fifo_without_blocking(directory);
 	test_qmi_status_file_enforces_permissions_and_link_count(directory);
