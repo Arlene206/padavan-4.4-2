@@ -349,7 +349,7 @@ assert (script_call < failure_gate < retry < cleanup_gate < deconfig_call <
         cleanup_retry_gate < cleanup_retry < cleanup_continue < cleanup_state <
         final_continue < bound_publish)
 assert "script_status != 0" in ack[failure_gate:final_continue]
-assert "state == REQUESTING" in ack[retry:cleanup_gate]
+assert "if (state == REQUESTING)" in ack[failure_gate:retry]
 assert "tryagain_timeout" in ack[retry:cleanup_gate]
 assert "script_elapsed" in ack[retry:cleanup_gate]
 assert "change_listen_mode(LISTEN_RAW);" in ack[cleanup_state:final_continue]
@@ -837,7 +837,6 @@ for path in paths:
     assert push_filters.count(quoted) == 1, "push path count: " + path
     assert pr_filters.count(quoted) == 1, "pull_request path count: " + path
 
-print("udhcpc event-script status and lease-state source contracts: PASS")
 
 # RFC 2131/2132 T1/T2 options and absolute monotonic deadline regression.
 assert "#define DHCP_RENEWAL_TIME       0x3a" in common_header
@@ -874,3 +873,5 @@ assert "lease_t1_deadline = start + renewal_seconds;" in ack
 assert "lease_t2_deadline = start + rebinding_seconds;" in ack
 assert "lease_expiry_deadline = start + lease_seconds;" in ack
 assert "lease_deadlines_valid = 1;" in ack
+
+print("udhcpc event-script status and lease-state source contracts: PASS")
