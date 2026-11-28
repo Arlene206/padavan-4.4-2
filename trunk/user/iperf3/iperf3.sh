@@ -280,6 +280,9 @@ iperf3_signal_matches() {
     done <<EOF_IPERF3_MATCHES
 $IPERF3_MATCHES
 EOF_IPERF3_MATCHES
+    # A failed signal is not a successful stop attempt. Do not silently
+    # continue into wait/escalation as though every validated PID was signalled.
+    [ "$IPERF3_SIGNAL_FAILURE" -eq 0 ] || return 3
     return 0
 }
 

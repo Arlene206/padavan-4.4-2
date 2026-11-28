@@ -54,6 +54,7 @@ on:
       - "trunk/user/httpd/src/web_ex.c"
       - "trunk/user/iperf3/Makefile"
       - "trunk/user/iperf3/iperf3.sh"
+      - "trunk/user/iperf3/tests/iperf3_process_lifecycle.sh"
       - "trunk/user/lldt/src/main.c"
       - "trunk/user/lldt/src/osl-linux.c"
       - "trunk/user/lldt/src/lldt_pidfile_policy.h"
@@ -369,6 +370,7 @@ on:
       - "trunk/user/httpd/src/web_ex.c"
       - "trunk/user/iperf3/Makefile"
       - "trunk/user/iperf3/iperf3.sh"
+      - "trunk/user/iperf3/tests/iperf3_process_lifecycle.sh"
       - "trunk/user/lldt/src/main.c"
       - "trunk/user/lldt/src/osl-linux.c"
       - "trunk/user/lldt/src/lldt_pidfile_policy.h"
@@ -679,6 +681,12 @@ jobs:
           sh -n trunk/user/adbyby/adbyby.sh
           sh -n trunk/user/adbyby/tests/adbyby_start_postcondition.sh
           sh trunk/user/adbyby/tests/adbyby_start_postcondition.sh
+      - name: Validate iperf3 fail-closed server lifecycle and signal errors
+        run: |
+          set -eu
+          sh -n trunk/user/iperf3/iperf3.sh
+          sh -n trunk/user/iperf3/tests/iperf3_process_lifecycle.sh
+          sh trunk/user/iperf3/tests/iperf3_process_lifecycle.sh
       - name: Run fail-closed shared shell process lifecycle regression
         run: |
           set -eu

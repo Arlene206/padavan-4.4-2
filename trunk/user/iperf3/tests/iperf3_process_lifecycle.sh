@@ -36,7 +36,8 @@ cat > "$BIN_DIR/busybox" <<'STUB'
 shift
 printf 'signal:%s %s\n' "$1" "$2" >> "$IPERF3_TEST_EVENTS"
 case "${IPERF3_KILL_MODE:-graceful}:$1" in
-    term-stalls:-TERM) ;;
+    term-stalls:-TERM|kill-fails:-TERM) ;;
+    term-fails:-TERM|kill-fails:-KILL) exit 8 ;;
     *:-TERM|*:-KILL) rm -rf "$IPERF3_PROC_ROOT/$2" ;;
     *) exit 2 ;;
 esac
@@ -150,6 +151,36 @@ IPERF3_KILL_MODE=term-stalls run_action stop || fail "stubborn server did not co
 [ "$(grep -Fxc 'signal:-KILL 325' "$EVENTS")" -eq 1 ] || fail "validated KILL escalation was not sent exactly once"
 [ ! -d "$PROC_ROOT/325" ] || fail "force-stop fixture did not remove the server"
 [ "$(grep -c '^killall:' "$EVENTS" || :)" -eq 0 ] || fail "a stop path used process-name-wide killall"
+
+# Signal helper failures must reach func_stop instead of being discarded.
+write_server 326
+export IPERF3_KILL_MODE=term-fails
+if run_action stop; then
+    fail "failed TERM signal was reported as a successful stop"
+else
+    action_status=$?
+fi
+unset IPERF3_KILL_MODE
+[ "$action_status" -eq 2 ] || fail "failed TERM returned $action_status, expected UNKNOWN/error 2"
+[ "$(grep -Fxc 'signal:-TERM 326' "$EVENTS")" -eq 1 ] || fail "failed TERM attempt was not recorded"
+[ "$(grep -Fxc 'signal:-KILL 326' "$EVENTS" || :)" -eq 0 ] || fail "KILL was attempted after TERM failed"
+[ -d "$PROC_ROOT/326" ] || fail "failed TERM unexpectedly removed the server fixture"
+rm -rf "$PROC_ROOT/326"
+
+# The same contract applies to a failed force-kill after a stubborn TERM.
+write_server 327
+export IPERF3_KILL_MODE=kill-fails
+if run_action stop; then
+    fail "failed KILL signal was reported as a successful stop"
+else
+    action_status=$?
+fi
+unset IPERF3_KILL_MODE
+[ "$action_status" -eq 2 ] || fail "failed KILL returned $action_status, expected UNKNOWN/error 2"
+[ "$(grep -Fxc 'signal:-TERM 327' "$EVENTS")" -eq 1 ] || fail "stubborn server did not receive TERM"
+[ "$(grep -Fxc 'signal:-KILL 327' "$EVENTS")" -eq 1 ] || fail "failed KILL attempt was not recorded"
+[ -d "$PROC_ROOT/327" ] || fail "failed KILL unexpectedly removed the server fixture"
+rm -rf "$PROC_ROOT/327"
 
 # Confirmed ABSENT permits the normal launcher; the fake launcher does not
 # create a daemon, so the bounded startup readiness check must fail.
