@@ -183,6 +183,11 @@ assert wan_nvram_publish.index("dhcp_lease_nvram_snapshot_copy(") < wan_nvram_pu
 wan_direct_publish = c_function_body(wan, "wan_dhcp_nvram_publish_values(")
 assert "dhcp_lease_nvram_snapshot_copy(" in wan_direct_publish
 assert "current_values" in wan_direct_publish
+assert wan.count("""static int
+wan_dhcp_bound_snapshot_add(struct dhcp_lease_nvram_value *values,
+			    size_t *count, const char *name,
+			    const char *value, const char *previous_value)
+{""") == 1
 
 metadata_prepare = cleanup.index("lan_dhcp_deconfig_metadata_prepare(")
 metadata_publish = cleanup.index("metadata_status = lan_dhcp_nvram_state_publish(", metadata_prepare)

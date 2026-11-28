@@ -9360,23 +9360,6 @@ wan_dhcp_bound_snapshot_add(struct dhcp_lease_nvram_value *values,
 
 
 static int
-wan_dhcp_bound_snapshot_add(struct dhcp_lease_nvram_value *values,
-			    size_t *count, const char *name,
-			    const char *value, const char *previous_value)
-{
-	if (!values || !count || *count >= WAN_DHCP_BOUND_SNAPSHOT_COUNT ||
-	    !name || !name[0] || !value || !previous_value)
-		return EINVAL;
-
-	values[*count].name = name;
-	values[*count].value = value;
-	values[*count].previous_value = previous_value;
-	++*count;
-	return 0;
-}
-
-
-static int
 wan_dhcp_nvram_publish_values(const char *const *names,
 			      const char *const *new_values, size_t count)
 {
