@@ -24,6 +24,7 @@
 #include "networkmap.h"
 #include "networkmap_signal_policy.h"
 #include "networkmap_arp_policy.h"
+#include "networkmap_output_file_policy.h"
 
 #define MAX_SUBNET_SCAN		(24) /* 23..24 */
 #define NUM_CLIENTS_SCAN	(1U << (32U - MAX_SUBNET_SCAN))
@@ -232,73 +233,108 @@ sig_exit(int sig)
 	networkmap_signal_record(&networkmap_refresh_requested, &daemon_exit, sig);
 }
 
+
+/* /tmp is shared: stage exclusively and rename, never follow final symlinks. */
+static int
+networkmap_write_text_file(const char *path, const char *text)
+{
+	char temp_path[PATH_MAX];
+	FILE *fp;
+	int saved_errno;
+
+	if (!text) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (networkmap_output_file_open(path, temp_path, sizeof(temp_path),
+					0644, &fp) < 0)
+		return -1;
+	if (fputs(text, fp) == EOF) {
+		saved_errno = errno ? errno : EIO;
+		networkmap_output_file_abort(fp, temp_path);
+		errno = saved_errno;
+		return -1;
+	}
+	return networkmap_output_file_publish(fp, temp_path, path);
+}
+
+static int
+networkmap_write_client_table(unsigned int *valid_count)
+{
+	char temp_path[PATH_MAX];
+	FILE *fp;
+	NET_CLIENT *item;
+
+	if (!valid_count) {
+		errno = EINVAL;
+		return -1;
+	}
+	*valid_count = 0;
+	if (networkmap_output_file_open("/tmp/static_ip.inf", temp_path,
+					sizeof(temp_path), 0644, &fp) < 0)
+		return -1;
+	SLIST_FOREACH(item, &net_clients.head, entry) {
+		struct in_addr in;
+
+		if (!item->macval)
+			continue;
+		in.s_addr = item->ip_addr;
+		if (!item->staled)
+			(*valid_count)++;
+		if (fprintf(fp, "%s,%02X:%02X:%02X:%02X:%02X:%02X,%s,%d,%d,%d\n",
+			    inet_ntoa(in), item->mac_addr[0], item->mac_addr[1],
+			    item->mac_addr[2], item->mac_addr[3],
+			    item->mac_addr[4], item->mac_addr[5],
+			    item->device_name, item->type, item->http,
+			    item->staled) < 0)
+			break;
+	}
+	return networkmap_output_file_publish(fp, temp_path,
+					      "/tmp/static_ip.inf");
+}
+
 static void
 net_clients_reset(void)
 {
-	FILE *fp;
 	int lock;
+	int status;
 
-	// reset exist ip table
 	lock = file_lock("networkmap");
-
 	net_clients_release();
-
-	fp = fopen("/tmp/static_ip.inf", "w");
-	if (fp)
-		fclose(fp);
-
-	fp = fopen("/tmp/static_ip.num", "w");
-	if (fp) {
-		fprintf(fp, "%u", 0);
-		fclose(fp);
-	}
-
+	status = networkmap_write_text_file("/tmp/static_ip.inf", "");
+	if (status == 0)
+		status = networkmap_write_text_file("/tmp/static_ip.num", "0");
+	if (status != 0)
+		NMP_DEBUG("networkmap reset snapshot publication failed: %d\n", errno);
 	file_unlock(lock);
-
 	nvram_set_int_temp("networkmap_fullscan", 1);
 }
 
 static void
 net_clients_update(void)
 {
-	FILE *fp;
-	NET_CLIENT *item;
 	int lock;
-	struct in_addr in;
-	unsigned int vcount;
+	int status;
+	char count_text[16];
+	int count_length;
+	unsigned int valid_count;
 
 	lock = file_lock("networkmap");
-
-	vcount = 0;
-	fp = fopen("/tmp/static_ip.inf", "w");
-	if (fp) {
-		SLIST_FOREACH(item, &net_clients.head, entry) {
-			if (item->macval) {
-				in.s_addr = item->ip_addr;
-				
-				if (!item->staled)
-					vcount++;
-				
-				fprintf(fp, "%s,%02X:%02X:%02X:%02X:%02X:%02X,%s,%d,%d,%d\n",
-					inet_ntoa(in),
-					item->mac_addr[0], item->mac_addr[1], item->mac_addr[2],
-					item->mac_addr[3], item->mac_addr[4], item->mac_addr[5],
-					item->device_name,
-					item->type,
-					item->http,
-					item->staled);
-			}
+	status = networkmap_write_client_table(&valid_count);
+	if (status == 0) {
+		count_length = snprintf(count_text, sizeof(count_text), "%u",
+					valid_count);
+		if (count_length < 0 ||
+		    (size_t)count_length >= sizeof(count_text)) {
+			errno = EOVERFLOW;
+			status = -1;
+		} else {
+			status = networkmap_write_text_file("/tmp/static_ip.num",
+						    count_text);
 		}
-		
-		fclose(fp);
 	}
-
-	fp = fopen("/tmp/static_ip.num", "w");
-	if (fp) {
-		fprintf(fp, "%u", vcount);
-		fclose(fp);
-	}
-
+	if (status != 0)
+		NMP_DEBUG("networkmap snapshot publication failed: %d\n", errno);
 	file_unlock(lock);
 }
 

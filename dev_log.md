@@ -1,3 +1,11 @@
+## 2026-11-28 — Publish networkmap static-IP snapshots without following /tmp symlinks
+
+- `net_clients_reset()` and `net_clients_update()` previously opened predictable root-owned `/tmp/static_ip.inf` and `/tmp/static_ip.num` paths using `fopen("w")`. A pre-created symlink could redirect those privileged writes whenever a final path was absent or replaced.
+- Networkmap now writes each snapshot to an exclusive same-directory `mkstemp()` file, sets the web-reader-compatible mode to 0644, checks flush/close status, and publishes using `rename()`. The final symlink is replaced rather than followed; a failed write/rename leaves the prior snapshot untouched. The count is published only after the client table succeeds.
+- Added GNU89/ASan/UBSan tests for symlink-target preservation, file mode, aborted writes, failed-rename cleanup and temp-path bounds, plus source/workflow contracts. Exact-SHA Networkmap, AI handoff, Process and XY-C1 validation pending; no router runtime test claimed.
+
+---
+
 ## 2026-11-28 — Preserve RAETH RX DMA ownership on skb allocation failure
 
 - The PDMA receive path, four RSS receive paths and HW-LRO receive path all staged and DMA-mapped a replacement buffer before calling `raeth_build_skb()`. When skb metadata allocation failed, the old code dropped the original ring backing page even though the descriptor was re-armed with its still-live DMA address, creating a hardware use-after-free; it also leaked the replacement buffer and its mapping.

@@ -59,6 +59,8 @@ arp_policy = read("trunk/user/networkmap/src/networkmap_arp_policy.h")
 arp_test = read("trunk/user/networkmap/src/tests/networkmap_arp_policy.c")
 packet_string_policy = read("trunk/user/networkmap/src/networkmap_packet_string_policy.h")
 packet_string_test = read("trunk/user/networkmap/src/tests/networkmap_packet_string_policy.c")
+output_policy = read("trunk/user/networkmap/src/networkmap_output_file_policy.h")
+output_test = read("trunk/user/networkmap/src/tests/networkmap_output_file_policy.c")
 ibox_header = read("trunk/user/shared/src/include/ibox.h")
 test = read("trunk/user/networkmap/src/tests/networkmap_signal_policy.c")
 shared = read("trunk/user/networkmap/src/function.c")
@@ -351,6 +353,8 @@ paths = (
     "trunk/user/networkmap/src/function.c",
     "trunk/user/networkmap/src/networkmap_packet_string_policy.h",
     "trunk/user/networkmap/src/tests/networkmap_packet_string_policy.c",
+    "trunk/user/networkmap/src/networkmap_output_file_policy.h",
+    "trunk/user/networkmap/src/tests/networkmap_output_file_policy.c",
     "trunk/user/shared/src/include/ibox.h",
     "trunk/user/networkmap/src/networkmap.h",
     "trunk/user/networkmap/src/Makefile",
@@ -381,3 +385,29 @@ for expected in (
     assert expected in test, expected
 
 print("networkmap signal deferral and lifecycle source contracts: PASS")
+
+# Root-generated snapshots in shared /tmp must not follow pre-created links.
+output_open = function_body(output_policy, "networkmap_output_file_open(")
+assert "mkstemp(temp_path)" in output_open
+assert "fchmod(fd, mode)" in output_open
+assert 'fdopen(fd, "w")' in output_open
+output_publish = function_body(output_policy, "networkmap_output_file_publish(")
+assert "fflush(stream)" in output_publish and "fclose(stream)" in output_publish
+assert "rename(temp_path, destination)" in output_publish
+assert "unlink(temp_path)" in output_publish
+assert "networkmap_output_file_open(" in function_body(source, "networkmap_write_text_file(")
+assert "networkmap_output_file_publish(" in function_body(source, "networkmap_write_text_file(")
+table_writer = function_body(source, "networkmap_write_client_table(")
+assert 'networkmap_output_file_open("/tmp/static_ip.inf"' in table_writer
+assert 'networkmap_output_file_publish(fp, temp_path,' in table_writer
+assert 'networkmap_write_text_file("/tmp/static_ip.inf", "")' in function_body(source, "net_clients_reset(void)")
+assert 'networkmap_write_text_file("/tmp/static_ip.num", "0")' in function_body(source, "net_clients_reset(void)")
+assert "networkmap_write_client_table(&valid_count)" in function_body(source, "net_clients_update(void)")
+assert 'networkmap_write_text_file("/tmp/static_ip.num"' in function_body(source, "net_clients_update(void)")
+assert 'fopen("/tmp/static_ip.inf", "w")' not in source
+assert 'fopen("/tmp/static_ip.num", "w")' not in source
+for token in ("test_symlink_target_is_never_opened_or_truncated",
+              "test_aborted_snapshot_preserves_previous_file",
+              "test_failed_rename_removes_staging_file",
+              "networkmap static-IP snapshot symlink and atomic-publication policy: PASS"):
+    assert token in output_test, token
