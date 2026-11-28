@@ -1,3 +1,76 @@
+# Session Handoff
+
+## Current repository state — 2026-11-28
+
+- Repository: `Arlene206/padavan-4.4-2`
+- Active branch: `main`
+- Main HEAD at this handoff: `05f7252d2205daae2b778dc390dee8ffedf91053`
+- Backup branch: `backup/pre-plugin-overhaul-2026-11-14` remains frozen; do not modify it.
+- This continuation followed the established startup protocol once. Do not repeat the completed startup audit.
+- Preserve the repository's commit discipline: each logical task is one atomic main commit, built from one complete Git tree and committed with the inspected parent; update `main` non-force with `expected_sha`. Never force-push.
+
+## Completed implementation in this continuation
+
+1. Fixed stale DHCP NVRAM tuple rollback: capture the exact post-compensation tuple under the original NVRAM transaction, then compare the entire tuple before a recovery restore. Updated LAN DHCP, PPP WAN IP-up, WAN DHCP and IPTV paths, regression tests, and source-contract checks. Commits:
+   - `767cf5d87860707bed5ce44388f9c189ffcd4fbc`
+   - `3aeda2750fcf92c519b61c5b742ea0df05c7bda3` (restored shared lease-policy helpers accidentally omitted by the first patch)
+   - `efbd8b93ed6101605d012ad9605ebf78c1cc82b0` (candidate NULL-validation regression).
+2. Fixed udhcpc behavior when a failed bound/renew/rebind script runs past the active lease expiry: invalidate the old lease, run deconfig, and resume discovery (or defer discovery if deconfig fails). Added wrap-safe deadline edge tests and source assertions. Commit: `8268d331f8b001b7750b3a653f2a626a5f9ef42d`.
+3. Corrected source checker expectations for REQUESTING retry call sites and the ARP conflict path. Commit: `7673fcd2967ef0400b258fc599440b6fa02894ce`.
+4. Updated the storage hotplug workflow's udhcpc retry-call-site count after the implementation expanded to twelve occurrences. Commit: `b8dba3024bc8a002d24d9536abc059aeed0c6890`.
+5. Fixed a C compile blocker in `trunk/user/rc/src/net_wan.c`: the DHCP bound-snapshot helper had two identical definitions after an earlier block splice. Removed the duplicate and added an explicit single-definition assertion to `scripts/check_lan_dhcp_deconfig.py`. Commit: `05f7252d2205daae2b778dc390dee8ffedf91053`.
+
+## Exact-SHA CI observations
+
+Current main SHA: `05f7252d2205daae2b778dc390dee8ffedf91053`
+
+- detect_internet signal lifecycle stability regression (#46179699949): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699949
+- miniupnpd atomic configuration publication regression (#46179699928): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699928
+- Router mode NVRAM update failure regression (#46179699913): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699913
+- NVRAM transaction boundary audit (#46179699885): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699885
+- VPN server lifecycle stability regression (#46179699874): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699874
+- WAN route operation status regression (#46179699870): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699870
+- WAN gateway ARP probe socket stability regression (#46179699848): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699848
+- watchdog signal lifecycle stability regression (#46179699840): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699840
+- XY-C1 Firmware Validation (#46179699827): IN_PROGRESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699827
+- Firewall Startup Stability Regression (#46179699826): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699826
+- Process lifecycle inventory - 05f7252d2205daae2b778dc390dee8ffedf91053 (#46179699822): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699822
+- Wireless radio state regression (#46179699821): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699821
+- detect_link signal lifecycle stability regression (#46179699800): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699800
+- IPv6 service-type checked-read regression (#46179699791): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699791
+- USB modem WDM/NDIS physical identity stability (#46179699747): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699747
+- WAN sysfs byte-counter status regression (#46179699744): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699744
+- HTTPD Authentication and Security Regression (#46179699721): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699721
+- Process inventory and lifecycle fail-closed regression (#46179699694): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699694
+- WAN DHCP callback state stability regression (#46179699693): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699693
+- DNSMasq lifecycle stability regression (#46179699687): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699687
+- ZeroTier lifecycle stability regression (#46179699674): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699674
+- WAN interface teardown stability regression (#46179699669): SUCCESS — https://github.com/Arlene206/padavan-4.4-2/actions/runs/46179699669
+
+Previously observed:
+- WAN DHCP callback stability and WAN deconfig/route checks passed on `3aeda2750fcf92c519b61c5b742ea0df05c7bda3`.
+- udhcpc script-status stability passed on `8b0afa2ed8a5d2f5a54e1acce7cfa1a11458ee8d`; that result predates current main.
+- The earlier XY-C1 firmware validation on `8268d331f8b001b7750b3a653f2a626a5f9ef42d` failed during compilation while the duplicate helper definition existed. The duplicate was removed in `05f7252d2205daae2b778dc390dee8ffedf91053`; confirm the new exact-SHA XY-C1 run before claiming the firmware build is green.
+- Storage hotplug workflow result for `b8dba3024bc8a002d24d9536abc059aeed0c6890`: SUCCESS (run #46179078095).
+- udhcpc source-check run for `8b0afa2ed8a5d2f5a54e1acce7cfa1a11458ee8d`: SUCCESS (run #46179304566).
+- Pending/in-progress results are not failures; continue independent work rather than waiting.
+
+## First task for the next GPT
+
+1. Check the Actions runs for exact current main SHA `05f7252d2205daae2b778dc390dee8ffedf91053`, especially XY-C1 firmware validation and the WAN DHCP/storage regression workflows. If XY-C1 still fails, use its exact job log to diagnose and fix; do not assume the duplicate-definition fix resolved every build issue.
+2. Then continue the QMI modem lifecycle review in `trunk/user/rc/src/usb_modem.c`, focusing on whether an ambiguous/successful `uqmi --start-network` followed by credential-file cleanup failure can leave a live PDH session while returning failure and preventing WAN interface configuration. Verify the actual return path and existing rollback tests before changing code.
+3. Do not re-audit already-completed NVRAM tuple rollback or udhcpc expiry work unless new CI evidence shows a regression.
+
+## Working rules
+
+- Continue source fix → regression test → one atomic main commit → exact-SHA Actions verification.
+- PASS: move to another independent bug. FAIL: diagnose from job logs and patch. PENDING: continue independent tasks.
+- Keep documentation current without substituting documentation edits for implementation.
+- Do not modify the frozen backup branch or use force-push.
+
+
+---
+
 ## 2026-11-28 continuation checkpoint
 
 Repository: `Arlene206/padavan-4.4-2`. The last verified main parent when this handoff update was prepared is `8b0afa2ed8a5d2f5a54e1acce7cfa1a11458ee8d` (`test(udhcp): assert T1 planner clears stale timeout`). The frozen backup remains `backup/pre-plugin-overhaul-2026-11-14`; do not update it.

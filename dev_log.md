@@ -1,3 +1,12 @@
+## 2026-11-28 — DHCP rollback, udhcpc expiry, and WAN build correction
+
+- Fixed cross-callback DHCP NVRAM rollback by snapshotting the exact failed tuple under the original transaction and rejecting recovery if any field changed before reacquiring the lock. Covered LAN DHCP, PPP WAN, WAN DHCP and IPTV/deconfig; added regression coverage for a newer lease overlapping old/candidate values.
+- Fixed udhcpc failed event-script handling when script runtime crosses the active lease expiry. The client now deconfigures and returns to discovery rather than retrying with an expired address; tests cover inclusive expiry and monotonic wraparound.
+- Corrected REQUESTING/ARP source-check expectations and updated the storage hotplug workflow call-site count to the actual twelve production references.
+- Removed a duplicate `wan_dhcp_bound_snapshot_add()` definition in `net_wan.c` which blocked the XY-C1 C build, and added a single-definition source assertion.
+- Commits: `767cf5d87860707bed5ce44388f9c189ffcd4fbc`, `3aeda2750fcf92c519b61c5b742ea0df05c7bda3`, `efbd8b93ed6101605d012ad9605ebf78c1cc82b0`, `8268d331f8b001b7750b3a653f2a626a5f9ef42d`, `7673fcd2967ef0400b258fc599440b6fa02894ce`, `b8dba3024bc8a002d24d9536abc059aeed0c6890`, `05f7252d2205daae2b778dc390dee8ffedf91053`.
+- CI: WAN DHCP callback and WAN deconfig/route checks passed on `3aeda2750fcf92c519b61c5b742ea0df05c7bda3`; udhcpc script-status passed on `8b0afa2ed8a5d2f5a54e1acce7cfa1a11458ee8d`. The XY-C1 run on `8268d331f8b001b7750b3a653f2a626a5f9ef42d` failed while the duplicate helper existed; exact-SHA verification after its removal is still required. See `SESSION_HANDOFF.md` for current run IDs and the next task.
+
 ## 2026-11-28 — Close XY-C1 L3 for current source and confirm handoff contract
 
 - XY-C1 Firmware Validation run #46169863881 completed SUCCESS on exact production/source SHA a3d886abb7a8283c54f7d4af86208e4d38de9c01. Build XY-C1, Verify TRX output and actions/upload-artifact all completed SUCCESS. This closes L3 for the current source tree; physical-router L4 remains NOT VERIFIED.
