@@ -71,4 +71,28 @@ uqmi_parse_nas_mode_mask(const char *text,
 	return 0;
 }
 
+/*
+ * Only the documented acquisition-order spellings are accepted. The old
+ * caller initialized to automatic and treated every unrecognized value as
+ * "auto", masking invalid command-line input as a modem configuration write.
+ */
+static inline int
+uqmi_parse_nas_acquisition_preference(const char *text,
+                                      uint32_t *preference)
+{
+	if (!text || !preference)
+		return EINVAL;
+
+	if (strcmp(text, "auto") == 0)
+		*preference = 0U;
+	else if (strcmp(text, "gsm") == 0)
+		*preference = 1U;
+	else if (strcmp(text, "wcdma") == 0)
+		*preference = 2U;
+	else
+		return EINVAL;
+
+	return 0;
+}
+
 #endif /* UQMI_NAS_MODE_POLICY_H */

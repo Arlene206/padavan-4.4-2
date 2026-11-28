@@ -1211,6 +1211,15 @@ jobs:
           assert "strtok(arg" not in nas_source
           assert "if (!text || !entries || entry_count == 0 || !mask || !text[0])" in nas_mode_policy
           assert "test_empty_and_malformed_mode_lists_fail_closed" in nas_mode_test
+          assert "uqmi_parse_nas_acquisition_preference(arg, &preference_value)" in nas_source
+          assert "QMI_NAS_GSM_WCDMA_ACQUISITION_ORDER_PREFERENCE_AUTOMATIC" not in nas_source[nas_source.index("cmd_nas_set_network_preference_prepare"):nas_source.index("#define cmd_nas_set_roaming_cb")]
+          assert "test_invalid_acquisition_preferences_fail_closed" in nas_mode_test
+          qmi_preference_offset = nas_source.index("cmd_nas_set_network_preference_prepare")
+          qmi_preference_end = nas_source.index("#define cmd_nas_set_roaming_cb", qmi_preference_offset)
+          qmi_preference_function = nas_source[qmi_preference_offset:qmi_preference_end]
+          assert "uqmi_parse_nas_acquisition_preference" in qmi_preference_function
+          assert qmi_preference_function.index("uqmi_parse_nas_acquisition_preference") < qmi_preference_function.index("qmi_set(&sel_req")
+          assert "return QMI_CMD_EXIT;" in qmi_preference_function
           qmi_stop_offset = modem.index("qmi_control_network(const char *control_node, int is_start)")
           qmi_stop_end = modem.index("mbim_control_network(const char* control_node", qmi_stop_offset)
           qmi_stop_function = modem[qmi_stop_offset:qmi_stop_end]

@@ -49,11 +49,42 @@ test_empty_and_malformed_mode_lists_fail_closed(void)
 	assert(mask == 0x12345678U);
 }
 
+static void
+test_valid_acquisition_preferences(void)
+{
+	uint32_t preference = 99U;
+
+	assert(uqmi_parse_nas_acquisition_preference("auto", &preference) == 0);
+	assert(preference == 0U);
+	assert(uqmi_parse_nas_acquisition_preference("gsm", &preference) == 0);
+	assert(preference == 1U);
+	assert(uqmi_parse_nas_acquisition_preference("wcdma", &preference) == 0);
+	assert(preference == 2U);
+}
+
+static void
+test_invalid_acquisition_preferences_fail_closed(void)
+{
+	uint32_t preference = 99U;
+
+	assert(uqmi_parse_nas_acquisition_preference(NULL, &preference) == EINVAL);
+	assert(uqmi_parse_nas_acquisition_preference("", &preference) == EINVAL);
+	assert(uqmi_parse_nas_acquisition_preference("automatic", &preference) == EINVAL);
+	assert(uqmi_parse_nas_acquisition_preference("gsm-wcdma", &preference) == EINVAL);
+	assert(uqmi_parse_nas_acquisition_preference("GSM", &preference) == EINVAL);
+	assert(uqmi_parse_nas_acquisition_preference("wcdma ", &preference) == EINVAL);
+	assert(uqmi_parse_nas_acquisition_preference("lte", &preference) == EINVAL);
+	assert(uqmi_parse_nas_acquisition_preference("auto", NULL) == EINVAL);
+	assert(preference == 99U);
+}
+
 int
 main(void)
 {
 	test_valid_mode_lists();
 	test_empty_and_malformed_mode_lists_fail_closed();
-	puts("uqmi strict NAS mode-list parser: PASS");
+	test_valid_acquisition_preferences();
+	test_invalid_acquisition_preferences_fail_closed();
+	puts("uqmi strict NAS mode-list and acquisition preference parsers: PASS");
 	return 0;
 }
