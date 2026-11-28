@@ -456,7 +456,8 @@ assert "if (state == REQUESTING)" in failure_body
 assert "udhcpc_script_failure_prepare_retry(1," in failure_body
 assert "udhcpc_active_lease_expired(" in failure_body
 assert "udhcpc_active_lease_retry_plan(" in failure_body
-assert "udhcpc_bound_script_failure_requires_deconfig(state == REQUESTING)" in failure_body
+failure_compact = "".join(failure_body.split())
+assert "udhcpc_bound_script_failure_requires_deconfig(state==REQUESTING)" in failure_compact
 assert 'deconfig_status = udhcp_run_script(NULL, "deconfig");' in failure_body
 assert "udhcpc_deconfig_retry_required(deconfig_status)" in failure_body
 assert "udhcpc_schedule_deconfig_retry(INIT_SELECTING, 0," in failure_body
