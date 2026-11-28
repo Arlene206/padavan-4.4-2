@@ -1,38 +1,49 @@
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. Parent for this regression-fixture correction: `2cf0b5d2b9414a285d7e76bfd8bd22b335c9b7e6`; fetch live refs before every write.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. Parent for the handoff-contract repair: `146f5c8adca30ff4ac1ad37db6d5a68dfaae04a0`; fetch the live ref before future writes.
 - Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable/read-only.
 - PR #1 remains closed and unmerged.
-- QMI response arena: `7d67423`; generator-local correction: `c6d166e`; WMS odd-digit BCD: `066d7fd`; WMS checker: `ba732e5`; executable mode restoration: `36dd227`.
+- QMI response arena/parser: `7d67423`; generator local declaration: `c6d166e`; WMS odd-digit BCD: `066d7fd`; WMS checker: `ba732e5`; generator executable mode: `36dd227`.
+- NVRAM profile directory durability: `2cf0b5d`; test fixture counter reset: `146f5c8`.
 
-## Active source slice
+## Active task
 
-- `nvram_profile_file.h` now fsyncs the containing directory after atomic rename, with bounded EINTR handling; an error is reported if the directory sync fails after the complete new file becomes visible.
-- `nvram_profile_file.c` regression covers file and directory fsync, EINTR and injected directory-only EIO. The first exact run exposed a fixture bug: the global directory-fsync counter was not reset before the second successful save. This correction resets all injected state before that case.
-- The first AI handoff run failed because the redundant new roadmap summary caused `REFACTOR_ROADMAP.md` to reach 131251 bytes, above the 131072 hard limit. The new summary was removed; detailed work history remains in `dev_log.md`.
+- NVRAM profile publication fsyncs its containing directory after atomic rename and reports a parent-sync error without claiming durability.
+- The first regression failure was caused by the test retaining `directory_fsync_calls` across independent cases; `146f5c8` now invokes `reset_faults()` before the second successful save. The NVRAM profile workflow passed on that exact SHA.
+- The same `146f5c8` handoff run failed because an earlier handoff edit replaced the required end-of-session checkpoint and cross-session execution sections with a short “Execution contract”. This commit restores the validator's mandatory contract without changing source behavior.
 
 ## Exact-head Actions checkpoint
 
-- On parent `2cf0b5d2b9414a285d7e76bfd8bd22b335c9b7e6`: NVRAM profile #46166058191 FAIL (stale test counter); HTTPD security #46166058223 FAIL at the same test; AI handoff #46166058167 FAIL (roadmap byte limit); Process inventory #46166058183 PASS.
-- NVRAM transaction audit #46166058234 and XY-C1 #46166058296 were IN_PROGRESS at the last check; they are parent-SHA evidence only.
-- The correction commit must be checked by exact `head_sha` for profile, HTTPD, AI, NVRAM audit, Process and XY-C1. This session did not run local C or firmware builds.
+- Parent `146f5c8adca30ff4ac1ad37db6d5a68dfaae04a0`:
+  - NVRAM profile durability #46166255440: completed / success.
+  - HTTPD authentication/security #46166255377: completed / success.
+  - Process lifecycle inventory #46166255445: completed / success.
+  - AI handoff documentation #46166255470: completed / failure; checker reported that the current handoff did not require an end-of-session accuracy checkpoint.
+  - NVRAM transaction audit #46166255407: in_progress at last check.
+  - XY-C1 firmware validation #46166255402: in_progress at last check; inspect the Build/TRX/artifact steps and do not assume they ran.
+- The current handoff-only repair requires a fresh exact-head AI check. Earlier parent/push status is not evidence for this SHA.
 
 ## Verification boundary
 
-- L1: production directory-entry durability gap fixed in the preceding commit `2cf0b5d`.
-- L2: profile test initially failed due to test-counter leakage; fixture reset corrected here. New exact-head CI pending.
-- L3: no Build/TRX/artifact pass is claimed for this correction.
-- L4: physical router and NVRAM flash behavior NOT VERIFIED.
+- L1: the NVRAM test failure was a fixture-state leak; the production helper was not implicated. The NVRAM profile, HTTPD and Process checks passed on `146f5c8`.
+- L2: test fixture correction has exact-head GitHub PASS; this handoff repair needs exact-head AI validation.
+- L3: no XY-C1 Build/TRX/artifact PASS is claimed for this handoff-only commit.
+- L4: physical router/NVRAM flash behavior NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Check exact-head Actions for this correction; fix any remaining failures rather than transferring parent results.
-2. On PASS, continue the next independent userland stability/security issue. Do not revisit the QMI/WMS slices or NVRAM profile directory-fsync implementation unless a regression is found.
-3. Keep `REFACTOR_ROADMAP.md` below 131072 bytes; detailed chronological records belong in `dev_log.md`.
+1. Fetch live main and inspect exact-head AI handoff validation for this repair. Confirm it accepts the mandatory checkpoint and execution sections.
+2. Check NVRAM audit and XY-C1 run outcomes for the relevant production-source SHA; verify Build XY-C1, TRX validation and artifact upload before recording L3.
+3. On PASS, continue with the next independent userland stability/security defect. Do not repeat completed QMI/WMS parser, odd-digit BCD or NVRAM profile directory-fsync work.
 
-## Execution contract
+## Mandatory handoff checkpoint
 
-- Main only; backup branch is immutable.
-- One complete Git tree and one commit per logical task; update main non-forced with expected parent SHA.
-- PASS continues; FAIL is diagnosed and fixed; PENDING permits independent work.
-- Never claim unrun tests, firmware artifacts or physical-device checks.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live refs, current main, exact-head Actions, verification limits and the first action before ending. If all checkpoint facts remain accurate, explicitly conclude the checkpoint with no file change and no commit. Do not create a no-op commit.
+
+## Cross-session execution mandate
+
+Before context exhaustion, finish the current bounded source slice, commit atomically, inspect Actions for that exact SHA and leave the next GPT an accurate first action.
+
+- One atomic main commit per logical task: create all blobs, one complete Git tree and one commit, then update `main` with `force:false` and the expected parent SHA. Preserve existing executable file modes.
+- PASS continues to the next issue; FAIL requires causal diagnosis and repair; PENDING permits independent work without waiting.
+- Do not fabricate tests, commits, build results, firmware artifacts or physical-device checks. L4 must remain explicit when no hardware was tested.

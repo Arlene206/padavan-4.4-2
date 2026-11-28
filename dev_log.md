@@ -1,3 +1,13 @@
+## 2026-11-28 — Restore mandatory end-of-session handoff contract
+
+- Exact AI handoff run #46166255470 on `146f5c8` failed because the current handoff had replaced the validator-required `Mandatory handoff checkpoint` and `Cross-session execution mandate` sections with a short “Execution contract”.
+- Restored the mandatory accuracy checkpoint, no-op protection, atomic complete-tree commit rule, expected-SHA non-forced update, PASS/FAIL/PENDING loop and verification honesty. No source behavior changed.
+- On parent `146f5c8`, NVRAM profile #46166255440, HTTPD #46166255377 and Process inventory #46166255445 passed; AI failed solely on the handoff contract. NVRAM transaction audit #46166255407 and XY-C1 #46166255402 were pending at the last check.
+- Exact-head AI validation is required for this repair.
+- Parent main SHA: `146f5c8adca30ff4ac1ad37db6d5a68dfaae04a0`; result: THIS COMMIT.
+
+---
+
 ## 2026-11-28 — Correct NVRAM profile directory-fsync regression fixture
 
 - Exact-head NVRAM profile workflow #46166058191 and HTTPD security workflow #46166058223 both reached the new host test, then failed because the second test case retained the prior directory-fsync counter. Reset all injected fault state before the new-target case.
