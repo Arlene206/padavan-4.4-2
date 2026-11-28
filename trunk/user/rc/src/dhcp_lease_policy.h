@@ -105,6 +105,26 @@ dhcp_lease_ipv4_list_is_valid(const char *value, size_t max_length,
 
 	return items > 0 || allow_empty;
 }
+ 
+/* Optional DHCP values distinguish withdrawal from malformed input: an absent
+ * or valid-empty option withdraws the value; a malformed option retains only
+ * a previously validated value.
+ */
+static inline const char *
+dhcp_lease_optional_value_select(const char *candidate,
+				 const char *previous,
+				 int candidate_valid,
+				 int previous_valid)
+{
+	if (!candidate)
+		return "";
+	if (candidate_valid)
+		return candidate;
+	if (previous && previous_valid)
+		return previous;
+	return "";
+}
+
 
 /* Return 1 for a first address, 0 for an empty list and -1 for invalid input. */
 static inline int

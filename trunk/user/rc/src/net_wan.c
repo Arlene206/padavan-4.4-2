@@ -8065,7 +8065,8 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	char old_ip[INET_ADDRSTRLEN], old_mask[INET_ADDRSTRLEN];
 	char lan_ipaddr_snapshot[INET_ADDRSTRLEN];
 	char lan_netmask_snapshot[INET_ADDRSTRLEN];
-	char *lease_ip, *lease_netmask, *lease_dns, *lease_wins, *lease_domain;
+	char *lease_ip, *lease_netmask;
+	const char *lease_dns, *lease_wins, *lease_domain;
 	char lease_netmask_storage[INET_ADDRSTRLEN];
 	char *lease_routes, *lease_routes_ms, *lease_routes_rfc;
 	char bound_names[WAN_DHCP_BOUND_SNAPSHOT_COUNT][WAN_DHCP_BOUND_SNAPSHOT_KEY_MAX];
@@ -8075,7 +8076,7 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	unsigned int parsed_value;
 	size_t i, snapshot_count, previous_snapshot_count;
 	int unit, is_man, is_changed, i_err, has_gateway, lease_dur, dhcp_mtu;
-	int mtu_supported;
+	int mtu_supported, optional_value_valid, previous_optional_value_valid;
 	int wan_proto = 0, modem_unit_id, modem_status, proto_status, route_result, route_metric;
 	int interface_status, rollback_status, route_setup_status, mtu_status;
 	int lan_config_status;
@@ -8387,11 +8388,16 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 		goto snapshot_publication_failed;
 
 	value = getenv("dns");
-	lease_dns = value ? trim_r(value) : "";
-	if (!dhcp_lease_ipv4_list_is_valid(lease_dns, 255, 16, 1)) {
+	lease_dns = value ? trim_r(value) : NULL;
+	optional_value_valid = lease_dns &&
+		dhcp_lease_ipv4_list_is_valid(lease_dns, 255, 16, 1);
+	previous_optional_value_valid = dhcp_lease_ipv4_list_is_valid(
+		previous_text[WAN_DHCP_BOUND_DNS], 255, 16, 1);
+	if (lease_dns && !optional_value_valid)
 		logmessage(log_prefix, "ignoring invalid DHCP DNS list on %s", wan_ifname);
-		lease_dns = "";
-	}
+	lease_dns = dhcp_lease_optional_value_select(
+		lease_dns, previous_text[WAN_DHCP_BOUND_DNS],
+		optional_value_valid, previous_optional_value_valid);
 	snapshot_status = wan_dhcp_bound_snapshot_add(
 		snapshot_values, &snapshot_count, bound_names[WAN_DHCP_BOUND_DNS],
 		lease_dns, previous_text[WAN_DHCP_BOUND_DNS]);
@@ -8399,11 +8405,16 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 		goto snapshot_publication_failed;
 
 	value = getenv("wins");
-	lease_wins = value ? trim_r(value) : "";
-	if (!dhcp_lease_ipv4_list_is_valid(lease_wins, 255, 16, 1)) {
+	lease_wins = value ? trim_r(value) : NULL;
+	optional_value_valid = lease_wins &&
+		dhcp_lease_ipv4_list_is_valid(lease_wins, 255, 16, 1);
+	previous_optional_value_valid = dhcp_lease_ipv4_list_is_valid(
+		previous_text[WAN_DHCP_BOUND_WINS], 255, 16, 1);
+	if (lease_wins && !optional_value_valid)
 		logmessage(log_prefix, "ignoring invalid DHCP WINS list on %s", wan_ifname);
-		lease_wins = "";
-	}
+	lease_wins = dhcp_lease_optional_value_select(
+		lease_wins, previous_text[WAN_DHCP_BOUND_WINS],
+		optional_value_valid, previous_optional_value_valid);
 	snapshot_status = wan_dhcp_bound_snapshot_add(
 		snapshot_values, &snapshot_count, bound_names[WAN_DHCP_BOUND_WINS],
 		lease_wins, previous_text[WAN_DHCP_BOUND_WINS]);
@@ -8449,11 +8460,17 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 		goto snapshot_publication_failed;
 
 	value = getenv("domain");
-	lease_domain = value ? trim_r(value) : "";
-	if (*lease_domain && !dnsmasq_valid_server_domain(lease_domain)) {
+	lease_domain = value ? trim_r(value) : NULL;
+	optional_value_valid = !lease_domain || !*lease_domain ||
+		dnsmasq_valid_server_domain(lease_domain);
+	previous_optional_value_valid =
+		!previous_text[WAN_DHCP_BOUND_DOMAIN][0] ||
+		dnsmasq_valid_server_domain(previous_text[WAN_DHCP_BOUND_DOMAIN]);
+	if (lease_domain && !optional_value_valid)
 		logmessage(log_prefix, "ignoring invalid DHCP domain on %s", wan_ifname);
-		lease_domain = "";
-	}
+	lease_domain = dhcp_lease_optional_value_select(
+		lease_domain, previous_text[WAN_DHCP_BOUND_DOMAIN],
+		optional_value_valid, previous_optional_value_valid);
 	snapshot_status = wan_dhcp_bound_snapshot_add(
 		snapshot_values, &snapshot_count, bound_names[WAN_DHCP_BOUND_DOMAIN],
 		lease_domain, previous_text[WAN_DHCP_BOUND_DOMAIN]);
@@ -9419,7 +9436,8 @@ wan_dhcp_nvram_publish_values(const char *const *names,
 static int
 udhcpc_renew(char *wan_ifname)
 {
-	char *value, *lease_dns, *lease_wins, *lease_domain;
+	char *value;
+	const char *lease_dns, *lease_wins, *lease_domain;
 	char prefix[16], log_prefix[32];
 	char key_dns[32], key_domain[32], key_wins[32], key_lease[32];
 	char lease_text[16], gateway_buf[INET_ADDRSTRLEN];
@@ -9432,7 +9450,7 @@ udhcpc_renew(char *wan_ifname)
 	int lease_error = 0, route_error = 0, mtu_error = 0, retry_required = 0;
 	int lease_error_read_status, route_error_read_status, mtu_error_read_status;
 	int stored_mtu = DHCP_LEASE_DEFAULT_MTU, dhcp_mtu, mtu_supported, mtu_changed;
-	int dltime_length;
+	int dltime_length, optional_value_valid, previous_optional_value_valid;
 	struct dhcp_lease_nvram_value renew_values[4];
 	struct wan_dhcp_renew_nvram_state previous_state;
 
@@ -9550,11 +9568,16 @@ udhcpc_renew(char *wan_ifname)
 	snprintf(key_lease, sizeof(key_lease), "%slease", prefix);
 
 	value = getenv("dns");
-	lease_dns = value ? trim_r(value) : "";
-	if (!dhcp_lease_ipv4_list_is_valid(lease_dns, 255, 16, 1)) {
+	lease_dns = value ? trim_r(value) : NULL;
+	optional_value_valid = lease_dns &&
+		dhcp_lease_ipv4_list_is_valid(lease_dns, 255, 16, 1);
+	previous_optional_value_valid = dhcp_lease_ipv4_list_is_valid(
+		previous_state.dns, 255, 16, 1);
+	if (lease_dns && !optional_value_valid)
 		logmessage(log_prefix, "ignoring invalid DHCP DNS list on %s", wan_ifname);
-		lease_dns = "";
-	}
+	lease_dns = dhcp_lease_optional_value_select(
+		lease_dns, previous_state.dns,
+		optional_value_valid, previous_optional_value_valid);
 	if (strcmp(previous_state.dns, lease_dns) != 0) {
 		renew_values[renew_count].name = key_dns;
 		renew_values[renew_count].value = lease_dns;
@@ -9564,11 +9587,16 @@ udhcpc_renew(char *wan_ifname)
 	}
 
 	value = getenv("domain");
-	lease_domain = value ? trim_r(value) : "";
-	if (*lease_domain && !dnsmasq_valid_server_domain(lease_domain)) {
+	lease_domain = value ? trim_r(value) : NULL;
+	optional_value_valid = !lease_domain || !*lease_domain ||
+		dnsmasq_valid_server_domain(lease_domain);
+	previous_optional_value_valid = !previous_state.domain[0] ||
+		dnsmasq_valid_server_domain(previous_state.domain);
+	if (lease_domain && !optional_value_valid)
 		logmessage(log_prefix, "ignoring invalid DHCP domain on %s", wan_ifname);
-		lease_domain = "";
-	}
+	lease_domain = dhcp_lease_optional_value_select(
+		lease_domain, previous_state.domain,
+		optional_value_valid, previous_optional_value_valid);
 	if (strcmp(previous_state.domain, lease_domain) != 0) {
 		renew_values[renew_count].name = key_domain;
 		renew_values[renew_count].value = lease_domain;
@@ -9578,11 +9606,16 @@ udhcpc_renew(char *wan_ifname)
 	}
 
 	value = getenv("wins");
-	lease_wins = value ? trim_r(value) : "";
-	if (!dhcp_lease_ipv4_list_is_valid(lease_wins, 255, 16, 1)) {
+	lease_wins = value ? trim_r(value) : NULL;
+	optional_value_valid = lease_wins &&
+		dhcp_lease_ipv4_list_is_valid(lease_wins, 255, 16, 1);
+	previous_optional_value_valid = dhcp_lease_ipv4_list_is_valid(
+		previous_state.wins, 255, 16, 1);
+	if (lease_wins && !optional_value_valid)
 		logmessage(log_prefix, "ignoring invalid DHCP WINS list on %s", wan_ifname);
-		lease_wins = "";
-	}
+	lease_wins = dhcp_lease_optional_value_select(
+		lease_wins, previous_state.wins,
+		optional_value_valid, previous_optional_value_valid);
 	if (strcmp(previous_state.wins, lease_wins) != 0) {
 		renew_values[renew_count].name = key_wins;
 		renew_values[renew_count].value = lease_wins;

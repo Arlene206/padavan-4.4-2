@@ -941,6 +941,34 @@ test_dhcp_lease_nvram_reverse_snapshot_validates_complete_tuple(void)
 
 
 static void
+test_dhcp_lease_optional_value_select_preserves_valid_previous(void)
+{
+	const char *selected;
+
+	selected = dhcp_lease_optional_value_select(
+		"8.8.8.8", "1.1.1.1", 1, 1);
+	assert(strcmp(selected, "8.8.8.8") == 0);
+
+	/* Malformed non-empty options must not erase the last valid values. */
+	selected = dhcp_lease_optional_value_select(
+		"8.8.8.8;reboot", "1.1.1.1", 0, 1);
+	assert(strcmp(selected, "1.1.1.1") == 0);
+
+	/* Never carry forward a corrupt previous value. */
+	selected = dhcp_lease_optional_value_select(
+		"bad-option", "bad-previous", 0, 0);
+	assert(strcmp(selected, "") == 0);
+
+	/* Empty and absent options remain explicit withdrawals. */
+	selected = dhcp_lease_optional_value_select("", "1.1.1.1", 1, 1);
+	assert(strcmp(selected, "") == 0);
+	selected = dhcp_lease_optional_value_select(NULL, "1.1.1.1", 0, 1);
+	assert(strcmp(selected, "") == 0);
+	selected = dhcp_lease_optional_value_select("bad-option", NULL, 0, 0);
+	assert(strcmp(selected, "") == 0);
+}
+
+static void
 test_dhcp_lease_mtu_option_withdrawal_restores_default(void)
 {
 	int mtu = 0, supported = 0, reapply = 0;
@@ -1375,6 +1403,7 @@ main(void)
 	test_dhcp_lease_6rd_snapshot_failure_restores_entire_tuple();
 	test_dhcp_lease_nvram_reverse_snapshot_validates_complete_tuple();
 	test_dhcp_lease_text_fits_buffer();
+	test_dhcp_lease_optional_value_select_preserves_valid_previous();
 	test_dhcp_lease_nvram_publish_restores_full_wan_bound_tuple();
 	test_dhcp_lease_fast_renew_publishes_dltime_as_one_checked_value();
 	puts("DHCP lease input policy regression: OK");

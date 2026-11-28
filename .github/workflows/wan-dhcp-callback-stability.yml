@@ -558,6 +558,14 @@ jobs:
           callback_compact = "".join(callback.split())
           assert "char lease_netmask_storage[INET_ADDRSTRLEN];" in callback
           assert "netmask_read_status" in callback
+          assert callback.count("dhcp_lease_optional_value_select(") == 3
+          for previous_field in (
+              "previous_text[WAN_DHCP_BOUND_DNS]",
+              "previous_text[WAN_DHCP_BOUND_WINS]",
+              "previous_text[WAN_DHCP_BOUND_DOMAIN]",
+          ):
+              assert previous_field in callback
+          assert "test_dhcp_lease_optional_value_select_preserves_valid_previous" in Path("trunk/user/rc/src/tests/dhcp_lease_policy.c").read_text()
           assert 'nvram_safe_get(strcat_r(prefix, "netmask", tmp))' not in callback
           fallback_netmask_read = callback_compact.index(
               'netmask_read_status=rc_wan_nvram_copy_value(wan_nvram_checked_get_callback,NULL,strcat_r(prefix,"netmask",tmp),lease_netmask_storage,sizeof(lease_netmask_storage));')
@@ -738,6 +746,14 @@ jobs:
           assert retry_error_gate < wan_dhcp_renew_compact.index('value=getenv("subnet")')
           assert "wan_dhcp_nvram_state_publish(" in wan_dhcp_renew
           assert "struct dhcp_lease_nvram_value renew_values[4];" in wan_dhcp_renew
+          assert wan_dhcp_renew.count("dhcp_lease_optional_value_select(") == 3
+          for previous_field in (
+              "previous_state.dns",
+              "previous_state.wins",
+              "previous_state.domain",
+          ):
+              assert previous_field in wan_dhcp_renew
+          assert "test_dhcp_lease_optional_value_select_preserves_valid_previous" in Path("trunk/user/rc/src/tests/dhcp_lease_policy.c").read_text()
           wan_iptv_renew = body(source, "udhcpc_viptv_renew(char *man_ifname)")
           wan_iptv_renew_compact = "".join(wan_iptv_renew.split())
           assert 'strcpy(prefix, "manv_")' in wan_iptv_renew
