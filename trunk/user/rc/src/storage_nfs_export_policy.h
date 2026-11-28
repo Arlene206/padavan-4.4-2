@@ -117,8 +117,9 @@ storage_nfs_export_override_state(int lstat_status, int lstat_errno,
  * Build a canonical IPv4 client network for an NFS export. The legacy
  * ip2class() helper accepts unchecked inet_addr() results and counts every
  * set bit in the netmask, so a non-contiguous mask can become a different,
- * unintended CIDR prefix. Reject malformed/unspecified/broadcast addresses,
- * non-contiguous masks and /0 (an unrestricted export).
+ * unintended CIDR prefix. Reject malformed, unspecified, loopback,
+ * multicast, reserved and broadcast addresses, non-contiguous masks and /0
+ * (an unrestricted export).
  *
  * Return 1 for a valid ACL and -1 for invalid or truncated input.
  */
@@ -143,7 +144,15 @@ storage_nfs_export_format_ipv4_acl(const char *address, const char *netmask,
 		return -1;
 
 	address_value = (unsigned int)ntohl(parsed_address.s_addr);
-	if (address_value == 0U || address_value == 0xffffffffU)
+	/*
+	 * A router LAN ACL must identify a unicast client network. In addition
+	 * to the unspecified and limited-broadcast addresses, reject the whole
+	 * 0/8, loopback 127/8, multicast 224/4 and reserved 240/4 ranges.
+	 * Link-local 169.254/16 remains valid for isolated LAN deployments.
+	 */
+	if ((address_value >> 24) == 0U ||
+	    (address_value >> 24) == 127U ||
+	    (address_value >> 28) >= 14U)
 		return -1;
 
 	mask_value = (unsigned int)ntohl(parsed_mask.s_addr);

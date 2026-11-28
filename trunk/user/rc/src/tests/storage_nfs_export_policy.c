@@ -577,6 +577,30 @@ main(void)
 	assert(!storage_nfs_export_may_start(1, -1));
 
 	test_acl_nvram_copies_survive_shared_cache_reuse();
+
+	/* Reserved/non-unicast sources must never become NFS export ACLs. */
+	{
+		static const char *const invalid_addresses[] = {
+			"0.1.2.3", "127.0.0.1", "224.0.0.1", "239.1.2.3",
+			"240.0.0.1", "255.255.255.254"
+		};
+		char invalid_acl[32];
+		unsigned int i;
+
+		for (i = 0; i < sizeof(invalid_addresses) /
+		     sizeof(invalid_addresses[0]); ++i) {
+			strcpy(invalid_acl, "stale");
+			assert(storage_nfs_export_format_ipv4_acl(
+				invalid_addresses[i], "255.255.255.0",
+				invalid_acl, sizeof(invalid_acl)) == -1);
+			assert(invalid_acl[0] == '\0');
+		}
+		/* Link-local unicast remains supported for isolated deployments. */
+		assert(storage_nfs_export_format_ipv4_acl(
+			"169.254.12.34", "255.255.0.0",
+			invalid_acl, sizeof(invalid_acl)) == 1);
+		assert(strcmp(invalid_acl, "169.254.0.0/16") == 0);
+	}
 	test_acl_nvram_copy_fails_closed_on_missing_error_and_truncation();
 
 	/* Checked NVRAM keeps a missing key disabled but never masks a backend error. */
