@@ -56,6 +56,15 @@ main(void)
 	assert(!networkmap_arp_receive_error_is_retryable(ENODEV));
 	assert(!networkmap_arp_receive_error_is_retryable(ENETDOWN));
 
+	assert(networkmap_arp_netmask_is_contiguous(0xffffff00U));
+	assert(networkmap_arp_netmask_is_contiguous(0xffff0000U));
+	assert(networkmap_arp_netmask_is_contiguous(0xfffffffeU));
+	assert(networkmap_arp_netmask_is_contiguous(0xffffffffU));
+	assert(networkmap_arp_netmask_is_contiguous(0x00000000U));
+	assert(!networkmap_arp_netmask_is_contiguous(0xff00ff00U));
+	assert(!networkmap_arp_netmask_is_contiguous(0xffffff01U));
+	assert(!networkmap_arp_netmask_is_contiguous(0xf0ffffffU));
+
 	assert(networkmap_arp_init_config_status(1, 1, 1) == 0);
 	assert(networkmap_arp_init_config_status(0, 1, 1) == EINVAL);
 	assert(networkmap_arp_init_config_status(1, 0, 1) == EINVAL);

@@ -2,6 +2,7 @@
 #define NETWORKMAP_ARP_POLICY_H
 
 #include <errno.h>
+#include <stdint.h>
 
 #include <errno.h>
 #include <arpa/inet.h>
@@ -44,6 +45,19 @@ networkmap_arp_sender_mac_is_valid(const unsigned char *sender_mac)
 		nonzero |= sender_mac[i];
 
 	return nonzero != 0;
+}
+
+/*
+ * inet_aton() accepts non-contiguous masks such as 255.0.255.0. The scanner
+ * derives a host range from the inverse mask, so only contiguous CIDR masks
+ * are safe to use for subnet and broadcast calculations.
+ */
+static inline int
+networkmap_arp_netmask_is_contiguous(uint32_t host_mask)
+{
+	uint32_t inverted = ~host_mask;
+
+	return (inverted & (inverted + 1U)) == 0U;
 }
 
 /*

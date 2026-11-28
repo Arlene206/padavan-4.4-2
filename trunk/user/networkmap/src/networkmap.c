@@ -558,6 +558,9 @@ nmap_init(void)
 		inet_aton(nvram_safe_get("lan_ipaddr_t"), &my_ipaddr) ? 1 : 0;
 	netmask_valid = ipv4_address_valid &&
 		inet_aton(nvram_safe_get("lan_netmask_t"), &my_ipmask) ? 1 : 0;
+	if (netmask_valid)
+		netmask_valid =
+			networkmap_arp_netmask_is_contiguous(ntohl(my_ipmask.s_addr));
 	init_status = networkmap_arp_init_config_status(
 		hardware_address_valid, ipv4_address_valid, netmask_valid);
 	if (init_status != 0) {

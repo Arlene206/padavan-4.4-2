@@ -1,3 +1,11 @@
+## 2026-11-28 — Reject non-contiguous Networkmap subnet masks
+
+- `inet_aton()` accepts dotted IPv4 masks with discontiguous one-bits (such as `255.0.255.0`). The Networkmap scanner uses the inverse mask to derive its scan range, so the accepted string could produce an invalid scan/subnet boundary.
+- Added `networkmap_arp_netmask_is_contiguous()` and a check in `nmap_init()` before timeout setup or scan state is used. The GNU89 ARP policy regression covers valid /0, /16, /24, /31, /32 masks and rejects non-contiguous masks.
+- Parent SHA `35f567046d162e56070b35b693bc39aa2151a139`: Networkmap workflow #46202900747, AI #46202900743 and Process inventory #46202900738 PASS; XY-C1 #46202900749 and NVRAM #46202900756 were in progress at last poll. Exact-SHA result for this follow-up is pending.
+
+---
+
 ## 2026-11-28 — Reject non-unicast router MAC in Networkmap
 
 - Networkmap LAN-init source/contract run #46202731092 passed on parent SHA `6ecd48605f0141f9100086b7179136c1eb456c81`; AI handoff #46202731104 and Process inventory #46202731099 also passed.

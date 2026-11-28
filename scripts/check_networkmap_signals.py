@@ -240,6 +240,7 @@ assert "static int\nnmap_init(void)" in source
 assert "struct timeval arp_timeout = {2, 0};" in init
 assert "networkmap_arp_init_config_status(" in init
 assert "networkmap_arp_sender_mac_is_valid(my_hwaddr)" in init
+assert "networkmap_arp_netmask_is_contiguous(ntohl(my_ipmask.s_addr))" in init
 assert "if (init_status != 0)" in init
 assert "errno = init_status;" in init and "return -1;" in init
 assert "arp_proc_fetch();" not in init
@@ -257,6 +258,8 @@ assert "networkmap_arp_receive_timeout_error(-1, EACCES)" in arp_test
 assert "networkmap_arp_init_config_status(0, 1, 1) == EINVAL" in arp_test
 assert "networkmap_arp_init_config_status(1, 0, 1) == EINVAL" in arp_test
 assert "networkmap_arp_init_config_status(1, 1, 0) == EINVAL" in arp_test
+assert "networkmap_arp_netmask_is_contiguous(0xff00ff00U)" in arp_test
+assert "!networkmap_arp_netmask_is_contiguous(0xff00ff00U)" in arp_test
 assert "struct timeval arp_timeout = {2, 0};" in source[source.index("nmap_iterate(void)"):]
 
 assert "extern unsigned int scan_now;" in shared
