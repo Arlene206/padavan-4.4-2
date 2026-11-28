@@ -9,6 +9,25 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+static unsigned int qmi_status_test_fsync_calls;
+static int qmi_status_test_fail_directory_fsync;
+
+static int
+qmi_status_test_fsync(int fd)
+{
+	struct stat st;
+
+	++qmi_status_test_fsync_calls;
+	if (qmi_status_test_fail_directory_fsync &&
+	    fstat(fd, &st) == 0 && S_ISDIR(st.st_mode)) {
+		qmi_status_test_fail_directory_fsync = 0;
+		errno = EIO;
+		return -1;
+	}
+	return fsync(fd);
+}
+
+#define CONFIG_FILE_SYNC_FSYNC(fd) qmi_status_test_fsync(fd)
 #include "../modem_qmi_status_file.h"
 
 static void
@@ -74,9 +93,13 @@ test_qmi_status_file_pending_marker_blocks_duplicate_start(const char *directory
 	struct stat st;
 	ssize_t count;
 	int fd, handle = 71;
+	unsigned int fsync_before;
 
 	make_path(path, sizeof(path), directory, "pending");
+	fsync_before = qmi_status_test_fsync_calls;
 	assert(modem_qmi_status_file_publish_pending(path) == 0);
+	/* File contents and the directory entry must both be durable before use. */
+	assert(qmi_status_test_fsync_calls == fsync_before + 2);
 	assert(stat(path, &st) == 0);
 	assert(S_ISREG(st.st_mode));
 	assert(st.st_uid == geteuid());
@@ -101,6 +124,15 @@ test_qmi_status_file_pending_marker_blocks_duplicate_start(const char *directory
 	assert(modem_qmi_status_file_publish_pending(path) == -1);
 	assert(errno == EEXIST);
 	assert(unlink(path) == 0);
+
+	/* Refuse to launch QMI when the pending directory entry cannot be synced. */
+	make_path(path, sizeof(path), directory, "pending-sync-failure");
+	qmi_status_test_fail_directory_fsync = 1;
+	errno = 0;
+	assert(modem_qmi_status_file_publish_pending(path) == -1);
+	assert(errno == EIO);
+	assert(qmi_status_test_fail_directory_fsync == 0);
+	assert(lstat(path, &st) == -1 && errno == ENOENT);
 }
 
 static void

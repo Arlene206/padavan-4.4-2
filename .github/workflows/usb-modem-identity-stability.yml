@@ -1195,6 +1195,7 @@ jobs:
           assert "modem_qmi_status_file_read(fn, &qmi_handle)" in qmi_reader_source
           assert "fopen(" not in qmi_reader_source
           assert "open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)" in reader
+          assert "config_file_sync_parent(path)" in reader
           assert "fstat(fd, &st)" in reader
           assert "modem_qmi_status_file_metadata_status(&st)" in reader
           assert "!S_ISREG(st->st_mode)" in reader
@@ -1210,6 +1211,8 @@ jobs:
               "test_qmi_status_file_enforces_permissions_and_link_count",
               "test_qmi_status_file_rejects_embedded_nul_and_oversized_data",
               "test_qmi_status_file_rejects_relative_missing_and_directory_paths",
+              "test_qmi_status_file_pending_marker_blocks_duplicate_start",
+              "test_qmi_status_file_pending_marker_sync_failure_removes_file",
           ):
               assert reader_case in reader_test
           assert "modem_qmi_handle_file_unlink_status" in qmi_start_function

@@ -106,13 +106,20 @@ modem_qmi_status_file_publish_pending(const char *path)
 	/* link() gives us an atomic no-replace publication on the same /tmp fs. */
 	if (link(staging, path) != 0)
 		goto failed;
-	if (unlink(staging) != 0) {
+	if (config_file_unlink_staged(staging) != 0) {
 		saved_errno = errno > 0 ? errno : EIO;
-		if (unlink(staging) != 0 && errno != ENOENT) {
-			(void)unlink(path);
-			errno = saved_errno;
-			goto failed;
-		}
+		(void)config_file_unlink_staged(path);
+		(void)config_file_sync_parent(path);
+		errno = saved_errno;
+		goto failed;
+	}
+	if (config_file_sync_parent(path) != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		/* Never start the modem when the recovery marker is not durable. */
+		(void)config_file_unlink_staged(path);
+		(void)config_file_sync_parent(path);
+		errno = saved_errno;
+		goto failed;
 	}
 	return 0;
 
@@ -121,7 +128,7 @@ failed:
 	if (fd >= 0)
 		(void)close(fd);
 	if (staging[0])
-		(void)unlink(staging);
+		(void)config_file_unlink_staged(staging);
 	errno = saved_errno;
 	return -1;
 }

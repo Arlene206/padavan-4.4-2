@@ -109,7 +109,10 @@ def main() -> None:
     assert "req->ret = QMI_ERROR_NO_DATA;" in wds_start
     assert 'static const char pending[] = "pending";' in status_reader
     assert "link(staging, path)" in status_reader
+    assert "config_file_sync_parent(path)" in status_reader
+    assert "config_file_unlink_staged(staging)" in status_reader
     assert "test_qmi_status_file_pending_marker_blocks_duplicate_start" in status_reader_test
+    assert "test_qmi_status_file_pending_marker_sync_failure_removes_file" in status_reader_test
 
     assert '#include "modem_qmi_credentials_file.h"' in modem
     assert "mkdtemp(" in modem_header
