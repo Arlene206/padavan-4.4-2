@@ -29,7 +29,7 @@ compact = "".join(receive.split())
 length_guard = "if(len<(int)(offsetof(structqmi_msg,qmux.len)+sizeof(msg->qmux.len)))return;"
 assert length_guard in compact
 assert compact.index(length_guard) < compact.index("msg_len=le16_to_cpu(msg->qmux.len)+1;")
-assert compact.index("if(len<msg_len)return;") < compact.index("qmi_msg_get_tlv_buf")
+assert compact.index("if(len<msg_len)return;") < compact.index("uqmi_qmi_frame_payload_is_bounded")
 assert "msg->qmux.service==QMI_SERVICE_CTL" in compact
 assert "offsetof(structqmi_msg,ctl.tlv)" in compact
 assert "offsetof(structqmi_msg,svc.tlv)" in compact
