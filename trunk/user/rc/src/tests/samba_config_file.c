@@ -8,9 +8,23 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-/* Inject EINTR into both staged-file and containing-directory syncs. */
+/* Inject EINTR into sync and staged-file unlink operations. */
 static int fsync_interrupt_call = -1;
 static int fsync_call_count;
+static unsigned int unlink_eintr_remaining;
+static unsigned int unlink_call_count;
+
+static int
+samba_file_test_unlink(const char *path)
+{
+	unlink_call_count++;
+	if (unlink_eintr_remaining != 0) {
+		unlink_eintr_remaining--;
+		errno = EINTR;
+		return -1;
+	}
+	return unlink(path);
+}
 
 static int
 samba_file_test_fsync(int fd)
@@ -24,6 +38,7 @@ samba_file_test_fsync(int fd)
 }
 
 #define CONFIG_FILE_SYNC_FSYNC(fd) samba_file_test_fsync(fd)
+#define SAMBA_CONFIG_FILE_UNLINK(path) samba_file_test_unlink(path)
 #include "../samba_config_file.h"
 
 static void
@@ -47,7 +62,7 @@ main(void)
 	char dir[] = "/tmp/samba-config-file.XXXXXX";
 	char target[512], missing_target[512], directory_target[512];
 	char link_parent[512], linked_target[512];
-	char staged[512], short_staged[4], contents[128];
+	char staged[512], staged_copy[512], short_staged[4], contents[128];
 	FILE *fp;
 	struct stat st;
 	int path_len;
@@ -97,17 +112,51 @@ main(void)
 	assert(stat(target, &st) == 0);
 	assert((st.st_mode & 0777) == 0644);
 
-	/* A buffered ENOSPC error must preserve the last-known-good file. */
+	/* A buffered ENOSPC error retries a transient EINTR while unlinking. */
 	assert(samba_config_file_open(target, staged, sizeof(staged), &fp) == 0);
 	assert(fclose(fp) == 0);
 	fp = fopen("/dev/full", "w");
 	assert(fp != NULL);
 	assert(fputs("injected write failure\n", fp) >= 0);
+	unlink_eintr_remaining = 1;
+	unlink_call_count = 0;
 	errno = 0;
 	assert(samba_config_file_publish(&fp, staged, target) != 0);
 	assert(fp == NULL);
+	assert(unlink_call_count == 2U);
+	unlink_eintr_remaining = 0;
 	assert(staged[0] == '\0');
 	assert(errno == ENOSPC);
+	read_text_file(target, contents, sizeof(contents));
+	assert(strcmp(contents, "new configuration\n") == 0);
+
+	/*
+	 * Exhausted cleanup remains observable: do not clear the only staging
+	 * pathname while the failed candidate still exists on disk.
+	 */
+	assert(samba_config_file_open(target, staged, sizeof(staged), &fp) == 0);
+	assert(fclose(fp) == 0);
+	fp = fopen("/dev/full", "w");
+	assert(fp != NULL);
+	assert(fputs("second injected write failure\n", fp) >= 0);
+	snprintf(staged_copy, sizeof(staged_copy), "%s", staged);
+	unlink_eintr_remaining =
+		SAMBA_CONFIG_FILE_MAX_UNLINK_EINTR_RETRIES + 1U;
+	unlink_call_count = 0;
+	errno = 0;
+	assert(samba_config_file_publish(&fp, staged, target) != 0);
+	assert(fp == NULL);
+	assert(unlink_call_count ==
+	       SAMBA_CONFIG_FILE_MAX_UNLINK_EINTR_RETRIES + 1U);
+	assert(staged[0] != '\0');
+	assert(errno == EINTR);
+	assert(access(staged_copy, F_OK) == 0);
+
+	/* A later explicit discard can complete cleanup once unlink recovers. */
+	unlink_eintr_remaining = 0;
+	assert(samba_config_file_discard(&fp, staged) == 0);
+	assert(staged[0] == '\0');
+	assert(access(staged_copy, F_OK) != 0 && errno == ENOENT);
 	read_text_file(target, contents, sizeof(contents));
 	assert(strcmp(contents, "new configuration\n") == 0);
 
@@ -125,10 +174,14 @@ main(void)
 	assert(strcmp(contents, "new configuration\n") == 0);
 	assert(rmdir(directory_target) == 0);
 
-	/* Explicit discard also closes and removes an unpublished candidate. */
+	/* Explicit discard also retries an interrupted unlink. */
 	assert(samba_config_file_open(target, staged, sizeof(staged), &fp) == 0);
 	assert(fputs("discard me\n", fp) >= 0);
-	samba_config_file_discard(&fp, staged);
+	unlink_eintr_remaining = 1;
+	unlink_call_count = 0;
+	assert(samba_config_file_discard(&fp, staged) == 0);
+	unlink_eintr_remaining = 0;
+	assert(unlink_call_count == 2U);
 	assert(fp == NULL);
 	assert(staged[0] == '\0');
 	read_text_file(target, contents, sizeof(contents));

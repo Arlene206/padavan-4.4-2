@@ -11,6 +11,31 @@
 
 #include "config_file_sync.h"
 
+#ifndef SAMBA_CONFIG_FILE_UNLINK
+#define SAMBA_CONFIG_FILE_UNLINK(path) unlink(path)
+#endif
+#define SAMBA_CONFIG_FILE_MAX_UNLINK_EINTR_RETRIES 8U
+
+static int
+samba_config_file_unlink_staged(const char *path)
+{
+	unsigned int interruptions = 0;
+
+	if (!path || !*path) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	for (;;) {
+		if (SAMBA_CONFIG_FILE_UNLINK(path) == 0 || errno == ENOENT)
+			return 0;
+		if (errno != EINTR ||
+		    interruptions >= SAMBA_CONFIG_FILE_MAX_UNLINK_EINTR_RETRIES)
+			return -1;
+		++interruptions;
+	}
+}
+
 /* Persist the directory entry as well as the staged file contents. */
 static int
 samba_config_file_sync_parent(const char *target_path)
@@ -106,28 +131,40 @@ samba_config_file_open(const char *target_path, char *staged_path,
 
 failed:
 	saved_errno = errno ? errno : EIO;
-	close(fd);
-	unlink(staged_path);
-	staged_path[0] = '\0';
+	(void)close(fd);
+	if (samba_config_file_unlink_staged(staged_path) == 0)
+		staged_path[0] = '\0';
+	else
+		saved_errno = errno ? errno : EIO;
 	errno = saved_errno;
 	return -1;
 }
 
 /* Close and discard an incomplete candidate without touching the live file. */
-static void
+static int
 samba_config_file_discard(FILE **stream, char *staged_path)
 {
-	int saved_errno = errno;
+	int result = 0, saved_errno = errno;
 
 	if (stream && *stream) {
-		fclose(*stream);
+		FILE *fp = *stream;
+
 		*stream = NULL;
+		if (fclose(fp) != 0) {
+			result = -1;
+			saved_errno = errno ? errno : EIO;
+		}
 	}
 	if (staged_path && staged_path[0]) {
-		unlink(staged_path);
-		staged_path[0] = '\0';
+		if (samba_config_file_unlink_staged(staged_path) != 0) {
+			result = -1;
+			saved_errno = errno ? errno : EIO;
+		} else {
+			staged_path[0] = '\0';
+		}
 	}
 	errno = saved_errno;
+	return result;
 }
 
 /* Publish only after buffered writes and close have both succeeded. */
@@ -169,16 +206,20 @@ samba_config_file_publish(FILE **stream, char *staged_path,
 	}
 
 	if (failed) {
-		unlink(staged_path);
-		staged_path[0] = '\0';
+		if (samba_config_file_unlink_staged(staged_path) == 0)
+			staged_path[0] = '\0';
+		else
+			saved_errno = errno ? errno : EIO;
 		errno = saved_errno ? saved_errno : EIO;
 		return -1;
 	}
 
 	if (rename(staged_path, target_path) != 0) {
 		saved_errno = errno ? errno : EIO;
-		unlink(staged_path);
-		staged_path[0] = '\0';
+		if (samba_config_file_unlink_staged(staged_path) == 0)
+			staged_path[0] = '\0';
+		else
+			saved_errno = errno ? errno : EIO;
 		errno = saved_errno;
 		return -1;
 	}

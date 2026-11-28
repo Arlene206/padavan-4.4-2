@@ -5,6 +5,9 @@ from pathlib import Path
 
 HEADER = Path("trunk/user/rc/src/samba_config_transaction.h").read_text()
 SYNC_HEADER = Path("trunk/user/rc/src/config_file_sync.h").read_text()
+CONFIG_FILE_HEADER = Path("trunk/user/rc/src/samba_config_file.h").read_text()
+CONFIG_FILE_TEST = Path("trunk/user/rc/src/tests/samba_config_file.c").read_text()
+STORAGE_SERVICES = Path("trunk/user/rc/src/services_stor.c").read_text()
 assert '#include "config_file_sync.h"' in HEADER
 assert '#include "config_file_sync.h"' in HEADER
 assert "#define CONFIG_FILE_SYNC_MAX_EINTR_RETRIES 8U" in SYNC_HEADER
@@ -34,6 +37,43 @@ def body(signature: str) -> str:
 
 def compact(source: str) -> str:
     return "".join(source.split())
+
+
+def config_file_body(signature: str) -> str:
+    start = CONFIG_FILE_HEADER.index(signature)
+    opening = CONFIG_FILE_HEADER.index("{", start)
+    depth = 0
+    for offset in range(opening, len(CONFIG_FILE_HEADER)):
+        char = CONFIG_FILE_HEADER[offset]
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return CONFIG_FILE_HEADER[opening + 1 : offset]
+    raise AssertionError(f"unterminated Samba config-file function: {signature}")
+
+
+unlink_helper = compact(config_file_body("samba_config_file_unlink_staged("))
+assert "#define SAMBA_CONFIG_FILE_MAX_UNLINK_EINTR_RETRIES 8U" in CONFIG_FILE_HEADER
+assert "errno==ENOENT" in unlink_helper
+assert "errno!=EINTR" in unlink_helper
+assert "interruptions>=SAMBA_CONFIG_FILE_MAX_UNLINK_EINTR_RETRIES" in unlink_helper
+assert "++interruptions;" in unlink_helper
+open_helper = compact(config_file_body("samba_config_file_open("))
+assert "samba_config_file_unlink_staged(staged_path)" in open_helper
+discard_helper = compact(config_file_body("samba_config_file_discard("))
+assert "staticint" not in discard_helper  # return type is checked below
+assert "samba_config_file_unlink_staged(staged_path)" in discard_helper
+assert "returnresult;" in discard_helper
+publish_helper = compact(config_file_body("samba_config_file_publish("))
+assert publish_helper.count("samba_config_file_unlink_staged(staged_path)") == 2
+assert "samba_config_file_discard(&fp,staged_path)!=0" in "".join(STORAGE_SERVICES.split())
+assert "cannot remove incomplete configuration staging file" in STORAGE_SERVICES
+assert "samba_file_test_unlink" in CONFIG_FILE_TEST
+assert "unlink_call_count==2U" in "".join(CONFIG_FILE_TEST.split())
+assert "SAMBA_CONFIG_FILE_MAX_UNLINK_EINTR_RETRIES+1U" in "".join(CONFIG_FILE_TEST.split())
+assert "access(staged_copy,F_OK)==0" in "".join(CONFIG_FILE_TEST.split())
 
 
 sync_directory = compact(body("samba_config_transaction_sync_directory("))

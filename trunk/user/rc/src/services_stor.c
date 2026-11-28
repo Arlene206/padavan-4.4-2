@@ -1399,7 +1399,10 @@ confpage:
 	if (result != 0) {
 		if (saved_errno == 0)
 			saved_errno = errno ? errno : EIO;
-		samba_config_file_discard(&fp, staged_path);
+		if (samba_config_file_discard(&fp, staged_path) != 0)
+			logmessage("Samba Server",
+				   "cannot remove incomplete configuration staging file (errno %d)",
+				   errno ? errno : EIO);
 		free_disk_data(disks_info);
 		errno = saved_errno;
 		return -1;
