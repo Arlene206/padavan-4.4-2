@@ -42,6 +42,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Cross-session execution mandate
 
-For each logical task, create every changed blob, one complete Git tree and one commit, then update main with force:false and the expected parent SHA. Preserve the frozen backup and executable modes.
+The cross-session rule is one atomic main commit per logical source task: create every changed blob, one complete Git tree and one commit, then update main with force:false and the expected parent SHA. Never publish partial per-file commits. Preserve the frozen backup and executable modes.
 
 Before context exhaustion, finish a bounded safe source slice, publish its atomic commit, inspect Actions for the exact SHA, and leave the next GPT an accurate first action. PASS continues; FAIL requires causal diagnosis and repair; PENDING permits independent work without waiting. Never fabricate tests, commits, Actions, firmware artifacts, target builds or physical-device checks.

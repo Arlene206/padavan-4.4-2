@@ -1,3 +1,12 @@
+## 2026-11-28 — Restore exact atomic-commit wording required by AI handoff gate
+
+- Base main SHA: 6479f037ec126cb7b1c70cc2bdfc25c8352ec4d0. No source change; repaired SESSION_HANDOFF.md wording and recorded the gate failure here.
+- Exact AI handoff run #46197993367 failed because the handoff's execution section described creating one complete tree and one commit but did not contain the validator's required literal phrase "one atomic main commit". Updated the cross-session rule to state that phrase and retain the non-force/expected-SHA and no-partial-commit constraints.
+- On SHA 6479f03, the caller-PID regression's shell syntax and shared process lifecycle test steps passed in process lifecycle run #46197993453; that broad job remained in progress at the time of this correction. The process inventory run #46197993339 and XY-C1 run #46197993295 also remained in progress. iperf3 #46197993288, DNS Forwarder #46197993282 and DDNSTO #46197993290 completed SUCCESS. The failed AI docs gate must pass on this correction's exact SHA.
+- No local shell test or target firmware build was run in the API-only session. Physical-router verification is NOT VERIFIED.
+
+---
+
 ## 2026-11-28 — Exclude the caller PID from procfs process-pattern matches
 
 - Base main SHA: 3bd07f61726594745185a412b7a9554548088456. Updated trunk/user/shared/scripts/process_lifecycle.sh and trunk/user/shared/tests/process_lifecycle.sh, plus SESSION_HANDOFF.md and this log.
