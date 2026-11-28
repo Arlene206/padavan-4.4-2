@@ -88,7 +88,8 @@ test_directory_close_eintr_cleans_staged_credentials(void)
 						 &file) == -1);
 	assert(errno == EINTR);
 	qmi_test_close_interrupt_call = -1;
-	assert(qmi_test_close_call_count == 2);
+	/* File close, injected directory close, and cleanup's retry close. */
+	assert(qmi_test_close_call_count == 3);
 	assert(qmi_test_closed_directory[0] != '\0');
 	assert(stat(qmi_test_closed_directory, &directory_stat) == -1);
 	assert(errno == ENOENT);
