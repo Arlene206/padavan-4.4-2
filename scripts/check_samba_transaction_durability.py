@@ -63,7 +63,7 @@ assert "++interruptions;" in unlink_helper
 open_helper = compact(config_file_body("samba_config_file_open("))
 assert "samba_config_file_unlink_staged(staged_path)" in open_helper
 discard_helper = compact(config_file_body("samba_config_file_discard("))
-assert "staticint" not in discard_helper  # return type is checked below
+assert "static int\nsamba_config_file_discard(FILE **stream, char *staged_path)" in CONFIG_FILE_HEADER
 assert "samba_config_file_unlink_staged(staged_path)" in discard_helper
 assert "returnresult;" in discard_helper
 publish_helper = compact(config_file_body("samba_config_file_publish("))
