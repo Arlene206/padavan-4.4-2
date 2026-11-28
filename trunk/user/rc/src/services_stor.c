@@ -72,6 +72,7 @@
 #include "storage_home_link_policy.h"
 #include "storage_media_link_policy.h"
 #include "storage_nfs_export_policy.h"
+#include "config_file_sync.h"
 #include "storage_service_stop_policy.h"
 #include "storage_service_enable_policy.h"
 #include "firefly_config_file.h"
@@ -2391,10 +2392,20 @@ write_nfsd_exports(void)
 			return -1;
 		}
 		if (rename(staged_path, exports_file) != 0) {
-			saved_errno = errno;
+			saved_errno = errno ? errno : EIO;
 			unlink(staged_path);
 			errno = saved_errno;
 			logmessage("Storage", "cannot publish custom NFS exports link (errno %d)", saved_errno);
+			return -1;
+		}
+		/*
+		 * rename() publishes the override symlink, but the directory entry
+		 * must also reach stable storage before NFS is allowed to start.
+		 */
+		if (config_file_sync_parent(exports_file) != 0) {
+			saved_errno = errno ? errno : EIO;
+			logmessage("Storage", "cannot sync custom NFS exports link (errno %d)", saved_errno);
+			errno = saved_errno;
 			return -1;
 		}
 		return 0;
@@ -2577,6 +2588,9 @@ write_nfsd_exports(void)
 
 	if (ferror(fp) || fflush(fp) != 0)
 		output_error = 1;
+	/* Sync complete staged contents before publishing the generated exports. */
+	if (!output_error && config_file_sync_fd(fileno(fp)) != 0)
+		output_error = 1;
 	if (fclose(fp) != 0)
 		output_error = 1;
 	fp = NULL;
@@ -2592,6 +2606,14 @@ write_nfsd_exports(void)
 		saved_errno = errno ? errno : EIO;
 		logmessage("Storage", "cannot publish generated NFS exports (errno %d)", saved_errno);
 		unlink(staged_path);
+		errno = saved_errno;
+		return -1;
+	}
+
+	/* Persist the directory entry installed by rename before allowing nfsd. */
+	if (config_file_sync_parent(exports_file) != 0) {
+		saved_errno = errno ? errno : EIO;
+		logmessage("Storage", "cannot sync generated NFS exports directory (errno %d)", saved_errno);
 		errno = saved_errno;
 		return -1;
 	}

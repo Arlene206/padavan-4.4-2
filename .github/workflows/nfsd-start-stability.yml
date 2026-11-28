@@ -8,6 +8,7 @@ on:
       - "trunk/user/nfs-utils/nfsd.sh"
       - "trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/service_wait_policy.h"
       - "trunk/user/rc/src/tests/service_wait_policy.c"
       - "trunk/user/rc/src/rc.c"
@@ -20,6 +21,7 @@ on:
       - "trunk/user/nfs-utils/nfsd.sh"
       - "trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/service_wait_policy.h"
       - "trunk/user/rc/src/tests/service_wait_policy.c"
       - "trunk/user/rc/src/rc.c"
@@ -342,6 +344,7 @@ jobs:
               "trunk/user/nfs-utils/nfsd.sh",
               "trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh",
               "trunk/user/rc/src/services_stor.c",
+              "trunk/user/rc/src/config_file_sync.h",
               "trunk/user/rc/src/service_wait_policy.h",
               "trunk/user/rc/src/tests/service_wait_policy.c",
               "trunk/user/rc/src/rc.h",
