@@ -1,41 +1,41 @@
 # Session Handoff
 
-## 2026-11-28 — Bind network discovery replies to the queried endpoint
+## 2026-11-28 — HTTPD trusted-interface and netmask safety
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Parent source SHA: `ca99caf48c5594545c8ad4889fccfa57756fb8a1`. This atomic commit binds ASUS IBOX and NBNS UDP responses to the exact queried peer; fetch the resulting main head before later writes.
-- Preceding Networkmap snapshot-symlink correction `00cb9c3239b3ace33c68226cbc5080e442833845`: all five C/ASan/UBSan test steps passed; its Python gate failed only because new files were omitted from the PR path filter. The follow-up `ca99caf48c5594545c8ad4889fccfa57756fb8a1` added both PR paths; exact-SHA Networkmap #46200412079 and AI handoff #46200412040 both PASS.
-- The prior RAETH RX ownership fix `3b07b2f56e4b648b6f81468e129b16b94c262813` had exact-SHA Switch CLI #46199616459 and AI #46199616450 PASS. XY-C1 #46200306991 was still building at ccache before Build/TRX/artifact; NVRAM audit #46200306935 was still performing the raw ioctl/API audit at last observation.
-- The only fully proven same-SHA L3 checkpoint remains `9a89a0dd330593e611fe0a6086195bfd04d608bc` (Build + TRX + artifact `15283731502`). Do not transfer L3 to later SHAs.
+- Parent source SHA: `b0d3df48c2de425b0fc716a1450d7d084d011787`. This atomic HTTPD slice replaces permissive PPP-name parsing and guards nullable getifaddrs netmasks; fetch the resulting main SHA before later writes.
+- Exact-SHA Networkmap peer-binding validation on b0d3: Networkmap #46200600913 PASS; AI handoff #46200600938 PASS; Process inventory #46200600928 PASS. NVRAM transaction boundary #46200600933 PASS. XY-C1 #46200600929 remained IN_PROGRESS in setup/build preparation at last observation; no Build/TRX/artifact completion was recorded.
+- Earlier networkmap snapshot-symlink follow-up `ca99caf48c5594545c8ad4889fccfa57756fb8a1`: Networkmap #46200412079 and AI #46200412040 PASS. The underlying 00cb9 C/ASan/UBSan regressions passed; its source check found a missing PR path filter, fixed by ca99.
+- The prior RAETH RX ownership fix `3b07b2f56e4b648b6f81468e129b16b94c262813` had exact-SHA Switch CLI and AI handoff PASS; do not transfer its pending XY status to newer commits.
+- The only proven same-SHA L3 checkpoint remains `9a89a0dd330593e611fe0a6086195bfd04d608bc` (Build + TRX + artifact `15283731502`). Do not transfer L3 to later SHAs.
 
 ## Current repository state
 
-- ASUS discovery in `trunk/user/networkmap/src/function.c` previously called `recv()` on a wildcard-bound UDP socket and trusted any response with an IBOX-shaped header, allowing another LAN host to spoof the queried ASUS device identity.
-- NBNS already used `recvfrom()`, but checked only the source IP and omitted source service-port validation.
-- Both protocols now capture the peer address and use `networkmap_discovery_peer_matches()` to require a complete IPv4 sockaddr, exact queried IPv4 address and exact destination service port before inspecting response fields or applying device metadata.
-- `networkmap_peer_policy.h` and its GNU89 host test cover accepted peers, foreign addresses, wrong ports/families, malformed sockaddr lengths and NULL inputs. `scripts/check_networkmap_signals.py` verifies both production receive paths and new test inventory; `networkmap-signal-stability.yml` compiles/runs the new ASan/UBSan test and includes both paths in push and pull-request filters.
-- The immediately preceding symlink-safe output work is verified on exact SHA `ca99caf48c5594545c8ad4889fccfa57756fb8a1`: Networkmap #46200412079 PASS and AI handoff #46200412040 PASS. The new source SHA requires its own reruns.
-- Root `dev_log.md` has 79 newest-first dated entries, below the 120-entry rotation threshold. The Networkmap roadmap row is updated.
+- HTTPD's `is_safe_ifname()` previously treated `ppp10guest`, `ppp+10` and other strings with an `atoi()`-parseable prefix as trusted VPN interfaces. Since `is_safe_ipaddr()` uses this allowlist to classify a remote login as LAN/VPN-safe, loose interface-name parsing broadened the trust boundary.
+- New `httpd_interface_trust_policy.h` permits only exact bridge and configured OpenVPN tunnel names or canonical decimal `pppN` names where N >= 10, with non-digits, leading-zero aliases and integer overflow rejected. A GNU89 host regression covers valid and malformed names.
+- The `getifaddrs()` loop previously dereferenced `ifa_netmask` whenever `ifa_addr` existed. It now skips entries lacking either pointer before the IPv4/IPv6 mask casts.
+- `scripts/check_httpd_trusted_interface.py` checks policy integration and guard ordering; the HTTPD security workflow adds both push/PR filters and compiles/runs the ASan/UBSan regression.
+- Root `dev_log.md` now has 80 newest-first records, below the 120-record rotation threshold. The HTTPD security roadmap row is updated.
 
 ## Active task
 
-- Validate this exact commit through Networkmap signal/stability, AI handoff, Process lifecycle/inventory and XY-C1 Firmware Validation; inspect only runs whose `head_sha` exactly matches the new commit.
-- If the peer test or source contract fails, inspect the job log and correct the implementation/assertion without weakening address-and-port binding.
-- If XY-C1 is pending, continue an independent source task; do not claim L3 until Build, TRX verification and artifact upload all pass on this same SHA.
-- Afterwards choose a distinct stability/security defect outside the recently completed Networkmap peer/output paths, RAETH RX/QDMA, LAN DHCP, SmartDNS, AdGuardHome and process-identity slices.
+- Validate this exact source SHA through HTTPD security, AI handoff, Process inventory/lifecycle, NVRAM boundary and XY-C1 firmware. Inspect only exact `head_sha` matches.
+- If the HTTPD test or source contract fails, diagnose its exact assertion/log and fix the code or checker without weakening strict PPP-name and netmask requirements.
+- If XY-C1 is pending, continue an independent subsystem; do not claim L3 until Build, TRX verification and artifact upload all pass on this exact SHA.
+- Next work must be a new stability/security issue outside the recently completed Networkmap peer/output, RAETH RX/QDMA, LAN DHCP, SmartDNS, AdGuardHome and process-identity slices.
 
 ## Verification boundary
 
-- L1: production code, peer policy/test, source contract and workflow integration are committed here; exact-SHA results must be fetched.
-- L2: the preceding ca99 SHA passed Networkmap and AI handoff; 00cb9's C tests passed but its source filter contract failed and was corrected on ca99.
+- L1: source, strict interface policy, regression, checker and workflow are committed here; exact-SHA tests must be fetched.
+- L2: b0d3 exact-SHA Networkmap, AI, Process and NVRAM passed. XY-C1 remained in progress at last observation.
 - L3: only `9a89a0dd330593e611fe0a6086195bfd04d608bc` has full same-SHA Build + TRX + artifact PASS.
-- L4: no physical LAN spoofing test, target firmware runtime test or router-side capture is claimed.
+- L4: no physical router ACL, OpenVPN/PPP operational routing, malformed getifaddrs fixture or MIPS firmware validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact-SHA Actions for this peer-binding commit; inspect Networkmap, AI, Process and XY-C1 conclusions.
-2. Diagnose any actual FAIL from the relevant job logs; PENDING firmware does not block independent work.
-3. Continue the next distinct security/stability defect, then refresh this handoff with exact SHA and verified statuses.
+1. Fetch live `main` and exact-SHA Actions for this HTTPD trusted-interface commit; inspect HTTPD, AI, Process, NVRAM and XY-C1.
+2. Diagnose any actual FAIL from logs; PENDING firmware does not block independent source work.
+3. Continue the next distinct stability/security defect, then update the handoff with exact SHA and observed statuses.
 
 ## Mandatory handoff checkpoint
 

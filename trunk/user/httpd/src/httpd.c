@@ -53,6 +53,7 @@
 #include "httpd_cgi_method_policy.h"
 #include "httpd_csrf_policy.h"
 #include "httpd_request_line_policy.h"
+#include "httpd_interface_trust_policy.h"
 
 #define LOGIN_TIMEOUT		30
 #define SERVER_NAME		"httpd"
@@ -359,15 +360,13 @@ is_http_client_allowed(const usockaddr *usa)
 static int
 is_safe_ifname(const char *ifname)
 {
-	if (strcmp(ifname, IFNAME_BR) == 0)
-		return 1;
+	const char *vpn_ifname = NULL;
+
 #if defined(APP_OPENVPN)
-	if (strcmp(ifname, IFNAME_SERVER_TUN) == 0)
-		return 1;
+	vpn_ifname = IFNAME_SERVER_TUN;
 #endif
-	if (strncmp(ifname, "ppp", 3) == 0 && atoi(ifname+3) >= 10)
-		return 1;
-	return 0;
+	return httpd_interface_ifname_is_trusted(ifname, IFNAME_BR,
+						 vpn_ifname);
 }
 
 static int
@@ -400,7 +399,8 @@ is_safe_ipaddr(const uaddr *ip)
 		return 0;
 
 	for (ife = ifa; ife; ife = ife->ifa_next) {
-		if (!ife->ifa_addr)
+		/* A usable address without a netmask cannot be classified safely. */
+		if (!ife->ifa_addr || !ife->ifa_netmask)
 			continue;
 		if (!(ife->ifa_flags & IFF_UP))
 			continue;

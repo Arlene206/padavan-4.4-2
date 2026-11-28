@@ -1,3 +1,11 @@
+## 2026-11-28 — Make HTTPD LAN/VPN trust classification strict
+
+- HTTPD used `atoi(ifname + 3) >= 10` to trust PPP interfaces. This accepted malformed names such as `ppp10guest` and `ppp+10` as trusted LAN/VPN interfaces, because `atoi()` accepts a numeric prefix and ignores trailing bytes. The trusted-interface allowlist now accepts only canonical decimal `pppN` names with N >= 10, plus the exact bridge and configured OpenVPN tunnel names; integer overflow and non-digit suffixes fail closed.
+- The `getifaddrs()` address classifier also dereferenced `ifa_netmask` without checking it. Entries lacking a netmask are now skipped before either IPv4 or IPv6 mask access, avoiding a null dereference and preventing unclassifiable interfaces from being treated as trusted.
+- Added GNU89/ASan/UBSan tests for canonical and malformed interface names and a source contract for the netmask guard and workflow filters. Exact-SHA HTTPD, AI, Process, NVRAM and XY-C1 results pending; no physical-router ACL test claimed.
+
+---
+
 ## 2026-11-28 — Bind LAN discovery replies to the queried endpoint
 
 - ASUS discovery used `recv()` on a wildcard-bound UDP socket, so any host able to send an IBOX-shaped payload to the scanner's client port could be reported as the queried ASUS device. NBNS checked only source IP and accepted replies from an arbitrary source port.
