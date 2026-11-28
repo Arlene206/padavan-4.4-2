@@ -60,6 +60,7 @@ option_parser = read(udhcp_dir + "option_parser_policy.h")
 policy = read(udhcp_dir + "udhcpc_script_policy.h")
 test = read(udhcp_dir + "tests/udhcpc_script_policy.c")
 arpping_source = read(udhcp_dir + "arpping.c")
+arp_conflict_policy = read(udhcp_dir + "udhcp_arp_conflict_policy.h")
 spawn = read("trunk/user/busybox/busybox-1.24.x/libbb/vfork_daemon_rexec.c")
 libbb = read("trunk/user/busybox/busybox-1.24.x/include/libbb.h")
 workflow = read(".github/workflows/udhcpc-script-status-stability.yml")
@@ -596,6 +597,15 @@ assert "test_discovery_retry_delay_has_one_second_floor() != 0" in test
 
 
 arpping_body = function_body(arpping_source, "int FAST_FUNC arpping(")
+arpping_compact = "".join(arpping_body.split())
+arp_policy_compact = "".join(arp_conflict_policy.split())
+assert '#include "udhcp_arp_conflict_policy.h"' in arpping_source
+assert ("staticinlineintudhcp_arp_reply_is_conflict(constuint8_t*safe_mac,"
+        "constuint8_t*reply_mac)") in arp_policy_compact
+assert "if(!safe_mac||!reply_mac)return1;" in arp_policy_compact
+assert "udhcp_arp_reply_is_conflict(safe_mac,arp.sHaddr)" in arpping_compact
+assert "test_arp_reply_ignores_the_client_mac" in test
+assert "test_arp_reply_ignores_the_client_mac()!=0" in "".join(test.split())
 assert "Returns 1 for no conflict, 0 for conflict, and -1 on probe I/O error." in arpping_source
 assert "rv = -1;" in arpping_body
 assert "send_result != (int)sizeof(arp)" in arpping_body
@@ -605,6 +615,9 @@ assert "if (r <= 0)" in arpping_body
 arp_start = dhcpc.index("arp_probe_status = arpping(")
 arp_end = dhcpc.index("temp_addr.s_addr = packet.yiaddr", arp_start)
 arp_conflict = dhcpc[arp_start:arp_end]
+arp_conflict_compact = "".join(arp_conflict.split())
+assert ("arpping(packet.yiaddr,client_config.client_mac,(uint32_t)0,"
+        "client_config.client_mac,client_config.interface,arpping_ms)") in arp_conflict_compact
 assert "udhcpc_arp_probe_failed(arp_probe_status)" in arp_conflict
 assert "udhcpc_script_failure_prepare_retry(state == REQUESTING" in arp_conflict
 assert arp_conflict.index("udhcpc_arp_probe_failed(arp_probe_status)") < arp_conflict.index("if (arp_probe_status == 0)") < arp_conflict.index("send_decline(server_addr, packet.yiaddr)")
@@ -797,6 +810,7 @@ paths = (
     "scripts/check_udhcpc_script_status.py",
     udhcp_dir + "dhcpc.c",
     udhcp_dir + "arpping.c",
+    udhcp_dir + "udhcp_arp_conflict_policy.h",
     udhcp_dir + "udhcpc_script_policy.h",
     udhcp_dir + "tests/udhcpc_script_policy.c",
     "trunk/user/busybox/busybox-1.24.x/libbb/vfork_daemon_rexec.c",

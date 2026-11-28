@@ -1,6 +1,7 @@
 #include <stdio.h>
 
 #include "udhcpc_script_policy.h"
+#include "udhcp_arp_conflict_policy.h"
 #include "option_parser_policy.h"
 
 #define CHECK(condition) do { \
@@ -356,6 +357,26 @@ static int test_nak_server_id_filter_respects_rebinding_broadcast(void)
 	CHECK(udhcpc_nak_server_id_rejected(1, original_server, 0, 0));
 	CHECK(udhcpc_nak_server_id_rejected(1, original_server, 1, 0));
 	CHECK(udhcpc_nak_server_id_rejected(1, original_server, 1, 0xffffffffU));
+	return 0;
+}
+
+static int
+test_arp_reply_ignores_the_client_mac(void)
+{
+	static const uint8_t client_mac[6] = {
+		0x02, 0x11, 0x22, 0x33, 0x44, 0x55
+	};
+	static const uint8_t echoed_mac[6] = {
+		0x02, 0x11, 0x22, 0x33, 0x44, 0x55
+	};
+	static const uint8_t other_mac[6] = {
+		0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0xee
+	};
+
+	CHECK(!udhcp_arp_reply_is_conflict(client_mac, echoed_mac));
+	CHECK(udhcp_arp_reply_is_conflict(client_mac, other_mac));
+	CHECK(udhcp_arp_reply_is_conflict(NULL, other_mac));
+	CHECK(udhcp_arp_reply_is_conflict(client_mac, NULL));
 	return 0;
 }
 
@@ -794,6 +815,7 @@ int main(void)
 	    test_ack_server_id_filter_respects_selected_server() != 0 ||
 	    test_ack_updates_server_address_after_rebinding() != 0 ||
 	    test_nak_server_id_filter_respects_rebinding_broadcast() != 0 ||
+	    test_arp_reply_ignores_the_client_mac() != 0 ||
 	    test_arp_probe_errors_do_not_publish_a_dhcp_lease() != 0 ||
 	    test_failed_deconfig_blocks_state_transition() != 0 ||
 	    test_deconfig_retry_plan_resets_state_and_timer() != 0 ||

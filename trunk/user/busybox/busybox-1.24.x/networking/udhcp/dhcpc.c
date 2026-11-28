@@ -2163,8 +2163,9 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 					unsigned arp_probe_start_ms, arp_probe_elapsed_ms;
 					unsigned arp_probe_elapsed_sec;
 					arp_probe_start_ms = monotonic_ms();
-					arp_probe_status = arpping(packet.yiaddr,
-							NULL,
+					/* Ignore our own ARP response, including probes echoed by a bridge/AP. */
+				arp_probe_status = arpping(packet.yiaddr,
+							client_config.client_mac,
 							(uint32_t) 0,
 							client_config.client_mac,
 							client_config.interface,

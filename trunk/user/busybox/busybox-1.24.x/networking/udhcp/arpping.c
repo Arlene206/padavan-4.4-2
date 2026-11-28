@@ -11,6 +11,7 @@
 
 #include "common.h"
 #include "dhcpd.h"
+#include "udhcp_arp_conflict_policy.h"
 
 struct arpMsg {
 	/* Ethernet header */
@@ -132,7 +133,7 @@ int FAST_FUNC arpping(uint32_t test_nip,
 				 * (which is client's MAC), then it's not a conflict
 				 * (client simply already has this IP and replies to ARPs!)
 				 */
-				if (!safe_mac || memcmp(safe_mac, arp.sHaddr, 6) != 0)
+				if (udhcp_arp_reply_is_conflict(safe_mac, arp.sHaddr))
 					rv = 0;
 				//else log2("sHaddr == safe_mac");
 				break;
