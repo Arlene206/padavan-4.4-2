@@ -234,7 +234,7 @@ jobs:
           send_status = arp_probe.index("detect_wan_arp_send_status(", send_call)
           receive_call = arp_probe.index("recvfrom(", send_status)
           assert send_call < send_status < receive_call
-          assert "sent_bytes, sizeof(arp), send_errno" in "".join(arp_probe.split())
+          assert "sent_bytes,sizeof(arp),send_errno" in "".join(arp_probe.split())
           assert "if (probe_errno != 0)" in arp_probe[send_status:receive_call]
           assert "errno == EINTR" in arp_probe
           assert "detect_wan_arp_wait_remaining(" in arp_probe
