@@ -45,6 +45,7 @@
 #include "nvram_linux.h"
 #include "shutils.h"
 #include "shutils_pidfile_policy.h"
+#include "shutils_sync_wait_policy.h"
 #include "file_write_status.h"
 #include "passwd_temp_file_policy.h"
 
@@ -600,16 +601,47 @@ int
 _eval(char *const argv[], char *path, int timeout, int *ppid)
 {
 	sigset_t set;
+	sigset_t old_mask;
 	pid_t pid, ret;
 	int status;
 	int fd;
 	int flags;
 	int sig, i;
+	int sync_wait;
+	int fork_error;
+	int wait_error;
+	int mask_status;
+
+	/*
+	 * PID 1 has a SIGCHLD handler that reaps every available child. Keep it
+	 * from stealing a synchronous _eval() child before this waiter collects
+	 * that exact PID. Asynchronous callers publish ppid and remain owned by
+	 * their existing lifecycle/reaper path.
+	 */
+	sync_wait = (ppid == NULL);
+	if (sync_wait) {
+		mask_status = shutils_sync_wait_block_sigchld(&old_mask, sigprocmask);
+		if (mask_status != 0) {
+			errno = mask_status;
+			perror("sigprocmask block SIGCHLD");
+			return mask_status;
+		}
+	}
 
 	switch (pid = fork()) {
 	case -1:	/* error */
+		fork_error = errno > 0 ? errno : EIO;
+		if (sync_wait) {
+			mask_status = shutils_sync_wait_restore_mask(&old_mask, sigprocmask);
+			if (mask_status != 0) {
+				errno = mask_status;
+				perror("sigprocmask restore after fork failure");
+				return mask_status;
+			}
+		}
+		errno = fork_error;
 		perror("fork");
-		return errno;
+		return fork_error;
 	case 0:	 /* child */
 		/* Reset signal handlers set for parent process */
 		for (sig = 0; sig < (_NSIG-1); sig++)
@@ -624,7 +656,7 @@ _eval(char *const argv[], char *path, int timeout, int *ppid)
 			close(i);
 		ioctl(0, TIOCNOTTY, 0);	// detach from current process
 		setsid();
-		
+
 		/* Redirect stdout to <path> */
 		if (path) {
 			flags = O_WRONLY | O_CREAT;
@@ -645,7 +677,7 @@ _eval(char *const argv[], char *path, int timeout, int *ppid)
 				close(fd);
 			}
 		}
-		
+
 		/* execute command */
 		setenv("PATH", SYS_EXEC_PATH, 1);
 		alarm(timeout);
@@ -660,10 +692,18 @@ _eval(char *const argv[], char *path, int timeout, int *ppid)
 			do
 				ret = waitpid(pid, &status, 0);
 			while ((ret == -1) && (errno == EINTR));
-			
-			if (ret != pid) {
+
+			wait_error = ret == pid ? 0 : (errno > 0 ? errno : ECHILD);
+			mask_status = shutils_sync_wait_restore_mask(&old_mask, sigprocmask);
+			if (mask_status != 0) {
+				errno = mask_status;
+				perror("sigprocmask restore after waitpid");
+				return mask_status;
+			}
+			if (wait_error != 0) {
+				errno = wait_error;
 				perror("waitpid");
-				return errno;
+				return wait_error;
 			}
 			if (WIFEXITED(status))
 				return WEXITSTATUS(status);
@@ -672,7 +712,6 @@ _eval(char *const argv[], char *path, int timeout, int *ppid)
 		}
 	}
 }
-
 /*
  * fread() with automatic retry on syscall interrupt
  * @param	ptr	location to store to

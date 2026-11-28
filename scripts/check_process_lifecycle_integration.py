@@ -2950,3 +2950,29 @@ assert "int pagecache_status = set_pagecache_reclaim();" in hddtune_event
 assert "action_result = rc_notify_merge_action_result(" in hddtune_event
 assert "return status;" in pagecache_apply
 print("RC page-cache reclaim NVRAM and sysctl failure propagation: PASS")
+
+
+# Synchronous _eval() must own its exact child before PID 1's catch-all
+# SIGCHLD reaper can call waitpid(-1, WNOHANG).
+sync_wait_policy = (root / "trunk/user/shared/src/shutils_sync_wait_policy.h").read_text()
+sync_wait_test = (root / "trunk/user/shared/src/tests/shutils_sync_wait_policy.c").read_text()
+eval_body = c_function_body(shared_source, "int\\n_eval(char *const argv[], char *path, int timeout, int *ppid)")
+assert '#include "shutils_sync_wait_policy.h"' in shared_source
+assert "sync_wait = (ppid == NULL);" in eval_body
+assert eval_body.index("shutils_sync_wait_block_sigchld(") < eval_body.index("fork()")
+assert eval_body.count("shutils_sync_wait_restore_mask(") == 2
+assert eval_body.index("ret = waitpid(pid, &status, 0)") < eval_body.rindex(
+    "shutils_sync_wait_restore_mask("
+)
+assert eval_body.index("if (ppid)") < eval_body.index("ret = waitpid(pid, &status, 0)")
+assert "sigprocmask(SIG_SETMASK, &set, NULL);" in eval_body
+assert "wait_child(-1" not in eval_body
+assert "change_mask(SIG_BLOCK, &blocked, previous_mask)" in sync_wait_policy
+assert "change_mask(SIG_SETMASK, previous_mask, NULL)" in sync_wait_policy
+assert "test_sigchld_reaper_cannot_steal_synchronous_child" in sync_wait_test
+assert "test_mask_helpers_reject_invalid_inputs_and_report_failures" in sync_wait_test
+assert "trunk/user/shared/src/shutils_sync_wait_policy.h" in process_workflow
+assert "trunk/user/shared/src/tests/shutils_sync_wait_policy.c" in process_workflow
+assert "Compile and run synchronous _eval SIGCHLD ownership regression" in process_workflow
+assert "trunk/user/shared/src/shutils_sync_wait_policy.h" in xy_workflow
+print("Synchronous _eval child ownership against PID 1 SIGCHLD reaper: PASS")
