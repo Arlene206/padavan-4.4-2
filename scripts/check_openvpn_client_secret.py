@@ -163,10 +163,17 @@ ordered(helper, [
     'fp = fdopen(fd, "w")',
     'fprintf(fp, "%s\\n%s\\n", username, password)',
     "fflush(fp)",
-    "fsync(fileno(fp))",
+    "config_file_sync_fd(fileno(fp))",
     "fclose(fp)",
     "rename(staged_path, path)",
 ], "private staging and atomic credential publication")
+assert "config_file_sync_fd(int fd)" in sync_helper
+assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES 8U" in sync_helper
+assert "interruptions >= CONFIG_FILE_SYNC_MAX_EINTR_RETRIES" in sync_helper
+assert "CONFIG_FILE_SYNC_FSYNC(fd)" in sync_helper
+assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES" in test
+assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 2U" in test
+assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U" in test
 assert "unlink(staged_path)" in helper and "errno = saved_errno" in helper
 assert "O_TRUNC" not in helper
 
