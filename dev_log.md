@@ -1,3 +1,14 @@
+## 2026-11-29 — Complete handoff execution contract and correct current validation state
+
+- Base main SHA: `a532375c46e0ccb86cc03f7a8553801062d81f01`; this is a documentation checkpoint correction.
+- AI handoff run `#46194342589` on `a532375c` failed because the handoff lacked the exact required phrase `Before context exhaustion`. The handoff now contains that phrase alongside the mandatory accuracy-checkpoint and one-atomic-main-commit wording.
+- WAN DHCP exact-head run `#46194202250` on `6b2c218` PASS. Process lifecycle `#46194049649` and Process inventory `#46194049706` on production SHA `f5f67d2` PASS.
+- XY-C1 run `#46194049713` on production SHA `f5f67d2` was still IN_PROGRESS at Build XY-C1 at last observation. XY run `#46194202225` on `6b2c218` is not L3 evidence because Build, TRX and upload steps were SKIPPED by path filtering.
+- PR #1 preservation inventory is complete. Next source task after active CI gates: inspect RAETH DMA/RX descriptor ownership for a concrete reliability defect; no code change until the unsafe path is demonstrated.
+- Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
+---
+
 ## 2026-11-29 — Handoff contract and LAN DHCP verification checkpoint
 
 - Base main SHA: `6b2c218b3e72ededbc663c75970dc97b837dfcb2`; result: THIS COMMIT.
