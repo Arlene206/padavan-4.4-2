@@ -363,7 +363,7 @@ for forbidden_commit in (
 ):
     assert forbidden_commit not in ack[script_call:final_continue], forbidden_commit
 lease_script_plan_commit = ack.index(
-    "lease_plan_status = udhcpc_lease_script_plan(lease_seconds,", final_continue)
+    "lease_plan_status = udhcpc_lease_script_plan(", final_continue)
 lease_expiry_commit = ack.index("if (lease_plan_status != 0)", lease_script_plan_commit)
 lease_cleanup_commit = ack.index('deconfig_status = udhcp_run_script(NULL, "deconfig");',
                                  lease_expiry_commit)
