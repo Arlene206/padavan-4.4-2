@@ -877,3 +877,23 @@ assert "lease_expiry_deadline = start + lease_seconds;" in ack
 assert "lease_deadlines_valid = 1;" in ack
 
 print("udhcpc event-script status and lease-state source contracts: PASS")
+
+# Malformed ACKs during renewal retain the original lease T2/expiry schedule.
+for retry_gate in (
+    "if (!udhcpc_subnet_mask_option_valid(&packet))",
+    "if (!udhcpc_lease_time_option_status_valid(",
+    "if (!udhcpc_uint32_option_status_valid(",
+    "if (udhcpc_lease_times_resolve(",
+):
+    retry_pos = ack.index(retry_gate)
+    retry_end = ack.index("continue;", retry_pos)
+    retry_plan = ack.index("udhcpc_active_lease_retry_plan(", retry_pos)
+    assert retry_pos < retry_plan < retry_end
+active_retry_policy = function_body(policy, "udhcpc_active_lease_retry_plan(")
+active_retry_compact = "".join(active_retry_policy.split())
+assert "udhcpc_deadline_remaining_seconds(now,t2_deadline)==0U" in active_retry_compact
+assert "deadline=expiry_deadline;" in active_retry_compact
+assert "udhcpc_deadline_retry_delay(now,deadline)" in active_retry_compact
+assert "test_active_lease_retry_uses_original_t2_and_expiry" in test
+assert "test_active_lease_retry_uses_original_t2_and_expiry() != 0" in test
+assert dhcpc.count("udhcpc_active_lease_retry_plan(") == 6

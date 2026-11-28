@@ -304,6 +304,75 @@ test_absolute_renewal_retry_stays_inside_deadline(void)
 	return 0;
 }
 
+
+static int
+test_active_lease_retry_uses_original_t2_and_expiry(void)
+{
+	int timeout, use_rebinding;
+	unsigned already_waited_sec;
+
+	timeout = 123;
+	already_waited_sec = 99U;
+	use_rebinding = -1;
+	CHECK(udhcpc_active_lease_retry_plan(100U, 200U, 300U, 1,
+					     &use_rebinding, &timeout,
+					     &already_waited_sec) == 0);
+	CHECK(use_rebinding == 0);
+	CHECK(timeout == 50);
+	CHECK(already_waited_sec == 0U);
+
+	timeout = 123;
+	already_waited_sec = 99U;
+	use_rebinding = -1;
+	CHECK(udhcpc_active_lease_retry_plan(200U, 200U, 300U, 1,
+					     &use_rebinding, &timeout,
+					     &already_waited_sec) == 0);
+	CHECK(use_rebinding == 1);
+	CHECK(timeout == 50);
+	CHECK(already_waited_sec == 0U);
+
+	timeout = 123;
+	already_waited_sec = 99U;
+	use_rebinding = -1;
+	CHECK(udhcpc_active_lease_retry_plan(299U, 200U, 300U, 1,
+					     &use_rebinding, &timeout,
+					     &already_waited_sec) == 0);
+	CHECK(use_rebinding == 1);
+	CHECK(timeout == 1);
+	CHECK(already_waited_sec == 0U);
+
+	timeout = 123;
+	already_waited_sec = 99U;
+	use_rebinding = -1;
+	CHECK(udhcpc_active_lease_retry_plan(300U, 200U, 300U, 1,
+					     &use_rebinding, &timeout,
+					     &already_waited_sec) == 0);
+	CHECK(use_rebinding == 1);
+	CHECK(timeout == 0);
+	CHECK(already_waited_sec == 0U);
+
+	timeout = 123;
+	already_waited_sec = 99U;
+	use_rebinding = -1;
+	CHECK(udhcpc_active_lease_retry_plan(0xfffffff0U, 0x10U, 0x30U, 1,
+					     &use_rebinding, &timeout,
+					     &already_waited_sec) == 0);
+	CHECK(use_rebinding == 0);
+	CHECK(timeout == 16);
+	CHECK(already_waited_sec == 0U);
+
+	CHECK(udhcpc_active_lease_retry_plan(100U, 200U, 300U, 0,
+					     &use_rebinding, &timeout,
+					     &already_waited_sec) == -1);
+	CHECK(udhcpc_active_lease_retry_plan(100U, 200U, 300U, 1,
+					     NULL, &timeout, &already_waited_sec) == -1);
+	CHECK(udhcpc_active_lease_retry_plan(100U, 200U, 300U, 1,
+					     &use_rebinding, NULL, &already_waited_sec) == -1);
+	CHECK(udhcpc_active_lease_retry_plan(100U, 200U, 300U, 1,
+					     &use_rebinding, &timeout, NULL) == -1);
+	return 0;
+}
+
 static int
 test_event_script_plan_uses_server_supplied_t1(void)
 {
@@ -943,6 +1012,7 @@ int main(void)
 	    test_lease_time_option_requires_exactly_one_uint32() != 0 ||
 	    test_dhcp_t1_t2_defaults_and_server_values() != 0 ||
 	    test_absolute_renewal_retry_stays_inside_deadline() != 0 ||
+	    test_active_lease_retry_uses_original_t2_and_expiry() != 0 ||
 	    test_event_script_plan_uses_server_supplied_t1() != 0 ||
     test_successful_event_script_consumes_only_the_elapsed_lease_time() != 0 ||
 	    test_nak_only_deconfigures_an_active_lease() != 0 ||

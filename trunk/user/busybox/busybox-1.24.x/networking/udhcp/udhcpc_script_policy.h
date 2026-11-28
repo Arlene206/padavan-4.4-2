@@ -223,6 +223,37 @@ udhcpc_deadline_retry_delay(unsigned int now, unsigned int deadline)
 }
 
 /*
+ * Select the retry deadline for an existing lease. The client must switch
+ * from unicast renewal to broadcast rebinding at T2 and stop at expiry.
+ */
+static inline int
+udhcpc_active_lease_retry_plan(unsigned int now,
+			       unsigned int t2_deadline,
+			       unsigned int expiry_deadline,
+			       int lease_deadlines_valid,
+			       int *use_rebinding,
+			       int *timeout,
+			       unsigned *already_waited_sec)
+{
+	unsigned int deadline;
+
+	if (!lease_deadlines_valid || !use_rebinding || !timeout ||
+	    !already_waited_sec)
+		return -1;
+
+	if (udhcpc_deadline_remaining_seconds(now, t2_deadline) == 0U) {
+		*use_rebinding = 1;
+		deadline = expiry_deadline;
+	} else {
+		*use_rebinding = 0;
+		deadline = t2_deadline;
+	}
+	*timeout = (int)udhcpc_deadline_retry_delay(now, deadline);
+	*already_waited_sec = 0;
+	return 0;
+}
+
+/*
  * The bound/renew script runs after a DHCPACK but consumes lease time. Before
  * T1, charge its runtime against the initial wait. At/after T1, begin renewal
  * immediately but retain only the actual lease time left for retries. Never

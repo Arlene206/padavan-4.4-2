@@ -2140,9 +2140,29 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 				}
 				if (!udhcpc_subnet_mask_option_valid(&packet)) {
 					bb_error_msg("invalid DHCP subnet mask option; deferring ACK");
-					udhcpc_script_failure_prepare_retry(state == REQUESTING,
-						tryagain_timeout, 0, &timeout,
-						&already_waited_sec, &packet_num);
+					if (state == REQUESTING) {
+						udhcpc_script_failure_prepare_retry(1,
+							tryagain_timeout, 0, &timeout,
+							&already_waited_sec, &packet_num);
+					} else {
+						unsigned int retry_now = (unsigned int)monotonic_sec();
+						int use_rebinding;
+
+						if (udhcpc_active_lease_retry_plan(
+							    retry_now, lease_t2_deadline,
+							    lease_expiry_deadline,
+							    lease_deadlines_valid,
+							    &use_rebinding, &timeout,
+							    &already_waited_sec) != 0) {
+							udhcpc_script_failure_prepare_retry(0,
+								tryagain_timeout, 0, &timeout,
+								&already_waited_sec, &packet_num);
+						} else {
+							state = use_rebinding ? REBINDING : RENEWING;
+							change_listen_mode(use_rebinding ?
+								LISTEN_RAW : LISTEN_KERNEL);
+						}
+					}
 					continue;
 				}
 				lease_time_status = udhcp_get_option_with_length(
@@ -2151,9 +2171,29 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 				if (!udhcpc_lease_time_option_status_valid(
 					    lease_time_status, lease_time_length)) {
 					bb_error_msg("invalid DHCP lease time option; deferring ACK");
-					udhcpc_script_failure_prepare_retry(state == REQUESTING,
-						tryagain_timeout, 0, &timeout,
-						&already_waited_sec, &packet_num);
+					if (state == REQUESTING) {
+						udhcpc_script_failure_prepare_retry(1,
+							tryagain_timeout, 0, &timeout,
+							&already_waited_sec, &packet_num);
+					} else {
+						unsigned int retry_now = (unsigned int)monotonic_sec();
+						int use_rebinding;
+
+						if (udhcpc_active_lease_retry_plan(
+							    retry_now, lease_t2_deadline,
+							    lease_expiry_deadline,
+							    lease_deadlines_valid,
+							    &use_rebinding, &timeout,
+							    &already_waited_sec) != 0) {
+							udhcpc_script_failure_prepare_retry(0,
+								tryagain_timeout, 0, &timeout,
+								&already_waited_sec, &packet_num);
+						} else {
+							state = use_rebinding ? REBINDING : RENEWING;
+							change_listen_mode(use_rebinding ?
+								LISTEN_RAW : LISTEN_KERNEL);
+						}
+					}
 					continue;
 				}
 				if (lease_time_status == 0) {
@@ -2178,9 +2218,29 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 				    !udhcpc_uint32_option_status_valid(
 					    rebinding_time_status, rebinding_time_length)) {
 					bb_error_msg("malformed DHCP T1/T2 option; deferring ACK");
-					udhcpc_script_failure_prepare_retry(state == REQUESTING,
-						tryagain_timeout, 0, &timeout,
-						&already_waited_sec, &packet_num);
+					if (state == REQUESTING) {
+						udhcpc_script_failure_prepare_retry(1,
+							tryagain_timeout, 0, &timeout,
+							&already_waited_sec, &packet_num);
+					} else {
+						unsigned int retry_now = (unsigned int)monotonic_sec();
+						int use_rebinding;
+
+						if (udhcpc_active_lease_retry_plan(
+							    retry_now, lease_t2_deadline,
+							    lease_expiry_deadline,
+							    lease_deadlines_valid,
+							    &use_rebinding, &timeout,
+							    &already_waited_sec) != 0) {
+							udhcpc_script_failure_prepare_retry(0,
+								tryagain_timeout, 0, &timeout,
+								&already_waited_sec, &packet_num);
+						} else {
+							state = use_rebinding ? REBINDING : RENEWING;
+							change_listen_mode(use_rebinding ?
+								LISTEN_RAW : LISTEN_KERNEL);
+						}
+					}
 					continue;
 				}
 				renewal_seconds = 0U;
@@ -2197,9 +2257,29 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 					    rebinding_seconds, &renewal_seconds,
 					    &rebinding_seconds) != 0) {
 					bb_error_msg("invalid DHCP T1/T2 ordering; deferring ACK");
-					udhcpc_script_failure_prepare_retry(state == REQUESTING,
-						tryagain_timeout, 0, &timeout,
-						&already_waited_sec, &packet_num);
+					if (state == REQUESTING) {
+						udhcpc_script_failure_prepare_retry(1,
+							tryagain_timeout, 0, &timeout,
+							&already_waited_sec, &packet_num);
+					} else {
+						unsigned int retry_now = (unsigned int)monotonic_sec();
+						int use_rebinding;
+
+						if (udhcpc_active_lease_retry_plan(
+							    retry_now, lease_t2_deadline,
+							    lease_expiry_deadline,
+							    lease_deadlines_valid,
+							    &use_rebinding, &timeout,
+							    &already_waited_sec) != 0) {
+							udhcpc_script_failure_prepare_retry(0,
+								tryagain_timeout, 0, &timeout,
+								&already_waited_sec, &packet_num);
+						} else {
+							state = use_rebinding ? REBINDING : RENEWING;
+							change_listen_mode(use_rebinding ?
+								LISTEN_RAW : LISTEN_KERNEL);
+						}
+					}
 					continue;
 				}
 #if ENABLE_FEATURE_UDHCPC_ARPING
@@ -2222,22 +2302,28 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 						arp_probe_errno = errno ? errno : EIO;
 						bb_error_msg("ARP conflict probe failed (errno %d); deferring DHCP ACK",
 							arp_probe_errno);
-						if (state == REQUESTING || !lease_deadlines_valid) {
-							udhcpc_script_failure_prepare_retry(state == REQUESTING,
+						if (state == REQUESTING) {
+							udhcpc_script_failure_prepare_retry(1,
 								tryagain_timeout, arp_probe_elapsed_sec, &timeout,
 								&already_waited_sec, &packet_num);
 						} else {
-							unsigned int now = (unsigned int)monotonic_sec();
-							if (udhcpc_deadline_remaining_seconds(now, lease_t2_deadline) == 0U) {
-								state = REBINDING;
-								change_listen_mode(LISTEN_RAW);
-								timeout = (int)udhcpc_deadline_retry_delay(now, lease_expiry_deadline);
+							unsigned int retry_now = (unsigned int)monotonic_sec();
+							int use_rebinding;
+
+							if (udhcpc_active_lease_retry_plan(
+								    retry_now, lease_t2_deadline,
+								    lease_expiry_deadline,
+								    lease_deadlines_valid,
+								    &use_rebinding, &timeout,
+								    &already_waited_sec) != 0) {
+								udhcpc_script_failure_prepare_retry(0,
+									tryagain_timeout, arp_probe_elapsed_sec,
+									&timeout, &already_waited_sec, &packet_num);
 							} else {
-								state = RENEWING;
-								change_listen_mode(LISTEN_KERNEL);
-								timeout = (int)udhcpc_deadline_retry_delay(now, lease_t2_deadline);
+								state = use_rebinding ? REBINDING : RENEWING;
+								change_listen_mode(use_rebinding ?
+									LISTEN_RAW : LISTEN_KERNEL);
 							}
-							already_waited_sec = 0;
 						}
 						continue;
 					}
@@ -2311,22 +2397,24 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 						udhcpc_script_failure_prepare_retry(1,
 							tryagain_timeout, script_elapsed, &timeout,
 							&already_waited_sec, &packet_num);
-					} else if (lease_deadlines_valid) {
-						unsigned int now = (unsigned int)monotonic_sec();
-						if (udhcpc_deadline_remaining_seconds(now, lease_t2_deadline) == 0U) {
-							state = REBINDING;
-							change_listen_mode(LISTEN_RAW);
-							timeout = (int)udhcpc_deadline_retry_delay(now, lease_expiry_deadline);
-						} else {
-							state = RENEWING;
-							change_listen_mode(LISTEN_KERNEL);
-							timeout = (int)udhcpc_deadline_retry_delay(now, lease_t2_deadline);
-						}
-						already_waited_sec = 0;
 					} else {
-						udhcpc_script_failure_prepare_retry(0,
-							tryagain_timeout, script_elapsed, &timeout,
-							&already_waited_sec, &packet_num);
+						unsigned int retry_now = (unsigned int)monotonic_sec();
+						int use_rebinding;
+
+						if (udhcpc_active_lease_retry_plan(
+							    retry_now, lease_t2_deadline,
+							    lease_expiry_deadline,
+							    lease_deadlines_valid,
+							    &use_rebinding, &timeout,
+							    &already_waited_sec) != 0) {
+							udhcpc_script_failure_prepare_retry(0,
+								tryagain_timeout, script_elapsed, &timeout,
+								&already_waited_sec, &packet_num);
+						} else {
+							state = use_rebinding ? REBINDING : RENEWING;
+							change_listen_mode(use_rebinding ?
+								LISTEN_RAW : LISTEN_KERNEL);
+						}
 					}
 					if (udhcpc_bound_script_failure_requires_deconfig(
 						    state == REQUESTING)) {
