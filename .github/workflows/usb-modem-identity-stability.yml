@@ -1221,10 +1221,26 @@ jobs:
           assert "modem_qmi_start_attempt_is_ambiguous(start_status," in qmi_start_function
           assert "handle_read_status = errno" in qmi_start_function
           assert "modem_qmi_client_id_is_valid(qmi_client_id)" in qmi_start_function
-          preserve_handle = qmi_start_function.index("modem_qmi_start_attempt_preserve_handle(ambiguous_session,")
-          partial_cleanup = qmi_start_function.index("unlink_status = unlink(QMI_HANDLE_PDH)", preserve_handle)
-          assert "pdh_handle, handle_read_status))" in qmi_start_function
-          assert preserve_handle < partial_cleanup
+          cleanup_rollback_gate = qmi_start_function.index(
+              "modem_qmi_start_cleanup_failure_requires_stop("
+          )
+          cleanup_rollback_call = qmi_start_function.index(
+              "qmi_control_network_rollback_start(device_path)", cleanup_rollback_gate
+          )
+          start_rollback_gate = qmi_start_function.index(
+              "if (modem_qmi_start_attempt_requires_stop("
+          )
+          start_rollback_call = qmi_start_function.index(
+              "qmi_control_network_rollback_start(device_path)", start_rollback_gate
+          )
+          partial_cleanup = qmi_start_function.index(
+              "unlink_status = unlink(QMI_HANDLE_PDH)", start_rollback_call
+          )
+          assert "pdh_handle, handle_read_status)" in qmi_start_function
+          assert cleanup_rollback_gate < cleanup_rollback_call
+          assert cleanup_rollback_call < start_rollback_gate
+          assert start_rollback_gate < start_rollback_call < partial_cleanup
+          assert "ambiguous QMI start rollback failed" in qmi_start_function
           assert "cannot remove failed QMI packet-data handle" in qmi_start_function
           for policy_case in (
               "test_qmi_stop_status_requires_success_before_cleanup",
@@ -1232,7 +1248,8 @@ jobs:
               "test_qmi_handle_cleanup_distinguishes_missing_from_other_errors",
               "test_qmi_handle_parser_rejects_partial_and_out_of_range_values",
               "test_qmi_start_retry_is_blocked_when_session_may_exist",
-              "test_qmi_ambiguous_start_preserves_published_handle",
+              "test_qmi_ambiguous_start_rolls_back_before_returning_failure",
+              "test_qmi_credential_cleanup_failure_rolls_back_possible_session",
               "test_qmi_start_preflight_reuses_cid_and_blocks_duplicate_pdh",
               "test_qmi_network_mode_selection_rejects_out_of_range_values",
           ):
