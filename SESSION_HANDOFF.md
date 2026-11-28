@@ -1,43 +1,53 @@
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. Current documentation checkpoint parent: `9e6c3df539604df9ac41905486b50a9c39724370`; fetch live refs before every subsequent write.
-- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable/read-only.
-- PR #1 remains closed/unmerged. QMI/WMS parser and NVRAM profile directory-fsync changes are complete; NVRAM profile regression passed on `146f5c8`.
-- SmartDNS saved-redirect reconciliation is in production source SHA `b13ebe5df8506fee36987e928cc32a0969fb47e3`; checker correction descendants: `f989bde`, `56a081a`, `9e6c3df`.
+- Repository: Arlene206/padavan-4.4-2; active branch: main. Production/source baseline at this checkpoint: a3d886abb7a8283c54f7d4af86208e4d38de9c01. Always fetch the live branch/tree before the next write.
+- Frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only.
+- PR #1 remains closed and unmerged. Do not revive it or change the backup branch.
+- WAN DHCP retry-intent fix is in d3f2df55 and descendants through c1cf294e. NVRAM profile restore allowlist fix is in ece26900, corrected in cc4a1f0e, and included in the complete current tree a3d886ab.
+- QMI/WMS parser hardening and SmartDNS redirect reconciliation are earlier completed slices; do not repeat those source audits without new evidence.
 
 ## Active task
 
-- SmartDNS restart removes old saved firewall rules before stopping the prior daemon or overwriting its resolver tuple. Regression covers mode-2 port replacement (6053→5353), mode2→mode1, mode1→mode2 and failure to delete old rules.
-- Exact DNSMasq lifecycle run #46167655699 and AI handoff #46167655697 both PASS on `9e6c3df539604df9ac41905486b50a9c39724370`. The full shell regression and source-contract checker pass after restricting the scanner to shell comments.
-- The SmartDNS production source has not changed since `b13ebe5`; this checkpoint/descendant only changes the checker and handoff records.
+- NVRAM profile restore previously matched table defaults with strstr(), allowing unrelated names containing a table key to enter the restore allowlist. The matcher now accepts only an exact table key or an exact prefix followed exclusively by decimal digits. Regression cases reject leading/trailing substring matches, malformed suffixes, signs, spaces and null inputs.
+- WAN DHCP bound callbacks now latch all retry dimensions before changing the interface/routes. If preflight marker publication fails, the callback aborts before network mutation; successful application later publishes actual results.
+- The first NVRAM implementation commit had an over-escaped C NUL literal and its exact-SHA compile check failed. This was diagnosed from Actions, corrected, and the complete repository tree was restored in a descendant commit. The corrected source is what main currently contains.
+- During that recovery, the intermediate cc4a1f0e tree omitted the base tree. It was immediately repaired by a3d886ab, whose tree was rebuilt from the full pre-change tree with only the two corrected file blobs overlaid. Compare ece26900...a3d886ab confirms only scripts/check_nvram_transaction_boundary.py and trunk/user/nvram/src/nvram_cli_policy.h differ; the root tree and executable mode of trunk/user/uqmi/data/gen-code.pl were verified present. Do not repeat or conceal this recovery.
 
 ## Exact-head Actions checkpoint
 
-- Main SHA `9e6c3df539604df9ac41905486b50a9c39724370`: DNSMasq lifecycle #46167655699 SUCCESS; AI handoff #46167655697 SUCCESS.
-- Exact production-source XY-C1 workflow #46167232588 remains `IN_PROGRESS` on `b13ebe5df8506fee36987e928cc32a0969fb47e3`. Do not claim L3 until Build XY-C1, TRX verification and artifact upload all succeed on that SHA.
-- USB storage hotplug #46167232647, Process inventory #46167232572 and Process lifecycle #46167232573 SUCCESS on `b13ebe5`. These do not replace the pending firmware result.
+- Current source SHA a3d886abb7a8283c54f7d4af86208e4d38de9c01:
+  - NVRAM transaction boundary #46169863993: SUCCESS, including the checked-get CLI compilation and new table-key allowlist regression.
+  - NVRAM profile file durability #46169863880: SUCCESS.
+  - HTTPD Authentication/Security #46169863888: SUCCESS.
+  - USB modem WDM/NDIS and QMI/WMS suite #46169862694: SUCCESS; all QMI parser, frame, response-arena, credential, WDS/WMS/NAS and command-queue steps passed.
+  - WAN DHCP callback #46169862583: SUCCESS.
+  - Process lifecycle inventory #46169862509: SUCCESS.
+  - AI handoff contract #46169862597: SUCCESS on this source SHA.
+  - XY-C1 Firmware Validation #46169863881: IN_PROGRESS at last poll. All firmware prerequisites/host checks passed; Build XY-C1 was running; TRX verification and artifact upload were still pending. Do not claim L3 until all three complete successfully on this SHA.
+- Additional earlier exact source checks: WAN-fix XY-C1 run #46168950571 SUCCESS, including Build XY-C1, TRX and artifact upload; SmartDNS-source XY-C1 run #46167232588 SUCCESS. DNSMasq lifecycle #46167655699 and AI handoff #46167655697 both SUCCESS on descendant 9e6c3df539604df9ac41905486b50a9c39724370.
+- The initial NVRAM attempt failed in NVRAM transaction #46169563996 and HTTPD #46169564038 due the malformed C character literal; those are superseded by the corrected current-SHA SUCCESS results above.
 
 ## Verification boundary
 
-- L1: stale SmartDNS mode-2 firewall ownership on restart / port change fixed in `b13ebe5`.
-- L2: exact DNSMasq shell regressions and source contract PASS on `9e6c3df539604df9ac41905486b50a9c39724370`; AI handoff validator PASS on the same SHA.
-- L3: XY-C1 Build/TRX/artifact for `b13ebe5` still pending.
-- L4: live IPv4/IPv6 TCP/UDP DNS traffic, resolver failover and physical router behavior NOT VERIFIED.
+- L1: NVRAM restore substring-allowlist bypass fixed; WAN retry intent latched before network state changes.
+- L2: exact-head NVRAM transaction/profile, HTTPD security, WAN DHCP, USB modem/QMI/WMS, process inventory and AI-handoff regressions PASS on a3d886ab.
+- L3: XY-C1 Build/TRX/artifact for a3d886ab still PENDING at last check; the older WAN-source and SmartDNS-source firmware checkpoints passed on their exact SHAs.
+- L4: physical-router WAN/DHCP transitions, modem traffic and live SmartDNS DNS traffic remain NOT VERIFIED. This session used GitHub connector/API only; no local checkout/build was run.
 
 ## Exact first action for the next GPT
 
-1. Check XY-C1 run #46167232588 for exact production source SHA `b13ebe5df8506fee36987e928cc32a0969fb47e3`. Require Build, TRX and artifact upload PASS before recording L3; diagnose a failure rather than inheriting a stale result.
-2. After the firmware result is established, continue the LAN DHCP live leasefail/renew/NAK/deconfig transition follow-up in roadmap row 366. The advisory `leasefail` behavior is intentional; first prove a specific state-transition defect before changing retry semantics.
-3. Continue other independent stability/security work while any CI/build is pending. Do not repeat the completed SmartDNS/NVRAM/QMI/WMS source fixes.
+1. Poll XY-C1 run #46169863881 for a3d886abb7a8283c54f7d4af86208e4d38de9c01. Require Build XY-C1, Verify TRX output, and artifact upload all SUCCESS before recording L3. If it fails, inspect the failing step/log and repair; do not inherit a stale result.
+2. Then continue a fresh, evidence-based stability/security source slice across Padavan userland. The LAN DHCP leasefail/renew/NAK/deconfig follow-up remains a candidate only after proving a concrete state-transition defect; the advisory leasefail behavior was previously intentional and should not be changed speculatively.
+3. Do not repeat the completed NVRAM/QMI/WMS/SmartDNS/WAN fixes absent new regression evidence. Continue other independent work while Actions are pending.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live refs, current main, exact-head Actions, verification limits and the first action before ending. If facts remain accurate, do not create a no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Before ending, inspect live refs, current main, exact-head Actions, verification limits and the first action. If the handoff facts are still accurate, do not create a no-op commit.
 
 ## Cross-session execution mandate
 
-Before context exhaustion, finish the current bounded source slice, commit atomically, inspect Actions for that exact SHA and leave the next GPT an accurate first action.
+Before context exhaustion, finish the current bounded source slice, commit atomically, inspect Actions for that exact SHA, and leave the next GPT an accurate first action.
 
-- one atomic main commit per logical task: create all blobs, one complete Git tree and one commit, then update `main` with `force:false` and the expected parent SHA. Preserve executable modes.
+- One atomic main commit per logical task: create all blobs, one complete Git tree and one commit, then update main with force:false and the expected parent SHA. Always provide base_tree_sha; preserve executable file modes.
 - PASS continues; FAIL requires causal diagnosis and repair; PENDING permits independent work without waiting.
 - Never fabricate tests, commits, Build/TRX/artifact results or physical-device checks. L4 remains NOT VERIFIED without hardware evidence.
