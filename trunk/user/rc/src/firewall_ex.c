@@ -4736,6 +4736,7 @@ start_firewall_ex_locked(void)
 	int rp_filter_snapshot_valid = 0, rp_filter_write_attempted = 0;
 	int rp_filter_operation_failed = 0, rp_filter_rollback_failed = 0;
 	int rp_filter_previous = 0, man_interface_present;
+	int rp_filter_restore_failed = 0;
 	char int_iptables_staged[256] = {0};
 	char opt_iptables_staged[256] = {0};
 #if defined (APP_SHADOWSOCKS)
@@ -4963,15 +4964,33 @@ start_firewall_ex_locked(void)
 			rp_filter_snapshot_valid, rp_filter_write_attempted, 1, 0)) {
 			rp_filter_restore_status = firewall_rp_filter_restore_if_current(
 				man_if, i_rp, rp_filter_previous);
-			if (rp_filter_restore_status != 0 &&
-			    rp_filter_restore_status != EAGAIN)
-				logmessage(LOGNAME,
-					   "Could not restore prior IPv4 rp_filter on %s after failed write (status=%d)",
-					   man_if, rp_filter_restore_status);
+			if (firewall_rp_filter_recovery_requires_forwarding_disable(
+				rp_filter_restore_status)) {
+				rp_filter_restore_failed = 1;
+				if (rp_filter_restore_status == EAGAIN)
+					logmessage(LOGNAME,
+						   "Could not safely restore prior IPv4 rp_filter on %s after failed write: another writer changed the value",
+						   man_if);
+				else
+					logmessage(LOGNAME,
+						   "Could not restore prior IPv4 rp_filter on %s after failed write (status=%d)",
+						   man_if, rp_filter_restore_status);
+			}
 		}
 		logmessage(LOGNAME,
 			   "IPv4 rp_filter update failed for interface '%s' (value=%d, status=%d); aborting firewall rebuild",
 			   man_if, i_rp, status);
+		if (rp_filter_restore_failed) {
+			logmessage(LOGNAME,
+				   "IPv4 rp_filter recovery is unresolved; disabling forwarding and aborting firewall rebuild");
+			forward_status = firewall_disable_forwarding("IPv4 rp_filter recovery");
+			if (forward_status != 0)
+				logmessage(LOGNAME,
+					   "forwarding may remain enabled after rp_filter recovery failure (status=%d)",
+					   forward_status);
+			errno = EIO;
+			return EIO;
+		}
 		errno = status;
 		return status;
 	}
@@ -5044,23 +5063,32 @@ firewall_restore_complete:
 		rp_filter_operation_failed, rp_filter_rollback_failed)) {
 		rp_filter_restore_status = firewall_rp_filter_restore_if_current(
 			man_if, i_rp, rp_filter_previous);
-		if (rp_filter_restore_status != 0 &&
-		    rp_filter_restore_status != EAGAIN) {
-			logmessage(LOGNAME,
-				   "Could not restore prior IPv4 rp_filter on %s after firewall rollback (status=%d)",
-				   man_if, rp_filter_restore_status);
+		if (firewall_rp_filter_recovery_requires_forwarding_disable(
+			rp_filter_restore_status)) {
+			rp_filter_restore_failed = 1;
 			status = EIO;
-		} else if (rp_filter_restore_status == EAGAIN) {
-			logmessage(LOGNAME,
-				   "Skipped IPv4 rp_filter rollback on %s because another writer changed the value",
-				   man_if);
+			if (rp_filter_restore_status == EAGAIN)
+				logmessage(LOGNAME,
+					   "Could not safely restore prior IPv4 rp_filter on %s after firewall rollback: another writer changed the value",
+					   man_if);
+			else
+				logmessage(LOGNAME,
+					   "Could not restore prior IPv4 rp_filter on %s after firewall rollback (status=%d)",
+					   man_if, rp_filter_restore_status);
 		}
 	}
-	if (rp_filter_rollback_failed) {
-		firewall_log_retained_restore_snapshots(&firewall_core_restore_transaction);
-		logmessage(LOGNAME,
-			   "Firewall rollback incomplete; disabling forwarding and skipping remaining setup");
-		forward_status = firewall_disable_forwarding("Core firewall rollback");
+	if (rp_filter_rollback_failed || rp_filter_restore_failed) {
+		if (rp_filter_rollback_failed) {
+			firewall_log_retained_restore_snapshots(&firewall_core_restore_transaction);
+			logmessage(LOGNAME,
+				   "Firewall rollback incomplete; disabling forwarding and skipping remaining setup");
+		} else {
+			logmessage(LOGNAME,
+				   "IPv4 rp_filter rollback incomplete; disabling forwarding and skipping remaining setup");
+		}
+		forward_status = firewall_disable_forwarding(
+			rp_filter_rollback_failed ? "Core firewall rollback" :
+			"IPv4 rp_filter rollback");
 		if (forward_status != 0)
 			logmessage(LOGNAME, "forwarding may remain enabled after incomplete firewall rollback (status=%d)",
 				   forward_status);

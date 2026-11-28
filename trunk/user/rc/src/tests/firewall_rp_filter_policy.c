@@ -74,6 +74,15 @@ test_restore_decision_does_not_overwrite_a_newer_writer(void)
 	assert(firewall_rp_filter_restore_decision(2, 1, 0) == EAGAIN);
 }
 
+
+static void
+test_unresolved_rp_filter_restore_fails_closed(void)
+{
+	assert(firewall_rp_filter_recovery_requires_forwarding_disable(0) == 0);
+	assert(firewall_rp_filter_recovery_requires_forwarding_disable(EAGAIN) == 1);
+	assert(firewall_rp_filter_recovery_requires_forwarding_disable(EIO) == 1);
+}
+
 int
 main(void)
 {
@@ -83,6 +92,7 @@ main(void)
 	test_sysctl_snapshot_parser_accepts_only_complete_kernel_values();
 	test_snapshot_restore_requires_a_successful_firewall_rollback();
 	test_restore_decision_does_not_overwrite_a_newer_writer();
-	puts("Firewall rp_filter sysctl status, rollback and compare policy: PASS");
+	test_unresolved_rp_filter_restore_fails_closed();
+	puts("Firewall rp_filter sysctl status, rollback and fail-closed policy: PASS");
 	return 0;
 }

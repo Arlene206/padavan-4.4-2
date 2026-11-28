@@ -78,4 +78,15 @@ firewall_rp_filter_restore_decision(int current_value, int expected_value,
 	return 1;
 }
 
+/*
+ * A failed compare-and-restore (including EAGAIN because another writer
+ * changed the sysctl) leaves the effective rp_filter policy unknown.
+ * Do not enable packet forwarding until the mismatch is resolved.
+ */
+static int
+firewall_rp_filter_recovery_requires_forwarding_disable(int restore_status)
+{
+	return restore_status != 0;
+}
+
 #endif /* PADAVAN_FIREWALL_RP_FILTER_POLICY_H */

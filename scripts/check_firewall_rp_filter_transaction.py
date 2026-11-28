@@ -81,6 +81,12 @@ workflow = (ROOT / ".github/workflows/firewall-startup-stability.yml").read_text
 assert "firewall_rp_filter_parse_value" in policy
 assert "firewall_rp_filter_should_restore_snapshot" in policy
 assert "firewall_rp_filter_restore_decision" in policy
+assert "firewall_rp_filter_recovery_requires_forwarding_disable" in policy
+assert "test_unresolved_rp_filter_restore_fails_closed" in tests
+assert "rp_filter_restore_failed = 1;" in startup
+assert "if (rp_filter_rollback_failed || rp_filter_restore_failed)" in startup
+assert "firewall_disable_forwarding(\"IPv4 rp_filter recovery\")" in startup
+assert "another writer changed the value" in startup
 assert "test_sysctl_snapshot_parser_accepts_only_complete_kernel_values" in tests
 assert "test_snapshot_restore_requires_a_successful_firewall_rollback" in tests
 assert "test_restore_decision_does_not_overwrite_a_newer_writer" in tests
