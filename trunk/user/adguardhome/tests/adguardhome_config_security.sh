@@ -676,6 +676,16 @@ TEST_ADG_PROC_CASE=valid
 pidof() {
 	[ "$1" = AdGuardHome ] || return 1
 	case "$(cat "$TEST_ADG_STATE")" in
+		omitted-running)
+			for adg_test_pid in ${TEST_ADG_PID_OUTPUT:-24680}; do
+				adg_test_add_proc_pid "$adg_test_pid" "$ADG_EXECUTABLE" "${ADG_CONFIG_FILE:-/etc/storage/adg.sh}"
+			done
+			return 1
+			;;
+		incomplete-proc)
+			mkdir -p "$ADG_PROC_ROOT/404"
+			return 1
+			;;
 		running)
 			for adg_test_pid in ${TEST_ADG_PID_OUTPUT:-24680}; do
 				case "$TEST_ADG_PROC_CASE" in
@@ -719,12 +729,14 @@ kill() {
 	case "$TEST_ADG_MODE:$1" in
 		graceful:-TERM|nonzero-graceful:-TERM)
 			echo stopped > "$TEST_ADG_STATE"
+			rm -rf "$ADG_PROC_ROOT/$2"
 			;;
 		unknown-after-term:-TERM)
 			echo error > "$TEST_ADG_STATE"
 			;;
 		-9-exits:-9)
 			echo stopped > "$TEST_ADG_STATE"
+			rm -rf "$ADG_PROC_ROOT/$2"
 			;;
 	esac
 	[ "$TEST_ADG_MODE:$1" != nonzero-graceful:-TERM ] || return 29
@@ -734,6 +746,7 @@ kill() {
 sleep() {
 	printf '%s\n' "$*" >> "$TEST_ADG_SLEEP_LOG"
 	if [ "${TEST_ADG_REPLACE_PID_ON_SLEEP:-0}" = 1 ]; then
+		rm -rf "$ADG_PROC_ROOT/${TEST_ADG_PID_OUTPUT:-24680}"
 		TEST_ADG_PID_OUTPUT=13579
 		export TEST_ADG_PID_OUTPUT
 		TEST_ADG_REPLACE_PID_ON_SLEEP=0
@@ -793,6 +806,24 @@ if ! start_adg; then
 fi
 [ ! -s "$TEST_ADG_EFFECTS_LOG" ] || fail "duplicate start changed config/DNS/firewall state or launched again"
 
+# pidof status 1 is not proof of absence: procfs must discover the live daemon.
+echo omitted-running > "$TEST_ADG_STATE"
+: > "$TEST_ADG_EFFECTS_LOG"
+if ! adg_process_state; then fail "complete procfs scan missed a daemon omitted by pidof"; fi
+[ "$adg_process_pids" = 24680 ] || fail "procfs-discovered daemon PID was not retained"
+if ! start_adg; then fail "start did not classify a procfs-discovered daemon as RUNNING"; fi
+[ ! -s "$TEST_ADG_EFFECTS_LOG" ] || fail "pidof omission allowed duplicate startup side effects"
+
+# Stop must signal the procfs-discovered PID rather than treating it as absent.
+: > "$TEST_ADG_KILL_LOG"
+: > "$TEST_ADG_PID_LOG"
+: > "$TEST_ADG_SLEEP_LOG"
+: > "$TEST_ADG_CLEANUP_LOG"
+TEST_ADG_MODE=graceful
+if ! stop_adg; then fail "stop failed to stop a daemon omitted by pidof"; fi
+grep -Fqx -- '-TERM 24680' "$TEST_ADG_PID_LOG" || fail "procfs-discovered daemon did not receive PID-scoped TERM"
+[ ! -d "$ADG_PROC_ROOT/24680" ] || fail "procfs-discovered daemon fixture remained after TERM"
+
 # Unknown process inventory must not be treated as ABSENT on start.
 echo error > "$TEST_ADG_STATE"
 : > "$TEST_ADG_EFFECTS_LOG"
@@ -846,12 +877,13 @@ if stop_adg; then fail "stop accepted UNKNOWN AdGuardHome executable metadata"; 
 [ "$(cat "$TEST_ADG_CLEANUP_LOG")" = "$(printf 'clear_iptable\ndel_dns')" ] ||
 	fail "UNKNOWN process identity removed workdir or skipped pre-stop cleanup"
 TEST_ADG_PROC_CASE=valid
+rm -rf "$ADG_PROC_ROOT/24680"
 
 
 
 # pidof errors, malformed successful output and inconsistent status/output
 # are UNKNOWN; none may be interpreted as a confirmed ABSENT process.
-for unknown_state in error malformed empty-success inconsistent; do
+for unknown_state in error malformed empty-success inconsistent incomplete-proc; do
 	: > "$TEST_ADG_KILL_LOG"
 : > "$TEST_ADG_PID_LOG"
 	: > "$TEST_ADG_SLEEP_LOG"
@@ -865,7 +897,19 @@ for unknown_state in error malformed empty-success inconsistent; do
 	[ ! -s "$TEST_ADG_SLEEP_LOG" ] || fail "stop waited with UNKNOWN initial inventory: $unknown_state"
 	[ "$(cat "$TEST_ADG_CLEANUP_LOG")" = "$(printf 'clear_iptable\ndel_dns')" ] ||
 		fail "stop removed workdir or changed pre-stop cleanup for UNKNOWN inventory: $unknown_state"
+	rm -rf "$ADG_PROC_ROOT/404"
 done
+
+# A partial directory listing is UNKNOWN even if ls emits a plausible prefix.
+(
+	echo stopped > "$TEST_ADG_STATE"
+	ls() {
+		printf '%s\n' 1
+		return 1
+	}
+	if adg_process_state; then exit 1; else TEST_ADG_SCAN_STATUS=$?; fi
+	[ "$TEST_ADG_SCAN_STATUS" -eq 2 ] || exit 1
+) || fail "partial procfs directory listing was accepted as a complete ABSENT inventory"
 
 # Every PID in a validated RUNNING snapshot receives TERM individually.
 : > "$TEST_ADG_KILL_LOG"

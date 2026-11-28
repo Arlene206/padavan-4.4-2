@@ -209,12 +209,21 @@ require('if adg_process_state; then' in start and
         start.index('AdGuardHome -c "$adg_file"'),
         "duplicate start must require a validated process inventory before side effects")
 process_identity = function_body(script, "adg_process_identity() {")
+process_scan = function_body(script, "adg_process_scan_once() {")
 require('pidof AdGuardHome' in process_state and 'adg_pidof_status' in process_state and
-        'adg_process_identity "$adg_candidate_pid"' in process_state and
-        'adg_process_ids="$adg_process_ids' in process_state and
-        'return 2' in process_state and 'return 1' in process_state and
-        'return 0' in process_state,
-        "AdGuardHome process inventory must distinguish verified RUNNING, ABSENT and UNKNOWN")
+        'adg_process_scan_once "$adg_process_pid_candidates"' in process_state and
+        process_state.count('adg_process_scan_once "$adg_process_pid_candidates"') == 2 and
+        'adg_process_ids="$adg_process_ids' in process_scan and
+        'return 2' in process_scan and 'return 1' in process_scan and
+        'return 0' in process_scan and
+        '[ -d "$ADG_PROC_ROOT" ]' in process_scan and
+        'ls -1 "$ADG_PROC_ROOT"' in process_scan and
+        'field[20] !~ /^[0-9]+$/' in process_scan and
+        'comm != "AdGuardHome"' in process_scan and
+        'adg_process_identity "$adg_scan_pid" "$adg_scan_start"' in process_scan,
+        "AdGuardHome ABSENT requires two complete procfs scans with strict per-PID stat and executable/argv identity checks")
+require('if [ -n "${2:-}" ] && [ "$adg_identity_start" != "$2" ]; then' in process_identity,
+        "AdGuardHome identity must reject PID replacement between procfs scan and executable/argv inspection")
 require('readlink "$adg_identity_dir/exe"' in process_identity and
         '"$ADG_EXECUTABLE"' in process_identity and
         'start_time = $20' in process_identity and
@@ -291,6 +300,10 @@ require("AdGuardHome stop signals only validated PID snapshots: PASS" in test an
         "'-TERM 12345' '-TERM 23456'" in test and
         "'-TERM 24680' '-9 13579'" in test,
         "AdGuardHome lifecycle tests must cover procfs ownership, multiple PIDs and refreshed escalation targets")
+require("pidof status 1 is not proof of absence" in test and
+        "incomplete-proc" in test and
+        "partial procfs directory listing was accepted" in test,
+        "AdGuardHome tests must cover pidof omissions and incomplete procfs inventories")
 require("AdGuardHome command argv quoting and metacharacter safety: PASS" in test and
         "adguardhome-command-injected" in test and
         'printf \'<%s>\\n\' "$@"' in test and

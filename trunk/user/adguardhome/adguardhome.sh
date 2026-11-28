@@ -695,6 +695,9 @@ adg_process_identity() {
   case "$adg_identity_start" in
     ''|*[!0-9]*) return 2 ;;
   esac
+  if [ -n "${2:-}" ] && [ "$adg_identity_start" != "$2" ]; then
+    return 1
+  fi
 
   [ -r "$adg_identity_dir/cmdline" ] &&
     [ -f "$adg_identity_dir/cmdline" ] &&
@@ -728,9 +731,125 @@ adg_process_identity() {
 
 # Return 0 for RUNNING, 1 only for confirmed ABSENT, and 2 for UNKNOWN.
 # A pidof name match alone never authorizes a duplicate start or a signal.
-adg_process_state() {
+# A pidof name match is only a hint. BusyBox pidof can omit a live process,
+# so ABSENT requires a complete procfs scan and a second clean snapshot.
+adg_process_scan_once() {
   adg_process_pids=
   adg_process_ids=
+  [ -d "$ADG_PROC_ROOT" ] &&
+    [ -r "$ADG_PROC_ROOT" ] &&
+    [ -x "$ADG_PROC_ROOT" ] || return 2
+  command -v ls >/dev/null 2>&1 || return 2
+  command -v awk >/dev/null 2>&1 || return 2
+  command -v grep >/dev/null 2>&1 || return 2
+
+  adg_scan_entries=$(ls -1 "$ADG_PROC_ROOT" 2>/dev/null) || return 2
+  [ -n "$adg_scan_entries" ] || return 2
+
+  # A pidof candidate omitted from a still-live directory snapshot signals a
+  # partial/racing inventory. A candidate that has vanished is harmless.
+  for adg_candidate_pid in $1; do
+    adg_candidate_dir="$ADG_PROC_ROOT/$adg_candidate_pid"
+    if [ -d "$adg_candidate_dir" ]; then
+      if printf '%s\n' "$adg_scan_entries" |
+        grep -Fqx "$adg_candidate_pid"; then
+        :
+      else
+        return 2
+      fi
+    fi
+  done
+
+  adg_scan_numeric_found=0
+  while IFS= read -r adg_scan_pid; do
+    case "$adg_scan_pid" in
+      ''|*[!0-9]*) continue ;;
+      0*) return 2 ;;
+    esac
+    adg_scan_dir="$ADG_PROC_ROOT/$adg_scan_pid"
+    [ -d "$adg_scan_dir" ] || continue
+    adg_scan_numeric_found=1
+
+    # /proc/PID/stat has a parenthesized comm field that may contain spaces
+    # or ')'. Parse from the final ") " delimiter and validate fixed fields.
+    adg_scan_summary=$(awk -v expected_pid="$adg_scan_pid" '
+      NR != 1 { invalid = 1; next }
+      NR == 1 {
+        prefix = expected_pid " ("
+        if (index($0, prefix) != 1) {
+          invalid = 1
+          next
+        }
+        tail = substr($0, length(prefix) + 1)
+        close_pos = 0
+        for (i = length(tail); i >= 1; i--) {
+          if (substr(tail, i, 2) == ") ") {
+            close_pos = i
+            break
+          }
+        }
+        if (!close_pos) {
+          invalid = 1
+          next
+        }
+        comm = substr(tail, 1, close_pos - 1)
+        rest = substr(tail, close_pos + 2)
+        count = split(rest, field, /[[:space:]]+/)
+        if (count < 20 ||
+            field[1] !~ /^[RSDZTtXxKWPI]$/ ||
+            field[20] !~ /^[0-9]+$/) {
+          invalid = 1
+          next
+        }
+        if (comm != "AdGuardHome" || field[1] ~ /^[ZXx]$/)
+          print "OTHER"
+        else
+          print field[1], field[20]
+      }
+      END {
+        if (invalid || NR != 1)
+          exit 1
+      }
+    ' "$adg_scan_dir/stat" 2>/dev/null) || {
+      [ -d "$adg_scan_dir" ] || continue
+      return 2
+    }
+    case "$adg_scan_summary" in
+      OTHER) continue ;;
+      '') return 2 ;;
+    esac
+
+    set -- $adg_scan_summary
+    adg_scan_start="$2"
+    if adg_candidate_start=$(adg_process_identity "$adg_scan_pid" "$adg_scan_start"); then
+      [ "$adg_candidate_start" = "$adg_scan_start" ] || return 2
+      if [ -n "$adg_process_pids" ]; then
+        adg_process_pids="$adg_process_pids $adg_scan_pid"
+        adg_process_ids="$adg_process_ids $adg_scan_pid:$adg_candidate_start"
+      else
+        adg_process_pids="$adg_scan_pid"
+        adg_process_ids="$adg_scan_pid:$adg_candidate_start"
+      fi
+    else
+      adg_candidate_status=$?
+      case "$adg_candidate_status" in
+        1) ;; # exited, PID reused, or not the configured daemon
+        *) return 2 ;; # unreadable/invalid identity metadata is UNKNOWN
+      esac
+    fi
+  done <<EOF_ADGUARD_PIDS
+$adg_scan_entries
+EOF_ADGUARD_PIDS
+
+  [ "$adg_scan_numeric_found" -eq 1 ] || return 2
+  [ -n "$adg_process_pids" ] && return 0
+  return 1
+}
+
+# Return 0 for RUNNING, 1 only for confirmed ABSENT, and 2 for UNKNOWN.
+# pidof output is validated but never treated as a complete process inventory.
+adg_process_state() {
+  adg_process_pid_candidates=
   if adg_pidof_output=$(pidof AdGuardHome 2>/dev/null); then
     adg_pidof_status=0
   else
@@ -748,31 +867,30 @@ adg_process_state() {
         esac
         [ "${#adg_candidate_pid}" -le 10 ] || return 2
         [ "$adg_candidate_pid" -gt 1 ] 2>/dev/null || return 2
-        if adg_candidate_start=$(adg_process_identity "$adg_candidate_pid"); then
-          if [ -n "$adg_process_pids" ]; then
-            adg_process_pids="$adg_process_pids $adg_candidate_pid"
-            adg_process_ids="$adg_process_ids $adg_candidate_pid:$adg_candidate_start"
-          else
-            adg_process_pids="$adg_candidate_pid"
-            adg_process_ids="$adg_candidate_pid:$adg_candidate_start"
-          fi
-        else
-          adg_candidate_status=$?
-          case "$adg_candidate_status" in
-            1) ;; # vanished or not the configured AdGuardHome process
-            *) return 2 ;; # procfs could not prove process identity
-          esac
-        fi
+        adg_process_pid_candidates="$adg_process_pid_candidates $adg_candidate_pid"
       done
-      [ -n "$adg_process_pids" ] && return 0
-      [ -f "$ADG_PROC_ROOT/1/stat" ] &&
-        [ -r "$ADG_PROC_ROOT/1/stat" ] && return 1
-      return 2
       ;;
     1)
       [ -z "$adg_pidof_output" ] || return 2
-      [ -f "$ADG_PROC_ROOT/1/stat" ] &&
-        [ -r "$ADG_PROC_ROOT/1/stat" ] && return 1
+      ;;
+    *) return 2 ;;
+  esac
+
+  if adg_process_scan_once "$adg_process_pid_candidates"; then
+    return 0
+  else
+    adg_scan_status=$?
+  fi
+  case "$adg_scan_status" in
+    1)
+      # A second complete scan closes the race where a daemon appears after
+      # the first directory snapshot. Only two clean ABSENT scans prove stop.
+      if adg_process_scan_once "$adg_process_pid_candidates"; then
+        return 0
+      else
+        adg_scan_status=$?
+      fi
+      [ "$adg_scan_status" -eq 1 ] && return 1
       return 2
       ;;
     *) return 2 ;;

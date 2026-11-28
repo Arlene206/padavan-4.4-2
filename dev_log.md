@@ -1,3 +1,14 @@
+## 2026-11-28 — Require complete procfs inventory for AdGuardHome lifecycle state
+
+- Base main SHA: c2358f4e8a721284fac4f0f9d07fc0070408b0c0; result: THIS COMMIT. Changed AdGuardHome launcher, shell regression, source-contract checker, SESSION_HANDOFF.md and dev_log.md.
+- Confirmed lifecycle flaw: adg_process_state() trusted pidof as exhaustive and used a readable /proc/1/stat file as proof of ABSENT. If BusyBox pidof omits a live AdGuardHome PID, start can launch a duplicate and stop can remove resolver/firewall state while the existing daemon remains active.
+- Added complete numeric procfs enumeration. Every visible numeric PID must have a valid single-line stat whose embedded PID matches its directory; task state and start_time are validated. Only comm=AdGuardHome candidates proceed to exact executable/config/workdir argv and start_time identity checks.
+- pidof is now a validated hint/candidate cross-check, not an authoritative inventory. Failed/partial directory listing, missing/malformed numeric stat, unreadable matching executable/argv, or PID replacement between stat and identity inspection is UNKNOWN. ABSENT requires two complete scans.
+- Added shell regressions for a live daemon omitted by pidof, a numeric proc directory with missing stat and partial ls output. Tests assert duplicate-start refusal and PID-scoped TERM of the procfs-discovered process.
+- Parent c2358f4 AI handoff #46198089703 completed SUCCESS after the literal one atomic main commit wording was restored. Parent 6479f03 Process inventory #46197993339 and Process lifecycle #46197993453 completed SUCCESS; parent XY-C1 #46197993295 remained in progress at last observation. This source slice's exact-SHA tests are pending; no local or physical-router validation is claimed.
+
+---
+
 ## 2026-11-28 — Restore exact atomic-commit wording required by AI handoff gate
 
 - Base main SHA: 6479f037ec126cb7b1c70cc2bdfc25c8352ec4d0. No source change; repaired SESSION_HANDOFF.md wording and recorded the gate failure here.
