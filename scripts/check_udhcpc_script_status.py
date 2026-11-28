@@ -350,7 +350,7 @@ cleanup_retry = ack.index(
 cleanup_continue = ack.index("continue;", cleanup_retry)
 cleanup_state = ack.index("state = INIT_SELECTING;", cleanup_continue)
 failed_script_end = ack.index(
-    "/* The callback can consume the whole lease.", script_call
+    "The callback can consume the whole lease.", script_call
 )
 failed_script_block = ack[script_call:failed_script_end]
 expiry_gate = failed_script_block.index("udhcpc_active_lease_expired(")
