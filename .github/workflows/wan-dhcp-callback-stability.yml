@@ -1238,9 +1238,20 @@ jobs:
               "values[4].value = context->dns;",
           ):
               assert field in ipup_publish
-          assert "dhcp_lease_nvram_publish(" in ipup_publish
+          ipup_get_checked = body(ppp_source, "ppp_wan_ipup_get_nvram_value_checked(")
+          assert "const char **value" in ipup_get_checked
+          assert "api_result = ppp_wan_ipup_get_nvram_value(" in ipup_get_checked
+          assert "if (api_result == 0)" in ipup_get_checked
+          assert '*value = "";' in ipup_get_checked
+          assert "if (api_result != 1 || !stored_value)" in ipup_get_checked
+          assert "dhcp_lease_nvram_publish_if_current(" in ipup_publish
+          assert "dhcp_lease_nvram_publish(" not in ipup_publish
+          assert "ppp_wan_ipup_get_nvram_value_checked" in ipup_publish
           assert "values[i].previous_value = previous_text[i];" in ipup_publish
-          assert "dhcp_lease_nvram_restore(" in ipup_publish
+          assert "dhcp_lease_nvram_restore_if_current(" in ipup_publish
+          assert "dhcp_lease_nvram_restore(" not in ipup_publish
+          assert "ppp_wan_ipup_get_nvram_value_checked" in ipup_publish
+          assert "recovery_attempted" in ipup_publish
           assert "nvram_transaction_begin(&transaction)" in ipup_publish
           assert "nvram_transaction_set(context->transaction, wan_param" in ipup_writer
           assert "if (api_result < 0)" in ipup_writer

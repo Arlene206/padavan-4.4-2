@@ -1485,6 +1485,35 @@ ppp_wan_ipup_get_nvram_value(void *opaque, const char *param_name,
 	return nvram_transaction_get(context->transaction, wan_param, value);
 }
 
+/* Normalize NVRAM's tri-state getter for the guarded lease tuple helpers. */
+static int
+ppp_wan_ipup_get_nvram_value_checked(void *opaque, const char *param_name,
+			             const char **value)
+{
+	char *stored_value = NULL;
+	int api_result, saved_errno;
+
+	if (!value) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*value = NULL;
+	errno = 0;
+	api_result = ppp_wan_ipup_get_nvram_value(
+		opaque, param_name, &stored_value);
+	saved_errno = errno;
+	if (api_result < 0)
+		return saved_errno ? saved_errno : EIO;
+	if (api_result == 0) {
+		*value = "";
+		return 0;
+	}
+	if (api_result != 1 || !stored_value)
+		return EIO;
+	*value = stored_value;
+	return 0;
+}
+
 
 static int
 ppp_wan_ipup_publish_address(void *opaque, const char *ipaddr,
@@ -1501,7 +1530,7 @@ ppp_wan_ipup_publish_address(void *opaque, const char *ipaddr,
 	unsigned int i;
 	int status, end_status, rollback_status = 0;
 	int publish_attempted = 0;
-	int recovery_status, recovery_detail = 0;
+	int recovery_status, recovery_detail = 0, recovery_attempted = 0;
 
 	if (!context || !context->ifname || !context->ifname[0] ||
 	    !context->remote_ip || !context->dns)
@@ -1529,11 +1558,11 @@ ppp_wan_ipup_publish_address(void *opaque, const char *ipaddr,
 			break;
 	}
 	if (status == 0) {
-		/* Keep the lock from the coherent old-tuple read through publish. */
-		publish_attempted = 1;
-		status = dhcp_lease_nvram_publish(
-			values, 5, ppp_wan_ipup_set_nvram_value_status,
-			context, &rollback_status);
+		/* Keep the lock from the coherent old-tuple read through compare/publish. */
+		status = dhcp_lease_nvram_publish_if_current(
+			values, 5, ppp_wan_ipup_get_nvram_value_checked,
+			ppp_wan_ipup_set_nvram_value_status, context,
+			&publish_attempted, &rollback_status);
 	}
 	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0) {
@@ -1555,9 +1584,15 @@ ppp_wan_ipup_publish_address(void *opaque, const char *ipaddr,
 		recovery_status = errno ? errno : EIO;
 	} else {
 		context->transaction = &transaction;
-		recovery_status = dhcp_lease_nvram_restore(
-			values, 5, ppp_wan_ipup_set_nvram_value_status,
-			context, &recovery_detail);
+		/*
+		 * A later PPP/DHCP callback may have published a newer lease after
+		 * the first transaction ended. Never roll that tuple back to this
+		 * callback's stale snapshot.
+		 */
+		recovery_status = dhcp_lease_nvram_restore_if_current(
+			values, 5, ppp_wan_ipup_get_nvram_value_checked,
+			ppp_wan_ipup_set_nvram_value_status, context,
+			&recovery_attempted, &recovery_detail);
 		errno = 0;
 		if (nvram_transaction_end(&transaction) != 0) {
 			end_status = errno ? errno : EIO;
@@ -1570,8 +1605,9 @@ ppp_wan_ipup_publish_address(void *opaque, const char *ipaddr,
 	}
 	if (recovery_status != 0)
 		logmessage(LOGNAME,
-			   "failed to restore previous PPP WAN NVRAM snapshot on unit %d after ip-up publication failure (publish=%d restore=%d detail=%d)",
-			   context->unit, status, recovery_status, recovery_detail);
+			   "failed to restore previous PPP WAN NVRAM snapshot on unit %d after ip-up publication failure (publish=%d restore=%d attempted=%d detail=%d)",
+			   context->unit, status, recovery_status, recovery_attempted,
+			   recovery_detail);
 	return status;
 }
 
