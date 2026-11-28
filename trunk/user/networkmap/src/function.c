@@ -6,12 +6,14 @@
 #include <errno.h>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <netinet/in.h>
 
 #include <netutils.h>
 #include <ibox.h>
 
 #include "networkmap.h"
 #include "networkmap_packet_string_policy.h"
+#include "networkmap_peer_policy.h"
 
 extern unsigned int scan_now;
 
@@ -21,7 +23,8 @@ static int
 asus_dd_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 {
 	char buffer[512];
-	struct sockaddr_in own_saddr, dst_saddr;
+	struct sockaddr_in own_saddr, dst_saddr, peer_addr;
+	socklen_t peer_addr_len;
 	struct timeval timeout;
 	int sock_dd, recvlen, retry, dd_result, flag_one;
 	IBOX_COMM_PKT_HDR_EX dd_hdr;
@@ -72,8 +75,13 @@ asus_dd_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 		}
 		
 		bzero(buffer, sizeof(buffer));
-		recvlen = recv(sock_dd, buffer, sizeof(buffer), 0);
-		if (recvlen >= (int)(sizeof(IBOX_COMM_PKT_RES)+sizeof(PKT_GET_INFO))) {
+		memset(&peer_addr, 0, sizeof(peer_addr));
+		peer_addr_len = (socklen_t)sizeof(peer_addr);
+		recvlen = recvfrom(sock_dd, buffer, sizeof(buffer), 0,
+				   (struct sockaddr *)&peer_addr, &peer_addr_len);
+		if (recvlen >= (int)(sizeof(IBOX_COMM_PKT_RES)+sizeof(PKT_GET_INFO)) &&
+		    networkmap_discovery_peer_matches(
+			    &peer_addr, peer_addr_len, &dst_saddr)) {
 			IBOX_COMM_PKT_RES_EX *dd_res = (IBOX_COMM_PKT_RES_EX *)buffer;
 			
 			if (dd_res->ServiceID == NET_SERVICE_ID_IBOX_INFO &&
@@ -238,8 +246,10 @@ nbns_query(struct in_addr *src_ip, struct in_addr *dst_ip, NET_CLIENT *pnet_clie
 		if (recvlen > 74)
 		{
 			NBNS_RESPONSE *nbns_rsp = (NBNS_RESPONSE *)recvbuf;
-			if (((nbns_rsp->flags[0]>>4) == 8) && (nbns_rsp->number_of_names > 0) &&
-			     (other_addr2.sin_addr.s_addr == dst_saddr.sin_addr.s_addr))
+			if (networkmap_discovery_peer_matches(
+				    &other_addr2, other_addr_len2, &dst_saddr) &&
+			    ((nbns_rsp->flags[0]>>4) == 8) &&
+			    (nbns_rsp->number_of_names > 0))
 			{
 				nbns_result = 1;
 				

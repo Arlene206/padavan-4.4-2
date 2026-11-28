@@ -64,6 +64,8 @@ output_test = read("trunk/user/networkmap/src/tests/networkmap_output_file_polic
 ibox_header = read("trunk/user/shared/src/include/ibox.h")
 test = read("trunk/user/networkmap/src/tests/networkmap_signal_policy.c")
 shared = read("trunk/user/networkmap/src/function.c")
+peer_policy = read("trunk/user/networkmap/src/networkmap_peer_policy.h")
+peer_test = read("trunk/user/networkmap/src/tests/networkmap_peer_policy.c")
 src_makefile = read("trunk/user/networkmap/src/Makefile")
 package_makefile = read("trunk/user/networkmap/Makefile")
 user_makefile = read("trunk/user/Makefile")
@@ -355,6 +357,8 @@ paths = (
     "trunk/user/networkmap/src/tests/networkmap_packet_string_policy.c",
     "trunk/user/networkmap/src/networkmap_output_file_policy.h",
     "trunk/user/networkmap/src/tests/networkmap_output_file_policy.c",
+    "trunk/user/networkmap/src/networkmap_peer_policy.h",
+    "trunk/user/networkmap/src/tests/networkmap_peer_policy.c",
     "trunk/user/shared/src/include/ibox.h",
     "trunk/user/networkmap/src/networkmap.h",
     "trunk/user/networkmap/src/Makefile",
@@ -411,3 +415,34 @@ for token in ("test_symlink_target_is_never_opened_or_truncated",
               "test_failed_rename_removes_staging_file",
               "networkmap static-IP snapshot symlink and atomic-publication policy: PASS"):
     assert token in output_test, token
+
+
+# UDP discovery data must be attributed to the exact endpoint queried. Checking
+# only a response payload (or only its source IP) permits another local peer
+# to spoof ASUS device identity / NBNS names.
+peer_match = function_body(peer_policy, "networkmap_discovery_peer_matches(")
+assert "peer_length != (socklen_t)sizeof(*peer)" in peer_match
+assert "peer->sin_family == AF_INET" in peer_match
+assert "expected->sin_family == AF_INET" in peer_match
+assert "peer->sin_addr.s_addr == expected->sin_addr.s_addr" in peer_match
+assert "peer->sin_port == expected->sin_port" in peer_match
+
+asus_discovery = re.sub(r"\s+", "", function_body(shared, "asus_dd_query("))
+assert "recvfrom(sock_dd,buffer,sizeof(buffer),0,(structsockaddr*)&peer_addr,&peer_addr_len)" in asus_discovery
+assert "networkmap_discovery_peer_matches(&peer_addr,peer_addr_len,&dst_saddr)" in asus_discovery
+assert "recv(sock_dd," not in asus_discovery
+assert asus_discovery.index("networkmap_discovery_peer_matches(") < asus_discovery.index("dd_res->ServiceID")
+
+nbns_discovery = re.sub(r"\s+", "", function_body(shared, "nbns_query("))
+assert "recvfrom(sock_nbns,recvbuf,sizeof(recvbuf),0,(structsockaddr*)&other_addr2,&other_addr_len2)" in nbns_discovery
+assert "networkmap_discovery_peer_matches(&other_addr2,other_addr_len2,&dst_saddr)" in nbns_discovery
+assert nbns_discovery.index("networkmap_discovery_peer_matches(") < nbns_discovery.index("nbns_rsp->flags[0]")
+
+for expected in (
+    "networkmap_discovery_peer_matches(",
+    "peer.sin_addr.s_addr = htonl(INADDR_LOOPBACK)",
+    "peer.sin_port = htons(10000)",
+    "peer.sin_family = AF_UNSPEC",
+    "networkmap UDP discovery peer address/port binding: PASS",
+):
+    assert expected in peer_test, expected

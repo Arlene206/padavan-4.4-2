@@ -1,41 +1,41 @@
 # Session Handoff
 
-## 2026-11-28 — Networkmap /tmp snapshot symlink hardening
+## 2026-11-28 — Bind network discovery replies to the queried endpoint
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Parent source SHA: `3b07b2f56e4b648b6f81468e129b16b94c262813`. This atomic snapshot-output fix becomes the new main head; fetch the resulting SHA before subsequent writes.
-- Preceding RAETH RX ownership commit `3b07b2f56e4b648b6f81468e129b16b94c262813`: exact-SHA Switch CLI #46199616459 PASS and AI handoff #46199616450 PASS. XY-C1 #46199616518 remained IN_PROGRESS at ccache before Build/TRX/artifact; NVRAM audit #46199616489 remained IN_PROGRESS.
-- RAETH correction preserves the old ring buffer on skb allocation failure, cleans only the staged replacement and pairs DMA unmaps with original map size across PDMA, four RSS and HW-LRO paths. No local kernel build/hardware L4.
-- Full same-SHA L3 remains only `9a89a0dd330593e611fe0a6086195bfd04d608bc` (Build + TRX + artifact `15283731502`). Do not transfer L3 to later SHAs.
+- Parent source SHA: `ca99caf48c5594545c8ad4889fccfa57756fb8a1`. This atomic commit binds ASUS IBOX and NBNS UDP responses to the exact queried peer; fetch the resulting main head before later writes.
+- Preceding Networkmap snapshot-symlink correction `00cb9c3239b3ace33c68226cbc5080e442833845`: all five C/ASan/UBSan test steps passed; its Python gate failed only because new files were omitted from the PR path filter. The follow-up `ca99caf48c5594545c8ad4889fccfa57756fb8a1` added both PR paths; exact-SHA Networkmap #46200412079 and AI handoff #46200412040 both PASS.
+- The prior RAETH RX ownership fix `3b07b2f56e4b648b6f81468e129b16b94c262813` had exact-SHA Switch CLI #46199616459 and AI #46199616450 PASS. XY-C1 #46200306991 was still building at ccache before Build/TRX/artifact; NVRAM audit #46200306935 was still performing the raw ioctl/API audit at last observation.
+- The only fully proven same-SHA L3 checkpoint remains `9a89a0dd330593e611fe0a6086195bfd04d608bc` (Build + TRX + artifact `15283731502`). Do not transfer L3 to later SHAs.
 
 ## Current repository state
 
-- Networkmap previously opened root-generated `/tmp/static_ip.inf` and `/tmp/static_ip.num` with `fopen("w")`; a malicious final symlink could redirect privileged writes if the path was absent or replaced.
-- New `networkmap_output_file_policy.h` stages through same-directory `mkstemp`, sets mode 0644 for web-reader compatibility, checks flush/close and atomically renames. It never opens the final path; rename replaces a symlink, and failure removes staging while preserving the old target.
-- Reset/update use the safe publisher; count updates only after a successful table publication. Host C regression covers symlink-target preservation, mode, abort preservation, failed rename cleanup and path bounds.
-- Exact-SHA Networkmap run #46200306980 on `00cb9c3239b3ace33c68226cbc5080e442833845`: all five compiled/executed C regression steps passed, including the new symlink test. The Python source contract then failed because the workflow push filter included the new paths but its pull-request filter did not; this follow-up adds both missing PR paths. The same-SHA AI handoff #46200306973 passed. Exact-SHA XY-C1 #46200306991 and NVRAM audit #46200306935 were still in progress at last check.
-- `scripts/check_networkmap_signals.py` validates integration; `networkmap-signal-stability.yml` builds/runs the GNU89 ASan/UBSan regression and filters both new paths.
-- Root `dev_log.md` now has 77 newest-first entries, below the 120-entry rotation threshold. The Networkmap row in `REFACTOR_ROADMAP.md` was refreshed.
+- ASUS discovery in `trunk/user/networkmap/src/function.c` previously called `recv()` on a wildcard-bound UDP socket and trusted any response with an IBOX-shaped header, allowing another LAN host to spoof the queried ASUS device identity.
+- NBNS already used `recvfrom()`, but checked only the source IP and omitted source service-port validation.
+- Both protocols now capture the peer address and use `networkmap_discovery_peer_matches()` to require a complete IPv4 sockaddr, exact queried IPv4 address and exact destination service port before inspecting response fields or applying device metadata.
+- `networkmap_peer_policy.h` and its GNU89 host test cover accepted peers, foreign addresses, wrong ports/families, malformed sockaddr lengths and NULL inputs. `scripts/check_networkmap_signals.py` verifies both production receive paths and new test inventory; `networkmap-signal-stability.yml` compiles/runs the new ASan/UBSan test and includes both paths in push and pull-request filters.
+- The immediately preceding symlink-safe output work is verified on exact SHA `ca99caf48c5594545c8ad4889fccfa57756fb8a1`: Networkmap #46200412079 PASS and AI handoff #46200412040 PASS. The new source SHA requires its own reruns.
+- Root `dev_log.md` has 79 newest-first dated entries, below the 120-entry rotation threshold. The Networkmap roadmap row is updated.
 
 ## Active task
 
-- Validate this exact SHA through Networkmap signal/stability, AI handoff, Process lifecycle/inventory and XY-C1 Firmware Validation. Inspect only exact `head_sha` matches.
-- Diagnose any test/source-contract FAIL from logs without weakening symlink or atomic-publication guarantees.
-- If XY-C1 is pending, continue independent work; do not claim L3 until Build, TRX and artifact upload pass on the same SHA.
-- Afterwards choose a distinct stability/security defect outside recent RAETH RX/QDMA, LAN DHCP, SmartDNS, AdGuardHome and process-identity work.
+- Validate this exact commit through Networkmap signal/stability, AI handoff, Process lifecycle/inventory and XY-C1 Firmware Validation; inspect only runs whose `head_sha` exactly matches the new commit.
+- If the peer test or source contract fails, inspect the job log and correct the implementation/assertion without weakening address-and-port binding.
+- If XY-C1 is pending, continue an independent source task; do not claim L3 until Build, TRX verification and artifact upload all pass on this same SHA.
+- Afterwards choose a distinct stability/security defect outside the recently completed Networkmap peer/output paths, RAETH RX/QDMA, LAN DHCP, SmartDNS, AdGuardHome and process-identity slices.
 
 ## Verification boundary
 
-- L1: production source, helper, host regression and workflow integration are committed here; exact-SHA tests must be fetched.
-- L2: preceding RAETH Switch CLI #46199616459 and AI #46199616450 passed on 3b07; its XY-C1 and NVRAM workflows remained in progress at ccache/audit last observed.
+- L1: production code, peer policy/test, source contract and workflow integration are committed here; exact-SHA results must be fetched.
+- L2: the preceding ca99 SHA passed Networkmap and AI handoff; 00cb9's C tests passed but its source filter contract failed and was corrected on ca99.
 - L3: only `9a89a0dd330593e611fe0a6086195bfd04d608bc` has full same-SHA Build + TRX + artifact PASS.
-- L4: no physical-router test, web UI read verification, target /tmp symlink race or concurrent publication test is claimed.
+- L4: no physical LAN spoofing test, target firmware runtime test or router-side capture is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact-SHA Actions for the PR-filter correction; confirm Networkmap source contract and AI handoff PASS on the new SHA.
-2. Inspect XY-C1 #46200306991 and NVRAM audit #46200306935 outcomes for the parent snapshot commit; do not transfer statuses across SHAs.
-3. Continue the next distinct source stability/security issue, then update this handoff with exact SHA and observed outcomes.
+1. Fetch live `main` and exact-SHA Actions for this peer-binding commit; inspect Networkmap, AI, Process and XY-C1 conclusions.
+2. Diagnose any actual FAIL from the relevant job logs; PENDING firmware does not block independent work.
+3. Continue the next distinct security/stability defect, then refresh this handoff with exact SHA and verified statuses.
 
 ## Mandatory handoff checkpoint
 

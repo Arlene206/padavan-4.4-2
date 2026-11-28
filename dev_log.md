@@ -1,3 +1,11 @@
+## 2026-11-28 — Bind LAN discovery replies to the queried endpoint
+
+- ASUS discovery used `recv()` on a wildcard-bound UDP socket, so any host able to send an IBOX-shaped payload to the scanner's client port could be reported as the queried ASUS device. NBNS checked only source IP and accepted replies from an arbitrary source port.
+- ASUS and NBNS now capture the UDP peer with `recvfrom()` and require a complete IPv4 sockaddr whose source address and service port exactly match the queried endpoint before parsing the response or changing device metadata.
+- Added a GNU89/ASan/UBSan policy regression for matching peers, wrong addresses, wrong ports, wrong families, malformed sockaddr lengths and NULL input. The Networkmap workflow/source contract now covers both discovery protocols and both push/PR path filters. Exact-SHA Actions pending; no physical LAN spoofing test claimed.
+
+---
+
 ## 2026-11-28 — Correct Networkmap workflow pull-request path filters
 
 - Exact-SHA Networkmap run #46200306980 on `00cb9c3239b3ace33c68226cbc5080e442833845` completed all five C compile/run steps successfully, including the new ASan/UBSan symlink/atomic-publication regression. The final Python source contract failed specifically because the new output-policy header and test were present in the push filter but absent from the pull-request filter.
