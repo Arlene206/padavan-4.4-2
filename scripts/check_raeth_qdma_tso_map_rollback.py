@@ -29,7 +29,7 @@ assert "first_ctx_idx = ctx_idx" in tso
 assert "if (unlikely(dma_mapping_error (&ei_local->qdma_pdev->dev, cpu_ptr->txd_info1.SDP))) { pr_err" in tso
 assert "goto err_dma_map" in tso
 assert "mapped_page_txd_num++" in tso
-publish_at = tso.index("QDMA_CTX_PTR")
+publish_at = tso.index("sys_reg_write(QTX_CTX_PTR")
 assert tso.index("goto err_dma_map") < publish_at < tso.index("err_dma_map:")
 rollback = tso.split("err_dma_map:", 1)[1]
 assert "raeth_qdma_tx_rollback_allocated_count( linear_txd_num, mapped_page_txd_num)" in rollback
