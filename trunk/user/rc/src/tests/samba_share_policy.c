@@ -1,9 +1,73 @@
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 #include "../samba_share_policy.h"
+
+static int
+samba_share_test_stream_has_section(const void *data, size_t length,
+                                    const char *header)
+{
+	FILE *stream;
+	int result;
+
+	stream = tmpfile();
+	if (!stream)
+		return -1;
+	if (length && fwrite(data, 1, length, stream) != length) {
+		fclose(stream);
+		return -1;
+	}
+	if (fflush(stream) != 0 || fseek(stream, 0L, SEEK_SET) != 0) {
+		fclose(stream);
+		return -1;
+	}
+
+	result = samba_share_config_stream_has_section(stream, header);
+	if (fclose(stream) != 0)
+		return -1;
+	return result;
+}
+
+
+static int
+test_physical_line_scanner_rejects_fragments_and_nul(void)
+{
+	static const char normal[] = "[global]\n[Media]\r\n";
+	static const char final_line[] = "[media]";
+	static const unsigned char embedded_nul[] = {
+		'[','m','e','d','i','a',']','\0','x','\n'
+	};
+	char overlong[4095 + 8];
+	char overlong_then_valid[4095 + 1 + 8];
+
+	assert(samba_share_test_stream_has_section(
+		normal, sizeof(normal) - 1, "[media]") == 1);
+	assert(samba_share_test_stream_has_section(
+		final_line, sizeof(final_line) - 1, "[media]") == 1);
+
+	/* A continuation chunk containing a fake section is not a physical line. */
+	memset(overlong, 'x', 4095);
+	memcpy(overlong + 4095, "[media]\n", 8);
+	assert(samba_share_test_stream_has_section(
+		overlong, sizeof(overlong), "[media]") == 0);
+
+	/* A subsequent valid physical line must still be considered. */
+	memset(overlong_then_valid, 'x', 4095);
+	overlong_then_valid[4095] = '\n';
+	memcpy(overlong_then_valid + 4096, "[media]\n", 8);
+	assert(samba_share_test_stream_has_section(
+		overlong_then_valid, sizeof(overlong_then_valid), "[media]") == 1);
+
+	/* Never accept a C-string prefix when the physical line contains NUL. */
+	assert(samba_share_test_stream_has_section(
+		embedded_nul, sizeof(embedded_nul), "[media]") == 0);
+	return 0;
+}
+
 
 int main(void)
 {
+	assert(test_physical_line_scanner_rejects_fragments_and_nul() == 0);
 	/* Public/guest SMB sessions must never inherit the management UID 0. */
 	assert(strcmp(SAMBA_GUEST_ACCOUNT, "nobody") == 0);
 	assert(strcmp(SAMBA_GUEST_ACCOUNT, "admin") != 0);

@@ -1,3 +1,11 @@
+## 2026-11-28 — Exercise Samba complete-line scanning with adversarial config records
+
+- Extracted the physical-line scanner used by `check_existed_share()` into `samba_share_config_stream_has_section()`; production and host tests now execute the same bounded scanner.
+- Added GNU89 regression cases for an overlong line whose continuation contains a fake section header, scanning the next valid line after an overlong record, embedded NUL rejection, CRLF matching and a final newline-free header. The existing Samba workflow compiles/runs this policy test and now guards the shared scanner implementation.
+- Parent main SHA: `13fe29e451cab7847a923e7dc65deb28bff0a326`; result: THIS COMMIT. Local C execution NOT RUN (GitHub API-only environment); exact-head Samba/AI/XY-C1 Actions required. L3/L4 NOT VERIFIED.
+
+---
+
 ## 2026-11-28 — Harden BusyBox DHCP raw packet and server option parsing
 
 - `udhcpc` raw IPv4/IPv6 readers previously checked peer-controlled total lengths too late: tiny IP/UDP lengths could underflow the signed receive count before `memcpy`. Added overflow-safe, exact IPv4/IPv6 and UDP length validation before subtraction/copy; zeroed raw packet and destination buffers. GNU89 ASan/UBSan tests cover the old underflow pairs, truncation, inconsistent lengths and trailing frame padding. Source commits: `4b84d069f4edb3285480f11d6e168ae6e379010d` and `fb1f82f116d4f10f563d155a9616a61c132183be`; exact udhcpc #46155870736 and DHCPv6 Reply #46155870708 PASS on `fb1f82f`.

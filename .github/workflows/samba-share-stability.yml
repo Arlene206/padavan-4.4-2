@@ -258,20 +258,22 @@ jobs:
           assert "continue;" not in folder_check
 
           check = function_body(stor, "check_existed_share(")
-          assert "samba_share_section_header_matches(buf, target)" in check
-          assert "strncmp(buf, target" not in check
+          assert "samba_share_config_stream_has_section(tp, target)" in check
           assert 'fopen(config_path, "r")' in check
-          assert "ferror(tp)" in check
           assert "fclose(tp)" in check
 
-          # Scan physical lines, not fgets() fragments; ignore overlong lines
-          # and reject embedded NUL instead of treating it as an early terminator.
-          check_compact = "".join(check.split())
-          assert "while((ch=fgetc(tp))!=EOF)" in check_compact
-          assert "line_too_long" in check
-          assert "memchr(buf,'\\0',line_length)==NULL" in check_compact
-          assert "fgets(buf,sizeof(buf),tp)" not in check_compact
-          assert "if(ch=='\\n')" in check_compact
+          # The dynamic host test exercises this exact production scanner.
+          scanner = function_body(
+              share_policy,
+              "samba_share_config_stream_has_section(FILE *stream, const char *header)"
+          )
+          scanner_compact = "".join(scanner.split())
+          assert "while((ch=fgetc(stream))!=EOF)" in scanner_compact
+          assert "line_too_long" in scanner
+          assert "memchr(line,'\\0',line_length)==NULL" in scanner_compact
+          assert "if(ch=='\\n')" in scanner_compact
+          assert "ferror(stream)" in scanner
+          assert "test_physical_line_scanner_rejects_fragments_and_nul" in share_policy_test
           assert "line[i]=='\\r'&&(line[i+1]=='\\0'||line[i+1]=='\\n')" in "".join(share_policy.split())
 
           wins_reader = function_body(services, "samba_ex_read_boolean_status(const char *name, int missing_value, int *enabled)")

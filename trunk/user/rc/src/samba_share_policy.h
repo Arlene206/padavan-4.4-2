@@ -2,6 +2,7 @@
 #define PADAVAN_SAMBA_SHARE_POLICY_H
 
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 #include <router_account_policy.h>
 #include "samba_config_value_policy.h"
@@ -111,6 +112,61 @@ samba_share_section_header_matches(const char *line, const char *header)
 	/* A carriage return is only a line ending when no data follows it. */
 	return line[i] == '\r' &&
 	       (line[i + 1] == '\0' || line[i + 1] == '\n');
+}
+
+
+/*
+ * Scan complete physical lines from a Samba configuration stream. A line
+ * which exceeds the bounded buffer is discarded in full; continuation
+ * chunks must never be mistaken for independent section headers. Embedded
+ * NUL bytes are rejected rather than matching a C-string prefix.
+ *
+ * Return 1 when the section exists, 0 when absent, and -1 on read/argument
+ * errors.
+ */
+static int
+samba_share_config_stream_has_section(FILE *stream, const char *header)
+{
+	char line[4096];
+	int ch, line_too_long = 0, found = 0;
+	size_t line_length = 0;
+
+	if (!stream || !header || !header[0])
+		return -1;
+
+	while ((ch = fgetc(stream)) != EOF) {
+		if (ch == '\n') {
+			if (!line_too_long) {
+				line[line_length] = '\0';
+				if (memchr(line, '\0', line_length) == NULL &&
+				    samba_share_section_header_matches(line, header)) {
+					found = 1;
+					break;
+				}
+			}
+			line_length = 0;
+			line_too_long = 0;
+			continue;
+		}
+
+		if (line_too_long)
+			continue;
+		if (line_length >= sizeof(line) - 1) {
+			line_too_long = 1;
+			continue;
+		}
+		line[line_length++] = (char)ch;
+	}
+
+	/* A final newline-free line is complete at EOF and may be a header. */
+	if (!found && !line_too_long && line_length > 0 && !ferror(stream)) {
+		line[line_length] = '\0';
+		if (memchr(line, '\0', line_length) == NULL &&
+		    samba_share_section_header_matches(line, header))
+			found = 1;
+	}
+
+	return ferror(stream) ? -1 : found;
 }
 
 
