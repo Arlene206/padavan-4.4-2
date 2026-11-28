@@ -1,3 +1,11 @@
+## 2026-11-28 — Align WMS GSM septet workflow contract and handoff validator
+
+- On parent `8718963033aaf0d188ba64699203dd999be9e84d`, exact USB run #46163111045 passed the WMS GNU89 ASan/UBSan classification test but failed its Python source contract: a negative substring assertion also matched the valid `(*cursor >= 0x25U && *cursor <= 0x3fU)` predicate. Removed that redundant assertion and obsolete references to the superseded ASCII-only helper; retained the positive current-policy checks.
+- Exact AI handoff run #46163111012 failed because a previous handoff edit dropped the mandatory `one atomic main commit` cross-session rule. Restored the full execution mandate.
+- Local execution NOT RUN; this checker/handoff repair requires fresh exact-head USB and AI Actions. XY-C1 Build/TRX/artifact status remains separately pending.
+
+---
+
 ## 2026-11-28 — Repair malformed WMS GSM-alphabet policy comment
 
 - Exact-head USB modem run #46162928879 for `c43c21e66d8b36cb8f736ae8dba06de0ae25290e` failed while compiling the WMS address-policy test. The explanatory comment contained a broken quoted escape, prematurely ending the header comment and leaving text after the include guard.

@@ -6,13 +6,19 @@
 
 ## Active task
 
-- Repair a malformed explanatory comment in `trunk/user/uqmi/uqmi-wms-number-policy.h`. It caused a compile-time unterminated-comment error in the WMS number policy host test. This change removes the malformed escape spelling only; validation logic is unchanged.
-- Next engineering task after this fix: finish QMI generated-response parser static-buffer hardening. Core QMI allocator and eleven callback-guard blobs were prepared against an earlier parent; reuse only after confirming their exact source paths are unchanged.
+- The malformed WMS GSM identity-policy comment was repaired in `8718963`; its exact-head WMS C regression now compiles and passes.
+- The USB workflow's next Python contract failure was traced to an invalid negative substring assertion that also matched the intended positive GSM 03.38 range comparison, plus two assertions for the removed `uqmi_wms_address_is_7bit_ascii()` API. This commit removes those obsolete checks and retains the positive current-API assertions.
+- Next engineering task: finish QMI generated-response parser static-buffer hardening. Reinspect current allocator/generator/callback paths before reuse; the prior preparation was against an earlier parent.
 
 ## Exact-head Actions checkpoint
 
-- Parent `c43c21e66d8b36cb8f736ae8dba06de0ae25290e`: USB modem #46162928879 FAIL at WMS decimal/alphanumeric address classification compile; job log reported a comment parse error and stray text after the policy header guard. AI handoff #46162928884 PASS; Process inventory #46162928878 PASS; XY-C1 #46162929059 IN_PROGRESS; NVRAM #46162928852 IN_PROGRESS.
-- This comment-only repair requires fresh exact-head USB modem validation.
+- Parent `8718963033aaf0d188ba64699203dd999be9e84d`:
+  - USB modem WDM/NDIS identity #46163111045: completed / failure. The WMS GSM C regression itself compiled and passed; the second Python source contract failed at an overbroad negative substring assertion for the valid GSM range predicate. This commit removes that assertion and stale calls to the replaced ASCII-only helper.
+  - AI handoff validator #46163111012: completed / failure because the previous handoff omitted the required `one atomic main commit` rule; the full cross-session mandate is restored here.
+  - NVRAM audit #46163111119: completed / success.
+  - XY-C1 Firmware Validation #46163111041: in_progress at last check; inspect Build, TRX and artifact upload.
+  - Process inventory state at last query: AI handoff documentation contract #46163111012: completed/failure; XY-C1 Firmware Validation #46163111041: in_progress/pending; Process lifecycle inventory - 8718963033aaf0d188ba64699203dd999be9e84d #46163111161: completed/success; USB modem WDM/NDIS physical identity stability #46163111045: completed/failure; NVRAM transaction boundary audit #46163111119: completed/success.
+- Exact-head USB and AI documentation runs must rerun on this follow-up; XY-C1 still needs production-source L3 checks.
 
 ## Verification boundary
 
@@ -33,4 +39,8 @@ The checkpoint is mandatory; a document edit is conditional. Inspect live main, 
 
 # Cross-session execution mandate
 
-PASS continues; FAIL requires causal repair; PENDING permits independent work. Never claim unrun tests or firmware/hardware results.
+Before context exhaustion, finish the current bounded source slice, commit atomically, inspect Actions for that exact SHA, and leave the next GPT an accurate first action.
+
+- one atomic main commit per logical task; create every blob, one complete Git tree, one commit, then update main with `force:false` and the expected parent SHA.
+- PASS continues to the next issue; FAIL requires causal diagnosis and repair; PENDING permits independent work without waiting.
+- Never claim tests, firmware artifacts or physical router/modem checks that were not actually run.
