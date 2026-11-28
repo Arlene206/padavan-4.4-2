@@ -329,7 +329,7 @@ assert "fflush(output)" in minidlna_config_header
 assert "config_file_sync_fd(fileno(output))" in minidlna_config_header
 assert "config_file_sync_parent(path)" in minidlna_config_header
 assert "rename(temporary_path, path)" in minidlna_config_header
-assert "unlink(temporary_path)" in minidlna_config_header
+assert "config_file_unlink_staged(temporary_path)" in minidlna_config_header
 assert "minidlna_config_publish(directory_target, &values)" in minidlna_config_test
 assert "old-incomplete-config" in minidlna_config_test
 assert "0600" in minidlna_config_test
