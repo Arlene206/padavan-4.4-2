@@ -3042,21 +3042,45 @@ lan_dhcp_nvram_transaction_set(void *opaque, const char *name,
 }
 
 static int
+lan_dhcp_nvram_transaction_get_value(void *opaque, const char *name,
+                                     const char **value)
+{
+	struct nvram_transaction *transaction =
+		(struct nvram_transaction *)opaque;
+	char *stored_value = NULL;
+	int api_result, saved_errno;
+
+	if (!transaction || !name || !name[0] || !value)
+		return EINVAL;
+	*value = NULL;
+	errno = 0;
+	api_result = nvram_transaction_get(transaction, name, &stored_value);
+	saved_errno = errno;
+	if (api_result < 0)
+		return saved_errno > 0 ? saved_errno : EIO;
+	if (api_result == 0) {
+		*value = "";
+		return 0;
+	}
+	if (api_result != 1 || !stored_value)
+		return EIO;
+	*value = stored_value;
+	return 0;
+}
+
+
+static int
 lan_dhcp_nvram_restore_values(
 	const struct dhcp_lease_nvram_value *values, size_t count,
 	int *rollback_status)
 {
 	struct nvram_transaction transaction;
-	int status, end_status;
+	int status, end_status, restore_attempted = 0, restore_detail = 0;
 
 	if (rollback_status)
 		*rollback_status = 0;
-	if (!values || count == 0 || count > 7) {
-		if (rollback_status)
-			*rollback_status = EINVAL;
+	if (!values || count == 0 || count > 7)
 		return EINVAL;
-	}
-
 	errno = 0;
 	if (nvram_transaction_begin(&transaction) != 0) {
 		status = errno ? errno : EIO;
@@ -3064,17 +3088,22 @@ lan_dhcp_nvram_restore_values(
 			*rollback_status = status;
 		return status;
 	}
-
-	status = dhcp_lease_nvram_restore(values, count,
-					  lan_dhcp_nvram_transaction_set,
-					  &transaction, rollback_status);
+	status = dhcp_lease_nvram_restore_if_current(
+		values, count, lan_dhcp_nvram_transaction_get_value,
+		lan_dhcp_nvram_transaction_set, &transaction,
+		&restore_attempted, &restore_detail);
+	if (status != 0 && restore_detail == 0)
+		restore_detail = status;
+	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0) {
 		end_status = errno ? errno : EIO;
 		if (status == 0)
 			status = end_status;
-		if (rollback_status && *rollback_status == 0)
-			*rollback_status = end_status;
+		if (restore_detail == 0)
+			restore_detail = end_status;
 	}
+	if (rollback_status)
+		*rollback_status = restore_detail;
 	return status;
 }
 
@@ -3084,38 +3113,38 @@ lan_dhcp_nvram_state_publish(const struct dhcp_lease_nvram_value *values,
 {
 	struct nvram_transaction transaction;
 	int status, end_status, recovery_status, recovery_detail = 0;
+	int publish_attempted = 0, publish_rollback_status = 0;
 
 	if (rollback_status)
 		*rollback_status = 0;
+	if (!values || count == 0 || count > 7)
+		return EINVAL;
 	errno = 0;
 	if (nvram_transaction_begin(&transaction) != 0)
 		return errno ? errno : EIO;
-	status = dhcp_lease_nvram_publish(values, count,
-					  lan_dhcp_nvram_transaction_set,
-					  &transaction, rollback_status);
+	status = dhcp_lease_nvram_publish_if_current(
+		values, count, lan_dhcp_nvram_transaction_get_value,
+		lan_dhcp_nvram_transaction_set, &transaction,
+		&publish_attempted, &publish_rollback_status);
+	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0) {
 		end_status = errno ? errno : EIO;
 		if (status == 0)
 			status = end_status;
-		else if (rollback_status && *rollback_status == 0)
-			*rollback_status = end_status;
+		if (publish_attempted && publish_rollback_status == 0)
+			publish_rollback_status = end_status;
 	}
-
-	/*
-	 * The in-lock rollback above is the fast path. Re-apply every old tuple
-	 * under a fresh lock after any error: a failed ioctl/close can report
-	 * failure after the tuple was actually changed, and a failed rollback
-	 * must not prevent later keys from being restored.
-	 */
-	if (status != 0) {
+	if (publish_attempted && publish_rollback_status != 0) {
+		/* Retry only failed compensation under a guarded fresh transaction. */
 		recovery_status = lan_dhcp_nvram_restore_values(
 			values, count, &recovery_detail);
 		if (rollback_status)
 			*rollback_status = recovery_status != 0 ?
 				(recovery_detail != 0 ? recovery_detail :
 				 recovery_status) : 0;
+	} else if (rollback_status) {
+		*rollback_status = publish_rollback_status;
 	}
-
 	return status;
 }
 

@@ -269,22 +269,40 @@ nvram_setter = c_function_body(
 )
 assert "nvram_transaction_set(transaction, name, value, 1)" in nvram_setter
 assert "return errno ? errno : EIO;" in nvram_setter
+nvram_getter = c_function_body(
+    lan, "lan_dhcp_nvram_transaction_get_value("
+)
+assert "nvram_transaction_get(transaction, name, &stored_value)" in nvram_getter
+assert "if (api_result < 0)" in nvram_getter
+assert "if (api_result == 0)" in nvram_getter
+assert '*value = "";' in nvram_getter
+assert "if (api_result != 1 || !stored_value)" in nvram_getter
+
 nvram_restore = c_function_body(lan, "lan_dhcp_nvram_restore_values(")
 assert "nvram_transaction_begin(&transaction)" in nvram_restore
-assert "dhcp_lease_nvram_restore(values, count," in nvram_restore
+assert "dhcp_lease_nvram_restore_if_current(" in nvram_restore
+assert "lan_dhcp_nvram_transaction_get_value" in nvram_restore
+assert "lan_dhcp_nvram_transaction_set" in nvram_restore
 assert "nvram_transaction_end(&transaction)" in nvram_restore
-assert "dhcp_lease_nvram_restore(" in policy
-assert "for (i = count; i > 0; --i)" in policy
-assert "values[i - 1].previous_value" in policy
-assert "dhcp_lease_nvram_restore(values, 3" in test
-assert "fake.fail_restore_after_write = 1;" in test
+assert "dhcp_lease_nvram_restore_if_current(" in policy
+assert "strcmp(current_value, values[i].value)" in policy
+assert "strcmp(current_value, values[i].previous_value)" in policy
+assert "return EAGAIN;" in policy
+assert "test_dhcp_lease_nvram_restore_if_current_protects_newer_writer" in test
+assert "test_dhcp_lease_nvram_publish_rejects_stale_snapshot" in test
+
 nvram_publish = c_function_body(
     lan, "lan_dhcp_nvram_state_publish("
 )
 assert "nvram_transaction_begin(&transaction)" in nvram_publish
-assert "dhcp_lease_nvram_publish(values, count," in nvram_publish
+assert "dhcp_lease_nvram_publish_if_current(" in nvram_publish
+assert "lan_dhcp_nvram_transaction_get_value" in nvram_publish
+assert "lan_dhcp_nvram_transaction_set" in nvram_publish
+assert "&publish_attempted" in nvram_publish
 assert "nvram_transaction_end(&transaction)" in nvram_publish
+assert "if (publish_attempted && publish_rollback_status != 0)" in nvram_publish
 assert "lan_dhcp_nvram_restore_values(" in nvram_publish
+assert "dhcp_lease_nvram_publish(values, count," not in nvram_publish
 assert "struct dhcp_lease_nvram_value" in policy
 assert "for (i = 0; i < count; ++i)" in policy
 assert "for (j = count; j > 0; --j)" in policy
