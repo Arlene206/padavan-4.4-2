@@ -19,8 +19,8 @@
   - HTTPD authentication/security #46166255377: completed / success.
   - Process lifecycle inventory #46166255445: completed / success.
   - AI handoff documentation #46166255470: completed / failure; checker reported that the current handoff did not require an end-of-session accuracy checkpoint.
-  - NVRAM transaction audit #46166255407: in_progress at last check.
-  - XY-C1 firmware validation #46166255402: in_progress at last check; inspect the Build/TRX/artifact steps and do not assume they ran.
+  - NVRAM transaction audit #46166255407: completed / success.
+  - XY-C1 firmware validation #46166255402: completed / success as a host-only workflow, but Build XY-C1, TRX verification and artifact upload were skipped by the production-input detector. This is NOT L3 firmware validation; the generator executable-mode repair still lacks a Build/TRX/artifact run.
 - The current handoff-only repair requires a fresh exact-head AI check. Earlier parent/push status is not evidence for this SHA.
 
 ## Verification boundary
@@ -44,6 +44,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 Before context exhaustion, finish the current bounded source slice, commit atomically, inspect Actions for that exact SHA and leave the next GPT an accurate first action.
 
-- One atomic main commit per logical task: create all blobs, one complete Git tree and one commit, then update `main` with `force:false` and the expected parent SHA. Preserve existing executable file modes.
+- one atomic main commit per logical task: create all blobs, one complete Git tree and one commit, then update `main` with `force:false` and the expected parent SHA. Preserve existing executable file modes.
 - PASS continues to the next issue; FAIL requires causal diagnosis and repair; PENDING permits independent work without waiting.
 - Do not fabricate tests, commits, build results, firmware artifacts or physical-device checks. L4 must remain explicit when no hardware was tested.

@@ -1,3 +1,12 @@
+## 2026-11-28 — Match the case-sensitive atomic handoff rule
+
+- Exact AI handoff run #46166377809 on `fcc4a0a` failed with: `handoff is missing cross-session execution rule: one atomic main commit`. The handoff contained “One atomic…” with an uppercase O; the validator checks the required literal case-sensitively.
+- Changed the rule's initial capitalization to the exact required token. Also recorded that NVRAM audit #46166255407 passed and XY-C1 workflow #46166255402 completed host-only with Build/TRX/artifact steps skipped; no L3 firmware validation is claimed.
+- Exact-head AI validation is required after this correction.
+- Parent main SHA: `fcc4a0ab5fcec835a30b8fa5e0bd86df0af16c66`; result: THIS COMMIT.
+
+---
+
 ## 2026-11-28 — Restore mandatory end-of-session handoff contract
 
 - Exact AI handoff run #46166255470 on `146f5c8` failed because the current handoff had replaced the validator-required `Mandatory handoff checkpoint` and `Cross-session execution mandate` sections with a short “Execution contract”.
