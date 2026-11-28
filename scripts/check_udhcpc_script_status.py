@@ -412,7 +412,8 @@ assert (final_continue < lease_script_plan < lease_expiry_gate <
 assert "already_waited_sec = script_elapsed;" not in ack
 lease_plan_call = "udhcpc_lease_script_plan(lease_seconds,renewal_seconds,script_elapsed," in "".join(ack.split())
 assert lease_plan_call
-assert "renewal_seconds - script_elapsed" in policy
+assert "renew_at = renewal_seconds" in policy
+assert "renew_at - script_elapsed" in policy
 assert "script_elapsed >= lease_seconds" in policy
 assert "*already_waited_sec = 0;" in policy
 assert "test_successful_event_script_consumes_only_the_elapsed_lease_time" in test
