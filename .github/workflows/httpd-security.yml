@@ -3907,7 +3907,7 @@ jobs:
                       break
           assert handoff_end is not None
           handoff = source[handoff_start:handoff_end]
-          assert handoff.index("unlink(input_path)") < handoff.index("child = fork();")
+          assert handoff.index("config_file_unlink_staged(input_path)") < handoff.index("child = fork();")
           assert "if (input_fd != STDIN_FILENO)" in handoff
           assert "read_password_line" in passdb_patch
           assert "strcmp(password, confirmation) != 0" in passdb_patch

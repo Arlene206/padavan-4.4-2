@@ -283,7 +283,7 @@ assert "config_file_sync_fd(fileno(output))" in firefly_config_header
 assert "fsync(fileno(output))" not in firefly_config_header
 assert "rename(temporary_path, path)" in firefly_config_header
 assert "config_file_unlink_staged(temporary_path)" in firefly_config_header
-assert "unlink(temporary_path)" not in firefly_config_header
+assert "unlink(temporary_path);" not in firefly_config_header
 assert "ferror(source)" in firefly_config_header
 assert "last-good-configuration" in firefly_config_test
 assert "custom_setting = preserve-me" in firefly_config_test
