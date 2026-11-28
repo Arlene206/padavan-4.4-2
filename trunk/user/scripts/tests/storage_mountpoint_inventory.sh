@@ -19,9 +19,10 @@ mkdir "$media_root"
 mount_path="$media_root/usb-label"
 saved_umask=$(umask)
 umask 000
+test_umask=$(umask)
 automount_prepare_mountpoint "$media_root" "$mount_path"
 [ "$(stat -c %a "$mount_path")" = "700" ]
-[ "$(umask)" = "000" ]
+[ "$(umask)" = "$test_umask" ]
 
 # Upgrade a stale world-writable placeholder left by an older release or a
 # failed best-effort rmdir after unmount.
