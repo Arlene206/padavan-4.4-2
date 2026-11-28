@@ -907,19 +907,21 @@ jobs:
           net_unplug_start = net.index("if(!get_hotplug_action(action)){")
           net_unplug_end = net.index("goto out_unlock;", net_unplug_start)
           net_unplug = net[net_unplug_start:net_unplug_end]
-          assert "get_usb_modem_wan_status(0, &is_modem_wan)" in net_unplug
-          assert "modem_identity_status != 0" in net_unplug
-          assert "modem_wan_unplug_notification_required(modem_identity_status, is_modem_wan)" in " ".join(net_unplug.split())
-          assert net_unplug.index("get_usb_modem_wan_status(") < net_unplug.index("modem_wan_unplug_notification_required(") < net_unplug.index('notify_usb_hotplug_event("on_unplug_usb_modem"')
+          assert "modem_wan_unplug_notification_required_for_node(device_name)" in net_unplug
+          assert net_unplug.index("modem_wan_unplug_notification_required_for_node(device_name)") < net_unplug.index("modem_node_file_remove(MODEM_NODE_DIR, device_name)")
+          assert "notify_modem_unplug" in net_unplug
+          assert "get_usb_modem_wan_status(0, &is_modem_wan)" not in net_unplug
+          assert 'notify_usb_hotplug_event("on_unplug_usb_modem", device_name)' in net_unplug
 
           tty = body(hotplug, "int mdev_tty_main(")
           tty_unplug_start = tty.index("if(!get_hotplug_action(action)){")
           tty_unplug_end = tty.index("goto out_unlock;", tty_unplug_start)
           tty_unplug = tty[tty_unplug_start:tty_unplug_end]
-          assert "get_usb_modem_wan_status(0, &is_modem_wan)" in tty_unplug
-          assert "modem_identity_status != 0" in tty_unplug
-          assert "modem_wan_unplug_notification_required(modem_identity_status, is_modem_wan)" in " ".join(tty_unplug.split())
-          assert tty_unplug.index("get_usb_modem_wan_status(") < tty_unplug.index("modem_wan_unplug_notification_required(") < tty_unplug.index('notify_usb_hotplug_event("on_unplug_usb_modem"')
+          assert "modem_wan_unplug_notification_required_for_node(device_name)" in tty_unplug
+          assert tty_unplug.index("modem_wan_unplug_notification_required_for_node(device_name)") < tty_unplug.index("modem_node_file_remove(MODEM_NODE_DIR, device_name)")
+          assert "notify_modem_unplug" in tty_unplug
+          assert "get_usb_modem_wan_status(0, &is_modem_wan)" not in tty_unplug
+          assert 'notify_usb_hotplug_event("on_unplug_usb_modem", device_name)' in tty_unplug
 
           modem_start = body(services_usb, "try_start_usb_modem_to_wan(void)")
           modem_identity_read = modem_start.index("get_usb_modem_wan_status(")
