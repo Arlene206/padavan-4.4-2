@@ -1,3 +1,14 @@
+## 2026-11-28 — Harden USB storage hotplug and automount boundaries
+
+- SD/MMC removal now queues the global eject worker only for canonical whole-disk names; MMC boot0/boot1/RPMB/GPP and partition nodes are excluded. SD partition-base derivation is validated before tuning/mount, rejecting malformed identities such as `sda1x2` → `sda1x`.
+- Replaced permissive mdev action handling with exact `add`/`remove` parsing across all six USB and two storage handlers. Unknown/case-variant/empty actions fail closed before side effects; WDM rejects before QMI client identity unlink. Added GNU89/Werror/ASan/UBSan parser regression and source-order contracts.
+- Automount placeholders are limited to one direct child below trusted `/media`, reject symlinks/non-directories/nested paths and are forced to mode 0700 under umask 077. FAT/NTFS/ext checker output now uses private mktemp files and safely publishes final result names without following attacker-created /tmp symlinks. PID 1 mounts /media tmpfs with mode 0755 and enforces the mode before `mdev -s`, preventing unprivileged mountpoint precreation.
+- Atomic source commits: `d527dd2`, `9a699d8`, `b8d38e5`, `41070ad`, `40f2a7f`, `c36d560`, `f9ea52b`, `817b3aa`, `beecbd8`, `9d25d83`, `3693c17`; a concurrent checker correction `1f4e567` was retained. XY-C1 trigger correction `e373a44` adds the strict action policy header to the firmware path filter.
+- Exact Actions: storage hotplug `#46192825342`, Process lifecycle `#46192825367`, WebDAV `#46192825349`, HTTPD `#46192825322`, and Process inventory `#46192825353` PASS on production source SHA `3693c17b6b0826ee80a155cac20e1bc180eed17e`. On current main `e373a443bdbf2d283cd8622f2af7fe5829d4f859`, AI handoff `#46192972684` and Process `#46192972690` PASS; XY-C1 `#46192972688` was IN_PROGRESS with Build still running and TRX/artifact pending at checkpoint.
+- No physical-router or modem hardware L4 test was performed. The current exact-head firmware build must not be reported successful until Build, TRX and artifact upload all pass.
+
+---
+
 ## 2026-11-28 — Shell process identity hardening across userland
 
 - Fixed a lossy argv parsing flaw shared by shell lifecycle helpers: `/proc/PID/cmdline` separates arguments with NUL, but converting NUL to LF and then matching lines is ambiguous if one argv element itself contains LF. That could let a decoy process spoof an exact script path or role/config argument and be signalled or counted as the managed daemon.
