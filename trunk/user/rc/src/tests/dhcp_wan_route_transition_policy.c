@@ -72,6 +72,7 @@ struct dhcp_retry_marker_fixture {
 	int values[DHCP_WAN_RETRY_MARKER_COUNT];
 	unsigned int writes[DHCP_WAN_RETRY_MARKER_COUNT];
 	int fail_marker;
+	int fail_all;
 };
 
 static int
@@ -83,7 +84,7 @@ dhcp_retry_marker_fixture_write(void *opaque, unsigned int marker, int value)
 	if (!fixture || marker >= DHCP_WAN_RETRY_MARKER_COUNT)
 		return EINVAL;
 	++fixture->writes[marker];
-	if ((int)marker == fixture->fail_marker)
+	if (fixture->fail_all || (int)marker == fixture->fail_marker)
 		return EIO;
 	fixture->values[marker] = value;
 	return 0;
@@ -98,7 +99,7 @@ test_retry_marker_write_failure_keeps_followup_retry_latched(void)
 	for (failed_marker = 0; failed_marker < DHCP_WAN_RETRY_MARKER_COUNT;
 	     ++failed_marker) {
 		struct dhcp_retry_marker_fixture fixture = {
-			{ 0, 0, 0 }, { 0, 0, 0 }, (int)failed_marker
+			{ 0, 0, 0 }, { 0, 0, 0 }, (int)failed_marker, 0
 		};
 
 		assert(dhcp_wan_bound_retry_markers_publish(
@@ -118,7 +119,7 @@ test_retry_marker_write_failure_keeps_followup_retry_latched(void)
 
 	{
 		struct dhcp_retry_marker_fixture fixture = {
-			{ 0, 0, 0 }, { 0, 0, 0 }, -1
+			{ 0, 0, 0 }, { 0, 0, 0 }, -1, 0
 		};
 
 		assert(dhcp_wan_bound_retry_markers_publish(
@@ -138,6 +139,71 @@ test_retry_marker_write_failure_keeps_followup_retry_latched(void)
 	assert(dhcp_wan_bound_retry_markers_publish(0, 0, 0, NULL, NULL) == EINVAL);
 }
 
+
+static void
+test_retry_intent_is_latched_before_any_network_mutation(void)
+{
+	struct dhcp_retry_marker_fixture fixture;
+	int retry_required, marker, mutation_count, status;
+
+	/* A successful preflight marks all three independent failure dimensions. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.fail_marker = -1;
+	status = dhcp_wan_bound_retry_markers_prepare(
+		dhcp_retry_marker_fixture_write, &fixture);
+	assert(status == 0);
+	for (marker = 0; marker < DHCP_WAN_RETRY_MARKER_COUNT; ++marker) {
+		assert(fixture.values[marker] == 1);
+		assert(fixture.writes[marker] == 1U);
+	}
+	retry_required = 0;
+	assert(dhcp_wan_bound_retry_decide(
+		0, 0, 0, fixture.values[DHCP_WAN_RETRY_MARKER_LEASE],
+		fixture.values[DHCP_WAN_RETRY_MARKER_ROUTE],
+		fixture.values[DHCP_WAN_RETRY_MARKER_MTU],
+		&retry_required) == 0);
+	assert(retry_required == 1);
+
+	/* A persistent single-key fault still leaves other retry dimensions latched. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.fail_marker = DHCP_WAN_RETRY_MARKER_ROUTE;
+	status = dhcp_wan_bound_retry_markers_prepare(
+		dhcp_retry_marker_fixture_write, &fixture);
+	assert(status == EIO);
+	assert(fixture.values[DHCP_WAN_RETRY_MARKER_LEASE] == 1);
+	assert(fixture.values[DHCP_WAN_RETRY_MARKER_ROUTE] == 0);
+	assert(fixture.values[DHCP_WAN_RETRY_MARKER_MTU] == 1);
+	for (marker = 0; marker < DHCP_WAN_RETRY_MARKER_COUNT; ++marker)
+		assert(fixture.writes[marker] == 2U);
+	retry_required = 0;
+	assert(dhcp_wan_bound_retry_decide(
+		0, 0, 0, fixture.values[DHCP_WAN_RETRY_MARKER_LEASE],
+		fixture.values[DHCP_WAN_RETRY_MARKER_ROUTE],
+		fixture.values[DHCP_WAN_RETRY_MARKER_MTU],
+		&retry_required) == 0);
+	assert(retry_required == 1);
+
+	/*
+	 * If every write fails, no retry marker can be trusted. The callback must
+	 * return before its first address/route mutation instead of continuing.
+	 */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.fail_marker = -1;
+	fixture.fail_all = 1;
+	mutation_count = 0;
+	status = dhcp_wan_bound_retry_markers_prepare(
+		dhcp_retry_marker_fixture_write, &fixture);
+	if (status == 0)
+		++mutation_count;
+	assert(status == EIO);
+	assert(mutation_count == 0);
+	for (marker = 0; marker < DHCP_WAN_RETRY_MARKER_COUNT; ++marker) {
+		assert(fixture.values[marker] == 0);
+		assert(fixture.writes[marker] == 2U);
+	}
+	assert(dhcp_wan_bound_retry_markers_prepare(NULL, NULL) == EINVAL);
+}
+
 int
 main(void)
 {
@@ -146,5 +212,6 @@ main(void)
 	test_retry_decision_fails_closed_on_each_status_read_error();
 	test_retry_decision_requires_a_complete_checked_tuple();
 	test_retry_marker_write_failure_keeps_followup_retry_latched();
+	test_retry_intent_is_latched_before_any_network_mutation();
 	return 0;
 }

@@ -21,6 +21,7 @@ on:
       - ".github/workflows/wan-dhcp-callback-stability.yml"
       - "scripts/check_wan_dhcp_dltime_publication.py"
       - "scripts/check_wan_dhcp_mtu_withdrawal.py"
+      - "scripts/check_wan_dhcp_retry_intent.py"
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/wan_mtu_setup_policy.h"
       - "trunk/user/rc/src/net_wan6.c"
@@ -337,6 +338,8 @@ jobs:
             trunk/user/rc/src/tests/lan_dhcp_callback_policy.c \
             -o /tmp/lan-dhcp-callback-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/lan-dhcp-callback-policy
+      - name: Verify WAN DHCP retry intent is latched before network mutations
+        run: python3 scripts/check_wan_dhcp_retry_intent.py
       - name: Verify WAN callback applies interface before publishing lease state
         run: |
           python3 - <<'PY'

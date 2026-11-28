@@ -207,4 +207,16 @@ dhcp_wan_bound_retry_markers_publish(
 	return first_status;
 }
 
+/*
+ * Before changing an accepted lease, mark every retry dimension pending.
+ * If any marker cannot be published, the caller must abort before network
+ * mutations; otherwise a later unchanged RENEW could skip incomplete work.
+ */
+static inline int
+dhcp_wan_bound_retry_markers_prepare(
+	dhcp_wan_retry_marker_writer writer, void *context)
+{
+	return dhcp_wan_bound_retry_markers_publish(1, 1, 1, writer, context);
+}
+
 #endif /* DHCP_WAN_ROUTE_TRANSITION_POLICY_H */

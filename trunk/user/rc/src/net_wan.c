@@ -8291,6 +8291,19 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	}
 	lan_ip = lan_ipaddr_snapshot;
 	lan_nm = lan_netmask_snapshot;
+
+	/* Latch the retry intent before touching the candidate address or routes.
+	 * If NVRAM cannot retain this guard, leave the current lease untouched. */
+	publish_status = dhcp_wan_bound_retry_markers_prepare(
+		wan_dhcp_retry_marker_write, prefix);
+	if (publish_status != 0) {
+		errno = publish_status;
+		logmessage(log_prefix,
+			   "cannot latch DHCP retry state before applying lease on %s (status=%d); preserving current network state",
+			   wan_ifname, publish_status);
+		return publish_status;
+	}
+
 	interface_context.ifname = wan_ifname;
 
 	if (is_same_subnet2(wan_ip, lan_ip, wan_nm, lan_nm)) {
@@ -8764,6 +8777,19 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	}
 	lan_ip = lan_ipaddr_snapshot;
 	lan_nm = lan_netmask_snapshot;
+
+	/* As with WAN, never mutate IPTV state until a future-RENEW retry is
+	 * durably represented in the complete marker tuple. */
+	publish_status = dhcp_wan_bound_retry_markers_prepare(
+		wan_dhcp_retry_marker_write, "manv_");
+	if (publish_status != 0) {
+		errno = publish_status;
+		logmessage(log_prefix,
+			   "cannot latch IPTV DHCP retry state before applying lease on %s (status=%d); preserving current network state",
+			   man_ifname, publish_status);
+		return publish_status;
+	}
+
 	i_err = 0;
 	if (is_same_subnet2(ip, lan_ip, nm, lan_nm)) {
 		if (!is_renew_mode) {
