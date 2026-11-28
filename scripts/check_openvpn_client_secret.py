@@ -174,7 +174,15 @@ assert "CONFIG_FILE_SYNC_FSYNC(fd)" in sync_helper
 assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES" in test
 assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 2U" in test
 assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U" in test
-assert "unlink(staged_path)" in helper and "errno = saved_errno" in helper
+unlink_cleanup = function_body(helper, "openvpn_client_secret_unlink_staged(")
+assert "OPENVPN_CLIENT_SECRET_MAX_UNLINK_EINTR_RETRIES 8U" in helper
+assert "interruptions >= OPENVPN_CLIENT_SECRET_MAX_UNLINK_EINTR_RETRIES" in unlink_cleanup
+assert "errno == ENOENT" in unlink_cleanup
+assert "openvpn_client_secret_unlink_staged(staged_path)" in helper
+assert "saved_errno = errno ? errno : EIO" in helper
+assert "openvpn_secret_test_unlink" in test
+assert "openvpn_secret_unlink_calls == 2U" in test
+assert "errno = saved_errno" in helper
 assert "O_TRUNC" not in helper
 
 for signature, label in (

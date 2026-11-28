@@ -7,9 +7,23 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-/* Inject bounded fsync interruptions without linker wrapping. */
+/* Inject bounded fsync and staged-unlink interruptions without linker wrapping. */
 static unsigned int openvpn_secret_fsync_calls;
 static unsigned int openvpn_secret_fsync_eintr_remaining;
+static unsigned int openvpn_secret_unlink_calls;
+static unsigned int openvpn_secret_unlink_eintr_remaining;
+
+static int
+openvpn_secret_test_unlink(const char *path)
+{
+	openvpn_secret_unlink_calls++;
+	if (openvpn_secret_unlink_eintr_remaining != 0) {
+		openvpn_secret_unlink_eintr_remaining--;
+		errno = EINTR;
+		return -1;
+	}
+	return unlink(path);
+}
 
 static int
 openvpn_secret_test_fsync(int fd)
@@ -24,6 +38,7 @@ openvpn_secret_test_fsync(int fd)
 }
 
 #define CONFIG_FILE_SYNC_FSYNC(fd) openvpn_secret_test_fsync(fd)
+#define OPENVPN_CLIENT_SECRET_UNLINK(path) openvpn_secret_test_unlink(path)
 #include "openvpn_client_secret_file.h"
 
 static void
@@ -106,10 +121,14 @@ main(void)
 	openvpn_secret_fsync_calls = 0;
 	openvpn_secret_fsync_eintr_remaining =
 		CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U;
+	openvpn_secret_unlink_calls = 0;
+	openvpn_secret_unlink_eintr_remaining = 1;
 	errno = 0;
 	assert(openvpn_client_secret_publish(
 		secret, "must-not-publish", "not-published") == -1);
 	assert(errno == EINTR);
+	assert(openvpn_secret_unlink_calls == 2U);
+	openvpn_secret_unlink_eintr_remaining = 0;
 	assert(openvpn_secret_fsync_calls ==
 	       CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U);
 	openvpn_secret_fsync_eintr_remaining = 0;

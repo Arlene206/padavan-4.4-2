@@ -16,6 +16,26 @@
 #define PATH_MAX 4096
 #endif
 
+#ifndef OPENVPN_CLIENT_SECRET_UNLINK
+#define OPENVPN_CLIENT_SECRET_UNLINK(path) unlink(path)
+#endif
+#define OPENVPN_CLIENT_SECRET_MAX_UNLINK_EINTR_RETRIES 8U
+
+static inline int
+openvpn_client_secret_unlink_staged(const char *path)
+{
+	unsigned int interruptions = 0;
+
+	for (;;) {
+		if (OPENVPN_CLIENT_SECRET_UNLINK(path) == 0 || errno == ENOENT)
+			return 0;
+		if (errno != EINTR ||
+		    interruptions >= OPENVPN_CLIENT_SECRET_MAX_UNLINK_EINTR_RETRIES)
+			return -1;
+		interruptions++;
+	}
+}
+
 /* Publish credentials only after a private, same-directory staging file is
  * complete. mkstemp creates mode 0600 regardless of the caller's umask. */
 static inline int
@@ -94,7 +114,8 @@ failed:
 		(void)fclose(fp);
 	else if (fd >= 0)
 		(void)close(fd);
-	(void)unlink(staged_path);
+	if (openvpn_client_secret_unlink_staged(staged_path) != 0)
+		saved_errno = errno ? errno : EIO;
 	errno = saved_errno;
 	return -1;
 }
