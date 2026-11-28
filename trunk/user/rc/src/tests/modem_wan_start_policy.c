@@ -956,6 +956,22 @@ test_unplug_notification_is_conservative_on_unknown_identity(void)
 	assert(modem_wan_unplug_notification_required(ENOSPC, 1));
 }
 
+
+static void
+test_unplug_notification_prefers_exact_device_identity(void)
+{
+	/* A selected different modem must not trigger a WAN restart. */
+	assert(!modem_wan_device_unplug_notification_required(0, 0, 0, 0, 1));
+	/* The exact selected device still needs deferred WAN cleanup. */
+	assert(modem_wan_device_unplug_notification_required(0, 0, 1, 0, 0));
+	/* A failed per-device identity read remains conservative. */
+	assert(modem_wan_device_unplug_notification_required(0, EIO, 0, 0, 0));
+	/* Missing/corrupt node metadata falls back to the historical global rule. */
+	assert(!modem_wan_device_unplug_notification_required(ENOENT, 0, 0, 0, 0));
+	assert(modem_wan_device_unplug_notification_required(ENOENT, 0, 0, 0, 1));
+	assert(modem_wan_device_unplug_notification_required(EPERM, 0, 0, EIO, 0));
+}
+
 static void
 test_modem_auto_start_requires_known_non_modem_identity(void)
 {
@@ -1032,6 +1048,7 @@ main(void)
 	test_static_ipoe_upnp_reload_failure_reaches_start_status();
 	test_hotplug_notification_queue_failure_reaches_handler_result();
 	test_unplug_notification_is_conservative_on_unknown_identity();
+	test_unplug_notification_prefers_exact_device_identity();
 	test_modem_auto_start_requires_known_non_modem_identity();
 	test_modem_restart_requires_known_identity();
 	test_modem_hotplug_retry_mask_preserves_failed_and_coalesced_events();

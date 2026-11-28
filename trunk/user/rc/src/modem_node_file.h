@@ -2,6 +2,7 @@
 #define PADAVAN_MODEM_NODE_FILE_H
 
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -129,6 +130,178 @@ fail:
 		close(fd);
 	unlink(staging);
 	return -1;
+}
+
+
+#ifndef O_NOFOLLOW
+#error "USB modem node metadata reads require O_NOFOLLOW support"
+#endif
+#ifndef O_CLOEXEC
+#define O_CLOEXEC 0
+#endif
+
+static int
+modem_node_file_parse_devnum(char *contents, size_t length, int *devnum)
+{
+	char port_id[64];
+	char *line, *newline, *value, *cursor, *end;
+	size_t offset = 0, port_length;
+	long parsed_devnum;
+	int have_pref = 0, have_devnum = 0, have_port_id = 0;
+
+	if (!contents || !devnum)
+		return EINVAL;
+	*devnum = 0;
+	if (length == 0 || length >= 128 ||
+	    memchr(contents, '\0', length) != NULL ||
+	    contents[length - 1] != '\n')
+		return EINVAL;
+	contents[length] = '\0';
+	while (offset < length) {
+		line = contents + offset;
+		newline = memchr(line, '\n', length - offset);
+		if (!newline)
+			return EINVAL;
+		*newline = '\0';
+		if (!line[0])
+			return EINVAL;
+		if (strncmp(line, "pref=", 5) == 0) {
+			if (have_pref || (strcmp(line + 5, "0") != 0 &&
+					  strcmp(line + 5, "1") != 0))
+				return EINVAL;
+			have_pref = 1;
+		} else if (strncmp(line, "devnum=", 7) == 0) {
+			if (have_devnum)
+				return EINVAL;
+			value = line + 7;
+			if (!value[0])
+				return EINVAL;
+			for (cursor = value; *cursor; ++cursor)
+				if (*cursor < '0' || *cursor > '9')
+					return EINVAL;
+			errno = 0;
+			parsed_devnum = strtol(value, &end, 10);
+			if (errno == ERANGE || *end != '\0' ||
+			    parsed_devnum < 1 || parsed_devnum > 127)
+				return EINVAL;
+			*devnum = (int)parsed_devnum;
+			have_devnum = 1;
+		} else if (strncmp(line, "portid=", 7) == 0) {
+			if (have_port_id)
+				return EINVAL;
+			value = line + 7;
+			port_length = strlen(value);
+			if (port_length == 0 || port_length >= sizeof(port_id))
+				return EINVAL;
+			for (cursor = value; *cursor; ++cursor)
+				if (!((*cursor >= 'a' && *cursor <= 'z') ||
+				      (*cursor >= 'A' && *cursor <= 'Z') ||
+				      (*cursor >= '0' && *cursor <= '9') ||
+				      *cursor == '-' || *cursor == '.' ||
+				      *cursor == '_'))
+					return EINVAL;
+			memcpy(port_id, value, port_length + 1);
+			have_port_id = 1;
+		} else {
+			return EINVAL;
+		}
+		offset = (size_t)(newline - contents) + 1;
+	}
+	if (!have_pref || !have_devnum || !have_port_id ||
+	    !modem_node_usb_identity_is_valid(port_id, *devnum)) {
+		*devnum = 0;
+		return EINVAL;
+	}
+	return 0;
+}
+
+/* Pin parent directories and reject symlinks/FIFOs before reading node identity. */
+static int
+modem_node_file_read_devnum(const char *directory, const char *name, int *devnum)
+{
+	char path[PATH_MAX], leaf[PATH_MAX], buffer[128], extra;
+	struct stat directory_stat, file_stat;
+	int path_length, directory_fd = -1, fd = -1, status = 0;
+	size_t used = 0;
+	ssize_t count;
+
+	if (!devnum)
+		return EINVAL;
+	*devnum = 0;
+	if (!directory || directory[0] != '/' ||
+	    !modem_node_name_is_safe(name))
+		return EINVAL;
+	path_length = snprintf(path, sizeof(path), "%s/%s", directory, name);
+	if (path_length < 0 || path_length >= (int)sizeof(path))
+		return ENAMETOOLONG;
+	directory_fd = config_file_open_parent_dir(path, leaf, sizeof(leaf));
+	if (directory_fd < 0)
+		return errno > 0 ? errno : EIO;
+	if (fstat(directory_fd, &directory_stat) != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto done;
+	}
+	if (!S_ISDIR(directory_stat.st_mode) ||
+	    directory_stat.st_uid != geteuid() ||
+	    (directory_stat.st_mode & 0777) != 0755) {
+		status = EPERM;
+		goto done;
+	}
+	fd = openat(directory_fd, leaf,
+		    O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+	if (fd < 0) {
+		status = errno > 0 ? errno : EIO;
+		goto done;
+	}
+	if (fstat(fd, &file_stat) != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto done;
+	}
+	if (!S_ISREG(file_stat.st_mode) || file_stat.st_uid != geteuid() ||
+	    (file_stat.st_mode & 07777) != 0644 || file_stat.st_nlink != 1) {
+		status = EPERM;
+		goto done;
+	}
+	if (file_stat.st_size <= 0) {
+		status = EINVAL;
+		goto done;
+	}
+	if (file_stat.st_size > (off_t)(sizeof(buffer) - 1)) {
+		status = EOVERFLOW;
+		goto done;
+	}
+	for (;;) {
+		if (used == sizeof(buffer) - 1) {
+			do {
+				count = read(fd, &extra, sizeof(extra));
+			} while (count < 0 && errno == EINTR);
+			if (count > 0)
+				status = EOVERFLOW;
+			else if (count < 0)
+				status = errno > 0 ? errno : EIO;
+			break;
+		}
+		count = read(fd, buffer + used, sizeof(buffer) - 1 - used);
+		if (count < 0 && errno == EINTR)
+			continue;
+		if (count < 0) {
+			status = errno > 0 ? errno : EIO;
+			break;
+		}
+		if (count == 0)
+			break;
+		used += (size_t)count;
+	}
+	if (status == 0)
+		status = modem_node_file_parse_devnum(buffer, used, devnum);
+done:
+	if (fd >= 0 && close(fd) != 0 && status == 0)
+		status = errno > 0 ? errno : EIO;
+	if (directory_fd >= 0 && close(directory_fd) != 0 && status == 0)
+		status = errno > 0 ? errno : EIO;
+	if (status != 0)
+		*devnum = 0;
+	return status;
 }
 
 static int

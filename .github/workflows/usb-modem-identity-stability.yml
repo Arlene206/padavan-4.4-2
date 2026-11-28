@@ -370,6 +370,7 @@ jobs:
           assert net_remove.index("ifconfig(device_name, 0, \"0.0.0.0\", NULL)") < net_remove.index("get_interface_flags(device_name)") < net_remove.index("modem_wan_unplug_interface_down_result(")
           assert net_remove.index("modem_wan_unplug_interface_down_result(") < net_remove.index('notify_usb_hotplug_event("on_unplug_usb_modem", device_name)')
           assert "Preserve mandatory WAN cleanup on physical unplug" in net_remove
+          assert net_remove.index("modem_wan_unplug_notification_required_for_node(device_name)") < net_remove.index("modem_node_file_remove(MODEM_NODE_DIR, device_name)")
           assert "notify_usb_hotplug_event(\"on_unplug_usb_modem\", device_name)" in net_remove
           assert "modem_wan_hotplug_notification_result(" in net_remove
           net_plug_start = net.index("modem_hotplug_policy_status = get_modem_hotplug_notification_status(1, &notify_modem);")
@@ -410,6 +411,7 @@ jobs:
           tty_remove_end = tty.index("goto out_unlock;", tty_remove_start)
           tty_remove = tty[tty_remove_start:tty_remove_end]
           assert "notify_usb_hotplug_event(\"on_unplug_usb_modem\", device_name)" in tty_remove
+          assert tty_remove.index("modem_wan_unplug_notification_required_for_node(device_name)") < tty_remove.index("modem_node_file_remove(MODEM_NODE_DIR, device_name)")
           assert "modem_wan_hotplug_notification_result(" in tty_remove
           assert "notify_rc(" not in tty
           tty_plug_start = tty.index("modem_hotplug_policy_status = get_modem_hotplug_notification_status(0, &notify_modem);")
@@ -441,6 +443,32 @@ jobs:
           assert write_body.index("fchmod(fd, 0644)") < write_body.index("config_file_sync_fd(fd)")
           write_rename = write_body.index("rename(staging, path)")
           assert write_body.index("config_file_sync_parent(path)", write_rename) > write_rename
+          metadata_reader = body(metadata, "modem_node_file_read_devnum(")
+          assert "config_file_open_parent_dir(path, leaf, sizeof(leaf))" in metadata_reader
+          assert "openat(directory_fd, leaf" in metadata_reader
+          assert "O_NOFOLLOW | O_NONBLOCK" in metadata_reader
+          assert "file_stat.st_nlink != 1" in metadata_reader
+          assert "modem_node_file_parse_devnum(buffer, used, devnum)" in metadata_reader
+          assert "have_pref || !have_devnum || !have_port_id" in (
+              body(metadata, "modem_node_file_parse_devnum(")
+          )
+
+          device_unplug_policy = body(
+              retry_policy, "modem_wan_device_unplug_notification_required("
+          )
+          assert "selection_status != 0 || is_selected != 0" in device_unplug_policy
+          assert "modem_wan_unplug_notification_required(" in device_unplug_policy
+          assert "test_unplug_notification_prefers_exact_device_identity" in retry_test
+          assert "test_unplug_notification_prefers_exact_device_identity();" in retry_test
+
+          unplug_helper = body(
+              hotplug, "modem_wan_unplug_notification_required_for_node("
+          )
+          assert "modem_node_file_read_devnum(" in unplug_helper
+          assert "get_usb_modem_dev_wan_status(0, devnum, &is_selected)" in unplug_helper
+          assert "get_usb_modem_wan_status(0, &is_modem_wan)" in unplug_helper
+          assert "modem_wan_device_unplug_notification_required(" in unplug_helper
+
           remove_body = body(metadata, "modem_node_file_remove(")
           remove_unlink = remove_body.index("if (unlink(path) == 0)")
           assert remove_body.index("config_file_sync_parent(path)", remove_unlink) > remove_unlink

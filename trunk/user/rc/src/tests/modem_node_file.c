@@ -131,10 +131,11 @@ main(void)
 	char directory[PATH_MAX], outside[PATH_MAX], outside_file[PATH_MAX];
 	char node_path[PATH_MAX], link_path[PATH_MAX], escape_path[PATH_MAX];
 	char missing_path[PATH_MAX], linked_parent[PATH_MAX], linked_path[PATH_MAX];
+	char fifo_path[PATH_MAX];
 	struct stat st;
 	FILE *fp;
 	char line[64];
-	int n;
+	int n, read_devnum, read_status;
 
 	test_metadata_publication_cleanup();
 	test_manual_node_index_status_is_fail_closed();
@@ -201,7 +202,7 @@ main(void)
 
 	fsync_call_count = 0;
 	fsync_interrupt_call = 2;
-	assert(modem_node_file_publish_identity(directory, "ttyUSB0", "pref=1\ndevnum=7\n", 1) == 0);
+	assert(modem_node_file_publish_identity(directory, "ttyUSB0", "pref=1\ndevnum=7\nportid=1-1.2\n", 1) == 0);
 	assert(fsync_call_count == 4);
 	fsync_interrupt_call = -1;
 	assert(config_file_sync_parent(node_path) == 0);
@@ -223,12 +224,38 @@ main(void)
 	assert(fgets(line, sizeof(line), fp) != NULL);
 	assert(strcmp(line, "pref=1\n") == 0);
 	assert(fclose(fp) == 0);
+	assert(modem_node_file_read_devnum(directory, "ttyUSB0", &read_devnum) == 0);
+	assert(read_devnum == 7);
+
+	/* Duplicate and out-of-range identity values are never trusted. */
+	assert(modem_node_file_write(directory, "ttyUSB0",
+		"pref=1\ndevnum=7\ndevnum=8\nportid=1-1.2\n") == 0);
+	assert(modem_node_file_read_devnum(directory, "ttyUSB0", &read_devnum) == EINVAL);
+	assert(read_devnum == 0);
+	assert(modem_node_file_write(directory, "ttyUSB0",
+		"pref=1\ndevnum=128\nportid=1-1.2\n") == 0);
+	assert(modem_node_file_read_devnum(directory, "ttyUSB0", &read_devnum) == EINVAL);
+	assert(modem_node_file_write(directory, "ttyUSB0",
+		"pref=1\ndevnum=7\nportid=1-1.2\n") == 0);
+	assert(chmod(node_path, 0600) == 0);
+	assert(modem_node_file_read_devnum(directory, "ttyUSB0", &read_devnum) == EPERM);
+	assert(chmod(node_path, 0644) == 0);
+	assert(link(node_path, link_path) == 0);
+	assert(modem_node_file_read_devnum(directory, "ttyUSB1", &read_devnum) == EPERM);
+	assert(unlink(link_path) == 0);
+	n = snprintf(fifo_path, sizeof(fifo_path), "%s/wwan9", directory);
+	assert(n > 0 && n < (int)sizeof(fifo_path));
+	assert(mkfifo(fifo_path, 0644) == 0);
+	assert(modem_node_file_read_devnum(directory, "wwan9", &read_devnum) == EPERM);
+	assert(unlink(fifo_path) == 0);
 
 	fp = fopen(outside_file, "w");
 	assert(fp != NULL);
 	assert(fputs("sentinel\n", fp) >= 0);
 	assert(fclose(fp) == 0);
 	assert(symlink(outside_file, link_path) == 0);
+	read_status = modem_node_file_read_devnum(directory, "ttyUSB1", &read_devnum);
+	assert(read_status == ELOOP || read_status == EPERM);
 	assert(modem_node_file_write(directory, "ttyUSB1", "pref=0\ndevnum=9\n") == 0);
 	assert(lstat(link_path, &st) == 0 && S_ISREG(st.st_mode));
 	fp = fopen(outside_file, "r");

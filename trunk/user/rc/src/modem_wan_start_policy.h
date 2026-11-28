@@ -459,6 +459,21 @@ modem_wan_unplug_notification_required(int identity_status, int is_modem)
 }
 
 /* Do not auto-select a modem unless the current WAN identity is known. */
+
+/* Use exact device identity when known; unknown metadata keeps legacy fail-closed behavior. */
+static inline int
+modem_wan_device_unplug_notification_required(int node_identity_status,
+					      int selection_status,
+					      int is_selected,
+					      int fallback_identity_status,
+					      int fallback_is_modem)
+{
+	if (node_identity_status == 0)
+		return selection_status != 0 || is_selected != 0;
+	return modem_wan_unplug_notification_required(
+		fallback_identity_status, fallback_is_modem);
+}
+
 static inline int
 modem_wan_auto_start_allowed(int identity_status, int is_modem)
 {
