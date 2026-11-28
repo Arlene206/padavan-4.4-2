@@ -1,45 +1,43 @@
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. Parent for the WMS odd-digit BCD fix: `c6d166ea6e0d4ba1a1062fe77ae077c65938d196`; fetch live refs before every write.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. Parent for WMS source-contract fix: `066d7fd5839f00c327f9b456baf4faadf74428e6`; fetch live refs before future writes.
 - Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable/read-only.
-- PR #1 remains closed and unmerged; CA trust-store/AliDDNS changes are represented on main.
-- QMI frame/TLV bounds, checked response arena, WDS handle/WMS-index/NAS input validation and SMS address classification are already implemented. Do not repeat these completed pieces.
-- QMI response-arena implementation is at `7d67423`; generator duplicate-local correction and stricter checker are at `c6d166e`.
+- PR #1 remains closed and unmerged; CA trust-store/AliDDNS work is represented on main.
+- QMI response arena and generator-local correction are at `7d67423` and `c6d166e`. WMS odd-digit BCD output length and test vectors are at `066d7fd`.
 
 ## Active task
 
-- WMS numeric PDU BCD encoding: the old `pdu_encode_semioctet()` wrote an odd final digit with high nibble `0xf` but returned only complete digit-pair count. That under-advanced the PDU cursor, allowed the next TPDU field to overwrite the last digit, and shortened SMSC length by one.
-- This slice adds `uqmi_wms_encode_semioctets()`, validates all decimal digits before writing, returns `ceil(digits/2)` encoded octets, and rejects invalid input without partial output. Production wrapper, number encoder and SMSC/recipient pointer advancement consume/check the returned byte count.
-- Regression coverage includes exact expected bytes and lengths for 1, 2, 3, 4 and 5 digits, plus invalid/empty/null inputs and no-partial-write behavior. USB workflow source assertions tie these tests to the actual production wrapper/call sites.
+- WMS numeric PDU BCD fix: the old encoder returned floor(digits/2) although it wrote ceil(digits/2) octets. The production helper now validates decimal input, emits the odd final byte with 0xf filler and returns the actual byte count; the PDU call sites check that count before advancing.
+- WMS byte/count tests for 1–5 digits and invalid/no-partial-write cases were added. The exact test compiled and passed locally under GNU89, Werror, ASan and UBSan.
+- Exact USB run #46165058741 failed only in the workflow's final source-contract script: all C tests and WMS source assertions passed; line 192 used an assumed subsequent `#define cmd_wms_` delimiter that does not exist because the message-prepare function is at end-of-file. This commit removes that invalid delimiter assumption.
 
 ## Exact-head Actions checkpoint
 
-- QMI arena commit `7d67423199644d5dee4bdbb82e8202ac48d8329a`:
-  - USB modem stability #46164684456: completed / success; the new response-arena ASan/UBSan test and Python source checker both passed.
-  - AI handoff docs #46164684472: completed / success.
-  - Process inventory #46164684431: completed / success.
-  - NVRAM #46164684448: in_progress at last check.
-  - XY-C1 build #46164684483: in_progress at last check.
-- Generator fix `c6d166ea6e0d4ba1a1062fe77ae077c65938d196`:
-  - USB #46164829541, AI docs #46164829510, Process #46164829610, XY-C1 #46164829528: in_progress at last check.
-- This WMS BCD fix needs fresh exact-head runs; inspect Build XY-C1, TRX and artifact upload before claiming L3.
+- Commit `066d7fd5839f00c327f9b456baf4faadf74428e6`:
+  - USB modem stability #46165058741: completed / failure at the source-checker substring slice after all preceding regressions passed, including the new WMS BCD test.
+  - AI handoff docs #46165058765: in_progress at last check.
+  - Process inventory #46165058778: in_progress at last check.
+  - No exact-head XY-C1 workflow run was returned for this WMS-only commit.
+- QMI predecessor `7d67423`: USB #46164684456 passed; AI #46164684472 passed; Process #46164684431 passed; NVRAM #46164684448 passed; XY-C1 #46164684483 was in_progress at last check.
+- Generator follow-up `c6d166e`: USB #46164829541, AI #46164829510, Process #46164829610 passed; XY-C1 #46164829528 was in_progress at last check.
+- This checker-only follow-up needs a fresh exact-head USB/AI run. Inspect any XY build result from the predecessor and do not transfer it as exact-head evidence.
 
 ## Verification boundary
 
-- L1: byte accounting traced directly: the previous helper returned floor(n/2) while writing ceil(n/2) octets.
-- L2: exact GNU89/Werror/ASan/UBSan WMS test and source contract are wired into the USB workflow; exact local test run NOT YET DONE in this session.
-- L3: no exact-head XY-C1 build/TRX/artifact result claimed for this WMS change.
-- L4: real modem SMS send/receive and router behavior NOT VERIFIED.
+- L1: byte-count defect traced to odd-number semi-octet encoder returning only complete-pair count; current source and expected bytes reviewed.
+- L2: exact WMS number-policy regression passed locally in the GNU89/Werror/ASan/UBSan test; the preceding GitHub USB run reached the final source checker, which failed on its delimiter assumption. Corrected checker must pass exact-head.
+- L3: no XY-C1 Build/TRX/artifact claim for this WMS-only slice.
+- L4: physical SMS send/receive and router/modem behavior NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch current main and inspect exact-head USB WMS byte-layout test/source contract, AI handoff check and XY-C1 Build/TRX/artifact evidence for this commit; inspect any failed job logs.
-2. If these checks pass, select the next highest open P1 stability/security defect outside the already completed uqmi parser slices; do not circle back to QMI frame/arena, WMS index or the now-fixed BCD length bug.
-3. While Actions are pending, continue an independent source fix with regression coverage.
+1. Fetch live main and inspect exact-head USB workflow, AI handoff validator and any applicable XY-C1 Build/TRX/artifact run for this checker follow-up; verify all WMS byte-layout assertions pass and the final source checker no longer raises ValueError.
+2. If it passes, select the next open P1 stability/security issue outside the now-completed QMI frame/arena, WMS index and odd-digit BCD tasks.
+3. Continue independent fixes while pending checks run; don't wait idly.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before ending, inspect live refs, exact-head Actions, validation limits and first next action; do not create a no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Before ending, inspect live refs, exact-head Actions, verification boundaries and the first next action; do not create a no-op commit.
 
 ## Cross-session execution mandate
 

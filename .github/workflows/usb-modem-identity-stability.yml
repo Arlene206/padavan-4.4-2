@@ -1304,8 +1304,7 @@ jobs:
           assert "encoded_len = pdu_encode_semioctet(&dest[len], str);" in wms_number_function
           assert "if (encoded_len < 0)" in wms_number_function
           wms_prepare_start = wms_source.index("cmd_wms_send_message_prepare(struct qmi_dev")
-          wms_prepare_end = wms_source.index("\n#define cmd_wms_", wms_prepare_start)
-          wms_prepare_function = wms_source[wms_prepare_start:wms_prepare_end]
+          wms_prepare_function = wms_source[wms_prepare_start:]
           assert wms_prepare_function.count("if (encoded_len < 0)") == 2
           assert wms_prepare_function.count("cur += encoded_len;") == 2
           assert "Invalid SMSC address" in wms_prepare_function

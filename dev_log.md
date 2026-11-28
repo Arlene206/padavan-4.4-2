@@ -1,3 +1,12 @@
+## 2026-11-28 — Correct WMS source-contract function boundary
+
+- Exact USB run #46165058741 reached and passed every QMI/WMS regression, including the new odd/even semi-octet test and all WMS byte-layout source assertions through production call-site validation.
+- The final Python checker then raised `ValueError: substring not found` because it tried to locate a later `#define cmd_wms_` after `cmd_wms_send_message_prepare()`; that function is currently the final function in `commands-wms.c`. The checker now takes the remainder of the file rather than assuming a following macro. No production code changed.
+- The exact WMS GNU89/Werror/ASan/UBSan test passed in the local isolated run; rerun the exact-head USB workflow to validate the corrected Python source contract.
+- Parent main SHA: `066d7fd5839f00c327f9b456baf4faadf74428e6`; result: THIS COMMIT.
+
+---
+
 ## 2026-11-28 — Fix odd-digit WMS semi-octet PDU length accounting
 
 - `pdu_encode_semioctet()` wrote an odd final digit into a complete byte with the required high-nibble `0xf` filler but returned only the number of complete digit pairs. For odd-length SMSC/recipient numbers, the following TPDU field could overwrite the final digit and the SMSC length byte was short by one.
