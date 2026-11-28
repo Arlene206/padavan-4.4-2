@@ -75,6 +75,8 @@ on:
       - "trunk/user/rc/src/tests/modem_qmi_credentials_file.c"
       - "scripts/check_uqmi_private_credentials.py"
       - "trunk/user/rc/src/modem_node_file.h"
+      - "trunk/user/rc/src/modem_qmi_owner_file.h"
+      - "trunk/user/rc/src/modem_qmi_owner_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/modem_node_identity_policy.h"
       - "trunk/user/rc/src/tests/modem_node_file.c"
@@ -306,6 +308,7 @@ jobs:
           services_stor = (rc / "services_stor.c").read_text()
           services_usb = (rc / "services_usb.c").read_text()
           metadata = (rc / "modem_node_file.h").read_text()
+          qmi_owner_file = (rc / "modem_qmi_owner_file.h").read_text()
           identity = (rc / "modem_node_identity_policy.h").read_text()
           test = (rc / "tests/modem_node_file.c").read_text()
           workflow = Path(".github/workflows/usb-modem-identity-stability.yml").read_text()
@@ -453,7 +456,19 @@ jobs:
           assert write_body.index("fchmod(fd, 0644)") < write_body.index("config_file_sync_fd(fd)")
           write_rename = write_body.index("rename(staging, path)")
           assert write_body.index("config_file_sync_parent(path)", write_rename) > write_rename
-          metadata_reader = body(metadata, "modem_node_file_read_identity(")
+          qmi_lock = body(qmi_owner_file, "modem_qmi_session_lock_acquire(")
+          assert "O_NOFOLLOW" in qmi_lock and "fstat(fd, &lock_stat)" in qmi_lock
+          assert "flock(fd, LOCK_EX)" in qmi_lock
+          assert "S_ISREG(lock_stat.st_mode)" in qmi_lock
+          owner_writer = body(qmi_owner_file, "modem_qmi_owner_file_write(")
+          assert "modem_node_file_write(directory, MODEM_QMI_OWNER_FILE_NAME" in owner_writer
+          owner_reader = body(qmi_owner_file, "modem_qmi_owner_file_read(")
+          assert "modem_node_file_read_identity(directory, MODEM_QMI_OWNER_FILE_NAME" in owner_reader
+          owner_policy = (rc / "modem_wan_start_policy.h").read_text()
+          owner_test = (rc / "tests/modem_wan_start_policy.c").read_text()
+          assert "modem_qmi_owner_session_preflight(" in owner_policy
+          assert "test_qmi_owner_preflight_requires_exact_physical_device();" in owner_test
+                    metadata_reader = body(metadata, "modem_node_file_read_identity(")
           assert "config_file_open_parent_dir(path, leaf, sizeof(leaf))" in metadata_reader
           assert "openat(directory_fd, leaf" in metadata_reader
           assert "O_NOFOLLOW | O_NONBLOCK" in metadata_reader

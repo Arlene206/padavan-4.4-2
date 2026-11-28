@@ -25,6 +25,7 @@ modem_test_fsync(int fd)
 #define CONFIG_FILE_SYNC_FSYNC(fd) modem_test_fsync(fd)
 #include "../modem_node_file.h"
 #include "../modem_node_identity_policy.h"
+#include "../modem_qmi_owner_file.h"
 
 static int test_metadata_write_calls;
 static int test_metadata_remove_calls;
@@ -132,6 +133,8 @@ main(void)
 	char node_path[PATH_MAX], link_path[PATH_MAX], escape_path[PATH_MAX];
 	char missing_path[PATH_MAX], linked_parent[PATH_MAX], linked_path[PATH_MAX];
 	char fifo_path[PATH_MAX];
+	char lock_path[PATH_MAX], owner_port_id[64];
+	int lock_fd, second_lock_fd, owner_devnum;
 	struct stat st;
 	FILE *fp;
 	char line[64], read_port_id[64], short_port_id[5];
@@ -224,6 +227,34 @@ main(void)
 	assert(fgets(line, sizeof(line), fp) != NULL);
 	assert(strcmp(line, "pref=1\n") == 0);
 	assert(fclose(fp) == 0);
+	assert(modem_qmi_owner_file_write(directory, "1-1.2", 7) == 0);
+	memset(owner_port_id, 0, sizeof(owner_port_id));
+	owner_devnum = 0;
+	assert(modem_qmi_owner_file_read(directory, &owner_devnum,
+					 owner_port_id, sizeof(owner_port_id)) == 0);
+	assert(owner_devnum == 7);
+	assert(strcmp(owner_port_id, "1-1.2") == 0);
+	assert(modem_qmi_owner_file_write(directory, "invalid/port", 7) == -1);
+	assert(modem_qmi_owner_file_read(directory, &owner_devnum,
+					 owner_port_id, sizeof(owner_port_id)) == 0);
+	assert(owner_devnum == 7 && strcmp(owner_port_id, "1-1.2") == 0);
+
+	/* The global QMI lock serializes different control-node/hotplug callers. */
+	n = snprintf(lock_path, sizeof(lock_path), "%s/qmi-session.lock", root);
+	assert(n > 0 && n < (int)sizeof(lock_path));
+	lock_fd = modem_qmi_session_lock_acquire(lock_path);
+	assert(lock_fd >= 0);
+	second_lock_fd = open(lock_path, O_RDWR | O_NOFOLLOW);
+	assert(second_lock_fd >= 0);
+	errno = 0;
+	assert(flock(second_lock_fd, LOCK_EX | LOCK_NB) == -1);
+	assert(errno == EWOULDBLOCK || errno == EAGAIN);
+	assert(modem_qmi_session_lock_release(lock_fd) == 0);
+	assert(flock(second_lock_fd, LOCK_EX | LOCK_NB) == 0);
+	assert(flock(second_lock_fd, LOCK_UN) == 0);
+	assert(close(second_lock_fd) == 0);
+	assert(modem_qmi_owner_file_remove(directory) == 0);
+
 	assert(modem_node_file_read_devnum(directory, "ttyUSB0", &read_devnum) == 0);
 	assert(read_devnum == 7);
 	memset(read_port_id, 0, sizeof(read_port_id));

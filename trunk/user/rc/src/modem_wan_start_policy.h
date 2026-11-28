@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "modem_node_identity_policy.h"
+
 /*
  * A QMI session is usable only after uqmi succeeded and published a complete,
  * nonnegative packet-data handle. File presence alone is not a session result.
@@ -58,6 +60,42 @@ modem_qmi_existing_pdh_start_status(int packet_data_handle, int read_status)
 	if (read_status == ENOENT)
 		return 0;
 	return read_status > 0 ? read_status : EIO;
+}
+
+/*
+ * Global QMI CID/PDH markers are usable only with the physical USB identity
+ * that created them. Treat every non-ENOENT marker status as potentially
+ * active state; malformed/unreadable markers must never authorize rebinding.
+ */
+static inline int
+modem_qmi_owner_session_preflight(int client_id_status, int pdh_status,
+				  int owner_status,
+				  const char *owner_port_id,
+				  int owner_devnum,
+				  const char *current_port_id,
+				  int current_devnum,
+				  int *session_state_present)
+{
+	if (!session_state_present)
+		return EINVAL;
+	*session_state_present =
+		(client_id_status != ENOENT || pdh_status != ENOENT);
+
+	if (!modem_node_usb_identity_is_valid(current_port_id, current_devnum))
+		return EINVAL;
+	if (!*session_state_present) {
+		if (owner_status == 0 || owner_status == ENOENT)
+			return 0;
+		return owner_status > 0 ? owner_status : EIO;
+	}
+	if (owner_status == ENOENT)
+		return EIO;
+	if (owner_status != 0)
+		return owner_status > 0 ? owner_status : EIO;
+	if (!modem_node_usb_identity_matches(owner_port_id, owner_devnum,
+					    current_port_id, current_devnum))
+		return EXDEV;
+	return 0;
 }
 
 /* A persisted WDS CID is reusable only when it fits the QMI one-byte field. */

@@ -1,38 +1,35 @@
-# Session Handoff
+## 2026-11-28 — Add fail-closed QMI physical-owner policy and global lock primitive
 
-## 2026-11-28 — Correct identity-reader source contract and handoff heading
-
-- Repository: `Arlene206/padavan-4.4-2`; main-only development; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Parent `afedb747d747a4af9fbc5a3b8fdf9a2a3a9a6a42` passed HTTPD Authentication and Security Regression #46203448130. USB modem identity #46203448122 failed in its Python source contract at line 186: the checker required `port_id_out[0] = '\\0'` inside the file reader, but the reader intentionally clears its public `port_id` buffer and the parser separately clears `port_id_out`. Corrected the contract to assert both at their actual scopes.
-- AI handoff #46203448112 failed because the handoff content used the heading `## Current implementation` instead of the required literal `## Current repository state`. Renamed the section without changing its facts.
-- Parent XY-C1 #46203448285 was at build setup/ccache, NVRAM #46203448152 and Process inventory #46203448173 were in progress at last inspection. These results belong only to parent `afedb747d747a4af9fbc5a3b8fdf9a2a3a9a6a42`.
+- Main parent: `9033c2119f54912dfe086be1cbb73f7164979fef`. On this exact SHA, USB modem WDM/NDIS #46203570250 PASS and AI handoff #46203570275 PASS. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Added the policy that will gate all use of global QMI client-ID / packet-data markers: if either marker is present or cannot be read, the persisted QMI owner must exist and match the current physical USB portid + devnum; a missing owner returns EIO and a different owner returns EXDEV. Ownerless legacy state is intentionally not adopted by whichever modem happens to be plugged in.
+- Added a root-managed `qmi-owner` metadata reader/writer using the existing strict, atomic USB metadata functions, plus a persistent flock lock primitive. The lock inode is deliberately never unlinked so concurrent hotplug and QMI callers serialize on the same inode.
+- GNU89 tests cover absent/present/ambiguous CID/PDH states, missing/unreadable/mismatched owner, full identity persistence and the lock's mutual exclusion. This is a foundation change; no production QMI call path consumes the owner yet. The next source slice must integrate the lock and policy into start, stop, and WDM hotplug, then verify exact SHA.
 
 ## Current repository state
 
-- `modem_node_file_read_identity()` securely returns USB portid + devnum from one root-owned metadata record. The parser and reader clear their respective output buffers on failure; too-small output buffers return ENAMETOOLONG.
-- The USB source-contract test now checks the distinct parser and reader clear operations at their correct scopes.
-- QMI global WDS CID/PDH ownership is not yet bound to physical USB identity; helper availability is groundwork only.
-- Networkmap source checks, non-unicast MAC rejection and contiguous-netmask validation are implemented. Exact-SHA Networkmap run #46203154505 passed on ancestor `ba019d481b1a65e25c8fc27cf8b624d4af462cd6`; not transferable to descendants.
+- USB node metadata securely exposes portid + devnum through `modem_node_file_read_identity()`; 9033 exact-SHA USB identity #46203570250 and AI handoff #46203570275 passed.
+- QMI WDM hotplug still preserves CID when PDH is present/unreadable. The owner policy and file/lock helpers introduced here are not yet wired to production start/stop.
+- Networkmap input hardening is already implemented in main; older exact-SHA source checks are documented in the existing log. XY-C1 L3 remains tied only to `74fa07c1c98a633660a453e15d4a6a51b7f4f001f` via #46201627592.
+- The in-flight XY-C1 #46203448285 and NVRAM #46203448152 are attached to ancestor `afedb747d747a4af9fbc5a3b8fdf9a2a3a9a6a42` and must not be credited to this child.
 
 ## Active task
 
-- Verify the exact-SHA USB modem identity workflow and AI handoff documentation contract for the follow-up commit.
-- Continue QMI physical-owner binding only after the metadata reader passes all host checks. Require exact current cdc-wdm node identity and fail closed for ownerless legacy CID/PDH state; preserve active CID/PDH on mismatched or unknown owner.
-- Poll XY-C1 #46203448285, NVRAM #46203448152 and Process inventory #46203448173 for `afedb747d747a4af9fbc5a3b8fdf9a2a3a9a6a42` only; current SHA needs its own build and checks.
+- First run the new exact-SHA USB modem policy tests and source contract.
+- If the helper commit passes, wire its single global lock around `qmi_control_network()` and `mdev_wdm_main()`; use owner preflight before both start and stop, publish owner before QMI allocation, and remove owner only after the persisted CID/PDH state is completely released.
+- Keep ownerless legacy state fail-closed. Never infer the modem owner from whichever cdc-wdm node is present after a reconnect.
 
 ## Verification boundary
 
-- Parent `afedb747d747a4af9fbc5a3b8fdf9a2a3a9a6a42`: HTTPD security #46203448130 PASS; USB modem identity #46203448122 FAIL from the inaccurate source-contract string; AI handoff #46203448112 FAIL from the missing required heading; XY-C1, NVRAM and Process were in progress.
-- The follow-up changes only the test contract and required handoff heading; exact-SHA reruns pending.
-- L3: confirmed only for `74fa07c1c98a633660a453e15d4a6a51b7f4f001f` via #46201627592 Build + TRX + artifact PASS. No new descendant inherits L3.
-- No physical multi-modem/QMI or router hardware test is claimed.
+- Parent `9033c2119f54912dfe086be1cbb73f7164979fef`: USB modem identity #46203570250 PASS; AI handoff #46203570275 PASS.
+- This helper-only slice includes GNU89 regression/source-contract additions; new exact-SHA results are pending. No claim of physical QMI ownership enforcement until production paths are integrated.
+- L3 remains confirmed only on `74fa07c1c98a633660a453e15d4a6a51b7f4f001f`; no descendant inherits it. No physical hardware/L4 testing claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-SHA USB and AI handoff runs for this checker/docs repair.
-2. Poll XY-C1 #46203448285, NVRAM #46203448152 and Process inventory #46203448173 for parent `afedb747d747a4af9fbc5a3b8fdf9a2a3a9a6a42`; do not transfer their status.
-3. After USB metadata reader passes, implement QMI owner binding using complete `portid/devnum` and explicit state-transition tests.
-4. Keep backup frozen and use atomic full-tree commits with expected-SHA non-force updates.
+1. Fetch live `main` and exact-head USB modem run for this QMI owner policy/lock helper.
+2. Diagnose any GNU89 `-Werror`, ASan/UBSan or Python checker failure from the exact job log.
+3. If PASS, integrate owner file + global lock into QMI start/stop and WDM hotplug in one atomic source slice; test cross-modem rejection and rollback retention.
+4. Poll ancestor XY-C1 #46203448285 and NVRAM #46203448152 only as ancestor evidence; current main requires its own firmware validation.
 
 ## Mandatory handoff checkpoint
 

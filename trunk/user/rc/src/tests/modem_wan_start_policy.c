@@ -108,6 +108,67 @@ test_qmi_credential_cleanup_failure_rolls_back_possible_session(void)
 }
 
 static void
+test_qmi_owner_preflight_requires_exact_physical_device(void)
+{
+	int session_present = -1;
+
+	/* No CID/PDH state permits a fresh owner, even if an old valid owner exists. */
+	assert(modem_qmi_owner_session_preflight(
+		ENOENT, ENOENT, ENOENT, NULL, 0, "1-1.2", 7,
+		&session_present) == 0);
+	assert(session_present == 0);
+	assert(modem_qmi_owner_session_preflight(
+		ENOENT, ENOENT, 0, "1-1", 4, "1-1.2", 7,
+		&session_present) == 0);
+	assert(session_present == 0);
+
+	/* Either marker makes the owner binding mandatory, including CID-only allocation. */
+	assert(modem_qmi_owner_session_preflight(
+		0, ENOENT, 0, "1-1.2", 7, "1-1.2", 7,
+		&session_present) == 0);
+	assert(session_present == 1);
+	assert(modem_qmi_owner_session_preflight(
+		ENOENT, 0, 0, "1-1.2", 7, "1-1.2", 7,
+		&session_present) == 0);
+	assert(session_present == 1);
+
+	/* A live marker without an owner is legacy/ambiguous state: never guess. */
+	assert(modem_qmi_owner_session_preflight(
+		0, ENOENT, ENOENT, NULL, 0, "1-1.2", 7,
+		&session_present) == EIO);
+	assert(session_present == 1);
+	assert(modem_qmi_owner_session_preflight(
+		0, ENOENT, EACCES, NULL, 0, "1-1.2", 7,
+		&session_present) == EACCES);
+
+	/* A marker from another physical modem must never be reused or stopped. */
+	assert(modem_qmi_owner_session_preflight(
+		0, 0, 0, "1-1", 7, "1-1.2", 7,
+		&session_present) == EXDEV);
+	assert(modem_qmi_owner_session_preflight(
+		0, 0, 0, "1-1.2", 8, "1-1.2", 7,
+		&session_present) == EXDEV);
+
+	/* Unreadable marker status is conservatively treated as state present. */
+	assert(modem_qmi_owner_session_preflight(
+		ENOENT, EINVAL, 0, "1-1.2", 7, "1-1.2", 7,
+		&session_present) == 0);
+	assert(session_present == 1);
+	assert(modem_qmi_owner_session_preflight(
+		ENOENT, ENOENT, EACCES, NULL, 0, "1-1.2", 7,
+		&session_present) == EACCES);
+	assert(modem_qmi_owner_session_preflight(
+		ENOENT, ENOENT, 0, NULL, 0, NULL, 7,
+		&session_present) == EINVAL);
+	assert(modem_qmi_owner_session_preflight(
+		ENOENT, ENOENT, 0, NULL, 0, "1-1.2", 0,
+		&session_present) == EINVAL);
+	assert(modem_qmi_owner_session_preflight(
+		ENOENT, ENOENT, 0, NULL, 0, "1-1.2", 7,
+		NULL) == EINVAL);
+}
+
+static void
 test_qmi_start_preflight_reuses_cid_and_blocks_duplicate_pdh(void)
 {
 	assert(modem_qmi_existing_pdh_start_status(-1, ENOENT) == 0);
@@ -1012,6 +1073,7 @@ main(void)
 	test_qmi_credential_cleanup_failure_rolls_back_possible_session();
 	test_qmi_start_preflight_reuses_cid_and_blocks_duplicate_pdh();
 	test_qmi_stop_preflight_uses_only_the_persisted_wds_client_id();
+	test_qmi_owner_preflight_requires_exact_physical_device();
 	test_qmi_network_mode_selection_rejects_out_of_range_values();
 	test_qmi_hotplug_cleanup_requires_absent_pdh_marker();
 	test_qmi_handle_cleanup_distinguishes_missing_from_other_errors();

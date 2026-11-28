@@ -1,3 +1,12 @@
+## 2026-11-28 — Add QMI owner-state policy, metadata helpers and process lock
+
+- Added fail-closed QMI owner preflight: any non-ENOENT CID or PDH state requires a valid persisted physical portid/devnum owner. Ownerless legacy state fails with EIO; owner mismatch fails with EXDEV; unreadable owner state propagates the error.
+- Added `modem_qmi_owner_file.h` for atomically reading/writing/removing the root-managed owner record and for a persistent, no-follow flock lock. The lock file is never unlinked.
+- Extended GNU89 regressions to cover marker combinations, missing/invalid/mismatched owners, owner-file round-trip and lock mutual exclusion. USB workflow now compiles the updated tests and checks the helper contract.
+- Parent `9033c2119f54912dfe086be1cbb73f7164979fef`: USB identity #46203570250 PASS and AI handoff #46203570275 PASS. Production QMI start/stop and WDM paths remain to be wired; this commit alone does not enforce ownership.
+
+---
+
 ## 2026-11-28 — Repair metadata-reader checker and mandatory handoff heading
 
 - USB modem identity #46203448122 reached the final source-contract check and failed because the assertion searched for `port_id_out[0]` in the reader instead of the parser. The reader clears `port_id[0]`; the parser clears `port_id_out[0]`. Updated the checker to verify both at their actual function scopes.
