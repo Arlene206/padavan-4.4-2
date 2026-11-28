@@ -178,6 +178,16 @@ test_qmi_network_mode_selection_rejects_out_of_range_values(void)
 }
 
 static void
+test_qmi_hotplug_cleanup_requires_absent_pdh_marker(void)
+{
+	assert(modem_qmi_client_id_hotplug_cleanup_allowed(ENOENT));
+	assert(!modem_qmi_client_id_hotplug_cleanup_allowed(0));
+	assert(!modem_qmi_client_id_hotplug_cleanup_allowed(EINVAL));
+	assert(!modem_qmi_client_id_hotplug_cleanup_allowed(EACCES));
+	assert(!modem_qmi_client_id_hotplug_cleanup_allowed(EIO));
+}
+
+static void
 test_qmi_handle_cleanup_distinguishes_missing_from_other_errors(void)
 {
 	assert(modem_qmi_handle_file_unlink_status(0, 0) == 0);
@@ -1003,6 +1013,7 @@ main(void)
 	test_qmi_start_preflight_reuses_cid_and_blocks_duplicate_pdh();
 	test_qmi_stop_preflight_uses_only_the_persisted_wds_client_id();
 	test_qmi_network_mode_selection_rejects_out_of_range_values();
+	test_qmi_hotplug_cleanup_requires_absent_pdh_marker();
 	test_qmi_handle_cleanup_distinguishes_missing_from_other_errors();
 	test_qmi_client_id_release_waits_for_pdh_cleanup();
 	test_qmi_handle_parser_rejects_partial_and_out_of_range_values();

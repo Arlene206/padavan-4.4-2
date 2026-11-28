@@ -509,14 +509,23 @@ jobs:
           net = body(hotplug, "int mdev_net_main(")
           assert '"pref=%d\\ndevnum=%d\\nportid=%s\\n"' in net
           assert wdm.count("modem_node_file_remove(MODEM_NODE_DIR, device_name)") >= 3
+          assert '#include "modem_qmi_status_file.h"' in hotplug
+          assert "pdh_status = modem_qmi_status_file_read(QMI_HANDLE_PDH, &pdh_handle);" in wdm
+          assert "modem_qmi_client_id_hotplug_cleanup_allowed(pdh_status)" in wdm
           assert "unlink_status = unlink(QMI_CLIENT_ID);" in wdm
           assert "unlink_errno = errno;" in wdm
           assert "modem_qmi_handle_file_unlink_status(unlink_status," in wdm
           wdm_action_gate = wdm.index("if (hotplug_action < 0)")
-          marker_unlink = wdm.index("unlink_status = unlink(QMI_CLIENT_ID);")
+          pdh_read = wdm.index("pdh_status = modem_qmi_status_file_read(QMI_HANDLE_PDH, &pdh_handle);")
+          cleanup_gate = wdm.index("if (modem_qmi_client_id_hotplug_cleanup_allowed(pdh_status))", pdh_read)
+          marker_unlink = wdm.index("unlink_status = unlink(QMI_CLIENT_ID);", cleanup_gate)
           marker_status = wdm.index("client_id_status = modem_qmi_handle_file_unlink_status(", marker_unlink)
           remove_event = wdm.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE)", marker_status)
-          assert wdm_action_gate < marker_unlink < marker_status < remove_event
+          assert wdm_action_gate < pdh_read < cleanup_gate < marker_unlink < marker_status < remove_event
+          assert "test_qmi_hotplug_cleanup_requires_absent_pdh_marker();" in retry_test
+          assert "modem_qmi_client_id_hotplug_cleanup_allowed(ENOENT)" in retry_test
+          assert "modem_qmi_client_id_hotplug_cleanup_allowed(0)" in retry_test
+          assert "return pdh_read_status == ENOENT;" in retry_policy
           remove_branch_end = wdm.index("goto out_unlock;", remove_event)
           remove_branch = wdm[remove_event:remove_branch_end]
           assert "if (client_id_status != 0)" in remove_branch

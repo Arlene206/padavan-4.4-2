@@ -36,6 +36,7 @@
 #include "modem_sr_status_policy.h"
 #include "modem_sg_module_policy.h"
 #include "modem_wan_start_policy.h"
+#include "modem_qmi_status_file.h"
 
 static int
 notify_usb_hotplug_event(const char *event_name, const char *device_name)
@@ -345,6 +346,7 @@ mdev_wdm_main(int argc, char **argv)
 	int isLock, devnum, data_len, publish_status, metadata_status = 0;
 	int hotplug_action;
 	int unlink_status, unlink_errno, client_id_status;
+	int pdh_handle = -1, pdh_status;
 	char usb_port_id[64], node_data[128];
 	char *device_name, *action;
 
@@ -371,14 +373,26 @@ mdev_wdm_main(int argc, char **argv)
 		goto out_unlock;
 	}
 
-	errno = 0;
-	unlink_status = unlink(QMI_CLIENT_ID);
-	unlink_errno = errno;
-	client_id_status = modem_qmi_handle_file_unlink_status(unlink_status,
+	/*
+	 * Keep the persisted WDS CID whenever a packet-data marker exists or
+	 * cannot be inspected. Stop-network must use that exact CID; deleting it
+	 * would leave a PDH-only state that deliberately cannot be stopped.
+	 */
+	pdh_status = modem_qmi_status_file_read(QMI_HANDLE_PDH, &pdh_handle);
+	if (modem_qmi_client_id_hotplug_cleanup_allowed(pdh_status)) {
+		errno = 0;
+		unlink_status = unlink(QMI_CLIENT_ID);
+		unlink_errno = errno;
+		client_id_status = modem_qmi_handle_file_unlink_status(unlink_status,
 								      unlink_errno);
-	if (client_id_status != 0)
-		usb_dbg("(%s): Failed to clear stale QMI client ID marker (status=%d).\n",
-			device_name, client_id_status);
+		if (client_id_status != 0)
+			usb_dbg("(%s): Failed to clear stale QMI client ID marker (status=%d).\n",
+				device_name, client_id_status);
+	} else {
+		client_id_status = 0;
+		usb_dbg("(%s): Preserving QMI client ID while PDH state is present or unverified (handle=%d, status=%d).\n",
+			device_name, pdh_handle, pdh_status);
+	}
 
 	// If remove the device, always remove per-device metadata even when the
 	// global QMI marker could not be cleared; report both cleanup outcomes.

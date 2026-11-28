@@ -141,6 +141,13 @@ modem_qmi_handle_file_unlink_status(int unlink_status, int saved_errno)
 	return saved_errno > 0 ? saved_errno : EIO;
 }
 
+/* A hotplug event may clear a CID only when the PDH marker is confirmed absent. */
+static inline int
+modem_qmi_client_id_hotplug_cleanup_allowed(int pdh_read_status)
+{
+	return pdh_read_status == ENOENT;
+}
+
 /* Do not release the WDS client ID while a stopped-session marker remains. */
 static inline int
 modem_qmi_client_id_release_allowed(int packet_data_handle_cleanup_status)

@@ -1,39 +1,41 @@
 # Session Handoff
 
-## 2026-11-29 — Repair OpenVPN crypto validation regressions
+## 2026-11-29 — Preserve QMI WDS stop identity during WDM hotplug
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Source parent: `74fa07c1c98a633660a453e15d4a6b40ee233606` (`fix(openvpn): raise certificate and DH cryptographic strength`). The production crypto change remains unchanged: RSA/DH defaults 2048, mandatory SHA-256, reused RSA strength checks and atomic weak-DH upgrade.
-- On the parent exact SHA, OpenVPN certificate permissions run #46201627639 failed because the shell regression contained an unterminated DH grep quote and an accidentally duplicated tail; production script syntax passed. VPN lifecycle run #46201627589 failed only because its source checker expected the old four-argument CCD publish call. The current implementation passes `&ccf_dir_fd` to the staged-file publisher for directory durability, so the checker assertion was stale.
-- Parent exact-SHA AI handoff run #46201627590 PASS and Process lifecycle run #46201627641 PASS. XY-C1 run #46201627592 was still building; TRX verification and artifact upload were not complete at last observation. The prior NVRAM PASS on `7fb2debe1c946e2673113646c1a6a51b7f4f001f` is not transferable to newer SHAs.
-- This atomic follow-up restores the default DH-2048, SHA-256/no-SHA-1 and 0600 key assertions; removes the duplicated script tail; and updates the CCD checker to require the directory-fd argument. Fetch live `main` and exact-SHA Actions to obtain the new commit's validation state.
+- Parent SHA: `ab5afa9e9dab5a26e800a9dbf26a5227bfd3a9d1`. The OpenVPN follow-up source SHA `931cc3032b8637f0fa33077f47f13acc8f81234e` passed OpenVPN key-permissions #46202106161 and VPN server stability #46202106110. Its AI contract initially failed due a missing literal heading; docs-only follow-up `ab5afa9e9dab5a26e800a9dbf26a5227bfd3a9d1` passed AI handoff #46202233485.
+- XY-C1 run #46201627592 still targets `74fa07c1c98a633660a453e15d4a6b40ee233606`; Build was in progress and TRX/artifact remained pending at last inspection. This is not same-SHA validation of current main.
+- Defect: `mdev_wdm_main()` unlinked global `QMI_CLIENT_ID` on every WDM add/remove event, even when `QMI_HANDLE_PDH` represented a live or ambiguous packet-data session. QMI stop requires the persisted WDS CID that owns that PDH; a PDH-only state fails stop preflight with `EIO` and cannot allocate a replacement CID.
+- This source slice checks the PDH marker through `modem_qmi_status_file_read()` before cleanup. It unlinks the CID only when the PDH read returns `ENOENT`; a valid, pending/malformed or unreadable PDH state preserves the CID. The host policy test covers absent, present and error states. This deliberately fails closed; it does not yet bind global QMI markers to a physical `portid/devnum`, so stale-PDH reconciliation across replacement by a different modem remains a follow-up.
+- Fetch the resulting live main SHA and exact-SHA USB modem workflow before claiming this fix verified.
 
 ## Current repository state
 
-- OpenVPN certificate generation now defaults to RSA-2048 and DH-2048, requires SHA-256, rejects unsupported/weak numeric RSA sizes and refuses to reuse an RSA key whose strength cannot be verified or is below 2048 bits.
-- Existing DH parameters are parsed; weak legacy material is regenerated to a same-directory temporary file, verified before atomic replacement, and kept under the compatibility filename `dh1024.pem`.
-- The OpenVPN key-permissions regression uses disposable fake OpenSSL/OpenVPN executables and temporary storage. Its shell syntax check had passed on the parent; the execution test had been blocked by a malformed test-script splice. The follow-up restores the missing assertions and removes duplicated trailing content.
-- VPN's CCD generator uses a complete transactional ACL snapshot and publishes each staged CCD file with its opened parent-directory fd. The checker now matches that actual durability-aware API.
+- OpenVPN certificate generation defaults to RSA-2048 and DH-2048, requires SHA-256, rejects reused RSA keys whose strength cannot be verified or is below 2048 bits, and atomically upgrades weak legacy DH material.
+- On `931cc3032b8637f0fa33077f47f13acc8f81234e`, OpenVPN key-permissions and VPN server lifecycle checks passed. The handoff documentation contract passed on docs-only `ab5afa9e9dab5a26e800a9dbf26a5227bfd3a9d1`.
+- QMI WDS start/stop still uses the persisted WDS CID and checked PDH status. The new WDM hotplug guard preserves that stop authority whenever PDH is present or cannot be inspected.
+- The QMI owner markers remain global rather than explicitly bound to USB port/devnum. Any later cleanup of a stale PDH after physical removal must be identity-aware; do not remove PDH merely to unblock a new modem.
 
 ## Active task
 
-- First action: fetch live `main` and exact-`head_sha` results for OpenVPN certificate key permissions, VPN server stability, AI handoff, Process lifecycle, NVRAM audit and XY-C1.
-- Diagnose any new exact-SHA FAIL from its job log. Do not weaken the 2048-bit RSA/DH floor or SHA-256 requirement to make a test pass.
-- If XY-C1 is PENDING, continue an independent security/stability fix. Do not claim L3 until Build, TRX verification and artifact upload pass on the same SHA.
+- Run and inspect the exact-SHA USB modem identity stability workflow triggered by this commit. Confirm GNU89/Werror/ASan policy regression, source contract and workflow path filters.
+- If it fails, inspect the exact job log and fix the cause without weakening fail-closed QMI status semantics.
+- After the QMI guard passes, the next independent slice should consider persisting a QMI WDS owner identity (`portid` + `devnum`) so a removed/replaced modem can be reconciled without ever using another modem's WDS CID.
+- If XY-C1 remains PENDING, continue independent work; do not wait or claim L3.
 
 ## Verification boundary
 
-- Parent SHA `74fa07c1c98a633660a453e15d4a6b40ee233606`: AI handoff and Process PASS; OpenVPN key-permissions and VPN lifecycle FAIL for the two test/contract defects above; XY-C1 Build IN_PROGRESS, TRX/artifact PENDING at last observation.
-- This follow-up has restored the failing test and corrected the checker; exact-SHA execution results are pending until workflows run on its resulting SHA.
-- L3: only `9a89a0dd330593e611fe0a6086195bfd04d608bc` has a same-SHA Build + TRX + artifact PASS. Do not transfer L3 to later SHAs.
-- L4: no physical router crypto validation, MIPS/uClibc runtime test, live VPN handshake or hardware modem/storage test is claimed.
+- Parent validation: OpenVPN key permissions and VPN server stability PASS on `931cc3032b8637f0fa33077f47f13acc8f81234e`; AI handoff PASS on `ab5afa9e9dab5a26e800a9dbf26a5227bfd3a9d1`. Process inventory PASS only on `74fa07c1c98a633660a453e15d4a6b40ee233606`; NVRAM audit PASS only on `7fb2debe1c946e2673113646c1a6a51b7f4f001f`.
+- Current QMI source change: host policy and workflow regression are committed in this slice; exact-SHA CI result is pending until the run completes. No physical USB/QMI modem hotplug validation is claimed.
+- L3: only `9a89a0dd330593e611fe0a6086195bfd04d608bc` has same-SHA Build + TRX + artifact PASS. Do not transfer L3 to later SHAs.
+- L4: no physical router, multi-modem hub, live QMI WDS session, MIPS/uClibc runtime or hardware WAN test is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the AI handoff documentation run for the latest documentation-only commit; confirm the required heading/first-action contract now passes.
-2. Retain the OpenVPN source-validation evidence on `931cc3032b8637f0fa33077f47f13acc8f81234e`: certificate key-permissions #46202106161 PASS and VPN server lifecycle #46202106110 PASS. Re-check only if relevant source files change.
-3. Poll XY-C1 run #46201627592, which still targets `74fa07c1c98a633660a453e15d4a6b40ee233606`; its Build was in progress and TRX/artifact were pending. Do not transfer its result to later SHAs.
-4. Continue the next independent stability/security issue while firmware remains pending; QMI WDM marker ownership is a candidate for investigation, not yet a confirmed fix.
+1. Fetch live `main` and the exact-`head_sha` USB modem identity stability run for the new QMI guard; inspect failures from job logs.
+2. Confirm the AI handoff documentation contract on the new main SHA, then inspect any triggered OpenVPN/VPN/Process/NVRAM workflows without transferring results from prior SHAs.
+3. Poll XY-C1 #46201627592 but treat it as a run for `74fa07c1c98a633660a453e15d4a6b40ee233606`, not the new source SHA.
+4. After the guard passes, start the QMI owner-identity follow-up; keep physical-hardware claims out of the handoff until actually tested.
 
 ## Mandatory handoff checkpoint
 

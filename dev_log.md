@@ -1,3 +1,12 @@
+## 2026-11-29 — Preserve QMI WDS CID while packet-data state may exist
+
+- `mdev_wdm_main()` previously removed `/tmp/qmi-client-id` for every WDM add and remove event. When `/tmp/qmi-handle` was valid, pending, malformed or unreadable, that discarded the only persisted WDS CID capable of stopping the corresponding session; QMI stop preflight then rejected the PDH-only state with `EIO`.
+- Added a fail-closed cleanup gate: read the PDH marker with the hardened status-file reader and clear the CID only when the read returns `ENOENT`. Preserve the CID for every present or uncertain PDH state.
+- Added policy regressions for absent, present, malformed and unreadable PDH status, and tightened the USB modem workflow source contract to require the read/gate ordering before CID unlink. Updated the P1 roadmap row and handoff.
+- This protects exact-session stop authority but does not yet encode physical USB owner identity; stale-PDH cleanup after a different modem replaces the old device remains a separate follow-up. Exact-SHA USB modem Actions pending; no device runtime claim.
+
+---
+
 ## 2026-11-29 — Restore required next-action heading in session handoff
 
 - The source-validation follow-up `931cc3032b8637f0fa33077f47f13acc8f81234e` passed OpenVPN certificate private-key permissions run #46202106161 and VPN server lifecycle run #46202106110.
