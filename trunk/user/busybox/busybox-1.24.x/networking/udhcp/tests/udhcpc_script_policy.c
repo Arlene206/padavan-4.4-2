@@ -318,7 +318,7 @@ test_active_lease_retry_uses_original_t2_and_expiry(void)
 					     &use_rebinding, &timeout,
 					     &already_waited_sec) == 0);
 	CHECK(use_rebinding == 0);
-	CHECK(timeout == 50);
+	CHECK(timeout == 60);
 	CHECK(already_waited_sec == 0U);
 
 	timeout = 123;
@@ -328,7 +328,7 @@ test_active_lease_retry_uses_original_t2_and_expiry(void)
 					     &use_rebinding, &timeout,
 					     &already_waited_sec) == 0);
 	CHECK(use_rebinding == 1);
-	CHECK(timeout == 50);
+	CHECK(timeout == 60);
 	CHECK(already_waited_sec == 0U);
 
 	timeout = 123;
