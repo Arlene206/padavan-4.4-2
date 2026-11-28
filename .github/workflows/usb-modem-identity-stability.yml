@@ -1251,6 +1251,11 @@ jobs:
           assert "test_alphanumeric_addresses_use_gsm_7bit_encoding" in wms_number_test
           assert "uqmi_wms_address_has_payload_after_prefix" in wms_number_policy
           assert "test_address_must_contain_data_after_international_prefix" in wms_number_test
+          assert "test_addresses_must_fit_seven_bit_encoder" in wms_number_test
+          assert "uqmi_wms_address_is_7bit_ascii" in wms_number_policy
+          assert "uqmi_wms_address_is_7bit_ascii(_send.smsc)" in wms_source
+          assert "uqmi_wms_address_is_7bit_ascii(_send.target)" in wms_source
+          assert "SMS addresses must be 7-bit ASCII" in wms_source
           assert "uqmi_wms_address_has_payload_after_prefix(_send.smsc)" in wms_source
           assert "uqmi_wms_address_has_payload_after_prefix(_send.target)" in wms_source
           assert "Invalid SMS address" in wms_source

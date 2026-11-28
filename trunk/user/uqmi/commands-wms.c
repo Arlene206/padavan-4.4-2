@@ -556,6 +556,12 @@ cmd_wms_send_message_prepare(struct qmi_dev *qmi, struct qmi_request *req, struc
 	if (_send.flash)
 		dcs |= 0x10;
 
+	if (!uqmi_wms_address_is_7bit_ascii(_send.smsc) ||
+	    !uqmi_wms_address_is_7bit_ascii(_send.target)) {
+		blobmsg_add_string(&status, "error", "SMS addresses must be 7-bit ASCII");
+		return QMI_CMD_EXIT;
+	}
+
 	cur += pdu_encode_number(cur, _send.smsc, true);
 	*(cur++) = first_octet;
 	*(cur++) = 0; /* reference */
