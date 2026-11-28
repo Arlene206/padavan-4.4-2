@@ -614,6 +614,9 @@ jobs:
           assert "disk tuning failed for %s (status %d); continuing storage mount" in sd_hotplug
           assert sd_hotplug.index("if (tune_status != 0)") < sd_hotplug.index("check_root_partition")
           assert "(swapoff_status != 0 || tune_status != 0 || mount_status != 0 || topology_status != 0)" in sd_hotplug
+          assert "if (!storage_disk_name_is_valid(disk_name, 0))" in sd_hotplug
+          assert "invalid SCSI disk identity" in sd_hotplug
+          assert sd_hotplug.index("memcpy(disk_name, device_name, disk_len)") < sd_hotplug.index("storage_disk_name_is_valid(disk_name, 0)") < sd_hotplug.index("tune_status = _eval")
           assert sd_hotplug.index("tune_status = _eval") < sd_hotplug.index("if (tune_status != 0)") < sd_hotplug.index("check_root_partition")
           assert "status=1" in hddtune
           assert 'exit "$status"' in hddtune
@@ -1444,6 +1447,7 @@ jobs:
               '"mmcblk0boot1"',
               '"mmcblk0rpmb"',
               '"mmcblk0gp0"',
+              '"sda1x"',
               "overlong[180]",
               "not-a-proc-partitions-row",
           ):

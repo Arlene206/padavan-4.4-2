@@ -77,6 +77,8 @@ test_whole_disk_device_names_are_exact(void)
 	assert(storage_disk_name_is_valid("sda", 0));
 	assert(storage_disk_name_is_valid("sdaa", 0));
 	assert(!storage_disk_name_is_valid("sda1", 0));
+	/* "sda1x2" is not a partition: trimming its final digit yields "sda1x". */
+	assert(!storage_disk_name_is_valid("sda1x", 0));
 	assert(!storage_disk_name_is_valid("sd", 0));
 	assert(!storage_disk_name_is_valid("sdA", 0));
 

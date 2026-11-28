@@ -152,6 +152,12 @@ mdev_sd_main(int argc, char **argv)
 
 	memcpy(disk_name, device_name, disk_len);
 	disk_name[disk_len] = '\0';
+	/* Reject malformed disk prefixes before tuning or mounting a node. */
+	if (!storage_disk_name_is_valid(disk_name, 0)) {
+		logmessage("Storage", "invalid SCSI disk identity %s; refusing mount", device_name);
+		topology_status = 1;
+		goto out_unlock;
+	}
 	if (disk_len == len) {
 		char *tune_argv[] = { "/sbin/hddtune.sh", disk_name, NULL };
 
