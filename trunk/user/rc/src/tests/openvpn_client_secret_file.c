@@ -7,6 +7,23 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/* Inject bounded fsync interruptions without linker wrapping. */
+static unsigned int openvpn_secret_fsync_calls;
+static unsigned int openvpn_secret_fsync_eintr_remaining;
+
+static int
+openvpn_secret_test_fsync(int fd)
+{
+	openvpn_secret_fsync_calls++;
+	if (openvpn_secret_fsync_eintr_remaining != 0) {
+		openvpn_secret_fsync_eintr_remaining--;
+		errno = EINTR;
+		return -1;
+	}
+	return fsync(fd);
+}
+
+#define CONFIG_FILE_SYNC_FSYNC(fd) openvpn_secret_test_fsync(fd)
 #include "openvpn_client_secret_file.h"
 
 static void
@@ -75,6 +92,29 @@ main(void)
 	assert(after.st_nlink == 1);
 	assert(before.st_ino != after.st_ino);
 	read_exact(secret, "vpn-user\nvpn-password\n");
+
+	/* Eight transient EINTRs are retried, then fsync completes successfully. */
+	openvpn_secret_fsync_calls = 0;
+	openvpn_secret_fsync_eintr_remaining = CONFIG_FILE_SYNC_MAX_EINTR_RETRIES;
+	assert(openvpn_client_secret_publish(
+		secret, "retry-user", "retry-password") == 0);
+	assert(openvpn_secret_fsync_calls ==
+	       CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U);
+	read_exact(secret, "retry-user\nretry-password\n");
+
+	/* The ninth consecutive EINTR is returned; publication must stay atomic. */
+	openvpn_secret_fsync_calls = 0;
+	openvpn_secret_fsync_eintr_remaining =
+		CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U;
+	errno = 0;
+	assert(openvpn_client_secret_publish(
+		secret, "must-not-publish", "not-published") == -1);
+	assert(errno == EINTR);
+	assert(openvpn_secret_fsync_calls ==
+	       CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U);
+	openvpn_secret_fsync_eintr_remaining = 0;
+	read_exact(secret, "retry-user\nretry-password\n");
+	assert(count_staged_files(directory, "secret.tmp.") == 0);
 
 	assert(config_file_sync_parent(secret) == 0);
 	assert(snprintf(missing_parent, sizeof(missing_parent),

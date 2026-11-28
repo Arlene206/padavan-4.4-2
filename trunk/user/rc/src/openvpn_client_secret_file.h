@@ -71,10 +71,7 @@ openvpn_client_secret_publish(const char *path, const char *username,
 		goto failed;
 	}
 
-	do {
-		sync_result = fsync(fileno(fp));
-	} while (sync_result != 0 && errno == EINTR);
-	if (sync_result != 0)
+	if (config_file_sync_fd(fileno(fp)) != 0)
 		goto failed;
 
 	if (fclose(fp) != 0) {
