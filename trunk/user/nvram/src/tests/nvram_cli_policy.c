@@ -152,16 +152,46 @@ static int test_checked_get_error_status(void)
     return 1;
 }
 
+
+static int test_table_key_match_accepts_exact_and_decimal_indexed_names(void)
+{
+    CHECK(nvram_cli_table_key_matches("vts_port_x", "vts_port_x"));
+    CHECK(nvram_cli_table_key_matches("vts_port_x0", "vts_port_x"));
+    CHECK(nvram_cli_table_key_matches("vts_port_x12", "vts_port_x"));
+    CHECK(nvram_cli_table_key_matches("acc_username", "acc_username"));
+    CHECK(nvram_cli_table_key_matches("acc_username1", "acc_username"));
+    CHECK(nvram_cli_table_key_matches("dhcp_staticip_x63", "dhcp_staticip_x"));
+    return 1;
+}
+
+static int test_table_key_match_rejects_substring_and_malformed_names(void)
+{
+    CHECK(!nvram_cli_table_key_matches(NULL, "vts_port_x"));
+    CHECK(!nvram_cli_table_key_matches("vts_port_x0", NULL));
+    CHECK(!nvram_cli_table_key_matches("vts_port_x0", ""));
+    CHECK(!nvram_cli_table_key_matches("evil_vts_port_x0", "vts_port_x"));
+    CHECK(!nvram_cli_table_key_matches("vts_port_x0_evil", "vts_port_x"));
+    CHECK(!nvram_cli_table_key_matches("vts_port_xevil", "vts_port_x"));
+    CHECK(!nvram_cli_table_key_matches("vts_port_x1a", "vts_port_x"));
+    CHECK(!nvram_cli_table_key_matches("vts_port_x-1", "vts_port_x"));
+    CHECK(!nvram_cli_table_key_matches("vts_port_x 1", "vts_port_x"));
+    CHECK(!nvram_cli_table_key_matches("vts_port", "vts_port_x"));
+    return 1;
+}
+
 int main(void)
 {
     if (!test_checked_get_error_status() ||
         !test_sensitive_buffer_clear_erases_complete_region() ||
         !test_valid_assignments() || !test_rejects_invalid_assignments() ||
         !test_max_value_length_boundary() ||
-        !test_exact_buffer_boundary())
+        !test_exact_buffer_boundary() ||
+        !test_table_key_match_accepts_exact_and_decimal_indexed_names() ||
+        !test_table_key_match_rejects_substring_and_malformed_names())
         return 1;
     puts("NVRAM CLI maximum assignment boundary: PASS");
     puts("NVRAM CLI sensitive-buffer erasure: PASS");
     puts("NVRAM CLI assignment and checked-get policy: PASS");
+    puts("NVRAM restore table-key allowlist: PASS");
     return 0;
 }

@@ -298,6 +298,38 @@ def run() -> int:
         if marker not in cli_test:
             failures.append("NVRAM CLI maximum assignment regression is missing " + marker)
 
+    # Restore may include exact router keys and indexed table keys only.
+    try:
+        restore_filter = extract_function(cli_source, "is_sys_param")
+        if "strcmp(p, np->name)==0" not in restore_filter:
+            failures.append("NVRAM restore must retain exact router-default key matching")
+        if "nvram_cli_table_key_matches(p, np->name)" not in restore_filter:
+            failures.append("NVRAM restore table keys must use the exact/numeric-index matcher")
+        if "strstr(" in restore_filter:
+            failures.append("NVRAM restore must not whitelist arbitrary substring matches")
+        restore_apply = extract_function(cli_source, "nvram_restore_should_apply")
+        if "is_sys_param((char *)name)" not in restore_apply:
+            failures.append("NVRAM restore must enforce the system-key allowlist per record")
+    except ValueError as error:
+        failures.append("NVRAM restore allowlist source contract: " + str(error))
+
+    for marker in (
+        "nvram_cli_table_key_matches(const char *name, const char *prefix)",
+        "strncmp(name, prefix, prefix_length)",
+        "return *suffix == '\\\\0';",
+    ):
+        if marker not in cli_policy:
+            failures.append("NVRAM restore table-key matcher is missing " + marker)
+    for marker in (
+        "test_table_key_match_accepts_exact_and_decimal_indexed_names",
+        "test_table_key_match_rejects_substring_and_malformed_names",
+        "nvram_cli_table_key_matches(\"evil_vts_port_x0\", \"vts_port_x\")",
+        "nvram_cli_table_key_matches(\"vts_port_x0_evil\", \"vts_port_x\")",
+        "NVRAM restore table-key allowlist: PASS",
+    ):
+        if marker not in cli_test:
+            failures.append("NVRAM restore table-key regression is missing " + marker)
+
     # A raw userland ioctl/device path is allowed only in the locked shared adapter.
     raw_hits: list[tuple[str, int, str]] = []
     adapter_raw_count = 0

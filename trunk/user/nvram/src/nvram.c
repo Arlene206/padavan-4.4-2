@@ -82,7 +82,7 @@ static int is_sys_param(char *p)
 
 	for (np = tables_defaults; np->name; np++)
 	{
-		if (strstr(p, np->name))
+		if (nvram_cli_table_key_matches(p, np->name))
 			return 1;
 	}
 

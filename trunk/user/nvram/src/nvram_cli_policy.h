@@ -74,4 +74,35 @@ nvram_cli_get_error_status(int api_status, int saved_errno)
     return EIO;
 }
 
+/*
+ * Table defaults describe a key itself or the base of a decimal-indexed
+ * table. Match only that complete grammar; substring matches can whitelist
+ * unrelated profile names that merely contain a privileged table key.
+ */
+static int
+nvram_cli_table_key_matches(const char *name, const char *prefix)
+{
+    const unsigned char *suffix;
+    size_t prefix_length;
+
+    if (!name || !prefix || !*prefix)
+        return 0;
+
+    prefix_length = strlen(prefix);
+    if (strncmp(name, prefix, prefix_length) != 0)
+        return 0;
+
+    suffix = (const unsigned char *)(name + prefix_length);
+    if (*suffix == '\\0')
+        return 1;
+    if (*suffix < '0' || *suffix > '9')
+        return 0;
+
+    do {
+        ++suffix;
+    } while (*suffix >= '0' && *suffix <= '9');
+
+    return *suffix == '\\0';
+}
+
 #endif /* NVRAM_CLI_POLICY_H */
