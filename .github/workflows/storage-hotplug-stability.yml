@@ -1462,10 +1462,11 @@ jobs:
           for signature in ("mdev_sd_main(", "mdev_mmc_main("):
               body = function_body(hotplug, signature)
               operation_lock = body.index("storage_operation_lock_acquire(file_lock)")
-              remove_branch = body.index("if (!get_hotplug_action(action))")
+              invalid_action = body.index("if (hotplug_action < 0)")
+              remove_branch = body.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE)")
               mount_call = body.index("_eval(mount_argv, NULL, 0, NULL)")
               unlock = body.index("out_unlock:")
-              assert operation_lock < remove_branch < mount_call < unlock
+              assert operation_lock < invalid_action < remove_branch < mount_call < unlock
               unplug = body[remove_branch:body.index("goto out_unlock;", remove_branch)]
               assert unplug.index("swapoff_status = report_device_swapoff(device_name)") < unplug.index("queue_storage_hotplug_notification(device_name, ")
               assert 'queue_storage_hotplug_notification(device_name, "on_unplug_mass_storage")' in unplug
