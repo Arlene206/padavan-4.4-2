@@ -1,3 +1,12 @@
+## 2026-11-28 — Fix newline scanning in SmartDNS comment-aware checker
+
+- Exact DNSMasq run #46167387634 on `f989bde` passed every SmartDNS shell regression, including redirect reconciliation, then the Python checker failed at `smartdns_dnsmasq_ensure_stage_separator`.
+- The comment-skipper added in `f989bde` searched for literal backslash+n instead of a newline because the Python source literal was over-escaped. It therefore skipped from the first shell comment to end-of-file. Both line-comment branches now search for an actual newline.
+- Exact AI handoff #46167387655 PASS on `f989bde`. The corrected checker requires another exact-head DNSMasq/AI run. Local Python execution NOT RUN.
+- Parent main SHA: `f989bde7bae783e11aa9f54e3155121b784da6a1`; result: THIS COMMIT.
+
+---
+
 ## 2026-11-28 — Make SmartDNS source-contract parser comment-aware
 
 - DNSMasq lifecycle run #46167232557 on `b13ebe5` executed every SmartDNS shell regression successfully, including the four new redirect-reconciliation cases, then failed in `check_smartdns_dnsmasq_config.py` because its generic function-body scanner treated the apostrophe in a shell comment ("Change_iptable's") as an opening quote and reported an unterminated function.
