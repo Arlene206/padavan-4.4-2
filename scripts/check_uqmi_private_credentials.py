@@ -69,7 +69,7 @@ def main() -> None:
     for value in ("pin_code", "username", "password"):
         assert f"modem_qmi_credentials_wipe({value}," in qmi_start
     assert "credentials_file.path" in qmi_start
-    assert "static int qmi_control_network(const *, int);" in modem
+    assert "static int qmi_control_network(const char *, int);" in modem
     start_result = qmi_start.index("attempt_status = modem_qmi_start_attempt_status(")
     credential_cleanup = qmi_start.index(
         "cleanup_status = modem_qmi_credentials_file_cleanup(&credentials_file);",
