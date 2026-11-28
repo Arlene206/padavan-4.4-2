@@ -2973,6 +2973,6 @@ assert "test_sigchld_reaper_cannot_steal_synchronous_child" in sync_wait_test
 assert "test_mask_helpers_reject_invalid_inputs_and_report_failures" in sync_wait_test
 assert "trunk/user/shared/src/shutils_sync_wait_policy.h" in process_workflow
 assert "trunk/user/shared/src/tests/shutils_sync_wait_policy.c" in process_workflow
-assert "Compile and run synchronous _eval SIGCHLD ownership regression" in process_workflow
+assert 'ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/shutils-sync-wait-policy"' in process_workflow
 assert "trunk/user/shared/src/shutils_sync_wait_policy.h" in xy_workflow
 print("Synchronous _eval child ownership against PID 1 SIGCHLD reaper: PASS")
