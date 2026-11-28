@@ -1031,12 +1031,21 @@ for marker in (
     'values[2].value = context->ifname;',
     'values[3].value = context->remote_ip;',
     'values[4].value = context->dns;',
-    "dhcp_lease_nvram_publish(",
+    "dhcp_lease_nvram_publish_if_current(",
+    "ppp_wan_ipup_get_nvram_value_checked",
     "ppp_wan_ipup_set_nvram_value_status",
     "values[i].previous_value = previous_text[i];",
-    "dhcp_lease_nvram_restore(",
+    "dhcp_lease_nvram_restore_if_current(",
 ):
-    require(marker in ipup_publish, "PPP ip-up complete snapshot/restore missing: " + marker)
+    require(marker in ipup_publish, "PPP ip-up guarded complete snapshot/restore missing: " + marker)
+require("dhcp_lease_nvram_publish(" not in ipup_publish and
+        "dhcp_lease_nvram_restore(" not in ipup_publish,
+        "PPP ip-up must not use unguarded tuple publication or rollback")
+ipup_get_checked = body(ppp, "ppp_wan_ipup_get_nvram_value_checked(")
+require("if (api_result == 0)" in ipup_get_checked and
+        '*value = "";' in ipup_get_checked and
+        "if (api_result != 1 || !stored_value)" in ipup_get_checked,
+        "PPP ip-up compare helper must normalize empty values and reject malformed getter status")
 require("nvram_transaction_set(context->transaction, wan_param" in ipup_writer and
         "saved_errno ? saved_errno : EIO" in ipup_writer,
         "PPP ip-up snapshot writer must check transaction result and errno")
