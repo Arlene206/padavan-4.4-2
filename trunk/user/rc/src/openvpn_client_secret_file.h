@@ -24,7 +24,6 @@ openvpn_client_secret_publish(const char *path, const char *username,
 {
 	char staged_path[PATH_MAX];
 	int fd = -1;
-	int sync_result;
 	int saved_errno;
 	int path_len;
 	FILE *fp = NULL;
