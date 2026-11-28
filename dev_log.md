@@ -1,3 +1,12 @@
+## 2026-11-28 — Close SmartDNS redirect-reconciliation L2 validation
+
+- Exact DNSMasq lifecycle run #46167655699 and AI handoff run #46167655697 both completed SUCCESS on main SHA `9e6c3df539604df9ac41905486b50a9c39724370`. All shell regression steps, source-contract assertions and handoff-document checks passed after the shell-comment parser correction.
+- The production SmartDNS change remains `b13ebe5df8506fee36987e928cc32a0969fb47e3`; later descendants through `9e6c3df539604df9ac41905486b50a9c39724370` only adjust checker/handoff/log. XY-C1 firmware run #46167232588 is still `IN_PROGRESS` on the exact production source SHA; L3 remains pending until Build, TRX and artifact upload complete.
+- LAN DHCP leasefail/live lease transitions remain a roadmap follow-up, but this focused review found no new defect to justify changing the explicitly advisory `leasefail` callback.
+- Hardware DNS traffic and physical router L4 remain NOT VERIFIED. No local build/test command was run in this API-only session.
+
+---
+
 ## 2026-11-28 — Restrict source comment parsing to shell syntax
 
 - Exact DNSMasq run #46167519858 on `56a081a` again passed the complete SmartDNS shell regression suite, then the Python checker failed while parsing `smartdns_config_publish_deduplicated`.
