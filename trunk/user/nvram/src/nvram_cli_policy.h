@@ -93,7 +93,7 @@ nvram_cli_table_key_matches(const char *name, const char *prefix)
         return 0;
 
     suffix = (const unsigned char *)(name + prefix_length);
-    if (*suffix == '\\0')
+    if (*suffix == '\0')
         return 1;
     if (*suffix < '0' || *suffix > '9')
         return 0;
@@ -102,7 +102,7 @@ nvram_cli_table_key_matches(const char *name, const char *prefix)
         ++suffix;
     } while (*suffix >= '0' && *suffix <= '9');
 
-    return *suffix == '\\0';
+    return *suffix == '\0';
 }
 
 #endif /* NVRAM_CLI_POLICY_H */

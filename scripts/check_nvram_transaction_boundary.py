@@ -316,7 +316,7 @@ def run() -> int:
     for marker in (
         "nvram_cli_table_key_matches(const char *name, const char *prefix)",
         "strncmp(name, prefix, prefix_length)",
-        "return *suffix == '\\\\0';",
+        "return *suffix == '\\0';",
     ):
         if marker not in cli_policy:
             failures.append("NVRAM restore table-key matcher is missing " + marker)
