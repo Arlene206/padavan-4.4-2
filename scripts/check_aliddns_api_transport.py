@@ -389,7 +389,7 @@ for marker in (
     "AliDDNS interrupted post-KILL wait remains an incomplete stop: PASS",
     "AliDDNS restart refuses to launch when keeper remains alive: PASS",
     "AliDDNS keeper discovery refuses incomplete /proc visibility: PASS",
- "AliDDNS cmdline read errors remain UNKNOWN and block false ABSENT stop results: PASS",
+        "AliDDNS cmdline read errors remain UNKNOWN and block false ABSENT stop results: PASS",
     "AliDDNS polling interval rejects invalid/zero values and bounds normalization: PASS",
     "AliDDNS enable and interval NVRAM read failures do not overwrite configured values: PASS",
     "AliDDNS invalid enable selector preserves the current service state: PASS",
