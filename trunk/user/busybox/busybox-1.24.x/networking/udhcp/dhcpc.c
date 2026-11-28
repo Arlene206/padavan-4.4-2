@@ -1496,8 +1496,11 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 	uint32_t xid = xid; /* for compiler */
 	int packet_num;
 	int timeout; /* must be signed */
-	int rebind_timeout;
 	unsigned already_waited_sec;
+	unsigned int lease_t1_deadline = 0U;
+	unsigned int lease_t2_deadline = 0U;
+	unsigned int lease_expiry_deadline = 0U;
+	int lease_deadlines_valid = 0;
 	unsigned opt;
 	IF_FEATURE_UDHCPC_ARPING(unsigned arpping_ms;)
 	int max_fd;
@@ -1658,7 +1661,6 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 	change_listen_mode(LISTEN_RAW);
 	packet_num = 0;
 	timeout = 0;
-	rebind_timeout = 0;
 	already_waited_sec = 0;
 
 	/* Main event loop. select() waits on signal pipe and possibly
@@ -1670,7 +1672,6 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 		struct dhcp_packet packet;
 		/* Keep the value defined when a wait is skipped; reset before select(). */
 		unsigned timestamp_before_wait = 0;
-		unsigned timer_overrun = 0;
 
 		//bb_error_msg("sockfd:%d, listen_mode:%d", sockfd, listen_mode);
 
@@ -1747,12 +1748,7 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 			if (clientid_mac_ptr)
 				memcpy(clientid_mac_ptr, client_config.client_mac, 6);
 
-			/*
-			 * Carry time beyond this interval into the next halved renewal
-			 * or rebinding timeout instead of extending the lease.
-			 */
-			timer_overrun = udhcpc_retry_timer_overrun(
-				timeout, already_waited_sec);
+			/* The scheduled timer has elapsed. */
 			already_waited_sec = 0;
 
 			switch (state) {
@@ -1801,51 +1797,48 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 				change_listen_mode(LISTEN_RAW);
 				state = INIT_SELECTING;
 				goto leasefail;
-			case BOUND:
-				/* 1/2 lease passed, enter renewing state */
+			case BOUND: {
+				unsigned int now = (unsigned int)monotonic_sec();
+				unsigned int remaining_t1 = lease_deadlines_valid ?
+					udhcpc_deadline_remaining_seconds(now, lease_t1_deadline) : 0U;
+				if (remaining_t1 > 0U) {
+					timeout = (int)remaining_t1;
+					already_waited_sec = 0;
+					continue;
+				}
 				state = RENEWING;
 				client_config.first_secs = 0; /* make secs field count from 0 */
 				change_listen_mode(LISTEN_KERNEL);
 				log1("Entering renew state");
-				/* fall right through */
+				/* fall through */
+			}
 			case RENEW_REQUESTED: /* manual (SIGUSR1) renew */
 			case_RENEW_REQUESTED:
-			case RENEWING:
-				if (timeout > rebind_timeout) {
-					/* send an unicast renew request */
-			/* Sometimes observed to fail (EADDRNOTAVAIL) to bind
-			 * a new UDP socket for sending inside send_renew.
-			 * I hazard to guess existing listening socket
-			 * is somehow conflicting with it, but why is it
-			 * not deterministic then?! Strange.
-			 * Anyway, it does recover by eventually failing through
-			 * into INIT_SELECTING state.
-			 */
+			case RENEWING: {
+				unsigned int now = (unsigned int)monotonic_sec();
+				if (!lease_deadlines_valid ||
+				    udhcpc_deadline_remaining_seconds(now, lease_t2_deadline) == 0U) {
+					log1("Entering rebinding state");
+					state = REBINDING;
+					change_listen_mode(LISTEN_RAW);
+				} else {
+					state = RENEWING;
+					change_listen_mode(LISTEN_KERNEL);
 					send_renew(xid, server_addr, requested_ip);
-					timeout >>= 1;
-					already_waited_sec = timer_overrun;
+					timeout = (int)udhcpc_deadline_retry_delay(now, lease_t2_deadline);
+					already_waited_sec = 0;
 					continue;
 				}
-				/* Timed out, enter rebinding state */
-				log1("Entering rebinding state");
-				state = REBINDING;
-				/* fall right through */
-			case REBINDING:
-				/* Switch to bcast receive */
+			}
+				/* fall through to broadcast rebinding */
+			case REBINDING: {
+				unsigned int now = (unsigned int)monotonic_sec();
 				change_listen_mode(LISTEN_RAW);
-				/* Lease is *really* about to run out,
-				 * try to find DHCP server using broadcast */
-				if (timeout > 0) {
-					/* send a broadcast renew request */
-					send_renew(xid, 0 /*INADDR_ANY*/, requested_ip);
-					timeout >>= 1;
-					already_waited_sec = timer_overrun;
-					continue;
-				}
-				/* Timed out, enter init only after the old lease is deconfigured. */
-				bb_info_msg("Lease lost, entering init state");
-				{
-					int deconfig_status = udhcp_run_script(NULL, "deconfig");
+				if (!lease_deadlines_valid ||
+				    udhcpc_deadline_remaining_seconds(now, lease_expiry_deadline) == 0U) {
+					int deconfig_status;
+					bb_info_msg("Lease expired, entering init state");
+					deconfig_status = udhcp_run_script(NULL, "deconfig");
 					if (udhcpc_deconfig_retry_required(deconfig_status)) {
 						bb_error_msg("lease-expiry deconfig failed; deferring DHCP restart");
 						udhcpc_schedule_deconfig_retry(INIT_SELECTING, 0,
@@ -1853,14 +1846,21 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 							&already_waited_sec);
 						continue;
 					}
+					lease_deadlines_valid = 0;
+					state = INIT_SELECTING;
+					change_listen_mode(LISTEN_RAW);
+					client_config.first_secs = 0; /* make secs field count from 0 */
+					requested_ip = 0;
+					timeout = 0;
+					packet_num = 0;
+					already_waited_sec = 0;
+					continue;
 				}
-				state = INIT_SELECTING;
-				change_listen_mode(LISTEN_RAW);
-				client_config.first_secs = 0; /* make secs field count from 0 */
-				requested_ip = 0;
-				/*timeout = 0; - already is */
-				packet_num = 0;
+				send_renew(xid, 0 /*INADDR_ANY*/, requested_ip);
+				timeout = (int)udhcpc_deadline_retry_delay(now, lease_expiry_deadline);
+				already_waited_sec = 0;
 				continue;
+			}
 			case DECONFIG_PENDING:
 				{
 					int deconfig_status = udhcp_run_script(NULL, "deconfig");
@@ -1873,6 +1873,8 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 				}
 				state = deconfig_resume_state;
 				deconfig_release_on_usr2 = 0;
+				if (state == INIT_SELECTING || state == RELEASED)
+					lease_deadlines_valid = 0;
 
 				if (state == INIT_SELECTING) {
 					change_listen_mode(LISTEN_RAW);
@@ -1903,6 +1905,7 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 					}
 					bb_info_msg("DHCPDECLINE sent; restarting address selection");
 					state = INIT_SELECTING;
+					lease_deadlines_valid = 0;
 					change_listen_mode(LISTEN_RAW);
 					client_config.first_secs = 0;
 					requested_ip = 0;
@@ -1935,25 +1938,14 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 				continue;
 			}
 			if (state == RENEW_REQUESTED) {
-				/* We might be either on the same network
-				 * (in which case renew might work),
-				 * or we might be on a completely different one
-				 * (in which case renew won't ever succeed).
-				 * For the second case, must make sure timeout
-				 * is not too big, or else we can send
-				 * futile renew requests for hours.
-				 * (Ab)use -A TIMEOUT value (usually 20 sec)
-				 * as a cap on the timeout.
-				 */
-				if (timeout > rebind_timeout)
-					rebind_timeout = 0;
-				if (timeout > tryagain_timeout)
-					timeout = tryagain_timeout;
-				/* Keep unicasting the first renew only */
-				if (rebind_timeout == 0)
-					rebind_timeout = timeout / 2;
+				/* Start immediately; later retries are bounded by the
+				 * original lease's T2 and expiry deadlines. */
+				timeout = 0;
+				already_waited_sec = 0;
 				goto case_RENEW_REQUESTED;
 			}
+			if (state == INIT_SELECTING)
+				lease_deadlines_valid = 0;
 			/* Start things over */
 			packet_num = 0;
 			/* Kill any timeouts, user wants this to hurry along */
@@ -1968,6 +1960,7 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 					udhcpc_schedule_deconfig_retry(RELEASED, 0, tryagain_timeout,
 						&timeout, &packet_num, &already_waited_sec);
 				} else {
+					lease_deadlines_valid = 0;
 					timeout = INT_MAX;
 				}
 				continue;
@@ -1978,6 +1971,7 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 				udhcpc_schedule_deconfig_retry(RELEASED, 0, tryagain_timeout,
 					&timeout, &packet_num, &already_waited_sec);
 			} else {
+				lease_deadlines_valid = 0;
 				timeout = INT_MAX;
 			}
 			continue;
@@ -2117,6 +2111,13 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 				uint8_t *lease_time_option;
 				unsigned int lease_time_length;
 				int lease_time_status;
+				uint8_t *renewal_time_option;
+				unsigned int renewal_time_length;
+				int renewal_time_status;
+				uint8_t *rebinding_time_option;
+				unsigned int rebinding_time_length;
+				int rebinding_time_status;
+				uint32_t renewal_seconds, rebinding_seconds;
 				const char *script_name;
 				int script_status, lease_plan_status, deconfig_status;
 
@@ -2165,6 +2166,42 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 					lease_seconds = udhcpc_lease_time_effective(
 						lease_seconds, 1);
 				}
+
+				renewal_time_status = udhcp_get_option_with_length(
+					&packet, DHCP_RENEWAL_TIME, &renewal_time_option,
+					&renewal_time_length);
+				rebinding_time_status = udhcp_get_option_with_length(
+					&packet, DHCP_REBINDING_TIME, &rebinding_time_option,
+					&rebinding_time_length);
+				if (!udhcpc_uint32_option_status_valid(
+					    renewal_time_status, renewal_time_length) ||
+				    !udhcpc_uint32_option_status_valid(
+					    rebinding_time_status, rebinding_time_length)) {
+					bb_error_msg("malformed DHCP T1/T2 option; deferring ACK");
+					udhcpc_script_failure_prepare_retry(state == REQUESTING,
+						tryagain_timeout, 0, &timeout,
+						&already_waited_sec, &packet_num);
+					continue;
+				}
+				renewal_seconds = 0U;
+				rebinding_seconds = 0U;
+				if (renewal_time_status > 0)
+					move_from_unaligned32(renewal_seconds, renewal_time_option);
+				if (rebinding_time_status > 0)
+					move_from_unaligned32(rebinding_seconds, rebinding_time_option);
+				renewal_seconds = ntohl(renewal_seconds);
+				rebinding_seconds = ntohl(rebinding_seconds);
+				if (udhcpc_lease_times_resolve(
+					    lease_seconds, renewal_time_status > 0,
+					    renewal_seconds, rebinding_time_status > 0,
+					    rebinding_seconds, &renewal_seconds,
+					    &rebinding_seconds) != 0) {
+					bb_error_msg("invalid DHCP T1/T2 ordering; deferring ACK");
+					udhcpc_script_failure_prepare_retry(state == REQUESTING,
+						tryagain_timeout, 0, &timeout,
+						&already_waited_sec, &packet_num);
+					continue;
+				}
 #if ENABLE_FEATURE_UDHCPC_ARPING
 				if (opt & OPT_a) {
 					int decline_status, arp_probe_status, arp_probe_errno;
@@ -2185,9 +2222,23 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 						arp_probe_errno = errno ? errno : EIO;
 						bb_error_msg("ARP conflict probe failed (errno %d); deferring DHCP ACK",
 							arp_probe_errno);
-						udhcpc_script_failure_prepare_retry(state == REQUESTING,
-							tryagain_timeout, arp_probe_elapsed_sec, &timeout,
-							&already_waited_sec, &packet_num);
+						if (state == REQUESTING || !lease_deadlines_valid) {
+							udhcpc_script_failure_prepare_retry(state == REQUESTING,
+								tryagain_timeout, arp_probe_elapsed_sec, &timeout,
+								&already_waited_sec, &packet_num);
+						} else {
+							unsigned int now = (unsigned int)monotonic_sec();
+							if (udhcpc_deadline_remaining_seconds(now, lease_t2_deadline) == 0U) {
+								state = REBINDING;
+								change_listen_mode(LISTEN_RAW);
+								timeout = (int)udhcpc_deadline_retry_delay(now, lease_expiry_deadline);
+							} else {
+								state = RENEWING;
+								change_listen_mode(LISTEN_KERNEL);
+								timeout = (int)udhcpc_deadline_retry_delay(now, lease_t2_deadline);
+							}
+							already_waited_sec = 0;
+						}
 						continue;
 					}
 					if (arp_probe_status == 0) {
@@ -2226,6 +2277,7 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 							}
 						}
 
+						lease_deadlines_valid = 0;
 						if (udhcpc_packet_send_failed(decline_status)) {
 							change_listen_mode(LISTEN_NONE);
 							state = DECLINE_PENDING;
@@ -2255,9 +2307,27 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 				if (script_status != 0) {
 					bb_error_msg("not committing DHCP lease after %s script failure",
 						script_name);
-					udhcpc_script_failure_prepare_retry(state == REQUESTING,
-						tryagain_timeout, script_elapsed, &timeout,
-						&already_waited_sec, &packet_num);
+					if (state == REQUESTING) {
+						udhcpc_script_failure_prepare_retry(1,
+							tryagain_timeout, script_elapsed, &timeout,
+							&already_waited_sec, &packet_num);
+					} else if (lease_deadlines_valid) {
+						unsigned int now = (unsigned int)monotonic_sec();
+						if (udhcpc_deadline_remaining_seconds(now, lease_t2_deadline) == 0U) {
+							state = REBINDING;
+							change_listen_mode(LISTEN_RAW);
+							timeout = (int)udhcpc_deadline_retry_delay(now, lease_expiry_deadline);
+						} else {
+							state = RENEWING;
+							change_listen_mode(LISTEN_KERNEL);
+							timeout = (int)udhcpc_deadline_retry_delay(now, lease_t2_deadline);
+						}
+						already_waited_sec = 0;
+					} else {
+						udhcpc_script_failure_prepare_retry(0,
+							tryagain_timeout, script_elapsed, &timeout,
+							&already_waited_sec, &packet_num);
+					}
 					if (udhcpc_bound_script_failure_requires_deconfig(
 						    state == REQUESTING)) {
 						/*
@@ -2286,9 +2356,11 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 				 * expired, remove the just-published configuration before
 				 * returning to discovery; a failed cleanup stays pending.
 				 */
-				lease_plan_status = udhcpc_lease_script_plan(lease_seconds,
-					script_elapsed, &timeout, &already_waited_sec);
+				lease_plan_status = udhcpc_lease_script_plan(
+					lease_seconds, renewal_seconds, script_elapsed,
+					&timeout, &already_waited_sec);
 				if (lease_plan_status != 0) {
+					lease_deadlines_valid = 0;
 					if (lease_plan_status > 0)
 						bb_error_msg("DHCP lease expired while %s script was running; deconfiguring",
 							script_name);
@@ -2316,7 +2388,10 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 				 * replying server for the next unicast renew/release. */
 				server_addr = udhcpc_server_addr_after_ack(server_addr,
 					state == REBINDING, server_id_status > 0, svid);
-				rebind_timeout = timeout / 8;
+				lease_t1_deadline = start + renewal_seconds;
+				lease_t2_deadline = start + rebinding_seconds;
+				lease_expiry_deadline = start + lease_seconds;
+				lease_deadlines_valid = 1;
 
 				requested_ip = packet.yiaddr;
 				state = BOUND;
@@ -2380,6 +2455,7 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 						continue;
 					}
 				}
+				lease_deadlines_valid = 0;
 				change_listen_mode(LISTEN_RAW);
 				sleep(3); /* avoid excessive network traffic */
 				state = INIT_SELECTING;

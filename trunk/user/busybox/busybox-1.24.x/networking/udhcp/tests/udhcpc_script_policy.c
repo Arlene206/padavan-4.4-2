@@ -220,43 +220,106 @@ test_successful_event_script_consumes_only_the_elapsed_lease_time(void)
 	int timeout;
 	unsigned already_waited_sec;
 
-	/* Before T1, preserve the original renewal deadline. */
-	CHECK(udhcpc_lease_script_plan(16U, 7U, &timeout,
+	CHECK(udhcpc_lease_script_plan(16U, 8U, 7U, &timeout,
 				       &already_waited_sec) == 0);
-	CHECK(timeout == 8);
-	CHECK(already_waited_sec == 7U);
-
-	/* At T1, renewal starts immediately with the full post-T1 budget. */
-	CHECK(udhcpc_lease_script_plan(16U, 8U, &timeout,
+	CHECK(timeout == 1 && already_waited_sec == 0U);
+	CHECK(udhcpc_lease_script_plan(16U, 8U, 8U, &timeout,
 				       &already_waited_sec) == 0);
-	CHECK(timeout == 8);
-	CHECK(already_waited_sec == 8U);
-
-	/* Past T1 but before expiry: start immediately, bounded by lease left. */
-	CHECK(udhcpc_lease_script_plan(16U, 10U, &timeout,
+	CHECK(timeout == 0 && already_waited_sec == 0U);
+	CHECK(udhcpc_lease_script_plan(16U, 8U, 10U, &timeout,
 				       &already_waited_sec) == 0);
-	CHECK(timeout == 6);
-	CHECK(already_waited_sec == 6U);
-	CHECK(udhcpc_wait_remaining_seconds(timeout, already_waited_sec) == 0U);
-
-	CHECK(udhcpc_lease_script_plan(17U, 9U, &timeout,
+	CHECK(timeout == 0 && already_waited_sec == 0U);
+	CHECK(udhcpc_lease_script_plan(17U, 8U, 7U, &timeout,
 				       &already_waited_sec) == 0);
-	CHECK(timeout == 8);
-	CHECK(already_waited_sec == 8U);
-
-	/* A callback that finishes at or after expiry cannot publish a lease. */
-	CHECK(udhcpc_lease_script_plan(16U, 16U, &timeout,
+	CHECK(timeout == 1 && already_waited_sec == 0U);
+	CHECK(udhcpc_lease_script_plan(17U, 8U, 9U, &timeout,
+				       &already_waited_sec) == 0);
+	CHECK(timeout == 0 && already_waited_sec == 0U);
+	CHECK(udhcpc_lease_script_plan(16U, 8U, 16U, &timeout,
 				       &already_waited_sec) == 1);
-	CHECK(timeout == 0);
-	CHECK(already_waited_sec == 0U);
-	CHECK(udhcpc_lease_script_plan(16U, 100U, &timeout,
+	CHECK(timeout == 0 && already_waited_sec == 0U);
+	CHECK(udhcpc_lease_script_plan(16U, 8U, 100U, &timeout,
 				       &already_waited_sec) == 1);
-	CHECK(udhcpc_lease_script_plan(0U, 0U, &timeout,
+	CHECK(udhcpc_lease_script_plan(0U, 8U, 0U, &timeout,
 				       &already_waited_sec) == 1);
-
-	CHECK(udhcpc_lease_script_plan(16U, 1U, NULL,
+	CHECK(udhcpc_lease_script_plan(16U, 8U, 1U, NULL,
 				       &already_waited_sec) == -1);
-	CHECK(udhcpc_lease_script_plan(16U, 1U, &timeout, NULL) == -1);
+	CHECK(udhcpc_lease_script_plan(16U, 8U, 1U, &timeout, NULL) == -1);
+	CHECK(udhcpc_lease_script_plan(16U, 0U, 1U, &timeout,
+				       &already_waited_sec) == -1);
+	return 0;
+}
+
+
+static int
+test_dhcp_t1_t2_defaults_and_server_values(void)
+{
+	uint32_t t1, t2;
+
+	CHECK(udhcpc_uint32_option_status_valid(0, 0U));
+	CHECK(udhcpc_uint32_option_status_valid(1, sizeof(uint32_t)));
+	CHECK(!udhcpc_uint32_option_status_valid(-1, 0U));
+	CHECK(!udhcpc_uint32_option_status_valid(2, sizeof(uint32_t)));
+	CHECK(!udhcpc_uint32_option_status_valid(1, 0U));
+	CHECK(!udhcpc_uint32_option_status_valid(1, 3U));
+	CHECK(!udhcpc_uint32_option_status_valid(1, 5U));
+	CHECK(!udhcpc_uint32_option_status_valid(0, sizeof(uint32_t)));
+
+	CHECK(udhcpc_lease_times_resolve(3600U, 0, 0U, 0, 0U, &t1, &t2) == 0);
+	CHECK(t1 == 1800U && t2 == 3150U);
+	CHECK(udhcpc_lease_times_resolve(3600U, 1, 600U, 1, 3000U, &t1, &t2) == 0);
+	CHECK(t1 == 600U && t2 == 3000U);
+	CHECK(udhcpc_lease_times_resolve(3600U, 1, 600U, 0, 0U, &t1, &t2) == 0);
+	CHECK(t1 == 600U && t2 == 3150U);
+	CHECK(udhcpc_lease_times_resolve(3600U, 0, 0U, 1, 3000U, &t1, &t2) == 0);
+	CHECK(t1 == 1800U && t2 == 3000U);
+	CHECK(udhcpc_lease_times_resolve(3600U, 1, 0U, 1, 3000U, &t1, &t2) != 0);
+	CHECK(udhcpc_lease_times_resolve(3600U, 1, 3000U, 1, 3000U, &t1, &t2) != 0);
+	CHECK(udhcpc_lease_times_resolve(3600U, 1, 3200U, 1, 3500U, &t1, &t2) != 0);
+	CHECK(udhcpc_lease_times_resolve(3600U, 1, 600U, 1, 3600U, &t1, &t2) != 0);
+	CHECK(udhcpc_lease_times_resolve(16U, 0, 0U, 0, 0U, &t1, &t2) == 0);
+	CHECK(t1 == 8U && t2 == 14U);
+	CHECK(udhcpc_lease_times_resolve(0U, 0, 0U, 0, 0U, &t1, &t2) != 0);
+	CHECK(udhcpc_lease_times_resolve(3600U, 0, 0U, 0, 0U, NULL, &t2) != 0);
+	return 0;
+}
+
+static int
+test_absolute_renewal_retry_stays_inside_deadline(void)
+{
+	unsigned int deadline = 1000U;
+
+	CHECK(udhcpc_deadline_remaining_seconds(0U, deadline) == 1000U);
+	CHECK(udhcpc_deadline_retry_delay(0U, deadline) == 500U);
+	CHECK(udhcpc_deadline_retry_delay(500U, deadline) == 250U);
+	CHECK(udhcpc_deadline_retry_delay(750U, deadline) == 125U);
+	CHECK(udhcpc_deadline_retry_delay(875U, deadline) == 62U);
+	CHECK(udhcpc_deadline_retry_delay(937U, deadline) == 60U);
+	CHECK(udhcpc_deadline_retry_delay(940U, deadline) == 60U);
+	CHECK(udhcpc_deadline_retry_delay(995U, deadline) == 5U);
+	CHECK(udhcpc_deadline_retry_delay(1000U, deadline) == 0U);
+	CHECK(udhcpc_deadline_remaining_seconds(0xfffffff0U, 0x10U) == 32U);
+	CHECK(udhcpc_deadline_retry_delay(0xfffffff0U, 0x10U) == 32U);
+	CHECK(udhcpc_deadline_remaining_seconds(1001U, deadline) == 0U);
+	return 0;
+}
+
+static int
+test_event_script_plan_uses_server_supplied_t1(void)
+{
+	int timeout;
+	unsigned already_waited_sec;
+
+	CHECK(udhcpc_lease_script_plan(3600U, 600U, 100U, &timeout,
+				       &already_waited_sec) == 0);
+	CHECK(timeout == 500 && already_waited_sec == 0U);
+	CHECK(udhcpc_lease_script_plan(3600U, 600U, 700U, &timeout,
+				       &already_waited_sec) == 0);
+	CHECK(timeout == 0 && already_waited_sec == 0U);
+	CHECK(udhcpc_lease_script_plan(3600U, 600U, 3600U, &timeout,
+				       &already_waited_sec) == 1);
+	CHECK(udhcpc_lease_script_plan(3600U, 3600U, 1U, &timeout,
+				       &already_waited_sec) == -1);
 	return 0;
 }
 
@@ -878,6 +941,9 @@ int main(void)
 	    test_option_bitmap_mask_uses_unsigned_high_bit() != 0 ||
 	    test_effective_lease_time_bounds_match_client_timer() != 0 ||
 	    test_lease_time_option_requires_exactly_one_uint32() != 0 ||
+	    test_dhcp_t1_t2_defaults_and_server_values() != 0 ||
+	    test_absolute_renewal_retry_stays_inside_deadline() != 0 ||
+	    test_event_script_plan_uses_server_supplied_t1() != 0 ||
     test_successful_event_script_consumes_only_the_elapsed_lease_time() != 0 ||
 	    test_nak_only_deconfigures_an_active_lease() != 0 ||
 	    test_ack_server_id_filter_respects_selected_server() != 0 ||

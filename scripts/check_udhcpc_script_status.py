@@ -317,7 +317,7 @@ lease_time_decode = ack.index(
 lease_time_normalize = ack.index(
     "udhcpc_lease_time_effective(", lease_time_decode)
 lease_time_policy = function_body(
-    policy, "udhcpc_lease_time_option_status_valid(")
+    policy, "udhcpc_uint32_option_status_valid(")
 lease_time_policy_compact = "".join(lease_time_policy.split())
 assert "lookup_status==0?option_length==0U:" in lease_time_policy_compact
 assert ("lookup_status==1&&option_length==sizeof(uint32_t)"
@@ -358,7 +358,6 @@ for forbidden_commit in (
     "server_addr = udhcpc_server_addr_after_ack(",
     "already_waited_sec = script_elapsed;",
     "timeout = lease_seconds / 2;",
-    "rebind_timeout = timeout / 8;",
     "requested_ip = packet.yiaddr;",
     "state = BOUND;",
 ):
@@ -373,13 +372,15 @@ lease_cleanup_retry = ack.index("udhcpc_schedule_deconfig_retry(INIT_SELECTING, 
 lease_cleanup_continue = ack.index("continue;", lease_cleanup_retry)
 server_address_commit = ack.index("server_addr = udhcpc_server_addr_after_ack(",
                                   lease_cleanup_continue)
-rebind_deadline_commit = ack.index("rebind_timeout = timeout / 8;", server_address_commit)
-requested_ip_commit = ack.index("requested_ip = packet.yiaddr;", rebind_deadline_commit)
+t1_deadline_commit = ack.index("lease_t1_deadline = start + renewal_seconds;", server_address_commit)
+t2_deadline_commit = ack.index("lease_t2_deadline = start + rebinding_seconds;", t1_deadline_commit)
+expiry_deadline_commit = ack.index("lease_expiry_deadline = start + lease_seconds;", t2_deadline_commit)
+requested_ip_commit = ack.index("requested_ip = packet.yiaddr;", expiry_deadline_commit)
 bound_transition = ack.index("state = BOUND;", requested_ip_commit)
 assert (final_continue < lease_script_plan_commit < lease_expiry_commit <
         lease_cleanup_commit < lease_cleanup_retry < lease_cleanup_continue <
-        server_address_commit < rebind_deadline_commit <
-        requested_ip_commit < bound_transition)
+        server_address_commit < t1_deadline_commit < t2_deadline_commit <
+        expiry_deadline_commit < requested_ip_commit < bound_transition)
 assert "state == REBINDING" in ack[server_address_commit:bound_transition]
 assert "server_id_status > 0" in ack[server_address_commit:bound_transition]
 assert "udhcpc_server_addr_after_ack" in policy
@@ -399,20 +400,21 @@ lease_deconfig_retry = ack.index("udhcpc_schedule_deconfig_retry(INIT_SELECTING,
 lease_deconfig_continue = ack.index("continue;", lease_deconfig_retry)
 server_address_commit = ack.index("server_addr = udhcpc_server_addr_after_ack(",
                                   lease_deconfig_continue)
-rebind_deadline_commit = ack.index("rebind_timeout = timeout / 8;", server_address_commit)
-requested_ip_commit = ack.index("requested_ip = packet.yiaddr;", rebind_deadline_commit)
+t1_deadline_commit = ack.index("lease_t1_deadline = start + renewal_seconds;", server_address_commit)
+t2_deadline_commit = ack.index("lease_t2_deadline = start + rebinding_seconds;", t1_deadline_commit)
+expiry_deadline_commit = ack.index("lease_expiry_deadline = start + lease_seconds;", t2_deadline_commit)
+requested_ip_commit = ack.index("requested_ip = packet.yiaddr;", expiry_deadline_commit)
 bound_transition = ack.index("state = BOUND;", requested_ip_commit)
 assert (final_continue < lease_script_plan < lease_expiry_gate <
         lease_deconfig < lease_deconfig_retry < lease_deconfig_continue <
-        server_address_commit < rebind_deadline_commit <
-        requested_ip_commit < bound_transition)
+        server_address_commit < t1_deadline_commit < t2_deadline_commit <
+        expiry_deadline_commit < requested_ip_commit < bound_transition)
 assert "already_waited_sec = script_elapsed;" not in ack
-lease_plan_call = "udhcpc_lease_script_plan(lease_seconds,script_elapsed," in "".join(ack.split())
+lease_plan_call = "udhcpc_lease_script_plan(lease_seconds,renewal_seconds,script_elapsed," in "".join(ack.split())
 assert lease_plan_call
-assert "lease_seconds - script_elapsed" in policy
+assert "renewal_seconds - script_elapsed" in policy
 assert "script_elapsed >= lease_seconds" in policy
-assert "already_waited_sec = remaining;" in policy
-assert "already_waited_sec = script_elapsed;" in policy
+assert "*already_waited_sec = 0;" in policy
 assert "test_successful_event_script_consumes_only_the_elapsed_lease_time" in test
 assert "test_successful_event_script_consumes_only_the_elapsed_lease_time() != 0" in test
 assert "DHCPACK for %s" in ack
@@ -785,9 +787,12 @@ assert "script_elapsed >= remaining" in policy
 assert "*already_waited_sec += script_elapsed;" in policy
 assert "udhcpc_retry_timer_remaining(*timeout, *already_waited_sec)" in policy
 assert "udhcpc_retry_timer_overrun" in policy
-assert "unsigned timer_overrun = 0;" in dhcpc
-assert "timer_overrun = udhcpc_retry_timer_overrun(" in dhcpc
-assert dhcpc.count("already_waited_sec = timer_overrun;") == 2
+assert "timer_overrun" not in dhcpc
+assert "lease_t1_deadline" in dhcpc
+assert "lease_t2_deadline" in dhcpc
+assert "lease_expiry_deadline" in dhcpc
+assert "udhcpc_deadline_retry_delay(" in dhcpc
+assert "rebind_timeout" not in dhcpc
 assert "return script_status != 0;" in policy
 assert "test_failed_deconfig_blocks_state_transition" in test
 assert "udhcpc_bound_script_failure_requires_deconfig" in policy
@@ -833,3 +838,39 @@ for path in paths:
     assert pr_filters.count(quoted) == 1, "pull_request path count: " + path
 
 print("udhcpc event-script status and lease-state source contracts: PASS")
+
+# RFC 2131/2132 T1/T2 options and absolute monotonic deadline regression.
+assert "#define DHCP_RENEWAL_TIME       0x3a" in common_header
+assert "#define DHCP_REBINDING_TIME     0x3b" in common_header
+assert "{ OPTION_U32 | OPTION_REQ                  , 0x3a }" in common
+assert "{ OPTION_U32 | OPTION_REQ                  , 0x3b }" in common
+assert '"renewal" "\\0"' in common
+assert '"rebinding" "\\0"' in common
+uint32_policy = function_body(policy, "udhcpc_uint32_option_status_valid(")
+assert "lookup_status == 0 ? option_length == 0U" in uint32_policy
+assert "lookup_status == 1 && option_length == sizeof(uint32_t)" in uint32_policy
+lease_times_policy = function_body(policy, "udhcpc_lease_times_resolve(")
+assert "lease_seconds / 2U" in lease_times_policy
+assert "(lease_seconds * 7U) / 8U" in lease_times_policy
+assert "renewal >= rebinding" in lease_times_policy
+assert "rebinding >= lease_seconds" in lease_times_policy
+deadline_policy = function_body(policy, "udhcpc_deadline_remaining_seconds(")
+assert "(int32_t)(deadline - now)" in deadline_policy
+retry_policy = function_body(policy, "udhcpc_deadline_retry_delay(")
+assert "remaining / 2U" in retry_policy
+assert "if (delay < 60U)" in retry_policy
+assert "if (delay > remaining)" in retry_policy
+assert "test_dhcp_t1_t2_defaults_and_server_values" in test
+assert "test_absolute_renewal_retry_stays_inside_deadline" in test
+assert "test_event_script_plan_uses_server_supplied_t1" in test
+assert "test_dhcp_t1_t2_defaults_and_server_values() != 0" in test
+assert "test_absolute_renewal_retry_stays_inside_deadline() != 0" in test
+assert "test_event_script_plan_uses_server_supplied_t1() != 0" in test
+assert "DHCP_RENEWAL_TIME" in ack and "DHCP_REBINDING_TIME" in ack
+assert ack.index("DHCP_RENEWAL_TIME") < ack.index("DHCP_REBINDING_TIME")
+assert ack.index("DHCP_REBINDING_TIME") < ack.index("udhcpc_lease_times_resolve(")
+assert ack.index("udhcpc_lease_times_resolve(") < ack.index("script_status = udhcp_run_script")
+assert "lease_t1_deadline = start + renewal_seconds;" in ack
+assert "lease_t2_deadline = start + rebinding_seconds;" in ack
+assert "lease_expiry_deadline = start + lease_seconds;" in ack
+assert "lease_deadlines_valid = 1;" in ack

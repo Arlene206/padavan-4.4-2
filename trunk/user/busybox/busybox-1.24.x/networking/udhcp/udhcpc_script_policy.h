@@ -160,11 +160,66 @@ udhcpc_lease_time_effective(uint32_t lease_seconds, int option_valid)
  * Lookup status: -1 malformed, 0 absent, 1 present.
  */
 static inline int
-udhcpc_lease_time_option_status_valid(int lookup_status,
-				      unsigned int option_length)
+udhcpc_uint32_option_status_valid(int lookup_status,
+				  unsigned int option_length)
 {
 	return lookup_status == 0 ? option_length == 0U :
 		lookup_status == 1 && option_length == sizeof(uint32_t);
+}
+
+static inline int
+udhcpc_lease_time_option_status_valid(int lookup_status,
+				      unsigned int option_length)
+{
+	return udhcpc_uint32_option_status_valid(lookup_status, option_length);
+}
+
+/* RFC 2131 defaults: T1=0.5*lease and T2=0.875*lease. */
+static inline int
+udhcpc_lease_times_resolve(uint32_t lease_seconds,
+			   int has_renewal_time, uint32_t renewal_time,
+			   int has_rebinding_time, uint32_t rebinding_time,
+			   uint32_t *renewal_seconds,
+			   uint32_t *rebinding_seconds)
+{
+	uint32_t renewal, rebinding;
+
+	if (!renewal_seconds || !rebinding_seconds || lease_seconds == 0U)
+		return -1;
+	renewal = has_renewal_time ? renewal_time : lease_seconds / 2U;
+	rebinding = has_rebinding_time ? rebinding_time :
+		(lease_seconds * 7U) / 8U;
+	if (renewal == 0U || renewal >= rebinding ||
+	    rebinding >= lease_seconds)
+		return -1;
+	*renewal_seconds = renewal;
+	*rebinding_seconds = rebinding;
+	return 0;
+}
+
+/* Lease durations are bounded below INT32_MAX, so signed deltas safely
+ * compare monotonic deadlines across unsigned counter wraparound. */
+static inline unsigned int
+udhcpc_deadline_remaining_seconds(unsigned int now, unsigned int deadline)
+{
+	int32_t remaining = (int32_t)(deadline - now);
+	return remaining > 0 ? (unsigned int)remaining : 0U;
+}
+
+/* Retry halfway to T2/expiry (minimum 60s), capped at the deadline. */
+static inline unsigned int
+udhcpc_deadline_retry_delay(unsigned int now, unsigned int deadline)
+{
+	unsigned int remaining, delay;
+	remaining = udhcpc_deadline_remaining_seconds(now, deadline);
+	if (remaining == 0U)
+		return 0U;
+	delay = remaining / 2U;
+	if (delay < 60U)
+		delay = 60U;
+	if (delay > remaining)
+		delay = remaining;
+	return delay;
 }
 
 /*
@@ -177,10 +232,11 @@ udhcpc_lease_time_option_status_valid(int lookup_status,
  * it remains valid, and -1 for invalid output pointers.
  */
 static inline int
-udhcpc_lease_script_plan(uint32_t lease_seconds, unsigned script_elapsed,
-			 int *timeout, unsigned *already_waited_sec)
+udhcpc_lease_script_plan(uint32_t lease_seconds, uint32_t renewal_seconds,
+			 unsigned script_elapsed, int *timeout,
+			 unsigned *already_waited_sec)
 {
-	unsigned int renew_at, remaining;
+	unsigned int renew_at;
 
 	if (!timeout || !already_waited_sec)
 		return -1;
@@ -188,18 +244,11 @@ udhcpc_lease_script_plan(uint32_t lease_seconds, unsigned script_elapsed,
 	*already_waited_sec = 0;
 	if (lease_seconds == 0U || script_elapsed >= lease_seconds)
 		return 1;
-
-	renew_at = lease_seconds / 2U;
-	if (renew_at == 0U)
-		renew_at = 1U;
-	if (script_elapsed < renew_at) {
-		*timeout = (int)renew_at;
-		*already_waited_sec = script_elapsed;
-	} else {
-		remaining = lease_seconds - script_elapsed;
-		*timeout = (int)remaining;
-		*already_waited_sec = remaining;
-	}
+	if (renewal_seconds == 0U || renewal_seconds >= lease_seconds)
+		return -1;
+	renew_at = renewal_seconds;
+	if (script_elapsed < renew_at)
+		*timeout = (int)(renew_at - script_elapsed);
 	return 0;
 }
 

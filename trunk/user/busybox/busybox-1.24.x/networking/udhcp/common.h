@@ -134,6 +134,8 @@ enum {
 //#define DHCP_WINS_SERVER      0x2c
 #define DHCP_REQUESTED_IP       0x32 /* sent by client if specific IP is wanted */
 #define DHCP_LEASE_TIME         0x33
+#define DHCP_RENEWAL_TIME       0x3a /* RFC 2132 option 58 (T1) */
+#define DHCP_REBINDING_TIME     0x3b /* RFC 2132 option 59 (T2) */
 #define DHCP_OPTION_OVERLOAD    0x34
 #define DHCP_MESSAGE_TYPE       0x35
 #define DHCP_SERVER_ID          0x36 /* by default server's IP */
