@@ -542,6 +542,12 @@ cmd_wms_send_message_prepare(struct qmi_dev *qmi, struct qmi_request *req, struc
 		return QMI_CMD_EXIT;
 	}
 
+	if (!uqmi_wms_address_has_payload_after_prefix(_send.smsc) ||
+	    !uqmi_wms_address_has_payload_after_prefix(_send.target)) {
+		blobmsg_add_string(&status, "error", "Invalid SMS address");
+		return QMI_CMD_EXIT;
+	}
+
 	if (strlen(_send.smsc) > 16 || strlen(_send.target) > 16 || strlen(arg) > 160) {
 		blobmsg_add_string(&status, "error", "Argument too long");
 		return QMI_CMD_EXIT;

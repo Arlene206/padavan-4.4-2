@@ -21,11 +21,23 @@ test_alphanumeric_addresses_use_gsm_7bit_encoding(void)
 	assert(!uqmi_wms_number_is_decimal(NULL));
 }
 
+static void
+test_address_must_contain_data_after_international_prefix(void)
+{
+	assert(uqmi_wms_address_has_payload_after_prefix("12345"));
+	assert(uqmi_wms_address_has_payload_after_prefix("+12345"));
+	assert(uqmi_wms_address_has_payload_after_prefix("INFO"));
+	assert(!uqmi_wms_address_has_payload_after_prefix(NULL));
+	assert(!uqmi_wms_address_has_payload_after_prefix(""));
+	assert(!uqmi_wms_address_has_payload_after_prefix("+"));
+}
+
 int
 main(void)
 {
 	test_decimal_addresses_use_semi_octet_encoding();
 	test_alphanumeric_addresses_use_gsm_7bit_encoding();
-	puts("uqmi WMS decimal/alphanumeric address classification: PASS");
+	test_address_must_contain_data_after_international_prefix();
+	puts("uqmi WMS decimal/alphanumeric address validation: PASS");
 	return 0;
 }

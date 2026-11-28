@@ -1249,6 +1249,11 @@ jobs:
           assert "ascii = !uqmi_wms_number_is_decimal(str);" in wms_number_function
           assert "str[i] >= '0' || str[i] <= '9'" not in wms_number_function
           assert "test_alphanumeric_addresses_use_gsm_7bit_encoding" in wms_number_test
+          assert "uqmi_wms_address_has_payload_after_prefix" in wms_number_policy
+          assert "test_address_must_contain_data_after_international_prefix" in wms_number_test
+          assert "uqmi_wms_address_has_payload_after_prefix(_send.smsc)" in wms_source
+          assert "uqmi_wms_address_has_payload_after_prefix(_send.target)" in wms_source
+          assert "Invalid SMS address" in wms_source
           assert "for (; *text; ++text)" in wms_number_policy
           assert '#include "uqmi-nas-mode-policy.h"' in nas_source
           assert "uqmi_parse_nas_mode_mask(arg, modes, ARRAY_SIZE(modes), &val)" in nas_source
