@@ -141,18 +141,21 @@ fail:
 #endif
 
 static int
-modem_node_file_parse_devnum(char *contents, size_t length, int *devnum)
+modem_node_file_parse_identity(char *contents, size_t length, int *devnum,
+			       char *port_id_out, size_t port_id_size)
 {
 	char port_id[64];
 	char *line, *newline, *value, *cursor, *end;
 	size_t offset = 0, port_length;
 	long parsed_devnum;
 	int have_pref = 0, have_devnum = 0, have_port_id = 0;
+	int result_devnum = 0;
 
-	if (!contents || !devnum)
+	if (!devnum || !port_id_out || port_id_size == 0)
 		return EINVAL;
 	*devnum = 0;
-	if (length == 0 || length >= 128 ||
+	port_id_out[0] = '\0';
+	if (!contents || length == 0 || length >= 128 ||
 	    memchr(contents, '\0', length) != NULL ||
 	    contents[length - 1] != '\n')
 		return EINVAL;
@@ -184,7 +187,7 @@ modem_node_file_parse_devnum(char *contents, size_t length, int *devnum)
 			if (errno == ERANGE || *end != '\0' ||
 			    parsed_devnum < 1 || parsed_devnum > 127)
 				return EINVAL;
-			*devnum = (int)parsed_devnum;
+			result_devnum = (int)parsed_devnum;
 			have_devnum = 1;
 		} else if (strncmp(line, "portid=", 7) == 0) {
 			if (have_port_id)
@@ -208,16 +211,29 @@ modem_node_file_parse_devnum(char *contents, size_t length, int *devnum)
 		offset = (size_t)(newline - contents) + 1;
 	}
 	if (!have_pref || !have_devnum || !have_port_id ||
-	    !modem_node_usb_identity_is_valid(port_id, *devnum)) {
-		*devnum = 0;
+	    !modem_node_usb_identity_is_valid(port_id, result_devnum))
 		return EINVAL;
-	}
+	if (port_length >= port_id_size)
+		return ENAMETOOLONG;
+
+	*devnum = result_devnum;
+	memcpy(port_id_out, port_id, port_length + 1);
 	return 0;
 }
 
-/* Pin parent directories and reject symlinks/FIFOs before reading node identity. */
 static int
-modem_node_file_read_devnum(const char *directory, const char *name, int *devnum)
+modem_node_file_parse_devnum(char *contents, size_t length, int *devnum)
+{
+	char port_id[64];
+
+	return modem_node_file_parse_identity(contents, length, devnum,
+					      port_id, sizeof(port_id));
+}
+
+/* Pin the root-managed metadata directory and return both identity components. */
+static int
+modem_node_file_read_identity(const char *directory, const char *name,
+			      int *devnum, char *port_id, size_t port_id_size)
 {
 	char path[PATH_MAX], leaf[PATH_MAX], buffer[128], extra;
 	struct stat directory_stat, file_stat;
@@ -225,10 +241,12 @@ modem_node_file_read_devnum(const char *directory, const char *name, int *devnum
 	size_t used = 0;
 	ssize_t count;
 
-	if (!devnum)
-		return EINVAL;
-	*devnum = 0;
-	if (!directory || directory[0] != '/' ||
+	if (devnum)
+		*devnum = 0;
+	if (port_id && port_id_size > 0)
+		port_id[0] = '\0';
+	if (!devnum || !port_id || port_id_size == 0 ||
+	    !directory || directory[0] != '/' ||
 	    !modem_node_name_is_safe(name))
 		return EINVAL;
 	path_length = snprintf(path, sizeof(path), "%s/%s", directory, name);
@@ -293,15 +311,27 @@ modem_node_file_read_devnum(const char *directory, const char *name, int *devnum
 		used += (size_t)count;
 	}
 	if (status == 0)
-		status = modem_node_file_parse_devnum(buffer, used, devnum);
+		status = modem_node_file_parse_identity(
+			buffer, used, devnum, port_id, port_id_size);
 done:
 	if (fd >= 0 && close(fd) != 0 && status == 0)
 		status = errno > 0 ? errno : EIO;
 	if (directory_fd >= 0 && close(directory_fd) != 0 && status == 0)
 		status = errno > 0 ? errno : EIO;
-	if (status != 0)
+	if (status != 0) {
 		*devnum = 0;
+		port_id[0] = '\0';
+	}
 	return status;
+}
+
+static int
+modem_node_file_read_devnum(const char *directory, const char *name, int *devnum)
+{
+	char port_id[64];
+
+	return modem_node_file_read_identity(directory, name, devnum,
+					     port_id, sizeof(port_id));
 }
 
 static int

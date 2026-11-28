@@ -1,38 +1,37 @@
 # Session Handoff
 
-## 2026-11-28 — Reject non-contiguous Networkmap subnet masks
+## 2026-11-28 — Expose validated USB port identity from modem metadata
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Parent source SHA: `35f567046d162e56070b35b693bc39aa2151a139`. The previous Networkmap source workflow #46202900747 passed on this SHA; AI handoff #46202900743 and Process inventory #46202900738 also passed. NVRAM #46202900756 and XY-C1 #46202900749 were still in progress when this slice began.
-- New edge case: `inet_aton()` accepts non-contiguous IPv4 masks (for example `255.0.255.0`). Networkmap derives the number/range of scan hosts from the inverse mask, so non-contiguous input can produce incorrect subnet/broadcast calculations even though parsing succeeds. The ARP policy now requires a contiguous CIDR mask before startup or refresh proceeds.
-- The previous commit `35f567046d162e56070b35b693bc39aa2151a139` also rejects parsed-but-invalid zero/multicast/broadcast router MACs using the same tested sender-MAC policy. The exact Networkmap workflow on that SHA passed; this netmask follow-up requires its own exact-SHA check.
+- Repository: `Arlene206/padavan-4.4-2`; develop on `main`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Parent: `ba019d481b1a65e25c8fc27cf8b624d4af462cd6`. Its exact-SHA Networkmap signal #46203154505, AI handoff #46203154548 and Process inventory #46203154515 passed. NVRAM #46203154507 and XY-C1 #46203154551 remained in progress at the last poll.
+- Implemented a reusable `modem_node_file_read_identity()` accessor that returns both USB `portid` and `devnum` from the existing root-owned metadata record. It preserves the pinned-parent/O_NOFOLLOW/O_NONBLOCK/regular-file/owner/mode/link-count checks, parses into local state, and only publishes outputs after the entire identity validates. The legacy `read_devnum()` API delegates to it.
+- GNU89 regression additions verify exact port ID + devnum, too-small output buffers return ENAMETOOLONG with cleared outputs, and malformed duplicate metadata returns EINVAL with no partial identity. The existing USB modem workflow contract was updated to audit the new reader.
+- This is groundwork only: QMI CID/PDH markers are still not bound to a persisted physical modem identity. Do not claim the multi-modem ownership issue fixed yet.
 
 ## Current repository state
 
-- Networkmap now rejects missing/malformed LAN MAC/IP/netmask values, zero/multicast local MACs, and non-contiguous netmasks. Refresh validates before clearing the old static-IP snapshot; large-subnet ARP cache population occurs only after a successful reset.
-- QMI WDM hotplug guard passed exact USB workflow #46202474644 on `ef1dbda593f386e386503b751485b52049e689ed`; it preserves WDS CID whenever PDH is present or unreadable.
-- XY-C1 L3 pass #46201627592 is confirmed for SHA `74fa07c1c98a633660a453e15d4a6b40ee233606` only, artifact #15285754424 (12,853,892 bytes). No descendant SHA inherits L3.
-- QMI global PDH/CID markers still lack explicit USB physical-owner binding. This remains a follow-up; no live modem/hub validation is claimed.
+- Networkmap rejects malformed LAN configuration, zero/multicast/broadcast local MACs, and non-contiguous netmasks. The parent `ba019d481b1a65e25c8fc27cf8b624d4af462cd6` had Networkmap, AI handoff and Process inventory PASS; this new USB metadata reader does not touch Networkmap sources.
+- QMI WDM hotplug preserves the persisted WDS CID whenever PDH state is present or unreadable. Physical QMI owner metadata is still outstanding.
+- XY-C1 Build/TRX/artifact PASS remains confirmed only for SHA `74fa07c1c98a633660a453e15d4a6a51b7f4f001f`, artifact #15285754424; it cannot verify descendants.
 
 ## Active task
 
-- Verify the exact Networkmap source workflow triggered by this mask-validation commit. Diagnose from logs if any test or checker fails.
-- Poll XY-C1 #46202900749 and NVRAM #46202900756 on parent `35f567046d162e56070b35b693bc39aa2151a139`. Current source SHA needs its own firmware build, TRX and artifact.
-- After the Networkmap mask guard passes, continue with QMI physical owner metadata (`portid` + `devnum`) before changing stale-marker cleanup behavior.
+- First verify the exact-SHA USB modem identity workflow for this metadata reader; inspect failing job logs if any.
+- If the helper passes, use it to bind the global QMI WDS CID + PDH recovery markers to a single physical `portid/devnum`. Refuse cross-modem reuse/stop, preserve active/ambiguous markers, and handle legacy ownerless state fail-closed with explicit logging.
+- Poll parent XY-C1 #46203154551 and NVRAM #46203154507; current source changes need their own exact-SHA validation.
 
 ## Verification boundary
 
-- Parent `35f567046d162e56070b35b693bc39aa2151a139`: Networkmap signal #46202900747 PASS; AI handoff #46202900743 PASS; Process inventory #46202900738 PASS; NVRAM #46202900756 and XY-C1 #46202900749 were in progress at last poll.
-- Parent `6ecd48605f0141f9100086b7179136c1eb456c81`: Networkmap, AI handoff and Process inventory PASS; NVRAM later PASS; XY-C1 build remained pending then.
-- Older SHA `74fa07c1c98a633660a453e15d4a6a51b7f4f001f`: XY-C1 Build/TRX/artifact PASS via #46201627592; artifact #15285754424.
-- No physical-router L4, MIPS/uClibc runtime, live WAN or USB hardware behavior is claimed.
+- Parent `ba019d481b1a65e25c8fc27cf8b624d4af462cd6`: Networkmap #46203154505 PASS, AI handoff #46203154548 PASS, Process inventory #46203154515 PASS; NVRAM #46203154507 and XY-C1 #46203154551 in progress at last observation.
+- The new USB metadata reader has GNU89 regression/source-contract changes committed in this slice; exact-SHA Actions pending.
+- No physical modem, multi-modem hub or live QMI-session test is claimed. L3 remains the older confirmed `74fa07c...` SHA only.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and the exact-SHA Networkmap signal workflow for this netmask guard; inspect all steps and failure logs if not PASS.
-2. Poll XY-C1 #46202900749 and NVRAM #46202900756 for `35f567046d162e56070b35b693bc39aa2151a139`; keep their results tied to that SHA only.
-3. After Networkmap passes, design/test physical QMI owner binding before any PDH/CID auto-cleanup. Preserve uncertain markers and fail closed.
-4. Continue atomic complete-tree commits on `main`; do not modify the frozen backup branch.
+1. Fetch live `main` and exact-SHA USB modem identity workflow for this reader change; examine all jobs and logs if not PASS.
+2. Recheck NVRAM and XY-C1 parent runs #46203154507 / #46203154551 on `ba019d481b1a65e25c8fc27cf8b624d4af462cd6`; do not transfer their results to a descendant SHA.
+3. Continue physical QMI owner binding with the new identity reader. Never use a CID against a different or unidentified modem.
+4. Preserve the frozen backup branch and keep each logical task to one full tree/commit expected-SHA update.
 
 ## Mandatory handoff checkpoint
 

@@ -1,3 +1,12 @@
+## 2026-11-28 — Expose complete USB modem identity from protected metadata
+
+- Added `modem_node_file_read_identity()` to return validated USB `portid` and `devnum` together from the existing root-managed metadata record. It keeps the hardened pinned-parent, O_NOFOLLOW, O_NONBLOCK, owner/mode/link-count and bounded-read checks.
+- The parser now builds results in local variables and publishes outputs only after all required fields validate; failures clear both outputs. The old `modem_node_file_read_devnum()` remains as a compatibility wrapper.
+- Expanded `tests/modem_node_file.c` for exact port identity, short caller buffers, malformed duplicate fields and zeroed outputs; updated the USB workflow's embedded source-contract checks.
+- Parent `ba019d481b1a65e25c8fc27cf8b624d4af462cd6`: Networkmap #46203154505, AI handoff #46203154548, Process inventory #46203154515 PASS; NVRAM #46203154507 and XY-C1 #46203154551 were in progress. Exact-SHA USB check pending.
+
+---
+
 ## 2026-11-28 — Reject non-contiguous Networkmap subnet masks
 
 - `inet_aton()` accepts dotted IPv4 masks with discontiguous one-bits (such as `255.0.255.0`). The Networkmap scanner uses the inverse mask to derive its scan range, so the accepted string could produce an invalid scan/subnet boundary.

@@ -453,15 +453,27 @@ jobs:
           assert write_body.index("fchmod(fd, 0644)") < write_body.index("config_file_sync_fd(fd)")
           write_rename = write_body.index("rename(staging, path)")
           assert write_body.index("config_file_sync_parent(path)", write_rename) > write_rename
-          metadata_reader = body(metadata, "modem_node_file_read_devnum(")
+          metadata_reader = body(metadata, "modem_node_file_read_identity(")
           assert "config_file_open_parent_dir(path, leaf, sizeof(leaf))" in metadata_reader
           assert "openat(directory_fd, leaf" in metadata_reader
           assert "O_NOFOLLOW | O_NONBLOCK" in metadata_reader
           assert "file_stat.st_nlink != 1" in metadata_reader
-          assert "modem_node_file_parse_devnum(buffer, used, devnum)" in metadata_reader
-          assert "have_pref || !have_devnum || !have_port_id" in (
+          assert "modem_node_file_parse_identity(" in metadata_reader
+          assert "modem_node_file_read_identity(directory, name, devnum," in (
+              body(metadata, "modem_node_file_read_devnum(")
+          )
+          assert "modem_node_file_parse_identity(" in (
               body(metadata, "modem_node_file_parse_devnum(")
           )
+          assert "have_pref || !have_devnum || !have_port_id" in (
+              body(metadata, "modem_node_file_parse_identity(")
+          )
+          assert "port_id_out[0] = '\\0';" in metadata_reader
+          assert "port_length >= port_id_size" in body(
+              metadata, "modem_node_file_parse_identity("
+          )
+          assert 'strcmp(read_port_id, "1-1.2") == 0' in test
+          assert "read_port_id[0] == '\\0'" in test
 
           device_unplug_policy = body(
               retry_policy, "modem_wan_device_unplug_notification_required("

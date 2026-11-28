@@ -134,7 +134,7 @@ main(void)
 	char fifo_path[PATH_MAX];
 	struct stat st;
 	FILE *fp;
-	char line[64];
+	char line[64], read_port_id[64], short_port_id[5];
 	int n, read_devnum, read_status;
 
 	test_metadata_publication_cleanup();
@@ -226,12 +226,29 @@ main(void)
 	assert(fclose(fp) == 0);
 	assert(modem_node_file_read_devnum(directory, "ttyUSB0", &read_devnum) == 0);
 	assert(read_devnum == 7);
+	memset(read_port_id, 0, sizeof(read_port_id));
+	assert(modem_node_file_read_identity(directory, "ttyUSB0", &read_devnum,
+					     read_port_id, sizeof(read_port_id)) == 0);
+	assert(read_devnum == 7);
+	assert(strcmp(read_port_id, "1-1.2") == 0);
+
+	/* A small caller buffer must fail without returning a partial identity. */
+	memset(short_port_id, 'x', sizeof(short_port_id));
+	read_devnum = 99;
+	assert(modem_node_file_read_identity(directory, "ttyUSB0", &read_devnum,
+					     short_port_id, sizeof(short_port_id)) == ENAMETOOLONG);
+	assert(read_devnum == 0);
+	assert(short_port_id[0] == '\0');
 
 	/* Duplicate and out-of-range identity values are never trusted. */
 	assert(modem_node_file_write(directory, "ttyUSB0",
 		"pref=1\ndevnum=7\ndevnum=8\nportid=1-1.2\n") == 0);
-	assert(modem_node_file_read_devnum(directory, "ttyUSB0", &read_devnum) == EINVAL);
+	strcpy(read_port_id, "stale");
+	read_devnum = 99;
+	assert(modem_node_file_read_identity(directory, "ttyUSB0", &read_devnum,
+					     read_port_id, sizeof(read_port_id)) == EINVAL);
 	assert(read_devnum == 0);
+	assert(read_port_id[0] == '\0');
 	assert(modem_node_file_write(directory, "ttyUSB0",
 		"pref=1\ndevnum=128\nportid=1-1.2\n") == 0);
 	assert(modem_node_file_read_devnum(directory, "ttyUSB0", &read_devnum) == EINVAL);
