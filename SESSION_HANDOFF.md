@@ -30,9 +30,9 @@
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; identify this commit SHA and inspect exact-head WAN DHCP callback, AI handoff, and XY-C1 runs. On FAIL inspect logs; on PENDING continue independent work. Claim L3 only when Build, TRX and artifact upload all pass on the same SHA.
-2. Continue PR #1 source-preservation inventory against current main; port only demonstrably missing valid work directly to main, never reopen or develop on its branch. If already fully represented, choose next unreviewed P1/P2 module.
-3. Every multi-file task uses one complete tree, one atomic commit, then `force:false` and `expected_sha`; keep the frozen backup unchanged.
+1. Inspect exact-head Actions for this handoff commit and verify the WAN DHCP and AI handoff corrections. The WAN regression passed on `6b2c218`; AI handoff failed only because the required wording was missing. The XY-C1 run `#46194202225` on `6b2c218` was IN_PROGRESS at last observation; claim L3 only after Build, TRX and artifact upload all pass on one SHA.
+2. PR #1 preservation inventory is complete: all non-document implementation/test/workflow/checker paths are present on main; the two Makefiles are identical and main's other copies contain subsequent hardening. Do not port stale PR documentation or reopen its closed branch.
+3. Continue the unreviewed RAETH DMA/RX driver stability investigation. Fetch the exact driver and roadmap priorities, identify a concrete descriptor/ring ownership defect before editing, then add a focused regression. Keep backup `backup/pre-plugin-overhaul-2026-11-14` unchanged; each multi-file task is one complete tree and one atomic main commit with `force:false`/`expected_sha`.
 
 ## Mandatory handoff checkpoint
 
@@ -42,5 +42,5 @@ Before ending, compare this checkpoint with live refs and exact-head Actions; up
 
 ## Cross-session execution mandate
 
-- Recover once, then implement. PASS continues; FAIL requires causal diagnosis and repair; PENDING permits independent work without waiting.
+- Every multi-file logical task must land as one atomic main commit: create all blobs and one complete tree, commit once, then update main with non-forced expected-SHA compare-and-swap. Recover once, then implement. PASS continues; FAIL requires causal diagnosis and repair; PENDING permits independent work without waiting.
 - Never fabricate tests, commits, Actions, firmware artifacts, target builds or physical-device checks.

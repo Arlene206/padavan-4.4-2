@@ -1,3 +1,14 @@
+## 2026-11-29 — Handoff contract and LAN DHCP verification checkpoint
+
+- Base main SHA: `6b2c218b3e72ededbc663c75970dc97b837dfcb2`; result: THIS COMMIT.
+- WAN DHCP run `#46194202250` on exact SHA `6b2c218` is SUCCESS. Its GNU89 DHCP lease policy step and full LAN source checker completed successfully, validating malformed DNS/WINS/domain recovery.
+- AI handoff run `#46194202206` on exact SHA `6b2c218` failed because the handoff expressed the commit rule without the exact contract phrase `one atomic main commit`. This update adds the explicit wording.
+- XY-C1 run `#46194202225` on exact SHA `6b2c218` remained IN_PROGRESS at last observation. Prior `f5f67d2` XY-C1 run `#46194049713` also remained IN_PROGRESS at last observation; no Build/TRX/artifact completion is claimed.
+- PR #1 closed/unmerged preservation review is complete: every non-document implementation/test/workflow/checker file is present on main; PR-only documentation snapshots are stale and were not ported.
+- The next engineering task after exact-head verification is the unreviewed RAETH DMA/RX path. Do not repeat USB storage/hotplug, LAN optional-field, or PR #1 audits.
+
+---
+
 ## 2026-11-29 — Correct LAN DHCP checker whitespace and handoff gate
 
 - Base main SHA: `f5f67d2dc299adb1bf532880aa0f6e8d79feb2c3`; result: THIS COMMIT. Only `scripts/check_lan_dhcp_deconfig.py`, `SESSION_HANDOFF.md` and `dev_log.md` change; no production source changes.
