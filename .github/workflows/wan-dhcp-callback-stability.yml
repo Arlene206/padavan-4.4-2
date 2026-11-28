@@ -108,6 +108,7 @@ on:
       - ".github/workflows/wan-dhcp-callback-stability.yml"
       - "scripts/check_wan_dhcp_dltime_publication.py"
       - "scripts/check_wan_dhcp_mtu_withdrawal.py"
+      - "scripts/check_wan_dhcp_retry_intent.py"
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/wan_mtu_setup_policy.h"
       - "trunk/user/rc/src/net_wan6.c"
