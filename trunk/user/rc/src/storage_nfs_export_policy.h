@@ -214,9 +214,10 @@ storage_nfs_export_parse_decimal_range(const char *value,
 /*
  * Build a canonical NFS IPv6 client prefix from NVRAM. The configured
  * address may carry an optional CIDR suffix (accepted by ipv6_from_string),
- * but the separately stored LAN prefix length is authoritative. Only the
- * existing LAN policy range /48 through /64 is exported. Empty address means
- * that no IPv6 ACL is configured; malformed non-empty state fails closed.
+ * but the separately stored LAN prefix length is authoritative. Only unicast
+ * addresses and the existing LAN prefix range /48 through /64 are exported.
+ * Empty address means that no IPv6 ACL is configured; malformed non-empty
+ * state fails closed.
  *
  * Return 1 for an ACL, 0 when IPv6 is unconfigured, and -1 on invalid input.
  */
@@ -250,6 +251,10 @@ storage_nfs_export_format_ipv6_acl(const char *address, const char *prefix,
 		return -1;
 
 	if (inet_pton(AF_INET6, address_text, &parsed_address) != 1)
+		return -1;
+	if (IN6_IS_ADDR_UNSPECIFIED(&parsed_address) ||
+	    IN6_IS_ADDR_LOOPBACK(&parsed_address) ||
+	    IN6_IS_ADDR_MULTICAST(&parsed_address))
 		return -1;
 	if (storage_nfs_export_parse_decimal_range(prefix, 64U,
 						   &prefix_length) != 0 ||

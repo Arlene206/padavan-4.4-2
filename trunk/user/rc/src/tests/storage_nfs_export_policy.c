@@ -550,6 +550,15 @@ main(void)
 	assert(storage_nfs_export_format_ipv6_acl(
 		"not-an-ipv6-address", "64", ipv6_acl, sizeof(ipv6_acl)) == -1);
 	assert(storage_nfs_export_format_ipv6_acl(
+		"::", "64", ipv6_acl, sizeof(ipv6_acl)) == -1);
+	assert(storage_nfs_export_format_ipv6_acl(
+		"::1", "64", ipv6_acl, sizeof(ipv6_acl)) == -1);
+	assert(storage_nfs_export_format_ipv6_acl(
+		"ff02::1", "64", ipv6_acl, sizeof(ipv6_acl)) == -1);
+	assert(storage_nfs_export_format_ipv6_acl(
+		"fc00::1", "48", ipv6_acl, sizeof(ipv6_acl)) == 1);
+	assert(strcmp(ipv6_acl, "fc00::1/48") == 0);
+	assert(storage_nfs_export_format_ipv6_acl(
 		"2001:db8::1", "128", ipv6_acl, sizeof(ipv6_acl)) == -1);
 #endif /* USE_IPV6 */
 
