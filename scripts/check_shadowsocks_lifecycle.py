@@ -38,8 +38,11 @@ dnsmasq_cleanup_test = read("trunk/user/shadowsocks/tests/dnsmasq_config_cleanup
 rules_script = read("trunk/user/shadowsocks/scripts/ss-rules")
 workflow = read(".github/workflows/shadowsocks-lifecycle.yml")
 busybox_config = read("trunk/user/busybox/busybox-1.24.x/procps/Config.src")
+busybox_board_config = read("trunk/configs/boards/busybox.config")
 busybox_pgrep = read("trunk/user/busybox/busybox-1.24.x/procps/pgrep.c")
 
+require("CONFIG_WC=y" in busybox_board_config and "CONFIG_TR=y" in busybox_board_config,
+        "target BusyBox must provide wc and tr for unambiguous procfs argv parsing")
 require(". /usr/bin/dnsmasq_config_lifecycle.sh || exit 1" in script and
         ". /usr/bin/dnsmasq_config_lifecycle.sh || exit 1" in rules_script and
         "line == expected" in dnsmasq_cleanup and "line != expected" in dnsmasq_cleanup and
@@ -133,10 +136,23 @@ require("ss_process_pattern_state()" in helper and
         'ss_pid_output=$(pgrep -f "$ss_process_pattern" 2>/dev/null)' in helper and
         "ss_named_processes_state()" in helper,
         "pgrep and aggregate process inventories must retain tri-state status")
+cmdline_validator = shell_function(helper, "ss_cmdline_has_no_embedded_newline")
+script_argv_match = shell_function(helper, "ss_script_argv_matches")
 argv_match = shell_function(helper, "ss_process_argv_has_exact")
-require("tr '\\000' '\\n'" in argv_match and
+require('wc -l < "$ss_cmdline_file"' in cmdline_validator and
+        'case "$ss_cmdline_lf_count" in' in cmdline_validator and
+        'return 1' in cmdline_validator and 'return 2' in cmdline_validator and
+        'ss_cmdline_has_no_embedded_newline "$ss_script_dir/cmdline"' in script_argv_match and
+        script_argv_match.index("ss_cmdline_has_no_embedded_newline") <
+        script_argv_match.index("tr '\\000' '\\n'") and
+        'ss_cmdline_has_no_embedded_newline "$ss_argv_dir/cmdline"' in argv_match and
+        argv_match.index("ss_cmdline_has_no_embedded_newline") <
+        argv_match.index("tr '\\000' '\\n'") and
         'grep -F -x -q -- "$ss_argv_token"' in argv_match,
-        "watchdog argv matching must compare complete NUL-delimited arguments")
+        "exact script and role argv matching must reject embedded-LF ambiguity before NUL conversion")
+require("Shadowsocks newline-containing argv cannot spoof monitor script identity: PASS" in test and
+        "Shadowsocks newline-containing argv cannot spoof exact role argument: PASS" in test,
+        "regression suite must cover LF spoofing of exact script and role argv")
 identity_count = shell_function(helper, "ss_process_identity_count")
 require('ss_process_identity_snapshot named "$ss_count_target" "$ss_count_argument"' in identity_count and
         'case "$ss_count_status" in' in identity_count and

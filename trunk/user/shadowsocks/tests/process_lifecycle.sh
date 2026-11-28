@@ -294,6 +294,18 @@ watch_count=$(ss_process_identity_count ssr-redir /tmp/shadowsocksr.json) ||
 [ "$watch_count" = "2" ] ||
 	fail "watchdog counted a text decoy or another service using the same executable (count=$watch_count)"
 
+# A single argv item containing LF must not impersonate an exact config token.
+reset_proc_fixture
+add_stop_proc_fixture 5206 v2ray /usr/bin/v2ray /usr/bin/v2ray exit_on_term 4006 \
+	--config "/tmp/untrusted
+/tmp/v2-redir.json"
+watch_count=$(ss_process_identity_count v2ray /tmp/v2-redir.json) ||
+	fail "newline-containing config argv inventory became UNKNOWN"
+[ "$watch_count" = "0" ] ||
+	fail "newline-containing argv was counted as a separate exact config argument"
+[ ! -s "$KILL_LOG" ] || fail "role inventory unexpectedly signalled the config decoy"
+echo "Shadowsocks newline-containing argv cannot spoof exact role argument: PASS"
+
 # A same-name process from another executable makes the inventory UNKNOWN.
 add_stop_proc_fixture 5204 ssr-redir /usr/bin/ssr-redir /usr/bin/untrusted-daemon exit_on_term 4004 -c /tmp/shadowsocksr.json
 if ss_process_identity_count ssr-redir /tmp/shadowsocksr.json >/dev/null; then
@@ -469,6 +481,17 @@ reset_proc_fixture
 add_stop_proc_fixture 5111 sh /bin/sh /bin/busybox exit_on_term 4000 /tmp/other.sh /usr/bin/ss-monitor
 expect_status 0 "monitor path in argv[2] is ignored" ss_stop_process_pattern '/usr/bin/ss-monitor'
 [ ! -s "$KILL_LOG" ] || fail "unrelated shell mentioning monitor path was signalled"
+
+# An LF inside argv[1] is not an argv boundary. The line-based parser must
+# not mistake the second line for the shell's actual script argument.
+: > "$KILL_LOG"
+reset_proc_fixture
+add_stop_proc_fixture 5116 sh /bin/sh /bin/busybox exit_on_term 4016 "/usr/bin/ss-monitor
+untrusted-argument"
+expect_status 0 "newline-containing argv cannot spoof monitor script identity" ss_stop_process_pattern '/usr/bin/ss-monitor'
+[ ! -s "$KILL_LOG" ] || fail "newline-containing argv spoof received a signal"
+[ -d "$SS_PROC_ROOT/5116" ] || fail "newline-containing argv spoof fixture was removed"
+echo "Shadowsocks newline-containing argv cannot spoof monitor script identity: PASS"
 
 # If the script process loses its executable identity after TERM, do not KILL.
 : > "$KILL_LOG"

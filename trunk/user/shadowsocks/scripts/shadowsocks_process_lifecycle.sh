@@ -413,6 +413,31 @@ ss_read_proc_identity() {
 	return 0
 }
 
+# A line-based parser must reject embedded LF before translating NUL argv
+# separators to LF. Return 0 for unambiguous input, 1 for a definite mismatch,
+# and 2 when the procfs metadata cannot be read reliably.
+ss_cmdline_has_no_embedded_newline() {
+	[ "$#" -eq 1 ] || return 2
+	local ss_cmdline_file="$1"
+	local ss_cmdline_dir="${ss_cmdline_file%/*}"
+	local ss_cmdline_lf_count
+
+	[ -d "$ss_cmdline_dir" ] || return 1
+	[ -f "$ss_cmdline_file" ] && [ -r "$ss_cmdline_file" ] || return 2
+	if ss_cmdline_lf_count=$(LC_ALL=C wc -l < "$ss_cmdline_file" 2>/dev/null); then
+		:
+	else
+		[ -d "$ss_cmdline_dir" ] || return 1
+		return 2
+	fi
+	ss_cmdline_lf_count=$(printf '%s' "$ss_cmdline_lf_count" | LC_ALL=C tr -d '[:space:]') || return 2
+	case "$ss_cmdline_lf_count" in
+		0) return 0 ;;
+		''|*[!0-9]*) return 2 ;;
+		*) return 1 ;;
+	esac
+}
+
 # True only when argv[1] is the exact monitor script path. A loose pgrep
 # expression would also match unrelated shells whose arguments mention it.
 ss_script_argv_matches() {
@@ -420,8 +445,15 @@ ss_script_argv_matches() {
 	local ss_script_dir="$1"
 	local ss_script_path="$2"
 	local ss_script_args
+	local ss_script_status
 	local ss_script_newline='
 '
+	if ss_cmdline_has_no_embedded_newline "$ss_script_dir/cmdline"; then
+		:
+	else
+		ss_script_status=$?
+		return "$ss_script_status"
+	fi
 	if ss_script_args=$(tr '\000' '\n' < "$ss_script_dir/cmdline" 2>/dev/null); then
 		:
 	else
@@ -453,6 +485,12 @@ ss_process_argv_has_exact() {
 	local ss_argv_status
 
 	[ -n "$ss_argv_token" ] || return 2
+	if ss_cmdline_has_no_embedded_newline "$ss_argv_dir/cmdline"; then
+		:
+	else
+		ss_argv_status=$?
+		return "$ss_argv_status"
+	fi
 	if ss_argv_arguments=$(tr '\000' '\n' < "$ss_argv_dir/cmdline" 2>/dev/null); then
 		:
 	else
