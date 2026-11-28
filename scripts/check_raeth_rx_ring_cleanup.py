@@ -2,6 +2,7 @@
 """Check that PDMA RX ring initialization rolls back partial allocations."""
 
 from pathlib import Path
+import re
 
 
 SOURCE = Path(
@@ -641,3 +642,82 @@ RAETHER_HEADER = Path(
 ).read_text()
 assert "unsigned long clk_enabled_mask;" in RAETHER_HEADER
 print("RAETH clock prepare failures unwind partial clocks and PM refs; both SGMII groups are balanced: PASS")
+
+
+# The RX ring's old buffer remains mapped and is re-owned by hardware when
+# build_skb() cannot allocate skb metadata. The newly staged replacement must
+# be unmapped/freed, and successful receive must unmap the original mapping
+# with the exact size passed to dma_map_single().
+def check_rx_build_failure_cleanup(source, signature, map_size, requeue_call):
+    body = function_body(source, signature)
+    compact = " ".join(body.split())
+    expected_map = (
+        f"dma_map_single(dev->dev.parent, new_data + NET_SKB_PAD, "
+        f"{map_size}, DMA_FROM_DEVICE);"
+    )
+    expected_unmap = (
+        f"dma_unmap_single(dev->dev.parent, rx_ring->rxd_info1.PDP0, "
+        f"{map_size}, DMA_FROM_DEVICE);"
+    )
+    assert expected_map in compact, signature
+    assert expected_unmap in compact, signature
+
+    build_at = body.index("rx_skb = raeth_build_skb(rx_data, skb_size);")
+    failure_at = body.index("if (unlikely(!rx_skb))", build_at)
+    opening = body.index("{", failure_at)
+    depth = 0
+    failure_end = None
+    for position in range(opening, len(body)):
+        if body[position] == "{":
+            depth += 1
+        elif body[position] == "}":
+            depth -= 1
+            if depth == 0:
+                failure_end = position + 1
+                break
+    assert failure_end is not None, signature
+    failure = " ".join(body[failure_at:failure_end].split())
+    staged_unmap = (
+        f"dma_unmap_single(dev->dev.parent, dma_addr, "
+        f"{map_size}, DMA_FROM_DEVICE);"
+    )
+    staged_free = "raeth_free_skb_data(new_data);"
+    assert staged_unmap in failure, signature
+    assert staged_free in failure, signature
+    assert failure.index(staged_unmap) < failure.index(staged_free), signature
+    assert "put_page(" not in failure, signature
+    assert "raeth_free_skb_data(rx_data)" not in failure, signature
+    assert "rx_ring->rxd_info1.PDP0" not in failure, signature
+    assert "goto skb_err;" in failure, signature
+
+    error_at = body.index("skb_err:")
+    error_path = " ".join(body[error_at:].split())
+    assert requeue_call in error_path, signature
+    print(f"{signature} preserves the live RX mapping and releases staged replacement: PASS")
+
+
+check_rx_build_failure_cleanup(
+    RAETHER_SOURCE,
+    "static int rt2880_eth_recv(",
+    "MAX_RX_LENGTH",
+    "fe_rx_desc_init(rx_ring, rx_ring->rxd_info1.PDP0);",
+)
+for rss_signature in (
+    "int fe_rss0_recv(",
+    "int fe_rss1_recv(",
+    "int fe_rss2_recv(",
+    "int fe_rss3_recv(",
+):
+    check_rx_build_failure_cleanup(
+        RSS_SOURCE,
+        rss_signature,
+        "map_size",
+        "hw_rss_rx_desc_init(ei_local, rx_ring, rx_ring_no, rx_ring->rxd_info1.PDP0);",
+    )
+check_rx_build_failure_cleanup(
+    LRO_SOURCE,
+    "int fe_hw_lro_recv(",
+    "map_size",
+    "hw_lro_rx_desc_init(ei_local, rx_ring, rx_ring_no, rx_ring->rxd_info1.PDP0);",
+)
+print("All six PDMA/RSS/HW-LRO receive paths pair DMA map/unmap sizes exactly: PASS")

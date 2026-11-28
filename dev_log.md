@@ -1,3 +1,11 @@
+## 2026-11-28 — Preserve RAETH RX DMA ownership on skb allocation failure
+
+- The PDMA receive path, four RSS receive paths and HW-LRO receive path all staged and DMA-mapped a replacement buffer before calling `raeth_build_skb()`. When skb metadata allocation failed, the old code dropped the original ring backing page even though the descriptor was re-armed with its still-live DMA address, creating a hardware use-after-free; it also leaked the replacement buffer and its mapping.
+- All six paths now unmap and free only the staged replacement on `build_skb()` failure, keep the original buffer/mapping attached to the descriptor for retry, and use the exact original mapped size for successful `dma_unmap_single()` calls rather than the received packet length.
+- Extended `check_raeth_rx_ring_cleanup.py` to assert buffer ownership, staged-map cleanup, descriptor reuse and exact DMA map/unmap size pairing across all six receive implementations. Exact-SHA Switch CLI, AI handoff and XY-C1 firmware validation are pending. No local kernel compile or physical-router test is claimed.
+
+---
+
 ## 2026-11-28 — Restore dev_log history after handoff-gate retention failure
 
 - Base main SHA: d461fea5d5a20100853f583858b59ffa9bbeab1f. Documentation-only correction; the SmartDNS route include security fix and its shell regression are unchanged.

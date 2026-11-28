@@ -276,7 +276,10 @@ static int rt2880_eth_recv(struct net_device *dev,
 		rx_skb = raeth_build_skb(rx_data, skb_size);
 
 		if (unlikely(!rx_skb)) {
-			put_page(virt_to_head_page(rx_data));
+			dma_unmap_single(dev->dev.parent,
+					 dma_addr,
+					 MAX_RX_LENGTH, DMA_FROM_DEVICE);
+			raeth_free_skb_data(new_data);
 			pr_err("build_skb failed\n");
 			goto skb_err;
 		}
@@ -285,7 +288,7 @@ static int rt2880_eth_recv(struct net_device *dev,
 		length = rx_ring->rxd_info2.PLEN0;
 		dma_unmap_single(dev->dev.parent,
 				 rx_ring->rxd_info1.PDP0,
-				 length, DMA_FROM_DEVICE);
+				 MAX_RX_LENGTH, DMA_FROM_DEVICE);
 
 		prefetch(rx_skb->data);
 

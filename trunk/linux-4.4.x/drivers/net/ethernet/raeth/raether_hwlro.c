@@ -511,7 +511,10 @@ int fe_hw_lro_recv(struct net_device *dev,
 		rx_skb = raeth_build_skb(rx_data, skb_size);
 
 		if (unlikely(!rx_skb)) {
-			put_page(virt_to_head_page(rx_data));
+			dma_unmap_single(dev->dev.parent,
+					 dma_addr,
+					 map_size, DMA_FROM_DEVICE);
+			raeth_free_skb_data(new_data);
 			pr_err("build_skb failed\n");
 			goto skb_err;
 		}
@@ -521,7 +524,7 @@ int fe_hw_lro_recv(struct net_device *dev,
 			 rx_ring->rxd_info2.PLEN0;
 		dma_unmap_single(dev->dev.parent,
 				 rx_ring->rxd_info1.PDP0,
-				 length, DMA_FROM_DEVICE);
+				 map_size, DMA_FROM_DEVICE);
 
 		prefetch(rx_skb->data);
 

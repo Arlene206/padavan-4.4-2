@@ -1,41 +1,45 @@
 # Session Handoff
 
-## 2026-11-28 — Restore dev_log archive after exact-SHA AI retention gate
+## 2026-11-28 — RAETH RX buffer ownership and DMA length correction
 
-- Repository Arlene206/padavan-4.4-2; continue on main only.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; do not touch it.
-- QDMA TSO DMA page lifetime change remains at 3bd07f61726594745185a412b7a9554548088456. Process-pattern caller-PID exclusion remains at 6479f03; AdGuardHome procfs inventory/fixture correction is at 5c46f3af6d08cb0f044e45a55e658244692543ec.
-- SmartDNS route include symlink fix is on main at d461fea5d5a20100853f583858b59ffa9bbeab1f. DNSMasq lifecycle regression #46199009260 and Process inventory #46199009303 completed SUCCESS. The symlink regression is part of the DNSMasq suite.
-- AI handoff #46199009312 failed solely because this commit rewrote dev_log.md with one entry, removing the prior 73-entry archive. This docs-only correction restores all parent entries and adds the SmartDNS and repair entries. Exact AI rerun is required.
-- Process lifecycle #46199009275 remained IN_PROGRESS in RC UPnP stop-result coverage; XY-C1 #46199009417 was installing dependencies; USB storage hotplug #46199009263 was running BusyBox/ash tests. Re-fetch statuses before claiming completion.
-- Last fully proven L3 firmware checkpoint remains 9a89a0dd330593e611fe0a6086195bfd04d608bc with Build, TRX and artifact upload on that exact SHA (artifact 15283731502). XY-C1 #46198653205 on 5c46 was host-only; Build/TRX/upload were skipped. No L3 claim transfers to d461 or later.
-- No local checkout or physical-router validation is available in this API-only session.
+- Repository: `Arlene206/padavan-4.4-2`; development remains on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- The previous source baseline is `41dea95a2dee32760ef283f029d1a97f248b8781`. This atomic main commit adds the PDMA/RSS/HW-LRO RX ownership fix and six-path regression; its resulting SHA is the live main head and must be fetched, not copied into this file.
+- The SmartDNS fixed-temp symlink fix remains at `d461fea5d5a20100853f583858b59ffa9bbeab1f`; DNSMasq lifecycle #46199009260 PASS. AdGuardHome procfs inventory and fixture correction at `5c46f3af6d08cb0f044e45a55e658244692543ec`; Process inventory #46199009303 PASS.
+- The prior docs-retention failure on d461 was repaired by `41dea95a2dee32760ef283f029d1a97f248b8781`: all 73 previous root log entries were restored, plus SmartDNS and repair records. Exact-SHA AI handoff #46199178856 PASS. Process lifecycle #46199009275 and USB storage #46199009263 also PASS.
+- XY-C1 on d461 (#46199009417) was still in progress at Build XY-C1 on its last observation; TRX/artifact steps had not completed. The last fully proven L3 checkpoint remains `9a89a0dd330593e611fe0a6086195bfd04d608bc`, with same-SHA Build, TRX verification and artifact upload (artifact `15283731502`). Do not transfer L3 to d461 or later.
+- No local checkout, local kernel build, physical-router test or L4 data-path verification is available in this API-only session.
 
 ## Current repository state
 
-- Current main before this documentation repair: d461fea5d5a20100853f583858b59ffa9bbeab1f. This update restores dev_log.md history only and refreshes handoff state.
-- The SmartDNS fix removes writes to predictable /tmp/whitelist.conf and /tmp/blacklist.conf; the production generator appends whitelist-ip/blacklist-ip directives to its private mktemp staging config.
-- The SmartDNS shell regression creates both old fixed names as symlinks to sentinel targets, invokes Get_sdns_conf(), checks that targets remain intact and asserts that the output directives are inline. Exact DNSMasq suite #46199009260 passed.
-- AI handoff validation requires at least 20 complete newest dev_log entries. Parent 5c46f3a had 73; the d461 commit accidentally replaced them with one entry. This repair restores all 73 parent entries and prepends the SmartDNS fix plus this correction, for 75 complete entries.
+- The RX data path has one generic PDMA/QDMA receive routine, four RSS receive routines and one HW-LRO receive routine in:
+  - `trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether.c`
+  - `trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_rss.c`
+  - `trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_hwlro.c`
+- Confirmed defect: each path mapped a new replacement buffer, then called `raeth_build_skb(rx_data, ...)`. On metadata-allocation failure, old code `put_page(virt_to_head_page(rx_data))` released the old RX ring buffer even though `skb_err` re-armed the same descriptor with its still-active DMA address. The same branch leaked the new replacement mapping/buffer.
+- Correction: on build failure, unmap and release only the staged replacement; preserve the original buffer and DMA mapping so the descriptor can safely be re-armed. On successful receive, call `dma_unmap_single()` with `MAX_RX_LENGTH` or `map_size`, exactly matching the earlier map length rather than the packet's reported length.
+- `scripts/check_raeth_rx_ring_cleanup.py` now validates all six paths, ownership-preserving rollback, staged replacement cleanup and exact map/unmap sizes. The existing Switch CLI workflow already covers these source and checker paths; the XY-C1 workflow already includes the production RAETH RX files in its firmware-input filter.
+- The RAETH dashboard entry in `REFACTOR_ROADMAP.md` reflects this finding. Root `dev_log.md` retains 75 prior entries plus this milestone (76 total); no archive rotation is due.
 
 ## Active task
 
-- Inspect the exact-SHA AI handoff run for this documentation repair. It must validate the restored 75-entry log archive.
-- Re-fetch Process lifecycle #46199009275, XY-C1 #46199009417 and USB storage #46199009263 statuses; PENDING permits independent implementation.
-- After the docs gate is green, continue the stability/security queue. Avoid repeating the verified SmartDNS symlink, AdGuardHome procfs, process caller-PID, LAN DHCP and QDMA work without new evidence.
+- Validate this exact source SHA through the Switch CLI ioctl regression, AI handoff documentation contract and XY-C1 Firmware Validation. Use exact `head_sha` and `push` runs only.
+- If Switch CLI fails, inspect the failing regression/source-check step and fix the causal mismatch without weakening the assertions.
+- If AI handoff fails, diagnose the specific doc contract. Preserve the complete root log and indexed archives.
+- If XY-C1 Build/TRX/artifact are pending, continue independent work; do not claim L3 until all three pass on one SHA.
+- After the RAETH slice validates, continue the next open high-priority stability/security item outside the recently completed SmartDNS, AdGuardHome, process caller-PID, LAN DHCP and QDMA idle-wait slices.
 
 ## Verification boundary
 
-- L1: SmartDNS predictable-temp symlink clobber source fix is on d461; its exact DNSMasq shell/source contract workflow passed.
-- L2: the d461 AI handoff workflow failed only due the dev_log retention regression; this commit restores the prior archive and needs exact-SHA AI PASS. Process inventory #46199009303 passed; Process lifecycle remained pending at last poll.
-- L3: only 9a89a0d has full same-SHA Build XY-C1, TRX and artifact verification. d461 XY-C1 remains in progress; its final steps must be inspected.
-- L4: router DNS service, SmartDNS startup under concurrent local attackers and physical traffic are NOT VERIFIED.
+- L1: the source correction and six-path source regression are committed here; exact-SHA Switch CLI / AI / XY-C1 results must be fetched for this commit.
+- L2: previous exact-source gates are recorded above; no new test result may be inferred from earlier SHAs.
+- L3: only `9a89a0dd330593e611fe0a6086195bfd04d608bc` has same-SHA Build + TRX + artifact PASS. The current RAETH source SHA needs its own exact-SHA XY-C1 validation.
+- L4: physical router RX behavior, load, DMA cache coherency on the target and hardware error injection remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect its exact-SHA AI handoff validation run.
-2. If AI fails, diagnose the precise missing contract; do not discard dev_log history again.
-3. Continue with the next independent stability/security defect while pending XY-C1 or storage jobs progress.
+1. Fetch live `main` and exact-SHA Actions for the RAETH ownership/DMA-length commit. Inspect Switch CLI, AI handoff and XY-C1 job conclusions.
+2. Diagnose and fix any actual FAIL from its job logs; do not treat a PENDING XY-C1 run as a blocker for independent work.
+3. Continue the next distinct high-priority source stability/security defect and leave a truthful exact-SHA handoff.
 
 ## Mandatory handoff checkpoint
 
@@ -45,4 +49,4 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 The execution rule is one atomic main commit per logical task: create all changed blobs, one complete Git tree and one commit, then update main with force:false and the expected parent SHA. Never publish partial per-file commits. Preserve the frozen backup and executable file modes.
 
-Before context exhaustion, finish a safe bounded source slice, publish its atomic commit, inspect Actions for that exact SHA and leave the next GPT an accurate first action. PASS continues; FAIL requires causal diagnosis and repair; PENDING permits independent work without waiting. Never fabricate tests, commits, Actions results, firmware artifacts, target builds or physical-device checks.
+Before context exhaustion, finish a safe bounded source slice, publish the atomic commit, inspect Actions for that exact SHA and leave the next GPT an accurate first action. PASS continues; FAIL requires causal diagnosis and repair; PENDING permits independent work without waiting. Never fabricate tests, commits, Actions results, firmware artifacts, target builds or physical-device checks.
