@@ -1,3 +1,13 @@
+## 2026-11-28 — Correct NVRAM profile directory-fsync regression fixture
+
+- Exact-head NVRAM profile workflow #46166058191 and HTTPD security workflow #46166058223 both reached the new host test, then failed because the second test case retained the prior directory-fsync counter. Reset all injected fault state before the new-target case.
+- Exact-head AI handoff #46166058167 independently failed because the new roadmap line pushed the document to 131251 bytes (>131072). Removed the redundant roadmap entry; the detailed change and validation remain in dev_log.md and SESSION_HANDOFF.md.
+- Process inventory #46166058183 PASS. NVRAM transaction audit #46166058234 and XY-C1 #46166058296 were still in progress at checkpoint.
+- Local execution NOT RUN; rerun exact-head profile, HTTPD, AI, NVRAM audit and XY-C1 checks after this correction.
+- Parent main SHA: `2cf0b5d2b9414a285d7e76bfd8bd22b335c9b7e6`; result: THIS COMMIT.
+
+---
+
 ## 2026-11-28 — Sync the NVRAM profile directory after atomic rename
 
 - The NVRAM profile publisher fsynced and closed its private staging file, then renamed it over the target and returned success without syncing the containing directory. A completed nvram save could therefore lose the new directory entry after sudden power loss even though the file contents had been synchronized.

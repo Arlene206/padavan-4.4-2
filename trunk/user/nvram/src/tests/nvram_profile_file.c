@@ -197,6 +197,7 @@ int main(void)
 
     /* A new target is also created privately. */
     ops_init(&ops);
+    reset_faults();
     write_mode = 0;
     write_calls = 0;
     fsync_mode = 0;
