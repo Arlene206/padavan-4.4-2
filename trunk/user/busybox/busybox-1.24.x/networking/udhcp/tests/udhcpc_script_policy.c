@@ -275,7 +275,7 @@ test_dhcp_t1_t2_defaults_and_server_values(void)
 	CHECK(t1 == 1800U && t2 == 3000U);
 	CHECK(udhcpc_lease_times_resolve(3600U, 1, 0U, 1, 3000U, &t1, &t2) != 0);
 	CHECK(udhcpc_lease_times_resolve(3600U, 1, 3000U, 1, 3000U, &t1, &t2) != 0);
-	CHECK(udhcpc_lease_times_resolve(3600U, 1, 3200U, 1, 3500U, &t1, &t2) != 0);
+	CHECK(udhcpc_lease_times_resolve(3600U, 1, 3200U, 1, 3100U, &t1, &t2) != 0);
 	CHECK(udhcpc_lease_times_resolve(3600U, 1, 600U, 1, 3600U, &t1, &t2) != 0);
 	CHECK(udhcpc_lease_times_resolve(16U, 0, 0U, 0, 0U, &t1, &t2) == 0);
 	CHECK(t1 == 8U && t2 == 14U);
