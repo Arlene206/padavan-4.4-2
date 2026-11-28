@@ -28,6 +28,13 @@
 - L3: only `9a89a0dd330593e611fe0a6086195bfd04d608bc` has a same-SHA Build + TRX + artifact PASS. Do not transfer L3 to later SHAs.
 - L4: no physical router crypto validation, MIPS/uClibc runtime test, live VPN handshake or hardware modem/storage test is claimed.
 
+## Exact first action for the next GPT
+
+1. Fetch live `main` and inspect the AI handoff documentation run for the latest documentation-only commit; confirm the required heading/first-action contract now passes.
+2. Retain the OpenVPN source-validation evidence on `931cc3032b8637f0fa33077f47f13acc8f81234e`: certificate key-permissions #46202106161 PASS and VPN server lifecycle #46202106110 PASS. Re-check only if relevant source files change.
+3. Poll XY-C1 run #46201627592, which still targets `74fa07c1c98a633660a453e15d4a6b40ee233606`; its Build was in progress and TRX/artifact were pending. Do not transfer its result to later SHAs.
+4. Continue the next independent stability/security issue while firmware remains pending; QMI WDM marker ownership is a candidate for investigation, not yet a confirmed fix.
+
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state and compare it with this handoff. Verify source baseline, active task, exact-head Actions, validation boundary, blockers and exact first action. If those facts are already accurate, do not make a documentation-only commit.

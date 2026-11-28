@@ -1,3 +1,11 @@
+## 2026-11-29 — Restore required next-action heading in session handoff
+
+- The source-validation follow-up `931cc3032b8637f0fa33077f47f13acc8f81234e` passed OpenVPN certificate private-key permissions run #46202106161 and VPN server lifecycle run #46202106110.
+- AI handoff run #46202106120 failed solely because the rewritten handoff omitted the exact required heading `## Exact first action for the next GPT`; the content had been folded into the active-task section. Restored the literal section and an actionable sequence without changing product source or test code.
+- The latest XY-C1 run #46201627592 still targeted `74fa07c1c98a633660a453e15d4a6b40ee233606`; Build remained in progress and TRX/artifact had not completed at last observation. No same-SHA L3 is claimed.
+
+---
+
 ## 2026-11-29 — Repair OpenVPN crypto validation regressions
 
 - The parent SHA `74fa07c1c98a633660a453e15d4a6b40ee233606` exposed two CI-only contract defects after the RSA/DH hardening: the fake-OpenSSL shell regression had an unterminated DH grep and a duplicated trailing copy; the VPN lifecycle checker expected the old CCD publish signature.
