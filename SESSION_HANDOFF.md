@@ -1,5 +1,20 @@
 # Session Handoff
 
+## 2026-11-28 持续开发接力
+
+- 更新前 `main`：`7de99acf5ed63f50553460a8af2095800ca2c96a`；备份分支 `backup/pre-plugin-overhaul-2026-11-14`：`72f4f157a084f8184b9597ca5bf334b8080e5807`（本轮未移动备份分支）。
+- 本轮处理重点：QMI start-network 的失败回滚顺序。先前 workflow 仍按旧实现要求直接清理已发布 PDH，导致静态合约断言抛出 `ValueError`；已将 `.github/workflows/usb-modem-identity-stability.yml` 的合约调整为检查凭据清理失败和 ambiguous start 都先调用 `qmi_control_network_rollback_start(device_path)`，之后才清理 PDH，并纳入新的回归用例。
+- 最近原子提交：`0f309ac8c7bf595db7e045caf30a96e71fff4290`（`test(modem): align QMI workflow with rollback-before-return`）。该提交以更新前 main 为父提交；后续接手时以当前远端 main 为准。
+- 相关 Actions（按精确 SHA 查询）：
+- 0f309ac8c7bf595db7e045caf30a96e71fff4290: #46185449819 USB modem WDM/NDIS physical identity stability=completed/success; #46185449781 AI handoff documentation contract=completed/success
+- e2cab37716fe124fa144aeeba088d86c88396d48: #46184646657 Firewall Startup Stability Regression=completed/success; #46184646684 USB modem WDM/NDIS physical identity stability=completed/success; #46184646660 MiniDLNA configuration snapshot and INI safety regression=completed/success; #46184646859 vsftpd configuration publication stability regression=completed/success; #46184646763 NFS daemon start and reload lifecycle regression=completed/success; #46184646662 libdisk share-list output safety=completed/success; #46184646664 IPv6 service-type checked-read regression=completed/success; #46184646677 Storage application checked enable snapshot regression=completed/success; #46184646686 Firefly configuration credential and INI safety regression=completed/success; #46184646704 Process lifecycle inventory - e2cab37716fe124fa144aeeba088d86c88396d48=completed/success; #46184646887 Samba share configuration stability regression=completed/success; #46184646732 NVRAM transaction boundary audit=completed/success; #46184646827 USB storage hotplug stability regression=completed/success; #46184646738 HTTPD Authentication and Security Regression=completed/failure; #46184646857 Process inventory and lifecycle fail-closed regression=completed/failure; #46184646699 XY-C1 Firmware Validation=completed/success
+- 8f4e5d897f2e78a3082955954447bd42b19ced49: #46182678708 Process lifecycle inventory - 8f4e5d897f2e78a3082955954447bd42b19ced49=completed/cancelled; #46182678650 XY-C1 Firmware Validation=completed/success; #46182678641 NVRAM transaction boundary audit=completed/cancelled; #46182678734 USB modem WDM/NDIS physical identity stability=completed/success
+- f0abdefbe753684abcd17e2c1e799c25446e2755: #46182940056 OpenVPN client credential staging regression=completed/success
+- 之前已确认的验证：QMI credential cleanup retry 对应 USB modem workflow `#46183834729` PASS；Samba private passdb cleanup 对应 workflow `#46184646887` PASS；OpenVPN bounded secret unlink 对应 workflow `#46182940056` PASS。以上为各自提交 SHA 的结果，不代表当前 HEAD 的整体 CI 已全部通过。
+- 本轮没有进行真实路由器硬件运行；没有把未在 CI 中出现的结果标记为 PASS。
+- 下一项：检查当前 `main` 对应的 USB modem WDM/NDIS workflow（尤其本轮 QMI rollback 合约变更后的精确 SHA 运行）；若 PASS，转到路线图中的 USB storage hotplug 独立缺陷继续源码修复和回归测试；若 FAIL，先根据失败日志修正，不回退到旧的直接 unlink/PDH 清理合约。
+
+
 ## Current repository state — 2026-11-28
 
 - Repository: `Arlene206/padavan-4.4-2`
