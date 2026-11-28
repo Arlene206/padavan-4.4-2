@@ -25,6 +25,9 @@
 #ifndef O_CLOEXEC
 #define O_CLOEXEC 0
 #endif
+#ifndef MODEM_QMI_CREDENTIALS_CLOSE
+#define MODEM_QMI_CREDENTIALS_CLOSE(fd) close(fd)
+#endif
 
 #define MODEM_QMI_CREDENTIALS_FILE_NAME "credentials"
 
@@ -35,6 +38,9 @@ struct modem_qmi_credentials_file {
 	ino_t file_inode;
 	int file_identity_valid;
 };
+
+static inline int
+modem_qmi_credentials_file_cleanup(struct modem_qmi_credentials_file *file);
 
 static inline void
 modem_qmi_credentials_wipe(void *memory, size_t length)
@@ -181,12 +187,12 @@ modem_qmi_credentials_file_create(const char *pin, const char *username,
 		goto fail;
 	if (config_file_sync_fd(fd) < 0)
 		goto fail;
-	if (close(fd) < 0) {
+	if (MODEM_QMI_CREDENTIALS_CLOSE(fd) < 0) {
 		fd = -1;
 		goto fail;
 	}
 	fd = -1;
-	if (close(dirfd) < 0) {
+	if (MODEM_QMI_CREDENTIALS_CLOSE(dirfd) < 0) {
 		dirfd = -1;
 		goto fail;
 	}
@@ -203,15 +209,32 @@ modem_qmi_credentials_file_create(const char *pin, const char *username,
 
 fail:
 	saved_errno = errno ? errno : EIO;
-	if (fd >= 0)
-		close(fd);
-	if (dirfd >= 0) {
-		unlinkat(dirfd, MODEM_QMI_CREDENTIALS_FILE_NAME, 0);
-		close(dirfd);
+	if (fd >= 0) {
+		/*
+		 * Before recording the inode, the still-open descriptor proves this
+		 * is the file created by this attempt.
+		 */
+		if (!file->file_identity_valid && dirfd >= 0)
+			(void)unlinkat(dirfd, MODEM_QMI_CREDENTIALS_FILE_NAME, 0);
+		(void)close(fd);
 	}
-	if (file->directory[0])
-		rmdir(file->directory);
-	memset(file, 0, sizeof(*file));
+	if (dirfd >= 0)
+		(void)close(dirfd);
+	if (file->directory[0]) {
+		if (file->file_identity_valid) {
+			/*
+			 * close(dirfd) may report EINTR after Linux released the
+			 * descriptor. Reopen the private directory and remove only the
+			 * recorded inode; rmdir alone would leave the credential file.
+			 */
+			(void)modem_qmi_credentials_file_cleanup(file);
+		} else {
+			(void)rmdir(file->directory);
+			memset(file, 0, sizeof(*file));
+		}
+	} else {
+		memset(file, 0, sizeof(*file));
+	}
 	modem_qmi_credentials_wipe(contents, sizeof(contents));
 	errno = saved_errno;
 	return -1;

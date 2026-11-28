@@ -96,12 +96,18 @@ def main() -> None:
     assert "fstatat(" in modem_header and "unlinkat(" in modem_header
     assert "modem_qmi_credentials_file_cleanup(" in modem_header
     assert "file->file_identity_valid = 1;" in modem_header
+    create = body(modem_header, "modem_qmi_credentials_file_create(")
+    assert "MODEM_QMI_CREDENTIALS_CLOSE(dirfd)" in create
+    assert "modem_qmi_credentials_file_cleanup(file)" in create
     cleanup = body(modem_header, "modem_qmi_credentials_file_cleanup(")
     assert "file_stat.st_dev != file->file_device" in cleanup
     assert "file_stat.st_ino != file->file_inode" in cleanup
     assert "test_private_qmi_credentials_round_trip_and_cleanup" in modem_test
     assert "test_injection_and_incomplete_pairs_are_rejected" in modem_test
     assert "test_cleanup_refuses_replacement_inode" in modem_test
+    assert "test_directory_close_eintr_cleans_staged_credentials" in modem_test
+    qmi_start = body(modem, "qmi_control_network_start(")
+    assert qmi_start.count("if (credentials_file.directory[0])") == 2
 
     assert '"private-credentials-file"' in uqmi_main
     assert '"d:k:C:"' in uqmi_main

@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,9 +10,40 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-/* Inject EINTR into the credential-file sync without linker wrapping. */
+/* Inject EINTR into file sync and directory-descriptor close. */
 static int qmi_test_fsync_interrupt_call = -1;
 static int qmi_test_fsync_call_count;
+static int qmi_test_close_interrupt_call = -1;
+static int qmi_test_close_call_count;
+static char qmi_test_closed_directory[PATH_MAX];
+
+static int
+qmi_test_close(int fd)
+{
+	char descriptor_path[64];
+	ssize_t length;
+	int status;
+
+	qmi_test_close_call_count++;
+	if (qmi_test_close_call_count != qmi_test_close_interrupt_call)
+		return close(fd);
+
+	snprintf(descriptor_path, sizeof(descriptor_path),
+		 "/proc/self/fd/%d", fd);
+	length = readlink(descriptor_path, qmi_test_closed_directory,
+			  sizeof(qmi_test_closed_directory) - 1);
+	if (length > 0 && (size_t)length < sizeof(qmi_test_closed_directory))
+		qmi_test_closed_directory[length] = '\0';
+	else
+		qmi_test_closed_directory[0] = '\0';
+
+	status = close(fd);
+	if (status == 0) {
+		errno = EINTR;
+		return -1;
+	}
+	return status;
+}
 
 static int
 qmi_test_fsync(int fd)
@@ -25,6 +57,7 @@ qmi_test_fsync(int fd)
 }
 
 #define CONFIG_FILE_SYNC_FSYNC(fd) qmi_test_fsync(fd)
+#define MODEM_QMI_CREDENTIALS_CLOSE(fd) qmi_test_close(fd)
 #include "../modem_qmi_credentials_file.h"
 #include "../../../uqmi/uqmi-private-credentials.h"
 
@@ -39,6 +72,27 @@ test_credentials_fsync_retries_eintr(void)
 	qmi_test_fsync_interrupt_call = -1;
 	assert(qmi_test_fsync_call_count == 2);
 	assert(modem_qmi_credentials_file_cleanup(&file) == 0);
+}
+
+static void
+test_directory_close_eintr_cleans_staged_credentials(void)
+{
+	struct modem_qmi_credentials_file file;
+	struct stat directory_stat;
+
+	qmi_test_close_call_count = 0;
+	qmi_test_close_interrupt_call = 2;
+	qmi_test_closed_directory[0] = '\0';
+	errno = 0;
+	assert(modem_qmi_credentials_file_create(NULL, "alice", "secret",
+						 &file) == -1);
+	assert(errno == EINTR);
+	qmi_test_close_interrupt_call = -1;
+	assert(qmi_test_close_call_count == 2);
+	assert(qmi_test_closed_directory[0] != '\0');
+	assert(stat(qmi_test_closed_directory, &directory_stat) == -1);
+	assert(errno == ENOENT);
+	assert(file.directory[0] == '\0');
 }
 
 static void
@@ -169,6 +223,7 @@ int
 main(void)
 {
 	test_credentials_fsync_retries_eintr();
+	test_directory_close_eintr_cleans_staged_credentials();
 	test_private_qmi_credentials_round_trip_and_cleanup();
 	test_pin_only_and_auth_only_files();
 	test_injection_and_incomplete_pairs_are_rejected();

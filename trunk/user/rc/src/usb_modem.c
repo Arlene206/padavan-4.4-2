@@ -840,6 +840,14 @@ qmi_control_network_start(const char *device_path)
 		if (modem_qmi_credentials_file_create(pin_code, NULL, NULL,
 						      &credentials_file) != 0) {
 			status = errno > 0 ? errno : EIO;
+			if (credentials_file.directory[0]) {
+				cleanup_status = modem_qmi_credentials_file_cleanup(
+					&credentials_file);
+				if (cleanup_status != 0)
+					logmessage(LOGNAME,
+						   "cannot remove partial QMI SIM PIN staging file (status=%d)",
+						   cleanup_status);
+			}
 			logmessage(LOGNAME,
 				   "cannot stage private QMI SIM PIN file (status=%d)", status);
 			goto done;
@@ -947,6 +955,14 @@ qmi_control_network_start(const char *device_path)
 			if (modem_qmi_credentials_file_create(NULL, username, password,
 							      &credentials_file) != 0) {
 				status = errno > 0 ? errno : EIO;
+				if (credentials_file.directory[0]) {
+					cleanup_status = modem_qmi_credentials_file_cleanup(
+						&credentials_file);
+					if (cleanup_status != 0)
+						logmessage(LOGNAME,
+							   "cannot remove partial QMI authentication staging file (status=%d)",
+							   cleanup_status);
+				}
 				logmessage(LOGNAME,
 					   "cannot stage private QMI authentication file (status=%d)",
 					   status);
