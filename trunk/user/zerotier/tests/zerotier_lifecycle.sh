@@ -626,6 +626,30 @@ fi
 [ ! -s "$TEST_KILL_LOG" ] || fail "stop signalled a process with incomplete executable identity"
 [ ! -s "$TEST_SLEEP_LOG" ] || fail "stop waited after initial executable identity became UNKNOWN"
 
+# A newline inside one argv item must not impersonate a second NUL-separated
+# argument. The old tr/sed parser read this as argv[0]=$PROG, argv[1]=config_path.
+: > "$TEST_KILL_LOG"
+: > "$TEST_SLEEP_LOG"
+test_proc_reset
+mkdir -p "$ZT_PROC_ROOT/4324"
+printf '%s\n' zerotier-one > "$ZT_PROC_ROOT/4324/comm"
+ln -s "$PROG" "$ZT_PROC_ROOT/4324/exe"
+printf '%s\000%s\n%s\000' "$PROG" "$config_path" "unexpected-argv-suffix" > "$ZT_PROC_ROOT/4324/cmdline"
+if zerotier_process_matches 4324; then
+	fail "newline-containing argv spoofed the exact ZeroTier process identity"
+else
+	zt_match_status=$?
+fi
+[ "$zt_match_status" -eq 1 ] || fail "newline-containing argv was not treated as a confirmed process non-match"
+if kill_z; then
+	:
+else
+	fail "unrelated process with newline-containing argv made ZeroTier stop fail"
+fi
+[ ! -s "$TEST_KILL_LOG" ] || fail "stop signalled a process whose argv only spoofed the ZeroTier identity"
+[ ! -s "$TEST_SLEEP_LOG" ] || fail "stop waited for a non-matching newline-containing process"
+echo "newline-containing argv cannot spoof exact ZeroTier process identity: PASS"
+
 # A non-directory proc root is UNKNOWN and must block every signal.
 : > "$TEST_KILL_LOG"
 : > "$TEST_SLEEP_LOG"

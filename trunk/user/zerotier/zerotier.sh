@@ -1720,6 +1720,25 @@ zerotier_process_matches() {
 		[ -d "$zt_match_proc_dir" ] || return 1
 		return 2
 	fi
+	# /proc/PID/cmdline uses NUL separators. An embedded newline in argv
+	# would become indistinguishable from those separators after tr, allowing
+	# one argument to spoof both argv[0] and argv[1] in the line-based parser.
+	zt_match_newline_count=$(wc -l < "$zt_match_cmdline") || {
+		[ -d "$zt_match_proc_dir" ] || return 1
+		return 2
+	}
+	zt_match_newline_count=$(printf '%s' "$zt_match_newline_count" | tr -d '[:space:]') || {
+		[ -d "$zt_match_proc_dir" ] || return 1
+		return 2
+	}
+	case "$zt_match_newline_count" in
+		0) ;;
+		''|*[!0-9]*)
+			[ -d "$zt_match_proc_dir" ] || return 1
+			return 2
+			;;
+		*) return 1 ;;
+	esac
 	zt_match_cmdline_text=$(tr '\000' '\n' < "$zt_match_cmdline" 2>/dev/null) || {
 		[ -d "$zt_match_proc_dir" ] || return 1
 		return 2
