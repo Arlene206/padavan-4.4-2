@@ -1480,7 +1480,15 @@ forwarding_disable = compact(body(FIREWALL_SOURCE, "firewall_disable_forwarding(
 assert "next_status = set_ipv4_forward(0);" in forwarding_disable
 assert 'next_status = set_interface_conf_int("ipv6", "all", "forwarding", 0);' in forwarding_disable
 assert forwarding_disable.count("rc_first_service_start_status") == 2
-assert 'forward_status = firewall_disable_forwarding("Core firewall rollback");' in firewall_rebuild
+# A core table rollback or an unresolved rp_filter restore both disable
+# forwarding. The shared call selects a diagnostic reason for the failed gate.
+rp_filter_forward_disable = (
+    'forward_status = firewall_disable_forwarding('
+    'rp_filter_rollback_failed ? "Core firewall rollback" : '
+    '"IPv4 rp_filter rollback");'
+)
+assert rp_filter_forward_disable in firewall_rebuild
+assert "if (rp_filter_rollback_failed || rp_filter_restore_failed)" in firewall_rebuild
 assert 'forward_status = firewall_disable_forwarding("Adbyby firewall rollback");' in firewall_rebuild
 assert not re.search(r"\breturn\s*;", firewall_rebuild)
 firewall_entry = compact(body(FIREWALL_SOURCE, "start_firewall_ex(void)"))
