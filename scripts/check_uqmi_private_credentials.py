@@ -69,6 +69,22 @@ def main() -> None:
     for value in ("pin_code", "username", "password"):
         assert f"modem_qmi_credentials_wipe({value}," in qmi_start
     assert "credentials_file.path" in qmi_start
+    assert "static int qmi_control_network(const *, int);" in modem
+    start_result = qmi_start.index("attempt_status = modem_qmi_start_attempt_status(")
+    credential_cleanup = qmi_start.index(
+        "cleanup_status = modem_qmi_credentials_file_cleanup(&credentials_file);",
+        start_result,
+    )
+    rollback_gate = qmi_start.index(
+        "if (modem_qmi_start_cleanup_failure_requires_stop(cleanup_status, attempt_status, ambiguous_session))",
+        credential_cleanup,
+    )
+    rollback_call = qmi_start.index("qmi_control_network(control_node + 1, 0)", rollback_gate)
+    rollback_log = qmi_start.index("if (rollback_status != 0)", rollback_call)
+    preserve_errno = qmi_start.index("errno = cleanup_status;", rollback_log)
+    assert credential_cleanup < rollback_gate < rollback_call < rollback_log < preserve_errno
+    assert "modem_qmi_start_cleanup_failure_requires_stop" in start_policy
+    assert "test_qmi_credential_cleanup_failure_rolls_back_possible_session" in start_policy_test
 
     assert '#include "modem_qmi_credentials_file.h"' in modem
     assert "mkdtemp(" in modem_header

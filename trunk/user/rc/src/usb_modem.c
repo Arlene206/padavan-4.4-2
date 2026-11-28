@@ -756,6 +756,8 @@ get_qmi_handle(const char *fn)
 	return qmi_handle;
 }
 
+static int qmi_control_network(const char *, int);
+
 static int
 qmi_control_network_start(const char *device_path)
 {
@@ -972,6 +974,26 @@ qmi_control_network_start(const char *device_path)
 				logmessage(LOGNAME,
 					   "cannot remove private QMI authentication staging directory (status=%d)",
 					   cleanup_status);
+				/*
+				 * uqmi may already have established a data session. Roll it
+				 * back through the normal stop path, which uses the persisted
+				 * WDS CID and preserves recovery markers if stopping fails.
+				 */
+				if (modem_qmi_start_cleanup_failure_requires_stop(
+					    cleanup_status, attempt_status,
+					    ambiguous_session)) {
+					const char *control_node = strrchr(device_path, '/');
+					int rollback_status = EINVAL;
+
+					if (control_node && control_node[1])
+						rollback_status = qmi_control_network(
+							control_node + 1, 0);
+					if (rollback_status != 0)
+						logmessage(LOGNAME,
+							   "QMI session rollback after credential cleanup failure failed (status=%d); preserving session markers",
+							   rollback_status);
+				}
+				errno = cleanup_status;
 				goto done;
 			}
 		}

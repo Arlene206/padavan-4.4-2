@@ -94,6 +94,22 @@ test_qmi_ambiguous_start_preserves_published_handle(void)
 }
 
 static void
+test_qmi_credential_cleanup_failure_rolls_back_possible_session(void)
+{
+	/* Cleanup success never needs a rollback. */
+	assert(!modem_qmi_start_cleanup_failure_requires_stop(0, 0, 0));
+
+	/* A successful start has to be stopped even when its PDH is valid. */
+	assert(modem_qmi_start_cleanup_failure_requires_stop(EPERM, 0, 0));
+
+	/* An ambiguous start must be stopped so a possibly live session is not stranded. */
+	assert(modem_qmi_start_cleanup_failure_requires_stop(EPERM, EIO, 1));
+
+	/* Confirmed start failure with no PDH state must not issue a blind stop. */
+	assert(!modem_qmi_start_cleanup_failure_requires_stop(EPERM, EIO, 0));
+}
+
+static void
 test_qmi_start_preflight_reuses_cid_and_blocks_duplicate_pdh(void)
 {
 	assert(modem_qmi_existing_pdh_start_status(-1, ENOENT) == 0);
@@ -969,6 +985,7 @@ main(void)
 	test_qmi_start_requires_command_success_and_valid_handle();
 	test_qmi_start_retry_is_blocked_when_session_may_exist();
 	test_qmi_ambiguous_start_preserves_published_handle();
+	test_qmi_credential_cleanup_failure_rolls_back_possible_session();
 	test_qmi_start_preflight_reuses_cid_and_blocks_duplicate_pdh();
 	test_qmi_stop_preflight_uses_only_the_persisted_wds_client_id();
 	test_qmi_network_mode_selection_rejects_out_of_range_values();

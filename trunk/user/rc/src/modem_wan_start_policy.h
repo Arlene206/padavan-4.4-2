@@ -116,6 +116,20 @@ modem_qmi_start_attempt_preserve_handle(int ambiguous_session,
 		(packet_data_handle >= 0 || handle_read_status != ENOENT);
 }
 
+/*
+ * If private credential cleanup fails after start-network, undo any session
+ * that was confirmed or could have been created. A confirmed command failure
+ * with no published/unreadable PDH is safe to leave without a stop request.
+ */
+static inline int
+modem_qmi_start_cleanup_failure_requires_stop(int credential_cleanup_status,
+					      int attempt_status,
+					      int ambiguous_session)
+{
+	return credential_cleanup_status != 0 &&
+		(attempt_status == 0 || ambiguous_session != 0);
+}
+
 /* Missing old status files are benign; other unlink failures block startup. */
 static inline int
 modem_qmi_handle_file_unlink_status(int unlink_status, int saved_errno)
