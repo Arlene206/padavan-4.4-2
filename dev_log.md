@@ -1,3 +1,11 @@
+## 2026-11-28 — Repair malformed WMS GSM-alphabet policy comment
+
+- Exact-head USB modem run #46162928879 for `c43c21e66d8b36cb8f736ae8dba06de0ae25290e` failed while compiling the WMS address-policy test. The explanatory comment contained a broken quoted escape, prematurely ending the header comment and leaving text after the include guard.
+- Replaced the malformed comment with plain-text documentation. No address-classification behavior changed; existing regression cases still cover rejected GSM characters.
+- Parent main SHA: `c43c21e66d8b36cb8f736ae8dba06de0ae25290e`; result: THIS COMMIT. Exact-head USB modem regression must confirm the repair.
+
+---
+
 ## 2026-11-28 — Reject QMI responses with inconsistent frame and TLV lengths
 
 - `qmi_notify_read()` trusted the QMUX outer length for stream framing but passed the service-specific `tlv_len` directly to the status and generated TLV parsers without proving it fit inside that frame. A malformed modem response could therefore make TLV iteration read beyond the received packet.

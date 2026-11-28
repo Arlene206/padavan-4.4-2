@@ -62,13 +62,9 @@ uqmi_wms_address_is_gsm_7bit_identity(const char *text)
 		return 0;
 	for (; *cursor; ++cursor) {
 		/*
-		 * pdu_encode_7bit_str() packs byte values directly as GSM septets.
 		 * Only characters whose ASCII and GSM 03.38 default-alphabet codes
-		 * are identical are safe; e.g. ASCII '@', '
-
-#endif /* UQMI_WMS_NUMBER_POLICY_H */
-, '[' and '\\' are
-		 * different GSM characters and must not silently address someone else.
+		 * are identical are accepted. Symbols such as at-sign, dollar,
+		 * left bracket and backslash have different GSM codes.
 		 */
 		if (*cursor == 0x20U ||
 		    (*cursor >= 0x21U && *cursor <= 0x23U) ||
