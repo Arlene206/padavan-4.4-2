@@ -41,6 +41,8 @@ struct modem_qmi_credentials_file {
 
 static inline int
 modem_qmi_credentials_file_cleanup(struct modem_qmi_credentials_file *file);
+static inline int
+modem_qmi_credentials_file_cleanup_retry(struct modem_qmi_credentials_file *file);
 
 static inline void
 modem_qmi_credentials_wipe(void *memory, size_t length)
@@ -227,7 +229,7 @@ fail:
 			 * descriptor. Reopen the private directory and remove only the
 			 * recorded inode; rmdir alone would leave the credential file.
 			 */
-			(void)modem_qmi_credentials_file_cleanup(file);
+			(void)modem_qmi_credentials_file_cleanup_retry(file);
 		} else {
 			(void)rmdir(file->directory);
 			memset(file, 0, sizeof(*file));
@@ -284,7 +286,7 @@ modem_qmi_credentials_file_cleanup(struct modem_qmi_credentials_file *file)
 			status = errno ? errno : EIO;
 		}
 	}
-	if (close(dirfd) < 0 && status == 0)
+	if (MODEM_QMI_CREDENTIALS_CLOSE(dirfd) < 0 && status == 0)
 		status = errno ? errno : EIO;
 	if (status == 0 && rmdir(file->directory) < 0 && errno != ENOENT)
 		status = errno ? errno : EIO;
@@ -294,6 +296,28 @@ done:
 		memset(file, 0, sizeof(*file));
 	else
 		errno = status;
+	return status;
+}
+
+
+/*
+ * Cleanup can fail after unlinking the secret but before removing the staging
+ * directory (for example, close may report EINTR after releasing its fd).
+ * The operation is inode-checked and idempotent, so one bounded retry safely
+ * completes transient partial cleanup without broadening deletion authority.
+ */
+static inline int
+modem_qmi_credentials_file_cleanup_retry(
+	struct modem_qmi_credentials_file *file)
+{
+	unsigned int attempt;
+	int status = EIO;
+
+	for (attempt = 0; attempt < 2U; ++attempt) {
+		status = modem_qmi_credentials_file_cleanup(file);
+		if (status == 0)
+			return 0;
+	}
 	return status;
 }
 

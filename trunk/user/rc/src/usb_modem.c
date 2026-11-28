@@ -842,8 +842,7 @@ qmi_control_network_start(const char *device_path)
 						      &credentials_file) != 0) {
 			status = errno > 0 ? errno : EIO;
 			if (credentials_file.directory[0]) {
-				cleanup_status = modem_qmi_credentials_file_cleanup(
-					&credentials_file);
+				cleanup_status = modem_qmi_credentials_file_cleanup_retry(&credentials_file);
 				if (cleanup_status != 0)
 					logmessage(LOGNAME,
 						   "cannot remove partial QMI SIM PIN staging file (status=%d)",
@@ -854,7 +853,7 @@ qmi_control_network_start(const char *device_path)
 			goto done;
 		}
 		status = modem_qmi_command_status(_eval(pin_argv, NULL, 0, NULL));
-		cleanup_status = modem_qmi_credentials_file_cleanup(&credentials_file);
+		cleanup_status = modem_qmi_credentials_file_cleanup_retry(&credentials_file);
 		if (cleanup_status != 0) {
 			logmessage(LOGNAME,
 				   "cannot remove private QMI SIM PIN staging directory (status=%d)",
@@ -957,8 +956,7 @@ qmi_control_network_start(const char *device_path)
 							      &credentials_file) != 0) {
 				status = errno > 0 ? errno : EIO;
 				if (credentials_file.directory[0]) {
-					cleanup_status = modem_qmi_credentials_file_cleanup(
-						&credentials_file);
+					cleanup_status = modem_qmi_credentials_file_cleanup_retry(&credentials_file);
 					if (cleanup_status != 0)
 						logmessage(LOGNAME,
 							   "cannot remove partial QMI authentication staging file (status=%d)",
@@ -986,7 +984,7 @@ qmi_control_network_start(const char *device_path)
 								       pdh_handle, handle_read_status);
 
 		if (has_credentials) {
-			cleanup_status = modem_qmi_credentials_file_cleanup(&credentials_file);
+			cleanup_status = modem_qmi_credentials_file_cleanup_retry(&credentials_file);
 			if (cleanup_status != 0) {
 				logmessage(LOGNAME,
 					   "cannot remove private QMI authentication staging directory (status=%d)",

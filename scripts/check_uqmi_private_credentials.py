@@ -73,7 +73,7 @@ def main() -> None:
     qmi_start_compact = "".join(qmi_start.split())
     start_result = qmi_start_compact.index("attempt_status=modem_qmi_start_attempt_status(")
     credential_cleanup = qmi_start_compact.index(
-        "cleanup_status=modem_qmi_credentials_file_cleanup(&credentials_file);",
+        "cleanup_status=modem_qmi_credentials_file_cleanup_retry(&credentials_file);",
         start_result,
     )
     rollback_gate = qmi_start_compact.index(
@@ -98,9 +98,14 @@ def main() -> None:
     assert "file->file_identity_valid = 1;" in modem_header
     create = body(modem_header, "modem_qmi_credentials_file_create(")
     assert "MODEM_QMI_CREDENTIALS_CLOSE(dirfd)" in create
-    assert "modem_qmi_credentials_file_cleanup(file)" in create
+    assert "modem_qmi_credentials_file_cleanup_retry(file)" in create
     cleanup = body(modem_header, "modem_qmi_credentials_file_cleanup(struct modem_qmi_credentials_file *file)\n{")
+    assert "MODEM_QMI_CREDENTIALS_CLOSE(dirfd)" in cleanup
     assert "file_stat.st_dev != file->file_device" in cleanup
+    retry = body(modem_header, "modem_qmi_credentials_file_cleanup_retry(\n\tstruct modem_qmi_credentials_file *file)\n{")
+    assert "attempt < 2U" in retry
+    assert "status = modem_qmi_credentials_file_cleanup(file);" in retry
+    assert "test_cleanup_retry_recovers_after_transient_close_error" in modem_test
     assert "file_stat.st_ino != file->file_inode" in cleanup
     assert "test_private_qmi_credentials_round_trip_and_cleanup" in modem_test
     assert "test_injection_and_incomplete_pairs_are_rejected" in modem_test

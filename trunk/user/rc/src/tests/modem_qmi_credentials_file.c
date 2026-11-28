@@ -96,6 +96,26 @@ test_directory_close_eintr_cleans_staged_credentials(void)
 }
 
 static void
+test_cleanup_retry_recovers_after_transient_close_error(void)
+{
+	struct modem_qmi_credentials_file file;
+	struct stat directory_stat;
+	char directory[PATH_MAX];
+
+	assert(modem_qmi_credentials_file_create(NULL, "alice", "secret",
+						 &file) == 0);
+	snprintf(directory, sizeof(directory), "%s", file.directory);
+	qmi_test_close_call_count = 0;
+	qmi_test_close_interrupt_call = 1;
+	assert(modem_qmi_credentials_file_cleanup_retry(&file) == 0);
+	qmi_test_close_interrupt_call = -1;
+	assert(qmi_test_close_call_count == 2);
+	assert(stat(directory, &directory_stat) == -1);
+	assert(errno == ENOENT);
+	assert(file.directory[0] == '\0');
+}
+
+static void
 test_private_qmi_credentials_round_trip_and_cleanup(void)
 {
 	struct modem_qmi_credentials_file file;
@@ -224,6 +244,7 @@ main(void)
 {
 	test_credentials_fsync_retries_eintr();
 	test_directory_close_eintr_cleans_staged_credentials();
+	test_cleanup_retry_recovers_after_transient_close_error();
 	test_private_qmi_credentials_round_trip_and_cleanup();
 	test_pin_only_and_auth_only_files();
 	test_injection_and_incomplete_pairs_are_rejected();
