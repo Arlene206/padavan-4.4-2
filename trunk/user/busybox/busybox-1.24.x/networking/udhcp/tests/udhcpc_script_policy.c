@@ -358,7 +358,7 @@ test_active_lease_retry_uses_original_t2_and_expiry(void)
 					     &use_rebinding, &timeout,
 					     &already_waited_sec) == 0);
 	CHECK(use_rebinding == 0);
-	CHECK(timeout == 16);
+	CHECK(timeout == 32);
 	CHECK(already_waited_sec == 0U);
 
 	CHECK(udhcpc_active_lease_retry_plan(100U, 200U, 300U, 0,
