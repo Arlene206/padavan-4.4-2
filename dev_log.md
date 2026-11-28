@@ -1,3 +1,13 @@
+## 2026-11-29 — Make QDMA TSO source checker brace-aware
+
+- Base main SHA: 15aaad4c7c215e2d66b4551b572ea2eccc9afb4e; result: THIS COMMIT. Changed scripts/check_raeth_qdma_tso_map_rollback.py, SESSION_HANDOFF.md, and dev_log.md; no production source changed.
+- Exact Switch CLI run #46196540844 checked out the exact 15aaad4 head. The GNU89 ASan/UBSan rollback-policy executable and preceding RAETH source contracts passed, then the source checker failed while extracting ei_qdma_start_xmit(): a commented-out if (...) { was counted as a real brace, so the function parser reported an unterminated function. This is a checker false negative, not a compiler or runtime source failure.
+- Updated function extraction to mask C block/line comments and string/character literals while preserving offsets/newlines, then locate braces only in code. Added a focused parser fixture with brace characters embedded in comments.
+- Exact-head Switch CLI rerun and XY-C1 run #46196540846 are pending for the corrected source-contract commit; NVRAM audit #46196540894 on parent 15aaad4 was in progress at checkpoint. Previous 15aaad4 Switch run was FAIL; no L3 claim for current TSO work. Parent 9a89a0d remains L3 verified.
+- Local compile/test NOT RUN because this session has no local checkout. Physical-router validation NOT VERIFIED. Next source task remains successful QDMA TSO page-map lifetime: pair successful map calls with descriptor-completion and teardown unmaps, after confirming stop/reset contract.
+
+---
+
 ## 2026-11-28 — Fail closed on QDMA TSO fragment DMA-map errors
 
 - Base main SHA: `9a89a0dd330593e611fe0a6086195bfd04d608bc`; result: THIS COMMIT. Changed `raether_qdma.c`, added a descriptor-ordinal rollback policy/header regression and source checker, wired Switch CLI host CI and XY-C1 production-input filtering, and refreshed handoff/log state.

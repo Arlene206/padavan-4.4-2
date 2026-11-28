@@ -8,14 +8,80 @@ QDMA = (ROOT / "raether_qdma.c").read_text()
 def compact(source: str) -> str:
     return " ".join(source.split())
 
+assert compact(function_body('int f(void) { /* } { */ if (1) { } // }\\n return 0; }', "int f(void)")) == "/* } { */ if (1) { } // } return 0;"
+
+def mask_comments_and_literals(source: str) -> str:
+    """Blank non-code regions while preserving source offsets and newlines."""
+    masked = list(source)
+    state = "code"
+    quote = ""
+    position = 0
+
+    def blank(index: int) -> None:
+        if masked[index] not in ("\\n", "\\r"):
+            masked[index] = " "
+
+    while position < len(source):
+        char = source[position]
+        following = source[position + 1] if position + 1 < len(source) else ""
+
+        if state == "code":
+            if char == "/" and following == "*":
+                blank(position)
+                blank(position + 1)
+                state = "block_comment"
+                position += 2
+                continue
+            if char == "/" and following == "/":
+                blank(position)
+                blank(position + 1)
+                state = "line_comment"
+                position += 2
+                continue
+            if char in ('"', "'"):
+                quote = char
+                blank(position)
+                state = "literal"
+        elif state == "block_comment":
+            blank(position)
+            if char == "*" and following == "/":
+                blank(position + 1)
+                state = "code"
+                position += 2
+                continue
+        elif state == "line_comment":
+            if char == "\\n":
+                state = "code"
+            else:
+                blank(position)
+        else:
+            if char == "\\\\":
+                blank(position)
+                if following:
+                    blank(position + 1)
+                    position += 2
+                    continue
+            else:
+                blank(position)
+                if char == quote:
+                    state = "code"
+                    quote = ""
+
+        position += 1
+
+    return "".join(masked)
+
+
 def function_body(source: str, signature: str) -> str:
-    start = source.index(signature)
-    opening = source.index("{", start)
+    # Commented-out control flow and braces in literals are not C syntax.
+    masked = mask_comments_and_literals(source)
+    start = masked.index(signature)
+    opening = masked.index("{", start)
     depth = 0
-    for position in range(opening, len(source)):
-        if source[position] == "{":
+    for position in range(opening, len(masked)):
+        if masked[position] == "{":
             depth += 1
-        elif source[position] == "}":
+        elif masked[position] == "}":
             depth -= 1
             if depth == 0:
                 return source[opening + 1:position]

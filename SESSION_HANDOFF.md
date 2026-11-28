@@ -1,47 +1,49 @@
 # Session Handoff
 
-## 2026-11-28 — QDMA TSO DMA-map rollback and validation checkpoint
+## 2026-11-29 — QDMA TSO rollback checker correction checkpoint
 
-- Repository `Arlene206/padavan-4.4-2`; develop only on `main`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave it untouched.
-- LAN DHCP optional-value fix `f5f67d2` was verified by exact WAN DHCP regression `#46194202250` on `6b2c218` (PASS).
-- QDMA idle-wait fix `9a89a0d` has complete exact-SHA validation: Switch CLI `#46195097208` PASS; AI handoff `#46195097224` PASS; Process inventory `#46195097227` PASS; NVRAM audit `#46195097332` PASS; XY-C1 `#46195097205` PASS. XY-C1 Build XY-C1, Verify TRX, artifact upload all succeeded on `9a89a0dd330593e611fe0a6086195bfd04d608bc`; artifact `XY-C1-firmware-9a89a0dd330593e611fe0a6086195bfd04d608bc` ID `15283731502`, non-expired (12,851,495 bytes). L3 is verified for that SHA only.
-- PR #1 is closed/unmerged; all non-document implementation/test/workflow/checker files are represented on main. PR-only docs are stale. Do not reopen or repeat that inventory.
-- No local checkout exists in this API-only session; no local compile is claimed. Physical-router verification remains NOT VERIFIED.
+- Repository: Arlene206/padavan-4.4-2; development remains on main.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; it was read only and must remain untouched.
+- LAN DHCP optional-value recovery is complete; WAN DHCP regression #46194202250 passed on 6b2c218.
+- QDMA idle-wait change 9a89a0d has complete exact-SHA validation: Switch CLI #46195097208, AI handoff #46195097224, Process inventory #46195097227, NVRAM audit #46195097332, and XY-C1 #46195097205 all SUCCESS. XY-C1 Build, TRX verification and artifact upload all passed on that same SHA; artifact ID 15283731502. L3 is proven for 9a89a0d only.
+- The TSO DMA-map failure fix is on main at 735783d; follow-up 15aaad4 corrected the descriptor rollback count and fixed the publication-order checker to identify the real QTX_CTX_PTR write. Do not use the original positional count formula.
+- No local checkout exists in this API-only execution; local compile/test is NOT RUN. Physical-router behavior is NOT VERIFIED.
 
 ## Current repository state
 
-- Parent main SHA for this TSO map-error slice: `9a89a0dd330593e611fe0a6086195bfd04d608bc`; result: THIS COMMIT. Fetch live `main` before every next write.
-- Confirmed defect: `rt2880_qdma_eth_send_tso()` logged a failed `dma_map_page()` but continued to use the invalid DMA address and could publish an incomplete descriptor chain.
-- The new failure path aborts before `QDMA_CTX_PTR` publication, unmaps only earlier successful fragment chunks, clears `skb_free` markers, restores the original ring free-list head/count and returns `-EIO`. The xmit wrapper drops/frees the skb once and updates the appropriate `tx_dropped` counter.
-- A shared descriptor-ordinal policy, GNU89 ASan/UBSan test and source-contract checker are wired into Switch CLI. The new production helper header is added to XY-C1 path filtering.
+- Current main SHA before this checkpoint: 15aaad4c7c215e2d66b4551b572ea2eccc9afb4e; this checkpoint is based on that SHA. Re-fetch live main before every write.
+- Latest Switch CLI run #46196540844 (push, exact head 15aaad4c7c215e2d66b4551b572ea2eccc9afb4e) FAILED in scripts/check_raeth_qdma_tso_map_rollback.py after the GNU89 ASan/UBSan policy executable and the preceding RAETH contracts passed. The causal failure is the checker's brace matcher counting braces inside C comments in ei_qdma_start_xmit(), not a production compile/test failure.
+- The checker now masks C comments, string literals and character literals while preserving source offsets/newlines before matching braces; a focused fixture includes braces inside comments. Exact-SHA rerun is required.
+- XY-C1 run #46196540846 on 15aaad4 was IN_PROGRESS at the last observation; NVRAM audit #46196540894 was also IN_PROGRESS. Do not report either as PASS until final results are fetched. The exact 15aaad4 AI/Process suites were not triggered by this commit's path set.
+- Rollback-count reasoning: TSO's first staged descriptor is the already allocated/published head; the rollback list starts at the next descriptor. For nonzero linear data, only linear_txd_num - 1 linear descriptors are followed by page descriptors; a zero-length linear head begins page mapping at ordinal zero. The corrected helper covers both cases.
 
-## Active task
+## Active engineering task
 
-- Inspect this commit's exact-SHA Switch CLI regression/checker and XY-C1 Build/TRX/artifact. On FAIL read the first causal job log and repair; on PENDING continue independent work.
-- Parent `9a89a0d` Switch CLI, AI handoff, Process inventory, NVRAM audit and XY-C1 are all SUCCESS. Do not transfer these results to THIS COMMIT.
-- After this rollback slice passes, inspect the successful-path QDMA page mapping lifetime. Completion housekeeping frees the skb without an explicit `dma_unmap_page()`; inspect the supported MIPS DMA API/ops and completion contract before changing this path.
-- Do not repeat LAN optional-option, QDMA idle-wait, USB storage/hotplug, PID1 SIGCHLD or PR #1 preservation work without new evidence.
+- Finish the exact-head Switch CLI checker failure first. Inspect its rerun and exact-SHA XY-C1 Build/TRX/artifact status.
+- Then continue the established QDMA DMA lifetime investigation: successful TSO dma_map_page() calls are not currently paired with dma_unmap_page() in TX completion or teardown. MIPS dma_unmap_page() must be called as the counterpart to dma_map_page(), including the non-coherent cache/post-DMA and DMA-debug paths; do not substitute physical-address assumptions for the DMA API.
+- QDMA completion housekeeping advances through NDP and frees the packet at the resulting ctx_offset. Any page-map metadata must be attached to the descriptor whose SDP/SDL was mapped and released exactly once when that descriptor is completed. Preserve the chip-specific length extension (txd_info4.SDL << 14) when reconstructing the map length.
+- Teardown order observed in ei_close(): stop the TX queue, call ra2880stop(), disable interrupt/NAPI/workers, reset the frame engine with fe_reset(), then call ei_deinit_dma() and fe_qdma_tx_dma_deinit(). Validate the stop/reset contract before relying on it to unmap any still-live descriptors at deinit.
+- Do not repeat prior LAN DHCP, QDMA idle-timeout, USB hotplug, PID1 SIGCHLD, or PR #1 preservation work without new evidence.
 
 ## Verification boundary
 
-- L1: source path now rejects a failed TSO page mapping, unwinds earlier successful maps, restores descriptors and prevents submission of an invalid chain.
-- L2: GNU89 ASan/UBSan policy regression and static integration checker are added to Switch CLI; exact-SHA result for THIS COMMIT is pending.
-- L3: verified for parent `9a89a0d` only. THIS COMMIT requires its own Build XY-C1, Verify TRX and artifact upload PASS on the exact same SHA.
-- L4: physical-router TSO map failure, descriptor reuse and throughput under load NOT VERIFIED.
+- L1: failed TSO page-map error now aborts before publishing the staged chain, unmaps earlier successful fragment maps, restores the descriptor free list/count, clears skb markers, and propagates -EIO. A follow-up corrected rollback descriptor ordinals.
+- L2: GNU89 ASan/UBSan QDMA rollback-policy test PASSED on exact SHA 15aaad4; source checker FAILED because of its comment-unaware brace matcher. This checker correction still requires exact-head Switch CLI PASS.
+- L3: verified only for parent 9a89a0dd330593e611fe0a6086195bfd04d608bc. No L3 claim for 735783d or 15aaad4 until Build XY-C1, Verify TRX and artifact upload all PASS on one identical SHA.
+- L4: TSO map-failure recovery, descriptor reuse and sustained traffic on physical router NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and backup refs; inspect this commit's exact-head Switch CLI map-rollback regression and XY-C1 Build, Verify TRX, artifact upload. Claim L3 only when all product steps pass on the same SHA.
-2. Inspect supported MIPS DMA mapping ops and QDMA TX completion lifecycle to establish whether successful page mappings are explicitly unmapped. Do not modify successful-path lifetime without proving the required DMA API behavior.
-3. Preserve frozen backup; every multi-file task is one complete Git tree and one atomic main commit with non-forced expected-SHA update.
+1. Fetch live main and inspect exact-SHA Switch CLI rerun for this checker correction, plus XY-C1 run #46196540846 and NVRAM audit #46196540894; diagnose any first causal failure.
+2. Once the current failed gate is green, finish the successful-path QDMA page DMA unmap lifecycle with per-descriptor mapping state, completion unmap, rollback unmap and teardown unmap; add GNU89 regression and source-order checks.
+3. Keep all writes on main; create all blobs and one complete tree, then make one commit and update the main ref with force:false and the expected SHA. Preserve the frozen backup.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and compare it with this handoff before ending. Verify the source baseline, active task, exact-head Actions, validation boundary, blockers and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state and compare it with this handoff before ending. Verify source baseline, active task, exact-head Actions, validation boundary, blockers and exact first action. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
 
-# Cross-session execution mandate
+## Cross-session execution mandate
 
-The mandatory execution rule is one atomic main commit per logical task: create all blobs, one complete Git tree and one commit, then update `main` using `force:false` and the expected parent SHA. Preserve the frozen backup and executable file modes.
+The mandatory execution rule is one atomic main commit per logical task: create all blobs, one complete Git tree and one commit, then update main using force:false and the expected parent SHA. Preserve the frozen backup and executable file modes.
 
 Before context exhaustion, finish a safe bounded source slice, publish the atomic commit, inspect Actions for that exact SHA and leave the next GPT an accurate first action. Recover once, then implement. PASS continues; FAIL requires causal diagnosis and repair; PENDING permits independent work without waiting. Never fabricate tests, commits, Actions results, firmware artifacts, target builds or physical-device checks.
