@@ -31,6 +31,7 @@
 #include <usb_info.h>
 
 #include "rc.h"
+#include "hotplug_action_policy.h"
 #include "modem_node_file.h"
 #include "modem_sr_status_policy.h"
 #include "modem_sg_module_policy.h"

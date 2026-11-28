@@ -31,6 +31,7 @@
 #include <disk_initial.h>
 
 #include "rc.h"
+#include "hotplug_action_policy.h"
 #include "storage_operation_lock.h"
 #include "storage_partition_probe.h"
 #include "storage_hotplug_name_policy.h"
