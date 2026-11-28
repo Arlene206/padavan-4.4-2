@@ -44,6 +44,7 @@ on:
       - "trunk/user/rc/src/tests/firewall_mangle_ttl_policy.c"
       - "trunk/user/rc/src/firewall_rp_filter_policy.h"
       - "trunk/user/rc/src/tests/firewall_rp_filter_policy.c"
+      - "scripts/check_firewall_rp_filter_transaction.py"
       - "trunk/user/rc/src/firewall_restore_transaction.h"
       - "trunk/user/rc/src/firewall_adbyby_restore_policy.h"
       - "trunk/user/rc/src/firewall_command_status.h"
@@ -1139,6 +1140,8 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/ipv4-forward-policy"
           python3 scripts/check_forwarding_control_status.py
 
+      - name: Verify rp_filter rolls back with a failed firewall rebuild
+        run: python3 scripts/check_firewall_rp_filter_transaction.py
       - name: Compile and run firewall rp_filter sysctl status regression
         run: |
           set -eu

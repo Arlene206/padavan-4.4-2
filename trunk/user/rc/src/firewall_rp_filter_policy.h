@@ -21,4 +21,46 @@ firewall_rp_filter_write_status(int interface_present, int configured_value,
 	return write_errno > 0 ? write_errno : EIO;
 }
 
+/*
+ * /proc/sys/net/ipv4/conf/<ifname>/rp_filter emits a single integer (0..2).
+ * Parse the complete value so truncated, oversized or malformed snapshots
+ * never become a rollback target.
+ */
+static int
+firewall_rp_filter_parse_value(const char *text, int *value)
+{
+	const unsigned char *cursor = (const unsigned char *)text;
+	int parsed;
+
+	if (!cursor || !value)
+		return EINVAL;
+	while (*cursor == ' ' || *cursor == '\t')
+		++cursor;
+	if (*cursor < '0' || *cursor > '2')
+		return EINVAL;
+	parsed = (int)(*cursor - '0');
+	++cursor;
+	while (*cursor == ' ' || *cursor == '\t' ||
+	       *cursor == '\r' || *cursor == '\n')
+		++cursor;
+	if (*cursor != '\0')
+		return EINVAL;
+	*value = parsed;
+	return 0;
+}
+
+/*
+ * Restore the old value only when the setting still has the value this
+ * rebuild attempted to publish. An unrelated writer's newer setting wins.
+ */
+static int
+firewall_rp_filter_should_restore_snapshot(int snapshot_valid,
+					   int write_attempted,
+					   int operation_failed,
+					   int rollback_failed)
+{
+	return snapshot_valid && write_attempted && operation_failed &&
+	       !rollback_failed;
+}
+
 #endif /* PADAVAN_FIREWALL_RP_FILTER_POLICY_H */

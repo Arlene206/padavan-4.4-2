@@ -52,6 +52,59 @@
 
 static firewall_restore_transaction_t firewall_core_restore_transaction;
 static int firewall_core_restore_transaction_active;
+
+static int
+firewall_rp_filter_read_current(const char *ifname, int *value)
+{
+	char path[128], buffer[16];
+	int fd, saved_errno, close_status, path_length;
+	ssize_t count;
+
+	if (!ifname || !ifname[0] || !value ||
+	    !firewall_interface_name_is_safe(ifname))
+		return EINVAL;
+	path_length = snprintf(path, sizeof(path),
+			       "/proc/sys/net/ipv4/conf/%s/rp_filter", ifname);
+	if (path_length < 0 || (size_t)path_length >= sizeof(path))
+		return ENAMETOOLONG;
+	fd = open(path, O_RDONLY);
+	if (fd < 0)
+		return errno ? errno : EIO;
+	do {
+		count = read(fd, buffer, sizeof(buffer) - 1);
+	} while (count < 0 && errno == EINTR);
+	saved_errno = errno;
+	close_status = close(fd);
+	if (count < 0)
+		return saved_errno ? saved_errno : EIO;
+	if (close_status != 0)
+		return errno ? errno : EIO;
+	if (count == 0 || (size_t)count >= sizeof(buffer) - 1)
+		return EIO;
+	buffer[count] = '\0';
+	return firewall_rp_filter_parse_value(buffer, value);
+}
+
+static int
+firewall_rp_filter_restore_if_current(const char *ifname,
+				      int expected_value, int previous_value)
+{
+	int current_value, status, saved_errno;
+
+	status = firewall_rp_filter_read_current(ifname, &current_value);
+	if (status != 0)
+		return status;
+	if (current_value == previous_value)
+		return 0;
+	if (current_value != expected_value)
+		return EAGAIN;
+	errno = 0;
+	status = set_interface_conf_int("ipv4", (char *)ifname,
+					"rp_filter", previous_value);
+	saved_errno = errno;
+	return firewall_rp_filter_write_status(1, previous_value,
+					       status, saved_errno);
+}
 #if defined (APP_ADBYBY)
 static firewall_adbyby_restore_transaction_t firewall_adbyby_restore_transaction;
 #endif
@@ -4679,6 +4732,10 @@ start_firewall_ex_locked(void)
 	int is_xupnpd_disabled = 0;
 #endif
 	int hook_error, forward_status, rp_filter_write_status;
+	int rp_filter_write_errno, rp_filter_restore_status;
+	int rp_filter_snapshot_valid = 0, rp_filter_write_attempted = 0;
+	int rp_filter_operation_failed = 0, rp_filter_rollback_failed = 0;
+	int rp_filter_previous = 0, man_interface_present;
 	char int_iptables_staged[256] = {0};
 	char opt_iptables_staged[256] = {0};
 #if defined (APP_SHADOWSOCKS)
@@ -4878,11 +4935,40 @@ start_firewall_ex_locked(void)
 	/* Do not silently retain a stale rp_filter mode after a failed write.
 	 * A missing interface is harmless for the restrictive default value (1),
 	 * but multicast features that require value 0 must not proceed without it. */
-	rp_filter_write_status = set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp);
+	man_interface_present = man_if[0] && is_interface_exist(man_if);
+	if (man_interface_present) {
+		status = firewall_rp_filter_read_current(man_if, &rp_filter_previous);
+		if (status != 0) {
+			logmessage(LOGNAME,
+				   "Cannot snapshot IPv4 rp_filter for interface '%s' (status=%d); aborting firewall rebuild",
+				   man_if, status);
+			errno = status;
+			return status;
+		}
+		rp_filter_snapshot_valid = 1;
+	}
+	rp_filter_write_attempted = man_interface_present;
+	errno = 0;
+	if (man_interface_present)
+		rp_filter_write_status = set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp);
+	else
+		rp_filter_write_status = -1;
+	rp_filter_write_errno = man_interface_present ? errno : ENOENT;
 	status = firewall_rp_filter_write_status(
-		man_if[0] && is_interface_exist(man_if), i_rp,
-		rp_filter_write_status, errno);
+		man_interface_present, i_rp, rp_filter_write_status,
+		rp_filter_write_errno);
 	if (status != 0) {
+		rp_filter_operation_failed = 1;
+		if (firewall_rp_filter_should_restore_snapshot(
+			rp_filter_snapshot_valid, rp_filter_write_attempted, 1, 0)) {
+			rp_filter_restore_status = firewall_rp_filter_restore_if_current(
+				man_if, i_rp, rp_filter_previous);
+			if (rp_filter_restore_status != 0 &&
+			    rp_filter_restore_status != EAGAIN)
+				logmessage(LOGNAME,
+					   "Could not restore prior IPv4 rp_filter on %s after failed write (status=%d)",
+					   man_if, rp_filter_restore_status);
+		}
 		logmessage(LOGNAME,
 			   "IPv4 rp_filter update failed for interface '%s' (value=%d, status=%d); aborting firewall rebuild",
 			   man_if, i_rp, status);
@@ -4938,6 +5024,7 @@ firewall_restore_complete:
 						firewall_remove_restore_snapshot, NULL) != 0)
 			status = EIO;
 	} else {
+		rp_filter_operation_failed = 1;
 		(void)firewall_restore_transaction_abort(&firewall_core_restore_transaction,
 			firewall_restore_core_table, firewall_remove_restore_snapshot, NULL);
 		status = EIO;
@@ -4950,7 +5037,26 @@ firewall_restore_complete:
 		}
 	}
 
-	if (firewall_restore_transaction_rollback_failed(&firewall_core_restore_transaction)) {
+	rp_filter_rollback_failed = firewall_restore_transaction_rollback_failed(
+		&firewall_core_restore_transaction);
+	if (firewall_rp_filter_should_restore_snapshot(
+		rp_filter_snapshot_valid, rp_filter_write_attempted,
+		rp_filter_operation_failed, rp_filter_rollback_failed)) {
+		rp_filter_restore_status = firewall_rp_filter_restore_if_current(
+			man_if, i_rp, rp_filter_previous);
+		if (rp_filter_restore_status != 0 &&
+		    rp_filter_restore_status != EAGAIN) {
+			logmessage(LOGNAME,
+				   "Could not restore prior IPv4 rp_filter on %s after firewall rollback (status=%d)",
+				   man_if, rp_filter_restore_status);
+			status = EIO;
+		} else if (rp_filter_restore_status == EAGAIN) {
+			logmessage(LOGNAME,
+				   "Skipped IPv4 rp_filter rollback on %s because another writer changed the value",
+				   man_if);
+		}
+	}
+	if (rp_filter_rollback_failed) {
 		firewall_log_retained_restore_snapshots(&firewall_core_restore_transaction);
 		logmessage(LOGNAME,
 			   "Firewall rollback incomplete; disabling forwarding and skipping remaining setup");

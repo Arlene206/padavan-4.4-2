@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Check that rp_filter participates in the firewall rebuild rollback boundary."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "trunk/user/rc/src/firewall_ex.c"
+source = SOURCE.read_text()
+
+
+def body(signature: str) -> str:
+    start = source.index(signature)
+    opening = source.index("{", start)
+    depth = 0
+    state = "code"
+    quote = ""
+    pos = opening
+    while pos < len(source):
+        char = source[pos]
+        nxt = source[pos + 1] if pos + 1 < len(source) else ""
+        if state == "code":
+            if char == "/" and nxt == "*":
+                state = "block"
+                pos += 2
+                continue
+            if char == "/" and nxt == "/":
+                state = "line"
+                pos += 2
+                continue
+            if char in ("'", '"'):
+                quote = char
+                state = "quote"
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[opening + 1:pos]
+        elif state == "quote":
+            if char == chr(92):
+                pos += 2
+                continue
+            if char == quote:
+                state = "code"
+        elif state == "line" and char == chr(10):
+            state = "code"
+        elif state == "block" and char == "*" and nxt == "/":
+            state = "code"
+            pos += 2
+            continue
+        pos += 1
+    raise AssertionError("unterminated C function: " + signature)
+
+
+startup = body("start_firewall_ex_locked(void)")
+reader = body("firewall_rp_filter_read_current(")
+restorer = body("firewall_rp_filter_restore_if_current(")
+
+assert "firewall_rp_filter_parse_value(buffer, value)" in reader
+assert '"/proc/sys/net/ipv4/conf/%s/rp_filter"' in reader
+assert "firewall_rp_filter_read_current(man_if, &rp_filter_previous)" in startup
+assert startup.index("firewall_rp_filter_read_current(man_if, &rp_filter_previous)") < startup.index(
+    'set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)'
+)
+assert startup.index('set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)') < startup.index(
+    "firewall_core_restore_transaction_active = 1"
+)
+assert "firewall_rp_filter_restore_if_current(man_if, i_rp, rp_filter_previous)" in startup
+assert "rp_filter_operation_failed = 1;" in startup
+assert "rp_filter_rollback_failed = firewall_restore_transaction_rollback_failed(" in startup
+assert "firewall_rp_filter_should_restore_snapshot(" in startup
+assert "return EAGAIN;" in restorer
+assert "current_value == previous_value" in restorer
+assert "current_value != expected_value" in restorer
+assert "firewall_rp_filter_write_status(1, previous_value" in restorer
+
+policy = (ROOT / "trunk/user/rc/src/firewall_rp_filter_policy.h").read_text()
+tests = (ROOT / "trunk/user/rc/src/tests/firewall_rp_filter_policy.c").read_text()
+workflow = (ROOT / ".github/workflows/firewall-startup-stability.yml").read_text()
+assert "firewall_rp_filter_parse_value" in policy
+assert "firewall_rp_filter_should_restore_snapshot" in policy
+assert "test_sysctl_snapshot_parser_accepts_only_complete_kernel_values" in tests
+assert "test_snapshot_restore_requires_a_successful_firewall_rollback" in tests
+for trigger in ('"scripts/check_firewall_rp_filter_transaction.py"',):
+    assert workflow.split("  pull_request:", 1)[0].count(trigger) == 1
+    assert workflow.split("  pull_request:", 1)[1].split("jobs:", 1)[0].count(trigger) == 1
+assert "Verify rp_filter rolls back with a failed firewall rebuild" in workflow
+print("Firewall rp_filter snapshot/rollback transaction: PASS")
