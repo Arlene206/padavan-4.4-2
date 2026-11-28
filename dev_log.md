@@ -1,3 +1,12 @@
+## 2026-11-28 — Raise OpenVPN RSA/DH strength and remove SHA-1 downgrade
+
+- `openvpn-cert.sh` defaulted generated RSA and DH parameters to 1024 bits and silently selected SHA-1 when OpenSSL lacked SHA-256. Existing non-empty RSA keys were chmod-protected and reused without checking their actual size, so weak legacy CA/server keys remained active after updates.
+- Defaults are now RSA-2048 and DH-2048. Numeric `-b` overrides require canonical 2048..8192 values while named EC/Ed algorithms remain supported. Reused RSA keys are parsed and rejected if size verification fails or the key is below 2048 bits. SHA-256 is mandatory; no SHA-1 fallback remains.
+- Existing DH material is size-checked. Weak legacy parameters are regenerated in a same-directory temporary file, verified at 2048 bits and atomically replaced only after success; the legacy `dh1024.pem` filename remains for config compatibility.
+- Extended fake-OpenSSL regressions for default sizes, SHA-256-only operation, invalid numeric overrides, weak/unparseable RSA rejection, weak-DH upgrade and failed-upgrade preservation. Exact-SHA OpenVPN/VPN/AI/Process/NVRAM/XY-C1 results pending; no target crypto runtime claimed.
+
+---
+
 ## 2026-11-28 — Make HTTPD LAN/VPN trust classification strict
 
 - HTTPD used `atoi(ifname + 3) >= 10` to trust PPP interfaces. This accepted malformed names such as `ppp10guest` and `ppp+10` as trusted LAN/VPN interfaces, because `atoi()` accepts a numeric prefix and ignores trailing bytes. The trusted-interface allowlist now accepts only canonical decimal `pppN` names with N >= 10, plus the exact bridge and configured OpenVPN tunnel names; integer overflow and non-digit suffixes fail closed.

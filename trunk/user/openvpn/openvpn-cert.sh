@@ -25,9 +25,9 @@ TA_KEY=ta.key
 STC2_KEY=stc2.key
 ECPARAM=ecparam.pem
 ## number of bits to use when generate new key
-RSA_BITS=1024
+RSA_BITS=2048
 ## number of bits for prime
-DH_BITS=1024
+DH_BITS=2048
 ## CA common name
 CA_CN="OpenVPN CA"
 ## temp config file with cert extensions
@@ -39,9 +39,13 @@ if [ -z "$CRT_PATH_CLI" ] ; then
   CRT_PATH_CLI="$CRT_PATH/client"
 fi
 
-# Check if -sha256 is supported
-DGST_ALG="-sha1"
-openssl list -1 --digest-commands 2>&1 | grep -q 'sha256' && DGST_ALG="-sha256"
+# Certificate signatures must use SHA-256; never silently downgrade to SHA-1.
+if openssl list -1 --digest-commands 2>&1 | grep -qx 'sha256'; then
+  DGST_ALG="-sha256"
+else
+  echo "Error: OpenSSL lacks the required SHA-256 digest; refusing weak SHA-1 certificates" >&2
+  exit 1
+fi
 
 func_help() {
   local BOLD="echo -ne \\033[1m"
@@ -117,6 +121,24 @@ while [ $# -gt 0 ] ; do
   esac
 done
 
+# Numeric RSA sizes must be canonical 2048..8192-bit values. Named EC/Ed
+# algorithms remain supported by the existing -b interface.
+case "$RSA_BITS" in
+  [0-9]*)
+    case "$RSA_BITS" in
+      *[!0-9]*)
+        echo "Error: RSA key size must be a decimal integer from 2048 to 8192" >&2
+        exit 1
+        ;;
+    esac
+    if [ "${#RSA_BITS}" -ne 4 ] ||
+       [ "$RSA_BITS" -lt 2048 ] || [ "$RSA_BITS" -gt 8192 ]; then
+      echo "Error: RSA key size must be between 2048 and 8192 bits" >&2
+      exit 1
+    fi
+    ;;
+esac
+
 
 write_ext_cfs() {
   rm -f $SSL_EXT_FILE
@@ -139,7 +161,7 @@ echo_process() {
 }
 
 make_cert() {
-  local CA_TRUE="" key_status req_status
+  local CA_TRUE="" key_status req_status key_bits
   [ "${7:-}" = "ca" ] && CA_TRUE="-x509"
   if [ ! -s "$1" ]; then
     echo_process "Creating private key: $1"
@@ -168,6 +190,35 @@ make_cert() {
     echo "Error: private key is missing or empty: $1" >&2
     return 1
   fi
+  case "$4" in
+    [0-9]*)
+      # Reused RSA keys must meet the same strength floor as newly generated
+      # keys. Extract only the bit count; never store private-key material.
+      key_bits=$(openssl rsa -in "$1" -noout -text 2>/dev/null |
+        awk '/^Private-Key: \([0-9][0-9]* bit/ {
+          value = $0
+          sub(/^Private-Key: \(/, "", value)
+          sub(/ bit.*$/, "", value)
+          print value
+          found = 1
+          exit
+        } END { if (!found) exit 1 }') || {
+        echo "Error: cannot verify RSA private-key size: $1" >&2
+        return 1
+      }
+      case "$key_bits" in
+        ''|*[!0-9]*)
+          echo "Error: invalid RSA private-key size reported for $1" >&2
+          return 1
+          ;;
+      esac
+      if [ "${#key_bits}" -lt 4 ] ||
+         { [ "${#key_bits}" -eq 4 ] && [ "$key_bits" -lt 2048 ]; }; then
+        echo "Error: existing RSA private key is below 2048 bits: $1 ($key_bits bits)" >&2
+        return 1
+      fi
+      ;;
+  esac
   if chmod 600 "$1"; then :; else
     key_status=$?
     rm -f "$1"
@@ -221,24 +272,100 @@ sign_cert() {
 }
 
 make_dh() {
-  local dh_status
+  local dh_status dh_tmp dh_bits
+
   if [ -s dh1024.pem ]; then
-    echo_process "Skipping DH Parameters. File exists"
+    dh_bits=$(openssl dhparam -in dh1024.pem -text -noout 2>/dev/null |
+      awk '/DH Parameters: \([0-9][0-9]* bit/ {
+        value = $0
+        sub(/^.*DH Parameters: \(/, "", value)
+        sub(/ bit.*$/, "", value)
+        print value
+        found = 1
+        exit
+      } END { if (!found) exit 1 }') || {
+      echo "Error: cannot verify existing DH parameters in dh1024.pem" >&2
+      return 1
+    }
+    case "$dh_bits" in
+      ''|*[!0-9]*)
+        echo "Error: invalid DH parameter size reported for dh1024.pem" >&2
+        return 1
+        ;;
+    esac
+    if [ "${#dh_bits}" -ge 4 ] &&
+       { [ "${#dh_bits}" -gt 4 ] || [ "$dh_bits" -ge "$DH_BITS" ]; }; then
+      echo_process "Skipping DH Parameters ($dh_bits bits)"
+      echo_done
+      return 0
+    fi
+    echo_process "Replacing weak DH Parameters ($dh_bits bits)"
   else
     echo_process "Creating DH Parameters (may take long time, be patient)"
-    if openssl dhparam -out dh1024.pem "$1" &>/dev/null; then :; else
-      dh_status=$?; rm -f dh1024.pem; echo "Error: DH parameter generation failed (status=$dh_status)" >&2; return "$dh_status"
-    fi
-    if [ ! -s dh1024.pem ]; then
-      rm -f dh1024.pem
-      echo "Error: DH parameter generator produced no output" >&2
+  fi
+
+  # Keep an existing file until new parameters are complete and verified.
+  # The dh1024.pem name is retained for compatibility with old configs.
+  dh_tmp=$(mktemp "./dh1024.pem.XXXXXX") || {
+    dh_status=$?
+    echo "Error: cannot create temporary DH parameter file (status=$dh_status)" >&2
+    return "$dh_status"
+  }
+  if openssl dhparam -out "$dh_tmp" "$DH_BITS" &>/dev/null; then :
+  else
+    dh_status=$?
+    rm -f "$dh_tmp"
+    echo "Error: DH parameter generation failed (status=$dh_status)" >&2
+    return "$dh_status"
+  fi
+  if [ ! -s "$dh_tmp" ]; then
+    rm -f "$dh_tmp"
+    echo "Error: DH parameter generator produced no output" >&2
+    return 1
+  fi
+  dh_bits=$(openssl dhparam -in "$dh_tmp" -text -noout 2>/dev/null |
+    awk '/DH Parameters: \([0-9][0-9]* bit/ {
+      value = $0
+      sub(/^.*DH Parameters: \(/, "", value)
+      sub(/ bit.*$/, "", value)
+      print value
+      found = 1
+      exit
+    } END { if (!found) exit 1 }') || {
+    rm -f "$dh_tmp"
+    echo "Error: cannot verify generated DH parameters" >&2
+    return 1
+  }
+  case "$dh_bits" in
+    ''|*[!0-9]*)
+      rm -f "$dh_tmp"
+      echo "Error: invalid generated DH parameter size" >&2
       return 1
-    fi
+      ;;
+  esac
+  if [ "${#dh_bits}" -lt 4 ] ||
+     { [ "${#dh_bits}" -eq 4 ] && [ "$dh_bits" -lt "$DH_BITS" ]; }; then
+    rm -f "$dh_tmp"
+    echo "Error: generated DH parameters are below $DH_BITS bits ($dh_bits bits)" >&2
+    return 1
+  fi
+  if chmod 600 "$dh_tmp"; then :
+  else
+    dh_status=$?
+    rm -f "$dh_tmp"
+    echo "Error: cannot protect temporary DH parameters (status=$dh_status)" >&2
+    return "$dh_status"
+  fi
+  if mv -f "$dh_tmp" dh1024.pem; then :
+  else
+    dh_status=$?
+    rm -f "$dh_tmp"
+    echo "Error: cannot publish DH parameters (status=$dh_status)" >&2
+    return "$dh_status"
   fi
   echo_done
   return 0
 }
-
 make_ta_tc2() {
   #
   # $1 --> ta key name
