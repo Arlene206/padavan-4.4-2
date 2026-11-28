@@ -611,7 +611,7 @@ echo "AliDDNS keeper startup requires RUNNING identity and propagates launch fai
 kill() {
 	printf '%s %s\n' "$1" "$2" >> "$KILL_LOG"
 	case "$MOCK_KILL_BEHAVIOR:$1" in
-		graceful:-TERM|force:-KILL) rm -f "$PROC_ROOT/$2/cmdline" ;;
+		graceful:-TERM|force:-KILL) rm -rf "$PROC_ROOT/$2" ;;
 	esac
 	return 0
 }
@@ -641,6 +641,7 @@ aliddns_close
 }
 
 # An interrupted TERM grace must not authorize early KILL.
+mkdir -p "$PROC_ROOT/101"
 printf 'sh\000%s\000keep\000' "$scriptfilepath" > "$PROC_ROOT/101/cmdline"
 : > "$KILL_LOG"
 : > "$SLEEP_LOG"
@@ -668,6 +669,7 @@ aliddns_stop_keeper || stop_status=$?
 echo "AliDDNS interrupted TERM wait refuses premature KILL: PASS"
 
 # An interrupted post-KILL wait remains a failed stop, not a false absence.
+mkdir -p "$PROC_ROOT/101"
 printf 'sh\000%s\000keep\000' "$scriptfilepath" > "$PROC_ROOT/101/cmdline"
 : > "$KILL_LOG"
 : > "$SLEEP_LOG"
@@ -696,6 +698,7 @@ echo "AliDDNS interrupted post-KILL wait remains an incomplete stop: PASS"
 FAIL_SLEEP_AFTER=
 
 # A keeper ignoring TERM is escalated only after the five-second grace period.
+mkdir -p "$PROC_ROOT/101"
 printf 'sh\000%s\000keep\000' "$scriptfilepath" > "$PROC_ROOT/101/cmdline"
 : > "$KILL_LOG"
 : > "$SLEEP_LOG"
@@ -713,6 +716,7 @@ echo "AliDDNS keeper stop uses TERM grace then bounded KILL postcondition: PASS"
 
 # An unkillable matching process must fail the close gate; restart must not
 # mutate service state or dispatch a replacement keeper.
+mkdir -p "$PROC_ROOT/101"
 printf 'sh\000%s\000keep\000' "$scriptfilepath" > "$PROC_ROOT/101/cmdline"
 : > "$KILL_LOG"
 : > "$SLEEP_LOG"
