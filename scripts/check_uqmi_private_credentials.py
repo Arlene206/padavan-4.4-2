@@ -99,7 +99,7 @@ def main() -> None:
     create = body(modem_header, "modem_qmi_credentials_file_create(")
     assert "MODEM_QMI_CREDENTIALS_CLOSE(dirfd)" in create
     assert "modem_qmi_credentials_file_cleanup(file)" in create
-    cleanup = body(modem_header, "modem_qmi_credentials_file_cleanup(struct modem_qmi_credentials_file *file)\\n{")
+    cleanup = body(modem_header, "modem_qmi_credentials_file_cleanup(struct modem_qmi_credentials_file *file)\n{")
     assert "file_stat.st_dev != file->file_device" in cleanup
     assert "file_stat.st_ino != file->file_inode" in cleanup
     assert "test_private_qmi_credentials_round_trip_and_cleanup" in modem_test
