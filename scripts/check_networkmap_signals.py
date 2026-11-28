@@ -1,0 +1,383 @@
+#!/usr/bin/env python3
+"""Source, lifecycle and integration contracts for networkmap signal handling."""
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(relative):
+    return (ROOT / relative).read_text()
+
+
+def function_body(source, signature):
+    start = source.index(signature)
+    brace = source.index("{", start)
+    depth = 0
+    pos = brace
+    state = "code"
+    while pos < len(source):
+        ch = source[pos]
+        nxt = source[pos + 1] if pos + 1 < len(source) else ""
+        if state == "code":
+            if ch == '"':
+                state = "string"
+            elif ch == "'":
+                state = "char"
+            elif ch == "/" and nxt == "*":
+                state = "block_comment"
+                pos += 1
+            elif ch == "/" and nxt == "/":
+                state = "line_comment"
+                pos += 1
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[brace + 1:pos]
+        elif state in ("string", "char"):
+            if ch == "\\":
+                pos += 1
+            elif state == "string" and ch == '"':
+                state = "code"
+            elif state == "char" and ch == "'":
+                state = "code"
+        elif state == "block_comment":
+            if ch == "*" and nxt == "/":
+                state = "code"
+                pos += 1
+        elif state == "line_comment" and ch == "\n":
+            state = "code"
+        pos += 1
+    raise AssertionError("unterminated function: " + signature)
+
+
+source = read("trunk/user/networkmap/src/networkmap.c")
+policy = read("trunk/user/networkmap/src/networkmap_signal_policy.h")
+arp_policy = read("trunk/user/networkmap/src/networkmap_arp_policy.h")
+arp_test = read("trunk/user/networkmap/src/tests/networkmap_arp_policy.c")
+packet_string_policy = read("trunk/user/networkmap/src/networkmap_packet_string_policy.h")
+packet_string_test = read("trunk/user/networkmap/src/tests/networkmap_packet_string_policy.c")
+ibox_header = read("trunk/user/shared/src/include/ibox.h")
+test = read("trunk/user/networkmap/src/tests/networkmap_signal_policy.c")
+shared = read("trunk/user/networkmap/src/function.c")
+src_makefile = read("trunk/user/networkmap/src/Makefile")
+package_makefile = read("trunk/user/networkmap/Makefile")
+user_makefile = read("trunk/user/Makefile")
+services = read("trunk/user/rc/src/services.c")
+daemon_policy = read("trunk/user/rc/src/networkmap_daemon_policy.h")
+daemon_test = read("trunk/user/rc/src/tests/networkmap_daemon_policy.c")
+rc = read("trunk/user/rc/src/rc.c")
+rc_header = read("trunk/user/rc/src/rc.h")
+workflow = read(".github/workflows/networkmap-signal-stability.yml")
+
+for token in (
+    "#define networkmap_signal_record", "volatile sig_atomic_t",
+    "SIGUSR1", "SIGTERM", "*(refresh_state) = 1", "*(exit_state) = 1",
+    "SIG_BLOCK", "SIG_SETMASK", "*refresh_requested = 0",
+):
+    assert token in policy, token
+
+for signature in ("sig_refresh(int sig)", "sig_exit(int sig)"):
+    body = function_body(source, signature)
+    compact = re.sub(r"\s+", "", body)
+    assert compact == (
+        "networkmap_signal_record(&networkmap_refresh_requested,&daemon_exit,sig);"
+    ), signature + " must only record a signal-safe event"
+
+assert "static volatile sig_atomic_t daemon_exit = 0;" in source
+assert "static volatile sig_atomic_t networkmap_refresh_requested = 0;" in source
+assert "unsigned int scan_now = 0;" in source
+assert "static int networkmap_fullscan = 1;" in source
+assert "volatile unsigned int scan_now" not in source
+assert "static volatile int networkmap_fullscan" not in source
+
+install = function_body(policy, "networkmap_signal_install_handlers(")
+assert "if (!refresh_handler || !exit_handler)" in install
+assert "errno = EINVAL;" in install
+assert install.index("action.sa_handler = SIG_IGN") < install.index("sigaction(SIGPIPE") < install.index("sigaction(SIGHUP") < install.index("sigaction(SIGUSR2")
+assert install.index("action.sa_handler = refresh_handler") < install.index("sigaction(SIGUSR1")
+assert install.index("action.sa_handler = exit_handler") < install.index("sigaction(SIGTERM")
+assert install.count("return -1;") == 5
+assert "networkmap_signal_install_handlers(NULL, test_signal_handler)" in test
+for signal_name in ("SIGPIPE", "SIGHUP", "SIGUSR2", "SIGUSR1", "SIGTERM"):
+    assert "sigaction(" + signal_name in test
+assert "action.sa_handler != SIG_IGN" in test
+assert "networkmap signal setup" in source
+
+take = function_body(policy, "networkmap_signal_take_refresh(")
+block = take.index("sigprocmask(SIG_BLOCK")
+snapshot = take.index("requested = *refresh_requested")
+clear = take.index("*refresh_requested = 0")
+restore = take.index("sigprocmask(SIG_SETMASK")
+assert block < snapshot < clear < restore
+assert "if (!refresh_requested)" in take
+assert "errno = EINVAL" in take
+assert "if (sigprocmask(SIG_SETMASK" in take
+assert "*refresh_requested = 1;" in take[restore:]
+
+main = function_body(source, "main(int argc, char *argv[])")
+signal_install = main.index("networkmap_signal_install_handlers(sig_refresh, sig_exit)")
+signal_failure = main.index("if (networkmap_signal_install_handlers(sig_refresh, sig_exit) < 0)")
+signal_cleanup = main.index("clear_resources();", signal_failure)
+signal_return = main.index("return exit_status;", signal_failure)
+daemonize = main.index("daemon(0, 0)")
+assert signal_failure < signal_install < signal_cleanup < signal_return < daemonize < main.index("while (!daemon_exit)")
+assert "exit_status = errno ? errno : EIO;" in main[signal_failure:signal_cleanup]
+assert "networkmap signal setup" in main[signal_failure:signal_cleanup]
+assert "signal(SIGUSR1, sig_refresh);" not in main
+assert "signal(SIGTERM, sig_exit);" not in main
+loop = main.index("while (!daemon_exit)")
+consume = main.index("networkmap_signal_take_refresh(&networkmap_refresh_requested)", loop)
+mask_failure = main.index("if (refresh < 0)", consume)
+refresh_gate = main.index("if (refresh)", mask_failure)
+fullscan = main.index("networkmap_fullscan = 1;", refresh_gate)
+scan_reset = main.index("scan_now = 0;", fullscan)
+iterate = main.index("nmap_iterate() < 0", scan_reset)
+cleanup = main.index("clear_resources();", iterate)
+assert loop < consume < mask_failure < refresh_gate < fullscan < scan_reset < iterate < cleanup
+assert "exit_status = 1;" in main
+assert "return exit_status;" in main
+for signature in ("sig_refresh(int sig)", "sig_exit(int sig)"):
+    handler = function_body(source, signature)
+    assert "clear_resources();" not in handler and "exit(" not in handler
+
+socket_valid = function_body(arp_policy, "networkmap_arp_socket_fd_is_valid(int fd)")
+socket_duplicate = function_body(arp_policy, "networkmap_arp_socket_fd_needs_duplication(int fd)")
+assert "return fd >= 0;" in socket_valid
+assert "fd >= 0 && fd <= 2" in socket_duplicate
+for fd_case in ("networkmap_arp_socket_fd_is_valid(-1)",
+                "networkmap_arp_socket_fd_is_valid(0)",
+                "networkmap_arp_socket_fd_needs_duplication(2)",
+                "networkmap_arp_socket_fd_needs_duplication(3)"):
+    assert fd_case in arp_test
+create_socket = function_body(source, "create_socket(const char *device)")
+assert "F_DUPFD, 3" in create_socket
+assert create_socket.index("iface_bind(sock_fd, device_id)") < create_socket.index("F_DUPFD, 3")
+assert "networkmap_arp_socket_fd_needs_duplication(sock_fd)" in create_socket
+assert "errno = saved_errno;" in create_socket
+cleanup_resources = function_body(source, "clear_resources(void)")
+assert "networkmap_arp_socket_fd_is_valid(arp_sockfd)" in cleanup_resources
+assert "arp_sockfd > 0" not in cleanup_resources
+
+arp_policy_function = function_body(arp_policy, "networkmap_arp_receive_error_is_retryable(int error)")
+assert "error == EINTR" in arp_policy_function
+assert "error == EAGAIN" in arp_policy_function
+assert "error == EWOULDBLOCK" in arp_policy_function
+arp_frame = function_body(arp_policy, "networkmap_arp_frame_is_supported(")
+assert "ntohs(hardware_type) == ARPHRD_ETHER" in arp_frame
+assert "ntohs(protocol_type) == ETH_P_IP" in arp_frame
+assert "hardware_address_length == 6U" in arp_frame
+assert "protocol_address_length == 4U" in arp_frame
+assert "host_operation == ARPOP_REQUEST" in arp_frame
+assert "host_operation == ARPOP_REPLY" in arp_frame
+arp_mac = function_body(arp_policy, "networkmap_arp_sender_mac_is_valid(")
+assert "if (!sender_mac || (sender_mac[0] & 0x01U))" in arp_mac
+assert "return nonzero != 0;" in arp_mac
+for required in ("ARPHRD_IEEE802", "ETH_P_IPV6", "htons(3)",
+                 "zero_mac", "multicast_mac", "broadcast_mac"):
+    assert required in arp_test
+assert "networkmap ARP frame validation and receive error policy: PASS" in arp_test
+for retryable in ("EINTR", "EAGAIN", "EWOULDBLOCK"):
+    assert "networkmap_arp_receive_error_is_retryable(" + retryable + ")" in arp_test
+for fatal in ("EIO", "EBADF", "ENODEV", "ENETDOWN"):
+    assert "!networkmap_arp_receive_error_is_retryable(" + fatal + ")" in arp_test
+
+receive = function_body(source, "nmap_receive_arp(void)")
+assert "int receive_error = 0;" in receive
+recv_call = receive.index("recvsize = recvfrom(arp_sockfd")
+recv_error = receive.index("if (recvsize < 0)", recv_call)
+retry_gate = receive.index("networkmap_arp_receive_error_is_retryable(saved_errno)", recv_error)
+save_fatal = receive.index("receive_error = saved_errno;", retry_gate)
+error_break = receive.index("break;", save_fatal)
+storm_count = receive.index("arp_count++;", error_break)
+short_frame = receive.index("if (recvsize < (int)sizeof(ARP_HEADER))", storm_count)
+short_continue = receive.index("continue;", short_frame)
+packet_access = receive.index("arp_ptr = (ARP_HEADER*)buffer;", short_continue)
+header_check = receive.index("networkmap_arp_frame_is_supported(", packet_access)
+header_reject = receive.index("continue;", header_check)
+mac_check = receive.index("networkmap_arp_sender_mac_is_valid(", header_reject)
+mac_reject = receive.index("continue;", mac_check)
+debug_packet = receive.index('NMP_DEBUG("Receive ARP', mac_reject)
+source_address = receive.index("memcpy(&src_addr, arp_ptr->source_ipaddr, 4);", debug_packet)
+assert recv_call < recv_error < retry_gate < save_fatal < error_break < storm_count < short_frame < short_continue < packet_access < header_check < header_reject < mac_check < mac_reject < debug_packet < source_address
+assert "arp_ptr->hardware_type" in receive[header_check:header_reject]
+assert "arp_ptr->protocol_type" in receive[header_check:header_reject]
+assert "arp_ptr->hwaddr_len" in receive[header_check:header_reject]
+assert "arp_ptr->ipaddr_len" in receive[header_check:header_reject]
+assert "arp_ptr->message_type" in receive[header_check:header_reject]
+assert "arp_ptr->source_hwaddr" in receive[mac_check:mac_reject]
+assert "errno = receive_error;" in receive
+assert "return -1;" in receive
+assert "return 0;" in receive
+assert "recvsize < (int)(sizeof(ARP_HEADER))" not in receive
+assert "static int\nnmap_receive_arp(void)" in source
+
+iterate_body = function_body(source, "nmap_iterate(void)")
+assert "return nmap_receive_arp();" in iterate_body
+assert "static int\nnmap_iterate(void)" in source
+
+main = function_body(source, "main(int argc, char *argv[])")
+fatal_receive = main.index("if (!daemon_exit && nmap_iterate() < 0)")
+receive_log = main.index('perror("networkmap ARP receive");', fatal_receive)
+receive_break = main.index("break;", receive_log)
+cleanup = main.index("clear_resources();", receive_break)
+assert fatal_receive < receive_log < receive_break < cleanup
+assert "exit_status = errno ? errno : EIO;" in main[fatal_receive:receive_log]
+
+init = function_body(source, "nmap_init(void)")
+assert "static int\nnmap_init(void)" in source
+assert "struct timeval arp_timeout = {2, 0};" in init
+assert "return networkmap_set_receive_timeout(&arp_timeout);" in init
+timeout_helper = function_body(source, "networkmap_set_receive_timeout(const struct timeval *timeout)")
+assert "SO_RCVTIMEO" in timeout_helper
+assert "networkmap_arp_receive_timeout_error(" in timeout_helper
+assert "errno = status;" in timeout_helper
+assert "if (nmap_init() < 0)" in main
+assert 'perror("networkmap receive timeout");' in main
+iterate_body = function_body(source, "nmap_iterate(void)")
+assert "if (networkmap_set_receive_timeout(&arp_timeout) < 0)" in iterate_body
+assert "return -1;" in iterate_body
+assert "networkmap_arp_receive_timeout_error(-1, EACCES)" in arp_test
+assert "struct timeval arp_timeout = {2, 0};" in source[source.index("nmap_iterate(void)"):]
+
+assert "extern unsigned int scan_now;" in shared
+assert "OBJS = function.o networkmap.o" in src_makefile
+assert "$(eval $(call BuildPackage,networkmap))" in package_makefile
+assert "$(INSTALL_BIN) $(PKG_BUILD_DIR)/networkmap $(ROMFSDIR)/usr/sbin/networkmap" in package_makefile
+assert "+= networkmap" in user_makefile
+
+start = function_body(services, "start_networkmap(int first_call)")
+stop = function_body(services, "stop_networkmap(void)")
+restart = function_body(services, "restart_networkmap(void)")
+assert 'eval("/usr/sbin/networkmap"' in start
+assert "networkmap_start_allowed(state)" in start
+assert "if (first_call)" not in start
+
+assert 'process_inventory_scan("networkmap", &snapshot)' in start
+assert "if (state == PROCESS_PRESENCE_RUNNING)" in start
+assert "networkmap_start_allowed(state)" in start
+assert "return state == PROCESS_PRESENCE_ABSENT;" in daemon_policy
+assert "networkmap_start_postcondition" in daemon_policy
+assert "NETWORKMAP_START_PROBE_ATTEMPTS 4" in daemon_policy
+assert "state == PROCESS_PRESENCE_UNKNOWN" in start
+assert "NETWORKMAP_START_INITIAL_WAIT_SECONDS" in start
+assert "NETWORKMAP_START_PROBE_ATTEMPTS" in start
+assert 'service_start_probe_wait("networkmap", NETWORKMAP_START_RETRY_WAIT_SECONDS)' in start
+assert "networkmap_start_postcondition(launch_status, state)" in start
+assert "errno = ETIMEDOUT;" in start
+assert "return eval(" not in start
+launch = start.index('launch_status = eval("/usr/sbin/networkmap"')
+initial_wait = start.index('service_start_probe_wait("networkmap", NETWORKMAP_START_INITIAL_WAIT_SECONDS)')
+post_launch_inventory = start.index('state = process_inventory_scan("networkmap", &snapshot);', launch)
+assert launch < initial_wait < post_launch_inventory
+assert "pids(" not in start
+assert '"networkmap"' in stop and "kill_services(" in stop
+assert 'process_inventory_scan("networkmap", &snapshot)' in restart
+assert "networkmap_action_for_presence(state)" in restart
+assert "networkmap_signal_snapshot(&snapshot, SIGUSR1" in restart
+assert "killall" not in restart and "pids(" not in restart
+assert "start_networkmap(0);" in restart
+assert "start_networkmap(1);" in services
+boot_start = function_body(services, "start_services_once(int is_ap_mode)")
+networkmap_start_call = "int networkmap_start_status = start_networkmap(1);"
+assert networkmap_start_call in boot_start
+assert "if (networkmap_start_status != 0)" in boot_start
+assert re.search(
+    r'logmessage\s*\(\s*LOGNAME\s*,\s*"networkmap boot startup failed \(status=%d\)"',
+    boot_start,
+)
+assert boot_start.index(networkmap_start_call) < boot_start.index(
+    "if (networkmap_start_status != 0)"
+) < boot_start.index("networkmap boot startup failed (status=%d)")
+assert '#include "networkmap_daemon_policy.h"' in services
+assert "networkmap_action_for_presence" in daemon_policy
+assert "process_identity_validate" in services
+assert "networkmap_signal_snapshot" in daemon_policy
+assert "PROCESS_PRESENCE_UNKNOWN" in daemon_test
+assert "networkmap_start_postcondition(0, PROCESS_PRESENCE_RUNNING)" in daemon_test
+assert "networkmap_start_postcondition(0, PROCESS_PRESENCE_UNKNOWN)" in daemon_test
+assert "EACCES" in daemon_test and "EPERM" in daemon_test and "ESRCH" in daemon_test
+stop_services = function_body(services, "stop_services(int stopall)")
+assert 'record_service_stop_status(&stop_status, "networkmap", stop_networkmap());' in stop_services
+assert "return stop_status;" in stop_services
+assert "ret = restart_networkmap();" in rc
+assert "int start_networkmap(int first_call);" in rc_header
+assert "int stop_networkmap(void);" in rc_header
+assert "int restart_networkmap(void);" in rc_header
+
+
+packet_string_guard = function_body(
+    packet_string_policy, "networkmap_fixed_field_is_nul_terminated("
+)
+assert "if (!field || field_size == 0U)" in packet_string_guard
+assert "field[i] == '\\0'" in packet_string_guard
+assert "BYTE ProductID[32];" in ibox_header
+
+asus_query = function_body(shared, "asus_dd_query(")
+asus_query_compact = re.sub(r"\s+", "", asus_query)
+packet_guard = asus_query_compact.index(
+    "networkmap_fixed_field_is_nul_terminated(dd_info->ProductID,"
+)
+packet_validator = asus_query_compact.index(
+    "is_valid_hostname((constchar*)dd_info->ProductID)"
+)
+packet_copy = asus_query_compact.index(
+    "memcpy(pnet_client->device_name,dd_info->ProductID,18)"
+)
+assert packet_guard < packet_validator < packet_copy
+assert 'NMP_DEBUG_M("DD:productID=%.*s\\n",' in asus_query_compact
+assert "(int)sizeof(dd_info->ProductID)" in asus_query_compact
+assert asus_query_compact.index(
+    "recvlen>=(int)(sizeof(IBOX_COMM_PKT_RES)+sizeof(PKT_GET_INFO))"
+) < packet_guard
+
+for expected in (
+    "networkmap_fixed_field_is_nul_terminated(product_id,",
+    "networkmap_fixed_field_is_nul_terminated(adjacent_field,",
+    "networkmap fixed-width packet string bounds: PASS",
+    "adjacent_field[sizeof(product_id)] = '\\0';",
+):
+    assert expected in packet_string_test, expected
+
+
+paths = (
+    ".github/workflows/networkmap-signal-stability.yml",
+    "scripts/check_networkmap_signals.py",
+    "trunk/user/networkmap/src/networkmap.c",
+    "trunk/user/networkmap/src/networkmap_signal_policy.h",
+    "trunk/user/networkmap/src/tests/networkmap_signal_policy.c",
+    "trunk/user/networkmap/src/function.c",
+    "trunk/user/networkmap/src/networkmap_packet_string_policy.h",
+    "trunk/user/networkmap/src/tests/networkmap_packet_string_policy.c",
+    "trunk/user/shared/src/include/ibox.h",
+    "trunk/user/networkmap/src/networkmap.h",
+    "trunk/user/networkmap/src/Makefile",
+    "trunk/user/networkmap/Makefile",
+    "trunk/user/Makefile",
+    "trunk/user/rc/src/services.c",
+    "trunk/user/rc/src/networkmap_daemon_policy.h",
+    "trunk/user/rc/src/tests/networkmap_daemon_policy.c",
+    "trunk/user/rc/src/rc.c",
+    "trunk/user/rc/src/rc.h",
+    "trunk/user/rc/src/Makefile",
+)
+filters = workflow.split("jobs:", 1)[0]
+push_filters, pr_filters = filters.split("  pull_request:", 1)
+for path in paths:
+    quoted = '"' + path + '"'
+    assert push_filters.count(quoted) == 1, "push path count: " + path
+    assert pr_filters.count(quoted) == 1, "pull_request path count: " + path
+
+for expected in (
+    "SIGUSR1 requests refresh only",
+    "repeated refresh requests coalesce",
+    "SIGTERM requests shutdown",
+    "unmanaged signals are ignored",
+    "pending SIGUSR1",
+    "networkmap signal deferral policy: PASS",
+):
+    assert expected in test, expected
+
+print("networkmap signal deferral and lifecycle source contracts: PASS")
