@@ -56,6 +56,14 @@ main(void)
 	assert(!networkmap_arp_receive_error_is_retryable(ENODEV));
 	assert(!networkmap_arp_receive_error_is_retryable(ENETDOWN));
 
+	assert(networkmap_arp_init_config_status(1, 1, 1) == 0);
+	assert(networkmap_arp_init_config_status(0, 1, 1) == EINVAL);
+	assert(networkmap_arp_init_config_status(1, 0, 1) == EINVAL);
+	assert(networkmap_arp_init_config_status(1, 1, 0) == EINVAL);
+	assert(networkmap_arp_init_config_status(-1, 1, 1) == EINVAL);
+	assert(networkmap_arp_init_config_status(1, -1, 1) == EINVAL);
+	assert(networkmap_arp_init_config_status(1, 1, -1) == EINVAL);
+
 	assert(networkmap_arp_receive_timeout_error(0, 0) == 0);
 	assert(networkmap_arp_receive_timeout_error(0, EINTR) == 0);
 	assert(networkmap_arp_receive_timeout_error(-1, EACCES) == EACCES);

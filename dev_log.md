@@ -1,4 +1,13 @@
-## 2026-11-29 — Preserve QMI WDS CID while packet-data state may exist
+## 2026-11-28 — Fail closed on invalid Networkmap LAN initialization
+
+- `nmap_init()` previously fell through after invalid/missing `lan_hwaddr`, `lan_ipaddr_t` or `lan_netmask_t`; the only return value was SO_RCVTIMEO setup, so a valid setsockopt masked the configuration failure and allowed the daemon to proceed with zero/stale LAN identity.
+- Added an explicit triad validation policy returning EINVAL unless the hardware address, IPv4 address and netmask all parse successfully. Startup and later refreshes now propagate init failure; refresh performs the check before clearing the existing static-IP snapshot and only rebuilds the large-subnet ARP cache after a valid reset.
+- Added GNU89 test cases for each missing/invalid field, and strengthened `check_networkmap_signals.py` source-order assertions. The existing Networkmap workflow already filters all touched paths, so no workflow edit was needed.
+- Parent `ef1dbda593f386e386503b751485b52049e689ed` exact-SHA QMI/Process/AI/NVRAM/HTTPD/USB-storage checks were PASS. XY-C1 #46202474660 was still at Build when polled; no same-SHA L3 is claimed. Older SHA `74fa07c1c98a633660a453e15d4a6b40ee233606` is confirmed L3 via #46201627592 (Build/TRX/artifact PASS, artifact #15285754424). Networkmap exact-SHA result is pending.
+
+---
+
+## 2026-11-28 — Preserve QMI WDS CID while packet-data state may exist
 
 - `mdev_wdm_main()` previously removed `/tmp/qmi-client-id` for every WDM add and remove event. When `/tmp/qmi-handle` was valid, pending, malformed or unreadable, that discarded the only persisted WDS CID capable of stopping the corresponding session; QMI stop preflight then rejected the PDH-only state with `EIO`.
 - Added a fail-closed cleanup gate: read the PDH marker with the hardened status-file reader and clear the CID only when the read returns `ENOENT`. Preserve the CID for every present or uncertain PDH state.
@@ -7,7 +16,7 @@
 
 ---
 
-## 2026-11-29 — Restore required next-action heading in session handoff
+## 2026-11-28 — Restore required next-action heading in session handoff
 
 - The source-validation follow-up `931cc3032b8637f0fa33077f47f13acc8f81234e` passed OpenVPN certificate private-key permissions run #46202106161 and VPN server lifecycle run #46202106110.
 - AI handoff run #46202106120 failed solely because the rewritten handoff omitted the exact required heading `## Exact first action for the next GPT`; the content had been folded into the active-task section. Restored the literal section and an actionable sequence without changing product source or test code.
@@ -15,7 +24,7 @@
 
 ---
 
-## 2026-11-29 — Repair OpenVPN crypto validation regressions
+## 2026-11-28 — Repair OpenVPN crypto validation regressions
 
 - The parent SHA `74fa07c1c98a633660a453e15d4a6b40ee233606` exposed two CI-only contract defects after the RSA/DH hardening: the fake-OpenSSL shell regression had an unterminated DH grep and a duplicated trailing copy; the VPN lifecycle checker expected the old CCD publish signature.
 - Restored explicit checks for the DH-2048 generation command, SHA-256-only signing, absence of SHA-1, generated DH material and mode-0600 private keys. Removed the duplicated test tail so the regression exits after one complete PASS marker.
@@ -134,7 +143,7 @@
 
 ---
 
-## 2026-11-29 — Pair QDMA TSO page mappings with descriptor lifetime
+## 2026-11-28 — Pair QDMA TSO page mappings with descriptor lifetime
 
 - Base main SHA: 4cce4e33d2330a4c9a048c3601a756ea6a9e1691; result: THIS COMMIT. Changed raether_qdma.c, raether.h, raeth_qdma_tx_map_rollback_policy.h, its C regression/source checker, XY-C1 input filters, SESSION_HANDOFF.md and dev_log.md.
 - Confirmed DMA API lifetime gap: QDMA TSO mapped skb page fragments with dma_map_page(), but successful transmissions had no matching dma_unmap_page() during TX completion or teardown. MIPS dma_unmap_page() must be paired with dma_map_page() for platform/DMA-ops post-DMA handling and DMA-debug accounting, even where a platform-specific unmap hook is empty.
@@ -145,7 +154,7 @@
 
 ---
 
-## 2026-11-29 — Correct QDMA checker parser ordering and handoff section contract
+## 2026-11-28 — Correct QDMA checker parser ordering and handoff section contract
 
 - Base main SHA: 66bfd4c039ddd9f476ae1e8e832b540e12175121; result: THIS COMMIT. Changed scripts/check_raeth_qdma_tso_map_rollback.py, SESSION_HANDOFF.md, and dev_log.md; no production source changed.
 - Exact Switch CLI run #46196787568 failed after the QDMA rollback GNU89 ASan/UBSan executable and earlier RAETH source checks passed. The newly inserted parser fixture executed before function_body was defined and raised NameError. Rewrote the checker in definition-before-use order and added a C-aware scanner that masks comments and string/character literals without shifting source offsets or line endings; fixture covers braces in all three non-code forms.
@@ -155,7 +164,7 @@
 
 ---
 
-## 2026-11-29 — Make QDMA TSO source checker brace-aware
+## 2026-11-28 — Make QDMA TSO source checker brace-aware
 
 - Base main SHA: 15aaad4c7c215e2d66b4551b572ea2eccc9afb4e; result: THIS COMMIT. Changed scripts/check_raeth_qdma_tso_map_rollback.py, SESSION_HANDOFF.md, and dev_log.md; no production source changed.
 - Exact Switch CLI run #46196540844 checked out the exact 15aaad4 head. The GNU89 ASan/UBSan rollback-policy executable and preceding RAETH source contracts passed, then the source checker failed while extracting ei_qdma_start_xmit(): a commented-out if (...) { was counted as a real brace, so the function parser reported an unterminated function. This is a checker false negative, not a compiler or runtime source failure.

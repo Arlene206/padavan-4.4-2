@@ -221,6 +221,11 @@ assert "static int\nnmap_receive_arp(void)" in source
 iterate_body = function_body(source, "nmap_iterate(void)")
 assert "return nmap_receive_arp();" in iterate_body
 assert "static int\nnmap_iterate(void)" in source
+assert "if (nmap_init() < 0)" in iterate_body
+assert "net_clients_reset();" in iterate_body and "arp_proc_fetch();" in iterate_body
+assert iterate_body.index("if (nmap_init() < 0)") < iterate_body.index(
+    "net_clients_reset();"
+) < iterate_body.index("if (scan_block)") < iterate_body.index("arp_proc_fetch();")
 
 main = function_body(source, "main(int argc, char *argv[])")
 fatal_receive = main.index("if (!daemon_exit && nmap_iterate() < 0)")
@@ -233,6 +238,10 @@ assert "exit_status = errno ? errno : EIO;" in main[fatal_receive:receive_log]
 init = function_body(source, "nmap_init(void)")
 assert "static int\nnmap_init(void)" in source
 assert "struct timeval arp_timeout = {2, 0};" in init
+assert "networkmap_arp_init_config_status(" in init
+assert "if (init_status != 0)" in init
+assert "errno = init_status;" in init and "return -1;" in init
+assert "arp_proc_fetch();" not in init
 assert "return networkmap_set_receive_timeout(&arp_timeout);" in init
 timeout_helper = function_body(source, "networkmap_set_receive_timeout(const struct timeval *timeout)")
 assert "SO_RCVTIMEO" in timeout_helper
@@ -244,6 +253,9 @@ iterate_body = function_body(source, "nmap_iterate(void)")
 assert "if (networkmap_set_receive_timeout(&arp_timeout) < 0)" in iterate_body
 assert "return -1;" in iterate_body
 assert "networkmap_arp_receive_timeout_error(-1, EACCES)" in arp_test
+assert "networkmap_arp_init_config_status(0, 1, 1) == EINVAL" in arp_test
+assert "networkmap_arp_init_config_status(1, 0, 1) == EINVAL" in arp_test
+assert "networkmap_arp_init_config_status(1, 1, 0) == EINVAL" in arp_test
 assert "struct timeval arp_timeout = {2, 0};" in source[source.index("nmap_iterate(void)"):]
 
 assert "extern unsigned int scan_now;" in shared

@@ -544,18 +544,23 @@ static int
 nmap_init(void)
 {
 	unsigned int lan_pool;
+	int hardware_address_valid, ipv4_address_valid, netmask_valid;
+	int init_status;
 	struct timeval arp_timeout = {2, 0};
 
 	scan_block = 1;
-
-	if (!ether_atoe(nvram_safe_get("lan_hwaddr"), my_hwaddr))
-		goto error_exit;
-
-	if (!inet_aton(nvram_safe_get("lan_ipaddr_t"), &my_ipaddr))
-		goto error_exit;
-
-	if (!inet_aton(nvram_safe_get("lan_netmask_t"), &my_ipmask))
-		goto error_exit;
+	hardware_address_valid =
+		ether_atoe(nvram_safe_get("lan_hwaddr"), my_hwaddr) ? 1 : 0;
+	ipv4_address_valid = hardware_address_valid &&
+		inet_aton(nvram_safe_get("lan_ipaddr_t"), &my_ipaddr) ? 1 : 0;
+	netmask_valid = ipv4_address_valid &&
+		inet_aton(nvram_safe_get("lan_netmask_t"), &my_ipmask) ? 1 : 0;
+	init_status = networkmap_arp_init_config_status(
+		hardware_address_valid, ipv4_address_valid, netmask_valid);
+	if (init_status != 0) {
+		errno = init_status;
+		return -1;
+	}
 
 	scan_net = ntohl(my_ipaddr.s_addr) & ntohl(my_ipmask.s_addr);
 	lan_pool = ~(ntohl(my_ipmask.s_addr));
@@ -565,11 +570,7 @@ nmap_init(void)
 		scan_block = 0;
 		arp_timeout.tv_sec = 0;
 		arp_timeout.tv_usec = 60000;
-	} else {
-		arp_proc_fetch();
 	}
-
-error_exit:
 
 	return networkmap_set_receive_timeout(&arp_timeout);
 }
@@ -782,8 +783,11 @@ nmap_iterate(void)
 		unsigned int scan_addr;
 		
 		if (scan_now == 0) {
+			if (nmap_init() < 0)
+				return -1;
 			net_clients_reset();
-			nmap_init();
+			if (scan_block)
+				arp_proc_fetch();
 		}
 		
 		scan_now++;

@@ -2,6 +2,8 @@
 #define NETWORKMAP_ARP_POLICY_H
 
 #include <errno.h>
+
+#include <errno.h>
 #include <arpa/inet.h>
 #include <net/if_arp.h>
 #include <netinet/if_ether.h>
@@ -42,6 +44,22 @@ networkmap_arp_sender_mac_is_valid(const unsigned char *sender_mac)
 		nonzero |= sender_mac[i];
 
 	return nonzero != 0;
+}
+
+/*
+ * Do not start a LAN scan until all address inputs are parsed. A malformed or
+ * missing NVRAM value must not be mistaken for successful receive-timeout setup.
+ */
+static inline int
+networkmap_arp_init_config_status(int hardware_address_valid,
+				  int ipv4_address_valid,
+				  int netmask_valid)
+{
+	if (hardware_address_valid != 1 ||
+	    ipv4_address_valid != 1 ||
+	    netmask_valid != 1)
+		return EINVAL;
+	return 0;
 }
 
 /*
