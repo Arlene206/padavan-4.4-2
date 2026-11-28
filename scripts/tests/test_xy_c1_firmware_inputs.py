@@ -278,6 +278,7 @@ class FirmwareInputPathTests(unittest.TestCase):
         for path in (
             "scripts/check_xy_c1_firmware_inputs.py",
             "scripts/check_firmware_update_notification.py",
+            "scripts/check_modem_wan_start_status.py",
             "scripts/tests/test_xy_c1_firmware_inputs.py",
         ):
             with self.subTest(path=path):
