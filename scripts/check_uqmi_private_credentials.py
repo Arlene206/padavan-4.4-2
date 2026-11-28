@@ -102,7 +102,7 @@ def main() -> None:
     assert "test_qmi_credential_cleanup_failure_rolls_back_possible_session" in start_policy_test
     assert "modem_qmi_status_file_publish_pending(QMI_HANDLE_PDH)" in qmi_start
     assert "qmi_control_network_rollback_start(device_path)" in qmi_start
-    assert "modem_qmi_start_attempt_requires_stop(attempt_status, ambiguous_session)" in "".join(qmi_start.split())
+    assert "modem_qmi_start_attempt_requires_stop(attempt_status,ambiguous_session)" in "".join(qmi_start.split())
     assert "modem_qmi_start_attempt_requires_stop" in start_policy
     assert "test_qmi_ambiguous_start_rolls_back_before_returning_failure" in start_policy_test
     assert "uqmi_status_file_write(\"/tmp/qmi-handle\"" in wds_start
