@@ -1393,6 +1393,12 @@ jobs:
               unplug = body[remove_branch:body.index("goto out_unlock;", remove_branch)]
               assert unplug.index("swapoff_status = report_device_swapoff(device_name)") < unplug.index("queue_storage_hotplug_notification(device_name, ")
               assert 'queue_storage_hotplug_notification(device_name, "on_unplug_mass_storage")' in unplug
+              if signature == "mdev_sd_main(":
+                  assert "if (storage_disk_name_is_valid(device_name, 0))" in unplug
+                  assert "device_name[len - 1]" not in unplug
+              else:
+                  assert "if (storage_disk_name_is_valid(device_name, 1))" in unplug
+                  assert "!strchr(device_name + 6, 'p')" not in unplug
               assert 'char *mount_argv[] = { "/sbin/automount.sh", device_name, share_name, NULL };' in body
               assert 'mount_status = _eval(mount_argv, NULL, 0, NULL);' in body
               assert 'if (mount_status == 0)' in body
@@ -1433,6 +1439,11 @@ jobs:
               "test_malformed_inventory_fails_closed",
               "test_truncated_inventory_fails_closed",
               "test_scans_past_first_matching_partition",
+              "test_whole_disk_device_names_are_exact",
+              '"mmcblk0boot0"',
+              '"mmcblk0boot1"',
+              '"mmcblk0rpmb"',
+              '"mmcblk0gp0"',
               "overlong[180]",
               "not-a-proc-partitions-row",
           ):

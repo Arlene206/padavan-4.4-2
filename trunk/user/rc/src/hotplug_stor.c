@@ -131,9 +131,8 @@ mdev_sd_main(int argc, char **argv)
 	// If remove the device?
 	if (!get_hotplug_action(action)) {
 		swapoff_status = report_device_swapoff(device_name);
-		len = strlen(device_name);
-		if (len > 2 && device_name[0] == 's' && device_name[1] == 'd' &&
-		    (device_name[len - 1] < '0' || device_name[len - 1] > '9'))
+		/* Only a canonical whole-disk node can trigger the global eject worker. */
+		if (storage_disk_name_is_valid(device_name, 0))
 			notification_status = queue_storage_hotplug_notification(device_name, "on_unplug_mass_storage");
 		
 		goto out_unlock;
@@ -248,8 +247,8 @@ mdev_mmc_main(int argc, char **argv)
 	// If remove the device?
 	if (!get_hotplug_action(action)) {
 		swapoff_status = report_device_swapoff(device_name);
-		if (strncmp(device_name, "mmcblk", 6) == 0 &&
-		    !strchr(device_name + 6, 'p'))
+		/* Ignore partition and auxiliary boot/RPMB/GPP block nodes. */
+		if (storage_disk_name_is_valid(device_name, 1))
 			notification_status = queue_storage_hotplug_notification(device_name, "on_unplug_mass_storage");
 		
 		goto out_unlock;
