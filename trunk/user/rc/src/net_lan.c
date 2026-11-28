@@ -3072,14 +3072,14 @@ lan_dhcp_nvram_transaction_get_value(void *opaque, const char *name,
 static int
 lan_dhcp_nvram_restore_values(
 	const struct dhcp_lease_nvram_value *values, size_t count,
-	int *rollback_status)
+	const char *const *expected_current_values, int *rollback_status)
 {
 	struct nvram_transaction transaction;
 	int status, end_status, restore_attempted = 0, restore_detail = 0;
 
 	if (rollback_status)
 		*rollback_status = 0;
-	if (!values || count == 0 || count > 7)
+	if (!values || count == 0 || count > 7 || !expected_current_values)
 		return EINVAL;
 	errno = 0;
 	if (nvram_transaction_begin(&transaction) != 0) {
@@ -3089,7 +3089,8 @@ lan_dhcp_nvram_restore_values(
 		return status;
 	}
 	status = dhcp_lease_nvram_restore_if_current(
-		values, count, lan_dhcp_nvram_transaction_get_value,
+		values, count, expected_current_values,
+		lan_dhcp_nvram_transaction_get_value,
 		lan_dhcp_nvram_transaction_set, &transaction,
 		&restore_attempted, &restore_detail);
 	if (status != 0 && restore_detail == 0)
@@ -3112,8 +3113,11 @@ lan_dhcp_nvram_state_publish(const struct dhcp_lease_nvram_value *values,
 			     size_t count, int *rollback_status)
 {
 	struct nvram_transaction transaction;
+	char current_text[7][256];
+	const char *current_values[7];
 	int status, end_status, recovery_status, recovery_detail = 0;
 	int publish_attempted = 0, publish_rollback_status = 0;
+	int snapshot_status = 0;
 
 	if (rollback_status)
 		*rollback_status = 0;
@@ -3126,6 +3130,16 @@ lan_dhcp_nvram_state_publish(const struct dhcp_lease_nvram_value *values,
 		values, count, lan_dhcp_nvram_transaction_get_value,
 		lan_dhcp_nvram_transaction_set, &transaction,
 		&publish_attempted, &publish_rollback_status);
+	if (publish_attempted) {
+		/*
+		 * Record the exact possibly-partial rollback result before releasing
+		 * the lock; a later callback may otherwise publish overlapping values.
+		 */
+		snapshot_status = dhcp_lease_nvram_snapshot_copy(
+			values, count, lan_dhcp_nvram_transaction_get_value,
+			&transaction, &current_text[0][0], sizeof(current_text[0]),
+			current_values);
+	}
 	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0) {
 		end_status = errno ? errno : EIO;
@@ -3135,9 +3149,16 @@ lan_dhcp_nvram_state_publish(const struct dhcp_lease_nvram_value *values,
 			publish_rollback_status = end_status;
 	}
 	if (publish_attempted && publish_rollback_status != 0) {
-		/* Retry only failed compensation under a guarded fresh transaction. */
-		recovery_status = lan_dhcp_nvram_restore_values(
-			values, count, &recovery_detail);
+		if (snapshot_status != 0) {
+			recovery_status = snapshot_status;
+			recovery_detail = publish_rollback_status;
+			logmessage("DHCP LAN Client",
+				   "cannot snapshot failed DHCP lease publication for guarded recovery (status=%d)",
+				   snapshot_status);
+		} else {
+			recovery_status = lan_dhcp_nvram_restore_values(
+				values, count, current_values, &recovery_detail);
+		}
 		if (rollback_status)
 			*rollback_status = recovery_status != 0 ?
 				(recovery_detail != 0 ? recovery_detail :

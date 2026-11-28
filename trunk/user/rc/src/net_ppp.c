@@ -1527,8 +1527,10 @@ ppp_wan_ipup_publish_address(void *opaque, const char *ipaddr,
 	struct dhcp_lease_nvram_value values[5];
 	struct nvram_transaction transaction;
 	char previous_text[5][256];
+	char current_text[5][256];
+	const char *current_values[5];
 	unsigned int i;
-	int status, end_status, rollback_status = 0;
+	int status, end_status, rollback_status = 0, snapshot_status = 0;
 	int publish_attempted = 0;
 	int recovery_status, recovery_detail = 0, recovery_attempted = 0;
 
@@ -1564,6 +1566,12 @@ ppp_wan_ipup_publish_address(void *opaque, const char *ipaddr,
 			ppp_wan_ipup_set_nvram_value_status, context,
 			&publish_attempted, &rollback_status);
 	}
+	if (publish_attempted) {
+		/* Preserve the precise post-compensation tuple before unlocking. */
+		snapshot_status = dhcp_lease_nvram_snapshot_copy(
+			values, 5, ppp_wan_ipup_get_nvram_value_checked, context,
+			&current_text[0][0], sizeof(current_text[0]), current_values);
+	}
 	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0) {
 		end_status = errno ? errno : EIO;
@@ -1577,31 +1585,33 @@ ppp_wan_ipup_publish_address(void *opaque, const char *ipaddr,
 		return 0;
 	if (!publish_attempted)
 		return status;
-
-	/* Restore the full old tuple under a fresh NVRAM transaction. */
-	errno = 0;
-	if (nvram_transaction_begin(&transaction) != 0) {
-		recovery_status = errno ? errno : EIO;
+	if (snapshot_status != 0) {
+		recovery_status = snapshot_status;
+		logmessage(LOGNAME,
+			   "cannot snapshot failed PPP WAN NVRAM publication for guarded recovery on unit %d (status=%d)",
+			   context->unit, snapshot_status);
 	} else {
-		context->transaction = &transaction;
-		/*
-		 * A later PPP/DHCP callback may have published a newer lease after
-		 * the first transaction ended. Never roll that tuple back to this
-		 * callback's stale snapshot.
-		 */
-		recovery_status = dhcp_lease_nvram_restore_if_current(
-			values, 5, ppp_wan_ipup_get_nvram_value_checked,
-			ppp_wan_ipup_set_nvram_value_status, context,
-			&recovery_attempted, &recovery_detail);
+		/* Restore only if no later callback changed the complete tuple. */
 		errno = 0;
-		if (nvram_transaction_end(&transaction) != 0) {
-			end_status = errno ? errno : EIO;
-			if (recovery_status == 0)
-				recovery_status = end_status;
-			else if (recovery_detail == 0)
-				recovery_detail = end_status;
+		if (nvram_transaction_begin(&transaction) != 0) {
+			recovery_status = errno ? errno : EIO;
+		} else {
+			context->transaction = &transaction;
+			recovery_status = dhcp_lease_nvram_restore_if_current(
+				values, 5, current_values,
+				ppp_wan_ipup_get_nvram_value_checked,
+				ppp_wan_ipup_set_nvram_value_status, context,
+				&recovery_attempted, &recovery_detail);
+			errno = 0;
+			if (nvram_transaction_end(&transaction) != 0) {
+				end_status = errno ? errno : EIO;
+				if (recovery_status == 0)
+					recovery_status = end_status;
+				else if (recovery_detail == 0)
+					recovery_detail = end_status;
+			}
+			context->transaction = NULL;
 		}
-		context->transaction = NULL;
 	}
 	if (recovery_status != 0)
 		logmessage(LOGNAME,

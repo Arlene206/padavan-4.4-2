@@ -9244,14 +9244,15 @@ wan_dhcp_nvram_transaction_set(void *opaque, const char *name,
 static int
 wan_dhcp_nvram_restore_values(
 	const struct dhcp_lease_nvram_value *values, size_t count,
-	int *rollback_status)
+	const char *const *expected_current_values, int *rollback_status)
 {
 	struct nvram_transaction transaction;
 	int status, end_status, restore_attempted = 0, restore_detail = 0;
 
 	if (rollback_status)
 		*rollback_status = 0;
-	if (!values || count == 0 || count > WAN_DHCP_BOUND_SNAPSHOT_COUNT)
+	if (!values || count == 0 ||
+	    count > WAN_DHCP_BOUND_SNAPSHOT_COUNT || !expected_current_values)
 		return EINVAL;
 	errno = 0;
 	if (nvram_transaction_begin(&transaction) != 0) {
@@ -9261,7 +9262,8 @@ wan_dhcp_nvram_restore_values(
 		return status;
 	}
 	status = dhcp_lease_nvram_restore_if_current(
-		values, count, wan_dhcp_nvram_transaction_get_value,
+		values, count, expected_current_values,
+		wan_dhcp_nvram_transaction_get_value,
 		wan_dhcp_nvram_transaction_set, &transaction,
 		&restore_attempted, &restore_detail);
 	if (status != 0 && restore_detail == 0)
@@ -9279,16 +9281,18 @@ wan_dhcp_nvram_restore_values(
 	return status;
 }
 
-
-
 static int
 wan_dhcp_nvram_state_publish(
 	const struct dhcp_lease_nvram_value *values, size_t count,
 	int *rollback_status)
 {
 	struct nvram_transaction transaction;
+	char current_text[WAN_DHCP_BOUND_SNAPSHOT_COUNT]
+		[WAN_DHCP_BOUND_SNAPSHOT_VALUE_MAX];
+	const char *current_values[WAN_DHCP_BOUND_SNAPSHOT_COUNT];
 	int status, end_status, recovery_status, recovery_detail = 0;
 	int publish_attempted = 0, publish_rollback_status = 0;
+	int snapshot_status = 0;
 
 	if (rollback_status)
 		*rollback_status = 0;
@@ -9301,6 +9305,13 @@ wan_dhcp_nvram_state_publish(
 		values, count, wan_dhcp_nvram_transaction_get_value,
 		wan_dhcp_nvram_transaction_set, &transaction,
 		&publish_attempted, &publish_rollback_status);
+	if (publish_attempted) {
+		/* Capture the exact partial-compensation result before releasing lock. */
+		snapshot_status = dhcp_lease_nvram_snapshot_copy(
+			values, count, wan_dhcp_nvram_transaction_get_value,
+			&transaction, &current_text[0][0],
+			sizeof(current_text[0]), current_values);
+	}
 	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0) {
 		end_status = errno ? errno : EIO;
@@ -9310,9 +9321,17 @@ wan_dhcp_nvram_state_publish(
 			publish_rollback_status = end_status;
 	}
 	if (publish_attempted && publish_rollback_status != 0) {
-		/* Retry only failed compensation under a guarded fresh transaction. */
-		recovery_status = wan_dhcp_nvram_restore_values(
-			values, count, &recovery_detail);
+		if (snapshot_status != 0) {
+			recovery_status = snapshot_status;
+			recovery_detail = publish_rollback_status;
+			logmessage(LOGNAME,
+				   "cannot snapshot failed WAN DHCP NVRAM tuple for guarded recovery (status=%d)",
+				   snapshot_status);
+		} else {
+			/* Retry only the exact partial tuple while it remains unchanged. */
+			recovery_status = wan_dhcp_nvram_restore_values(
+				values, count, current_values, &recovery_detail);
+		}
 		if (rollback_status)
 			*rollback_status = recovery_status != 0 ?
 				(recovery_detail != 0 ? recovery_detail :
@@ -9323,6 +9342,21 @@ wan_dhcp_nvram_state_publish(
 	return status;
 }
 
+static int
+wan_dhcp_bound_snapshot_add(struct dhcp_lease_nvram_value *values,
+			    size_t *count, const char *name,
+			    const char *value, const char *previous_value)
+{
+	if (!values || !count || *count >= WAN_DHCP_BOUND_SNAPSHOT_COUNT ||
+	    !name || !name[0] || !value || !previous_value)
+		return EINVAL;
+
+	values[*count].name = name;
+	values[*count].value = value;
+	values[*count].previous_value = previous_value;
+	++*count;
+	return 0;
+}
 
 
 static int
@@ -9349,9 +9383,11 @@ wan_dhcp_nvram_publish_values(const char *const *names,
 	struct nvram_transaction transaction;
 	struct dhcp_lease_nvram_value snapshot_values[WAN_DHCP_BOUND_SNAPSHOT_COUNT];
 	char previous_values[WAN_DHCP_BOUND_SNAPSHOT_COUNT][WAN_DHCP_BOUND_SNAPSHOT_VALUE_MAX];
+	char current_text[WAN_DHCP_BOUND_SNAPSHOT_COUNT][WAN_DHCP_BOUND_SNAPSHOT_VALUE_MAX];
+	const char *current_values[WAN_DHCP_BOUND_SNAPSHOT_COUNT];
 	char *previous_value;
 	size_t i, snapshot_count = 0;
-	int status = 0, read_status, end_status;
+	int status = 0, read_status, end_status, snapshot_status = 0;
 	int rollback_status = 0, recovery_status, recovery_detail = 0;
 	int publish_attempted = 0;
 
@@ -9407,6 +9443,13 @@ wan_dhcp_nvram_publish_values(const char *const *names,
 			wan_dhcp_nvram_transaction_set, &transaction,
 			&rollback_status);
 	}
+	if (publish_attempted) {
+		/* Record exact compensation state before a newer writer can commit. */
+		snapshot_status = dhcp_lease_nvram_snapshot_copy(
+			snapshot_values, snapshot_count,
+			wan_dhcp_nvram_transaction_get_value, &transaction,
+			&current_text[0][0], sizeof(current_text[0]), current_values);
+	}
 
 	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0) {
@@ -9418,9 +9461,17 @@ wan_dhcp_nvram_publish_values(const char *const *names,
 	}
 
 	if (publish_attempted && status != 0) {
-		/* Retry the entire prior tuple under a fresh exclusive lease. */
-		recovery_status = wan_dhcp_nvram_restore_values(
-			snapshot_values, snapshot_count, &recovery_detail);
+		if (snapshot_status != 0) {
+			recovery_status = snapshot_status;
+			logmessage(LOGNAME,
+				   "cannot snapshot IPTV NVRAM tuple for guarded recovery (status=%d)",
+				   snapshot_status);
+		} else {
+			/* Restore only if the observed post-compensation tuple is unchanged. */
+			recovery_status = wan_dhcp_nvram_restore_values(
+				snapshot_values, snapshot_count, current_values,
+				&recovery_detail);
+		}
 		rollback_status = recovery_status != 0 ?
 			(recovery_detail != 0 ? recovery_detail : recovery_status) : 0;
 	}
@@ -9430,7 +9481,6 @@ wan_dhcp_nvram_publish_values(const char *const *names,
 			   status, rollback_status);
 	return status;
 }
-
 
 
 static int

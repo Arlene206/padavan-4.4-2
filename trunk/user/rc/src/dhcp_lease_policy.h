@@ -577,14 +577,65 @@ dhcp_lease_nvram_restore(const struct dhcp_lease_nvram_value *values,
 }
 
 /*
- * Retry a failed tuple restoration under a fresh transaction only while each
- * key still contains either this publication's candidate or its captured
- * prior value. This accepts a partially compensated tuple but refuses to
- * overwrite a different lease committed after the first transaction ended.
+ * Copy the exact tuple left by a failed publication while its transaction
+ * lock is still held. Each row in storage has stride bytes; returned pointers
+ * refer to those rows and remain valid for the caller's recovery attempt.
+ */
+static inline int
+dhcp_lease_nvram_snapshot_copy(
+	const struct dhcp_lease_nvram_value *values, size_t count,
+	dhcp_lease_nvram_get_operation get_value, void *context,
+	char *storage, size_t stride, const char **snapshot_values)
+{
+	const char *current_value;
+	size_t i, length;
+	int status;
+
+	if (!values || count == 0 || !get_value || !storage || stride == 0 ||
+	    !snapshot_values || count > ((size_t)-1) / stride)
+		return EINVAL;
+	for (i = 0; i < count; ++i) {
+		if (!values[i].name || !values[i].name[0])
+			return EINVAL;
+	}
+	for (i = 0; i < count; ++i) {
+		snapshot_values[i] = NULL;
+		storage[i * stride] = '\0';
+	}
+	for (i = 0; i < count; ++i) {
+		current_value = NULL;
+		status = get_value(context, values[i].name, &current_value);
+		if (status != 0)
+			goto fail;
+		if (!current_value)
+			current_value = "";
+		length = strlen(current_value);
+		if (length >= stride) {
+			status = ENOSPC;
+			goto fail;
+		}
+		memcpy(storage + (i * stride), current_value, length + 1);
+		snapshot_values[i] = storage + (i * stride);
+	}
+	return 0;
+
+fail:
+	for (i = 0; i < count; ++i)
+		snapshot_values[i] = NULL;
+	return status;
+}
+
+/*
+ * Restore a failed tuple only when the complete current NVRAM tuple still
+ * equals the exact snapshot captured before the original transaction ended.
+ * Per-key candidate/prior allowlists are insufficient: a newer valid lease
+ * can legitimately overlap those values and otherwise be mistaken for a
+ * partial rollback. The caller holds the recovery transaction lock here.
  */
 static inline int
 dhcp_lease_nvram_restore_if_current(
 	const struct dhcp_lease_nvram_value *values, size_t count,
+	const char *const *expected_current_values,
 	dhcp_lease_nvram_get_operation get_value,
 	dhcp_lease_nvram_set_operation set_value, void *context,
 	int *restore_attempted, int *restore_status)
@@ -598,15 +649,14 @@ dhcp_lease_nvram_restore_if_current(
 	*restore_attempted = 0;
 	if (restore_status)
 		*restore_status = 0;
-	if (!values || count == 0 || !get_value || !set_value)
+	if (!values || count == 0 || !expected_current_values ||
+	    !get_value || !set_value)
 		return EINVAL;
-
 	for (i = 0; i < count; ++i) {
 		if (!values[i].name || !values[i].name[0] ||
-		    !values[i].value || !values[i].previous_value)
+		    !values[i].previous_value || !expected_current_values[i])
 			return EINVAL;
 	}
-
 	for (i = 0; i < count; ++i) {
 		current_value = NULL;
 		status = get_value(context, values[i].name, &current_value);
@@ -614,284 +664,12 @@ dhcp_lease_nvram_restore_if_current(
 			return status;
 		if (!current_value)
 			current_value = "";
-		if (strcmp(current_value, values[i].value) != 0 &&
-		    strcmp(current_value, values[i].previous_value) != 0)
+		if (strcmp(current_value, expected_current_values[i]) != 0)
 			return EAGAIN;
 	}
-
 	*restore_attempted = 1;
 	return dhcp_lease_nvram_restore(values, count, set_value,
 					context, restore_status);
-}
-
-/* Strict decimal parser: no signs, whitespace, suffixes or overflow. */
-static inline int
-dhcp_lease_decimal_is_valid(const char *value, unsigned int minimum,
-                            unsigned int maximum, unsigned int *result)
-{
-	const unsigned char *p = (const unsigned char *)value;
-	unsigned int number = 0;
-
-	if (!p || !*p || minimum > maximum)
-		return 0;
-
-	for (; *p; ++p) {
-		unsigned int digit;
-
-		if (*p < '0' || *p > '9')
-			return 0;
-		digit = (unsigned int)(*p - '0');
-		if (number > maximum / 10U ||
-		    (number == maximum / 10U && digit > maximum % 10U))
-			return 0;
-		number = number * 10U + digit;
-	}
-
-	if (number < minimum)
-		return 0;
-	if (result)
-		*result = number;
-	return 1;
-}
-
-#define DHCP_LEASE_DEFAULT_MTU 1500
-
-/*
- * BusyBox exports a known DHCP option only when the packet contains it.
- * Withdrawing option 26 must therefore restore the Ethernet default instead
- * of retaining a reduced MTU from the previous lease.
- */
-static inline int
-dhcp_lease_mtu_option_value(const char *option, int *mtu, int *supported)
-{
-	unsigned int parsed_value;
-
-	if (!mtu || !supported)
-		return EINVAL;
-	if (!option) {
-		*mtu = DHCP_LEASE_DEFAULT_MTU;
-		*supported = 1;
-		return 0;
-	}
-	if (!dhcp_lease_decimal_is_valid(option, 576U, 1500U,
-					 &parsed_value)) {
-		*mtu = 0;
-		*supported = 0;
-		return 0;
-	}
-	*mtu = (int)parsed_value;
-	*supported = 1;
-	return 0;
-}
-
-/* Empty prior snapshots represent the default MTU already established at WAN startup. */
-static inline int
-dhcp_lease_mtu_should_reapply(int previous_mtu, int previous_known,
-			     int next_mtu, int *should_reapply)
-{
-	if (!should_reapply || (previous_known != 0 && previous_known != 1))
-		return EINVAL;
-	if (!previous_known)
-		previous_mtu = DHCP_LEASE_DEFAULT_MTU;
-	*should_reapply = previous_mtu != next_mtu;
-	return 0;
-}
-
-/* Route options are parsed as data, never as shell commands. Bound their size
- * and alphabet before storing them for the route-table parser. */
-static inline int
-dhcp_lease_route_text_is_safe(const char *value)
-{
-	const unsigned char *p = (const unsigned char *)value;
-	size_t length;
-
-	if (!p)
-		return 0;
-	length = strlen(value);
-	if (length > 2048)
-		return 0;
-
-	for (; *p; ++p) {
-		if (!((*p >= '0' && *p <= '9') || *p == '.' ||
-		      *p == '/' || *p == ' ' || *p == '\t'))
-			return 0;
-	}
-
-	return 1;
-}
-
-/* The route apply path tokenizes on one literal space, not arbitrary
- * whitespace. Reject separators it cannot consume without silently skipping
- * entries (tabs, leading spaces and repeated spaces). A single trailing
- * space is harmless to its existing strsep loop. */
-static inline int
-dhcp_lease_route_separators_are_valid(const char *value)
-{
-	const unsigned char *p = (const unsigned char *)value;
-	int previous_space = 0;
-
-	if (!p || *p == ' ')
-		return 0;
-	for (; *p; ++p) {
-		if (*p == '\t')
-			return 0;
-		if (*p == ' ') {
-			if (previous_space)
-				return 0;
-			previous_space = 1;
-		} else {
-			previous_space = 0;
-		}
-	}
-	return 1;
-}
-
-/* Read one bounded space-separated route token without truncation. */
-static inline int
-dhcp_lease_route_token_next(const unsigned char **cursor,
-			    char *token, size_t token_size)
-{
-	const unsigned char *p, *start;
-	size_t length;
-
-	if (!cursor || !*cursor || !token || token_size == 0)
-		return -1;
-	p = *cursor;
-	while (*p == ' ')
-		++p;
-	if (!*p) {
-		*cursor = p;
-		token[0] = '\0';
-		return 0;
-	}
-	start = p;
-	while (*p && *p != ' ')
-		++p;
-	length = (size_t)(p - start);
-	if (length == 0 || length >= token_size)
-		return -1;
-	memcpy(token, start, length);
-	token[length] = '\0';
-	*cursor = p;
-	return 1;
-}
-
-/* Legacy DHCP option 33 is a whitespace-separated list of destination/gateway
- * pairs. Validate the whole list before either installation or deletion. */
-static inline int
-dhcp_lease_legacy_route_list_is_valid(const char *value,
-				     unsigned int max_routes,
-				     int allow_empty)
-{
-	const unsigned char *cursor;
-	char token[INET_ADDRSTRLEN * 2 + 2];
-	char *separator;
-	unsigned int count = 0;
-	int status;
-
-	if (!dhcp_lease_route_text_is_safe(value) ||
-	    !dhcp_lease_route_separators_are_valid(value))
-		return 0;
-	cursor = (const unsigned char *)value;
-	while ((status = dhcp_lease_route_token_next(
-			&cursor, token, sizeof(token))) > 0) {
-		separator = strchr(token, '/');
-		if (!separator || strchr(separator + 1, '/'))
-			return 0;
-		*separator++ = '\0';
-		if (!dhcp_lease_ipv4_is_valid(token) ||
-		    !dhcp_lease_ipv4_is_valid(separator))
-			return 0;
-		if (++count > max_routes)
-			return 0;
-	}
-	if (status < 0)
-		return 0;
-	return count > 0 || allow_empty;
-}
-
-/* RFC3442/249 route lists are destination/prefix, gateway token pairs. */
-static inline int
-dhcp_lease_classless_route_list_is_valid(const char *value,
-					unsigned int max_routes,
-					int allow_empty)
-{
-	const unsigned char *cursor;
-	char destination_prefix[INET_ADDRSTRLEN + 4];
-	char gateway[INET_ADDRSTRLEN];
-	char *separator, *prefix;
-	unsigned int count = 0, bits;
-	int status, digit;
-
-	if (!dhcp_lease_route_text_is_safe(value) ||
-	    !dhcp_lease_route_separators_are_valid(value))
-		return 0;
-	cursor = (const unsigned char *)value;
-	while ((status = dhcp_lease_route_token_next(
-			&cursor, destination_prefix, sizeof(destination_prefix))) > 0) {
-		separator = strchr(destination_prefix, '/');
-		if (!separator || strchr(separator + 1, '/'))
-			return 0;
-		*separator++ = '\0';
-		prefix = separator;
-		if (!*prefix)
-			return 0;
-		bits = 0;
-		while (*prefix) {
-			if (*prefix < '0' || *prefix > '9')
-				return 0;
-			digit = *prefix++ - '0';
-			/* Check before multiplying: unsigned overflow could otherwise
-			 * wrap a huge server-supplied prefix into the valid 0..32 range. */
-			if (bits > (32U - (unsigned int)digit) / 10U)
-				return 0;
-			bits = bits * 10U + (unsigned int)digit;
-		}
-		status = dhcp_lease_route_token_next(
-			&cursor, gateway, sizeof(gateway));
-		if (status != 1 ||
-		    !dhcp_lease_route_destination_is_valid(destination_prefix, bits) ||
-		    !dhcp_lease_ipv4_is_valid(gateway))
-			return 0;
-		if (++count > max_routes)
-			return 0;
-	}
-	if (status < 0)
-		return 0;
-	return count > 0 || allow_empty;
-}
-
-
-/* Clear a withdrawn IPTV lease address and delete its old routes even if
- * either operation fails. Keep lease identity until both are complete so
- * BusyBox can retry DECONFIG_PENDING without resurrecting a revoked address. */
-typedef int (*dhcp_lease_viptv_deconfig_operation)(void *context);
-typedef int (*dhcp_lease_viptv_deconfig_publish_operation)(void *context);
-
-struct dhcp_lease_viptv_deconfig_ops {
-	dhcp_lease_viptv_deconfig_operation clear_address;
-	dhcp_lease_viptv_deconfig_operation delete_routes;
-	dhcp_lease_viptv_deconfig_publish_operation publish_empty_address;
-};
-
-static inline int
-dhcp_lease_viptv_deconfig_apply(
-	const struct dhcp_lease_viptv_deconfig_ops *ops, void *context)
-{
-	int interface_status, route_status, status;
-
-	if (!ops || !ops->clear_address || !ops->delete_routes ||
-	    !ops->publish_empty_address)
-		return EINVAL;
-
-	/* A failed interface clear must not suppress independent route cleanup. */
-	interface_status = ops->clear_address(context);
-	route_status = ops->delete_routes(context);
-	status = dhcp_lease_deconfig_status(route_status, interface_status, 0, 0);
-	if (status != 0)
-		return status;
-
-	return ops->publish_empty_address(context);
 }
 
 #endif /* PADAVAN_DHCP_LEASE_POLICY_H */

@@ -801,15 +801,19 @@ jobs:
           assert "if (publish_attempted && publish_rollback_status != 0)" in renew_publisher
           assert source.count(publisher_signature + ";") == 1
           restore_guard = body(lease_policy, "dhcp_lease_nvram_restore_if_current(")
-          assert "values[i].value" in restore_guard
-          assert "values[i].previous_value" in restore_guard
+          assert "expected_current_values[i]" in restore_guard
+          assert "strcmp(current_value, expected_current_values[i])" in restore_guard
           assert "return dhcp_lease_nvram_restore(" in restore_guard
+          snapshot_copy = body(lease_policy, "dhcp_lease_nvram_snapshot_copy(")
+          assert "storage + (i * stride)" in snapshot_copy
+          assert "snapshot_values[i] = storage + (i * stride)" in snapshot_copy
           assert "test_dhcp_lease_nvram_restore_if_current_protects_newer_writer" in lease_policy_test
           assert "publish_attempted" in renew_publisher
           transaction_begin = renew_publisher.index("nvram_transaction_begin(&transaction)")
           guarded_publish = renew_publisher.index("dhcp_lease_nvram_publish_if_current(")
+          snapshot_capture = renew_publisher.index("dhcp_lease_nvram_snapshot_copy(")
           transaction_end = renew_publisher.index("nvram_transaction_end(&transaction)")
-          assert transaction_begin < guarded_publish < transaction_end
+          assert transaction_begin < guarded_publish < snapshot_capture < transaction_end
           snapshot_guard = body(lease_policy, "dhcp_lease_nvram_publish_if_current(")
           assert "dhcp_lease_nvram_snapshot_matches(" in snapshot_guard
           assert "*publish_attempted = 1;" in snapshot_guard
@@ -1265,6 +1269,8 @@ jobs:
           assert "dhcp_lease_nvram_publish(" not in ipup_publish
           assert "ppp_wan_ipup_get_nvram_value_checked" in ipup_publish
           assert "values[i].previous_value = previous_text[i];" in ipup_publish
+          assert "dhcp_lease_nvram_snapshot_copy(" in ipup_publish
+          assert "current_values" in ipup_publish
           assert "dhcp_lease_nvram_restore_if_current(" in ipup_publish
           assert "dhcp_lease_nvram_restore(" not in ipup_publish
           assert "ppp_wan_ipup_get_nvram_value_checked" in ipup_publish

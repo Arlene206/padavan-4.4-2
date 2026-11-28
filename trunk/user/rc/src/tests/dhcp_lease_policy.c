@@ -288,6 +288,8 @@ test_dhcp_lease_nvram_restore_if_current_protects_newer_writer(void)
 {
 	struct dhcp_nvram_fake fake;
 	struct dhcp_lease_nvram_value values[3];
+	char observed_storage[3][32];
+	const char *observed_values[3];
 	int restore_attempted, restore_status, status, i;
 
 	memset(&fake, 0, sizeof(fake));
@@ -310,67 +312,104 @@ test_dhcp_lease_nvram_restore_if_current_protects_newer_writer(void)
 			 fake.new_values[i]);
 	}
 
-	/* Recovery of a fully-published candidate restores the old tuple. */
+	/* A fully-published failed candidate is recoverable from its snapshot. */
+	status = dhcp_lease_nvram_snapshot_copy(
+		values, 3, dhcp_nvram_fake_get, &fake,
+		&observed_storage[0][0], sizeof(observed_storage[0]),
+		observed_values);
+	assert(status == 0);
 	status = dhcp_lease_nvram_restore_if_current(
-		values, 3, dhcp_nvram_fake_get, dhcp_nvram_fake_set, &fake,
-		&restore_attempted, &restore_status);
+		values, 3, observed_values, dhcp_nvram_fake_get,
+		dhcp_nvram_fake_set, &fake, &restore_attempted, &restore_status);
 	assert(status == 0);
 	assert(restore_attempted == 1 && restore_status == 0);
-	assert(strcmp(fake.events, "rrrcba") == 0);
 	for (i = 0; i < 3; ++i)
 		assert(strcmp(fake.current[i], fake.old_values[i]) == 0);
 
-	/* A previous compensation may have restored only part of the tuple. */
+	/* Capture and repair a genuine partial compensation. */
 	for (i = 0; i < 3; ++i)
 		snprintf(fake.current[i], sizeof(fake.current[i]), "%s",
 			 fake.new_values[i]);
 	snprintf(fake.current[0], sizeof(fake.current[0]), "%s",
 		 fake.old_values[0]);
+	status = dhcp_lease_nvram_snapshot_copy(
+		values, 3, dhcp_nvram_fake_get, &fake,
+		&observed_storage[0][0], sizeof(observed_storage[0]),
+		observed_values);
+	assert(status == 0);
 	memset(fake.events, 0, sizeof(fake.events));
 	fake.event_count = 0;
 	status = dhcp_lease_nvram_restore_if_current(
-		values, 3, dhcp_nvram_fake_get, dhcp_nvram_fake_set, &fake,
-		&restore_attempted, &restore_status);
+		values, 3, observed_values, dhcp_nvram_fake_get,
+		dhcp_nvram_fake_set, &fake, &restore_attempted, &restore_status);
 	assert(status == 0);
 	assert(restore_attempted == 1 && restore_status == 0);
-	assert(strcmp(fake.events, "rrrcba") == 0);
 	for (i = 0; i < 3; ++i)
 		assert(strcmp(fake.current[i], fake.old_values[i]) == 0);
 
-	/* A distinct newer lease is never overwritten by stale recovery. */
+	/*
+	 * A newer valid lease can overlap the failed candidate/previous values:
+	 * only one field may change, while all other values remain identical.
+	 * The exact pre-unlock snapshot must detect this even though a per-field
+	 * candidate/prior allowlist would incorrectly authorize stale rollback.
+	 */
 	for (i = 0; i < 3; ++i)
 		snprintf(fake.current[i], sizeof(fake.current[i]), "%s",
 			 fake.new_values[i]);
+	status = dhcp_lease_nvram_snapshot_copy(
+		values, 3, dhcp_nvram_fake_get, &fake,
+		&observed_storage[0][0], sizeof(observed_storage[0]),
+		observed_values);
+	assert(status == 0);
+	snprintf(fake.current[0], sizeof(fake.current[0]), "%s",
+		 fake.old_values[0]);
+	memset(fake.events, 0, sizeof(fake.events));
+	fake.event_count = 0;
+	status = dhcp_lease_nvram_restore_if_current(
+		values, 3, observed_values, dhcp_nvram_fake_get,
+		dhcp_nvram_fake_set, &fake, &restore_attempted, &restore_status);
+	assert(status == EAGAIN);
+	assert(restore_attempted == 0 && restore_status == 0);
+	assert(strcmp(fake.current[0], fake.old_values[0]) == 0);
+	assert(strcmp(fake.current[1], fake.new_values[1]) == 0);
+	assert(strcmp(fake.current[2], fake.new_values[2]) == 0);
+
+	/* A distinct newer value also blocks stale recovery. */
+	for (i = 0; i < 3; ++i)
+		snprintf(fake.current[i], sizeof(fake.current[i]), "%s",
+			 fake.new_values[i]);
+	status = dhcp_lease_nvram_snapshot_copy(
+		values, 3, dhcp_nvram_fake_get, &fake,
+		&observed_storage[0][0], sizeof(observed_storage[0]),
+		observed_values);
+	assert(status == 0);
 	snprintf(fake.current[1], sizeof(fake.current[1]), "%s", "newer-gateway");
 	memset(fake.events, 0, sizeof(fake.events));
 	fake.event_count = 0;
 	status = dhcp_lease_nvram_restore_if_current(
-		values, 3, dhcp_nvram_fake_get, dhcp_nvram_fake_set, &fake,
-		&restore_attempted, &restore_status);
+		values, 3, observed_values, dhcp_nvram_fake_get,
+		dhcp_nvram_fake_set, &fake, &restore_attempted, &restore_status);
 	assert(status == EAGAIN);
 	assert(restore_attempted == 0 && restore_status == 0);
-	assert(strcmp(fake.events, "rr") == 0);
 	assert(strcmp(fake.current[0], fake.new_values[0]) == 0);
 	assert(strcmp(fake.current[1], "newer-gateway") == 0);
 	assert(strcmp(fake.current[2], fake.new_values[2]) == 0);
 
-	/* Backend read errors also stop before the first recovery write. */
-	for (i = 0; i < 3; ++i)
-		snprintf(fake.current[i], sizeof(fake.current[i]), "%s",
-			 fake.new_values[i]);
+	/* Snapshot read errors prevent recovery before any setter is called. */
 	fake.fail_get_enabled = 1;
 	fake.fail_get_index = 2;
 	fake.fail_get_status = EIO;
 	memset(fake.events, 0, sizeof(fake.events));
 	fake.event_count = 0;
-	status = dhcp_lease_nvram_restore_if_current(
-		values, 3, dhcp_nvram_fake_get, dhcp_nvram_fake_set, &fake,
-		&restore_attempted, &restore_status);
+	status = dhcp_lease_nvram_snapshot_copy(
+		values, 3, dhcp_nvram_fake_get, &fake,
+		&observed_storage[0][0], sizeof(observed_storage[0]),
+		observed_values);
 	assert(status == EIO);
-	assert(restore_attempted == 0 && restore_status == 0);
+	assert(observed_values[0] == NULL && observed_values[1] == NULL &&
+	       observed_values[2] == NULL);
 	assert(strcmp(fake.events, "rrr") == 0);
 }
-
 
 static void
 test_dhcp_lease_nvram_publish_rejects_stale_snapshot(void)

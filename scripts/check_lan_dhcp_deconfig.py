@@ -173,6 +173,17 @@ assert "dhcp_lease_static_resolver_uses_gateway(1, 0, 1)" in test
 assert "!dhcp_lease_static_resolver_uses_gateway(1, 1, 1)" in test
 assert "dhcp_lease_static_resolver_uses_gateway(0, 0, 1)" in test
 
+
+wan_nvram_restore = c_function_body(wan, "wan_dhcp_nvram_restore_values(")
+assert "expected_current_values" in wan_nvram_restore
+wan_nvram_publish = c_function_body(wan, "wan_dhcp_nvram_state_publish(")
+assert "dhcp_lease_nvram_snapshot_copy(" in wan_nvram_publish
+assert "current_values" in wan_nvram_publish
+assert wan_nvram_publish.index("dhcp_lease_nvram_snapshot_copy(") < wan_nvram_publish.index("nvram_transaction_end(&transaction)")
+wan_direct_publish = c_function_body(wan, "wan_dhcp_nvram_publish_values(")
+assert "dhcp_lease_nvram_snapshot_copy(" in wan_direct_publish
+assert "current_values" in wan_direct_publish
+
 metadata_prepare = cleanup.index("lan_dhcp_deconfig_metadata_prepare(")
 metadata_publish = cleanup.index("metadata_status = lan_dhcp_nvram_state_publish(", metadata_prepare)
 metadata_failure = cleanup.index("if (metadata_status != 0)", metadata_publish)
@@ -281,12 +292,13 @@ assert "if (api_result != 1 || !stored_value)" in nvram_getter
 nvram_restore = c_function_body(lan, "lan_dhcp_nvram_restore_values(")
 assert "nvram_transaction_begin(&transaction)" in nvram_restore
 assert "dhcp_lease_nvram_restore_if_current(" in nvram_restore
+assert "expected_current_values" in nvram_restore
 assert "lan_dhcp_nvram_transaction_get_value" in nvram_restore
 assert "lan_dhcp_nvram_transaction_set" in nvram_restore
 assert "nvram_transaction_end(&transaction)" in nvram_restore
+assert "dhcp_lease_nvram_snapshot_copy(" in policy
 assert "dhcp_lease_nvram_restore_if_current(" in policy
-assert "strcmp(current_value, values[i].value)" in policy
-assert "strcmp(current_value, values[i].previous_value)" in policy
+assert "strcmp(current_value, expected_current_values[i])" in policy
 assert "return EAGAIN;" in policy
 assert "test_dhcp_lease_nvram_restore_if_current_protects_newer_writer" in test
 assert "test_dhcp_lease_nvram_publish_rejects_stale_snapshot" in test
@@ -299,6 +311,8 @@ assert "dhcp_lease_nvram_publish_if_current(" in nvram_publish
 assert "lan_dhcp_nvram_transaction_get_value" in nvram_publish
 assert "lan_dhcp_nvram_transaction_set" in nvram_publish
 assert "&publish_attempted" in nvram_publish
+assert "dhcp_lease_nvram_snapshot_copy(" in nvram_publish
+assert "current_values" in nvram_publish
 assert "nvram_transaction_end(&transaction)" in nvram_publish
 assert "if (publish_attempted && publish_rollback_status != 0)" in nvram_publish
 assert "lan_dhcp_nvram_restore_values(" in nvram_publish
