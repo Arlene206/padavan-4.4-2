@@ -2956,7 +2956,7 @@ print("RC page-cache reclaim NVRAM and sysctl failure propagation: PASS")
 # SIGCHLD reaper can call waitpid(-1, WNOHANG).
 sync_wait_policy = (root / "trunk/user/shared/src/shutils_sync_wait_policy.h").read_text()
 sync_wait_test = (root / "trunk/user/shared/src/tests/shutils_sync_wait_policy.c").read_text()
-eval_body = c_function_body(shared_source, "int\\n_eval(char *const argv[], char *path, int timeout, int *ppid)")
+eval_body = c_function_body(shared_source, "_eval(char *const argv[], char *path, int timeout, int *ppid)")
 assert '#include "shutils_sync_wait_policy.h"' in shared_source
 assert "sync_wait = (ppid == NULL);" in eval_body
 assert eval_body.index("shutils_sync_wait_block_sigchld(") < eval_body.index("fork()")
