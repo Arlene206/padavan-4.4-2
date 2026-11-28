@@ -12,6 +12,21 @@
 static int transaction_fsync_interrupt_call = -1;
 static int transaction_fsync_call_count;
 
+static unsigned int transaction_unlink_eintr_remaining;
+static unsigned int transaction_unlink_call_count;
+
+static int
+samba_transaction_test_unlink(const char *path)
+{
+	transaction_unlink_call_count++;
+	if (transaction_unlink_eintr_remaining != 0U) {
+		transaction_unlink_eintr_remaining--;
+		errno = EINTR;
+		return -1;
+	}
+	return unlink(path);
+}
+
 static int
 samba_transaction_test_fsync(int fd)
 {
@@ -24,6 +39,7 @@ samba_transaction_test_fsync(int fd)
 }
 
 #define CONFIG_FILE_SYNC_FSYNC(fd) samba_transaction_test_fsync(fd)
+#define CONFIG_FILE_SYNC_UNLINK(path) samba_transaction_test_unlink(path)
 #include "samba_config_transaction.h"
 
 static void
@@ -63,6 +79,40 @@ make_path(char *path, size_t size, const char *directory, const char *leaf)
 	int length = snprintf(path, size, "%s/%s", directory, leaf);
 
 	assert(length > 0 && (size_t)length < size);
+}
+
+static void
+test_config_file_unlink_retries_and_preserves_failed_path(void)
+{
+	char root[] = "/tmp/samba-config-unlink.XXXXXX";
+	char path[256];
+	struct stat st;
+
+	assert(mkdtemp(root) != NULL);
+	make_path(path, sizeof(path), root, "secret.tmp");
+	write_text(path, "plaintext credential\n", 0600);
+
+	transaction_unlink_call_count = 0U;
+	transaction_unlink_eintr_remaining = 1U;
+	assert(config_file_unlink_staged(path) == 0);
+	assert(transaction_unlink_call_count == 2U);
+	assert(access(path, F_OK) != 0 && errno == ENOENT);
+
+	write_text(path, "plaintext credential\n", 0600);
+	transaction_unlink_call_count = 0U;
+	transaction_unlink_eintr_remaining =
+		CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES + 1U;
+	errno = 0;
+	assert(config_file_unlink_staged(path) == -1);
+	assert(errno == EINTR);
+	assert(transaction_unlink_call_count ==
+	       CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES + 1U);
+	assert(stat(path, &st) == 0 && S_ISREG(st.st_mode));
+
+	transaction_unlink_eintr_remaining = 0U;
+	assert(config_file_unlink_staged(path) == 0);
+	assert(access(path, F_OK) != 0 && errno == ENOENT);
+	assert(rmdir(root) == 0);
 }
 
 static void
@@ -350,6 +400,7 @@ test_account_files_share_the_passdb_config_transaction(void)
 int
 main(void)
 {
+	test_config_file_unlink_retries_and_preserves_failed_path();
 	test_transaction_sync_retries_eintr();
 	test_private_file_sync_helpers();
 	test_directory_sync_helpers();
