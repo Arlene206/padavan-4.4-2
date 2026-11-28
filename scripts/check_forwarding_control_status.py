@@ -92,8 +92,12 @@ require("forward_status = firewall_disable_forwarding(" in apply
         and "result = rc_first_service_start_status(result, forward_status);" in apply,
         "standalone rollback must retain forwarding-disable failure")
 firewall_start = body(FIREWALL, "start_firewall_ex_locked(void)")
-require(firewall_start.count("forward_status = firewall_disable_forwarding(") == 2,
-        "both rebuild rollback branches must check forwarding disable")
+require(firewall_start.count("forward_status = firewall_disable_forwarding(") == 3,
+        "rp_filter preflight and both rebuild rollback branches must check forwarding disable")
+require('firewall_disable_forwarding("IPv4 rp_filter recovery")' in firewall_start,
+        "unresolved rp_filter write recovery must disable forwarding")
+require("if (rp_filter_rollback_failed || rp_filter_restore_failed)" in firewall_start,
+        "unresolved rp_filter rollback must enter the fail-closed branch")
 require("forward_status = set_ipv4_forward(1);" in firewall_start
         and "status = rc_first_service_start_status(status, forward_status);" in firewall_start,
         "normal firewall setup must report failed IPv4 forwarding enable")
