@@ -1147,7 +1147,7 @@ jobs:
           assert "strtoull(text, &end, 0)" in wds_handle_policy
           assert "test_malformed_handles_are_rejected_without_truncation" in wds_handle_test
           wds_stop_offset = wds_source.index("cmd_wds_stop_network_prepare(struct qmi_dev")
-          wds_stop_end = wds_source.index("#define cmd_wds_get_packet_service_status_cb", wds_stop_offset)
+          wds_stop_end = wds_source.index("static void\ncmd_wds_get_packet_service_status_cb", wds_stop_offset)
           wds_stop_function = wds_source[wds_stop_offset:wds_stop_end]
           assert "uqmi_parse_wds_packet_data_handle(arg, &pdh)" in wds_stop_function
           assert wds_stop_function.index("uqmi_parse_wds_packet_data_handle") < wds_stop_function.index("qmi_set(&wds_stn_req")
