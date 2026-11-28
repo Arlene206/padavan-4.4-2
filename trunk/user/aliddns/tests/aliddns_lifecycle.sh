@@ -555,6 +555,18 @@ fi
 rm -rf "$PROC_ROOT/106"
 echo "AliDDNS cmdline read errors remain UNKNOWN and block false ABSENT stop results: PASS"
 
+# A newline embedded in one argv item must not impersonate two NUL-separated
+# arguments (script path, then the final "keep" token).
+mkdir -p "$PROC_ROOT/107"
+printf 'sh\000prefix\n%s\nkeep\000' "$scriptfilepath" > "$PROC_ROOT/107/cmdline"
+aliddns_find_keeper_pids
+[ "$ALIDDNS_KEEPER_PIDS" = "101" ] || {
+	echo "newline-containing argv spoofed the exact keeper identity" >&2
+	exit 1
+}
+rm -rf "$PROC_ROOT/107"
+echo "AliDDNS newline-containing argv cannot spoof NUL-separated keeper arguments: PASS"
+
 # A new keeper is not accepted until its exact path/final-keep argv is visible.
 ALIDDNS_PROC_ROOT="/proc"
 export ALIDDNS_PROC_ROOT

@@ -410,6 +410,30 @@ aliddns_keeper_pid_matches() {
 		fi
 		return 1
 	fi
+	# Newlines inside an argv element would become indistinguishable from
+	# the NUL argv separators below, so reject such command lines as non-matches.
+	aliddns_process_line_count="$(wc -l < "$aliddns_proc_root/$aliddns_pid/cmdline")" || {
+		if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then
+			return 2
+		fi
+		return 1
+	}
+	aliddns_process_line_count="$(printf '%s' "$aliddns_process_line_count" | tr -d '[:space:]')" || {
+		if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then
+			return 2
+		fi
+		return 1
+	}
+	case "$aliddns_process_line_count" in
+		0) ;;
+		''|*[!0-9]*)
+			if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then
+				return 2
+			fi
+			return 1
+			;;
+		*) return 1 ;;
+	esac
 	aliddns_process_args="$(tr '\000' '\n' < "$aliddns_proc_root/$aliddns_pid/cmdline" 2>/dev/null)" || {
 		if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then
 			return 2

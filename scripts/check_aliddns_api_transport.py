@@ -345,8 +345,10 @@ require('aliddns_process_args="$(tr ' in keeper_pid_matches and
         '"$aliddns_pid" != "$"' in keeper_pid_matches and
         'aliddns_proc_root' in keeper_pid_matches and
         'return 2' in keeper_pid_matches and
-        'if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then' in keeper_pid_matches,
-        "keeper identity must match exact argv and distinguish unreadable live-process metadata from a non-match")
+        'if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then' in keeper_pid_matches and
+        'wc -l < "$aliddns_proc_root/$aliddns_pid/cmdline"' in keeper_pid_matches and
+        'case "$aliddns_process_line_count" in' in keeper_pid_matches,
+        "keeper identity must compare exact NUL-delimited argv and distinguish metadata errors from non-matches")
 require('for aliddns_cmdline_file in "$aliddns_proc_root"/[0-9]*/cmdline' in find_keeper_pids and
         'aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"' in find_keeper_pids and
         'ALIDDNS_KEEPER_PIDS' in find_keeper_pids and
@@ -390,6 +392,7 @@ for marker in (
     "AliDDNS restart refuses to launch when keeper remains alive: PASS",
     "AliDDNS keeper discovery refuses incomplete /proc visibility: PASS",
         "AliDDNS cmdline read errors remain UNKNOWN and block false ABSENT stop results: PASS",
+        "AliDDNS newline-containing argv cannot spoof NUL-separated keeper arguments: PASS",
     "AliDDNS polling interval rejects invalid/zero values and bounds normalization: PASS",
     "AliDDNS enable and interval NVRAM read failures do not overwrite configured values: PASS",
     "AliDDNS invalid enable selector preserves the current service state: PASS",
