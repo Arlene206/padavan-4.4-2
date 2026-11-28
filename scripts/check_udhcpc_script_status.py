@@ -449,6 +449,7 @@ assert "renew_at = renewal_seconds" in policy
 assert "renew_at - script_elapsed" in policy
 assert "script_elapsed >= lease_seconds" in policy
 assert "*already_waited_sec = 0;" in policy
+assert "*timeout = 0;" in policy
 assert "test_successful_event_script_consumes_only_the_elapsed_lease_time" in test
 assert "test_successful_event_script_consumes_only_the_elapsed_lease_time() != 0" in test
 assert "DHCPACK for %s" in ack
