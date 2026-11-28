@@ -29,21 +29,14 @@ openvpn_secret_test_fsync(int fd)
 static void
 read_exact(const char *path, const char *expected)
 {
-	static unsigned int read_count;
 	char buffer[256];
 	FILE *fp = fopen(path, "r");
 	size_t length;
 
-	read_count++;
 	assert(fp != NULL);
 	length = fread(buffer, 1, sizeof(buffer) - 1, fp);
 	buffer[length] = '\0';
-	if (strcmp(buffer, expected) != 0) {
-		fprintf(stderr,
-			"read_exact call %u for %s: expected <%s>, got <%s>\\n",
-			read_count, path, expected, buffer);
-		assert(strcmp(buffer, expected) == 0);
-	}
+	assert(strcmp(buffer, expected) == 0);
 	assert(fclose(fp) == 0);
 }
 
@@ -142,12 +135,12 @@ main(void)
 	errno = 0;
 	assert(openvpn_client_secret_publish(secret, "bad\nuser", "unused") == -1);
 	assert(errno == EINVAL);
-	read_exact(secret, "vpn-user\nvpn-password\n");
+	read_exact(secret, "retry-user\nretry-password\n");
 	assert(count_staged_files(directory, "secret.tmp.") == 0);
 	errno = 0;
 	assert(openvpn_client_secret_publish(secret, "unused", "bad\rpassword") == -1);
 	assert(errno == EINVAL);
-	read_exact(secret, "vpn-user\nvpn-password\n");
+	read_exact(secret, "retry-user\nretry-password\n");
 	assert(count_staged_files(directory, "secret.tmp.") == 0);
 
 	/* Atomic rename replaces a symlink itself; it must not overwrite target. */
