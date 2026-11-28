@@ -318,6 +318,19 @@ test_dhcp_lease_nvram_restore_if_current_protects_newer_writer(void)
 		&observed_storage[0][0], sizeof(observed_storage[0]),
 		observed_values);
 	assert(status == 0);
+	{
+		const char *candidate_value = values[0].value;
+
+		values[0].value = NULL;
+		restore_attempted = 1;
+		status = dhcp_lease_nvram_restore_if_current(
+			values, 3, observed_values, dhcp_nvram_fake_get,
+			dhcp_nvram_fake_set, &fake,
+			&restore_attempted, &restore_status);
+		assert(status == EINVAL);
+		assert(restore_attempted == 0 && restore_status == 0);
+		values[0].value = candidate_value;
+	}
 	status = dhcp_lease_nvram_restore_if_current(
 		values, 3, observed_values, dhcp_nvram_fake_get,
 		dhcp_nvram_fake_set, &fake, &restore_attempted, &restore_status);

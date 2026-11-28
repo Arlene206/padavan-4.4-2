@@ -655,7 +655,8 @@ dhcp_lease_nvram_restore_if_current(
 
 	for (i = 0; i < count; ++i) {
 		if (!values[i].name || !values[i].name[0] ||
-		    !values[i].previous_value || !expected_current_values[i])
+		    !values[i].value || !values[i].previous_value ||
+		    !expected_current_values[i])
 			return EINVAL;
 	}
 
