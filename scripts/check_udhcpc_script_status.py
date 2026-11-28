@@ -783,6 +783,11 @@ assert "A+" in dhcpc
 assert "*packet_num = 0;" in policy
 assert "script_elapsed >= remaining" in policy
 assert "*already_waited_sec += script_elapsed;" in policy
+assert "udhcpc_retry_timer_remaining(*timeout, *already_waited_sec)" in policy
+assert "udhcpc_retry_timer_overrun" in policy
+assert "unsigned timer_overrun = 0;" in dhcpc
+assert "timer_overrun = udhcpc_retry_timer_overrun(" in dhcpc
+assert dhcpc.count("already_waited_sec = timer_overrun;") == 2
 assert "return script_status != 0;" in policy
 assert "test_failed_deconfig_blocks_state_transition" in test
 assert "udhcpc_bound_script_failure_requires_deconfig" in policy
@@ -796,11 +801,15 @@ for marker in (
     "test_leasefail_and_decline_backoff_have_one_second_floor() != 0",
     "test_failed_renewal_preserves_existing_lease_deadline",
     "test_bound_script_failure_requires_deconfiguration_but_renewal_does_not",
-    "test_script_runtime_cannot_extend_expired_lease",
-    "test_exact_lease_deadline_is_expired",
-    "test_already_expired_lease_is_not_resurrected",
+    "test_script_runtime_crosses_retry_interval_without_dropping_lease",
+    "test_exact_retry_interval_keeps_following_lease_budget",
+    "test_past_due_retry_interval_keeps_later_lease_budget",
     "test_repeated_failed_rebinding_acks_preserve_server_and_deadline",
     "test_repeated_failed_rebinding_acks_preserve_server_and_deadline() != 0",
+    "test_retry_timer_overrun_is_carried_across_multiple_intervals",
+    "test_retry_timer_overrun_is_carried_across_multiple_intervals() != 0",
+    "test_script_runtime_at_full_lease_expiry_does_not_resurrect",
+    "test_script_runtime_at_full_lease_expiry_does_not_resurrect() != 0",
     "udhcpc script failure and deconfig retry policy: PASS",
 ):
     assert marker in test, marker

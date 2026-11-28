@@ -204,10 +204,46 @@ udhcpc_lease_script_plan(uint32_t lease_seconds, unsigned script_elapsed,
 }
 
 /*
+ * Renewal/rebinding uses an exponential retry sequence: timeout, timeout/2,
+ * timeout/4, ... . Exhausting one retransmit interval does not expire the
+ * lease; only consuming the complete remaining sequence does.
+ */
+static inline unsigned int
+udhcpc_retry_timer_remaining(int timeout, unsigned int already_waited_sec)
+{
+	unsigned int remaining = 0;
+	unsigned int overrun = 0;
+	unsigned int next;
+
+	if (timeout <= 0)
+		return 0;
+
+	if (already_waited_sec < (unsigned int)timeout)
+		remaining = (unsigned int)timeout - already_waited_sec;
+	else
+		overrun = already_waited_sec - (unsigned int)timeout;
+
+	for (next = (unsigned int)timeout >> 1; next > 0; next >>= 1)
+		remaining += next;
+
+	return overrun >= remaining ? 0 : remaining - overrun;
+}
+
+/* Time already spent beyond the current retransmit interval. */
+static inline unsigned int
+udhcpc_retry_timer_overrun(int timeout, unsigned int already_waited_sec)
+{
+	if (timeout <= 0 || already_waited_sec <= (unsigned int)timeout)
+		return 0;
+
+	return already_waited_sec - (unsigned int)timeout;
+}
+
+/*
  * A failed lease event must not be published as a successful DHCP bind.
  * During initial acquisition, retry the same selected request after the
- * configured retry interval. During renewal, retain the existing lease
- * deadline and charge the script runtime against it.
+ * configured retry interval. During renewal, charge callback runtime against
+ * the complete remaining retry schedule and preserve any later intervals.
  */
 static inline void udhcpc_script_failure_prepare_retry(
 	int acquiring,
@@ -228,20 +264,23 @@ static inline void udhcpc_script_failure_prepare_retry(
 		return;
 	}
 
-	if (*timeout <= 0 || *already_waited_sec >= (unsigned)*timeout) {
+	if (*timeout <= 0) {
+		*already_waited_sec = 0;
+		return;
+	}
+
+	remaining = udhcpc_retry_timer_remaining(*timeout, *already_waited_sec);
+	if (remaining == 0 || script_elapsed >= remaining) {
 		*timeout = 0;
 		*already_waited_sec = 0;
 		return;
 	}
 
-	remaining = (unsigned)*timeout - *already_waited_sec;
-	if (script_elapsed >= remaining) {
-		*timeout = 0;
-		*already_waited_sec = 0;
-		return;
-	}
-
-	*already_waited_sec += script_elapsed;
+	/* Saturate rather than wrapping a very long callback runtime. */
+	if (script_elapsed > (~0U - *already_waited_sec))
+		*already_waited_sec = ~0U;
+	else
+		*already_waited_sec += script_elapsed;
 }
 
 /* arpping(): zero means conflict, one means clear, negative means I/O failure. */

@@ -534,8 +534,7 @@ static int test_repeated_failed_rebinding_acks_preserve_server_and_deadline(void
 {
 	enum { TEST_REBINDING = 1 };
 	static const unsigned script_elapsed[] = { 30U, 80U, 200U };
-	static const unsigned expected_waited[] = { 1530U, 1610U, 0U };
-	static const int expected_timeout[] = { 1800, 1800, 0 };
+	static const unsigned expected_waited[] = { 1530U, 1610U, 1810U };
 	int timeout = 1800;
 	int packet_num = 2;
 	int state = TEST_REBINDING;
@@ -545,14 +544,14 @@ static int test_repeated_failed_rebinding_acks_preserve_server_and_deadline(void
 	unsigned int i;
 
 	for (i = 0; i < sizeof(script_elapsed) / sizeof(script_elapsed[0]); ++i) {
-		unsigned int remaining = udhcpc_wait_remaining_seconds(
+		unsigned int remaining = udhcpc_retry_timer_remaining(
 			timeout, already_waited_sec);
 
 		CHECK(remaining > 0U);
 		udhcpc_script_failure_prepare_retry(0, 20, script_elapsed[i],
 						   &timeout, &already_waited_sec,
 						   &packet_num);
-		CHECK(timeout == expected_timeout[i]);
+		CHECK(timeout == 1800);
 		CHECK(already_waited_sec == expected_waited[i]);
 		CHECK(packet_num == 2);
 		/* A failed REBINDING callback cannot commit its alternate server,
@@ -561,12 +560,15 @@ static int test_repeated_failed_rebinding_acks_preserve_server_and_deadline(void
 		CHECK(server_addr == 0x01020304U);
 		CHECK(requested_ip == 0xc000020aU);
 	}
-	CHECK(timeout == 0);
-	CHECK(already_waited_sec == 0U);
+	CHECK(udhcpc_retry_timer_overrun(timeout, already_waited_sec) == 10U);
+	timeout >>= 1;
+	already_waited_sec = 10U;
+	CHECK(timeout == 900);
+	CHECK(udhcpc_retry_timer_remaining(timeout, already_waited_sec) == 1786U);
 	return 0;
 }
 
-static int test_script_runtime_cannot_extend_expired_lease(void)
+static int test_script_runtime_crosses_retry_interval_without_dropping_lease(void)
 {
 	int timeout = 1800;
 	int packet_num = 1;
@@ -574,13 +576,19 @@ static int test_script_runtime_cannot_extend_expired_lease(void)
 
 	udhcpc_script_failure_prepare_retry(0, 20, 15, &timeout,
 					   &already_waited_sec, &packet_num);
-	CHECK(timeout == 0);
-	CHECK(already_waited_sec == 0);
+	CHECK(timeout == 1800);
+	CHECK(already_waited_sec == 1805U);
+	CHECK(udhcpc_retry_timer_overrun(timeout, already_waited_sec) == 5U);
+	CHECK(udhcpc_retry_timer_remaining(timeout, already_waited_sec) == 1791U);
 	CHECK(packet_num == 1);
+	timeout >>= 1;
+	already_waited_sec = 5U;
+	CHECK(timeout == 900);
+	CHECK(udhcpc_wait_remaining_seconds(timeout, already_waited_sec) == 895U);
 	return 0;
 }
 
-static int test_exact_lease_deadline_is_expired(void)
+static int test_exact_retry_interval_keeps_following_lease_budget(void)
 {
 	int timeout = 30;
 	int packet_num = 0;
@@ -588,12 +596,18 @@ static int test_exact_lease_deadline_is_expired(void)
 
 	udhcpc_script_failure_prepare_retry(0, 20, 10, &timeout,
 					   &already_waited_sec, &packet_num);
-	CHECK(timeout == 0);
-	CHECK(already_waited_sec == 0);
+	CHECK(timeout == 30);
+	CHECK(already_waited_sec == 30U);
+	CHECK(udhcpc_retry_timer_overrun(timeout, already_waited_sec) == 0U);
+	CHECK(udhcpc_retry_timer_remaining(timeout, already_waited_sec) == 26U);
+	timeout >>= 1;
+	already_waited_sec = 0;
+	CHECK(timeout == 15);
+	CHECK(udhcpc_retry_timer_remaining(timeout, already_waited_sec) == 26U);
 	return 0;
 }
 
-static int test_already_expired_lease_is_not_resurrected(void)
+static int test_past_due_retry_interval_keeps_later_lease_budget(void)
 {
 	int timeout = 5;
 	int packet_num = 0;
@@ -601,11 +615,65 @@ static int test_already_expired_lease_is_not_resurrected(void)
 
 	udhcpc_script_failure_prepare_retry(0, 20, 0, &timeout,
 					   &already_waited_sec, &packet_num);
-	CHECK(timeout == 0);
-	CHECK(already_waited_sec == 0);
+	CHECK(timeout == 5);
+	CHECK(already_waited_sec == 6U);
+	CHECK(udhcpc_retry_timer_overrun(timeout, already_waited_sec) == 1U);
+	CHECK(udhcpc_retry_timer_remaining(timeout, already_waited_sec) == 2U);
+	timeout >>= 1;
+	already_waited_sec = 1U;
+	CHECK(timeout == 2);
+	CHECK(udhcpc_retry_timer_remaining(timeout, already_waited_sec) == 2U);
 	return 0;
 }
 
+
+static int
+test_retry_timer_overrun_is_carried_across_multiple_intervals(void)
+{
+	int timeout = 225;
+	unsigned already_waited_sec = 200U;
+	int packet_num = 3;
+
+	/* The callback consumes 200 seconds, crossing 225, 112 and 56 second intervals. */
+	udhcpc_script_failure_prepare_retry(0, 20, 200U, &timeout,
+					   &already_waited_sec, &packet_num);
+	CHECK(timeout == 225);
+	CHECK(already_waited_sec == 400U);
+
+	CHECK(udhcpc_retry_timer_overrun(timeout, already_waited_sec) == 175U);
+	timeout >>= 1;
+	already_waited_sec = 175U;
+	CHECK(timeout == 112);
+	CHECK(udhcpc_retry_timer_overrun(timeout, already_waited_sec) == 63U);
+
+	timeout >>= 1;
+	already_waited_sec = 63U;
+	CHECK(timeout == 56);
+	CHECK(udhcpc_retry_timer_overrun(timeout, already_waited_sec) == 7U);
+
+	timeout >>= 1;
+	already_waited_sec = 7U;
+	CHECK(timeout == 28);
+	CHECK(udhcpc_wait_remaining_seconds(timeout, already_waited_sec) == 21U);
+	CHECK(udhcpc_retry_timer_remaining(timeout, already_waited_sec) == 46U);
+	CHECK(packet_num == 3);
+	return 0;
+}
+
+static int test_script_runtime_at_full_lease_expiry_does_not_resurrect(void)
+{
+	int timeout = 5;
+	unsigned already_waited_sec = 6U;
+	int packet_num = 0;
+
+	/* The remaining sequence is two seconds after the current interval overran. */
+	udhcpc_script_failure_prepare_retry(0, 20, 2U, &timeout,
+					   &already_waited_sec, &packet_num);
+	CHECK(timeout == 0);
+	CHECK(already_waited_sec == 0U);
+	CHECK(udhcpc_retry_timer_remaining(timeout, already_waited_sec) == 0U);
+	return 0;
+}
 
 static int test_dhcp_option_tlv_bounds(void)
 {
@@ -828,10 +896,12 @@ int main(void)
 	    test_discovery_retry_delay_has_one_second_floor() != 0 ||
     test_bound_script_failure_requires_deconfiguration_but_renewal_does_not() != 0 ||
 	    test_failed_renewal_preserves_existing_lease_deadline() != 0 ||
-	    test_script_runtime_cannot_extend_expired_lease() != 0 ||
-	    test_exact_lease_deadline_is_expired() != 0 ||
-	    test_already_expired_lease_is_not_resurrected() != 0 ||
+	    test_script_runtime_crosses_retry_interval_without_dropping_lease() != 0 ||
+	    test_exact_retry_interval_keeps_following_lease_budget() != 0 ||
+	    test_past_due_retry_interval_keeps_later_lease_budget() != 0 ||
     test_repeated_failed_rebinding_acks_preserve_server_and_deadline() != 0 ||
+	    test_retry_timer_overrun_is_carried_across_multiple_intervals() != 0 ||
+	    test_script_runtime_at_full_lease_expiry_does_not_resurrect() != 0 ||
 	    test_message_type_option_requires_exactly_one_byte() != 0)
 		return 1;
 

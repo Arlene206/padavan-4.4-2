@@ -1670,6 +1670,7 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 		struct dhcp_packet packet;
 		/* Keep the value defined when a wait is skipped; reset before select(). */
 		unsigned timestamp_before_wait = 0;
+		unsigned timer_overrun = 0;
 
 		//bb_error_msg("sockfd:%d, listen_mode:%d", sockfd, listen_mode);
 
@@ -1746,7 +1747,12 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 			if (clientid_mac_ptr)
 				memcpy(clientid_mac_ptr, client_config.client_mac, 6);
 
-			/* We will restart the wait in any case */
+			/*
+			 * Carry time beyond this interval into the next halved renewal
+			 * or rebinding timeout instead of extending the lease.
+			 */
+			timer_overrun = udhcpc_retry_timer_overrun(
+				timeout, already_waited_sec);
 			already_waited_sec = 0;
 
 			switch (state) {
@@ -1817,6 +1823,7 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 			 */
 					send_renew(xid, server_addr, requested_ip);
 					timeout >>= 1;
+					already_waited_sec = timer_overrun;
 					continue;
 				}
 				/* Timed out, enter rebinding state */
@@ -1832,6 +1839,7 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 					/* send a broadcast renew request */
 					send_renew(xid, 0 /*INADDR_ANY*/, requested_ip);
 					timeout >>= 1;
+					already_waited_sec = timer_overrun;
 					continue;
 				}
 				/* Timed out, enter init only after the old lease is deconfigured. */
