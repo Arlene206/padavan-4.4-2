@@ -935,6 +935,14 @@ jobs:
           assert automount.count('mount_from_device "$dev_mount"') == 3
           assert "Unable to verify mount ownership" in automount
           assert "func_load_module vfat" not in automount
+          mountpoint_prepare = automount[automount.index("automount_prepare_mountpoint()"):automount.index("# Never unmount a different disk")]
+          assert '[ -L "$automount_mount_root" ]' in mountpoint_prepare
+          assert '"$automount_mount_root"/*)' in mountpoint_prepare
+          assert '[ -L "$automount_mount_path" ]' in mountpoint_prepare
+          assert '(umask 077; mkdir -p "$automount_mount_path")' in mountpoint_prepare
+          assert 'chmod 700 "$automount_mount_path"' in mountpoint_prepare
+          assert 'if ! automount_prepare_mountpoint /media "$dev_mount"; then' in automount
+          assert 'mkdir -p "$dev_mount"' not in automount
           spindown = Path("trunk/user/scripts/files/sbin/spindown.sh").read_text()
           assert 'automount_lock_file="/tmp/automount_mountpoint.lock"' in automount
           assert 'if [ -L "$automount_lock_file" ] || [ ! -f "$automount_lock_file" ]; then' in automount

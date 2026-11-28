@@ -9,6 +9,56 @@ sed -n '/^mount_from_device()/,/^}/p' "$automount" > "$tmpdir/mount-function.sh"
 [ -s "$tmpdir/mount-function.sh" ]
 . "$tmpdir/mount-function.sh"
 
+sed -n '/^automount_prepare_mountpoint()$/,/^}/p' "$automount" > "$tmpdir/mountpoint-function.sh"
+[ -s "$tmpdir/mountpoint-function.sh" ]
+. "$tmpdir/mountpoint-function.sh"
+
+# An unmounted placeholder stays private even when the caller has umask 0000.
+media_root="$tmpdir/media"
+mkdir "$media_root"
+mount_path="$media_root/usb-label"
+saved_umask=$(umask)
+umask 000
+automount_prepare_mountpoint "$media_root" "$mount_path"
+[ "$(stat -c %a "$mount_path")" = "700" ]
+[ "$(umask)" = "000" ]
+
+# Upgrade a stale world-writable placeholder left by an older release or a
+# failed best-effort rmdir after unmount.
+chmod 777 "$mount_path"
+automount_prepare_mountpoint "$media_root" "$mount_path"
+[ "$(stat -c %a "$mount_path")" = "700" ]
+
+# A mountpoint symlink must never redirect a privileged mount operation.
+symlink_target="$tmpdir/symlink-target"
+mkdir "$symlink_target"
+chmod 755 "$symlink_target"
+ln -s "$symlink_target" "$media_root/link"
+if automount_prepare_mountpoint "$media_root" "$media_root/link"; then
+	echo "automount accepted a symlink mountpoint" >&2
+	exit 1
+fi
+[ "$(stat -c %a "$symlink_target")" = "755" ]
+[ ! -e "$symlink_target/created" ]
+
+# Reject non-directories, nested paths and untrusted media roots.
+: > "$media_root/not-a-directory"
+if automount_prepare_mountpoint "$media_root" "$media_root/not-a-directory"; then
+	echo "automount accepted a non-directory mountpoint" >&2
+	exit 1
+fi
+if automount_prepare_mountpoint "$media_root" "$media_root/nested/child"; then
+	echo "automount accepted a nested mountpoint path" >&2
+	exit 1
+fi
+ln -s "$media_root" "$tmpdir/media-link"
+if automount_prepare_mountpoint "$tmpdir/media-link" "$tmpdir/media-link/redirected"; then
+	echo "automount accepted a symlink media root" >&2
+	exit 1
+fi
+[ ! -e "$media_root/nested" ]
+umask "$saved_umask"
+
 dev_full=/dev/sda1
 mounts="$tmpdir/mounts"
 

@@ -258,6 +258,41 @@ if ! automount_acquire_mountpoint_lock; then
 	exit 1
 fi
 
+# Keep the unmounted placeholder root-only. The mdev caller currently uses
+# umask 0000 and cleanup's rmdir is best-effort; a leftover 0777 directory
+# would let unprivileged users plant content that reappears after unmount.
+# Only manage a single child of the trusted media root, never a symlink.
+automount_prepare_mountpoint()
+{
+	automount_mount_root=$1
+	automount_mount_path=$2
+
+	if [ -z "$automount_mount_root" ] || [ -z "$automount_mount_path" ] ||
+	   [ -L "$automount_mount_root" ] || [ ! -d "$automount_mount_root" ]; then
+		return 1
+	fi
+	case "$automount_mount_path" in
+		"$automount_mount_root"/*) ;;
+		*) return 1 ;;
+	esac
+	automount_mount_name=${automount_mount_path#"$automount_mount_root"/}
+	case "$automount_mount_name" in
+		''|.|..|*/*|*[!A-Za-z0-9_.-]*) return 1 ;;
+	esac
+
+	if [ -L "$automount_mount_path" ] ||
+	   { [ -e "$automount_mount_path" ] && [ ! -d "$automount_mount_path" ]; }; then
+		return 1
+	fi
+	if ! (umask 077; mkdir -p "$automount_mount_path"); then
+		return 1
+	fi
+	if [ -L "$automount_mount_path" ] || [ ! -d "$automount_mount_path" ]; then
+		return 1
+	fi
+	chmod 700 "$automount_mount_path"
+}
+
 # Never unmount a different disk that happens to use the same filesystem label.
 mount_from_device()
 {
@@ -341,8 +376,9 @@ esac
 
 logger -t "automount" "mount  device $dev_full ($ID_FS_TYPE) to $dev_mount @@@@@ $mnt_legacy"
 
-if ! mkdir -p "$dev_mount" ; then
-	logger -t "automount" "Unable to create mountpoint $dev_mount!"
+if ! automount_prepare_mountpoint /media "$dev_mount"; then
+	logger -t "automount" "Refusing unsafe or inaccessible mountpoint $dev_mount"
+	exec 8>&-
 	exit 1
 fi
 
