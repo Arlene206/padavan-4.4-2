@@ -14,62 +14,24 @@ def require(condition: bool, message: str) -> None:
         raise SystemExit(f"WAN DHCP retry-intent contract: FAIL: {message}")
 
 
-def function_body(name: str) -> str:
+def function_region(name: str) -> str:
     match = re.search(
-        r"static\\s+int\\s+" + re.escape(name) + r"\\s*\\([^;]*?\\)\\s*\\{",
+        r"static\s+int\s+" + re.escape(name) + r"\s*\(",
         source,
-        re.S,
     )
     require(match is not None, f"missing function definition {name}")
-    opening = source.find("{", match.start())
-    depth = 0
-    state = "code"
-    index = opening
-    while index < len(source):
-        char = source[index]
-        following = source[index + 1] if index + 1 < len(source) else ""
-        if state == "code":
-            if char == "/" and following == "*":
-                state = "block"
-                index += 1
-            elif char == "/" and following == "/":
-                state = "line"
-                index += 1
-            elif char == '"':
-                state = "string"
-            elif char == "'":
-                state = "char"
-            elif char == "{":
-                depth += 1
-            elif char == "}":
-                depth -= 1
-                if depth == 0:
-                    return source[opening:index + 1]
-        elif state == "block":
-            if char == "*" and following == "/":
-                state = "code"
-                index += 1
-        elif state == "line":
-            if char == "\\n":
-                state = "code"
-        elif state in ("string", "char"):
-            if char == "\\\\":
-                index += 1
-            elif (state == "string" and char == '"') or (
-                state == "char" and char == "'"
-            ):
-                state = "code"
-        index += 1
-    raise SystemExit(f"WAN DHCP retry-intent contract: FAIL: unterminated {name}")
+    end = source.find("\nstatic int\n", match.end())
+    require(end >= 0, f"cannot delimit function {name}")
+    return source[match.start():end]
 
 
 def verify_callback(name: str, interface_name: str, marker_prefix: str) -> None:
-    body = function_body(name)
+    body = function_region(name)
     preflight = re.search(
-        r"publish_status\\s*=\\s*dhcp_wan_bound_retry_markers_prepare\\s*"
-        r"\\((?P<args>[^;]*)\\)\\s*;\\s*"
-        r"if\\s*\\(\\s*publish_status\\s*!=\\s*0\\s*\\)\\s*"
-        r"\\{(?P<failure>.*?)\\n\\s*\\}",
+        r"publish_status\s*=\s*dhcp_wan_bound_retry_markers_prepare\s*"
+        r"\((?P<args>[^;]*)\)\s*;\s*"
+        r"if\s*\(\s*publish_status\s*!=\s*0\s*\)\s*"
+        r"\{(?P<failure>.*?)\n\s*\}",
         body,
         re.S,
     )
@@ -93,10 +55,8 @@ def verify_callback(name: str, interface_name: str, marker_prefix: str) -> None:
         body.find("dhcp_wan_bound_retry_markers_publish(") > preflight_end,
         f"{name} publishes the final lease/route/MTU result after applying the lease",
     )
-    require(
-        interface_name in body,
-        f"{name} keeps its expected callback interface",
-    )
+    require(interface_name in body,
+            f"{name} keeps its expected callback interface")
 
 
 verify_callback("udhcpc_bound", "wan_ifname", "prefix")
