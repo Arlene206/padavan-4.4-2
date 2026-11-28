@@ -69,9 +69,8 @@ assert "firewall_rp_filter_restore_if_current(man_if, i_rp, rp_filter_previous)"
 assert "rp_filter_operation_failed = 1;" in startup
 assert "rp_filter_rollback_failed = firewall_restore_transaction_rollback_failed(" in startup
 assert "firewall_rp_filter_should_restore_snapshot(" in startup
-assert "return EAGAIN;" in restorer
-assert "current_value == previous_value" in restorer
-assert "current_value != expected_value" in restorer
+assert "firewall_rp_filter_restore_decision(" in restorer
+assert "if (status != 1)" in restorer
 assert "firewall_rp_filter_write_status(1, previous_value" in restorer
 
 policy = (ROOT / "trunk/user/rc/src/firewall_rp_filter_policy.h").read_text()
@@ -79,8 +78,10 @@ tests = (ROOT / "trunk/user/rc/src/tests/firewall_rp_filter_policy.c").read_text
 workflow = (ROOT / ".github/workflows/firewall-startup-stability.yml").read_text()
 assert "firewall_rp_filter_parse_value" in policy
 assert "firewall_rp_filter_should_restore_snapshot" in policy
+assert "firewall_rp_filter_restore_decision" in policy
 assert "test_sysctl_snapshot_parser_accepts_only_complete_kernel_values" in tests
 assert "test_snapshot_restore_requires_a_successful_firewall_rollback" in tests
+assert "test_restore_decision_does_not_overwrite_a_newer_writer" in tests
 for trigger in ('"scripts/check_firewall_rp_filter_transaction.py"',):
     assert workflow.split("  pull_request:", 1)[0].count(trigger) == 1
     assert workflow.split("  pull_request:", 1)[1].split("jobs:", 1)[0].count(trigger) == 1

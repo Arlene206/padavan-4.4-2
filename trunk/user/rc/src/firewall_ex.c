@@ -94,10 +94,10 @@ firewall_rp_filter_restore_if_current(const char *ifname,
 	status = firewall_rp_filter_read_current(ifname, &current_value);
 	if (status != 0)
 		return status;
-	if (current_value == previous_value)
-		return 0;
-	if (current_value != expected_value)
-		return EAGAIN;
+	status = firewall_rp_filter_restore_decision(
+		current_value, expected_value, previous_value);
+	if (status != 1)
+		return status;
 	errno = 0;
 	status = set_interface_conf_int("ipv4", (char *)ifname,
 					"rp_filter", previous_value);

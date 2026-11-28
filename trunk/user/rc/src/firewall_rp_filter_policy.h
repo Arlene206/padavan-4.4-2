@@ -63,4 +63,19 @@ firewall_rp_filter_should_restore_snapshot(int snapshot_valid,
 	       !rollback_failed;
 }
 
+/*
+ * 0: already restored, 1: current value is ours and may be restored,
+ * EAGAIN: an unrelated writer changed the value and must not be overwritten.
+ */
+static int
+firewall_rp_filter_restore_decision(int current_value, int expected_value,
+				    int previous_value)
+{
+	if (current_value == previous_value)
+		return 0;
+	if (current_value != expected_value)
+		return EAGAIN;
+	return 1;
+}
+
 #endif /* PADAVAN_FIREWALL_RP_FILTER_POLICY_H */
