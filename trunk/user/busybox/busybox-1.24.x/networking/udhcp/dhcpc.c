@@ -2400,6 +2400,31 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 					} else {
 						unsigned int retry_now = (unsigned int)monotonic_sec();
 						int use_rebinding;
+						int deconfig_status;
+
+						if (udhcpc_active_lease_expired(
+							    retry_now, lease_expiry_deadline,
+							    lease_deadlines_valid)) {
+							lease_deadlines_valid = 0;
+							bb_error_msg("DHCP lease expired while %s script was running; deconfiguring",
+								script_name);
+							deconfig_status = udhcp_run_script(NULL, "deconfig");
+							if (udhcpc_deconfig_retry_required(deconfig_status)) {
+								bb_error_msg("expired DHCP lease deconfig failed; deferring discovery");
+								udhcpc_schedule_deconfig_retry(INIT_SELECTING, 0,
+									tryagain_timeout, &timeout, &packet_num,
+									&already_waited_sec);
+								continue;
+							}
+							state = INIT_SELECTING;
+							change_listen_mode(LISTEN_RAW);
+							client_config.first_secs = 0;
+							requested_ip = 0;
+							timeout = 0;
+							packet_num = 0;
+							already_waited_sec = 0;
+							continue;
+						}
 
 						if (udhcpc_active_lease_retry_plan(
 							    retry_now, lease_t2_deadline,

@@ -293,6 +293,12 @@ assert "Returns sig + 0x180 if child is killed by signal." in libbb
 ack_start = dhcpc.index("if (*message == DHCPACK)")
 nak_start = dhcpc.index("if (*message == DHCPNAK)", ack_start)
 ack = dhcpc[ack_start:nak_start]
+expired_policy = function_body(policy, "udhcpc_active_lease_expired(")
+assert "lease_deadlines_valid" in expired_policy
+assert "udhcpc_deadline_remaining_seconds(now, expiry_deadline) == 0U" in expired_policy
+assert "test_failed_renewal_expiry_forces_deconfiguration" in test
+assert "test_failed_renewal_expiry_forces_deconfiguration() != 0" in test
+
 subnet_validation = function_body(dhcpc, "static int udhcpc_subnet_mask_option_valid")
 assert "udhcp_get_option(packet, DHCP_SUBNET)" in subnet_validation
 assert "option[-OPT_DATA + OPT_LEN] != sizeof(subnet)" in subnet_validation
@@ -343,6 +349,33 @@ cleanup_retry = ack.index(
     "udhcpc_schedule_deconfig_retry(INIT_SELECTING, 0,", cleanup_retry_gate)
 cleanup_continue = ack.index("continue;", cleanup_retry)
 cleanup_state = ack.index("state = INIT_SELECTING;", cleanup_continue)
+failed_script_end = ack.index(
+    "/* The callback can consume the whole lease.", script_call
+)
+failed_script_block = ack[script_call:failed_script_end]
+expiry_gate = failed_script_block.index("udhcpc_active_lease_expired(")
+expiry_deconfig = failed_script_block.index('deconfig_status = udhcp_run_script(NULL, "deconfig");', expiry_gate)
+expiry_retry_gate = failed_script_block.index(
+    "udhcpc_deconfig_retry_required(deconfig_status)", expiry_deconfig
+)
+expiry_retry = failed_script_block.index(
+    "udhcpc_schedule_deconfig_retry(INIT_SELECTING, 0,", expiry_retry_gate
+)
+expiry_retry_continue = failed_script_block.index("continue;", expiry_retry)
+expiry_reset_state = failed_script_block.index("state = INIT_SELECTING;", expiry_retry_continue)
+expiry_reset_continue = failed_script_block.index("continue;", expiry_reset_state)
+active_retry = failed_script_block.index("udhcpc_active_lease_retry_plan(", expiry_reset_continue)
+assert (
+    expiry_gate < expiry_deconfig < expiry_retry_gate < expiry_retry <
+    expiry_retry_continue < expiry_reset_state < expiry_reset_continue <
+    active_retry
+)
+assert "lease_deadlines_valid = 0;" in failed_script_block[expiry_gate:expiry_deconfig]
+assert "change_listen_mode(LISTEN_RAW);" in failed_script_block[expiry_reset_state:expiry_reset_continue]
+assert "client_config.first_secs = 0;" in failed_script_block[expiry_reset_state:expiry_reset_continue]
+assert "requested_ip = 0;" in failed_script_block[expiry_reset_state:expiry_reset_continue]
+assert "timeout = 0;" in failed_script_block[expiry_reset_state:expiry_reset_continue]
+assert "packet_num = 0;" in failed_script_block[expiry_reset_state:expiry_reset_continue]
 final_continue = ack.index("continue;", cleanup_state)
 bound_publish = ack.index("state = BOUND;", final_continue)
 assert (script_call < failure_gate < retry < cleanup_gate < deconfig_call <
@@ -444,7 +477,7 @@ lease_length_check = lease_ack_compact.index(
     "udhcpc_lease_time_option_status_valid(lease_time_status,lease_time_length)"
 )
 lease_bad_retry = lease_ack_compact.index(
-    "udhcpc_script_failure_prepare_retry(state==REQUESTING,tryagain_timeout,0,&timeout,&already_waited_sec,&packet_num)"
+    "udhcpc_script_failure_prepare_retry(1,tryagain_timeout,0,&timeout,&already_waited_sec,&packet_num)"
 )
 lease_default = lease_ack_compact.index("lease_time_status==0")
 lease_decode = lease_ack_compact.index(

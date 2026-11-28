@@ -306,6 +306,19 @@ test_absolute_renewal_retry_stays_inside_deadline(void)
 
 
 static int
+test_failed_renewal_expiry_forces_deconfiguration(void)
+{
+	CHECK(!udhcpc_active_lease_expired(299U, 300U, 1));
+	CHECK(udhcpc_active_lease_expired(300U, 300U, 1));
+	CHECK(udhcpc_active_lease_expired(301U, 300U, 1));
+	CHECK(!udhcpc_active_lease_expired(301U, 300U, 0));
+	CHECK(!udhcpc_active_lease_expired(0xfffffff0U, 0x10U, 1));
+	CHECK(udhcpc_active_lease_expired(0x10U, 0x10U, 1));
+	CHECK(udhcpc_active_lease_expired(0x11U, 0x10U, 1));
+	return 0;
+}
+
+static int
 test_active_lease_retry_uses_original_t2_and_expiry(void)
 {
 	int timeout, use_rebinding;
@@ -1013,6 +1026,7 @@ int main(void)
 	    test_dhcp_t1_t2_defaults_and_server_values() != 0 ||
 	    test_absolute_renewal_retry_stays_inside_deadline() != 0 ||
 	    test_active_lease_retry_uses_original_t2_and_expiry() != 0 ||
+    test_failed_renewal_expiry_forces_deconfiguration() != 0 ||
 	    test_event_script_plan_uses_server_supplied_t1() != 0 ||
     test_successful_event_script_consumes_only_the_elapsed_lease_time() != 0 ||
 	    test_nak_only_deconfigures_an_active_lease() != 0 ||

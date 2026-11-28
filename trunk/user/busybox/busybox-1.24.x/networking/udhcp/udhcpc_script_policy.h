@@ -223,6 +223,19 @@ udhcpc_deadline_retry_delay(unsigned int now, unsigned int deadline)
 }
 
 /*
+ * A failed renewal hook cannot keep an old address configured after lease
+ * expiry. Deadline arithmetic remains safe across the monotonic counter wrap.
+ */
+static inline int
+udhcpc_active_lease_expired(unsigned int now,
+			    unsigned int expiry_deadline,
+			    int lease_deadlines_valid)
+{
+	return lease_deadlines_valid &&
+		udhcpc_deadline_remaining_seconds(now, expiry_deadline) == 0U;
+}
+
+/*
  * Select the retry deadline for an existing lease. The client must switch
  * from unicast renewal to broadcast rebinding at T2 and stop at expiry.
  */
