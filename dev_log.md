@@ -1,3 +1,14 @@
+## 2026-11-29 — Bound RAETH QDMA DMA-idle startup polling
+
+- Base main SHA: `6ffb1ac058fdcf652d8ef606448c4df04418945a`; result: THIS COMMIT. Changed `raether_qdma.c`, added a shared QDMA idle policy/header regression and source contract checker, wired Switch CLI host CI and XY-C1 production-input filtering, and refreshed handoff/log state.
+- Concrete fault: `fe_qdma_wait_dma_idle()` used `while (1)` and continued forever when `RX_DMA_BUSY` or `TX_DMA_BUSY` remained asserted. Unlike its PDMA counterpart, it had no timeout. Both `ei_init_qtx_prx()` and `ei_init_qtx_qrx()` call it during initialization and already propagate a nonzero result before RX allocation.
+- The new policy caps polling at 1000 reads, checks both busy bits, and returns `-ETIMEDOUT` with the last QDMA_GLO_CFG value logged. Added a GNU89 status/timeout-boundary regression and source checker for the finite loop plus both caller error paths. Switch CLI runs the host test under ASan/UBSan; XY-C1 path filters include the production policy header and driver.
+- No local checkout is available, so no local compile is claimed. Exact-SHA Switch CLI and XY-C1 actions for THIS COMMIT determine host/firmware status; no device behavior is claimed.
+- AI handoff run `#46194466775` on parent `6ffb1ac` is SUCCESS. WAN DHCP regression `#46194202250` on `6b2c218` is SUCCESS. Product Build run `#46194049713` on `f5f67d2` remained IN_PROGRESS at last observation; docs-only XY run `#46194202225` on `6b2c218` skipped Build/TRX/artifact and is not L3.
+- PR #1 closed/unmerged preservation inventory is complete: all implementation/test/workflow/checker paths are represented on main; stale PR documentation was not ported. Next candidate after this bounded wait: map QDMA TSO fragment `dma_map_page()` error handling and matching unmap/lifetime.
+
+---
+
 ## 2026-11-29 — Complete handoff execution contract and correct current validation state
 
 - Base main SHA: `a532375c46e0ccb86cc03f7a8553801062d81f01`; this is a documentation checkpoint correction.

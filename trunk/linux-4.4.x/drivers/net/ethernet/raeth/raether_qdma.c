@@ -11,11 +11,13 @@
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
  */
+#include <linux/errno.h>
 #include "raether.h"
 #include "ra_ioctl.h"
 #include "raether_qdma.h"
 #include "raeth_qdma_queue_mapping_policy.h"
 #include "raeth_qdma_register_offset_policy.h"
+#include "raeth_qdma_idle_policy.h"
 
 /* skb->mark to queue mapping table */
 struct QDMA_txdesc *free_head;
@@ -1043,22 +1045,21 @@ int rt2880_qdma_eth_send_tso(struct END_DEVICE *ei_local,
 /* QDMA functions */
 int fe_qdma_wait_dma_idle(void)
 {
-	unsigned int reg_val;
+	unsigned int reg_val = 0;
+	unsigned int loop_cnt;
 
-	while (1) {
+	for (loop_cnt = 0;
+	     !raeth_qdma_idle_poll_limit_reached(loop_cnt);
+	     ++loop_cnt) {
 		reg_val = sys_reg_read(QDMA_GLO_CFG);
-		if ((reg_val & RX_DMA_BUSY)) {
-			pr_err("\n  RX_DMA_BUSY !!! ");
-			continue;
-		}
-		if ((reg_val & TX_DMA_BUSY)) {
-			pr_err("\n  TX_DMA_BUSY !!! ");
-			continue;
-		}
-		return 0;
+		if (raeth_qdma_dma_idle_status_idle(
+			reg_val, RX_DMA_BUSY, TX_DMA_BUSY))
+			return 0;
 	}
 
-	return -1;
+	pr_err("QDMA DMA idle timeout after %u polls (GLO_CFG=0x%08x)\n",
+	       loop_cnt, reg_val);
+	return -ETIMEDOUT;
 }
 
 int fe_qdma_rx_dma_init(struct net_device *dev)
