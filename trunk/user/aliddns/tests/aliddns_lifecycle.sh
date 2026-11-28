@@ -47,6 +47,7 @@ extract_function "aliddns_check () {"
 extract_function "aliddns_lifecycle_locked_action() {"
 extract_function "aliddns_lifecycle_lock_run() {"
 extract_function "aliddns_keeper_pid_matches() {"
+extract_function "aliddns_keeper_collect_matches() {"
 extract_function "aliddns_find_keeper_pids() {"
 extract_function "aliddns_stop_keeper() {"
 extract_function "aliddns_close () {"
@@ -526,6 +527,33 @@ fi
 chmod 600 "$PROC_ROOT/105/cmdline"
 rm -rf "$PROC_ROOT/105"
 echo "AliDDNS keeper discovery refuses incomplete /proc visibility: PASS"
+
+# A readable pathname is not proof that cmdline data can be consumed. A
+# directory passes the shell's -r test but tr fails while reading it; this is
+# UNKNOWN for a still-present PID, not a confirmed process non-match.
+mkdir -p "$PROC_ROOT/106/cmdline"
+ALIDDNS_KEEPER_PIDS=stale-partial-result
+if aliddns_find_keeper_pids; then
+	echo "keeper discovery accepted a cmdline read error as an absent process" >&2
+	exit 1
+fi
+[ -z "$ALIDDNS_KEEPER_PIDS" ] || {
+	echo "failed cmdline read retained a partial keeper PID snapshot" >&2
+	exit 1
+}
+stop_status=0
+if aliddns_stop_keeper; then
+	echo "keeper stop reported success after a cmdline read error" >&2
+	exit 1
+else
+	stop_status=$?
+fi
+[ "$stop_status" -ne 0 ] || {
+	echo "keeper stop hid the cmdline read failure" >&2
+	exit 1
+}
+rm -rf "$PROC_ROOT/106"
+echo "AliDDNS cmdline read errors remain UNKNOWN and block false ABSENT stop results: PASS"
 
 # A new keeper is not accepted until its exact path/final-keep argv is visible.
 ALIDDNS_PROC_ROOT="/proc"

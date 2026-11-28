@@ -101,6 +101,7 @@ lifecycle_locked_action = function_body(source, "aliddns_lifecycle_locked_action
 lifecycle_lock_run = function_body(source, "aliddns_lifecycle_lock_run() {")
 keeper_pid_matches = function_body(source, "aliddns_keeper_pid_matches() {")
 find_keeper_pids = function_body(source, "aliddns_find_keeper_pids() {")
+keeper_collect_matches = function_body(source, "aliddns_keeper_collect_matches() {")
 interval_normalize = function_body(source, "aliddns_interval_normalize() {")
 ttl_default = function_body(source, "aliddns_ttl_default() {")
 enable_initialize = function_body(source, "aliddns_enable_initialize() {")
@@ -341,9 +342,11 @@ require('aliddns_process_args="$(tr ' in keeper_pid_matches and
         'keep' in keeper_pid_matches and
         'case "' + chr(10) + '$aliddns_process_args' + chr(10) + '" in' in keeper_pid_matches and
         'keep' + chr(10) + '") return 0 ;;' in keeper_pid_matches and
-        '"$aliddns_pid" != "$$"' in keeper_pid_matches and
-        'aliddns_proc_root' in keeper_pid_matches,
-        "keeper identity must match the exact script-path and final keep argv, excluding the current shell")
+        '"$aliddns_pid" != "$"' in keeper_pid_matches and
+        'aliddns_proc_root' in keeper_pid_matches and
+        'return 2' in keeper_pid_matches and
+        'if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then' in keeper_pid_matches,
+        "keeper identity must match exact argv and distinguish unreadable live-process metadata from a non-match")
 require('for aliddns_cmdline_file in "$aliddns_proc_root"/[0-9]*/cmdline' in find_keeper_pids and
         'aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"' in find_keeper_pids and
         'ALIDDNS_KEEPER_PIDS' in find_keeper_pids and
@@ -354,6 +357,12 @@ require('[ -d "$aliddns_proc_root/$aliddns_pid" ]' in find_keeper_pids and
         '无法读取 PID' in find_keeper_pids and
         'return 1' in find_keeper_pids,
         "keeper discovery must fail closed when a live process cmdline is unreadable")
+require('aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"' in keeper_collect_matches and
+        'ALIDDNS_KEEPER_MATCHING_PIDS' in keeper_collect_matches and
+        '"$aliddns_match_status" -gt 1' in keeper_collect_matches and
+        'aliddns_keeper_collect_matches "$aliddns_stop_pids" "$aliddns_proc_root"' in stop_keeper and
+        '"$aliddns_match_status" -gt 1' in stop_keeper,
+        "keeper stop revalidation must propagate UNKNOWN metadata reads instead of treating them as process exit")
 require('kill -TERM "$aliddns_pid"' in stop_keeper and
         'kill -KILL "$aliddns_pid"' in stop_keeper and
         'while [ "$aliddns_attempt" -lt 5 ]' in stop_keeper and
@@ -380,6 +389,7 @@ for marker in (
     "AliDDNS interrupted post-KILL wait remains an incomplete stop: PASS",
     "AliDDNS restart refuses to launch when keeper remains alive: PASS",
     "AliDDNS keeper discovery refuses incomplete /proc visibility: PASS",
+ "AliDDNS cmdline read errors remain UNKNOWN and block false ABSENT stop results: PASS",
     "AliDDNS polling interval rejects invalid/zero values and bounds normalization: PASS",
     "AliDDNS enable and interval NVRAM read failures do not overwrite configured values: PASS",
     "AliDDNS invalid enable selector preserves the current service state: PASS",
