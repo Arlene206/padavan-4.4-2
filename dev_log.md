@@ -1,3 +1,10 @@
+## 2026-11-28 — Correct Networkmap workflow pull-request path filters
+
+- Exact-SHA Networkmap run #46200306980 on `00cb9c3239b3ace33c68226cbc5080e442833845` completed all five C compile/run steps successfully, including the new ASan/UBSan symlink/atomic-publication regression. The final Python source contract failed specifically because the new output-policy header and test were present in the push filter but absent from the pull-request filter.
+- Added both paths to the pull-request filter. No production source or assertions were weakened. Exact-SHA Networkmap and AI reruns are pending. The 00cb9 C regression PASS and source-contract FAIL remain attributed only to that SHA.
+
+---
+
 ## 2026-11-28 — Publish networkmap static-IP snapshots without following /tmp symlinks
 
 - `net_clients_reset()` and `net_clients_update()` previously opened predictable root-owned `/tmp/static_ip.inf` and `/tmp/static_ip.num` paths using `fopen("w")`. A pre-created symlink could redirect those privileged writes whenever a final path was absent or replaced.

@@ -13,6 +13,7 @@
 - Networkmap previously opened root-generated `/tmp/static_ip.inf` and `/tmp/static_ip.num` with `fopen("w")`; a malicious final symlink could redirect privileged writes if the path was absent or replaced.
 - New `networkmap_output_file_policy.h` stages through same-directory `mkstemp`, sets mode 0644 for web-reader compatibility, checks flush/close and atomically renames. It never opens the final path; rename replaces a symlink, and failure removes staging while preserving the old target.
 - Reset/update use the safe publisher; count updates only after a successful table publication. Host C regression covers symlink-target preservation, mode, abort preservation, failed rename cleanup and path bounds.
+- Exact-SHA Networkmap run #46200306980 on `00cb9c3239b3ace33c68226cbc5080e442833845`: all five compiled/executed C regression steps passed, including the new symlink test. The Python source contract then failed because the workflow push filter included the new paths but its pull-request filter did not; this follow-up adds both missing PR paths. The same-SHA AI handoff #46200306973 passed. Exact-SHA XY-C1 #46200306991 and NVRAM audit #46200306935 were still in progress at last check.
 - `scripts/check_networkmap_signals.py` validates integration; `networkmap-signal-stability.yml` builds/runs the GNU89 ASan/UBSan regression and filters both new paths.
 - Root `dev_log.md` now has 77 newest-first entries, below the 120-entry rotation threshold. The Networkmap row in `REFACTOR_ROADMAP.md` was refreshed.
 
@@ -32,8 +33,8 @@
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact-SHA Actions for this Networkmap commit; inspect Networkmap, AI handoff, Process and XY-C1 jobs.
-2. Diagnose actual FAILs from logs; PENDING does not block independent work.
+1. Fetch live `main` and exact-SHA Actions for the PR-filter correction; confirm Networkmap source contract and AI handoff PASS on the new SHA.
+2. Inspect XY-C1 #46200306991 and NVRAM audit #46200306935 outcomes for the parent snapshot commit; do not transfer statuses across SHAs.
 3. Continue the next distinct source stability/security issue, then update this handoff with exact SHA and observed outcomes.
 
 ## Mandatory handoff checkpoint

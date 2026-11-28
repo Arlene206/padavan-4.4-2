@@ -36,6 +36,8 @@ on:
       - "trunk/user/networkmap/src/networkmap_arp_policy.h"
       - "trunk/user/networkmap/src/networkmap_packet_string_policy.h"
       - "trunk/user/networkmap/src/tests/networkmap_packet_string_policy.c"
+      - "trunk/user/networkmap/src/networkmap_output_file_policy.h"
+      - "trunk/user/networkmap/src/tests/networkmap_output_file_policy.c"
       - "trunk/user/shared/src/include/ibox.h"
       - "trunk/user/networkmap/src/tests/networkmap_arp_policy.c"
       - "trunk/user/networkmap/src/tests/networkmap_signal_policy.c"
