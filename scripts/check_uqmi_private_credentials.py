@@ -108,6 +108,7 @@ def main() -> None:
     assert "test_directory_close_eintr_cleans_staged_credentials" in modem_test
     qmi_start = body(modem, "qmi_control_network_start(")
     assert qmi_start.count("if (credentials_file.directory[0])") == 2
+    assert qmi_start.index("memset(&credentials_file, 0, sizeof(credentials_file));") < qmi_start.index("modem_qmi_credentials_file_create(pin_code, NULL, NULL,")
 
     assert '"private-credentials-file"' in uqmi_main
     assert '"d:k:C:"' in uqmi_main

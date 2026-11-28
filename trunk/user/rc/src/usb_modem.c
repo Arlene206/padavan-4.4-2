@@ -776,6 +776,7 @@ qmi_control_network_start(const char *device_path)
 	int unlink_status, attempt_status, ambiguous_session, handle_read_status, i;
 	int result = 1;
 
+	memset(&credentials_file, 0, sizeof(credentials_file));
 	fields[0].param_name = "modem_pin";
 	fields[0].destination = pin_code;
 	fields[0].destination_size = sizeof(pin_code);
