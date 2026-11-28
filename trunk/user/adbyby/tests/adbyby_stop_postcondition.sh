@@ -164,6 +164,16 @@ adbyby_stop_mem_helper || fail "exact memory-helper cleanup failed"
 [ "$(event_count 'mem_helper_kill:322')" -eq 0 ] || fail "unrelated script path received SIGKILL"
 [ "$(event_count 'mem_helper_kill:323')" -eq 0 ] || fail "non-shell decoy received SIGKILL"
 echo "Adbyby memory-helper exact argv/executable identity and decoy rejection: PASS"
+# An embedded LF is part of one argv item, not an argv separator. It must
+# not let an unrelated shell argument impersonate the exact admem.sh path.
+adbyby_test_add_mem_process 328 /bin/busybox "$PROG_PATH/admem.sh
+untrusted-argument" 4040
+: > "$events_file"
+adbyby_stop_mem_helper || fail "newline-containing argv decoy blocked helper cleanup"
+[ "$(event_count 'mem_helper_kill:328')" -eq 0 ] || fail "newline-containing argv decoy received SIGKILL"
+[ -d "$ADBYBY_PROC_ROOT/328" ] || fail "newline-containing argv decoy fixture was removed"
+rm -rf "$ADBYBY_PROC_ROOT/328"
+echo "Adbyby memory-helper newline-containing argv cannot spoof exact path: PASS"
 adbyby_test_add_mem_process 327 /bin/busybox "$PROG_PATH/admem.sh" 4030
 rm -f "$ADBYBY_PROC_ROOT/327/exe"
 : > "$events_file"

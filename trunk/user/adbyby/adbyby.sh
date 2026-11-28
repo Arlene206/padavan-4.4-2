@@ -372,6 +372,15 @@ adbyby_mem_process_identity()
 	# cmdline and no exe symlink, and are not candidates for this helper.
 	[ -f "$adbyby_mem_identity_dir/cmdline" ] &&
 		[ -r "$adbyby_mem_identity_dir/cmdline" ] || return 2
+	# NUL is the argv delimiter in procfs. Converting it to LF is lossy if an
+	# argument itself contains LF, so reject ambiguous command lines first.
+	adbyby_mem_newline_count=$(LC_ALL=C wc -l < "$adbyby_mem_identity_dir/cmdline" 2>/dev/null) || return 2
+	adbyby_mem_newline_count=$(printf '%s' "$adbyby_mem_newline_count" | tr -d '[:space:]') || return 2
+	case "$adbyby_mem_newline_count" in
+		0) ;;
+		''|*[!0-9]*) return 2 ;;
+		*) return 1 ;;
+	esac
 	adbyby_mem_arguments=$(tr '\000' '\n' < "$adbyby_mem_identity_dir/cmdline" 2>/dev/null) || return 2
 	if printf '%s\n' "$adbyby_mem_arguments" | grep -Fqx "$PROG_PATH/admem.sh"; then
 		adbyby_mem_relative=0

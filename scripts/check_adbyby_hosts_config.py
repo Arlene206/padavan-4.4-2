@@ -18,6 +18,7 @@ ANTI_AD_TEST = ROOT / "trunk/user/adbyby/tests/anti_ad_download.sh"
 HOST_LIST_TEST = ROOT / "trunk/user/adbyby/tests/host_list_download.sh"
 HOST_DEFAULT = ROOT / "trunk/user/adbyby/adbyby_host.sh"
 ADBYBY_MAKEFILE = ROOT / "trunk/user/adbyby/Makefile"
+BUSYBOX_CONFIG = ROOT / "trunk/configs/boards/busybox.config"
 HOST_UI = ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_adbyby.asp"
 HOST_ACTION = ROOT / "trunk/user/www/n56u_ribbon_fixed/Ad_action.asp"
 HTTPD_VARIABLES = ROOT / "trunk/user/httpd/src/variables.c"
@@ -237,6 +238,10 @@ require("adbyby_del_dns_step_status=$?" in del_dns and
         "Adbyby DNS cleanup preserves first error and attempts all stages: PASS" in lifecycle_test,
         "del_dns failure propagation must be regression-tested at each cleanup stage")
 
+busybox_config = BUSYBOX_CONFIG.read_text()
+require("CONFIG_WC=y" in busybox_config and "CONFIG_TR=y" in busybox_config,
+        "target BusyBox must provide wc and tr for unambiguous /proc cmdline matching")
+
 mem_identity = function_body(source, "adbyby_mem_process_identity")
 mem_snapshot = function_body(source, "adbyby_mem_process_snapshot")
 mem_stop = function_body(source, "adbyby_stop_mem_helper")
@@ -262,6 +267,9 @@ require('if adbyby_stop_mem_helper; then' in close and
         "Adbyby close must aggregate the identity-bound memory-helper cleanup result")
 require('grep -Fqx "$PROG_PATH/admem.sh"' in mem_identity and
         "'admem.sh'" in mem_identity and
+        'wc -l < "$adbyby_mem_identity_dir/cmdline"' in mem_identity and
+        'case "$adbyby_mem_newline_count" in' in mem_identity and
+        mem_identity.index('wc -l < "$adbyby_mem_identity_dir/cmdline"') <
         mem_identity.index('adbyby_mem_arguments=$(tr') <
         mem_identity.index('[ -L "$adbyby_mem_identity_dir/exe" ]') and
         'readlink "$adbyby_mem_identity_dir/exe"' in mem_identity and
@@ -279,6 +287,7 @@ require("adbyby_mem_process_snapshot" in mem_stop and
         "memory-helper stop must revalidate PID/start_time before signalling and verify post-state")
 require("Adbyby memory-helper ignores empty non-candidate cmdline without exe: PASS" in stop_test and
         "Adbyby memory-helper exact argv/executable identity and decoy rejection: PASS" in stop_test and
+        "Adbyby memory-helper newline-containing argv cannot spoof exact path: PASS" in stop_test and
         "Adbyby memory-helper matching argv with missing exe metadata fails closed: PASS" in stop_test and
         "Adbyby memory-helper malformed proc metadata fails closed: PASS" in stop_test and
         "Adbyby memory-helper PID reuse blocks stale signalling: PASS" in stop_test,
