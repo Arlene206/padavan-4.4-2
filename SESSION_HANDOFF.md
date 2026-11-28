@@ -1,49 +1,47 @@
 # Session Handoff
 
-## 2026-11-29 — Pair QDMA TSO page mappings with descriptor lifetime
+## 2026-11-28 — Exclude caller PID from process-pattern procfs fallback
 
-- Repository: Arlene206/padavan-4.4-2; development remains on main.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; it was read only and must remain untouched.
-- LAN DHCP optional-value recovery is complete; WAN DHCP regression #46194202250 passed on 6b2c218.
-- QDMA idle-wait change 9a89a0d has complete exact-SHA validation: Switch CLI #46195097208, AI handoff #46195097224, Process inventory #46195097227, NVRAM audit #46195097332, and XY-C1 #46195097205 all SUCCESS. XY-C1 Build, TRX verification and artifact upload all passed on that same SHA; artifact ID 15283731502. L3 is proven for 9a89a0d only.
-- The TSO DMA-map failure fix is on main at 735783d; follow-up 15aaad4 corrected the descriptor rollback count and fixed the publication-order checker to identify the real QTX_CTX_PTR write. Do not use the original positional count formula.
-- No local checkout exists in this API-only execution; local compile/test is NOT RUN. Physical-router behavior is NOT VERIFIED.
+- Repository: Arlene206/padavan-4.4-2; continue on main only.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807. Do not modify or retarget it.
+- The QDMA TSO page-mapping lifetime fix is on main at parent 3bd07f61726594745185a412b7a9554548088456. It stores the exact DMA address/length per TX descriptor and releases each successful mapping exactly once on rollback, completion or post-reset teardown.
+- Exact push-SHA 3bd07f6 checks completed successfully for Switch CLI #46197352482, AI handoff #46197352497, process inventory #46197352487 and NVRAM transaction audit #46197352485. XY-C1 run #46197352507 is still building at step Build XY-C1; TRX verification and artifact upload have not run. Therefore 3bd07f6 has host L2 validation but no L3 firmware-verification claim yet.
+- Previous proven L3 checkpoint remains 9a89a0dd330593e611fe0a6086195bfd04d608bc, with XY-C1 Build, TRX and artifact upload all PASS on that same SHA (artifact 15283731502). Do not transfer that result to later commits.
+- No local checkout is available in this API-only session; local kernel build is NOT RUN and physical-device L4 testing is NOT VERIFIED.
 
 ## Current repository state
 
-- Current main SHA before this checkpoint: 4cce4e33d2330a4c9a048c3601a756ea6a9e1691; this source slice is based on that SHA. Re-fetch live main before every write.
-- Switch CLI #46196540844 on 15aaad4 failed because its parser counted braces inside comments; run #46196787568 on 66bfd4 failed because the fixture called function_body before its definition. Both were repaired in 4cce4e3; exact-head Switch CLI #46196910083 is IN_PROGRESS. AI handoff #46196787537 on 66bfd4 failed because the handoff heading did not match `## Active task`; corrected heading is on 4cce4e3 and exact-head docs run #46196910192 is IN_PROGRESS.
-- XY-C1 run #46196540846 on 15aaad4 was IN_PROGRESS at Build XY-C1 with TRX/artifact pending at last observation. NVRAM audit #46196540894 on the same SHA completed SUCCESS. Neither applies to 4cce4e3.
-- Rollback-count reasoning: TSO's first staged descriptor is the already allocated/published head; the rollback list starts at the next descriptor. For nonzero linear data, only linear_txd_num - 1 linear descriptors are followed by page descriptors; a zero-length linear head begins page mapping at ordinal zero. The corrected helper covers both cases.
+- This source slice is based on parent main SHA 3bd07f61726594745185a412b7a9554548088456; fetch live main before any subsequent write.
+- In process_lifecycle.sh, pl_process_pattern_state() falls back to a full procfs command-line scan when pgrep reports no match. The fallback validated /proc/PID/stat and cmdline for all visible PIDs but did not exclude its own caller PID, unlike the pgrep-output validation path, which rejects $$.
+- When the caller shell's own command line contains the pattern being searched (for example, an Optware script path), the fallback could falsely report a package client as RUNNING although no independent client exists. This can block lifecycle transitions and package-filesystem teardown.
+- The fix skips $$ after validating its stat record, preserving procfs completeness checks while matching pgrep's self-exclusion semantics. The regression models the current caller's cmdline as /usr/bin/ipkg.sh while pgrep returns confirmed ABSENT.
 
 ## Active task
 
-- Pair every successful QDMA TSO `dma_map_page()` with exactly one `dma_unmap_page()` on descriptor completion or post-reset teardown; keep exact DMA address/length metadata per TX descriptor instead of reconstructing it from packed descriptor fields.
-- Completion housekeeping must take and clear metadata for the descriptor reached through NDP before skb cleanup and before that descriptor can re-enter the free list. Teardown must drain remaining records after frame-engine reset and before freeing the TXD ring or skbs.
-- Use the same per-descriptor metadata for rollback so error unwind, normal completion and teardown share one owner model.
-- Add host regression coverage for take-once/reuse and source-order assertions; make XY-C1 path filters include `raether.h` for the new END_DEVICE field.
-- In parallel, inspect exact-head Switch CLI #46196910083 and AI handoff #46196910192 on 4cce4e3; PENDING does not block independent implementation.
-- Do not repeat prior LAN DHCP, QDMA idle-timeout, USB hotplug, PID1 SIGCHLD, or PR #1 preservation work without new evidence.
+- Validate the caller-PID fallback fix with the exact-SHA process-lifecycle regression and the process inventory/source-contract checks.
+- Inspect the exact-SHA XY-C1 status for parent 3bd07f6 independently: it was still at Build XY-C1; do not claim TRX or artifact success until those steps complete.
+- On CI failure, inspect the first causal log and repair the source/test before selecting another subsystem.
+- After this small lifecycle fix passes, continue the whole-repository P1 stability/security queue without repeating already verified USB hotplug, PID1 SIGCHLD, LAN DHCP, or QDMA idle-wait work.
 
 ## Verification boundary
 
-- L1: failed TSO page-map error now aborts before publishing the staged chain, unmaps earlier successful fragment maps, restores the descriptor free list/count, clears skb markers, and propagates -EIO. A follow-up corrected rollback descriptor ordinals.
-- L2: GNU89 ASan/UBSan QDMA rollback-policy executable passed on 15aaad4 and 66bfd4. Source-checker and AI docs failures on 66bfd4 were repaired on 4cce4e3; exact-head reruns are pending. This source slice adds per-descriptor map metadata tests and rollback/completion/teardown ordering assertions.
-- L3: verified only for parent 9a89a0dd330593e611fe0a6086195bfd04d608bc. No L3 claim for TSO rollback/lifetime commits until Build XY-C1, Verify TRX and artifact upload all PASS on one identical SHA.
-- L4: TSO map-failure recovery, successful fragment unmapping, descriptor reuse and sustained traffic on physical router NOT VERIFIED.
+- L1: procfs fallback now ignores the caller PID after validating the stat record; regression covers a matching caller command line and expects ABSENT.
+- L2: the new regression has not run on this commit yet. The workflow .github/workflows/process-lifecycle-regression.yml already triggers on both changed paths; exact-SHA PASS is required.
+- L3: 3bd07f6 remains pending XY-C1 Build/TRX/artifact. This process-lifecycle commit also requires a same-SHA firmware Build, TRX verification and artifact upload before any L3 claim.
+- L4: router process behavior and real Optware filesystem unmount timing are NOT VERIFIED on hardware.
 
 ## Exact first action for the next GPT
 
-1. Check exact-head Switch CLI and AI handoff Actions for this mapping-lifetime commit; diagnose any failed host regression/source contract. Check XY-C1 Build, TRX and artifact on the exact same SHA before any L3 claim.
-2. If the map-lifetime tests pass, resume broad stability work in the next unaudited subsystem; do not repeat familiar RAETH review without new evidence.
-3. Keep all writes on main; create all blobs and one complete tree, then make one commit and update the main ref with force:false and the expected SHA. Preserve the frozen backup.
+1. Fetch live main and inspect the exact-SHA process-lifecycle-regression run for this caller-PID regression; inspect Process inventory and AI handoff checks as applicable.
+2. Fetch XY-C1 run #46197352507 for parent 3bd07f6, then this commit's own XY-C1 run if triggered. Treat only Build + TRX + artifact on one identical SHA as L3.
+3. Continue with the next unaudited concrete stability/security defect; do not redo the startup protocol or repeat completed audits.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state and compare it with this handoff before ending. Verify source baseline, active task, exact-head Actions, validation boundary, blockers and exact first action. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state and compare it with this handoff. Verify the source baseline, active task, exact-head Actions, validation boundary, blockers and exact first action. If those facts are already accurate, do not make a documentation-only commit.
 
 ## Cross-session execution mandate
 
-The mandatory execution rule is one atomic main commit per logical task: create all blobs, one complete Git tree and one commit, then update main using force:false and the expected parent SHA. Preserve the frozen backup and executable file modes.
+For each logical task, create every changed blob, one complete Git tree and one commit, then update main with force:false and the expected parent SHA. Preserve the frozen backup and executable modes.
 
-Before context exhaustion, finish a safe bounded source slice, publish the atomic commit, inspect Actions for that exact SHA and leave the next GPT an accurate first action. Recover once, then implement. PASS continues; FAIL requires causal diagnosis and repair; PENDING permits independent work without waiting. Never fabricate tests, commits, Actions results, firmware artifacts, target builds or physical-device checks.
+Before context exhaustion, finish a bounded safe source slice, publish its atomic commit, inspect Actions for the exact SHA, and leave the next GPT an accurate first action. PASS continues; FAIL requires causal diagnosis and repair; PENDING permits independent work without waiting. Never fabricate tests, commits, Actions, firmware artifacts, target builds or physical-device checks.

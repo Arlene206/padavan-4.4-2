@@ -295,6 +295,22 @@ expect_pattern_state "$PL_TEST_PATTERN" 0
 rm -rf "$PL_PROC_ROOT/457"
 echo "pgrep false-negative is caught by complete procfs command-line scan: PASS"
 
+# The procfs fallback must exclude the caller just as pgrep does. Model the
+# current shell's command line as a package client: it is not an independent
+# package-manager process and must not keep the lifecycle check stuck RUNNING.
+mkdir -p "$PL_PROC_ROOT/$PL_TEST_CALLER_PID"
+printf '%s\n' "$PL_TEST_CALLER_PID (sh) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 4003" > "$PL_PROC_ROOT/$PL_TEST_CALLER_PID/stat"
+printf '/bin/sh\000/usr/bin/ipkg.sh\000' > "$PL_PROC_ROOT/$PL_TEST_CALLER_PID/cmdline"
+echo absent > "$PL_PATTERN_STATE_FILE"
+expect_pattern_state "$PL_TEST_PATTERN" 1
+rm -rf "$PL_PROC_ROOT/$PL_TEST_CALLER_PID"
+if [ "$PL_TEST_CALLER_PID" = 1 ]; then
+    mkdir -p "$PL_PROC_ROOT/1"
+    : > "$PL_PROC_ROOT/1/cmdline"
+    printf '%s\n' '1 (init) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 100' > "$PL_PROC_ROOT/1/stat"
+fi
+echo "procfs fallback excludes its own caller PID: PASS"
+
 # A package client appearing after the procfs snapshot is caught by fresh pgrep.
 rm -f "$PL_PATTERN_LATE_FILE"
 echo late > "$PL_PATTERN_STATE_FILE"

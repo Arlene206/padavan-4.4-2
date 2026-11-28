@@ -228,6 +228,10 @@ pl_process_pattern_procfs_state()
             Z|X|x) continue ;;
         esac
 
+        # Match pgrep -f semantics: the process performing this fallback
+        # inventory must never be mistaken for the target it is searching.
+        [ "$pl_pattern_scan_pid" = "$$" ] && continue
+
         pl_pattern_scan_cmdline="$pl_pattern_scan_dir/cmdline"
         [ -f "$pl_pattern_scan_cmdline" ] &&
             [ -r "$pl_pattern_scan_cmdline" ] || {

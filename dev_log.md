@@ -1,3 +1,13 @@
+## 2026-11-28 — Exclude the caller PID from procfs process-pattern matches
+
+- Base main SHA: 3bd07f61726594745185a412b7a9554548088456. Updated trunk/user/shared/scripts/process_lifecycle.sh and trunk/user/shared/tests/process_lifecycle.sh, plus SESSION_HANDOFF.md and this log.
+- Review found a mismatch between process discovery paths: pl_process_pattern_state() rejected its own PID in pgrep output, but when pgrep returned ABSENT the procfs fallback scanned every command line, including the calling shell. If that shell's argv happened to contain the searched pattern, the fallback could falsely report a package client as RUNNING and prevent a safe lifecycle transition.
+- The fallback now validates the caller's /proc stat record as before, then excludes PID $$ from command-line matching. Added a fake-procfs regression where the caller cmdline contains /usr/bin/ipkg.sh while pgrep reports ABSENT; the expected state remains confirmed ABSENT.
+- The process-lifecycle workflow already watches both changed source/test paths. Exact-SHA run is pending at commit creation. Parent 3bd07f6 Switch CLI #46197352482, AI handoff #46197352497, Process inventory #46197352487 and NVRAM audit #46197352485 passed; parent XY-C1 #46197352507 was still at Build XY-C1 (TRX/artifact pending).
+- No local checkout: shell regression and firmware build are NOT RUN locally. Physical-device behavior NOT VERIFIED.
+
+---
+
 ## 2026-11-29 — Pair QDMA TSO page mappings with descriptor lifetime
 
 - Base main SHA: 4cce4e33d2330a4c9a048c3601a756ea6a9e1691; result: THIS COMMIT. Changed raether_qdma.c, raether.h, raeth_qdma_tx_map_rollback_policy.h, its C regression/source checker, XY-C1 input filters, SESSION_HANDOFF.md and dev_log.md.
