@@ -30,6 +30,10 @@ test_address_must_contain_data_after_international_prefix(void)
 	assert(uqmi_wms_address_has_payload_after_prefix("12345"));
 	assert(uqmi_wms_address_has_payload_after_prefix("+12345"));
 	assert(uqmi_wms_address_has_payload_after_prefix("INFO"));
+	assert(uqmi_wms_address_has_payload_after_prefix("123+INFO"));
+	assert(!uqmi_wms_address_has_payload_after_prefix("+INFO"));
+	assert(!uqmi_wms_address_has_payload_after_prefix("++123"));
+	assert(!uqmi_wms_address_has_payload_after_prefix("+123ABC"));
 	assert(!uqmi_wms_address_has_payload_after_prefix(NULL));
 	assert(!uqmi_wms_address_has_payload_after_prefix(""));
 	assert(!uqmi_wms_address_has_payload_after_prefix("+"));

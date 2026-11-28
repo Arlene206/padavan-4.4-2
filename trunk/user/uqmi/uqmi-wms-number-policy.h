@@ -27,14 +27,25 @@ uqmi_wms_number_is_decimal(const char *text)
 	return 1;
 }
 
+/*
+ * A leading '+' selects international numeric addressing in the PDU encoder.
+ * It is valid only when followed by digits; otherwise an alpha destination
+ * would accidentally inherit an international TON/NPI before alpha encoding.
+ */
 static inline int
 uqmi_wms_address_has_payload_after_prefix(const char *text)
 {
 	if (!text || !text[0])
 		return 0;
-	if (text[0] == '+')
+	if (text[0] == '+') {
 		++text;
-	return text[0] != '\0';
+		if (!text[0])
+			return 0;
+		for (; *text; ++text)
+			if (*text < '0' || *text > '9')
+				return 0;
+	}
+	return 1;
 }
 
 /*

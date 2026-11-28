@@ -1251,6 +1251,9 @@ jobs:
           assert "test_alphanumeric_addresses_use_gsm_7bit_encoding" in wms_number_test
           assert "uqmi_wms_address_has_payload_after_prefix" in wms_number_policy
           assert "test_address_must_contain_data_after_international_prefix" in wms_number_test
+          assert "would accidentally inherit an international TON/NPI" in wms_number_policy
+          assert 'uqmi_wms_address_has_payload_after_prefix("+INFO")' in wms_number_test
+          assert 'uqmi_wms_address_has_payload_after_prefix("+123ABC")' in wms_number_test
           assert "test_addresses_must_fit_seven_bit_encoder" in wms_number_test
           assert "uqmi_wms_address_is_gsm_7bit_identity" in wms_number_policy
           assert "0x25U && *cursor <= 0x3fU" not in wms_number_policy
