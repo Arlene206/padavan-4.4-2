@@ -30,6 +30,22 @@ def body(source, name):
             elif ch == "\\": escaped = True
             elif ch == quote: quote = None
         else:
+            # Ignore comments before balancing braces/quotes. An apostrophe
+            # or brace in a shell/C comment is not part of the function body.
+            if source.startswith("/*", pos):
+                end = source.find("*/", pos + 2)
+                if end < 0:
+                    raise AssertionError("unterminated block comment in " + name)
+                pos = end + 2
+                continue
+            if source.startswith("//", pos):
+                end = source.find("\\n", pos)
+                pos = len(source) if end < 0 else end
+                continue
+            if ch == "#" and (pos == 0 or source[pos - 1].isspace()):
+                end = source.find("\\n", pos)
+                pos = len(source) if end < 0 else end
+                continue
             if ch in ("'", '"'): quote = ch
             elif ch == "{": depth += 1
             elif ch == "}":

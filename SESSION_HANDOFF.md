@@ -1,36 +1,38 @@
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. Parent for the SmartDNS redirect reconciliation slice: `191875127d08cc8ba99e0e969efeba6e974b56ce`; fetch live refs before any subsequent write.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. Parent for the SmartDNS checker correction: `b13ebe5df8506fee36987e928cc32a0969fb47e3`; fetch live refs before subsequent writes.
 - Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable/read-only.
 - PR #1 remains closed and unmerged.
 - QMI response arena/parser: `7d67423`; generator local declaration: `c6d166e`; WMS odd-digit BCD: `066d7fd`; WMS checker: `ba732e5`; generator executable mode: `36dd227`.
-- NVRAM profile directory durability: `2cf0b5d`; fixture counter correction: `146f5c8`. The exact-head NVRAM profile workflow passed on `146f5c8`.
-- Handoff validator case-sensitive token correction: `1918751`; exact-head AI handoff run #46166506617 PASS.
+- NVRAM profile directory durability: `2cf0b5d`; test fixture counter correction: `146f5c8`; exact NVRAM profile PASS on `146f5c8`.
+- Mandatory handoff token fix: `1918751`; SmartDNS redirect reconciliation: `b13ebe5`.
 
 ## Active task
 
-- SmartDNS DNS ownership during restart had a concrete stale-firewall defect: a saved mode-2 redirect to the old port was not removed when the service restarted in mode 2 with a new port or listener set. Leaving mode 2 also failed to remove the previous mode-2 redirect set. The saved state then described the new port, so a later stop could not match the old rules.
-- Added reconciliation using the prior saved mode/port before stopping the existing daemon or replacing the saved resolver tuple. Mode-2 saved rules are removed on every mode-2 restart; mode-1 rules are removed when transitioning away. Cleanup failure preserves the saved tuple and aborts before daemon stop.
-- Added shell regressions for old port 6053 to new port 5353, both mode transitions, and injected deletion failure. The Python source checker enforces the lifecycle ordering.
+- SmartDNS restart now removes old saved redirect rules before stopping the old daemon or replacing its saved resolver tuple. The DNSMasq workflow on `b13ebe5` ran all shell tests successfully, including mode-2 port replacement (6053→5353), mode-2→mode-1, mode-1→mode-2 and delete-failure retention.
+- The exact DNSMasq workflow then failed only in the Python source-contract scanner: it counted an apostrophe inside a shell comment as a quote and declared the function unterminated. This commit makes the shared body scanner skip C block, C++ line and shell comments before parsing braces/quotes.
+- Exact AI handoff run #46167232634 passed on `b13ebe5`. The parser correction needs fresh exact-head DNSMasq/AI validation.
 
 ## Exact-head Actions checkpoint
 
-- Parent `191875127d08cc8ba99e0e969efeba6e974b56ce`: exact AI handoff run #46166506617 completed / success. No other workflow result for this docs-only parent was needed; source checks remain inherited only from their own exact source SHAs.
-- The SmartDNS source/test/checker commit created from this parent must be checked by exact `head_sha`; expected workflow is DNSMasq lifecycle stability. Do not transfer prior DNSMasq passes from unrelated SHAs.
-- Local shell tests and router-level DNS traffic were NOT run in this GitHub-API-only session.
+- Parent `b13ebe5df8506fee36987e928cc32a0969fb47e3`:
+  - DNSMasq lifecycle stability #46167232557: completed / failure. All shell regressions were PASS; Python source-contract scanner failed at line 231 with `unterminated smartdns_reconcile_previous_redirect`, caused by the apostrophe in a shell comment.
+  - AI handoff documentation #46167232634: completed / success.
+  - Process inventory #46167232572, USB storage hotplug #46167232647 and XY-C1 firmware validation #46167232588 were in progress at last check; do not carry forward their pending status as a result.
+- This correction must be checked by exact `head_sha`; local Python/shell tests were NOT run in this session.
 
 ## Verification boundary
 
-- L1: source inspection proved the old saved mode-2 firewall tuple was not reconciled on restart; changes are now staged in this commit.
-- L2: shell regression cases and source-order checker added; exact-head Actions pending.
+- L1: SmartDNS firewall-mode/port ownership defect fixed in `b13ebe5`; checker parser false-failure corrected here.
+- L2: shell regressions passed on `b13ebe5`; exact-head Python checker/DNSMasq run pending for this correction.
 - L3: no matching-source XY-C1 Build/TRX/artifact PASS is claimed.
 - L4: physical router DNS ownership and real client traffic NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact-head DNSMasq lifecycle workflow for this SmartDNS redirect reconciliation; confirm the firewall regression and Python source checker pass. Diagnose any failure and make an atomic follow-up.
-2. On PASS, continue the next independent P1/P2 userland stability/security defect. Do not repeat completed QMI/WMS parser work or the NVRAM profile-directory fsync fix.
-3. When checking redirect behavior, verify runtime IPv4/IPv6/TCP/UDP DNS traffic on hardware before making any L4 claim; host CI only proves the scripted contract.
+1. Fetch live main and inspect exact-head DNSMasq lifecycle and AI handoff runs for this comment-aware checker correction. If either fails, fetch logs and repair the cause with an atomic follow-up.
+2. Check the parent `b13ebe5` Process inventory, USB storage and XY-C1 run outcomes only as background; verify the correction SHA's own runs before recording any result.
+3. On PASS, continue the next independent P1/P2 userland stability/security defect. Do not repeat completed QMI/WMS parser work or NVRAM profile directory-fsync work.
 
 ## Mandatory handoff checkpoint
 

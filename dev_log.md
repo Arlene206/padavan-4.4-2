@@ -1,3 +1,13 @@
+## 2026-11-28 — Make SmartDNS source-contract parser comment-aware
+
+- DNSMasq lifecycle run #46167232557 on `b13ebe5` executed every SmartDNS shell regression successfully, including the four new redirect-reconciliation cases, then failed in `check_smartdns_dnsmasq_config.py` because its generic function-body scanner treated the apostrophe in a shell comment ("Change_iptable's") as an opening quote and reported an unterminated function.
+- This was a checker parsing defect, not a SmartDNS runtime/test failure. The scanner now skips C block comments, C++ line comments and shell/preprocessor-style comments before balancing quotes/braces.
+- Exact AI handoff run #46167232634 PASS on `b13ebe5`. USB storage, Process inventory and XY-C1 runs were still pending at the last status check. This checker correction requires exact-head DNSMasq and AI reruns.
+- Local checker execution NOT RUN in this GitHub-API-only session.
+- Parent main SHA: `b13ebe5df8506fee36987e928cc32a0969fb47e3`; result: THIS COMMIT.
+
+---
+
 ## 2026-11-28 — Reconcile saved SmartDNS redirects before restart
 
 - A SmartDNS restart persisted the new redirect mode/port but only added mode-2 firewall rules when the previous mode was not 2. A mode-2 port change (or TCP/IPv6 listener change) therefore left the old rule set active; a mode-2 to non-redirect transition also failed to remove it. The next stop used the newly saved port and could not remove rules targeting the old port.
