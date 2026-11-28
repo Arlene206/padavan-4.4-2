@@ -1,3 +1,13 @@
+## 2026-11-28 — Restore executable mode on QMI code generator
+
+- Exact XY-C1 firmware runs #46164684483 (`7d67423`) and #46164829528 (`c6d166e`) both compiled uqmi core sources and then failed at `data/gen-code.pl: Permission denied`. This was not a C compile error: the complete-tree update had recreated the edited Perl generator as mode `100644`, while the Makefile invokes it directly as an executable.
+- Restored `trunk/user/uqmi/data/gen-code.pl` to mode `100755` without changing its blob content. This preserves its interpreter shebang and the build's direct invocation contract.
+- Exact-head USB and AI checks on `ba732e5` both passed (#46165254614 and #46165254612). The XY-C1 workflow did not trigger on that docs/workflow-only follow-up. This mode-restoration commit must receive fresh XY-C1 Build/TRX/artifact validation.
+- Local full firmware build NOT RUN in this API-only session. The prior XY failure is diagnosed from the job log; no firmware artifact is claimed.
+- Parent main SHA: `ba732e53204f690d799e971e32419ce70a8a3579`; result: THIS COMMIT.
+
+---
+
 ## 2026-11-28 — Correct WMS source-contract function boundary
 
 - Exact USB run #46165058741 reached and passed every QMI/WMS regression, including the new odd/even semi-octet test and all WMS byte-layout source assertions through production call-site validation.

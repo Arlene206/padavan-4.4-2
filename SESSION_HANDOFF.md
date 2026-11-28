@@ -1,48 +1,55 @@
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. Parent for WMS source-contract fix: `066d7fd5839f00c327f9b456baf4faadf74428e6`; fetch live refs before future writes.
-- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable/read-only.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. Parent for the generator executable-mode repair: `ba732e53204f690d799e971e32419ce70a8a3579`; fetch live refs before every subsequent write.
+- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable/read-only, never modify it.
 - PR #1 remains closed and unmerged; CA trust-store/AliDDNS work is represented on main.
-- QMI response arena and generator-local correction are at `7d67423` and `c6d166e`. WMS odd-digit BCD output length and test vectors are at `066d7fd`.
+- QMI generated-response arena hardening is at `7d67423`; generator duplicate-local correction at `c6d166e`; odd-digit WMS BCD byte-count correction at `066d7fd`; WMS source-contract delimiter fix at `ba732e5`.
+- Current generator blob `abc68371bc3e7569d9629d4a131d1c7f557531e9` must remain mode `100755`: the XY-C1 Makefile invokes `data/gen-code.pl` directly, not through `perl`.
 
 ## Active task
 
-- WMS numeric PDU BCD fix: the old encoder returned floor(digits/2) although it wrote ceil(digits/2) octets. The production helper now validates decimal input, emits the odd final byte with 0xf filler and returns the actual byte count; the PDU call sites check that count before advancing.
-- WMS byte/count tests for 1–5 digits and invalid/no-partial-write cases were added. The exact test compiled and passed locally under GNU89, Werror, ASan and UBSan.
-- Exact USB run #46165058741 failed only in the workflow's final source-contract script: all C tests and WMS source assertions passed; line 192 used an assumed subsequent `#define cmd_wms_` delimiter that does not exist because the message-prepare function is at end-of-file. This commit removes that invalid delimiter assumption.
+- Exact XY-C1 builds for `7d67423` and `c6d166e` both reached uqmi compilation and failed when the shell directly invoked `data/gen-code.pl` with exit 126 / `Permission denied`.
+- Root cause: the Git tree used mode `100644` for the edited executable generator, losing the original executable bit. This commit restores the same generator blob to Git mode `100755`; there is no source-content change in the script.
+- The QMI arena and WMS BCD source work is otherwise covered by successful exact-head USB regression checks. The latest WMS-only follow-up `ba732e5` has USB and AI Actions PASS.
 
 ## Exact-head Actions checkpoint
 
-- Commit `066d7fd5839f00c327f9b456baf4faadf74428e6`:
-  - USB modem stability #46165058741: completed / failure at the source-checker substring slice after all preceding regressions passed, including the new WMS BCD test.
-  - AI handoff docs #46165058765: in_progress at last check.
-  - Process inventory #46165058778: in_progress at last check.
-  - No exact-head XY-C1 workflow run was returned for this WMS-only commit.
-- QMI predecessor `7d67423`: USB #46164684456 passed; AI #46164684472 passed; Process #46164684431 passed; NVRAM #46164684448 passed; XY-C1 #46164684483 was in_progress at last check.
-- Generator follow-up `c6d166e`: USB #46164829541, AI #46164829510, Process #46164829610 passed; XY-C1 #46164829528 was in_progress at last check.
-- This checker-only follow-up needs a fresh exact-head USB/AI run. Inspect any XY build result from the predecessor and do not transfer it as exact-head evidence.
+- `7d67423199644d5dee4bdbb82e8202ac48d8329a`:
+  - USB modem regression #46164684456: completed / success, including the arena ASan/UBSan test and response-parser source checker.
+  - AI handoff #46164684472: completed / success.
+  - Process inventory #46164684431: completed / success.
+  - NVRAM transaction audit #46164684448: completed / success.
+  - XY-C1 #46164684483: completed / failure; job log ends at `/bin/sh: 1: data/gen-code.pl: Permission denied`.
+- `c6d166ea6e0d4ba1a1062fe77ae077c65938d196`:
+  - USB #46164829541, AI #46164829510, Process #46164829610: completed / success.
+  - XY-C1 #46164829528: completed / failure, same executable-mode error.
+- `ba732e53204f690d799e971e32419ce70a8a3579`:
+  - USB #46165254614: completed / success.
+  - AI handoff #46165254612: completed / success.
+  - No XY-C1 run was returned for this workflow/docs-only follow-up.
+- This executable-mode repair needs exact-head XY-C1 Build, TRX validation and artifact upload; no L3 result is claimed yet.
 
 ## Verification boundary
 
-- L1: byte-count defect traced to odd-number semi-octet encoder returning only complete-pair count; current source and expected bytes reviewed.
-- L2: exact WMS number-policy regression passed locally in the GNU89/Werror/ASan/UBSan test; the preceding GitHub USB run reached the final source checker, which failed on its delimiter assumption. Corrected checker must pass exact-head.
-- L3: no XY-C1 Build/TRX/artifact claim for this WMS-only slice.
-- L4: physical SMS send/receive and router/modem behavior NOT VERIFIED.
+- L1: both failed XY job logs show successful uqmi C compilation through `qmi-message.c`, then direct invocation of `data/gen-code.pl` fails with exit 126. Current tree metadata confirmed mode `100644`; corrected tree sets `100755`.
+- L2: exact-head USB WMS and QMI regression suites passed on `ba732e5`. This mode-only fix is checked by the forthcoming firmware build; no local firmware build was run.
+- L3: no exact-head XY-C1 build/TRX/artifact PASS yet.
+- L4: physical router/modem behavior NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head USB workflow, AI handoff validator and any applicable XY-C1 Build/TRX/artifact run for this checker follow-up; verify all WMS byte-layout assertions pass and the final source checker no longer raises ValueError.
-2. If it passes, select the next open P1 stability/security issue outside the now-completed QMI frame/arena, WMS index and odd-digit BCD tasks.
-3. Continue independent fixes while pending checks run; don't wait idly.
+1. Fetch live main and inspect exact-head XY-C1 run for this mode-restoration commit. Confirm Build XY-C1, TRX validation and artifact upload pass; inspect logs if they fail. Also confirm USB/AI checks for the new SHA.
+2. Once XY-C1 passes, move on to the next open P1 issue outside the completed uqmi parser/WMS address slices. Do not repeat the QMI frame/arena, WMS index or odd-digit BCD work.
+3. Preserve executable modes when constructing future Git trees: do not blindly use `100644` for every path; inspect each path's current mode and preserve `100755` for executable scripts.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before ending, inspect live refs, exact-head Actions, verification boundaries and the first next action; do not create a no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Before ending, inspect live refs, exact-head Actions, validation limits and the first next action. If all remain accurate, leave the handoff untouched and do not create a no-op commit.
 
 ## Cross-session execution mandate
 
 Before context exhaustion, finish the current bounded source slice, commit atomically, inspect Actions for the exact SHA, and leave the next GPT an accurate first action.
 
-- one atomic main commit per logical task; create all blobs, one complete Git tree, one commit, then update main with `force:false` and the expected parent SHA.
-- PASS continues; FAIL requires causal diagnosis and repair; PENDING permits independent work without waiting.
-- Never claim tests, firmware artifacts or physical modem/router checks that were not actually run.
+- one atomic main commit per logical task; create every blob, one complete Git tree, one commit, then update main with `force:false` and the expected parent SHA.
+- PASS continues to the next issue; FAIL requires causal diagnosis and repair; PENDING permits independent work without waiting.
+- Never claim tests, firmware artifacts or physical router/modem checks that were not actually run.
