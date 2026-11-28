@@ -1,3 +1,12 @@
+## 2026-11-28 — Repair metadata-reader checker and mandatory handoff heading
+
+- USB modem identity #46203448122 reached the final source-contract check and failed because the assertion searched for `port_id_out[0]` in the reader instead of the parser. The reader clears `port_id[0]`; the parser clears `port_id_out[0]`. Updated the checker to verify both at their actual function scopes.
+- HTTPD security #46203448130 passed on parent `afedb747d747a4af9fbc5a3b8fdf9a2a3a9a6a42`.
+- AI handoff #46203448112 failed because a prior rewrite replaced the protocol's required literal `## Current repository state` with `## Current implementation`. Restored the required heading while preserving content.
+- Parent XY-C1 #46203448285, NVRAM #46203448152 and Process inventory #46203448173 were still in progress; follow-up exact-SHA results pending.
+
+---
+
 ## 2026-11-28 — Fix GNU89 unused-function failures in complete modem identity reader
 
 - Exact-SHA USB modem run #46203358202 and HTTPD security run #46203358165 both failed while compiling `modem_node_file.h` under `-Werror`: the old internal `modem_node_file_parse_devnum()` adapter became unused after the hardened `modem_node_file_read_identity()` took over parsing.

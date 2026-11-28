@@ -465,7 +465,10 @@ jobs:
           assert "have_pref || !have_devnum || !have_port_id" in (
               body(metadata, "modem_node_file_parse_identity(")
           )
-          assert "port_id_out[0] = '\\0';" in metadata_reader
+          assert "port_id[0] = '\\0';" in metadata_reader
+          assert "port_id_out[0] = '\\0';" in body(
+              metadata, "modem_node_file_parse_identity("
+          )
           assert "port_length >= port_id_size" in body(
               metadata, "modem_node_file_parse_identity("
           )
