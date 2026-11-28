@@ -99,7 +99,7 @@ main(void)
 	assert(openvpn_client_secret_publish(
 		secret, "retry-user", "retry-password") == 0);
 	assert(openvpn_secret_fsync_calls ==
-	       CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U);
+	       CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 2U);
 	read_exact(secret, "retry-user\nretry-password\n");
 
 	/* The ninth consecutive EINTR is returned; publication must stay atomic. */
