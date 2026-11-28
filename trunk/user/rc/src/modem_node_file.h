@@ -221,15 +221,6 @@ modem_node_file_parse_identity(char *contents, size_t length, int *devnum,
 	return 0;
 }
 
-static int
-modem_node_file_parse_devnum(char *contents, size_t length, int *devnum)
-{
-	char port_id[64];
-
-	return modem_node_file_parse_identity(contents, length, devnum,
-					      port_id, sizeof(port_id));
-}
-
 /* Pin the root-managed metadata directory and return both identity components. */
 static int
 modem_node_file_read_identity(const char *directory, const char *name,

@@ -1,3 +1,11 @@
+## 2026-11-28 — Fix GNU89 unused-function failures in complete modem identity reader
+
+- Exact-SHA USB modem run #46203358202 and HTTPD security run #46203358165 both failed while compiling `modem_node_file.h` under `-Werror`: the old internal `modem_node_file_parse_devnum()` adapter became unused after the hardened `modem_node_file_read_identity()` took over parsing.
+- Removed the unused adapter and its stale embedded source-checker assertion. Kept the legacy externally used `modem_node_file_read_devnum()` API, which delegates to the shared identity reader. The checker still inspects the actual parser and reader.
+- Parent AI handoff #46203358119 PASS; XY-C1 #46203358214 and Process inventory #46203358186 were still in progress. Follow-up exact-SHA validations pending.
+
+---
+
 ## 2026-11-28 — Expose complete USB modem identity from protected metadata
 
 - Added `modem_node_file_read_identity()` to return validated USB `portid` and `devnum` together from the existing root-managed metadata record. It keeps the hardened pinned-parent, O_NOFOLLOW, O_NONBLOCK, owner/mode/link-count and bounded-read checks.

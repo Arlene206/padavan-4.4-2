@@ -462,9 +462,6 @@ jobs:
           assert "modem_node_file_read_identity(directory, name, devnum," in (
               body(metadata, "modem_node_file_read_devnum(")
           )
-          assert "modem_node_file_parse_identity(" in (
-              body(metadata, "modem_node_file_parse_devnum(")
-          )
           assert "have_pref || !have_devnum || !have_port_id" in (
               body(metadata, "modem_node_file_parse_identity(")
           )
