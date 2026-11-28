@@ -1,39 +1,38 @@
 # Session Handoff
 
-## 2026-11-28 — Fail closed on invalid Networkmap LAN initialization
+## 2026-11-28 — Reject non-unicast Networkmap router MAC
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Parent source SHA: `ef1dbda593f386e386503b751485b52049e689ed`. The QMI WDM guard commit `ef1dbda593f386e386503b751485b52049e689ed` passed USB modem identity #46202474644, Process lifecycle #46202474662, Process inventory #46202474597, NVRAM audit #46202474602, HTTPD security #46202474619, USB storage hotplug #46202474645 and AI handoff #46202474687.
-- XY-C1 run #46202474660 for `ef1dbda593f386e386503b751485b52049e689ed` was still compiling XY-C1 at last poll; TRX/artifact steps had not started. Do not claim L3 for that SHA yet. The older run #46201627592 on `74fa07c1c98a633660a453e15d4a6b40ee233606` is now fully SUCCESS: Build XY-C1, TRX verification and artifact upload all passed; artifact #15285754424, 12,853,892 bytes. This L3 applies only to that older SHA.
-- Networkmap defect: `nmap_init()` jumped to a label that only configured `SO_RCVTIMEO` after `ether_atoe()` / `inet_aton()` failed; a successful timeout setup masked missing/invalid LAN MAC, address or netmask. The initial main() check therefore succeeded with zero or stale identity. The bounded fix validates all required inputs and returns EINVAL before continuing. Refresh now checks initialization before resetting the published client table and performs the large-subnet ARP cache fetch only after a successful reset.
-- A GNU89 policy regression and exact source-order contracts cover invalid MAC/IP/netmask states and the refresh-before-reset gate. Exact-SHA Networkmap Actions are pending for the new commit. No physical router/L4 claim is made.
+- Repository: `Arlene206/padavan-4.4-2`; develop on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Parent SHA: `6ecd48605f0141f9100086b7179136c1eb456c81`. The Networkmap invalid-LAN-init fix `6ecd48605f0141f9100086b7179136c1eb456c81` passed Networkmap signal workflow #46202731092 (all 7 policy/source-contract steps), AI handoff #46202731104 and Process inventory #46202731099.
+- Follow-up hardening: a syntactically valid but zero/multicast LAN MAC must not be accepted as the router's own identity for ARP scanning. `nmap_init()` now applies the existing `networkmap_arp_sender_mac_is_valid()` predicate after parsing. Existing GNU89 ARP-policy tests already cover zero, multicast and broadcast MACs; the source contract now requires the guard to be used by initialization.
+- NVRAM audit #46202731135 and XY-C1 #46202731080 were still in progress at last poll; XY-C1 #46202474660 also remained in Build on parent `ef1dbda...`. No current-source L3 is claimed.
 
 ## Current repository state
 
-- OpenVPN certificate generation defaults to RSA-2048 and DH-2048, requires SHA-256, rejects reused RSA keys whose strength cannot be verified or is below 2048 bits, and atomically upgrades weak legacy DH material. OpenVPN private-key permissions #46202106161 and VPN server lifecycle #46202106110 passed on `931cc3032b8637f0fa33077f47f13acc8f81234e`.
-- QMI WDS stop uses the persisted WDS CID. WDM hotplug now checks the hardened PDH marker and only clears the CID if the PDH read returns ENOENT; active, pending/malformed and unreadable state preserves the exact stop authority. USB modem workflow #46202474644 passed on `ef1dbda593f386e386503b751485b52049e689ed`.
-- The QMI owner markers remain global rather than explicitly bound to USB port/devnum. Stale-PDH reconciliation after replacement by another modem remains an open task.
-- Process inventory/lifecycle, NVRAM, HTTPD security, USB storage hotplug and AI documentation checks passed on `ef1dbda593f386e386503b751485b52049e689ed`. XY-C1 Build/TRX/artifact for `ef1dbda593f386e386503b751485b52049e689ed` remained in progress at last poll.
+- QMI WDM hotplug guard passed exact USB modem workflow #46202474644 on `ef1dbda593f386e386503b751485b52049e689ed`; it preserves the persisted WDS CID whenever the PDH state is present or unreadable.
+- Networkmap LAN config fail-closed fix passed exact source workflow #46202731092 on `6ecd48605f0141f9100086b7179136c1eb456c81`; AI docs and Process inventory also passed. New local-MAC hardening is pending exact-SHA Actions.
+- XY-C1 build/TRX/artifact pass #46201627592 is confirmed for SHA `74fa07c1c98a633660a453e15d4a6b40ee233606` only (artifact #15285754424, 12,853,892 bytes). Do not transfer L3 to later SHAs.
+- QMI global PDH/CID owner identity remains an open follow-up; no physical multi-modem or live QMI session testing is claimed.
 
 ## Active task
 
-- First inspect the exact-SHA Networkmap signal workflow for this commit. If it fails, use the failed step log and repair the actual cause; do not weaken the config parse gate or existing peer/snapshot protections.
-- Check XY-C1 #46202474660 on `ef1dbda593f386e386503b751485b52049e689ed`; if it reaches Build + TRX + artifact PASS, record L3 for that SHA only. Current Networkmap source changes need their own subsequent firmware run before any L3 claim.
-- After Networkmap passes, resume the QMI physical-owner identity follow-up (`portid` + `devnum`) so an old PDH/CID pair can be reconciled safely after device replacement.
+- Verify the new exact-SHA Networkmap workflow after the local-MAC guard. Repair any failure from the exact job log.
+- Poll the in-flight XY-C1 and NVRAM workflows on `6ecd48605f0141f9100086b7179136c1eb456c81`. Record L3 only if Build, TRX and artifact all pass on that SHA; this new source change needs a separate firmware run.
+- Next independent source task: bind QMI WDS recovery markers to physical `portid/devnum` so a removed/replaced modem can be reconciled without losing a live session's CID. Design this fail-closed before modifying marker lifecycle.
 
 ## Verification boundary
 
-- Networkmap change: GNU89 ARP policy tests and checker assertions committed; exact-SHA GitHub result pending. Host compile/runtime details must come from the exact action.
-- QMI source/host workflow: PASS on `ef1dbda593f386e386503b751485b52049e689ed`; physical multi-modem/hub and live QMI session remain untested.
-- Exact-SHA XY-C1 L3: `74fa07c1c98a633660a453e15d4a6b40ee233606` only; run #46201627592 Build, TRX and artifact PASS. Current source descendants are not covered by this result.
-- L4: no physical router, MIPS/uClibc runtime, LAN spoofing, live WAN or hardware modem/storage behavior is claimed.
+- `6ecd48605f0141f9100086b7179136c1eb456c81`: Networkmap host policy/source contracts PASS; AI handoff PASS; Process inventory PASS. NVRAM and XY-C1 pending at last poll.
+- `ef1dbda593f386e386503b751485b52049e689ed`: QMI, Process lifecycle, Process inventory, AI docs, HTTPD and USB storage workflows PASS; XY-C1 still in Build at last poll.
+- `74fa07c1c98a633660a453e15d4a6a51b7f4f001f`: same-SHA XY-C1 Build/TRX/artifact PASS; artifact #15285754424.
+- No physical L4 claim, no MIPS/uClibc execution or hardware QMI validation.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, then inspect the exact-head Networkmap workflow run triggered by the latest commit; review every failed step log if present.
-2. Poll XY-C1 run #46202474660 for parent SHA `ef1dbda593f386e386503b751485b52049e689ed`; require Build, TRX verification and artifact upload all PASS before recording its L3.
-3. Continue with QMI owner identity persistence (`portid` and `devnum`) only after Networkmap exact-SHA checks pass; preserve the global CID and PDH on all uncertain states.
-4. Keep the frozen backup branch unchanged and use one complete tree/commit with expected-SHA non-force updates.
+1. Fetch live `main` and exact-SHA Networkmap run triggered by the local-MAC check; inspect all steps/logs if not PASS.
+2. Recheck XY-C1 #46202731080 and NVRAM #46202731135 on `6ecd48605f0141f9100086b7179136c1eb456c81`; do not transfer those results to the newest commit.
+3. After Networkmap passes, continue QMI physical-owner identity binding with atomic owner metadata and regression tests, preserving CID/PDH on all uncertain states.
+4. Keep the backup branch unchanged and publish every logical task as one complete tree/commit with expected-SHA non-force main update.
 
 ## Mandatory handoff checkpoint
 

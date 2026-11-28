@@ -1,3 +1,11 @@
+## 2026-11-28 — Reject non-unicast router MAC in Networkmap
+
+- Networkmap LAN-init source/contract run #46202731092 passed on parent SHA `6ecd48605f0141f9100086b7179136c1eb456c81`; AI handoff #46202731104 and Process inventory #46202731099 also passed.
+- Hardened `nmap_init()` to require the parsed local LAN MAC to pass the existing nonzero/unicast validator; a zero, multicast or broadcast NVRAM MAC can no longer become the source/destination identity for the ARP scanner. The GNU89 policy test already covers these invalid MAC classes, and the checker now asserts the initialization call site uses the predicate.
+- Exact-SHA checks for this follow-up are pending. NVRAM #46202731135 and XY-C1 #46202731080 remained in progress on the parent; the older `74fa07c1...` firmware L3 result applies only to that SHA.
+
+---
+
 ## 2026-11-28 — Fail closed on invalid Networkmap LAN initialization
 
 - `nmap_init()` previously fell through after invalid/missing `lan_hwaddr`, `lan_ipaddr_t` or `lan_netmask_t`; the only return value was SO_RCVTIMEO setup, so a valid setsockopt masked the configuration failure and allowed the daemon to proceed with zero/stale LAN identity.

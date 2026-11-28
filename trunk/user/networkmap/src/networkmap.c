@@ -551,6 +551,9 @@ nmap_init(void)
 	scan_block = 1;
 	hardware_address_valid =
 		ether_atoe(nvram_safe_get("lan_hwaddr"), my_hwaddr) ? 1 : 0;
+	if (hardware_address_valid)
+		hardware_address_valid =
+			networkmap_arp_sender_mac_is_valid(my_hwaddr);
 	ipv4_address_valid = hardware_address_valid &&
 		inet_aton(nvram_safe_get("lan_ipaddr_t"), &my_ipaddr) ? 1 : 0;
 	netmask_valid = ipv4_address_valid &&

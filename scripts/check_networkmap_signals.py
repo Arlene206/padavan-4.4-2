@@ -239,6 +239,7 @@ init = function_body(source, "nmap_init(void)")
 assert "static int\nnmap_init(void)" in source
 assert "struct timeval arp_timeout = {2, 0};" in init
 assert "networkmap_arp_init_config_status(" in init
+assert "networkmap_arp_sender_mac_is_valid(my_hwaddr)" in init
 assert "if (init_status != 0)" in init
 assert "errno = init_status;" in init and "return -1;" in init
 assert "arp_proc_fetch();" not in init
