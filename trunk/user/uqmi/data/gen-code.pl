@@ -220,7 +220,6 @@ EOF
 		if (!tlv)
 			goto error_len;
 		cur_tlv_len = le16_to_cpu(tlv->len);
-		unsigned int ofs = 0;
 
 		switch(tlv->type) {
 EOF

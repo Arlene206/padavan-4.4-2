@@ -47,6 +47,9 @@ require("__qmi_copy_string(get_next($iterator), $iterator)" in parse_generator,
 require("while (tlv_len) {" in parse_generator and
         "if (!tlv)\n\t\t\tgoto error_len;" in parse_generator,
         "generated parsers must reject incomplete trailing TLV headers")
+require(parse_generator.count("unsigned int ofs = 0;") == 1 and
+        "unsigned int cur_tlv_len;\n\t\tunsigned int ofs = 0;" in parse_generator,
+        "generated TLV iterator must declare its offsets exactly once before parsing")
 require("error_alloc:" in parse_generator and "if (tlv)" in parse_generator and
         "Invalid or incomplete TLV header in message" in parse_generator,
         "generated parser error handling must cover allocation and truncated headers")

@@ -1,3 +1,12 @@
+## 2026-11-28 — Correct generated TLV iterator declaration
+
+- While reviewing the just-created `7d67423` generator diff before relying on its asynchronous build, found that the replacement inserted `unsigned int ofs = 0` before the TLV read but left the old declaration after it. The generated response parser would redeclare the same local in one scope and fail compilation.
+- Removed the stale second declaration and extended the source checker to require exactly one offset declaration, placed before TLV parsing. No runtime behavior changed; this is a generator compile-correctness follow-up.
+- The isolated GNU89/ASan/UBSan arena arithmetic regression executed locally and passed. Full workflow checks for `7d67423` were still in progress at last inspection; exact-head validation is required for this follow-up.
+- Parent main SHA: `7d67423199644d5dee4bdbb82e8202ac48d8329a`; result: THIS COMMIT.
+
+---
+
 ## 2026-11-28 — Bound QMI generated response parsing and arena allocation
 
 - Generated response parsing copied peer-sized strings into a fixed 2048-byte arena through an unchecked `__qmi_copy_string()`; variable arrays multiplied peer-controlled element counts without checking remaining capacity. A malformed modem response could overrun the arena or abort uqmi.
