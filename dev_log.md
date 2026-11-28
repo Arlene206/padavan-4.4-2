@@ -1,3 +1,12 @@
+## 2026-11-28 — Reject QMI responses with inconsistent frame and TLV lengths
+
+- `qmi_notify_read()` trusted the QMUX outer length for stream framing but passed the service-specific `tlv_len` directly to the status and generated TLV parsers without proving it fit inside that frame. A malformed modem response could therefore make TLV iteration read beyond the received packet.
+- Validate the fixed QMUX header before field access, require the correct marker, select the CTL/service TLV offset only after that header is present, and require the declared TLV length to equal the bytes remaining in the advertised frame. Malformed frames are consumed and ignored before any parser runs.
+- Added GNU89 ASan/UBSan policy boundaries for short headers, marker mismatch, truncated/overdeclared TLV payloads, and valid empty/nonempty CTL and service frames; added source-order integration checks to the USB modem workflow.
+- Parent main SHA: `48086a2b3b70ae7453575352d652c68e2018e830`; result: THIS COMMIT. Local execution NOT RUN in this API-only session; exact-head USB modem and XY-C1 Actions required. L3/L4 NOT VERIFIED.
+
+---
+
 ## 2026-11-28 — Exercise Samba complete-line scanning with adversarial config records
 
 - Extracted the physical-line scanner used by `check_existed_share()` into `samba_share_config_stream_has_section()`; production and host tests now execute the same bounded scanner.

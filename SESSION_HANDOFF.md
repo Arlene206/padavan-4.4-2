@@ -1,43 +1,49 @@
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development branch: `main`. Parent for the pending atomic checkpoint: `13fe29e451cab7847a923e7dc65deb28bff0a326`; always fetch live main at takeover.
-- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not switch to or modify it.
-- PR #1 is closed and unmerged. Its CA trust-store bootstrap work is already integrated; do not resume legacy PR development.
-- Since the prior stale handoff, main also added strict QMI WDS handle parsing and WMS message-index parsing (current parent includes both). Do not repeat those tasks.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. Parent for the QMI receive-frame hardening checkpoint: `48086a2b3b70ae7453575352d652c68e2018e830`; always fetch live refs at takeover.
+- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must not be modified.
+- PR #1 is closed and unmerged; its CA trust-store bootstrap work is already integrated. Do not resume the legacy branch/PR.
+- Main includes strict QMI WDS packet-handle, WMS message-index and NAS network-mode parsing changes; do not repeat those tasks.
 
-## Active engineering task
+## Active task
 
-- Earlier DHCP raw-receiver and DHCP server option hardening is complete; do not repeat those source changes.
-- Samba recently fixed a real parser boundary issue: `fgets()` could split one overlong physical config line into chunks and treat a later chunk beginning with `[share]` as a new section.
-- This milestone extracts the already bounded full-line scanner into `trunk/user/rc/src/samba_share_policy.h` as `samba_share_config_stream_has_section()`, routes `check_existed_share()` through that exact helper, and adds executable regression coverage in `trunk/user/rc/src/tests/samba_share_policy.c`.
-- Regression covers an overlong line with a fake section in its continuation, scanning a valid next line after a long line, embedded NUL rejection, normal CRLF matching, and an EOF-final header without newline.
-- `.github/workflows/samba-share-stability.yml` already compiles and runs the GNU89/Werror policy test; its source contract now checks the actual production helper wiring and scanner limits.
+- QMI inbound response parsing: the stream receiver previously trusted the outer QMUX length to frame the packet while passing the embedded CTL/service TLV length to `qmi_check_message_status()` and generated response parsers without cross-validating it against the actual frame. An inconsistent length could let the TLV parser read beyond received modem data.
+- Current atomic slice adds a single frame-boundary policy, validates marker, minimum header and exact payload length in `qmi_notify_read()`, discards malformed packets before dispatch, and adds GNU89 ASan/UBSan boundary tests plus a source-order CI checker.
+- Focused workflow: `.github/workflows/usb-modem-identity-stability.yml`; it compiles the exact policy test and checks the production receive-path wiring.
 
 ## Exact-head Actions checkpoint
 
-- Prior parent `48bf6b484a9809f2a8db1901d3353f82f6ba0f6a`: AI handoff #46159436325 PASS; WAN ARP #46159436397 PASS.
-- Current parent `13fe29e451cab7847a923e7dc65deb28bff0a326`: exact AI handoff run #46160317397 PASS and Process source inventory #46160317362 PASS. XY-C1 Firmware Validation #46160317419 and NVRAM transaction audit #46160317389 were IN_PROGRESS at last check. USB modem identity #46160317376 PASS.
-- New atomic commit requires exact-head Samba, AI handoff and XY-C1 push validation. Confirm Build XY-C1, TRX verification and artifact upload before stating L3 success.
+- Parent `48086a2b3b70ae7453575352d652c68e2018e830`: latest AI handoff, XY-C1, NVRAM and Process runs at last check:
+  - AI handoff #46160945814: completed / failure.
+  - XY-C1 Firmware Validation #46160945824: in_progress.
+  - NVRAM transaction audit #46160945835: in_progress.
+  - Process inventory #46160945859: completed / success.
+  - USB modem identity #46160945825: completed / success.
+- Previous Samba scanner regression on `b34a0197c066dc6ce75743a758b5e5b8ef8b76d7`: #46160499974 completed / success.
+- The AI validator had failed on `b34a0197c066dc6ce75743a758b5e5b8ef8b76d7` (#46160499882) because the handoff used noncanonical headings and omitted the exact mandatory checkpoint sentence. This commit repairs both: the handoff now has the required `## Active task` / `## Mandatory handoff checkpoint` sections and the literal statement that the checkpoint is mandatory while a document edit is conditional.
+- The new source commit requires a fresh exact-head USB modem/QMI regression, AI handoff validator, and XY-C1 source/build validation. Inspect the Build XY-C1, TRX and artifact-upload steps before claiming L3.
 
 ## Verification boundary
 
-- L1: production scanner and call path reviewed.
-- L2: new dynamic host test NOT RUN locally in this API-only session; exact-head Samba Actions must compile and execute it.
-- L3: parent XY-C1 workflow #46160317419 was pending; no L3 success claimed for this commit until exact-source Build/TRX/artifact checks pass.
-- L4: physical router runtime NOT VERIFIED.
+- L1: packet length data flow reviewed from `qmi_notify_read()` through `qmi_msg_get_tlv_buf()` and TLV status iteration.
+- L2: new host test NOT RUN locally in this API-only session; exact-head USB modem Actions must compile/run GNU89 ASan/UBSan and the integration checker.
+- L3: no new XY-C1 firmware result claimed for this commit.
+- L4: physical modem/router behavior NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head Actions for this commit. Confirm Samba dynamic test, AI handoff validator, and XY-C1 Build/TRX/artifact outcomes; inspect logs for any failure.
-2. If a relevant action is pending, continue another independent P1 stability/security task without waiting. Do not repeat the completed DHCP raw-length/server-option, QMI WDS/WMS argument parsing or Samba scanner tests.
-3. Use only main and atomic complete-tree commits with non-forced expected-SHA updates. Preserve the archive branch.
+1. Fetch live main and inspect exact-head Actions for this commit. Confirm the new QMI inbound-frame dynamic test and source checker, AI handoff validator, and XY-C1 Build/TRX/artifact results; inspect logs for any failure.
+2. If any run is pending, continue another independent P1 stability/security task without waiting. Do not reimplement the completed QMI WDS/WMS/NAS input validators or Samba full-line scanner.
+3. Continue only on main with complete-tree atomic commits and non-forced expected-SHA updates. Preserve the frozen archive branch.
 
-## Mandatory end-of-session handoff checkpoint
+## Mandatory handoff checkpoint
 
-Compare live refs, exact-head Actions, validation limits and this first action before ending. Update only if one of those material facts changes; do not commit for SHA synchronization or a no-op.
+The checkpoint is mandatory; a document edit is conditional. Before ending, inspect live refs, exact-head Actions, verification limits and the first next action. If all remain accurate, leave the handoff untouched and do not create a no-op commit.
 
 # Cross-session execution mandate
 
-- One complete tree and one commit per logical multi-file change; then non-forced main update with exact expected parent.
-- PASS continues to another bounded task; FAIL requires causal repair; PENDING permits independent work.
-- Never claim a test, MIPS firmware artifact or hardware result that was not actually observed.
+Before context exhaustion, finish the current bounded slice, commit atomically, check the exact commit SHA's Actions, and leave the next GPT an accurate first action.
+
+- one atomic main commit per logical task; create all blobs, one complete Git tree, one commit, then update main non-forced with the expected SHA.
+- PASS continues to the next task; FAIL requires causal diagnosis and repair; PENDING permits independent work.
+- Never claim local tests, firmware artifacts or router hardware checks that were not performed.

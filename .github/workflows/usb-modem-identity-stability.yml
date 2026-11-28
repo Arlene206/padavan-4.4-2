@@ -34,6 +34,10 @@ on:
       - "trunk/user/rc/src/modem_qmi_status_file.h"
       - "trunk/user/rc/src/tests/modem_qmi_status_file.c"
       - "trunk/user/uqmi/main.c"
+      - "trunk/user/uqmi/dev.c"
+      - "trunk/user/uqmi/uqmi-qmi-frame-policy.h"
+      - "trunk/user/uqmi/tests/qmi_frame_bounds.c"
+      - "scripts/check_uqmi_receive_frame_bounds.py"
       - "trunk/user/uqmi/commands.c"
       - "trunk/user/uqmi/uqmi-client-id-policy.h"
       - "trunk/user/uqmi/tests/client_id_policy.c"
@@ -109,6 +113,10 @@ on:
       - "trunk/user/rc/src/modem_qmi_status_file.h"
       - "trunk/user/rc/src/tests/modem_qmi_status_file.c"
       - "trunk/user/uqmi/main.c"
+      - "trunk/user/uqmi/dev.c"
+      - "trunk/user/uqmi/uqmi-qmi-frame-policy.h"
+      - "trunk/user/uqmi/tests/qmi_frame_bounds.c"
+      - "scripts/check_uqmi_receive_frame_bounds.py"
       - "trunk/user/uqmi/commands.c"
       - "trunk/user/uqmi/uqmi-client-id-policy.h"
       - "trunk/user/uqmi/tests/client_id_policy.c"
@@ -1014,6 +1022,17 @@ jobs:
             trunk/user/rc/src/tests/modem_qmi_status_file.c \
             -o /tmp/modem-qmi-status-file
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/modem-qmi-status-file
+      - name: Compile and run strict QMI inbound frame-bounds regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi \
+            trunk/user/uqmi/tests/qmi_frame_bounds.c \
+            -o /tmp/uqmi-qmi-frame-bounds
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-qmi-frame-bounds
+      - name: Verify modem QMI receive frame bounds before TLV parsing
+        run: python3 scripts/check_uqmi_receive_frame_bounds.py
+
       - name: Compile and run strict QMI client-ID parser regression
         run: |
           set -eu

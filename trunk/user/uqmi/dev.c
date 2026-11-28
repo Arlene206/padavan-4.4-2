@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "uqmi.h"
+#include "uqmi-qmi-frame-policy.h"
 #include "qmi-errors.h"
 #include "qmi-errors.c"
 
@@ -114,19 +115,51 @@ static void qmi_notify_read(struct ustream *us, int bytes)
 	struct qmi_msg *msg;
 	char *buf;
 	int len, msg_len;
+	size_t tlv_offset;
+	unsigned int tlv_length;
 
 	while (1) {
 		buf = ustream_get_read_buf(us, &len);
 		if (!buf || !len)
 			return;
 
-		if (len < offsetof(struct qmi_msg, flags))
+		/* The QMUX length field itself must be present before it is read. */
+		if (len < (int)(offsetof(struct qmi_msg, qmux.len) + sizeof(msg->qmux.len)))
 			return;
 
 		msg = (struct qmi_msg *) buf;
 		msg_len = le16_to_cpu(msg->qmux.len) + 1;
 		if (len < msg_len)
 			return;
+
+		/* Do not read a service byte outside the advertised QMUX frame. */
+		if (msg_len < (int)(offsetof(struct qmi_msg, qmux.service) + sizeof(msg->qmux.service))) {
+			ustream_consume(us, msg_len);
+			continue;
+		}
+
+		if (msg->qmux.service == QMI_SERVICE_CTL) {
+			tlv_offset = offsetof(struct qmi_msg, ctl.tlv);
+			if ((size_t)msg_len < tlv_offset) {
+				ustream_consume(us, msg_len);
+				continue;
+			}
+			tlv_length = le16_to_cpu(msg->ctl.tlv_len);
+		} else {
+			tlv_offset = offsetof(struct qmi_msg, svc.tlv);
+			if ((size_t)msg_len < tlv_offset) {
+				ustream_consume(us, msg_len);
+				continue;
+			}
+			tlv_length = le16_to_cpu(msg->svc.tlv_len);
+		}
+
+		if (!uqmi_qmi_frame_payload_is_bounded(msg->marker,
+						       (size_t)msg_len,
+						       tlv_offset, tlv_length)) {
+			ustream_consume(us, msg_len);
+			continue;
+		}
 
 		dump_packet("Received packet", msg, msg_len);
 		qmi_process_msg(qmi, msg);
