@@ -137,6 +137,14 @@ expect_smartdns_state 1 "wrong executable is confirmed non-SmartDNS"
 create_smartdns_proc 2347 "$smartdns_Bin" "$tmpdir/other.conf" "" 12347
 PIDOF_OUTPUT=2347
 expect_smartdns_state 1 "wrong config argv is confirmed non-SmartDNS"
+# A newline inside the config argument used to become a second line after
+# tr NUL-to-LF conversion. With no optional argv[4], that empty line was
+# mistaken for the permitted empty optional argument and identity was spoofed.
+create_smartdns_proc 2349 "$smartdns_Bin" "$smartdns_Conf" "" 12349
+printf '%s\000%s\000%s\000%s\000' "$smartdns_Bin" "-f" "-c" "$smartdns_Conf
+" > "$SMARTDNS_PROC_ROOT/2349/cmdline"
+PIDOF_OUTPUT=2349
+expect_smartdns_state 1 "newline-containing config argv cannot spoof empty optional argument"
 create_smartdns_proc 2348 "$smartdns_Bin" "$smartdns_Conf" "" 12348
 rm -f "$SMARTDNS_PROC_ROOT/2348/stat"
 PIDOF_OUTPUT=2348

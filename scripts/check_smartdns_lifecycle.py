@@ -23,6 +23,7 @@ assert '$(INSTALL_BIN) ./smartdns_process_lifecycle.sh $(ROMFSDIR)/usr/bin/smart
 assert 'smartdns_process_state()' in helper and 'smartdns_stop_process()' in helper
 named_state = body(helper, 'smartdns_named_process_state()\n{', '\n}\n\n# Return start_time')
 process_state = body(helper, 'smartdns_process_state()\n{', '\n}\n\n# Return 0 when absent')
+process_identity = body(helper, 'smartdns_process_identity()\n{', '\n}\n\n# pidof supplies')
 stop_state = body(helper, 'smartdns_stop_process()\n{', '\n}')
 assert '_smartdns_name=$1' in named_state
 assert 'pidof "$_smartdns_name"' in named_state
@@ -32,6 +33,9 @@ assert 'Cannot determine Adbyby process state' in change_adbyby
 assert 'pidof adbyby' not in script
 assert 'Adbyby process inventory errors preserve DNS ownership' in test
 assert '[ -z "$_smartdns_pid_output" ] || return 2' in process_state
+assert 'wc -l < "$_smartdns_proc_dir/cmdline"' in process_identity
+assert 'case "$_smartdns_cmdline_lf_count" in' in process_identity
+assert process_identity.index('wc -l < "$_smartdns_proc_dir/cmdline"') < process_identity.index("if ! tr '\\000' '\\n'")
 assert '*) return 2 ;;' in named_state
 assert 'smartdns_signal_process_ids TERM' in stop_state and 'smartdns_signal_process_ids KILL' in stop_state
 assert 'smartdns_wait_stopped' in stop_state
@@ -88,6 +92,7 @@ assert main.count('return "$start_status"') == 2
 assert 'return "$stop_status"' in main
 for phrase in ('status 1 plus empty output means absent','status 0 plus empty output is unknown',
                'pidof error is unknown','malformed PID list is unknown',
+               'newline-containing config argv cannot spoof empty optional argument',
                'unknown daemon state fails closed','graceful signal is verified by fresh absent snapshot',
                'unknown post-signal state prevents force escalation',
                'force escalation occurs only after graceful timeout',

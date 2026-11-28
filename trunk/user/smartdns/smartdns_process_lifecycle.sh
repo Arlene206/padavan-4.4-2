@@ -69,6 +69,15 @@ smartdns_process_identity()
     [ -r "$_smartdns_proc_dir/cmdline" ] &&
         [ -f "$_smartdns_proc_dir/cmdline" ] &&
         [ -s "$_smartdns_proc_dir/cmdline" ] || return 2
+    # /proc/PID/cmdline is NUL-delimited. Reject embedded LF before converting
+    # separators to LF, otherwise one argv item can spoof an extra empty argv.
+    _smartdns_cmdline_lf_count=$(LC_ALL=C wc -l < "$_smartdns_proc_dir/cmdline" 2>/dev/null) || return 2
+    _smartdns_cmdline_lf_count=$(printf '%s' "$_smartdns_cmdline_lf_count" | LC_ALL=C tr -d '[:space:]') || return 2
+    case "$_smartdns_cmdline_lf_count" in
+        0) ;;
+        ''|*[!0-9]*) return 2 ;;
+        *) return 1 ;;
+    esac
     _smartdns_expected_config=$smartdns_Conf
     [ -n "$_smartdns_expected_config" ] || _smartdns_expected_config=/etc/storage/smartdns.conf
     if ! tr '\000' '\n' < "$_smartdns_proc_dir/cmdline" 2>/dev/null |
