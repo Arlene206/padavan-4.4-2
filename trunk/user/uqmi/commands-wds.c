@@ -2,6 +2,7 @@
 
 #include "qmi-message.h"
 #include "uqmi-status-file.h"
+#include "uqmi-wds-handle-policy.h"
 
 static struct qmi_wds_start_network_request wds_sn_req = {
 	QMI_INIT(authentication_preference,
@@ -90,7 +91,12 @@ cmd_wds_start_network_prepare(struct qmi_dev *qmi, struct qmi_request *req, stru
 static enum qmi_cmd_result
 cmd_wds_stop_network_prepare(struct qmi_dev *qmi, struct qmi_request *req, struct qmi_msg *msg, char *arg)
 {
-	uint32_t pdh = strtoul(arg, NULL, 0);
+	uint32_t pdh;
+
+	if (uqmi_parse_wds_packet_data_handle(arg, &pdh) != 0) {
+		blobmsg_add_string(&status, "error", "Invalid packet data handle");
+		return QMI_CMD_EXIT;
+	}
 
 	qmi_set(&wds_stn_req, packet_data_handle, pdh);
 	qmi_set_wds_stop_network_request(msg, &wds_stn_req);
