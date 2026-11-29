@@ -528,6 +528,20 @@ assert "dhcp6c_ia_request_retry_delay(1, 1) == 240000ULL" in test
 
 # Fatal select errors must stop new IA acquisition and drain local
 # address/prefix cleanup while the broken socket is no longer polled.
+# DHCPv6 must not continue with a wildcard socket if interface binding fails:
+# a global-unicast server response/Request could otherwise use another WAN.
+client_main = function_body(client, "int dhcp6c_main(int argc UNUSED_PARAM, char **argv)")
+bind_setup = client_main.index("if (setsockopt_bindtodevice(csock, client6_config.dhcp6c_if.ifname) < 0)")
+bind_failure = client_main.index(
+    'bb_error_msg_and_die("refusing to start DHCPv6 without interface-bound socket");',
+    bind_setup)
+multicast_setup = client_main.index(
+    "if (setsockopt_1(csock, IPPROTO_IPV6, IPV6_MULTICAST_LOOP) < 0)")
+pid_publication = client_main.index("write_pidfile(G.pid_file);")
+start_exchange = client_main.index("client6_startall(0);")
+assert bind_setup < bind_failure < multicast_setup < pid_publication < start_exchange
+assert "setsockopt_bindtodevice(csock, client6_config.dhcp6c_if.ifname);" not in client_main
+
 client_mainloop = function_body(client, "static void client6_mainloop(void)")
 client_exit = function_body(client, "static void check_exit(int force)")
 assert "static int client6_select_failed;" in client

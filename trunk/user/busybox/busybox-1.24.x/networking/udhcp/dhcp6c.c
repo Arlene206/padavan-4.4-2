@@ -171,7 +171,9 @@ int dhcp6c_main(int argc UNUSED_PARAM, char **argv)
 	G.sa6_allagent = xhost_and_af2sockaddr(DH6ADDR_ALLAGENT, DH6PORT_UPSTREAM, AF_INET6);
 
 	csock = sock6_init(NULL, xstr(DH6PORT_DOWNSTREAM));
-	setsockopt_bindtodevice(csock, client6_config.dhcp6c_if.ifname);
+	if (setsockopt_bindtodevice(csock, client6_config.dhcp6c_if.ifname) < 0) {
+		bb_error_msg_and_die("refusing to start DHCPv6 without interface-bound socket");
+	}
 	if (setsockopt_1(csock, IPPROTO_IPV6, IPV6_MULTICAST_LOOP) < 0) {
 		bb_perror_msg_and_die("setsockopt(IPV6_MULTICAST_LOOP)");
 	}

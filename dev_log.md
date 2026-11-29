@@ -1,3 +1,15 @@
+## 2026-11-30 02:37 CST (UTC+8) — Fail closed when production DHCPv6 socket cannot bind to WAN interface
+
+- Parent main SHA: `61158f9b0426eeee5532ba5d8133b7e1f11be877`.
+- Exact SHA `61158f9b` DHCPv6 IA publication/delegated-prefix tests + source contract #46292471899 PASS; AI handoff contract #46292471910 PASS; MiniUPnP descriptor regression #46292471956 PASS.
+- Source review of the production `dhcp6c` startup found `setsockopt_bindtodevice(csock, ifname)` returned an error status but the caller ignored it and continued to publish the PID/start DHCPv6. BusyBox's helper returns `-1` when `SO_BINDTODEVICE` is unsupported or the kernel rejects binding. A wildcard DHCPv6 socket could therefore listen/send beyond the configured WAN interface, risking cross-WAN leakage and incorrect routing for global-unicast servers.
+- Startup now aborts before PID publication or DHCP exchange if the socket cannot be bound to the selected interface. The helper's own errno diagnostic remains; no silent fallback to an unbound socket. Extended the DHCPv6 IA source contract to lock in the required order.
+- Resulting commit: THIS COMMIT. Exact-SHA DHCPv6 IA source/test workflow and XY-C1 validation should be checked independently.
+- XY-C1 workflow #46292381208 on parent `75b4c8a4` had passed all pre-build source/policy stages and was still compiling XY-C1; TRX and artifact upload remained pending at the last poll.
+- Next: verify the exact source contract, then inspect DHCPv6/DHCPv4 socket binding and send-path constraints across userland without widening unrelated changes.
+
+---
+
 ## 2026-11-30 02:24 CST (UTC+8) — Normalize DHCP6C select-shutdown source assertion
 
 - Parent main SHA: `75b4c8a464eff8604ca8fba6ff338d182fece541`.
