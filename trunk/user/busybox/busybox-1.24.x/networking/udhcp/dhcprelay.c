@@ -16,6 +16,8 @@
 //usage:       "Relay DHCP requests between clients and server"
 
 #include "common.h"
+#include <net/if.h>
+#include "udhcp_relay_interface_list_policy.h"
 #include "udhcp_relay_packet_bounds.h"
 #include "udhcp_relay_xid_policy.h"
 #include "udhcp_relay_select_fd_policy.h"
@@ -187,6 +189,11 @@ static char **make_iface_list(char **client_and_server_ifaces, int *client_numbe
 {
 	char *s, **iface_list;
 	int i, cn;
+
+	/* Reject empty/overlong tokens before SO_BINDTODEVICE can be cleared. */
+	if (!udhcp_relay_interface_list_valid(client_and_server_ifaces[0],
+					      client_and_server_ifaces[1], IFNAMSIZ))
+		bb_error_msg_and_die("invalid DHCP relay interface list");
 
 	/* get number of items */
 	cn = 2; /* 1 server iface + at least 1 client one */
