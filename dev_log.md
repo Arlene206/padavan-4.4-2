@@ -1,3 +1,11 @@
+## 2026-11-29 — Correct LPRng exact-child wait wrapper arity
+
+- XY-C1 run #46227703608 failed at `trunk/user/LPRng/src/src/common/child.c:88`: the production wrapper passed five arguments to `lpd_wait_exact_child_with_retry()`, while its policy header declares four. The helper already passes blocking options `0` to the injected callback, so the extra literal was invalid.
+- Removed the redundant argument from `plp_waitpid_with_retry()` and updated the LPRng source contract to assert the real four-argument call after whitespace normalization. Existing GNU89/ASan/UBSan policy coverage already verifies the callback receives options `0`, exact-child identity, bounded EINTR retries and status handling.
+- The predecessor focused LPRng run #46227345589 passed on `aab732023fafc604e63f3bf5abf3d6306480a108`, but did not compile the production child.c translation unit. This is a CI-discovered production build defect. New exact-head LPRng, Process, AI docs and XY-C1 build/TRX/artifact runs are required; no local compile or L3/L4 result is claimed.
+
+---
+
 ## 2026-11-29 — Exclude C literals and comments from PPPD syscall checks
 
 - Exact main SHA `e53aac72e81d6c299860e2c8135dbfcad5bbd0a2`, Process lifecycle run #46228405321 failed at the PPPD source contract after the crond policy regression, crond source contract and PPPD GNU89/ASan/UBSan wait-policy binary passed. The regex added in e53aac72 still searched raw source text, so the diagnostic string "Call manager waitpid(%d) failed" was misidentified as an executable syscall.

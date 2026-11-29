@@ -85,7 +85,7 @@ plp_waitpid_exact_callback(pid_t pid, void *status, int options, void *context)
 pid_t
 plp_waitpid_with_retry(pid_t pid, plp_status_t *statusPtr)
 {
-	return lpd_wait_exact_child_with_retry(pid, statusPtr, 0,
+	return lpd_wait_exact_child_with_retry(pid, statusPtr,
 					       plp_waitpid_exact_callback, NULL);
 }
 

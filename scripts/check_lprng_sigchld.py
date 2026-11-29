@@ -166,7 +166,9 @@ assert "lpd_auth_waitpid_system" not in auth
 assert "plp_waitpid_with_retry" in child_header
 assert '#include "lpd_exact_child_wait_policy.h"' in child_source
 assert "return plp_waitpid(pid, (plp_status_t *)status, options);" in child_source
-assert "lpd_wait_exact_child_with_retry(pid, statusPtr, 0," in child_source
+child_source_compact = " ".join(child_source.split())
+assert ("lpd_wait_exact_child_with_retry(pid, statusPtr, "
+        "plp_waitpid_exact_callback, NULL);") in child_source_compact
 assert linelist_source.count("plp_waitpid_with_retry(pid,&status)") == 1
 assert "while( (n = plp_waitpid(pid,&status,0)) != pid )" not in linelist_source
 assert lpc_source.count("plp_waitpid_with_retry(pid,&status)") == 1
