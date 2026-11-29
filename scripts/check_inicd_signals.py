@@ -311,8 +311,17 @@ assert "date[i] != '0' && date[i] != '1'" in date_check
 assert "time[i] < '0' || time[i] > '9'" in time_check
 for bound in ("begin_hour <= 23", "begin_minute <= 59", "end_hour <= 23", "end_minute <= 59"):
     assert bound in time_check
-for token in ("test_legacy_defaults", "test_weekday_and_weekend_windows", "test_weekday_overnight_window", "test_weekend_and_week_boundary_overnight", "test_malformed_values_keep_legacy_unrestricted_default", "test_checked_status_is_fail_closed"):
+for token in ("test_legacy_defaults", "test_weekday_and_weekend_windows",
+              "test_weekday_overnight_window", "test_weekend_and_week_boundary_overnight",
+              "test_cross_day_uses_previous_days_window",
+              "test_malformed_values_keep_legacy_unrestricted_default", "test_checked_status_is_fail_closed"):
     assert token in schedule_test
+schedule_logic = function_body(schedule_policy, "wireless_guest_schedule_time_allowed(")
+schedule_compact = " ".join(schedule_logic.split())
+assert "previous_dow = weekday == 0 ? DOW_MASK_SAT : (current_dow >> 1);" in schedule_compact
+assert "previous_is_weekend = (weekday == 0 || weekday == 1);" in schedule_compact
+assert "if ((scheduled_dow & previous_dow) &&" in schedule_compact
+assert "previous_begin >= previous_end && current_min <= previous_end" in schedule_compact
 assert inic_check.rstrip().endswith("return 0;")
 assert "wireless_radio_restart_status(0, 256)" in read("trunk/user/rc/src/tests/wireless_radio_policy.c")
 

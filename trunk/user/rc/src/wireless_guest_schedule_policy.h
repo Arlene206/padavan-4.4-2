@@ -79,16 +79,15 @@ wireless_guest_schedule_time_allowed(const char *date, const char *weekday_time,
 				     int hour, int minute)
 {
 	enum {
-		DOW_MASK_SUN = 1 << 0, DOW_MASK_MON = 1 << 1,
-		DOW_MASK_TUE = 1 << 2, DOW_MASK_WED = 1 << 3,
-		DOW_MASK_THU = 1 << 4, DOW_MASK_FRI = 1 << 5,
+		DOW_MASK_SUN = 1 << 0,
 		DOW_MASK_SAT = 1 << 6
 	};
-	int current_min, current_dow, scheduled_dow;
+	int current_min, current_dow, previous_dow, scheduled_dow;
 	int weekday_begin, weekday_end, weekend_begin, weekend_end;
+	int today_begin, today_end, previous_begin, previous_end;
+	int previous_is_weekend;
 	int i;
 
-	/* Preserve compatibility, but never parse malformed values as times. */
 	if (!wireless_guest_schedule_date_valid(date) ||
 	    !wireless_guest_schedule_time_valid(weekday_time) ||
 	    !wireless_guest_schedule_time_valid(weekend_time))
@@ -116,71 +115,49 @@ wireless_guest_schedule_time_allowed(const char *date, const char *weekday_time,
 
 	current_min = hour * 60 + minute;
 	current_dow = 1 << weekday;
+	previous_dow = weekday == 0 ? DOW_MASK_SAT : (current_dow >> 1);
 	scheduled_dow = 0;
 	for (i = 0; i < 7; ++i)
 		if (date[i] == '1')
 			scheduled_dow |= (1 << i);
 
-	if (current_dow & DOW_MASK_SAT) {
-		if (scheduled_dow & DOW_MASK_SAT) {
-			if (weekend_begin < weekend_end) {
-				if (current_min >= weekend_begin && current_min <= weekend_end)
-					return 1;
-			} else {
-				if (current_min >= weekend_begin)
-					return 1;
-				if ((scheduled_dow & DOW_MASK_FRI) &&
-				    weekday_begin < weekday_end && current_min <= weekend_end)
-					return 1;
-			}
-		}
-		if ((scheduled_dow & DOW_MASK_FRI) &&
-		    weekday_begin >= weekday_end && current_min <= weekday_end)
-			return 1;
-	} else if (current_dow & DOW_MASK_SUN) {
-		if (scheduled_dow & DOW_MASK_SUN) {
-			if (weekend_begin < weekend_end) {
-				if (current_min >= weekend_begin && current_min <= weekend_end)
-					return 1;
-			} else if (current_min >= weekend_begin) {
-				return 1;
-			}
-		}
-		if ((scheduled_dow & DOW_MASK_SAT) &&
-		    weekend_begin >= weekend_end && current_min <= weekend_end)
-			return 1;
-	} else if (current_dow & DOW_MASK_MON) {
-		if (scheduled_dow & DOW_MASK_MON) {
-			if (weekday_begin < weekday_end) {
-				if (current_min >= weekday_begin && current_min <= weekday_end)
-					return 1;
-			} else {
-				if (current_min >= weekday_begin)
-					return 1;
-				if ((scheduled_dow & DOW_MASK_SUN) &&
-				    weekend_begin < weekend_end && current_min <= weekday_end)
-					return 1;
-			}
-		}
-		if ((scheduled_dow & DOW_MASK_SUN) &&
-		    weekend_begin >= weekend_end && current_min <= weekend_end)
-			return 1;
+	/*
+	 * Evaluate the current day with its own weekday/weekend window. Any
+	 * overnight carry-over belongs to the previous day and must use that
+	 * day's window class instead of today's.
+	 */
+	if (weekday == 0 || weekday == 6) {
+		today_begin = weekend_begin;
+		today_end = weekend_end;
 	} else {
-		if (scheduled_dow & current_dow) {
-			if (weekday_begin < weekday_end) {
-				if (current_min >= weekday_begin && current_min <= weekday_end)
-					return 1;
-			} else if (current_min >= weekday_begin) {
-				return 1;
-			}
-		}
-		if ((scheduled_dow & (current_dow >> 1)) &&
-		    weekday_begin >= weekday_end && current_min <= weekday_end)
-			return 1;
+		today_begin = weekday_begin;
+		today_end = weekday_end;
 	}
+
+	previous_is_weekend = (weekday == 0 || weekday == 1);
+	if (previous_is_weekend) {
+		previous_begin = weekend_begin;
+		previous_end = weekend_end;
+	} else {
+		previous_begin = weekday_begin;
+		previous_end = weekday_end;
+	}
+
+	if (scheduled_dow & current_dow) {
+		if (today_begin < today_end) {
+			if (current_min >= today_begin && current_min <= today_end)
+				return 1;
+		} else if (current_min >= today_begin) {
+			return 1;
+		}
+	}
+
+	if ((scheduled_dow & previous_dow) &&
+	    previous_begin >= previous_end && current_min <= previous_end)
+		return 1;
+
 	return 0;
 }
-
 /* Do not collapse UNKNOWN NVRAM state into "guest AP may be started". */
 static inline int
 wireless_guest_schedule_resolve(int enable_status, int enabled,

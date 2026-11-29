@@ -1,3 +1,12 @@
+## 2026-11-29 — Keep overnight guest AP windows bound to the scheduled previous day
+
+- The shared weekly scheduler had two cross-day false positives. A Monday morning could inherit the weekday overnight end even when Sunday used a daytime weekend window; early Saturday could inherit a Saturday weekend overnight end even when Friday used a daytime weekday window. The date-mask bits were correct, but the transition logic mixed today's time class with the previous day's selected day.
+- Replaced the hand-written Saturday/Sunday/Monday cases with one rule: evaluate today's window using today's weekday/weekend class, then evaluate carry-over only against the previous day's selected bit and previous day's window class. This preserves real Friday→Saturday, Saturday→Sunday, Sunday→Monday and weekday overnight carry-over.
+- Added GNU89 regression cases for both false-positive transitions and valid overnight carry-overs; the iNIC checker now pins previous-day category selection and the new test. Exact-head iNIC/Wireless regressions and XY-C1 Build/TRX/artifact validation are pending for this source SHA.
+- Parent main SHA: `e8ab821de8e713d09385b0c2952fe4bff4464207`; no firmware or physical-router result is inferred from prior runs.
+
+---
+
 ## 2026-11-29 — Parse DHCPv6 option codes and lengths at their full 16-bit width
 
 - The prior parser rejected nonzero high bytes in DHCPv6 option-code and option-length fields and narrowed nested TLV lengths to one byte. RFC 8415 defines both fields as 16-bit; unknown options must be skipped rather than causing the packet to be discarded.

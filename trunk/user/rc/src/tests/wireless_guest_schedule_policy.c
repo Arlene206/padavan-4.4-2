@@ -71,6 +71,29 @@ static int test_weekend_and_week_boundary_overnight(void)
 	CHECK(wireless_guest_schedule_time_allowed("0000011", "22000200", "10001100", 6, 1, 0) == 1);
 	return 0;
 }
+static int test_cross_day_uses_previous_days_window(void)
+{
+	/* Friday's weekday overnight window remains active early Saturday. */
+	CHECK(wireless_guest_schedule_time_allowed(
+		"0000010", "22000200", "10001100", 6, 1, 0) == 1);
+	/* Saturday's weekend overnight window remains active early Sunday. */
+	CHECK(wireless_guest_schedule_time_allowed(
+		"0000001", "09001700", "22000200", 0, 1, 0) == 1);
+	/* Sunday's weekend overnight window remains active early Monday. */
+	CHECK(wireless_guest_schedule_time_allowed(
+		"1000000", "09001700", "22000200", 1, 1, 0) == 1);
+	/* Sunday daytime must not inherit Monday's weekday overnight end. */
+	CHECK(wireless_guest_schedule_time_allowed(
+		"1100000", "22000200", "10001100", 1, 1, 0) == 0);
+	/* Friday daytime must not inherit Saturday's weekend overnight end. */
+	CHECK(wireless_guest_schedule_time_allowed(
+		"0000011", "09001700", "22000200", 6, 1, 0) == 0);
+	/* A Saturday window must not enable the guest before its start. */
+	CHECK(wireless_guest_schedule_time_allowed(
+		"0000001", "09001700", "22000200", 6, 1, 0) == 0);
+	return 0;
+}
+
 static int test_malformed_values_keep_legacy_unrestricted_default(void)
 {
 	CHECK(wireless_guest_schedule_time_allowed("01x1110", "09001700", "10001100", 1, 12, 0) == 1);
@@ -105,6 +128,7 @@ int main(void)
 	CHECK(test_weekday_and_weekend_windows() == 0);
 	CHECK(test_weekday_overnight_window() == 0);
 	CHECK(test_weekend_and_week_boundary_overnight() == 0);
+	CHECK(test_cross_day_uses_previous_days_window() == 0);
 	CHECK(test_malformed_values_keep_legacy_unrestricted_default() == 0);
 	CHECK(test_checked_status_is_fail_closed() == 0);
 	puts("checked wireless guest schedule policy: PASS");

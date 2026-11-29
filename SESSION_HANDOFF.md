@@ -6,10 +6,12 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`; this source slice is based on `f0ab027123014ee46932c79d29e9d0dd74da25e8`.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`; guest-schedule fix is based on `e8ab821de8e713d09385b0c2952fe4bff4464207`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave untouched.
 - Bootstrap and backup inventory were restored once; do not repeat those audits.
-- AP→router DHCP client stop and its source-checker correction are in parent history. WAN DHCP callback #46279857292 was running at the last poll; WAN route checker #46280008559 and AI handoff #46280008557 passed; XY-C1 #46280008563 remained in progress.
+- Full-width DHCPv6 TLV parser commit `93cad03096ab15100f2d5e421bd6445b3075424e`: exact-head udhcpc `#46280370664`, DHCPv6 wait timestamp `#46280370706`, MiniUPnP `#46280370633`, USB storage `#46280370623`, Process inventory `#46280370626` and AI handoff `#46280370616` PASS. XY-C1 `#46280370722` was still in progress at last check.
+- Parent head `e8ab821de8e713d09385b0c2952fe4bff4464207`: iNIC signal lifecycle `#46280471443`, Wireless radio state `#46280471458`, Process inventory `#46280471606`, watchdog `#46280471482`, HTTPD `#46280471472`, Process lifecycle `#46280471471` and USB modem identity `#46280471429` PASS. NVRAM `#46280471404` and XY-C1 `#46280471486` were in progress at last check.
+- The new weekly guest schedule cross-day fix requires fresh exact-head iNIC/Wireless regressions and XY-C1 Build/TRX/artifact validation. Physical RT3352 recovery remains L4 NOT VERIFIED.
 
 ## Completed implementation
 
@@ -25,16 +27,18 @@
 
 ## Verification boundary
 
-- Parent `f0ab027123014ee46932c79d29e9d0dd74da25e8`: WAN route checker #46280008559 PASS and AI handoff #46280008557 PASS. WAN DHCP callback #46279857292 was still pending; XY-C1 #46280008563 IN_PROGRESS. The new DHCPv6 parser slice requires fresh exact-SHA checks.
-- Earlier DUID-bound commit `e099820bb72f9ed0c5b24098ee5ffae1b5e94e41`: udhcpc #46279443150 PASS, AI handoff #46279442587 PASS and MiniUPnP #46279442580 PASS; XY-C1 #46279442560 remained in progress at its last checkpoint.
+- Full-width DHCPv6 TLV parser: exact-head udhcpc `#46280370664` and DHCPv6 wait timestamp `#46280370706` PASS on `93cad03096ab15100f2d5e421bd6445b3075424e`; its XY-C1 run `#46280370722` was still in progress at last check.
+- Guest-schedule input validation and iNIC recovery baseline passed iNIC `#46280471443` and Wireless `#46280471458` on parent `e8ab821de8e713d09385b0c2952fe4bff4464207`; those runs predate the cross-day correction and do not validate it.
+- XY-C1 `#46280471486` on parent `e8ab821de8e713d09385b0c2952fe4bff4464207` was still in progress at last check. The new source SHA needs Build XY-C1, TRX verification and artifact upload; do not treat host-only or skipped-build success as L3.
+- LAN DHCP AP→router client-stop implementation is in parent history; no hardware router validation is claimed.
 
 ## Active task
 
-The full-width DHCPv6 TLV parser correction is the current source slice; validate it on exact-head udhcpc and XY-C1 Build/TRX/artifact. After this gate, resume LAN DHCP leasefail/live-transition work, incorporating the AP→router process-stop correction already landed. Avoid repeating DHCPv6 TLV lifetime/DUID and AP→router work.
+The weekly guest AP schedule had two cross-day false positives caused by evaluating previous-day carry-over with today's weekday/weekend time class. This patch replaces the special-case branches with an explicit current-day/previous-day window calculation and adds regressions. Next verify exact-head iNIC and Wireless GNU89/Werror ASan/UBSan plus XY-C1 Build/TRX/artifact; then continue the next independent P1 stability issue without repeating this schedule work.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-head udhcpc, AI handoff and XY-C1 Actions for the full-width parser commit. Require GNU89/Werror ASan/UBSan coverage for unknown 16-bit code, 256-byte and truncated payloads; require Build XY-C1, TRX verification and artifact upload on one SHA. Then continue LAN DHCP leasefail/live transitions. Keep the frozen backup untouched.
+Fetch live `main` and inspect exact-SHA iNIC signal lifecycle and Wireless radio state runs for the guest-schedule patch. Require `test_cross_day_uses_previous_days_window` and checker assertions to pass; require Build XY-C1, TRX verification and artifact upload on the same source SHA. If a job fails, inspect its log and fix it. Keep the frozen backup untouched.
 
 ## Mandatory handoff checkpoint
 
