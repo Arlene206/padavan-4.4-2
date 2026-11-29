@@ -1,3 +1,22 @@
+## 2026-11-29 — Restore Process integration and AI log gates
+
+- Parent main SHA: `775507fbeb3ea4e0ed45a8378a0906a5aeb35756`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Process lifecycle run #46211253269 failed only at the aggregate source checker: it still expected the old one-argument `pppoe_relay_confirm_started(start_status)` call. The production caller now passes `launch_errno`; all preceding scanner, storage and lifecycle tests completed successfully. Updated the exact assertion to match the two-argument implementation.
+- AI documentation run #46211253289 failed because `dev_log.md` had accumulated 235 dated entries, exceeding the 119-entry ceiling. Per the batch-of-100 policy, this checkpoint archives the oldest 200 complete records into parts 042 and 043, preserving their original record bodies and chronological order; the root keeps its newest 35 records plus this checkpoint (36 total).
+- XY-C1 production validation #46211092445 is scoped to the PPPoE production SHA `d0c76a0ee43526eea15d30021b109e054720ad77`; at last observation Build was still running and TRX/artifact steps were pending. No firmware-pass claim is made.
+
+## First action for the next GPT
+
+1. Check the exact-head Process lifecycle source checker and AI handoff documentation run after this commit; fix only any remaining concrete failure.
+2. Check XY-C1 Build, TRX verification and artifact upload for production SHA `d0c76a0...`; do not transfer its result to another source SHA.
+3. Continue an independent source-level stability/security fix while unrelated Actions are pending. Keep the backup frozen and use complete trees plus expected-SHA non-force updates.
+
+## Session boundary
+
+Continue on `main`; startup recovery is complete and must not be repeated.
+
+---
+
 ## 2026-11-29 — Repair PPPoE rollback integration checker
 
 - Parent main SHA: `d0c76a0ee43526eea15d30021b109e054720ad77`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

@@ -48,6 +48,8 @@
 | `docs/dev-log/2026-11/part-039.md` | 100 | 2026-11-26 — Preserve first error across DHCPv6 delegated-prefix cleanup → 2026-11-28 — Add missing WAN IPv6 teardown predicate definition | 108571 | `f1d939bd4a60b6d50f646c1b9c61252214c16cda` |
 | `docs/dev-log/2026-11/part-040.md` | 100 | 2026-11-28 — Add WAN IPv6 teardown header to XY-C1 build path filters → 2026-11-28 15:18 CST (UTC+8) — Fix detector-test path expectations | 97855 | `501bda7aecb36a348e489965bc41497ea3b06acc` |
 | `docs/dev-log/2026-11/part-041.md` | 100 | 2026-11-28 14:10 CST (UTC+8) — Snapshot watchdog scheduled actions through checked NVRAM → 2026-11-28 — Publish Samba passwd/passdb/config from one account snapshot | 102972 | `9ef2a64ad24fd29e9ebc811536c04054af3e41a9` |
+| `docs/dev-log/2026-11/part-042.md` | 100 | 2026-11-28 → 2026-11-29 08:23:02 CST (UTC+8) — Update USB WDM workflow contract for extracted QMI stop | 112157 | `50491f2c67fc9c680c431b6e4aca0d006b63b168` |
+| `docs/dev-log/2026-11/part-043.md` | 100 | 2026-11-29 08:25:32 CST (UTC+8) — Fix Python newline escapes in USB QMI source contract → 2026-11-28 — Restore required next-action heading in session handoff | 112386 | `ae8ccceee1e0da5933aa31e95fe670e88cc4ac93` |
 - **Rolling-window catch-up:** 102 oldest complete records evicted from root `dev_log.md` when it contained 122 entries at parent main `7cd1ffd3eecc05786846be684053428f20e8f535` are preserved verbatim, oldest first, in `part-031.md`; root retains the newest 20 pre-existing records plus this rotation checkpoint (21 total). No record was rewritten or discarded.
 
 
@@ -167,3 +169,8 @@
 
 - [part-041.md](2026-11/part-041.md) — 100 complete records in chronological order, from **2026-11-28 14:10 CST (UTC+8) — Snapshot watchdog scheduled actions through checked NVRAM** through **2026-11-28 — Publish Samba passwd/passdb/config from one account snapshot**; 102972 UTF-8 bytes; Git blob `9ef2a64ad24fd29e9ebc811536c04054af3e41a9`.
 - Root `dev_log.md` retains the newest 20 complete records. Pre-rotation 120-record source blob: `cd53278a843afa25deb91fdacfb77fee433194ec`.
+
+
+## 2026-11-29 catch-up rotation
+
+- The pre-rotation root contained 235 dated records (source blob `4d114859bcf10e08df4d02f709e2012583557e8f`). Two 100-record batches were archived chronologically as parts 042 and 043; the root now retains 36 newest complete records including this checkpoint.
