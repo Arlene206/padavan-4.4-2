@@ -90,26 +90,75 @@ enum {
 
 /*** Utility functions ***/
 
-static void *d6_find_option(uint8_t *option, uint8_t *option_end, unsigned code)
+/*
+ * Validate the full option tree before any option can be consumed. IA_NA and
+ * IA_PD carry a 12-byte fixed prefix; their IAADDR/IAPREFIX children have
+ * fixed 24/29-byte prefixes and may themselves carry ordinary suboptions.
+ */
+static int
+d6_option_list_is_well_formed(uint8_t *option, uint8_t *option_end,
+			      unsigned int depth)
 {
-	size_t remaining = (size_t)(option_end - option);
+	size_t remaining;
 
-	while (remaining >= 4U) {
+	if (!option || !option_end || option_end < option || depth > 1U)
+		return 0;
+	remaining = (size_t)(option_end - option);
+	while (remaining != 0U) {
 		size_t option_size;
 
-		/* Capture the current TLV size before advancing the pointer. */
-		if (option[0] != 0 || option[2] != 0 ||
+		if (remaining < 4U || option[0] != 0 || option[2] != 0 ||
 		    !udhcpc6_option_tlv_size(remaining, option[3], &option_size))
-			return NULL;
-		if (option[1] == code)
-			return option;
+			return 0;
 
+		switch (option[1]) {
+		case D6_OPT_IA_NA:
+		case D6_OPT_IA_PD:
+			if (depth != 0U || option[3] < 12U ||
+			    !d6_option_list_is_well_formed(
+				    option + 16, option + 4 + option[3], depth + 1U))
+				return 0;
+			break;
+		case D6_OPT_IAADDR:
+			if (depth != 1U || option[3] < 24U ||
+			    !udhcpc6_option_list_is_well_formed(
+				    option + 28, (size_t)option[3] - 24U))
+				return 0;
+			break;
+		case D6_OPT_IAPREFIX:
+			if (depth != 1U || option[3] < 29U ||
+			    option[12] > 128U ||
+			    !udhcpc6_option_list_is_well_formed(
+				    option + 33, (size_t)option[3] - 29U))
+				return 0;
+			break;
+		}
 		option += option_size;
 		remaining -= option_size;
 	}
-	return NULL;
+	return 1;
 }
 
+static void *d6_find_option(uint8_t *option, uint8_t *option_end, unsigned code)
+{
+	size_t remaining;
+	uint8_t *found = NULL;
+
+	if (!d6_option_list_is_well_formed(option, option_end, 0U))
+		return NULL;
+	remaining = (size_t)(option_end - option);
+	while (remaining != 0U) {
+		size_t option_size;
+
+		if (!udhcpc6_option_tlv_size(remaining, option[3], &option_size))
+			return NULL;
+		if (option[1] == code && !found)
+			found = option;
+		option += option_size;
+		remaining -= option_size;
+	}
+	return found;
+}
 static void *d6_copy_option(uint8_t *option, uint8_t *option_end, unsigned code)
 {
 	uint8_t *opt = d6_find_option(option, option_end, code);
@@ -133,35 +182,31 @@ static char** new_env(void)
 	return &client6_data.env_ptr[client6_data.env_idx++];
 }
 
-/* put all the parameters into the environment */
-static void option_to_env(uint8_t *option, uint8_t *option_end)
+/* Export only after the complete (bounded) option tree was validated. */
+static int option_to_env_level(uint8_t *option, uint8_t *option_end,
+			       unsigned int depth)
 {
-	size_t remaining = (size_t)(option_end - option);
+	size_t remaining;
 
-	while (remaining >= 4U) {
+	if (!d6_option_list_is_well_formed(option, option_end, depth))
+		return EINVAL;
+	remaining = (size_t)(option_end - option);
+	while (remaining != 0U) {
 		size_t option_size;
 		uint32_t preferred_lifetime, valid_lifetime;
 		char ipv6str[sizeof("ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff")];
 
-		if (option[0] != 0 || option[2] != 0 ||
-		    !udhcpc6_option_tlv_size(remaining, option[3], &option_size))
-			break;
+		if (!udhcpc6_option_tlv_size(remaining, option[3], &option_size))
+			return EINVAL;
 
 		switch (option[1]) {
-		//case D6_OPT_CLIENTID:
-		//case D6_OPT_SERVERID:
 		case D6_OPT_IA_NA:
 		case D6_OPT_IA_PD:
-			/* IA_NA and IA_PD each begin with IAID, T1 and T2. */
-			if (option[3] < (4 + 4 + 4))
-				break;
-			option_to_env(option + 16, option + 4 + option[3]);
+			if (option_to_env_level(option + 16,
+					option + 4 + option[3], depth + 1U) != 0)
+				return EINVAL;
 			break;
-		//case D6_OPT_IA_TA:
 		case D6_OPT_IAADDR:
-			/* IPv6 address (16), preferred lifetime (4), valid (4). */
-			if (option[3] < (16 + 4 + 4))
-				break;
 			move_from_unaligned32(preferred_lifetime, option + 4 + 16);
 			move_from_unaligned32(valid_lifetime, option + 4 + 16 + 4);
 			preferred_lifetime = ntohl(preferred_lifetime);
@@ -174,56 +219,56 @@ static void option_to_env(uint8_t *option, uint8_t *option_end)
 			*new_env() = xasprintf("ipv6=%s", ipv6str);
 			*new_env() = xasprintf("lease=%u", (unsigned)valid_lifetime);
 			break;
-
-		//case D6_OPT_ORO:
-		//case D6_OPT_PREFERENCE:
-		//case D6_OPT_ELAPSED_TIME:
-		//case D6_OPT_RELAY_MSG:
-		//case D6_OPT_AUTH:
-		//case D6_OPT_UNICAST:
-		//case D6_OPT_STATUS_CODE:
-		//case D6_OPT_RAPID_COMMIT:
-		//case D6_OPT_USER_CLASS:
-		//case D6_OPT_VENDOR_CLASS:
-		//case D6_OPT_VENDOR_OPTS:
-		//case D6_OPT_INTERFACE_ID:
-		//case D6_OPT_RECONF_MSG:
-		//case D6_OPT_RECONF_ACCEPT:
-
 		case D6_OPT_IAPREFIX:
-			/* preferred (4), valid (4), prefix length (1), prefix (16). */
-			if (option[3] < (4 + 4 + 1 + 16))
-				break;
 			move_from_unaligned32(preferred_lifetime, option + 4);
 			move_from_unaligned32(valid_lifetime, option + 4 + 4);
 			preferred_lifetime = ntohl(preferred_lifetime);
 			valid_lifetime = ntohl(valid_lifetime);
 			if (!udhcpc6_address_lifetimes_usable(
-					preferred_lifetime, valid_lifetime) ||
-			    option[4 + 4 + 4] > 128U)
+					preferred_lifetime, valid_lifetime))
 				break;
 			sprint_nip6(ipv6str, option + 4 + 4 + 4 + 1);
 			*new_env() = xasprintf("ipv6prefix=%s/%u", ipv6str,
 					       (unsigned)(option[4 + 4 + 4]));
 			break;
 		}
-
 		option += option_size;
 		remaining -= option_size;
 	}
+	return 0;
 }
 
-static char **fill_envp(struct d6_packet *packet)
+static int option_to_env(uint8_t *option, uint8_t *option_end)
+{
+	return option_to_env_level(option, option_end, 0U);
+}
+static char **fill_envp(struct d6_packet *packet, uint8_t *packet_end)
 {
 	char **envp, **curr;
+	int parse_status = 0;
 
 	client6_data.env_ptr = NULL;
 	client6_data.env_idx = 0;
 
 	*new_env() = xasprintf("interface=%s", client_config.interface);
 
-	if (packet)
-		option_to_env(packet->d6_options, packet->d6_options + sizeof(packet->d6_options));
+	if (packet) {
+		if (!packet_end || packet_end < packet->d6_options)
+			parse_status = EINVAL;
+		else
+			parse_status = option_to_env(packet->d6_options, packet_end);
+	} else if (packet_end) {
+		parse_status = EINVAL;
+	}
+
+	if (parse_status != 0) {
+		for (curr = client6_data.env_ptr; curr && *curr; curr++)
+			free(*curr);
+		free(client6_data.env_ptr);
+		client6_data.env_ptr = NULL;
+		client6_data.env_idx = 0;
+		return NULL;
+	}
 
 	envp = curr = client6_data.env_ptr;
 	while (*curr)
@@ -233,12 +278,17 @@ static char **fill_envp(struct d6_packet *packet)
 }
 
 /* Call a script with a par file and env vars */
-static void d6_run_script(struct d6_packet *packet, const char *name)
+static void d6_run_script(struct d6_packet *packet, const char *name,
+			  uint8_t *packet_end)
 {
 	char **envp, **curr;
 	char *argv[3];
 
-	envp = fill_envp(packet);
+	envp = fill_envp(packet, packet_end);
+	if (!envp) {
+		bb_error_msg("refusing DHCPv6 %s script with malformed options", name);
+		return;
+	}
 
 	/* call script */
 	log1("Executing %s %s", client_config.script, name);
@@ -253,7 +303,6 @@ static void d6_run_script(struct d6_packet *packet, const char *name)
 	}
 	free(envp);
 }
-
 
 /*** Sending/receiving packets ***/
 
@@ -775,7 +824,7 @@ static void perform_renew(void)
 		state = RENEW_REQUESTED;
 		break;
 	case RENEW_REQUESTED: /* impatient are we? fine, square 1 */
-		d6_run_script(NULL, "deconfig");
+		d6_run_script(NULL, "deconfig", NULL);
 	case REQUESTING:
 	case RELEASED:
 		change_listen_mode(LISTEN_RAW);
@@ -805,7 +854,7 @@ static void perform_d6_release(struct in6_addr *server_ipv6, struct in6_addr *ou
  * Users requested to be notified in all cases, even if not in one
  * of the states above.
  */
-	d6_run_script(NULL, "deconfig");
+	d6_run_script(NULL, "deconfig", NULL);
 	change_listen_mode(LISTEN_NONE);
 	state = RELEASED;
 }
@@ -1047,7 +1096,7 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 	srand(monotonic_us());
 
 	state = INIT_SELECTING;
-	d6_run_script(NULL, "deconfig");
+	d6_run_script(NULL, "deconfig", NULL);
 	change_listen_mode(LISTEN_RAW);
 	packet_num = 0;
 	timeout = 0;
@@ -1127,7 +1176,7 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 					continue;
 				}
  leasefail:
-				d6_run_script(NULL, "leasefail");
+				d6_run_script(NULL, "leasefail", NULL);
 #if BB_MMU /* -b is not supported on NOMMU */
 				if (opt & OPT_b) { /* background if no lease */
 					bb_info_msg("No lease, forking to background");
@@ -1201,7 +1250,7 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 				}
 				/* Timed out, enter init state */
 				bb_info_msg("Lease lost, entering init state");
-				d6_run_script(NULL, "deconfig");
+				d6_run_script(NULL, "deconfig", NULL);
 				state = INIT_SELECTING;
 				client_config.first_secs = 0; /* make secs field count from 0 */
 				/*timeout = 0; - already is */
@@ -1279,6 +1328,12 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 			packet_end = (uint8_t*)&packet + len;
 		}
 
+		if (packet_end < packet.d6_options ||
+		    !d6_option_list_is_well_formed(packet.d6_options, packet_end, 0U)) {
+			bb_error_msg("malformed DHCPv6 option list, ignoring packet");
+			continue;
+		}
+
 		if ((packet.d6_xid32 & htonl(0x00ffffff)) != xid) {
 			log1("xid %x (our is %x), ignoring packet",
 				(unsigned)(packet.d6_xid32 & htonl(0x00ffffff)), (unsigned)xid);
@@ -1310,9 +1365,9 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 				if (option && option->data[4] != 0) {
 					/* return to init state */
 					bb_info_msg("Received DHCP NAK (%u)", option->data[4]);
-					d6_run_script(&packet, "nak");
+					d6_run_script(&packet, "nak", packet_end);
 					if (state != REQUESTING)
-						d6_run_script(NULL, "deconfig");
+						d6_run_script(NULL, "deconfig", NULL);
 					change_listen_mode(LISTEN_RAW);
 					sleep(3); /* avoid excessive network traffic */
 					state = INIT_SELECTING;
@@ -1489,7 +1544,7 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 				}
 				if (!reply_ipv6) {
 					bb_info_msg("DHCPv6 Reply contains no usable IAADDR; restarting discovery");
-					d6_run_script(NULL, "deconfig");
+					d6_run_script(NULL, "deconfig", NULL);
 					requested_ipv6 = NULL;
 					change_listen_mode(LISTEN_RAW);
 					state = INIT_SELECTING;
@@ -1504,7 +1559,7 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 				timeout = lease_seconds / 2;
 				bb_info_msg("Lease obtained, lease time %u",
 					/*inet_ntoa(temp_addr),*/ (unsigned)lease_seconds);
-				d6_run_script(&packet, state == REQUESTING ? "bound" : "renew");
+				d6_run_script(&packet, state == REQUESTING ? "bound" : "renew", packet_end);
 
 				state = BOUND;
 				change_listen_mode(LISTEN_NONE);

@@ -1051,6 +1051,39 @@ test_dhcpv6_tlv_lengths_are_bounded(void)
 }
 
 static int
+test_dhcpv6_option_lists_consume_the_exact_span(void)
+{
+	static const uint8_t valid_empty_payload[] = { 0, 1, 0, 0 };
+	static const uint8_t valid_options[] = {
+		0, 1, 0, 1, 0xaa,
+		0, 2, 0, 0
+	};
+	static const uint8_t trailing_one_byte[] = { 0, 1, 0, 0, 0 };
+	static const uint8_t trailing_two_bytes[] = { 0, 1, 0, 0, 0, 0 };
+	static const uint8_t trailing_three_bytes[] = { 0, 1, 0, 0, 0, 0, 0 };
+	static const uint8_t truncated_payload[] = { 0, 1, 0, 2, 0xaa };
+	static const uint8_t noncanonical_code[] = { 1, 1, 0, 0 };
+
+	CHECK(udhcpc6_option_list_is_well_formed(NULL, 0U));
+	CHECK(udhcpc6_option_list_is_well_formed(valid_empty_payload,
+						 sizeof(valid_empty_payload)));
+	CHECK(udhcpc6_option_list_is_well_formed(valid_options,
+						 sizeof(valid_options)));
+	CHECK(!udhcpc6_option_list_is_well_formed(NULL, 1U));
+	CHECK(!udhcpc6_option_list_is_well_formed(trailing_one_byte,
+						  sizeof(trailing_one_byte)));
+	CHECK(!udhcpc6_option_list_is_well_formed(trailing_two_bytes,
+						  sizeof(trailing_two_bytes)));
+	CHECK(!udhcpc6_option_list_is_well_formed(trailing_three_bytes,
+						  sizeof(trailing_three_bytes)));
+	CHECK(!udhcpc6_option_list_is_well_formed(truncated_payload,
+						  sizeof(truncated_payload)));
+	CHECK(!udhcpc6_option_list_is_well_formed(noncanonical_code,
+						 sizeof(noncanonical_code)));
+	return 0;
+}
+
+static int
 test_dhcpv6_lifetimes_discard_revoked_and_invalid_addresses(void)
 {
 	CHECK(udhcpc6_address_lifetimes_usable(0U, 0U) == 0);
@@ -1116,6 +1149,7 @@ int main(void)
 	    test_incoming_packets_require_ethernet_bootp_reply_fields() != 0 ||
 	    test_message_type_option_requires_exactly_one_byte() != 0 ||
 	    test_dhcpv6_tlv_lengths_are_bounded() != 0 ||
+	    test_dhcpv6_option_lists_consume_the_exact_span() != 0 ||
 	    test_dhcpv6_lifetimes_discard_revoked_and_invalid_addresses() != 0)
 		return 1;
 

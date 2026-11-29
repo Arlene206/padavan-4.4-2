@@ -90,30 +90,44 @@ assert "test_raw_packet_lengths_reject_underflow_and_truncation() != 0" in test
 # DHCPv6 has the same signed-length subtraction hazard and stale-tail risk.
 d6_dhcpc = read(udhcp_dir + "d6_dhcpc.c")
 assert '#include "udhcpc_script_policy.h"' in d6_dhcpc
+d6_validator = function_body(d6_dhcpc, "static int d6_option_list_is_well_formed(")
 d6_find = function_body(d6_dhcpc, "static void *d6_find_option(")
-d6_env = function_body(d6_dhcpc, "static void option_to_env(")
+d6_env = function_body(d6_dhcpc, "static int option_to_env_level(")
+assert "udhcpc6_option_list_is_well_formed" in policy
+assert "length < 4U" in policy and "length -= option_size;" in policy
+assert "remaining < 4U" in d6_validator and "remaining -= option_size;" in d6_validator
+assert "depth > 1U" in d6_validator
+assert "D6_OPT_IA_NA" in d6_validator and "option + 16" in d6_validator
+assert "D6_OPT_IAADDR" in d6_validator and "option + 28" in d6_validator
+assert "D6_OPT_IAPREFIX" in d6_validator and "option + 33" in d6_validator
+assert "d6_option_list_is_well_formed(option, option_end, 0U)" in d6_find
 assert "udhcpc6_option_tlv_size" in d6_find and "remaining -= option_size;" in d6_find
-assert "udhcpc6_option_tlv_size" in d6_env and "remaining -= option_size;" in d6_env
 assert "option += option[3] + 4;" not in d6_find
+assert "d6_option_list_is_well_formed(option, option_end, depth)" in d6_env
+assert "remaining != 0U" in d6_env and "remaining -= option_size;" in d6_env
 assert "option += 4 + option[3];" not in d6_env
-assert "option[3] < (16 + 4 + 4)" in d6_env
 assert "ntohl(preferred_lifetime)" in d6_env and "ntohl(valid_lifetime)" in d6_env
 assert "udhcpc6_address_lifetimes_usable" in d6_env
 assert "option + 4 + 4 + 4 + 1" in d6_env
 assert "option[4 + 4 + 4]" in d6_env
+assert 'packet_end < packet.d6_options' in d6_dhcpc
+assert 'd6_option_list_is_well_formed(packet.d6_options, packet_end, 0U)' in d6_dhcpc
+assert "static char **fill_envp(struct d6_packet *packet, uint8_t *packet_end)" in d6_dhcpc
+assert "option_to_env(packet->d6_options, packet_end)" in d6_dhcpc
+assert 'd6_run_script(&packet, "nak", packet_end)' in d6_dhcpc
 d6_reply_start = d6_dhcpc.index("/* It's a D6_MSG_REPLY */")
-d6_reply_end = d6_dhcpc.index('d6_run_script(&packet, state == REQUESTING ? "bound" : "renew");', d6_reply_start)
+d6_reply_end = d6_dhcpc.index('d6_run_script(&packet, state == REQUESTING ? "bound" : "renew", packet_end);', d6_reply_start)
 d6_reply = d6_dhcpc[d6_reply_start:d6_reply_end]
 assert "udhcpc6_option_tlv_size" in d6_reply
 assert "udhcpc6_address_lifetimes_usable" in d6_reply
 assert "udhcpc6_valid_lifetime_normalize(valid_lifetime)" in d6_reply
-assert "if (!reply_ipv6)" in d6_reply and 'd6_run_script(NULL, "deconfig");' in d6_reply
+assert "if (!reply_ipv6)" in d6_reply and 'd6_run_script(NULL, "deconfig", NULL);' in d6_reply
 assert "requested_ipv6 = NULL;" in d6_reply and "state = INIT_SELECTING;" in d6_reply
 assert "lease_seconds < 0x10" not in d6_reply
 assert "test_dhcpv6_tlv_lengths_are_bounded" in test
+assert "test_dhcpv6_option_lists_consume_the_exact_span" in test
 assert "test_dhcpv6_lifetimes_discard_revoked_and_invalid_addresses" in test
-assert "test_dhcpv6_tlv_lengths_are_bounded() != 0" in test
-assert "test_dhcpv6_lifetimes_discard_revoked_and_invalid_addresses() != 0" in test
+assert "test_dhcpv6_option_lists_consume_the_exact_span() != 0" in test
 d6_receiver = function_body(d6_dhcpc, "static NOINLINE int d6_recv_raw_packet(")
 assert d6_receiver.index("memset(&packet, 0, sizeof(packet));") < d6_receiver.index("safe_read(fd, &packet, sizeof(packet));")
 assert d6_receiver.index("udhcp_raw_packet_length_is_valid(") < d6_receiver.index("d6_dump_packet(&packet.data);")

@@ -25,6 +25,24 @@ udhcpc6_option_tlv_size(size_t remaining, size_t payload_length,
 	return 1;
 }
 
+/* A TLV list must consume the complete span; 1-3 trailing bytes are malformed. */
+static inline int
+udhcpc6_option_list_is_well_formed(const uint8_t *options, size_t length)
+{
+	if (!options)
+		return length == 0U;
+	while (length != 0U) {
+		size_t option_size;
+
+		if (length < 4U || options[0] != 0 || options[2] != 0 ||
+		    !udhcpc6_option_tlv_size(length, options[3], &option_size))
+			return 0;
+		options += option_size;
+		length -= option_size;
+	}
+	return 1;
+}
+
 /* RFC 9915: discard zero-lifetime leases and preferred > valid addresses. */
 static inline int
 udhcpc6_address_lifetimes_usable(uint32_t preferred_lifetime,
