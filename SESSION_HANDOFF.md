@@ -33,6 +33,8 @@ For code checkpoint `28a5870ff381a3374bdd49dc780ac313a0e6095c`:
 
 The exact-head run results above belong only to SHA `28a5870ff381a3374bdd49dc780ac313a0e6095c`. A handoff-only descendant needs its own documentation check; firmware/source CI results must not be inferred for a later code SHA.
 
+- On the handoff-only commit `0141f6797d226624e21a5c59ca9458abe1a110f9`, AI handoff #46242812605 failed because the execution section described the atomic tree/commit flow without the validator's required literal phrase `one atomic main commit`; this correction adds that phrase. Re-run the documentation contract on this new exact SHA.
+
 ## Verification boundary
 
 - The close-policy host tests and LPRng authentication source checks passed on the exact current code SHA.
@@ -45,7 +47,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session must 
 
 ## Cross-session execution mandate
 
-Continue stability/security work across the whole userland, not only LPRng or p910nd. For each logical fix: modify source and regression coverage, create one complete Git tree and atomic commit, update `main` non-forced with the fetched expected SHA, then inspect Actions for that exact SHA. A PENDING run does not block independent work. Never force-push, never touch the frozen backup, and never claim an unrun test.
+Continue stability/security work across the whole userland, not only LPRng or p910nd. For each logical fix: modify source and regression coverage, create one complete Git tree and publish one atomic main commit, then update `main` non-forced with the fetched expected SHA, then inspect Actions for that exact SHA. A PENDING run does not block independent work. Never force-push, never touch the frozen backup, and never claim an unrun test.
 
 Before context exhaustion, finish the current safe slice, preserve exact CI facts, and leave one actionable next task. Update the roadmap only when repository-wide module status, evidence or priorities materially change.
 
@@ -53,4 +55,4 @@ Before context exhaustion, finish the current safe slice, preserve exact CI fact
 
 1. Inspect exact-head XY-C1 run #46242699183 for SHA `28a5870ff381a3374bdd49dc780ac313a0e6095c`. Confirm the `ioctl()` compile error is gone, then verify TRX output and firmware artifact upload.
 2. Check exact-head NVRAM #46242699118 and process inventory #46242699200; diagnose any failure from its job log. Verify the new descendant's AI handoff workflow after this documentation commit.
-3. If any run remains PENDING, continue another independent stability/security fix rather than waiting. Do not repeat startup recovery or re-audit the completed p910nd/MD5/PGP milestones without new failure evidence.
+3. Confirm the new AI handoff run for this correction commit passes. If any run remains PENDING, continue another independent stability/security fix rather than waiting. Do not repeat startup recovery or re-audit the completed p910nd/MD5/PGP milestones without new failure evidence.

@@ -1,3 +1,11 @@
+## 2026-11-29 — Pin atomic main commit wording in handoff
+
+- Exact-head AI handoff workflow #46242812605 on `0141f6797d226624e21a5c59ca9458abe1a110f9` failed because the cross-session mandate described the complete tree/commit workflow but omitted the validator's required phrase `one atomic main commit`.
+- Added the exact requirement to the handoff and recorded the failed run for transparent follow-up. This is a blocking handoff-contract defect revealed by the just-completed validator; product source unchanged in THIS COMMIT.
+- Re-run the AI handoff contract on this commit's exact SHA. No target firmware or hardware result is implied.
+
+---
+
 ## 2026-11-29 — Close the MD5 response spool on every exit
 
 - The previous MD5 receive fix checked the upload/digest close and terminal ACKs, but a further pass found `md5_receive()` returned success with its final response `tempfd` still open. Read/ACK failures after opening that descriptor also returned through the error label without releasing it, leaking one descriptor per request.
