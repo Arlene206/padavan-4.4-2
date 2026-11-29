@@ -3,51 +3,48 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized development branch: `main`.
-- Live parent main SHA for this checkpoint: `531241306ad73c81fe0074664212eb73f74ad01d` (documentation-only descendant; do not confuse it with the product-source baseline).
-- Latest product-source baseline: `1dac74697dea701007d0d284cfd128a1790dcd57` (vsftpd privilege-socket header self-containment fix and standalone include regression). The subsequent `f6d10ca`, `40606b6`, and `abbec6d` changes concern AI handoff docs / XY-C1 workflow input detection and do not alter firmware C sources.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve unchanged; read-only archive only.
+- Parent main SHA for this atomic NTP receive-boundary slice: `69c19bb204c4ec8094817bcd8b5f3ac7bf7f8ae8`. Re-fetch the live main ref before every subsequent write.
+- Process inventory/lifecycle regression #46324959835 completed SUCCESS on exact SHA `69c19bb204c4ec8094817bcd8b5f3ac7bf7f8ae8` after the wireless restart checker was aligned with sticky aggregate return status.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains a read-only archive; do not modify or delete it.
 
 # Cross-session execution mandate
 
-Continue one implementation stream across GPT conversations. Source fix, focused regression, atomic Git tree/commit, expected-SHA non-forced fast-forward to `main`, then exact-SHA Actions. PASS continues, FAIL is diagnosed and corrected, PENDING permits independent work. Do not force-push, create working branches, or open PRs. Startup/protocol restoration has already been performed once.
+Continue one implementation stream across GPT conversations. Recover the live project once, then execute the active task and move to the next independent stability/security defect. The normal loop is source fix, focused regression, one atomic main commit, non-forced expected-SHA update, then exact-SHA Actions. PASS continues, FAIL is diagnosed and corrected, and PENDING permits independent work. Do not force-push, create working branches, open PRs, or wait idly.
 
-For every multi-file logical slice, create all blobs and one tree, then publish one atomic main commit with the latest main SHA as its parent and a non-forced expected-SHA ref update. Never create per-file intermediate commits. Re-fetch main before each write. Before context exhaustion, finish and validate a safe slice, record the actual SHA and exact Actions state, and leave the next first action below.
+Every multi-file slice must create all blobs, one complete Git tree, and one commit with the latest main SHA as parent, then update main through a non-forced expected-SHA ref update. This must remain one atomic main commit; never create per-file intermediate commits. Re-fetch main before every write. Before context exhaustion, finish a safe slice and record its actual SHA, tests, CI state, and next action.
 
 ## Verified implementation slices
 
-- `ff64b194ad733fcdc33f3cf24fca068614fcac48`: MiniUPnP NAT-PMP/PCP/SSDP truncated UDP datagrams are rejected before parser dispatch. Exact SHA UDP #46319682115 PASS.
-- `781fd47760a0de67e261eaea59cd4fe65a4d62df`: optional NFQUEUE IPv4/UDP framing parser validates version/IHL/lengths/fragmentation/multicast/port before SSDP access; netlink recvmsg truncation is checked. Exact SHA NFQUEUE #46320510093 PASS; optional MIPS `ENABLE_NFQUEUE` build and hardware runtime NOT VERIFIED.
-- `cc0f0e6148e526a10b978b2819ea054b303a7b23`: 802.1x signal callbacks deferred out of async signal context with `sig_atomic_t` + `pselect()`; select FD bounds enforced. Checker fix `e4346a622d168025917fc246579e3e48c3dffc3c` validated by #46321407336 SUCCESS.
-- `1dac74697dea701007d0d284cfd128a1790dcd57`: vsftpd privilege-socket policy header adds direct `<stddef.h>` dependency and standalone include test. Exact SHA vsftpd #46321572307 PASS, MiniUPnP UDP #46321572325 PASS, NFQUEUE #46321572301 PASS, 802.1x #46321572314 PASS, select bounds #46321572281 PASS, Process inventory #46321572347 PASS.
-- `f6d10ca73e76912cfb2ca9e3a6d5cd14f47e3b54`: corrected the AI handoff validator's mandatory checkpoint language after #46321572285. A subsequent exact-SHA failure showed the required literal terms were not all retained.
-- `40606b6ad53e64a245df1ab7f53a189a6f189a31`: added `trunk/user/vsftpd/src/**` to XY-C1 production-input path filters and a detector regression proving production sources trigger firmware builds while host-only fixtures do not. It triggered a fresh XY-C1 run; see active validation below.
-- `abbec6da9391c98de3cf69b04e29fb5805bd5cdf`: documentation-only attempt to restore the exact checkpoint phrases. AI contract run #46322026211 failed on missing `one atomic main commit`; the subsequent checkpoint repair restored this exact invariant and required active-task/verification sections.
-- `531241306ad73c81fe0074664212eb73f74ad01d`: latest AI handoff run #46322173949 exposed the 124-record root log overflow. THIS commit performs the lossless 105-record catch-up rotation and updates the archive index; no product source changed.
+- `ff64b194ad733fcdc33f3cf24fca068614fcac48`: MiniUPnP NAT-PMP/PCP/SSDP truncated UDP datagrams rejected before parser dispatch. Exact SHA UDP #46319682115 PASS.
+- `781fd47760a0de67e261eaea59cd4fe65a4d62df`: optional NFQUEUE IPv4/UDP framing parser validates version/IHL/lengths/fragmentation/multicast/port before SSDP access; netlink truncation checked. Exact SHA NFQUEUE #46320510093 PASS; optional MIPS `ENABLE_NFQUEUE` runtime NOT VERIFIED.
+- `cc0f0e6148e526a10b978b2819ea054b303a7b23`: 802.1x signal callbacks deferred out of async signal context; select descriptor bounds enforced. Checker correction `e4346a622d168025917fc246579e3e48c3dffc3c` validated #46321407336 SUCCESS.
+- `1dac74697dea701007d0d284cfd128a1790dcd57`: vsftpd privilege-socket policy header made self-contained with a standalone include regression. Exact SHA vsftpd #46321572307 PASS and associated MiniUPnP UDP/NFQUEUE, 802.1x, select and Process checks PASS.
+- `fbf1122aebef6f410387ad0cbc3c2350df812048`: lossless development-log rotation. Exact SHA AI handoff #46322437605 PASS.
+- `cddcefce736bab8f39a7cabd62f7e775d9bc47f6`: manual DDNS hostname result-publication errors now propagate to PID 1 notification result; GNU89 source regression added.
+- `126a33768b143be8558dedd3d941145f5a819227`: wireless restart continues AP/WDS/AP-client startup when reload-marker NVRAM publication fails after teardown, while retaining the marker error in the aggregate result.
+- `69c19bb204c4ec8094817bcd8b5f3ac7bf7f8ae8`: Process inventory assertion updated to require sticky aggregate wireless restart status. Exact SHA Process inventory #46324959835 PASS.
 
 ## Active task
 
-Repair the exact-main AI handoff documentation contract, then continue repository-wide P1 reliability/security engineering. The validator is intentionally kept strict: the live handoff must contain the cross-session execution mandate, exact active-task/verification sections, exact checkpoint wording, and atomic-commit/context-continuity rules.
-
-The NVRAM transaction boundary audit #46321572279 completed SUCCESS on source SHA `1dac74697dea701007d0d284cfd128a1790dcd57`; do not continue to label it pending or repeat the completed audit without a new finding.
+This atomic source slice fixes an NTP receive-boundary defect in BusyBox `ntpd.c`. Both peer/client reply receive (`recv()`) and server/client datagram receive (`recv_from_to()`) previously omitted input `MSG_TRUNC`. On datagram sockets, an oversized packet could be copied only up to the 68-byte `msg_t` buffer while the syscall returned 68, causing the existing exact 48/68-byte allowlist to accept a truncated oversized packet. Both receive paths now request `MSG_TRUNC`, so Linux returns the original datagram length and the existing exact-size guard rejects extra bytes. The regression demonstrates the old failure mode, corrected `recvmsg()` and `recv()` length behavior, and unchanged valid 48-/68-byte lengths.
 
 ## Verification boundary
 
-- On exact main SHA `531241306ad73c81fe0074664212eb73f74ad01d`: AI handoff docs #46322173949 FAILED because root dev_log contained 124 dated records. THIS commit rotates the oldest 105 complete entries, retains 20 root records including this rotation note, and updates the archive index. The earlier #46322026211 missing-atomic-commit invariant is corrected in the current handoff. Exact-head rerun is required.
-- On exact SHA `abbec6da`: MiniUPnP select #46322026212 PASS; MiniUPnP UDP #46322026146 PASS; MiniUPnP NFQUEUE #46322026156 PASS; 802.1x #46322026188 PASS.
-- XY-C1 run #46321915967 is tied to SHA `40606b6ad53e64a245df1ab7f53a189a6f189a31`, job #141531742157. At last inspection its Cross-build XY-C1 job was IN_PROGRESS and the Build XY-C1, Verify TRX output, and upload-artifact steps were still pending. Inspect its latest state; require all three steps to pass before calling that product-source baseline L3 verified. Do not transfer its result to unrelated SHAs.
-- Process inventory #46321916036 is also tied to `40606b6` and was IN_PROGRESS at last inspection.
-- NVRAM audit #46321572279 is completed SUCCESS on `1dac746`.
+- Local host regression: GNU89 + `-Wall -Wextra -Werror` + ASan/UBSan compile and runtime PASS for `ntpd_datagram_bounds.c`.
+- THIS commit's exact-head NTP regression workflow, AI handoff documentation contract, and XY-C1 firmware Build/TRX/artifact are pending until Actions starts and completes.
+- XY-C1 run #46321915967 completed SUCCESS on exact SHA `40606b6ad53e64a245df1ab7f53a189a6f189a31`: MIPS cross-build, Build XY-C1, TRX verification and artifact upload all PASS; artifact `XY-C1-firmware-40606b6ad53e64a245df1ab7f53a189a6f189a31` (ID `15335230135`). That result is not transferable to newer product-source changes; this NTP source change is explicitly registered in the XY-C1 production-input path filter and requires a matching-SHA build.
+- AI handoff documentation #46322437605 PASS only on `fbf1122aebef6f410387ad0cbc3c2350df812048`; this handoff/log edit requires new exact-head validation.
 - No physical router/device L4 validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Inspect the new AI handoff documentation contract run triggered by THIS commit. Diagnose any exact-head failure from its first causal assertion; do not weaken the checker.
-2. Inspect XY-C1 run #46321915967 (exact SHA `40606b6`) for Build XY-C1, Verify TRX output, and artifact upload. Confirm Process inventory #46321916036 while checking; no repeated audits.
-3. Continue the next P1 reliability/security implementation slice from the roadmap priority queue (broad RC startup-result propagation / independent service lifecycle and rollback coverage), selecting a concrete unclosed source defect rather than polishing a completed subsystem. Add a focused regression and workflow/build coverage.
-4. Keep XY-C1 L3 and router L4 claims strictly tied to evidence on the relevant source baseline.
+1. Inspect exact push-triggered Actions for THIS commit SHA. Require NTP datagram regression, AI handoff contract and XY-C1 MIPS Build/TRX/artifact to PASS. If any fail, inspect the first causal failure and repair without weakening the test or detector.
+2. If XY-C1 remains pending, continue an independent userland stability/security defect rather than waiting. Preserve the firmware-input path gate for every changed production source.
+3. Resume the next unclosed P1 task from the roadmap, including SmartDNS earlier open work (three-file DHCP rollback, strict lease validation, static-ARP reverse rollback, retryable stage/backup cleanup, atomic manual LAN resolver publication) only after selecting a concrete reproducible source failure. Do not repeat the completed NVRAM transaction audit, manual-DDNS result-publication fix, or wireless reload-marker recovery fix.
+4. Keep L3 firmware evidence tied to the exact source SHA and do not claim router L4 without device validation.
 
 ## Mandatory handoff checkpoint
 
 Mandatory end-of-session handoff checkpoint. The checkpoint is mandatory; a document edit is conditional.
 
-Every session MUST inspect the live repository state before ending: product source/test/build baseline, active task, relevant exact-head Actions, validation boundary, unresolved blockers, and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit. Handoff content changes only when facts materially change.
+Every session MUST inspect live repository state before ending: product source/test/build baseline, active task, relevant exact-head Actions, validation boundary, unresolved blockers, and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.

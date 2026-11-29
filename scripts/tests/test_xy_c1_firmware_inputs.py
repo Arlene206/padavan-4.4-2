@@ -602,5 +602,12 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/vsftpd/src/tests/privsock_fd_header_standalone.c"
         ))
 
+
+    def test_ntpd_receive_source_triggers_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        path = "trunk/user/busybox/busybox-1.24.x/networking/ntpd.c"
+        self.assertEqual(workflow.count('      - "' + path + '"'), 1)
+        self.assertFalse(is_non_firmware_input(path))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

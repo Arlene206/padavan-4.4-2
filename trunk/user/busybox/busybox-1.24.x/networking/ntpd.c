@@ -1756,7 +1756,7 @@ recv_and_process_peer_pkt(peer_t *p)
 	 * TODO: maybe we should check at least what we can: from.port == 123?
 	 */
  recv_again:
-	size = recv(p->p_fd, &msg, sizeof(msg), MSG_DONTWAIT);
+	size = recv(p->p_fd, &msg, sizeof(msg), MSG_DONTWAIT | MSG_TRUNC);
 	if (size < 0) {
 		if (errno == EINTR)
 			/* Signal caught */
@@ -1979,7 +1979,7 @@ recv_and_process_client_pkt(void /*int fd*/)
 	to = get_sock_lsa(G_listen_fd);
 	from = xzalloc(to->len);
 
-	size = recv_from_to(G_listen_fd, &msg, sizeof(msg), MSG_DONTWAIT, from, &to->u.sa, to->len);
+	size = recv_from_to(G_listen_fd, &msg, sizeof(msg), MSG_DONTWAIT | MSG_TRUNC, from, &to->u.sa, to->len);
 	if (size != NTP_MSGSIZE_NOAUTH && size != NTP_MSGSIZE) {
 		char *addr;
 		if (size < 0) {

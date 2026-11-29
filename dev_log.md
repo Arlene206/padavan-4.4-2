@@ -1,3 +1,12 @@
+## 2026-11-29 — Reject oversized datagrams in both NTP receive paths
+
+- Parent main SHA: `69c19bb204c4ec8094817bcd8b5f3ac7bf7f8ae8`. BusyBox `ntpd` peer and server receive paths now pass input `MSG_TRUNC`; the existing exact 48-/68-byte NTP message allowlist sees the original datagram length and rejects packets silently shortened by the receive buffer.
+- Added a Linux datagram-socket regression covering the old unflagged `recvmsg()` behavior, full-length results with input `MSG_TRUNC` for both `recvmsg()` and `recv()`, and compatibility for valid 48-/68-byte packets. Local GNU89/Werror + ASan/UBSan compile/runtime PASS.
+- Added an exact source-contract workflow and registered `ntpd.c` in XY-C1 production-input detection, with a detector unit test. Exact-head NTP/AI docs/XY-C1 Actions are pending at commit time; older XY-C1 #46321915967 PASS applies only to `40606b6`.
+- Parent Process inventory #46324959835 PASS on `69c19bb204c4ec8094817bcd8b5f3ac7bf7f8ae8`. Physical router/L4 validation is not claimed.
+
+---
+
 ## 2026-11-29 — Batch-rotate root development log after AI validator caught 124 records
 
 - Parent main SHA: `531241306ad73c81fe0074664212eb73f74ad01d`; exact-head AI handoff run #46322173949 failed because root `dev_log.md` contained 124 dated entries, above the 119-record maximum. This catch-up rotation preserves the oldest 105 complete entries byte-for-byte in chronological order as `docs/dev-log/2026/11/part-046.md`, leaving the newest 19 prior entries plus this milestone (20 total) in the root.
