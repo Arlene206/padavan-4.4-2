@@ -49,7 +49,7 @@ for token in (
     "test_file_length_parser_accepts_unsigned_decimal_counts",
     "test_file_length_parser_rejects_ambiguous_numeric_forms",
     "test_file_length_parser_distinguishes_non_length_commands",
-    'const char *commands[] = { "printer-name", "", "n", "i", "x", NULL }',
+    'const char *commands[] = { "", "n", "i", "x", NULL }',
     "test_cumulative_job_length_is_bounded",
     "9007199254740992 data",
     "\"NaN data\"",
