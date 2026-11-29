@@ -52,11 +52,28 @@ assert '#include "lpd_file_transfer_policy.h"' in receive
 assert "lpd_parse_file_length(line + 1," in receive
 assert "strtod(line+1,&filename)" not in receive
 assert "file_length_result < 0" in receive
+receive_start = receive.index("int Receive_job(")
+receive_end = receive.index("\n#ifdef ORIGINAL_DEBUG", receive_start)
+receive_job = receive[receive_start:receive_end]
+assert "error[0] = '\\0';" in receive_job
+assert "line_result = lpd_file_transfer_line_result(status, rlen);" in receive_job
+line_error_pos = receive_job.index("line_result == LPD_FILE_TRANSFER_LINE_ERROR")
+line_eof_pos = receive_job.index("line_result == LPD_FILE_TRANSFER_LINE_EOF")
+assert line_error_pos < line_eof_pos
+assert "status = 0;" not in receive_job[line_error_pos:line_eof_pos]
+assert "if (status != 0 || error[0] != '\\0')" in receive_job
+assert "check_prn_status(\"BUSY or ERROR\", clientaddr);" in receive_job
+assert "Remove_tempfiles();" in receive_job
+assert "return status != 0 ? status : -1;" in receive_job
+assert "#if 0//JY1111" not in receive_job
 assert "lpd_file_job_size_add(jobsize, file_len, &jobsize)" in receive
 assert "LPD_MAX_EXACT_FILE_LENGTH 9007199254740991.0" in receive_policy
 assert "900719925474099.0" in receive_policy
 assert "if (*cursor && !isspace(*cursor))" in receive_policy
 for token in (
+    "test_receive_line_status_and_eof_are_distinguished",
+    "lpd_file_transfer_line_result(1, 12)",
+    "lpd_file_transfer_line_result(0, -1)",
     "test_complete_write_is_success",
     "test_failed_or_unexpected_write_results_fail_closed",
     "test_timeout_fails_even_after_write_helper_success",

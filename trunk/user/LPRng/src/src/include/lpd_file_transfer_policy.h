@@ -8,6 +8,27 @@
 
 #define LPD_FILE_TRANSFER_EINTR_RETRY_LIMIT 8U
 
+#define LPD_FILE_TRANSFER_LINE_ERROR (-1)
+#define LPD_FILE_TRANSFER_LINE_EOF 0
+#define LPD_FILE_TRANSFER_LINE_DATA 1
+
+/*
+ * Link_line_read() returns zero both for a complete line and for a clean EOF,
+ * and returns a nonzero LINK error for timeouts, partial lines or socket errors.
+ * Only zero bytes with a zero status are the normal end of an LPD job stream.
+ */
+static inline int
+lpd_file_transfer_line_result(int read_status, int read_length)
+{
+	if (read_status != 0 || read_length < 0) {
+		if (read_status == 0)
+			errno = EINVAL;
+		return LPD_FILE_TRANSFER_LINE_ERROR;
+	}
+	return read_length == 0 ? LPD_FILE_TRANSFER_LINE_EOF :
+		LPD_FILE_TRANSFER_LINE_DATA;
+}
+
 typedef ssize_t (*lpd_file_transfer_write_fn)(int fd, const void *buffer,
                                                size_t length);
 

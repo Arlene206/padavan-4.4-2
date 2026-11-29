@@ -130,6 +130,29 @@ test_empty_and_invalid_write_arguments(void)
 }
 
 static void
+test_receive_line_status_and_eof_are_distinguished(void)
+{
+	assert(lpd_file_transfer_line_result(0, 0) ==
+	       LPD_FILE_TRANSFER_LINE_EOF);
+	assert(lpd_file_transfer_line_result(0, 1) ==
+	       LPD_FILE_TRANSFER_LINE_DATA);
+	assert(lpd_file_transfer_line_result(0, 127) ==
+	       LPD_FILE_TRANSFER_LINE_DATA);
+
+	/* A failed or truncated line is never an orderly job-stream EOF. */
+	assert(lpd_file_transfer_line_result(1, 0) ==
+	       LPD_FILE_TRANSFER_LINE_ERROR);
+	assert(lpd_file_transfer_line_result(1, 12) ==
+	       LPD_FILE_TRANSFER_LINE_ERROR);
+	assert(lpd_file_transfer_line_result(-1, 0) ==
+	       LPD_FILE_TRANSFER_LINE_ERROR);
+	errno = 0;
+	assert(lpd_file_transfer_line_result(0, -1) ==
+	       LPD_FILE_TRANSFER_LINE_ERROR);
+	assert(errno == EINVAL);
+}
+
+static void
 test_complete_write_is_success(void)
 {
 	assert(!lpd_file_transfer_write_failed(0, 0));
@@ -236,6 +259,7 @@ test_cumulative_job_length_is_bounded(void)
 int
 main(void)
 {
+	test_receive_line_status_and_eof_are_distinguished();
 	test_complete_write_is_success();
 	test_failed_or_unexpected_write_results_fail_closed();
 	test_timeout_fails_even_after_write_helper_success();

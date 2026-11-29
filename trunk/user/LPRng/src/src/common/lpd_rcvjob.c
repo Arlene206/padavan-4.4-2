@@ -132,6 +132,7 @@ int Receive_job( int *sock, char *input )
 	char *s, *filename;			/* name of control or data file */
 	const char *filename_end;
 	int file_length_result;
+	int line_result;
 	int temp_fd = -1;				/* used for file opening and locking */
 	int filetype;				/* type of file - control or data */
 	int fd;						/* for log file */
@@ -158,6 +159,7 @@ fclose(aaaaaa);
 	Init_line_list(&files);
 	Init_line_list(&info);
 	Init_job(&job);
+	error[0] = '\0';
 
 	Name = "RECV";
 
@@ -310,11 +312,17 @@ fclose(aaaaaa);
 #endif
 
 
-		if( rlen == 0 || status ){
+		line_result = lpd_file_transfer_line_result(status, rlen);
+		if (line_result == LPD_FILE_TRANSFER_LINE_ERROR) {
+			ack = ACK_RETRY;
+			SNPRINTF(error, errlen)
+				_("Receive_job: reading transfer line from '%s' failed"),
+				ShortRemote_FQDN );
+			goto error;
+		}
+		if (line_result == LPD_FILE_TRANSFER_LINE_EOF) {
 			DEBUGF(DRECV1)( "Receive_job: ending reading from remote" );
-			/* treat like normal closing of connection */
 			line[0] = 0;
-			status = 0;
 			break;
 		}
 
@@ -518,15 +526,58 @@ fclose(aaaaaa);
 
  error:
 
-#if 0//JY1111
-	if( temp_fd > 0 ) close(temp_fd); temp_fd = -1;
-	if( fifo_fd > 0 ){
-		Do_unlock( fifo_fd );
-		close(fifo_fd); fifo_fd = -1;
+	/*
+	 * The ASUS build streams DATA_FILE bytes directly to fd_print.  The
+	 * historic spool-queue cleanup below is disabled for this path, but
+	 * temporary files, descriptors and the peer socket still belong to
+	 * this request and must be released on both success and failure.
+	 */
+	if (temp_fd >= 0) {
+		(void)close(temp_fd);
+		temp_fd = -1;
+	}
+	if (fifo_fd >= 0) {
+		(void)Do_unlock(fifo_fd);
+		(void)close(fifo_fd);
+		fifo_fd = -1;
+	}
+	if (hold_fd >= 0) {
+		(void)close(hold_fd);
+		hold_fd = -1;
+	}
+	Remove_tempfiles();
+
+	Free_line_list(&info);
+	Free_line_list(&files);
+	Free_job(&job);
+	Free_line_list(&l);
+
+	if (status != 0 || error[0] != '\0') {
+		if (error[0] == '\0') {
+			SNPRINTF(error, errlen)
+				_("Receive_job: transfer from '%s' failed"),
+				ShortRemote_FQDN );
+		}
+		if (ack == 0)
+			ack = ACK_FAIL;
+		buffer[0] = (char)ack;
+		SNPRINTF(buffer + 1, sizeof(buffer) - 1) "%s\n", error );
+		DEBUGF(DRECV1)("Receive_job: reporting transfer failure: %s", error);
+		if (sock && *sock >= 0) {
+			(void)Link_send(ShortRemote_FQDN, sock,
+				Send_job_rw_timeout_DYN, buffer, safestrlen(buffer), 0);
+			Link_close(sock);
+		}
+		check_prn_status("BUSY or ERROR", clientaddr);
+		return status != 0 ? status : -1;
 	}
 
-	Remove_tempfiles();
-	if( error[0] ){
+	if (sock && *sock >= 0)
+		Link_close(sock);
+	check_prn_status(ONLINE, "");
+	return 0;
+}
+
 #ifdef ORIGINAL_DEBUG//JY@1020
 		DEBUGF(DRECV1)("Receive_job: error, removing job" );
 		DEBUGFC(DRECV4)Dump_job("Receive_job - error", &job );
