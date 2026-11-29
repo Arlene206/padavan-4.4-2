@@ -39,6 +39,9 @@ on:
       - "trunk/user/vsftpd/src/sysutil.c"
       - "trunk/user/vsftpd/src/sysutil.h"
       - "trunk/user/vsftpd/src/tests/sysutil_ftruncate.c"
+      - "trunk/user/vsftpd/src/sysdeputil.c"
+      - "trunk/user/vsftpd/src/vsf_privsock_fd_policy.h"
+      - "trunk/user/vsftpd/src/tests/privsock_fd_policy.c"
       - "trunk/user/vsftpd/src/ls.c"
       - "trunk/user/vsftpd/src/sysstr.c"
       - "trunk/user/vsftpd/src/sysstr.h"
@@ -96,6 +99,9 @@ on:
       - "trunk/user/vsftpd/src/sysutil.c"
       - "trunk/user/vsftpd/src/sysutil.h"
       - "trunk/user/vsftpd/src/tests/sysutil_ftruncate.c"
+      - "trunk/user/vsftpd/src/sysdeputil.c"
+      - "trunk/user/vsftpd/src/vsf_privsock_fd_policy.h"
+      - "trunk/user/vsftpd/src/tests/privsock_fd_policy.c"
       - "trunk/user/vsftpd/src/ls.c"
       - "trunk/user/vsftpd/src/sysstr.c"
       - "trunk/user/vsftpd/src/sysstr.h"
@@ -196,6 +202,12 @@ jobs:
             trunk/user/vsftpd/src/tests/sysutil_ftruncate.c \
             -o /tmp/vsftpd-sysutil-ftruncate
           /tmp/vsftpd-sysutil-ftruncate
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -iquote trunk/user/vsftpd/src \
+            trunk/user/vsftpd/src/tests/privsock_fd_policy.c \
+            -o /tmp/vsftpd-privsock-fd-policy
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/vsftpd-privsock-fd-policy
       - name: Verify vsftpd configuration publication and startup gates
         run: |
           python3 - <<'PY'
@@ -241,6 +253,9 @@ jobs:
           vsftpd_dataio = Path("trunk/user/vsftpd/src/ftpdataio.c").read_text()
           vsftpd_listing_policy = Path("trunk/user/vsftpd/src/ftp_listing_policy.h").read_text()
           vsftpd_sysutil = Path("trunk/user/vsftpd/src/sysutil.c").read_text()
+          vsftpd_sysdeputil = Path("trunk/user/vsftpd/src/sysdeputil.c").read_text()
+          vsftpd_privsock_fd_policy = Path("trunk/user/vsftpd/src/vsf_privsock_fd_policy.h").read_text()
+          privsock_fd_test = Path("trunk/user/vsftpd/src/tests/privsock_fd_policy.c").read_text()
           vsftpd_sysutil_header = Path("trunk/user/vsftpd/src/sysutil.h").read_text()
           vsftpd_truncate_test = Path("trunk/user/vsftpd/src/tests/sysutil_ftruncate.c").read_text()
           vsftpd_ls = Path("trunk/user/vsftpd/src/ls.c").read_text()
@@ -1402,6 +1417,25 @@ jobs:
           ):
               assert token in ipaddrparse_test
 
+          recv_fd = function_body(vsftpd_sysdeputil, "vsf_sysutil_recv_fd(const int sock_fd)")
+          assert '#include "vsf_privsock_fd_policy.h"' in vsftpd_sysdeputil
+          assert "vsf_privsock_fd_message_is_valid(&msg, p_cmsg)" in recv_fd
+          assert "MSG_CMSG_CLOEXEC" in recv_fd
+          assert "recvchar != 0" in recv_fd
+          assert "MSG_CTRUNC" in vsftpd_privsock_fd_policy
+          assert "cmsg_level != SOL_SOCKET" in vsftpd_privsock_fd_policy
+          assert "cmsg_type != SCM_RIGHTS" in vsftpd_privsock_fd_policy
+          assert "cmsg_len != CMSG_LEN(sizeof(int))" in vsftpd_privsock_fd_policy
+          assert "CMSG_NXTHDR" in vsftpd_privsock_fd_policy
+          for token in (
+              "test_one_well_formed_passed_descriptor_is_accepted",
+              "test_truncated_control_data_is_rejected",
+              "test_missing_or_wrong_control_type_is_rejected",
+              "test_malformed_control_length_is_rejected",
+              "test_additional_control_message_is_rejected",
+          ):
+              assert token in privsock_fd_test
+
           paths = (
               ".github/workflows/vsftpd-stability.yml",
               "trunk/user/rc/src/services_stor.c",
@@ -1434,6 +1468,9 @@ jobs:
               "trunk/user/vsftpd/src/ftp_share_mode_policy.h",
               "trunk/user/vsftpd/src/tests/ftp_share_mode_policy.c",
               "trunk/user/vsftpd/src/tests/sysutil_ftruncate.c",
+              "trunk/user/vsftpd/src/sysdeputil.c",
+              "trunk/user/vsftpd/src/vsf_privsock_fd_policy.h",
+              "trunk/user/vsftpd/src/tests/privsock_fd_policy.c",
               "trunk/user/vsftpd/src/privops.c",
               "trunk/user/vsftpd/src/privops.h",
               "trunk/user/vsftpd/src/postprivparent.c",

@@ -8,6 +8,7 @@
  */
 
 #include "sysdeputil.h"
+#include "vsf_privsock_fd_policy.h"
 #include "str.h"
 #include "sysutil.h"
 #include "utility.h"
@@ -1089,25 +1090,30 @@ vsf_sysutil_recv_fd(const int sock_fd)
   msg.msg_control = cmsgbuf;
   msg.msg_controllen = sizeof(cmsgbuf);
   msg.msg_flags = 0;
-  /* In case something goes wrong, set the fd to -1 before the syscall */
+  /* In case something goes wrong, set the fd to -1 before the syscall. */
   p_fd = (int*)CMSG_DATA(CMSG_FIRSTHDR(&msg));
-  *p_fd = -1;  
+  *p_fd = -1;
+#ifdef MSG_CMSG_CLOEXEC
+  retval = recvmsg(sock_fd, &msg, MSG_CMSG_CLOEXEC);
+#else
   retval = recvmsg(sock_fd, &msg, 0);
+#endif
   if (retval != 1)
   {
     die("recvmsg");
   }
   p_cmsg = CMSG_FIRSTHDR(&msg);
-  if (p_cmsg == NULL)
+  if (!vsf_privsock_fd_message_is_valid(&msg, p_cmsg))
   {
-    die("no passed fd");
+    die("invalid passed fd control message");
   }
-  /* We used to verify the returned cmsg_level, cmsg_type and cmsg_len here,
-   * but Linux 2.0 totally uselessly fails to fill these in.
-   */
+  if (recvchar != 0)
+  {
+    die("invalid passed fd marker");
+  }
   p_fd = (int*)CMSG_DATA(p_cmsg);
   recv_fd = *p_fd;
-  if (recv_fd == -1)
+  if (recv_fd < 0)
   {
     die("no passed fd");
   }

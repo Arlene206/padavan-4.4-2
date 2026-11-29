@@ -1,3 +1,14 @@
+## 2026-11-29 — Validate vsftpd privilege-socket fd messages
+
+- Parent main SHA: `1d15c3c97845f1d228d21760a14a6dfd6bd80cd9`; production source, regression, CI and handoff changes are THIS COMMIT.
+- `vsf_sysutil_recv_fd()` accepted the first ancillary record without verifying that it was a complete `SOL_SOCKET/SCM_RIGHTS` control message for exactly one fd. It ignored `MSG_CTRUNC` and additional control headers, weakening validation at the privilege-separated process boundary.
+- Added strict validation for exactly one SCM_RIGHTS descriptor, no truncation or extra headers, and the expected one-byte protocol marker. Request `MSG_CMSG_CLOEXEC` where supported so passed descriptors are not inherited across exec.
+- Added GNU89/Werror ASan/UBSan tests for valid, missing, wrong-type, truncated, malformed-length and extra-header cases. Extended vsftpd push/PR filters and source-contract checks.
+- No local checkout/compile is available; exact-head vsftpd test and production source contract are pending. Previous LPD #46318017105, reaper #46318017107, NVRAM #46318017160, MiniUPnP #46318017126 and handoff #46318017133 PASS on `1d15c3c`; XY-C1 #46318017092 remained at Build XY-C1 with TRX/artifact pending.
+- Next: validate this exact-head vsftpd slice and same-SHA XY-C1 build artifacts.
+
+---
+
 ## 2026-11-29 — Stop LPRng listener select busy-loop
 
 - Parent main SHA: `76f7f36bdd7ad4fa74e86929b96d61d3543c8866`; source, policy, regression, checker and handoff update is THIS COMMIT.
