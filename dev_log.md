@@ -1,3 +1,12 @@
+## 2026-11-29 — Roll back LPD printer state when worker fork fails
+
+- Parent main SHA: `69096ce4f81619fc522a5e5eb41734717d109494`; the resulting SHA is this atomic change and should be resolved from live `main` at the next takeover.
+- New failure found in `trunk/user/LPRng/src/src/common/lpd.c`: the `fork() < 0` branch was empty. Execution fell through into parent publication and set `lptstatus.pid = -1` / `lptstatus.busy = TRUE` after the pre-fork reservation set `MFP_busy=1`. No worker exists to emit SIGCHLD, so the printer can remain permanently busy.
+- Add a GNU89 fork-result policy that invokes rollback on failure, preserves the original fork errno across cleanup, and falls back to EAGAIN if fork failure leaves errno unset. Production rollback clears lptstatus/global/NVRAM busy state under the printer lock, clears the busy IP and closes/resets the accepted client socket before accepting another job.
+- Add regression coverage for parent PID, child zero, failure with explicit EAGAIN, failure with unset errno, callback errno clobber, and missing rollback callback. Wire a GNU89 ASan/UBSan test and source contract into the LPRng workflow. Exact-head Actions pending; no hardware printer test is claimed.
+
+---
+
 ## 2026-11-29 — Guard IGMPproxy pselect descriptor and raw-socket startup
 
 - Main parent SHA: `182b9c5fa8fa34d4ad07b56fc0228866bfd57cb1`; resulting SHA is THIS COMMIT (resolve from Git history on next takeover).

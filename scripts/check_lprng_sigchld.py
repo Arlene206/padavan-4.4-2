@@ -300,3 +300,50 @@ assert "can't listen on ASUS LPR port" in main_body
 assert '(void)unlink("/var/run/lpdparent.pid");' in main_body
 
 print("LPRng signal-handler safety integration contract: PASS")
+
+
+# A failed fork has no child to emit SIGCHLD; undo the pre-fork reservation.
+_lpd_root = Path(__file__).resolve().parents[1]
+_lpd_source = (_lpd_root / "trunk/user/LPRng/src/src/common/lpd.c").read_text()
+_fork_policy = (_lpd_root / "trunk/user/LPRng/src/src/include/lpd_fork_failure_policy.h").read_text()
+_fork_test = (_lpd_root / "trunk/user/LPRng/src/src/tests/lpd_fork_failure_policy.c").read_text()
+
+assert '#include "lpd_fork_failure_policy.h"' in _lpd_source
+assert "typedef void (*lpd_fork_failure_rollback_fn)(void *context);" in _fork_policy
+assert "fork_errno = errno != 0 ? errno : EAGAIN;" in _fork_policy
+assert "errno = fork_errno;" in _fork_policy
+assert "lpd_handle_fork_result((pid_t)childpid," in _lpd_source
+
+_fork_call = _lpd_source.index("childpid = fork();")
+_fork_result = _lpd_source.index("lpd_handle_fork_result", _fork_call)
+_fork_continue = _lpd_source.index("continue;", _fork_result)
+_child_branch = _lpd_source.index("if (childpid == 0)", _fork_result)
+_parent_publish = _lpd_source.index("lptstatus.pid = childpid", _child_branch)
+assert _fork_call < _fork_result < _fork_continue < _child_branch < _parent_publish
+
+_rollback_start = _lpd_source.index("static void\nlpd_rollback_failed_fork(void *context)")
+_rollback_end = _lpd_source.index("\n}", _rollback_start) + 2
+_rollback_source = _lpd_source[_rollback_start:_rollback_end]
+for _required in (
+    'file_lock("printer")',
+    "lptstatus.busy = FALSE;",
+    "lptstatus.pid = 0;",
+    "lptstatus.addr[0] = 0;",
+    "busy = FALSE;",
+    'nvram_set_int_temp("MFP_busy", 0);',
+    'nvram_set_temp("u2ec_busyip", "");',
+    "file_unlock(lock);",
+    "(void)close(*client_fd);",
+    "*client_fd = -1;",
+):
+    assert _required in _rollback_source, _required
+
+for _required in (
+    "lpd_handle_fork_result((pid_t)42, fake_rollback, &state)",
+    "lpd_handle_fork_result((pid_t)0, fake_rollback, &state)",
+    "lpd_handle_fork_result((pid_t)-1, fake_rollback, &state)",
+    "assert(errno == EAGAIN);",
+    "assert(errno == EINVAL);",
+    "assert(state.rollback_count == 1);",
+):
+    assert _required in _fork_test, _required

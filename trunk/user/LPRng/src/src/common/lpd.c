@@ -38,6 +38,7 @@
 #include "lpd_read_length_policy.h"
 #include <process_io_retry_policy.h>
 #include "lpd_child_reap_policy.h"
+#include "lpd_fork_failure_policy.h"
 #include "lpd_socket_send_policy.h"
 #include "lpd_printer_io_policy.h"
 
@@ -161,7 +162,29 @@ lpd_send_client_response(int sockfd, const void *buffer, size_t length,
 }
 
 char g_useUsb = TRUE;
-char busy = FALSE; //Add by Lisa
+char busy = FALSE;
+
+/* No worker exists to emit SIGCHLD after a failed fork. Roll back the
+ * printer reservation and release the accepted client before continuing. */
+static void
+lpd_rollback_failed_fork(void *context)
+{
+    int *client_fd = (int *)context;
+    int lock = file_lock("printer");
+
+    lptstatus.busy = FALSE;
+    lptstatus.pid = 0;
+    lptstatus.addr[0] = 0;
+    busy = FALSE;
+    nvram_set_int_temp("MFP_busy", 0);
+    nvram_set_temp("u2ec_busyip", "");
+    file_unlock(lock);
+
+    if (client_fd != NULL && *client_fd >= 0) {
+        (void)close(*client_fd);
+        *client_fd = -1;
+    }
+} //Add by Lisa
 void check_prn_status(char *status_prn, char *cliadd_prn); //Added by Jiahao
 void processReq_Raw(int fd); //Added by Jiahao
 
@@ -674,10 +697,14 @@ int main(int argc, char *argv[])
 
 	file_unlock(lock);
 
-        if( (childpid = fork() ) < 0)
-        {
+        childpid = fork();
+        if (lpd_handle_fork_result((pid_t)childpid,
+                                   lpd_rollback_failed_fork,
+                                   &clisockfd) < 0) {
+            syslog(LOG_ERR, "cannot fork LPD worker: %m");
+            continue;
         }
-        else if(childpid == 0) 
+        if (childpid == 0) 
         {
 		//syslog(LOG_NOTICE, "Printing %d\n", LPRflag);
 

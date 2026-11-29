@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "trunk/user/LPRng/**"
       - ".github/workflows/lprng-sigchld-regression.yml"
       - "scripts/check_lprng_sigchld.py"
       - "trunk/user/LPRng/src/src/common/lpd.c"
@@ -29,6 +30,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "trunk/user/LPRng/**"
       - ".github/workflows/lprng-sigchld-regression.yml"
       - "scripts/check_lprng_sigchld.py"
       - "trunk/user/LPRng/src/src/common/lpd.c"
@@ -112,3 +114,14 @@ jobs:
             "$RUNNER_TEMP/lpd-exact-child-wait-policy"
       - name: Verify SIGCHLD handler defers all child work
         run: python3 scripts/check_lprng_sigchld.py
+
+      - name: Compile and run GNU89 ASan/UBSan fork-failure rollback regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            -Itrunk/user/LPRng/src/src/include \
+            trunk/user/LPRng/src/src/tests/lpd_fork_failure_policy.c \
+            -o /tmp/lpd_fork_failure_policy_test
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            /tmp/lpd_fork_failure_policy_test

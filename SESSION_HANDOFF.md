@@ -1,3 +1,9 @@
+## Current continuation checkpoint
+
+- The active main parent for this LPD fix is `69096ce4f81619fc522a5e5eb41734717d109494`; the next live main SHA is the new atomic commit.
+- Newly discovered LPD failure: the empty `fork() < 0` block allowed parent-side busy publication despite no child being created. This slice adds a tested rollback policy and clears printer/NVRAM state plus the client socket on fork failure.
+- Exact-head IGMPproxy host regression #46247013403 and AI handoff docs #46247014235 passed on `69096ce4f81619fc522a5e5eb41734717d109494`. NVRAM audit #46247013446 and process lifecycle #46247013393 also passed. XY-C1 #46247013425 was still in `Build XY-C1`; TRX and artifact upload had not started at last inspection.
+
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development commits belong on `main` only.
@@ -7,6 +13,10 @@
 - Startup/branch recovery completed once; do not restart it.
 
 ## Active task
+### Immediate independent fix: LPD worker fork failure
+
+The freshly inspected `lpd.c` fork-error branch was empty. A failed fork fell into parent handling, publishing a negative worker PID and a busy printer even though no worker exists to emit SIGCHLD. The current commit rolls back the printer status and NVRAM reservation and closes the accepted client descriptor. Its exact-head LPRng sanitizer/source-contract Action is the next gate.
+
 
 IGMPproxy descriptor bounds and raw-socket startup failure propagation.
 
@@ -44,9 +54,15 @@ Every session MUST inspect live `main` and compare it with this checkpoint befor
 
 # Cross-session execution mandate
 
+Maintain cross-conversation continuity for this same authorized development task.
+
 Continue the same authorized development task across GPT conversations without asking the user what to do next. For each logical source fix, inspect callers/error paths, add regression coverage, run tests, then publish one atomic main commit. Create all blobs, one complete Git tree and one commit before updating `main` with non-forced compare-and-swap tied to the exact fetched parent SHA. Never force-push, create a development branch or alter the frozen backup. Match Actions results to exact `head_sha`; pending checks do not block independent work. Before context exhaustion, finish the safe slice and leave this handoff accurate. Never claim unrun tests, firmware artifacts or hardware checks.
 
 ## Exact first action for the next GPT
+1. Inspect the exact-current-SHA LPRng SIGCHLD/fork-failure workflow and AI handoff contract; resolve failures from the first causal log.
+2. Recheck XY-C1 run #46247013425 and any new run for the live SHA; verify Build, TRX and artifact upload independently.
+3. Continue other independent userland stability work while builds are pending; do not repeat already completed slices absent new failure evidence.
+
 
 1. Fetch live `main`; inspect exact-head IGMPproxy patch-application, GNU89 sanitizer/source-contract and AI docs checks. Confirm patch applies to the checksum-pinned upstream 0.3.
 2. Inspect that same SHA's XY-C1 Build XY-C1, Verify TRX output and artifact-upload steps independently. Diagnose failures from the first causal job log; do not transfer ancestor SHA results.
