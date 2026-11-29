@@ -78,7 +78,7 @@ def main() -> None:
     # Both workflow triggers must run the same source and regression checks.
     workflow = (ROOT / ".github/workflows/eeprom-mtd-read-policy.yml").read_text()
     push_paths, pull_paths = workflow.split("  pull_request:", 1)
-    pull_paths = pull_paths.split("\\npermissions:", 1)[0]
+    pull_paths = pull_paths.split("\npermissions:", 1)[0]
     for path in ("trunk/user/shared/src/flash_mtd.c",
                  "trunk/user/shared/src/flash_mtd_read_status_policy.h",
                  "trunk/user/shared/src/tests/flash_mtd_read_status_policy.c"):
