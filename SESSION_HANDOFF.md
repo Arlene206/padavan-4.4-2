@@ -1,3 +1,21 @@
+## 2026-11-29 — Correct PPPoE checker regex escaping
+
+- Parent main SHA: `ecc229d305e0642e9ed79fcb09b581434fd4825e`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Immediate review of the previous checker patch found its Python raw-regex pattern contained doubled backslashes, so it would match literal backslash sequences rather than whitespace. Corrected the pattern to use single regex escapes (`\s`, `\(`, `\)`) while retaining strict two-argument/call-terminator matching. This is a checker-only correction; production source is unchanged.
+- Exact-head Process #46211968570 and AI handoff #46211968516 were IN_PROGRESS on parent SHA at the time of this correction. No local execution is available. Check exact-head push Actions for this commit before closing the PPPoE contract repair.
+ 
+## First action for the next GPT
+
+1. Inspect exact-head Process lifecycle and AI documentation runs for this regex correction. Read the first causal log if either fails; keep the two-argument call contract strict.
+2. Continue the P1 RC startup-result propagation queue with a bounded defect from an independent service/module, plus regression and source-contract integration.
+3. Preserve frozen backup; main-only atomic tree commits and non-force expected-SHA updates.
+
+## Session boundary
+
+Do not repeat startup recovery. The PPPoE product-source L3 boundary remains `d0c76a0ee43526eea15d30021b109e054720ad77` (Build/TRX/artifact PASS); this commit only changes the checker and project records. No L4 hardware validation is claimed.
+
+---
+
 ## 2026-11-29 — Make PPPoE readiness contract formatting-independent
 
 - Parent main SHA: `4ef2e05477cd039f489e80241cdb103731b8be57`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

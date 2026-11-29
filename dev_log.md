@@ -1,3 +1,12 @@
+## 2026-11-29 — Correct PPPoE checker regex escaping
+
+- Parent SHA: `ecc229d305e0642e9ed79fcb09b581434fd4825e`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Review found the previous whitespace-tolerant regex was over-escaped in the Python raw string: it would match literal backslashes rather than line breaks/spaces. Replaced its doubled backslashes with normal regex escapes while preserving the exact two-argument readiness-call requirement. This changes only the checker; production C is unchanged.
+- Parent exact-head Process #46211968570 and AI docs #46211968516 were IN_PROGRESS when this correction was prepared. Local tests NOT RUN (no checkout); exact-head verification is required.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 — Make PPPoE readiness contract formatting-independent
 
 - Parent SHA: `4ef2e05477cd039f489e80241cdb103731b8be57`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
