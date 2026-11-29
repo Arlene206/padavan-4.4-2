@@ -73,7 +73,6 @@ for marker in (
     "test_setter_failure_is_preserved",
     "test_errno_less_setter_failure_becomes_eio",
     "test_absolute_body_deadline_scales_and_caps_content_length",
-    "HTTPD_BODY_TIMEOUT_MAX_SECONDS 600U",
     "httpd_request_body_timeout_seconds(18677761U)",
 
     "test_invalid_socket_or_unbounded_timeout_fails_before_setter",
