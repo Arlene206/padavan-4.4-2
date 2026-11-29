@@ -1,3 +1,12 @@
+## 2026-11-29 — Bound RAETH RX descriptor lengths to the DMA mapping
+
+- Parent main SHA: d2dd50121df7d6bd7af264bfb0c61cb8a6fbe4f7; independent memory-safety fix across base PDMA, HW-LRO and RSS.
+- All six RX functions used hardware-provided PLEN values in skb_put() without checking against the size of the buffer mapped for DMA. A corrupt/oversized descriptor could move skb->tail beyond the mapped payload; a short Ethernet frame could also reach eth_type_trans() without a complete Ethernet header.
+- Added a shared length policy requiring packet_length >= ETH_HLEN and packet_length <= the exact DMA mapped length. The six paths validate before skb_put(); invalid frames are freed, counted as dropped on GE1 or the safely validated GE2 pseudo interface, and branch to the existing RX recycle label so the replacement DMA buffer is installed normally.
+- Added GNU89/Werror ASan/UBSan tests for minimum Ethernet header, zero/short frames, exact buffer limit, one-byte overflow, undersized mapping and UINT_MAX; extended the six-function source contract, focused workflow and XY-C1 production-header trigger/unit test. Exact-head Actions pending; no MIPS DMA or physical packet-path result is claimed.
+
+---
+
 ## 2026-11-29 — Extend GE2 fail-closed RX target guard to HW-LRO and RSS
 
 - Parent main SHA: f3324b76dbf2a416d0c3546fe7bcee8e1e2f4075; follow-up atomic kernel-source completion.

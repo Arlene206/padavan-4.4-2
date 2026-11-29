@@ -4,6 +4,8 @@ from pathlib import Path
 
 root = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth")
 policy = (root / "raeth_pdma_rx_target_policy.h").read_text()
+length_policy = (root / "raeth_pdma_rx_length_policy.h").read_text()
+length_test = (root / "tests/raeth_pdma_rx_length_policy.c").read_text()
 test = (root / "tests/raeth_pdma_rx_target_policy.c").read_text()
 workflow = Path(".github/workflows/raeth-pdma-rx-target.yml").read_text()
 
@@ -38,13 +40,22 @@ for filename, signature in functions:
     assert "struct PSEUDO_ADAPTER *p_ad = netdev_priv(ei_local->pseudo_dev);" not in body, signature
 
     guard = body.index("raeth_pdma_rx_target_valid(")
+    length_guard = body.index("raeth_pdma_rx_length_valid(")
+    skb_put = body.index("skb_put(rx_skb, length)")
     drop = body.index("dev_kfree_skb_any(rx_skb);", guard)
     recycle_jump = body.index("goto rx_recycle;", drop)
     assign = body.index("rx_skb->dev = pseudo_dev;", guard)
     deliver_receive = body.index("netif_receive_skb(rx_skb)", assign)
     deliver_legacy = body.index("netif_rx(rx_skb)", assign)
     recycle_label = body.index("rx_recycle:", recycle_jump)
-    assert guard < drop < recycle_jump < assign < deliver_receive < recycle_label
+    assert guard < length_guard < skb_put < assign < deliver_receive < recycle_label
+    assert drop < recycle_jump < length_guard
+    invalid_length = body[length_guard:skb_put]
+    assert "dev_kfree_skb_any(rx_skb);" in invalid_length
+    assert "goto rx_recycle;" in invalid_length
+    assert "rx_ring->rxd_info4.SP == 2" in invalid_length
+    assert "netdev_priv(pseudo_dev)" in invalid_length
+    assert "ei_local->stat.rx_dropped++;" in invalid_length
     assert assign < deliver_legacy < recycle_label
     assert "ei_local->stat.rx_dropped++;" in body[guard:recycle_label]
 
@@ -59,6 +70,12 @@ for filename, signature in functions:
     assert "ei_local->stat.rx_dropped++;" in error_body
 
 assert "return source_port != 2U || pseudo_dev_present;" in policy
+assert "packet_length >= minimum_length" in length_policy
+assert "packet_length <= mapped_length" in length_policy
+for token in ("14U, 1500U, 14U", "13U, 1500U, 14U",
+              "1500U, 1500U, 14U", "1501U, 1500U, 14U",
+              "UINT_MAX, UINT_MAX, 14U", "UINT_MAX, 1500U, 14U"):
+    assert token in length_test, token
 for token in (
     "raeth_pdma_rx_target_valid(0U, 0)",
     "raeth_pdma_rx_target_valid(1U, 0)",
@@ -73,6 +90,8 @@ for path in (
     "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_hwlro.c",
     "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_rss.c",
     "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_rx_target_policy.h",
+    "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_rx_length_policy.h",
+    "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_length_policy.c",
     "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_target_policy.c",
     "scripts/check_raeth_pdma_rx_target.py",
     ".github/workflows/raeth-pdma-rx-target.yml",

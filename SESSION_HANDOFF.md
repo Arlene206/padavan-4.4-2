@@ -1,55 +1,52 @@
 ## Current continuation checkpoint
 
-- Current main parent for the cross-backend RAETH optional-GE2 receive guard: f3324b76dbf2a416d0c3546fe7bcee8e1e2f4075. This follow-up covers the matching HW-LRO and RSS paths after the base PDMA path was hardened.
-- Confirmed defect across all six receive functions: base PDMA, HW-LRO, and RSS rings 0–3 each may receive GE2 source-port frames even though pseudo-netdev registration is optional. The base path now guards/drops these packets; the just-inspected HW-LRO/RSS functions shared the same unchecked prologue pointer and uninitialized-skb-device fallback.
-- All six paths now use the shared target policy, snapshot the optional pseudo netdev, drop missing-target GE2 skbs before NAT/stack delivery, count primary drops, and recycle the descriptor through the existing mapped-buffer path. Allocation/map error paths derive pseudo private data only when the pointer is non-NULL.
-- The policy ASan/UBSan boundary test passed locally and in the dedicated parent Action; cross-backend extension now requires exact-head rerun.
+- Current main parent for this RAETH RX descriptor-length safety fix: d2dd50121df7d6bd7af264bfb0c61cb8a6fbe4f7.
+- New defect found across all six receive paths (base PDMA, HW-LRO, RSS rings 0–3): descriptor-provided PLEN was passed to skb_put() without verifying that the packet length fit the buffer mapped for DMA or that it contained a complete Ethernet header.
+- The new shared policy requires length >= ETH_HLEN and <= the exact mapped size (MAX_RX_LENGTH for base PDMA; per-ring map_size for HW-LRO/RSS). It runs before skb_put(). Invalid frames are freed, counted, and the already-staged replacement buffer is returned via the normal RX descriptor recycle path.
+- Exact-head GNU89 ASan/UBSan policy tests and six-function source-contract workflow pending; XY-C1 must verify the new production header is a firmware trigger. No hardware result claimed.
 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; development commits only on main.
-- Parent main SHA: f3324b76dbf2a416d0c3546fe7bcee8e1e2f4075; it includes the base-PDMA GE2 fail-closed fix, infosvr select-FD guard and HTTPD listener select-FD guard.
+- Parent source SHA: d2dd50121df7d6bd7af264bfb0c61cb8a6fbe4f7; includes base PDMA + RSS/HW-LRO GE2 fail-closed checks, HTTPD listener select descriptor guard and infosvr select descriptor guard.
 - Frozen backup: backup/pre-plugin-overhaul-2026-11-14, last confirmed 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable. Prior compare was diverged (main 5,829 ahead, backup 1 ahead; merge base f6239a74b3feb03a056f937630e3f020e0445ec6). Never update/delete it.
-- Legacy PR #1 remains closed/unmerged; CA trust-store and AliDDNS HMAC work was already ported and verified. Do not repeat that audit.
-- Startup and branch recovery have been performed once already; do not repeat the bootstrap audit.
+- Legacy PR #1 remains closed/unmerged; CA trust-store and AliDDNS HMAC work was ported and verified. Do not repeat that audit.
+- Startup and branch recovery completed once; do not repeat bootstrap.
 
-## Exact-head CI evidence before this follow-up
+## Exact-head CI evidence before this fix
 
-For parent SHA f3324b76dbf2a416d0c3546fe7bcee8e1e2f4075:
-- RAETH base-PDMA optional GE2 receive regression #46249385426: SUCCESS (GNU89 ASan/UBSan policy binary and its source checker both passed).
-- AI handoff #46249385358, MiniUPnP descriptor #46249385359, Process lifecycle/inventory #46249385392: still in progress on last poll.
-- NVRAM transaction audit #46249385442 and Switch CLI ioctl status #46249385452: still in progress.
-- XY-C1 Firmware Validation #46249385434: in progress in cross-build job; Build, TRX and artifact upload not yet proven.
-- HTTPD listener descriptor / umbrella checks from parent d5eefef7b0b6cfc6e1897b0726ff8f542c6b217c: SUCCESS.
-- Earlier infosvr focused test #46248386809 on c0f7ee7a06a9f9a05bf0cc38e7dbadae37cf5b97: SUCCESS. No earlier XY-C1 L3 is transferred to current main.
+For parent SHA d2dd50121df7d6bd7af264bfb0c61cb8a6fbe4f7:
+- RAETH optional GE2 receive target workflow #46249680683: SUCCESS across all six receive backends (ASan/UBSan policy test and source checker).
+- AI handoff #46249680656: SUCCESS.
+- Switch CLI status #46249680702, MiniUPnP descriptor #46249680696, NVRAM transaction audit #46249680691: SUCCESS.
+- XY-C1 Firmware Validation #46249680783: IN_PROGRESS at cross-build job; no Build/TRX/artifact result yet.
+- Earlier base-PDMA check #46249385426: SUCCESS on parent f3324b76dbf2a416d0c3546fe7bcee8e1e2f4075; it does not cover the new HW-LRO/RSS/length extension.
 
 ## Active task
 
-### RAETH optional GE2 receive target — all backends
-- raeth_pdma_rx_target_valid() requires a live pseudo netdev for source port 2 and allows GE1/other source ports without one.
-- Applied to rt2880_eth_recv, fe_hw_lro_recv, and fe_rss0_recv through fe_rss3_recv.
-- Each missing-target path frees the skb before any protocol, NAT, or stack delivery, counts the drop on the primary netdev, and recycles the newly DMA-mapped buffer through the normal descriptor path.
-- Each allocation/map failure stats path checks pseudo_dev before netdev_priv.
-- Dedicated workflow checks six source functions and runs the GNU89 ASan/UBSan policy regression; XY-C1 trigger tests cover raether.c, raether_hwlro.c, raether_rss.c and the shared production policy header.
+### RAETH RX descriptor mapped-length validation
+
+- All six RX paths validate source-port target availability and now also validate packet length before skb_put().
+- The length must be at least ETH_HLEN and at most the precise DMA mapping length. This prevents invalid PLEN from extending skb tail beyond the DMA buffer and blocks truncated Ethernet headers from reaching eth_type_trans().
+- Invalid frames are freed and counted; the already mapped replacement buffer remains owned by the descriptor-recycle path.
+- Dedicated host workflow builds two GNU89 ASan/UBSan policy binaries and runs a source-order contract across base PDMA, HW-LRO and RSS0–RSS3. XY-C1 input detection includes the new production header.
 
 ## Verification boundary
-- L1: inspected optional pseudo registration failure handling and all base-PDMA/HW-LRO/RSS GE2 source-port receive paths.
-- L2: local policy test PASS on parent; exact-head all-backend test/source Action pending.
-- L3: exact-head XY-C1 build, TRX verification and artifact upload pending.
-- L4: NOT VERIFIED; no actual GE2 packet, DMA hardware or physical-router test is claimed.
+- L1: inspected DMA mapping size, PLEN construction, skb_put(), pseudo target gate and all six RX descriptor-recycle paths.
+- L2: exact-head sanitizer/source Actions pending.
+- L3: exact-head XY-C1 Build, TRX verification and artifact upload pending.
+- L4: NOT VERIFIED; no MIPS runtime or physical Ethernet traffic claim.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live main and compare it with this checkpoint before ending or handing off. Verify product-source baseline, active task, exact-head Actions, validation boundary, blockers and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information and must be reflected when it changes the active gate or next action. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action are already accurate, explicitly conclude this check with no file change and no commit; do not create a no-op commit.
+Every session MUST inspect live main and compare it with this checkpoint before ending or handing off. Verify product-source baseline, active task, exact-head Actions, validation boundary, blockers and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information and must be reflected when it changes the active gate or next action. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action are already accurate, conclude with no file change or no-op commit.
 
 # Cross-session execution mandate
 
-Maintain cross-conversation continuity for this same authorized development task.
-
-Continue the same authorized development task across GPT conversations without asking the user what to do next. For each logical source fix, inspect callers/error paths, add regression coverage, run tests, then publish one atomic main commit. Create all blobs, one complete Git tree and one commit before updating main with non-forced compare-and-swap tied to the exact fetched parent SHA. Never force-push, create a development branch or alter the frozen backup. Match Actions results to exact head_sha; pending checks do not block independent work. Before context exhaustion, finish the safe slice and leave this handoff accurate. Never claim unrun tests, firmware artifacts or hardware checks.
+Continue the same authorized task across GPT conversations without asking the user what to do next. For each logical source fix, inspect callers/error paths, add regression coverage, run tests, then publish one atomic main commit. Create the complete Git tree and one commit before updating main with non-forced compare-and-swap against the exact fetched parent SHA. Never force-push, create a development branch or alter the frozen backup. Match Actions to exact head_sha; pending jobs do not block independent work. Never claim unrun tests, firmware artifacts or hardware checks.
 
 ## Exact first action for the next GPT
 
-1. Inspect this SHA's exact-head RAETH optional-GE2 workflow: confirm the policy sanitizer, six-function source contract, AI handoff and XY-C1 input detection; fix only first-causal failures.
-2. Check matching XY-C1 Action for production-input detection, Build XY-C1, TRX verification and artifact upload individually; do not wait if still pending.
-3. Continue broad reliability/security review outside RAETH RX, QDMA reclaim/queue mapping, PDMA TSO rollback, infosvr and HTTPD slices unless new exact-SHA evidence finds a regression.
+1. Inspect this SHA's RAETH mapped-length and GE2 target sanitizer/source contract. Fix only first-causal failures.
+2. Check its matching XY-C1 run for production-input detection, Build XY-C1, TRX verification and artifact upload separately. Do not wait on pending jobs.
+3. Continue broad userland/kernel reliability and security review outside already hardened RAETH RX, infosvr and HTTPD descriptor paths unless fresh evidence finds a regression.

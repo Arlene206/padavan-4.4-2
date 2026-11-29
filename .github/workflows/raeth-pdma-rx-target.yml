@@ -8,6 +8,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_hwlro.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_rss.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_rx_target_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_rx_length_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_length_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_target_policy.c"
       - "scripts/check_raeth_pdma_rx_target.py"
       - ".github/workflows/raeth-pdma-rx-target.yml"
@@ -18,6 +20,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_hwlro.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_rss.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_rx_target_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_rx_length_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_length_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_target_policy.c"
       - "scripts/check_raeth_pdma_rx_target.py"
       - ".github/workflows/raeth-pdma-rx-target.yml"
@@ -42,5 +46,12 @@ jobs:
             -o "$RUNNER_TEMP/raeth-pdma-rx-target"
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
             UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/raeth-pdma-rx-target"
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            -I trunk/linux-4.4.x/drivers/net/ethernet/raeth \
+            trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_length_policy.c \
+            -o "$RUNNER_TEMP/raeth-pdma-rx-length"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/raeth-pdma-rx-length"
       - name: Verify all PDMA RX backend routing and null-target cleanup
         run: python3 scripts/check_raeth_pdma_rx_target.py

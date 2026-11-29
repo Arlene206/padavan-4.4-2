@@ -15,6 +15,7 @@
 #include "raether_hwlro.h"
 #include "ra_mac.h"
 #include "raeth_pdma_rx_target_policy.h"
+#include "raeth_pdma_rx_length_policy.h"
 
 static struct proc_dir_entry *proc_rss_ring1, *proc_rss_ring2, *proc_rss_ring3;
 
@@ -425,10 +426,7 @@ int fe_rss0_recv(struct net_device *dev,
 
 		prefetch(rx_skb->data);
 
-		/* skb processing */
-		skb_put(rx_skb, length);
-
-		/* A GE2 packet cannot be delivered without its registered netdev. */
+		/* Reject unrouteable GE2 frames before touching the packet payload. */
 		pseudo_dev = ei_local->pseudo_dev;
 		if (unlikely(!raeth_pdma_rx_target_valid(
 				rx_ring->rxd_info4.SP, pseudo_dev != NULL))) {
@@ -437,6 +435,24 @@ int fe_rss0_recv(struct net_device *dev,
 			ei_local->stat.rx_dropped++;
 			goto rx_recycle;
 		}
+
+		/* Never let an RX descriptor extend skb tail beyond its DMA mapping. */
+		if (unlikely(!raeth_pdma_rx_length_valid(length, map_size, ETH_HLEN))) {
+			pr_err_ratelimited("dropping RX frame with invalid length %u (mapped %u)\n",
+					   length, map_size);
+			dev_kfree_skb_any(rx_skb);
+			if (rx_ring->rxd_info4.SP == 2) {
+				struct PSEUDO_ADAPTER *p_ad = netdev_priv(pseudo_dev);
+
+				p_ad->stat.rx_dropped++;
+			} else {
+				ei_local->stat.rx_dropped++;
+			}
+			goto rx_recycle;
+		}
+
+		/* skb processing */
+		skb_put(rx_skb, length);
 
 		if (rx_ring->rxd_info4.SP == 2) {
 			rx_skb->dev = pseudo_dev;
@@ -647,10 +663,7 @@ int fe_rss1_recv(struct net_device *dev,
 
 		prefetch(rx_skb->data);
 
-		/* skb processing */
-		skb_put(rx_skb, length);
-
-		/* A GE2 packet cannot be delivered without its registered netdev. */
+		/* Reject unrouteable GE2 frames before touching the packet payload. */
 		pseudo_dev = ei_local->pseudo_dev;
 		if (unlikely(!raeth_pdma_rx_target_valid(
 				rx_ring->rxd_info4.SP, pseudo_dev != NULL))) {
@@ -659,6 +672,24 @@ int fe_rss1_recv(struct net_device *dev,
 			ei_local->stat.rx_dropped++;
 			goto rx_recycle;
 		}
+
+		/* Never let an RX descriptor extend skb tail beyond its DMA mapping. */
+		if (unlikely(!raeth_pdma_rx_length_valid(length, map_size, ETH_HLEN))) {
+			pr_err_ratelimited("dropping RX frame with invalid length %u (mapped %u)\n",
+					   length, map_size);
+			dev_kfree_skb_any(rx_skb);
+			if (rx_ring->rxd_info4.SP == 2) {
+				struct PSEUDO_ADAPTER *p_ad = netdev_priv(pseudo_dev);
+
+				p_ad->stat.rx_dropped++;
+			} else {
+				ei_local->stat.rx_dropped++;
+			}
+			goto rx_recycle;
+		}
+
+		/* skb processing */
+		skb_put(rx_skb, length);
 
 		if (rx_ring->rxd_info4.SP == 2) {
 			rx_skb->dev = pseudo_dev;
@@ -865,10 +896,7 @@ int fe_rss2_recv(struct net_device *dev,
 
 		prefetch(rx_skb->data);
 
-		/* skb processing */
-		skb_put(rx_skb, length);
-
-		/* A GE2 packet cannot be delivered without its registered netdev. */
+		/* Reject unrouteable GE2 frames before touching the packet payload. */
 		pseudo_dev = ei_local->pseudo_dev;
 		if (unlikely(!raeth_pdma_rx_target_valid(
 				rx_ring->rxd_info4.SP, pseudo_dev != NULL))) {
@@ -877,6 +905,24 @@ int fe_rss2_recv(struct net_device *dev,
 			ei_local->stat.rx_dropped++;
 			goto rx_recycle;
 		}
+
+		/* Never let an RX descriptor extend skb tail beyond its DMA mapping. */
+		if (unlikely(!raeth_pdma_rx_length_valid(length, map_size, ETH_HLEN))) {
+			pr_err_ratelimited("dropping RX frame with invalid length %u (mapped %u)\n",
+					   length, map_size);
+			dev_kfree_skb_any(rx_skb);
+			if (rx_ring->rxd_info4.SP == 2) {
+				struct PSEUDO_ADAPTER *p_ad = netdev_priv(pseudo_dev);
+
+				p_ad->stat.rx_dropped++;
+			} else {
+				ei_local->stat.rx_dropped++;
+			}
+			goto rx_recycle;
+		}
+
+		/* skb processing */
+		skb_put(rx_skb, length);
 
 		if (rx_ring->rxd_info4.SP == 2) {
 			rx_skb->dev = pseudo_dev;
@@ -1083,10 +1129,7 @@ int fe_rss3_recv(struct net_device *dev,
 
 		prefetch(rx_skb->data);
 
-		/* skb processing */
-		skb_put(rx_skb, length);
-
-		/* A GE2 packet cannot be delivered without its registered netdev. */
+		/* Reject unrouteable GE2 frames before touching the packet payload. */
 		pseudo_dev = ei_local->pseudo_dev;
 		if (unlikely(!raeth_pdma_rx_target_valid(
 				rx_ring->rxd_info4.SP, pseudo_dev != NULL))) {
@@ -1095,6 +1138,24 @@ int fe_rss3_recv(struct net_device *dev,
 			ei_local->stat.rx_dropped++;
 			goto rx_recycle;
 		}
+
+		/* Never let an RX descriptor extend skb tail beyond its DMA mapping. */
+		if (unlikely(!raeth_pdma_rx_length_valid(length, map_size, ETH_HLEN))) {
+			pr_err_ratelimited("dropping RX frame with invalid length %u (mapped %u)\n",
+					   length, map_size);
+			dev_kfree_skb_any(rx_skb);
+			if (rx_ring->rxd_info4.SP == 2) {
+				struct PSEUDO_ADAPTER *p_ad = netdev_priv(pseudo_dev);
+
+				p_ad->stat.rx_dropped++;
+			} else {
+				ei_local->stat.rx_dropped++;
+			}
+			goto rx_recycle;
+		}
+
+		/* skb processing */
+		skb_put(rx_skb, length);
 
 		if (rx_ring->rxd_info4.SP == 2) {
 			rx_skb->dev = pseudo_dev;
