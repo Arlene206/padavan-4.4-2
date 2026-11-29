@@ -100,7 +100,7 @@ void reset_printer(int sec);
 int check_par_usb_prn();//JY: 20031104 change to int from void
 DWORD RECV(int sockfd , PBYTE pRcvbuf , DWORD dwlen , DWORD timeout);
 
-int  fdPRN=0; //File descriptor of the printer port
+int  fdPRN = -1; //File descriptor of the printer port
 char g_useUsb = TRUE;
 char busy = FALSE; //Add by Lisa
 void check_prn_status(char *status_prn, char *cliadd_prn); //Added by Jiahao
@@ -847,7 +847,7 @@ int processReq(int sockfd)
                         	fdPRN = open("/dev/lp0",O_RDWR);
                         }
 
-                        if(fdPRN == 0)
+                        if(fdPRN < 0)
                         {
                             //Failed to open printer port
                             //PRINT("Can not open lp0 errno -> %d \n",errno);

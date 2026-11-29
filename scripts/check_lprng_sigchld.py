@@ -99,6 +99,12 @@ open_printer = source[open_start:copy_start]
 assert 'open("/dev/usb/lp0",O_RDWR)' in open_printer
 assert 'open("/dev/lp0",O_RDWR)' in open_printer
 assert 'open("dev/lp0",O_RDWR)' not in open_printer
+process_start = source.index("int processReq(int sockfd)")
+open_start = source.index("case NET_CMD_ID_OPEN:", process_start)
+close_start = source.index("case NET_CMD_ID_CLOSE:", open_start)
+open_command = source[open_start:close_start]
+assert "if(fdPRN < 0)" in open_command
+assert "if(fdPRN == 0)" not in open_command
 
 read_start = source.index("case NET_CMD_ID_READ:")
 read_break = source.index("                    break;", read_start)

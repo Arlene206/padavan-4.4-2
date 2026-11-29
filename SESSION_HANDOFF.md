@@ -18,20 +18,17 @@
 
 ## Active task
 
-LPRng READ-command source-checker repair:
-- The new READ command policy test itself compiled and passed under GNU89/Werror/ASan/UBSan, and the child reaper and PID/raw-stream policy tests also passed on source SHA `1c04f74c90df4bbbefcc7d57c7e733e767acd962`.
-- The LPRng workflow then failed only in `scripts/check_lprng_sigchld.py`: its newly added READ branch slice searched for a double-escaped newline marker that is not present in the source. Replace that brittle marker with the actual branch `break;` and the subsequent outer `free(para_buf);` boundary.
-- Exact-head LPRng run #46223436834 failed at this checker assertion; AI docs #46223436918 passed; Process inventory #46223436787 passed; Process lifecycle regression #46223436825, NVRAM #46223436768 and XY-C1 #46223436813 were still in progress at last observation.
-- After checker repair, inspect Actions for the repair commit's exact SHA. Do not reuse a parent result.
+LPRng printer-open failure detection:
+- The `NET_CMD_ID_OPEN` worker opens `/dev/usb/lp0` or `/dev/lp0`, but its error branch tested `fdPRN == 0`. POSIX `open()` reports failure with `-1`, so a missing/permission-denied printer device could be treated as successfully opened after `ioctl(-1, ...)` failed and the local status value remained zero.
+- Changed the descriptor sentinel to `-1` and the failure check to `fdPRN < 0`. Descriptor 0 remains a valid successful open.
+- The source checker extracts the actual `NET_CMD_ID_OPEN` case and requires the negative-descriptor check while rejecting the old zero comparison.
+- Parent SHA `de775e77814724bc87714ea8b4cae1952405b883`: LPRng #46223590828 PASS and AI docs #46223590830 PASS. This runtime change needs fresh exact-head LPRng, Process/inventory, NVRAM, AI and XY-C1 validation.
 
 ## Verification boundary
 
-Exact-head Actions for source SHA `1c04f74c90df4bbbefcc7d57c7e733e767acd962`:
-- LPRng SIGCHLD/reliability regression #46223436834: **FAIL** in the Python source checker after all three GNU89/Werror/ASan/UBSan policy executables passed; failure was the incorrectly escaped READ branch extraction delimiter.
-- AI handoff documentation #46223436918: **PASS**.
-- Process lifecycle inventory #46223436787: **PASS**.
-- Process regression #46223436825, NVRAM transaction audit #46223436768, and XY-C1 firmware Build/TRX/artifact #46223436813: **IN_PROGRESS** at the last observation.
-- Checker repair is committed on a new SHA and needs fresh exact-head LPRng, Process/inventory, NVRAM, AI-doc and XY-C1 results. No L3 firmware PASS or physical-router L4 result is claimed.
+- Source SHA `1c04f74c90df4bbbefcc7d57c7e733e767acd962`: child-reaper, PID/raw-stream I/O and READ-length policy executables all passed GNU89/Werror/ASan/UBSan; Python source checker failed only because its READ branch extraction delimiter was double-escaped. AI docs #46223436918, Process inventory #46223436787 and Process regression #46223436825 PASS. NVRAM #46223436768 and XY-C1 #46223436813 were IN_PROGRESS at last observation.
+- Checker-only repair SHA `de775e77814724bc87714ea8b4cae1952405b883`: LPRng #46223590828 PASS and AI docs #46223590830 PASS.
+- The printer-open descriptor fix is committed on a new runtime SHA; inspect its exact-head LPRng, Process/inventory, NVRAM, AI and XY-C1 checks. No L3 firmware PASS or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 

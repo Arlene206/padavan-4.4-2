@@ -1,3 +1,12 @@
+## 2026-11-29 — Detect LPRng printer open failures by negative descriptor
+
+- Production defect: the ASUS `NET_CMD_ID_OPEN` path tested `fdPRN == 0` as its "failed to open printer port" condition. POSIX `open()` returns `-1` on failure, so a missing or inaccessible `/dev/usb/lp0` or `/dev/lp0` was allowed to continue through `ioctl(-1, LPGETSTATUS, ...)`; the zero-initialized status could then be interpreted as success and the client received ERR_SUCCESS.
+- Changed the global descriptor sentinel to `-1` and the open failure condition to `fdPRN < 0`. Descriptor zero remains a valid successful open.
+- Extended the LPRng source checker to extract the `NET_CMD_ID_OPEN` branch, require the negative-fd failure condition and reject the old `== 0` check.
+- Parent checker repair SHA `de775e77814724bc87714ea8b4cae1952405b883`: LPRng #46223590828 PASS and AI docs #46223590830 PASS. The new runtime SHA needs fresh exact-head verification; no L3/L4 claim.
+
+---
+
 ## 2026-11-29 — Fix LPRng READ source-checker branch extraction
 
 - Exact-head LPRng run #46223436834 on `1c04f74c90df4bbbefcc7d57c7e733e767acd962` showed the child-reaper, bounded PID/raw-stream I/O and new READ-length C regression executables all PASS under GNU89/Werror/ASan/UBSan.
