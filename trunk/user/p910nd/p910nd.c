@@ -432,7 +432,8 @@ ssize_t writeBuffer(Buffer_t * b)
 			}
 		}
 	}
-	else if (b->eof_read)
+	else if (p910nd_buffer_finish_after_eof(
+			b->eof_read, (size_t)b->bytes, b->err))
 		b->eof_sent = 1;
 	
 	/* Return the write() result, -1 (error) or #bytes written. */
@@ -468,6 +469,7 @@ int copy_stream(int fd, int lp)
 		struct timespec lastnetactivity;
 		int timer = 0;
 		int time_status;
+		int timeout_expired = 0;
 		Buffer_t printerToNetworkBuffer;
 		initBuffer(&printerToNetworkBuffer, lp, fd, 0);
 		fd_set readfds;
@@ -560,7 +562,7 @@ int copy_stream(int fd, int lp)
 						dolog(LOG_DEBUG,"wrote %d bytes to network\n",result);
 				}
 			}
-			if (timeoutparam > 0) {
+			if (timeoutparam > 0 && !timeout_expired) {
 				if (clock_gettime(CLOCK_MONOTONIC, &now) < 0)
 					return -1;
 				time_status = p910nd_timespec_elapsed(
@@ -569,8 +571,15 @@ int copy_stream(int fd, int lp)
 				if (time_status < 0)
 					return -1;
 				if (time_status) {
-					networkToPrinterBuffer.eof_sent = 1;
+					/* Stop accepting input but drain bytes already queued. */
+					networkToPrinterBuffer.eof_read = 1;
+					networkToPrinterBuffer.eof_sent =
+						p910nd_buffer_finish_after_eof(
+							networkToPrinterBuffer.eof_read,
+							(size_t)networkToPrinterBuffer.bytes,
+							networkToPrinterBuffer.err);
 					printerToNetworkBuffer.err = 1;
+					timeout_expired = 1;
 				}
 			}
 		}

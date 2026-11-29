@@ -1,3 +1,12 @@
+## 2026-11-30 — Drain accepted p910nd print data before idle-timeout EOF
+
+- Parent main: `6c2627087d89010320965eff2a4620a67f8d1a2e`. In bidirectional `-b -t N` mode, idle timeout set `networkToPrinterBuffer.eof_sent = 1` unconditionally. If the printer was backpressured, data already accepted from the client remained queued and the loop exited, silently truncating the print job.
+- Timeout now marks network input EOF (preventing more client reads) and only marks output EOF once the queue is empty or the output path has failed. `writeBuffer()` applies the same completion policy after partial writes; timeout handling is one-shot.
+- Added a GNU89/Werror ASan/UBSan regression matrix for EOF with pending bytes, empty queues, output errors and non-EOF states; source checker pins the timeout transition and rejects premature direct EOF completion. Existing p910nd workflow watches all touched paths.
+- Parent 6c WSD XML/NULL/high-byte regression #46289131872, Process inventory #46289131925, MiniUPnP #46289131901 and AI handoff #46289131891 PASS. XY-C1 #46289131942 and NVRAM #46289131867 were in progress at last poll. New p910nd and XY-C1 Actions are pending on this source SHA; no local test result is claimed.
+
+---
+
 ## 2026-11-30 — Fix missing NULL definition in WSD regression fixture
 
 - Parent main: `09987a32370f398e7111ffe003097af0778c9dac`. Exact-head WSD XML policy Action #46288939738 failed at C compilation, not at runtime: the new test used `NULL` without including `<stddef.h>`. Compiler diagnostic pointed to `wsd_boot_info_policy_test.c:44`.

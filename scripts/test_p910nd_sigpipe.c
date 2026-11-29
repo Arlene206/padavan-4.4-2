@@ -160,6 +160,17 @@ test_byte_counters_do_not_overflow_signed_int(void)
 }
 
 static void
+test_eof_completion_waits_for_buffer_drain(void)
+{
+	assert(!p910nd_buffer_finish_after_eof(0, 0, 0));
+	assert(!p910nd_buffer_finish_after_eof(1, 5, 0));
+	assert(p910nd_buffer_finish_after_eof(1, 0, 0));
+	assert(p910nd_buffer_finish_after_eof(1, 5, 1));
+	assert(!p910nd_buffer_finish_after_eof(0, 5, 1));
+}
+
+
+static void
 test_zero_length_write_progress_contract(void)
 {
 	assert(p910nd_write_no_progress(0, 1));
@@ -333,6 +344,7 @@ main(void)
 	test_io_retries_interrupted_calls();
 	test_io_would_block_is_transient();
 	test_zero_length_write_progress_contract();
+	test_eof_completion_waits_for_buffer_drain();
 	test_byte_counters_do_not_overflow_signed_int();
 	test_monotonic_timespec_policy();
 	test_select_fd_bounds_are_checked_before_fd_set();

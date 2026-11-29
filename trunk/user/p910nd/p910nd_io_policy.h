@@ -12,6 +12,18 @@
  * unsigned long long limit. */
 typedef unsigned long long p910nd_byte_count_t;
 
+/*
+ * EOF is complete only after queued output has drained. An output error is
+ * the sole exception: the caller must discard pending bytes to unblock.
+ */
+static inline int
+p910nd_buffer_finish_after_eof(int eof_read, size_t pending_bytes,
+                               int output_error)
+{
+	return eof_read && (pending_bytes == 0 || output_error);
+}
+
+
 static inline p910nd_byte_count_t
 p910nd_byte_count_add(p910nd_byte_count_t total, size_t amount)
 {

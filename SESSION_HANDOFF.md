@@ -1,4 +1,4 @@
-## 2026-11-30 — Repair WSD NULL continuation regression fixture include
+## 2026-11-30 — Preserve queued p910nd print data on idle timeout
 
 - Parent main: `5212bec8b8245cda06f8b79fe592bc0ec7123f32`. The WSD XML reflection workflow #46288690064 and HTTP framing #46288690014 both PASS, as do MiniUPnP #46288690217, Process inventory #46288690061 and AI handoff #46288690028 on the exact parent SHA.
 - `set_getresp()` treats `next` as optional elsewhere and its production caller `init_getresp()` explicitly passes `NULL`, but the empty/whitespace-only line branch unconditionally wrote `*next`. A blank line could dereference NULL and crash wsdd2.
@@ -8,7 +8,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; branch: `main`; parent of this fixture repair is `09987a32370f398e7111ffe003097af0778c9dac`. The production `set_getresp()` empty-line fix is on 09987; its first regression compile failed only due to a missing `<stddef.h>` include, now added.
+- Repository: `Arlene206/padavan-4.4-2`; branch: `main`; parent of this p910nd timeout fix is `6c2627087d89010320965eff2a4620a67f8d1a2e`; the WSD blank-line NULL fix and its test include passed exact-head XML policy #46289131872.
 - U2EC product-name discovery is in `trunk/user/u2ec/src/testusb.c`; the policy/test/checker paths already belong to `.github/workflows/u2ec-socket-io-stability.yml`, so the new commit will trigger both targeted host validation and XY-C1 (via firmware input path).
 - Backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not change it.
 
@@ -21,18 +21,19 @@
 
 ## Verification boundary
 
-- AP production host identity fix L3 is confirmed on exact SHA `aae4d386e56ca648173dfdddce0afc75a3665ee1`; HTTPD and Process source-contract corrections pass on exact SHA `c7fcde9`. Preserve lock → snapshot → success gate → internal publish → unlock.
-- Infosvr daemon errno policy/test #46285845403, MiniUPnP #46285845385, AI #46285845442, Process #46285845477, NVRAM #46285845356 and XY-C1 Build/TRX/artifact #46285845421 all PASS on exact SHA `3080db4bc3c612536e06b29b0a4f3ea788e5fbaf`; infosvr L3 build validation is closed.
-- Exact SHA `5212bec8b8245cda06f8b79fe592bc0ec7123f32`: WSD XML reflection #46288690064, WSD HTTP framing #46288690014, MiniUPnP #46288690217, Process inventory #46288690061 and AI handoff #46288690028 PASS. XY-C1 #46288690201 was still in progress at last observation; Build/TRX/artifact for that source SHA remain pending.
-- Earlier iNIC L3 evidence is tied to `09e8cd444b3f087074aa1d7814940d568e45f9e0`; hardware-specific RT3352/USB printer L4 remains NOT VERIFIED.
+- WSD boot-info high-byte whitespace and NULL continuation regressions/source checker passed exact parent `6c2627087d89010320965eff2a4620a67f8d1a2e` (#46289131872). The earlier 09987 XML compile failure was only a missing `<stddef.h>` in the test fixture, corrected on 6c.
+- On exact 6c, Process inventory #46289131925, MiniUPnP #46289131901 and AI handoff #46289131891 passed. XY-C1 #46289131942 and NVRAM #46289131867 were still IN_PROGRESS at last poll.
+- The current p910nd timeout/queue-drain fix has not yet run through exact-head Actions. Its GNU89/Werror ASan/UBSan test and source checker are pending; no local execution is claimed.
+- AP host identity L3 remains tied to `aae4d386e56ca648173dfdddce0afc75a3665ee1`; infosvr L3 remains tied to `3080db4bc3c612536e06b29b0a4f3ea788e5fbaf`; earlier iNIC L3 evidence remains tied to `09e8cd444b3f087074aa1d7814940d568e45f9e0`.
+- Physical RT3352 / USB printer hardware L4 remains NOT VERIFIED.
 
 ## Active task
 
-The production NULL-continuation fix is present. The fixture now includes `<stddef.h>` for `NULL`; exact-head WSD XML regression and XY-C1 Build/TRX/artifact must be rerun on the latest SHA.
+The p910nd bidirectional `-b -t N` idle timeout previously assigned `networkToPrinterBuffer.eof_sent = 1` immediately. If the printer was temporarily backpressured, bytes already read from the network remained queued and were silently truncated when the loop exited. Timeout now stops further client reads and marks input EOF; EOF completion is gated on the output queue draining, with a real write error as the only discard exception. Verify the GNU89/Werror ASan/UBSan regression and source checker on exact-head Actions, plus XY-C1 Build/TRX/artifact on the same SHA.
 
 ## Exact first action for the next GPT
 
-Fetch Actions for the exact fixture-repair SHA. Require `wsdd2-xml-reflection-regression.yml` to compile/run both boot-info regressions under GNU99/Werror/ASan/UBSan and pass the source checker. Require XY-C1 Build, TRX verification and artifact upload on the same SHA for L3. When either run is pending, continue another independent stability task rather than waiting.
+Fetch Actions for the exact current main SHA. Require `p910nd-sigpipe-regression.yml` to pass the EOF-queue drain matrix and source-contract assertions, plus XY-C1 Build/TRX/artifact on that same SHA. WSD XML/NULL/high-byte regression passed on parent 6c; XY-C1 #46289131942 and NVRAM #46289131867 were pending on that parent. Continue independent work rather than wait. Physical printer L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
