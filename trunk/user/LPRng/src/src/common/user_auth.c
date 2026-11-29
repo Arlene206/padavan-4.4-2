@@ -1491,7 +1491,11 @@ int Pgp_send( int *sock, int transfer_timeout, char *tempfile,
 
 	DEBUG1("Pgp_send: encrypted file size '%0.0f'", (double)(statb.st_size) );
 	SNPRINTF(buffer,sizeof(buffer))"%0.0f\n",(double)(statb.st_size) );
-	Write_fd_str(*sock,buffer);
+	if( Write_fd_str(*sock,buffer) < 0 ){
+		SNPRINTF(error,errlen)
+			"Pgp_send: write size to socket failed - %s", Errormsg(errno) );
+		goto error;
+	}
 
 	while( (len = read( tempfd, buffer, sizeof(buffer)-1 )) > 0 ){
 		buffer[len] = 0;
@@ -1511,9 +1515,19 @@ int Pgp_send( int *sock, int transfer_timeout, char *tempfile,
 
 
 	DEBUG2("Pgp_send: sent file" );
-	close(tempfd); tempfd = -1;
+	if( close(tempfd) < 0 ){
+		tempfd = -1;
+		SNPRINTF(error,errlen)
+			"Pgp_send: close '%s' after read failed - %s", pgpfile, Errormsg(errno) );
+		goto error;
+	}
+	tempfd = -1;
 	/* we close the writing side */
-	shutdown( *sock, 1 );
+	if( shutdown( *sock, 1 ) < 0 ){
+		SNPRINTF(error,errlen)
+			"Pgp_send: shutdown socket failed - %s", Errormsg(errno) );
+		goto error;
+	}
 	if( (tempfd = Checkwrite(pgpfile,&statb,O_WRONLY|O_TRUNC,1,0)) < 0){
 		SNPRINTF(error,errlen)
 			"Pgp_send: open '%s' for write failed - %s", pgpfile, Errormsg(errno));
@@ -1538,7 +1552,13 @@ int Pgp_send( int *sock, int transfer_timeout, char *tempfile,
 		goto error;
 	}
 
-	close( tempfd ); tempfd = -1;
+	if( close( tempfd ) < 0 ){
+		tempfd = -1;
+		SNPRINTF(error,errlen)
+			"Pgp_send: close '%s' after response write failed - %s", pgpfile, Errormsg(errno) );
+		goto error;
+	}
+	tempfd = -1;
 
 	DEBUG2("Pgp_send: total %d bytes status read", len );
 
@@ -1581,7 +1601,11 @@ int Pgp_send( int *sock, int transfer_timeout, char *tempfile,
 						if( !isprint(cval(t)) ) *t = ' ';
 					}
 					SNPRINTF(error,errlen)"  %s\n", buffer);
-					Write_fd_str(tempfd, error );
+					if( Write_fd_str(tempfd, error ) < 0 ){
+						SNPRINTF(error,errlen)
+							"Pgp_send: write '%s' failed - %s", tempfile, Errormsg(errno) );
+						goto error;
+					}
 					DEBUG2("Pgp_send: wrote '%s'", error );
 					memmove(buffer,s,safestrlen(s)+1);
 				}
@@ -1596,8 +1620,20 @@ int Pgp_send( int *sock, int transfer_timeout, char *tempfile,
 
 			DEBUG2("Pgp_send: done" );
 			error[0] = 0;
-			close(fd); fd = -1;
-			close(tempfd); tempfd = -1;
+			if( close(fd) < 0 ){
+				fd = -1;
+				SNPRINTF(error,errlen)
+					"Pgp_send: close '%s' after read failed - %s", pgpfile, Errormsg(errno) );
+				goto error;
+			}
+			fd = -1;
+			if( close(tempfd) < 0 ){
+				tempfd = -1;
+				SNPRINTF(error,errlen)
+					"Pgp_send: close '%s' after fallback write failed - %s", tempfile, Errormsg(errno) );
+				goto error;
+			}
+			tempfd = -1;
 			error[0] = 0;
 		}
 	}

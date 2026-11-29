@@ -1,3 +1,10 @@
+## 2026-11-29 — Check Pgp_send framing, flush and fallback writes
+
+- A targeted review of `Pgp_send()` found additional unchecked I/O after the negative-read fixes: the encrypted-file size header write, socket half-close, response-tempfile close (which flushes writes), the plaintext fallback's per-line write and its two final closes were ignored. These could leave the peer framing or spool file incomplete while returning the decoder's status.
+- Made the size header and shutdown fail through the common error path, checked close results for the encrypted read and response write descriptors, checked every fallback line write, and checked both fallback closes before accepting the plaintext spool. Descriptors are marked invalid before taking the error path so cleanup will not close them twice.
+- Extended the exact-source contract for these write/flush/error transitions. Exact-head GNU89 ASan/UBSan and XY-C1 validation are required; no physical printer or local firmware build is claimed.
+
+---
 ## 2026-11-29 — Reject failed reads while receiving the MD5 authentication response
 
 - The exact-source LPRng workflow found that the second socket read loop in `md5_send()` could exit on a negative read and still close/accept the response tempfile as complete. The file-transfer loop earlier in the same function already guarded its negative result.

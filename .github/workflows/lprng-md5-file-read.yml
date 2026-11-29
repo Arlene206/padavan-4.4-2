@@ -121,6 +121,11 @@ jobs:
           assert "status = JFAIL;" in pgp_send[error_label:done_label]
           assert "if( fd >= 0 )" in pgp_send and "if( tempfd >= 0 )" in pgp_send
           assert "goto error;" in pgp_send[pgp_send.index("if( (tempfd = Checkwrite(tempfile", pgp_send.index("if( not_a_ciphertext")):]
+          assert "if( Write_fd_str(*sock,buffer) < 0 )" in pgp_send
+          assert "if( shutdown( *sock, 1 ) < 0 )" in pgp_send
+          assert "if( Write_fd_str(tempfd, error ) < 0 )" in pgp_send
+          assert "close( tempfd ) < 0" in pgp_send
+          assert "close(fd) < 0" in pgp_send
           require_read_error_guards(md5_send, "md5_send")
           require_read_error_guards(md5_receive, "md5_receive")
           require_read_error_guards(pgp_send, "Pgp_send")
