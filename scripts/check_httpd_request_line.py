@@ -66,6 +66,28 @@ main_source = source[source.index("int\nmain("):]
 assert "handle_request(conn_fp, item);" in main_source
 post_handle = main_source[main_source.index("handle_request(conn_fp, item);"):]
 assert post_handle.index("shutdown(item->fd, SHUT_RDWR);") < post_handle.index("fclose(conn_fp);")
+
+assert "httpd_socket_io_timeouts_apply(" in policy
+for marker in (
+    "test_connection_timeouts_require_receive_and_send_options",
+    "test_connection_receive_timeout_failure_rejects_before_send_option",
+    "test_connection_send_timeout_failure_rejects_after_receive_setup",
+    "test_connection_timeout_errno_less_failure_becomes_eio",
+    "test_connection_timeout_invalid_inputs_fail_before_setsockopt",
+):
+    assert marker in body_timeout_test, marker
+
+timeout_gate = main_source.index("httpd_socket_io_timeouts_apply(")
+timeout_reject = main_source.index("continue;", timeout_gate)
+timeout_reject_block = main_source[timeout_gate:timeout_reject]
+queue_client = main_source.index("FD_SET(item->fd, &active_rfds)", timeout_gate)
+assert timeout_gate < timeout_reject < queue_client
+assert "shutdown(item->fd, SHUT_RDWR);" in timeout_reject_block
+assert "close(item->fd);" in timeout_reject_block
+assert "free(item);" in timeout_reject_block
+assert "SO_RCVTIMEO" not in main_source[timeout_gate:queue_client]
+assert "SO_SNDTIMEO" not in main_source[timeout_gate:queue_client]
+
 assert "request_timed_out = 0;" in request[alarm_pos - 80:alarm_pos]
 
 for marker in (

@@ -1424,7 +1424,7 @@ int
 main(int argc, char **argv)
 {
 	FILE *pid_fp;
-	struct timeval tv, io_timeout;
+	struct timeval tv, io_timeout, send_timeout;
 	struct sigaction alarm_action;
 	fd_set active_rfds;
 	usockaddr usa[2];
@@ -1635,13 +1635,27 @@ main(int argc, char **argv)
 						item->ssl = (i > 0) ? 1 : 0;
 #endif
 						if (is_http_client_allowed(&item->usa)) {
-							/* Bound blocking stdio/TLS operations on the single-threaded server. */
+							/*
+							 * This daemon processes accepted clients serially. Refuse
+							 * a connection unless both receive and send idle timeouts
+							 * are actually installed; an ignored SO_SNDTIMEO failure
+							 * lets a slow reader pin the only request worker.
+							 */
 							io_timeout.tv_sec = 5;
 							io_timeout.tv_usec = 0;
-							setsockopt(item->fd, SOL_SOCKET, SO_RCVTIMEO, &io_timeout, sizeof(io_timeout));
-							io_timeout.tv_sec = 10;
-							setsockopt(item->fd, SOL_SOCKET, SO_SNDTIMEO, &io_timeout, sizeof(io_timeout));
-							setsockopt(item->fd, SOL_SOCKET, SO_KEEPALIVE, &int_1, sizeof(int_1));
+							send_timeout.tv_sec = 10;
+							send_timeout.tv_usec = 0;
+							if (httpd_socket_io_timeouts_apply(
+								    item->fd, &io_timeout, &send_timeout,
+								    setsockopt) != 0) {
+								if (debug_mode)
+									perror("setsockopt connection timeout");
+								shutdown(item->fd, SHUT_RDWR);
+								close(item->fd);
+								free(item);
+								continue;
+							}
+							(void)setsockopt(item->fd, SOL_SOCKET, SO_KEEPALIVE, &int_1, sizeof(int_1));
 							FD_SET(item->fd, &active_rfds);
 							TAILQ_INSERT_TAIL(&pool.head, item, entry);
 							pool.count++;
