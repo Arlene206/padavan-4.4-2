@@ -154,6 +154,9 @@ depend:	config.h
 
 # DO NOT DELETE
 
+miniupnpd.o: miniupnpd_select_fd_policy.h
+upnpevents.o: miniupnpd_select_fd_policy.h
+asyncsendto.o: miniupnpd_select_fd_policy.h
 miniupnpd.o: config.h macros.h upnpglobalvars.h upnppermissions.h
 miniupnpd.o: miniupnpdtypes.h upnphttp.h upnpdescgen.h miniupnpdpath.h
 miniupnpd.o: getifaddr.h upnpsoap.h options.h minissdp.h upnpredirect.h

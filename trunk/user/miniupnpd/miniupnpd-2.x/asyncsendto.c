@@ -19,6 +19,7 @@
 #include <inttypes.h>
 
 #include "asyncsendto.h"
+#include "miniupnpd_select_fd_policy.h"
 #include "upnputils.h"
 
 /* state diagram for a packet :
@@ -204,7 +205,8 @@ int get_sendto_fds(fd_set * writefds, int * max_fd, const struct timeval * now)
 	for(elt = send_list.lh_first; elt != NULL; elt = elt->entries.le_next) {
 		if(elt->state == EWAITREADY) {
 			/* last sendto() call returned EAGAIN/EWOULDBLOCK */
-			FD_SET(elt->sockfd, writefds);
+			if(miniupnpd_select_fd_add(writefds, elt->sockfd, max_fd) < 0)
+				return -1;
 			if(elt->sockfd > *max_fd)
 				*max_fd = elt->sockfd;
 			n++;
@@ -227,8 +229,15 @@ int try_sendto(fd_set * writefds)
 	struct scheduled_send * next;
 	for(elt = send_list.lh_first; elt != NULL; elt = next) {
 		next = elt->entries.le_next;
+		if(!miniupnpd_select_fd_is_valid(elt->sockfd)) {
+			syslog(LOG_WARNING, "try_sendto: dropping socket %d outside select range", elt->sockfd);
+			ret--;
+			LIST_REMOVE(elt, entries);
+			free(elt);
+			continue;
+		}
 		if((elt->state == ESENDNOW) ||
-		   (elt->state == EWAITREADY && FD_ISSET(elt->sockfd, writefds))) {
+		   (elt->state == EWAITREADY && miniupnpd_select_fd_is_set(writefds, elt->sockfd))) {
 #ifdef DEBUG
 			syslog(LOG_DEBUG, "%s: %d bytes on socket %d",
 			       "try_sendto", (int)elt->len, elt->sockfd);
@@ -299,13 +308,23 @@ void finalize_sendto(void)
 			next = elt->entries.le_next;
 			syslog(LOG_DEBUG, "finalize_sendto(): %d bytes on socket %d",
 			       (int)elt->len, elt->sockfd);
+			if(!miniupnpd_select_fd_is_valid(elt->sockfd)) {
+				syslog(LOG_WARNING, "finalize_sendto: dropping socket %d outside select range", elt->sockfd);
+				LIST_REMOVE(elt, entries);
+				free(elt);
+				continue;
+			}
 			n = send_from_to(elt->sockfd, elt->buf, elt->len, elt->flags,
 			                 elt->src_addr, elt->dest_addr, elt->addrlen);
 			/*n = sendto(elt->sockfd, elt->buf, elt->len, elt->flags,
 			           elt->dest_addr, elt->addrlen);*/
 			if(n < 0) {
 				if(errno==EAGAIN || errno==EWOULDBLOCK) {
-					FD_SET(elt->sockfd, &writefds);
+					if(miniupnpd_select_fd_add(&writefds, elt->sockfd, &max_fd) < 0) {
+						LIST_REMOVE(elt, entries);
+						free(elt);
+						continue;
+					}
 					if(elt->sockfd > max_fd)
 						max_fd = elt->sockfd;
 					continue;

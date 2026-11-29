@@ -67,6 +67,7 @@
 #include "daemonize.h"
 #include "upnpevents.h"
 #include "asyncsendto.h"
+#include "miniupnpd_select_fd_policy.h"
 #ifdef ENABLE_NATPMP
 #include "natpmp.h"
 #ifdef ENABLE_PCP
@@ -1773,6 +1774,18 @@ print_usage:
 	return 1;
 }
 
+static int
+miniupnpd_add_select_fd(fd_set *set, int fd, int *max_fd,
+                        const char *description)
+{
+	if (miniupnpd_select_fd_add(set, fd, max_fd) == 0)
+		return 0;
+	syslog(LOG_ERR,
+	       "%s descriptor %d is outside select range [0, %d): %m",
+	       description, fd, FD_SETSIZE);
+	return -1;
+}
+
 /* === main === */
 /* process HTTP or SSDP requests */
 int
@@ -2159,38 +2172,56 @@ main(int argc, char * * argv)
 
 		if (sudp >= 0)
 		{
-			FD_SET(sudp, &readset);
+			if(miniupnpd_add_select_fd(&readset, sudp, &max_fd, "sudp") < 0) {
+				exit_status = 1;
+				goto shutdown;
+			}
 			max_fd = MAX( max_fd, sudp);
 #ifdef USE_IFACEWATCHER
 			if (sifacewatcher >= 0)
 			{
-				FD_SET(sifacewatcher, &readset);
+				if(miniupnpd_add_select_fd(&readset, sifacewatcher, &max_fd, "sifacewatcher") < 0) {
+				exit_status = 1;
+				goto shutdown;
+			}
 				max_fd = MAX(max_fd, sifacewatcher);
 			}
 #endif
 		}
 		if (shttpl >= 0)
 		{
-			FD_SET(shttpl, &readset);
+			if(miniupnpd_add_select_fd(&readset, shttpl, &max_fd, "shttpl") < 0) {
+				exit_status = 1;
+				goto shutdown;
+			}
 			max_fd = MAX( max_fd, shttpl);
 		}
 #if defined(V6SOCKETS_ARE_V6ONLY) && defined(ENABLE_IPV6)
 		if (shttpl_v4 >= 0)
 		{
-			FD_SET(shttpl_v4, &readset);
+			if(miniupnpd_add_select_fd(&readset, shttpl_v4, &max_fd, "shttpl_v4") < 0) {
+				exit_status = 1;
+				goto shutdown;
+			}
 			max_fd = MAX( max_fd, shttpl_v4);
 		}
 #endif
 #ifdef ENABLE_HTTPS
 		if (shttpsl >= 0)
 		{
-			FD_SET(shttpsl, &readset);
+			if(miniupnpd_add_select_fd(&readset, shttpsl, &max_fd, "shttpsl") < 0) {
+				exit_status = 1;
+				goto shutdown;
+			}
 			max_fd = MAX( max_fd, shttpsl);
 		}
 #if defined(V6SOCKETS_ARE_V6ONLY) && defined(ENABLE_IPV6)
 		if (shttpsl_v4 >= 0)
 		{
-			FD_SET(shttpsl_v4, &readset);
+			if(miniupnpd_add_select_fd(&readset, shttpsl_v4, &max_fd, "shttpsl_v4") < 0) {
+				exit_status = 1;
+				goto shutdown;
+			}
 			max_fd = MAX( max_fd, shttpsl_v4);
 		}
 #endif
@@ -2198,7 +2229,10 @@ main(int argc, char * * argv)
 #ifdef ENABLE_IPV6
 		if (sudpv6 >= 0)
 		{
-			FD_SET(sudpv6, &readset);
+			if(miniupnpd_add_select_fd(&readset, sudpv6, &max_fd, "sudpv6") < 0) {
+				exit_status = 1;
+				goto shutdown;
+			}
 			max_fd = MAX( max_fd, sudpv6);
 		}
 #endif
@@ -2206,7 +2240,10 @@ main(int argc, char * * argv)
 #ifdef ENABLE_NFQUEUE
 		if (nfqh >= 0)
 		{
-			FD_SET(nfqh, &readset);
+			if(miniupnpd_add_select_fd(&readset, nfqh, &max_fd, "nfqh") < 0) {
+				exit_status = 1;
+				goto shutdown;
+			}
 			max_fd = MAX( max_fd, nfqh);
 		}
 #endif
@@ -2216,13 +2253,27 @@ main(int argc, char * * argv)
 		{
 			if(e->socket >= 0)
 			{
-				if(e->state <= EWaitingForHttpContent)
-					FD_SET(e->socket, &readset);
-				else if(e->state == ESendingAndClosing)
-					FD_SET(e->socket, &writeset);
-				else
+				if(!miniupnpd_select_fd_is_valid(e->socket)) {
+					syslog(LOG_WARNING,
+					       "closing HTTP client socket %d outside select range [0, %d)",
+					       e->socket, FD_SETSIZE);
+					e->state = EToDelete;
 					continue;
-				max_fd = MAX(max_fd, e->socket);
+				}
+				if(e->state <= EWaitingForHttpContent) {
+					if(miniupnpd_add_select_fd(&readset, e->socket, &max_fd,
+					                           "HTTP client read") < 0) {
+						e->state = EToDelete;
+						continue;
+					}
+				} else if(e->state == ESendingAndClosing) {
+					if(miniupnpd_add_select_fd(&writeset, e->socket, &max_fd,
+					                           "HTTP client write") < 0) {
+						e->state = EToDelete;
+						continue;
+					}
+				} else
+					continue;
 				i++;
 			}
 		}
@@ -2236,27 +2287,39 @@ main(int argc, char * * argv)
 #ifdef ENABLE_NATPMP
 		for(i=0; i<addr_count; i++) {
 			if(snatpmp[i] >= 0) {
-				FD_SET(snatpmp[i], &readset);
+				if(miniupnpd_add_select_fd(&readset, snatpmp[i], &max_fd, "snatpmp[i]") < 0) {
+				exit_status = 1;
+				goto shutdown;
+			}
 				max_fd = MAX( max_fd, snatpmp[i]);
 			}
 		}
 #endif
 #if defined(ENABLE_IPV6) && defined(ENABLE_PCP)
 		if(spcp_v6 >= 0) {
-			FD_SET(spcp_v6, &readset);
+			if(miniupnpd_add_select_fd(&readset, spcp_v6, &max_fd, "spcp_v6") < 0) {
+				exit_status = 1;
+				goto shutdown;
+			}
 			max_fd = MAX(max_fd, spcp_v6);
 		}
 #endif
 #ifdef USE_MINIUPNPDCTL
 		if(sctl >= 0) {
-			FD_SET(sctl, &readset);
+			if(miniupnpd_add_select_fd(&readset, sctl, &max_fd, "sctl") < 0) {
+				exit_status = 1;
+				goto shutdown;
+			}
 			max_fd = MAX( max_fd, sctl);
 		}
 
 		for(ectl = ctllisthead.lh_first; ectl; ectl = ectl->entries.le_next)
 		{
 			if(ectl->socket >= 0) {
-				FD_SET(ectl->socket, &readset);
+				if(miniupnpd_add_select_fd(&readset, ectl->socket, &max_fd, "ectl->socket") < 0) {
+				exit_status = 1;
+				goto shutdown;
+			}
 				max_fd = MAX( max_fd, ectl->socket);
 			}
 		}
@@ -2275,6 +2338,11 @@ main(int argc, char * * argv)
 				syslog(LOG_DEBUG, "%d queued sendto", i);
 #endif
 				i = get_sendto_fds(&writeset, &max_fd, &timeofday);
+				if(i < 0) {
+					syslog(LOG_ERR, "queued sendto descriptor is outside select range");
+					exit_status = 1;
+					goto shutdown;
+				}
 				if(timeofday.tv_sec > next_send.tv_sec ||
 				   (timeofday.tv_sec == next_send.tv_sec && timeofday.tv_usec >= next_send.tv_usec)) {
 					if(i > 0) {
@@ -2323,7 +2391,7 @@ main(int argc, char * * argv)
 		for(ectl = ctllisthead.lh_first; ectl;)
 		{
 			ectlnext =  ectl->entries.le_next;
-			if((ectl->socket >= 0) && FD_ISSET(ectl->socket, &readset))
+			if((ectl->socket >= 0) && miniupnpd_select_fd_is_set(&readset, ectl->socket))
 			{
 				char buf[256];
 				int l;
@@ -2359,7 +2427,7 @@ main(int argc, char * * argv)
 			}
 			ectl = ectlnext;
 		}
-		if((sctl >= 0) && FD_ISSET(sctl, &readset))
+		if((sctl >= 0) && miniupnpd_select_fd_is_set(&readset, sctl))
 		{
 			int s;
 			struct sockaddr_un clientname;
@@ -2389,7 +2457,7 @@ main(int argc, char * * argv)
 		/* process NAT-PMP packets */
 		for(i=0; i<addr_count; i++)
 		{
-			if((snatpmp[i] >= 0) && FD_ISSET(snatpmp[i], &readset))
+			if((snatpmp[i] >= 0) && miniupnpd_select_fd_is_set(&readset, snatpmp[i]))
 			{
 				unsigned char msg_buff[PCP_MAX_LEN];
 				struct sockaddr_in senderaddr;
@@ -2451,7 +2519,7 @@ main(int argc, char * * argv)
 #endif
 #if defined(ENABLE_IPV6) && defined(ENABLE_PCP)
 		/* in IPv6, only PCP is supported, not NAT-PMP */
-		if(spcp_v6 >= 0 && FD_ISSET(spcp_v6, &readset))
+		if(spcp_v6 >= 0 && miniupnpd_select_fd_is_set(&readset, spcp_v6))
 		{
 			unsigned char msg_buff[PCP_MAX_LEN];
 			struct sockaddr_in6 senderaddr;
@@ -2472,7 +2540,7 @@ main(int argc, char * * argv)
 		}
 #endif
 		/* process SSDP packets */
-		if(sudp >= 0 && FD_ISSET(sudp, &readset))
+		if(sudp >= 0 && miniupnpd_select_fd_is_set(&readset, sudp))
 		{
 			/*syslog(LOG_INFO, "Received UDP Packet");*/
 #ifdef ENABLE_HTTPS
@@ -2482,7 +2550,7 @@ main(int argc, char * * argv)
 #endif
 		}
 #ifdef ENABLE_IPV6
-		if(sudpv6 >= 0 && FD_ISSET(sudpv6, &readset))
+		if(sudpv6 >= 0 && miniupnpd_select_fd_is_set(&readset, sudpv6))
 		{
 			syslog(LOG_INFO, "Received UDP Packet (IPv6)");
 #ifdef ENABLE_HTTPS
@@ -2494,7 +2562,7 @@ main(int argc, char * * argv)
 #endif
 #ifdef USE_IFACEWATCHER
 		/* process kernel notifications */
-		if (sifacewatcher >= 0 && FD_ISSET(sifacewatcher, &readset))
+		if (sifacewatcher >= 0 && miniupnpd_select_fd_is_set(&readset, sifacewatcher))
 			ProcessInterfaceWatchNotify(sifacewatcher);
 #endif
 
@@ -2504,15 +2572,15 @@ main(int argc, char * * argv)
 		{
 			if(e->socket >= 0)
 			{
-				if(FD_ISSET(e->socket, &readset) ||
-				   FD_ISSET(e->socket, &writeset))
+				if(miniupnpd_select_fd_is_set(&readset, e->socket) ||
+				   miniupnpd_select_fd_is_set(&writeset, e->socket))
 				{
 					Process_upnphttp(e);
 				}
 			}
 		}
 		/* process incoming HTTP connections */
-		if(shttpl >= 0 && FD_ISSET(shttpl, &readset))
+		if(shttpl >= 0 && miniupnpd_select_fd_is_set(&readset, shttpl))
 		{
 			struct upnphttp * tmp;
 			tmp = ProcessIncomingHTTP(shttpl, "HTTP");
@@ -2522,7 +2590,7 @@ main(int argc, char * * argv)
 			}
 		}
 #if defined(V6SOCKETS_ARE_V6ONLY) && defined(ENABLE_IPV6)
-		if(shttpl_v4 >= 0 && FD_ISSET(shttpl_v4, &readset))
+		if(shttpl_v4 >= 0 && miniupnpd_select_fd_is_set(&readset, shttpl_v4))
 		{
 			struct upnphttp * tmp;
 			tmp = ProcessIncomingHTTP(shttpl_v4, "HTTP");
@@ -2533,7 +2601,7 @@ main(int argc, char * * argv)
 		}
 #endif
 #ifdef ENABLE_HTTPS
-		if(shttpsl >= 0 && FD_ISSET(shttpsl, &readset))
+		if(shttpsl >= 0 && miniupnpd_select_fd_is_set(&readset, shttpsl))
 		{
 			struct upnphttp * tmp;
 			tmp = ProcessIncomingHTTP(shttpsl, "HTTPS");
@@ -2544,7 +2612,7 @@ main(int argc, char * * argv)
 			}
 		}
 #if defined(V6SOCKETS_ARE_V6ONLY) && defined(ENABLE_IPV6)
-		if(shttpsl_v4 >= 0 && FD_ISSET(shttpsl_v4, &readset))
+		if(shttpsl_v4 >= 0 && miniupnpd_select_fd_is_set(&readset, shttpsl_v4))
 		{
 			struct upnphttp * tmp;
 			tmp = ProcessIncomingHTTP(shttpsl_v4, "HTTPS");
@@ -2558,7 +2626,7 @@ main(int argc, char * * argv)
 #endif /* ENABLE_HTTPS */
 #ifdef ENABLE_NFQUEUE
 		/* process NFQ packets */
-		if(nfqh >= 0 && FD_ISSET(nfqh, &readset))
+		if(nfqh >= 0 && miniupnpd_select_fd_is_set(&readset, nfqh))
 		{
 			/* syslog(LOG_INFO, "Received NFQUEUE Packet");*/
 			ProcessNFQUEUE(nfqh);

@@ -1,3 +1,11 @@
+## 2026-11-29 — Guard MiniUPnP select descriptors against fd_set overflow
+
+- MiniUPnP previously passed listener, accepted HTTP client, control, event-notify and queued-send descriptors directly to unchecked `FD_SET`; it also used unchecked `FD_ISSET`. Any descriptor at or above `FD_SETSIZE` makes these macros access outside the bitset, causing undefined behavior and possible memory corruption if enough sockets or unrelated descriptors are open.
+- Added a shared select-fd policy and routed the daemon, event notification and delayed UDP-send paths through it. An out-of-range essential descriptor triggers orderly shutdown; an oversized HTTP client is retired individually; invalid event sockets and queued sends are marked/dropped before fd_set macros are called.
+- Added GNU89 ASan/UBSan boundary tests for -1, 0, FD_SETSIZE-1, FD_SETSIZE and INT_MAX, invalid arguments and max-fd invariance, plus source checks prohibiting raw FD_SET/FD_ISSET in all three production owners. Both Linux and nftables Makefile dependencies are updated. Exact-head host Actions and XY-C1 build remain integration gates; no hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Make the IAPP event-log policy header self-contained
 
 - Exact-head IAPP lifecycle run #46243626813 on `d7898348ae69bab55ef20a5180a7cc4f4fa4fe2b` failed while compiling the existing interface/receive-length regression: the newly extended policy header used `errno`, `EINVAL`, `EOVERFLOW`, `EINTR` and `EIO` without including `<errno.h>`. The optional XY-C1 MIPS event-log target compile job in the same run passed.

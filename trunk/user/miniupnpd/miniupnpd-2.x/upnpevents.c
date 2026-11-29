@@ -27,6 +27,7 @@
 #include "upnpevents.h"
 #include "miniupnpd_event_subscription_policy.h"
 #include "miniupnpd_event_timeout_policy.h"
+#include "miniupnpd_select_fd_policy.h"
 #include "miniupnpd_event_callback_policy.h"
 #include "miniupnpdpath.h"
 #include "upnpglobalvars.h"
@@ -597,6 +598,11 @@ void upnpevents_selectfds(fd_set *readset, fd_set *writeset, int * max_fd)
 		syslog(LOG_DEBUG, "upnpevents_selectfds: %p %d %d",
 		       obj, obj->state, obj->s);
 		if(obj->s >= 0) {
+			if(!miniupnpd_select_fd_is_valid(obj->s)) {
+				syslog(LOG_WARNING, "event notify socket %d outside select range [0, %d)", obj->s, FD_SETSIZE);
+				obj->state = EError;
+				continue;
+			}
 			switch(obj->state) {
 			case ECreated:
 				upnp_event_notify_connect(obj);
@@ -604,14 +610,12 @@ void upnpevents_selectfds(fd_set *readset, fd_set *writeset, int * max_fd)
 					break;
 			case EConnecting:
 			case ESending:
-				FD_SET(obj->s, writeset);
-				if(obj->s > *max_fd)
-					*max_fd = obj->s;
+				if(miniupnpd_select_fd_add(writeset, obj->s, max_fd) < 0)
+					obj->state = EError;
 				break;
 			case EWaitingForResponse:
-				FD_SET(obj->s, readset);
-				if(obj->s > *max_fd)
-					*max_fd = obj->s;
+				if(miniupnpd_select_fd_add(readset, obj->s, max_fd) < 0)
+					obj->state = EError;
 				break;
 			default:
 				;
@@ -628,13 +632,16 @@ void upnpevents_processfds(fd_set *readset, fd_set *writeset)
 	struct subscriber * subnext;
 	time_t curtime;
 	for(obj = notifylist.lh_first; obj != NULL; obj = obj->entries.le_next) {
+		int readable = miniupnpd_select_fd_is_set(readset, obj->s);
+		int writable = miniupnpd_select_fd_is_set(writeset, obj->s);
+
 		syslog(LOG_DEBUG, "%s: %p %d %d %d %d",
 		       "upnpevents_processfds", obj, obj->state, obj->s,
-		       FD_ISSET(obj->s, readset), FD_ISSET(obj->s, writeset));
-		if(obj->s >= 0) {
-			if(FD_ISSET(obj->s, readset) || FD_ISSET(obj->s, writeset))
-				upnp_event_process_notify(obj);
-		}
+		       readable, writable);
+		if(obj->s >= 0 && !miniupnpd_select_fd_is_valid(obj->s))
+			obj->state = EError;
+		else if(obj->s >= 0 && (readable || writable))
+			upnp_event_process_notify(obj);
 	}
 	obj = notifylist.lh_first;
 	while(obj != NULL) {
