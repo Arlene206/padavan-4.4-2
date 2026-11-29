@@ -1145,6 +1145,34 @@ test_invalid_lan_router_option_is_not_treated_as_withdrawal(void)
 }
 
 
+static void
+test_dhcp_lease_duration_defaults_and_rejects_invalid_callback_values(void)
+{
+	unsigned int seconds = 0;
+
+	/* Match BusyBox's effective option-51 value when the option is absent. */
+	assert(dhcp_lease_effective_duration_seconds(NULL, &seconds) == 0);
+	assert(seconds == DHCP_LEASE_DEFAULT_DURATION_SECONDS);
+	assert(dhcp_lease_effective_duration_seconds("16", &seconds) == 0);
+	assert(seconds == 16U);
+	assert(dhcp_lease_effective_duration_seconds("3600", &seconds) == 0);
+	assert(seconds == 3600U);
+	assert(dhcp_lease_effective_duration_seconds("268435455", &seconds) == 0);
+	assert(seconds == DHCP_LEASE_MAX_DURATION_SECONDS);
+
+	/* Empty or malformed present values must never be committed as zero. */
+	assert(dhcp_lease_effective_duration_seconds("", &seconds) == EINVAL);
+	assert(seconds == DHCP_LEASE_DEFAULT_DURATION_SECONDS);
+	assert(dhcp_lease_effective_duration_seconds("0", &seconds) == EINVAL);
+	assert(dhcp_lease_effective_duration_seconds("15", &seconds) == EINVAL);
+	assert(dhcp_lease_effective_duration_seconds("268435456", &seconds) == EINVAL);
+	assert(dhcp_lease_effective_duration_seconds("4294967295", &seconds) == EINVAL);
+	assert(dhcp_lease_effective_duration_seconds("3600 7200", &seconds) == EINVAL);
+	assert(dhcp_lease_effective_duration_seconds("15x", &seconds) == EINVAL);
+	assert(dhcp_lease_effective_duration_seconds("-1", &seconds) == EINVAL);
+	assert(dhcp_lease_effective_duration_seconds(NULL, NULL) == EINVAL);
+}
+
 int
 main(void)
 {
@@ -1515,6 +1543,7 @@ main(void)
 	test_dhcp_lease_6rd_snapshot_failure_restores_entire_tuple();
 	test_dhcp_lease_nvram_reverse_snapshot_validates_complete_tuple();
 	test_dhcp_lease_text_fits_buffer();
+	test_dhcp_lease_duration_defaults_and_rejects_invalid_callback_values();
 	test_dhcp_lease_optional_value_select_preserves_valid_previous();
 	test_lan_dhcp_optional_values_keep_last_valid_when_malformed();
 	test_dhcp_lease_nvram_publish_restores_full_wan_bound_tuple();

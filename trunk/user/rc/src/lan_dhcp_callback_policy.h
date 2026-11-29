@@ -68,26 +68,15 @@ lan_dhcp_deconfig_metadata_prepare(
  * option is not exported, so retain BusyBox's one-hour fallback here. Any
  * present value must already satisfy the exact client-side lease bounds.
  */
-#define LAN_DHCP_DEFAULT_LEASE_SECONDS 3600U
-#define LAN_DHCP_MIN_LEASE_SECONDS 0x10U
-#define LAN_DHCP_MAX_LEASE_SECONDS 0x0fffffffU
+#define LAN_DHCP_DEFAULT_LEASE_SECONDS DHCP_LEASE_DEFAULT_DURATION_SECONDS
+#define LAN_DHCP_MIN_LEASE_SECONDS DHCP_LEASE_MIN_DURATION_SECONDS
+#define LAN_DHCP_MAX_LEASE_SECONDS DHCP_LEASE_MAX_DURATION_SECONDS
 
 static inline int
 lan_dhcp_effective_lease_seconds(const char *option,
 				 unsigned int *lease_seconds)
 {
-	unsigned int parsed;
-
-	if (!lease_seconds)
-		return EINVAL;
-	*lease_seconds = LAN_DHCP_DEFAULT_LEASE_SECONDS;
-	if (!option)
-		return 0;
-	if (!dhcp_lease_decimal_is_valid(option, LAN_DHCP_MIN_LEASE_SECONDS,
-					 LAN_DHCP_MAX_LEASE_SECONDS, &parsed))
-		return EINVAL;
-	*lease_seconds = parsed;
-	return 0;
+	return dhcp_lease_effective_duration_seconds(option, lease_seconds);
 }
 
 /*

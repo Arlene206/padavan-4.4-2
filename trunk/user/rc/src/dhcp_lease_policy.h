@@ -708,6 +708,36 @@ dhcp_lease_decimal_is_valid(const char *value, unsigned int minimum,
 	return 1;
 }
 
+/*
+ * DHCPv4 lease duration is optional. BusyBox uses one hour when option 51 is
+ * absent and rejects values outside its supported 16..0x0fffffff range.
+ * Event scripts receive no "lease" variable when the option is absent, so
+ * callbacks must apply the same effective value rather than retain stale NVRAM.
+ */
+#define DHCP_LEASE_DEFAULT_DURATION_SECONDS 3600U
+#define DHCP_LEASE_MIN_DURATION_SECONDS 16U
+#define DHCP_LEASE_MAX_DURATION_SECONDS 0x0fffffffU
+
+static inline int
+dhcp_lease_effective_duration_seconds(const char *option,
+				      unsigned int *seconds)
+{
+	unsigned int parsed;
+
+	if (!seconds)
+		return EINVAL;
+	*seconds = DHCP_LEASE_DEFAULT_DURATION_SECONDS;
+	if (!option)
+		return 0;
+	if (!dhcp_lease_decimal_is_valid(option,
+					 DHCP_LEASE_MIN_DURATION_SECONDS,
+					 DHCP_LEASE_MAX_DURATION_SECONDS,
+					 &parsed))
+		return EINVAL;
+	*seconds = parsed;
+	return 0;
+}
+
 #define DHCP_LEASE_DEFAULT_MTU 1500
 
 /*

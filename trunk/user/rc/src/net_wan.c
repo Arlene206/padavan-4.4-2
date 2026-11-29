@@ -8169,6 +8169,25 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 		return EINVAL;
 	}
 
+	/*
+	 * BusyBox exports option 51 only when present, while its own lease timer
+	 * uses a one-hour default when the server omits it. Resolve that same
+	 * effective duration before any interface/route mutation so a failed
+	 * callback cannot publish or retain stale WAN lease metadata.
+	 */
+	value = getenv("lease");
+	snapshot_status = dhcp_lease_effective_duration_seconds(
+		value ? trim_r(value) : NULL, &parsed_value);
+	if (snapshot_status != 0) {
+		logmessage(log_prefix,
+			   "%s (%s) rejected invalid DHCP lease duration (status=%d)",
+			   udhcpc_state, wan_ifname, snapshot_status);
+		errno = snapshot_status;
+		return snapshot_status;
+	}
+	lease_dur = (int)parsed_value;
+	snprintf(lease_text, sizeof(lease_text), "%d", lease_dur);
+
 	/* Reject a malformed Router option before interface or old-route changes.
 	 * A bad non-empty option must not be mistaken for a gateway withdrawal. */
 	value = getenv("router");
@@ -8369,7 +8388,6 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 		return route_cleanup_status;
 	}
 
-	lease_dur = 0;
 	dhcp_mtu = 0;
 	snapshot_count = 0;
 	snapshot_rollback_status = 0;
@@ -8477,23 +8495,14 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	if (snapshot_status != 0)
 		goto snapshot_publication_failed;
 
-	value = getenv("lease");
-	if (value) {
-		value = trim_r(value);
-		if (!dhcp_lease_decimal_is_valid(value, 0U, 2147483647U, &parsed_value)) {
-			lease_dur = 0;
-			logmessage(log_prefix, "ignoring invalid DHCP lease duration on %s", wan_ifname);
-		} else {
-			lease_dur = (int)parsed_value;
-		}
-		snprintf(lease_text, sizeof(lease_text), "%d", lease_dur);
-		snapshot_status = wan_dhcp_bound_snapshot_add(
-			snapshot_values, &snapshot_count,
-			bound_names[WAN_DHCP_BOUND_LEASE], lease_text,
-			previous_text[WAN_DHCP_BOUND_LEASE]);
-		if (snapshot_status != 0)
-			goto snapshot_publication_failed;
-	}
+	/* Always publish the effective duration, including BusyBox's default
+	 * when option 51 is absent; do not preserve a stale prior lease time. */
+	snapshot_status = wan_dhcp_bound_snapshot_add(
+		snapshot_values, &snapshot_count,
+		bound_names[WAN_DHCP_BOUND_LEASE], lease_text,
+		previous_text[WAN_DHCP_BOUND_LEASE]);
+	if (snapshot_status != 0)
+		goto snapshot_publication_failed;
 
 	if (!has_gateway) {
 		snprintf(routes_rfc_parse, sizeof(routes_rfc_parse), "%s",
