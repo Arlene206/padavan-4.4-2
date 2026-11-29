@@ -4,6 +4,8 @@
 - DHCP server stability work through `1bac194d` added checked lease deadlines/persistence, ARP probe fail-closed behavior, static/out-of-pool requested-IP rejection and dynamic lease reuse checks. Latest main commit `190c6e31` adds validation of BOOTP reply hardware identity in the BusyBox `udhcpc` path.
 - On exact SHA `190c6e31...`, process inventory #46255611116, USB storage #46255611006, udhcpc event-script status #46255611063, DHCPv6 reply retry #46255611005, WAN DHCP callback #46255611021 and process lifecycle inventory #46255611028 passed. NVRAM #46255611052 was still auditing ioctl paths. XY-C1 #46255610951 remained in progress: production-input detection passed, Build XY-C1 running, TRX and artifact upload pending. No L3 claim.
 - AI handoff documentation contract #46254448610 passed on SHA `c126736b7c914996c3d207b30dffa0b4e3b9882e`; roadmap is within the 128KiB hard limit.
+- Networkmap signal lifecycle run #46255876453 on source SHA `b734736979dc2743f8fddc9ad5a040bae50c5c43` completed `success`; it covers PID symlink/ownership regression, the existing signal, snapshots and peer tests. The AI handoff action #46255976402 failed because `## Active task` was absent; this checkpoint renames the validation heading and exact-head rerun is pending.
+- XY-C1 run #46255876462 on the same source SHA is `in_progress/pending`; inspect Build, TRX and artifact-upload steps directly before claiming L3. NVRAM audit #46255876512 is `in_progress/pending`.
 - Networkmap PID issue: `main()` used `fopen("/var/run/networkmap.pid", "w")`, following a pre-existing symlink; `clear_resources()` used unconditional `remove()`, which could unlink a newer daemon's replacement PID file. This bounded change uses same-directory temporary publication, lock-protected rename and inode-owned cleanup, with GNU89 regression tests/source contracts. Exact-head Networkmap Actions pending.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at last confirmed SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 is closed/unmerged.
 - No MIPS runtime, physical router, live DHCP interoperability or hardware L4 result is claimed.
@@ -14,7 +16,7 @@
 - Startup protocol and prior handoff were restored once. Do not repeat audits already completed unless a concrete state discrepancy appears.
 - Active Networkmap PID change is one multi-file source/test/CI/documentation commit. Resolve live main and exact-head Actions after publication.
 
-## Active validation
+## Active task
 
 1. Check exact-head Networkmap signal lifecycle regression; fix the first causal failure.
 2. Continue polling XY-C1 #46255610951 and match its `head_sha`; same-SHA Build, TRX verification and artifact upload must all pass for L3.
