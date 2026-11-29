@@ -136,4 +136,21 @@ assert "para_buf[1]" not in read_branch
 assert "if (res_fread > (int)len)" in read_branch
 assert "select(sockfd + 1" in wait_body
 
+
+auth = Path("trunk/user/LPRng/src/src/common/user_auth.c").read_text()
+wait_policy = Path("trunk/user/LPRng/src/src/include/lpd_exact_child_wait_policy.h").read_text()
+wait_test = Path("trunk/user/LPRng/src/src/tests/lpd_exact_child_wait_policy.c").read_text()
+assert '#include "lpd_exact_child_wait_policy.h"' in auth
+assert auth.count("lpd_wait_exact_child_with_retry(") == 2
+assert "while( (n = waitpid(pid,&procstatus,0)) != pid )" not in auth
+assert "return waitpid(child, status, options);" in auth
+assert "#define LPD_EXACT_CHILD_WAIT_MAX_EINTR_RETRIES 8U" in wait_policy
+assert "interruptions >= LPD_EXACT_CHILD_WAIT_MAX_EINTR_RETRIES" in wait_policy
+for marker in ("test_exact_child_retries_eintr_and_preserves_status",
+               "test_exact_retry_budget_allows_eight_interruptions",
+               "test_exact_retry_exhaustion_returns_eintr",
+               "test_exact_wait_fails_fast_for_non_eintr_errors",
+               "test_exact_wait_rejects_invalid_inputs_and_unexpected_results"):
+    assert marker in wait_test
+
 print("LPRng signal-handler safety integration contract: PASS")

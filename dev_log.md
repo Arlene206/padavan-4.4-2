@@ -1,3 +1,12 @@
+## 2026-11-29 — Bound LPRng PGP exact-child waits
+
+- Both `Pgp_decode()` and `Pgp_encode()` retried `waitpid(pid, ..., 0)` on `EINTR` with unbounded loops. A sustained unrelated signal stream could pin the LPRng authentication worker indefinitely.
+- Added an injected exact-child wait policy with an eight-interruption budget. It waits only for the PGP PID, returns non-`EINTR` errors immediately, and fails closed with `EINTR` when the budget is exhausted; PGP status handling and authentication error behavior remain intact.
+- Added GNU89 `-Werror` ASan/UBSan regressions for retry, retry-boundary success, exhaustion, `ECHILD`, invalid inputs and impossible zero results. Extended the LPRng checker/workflow and XY-C1 production-input path filter for the actual linked source.
+- Policy regression compiled and executed locally with GNU89, `-Werror`, ASan and UBSan: PASS. Exact-head Actions and XY-C1 production build are pending on this commit.
+
+---
+
 ## 2026-11-29 — Validate PPPD WINBIND child registration in XY-C1 firmware
 
 - The production fix in `plugins/winbind.c` is compiled through the XY-C1 PPPD plugin path, but the firmware workflow's push path allowlist did not include that source. The Process lifecycle host regression already passed on `15415a3f`; its exact-head XY-C1 Build/TRX was not triggered.

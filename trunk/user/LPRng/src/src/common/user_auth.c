@@ -54,10 +54,18 @@
 #include "lpd_secure.h"
 #include "lpd_dispatch.h"
 #include "permission.h"
+#include "lpd_exact_child_wait_policy.h"
 
 #ifdef SSL_ENABLE
 # include "ssl_auth.h"
 #endif
+
+static pid_t
+lpd_auth_waitpid_system(pid_t child, int *status, int options, void *context)
+{
+	(void)context;
+	return waitpid(child, status, options);
+}
 
 
 /**************************************************************
@@ -1197,14 +1205,15 @@ int Pgp_decode(struct line_list *info, char *tempfile, char *pgpfile,
 	close(error_fd[0]); error_fd[0] = -1;
 
 	/* wait for pgp to exit and check status */
-	while( (n = waitpid(pid,&procstatus,0)) != pid ){
+	n = lpd_wait_exact_child_with_retry(pid, &procstatus,
+					     lpd_auth_waitpid_system, NULL);
+	if (n != pid) {
 		int err = errno;
 		DEBUG1("Pgp_decode: waitpid(%d) returned %d, err '%s'",
-			pid, n, Errormsg(err) );
-		if( err == EINTR ) continue; 
+			pid, n, Errormsg(err));
 		Errorcode = JABORT;
 		LOGERR_DIE(LOG_ERR) "Pgp_decode: waitpid(%d) failed", pid);
-	} 
+	}
 	DEBUG1("Pgp_decode: pgp pid %d exit status '%s'",
 		pid, Decode_status(&procstatus) );
 	if( WIFEXITED(procstatus) && (n = WEXITSTATUS(procstatus)) ){
@@ -1352,14 +1361,15 @@ int Pgp_encode(struct line_list *info, char *tempfile, char *pgpfile,
 	close(error_fd[0]); error_fd[0] = -1;
 
 	/* wait for pgp to exit and check status */
-	while( (n = waitpid(pid,&procstatus,0)) != pid ){
+	n = lpd_wait_exact_child_with_retry(pid, &procstatus,
+					     lpd_auth_waitpid_system, NULL);
+	if (n != pid) {
 		int err = errno;
 		DEBUG1("Pgp_encode: waitpid(%d) returned %d, err '%s', status '%s'",
 			pid, n, Errormsg(err), Decode_status(&procstatus));
-		if( err == EINTR ) continue; 
 		Errorcode = JABORT;
 		LOGERR_DIE(LOG_ERR) "Pgp_encode: waitpid(%d) failed", pid);
-	} 
+	}
 	DEBUG1("Pgp_encode: pgp pid %d exit status '%s'",
 		pid, Decode_status(&procstatus) );
 	if(DEBUGL1)Dump_line_list("Pgp_encode: pgp_info", pgp_info);
