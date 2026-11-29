@@ -53,6 +53,7 @@
 #include "httpd_cgi_method_policy.h"
 #include "httpd_csrf_policy.h"
 #include "httpd_request_line_policy.h"
+#include "httpd_body_timeout_policy.h"
 #include "httpd_select_fd_policy.h"
 #include "httpd_interface_trust_policy.h"
 
@@ -1178,12 +1179,6 @@ handle_request(FILE *conn_fp, const conn_item_t *item)
 
 	alarm(0);
 
-	/* Allow slower request bodies, but bound header reads to the accept timeout. */
-	body_timeout.tv_sec = MAX_CONN_TIMEOUT;
-	body_timeout.tv_usec = 0;
-	if (item && item->fd >= 0)
-		setsockopt(item->fd, SOL_SOCKET, SO_RCVTIMEO, &body_timeout, sizeof(body_timeout));
-
 	if (strcasecmp(method, "get") == 0)
 		method_id = HTTP_METHOD_GET;
 	else if (strcasecmp(method, "head") == 0)
@@ -1323,6 +1318,22 @@ handle_request(FILE *conn_fp, const conn_item_t *item)
 	}
 
 	if (method_id == HTTP_METHOD_POST) {
+		/*
+		 * POST handlers consume attacker-controlled request bodies. Never
+		 * enter them unless the socket has a finite receive timeout; an
+		 * unchecked setsockopt failure would let a slow client pin a worker.
+		 */
+		body_timeout.tv_sec = MAX_CONN_TIMEOUT;
+		body_timeout.tv_usec = 0;
+		if (!item || item->fd < 0 ||
+		    httpd_request_body_timeout_apply(item->fd, &body_timeout,
+						     setsockopt) != 0) {
+			socket_error = errno > 0 ? errno : EIO;
+			errno = socket_error;
+			send_error(503, "Service Unavailable", NULL,
+				   "Unable to enforce request body timeout.", conn_fp);
+			return;
+		}
 		if (handler->input)
 			handler->input(file, conn_fp, clen, boundary);
 		else

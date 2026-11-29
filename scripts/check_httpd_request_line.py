@@ -7,6 +7,8 @@ root = Path("trunk/user/httpd/src")
 source = (root / "httpd.c").read_text()
 policy = (root / "httpd_request_line_policy.h").read_text()
 test = (root / "tests/httpd_request_line_policy.c").read_text()
+body_timeout_policy = (root / "httpd_body_timeout_policy.h").read_text()
+body_timeout_test = (root / "tests/httpd_body_timeout_policy.c").read_text()
 workflow = Path(".github/workflows/httpd-security.yml").read_text()
 
 start = source.index("handle_request(FILE *conn_fp")
@@ -24,6 +26,27 @@ assert "fgets(line, sizeof(line), conn_fp)" not in request
 assert "fgets(cur, line + sizeof(line) - cur, conn_fp)" not in request
 assert "line_status == HTTPD_REQUEST_LINE_READ_ERROR" in request
 assert "Invalid or incomplete HTTP header line." in request
+
+assert '#include "httpd_body_timeout_policy.h"' in source
+assert "httpd_request_body_timeout_apply(item->fd, &body_timeout" in request
+timeout_apply_pos = request.index("httpd_request_body_timeout_apply(item->fd, &body_timeout")
+post_body_pos = request.index("if (handler->input)", timeout_apply_pos)
+assert timeout_apply_pos < post_body_pos
+assert "if (!item || item->fd < 0 ||" in request
+assert 'send_error(503, "Service Unavailable"' in request[timeout_apply_pos:post_body_pos]
+assert "Unable to enforce request body timeout." in request
+assert "setsockopt(item->fd, SOL_SOCKET, SO_RCVTIMEO" not in request
+assert "SO_RCVTIMEO" in body_timeout_policy
+assert "errno = EIO;" in body_timeout_policy
+assert "timeout->tv_sec == 0 && timeout->tv_usec == 0" in body_timeout_policy
+
+for marker in (
+    "test_success_installs_the_finite_receive_timeout",
+    "test_setter_failure_is_preserved",
+    "test_errno_less_setter_failure_becomes_eio",
+    "test_invalid_socket_or_unbounded_timeout_fails_before_setter",
+):
+    assert marker in body_timeout_test, marker
 
 for marker in (
     "if (ch == '\\0')",
@@ -49,6 +72,8 @@ required_paths = (
     "trunk/user/httpd/src/httpd.c",
     "trunk/user/httpd/src/httpd_request_line_policy.h",
     "trunk/user/httpd/src/tests/httpd_request_line_policy.c",
+    "trunk/user/httpd/src/httpd_body_timeout_policy.h",
+    "trunk/user/httpd/src/tests/httpd_body_timeout_policy.c",
     "scripts/check_httpd_request_line.py",
 )
 for path in required_paths:
