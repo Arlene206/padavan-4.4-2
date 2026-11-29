@@ -1,3 +1,13 @@
+## 2026-11-29 — Restore the validator-required active-task handoff section
+
+- Parent main SHA: `f97916cbab8735dd4ddaa11f849ac68874184449`.
+- Exact-SHA AI handoff docs #46297371689 failed because `SESSION_HANDOFF.md` renamed the required `## Active task` section to `## Active engineering context`. The immediately preceding correction had already restored the required `Before context exhaustion` rule; the validator stopped at the next required heading.
+- Restored the canonical `## Active task` heading and refreshed the handoff's exact-SHA state: wireless #46297223924 and MiniUPnP #46297371714 PASS; XY-C1 #46297223944 completed host-only with Build, TRX and artifact steps skipped, so it is not L3 evidence.
+- This is a governance/validator correction only; no product source or runtime behavior changed. The exact-head AI handoff workflow must pass before the documentation task is closed.
+- Next: verify that exact-head handoff check, then continue an independent cross-userland stability/security source fix.
+
+---
+
 ## 2026-11-29 — Restore the required pre-context-exhaustion handoff rule
 
 - Parent main SHA: `1f9c2e5b79069c2eb6762e3dccac46de60bbee15`.

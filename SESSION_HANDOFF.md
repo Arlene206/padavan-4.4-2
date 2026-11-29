@@ -5,35 +5,30 @@ Continue the same authorized Padavan maintenance work across cross-conversation 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent SHA for the wireless teardown checker repair: `b91615a87e04f2cf56a8127fe0e67f318fdb53df`.
-- Latest production code baseline: `ac9e077136dd43476554e99bda6514a0e613b855`, which adds RT3352 iNIC radio-off startup isolation before bringing `rai0` up; current main also includes checker-only corrections through `b91615a87e04f2cf56a8127fe0e67f318fdb53df`.
+- Parent SHA for this AI handoff contract correction: `f97916cbab8735dd4ddaa11f849ac68874184449`.
+- Latest production code baseline: `ac9e077136dd43476554e99bda6514a0e613b855`, which adds RT3352 iNIC radio-off startup isolation before bringing `rai0` up. The current main head also includes the wireless source-contract corrections through `1f9c2e5b79069c2eb6762e3dccac46de60bbee15` and subsequent handoff-contract repairs.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve unchanged.
 - No local full checkout is mounted. Do not claim full firmware builds or RT3352 hardware L4 unless exact evidence exists.
 - Legacy PR #1 remains closed/unmerged; do not import its stale delta blindly.
 
-## Active engineering context
+## Active task
 
-RT3352 iNIC radio-off startup now isolates the switch port and requests `RadioOn=0` before `rai0` interface-up. Its shared policy still attempts power-off when isolation fails and preserves isolation failure as primary. Runtime radio transitions reuse the same helper. Host policy fixtures cover those outcomes.
+The immediate task is to close the AI handoff documentation contract failure on exact SHA `f97916cbab8735dd4ddaa11f849ac68874184449`. Its workflow #46297371689 failed because the handoff used `## Active engineering context` where `scripts/check_ai_handoff_docs.py` requires the exact section heading `## Active task`. The preceding correction already restored the required `Before context exhaustion` wording. This slice restores the required heading and records the exact-SHA verification state.
 
-Two checker repairs have already landed after the source change:
-- `1168028e31824b50c5ba11ea3ede3e3cc30920a4` fixed a whitespace-sensitive token in `scripts/check_inicd_signals.py`.
-- `b91615a87e04f2cf56a8127fe0e67f318fdb53df` fixed an obsolete direct-`RadioOn=0` expectation in the wireless workflow ordering tuple.
-
-The remaining exact-head wireless-radio run #46297083195 on `b91615a8` failed only in its source contract: it expected `start_inic_mii()` to contain an explicit C `} else {`, although the successful enabled branch returns and the force-disable path correctly follows by fall-through. This repair anchors the same fail-safe cleanup contract to its semantic source comment and preserves ordering checks.
+The iNIC source work itself is already covered: `ac9e077136dd43476554e99bda6514a0e613b855` isolates the RT3352 iNIC switch port and requests `RadioOn=0` before `rai0` interface-up; the policy attempts power-off even when isolation fails and preserves isolation failure as primary. The latest wireless checker repair is `1f9c2e5b79069c2eb6762e3dccac46de60bbee15`.
 
 ## Verification boundary
 
-- On `1168028e`: iNIC signal lifecycle #46296917128 PASS and AI handoff docs #46296917086 PASS. Wireless-radio #46296917083 exposed an obsolete direct-command expectation.
-- On `b91615a8`: MiniUPnP select-descriptor #46297083259 PASS; AI handoff docs #46297083181 PASS; iNIC signal lifecycle is included in the prior exact SHA and checker repair. Wireless-radio #46297083195 FAIL at the stale explicit-else lookup, after all preceding host fixtures passed.
-- XY-C1 run #46297083188 was still in checkout/build at last poll; Build XY-C1, TRX verification and artifact upload had not completed. No L3 claim. Older SHA `79a7d909` had a successful XY-C1 Build/TRX/artifact, but it predates newer source changes and does not validate current main.
-- No RT3352 physical hardware L4 validation is established.
+- On exact SHA `1f9c2e5b79069c2eb6762e3dccac46de60bbee15`: wireless radio state regression #46297223924 PASS; MiniUPnP descriptor-bounds regression #46297223925 PASS. The corrected iNIC teardown source contract and GNU89 host fixtures therefore pass on that SHA.
+- On exact SHA `f97916cbab8735dd4ddaa11f849ac68874184449`: MiniUPnP #46297371714 PASS; AI handoff docs #46297371689 FAIL solely because `## Active task` was renamed to `## Active engineering context`. This commit restores the validator-required heading; exact-head AI docs rerun is required.
+- XY-C1 #46297223944 on `1f9c2e5b` completed successfully as a workflow, but Build XY-C1, TRX verification and artifact upload were all SKIPPED and only the host-validation report ran. This is not L3 firmware evidence. No RT3352 physical hardware L4 validation is established.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact-SHA Actions after this wireless checker repair. Require wireless-radio state and AI handoff docs to PASS; inspect logs if they fail.
-2. Continue polling XY-C1 #46297083188 only as evidence for its own source SHA `b91615a8`; verify Build, TRX and artifact upload separately.
-3. Continue with an independent stability/security defect outside the completed UDHCP descriptor, DHCP transport and iNIC startup slices. Avoid repeating completed audits.
-4. If wireless tests reveal a real regression, fix the source and add a fault-injection regression; do not weaken the contract merely to make CI green.
+1. Require AI handoff documentation workflow to PASS on the exact SHA created by this heading correction; inspect its log and repair any remaining contract mismatch without weakening assertions.
+2. Wireless radio #46297223924 and MiniUPnP #46297371714 already PASS on their stated exact SHAs; do not repeat those checks unless source inputs change.
+3. XY-C1 #46297223944 was host-only because Build/TRX/artifact steps were skipped. Trigger and verify a real production-input Build/TRX/artifact on a source SHA when the next firmware-source slice lands.
+4. Continue an independent stability/security fix outside the completed iNIC and UDHCP descriptor/transport slices; pending CI must not block that work.
 
 ## Operating rules
 
