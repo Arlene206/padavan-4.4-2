@@ -90,7 +90,7 @@ assert "test_raw_packet_lengths_reject_underflow_and_truncation() != 0" in test
 # DHCPv6 has the same signed-length subtraction hazard and stale-tail risk.
 d6_dhcpc = read(udhcp_dir + "d6_dhcpc.c")
 assert '#include "udhcpc_script_policy.h"' in d6_dhcpc
-d6_validator = function_body(d6_dhcpc, "static int d6_option_list_is_well_formed(")
+d6_validator = function_body(d6_dhcpc, "d6_option_list_is_well_formed(uint8_t *option,")
 d6_find = function_body(d6_dhcpc, "static void *d6_find_option(")
 d6_env = function_body(d6_dhcpc, "static int option_to_env_level(")
 assert "udhcpc6_option_list_is_well_formed" in policy
