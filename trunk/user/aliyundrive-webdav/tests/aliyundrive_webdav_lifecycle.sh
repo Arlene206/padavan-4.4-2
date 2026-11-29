@@ -382,8 +382,11 @@ TEST_PROC_STAT_MODE=valid
 TEST_PROCESS_UID_MODE=owner
 TEST_EXE_IDENTITY_MODE=valid
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
-if ! ald_process_state; then
-  echo "FAIL: procfs executable-inode fallback missed a daemon hidden by pidof" >&2
+if ald_process_state; then
+  :
+else
+  TEST_STATE_STATUS=$?
+  echo "FAIL: procfs executable-inode fallback missed a daemon hidden by pidof (status=$TEST_STATE_STATUS root=$ALD_PROC_ROOT pid_status=$ald_pid_status scan_entries=$ald_proc_scan_entries pid=$ald_proc_pid comm=$ald_stat_comm prefix=$ald_proc_comm_prefix actual_prefix=$ald_proc_comm_prefix_actual start=$ald_pid_starttime exe=$ald_proc_actual_exe expected_exe=$ald_proc_expected_exe uid=$ald_proc_actual_uid expected_uid=$ald_proc_expected_uid identities=$ald_proc_exe_identities)" >&2
   exit 1
 fi
 [ "$ald_process_pids" = "12345:123456" ] &&
