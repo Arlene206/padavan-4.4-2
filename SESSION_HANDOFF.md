@@ -1,46 +1,38 @@
 # Current continuation checkpoint — 2026-11-29
 
-This checkpoint supersedes older status statements below where their main SHA, pending CI, or first task differs. Continue directly from the live main head; do not repeat completed startup recovery or re-audit completed modules.
+This checkpoint supersedes older active-task and validation statements below. Continue directly from live `main`; startup recovery has already been completed in the preceding session and must not be repeated.
 
 ## Live Git state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Current main SHA at this checkpoint: `c450b1ce03a42568af1bd54e84163a2d4148892a`.
-- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14` was previously confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve it; do not write to it.
-- This session used complete Git blobs/tree/commit and non-forced compare-and-swap updates only.
+- Parent main SHA for the current engineering slice: `b751693e5a8d0c968907dfa9198211637af13d86`. The resulting source commit is THIS COMMIT; fetch live `main` for its final SHA.
+- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve it and never write to it.
+- All task files below were prepared as one complete Git tree/commit; main is updated with `force:false` and `expected_sha`.
 
-## Latest completed source slice: U2EC scheduler FIFO event writes
+## Current engineering slice: bound MTK TRGMII training
 
-- Production change: `b8b4447eae27cc04c82f1cff434b690a7103fb0c`, message `fix(u2ec): validate scheduler FIFO event writes`.
-- Files: `trunk/user/u2ec/src/usbsock.c`, `trunk/user/u2ec/src/u2ec_socket_io_policy.h`, `trunk/user/u2ec/src/tests/u2ec_socket_io_policy_test.c`, `scripts/check_u2ec_socket_io.py`.
-- Replaced six unchecked one-byte scheduler notifications that opened `U2EC_FIFO`, called `write()` without checking the descriptor/result, then closed it. The shared wrapper now uses `O_WRONLY|O_NONBLOCK|O_NOFOLLOW`, validates the opened descriptor with `fstat()`/`S_ISFIFO`, retries interrupted one-byte writes, and reports failures. The multi-client timeout path keeps its one-second alarm retry when notification delivery fails; the other call sites now emit a diagnostic instead of silently ignoring errors.
-- Host regression additions cover successful one-byte event delivery, rejection of regular files without changing their contents, rejection of symlink paths, and invalid arguments.
-- The first exact-SHA workflow exposed a source-checker offset assertion that compared the start of the `if` guard with the function-call token. Checker-only correction: `c450b1ce03a42568af1bd54e84163a2d4148892a`, message `test(u2ec): assert timeout failure retry ordering`.
-- Do not claim the final U2EC workflow PASS yet: the exact run status for `c450b1ce...` was not confirmed at handoff time. The next GPT must inspect Actions for that exact SHA, including both the GNU89 regression compile/run and production source-contract step. If FAIL, read the failing job log and make the smallest checker/source correction.
+- Source: `trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.c`.
+- Both `trgmii_calibration_7623()` and `trgmii_calibration_7530()` had outer RX-clock training loops whose only completion condition was training flags or the magic readback value `0x68`. Neither loop had an explicit attempt limit, so a non-converging PHY/switch state could stall Ethernet initialization indefinitely.
+- This commit introduces a shared 32-iteration budget, fails the corresponding initialization path with `-ETIMEDOUT` on exhaustion, and logs a distinct calibration-timeout diagnostic. Normal convergence and the existing MDIO error paths remain unchanged.
+- Regression coverage: `trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_trgmii_calibration_policy.c`; source-contract checker: `scripts/check_raeth_trgmii_calibration.py`; dedicated GNU89/Werror ASan/UBSan Actions workflow: `.github/workflows/raeth-trgmii-calibration.yml`.
+- Exact-head TRGMII regression and XY-C1 firmware validation must be checked after this commit lands. Do not claim PASS until the corresponding exact `head_sha` run completes. The XY-C1 workflow already watches `ra_switch.c`; Build, TRX verification and artifact upload all need PASS on one exact source SHA before L3 can be claimed.
+- No physical-router L4 validation is established.
 
-## Other recent reliability/security changes retained
+## Recently completed source slices — preserve, do not re-audit
 
-- RT3352 iNIC startup radio sequencing: production `27cf3ea6341f0891577da31a3cbaf06b63614fb7`; follow-up contracts culminated in wireless regression #46305591133 PASS and iNIC signal lifecycle #46305591314 PASS on production SHA `4a2eed7e8b4a08ea4b1ce9aa4d60a479a22e1a6c`.
-- RC libc timezone cache refresh: production `4a2eed7e8b4a08ea4b1ce9aa4d60a479a22e1a6c`; checker correction `5732cfff04ed2ced63d39e41504111f4ad3d096f`; timezone regression #46305723861 PASS.
-- p910nd printer lock-file validation: production `ee06727b050d70b97b792727731ab46fdccd691c`; checker/test followups include `a8d5d52b3ccd88c9161c2ccca0d90f293595ecfb`, `cacf27b169445fc28cd3cca1bc5507e09e03b10d`, and later checker/fixture corrections.
-- p910nd PID-file validation-before-truncate: production `74e7658d23c52b8a1b36cfc4e544b1776369a497`; later checker sequencing fix was committed before U2EC PID hardening. Reconfirm exact run on the latest p910nd checker head only if its status is still unclear; do not re-audit the implementation.
-- U2EC FIFO path validation: production `6b3509a25d82ea31b1ef31ec5f52052ee90b9943`; checker follow-up `3930e77fe2106b8023e5947b56cfe4245b527ea2`; workflow #46307907678 PASS.
-- U2EC PID-file validation-before-publish: production `dd94ca5775088f629f8cb9b71e4b1c2193d15b45`; it replaced unsafe `fopen("/var/run/u2ec.pid", "w")` with an `O_NOFOLLOW` descriptor path that validates file type, owner, link count and permissions before truncation, then writes the complete PID. Tests cover symlink/hardlink/world-writable rejection without truncating their targets and successful publication.
+- U2EC scheduler FIFO notifications: production `b8b4447eae27cc04c82f1cff434b690a7103fb0c`; checker fix `c450b1ce03a42568af1bd54e84163a2d4148892a`; exact U2EC run #46309875512 PASS on `c450b1ce`.
+- RT3352 iNIC startup radio sequencing: production `27cf3ea6341f0891577da31a3cbaf06b63614fb7`; wireless regression #46305591133 and iNIC signal lifecycle #46305591314 PASS on `4a2eed7e8b4a08ea4b1ce9aa4d60a479a22e1a6c`.
+- RC libc timezone cache refresh: production `4a2eed7e8b4a08ea4b1ce9aa4d60a479a22e1a6c`; timezone regression #46305723861 PASS.
+- U2EC FIFO path validation: #46307907678 PASS. U2EC PID-file validation-before-publish and p910nd lock/PID validation are complete prior slices; do not repeat their implementation reviews without new failure evidence.
 
-## Firmware validation boundary
+## Exact first action for the next session
 
-- XY-C1 run #46309001144 was last observed on pre-U2EC-event-source SHA `dd94ca5775088f629f8cb9b71e4b1c2193d15b45`; Build XY-C1 was still in progress and TRX/artifact steps pending at the last reliable poll.
-- Since the later U2EC event-write source change `b8b4447...`, that older run is not exact-HEAD firmware evidence. Check the latest XY-C1 run for `c450b1ce...` (or the current live main SHA if it has moved). Do not claim L3 until Build XY-C1, TRX verification and artifact upload all pass for the exact source SHA.
-- No physical-router L4 validation is established. Do not equate host regression PASS with firmware build or hardware validation.
+1. Fetch live `main`, then inspect the RAETH TRGMII workflow and XY-C1 firmware run filtered by that exact `head_sha`.
+2. If TRGMII fails, inspect the failing job log and make the smallest safe correction in one atomic commit. If pending, continue another independent source-level reliability/security fix rather than waiting.
+3. For XY-C1, inspect Build, TRX and artifact steps; do not claim L3 unless all pass for the same source SHA.
+4. Continue with a distinct kernel/userland reliability defect, not the finished iNIC, timezone, p910nd lock/PID, or U2EC FIFO slices.
 
-## Exact first actions for the next GPT
-
-1. Read live `main` once and verify it is still `c450b1ce03a42568af1bd54e84163a2d4148892a` (or reconcile if it moved).
-2. Inspect exact-SHA Actions for U2EC FIFO event-write checker fix `c450b1ce...`; inspect the job steps/log if FAIL. Also check the XY-C1 workflow for that same SHA; do not wait if it is pending.
-3. Continue a distinct source-level reliability/security defect outside the already completed iNIC, timezone, p910nd lock/PID, U2EC FIFO-path/PID, and U2EC FIFO-event slices. Add a focused regression and production-source contract.
-4. For each task create all blobs, one complete tree and one commit, then update `main` using `force:false` and `expected_sha`. On a rejected lease, inspect the new head before retrying.
-5. At the next context boundary, refresh this checkpoint and `dev_log.md` only when facts materially change.
-
+---
 ---
 
 # Cross-session execution mandate

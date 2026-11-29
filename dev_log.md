@@ -1,8 +1,16 @@
+## 2026-11-29 — Bound both MTK TRGMII calibration loops
+
+- Both MT7623/MT7530 outer training loops in `ra_switch.c` relied on training flags or the `0x68` RXC-delay sentinel without an iteration limit. A non-converging PHY/switch state could therefore stall Ethernet initialization indefinitely.
+- Added a shared 32-attempt budget to both outer loops. Exhaustion follows the existing initialization error return with `-ETIMEDOUT` and a distinct diagnostic; normal training and MDIO error handling remain unchanged.
+- Added a GNU89/Werror ASan/UBSan policy boundary regression and source-order contract, wired into the dedicated RAETH TRGMII workflow. Production/test/workflow change: THIS COMMIT. Exact-head Actions and XY-C1 Build/TRX/artifact validation are pending; physical-router L4 is NOT VERIFIED.
+
+---
+
 ## 2026-11-29 — Validate U2EC scheduler FIFO notifications
 
 - Replaced unchecked one-byte `U2EC_FIFO` scheduler notifications with a shared checked writer using `O_NOFOLLOW`, `fstat()` and `S_ISFIFO`, EINTR-safe write and checked close. The multi-client timeout retains its one-second retry when notification fails. Production commit: `b8b4447eae27cc04c82f1cff434b690a7103fb0c`.
 - Added regressions for successful FIFO event delivery, regular-file rejection without content modification, symlink rejection and invalid arguments. Updated the U2EC source checker to pin the new writer and timeout retry ordering.
-- The first exact-SHA workflow found a checker assertion comparing different offsets (the `if` guard and the inner function call). Fixed the checker in `c450b1ce03a42568af1bd54e84163a2d4148892a`. Exact Actions status for this final SHA remains unconfirmed; the next session must inspect the exact SHA's U2EC workflow before claiming PASS.
+- The first exact-SHA workflow found a checker assertion comparing different offsets (the `if` guard and the inner function call). Fixed the checker in `c450b1ce03a42568af1bd54e84163a2d4148892a`; exact U2EC run #46309875512 on that SHA completed PASS, including the GNU89 regression and production source-contract steps.
 - XY-C1 run #46309001144 was last observed pending on earlier U2EC PID SHA `dd94ca5775088f629f8cb9b71e4b1c2193d15b45`; it predates this production source change and is not evidence for the current head. Require Build XY-C1, TRX and artifact upload PASS on the exact latest source SHA before claiming L3.
 
 ---

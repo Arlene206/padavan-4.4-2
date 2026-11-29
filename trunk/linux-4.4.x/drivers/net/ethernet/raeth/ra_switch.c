@@ -15,6 +15,7 @@
 #include "ra_switch_mdio_policy.h"
 #include "ra_mac.h"
 #include "raeth_reg.h"
+#include "raeth_trgmii_calibration_policy.h"
 #include <linux/spinlock.h>
 #include <linux/irqdomain.h>
 #include <linux/of_irq.h>
@@ -3910,6 +3911,7 @@ static int trgmii_calibration_7623(void)
 		0, 0, 0, 0, 0
 	};
 	unsigned int final_tap[5];
+	unsigned int calibration_attempts = 0;
 	int status;
 	unsigned int rxc_step_size;
 	unsigned int rxd_step_size;
@@ -3962,6 +3964,10 @@ static int trgmii_calibration_7623(void)
 	err_total_flag = 0;
 	read_data = 0x0;
 	while (err_total_flag == 0 && read_data != 0x68) {
+		if (!raeth_trgmii_calibration_attempt_begin(&calibration_attempts)) {
+			status = -ETIMEDOUT;
+			goto mdio_error;
+		}
 		/* Enable EDGE CHK in MT7623 */
 		for (i = 0; i < 5; i++) {
 			reg_bit_zero(TRGMII_7623_RD_0 + i * 8, 28, 4);
@@ -4110,8 +4116,12 @@ static int trgmii_calibration_7623(void)
 	return 0;
 
 mdio_error:
-	pr_err_ratelimited("%s: trgmii_calibration_7623 MDIO operation failed: %d\n",
-			   __func__, status);
+	if (status == -ETIMEDOUT)
+		pr_err_ratelimited("%s: TRGMII calibration did not converge after %u attempts\n",
+				   __func__, calibration_attempts);
+	else
+		pr_err_ratelimited("%s: trgmii_calibration_7623 MDIO operation failed: %d\n",
+				   __func__, status);
 	return status;
 }
 
@@ -4126,6 +4136,7 @@ static int trgmii_calibration_7530(void)
 		0, 0, 0, 0, 0
 	};
 	unsigned int final_tap[5];
+	unsigned int calibration_attempts = 0;
 	unsigned int rxc_step_size;
 	unsigned int rxd_step_size;
 	unsigned int read_data;
@@ -4221,6 +4232,10 @@ static int trgmii_calibration_7530(void)
 	err_total_flag = 0;
 	read_data = 0x0;
 	while (err_total_flag == 0 && (read_data != 0x68)) {
+		if (!raeth_trgmii_calibration_attempt_begin(&calibration_attempts)) {
+			status = -ETIMEDOUT;
+			goto mdio_error;
+		}
 		/* Enable EDGE CHK in MT7530 */
 		for (i = 0; i < 5; i++) {
 			status = ra_switch_mdio_read(NULL, 0x1F, TRGMII_7530_RD_0 + i * 8, &read_data);
@@ -4424,8 +4439,12 @@ static int trgmii_calibration_7530(void)
 	return 0;
 
 mdio_error:
-	pr_err_ratelimited("%s: trgmii_calibration_7530 MDIO operation failed: %d\n",
-			   __func__, status);
+	if (status == -ETIMEDOUT)
+		pr_err_ratelimited("%s: TRGMII calibration did not converge after %u attempts\n",
+				   __func__, calibration_attempts);
+	else
+		pr_err_ratelimited("%s: trgmii_calibration_7530 MDIO operation failed: %d\n",
+				   __func__, status);
 	return status;
 }
 
