@@ -1,3 +1,12 @@
+## 2026-11-29 — Guard ASUS infosvr select descriptors
+
+- Parent main SHA: ba68db0435111093fba1d6dd61a21f22ec23af09; the resulting SHA is this atomic change.
+- open_socket4() previously accepted every nonnegative socket descriptor, and main() passed it directly to FD_SET / FD_ISSET. A process descriptor at or above FD_SETSIZE makes those macros access outside the fd_set object.
+- Added a self-contained select-fd policy; reject an unrepresentable socket immediately after socket(), close it while preserving the original errno, and recheck the invariant at the event-loop boundary before any fd_set access. Added a GNU89/Werror ASan/UBSan regression for -1, 0, FD_SETSIZE-1, FD_SETSIZE and INT_MAX, plus source-order/cleanup contracts and an object-header dependency.
+- Added the infosvr regression to its focused host workflow and explicitly added trunk/user/infosvr/** to XY-C1 trigger coverage with a detector unit test. Local GNU89 ASan/UBSan boundary regression PASS. Exact-head host/source, AI handoff and XY-C1 Build/TRX/artifact Actions pending; no hardware discovery result is claimed.
+
+---
+
 ## 2026-11-29 — Roll back LPD printer state when worker fork fails
 
 - Parent main SHA: `69096ce4f81619fc522a5e5eb41734717d109494`; the resulting SHA is this atomic change and should be resolved from live `main` at the next takeover.

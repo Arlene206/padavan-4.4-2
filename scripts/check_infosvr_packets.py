@@ -66,6 +66,9 @@ io_policy = read("trunk/user/infosvr/src/infosvr_io_policy.h")
 io_test = read("trunk/user/infosvr/src/tests/infosvr_io_policy.c")
 pidfile_policy = read("trunk/user/infosvr/src/infosvr_pidfile_policy.h")
 pidfile_test = read("trunk/user/infosvr/src/tests/infosvr_pidfile_policy.c")
+select_fd_policy = read("trunk/user/infosvr/src/infosvr_select_fd_policy.h")
+select_fd_test = read("trunk/user/infosvr/src/tests/infosvr_select_fd_policy.c")
+infosvr_makefile = read("trunk/user/infosvr/src/Makefile")
 ibox = read("trunk/user/shared/src/include/ibox.h")
 workflow = read(".github/workflows/infosvr-packet-stability.yml")
 
@@ -110,6 +113,12 @@ assert "char bytes[512];" in processor
 assert "(IBOX_COMM_PKT_HDR_EX *)packet" not in processor
 
 main = function_body(source, "main(int argc, char *argv[])")
+main_fd_guard = main.index("if (!infosvr_select_fd_valid(g_fd4))")
+fd_zero = main.index("FD_ZERO(&rfds)")
+fd_set = main.index("FD_SET(g_fd4, &rfds)")
+assert main_fd_guard < fd_zero < fd_set
+assert "errno = EINVAL;" in main[main_fd_guard:fd_zero]
+assert "close(g_fd4);" in main[main_fd_guard:fd_zero]
 io_policy_test_body = function_body(io_test, "main(void)")
 receive_call = main.index("res = read_packet(g_fd4, packet, sizeof(packet))")
 minimum_check = main.index("res < (int)sizeof(IBOX_COMM_PKT_HDR)", receive_call)
@@ -126,6 +135,25 @@ assert "res_cleanup" not in signal_handler
 assert "exit(" not in signal_handler
 
 socket_open = function_body(source, "open_socket4(char *ifname)")
+select_fd_guard = socket_open.index("if (!infosvr_select_fd_valid(fd))")
+socket_create = socket_open.index("socket(AF_INET, SOCK_DGRAM, 0)")
+first_option = socket_open.index("setsockopt(")
+socket_error = socket_open.index("error:")
+saved_errno = socket_open.index("saved_errno = errno;", socket_error)
+socket_close = socket_open.index("close(fd)", saved_errno)
+restored_errno = socket_open.index("errno = saved_errno;", socket_close)
+assert socket_create < select_fd_guard < first_option
+assert saved_errno < socket_close < restored_errno
+assert "errno = EINVAL;" in socket_open[select_fd_guard:first_option]
+for token in ("#include <sys/select.h>", "return fd >= 0 && fd < FD_SETSIZE;"):
+    assert token in select_fd_policy, token
+assert "infosvr.o: infosvr_select_fd_policy.h" in infosvr_makefile
+for token in ("infosvr_select_fd_valid(-1)", "infosvr_select_fd_valid(0)",
+              "infosvr_select_fd_valid(FD_SETSIZE - 1)",
+              "infosvr_select_fd_valid(FD_SETSIZE)",
+              "infosvr_select_fd_valid(INT_MAX)",
+              "infosvr select descriptor bounds policy: PASS"):
+    assert token in select_fd_test, token
 assert "infosvr_interface_name_copy(" in socket_open
 assert socket_open.index("infosvr_interface_name_copy(") < socket_open.index("socket(AF_INET")
 assert "strncpy(ifr.ifr_name" not in socket_open
@@ -279,6 +307,9 @@ paths = (
     ".github/workflows/infosvr-packet-stability.yml",
     "scripts/check_infosvr_packets.py",
     "trunk/user/infosvr/src/infosvr.c",
+    "trunk/user/infosvr/src/Makefile",
+    "trunk/user/infosvr/src/infosvr_select_fd_policy.h",
+    "trunk/user/infosvr/src/tests/infosvr_select_fd_policy.c",
     "trunk/user/infosvr/src/asus.c",
     "trunk/user/infosvr/src/infosvr_packet_policy.h",
     "trunk/user/infosvr/src/tests/infosvr_packet_policy.c",

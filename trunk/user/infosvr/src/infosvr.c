@@ -38,6 +38,7 @@
 #include "infosvr_io_policy.h"
 #include "infosvr_interface_policy.h"
 #include "infosvr_pidfile_policy.h"
+#include "infosvr_select_fd_policy.h"
 
 #define SRV_ADDR INADDR_ANY
 #define CLN_ADDR INADDR_BROADCAST
@@ -53,7 +54,7 @@ int open_socket4(char *ifname)
 	struct sockaddr_in addr;
 	struct ifreq ifr;
 	struct timeval receive_timeout;
-	int fd = -1;
+	int fd = -1, saved_errno;
 
 	memset(&ifr, 0, sizeof(ifr));
 	if (infosvr_interface_name_copy(
@@ -62,6 +63,12 @@ int open_socket4(char *ifname)
 
 	if ((fd = socket(AF_INET, SOCK_DGRAM, 0)) < 0)
 		goto error;
+
+	/* fd_set macros are undefined for descriptors outside [0, FD_SETSIZE). */
+	if (!infosvr_select_fd_valid(fd)) {
+		errno = EINVAL;
+		goto error;
+	}
 
 	if (setsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE, (char *)&ifr, sizeof(ifr)) < 0)
 		goto error;
@@ -92,8 +99,10 @@ int open_socket4(char *ifname)
 	return fd;
 
 error:
+	saved_errno = errno;
 	if (fd >= 0)
-		close(fd);
+		(void)close(fd);
+	errno = saved_errno;
 	return -1;
 }
 
@@ -291,6 +300,14 @@ int main(int argc, char *argv[])
 	g_fd4 = open_socket4(ifname);
 	if (g_fd4 < 0) {
 		perror("open_socket");
+		return 1;
+	}
+	/* Keep the fd_set invariant at the event-loop boundary as well. */
+	if (!infosvr_select_fd_valid(g_fd4)) {
+		errno = EINVAL;
+		perror("open_socket descriptor");
+		(void)close(g_fd4);
+		g_fd4 = -1;
 		return 1;
 	}
 

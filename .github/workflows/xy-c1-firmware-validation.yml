@@ -26,6 +26,7 @@ on:
       - "trunk/user/ralinkiappd/src/**"
       - "trunk/user/udpxy/**"
       - "trunk/user/igmpproxy/**"
+      - "trunk/user/infosvr/**"
       - "trunk/user/networkmap/**"
       - "trunk/user/aliddns/Makefile"
       - "trunk/user/aliddns/aliddns.sh"
