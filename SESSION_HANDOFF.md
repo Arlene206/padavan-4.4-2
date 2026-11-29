@@ -1,3 +1,23 @@
+## 2026-11-29 — Propagate PID 1 early clock initialization errors
+
+- Parent main SHA: `17a74d34249ac1f55f7f0ca3bf33a0dcf589962b`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Confirmed an early-boot fault path in `init_time()`: return values from `time()`, `localtime_r()`, `mktime()` and `stime()` were ignored. A failed `localtime_r()` left stack `struct tm` uninitialized before `mktime()`; failed clock writes were silently treated as success, potentially leaving invalid wall time that breaks time-sensitive TLS/authentication.
+- Added injectable checked clock policy: validates callback/year inputs, keeps a valid RTC clock when `USE_RTC_HCTOSYS` is configured, checks conversion and set operations, and returns the original errno or deterministic `EIO/EOVERFLOW`. `init_time()` logs/returns its status. PID 1 preserves that first early status while still attempting independent sysctl setup and passes the result through existing READY/DEGRADED aggregation; fatal device/NVRAM/signal gates remain unchanged.
+- Added GNU89 ASan/UBSan regression for RTC preservation, fallback normalization, read/localtime/mktime/stime failures, errno fallbacks, `time_t -1` with clear errno, and invalid callback/year inputs. Wired test/source-order contracts into Process Actions and the production header into XY-C1 path filters. No local checkout is available, so local execution is NOT RUN; exact-head Process/AI/XY-C1 Actions are required.
+- The parent AliDDNS fix on `17a74d3` was independently verified: Process #46212314153, AliDDNS #46212314166, HTTPD #46212314198 and AI docs #46212314124 PASS; XY-C1 #46212314159 is still IN_PROGRESS at handoff. This clock commit is based on that main head and preserves those changes.
+
+## First action for the next GPT
+
+1. Inspect exact-head Process lifecycle, AI docs, and XY-C1 Build/TRX/artifact for the clock commit. If a check fails, read the first causal log and correct the real defect.
+2. Continue another bounded P1 startup-result propagation or stability/security defect with regression and exact-SHA CI; do not repeat the closed PPPoE/clock audits.
+3. Keep backup `72f4f157a084f8184b9597ca5bf334b8080e5807` frozen; use complete atomic trees and expected-SHA non-force updates on main only.
+
+## Session boundary
+
+Startup recovery is complete and must not be repeated. This commit changes shipped PID 1 `init.c` and adds `pid1_clock_policy.h`; XY-C1 L3 is pending until this exact SHA's Build, TRX verification and artifact upload all pass. Physical-router L4 remains unverified.
+
+---
+
 ## 2026-11-29 — Propagate AliDDNS failure-state persistence errors
 
 - Parent main SHA: `6589ad6227bf9c845d272e1e4014953b56e46b57`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

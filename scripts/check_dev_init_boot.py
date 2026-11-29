@@ -28,6 +28,8 @@ copyscripts = (root / "trunk/user/scripts/files/usr/bin/copyscripts.sh").read_te
 workflow = (root / ".github/workflows/process-lifecycle-regression.yml").read_text()
 retry_policy = (root / "trunk/user/rc/src/init_mdev_retry_policy.h").read_text()
 retry_test = (root / "trunk/user/rc/src/tests/init_mdev_retry_policy.c").read_text()
+clock_policy = (root / "trunk/user/rc/src/pid1_clock_policy.h").read_text()
+clock_test = (root / "trunk/user/rc/src/tests/pid1_clock_policy.c").read_text()
 boot_device_policy = (root / "trunk/user/rc/src/boot_device_node_policy.h").read_text()
 boot_device_test = (root / "trunk/user/rc/src/tests/boot_device_node_policy.c").read_text()
 shell_test = (root / "trunk/user/scripts/tests/dev_init_boot_policy.sh").read_text()
@@ -128,6 +130,7 @@ nodes = c_function(init, "init_nodes(int *optional_status)")
 node_prepare = c_function(init, "init_optional_device_node(const char *path, dev_t device)")
 node_recorder = c_function(init, "init_nodes_record_optional_status(int first_status, const char *path,")
 loop = c_function(init, "init_main_loop(void)")
+clock_init = c_function(init, "init_time(void)")
 sysctl = c_function(init, "init_sysctl(void)")
 sysctl_recorder = c_function(init, "init_sysctl_record_status(")
 router = c_function(rc, "init_router(void)")
@@ -223,6 +226,36 @@ for token in ("rc_boot_device_node_is_secure(&st, expected)",
               "st.st_uid = 1000", "st.st_gid = 1000",
               "st.st_nlink = 2", "rc_boot_device_node_is_secure(NULL"):
     assert token in boot_device_test, "missing optional node policy regression: " + token
+assert '#include "pid1_clock_policy.h"' in init
+assert re.search(
+    r"static\s+const\s+pid1_clock_ops_t\s+pid1_clock_ops\s*=\s*\{\s*time\s*,\s*localtime_r\s*,\s*mktime\s*,\s*stime\s*\}\s*;",
+    clock_init,
+)
+assert "pid1_clock_initialize(&pid1_clock_ops, 1, SYS_START_YEAR)" in clock_init
+assert "pid1_clock_initialize(&pid1_clock_ops, 0, SYS_START_YEAR)" in clock_init
+assert "PID 1 system clock initialization failed" in clock_init
+assert "return status;" in clock_init
+assert "sysctl_status = init_time();" in loop
+assert "early_sysctl_status = init_sysctl();" in loop
+assert "if (sysctl_status == 0) sysctl_status = early_sysctl_status;" in " ".join(loop.split())
+assert loop.index("sysctl_status = init_time();") < loop.index('dev_init_status = system("dev_init.sh')
+assert loop.index("early_sysctl_status = init_sysctl();") < loop.index("sysctl_status = optional_node_status;") < loop.index("router_init_status = init_router();")
+for token in ("ops->read_time(NULL)", "ops->to_local_time(&current_time, &broken_down)",
+              "ops->make_time(&broken_down)", "ops->set_system_time(&normalized_time)",
+              "errno > 0 ? errno : EIO", "errno > 0 ? errno : EOVERFLOW",
+              "rtc_hctosys && broken_down.tm_year >= minimum_year - 1900"):
+    assert token in clock_policy, "PID 1 clock error contract missing: " + token
+for case in ("test_normalizes_invalid_clock", "test_preserves_valid_rtc_clock",
+             "test_time_read_failure_stops_before_conversion",
+             "test_localtime_failure_stops_before_make_or_set",
+             "test_mktime_failure_is_reported",
+             "test_mktime_failure_without_errno_uses_overflow",
+             "test_settime_failure_is_reported",
+             "test_minus_one_time_value_with_clear_errno_is_valid",
+             "test_invalid_operations_and_year_are_rejected"):
+    assert case in clock_test and case + "();" in clock_test, (
+        "PID 1 clock regression missing: " + case)
+
 assert 'dev_init_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
 assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())

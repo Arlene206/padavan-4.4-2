@@ -32,7 +32,7 @@ init_router_status_is_degraded(int status)
 }
 
 /*
- * Early sysctl errors degrade a running router but must not mask fatal gates.
+ * Early clock/sysctl errors degrade a running router but must not mask fatal gates.
  * Preserve unknown router states rather than promoting them to READY.
  */
 static inline int

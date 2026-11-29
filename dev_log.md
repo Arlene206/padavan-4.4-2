@@ -1,3 +1,13 @@
+## 2026-11-29 — Propagate PID 1 early clock initialization errors
+
+- Parent SHA: `17a74d34249ac1f55f7f0ca3bf33a0dcf589962b`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- `init_time()` ignored failures from `time()`, `localtime_r()`, `mktime()` and `stime()`; a failed localtime conversion could feed uninitialized `struct tm` data into `mktime()`, while a failed system-time write was silently ignored. Added an injectable checked clock policy, propagated its first error through PID 1's existing degraded-boot status, and preserved independent sysctl attempts/fatal prerequisite gates.
+- Added GNU89 ASan/UBSan tests for valid RTC retention, fallback normalization, all failure boundaries, errno fallback, `time_t -1`, and invalid inputs. Updated Process workflow path filters/test step, source-contract checks, and XY-C1 path filter. Local execution NOT RUN (no checkout); exact-head Process/AI/XY-C1 Actions pending. No L3/L4 claim.
+- Parent `17a74d3` AliDDNS commit's Process/AliDDNS/HTTPD/AI checks PASS; XY-C1 #46212314159 was IN_PROGRESS at handoff.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 — Propagate AliDDNS failure-state persistence errors
 
 - Parent SHA: `6589ad6227bf9c845d272e1e4014953b56e46b57`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.

@@ -102,6 +102,8 @@ on:
       - "trunk/user/rc/src/iptv_proxy_enable_port_policy.h"
       - "trunk/user/rc/src/tests/iptv_proxy_enable_port_policy.c"
       - "trunk/user/rc/src/init.c"
+      - "trunk/user/rc/src/pid1_clock_policy.h"
+      - "trunk/user/rc/src/tests/pid1_clock_policy.c"
       - "trunk/user/rc/src/pid1_console_policy.h"
       - "trunk/user/rc/src/tests/pid1_console_policy.c"
       - "trunk/user/rc/src/tests/pid1_signal_policy.c"
@@ -424,6 +426,8 @@ on:
       - "trunk/user/rc/src/iptv_proxy_enable_port_policy.h"
       - "trunk/user/rc/src/tests/iptv_proxy_enable_port_policy.c"
       - "trunk/user/rc/src/init.c"
+      - "trunk/user/rc/src/pid1_clock_policy.h"
+      - "trunk/user/rc/src/tests/pid1_clock_policy.c"
       - "trunk/user/rc/src/pid1_console_policy.h"
       - "trunk/user/rc/src/tests/pid1_console_policy.c"
       - "trunk/user/rc/src/tests/pid1_signal_policy.c"
@@ -1138,6 +1142,15 @@ jobs:
             trunk/user/rc/src/tests/pid1_console_policy.c \
             -o "$RUNNER_TEMP/pid1-console-policy"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/pid1-console-policy"
+      - name: Compile and run PID 1 clock initialization policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/pid1_clock_policy.c \
+            -o "$RUNNER_TEMP/pid1-clock-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/pid1-clock-policy"
           sh trunk/user/scripts/tests/dev_init_boot_policy.sh
           sh trunk/user/scripts/tests/copyscripts_ca_status.sh
           python3 scripts/check_dev_init_boot.py

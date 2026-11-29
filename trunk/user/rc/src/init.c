@@ -47,6 +47,7 @@
 #include "nvram_device_node_policy.h"
 #include "tun_device_node_policy.h"
 #include "boot_device_node_policy.h"
+#include "pid1_clock_policy.h"
 
 #define CONSOLE_TERMINAL	"vt100"
 #define INIT_HOME_PATH		"/home/root"
@@ -578,24 +579,27 @@ init_signals(void)
 	return first_status;
 }
 
-static void
+static int
 init_time(void)
 {
-	struct tm stm;
-	time_t st;
+    static const pid1_clock_ops_t pid1_clock_ops = {
+        time,
+        localtime_r,
+        mktime,
+        stime
+    };
+    int status;
 
-	time(&st);
-	localtime_r(&st, &stm);
 #if defined (USE_RTC_HCTOSYS)
-	/* check RTC is valid */
-	if (stm.tm_year >= (SYS_START_YEAR - 1900))
-		return;
+    status = pid1_clock_initialize(&pid1_clock_ops, 1, SYS_START_YEAR);
+#else
+    status = pid1_clock_initialize(&pid1_clock_ops, 0, SYS_START_YEAR);
 #endif
-	stm.tm_year = (SYS_START_YEAR - 1900);
-	st = mktime(&stm);
-	stime(&st);
+    if (status != 0)
+        logmessage(LOGNAME, "PID 1 system clock initialization failed (status=%d)",
+                   status);
+    return status;
 }
-
 static int
 init_nvram_node(void)
 {
@@ -955,6 +959,7 @@ init_main_loop(void)
 	int optional_node_status = 0;
 	int dev_init_status;
 	int sysctl_status;
+	int early_sysctl_status;
 	int mdev_status;
 	int signal_status;
 	int mask_status;
@@ -968,7 +973,7 @@ init_main_loop(void)
 	umask(0000);
 
 	/* Basic initialization */
-	init_time();
+	sysctl_status = init_time();
 #if BOARD_RAM_SIZE > 32
 	dev_init_status = system("dev_init.sh");
 #else
@@ -994,8 +999,10 @@ init_main_loop(void)
 				   "mdev initialization failed (status=%d); hotplug handling may be unavailable",
 				   mdev_status);
 	}
-	sysctl_status = init_sysctl();
-	/* Optional accelerator/TUN failures degrade boot, but NVRAM remains fatal. */
+	early_sysctl_status = init_sysctl();
+	if (sysctl_status == 0)
+		sysctl_status = early_sysctl_status;
+	/* Clock/sysctl/optional device errors degrade boot; NVRAM remains fatal. */
 	if (sysctl_status == 0)
 		sysctl_status = optional_node_status;
 
