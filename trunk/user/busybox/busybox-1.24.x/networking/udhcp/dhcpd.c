@@ -179,13 +179,13 @@ static NOINLINE void send_offer(struct dhcp_packet *oldpacket,
 		else if (requested_ip_opt != NULL
 		 /* (read IP) */
 		 && (move_from_unaligned32(req_nip, requested_ip_opt), 1)
-		 /* and the IP is in the lease range */
-		 && ntohl(req_nip) >= server_config.start_ip
-		 && ntohl(req_nip) <= server_config.end_ip
-		 /* and */
-		 && (  !(lease = find_lease_by_nip(req_nip)) /* is not already taken */
-		    || is_expired_lease(lease) /* or is taken, but expired */
-		    )
+		 && (lease = find_lease_by_nip(req_nip), 1)
+		 && udhcp_server_requested_ip_eligible(
+			ntohl(req_nip) >= server_config.start_ip
+			 && ntohl(req_nip) <= server_config.end_ip,
+			is_nip_reserved(server_config.static_leases, req_nip),
+			lease != NULL,
+			lease != NULL && is_expired_lease(lease))
 		) {
 			packet.yiaddr = req_nip;
 		}

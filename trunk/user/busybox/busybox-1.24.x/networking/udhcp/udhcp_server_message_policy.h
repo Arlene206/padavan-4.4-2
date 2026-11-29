@@ -77,4 +77,19 @@ udhcp_server_message_type_length_valid(int lookup_status,
     return lookup_status == 1 && option_length == 1U;
 }
 
+
+/*
+ * A DISCOVER requested address is eligible for dynamic allocation only when
+ * it is inside the pool, is not reserved by a static mapping, and has no
+ * active dynamic lease.
+ */
+static inline int
+udhcp_server_requested_ip_eligible(int in_pool, int statically_reserved,
+                                   int lease_found, int lease_expired)
+{
+    if (!in_pool || statically_reserved)
+        return 0;
+    return !lease_found || lease_expired;
+}
+
 #endif /* UDHCP_SERVER_MESSAGE_POLICY_H */

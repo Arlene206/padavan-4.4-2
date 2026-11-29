@@ -94,6 +94,17 @@ test_message_type_option_requires_exactly_one_byte(void)
     assert(!udhcp_server_message_type_length_valid(2, 1U));
 }
 
+static void
+test_requested_ip_rejects_static_reservations_and_active_leases(void)
+{
+    assert(udhcp_server_requested_ip_eligible(1, 0, 0, 0));
+    assert(udhcp_server_requested_ip_eligible(1, 0, 1, 1));
+    assert(!udhcp_server_requested_ip_eligible(0, 0, 0, 0));
+    assert(!udhcp_server_requested_ip_eligible(1, 1, 0, 0));
+    assert(!udhcp_server_requested_ip_eligible(1, 1, 1, 1));
+    assert(!udhcp_server_requested_ip_eligible(1, 0, 1, 0));
+}
+
 int
 main(void)
 {
@@ -104,6 +115,7 @@ main(void)
     test_request_nak_requires_record_for_init_reboot();
     test_ipv4_address_options_distinguish_malformed_from_absent();
     test_message_type_option_requires_exactly_one_byte();
+    test_requested_ip_rejects_static_reservations_and_active_leases();
     puts("DHCP server message field policy regression: PASS");
     return 0;
 }

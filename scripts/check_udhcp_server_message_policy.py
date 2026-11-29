@@ -9,6 +9,19 @@ test = (BASE / "tests/udhcp_server_message_policy.c").read_text()
 workflow = (ROOT / ".github/workflows/udhcp-server-message-policy.yml").read_text()
 xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
 
+# DHCPDISCOVER must not let a requested address bypass static reservations.
+offer_start = dhcpd.index("static NOINLINE void send_offer(")
+offer_end = dhcpd.index("\\n}", offer_start) + 2
+offer = dhcpd[offer_start:offer_end]
+requested_start = offer.index("else if (requested_ip_opt != NULL")
+requested_end = offer.index("\\n\\t\\telse {", requested_start)
+requested_offer = offer[requested_start:requested_end]
+assert "udhcp_server_requested_ip_eligible(" in requested_offer
+assert requested_offer.count("is_nip_reserved(server_config.static_leases, req_nip)") == 1
+assert requested_offer.index("is_nip_reserved(") < requested_offer.index("udhcp_server_requested_ip_eligible(")
+assert "test_requested_ip_rejects_static_reservations_and_active_leases" in test
+assert "udhcp_server_requested_ip_eligible(1, 1, 0, 0)" in test
+
 decline_start = dhcpd.index("case DHCPDECLINE:")
 release_start = dhcpd.index("case DHCPRELEASE:", decline_start)
 inform_start = dhcpd.index("case DHCPINFORM:", release_start)
