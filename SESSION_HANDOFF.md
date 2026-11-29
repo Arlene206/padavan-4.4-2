@@ -43,7 +43,7 @@ Every session MUST inspect live main and compare it with this checkpoint before 
 
 # Cross-session execution mandate
 
-Continue the same authorized task across GPT conversations without asking the user what to do next. For each logical source fix, inspect callers/error paths, add regression coverage, run tests, then publish one atomic main commit. Create the complete Git tree and one commit before updating main with non-forced compare-and-swap against the exact fetched parent SHA. Never force-push, create a development branch or alter the frozen backup. Match Actions to exact head_sha; pending jobs do not block independent work. Never claim unrun tests, firmware artifacts or hardware checks.
+Continue the same authorized task across GPT conversations without asking the user what to do next. Before context exhaustion, finish a safe implementation slice, commit it atomically, verify the exact SHA, and leave the first next action clear. For each logical source fix, inspect callers/error paths, add regression coverage, run tests, then publish one atomic main commit. Create the complete Git tree and one commit before updating main with non-forced compare-and-swap against the exact fetched parent SHA. Never force-push, create a development branch or alter the frozen backup. Match Actions to exact head_sha; pending jobs do not block independent work. Never claim unrun tests, firmware artifacts or hardware checks.
 
 ## Exact first action for the next GPT
 
