@@ -51,6 +51,7 @@
 | `docs/dev-log/2026-11/part-042.md` | 100 | 2026-11-28 → 2026-11-29 08:23:02 CST (UTC+8) — Update USB WDM workflow contract for extracted QMI stop | 112157 | `50491f2c67fc9c680c431b6e4aca0d006b63b168` |
 | `docs/dev-log/2026-11/part-043.md` | 100 | 2026-11-29 08:25:32 CST (UTC+8) — Fix Python newline escapes in USB QMI source contract → 2026-11-28 — Restore required next-action heading in session handoff | 112386 | `ae8ccceee1e0da5933aa31e95fe670e88cc4ac93` |
 | `docs/dev-log/2026-11/part-044.md` | 102 | 2026-11-28 — Preserve QMI WDS CID while packet-data state may exist → 2026-11-29 — Bound networkmap NBNS name reads by received datagram length | 104564 | `41d6df8bfa4746d8caf93470694fb923c5423603` |
+| `docs/dev-log/2026-11/part-045.md` | 100 | 2026-11-29 — Check LPD accept result before reading peer address → 2026-11-29 — Remove unbounded LPR queue-name stack copies | 93397 | `4e46852049ab3352c28c12342805a1a48ad8c495` |
 - **Rolling-window catch-up:** 102 oldest complete records evicted from root `dev_log.md` when it contained 122 entries at parent main `7cd1ffd3eecc05786846be684053428f20e8f535` are preserved verbatim, oldest first, in `part-031.md`; root retains the newest 20 pre-existing records plus this rotation checkpoint (21 total). No record was rewritten or discarded.
 
 

@@ -1,40 +1,41 @@
-## 2026-11-29 — Self-pipe signal overflow fix and handoff checkpoint
+## 2026-11-29 — Archive-index CI repair and active service-supervision task
 
-- Current product-source SHA: `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`.
-- DHCP self-pipe signal overflow safety #46260981178 PASS on this exact SHA. GNU89/Werror ASan/UBSan test and source integration contract both completed successfully.
-- Process lifecycle inventory #46260981184 PASS; MiniUPnP descriptor bounds #46260981195 PASS; USB storage hotplug #46260981215 PASS, all on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`.
-- AI handoff documentation contract #46260981182 FAILED on this same SHA because this file used the near-synonym “document edits are conditional” rather than the exact mandatory sentence required by `scripts/check_ai_handoff_docs.py`. This docs-only follow-up restores the exact literal without weakening the checker; exact-head rerun is required.
-- NVRAM transaction audit #46260981192 remained IN_PROGRESS at last observation on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`.
-- XY-C1 #46260981203 remained IN_PROGRESS; its Cross-build XY-C1 firmware job #141340364710 had not completed, so Build/TRX/artifact L3 is NOT VERIFIED. Do not infer success from earlier SHAs.
-- Signalpipe change replaces async-signal-unsafe logging in the signal handler with `volatile sig_atomic_t` pending flags; normal-context reader blocks the handled signals while taking the flags. SIGTERM has priority and repeated same-type signals coalesce.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+- Product-source baseline remains `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`; current-main tip before this checkpoint was docs-only `08ed437f88d0ad8f1b561c35b2c4e308a1c4ba05`. The archive-index correction and this checkpoint are documentation-only; they do not alter the product-source baseline.
+- AI handoff documentation run #46261449744 FAILED on exact main SHA `08ed437f88d0ad8f1b561c35b2c4e308a1c4ba05` (job #141341856795). Its first causal message was that `docs/dev-log/2026-11/part-045.md` existed but was not indexed in the pipe table. The shard was already byte-for-byte intact (100 records, 93,397 bytes, blob `4e46852049ab3352c28c12342805a1a48ad8c495`); THIS COMMIT adds the missing table row without editing the shard. Verify the exact-head rerun.
+- MiniUPnP select descriptor bounds #46261449735 PASS on exact SHA `08ed437f88d0ad8f1b561c35b2c4e308a1c4ba05`.
+- NVRAM transaction boundary #46260981192 PASS on exact product SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba` (job #141340421106).
+- XY-C1 #46260981203 is still IN_PROGRESS on exact product SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`: Cross-build job #141340364710 had reached Build XY-C1; Build was IN_PROGRESS while TRX verification and artifact upload were PENDING at the last check. L3 is NOT VERIFIED until all three succeed on this SHA.
+- DHCP self-pipe overflow change at `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba` replaces async-signal-unsafe handler logging with `volatile sig_atomic_t` pending flags; normal-context reading blocks handled signals while taking flags, prioritizes SIGTERM and coalesces repeated same-type signals.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve it unchanged.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development remains on `main`.
-- Startup recovery was completed once; do not repeat bootstrap, handoff recovery or completed audits.
-- Recent completed engineering slices on their own SHAs: bounded DHCP lease-file EINTR retries; DHCP zero-chaddr/empty-slot validation; DHCP server select/self-pipe EINTR handling; deterministic DHCPv6 wait timestamp; WSDD2 nested netlink bounds; DHCP self-pipe overflow preservation. See `dev_log.md` for exact commit and Actions evidence.
+- Repository: `Arlene206/padavan-4.4-2`; development only on `main`.
+- Startup recovery and branch/legacy-PR inventory were completed once in this session. Do not repeat completed bootstrap, source audits or branch comparisons without a new reason.
+- Exact-main push runs at the prior tip: AI handoff documentation FAIL (#46261449744) is being corrected here; MiniUPnP PASS (#46261449735).
+- The legacy PR #1 is closed/unmerged. Its AliDDNS CA bootstrap/HMAC work is present in current main in evolved form; current code includes stricter CA-bundle postconditions and aggregated seed-error propagation. Do not continue development on its old branch.
 - No MIPS runtime or physical-router/hardware result is claimed.
 
 ## Active task
 
-1. Verify AI handoff docs on this documentation-correction commit; fix the first causal failure only if it still fails.
-2. Inspect the existing XY-C1 run #46260981203 against its exact head `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`: complete Build, TRX verification and artifact upload must all pass on this same product-source SHA to claim L3.
-3. Reconcile NVRAM #46260981192 and any other pending runs against their own `head_sha`; PENDING is not a reason to wait.
-4. Continue with an independent P1 PID 1 / service-supervision result-propagation defect from the whole-repository roadmap; do not repeat the completed DHCP, WSDD2, USB, Process or MiniUPnP slices.
+1. Inspect the AI handoff documentation Actions run triggered by THIS COMMIT. If it fails, read the first causal job log and fix only the actual contract defect.
+2. Reconcile XY-C1 run #46260981203 against exact source SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`. Build, TRX verification and artifact upload must all complete successfully on this exact SHA before claiming L3.
+3. If XY-C1 remains pending, do not wait idly. Continue the independent P1 PID 1 / service-supervision result-propagation task from `REFACTOR_ROADMAP.md`; do not repeat DHCP, WSDD2, USB hotplug, Process inventory, MiniUPnP or completed LPR slices.
+4. For the service-supervision slice, identify one concrete still-unfixed return-status loss in the boot/init call graph, inspect its real callers and error/rollback path, add a focused GNU89/Werror host regression and source-integration contract, then publish one atomic `main` commit and inspect exact-head Actions.
 
 ## Verification boundary
 
-- DHCP signalpipe regression/source contract: PASS, #46260981178 on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`.
-- Process #46260981184, MiniUPnP #46260981195, USB #46260981215: PASS on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`.
-- AI docs #46260981182: FAIL solely because the exact handoff checkpoint sentence was missing; this commit repairs that contract. Rerun pending.
-- NVRAM #46260981192: IN_PROGRESS on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba` at last observation.
-- XY-C1 #46260981203: cross-build job #141340364710 IN_PROGRESS on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`; TRX/artifact not yet verified.
+- DHCP self-pipe overflow regression/source contract: PASS, #46260981178 on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`.
+- Process lifecycle inventory #46260981184, MiniUPnP descriptor bounds #46260981195, USB storage hotplug #46260981215: PASS on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`.
+- NVRAM transaction boundary #46260981192: PASS on that same product SHA.
+- AI docs #46261449744: FAIL on docs-only main SHA `08ed437f88d0ad8f1b561c35b2c4e308a1c4ba05`, caused by the missing part-045 pipe-table row; correction in THIS COMMIT, exact rerun pending.
+- MiniUPnP #46261449735: PASS on `08ed437f88d0ad8f1b561c35b2c4e308a1c4ba05`.
+- XY-C1 #46260981203: IN_PROGRESS on product SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba` at last check; Build running, TRX/artifact pending. No L3 claim yet.
 - L4: NOT VERIFIED.
 
-## Exact first action for the next GPT
+## Exact first action
 
-Fetch live `main` and exact-head Actions; inspect AI docs rerun first, then obtain the final job/step result for XY-C1 #46260981203 on product SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`. Continue an independent PID 1/service-supervision stability fix if any CI remains pending.
+Fetch the new live `main` SHA and exact-head push runs; inspect the AI handoff documentation rerun first. Then inspect the final Build/TRX/artifact steps of XY-C1 #46260981203 on product SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`. Continue the independent PID 1/service-supervision result-propagation fix if any validation is still pending.
 
 ## Mandatory handoff checkpoint
 

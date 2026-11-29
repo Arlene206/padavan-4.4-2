@@ -1,3 +1,11 @@
+## 2026-11-29 20:17 CST (UTC+8) — Restore the indexed inventory entry for dev-log part 045
+
+- Exact-main AI handoff documentation run #46261449744 failed on tip SHA `08ed437f88d0ad8f1b561c35b2c4e308a1c4ba05`. The first causal failure was `archive inventory mismatch`: `docs/dev-log/2026-11/part-045.md` existed, but its metadata appeared only in a prose bullet at the bottom of `docs/dev-log/INDEX.md`; the validator enumerates shards from the pipe-table rows.
+- Added the missing table row with the existing archive's exact 100-record count, 93,397-byte size and blob SHA `4e46852049ab3352c28c12342805a1a48ad8c495`. The archived shard itself is unchanged. This is a documentation-governance correction; product source did not change.
+- The correction's exact-head AI handoff Actions result is PENDING at commit creation. No local checkout was available, so the validator was not run locally. No L3/L4 result is claimed.
+
+---
+
 ## 2026-11-29 — Preserve self-pipe signals on overflow without unsafe handler logging
 
 - Shared `udhcp/signalpipe.c` used a nonblocking pipe from its signal handler but called `bb_perror_msg()` when the one-byte write failed. That logger is not async-signal-safe; additionally, a full pipe could discard a new signal such as SIGTERM behind unrelated queued signals.
