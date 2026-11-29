@@ -468,7 +468,7 @@ jobs:
           owner_test = (rc / "tests/modem_wan_start_policy.c").read_text()
           assert "modem_qmi_owner_session_preflight(" in owner_policy
           assert "test_qmi_owner_preflight_requires_exact_physical_device();" in owner_test
-                    metadata_reader = body(metadata, "modem_node_file_read_identity(")
+          metadata_reader = body(metadata, "modem_node_file_read_identity(")
           assert "config_file_open_parent_dir(path, leaf, sizeof(leaf))" in metadata_reader
           assert "openat(directory_fd, leaf" in metadata_reader
           assert "O_NOFOLLOW | O_NONBLOCK" in metadata_reader

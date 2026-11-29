@@ -1,47 +1,53 @@
 # Session Handoff
 
-## 2026-11-28 — Tighten USB port-id validation after QMI owner helper CI failures
+## 2026-11-29 — Repair the exact-head USB QMI owner-helper validation failures
 
-- Repository: `Arlene206/padavan-4.4-2`; work on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Parent helper commit: `eb8bb17bc142fe5a8f07b99fe920ade664bd528b`. Exact-SHA USB modem run #46203889090 and HTTPD security run #46203888993 both failed in the shared metadata regression because `modem_qmi_owner_file_write(directory, "invalid/port", 7)` succeeded. Root cause: `modem_node_usb_identity_is_valid()` accepted any non-empty string, although the secure metadata parser already restricts port IDs to ASCII alphanumeric, hyphen, dot and underscore.
-- This follow-up makes the shared identity validator enforce the same 1–63 character allowlist, adds slash/control/space/overlong regression coverage, uses the root-managed `/tmp/modem` directory for the permanent QMI flock inode, and makes owner removal idempotent on ENOENT.
-- Prior helper commit's AI/Process/NVRAM/XY action results are not assumed; fetch exact results before transferring any status. The helper still is not wired into production QMI start/stop.
+- Repository: `Arlene206/padavan-4.4-2`; development branch `main` only. Live base SHA for this correction: `aa794c2dfc38d7374e83fef98e74861920d1f725`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only.
+- The QMI owner-helper commit `eb8bb17bc142fe5a8f07b99fe920ade664bd528b` exposed a real defect: its owner writer accepted an invalid USB port path because the shared identity predicate checked only non-empty text + devnum. Follow-up `aa794c2dfc38d7374e83fef98e74861920d1f725` fixed that predicate, added 1..63 ASCII port-id validation and corresponding regressions, moved the persistent flock path under protected `/tmp/modem`, made owner removal ENOENT-idempotent, and updated CI contracts.
+- Exact push Actions for `aa794c2...`: USB modem #46204447831 FAIL at embedded Python indentation (the C identity test passed); HTTPD #46204447827 FAIL at a stale checker expecting old positive devnum syntax (all preceding steps including USB metadata C regression passed); AI handoff #46204447807 PASS; Process inventory #46204447834 PASS; NVRAM #46204447798 and XY-C1 #46204447835 were IN_PROGRESS at last check.
+- This follow-up fixes only those two checker defects. No production source semantics are changed.
 
 ## Current repository state
 
-- `modem_node_file_read_identity()` securely returns USB portid + devnum from one root-managed record. The common validator now matches the parser's restricted character set, so metadata writers cannot create values the reader would reject.
-- `modem_qmi_owner_file.h` provides owner record I/O, a persistent no-follow flock lock and a stable lock path under `/tmp/modem`. The owner policy is tested but not yet consumed by production QMI paths.
-- WDM hotplug's current behavior preserves the global CID when PDH is present or ambiguous. A later integration must remove its CID-unlink race entirely and serialize all QMI allocation/stop with hotplug.
-- Networkmap validates LAN MAC/IP/netmask parse status, unicast MAC identity and contiguous CIDR netmask. Prior exact-SHA test evidence is in `dev_log.md`.
-- XY-C1 L3 remains confirmed only for `74fa07c1c98a633660a453e15d4a6a51b7f4f001f` via #46201627592 and artifact #15285754424. No descendant inherits it.
+- Live development branch: `main`. The current active source/helper baseline before this checker repair is `aa794c2dfc38d7374e83fef98e74861920d1f725`; the frozen archive branch is unchanged.
+- `modem_node_file_read_identity()` securely returns USB portid + devnum from the same root-managed metadata record. The common validator now matches the parser's 1..63 ASCII alphanumeric, hyphen, dot, underscore alphabet.
+- `modem_qmi_owner_file.h` supplies owner-record read/write/remove and the persistent no-follow flock path `/tmp/modem/qmi-session.lock`. `modem_qmi_owner_session_preflight()` fails closed when CID/PDH state exists without a matching saved owner.
+- The owner policy and lock are still only helper-level. Production `qmi_control_network_start()`, `qmi_control_network()` and `mdev_wdm_main()` do not yet consume the owner/lock.
+- Existing WDM hotplug logic preserves the global WDS CID whenever PDH is present or cannot be inspected, but still lacks physical-owner arbitration. Global `/tmp/qmi-client-id` and PDH markers therefore remain vulnerable to cross-device interference until the owner/lock are wired through every QMI start/stop/hotplug transition.
+- No open PR work remains to port. Keep the frozen backup untouched.
 
 ## Active task
 
-- First verify this validation/idempotency follow-up on exact SHA: USB identity and HTTPD security host regression plus AI documentation contract.
-- If it passes, integrate the QMI physical owner policy into start/stop and WDM hotplug under the persistent global lock. Do not let another device start or stop a saved WDS CID.
-- Ownerless legacy state with any CID/PDH marker must fail closed; malformed/unreadable owner or marker data must be retained.
-- Continue independent source work while XY-C1 is pending; no firmware status transfer across SHAs.
+1. Verify the checker correction on the exact pushed main SHA: USB modem WDM/NDIS policy suite, HTTPD security suite, and AI documentation contract.
+2. Diagnose/fix any remaining failure before declaring the helper foundation validated. Confirm the USB source-contract block executes after the GNU89 C test.
+3. After exact helper CI passes, integrate a single shared lock and persisted physical owner into QMI start, stop and WDM add/remove:
+   - Resolve current physical portid + devnum from trusted topology/metadata before owner comparison; do not infer the old session's owner from the newly appearing cdc-wdm node.
+   - Serialize all global CID/PDH/owner state transitions on `MODEM_QMI_SESSION_LOCK_PATH`.
+   - Avoid nested acquisition in QMI start rollback (rollback must call an internal already-locked stop implementation or otherwise preserve one lock ownership).
+   - Before start allocation, inspect CID + PDH status and owner status; if state exists or is ambiguous, require exact saved owner match. Persist the owner before `--get-client-id`/WDS allocation.
+   - Before stop, require the saved owner to match the physical device selected for the session. A different device, absent owner with marker state, unreadable marker, or malformed owner must fail closed and preserve CID/PDH/owner.
+   - Remove owner only after network stop, PDH cleanup, exact WDS CID release and CID marker cleanup all succeed. Never unlink the persistent lock inode.
+   - WDM remove/add must not clear another modem's active CID. For an absent PDH, reconcile CID and owner only under the same global lock and only when ownership can be established safely.
+4. Add policy and integration regressions for interleaved two-modem add/remove/start/stop, owner mismatch, ownerless legacy markers, malformed/unreadable markers, rollback retention and lock sequencing. Preserve GNU89/target compatibility.
 
 ## Verification boundary
 
-- Parent `eb8bb17bc142fe5a8f07b99fe920ade664bd528b`: USB modem #46203889090 FAIL and HTTPD #46203888993 FAIL on invalid-port writer assertion; these share the root cause above. No PASS is claimed for the helper commit.
-- Current fix adds host tests and source contracts; exact-SHA Actions pending.
-- No physical QMI/WDS, multi-modem hub, MIPS/uClibc, live router or L4 test is claimed.
-- L3 only on `74fa07c1c98a633660a453e15d4a6a51b7f4f001f`; do not transfer.
+- Parent `aa794c2dfc38d7374e83fef98e74861920d1f725`: USB modem run #46204447831 FAIL at workflow Python indentation after C identity regression passed; HTTPD #46204447827 FAIL at a stale checker string after the USB metadata regression passed; AI handoff #46204447807 PASS; Process inventory #46204447834 PASS; NVRAM #46204447798 and XY-C1 #46204447835 IN_PROGRESS at last inspection.
+- The checker-repair commit has not been tested yet. Exact-head Actions for the new SHA are required.
+- No local test run is claimed because there is no checked-out working tree in this session.
+- L3 is confirmed only for the previously recorded SHA `74fa07c1c98a633660a453e15d4a6a51b7f4f001f`; do not transfer it to descendant source. No physical QMI/WDS/multi-modem/router L4 test is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact-head USB modem / HTTPD / AI handoff Actions for the strict port-id validator change.
-2. Inspect any failed logs and repair the cause; ensure the same allowlist remains enforced by both parser and all writer APIs.
-3. Once helper CI passes, integrate the QMI owner policy and one shared `/tmp/modem/qmi-session.lock` critical section into start/stop/hotplug; add source-order assertions and regression tests.
-4. Keep the backup branch frozen; every logical change is one complete tree/commit with expected-SHA non-force main update.
+1. Fetch live `main`, then the exact-head USB modem, HTTPD and AI handoff push runs for that SHA.
+2. If either host workflow fails, read its first causal job log and fix the source-contract or regression failure without weakening coverage.
+3. Once the owner helper validation is green, implement the QMI global owner/lock integration described above as the next bounded production slice.
+4. Continue on `main` only; preserve the backup branch and never force-push.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state and compare it with this handoff. Verify source baseline, active task, exact-head Actions, validation boundary, blockers and exact first action. If those facts are already accurate, do not make a documentation-only commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state and compare this checkpoint against source baseline, exact-head Actions, validation boundary, blockers and exact first action. If these facts remain accurate, do not make a documentation-only commit.
 
 ## Cross-session execution mandate
 
-The execution rule is one atomic main commit per logical task: create all changed blobs, one complete Git tree and one commit, then update main with force:false and the expected parent SHA. Never publish partial per-file commits. Preserve the frozen backup and executable file modes.
-
-Before context exhaustion, finish a safe bounded source slice, publish the atomic commit, inspect Actions for that exact SHA and leave the next GPT an accurate first action. PASS continues; FAIL requires causal diagnosis and repair; PENDING permits independent work without waiting. Never fabricate tests, commits, Actions results, firmware artifacts, target builds or physical-device checks.
+Every logical task must be completed as one atomic main commit: create all changed blobs, one complete tree and one commit, then update `main` non-forced using its exact expected parent SHA. Never publish partial per-file commits. PASS continues; FAIL is diagnosed and fixed; PENDING permits independent work without idling. Preserve the frozen backup. Never fabricate tests, commits, Actions results, firmware artifacts, target builds or hardware validation.

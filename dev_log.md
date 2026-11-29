@@ -1,3 +1,13 @@
+## 2026-11-29 08:04:33 CST (UTC+8) — Repair exact-head USB identity validation contracts
+
+- Base main SHA: `aa794c2dfc38d7374e83fef98e74861920d1f725`. Exact push run USB modem #46204447831 failed in the embedded Python contract before completion because `metadata_reader` had 20 spaces of indentation inside a 10-space block (`IndentationError`, stdin line 187). The same SHA's HTTPD security run #46204447827 passed its preceding 21 steps and failed the shared USB metadata contract at the stale assertion `devnum >= 1 && devnum <= 127`; the production validator now correctly expresses the equivalent fail-closed rejection as `devnum < 1 || devnum > 127`.
+- Corrected the USB workflow indentation. Updated the HTTPD contract to verify the new exclusive 1..127 bound and retain checks for the 1..63 ASCII port-id alphabet, accepted punctuation and slash rejection. No production-source behavior or test assertion was weakened.
+- Parent exact-SHA results: USB #46204447831 FAIL (Python indentation only; C identity test passed); HTTPD #46204447827 FAIL (stale source assertion after all earlier steps passed, including USB metadata C regression); AI handoff #46204447807 PASS; Process inventory #46204447834 PASS; NVRAM #46204447798 and XY-C1 #46204447835 were IN_PROGRESS at last check. This follow-up's Actions are pending; no local host test or target build is claimed.
+- The QMI owner and lock helper remains unwired into production `qmi_control_network()` and `mdev_wdm_main()`. Integrate only after exact-head helper/contract checks pass.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-28 — Reject unsafe USB port-id values in shared identity policy
 
 - Exact-SHA USB modem #46203889090 and HTTPD security #46203888993 both failed because the owner-file writer accepted `invalid/port`. The common USB identity predicate checked only non-empty string + devnum range, while the metadata parser independently enforced a restricted port-id alphabet.

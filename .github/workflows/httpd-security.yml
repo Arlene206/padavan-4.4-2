@@ -3235,7 +3235,12 @@ jobs:
           assert "return remove_fn(directory, name) == 0 ? -1 : -2;" in helper
           assert "test_metadata_publication_cleanup" in regression
           assert '#include "modem_node_identity_policy.h"' in helper
-          assert "devnum >= 1 && devnum <= 127" in identity_policy
+          assert "devnum < 1 || devnum > 127" in identity_policy
+          assert "length >= 64" in identity_policy
+          assert "*cursor == '-'" in identity_policy
+          assert "*cursor == '.'" in identity_policy
+          assert "*cursor == '_'" in identity_policy
+          assert "modem_node_usb_identity_is_valid(\"invalid/port\", 7)" in regression
           assert "USB parent topology is not ready" in net_handler
           assert "USB interface topology is not ready" in tty_handler
           assert "symlink(outside_file, link_path)" in regression
