@@ -181,3 +181,8 @@
 
 - [part-044.md](2026-11/part-044.md) — 102 complete records in chronological order, from **2026-11-28 — Preserve QMI WDS CID while packet-data state may exist** through **2026-11-29 — Bound networkmap NBNS name reads by received datagram length**; 104564 UTF-8 bytes; Git blob `41d6df8bfa4746d8caf93470694fb923c5423603`.
 - The pre-rotation root `dev_log.md` contained 122 dated records (source blob `0668f65a63689414154b57b4944466408a7fbe28`). The oldest 102 records are preserved verbatim; the root retains the newest 20 complete records.
+
+## 2026-11-29 rolling-window rotation
+
+- [part-045.md](2026-11/part-045.md) — 100 complete records in chronological order, from **Check LPD accept result before reading peer address** through **Remove unbounded LPR queue-name stack copies**; 93397 UTF-8 bytes; Git blob `4e46852049ab3352c28c12342805a1a48ad8c495`.
+- The pre-rotation root `dev_log.md` contained 120 dated records (source blob `5006d74acce37ddcc966d4c5de43bf47fbfd639d`). The oldest 100 records are preserved verbatim, oldest first; the root retains the newest 20 complete records.
