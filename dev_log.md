@@ -17,6 +17,8 @@
 
 - Exact p910nd run `#46241528426` passed the new PID-file sanitizer/fault-injection binary and then exposed one more source-contract normalization mismatch: the PID publication expression was compared without spaces against a single-space normalizer. The server lifecycle assertion now uses the existing C comment/whitespace normalizer; production source is unchanged in this checker correction.
 
+- The first checker normalizer follow-up still failed on exact run `#46241675565`: it ran C comment stripping after collapsing source newlines, so a `//` comment consumed the rest of the single-line normalized function and hid the PID call. Run comment removal on the original source slice (preserving line boundaries) before whitespace removal; the new optional protocol-database cleanup is now covered by the same source contract.
+
 ---
 
 ## 2026-11-29 — Remove p910nd PID markers on listener startup failure
