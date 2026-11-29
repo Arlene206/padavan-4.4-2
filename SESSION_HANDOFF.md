@@ -5,9 +5,13 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. The commit created from parent `2ce73987a4ff6c3788f88d01af83b16d005d82b1` will become the new main head after a non-forced expected-SHA update.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
+- Parent main SHA for the AP→router DHCP stop fix: `8b5e0be70d3f1e8f5e4fc0eeb73de46d5ca96c1c`; the source commit created by this checkpoint becomes the next main head.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave untouched.
-- Startup protocol and backup inventory restored once in this work session; do not repeat bootstrap/audits of completed items.
+- Startup protocol and backup branch inventory were restored once in this session; do not repeat bootstrap work.
+- Parent-head XY-C1 run `#46279569269`, NVRAM audit `#46279569365`, Process inventory `#46279569351`, networkmap lifecycle `#46279569393`, and AI handoff `#46279569316` were in progress; the NVRAM run was pending. These belong to parent SHA `8b5e0be70d3f1e8f5e4fc0eeb73de46d5ca96c1c`, not to the new source commit.
+- Earlier exact-head XY-C1 run `#46277417435` on `e75dcc40649e0bbae719142a305ee0efe0ac7272` passed Build XY-C1, TRX verification and artifact upload; artifact `XY-C1-firmware-e75dcc40649e0bbae719142a305ee0efe0ac7272` was published. It is historical validation only.
+- The new AP→router source slice requires exact-head LAN DHCP regression and firmware checks; do not attribute earlier CI success to it.
 
 ## Completed implementation
 

@@ -505,10 +505,19 @@ wan_pidfile_stop = compact(c_function_body(wan, "stop_udhcpc_pidfile(const char 
 assert 'kill_services_with_pidfiles(NULL, pidfiles, "udhcpc", 0, 30, 0)' in wan_pidfile_stop
 
 lan_stop = compact(c_function_body(lan, "stop_lan(int is_ap_mode)"))
-lan_dhcp_stop = "stop_udhcpc_lan()"
+lan_dhcp_stop = "ap_dhcp_stop_status=stop_udhcpc_lan();"
 assert lan_dhcp_stop in lan_stop
 assert "kill_services(svcs, 3, 1)" in lan_stop
-assert lan_stop.index(lan_dhcp_stop) < lan_stop.index("kill_services(svcs, 3, 1)")
+stop_call = lan_stop.index(lan_dhcp_stop)
+ap_preflight = lan_stop.index("if(is_ap_mode){")
+ap_teardown = lan_stop.index("if(is_ap_mode){", stop_call)
+assert ap_preflight < stop_call < ap_teardown
+assert lan_stop.index('rc_wan_nvram_copy_value(lan_nvram_get_checked,NULL,"lan_ipaddr_t",lan_ip,sizeof(lan_ip))') < stop_call
+assert stop_call < lan_stop.index("kill_services(svcs, 3, 1)")
+router_branch = lan_stop[lan_stop.index("}else{", ap_teardown):]
+assert "if(ap_dhcp_stop_status!=0)" in router_branch
+assert "return ap_dhcp_stop_status;" in router_branch
+assert router_branch.index("if(ap_dhcp_stop_status!=0)") < router_branch.index("flush_conntrack_table(lan_ip)")
 
 lan_pidfile_stop = compact(c_function_body(lan, "stop_udhcpc_lan(void)"))
 assert 'process_pidfile_signal(pidfiles[0], "udhcpc", SIGUSR2)' in lan_pidfile_stop

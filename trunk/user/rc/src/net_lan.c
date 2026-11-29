@@ -1800,13 +1800,28 @@ stop_lan(int is_ap_mode)
 	int ap_dhcp_stop_status = -1;
 	int gateway_status;
 	char ap_gateway[16] = "";
-	if (is_ap_mode) {
-		char *svcs[] = { "detect_wan", NULL };
-		const char *pidfiles[] = { "/var/run/udhcpc_lan.pid", NULL };
-		int status, pause_status, monitor_resume_status;
+	char lan_ip[16] = "";
+	int lan_ip_status = 0;
 
-		/* Save the installed AP default-route identity before the DHCP
-		 * deconfig callback can update its temporary NVRAM metadata. */
+	/*
+	 * The mode passed to stop_lan() is the target operating mode, not
+	 * necessarily the mode in which the running LAN DHCP client started.
+	 * Save its old address before deconfig replaces temporary metadata.
+	 */
+	if (!is_ap_mode) {
+		lan_ip_status = rc_wan_nvram_copy_value(
+			lan_nvram_get_checked, NULL, "lan_ipaddr_t",
+			lan_ip, sizeof(lan_ip));
+		if (lan_ip_status != 0) {
+			errno = lan_ip_status;
+			conntrack_status = lan_ip_status;
+			logmessage(LOGNAME,
+				   "cannot read old LAN address for conntrack cleanup (status=%d)",
+				   lan_ip_status);
+		}
+	}
+
+	if (is_ap_mode) {
 		gateway_status = rc_wan_nvram_copy_value(
 			lan_nvram_get_checked, NULL, "lan_gateway_t",
 			ap_gateway, sizeof(ap_gateway));
@@ -1818,15 +1833,32 @@ stop_lan(int is_ap_mode)
 			return gateway_status;
 		}
 
-		pause_status = notify_pause_detect_internet();
-		if (pause_status != 0) {
-			logmessage(LOGNAME,
-				   "refusing LAN teardown because Internet monitor pause failed (status=%d)",
-				   pause_status);
-			return pause_status;
+		/* Keep Internet detection quiescent while AP DHCP is released. */
+		{
+			int pause_status = notify_pause_detect_internet();
+
+			if (pause_status != 0) {
+				logmessage(LOGNAME,
+					   "refusing LAN teardown because Internet monitor pause failed (status=%d)",
+					   pause_status);
+				return pause_status;
+			}
 		}
-		ap_dhcp_stop_status = stop_udhcpc_lan();
-		status = ap_dhcp_stop_status;
+	}
+
+	/*
+	 * AP -> router mode changes used to skip this stop because the caller
+	 * passes the new router mode. The old AP udhcpc could then renew later
+	 * and overwrite the router's static bridge address and default routes.
+	 * Always retire the LAN-specific client before either mode's teardown.
+	 */
+	ap_dhcp_stop_status = stop_udhcpc_lan();
+
+	if (is_ap_mode) {
+		char *svcs[] = { "detect_wan", NULL };
+		int status = ap_dhcp_stop_status;
+		int monitor_resume_status;
+
 		if (status == 0)
 			status = kill_services(svcs, 3, 1);
 		if (status != 0) {
@@ -1869,23 +1901,23 @@ stop_lan(int is_ap_mode)
 			}
 		}
 	} else {
-		char lan_ip[16];
-		int lan_ip_status;
+		/*
+		 * Refuse router-mode teardown if an AP DHCP process survived the
+		 * mode switch. Continuing would leave a live client able to mutate
+		 * the bridge after the router's static address/routes are applied.
+		 */
+		if (ap_dhcp_stop_status != 0) {
+			logmessage(LOGNAME,
+				   "refusing router-mode LAN teardown because the previous AP DHCP client did not stop (status=%d)",
+				   ap_dhcp_stop_status);
+			return ap_dhcp_stop_status;
+		}
 
 		/*
 		 * A failed read must not turn conntrack cleanup into a false
 		 * success. Retain the error but continue independent teardown.
 		 */
-		lan_ip_status = rc_wan_nvram_copy_value(
-			lan_nvram_get_checked, NULL, "lan_ipaddr_t",
-			lan_ip, sizeof(lan_ip));
-		if (lan_ip_status != 0) {
-			errno = lan_ip_status;
-			conntrack_status = lan_ip_status;
-			logmessage(LOGNAME,
-				   "cannot read old LAN address for conntrack cleanup (status=%d)",
-				   lan_ip_status);
-		} else if (is_valid_ipv4(lan_ip)) {
+		if (lan_ip_status == 0 && is_valid_ipv4(lan_ip)) {
 			conntrack_status = flush_conntrack_table(lan_ip);
 			if (conntrack_status != 0)
 				logmessage(LOGNAME, "LAN conntrack cleanup failed (status=%d)",

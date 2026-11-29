@@ -1,3 +1,12 @@
+## 2026-11-29 — Retire the AP LAN DHCP client during AP→router transitions
+
+- `stop_lan(is_ap_mode)` receives the target operating mode. The old code stopped `udhcpc_lan` only when the target was still AP mode, so switching AP→router left the previously started DHCP client alive. It could renew later and overwrite the router's static bridge address and default routes.
+- Stop the LAN-specific client before either mode's teardown and fail closed if its identity/stop path reports an error. Snapshot the old `lan_ipaddr_t` before the release/deconfig callback updates temporary metadata, so router-mode conntrack cleanup still targets the address that was actually active.
+- Added source-integration regression assertions for both modes, pre-stop address capture, and the router-mode failure gate in `scripts/check_lan_dhcp_deconfig.py`.
+- Parent main SHA: `8b5e0be70d3f1e8f5e4fc0eeb73de46d5ca96c1c`. Exact-head LAN DHCP workflow, dependent checks and XY-C1 Build/TRX/artifact validation are pending for the new source SHA; no firmware result is inferred from earlier commits.
+
+---
+
 ## 2026-11-29 — Enforce RFC 8415 DHCPv6 DUID payload bounds
 
 - The preceding DHCPv6 hardening accepted Client ID and Server ID TLVs with a two-byte payload containing only the DUID type and no identifier. RFC 8415 §11.1 requires 1–128 identifier octets after the 16-bit type, so the complete option payload must be 3–130 bytes.
