@@ -35,7 +35,7 @@ test_factory_wps_pin_rejects_any_invalid_digit(void)
 	CHECK(!eeprom_factory_wps_pin_valid("123x5678"));
 	CHECK(!eeprom_factory_wps_pin_valid("x2345678"));
 	CHECK(!eeprom_factory_wps_pin_valid("1234 678"));
-	CHECK(!eeprom_factory_wps_pin_valid("\xFF234567"));
+	CHECK(!eeprom_factory_wps_pin_valid("\xFF" "1234567"));
 	return 0;
 }
 

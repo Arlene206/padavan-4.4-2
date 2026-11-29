@@ -23,7 +23,8 @@ eeprom_factory_country_code_valid(const char *country_code)
 {
 	int i;
 
-	if (!country_code || country_code[2] != '\0')
+	if (!country_code || !country_code[0] || !country_code[1] ||
+	    country_code[2] != '\0')
 		return 0;
 	for (i = 0; i < 2; ++i) {
 		unsigned char value = (unsigned char)country_code[i];
@@ -41,7 +42,7 @@ eeprom_factory_wps_pin_valid(const char *wps_pin)
 {
 	int i;
 
-	if (!wps_pin || wps_pin[8] != '\0')
+	if (!wps_pin)
 		return 0;
 	for (i = 0; i < 8; ++i) {
 		unsigned char value = (unsigned char)wps_pin[i];
@@ -49,7 +50,7 @@ eeprom_factory_wps_pin_valid(const char *wps_pin)
 		if (value < '0' || value > '9')
 			return 0;
 	}
-	return 1;
+	return wps_pin[8] == '\0';
 }
 
 #endif
