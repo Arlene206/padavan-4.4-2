@@ -60,6 +60,7 @@
 //usage:     "\n	-c DIR	Cron dir. Default:"CONFIG_FEATURE_CROND_DIR"/crontabs"
 
 #include "libbb.h"
+#include "crond_child_wait_policy.h"
 #include <syslog.h>
 
 /* glibc frees previous setenv'ed value when we do next setenv()
@@ -865,6 +866,14 @@ static void start_jobs(void)
  * Check for job completion, return number of jobs still running after
  * all done.
  */
+static pid_t
+crond_waitpid_nonblocking(pid_t child, int options, void *context)
+{
+	(void)context;
+	return waitpid(child, NULL, options);
+}
+
+
 static int check_completions(void)
 {
 	CronFile *file;
@@ -877,21 +886,25 @@ static int check_completions(void)
 
 		file->cf_has_running = 0;
 		for (line = file->cf_lines; line; line = line->cl_next) {
-			int r;
+			enum crond_child_wait_state child_state;
 
 			if (line->cl_pid <= 0)
 				continue;
 
-			r = waitpid(line->cl_pid, NULL, WNOHANG);
-			if (r < 0 || r == line->cl_pid) {
+			child_state = crond_poll_child(line->cl_pid,
+					crond_waitpid_nonblocking, NULL);
+			if (child_state == CROND_CHILD_WAIT_FINISHED) {
 				process_finished_job(file->cf_username, line);
 				if (line->cl_pid == 0) {
 					/* sendmail was not started for it */
 					continue;
 				}
 				/* else: sendmail was started, job is still running, fall thru */
+			} else if (child_state == CROND_CHILD_WAIT_UNKNOWN) {
+				/* Do not overlap a job when the child's state is uncertain. */
+				bb_perror_msg("waitpid for cron job %d", (int)line->cl_pid);
 			}
-			/* else: r == 0: "process is still running" */
+			/* Running or uncertain jobs remain tracked until a later poll. */
 			file->cf_has_running = 1;
 		}
 //FIXME: if !file->cf_has_running && file->deleted: delete it!

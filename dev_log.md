@@ -1,3 +1,12 @@
+## 2026-11-29 — Keep uncertain cron child state from starting duplicate jobs
+
+- BusyBox `crond.c:check_completions()` treated every negative `waitpid(pid, NULL, WNOHANG)` result as proof the job had finished. An `EINTR` or other transient/unexpected error could therefore clear `cl_pid` while the command was still running, allowing the next scheduler pass to launch a duplicate instance.
+- Added a nonblocking exact-child poll policy: retry `EINTR` up to eight times, treat exact PID or `ECHILD` as finished, return running on zero, and preserve the tracked-running state on other errors or retry exhaustion. Crond logs unknown wait failures and does not permit overlap.
+- Added GNU89 `-Werror` ASan/UBSan policy regressions for running/finished/ECHILD, exact PID and WNOHANG forwarding, EINTR retries/exhaustion, hard errors and invalid input. Added a workflow source-contract check and XY-C1 production path filters; board config confirms `CONFIG_CROND=y`.
+- Exact-head host regression and XY-C1 firmware build are pending.
+
+---
+
 ## 2026-11-29 — Repair PPTP adapter source-check marker
 
 - Exact SHA `ede04197329f4ba82de9971a3611856290463b39` adds the bounded PPTP call-manager wait and a source-contract check. Review caught that the checker marker encoded a literal backslash followed by `n`, while the C function declaration spans an actual newline.

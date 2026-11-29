@@ -46,6 +46,9 @@ on:
       - "trunk/user/busybox/Makefile"
       - "trunk/user/busybox/busybox-1.24.x/networking/telnetd.c"
       - "trunk/user/busybox/busybox-1.24.x/libbb/procps.c"
+      - "trunk/user/busybox/busybox-1.24.x/miscutils/crond.c"
+      - "trunk/user/busybox/busybox-1.24.x/miscutils/crond_child_wait_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/miscutils/tests/crond_child_wait_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/libbb/find_pid_by_name.c"
       - "trunk/user/busybox/busybox-1.24.x/libbb/procps_io_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_io_policy.c"
@@ -381,6 +384,9 @@ on:
       - "trunk/user/busybox/Makefile"
       - "trunk/user/busybox/busybox-1.24.x/networking/telnetd.c"
       - "trunk/user/busybox/busybox-1.24.x/libbb/procps.c"
+      - "trunk/user/busybox/busybox-1.24.x/miscutils/crond.c"
+      - "trunk/user/busybox/busybox-1.24.x/miscutils/crond_child_wait_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/miscutils/tests/crond_child_wait_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/libbb/find_pid_by_name.c"
       - "trunk/user/busybox/busybox-1.24.x/libbb/procps_io_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_io_policy.c"
@@ -989,6 +995,28 @@ jobs:
             trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_pidfile_policy.c \
             -o "$RUNNER_TEMP/pppd-pidfile-policy"
           "$RUNNER_TEMP/pppd-pidfile-policy"
+      - name: Compile and run bounded crond child-completion regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/busybox/busybox-1.24.x/miscutils \
+            trunk/user/busybox/busybox-1.24.x/miscutils/tests/crond_child_wait_policy.c \
+            -o "$RUNNER_TEMP/crond-child-wait-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/crond-child-wait-policy"
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("trunk/user/busybox/busybox-1.24.x/miscutils/crond.c").read_text()
+          policy = Path("trunk/user/busybox/busybox-1.24.x/miscutils/crond_child_wait_policy.h").read_text()
+          start = source.index("static int check_completions(void)")
+          end = source.index("static void reopen_logfile_to_stderr", start)
+          check = source[start:end]
+          assert '#include "crond_child_wait_policy.h"' in source
+          assert "crond_poll_child(line->cl_pid, crond_waitpid_nonblocking, NULL)" in check
+          assert "waitpid(line->cl_pid, NULL, WNOHANG)" not in check
+          assert "CROND_WAIT_MAX_EINTR_RETRIES 8U" in policy
+          assert "CROND_CHILD_WAIT_UNKNOWN" in check
+          print("BusyBox crond child completion integration: PASS")
+          PY
       - name: Compile and run bounded PPPD SIGCHLD reaper wait regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
