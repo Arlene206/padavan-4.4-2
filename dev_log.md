@@ -1,3 +1,15 @@
+## 2026-11-30 — Reject truncated MiniUPnP UDP requests
+
+- Parent main SHA: `faddc31b4614145db9cc12a55b3e8621078d2d4d`; NAT-PMP/PCP/SSDP source, regression, dedicated workflow, source contract, handoff and log update are THIS COMMIT.
+- `ReceiveNATPMPOrPCPPacket()` previously logged `MSG_TRUNC`/`MSG_CTRUNC` but continued into ancillary parsing and returned a clipped positive payload; its fallback `recvfrom()` branch and SSDP's fixed 1,500-byte `recvfrom()` path could not reliably detect oversized datagrams. Truncated request prefixes therefore reached protocol parsers.
+- Both code paths now use `recvmsg()` and reject incomplete payload/control data before NAT-PMP, PCP or SSDP parser dispatch. Validate the IPv6 `IPV6_PKTINFO` control header length before dereferencing it.
+- Added GNU89/Werror ASan/UBSan tests for exact capacity, real oversized datagram `MSG_TRUNC`, real ancillary `MSG_CTRUNC`, negative syscall outcomes and invalid sizes/flags; local focused fixture PASS. Added a dedicated exact-main push/PR workflow and source/caller/path-filter assertions.
+- Parent exact-head checks: vsftpd #46319038151 PASS, MiniUPnP select-boundary #46319038152 PASS, AI handoff #46319038179 PASS, Process inventory #46319038213 PASS. NVRAM audit #46319038156 remained IN_PROGRESS at raw ioctl/kernel caller review.
+- XY-C1 #46318017092 SUCCESS is pinned to old SHA `1d15c3c97845f1d228d21760a14a6dfd6bd80cd9`, not this MiniUPnP source. Exact-source firmware L3 and router L4 are NOT VERIFIED.
+- Next: validate this exact-head UDP workflow and matching-source XY-C1 Build/TRX/artifact; continue while the independent NVRAM audit is pending.
+
+---
+
 ## 2026-11-29 — Retry interrupted vsftpd privilege-socket transfers
 
 - Parent main SHA: `7efb604b50d0bc6e620c666c4b2b952b8f7f1cd5`; source, regression, source-contract and handoff update is THIS COMMIT.

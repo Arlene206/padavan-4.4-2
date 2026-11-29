@@ -26,6 +26,7 @@
 #include "upnputils.h"
 #include "portinuse.h"
 #include "asyncsendto.h"
+#include "miniupnpd_udp_receive_policy.h"
 
 #ifdef ENABLE_NATPMP
 
@@ -137,7 +138,10 @@ int ReceiveNATPMPOrPCPPacket(int s, struct sockaddr * senderaddr,
 {
 #ifdef IPV6_PKTINFO
 	struct iovec iov;
-	uint8_t c[1000];
+	union {
+		struct cmsghdr align;
+		unsigned char bytes[1000];
+	} control;
 	struct msghdr msg;
 	int n;
 	struct cmsghdr *h;
@@ -149,12 +153,12 @@ int ReceiveNATPMPOrPCPPacket(int s, struct sockaddr * senderaddr,
 	msg.msg_iovlen = 1;
 	msg.msg_name = senderaddr;
 	msg.msg_namelen = *senderaddrlen;
-	msg.msg_control = c;
-	msg.msg_controllen = sizeof(c);
+	msg.msg_control = control.bytes;
+	msg.msg_controllen = sizeof(control.bytes);
 
 	n = recvmsg(s, &msg, 0);
 	if(n < 0) {
-		/* EAGAIN, EWOULDBLOCK and EINTR : silently ignore (retry next time)
+		/* EAGAIN, EWOULDBLOCK, EINTR : silently ignore (retry next time)
 		 * other errors : log to LOG_ERR */
 		if(errno != EAGAIN &&
 		   errno != EWOULDBLOCK &&
@@ -164,18 +168,29 @@ int ReceiveNATPMPOrPCPPacket(int s, struct sockaddr * senderaddr,
 		return n;
 	}
 
+	*senderaddrlen = msg.msg_namelen;
+	if(!miniupnpd_udp_receive_is_complete(n, msg_buff_size, msg.msg_flags)) {
+		syslog(LOG_WARNING, "%s: dropping truncated UDP datagram",
+		       "ReceiveNATPMPOrPCPPacket");
+		return -1;
+	}
+
 	if(receiveraddr) {
 		memset(receiveraddr, 0, sizeof(struct sockaddr_in6));
-	}
-	if ((msg.msg_flags & MSG_TRUNC) || (msg.msg_flags & MSG_CTRUNC)) {
-		syslog(LOG_WARNING, "%s: truncated message",
-		       "ReceiveNATPMPOrPCPPacket");
 	}
 	for(h = CMSG_FIRSTHDR(&msg); h;
 	    h = CMSG_NXTHDR(&msg, h)) {
 		if(h->cmsg_level == IPPROTO_IPV6 && h->cmsg_type == IPV6_PKTINFO) {
+			struct in6_pktinfo *ipi6;
 			char tmp[INET6_ADDRSTRLEN];
-			struct in6_pktinfo *ipi6 = (struct in6_pktinfo *)CMSG_DATA(h);
+
+			if(h->cmsg_len < CMSG_LEN(sizeof(*ipi6))) {
+				errno = EMSGSIZE;
+				syslog(LOG_WARNING, "%s: short IPV6_PKTINFO control message",
+				       "ReceiveNATPMPOrPCPPacket");
+				return -1;
+			}
+			ipi6 = (struct in6_pktinfo *)CMSG_DATA(h);
 			syslog(LOG_DEBUG, "%s: packet destination: %s scope_id=%u",
 			       "ReceiveNATPMPOrPCPPacket",
 			       inet_ntop(AF_INET6, &ipi6->ipi6_addr, tmp, sizeof(tmp)),
@@ -189,20 +204,34 @@ int ReceiveNATPMPOrPCPPacket(int s, struct sockaddr * senderaddr,
 		}
 	}
 #else /* IPV6_PKTINFO */
+	struct iovec iov;
+	struct msghdr msg;
 	int n;
 
-	n = recvfrom(s, msg_buff, msg_buff_size, 0,
-	             senderaddr, senderaddrlen);
+	iov.iov_base = msg_buff;
+	iov.iov_len = msg_buff_size;
+	memset(&msg, 0, sizeof(msg));
+	msg.msg_iov = &iov;
+	msg.msg_iovlen = 1;
+	msg.msg_name = senderaddr;
+	msg.msg_namelen = *senderaddrlen;
 
-	if(n<0) {
-		/* EAGAIN, EWOULDBLOCK and EINTR : silently ignore (retry next time)
+	n = recvmsg(s, &msg, 0);
+	if(n < 0) {
+		/* EAGAIN, EWOULDBLOCK, EINTR : silently ignore (retry next time)
 		 * other errors : log to LOG_ERR */
 		if(errno != EAGAIN &&
 		   errno != EWOULDBLOCK &&
 		   errno != EINTR) {
-			syslog(LOG_ERR, "recvfrom(natpmp): %m");
+			syslog(LOG_ERR, "recvmsg(natpmp): %m");
 		}
 		return n;
+	}
+	*senderaddrlen = msg.msg_namelen;
+	if(!miniupnpd_udp_receive_is_complete(n, msg_buff_size, msg.msg_flags)) {
+		syslog(LOG_WARNING, "%s: dropping truncated UDP datagram",
+		       "ReceiveNATPMPOrPCPPacket");
+		return -1;
 	}
 #endif /* IPV6_PKTINFO */
 

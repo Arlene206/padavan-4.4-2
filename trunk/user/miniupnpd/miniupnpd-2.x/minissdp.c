@@ -10,6 +10,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/socket.h>
+#include <sys/uio.h>
 #include <sys/un.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -31,6 +32,7 @@
 #include "asyncsendto.h"
 #include "codelength.h"
 #include "macros.h"
+#include "miniupnpd_udp_receive_policy.h"
 
 /* SSDP ip/port */
 #define SSDP_PORT (1900)
@@ -788,6 +790,8 @@ ProcessSSDPRequest(int s, unsigned short http_port)
 	int n;
 	char bufr[1500];
 	socklen_t len_r;
+	struct iovec iov;
+	struct msghdr msg;
 #ifdef ENABLE_IPV6
 	struct sockaddr_storage sendername;
 	len_r = sizeof(struct sockaddr_storage);
@@ -796,8 +800,15 @@ ProcessSSDPRequest(int s, unsigned short http_port)
 	len_r = sizeof(struct sockaddr_in);
 #endif
 
-	n = recvfrom(s, bufr, sizeof(bufr), 0,
-	             (struct sockaddr *)&sendername, &len_r);
+	iov.iov_base = bufr;
+	iov.iov_len = sizeof(bufr);
+	memset(&msg, 0, sizeof(msg));
+	msg.msg_iov = &iov;
+	msg.msg_iovlen = 1;
+	msg.msg_name = &sendername;
+	msg.msg_namelen = len_r;
+
+	n = recvmsg(s, &msg, 0);
 	if(n < 0)
 	{
 		/* EAGAIN, EWOULDBLOCK, EINTR : silently ignore (try again next time)
@@ -806,8 +817,13 @@ ProcessSSDPRequest(int s, unsigned short http_port)
 		   errno != EWOULDBLOCK &&
 		   errno != EINTR)
 		{
-			syslog(LOG_ERR, "recvfrom(udp): %m");
+			syslog(LOG_ERR, "recvmsg(udp): %m");
 		}
+		return;
+	}
+	if(!miniupnpd_udp_receive_is_complete(n, sizeof(bufr), msg.msg_flags))
+	{
+		syslog(LOG_WARNING, "recvmsg(udp): dropping truncated SSDP datagram");
 		return;
 	}
 #ifdef ENABLE_HTTPS
