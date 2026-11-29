@@ -762,14 +762,14 @@ jobs:
           assert ap_rt.index('nvram_get_checked("inic_disable"') < ap_rt.index("if (policy_status != 0)") < mlme_publish < mlme_publish_failure < first_bridge_change
           assert "return operation_status;" in ap_rt[mlme_publish_failure:first_bridge_change]
           assert 'nvram_get_int("inic_disable")' not in ap_rt
-          assert "inic_enabled && is_guest_allowed_rt()" in ap_rt
+          assert "inic_enabled && guest_allowed" in ap_rt
           assert "if (inic_enabled)" in ap_rt
           assert "test_inic_start_enable_gate_fails_closed" in notification_test
           assert "if (start_inic_mii()" not in ap_rt, (
               "start_wifi_ap_rt must propagate an iNIC interface-up failure"
           )
-          assert "inic_enabled && is_guest_allowed_rt()" in ap_rt, (
-              "a deliberately disabled iNIC must not be treated as a failed guest-AP start"
+          assert "inic_enabled && guest_allowed" in ap_rt, (
+              "iNIC guest activation must use the checked schedule result; a disabled iNIC remains a valid no-op"
           )
           assert "int inicd_start_status = start_inicd();" in ap_rt, (
               "iNIC health monitor launch result must be captured"
