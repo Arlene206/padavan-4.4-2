@@ -939,6 +939,7 @@ int md5_receive( int *sock,
 		SNPRINTF(errmsg, errlen)
 			"md5_receive: reopen of '%s' for write failed",
 			tempfile );
+		goto error;
 	}
 
 	DEBUGF(DRECV1)("md5_receive: starting read dest socket %d", *sock );

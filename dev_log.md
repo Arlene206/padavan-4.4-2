@@ -1,3 +1,12 @@
+## 2026-11-29 — Abort MD5 receive when spool staging open fails
+
+- `md5_receive()` reported a failed `Checkwrite()` for its incoming spool file but continued consuming the socket. If the transfer was empty, it could later reopen and digest stale content already at the tempfile path rather than aborting the failed receive.
+- Added an immediate `goto error` on the failed staging-file open. The descriptor starts at -1 and the shared error path closes it only when valid, so this exits safely before reading the socket.
+- Extended the LPRng auth workflow's source contract to require that the failed-open branch terminates before the first socket read. No other MD5 send/receive semantics changed.
+- The prior LPRng MD5 workflow run #46235407525 on `8bf442276442d8fe7eeeb0f49bd6e447d0f14329` compiled and passed the ASan/UBSan policy test, but failed its Python source contract because of an escaped-newline search anchor. The rindex-based anchor correction is in `f7f7acc6d4179875e94a77b4be03a43bc73f5a1f`; it has not yet been run on an exact-head auth workflow.
+
+---
+
 ## 2026-11-29 — Correct the LPRng MDFile source-check anchor
 
 - Exact-head LPRng workflow #46235407525 on 8bf442276442d8fe7eeeb0f49bd6e447d0f14329 compiled the GNU89 ASan/UBSan test and passed all read-policy runtime cases. Its source-contract failed because the checker looked for a newline sequence represented as a literal backslash-n, so Python could not locate the MDFile definition.

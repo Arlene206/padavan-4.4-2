@@ -62,6 +62,10 @@ jobs:
           assert "if (!key || keysize <= 0)" in key_function
           assert "sizeof(keybuffer)" in receive_function
           assert 'DEBUG1("md5key: key' not in key_function
+          open_start = receive_function.index("if( (tempfd = Checkwrite(tempfile")
+          open_end = receive_function.index('DEBUGF(DRECV1)("md5_receive: starting read dest socket', open_start)
+          open_failure = receive_function[open_start:open_end]
+          assert "goto error;" in open_failure
           test = Path("trunk/user/LPRng/tests/lprng_md5_file_read_policy.c").read_text()
           assert "test_key_copy_rejects_truncation" in test
           assert "test_key_copy_terminates_the_largest_fitting_value" in test
