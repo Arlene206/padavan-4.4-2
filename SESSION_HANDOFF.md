@@ -1,3 +1,22 @@
+## 2026-11-29 — Bound EINTR retries across RC configuration and result I/O
+
+- Parent main SHA: af9aa6e453faed5cb3949b95428bd1aaa490bd89; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Introduced a shared eight-consecutive-EINTR retry budget and reused it in the USB printer exec pipe. Applied it to Samba's private smbpasswd input writer, the asynchronous Optware result-pipe read/write, both XUPnP config fsyncs, and persisted system-time open/read. Successful progress resets the consecutive-interruption counter; persistent interruption surfaces as an error instead of hanging RC.
+- Added a GNU89/Werror ASan/UBSan regression for bounded retries, progress reset, non-EINTR reset and NULL arguments. Local run PASS. Exact-SHA Storage hotplug, Process, AI, NVRAM and XY-C1 gates for this new commit are pending.
+- Parent evidence: Storage #46214659219 PASS (USB pipe regression and whole caller-graph contract included); AI #46214659275 PASS; Process #46214659335 PASS; Process inventory #46214659239 PASS; USB modem #46214659299 PASS. Parent XY-C1 #46214659337 was in Build and NVRAM #46214659336 was auditing at last poll. Do not claim L3 until this commit's XY-C1 Build/TRX/artifact pass.
+- The frozen backup remains untouched.
+
+## First action for the next GPT
+
+1. Check this commit's exact-SHA Storage hotplug, Process, AI, NVRAM and XY-C1 results; resolve the first causal failure and require XY-C1 Build, TRX verification and artifact upload on the same SHA.
+2. Continue with another independent stability/security defect; keep the backup branch frozen and use complete-tree, expected-SHA non-force updates.
+
+## Session boundary
+
+The generic bounded EINTR policy is implemented in RC storage/configuration callers and USB printer exec-pipe I/O; both host policy regressions pass. Exact-SHA CI and target firmware verification are pending.
+
+---
+
 ## 2026-11-29 — Bound USB printer exec-handshake EINTR retries
 
 - Parent main SHA: 5b872acc7dd500a0d8646d05b5117907998d5f5b; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.

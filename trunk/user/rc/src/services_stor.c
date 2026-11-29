@@ -46,6 +46,7 @@
 #include "usb_hotplug_event_policy.h"
 #include "process_inventory.h"
 #include "service_wait_policy.h"
+#include "rc_io_retry_policy.h"
 #include "service_daemon_wait_policy.h"
 #include "storage_operation_lock.h"
 #include "samba_share_policy.h"
@@ -778,14 +779,16 @@ static int
 samba_write_all(int fd, const char *data, size_t length)
 {
 	size_t offset = 0;
+	unsigned int interruptions = 0;
 	ssize_t written;
 
 	while (offset < length) {
 		written = write(fd, data + offset, length - offset);
-		if (written < 0 && errno == EINTR)
+		if (written < 0 && rc_io_retry_on_eintr(errno, &interruptions))
 			continue;
 		if (written <= 0)
 			return -1;
+		rc_io_retry_progress(&interruptions);
 		offset += (size_t)written;
 	}
 
@@ -5120,6 +5123,7 @@ storage_optware_start_result_read(void)
 {
 	unsigned char child_status = 1;
 	ssize_t bytes_read;
+	unsigned int interruptions = 0;
 	int result;
 
 	if (storage_optware_result_fd < 0)
@@ -5128,7 +5132,8 @@ storage_optware_start_result_read(void)
 	do {
 		bytes_read = read(storage_optware_result_fd, &child_status,
 				  sizeof(child_status));
-	} while (bytes_read < 0 && errno == EINTR);
+	} while (bytes_read < 0 &&
+		 rc_io_retry_on_eintr(errno, &interruptions));
 
 	if (bytes_read < 0) {
 		if (errno == EAGAIN || errno == EWOULDBLOCK)
@@ -5151,6 +5156,7 @@ storage_optware_start_async(void)
 	int pipe_fd[2], command_status;
 	unsigned char child_result;
 	ssize_t written;
+	unsigned int interruptions = 0;
 	pid_t child;
 
 	/* A live result channel owns this single startup attempt. */
@@ -5177,7 +5183,8 @@ storage_optware_start_async(void)
 				WEXITSTATUS(command_status) == 0) ? 0 : 1;
 		do {
 			written = write(pipe_fd[1], &child_result, sizeof(child_result));
-		} while (written < 0 && errno == EINTR);
+		} while (written < 0 &&
+			 rc_io_retry_on_eintr(errno, &interruptions));
 		close(pipe_fd[1]);
 		/* Wake PID 1 after publishing the result; SIGCHLD remains safely reaped there. */
 		(void)kill(1, SIGALRM);

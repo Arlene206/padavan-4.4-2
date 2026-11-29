@@ -49,6 +49,7 @@
 #include "service_start_status.h"
 #include "vlan_interface_policy.h"
 #include "service_wait_policy.h"
+#include "rc_io_retry_policy.h"
 #include "ipv4_forward_policy.h"
 #include "wireless_module_load_policy.h"
 #include "hwnat_config_policy.h"
@@ -919,6 +920,7 @@ start_xupnpd(char *wan_ifname)
 	int i, xport = 0, xport_status, xport_enabled, has_daemon, launch_status;
 	int config_status, saved_errno, sync_status, config_fd, scan_error, path_length;
 	int launch_errno;
+	unsigned int sync_interruptions = 0;
 	enum process_presence process_state;
 	int copy_storage, directory_status, copy_status;
 	FILE *fp1 = NULL, *fp2 = NULL, *fp3 = NULL, *fp4 = NULL;
@@ -1175,8 +1177,10 @@ start_xupnpd(char *wan_ifname)
 	if (config_status == 0) {
 		do {
 			errno = 0;
-			sync_status = fsync(fileno(fp1));
-		} while (sync_status != 0 && errno == EINTR);
+			rc_io_retry_progress(&sync_interruptions);
+		sync_status = fsync(fileno(fp1));
+		} while (sync_status != 0 &&
+			 rc_io_retry_on_eintr(errno, &sync_interruptions));
 		if (sync_status != 0)
 			config_status = errno ? errno : EIO;
 	}
@@ -1268,7 +1272,8 @@ start_xupnpd(char *wan_ifname)
 	if (config_status == 0) {
 		do {
 			errno = 0;
-			sync_status = fsync(fileno(fp3));
+			rc_io_retry_progress(&sync_interruptions);
+		sync_status = fsync(fileno(fp3));
 		} while (sync_status != 0 && errno == EINTR);
 		if (sync_status != 0)
 			config_status = errno ? errno : EIO;

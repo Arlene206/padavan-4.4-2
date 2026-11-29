@@ -1,3 +1,13 @@
+## 2026-11-29 — Bound EINTR retries across RC configuration and result I/O
+
+- Parent main SHA: af9aa6e453faed5cb3949b95428bd1aaa490bd89; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Reused one eight-consecutive-EINTR retry policy in the USB printer exec handshake, then applied it to Samba's private smbpasswd input writer, both ends of the asynchronous Optware result pipe, both XUPnP staged-config fsyncs, and persisted system-time open/read. Progress resets the retry budget; persistent signal storms become caller-visible I/O failures, so staged publication aborts and queued hotplug work remains retryable.
+- Added a GNU89/Werror ASan/UBSan policy regression for retry exhaustion, progress reset, non-EINTR reset and NULL handling. Local host run PASS: RC bounded EINTR retry policy: PASS. USB exec-pipe regression also passes against the shared helper.
+- Exact parent validation: Storage hotplug #46214659219 PASS (including USB exec-pipe test and whole caller-graph source contract); AI handoff #46214659275 PASS; Process lifecycle #46214659335 PASS; Process inventory #46214659239 PASS; USB modem #46214659299 PASS. XY-C1 #46214659337 remained in Build, and NVRAM audit #46214659336 remained in progress at the last parent poll.
+- This commit's exact-SHA Actions and XY-C1 Build/TRX/artifact are pending. No new firmware L3 or hardware L4 claim.
+
+---
+
 ## 2026-11-29 — Bound USB printer exec-handshake EINTR retries
 
 - Parent main SHA: 5b872acc7dd500a0d8646d05b5117907998d5f5b; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.

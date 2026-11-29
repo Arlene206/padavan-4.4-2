@@ -4,8 +4,9 @@
 #include <errno.h>
 #include <stddef.h>
 #include <sys/types.h>
+#include "rc_io_retry_policy.h"
 
-#define USB_PRINTER_EXEC_PIPE_MAX_EINTR_RETRIES 8U
+#define USB_PRINTER_EXEC_PIPE_MAX_EINTR_RETRIES RC_IO_MAX_EINTR_RETRIES
 
 typedef ssize_t (*usb_printer_exec_pipe_read_fn)(void *context, int fd,
                                                  void *buffer, size_t count);
@@ -42,11 +43,8 @@ usb_printer_exec_pipe_read_status(int fd, void *buffer, size_t length,
                         length - completed);
         if (count < 0) {
             status = errno > 0 ? errno : EIO;
-            if (status == EINTR &&
-                interruptions < USB_PRINTER_EXEC_PIPE_MAX_EINTR_RETRIES) {
-                interruptions++;
+            if (rc_io_retry_on_eintr(status, &interruptions))
                 continue;
-            }
             *transferred = completed;
             errno = status;
             return status;
@@ -59,7 +57,7 @@ usb_printer_exec_pipe_read_status(int fd, void *buffer, size_t length,
             return EIO;
         }
         completed += (size_t)count;
-        interruptions = 0;
+        rc_io_retry_progress(&interruptions);
     }
 
     *transferred = completed;
@@ -90,11 +88,8 @@ usb_printer_exec_pipe_write_status(int fd, const void *buffer, size_t length,
                          length - completed);
         if (count < 0) {
             status = errno > 0 ? errno : EIO;
-            if (status == EINTR &&
-                interruptions < USB_PRINTER_EXEC_PIPE_MAX_EINTR_RETRIES) {
-                interruptions++;
+            if (rc_io_retry_on_eintr(status, &interruptions))
                 continue;
-            }
             *transferred = completed;
             errno = status;
             return status;
@@ -105,7 +100,7 @@ usb_printer_exec_pipe_write_status(int fd, const void *buffer, size_t length,
             return EIO;
         }
         completed += (size_t)count;
-        interruptions = 0;
+        rc_io_retry_progress(&interruptions);
     }
 
     *transferred = completed;

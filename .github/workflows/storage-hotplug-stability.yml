@@ -11,6 +11,8 @@ on:
       - "trunk/user/rc/src/tests/usb_printer_child_reap_policy.c"
       - "trunk/user/rc/src/usb_printer_exec_pipe_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_exec_pipe_policy.c"
+      - "trunk/user/rc/src/rc_io_retry_policy.h"
+      - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/usb_printer_p910nd_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_p910nd_policy.c"
       - "trunk/user/rc/src/tests/process_presence_start_policy.c"
@@ -127,6 +129,8 @@ on:
       - "trunk/user/rc/src/tests/usb_printer_child_reap_policy.c"
       - "trunk/user/rc/src/usb_printer_exec_pipe_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_exec_pipe_policy.c"
+      - "trunk/user/rc/src/rc_io_retry_policy.h"
+      - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/usb_printer_p910nd_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_p910nd_policy.c"
       - "trunk/user/rc/src/tests/process_presence_start_policy.c"
@@ -595,6 +599,14 @@ jobs:
             trunk/user/rc/src/tests/usb_printer_exec_pipe_policy.c \
             -o /tmp/usb-printer-exec-pipe-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-printer-exec-pipe-policy
+      - name: Compile and run RC bounded EINTR retry regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/rc_io_retry_policy.c \
+            -o /tmp/rc-io-retry-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/rc-io-retry-policy
       - name: Verify filesystem module-load lock failure and race handling
         run: |
           set -eu
@@ -625,6 +637,9 @@ jobs:
           usb = (rc_dir / "services_usb.c").read_text()
           exec_pipe_policy = (rc_dir / "usb_printer_exec_pipe_policy.h").read_text()
           exec_pipe_test = (rc_dir / "tests/usb_printer_exec_pipe_policy.c").read_text()
+          io_retry_policy = (rc_dir / "rc_io_retry_policy.h").read_text()
+          io_retry_test = (rc_dir / "tests/rc_io_retry_policy.c").read_text()
+          net_source = Path("trunk/user/rc/src/net.c").read_text()
           policy = (rc_dir / "storage_ejected_inventory_policy.h").read_text()
           ejected_policy_test = (rc_dir / "tests/storage_ejected_inventory_policy.c").read_text()
           home_link_policy = (rc_dir / "storage_home_link_policy.h").read_text()
@@ -872,6 +887,23 @@ jobs:
           assert "USB_PRINTER_EXEC_PIPE_MAX_EINTR_RETRIES + 1U" in exec_pipe_test
           assert "test_read_persistent_eintr_is_bounded" in exec_pipe_test
           assert "test_write_persistent_eintr_is_bounded" in exec_pipe_test
+          assert "#define RC_IO_MAX_EINTR_RETRIES 8U" in io_retry_policy
+          assert "#define USB_PRINTER_EXEC_PIPE_MAX_EINTR_RETRIES RC_IO_MAX_EINTR_RETRIES" in exec_pipe_policy
+          assert "test_eintr_budget_is_bounded" in io_retry_test
+          assert "test_progress_and_non_eintr_reset_budget" in io_retry_test
+          for source in (storage, net_source, rc):
+              assert '#include "rc_io_retry_policy.h"' in source
+          samba_write = function_body(storage, "samba_write_all(int fd,")
+          assert "rc_io_retry_on_eintr(errno, &interruptions)" in samba_write
+          assert "rc_io_retry_progress(&interruptions)" in samba_write
+          optware_read = function_body(storage, "storage_optware_start_result_read(void)")
+          assert "rc_io_retry_on_eintr(errno, &interruptions)" in optware_read
+          optware_worker = function_body(storage, "storage_optware_start_async(void)")
+          assert "rc_io_retry_on_eintr(errno, &interruptions)" in optware_worker
+          xupnpd_start = function_body(net_source, "start_xupnpd(char *wan_ifname)")
+          assert xupnpd_start.count("rc_io_retry_on_eintr(errno, &sync_interruptions)") == 2
+          clock_load = function_body(rc, "storage_load_time(void)")
+          assert clock_load.count("rc_io_retry_on_eintr(errno, &io_interruptions)") == 2
           exec_failure = spawn_daemon.split("if (received == sizeof(exec_error))", 1)[1].split("/* A partial status write", 1)[0]
           assert exec_failure.index("usb_printer_reap_failed_exec_child") < exec_failure.index("return saved_exec_error;")
           partial_failure = spawn_daemon.split("/* A partial status write", 1)[1]
@@ -981,6 +1013,9 @@ jobs:
               "trunk/user/rc/src/tests/usb_printer_child_reap_policy.c",
               "trunk/user/rc/src/usb_printer_exec_pipe_policy.h",
               "trunk/user/rc/src/tests/usb_printer_exec_pipe_policy.c",
+              "trunk/user/rc/src/rc_io_retry_policy.h",
+              "trunk/user/rc/src/tests/rc_io_retry_policy.c",
+              "trunk/user/rc/src/net.c",
               "trunk/user/rc/src/rc.h",
               "trunk/user/rc/src/service_start_status.h",
               "trunk/user/rc/src/tests/service_start_status.c",

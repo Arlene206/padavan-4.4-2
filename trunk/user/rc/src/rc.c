@@ -57,6 +57,7 @@ extern int mtk_esw_node_status(void);
 #include "router_mode_nvram_policy.h"
 #include "rc_nvram_legacy_migration_policy.h"
 #include "storage_persistence_policy.h"
+#include "rc_io_retry_policy.h"
 #include "service_start_status.h"
 #include "crontab_update_status.h"
 #include "wireless_module_load_policy.h"
@@ -1203,13 +1204,16 @@ storage_load_time(void)
 	char buffer[33];
 	size_t length = 0;
 	ssize_t bytes_read;
+	unsigned int io_interruptions = 0;
 	struct tm storage_tm;
 	time_t storage_time, adjusted_time;
 
 	do {
-		fd = open("/etc/storage/system_time",
+		rc_io_retry_progress(&io_interruptions);
+	fd = open("/etc/storage/system_time",
 			  O_RDONLY | O_NOFOLLOW | O_NONBLOCK, 0);
-	} while (fd < 0 && errno == EINTR);
+	} while (fd < 0 &&
+		 rc_io_retry_on_eintr(errno, &io_interruptions));
 	if (fd < 0) {
 		if (errno != ENOENT) {
 			saved_errno = errno ? errno : EIO;
@@ -1230,9 +1234,11 @@ storage_load_time(void)
 	} else {
 		while (length < sizeof(buffer)) {
 			do {
+				rc_io_retry_progress(&io_interruptions);
 				bytes_read = read(fd, buffer + length,
 						  sizeof(buffer) - length);
-			} while (bytes_read < 0 && errno == EINTR);
+			} while (bytes_read < 0 &&
+				 rc_io_retry_on_eintr(errno, &io_interruptions));
 			if (bytes_read < 0) {
 				status = errno ? errno : EIO;
 				break;
