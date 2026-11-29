@@ -11,6 +11,7 @@
  * GNU General Public License for more details.
  */
 #include "raether.h"
+#include "raeth_pdma_tso_map_policy.h"
 
 int fe_pdma_wait_dma_idle(void)
 {
@@ -365,6 +366,7 @@ static int fe_fill_tx_tso_data(struct END_DEVICE *ei_local,
 static int fe_fill_tx_tso_frag(struct net_device *netdev,
 			       struct sk_buff *skb,
 			       unsigned long *tx_cpu_owner_idx,
+			       unsigned long first_tx_desc_idx,
 			       int gmac_no)
 {
 	struct END_DEVICE *ei_local = netdev_priv(netdev);
@@ -375,9 +377,11 @@ static int fe_fill_tx_tso_frag(struct net_device *netdev,
 	unsigned int nr_frags;
 	unsigned int frag_offset, frag_size;
 	struct PDMA_txdesc *tx_ring;
-	int i = 0, j = 0, unmap_idx = 0;
+	int i = 0;
+	unsigned int first_page_segment;
 
 	nr_frags = skb_shinfo(skb)->nr_frags;
+	first_page_segment = ei_local->skb_txd_num;
 	tx_ring = &ei_local->tx_ring0[*tx_cpu_owner_idx];
 
 	for (i = 0; i < nr_frags; i++) {
@@ -462,47 +466,75 @@ static int fe_fill_tx_tso_frag(struct net_device *netdev,
 
 	return 0;
 
-err_dma:
-	/* unmap dma */
-	j = *tx_cpu_owner_idx;
-	unmap_idx = i;
-	for (i = 0; i < unmap_idx; i++) {
-		frag = &skb_shinfo(skb)->frags[i];
-		frag_offset = frag->page_offset;
-		frag_size = frag->size;
-		frag_txd_num = pdma_cal_frag_txd_num(frag_size);
 
-		while (frag_txd_num > 0) {
-			if (frag_size < MAX_PTXD_LEN)
-				size = frag_size;
-			else
-				size = MAX_PTXD_LEN;
-			if (ei_local->skb_txd_num % 2 == 0) {
-				j = (j + 1) % num_tx_desc;
+err_dma:
+	/*
+	 * skb_txd_num is the ordinal of the failed page segment.  Earlier
+	 * successful page chunks occupy consecutive segment ordinals starting
+	 * at first_page_segment; map their descriptor/SDP slot from that ordinal
+	 * instead of reusing the final parity for every earlier fragment.
+	 */
+	{
+		unsigned int segment;
+		unsigned int descriptor_index;
+		unsigned int address_slot;
+		unsigned int failed_segment = ei_local->skb_txd_num;
+		unsigned int rollback_desc_count = failed_segment / 2U + 1U;
+		struct PDMA_txdesc *rollback_desc;
+
+		for (segment = first_page_segment;
+		     segment < failed_segment; segment++) {
+			if (raeth_pdma_tso_segment_location(
+				    (unsigned int)first_tx_desc_idx, segment,
+				    num_tx_desc, &descriptor_index,
+				    &address_slot) != 0) {
+				pr_err("[%s] invalid PDMA TSO rollback slot\n",
+				       __func__);
+				continue;
+			}
+
+			rollback_desc = &ei_local->tx_ring0[descriptor_index];
+			if (address_slot == 0U) {
 				dma_unmap_page(netdev->dev.parent,
-					       ei_local->tx_ring0[j].
-					       txd_info1.SDP0,
-					       ei_local->tx_ring0[j].
-					       txd_info2.SDL0, DMA_TO_DEVICE);
-				/* reinit txd */
-				ei_local->tx_ring0[j].txd_info2.LS0_bit = 1;
-				ei_local->tx_ring0[j].txd_info2.DDONE_bit = 1;
+					       rollback_desc->txd_info1.SDP0,
+					       rollback_desc->txd_info2.SDL0,
+					       DMA_TO_DEVICE);
+				rollback_desc->txd_info1.SDP0 = 0;
+				rollback_desc->txd_info2.SDL0 = 0;
+				rollback_desc->txd_info2.LS0_bit = 1;
 			} else {
 				dma_unmap_page(netdev->dev.parent,
-					       ei_local->tx_ring0[j].
-					       txd_info3.SDP1,
-					       ei_local->tx_ring0[j].
-					       txd_info2.SDL1, DMA_TO_DEVICE);
-				/* reinit txd */
-				ei_local->tx_ring0[j].txd_info2.LS1_bit = 1;
+					       rollback_desc->txd_info3.SDP1,
+					       rollback_desc->txd_info2.SDL1,
+				       DMA_TO_DEVICE);
+				rollback_desc->txd_info3.SDP1 = 0;
+				rollback_desc->txd_info2.SDL1 = 0;
+				rollback_desc->txd_info2.LS1_bit = 1;
 			}
-			frag_offset += size;
-			frag_size -= size;
-			frag_txd_num--;
-			ei_local->skb_txd_num++;
+		}
+
+		/*
+		 * The failed mapping may have written an error DMA address into
+		 * its SDP field.  Restore every descriptor touched by this packet,
+		 * including that failed slot and the un-mapped linear head.
+		 */
+		for (segment = 0; segment < rollback_desc_count; segment++) {
+			descriptor_index =
+				((unsigned int)first_tx_desc_idx + segment) %
+				num_tx_desc;
+			rollback_desc = &ei_local->tx_ring0[descriptor_index];
+			rollback_desc->txd_info1.SDP0 = 0;
+			rollback_desc->txd_info2.SDL0 = 0;
+			rollback_desc->txd_info2.LS0_bit = 1;
+			rollback_desc->txd_info3.SDP1 = 0;
+			rollback_desc->txd_info2.SDL1 = 0;
+			rollback_desc->txd_info2.LS1_bit = 1;
+			rollback_desc->txd_info2.DDONE_bit = 1;
 		}
 	}
 
+	*tx_cpu_owner_idx = first_tx_desc_idx;
+	ei_local->skb_txd_num = 1U;
 	return -1;
 }
 
@@ -517,6 +549,7 @@ int fe_fill_tx_desc_tso(struct net_device *dev,
 	struct tcphdr *th = NULL;
 	unsigned int nr_frags = skb_shinfo(skb)->nr_frags;
 	unsigned int len, offset;
+	unsigned long first_tx_desc_idx = *tx_cpu_owner_idx;
 	int err;
 	struct PDMA_txdesc *tx_ring = &ei_local->tx_ring0[*tx_cpu_owner_idx];
 
@@ -577,7 +610,8 @@ int fe_fill_tx_desc_tso(struct net_device *dev,
 
 	/* skb fragments handle */
 	if (nr_frags > 0) {
-		err = fe_fill_tx_tso_frag(dev, skb, tx_cpu_owner_idx, gmac_no);
+		err = fe_fill_tx_tso_frag(dev, skb, tx_cpu_owner_idx,
+				  first_tx_desc_idx, gmac_no);
 		if (unlikely(err))
 			return err;
 	}
