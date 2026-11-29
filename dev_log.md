@@ -4,6 +4,8 @@
 - Added a bounded publication policy: always close the stream, require both record-write and close/flush success, unlink a partial marker on either failure, and preserve the first write/close errno. The production path now releases the singleton lock and exits nonzero when publication fails; an open failure also releases the lock.
 - Added injected GNU89 ASan/UBSan cases for success, write failure, close/flush failure, dual failure precedence, cleanup failure errno preservation and invalid arguments. The p910nd workflow compiles these with the existing SIGPIPE/I/O suite; exact-head Actions and XY-C1 remain the integration gate. No physical printer test is claimed.
 
+- Build integration follow-up: added `p910nd_pidfile_policy.h` to the daemon target's Makefile prerequisites and pinned that dependency in the source checker, so incremental builds cannot leave the production object stale after policy changes.
+
 ---
 
 ## 2026-11-29 — Remove p910nd PID markers on listener startup failure

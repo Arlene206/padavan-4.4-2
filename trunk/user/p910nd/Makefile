@@ -11,7 +11,7 @@ CONFIGDIR = /etc/sysconfig
 SCRIPTDIR = /etc/init.d
 MANDIR = /usr/share/man/man8
 
-$(PROG): p910nd.c p910nd_io_policy.h p910nd_sigpipe_policy.h
+$(PROG): p910nd.c p910nd_io_policy.h p910nd_sigpipe_policy.h p910nd_pidfile_policy.h
 	$(CC) -o $@ p910nd.c $(CFLAGS) $(DEFINES) $(LIBS)
 
 strip: $(PROG)
