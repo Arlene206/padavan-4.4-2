@@ -1380,8 +1380,8 @@ jobs:
           start_rollback_gate = qmi_start_function.index("if (modem_qmi_start_attempt_requires_stop(", start_ambiguity)
           start_rollback_call = qmi_start_function.index("qmi_control_network_rollback_start(device_path)", start_rollback_gate)
           assert pending_publish < start_command < start_pdh_read < start_ambiguity < start_rollback_gate < start_rollback_call
-          owner_reservation_check = qmi_control.index("modem_qmi_owner_markers_absent(client_id_status, pdh_status)", qmi_start_at)
-          owner_reservation_remove = qmi_control.index("modem_qmi_owner_file_remove(MODEM_NODE_DIR)", owner_reservation_check)
+          owner_reservation_check = qmi_control_function.index("modem_qmi_owner_markers_absent(client_id_status, pdh_status)", qmi_start_at)
+          owner_reservation_remove = qmi_control_function.index("modem_qmi_owner_file_remove(MODEM_NODE_DIR)", owner_reservation_check)
           assert qmi_start_at < owner_reservation_check < owner_reservation_remove
           for policy_case in (
               "test_qmi_stop_status_requires_success_before_cleanup",

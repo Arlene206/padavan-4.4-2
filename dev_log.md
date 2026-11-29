@@ -1,3 +1,12 @@
+## 2026-11-29 08:34:00 CST (UTC+8) — Fix QMI owner-reservation checker NameError
+
+- Parent SHA: `31631a7f8120d8afd61da94d43c44f85b8ce6b52`. USB modem Actions `#46207458057` failed at the final Python source-contract assertion with `NameError: name 'qmi_control' is not defined`. All preceding compile/run steps, including the GNU89 modem identity/metadata regression binary containing the new QMI filesystem cases, passed. Parent exact-head run statuses: AI handoff documentation contract#46207458047=success; Process lifecycle inventory - 31631a7f8120d8afd61da94d43c44f85b8ce6b52#46207458039=success; USB modem WDM/NDIS physical identity stability#46207458057=failure; XY-C1 Firmware Validation#46207458133=in_progress; NVRAM transaction boundary audit#46207458194=in_progress; HTTPD Authentication and Security Regression#46207458046=success.
+- Corrected the source checker to use its existing `qmi_control_function` extraction variable in both owner-reservation assertions. This is a workflow-only defect; production and C test sources are unchanged.
+- New exact-head USB / AI / XY-C1 Actions required for verification.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:33:00 CST (UTC+8) — Test ambiguous QMI start rollback identity retention
 
 - Parent SHA: `f955244fbba32ba8ef076048cd118ccae4c8d6f7`. Exact-head Actions before this slice: XY-C1 Firmware Validation#46207361169=in_progress; NVRAM transaction boundary audit#46207361139=in_progress; AI handoff documentation contract#46207361187=success; USB modem WDM/NDIS physical identity stability#46207361164=success; Process lifecycle inventory - f955244fbba32ba8ef076048cd118ccae4c8d6f7#46207361123=success; HTTPD Authentication and Security Regression#46207361142=success.

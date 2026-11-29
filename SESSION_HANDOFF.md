@@ -1,3 +1,21 @@
+## 2026-11-29 — Repair USB source-contract checker for QMI start-reservation guard
+
+- Parent main SHA: `31631a7f8120d8afd61da94d43c44f85b8ce6b52`. The exact-head USB Actions run `#46207458057` failed only in the final Python source-contract step: `NameError: name 'qmi_control' is not defined`. The GNU89 modem identity/metadata regression step, which executes the newly added QMI teardown/interleaving/pending-start filesystem tests, completed successfully. Other exact-head runs at this check: AI handoff documentation contract#46207458047=success; Process lifecycle inventory - 31631a7f8120d8afd61da94d43c44f85b8ce6b52#46207458039=success; USB modem WDM/NDIS physical identity stability#46207458057=failure; XY-C1 Firmware Validation#46207458133=in_progress; NVRAM transaction boundary audit#46207458194=in_progress; HTTPD Authentication and Security Regression#46207458046=success.
+- Root cause: the checker had already named the extracted function `qmi_control_function`; the newly added owner-reservation source assertion referenced the nonexistent local name `qmi_control`. Fixed both references without changing production code or weakening ordering checks.
+- Exact-head Actions for THIS FIX must be inspected before treating the QMI test slice as verified. The parent's XY-C1 run was still in progress at last poll; do not attribute parent results to this fix.
+
+## First action for the next GPT
+
+1. Inspect exact-head USB modem and AI handoff Actions for THIS FIX; confirm the Python source contract passes and that all C/ASan/UBSan regression steps remain green.
+2. Inspect exact-head XY-C1 build, TRX check and artifact upload. Parent run `#46207458133` is not evidence for this fix.
+3. Continue a separate cross-subsystem stability/security issue from the roadmap after exact-SHA results; keep the backup branch frozen.
+
+## Session boundary
+
+Continue on `main` only. No force pushes. Use complete multi-file Git trees and expected-SHA ref updates for atomic commits.
+
+---
+
 ## 2026-11-29 — Verify pending QMI start preserves rollback identity
 
 - Parent main SHA: `f955244fbba32ba8ef076048cd118ccae4c8d6f7`. Exact-head Actions at start of this slice: XY-C1 Firmware Validation#46207361169=in_progress; NVRAM transaction boundary audit#46207361139=in_progress; AI handoff documentation contract#46207361187=success; USB modem WDM/NDIS physical identity stability#46207361164=success; Process lifecycle inventory - f955244fbba32ba8ef076048cd118ccae4c8d6f7#46207361123=success; HTTPD Authentication and Security Regression#46207361142=success; do not attribute them to this commit.
