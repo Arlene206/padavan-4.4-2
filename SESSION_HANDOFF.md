@@ -1,3 +1,23 @@
+## 2026-11-29 — Bound watchdog and firewall procfs read retries
+
+- Parent main SHA: d0aa030f1acc11075319cec298a302e35d380e8c; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Fixed unbounded EINTR retry loops in watchdog's /proc/<pid>/cmdline process-identity scanner and firewall's /proc/sys/net/ipv4/conf/<ifname>/rp_filter snapshot reader.
+- Both now use the shared eight-consecutive-interruption budget. Watchdog clears the budget only after positive read progress; exhausting retries routes through the existing process-identity read-error path. Firewall treats exhaustion as a snapshot read failure so rp_filter rollback/rebuild logic cannot proceed on stale or unknown state.
+- The watchdog and firewall workflows now run the shared GNU89/Werror ASan/UBSan retry-policy test and assert production integration. Exact-SHA Actions for these changes and the same-source XY-C1 firmware gate are pending.
+- No L3/L4 claim; frozen backup untouched.
+
+## First action for the next GPT
+
+1. Verify this commit's exact-SHA firewall and watchdog workflows first, including their new source-contract checks and shared bounded-retry C regression.
+2. Verify Storage hotplug, Process lifecycle, AI handoff and NVRAM audit on the exact same SHA; resolve any causal failures.
+3. Verify XY-C1 Build, TRX and artifact upload on this same SHA before promoting the changed source to L3; then continue with another independent stability/security defect.
+
+## Session boundary
+
+Shared bounded EINTR accounting now covers USB printer exec pipes, SMB/Optware storage I/O, XUPnP and persisted-time I/O, plus watchdog and firewall procfs reads. New procfs integrations have not yet passed exact-SHA CI.
+
+---
+
 ## 2026-11-29 — Align USB exec-pipe checker with shared retry constant
 
 - Parent main SHA: 93118619634bbaa24e2493bb5cc78e55c27aba39; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.

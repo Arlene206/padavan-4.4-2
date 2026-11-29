@@ -1,3 +1,12 @@
+## 2026-11-29 — Bound watchdog and firewall procfs read retries
+
+- Parent main SHA: d0aa030f1acc11075319cec298a302e35d380e8c; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Found two remaining unbounded EINTR loops in critical procfs readers: watchdog process identity verification of /proc/<pid>/cmdline, and firewall rp_filter snapshot reads from /proc/sys/net/ipv4/conf/<ifname>/rp_filter.
+- Reused the shared eight-consecutive-EINTR retry helper. Watchdog resets its budget only after positive read progress and sends exhaustion through its existing process-identity read-error path (so it does not infer a non-watchdog identity). Firewall returns the bounded read error to the existing rp_filter restore decision, keeping firewall changes fail-closed.
+- Added both source paths to their dedicated push/PR gates, shared policy regression execution, and source-contract assertions. Exact-SHA watchdog/firewall, Storage, Process/AI/NVRAM and XY-C1 checks are pending.
+
+---
+
 ## 2026-11-29 — Align USB exec-pipe checker with shared retry constant
 
 - Parent main SHA: 93118619634bbaa24e2493bb5cc78e55c27aba39; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.

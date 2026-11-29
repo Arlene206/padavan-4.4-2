@@ -31,6 +31,8 @@ on:
       - "trunk/user/rc/src/tests/sfe_config_policy.c"
       - "trunk/user/rc/src/tests/hwnat_config_policy.c"
       - "trunk/user/rc/src/firewall_ex.c"
+      - "trunk/user/rc/src/rc_io_retry_policy.h"
+      - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/firewall_vts_lport_policy.h"
       - "trunk/user/rc/src/tests/firewall_vts_lport_policy.c"
       - "trunk/user/rc/src/services.c"
@@ -102,6 +104,8 @@ on:
       - "trunk/user/rc/src/tests/sfe_config_policy.c"
       - "trunk/user/rc/src/tests/hwnat_config_policy.c"
       - "trunk/user/rc/src/firewall_ex.c"
+      - "trunk/user/rc/src/rc_io_retry_policy.h"
+      - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/firewall_vts_lport_policy.h"
       - "trunk/user/rc/src/tests/firewall_vts_lport_policy.c"
       - "trunk/user/rc/src/services.c"
@@ -373,6 +377,9 @@ jobs:
           module_policy = Path("trunk/user/rc/src/firewall_module_table_policy.h").read_text()
           module_test = Path("trunk/user/rc/src/tests/firewall_module_table_policy.c").read_text()
           firewall_source = Path("trunk/user/rc/src/firewall_ex.c").read_text()
+          rp_filter_reader = body(firewall_source, "firewall_rp_filter_read_current(")
+          assert '#include "rc_io_retry_policy.h"' in firewall_source
+          assert "rc_io_retry_on_eintr(errno, &interruptions)" in rp_filter_reader
           firewall_nvram_policy = Path("trunk/user/rc/src/firewall_nvram_match_policy.h").read_text()
           firewall_nvram_test = Path("trunk/user/rc/src/tests/firewall_nvram_match_policy.c").read_text()
           firewall_reconcile = body(firewall_source, "start_firewall_ex_locked(void)")
@@ -1099,6 +1106,8 @@ jobs:
               "trunk/user/rc/src/tests/sfe_config_policy.c",
               "trunk/user/rc/src/tests/hwnat_config_policy.c",
               "trunk/user/rc/src/firewall_ex.c",
+              "trunk/user/rc/src/rc_io_retry_policy.h",
+              "trunk/user/rc/src/tests/rc_io_retry_policy.c",
               "trunk/user/rc/src/firewall_nvram_match_policy.h",
               "trunk/user/rc/src/tests/firewall_nvram_match_policy.c",
               "trunk/user/rc/src/firewall_lifecycle_lock.h",
@@ -1136,6 +1145,14 @@ jobs:
 
           print("Required NAT restore, filter safety and push/PR workflow contracts: PASS")
           PY
+      - name: Compile and run RC bounded EINTR retry regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/rc_io_retry_policy.c \
+            -o /tmp/rc-io-retry-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/rc-io-retry-policy
       - name: Compile and run IPv4 forwarding sysctl result regression
         run: |
           set -eu

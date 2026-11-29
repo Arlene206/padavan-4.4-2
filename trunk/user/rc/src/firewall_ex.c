@@ -30,6 +30,7 @@
 #include <unistd.h>
 
 #include "rc.h"
+#include "rc_io_retry_policy.h"
 #include "service_start_status.h"
 #include "firewall_ppp_interface_policy.h"
 #include "vpn_server_lease_policy.h"
@@ -59,6 +60,7 @@ firewall_rp_filter_read_current(const char *ifname, int *value)
 	char path[128], buffer[16];
 	int fd, saved_errno, close_status, path_length;
 	ssize_t count;
+	unsigned int interruptions = 0;
 
 	if (!ifname || !ifname[0] || !value ||
 	    !firewall_interface_name_is_safe(ifname))
@@ -72,7 +74,8 @@ firewall_rp_filter_read_current(const char *ifname, int *value)
 		return errno ? errno : EIO;
 	do {
 		count = read(fd, buffer, sizeof(buffer) - 1);
-	} while (count < 0 && errno == EINTR);
+	} while (count < 0 &&
+		 rc_io_retry_on_eintr(errno, &interruptions));
 	saved_errno = errno;
 	close_status = close(fd);
 	if (count < 0)

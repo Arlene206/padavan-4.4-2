@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/watchdog-signal-stability.yml"
       - "trunk/user/rc/src/watchdog.c"
+      - "trunk/user/rc/src/rc_io_retry_policy.h"
+      - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/watchdog_process_executable_policy.h"
       - "trunk/user/rc/src/tests/watchdog_process_executable_policy.c"
       - "trunk/user/rc/src/watchdog_httpd_probe_policy.h"
@@ -42,6 +44,8 @@ on:
     paths:
       - ".github/workflows/watchdog-signal-stability.yml"
       - "trunk/user/rc/src/watchdog.c"
+      - "trunk/user/rc/src/rc_io_retry_policy.h"
+      - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/watchdog_process_executable_policy.h"
       - "trunk/user/rc/src/tests/watchdog_process_executable_policy.c"
       - "trunk/user/rc/src/watchdog_httpd_probe_policy.h"
@@ -92,6 +96,14 @@ jobs:
             trunk/user/rc/src/tests/watchdog_httpd_probe_policy.c \
             -o /tmp/watchdog-httpd-probe-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/watchdog-httpd-probe-policy
+      - name: Compile and run RC bounded EINTR retry regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/rc_io_retry_policy.c \
+            -o /tmp/rc-io-retry-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/rc-io-retry-policy
       - name: Compile and run GNU89 signal deferral policy regression
         run: |
           set -eu
@@ -135,6 +147,8 @@ jobs:
 
           rc = Path("trunk/user/rc/src")
           watchdog = (rc / "watchdog.c").read_text()
+          retry_policy = (rc / "rc_io_retry_policy.h").read_text()
+          retry_test = (rc / "tests/rc_io_retry_policy.c").read_text()
           presence_policy = (rc / "process_presence_start_policy.h").read_text()
           presence_test = (rc / "tests/process_presence_start_policy.c").read_text()
           policy = (rc / "watchdog_signal_policy.h").read_text()
@@ -170,6 +184,12 @@ jobs:
               raise AssertionError("unterminated function: " + signature)
 
           httpd_probe = body(watchdog, "httpd_check_v2()")
+          process_identity = body(watchdog, "watchdog_process_identity_matches(")
+          assert '#include "rc_io_retry_policy.h"' in watchdog
+          assert "#define RC_IO_MAX_EINTR_RETRIES 8U" in retry_policy
+          assert "test_eintr_budget_is_bounded" in retry_test
+          assert "rc_io_retry_on_eintr(errno, &read_interruptions)" in process_identity
+          assert "rc_io_retry_progress(&read_interruptions)" in process_identity
           assert '#include "watchdog_httpd_probe_policy.h"' in watchdog
           assert "watchdog_httpd_login_timestamp_parse(" in httpd_probe
           assert "watchdog_httpd_probe_config_usable(" in httpd_probe

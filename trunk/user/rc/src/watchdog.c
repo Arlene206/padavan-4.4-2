@@ -34,6 +34,7 @@
 #include <linux/limits.h>
 
 #include "rc.h"
+#include "rc_io_retry_policy.h"
 #include <process_inventory.h>
 #include <process_pidfile.h>
 #include "process_presence_start_policy.h"
@@ -1046,6 +1047,7 @@ watchdog_process_identity_matches(const struct process_identity *identity,
 	int path_length, fd, read_error = 0;
 	size_t used = 0;
 	ssize_t count, exe_length;
+	unsigned int read_interruptions = 0;
 	enum process_presence state;
 	int argv0_match, executable_match;
 
@@ -1070,12 +1072,14 @@ watchdog_process_identity_matches(const struct process_identity *identity,
 		count = read(fd, cmdline + used, sizeof(cmdline) - 1 - used);
 		if (count > 0) {
 			used += (size_t)count;
+			rc_io_retry_progress(&read_interruptions);
 			argv0_end = (char *)memchr(cmdline, '\0', used);
 			if (argv0_end)
 				break;
 			continue;
 		}
-		if (count < 0 && errno == EINTR)
+		if (count < 0 &&
+		    rc_io_retry_on_eintr(errno, &read_interruptions))
 			continue;
 		if (count < 0)
 			read_error = errno > 0 ? errno : EIO;
