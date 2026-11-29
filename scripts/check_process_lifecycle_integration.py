@@ -2410,7 +2410,7 @@ assert "ttyd_nvram_port=$(nvram get ttyd_port)" not in ttyd_shell
 print("telnetd/ttyd detached-child startup postconditions, disabled sentinels and checked port reads: PASS")
 
 optional_start_contracts = (
-    ("start_infosvr(void)", "adsc_enable"),
+    ("start_infosvr_unlocked(void)", "adsc_enable"),
     ("start_lltd(void)", "lltd_enable"),
     ("start_rstats(void)", "rstats_enable"),
 )
@@ -2433,7 +2433,11 @@ for signature, flag in optional_start_contracts:
         signature + " disabled path must be success"
     )
     assert 'nvram_invmatch("' + flag + '","1")' not in service_body_compact
-infosvr_start = c_function_body(services_source, "start_infosvr(void)")
+infosvr_start_wrapper = c_function_body(services_source, "start_infosvr(void)")
+infosvr_start_wrapper_compact = "".join(infosvr_start_wrapper.split())
+assert infosvr_start_wrapper_compact.index("infosvr_lifecycle_lock_acquire();") < infosvr_start_wrapper_compact.index("start_infosvr_unlocked();")
+assert infosvr_start_wrapper_compact.index("start_infosvr_unlocked();") < infosvr_start_wrapper_compact.index("infosvr_lifecycle_lock_release(lock_fd)")
+infosvr_start = c_function_body(services_source, "start_infosvr_unlocked(void)")
 infosvr_start_compact = "".join(infosvr_start.split())
 assert infosvr_start_compact.index(
     'service_nvram_match_status("adsc_enable","1",0,&enabled);'
