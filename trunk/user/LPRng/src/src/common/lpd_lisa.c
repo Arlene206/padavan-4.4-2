@@ -29,6 +29,7 @@
 #include <fcntl.h>
 #include "wlancom.h"
 #include "lp_asus.h"
+#include "lpd_queue_name_policy.h"
 /*Lisa*/
 #include	<stdlib.h>
 #include	<getopt.h>
@@ -1183,14 +1184,10 @@ void check_prn_status(char *status_prn, char *cliadd_prn)
 /*JY1114: get printer queue name for LPR*/
 int get_queue_name(char *input)
 {
-	char QueueName_got[32];
-	char *index1;
-	int rps_i=0, rps_j=0;
-	while(index1 = strrchr(input, ' '))
-		index1[0] = 0;
-	rps_i = 0;
-	strcpy(QueueName_got, input);
-	return(strcmp(QueueName_got, "LPRServer"));
+	if (lpd_queue_name_prepare(input) != 0)
+		return 1;
+
+	return strcmp(input, "LPRServer");
 }
 
 /*JY1120: send ack*/

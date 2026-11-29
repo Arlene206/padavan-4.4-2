@@ -1,3 +1,11 @@
+## 2026-11-29 — Remove unbounded LPR queue-name stack copies
+
+- Trace: LPR request lines enter `Service_connection()` / `processReq_LPR()` in `lpd_dispatch.c` through a `char input[SMALLBUFFER]` buffer and are passed to `Receive_job()`, `Job_status()` and `Job_remove()`. Those handlers call `get_queue_name(input)`; the active `lpd.o` implementation copied the peer-controlled first token with `strcpy()` into `char QueueName_got[32]`, with no length check. The alternate `lpd_lisa.c` implementation had the same overflow.
+- Added a shared in-place queue argument preparation policy that rejects NULL and trims the same space-delimited suffix without any fixed-size copy. The active build keeps its intentional historical queue-name bypass; the alternate implementation keeps its exact `LPRServer` comparison. This avoids changing queue acceptance while removing the stack overwrite.
+- Added a 4095-byte token, in-place suffix trimming and NULL regression under GNU89/Werror ASan/UBSan, plus source-contract checks for both implementations and a workflow compile step. Exact-head LPRng and XY-C1 results are pending; no printer hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Update the remaining LPD checker signature after admission-mode split
 
 - Exact LPRng run #46250888927 on `d0c5e3b542cb1bb122075decc290838840ad723e` compiled and passed the new busy-session GNU89 ASan/UBSan regression, then the source checker failed at line 266 because a second helper still extracted `processReq(int sockfd)` using the old signature. The earlier function-slice anchor had already been migrated; this remaining stale anchor was the first causal failure.

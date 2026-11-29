@@ -367,4 +367,30 @@ assert busy_process.index("lpd_busy_printer_open_allowed(reject_busy,") < busy_p
 assert "lpd_busy_printer_open_allowed" in busy_policy
 assert "test_busy_session_accepts_only_open_for_occupied_reply" in busy_test
 assert "test_worker_open_requires_no_other_local_owner" in busy_test
+
+# The LPR command line is read into SMALLBUFFER and passed here as a mutable
+# string. Never copy that peer-controlled token into the historical 32-byte
+# stack array. Keep both the active and alternate LPD implementation safe.
+queue_policy = Path("trunk/user/LPRng/src/src/include/lpd_queue_name_policy.h").read_text()
+queue_test = Path("trunk/user/LPRng/src/src/tests/lpd_queue_name_policy.c").read_text()
+lpd_lisa_source = Path("trunk/user/LPRng/src/src/common/lpd_lisa.c").read_text()
+queue_function = handler_body("int get_queue_name(char *input)")
+lisa_queue_start = lpd_lisa_source.index("int get_queue_name(char *input)")
+lisa_queue_end = lpd_lisa_source.index("\n}", lisa_queue_start) + 2
+lisa_queue_function = lpd_lisa_source[lisa_queue_start:lisa_queue_end]
+assert '#include "lpd_queue_name_policy.h"' in source
+assert "lpd_queue_name_prepare(input)" in queue_function
+assert "QueueName_got[32]" not in queue_function
+assert "strcpy(" not in queue_function
+assert "return 0;" in queue_function  # preserve the configured legacy queue bypass
+assert '#include "lpd_queue_name_policy.h"' in lpd_lisa_source
+assert "lpd_queue_name_prepare(input)" in lisa_queue_function
+assert "QueueName_got[32]" not in lisa_queue_function
+assert "strcpy(" not in lisa_queue_function
+assert 'return strcmp(input, "LPRServer");' in lisa_queue_function
+assert "test_long_untrusted_queue_token_is_not_copied_to_fixed_buffer" in queue_test
+assert "test_null_request_is_rejected" in queue_test
+assert "last_space = strrchr(input, ' ')" in queue_policy
+print("LPRng queue-name bounded parsing contract: PASS")
+
 print("LPRng busy-session admission contract: PASS")
