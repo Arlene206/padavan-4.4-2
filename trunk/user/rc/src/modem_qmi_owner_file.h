@@ -37,7 +37,7 @@ modem_qmi_session_lock_acquire(const char *lock_path)
 		errno = EINVAL;
 		return -1;
 	}
-	fd = open(lock_path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0600);
+	fd = open(lock_path, O_CREAT | O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0600);
 	if (fd < 0)
 		return -1;
 	if (fstat(fd, &lock_stat) != 0)

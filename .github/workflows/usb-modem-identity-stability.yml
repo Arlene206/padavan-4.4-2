@@ -457,7 +457,7 @@ jobs:
           write_rename = write_body.index("rename(staging, path)")
           assert write_body.index("config_file_sync_parent(path)", write_rename) > write_rename
           qmi_lock = body(qmi_owner_file, "modem_qmi_session_lock_acquire(")
-          assert "O_NOFOLLOW" in qmi_lock and "fstat(fd, &lock_stat)" in qmi_lock
+          assert "O_NOFOLLOW" in qmi_lock and "O_NONBLOCK" in qmi_lock and "fstat(fd, &lock_stat)" in qmi_lock
           assert "flock(fd, LOCK_EX)" in qmi_lock
           assert "S_ISREG(lock_stat.st_mode)" in qmi_lock
           owner_writer = body(qmi_owner_file, "modem_qmi_owner_file_write(")
@@ -545,37 +545,45 @@ jobs:
           assert '"pref=%d\\ndevnum=%d\\nportid=%s\\n"' in net
           assert wdm.count("modem_node_file_remove(MODEM_NODE_DIR, device_name)") >= 3
           assert '#include "modem_qmi_status_file.h"' in hotplug
-          assert "pdh_status = modem_qmi_status_file_read(QMI_HANDLE_PDH, &pdh_handle);" in wdm
-          assert "modem_qmi_client_id_hotplug_cleanup_allowed(pdh_status)" in wdm
-          assert "unlink_status = unlink(QMI_CLIENT_ID);" in wdm
-          assert "unlink_errno = errno;" in wdm
-          assert "modem_qmi_handle_file_unlink_status(unlink_status," in wdm
-          wdm_action_gate = wdm.index("if (hotplug_action < 0)")
-          pdh_read = wdm.index("pdh_status = modem_qmi_status_file_read(QMI_HANDLE_PDH, &pdh_handle);")
-          cleanup_gate = wdm.index("if (modem_qmi_client_id_hotplug_cleanup_allowed(pdh_status))", pdh_read)
-          marker_unlink = wdm.index("unlink_status = unlink(QMI_CLIENT_ID);", cleanup_gate)
-          marker_status = wdm.index("client_id_status = modem_qmi_handle_file_unlink_status(", marker_unlink)
-          remove_event = wdm.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE)", marker_status)
-          assert wdm_action_gate < pdh_read < cleanup_gate < marker_unlink < marker_status < remove_event
-          assert "test_qmi_hotplug_cleanup_requires_absent_pdh_marker();" in retry_test
-          assert "modem_qmi_client_id_hotplug_cleanup_allowed(ENOENT)" in retry_test
-          assert "modem_qmi_client_id_hotplug_cleanup_allowed(0)" in retry_test
-          assert "return pdh_read_status == ENOENT;" in retry_policy
-          remove_branch_end = wdm.index("goto out_unlock;", remove_event)
-          remove_branch = wdm[remove_event:remove_branch_end]
-          assert "if (client_id_status != 0)" in remove_branch
-          assert "modem_node_file_remove(MODEL_NODE_DIR, device_name)" not in remove_branch
-          assert "modem_node_file_remove(MODEM_NODE_DIR, device_name)" in remove_branch
-          assert "metadata_status = 1;" in remove_branch
-          add_marker_gate = wdm.index("if (client_id_status != 0)", remove_branch_end)
-          identity_lookup = wdm.index("get_usb_port_by_device(device_name", add_marker_gate)
-          add_marker_failure = wdm[add_marker_gate:identity_lookup]
-          assert "modem_node_file_remove(MODEM_NODE_DIR, device_name)" in add_marker_failure
-          assert "metadata_status = 1;" in add_marker_failure
-          assert add_marker_gate < identity_lookup < wdm.index("modem_node_file_publish_identity(", identity_lookup)
-          assert "test_qmi_handle_cleanup_distinguishes_missing_from_other_errors();" in retry_test
-          assert "modem_qmi_handle_file_unlink_status(-1, ENOENT) == 0" in retry_test
-          assert "modem_qmi_handle_file_unlink_status(-1, EACCES) == EACCES" in retry_test
+          assert '#include "modem_qmi_status_file.h"' in hotplug
+          assert '#include "modem_qmi_owner_file.h"' in hotplug
+          assert '#include "modem_qmi_owner_file.h"' in modem
+          assert "modem_node_dir_prepare(MODEM_NODE_DIR)" in wdm
+          assert "modem_qmi_session_lock_acquire(MODEM_QMI_SESSION_LOCK_PATH)" in wdm
+          assert "modem_node_file_read_identity(" in wdm
+          assert "modem_qmi_status_file_read(QMI_CLIENT_ID, &client_id)" in wdm
+          assert "modem_qmi_status_file_read(QMI_HANDLE_PDH, &pdh_handle)" in wdm
+          assert "modem_qmi_owner_file_read(" in wdm
+          assert "modem_qmi_owner_session_preflight(" in wdm
+          assert "modem_qmi_owner_hotplug_cleanup_allowed(" in wdm
+          assert "modem_qmi_owner_markers_absent(" in wdm
+          assert "modem_qmi_owner_file_remove(MODEM_NODE_DIR)" in wdm
+          wdm_lock = wdm.index("modem_qmi_session_lock_acquire(")
+          wdm_identity = wdm.index("modem_node_file_read_identity(")
+          wdm_preflight = wdm.index("modem_qmi_owner_session_preflight(")
+          wdm_cleanup = wdm.index("modem_qmi_owner_hotplug_cleanup_allowed(")
+          wdm_unlink = wdm.index("unlink(QMI_CLIENT_ID)", wdm_cleanup)
+          wdm_publish = wdm.index("modem_node_file_publish_identity(")
+          assert wdm_lock < wdm_identity < wdm_preflight < wdm_cleanup < wdm_unlink
+          assert wdm_preflight < wdm_publish
+          assert wdm.count("modem_node_file_remove(MODEM_NODE_DIR, device_name)") >= 1
+          assert "test_qmi_owner_hotplug_cleanup_requires_exact_owner_and_complete_markers();" in retry_test
+          assert "modem_qmi_owner_hotplug_cleanup_allowed(" in retry_policy
+          assert "modem_qmi_owner_markers_absent(" in retry_policy
+          qmi_control = body(modem, "qmi_control_network(const char *control_node, int is_start)")
+          qmi_lock_at = qmi_control.index("modem_qmi_session_lock_acquire(")
+          qmi_identity_at = qmi_control.index("modem_node_file_read_identity(")
+          qmi_owner_at = qmi_control.index("modem_qmi_owner_session_preflight(")
+          qmi_write_at = qmi_control.index("modem_qmi_owner_file_write(")
+          qmi_start_at = qmi_control.index("qmi_control_network_start(device_path)")
+          assert qmi_lock_at < qmi_identity_at < qmi_owner_at < qmi_write_at < qmi_start_at
+          assert "modem_qmi_owner_markers_absent(" in qmi_control
+          qmi_rollback = body(modem, "qmi_control_network_rollback_start(")
+          assert "qmi_control_network_stop_locked(device_path)" in qmi_rollback
+          qmi_stop = body(modem, "qmi_control_network_stop_locked(const char *device_path)")
+          assert "modem_qmi_stop_preflight(" in qmi_stop
+          assert "modem_qmi_owner_file_remove(MODEM_NODE_DIR)" in qmi_stop
+          assert "modem_qmi_client_id_hotplug_cleanup_allowed(pdh_status)" not in wdm
 
           legacy_finder = body(modem, "find_modem_node(")
           assert "modem_node_manual_index_matches(fetch_index, i)" in legacy_finder

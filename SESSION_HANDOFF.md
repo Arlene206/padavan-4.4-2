@@ -1,3 +1,23 @@
+## 2026-11-29 — Integrate global QMI owner and lock into production paths
+
+- Parent main SHA: `d3e1b38a883c5d1801ae4ba2d37dc8bad3496d03`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must remain read-only.
+- This atomic source slice wires the persistent `MODEM_QMI_SESSION_LOCK_PATH` flock into QMI start/stop and WDM add/remove. The QMI wrapper reads the WDM node's saved portid+devnum and CID/PDH/owner state under lock, rejects ownerless or cross-device state, and writes fresh ownership before WDS CID allocation. Start rollback uses an already-locked stop helper to avoid recursive flock.
+- Stop removes owner only after stop-network, PDH cleanup, exact CID release and positive confirmation that CID and PDH markers are both absent. WDM ADD never clears a global CID. WDM REMOVE uses saved node identity and may reconcile only the exact owner's CID when PDH is confirmed absent; ambiguous or unreadable state is preserved. Lock open uses `O_NOFOLLOW|O_NONBLOCK` and rejects non-regular/multi-link objects.
+- GNU89 policy regressions cover owner-gated REMOVE, ADD rejection, owner mismatch and malformed/unreadable markers. The USB workflow pins lock/identity/preflight/publication ordering and non-recursive rollback. Predecessor SHA `d3e1b38a883c5d1801ae4ba2d37dc8bad3496d03` had USB #46205371155 PASS, Process #46205371182 PASS and AI #46205371158 PASS; HTTPD #46205371146, XY-C1 #46205371152 and NVRAM #46205371178 were pending at last check.
+- This source commit's exact-head Actions remain to be checked. No local test, XY-C1 firmware/TRX, live QMI or physical multi-modem validation is claimed.
+
+## First action for the next GPT
+
+1. Fetch live `main`, then inspect USB modem, HTTPD, Process, NVRAM, AI handoff and XY-C1 Actions filtered to that exact head SHA. Diagnose the first failed job and fix it without weakening assertions.
+2. Once host regressions pass, add integration tests for interleaved two-modem start/stop/add/remove, rollback retention and lock sequencing; run XY-C1 firmware/TRX/artifact validation on the same source SHA.
+3. Physical hub/two-modem and live QMI WDS stop/reconnect tests remain unverified; do not claim L4.
+
+## Mandatory cross-session checkpoint
+
+Before context exhaustion, finish a safe source slice, commit atomically, inspect exact-SHA Actions, and leave the exact first task and verification boundary here. Continue on `main`; never force-push or modify the frozen backup.
+
+---
+
 # Session Handoff
 
 ## 2026-11-28 — Test QMI lock-file object validation

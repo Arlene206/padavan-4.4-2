@@ -37,6 +37,7 @@
 #include "modem_sg_module_policy.h"
 #include "modem_wan_start_policy.h"
 #include "modem_qmi_status_file.h"
+#include "modem_qmi_owner_file.h"
 
 static int
 notify_usb_hotplug_event(const char *event_name, const char *device_name)
@@ -343,101 +344,131 @@ int mdev_sr_main(int argc, char **argv)
 int
 mdev_wdm_main(int argc, char **argv)
 {
-	int isLock, devnum, data_len, publish_status, metadata_status = 0;
-	int hotplug_action;
-	int unlink_status, unlink_errno, client_id_status;
-	int pdh_handle = -1, pdh_status;
-	char usb_port_id[64], node_data[128];
+	int isLock, qmi_lock = -1, devnum = 0, data_len, publish_status;
+	int metadata_status = 0, hotplug_action, identity_status;
+	int client_id = -1, client_id_status, pdh_handle = -1, pdh_status;
+	int owner_devnum = 0, owner_status, owner_preflight_status;
+	int session_state_present = 0, unlink_status, unlink_errno, cleanup_status;
+	int verify_client_id = -1, verify_pdh_handle = -1;
+	int verify_client_status, verify_pdh_status, lock_release_status;
+	char usb_port_id[64] = {0}, owner_port_id[64] = {0}, node_data[128];
 	char *device_name, *action;
 
-	if (argc != 3){
+	if (argc != 3) {
 		printf("Usage: %s [device_name] [action]\n", argv[0]);
 		return 1;
 	}
-
 	device_name = argv[1];
 	action = argv[2];
-
 	usb_dbg("(%s): action=%s.\n", device_name, action);
-
 	if (!isWDMNode(device_name) || !modem_node_name_is_safe(device_name))
 		return 1;
-
-	// Check Lock.
 	if ((isLock = file_lock(device_name)) == -1)
 		return 1;
+
 	hotplug_action = get_hotplug_action(action);
 	if (hotplug_action < 0) {
 		usb_dbg("(%s): Ignoring invalid hotplug action '%s'.\n", device_name, action);
 		metadata_status = 1;
 		goto out_unlock;
 	}
-
-	/*
-	 * Keep the persisted WDS CID whenever a packet-data marker exists or
-	 * cannot be inspected. Stop-network must use that exact CID; deleting it
-	 * would leave a PDH-only state that deliberately cannot be stopped.
-	 */
-	pdh_status = modem_qmi_status_file_read(QMI_HANDLE_PDH, &pdh_handle);
-	if (modem_qmi_client_id_hotplug_cleanup_allowed(pdh_status)) {
-		errno = 0;
-		unlink_status = unlink(QMI_CLIENT_ID);
-		unlink_errno = errno;
-		client_id_status = modem_qmi_handle_file_unlink_status(unlink_status,
-								      unlink_errno);
-		if (client_id_status != 0)
-			usb_dbg("(%s): Failed to clear stale QMI client ID marker (status=%d).\n",
-				device_name, client_id_status);
-	} else {
-		client_id_status = 0;
-		usb_dbg("(%s): Preserving QMI client ID while PDH state is present or unverified (handle=%d, status=%d).\n",
-			device_name, pdh_handle, pdh_status);
-	}
-
-	// If remove the device, always remove per-device metadata even when the
-	// global QMI marker could not be cleared; report both cleanup outcomes.
-	if (hotplug_action == HOTPLUG_ACTION_REMOVE) {
-		if (client_id_status != 0)
-			metadata_status = 1;
-		if (modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0) {
-			usb_dbg("(%s): Failed to remove WDM metadata.\n", device_name);
-			metadata_status = 1;
-		}
+	if (modem_node_dir_prepare(MODEM_NODE_DIR) != 0) {
+		usb_dbg("(%s): Cannot prepare QMI owner directory.\n", device_name);
+		metadata_status = 1;
 		goto out_unlock;
 	}
-
-	// Do not publish a new WDM identity while an old global WDS client ID
-	// marker may still refer to a different physical modem.
-	if (client_id_status != 0) {
-		if (modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0)
-			usb_dbg("(%s): Failed to remove stale WDM metadata after QMI marker cleanup failure.\n",
-				device_name);
+	qmi_lock = modem_qmi_session_lock_acquire(MODEM_QMI_SESSION_LOCK_PATH);
+	if (qmi_lock < 0) {
+		usb_dbg("(%s): Cannot acquire global QMI session lock.\n", device_name);
 		metadata_status = 1;
 		goto out_unlock;
 	}
 
-	/* Resolve the physical USB identity before publishing the WDM control node. */
-	usb_port_id[0] = '\0';
-	if (!get_usb_port_by_device(device_name, usb_port_id, sizeof(usb_port_id))) {
-		usb_dbg("(%s): USB parent topology is not ready; refusing WDM metadata.\n", device_name);
-		if (modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0) {
-			usb_dbg("(%s): Failed to remove WDM metadata.\n", device_name);
+	/* REMOVE may run after sysfs vanished; trust only that node's old metadata. */
+	if (hotplug_action == HOTPLUG_ACTION_REMOVE) {
+		identity_status = modem_node_file_read_identity(
+			MODEM_NODE_DIR, device_name, &devnum, usb_port_id, sizeof(usb_port_id));
+		if (identity_status != 0) {
+			usb_dbg("(%s): Cannot verify removed WDM identity (status=%d); preserve QMI state.\n",
+				device_name, identity_status);
 			metadata_status = 1;
+			goto remove_metadata;
 		}
-		goto out_unlock;
-	}
-	usb_port_id[sizeof(usb_port_id) - 1] = '\0';
-	devnum = get_usb_devnum(usb_port_id);
-	if (!modem_node_usb_identity_is_valid(usb_port_id, devnum)) {
-		usb_dbg("(%s): USB device number is invalid; refusing WDM metadata.\n", device_name);
-		if (modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0) {
-			usb_dbg("(%s): Failed to remove WDM metadata.\n", device_name);
+	} else {
+		if (!get_usb_port_by_device(device_name, usb_port_id, sizeof(usb_port_id))) {
+			usb_dbg("(%s): USB parent topology is not ready; refusing WDM metadata.\n",
+				device_name);
 			metadata_status = 1;
+			goto remove_metadata;
 		}
-		goto out_unlock;
+		usb_port_id[sizeof(usb_port_id) - 1] = '\0';
+		devnum = get_usb_devnum(usb_port_id);
+		if (!modem_node_usb_identity_is_valid(usb_port_id, devnum)) {
+			usb_dbg("(%s): USB physical identity is invalid; refusing WDM metadata.\n",
+				device_name);
+			metadata_status = 1;
+			goto remove_metadata;
+		}
 	}
 
-	// Publish root-managed metadata through atomic replacement.
+	/* CID, PDH and physical owner form one global state tuple under this lock. */
+	client_id_status = modem_qmi_status_file_read(QMI_CLIENT_ID, &client_id);
+	pdh_status = modem_qmi_status_file_read(QMI_HANDLE_PDH, &pdh_handle);
+	owner_status = modem_qmi_owner_file_read(
+		MODEM_NODE_DIR, &owner_devnum, owner_port_id, sizeof(owner_port_id));
+	owner_preflight_status = modem_qmi_owner_session_preflight(
+		client_id_status, pdh_status, owner_status, owner_port_id,
+		owner_devnum, usb_port_id, devnum, &session_state_present);
+	if (owner_preflight_status != 0) {
+		usb_dbg("(%s): QMI state is not owned by this physical modem (status=%d); preserving CID/PDH/owner.\n",
+			device_name, owner_preflight_status);
+		if (hotplug_action != HOTPLUG_ACTION_REMOVE ||
+		    owner_preflight_status != EXDEV)
+			metadata_status = 1;
+		goto remove_metadata;
+	}
+
+	if (!session_state_present) {
+		/* Both markers are absent; remove only a stale owner record. */
+		if (owner_status == 0 &&
+		    modem_qmi_owner_file_remove(MODEM_NODE_DIR) != 0) {
+			usb_dbg("(%s): Cannot remove orphaned QMI owner record.\n", device_name);
+			metadata_status = 1;
+			goto remove_metadata;
+		}
+	} else if (modem_qmi_owner_hotplug_cleanup_allowed(
+			   hotplug_action == HOTPLUG_ACTION_REMOVE,
+			   owner_preflight_status, client_id, client_id_status, pdh_status)) {
+		/* ADD never discards a CID; exact-owner REMOVE may reconcile absent-PDH state. */
+		cleanup_status = 0;
+		if (client_id_status == 0) {
+			errno = 0;
+			unlink_status = unlink(QMI_CLIENT_ID);
+			unlink_errno = errno;
+			cleanup_status = modem_qmi_handle_file_unlink_status(
+				unlink_status, unlink_errno);
+		}
+		if (cleanup_status == 0) {
+			verify_client_status = modem_qmi_status_file_read(
+				QMI_CLIENT_ID, &verify_client_id);
+			verify_pdh_status = modem_qmi_status_file_read(
+				QMI_HANDLE_PDH, &verify_pdh_handle);
+			if (!modem_qmi_owner_markers_absent(
+					verify_client_status, verify_pdh_status))
+				cleanup_status = EIO;
+			else if (modem_qmi_owner_file_remove(MODEM_NODE_DIR) != 0)
+				cleanup_status = errno > 0 ? errno : EIO;
+		}
+		if (cleanup_status != 0) {
+			usb_dbg("(%s): Cannot safely retire WDS state (status=%d); retain recovery state.\n",
+				device_name, cleanup_status);
+			metadata_status = 1;
+		}
+	}
+
+	if (hotplug_action == HOTPLUG_ACTION_REMOVE)
+		goto remove_metadata;
+
 	data_len = snprintf(node_data, sizeof(node_data),
 			    "pref=%d\ndevnum=%d\nportid=%s\n",
 			    1, devnum, usb_port_id);
@@ -446,18 +477,32 @@ mdev_wdm_main(int argc, char **argv)
 		data_len >= 0 && data_len < (int)sizeof(node_data));
 	if (publish_status != 0) {
 		if (publish_status == -2)
-			usb_dbg("(%s): Failed to publish and remove stale WDM metadata.\n", device_name);
+			usb_dbg("(%s): Failed to publish and remove stale WDM metadata.\n",
+				device_name);
 		else
-			usb_dbg("(%s): Failed to publish WDM metadata; stale metadata removed.\n", device_name);
+			usb_dbg("(%s): Failed to publish WDM metadata; stale metadata removed.\n",
+				device_name);
 		metadata_status = 1;
 		goto out_unlock;
 	}
-
 	usb_dbg("(%s): Success!\n", device_name);
+	goto out_unlock;
 
+remove_metadata:
+	if (modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0) {
+		usb_dbg("(%s): Failed to remove WDM metadata.\n", device_name);
+		metadata_status = 1;
+	}
 out_unlock:
+	if (qmi_lock >= 0) {
+		lock_release_status = modem_qmi_session_lock_release(qmi_lock);
+		if (lock_release_status != 0) {
+			usb_dbg("(%s): Failed to release global QMI lock (status=%d).\n",
+				device_name, lock_release_status);
+			metadata_status = 1;
+		}
+	}
 	file_unlock(isLock);
-
 	return metadata_status;
 }
 

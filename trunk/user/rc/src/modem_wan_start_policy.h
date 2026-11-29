@@ -186,6 +186,32 @@ modem_qmi_client_id_hotplug_cleanup_allowed(int pdh_read_status)
 	return pdh_read_status == ENOENT;
 }
 
+/*
+ * Global owner removal is permitted only after both recovery markers are
+ * positively absent. Malformed or unreadable files are not absence.
+ */
+static inline int
+modem_qmi_owner_markers_absent(int client_id_status, int pdh_status)
+{
+	return client_id_status == ENOENT && pdh_status == ENOENT;
+}
+
+/* Only the exact physical owner may retire stale WDS state on REMOVE. */
+static inline int
+modem_qmi_owner_hotplug_cleanup_allowed(int is_remove,
+					int owner_preflight_status,
+					int client_id,
+					int client_id_status,
+					int pdh_status)
+{
+	if (!is_remove || owner_preflight_status != 0 ||
+	    pdh_status != ENOENT)
+		return 0;
+	if (client_id_status == ENOENT)
+		return 1;
+	return client_id_status == 0 && modem_qmi_client_id_is_valid(client_id);
+}
+
 /* Do not release the WDS client ID while a stopped-session marker remains. */
 static inline int
 modem_qmi_client_id_release_allowed(int packet_data_handle_cleanup_status)

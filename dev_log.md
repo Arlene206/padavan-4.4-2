@@ -1,3 +1,13 @@
+## 2026-11-29 08:16:43 CST (UTC+8) — Serialize QMI sessions by persisted physical USB owner
+
+- Parent main SHA: `d3e1b38a883c5d1801ae4ba2d37dc8bad3496d03`. Predecessor exact SHA `d3e1b38a883c5d1801ae4ba2d37dc8bad3496d03` had USB modem #46205371155 PASS, Process #46205371182 PASS and AI handoff #46205371158 PASS; HTTPD #46205371146, XY-C1 #46205371152 and NVRAM #46205371178 were pending.
+- Wired persisted USB portid+devnum ownership and a stable global flock into QMI start/stop and WDM add/remove. Owner metadata is written before WDS CID allocation; preflight checks the owner against CID/PDH state under lock; rollback reuses an already-locked stop implementation.
+- Stop retains ownership until stop-network, PDH removal, exact WDS CID release, CID removal and final confirmation that both markers are absent. WDM ADD never clears a CID; exact-owner REMOVE may reconcile a CID only after PDH is confirmed absent. Lock opens are nonblocking/no-follow and reject unsafe inode types.
+- Added GNU89 policy tests and exact USB workflow source-order contracts. This commit's exact-head CI is pending; no local test, target firmware or hardware validation claimed.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-28 — Test QMI lock-file object validation
 
 - Extended the GNU89 modem metadata regression to reject a symlink lock path, a FIFO lock path and a hard-linked regular lock file. The tests verify symlink targets are not opened or changed and that non-regular/multi-link objects fail closed.

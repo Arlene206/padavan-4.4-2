@@ -45,6 +45,7 @@
 #include "modem_module_reload_policy.h"
 #include "modem_qmi_credentials_file.h"
 #include "modem_qmi_status_file.h"
+#include "modem_qmi_owner_file.h"
 
 #define MODEM_SCRIPTS_DIR	"/etc_ro"
 #define MAX_USB_NODE		(15)
@@ -757,18 +758,15 @@ get_qmi_handle(const char *fn)
 }
 
 static int qmi_control_network(const char *, int);
+static int qmi_control_network_stop_locked(const char *);
 
 static int
 qmi_control_network_rollback_start(const char *device_path)
 {
-	const char *control_node;
-
-	if (!device_path)
+	if (!device_path || !*device_path)
 		return EINVAL;
-	control_node = strrchr(device_path, '/');
-	if (!control_node || !control_node[1])
-		return EINVAL;
-	return qmi_control_network(control_node + 1, 0);
+	/* The public wrapper already owns the global QMI flock. */
+	return qmi_control_network_stop_locked(device_path);
 }
 
 static int
@@ -1097,23 +1095,16 @@ done:
 
 
 static int
-qmi_control_network(const char *control_node, int is_start)
+qmi_control_network_stop_locked(const char *device_path)
 {
 	int qmi_client_id = -1, client_id_read_status, pdh_handle = -1;
-	int pdh_read_status, stop_required = 0, status, path_len;
+	int pdh_read_status, stop_required = 0, status;
 	int command_status, release_status;
 	int unlink_status, cleanup_status, result = 0;
-	char device_path[64];
 	char client_id_arg[32];
 
-	if (!control_node || !*control_node)
+	if (!device_path || !*device_path)
 		return 1;
-	path_len = snprintf(device_path, sizeof(device_path), "/dev/%s", control_node);
-	if (path_len < 0 || path_len >= (int)sizeof(device_path))
-		return 1;
-
-	if (is_start)
-		return qmi_control_network_start(device_path);
 
 	/*
 	 * uqmi allocates a new WDS CID by default. A stop issued with that fresh
@@ -1136,7 +1127,11 @@ qmi_control_network(const char *control_node, int is_start)
 		return 1;
 	}
 	if (!stop_required) {
-		/* Both markers are absent: there is no owned QMI session to stop. */
+		/* Both markers are absent; retire only an orphaned owner record. */
+		if (modem_qmi_owner_file_remove(MODEM_NODE_DIR) != 0) {
+			logmessage(LOGNAME, "cannot remove orphaned QMI physical-owner record");
+			return 1;
+		}
 		return 0;
 	}
 
@@ -1190,6 +1185,107 @@ qmi_control_network(const char *control_node, int is_start)
 		logmessage(LOGNAME,
 			   "cannot remove released QMI client ID (status=%d)",
 			   cleanup_status);
+		result = 1;
+	}
+
+	/* Retain the owner until both recovery markers are positively absent. */
+	if (result == 0) {
+		client_id_read_status =
+			modem_qmi_status_file_read(QMI_CLIENT_ID, &qmi_client_id);
+		pdh_read_status =
+			modem_qmi_status_file_read(QMI_HANDLE_PDH, &pdh_handle);
+		if (!modem_qmi_owner_markers_absent(client_id_read_status,
+						   pdh_read_status)) {
+			logmessage(LOGNAME,
+				   "QMI markers remain or are unreadable; retaining physical owner");
+			result = 1;
+		} else if (modem_qmi_owner_file_remove(MODEM_NODE_DIR) != 0) {
+			logmessage(LOGNAME, "cannot remove released QMI physical-owner record");
+			result = 1;
+		}
+	}
+	return result;
+}
+
+static int
+qmi_control_network(const char *control_node, int is_start)
+{
+	int qmi_client_id = -1, pdh_handle = -1;
+	int owner_devnum = 0, devnum = 0, session_state_present = 0;
+	int client_id_status, pdh_status, owner_status, identity_status;
+	int status, path_len, lock_fd = -1, release_status, result = 1;
+	int owner_written = 0;
+	char device_path[64], usb_port_id[64] = {0};
+	char owner_port_id[64] = {0};
+
+	if (!control_node || !*control_node)
+		return 1;
+	path_len = snprintf(device_path, sizeof(device_path), "/dev/%s", control_node);
+	if (path_len < 0 || path_len >= (int)sizeof(device_path))
+		return 1;
+	if (modem_node_dir_prepare(MODEM_NODE_DIR) != 0) {
+		logmessage(LOGNAME, "cannot prepare QMI owner directory; refusing control operation");
+		return 1;
+	}
+	lock_fd = modem_qmi_session_lock_acquire(MODEM_QMI_SESSION_LOCK_PATH);
+	if (lock_fd < 0) {
+		logmessage(LOGNAME, "cannot acquire global QMI session lock; refusing control operation");
+		return 1;
+	}
+
+	/* Serialize physical identity, CID, PDH and owner decisions with hotplug. */
+	identity_status = modem_node_file_read_identity(
+		MODEM_NODE_DIR, control_node, &devnum, usb_port_id, sizeof(usb_port_id));
+	if (identity_status != 0) {
+		logmessage(LOGNAME,
+			   "cannot read physical USB identity for QMI node %s (status=%d)",
+			   control_node, identity_status);
+		goto out_unlock;
+	}
+	client_id_status = modem_qmi_status_file_read(QMI_CLIENT_ID, &qmi_client_id);
+	pdh_status = modem_qmi_status_file_read(QMI_HANDLE_PDH, &pdh_handle);
+	owner_status = modem_qmi_owner_file_read(
+		MODEM_NODE_DIR, &owner_devnum, owner_port_id, sizeof(owner_port_id));
+	status = modem_qmi_owner_session_preflight(
+		client_id_status, pdh_status, owner_status, owner_port_id,
+		owner_devnum, usb_port_id, devnum, &session_state_present);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "QMI session owner does not match control node %s (status=%d); preserving markers",
+			   control_node, status);
+		goto out_unlock;
+	}
+
+	/* Persist a new physical owner before uqmi can allocate a WDS CID. */
+	if (is_start && !session_state_present) {
+		if (modem_qmi_owner_file_write(MODEM_NODE_DIR, usb_port_id, devnum) != 0) {
+			status = errno > 0 ? errno : EIO;
+			logmessage(LOGNAME,
+				   "cannot persist physical QMI owner before WDS allocation (status=%d)",
+				   status);
+			goto out_unlock;
+		}
+		owner_written = 1;
+	}
+	if (is_start) {
+		result = qmi_control_network_start(device_path);
+		/* A marker-free failed start may retire its just-written reservation. */
+		if (result != 0 && owner_written) {
+			client_id_status = modem_qmi_status_file_read(QMI_CLIENT_ID, &qmi_client_id);
+			pdh_status = modem_qmi_status_file_read(QMI_HANDLE_PDH, &pdh_handle);
+			if (modem_qmi_owner_markers_absent(client_id_status, pdh_status) &&
+			    modem_qmi_owner_file_remove(MODEM_NODE_DIR) != 0)
+				logmessage(LOGNAME, "cannot remove owner after marker-free failed QMI start");
+		}
+	} else {
+		result = qmi_control_network_stop_locked(device_path);
+	}
+
+out_unlock:
+	release_status = modem_qmi_session_lock_release(lock_fd);
+	if (release_status != 0) {
+		logmessage(LOGNAME, "failed to release global QMI session lock (status=%d)",
+			   release_status);
 		result = 1;
 	}
 	return result;

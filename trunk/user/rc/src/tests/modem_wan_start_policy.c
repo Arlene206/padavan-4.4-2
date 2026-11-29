@@ -249,6 +249,23 @@ test_qmi_hotplug_cleanup_requires_absent_pdh_marker(void)
 }
 
 static void
+test_qmi_owner_hotplug_cleanup_requires_exact_owner_and_complete_markers(void)
+{
+	assert(modem_qmi_owner_markers_absent(ENOENT, ENOENT));
+	assert(!modem_qmi_owner_markers_absent(ENOENT, EINVAL));
+	assert(!modem_qmi_owner_markers_absent(EACCES, ENOENT));
+	assert(modem_qmi_owner_hotplug_cleanup_allowed(1, 0, 17, 0, ENOENT));
+	assert(modem_qmi_owner_hotplug_cleanup_allowed(1, 0, -1, ENOENT, ENOENT));
+	assert(!modem_qmi_owner_hotplug_cleanup_allowed(0, 0, 17, 0, ENOENT));
+	assert(!modem_qmi_owner_hotplug_cleanup_allowed(1, EXDEV, 17, 0, ENOENT));
+	assert(!modem_qmi_owner_hotplug_cleanup_allowed(1, EIO, 17, 0, ENOENT));
+	assert(!modem_qmi_owner_hotplug_cleanup_allowed(1, 0, 17, EACCES, ENOENT));
+	assert(!modem_qmi_owner_hotplug_cleanup_allowed(1, 0, UCHAR_MAX + 1, 0, ENOENT));
+	assert(!modem_qmi_owner_hotplug_cleanup_allowed(1, 0, 17, 0, 0));
+	assert(!modem_qmi_owner_hotplug_cleanup_allowed(1, 0, 17, 0, EINVAL));
+}
+
+static void
 test_qmi_handle_cleanup_distinguishes_missing_from_other_errors(void)
 {
 	assert(modem_qmi_handle_file_unlink_status(0, 0) == 0);
@@ -1076,6 +1093,7 @@ main(void)
 	test_qmi_owner_preflight_requires_exact_physical_device();
 	test_qmi_network_mode_selection_rejects_out_of_range_values();
 	test_qmi_hotplug_cleanup_requires_absent_pdh_marker();
+	test_qmi_owner_hotplug_cleanup_requires_exact_owner_and_complete_markers();
 	test_qmi_handle_cleanup_distinguishes_missing_from_other_errors();
 	test_qmi_client_id_release_waits_for_pdh_cleanup();
 	test_qmi_handle_parser_rejects_partial_and_out_of_range_values();
