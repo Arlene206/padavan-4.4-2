@@ -1,3 +1,10 @@
+## 2026-11-29 — Correct the AliyunDrive procfs fallback fixture
+
+- Exact lifecycle run `46236713607` showed the fallback correctly failing closed: the synthetic unrelated PID 23456 `/proc/PID/stat` fixture had only 19 fields after `comm`, not the required 20. The candidate daemon had already been found and identity-validated, but the incomplete unrelated fixture made the whole inventory UNKNOWN.
+- Added the missing stat field. Kept the failure diagnostic with process/identity context to make future procfs fixture regressions actionable. No production-source change in this correction.
+- Exact-head AliyunDrive workflow rerun required.
+
+---
 ## 2026-11-29 — Finish LPRng negative-read regex correction
 
 - The first workflow correction extracted `Pgp_send()` but left the tail of the raw regex double-escaped after the captured variable. Corrected that remaining segment so the source contract matches whitespace and `if (var < 0)` rather than literal backslashes.

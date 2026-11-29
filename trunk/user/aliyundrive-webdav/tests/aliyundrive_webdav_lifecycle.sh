@@ -374,7 +374,7 @@ done
 # truncated and /proc/PID/cmdline is empty. Reconcile the executable inode.
 TEST_PROC_ROOT="$TEST_DIR/proc"
 mkdir -p "$TEST_PROC_ROOT/12345" "$TEST_PROC_ROOT/23456"
-printf '%s\n' '23456 (unrelated) S 1 1 1 0 0 0 0 0 0 0 0 0 0 20 0 1 0 654321' > "$TEST_PROC_ROOT/23456/stat"
+printf '%s\n' '23456 (unrelated) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 654321' > "$TEST_PROC_ROOT/23456/stat"
 ALD_PROC_ROOT="$TEST_PROC_ROOT"
 TEST_RUNNING=1
 TEST_PIDOF_MODE=false-negative
