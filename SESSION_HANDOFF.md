@@ -1,3 +1,22 @@
+## 2026-11-29 — Repair BusyBox procps checker helper scope
+
+- Parent main SHA: `5d9d415dac0004d8d65ffe647703915e3640e400`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact-head Process lifecycle run #46210508463 failed in its BusyBox procps source-contract step with `NameError: function_body is not defined`. The checker had copied calls to a helper declared in a later, separate Actions step; the later step runs in a new Python interpreter. The earlier BusyBox policy compile/test stage itself passed.
+- Added the same balanced-brace helper locally to the BusyBox verification step before extracting `procps_scan()` and `find_pid_by_name()`. All existing assertions remain intact.
+- Workflow-only correction; no product source or test semantics changed. Exact-head Process lifecycle and firmware results for the fix must be inspected.
+
+## First action for the next GPT
+
+1. Inspect the exact-head Process lifecycle run for this checker fix and confirm all BusyBox and shared scanner stages pass.
+2. Continue PPPoE relay lifecycle: ensure a failed launcher/readiness result scans for a surviving relay, only kills a positively identified running instance, and verifies absence after rollback. Add a GNU89 policy regression and exact source contract.
+3. Check exact-head XY-C1 build/TRX/artifacts for production-source descendants; keep the frozen backup unchanged.
+
+## Session boundary
+
+Continue on `main` only. Use one complete tree/commit per logical task and expected-SHA non-force branch updates.
+
+---
+
 ## 2026-11-29 — Retry interrupted BusyBox procfs directory reads
 
 - Parent main SHA: `91e45d261131fd527ae48393c8fc29acd37253b1`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

@@ -752,6 +752,19 @@ jobs:
               "test_invalid_open_callback_fails_closed",
           ):
               assert case in test and case + "();" in test
+          def function_body(source, signature):
+              start = source.index(signature)
+              opening = source.index("{", start)
+              depth = 0
+              for position in range(opening, len(source)):
+                  if source[position] == "{":
+                      depth += 1
+                  elif source[position] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[opening + 1:position]
+              raise AssertionError("incomplete function: " + signature)
+
           scanner_start = source.index("procps_status_t* FAST_FUNC procps_scan")
           scanner_body = function_body(source, "procps_status_t* FAST_FUNC procps_scan")
           assert scanner_body.count("procps_readdir_with_retry(sp->task_dir)") == 1

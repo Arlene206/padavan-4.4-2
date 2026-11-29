@@ -1,3 +1,12 @@
+## 2026-11-29 09:34:00 CST (UTC+8) — Fix BusyBox procps source-checker NameError
+
+- Parent SHA: `5d9d415dac0004d8d65ffe647703915e3640e400`. Process lifecycle run #46210508463 failed only at "Verify BusyBox procfs readers use bounded interrupted-open retries": the step referenced `function_body`, which was defined later in another Python step and thus not in this interpreter. The preceding BusyBox source/policy test passed.
+- Defined the balanced-brace `function_body()` helper inside the failing step before both `procps_scan()` and `find_pid_by_name()` extraction. Kept all EINTR, directory EOF/error, cleanup and regression assertions unchanged.
+- Workflow-only fix, exact-head validation pending.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 09:25:00 CST (UTC+8) — Retry interrupted BusyBox procfs directory reads
 
 - Parent SHA: `91e45d261131fd527ae48393c8fc29acd37253b1`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
