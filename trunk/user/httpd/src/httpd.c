@@ -53,6 +53,7 @@
 #include "httpd_cgi_method_policy.h"
 #include "httpd_csrf_policy.h"
 #include "httpd_request_line_policy.h"
+#include "httpd_select_fd_policy.h"
 #include "httpd_interface_trust_policy.h"
 
 #define LOGIN_TIMEOUT		30
@@ -643,7 +644,7 @@ http_login_check(const uaddr *ip_now)
 static int
 initialize_listen_socket(usockaddr* usaP, int http_port)
 {
-	int listen_fd;
+	int listen_fd, saved_errno;
 	int sa_family;
 
 	sa_family = usaP->sa.sa_family;
@@ -665,6 +666,14 @@ initialize_listen_socket(usockaddr* usaP, int http_port)
 	if ( listen_fd < 0 )
 	{
 		perror( "socket" );
+		return -1;
+	}
+
+	/* select()/fd_set cannot represent descriptors at or above FD_SETSIZE. */
+	if (!httpd_select_fd_valid(listen_fd)) {
+		saved_errno = EINVAL;
+		(void)close(listen_fd);
+		errno = saved_errno;
 		return -1;
 	}
 

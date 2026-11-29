@@ -182,6 +182,21 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertEqual(workflow.count('      - "' + path + '"'), 1)
         self.assertFalse(is_non_firmware_input(path))
 
+    def test_httpd_source_tree_triggers_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        source_path = '      - "trunk/user/httpd/src/**"'
+        self.assertEqual(workflow.count(source_path), 1)
+        for path in (
+            "trunk/user/httpd/src/httpd.c",
+            "trunk/user/httpd/src/httpd_select_fd_policy.h",
+            "trunk/user/httpd/src/Makefile",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(is_non_firmware_input(path))
+        self.assertTrue(is_non_firmware_input(
+            "trunk/user/httpd/src/tests/httpd_select_fd_policy.c"
+        ))
+
     def test_miniupnpd_pidfile_sources_trigger_xy_c1_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         paths = (

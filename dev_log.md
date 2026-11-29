@@ -1,3 +1,12 @@
+## 2026-11-29 — Reject HTTPD listener descriptors outside select() bounds
+
+- Parent main SHA: c0f7ee7a06a9f9a05bf0cc38e7dbadae37cf5b97; this is a separate atomic source fix.
+- The HTTPD accept loop uses select()/FD_SET() for both listener and accepted sockets. Accepted sockets were already rejected at FD_SETSIZE, but initialize_listen_socket() returned any nonnegative listener descriptor. If HTTPD inherited enough open descriptors before daemonization, a listener >= FD_SETSIZE reached FD_SET/FD_ISSET and invoked undefined fd_set access.
+- Added a shared descriptor-range policy and reject the listener immediately after socket() and before fcntl/setsockopt/bind/listen. The guard closes the just-created fd while preserving EINVAL. GNU89/Werror ASan/UBSan regression covers -1, 0, FD_SETSIZE-1, FD_SETSIZE and INT_MAX; object dependency and focused source-contract workflow are included.
+- Expanded XY-C1 firmware path coverage to all trunk/user/httpd/src/** sources so future HTTPD source/header/Makefile changes cannot silently miss the product build. Local sanitizer policy test PASS; exact-head HTTPD source-contract and XY-C1 Build/TRX/artifact checks pending. No target or hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Guard ASUS infosvr select descriptors
 
 - Parent main SHA: ba68db0435111093fba1d6dd61a21f22ec23af09; the resulting SHA is this atomic change.

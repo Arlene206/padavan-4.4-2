@@ -1,43 +1,44 @@
 ## Current continuation checkpoint
 
-- Current main parent for the ASUS infosvr descriptor-boundary fix: ba68db0435111093fba1d6dd61a21f22ec23af09. The resulting change is published as one atomic commit on main.
-- Confirmed defect in trunk/user/infosvr/src/infosvr.c: open_socket4() accepted a descriptor >= FD_SETSIZE, and the main loop used it in FD_SET and FD_ISSET. This slice adds immediate and event-loop-boundary guards, closes invalid descriptors while preserving errno, and adds a GNU89 ASan/UBSan boundary regression.
-- Local policy compile/run: PASS (GNU89, -Wall -Wextra -Werror, AddressSanitizer and UndefinedBehaviorSanitizer). Exact-head Actions for the focused infosvr workflow, AI handoff, and XY-C1 Build/TRX/artifact are pending until the new SHA is checked.
+- Current main parent for the HTTPD listener descriptor-boundary fix: c0f7ee7a06a9f9a05bf0cc38e7dbadae37cf5b97. This session adds a focused atomic source/test/CI change on top of it.
+- Confirmed defect: HTTPD already rejects accepted client descriptors >= FD_SETSIZE, but initialize_listen_socket() did not bound listener descriptors before the main select loop used FD_SET/FD_ISSET. A listener inherited at a high descriptor can therefore index outside fd_set.
+- Added a shared select-fd policy, immediate listener validation after socket(), errno-preserving close on rejection, GNU89 ASan/UBSan regression and a focused source-contract workflow. The XY-C1 filter is broadened to trunk/user/httpd/src/**, including Makefile and policy-header changes. Local sanitizer regression PASS; exact-head Actions pending.
 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; all development commits belong on main only.
-- Product-source parent before this slice: ba68db0435111093fba1d6dd61a21f22ec23af09, containing the IGMPproxy pselect/socket-startup guard and LPRng fork-failure rollback.
-- Frozen backup: backup/pre-plugin-overhaul-2026-11-14, last confirmed 72f4f157a084f8184b9597ca5bf334b8080e5807; compare status was diverged (main 5,829 ahead, backup 1 ahead; merge base f6239a74b3feb03a056f937630e3f020e0445ec6). Immutable. Never update or delete it.
+- Product-source parent before this slice: c0f7ee7a06a9f9a05bf0cc38e7dbadae37cf5b97; it contains the infosvr select descriptor guard, the IGMPproxy pselect/socket-startup guard, and the LPRng fork-failure rollback.
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14, last confirmed 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable. Prior comparison was diverged (main 5,829 ahead, backup 1 ahead; merge base f6239a74b3feb03a056f937630e3f020e0445ec6). Never update or delete it.
 - Legacy PR #1 remains closed/unmerged; CA trust-store and AliDDNS HMAC work was already ported and verified. Do not repeat that audit.
 - Startup and branch recovery have already been completed once. Do not restart the bootstrap audit.
 
 ## Active task
 
-### ASUS infosvr select descriptor bounds
+### HTTPD listener select descriptor bounds
 
-- The UDP socket descriptor is eventually registered in a single fd_set; Linux FD_SET and FD_ISSET are undefined for negative descriptors or descriptors >= FD_SETSIZE.
-- open_socket4() now validates immediately after socket creation, before socket options or bind. Its shared error path preserves the primary errno across close.
-- main() verifies the socket invariant again before constructing the fd set. The policy and GNU89 sanitizer test cover -1, 0, the last valid descriptor, FD_SETSIZE and INT_MAX.
-- The focused infosvr workflow compiles/runs the new test and checks source ordering/cleanup. XY-C1 path filtering now includes all trunk/user/infosvr/** firmware sources, with a regression assertion in the build-input detector test.
+- initialize_listen_socket() now rejects a socket descriptor outside [0, FD_SETSIZE) before any fcntl/setsockopt/bind/listen operation, closes it and preserves EINVAL.
+- The common accept loop already rejects high accepted descriptors before adding them to active_rfds; the new guard closes the missing listener-creation path.
+- Added GNU89/Werror ASan/UBSan policy test for -1, 0, FD_SETSIZE-1, FD_SETSIZE and INT_MAX, Makefile dependency, focused workflow and source-order/error-preservation checker.
+- XY-C1 now watches all trunk/user/httpd/src/** paths, so production HTTPD source, policy header and Makefile changes all require the firmware build. The host test directory remains filtered by the detector as host-only.
 
-## Exact-head CI evidence before this commit
+## Exact-head validation evidence before this slice
 
-For parent SHA ba68db0435111093fba1d6dd61a21f22ec23af09:
-- LPRng SIGCHLD/fork-failure regression #46247843929: PASS, including the new GNU89 ASan/UBSan fork rollback test and source contract.
-- AI handoff contract #46247843962: PASS.
-- Process lifecycle regression #46247843944 and NVRAM transaction audit #46247843981: IN_PROGRESS at last inspection.
-- XY-C1 Firmware Validation #46247843924: IN_PROGRESS; atomic musl sys/queue.h staging was still running, so production-input detection, firmware build, TRX verification and artifact upload had not started.
-- IGMPproxy descriptor/startup regression #46247013403: PASS on ancestor source SHA 69096ce4f81619fc522a5e5eb41734717d109494; this is L2 evidence only. No current-head firmware L3 is claimed.
+For parent SHA c0f7ee7a06a9f9a05bf0cc38e7dbadae37cf5b97:
+- infosvr packet/select-fd regression #46248386809: SUCCESS.
+- AI handoff documentation contract #46248386722: SUCCESS.
+- Process inventory/lifecycle #46248386690 and dedicated inventory #46248386967: SUCCESS.
+- MiniUPnP descriptor regression #46248386808: SUCCESS.
+- NVRAM transaction audit #46248386697: IN_PROGRESS at the last poll.
+- XY-C1 Firmware Validation #46248386694: IN_PROGRESS; the cross-build job had started, but this is not yet evidence of Build, TRX verification or artifact upload completion.
 
-The new infosvr source path is now explicitly included in the XY-C1 workflow filter. Verify the new exact SHA's Build, TRX and artifact steps separately; no earlier SHA result can be transferred to it.
+Earlier parent gates: LPRng #46247843929 and AI docs #46247843962 SUCCESS. IGMPproxy source gate #46247013403 SUCCESS on ancestor SHA 69096ce4f81619fc522a5e5eb41734717d109494; no current-head firmware L3 inferred from those older gates.
 
 ## Verification boundary
 
-- L1: inspected the socket owner and the sole select/fd_set registration path.
-- L2: local GNU89 ASan/UBSan policy test PASS; exact-head focused source/workflow Actions pending.
-- L3: exact-head XY-C1 Build, TRX verification and artifact upload pending.
-- L4: NOT VERIFIED; no physical ASUS discovery/broadcast test is claimed.
+- L1: inspected HTTPD listener creation and the only listener FD_SET/FD_ISSET path.
+- L2: local GNU89/Werror ASan/UBSan policy regression PASS; focused exact-head workflow pending.
+- L3: new exact-head XY-C1 Build, TRX verification and artifact upload pending.
+- L4: NOT VERIFIED; no MIPS/uClibc router, live HTTP(S) or physical ACL result is claimed.
 
 ## Mandatory handoff checkpoint
 
@@ -51,6 +52,6 @@ Continue the same authorized development task across GPT conversations without a
 
 ## Exact first action for the next GPT
 
-1. Inspect this commit's exact-head_sha infosvr packet/select-fd sanitizer and source-contract workflow plus the AI handoff contract; fix only first-causal failures.
-2. Inspect the matching XY-C1 run: verify production-input detection, Build XY-C1, TRX output and artifact upload separately. Do not wait for pending jobs; continue independent work.
-3. Continue broad userland reliability/security work outside completed UDPXY, LPRng, p910nd, Networkmap, MiniUPnP and IGMPproxy slices unless new exact-SHA evidence exposes a regression.
+1. Inspect this commit's exact-head HTTPD select-fd sanitizer/source-contract workflow and the AI handoff contract; correct only first-causal failures.
+2. Check the matching XY-C1 run for production-input detection, Build XY-C1, TRX output and artifact upload separately. Also poll parent SHA c0f7ee7a06a9f9a05bf0cc38e7dbadae37cf5b97's NVRAM and XY-C1 runs only if they remain relevant; do not wait on pending jobs.
+3. Continue broad userland reliability/security fixes outside completed UDPXY, LPRng, p910nd, Networkmap, MiniUPnP, IGMPproxy and infosvr slices unless fresh exact-SHA evidence finds a regression.
