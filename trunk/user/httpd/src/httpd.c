@@ -1329,8 +1329,8 @@ handle_request(FILE *conn_fp, const conn_item_t *item)
 		if (!item || item->fd < 0 ||
 		    httpd_request_body_timeout_apply(item->fd, &body_timeout,
 						     setsockopt) != 0) {
-			socket_error = errno > 0 ? errno : EIO;
-			errno = socket_error;
+			if (errno <= 0)
+				errno = EIO;
 			send_error(503, "Service Unavailable", NULL,
 				   "Unable to enforce request body timeout.", conn_fp);
 			return;
