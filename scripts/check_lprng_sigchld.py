@@ -262,7 +262,7 @@ process_request = handler_body("int processReq(int sockfd)")
 assert process_request.count("lpd_reset_close_printer_port();") == 12
 assert process_request.count("if (lpd_send_client_response(") == 16
 assert "lpd_send_all_with_retry(" not in process_request
-assert process_request.count("free(pReadbuf);") == 2
+assert process_request.count("free(pReadbuf);") == 4
 assert process_request.count("reset_printer(10);") == 1
 assert "if(bCancel == TRUE)" in process_request
 assert "(void)close(fdPRN);\n                    fdPRN = -1;" in process_request

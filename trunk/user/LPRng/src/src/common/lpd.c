@@ -921,12 +921,12 @@ int processReq(int sockfd)
                             //Send header
                             if (lpd_send_client_response(sockfd, (const char *)&pktRes, sizeof(pktRes),
                                                     &para_buf, &chPortOpened) < 0)
-                        return 0;;
+                        return 0;
                             //Send body
                             body[0] = ERR_SERVER_LPT_FAIL;
                             if (lpd_send_client_response(sockfd, body, sizeof(body),
                                                     &para_buf, &chPortOpened) < 0)
-                        return 0;;
+                        return 0;
                             free(para_buf);
                             return(0);
                         }
@@ -942,10 +942,10 @@ int processReq(int sockfd)
                             body[0] = ERR_SERVER_LPT_FAIL;
                             if (lpd_send_client_response(sockfd, (const char *)&pktRes, sizeof(pktRes),
                                                     &para_buf, &chPortOpened) < 0)
-                        return 0;;
+                        return 0;
                             if (lpd_send_client_response(sockfd, body, sizeof(body),
                                                     &para_buf, &chPortOpened) < 0)
-                        return 0;;
+                        return 0;
                             free(para_buf);
                             return(0);
                         }
@@ -957,10 +957,10 @@ int processReq(int sockfd)
                             body[0] = ERR_SERVER_OCCUPIED;
                             if (lpd_send_client_response(sockfd, (const char *)&pktRes, sizeof(pktRes),
                                                     &para_buf, &chPortOpened) < 0)
-                        return 0;;
+                        return 0;
                             if (lpd_send_client_response(sockfd, body, sizeof(body),
                                                     &para_buf, &chPortOpened) < 0)
-                        return 0;;
+                        return 0;
                             free(para_buf);
                             return(0);
                         }
@@ -989,11 +989,11 @@ int processReq(int sockfd)
                         //Send header
                         if (lpd_send_client_response(sockfd, (const char *)&pktRes, sizeof(pktRes),
                                                     &para_buf, &chPortOpened) < 0)
-                        return 0;;
+                        return 0;
                         //Send body 
                         if (lpd_send_client_response(sockfd, body, sizeof(body),
                                                     &para_buf, &chPortOpened) < 0)
-                        return 0;;
+                        return 0;
                         free(para_buf);
                         return(0);
                     }
@@ -1001,11 +1001,11 @@ int processReq(int sockfd)
                     //Send header
                     if (lpd_send_client_response(sockfd, (const char *)&pktRes, sizeof(pktRes),
                                                     &para_buf, &chPortOpened) < 0)
-                        return 0;;
+                        return 0;
                     //Send body 
                     if (lpd_send_client_response(sockfd, body, sizeof(body),
                                                     &para_buf, &chPortOpened) < 0)
-                        return 0;;
+                        return 0;
 
                     break;
 
@@ -1048,13 +1048,13 @@ int processReq(int sockfd)
                     //Send header
                     if (lpd_send_client_response(sockfd, (const char *)&pktRes, sizeof(pktRes),
                                                     &para_buf, &chPortOpened) < 0)
-                        return 0;;
+                        return 0;
 
                     //Send body 
                     body[0] = ERR_SUCCESS;
                     if (lpd_send_client_response(sockfd, body, sizeof(body),
                                                     &para_buf, &chPortOpened) < 0)
-                        return 0;;
+                        return 0;
 
                     closesocket(sockfd);
                     free(para_buf);
@@ -1152,8 +1152,10 @@ int processReq(int sockfd)
 
                     /**********    Sending Header     **********/
                     if (lpd_send_client_response(sockfd, (const char *)&pktData, sizeof(pktData),
-                                                    &para_buf, &chPortOpened) < 0)
-                        return 0;;
+                                                    &para_buf, &chPortOpened) < 0) {
+                        free(pReadbuf);
+                        return 0;
+                    }
                 
                     if( len > 0)
                     {
@@ -1162,7 +1164,7 @@ int processReq(int sockfd)
                                                     &para_buf, &chPortOpened) < 0) {
                         free(pReadbuf);
                         return 0;
-                    };
+                    }
                     }
                     free(pReadbuf);                     
                     
@@ -1330,12 +1332,12 @@ int processReq(int sockfd)
             //Send header
             if (lpd_send_client_response(sockfd, (const char *)&pktRes, sizeof(pktRes),
                                                     &para_buf, &chPortOpened) < 0)
-                        return 0;;
+                        return 0;
 
             //Send body 
             if (lpd_send_client_response(sockfd, body, sizeof(body),
                                                     &para_buf, &chPortOpened) < 0)
-                        return 0;;
+                        return 0;
  
             free(para_buf);
         }//if( pHdrData != NULL) 
