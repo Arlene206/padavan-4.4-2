@@ -1,3 +1,11 @@
+## 2026-11-29 — Repair PPTP adapter source-check marker
+
+- Exact SHA `ede04197329f4ba82de9971a3611856290463b39` adds the bounded PPTP call-manager wait and a source-contract check. Review caught that the checker marker encoded a literal backslash followed by `n`, while the C function declaration spans an actual newline.
+- Corrected the Python string escape so the checker finds the real `static pid_t` / `pptp_waitpid_call()` declaration. The GNU89/ASan/UBSan shared PPPD wait-policy regression passed locally; the new checker and exact-head XY-C1 build remain subject to the follow-up SHA Actions.
+- This is a checker-only correction; PPTP production logic and test behavior are unchanged.
+
+---
+
 ## 2026-11-29 — Bound PPTP call-manager child wait
 
 - `plugins/pptp/pptp.c:open_callmgr()` ignored the return from blocking `waitpid(pid, &status, 0)` and immediately inspected `status`. On `EINTR` or any other wait error this read an uninitialized status value and could misclassify a failed call-manager launch; the one-shot wait also had no interruption bound.

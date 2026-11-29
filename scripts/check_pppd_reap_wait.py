@@ -45,7 +45,7 @@ try:
     retry_timeout = body(source, "reap_kids_retry(arg)")
     winbind = body(winbind_source, "unsigned int run_ntlm_auth(")
     pptp_wait = body(pptp_source, "static int open_callmgr(")
-    pptp_adapter = body(pptp_source, "static pid_t\\npptp_waitpid_call(")
+    pptp_adapter = body(pptp_source, "static pid_t\npptp_waitpid_call(")
 
     require("pppd_waitpid_with_retry(pid, &status, 0" in device_script,
             "device scripts must use the bounded exact-child wait wrapper")
