@@ -1,3 +1,15 @@
+## 2026-11-30 01:30 CST (UTC+8) — Fix remaining p910nd EOF source-checker spacing
+
+- Parent main SHA: `5630b2312df55846dfbeaa4f506a6b884902a1b7`.
+- Exact SHA #46289740460: the GNU89/Werror ASan/UBSan C regression executable exited successfully; Python checker failed at line 115. `compact()` collapses whitespace runs but preserves one separator after the opening parenthesis, so the normalized source contains `p910nd_buffer_finish_after_eof( b->eof_read, ...)`.
+- Added that missing separator to the expected normalized expression. This is checker-only; production p910nd and regression behavior remain unchanged.
+- Exact parent AI handoff #46289740495 and MiniUPnP #46289740483 PASS; p910nd #46289740460 FAILED only at line 115. XY-C1 run #46289470413 on source `a1718459` was IN_PROGRESS at last observation.
+- No local checkout is available; exact-head full runner result is pending on THIS COMMIT.
+- Resulting commit: THIS COMMIT.
+- Next: inspect exact-head p910nd Actions; once green, continue LAN DHCPv4 failover/leasefail edge cases and keep XY-C1 verification moving.
+
+---
+
 ## 2026-11-30 — Correct p910nd timeout checker whitespace expectations
 
 - Parent main: `a17184597ae3a099a5cdba0fae325db0af7e7a01`. The p910nd GNU89/Werror ASan/UBSan regression binary passed, including the new EOF/pending-byte matrix. The source checker then failed because its `compact()` helper collapses whitespace to one space but preserves spaces between tokens; the new assertions had incorrectly removed all spaces.

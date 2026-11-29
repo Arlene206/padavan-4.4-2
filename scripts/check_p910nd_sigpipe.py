@@ -112,7 +112,7 @@ write_body = compact(SOURCE[write_start:copy_start])
 assert "p910nd_write_retry_eintr(b->outfd, b->buffer + b->startidx, avail, write)" in write_body
 assert "if (result < 0 && p910nd_io_would_block(errno))" in write_body
 assert "p910nd_write_no_progress(result, avail)" in write_body
-assert "p910nd_buffer_finish_after_eof(b->eof_read, (size_t)b->bytes, b->err)" in write_body
+assert "p910nd_buffer_finish_after_eof( b->eof_read, (size_t)b->bytes, b->err)" in write_body
 assert "int timeout_expired = 0;" in copy
 assert "if (timeoutparam > 0 && !timeout_expired)" in copy
 assert "networkToPrinterBuffer.eof_read = 1;" in copy
