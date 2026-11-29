@@ -406,4 +406,38 @@ assert "lpd_remove_request_allowed(int serving_busy_parent)" in busy_policy
 assert "test_busy_parent_cannot_cancel_the_active_print_worker" in busy_test
 print("LPRng queue-name bounded parsing contract: PASS")
 
+
+# The ASUS LPR status file is local state, but its contents can be malformed or
+# truncated. Never copy its value into printerstatus[32] without a length and
+# terminator check, and close both descriptors on every read path.
+status_source = Path("trunk/user/LPRng/src/src/common/lpd_status.c").read_text()
+status_policy = Path("trunk/user/LPRng/src/src/include/lpd_printer_status_policy.h").read_text()
+status_test = Path("trunk/user/LPRng/src/src/tests/lpd_printer_status_policy.c").read_text()
+status_start = status_source.index("int Job_status( int *sock, char *input )")
+status_open = status_source.index("{", status_start)
+status_depth = 0
+for status_position in range(status_open, len(status_source)):
+    if status_source[status_position] == "{":
+        status_depth += 1
+    elif status_source[status_position] == "}":
+        status_depth -= 1
+        if status_depth == 0:
+            status_handler = status_source[status_open + 1:status_position]
+            break
+else:
+    raise AssertionError("incomplete Job_status handler")
+assert '#include "lpd_printer_status_policy.h"' in status_source
+assert "lpd_printer_status_extract(" in status_handler
+assert "strncpy(printerstatus" not in status_handler
+assert "fdPRNPARorUSB < 0" in status_handler
+assert "fclose(READSTATUSFILE)" in status_handler
+assert "close(fdPRNPARorUSB)" in status_handler
+assert status_handler.index("close(fdPRNPARorUSB)") < status_handler.index('SNPRINTF(buffertosend')
+assert "status_parse_failed || !have_status" in status_handler
+assert status_handler.index("status_parse_failed || !have_status") < status_handler.index('SNPRINTF(buffertosend')
+assert "value_length >= destination_size" in status_policy
+assert "destination[value_length] = '\\0'" in status_policy
+assert "test_overlong_value_is_rejected_without_partial_copy" in status_test
+assert "test_malformed_quotes_and_trailing_data_are_rejected" in status_test
+
 print("LPRng busy-session admission contract: PASS")

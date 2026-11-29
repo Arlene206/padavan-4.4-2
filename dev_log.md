@@ -1,3 +1,11 @@
+## 2026-11-29 — Bound local LPR printer-status parsing and descriptor handling
+
+- The ASUS LPR `Job_status()` path read `/var/state/printstatus.txt` into a 512-byte line buffer and copied the quoted status into global `printerstatus[32]` using a length derived from unvalidated file contents. A long or malformed local status line could overflow the destination, omit its NUL terminator, or leave a stale value for the later `%s`. It also treated descriptor 0 as an open failure while failing to detect the actual `open() == -1` case.
+- Added a bounded line parser that accepts complete quoted status values only when they fit including the terminator, handles LF/CRLF, rejects malformed/trailing data and leaves the destination untouched on errors. `Job_status()` now checks `open() < 0`, closes the printer and status-file descriptors, and fails with ACK_FAIL when the file is malformed, unreadable or has no status record.
+- Added GNU89/Werror ASan/UBSan tests for the 31-byte boundary, overlong values, malformed quotes, line endings, non-status records and invalid arguments. The LPRng source checker and workflow now cover the production integration. Exact-head LPRng and XY-C1 results pending; this local-file robustness fix does not claim a remote exploit or hardware test.
+
+---
+
 ## 2026-11-29 — Trigger XY-C1 firmware builds for the complete LPRng source tree
 
 - The XY-C1 workflow watched only a short allow-list of LPRng files (user_auth, child, linelist, lpc/lpq and a few policy headers). It did not watch the active `lpd.c`, `lpd_dispatch.c`, `lpd_remove.c`, `lpd_lisa.c`, or the current LPD policy/test changes. Consequently source-level LPRng commits could receive host Actions but no matching firmware build.

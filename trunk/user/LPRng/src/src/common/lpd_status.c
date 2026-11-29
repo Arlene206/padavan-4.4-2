@@ -43,6 +43,7 @@
 
 #include "lpd_jobs.h"
 #include "lpd_status.h"
+#include "lpd_printer_status_policy.h"
 
 //extern char printerstatus[32];//JY1106
 
@@ -104,9 +105,15 @@ int Job_status( int *sock, char *input )
 	char error[SMALLBUFFER], buffer[16];
 	int db, dbflag;
 	
-	FILE *READSTATUSFILE;//JY1120
-	char readbuffer[SMALLBUFFER];//JY1120
-	char *str_index;//JY1120
+#if !defined(JYWENG20031104status)
+	FILE *READSTATUSFILE;
+	char readbuffer[SMALLBUFFER];
+	char buffertosend[LARGEBUFFER];
+	int fdPRNPARorUSB = -1;
+	int status_parse;
+	int status_parse_failed = 0;
+	int have_status = 0;
+#endif
 
 #if !defined(JYWENG20031104status)
 	if( input && *input ) ++input;//JY1114
@@ -119,45 +126,56 @@ int Job_status( int *sock, char *input )
 	else
 		printf("QueueName is LPRServer\n");
 
-	int prnstatus=1;
-	char buffertosend[LARGEBUFFER];
-	int fdPRNPARorUSB=0;/*JYWENG20031104*/
-	if((check_par_usb_prn())== 1)
-		fdPRNPARorUSB=open("/dev/usb/lp0",O_RDWR);
+	if ((check_par_usb_prn()) == 1)
+		fdPRNPARorUSB = open("/dev/usb/lp0", O_RDWR);
 	else
-		fdPRNPARorUSB=open("/dev/lp0",O_RDWR);
+		fdPRNPARorUSB = open("/dev/lp0", O_RDWR);
 
-	if(fdPRNPARorUSB == 0)
-	{
-		printf("file descriptor not created\n");
-		send_ack_packet(sock, ACK_FAIL);//JY1120
-		return(0);	
+	/* open() returns -1 on failure; descriptor zero is valid. */
+	if (fdPRNPARorUSB < 0) {
+		printf("printer device open failed\n");
+		send_ack_packet(sock, ACK_FAIL);
+		return(0);
 	}
-//	ioctl(fdPRNPARorUSB, 0x060b, &prnstatus);
-//	if(prnstatus == 0)
-//JY1120
-	if((READSTATUSFILE=fopen("/var/state/printstatus.txt", "r")) == NULL)
-	{
+
+	READSTATUSFILE = fopen("/var/state/printstatus.txt", "r");
+	if (READSTATUSFILE == NULL) {
 		printf("open /var/state/printstatus.txt failed!\n");
-		send_ack_packet(sock, ACK_FAIL);//JY1120
-		return(0);		
+		(void)close(fdPRNPARorUSB);
+		fdPRNPARorUSB = -1;
+		send_ack_packet(sock, ACK_FAIL);
+		return(0);
 	}
-	while( fgets(readbuffer, SMALLBUFFER, READSTATUSFILE) != NULL)
-	{
-		if((str_index = strstr(readbuffer, "PRINTER_STATUS=\"")))
-		{
-			str_index += 16;//moving to status
-			strncpy(printerstatus, str_index, strlen(str_index) - 2 );	
+
+	printerstatus[0] = '\0';
+	while (fgets(readbuffer, sizeof(readbuffer), READSTATUSFILE) != NULL) {
+		status_parse = lpd_printer_status_extract(
+			readbuffer, printerstatus, sizeof(printerstatus));
+		if (status_parse < 0) {
+			status_parse_failed = 1;
+			break;
 		}
+		if (status_parse > 0)
+			have_status = 1;
 	}
-//JY1120	
+	if (ferror(READSTATUSFILE))
+		status_parse_failed = 1;
+	if (fclose(READSTATUSFILE) != 0)
+		status_parse_failed = 1;
+	READSTATUSFILE = NULL;
+	(void)close(fdPRNPARorUSB);
+	fdPRNPARorUSB = -1;
+
+	/* Do not report stale, truncated or malformed local printer state. */
+	if (status_parse_failed || !have_status) {
+		printerstatus[0] = '\0';
+		send_ack_packet(sock, ACK_FAIL);
+		return(0);
+	}
 
 	SNPRINTF(buffertosend, sizeof(buffertosend))"Status: %s\n", printerstatus);
-//	else
-//		SNPRINTF(buffertosend, sizeof(buffertosend))"Status: Off line\n");
-//	if( Write_fd_str( *sock, buffertosend ) < 0 ) cleanup(0);
-	if( write( *sock, buffertosend, strlen(buffertosend) ) < 0 ) cleanup(0);
-	exit(0);//JY1120
+	if (write(*sock, buffertosend, strlen(buffertosend)) < 0) cleanup(0);
+	exit(0);
 	
 #endif
 
