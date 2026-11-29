@@ -1,3 +1,10 @@
+## 2026-11-29 — Correct Networkmap timeout workflow path filters
+
+- Exact Networkmap run `46237892080` compiled and passed all seven sanitizer binaries, including the new socket-timeout test, but the final source checker failed because the timeout header/test paths had been inserted twice in the `push` filter and not at all in `pull_request`.
+- Normalized the workflow so each new path appears exactly once under both push and pull_request; the existing source contract now checks this one-per-event requirement.
+- Exact-head Networkmap, Process inventory, NVRAM audit and XY-C1 Actions must be checked on the new commit; the older `5a97d05` run remains a path-filter-only failure.
+
+---
 ## 2026-11-29 — Fail closed when Networkmap discovery socket timeouts cannot be installed
 
 - `asus_dd_query()`, `http_query()` and `nbns_query()` ignored both `SO_SNDTIMEO` and `SO_RCVTIMEO` setup results. If the kernel rejected the receive timeout, their subsequent blocking receive could wait indefinitely; callers still treated the failed setup as an ordinary probe.
