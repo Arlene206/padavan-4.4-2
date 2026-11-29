@@ -48,8 +48,9 @@ run = body(ELOOP, "void eloop_run(void)")
 assert "sigprocmask(SIG_BLOCK" in run
 assert "pselect(" in run
 assert "eloop_process_pending_signals();" in run
-assert run.index("eloop_process_pending_signals();") < run.index("pselect(")
-assert run.index("pselect(") < run.rindex("eloop_process_pending_signals();")
+pselect_call = run.index("res = pselect(")
+assert run.index("eloop_process_pending_signals();") < pselect_call
+assert pselect_call < run.rindex("eloop_process_pending_signals();")
 assert "sigprocmask(SIG_SETMASK" in run
 assert "FD_SET(eloop.readers[i].sock" in run
 

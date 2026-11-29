@@ -1,3 +1,14 @@
+## 2026-11-29 — Correct 802.1x event-loop source-contract checker
+
+- Parent main SHA: `cc0f0e6148e526a10b978b2819ea054b303a7b23`; this atomic commit fixes the new checker and updates handoff/log state.
+- Exact workflow #46321192664 compiled production `eloop.c` with GNU89/Werror/ASan/UBSan and the runtime signal/FD regression printed PASS. Its final Python contract failed at the ordering check because the substring search matched `pselect()` in a comment, before the actual `res = pselect(...)` call.
+- Narrowed the checker anchor to the actual call expression; no production-source change was needed for this failure.
+- Independent known XY-C1 compile blocker: old exact-SHA #46319862080 failed at `vsf_privsock_fd_policy.h` because `NULL` was undeclared. Next fix is to include `<stddef.h>` in the policy header and re-run exact-source firmware validation.
+- Parent #cc0f exact other checks: MiniUPnP NFQUEUE #46321192603 job PASS, UDP #46321192541 PASS, select bounds #46321192589 PASS. NVRAM #46321192567, Process inventory #46321192545 and AI handoff #46321192543 were still running at last observation.
+- Next: validate this checker correction and fix the vsftpd public-header include blocker.
+
+---
+
 ## 2026-11-29 — Defer 802.1x callbacks out of signal context and bound select descriptors
 
 - Parent main SHA: `781fd47760a0de67e261eaea59cd4fe65a4d62df`; production `eloop.c`, GNU89 sanitizer fixture, dedicated workflow, source contract, handoff and log update are THIS COMMIT.
