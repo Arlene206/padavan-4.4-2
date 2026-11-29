@@ -1,3 +1,12 @@
+## 2026-11-29 — Match the complete AI handoff checkpoint contract
+
+- Parent SHA: `40606b6ad53e64a245df1ab7f53a189a6f189a31`; amended the handoff checkpoint to preserve both canonical phrases required by `scripts/check_ai_handoff_docs.py`: `Mandatory handoff checkpoint` and `The checkpoint is mandatory; a document edit is conditional.`, while keeping the explicit end-of-session checkpoint heading.
+- Exact `f6d10ca` AI workflow #46321773095 still failed for this second exact wording mismatch; the generic heading had been replaced rather than retained and the required conditional-edit sentence was omitted. The prior wording correction was therefore incomplete. This change now satisfies both exact assertions.
+- Exact `40606b6` XY-C1 run #46321915967 is in progress at the MIPS cross-build job; it was launched because the XY-C1 workflow file itself was changed, which the fail-safe detector correctly treats as requiring a full build. It now includes vsftpd production source paths for future fixes. Require Build, TRX and artifact upload all PASS.
+- Next: verify exact-head AI handoff checker, finish the matching-source XY-C1 build and continue any independent pending userland slice.
+
+---
+
 ## 2026-11-29 — Trigger XY-C1 builds for vsftpd production sources
 
 - Parent main SHA: `f6d10ca73e76912cfb2ca9e3a6d5cd14f47e3b54`; extended the XY-C1 push path filter to cover `trunk/user/vsftpd/src/**` and added detector tests that distinguish firmware source/header inputs from host-only test fixtures.

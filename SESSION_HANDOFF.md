@@ -26,6 +26,8 @@ Continue one implementation stream across GPT conversations. Source fix, focused
 3. Check NVRAM audit #46321572279 after it completes; it was still on raw userland ioctl/kernel caller audit at last observation.
 4. Continue the next independent P1 reliability/security defect; do not repeat the completed UDP/NFQUEUE/802.1x/vsftpd-header work.
 
-## Mandatory end-of-session handoff checkpoint
+## Mandatory handoff checkpoint
+
+Mandatory end-of-session handoff checkpoint. The checkpoint is mandatory; a document edit is conditional.
 
 Every session MUST inspect the live repository state before ending: source/test/build baseline, active task, relevant exact-head Actions, validation boundary, unresolved blockers and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit. Handoff content changes only when facts materially change.
