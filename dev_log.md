@@ -1,3 +1,10 @@
+## 2026-11-29 — Fix LPRng SIGCHLD checker variable initialization order
+
+- Exact run `46238426183` compiled and passed the child reaper, PID-file, LPD command-length, socket short-write/EINTR and exact-child-wait regressions, then failed the final source checker with `NameError: send_policy is not defined`.
+- The checker asserted the new `MSG_NOSIGNAL` adapter before reading `lpd_socket_send_policy.h` and its socketpair test source. Moved both reads to the initial input-loading block and removed the late duplicate assignments; no production source changed.
+- Exact-head LPRng SIGCHLD regression rerun required. The failed run's earlier compiled tests remain valid only for its own SHA.
+
+---
 ## 2026-11-29 — Prevent LPD replies from terminating the daemon on SIGPIPE
 
 - The LPD response adapter called `send(..., 0)`, so a client disconnect during an ACK/error reply could deliver SIGPIPE. This is especially important for the busy-client path: `main()` calls `processReq()` directly in the long-lived parent instead of forking a worker.
