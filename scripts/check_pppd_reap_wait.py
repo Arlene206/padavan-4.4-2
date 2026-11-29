@@ -36,7 +36,7 @@ def require(condition: bool, message: str) -> None:
 try:
     require('#include "pppd_wait_retry_policy.h"' in source,
             "pppd main must include the tested wait retry policy")
-    reaper = body(source, "reap_kids()")
+    reaper = body(source, "static int\nreap_kids()")
     adapter = body(source, "pppd_waitpid_kernel_call(pid_t child,")
     retry_timeout = body(source, "reap_kids_retry(arg)")
 
