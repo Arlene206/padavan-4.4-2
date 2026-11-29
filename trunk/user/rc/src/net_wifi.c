@@ -2064,6 +2064,8 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	int auth_start_status;
 	int isolation_status = 0;
 #if BOARD_HAS_5G_RADIO
+	int marker_status;
+
 	if (wireless_restart_preflight(need_reload_conf, gen_ralink_config_5g) < 0) {
 		logmessage(LOGNAME, "Wireless restart aborted: failed to generate 5GHz configuration");
 		return -1;
@@ -2080,6 +2082,16 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 		}
 	}
 #endif
+	marker_status = wireless_restart_publish_marker(
+		need_reload_conf, "reload_svc_wl", nvram_set_int_temp);
+	if (marker_status != 0) {
+		if (errno <= 0)
+			errno = EIO;
+		logmessage(LOGNAME,
+			   "5GHz wireless restart aborted: cannot publish reload marker (status=%d)",
+			   marker_status);
+		return marker_status;
+	}
 	if (stop_8021x_wl() != 0) {
 		logmessage(LOGNAME, "5GHz wireless restart aborted: 802.1X daemon did not stop");
 		return -1;
@@ -2090,9 +2102,6 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 		return -1;
 	}
 #endif
-
-	if (need_reload_conf)
-		nvram_set_int_temp("reload_svc_wl", 1);
 
 	if (start_wifi_ap_wl(radio_on) < 0 ||
 	    start_wifi_wds_wl(radio_on) < 0 ||
@@ -2199,6 +2208,7 @@ int
 restart_wifi_rt(int radio_on, int need_reload_conf)
 {
 	int auth_start_status;
+	int marker_status;
 	int isolation_status;
 
 	if (wireless_restart_preflight(need_reload_conf, gen_ralink_config_2g) < 0) {
@@ -2217,6 +2227,16 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		}
 	}
 #endif
+	marker_status = wireless_restart_publish_marker(
+		need_reload_conf, "reload_svc_rt", nvram_set_int_temp);
+	if (marker_status != 0) {
+		if (errno <= 0)
+			errno = EIO;
+		logmessage(LOGNAME,
+			   "2.4GHz wireless restart aborted: cannot publish reload marker (status=%d)",
+			   marker_status);
+		return marker_status;
+	}
 	if (stop_8021x_rt() != 0) {
 		logmessage(LOGNAME, "2.4GHz wireless restart aborted: 802.1X daemon did not stop");
 		return -1;
@@ -2227,9 +2247,6 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		return -1;
 	}
 #endif
-
-	if (need_reload_conf)
-		nvram_set_int_temp("reload_svc_rt", 1);
 
 	if (start_wifi_ap_rt(radio_on) < 0 ||
 	    start_wifi_wds_rt(radio_on) < 0 ||

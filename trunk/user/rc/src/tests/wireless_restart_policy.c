@@ -5,6 +5,19 @@
 static int generator_calls;
 static int generator_argument;
 static int generator_status;
+static int marker_calls;
+static int marker_status;
+static char marker_name[32];
+static int marker_value;
+
+static int
+fake_write_marker(const char *name, int value)
+{
+    marker_calls++;
+    snprintf(marker_name, sizeof(marker_name), "%s", name ? name : "");
+    marker_value = value;
+    return marker_status;
+}
 
 static int
 fake_generate_config(int disable_autoscan)
@@ -75,6 +88,49 @@ test_nonnegative_generator_status_is_preserved(void)
     return 0;
 }
 
+static int
+test_reload_marker_is_written_only_when_requested(void)
+{
+    marker_calls = 0;
+    marker_status = 0;
+    marker_name[0] = '\0';
+    marker_value = 0;
+
+    if (wireless_restart_publish_marker(0, NULL, NULL) != 0 ||
+        marker_calls != 0)
+        return 1;
+    if (wireless_restart_publish_marker(
+            1, "reload_svc_wl", fake_write_marker) != 0)
+        return 1;
+    return marker_calls != 1 ||
+           strcmp(marker_name, "reload_svc_wl") != 0 ||
+           marker_value != 1;
+}
+
+static int
+test_reload_marker_write_failure_is_propagated(void)
+{
+    marker_calls = 0;
+    marker_status = -EIO;
+    if (wireless_restart_publish_marker(
+            1, "reload_svc_rt", fake_write_marker) != -EIO)
+        return 1;
+    return marker_calls != 1 ||
+           strcmp(marker_name, "reload_svc_rt") != 0 ||
+           marker_value != 1;
+}
+
+static int
+test_reload_marker_rejects_missing_writer_or_name(void)
+{
+    marker_calls = 0;
+    if (wireless_restart_publish_marker(1, "reload_svc_wl", NULL) != -EINVAL ||
+        wireless_restart_publish_marker(1, NULL, fake_write_marker) != -EINVAL ||
+        wireless_restart_publish_marker(1, "", fake_write_marker) != -EINVAL)
+        return 1;
+    return marker_calls != 0;
+}
+
 int
 main(void)
 {
@@ -82,7 +138,10 @@ main(void)
         test_reload_generates_once_before_caller_continues() ||
         test_generation_failure_is_propagated() ||
         test_missing_generator_fails_closed() ||
-        test_nonnegative_generator_status_is_preserved()) {
+        test_nonnegative_generator_status_is_preserved() ||
+        test_reload_marker_is_written_only_when_requested() ||
+        test_reload_marker_write_failure_is_propagated() ||
+        test_reload_marker_rejects_missing_writer_or_name()) {
         fprintf(stderr, "Wireless restart preflight regression: FAIL\n");
         return 1;
     }
