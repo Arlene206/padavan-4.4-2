@@ -1,3 +1,15 @@
+## 2026-11-29 22:35 CST — Bind DHCPv4 unicast renew/release sockets to the lease interface
+
+- Parent main SHA: `61da802fb94bd932fe3e658305dcf6887aa716f2`.
+- Exact-SHA CI for parent `61da802f`: DHCPv6 IA publication/delegated-prefix #46292710177 PASS; DHCPv6 script retry #46292710128 PASS; process lifecycle #46292710069 PASS; AI handoff contract #46292710167 PASS; MiniUPnP #46292709935 PASS; NVRAM boundary #46292709994 PASS; WAN DHCP callback #46292710011 PASS; USB hotplug #46292710055 PASS. XY-C1 #46292710042 was still in the Build XY-C1 step at the last poll; TRX/artifact upload not yet verified.
+- Source review found that DHCPv4 broadcast/rebind packets use an AF_PACKET socket bound to `client_config.ifindex`, and the receive socket is bound to the configured device, but T1 unicast renewals and DHCPRELEASE use a separate PF_INET UDP socket bound only to the lease source IP. On multi-WAN/multi-route configurations the kernel can select a different egress interface for this independent socket.
+- Added an interface-bound UDP send variant for DHCP client unicast traffic. It applies `SO_BINDTODEVICE` before source bind/connect/write, using the same alias-to-base-device normalization as the listener (`eth0:1` -> `eth0`; VLAN names remain unchanged). The existing generic API remains deliberately unbound for DHCP server relay forwarding, where the route to a remote relay must remain kernel-selected.
+- Added GNU89 host regression coverage for alias normalization, invalid/empty names, and output buffer bounds; extended the source contract to check binding precedes bind/connect and verifies relay callers keep the generic API. Updated BusyBox udhcpc and XY-C1 workflow path filters.
+- Resulting commit: THIS COMMIT. Exact-SHA GNU89/Werror ASan/UBSan policy/source check and XY-C1 Build/TRX/artifact still need verification. No local checkout or hardware test is claimed.
+- Next: verify exact-SHA policy/source contract and firmware build. Then inspect DHCP daemon send paths and multi-WAN interface scoping, while the firmware workflow is pending.
+
+---
+
 ## 2026-11-30 02:37 CST (UTC+8) — Fail closed when production DHCPv6 socket cannot bind to WAN interface
 
 - Parent main SHA: `61158f9b0426eeee5532ba5d8133b7e1f11be877`.

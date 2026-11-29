@@ -10,7 +10,9 @@
 #include "dhcpd.h"
 #include <netinet/in.h>
 #include <netinet/if_ether.h>
+#include <net/if.h>
 #include <netpacket/packet.h>
+#include "udhcp_socket_policy.h"
 
 void FAST_FUNC udhcp_init_header(struct dhcp_packet *packet, char type)
 {
@@ -184,16 +186,31 @@ int FAST_FUNC udhcp_send_raw_packet(struct dhcp_packet *dhcp_pkt,
 	return result;
 }
 
-/* Let the kernel do all the work for packet generation */
-int FAST_FUNC udhcp_send_kernel_packet(struct dhcp_packet *dhcp_pkt,
+/*
+ * Send with the kernel IP stack. Client unicast renew/release packets must
+ * stay on the interface which owns the lease; DHCP relay forwarding retains
+ * the unbound wrapper below so routing to a remote relay remains possible.
+ */
+static int udhcp_send_kernel_packet_impl(struct dhcp_packet *dhcp_pkt,
 		uint32_t source_nip, int source_port,
-		uint32_t dest_nip, int dest_port)
+		uint32_t dest_nip, int dest_port,
+		const char *interface)
 {
 	struct sockaddr_in sa;
+	char device[IFNAMSIZ];
 	unsigned padding;
 	int fd;
 	int result = -1;
 	const char *msg;
+	int saved_errno;
+
+	device[0] = '\0';
+	if (interface &&
+	    !udhcp_socket_interface_name(interface, device, sizeof(device))) {
+		errno = EINVAL;
+		bb_perror_msg("interface", "UDP");
+		return -1;
+	}
 
 	fd = socket(PF_INET, SOCK_DGRAM, IPPROTO_UDP);
 	if (fd < 0) {
@@ -201,6 +218,14 @@ int FAST_FUNC udhcp_send_kernel_packet(struct dhcp_packet *dhcp_pkt,
 		goto ret_msg;
 	}
 	setsockopt_reuseaddr(fd);
+
+	if (interface && setsockopt_bindtodevice(fd, device) != 0) {
+		/* The libbb helper already emitted the SO_BINDTODEVICE diagnostic. */
+		saved_errno = errno ? errno : EIO;
+		close(fd);
+		errno = saved_errno;
+		return -1;
+	}
 
 	memset(&sa, 0, sizeof(sa));
 	sa.sin_family = AF_INET;
@@ -233,4 +258,24 @@ int FAST_FUNC udhcp_send_kernel_packet(struct dhcp_packet *dhcp_pkt,
 		bb_perror_msg(msg, "UDP");
 	}
 	return result;
+}
+
+/* Keep the server-relay API unbound: the kernel must route to the relay. */
+int FAST_FUNC udhcp_send_kernel_packet(struct dhcp_packet *dhcp_pkt,
+		uint32_t source_nip, int source_port,
+		uint32_t dest_nip, int dest_port)
+{
+	return udhcp_send_kernel_packet_impl(dhcp_pkt, source_nip, source_port,
+					     dest_nip, dest_port, NULL);
+}
+
+/* Client unicast renewal/release must use the interface holding the lease. */
+int FAST_FUNC udhcp_send_kernel_packet_on_interface(
+		struct dhcp_packet *dhcp_pkt,
+		uint32_t source_nip, int source_port,
+		uint32_t dest_nip, int dest_port,
+		const char *interface)
+{
+	return udhcp_send_kernel_packet_impl(dhcp_pkt, source_nip, source_port,
+					     dest_nip, dest_port, interface);
 }

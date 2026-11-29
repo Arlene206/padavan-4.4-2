@@ -789,9 +789,10 @@ static int raw_bcast_from_client_config_ifindex(struct dhcp_packet *packet, uint
 static int bcast_or_ucast(struct dhcp_packet *packet, uint32_t ciaddr, uint32_t server)
 {
 	if (server)
-		return udhcp_send_kernel_packet(packet,
+		return udhcp_send_kernel_packet_on_interface(packet,
 			ciaddr, CLIENT_PORT,
-			server, SERVER_PORT);
+			server, SERVER_PORT,
+			client_config.interface);
 	return raw_bcast_from_client_config_ifindex(packet, ciaddr);
 }
 

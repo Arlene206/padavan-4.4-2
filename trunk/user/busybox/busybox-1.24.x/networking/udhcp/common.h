@@ -315,6 +315,10 @@ int udhcp_send_raw_packet(struct dhcp_packet *dhcp_pkt,
 int udhcp_send_kernel_packet(struct dhcp_packet *dhcp_pkt,
 		uint32_t source_nip, int source_port,
 		uint32_t dest_nip, int dest_port) FAST_FUNC;
+int udhcp_send_kernel_packet_on_interface(struct dhcp_packet *dhcp_pkt,
+		uint32_t source_nip, int source_port,
+		uint32_t dest_nip, int dest_port,
+		const char *interface) FAST_FUNC;
 
 void udhcp_sp_setup(void) FAST_FUNC;
 int udhcp_sp_fd_set(fd_set *rfds, int extra_fd) FAST_FUNC;

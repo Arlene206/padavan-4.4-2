@@ -3,6 +3,7 @@
 #include "udhcpc_script_policy.h"
 #include "udhcp_arp_conflict_policy.h"
 #include "option_parser_policy.h"
+#include "udhcp_socket_policy.h"
 
 #define CHECK(condition) do { \
 	if (!(condition)) { \
@@ -11,6 +12,33 @@
 	} \
 } while (0)
 
+
+static int
+test_socket_interface_binding_normalizes_aliases_and_rejects_invalid_names(void)
+{
+	char device[16];
+
+	CHECK(udhcp_socket_interface_name("eth0", device, sizeof(device)));
+	CHECK(strcmp(device, "eth0") == 0);
+	CHECK(udhcp_socket_interface_name("br0.100", device, sizeof(device)));
+	CHECK(strcmp(device, "br0.100") == 0);
+	CHECK(udhcp_socket_interface_name("eth0:1", device, sizeof(device)));
+	CHECK(strcmp(device, "eth0") == 0);
+	CHECK(udhcp_socket_interface_name("eth0:12", device, sizeof(device)));
+	CHECK(strcmp(device, "eth0") == 0);
+
+	CHECK(!udhcp_socket_interface_name(NULL, device, sizeof(device)));
+	CHECK(device[0] == '\0');
+	CHECK(!udhcp_socket_interface_name("", device, sizeof(device)));
+	CHECK(device[0] == '\0');
+	CHECK(!udhcp_socket_interface_name(":1", device, sizeof(device)));
+	CHECK(device[0] == '\0');
+	CHECK(!udhcp_socket_interface_name("eth0", device, 4U));
+	CHECK(device[0] == '\0');
+	CHECK(!udhcp_socket_interface_name("eth0", NULL, sizeof(device)));
+	CHECK(!udhcp_socket_interface_name("eth0", device, 0U));
+	return 0;
+}
 
 static int test_subnet_mask_requires_contiguous_network_bits(void)
 {
@@ -1143,7 +1171,8 @@ test_dhcpv6_lifetimes_discard_revoked_and_invalid_addresses(void)
 
 int main(void)
 {
-	if (test_listener_socket_recovery_preserves_lease_deadline() != 0 ||
+	if (test_socket_interface_binding_normalizes_aliases_and_rejects_invalid_names() != 0 ||
+	    test_listener_socket_recovery_preserves_lease_deadline() != 0 ||
 	    test_raw_packet_lengths_reject_underflow_and_truncation() != 0 ||
 	    test_select_wait_clamps_elapsed_timeout_before_unsigned_subtraction() != 0 ||
 	    test_dhcp_option_tlv_bounds() != 0 ||

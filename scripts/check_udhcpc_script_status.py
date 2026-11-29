@@ -54,6 +54,9 @@ def function_body(source, signature):
 
 udhcp_dir = "trunk/user/busybox/busybox-1.24.x/networking/udhcp/"
 dhcpc = read(udhcp_dir + "dhcpc.c")
+packet_source = read(udhcp_dir + "packet.c")
+socket_policy = read(udhcp_dir + "udhcp_socket_policy.h")
+dhcpd = read(udhcp_dir + "dhcpd.c")
 common = read(udhcp_dir + "common.c")
 common_header = read(udhcp_dir + "common.h")
 option_parser = read(udhcp_dir + "option_parser_policy.h")
@@ -66,6 +69,38 @@ libbb = read("trunk/user/busybox/busybox-1.24.x/include/libbb.h")
 workflow = read(".github/workflows/udhcpc-script-status-stability.yml")
 
 assert '#include "udhcpc_script_policy.h"' in dhcpc
+
+# Client unicast renewal/release sockets must be interface-bound. Keep
+# the generic DHCP-server relay sender unbound so the kernel can route to
+# a relay on another interface.
+socket_name_policy = function_body(
+    socket_policy, "udhcp_socket_interface_name(")
+assert "strrchr(interface, ':')" in socket_name_policy
+assert "memcpy(device, interface, length);" in socket_name_policy
+assert "device[length] = '\\0';" in socket_name_policy
+assert "length == 0U || length >= device_size" in socket_name_policy
+assert '#include "udhcp_socket_policy.h"' in packet_source
+send_impl = function_body(
+    packet_source, "static int udhcp_send_kernel_packet_impl(")
+assert send_impl.index("udhcp_socket_interface_name(interface, device, sizeof(device))") < send_impl.index("socket(PF_INET")
+assert send_impl.index("setsockopt_bindtodevice(fd, device)") < send_impl.index("bind(fd,")
+assert send_impl.index("setsockopt_bindtodevice(fd, device)") < send_impl.index("connect(fd,")
+assert "saved_errno = errno ? errno : EIO;" in send_impl
+assert "errno = saved_errno;" in send_impl
+generic_send = function_body(packet_source, "int FAST_FUNC udhcp_send_kernel_packet(")
+assert "udhcp_send_kernel_packet_impl(" in generic_send
+assert "dest_port, NULL);" in generic_send
+bound_send = function_body(
+    packet_source, "int FAST_FUNC udhcp_send_kernel_packet_on_interface(")
+assert "dest_port, interface);" in bound_send
+client_sender = function_body(dhcpc, "static int bcast_or_ucast(")
+assert "udhcp_send_kernel_packet_on_interface(packet" in client_sender
+assert "client_config.interface" in client_sender
+relay_sender = function_body(dhcpd, "static void send_packet_to_relay(")
+assert "udhcp_send_kernel_packet(dhcp_pkt" in relay_sender
+assert "udhcp_send_kernel_packet_on_interface" in common_header
+assert "test_socket_interface_binding_normalizes_aliases_and_rejects_invalid_names" in test
+assert "test_socket_interface_binding_normalizes_aliases_and_rejects_invalid_names() != 0" in test
 
 # A raw DHCP datagram must have non-underflowing, mutually consistent IPv4,
 # UDP and fixed BOOTP/cookie lengths before header subtraction or packet copy.
@@ -1021,6 +1056,8 @@ paths = (
     ".github/workflows/udhcpc-script-status-stability.yml",
     "scripts/check_udhcpc_script_status.py",
     udhcp_dir + "dhcpc.c",
+    udhcp_dir + "packet.c",
+    udhcp_dir + "udhcp_socket_policy.h",
     udhcp_dir + "arpping.c",
     udhcp_dir + "udhcp_arp_conflict_policy.h",
     udhcp_dir + "udhcpc_script_policy.h",
