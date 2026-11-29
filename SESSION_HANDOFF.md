@@ -1,9 +1,9 @@
-# Current continuation checkpoint — 2026-11-30
+# Current continuation checkpoint — 2026-11-29
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch: `main`.
-- Parent main SHA for this NFQUEUE IPv4/UDP framing hardening: `ae823124344f565377c7edab8fd9a72211a5ad01`; source/test/workflow/handoff/log update is THIS COMMIT.
+- Parent main SHA for this 802.1x event-loop hardening: `781fd47760a0de67e261eaea59cd4fe65a4d62df`; production source, regression workflow, source contract, handoff and log update are THIS COMMIT.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve; do not modify.
 - One-time startup/protocol recovery is complete. Continue directly from live main.
 
@@ -13,28 +13,35 @@ Continue one implementation stream across GPT conversations. Prefer source fixes
 
 ## Active task
 
-### Bound optional MiniUPnP NFQUEUE packet parsing before SSDP dispatch
+### Defer 802.1x application signal callbacks and bound select descriptors
 
-- The experimental `ENABLE_NFQUEUE` callback read IPv4 byte 9 and fixed-offset UDP header fields before checking the returned payload size. It assumed an IPv4 header without options, ignored IP total length and UDP length, and passed `size - 28` to SSDP parsing without ensuring the packet contained those bytes. Short or malformed queue payloads could therefore cause out-of-bounds reads or invalid lengths.
-- Added a byte-oriented IPv4/UDP parser which validates version, IHL, captured and IP total lengths, exact UDP/IP payload-length agreement, protocol, target multicast address/port and fragmentation state before exporting any offsets. IPv4 options are supported; fragmented datagrams, reserved flag bits, malformed and truncated packets are ignored. The callback copies source address/port only after successful validation and issues the NF_ACCEPT verdict for packets with a valid queue packet header.
-- The NFQUEUE netlink receive path now uses `recvmsg()`, rejects `MSG_TRUNC`/`MSG_CTRUNC` before `nfq_handle_packet()`, and checks the library result instead of forwarding unchecked negative/truncated lengths.
-- Added a standalone GNU89/Werror ASan/UBSan fixture for short-header sweeps, valid IPv4 options, boundaries, malformed totals/UDP lengths, wrong protocols/destinations/ports, fragmentation and invalid helper arguments. Local fixture passed; exact-head Actions remain pending.
-- Exact-head parent `ae823124344f565377c7edab8fd9a72211a5ad01`: networkmap ARP lifecycle regression #46319861914 PASS; AI handoff #46319861888 PASS; Process inventory #46319861857 PASS; NVRAM transaction audit #46319861851 PASS (including raw ioctl/kernel-caller audit). XY-C1 #46319862080 had reached the Build XY-C1 step; TRX and artifact upload had not started at last inspection.
-- MiniUPnP UDP framing regression #46319682115 PASS on older exact SHA ff64. Its NVRAM run #46319682149 was cancelled after a later push, but the successor NVRAM audit on `ae823124344f565377c7edab8fd9a72211a5ad01` completed PASS. Do not conflate the old canceled run with a test failure.
-- This is optional `ENABLE_NFQUEUE` integration. The policy parser/production source contract host tests do not claim a full NFQUEUE-enabled MIPS/uClibc firmware build or hardware router interoperability. Preserve that validation boundary.
+- `eloop_handle_signal()` directly invoked user callbacks from a POSIX signal handler. The actual `SIGUSR1`/`SIGHUP` callback `Handle_usr1()` performs configuration parsing, heap allocation/free, socket initialization, station cleanup and RADIUS initialization. Those operations are not async-signal-safe and could re-enter libc allocator/state while interrupted.
+- The event loop now uses `sigaction()` with a minimal handler that only sets a `volatile sig_atomic_t` pending flag. Application callbacks are snapshotted and dispatched from normal event-loop context. `pselect()` atomically restores the caller's signal mask during the wait, closing the signal-arrives-between-flag-check-and-select lost-wakeup race; signals remain blocked while application callbacks run.
+- `eloop_register_read_sock()` now rejects negative descriptors, descriptors at or above `FD_SETSIZE`, and NULL handlers before storing them, preventing invalid `FD_SET` memory access and undefined select behavior.
+- Added a GNU89/Werror ASan/UBSan test linked against production `eloop.c`: descriptor boundary/invalid handler cases, uncatchable/invalid signal registration, proof that a raised signal doesn't call application code until `eloop_run()`, and a forked sender signal while `pselect()` is sleeping to exercise wakeup and deferred callback processing.
+- The 802.1x production caller still binds SIGUSR1/SIGHUP to `Handle_usr1()`; the new dispatch layer moves that callback out of signal context without changing its application semantics.
+
+## Exact-head parent verification — `781fd47760a0de67e261eaea59cd4fe65a4d62df`
+
+- 802.1x event-loop regression/source contract introduced in THIS COMMIT: pending.
+- MiniUPnP NFQUEUE parser regression #46320510093 PASS; MiniUPnP UDP receive regression #46320510006 PASS; MiniUPnP select bounds #46320510120 PASS.
+- MiniUPnP event-subscription #46320510046 PASS; atomic config publication #46320510024 PASS; AI handoff contract #46320509978 PASS; Process inventory #46320510285 PASS.
+- NVRAM transaction audit #46320510023 PASS, including raw userland ioctl/kernel-caller audit.
+- XY-C1 firmware run #46320510005 was still at `Build XY-C1` when last inspected; Verify TRX/artifact-upload had not yet completed. This is parent-source validation only; no matching-source L3 claim for this commit.
+- Inventory artifact #15333349907 is lexical tracked-source inventory (10,220 entries), not AST/call-graph or compiler proof.
 
 ## Verification boundary
 
-- Standalone policy regression: GNU89, `-Wall -Wextra -Werror`, ASan/UBSan — PASS locally.
-- Exact-head NFQUEUE parser/source-contract Actions after THIS COMMIT: pending.
-- XY-C1 run #46319862080 is only a parent-source build; it was still in Build XY-C1 when inspected. After this source update, require a new matching-source firmware Build/TRX/artifact run before making any L3 claim.
-- Latest parent NVRAM audit #46319861851 PASS. Physical NFQUEUE/SSDP interoperability and router hardware L4 remain NOT VERIFIED. No full optional `ENABLE_NFQUEUE` target compile is claimed.
+- New production event-loop regression: exact-head workflow pending.
+- No full MIPS/uClibc XY-C1 result for this commit yet; inspect matching-source Build, Verify TRX and artifact steps separately.
+- Signal deferral is host-tested only until CI finishes. Physical router 802.1x/RADIUS interoperability remains NOT VERIFIED.
+- MiniUPnP optional `ENABLE_NFQUEUE` full target compile and router runtime remain NOT VERIFIED despite its parser/source-contract workflow PASS.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head `MiniUPnP NFQUEUE SSDP packet framing regression`; repair any compile, sanitizer or production source-contract failure.
-2. Inspect the matching-source XY-C1 Build, Verify TRX and artifact-upload steps. The #46319862080 result on the parent SHA cannot verify this commit.
-3. Continue the next independent P1 userland safety item; preserve the frozen backup and use one-tree/one-commit expected-SHA fast-forward.
+1. Inspect exact-head `802.1x event-loop signal and descriptor safety`; fix any GNU89/Werror, sanitizer, fork/pselect or source-contract failure.
+2. Inspect this commit's matching-source XY-C1 Build, Verify TRX and artifact-upload status; do not reuse parent #46320510005.
+3. Continue another P1 userland stability/security repair while pending Actions run; preserve the frozen backup and use expected-SHA fast-forward commits.
 
 ## Mandatory handoff checkpoint
 

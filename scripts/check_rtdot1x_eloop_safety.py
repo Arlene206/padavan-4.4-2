@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+from pathlib import Path
+
+ROOT = Path("trunk/user/802.1x/src")
+ELOOP = (ROOT / "eloop.c").read_text()
+HEADER = (ROOT / "eloop.h").read_text()
+RTO = (ROOT / "rtdot1x.c").read_text()
+TEST = (ROOT / "tests/eloop_signal_safety.c").read_text()
+WORKFLOW = Path(".github/workflows/rtdot1x-eloop-safety.yml").read_text()
+
+
+def body(source, marker):
+    start = source.find(marker)
+    assert start >= 0, f"missing source marker: {marker}"
+    brace = source.find("{", start + len(marker))
+    assert brace >= 0, f"missing body: {marker}"
+    depth = 0
+    for pos in range(brace, len(source)):
+        if source[pos] == "{":
+            depth += 1
+        elif source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[brace + 1:pos]
+    raise AssertionError(f"unterminated body: {marker}")
+
+
+handler = body(ELOOP, "static void eloop_handle_signal(int sig)")
+assert "eloop_pending_signals[sig] = 1" in handler
+assert "handler(" not in handler
+assert "eloop.signals" not in handler
+
+register_signal = body(ELOOP, "int eloop_register_signal(")
+assert "sig <= 0 || sig >= NSIG" in register_signal
+assert "handler == NULL" in register_signal
+assert "sigaction(sig, &action, NULL)" in register_signal
+assert "signal(sig," not in register_signal
+
+pending = body(ELOOP, "static void eloop_process_pending_signals(void)")
+assert "eloop_pending_signals[sig] = 0" in pending
+assert "callbacks[i].handler(" in pending
+
+register_read = body(ELOOP, "int eloop_register_read_sock(")
+assert "sock < 0 || sock >= FD_SETSIZE || handler == NULL" in register_read
+assert register_read.index("sock >= FD_SETSIZE") < register_read.index("realloc(")
+
+run = body(ELOOP, "void eloop_run(void)")
+assert "sigprocmask(SIG_BLOCK" in run
+assert "pselect(" in run
+assert "eloop_process_pending_signals();" in run
+assert run.index("eloop_process_pending_signals();") < run.index("pselect(")
+assert run.index("pselect(") < run.rindex("eloop_process_pending_signals();")
+assert "sigprocmask(SIG_SETMASK" in run
+assert "FD_SET(eloop.readers[i].sock" in run
+
+assert "eloop_register_signal(SIGUSR1, Handle_usr1, NULL)" in RTO
+assert "eloop_register_signal(SIGHUP, Handle_usr1, NULL)" in RTO
+reload_handler = body(RTO, "static void Handle_usr1(")
+for token in ("Config_read(", "Radius_client_flush(", "Config_free(", "Apd_free_stas(", "Radius_client_init("):
+    assert token in reload_handler
+
+for marker in (
+    "test_descriptor_registration_is_bounded",
+    "test_registered_signal_must_be_catchable",
+    "test_pending_signal_dispatches_only_inside_event_loop",
+    "test_signal_interrupts_pselect_without_losing_wakeup",
+):
+    assert marker in TEST
+
+before_jobs = WORKFLOW.split("jobs:", 1)[0]
+push_section, pr_section = before_jobs.split("  pull_request:", 1)
+
+
+def paths(section):
+    return tuple(
+        line.strip()[3:-1]
+        for line in section.splitlines()
+        if line.strip().startswith('- "')
+    )
+
+
+assert paths(push_section) == paths(pr_section)
+for watched in (
+    ".github/workflows/rtdot1x-eloop-safety.yml",
+    "trunk/user/802.1x/src/eloop.c",
+    "trunk/user/802.1x/src/rtdot1x.c",
+    "trunk/user/802.1x/src/tests/eloop_signal_safety.c",
+    "scripts/check_rtdot1x_eloop_safety.py",
+    "dev_log.md",
+):
+    assert paths(push_section).count(watched) == 1
+
+print("PASS: 802.1x deferred signal dispatch and select descriptor contract")

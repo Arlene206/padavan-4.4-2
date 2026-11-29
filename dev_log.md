@@ -1,4 +1,16 @@
-## 2026-11-30 — Bound optional MiniUPnP NFQUEUE packet parsing
+## 2026-11-29 — Defer 802.1x callbacks out of signal context and bound select descriptors
+
+- Parent main SHA: `781fd47760a0de67e261eaea59cd4fe65a4d62df`; production `eloop.c`, GNU89 sanitizer fixture, dedicated workflow, source contract, handoff and log update are THIS COMMIT.
+- The 802.1x `eloop_handle_signal()` previously called arbitrary user callbacks inside the POSIX signal handler. `SIGUSR1`/`SIGHUP` invoke `Handle_usr1()`, which parses configuration, allocates/frees memory, closes/reopens RADIUS sockets and frees station state. These are async-signal-unsafe operations.
+- Replaced direct callback dispatch with a `sigaction()` handler that only sets a `volatile sig_atomic_t` flag. Pending callbacks are snapshotted and invoked from event-loop context. `pselect()` atomically swaps to the caller's signal mask while waiting, avoiding a lost wakeup between checking the flags and entering the wait.
+- Bounded read-socket registration to `0 <= fd < FD_SETSIZE` and requires a non-NULL callback before allocation/registration, preventing invalid `FD_SET` use.
+- Added GNU89/Werror ASan/UBSan coverage for descriptor bounds, invalid signals, deferred callback dispatch, and a child process delivering SIGUSR2 while the parent blocks in `pselect()`. Exact-head workflow pending.
+- Parent `781fd47` exact Actions PASS: NFQUEUE #46320510093, MiniUPnP UDP #46320510006, MiniUPnP select #46320510120, event subscriber #46320510046, atomic config #46320510024, AI handoff #46320509978, process inventory #46320510285 and NVRAM #46320510023. XY-C1 #46320510005 remained at Build XY-C1 at last check; no TRX/artifact claim.
+- Next: validate exact-head 802.1x event-loop regression and matching-source XY-C1 Build/TRX/artifact, then continue another cross-userland safety fix.
+
+---
+
+## 2026-11-29 — Bound optional MiniUPnP NFQUEUE packet parsing
 
 - Parent main SHA: `ae823124344f565377c7edab8fd9a72211a5ad01`; NFQUEUE callback/netlink receive, IPv4/UDP policy, GNU89 regression, dedicated workflow, source contract, handoff and log update are THIS COMMIT.
 - The experimental NFQUEUE callback read IPv4 protocol and UDP destination-port fields at fixed offsets before validating the captured packet size. It ignored IPv4 IHL/options, IP total length, fragment state and UDP length; short/malformed packets could cause out-of-bounds reads or invalid SSDP payload lengths.
@@ -10,7 +22,7 @@
 
 ---
 
-## 2026-11-30 — Reject truncated MiniUPnP UDP requests
+## 2026-11-29 — Reject truncated MiniUPnP UDP requests
 
 - Parent main SHA: `faddc31b4614145db9cc12a55b3e8621078d2d4d`; NAT-PMP/PCP/SSDP source, regression, dedicated workflow, source contract, handoff and log update are THIS COMMIT.
 - `ReceiveNATPMPOrPCPPacket()` previously logged `MSG_TRUNC`/`MSG_CTRUNC` but continued into ancillary parsing and returned a clipped positive payload; its fallback `recvfrom()` branch and SSDP's fixed 1,500-byte `recvfrom()` path could not reliably detect oversized datagrams. Truncated request prefixes therefore reached protocol parsers.

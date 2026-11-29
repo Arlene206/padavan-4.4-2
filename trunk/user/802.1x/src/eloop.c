@@ -7,8 +7,14 @@
 #include <unistd.h>
 #include <errno.h>
 #include <signal.h>
+#include <sys/select.h>
+#include <time.h>
 
 #include "eloop.h"
+
+#ifndef NSIG
+#define NSIG 128
+#endif
 
 
 struct eloop_sock {
@@ -48,11 +54,14 @@ struct eloop_data {
 };
 
 static struct eloop_data eloop;
+static volatile sig_atomic_t eloop_pending_signals[NSIG];
 
 
 void eloop_init(void *user_data)
 {
 	memset(&eloop, 0, sizeof(eloop));
+	memset((void *)eloop_pending_signals, 0,
+	       sizeof(eloop_pending_signals));
 	eloop.user_data = user_data;
 }
 
@@ -62,7 +71,14 @@ int eloop_register_read_sock(int sock, void (*handler)(int sock, void *eloop_ctx
 {
 	struct eloop_sock *tmp;
 
-	tmp = (struct eloop_sock *)	realloc(eloop.readers, (eloop.reader_count + 1) * sizeof(struct eloop_sock));
+	if (sock < 0 || sock >= FD_SETSIZE || handler == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	tmp = (struct eloop_sock *)realloc(
+		eloop.readers,
+		(eloop.reader_count + 1) * sizeof(struct eloop_sock));
 	if (tmp == NULL)
 		return -1;
 
@@ -164,33 +180,75 @@ int eloop_cancel_timeout(void (*handler)(void *eloop_ctx, void *sock_ctx),
 
 static void eloop_handle_signal(int sig)
 {
-	int i;
-	for (i = 0; i < eloop.signal_count; i++)
-    {
-		if (eloop.signals[i].sig == sig)
-        {
-			eloop.signals[i].handler(eloop.signals[i].sig, eloop.user_data, eloop.signals[i].user_data);
-			break;
-		}
-	}
+	/* Signal context: only store an atomic flag. Do not call application code. */
+	if (sig > 0 && sig < NSIG)
+		eloop_pending_signals[sig] = 1;
 }
 
 int eloop_register_signal(int sig, void (*handler)(int sig, void *eloop_ctx, void *signal_ctx), void *user_data)
 {
 	struct eloop_signal *tmp;
+	struct sigaction action;
 
-	tmp = (struct eloop_signal *) realloc(eloop.signals, (eloop.signal_count + 1) *	sizeof(struct eloop_signal));
+	if (sig <= 0 || sig >= NSIG || handler == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	tmp = (struct eloop_signal *)realloc(
+		eloop.signals,
+		(eloop.signal_count + 1) * sizeof(struct eloop_signal));
 	if (tmp == NULL)
 		return -1;
 
+	eloop.signals = tmp;
 	tmp[eloop.signal_count].sig = sig;
 	tmp[eloop.signal_count].user_data = user_data;
 	tmp[eloop.signal_count].handler = handler;
-	eloop.signal_count++;
-	eloop.signals = tmp;
-	signal(sig, eloop_handle_signal);
 
+	memset(&action, 0, sizeof(action));
+	if (sigemptyset(&action.sa_mask) < 0)
+		return -1;
+	action.sa_handler = eloop_handle_signal;
+	action.sa_flags = 0;
+	if (sigaction(sig, &action, NULL) < 0)
+		return -1;
+
+	eloop.signal_count++;
 	return 0;
+}
+
+/*
+ * Called only while every registered signal is blocked by eloop_run().
+ * Snapshot each signal once (the first registered callback wins, matching
+ * the original dispatch order), clear its atomic flag, then run callbacks
+ * in ordinary event-loop context.
+ */
+static void eloop_process_pending_signals(void)
+{
+	struct eloop_signal callbacks[NSIG];
+	int dispatched[NSIG];
+	int callback_count = 0;
+	int i;
+
+	memset(dispatched, 0, sizeof(dispatched));
+	for (i = 0; i < eloop.signal_count; i++) {
+		int sig = eloop.signals[i].sig;
+
+		if (sig <= 0 || sig >= NSIG || dispatched[sig])
+			continue;
+		if (!eloop_pending_signals[sig])
+			continue;
+
+		dispatched[sig] = 1;
+		eloop_pending_signals[sig] = 0;
+		callbacks[callback_count++] = eloop.signals[i];
+	}
+
+	for (i = 0; i < callback_count; i++) {
+		callbacks[i].handler(callbacks[i].sig, eloop.user_data,
+		                      callbacks[i].user_data);
+	}
 }
 
 void eloop_run(void)
@@ -198,56 +256,92 @@ void eloop_run(void)
 	fd_set rfds;
 	int i, res;
 	struct timeval tv, now;
+	struct timespec timeout_spec;
+	sigset_t registered_signals;
+	sigset_t original_mask;
 
+	if (sigemptyset(&registered_signals) < 0) {
+		perror("sigemptyset");
+		return;
+	}
+	for (i = 0; i < eloop.signal_count; i++) {
+		if (sigaddset(&registered_signals, eloop.signals[i].sig) < 0) {
+			perror("sigaddset");
+			return;
+		}
+	}
+	if (sigprocmask(SIG_BLOCK, &registered_signals, &original_mask) < 0) {
+		perror("sigprocmask");
+		return;
+	}
+
+	/*
+	 * Keep registered signals blocked while dispatching callbacks. pselect()
+	 * atomically installs original_mask while sleeping, so a signal cannot
+	 * slip between checking the pending flags and entering the wait.
+	 */
 	while (!eloop.terminate && (eloop.timeout || eloop.reader_count > 0))
-    {
+	{
+		eloop_process_pending_signals();
+		if (eloop.terminate)
+			break;
+
 		if (eloop.timeout)
-        {
-            gettimeofday(&now, NULL);
+		{
+			gettimeofday(&now, NULL);
 			if (timercmp(&now, &eloop.timeout->time, >=))
 				tv.tv_sec = tv.tv_usec = 0;
 			else
 				timersub(&eloop.timeout->time, &now, &tv);
+			timeout_spec.tv_sec = tv.tv_sec;
+			timeout_spec.tv_nsec = tv.tv_usec * 1000L;
 		}
 
 		FD_ZERO(&rfds);
 		for (i = 0; i < eloop.reader_count; i++)
 			FD_SET(eloop.readers[i].sock, &rfds);
-		res = select(eloop.max_sock + 1, &rfds, NULL, NULL,
-			     eloop.timeout ? &tv : NULL);
-		if (res < 0 && errno != EINTR)
-        {
-			perror("select");
-			return ;
+		res = pselect(eloop.max_sock + 1, &rfds, NULL, NULL,
+		              eloop.timeout ? &timeout_spec : NULL, &original_mask);
+		if (res < 0 && errno != EINTR) {
+			perror("pselect");
+			break;
 		}
+
+		eloop_process_pending_signals();
+		if (eloop.terminate)
+			break;
 
 		/* check if some registered timeouts have occurred */
 		if (eloop.timeout)
-        {
+		{
 			struct eloop_timeout *tmp;
 
 			gettimeofday(&now, NULL);
 			if (timercmp(&now, &eloop.timeout->time, >=))
-            {
+			{
 				tmp = eloop.timeout;
 				eloop.timeout = eloop.timeout->next;
 				tmp->handler(tmp->eloop_data, tmp->user_data);
 				free(tmp);
 			}
+		}
 
-		}  
-        
 		if (res <= 0)
 			continue;
 
 		for (i = 0; i < eloop.reader_count; i++)
-        {
+		{
 			if (FD_ISSET(eloop.readers[i].sock, &rfds))
-            {
-				eloop.readers[i].handler(eloop.readers[i].sock,	eloop.readers[i].eloop_data, eloop.readers[i].user_data);
+			{
+				eloop.readers[i].handler(eloop.readers[i].sock,
+				                         eloop.readers[i].eloop_data,
+				                         eloop.readers[i].user_data);
 			}
 		}
 	}
+
+	if (sigprocmask(SIG_SETMASK, &original_mask, NULL) < 0)
+		perror("sigprocmask restore");
 }
 
 void eloop_terminate(void)
