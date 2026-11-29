@@ -1,3 +1,11 @@
+## 2026-11-29 — Parse DHCPv6 option codes and lengths at their full 16-bit width
+
+- The prior parser rejected nonzero high bytes in DHCPv6 option-code and option-length fields and narrowed nested TLV lengths to one byte. RFC 8415 defines both fields as 16-bit; unknown options must be skipped rather than causing the packet to be discarded.
+- Added network-order code/length decoders and used them in top-level/nested validation, option lookup/copy, environment export, IAADDR scanning and cached IA_NA retransmission. Unknown 16-bit codes are treated as opaque TLVs; 256-byte payloads parse, while truncated extended-length TLVs fail closed.
+- Regression fixtures cover unknown code 0x0102, a complete 256-byte payload and a one-byte-truncated version. Exact-head GNU89/Werror ASan/UBSan, source-contract and XY-C1 Build/TRX/artifact checks are pending for this commit.
+
+---
+
 ## 2026-11-29 — Correct LAN DHCP transition checker whitespace contract
 
 - Exact-head WAN DHCP callback run `#46279680353` on `a788d99f29a466f6d2cc8a93bdb29d2428d17f74` reached `scripts/check_lan_dhcp_deconfig.py` and failed at line 509. The new assertion expected a whitespace-free call, but the existing `compact()` helper collapses whitespace to single spaces rather than removing it.

@@ -1062,7 +1062,9 @@ test_dhcpv6_option_lists_consume_the_exact_span(void)
 	static const uint8_t trailing_two_bytes[] = { 0, 1, 0, 0, 0, 0 };
 	static const uint8_t trailing_three_bytes[] = { 0, 1, 0, 0, 0, 0, 0 };
 	static const uint8_t truncated_payload[] = { 0, 1, 0, 2, 0xaa };
-	static const uint8_t noncanonical_code[] = { 1, 1, 0, 0 };
+	static const uint8_t extended_code[] = { 1, 2, 0, 0 };
+	static const uint8_t extended_length[260] = { 1, 2, 1, 0 };
+	static const uint8_t truncated_extended_length[259] = { 1, 2, 1, 0 };
 
 	CHECK(udhcpc6_option_list_is_well_formed(NULL, 0U));
 	CHECK(udhcpc6_option_list_is_well_formed(valid_empty_payload,
@@ -1078,8 +1080,14 @@ test_dhcpv6_option_lists_consume_the_exact_span(void)
 						  sizeof(trailing_three_bytes)));
 	CHECK(!udhcpc6_option_list_is_well_formed(truncated_payload,
 						  sizeof(truncated_payload)));
-	CHECK(!udhcpc6_option_list_is_well_formed(noncanonical_code,
-						 sizeof(noncanonical_code)));
+	CHECK(udhcpc6_option_code_value(extended_code) == 0x0102U);
+	CHECK(udhcpc6_option_list_is_well_formed(extended_code,
+						 sizeof(extended_code)));
+	CHECK(udhcpc6_option_payload_length(extended_length) == 256U);
+	CHECK(udhcpc6_option_list_is_well_formed(extended_length,
+						 sizeof(extended_length)));
+	CHECK(!udhcpc6_option_list_is_well_formed(truncated_extended_length,
+						  sizeof(truncated_extended_length)));
 	return 0;
 }
 

@@ -105,40 +105,43 @@ d6_option_list_is_well_formed(uint8_t *option, uint8_t *option_end,
 		return 0;
 	remaining = (size_t)(option_end - option);
 	while (remaining != 0U) {
-		size_t option_size;
+		size_t option_size, payload_length;
+		unsigned int option_code;
 
-		if (remaining < 4U || option[0] != 0 || option[2] != 0 ||
-		    !udhcpc6_option_tlv_size(remaining, option[3], &option_size))
+		if (remaining < 4U)
 			return 0;
-
-		switch (option[1]) {
+		payload_length = udhcpc6_option_payload_length(option);
+		if (!udhcpc6_option_tlv_size(remaining, payload_length, &option_size))
+			return 0;
+		option_code = udhcpc6_option_code_value(option);
+		switch (option_code) {
 		case D6_OPT_CLIENTID:
 		case D6_OPT_SERVERID:
-			if (!udhcpc6_duid_payload_is_valid(option[3]))
+			if (!udhcpc6_duid_payload_is_valid(payload_length))
 				return 0;
 			break;
 		case D6_OPT_STATUS_CODE:
-			if (!udhcpc6_status_code_payload_is_valid(option[3]))
+			if (!udhcpc6_status_code_payload_is_valid(payload_length))
 				return 0;
 			break;
 		case D6_OPT_IA_NA:
 		case D6_OPT_IA_PD:
-			if (depth != 0U || option[3] < 12U ||
+			if (depth != 0U || payload_length < 12U ||
 			    !d6_option_list_is_well_formed(
-				    option + 16, option + 4 + option[3], depth + 1U))
+				    option + 16, option + 4U + payload_length, depth + 1U))
 				return 0;
 			break;
 		case D6_OPT_IAADDR:
-			if (depth != 1U || option[3] < 24U ||
+			if (depth != 1U || payload_length < 24U ||
 			    !udhcpc6_option_list_is_well_formed(
-				    option + 28, (size_t)option[3] - 24U))
+				    option + 28, payload_length - 24U))
 				return 0;
 			break;
 		case D6_OPT_IAPREFIX:
-			if (depth != 1U || option[3] < 29U ||
+			if (depth != 1U || payload_length < 29U ||
 			    option[12] > 128U ||
 			    !udhcpc6_option_list_is_well_formed(
-				    option + 33, (size_t)option[3] - 29U))
+				    option + 33, payload_length - 29U))
 				return 0;
 			break;
 		}
@@ -157,11 +160,14 @@ static void *d6_find_option(uint8_t *option, uint8_t *option_end, unsigned code)
 		return NULL;
 	remaining = (size_t)(option_end - option);
 	while (remaining != 0U) {
-		size_t option_size;
+		size_t option_size, payload_length;
 
-		if (!udhcpc6_option_tlv_size(remaining, option[3], &option_size))
+		if (remaining < 4U)
 			return NULL;
-		if (option[1] == code && !found)
+		payload_length = udhcpc6_option_payload_length(option);
+		if (!udhcpc6_option_tlv_size(remaining, payload_length, &option_size))
+			return NULL;
+		if (udhcpc6_option_code_value(option) == code && !found)
 			found = option;
 		option += option_size;
 		remaining -= option_size;
@@ -173,7 +179,7 @@ static void *d6_copy_option(uint8_t *option, uint8_t *option_end, unsigned code)
 	uint8_t *opt = d6_find_option(option, option_end, code);
 	if (!opt)
 		return opt;
-	return xmemdup(opt, opt[3] + 4);
+	return xmemdup(opt, udhcpc6_option_payload_length(opt) + 4U);
 }
 
 static void *d6_store_blob(void *dst, const void *src, unsigned len)
@@ -196,23 +202,26 @@ static int option_to_env_level(uint8_t *option, uint8_t *option_end,
 			       unsigned int depth)
 {
 	size_t remaining;
-
 	if (!d6_option_list_is_well_formed(option, option_end, depth))
 		return EINVAL;
 	remaining = (size_t)(option_end - option);
 	while (remaining != 0U) {
-		size_t option_size;
+		size_t option_size, payload_length;
+		unsigned int option_code;
 		uint32_t preferred_lifetime, valid_lifetime;
 		char ipv6str[sizeof("ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff")];
 
-		if (!udhcpc6_option_tlv_size(remaining, option[3], &option_size))
+		if (remaining < 4U)
 			return EINVAL;
-
-		switch (option[1]) {
+		payload_length = udhcpc6_option_payload_length(option);
+		if (!udhcpc6_option_tlv_size(remaining, payload_length, &option_size))
+			return EINVAL;
+		option_code = udhcpc6_option_code_value(option);
+		switch (option_code) {
 		case D6_OPT_IA_NA:
 		case D6_OPT_IA_PD:
 			if (option_to_env_level(option + 16,
-					option + 4 + option[3], depth + 1U) != 0)
+					option + 4U + payload_length, depth + 1U) != 0)
 				return EINVAL;
 			break;
 		case D6_OPT_IAADDR:
@@ -220,8 +229,7 @@ static int option_to_env_level(uint8_t *option, uint8_t *option_end,
 			move_from_unaligned32(valid_lifetime, option + 4 + 16 + 4);
 			preferred_lifetime = ntohl(preferred_lifetime);
 			valid_lifetime = ntohl(valid_lifetime);
-			if (!udhcpc6_address_lifetimes_usable(
-					preferred_lifetime, valid_lifetime))
+			if (!udhcpc6_address_lifetimes_usable(preferred_lifetime, valid_lifetime))
 				break;
 			valid_lifetime = udhcpc6_valid_lifetime_normalize(valid_lifetime);
 			sprint_nip6(ipv6str, option + 4);
@@ -233,8 +241,7 @@ static int option_to_env_level(uint8_t *option, uint8_t *option_end,
 			move_from_unaligned32(valid_lifetime, option + 4 + 4);
 			preferred_lifetime = ntohl(preferred_lifetime);
 			valid_lifetime = ntohl(valid_lifetime);
-			if (!udhcpc6_address_lifetimes_usable(
-					preferred_lifetime, valid_lifetime))
+			if (!udhcpc6_address_lifetimes_usable(preferred_lifetime, valid_lifetime))
 				break;
 			sprint_nip6(ipv6str, option + 4 + 4 + 4 + 1);
 			*new_env() = xasprintf("ipv6prefix=%s/%u", ipv6str,
@@ -332,7 +339,7 @@ static uint8_t *init_d6_packet(struct d6_packet *packet, char type, uint32_t xid
 	packet->d6_msg_type = type;
 
 	clientid = (void*)client_config.clientid;
-	return d6_store_blob(packet->d6_options, clientid, clientid->len + 2+2);
+	return d6_store_blob(packet->d6_options, clientid, (unsigned)(udhcpc6_option_payload_length((const uint8_t *)clientid) + 4U));
 }
 
 static uint8_t *add_d6_client_options(uint8_t *ptr)
@@ -520,9 +527,9 @@ static NOINLINE int send_d6_select(uint32_t xid)
 	opt_ptr = init_d6_packet(&packet, D6_MSG_REQUEST, xid);
 
 	/* server id */
-	opt_ptr = d6_store_blob(opt_ptr, client6_data.server_id, client6_data.server_id->len + 2+2);
+	opt_ptr = d6_store_blob(opt_ptr, client6_data.server_id, (unsigned)(udhcpc6_option_payload_length((const uint8_t *)client6_data.server_id) + 4U));
 	/* IA NA (contains requested IP) */
-	opt_ptr = d6_store_blob(opt_ptr, client6_data.ia_na, client6_data.ia_na->len + 2+2);
+	opt_ptr = d6_store_blob(opt_ptr, client6_data.ia_na, (unsigned)(udhcpc6_option_payload_length((const uint8_t *)client6_data.ia_na) + 4U));
 
 	/* Add options:
 	 * "param req" option according to -O, options specified with -x
@@ -589,9 +596,9 @@ static NOINLINE int send_d6_renew(uint32_t xid, struct in6_addr *server_ipv6, st
 	opt_ptr = init_d6_packet(&packet, DHCPREQUEST, xid);
 
 	/* server id */
-	opt_ptr = d6_store_blob(opt_ptr, client6_data.server_id, client6_data.server_id->len + 2+2);
+	opt_ptr = d6_store_blob(opt_ptr, client6_data.server_id, (unsigned)(udhcpc6_option_payload_length((const uint8_t *)client6_data.server_id) + 4U));
 	/* IA NA (contains requested IP) */
-	opt_ptr = d6_store_blob(opt_ptr, client6_data.ia_na, client6_data.ia_na->len + 2+2);
+	opt_ptr = d6_store_blob(opt_ptr, client6_data.ia_na, (unsigned)(udhcpc6_option_payload_length((const uint8_t *)client6_data.ia_na) + 4U));
 
 	/* Add options:
 	 * "param req" option according to -O, options specified with -x
@@ -617,9 +624,9 @@ static int send_d6_release(struct in6_addr *server_ipv6, struct in6_addr *our_cu
 	/* Fill in: msg type, client id */
 	opt_ptr = init_d6_packet(&packet, D6_MSG_RELEASE, random_xid());
 	/* server id */
-	opt_ptr = d6_store_blob(opt_ptr, client6_data.server_id, client6_data.server_id->len + 2+2);
+	opt_ptr = d6_store_blob(opt_ptr, client6_data.server_id, (unsigned)(udhcpc6_option_payload_length((const uint8_t *)client6_data.server_id) + 4U));
 	/* IA NA (contains our current IP) */
-	opt_ptr = d6_store_blob(opt_ptr, client6_data.ia_na, client6_data.ia_na->len + 2+2);
+	opt_ptr = d6_store_blob(opt_ptr, client6_data.ia_na, (unsigned)(udhcpc6_option_payload_length((const uint8_t *)client6_data.ia_na) + 4U));
 
 	bb_info_msg("Sending release...");
 	return d6_send_kernel_packet(
@@ -1367,7 +1374,7 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 				uint32_t preferred_lifetime, valid_lifetime;
 				struct d6_option *option;
 				uint8_t *iaaddr_cursor, *iaaddr_end;
-				size_t option_size;
+				size_t option_size, ia_na_payload_length;
 				struct in6_addr *reply_ipv6;
 				int iaaddr_found, iaaddr_malformed;
  type_is_ok:
@@ -1503,8 +1510,11 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 					bb_error_msg("no %s option, ignoring packet", "IA_NA");
 					continue;
 				}
-				if (client6_data.ia_na->len < (4 + 4 + 4) + (2 + 2 + 16 + 4 + 4)) {
-					bb_error_msg("IA_NA option is too short:%d bytes", client6_data.ia_na->len);
+				ia_na_payload_length = udhcpc6_option_payload_length(
+					(const uint8_t *)client6_data.ia_na);
+				if (ia_na_payload_length < (4U + 4U + 4U) + (2U + 2U + 16U + 4U + 4U)) {
+					bb_error_msg("IA_NA option is too short:%u bytes",
+						     (unsigned)ia_na_payload_length);
 					continue;
 				}
 				/*
@@ -1513,23 +1523,28 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 				 * event-script environment constructed below.
 				 */
 				iaaddr_cursor = client6_data.ia_na->data + 4 + 4 + 4;
-				iaaddr_end = client6_data.ia_na->data + client6_data.ia_na->len;
+				iaaddr_end = client6_data.ia_na->data + ia_na_payload_length;
 				reply_ipv6 = NULL;
 				iaaddr_found = 0;
 				iaaddr_malformed = 0;
 				while (iaaddr_cursor < iaaddr_end) {
 					size_t remaining = (size_t)(iaaddr_end - iaaddr_cursor);
+					size_t iaaddr_payload_length;
+					unsigned int iaaddr_option_code;
 
-					if (remaining < 4U ||
-					    iaaddr_cursor[0] != 0 || iaaddr_cursor[2] != 0 ||
-					    !udhcpc6_option_tlv_size(remaining, iaaddr_cursor[3],
-								     &option_size)) {
+					if (remaining < 4U) {
 						iaaddr_malformed = 1;
 						break;
 					}
-					if (iaaddr_cursor[1] == D6_OPT_IAADDR) {
+					iaaddr_payload_length = udhcpc6_option_payload_length(iaaddr_cursor);
+					if (!udhcpc6_option_tlv_size(remaining, iaaddr_payload_length, &option_size)) {
+						iaaddr_malformed = 1;
+						break;
+					}
+					iaaddr_option_code = udhcpc6_option_code_value(iaaddr_cursor);
+					if (iaaddr_option_code == D6_OPT_IAADDR) {
 						iaaddr_found = 1;
-						if (iaaddr_cursor[3] < (16 + 4 + 4)) {
+						if (iaaddr_payload_length < (16U + 4U + 4U)) {
 							iaaddr_malformed = 1;
 							break;
 						}

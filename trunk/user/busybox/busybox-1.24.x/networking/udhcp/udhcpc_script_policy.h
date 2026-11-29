@@ -25,6 +25,19 @@ udhcpc6_option_tlv_size(size_t remaining, size_t payload_length,
 	return 1;
 }
 
+/* RFC 8415 section 21.1: option code and payload length are 16-bit fields. */
+static inline unsigned int
+udhcpc6_option_code_value(const uint8_t *option)
+{
+	return ((unsigned int)option[0] << 8) | (unsigned int)option[1];
+}
+
+static inline size_t
+udhcpc6_option_payload_length(const uint8_t *option)
+{
+	return ((size_t)option[2] << 8) | (size_t)option[3];
+}
+
 /* A TLV list must consume the complete span; 1-3 trailing bytes are malformed. */
 static inline int
 udhcpc6_option_list_is_well_formed(const uint8_t *options, size_t length)
@@ -32,10 +45,12 @@ udhcpc6_option_list_is_well_formed(const uint8_t *options, size_t length)
 	if (!options)
 		return length == 0U;
 	while (length != 0U) {
-		size_t option_size;
+		size_t option_size, payload_length;
 
-		if (length < 4U || options[0] != 0 || options[2] != 0 ||
-		    !udhcpc6_option_tlv_size(length, options[3], &option_size))
+		if (length < 4U)
+			return 0;
+		payload_length = udhcpc6_option_payload_length(options);
+		if (!udhcpc6_option_tlv_size(length, payload_length, &option_size))
 			return 0;
 		options += option_size;
 		length -= option_size;

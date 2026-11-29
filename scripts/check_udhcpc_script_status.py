@@ -95,14 +95,22 @@ d6_find = function_body(d6_dhcpc, "static void *d6_find_option(")
 d6_env = function_body(d6_dhcpc, "static int option_to_env_level(")
 assert "udhcpc6_option_list_is_well_formed" in policy
 assert "length < 4U" in policy and "length -= option_size;" in policy
+option_code_decoder = function_body(policy, "udhcpc6_option_code_value(")
+option_length_decoder = function_body(policy, "udhcpc6_option_payload_length(")
+assert "option[0] << 8" in option_code_decoder
+assert "option[2] << 8" in option_length_decoder
+assert "udhcpc6_option_payload_length(options)" in function_body(policy, "udhcpc6_option_list_is_well_formed(")
 assert "remaining < 4U" in d6_validator and "remaining -= option_size;" in d6_validator
+assert "udhcpc6_option_code_value(option)" in d6_validator
+assert "udhcpc6_option_payload_length(option)" in d6_validator
+assert "option[0] != 0" not in d6_validator and "option[2] != 0" not in d6_validator
 assert "depth > 1U" in d6_validator
 assert "D6_OPT_IA_NA" in d6_validator and "option + 16" in d6_validator
 assert "D6_OPT_IAADDR" in d6_validator and "option + 28" in d6_validator
 assert "D6_OPT_IAPREFIX" in d6_validator and "option + 33" in d6_validator
-assert "D6_OPT_CLIENTID" in d6_validator and "udhcpc6_duid_payload_is_valid(option[3])" in d6_validator
+assert "D6_OPT_CLIENTID" in d6_validator and "udhcpc6_duid_payload_is_valid(payload_length)" in d6_validator
 assert "D6_OPT_SERVERID" in d6_validator
-assert "D6_OPT_STATUS_CODE" in d6_validator and "udhcpc6_status_code_payload_is_valid(option[3])" in d6_validator
+assert "D6_OPT_STATUS_CODE" in d6_validator and "udhcpc6_status_code_payload_is_valid(payload_length)" in d6_validator
 duid_validator = function_body(policy, "udhcpc6_duid_payload_is_valid(")
 assert "payload_length >= 3U" in duid_validator and "payload_length <= 130U" in duid_validator
 assert "test_dhcpv6_status_and_duid_payloads_validate_bounds" in test
@@ -112,10 +120,13 @@ assert "status_code = ntohs(status_code);" in d6_dhcpc
 assert "option->data[4]" not in d6_dhcpc
 assert "d6_option_list_is_well_formed(option, option_end, 0U)" in d6_find
 assert "udhcpc6_option_tlv_size" in d6_find and "remaining -= option_size;" in d6_find
-assert "option += option[3] + 4;" not in d6_find
+assert "udhcpc6_option_payload_length(option)" in d6_find
+assert "udhcpc6_option_code_value(option) == code" in d6_find
+assert "xmemdup(opt, udhcpc6_option_payload_length(opt) + 4U)" in d6_dhcpc
 assert "d6_option_list_is_well_formed(option, option_end, depth)" in d6_env
 assert "remaining != 0U" in d6_env and "remaining -= option_size;" in d6_env
-assert "option += 4 + option[3];" not in d6_env
+assert "udhcpc6_option_payload_length(option)" in d6_env
+assert "udhcpc6_option_code_value(option)" in d6_env
 assert "ntohl(preferred_lifetime)" in d6_env and "ntohl(valid_lifetime)" in d6_env
 assert "udhcpc6_address_lifetimes_usable" in d6_env
 assert "option + 4 + 4 + 4 + 1" in d6_env
@@ -129,6 +140,9 @@ d6_reply_start = d6_dhcpc.index("/* It's a D6_MSG_REPLY */")
 d6_reply_end = d6_dhcpc.index('d6_run_script(&packet, state == REQUESTING ? "bound" : "renew", packet_end);', d6_reply_start)
 d6_reply = d6_dhcpc[d6_reply_start:d6_reply_end]
 assert "udhcpc6_option_tlv_size" in d6_reply
+assert "udhcpc6_option_payload_length(iaaddr_cursor)" in d6_reply
+assert "udhcpc6_option_code_value(iaaddr_cursor)" in d6_reply
+assert "client6_data.ia_na->len" not in d6_reply
 assert "udhcpc6_address_lifetimes_usable" in d6_reply
 assert "udhcpc6_valid_lifetime_normalize(valid_lifetime)" in d6_reply
 assert "if (!reply_ipv6)" in d6_reply and 'd6_run_script(NULL, "deconfig", NULL);' in d6_reply
@@ -136,6 +150,8 @@ assert "requested_ipv6 = NULL;" in d6_reply and "state = INIT_SELECTING;" in d6_
 assert "lease_seconds < 0x10" not in d6_reply
 assert "test_dhcpv6_tlv_lengths_are_bounded" in test
 assert "test_dhcpv6_option_lists_consume_the_exact_span" in test
+assert "extended_code" in test and "extended_length[260]" in test
+assert "truncated_extended_length[259]" in test
 assert "test_dhcpv6_lifetimes_discard_revoked_and_invalid_addresses" in test
 assert "test_dhcpv6_option_lists_consume_the_exact_span() != 0" in test
 d6_receiver = function_body(d6_dhcpc, "static NOINLINE int d6_recv_raw_packet(")

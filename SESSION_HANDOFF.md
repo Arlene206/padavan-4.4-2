@@ -1,17 +1,15 @@
-## 2026-11-29 — Enforce RFC 8415 DHCPv6 DUID payload bounds
+## 2026-11-29 — Parse full-width DHCPv6 option fields
 
-- Parent main SHA: `2ce73987a4ff6c3788f88d01af83b16d005d82b1`. The new atomic source/test/checker slice changes the shared DUID payload rule from a bare two-byte type to a 16-bit type plus the RFC-required 1–128 identifier octets (3–130 bytes total). Status Code continues to require only its two-byte code.
-- Regression coverage now rejects 0, 1, 2 and 131-byte DUID payloads and accepts the 3-byte minimum and 130-byte maximum. The exact-head udhcpc and XY-C1 runs for this follow-up are pending; do not claim firmware completion until Build XY-C1, TRX output verification and artifact upload pass on one SHA.
+- Parent main SHA: `f0ab027123014ee46932c79d29e9d0dd74da25e8`. RFC 8415 section 21.1 defines both option code and option length as 16-bit fields. The previous hardening rejected nonzero high bytes and narrowed received nested lengths to one byte, rejecting unknown options and payloads over 255 bytes.
+- The production TLV validator, lookup/copy path, event exporter, IAADDR scan and cached IA_NA retransmission now use shared 16-bit network-order accessors. Regression fixtures accept unknown code 0x0102 and a 256-byte payload, and reject the truncated form.
+- Exact-head udhcpc and XY-C1 verification are pending; do not claim firmware completion without Build XY-C1, TRX verification and artifact upload on the same SHA.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent main SHA for the LAN DHCP checker correction: `a788d99f29a466f6d2cc8a93bdb29d2428d17f74`; the preceding AP→router implementation is `a788d99f29a466f6d2cc8a93bdb29d2428d17f74`.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`; this source slice is based on `f0ab027123014ee46932c79d29e9d0dd74da25e8`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave untouched.
-- Startup protocol and backup inventory were restored once; do not repeat bootstrap/audits of completed work.
-- AP→router stop implementation `a788d99f29a466f6d2cc8a93bdb29d2428d17f74` was committed atomically with the source contract and docs. Exact-head WAN DHCP callback workflow `#46279680353` FAIL was solely in the new checker assertion at line 509: its no-space literal did not match the helper's space-preserving `compact()`. The corrected assertion is validated against the current source, but needs a fresh exact-head Actions run.
-- At the time of the previous checkpoint, XY-C1 `#46279680217`, NVRAM `#46279680274`, HTTPD `#46279680301`, Process inventory `#46279680348`, WAN route `#46279680312`, DNSMasq `#46279680293`, and Process fail-closed `#46279680309` were still pending/in progress. Recheck exact runs for the new checker commit before attributing any pass.
-- Earlier XY-C1 `#46277417435` on `e75dcc40649e0bbae719142a305ee0efe0ac7272` passed Build, TRX and artifact upload; historical only.
+- Bootstrap and backup inventory were restored once; do not repeat those audits.
+- AP→router DHCP client stop and its source-checker correction are in parent history. WAN DHCP callback #46279857292 was running at the last poll; WAN route checker #46280008559 and AI handoff #46280008557 passed; XY-C1 #46280008563 remained in progress.
 
 ## Completed implementation
 
@@ -27,21 +25,16 @@
 
 ## Verification boundary
 
-- Parent `2ce73987a4ff6c3788f88d01af83b16d005d82b1`: udhcpc event-script regression #46279081123 PASS; DHCPv6 client wait timestamp #46279081160 PASS; Process inventory #46279081109 PASS. NVRAM #46279081168, USB storage #46279081119 and XY-C1 #46279081170 were IN_PROGRESS at the last exact-head check. The DUID-bound follow-up requires fresh exact-SHA Actions.
+- Parent `f0ab027123014ee46932c79d29e9d0dd74da25e8`: WAN route checker #46280008559 PASS and AI handoff #46280008557 PASS. WAN DHCP callback #46279857292 was still pending; XY-C1 #46280008563 IN_PROGRESS. The new DHCPv6 parser slice requires fresh exact-SHA checks.
+- Earlier DUID-bound commit `e099820bb72f9ed0c5b24098ee5ffae1b5e94e41`: udhcpc #46279443150 PASS, AI handoff #46279442587 PASS and MiniUPnP #46279442580 PASS; XY-C1 #46279442560 remained in progress at its last checkpoint.
 
-- Wireless guest schedule parser `51e049c17a6bad36bf8619aabbf5b3654ec3ac9f`: iNIC #46273310062, AI handoff #46273310038, MiniUPnP #46273310016, NVRAM #46273310056 and Process #46273310079 PASS. XY-C1 #46272333158 predates that parser.
-- Networkmap lifecycle product source `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`: Networkmap source/C regressions PASS on `d87814f0407d7d4b31df9b3f404d06bea081dfbb`; XY-C1 #46274151194 PASS on exact product source with Build/TRX/artifact all PASS.
-- DHCPv4 rebinding DHCPDECLINE source `7b63da7555903b54b72933d27f1effc0639d5a1d`: udhcpc #46275271005 PASS; XY-C1 #46275270887, NVRAM #46275270845, Process #46275270865 and USB hotplug #46275270804 PASS.
-- WAN DHCP lease-duration alignment `f516200d00808826368607ce896e1cbc9d316379`: shared default/min/max constants and one-hour fallback when option 51 is absent. WAN DHCP callback #46276598127 PASS and XY-C1 #46276598173 PASS on exact SHA `a7117185580fe6d873c2b8a19f7a569fbc8a4b4f`. NVRAM transaction audit #46276249458 later completed PASS on `f516200d...`.
-- HTTPD security contract correction `155b97a22e43cd32955c7f92717f4b7d1f0ea380` updates the stale LAN default-duration assertion. AI handoff #46276874953, MiniUPnP #46276874912 and HTTPD security #46276875042 were IN_PROGRESS when last checked.
-- DHCPv6 nested TLV/IAADDR lifetime correction is THIS COMMIT. Require exact-head udhcpc source regression and XY-C1 Build/TRX/artifact verification before claiming L3. L4 physical-router/hardware runtime remains NOT VERIFIED.
 ## Active task
 
-The RFC 8415 DUID payload bound fix is the current source slice; exact-head udhcpc regression and XY-C1 Build/TRX/artifact verification are the immediate gate. After verifying, continue the LAN DHCP leasefail/live-transition P1 review already identified in the prior handoff; avoid repeating completed deconfig, lease-clock and DHCPv6 TLV work.
+The full-width DHCPv6 TLV parser correction is the current source slice; validate it on exact-head udhcpc and XY-C1 Build/TRX/artifact. After this gate, resume LAN DHCP leasefail/live-transition work, incorporating the AP→router process-stop correction already landed. Avoid repeating DHCPv6 TLV lifetime/DUID and AP→router work.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and check exact-head Actions for the DUID-bound commit. Confirm GNU89/Werror ASan/UBSan tests and source contracts pass; inspect XY-C1 Build, TRX verification and artifact upload at useful checkpoints. Recheck parent jobs still pending on `2ce73987a4ff6c3788f88d01af83b16d005d82b1` only if useful, then continue LAN DHCP leasefail/live-transition analysis. The frozen backup remains untouched.
+Fetch live `main` and inspect exact-head udhcpc, AI handoff and XY-C1 Actions for the full-width parser commit. Require GNU89/Werror ASan/UBSan coverage for unknown 16-bit code, 256-byte and truncated payloads; require Build XY-C1, TRX verification and artifact upload on one SHA. Then continue LAN DHCP leasefail/live transitions. Keep the frozen backup untouched.
 
 ## Mandatory handoff checkpoint
 
