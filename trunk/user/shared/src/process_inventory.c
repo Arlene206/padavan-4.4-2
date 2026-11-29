@@ -72,7 +72,8 @@ proc_default_read_file(void *context, const char *path, char *buffer,
 		errno = EINVAL;
 		return -1;
 	}
-	fd = open(path, O_RDONLY);
+	fd = process_io_open_with_retry(path, O_RDONLY,
+				 process_io_system_open, NULL);
 	if (fd < 0)
 		return -1;
 	while (used < capacity - 1) {

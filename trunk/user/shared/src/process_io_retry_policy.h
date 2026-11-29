@@ -2,6 +2,7 @@
 #define PADAVAN_PROCESS_IO_RETRY_POLICY_H
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stddef.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -22,6 +23,37 @@ process_io_retry_interrupted(unsigned int *interruptions)
 	}
 	++*interruptions;
 	return 0;
+}
+
+typedef int (*process_io_open_callback)(const char *path, int flags,
+                                                void *context);
+
+static inline int
+process_io_open_with_retry(const char *path, int flags,
+                           process_io_open_callback callback, void *context)
+{
+	unsigned int interruptions = 0;
+
+	if (!path || !*path || !callback) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (;;) {
+		int fd = callback(path, flags, context);
+
+		if (fd >= 0)
+			return fd;
+		if (errno != EINTR ||
+		    process_io_retry_interrupted(&interruptions) != 0)
+			return -1;
+	}
+}
+
+static inline int
+process_io_system_open(const char *path, int flags, void *context)
+{
+	(void)context;
+	return open(path, flags);
 }
 
 typedef ssize_t (*process_io_read_callback)(int fd, void *buffer,

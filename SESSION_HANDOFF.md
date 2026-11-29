@@ -1,19 +1,19 @@
-## 2026-11-29 — Propagate procfs directory-close failures
+## 2026-11-29 — Retry interrupted procfs file opens
 
-- Parent main SHA: `8b720dd5ee49e5c92f6bf3cd002838415d23feef`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Parent exact-head Actions: USB storage hotplug #46209245417 PASS; USB modem identity #46209245415 PASS; Process lifecycle inventory #46209245419 PASS; AI handoff #46209245406 PASS. NVRAM transaction audit #46209245414 and XY-C1 firmware validation #46209245395 were IN_PROGRESS; the XY-C1 job had completed preparatory checks and was compiling, with TRX verification and artifact upload pending. No current-source L3 claim.
-- Confirmed shared process-inventory status gap: `process_inventory_scan_with_ops()` discarded the return value from `closedir()` because its injectable `dir_close` callback returned void. A directory-stream close error was therefore silently converted into a successful RUNNING/ABSENT snapshot. The callback is now status-bearing; close failure sets UNKNOWN, preserves errno (or EIO fallback), discards any snapshot, and avoids a second close. The injected GNU89 test covers EIO and normal-close behavior; the exact Process workflow source contract pins the checked call.
-- Full target compile and device runtime remain separate. Exact-head Process regression, XY-C1 Build/TRX/artifact and NVRAM audit for the resulting SHA must be checked after this commit; pending runs are not proof.
+- Parent main SHA: `030443d34c3de37cc07a897f6f86ed83eb3e67aa`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Parent exact-head Process lifecycle/fail-closed #46209739560 PASS, Process inventory #46209739486 PASS, AI handoff #46209739414 PASS, NVRAM audit #46209739588 PASS, USB storage hotplug #46209739455 PASS. XY-C1 firmware validation #46209739647 remains IN_PROGRESS (Build was still running; TRX/artifact pending).
+- Confirmed reliability gap in `proc_default_read_file()`: unlike its checked read loop and the surrounding `opendir/readdir` scan, its `open(path, O_RDONLY)` path returned immediately on EINTR. A transient signal could therefore mark an otherwise readable /proc snapshot UNKNOWN. Added a bounded eight-interruption retry helper and use it for procfs stat/cmdline opens; non-EINTR errors propagate unchanged. GNU89 regression covers recovery after transient EINTR, exhaustion, EACCES preservation and invalid callback; exact workflow source-contract assertions added.
+- The parent close-directory failure regression passed on exact SHA `030443d...`. This open-retry follow-up needs its own exact-head Process and XY-C1 runs; no local compile or router L4 claim.
 
 ## First action for the next GPT
 
-1. Inspect exact-head Process lifecycle regression for the close-failure test and source contract; repair any real failure at its cause.
-2. Check exact-head XY-C1 Build, TRX validation and artifact upload, plus the NVRAM transaction audit. Do not transfer older SHA results to the new source.
-3. Continue one concrete cross-subsystem stability/security fix; keep the frozen backup untouched and use a complete tree plus expected-SHA non-force update.
+1. Inspect exact-head Process lifecycle GNU89/ASan/UBSan regression and source contract for the new bounded procfs-open retry; fix real failures at their cause.
+2. Check exact-head XY-C1 Build/TRX/artifact for this production-source SHA. Also resolve the parent SHA `030443d...` firmware result if it finishes, without treating it as this commit's build.
+3. Continue the next verified cross-subsystem reliability/security issue, with the frozen backup untouched and expected-SHA non-force commits.
 
 ## Session boundary
 
-Continue on `main` only. Preserve this exact SHA and the live Actions state; do not repeat startup recovery.
+Continue on `main` only. Preserve exact CI SHAs; do not repeat startup recovery.
 ---
 
 ## 2026-11-29 — Exercise cyclic FT hash-chain corruption bounds

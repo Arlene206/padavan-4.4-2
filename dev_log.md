@@ -1,3 +1,13 @@
+## 2026-11-29 09:05:00 CST (UTC+8) — Retry interrupted procfs file opens
+
+- Parent SHA: `030443d34c3de37cc07a897f6f86ed83eb3e67aa`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Parent exact-head Process, AI handoff, NVRAM and USB storage Actions passed. XY-C1 firmware validation remained in progress with the build step running; no TRX/artifact conclusion was available.
+- `proc_default_read_file()` returned immediately when `open(path, O_RDONLY)` was interrupted by a signal, despite the process scanner otherwise using bounded EINTR retries. Added an eight-interruption open wrapper; successful retry, exhausted retry budget, non-EINTR errno preservation and invalid callback are covered by the GNU89 ASan/UBSan test binary.
+- Full local compile was not run; the exact-head Process workflow is the build/test gate. Target firmware and hardware status are not yet known.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:50:00 CST (UTC+8) — Propagate procfs directory-close failures
 
 - Parent SHA: `8b720dd5ee49e5c92f6bf3cd002838415d23feef`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.

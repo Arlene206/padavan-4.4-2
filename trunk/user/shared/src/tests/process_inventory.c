@@ -1,11 +1,40 @@
 #include <assert.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "../process_inventory.h"
 #include "../process_io_retry_policy.h"
+
+struct fake_file_open_context {
+	unsigned int interruptions_remaining;
+	unsigned int calls;
+	int error;
+	int result_fd;
+};
+
+static int
+fake_file_open(const char *path, int flags, void *opaque)
+{
+	struct fake_file_open_context *context =
+		(struct fake_file_open_context *)opaque;
+
+	assert(strcmp(path, "/proc/123/stat") == 0);
+	assert(flags == O_RDONLY);
+	context->calls++;
+	if (context->interruptions_remaining > 0) {
+		context->interruptions_remaining--;
+		errno = EINTR;
+		return -1;
+	}
+	if (context->error) {
+		errno = context->error;
+		return -1;
+	}
+	return context->result_fd;
+}
 
 struct fake_process {
 	pid_t pid;
@@ -629,6 +658,42 @@ test_exact_max_length_comm_is_not_truncated(void)
 }
 
 static void
+test_procfs_open_eintr_retries_are_bounded(void)
+{
+	struct fake_file_open_context context;
+	int fd;
+
+	memset(&context, 0, sizeof(context));
+	context.interruptions_remaining = 3;
+	context.result_fd = 17;
+	fd = process_io_open_with_retry("/proc/123/stat", O_RDONLY,
+					fake_file_open, &context);
+	assert(fd == 17);
+	assert(context.calls == 4);
+
+	memset(&context, 0, sizeof(context));
+	context.interruptions_remaining = PROCESS_IO_MAX_INTERRUPTS + 1;
+	errno = 0;
+	assert(process_io_open_with_retry("/proc/123/stat", O_RDONLY,
+					  fake_file_open, &context) == -1);
+	assert(context.calls == PROCESS_IO_MAX_INTERRUPTS + 1);
+	assert(errno == EINTR);
+
+	memset(&context, 0, sizeof(context));
+	context.error = EACCES;
+	errno = 0;
+	assert(process_io_open_with_retry("/proc/123/stat", O_RDONLY,
+					  fake_file_open, &context) == -1);
+	assert(context.calls == 1);
+	assert(errno == EACCES);
+
+	errno = 0;
+	assert(process_io_open_with_retry("/proc/123/stat", O_RDONLY,
+					  NULL, &context) == -1);
+	assert(errno == EINVAL);
+}
+
+static void
 test_procfs_read_eintr_retries_are_bounded(void)
 {
 	unsigned int interruptions = 0;
@@ -654,6 +719,7 @@ main(void)
 	test_long_truncated_comm_requires_matching_argv1();
 	test_exact_max_length_comm_is_not_truncated();
 	test_procfs_read_eintr_retries_are_bounded();
+	test_procfs_open_eintr_retries_are_bounded();
 	test_proc_directory_open_retries_eintr();
 	test_proc_directory_read_retries_eintr();
 	test_proc_directory_eintr_retry_budget_is_bounded();
