@@ -1,3 +1,11 @@
+## 2026-11-29 — Check MD5 spool closes and response ACK writes
+
+- `md5_receive()` still ignored close errors after receiving the authenticated payload and after hashing the spool, so delayed writeback errors could be mistaken for a complete file. It also ignored both terminal ACK writes; for an empty response this could return success without delivering any ACK.
+- Reuse the tested single-owner authentication close policy for the input spool and digest descriptor, and use the checked LPRng `Write_fd_len()` path for both failure and success ACKs. Any close/ACK error now takes the fail path with a specific diagnostic.
+- Extend the source contract to require the two checked close calls before digest completion and checked ACK writes; the GNU89 ASan/UBSan close-policy regression introduced in the preceding commit exercises errno/ownership fault paths. Exact-head auth and XY-C1 Actions remain the integration gates.
+
+---
+
 ## 2026-11-29 — Fail PGP receive on spool close errors
 
 - `Pgp_receive()` previously ignored the close result after writing the incoming encrypted stream, then immediately decoded the spool. A delayed filesystem writeback/close error could therefore allow an incomplete authentication payload to be treated as complete. It also ignored the close result for the encoded response descriptor.

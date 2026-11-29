@@ -953,7 +953,12 @@ int md5_receive( int *sock,
 		"md5_receive: bad read '%d' reading file ", n );
 		goto error;
 	}
-	close(tempfd); tempfd = -1;
+	if( lprng_auth_close_fd(&tempfd, lprng_auth_system_close, 0) < 0 ){
+		SNPRINTF(errmsg, errlen)
+			"md5_receive: close '%s' after upload failed - '%s'",
+			tempfile, Errormsg(errno) );
+		goto error;
+	}
 	DEBUGF(DRECV4)("md5_receive: end read" );
 
 	DEBUG1("md5_receive: opening tempfile '%s'", tempfile );
@@ -972,7 +977,12 @@ int md5_receive( int *sock,
 		close(tempfd); tempfd = -1;
 		goto error;
 	}
-	close(tempfd); tempfd = -1;
+	if( lprng_auth_close_fd(&tempfd, lprng_auth_system_close, 0) < 0 ){
+		SNPRINTF(errmsg, errlen)
+			"md5_receive: close '%s' after digest read failed - '%s'",
+			tempfile, Errormsg(errno) );
+		goto error;
+	}
 
 	/* xor the challenge with the dest key */
 	n = 0;
@@ -1030,7 +1040,12 @@ int md5_receive( int *sock,
 	DEBUGF(DRECV1)( "md5_receive: return status encoded size %0.0f", size);
 	if( size || status_error ){
 		buffer[0] = ACK_FAIL;
-		write( *sock,buffer,1 );
+		if( Write_fd_len(*sock, buffer, 1) < 0 ){
+			SNPRINTF(errmsg, errlen)
+				"md5_receive: failed to send error ACK - '%s'",
+				Errormsg(errno) );
+			goto error;
+		}
 		while( (n = read(tempfd, buffer,sizeof(buffer)-1)) > 0 ){
 			buffer[n] = 0;
 			DEBUGF(DRECV4)("md5_receive: sending '%d' '%s'", n, buffer );
@@ -1048,7 +1063,12 @@ int md5_receive( int *sock,
 			goto error;
 		}
 	} else {
-		write( *sock,"",1 );
+		if( Write_fd_len(*sock, "", 1) < 0 ){
+			SNPRINTF(errmsg, errlen)
+				"md5_receive: failed to send success ACK - '%s'",
+				Errormsg(errno) );
+			goto error;
+		}
 	}
 	return( 0 );
 

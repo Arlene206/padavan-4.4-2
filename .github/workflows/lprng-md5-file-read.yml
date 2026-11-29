@@ -148,6 +148,15 @@ jobs:
           assert pgp_receive.index("lprng_auth_close_fd(") < pgp_receive.index("Pgp_decode(")
           assert "Pgp_receive: close '%s' after encrypted input failed" in pgp_receive
           assert "Pgp_receive: close '%s' after response read failed" in pgp_receive
+
+          assert md5_receive.count("lprng_auth_close_fd(") == 2
+          assert md5_receive.index("lprng_auth_close_fd(") < md5_receive.index("MDFile(")
+          assert "md5_receive: close '%s' after upload failed" in md5_receive
+          assert "md5_receive: close '%s' after digest read failed" in md5_receive
+          assert "Write_fd_len(*sock, buffer, 1)" in md5_receive
+          assert 'Write_fd_len(*sock, "", 1)' in md5_receive
+          assert "write( *sock,buffer,1 )" not in md5_receive
+          assert 'write( *sock,"",1 )' not in md5_receive
           close_policy = Path("trunk/user/LPRng/src/src/include/lprng_auth_close_policy.h").read_text()
           close_test = Path("trunk/user/LPRng/tests/lprng_auth_close_policy.c").read_text()
           assert "*fd = -1;" in close_policy
