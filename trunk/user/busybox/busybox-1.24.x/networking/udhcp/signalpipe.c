@@ -19,6 +19,7 @@
  * Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  */
 #include "common.h"
+#include "udhcp_select_fd_policy.h"
 #include "udhcp_signalpipe_pending.h"
 
 /* Global variable: we access it from signal handler */
@@ -70,6 +71,10 @@ void FAST_FUNC udhcp_sp_setup(void)
  * one extra fd */
 int FAST_FUNC udhcp_sp_fd_set(fd_set *rfds, int extra_fd)
 {
+	if (!udhcp_select_fd_pair_fits_set(signal_pipe.rd, extra_fd, FD_SETSIZE)) {
+		errno = EOVERFLOW;
+		return -1;
+	}
 	FD_ZERO(rfds);
 	FD_SET(signal_pipe.rd, rfds);
 	if (extra_fd >= 0) {
@@ -91,6 +96,10 @@ int FAST_FUNC udhcp_sp_read(const fd_set *rfds)
 	if (pending)
 		return pending;
 
+	if (!udhcp_select_fd_fits_set(signal_pipe.rd, FD_SETSIZE)) {
+		errno = EOVERFLOW;
+		return -1;
+	}
 	if (!FD_ISSET(signal_pipe.rd, rfds))
 		return 0;
 

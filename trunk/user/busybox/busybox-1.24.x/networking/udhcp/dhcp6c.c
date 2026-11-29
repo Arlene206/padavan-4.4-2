@@ -39,6 +39,7 @@
 /* Override ENABLE_FEATURE_PIDFILE */
 #define WANT_PIDFILE 1
 #include "dhcp6c.h"
+#include "udhcp_select_fd_policy.h"
 #include "dhcp6c_ia_policy.h"
 #include "dhcp6c_script_retry_policy.h"
 #include "dhcp6c_option_bounds_policy.h"
@@ -462,10 +463,15 @@ static void client6_mainloop(void)
 		}
 
 		FD_ZERO(&r);
-		FD_SET(csock, &r);
-		maxsock = csock;
-
-		ret = select(maxsock + 1, &r, NULL, NULL, w);
+		if (udhcp_select_fd_fits_set(csock, FD_SETSIZE)) {
+			FD_SET(csock, &r);
+			maxsock = csock;
+			ret = select(maxsock + 1, &r, NULL, NULL, w);
+		} else {
+			/* Reuse fatal-select cleanup; never issue FD_SET on a large fd. */
+			errno = EOVERFLOW;
+			ret = -1;
+		}
 
 		switch (ret) {
 		case -1:

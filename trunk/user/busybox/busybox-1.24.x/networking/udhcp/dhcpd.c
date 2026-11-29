@@ -449,6 +449,12 @@ int udhcpd_main(int argc UNUSED_PARAM, char **argv)
 		}
 
 		max_sock = udhcp_sp_fd_set(&rfds, server_socket);
+		if (max_sock < 0) {
+			errno = EOVERFLOW;
+			bb_perror_msg("DHCP server descriptor exceeds FD_SETSIZE");
+			retval = 1;
+			goto ret;
+		}
 		if (server_config.auto_time) {
 			/* cast to signed is essential if tv_sec is wider than int */
 			tv.tv_sec = (int)(timeout_end - monotonic_sec());

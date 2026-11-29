@@ -53,6 +53,7 @@ def function_body(source, signature):
 
 ia = read(BASE + "dhcp6c_ia.c")
 client = read(BASE + "dhcp6c.c")
+select_fd_policy = read(BASE + "udhcp_select_fd_policy.h")
 socket = read(BASE + "dhcp6c_socket.c")
 header = read(BASE + "dhcp6c.h")
 policy = read(BASE + "dhcp6c_ia_policy.h")
@@ -589,6 +590,20 @@ assert "if (client6_select_failed)" in client_mainloop
 assert "select(0, NULL, NULL, NULL, w)" in client_mainloop
 assert "sleep(1);" in client_mainloop
 assert "exit(client6_select_failed ? 1 : 0);" in client_exit
+# The WIDE-derived client also builds an fd_set directly; guard csock
+# before FD_SET and route an invalid descriptor through fatal-select cleanup.
+select_fd = function_body(
+    select_fd_policy, "udhcp_select_fd_fits_set(")
+assert "fd >= 0 && fd_set_size > 0 && fd < fd_set_size" in select_fd
+client_loop = function_body(client, "static void client6_mainloop(void)")
+assert '#include "udhcp_select_fd_policy.h"' in client
+assert client_loop.index(
+    "udhcp_select_fd_fits_set(csock, FD_SETSIZE)") < client_loop.index(
+    "FD_SET(csock, &r)")
+assert "errno = EOVERFLOW;" in client_loop
+assert "ret = -1;" in client_loop
+assert "dhcp6c_ia_select_failure_requires_shutdown(" in client_loop
+
 select_failure_policy = function_body(
     policy, "dhcp6c_ia_select_failure_requires_shutdown(")
 assert "select_result < 0 && !interrupted" in select_failure_policy
@@ -602,6 +617,8 @@ required_paths = (
     "scripts/check_dhcp6c_ia_publication.py",
     BASE + "dhcp6c_ia.c",
     BASE + "dhcp6c.c",
+    BASE + "udhcp_select_fd_policy.h",
+    BASE + "signalpipe.c",
     BASE + "dhcp6c_socket.c",
     BASE + "dhcp6c_pktinfo_policy.h",
     BASE + "tests/dhcp6c_pktinfo_policy.c",

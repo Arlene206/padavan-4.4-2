@@ -54,6 +54,10 @@ def function_body(source, signature):
 
 udhcp_dir = "trunk/user/busybox/busybox-1.24.x/networking/udhcp/"
 dhcpc = read(udhcp_dir + "dhcpc.c")
+signalpipe = read(udhcp_dir + "signalpipe.c")
+d6_dhcpc = read(udhcp_dir + "d6_dhcpc.c")
+dhcp6client = read(udhcp_dir + "dhcp6c.c")
+select_fd_policy = read(udhcp_dir + "udhcp_select_fd_policy.h")
 packet_source = read(udhcp_dir + "packet.c")
 socket_policy = read(udhcp_dir + "udhcp_socket_policy.h")
 dhcpd = read(udhcp_dir + "dhcpd.c")
@@ -101,6 +105,41 @@ assert "udhcp_send_kernel_packet(dhcp_pkt" in relay_sender
 assert "udhcp_send_kernel_packet_on_interface" in common_header
 assert "test_socket_interface_binding_normalizes_aliases_and_rejects_invalid_names" in test
 assert "test_socket_interface_binding_normalizes_aliases_and_rejects_invalid_names() != 0" in test
+
+# fd_set has FD_SETSIZE bits; never pass an unrepresentable descriptor
+# to FD_SET/FD_ISSET. Fail closed before touching the fixed-size set.
+select_fd_single = function_body(
+    select_fd_policy, "udhcp_select_fd_fits_set(")
+select_fd_pair = function_body(
+    select_fd_policy, "udhcp_select_fd_pair_fits_set(")
+assert "fd >= 0 && fd_set_size > 0 && fd < fd_set_size" in select_fd_single
+assert "udhcp_select_fd_fits_set(signal_fd, fd_set_size)" in select_fd_pair
+assert "extra_fd < 0 || udhcp_select_fd_fits_set(extra_fd, fd_set_size)" in select_fd_pair
+assert '#include "udhcp_select_fd_policy.h"' in signalpipe
+sp_set = function_body(signalpipe, "int FAST_FUNC udhcp_sp_fd_set(")
+assert sp_set.index("udhcp_select_fd_pair_fits_set(") < sp_set.index("FD_ZERO(rfds);")
+assert "errno = EOVERFLOW;" in sp_set and "return -1;" in sp_set
+sp_read = function_body(signalpipe, "int FAST_FUNC udhcp_sp_read(")
+assert sp_read.index("udhcp_select_fd_fits_set(signal_pipe.rd, FD_SETSIZE)") < sp_read.index("FD_ISSET(signal_pipe.rd, rfds)")
+assert "errno = EOVERFLOW;" in sp_read and "return -1;" in sp_read
+d4_main = function_body(dhcpc, "int udhcpc_main(")
+assert d4_main.index("max_fd = udhcp_sp_fd_set(&rfds, sockfd);") < d4_main.index("if (max_fd < 0)") < d4_main.index("retval = select(max_fd + 1")
+assert "select_error_cleanup_required = 1;" in d4_main
+assert "udhcpc_select_error_requires_deconfig(" in d4_main
+d6_main = function_body(d6_dhcpc, "int udhcpc6_main(")
+assert d6_main.index("max_fd = udhcp_sp_fd_set(&rfds, sockfd);") < d6_main.index("if (max_fd < 0)") < d6_main.index("retval = select(max_fd + 1")
+assert d6_main.index("if (max_fd < 0)") < d6_main.index("if (retval < 0)")
+assert "udhcpc_select_error_requires_deconfig(" in d6_main
+server_main = function_body(dhcpd, "int udhcpd_main(")
+assert server_main.index("max_sock = udhcp_sp_fd_set(&rfds, server_socket);") < server_main.index("if (max_sock < 0)") < server_main.index("retval = select(max_sock + 1")
+assert "errno = EOVERFLOW;" in server_main and "goto ret;" in server_main
+assert '#include "udhcp_select_fd_policy.h"' in dhcp6client
+d6_loop = function_body(dhcp6client, "static void client6_mainloop(void)")
+assert d6_loop.index("udhcp_select_fd_fits_set(csock, FD_SETSIZE)") < d6_loop.index("FD_SET(csock, &r)")
+assert "errno = EOVERFLOW;" in d6_loop
+assert "ret = -1;" in d6_loop
+assert "test_select_fd_policy_rejects_out_of_range_descriptors" in test
+assert "test_select_fd_policy_rejects_out_of_range_descriptors() != 0" in test
 
 # A raw DHCP datagram must have non-underflowing, mutually consistent IPv4,
 # UDP and fixed BOOTP/cookie lengths before header subtraction or packet copy.
@@ -1056,6 +1095,11 @@ paths = (
     ".github/workflows/udhcpc-script-status-stability.yml",
     "scripts/check_udhcpc_script_status.py",
     udhcp_dir + "dhcpc.c",
+    udhcp_dir + "signalpipe.c",
+    udhcp_dir + "d6_dhcpc.c",
+    udhcp_dir + "dhcpd.c",
+    udhcp_dir + "dhcp6c.c",
+    udhcp_dir + "udhcp_select_fd_policy.h",
     udhcp_dir + "packet.c",
     udhcp_dir + "udhcp_socket_policy.h",
     udhcp_dir + "arpping.c",

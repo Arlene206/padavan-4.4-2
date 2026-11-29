@@ -1698,6 +1698,20 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 		 * BEFORE we send renew request (see "case BOUND:"). */
 
 		max_fd = udhcp_sp_fd_set(&rfds, sockfd);
+		if (max_fd < 0) {
+			errno = EOVERFLOW;
+			bb_perror_msg("DHCP client descriptor exceeds FD_SETSIZE");
+			select_failed = 1;
+			if (udhcpc_select_error_requires_deconfig(
+				    state == BOUND || state == RENEWING ||
+				    state == RENEW_REQUESTED || state == REBINDING ||
+				    state == DECONFIG_PENDING)) {
+				select_error_cleanup_required = 1;
+				goto ret0;
+			}
+			retval = 1;
+			goto ret;
+		}
 
 		/* Clamp elapsed select time before subtracting the unsigned wait budget. */
 		tv.tv_sec = (long)udhcpc_listen_socket_wait_seconds(

@@ -1180,45 +1180,47 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 		tv.tv_sec = timeout - already_waited_sec;
 		tv.tv_usec = 0;
 		retval = 0;
-		/* If we already timed out, fall through with retval = 0, else... */
-		if ((int)tv.tv_sec > 0) {
+		if (max_fd < 0) {
+			errno = EOVERFLOW;
+			retval = -1;
+		} else if ((int)tv.tv_sec > 0) {
 			log1("Waiting on select %u seconds", (int)tv.tv_sec);
 			timestamp_before_wait = (unsigned)monotonic_sec();
 			retval = select(max_fd + 1, &rfds, NULL, NULL, &tv);
-			if (retval < 0) {
-				/* EINTR? A signal was caught, don't panic */
-				if (errno == EINTR) {
-					already_waited_sec += (unsigned)monotonic_sec() - timestamp_before_wait;
-					continue;
-				}
-				/*
-				 * Do not abandon an active IPv6 lease when the event loop
-				 * becomes unusable. A pending cleanup is retried by ret0;
-				 * -R retains its normal DHCPRELEASE-before-deconfig behavior.
-				 */
-				bb_perror_msg("select");
-				select_failed = 1;
-				if (state == DECONFIG_PENDING)
-					goto ret0;
-				if (udhcpc_select_error_requires_deconfig(
-					    state == BOUND || state == RENEWING ||
-					    state == RENEW_REQUESTED || state == REBINDING)) {
-					if (opt & OPT_R)
-						goto ret0;
-					script_status = d6_run_script(NULL, "deconfig", NULL);
-					if (udhcpc_deconfig_retry_required(script_status)) {
-						bb_error_msg("DHCPv6 deconfig after select failure failed (status=%d); retrying",
-							     script_status);
-						d6_schedule_deconfig_retry(RELEASED);
-					} else {
-						change_listen_mode(LISTEN_NONE);
-						state = RELEASED;
-					}
-					goto ret0;
-				}
-				retval = 1;
-				goto ret;
+		}
+		if (retval < 0) {
+			/* EINTR? A signal was caught, don't panic */
+			if (errno == EINTR) {
+				already_waited_sec += (unsigned)monotonic_sec() - timestamp_before_wait;
+				continue;
 			}
+			/*
+			 * Do not abandon an active IPv6 lease when the event loop
+			 * becomes unusable. A pending cleanup is retried by ret0;
+			 * -R retains its normal DHCPRELEASE-before-deconfig behavior.
+			 */
+			bb_perror_msg("select");
+			select_failed = 1;
+			if (state == DECONFIG_PENDING)
+				goto ret0;
+			if (udhcpc_select_error_requires_deconfig(
+				    state == BOUND || state == RENEWING ||
+				    state == RENEW_REQUESTED || state == REBINDING)) {
+				if (opt & OPT_R)
+					goto ret0;
+				script_status = d6_run_script(NULL, "deconfig", NULL);
+				if (udhcpc_deconfig_retry_required(script_status)) {
+					bb_error_msg("DHCPv6 deconfig after select failure failed (status=%d); retrying",
+						     script_status);
+					d6_schedule_deconfig_retry(RELEASED);
+				} else {
+					change_listen_mode(LISTEN_NONE);
+					state = RELEASED;
+				}
+				goto ret0;
+			}
+			retval = 1;
+			goto ret;
 		}
 
 		/* If timeout dropped to zero, time to become active:

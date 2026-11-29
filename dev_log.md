@@ -1,3 +1,15 @@
+## 2026-11-30 01:50 CST (UTC+8) — Guard UDHCP fixed-size select fd_set boundaries
+
+- Parent main SHA: `e6037489db2018d0e87f006ad697621d3697ca2e`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- DHCP relay XID compile failure #46295317548 on `748aa809` was a missing `<stdint.h>` include in the new standalone policy header and test fixture. The correction is in parent `e6037489`; exact-head XID run #46295490044 is now the recheck. The parent SHA's relay select descriptor #46295317686, giaddr/hop-limit #46295317499, MiniUPnP #46295317366, relay response destination #46295317413, relay select-error #46295317424 and AI handoff #46295317368 all passed.
+- Found another memory-safety gap: shared `udhcp_sp_fd_set()` unconditionally used `FD_SET` for the signal pipe and extra socket, while `udhcp_sp_read()` used `FD_ISSET` without checking `FD_SETSIZE`. DHCPC, DHCPv6 udhcpc, and DHCP server consume the helper. Production `dhcp6c` has an independent direct `FD_SET(csock)`.
+- Added a common fd-range policy and bounds checks before all these macros. Invalid descriptors now return `EOVERFLOW` before touching `fd_set`; D4/D6 clients retain their existing active-lease deconfigure/retry handling, DHCP server exits nonzero safely, and production DHCPv6 reuses its IA-drain fatal-select path.
+- Added GNU89 regression coverage for negative, boundary, and over-boundary descriptors plus both signal/extra fd combinations. Added source-contract checks and symmetric push/pull filters for the DHCP workflows, and the XY-C1 path filter for the new policy header.
+- No local checkout or local compile is available; all validation must come from exact-SHA Actions. The XY-C1 firmware validation run #46295490045 on parent `e6037489` was pending at the time this slice was prepared; no Build/TRX/artifact or hardware L4 result is claimed.
+- Next: inspect exact-SHA udhcpc, DHCPv6 IA, and XY-C1 workflows for this commit; repair any genuine failure before moving to another independent stability issue.
+
+---
+
 ## 2026-11-30 01:40 CST (UTC+8) — Fix DHCP relay XID fixture missing stdint declarations
 
 - Parent main SHA: `748aa8096105b3c7771241aa0d07ba90983fa28b`.
