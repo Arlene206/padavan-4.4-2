@@ -57,7 +57,10 @@ STUB
 cat > "$tmp/bin/sleep" <<'STUB'
 #!/bin/sh
 printf 'sleep:%s\n' "$*" >> "$ADBYBY_TEST_EVENTS"
-[ "${ADBYBY_TEST_SLEEP_MODE:-ok}" = ok ]
+[ "${ADBYBY_TEST_SLEEP_MODE:-ok}" = ok ] || exit 1
+# Production waits one second between detached-process probes. Yield briefly
+# here so the asynchronous launcher fixture can publish its RUNNING state.
+/bin/sleep 0.01
 STUB
 
 cat > "$tmp/bin/iptables-save" <<'STUB'
