@@ -122,12 +122,8 @@ final_status_update = cleanup.index(
     "status = dhcp_lease_deconfig_status(route_status, ifconfig_status,",
     resolver_stage,
 )
-ready = cleanup.index("if (dhcp_lease_deconfig_address_ready(route_status, ifconfig_status))", final_status_update)
-restore = cleanup.index("hosts_status = create_hosts_lan(snapshot.static_address,", ready)
-hosts_error = cleanup.index("if (hosts_status != 0)", restore)
-preserve = cleanup.index("if (status == 0)", hosts_error)
-failure = cleanup.index("if (status != 0)", preserve)
-assert snapshot_call < snapshot_failure < route_delete < static_restore < status_update < static_gateway_restore < static_gateway_add < resolver_stage < final_status_update < ready < restore < hosts_error < preserve < failure
+failure = cleanup.index("if (status != 0)", final_status_update)
+assert snapshot_call < snapshot_failure < route_delete < static_restore < status_update < static_gateway_restore < static_gateway_add < resolver_stage < final_status_update < failure
 assert "route_del(lan_ifname, 0, \"0.0.0.0\"," in cleanup[route_delete:static_restore]
 assert "route_status_idempotent_delete(" in cleanup[route_delete:static_restore]
 
@@ -139,10 +135,10 @@ assert "return route_status_idempotent_delete(" in bound_route_delete
 assert "route_del(context->lan_ifname, 0, \"0.0.0.0\"," in bound_route_delete
 assert "if (is_valid_ipv4(snapshot.static_gateway))" in cleanup
 assert "failed to restore static LAN gateway route" in cleanup
-assert "status = hosts_status;" in cleanup[preserve:failure]
+assert "create_hosts_lan(snapshot.static_address" not in cleanup
 for key in ("lan_gateway_t", "lan_ipaddr", "lan_netmask", "lan_domain"):
     assert 'nvram_safe_get("' + key + '")' not in cleanup
-assert "failed to restore static LAN hostname/hosts during deconfig" in cleanup
+assert "failed to publish static LAN hostname/hosts after deconfig" in cleanup
 assert "dnsmasq_valid_server_domain(snapshot.static_domain)" in cleanup
 assert "dhcp_lease_static_resolver_uses_gateway(" in cleanup
 dns_mode_parse = cleanup.index("status = rc_wan_nvram_parse_int_value(snapshot.static_dns_mode,")
@@ -194,7 +190,10 @@ metadata_publish = cleanup.index("metadata_status = lan_dhcp_nvram_state_publish
 metadata_failure = cleanup.index("if (metadata_status != 0)", metadata_publish)
 metadata_return = cleanup.index("return metadata_status;", metadata_failure)
 monitor_pause = cleanup.index("(void)notify_pause_detect_internet();", metadata_failure)
-assert failure < metadata_prepare < metadata_publish < metadata_failure < metadata_return < monitor_pause
+hosts_publish = cleanup.index("hosts_status = update_hosts_ap();")
+hosts_error = cleanup.index("if (hosts_status != 0)", hosts_publish)
+hosts_return = cleanup.index("return hosts_status;", hosts_error)
+assert failure < metadata_prepare < metadata_publish < metadata_failure < metadata_return < hosts_publish < hosts_error < hosts_return < monitor_pause
 assert "LAN_DHCP_DECONFIG_METADATA_COUNT" in cleanup
 assert "snapshot.lease_gateway" in cleanup
 assert "metadata_rollback_status" in cleanup
@@ -258,6 +257,11 @@ assert "udhcpc_lan_deconfig(" not in nak_callback
 
 # Every later AP RENEW is a recovery opportunity, including after both the
 # volatile retry marker and the immediate PID 1 queue have failed.
+hosts_retry = c_function_body(
+    lan, "lan_dhcp_publish_hosts_and_schedule_retry(void)")
+assert "hosts_status = update_hosts_ap();" in hosts_retry
+assert "create_hosts_lan(" not in hosts_retry
+assert "hosts_status = lan_dhcp_publish_hosts_and_schedule_retry();" in lan
 bound = c_function_body(lan, "udhcpc_lan_bound(char *lan_ifname, int is_renew)")
 publish = c_function_body(lan, "lan_dhcp_publish_hosts_and_schedule_retry(")
 assert "lan_hosts_retry" not in lan
@@ -586,9 +590,8 @@ for marker in (
 ):
     assert marker in kernel_test, marker
 
-host_start = lan.index("create_hosts_lan(const char *lan_ipaddr, const char *lan_dname)")
-host_end = lan.index("\nint\nupdate_hosts_ap", host_start)
-host_body = lan[host_start:host_end]
+host_body = c_function_body(
+    lan, "create_hosts_lan_internal(const char *lan_ipaddr, const char *lan_dname,")
 assert "char *lan_hname;" in host_body
 assert "lan_hname = get_our_hostname();" in host_body
 assert "if (!lan_hname)" in host_body
@@ -604,6 +607,26 @@ assert hostname_read < hostname_missing < hostname_saved < hostname_return
 assert hostname_return < host_body_compact.index("get_ipv6_type_status(")
 assert hostname_return < host_body_compact.index("dnsmasq_file_open(hostname_temp)")
 assert "lan_kernel_names_apply(lan_hname, lan_dname," in host_body
+assert "int hosts_lock = prelocked_hosts_lock;" in host_body
+assert "int owns_hosts_lock = (prelocked_hosts_lock < 0);" in host_body
+assert "if (owns_hosts_lock)" in host_body
+assert "if (owns_hosts_lock && hosts_lock >= 0)" in host_body
+host_wrapper = c_function_body(
+    lan, "create_hosts_lan(const char *lan_ipaddr, const char *lan_dname)")
+assert "return create_hosts_lan_internal(lan_ipaddr, lan_dname, -1);" in host_wrapper
+
+# AP updates must lock before the lease snapshot and keep the lock until all
+# hostname/hosts and kernel-name publications complete.
+update_hosts = c_function_body(lan, "update_hosts_ap(void)")
+hosts_lock_pos = update_hosts.index("dnsmasq_lifecycle_lock_acquire_path(")
+hosts_snapshot_pos = update_hosts.index("rc_wan_nvram_copy_snapshot(")
+hosts_publish_pos = update_hosts.index(
+    "create_hosts_lan_internal(lan_ipaddr, lan_dname, hosts_lock)")
+hosts_unlock_pos = update_hosts.index("dnsmasq_lifecycle_lock_release(hosts_lock)")
+assert "DNSMASQ_HOSTNAME_LOCK_FILE" in update_hosts
+assert hosts_lock_pos < hosts_snapshot_pos < hosts_publish_pos < hosts_unlock_pos
+assert "errno = status;" in update_hosts
+
 assert "lan_sethostname_status" in lan
 assert "sethostname(name, length)" in lan
 assert "lan_setdomainname_status" in lan

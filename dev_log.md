@@ -1,3 +1,12 @@
+## 2026-11-29 — Serialize AP DHCP host snapshot and publication
+
+- `update_hosts_ap()` previously read `lan_ipaddr_t/lan_domain_t` before taking the hostname publication lock. A queued PID 1 refresh could snapshot lease A, wait while a newer BOUND callback publishes lease B, then publish A afterward and roll back `/etc/hosts`, `/etc/hostname` and kernel names.
+- Acquire `DNSMASQ_HOSTNAME_LOCK_FILE` before the two-key NVRAM snapshot and hold it through staging, atomic file replacement and kernel-name updates. Added an internal publisher accepting the caller's lock descriptor; BOUND/RENEW and PID 1 retry now use the locked current-tuple path.
+- Deconfig now waits for route/address/resolver cleanup and its static metadata transaction to succeed before publishing static host identity. If publication fails, it returns failure so BusyBox retains `DECONFIG_PENDING` and retries. The LAN DHCP source checker pins lock → snapshot → publish → unlock and metadata → hosts → success order.
+- Parent main `09e8cd444b3f087074aa1d7814940d568e45f9e0` passed iNIC, Wireless, Watchdog, NVRAM, HTTPD, Process, USB, MiniUPnP, AI handoff and XY-C1 Build/TRX/artifact (run #46282848630). Exact-head WAN DHCP regression and XY-C1 validation for this new source SHA are pending; no parent artifact is attributed to the new SHA.
+
+---
+
 ## 2026-11-29 — Fail closed when iNIC health check finds radio disabled
 
 - `check_inic_mii_rebooted()` bypassed the RT3352 MII radio transition and issued `iwpriv RadioOn=0` directly when NVRAM said the radio was disabled. That path never isolated the iNIC switch port, despite the port being a security boundary.

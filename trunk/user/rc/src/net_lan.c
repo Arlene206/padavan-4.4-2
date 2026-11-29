@@ -1369,7 +1369,8 @@ reset_lan_vars(void)
 }
 
 static int
-create_hosts_lan(const char *lan_ipaddr, const char *lan_dname)
+create_hosts_lan_internal(const char *lan_ipaddr, const char *lan_dname,
+                          int prelocked_hosts_lock)
 {
 	char hostname_backup[] = "/etc/hostname.rollback.XXXXXX";
 	char hosts_backup[] = "/etc/hosts.rollback.XXXXXX";
@@ -1378,11 +1379,17 @@ create_hosts_lan(const char *lan_ipaddr, const char *lan_dname)
 	char hosts_temp[] = "/etc/hosts.XXXXXX";
 	char *lan_hname;
 	int saved_errno = 0;
-	int hosts_lock = -1;
+	int hosts_lock = prelocked_hosts_lock;
+	int owns_hosts_lock = (prelocked_hosts_lock < 0);
 #if defined (USE_IPV6)
 	int ipv6_type, ipv6_type_status, lan_addr6_status;
 	char lan_addr6_host[INET6_ADDRSTRLEN] = {0};
 #endif
+
+	if (prelocked_hosts_lock < -1) {
+		errno = EINVAL;
+		return EINVAL;
+	}
 
 	lan_hname = get_our_hostname();
 	if (!lan_hname) {
@@ -1462,11 +1469,13 @@ create_hosts_lan(const char *lan_ipaddr, const char *lan_dname)
 	}
 #endif
 
-	hosts_lock = dnsmasq_lifecycle_lock_acquire_path(
-		DNSMASQ_HOSTNAME_LOCK_FILE, DNSMASQ_LIFECYCLE_LOCK_WAIT_SECONDS);
-	if (hosts_lock < 0) {
-		saved_errno = errno ? errno : EIO;
-		goto failed;
+	if (owns_hosts_lock) {
+		hosts_lock = dnsmasq_lifecycle_lock_acquire_path(
+			DNSMASQ_HOSTNAME_LOCK_FILE, DNSMASQ_LIFECYCLE_LOCK_WAIT_SECONDS);
+		if (hosts_lock < 0) {
+			saved_errno = errno ? errno : EIO;
+			goto failed;
+		}
 	}
 	{
 		FILE *staged_hostname_fp = hostname_fp;
@@ -1498,17 +1507,19 @@ create_hosts_lan(const char *lan_ipaddr, const char *lan_dname)
 			   "kernel hostname/domain update failed (status=%d)",
 			   saved_errno);
 
-	if (dnsmasq_lifecycle_lock_release(hosts_lock) != 0) {
-		int release_status = errno ? errno : EIO;
+	if (owns_hosts_lock) {
+		if (dnsmasq_lifecycle_lock_release(hosts_lock) != 0) {
+			int release_status = errno ? errno : EIO;
 
-		if (saved_errno == 0)
-			saved_errno = release_status;
-		else
-			logmessage(LOGNAME,
-				   "hostname file lock release also failed (status=%d; first_error=%d)",
-				   release_status, saved_errno);
+			if (saved_errno == 0)
+				saved_errno = release_status;
+			else
+				logmessage(LOGNAME,
+					   "hostname file lock release also failed (status=%d; first_error=%d)",
+					   release_status, saved_errno);
+		}
+		hosts_lock = -1;
 	}
-	hosts_lock = -1;
 	if (saved_errno != 0) {
 		errno = saved_errno;
 		return saved_errno;
@@ -1516,7 +1527,7 @@ create_hosts_lan(const char *lan_ipaddr, const char *lan_dname)
 	return 0;
 
 failed:
-	if (hosts_lock >= 0) {
+	if (owns_hosts_lock && hosts_lock >= 0) {
 		if (dnsmasq_lifecycle_lock_release(hosts_lock) != 0)
 			logmessage(LOGNAME, "cannot release hostname file lock (errno=%d)", errno ? errno : EIO);
 		hosts_lock = -1;
@@ -1542,6 +1553,12 @@ failed:
 	return saved_errno;
 }
 
+static int
+create_hosts_lan(const char *lan_ipaddr, const char *lan_dname)
+{
+	return create_hosts_lan_internal(lan_ipaddr, lan_dname, -1);
+}
+
 int
 update_hosts_ap(void)
 {
@@ -1549,31 +1566,58 @@ update_hosts_ap(void)
 	char lan_dname[256];
 	struct nvram_transaction transaction;
 	struct rc_wan_nvram_snapshot_field fields[2];
-	int status;
+	int hosts_lock, status, release_status;
 
-	/*
-	 * AP hostname files must pair the current lease address with the domain
-	 * published by that same bound callback, never across DHCP renewals.
-	 */
 	fields[0].param_name = "lan_ipaddr_t";
 	fields[0].destination = lan_ipaddr;
 	fields[0].destination_size = sizeof(lan_ipaddr);
 	fields[1].param_name = "lan_domain_t";
 	fields[1].destination = lan_dname;
 	fields[1].destination_size = sizeof(lan_dname);
-	status = rc_wan_nvram_copy_snapshot(
-		fields, 2, lan_dhcp_snapshot_begin,
-		lan_dhcp_snapshot_get, lan_dhcp_snapshot_end,
-		&transaction);
-	if (status != 0) {
+
+	/*
+	 * Snapshot under the same lock that protects /etc/hosts, /etc/hostname
+	 * and the kernel names. A lease callback and a queued DNSMasq refresh
+	 * must not let an older staged identity overwrite a newer DHCP lease.
+	 */
+	hosts_lock = dnsmasq_lifecycle_lock_acquire_path(
+		DNSMASQ_HOSTNAME_LOCK_FILE, DNSMASQ_LIFECYCLE_LOCK_WAIT_SECONDS);
+	if (hosts_lock < 0) {
+		status = errno ? errno : EIO;
 		errno = status;
 		logmessage(LOGNAME,
-			   "cannot snapshot AP LAN host identity (status=%d)",
+			   "cannot acquire AP hostname publication lock (status=%d)",
 			   status);
 		return status;
 	}
 
-	return create_hosts_lan(lan_ipaddr, lan_dname);
+	status = rc_wan_nvram_copy_snapshot(
+		fields, 2, lan_dhcp_snapshot_begin,
+		lan_dhcp_snapshot_get, lan_dhcp_snapshot_end,
+		&transaction);
+	if (status == 0)
+		status = create_hosts_lan_internal(lan_ipaddr, lan_dname, hosts_lock);
+	else
+		logmessage(LOGNAME,
+			   "cannot snapshot AP LAN host identity under publication lock (status=%d)",
+			   status);
+
+	if (dnsmasq_lifecycle_lock_release(hosts_lock) != 0) {
+		release_status = errno ? errno : EIO;
+		if (status == 0)
+			status = release_status;
+		else
+			logmessage(LOGNAME,
+				   "AP hostname publication lock release failed (status=%d; first_error=%d)",
+				   release_status, status);
+	}
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "cannot publish current AP LAN host identity (status=%d)",
+			   status);
+	}
+	return status;
 }
 
 int
@@ -2816,22 +2860,6 @@ lan_down_auto(char *lan_ifname)
 	status = dhcp_lease_deconfig_status(route_status, ifconfig_status,
 					    static_gateway_status, resolver_status);
 
-	/*
-	 * A DHCP address may have been published into /etc/hostname and /etc/hosts.
-	 * Once the old route is gone and the static interface address is restored,
-	 * restore those files even if resolver cleanup needs another retry.
-	 */
-	if (dhcp_lease_deconfig_address_ready(route_status, ifconfig_status)) {
-		hosts_status = create_hosts_lan(snapshot.static_address,
-						snapshot.static_domain);
-		if (hosts_status != 0) {
-			logmessage("DHCP LAN Client",
-				   "failed to restore static LAN hostname/hosts during deconfig (status=%d)",
-				   hosts_status);
-			if (status == 0)
-				status = hosts_status;
-		}
-	}
 
 	if (status != 0) {
 		logmessage("DHCP LAN Client",
@@ -2865,6 +2893,19 @@ lan_down_auto(char *lan_ifname)
 				   "LAN DHCP deconfig metadata rollback incomplete on %s (status=%d)",
 				   lan_ifname, metadata_rollback_status);
 		return metadata_status;
+	}
+
+	/*
+	 * Publish static host identity only after its temporary NVRAM tuple
+	 * commits. If publication fails, DECONFIG_PENDING retries it; the previous
+	 * lease identity remains the committed snapshot until then.
+	 */
+	hosts_status = update_hosts_ap();
+	if (hosts_status != 0) {
+		logmessage("DHCP LAN Client",
+			   "failed to publish static LAN hostname/hosts after deconfig on %s (status=%d); retaining callback for retry",
+			   lan_ifname, hosts_status);
+		return hosts_status;
 	}
 
 	/* Once the lease cleanup is committed, monitor pause is advisory. */
@@ -3010,14 +3051,13 @@ udhcpc_lan_deconfig(char *lan_ifname)
 
 
 static int
-lan_dhcp_publish_hosts_and_schedule_retry(const char *lease_ip,
-					  const char *lease_domain)
+lan_dhcp_publish_hosts_and_schedule_retry(void)
 {
 	int hosts_status, saved_errno, retry_errno;
 	int notification_status, is_ap_mode, ap_mode_status;
 
 	errno = 0;
-	hosts_status = create_hosts_lan((char *)lease_ip, (char *)lease_domain);
+	hosts_status = update_hosts_ap();
 	if (hosts_status == 0)
 		return 0;
 
@@ -3531,8 +3571,7 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	}
 
 	if (refresh_hosts)
-		hosts_status = lan_dhcp_publish_hosts_and_schedule_retry(
-			lease_ip, lease_domain);
+		hosts_status = lan_dhcp_publish_hosts_and_schedule_retry();
 
 	if (is_changed || !is_renew) {
 		watchdog_status = notify_watchdog_time();
