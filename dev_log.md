@@ -1,3 +1,11 @@
+## 2026-11-29 — Stop logging LPRng shared authentication keys
+
+- `md5key()` emitted the complete key-file value through `DEBUG1("md5key: key '%s'", keyvalue)`. Any build/runtime configuration with this diagnostic enabled exposed the shared authentication secret in the printer daemon log.
+- Removed the secret-bearing diagnostic and extended the LPRng auth workflow source contract to reject its reintroduction. Key parsing, return values and the MD5 challenge exchange are otherwise unchanged.
+- The previous MD5 file-read source-contract failure was confined to its checker anchor; the read-policy compile/sanitizer and runtime regression both passed on SHA `b2c39ce`. Key-buffer safety was added on `02e0adbe`; this commit adds a separate credential-confidentiality hardening check.
+
+---
+
 ## 2026-11-29 — Anchor LPRng MDFile source check at its definition
 
 - Exact-head LPRng auth workflow #46235094123 on `b2c39ce930524e74c2bcf0a587e64488a36c8b98` compiled the GNU89 ASan/UBSan regression and passed every injected read-failure test. It failed only in the Python source-contract step: the slice used `source.index(" char *hexstr")`, which matched the earlier forward declaration before the MDFile definition, yielding an empty source slice.

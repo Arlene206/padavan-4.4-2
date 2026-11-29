@@ -510,7 +510,6 @@ md5_file_update(void *digest_context, const void *buffer, size_t length)
 		"md5key: no key for '%s' in '%s'", name, keyfile );
 		goto error;
 	}
-	DEBUG1("md5key: key '%s'", keyvalue );
 
 	/* Copy the complete value or reject it; never leave an unterminated key. */
 	if (lprng_md5_key_copy(key, (size_t)keysize, keyvalue, &copied) < 0) {

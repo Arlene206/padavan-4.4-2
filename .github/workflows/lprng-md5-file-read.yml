@@ -61,8 +61,9 @@ jobs:
           assert "lprng_md5_key_copy" in key_function
           assert "if (!key || keysize <= 0)" in key_function
           assert "sizeof(keybuffer)" in receive_function
+          assert 'DEBUG1("md5key: key' not in key_function
           test = Path("trunk/user/LPRng/tests/lprng_md5_file_read_policy.c").read_text()
           assert "test_key_copy_rejects_truncation" in test
           assert "test_key_copy_terminates_the_largest_fitting_value" in test
-          print("PASS: MD5 digests fail closed and key strings are terminated")
+          print("PASS: MD5 digests fail closed, keys terminate, and shared secrets are not logged")
           PY
