@@ -31,7 +31,7 @@ ralink_test_rename(const char *source, const char *destination)
 
 #define RALINK_CONFIG_FILE_WRITE(data, length, stream) \
     ralink_test_write((data), (length), (stream))
-#define RALINK_CONFIG_FILE_RENAME(source, destination) \
+#define rename(source, destination) \
     ralink_test_rename((source), (destination))
 
 /* Inject one interrupted fsync without relying on GNU ld --wrap. */
@@ -53,6 +53,7 @@ ralink_test_fsync(int fd)
 
 #define CONFIG_FILE_SYNC_FSYNC(fd) ralink_test_fsync(fd)
 #include "../ralink_config_file.h"
+#undef rename
 
 #define CHECK(condition) do { \
     if (!(condition)) { \

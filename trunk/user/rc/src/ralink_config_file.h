@@ -15,9 +15,6 @@
 #define RALINK_CONFIG_FILE_WRITE(data, length, stream) \
     fwrite((data), 1, (length), (stream))
 #endif
-#ifndef RALINK_CONFIG_FILE_RENAME
-#define RALINK_CONFIG_FILE_RENAME(source, destination) rename((source), (destination))
-#endif
 
 /*
  * Build a replacement in the destination directory so rename() is atomic
@@ -129,7 +126,7 @@ ralink_config_publish_atomic(FILE **stream, const char *temp_path,
     *stream = NULL;
     failed = (ralink_config_finish_stream(fp) < 0);
 
-    if (!failed && RALINK_CONFIG_FILE_RENAME(temp_path, path) < 0)
+    if (!failed && rename(temp_path, path) < 0)
         failed = 1;
 
     if (failed) {
