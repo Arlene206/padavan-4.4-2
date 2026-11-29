@@ -1,3 +1,13 @@
+## 2026-11-29 09:25:00 CST (UTC+8) — Retry interrupted BusyBox procfs directory reads
+
+- Parent SHA: `91e45d261131fd527ae48393c8fc29acd37253b1`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Parent BusyBox procps open/read regression #46210353541 passed; Process lifecycle #46210353581 had its open/read policy test step pass. The parent Process inventory, documentation, NVRAM, storage and XY-C1 workflows were still in progress at last status check.
+- BusyBox procps used raw `readdir()` for /proc and optional task directories. A signal-interrupted readdir could be mistaken for EOF, truncating the PID inventory. Added an eight-interruption retry wrapper, preserves terminal errno across scanner cleanup, and changed `find_pid_by_name()` to free/decline partial PID results when enumeration ends with an error. Added host ASan/UBSan fault-injection cases and exact workflow contracts/path filters.
+- No local target build. Exact-head Process and XY-C1 validation pending.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 09:15:00 CST (UTC+8) — Retry interrupted BusyBox procfs opens
 
 - Parent SHA: `18700320f2666fbc8e5c2b7699d0d272efc50a3a`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.

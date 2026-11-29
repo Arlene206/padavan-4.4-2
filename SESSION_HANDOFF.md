@@ -1,19 +1,19 @@
-## 2026-11-29 — Retry interrupted BusyBox procfs opens
+## 2026-11-29 — Retry interrupted BusyBox procfs directory reads
 
-- Parent main SHA: `18700320f2666fbc8e5c2b7699d0d272efc50a3a`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- The prior shared-process open-retry commit had exact Process regression #46210046622 in progress when last checked; its Process-inventory, AI-doc and XY-C1 runs were still queued. Parent SHA `030443d...` had exact Process, NVRAM, storage and AI PASS; its XY-C1 validation remained running.
-- The independent BusyBox 1.24 procps scanner also opened `/proc/PID/stat` with raw `open()`, despite already having bounded EINTR handling for `read()`. A one-shot signal could make `procps_scan()` skip a live PID; callers such as `find_pid_by_name()` then receive an incomplete PID inventory. Added the same bounded eight-interruption open retry to the BusyBox-specific I/O policy, wired it into `read_to_buf()`, and added fault-injected retry/exhaustion/EACCES/invalid-callback tests plus workflow path and source-contract coverage.
-- The production source and regression are included in XY-C1 validation filters. Local target build was not run; exact-head host and firmware Actions are required before any production verification claim.
+- Parent main SHA: `91e45d261131fd527ae48393c8fc29acd37253b1`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Parent exact-head BusyBox procps stat/I/O regression #46210353541 PASS. Process lifecycle #46210353581 had its BusyBox open/read policy test step PASS and was finishing post-checkout; Process inventory #46210353523, AI docs #46210353527, NVRAM audit #46210353531, USB storage #46210353553 and XY-C1 #46210353513 were still IN_PROGRESS.
+- Found a second reliability gap in BusyBox 1.24's procps enumerator: direct `readdir()` on `/proc` (and optional task directories) treated signal-interrupted reads as EOF and could return partial process results. Added bounded eight-interruption readdir retries, explicit EOF/error distinction, errno preservation across scanner cleanup, and made `find_pid_by_name()` discard its partial PID list on a terminal enumeration error. Fault-injection covers retry recovery, retry exhaustion, EIO propagation, clean EOF errno reset and invalid callbacks. The Process workflow checks both directory-stream call sites and the fail-closed PID-list gate.
+- This supplements the preceding open-retry fix; exact-head Process and XY-C1 Build/TRX/artifact for the new combined source SHA remain required. No target build or router L4 claim yet.
 
 ## First action for the next GPT
 
-1. Inspect exact-head Process workflow's BusyBox procps I/O regression/source-contract and shared process open-retry tests; repair any real failure at its cause.
-2. Check exact-head XY-C1 Build, TRX validation and artifact upload. Resolve the predecessor SHA `18700320...` Actions too, without transferring outcomes across SHAs.
-3. Continue a separate proven userland reliability/security issue; keep the backup branch frozen and use one full Git tree/commit with expected-SHA non-force updates.
+1. Check the exact-head BusyBox procps readdir/open tests and the shared process open/close fault-injection tests; correct any actual failure.
+2. Verify XY-C1 Build, TRX and artifact upload on the exact production SHA; do not transfer the parent SHA's results.
+3. Continue one independent verified cross-subsystem fix, keep the backup frozen, and commit complete trees with expected-SHA non-force updates.
 
 ## Session boundary
 
-Continue on `main`; no repeated startup audit.
+Continue on `main`; do not repeat startup recovery.
 ---
 
 ## 2026-11-29 — Exercise cyclic FT hash-chain corruption bounds

@@ -33,6 +33,32 @@ fake_open(const char *path, int flags, void *opaque)
 	return state->result_fd;
 }
 
+struct fake_readdir_state {
+	unsigned int interruptions_before_result;
+	unsigned int calls;
+	int return_entry;
+	int error;
+	struct dirent entry;
+};
+
+static struct dirent *
+fake_readdir(DIR *directory, void *opaque)
+{
+	struct fake_readdir_state *state = (struct fake_readdir_state *)opaque;
+
+	(void)directory;
+	++state->calls;
+	if (state->calls <= state->interruptions_before_result) {
+		errno = EINTR;
+		return NULL;
+	}
+	if (state->error) {
+		errno = state->error;
+		return NULL;
+	}
+	return state->return_entry ? &state->entry : NULL;
+}
+
 struct fake_read_state {
 	unsigned int interruptions_before_result;
 	unsigned int calls;
@@ -111,6 +137,76 @@ test_invalid_open_callback_fails_closed(void)
 }
 
 static void
+test_retries_after_interrupted_directory_reads(void)
+{
+	struct fake_readdir_state state;
+	struct dirent *entry;
+
+	memset(&state, 0, sizeof(state));
+	state.interruptions_before_result = 2U;
+	state.return_entry = 1;
+	entry = procps_readdir_with_retry_cb((DIR *)(void *)&state,
+					    fake_readdir, &state);
+	assert(entry == &state.entry);
+	assert(state.calls == 3U);
+}
+
+static void
+test_directory_read_interrupt_retries_are_bounded(void)
+{
+	struct fake_readdir_state state;
+	struct dirent *entry;
+
+	memset(&state, 0, sizeof(state));
+	state.interruptions_before_result = PROCPS_READ_MAX_INTERRUPTS + 1U;
+	errno = 0;
+	entry = procps_readdir_with_retry_cb((DIR *)(void *)&state,
+					    fake_readdir, &state);
+	assert(entry == NULL);
+	assert(state.calls == PROCPS_READ_MAX_INTERRUPTS + 1U);
+	assert(errno == EINTR);
+}
+
+static void
+test_directory_read_preserves_non_eintr_errors(void)
+{
+	struct fake_readdir_state state;
+
+	memset(&state, 0, sizeof(state));
+	state.error = EIO;
+	errno = 0;
+	assert(procps_readdir_with_retry_cb((DIR *)(void *)&state,
+					    fake_readdir, &state) == NULL);
+	assert(state.calls == 1U);
+	assert(errno == EIO);
+}
+
+static void
+test_directory_eof_clears_stale_errno(void)
+{
+	struct fake_readdir_state state;
+
+	memset(&state, 0, sizeof(state));
+	errno = EIO;
+	assert(procps_readdir_with_retry_cb((DIR *)(void *)&state,
+					    fake_readdir, &state) == NULL);
+	assert(state.calls == 1U);
+	assert(errno == 0);
+}
+
+static void
+test_invalid_readdir_callback_fails_closed(void)
+{
+	struct fake_readdir_state state;
+
+	memset(&state, 0, sizeof(state));
+	errno = 0;
+	assert(procps_readdir_with_retry_cb((DIR *)(void *)&state,
+					    NULL, &state) == NULL);
+	assert(errno == EINVAL);
+}
+
+static void
 test_retries_after_interrupted_reads(void)
 {
 	struct fake_read_state state = { 3U, 0U, 1, 0 };
@@ -181,6 +277,11 @@ test_invalid_callback_fails_closed(void)
 int
 main(void)
 {
+	test_retries_after_interrupted_directory_reads();
+	test_directory_read_interrupt_retries_are_bounded();
+	test_directory_read_preserves_non_eintr_errors();
+	test_directory_eof_clears_stale_errno();
+	test_invalid_readdir_callback_fails_closed();
 	test_retries_after_interrupted_opens();
 	test_open_interrupt_retries_are_bounded();
 	test_non_interrupted_open_errors_are_not_retried();

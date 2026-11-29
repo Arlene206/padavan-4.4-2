@@ -1,6 +1,7 @@
 #ifndef BB_PROCPS_IO_POLICY_H
 #define BB_PROCPS_IO_POLICY_H
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stddef.h>
@@ -50,6 +51,47 @@ procps_open_with_retry(const char *path, int flags)
 
 typedef ssize_t (*procps_read_callback_t)(int fd, void *buffer,
                                           size_t length, void *context);
+
+typedef struct dirent *(*procps_readdir_callback_t)(DIR *directory,
+                                                       void *context);
+
+static inline struct dirent *
+procps_readdir_with_retry_cb(DIR *directory,
+                             procps_readdir_callback_t callback, void *context)
+{
+	unsigned int interruptions = 0;
+
+	if (!directory || !callback) {
+		errno = EINVAL;
+		return NULL;
+	}
+	for (;;) {
+		struct dirent *entry;
+
+		errno = 0;
+		entry = callback(directory, context);
+		if (entry || errno != EINTR)
+			return entry;
+		if (interruptions >= PROCPS_READ_MAX_INTERRUPTS) {
+			errno = EINTR;
+			return NULL;
+		}
+		++interruptions;
+	}
+}
+
+static inline struct dirent *
+procps_system_readdir(DIR *directory, void *context)
+{
+	(void)context;
+	return readdir(directory);
+}
+
+static inline struct dirent *
+procps_readdir_with_retry(DIR *directory)
+{
+	return procps_readdir_with_retry_cb(directory, procps_system_readdir, NULL);
+}
 
 static inline ssize_t
 procps_read_with_retry_cb(int fd, void *buffer, size_t length,

@@ -96,6 +96,10 @@ pid_t* FAST_FUNC find_pid_by_name(const char *procName)
 		}
 	}
 
+	if (errno != 0) {
+		free(pidList);
+		return NULL;
+	}
 	pidList[i] = 0;
 	return pidList;
 }

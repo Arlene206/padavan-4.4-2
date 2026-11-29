@@ -46,6 +46,7 @@ on:
       - "trunk/user/busybox/Makefile"
       - "trunk/user/busybox/busybox-1.24.x/networking/telnetd.c"
       - "trunk/user/busybox/busybox-1.24.x/libbb/procps.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/find_pid_by_name.c"
       - "trunk/user/busybox/busybox-1.24.x/libbb/procps_io_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_io_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpc.c"
@@ -367,6 +368,7 @@ on:
       - "trunk/user/busybox/Makefile"
       - "trunk/user/busybox/busybox-1.24.x/networking/telnetd.c"
       - "trunk/user/busybox/busybox-1.24.x/libbb/procps.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/find_pid_by_name.c"
       - "trunk/user/busybox/busybox-1.24.x/libbb/procps_io_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_io_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpc.c"
@@ -748,6 +750,25 @@ jobs:
               "test_open_interrupt_retries_are_bounded",
               "test_non_interrupted_open_errors_are_not_retried",
               "test_invalid_open_callback_fails_closed",
+          ):
+              assert case in test and case + "();" in test
+          scanner_start = source.index("procps_status_t* FAST_FUNC procps_scan")
+          scanner_body = function_body(source, "procps_status_t* FAST_FUNC procps_scan")
+          assert scanner_body.count("procps_readdir_with_retry(sp->task_dir)") == 1
+          assert scanner_body.count("procps_readdir_with_retry(sp->dir)") == 1
+          assert "if (errno != 0)" in scanner_body
+          finder = Path(
+              "trunk/user/busybox/busybox-1.24.x/libbb/find_pid_by_name.c"
+          ).read_text()
+          finder_body = function_body(finder, "pid_t* FAST_FUNC find_pid_by_name")
+          assert "if (errno != 0)" in finder_body
+          assert "free(pidList);" in finder_body
+          for case in (
+              "test_retries_after_interrupted_directory_reads",
+              "test_directory_read_interrupt_retries_are_bounded",
+              "test_directory_read_preserves_non_eintr_errors",
+              "test_directory_eof_clears_stale_errno",
+              "test_invalid_readdir_callback_fails_closed",
           ):
               assert case in test and case + "();" in test
           print("BusyBox procfs open EINTR retry integration: PASS")

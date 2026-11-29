@@ -302,16 +302,24 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 
 #if ENABLE_FEATURE_SHOW_THREADS
 		if (sp->task_dir) {
-			entry = readdir(sp->task_dir);
+			entry = procps_readdir_with_retry(sp->task_dir);
 			if (entry)
 				goto got_entry;
+			if (errno != 0) {
+				int scan_error = errno;
+				free_procps_scan(sp);
+				errno = scan_error;
+				return NULL;
+			}
 			closedir(sp->task_dir);
 			sp->task_dir = NULL;
 		}
 #endif
-		entry = readdir(sp->dir);
+		entry = procps_readdir_with_retry(sp->dir);
 		if (entry == NULL) {
+			int scan_error = errno;
 			free_procps_scan(sp);
+			errno = scan_error;
 			return NULL;
 		}
  IF_FEATURE_SHOW_THREADS(got_entry:)
