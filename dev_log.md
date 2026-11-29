@@ -1,3 +1,13 @@
+## 2026-11-29 — Fail closed on PPPD passprompt child failures
+
+- Parent main SHA: 61a8c7d857d1a22d1ca186b566b45c4aaaac5c57; frozen backup unchanged.
+- Fixed the external PAP password prompt plugin's fail-open status handling: failed waitpid left the child status uninitialized but fell through to a successful hook result; signalled and nonzero-exit children were also accepted. The warning path accidentally read pppd's global status instead of the child wait status.
+- The parent now retains and validates the exact waitpid return before inspecting status, requires WIFEXITED and WEXITSTATUS==0, and reports PAP failure for wait errors or unsuccessful child completion.
+- Added GNU89/Werror ASan/UBSan policy cases for successful exit, nonzero exit, signal termination and failed wait; added a source contract and exact push/PR process-lifecycle workflow scopes.
+- Local policy regression PASS. Exact-source Process/AI workflow and full MIPS plugin build remain pending; no L3/L4 claim.
+
+---
+
 ## 2026-11-29 — Bound PPPD SIGCHLD reaper interruptions
 
 - Parent main SHA: 30d502502fabcdaf1c6a3f639436d1818aa32206; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.

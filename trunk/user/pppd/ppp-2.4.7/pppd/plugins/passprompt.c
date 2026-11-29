@@ -13,6 +13,7 @@
 #include <sys/wait.h>
 #include <syslog.h>
 #include "pppd.h"
+#include "pppd_passprompt_exit_policy.h"
 
 char pppd_version[] = VERSION;
 
@@ -30,6 +31,7 @@ static int promptpass(char *user, char *passwd)
     int p[2];
     pid_t kid;
     int readgood, wstat;
+    pid_t wait_result;
     ssize_t red;
 
     if (promptprog[0] == 0 || access(promptprog, X_OK) < 0)
@@ -85,20 +87,30 @@ static int promptpass(char *user, char *passwd)
     close(p[0]);
 
     /* now wait for child to exit */
-    while (waitpid(kid, &wstat, 0) < 0) {
-	if (errno != EINTR) {
-	    warn("error waiting for %s: %m", promptprog);
-	    break;
+    wait_result = waitpid(kid, &wstat, 0);
+    while (wait_result < 0) {
+	if (errno == EINTR) {
+	    wait_result = waitpid(kid, &wstat, 0);
+	    continue;
 	}
+	warn("error waiting for %s: %m", promptprog);
+	break;
     }
 
     if (readgood < 0)
 	return 0;
     passwd[readgood] = 0;
-    if (!WIFEXITED(wstat))
-	warn("%s terminated abnormally", promptprog);
-    if (WEXITSTATUS(wstat))
-	warn("%s exited with code %d", promptprog, WEXITSTATUS(status));
+    if (wait_result != kid) {
+	/* Do not inspect an uninitialized wait status or accept this secret. */
+	return 0;
+    }
+    if (!pppd_passprompt_exit_succeeded(1, wstat)) {
+	if (WIFEXITED(wstat))
+	    warn("%s exited with code %d", promptprog, WEXITSTATUS(wstat));
+	else
+	    warn("%s terminated abnormally", promptprog);
+	return 0;
+    }
 
     return 1;
 }

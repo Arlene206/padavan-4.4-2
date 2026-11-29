@@ -435,7 +435,7 @@ Current implementation checkpoint (2026-11-23):
 
 ## Priority queue
 - VERIFIED L2 — Samba passdb child wait bounded EINTR and fenced exact-child cleanup; regression #46217580750 and AI #46217580689 PASS on 30d502. XY-C1 L3 still pending.
-- P2 — PPPD SIGCHLD reaper: bound waitpid EINTR retries and schedule a delayed retry after exhaustion, preventing a consumed SIGCHLD from stranding tracked zombies. Exact-source Actions pending.
+- P2 — PPPD passprompt: fail closed unless waitpid reaps the helper and it exits normally with status zero; wait errors, signals and nonzero exits reject the PAP secret. Host ASan/UBSan PASS; exact CI pending.
 - VERIFIED L2 — OpenVPN process-identity and server callback PID-file reads use bounded EINTR retries; VPN server lifecycle #46216461748 and OpenVPN client-secret #46216461712 PASS on c6fb3cc, and AI handoff #46216592426 PASS on e3d809c. Firmware L3 remains tied to a single exact-SHA Build/TRX/artifact result.
 - P2 — L3 verification: exact main 30d502 Samba, AI, Process, inventory, NVRAM and USB Actions PASS; XY-C1 #46217580687 remained in Build, so TRX/artifact were pending. Continue the cross-userland lifecycle/I/O scan.
 
