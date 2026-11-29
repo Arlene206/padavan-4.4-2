@@ -1,3 +1,22 @@
+## 2026-11-29 — Align USB exec-pipe checker with shared retry constant
+
+- Parent main SHA: 93118619634bbaa24e2493bb5cc78e55c27aba39; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Fixed a stale storage-hotplug source-contract assertion: USB exec-pipe's max retry macro now aliases the shared RC_IO_MAX_EINTR_RETRIES constant, so the checker now verifies that alias rather than demanding a local literal 8U.
+- Production fixes are unchanged: both XUPnP fsync retry budgets and persisted-time open/read retry budgets reset once before their respective I/O loops. The strengthened source-order assertions remain enabled.
+- Exact-SHA Storage/Process/AI/NVRAM/XY-C1 checks pending; no L3 claim.
+
+## First action for the next GPT
+
+1. Check the next commit's exact-SHA Storage hotplug job; confirm both the C regression and the strengthened source contract pass.
+2. Then verify Process lifecycle, AI handoff, NVRAM audit, and XY-C1 Build/TRX/artifact on that same SHA. Repair any causal failure with an atomic follow-up.
+3. Move to another independent stability/security defect while remaining workflows are queued; preserve the frozen backup.
+
+## Session boundary
+
+Shared EINTR retry callers have been corrected and locally tested. One stale checker assertion was updated to recognize the shared constant; the latest exact-SHA workflow is still pending.
+
+---
+
 ## 2026-11-29 — Correct bounded-I/O counter placement before CI gate
 
 - Parent main SHA: 24e053545156581a34911ccbd3cf7fae038dfe80; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.

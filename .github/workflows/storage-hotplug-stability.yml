@@ -883,7 +883,7 @@ jobs:
           assert '#include "usb_printer_exec_pipe_policy.h"' in usb
           assert "usb_printer_exec_pipe_read_status(" in spawn_daemon
           assert "usb_printer_exec_pipe_write_status(" in spawn_daemon
-          assert "USB_PRINTER_EXEC_PIPE_MAX_EINTR_RETRIES 8U" in exec_pipe_policy
+          assert "#define USB_PRINTER_EXEC_PIPE_MAX_EINTR_RETRIES RC_IO_MAX_EINTR_RETRIES" in exec_pipe_policy
           assert "USB_PRINTER_EXEC_PIPE_MAX_EINTR_RETRIES + 1U" in exec_pipe_test
           assert "test_read_persistent_eintr_is_bounded" in exec_pipe_test
           assert "test_write_persistent_eintr_is_bounded" in exec_pipe_test

@@ -1,3 +1,12 @@
+## 2026-11-29 — Align USB exec-pipe checker with shared retry constant
+
+- Parent main SHA: 93118619634bbaa24e2493bb5cc78e55c27aba39; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- The USB exec-pipe implementation now aliases its retry limit to RC_IO_MAX_EINTR_RETRIES, but the storage-hotplug checker still required the previous literal "8U" definition. Updated that exact-source assertion to require the shared alias; production code is unchanged.
+- The same workflow now enforces that retry counters reset before each do-loop at both XUPnP fsync sites and persisted system-time open/read sites. The corrected call-site implementation was reviewed in the committed diff.
+- Exact-SHA Actions for this checker-only correction are pending; no L3 claim.
+
+---
+
 ## 2026-11-29 — Correct bounded-I/O counter placement before CI gate
 
 - Parent main SHA: 24e053545156581a34911ccbd3cf7fae038dfe80; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.
