@@ -6,6 +6,24 @@
 #include <stdint.h>
 
 /*
+ * This udhcpc instance sends Ethernet BOOTREQUESTs with a six-byte chaddr.
+ * RFC 2131 requires every server DHCPOFFER/DHCPACK/DHCPNAK to use BOOTREPLY.
+ * Reject mismatched BOOTP operation or hardware identity before parsing
+ * options, even when xid and chaddr happen to match.
+ */
+#define UDHCP_BOOTP_OP_REPLY 2U
+#define UDHCP_BOOTP_HTYPE_ETHERNET 1U
+#define UDHCP_BOOTP_HLEN_ETHERNET 6U
+
+static inline int
+udhcpc_bootp_reply_header_valid(uint8_t op, uint8_t htype, uint8_t hlen)
+{
+	return op == UDHCP_BOOTP_OP_REPLY &&
+	       htype == UDHCP_BOOTP_HTYPE_ETHERNET &&
+	       hlen == UDHCP_BOOTP_HLEN_ETHERNET;
+}
+
+/*
  * EINTR can consume the full timeout. Saturate before subtracting because
  * timeout is signed while already_waited_sec is unsigned.
  */

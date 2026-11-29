@@ -2006,16 +2006,24 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 				continue;
 		}
 
+		/*
+		 * DHCP uses BOOTP replies. Match the hardware tuple to the
+		 * Ethernet identity used by udhcpc before trusting xid/options.
+		 */
+		if (!udhcpc_bootp_reply_header_valid(packet.op, packet.htype,
+						     packet.hlen)) {
+			log1("invalid BOOTP reply header, ignoring packet");
+			continue;
+		}
+
 		if (packet.xid != xid) {
 			log1("xid %x (our is %x), ignoring packet",
 				(unsigned)packet.xid, (unsigned)xid);
 			continue;
 		}
 
-		/* Ignore packets that aren't for us */
-		if (packet.hlen != 6
-		 || memcmp(packet.chaddr, client_config.client_mac, 6) != 0
-		) {
+		/* Ignore packets that aren't for our Ethernet address. */
+		if (memcmp(packet.chaddr, client_config.client_mac, 6) != 0) {
 //FIXME: need to also check that last 10 bytes are zero
 			log1("chaddr does not match, ignoring packet"); // log2?
 			continue;

@@ -995,6 +995,21 @@ test_raw_packet_lengths_reject_underflow_and_truncation(void)
 }
 
 static int
+test_incoming_packets_require_ethernet_bootp_reply_fields(void)
+{
+	CHECK(udhcpc_bootp_reply_header_valid(2U, 1U, 6U));
+	CHECK(!udhcpc_bootp_reply_header_valid(1U, 1U, 6U));
+	CHECK(!udhcpc_bootp_reply_header_valid(0U, 1U, 6U));
+	CHECK(!udhcpc_bootp_reply_header_valid(3U, 1U, 6U));
+	CHECK(!udhcpc_bootp_reply_header_valid(2U, 0U, 6U));
+	CHECK(!udhcpc_bootp_reply_header_valid(2U, 6U, 6U));
+	CHECK(!udhcpc_bootp_reply_header_valid(2U, 1U, 0U));
+	CHECK(!udhcpc_bootp_reply_header_valid(2U, 1U, 5U));
+	CHECK(!udhcpc_bootp_reply_header_valid(2U, 1U, 7U));
+	return 0;
+}
+
+static int
 test_message_type_option_requires_exactly_one_byte(void)
 {
 	CHECK(!udhcpc_message_type_option_length_valid(0, 0U));
@@ -1052,6 +1067,7 @@ int main(void)
     test_repeated_failed_rebinding_acks_preserve_server_and_deadline() != 0 ||
 	    test_retry_timer_overrun_is_carried_across_multiple_intervals() != 0 ||
 	    test_script_runtime_at_full_lease_expiry_does_not_resurrect() != 0 ||
+	    test_incoming_packets_require_ethernet_bootp_reply_fields() != 0 ||
 	    test_message_type_option_requires_exactly_one_byte() != 0)
 		return 1;
 

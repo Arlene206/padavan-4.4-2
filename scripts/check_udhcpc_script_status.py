@@ -933,4 +933,24 @@ assert "test_active_lease_retry_uses_original_t2_and_expiry" in test
 assert "test_active_lease_retry_uses_original_t2_and_expiry() != 0" in test
 assert dhcpc.count("udhcpc_active_lease_retry_plan(") == 6
 
+# A matching xid/chaddr is insufficient: replies must use BOOTREPLY
+# and the Ethernet htype/hlen this client advertised.
+receive_start = dhcpc.index("/* Is it a packet? */")
+bootp_gate = dhcpc.index(
+    "if (!udhcpc_bootp_reply_header_valid(packet.op, packet.htype,", receive_start
+)
+xid_gate = dhcpc.index("if (packet.xid != xid)", bootp_gate)
+chaddr_gate = dhcpc.index(
+    "if (memcmp(packet.chaddr, client_config.client_mac, 6) != 0)", xid_gate
+)
+message_gate = dhcpc.index("/* DHCP_MESSAGE_TYPE is required", chaddr_gate)
+assert receive_start < bootp_gate < xid_gate < chaddr_gate < message_gate
+assert 'log1("invalid BOOTP reply header, ignoring packet");' in dhcpc
+assert "udhcpc_bootp_reply_header_valid(uint8_t op, uint8_t htype, uint8_t hlen)" in policy
+assert "op == UDHCP_BOOTP_OP_REPLY" in policy
+assert "htype == UDHCP_BOOTP_HTYPE_ETHERNET" in policy
+assert "hlen == UDHCP_BOOTP_HLEN_ETHERNET" in policy
+assert "test_incoming_packets_require_ethernet_bootp_reply_fields" in test
+assert "test_incoming_packets_require_ethernet_bootp_reply_fields() != 0" in test
+
 print("udhcpc event-script status and lease-state source contracts: PASS")
