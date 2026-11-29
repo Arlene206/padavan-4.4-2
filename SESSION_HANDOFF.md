@@ -3,13 +3,13 @@
 - Active main before this checker repair: `b0561b85d2a0e7fd78ff66bd5e6770579a99ea16`; it includes production AP DHCP host identity serialization `7c30a7dcc9950781f095a837a26bbbfe87684c8f`, its initial checker follow-up `24e81119323f08461252cb777c89315d3dfc2fdf`, and infosvr bounded PID-file EINTR work `b0561b85d2a0e7fd78ff66bd5e6770579a99ea16`.
 - AP race: `update_hosts_ap()` acquires `DNSMASQ_HOSTNAME_LOCK_FILE` before the two-key temporary lease snapshot and holds it through files and kernel-name publication. BOUND/RENEW and queued PID 1 refresh use the same current-tuple path. Deconfig only publishes static host identity after route/address/resolver cleanup and static metadata commit; host publish errors return to `DECONFIG_PENDING`.
 - Exact SHA `24e81119323f08461252cb777c89315d3dfc2fdf`: WAN DHCP callback #46284650219, IPv6 service-type #46284650215, AI handoff #46284650217 and MiniUPnP #46284650195 all PASS.
-- The production SHA `7c30a7dcc9950781f095a837a26bbbfe87684c8f` had four remaining CI failures caused by stale source contracts in DNSMasq, WAN route, HTTPD and Process integration. The WAN source checker and the IPv6 checker were repaired and passed on exact SHA 24e8. This commit updates the four remaining contracts to inspect `create_hosts_lan_internal()`, require lock → snapshot → publish → unlock, require the BOUND current-snapshot path, and require deconfig metadata → host publish → success.
+- The production SHA `7c30a7dcc9950781f095a837a26bbbfe87684c8f` exposed stale contracts in DNSMasq, WAN route, HTTPD and Process. DNSMasq #46285189428, WAN route #46285189434 and MiniUPnP #46285189432 pass on `aae4d386`; the HTTPD and Process failures were stale expectations for update_hosts_ap success-gate/function naming and are corrected in the next checker-only commit. XY-C1 Build/TRX/artifact #46285189453 passes on `aae4d386`.
 - Main's latest infosvr PID-file EINTR job #46284862992, Process inventory #46284863006, AI handoff #46284863017 and MiniUPnP #46284862898 PASS on `b0561b85d2a0e7fd78ff66bd5e6770579a99ea16`; NVRAM #46284862961 and XY-C1 #46284862923 were pending at last poll. Earlier XY-C1 run #46284395753 on 7c30a was still building; it has not yet been counted as L3.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; branch: `main`; checker-repair parent SHA: `b0561b85d2a0e7fd78ff66bd5e6770579a99ea16`.
+- Repository: `Arlene206/padavan-4.4-2`; branch: `main`; current parent SHA: `aae4d386e56ca648173dfdddce0afc75a3665ee1`; the new atomic commit only updates the two AP DHCP source-contract assertions and the handoff/log state.
 - Production source fix `7c30a7dcc9950781f095a837a26bbbfe87684c8f` and its targeted checker updates `24e81119323f08461252cb777c89315d3dfc2fdf` are already on main. The new checker-only commit touches DNSMasq, WAN route, HTTPD and Process source-contract checks only; no production C source is modified.
 - Backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not change it.
 
@@ -21,17 +21,17 @@
 
 ## Verification boundary
 
-- The AP production fix is not yet closed across the whole repository: confirm that DNSMasq #, WAN-route #, HTTPD # and Process integration reruns pass on the exact new checker-repair SHA. Do not weaken lock-before-snapshot or deconfig commit-order assertions to obtain green checks.
-- Exact-main b0561 infosvr, Process, AI and MiniUPnP jobs passed; NVRAM and XY-C1 were pending at last poll. Require XY-C1 Build, TRX verification and artifact upload on one exact SHA before making any new L3 claim. Earlier iNIC L3 evidence is tied to 09e8 only.
+- AP production fix L3 is confirmed: exact SHA `aae4d386e56ca648173dfdddce0afc75a3665ee1` passed XY-C1 Build, TRX validation and artifact upload; DNSMasq, WAN route, MiniUPnP and AI handoff also passed. HTTPD and Process Actions failed only on stale AP `update_hosts_ap()` source-contract assertions; those exact assertions are corrected in the current pending checker commit. Preserve the real lock → snapshot → success-gate → internal publish → unlock ordering.
+- Infosvr bounded PID-file EINTR regression, Process inventory and NVRAM regressions passed on `b0561b85d2a0e7fd78ff66bd5e6770579a99ea16`; exact-head XY-C1 had not completed on b0561. Earlier iNIC L3 evidence remains tied to `09e8cd444b3f087074aa1d7814940d568e45f9e0`.
 - Physical router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Verify this checker-repair commit. On failure inspect the exact failing source assertion and update it without weakening the invariant. After the four affected jobs pass on one SHA, inspect XY-C1 Build/TRX/artifact for an exact main SHA and resume the first independent stability issue from the roadmap. Pending work must not block independent implementation.
+Recheck the HTTPD and Process exact-head Actions for this AP hostname contract repair. If they pass, the serialized AP DHCP fix is closed at source/host/product-build levels. Next resume an independent infosvr startup error-path defect: the `daemon()` failure path currently closes its socket before preserving errno and exits using errno after cleanup. Correct this fail-safe path with a source-contract regression, then require exact-head infosvr and XY-C1 Actions.
 
 ## Exact first action for the next GPT
 
-Fetch Actions for the exact current main SHA. Require DNSMasq lifecycle, WAN route status, HTTPD security/DHCP lease reconciliation, Process lifecycle integration, AI handoff and XY-C1 Build/TRX/artifact to pass on that same SHA. If any job is pending, pursue the next independent userland lifecycle/I/O defect; do not repeat the AP host snapshot race, D6 callback status or prior iNIC audit.
+Fetch Actions for the exact current main SHA and confirm HTTPD authentication/security and Process lifecycle jobs pass with the corrected AP lock/snapshot/publish order assertions. Then fix infosvr `daemon()` error preservation as the next independent source task; the aae4 SHA already passed XY-C1 Build/TRX/artifact. Do not repeat the AP host snapshot race, DHCP callback status repair or prior iNIC audit.
 
 ## Mandatory handoff checkpoint
 

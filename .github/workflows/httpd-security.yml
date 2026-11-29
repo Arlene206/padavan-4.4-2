@@ -2917,12 +2917,14 @@ jobs:
           assert "lan_dhcp_snapshot_end" in lan_update_ap
           host_lock = lan_update_ap_compact.index("dnsmasq_lifecycle_lock_acquire_path(")
           snapshot_call = lan_update_ap_compact.index("rc_wan_nvram_copy_snapshot(")
-          snapshot_failure = lan_update_ap_compact.index("if (status != 0)", snapshot_call)
+          snapshot_success_gate = lan_update_ap_compact.index("if (status == 0)", snapshot_call)
           publish_hosts = lan_update_ap_compact.index(
               "create_hosts_lan_internal(lan_ipaddr, lan_dname, hosts_lock)"
           )
+          snapshot_failure_log = lan_update_ap_compact.index("else logmessage(", publish_hosts)
           host_unlock = lan_update_ap_compact.index("dnsmasq_lifecycle_lock_release(hosts_lock)")
-          assert host_lock < snapshot_call < snapshot_failure < publish_hosts < host_unlock
+          assert host_lock < snapshot_call < snapshot_success_gate < publish_hosts
+          assert publish_hosts < snapshot_failure_log < host_unlock
           assert "rc_wan_nvram_copy_value(" not in lan_update_ap
           assert "nvram_safe_get(" not in lan_update_ap
           assert "lan_hosts_retry" not in lan_update_ap

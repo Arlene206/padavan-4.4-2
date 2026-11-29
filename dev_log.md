@@ -1,3 +1,11 @@
+## 2026-11-29 — Align HTTPD and Process AP hostname-lock contracts
+
+- Exact main `aae4d386e56ca648173dfdddce0afc75a3665ee1`: DNSMasq lifecycle #46285189428, WAN route #46285189434, MiniUPnP #46285189432, AI handoff #46285189435 and XY-C1 Build/TRX/artifact #46285189453 all PASS.
+- HTTPD #46285189465 and Process lifecycle #46285189461 failed only at stale source-contract assertions for `update_hosts_ap()`: HTTPD expected a generic `if (status != 0)` before publication despite the real success-gated internal publish, while Process expected the removed two-argument `create_hosts_lan()` instead of `create_hosts_lan_internal(..., hosts_lock)`. Updated the checks to enforce lock → snapshot → success gate → internal publish → unlock and to require snapshot-failure logging before unlock. Production ordering is unchanged.
+- The new exact-head reruns are pending; no HTTPD/Process PASS is claimed until their Actions complete. XY-C1 product L3 for the AP production fix is now confirmed by successful Build, TRX and artifact upload on exact SHA `aae4d386e56ca648173dfdddce0afc75a3665ee1`.
+
+---
+
 ## 2026-11-29 — Repair stale AP DHCP source contracts across userland workflows
 
 - Exact SHA `24e81119323f08461252cb777c89315d3dfc2fdf` passed WAN DHCP callback (#46284650219), IPv6 service-type (#46284650215), AI handoff (#46284650217) and MiniUPnP (#46284650195).

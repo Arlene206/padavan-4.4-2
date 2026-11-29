@@ -2289,9 +2289,14 @@ jobs:
           assert "lan_dhcp_snapshot_begin" in hosts_ap
           assert "lan_dhcp_snapshot_get" in hosts_ap
           assert "lan_dhcp_snapshot_end" in hosts_ap
+          host_lock_at = hosts_ap_compact.index("dnsmasq_lifecycle_lock_acquire_path(")
           host_snapshot_at = hosts_ap_compact.index("rc_wan_nvram_copy_snapshot(")
-          host_create_at = hosts_ap_compact.index("create_hosts_lan(lan_ipaddr, lan_dname)")
-          assert host_snapshot_at < hosts_ap_compact.index("if (status != 0)", host_snapshot_at) < host_create_at
+          host_publish_gate = hosts_ap_compact.index("if (status == 0)", host_snapshot_at)
+          host_create_at = hosts_ap_compact.index(
+              "create_hosts_lan_internal(lan_ipaddr, lan_dname, hosts_lock)"
+          )
+          host_unlock_at = hosts_ap_compact.index("dnsmasq_lifecycle_lock_release(hosts_lock)")
+          assert host_lock_at < host_snapshot_at < host_publish_gate < host_create_at < host_unlock_at
           assert "rc_wan_nvram_copy_value(" not in hosts_ap
           assert "nvram_safe_get(" not in hosts_ap
           assert "test_transactional_ap_host_identity_snapshot" in wan_nvram_regression
