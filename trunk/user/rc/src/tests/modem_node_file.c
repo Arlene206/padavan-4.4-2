@@ -517,6 +517,83 @@ test_qmi_wdm_add_remove_interleavings(const char *directory)
 }
 
 
+
+static void
+test_qmi_pending_start_retains_rollback_identity(const char *directory)
+{
+	char state_directory[PATH_MAX], client_id_path[PATH_MAX], pdh_path[PATH_MAX];
+	char owner_port_id[64];
+	int n, client_id = -1, pdh_handle = -1, owner_devnum = 0;
+	int client_status, pdh_status, owner_status, session_present = -1;
+	int attempt_status, ambiguous_session, stop_required = -1, status;
+
+	n = snprintf(state_directory, sizeof(state_directory),
+		     "%s/qmi-pending-start", directory);
+	assert(n > 0 && n < (int)sizeof(state_directory));
+	assert(mkdir(state_directory, 0700) == 0);
+	n = snprintf(client_id_path, sizeof(client_id_path),
+		     "%s/qmi-client-id", state_directory);
+	assert(n > 0 && n < (int)sizeof(client_id_path));
+	n = snprintf(pdh_path, sizeof(pdh_path),
+		     "%s/qmi-handle-pdh", state_directory);
+	assert(n > 0 && n < (int)sizeof(pdh_path));
+
+	/* Reserve the physical owner and exact WDS CID before a start request. */
+	assert(modem_qmi_owner_file_write(state_directory, "1-1.2", 7) == 0);
+	test_qmi_status_marker_write(client_id_path, "17\n");
+	assert(modem_qmi_status_file_publish_pending(pdh_path) == 0);
+
+	client_status = modem_qmi_status_file_read(client_id_path, &client_id);
+	pdh_status = modem_qmi_status_file_read(pdh_path, &pdh_handle);
+	assert(client_status == 0 && client_id == 17);
+	assert(pdh_status == EINVAL && pdh_handle == -1);
+	owner_status = modem_qmi_owner_file_read(
+		state_directory, &owner_devnum, owner_port_id, sizeof(owner_port_id));
+	assert(modem_qmi_owner_session_preflight(
+		client_status, pdh_status, owner_status, owner_port_id, owner_devnum,
+		"1-1.2", 7, &session_present) == 0);
+	assert(session_present == 1);
+
+	/* uqmi failed after the request may have reached the modem: rollback is mandatory. */
+	attempt_status = modem_qmi_start_attempt_status(1, pdh_handle);
+	ambiguous_session = modem_qmi_start_attempt_is_ambiguous(
+		1, pdh_handle, pdh_status);
+	assert(attempt_status != 0 && ambiguous_session);
+	assert(modem_qmi_start_attempt_requires_stop(
+		attempt_status, ambiguous_session));
+	assert(modem_qmi_stop_preflight(client_id, client_status, pdh_handle,
+					pdh_status, &stop_required) == 0);
+	assert(stop_required == 1);
+
+	/* A failed rollback stop cannot delete the pending marker, CID or owner. */
+	status = modem_qmi_command_status(1);
+	assert(status != 0);
+	assert(!modem_qmi_owner_markers_absent(client_status, pdh_status));
+	client_status = modem_qmi_status_file_read(client_id_path, &client_id);
+	pdh_status = modem_qmi_status_file_read(pdh_path, &pdh_handle);
+	assert(client_status == 0 && client_id == 17);
+	assert(pdh_status == EINVAL && pdh_handle == -1);
+	assert(modem_qmi_stop_preflight(client_id, client_status, pdh_handle,
+					pdh_status, &stop_required) == 0);
+	assert(stop_required == 1);
+	owner_status = modem_qmi_owner_file_read(
+		state_directory, &owner_devnum, owner_port_id, sizeof(owner_port_id));
+	assert(owner_status == 0 && owner_devnum == 7 &&
+	       strcmp(owner_port_id, "1-1.2") == 0);
+
+	/* The dispatcher may retire a failed-start reservation only after both markers vanish. */
+	assert(unlink(pdh_path) == 0);
+	assert(unlink(client_id_path) == 0);
+	client_status = modem_qmi_status_file_read(client_id_path, &client_id);
+	pdh_status = modem_qmi_status_file_read(pdh_path, &pdh_handle);
+	assert(modem_qmi_owner_markers_absent(client_status, pdh_status));
+	assert(modem_qmi_owner_file_remove(state_directory) == 0);
+	assert(modem_qmi_owner_file_read(
+		state_directory, &owner_devnum, owner_port_id, sizeof(owner_port_id)) == ENOENT);
+	assert(rmdir(state_directory) == 0);
+}
+
+
 int
 main(void)
 {
@@ -644,6 +721,7 @@ main(void)
 	test_qmi_session_lock_serializes_forked_waiter(directory);
 	test_qmi_stop_cleanup_preserves_retry_state(directory);
 	test_qmi_wdm_add_remove_interleavings(directory);
+	test_qmi_pending_start_retains_rollback_identity(directory);
 
 	/* The global QMI lock serializes different control-node/hotplug callers. */
 	n = snprintf(lock_path, sizeof(lock_path), "%s/qmi-session.lock", root);

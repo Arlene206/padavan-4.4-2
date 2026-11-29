@@ -1,3 +1,13 @@
+## 2026-11-29 08:33:00 CST (UTC+8) — Test ambiguous QMI start rollback identity retention
+
+- Parent SHA: `f955244fbba32ba8ef076048cd118ccae4c8d6f7`. Exact-head Actions before this slice: XY-C1 Firmware Validation#46207361169=in_progress; NVRAM transaction boundary audit#46207361139=in_progress; AI handoff documentation contract#46207361187=success; USB modem WDM/NDIS physical identity stability#46207361164=success; Process lifecycle inventory - f955244fbba32ba8ef076048cd118ccae4c8d6f7#46207361123=success; HTTPD Authentication and Security Regression#46207361142=success.
+- Added a filesystem-backed pending-PDH test using the production atomic pending-marker publisher and secure status reader. It proves a failed ambiguous start requires a stop using the same persisted WDS CID; a failed rollback preserves the pending marker and physical owner for retry.
+- Extended the USB workflow source contract to enforce pending publication before `uqmi --start-network`, ambiguity detection before rollback, and owner retirement only after positive absence of both recovery markers.
+- No product source changed. Local test is NOT RUN; exact-head GitHub Actions are the verification gate. No hardware L4 claim.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:32:00 CST (UTC+8) — Test interleaved WDM ADD/REMOVE owner arbitration
 
 - Parent SHA: `1a2439af8ebe6d5a76dfccd7cae0924e492407df`. Exact-head run statuses at the time of this slice: NVRAM transaction boundary audit#46207183471=in_progress; USB modem WDM/NDIS physical identity stability#46207183499=success; AI handoff documentation contract#46207183505=success; Process lifecycle inventory - 1a2439af8ebe6d5a76dfccd7cae0924e492407df#46207183485=success; HTTPD Authentication and Security Regression#46207183487=success; XY-C1 Firmware Validation#46207183474=success.

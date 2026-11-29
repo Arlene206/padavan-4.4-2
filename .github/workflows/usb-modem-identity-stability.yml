@@ -583,6 +583,10 @@ jobs:
           assert "modem_qmi_client_id_release_allowed(cleanup_status)" in test
           assert "modem_qmi_owner_markers_absent(client_status, pdh_status)" in test
           assert "test_qmi_wdm_add_remove_interleavings(directory);" in test
+          assert "test_qmi_pending_start_retains_rollback_identity(directory);" in test
+          assert "modem_qmi_status_file_publish_pending(pdh_path)" in test
+          assert "modem_qmi_start_attempt_is_ambiguous(" in test
+          assert "modem_qmi_start_attempt_requires_stop(" in test
           assert 'modem_qmi_owner_hotplug_cleanup_allowed(\n\t\t0, preflight_status' in test
           assert 'modem_qmi_owner_hotplug_cleanup_allowed(\n\t\t1, preflight_status' in test
 
@@ -1369,6 +1373,16 @@ jobs:
           assert start_rollback_gate < start_rollback_call < partial_cleanup
           assert "ambiguous QMI start rollback failed" in qmi_start_function
           assert "cannot remove failed QMI packet-data handle" in qmi_start_function
+          pending_publish = qmi_start_function.index("modem_qmi_status_file_publish_pending(QMI_HANDLE_PDH)")
+          start_command = qmi_start_function.index("start_status = _eval(start_argv, NULL, 0, NULL)")
+          start_pdh_read = qmi_start_function.index("pdh_handle = get_qmi_handle(QMI_HANDLE_PDH)", start_command)
+          start_ambiguity = qmi_start_function.index("modem_qmi_start_attempt_is_ambiguous(start_status,", start_pdh_read)
+          start_rollback_gate = qmi_start_function.index("if (modem_qmi_start_attempt_requires_stop(", start_ambiguity)
+          start_rollback_call = qmi_start_function.index("qmi_control_network_rollback_start(device_path)", start_rollback_gate)
+          assert pending_publish < start_command < start_pdh_read < start_ambiguity < start_rollback_gate < start_rollback_call
+          owner_reservation_check = qmi_control.index("modem_qmi_owner_markers_absent(client_id_status, pdh_status)", qmi_start_at)
+          owner_reservation_remove = qmi_control.index("modem_qmi_owner_file_remove(MODEM_NODE_DIR)", owner_reservation_check)
+          assert qmi_start_at < owner_reservation_check < owner_reservation_remove
           for policy_case in (
               "test_qmi_stop_status_requires_success_before_cleanup",
               "test_qmi_start_requires_command_success_and_valid_handle",

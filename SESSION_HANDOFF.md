@@ -1,3 +1,22 @@
+## 2026-11-29 — Verify pending QMI start preserves rollback identity
+
+- Parent main SHA: `f955244fbba32ba8ef076048cd118ccae4c8d6f7`. Exact-head Actions at start of this slice: XY-C1 Firmware Validation#46207361169=in_progress; NVRAM transaction boundary audit#46207361139=in_progress; AI handoff documentation contract#46207361187=success; USB modem WDM/NDIS physical identity stability#46207361164=success; Process lifecycle inventory - f955244fbba32ba8ef076048cd118ccae4c8d6f7#46207361123=success; HTTPD Authentication and Security Regression#46207361142=success; do not attribute them to this commit.
+- Added an on-disk ambiguous-start regression using the production `modem_qmi_status_file_publish_pending()` and strict status reader. It proves a pending nonnumeric PDH keeps the saved WDS CID and USB owner, makes the failed start require rollback, and remains retryable with the same CID when rollback stop fails. The test also pins the dispatcher rule that an owner reservation is retired only after both markers are positively absent.
+- Extended the USB workflow contract to assert the production pending-marker → uqmi request → PDH read → ambiguity classification → rollback ordering and the marker-gated owner retirement.
+- Exact-head USB/AI/XY-C1 Actions for THIS COMMIT are pending; no local host or hardware result is claimed.
+
+## First action for the next GPT
+
+1. Inspect exact-head USB modem and AI handoff Actions for THIS COMMIT; repair any compile, ASan/UBSan, or source-contract failure at the causal step.
+2. Inspect exact-head XY-C1 firmware build, TRX validation and artifact upload. If pending, continue independent security work rather than waiting.
+3. Audit the ALIDDNS API transport / CA bootstrap security issue noted in the closed PR and roadmap. Compare main directly, identify any still-live AccessKeySecret exposure through OpenSSL `-hmac` argv or insecure CA bootstrap state, and make a source-level fix with a regression if confirmed. Keep the frozen backup unchanged.
+
+## Session boundary
+
+Continue on `main` only; preserve backup branch unchanged. Record exact SHAs and results, not inherited branch or parent status.
+
+---
+
 ## 2026-11-29 — Exercise interleaved two-modem WDM ADD/REMOVE ownership
 
 - Parent main SHA: `1a2439af8ebe6d5a76dfccd7cae0924e492407df`. Exact-head Actions at the start of this slice: NVRAM transaction boundary audit#46207183471=in_progress; USB modem WDM/NDIS physical identity stability#46207183499=success; AI handoff documentation contract#46207183505=success; Process lifecycle inventory - 1a2439af8ebe6d5a76dfccd7cae0924e492407df#46207183485=success; HTTPD Authentication and Security Regression#46207183487=success; XY-C1 Firmware Validation#46207183474=success. Do not transfer those parent results to this commit.
