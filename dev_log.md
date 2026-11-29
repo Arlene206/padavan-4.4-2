@@ -1,3 +1,12 @@
+## 2026-11-29 08:32:00 CST (UTC+8) — Test interleaved WDM ADD/REMOVE owner arbitration
+
+- Parent SHA: `1a2439af8ebe6d5a76dfccd7cae0924e492407df`. Exact-head run statuses at the time of this slice: NVRAM transaction boundary audit#46207183471=in_progress; USB modem WDM/NDIS physical identity stability#46207183499=success; AI handoff documentation contract#46207183505=success; Process lifecycle inventory - 1a2439af8ebe6d5a76dfccd7cae0924e492407df#46207183485=success; HTTPD Authentication and Security Regression#46207183487=success; XY-C1 Firmware Validation#46207183474=success.
+- Added a real-filesystem two-device QMI interleaving regression to `tests/modem_node_file.c`: same-owner ADD/REMOVE with active PDH does not erase the CID, foreign ADD/REMOVE cannot clear the first device's state, and exact-owner REMOVE can clean the CID only after PDH absence and then retire the owner after positive two-marker absence.
+- Extended the USB workflow's source contract to verify this test is registered and that the production WDM path re-reads both recovery markers before owner removal. No production code changes. Local test execution is NOT RUN; Actions are the verification gate.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:31:00 CST (UTC+8) — Add QMI stop teardown retry-state regression
 
 - Parent SHA: `0484a170307ced6e1ba7dbc775d44525fe0217a0`. Parent exact-head checks: AI handoff documentation contract#46206768767=success; Process lifecycle inventory - 0484a170307ced6e1ba7dbc775d44525fe0217a0#46206767958=success; USB modem WDM/NDIS physical identity stability#46206768037=success; HTTPD Authentication and Security Regression#46206768002=success; XY-C1 Firmware Validation#46206768172=success; NVRAM transaction boundary audit#46206768115=success.

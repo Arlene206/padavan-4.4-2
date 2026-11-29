@@ -1,3 +1,22 @@
+## 2026-11-29 — Exercise interleaved two-modem WDM ADD/REMOVE ownership
+
+- Parent main SHA: `1a2439af8ebe6d5a76dfccd7cae0924e492407df`. Exact-head Actions at the start of this slice: NVRAM transaction boundary audit#46207183471=in_progress; USB modem WDM/NDIS physical identity stability#46207183499=success; AI handoff documentation contract#46207183505=success; Process lifecycle inventory - 1a2439af8ebe6d5a76dfccd7cae0924e492407df#46207183485=success; HTTPD Authentication and Security Regression#46207183487=success; XY-C1 Firmware Validation#46207183474=success. Do not transfer those parent results to this commit.
+- Added an on-disk two-device interleaving regression: same-owner WDM ADD and REMOVE while PDH exists preserve the CID; foreign-device ADD/REMOVE are rejected by owner arbitration; foreign REMOVE remains rejected after PDH is absent; only the exact physical owner's REMOVE may clear the stale CID and retire the owner after both markers read as absent.
+- Extended the USB workflow to execute the interleaving test and assert that production WDM hotplug uses the shared lock, then re-reads both markers before removing the owner.
+- Host test/CI for this commit is pending. No local test or router/hardware result is claimed.
+
+## First action for the next GPT
+
+1. Inspect exact-head USB modem and AI handoff Actions for THIS COMMIT; fix the first causal regression or contract failure.
+2. Check XY-C1 build, TRX and artifact on this exact source SHA; parent results are not inherited. If still running, continue independent work.
+3. Extend QMI start rollback and WDM ADD/REMOVE races using state transitions that prove ambiguous-start CID/PDH/owner markers remain recoverable. Physical multi-modem/hub and real uqmi hardware validation remain NOT VERIFIED.
+
+## Session boundary
+
+Continue on `main` only; preserve the frozen backup branch unchanged. Inspect exact-SHA Actions, complete a safe slice, and keep the next task precise.
+
+---
+
 ## 2026-11-29 — Add on-disk QMI teardown retry-state regression
 
 - Parent main SHA: `0484a170307ced6e1ba7dbc775d44525fe0217a0`. The prior fork/flock regression is verified on this parent: AI handoff documentation contract#46206768767=success; Process lifecycle inventory - 0484a170307ced6e1ba7dbc775d44525fe0217a0#46206767958=success; USB modem WDM/NDIS physical identity stability#46206768037=success; HTTPD Authentication and Security Regression#46206768002=success; XY-C1 Firmware Validation#46206768172=success; NVRAM transaction boundary audit#46206768115=success. The two-device owner-preflight parent `d0a9ab1...` had its exact-head USB, AI, Process, HTTPD, NVRAM and XY-C1 checks PASS.

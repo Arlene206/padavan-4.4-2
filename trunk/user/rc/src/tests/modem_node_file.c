@@ -412,6 +412,111 @@ test_qmi_stop_cleanup_preserves_retry_state(const char *directory)
 }
 
 
+
+static int
+test_qmi_hotplug_owner_preflight(const char *directory,
+				 const char *client_id_path,
+				 const char *pdh_path,
+				 const char *port_id, int devnum,
+				 int *session_present, int *client_id,
+				 int *client_status_out, int *pdh_status_out)
+{
+	char owner_port_id[64];
+	int owner_devnum = 0, owner_status, pdh_handle = -1;
+
+	*client_id = -1;
+	*client_status_out = modem_qmi_status_file_read(client_id_path, client_id);
+	*pdh_status_out = modem_qmi_status_file_read(pdh_path, &pdh_handle);
+	owner_status = modem_qmi_owner_file_read(directory, &owner_devnum,
+						 owner_port_id, sizeof(owner_port_id));
+	return modem_qmi_owner_session_preflight(
+		*client_status_out, *pdh_status_out, owner_status,
+		owner_port_id, owner_devnum, port_id, devnum, session_present);
+}
+
+static void
+test_qmi_wdm_add_remove_interleavings(const char *directory)
+{
+	char state_directory[PATH_MAX], client_id_path[PATH_MAX], pdh_path[PATH_MAX];
+	char owner_port_id[64];
+	int n, session_present = -1, client_id = -1;
+	int client_status, pdh_status, preflight_status;
+	int owner_devnum = 0, pdh_handle = -1;
+
+	n = snprintf(state_directory, sizeof(state_directory),
+		     "%s/qmi-hotplug-interleave", directory);
+	assert(n > 0 && n < (int)sizeof(state_directory));
+	assert(mkdir(state_directory, 0700) == 0);
+	n = snprintf(client_id_path, sizeof(client_id_path),
+		     "%s/qmi-client-id", state_directory);
+	assert(n > 0 && n < (int)sizeof(client_id_path));
+	n = snprintf(pdh_path, sizeof(pdh_path),
+		     "%s/qmi-handle-pdh", state_directory);
+	assert(n > 0 && n < (int)sizeof(pdh_path));
+	test_qmi_stop_seed_retry_state(state_directory, client_id_path, pdh_path);
+
+	/* Same-owner WDM ADD is never allowed to clear an active global CID. */
+	preflight_status = test_qmi_hotplug_owner_preflight(
+		state_directory, client_id_path, pdh_path, "1-1.2", 7,
+		&session_present, &client_id, &client_status, &pdh_status);
+	assert(preflight_status == 0 && session_present == 1 && client_id == 17);
+	assert(!modem_qmi_owner_hotplug_cleanup_allowed(
+		0, preflight_status, client_id, client_status, pdh_status));
+	test_qmi_stop_assert_retry_state(state_directory, client_id_path,
+					 pdh_path, 1);
+
+	/* A second modem's ADD or REMOVE must not touch the first modem's CID. */
+	preflight_status = test_qmi_hotplug_owner_preflight(
+		state_directory, client_id_path, pdh_path, "1-1.3", 8,
+		&session_present, &client_id, &client_status, &pdh_status);
+	assert(preflight_status == EXDEV && session_present == 1);
+	assert(!modem_qmi_owner_hotplug_cleanup_allowed(
+		0, preflight_status, client_id, client_status, pdh_status));
+	assert(!modem_qmi_owner_hotplug_cleanup_allowed(
+		1, preflight_status, client_id, client_status, pdh_status));
+	test_qmi_stop_assert_retry_state(state_directory, client_id_path,
+					 pdh_path, 1);
+
+	/* The owning modem's REMOVE still preserves CID while its PDH is present. */
+	preflight_status = test_qmi_hotplug_owner_preflight(
+		state_directory, client_id_path, pdh_path, "1-1.2", 7,
+		&session_present, &client_id, &client_status, &pdh_status);
+	assert(preflight_status == 0 && session_present == 1);
+	assert(!modem_qmi_owner_hotplug_cleanup_allowed(
+		1, preflight_status, client_id, client_status, pdh_status));
+	test_qmi_stop_assert_retry_state(state_directory, client_id_path,
+					 pdh_path, 1);
+
+	/* Once PDH is confirmed absent, foreign REMOVE remains blocked. */
+	assert(unlink(pdh_path) == 0);
+	preflight_status = test_qmi_hotplug_owner_preflight(
+		state_directory, client_id_path, pdh_path, "1-1.3", 8,
+		&session_present, &client_id, &client_status, &pdh_status);
+	assert(preflight_status == EXDEV && session_present == 1);
+	assert(!modem_qmi_owner_hotplug_cleanup_allowed(
+		1, preflight_status, client_id, client_status, pdh_status));
+	test_qmi_stop_assert_retry_state(state_directory, client_id_path,
+					 pdh_path, 0);
+
+	/* Only the exact owner's REMOVE may reconcile the stale CID and owner. */
+	preflight_status = test_qmi_hotplug_owner_preflight(
+		state_directory, client_id_path, pdh_path, "1-1.2", 7,
+		&session_present, &client_id, &client_status, &pdh_status);
+	assert(preflight_status == 0 && session_present == 1);
+	assert(modem_qmi_owner_hotplug_cleanup_allowed(
+		1, preflight_status, client_id, client_status, pdh_status));
+	assert(unlink(client_id_path) == 0);
+	client_status = modem_qmi_status_file_read(client_id_path, &client_id);
+	pdh_status = modem_qmi_status_file_read(pdh_path, &pdh_handle);
+	assert(client_status == ENOENT && pdh_status == ENOENT);
+	assert(modem_qmi_owner_markers_absent(client_status, pdh_status));
+	assert(modem_qmi_owner_file_remove(state_directory) == 0);
+	assert(modem_qmi_owner_file_read(state_directory, &owner_devnum,
+					 owner_port_id, sizeof(owner_port_id)) == ENOENT);
+	assert(rmdir(state_directory) == 0);
+}
+
+
 int
 main(void)
 {
@@ -538,6 +643,7 @@ main(void)
 	test_qmi_owner_session_preflight_two_device_arbitration(directory);
 	test_qmi_session_lock_serializes_forked_waiter(directory);
 	test_qmi_stop_cleanup_preserves_retry_state(directory);
+	test_qmi_wdm_add_remove_interleavings(directory);
 
 	/* The global QMI lock serializes different control-node/hotplug callers. */
 	n = snprintf(lock_path, sizeof(lock_path), "%s/qmi-session.lock", root);
