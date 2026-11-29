@@ -31,6 +31,7 @@
 #include "switch.h"
 #include "switch_status_policy.h"
 #include "switch_cli_parse_policy.h"
+#include "inic_switch_backend_policy.h"
 
 ////////////////////////////////////////////////////////////////////////////////
 // MIB COUNTERS
@@ -281,14 +282,14 @@ int phy_bridge_mode(unsigned int bridge_mode, int isolated_mode)
 
 inline int phy_isolate_inic(unsigned int inic_isolated)
 {
-	// N.A.
-	return 0;
+	(void)inic_isolated;
+	return inic_switch_backend_unsupported();
 }
 
 inline int phy_disable_inic(unsigned int inic_disabled)
 {
-	// N.A.
-	return 0;
+	(void)inic_disabled;
+	return inic_switch_backend_unsupported();
 }
 
 int phy_clear_mac_table(void)

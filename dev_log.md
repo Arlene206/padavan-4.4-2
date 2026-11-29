@@ -1,3 +1,15 @@
+## 2026-11-29 — Fail closed for unsupported MTK iNIC switch controls
+
+- Parent main SHA: `2943c9000e19aaae627367b50b462e8c5d2d5385`.
+- `switch_mtk_esw.c` implemented `phy_isolate_inic()` and `phy_disable_inic()` as N.A. no-op stubs returning zero. When the optional RT3352 MII iNIC control path is combined with the MTK switch backend, `net_wifi.c` interprets zero as successful isolation/RGMII control even though no switch ioctl ran.
+- Added a shared unsupported-capability policy returning positive `EOPNOTSUPP` and setting `errno`, matching the MTK backend's positive-errno return convention. Both stubs now fail explicitly; RTL8367 ioctl operations are unchanged.
+- Added a GNU89/Werror ASan/UBSan fixture, source assertions that both stubs call the helper and cannot return success, and exact push/PR path triggers in the iNIC regression workflow.
+- Local fixture result: PASS. No full RC/MIPS firmware build or hardware test is claimed. The combined board configuration was not found in the scanned shipped board configuration files, so record this as defensive backend correctness, not a verified deployed-board incident.
+- Exact-SHA host workflow and AI handoff validation are pending on the new commit. XY-C1 production-input run #46296756687 for source SHA `ac9e0771` remained in progress at last poll (Build active; TRX/artifact pending).
+- Next: verify exact SHA iNIC/AI workflows, finish the existing XY-C1 run, then continue an independent userland stability/security fix.
+
+---
+
 ## 2026-11-29 — Restore the validator-required active-task handoff section
 
 - Parent main SHA: `f97916cbab8735dd4ddaa11f849ac68874184449`.

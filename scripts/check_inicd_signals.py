@@ -62,6 +62,9 @@ test = read("trunk/user/rc/src/tests/inicd_signal_policy.c")
 schedule_policy = read("trunk/user/rc/src/wireless_guest_schedule_policy.h")
 schedule_test = read("trunk/user/rc/src/tests/wireless_guest_schedule_policy.c")
 wifi = read("trunk/user/rc/src/net_wifi.c")
+mtk_switch = read("trunk/user/rc/src/switch_mtk_esw.c")
+mtk_inic_policy = read("trunk/user/rc/src/inic_switch_backend_policy.h")
+mtk_inic_test = read("trunk/user/rc/src/tests/inic_switch_backend_policy.c")
 rc = read("trunk/user/rc/src/rc.c")
 rc_header = read("trunk/user/rc/src/rc.h")
 pidfile_header = read("trunk/user/shared/src/process_pidfile.h")
@@ -355,6 +358,20 @@ assert "test_inic_radio_start_disable_attempts_power_off_after_isolation_failure
     "trunk/user/rc/src/tests/wireless_radio_policy.c"
 )
 
+# The MTK ESW backend does not implement the iNIC isolation/RGMII controls.
+# Its former N.A. stubs returned success, making the higher-level radio path
+# believe that isolation and port control had succeeded when no ioctl ran.
+assert '#include "inic_switch_backend_policy.h"' in mtk_switch
+assert "EOPNOTSUPP" in mtk_inic_policy
+assert "errno = EOPNOTSUPP;" in mtk_inic_policy
+for signature in ("inline int phy_isolate_inic(", "inline int phy_disable_inic("):
+    body = function_body(mtk_switch, signature)
+    assert "return inic_switch_backend_unsupported();" in body
+    assert "return 0;" not in body
+assert "test_unsupported_capability_is_not_reported_as_success" in mtk_inic_test
+assert "MTK iNIC unsupported-capability policy: PASS" in mtk_inic_test
+
+
 paths = (
     ".github/workflows/inicd-signal-stability.yml",
     "scripts/check_inicd_signals.py",
@@ -364,6 +381,9 @@ paths = (
     "trunk/user/rc/src/inicd_signal_policy.h",
     "trunk/user/rc/src/tests/inicd_signal_policy.c",
     "trunk/user/rc/src/net_wifi.c",
+    "trunk/user/rc/src/switch_mtk_esw.c",
+    "trunk/user/rc/src/inic_switch_backend_policy.h",
+    "trunk/user/rc/src/tests/inic_switch_backend_policy.c",
     "trunk/user/rc/src/wireless_guest_schedule_policy.h",
     "trunk/user/rc/src/tests/wireless_guest_schedule_policy.c",
     "trunk/user/rc/src/rc.c",
