@@ -1,3 +1,11 @@
+## 2026-11-29 — Align SmartDNS restore checker with the shared launch helper
+
+- DNSMasq exact-SHA run #46312909512 on `80249bd189bcc1889575eaa54f4a2f03bb79b73b` passed the SmartDNS argv regression, the lifecycle checker, and the updated count of ten startup rollback calls. It then failed on one additional stale source assertion requiring the removed direct `smartdns_Bin ... "${args:-}"` command inside `smartdns_restore_previous_instance()`.
+- Production restore now calls the common `smartdns_launch_process()` helper and explicitly returns its launch failure status; the checker now pins this helper, its diagnostic/status propagation and absence of the legacy argument-string form.
+- MiniUPnP regression #46312909542 and AI handoff contract #46312909593 PASS on the parent SHA. Exact DNSMasq rerun pending on THIS commit. XY-C1 production run #46312438205 remained in Build XY-C1; TRX/artifact are not yet established. No L3/L4 claim.
+
+---
+
 ## 2026-11-29 — Correct SmartDNS lifecycle source-count contract
 
 - Exact DNSMasq workflow #46312630984 on source checker SHA `b6a16fc66dd4c10ffc9ff1d7afc7e767500bbd9e` ran the full preceding SmartDNS/DNSMasq shell regressions successfully, then failed at `scripts/check_smartdns_dnsmasq_config.py`: a legacy assertion expected eight `smartdns_start_config_rollback()` call sites.

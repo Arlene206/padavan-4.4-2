@@ -474,7 +474,11 @@ assert 'smartdns_start_config_rollback "$dnsmasq_restart_status"' in start
 restore_previous = body(smartdns, "smartdns_restore_previous_instance")
 assert "[ \"${smartdns_previous_running:-0}\" = 1 ] || return 0" in restore_previous
 assert 'smartdns_process_state' in restore_previous
-assert '"$smartdns_Bin" -f -c "$smartdns_Conf" "${args:-}"' in restore_previous
+assert 'smartdns_launch_process' in restore_previous
+assert '_smartdns_launch_status=$?' in restore_previous
+assert 'Cannot launch SmartDNS while restoring the previous instance' in restore_previous
+assert 'return "$_smartdns_launch_status"' in restore_previous
+assert ' "${args:-}"' not in restore_previous
 assert 'smartdns_previous_running=1' in start
 assert start.count("smartdns_restore_previous_instance") == 4
 assert 'smartdns_restore_previous_instance || :' in rollback
