@@ -1,3 +1,22 @@
+## 2026-11-29 — Correct first integration source-contract failure
+
+- Live source commit: `06436d802b1cb783d30d7e38c2736d07147a1ceb`. The USB modem workflow compiled and passed its GNU89 modem identity/metadata regression and earlier policy tests, then failed the WDM source contract because an inherited assertion still expected three separate per-node metadata unlink call sites. The integrated handler deliberately funnels all failure/remove paths through one shared `remove_metadata` label, so the correct invariant is at least one centralized unlink call.
+- This follow-up changes only that stale source-contract count from `>= 3` to `>= 1` and removes a duplicate status-header assertion. It does not weaken production checks; owner-lock ordering, per-event fail-closed paths and metadata cleanup remain asserted.
+- Exact source SHA `06436d8...`: USB run #46205642776 FAIL at the stale count assertion. All twelve preceding unit/regression steps passed, including the expanded lock inode tests and the new QMI owner cleanup policy test. Exact-head HTTPD #46205642725, XY-C1 #46205642768, NVRAM #46205642870, Process inventory #46205642794 and AI handoff #46205642764 were in progress at the last observation.
+- This checker correction has not yet run. No target build or hardware test is claimed.
+
+## First action for the next GPT
+
+1. Inspect exact-head Actions for the checker-correction commit. Fix any newly exposed failures at their first causal assertion/job.
+2. Once USB, HTTPD, Process and NVRAM host checks pass, add interleaved two-modem start/stop/add/remove and rollback-retention tests; verify XY-C1 firmware/TRX/artifact on the source SHA.
+3. Preserve fail-closed handling for ownerless/malformed markers and never clear another modem's global CID. Physical QMI/WDS/hub L4 remains unverified.
+
+## Session boundary
+
+Before context exhaustion, commit one complete safe slice, inspect exact SHA Actions, and keep this handoff pointed at the next concrete implementation/verification task. Continue on `main`; keep the backup read-only and never force-push.
+
+---
+
 ## 2026-11-29 — Integrate global QMI owner and lock into production paths
 
 - Parent main SHA: `d3e1b38a883c5d1801ae4ba2d37dc8bad3496d03`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must remain read-only.

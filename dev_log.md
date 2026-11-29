@@ -1,3 +1,12 @@
+## 2026-11-29 08:18:15 CST (UTC+8) — Fix stale WDM source-contract count
+
+- Parent main SHA: `06436d802b1cb783d30d7e38c2736d07147a1ceb`. USB workflow #46205642776 failed after all C unit/regression steps passed; embedded Python line 262 mapped to an inherited assertion requiring at least three direct calls to `modem_node_file_remove(MODEM_NODE_DIR, device_name)`. New WDM code intentionally centralizes all remove/failure paths at one shared label, leaving one call site.
+- Corrected that contract to require the single shared cleanup call and removed a duplicate status-header assertion. Production code is unchanged and no regression assertion was relaxed.
+- This follow-up commit's exact-head USB/HTTPD/XY-C1/NVRAM/Process/AI checks are pending. No target build or hardware test claimed.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:16:43 CST (UTC+8) — Serialize QMI sessions by persisted physical USB owner
 
 - Parent main SHA: `d3e1b38a883c5d1801ae4ba2d37dc8bad3496d03`. Predecessor exact SHA `d3e1b38a883c5d1801ae4ba2d37dc8bad3496d03` had USB modem #46205371155 PASS, Process #46205371182 PASS and AI handoff #46205371158 PASS; HTTPD #46205371146, XY-C1 #46205371152 and NVRAM #46205371178 were pending.
