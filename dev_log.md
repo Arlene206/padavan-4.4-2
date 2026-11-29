@@ -1,3 +1,12 @@
+## 2026-11-28 — Remove superseded queue duplicates and repair AI roadmap-size gate
+
+- Parent main SHA: bd3b88adb872d5e46802ac3f303fe41aa90c31fe; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Exact-head AI handoff #46215951881 failed because REFACTOR_ROADMAP.md reached 131,638 bytes, 566 bytes over the 131,072-byte hard cap. The preceding compact SESSION_HANDOFF was 4,083 characters; the remaining blocker was six duplicated/superseded P2 queue entries for the now-implemented shared EINTR work. Removed them and replaced them with one active follow-through item while preserving the historical verification ledger.
+- On source SHA bd3b88a, Storage #46215951907 PASS (including the RWFS common_ex caller graph and shared bounded-I/O regression); Samba #46215951954 PASS; EAPOL #46215951915 PASS; Process lifecycle #46215951846 PASS; Process inventory #46215951896 PASS; Watchdog #46215951972 PASS; Firewall #46215951862 PASS; USB modem #46215951869 PASS; WAN DHCP #46215951946 PASS; DNSMasq #46215951839 PASS; Crond #46215951930 PASS; HTTPD auth #46215951859 PASS; WAN route #46215951838 PASS; Router NVRAM update #46215951858 PASS. NVRAM #46215951919 and XY-C1 #46215951921 were still running; same-SHA Build/TRX/artifact was not yet confirmed.
+- Local shared retry-policy GNU89/Werror ASan/UBSan test: PASS. This follow-up changes only handoff/log/roadmap documentation; no production source changes.
+
+---
+
 ## 2026-11-28 — Bound auth and RWFS Optware EINTR retry loops
 
 - Parent main SHA: 2b64bb9889c7c9b5317177b47bc803abc669120e; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.

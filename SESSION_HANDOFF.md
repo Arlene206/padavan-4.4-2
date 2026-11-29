@@ -7,30 +7,30 @@ Continue the same repository development across GPT conversations. Recover once,
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Source parent for this slice: `2b64bb9889c7c9b5317177b47bc803abc669120e`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- Startup protocol and historical handoff were recovered once in this conversation; do not repeat recovery/audit.
-- Prior source slices: USB printer exec-pipe EINTR bound (#af9aa6e); shared RC I/O policy for Samba/Optware/XUPnP/time (#24e053, reset correction #931186, checker alignment #d0aa030); watchdog and firewall procfs retry bounds (#2b64bb9).
-- Exact parent Actions on `2b64bb9889c7c9b5317177b47bc803abc669120e`: watchdog, firewall, DNSMasq, Process lifecycle/inventory, WAN DHCP callback, FULLCONENAT, HTTPD auth/daemon, IPv6 service type and WAN route PASS. NVRAM #46215577373 and XY-C1 #46215577290 remained running at last poll. AI handoff #46215577271 failed solely because this file was 70,185 bytes against a 65,536-byte hard limit; this compact rewrite addresses it.
-- Root `dev_log.md` is a rolling window; detailed dated history is retained in indexed `docs/dev-log/`.
+- Source commit under validation: `bd3b88adb872d5e46802ac3f303fe41aa90c31fe`; this documentation correction is its direct child. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
+- Startup protocol and historical handoff were recovered once; do not repeat the recovery/audit.
+- Implemented this session: bounded EINTR on USB printer exec-pipe read/write; common shared RC retry helper used by Samba/Optware/XUPnP/persisted-time callers; watchdog process-cmdline and firewall rp_filter procfs reads; LAN authentication private credential writer; RWFS Optware waitpid/process-group reap/result-pipe read and three child result writes.
+- Exact source SHA `bd3b88a`: Storage #46215951907 PASS (including RWFS `common_ex.c` caller graph and bounded retry regression); Samba #46215951954 PASS; EAPOL #46215951915 PASS; Process lifecycle #46215951846 PASS; Process inventory #46215951896 PASS; Watchdog #46215951972 PASS; Firewall #46215951862 PASS; USB modem #46215951869 PASS; WAN DHCP #46215951946 PASS; DNSMasq #46215951839 PASS; Crond #46215951930 PASS; HTTPD #46215951859 PASS; WAN route #46215951838 PASS; Router NVRAM update #46215951858 PASS.
+- Parent AI handoff #46215951881 failed only because `REFACTOR_ROADMAP.md` was 131,638 bytes, 566 bytes over the 131,072-byte cap. This correction removes six duplicated/superseded EINTR entries in the Priority queue and keeps a single current follow-through item. Earlier handoff compaction brought `SESSION_HANDOFF.md` to 4,083 characters.
+- NVRAM audit #46215951919 and XY-C1 Firmware Validation #46215951921 were still in progress on `bd3b88a` at last poll. Same-SHA Build/TRX/artifact result is not yet confirmed.
 
 ## Active task
 
-Bound remaining RC unbounded EINTR loops in LAN authentication and RWFS Optware:
-- `auth_kabinet_write_password_file()`: cap consecutive interruptions while writing its private temporary credential; exhaustion follows the existing cleanup/unlink error path.
-- `common_ex.c`: cap Optware worker `waitpid()`, process-group reap, result-pipe read and all three child result writes. Successful reap progress resets the budget; exhaustion propagates an error and cannot report successful startup.
-- Storage, Samba and EAPOL workflows compile the shared GNU89/Werror ASan/UBSan retry regression and verify production call sites.
+1. Complete the exact-source verification boundary for `bd3b88a`: poll NVRAM #46215951919 and XY-C1 #46215951921 through Build, TRX verification and artifact upload.
+2. Verify the AI handoff documentation job for this documentation-correction commit; both root handoff and roadmap must remain within hard byte limits.
+3. After exact gates are closed, continue the RC userland stability/security scan for another independent concrete defect, with a regression and atomic commit.
 
 ## Verification boundary
 
-- Shared `rc_io_retry_policy.c` previously passed host GNU89/Werror/ASan/UBSan testing. New auth/Optware integration requires exact-SHA workflow verification.
-- Parent AI check failed only on handoff byte limit; source code was not tested by that job. Verify the next exact-SHA AI run.
-- Do not claim L3 until XY-C1 Build, TRX verification and artifact upload all pass on the same SHA. No physical router/hardware L4 validation is claimed.
+- Shared `rc_io_retry_policy.c` passed local host GNU89/Werror/ASan/UBSan execution: `RC bounded EINTR retry policy: PASS`.
+- Production integration is validated by exact-SHA Storage #46215951907, Samba #46215951954 and EAPOL #46215951915 PASS. No complete XY-C1 Build/TRX/artifact or NVRAM audit result has yet been established for `bd3b88a`.
+- Do not claim firmware L3 until Build, TRX verification and artifact upload all pass on the same source SHA. No physical-router or hotplug L4 validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Check exact-SHA Storage, Samba and EAPOL jobs and their new source contracts/shared policy test.
-2. Check AI handoff, watchdog, firewall, Process, NVRAM and XY-C1 on that same SHA; diagnose first causal failure. PENDING does not block independent work.
-3. Require same-SHA XY-C1 Build/TRX/artifact PASS before L3, then continue another bounded stability/security slice.
+1. Fetch the live main SHA and exact-head AI handoff run created by this documentation correction. Require PASS; if it fails, read the first causal log and fix the true size/integrity problem without weakening the checker.
+2. Poll `bd3b88adb872d5e46802ac3f303fe41aa90c31fe` NVRAM #46215951919 and XY-C1 #46215951921. Require XY Build, TRX and artifact upload PASS on that same source SHA.
+3. Continue a fresh source scan for remaining unbounded blocking/retry loops or other stability/security issues. Do not modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 
