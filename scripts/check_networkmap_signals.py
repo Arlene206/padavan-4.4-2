@@ -287,9 +287,9 @@ assert "+= networkmap" in user_makefile
 start = function_body(services, "start_networkmap_unlocked(int first_call)")
 stop = function_body(services, "stop_networkmap_unlocked(void)")
 restart = function_body(services, "restart_networkmap_unlocked(void)")
-start_wrapper = function_body(services, "int start_networkmap(int first_call)")
-stop_wrapper = function_body(services, "int stop_networkmap(void)")
-restart_wrapper = function_body(services, "int restart_networkmap(void)")
+start_wrapper = function_body(services, "start_networkmap(int first_call)")
+stop_wrapper = function_body(services, "stop_networkmap(void)")
+restart_wrapper = function_body(services, "restart_networkmap(void)")
 assert 'eval("/usr/sbin/networkmap"' in start
 assert "networkmap_start_allowed(state)" in start
 assert "if (first_call)" not in start

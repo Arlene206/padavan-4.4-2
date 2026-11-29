@@ -1,3 +1,10 @@
+## 2026-11-29 — Correct the networkmap lifecycle wrapper source-contract signatures
+
+- Exact-head networkmap run #46274151326 on `37d98c20ea145b1898eb2f0a19b913d1fde56fb4` ran all GNU89 ASan/UBSan C regressions successfully, including the new fork-based lifecycle-lock test, but the final Python source checker failed before its new wrapper assertions: the checker searched for a literal `int start_networkmap(...)`, while `services.c` uses the repository's return-type-on-the-previous-line style.
+- Corrected all three wrapper lookups to match function names without assuming same-line return types. This is a checker-only correction; no production source or test behavior changed. The exact-head Networkmap workflow must rerun on THIS COMMIT; XY-C1 #46274151194 remains in progress on the unchanged production-source parent SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`.
+
+---
+
 ## 2026-11-29 — Serialize concurrent networkmap lifecycle transitions
 
 - `start_networkmap()`, `stop_networkmap()` and `restart_networkmap()` previously had no common lifecycle lock. Two RC invocations could both inventory networkmap as ABSENT, launch separate detached scanners, then race their otherwise-atomic PID-file publications. A later PID-file winner does not stop the first scanner, so process duplication and orphaned scan work were possible.

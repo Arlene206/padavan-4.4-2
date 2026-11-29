@@ -1,15 +1,15 @@
-## 2026-11-29 — Serialize concurrent networkmap lifecycle transitions
+## 2026-11-29 — Correct the networkmap lifecycle wrapper source-contract signatures
 
-- Parent main SHA: `51e049c17a6bad36bf8619aabbf5b3654ec3ac9f`. The three public networkmap RC lifecycle APIs had no common lock, allowing concurrent ABSENT checks to start multiple detached daemons while their atomic PID-file renames raced.
-- This atomic main change adds `networkmap_lifecycle_lock.h`, its process-level regression, workflow compilation and source-contract checks. Start, stop and restart each hold a shared symlink-resistant lock across the entire transition. Restart's ABSENT path uses the internal unlocked start helper, so it does not reacquire the same lock.
-- Local GNU89/Werror ASan/UBSan lifecycle-lock regression PASS: verifies cross-process exclusion, bounded contention/release, stable lock inode, regular-file ownership/mode, symlink and hard-link rejection. Exact-head Networkmap and XY-C1 Actions must verify THIS COMMIT after publication.
+- Parent main SHA: `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`. Networkmap exact-head regression #46274151326 ran all C tests successfully, including the new lock regression, but the final source checker used a brittle same-line return-type signature for the public wrappers.
+- This checker-only atomic commit changes the three function-body lookups to match their repository-style function names. No firmware source or test behavior changes.
+- XY-C1 #46274151194 remains IN_PROGRESS on the unchanged production source SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`; the networkmap source checker rerun on THIS COMMIT is pending.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active development branch: `main`.
-- Parent main SHA for this atomic commit: `51e049c17a6bad36bf8619aabbf5b3654ec3ac9f`; fetch live main to resolve the resulting commit SHA.
+- Parent main SHA for this atomic checker correction: `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`; fetch live main for the resulting SHA.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave it untouched.
-- Startup protocol, initial branch inventory and the previous-session live handoff comparison were completed. Do not repeat completed bootstrap or audits without new evidence.
+- Startup protocol and branch inventory are already restored; do not repeat the bootstrap or finished audits without new evidence.
 
 ## Completed implementation
 
@@ -23,16 +23,18 @@
 ## Verification boundary
 
 - Wireless guest schedule grammar commit `51e049c17a6bad36bf8619aabbf5b3654ec3ac9f`: exact-head iNIC signal/lifecycle #46273310062 PASS; AI handoff contract #46273310038 PASS; MiniUPnP descriptor bounds #46273310016 PASS; NVRAM transaction audit #46273310056 PASS; Process lifecycle inventory #46273310079 PASS.
-- Parent-source XY-C1 run #46272333158 PASS on exact SHA `70c8b98d851955c0006b127a1e25252422f0a2ca`: Build XY-C1 PASS, TRX output verification PASS, artifact upload PASS. This predates the guest schedule parser commit, whose paths do not trigger the XY workflow; it is not an L3 claim for the parser.
-- The new networkmap lifecycle change modifies `services.c`, which is in the XY-C1 push path filter. Its Networkmap regression and XY-C1 Build/TRX/artifact checks must be fetched on THIS COMMIT's exact SHA before claiming L3 for the new RC integration.
-- Local GNU89/Werror ASan/UBSan tests PASS for guest schedule malformed-input handling and networkmap lifecycle lock behavior. L4 physical-router/hardware runtime remains NOT VERIFIED.
+- Parent-source XY-C1 run #46272333158 PASS on exact SHA `70c8b98d851955c0006b127a1e25252422f0a2ca`: Build XY-C1 PASS, TRX output verification PASS, artifact upload PASS. This predates the schedule parser commit and is not an L3 claim for it.
+- Networkmap run #46274151326 on exact production SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`: all nine GNU89 ASan/UBSan C regression steps PASS, including the new lifecycle-lock test. The final Python source checker FAILED at line 290 because its three public-wrapper lookups assumed return type and function name shared a line. This checker-only defect is corrected in THIS COMMIT; its exact-head rerun is pending.
+- XY-C1 run #46274151194 is IN_PROGRESS on exact production SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`, which contains the networkmap RC source integration. Require Build XY-C1, TRX verification and artifact upload all PASS before claiming L3.
+- AI handoff contract #46274151393 PASS and Process lifecycle inventory #46274151198 PASS on exact SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`.
+- Local GNU89/Werror ASan/UBSan tests PASS for guest schedule malformed-input handling and networkmap lifecycle-lock behavior. L4 physical-router/hardware runtime remains NOT VERIFIED.
 ## Active task
 
 Continue the P1 whole-repository stability queue in `REFACTOR_ROADMAP.md`, prioritizing confirmed security or severe runtime faults. Do not repeat completed DHCP self-pipe, WSDD2, USB hotplug, Process inventory, MiniUPnP bounds, storage-time parser, SCUT crontab, WAN first-error, factory EEPROM exact-read, shared MTD read-status, wireless guest schedule grammar, or networkmap lifecycle serialization. Pending Actions do not block independent work.
 
 ## Exact first action for the next GPT
 
-Resolve THIS COMMIT's exact main SHA and inspect the Networkmap signal lifecycle regression and XY-C1 Actions. The Networkmap job must run the new fork-based lock regression and wrapper/source contracts. Require Build XY-C1, TRX verification and artifact upload all PASS on one exact source SHA before claiming L3. Then select the next concrete P1 stability defect outside the just-completed networkmap daemon lifecycle and guest schedule parser slices; continue implementation while any independent Action remains pending.
+Fetch the exact-head rerun for the networkmap source-contract correction commit and finish checking XY-C1 run #46274151194 on its exact production SHA. Confirm Build XY-C1, TRX output verification and artifact upload separately. Then resume the next P1 whole-repository stability defect outside the completed wireless guest schedule and networkmap daemon lifecycle slices; do not repeat completed audits.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, active source SHA, exact-head CI transitions and first independent next action before ending. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
