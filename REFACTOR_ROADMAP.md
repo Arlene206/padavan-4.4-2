@@ -631,4 +631,4 @@ Next active item:
 - [x] Balance MTK GSW probe/remove IRQ mappings, pinctrl handles and DT phandle references.
 - [x] Release switch-node, descriptor, QDMA helper-device, debug-proc and primary-netdev resources on probe error/uninit/remove.
 - [x] Track each successfully enabled RAETH clock, unwind partial clock/PM setup failures, and balance both GE1/GE2 SGMII clock groups; the temporary GE2 register mapping is acquired before PM/clocks.
-- [ ] Re-run exact-head CI and continue the stability ledger outside RAETH.
+- [ ] Re-run exact-head CI.

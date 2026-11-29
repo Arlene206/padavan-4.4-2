@@ -1,3 +1,13 @@
+## 2026-11-30 02:27 CST (UTC+8) — Restore the roadmap hard-size gate after DHCPv6 packet-info
+
+- Parent main SHA: `53e853521113cf455b379fdd7e993a278315422f`.
+- Exact-head AI handoff run #46294389919 failed at the documentation validator because `REFACTOR_ROADMAP.md` measured 131078 bytes against the 131072-byte hard limit. The failure was not a source or test failure.
+- Removed the stale tail phrase “and continue the stability ledger outside RAETH” from the completed 2026-11-23 RAETH checkpoint. The engineering status and remaining exact-head verification instruction are preserved; the updated roadmap is 131030 UTF-8 bytes.
+- Exact-SHA DHCPv6 IA publication / required packet-info #46294389901 PASS; WAN DHCP callback #46294389879, MiniUPnP #46294389918 and Process lifecycle inventory #46294389969 PASS on the parent SHA. XY-C1 #46294389881, USB storage #46294389972, Process umbrella #46294389895 and NVRAM audit #46294389876 were IN_PROGRESS at last observation. No L3 claim.
+- This is a documentation-contract correction only; no source behavior or test expectations changed. Next: require the AI handoff workflow to PASS on this correction SHA, and verify the terminal XY-C1 Build/TRX/artifact result for production SHA `53e853521113cf455b379fdd7e993a278315422f`.
+
+---
+
 ## 2026-11-30 02:15 CST (UTC+8) — Require DHCPv6 packet-info ancillary data before socket startup
 
 - Parent main SHA: `ddd4eff1d77ae44e74addf2e608e6c92c21ccb72`.

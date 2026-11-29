@@ -3,43 +3,29 @@
 ## Repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Development branch: `main` only.
-- Parent main SHA before this DHCPv6 packet-info slice: `ddd4eff1d77ae44e74addf2e608e6c92c21ccb72`.
+- Development branch: `main` only. Parent SHA for this handoff correction: `53e853521113cf455b379fdd7e993a278315422f`.
 - Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify, switch to, or delete it.
-- No local repository checkout is mounted. Only the extracted self-contained DHCPv6 packet-info fixture was compiled locally; no whole-tree or firmware build is claimed.
-- Legacy PR #1 is closed and unmerged. Its old 17-commit / 13-file delta must be reviewed file-by-file against current main before any candidate is ported; do not blindly import it.
+- No local repository checkout is mounted. Do not claim local whole-tree tests, a local firmware build, or hardware L4.
+- Legacy PR #1 is closed and unmerged; do not import its stale 17-commit / 13-file delta without file-by-file comparison to current main.
 
-## Latest production work and CI boundary
+## Latest production work and validation
 
-- `61da802fb94bd932fe3e658305dcf6887aa716f2`: DHCPv6 startup now fails before PID publication and exchange if `SO_BINDTODEVICE` cannot bind the UDP socket to the configured WAN.
-- `680ab902ccded4df34b9a30b045497175a91d9fb`: DHCPv4 T1 unicast renewals and DHCPRELEASE use a new interface-bound UDP sender; the generic kernel sender remains unbound for relaying to remote DHCP servers. GNU89/Werror ASan/UBSan unit policy passed, but the exact-head `udhcpc-script-status` run #46293996417 failed its Python checker because the new `packet.c` and `udhcp_socket_policy.h` paths were missing from the workflow's pull-request filter.
-- `ddd4eff1d77ae44e74addf2e608e6c92c21ccb72` fixes that filter parity. Its exact-SHA MiniUPnP #46294140204, udhcpc source/test #46294140277 and AI handoff #46294140199 runs were IN_PROGRESS at last poll; do not treat them as PASS yet.
-- On earlier parent `61da802f`, DHCPv6 IA #46292710177, DHCPv6 script retry #46292710128, process inventory #46292710069, AI docs #46292710167, MiniUPnP #46292709935, NVRAM #46292709994, WAN DHCP callback #46292710011 and USB hotplug #46292710055 were PASS. XY-C1 run #46292710042 had Build in progress with TRX/artifact still pending. These historical results do not verify newer SHAs.
-- Exact-SHA status must be checked independently for every commit. Do not claim L3 without that SHA's Build XY-C1, TRX verification and artifact upload; no hardware L4 has been run.
+- `53e853521113cf455b379fdd7e993a278315422f`: DHCPv6 `sock6_init()` now requires packet-info ancillary support before startup. It tries `IPV6_RECVPKTINFO`, then the legacy `IPV6_2292PKTINFO` only when supported by the compiled receive parser; startup fails closed if neither succeeds.
+- Exact-SHA DHCPv6 IA publication / packet-info workflow #46294389901 PASS. WAN DHCP callback #46294389879, MiniUPnP #46294389918 and Process lifecycle inventory #46294389969 also PASS on `53e853521113cf455b379fdd7e993a278315422f`.
+- Exact-SHA AI handoff run #46294389919 FAILED solely because `REFACTOR_ROADMAP.md` was 131078 bytes, six bytes above its 131072-byte hard limit. This correction removes the stale continuation phrase from a 2026-11-23 completed RAETH checkpoint; no engineering status is changed.
+- At last observation, XY-C1 firmware run #46294389881, USB storage #46294389972, Process inventory umbrella #46294389895 and NVRAM audit #46294389876 were still IN_PROGRESS on `53e853521113cf455b379fdd7e993a278315422f`. Do not claim L3 until Build, TRX verification and artifact upload complete on the production SHA. No hardware L4 is claimed.
+- The current exact SHA is covered by a passed DHCPv6 packet-info regression; the next AI docs run must verify the size correction. Check current main and fresh Actions before assuming any PENDING item is still running.
 
-## Active slice: required DHCPv6 packet-info
+## Next action
 
-`dhcp6c_socket.c:sock6_init()` called generic `socket_want_pktinfo()`, which deliberately ignores `setsockopt()` failures. DHCPv6 `client6_recv()` requires `IPV6_PKTINFO` ancillary data to populate `sin6_scope_id` and rejects packets without the expected interface index. Failure to enable the ancillary data could therefore let the daemon run while discarding valid Replies.
-
-This atomic slice:
-- Adds a DHCPv6-only checked policy that tries modern `IPV6_RECVPKTINFO`, then supported legacy `IPV6_2292PKTINFO`, and aborts startup if neither works.
-- Adds a seven-case GNU89/Werror ASan/UBSan fault-injection fixture.
-- Extends `scripts/check_dhcp6c_ia_publication.py`, the DHCPv6 IA workflow push/PR filters, and XY-C1 firmware header triggers.
-- Updates this handoff, `dev_log.md`, and the LAN DHCP roadmap row together.
-
-## Exact first action after the slice commit
-
-1. Fetch the new main SHA and exact push Actions/check-runs.
-2. Require DHCPv6 IA publication / delegated-prefix workflow, AI handoff documentation and all triggered focused regressions to PASS on that exact SHA.
-3. Verify Build XY-C1, TRX and artifact on that same SHA before claiming L3. Pending does not block independent review.
-4. Fix any exact-SHA failure before recording success.
-5. Continue review of DHCPv4 server/relay send paths in `dhcpd.c`, `dhcprelay.c`, `packet.c` and `socket.c`; preserve unbound relay routing where the destination legitimately belongs to another interface. Implement only a separately evidenced defect.
+1. Fetch current `main`, identify the documentation correction SHA, and require its exact-SHA AI handoff contract to PASS.
+2. Check the terminal result of XY-C1 run #46294389881 on production source `53e853521113cf455b379fdd7e993a278315422f`; claim only the stages that actually completed.
+3. Continue implementation on an independent concrete stability/security defect outside already-completed DHCPv6 packet-info work. Do not repeat audits already marked PASS.
 
 ## Operating constraints
 
 - Follow `AI_BOOTSTRAP_PROMPT.md` and `AI_DEVELOPMENT_PROTOCOL.md`.
-- Only write to `main`. Re-fetch its HEAD and tree before each write; create complete blobs/tree/one commit, then non-forced `update_ref` with exact `expected_sha`. If HEAD moves, stop and reconcile against the new diff.
+- Only write to `main`. Re-fetch its HEAD/tree before every write; create complete blobs and one full tree, then one commit with the exact parent and non-forced `update_ref` using `expected_sha`. Reconcile any rejected lease before retry.
 - No feature branches, checkpoint branches, PRs, force push, reset/rebase/amend, or partial multi-file commits.
-- Never wait idly on pending Actions; continue independent work and report tests/CI/firmware/hardware levels separately.
-- Keep the frozen backup untouched. Keep handoff succinct and update it only when active task, first action, validation boundary or blocker changes materially.
-
+- Never idle on PENDING Actions; continue independent work. Separate host L1/L2, firmware L3, and hardware L4 evidence.
+- Preserve the frozen backup and the GPT Session Rotator workflow. Keep the handoff succinct and update it only when task, first action, validation boundary or blocker materially changes.
