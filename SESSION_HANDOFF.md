@@ -1,43 +1,35 @@
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development branch `main`.
-- Code checkpoint SHA: `e3410dde017f0c7530524c173607b51aeb7666ed` (`fix(lprng): fail closed on negative auth stream reads`).
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and untouched.
-- Startup recovery and branch inventory were completed once. Do not repeat startup audits or re-audit completed milestones.
-- Earlier exact-host milestones: QMI bounded status-file I/O, MTD lock-directory owner validation, automount/spindown lock owner+hardlink checks. XY-C1 #46234532228 passed for product source `1e935140`; XY-C1 #46234068594 passed for product source `5d915648`. Those results apply only to those exact older SHAs.
-- Source state at this checkpoint:
-  - MDFile() requires true EOF and fails closed on I/O errors; both MD5 auth callers check its status.
-  - MD5 key parsing reserves NUL, rejects overflow, uses the full receive buffer, and does not log raw shared keys.
-  - md5_receive() aborts if its incoming spool tempfile cannot be opened.
-  - MD5 read-loop coverage: send 0/2 guarded; receive 2/2 guarded.
-  - PGP stream coverage: 3/3 read loops have negative-read guards; descriptor cleanup guards=false.
-- Exact-head Actions returned for `e3410dde017f0c7530524c173607b51aeb7666ed`: XY-C1 Firmware Validation #46236406878: in_progress/pending; NVRAM transaction boundary audit #46236406871: in_progress/pending; LPRng authentication file I/O regression #46236406879: completed/failure; LPRng SIGCHLD reaper regression #46236406950: completed/success; AI handoff documentation contract #46236406936: completed/success; Process lifecycle inventory - e3410dde017f0c7530524c173607b51aeb7666ed #46236406889: completed/success
+- Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
+- Code checkpoint: `9163574f53eaee18eb66d0f504cc80b5d3097851` (`fix(lprng): declare ioctl before printer adapter`). The following handoff commit changes this record only; it does not alter firmware source.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Startup recovery and branch inventory were completed once in this conversation. Do not repeat those audits.
 
-## Active task
+## Work completed in this session
 
-- Continue LPRng authentication stream hardening. The first action is to inspect exact-head CI for SHA `e3410dde017f0c7530524c173607b51aeb7666ed`, especially the GNU89 sanitizer/source-contract workflow and XY-C1 target build.
-- Do not wait for pending target jobs before pursuing another independent defect, but keep build evidence tied to its exact source SHA.
+- LPRng client response handling: all 16 response writes in `processReq()` are checked; a failed send releases request data, closes the client and resets an acquired printer descriptor. READ-response failure paths also release their allocated read buffer. Exact LPRng SIGCHLD regression on `835fbe92e3bf17405a563423ddda91b4c13b05ff`: #46240906566 PASS; the associated XY-C1 run on that older SHA failed during LPRng compilation because `ioctl()` was implicitly declared before the late `<sys/ioctl.h>` include.
+- LPRng authentication: MD5 digest/key/spool handling, negative read guards, secret-log removal and PGP send error/descriptor/framing handling are included in the current history. Exact auth workflow on ancestor `1b066a6b060487e2c0e3c7c7832a1cd2d16deb93`: #46237578394 PASS; its XY-C1 run #46237578433 PASS. Current checkpoint is 34 commits ahead of that exact SHA.
+- p910nd: startup/accept/protocol-listener failures now retire PID markers and locks; PID-file write and close/flush failures fail startup and remove partial markers; byte counters are unsigned 64-bit with saturating increments. Exact p910nd GNU89 ASan/UBSan regression on ancestor `61f8aa95b74615b9acda1745609245070065a762`: #46241851278 PASS. The associated AI handoff, process-inventory, lifecycle-regression and NVRAM runs on that SHA also PASS.
+- Corrected the LPRng target build declaration-order defect by moving the single `<sys/ioctl.h>` include before `lpd_system_printer_status()` and adding a source-contract assertion. This is the latest source change at checkpoint `9163574f53eaee18eb66d0f504cc80b5d3097851`.
+
+## Exact-head CI state
+
+- For checkpoint `9163574f53eaee18eb66d0f504cc80b5d3097851`, these runs were created and were still pending at the last poll: XY-C1 Firmware Validation #46242285230; LPRng SIGCHLD reaper #46242285260; AI handoff contract #46242285220; NVRAM transaction audit #46242285221; process lifecycle regression #46242285262; process inventory #46242285289.
+- The preceding source SHA `61f8aa95b74615b9acda1745609245070065a762` had p910nd #46241851278, AI handoff #46241851254, NVRAM #46241851253, process lifecycle #46241851245 and process inventory #46241851263 all PASS. Its XY-C1 run #46241851294 was still building at the last poll; the older #835 build failure above explains the include-order fix now queued on 916.
+- Historical Actions results apply only to their listed exact SHA. Do not infer a PASS for a later SHA from an ancestor run.
 
 ## Verification boundary
 
-- Exact-head Actions status is limited to the list above; absent runs are not inferred PASS. PENDING jobs are not PASS.
-- Prior QMI/MTD/automount XY results belong to their historical SHAs and do not validate later LPRng modifications.
-- No local clone/build, current LPRng firmware artifact or physical device/L4 test is claimed.
+- GitHub Actions has run the p910nd sanitizer-backed host regression, process/lifecycle checks, NVRAM audit and auth tests as recorded above.
+- The XY-C1 build for the latest checkpoint has not yet been confirmed; inspect its exact-head run and TRX/artifact steps before claiming target validation.
+- No local clone/build or physical printer/L4 test is claimed.
 
-## Mandatory handoff checkpoint
+## Cross-session execution mandate
 
-The checkpoint is mandatory; a document edit is conditional.
-
-Before context exhaustion, inspect latest main and exact-head Actions for the active slice. Incorporate material PASS/FAIL/PENDING transitions. If the facts and first task remain accurate, do not create a no-op handoff commit.
-
-# Cross-session execution mandate
-
-Continue concrete stability/security fixes across userland and kernel. Prefer bounded production changes with regression coverage. Each logical task is one atomic main commit: create all blobs, one complete Git tree, one commit, then a non-forced expected-SHA update. Do not create branches/PRs or modify the frozen backup. Pending CI does not block independent work.
+Continue stability/security work across the whole userland, not only LPRng/p910nd. For each logical fix: edit source and regression coverage, create one complete Git tree and atomic commit, update `main` non-forced with the fetched expected SHA, then inspect Actions for that exact commit. Pending Actions do not block independent fixes. Never force-push, never touch the frozen backup, and never claim an unrun test.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head LPRng authentication workflow and XY-C1 run for source SHA `e3410dde017f0c7530524c173607b51aeb7666ed`; diagnose any failed step from its first causal log.
-2. Confirm every listed MD5/PGP stream read loop has a negative-read guard immediately after the loop, and that the source-contract assertions match the production structure.
-3. Once host checks pass, move to another concrete stability/security defect outside this LPRng authentication slice rather than waiting for target firmware. No hardware/L4 claim without device evidence.
-
-Do not fabricate commits, tests, firmware artifacts or hardware checks.
+1. Inspect exact-head XY-C1 run #46242285230 for SHA `9163574f53eaee18eb66d0f504cc80b5d3097851`; specifically verify that moving `<sys/ioctl.h>` ahead of the printer-status adapter resolves the LPRng compile failure. Check TRX validation and artifact upload, not just the build step.
+2. Inspect the other exact-head Actions listed above. Diagnose the first causal failure from its job log; if pending, work on another independent stability/security defect.
+3. Continue repository-wide after the LPRng build issue is closed. Do not repeat the initial repository/branch recovery or re-audit the completed MD5/PGP and p910nd milestones without a new failure signal.
