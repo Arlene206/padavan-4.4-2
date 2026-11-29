@@ -1511,11 +1511,7 @@ writetimeout = 600;//JY1110
 aaaaaa=fopen("/tmp/a12345", "a");
 fprintf(aaaaaa, "Linksupport: write_fd_len_timeout\n");
 fclose(aaaaaa);
-			if (writetimeout > 0) {
-				cnt = Write_fd_len_timeout(writetimeout, fd, str, i );
-			} else {
-				cnt = lpd_file_transfer_write_all(fd, str, (size_t)i, write);
-			}
+			cnt = Write_fd_len_timeout(writetimeout, fd, str, i );
 sleep(10);
 #endif
 			err = errno;
@@ -1633,7 +1629,11 @@ int Link_file_read(char *host, int *sock, int readtimeout, int writetimeout,
 			DEBUGF(DNW2)("Link_file_read: len %0.0f, readlen %d, read %d", len, l, i );
 			if( *count ) len -= i;
 			readcount += i;
-			cnt = Write_fd_len_timeout(writetimeout, fd, str, i );
+			if (writetimeout > 0) {
+				cnt = Write_fd_len_timeout(writetimeout, fd, str, i );
+			} else {
+				cnt = lpd_file_transfer_write_all(fd, str, (size_t)i, write);
+			}
 			err = errno;
 			if( lpd_file_transfer_write_failed(cnt, Alarm_timed_out) ){
 #ifdef ORIGINAL_DEBUG//JY@1020

@@ -11,15 +11,20 @@ receive = (ROOT / "trunk/user/LPRng/src/src/common/lpd_rcvjob.c").read_text()
 test = (ROOT / "trunk/user/LPRng/src/src/tests/lpd_file_transfer_policy.c").read_text()
 makefile = (ROOT / "trunk/user/LPRng/src/src/Makefile.brcm").read_text()
 
-start = source.index("int Link_file_read(char *host")
+start = source.index("\nint Link_file_read(char *host") + 1
 end = source.index("\n}", start) + 2
 reader = source[start:end]
+test_start = source.index("\nint Link_file_read_test(") + 1
+test_end = source.index("\nint Link_file_read(", test_start) + 1
+test_reader = source[test_start:test_end]
 
 assert '#include "lpd_file_transfer_policy.h"' in source
 assert "if (writetimeout > 0)" in reader
 assert "cnt = Write_fd_len_timeout(writetimeout, fd, str, i );" in reader
-assert "lpd_file_transfer_write_all(fd, str, (size_t)i, write)" in reader
+assert "cnt = lpd_file_transfer_write_all(fd, str, (size_t)i, write);" in reader
 assert "lpd_file_transfer_write_failed(cnt, Alarm_timed_out)" in reader
+assert "lpd_file_transfer_write_all" not in test_reader
+assert "if (writetimeout > 0)" not in test_reader
 assert "sleep(10)" not in reader
 assert "//JY1111" not in reader
 
