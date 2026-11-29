@@ -1084,6 +1084,21 @@ test_dhcpv6_option_lists_consume_the_exact_span(void)
 }
 
 static int
+test_dhcpv6_status_and_duid_payloads_require_two_bytes(void)
+{
+	CHECK(!udhcpc6_duid_payload_is_valid(0U));
+	CHECK(!udhcpc6_duid_payload_is_valid(1U));
+	CHECK(udhcpc6_duid_payload_is_valid(2U));
+	CHECK(udhcpc6_duid_payload_is_valid(255U));
+
+	CHECK(!udhcpc6_status_code_payload_is_valid(0U));
+	CHECK(!udhcpc6_status_code_payload_is_valid(1U));
+	CHECK(udhcpc6_status_code_payload_is_valid(2U));
+	CHECK(udhcpc6_status_code_payload_is_valid(255U));
+	return 0;
+}
+
+static int
 test_dhcpv6_lifetimes_discard_revoked_and_invalid_addresses(void)
 {
 	CHECK(udhcpc6_address_lifetimes_usable(0U, 0U) == 0);
@@ -1150,6 +1165,7 @@ int main(void)
 	    test_message_type_option_requires_exactly_one_byte() != 0 ||
 	    test_dhcpv6_tlv_lengths_are_bounded() != 0 ||
 	    test_dhcpv6_option_lists_consume_the_exact_span() != 0 ||
+	    test_dhcpv6_status_and_duid_payloads_require_two_bytes() != 0 ||
 	    test_dhcpv6_lifetimes_discard_revoked_and_invalid_addresses() != 0)
 		return 1;
 

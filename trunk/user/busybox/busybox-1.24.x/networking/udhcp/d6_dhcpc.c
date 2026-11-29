@@ -112,6 +112,15 @@ d6_option_list_is_well_formed(uint8_t *option, uint8_t *option_end,
 			return 0;
 
 		switch (option[1]) {
+		case D6_OPT_CLIENTID:
+		case D6_OPT_SERVERID:
+			if (!udhcpc6_duid_payload_is_valid(option[3]))
+				return 0;
+			break;
+		case D6_OPT_STATUS_CODE:
+			if (!udhcpc6_status_code_payload_is_valid(option[3]))
+				return 0;
+			break;
 		case D6_OPT_IA_NA:
 		case D6_OPT_IA_PD:
 			if (depth != 0U || option[3] < 12U ||
@@ -1354,6 +1363,7 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 		case REBINDING:
 			if (packet.d6_msg_type == D6_MSG_REPLY) {
 				uint32_t lease_seconds;
+				uint16_t status_code;
 				uint32_t preferred_lifetime, valid_lifetime;
 				struct d6_option *option;
 				uint8_t *iaaddr_cursor, *iaaddr_end;
@@ -1362,9 +1372,13 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 				int iaaddr_found, iaaddr_malformed;
  type_is_ok:
 				option = d6_find_option(packet.d6_options, packet_end, D6_OPT_STATUS_CODE);
-				if (option && option->data[4] != 0) {
+				if (option) {
+					move_from_unaligned16(status_code, option->data);
+					status_code = ntohs(status_code);
+				}
+				if (option && status_code != 0U) {
 					/* return to init state */
-					bb_info_msg("Received DHCP NAK (%u)", option->data[4]);
+					bb_info_msg("Received DHCPv6 status code %u", (unsigned)status_code);
 					d6_run_script(&packet, "nak", packet_end);
 					if (state != REQUESTING)
 						d6_run_script(NULL, "deconfig", NULL);

@@ -43,6 +43,19 @@ udhcpc6_option_list_is_well_formed(const uint8_t *options, size_t length)
 	return 1;
 }
 
+/* DUIDs and Status Code options both begin with a mandatory 16-bit field. */
+static inline int
+udhcpc6_duid_payload_is_valid(size_t payload_length)
+{
+	return payload_length >= 2U;
+}
+
+static inline int
+udhcpc6_status_code_payload_is_valid(size_t payload_length)
+{
+	return payload_length >= 2U;
+}
+
 /* RFC 9915: discard zero-lifetime leases and preferred > valid addresses. */
 static inline int
 udhcpc6_address_lifetimes_usable(uint32_t preferred_lifetime,
