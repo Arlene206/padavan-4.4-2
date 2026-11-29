@@ -67,7 +67,6 @@ static void
 test_overreported_control_record_is_rejected(void)
 {
 	size_t payload_length = 12U;
-	size_t cmsg_length = CMSG_LEN(payload_length);
 	size_t control_length = CMSG_SPACE(payload_length);
 
 	errno = 0;
