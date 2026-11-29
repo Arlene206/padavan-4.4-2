@@ -393,6 +393,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_qdma_idle_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_rss.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_hwlro.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_lro_relinquish_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_lro_relinquish_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mii_mgr_timeout_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/ioctl_mt762x.h"
       - "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/ap/ap_cfg.c"

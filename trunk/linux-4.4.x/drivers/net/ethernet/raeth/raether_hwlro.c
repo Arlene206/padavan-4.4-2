@@ -11,6 +11,10 @@
  * GNU General Public License for more details.
  */
 #include "raether.h"
+#include <linux/delay.h>
+#include <linux/errno.h>
+#include <linux/ktime.h>
+#include "raeth_lro_relinquish_policy.h"
 #include "raether_hwlro.h"
 #include "ra_mac.h"
 #include "raeth_pdma_rx_target_policy.h"
@@ -113,6 +117,37 @@ int set_fe_lro_ring3_cfg(struct net_device *dev)
 	return 0;
 }
 
+
+/*
+ * The ADMA RELINGUISH bit must clear before the secondary RX rings are
+ * allocated and published. Poll in sleepable open context, with a hard
+ * deadline so a stuck engine cannot wedge interface startup indefinitely.
+ */
+static int raeth_wait_for_lro_relinquish(void)
+{
+	unsigned long long start_ns = ktime_get_ns();
+
+	while (!raeth_lro_relinquish_timed_out(start_ns, ktime_get_ns())) {
+		if (raeth_lro_relinquish_ready(
+			    sys_reg_read(ADMA_LRO_CTRL_DW0),
+			    PDMA_LRO_RELINGUISH))
+			return 0;
+
+		usleep_range(RAETH_LRO_RELINQUISH_POLL_MIN_US,
+			     RAETH_LRO_RELINQUISH_POLL_MAX_US);
+	}
+
+	/* Catch a clear edge that arrived at the deadline. */
+	if (raeth_lro_relinquish_ready(
+		    sys_reg_read(ADMA_LRO_CTRL_DW0),
+		    PDMA_LRO_RELINGUISH))
+		return 0;
+
+	pr_err("HW LRO relinquish timed out after %llu ns\n",
+	       (unsigned long long)RAETH_LRO_RELINQUISH_TIMEOUT_NS);
+	return -ETIMEDOUT;
+}
+
 int set_fe_lro_glo_cfg(struct net_device *dev)
 {
 	unsigned int reg_val = 0;
@@ -132,13 +167,7 @@ int set_fe_lro_glo_cfg(struct net_device *dev)
 	/* 2.1 IPv4 checksum update enable */
 	SET_PDMA_LRO_IPV4_CSUM_UPDATE_EN(1);
 
-	/* 3. Polling relinguish */
-	while (1) {
-		if (sys_reg_read(ADMA_LRO_CTRL_DW0) & PDMA_LRO_RELINGUISH)
-			pr_warn("Polling HW LRO RELINGUISH...\n");
-		else
-			break;
-	}
+	/* Relinquish completed before secondary ring setup. */
 
 	/* 4. Enable LRO */
 	reg_val = sys_reg_read(ADMA_LRO_CTRL_DW0);
@@ -230,13 +259,7 @@ int set_fe_lro_auto_cfg(struct net_device *dev)
 	/* the least remaining room of SDL0 in RXD for lro aggregation */
 	SET_PDMA_LRO_MIN_RXD_SDL(HW_LRO_SDL_REMAIN_ROOM);
 
-	/* Polling relinguish */
-	while (1) {
-		if (sys_reg_read(ADMA_LRO_CTRL_DW0) & PDMA_LRO_RELINGUISH)
-			pr_warn("Polling HW LRO RELINGUISH...\n");
-		else
-			break;
-	}
+	/* Relinquish completed before secondary ring setup. */
 
 	/* Enable HW LRO */
 	reg_val = sys_reg_read(ADMA_LRO_CTRL_DW0);
@@ -255,6 +278,12 @@ int set_fe_lro_auto_cfg(struct net_device *dev)
 int fe_hw_lro_init(struct net_device *dev)
 {
 	struct END_DEVICE *ei_local = netdev_priv(dev);
+	int err;
+
+	/* Timeout before allocating or publishing any secondary RX ring. */
+	err = raeth_wait_for_lro_relinquish();
+	if (err)
+		return err;
 	int skb_size;
 	int allocated[MAX_RX_RING_NUM] = { 0 };
 	int mapped[MAX_RX_RING_NUM] = { 0 };
