@@ -1,3 +1,12 @@
+## 2026-11-29 08:06:32 CST (UTC+8) — Restore mandatory pre-exhaustion handoff wording
+
+- Base main SHA: `d7d481ccbc00b127bb4587319cf71d2fb0addfb1`. Exact-source USB modem #46204639861 PASS and HTTPD security #46204639838 PASS, confirming the corrected GNU89 and metadata source-contract regressions. AI handoff contract #46204639828 failed only because the handoff omitted its required literal phrase `Before context exhaustion`.
+- Restored the mandatory wording under the existing cross-session execution section; no source code or source-test behavior changed.
+- The next AI documentation-only exact-SHA run must pass. Production-source checks passed on `d7d481ccbc00b127bb4587319cf71d2fb0addfb1`; no new target firmware build is required for this documentation-only correction.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:04:33 CST (UTC+8) — Repair exact-head USB identity validation contracts
 
 - Base main SHA: `aa794c2dfc38d7374e83fef98e74861920d1f725`. Exact push run USB modem #46204447831 failed in the embedded Python contract before completion because `metadata_reader` had 20 spaces of indentation inside a 10-space block (`IndentationError`, stdin line 187). The same SHA's HTTPD security run #46204447827 passed its preceding 21 steps and failed the shared USB metadata contract at the stale assertion `devnum >= 1 && devnum <= 127`; the production validator now correctly expresses the equivalent fail-closed rejection as `devnum < 1 || devnum > 127`.

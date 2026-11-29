@@ -50,4 +50,8 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Cross-session execution mandate
 
+Before context exhaustion, complete a safe bounded source slice, publish the atomic commit, inspect exact-SHA Actions and leave the next GPT an accurate first action.
+
+
+
 Every logical task must be completed as one atomic main commit: create all changed blobs, one complete tree and one commit, then update `main` non-forced using its exact expected parent SHA. Never publish partial per-file commits. PASS continues; FAIL is diagnosed and fixed; PENDING permits independent work without idling. Preserve the frozen backup. Never fabricate tests, commits, Actions results, firmware artifacts, target builds or hardware validation.
