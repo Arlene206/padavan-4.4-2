@@ -137,6 +137,7 @@ http_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 	struct sockaddr_in dst_saddr;
 	struct timeval timeout = {1, 0};
 	char buffer[128] = {0};
+	char response[NETWORKMAP_HTTP_STATUS_PREFIX_LENGTH + 1U] = {0};
 
 	/* create socket */
 	sock_http = socket(AF_INET, SOCK_STREAM, 0);
@@ -199,10 +200,10 @@ http_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 	 * valid status line in several segments. MSG_WAITALL collects the fixed
 	 * 13-byte status prefix; SO_RCVTIMEO still bounds the wait to one second.
 	 */
-	recvlen = recv(sock_http, buffer,
+	recvlen = recv(sock_http, response,
 		     NETWORKMAP_HTTP_STATUS_PREFIX_LENGTH, MSG_WAITALL);
-	if (networkmap_http_status_is_supported(buffer, (size_t)(recvlen > 0 ? recvlen : 0))) {
-		NMP_DEBUG_M("Check http response: %s\n", buffer);
+	if (networkmap_http_status_is_supported(response, (size_t)(recvlen > 0 ? recvlen : 0))) {
+		NMP_DEBUG_M("Check http response: %s\n", response);
 		NMP_DEBUG("Found HTTP!\n");
 		pnet_client->http = 1;
 	}
