@@ -1,3 +1,12 @@
+## 2026-11-29 — Correct Process lifecycle adapter-definition lookup
+
+- Exact c5 SHA `c5ccdac96ec443babab83194555139ec92018b30`: WAN route #46225518658 PASS and AI handoff #46225518630 PASS; Process #46225518653 failed at the adapter parser in `scripts/check_process_lifecycle_integration.py`. The newly added signature string accidentally searched for the two literal characters `\n` rather than an actual newline, so the C adapter definition was not found.
+- Replaced that fragile escape with an explicit `"static pid_t" + chr(10) + "shutils_waitpid_call("` signature, then parse the body from the exact declaration offset.
+- On b545, Process inventory #46225419572, USB storage #46225419580, AI docs #46225419613 and NVRAM #46225419614 PASS. The old Process checker failure was fixed in c5; the old USB-printer contract failure was fixed in 1e68. XY-C1 #46225419616 was still running at the last poll.
+- Exact 1e68 AI #46225639367 and USB modem #46225639306 were queued at last poll; no outcomes are claimed until checked on this SHA.
+
+---
+
 ## 2026-11-29 — Update USB-printer NVRAM source contract for bounded child reaping
 
 - Exact b545 SHA `b545de347f69018ff179dbece87d8ce06c474c53`: USB printer NVRAM workflow #46225419594 failed at `scripts/check_usb_printer_nvram.py:122`, whose old assertion required `while (result < 0 && errno == EINTR)`. The production helper was deliberately changed to the shared eight-retry `rc_io_retry_on_eintr()` policy; the same workflow's preceding modem identity/module and WAN status contracts passed.
