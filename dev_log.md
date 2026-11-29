@@ -1,5 +1,3 @@
-## 2026-11-29 — Preserve UQMI child reaping after waitpid EINTR
-
 ## 2026-11-29 — Bound PPPD PAP passprompt pipe I/O interruptions
 
 - Production defect: `plugins/passprompt.c` retried parent-side password-pipe `read()` and blocking `waitpid(kid)` on EINTR without a retry limit. A sustained signal storm could hold PPP authentication in an unbounded retry loop.
@@ -7,12 +5,13 @@
 - Added GNU89/Werror/ASan/UBSan policy coverage for successful read after the retry budget, bounded exhaustion, EIO, EOF, missing callback and invalid buffer; expanded the passprompt source contract and exact Process/XY-C1 path filters.
 - Local GNU89/`-Wall -Wextra -Werror` and UBSan regression PASS. The ASan binary compiled, but this container could not execute it because its runtime reported it was not first in the initial library list; GitHub Actions ASan validation remains pending. No local full MIPS/uClibc pppd build or router/hardware L4 claim.
 
+## 2026-11-29 — Preserve UQMI child reaping after waitpid EINTR
 
 - Parent main SHA: 05eb9992d2b3e79212266807521ead9a3d17114e; frozen backup unchanged.
 - Fixed `uloop_handle_processes()`: it cleared `do_sigchld` before the waitpid drain, then returned on EINTR. A competing signal could therefore consume the only reaper trigger and leave a child zombie/callback pending.
 - Added an eight-interruption wait policy; exhaustion schedules a one-second uloop timeout which re-arms `do_sigchld`. This preserves bounded work per event-loop turn and avoids a tight retry spin.
 - Added GNU89/Werror ASan/UBSan policy cases for normal retry, budget exhaustion, ECHILD, no ready child and invalid callback, plus source-contract and USB modem workflow integration.
-- Local host regression PASS. Exact-source USB modem/AI Actions and MIPS firmware verification pending.
+- Exact-source USB WDM/NDIS #46218657303, Process inventory #46218657159, NVRAM #46218657172 and XY-C1 #46218657178 (Build/TRX/artifact) PASS; AI docs #46218797319 PASS on docs-only descendant bdcb90c. UQMI source L3 verified; physical L4 unverified.
 
 ---
 
