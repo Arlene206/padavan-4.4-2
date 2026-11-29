@@ -1,3 +1,11 @@
+## 2026-11-29 — Reject truncated WSD discovery datagrams before parsing
+
+- `wsd_recv()` used `recvfrom()` with a fixed 9,999-byte payload capacity but could not inspect `MSG_TRUNC`. Oversized datagrams could be silently clipped and their prefix dispatched to the WSD XML/action parser as a normal message.
+- The UDP branch now uses `recvmsg()`; TCP/HTTP stays unchanged. A shared policy drops `MSG_TRUNC` or over-capacity results with `EMSGSIZE` before NUL termination, without restarting the WSD listener.
+- Added GNU99 `-Wall -Wextra -Werror` ASan/UBSan regression for boundary lengths, `MSG_TRUNC`, receive-error preservation, and an oversized AF_UNIX datagram observed by real `recvmsg()`. Local test PASS; exact-head CI and XY-C1 Build/TRX/artifact pending on THIS COMMIT.
+
+---
+
 ## 2026-11-29 — Extend LED publication gate to Ethernet status
 
 - After the front-LED publication fix passed exact-head detect-link Actions (#46314259911 on `59002f4`), the sibling `show_hide_ether_leds()` path was confirmed to have the same stale-state defect: it ignored `nvram_set_int_temp("led_ether_t", ...)` failure and still called `update_ether_leds()`, which reads the old NVRAM setting.

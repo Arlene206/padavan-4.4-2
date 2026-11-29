@@ -11,11 +11,23 @@ POLICY = (ROOT / "trunk/user/wsdd2/src/wsd_xml_text_policy.h").read_text()
 REQUEST_POLICY = (ROOT / "trunk/user/wsdd2/src/wsd_xml_request_policy.h").read_text()
 REQUEST_TEST = (ROOT / "trunk/user/wsdd2/src/tests/wsd_xml_request_policy_test.c").read_text()
 WORKFLOW = (ROOT / ".github/workflows/wsdd2-xml-reflection-regression.yml").read_text()
+DATAGRAM_POLICY = (ROOT / "trunk/user/wsdd2/src/wsd_datagram_receive_policy.h").read_text()
+DATAGRAM_TEST = (ROOT / "trunk/user/wsdd2/src/tests/wsd_datagram_receive_policy_test.c").read_text()
+RUNNER = (ROOT / "scripts/test_wsdd2_xml_reflection.sh").read_text()
 XY_WORKFLOW = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
 
 assert '#include "wsd_xml_text_policy.h"' in SOURCE
 assert '#include "wsd_boot_info_policy.h"' in SOURCE
 assert '#include "wsd_xml_request_policy.h"' in SOURCE
+assert '#include "wsd_datagram_receive_policy.h"' in SOURCE
+assert "len = recvmsg(fd, &message, 0);" in SOURCE
+assert "message.msg_flags" in SOURCE
+assert "wsd_datagram_receive_is_truncated" in SOURCE
+wsd_recv_source = SOURCE[SOURCE.index("int wsd_recv(struct endpoint *ep)"):]
+assert "message.msg_name = &sa;" in wsd_recv_source
+assert "message.msg_iov = &iov;" in wsd_recv_source
+assert 'ep->errstr = "wsd_recv: oversized WSD datagram";' in wsd_recv_source
+assert wsd_recv_source.index("wsd_datagram_receive_is_truncated") < wsd_recv_source.index("buf[len] = '\\0';")
 assert "wsd_tag_find(xml, length, action_tag, &action_len)" in SOURCE
 assert "wsd_tag_find(xml, length, msgid_tag, &msgid_len)" in SOURCE
 assert "strstr(xml, tag[i][0])" not in SOURCE
@@ -87,6 +99,16 @@ assert "wsd_xml_text_policy_test.c" in WORKFLOW
 assert "wsd_xml_request_policy.h" in WORKFLOW
 assert "wsd_xml_request_policy_test.c" in WORKFLOW
 assert "wsd_boot_info_policy_test.c" in WORKFLOW
+assert "wsd_datagram_receive_policy.h" in WORKFLOW
+assert "wsd_datagram_receive_policy_test.c" in WORKFLOW
+assert "wsd_datagram_receive_policy_test.c" in RUNNER
+assert "wsd-datagram-receive-test" in RUNNER
+for token in ("test_exact_capacity_is_accepted", "test_over_capacity_length_is_rejected",
+              "test_truncation_flag_is_rejected_even_when_length_fits",
+              "test_receive_error_is_preserved", "test_real_datagram_truncation_is_reported_by_recvmsg"):
+    assert token in DATAGRAM_TEST
+assert "message_flags & MSG_TRUNC" in DATAGRAM_POLICY
+assert "errno = EMSGSIZE;" in DATAGRAM_POLICY
 assert 'trunk/user/wsdd2/**' in XY_WORKFLOW
 
 get_start = SOURCE.index("static int wsd_send_get_response(")
@@ -102,4 +124,4 @@ assert get_response.index("wsd_xml_escape_text(raw_metadata[i])") < get_response
 assert "escaped[0]" in get_response and "escaped[6]" in get_response
 assert "free(escaped[i]);" in get_response
 
-print("wsdd2 WSD RelatesTo and metadata XML escaping source contract: PASS")
+print("wsdd2 WSD XML/reflection and datagram truncation source contract: PASS")

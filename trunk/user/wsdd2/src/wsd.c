@@ -56,7 +56,9 @@
 #include "wsd_xml_request_policy.h"
 #include "wsd_http_header_policy.h"
 #include "wsd_stream_send_policy.h"
+#include "wsd_datagram_receive_policy.h"
 #include <nvram_linux.h>
+#include <sys/uio.h>
 
 #define UUIDLEN	37
 
@@ -1095,6 +1097,8 @@ int wsd_recv(struct endpoint *ep)
 	int fd = ep->sock;
 	int accepted_client = 0;
 	ssize_t len;
+	struct iovec iov;
+	struct msghdr message;
 
 	memset(&sa, 0, slen);
 
@@ -1114,9 +1118,17 @@ int wsd_recv(struct endpoint *ep)
 			return 0;
 		}
 		len = wsd_http_recv_until(fd, buf, sizeof buf - 1, &deadline);
-	} else
-		len = recvfrom(fd, buf, sizeof buf - 1, 0,
-				(struct sockaddr *)&sa, &slen);
+	} else {
+		memset(&message, 0, sizeof(message));
+		iov.iov_base = buf;
+		iov.iov_len = sizeof(buf) - 1;
+		message.msg_name = &sa;
+		message.msg_namelen = slen;
+		message.msg_iov = &iov;
+		message.msg_iovlen = 1;
+		len = recvmsg(fd, &message, 0);
+		slen = message.msg_namelen;
+	}
 
 	/* An accepted client's read failure must not restart the listener. */
 	if (len <= 0) {
@@ -1136,6 +1148,16 @@ int wsd_recv(struct endpoint *ep)
 			return 0;
 		}
 		return len;
+	}
+
+	if (ep->type != SOCK_STREAM &&
+	    wsd_datagram_receive_is_truncated(len, iov.iov_len,
+					      message.msg_flags)) {
+		ep->errstr = "wsd_recv: oversized WSD datagram";
+		ep->_errno = errno;
+		DEBUG(1, W, "%s: %s", ep->errstr, strerror(ep->_errno));
+		/* A malformed peer packet must not restart the WSD listener. */
+		return 0;
 	}
 
 	buf[len] = '\0';

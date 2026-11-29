@@ -3,50 +3,39 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch: `main`.
-- Parent main SHA for this Ethernet LED publication slice: `59002f4de4d8a409fe5e4120ba38a1201c49d656`; this source/test correction is THIS COMMIT.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve it; do not modify.
-- One-time startup/protocol recovery is complete. Do not repeat broad recovery/audits for completed work.
+- Parent main SHA for this WSD datagram receive hardening slice: `445d7233446951bf5d6b95cbda05b37f5b6bf2fa`; resulting commit is THIS COMMIT.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve unchanged.
+- One-time startup/protocol recovery is complete. Continue from live main; do not repeat completed source audits.
 
-# Cross-session execution mandate
+## Current source task: reject truncated WSD discovery datagrams
 
-Continue one implementation stream across conversations. Prefer concrete source fixes plus regression tests over planning. Use one complete Git tree and one atomic main commit per logical slice; update main with `force:false` and `expected_sha`. Never force-push or create development branches/PRs. Validate every commit against exact-SHA Actions; PASS continues, FAIL is diagnosed and fixed, PENDING permits independent work. Before context exhaustion, leave a precise next action and validation boundary.
+- `trunk/user/wsdd2/src/wsd.c:wsd_recv()` previously read UDP WSD discovery messages using `recvfrom()` into a 9,999-byte payload buffer without inspecting truncation flags. Oversized datagrams could be silently clipped and their prefix passed to XML/action parsing.
+- Only the datagram path changes to `recvmsg()`; TCP/HTTP receive behavior remains unchanged. The code checks `MSG_TRUNC` (plus reported length above capacity) before NUL termination/parser dispatch. Oversized peer packets are dropped with `EMSGSIZE` without restarting the WSD listener.
+- Added policy `wsd_datagram_receive_policy.h` and regression `tests/wsd_datagram_receive_policy_test.c`: exact-capacity acceptance, over-capacity rejection, truncation-flag rejection, preservation of receive errors, and an actual oversized AF_UNIX datagram observed through `recvmsg()`.
+- Local GNU99 `-Wall -Wextra -Werror` ASan/UBSan compile and execution PASS. Exact-head WSD regression and XY-C1 firmware validation are pending for THIS COMMIT; no firmware Build/TRX or hardware result is claimed.
 
-## Active task
+## Previous source slice: front LED publication ordering
 
-### LED NVRAM publication must gate refresh
+- Main SHA `59002f4de4d8a409fe5e4120ba38a1201c49d656` added a fail-closed gate to `show_hide_front_leds()`: NVRAM publication failure skips stale `detect_link` SIGHUP and returns the write error.
+- Exact-head detect_link signal lifecycle #46314259911 PASS, networkmap signal lifecycle #46314259894 PASS and process lifecycle inventory #46314259623 PASS on that SHA. AI handoff #46314259958 and XY-C1 #46314259826 were in progress at last poll; no firmware L3/L4 claim for this source.
+- Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
-- Parent `59002f4de4d8a409fe5e4120ba38a1201c49d656` contained two parallel RC defects:
-  - `show_hide_front_leds()` ignored `nvram_set_int_temp("led_front_t", ...)` failure and still sent SIGHUP to `detect_link`.
-  - `show_hide_ether_leds()` ignored `nvram_set_int_temp("led_ether_t", ...)` failure and still called `update_ether_leds()`, which would re-read the old `led_ether_t` state and drive hardware from stale configuration.
-- Front LED fix landed as `59002f4de4d8a409fe5e4120ba38a1201c49d656`; its exact-head detect-link workflow #46314259911 PASS, including GNU89 Werror + ASan/UBSan tests and the caller source contract.
-- This slice generalizes the publication gate and applies it to Ethernet LEDs too. Both RC commands now propagate the NVRAM write status; neither refreshes/applies stale state after a failed write. Successful refresh behavior stays unchanged (front SIGHUP / Ethernet direct hardware update).
-- The shared policy regression covers error preservation, skipped callbacks after failed writes, one callback after success, and missing callback rejection. The detect-link workflow verifies both wrappers, dispatcher return propagation and callback destinations.
+## Previous completed source slices — preserve, do not re-audit
 
-### Previous networkmap PID startup gate
-
-- Commit `0bc55045d2aee93f309b24ff1881bd3a2091775c` makes networkmap exit nonzero and clean resources before scan initialization when mandatory PID-file publication fails.
-- Exact-head networkmap signal lifecycle #46313510372 PASS; AI handoff #46313510343 PASS; MiniUPnP #46313510336 PASS; Process inventory #46313510350 PASS; NVRAM boundary #46313510382 PASS.
-
-### Firmware / exact-head verification
-
-- XY-C1 workflow #46314259826 is for parent `59002f4de4d8a409fe5e4120ba38a1201c49d656`; at last poll Build XY-C1 was not yet reached (setup action running), TRX and artifact pending. The new commit starts a new exact-head run.
-- Earlier product source `f5a1a24c91ce636e93a547880c2c13abe054d375` has completed XY-C1 Build, TRX verification and artifact upload PASS (#46312438205); that L3 evidence does not transfer to later source descendants.
-- Hardware L4 remains NOT VERIFIED.
-
-## Verification boundary
-
-- Front LED publication gate: PASS on exact SHA `59002f4de4d8a409fe5e4120ba38a1201c49d656` detect-link run #46314259911.
-- Ethernet LED publication gate and shared policy expansion: pending exact-head detect-link Actions for THIS COMMIT.
-- Networkmap PID fail-closed regression: PASS on exact `0bc55045...` (#46313510372).
-- AI docs, MiniUPnP, Process inventory and NVRAM transactions: PASS on exact `0bc55045...` (#46313510343, #46313510336, #46313510350, #46313510382).
-- XY-C1 #46314259826 on `59002f4...` was IN_PROGRESS; the exact-head run for THIS COMMIT remains pending.
-- Only product SHA `f5a1a24c...` is L3 verified. Hardware L4 NOT VERIFIED.
+- Networkmap PID publication gate: `0bc55045d2aee93f309b24ff1881bd3a2091775c`; networkmap signal lifecycle #46313510372 PASS; AI handoff #46313510343 PASS; MiniUPnP #46313510336 PASS; Process inventory #46313510350 PASS; NVRAM transaction audit #46313510382 PASS.
+- SmartDNS coredump argv correction source `f5a1a24c91ce636e93a547880c2c13abe054d375`; exact argv test passed in DNSMasq #46312438186. Checker changes `b6a16fc66dd4c10ffc9ff1d7afc7e767500bbd9e`, `80249bd189bcc1889575eaa54f4a2f03bb79b73b`, `8714bceb9dcb90f15a12abfcf801220ff7e2fd34`; DNSMasq #46313145368 and MiniUPnP #46313145383 PASS on 8714; AI handoff #46313353323 and MiniUPnP #46313353333 PASS on 5490.
+- XY-C1 run #46312438205 on source SHA `f5a1a24c91ce636e93a547880c2c13abe054d375` completed Build, TRX verification and artifact upload. L3 applies only to that older source SHA.
+- TRGMII explicit retry ceiling: `5831010b551db91095dcfeace685385eaba08a26`; RAETH regression #46310931104 PASS. RXC values already advanced by fixed steps (4 MT7623, 8 MT7530); this is defense-in-depth, not a fix for a demonstrated infinite loop.
+- U2EC FIFO notification: production `b8b4447eae27cc04c82f1cff434b690a7103fb0c`; checker correction `c450b1ce03a42568af1bd54e84163a2d4148892a`; exact U2EC #46309875512 PASS.
+- iNIC startup sequencing: `27cf3ea6341f0891577da31a3cbaf06b63614fb7`; wireless #46305591133 and iNIC signal lifecycle #46305591314 PASS on `4a2eed7e8b4a08ea4b1ce9aa4d60a479a22e1a6c`.
+- RC timezone cache refresh: `4a2eed7e8b4a08ea4b1ce9aa4d60a479a22e1a6c`; timezone regression #46305723861 PASS. U2EC FIFO path validation #46307907678 PASS; U2EC PID-file and p910nd lock/PID validations are complete.
 
 ## Exact first action for the next GPT
 
-1. Inspect detect-link Actions for THIS COMMIT and confirm both front/Ethernet publication gates plus the new tests pass; diagnose the first failing step if not.
-2. Inspect XY-C1 Build, TRX verification and artifact upload for the exact new commit SHA; do not inherit the f5a1 L3 result.
-3. Continue the next concrete P1 stability/security task independently of any pending workflow.
+1. Fetch live `main`; inspect WSD XML/reflection regression and XY-C1 Actions by exact `head_sha`.
+2. If WSD regression fails, inspect the failing job log and fix the narrowest source or contract mismatch; if pending, continue an independent stability/security source task.
+3. Inspect XY-C1 Build, TRX verification and artifact upload for the exact source SHA. Do not claim L3 unless all three pass on one SHA.
+4. Continue across another distinct kernel/userland defect; do not re-audit front LED, networkmap, SmartDNS, iNIC, timezone, U2EC FIFO, p910nd or TRGMII.
 
 ## Mandatory handoff checkpoint
 
