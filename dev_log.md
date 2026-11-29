@@ -1,3 +1,11 @@
+## 2026-11-29 — Fail PGP receive on spool close errors
+
+- `Pgp_receive()` previously ignored the close result after writing the incoming encrypted stream, then immediately decoded the spool. A delayed filesystem writeback/close error could therefore allow an incomplete authentication payload to be treated as complete. It also ignored the close result for the encoded response descriptor.
+- Added a single-owner close policy: transfer descriptor ownership to close exactly once, invalidate the stored descriptor even on error (do not retry an EINTR close that may already have released it), preserve close errno, and use EIO if a failing callback leaves errno unset. Both PGP receive spool closes now fail the operation with an explicit diagnostic rather than continuing.
+- Added GNU89 ASan/UBSan fault-injection tests for success, close failure, errno fallback and invalid arguments, and extended the exact-source workflow contract to require both checked close sites before/after the correct stages. No firmware/hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Declare ioctl before the early LPD printer adapter
 
 - The XY-C1 cross-build at exact SHA `835fbe92e3bf17405a563423ddda91b4c13b05ff` exposed an LPRng C declaration-order error: `lpd_system_printer_status()` called `ioctl()` before the later `<sys/ioctl.h>` include, producing an implicit declaration followed by a conflicting variadic prototype under the target musl compiler.

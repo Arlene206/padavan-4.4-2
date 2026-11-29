@@ -9,14 +9,18 @@ on:
       - "trunk/user/LPRng/src/src/common/user_auth.c"
       - "trunk/user/LPRng/src/src/include/lprng_md5_file_read_policy.h"
       - "trunk/user/LPRng/src/src/include/lprng_md5_key_policy.h"
+      - "trunk/user/LPRng/src/src/include/lprng_auth_close_policy.h"
       - "trunk/user/LPRng/tests/lprng_md5_file_read_policy.c"
+      - "trunk/user/LPRng/tests/lprng_auth_close_policy.c"
   pull_request:
     paths:
       - ".github/workflows/lprng-md5-file-read.yml"
       - "trunk/user/LPRng/src/src/common/user_auth.c"
       - "trunk/user/LPRng/src/src/include/lprng_md5_file_read_policy.h"
       - "trunk/user/LPRng/tests/lprng_md5_file_read_policy.c"
+      - "trunk/user/LPRng/tests/lprng_auth_close_policy.c"
       - "trunk/user/LPRng/src/src/include/lprng_md5_key_policy.h"
+      - "trunk/user/LPRng/src/src/include/lprng_auth_close_policy.h"
 
 permissions:
   contents: read
@@ -35,6 +39,14 @@ jobs:
             -o /tmp/lprng-md5-file-read-policy
       - name: Run interrupted and failed read regressions
         run: /tmp/lprng-md5-file-read-policy
+      - name: Compile GNU89 ASan/UBSan authentication close regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/LPRng/tests/lprng_auth_close_policy.c \
+            -o /tmp/lprng-auth-close-policy
+      - name: Run authentication close regressions
+        run: /tmp/lprng-auth-close-policy
       - name: Verify MD5 callers reject incomplete file reads
         run: |
           python3 - <<'PY'
@@ -127,6 +139,26 @@ jobs:
           assert "if( Write_fd_str(tempfd, error ) < 0 )" in pgp_send
           assert "close( tempfd ) < 0" in pgp_send
           assert "close(fd) < 0" in pgp_send
+
+          assert '#include "lprng_auth_close_policy.h"' in source
+          pgp_receive_start = source.index("int Pgp_receive(")
+          pgp_receive_end = source.index("struct security SecuritySupported[]", pgp_receive_start)
+          pgp_receive = source[pgp_receive_start:pgp_receive_end]
+          assert pgp_receive.count("lprng_auth_close_fd(") == 2
+          assert pgp_receive.index("lprng_auth_close_fd(") < pgp_receive.index("Pgp_decode(")
+          assert "Pgp_receive: close '%s' after encrypted input failed" in pgp_receive
+          assert "Pgp_receive: close '%s' after response read failed" in pgp_receive
+          close_policy = Path("trunk/user/LPRng/src/src/include/lprng_auth_close_policy.h").read_text()
+          close_test = Path("trunk/user/LPRng/tests/lprng_auth_close_policy.c").read_text()
+          assert "*fd = -1;" in close_policy
+          assert "saved_errno = errno != 0 ? errno : EIO;" in close_policy
+          for marker in (
+              "test_close_success_releases_ownership",
+              "test_close_failure_preserves_errno_and_invalidates_fd",
+              "test_close_failure_without_errno_uses_eio",
+              "test_invalid_arguments_do_not_consume_descriptor",
+          ):
+              assert marker in close_test
           require_read_error_guards(md5_send, "md5_send")
           require_read_error_guards(md5_receive, "md5_receive")
           require_read_error_guards(pgp_send, "Pgp_send")

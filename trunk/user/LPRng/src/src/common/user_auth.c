@@ -48,12 +48,20 @@
 #include "krb5_auth.h"
 #include "errorcodes.h"
 #include "fileopen.h"
+#include "lprng_auth_close_policy.h"
 #include "linksupport.h"
 #include "child.h"
 #include "getqueue.h"
 #include "lpd_secure.h"
 #include "lpd_dispatch.h"
 #include "permission.h"
+
+static int
+lprng_auth_system_close(int fd, void *context)
+{
+	(void)context;
+	return close(fd);
+}
 
 #ifdef SSL_ENABLE
 # include "ssl_auth.h"
@@ -1757,7 +1765,13 @@ int Pgp_receive( int *sock,
 			Errormsg(errno) );
 		goto error;
 	}
-	close(tempfd); tempfd = -1;
+	if( lprng_auth_close_fd(&tempfd, lprng_auth_system_close, 0) < 0 ){
+		status = JFAIL;
+		SNPRINTF( errmsg, errlen)
+			"Pgp_receive: close '%s' after encrypted input failed - '%s'",
+			pgpfile, Errormsg(errno) );
+		goto error;
+	}
 	DEBUGF(DRECV4)("Pgp_receive: end read" );
 
 	status = Pgp_decode(info, tempfile, pgpfile, &pgp_info,
@@ -1810,6 +1824,13 @@ int Pgp_receive( int *sock,
 		SNPRINTF( errmsg, errlen)
 			"Pgp_receive: read '%s' failed - %s",
 			tempfile, Errormsg(errno) );
+		goto error;
+	}
+	if( lprng_auth_close_fd(&tempfd, lprng_auth_system_close, 0) < 0 ){
+		status = JFAIL;
+		SNPRINTF( errmsg, errlen)
+			"Pgp_receive: close '%s' after response read failed - '%s'",
+			pgpfile, Errormsg(errno) );
 		goto error;
 	}
 
