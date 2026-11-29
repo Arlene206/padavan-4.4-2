@@ -5,6 +5,27 @@
 #include <stddef.h>
 
 /*
+ * Product names arrive as arbitrary USB string bytes. Classification only
+ * needs ASCII case folding; do not pass a potentially negative signed char to
+ * the ctype API, whose input must be EOF or representable as unsigned char.
+ */
+static inline void
+u2ec_ascii_uppercase_product(char *product)
+{
+	unsigned char *cursor = (unsigned char *)product;
+
+	if (!cursor)
+		return;
+	while (*cursor) {
+		if (*cursor >= (unsigned char)'a' &&
+		    *cursor <= (unsigned char)'z')
+			*cursor = (unsigned char)(*cursor - ('a' - 'A'));
+		++cursor;
+	}
+}
+
+
+/*
  * Copy a discovery response's device identity into a bounded destination.
  * The caller provides synchronization when the source is shared state.
  */

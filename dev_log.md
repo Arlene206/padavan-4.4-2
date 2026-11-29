@@ -1,3 +1,12 @@
+## 2026-11-29 — Make U2EC USB product-name classification safe for non-ASCII bytes
+
+- Parent main: `3080db4bc3c612536e06b29b0a4f3ea788e5fbaf`. U2EC's `teststr_product()` passed raw `char` values from a USB product descriptor to `toupper()`. On targets where `char` is signed, bytes >= 0x80 become negative; passing those to the ctype API is undefined behavior and can index outside its classification table.
+- Replaced locale-dependent ctype conversion with a dedicated ASCII-only uppercase helper that reads each byte as `unsigned char`, changes only `a..z`, and preserves all non-ASCII bytes. Product vendor/model matching remains compatible for its ASCII tokens.
+- Added GNU89 regression coverage with high-bit bytes `0xe9` and `0xff`, plus a source-contract check that production uses the safe helper. Existing U2EC Actions workflow already includes the helper, fixture and testusb production source paths; exact-head U2EC and XY-C1 results are pending.
+- Exact parent 3080 infosvr #46285845403, MiniUPnP #46285845385, AI #46285845442, Process #46285845477 and NVRAM #46285845356 passed. XY-C1 #46285845421 was still building at last poll; no Build/TRX/artifact PASS or L3 claim yet.
+
+---
+
 ## 2026-11-29 — Preserve infosvr daemonization failure errno across socket cleanup
 
 - Parent main: `c7fcde9ca6b400033cf6dff6b4878c7d39c879b8`. In `infosvr.c`, the `daemon()` failure path closed `g_fd4` before retaining the daemonization errno and then exited using whatever errno remained. A failed cleanup could mask the original failure.

@@ -44,6 +44,24 @@ test_discovery_product_snapshot_copy_is_bounded(void)
 }
 
 static void
+test_product_ascii_uppercase_preserves_non_ascii_bytes(void)
+{
+    unsigned char product[] = {
+        'h', 'p', ' ', 'l', 'a', 's', 'e', 'r', 'j', 'e', 't',
+        0xe9U, 0xffU, '\0'
+    };
+    const unsigned char expected[] = {
+        'H', 'P', ' ', 'L', 'A', 'S', 'E', 'R', 'J', 'E', 'T',
+        0xe9U, 0xffU, '\0'
+    };
+
+    u2ec_ascii_uppercase_product((char *)product);
+    assert(memcmp(product, expected, sizeof(expected)) == 0);
+    u2ec_ascii_uppercase_product(NULL);
+}
+
+
+static void
 test_send_completes_a_tcp_stream_write(void)
 {
     int sockets[2];
@@ -632,6 +650,7 @@ main(void)
     test_printer_lock_acquisition_failure_is_normalized();
     test_lock_fd_is_released_exactly_once();
     test_discovery_product_snapshot_copy_is_bounded();
+    test_product_ascii_uppercase_preserves_non_ascii_bytes();
     test_fifo_idle_readiness_and_event_bytes_are_safe();
     test_socket_initialization_failure_closes_descriptor_and_preserves_errno();
     test_send_completes_a_tcp_stream_write();

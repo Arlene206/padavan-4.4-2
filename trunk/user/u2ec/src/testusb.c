@@ -15,7 +15,6 @@
  * MA 02111-1307 USA
  */
 #include <stdio.h>
-#include <ctype.h>
 #include <string.h>
 #include <usb.h>
 
@@ -314,15 +313,13 @@ int print_device(struct usb_device *dev, int level)
 void teststr_product()
 {
 	char product[128];
-	int i;
 
 	Is_HP_LaserJet = 0;
 	Is_HP_OfficeJet = 0;
 	Is_HP_LaserJet_MFP = 0;
 
 	strcpy(product, str_product);
-	for (i=0; i<strlen(product); i++)
-		product[i] = toupper(product[i]);
+	u2ec_ascii_uppercase_product(product);
 
 	if (strstr(product, "LASERJET") && strstr(product, "MFP"))
 		Is_HP_LaserJet_MFP = 1;

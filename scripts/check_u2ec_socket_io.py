@@ -171,6 +171,15 @@ assert '#include "u2ec_discovery_snapshot_policy.h"' in usb_test_source
 assert "sizeof(string) - 1" in usb_test_source
 assert "u2ec_copy_discovery_product(1, string, str_product" in usb_test_source
 assert "strcpy(str_product, string)" not in usb_test_source
+product_classify = body(usb_test_source, "void teststr_product()")
+discovery_policy = (BASE / "u2ec_discovery_snapshot_policy.h").read_text()
+assert "u2ec_ascii_uppercase_product(product);" in product_classify
+assert "toupper(product[i])" not in product_classify
+assert "unsigned char *cursor = (unsigned char *)product;" in discovery_policy
+assert "(*cursor >= (unsigned char)'a')" in discovery_policy
+assert "(*cursor <= (unsigned char)'z')" in discovery_policy
+assert "test_product_ascii_uppercase_preserves_non_ascii_bytes" in test
+assert "0xe9U, 0xffU" in test
 assert "U2EC_DISCOVERY_COMMAND_TIMEOUT_SECONDS 1U" in policy
 assert "u2ec_recv_all_timeout(" in add_remote
 assert "U2EC_DISCOVERY_COMMAND_TIMEOUT_SECONDS" in add_remote
