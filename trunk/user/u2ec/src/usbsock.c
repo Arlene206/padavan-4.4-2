@@ -4469,7 +4469,7 @@ CANCEL:
 	/* Release the lock on rate-limited/cancelled FIFO events too. */
 	u2ec_release_lock_once(&lock, file_unlock);
 REOPEN_FIFO:
-	*fd = open(U2EC_FIFO, O_RDWR|O_NONBLOCK);
+	*fd = u2ec_open_fifo_nonblocking(U2EC_FIFO);
 	if (*fd < 0)
 		return -1;
 	if (!u2ec_fd_is_usable(*fd, sizeof(fd_in_use))) {
@@ -4498,6 +4498,7 @@ int main(int argc, char *argv[])
 	struct sigaction alarm_action;
 	int		signal_status;
 	int		lock;
+	struct stat	fifo_path_status;
 
 #if defined(U2EC_DEBUG) && defined(U2EC_ONPC)
 	/* Decode packets. */
@@ -4566,21 +4567,43 @@ int main(int argc, char *argv[])
 		return 1;
 	}
 
-	/* Fifo used by service_ex.c:hotplug_usb(). */
-	unlink(U2EC_FIFO);
+	/*
+	 * Replace only a stale FIFO. Do not silently unlink a regular file or
+	 * symlink at the service-owned path, and do not continue after an I/O
+	 * error while inspecting or creating the event channel.
+	 */
+	if (lstat(U2EC_FIFO, &fifo_path_status) == 0) {
+		if (!S_ISFIFO(fifo_path_status.st_mode)) {
+			errno = EINVAL;
+			PERROR("refusing to replace non-FIFO U2EC path");
+			return 1;
+		}
+		if (unlink(U2EC_FIFO) < 0) {
+			PERROR("remove stale U2EC FIFO");
+			return 1;
+		}
+	} else if (errno != ENOENT) {
+		PERROR("inspect U2EC FIFO path");
+		return 1;
+	}
 #if __BYTE_ORDER == __BIG_ENDIAN
 	umask(0000);
 #endif
-	mkfifo(U2EC_FIFO, 0666);
-	fifo_fd = open(U2EC_FIFO, O_RDWR|O_NONBLOCK);
+	if (mkfifo(U2EC_FIFO, 0666) < 0) {
+		PERROR("create U2EC FIFO");
+		return 1;
+	}
+	fifo_fd = u2ec_open_fifo_nonblocking(U2EC_FIFO);
 	if (fifo_fd < 0) {
-		PERROR("open U2EC FIFO");
+		PERROR("open validated U2EC FIFO");
+		(void)unlink(U2EC_FIFO);
 		return 1;
 	}
 	if (!u2ec_fd_is_usable(fifo_fd, sizeof(fd_in_use))) {
 		errno = EMFILE;
 		PERROR("U2EC FIFO descriptor exceeds fd_set capacity");
 		close(fifo_fd);
+		(void)unlink(U2EC_FIFO);
 		return 1;
 	}
 	FD_SET(fifo_fd, &master_fds);

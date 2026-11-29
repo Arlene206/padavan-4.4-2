@@ -2,16 +2,54 @@
 #define U2EC_SOCKET_IO_POLICY_H
 
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <signal.h>
 #include <stddef.h>
 #include <string.h>
 #include <sys/select.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <time.h>
 #include <sys/types.h>
 #include <unistd.h>
+
+/*
+ * Open only the daemon's intended FIFO. O_NOFOLLOW prevents a symlink swap
+ * from redirecting the descriptor; fstat verifies the object actually opened
+ * is a FIFO before it can enter select() or fd_set.
+ */
+static inline int
+u2ec_open_fifo_nonblocking(const char *path)
+{
+    struct stat status;
+    int fd, saved_errno;
+
+    if (!path || path[0] == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
+
+    fd = open(path, O_RDWR | O_NONBLOCK | O_NOFOLLOW);
+    if (fd < 0)
+        return -1;
+
+    if (fstat(fd, &status) < 0)
+        goto fail;
+    if (!S_ISFIFO(status.st_mode)) {
+        errno = EINVAL;
+        goto fail;
+    }
+
+    return fd;
+
+fail:
+    saved_errno = errno ? errno : EIO;
+    (void)close(fd);
+    errno = saved_errno;
+    return -1;
+}
 
 #define U2EC_CONFIG_COMMAND_UNKNOWN    0
 #define U2EC_CONFIG_COMMAND_GETNAME    1

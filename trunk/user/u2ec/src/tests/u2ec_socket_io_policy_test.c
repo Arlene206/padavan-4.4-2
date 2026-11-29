@@ -587,6 +587,58 @@ test_lock_fd_is_released_exactly_once(void)
 }
 
 static void
+test_fifo_open_rejects_non_fifo_and_symlink_paths(void)
+{
+    char fifo_path[128];
+    char regular_path[128];
+    char symlink_path[128];
+    struct stat status;
+    int fd;
+
+    assert(snprintf(fifo_path, sizeof(fifo_path), "/tmp/u2ec-open-fifo.%ld",
+                    (long)getpid()) > 0);
+    assert(snprintf(regular_path, sizeof(regular_path),
+                    "/tmp/u2ec-open-regular.%ld", (long)getpid()) > 0);
+    assert(snprintf(symlink_path, sizeof(symlink_path),
+                    "/tmp/u2ec-open-link.%ld", (long)getpid()) > 0);
+    (void)unlink(fifo_path);
+    (void)unlink(regular_path);
+    (void)unlink(symlink_path);
+
+    assert(u2ec_open_fifo_nonblocking(NULL) == -1);
+    assert(errno == EINVAL);
+    assert(mkfifo(fifo_path, 0600) == 0);
+
+    fd = u2ec_open_fifo_nonblocking(fifo_path);
+    assert(fd >= 0);
+    assert(fstat(fd, &status) == 0);
+    assert(S_ISFIFO(status.st_mode));
+    assert(close(fd) == 0);
+
+    fd = open(regular_path, O_CREAT | O_EXCL | O_RDWR, 0600);
+    assert(fd >= 0);
+    assert(close(fd) == 0);
+    errno = 0;
+    assert(u2ec_open_fifo_nonblocking(regular_path) == -1);
+    assert(errno == EINVAL);
+    assert(stat(regular_path, &status) == 0);
+    assert(S_ISREG(status.st_mode));
+
+    assert(symlink(fifo_path, symlink_path) == 0);
+    errno = 0;
+    assert(u2ec_open_fifo_nonblocking(symlink_path) == -1);
+    assert(errno == ELOOP);
+    assert(lstat(symlink_path, &status) == 0);
+    assert(S_ISLNK(status.st_mode));
+    assert(stat(fifo_path, &status) == 0);
+    assert(S_ISFIFO(status.st_mode));
+
+    assert(unlink(symlink_path) == 0);
+    assert(unlink(regular_path) == 0);
+    assert(unlink(fifo_path) == 0);
+}
+
+static void
 test_fifo_idle_readiness_and_event_bytes_are_safe(void)
 {
     char path[128];
@@ -681,6 +733,7 @@ main(void)
     test_discovery_product_snapshot_copy_is_bounded();
     test_product_ascii_uppercase_preserves_non_ascii_bytes();
     test_log_messages_are_written_as_literal_text();
+    test_fifo_open_rejects_non_fifo_and_symlink_paths();
     test_fifo_idle_readiness_and_event_bytes_are_safe();
     test_socket_initialization_failure_closes_descriptor_and_preserves_errno();
     test_send_completes_a_tcp_stream_write();

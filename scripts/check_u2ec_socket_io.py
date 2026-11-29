@@ -67,6 +67,13 @@ assert add_remote.index("u2ec_fd_is_usable(conf_fd") < add_remote.index("FD_SET(
 assert "u2ec_fd_is_usable(sockfd, sizeof(fd_in_use))" in usb_connection
 assert "u2ec_fd_is_usable(new_fd, sizeof(fd_in_use))" in establish
 assert establish.index("u2ec_fd_is_usable(new_fd") < establish.index("u2ec_send_all_no_sigpipe")
+assert "lstat(U2EC_FIFO, &fifo_path_status)" in daemon_main
+assert "S_ISFIFO(fifo_path_status.st_mode)" in daemon_main
+assert "if (unlink(U2EC_FIFO) < 0)" in daemon_main
+assert "if (mkfifo(U2EC_FIFO, 0666) < 0)" in daemon_main
+assert "u2ec_open_fifo_nonblocking(U2EC_FIFO)" in daemon_main
+assert "fifo_fd = open(U2EC_FIFO" not in daemon_main
+assert daemon_main.index("lstat(U2EC_FIFO, &fifo_path_status)") < daemon_main.index("if (unlink(U2EC_FIFO) < 0)") < daemon_main.index("if (mkfifo(U2EC_FIFO, 0666) < 0)") < daemon_main.index("u2ec_open_fifo_nonblocking(U2EC_FIFO)")
 assert "u2ec_fd_is_usable(fifo_fd, sizeof(fd_in_use))" in daemon_main
 assert daemon_main.index("u2ec_fd_is_usable(fifo_fd") < daemon_main.index("FD_SET(fifo_fd")
 assert "u2ec_fd_is_usable(conn_fd, sizeof(fd_in_use))" in daemon_main
@@ -233,7 +240,17 @@ assert "u2ec_close_failed_socket" in policy
 assert "test_socket_initialization_failure_closes_descriptor_and_preserves_errno" in test
 assert "errno = EADDRINUSE;" in test and "errno == EBADF" in test
 
+fifo_open = body(policy, "u2ec_open_fifo_nonblocking(const char *path)")
+assert '#include <fcntl.h>' in policy
+assert '#include <sys/stat.h>' in policy
+assert "O_RDWR|O_NONBLOCK|O_NOFOLLOW" in "".join(fifo_open.split())
+assert "fstat(fd,&status)" in "".join(fifo_open.split())
+assert "S_ISFIFO(status.st_mode)" in "".join(fifo_open.split())
+assert "test_fifo_open_rejects_non_fifo_and_symlink_paths" in test
+
 fifo_reader = body(source, "static int handle_fifo(")
+assert "u2ec_open_fifo_nonblocking(U2EC_FIFO)" in fifo_reader
+assert "open(U2EC_FIFO, O_RDWR|O_NONBLOCK)" not in fifo_reader
 assert "u2ec_read_fifo_event(*fd, &c)" in fifo_reader
 assert fifo_reader.index("if (fifo_status < 0)") < fifo_reader.index("if (c == 'a')")
 assert fifo_reader.index("if (fifo_status == 0)") < fifo_reader.index("lock = u2ec_acquire_printer_lock();")
