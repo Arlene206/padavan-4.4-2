@@ -276,6 +276,12 @@ require_startup_failure_cleanup("can't open stream socket: %m")
 require_startup_failure_cleanup("can't bind socket with port %d: %m")
 require_startup_failure_cleanup("can't open stream socket for LPR: %m", remove_pidfile=True)
 require_startup_failure_cleanup("can't bind socket for LPR: %m", remove_pidfile=True)
+require_startup_failure_cleanup("cannot open stream socket for raw printing", remove_pidfile=True)
+require_startup_failure_cleanup("cannot setsocketopt for raw printing", remove_pidfile=True)
+require_startup_failure_cleanup("cannot bind socket with port %d for raw printing", remove_pidfile=True)
+require_startup_failure_cleanup("cannot listen socket for raw printing", remove_pidfile=True)
+require_startup_failure_cleanup("raw print socket fd %d exceeds select limit %d", remove_pidfile=True)
+require_startup_failure_cleanup("LPR listener fd exceeds select limit %d", remove_pidfile=True)
 assert "can't listen on ASUS LPR port" in main_body
 assert '(void)unlink("/var/run/lpdparent.pid");' in main_body
 

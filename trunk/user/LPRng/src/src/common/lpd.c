@@ -452,11 +452,13 @@ int main(int argc, char *argv[])
 	if ((netfd = socket(AF_INET, SOCK_STREAM, IPPROTO_IP)) < 0)
 	{
 		syslog(LOGOPTS, "cannot open stream socket for raw printing: %m\n");
+		(void)unlink("/var/run/lpdparent.pid");
 		exit(1);
 	}
 	if (setsockopt(netfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one)) < 0)
 	{
 		syslog(LOGOPTS, "cannot setsocketopt for raw printing: %m\n");
+		(void)unlink("/var/run/lpdparent.pid");
 		exit(1);
 	}
 	netaddr.sin_family = AF_INET;
@@ -466,17 +468,20 @@ int main(int argc, char *argv[])
 	if (bind(netfd, (struct sockaddr*) &netaddr, sizeof(netaddr)) < 0)
 	{
 		syslog(LOGOPTS, "cannot bind socket with port %d for raw printing: %m\n", BASEPORT);
+		(void)unlink("/var/run/lpdparent.pid");
 		exit(1);
 	}
 	if (listen(netfd, 5) < 0)
 	{
 		syslog(LOGOPTS, "cannot listen socket for raw printing: %m\n");
+		(void)unlink("/var/run/lpdparent.pid");
 		exit(1);
 	}
 	if (netfd >= FD_SETSIZE) {
 		errno = EINVAL;
 		syslog(LOGOPTS, "raw print socket fd %d exceeds select limit %d",
 		       netfd, FD_SETSIZE);
+		(void)unlink("/var/run/lpdparent.pid");
 		exit(1);
 	}
 	//clientlen = sizeof(client);
@@ -521,6 +526,7 @@ int main(int argc, char *argv[])
 	    sockfd_ASUS < 0 || sockfd_ASUS >= FD_SETSIZE) {
 		errno = EINVAL;
 		syslog(LOG_ERR, "LPR listener fd exceeds select limit %d", FD_SETSIZE);
+		(void)unlink("/var/run/lpdparent.pid");
 		exit(1);
 	}
 	nfds = MAX(sockfd, sockfd_ASUS);

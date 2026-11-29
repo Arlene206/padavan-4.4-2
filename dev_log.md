@@ -1,3 +1,11 @@
+## 2026-11-29 — Remove stale LPD PID files on every post-publication startup abort
+
+- The optional raw-print listener's socket, SO_REUSEADDR, bind, listen and FD_SETSIZE failures all occur after `update_pidfile()` succeeds, but their fatal exits left `/var/run/lpdparent.pid` behind. The LPR listener FD_SETSIZE guard had the same stale-marker path.
+- Added PID-file unlink to all six post-publication abort branches. The exact-source startup checker now requires unlink-before-exit for the raw listener failures and the combined LPR FD limit check. The process still exits nonzero and the OS closes the partially initialized sockets.
+- Exact-head LPRng/AI and XY-C1 build/TRX/artifact checks remain required; no router runtime claim is made.
+
+---
+
 ## 2026-11-29 — Propagate all required LPD listener startup failures
 
 - The primary LPR socket create/bind failures exited with status 0, making PID 1/RC treat a daemon that never opened its required listener as a successful start. The secondary ASUS socket create/bind failures also exited 0 after the LPD PID file had been published, leaving a stale marker to reconcile on the next start.
