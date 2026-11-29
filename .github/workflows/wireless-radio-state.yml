@@ -143,7 +143,7 @@ jobs:
               disabled_gate_pos = mii_guest_branch.index("if (!inic_enabled)")
               assert "is_guest_allowed_rt()" not in mii_guest_branch
               assert guest_read_pos < guest_error_pos < guest_log_pos < guest_return_pos
-              assert inic_start_pos < radio_publish_pos < mii_else_pos
+              assert guest_return_pos < inic_start_pos < mii_else_pos
               assert disabled_gate_pos < radio_publish_pos
               assert "wireless_inic_radio_transition" not in mii_guest_branch
           assert "int wireless_nvram_get_int_status(const char *name, int *value);" in source
