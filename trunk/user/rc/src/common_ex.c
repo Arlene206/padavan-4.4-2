@@ -44,6 +44,7 @@
 #include <flash_mtd.h>
 
 #include "rc.h"
+#include "eeprom_mtd_read_policy.h"
 #include "rc_user_config_copy_policy.h"
 #include "dnsmasq_safe_read.h"
 #include "char_to_ascii_policy.h"
@@ -177,9 +178,10 @@ get_eeprom_params(void)
 #else
 	i_offset = OFFSET_MAC_ADDR_INIC;
 #endif
+	/* flash_mtd_read returns zero only after the complete requested read. */
 	memset(buffer, 0xff, ETHER_ADDR_LEN);
 	i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, i_offset, buffer, ETHER_ADDR_LEN);
-	if (i_ret >= 0 && !(buffer[0] & 0x01))
+	if (eeprom_mtd_read_complete(i_ret) && !(buffer[0] & 0x01))
 		ether_etoa(buffer, macaddr_wl);
 
 #if BOARD_2G_AS_WSOC
@@ -189,17 +191,17 @@ get_eeprom_params(void)
 #endif
 	memset(buffer, 0xff, ETHER_ADDR_LEN);
 	i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, i_offset, buffer, ETHER_ADDR_LEN);
-	if (i_ret >= 0 && !(buffer[0] & 0x01))
+	if (eeprom_mtd_read_complete(i_ret) && !(buffer[0] & 0x01))
 		ether_etoa(buffer, macaddr_rt);
 
 	i_offset = get_wired_mac_e2p_offset(0);
 	memset(buffer, 0xff, ETHER_ADDR_LEN);
 	i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, i_offset, buffer, ETHER_ADDR_LEN);
-	if (buffer[0] & 0x01) {
+	if (!eeprom_mtd_read_complete(i_ret) || (buffer[0] & 0x01)) {
 		if (ether_atoe(macaddr_wl, ea)) {
 			memcpy(buffer, ea, ETHER_ADDR_LEN);
 			strcpy(macaddr_lan, macaddr_wl);
-			if (i_ret >= 0)
+			if (eeprom_mtd_read_complete(i_ret))
 				flash_mtd_write(MTD_PART_NAME_FACTORY, i_offset, ea, ETHER_ADDR_LEN);
 		}
 	} else {
@@ -216,7 +218,7 @@ get_eeprom_params(void)
 		i_offset = get_wired_mac_e2p_offset(1);
 		memset(buffer, 0xff, ETHER_ADDR_LEN);
 		i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, i_offset, buffer, ETHER_ADDR_LEN);
-		if ((buffer[0] & 0x01)
+		if (!eeprom_mtd_read_complete(i_ret) || (buffer[0] & 0x01)
 #if defined (USE_SINGLE_MAC)
 		    /* compare LAN/WAN MAC OID */
 		    || memcmp(buffer, buffer+ETHER_ADDR_LEN, 3) != 0
@@ -226,7 +228,7 @@ get_eeprom_params(void)
 			buffer[5] |= 0x03;
 			ether_etoa(buffer, macaddr_wan);
 #if !defined (USE_SINGLE_MAC)
-			if (i_ret >= 0)
+			if (eeprom_mtd_read_complete(i_ret))
 				flash_mtd_write(MTD_PART_NAME_FACTORY, i_offset, buffer, ETHER_ADDR_LEN);
 #endif
 		} else {
@@ -243,7 +245,7 @@ get_eeprom_params(void)
 	/* reserved for Ralink. used as ASUS country code. */
 	memset(country_code, 0, sizeof(country_code));
 	i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, OFFSET_COUNTRY_CODE, country_code, 2);
-	if (i_ret < 0) {
+	if (!eeprom_mtd_read_complete(i_ret)) {
 		strcpy(country_code, "GB");
 	} else {
 		country_code[2] = 0;
@@ -268,7 +270,7 @@ get_eeprom_params(void)
 	/* reserved for Ralink. used as ASUS RegSpec code. */
 	memset(regspec_code, 0, sizeof(regspec_code));
 	i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, OFFSET_REGSPEC_CODE, regspec_code, 4);
-	if (i_ret < 0) {
+	if (!eeprom_mtd_read_complete(i_ret)) {
 		strcpy(regspec_code, "CE");
 	} else {
 		regspec_code[4] = 0;
@@ -288,7 +290,7 @@ get_eeprom_params(void)
 	/* reserved for Ralink. used as ASUS pin code. */
 	memset(wps_pin, 0, sizeof(wps_pin));
 	i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, OFFSET_PIN_CODE, wps_pin, 8);
-	if (i_ret < 0) {
+	if (!eeprom_mtd_read_complete(i_ret)) {
 		strcpy(wps_pin, "12345670");
 	} else {
 		wps_pin[8] = 0;
@@ -311,7 +313,7 @@ get_eeprom_params(void)
 	{
 		char eeprom[EEPROM_INIC_SIZE];
 		i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, EEPROM_INIC_ADDR, eeprom, sizeof(eeprom));
-		if (i_ret < 0) {
+		if (!eeprom_mtd_read_complete(i_ret)) {
 			dbg("READ iNIC EEPROM: Out of scope!\n");
 		} else {
 			FILE *fp;
@@ -329,7 +331,7 @@ get_eeprom_params(void)
 	snprintf(productid, sizeof(productid), "%s", BOARD_PID);
 	memset(buffer, 0, sizeof(buffer));
 	i_ret = flash_mtd_read(MTD_PART_NAME_KERNEL, 0x20, buffer, 32);
-	if (i_ret < 0) {
+	if (!eeprom_mtd_read_complete(i_ret)) {
 		nvram_set_temp("productid", "unknown");
 		nvram_set_temp("firmver", "unknown");
 	} else {
@@ -378,8 +380,9 @@ get_eeprom_params(void)
 		unsigned char txbf_para[33];
 		memset(txbf_para, 0, sizeof(txbf_para));
 		i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, OFFSET_TXBF_PARA, txbf_para, 33);
-		if (i_ret < 0) {
+		if (!eeprom_mtd_read_complete(i_ret)) {
 			dbg("READ TXBF PARA address: Out of scope\n");
+			count_0xff = 33; /* Unknown EEPROM data must not enable TXBF. */
 		} else {
 			for (i = 0; i < 33; i++) {
 				if (txbf_para[i] == 0xff)
@@ -391,8 +394,9 @@ get_eeprom_params(void)
 		{
 		 count_0xff = 0;
 		i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, 0x81A0, txbf_para, 33);
-		if (i_ret < 0) {
+		if (!eeprom_mtd_read_complete(i_ret)) {
 			dbg("READ TXBF PARA address: Out of scope\n");
+			count_0xff = 33; /* Unknown EEPROM data must not enable TXBF. */
 		} else {
 			for (i = 0; i < 33; i++) {
 				if (txbf_para[i] == 0xff)
