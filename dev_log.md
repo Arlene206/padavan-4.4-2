@@ -1,3 +1,13 @@
+## 2026-11-29 08:23:02 CST (UTC+8) — Update USB WDM workflow contract for extracted QMI stop
+
+- Parent SHA: `d364dd36951d7ea0cf36b8159384af02bc473557`. USB #46206018725 failed step 32 after 31 prior regression/source-contract steps passed. The remaining assertion sliced the stop logic out of the public `qmi_control_network()`, although it was moved to `qmi_control_network_stop_locked()`.
+- Updated workflow assertions to check public lock/identity/owner/start ordering separately and keep the exact WDS CID, PDH cleanup and release-order checks bound to the locked stop helper.
+- At the time of repair: AI #46206018655 PASS; parent source `37ea1d4...` Process inventory #46205901253 PASS, XY-C1 #46205901306 in actual build after 37 earlier steps passed, AI #46205901269 and Firewall #46205901268 PASS. USB #46205901285 failed at a different private-credential source checker; fixed in the parent of this task but the new SHA still needs verification.
+- No L3 artifact result or physical L4 result is asserted here.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:21:36 CST (UTC+8) — Update QMI credential checker for lock-held stop helper
 
 - Parent SHA: `37ea1d49a8bb70c488b23bd385cd987d06f2b6b6`. USB run #46205901285 failed at the private-credentials source checker after the parser, staging integration and sanitizer regressions passed. The failing assertion looked for PDH cleanup inside the public QMI dispatcher even though the stop body was extracted into `qmi_control_network_stop_locked()`; a second stale assertion expected recursive public-dispatcher rollback, which is no longer safe under flock.

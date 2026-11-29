@@ -1438,8 +1438,21 @@ jobs:
           assert "uqmi_parse_nas_acquisition_preference" in qmi_preference_function
           assert qmi_preference_function.index("uqmi_parse_nas_acquisition_preference") < qmi_preference_function.index("qmi_set(&sel_req")
           assert "return QMI_CMD_EXIT;" in qmi_preference_function
-          qmi_stop_offset = modem.index("qmi_control_network(const char *control_node, int is_start)")
-          qmi_stop_end = modem.index("mbim_control_network(const char* control_node", qmi_stop_offset)
+          qmi_control_offset = modem.index("qmi_control_network(const char *control_node, int is_start)")
+          qmi_control_end = modem.index("mbim_control_network(const char* control_node", qmi_control_offset)
+          qmi_control_function = modem[qmi_control_offset:qmi_control_end]
+          assert "modem_qmi_session_lock_acquire(MODEM_QMI_SESSION_LOCK_PATH)" in qmi_control_function
+          assert "modem_node_file_read_identity(" in qmi_control_function
+          assert "modem_qmi_owner_session_preflight(" in qmi_control_function
+          assert "modem_qmi_owner_file_write(MODEM_NODE_DIR, usb_port_id, devnum)" in qmi_control_function
+          qmi_lock_at = qmi_control_function.index("modem_qmi_session_lock_acquire(")
+          qmi_identity_at = qmi_control_function.index("modem_node_file_read_identity(")
+          qmi_owner_at = qmi_control_function.index("modem_qmi_owner_session_preflight(")
+          qmi_owner_write_at = qmi_control_function.index("modem_qmi_owner_file_write(")
+          qmi_start_at = qmi_control_function.index("qmi_control_network_start(device_path)")
+          assert qmi_lock_at < qmi_identity_at < qmi_owner_at < qmi_owner_write_at < qmi_start_at
+          qmi_stop_offset = modem.index("static int\\nqmi_control_network_stop_locked(const char *device_path)\\n{")
+          qmi_stop_end = modem.index("static int\\nqmi_control_network(const char *control_node, int is_start)", qmi_stop_offset)
           qmi_stop_function = modem[qmi_stop_offset:qmi_stop_end]
           assert "modem_qmi_command_status(" in qmi_stop_function
           assert "uqmi stop-network failed" in qmi_stop_function

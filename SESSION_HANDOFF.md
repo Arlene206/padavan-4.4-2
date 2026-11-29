@@ -1,3 +1,22 @@
+## 2026-11-29 — Move USB workflow QMI stop contract to lock-held helper
+
+- Parent main SHA: `d364dd36951d7ea0cf36b8159384af02bc473557`. Exact USB #46206018725 failed at step 32, `Verify QMI client IDs are only kept after atomic publication`; the first 31 compile/regression/source-contract steps passed. Embedded Python line 237 was stale: it still bounded the stop implementation from the public dispatcher through `mbim_control_network()`, while the stop code now lives in `qmi_control_network_stop_locked()`.
+- Updated the USB workflow contract to inspect the public dispatcher separately (global lock → saved physical identity → owner preflight → owner write → start) and the dedicated lock-held stop helper for WDS CID/PDH/stop/release ordering.
+- Exact SHA `d364dd3...`: USB #46206018725 FAIL only at that stale contract, AI #46206018655 PASS. Parent `37ea1d4...`: Process inventory #46205901253 PASS; AI #46205901269 and Firewall #46205901268 PASS; XY-C1 #46205901306 reached the actual `Build XY-C1` stage after 37 preceding steps passed, but was still running at last inspection. USB #46205901285 failed earlier at the private credential checker, which was updated in `d364dd3...`; this source-tree checker failure is separate.
+- This workflow contract correction has not run yet. The source build on `37ea1d4...` may reach L3, but its exact result must be verified before any claim; no physical QMI/hub L4 is claimed.
+
+## First action for the next GPT
+
+1. Inspect exact-head USB Actions for the workflow-contract correction. Check the pending XY-C1 run on `37ea1d4...` through build, TRX and artifact upload; retain the SHA boundary in any L3 statement.
+2. Verify Process inventory and XY-C1 on the checker-updated source SHA after their relevant workflows are retriggered. Diagnose the first real compile or regression failure rather than stopping at source-contract updates.
+3. Add executable QMI owner/lock integration regressions for two physical devices, lock serialization, rollback retention and interleaved WDM add/remove.
+
+## Session boundary
+
+Before context exhaustion, finish a safe slice, commit atomically, inspect exact-SHA Actions and leave an actionable first task here. Continue on `main`; the backup remains read-only and no force push is permitted.
+
+---
+
 ## 2026-11-29 — Align private-credentials checker with serialized QMI dispatcher
 
 - Parent main SHA: `37ea1d49a8bb70c488b23bd385cd987d06f2b6b6`. Exact USB #46205901285 failed at step 20 (`Verify QMI modem credentials never enter process arguments`), after the private credential parser, staging integration and sanitizer regressions passed. The Python traceback points to `scripts/check_uqmi_private_credentials.py:43`, which still searched for the PDH cleanup statement in public `qmi_control_network()`; that logic now resides in `qmi_control_network_stop_locked()`.
