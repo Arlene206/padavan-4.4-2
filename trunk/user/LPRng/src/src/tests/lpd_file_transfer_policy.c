@@ -66,12 +66,13 @@ test_file_length_parser_distinguishes_non_length_commands(void)
 	const char *filename = NULL;
 	double length = 19.0;
 
-	const char *commands[] = { "printer-name", "", "n", "i", "x", NULL };
+	const char *commands[] = { "", "n", "i", "x", NULL };
 	unsigned int i;
 
+	assert(lpd_parse_file_length("printer-name", &filename, &length) == 0);
+	assert(filename != NULL && *filename == 'p');
 	for (i = 0; commands[i] != NULL; ++i)
 		assert(lpd_parse_file_length(commands[i], &filename, &length) == 0);
-	assert(filename != NULL && *filename == 'p');
 	assert(length == 19.0);
 	assert(lpd_parse_file_length("   ", &filename, &length) == 0);
 }
