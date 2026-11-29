@@ -363,7 +363,7 @@ assert "lpd_busy_reject_non_open_packet(" in busy_process
 assert busy_process.index("lpd_busy_reject_non_open_packet(") < busy_process.index("if( pHdrCmd != NULL)")
 assert "free(para_buf);" in busy_process[busy_process.index("lpd_busy_reject_non_open_packet("):]
 assert "lpd_busy_printer_open_allowed(reject_busy," in busy_process
-assert busy_process.index("lpd_busy_printer_open_allowed(reject_busy,") < busy_process.index('open(" /dev/usb/lp0"') if 'open(" /dev/usb/lp0"' in busy_process else busy_process.index("fdPRN = open(")
+assert busy_process.index("lpd_busy_printer_open_allowed(reject_busy,") < busy_process.index("fdPRN = open(")
 assert "lpd_busy_printer_open_allowed" in busy_policy
 assert "test_busy_session_accepts_only_open_for_occupied_reply" in busy_test
 assert "test_worker_open_requires_no_other_local_owner" in busy_test

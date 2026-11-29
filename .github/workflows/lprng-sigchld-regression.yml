@@ -54,16 +54,6 @@ on:
       - "trunk/user/LPRng/src/src/include/lpd_printer_io_policy.h"
       - "trunk/user/LPRng/src/src/tests/lpd_printer_io_policy.c"
 
-      - name: Compile and run LPD busy-session admission regression
-        run: |
-          set -eu
-          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
-            -fno-omit-frame-pointer \
-            -Itrunk/user/LPRng/src/src/include \
-            trunk/user/LPRng/src/src/tests/lpd_busy_request_policy.c \
-            -o /tmp/lpd_busy_request_policy_test
-          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
-            /tmp/lpd_busy_request_policy_test
 
 permissions:
   contents: read
@@ -123,6 +113,16 @@ jobs:
             -o "$RUNNER_TEMP/lpd-exact-child-wait-policy"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/lpd-exact-child-wait-policy"
+      - name: Compile and run LPD busy-session admission regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            -Itrunk/user/LPRng/src/src/include \
+            trunk/user/LPRng/src/src/tests/lpd_busy_request_policy.c \
+            -o /tmp/lpd_busy_request_policy_test
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            /tmp/lpd_busy_request_policy_test
       - name: Verify SIGCHLD handler defers all child work
         run: python3 scripts/check_lprng_sigchld.py
 

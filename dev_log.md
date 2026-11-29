@@ -1,3 +1,11 @@
+## 2026-11-29 — Place the LPD busy-request regression in the Actions job
+
+- Exact LPRng workflow run #46250761201 on 0df725da1adc6a17da98d25368a32d0ec6cfa8c9 failed before creating a job. Inspection showed the new compile step was accidentally inserted under pull_request.paths rather than the job's steps, so GitHub did not load the workflow job. The product-source commit is not treated as CI-verified.
+- Moved the GNU89 ASan/UBSan test invocation beneath the existing LPRng job steps and simplified the checker ordering assertion to compare the policy gate directly with the first printer open().
+- The policy binary had already passed locally with GNU89, -Wall -Wextra -Werror, ASan and UBSan. Exact-head LPRng source/test and XY-C1 Build/TRX/artifact validation must rerun on the correction SHA.
+
+---
+
 ## 2026-11-29 — Reject LPT-emulator OPEN requests while another printer owner is active
 
 - The LPD accept loop intentionally routes a new LPT-emulator connection through `processReq()` when `MFP_busy` is already nonzero, so the protocol can return `ERR_SERVER_OCCUPIED`. That busy path called the same handler as a real worker, but `processReq()` checked only the process-local `busy` flag; main's intended `busy = TRUE` assignment is commented out. The flag therefore remained FALSE and a second connection could attempt to open/use the same printer while another worker or service owned it.
