@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Guard bounded PPPD child-reap waits and deferred SIGCHLD retry."""
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+base = ROOT / "trunk/user/pppd/ppp-2.4.7/pppd"
+source = (base / "main.c").read_text()
+policy = (base / "pppd_wait_retry_policy.h").read_text()
+test = (base / "tests/pppd_wait_retry_policy.c").read_text()
+
+
+def body(text: str, marker: str) -> str:
+    start = text.find(marker)
+    if start < 0:
+        raise AssertionError("missing function: " + marker)
+    brace = text.find("{", start)
+    if brace < 0:
+        raise AssertionError("missing body: " + marker)
+    depth = 0
+    for pos in range(brace, len(text)):
+        if text[pos] == "{":
+            depth += 1
+        elif text[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[brace + 1:pos]
+    raise AssertionError("unterminated function: " + marker)
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
+
+
+try:
+    require('#include "pppd_wait_retry_policy.h"' in source,
+            "pppd main must include the tested wait retry policy")
+    reaper = body(source, "reap_kids()")
+    adapter = body(source, "pppd_waitpid_kernel_call(pid_t child,")
+    retry_timeout = body(source, "reap_kids_retry(arg)")
+
+    require("pppd_waitpid_with_retry(-1, &status, WNOHANG" in reaper,
+            "reaper must use the bounded nonblocking wait wrapper")
+    require("waitpid(" not in reaper,
+            "reaper must not retain a raw unbounded waitpid call")
+    require("if (errno == EINTR)" in reaper and
+            "if (!got_sigchld)" in reaper and
+            "TIMEOUT(reap_kids_retry, NULL, 1)" in reaper,
+            "EINTR exhaustion must schedule a delayed retry if no new SIGCHLD arrived")
+    require("got_sigchld = 1" in retry_timeout,
+            "delayed retry callback must re-arm mainline child reaping")
+    require("return waitpid(child, status, options);" in adapter,
+            "production adapter must call the exact system waitpid operation")
+    require("PPPD_WAIT_MAX_EINTR_RETRIES 8U" in policy,
+            "wait retry policy must retain its bounded interruption budget")
+    require("interruptions >= PPPD_WAIT_MAX_EINTR_RETRIES" in policy,
+            "wait retry policy must stop after the configured budget")
+
+    for name in (
+        "test_retries_through_the_configured_budget",
+        "test_exhaustion_returns_eintr_without_spinning_forever",
+        "test_non_interrupt_error_is_not_retried",
+        "test_no_ready_child_is_returned_without_retry",
+        "test_missing_callback_is_rejected",
+    ):
+        require(name in test, "missing regression case: " + name)
+
+    require("fake.calls == PPPD_WAIT_MAX_EINTR_RETRIES + 1U" in test,
+            "regression must pin the exact maximum number of waitpid calls")
+    print("PPPD SIGCHLD bounded child-reap source contract: PASS")
+except AssertionError as exc:
+    print("PPPD child-reap source contract: FAIL: " + str(exc), file=sys.stderr)
+    raise SystemExit(1)

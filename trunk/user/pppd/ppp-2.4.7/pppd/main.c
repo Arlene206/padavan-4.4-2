@@ -107,6 +107,7 @@
 #include "ecp.h"
 #include "pathnames.h"
 #include "pppd_pidfile_policy.h"
+#include "pppd_wait_retry_policy.h"
 
 #ifdef USE_TDB
 #include "tdb.h"
@@ -2122,6 +2123,22 @@ forget_child(pid, status)
         free(chp);
 }
 
+static void
+reap_kids_retry(arg)
+    void *arg;
+{
+    (void)arg;
+    got_sigchld = 1;
+}
+
+static pid_t
+pppd_waitpid_kernel_call(pid_t child, int *status, int options,
+                         void *context)
+{
+    (void)context;
+    return waitpid(child, status, options);
+}
+
 /*
  * reap_kids - get status from any dead child processes,
  * and log a message for abnormal terminations.
@@ -2133,14 +2150,25 @@ reap_kids()
 
     if (n_children == 0)
 	return 0;
-    while ((pid = waitpid(-1, &status, WNOHANG)) != -1 && pid != 0) {
+    while ((pid = pppd_waitpid_with_retry(-1, &status, WNOHANG,
+                                           pppd_waitpid_kernel_call,
+                                           NULL)) > 0) {
         forget_child(pid, status);
     }
     if (pid == -1) {
 	if (errno == ECHILD)
 	    return -1;
-	if (errno != EINTR)
-	    error("Error waiting for child process: %m");
+	if (errno == EINTR) {
+            /*
+             * The SIGCHLD that brought us here was already consumed.  Do
+             * not leave a zombie stranded waiting for another child signal:
+             * retry from the event loop after a short backoff instead.
+             */
+            if (!got_sigchld)
+                TIMEOUT(reap_kids_retry, NULL, 1);
+	    return 0;
+        }
+	error("Error waiting for child process: %m");
     }
     return 0;
 }

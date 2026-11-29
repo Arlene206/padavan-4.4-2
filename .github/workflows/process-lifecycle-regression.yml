@@ -72,6 +72,9 @@ on:
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_pidfile_policy.h"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_pidfile_policy.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_wait_retry_policy.h"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_wait_retry_policy.c"
+      - "scripts/check_pppd_reap_wait.py"
       - "trunk/user/ralinkiappd/iappd.sh"
       - "trunk/user/ralinkiappd/tests/iappd_lifecycle.sh"
       - "trunk/user/rc/src/auth.c"
@@ -396,6 +399,9 @@ on:
       - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_pidfile_policy.h"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_pidfile_policy.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_wait_retry_policy.h"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_wait_retry_policy.c"
+      - "scripts/check_pppd_reap_wait.py"
       - "trunk/user/ralinkiappd/iappd.sh"
       - "trunk/user/ralinkiappd/tests/iappd_lifecycle.sh"
       - "trunk/user/rc/src/auth.c"
@@ -959,6 +965,15 @@ jobs:
             trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_pidfile_policy.c \
             -o "$RUNNER_TEMP/pppd-pidfile-policy"
           "$RUNNER_TEMP/pppd-pidfile-policy"
+      - name: Compile and run bounded PPPD SIGCHLD reaper wait regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/pppd/ppp-2.4.7/pppd \
+            trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_wait_retry_policy.c \
+            -o "$RUNNER_TEMP/pppd-wait-retry"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/pppd-wait-retry"
+          python3 scripts/check_pppd_reap_wait.py
       - name: Compile and run WAN DHCP renewal presence policy regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror \

@@ -1,3 +1,13 @@
+## 2026-11-29 — Bound PPPD SIGCHLD reaper interruptions
+
+- Parent main SHA: 30d502502fabcdaf1c6a3f639436d1818aa32206; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Fixed a lost-reap trigger in pppd's mainline child reaper: after waitpid(-1, ..., WNOHANG) returns EINTR, the prior SIGCHLD flag had already been consumed, so no later signal was guaranteed to trigger another reap.
+- Added a callback-tested waitpid policy with eight consecutive EINTR retries. When exhausted, the reaper defers a retry by one second and the timer re-arms got_sigchld, avoiding both an unbounded retry loop and a hot retry loop in the event loop.
+- Added GNU89/Werror ASan/UBSan policy coverage for normal retry, exhaustion, ECHILD, no-ready-child and invalid callback; integrated a source contract and exact push/PR workflow path scope.
+- Local policy regression PASS. Exact-source Process/AI and XY-C1 Build/TRX/artifact remain pending; no L3/L4 claim.
+
+---
+
 ## 2026-11-29 — Bound Samba passdb child wait after EINTR storms
 
 - Parent main SHA: 492b0d6eab7556d26e2b21de7bbe4948bcc0094a; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
