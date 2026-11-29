@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch: `main`.
-- Parent main SHA for this DHCP server select hardening: `9e3a638ebde3d79a142a6cc76e6311ca0c1b66bf`; this source/test/handoff update is THIS COMMIT.
+- Parent main SHA for this RAETH NAPI budget correction: `d7e77f9cc6db41af16a00d26586e2eb4f99640cf`; this source/test/handoff update is THIS COMMIT.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve; do not modify.
 - One-time startup/protocol recovery is complete. Continue directly from live main.
 
@@ -13,33 +13,26 @@ Continue one implementation stream across GPT conversations. Prefer source fixes
 
 ## Active task
 
-### Stop DHCP server busy-loop after fatal select failure
+### Enforce the NAPI RX budget exactly across all RAETH receive backends
 
-- Source review found that `udhcpd_main()` rebuilt its descriptor set, but a non-`EINTR` `select()` failure only logged a generic message and immediately retried. A permanently invalid descriptor (for example, `EBADF`) therefore kept the DHCP server in a tight CPU loop and prevented the self-pipe signal path from being serviced.
-- `EINTR` remains a retry condition so queued signal-pipe events are consumed on a fresh `fd_set`. Other negative results now emit the actual error, persist the lease database, set a nonzero result and leave through the normal PID-file cleanup path.
-- Added `udhcp_server_select_requires_shutdown()` and GNU89 regression cases for `EBADF`, `EIO`, zero errno, `EINTR`, timeout and readiness results. The source checker pins error logging → lease persistence → nonzero exit before `udhcp_sp_read()`.
-- Workflow path filters already cover `dhcpd.c`, the policy header, fixture and checker; XY-C1 production filtering already tracks `dhcpd.c`. No workflow trigger changes were needed.
-- No local checkout is mounted, so no local compile is claimed. Exact-head host regression/source contract and XY-C1 Build/TRX/artifact results for THIS COMMIT are pending.
-
-## Exact prior evidence
-
-- Parent main `9e3a638ebde3d79a142a6cc76e6311ca0c1b66bf`: detect-link #46316178368 PASS, AI handoff #46316178357 PASS, MiniUPnP descriptor bounds #46316178388 PASS, Process inventory #46316178387 PASS. NVRAM transaction audit #46316178383 was IN_PROGRESS at last observation.
-- Parent `05fe7b4d9de33a66a49eb16a5742846da36ed671`: detect-link #46316004426 failed only on the stale negative-front-LED test callback; current source descendant `9e3a638ebde3d79a142a6cc76e6311ca0c1b66bf` has exact detect-link #46316178368 PASS. XY-C1 #46316004315 was still building that older source SHA when last checked; its result is not evidence for THIS COMMIT.
-- WSD truncation source `b977cbde97c16fcb952bc0558544138e561138ae`: exact WSD XML #46315117437, WSD TCP #46315117450, HTTP framing #46315117499, MiniUPnP #46315117449, Process inventory #46315117426 and NVRAM #46315117492 PASS. On that same source SHA, XY-C1 Build, TRX verification and artifact upload steps all completed successfully; the remaining job post-actions were still running at last inspection.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch it.
+- The six PDMA receive loops (normal PDMA, HW-LRO and RSS rings 0–3) used `rx_processed++ > budget` in a combined budget/descriptor-ready check. Since post-increment advances before the comparison, each loop could consume `budget + 1` packets; on an empty ring it could also report one unit of work despite processing no descriptor.
+- Added a shared budget predicate that treats zero/negative budgets as exhausted and stops when processed work reaches the supplied budget. The counter increments only after confirming a descriptor is CPU-owned, so empty queues report zero and a poll never consumes more than its assigned budget.
+- Added GNU89 ASan/UBSan regression coverage for zero, negative, one-packet, exact-boundary and over-boundary cases. The existing six-function source checker now enforces budget guard → DDONE check → count increment ordering for all six receive backends. The existing RAETH RX workflow compiles the new fixture.
+- No local checkout is mounted, so no local compilation is claimed. Exact-head host regression/source contract and XY-C1 Build/TRX/artifact validation are pending on THIS COMMIT.
+- Prior exact-head DHCP hardening `d7e77f9cc6db41af16a00d26586e2eb4f99640cf`: DHCP server select policy #46316682066 PASS; AI handoff #46316682023 PASS; Process inventory #46316682060 PASS; DHCP lease deadline #46316682033 PASS; DHCP DECLINE/RELEASE #46316682311 PASS; DHCP ARP probe #46316681972 PASS; MiniUPnP bounds #46316682006 PASS; udhcpc script status #46316682073 PASS. NVRAM #46316682092 and USB storage #46316682068 were still running; XY-C1 #46316682052 had not started Build (Build/TRX/artifact pending).
+- Parent NVRAM transaction audit #46316178383 later completed PASS. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch it.
 
 ## Verification boundary
 
-- DHCP server fatal-select policy fixture and production source contract: pending exact-head workflow after THIS COMMIT.
-- XY-C1 firmware Build, TRX verification and artifact upload: pending for THIS production-source SHA. The older #46316004315 run belongs to parent source `05fe7b4d` and cannot verify this change.
-- Parent NVRAM transaction run #46316178383 remains independently pending at the last observation. Its terminal result does not change the exact-SHA boundary for this commit.
-- No L3 claim until Build, TRX and artifact upload all pass on THIS exact SHA. Physical-router DHCP interoperability / hardware L4 NOT VERIFIED.
+- RAETH NAPI budget policy fixture, GNU89/Werror/ASan/UBSan compile, and six-function production source contract: pending exact-head run after THIS COMMIT.
+- XY-C1 Build, TRX verification and artifact upload: pending for THIS production-source SHA; earlier firmware runs on different SHAs do not verify this change. MIPS DMA/packet behavior and physical GE2 routing remain unverified.
+- d7 exact-head DHCP select policy and handoff-document checks PASS. That commit's XY-C1 #46316682052 was still pending at Build XY-C1 when last checked; no L3 claim for d7.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head DHCP server select workflow for THIS COMMIT; confirm the GNU89/Werror ASan/UBSan fixture and source checker pass, and repair any genuine failure.
-2. Inspect the XY-C1 validation triggered by THIS COMMIT; record Build XY-C1, Verify TRX output and artifact upload separately. Do not reuse older-SHA evidence.
-3. Check parent NVRAM run #46316178383 for its terminal result, then continue a distinct stability/security source fix while unrelated workflows are pending. Do not repeat already completed WSD or LED work.
+1. Inspect the exact-head RAETH RX target workflow for THIS COMMIT and repair any compile, sanitizer or source-contract failure.
+2. Inspect exact-head XY-C1 Build, TRX verification and artifact upload separately; do not substitute older-SHA evidence.
+3. Continue an independent stability/security fix while unrelated Actions are pending. Preserve the frozen backup and one-tree/one-commit expected-SHA workflow.
 
 ## Mandatory handoff checkpoint
 

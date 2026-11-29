@@ -22,6 +22,7 @@
 #include "ra_desc_policy.h"
 #include "raeth_pdma_rx_target_policy.h"
 #include "raeth_pdma_rx_length_policy.h"
+#include "raeth_rx_budget_policy.h"
 #include "raeth_private_ioctl_access_policy.h"
 #include "raeth_mdio_ioctl_status_policy.h"
 #include "raeth_mdio_cl45_address_policy.h"
@@ -246,9 +247,10 @@ static int rt2880_eth_recv(struct net_device *dev,
 	for (;;) {
 		dma_addr_t dma_addr;
 
-		if ((rx_processed++ > budget) ||
+		if (raeth_rx_budget_exhausted(rx_processed, budget) ||
 		    (rx_ring->rxd_info2.DDONE_bit == 0))
 			break;
+		rx_processed++;
 
 		rx_next_idx = (rx_dma_owner_idx + 1) % num_rx_desc;
 		rx_ring_next = &ei_local->rx_ring[0][rx_next_idx];

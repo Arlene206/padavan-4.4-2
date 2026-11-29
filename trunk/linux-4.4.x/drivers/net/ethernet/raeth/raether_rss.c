@@ -16,6 +16,7 @@
 #include "ra_mac.h"
 #include "raeth_pdma_rx_target_policy.h"
 #include "raeth_pdma_rx_length_policy.h"
+#include "raeth_rx_budget_policy.h"
 
 static struct proc_dir_entry *proc_rss_ring1, *proc_rss_ring2, *proc_rss_ring3;
 
@@ -360,9 +361,10 @@ int fe_rss0_recv(struct net_device *dev,
 	for (;;) {
 		dma_addr_t dma_addr;
 
-		if ((rx_processed++ > budget) ||
+		if (raeth_rx_budget_exhausted(rx_processed, budget) ||
 		    (rx_ring->rxd_info2.DDONE_bit == 0))
 			break;
+		rx_processed++;
 
 		/* prefetch the next handling RXD */
 
@@ -599,9 +601,10 @@ int fe_rss1_recv(struct net_device *dev,
 	for (;;) {
 		dma_addr_t dma_addr;
 
-		if ((rx_processed++ > budget) ||
+		if (raeth_rx_budget_exhausted(rx_processed, budget) ||
 		    (rx_ring->rxd_info2.DDONE_bit == 0))
 			break;
+		rx_processed++;
 
 		/* prefetch the next handling RXD */
 
@@ -834,9 +837,10 @@ int fe_rss2_recv(struct net_device *dev,
 	for (;;) {
 		dma_addr_t dma_addr;
 
-		if ((rx_processed++ > budget) ||
+		if (raeth_rx_budget_exhausted(rx_processed, budget) ||
 		    (rx_ring->rxd_info2.DDONE_bit == 0))
 			break;
+		rx_processed++;
 
 		/* prefetch the next handling RXD */
 
@@ -1069,9 +1073,10 @@ int fe_rss3_recv(struct net_device *dev,
 	for (;;) {
 		dma_addr_t dma_addr;
 
-		if ((rx_processed++ > budget) ||
+		if (raeth_rx_budget_exhausted(rx_processed, budget) ||
 		    (rx_ring->rxd_info2.DDONE_bit == 0))
 			break;
+		rx_processed++;
 
 		/* prefetch the next handling RXD */
 

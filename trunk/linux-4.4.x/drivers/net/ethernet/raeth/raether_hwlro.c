@@ -19,6 +19,7 @@
 #include "ra_mac.h"
 #include "raeth_pdma_rx_target_policy.h"
 #include "raeth_pdma_rx_length_policy.h"
+#include "raeth_rx_budget_policy.h"
 
 /* HW LRO Force port */
 int set_fe_lro_ring1_cfg(struct net_device *dev)
@@ -484,9 +485,10 @@ int fe_hw_lro_recv(struct net_device *dev,
 	for (;;) {
 		dma_addr_t dma_addr;
 
-		if ((rx_processed++ > budget) ||
+		if (raeth_rx_budget_exhausted(rx_processed, budget) ||
 		    (rx_ring->rxd_info2.DDONE_bit == 0))
 			break;
+		rx_processed++;
 
 		/* prefetch the next handling RXD */
 		if (rx_ring_no == 0) {

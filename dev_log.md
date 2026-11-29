@@ -1,3 +1,15 @@
+## 2026-11-29 — Enforce NAPI RX budgets across RAETH receive backends
+
+- Parent main SHA: `d7e77f9cc6db41af16a00d26586e2eb4f99640cf`; this source/test/workflow/handoff update is THIS COMMIT.
+- Six receive loops in normal PDMA, HW-LRO and RSS rings 0–3 used post-increment in `rx_processed++ > budget`. That check allows one packet beyond the NAPI budget and increments the work count before checking descriptor readiness, so an empty ring can report phantom work.
+- Added shared `raeth_rx_budget_exhausted()`; stop before consuming when the assigned budget is zero or the actual processed count reaches the budget, and increment only after confirming the RX descriptor is CPU-owned. Keep the existing allocation-failure path that returns a value forcing the outer poll wrapper to stay scheduled.
+- Added GNU89/Werror ASan/UBSan cases for zero/negative budgets, budget one, exact 64-packet boundary and over-boundary inputs. Extended the existing six-function checker and RAETH RX workflow to test all receive backends.
+- No local checkout or local compile is available. Exact-head RAETH RX host regression/source contract and XY-C1 Build/TRX/artifact are pending on THIS COMMIT.
+- Parent d7 UDHCP select #46316682066 PASS, AI handoff #46316682023 PASS; Process, DHCP lease, DECLINE/RELEASE, ARP probe, MiniUPnP and udhcpc policy runs also PASS. Parent XY-C1 #46316682052 had not started the build; NVRAM #46316682092 and USB storage #46316682068 were still running.
+- Next: require the exact-head RAETH RX workflow PASS and verify same-SHA XY-C1 Build/TRX/artifact.
+
+---
+
 ## 2026-11-29 — Stop DHCP server busy-loop after fatal select failure
 
 - Parent main SHA: `9e3a638ebde3d79a142a6cc76e6311ca0c1b66bf`; resulting source/test/documentation change is THIS COMMIT.

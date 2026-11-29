@@ -5,6 +5,8 @@ from pathlib import Path
 root = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth")
 policy = (root / "raeth_pdma_rx_target_policy.h").read_text()
 length_policy = (root / "raeth_pdma_rx_length_policy.h").read_text()
+budget_policy = (root / "raeth_rx_budget_policy.h").read_text()
+budget_test = (root / "tests/raeth_pdma_rx_budget_policy.c").read_text()
 length_test = (root / "tests/raeth_pdma_rx_length_policy.c").read_text()
 test = (root / "tests/raeth_pdma_rx_target_policy.c").read_text()
 workflow = Path(".github/workflows/raeth-pdma-rx-target.yml").read_text()
@@ -38,6 +40,14 @@ for filename, signature in functions:
     assert '#include "raeth_pdma_rx_target_policy.h"' in source, filename
     body = function_body(source, signature)
     assert "struct PSEUDO_ADAPTER *p_ad = netdev_priv(ei_local->pseudo_dev);" not in body, signature
+    assert '#include "raeth_rx_budget_policy.h"' in source, filename
+
+    budget_guard = body.index("raeth_rx_budget_exhausted(rx_processed, budget)")
+    ddone_check = body.index("rx_ring->rxd_info2.DDONE_bit == 0", budget_guard)
+    count_work = body.index("rx_processed++;", ddone_check)
+    next_prefetch = body.index("/* prefetch the next handling RXD */", count_work)
+    assert budget_guard < ddone_check < count_work < next_prefetch
+    assert "rx_processed++ > budget" not in body
 
     guard = body.index("raeth_pdma_rx_target_valid(")
     length_guard = body.index("raeth_pdma_rx_length_valid(")
@@ -74,6 +84,17 @@ for filename, signature in functions:
 assert "return source_port != 2U || pseudo_dev_present;" in policy
 assert "packet_length >= minimum_length" in length_policy
 assert "packet_length <= mapped_length" in length_policy
+assert "return budget <= 0 || processed >= budget;" in budget_policy
+for token in (
+    "raeth_rx_budget_exhausted(0, 0)",
+    "raeth_rx_budget_exhausted(0, -1)",
+    "raeth_rx_budget_exhausted(0, 1)",
+    "raeth_rx_budget_exhausted(1, 1)",
+    "raeth_rx_budget_exhausted(63, 64)",
+    "raeth_rx_budget_exhausted(64, 64)",
+    "raeth_rx_budget_exhausted(65, 64)",
+):
+    assert token in budget_test, token
 for token in ("14U, 1500U, 14U", "13U, 1500U, 14U",
               "1500U, 1500U, 14U", "1501U, 1500U, 14U",
               "UINT_MAX, UINT_MAX, 14U", "UINT_MAX, 1500U, 14U"):
@@ -93,6 +114,8 @@ for path in (
     "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_rss.c",
     "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_rx_target_policy.h",
     "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_rx_length_policy.h",
+    "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_rx_budget_policy.h",
+    "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_budget_policy.c",
     "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_length_policy.c",
     "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_target_policy.c",
     "scripts/check_raeth_pdma_rx_target.py",
