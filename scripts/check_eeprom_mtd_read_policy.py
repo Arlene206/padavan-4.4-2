@@ -44,6 +44,10 @@ def main() -> None:
     assert '#include "eeprom_mtd_read_policy.h"' in source
     assert "return read_status == 0;" in policy
     assert "return first_status != 0 ? first_status : operation_status;" in policy
+    assert "eeprom_factory_country_code_valid(country_code)" in body
+    assert "eeprom_factory_wps_pin_valid(wps_pin)" in body
+    assert "static inline int\\neeprom_factory_country_code_valid(" in policy
+    assert "static inline int\\neeprom_factory_wps_pin_valid(" in policy
     assert "int get_eeprom_params(void);" in rc_header
     assert "int\nget_eeprom_params(void)" in source
 
@@ -94,6 +98,11 @@ def main() -> None:
     # Short factory/header reads use conservative fallbacks. Unreadable TXBF
     # calibration must remain disabled instead of trusting zeroed bytes.
     assert live_body.count("if (!eeprom_mtd_read_complete(i_ret))") == 7
+    assert "country_code[i] = 0;" not in live_body
+    assert "wps_pin[i] = 0;" not in live_body
+    for token in ("test_factory_country_code_requires_two_ascii_letters",
+                  "test_factory_wps_pin_rejects_any_invalid_digit"):
+        assert token in (ROOT / "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c").read_text()
     assert live_body.count(
         "count_0xff = 33; /* Unknown EEPROM data must not enable TXBF. */"
     ) == 2

@@ -261,11 +261,7 @@ get_eeprom_params(void)
 		strcpy(country_code, "GB");
 	} else {
 		country_code[2] = 0;
-		for (i = 1; i >= 0; i--) {
-			if ((unsigned char)country_code[i] > 0x7f)
-				country_code[i] = 0;
-		}
-		if (country_code[0] == 0)
+		if (!eeprom_factory_country_code_valid(country_code))
 			strcpy(country_code, "GB");
 	}
 #else
@@ -306,12 +302,7 @@ get_eeprom_params(void)
 		strcpy(wps_pin, "12345670");
 	} else {
 		wps_pin[8] = 0;
-		for (i = 7; i >= 0; i--) {
-			if ((unsigned char)wps_pin[i] < 0x30 ||
-			    (unsigned char)wps_pin[i] > 0x39)
-				wps_pin[i] = 0;
-		}
-		if (wps_pin[0] == 0)
+		if (!eeprom_factory_wps_pin_valid(wps_pin))
 			strcpy(wps_pin, "12345670");
 	}
 #else
