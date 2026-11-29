@@ -1,3 +1,22 @@
+## 2026-11-29 — Add executable two-device persisted QMI-owner regression
+
+- Parent main SHA: `5b8b88ec4b7635b9fac0dfbbbeb9a5855898212a`. The escaped-newline correction `5b8b88ec4b7635b9fac0dfbbbeb9a5855898212a` is verified: USB modem #46206333013 PASS and AI handoff #46206332987 PASS, both on that exact SHA.
+- Extended the GNU89 filesystem regression to write/read real owner metadata and exercise `modem_qmi_owner_session_preflight()` for two distinct physical identities. It verifies active CID/PDH ownership rejects the other modem (EXDEV), an ownerless legacy marker fails closed (EIO), unreadable/malformed owner records are rejected, and a different modem can claim only after both global markers are confirmed absent.
+- The USB workflow now asserts this integration test is registered. No local test run is claimed; the exact-head Actions for this test commit must run it.
+- XY-C1 run #46205901306 remains IN_PROGRESS on ancestor source `37ea1d49a8bb70c488b23bd385cd987d06f2b6b6`, currently stuck at the `Cross-build XY-C1 firmware` job; its result is not inherited by this commit. Process inventory #46205901253 PASS only on that same ancestor SHA. L3 is not claimed; physical multi-modem/QMI L4 remains unverified.
+
+## First action for the next GPT
+
+1. Inspect exact-head USB and AI Actions for this two-device regression; diagnose any C compile/assertion or source-contract failure.
+2. Keep checking XY-C1 #46205901306 at its own `37ea1d4...` SHA for actual build completion, TRX check and artifact upload; do other source work rather than waiting.
+3. Add executable lock/transition coverage for rollback retention and interleaved WDM ADD/REMOVE, then trigger XY-C1 build/TRX/artifact validation on the updated source SHA.
+
+## Session boundary
+
+Before context exhaustion, finish a safe slice, commit atomically, inspect exact-SHA Actions and leave the precise first task here. Continue on `main`; keep the backup branch read-only and never force-push.
+
+---
+
 ## 2026-11-29 — Fix escaped newline in USB QMI helper-boundary contract
 
 - Parent main SHA: `76cacdab09b051b67e380be809a6334d58adf5d7`. Exact USB run #46206136901 failed at source-contract step 32 with `ValueError: substring not found`; the preceding 31 test and source-contract steps passed. The stop-helper boundary strings had double-escaped newlines, so Python searched for literal backslash+n instead of the actual C source newlines.

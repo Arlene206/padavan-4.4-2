@@ -1,3 +1,12 @@
+## 2026-11-29 08:28:28 CST (UTC+8) — Add executable two-device QMI owner preflight regression
+
+- Parent SHA: `5b8b88ec4b7635b9fac0dfbbbeb9a5855898212a`. Exact USB #46206333013 PASS and AI #46206332987 PASS on this SHA after the escaped-newline contract repair.
+- Extended `tests/modem_node_file.c` to exercise the real persisted QMI owner file against the WAN owner-preflight policy for two physical USB identities. Active CID/PDH state rejects the non-owner, ownerless legacy markers fail closed, unreadable/malformed owner metadata is rejected, and a new modem can claim only after both global markers are absent. The USB Python source contract checks that the executable regression is registered.
+- XY-C1 #46205901306 remains IN_PROGRESS at its ancestor SHA `37ea1d4...`; no L3/TRX/artifact result is claimed. This test update has not yet run on Actions; no local test is claimed.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:25:32 CST (UTC+8) — Fix Python newline escapes in USB QMI source contract
 
 - Parent SHA: `76cacdab09b051b67e380be809a6334d58adf5d7`. USB #46206136901 failed source-contract step 32 with `ValueError: substring not found`; the preceding 31 regression/source-contract steps passed. The two helper-boundary strings contained doubled backslash-n sequences, making Python search for literal characters rather than the newline in the C definitions.

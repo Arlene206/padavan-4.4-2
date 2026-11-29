@@ -26,6 +26,7 @@ modem_test_fsync(int fd)
 #include "../modem_node_file.h"
 #include "../modem_node_identity_policy.h"
 #include "../modem_qmi_owner_file.h"
+#include "../modem_wan_start_policy.h"
 
 static int test_metadata_write_calls;
 static int test_metadata_remove_calls;
@@ -124,6 +125,85 @@ test_manual_node_index_status_is_fail_closed(void)
 	assert(modem_node_manual_index_status(0, 7, NULL) == EINVAL);
 }
 
+
+
+static void
+test_qmi_owner_session_preflight_two_device_arbitration(const char *directory)
+{
+	int owner_devnum = 0, session_state_present = 0, status;
+	char owner_port_id[64] = {0};
+
+	/* Device A persists ownership before a WDS CID/PDH marker exists. */
+	assert(modem_qmi_owner_file_write(directory, "1-1.2", 7) == 0);
+	assert(modem_qmi_owner_file_read(directory, &owner_devnum,
+					 owner_port_id, sizeof(owner_port_id)) == 0);
+	assert(owner_devnum == 7 && strcmp(owner_port_id, "1-1.2") == 0);
+	status = modem_qmi_owner_session_preflight(
+		0, ENOENT, 0, owner_port_id, owner_devnum,
+		"1-1.2", 7, &session_state_present);
+	assert(status == 0 && session_state_present);
+
+	/* A second physical modem cannot adopt A's active CID or PDH state. */
+	session_state_present = 0;
+	status = modem_qmi_owner_session_preflight(
+		0, ENOENT, 0, owner_port_id, owner_devnum,
+		"1-1.3", 8, &session_state_present);
+	assert(status == EXDEV && session_state_present);
+	session_state_present = 0;
+	status = modem_qmi_owner_session_preflight(
+		ENOENT, 0, 0, owner_port_id, owner_devnum,
+		"1-1.2", 8, &session_state_present);
+	assert(status == EXDEV && session_state_present);
+
+	/* Ownerless legacy markers and unreadable owner records fail closed. */
+	session_state_present = 0;
+	status = modem_qmi_owner_session_preflight(
+		0, ENOENT, ENOENT, NULL, 0, "1-1.3", 8,
+		&session_state_present);
+	assert(status == EIO && session_state_present);
+	session_state_present = 0;
+	status = modem_qmi_owner_session_preflight(
+		0, ENOENT, EACCES, NULL, 0, "1-1.3", 8,
+		&session_state_present);
+	assert(status == EACCES && session_state_present);
+
+	/* Once both global markers are absent, B may replace A's stale owner. */
+	session_state_present = 1;
+	status = modem_qmi_owner_session_preflight(
+		ENOENT, ENOENT, 0, owner_port_id, owner_devnum,
+		"1-1.3", 8, &session_state_present);
+	assert(status == 0 && !session_state_present);
+	assert(modem_qmi_owner_file_write(directory, "1-1.3", 8) == 0);
+	memset(owner_port_id, 0, sizeof(owner_port_id));
+	owner_devnum = 0;
+	assert(modem_qmi_owner_file_read(directory, &owner_devnum,
+					 owner_port_id, sizeof(owner_port_id)) == 0);
+	assert(owner_devnum == 8 && strcmp(owner_port_id, "1-1.3") == 0);
+	status = modem_qmi_owner_session_preflight(
+		ENOENT, 0, 0, owner_port_id, owner_devnum,
+		"1-1.3", 8, &session_state_present);
+	assert(status == 0 && session_state_present);
+	session_state_present = 0;
+	status = modem_qmi_owner_session_preflight(
+		0, ENOENT, 0, owner_port_id, owner_devnum,
+		"1-1.2", 7, &session_state_present);
+	assert(status == EXDEV && session_state_present);
+
+	/* A malformed on-disk owner cannot be mistaken for a valid owner. */
+	assert(modem_node_file_write(directory, MODEM_QMI_OWNER_FILE_NAME,
+				     "pref=1\ndevnum=8\nportid=1-1/3\n") == 0);
+	assert(modem_qmi_owner_file_read(directory, &owner_devnum,
+					 owner_port_id, sizeof(owner_port_id)) == EINVAL);
+	session_state_present = 0;
+	status = modem_qmi_owner_session_preflight(
+		0, ENOENT, EINVAL, NULL, 0, "1-1.3", 8,
+		&session_state_present);
+	assert(status == EINVAL && session_state_present);
+
+	assert(modem_qmi_owner_file_remove(directory) == 0);
+	assert(modem_qmi_owner_file_read(directory, &owner_devnum,
+					 owner_port_id, sizeof(owner_port_id)) == ENOENT);
+}
 
 int
 main(void)
@@ -248,6 +328,7 @@ main(void)
 	assert(modem_qmi_owner_file_read(directory, &owner_devnum,
 					 owner_port_id, sizeof(owner_port_id)) == 0);
 	assert(owner_devnum == 7 && strcmp(owner_port_id, "1-1.2") == 0);
+	test_qmi_owner_session_preflight_two_device_arbitration(directory);
 
 	/* The global QMI lock serializes different control-node/hotplug callers. */
 	n = snprintf(lock_path, sizeof(lock_path), "%s/qmi-session.lock", root);
