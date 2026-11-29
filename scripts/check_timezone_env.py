@@ -27,9 +27,11 @@ compact = " ".join(timezone.split())
 assert '#include "timezone_env_policy.h"' in rc
 assert 'nvram_get_checked("time_zone_x", &time_zone)' in compact
 assert "rc_timezone_env_format_status(" in compact
-assert compact.index("if (status != 0)") < compact.index('setenv("TZ", timezone_env + 3, 1)')
-assert 'if (setenv("TZ", timezone_env + 3, 1) != 0)' in compact
-assert "errno ? errno : EIO" in compact
+timezone_apply_call = "rc_timezone_env_apply(timezone_env + 3)"
+assert compact.index("rc_timezone_env_format_status(") < compact.index(timezone_apply_call)
+assert timezone_apply_call in compact
+assert 'setenv("TZ", timezone_env + 3, 1)' not in compact
+assert "if (status != 0)" in compact
 assert "nvram_safe_get" not in timezone
 assert "putenv(" not in timezone
 
@@ -40,7 +42,11 @@ for marker in (
     "if (!time_zone)",
     "value_length > destination_size - 4U",
     'memcpy(destination, "TZ=", 3U)',
+    "rc_timezone_env_apply(const char *time_zone)",
+    'setenv("TZ", time_zone, 1)',
+    "tzset();",
 ):
+
     assert marker in policy, marker
 
 for marker in (
@@ -49,6 +55,7 @@ for marker in (
     "test_backend_error_leaves_destination_untouched",
     "test_invalid_read_results_and_present_null_are_rejected",
     "test_timezone_length_boundary_is_checked_without_truncation",
+    "test_timezone_apply_refreshes_localtime_r",
     "RC timezone environment checked-read policy: PASS",
 ):
     assert marker in regression, marker
