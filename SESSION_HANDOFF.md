@@ -1,3 +1,9 @@
+## 2026-11-29 — Compact the iNIC roadmap row after exact AI-doc failure
+
+- Exact-head AI docs `#46281573093` failed because `REFACTOR_ROADMAP.md` was 131,158 bytes, 86 bytes above the 128 KiB hard limit. The earlier attempt on parent `f9a1cfb966eaa6b3f521d23fe697fc5a143467b7` had the same cause. Condensed the iNIC row; current file size is 130055 bytes.
+- The independent DHCPv6 checker correction commit `df25dac4afb3a7ca667ec8af264f1fa5baaa5b64` passed exact-head udhcpc `#46281573169`, Process lifecycle `#46281573210`, MiniUPnP `#46281573118`, and DHCPv6 wait timestamp `#46281573154`.
+- XY-C1 `#46281573149` was IN_PROGRESS (cross-build job `#141404732870`); NVRAM `#46281573094` and USB `#46281573087` were IN_PROGRESS at last poll. No L3/L4 result is inferred.
+
 ## 2026-11-29 — Correct DHCPv6 retry source-check boundary
 
 - Parent main SHA: `f9a1cfb966eaa6b3f521d23fe697fc5a143467b7`. BusyBox udhcpc run `#46281396825` compiled successfully and its GNU89/Werror ASan/UBSan retry-policy fixture passed; the source-check step failed only because its extracted D6 Reply slice excluded the `state = BOUND;` marker that the ordering assertion searched for.
@@ -6,11 +12,13 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`; this correction is based on `f9a1cfb966eaa6b3f521d23fe697fc5a143467b7`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave untouched. Bootstrap/backup inventory were restored once.
-- Parent `f9a1cfb966eaa6b3f521d23fe697fc5a143467b7` exact-head: BusyBox udhcpc `#46281396825` FAILED at its source-contract step after its GNU89/Werror ASan/UBSan fixture PASS; XY-C1 `#46281396676` was IN_PROGRESS; AI handoff `#46281396646`, USB `#46281396657`, NVRAM `#46281396699`, process inventory `#46281396664`, wait timestamp `#46281396712`, and MiniUPnP `#46281396744` were queued/in progress at last poll.
-- Full-width DHCPv6 parser parent `93cad03096ab15100f2d5e421bd6445b3075424e`: udhcpc `#46280370664`, wait timestamp `#46280370706`, MiniUPnP `#46280370633`, USB `#46280370623`, Process inventory `#46280370626` and AI handoff `#46280370616` PASS.
-- Weekly guest schedule cross-day fix and its XY-C1 trigger path correction remain in parent history. Physical RT3352 recovery is L4 NOT VERIFIED.
+- Repository: `Arlene206/padavan-4.4-2`; live parent main: `df25dac4afb3a7ca667ec8af264f1fa5baaa5b64`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave untouched.
+- Bootstrap and backup inventory were restored once; do not repeat those audits.
+- DHCPv6 event-script status/DECONFIG_PENDING fix and its checker correction are committed; exact udhcpc `#46281573169` PASS, including GNU89/Werror ASan/UBSan and source contracts.
+- Exact-head Process inventory `#46281573210`, MiniUPnP `#46281573118`, and DHCPv6 wait timestamp `#46281573154` PASS. AI docs `#46281573093` failed only because the roadmap exceeded its size limit by 86 bytes; this checkpoint reduces it to 130055 bytes and triggers a fresh docs run.
+- XY-C1 `#46281573149` job `#141404732870` was still building; require Build, TRX and artifact success before claiming L3. NVRAM `#46281573094` and USB `#46281573087` were still in progress at last poll.
+- Weekly guest schedule cross-day correction and XY-C1 production-header trigger fix remain in parent history. Physical RT3352 recovery is L4 NOT VERIFIED.
 
 ## Completed implementation
 
@@ -26,16 +34,19 @@
 
 ## Verification boundary
 
-- Parent `f9a1cfb966eaa6b3f521d23fe697fc5a143467b7`: BusyBox udhcpc `#46281396825` FAILED only in source-contract slice assertion after compile/policy fixture PASS. XY-C1 `#46281396676` was IN_PROGRESS; AI handoff `#46281396646`, USB `#46281396657`, NVRAM `#46281396699`, Process inventory `#46281396664`, DHCPv6 wait timestamp `#46281396712` and MiniUPnP `#46281396744` were queued/in progress at last poll. The correction commit requires fresh exact-SHA checks.
-- Full-width DHCPv6 parser parent `93cad03096ab15100f2d5e421bd6445b3075424e`: udhcpc `#46280370664`, wait timestamp `#46280370706`, MiniUPnP `#46280370633`, USB `#46280370623`, Process inventory `#46280370626` and AI handoff `#46280370616` PASS.
+- DHCPv6 script status/DECONFIG_PENDING source correction: exact-head udhcpc run `#46281573169` PASS on `df25dac4afb3a7ca667ec8af264f1fa5baaa5b64`, including GNU89/Werror/ASan/UBSan and source-integration assertions.
+- Exact-head Process inventory `#46281573210`, MiniUPnP `#46281573118` and DHCPv6 wait timestamp `#46281573154` PASS.
+- AI handoff `#46281573093` failed only due roadmap size (131,158 > 131,072 bytes); this checkpoint reduces the file below the limit. Fresh AI-doc run still required.
+- XY-C1 `#46281573149` was in progress; verify Build XY-C1, TRX output and artifact upload on a single SHA. NVRAM `#46281573094` and USB `#46281573087` remained in progress at last poll.
+- No physical RT3352 L4 validation is claimed.
 
 ## Active task
 
-The D6 event-script status propagation / DECONFIG_PENDING implementation is committed. Correct and rerun its source checker, then verify exact-head BusyBox and XY-C1 Build/TRX/artifact. Once green, resume the separate LAN DHCP leasefail/live-transition issue. Do not redo full-width TLV parsing, DUID bounds or the already-tested deconfig retry policy.
+The DHCPv6 event-script retry correction and its source checker now pass exact-head udhcpc GNU89/Werror/ASan/UBSan. The AI handoff validator exposed a repeated 86-byte roadmap limit overrun; the iNIC matrix entry is compacted in this docs correction. Recheck exact-head AI docs, XY-C1 Build/TRX/artifact, NVRAM and USB; while any remains pending, continue independent stability investigation.
 
 ## Exact first action for the next GPT
 
-Fetch exact-head Actions for the D6 source-check boundary correction. Require BusyBox GNU89/Werror ASan/UBSan and source contracts to PASS; require XY-C1 Build, TRX verification and artifact upload on one SHA. Then resume independent LAN DHCP leasefail/live-transition work. Frozen backup remains untouched.
+Fetch live `main` and inspect the fresh AI handoff run triggered by this roadmap compaction. Require byte-limit/governance/archive checks to pass. Re-poll XY-C1 `#46281573149` and require Build XY-C1, TRX verification and artifact upload on one exact SHA; also recheck NVRAM `#46281573094` and USB `#46281573087`. Keep the frozen backup untouched and proceed with independent source work while checks are pending.
 
 ## Mandatory handoff checkpoint
 

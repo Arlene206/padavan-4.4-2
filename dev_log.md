@@ -1,3 +1,11 @@
+## 2026-11-29 — Keep roadmap within the AI documentation hard limit
+
+- Exact-head AI handoff run `#46281573093` on `df25dac4afb3a7ca667ec8af264f1fa5baaa5b64` failed only because `REFACTOR_ROADMAP.md` was 131,158 bytes against the 131,072-byte limit.
+- Condensed the stale iNIC matrix narrative while retaining current MII/guest schedule behavior, cross-day regression coverage, exact iNIC PASS, XY-C1 production-header trigger and L3/L4 verification status. New roadmap size: 130055 bytes.
+- Exact-head DHCPv6 udhcpc retry checker `#46281573169` and policy regression PASS; Process inventory `#46281573210`, MiniUPnP `#46281573118`, and DHCPv6 wait timestamp `#46281573154` PASS. XY-C1 `#46281573149` was still building; NVRAM and USB were still in progress at last poll.
+
+---
+
 ## 2026-11-29 — Correct DHCPv6 retry source-check boundary
 
 - Exact-head run `#46281396825` compiled and passed the GNU89/Werror ASan/UBSan retry-policy fixture. Its Python source contract then failed because the extracted Reply slice stopped immediately before `state = BOUND;` while the new ordering assertion expected that marker inside the slice.
