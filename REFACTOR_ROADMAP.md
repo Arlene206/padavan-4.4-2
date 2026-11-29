@@ -1,7 +1,14 @@
+## 2026-11-30 — Restore AI handoff roadmap size headroom
+
+- AI handoff docs #46301226107 failed on SHA `746a3978` because the live dashboard was 131,599 bytes (limit 131,072). Removed superseded post-matrix 2022/23 checkpoint notes; the module dashboard, priority queue, working rules and verification matrix remain, while legacy roadmap snapshots stay indexed and hash-checked.
+- HTTPD source-checker ownership assertion was fixed on `3409133d`; exact HTTPD auth/security run #46301479544 PASS. Exact-head AI docs rerun pending.
+
+---
+
 ## 2026-11-30 — Fix truncated HTTP discovery requests
 
 - The networkmap HTTP probe used a 14-byte buffer although `GET / HTTP/1.1` itself is 14 bytes; its NUL terminator forced truncation before the final version digit, and the Host header was never sent. The probe now uses a checked bounded formatter and refuses partial requests before writing.
-- GNU89/Werror ASan/UBSan policy coverage verifies the complete request, truncation handling and invalid inputs. Exact-SHA networkmap/XY-C1 validation pending; router hardware interoperability remains unverified.
+- GNU89/Werror ASan/UBSan policy coverage verifies complete request bytes, truncation handling and invalid inputs. Exact SHA `746a3978` networkmap #46301226138, Process #46301226064 and MiniUPnP #46301226134 PASS. XY-C1 #46301346243 on product SHA `d2c620c0` remained at Build; TRX/artifact pending. Router hardware interoperability remains unverified.
 
 ---
 
@@ -596,46 +603,3 @@ Current implementation checkpoint (2026-11-23):
 | L2 host / Actions | FRP async watchdog, client/server boot selection, managed cron, disabled-both cleanup, private credential/config staging, bounded stop and launcher-level lifecycle serialization are L2 CLOSED on exact code SHA `7787210e670b74184d0326f1e8e68efa9063c65c` (FRP [43399797821 / job 131799522268], AI docs [43399798215 / job 131799523616] SUCCESS). The first dcc lock fixture failed due escaped newline output; 1802 passed host tests but failed the checker's close-order assertion; final 778 corrected both and rejects inherited FD 9. Five exact docs SHA `252f328f48b8e4ee6bf8b9bfdc18ab8bd574311f` workflows all SUCCESS: AI docs [43400944647], AliyunDrive [43400944593], AliDDNS [43400944683], AdGuardHome [43400944684], infosvr [43400945908], with every job checkout SHA matching. Static review after this bounded slice found broad `killall`, missing bounded startup readiness and lack of rollback across two sequential config renames; these remain OPEN. Adbyby download/lifecycle slices remain L2 closed as recorded above. | Host Actions/QEMU user-mode do not emulate current-main target firmware/hardware. FRP daemon identity/readiness and paired-config rollback are not yet verified. No MIPS/uClibc firmware/TRX or L4 router result is claimed. |
 | L3 MIPS/uClibc production objects / firmware/TRX | VERIFIED on `760ecfa9d1ff115e62b2df45afb9fda398229ba6`: XY-C1 run [43831778029] passed Build XY-C1, TRX verification and artifact upload. | This proves the early `init_router()` source slice at this SHA; THIS COMMIT changes `services.c` and requires fresh target build. No L4 router behavior is implied. |
 | L4 router/physical hardware | NOT VERIFIED. | Requires target-device boot and subsystem-specific runtime checks. |
-
-## WAN teardown status — exact-status propagation
-
-- Caller contracts were aligned to the checked stop-status return after PPP teardown began retaining exact results. Historical run detail remains in `dev_log.md`; this checkpoint has no outstanding source action.
-
-## 2026-11-22 implementation checkpoint
-
-| Area | Current state | Follow-up |
-| --- | --- | --- |
-| PID 1 signals | L2 PARTIAL — tracked console-child reaping, unconditional one-second post-exit throttle, shutdown-aware retry cancellation, SIGCHLD wait-mask lost-wakeup closure, and event/shutdown handler serialization are implemented. Exact PID1 GNU89/ASan/UBSan policy and source contracts PASS on `3d091706` (`45093300454` includes the console retry policy binary); Process umbrella `45093300665` PASS. | SIGQUIT dispatches to `shutdown_router(1)`, which returns after service teardown; prior PID 1 loop then spun because shutdown handling suppressed both console launch and `sigsuspend()`. This slice adds terminal sleep after the handler returns. New fix `3d091706` removes the pre-fork uptime estimate: child setup latency had been incorrectly counted as shell runtime, potentially suppressing throttle for a rapidly failing shell. Every reaped shell now waits one second unless shutdown is pending. Exact PID1 mdev, Process and AI checks PASS; XY-C1 `45093300583` Build is still running with TRX/artifact pending; hardware L4 remains NOT VERIFIED. |
-| WAN teardown | Workflow contract policy lookups corrected. Exact-SHA status: WAN interface teardown stability regression=completed/success; AI handoff documentation contract=completed/success | Confirm exact run result. |
-| Storage | Removable-media/spindown and swap inventory safeguards implemented. Exact-SHA status: AI handoff documentation contract=completed/success; Process lifecycle inventory - 790fb2abc36bbda06f1628c0d6c3aae040fcb4fe=completed/success; HTTPD Authentication and Security Regression=completed/success; USB storage hotplug stability regression=completed/success; XY-C1 Firmware Validation=completed/success | Do not repeat completed tests without new evidence. |
-| Adbyby cleanup | DNS cleanup and firewall snapshot cleanup preserve errors; test correction status: HTTPD Authentication and Security Regression=completed/success; AI handoff documentation contract=completed/success; Adbyby download and dnsmasq configuration stability regression=completed/success; Process lifecycle inventory - c9cd34c1973235544fff1779bc93bc4c16526247=completed/success | Check additional callers only if a concrete fault appears. |
-| SmartDNS | NVRAM status propagation and unsupported Adbyby switch-call removal implemented. Exact-SHA DNSMasq checkpoint: DNSMasq lifecycle stability regression=completed/success | Trace actual runtime DNS ownership in both directions; add regression coverage. |
-
-Firmware/device verification is separate; do not mark XY-C1 or hardware as passed without exact-SHA evidence.
-
-
-## 2026-11-23 implementation continuation
-
-The following source slices have been implemented on `main`: checked modem-WAN reconnect delivery/retry (`e01860c`), checked WAN ARP egress-interface identity (`1cb8179`), idempotent U2EC/LPRng startup (`e6dc19c`), bounded printer-start rollback (`0b6226d`), per-device p910nd port/process identity (`9e03bac`), and port-scoped p910nd rollback (`e6a6a38`). The earlier `ecff475` XY-C1 build/TRX/artifact PASS predates the final printer rollback and p910nd updates; it is not current-head firmware evidence. Exact-current-SHA Actions (USB, Process, Storage, XY-C1) are the next verification gate. Hardware multi-printer behavior remains unverified.
-
-
-## 2026-11-23 — RAETH lifecycle slice
-
-Completed in this continuation:
-- [x] PDMA/QDMA RX partial-allocation rollback, successful DMA-map accounting, and normal teardown unmapping.
-- [x] RSS 4-ring/2-ring and hardware-LRO secondary RX ring rollback and DMA teardown.
-- [x] QDMA TX/FQ/SFQ staged-allocation cleanup and safe pointer clearing.
-- [x] Multi-stage PDMA/QDMA init failure unwinding.
-- [x] IRQ request bitmap, partial IRQ unwind, GSW source disable before free, and error propagation.
-- [x] RAETH open/close worker and module-reference failure cleanup; safe pseudo-netdev registration/uninit and NAPI removal.
-- [x] MT7621 GP0 clock-enable failure propagation and removal of the never-initialized `reset_task` cancellation.
-- [x] Regression assertions integrated into the Switch CLI stability workflow.
-
-Parent exact SHA 49c37472f8e6c1c630382869ef0bbb4b12d492a7: AI docs #45326822074 PASS; Switch CLI #45326822109 FAILED only in the existing inline contract because the GE2 temporary ioremap was moved after runtime-PM start; NVRAM #45326822151 and XY-C1 #45326822049 remain in progress. The corrective slice now moves that mapping back before PM/clocks, preserving the no-resource -ENOMEM path. No L4 claim.
-
-Next active item:
-- [x] Balance MT7622 GSW preinit platform-device references and regulator enable/disable state.
-- [x] Balance MTK GSW probe/remove IRQ mappings, pinctrl handles and DT phandle references.
-- [x] Release switch-node, descriptor, QDMA helper-device, debug-proc and primary-netdev resources on probe error/uninit/remove.
-- [x] Track each successfully enabled RAETH clock, unwind partial clock/PM setup failures, and balance both GE1/GE2 SGMII clock groups; the temporary GE2 register mapping is acquired before PM/clocks.
-- [ ] Re-run exact-head CI.

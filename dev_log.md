@@ -1,3 +1,11 @@
+## 2026-11-30 — Restore AI handoff roadmap size headroom
+
+- AI handoff documentation run #46301226107 on SHA `746a3978d90982f308fe18527bbccca806746159` failed because `REFACTOR_ROADMAP.md` was 131,599 bytes, 527 bytes over its 128 KiB hard limit. The live dashboard's superseded post-matrix 2022/23 checkpoints were removed; current module status, priority queue, working rules and verification matrix remain. Existing hash-indexed roadmap history was not modified.
+- The separate HTTPD checker failure on product SHA `d2c620c00c5c1febe6bba5b470b2ada9f6c91960` was corrected by commit `3409133d7faad6f5c3c7e984fe69eaa6d8df8068`; HTTPD auth/security #46301479544 PASS. Networkmap regression #46301226138, Process #46301226064 and MiniUPnP #46301226134 PASS on SHA `746a3978`.
+- Current XY-C1 build #46301346243 (product SHA `d2c620c0`) and NVRAM audit #46301346289 remained in progress; TRX/artifact not yet complete. Exact-head AI docs rerun pending; no L3 or L4 claim.
+
+---
+
 ## 2026-11-30 — Send complete HTTP requests from networkmap discovery probes
 
 - `http_query()` used a 14-byte buffer for the full `GET / HTTP/1.1\r\nHost: ...` request. The 14-character request line alone was truncated by `snprintf()`, so the function sent an incomplete HTTP request and could miss otherwise healthy HTTP services.
