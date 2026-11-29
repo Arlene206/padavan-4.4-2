@@ -430,18 +430,29 @@ assert "process_identity_validate(service_name, identity)" in common_ex
 assert "kill(identity->pid, signal_number)" in common_ex
 assert 'doSystem("killall %s %s", signal_option, service_name)' not in common_ex
 assert "service_lifecycle_preflight" in policy
-pppoe_confirm = net_source.split("static int\npppoe_relay_confirm_started(int launch_status)", 1)[1].split(
-    "\nint\nset_passthrough_pppoe", 1
-)[0]
+pppoe_confirm = c_function_body(
+    net_source,
+    "pppoe_relay_confirm_started(int launch_status, int launch_errno)"
+)
+pppoe_rollback = c_function_body(
+    net_source,
+    "pppoe_relay_rollback_failed_start(int failure_status, int failure_errno)"
+)
+pppoe_rollback_stop = c_function_body(
+    net_source, "pppoe_relay_rollback_stop(void *context)"
+)
 assert "PPPOE_RELAY_START_WAIT_ATTEMPTS 4" in net_source
 assert "pppoe_relay_process_presence(&scan_error)" in pppoe_confirm
 assert "PROCESS_PRESENCE_RUNNING" in pppoe_confirm
 assert "PROCESS_PRESENCE_UNKNOWN" in pppoe_confirm
 assert "service_wait_seconds(1)" in pppoe_confirm
-assert "wait_status = errno > 0 ? errno : EIO;" in pppoe_confirm
-assert "return wait_status;" in pppoe_confirm
+assert "failure_status = errno > 0 ? errno : EIO;" in pppoe_confirm
+assert "goto rollback;" in pppoe_confirm
+assert "return pppoe_relay_rollback_failed_start(failure_status, failure_errno);" in pppoe_confirm
 assert "sleep(1);" not in pppoe_confirm
 assert "pppoe_relay_start_status(launch_status, presence)" in pppoe_confirm
+assert "pppoe_relay_failed_start_rollback_with_ops(" in pppoe_rollback
+assert "kill_services(service_names, 3, 1)" in pppoe_rollback_stop
 udpxy_start = net_source.split("int\nstart_udpxy(char *wan_ifname)", 1)[1].split("\n#if defined(APP_XUPNPD)", 1)[0]
 assert "rc_wan_nvram_copy_value(net_nvram_get_checked, NULL," in udpxy_start
 assert '"udpxy_enable_x"' in udpxy_start

@@ -1,15 +1,15 @@
-## 2026-11-29 — Roll back failed PPPoE relay launches safely
+## 2026-11-29 — Repair PPPoE rollback integration checker
 
-- Parent main SHA: `c325c2eb310e529f812f35d9a4d63ec3cb4c40ad`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- On the parent exact SHA, Process inventory/lifecycle #46210700287 completed successfully, including the repaired BusyBox procps source contract and all scanner regression stages; AI handoff documentation #46210700452 passed. The older XY-C1 run #46210508442 was still in progress when last observed; no result is carried to this commit.
-- Found a PPPoE passthrough rollback gap in `net.c`: a non-zero `eval()` launcher result returned immediately without checking whether a detached `pppoe-relay` child survived. Readiness-scan failures and readiness-wait failures also returned without cleanup. Added a testable rollback state machine: every failed launch/readiness path performs a fresh tri-state inventory; stop is invoked only after a complete RUNNING result; `kill_services()` revalidates PID/start-time identities; and a second complete inventory must prove ABSENT after stop. UNKNOWN or a still-running relay is reported as an incomplete rollback, while the original startup error remains the function result/errno.
-- Added GNU89 ASan/UBSan fault-injection cases for no-survivor launcher failure, positive-running cleanup, UNKNOWN pre-scan no-kill, residual RUNNING, UNKNOWN post-scan and invalid operations. Process source-contract and XY-C1 path filters already include the production `net.c` caller. Target firmware remains unverified until this exact SHA's Build/TRX/artifact run completes.
+- Parent main SHA: `d0c76a0ee43526eea15d30021b109e054720ad77`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact-parent Process lifecycle regression #46211092408 FAILED only at the aggregate Python integration checker: it hard-coded the pre-change one-argument signature for `pppoe_relay_confirm_started(int launch_status)` and expected the removed `return wait_status;` path. The dedicated PPPoE policy regression and its new production-caller source contract both PASS; the dozens of earlier process/lifecycle tests also PASS. This correction uses the existing C-aware function extractor, asserts the new two-argument signature, rollback flow and identity-validated stop callback, and removes the obsolete expectations.
+- Exact-parent Process inventory job #46211092452 PASS; AI handoff #46211092456 PASS; DNSMasq lifecycle #46211092407 PASS. XY-C1 #46211092445 has passed the PPPoE-MWAN changed-input contract and was still building; TRX validation/artifact upload had not yet run. WAN route, WAN DHCP, firewall, NVRAM, HTTPD and USB-storage workflows were still in progress at the last poll.
+- The PPPoE production rollback state machine remains unchanged in this checker-only slice. New exact-head Process integration/CI and exact-source XY-C1 Build/TRX/artifact outcomes are still required.
 
 ## First action for the next GPT
 
-1. Inspect exact-head PPPoE rollback policy tests and the `net.c` source contract; repair any actual failure at its cause.
-2. Check exact-head XY-C1 Build, TRX validation and artifact upload for the production `net.c` change.
-3. Continue another concrete cross-subsystem stability/security fix; keep the backup frozen and use a complete tree plus expected-SHA non-force updates.
+1. Check the exact-head Process integration checker and full lifecycle job after this correction; repair any remaining stale contract at its cause.
+2. Verify the in-progress XY-C1 Build, then TRX validation and artifact upload for the production `net.c` SHA `d0c76a0...`; do not mark L3 until all exact-source stages pass.
+3. Continue a separate proven stability/security fix while any independent Actions remain pending; retain the frozen backup and non-force expected-SHA tree commits.
 
 ## Session boundary
 
