@@ -1141,8 +1141,10 @@ jobs:
           assert rt_restart.index("wireless_restart_preflight") < rt_restart.index("stop_8021x_rt")
           assert "return -1;" in wl_restart and "return -1;" in rt_restart
           for restart in (wl_restart, rt_restart):
-              assert "isolation_status = restart_guest_lan_isolation();" in restart
-              assert "return isolation_status;" in restart
+              compact = "".join(restart.split())
+              assert "isolation_status=restart_guest_lan_isolation();" in compact
+              assert "intrestart_status=0;" in compact
+              assert "returnwireless_radio_restart_status(isolation_status,restart_status);" in compact
 
           handler_start = rc.index("handle_notifications(void)")
           handler_end = rc.index("\ntypedef struct {", handler_start)
