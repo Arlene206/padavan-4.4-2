@@ -1,3 +1,13 @@
+## 2026-11-30 — Correct iNIC startup radio sequencing and timezone cache refresh
+
+- RT3352 iNIC startup now keeps the switch port isolated through RGMII/interface initialization. Radio-off uses the shared checked transition before `rai0` is raised; radio-on reapplies `RadioOn` and checked `TxPower` while isolated, then unisolates and publishes state. The premature MII MLME publication was moved after successful hardware startup (or the completed disabled path). Source commit: `27cf3ea6341f0891577da31a3cbaf06b63614fb7`.
+- The first wireless source-contract revisions exposed stale coordinate and old-sequence assertions. They were repaired in separate atomic checker commits; exact wireless regression #46305591133 on source SHA `4a2eed7e8b4a08ea4b1ce9aa4d60a479a22e1a6c` passed, as did iNIC signal lifecycle #46305591314. Process lifecycle #46305591451 and NVRAM transaction audit #46305591389 also passed on that source SHA.
+- Found that RC changed `TZ` with `setenv()` but did not refresh libc timezone state before `setkernel_tz()` called `localtime_r()`. Added `rc_timezone_env_apply()` to pair environment publication with `tzset()`, wired `setenv_tz()` to it, and added a GNU89 regression that changes POSIX TZ offsets and checks `localtime_r()`. Production/test commit: `4a2eed7e8b4a08ea4b1ce9aa4d60a479a22e1a6c`.
+- The timezone C regression passed under GNU89, `-Wall -Wextra -Werror`, ASan and UBSan on the first exact run. Its companion checker initially failed because it expected the old inline `setenv()`; the checker-only correction is `5732cfff04ed2ced63d39e41504111f4ad3d096f`, and dedicated timezone run #46305723861 passed on that exact SHA. Integrated Process lifecycle #46305591451 passed on the production SHA.
+- XY-C1 Build run #46305591291 is still in progress on the exact production SHA `4a2eed7e`; TRX and artifact upload were pending at last poll. Do not claim L3 until all three steps pass on that SHA.
+
+---
+
 ## 2026-11-30 — Scope the pre-start MLME call to non-iNIC builds
 
 - Wireless radio state run #46305076976 on `d9d9b87bd266127eceab1988bac5da4b17dbc6bf` passed its compiled policy binaries, then failed at source-contract line 748. The checker incorrectly treated the legacy `mlme_state_rt(radio_on)` call as unconditional; in `start_wifi_ap_rt()` it is enclosed by `#if !defined(USE_RT3352_MII)` and is compiled out on the RT3352 iNIC target.
