@@ -35,6 +35,7 @@
 #include "u2ec_socket_io_policy.h"
 #include "u2ec_log_output_policy.h"
 #include "u2ec_discovery_snapshot_policy.h"
+#include "u2ec_pidfile_policy.h"
 
 void decode(char *file);
 int testusb();
@@ -4493,7 +4494,6 @@ int main(int argc, char *argv[])
 	fd_set		read_fds;		// temp file descriptor list for select()
 	int		fdmax;			// maximum file descriptor number
 	int		index, rtvl;
-	FILE		*fp;
 	sigset_t sigs_to_catch, original_sigmask, select_sigmask;
 	struct sigaction alarm_action;
 	int		signal_status;
@@ -4628,12 +4628,13 @@ int main(int argc, char *argv[])
 	}
 	fd_in_use[conn_fd] = 1;
 
-	/* write pid */
-	if ((fp=fopen("/var/run/u2ec.pid", "w")) != NULL)
-	{
-		fprintf(fp, "%d", getpid());
-		fclose(fp);
-	}
+	/*
+	 * PID-file failure must not corrupt an unrelated file through a symlink
+	 * or hard-link alias. Preserve the legacy best-effort startup behaviour,
+	 * but make the failure visible for service diagnostics.
+	 */
+	if (u2ec_publish_pidfile("/var/run/u2ec.pid", getpid()) < 0)
+		PERROR("publish U2EC PID file");
 
 	if (dev) {
 		FD_SET(conn_fd, &master_fds);

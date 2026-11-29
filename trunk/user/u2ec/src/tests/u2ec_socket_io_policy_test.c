@@ -11,6 +11,7 @@
 #include "u2ec_socket_io_policy.h"
 #include "u2ec_discovery_snapshot_policy.h"
 #include "u2ec_log_output_policy.h"
+#include "u2ec_pidfile_policy.h"
 
 
 static void
@@ -639,6 +640,151 @@ test_fifo_open_rejects_non_fifo_and_symlink_paths(void)
 }
 
 static void
+test_pidfile_metadata_requires_private_single_link_regular_file(void)
+{
+    uid_t owner = geteuid();
+    uid_t other = owner == (uid_t)0 ? (uid_t)1 : (uid_t)0;
+
+    assert(u2ec_pidfile_metadata_valid(S_IFREG | 0600, owner, owner, 1));
+    assert(!u2ec_pidfile_metadata_valid(S_IFREG | 0600, owner, owner, 2));
+    assert(!u2ec_pidfile_metadata_valid(S_IFREG | 0600, owner, other, 1));
+    assert(!u2ec_pidfile_metadata_valid(S_IFREG | 0660, owner, owner, 1));
+    assert(!u2ec_pidfile_metadata_valid(S_IFREG | 0600, owner, owner, 0));
+    assert(!u2ec_pidfile_metadata_valid(S_IFDIR | 0700, owner, owner, 1));
+}
+
+static void
+test_pidfile_rejects_symlink_without_truncating_target(void)
+{
+    char target[] = "/tmp/u2ec-pid-target.XXXXXX";
+    char link_path[] = "/tmp/u2ec-pid-link.XXXXXX";
+    char contents[8] = {0};
+    int target_fd, link_fd;
+
+    target_fd = mkstemp(target);
+    assert(target_fd >= 0);
+    assert(write(target_fd, "keep", 4) == 4);
+    assert(close(target_fd) == 0);
+
+    link_fd = mkstemp(link_path);
+    assert(link_fd >= 0);
+    assert(close(link_fd) == 0);
+    assert(unlink(link_path) == 0);
+    assert(symlink(target, link_path) == 0);
+
+    errno = 0;
+    assert(u2ec_publish_pidfile(link_path, (pid_t)4321) == -1);
+    assert(errno == ELOOP);
+
+    target_fd = open(target, O_RDONLY);
+    assert(target_fd >= 0);
+    assert(read(target_fd, contents, 4) == 4);
+    assert(memcmp(contents, "keep", 4) == 0);
+    assert(close(target_fd) == 0);
+
+    assert(unlink(link_path) == 0);
+    assert(unlink(target) == 0);
+}
+
+static void
+test_pidfile_rejects_hard_link_before_truncation(void)
+{
+    char original[] = "/tmp/u2ec-pid-original.XXXXXX";
+    char alias[] = "/tmp/u2ec-pid-alias.XXXXXX";
+    char contents[8] = {0};
+    int fd;
+
+    fd = mkstemp(original);
+    assert(fd >= 0);
+    assert(write(fd, "keep", 4) == 4);
+    assert(close(fd) == 0);
+
+    fd = mkstemp(alias);
+    assert(fd >= 0);
+    assert(close(fd) == 0);
+    assert(unlink(alias) == 0);
+    assert(link(original, alias) == 0);
+
+    errno = 0;
+    assert(u2ec_publish_pidfile(alias, (pid_t)4321) == -1);
+    assert(errno == EINVAL);
+
+    fd = open(original, O_RDONLY);
+    assert(fd >= 0);
+    assert(read(fd, contents, 4) == 4);
+    assert(memcmp(contents, "keep", 4) == 0);
+    assert(close(fd) == 0);
+
+    assert(unlink(alias) == 0);
+    assert(unlink(original) == 0);
+}
+
+static void
+test_pidfile_rejects_world_writable_file_before_truncation(void)
+{
+    char path[] = "/tmp/u2ec-pid-writable.XXXXXX";
+    char contents[8] = {0};
+    int fd;
+
+    fd = mkstemp(path);
+    assert(fd >= 0);
+    assert(write(fd, "keep", 4) == 4);
+    assert(fchmod(fd, 0666) == 0);
+    assert(close(fd) == 0);
+
+    errno = 0;
+    assert(u2ec_publish_pidfile(path, (pid_t)4321) == -1);
+    assert(errno == EINVAL);
+
+    fd = open(path, O_RDONLY);
+    assert(fd >= 0);
+    assert(read(fd, contents, 4) == 4);
+    assert(memcmp(contents, "keep", 4) == 0);
+    assert(close(fd) == 0);
+    assert(unlink(path) == 0);
+}
+
+static void
+test_pidfile_publishes_complete_pid_to_private_regular_file(void)
+{
+    char path[] = "/tmp/u2ec-pid-valid.XXXXXX";
+    char contents[32] = {0};
+    struct stat status;
+    int fd;
+
+    fd = mkstemp(path);
+    assert(fd >= 0);
+    assert(write(fd, "stale", 5) == 5);
+    assert(close(fd) == 0);
+
+    assert(u2ec_publish_pidfile(path, (pid_t)4321) == 0);
+    assert(stat(path, &status) == 0);
+    assert(S_ISREG(status.st_mode));
+    assert(status.st_uid == geteuid());
+    assert(status.st_nlink == 1);
+    assert((status.st_mode & 0777) == 0644);
+    assert(status.st_size == 4);
+
+    fd = open(path, O_RDONLY);
+    assert(fd >= 0);
+    assert(read(fd, contents, sizeof(contents) - 1U) == 4);
+    assert(strcmp(contents, "4321") == 0);
+    assert(close(fd) == 0);
+    assert(unlink(path) == 0);
+}
+
+static void
+test_pidfile_rejects_invalid_arguments(void)
+{
+    errno = 0;
+    assert(u2ec_publish_pidfile(NULL, (pid_t)1) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(u2ec_publish_pidfile("/tmp/u2ec-pid-invalid", (pid_t)0) == -1);
+    assert(errno == EINVAL);
+}
+
+static void
 test_fifo_idle_readiness_and_event_bytes_are_safe(void)
 {
     char path[128];
@@ -733,6 +879,12 @@ main(void)
     test_discovery_product_snapshot_copy_is_bounded();
     test_product_ascii_uppercase_preserves_non_ascii_bytes();
     test_log_messages_are_written_as_literal_text();
+    test_pidfile_metadata_requires_private_single_link_regular_file();
+    test_pidfile_rejects_symlink_without_truncating_target();
+    test_pidfile_rejects_hard_link_before_truncation();
+    test_pidfile_rejects_world_writable_file_before_truncation();
+    test_pidfile_publishes_complete_pid_to_private_regular_file();
+    test_pidfile_rejects_invalid_arguments();
     test_fifo_open_rejects_non_fifo_and_symlink_paths();
     test_fifo_idle_readiness_and_event_bytes_are_safe();
     test_socket_initialization_failure_closes_descriptor_and_preserves_errno();

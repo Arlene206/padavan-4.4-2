@@ -7,6 +7,7 @@ source = (BASE / "usbsock.c").read_text()
 usb_test_source = (BASE / "testusb.c").read_text()
 policy = (BASE / "u2ec_socket_io_policy.h").read_text()
 log_policy = (BASE / "u2ec_log_output_policy.h").read_text()
+pid_policy = (BASE / "u2ec_pidfile_policy.h").read_text()
 test = (BASE / "tests/u2ec_socket_io_policy_test.c").read_text()
 makefile = (BASE / "Makefile").read_text()
 workflow = (ROOT / ".github/workflows/u2ec-socket-io-stability.yml").read_text()
@@ -191,6 +192,30 @@ assert source.count("u2ec_log_write_message(fp, format)") == 1
 assert "fprintf(fp, format)" not in source
 assert "fputs(message, stream)" in log_policy
 assert "if (!stream || !message)" in log_policy
+assert '#include "u2ec_pidfile_policy.h"' in source
+assert "u2ec_publish_pidfile" in source
+assert 'fopen("/var/run/u2ec.pid", "w")' not in source
+pid_compact = "".join(pid_policy.split())
+assert "S_ISREG(mode)" in pid_compact
+assert "actual_owner==expected_owner" in pid_compact
+assert "link_count==1" in pid_compact
+assert "(mode&(S_IWGRP|S_IWOTH))==0" in pid_compact
+assert "open(path,O_WRONLY|O_CREAT|O_NOFOLLOW,0644)" in pid_compact
+assert "fstat(fd,&status)" in pid_compact
+assert "fchmod(fd,0644)" in pid_compact
+assert "ftruncate(fd,0)" in pid_compact
+assert pid_compact.index("fstat(fd,&status)") < pid_compact.index("ftruncate(fd,0)")
+assert pid_compact.index("u2ec_pidfile_metadata_valid") < pid_compact.index("ftruncate(fd,0)")
+for token in (
+    "test_pidfile_rejects_symlink_without_truncating_target",
+    "test_pidfile_rejects_hard_link_before_truncation",
+    "test_pidfile_rejects_world_writable_file_before_truncation",
+    "test_pidfile_publishes_complete_pid_to_private_regular_file",
+    "test_pidfile_rejects_invalid_arguments",
+):
+    assert token in test
+assert "u2ec_pidfile_policy.h" in makefile
+assert workflow.count('"trunk/user/u2ec/src/u2ec_pidfile_policy.h"') == 2
 assert "test_log_messages_are_written_as_literal_text" in test
 assert "raw percent tokens: %s %n %08x" in test
 assert "0xe9U, 0xffU" in test
@@ -368,7 +393,7 @@ for token in (
     "test_invalid_buffers_are_rejected",
 ):
     assert token in test, token
-assert "usbsock.o: u2ec_socket_io_policy.h" in makefile
+assert "usbsock.o: u2ec_socket_io_policy.h u2ec_discovery_snapshot_policy.h u2ec_log_output_policy.h u2ec_pidfile_policy.h" in makefile
 assert "u2ec_log_output_policy.h" in makefile
 assert workflow.count('"trunk/user/u2ec/src/u2ec_log_output_policy.h"') == 2
 
