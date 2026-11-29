@@ -1213,7 +1213,7 @@ jobs:
 
           eval_body = body(source, "_eval(char *const argv[]")
           eval_compact = " ".join(eval_body.split())
-          wait_adapter = body(source, "shutils_waitpid_call(")
+          wait_adapter = body(source, "static pid_t\nshutils_waitpid_call(")
           wait_policy = body(policy, "shutils_sync_waitpid_with_retry(")
           assert "shutils_sync_waitpid_with_retry(pid, &status, shutils_waitpid_call, NULL)" in eval_compact
           assert "waitpid(pid, &status, 0)" not in eval_body

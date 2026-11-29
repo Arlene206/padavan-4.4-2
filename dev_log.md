@@ -1,3 +1,13 @@
+## 2026-11-29 — Update wait-policy CI consumers after bounded _eval() change
+
+- Exact 6b SHA `6b651df590c8aedc2db59ddf5b1fbc9235a61add` produced Process lifecycle #46224964536 FAIL and GPIO lifecycle #46224964491 FAIL. The Process C GNU89/ASan/UBSan tests ran through the new synchronous-wait policy; its inline Python source contract chose the first `shutils_waitpid_call(` occurrence (the caller) rather than the function definition. The GPIO checker still expected the removed one-shot `waitpid(pid, &status, 0)` text.
+- Corrected the Process workflow extractor to select the exact `static pid_t` adapter definition. Updated `scripts/check_gpio_btn_lifecycle.py` to assert the bounded retry helper, exact-PID adapter and `_eval()` integration rather than the obsolete direct-wait string.
+- Exact 6b PASS: AI handoff #46224964526, HTTPD #46224964559, shared stdio #46224964561, process inventory #46224964574, legacy wrapper #46224964531, WAN DHCP #46224964640 and DNS Forwarder #46224964488. XY-C1 #46224964528 and NVRAM #46224964489 were still running at the last poll.
+- No production source behavior changed in this checker correction. No local checkout/toolchain is available; exact-SHA Process/GPIO reruns must confirm both consumers.
+- Next source slice after repair: inspect remaining direct child wait loops outside the now-bounded PID1, bridge sysfs and synchronous _eval() paths.
+
+---
+
 ## 2026-11-29 — Bound synchronous _eval() exact-child wait interruptions
 
 - `trunk/user/shared/src/shutils.c:_eval()` blocked SIGCHLD before fork, correctly waited for the exact child and restored the complete prior signal mask, but its `waitpid(pid, &status, 0)` loop retried EINTR without a bound. Unrelated signal delivery could keep a synchronous caller stuck indefinitely.

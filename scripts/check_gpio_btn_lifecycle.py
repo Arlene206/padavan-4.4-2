@@ -121,7 +121,14 @@ assert "exit(EXIT_FAILURE);" in socket_init
 assert '#define eval(cmd, args...)' in shutils_header
 assert "_eval(argv, NULL, 0, NULL)" in shutils_header
 eval_body = function_body(shutils, "_eval(char *const argv[], char *path, int timeout, int *ppid)")
-assert "waitpid(pid, &status, 0)" in eval_body
+eval_compact = " ".join(eval_body.split())
+wait_policy_source = Path("trunk/user/shared/src/shutils_sync_wait_policy.h").read_text()
+wait_policy = function_body(wait_policy_source, "shutils_sync_waitpid_with_retry(")
+wait_adapter = function_body(shutils, "static pid_t\nshutils_waitpid_call(")
+assert "shutils_sync_waitpid_with_retry(pid, &status, shutils_waitpid_call, NULL)" in eval_compact
+assert "waitpid(pid, &status, 0)" not in eval_compact
+assert "return waitpid(child_pid, status, options);" in wait_adapter
+assert "process_io_retry_interrupted(&interruptions)" in wait_policy
 assert "WEXITSTATUS(status)" in eval_body
 assert "daemon(0, 0)" in main
 
