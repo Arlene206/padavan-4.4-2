@@ -596,6 +596,13 @@ out:
 	return status;
 }
 
+static pid_t
+shutils_waitpid_call(pid_t child_pid, int *status, int options, void *context)
+{
+	(void)context;
+	return waitpid(child_pid, status, options);
+}
+
 int
 _eval(char *const argv[], char *path, int timeout, int *ppid)
 {
@@ -688,9 +695,8 @@ _eval(char *const argv[], char *path, int timeout, int *ppid)
 			*ppid = pid;
 			return 0;
 		} else {
-			do
-				ret = waitpid(pid, &status, 0);
-			while ((ret == -1) && (errno == EINTR));
+			ret = shutils_sync_waitpid_with_retry(
+				pid, &status, shutils_waitpid_call, NULL);
 
 			wait_error = ret == pid ? 0 : (errno > 0 ? errno : ECHILD);
 			mask_status = shutils_sync_wait_restore_mask(&old_mask, sigprocmask);

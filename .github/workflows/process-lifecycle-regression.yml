@@ -1189,6 +1189,39 @@ jobs:
             trunk/user/shared/src/tests/shutils_sync_wait_policy.c \
             -o "$RUNNER_TEMP/shutils-sync-wait-policy"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/shutils-sync-wait-policy"
+      - name: Verify synchronous _eval wait retries are bounded
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/shared/src/shutils.c").read_text()
+          policy = Path("trunk/user/shared/src/shutils_sync_wait_policy.h").read_text()
+          test = Path("trunk/user/shared/src/tests/shutils_sync_wait_policy.c").read_text()
+
+          def body(text, signature):
+              start = text.index(signature)
+              opening = text.index("{", start)
+              depth = 0
+              for position in range(opening, len(text)):
+                  if text[position] == "{":
+                      depth += 1
+                  elif text[position] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[opening + 1:position]
+              raise AssertionError("incomplete function: " + signature)
+
+          eval_body = body(source, "_eval(char *const argv[]")
+          eval_compact = " ".join(eval_body.split())
+          wait_adapter = body(source, "shutils_waitpid_call(")
+          wait_policy = body(policy, "shutils_sync_waitpid_with_retry(")
+          assert "shutils_sync_waitpid_with_retry(pid, &status, shutils_waitpid_call, NULL)" in eval_compact
+          assert "waitpid(pid, &status, 0)" not in eval_body
+          assert "return waitpid(child_pid, status, options);" in wait_adapter
+          assert "process_io_retry_interrupted(&interruptions)" in wait_policy
+          assert "test_waitpid_retries_after_eintr_and_bounds_failures" in test
+          print("synchronous _eval bounded exact-child wait integration: PASS")
+          PY
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
             -fno-omit-frame-pointer -I trunk/user/rc/src \
             trunk/user/rc/src/tests/pid1_console_policy.c \

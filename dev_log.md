@@ -1,3 +1,13 @@
+## 2026-11-29 — Bound synchronous _eval() exact-child wait interruptions
+
+- `trunk/user/shared/src/shutils.c:_eval()` blocked SIGCHLD before fork, correctly waited for the exact child and restored the complete prior signal mask, but its `waitpid(pid, &status, 0)` loop retried EINTR without a bound. Unrelated signal delivery could keep a synchronous caller stuck indefinitely.
+- Added injectable `shutils_sync_waitpid_with_retry()` to the existing sync-wait policy. It uses the shared eight-interruption budget; after exhaustion it returns EINTR so `_eval()` can restore the mask and return an error, leaving any pending SIGCHLD for PID 1's normal reaper.
+- Added deterministic GNU89 regression for success after the full retry budget, exhaustion, immediate ECHILD, and invalid input. Added Process workflow source contract proving `_eval()` uses the policy and its adapter still calls exact-PID waitpid.
+- cc exact Actions at the start of this slice: Process #46224789042 and XY-C1 #46224789044 IN_PROGRESS; process inventory #46224789069 and USB modem #46224789040 PASS. AI docs #46224789093 failed on missing cross-session mandate/active-task requirements; this handoff update restores them alongside the next source task.
+- No local checkout/toolchain is available; CI must run the GNU89/ASan/UBSan test and integration contract on this commit. No L3/L4 claim is made.
+
+---
+
 ## 2026-11-29 — Bound bridge-port sysfs open/read EINTR handling
 
 - `brport_get_param_int()` in `trunk/user/shared/src/netutils.c` read bridge-port M2U sysfs parameters using one-shot `open()` and `read()`. An unrelated signal could turn either call into a false M2U configuration failure or rollback error.

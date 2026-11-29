@@ -3,6 +3,9 @@
 
 #include <errno.h>
 #include <signal.h>
+#include <sys/types.h>
+
+#include "process_io_retry_policy.h"
 
 typedef int (*shutils_sync_wait_sigprocmask_fn)(int, const sigset_t *,
 						sigset_t *);
@@ -71,6 +74,38 @@ shutils_sync_wait_restore_mask(const sigset_t *previous_mask,
 
 	errno = saved_errno;
 	return 0;
+}
+
+typedef pid_t (*shutils_sync_waitpid_fn)(pid_t, int *, int, void *);
+
+/*
+ * A synchronous _eval() owns one exact child while SIGCHLD is blocked.
+ * Bound interruptions from unrelated signals so this waiter cannot spin
+ * forever; on exhaustion the caller restores the mask and reports EINTR.
+ */
+static inline pid_t
+shutils_sync_waitpid_with_retry(pid_t child_pid, int *status,
+				shutils_sync_waitpid_fn wait_child,
+				void *context)
+{
+	unsigned int interruptions = 0;
+	pid_t waited;
+
+	if (child_pid <= 0 || !status || !wait_child) {
+		errno = EINVAL;
+		return (pid_t)-1;
+	}
+
+	for (;;) {
+		errno = 0;
+		waited = wait_child(child_pid, status, 0, context);
+		if (waited >= 0)
+			return waited;
+		if (errno != EINTR)
+			return (pid_t)-1;
+		if (process_io_retry_interrupted(&interruptions) != 0)
+			return (pid_t)-1;
+	}
 }
 
 #endif

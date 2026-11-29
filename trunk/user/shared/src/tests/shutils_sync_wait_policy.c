@@ -17,6 +17,36 @@
 	} \
 } while (0)
 
+struct fake_waitpid_context {
+	unsigned int interruptions_remaining;
+	unsigned int calls;
+	int error;
+	pid_t result_pid;
+	int result_status;
+};
+
+static pid_t
+fake_sync_waitpid(pid_t child_pid, int *status, int options, void *opaque)
+{
+	struct fake_waitpid_context *context =
+		(struct fake_waitpid_context *)opaque;
+
+	assert(child_pid == (pid_t)1234);
+	assert(options == 0);
+	context->calls++;
+	if (context->interruptions_remaining > 0) {
+		context->interruptions_remaining--;
+		errno = EINTR;
+		return (pid_t)-1;
+	}
+	if (context->error) {
+		errno = context->error;
+		return (pid_t)-1;
+	}
+	*status = context->result_status;
+	return context->result_pid;
+}
+
 static volatile sig_atomic_t reaper_calls;
 static volatile sig_atomic_t reaped_children;
 
@@ -139,9 +169,63 @@ test_sigchld_reaper_cannot_steal_synchronous_child(void)
 	return 0;
 }
 
+static int
+test_waitpid_retries_after_eintr_and_bounds_failures(void)
+{
+	struct fake_waitpid_context context;
+	int status = 0;
+	pid_t waited;
+
+	memset(&context, 0, sizeof(context));
+	context.interruptions_remaining = PROCESS_IO_MAX_INTERRUPTS;
+	context.result_pid = (pid_t)1234;
+	context.result_status = 0x1234;
+	waited = shutils_sync_waitpid_with_retry(
+		(pid_t)1234, &status, fake_sync_waitpid, &context);
+	CHECK(waited == (pid_t)1234);
+	CHECK(context.calls == PROCESS_IO_MAX_INTERRUPTS + 1);
+	CHECK(status == 0x1234);
+
+	memset(&context, 0, sizeof(context));
+	context.interruptions_remaining = PROCESS_IO_MAX_INTERRUPTS + 1;
+	errno = 0;
+	CHECK(shutils_sync_waitpid_with_retry(
+		      (pid_t)1234, &status, fake_sync_waitpid, &context) ==
+	      (pid_t)-1);
+	CHECK(context.calls == PROCESS_IO_MAX_INTERRUPTS + 1);
+	CHECK(errno == EINTR);
+
+	memset(&context, 0, sizeof(context));
+	context.error = ECHILD;
+	errno = 0;
+	CHECK(shutils_sync_waitpid_with_retry(
+		      (pid_t)1234, &status, fake_sync_waitpid, &context) ==
+	      (pid_t)-1);
+	CHECK(context.calls == 1);
+	CHECK(errno == ECHILD);
+
+	errno = 0;
+	CHECK(shutils_sync_waitpid_with_retry(
+		      (pid_t)0, &status, fake_sync_waitpid, &context) ==
+	      (pid_t)-1);
+	CHECK(errno == EINVAL);
+	errno = 0;
+	CHECK(shutils_sync_waitpid_with_retry(
+		      (pid_t)1234, NULL, fake_sync_waitpid, &context) ==
+	      (pid_t)-1);
+	CHECK(errno == EINVAL);
+	errno = 0;
+	CHECK(shutils_sync_waitpid_with_retry(
+		      (pid_t)1234, &status, NULL, &context) ==
+	      (pid_t)-1);
+	CHECK(errno == EINVAL);
+	return 0;
+}
+
 int
 main(void)
 {
+	assert(test_waitpid_retries_after_eintr_and_bounds_failures() == 0);
 	assert(test_mask_helpers_reject_invalid_inputs_and_report_failures() == 0);
 	assert(test_sigchld_reaper_cannot_steal_synchronous_child() == 0);
 	return 0;
