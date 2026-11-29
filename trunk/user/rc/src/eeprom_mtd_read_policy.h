@@ -17,6 +17,20 @@ eeprom_record_first_status(int first_status, int operation_status)
 	return first_status != 0 ? first_status : operation_status;
 }
 
+/* Reject multicast and all-zero factory MACs; locally administered unicast is valid. */
+static inline int
+eeprom_factory_mac_valid(const unsigned char *mac)
+{
+	unsigned char any_nonzero = 0;
+	int i;
+
+	if (!mac || (mac[0] & 0x01))
+		return 0;
+	for (i = 0; i < 6; ++i)
+		any_nonzero |= mac[i];
+	return any_nonzero != 0;
+}
+
 /* Factory country values must be exactly two ASCII letters. */
 static inline int
 eeprom_factory_country_code_valid(const char *country_code)

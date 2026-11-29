@@ -10,6 +10,29 @@
 } while (0)
 
 static int
+test_factory_mac_rejects_multicast_and_zero_addresses(void)
+{
+	static const unsigned char valid_mac[6] =
+		{ 0x00, 0x11, 0x22, 0x33, 0x44, 0x55 };
+	static const unsigned char local_unicast[6] =
+		{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x00 };
+	static const unsigned char zero_mac[6] =
+		{ 0, 0, 0, 0, 0, 0 };
+	static const unsigned char multicast_mac[6] =
+		{ 0x01, 0x00, 0x5e, 0x00, 0x00, 0x01 };
+	static const unsigned char broadcast_mac[6] =
+		{ 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
+
+	CHECK(eeprom_factory_mac_valid(valid_mac));
+	CHECK(eeprom_factory_mac_valid(local_unicast));
+	CHECK(!eeprom_factory_mac_valid(zero_mac));
+	CHECK(!eeprom_factory_mac_valid(multicast_mac));
+	CHECK(!eeprom_factory_mac_valid(broadcast_mac));
+	CHECK(!eeprom_factory_mac_valid(NULL));
+	return 0;
+}
+
+static int
 test_factory_country_code_requires_two_ascii_letters(void)
 {
 	CHECK(eeprom_factory_country_code_valid("US"));
@@ -54,8 +77,9 @@ main(void)
 	CHECK(eeprom_record_first_status(0, 17) == 17);
 	CHECK(eeprom_record_first_status(-5, -1) == -5);
 	CHECK(eeprom_record_first_status(23, -1) == 23);
+	CHECK(test_factory_mac_rejects_multicast_and_zero_addresses() == 0);
 	CHECK(test_factory_country_code_requires_two_ascii_letters() == 0);
 	CHECK(test_factory_wps_pin_rejects_any_invalid_digit() == 0);
-	puts("EEPROM full-read and factory string validation policies: PASS");
+	puts("EEPROM full-read and factory value validation policies: PASS");
 	return 0;
 }

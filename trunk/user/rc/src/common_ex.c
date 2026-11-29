@@ -185,7 +185,7 @@ get_eeprom_params(void)
 	/* flash_mtd_read returns zero only after the complete requested read. */
 	memset(buffer, 0xff, ETHER_ADDR_LEN);
 	i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, i_offset, buffer, ETHER_ADDR_LEN);
-	if (eeprom_mtd_read_complete(i_ret) && !(buffer[0] & 0x01))
+	if (eeprom_mtd_read_complete(i_ret) && eeprom_factory_mac_valid(buffer))
 		ether_etoa(buffer, macaddr_wl);
 
 #if BOARD_2G_AS_WSOC
@@ -195,13 +195,13 @@ get_eeprom_params(void)
 #endif
 	memset(buffer, 0xff, ETHER_ADDR_LEN);
 	i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, i_offset, buffer, ETHER_ADDR_LEN);
-	if (eeprom_mtd_read_complete(i_ret) && !(buffer[0] & 0x01))
+	if (eeprom_mtd_read_complete(i_ret) && eeprom_factory_mac_valid(buffer))
 		ether_etoa(buffer, macaddr_rt);
 
 	i_offset = get_wired_mac_e2p_offset(0);
 	memset(buffer, 0xff, ETHER_ADDR_LEN);
 	i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, i_offset, buffer, ETHER_ADDR_LEN);
-	if (!eeprom_mtd_read_complete(i_ret) || (buffer[0] & 0x01)) {
+	if (!eeprom_mtd_read_complete(i_ret) || !eeprom_factory_mac_valid(buffer)) {
 		if (ether_atoe(macaddr_wl, ea)) {
 			memcpy(buffer, ea, ETHER_ADDR_LEN);
 			strcpy(macaddr_lan, macaddr_wl);
@@ -222,7 +222,7 @@ get_eeprom_params(void)
 		i_offset = get_wired_mac_e2p_offset(1);
 		memset(buffer, 0xff, ETHER_ADDR_LEN);
 		i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, i_offset, buffer, ETHER_ADDR_LEN);
-		if (!eeprom_mtd_read_complete(i_ret) || (buffer[0] & 0x01)
+		if (!eeprom_mtd_read_complete(i_ret) || !eeprom_factory_mac_valid(buffer)
 #if defined (USE_SINGLE_MAC)
 		    /* compare LAN/WAN MAC OID */
 		    || memcmp(buffer, buffer+ETHER_ADDR_LEN, 3) != 0

@@ -44,6 +44,7 @@ def main() -> None:
     assert '#include "eeprom_mtd_read_policy.h"' in source
     assert "return read_status == 0;" in policy
     assert "return first_status != 0 ? first_status : operation_status;" in policy
+    assert "eeprom_factory_mac_valid(buffer)" in body
     assert "eeprom_factory_country_code_valid(country_code)" in body
     assert "eeprom_factory_wps_pin_valid(wps_pin)" in body
     assert "eeprom_factory_country_code_valid(const char *country_code)" in policy
@@ -89,10 +90,10 @@ def main() -> None:
     # The two radio MACs, wired LAN/WAN addresses and optional factory repair
     # writes may only consume or persist bytes from complete reads.
     assert live_body.count(
-        "if (eeprom_mtd_read_complete(i_ret) && !(buffer[0] & 0x01))"
+        "if (eeprom_mtd_read_complete(i_ret) && eeprom_factory_mac_valid(buffer))"
     ) == 2
-    assert "if (!eeprom_mtd_read_complete(i_ret) || (buffer[0] & 0x01)) {" in live_body
-    assert "if (!eeprom_mtd_read_complete(i_ret) || (buffer[0] & 0x01)" in live_body
+    assert "if (!eeprom_mtd_read_complete(i_ret) || !eeprom_factory_mac_valid(buffer)) {" in live_body
+    assert "if (!eeprom_mtd_read_complete(i_ret) || !eeprom_factory_mac_valid(buffer)" in live_body
     assert live_body.count("if (eeprom_mtd_read_complete(i_ret))") == 2
 
     # Short factory/header reads use conservative fallbacks. Unreadable TXBF
@@ -100,7 +101,8 @@ def main() -> None:
     assert live_body.count("if (!eeprom_mtd_read_complete(i_ret))") == 7
     assert "country_code[i] = 0;" not in live_body
     assert "wps_pin[i] = 0;" not in live_body
-    for token in ("test_factory_country_code_requires_two_ascii_letters",
+    for token in ("test_factory_mac_rejects_multicast_and_zero_addresses",
+                  "test_factory_country_code_requires_two_ascii_letters",
                   "test_factory_wps_pin_rejects_any_invalid_digit"):
         assert token in (ROOT / "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c").read_text()
     assert live_body.count(
