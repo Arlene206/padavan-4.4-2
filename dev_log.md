@@ -1,3 +1,11 @@
+## 2026-11-28 — Bound LPRng socket readiness and validate select descriptors
+
+- Confirmed `waitsock()` passed caller-controlled socket descriptors directly to `FD_SET` without checking `FD_SETSIZE`; common libc FD_SET macros do not provide a safe bounds check. An out-of-range fd could write beyond the fd_set object. It also returned immediately on EINTR, and `RECV()` treated only timeout 0 as failure, proceeding to a potentially blocking `recv()` after a select error.
+- Added pre-FD_SET validation for negative/out-of-range descriptors and invalid timeouts, with EINVAL on rejection. The select loop rebuilds fd_set/timeval per attempt and uses the shared eight-interruption budget for EINTR. `RECV()` now treats every non-ready result as failure and uses the bounded process read helper after readiness.
+- Extended the LPRng source contract to require the FD_SETSIZE guard before FD_SET, bounded select retry, readiness error propagation and bounded socket reads. Exact-head LPRng/Process/inventory/NVRAM/AI/XY-C1 verification remains pending; no L3/L4 claim.
+
+---
+
 ## 2026-11-28 — Bound LPRng raw-print stream I/O and propagate failures
 
 - Production defect: active `copy_stream()` used raw socket `read()` and printer `write()`; EINTR could truncate a print stream, and write failures were returned as a positive byte count so `processReq_Raw()` could mistake a failed stream for success. A zero-byte printer write made no progress but could spin forever.

@@ -1286,33 +1286,42 @@ int closesocket(int sockfd)
 /************************************/
 DWORD RECV(int sockfd , PBYTE pRcvbuf , DWORD dwlen , DWORD timeout)
 {
+    int ready;
 
-    if( waitsock(sockfd , timeout , 0) == 0)
-    {
-        //timeout
-        PRINT("RECV timeout %d\n",timeout);
-        return -1;
+    ready = waitsock(sockfd, (int)timeout, 0);
+    if (ready <= 0) {
+        if (ready == 0)
+            PRINT("RECV timeout %u\n", (unsigned int)timeout);
+        return (DWORD)-1;
     }
 
-    return recv(sockfd , pRcvbuf  , dwlen , 0 );
+    return (DWORD)process_io_read(sockfd, pRcvbuf, (size_t)dwlen);
 }
-
 
 int waitsock(int sockfd , int sec , int usec)
 {
-    struct timeval  tv;
-    fd_set          fdvar;
-    int             res;
-    
-    FD_ZERO(&fdvar);
-    FD_SET(sockfd, &fdvar);
-    
-    tv.tv_sec  = sec;
-    tv.tv_usec = usec; 
-    
-    res = select( sockfd + 1 , &fdvar , NULL , NULL , &tv);
-    
-    return res;
+    struct timeval tv;
+    fd_set fdvar;
+    unsigned int interruptions = 0;
+    int res;
+
+    /* FD_SET is unchecked on common libc implementations. */
+    if (sockfd < 0 || sockfd >= FD_SETSIZE ||
+        sec < 0 || usec < 0 || usec >= 1000000) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    for (;;) {
+        FD_ZERO(&fdvar);
+        FD_SET(sockfd, &fdvar);
+        tv.tv_sec = sec;
+        tv.tv_usec = usec;
+        res = select(sockfd + 1, &fdvar, NULL, NULL, &tv);
+        if (res >= 0 || errno != EINTR ||
+            process_io_retry_interrupted(&interruptions) != 0)
+            return res;
+    }
 }
 
 void reset_printer(int sec)

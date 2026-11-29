@@ -71,4 +71,17 @@ assert "while ((nread = read(" not in copy_stream
 assert "nwrite=write(" not in copy_stream
 assert "if (nread < 0)" in copy_stream
 
+recv_start = source.index("DWORD RECV(int sockfd , PBYTE pRcvbuf , DWORD dwlen , DWORD timeout)")
+wait_start = source.index("int waitsock(int sockfd , int sec , int usec)", recv_start)
+reset_start = source.index("void reset_printer(int sec)", wait_start)
+recv_body = source[recv_start:wait_start]
+wait_body = source[wait_start:reset_start]
+assert "ready <= 0" in recv_body
+assert "process_io_read(sockfd, pRcvbuf, (size_t)dwlen)" in recv_body
+assert "recv(sockfd" not in recv_body
+assert "sockfd < 0 || sockfd >= FD_SETSIZE" in wait_body
+assert wait_body.index("sockfd >= FD_SETSIZE") < wait_body.index("FD_SET(sockfd")
+assert "process_io_retry_interrupted(&interruptions)" in wait_body
+assert "select(sockfd + 1" in wait_body
+
 print("LPRng signal-handler safety integration contract: PASS")
