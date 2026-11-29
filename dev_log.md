@@ -1,3 +1,14 @@
+## 2026-11-29 — Harden shared libbb packet-info ancillary parsing
+
+- Main at checkpoint: `11c20af2244f0f18465de5103f09511352da84d0`; packet-info hardening source SHA: `11c20af2244f0f18465de5103f09511352da84d0`.
+- `recv_from_to()` now zero-initializes its ancillary union, validates recognized IPv4/IPv6 cmsg payload lengths and offsets against the returned `msg_controllen` before copying address/scope fields, and rejects `MSG_CTRUNC` before walking control records. `MSG_TRUNC` remains a distinct payload condition.
+- Added a GNU89 host regression covering valid v4/v6 payloads, short cmsgs, returned-length overruns, invalid offsets, oversized cmsg lengths, and ancillary truncation. Both DHCPv6 and XY-C1 workflows compile it with `-Wall -Wextra -Werror` and sanitizers.
+- The initial fixture revision was caught by exact-SHA Actions: one offset fixture incorrectly fit in CMSG padding and another had an unused local under `-Werror`. Follow-up atomic test-only commits corrected both; the exact-SHA DHCP workflow passed on `18aab817b5347f0764938a85c1efcb159492044e`. The later `MSG_CTRUNC` source delta still requires its own exact-SHA workflow verification: DHCP=completed/success (run 46303273778); XY-C1=in_progress/pending; Build XY-C1=in_progress/pending; Verify TRX output=pending/pending; Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9=pending/pending; Report host-only validation=pending/pending.
+- Prior L3 evidence remains only `4fa575df46523ec0ca94e32df5b62a96a1423df1` (Build XY-C1, TRX and artifact upload PASS); no L4 hardware evidence.
+- Next: verify exact-SHA Actions for `11c20af2244f0f18465de5103f09511352da84d0`, especially real XY-C1 Build/TRX/artifact, then continue the next independent repository stability/security fix.
+
+---
+
 ## 2026-11-30 — Restore AI handoff roadmap size headroom
 
 - AI handoff documentation run #46301226107 on SHA `746a3978d90982f308fe18527bbccca806746159` failed because `REFACTOR_ROADMAP.md` was 131,599 bytes, 527 bytes over its 128 KiB hard limit. The live dashboard's superseded post-matrix 2022/23 checkpoints were removed; current module status, priority queue, working rules and verification matrix remain. Existing hash-indexed roadmap history was not modified.

@@ -4,33 +4,42 @@ Continue the same engineering stream on `main`; resume the active task rather th
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Current main SHA at this checkpoint: `3409133d7faad6f5c3c7e984fe69eaa6d8df8068`.
-- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve unchanged. Only `main` and this backup branch exist.
-- No local checkout is mounted; no local full firmware build or hardware L4 result is claimed.
-- Legacy PR #1 remains closed/unmerged. Preserve GPT Session Rotator.
+- Repository: `Arlene206/padavan-4.4-2`; default development branch: `main`.
+- Current main SHA at this checkpoint: `11c20af2244f0f18465de5103f09511352da84d0`; tree: `533f1ab626b779a138dfbb5875a31c3f1927e57f`.
+- Frozen backup branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Latest DHCP ancillary source commit: `11c20af2244f0f18465de5103f09511352da84d0` (`fix(libbb): reject truncated packet-info control data`); its immediate predecessor `e67d44e42bbd168a2de7dbfc44163c14992c112b` added bounds validation and host fixtures.
+- Current code validates both IPv4 and IPv6 packet-info control-message lengths and offsets before reading address/ifindex bytes, zeros the ancillary buffer, and rejects `MSG_CTRUNC` with `EMSGSIZE`.
+- DHCPv6 and XY-C1 workflow state for the packet-info source SHA: DHCP=completed/success (run 46303273778); XY-C1=in_progress/pending; Build XY-C1=in_progress/pending; Verify TRX output=pending/pending; Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9=pending/pending; Report host-only validation=pending/pending.
 
 ## Active task
 
-The most recent production-source slice is commit `746a3978d90982f308fe18527bbccca806746159` (`fix(networkmap): send complete HTTP discovery requests`). The HTTP probe had a 14-byte output buffer for a request whose request line itself is 14 bytes; snprintf therefore truncated the request and omitted the Host header. It now formats into a bounded 128-byte buffer, rejects truncation before any socket write, and sends the verified exact length. GNU89/Werror ASan/UBSan tests cover the complete request, short-buffer rejection/no partial output, and invalid inputs.
-
-The following later main commit `d2c620c00c5c1febe6bba5b470b2ada9f6c91960` adds HTTPD receive/send idle-timeout installation before queueing accepted sockets; commit `3409133d7faad6f5c3c7e984fe69eaa6d8df8068` corrects its source-checker lookup to inspect the owning `httpd_body_timeout_policy.h`. These commits are already on main; do not reapply them.
+Complete the shared BusyBox libbb UDP ancillary-data hardening slice:
+- `trunk/user/busybox/busybox-1.24.x/libbb/udp_io.c` must reject truncated control data before cmsg iteration and validate complete IPv4/IPv6 packet-info payloads against the actual returned `msg_controllen`.
+- The tests in `libbb/tests/udp_io_pktinfo_policy.c` cover valid v4/v6 records, undersized records, offsets beyond returned control data, overreported lengths, `MSG_CTRUNC`, and distinguish it from `MSG_TRUNC`.
+- The DHCPv6 and XY-C1 workflows compile the GNU89 regression with warnings-as-errors and ASan/UBSan, and path filters include the production file plus its policy and test.
+- Do not call this fully verified until the latest exact-SHA DHCP workflow passes and the XY-C1 run has a real Build XY-C1, TRX verification, and artifact upload result. A host-only run is not firmware evidence.
 
 ## Verification boundary
 
-- Networkmap workflow #46301226138: PASS on exact SHA `746a3978d90982f308fe18527bbccca806746159`. All included GNU89/Werror ASan/UBSan policy binaries and the Python source-contract check passed.
-- Process inventory #46301226064: PASS on exact SHA `746a3978...`; MiniUPnP select descriptor bounds #46301226134: PASS on exact SHA `746a3978...`.
-- HTTPD auth/security #46301346265 on `d2c620c0` initially failed only because the checker searched the request-line policy header for a helper declared in the body-timeout policy header. The checker correction is commit `3409133d`; rerun #46301479544 PASS on exact SHA `3409133d7faad6f5c3c7e984fe69eaa6d8df8068`. HTTPD select descriptor #46301346256 and Process inventory #46301346298 PASS on `d2c620c0`.
-- AI handoff docs #46301226107 failed on SHA `746a3978` because the roadmap was 131,599 bytes, above the 131,072-byte limit. This commit trims only superseded post-matrix historical checkpoint notes; active dashboard sections and indexed historical snapshots remain. Verify the new exact-head AI docs run.
-- NVRAM audit #46301226067 was cancelled on `746a3978`; newer audit #46301346289 on `d2c620c0` was IN_PROGRESS at last poll.
-- XY-C1 run #46301346243 on product-source SHA `d2c620c00c5c1febe6bba5b470b2ada9f6c91960` was still in Build XY-C1 at last poll; TRX verification and artifact upload were pending. L3 is not established until Build, TRX and artifact upload all pass on the same production-source SHA.
-- No physical router or hardware L4 test is claimed.
+- Exact-SHA source commit under verification: `11c20af2244f0f18465de5103f09511352da84d0`.
+- Actions discovered for that source SHA:
+  - XY-C1 Firmware Validation: in_progress/pending (run 46303273746)
+  - NVRAM transaction boundary audit: in_progress/pending (run 46303273767)
+  - DHCPv6 IA publication and delegated-prefix retry regression: completed/success (run 46303273778)
+  - Process lifecycle inventory - 11c20af2244f0f18465de5103f09511352da84d0: completed/success (run 46303273871)
+  - USB storage hotplug stability regression: completed/success (run 46303273912)
+- The earlier DHCP regression attempt on `e67d44e42bbd168a2de7dbfc44163c14992c112b` exposed two genuine test-fixture problems (an offset case that still fit in CMSG padding, then an unused fixture local under `-Werror`). Both were corrected in follow-up atomic commits; the subsequent exact-SHA DHCP workflow passed on `18aab817b5347f0764938a85c1efcb159492044e`.
+- A subsequent production-source delta rejects `MSG_CTRUNC`; its exact-SHA CI must be used for final verification. Do not infer PASS from the earlier commit.
+- Existing L3 evidence remains limited to XY-C1 SHA `4fa575df46523ec0ca94e32df5b62a96a1423df1`, where Build XY-C1, TRX verification and artifact upload passed. This does not validate newer source commits.
+- No physical-router L4 validation is established.
 
 ## Exact first action for the next GPT
 
-1. Check the AI handoff documentation workflow triggered by this roadmap/handoff correction; confirm the exact current SHA passes the 128 KiB roadmap limit and all archive-index integrity checks.
-2. Poll XY-C1 #46301346243 and NVRAM #46301346289. Inspect failures by job logs; do not claim L3 until Build, TRX and artifact upload pass on one production-source SHA.
-3. Continue from the current DHCPv6 packet-info slice in `trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_socket.c`, `dhcp6c_pktinfo_policy.h` and its integrated regression. Find its exact-head `dhcp6c-ia-publication-stability` validation, verify it rather than repeating source audits, and fix any concrete test or production defect found. Hardware interoperability remains unverified.
+1. Fetch live `main` and Actions for exact source SHA `11c20af2244f0f18465de5103f09511352da84d0`. Inspect the DHCPv6 ancillary regression and the XY-C1 Build/TRX/artifact steps separately; if any job is pending, continue an independent source task rather than waiting.
+2. If a check fails, use the exact failing job log and repair the production contract or fixture; do not weaken assertions to green the workflow.
+3. If XY-C1 Build is skipped, check the firmware-input detector against `trunk/user/busybox/busybox-1.24.x/libbb/udp_io.c`; that production source change must be classified as a firmware input. Do not treat host-only PASS as L3.
+4. After verification, select the next open stability/security defect outside the completed DHCPv6, HTTPD timeout, networkmap, Infosvr and LPRng slices. Keep changes small, tested and atomically committed.
+5. Before context exhaustion, update this handoff and `dev_log.md` with the exact current HEAD, first unfinished task, test state and CI URLs.
 
 ## Mandatory handoff checkpoint
 
