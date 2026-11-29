@@ -360,7 +360,7 @@ time_check_at = alarm_tick.index("if (now == (time_t)-1")
 writer_at = alarm_tick.index("u2ec_write_fifo_event(U2EC_FIFO, 'c')")
 failure_at = alarm_tick.index("if (u2ec_write_fifo_event(U2EC_FIFO, 'c') < 0)")
 assert time_check_at < alarm_tick.index("alarm(1)") < writer_at
-assert writer_at == failure_at
+assert failure_at < writer_at < alarm_tick.index("alarm(1)", failure_at)
 assert alarm_tick.count("alarm(1)") == 2
 assert "alarm(1)" in alarm_tick[failure_at:] and "return;" in alarm_tick[failure_at:]
 assert "close(u2ec_fifo)" not in alarm_tick
