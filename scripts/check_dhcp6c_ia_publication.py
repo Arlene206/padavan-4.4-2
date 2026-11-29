@@ -579,6 +579,11 @@ assert "DHCPv6 required packet-info socket policy: PASS" in pktinfo_test
 recv_from_to = function_body(udp_io, "ssize_t FAST_FUNC\nrecv_from_to(")
 assert '#include "udp_io_pktinfo_policy.h"' in udp_io
 assert "memset(&u, 0, sizeof(u));" in recv_from_to
+assert "udp_io_pktinfo_control_complete(msg.msg_flags)" in recv_from_to
+truncation_check = recv_from_to.index("udp_io_pktinfo_control_complete(msg.msg_flags)")
+first_cmsg = recv_from_to.index("CMSG_FIRSTHDR(&msg)")
+assert truncation_check < first_cmsg
+assert "test_control_truncation_is_rejected_but_payload_truncation_is_separate" in udp_pktinfo_test
 assert recv_from_to.count("udp_io_pktinfo_cmsg_payload_fits(") == 2
 v4_check = recv_from_to.index("udp_io_pktinfo_cmsg_payload_fits(")
 v4_copy = recv_from_to.index("memcpy(&to4->sin_addr", v4_check)

@@ -6,6 +6,18 @@
 #include "udp_io_pktinfo_policy.h"
 
 static void
+test_control_truncation_is_rejected_but_payload_truncation_is_separate(void)
+{
+	errno = 0;
+	assert(!udp_io_pktinfo_control_complete(MSG_CTRUNC));
+	assert(errno == EMSGSIZE);
+	assert(udp_io_pktinfo_control_complete(0));
+	assert(udp_io_pktinfo_control_complete(MSG_TRUNC));
+	assert(!udp_io_pktinfo_control_complete(MSG_CTRUNC | MSG_TRUNC));
+	assert(errno == EMSGSIZE);
+}
+
+static void
 test_complete_ipv6_packet_info_payload_is_accepted(void)
 {
 	size_t payload_length = 20U;
@@ -78,6 +90,7 @@ test_overreported_control_record_is_rejected(void)
 int
 main(void)
 {
+	test_control_truncation_is_rejected_but_payload_truncation_is_separate();
 	test_complete_ipv6_packet_info_payload_is_accepted();
 	test_complete_ipv4_packet_info_payload_is_accepted_after_prior_control_data();
 	test_short_packet_info_payload_is_rejected_before_copy();

@@ -10,6 +10,21 @@
  * header is not sufficient: validate the whole payload against msg_controllen
  * before reading destination address or interface-index fields.
  */
+/*
+ * A truncated control buffer can omit the destination packet-info record
+ * entirely, leaving callers with no trustworthy local address or scope ID.
+ * MSG_TRUNC only describes payload bytes and is handled by the caller.
+ */
+static inline int
+udp_io_pktinfo_control_complete(int message_flags)
+{
+	if (message_flags & MSG_CTRUNC) {
+		errno = EMSGSIZE;
+		return 0;
+	}
+	return 1;
+}
+
 static inline int
 udp_io_pktinfo_cmsg_payload_fits(size_t control_length,
 				 size_t control_offset,

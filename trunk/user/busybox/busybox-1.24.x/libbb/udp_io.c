@@ -154,6 +154,14 @@ recv_from_to(int fd, void *buf, size_t len, int flags,
 	if (recv_length < 0)
 		return recv_length;
 
+	/*
+	 * The caller relies on destination packet-info (especially the
+	 * DHCPv6 scope/interface index). Never report success when the kernel
+	 * had to truncate ancillary data, even if no partial cmsg was exposed.
+	 */
+	if (!udp_io_pktinfo_control_complete(msg.msg_flags))
+		return -1;
+
 # define to4 ((struct sockaddr_in*)to)
 # define to6 ((struct sockaddr_in6*)to)
 	/* Here we try to retrieve destination IP and memorize it */
