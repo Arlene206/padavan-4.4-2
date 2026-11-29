@@ -25,9 +25,10 @@ wireless_restart_preflight(int need_reload_conf,
 }
 
 /*
- * Publish the driver reload marker before taking any radio or authenticator
- * down. A failed NVRAM write must abort while the previous service state is
- * still intact; the return value from nvram_set_int_temp() is authoritative.
+ * Publish the driver reload marker after the old radio services have stopped
+ * but before new interfaces are started. If NVRAM publication fails, keep
+ * starting the radio to avoid leaving it down, while retaining an error in
+ * the restart result so the notification reports the incomplete transaction.
  */
 typedef int (*wireless_restart_marker_writer)(const char *name, int value);
 

@@ -1710,9 +1710,13 @@ for restart, band, opposite_band_stop in (
     )
     marker_position = restart.index(marker_call)
     error_position = restart.index("if(marker_status!=0)", marker_position)
-    return_position = restart.index("returnmarker_status;", error_position)
+    merge_position = restart.index(
+        "wireless_radio_restart_status(restart_status,marker_status)",
+        error_position,
+    )
     start_position = restart.index(start_call)
-    assert max(stop_positions) < marker_position < error_position < return_position < start_position
+    assert max(stop_positions) < marker_position < error_position < merge_position < start_position
+    assert "returnmarker_status;" not in restart[marker_position:start_position]
 assert "DBDC rollback could not stop the 5GHz 802.1X daemon" in restart_wifi_wl
 assert "DBDC rollback could not stop the 2.4GHz 802.1X daemon" in restart_wifi_rt
 assert "auth_start_status = start_8021x_wl();" in restart_wifi_wl

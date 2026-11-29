@@ -2063,6 +2063,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 {
 	int auth_start_status;
 	int isolation_status = 0;
+	int restart_status = 0;
 #if BOARD_HAS_5G_RADIO
 	int marker_status;
 
@@ -2099,9 +2100,10 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 		if (errno <= 0)
 			errno = EIO;
 		logmessage(LOGNAME,
-			   "5GHz wireless restart aborted: cannot publish reload marker (status=%d)",
+			   "5GHz wireless restart reload marker failed; continuing radio startup to restore service (status=%d)",
 			   marker_status);
-		return marker_status;
+		restart_status = wireless_radio_restart_status(
+			restart_status, marker_status);
 	}
 	if (start_wifi_ap_wl(radio_on) < 0 ||
 	    start_wifi_wds_wl(radio_on) < 0 ||
@@ -2201,7 +2203,7 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 			isolation_status, iappd_restart_status);
 	}
 #endif
-	return isolation_status;
+	return wireless_radio_restart_status(isolation_status, restart_status);
 }
 
 int
@@ -2210,6 +2212,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	int auth_start_status;
 	int marker_status;
 	int isolation_status;
+	int restart_status = 0;
 
 	if (wireless_restart_preflight(need_reload_conf, gen_ralink_config_2g) < 0) {
 		logmessage(LOGNAME, "Wireless restart aborted: failed to generate 2.4GHz configuration");
@@ -2244,9 +2247,10 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		if (errno <= 0)
 			errno = EIO;
 		logmessage(LOGNAME,
-			   "2.4GHz wireless restart aborted: cannot publish reload marker (status=%d)",
+			   "2.4GHz wireless restart reload marker failed; continuing radio startup to restore service (status=%d)",
 			   marker_status);
-		return marker_status;
+		restart_status = wireless_radio_restart_status(
+			restart_status, marker_status);
 	}
 	if (start_wifi_ap_rt(radio_on) < 0 ||
 	    start_wifi_wds_rt(radio_on) < 0 ||
@@ -2345,7 +2349,7 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 		isolation_status = wireless_radio_restart_status(
 			isolation_status, iappd_restart_status);
 	}
-	return isolation_status;
+	return wireless_radio_restart_status(isolation_status, restart_status);
 }
 
 int

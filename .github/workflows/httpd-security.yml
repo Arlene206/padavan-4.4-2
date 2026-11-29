@@ -1246,6 +1246,7 @@ jobs:
                   "if (start_wifi_ap_rt(radio_on) < 0 ||",
               ),
           )
+
           for restart, preflight, stop_calls, marker_name, start_call in restarts:
               compact = "".join(restart.split())
               prepare = compact.index("".join(preflight.split()))
@@ -1262,13 +1263,17 @@ jobs:
               )
               marker_position = compact.index(marker_call)
               error_position = compact.index("if(marker_status!=0)", marker_position)
-              return_position = compact.index("returnmarker_status;", error_position)
+              merge_position = compact.index(
+                  "wireless_radio_restart_status(restart_status,marker_status)",
+                  error_position,
+              )
               first_start = compact.index("".join(start_call.split()))
               assert prepare < first_stop, "configuration must be generated before stopping either radio"
               assert "return-1;" in compact[prepare:first_stop], "generation failure must exit before radio stop"
-              assert last_stop < marker_position < error_position < return_position < first_start, (
-                  "checked reload marker must be published after stop and before startup"
+              assert last_stop < marker_position < error_position < merge_position < first_start, (
+                  "checked reload marker failure must be recorded without suppressing radio startup"
               )
+              assert "returnmarker_status;" not in compact[marker_position:first_start]
               assert "nvram_set_int_temp(" not in compact.replace(
                   marker_call, "WIRELESS_MARKER_CALL"
               ), "restart must not perform an unchecked reload-marker write"

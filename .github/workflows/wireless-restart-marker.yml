@@ -69,14 +69,16 @@ jobs:
               last_stop = max(stop_positions)
               marker_pos = compact.index("wireless_restart_publish_marker(")
               error_pos = compact.index("if(marker_status!=0)", marker_pos)
-              return_pos = compact.index("returnmarker_status;", error_pos)
+              merge_call = "wireless_radio_restart_status(restart_status,marker_status)"
+              merge_pos = compact.index(merge_call, error_pos)
               start_pos = compact.index("".join(start_call.split()))
-              assert last_stop < marker_pos < error_pos < return_pos < start_pos, signature
+              assert last_stop < marker_pos < error_pos < merge_pos < start_pos, signature
+              assert "returnmarker_status;" not in compact[marker_pos:start_pos]
               assert "nvram_set_int_temp(" not in compact.replace(
                   call, "WIRELESS_MARKER_CALL"
               ), signature
 
           policy = Path("trunk/user/rc/src/wireless_restart_policy.h").read_text()
           assert "return write_marker(marker_name, 1);" in policy
-          print("Wireless restart marker is checked before radio teardown: PASS")
+          print("Wireless restart marker failure is retained without leaving radios down: PASS")
           PY

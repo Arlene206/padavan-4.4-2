@@ -1,4 +1,5 @@
 #include "wireless_restart_policy.h"
+#include "wireless_radio_policy.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -122,6 +123,27 @@ test_reload_marker_write_failure_is_propagated(void)
 }
 
 static int
+test_marker_failure_is_reported_without_suppressing_radio_recovery(void)
+{
+    int status;
+
+    marker_calls = 0;
+    marker_status = -EIO;
+    status = wireless_restart_publish_marker(
+        1, "reload_svc_wl", fake_write_marker);
+    if (status != -EIO || marker_calls != 1)
+        return 1;
+
+    status = wireless_radio_restart_status(0, status);
+    if (status != -EIO)
+        return 1;
+
+    /* A later successful startup step must not erase the marker failure. */
+    status = wireless_radio_restart_status(status, 0);
+    return status != -EIO;
+}
+
+static int
 test_reload_marker_rejects_missing_writer_or_name(void)
 {
     marker_calls = 0;
@@ -142,6 +164,7 @@ main(void)
         test_nonnegative_generator_status_is_preserved() ||
         test_reload_marker_is_written_only_when_requested() ||
         test_reload_marker_write_failure_is_propagated() ||
+        test_marker_failure_is_reported_without_suppressing_radio_recovery() ||
         test_reload_marker_rejects_missing_writer_or_name()) {
         fprintf(stderr, "Wireless restart preflight regression: FAIL\n");
         return 1;
