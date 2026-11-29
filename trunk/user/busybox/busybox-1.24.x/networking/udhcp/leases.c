@@ -7,6 +7,7 @@
 #include "common.h"
 #include "dhcpd.h"
 #include "udhcp_lease_expiry_policy.h"
+#include "udhcp_arp_probe_policy.h"
 
 /* Find the oldest expired lease, NULL if there are no expired leases */
 static struct dyn_lease *oldest_expired_lease(leasetime_t now)
@@ -146,6 +147,7 @@ uint32_t FAST_FUNC find_free_or_expired_nip(const uint8_t *safe_mac, unsigned ar
 {
 	uint32_t addr;
 	struct dyn_lease *oldest_lease = NULL;
+	int arp_probe_decision;
 
 #if ENABLE_FEATURE_UDHCPD_BASE_IP_ON_MAC
 	uint32_t stop;
@@ -187,8 +189,14 @@ uint32_t FAST_FUNC find_free_or_expired_nip(const uint8_t *safe_mac, unsigned ar
 		lease = find_lease_by_nip(nip);
 		if (!lease) {
 //TODO: DHCP servers do not always sit on the same subnet as clients: should *ping*, not arp-ping!
-			if (nobody_responds_to_arp(nip, safe_mac, arpping_ms))
+			arp_probe_decision = udhcp_arp_probe_decision_from_result(
+				nobody_responds_to_arp(nip, safe_mac, arpping_ms));
+			if (arp_probe_decision == UDHCP_ARP_PROBE_USE)
 				return nip;
+			if (arp_probe_decision == UDHCP_ARP_PROBE_ABORT) {
+				bb_error_msg("ARP address probe failed; aborting DHCP allocation");
+				return 0;
+			}
 		} else {
 			if (!oldest_lease || lease->expires < oldest_lease->expires)
 				oldest_lease = lease;
@@ -202,11 +210,15 @@ uint32_t FAST_FUNC find_free_or_expired_nip(const uint8_t *safe_mac, unsigned ar
 #endif
 	} while (addr != stop);
 
-	if (oldest_lease
-	 && is_expired_lease(oldest_lease)
-	 && nobody_responds_to_arp(oldest_lease->lease_nip, safe_mac, arpping_ms)
-	) {
-		return oldest_lease->lease_nip;
+	if (oldest_lease && is_expired_lease(oldest_lease)) {
+		arp_probe_decision = udhcp_arp_probe_decision_from_result(
+			nobody_responds_to_arp(oldest_lease->lease_nip, safe_mac, arpping_ms));
+		if (arp_probe_decision == UDHCP_ARP_PROBE_USE)
+			return oldest_lease->lease_nip;
+		if (arp_probe_decision == UDHCP_ARP_PROBE_ABORT) {
+			bb_error_msg("ARP address probe failed; aborting DHCP lease reclaim");
+			return 0;
+		}
 	}
 
 	return 0;

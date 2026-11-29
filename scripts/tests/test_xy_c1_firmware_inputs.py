@@ -565,5 +565,20 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertFalse(is_non_firmware_input(path))
 
 
+    def test_udhcp_arp_probe_policy_triggers_xy_c1_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        header_path = (
+            "trunk/user/busybox/busybox-1.24.x/networking/udhcp/"
+            "udhcp_arp_probe_policy.h"
+        )
+        test_path = (
+            "trunk/user/busybox/busybox-1.24.x/networking/udhcp/tests/"
+            "udhcp_arp_probe_policy.c"
+        )
+        self.assertEqual(workflow.count('      - "' + header_path + '"'), 1)
+        self.assertFalse(is_non_firmware_input(header_path))
+        self.assertEqual(workflow.count('      - "' + test_path + '"'), 1)
+        self.assertTrue(is_non_firmware_input(test_path))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
