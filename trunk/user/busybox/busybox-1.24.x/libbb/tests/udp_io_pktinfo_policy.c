@@ -46,7 +46,8 @@ test_control_record_past_returned_length_is_rejected(void)
 {
 	size_t payload_length = 20U;
 	size_t cmsg_length = CMSG_LEN(payload_length);
-	size_t control_length = CMSG_SPACE(payload_length);
+	/* Returned length ends exactly at the end of the cmsg payload. */
+	size_t control_length = cmsg_length;
 
 	errno = 0;
 	assert(!udp_io_pktinfo_cmsg_payload_fits(
