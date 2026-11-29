@@ -1,3 +1,15 @@
+## 2026-11-30 03:02 CST (UTC+8) — Isolate RT3352 iNIC before radio-off interface startup
+
+- Parent main SHA: `c7dca7f3bb6a3ee8b1ca311ad53b1cf8a1c0e74f`.
+- Source review found the MII startup path enabled RGMII, brought `rai0` up and configured iNIC before issuing `RadioOn=0`; the radio-off branch omitted switch isolation. That contradicted the existing runtime/health-check isolation boundary and left an exposure window with the disabled radio still attached to the LAN switch path.
+- Added `wireless_inic_radio_disable_hardware()`, shared by runtime radio transitions and startup. It always attempts switch isolation then MLME power-off and preserves isolation failure as primary.
+- The radio-off boot path now invokes the helper immediately after RGMII enable and before `wif_control_success(rai0, 1)`; failure runs the existing fail-safe teardown. The later unsafe direct `RadioOn=0` operation is removed.
+- GNU89 policy tests cover successful disable, power-off failure and isolation failure while still attempting power-off. The iNIC source checker pins helper-before-interface-up ordering and rejects reintroduction of the direct unisolated command.
+- Parent exact-SHA DHCPv6 IA #46295958379, udhcpc status #46295958302, AI docs #46295958350 and MiniUPnP #46295958320 all PASS on `c7dca7f3`. XY-C1 #46295599086 for older source `79a7d909` was still compiling Build XY-C1 at last poll; TRX/artifact were not reached. No L3/L4 claim.
+- Next: require exact-SHA wireless-radio policy, iNIC source contract and AI docs PASS; check old XY-C1 terminal result separately.
+
+---
+
 ## 2026-11-30 02:34 CST (UTC+8) — Repair UDHCP select-fd checker function extraction
 
 - Parent main SHA: `79a7d9095674626ff64cde348f94b90085566a7a`.

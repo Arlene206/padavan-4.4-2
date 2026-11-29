@@ -335,6 +335,26 @@ typedef struct wireless_inic_radio_ops {
 	int (*publish)(void *context, int is_on);
 } wireless_inic_radio_ops_t;
 
+/*
+ * Disable an RT3352 iNIC without exposing its switch port. Always attempt
+ * MLME power-off after isolation, but preserve isolation failure as primary.
+ */
+static inline int
+wireless_inic_radio_disable_hardware(const wireless_inic_radio_ops_t *ops,
+                                     void *context)
+{
+    int isolation_status;
+    int power_status;
+
+    if (!ops || !ops->set_power || !ops->set_isolation)
+        return -EINVAL;
+    isolation_status = ops->set_isolation(context, 1);
+    power_status = ops->set_power(context, 0);
+    if (isolation_status != 0)
+        return isolation_status;
+    return power_status;
+}
+
 static inline int
 wireless_inic_radio_transition(int is_on, const wireless_inic_radio_ops_t *ops,
 			       void *context)
@@ -380,11 +400,7 @@ wireless_inic_radio_transition(int is_on, const wireless_inic_radio_ops_t *ops,
 			return isolation_status;
 		}
 	} else {
-		/* Still attempt radio-off when switch isolation itself fails. */
-		isolation_status = ops->set_isolation(context, 1);
-		power_status = ops->set_power(context, 0);
-		if (isolation_status != 0)
-			return isolation_status;
+		power_status = wireless_inic_radio_disable_hardware(ops, context);
 		if (power_status != 0)
 			return power_status;
 	}

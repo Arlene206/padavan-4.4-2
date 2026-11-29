@@ -337,6 +337,25 @@ assert "previous_begin >= previous_end && current_min <= previous_end" in schedu
 assert inic_check.rstrip().endswith("return 0;")
 assert "wireless_radio_restart_status(0, 256)" in read("trunk/user/rc/src/tests/wireless_radio_policy.c")
 
+# RT3352 radio-off startup must secure isolation and request power-off before
+# bringing rai0 up. This is the same helper used by runtime radio transitions.
+inic_start = function_body(wifi, "start_inic_mii(int inic_enabled, int radio_on)")
+inic_start_compact = " ".join(inic_start.split())
+disable_call = (
+    "wireless_inic_radio_disable_hardware("
+    "&wireless_inic_radio_ops, &radio_context)"
+)
+assert "wireless_inic_radio_context_t radio_context;" in inic_start
+assert "radio_context.ifname = ifname_inic;" in inic_start
+assert disable_call in inic_start_compact
+assert 'doSystem("iwpriv %s set %s=%d", ifname_inic, "RadioOn", 0)' not in inic_start_compact
+ifup_call = "wif_control_success(ifname_inic, 1)"
+assert inic_start_compact.index(disable_call) < inic_start_compact.index(ifup_call)
+assert inic_start_compact.index(ifup_call) < inic_start_compact.index("update_inic_mii();")
+assert "test_inic_radio_start_disable_attempts_power_off_after_isolation_failure" in read(
+    "trunk/user/rc/src/tests/wireless_radio_policy.c"
+)
+
 paths = (
     ".github/workflows/inicd-signal-stability.yml",
     "scripts/check_inicd_signals.py",

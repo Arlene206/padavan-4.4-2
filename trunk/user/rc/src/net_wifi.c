@@ -953,6 +953,7 @@ static int
 start_inic_mii(int inic_enabled, int radio_on)
 {
 	const char *ifname_inic = IFNAME_INIC_MAIN;
+	wireless_inic_radio_context_t radio_context;
 	int operation_status, all_started = 1;
 
 	if (inic_enabled) {
@@ -977,7 +978,23 @@ start_inic_mii(int inic_enabled, int radio_on)
 			goto fail_start;
 		}
 
-		/* start iNIC boot */
+		/*
+		 * When the requested radio state is off, secure the switch boundary
+		 * and issue MLME RadioOn=0 before the interface is brought up.
+		 */
+		if (!radio_on) {
+			radio_context.ifname = ifname_inic;
+			operation_status = wireless_inic_radio_disable_hardware(
+				&wireless_inic_radio_ops, &radio_context);
+			if (operation_status != 0) {
+				logmessage(LOGNAME,
+					   "failed to isolate and disable iNIC MLME radio (status=%d)",
+					   operation_status);
+				goto fail_start;
+			}
+		}
+
+		/* start iNIC boot only after the radio-off isolation boundary is secured. */
 		if (!wif_control_success(ifname_inic, 1)) {
 			operation_status = -EIO;
 			logmessage(LOGNAME, "iNIC startup aborted: failed to bring %s up", ifname_inic);
@@ -993,16 +1010,6 @@ start_inic_mii(int inic_enabled, int radio_on)
 			if (operation_status != 0) {
 				logmessage(LOGNAME, "failed to remove iNIC port isolation (status=%d)",
 					   operation_status);
-				goto fail_start;
-			}
-		} else {
-			/* disable mlme radio */
-			operation_status = doSystem("iwpriv %s set %s=%d",
-						    ifname_inic, "RadioOn", 0);
-			if (!wireless_radio_status_success(operation_status)) {
-				logmessage(LOGNAME, "failed to disable iNIC MLME radio (status=%d)",
-					   operation_status);
-				operation_status = -EIO;
 				goto fail_start;
 			}
 		}

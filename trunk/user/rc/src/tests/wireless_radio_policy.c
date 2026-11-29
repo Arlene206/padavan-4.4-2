@@ -620,6 +620,34 @@ static int test_inic_radio_isolation_failure_still_powers_off_without_publishing
 	return wireless_inic_radio_transition(0, &inic_radio_test_ops, &c) != EACCES ||
 	       !inic_radio_events_equal(&c, e, 2) || c.publish_count != 0;
 }
+static int
+test_inic_radio_start_disable_attempts_power_off_after_isolation_failure(void)
+{
+	inic_radio_test_context_t isolate_failure = { 0 };
+	inic_radio_test_context_t power_failure = { 0 };
+	inic_radio_test_context_t success = { 0 };
+	const int events[] = { INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_OFF };
+
+	isolate_failure.isolate_status = EACCES;
+	if (wireless_inic_radio_disable_hardware(
+		    &inic_radio_test_ops, &isolate_failure) != EACCES ||
+	    !inic_radio_events_equal(&isolate_failure, events, 2) ||
+	    isolate_failure.publish_count != 0)
+		return 1;
+
+	power_failure.radio_off_status = EBUSY;
+	if (wireless_inic_radio_disable_hardware(
+		    &inic_radio_test_ops, &power_failure) != EBUSY ||
+	    !inic_radio_events_equal(&power_failure, events, 2) ||
+	    power_failure.publish_count != 0)
+		return 1;
+
+	return wireless_inic_radio_disable_hardware(
+		       &inic_radio_test_ops, &success) != 0 ||
+	       !inic_radio_events_equal(&success, events, 2) ||
+	       success.publish_count != 0;
+}
+
 static int test_inic_radio_power_off_failure_does_not_publish(void)
 {
 	inic_radio_test_context_t c = { 0 };
@@ -838,6 +866,7 @@ main(void)
 	    test_inic_radio_power_on_failure_rolls_back_without_publishing() ||
 	    test_inic_radio_unisolation_failure_rolls_back_and_preserves_cause() ||
 	    test_inic_radio_isolation_failure_still_powers_off_without_publishing() ||
+	    test_inic_radio_start_disable_attempts_power_off_after_isolation_failure() ||
 	    test_inic_radio_power_off_failure_does_not_publish() ||
 	    test_inic_radio_initial_isolation_failure_prevents_power_on() ||
 	    test_inic_radio_txpower_failure_rolls_back_without_unisolation() ||
