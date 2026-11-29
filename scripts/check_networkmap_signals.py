@@ -503,12 +503,11 @@ for body, fd, first_io in (
     (http_timeout, "sock_http", "connect("),
     (nbns_timeout, "sock_nbns", "sendto("),
 ):
-    setup = body.index("networkmap_socket_set_timeouts_with(setsockopt, " + fd)
-    failure = body.index("if (networkmap_socket_set_timeouts_with", setup)
+    failure = body.index("if (networkmap_socket_set_timeouts_with(setsockopt, " + fd)
     close = body.index("close(" + fd + ");", failure)
     reject = body.index("return -1;", close)
-    io = body.index(first_io, setup)
-    assert setup < failure < close < reject < io
+    io = body.index(first_io, failure)
+    assert failure < close < reject < io
 for fd in ("sock_dd", "sock_http", "sock_nbns"):
     assert "setsockopt(" + fd + ", SOL_SOCKET, SO_RCVTIMEO" not in shared
 for expected in (

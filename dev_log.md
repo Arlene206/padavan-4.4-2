@@ -1,3 +1,10 @@
+## 2026-11-29 — Correct Networkmap timeout ordering checker
+
+- After correcting the workflow push/pull_request path duplication, exact Networkmap run `46238024156` passed all sanitizer tests and the pre-existing source contracts. Its newly appended timeout ordering contract then failed because it searched for the enclosing `if (` token starting at the inner helper-call token, which is necessarily several characters later.
+- Changed the checker to locate the complete `if (networkmap_socket_set_timeouts_with(...` expression as its anchor and assert close/return happens before the first network I/O. Production socket-timeout behavior and its GNU89 ASan/UBSan test had already passed this run.
+- Exact-head Networkmap Actions must rerun; no router build status inferred from the older SHA.
+
+---
 ## 2026-11-29 — Correct Networkmap timeout workflow path filters
 
 - Exact Networkmap run `46237892080` compiled and passed all seven sanitizer binaries, including the new socket-timeout test, but the final source checker failed because the timeout header/test paths had been inserted twice in the `push` filter and not at all in `pull_request`.
