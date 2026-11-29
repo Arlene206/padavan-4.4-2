@@ -426,6 +426,18 @@ jobs:
                         "test_radio_notification_status_errors_never_become_noop_success"):
               assert token in notification_test
 
+          radio_target = function_body(
+              source, "wireless_radio_restart_target_status(int is_5g, int *radio_on)")
+          assert "nvram_get_checked(radio_key, &enabled_value)" in radio_target
+          assert "wireless_radio_nvram_flag_status(" in radio_target
+          assert "wireless_radio_schedule_read_value(" in radio_target
+          assert radio_target.count("wireless_radio_schedule_read_value(") == 3
+          assert "wireless_guest_schedule_time_allowed(" in radio_target
+          assert "wireless_guest_schedule_resolve(" in radio_target
+          assert "if (enable_status != 0 || !enabled)" in radio_target
+          mii_end = source.index("#endif\\n\\n"+ "void\\nupdate_vga_clamp_wl")
+          assert source.index("wireless_radio_restart_target_status(int is_5g") > mii_end
+
           notification_adapter = function_body(
               rc_source, "rc_notify_apply_radio_control(int is_5g, int radio_on, int manual)")
           assert "state_status = wireless_radio_power_status(is_5g, &was_on);" in notification_adapter
