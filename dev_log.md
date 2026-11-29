@@ -1,3 +1,15 @@
+## 2026-11-30 02:03 CST (UTC+8) — Fail closed on fatal select errors in DHCPv6 client
+
+- Parent main SHA: `a09a3e7cd901c2d40fc8a69400692b120f1e6f4a`.
+- DHCPv4 slice is now green on exact SHA `a09a3e7c`: BusyBox udhcpc GNU89/Werror ASan/UBSan + source contract #46291572380 PASS; MiniUPnP #46291572372 PASS; AI handoff contract #46291572381 PASS.
+- Independent source review found the same lifecycle defect in BusyBox's experimental DHCPv6 `udhcpc6` applet: a non-EINTR `select()` failure called `bb_perror_msg_and_die()` even when BOUND/RENEWING/REBINDING had already committed an IPv6 lease. The DHCPv6 client already had retryable deconfig handling, but the fatal path bypassed it.
+- The fatal path now returns failure, preserves `-R` DHCPRELEASE behavior, immediately invokes deconfig when an active lease exists, and enters the existing retry loop if cleanup fails. Errors without an active lease exit nonzero without deconfiguring an unrelated interface. Source checker now asserts the state gates and cleanup ordering; the shared policy test already exercises the active/no-active decision.
+- `UDHCPC6` is marked default-off / not production-ready in BusyBox config comments. Treat this as source-hardening; the DHCPv4 and DHCPv6 source-contract workflow is the intended validation. Firmware build triggering for this dormant applet is not assumed.
+- Resulting commit: THIS COMMIT. Exact-head GNU89/Werror ASan/UBSan and source checks pending. No local checkout test is claimed.
+- Next: confirm exact-head policy/source checks pass, then continue the next active DHCP/network reliability defect. XY-C1 and hardware L4 remain separately unverified.
+
+---
+
 ## 2026-11-30 01:50 CST (UTC+8) — Fix source-checker normalization order for DHCPv4 select cleanup
 
 - Parent main SHA: `44992a5f2c6c4e7b65510f7bb68254c65a9408f6`.

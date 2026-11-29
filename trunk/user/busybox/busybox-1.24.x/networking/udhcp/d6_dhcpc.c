@@ -1028,6 +1028,7 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 	unsigned opt;
 	int max_fd;
 	int retval;
+	int select_failed = 0;
 	fd_set rfds;
 
 	/* Default options */
@@ -1190,8 +1191,33 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 					already_waited_sec += (unsigned)monotonic_sec() - timestamp_before_wait;
 					continue;
 				}
-				/* Else: an error occured, panic! */
-				bb_perror_msg_and_die("select");
+				/*
+				 * Do not abandon an active IPv6 lease when the event loop
+				 * becomes unusable. A pending cleanup is retried by ret0;
+				 * -R retains its normal DHCPRELEASE-before-deconfig behavior.
+				 */
+				bb_perror_msg("select");
+				select_failed = 1;
+				if (state == DECONFIG_PENDING)
+					goto ret0;
+				if (udhcpc_select_error_requires_deconfig(
+					    state == BOUND || state == RENEWING ||
+					    state == RENEW_REQUESTED || state == REBINDING)) {
+					if (opt & OPT_R)
+						goto ret0;
+					script_status = d6_run_script(NULL, "deconfig", NULL);
+					if (udhcpc_deconfig_retry_required(script_status)) {
+						bb_error_msg("DHCPv6 deconfig after select failure failed (status=%d); retrying",
+							     script_status);
+						d6_schedule_deconfig_retry(RELEASED);
+					} else {
+						change_listen_mode(LISTEN_NONE);
+						state = RELEASED;
+					}
+					goto ret0;
+				}
+				retval = 1;
+				goto ret;
 			}
 		}
 
@@ -1749,7 +1775,7 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 		change_listen_mode(LISTEN_NONE);
 		state = RELEASED;
 	}
-	retval = 0;
+	retval = select_failed ? 1 : 0;
  ret:
 	/*if (client_config.pidfile) - remove_pidfile has its own check */
 		remove_pidfile(client_config.pidfile);

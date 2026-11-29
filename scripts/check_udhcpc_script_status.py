@@ -98,6 +98,35 @@ assert "#define DECONFIG_PENDING 7" in d6_dhcpc
 assert "static smallint deconfig_resume_state;" in d6_dhcpc
 assert "d6_schedule_deconfig_retry(INIT_SELECTING)" in d6_dhcpc
 assert "case DECONFIG_PENDING:" in d6_dhcpc
+
+# A fatal DHCPv6 select error must not leave a configured address without
+# its renewal client. Retain -R release semantics and retry failed deconfig.
+d6_main = function_body(d6_dhcpc, "int udhcpc6_main(int argc UNUSED_PARAM")
+d6_select_error = function_body(d6_main, "if (retval < 0)")
+assert d6_select_error.index("if (errno == EINTR)") < d6_select_error.index('bb_perror_msg("select");')
+assert "select_failed = 1;" in d6_select_error
+assert "if (state == DECONFIG_PENDING)" in d6_select_error
+assert d6_select_error.index("if (state == DECONFIG_PENDING)") < d6_select_error.index(
+    "if (udhcpc_select_error_requires_deconfig(")
+for active_state in ("state == BOUND", "state == RENEWING",
+                     "state == RENEW_REQUESTED", "state == REBINDING"):
+    assert active_state in d6_select_error
+assert "if (opt & OPT_R)" in d6_select_error
+assert d6_select_error.index("if (opt & OPT_R)") < d6_select_error.index(
+    'script_status = d6_run_script(NULL, "deconfig", NULL);')
+assert 'script_status = d6_run_script(NULL, "deconfig", NULL);' in d6_select_error
+assert "d6_schedule_deconfig_retry(RELEASED);" in d6_select_error
+assert "change_listen_mode(LISTEN_NONE);" in d6_select_error
+assert "state = RELEASED;" in d6_select_error
+assert "goto ret0;" in d6_select_error and "goto ret;" in d6_select_error
+d6_exit_start = d6_main.index("\n ret0:")
+d6_exit_end = d6_main.index("\n ret:", d6_exit_start + 1)
+d6_exit_cleanup = d6_main[d6_exit_start:d6_exit_end]
+assert "while (state == DECONFIG_PENDING)" in d6_exit_cleanup
+assert "retval = select_failed ? 1 : 0;" in d6_exit_cleanup
+assert "udhcpc_select_error_requires_deconfig(" in policy
+assert "test_fatal_select_error_deconfigures_only_an_active_lease" in test
+
 d6_script_call_lines = [
     line.strip() for line in d6_dhcpc.splitlines()
     if "d6_run_script(" in line
