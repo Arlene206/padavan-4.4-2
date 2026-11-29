@@ -1632,8 +1632,23 @@ for marker in ("test_failed_notifications_schedule_bounded_retries",
                "test_invalid_outputs_fail_closed_without_partial_mutation"):
     assert marker in MODEM_RECONNECT_POLICY_TEST
 
-# QMI stop must reconnect to the exact persisted WDS CID used by start-network.
-qmi_stop = tight(body(USB_SOURCE, "qmi_control_network(const char *control_node, int is_start)"))
+# The public QMI dispatcher owns the global lock and validates the physical modem.
+qmi_control = tight(body(USB_SOURCE, "qmi_control_network(const char *control_node, int is_start)"))
+assert "modem_qmi_session_lock_acquire(MODEM_QMI_SESSION_LOCK_PATH)" in qmi_control
+assert "modem_node_file_read_identity(" in qmi_control
+assert "modem_qmi_owner_session_preflight(" in qmi_control
+assert "modem_qmi_owner_file_write(MODEM_NODE_DIR,usb_port_id,devnum)" in qmi_control
+qmi_lock_at = qmi_control.index("modem_qmi_session_lock_acquire(")
+qmi_identity_at = qmi_control.index("modem_node_file_read_identity(")
+qmi_owner_at = qmi_control.index("modem_qmi_owner_session_preflight(")
+qmi_owner_write_at = qmi_control.index("modem_qmi_owner_file_write(")
+qmi_start_at = qmi_control.index("qmi_control_network_start(device_path)")
+assert qmi_lock_at < qmi_identity_at < qmi_owner_at < qmi_owner_write_at < qmi_start_at
+qmi_rollback = tight(body(USB_SOURCE, "qmi_control_network_rollback_start(const char *device_path)"))
+assert "qmi_control_network_stop_locked(device_path)" in qmi_rollback
+
+# Stop reconnects to the exact persisted WDS CID via its lock-held helper.
+qmi_stop = tight(body(USB_SOURCE, "qmi_control_network_stop_locked(const char *device_path)"))
 assert "get_qmi_handle(QMI_CLIENT_ID)" in qmi_stop
 assert "get_qmi_handle(QMI_HANDLE_PDH)" in qmi_stop
 assert "modem_qmi_stop_preflight(qmi_client_id,client_id_read_status,pdh_handle,pdh_read_status,&stop_required)" in qmi_stop
@@ -1643,6 +1658,8 @@ assert qmi_stop.index("\"--set-client-id\",client_id_arg") < qmi_stop.index("\"-
 assert qmi_stop.index("modem_qmi_stop_preflight(") < qmi_stop.index("\"--stop-network\"")
 stop_guard = qmi_stop.index("if(!stop_required){")
 assert stop_guard < qmi_stop.index("return0;", stop_guard) < qmi_stop.index("snprintf(client_id_arg,", stop_guard)
+assert "modem_qmi_owner_markers_absent(" in qmi_stop
+assert "modem_qmi_owner_file_remove(MODEM_NODE_DIR)" in qmi_stop
 assert "test_qmi_stop_preflight_uses_only_the_persisted_wds_client_id" in WAN_TEST
 assert "modem_qmi_stop_preflight" in POLICY_SOURCE
 print("QMI stop reuses the persisted WDS CID and fails closed without session ownership: PASS")

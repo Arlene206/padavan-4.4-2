@@ -1,3 +1,12 @@
+## 2026-11-29 08:20:09 CST (UTC+8) — Align WAN/QMI source checker with lock-held stop helper
+
+- Parent SHA: `4c08212e4d175157793415619ed5fd533c85da38`. USB workflow #46205754332 failed at `scripts/check_modem_wan_start_status.py:1637` after all 13 GNU89 tests and the new WDM owner/lock source contract passed; AI handoff #46205754326 passed. The checker still expected the persisted-CID stop implementation inside the public dispatcher, while it now lives in `qmi_control_network_stop_locked()`.
+- Updated source checks to validate public lock/identity/owner/start ordering and non-recursive rollback against the dispatcher, and validate persisted WDS CID, PDH, stop-network and final owner cleanup in the lock-held stop function.
+- Ancestor `06436d8...` HTTPD #46205642725 and NVRAM #46205642870 passed; Process #46205642794 and XY-C1 #46205642768 failed at the same stale assertion. No target build was reached. This fix's exact-head checks are pending.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:18:15 CST (UTC+8) — Fix stale WDM source-contract count
 
 - Parent main SHA: `06436d802b1cb783d30d7e38c2736d07147a1ceb`. USB workflow #46205642776 failed after all C unit/regression steps passed; embedded Python line 262 mapped to an inherited assertion requiring at least three direct calls to `modem_node_file_remove(MODEM_NODE_DIR, device_name)`. New WDM code intentionally centralizes all remove/failure paths at one shared label, leaving one call site.

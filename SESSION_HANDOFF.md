@@ -1,3 +1,22 @@
+## 2026-11-29 — Update QMI source checker for the lock-held stop helper
+
+- Parent main SHA: `4c08212e4d175157793415619ed5fd533c85da38`. Exact USB run #46205754332 FAILED after all 13 GNU89 and preceding WDM/NDIS source-contract steps passed; the new WDM owner/lock source contract also passed. The remaining failure was the inherited `scripts/check_modem_wan_start_status.py:1637` assertion searching for `get_qmi_handle(QMI_CLIENT_ID)` inside the public `qmi_control_network()` dispatcher. The QMI stop body was deliberately extracted into `qmi_control_network_stop_locked()`; this is a checker path mismatch, not a failed production regression.
+- Updated the checker to validate the public dispatcher's lock → physical identity → owner preflight → owner persistence → start order, verify rollback calls the already-locked stop helper, and run the persisted-WDS-CID stop/cleanup assertions against `qmi_control_network_stop_locked()`.
+- Exact SHA `4c08212...`: USB #46205754332 FAIL at the stale stop-body location; AI handoff #46205754326 PASS. The ancestor `06436d8...` had HTTPD #46205642725 PASS and NVRAM #46205642870 PASS, while Process inventory #46205642794 and XY-C1 #46205642768 failed at this same checker assertion. Those workflows must re-run on the new checker SHA; no firmware compile was reached on the failing XY-C1 attempt.
+- This checker-only source update has not yet been tested. Hardware QMI and physical two-modem L4 remain unverified.
+
+## First action for the next GPT
+
+1. Inspect exact-head USB, Process inventory and XY-C1 Actions for the checker-fix SHA; also verify HTTPD/NVRAM/AI runs when triggered. Read the first causal log if any source contract remains red.
+2. Once the shared checker passes, let XY-C1 reach the actual firmware/TRX/artifact stages; do not call the prior checker-only XY failure a target build failure.
+3. Add an executable two-device QMI owner/lock integration regression covering interleaved start/stop/add/remove, rollback retention, owner mismatch and serialization. Keep all production ownership checks fail-closed.
+
+## Session boundary
+
+Before context exhaustion, finish one safe source slice, commit atomically, inspect exact-SHA Actions and leave the exact next task here. Continue on `main`; keep the backup read-only and never force-push.
+
+---
+
 ## 2026-11-29 — Correct first integration source-contract failure
 
 - Live source commit: `06436d802b1cb783d30d7e38c2736d07147a1ceb`. The USB modem workflow compiled and passed its GNU89 modem identity/metadata regression and earlier policy tests, then failed the WDM source contract because an inherited assertion still expected three separate per-node metadata unlink call sites. The integrated handler deliberately funnels all failure/remove paths through one shared `remove_metadata` label, so the correct invariant is at least one centralized unlink call.
