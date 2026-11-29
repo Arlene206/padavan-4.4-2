@@ -38,10 +38,16 @@ assert "--budget->pending" in policy
 assert "udhcp_relay_xid_reserve(&xid_budget)" in xid_add
 assert "udhcp_relay_xid_release(&xid_budget)" in xid_expire
 assert "udhcp_relay_xid_release(&xid_budget)" in xid_del_item
-assert "gateway_nip" in xid_add and "chaddr" in xid_add
-assert "memcmp(item->chaddr, p->chaddr" in xid_add
-assert "gateway_nip == p->gateway_nip" in xid_find
-assert "memcmp(item->chaddr, p->chaddr" in xid_find
+assert "udhcp_relay_xid_reply_key_matches(" in xid_add
+assert "udhcp_relay_xid_reply_key_ambiguous(" in xid_add
+assert "item->client == client && reply_key_matches" in xid_add
+ambiguous_guard = xid_add.index("udhcp_relay_xid_reply_key_ambiguous(")
+same_client_match = xid_add.index("item->client == client && reply_key_matches")
+refresh = xid_add.index("matching_item->ip = *ip")
+assert ambiguous_guard < same_client_match < refresh
+assert "udhcp_relay_xid_reply_key_matches(" in xid_find
+assert "UDHCP_RELAY_XID_CHADDR_SIZE 16U" in policy
+assert "static inline int\\nudhcp_relay_xid_reply_key_ambiguous" not in policy.replace("\\n", "\n") or "reply_key_matches && existing_client != incoming_client" in policy
 one_way_gate = pass_to_server.index(
     "if (!udhcp_relay_xid_response_expected(type, DHCPDECLINE, DHCPRELEASE))"
 )
@@ -56,6 +62,8 @@ assert "test_one_way_messages_do_not_require_xid_entries" in test
 
 assert "xid_add(p->xid, p, client_addr, client, &created)" in pass_to_server
 assert "if (NULL == item)" in pass_to_server
+assert "if (created < 0)" in pass_to_server
+assert "reply key is ambiguous across client interfaces" in pass_to_server
 assert "!udhcp_relay_send_result_ok(sendto_ip4(fds[0], p, packet_len, server_addr)) && created" in pass_to_server
 assert "xid_del_item(item)" in pass_to_server
 assert "xid_find(p)" in pass_to_client
@@ -73,6 +81,9 @@ for token in (
     "test_reservation_limit",
     "test_release_allows_next_transaction",
     "test_send_result_status",
+    "test_reply_key_ambiguity",
+    "udhcp_relay_xid_reply_key_ambiguous(1, 2, matches)",
+    "UDHCP_RELAY_XID_CHADDR_SIZE - 1U",
     "UDHCP_RELAY_MAX_PENDING_XIDS",
     "budget.pending == 0U",
 ):

@@ -52,18 +52,35 @@ static struct xid_item *xid_add(uint32_t xid, const struct dhcp_packet *p,
 				struct sockaddr_in *ip, int client, int *created)
 {
 	struct xid_item *item;
+	struct xid_item *matching_item = NULL;
+	int reply_key_matches;
 
-	/* DHCP clients retransmit with the same transaction ID and chaddr. */
+	*created = 0;
+
+	/*
+	 * xid_find() sees only fields echoed by the DHCP server. A second
+	 * client-side socket with the same reply key would make the response
+	 * destination ambiguous, so do not publish a duplicate mapping.
+	 */
 	for (item = dhcprelay_xid_list.next; item != NULL; item = item->next) {
-		if (item->xid == xid && item->client == client &&
-		    item->gateway_nip == p->gateway_nip &&
-		    item->htype == p->htype && item->hlen == p->hlen &&
-		    memcmp(item->chaddr, p->chaddr, sizeof(item->chaddr)) == 0) {
-			item->ip = *ip;
-			item->timestamp = monotonic_sec();
-			*created = 0;
-			return item;
+		reply_key_matches = udhcp_relay_xid_reply_key_matches(
+			item->xid, item->gateway_nip, item->htype, item->hlen,
+			item->chaddr, xid, p->gateway_nip, p->htype, p->hlen,
+			p->chaddr);
+		if (udhcp_relay_xid_reply_key_ambiguous(
+				item->client, client, reply_key_matches)) {
+			*created = -1;
+			return NULL;
 		}
+		if (item->client == client && reply_key_matches)
+			matching_item = item;
+	}
+
+	/* DHCP retransmits on the same interface refresh the original entry. */
+	if (matching_item != NULL) {
+		matching_item->ip = *ip;
+		matching_item->timestamp = monotonic_sec();
+		return matching_item;
 	}
 
 	/* Bound memory use when a client floods unique DHCP transactions. */
@@ -110,17 +127,16 @@ static struct xid_item *xid_find(const struct dhcp_packet *p)
 	struct xid_item *item = dhcprelay_xid_list.next;
 
 	while (item != NULL) {
-		if (item->xid == p->xid &&
-		    item->gateway_nip == p->gateway_nip &&
-		    item->htype == p->htype && item->hlen == p->hlen &&
-		    memcmp(item->chaddr, p->chaddr, sizeof(item->chaddr)) == 0)
+		if (udhcp_relay_xid_reply_key_matches(
+				item->xid, item->gateway_nip, item->htype, item->hlen,
+				item->chaddr, p->xid, p->gateway_nip, p->htype,
+				p->hlen, p->chaddr))
 			return item;
 		item = item->next;
 	}
 	return NULL;
 }
 
-/* Remove exactly one transaction; other clients may legitimately share xid. */
 static void xid_del_item(struct xid_item *target)
 {
 	struct xid_item *item = dhcprelay_xid_list.next;
@@ -265,7 +281,10 @@ static void pass_to_server(struct dhcp_packet *p, int packet_len, int client, in
 
 	item = xid_add(p->xid, p, client_addr, client, &created);
 	if (NULL == item) {
-		log1("DHCP relay transaction table full; dropping request");
+		if (created < 0)
+			log1("DHCP relay reply key is ambiguous across client interfaces; dropping request");
+		else
+			log1("DHCP relay transaction table full; dropping request");
 		return;
 	}
 

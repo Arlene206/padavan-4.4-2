@@ -1,3 +1,15 @@
+## 2026-11-30 03:10 CST (UTC+8) — Reject ambiguous DHCP relay reply keys across client interfaces
+
+- Parent main SHA: `81744678a36c3a43fe35fb4a1c9da22ffe61688e`.
+- Source review found that `xid_add()` keyed retransmissions by client-interface index, but `xid_find()` intentionally matched only fields echoed by the DHCP server: XID, giaddr, hardware type/length and chaddr. When two client-side sockets supplied the same wire-visible key (possible when logical client paths share a giaddr), both entries were admitted and a server reply could be delivered to whichever entry appeared first in the linked list.
+- Added a shared full reply-key comparison and an ambiguity policy. `xid_add()` now rejects a matching pending wire key from a different client interface, preserves same-interface retransmission refresh, and reports ambiguity separately from the bounded-table-full case. `xid_find()` uses the same complete key comparator.
+- Extended the GNU89 XID fixture for same/different interface, XID, giaddr, htype, hlen, chaddr and null-key cases; strengthened the source checker. Existing DHCP relay XID workflow and XY-C1 path filters already cover the touched production policy/source and regression fixture.
+- No full repository checkout or local firmware build is available. Exact-SHA DHCP relay XID / source-check, AI docs and XY-C1 Build/TRX/artifact statuses must be verified in Actions after this commit.
+- Prior exact-SHA AI docs and MiniUPnP runs #46294825902 and #46294826009 PASS on parent `81744678`. Production firmware run #46294389881 on `53e85352` was still at Build with TRX/artifact pending at last observation; no L3 or hardware L4 claim.
+- Next: inspect Actions on the resulting main SHA, fix any true failure, then continue an independent stability/security slice.
+
+---
+
 ## 2026-11-30 02:43 CST (UTC+8) — Restore mandatory handoff checkpoint contract
 
 - Parent main SHA: `cbcd9603b9454636d3267fc7886da374da4b98eb`.
