@@ -20,6 +20,7 @@
 #include "raeth_qdma_register_offset_policy.h"
 #include "raeth_qdma_idle_policy.h"
 #include "raeth_qdma_tx_map_rollback_policy.h"
+#include "raeth_qdma_reclaim_policy.h"
 
 /* skb->mark to queue mapping table */
 struct QDMA_txdesc *free_head;
@@ -151,7 +152,7 @@ void init_pseudo_link_list(struct END_DEVICE *ei_local)
 	}
 }
 
-static inline int ring_no_mapping(int txd_idx)
+static inline int ring_no_mapping(unsigned int txd_idx)
 {
 	int i;
 
@@ -160,6 +161,7 @@ static inline int ring_no_mapping(int txd_idx)
 			if (txd_idx < (gmac1_txq_txd_num * (i + 1)))
 				return i;
 		}
+		return -1;
 	}
 
 	txd_idx -= gmac1_txd_num;
@@ -167,8 +169,7 @@ static inline int ring_no_mapping(int txd_idx)
 		if (txd_idx < (gmac2_txq_txd_num * (i + 1)))
 			return (i + gmac1_txq_num);
 	}
-	pr_err("txd index out of range\n");
-	return 0;
+	return -1;
 }
 
 /*define qdma initial alloc*/
@@ -1452,18 +1453,63 @@ int ei_qdma_xmit_housekeeping(struct net_device *netdev, int budget)
 	dma_addr_t tmp_ptr;
 	unsigned int ctx_offset = 0;
 	unsigned int dtx_offset = 0;
+	unsigned int walk_idx, walk_next_idx, walk_count = 0;
 	unsigned int rls_cnt[TOTAL_TXQ_NUM] = { 0 };
 	int ring_no;
 	int i;
 
+	/*
+	 * QTX_DRX_PTR and every descriptor NDP are hardware-provided DMA
+	 * addresses. Validate the complete outstanding chain before touching
+	 * any pool-indexed state: malformed pointers or cycles must not turn TX
+	 * completion into an out-of-bounds access or an unbounded NAPI loop.
+	 */
 	dma_ptr = (dma_addr_t)sys_reg_read(QTX_DRX_PTR);
 	ctx_offset = ei_local->rls_cpu_idx;
-	dtx_offset = (dma_ptr - ei_local->phy_txd_pool) / QTXD_LEN;
-	cpu_ptr = (ei_local->txd_pool + (ctx_offset));
+	if (!ei_local->txd_pool || num_tx_desc == 0U ||
+	    QTXD_LEN == 0U || ctx_offset >= num_tx_desc ||
+	    raeth_qdma_txd_address_to_index(
+		    (unsigned long long)dma_ptr,
+		    (unsigned long long)ei_local->phy_txd_pool,
+		    num_tx_desc, QTXD_LEN, &dtx_offset) != 0) {
+		pr_err("QDMA TX release pointer is outside the descriptor pool; refusing reclaim\n");
+		return -EIO;
+	}
+
+	walk_idx = ctx_offset;
+	while (walk_idx != dtx_offset) {
+		if (raeth_qdma_reclaim_walk_step(
+			    walk_idx, num_tx_desc, &walk_count) != 0) {
+			pr_err("QDMA TX release chain is cyclic or exceeds the descriptor pool; refusing reclaim\n");
+			return -EIO;
+		}
+		ring_no = ring_no_mapping(walk_idx);
+		if (ring_no < 0 || ring_no >= TOTAL_TXQ_NUM) {
+			pr_err("QDMA TX release chain contains an unmapped descriptor; refusing reclaim\n");
+			return -EIO;
+		}
+		cpu_ptr = &ei_local->txd_pool[walk_idx];
+		if (raeth_qdma_txd_address_to_index(
+			    (unsigned long long)cpu_ptr->txd_info2.NDP,
+			    (unsigned long long)ei_local->phy_txd_pool,
+			    num_tx_desc, QTXD_LEN, &walk_next_idx) != 0) {
+			pr_err("QDMA TX release chain contains an invalid NDP pointer; refusing reclaim\n");
+			return -EIO;
+		}
+		walk_idx = walk_next_idx;
+	}
+
+	/* The validation pass guarantees every array access below is in-range. */
+	ctx_offset = ei_local->rls_cpu_idx;
+	cpu_ptr = &ei_local->txd_pool[ctx_offset];
 	while (ctx_offset != dtx_offset) {
 		/* 1. keep cpu next TXD */
 		tmp_ptr = (dma_addr_t)cpu_ptr->txd_info2.NDP;
 		ring_no = ring_no_mapping(ctx_offset);
+		if (ring_no < 0 || ring_no >= TOTAL_TXQ_NUM) {
+			pr_err("QDMA TX completion descriptor has no queue mapping\n");
+			return -EIO;
+		}
 		rls_cnt[ring_no]++;
 		/* 2. release TXD */
 		ei_local->txd_pool_info[ei_local->free_txd_tail[ring_no]] =
@@ -1499,7 +1545,7 @@ int ei_qdma_xmit_housekeeping(struct net_device *netdev, int budget)
 	/* atomic_add(rls_cnt, &ei_local->free_txd_num[0]); */
 	ei_local->rls_cpu_idx = ctx_offset;
 	netif_wake_queue(netdev);
-	if (ei_local->features & FE_GE2_SUPPORT)
+	if ((ei_local->features & FE_GE2_SUPPORT) && ei_local->pseudo_dev)
 		netif_wake_queue(ei_local->pseudo_dev);
 	ei_local->tx_ring_full = 0;
 	sys_reg_write(QTX_CRX_PTR,

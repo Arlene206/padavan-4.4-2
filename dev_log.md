@@ -1,3 +1,12 @@
+## 2026-11-29 — Validate QDMA descriptor reclaim pointers before release
+
+- Parent main SHA: `66ebe51ababa9a3ca9fe93c8b3d542d3468b23d8`. QDMA completion housekeeping trusted the hardware QTX_DRX_PTR and each descriptor NDP as pool indexes. An out-of-range or unaligned pointer could underflow base subtraction and index `txd_pool`, the page-mapping table or `skb_free` out of bounds; a corrupt NDP cycle could trap NAPI in an unbounded loop. Queue mapping silently mapped an unknown descriptor to queue zero.
+- Added strict DMA-address-to-index validation and a descriptor-count traversal bound. Housekeeping preflights the full outstanding chain and every descriptor's queue mapping before mutating any free list, DMA mapping, skb ownership or release cursor. Invalid/cyclic chains fail closed with `-EIO`; unknown queue mappings return -1. Also guard the optional GE2 netdev before waking its TX queue because pseudo-device registration may fail and leave it NULL.
+- Added GNU89 ASan/UBSan regressions for valid first/last addresses, below-pool, unaligned, one-past-end and invalid parameters, plus cyclic-walk exhaustion. A source contract verifies preflight precedes reclaim mutation. XY-C1 path filtering includes the new production policy header.
+- Exact-head QDMA regression, source contract and XY-C1 Build/TRX/artifact checks are pending. No local compile, firmware or hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Align RAETH source assertions with whitespace-free normalization
 
 - Exact-head RAETH run #46231952161 on `11f9a1c491fc5a8f211a4c906a6ee6eaef1464fe`: the GNU89 ASan/UBSan regression passed, but the source checker still failed because two expected C snippets retained spaces after their source bodies had been normalized with `"".join(split())`.
