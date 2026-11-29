@@ -38,7 +38,7 @@ assert "test_dynamic_pool_rejects_server_network_and_broadcast_addresses" in tes
 # Previously issued dynamic leases must also remain within today's pool
 # and outside every current static reservation before being re-offered.
 dynamic_start = offer.index("if (lease &&")
-dynamic_end = offer.index("\n\t\t/* Or: if client has requested an IP */", dynamic_start)
+dynamic_end = offer.index("\n\t\t/* Or: if client has requested a usable, currently unleased IP */", dynamic_start)
 dynamic_lease = offer[dynamic_start:dynamic_end]
 assert "udhcp_server_ip_is_dynamic_candidate(" in dynamic_lease
 assert "udhcp_server_ip_in_dynamic_pool(ntohl(lease->lease_nip)" in dynamic_lease
