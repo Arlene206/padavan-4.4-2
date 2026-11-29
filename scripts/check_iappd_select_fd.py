@@ -241,6 +241,9 @@ def main() -> None:
             "IAPP event log must include the append transaction policy")
     event_policy = (ROOT / "trunk/user/ralinkiappd/src/iapp_event_log_policy.h").read_text(encoding="utf-8")
     event_test = (ROOT / "trunk/user/ralinkiappd/tests/iapp_event_log_policy.c").read_text(encoding="utf-8")
+    require("#include <errno.h>" in event_policy and
+            "#include <sys/types.h>" in event_policy,
+            "event-log policy header must declare its errno and POSIX type dependencies")
     require("iapp_event_log_append_transaction(" in event_policy and
             "truncate_callback" in event_policy and "rollback_succeeded" in event_policy and
             "errno = saved_errno" in event_policy,

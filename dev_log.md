@@ -1,3 +1,11 @@
+## 2026-11-29 — Make the IAPP event-log policy header self-contained
+
+- Exact-head IAPP lifecycle run #46243626813 on `d7898348ae69bab55ef20a5180a7cc4f4fa4fe2b` failed while compiling the existing interface/receive-length regression: the newly extended policy header used `errno`, `EINVAL`, `EOVERFLOW`, `EINTR` and `EIO` without including `<errno.h>`. The optional XY-C1 MIPS event-log target compile job in the same run passed.
+- Add the header's direct `<errno.h>` and `<sys/types.h>` dependencies, and pin both in the source contract so the policy is independently includable. This repairs the reported compile failure; all downstream steps of that failed job were skipped.
+- Exact-head IAPP host regression and target compile are required again; no physical AP validation is claimed.
+
+---
+
 ## 2026-11-29 — Roll back partial Ralink IAPP event-log appends
 
 - The optional IAPP event logger wrote each event with buffered `fwrite()`. A short/disk-full write could leave a partial binary record in the file, while subsequent one-second snapshots appended after the corrupt tail. The append-size preflight bounded total bytes but did not keep a failed batch atomic.

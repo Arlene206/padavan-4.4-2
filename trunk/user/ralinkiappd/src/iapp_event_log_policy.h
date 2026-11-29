@@ -1,7 +1,9 @@
 #ifndef IAPP_EVENT_LOG_POLICY_H
 #define IAPP_EVENT_LOG_POLICY_H
 
+#include <errno.h>
 #include <stddef.h>
+#include <sys/types.h>
 
 /*
  * Validate a driver-returned event table without overflowing a size
