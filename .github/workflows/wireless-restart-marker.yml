@@ -57,19 +57,22 @@ jobs:
                "start_wifi_ap_rt(radio_on)"),
           ):
               function = body(signature)
+              compact = "".join(function.split())
               call = (
-                  "wireless_restart_publish_marker(need_reload_conf, "
-                  f'"{marker}", nvram_set_int_temp)'
+                  "wireless_restart_publish_marker(need_reload_conf,"
+                  f'"{marker}",nvram_set_int_temp)'
               )
-              assert call in " ".join(function.split()), signature
-              stop_positions = [function.index(item) for item in stop_calls]
+              assert call in compact, signature
+              stop_positions = [
+                  compact.index("".join(item.split())) for item in stop_calls
+              ]
               last_stop = max(stop_positions)
-              marker_pos = function.index("wireless_restart_publish_marker(")
-              error_pos = function.index("if (marker_status != 0)", marker_pos)
-              return_pos = function.index("return marker_status;", error_pos)
-              start_pos = function.index(start_call)
+              marker_pos = compact.index("wireless_restart_publish_marker(")
+              error_pos = compact.index("if(marker_status!=0)", marker_pos)
+              return_pos = compact.index("returnmarker_status;", error_pos)
+              start_pos = compact.index("".join(start_call.split()))
               assert last_stop < marker_pos < error_pos < return_pos < start_pos, signature
-              assert "nvram_set_int_temp(" not in function.replace(
+              assert "nvram_set_int_temp(" not in compact.replace(
                   call, "WIRELESS_MARKER_CALL"
               ), signature
 
