@@ -1,3 +1,10 @@
+## 2026-11-29 — Correct Networkmap source-checker assertion style
+
+- The just-created Networkmap checker additions initially used a `require()` helper that this script does not define; its existing contract style is plain Python `assert`. Convert the three new receive-size checks to direct assertions without weakening the contract.
+- The source change remains the `MSG_TRUNC` receive-size guard; this follow-up only prevents a checker NameError. Validate the new exact SHA with the Networkmap host/sanitizer workflow and XY-C1 build.
+
+---
+
 ## 2026-11-29 — Reject truncated Networkmap ARP datagrams
 
 - Networkmap receives untrusted LAN ARP packets into a fixed 64-byte buffer using `recvfrom(..., 0, ...)`. Packet-socket receive without `MSG_TRUNC` reports only the copied prefix; a longer malformed datagram could therefore be parsed as if its truncated ARP header were a complete frame.
