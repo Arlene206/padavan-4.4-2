@@ -373,8 +373,16 @@ def check_rc_optional_daemon_enable_reads():
     assert "optional_daemon_rollback_scan" in rollback_helper
     assert "errno = saved_errno;" in rollback_helper
 
+    # The public infosvr entry point now serializes lifecycle operations;
+    # its lock-held implementation retains the checked NVRAM preflight.
+    infosvr_wrapper = extract_c_function_body(services, "start_infosvr(void)")
+    infosvr_acquire = infosvr_wrapper.index("infosvr_lifecycle_lock_acquire();")
+    infosvr_start = infosvr_wrapper.index("start_infosvr_unlocked();")
+    infosvr_release = infosvr_wrapper.index("infosvr_lifecycle_lock_release(lock_fd)")
+    assert infosvr_acquire < infosvr_start < infosvr_release
+
     for signature, key in (
-        ("start_infosvr(void)", "adsc_enable"),
+        ("start_infosvr_unlocked(void)", "adsc_enable"),
         ("start_crond(void)", "crond_enable"),
         ("start_rstats(void)", "rstats_enable"),
         ("start_lltd(void)", "lltd_enable"),
