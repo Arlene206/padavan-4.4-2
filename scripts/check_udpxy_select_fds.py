@@ -50,4 +50,34 @@ for path in SOURCES:
     assert '"Dropping accepted fd outside FD_SETSIZE: %d\\n"' in source, path
     assert '"Dropping accepted fd outside FD_SETSIZE: %d\\\\n"' not in source, path
 
-print("UDPXY select/pselect descriptor source contract: PASS")
+# Pin fail-closed initialization and partial resource cleanup as well.
+ctx_source = (ROOT / "trunk/user/udpxy/src/ctx.c").read_text(encoding="utf-8")
+ctx_test = (ROOT / "trunk/user/udpxy/src/test/udpxy_server_ctx_init.c").read_text(encoding="utf-8")
+init_start = ctx_source.index("int\\ninit_server_ctx(")
+free_start = ctx_source.index("void\\nfree_server_ctx(", init_start)
+init_body = ctx_source[init_start:free_start]
+free_end = ctx_source.index("/* find index", free_start)
+free_body = ctx_source[free_start:free_end]
+assert "ctx->lsockfd = -1;" in init_body
+assert "ctx->cpipe[0] = -1;" in init_body and "ctx->cpipe[1] = -1;" in init_body
+assert "max > ((size_t)-1) / sizeof(struct client_ctx)" in init_body
+assert "goto fail;" in init_body and "free_server_ctx(ctx);" in init_body
+assert "ctx->cpipe[i] = -1;" in free_body and "ctx->lsockfd = -1;" in free_body
+for path in SOURCES:
+    source = path.read_text(encoding="utf-8")
+    init_call = source.index("rc = init_server_ctx(")
+    init_guard = source.index("if (0 != rc)", init_call)
+    listener_call = source.index("setup_listener(", init_guard)
+    assert init_call < init_guard < listener_call, path
+    assert "free(asock);" in source[init_guard:listener_call], path
+    listener_cleanup = source.index("free_server_ctx(&g_srv);", listener_call)
+    assert listener_cleanup < source.index("return rc;", listener_cleanup), path
+for token in (
+    "test_successful_init_and_idempotent_free",
+    "test_allocation_overflow_fails_closed",
+    "test_pipe_failure_releases_client_table_in_child",
+    "UDPXY server context initialization cleanup regression: PASS",
+):
+    assert token in ctx_test
+
+print("UDPXY select/pselect and server-context lifecycle source contract: PASS")

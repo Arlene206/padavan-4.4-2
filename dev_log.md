@@ -1,3 +1,11 @@
+## 2026-11-29 — Fail closed on UDPXY server-context initialization errors
+
+- `init_server_ctx()` returned errors on client-table allocation, `pipe()` and nonblocking `fcntl()` failures, but both select-loop callers ignored the return and continued toward `FD_SET`/accept using incomplete state. Partial failures leaked the client table or pipe descriptors. The old zero-initialized pipe descriptors also meant cleanup could close standard input when initialization failed before `pipe()`.
+- Initialize owned descriptors to `-1`, detect client-table allocation-size overflow, route allocation/pipe/fcntl failures through one cleanup path, preserve the triggering errno, and make `free_server_ctx()` idempotent by relinquishing descriptors before close and restoring sentinels. Both select and pselect callers now check initialization status and clean up when listener setup fails; the select variant also frees its accept-array allocation when multicast-address parsing fails.
+- Add a GNU89 ASan/UBSan regression linked to production `ctx.c`: successful init/free twice, deterministic size overflow, and deterministic `pipe()` failure under a child-process `RLIMIT_NOFILE=3`. Source assertions pin both caller gates and cleanup. Exact-head UDPXY and XY-C1 checks required; no hardware IPTV validation is claimed.
+
+---
+
 ## 2026-11-29 — Correct UDPXY out-of-range diagnostic newline
 
 - Beijing time: 2026-11-29 17:05 (UTC+8). Parent main SHA: `a246f1314765d9672092534e9789836070dce4ba`; resulting SHA is THIS COMMIT and must be resolved from Git history.

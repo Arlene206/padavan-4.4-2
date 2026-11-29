@@ -53,45 +53,67 @@ init_server_ctx( struct server_ctx* ctx,
                  const char* mifc_addr )
 {
     int flags = -1;
+    int saved_errno = 0;
+    const char *failure_step = "initialization";
 
     assert( lport && mifc_addr && ctx && max );
 
-    ctx->lsockfd = 0;
+    /*
+     * Establish ownership sentinels before the first fallible operation.
+     * All partial setup failures can then use the same cleanup path.
+     */
+    ctx->lsockfd = -1;
+    ctx->cpipe[0] = -1;
+    ctx->cpipe[1] = -1;
+    ctx->cl = NULL;
+    ctx->clfree = 0;
+    ctx->clmax = 0;
+    (void) memset( &ctx->rq, 0, sizeof(ctx->rq) );
+
     (void) strncpy( ctx->listen_addr, (laddr ? laddr : IPv4_ALL),
                     IPADDR_STR_SIZE );
     ctx->listen_addr[ IPADDR_STR_SIZE - 1 ] = '\0';
-
     ctx->listen_port = lport;
-
     (void) strncpy( ctx->mcast_ifc_addr, mifc_addr, IPADDR_STR_SIZE );
     ctx->mcast_ifc_addr[ IPADDR_STR_SIZE - 1 ] = '\0';
 
-    ctx->cl = calloc(max, sizeof(struct client_ctx));
-    if( NULL == ctx->cl ) {
-        mperror( g_flog, errno, "%s: client_t - calloc", __func__ );
-        return ERR_INTERNAL;
+    if (max > ((size_t)-1) / sizeof(struct client_ctx)) {
+        errno = EOVERFLOW;
+        saved_errno = errno;
+        failure_step = "client_t allocation size";
+        goto fail;
     }
 
-    (void) memset( ctx->cl, 0, max * sizeof(struct client_ctx) );
+    ctx->cl = calloc(max, sizeof(struct client_ctx));
+    if (NULL == ctx->cl) {
+        saved_errno = (errno != 0) ? errno : ENOMEM;
+        failure_step = "client_t calloc";
+        goto fail;
+    }
     ctx->clfree = ctx->clmax = max;
 
-    (void) memset( &ctx->rq, 0, sizeof(ctx->rq) );
-
-    if( 0 != pipe(ctx->cpipe) ) {
-        mperror( g_flog, errno, "%s: pipe", __func__ );
-        return ERR_INTERNAL;
+    if (0 != pipe(ctx->cpipe)) {
+        saved_errno = (errno != 0) ? errno : EIO;
+        failure_step = "pipe";
+        goto fail;
     }
 
-    /* make reading end of pipe non-blocking (we don't want to
-     * block on pipe read on the server side)
-     */
-    if( -1 == (flags = fcntl( ctx->cpipe[0], F_GETFL )) ||
-        -1 == fcntl( ctx->cpipe[0], F_SETFL, flags | O_NONBLOCK ) ) {
-        mperror( g_flog, errno, "%s: fcntl", __func__ );
-        return ERR_INTERNAL;
+    /* The server's statistics pipe read end must not block. */
+    if (-1 == (flags = fcntl(ctx->cpipe[0], F_GETFL)) ||
+        -1 == fcntl(ctx->cpipe[0], F_SETFL, flags | O_NONBLOCK)) {
+        saved_errno = (errno != 0) ? errno : EIO;
+        failure_step = "fcntl(O_NONBLOCK)";
+        goto fail;
     }
 
     return 0;
+
+fail:
+    errno = saved_errno;
+    mperror(g_flog, saved_errno, "%s: %s", __func__, failure_step);
+    free_server_ctx(ctx);
+    errno = saved_errno;
+    return ERR_INTERNAL;
 }
 
 
@@ -101,18 +123,25 @@ free_server_ctx( struct server_ctx* ctx )
     int i = -1;
 
     assert(ctx);
-    free( ctx->cl );
+    free(ctx->cl);
+    ctx->cl = NULL;
 
-    for( i = 0; i < 2; ++i ) {
-        if( ctx->cpipe[i] < 0 ) continue;
+    for (i = 0; i < 2; ++i) {
+        int pipefd = ctx->cpipe[i];
 
-        if( 0 != close( ctx->cpipe[i] ) ) {
-            mperror( g_flog, errno,
-                    "%s: close(pipe)", __func__ );
+        /* Relinquish ownership before close; do not retry close after EINTR. */
+        ctx->cpipe[i] = -1;
+        if (pipefd < 0) continue;
+
+        if (0 != close(pipefd)) {
+            mperror(g_flog, errno, "%s: close(pipe)", __func__);
         }
     }
 
-    (void) memset( ctx, 0, sizeof(struct server_ctx) );
+    (void) memset(ctx, 0, sizeof(struct server_ctx));
+    ctx->lsockfd = -1;
+    ctx->cpipe[0] = -1;
+    ctx->cpipe[1] = -1;
     return;
 }
 

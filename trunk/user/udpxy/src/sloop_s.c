@@ -81,11 +81,16 @@ srv_loop( const char* ipaddr, int port,
 
     if( 1 != inet_aton(mcast_addr, &mcast_inaddr) ) {
         mperror(g_flog, errno, "%s: inet_aton", __func__);
+        free(asock);
         return ERR_INTERNAL;
     }
 
-    init_server_ctx( &g_srv, g_uopt.max_clients,
+    rc = init_server_ctx( &g_srv, g_uopt.max_clients,
             (ipaddr[0] ? ipaddr : "0.0.0.0") , (uint16_t)port, mcast_addr );
+    if (0 != rc) {
+        free(asock);
+        return rc;
+    }
 
     g_srv.rcv_tmout = (u_short)g_uopt.rcv_tmout;
     g_srv.snd_tmout = RLY_SOCK_TIMEOUT;
@@ -94,6 +99,8 @@ srv_loop( const char* ipaddr, int port,
     /* NB: server socket is non-blocking! */
     if( 0 != (rc = setup_listener( ipaddr, port, &g_srv.lsockfd,
             g_uopt.lq_backlog )) ) {
+        free_server_ctx(&g_srv);
+        free (asock);
         return rc;
     }
 
