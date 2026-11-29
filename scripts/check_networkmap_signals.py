@@ -164,11 +164,34 @@ for fd_case in ("networkmap_arp_socket_fd_is_valid(-1)",
                 "networkmap_arp_socket_fd_needs_duplication(2)",
                 "networkmap_arp_socket_fd_needs_duplication(3)"):
     assert fd_case in arp_test
+iface_get_id = function_body(source, "iface_get_id(int fd, const char *device)")
+assert "networkmap_arp_interface_name_is_valid(device" in iface_get_id
+assert "memcpy(ifr.ifr_name, device, device_length + 1U)" in iface_get_id
+assert "strncpy(ifr.ifr_name" not in iface_get_id
+assert iface_get_id.index("saved_errno = errno ? errno : EIO") < iface_get_id.index('perror("iface_get_id ERR:')
+assert "errno = saved_errno;" in iface_get_id
+assert "networkmap_arp_interface_index_is_valid(ifr.ifr_ifindex)" in iface_get_id
+
 create_socket = function_body(source, "create_socket(const char *device)")
 assert "F_DUPFD, 3" in create_socket
-assert create_socket.index("iface_bind(sock_fd, device_id)") < create_socket.index("F_DUPFD, 3")
+assert "networkmap_arp_interface_index_is_valid(device_id)" in create_socket
+index_check = create_socket.index("networkmap_arp_interface_index_is_valid(device_id)")
+bind_call = create_socket.index("iface_bind(sock_fd, device_id)")
+assert create_socket.index("device_id = iface_get_id(sock_fd, device)") < index_check < bind_call
+assert create_socket.index("close(sock_fd);", index_check) < bind_call
+assert create_socket.index("errno = saved_errno;", index_check) < bind_call
 assert "networkmap_arp_socket_fd_needs_duplication(sock_fd)" in create_socket
 assert "errno = saved_errno;" in create_socket
+assert create_socket.index("iface_bind(sock_fd, device_id)") < create_socket.index("F_DUPFD, 3")
+for token in (
+    'networkmap_arp_interface_name_is_valid("br0", 16U)',
+    'networkmap_arp_interface_name_is_valid("123456789012345", 16U)',
+    'networkmap_arp_interface_name_is_valid("1234567890123456", 16U)',
+    'networkmap_arp_interface_name_is_valid(NULL, 16U)',
+    "networkmap_arp_interface_index_is_valid(0)",
+    "networkmap_arp_interface_index_is_valid(-1)",
+):
+    assert token in arp_test
 cleanup_resources = function_body(source, "clear_resources(void)")
 assert "networkmap_arp_socket_fd_is_valid(arp_sockfd)" in cleanup_resources
 assert "arp_sockfd > 0" not in cleanup_resources

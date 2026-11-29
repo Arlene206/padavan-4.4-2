@@ -53,11 +53,27 @@ static int
 iface_get_id(int fd, const char *device)
 {
 	struct ifreq ifr;
+	size_t device_length;
+	int saved_errno;
+
+	if (!networkmap_arp_interface_name_is_valid(device,
+					     sizeof(ifr.ifr_name))) {
+		errno = EINVAL;
+		return -1;
+	}
+	device_length = strlen(device);
 	memset(&ifr, 0, sizeof(ifr));
-	strncpy(ifr.ifr_name, device, sizeof(ifr.ifr_name));
+	memcpy(ifr.ifr_name, device, device_length + 1U);
 
 	if (ioctl(fd, SIOCGIFINDEX, &ifr) == -1) {
+		saved_errno = errno ? errno : EIO;
+		errno = saved_errno;
 		perror("iface_get_id ERR:\n");
+		errno = saved_errno;
+		return -1;
+	}
+	if (!networkmap_arp_interface_index_is_valid(ifr.ifr_ifindex)) {
+		errno = ENODEV;
 		return -1;
 	}
 
@@ -126,6 +142,13 @@ create_socket(const char *device)
 	}
 
 	device_id = iface_get_id(sock_fd, device);
+	if (!networkmap_arp_interface_index_is_valid(device_id)) {
+		int saved_errno = errno ? errno : ENODEV;
+
+		close(sock_fd);
+		errno = saved_errno;
+		return -1;
+	}
 	if (iface_bind(sock_fd, device_id) < 0) {
 		int saved_errno = errno ? errno : EIO;
 

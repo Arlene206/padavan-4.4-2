@@ -32,6 +32,29 @@ networkmap_arp_frame_is_supported(unsigned short hardware_type,
 		host_operation == ARPOP_REPLY);
 }
 
+/*
+ * ifreq.ifr_name is fixed-width. Require a nonempty name terminated inside
+ * the field before copying it to the interface-index ioctl request.
+ */
+static inline int
+networkmap_arp_interface_name_is_valid(const char *device, size_t capacity)
+{
+	size_t length = 0;
+
+	if (!device || capacity == 0U)
+		return 0;
+	while (length < capacity && device[length] != '\0')
+		++length;
+	return length > 0U && length < capacity;
+}
+
+/* Linux interface indices are positive; zero and negative values are invalid. */
+static inline int
+networkmap_arp_interface_index_is_valid(int ifindex)
+{
+	return ifindex > 0;
+}
+
 /* ARP sender addresses must be nonzero, individual (not multicast) MACs. */
 static inline int
 networkmap_arp_sender_mac_is_valid(const unsigned char *sender_mac)

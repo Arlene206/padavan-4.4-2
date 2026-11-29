@@ -5,6 +5,26 @@
 #include "networkmap_arp_policy.h"
 
 static void
+test_interface_name_must_fit_the_ifreq_field(void)
+{
+	assert(networkmap_arp_interface_name_is_valid("br0", 16U));
+	assert(networkmap_arp_interface_name_is_valid("123456789012345", 16U));
+	assert(!networkmap_arp_interface_name_is_valid("1234567890123456", 16U));
+	assert(!networkmap_arp_interface_name_is_valid("", 16U));
+	assert(!networkmap_arp_interface_name_is_valid(NULL, 16U));
+	assert(!networkmap_arp_interface_name_is_valid("br0", 0U));
+}
+
+static void
+test_invalid_interface_indices_are_rejected_before_binding(void)
+{
+	assert(networkmap_arp_interface_index_is_valid(1));
+	assert(networkmap_arp_interface_index_is_valid(4096));
+	assert(!networkmap_arp_interface_index_is_valid(0));
+	assert(!networkmap_arp_interface_index_is_valid(-1));
+}
+
+static void
 test_truncated_arp_datagrams_are_rejected(void)
 {
 	assert(networkmap_arp_datagram_fits(28U, 64U));
@@ -77,6 +97,8 @@ test_probe_result_rejects_invalid_output_or_pending_state(void)
 int
 main(void)
 {
+	test_interface_name_must_fit_the_ifreq_field();
+	test_invalid_interface_indices_are_rejected_before_binding();
 	test_truncated_arp_datagrams_are_rejected();
 	test_failed_local_probe_does_not_age_client();
 	test_successful_probe_increments_pending_and_sets_normal_delay();
