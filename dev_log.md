@@ -1,3 +1,10 @@
+## 2026-11-29 — Declare ioctl before the early LPD printer adapter
+
+- The XY-C1 cross-build at exact SHA `835fbe92e3bf17405a563423ddda91b4c13b05ff` exposed an LPRng C declaration-order error: `lpd_system_printer_status()` called `ioctl()` before the later `<sys/ioctl.h>` include, producing an implicit declaration followed by a conflicting variadic prototype under the target musl compiler.
+- Move the single ioctl header include into the initial system-header block, before the adapter, and pin that ordering in the LPRng source checker. The exact current SHA `61f8aa95b74615b9acda1745609245070065a762` XY-C1 build was still running when this fix was staged; its result remains tied to that old SHA, and the follow-up build must verify the correction.
+
+---
+
 ## 2026-11-29 — Prevent p910nd print-byte counter signed overflow
 
 - `Buffer_t.totalin` and `totalout` were signed 32-bit `int` counters incremented for every accepted/written byte. A raw print job larger than `INT_MAX` could overflow them, invoking undefined behavior even though they are used only for completion diagnostics.

@@ -2,6 +2,11 @@
 from pathlib import Path
 
 source = Path("trunk/user/LPRng/src/src/common/lpd.c").read_text()
+
+ioctl_helper = source.index("static int" + chr(10) + "lpd_system_printer_status(")
+ioctl_header = source.index("#include <sys/ioctl.h>")
+assert ioctl_header < ioctl_helper, "ioctl must be declared before the early printer-status adapter"
+assert source.count("#include <sys/ioctl.h>") == 1
 printer_policy = Path("trunk/user/LPRng/src/src/include/lpd_printer_io_policy.h").read_text()
 printer_test = Path("trunk/user/LPRng/src/src/tests/lpd_printer_io_policy.c").read_text()
 start = source.rindex("void sig_child(int sig)")

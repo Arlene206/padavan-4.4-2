@@ -23,6 +23,7 @@
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <sys/socket.h>
+#include <sys/ioctl.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <errno.h>
@@ -74,7 +75,6 @@ lpd_system_printer_status(int fd, int *status, void *context)
 #include	<syslog.h>
 #include	<sys/resource.h>
 #include	<sys/stat.h>
-#include 	<sys/ioctl.h>
 #define		BASEPORT	9100
 #ifdef 		DEBUG
 #define		PRINT(...)
