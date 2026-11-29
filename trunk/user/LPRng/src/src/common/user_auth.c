@@ -1596,6 +1596,7 @@ int Pgp_send( int *sock, int transfer_timeout, char *tempfile,
 		}
 	}
 
+	if( error[0] ) goto error;
 	Free_line_list(&pgp_info);
 	goto done;
 

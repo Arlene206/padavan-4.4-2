@@ -1,3 +1,9 @@
+## 2026-11-29 — Preserve Pgp_decode failure reporting after success-path split
+
+- Final review of the new Pgp_send `done:` split found that the former shared label also persisted an `error[0]` produced by `Pgp_decode()` even when decode returned without an explicit `goto error`. Added an explicit `if( error[0] ) goto error` before normal completion so generated error text is still written and reported as JFAIL, while a deliberate not-a-ciphertext fallback that clears the error retains its existing return status.
+- Strengthened the inline source contract to pin that decode-error transition. Exact-head auth and XY-C1 Actions remain the required validation.
+
+---
 ## 2026-11-29 — Preserve successful Pgp_send status and complete auth slices
 
 - Exact LPRng run `46237131153` again passed the GNU89 ASan/UBSan runtime tests, then exposed a second source-contract `NameError`: the checker called `md5_send` and `md5_receive` without extracting/aliasing those function slices. Added explicit extraction for both functions.

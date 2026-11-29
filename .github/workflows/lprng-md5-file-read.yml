@@ -116,6 +116,7 @@ jobs:
           error_label = pgp_send.index("\n error:")
           done_label = pgp_send.index("\n done:")
           assert "goto done;" in pgp_send[:error_label]
+          assert "if( error[0] ) goto error;" in pgp_send
           assert error_label < done_label
           assert "status = JFAIL;" in pgp_send[error_label:done_label]
           assert "if( fd >= 0 )" in pgp_send and "if( tempfd >= 0 )" in pgp_send
