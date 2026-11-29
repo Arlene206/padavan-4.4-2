@@ -36,6 +36,7 @@
 #include "wan_nvram_status_policy.h"
 #include "firewall_nvram_match_policy.h"
 #include "service_wait_policy.h"
+#include "infosvr_lifecycle_lock.h"
 
 static int optional_daemon_start_status(const char *service_name, const char *process_name);
 static int service_enabled_mode_status(const char *service_name, const char *nvram_key, int *enabled);
@@ -424,15 +425,15 @@ start_klogd(void)
 	return optional_daemon_rollback_failed_start("klogd", -1, ETIMEDOUT);
 }
 
-int
-stop_infosvr(void)
+static int
+stop_infosvr_unlocked(void)
 {
 	char* svcs[] = { "infosvr", NULL };
 	return kill_services(svcs, 3, 1);
 }
 
-int
-start_infosvr(void)
+static int
+start_infosvr_unlocked(void)
 {
 	int start_status, attempt, scan_error, start_errno;
 	enum process_presence process_state;
@@ -500,12 +501,12 @@ start_infosvr(void)
 	return optional_daemon_rollback_failed_start("infosvr", -1, ETIMEDOUT);
 }
 
-int
-restart_infosvr(void)
+static int
+restart_infosvr_unlocked(void)
 {
 	struct process_snapshot snapshot;
 	enum process_presence process_state;
-	int stop_status = stop_infosvr();
+	int stop_status = stop_infosvr_unlocked();
 	int scan_error;
 
 	process_state = process_inventory_scan("infosvr", &snapshot);
@@ -526,7 +527,95 @@ restart_infosvr(void)
 	}
 	process_snapshot_release(&snapshot);
 
-	return start_infosvr();
+	return start_infosvr_unlocked();
+}
+
+int
+start_infosvr(void)
+{
+	int lock_fd, status, saved_errno, release_errno;
+
+	lock_fd = infosvr_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		status = errno > 0 ? errno : EIO;
+		errno = status;
+		logmessage(LOGNAME,
+			   "infosvr startup refused: cannot acquire lifecycle lock (status=%d)",
+			   status);
+		return status;
+	}
+	status = start_infosvr_unlocked();
+	saved_errno = status > 0 ? status : errno;
+	if (infosvr_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			errno = release_errno;
+			logmessage(LOGNAME,
+				   "infosvr startup failed: cannot release lifecycle lock (status=%d)",
+				   release_errno);
+			return release_errno;
+		}
+	}
+	errno = saved_errno;
+	return status;
+}
+
+int
+stop_infosvr(void)
+{
+	int lock_fd, status, saved_errno, release_errno;
+
+	lock_fd = infosvr_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		errno = errno > 0 ? errno : EIO;
+		logmessage(LOGNAME,
+			   "infosvr stop refused: cannot acquire lifecycle lock (status=%d)",
+			   errno);
+		return -1;
+	}
+	status = stop_infosvr_unlocked();
+	saved_errno = errno;
+	if (infosvr_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			errno = release_errno;
+			logmessage(LOGNAME,
+				   "infosvr stop failed: cannot release lifecycle lock (status=%d)",
+				   release_errno);
+			return -1;
+		}
+	}
+	errno = saved_errno;
+	return status;
+}
+
+int
+restart_infosvr(void)
+{
+	int lock_fd, status, saved_errno, release_errno;
+
+	lock_fd = infosvr_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		errno = errno > 0 ? errno : EIO;
+		logmessage(LOGNAME,
+			   "infosvr restart refused: cannot acquire lifecycle lock (status=%d)",
+			   errno);
+		return -1;
+	}
+	status = restart_infosvr_unlocked();
+	saved_errno = status > 0 ? status : errno;
+	if (infosvr_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			errno = release_errno;
+			logmessage(LOGNAME,
+				   "infosvr restart failed: cannot release lifecycle lock (status=%d)",
+				   release_errno);
+			return -1;
+		}
+	}
+	errno = saved_errno;
+	return status;
 }
 
 int

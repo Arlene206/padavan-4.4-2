@@ -55,6 +55,8 @@ def function_body(source, signature):
 services = read("trunk/user/rc/src/services.c")
 policy = read("trunk/user/rc/src/infosvr_daemon_policy.h")
 test = read("trunk/user/rc/src/tests/infosvr_daemon_policy.c")
+lock_header = read("trunk/user/rc/src/infosvr_lifecycle_lock.h")
+lock_test = read("trunk/user/rc/src/tests/infosvr_lifecycle_lock.c")
 header = read("trunk/user/rc/src/rc.h")
 dispatcher = read("trunk/user/rc/src/rc.c")
 workflow = read(".github/workflows/infosvr-packet-stability.yml")
@@ -64,7 +66,15 @@ assert "process_state == PROCESS_PRESENCE_ABSENT" in policy
 assert "infosvr_start_postcondition" in policy
 assert "INFOSVR_START_PROBE_ATTEMPTS 4" in policy
 
-start = function_body(services, "start_infosvr(void)")
+start_wrapper = function_body(services, "start_infosvr(void)")
+start_acquire = start_wrapper.index("lock_fd = infosvr_lifecycle_lock_acquire();")
+start_operation = start_wrapper.index("status = start_infosvr_unlocked();")
+start_release = start_wrapper.index("infosvr_lifecycle_lock_release(lock_fd)")
+assert start_acquire < start_operation < start_release
+assert "infosvr startup refused: cannot acquire lifecycle lock" in start_wrapper
+assert "infosvr startup failed: cannot release lifecycle lock" in start_wrapper
+
+start = function_body(services, "start_infosvr_unlocked(void)")
 assert 'optional_daemon_start_status("infosvr", "infosvr")' in start
 enable_read = start.index('"adsc_enable", "1", 0, &enabled')
 config_failure = start.index("if (config_status != 0)", enable_read)
@@ -98,23 +108,45 @@ assert "process_state == PROCESS_PRESENCE_UNKNOWN" in start
 assert "errno = scan_error > 0 ? scan_error : EIO;" in start
 assert "errno = ETIMEDOUT;" in start
 assert start.index('eval("/usr/sbin/infosvr", IFNAME_BR);') < start.index('service_start_probe_wait("infosvr", INFOSVR_START_INITIAL_WAIT_SECONDS)')
-stop = function_body(services, "stop_infosvr(void)")
+stop_wrapper = function_body(services, "stop_infosvr(void)")
+stop_acquire = stop_wrapper.index("lock_fd = infosvr_lifecycle_lock_acquire();")
+stop_operation = stop_wrapper.index("status = stop_infosvr_unlocked();")
+stop_release = stop_wrapper.index("infosvr_lifecycle_lock_release(lock_fd)")
+assert stop_acquire < stop_operation < stop_release
+assert "infosvr stop refused: cannot acquire lifecycle lock" in stop_wrapper
+
+stop = function_body(services, "stop_infosvr_unlocked(void)")
 assert "return kill_services(svcs, 3, 1);" in stop
 
-restart = function_body(services, "restart_infosvr(void)")
-stop_call = restart.index("stop_status = stop_infosvr();")
+restart_wrapper = function_body(services, "restart_infosvr(void)")
+restart_acquire = restart_wrapper.index("lock_fd = infosvr_lifecycle_lock_acquire();")
+restart_operation = restart_wrapper.index("status = restart_infosvr_unlocked();")
+restart_release = restart_wrapper.index("infosvr_lifecycle_lock_release(lock_fd)")
+assert restart_acquire < restart_operation < restart_release
+
+restart = function_body(services, "restart_infosvr_unlocked(void)")
+stop_call = restart.index("stop_status = stop_infosvr_unlocked();")
 presence_check = restart.index('process_state = process_inventory_scan("infosvr", &snapshot);')
 gate = restart.index("infosvr_restart_can_start(stop_status, process_state)")
 stop_error = restart.index("if (stop_status != 0)")
 stop_return = restart.index("return stop_status;", stop_error)
 busy_errno = restart.index("errno = EBUSY;", stop_return)
 failure = restart.index("return -1;", busy_errno)
-launch = restart.index("return start_infosvr();")
+launch = restart.index("return start_infosvr_unlocked();")
 assert stop_call < presence_check < gate < stop_error < stop_return < busy_errno < failure < launch
 assert "refusing infosvr restart: previous daemon absence is unconfirmed" in restart
 assert "process_state == PROCESS_PRESENCE_UNKNOWN" in restart
 assert "scan_error > 0 ? scan_error : EIO" in restart
 assert "process_snapshot_release(&snapshot);" in restart
+
+for token in ("O_NOFOLLOW", "O_CLOEXEC", "F_SETLK",
+              "st_nlink != 1", "st_uid != geteuid()", "st_mode & 077",
+              "service_wait_seconds(1)", "rc_lifecycle_lock_retry_interrupted"):
+    assert token in lock_header
+assert "Keep this inode stable" in lock_header
+for marker in ("test_rejects_symlink", "test_rejects_hard_link",
+               "test_serializes_processes_and_reports_timeout"):
+    assert marker in lock_test
 
 assert "int stop_infosvr(void);" in header
 assert "int restart_infosvr(void);" in header
@@ -139,6 +171,8 @@ for marker in (
 paths = (
     "scripts/check_infosvr_lifecycle.py",
     "trunk/user/rc/src/services.c",
+    "trunk/user/rc/src/infosvr_lifecycle_lock.h",
+    "trunk/user/rc/src/tests/infosvr_lifecycle_lock.c",
     "trunk/user/rc/src/rc.c",
     "trunk/user/rc/src/rc.h",
     "trunk/user/rc/src/infosvr_daemon_policy.h",
