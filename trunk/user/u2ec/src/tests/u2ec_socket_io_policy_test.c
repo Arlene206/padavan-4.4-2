@@ -785,6 +785,77 @@ test_pidfile_rejects_invalid_arguments(void)
 }
 
 static void
+test_fifo_event_writer_delivers_one_scheduler_event(void)
+{
+    char path[128];
+    char event = '\0';
+    int reader;
+
+    assert(snprintf(path, sizeof(path), "/tmp/u2ec-event-writer.%ld",
+                    (long)getpid()) > 0);
+    (void)unlink(path);
+    assert(mkfifo(path, 0600) == 0);
+    reader = open(path, O_RDWR | O_NONBLOCK);
+    assert(reader >= 0);
+    assert(u2ec_write_fifo_event(path, 'c') == 0);
+    assert(read(reader, &event, 1U) == 1);
+    assert(event == 'c');
+    assert(close(reader) == 0);
+    assert(unlink(path) == 0);
+}
+
+static void
+test_fifo_event_writer_rejects_regular_and_symlink_paths(void)
+{
+    char regular_path[128];
+    char fifo_path[128];
+    char link_path[128];
+    struct stat status;
+    int fd;
+
+    assert(snprintf(regular_path, sizeof(regular_path),
+                    "/tmp/u2ec-event-regular.%ld", (long)getpid()) > 0);
+    assert(snprintf(fifo_path, sizeof(fifo_path),
+                    "/tmp/u2ec-event-target.%ld", (long)getpid()) > 0);
+    assert(snprintf(link_path, sizeof(link_path),
+                    "/tmp/u2ec-event-link.%ld", (long)getpid()) > 0);
+    (void)unlink(regular_path);
+    (void)unlink(fifo_path);
+    (void)unlink(link_path);
+
+    fd = open(regular_path, O_CREAT | O_EXCL | O_RDWR, 0600);
+    assert(fd >= 0);
+    assert(write(fd, "keep", 4U) == 4);
+    assert(close(fd) == 0);
+    errno = 0;
+    assert(u2ec_write_fifo_event(regular_path, 'c') == -1);
+    assert(errno == EINVAL);
+    assert(stat(regular_path, &status) == 0);
+    assert(status.st_size == 4);
+
+    assert(mkfifo(fifo_path, 0600) == 0);
+    assert(symlink(fifo_path, link_path) == 0);
+    errno = 0;
+    assert(u2ec_write_fifo_event(link_path, 'c') == -1);
+    assert(errno == ELOOP);
+    assert(lstat(link_path, &status) == 0);
+    assert(S_ISLNK(status.st_mode));
+    assert(stat(fifo_path, &status) == 0);
+    assert(S_ISFIFO(status.st_mode));
+
+    errno = 0;
+    assert(u2ec_write_fifo_event(NULL, 'c') == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(u2ec_write_fifo_event(fifo_path, '\0') == -1);
+    assert(errno == EINVAL);
+
+    assert(unlink(link_path) == 0);
+    assert(unlink(fifo_path) == 0);
+    assert(unlink(regular_path) == 0);
+}
+
+static void
 test_fifo_idle_readiness_and_event_bytes_are_safe(void)
 {
     char path[128];
@@ -885,6 +956,8 @@ main(void)
     test_pidfile_rejects_world_writable_file_before_truncation();
     test_pidfile_publishes_complete_pid_to_private_regular_file();
     test_pidfile_rejects_invalid_arguments();
+    test_fifo_event_writer_delivers_one_scheduler_event();
+    test_fifo_event_writer_rejects_regular_and_symlink_paths();
     test_fifo_open_rejects_non_fifo_and_symlink_paths();
     test_fifo_idle_readiness_and_event_bytes_are_safe();
     test_socket_initialization_failure_closes_descriptor_and_preserves_errno();

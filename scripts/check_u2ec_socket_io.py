@@ -341,20 +341,29 @@ while free_at >= 0:
     assert handle_fifo.rfind(forget_pos, 0, free_at) > handle_fifo.rfind("free(pos);", 0, free_at)
     free_at = handle_fifo.find("free(pos);", free_at + 1)
 assert "last_busy_live->time" in alarm_tick
-assert "u2ec_fifo = open(U2EC_FIFO, O_WRONLY|O_NONBLOCK)" in alarm_tick
-assert "if (u2ec_fifo < 0)" in alarm_tick
+fifo_writer = body(policy, "u2ec_write_fifo_event(const char *path, char event)")
+fifo_writer_compact = "".join(fifo_writer.split())
+assert "O_WRONLY|O_NONBLOCK|O_NOFOLLOW" in fifo_writer_compact
+assert "fstat(fd,&status)" in fifo_writer_compact
+assert "S_ISFIFO(status.st_mode)" in fifo_writer_compact
+assert "write(fd,&event,1U)" in fifo_writer_compact
+assert "close(fd)" in fifo_writer_compact
+assert "test_fifo_event_writer_delivers_one_scheduler_event" in test
+assert "test_fifo_event_writer_rejects_regular_and_symlink_paths" in test
+assert "u2ec_notify_scheduler" in source
+assert source.count("u2ec_notify_scheduler();") == 5
+assert 'write(u2ec_fifo, "c", 1)' not in source
+assert "open(U2EC_FIFO, O_WRONLY|O_NONBLOCK)" not in source
+assert "u2ec_write_fifo_event(U2EC_FIFO, 'c')" in alarm_tick
+assert 'PERROR("notify U2EC FIFO for multi-client timeout")' in alarm_tick
 time_check_at = alarm_tick.index("if (now == (time_t)-1")
-open_fifo_at = alarm_tick.index("u2ec_fifo = open(U2EC_FIFO, O_WRONLY|O_NONBLOCK)")
-write_event_at = alarm_tick.index('write(u2ec_fifo, "c", 1)')
-assert time_check_at < alarm_tick.index("alarm(1)") < open_fifo_at
-assert alarm_tick.count("alarm(1)") == 3
-open_failure = alarm_tick[alarm_tick.index("if (u2ec_fifo < 0)"):write_event_at]
-write_failure_start = alarm_tick.index("if (write(u2ec_fifo")
-write_failure = alarm_tick[write_failure_start:alarm_tick.index("return;", write_failure_start)]
-assert "alarm(1)" in open_failure
-assert "alarm(1)" in write_failure
-successful_delivery = alarm_tick[write_event_at:alarm_tick.index("close(u2ec_fifo);", write_event_at)]
-assert "alarm(1)" not in successful_delivery and "alarm(0)" not in successful_delivery
+writer_at = alarm_tick.index("u2ec_write_fifo_event(U2EC_FIFO, 'c')")
+failure_at = alarm_tick.index("if (u2ec_write_fifo_event(U2EC_FIFO, 'c') < 0)")
+assert time_check_at < alarm_tick.index("alarm(1)") < writer_at
+assert writer_at == failure_at
+assert alarm_tick.count("alarm(1)") == 2
+assert "alarm(1)" in alarm_tick[failure_at:] and "return;" in alarm_tick[failure_at:]
+assert "close(u2ec_fifo)" not in alarm_tick
 assert "pthread_sigmask(SIG_BLOCK, &sigs_to_catch" in daemon_main
 assert "sigaction(SIGALRM, &alarm_action, NULL)" in daemon_main
 assert daemon_main.index("pthread_sigmask(SIG_BLOCK, &sigs_to_catch") < daemon_main.index("pthread_create(")

@@ -43,6 +43,13 @@ void inline ppktbuf(char *buf, int size);
 void inline print_irp(PIRP_SAVE pirp_save, int flag);
 void hotplug_print(const char *format);
 
+static void
+u2ec_notify_scheduler(void)
+{
+    if (u2ec_write_fifo_event(U2EC_FIFO, 'c') < 0)
+        PERROR("notify U2EC scheduler FIFO");
+}
+
 #if defined(U2EC_DEBUG) && defined(U2EC_ONPC)
 FILE	*fp;	// Log file pointer for debug
 #endif
@@ -3078,9 +3085,7 @@ int except(struct u2ec_list_head *curt_pos, PIRP_SAVE pirp_save, int flag_test)
 					u2ec_list_del(curt_pos);
 					u2ec_list_add_tail(curt_pos, &conn_info_list);
 
-					int u2ec_fifo = open(U2EC_FIFO, O_WRONLY|O_NONBLOCK);
-					write(u2ec_fifo, "c", 1);
-					close(u2ec_fifo);
+					u2ec_notify_scheduler();
 				}
 
 				return 1;
@@ -3122,9 +3127,7 @@ int except(struct u2ec_list_head *curt_pos, PIRP_SAVE pirp_save, int flag_test)
 					u2ec_list_del(curt_pos);
 					u2ec_list_add_tail(curt_pos, &conn_info_list);
 
-					int u2ec_fifo = open(U2EC_FIFO, O_WRONLY|O_NONBLOCK);
-					write(u2ec_fifo, "c", 1);
-					close(u2ec_fifo);
+					u2ec_notify_scheduler();
 				}
 
 				return 1;
@@ -3151,9 +3154,7 @@ int except(struct u2ec_list_head *curt_pos, PIRP_SAVE pirp_save, int flag_test)
 					u2ec_list_del(curt_pos);
 					u2ec_list_add_tail(curt_pos, &conn_info_list);
 
-					int u2ec_fifo = open(U2EC_FIFO, O_WRONLY|O_NONBLOCK);
-					write(u2ec_fifo, "c", 1);
-					close(u2ec_fifo);
+					u2ec_notify_scheduler();
 				}
 
 				return 1;
@@ -3182,7 +3183,7 @@ int usb_connection(int sockfd)
 	PIRP_SAVE_SWAP		pirp_save_swap;
 	PCONNECTION_INFO	conn_curt, conn_busy;
 	struct u2ec_list_head	*pos;
-	int			i, j, except_flag = 0, except_flag_1client = 0, u2ec_fifo;
+	int			i, j, except_flag = 0, except_flag_1client = 0;
 #if __BYTE_ORDER == __BIG_ENDIAN
 	PURB		purb;
 	PURB_64		purb_64;
@@ -3968,9 +3969,7 @@ CLOSE_CONN:
 		flag_canon_state = 0;
 		flag_canon_ok = 0;
 
-		u2ec_fifo = open(U2EC_FIFO, O_WRONLY|O_NONBLOCK);
-		write(u2ec_fifo, "c", 1);
-		close(u2ec_fifo);
+		u2ec_notify_scheduler();
 	}
 
 	conn_curt->ip.s_addr = 0;
@@ -4138,7 +4137,6 @@ static void multi_client_tick(void)
 	struct u2ec_list_head	*pos;
 	PCONNECTION_INFO		last_busy_live = NULL;
 	time_t				now;
-	int				u2ec_fifo;
 
 	u2ec_list_for_each(pos, &conn_info_list) {
 		if ((PCONNECTION_INFO)pos == last_busy_conn)
@@ -4170,24 +4168,11 @@ static void multi_client_tick(void)
 	}
 
 	PDEBUG(" U2EC TIMEOUT!\n");
-	u2ec_fifo = open(U2EC_FIFO, O_WRONLY|O_NONBLOCK);
-	if (u2ec_fifo < 0) {
-		PERROR("open U2EC FIFO for multi-client timeout");
+	if (u2ec_write_fifo_event(U2EC_FIFO, 'c') < 0) {
+		PERROR("notify U2EC FIFO for multi-client timeout");
 		alarm(1);
 		return;
 	}
-	if (write(u2ec_fifo, "c", 1) != 1) {
-		int write_errno = errno;
-
-		close(u2ec_fifo);
-		if (write_errno == 0)
-			write_errno = EIO;
-		errno = write_errno;
-		PERROR("write U2EC FIFO multi-client timeout");
-		alarm(1);
-		return;
-	}
-	close(u2ec_fifo);
 }
 
 /*
@@ -4664,9 +4649,7 @@ int main(int argc, char *argv[])
 			ip_monopoly.s_addr = 0;
 			nvram_set_temp("mfp_ip_monopoly", "");
 
-			int u2ec_fifo = open(U2EC_FIFO, O_WRONLY|O_NONBLOCK);
-			write(u2ec_fifo, "c", 1);
-			close(u2ec_fifo);
+			u2ec_notify_scheduler();
 		}
 
 		// run through the existing connections looking for data to read

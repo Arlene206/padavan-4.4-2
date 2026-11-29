@@ -51,6 +51,49 @@ fail:
     return -1;
 }
 
+/*
+ * Send one scheduler event through the service-owned FIFO. O_NOFOLLOW and
+ * fstat bind the notification to a real FIFO rather than a replaced path.
+ */
+static inline int
+u2ec_write_fifo_event(const char *path, char event)
+{
+    struct stat status;
+    int fd, saved_errno;
+    ssize_t result;
+
+    if (!path || path[0] == '\0' || event == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
+    fd = open(path, O_WRONLY | O_NONBLOCK | O_NOFOLLOW);
+    if (fd < 0)
+        return -1;
+    if (fstat(fd, &status) < 0)
+        goto fail;
+    if (!S_ISFIFO(status.st_mode)) {
+        errno = EINVAL;
+        goto fail;
+    }
+    do {
+        result = write(fd, &event, 1U);
+    } while (result < 0 && errno == EINTR);
+    if (result != 1) {
+        if (result >= 0)
+            errno = EIO;
+        goto fail;
+    }
+    if (close(fd) < 0)
+        return -1;
+    return 0;
+
+fail:
+    saved_errno = errno ? errno : EIO;
+    (void)close(fd);
+    errno = saved_errno;
+    return -1;
+}
+
 #define U2EC_CONFIG_COMMAND_UNKNOWN    0
 #define U2EC_CONFIG_COMMAND_GETNAME    1
 #define U2EC_CONFIG_COMMAND_GETCONFIG  2
