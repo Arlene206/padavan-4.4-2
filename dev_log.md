@@ -1,3 +1,11 @@
+## 2026-11-29 — Restore explicit end-of-session accuracy checkpoint contract
+
+- AI handoff documentation check #46257567235 failed on exact SHA `4f74e34ce8867c42d56f5feaaf5a88eceff6714f`: the handoff had a `Mandatory handoff checkpoint` heading but omitted the canonical sentence `The checkpoint is mandatory; a document edit is conditional.` required by the validator.
+- Added the exact contract plus the live-state, exact-head CI and first-next-action accuracy requirement, including the no-op/no-commit rule when the record is already accurate. This is a required governance correction, not a routine checkpoint-only commit.
+- AI handoff run #46257668136 targets `546b54221ddf1defad2c7b9775908bda412b7dc6`, whose handoff predates this correction and is expected to fail the same assertion. The new push should trigger a fresh exact-head validation.
+
+---
+
 ## 2026-11-29 — Correct LLMNR TCP checker truncation-type assertion
 
 - Exact-head LLMNR TCP workflow #46257567356 on source SHA `4f74e34ce8867c42d56f5feaaf5a88eceff6714f` executed the GNU99 ASan/UBSan framing regression before the source contract failed at one checker assertion. Production correctly uses `ssize_t` for the `recvfrom(MSG_TRUNC)` wire length; the new checker mistakenly expected a `size_t` cast.

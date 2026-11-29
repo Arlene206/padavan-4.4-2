@@ -32,6 +32,8 @@ Fetch live `main`, inspect its exact SHA's `wsdd2 LLMNR unicast TCP framing regr
 
 ## Mandatory handoff checkpoint
 
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and compare the active source SHA, exact-head CI transitions and first independent next action before ending. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
+
 Compare live main and the product-source SHA before ending. Update this file only when active task, validation, blocker or exact next action materially changes. Do not create a docs-only follow-up solely to record completed CI.
 
 # Cross-session execution mandate
