@@ -1,3 +1,12 @@
+## 2026-11-29 — Fail closed on PDMA GE2 packets without the optional pseudo interface
+
+- Parent main SHA: d5eefef7b0b6cfc6e1897b0726ff8f542c6b217c; this is a separate atomic kernel-source fix.
+- rt2880_eth_recv() unconditionally derived p_ad from netdev_priv(ei_local->pseudo_dev) even though probe intentionally continues when optional GE2 pseudo-netdev allocation/registration fails. For a GE2 source-port packet the old fallback only logged that the device was unavailable, then left rx_skb->dev unset, continued toward stack delivery, and dereferenced the invalid p_ad for statistics. The same unguarded stats pointer was used on RX allocation/map failures.
+- Removed the unconditional private-data derivation. GE2 frames now require a registered pseudo-netdev snapshot before assigning skb->dev or entering netfilter/stack delivery; absent-target frames are freed, counted as primary-interface drops and the already-replaced RX buffer is rearmed normally. The skb_err path also increments primary-interface drops when GE2 is unavailable and only calls netdev_priv() after a pointer check.
+- Added a GNU89/Werror ASan/UBSan policy regression for GE1/GE2/unknown ports with and without pseudo-device presence, a source contract for both success/error paths, and a dedicated workflow. XY-C1 now watches the production policy header; raether.c was already included. Exact-head host/source and firmware Build/TRX/artifact checks pending; no target DMA or physical GE2 test is claimed.
+
+---
+
 ## 2026-11-29 — Reject HTTPD listener descriptors outside select() bounds
 
 - Parent main SHA: c0f7ee7a06a9f9a05bf0cc38e7dbadae37cf5b97; this is a separate atomic source fix.
