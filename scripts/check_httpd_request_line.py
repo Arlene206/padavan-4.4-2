@@ -40,6 +40,8 @@ assert "SO_RCVTIMEO" in body_timeout_policy
 assert "errno = EIO;" in body_timeout_policy
 assert "timeout->tv_sec == 0 && timeout->tv_usec == 0" in body_timeout_policy
 assert "HTTPD_BODY_TIMEOUT_MIN_RATE_BYTES_PER_SECOND 32768U" in body_timeout_policy
+assert "HTTPD_BODY_TIMEOUT_MAX_SECONDS 600U" in body_timeout_policy
+assert "HTTPD_BODY_TIMEOUT_MAX_SECONDS - HTTPD_BODY_TIMEOUT_GRACE_SECONDS" in body_timeout_policy
 assert "content_length > HTTPD_BODY_TIMEOUT_MAX_CONTENT_LENGTH" in body_timeout_policy
 assert "errno = EFBIG;" in body_timeout_policy
 assert "alarm_action.sa_flags = 0;" in source
@@ -71,6 +73,9 @@ for marker in (
     "test_setter_failure_is_preserved",
     "test_errno_less_setter_failure_becomes_eio",
     "test_absolute_body_deadline_scales_and_caps_content_length",
+    "HTTPD_BODY_TIMEOUT_MAX_SECONDS 600U",
+    "httpd_request_body_timeout_seconds(18677761U)",
+
     "test_invalid_socket_or_unbounded_timeout_fails_before_setter",
 ):
     assert marker in body_timeout_test, marker

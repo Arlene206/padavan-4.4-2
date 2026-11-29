@@ -99,7 +99,12 @@ test_absolute_body_deadline_scales_and_caps_content_length(void)
 	       HTTPD_BODY_TIMEOUT_GRACE_SECONDS + 1U);
 	assert(httpd_request_body_timeout_seconds(32769U) ==
 	       HTTPD_BODY_TIMEOUT_GRACE_SECONDS + 2U);
-	assert(httpd_request_body_timeout_seconds(50000000U) == 1556U);
+	assert(httpd_request_body_timeout_seconds(18677760U) ==
+	       HTTPD_BODY_TIMEOUT_MAX_SECONDS);
+	assert(httpd_request_body_timeout_seconds(18677761U) ==
+	       HTTPD_BODY_TIMEOUT_MAX_SECONDS);
+	assert(httpd_request_body_timeout_seconds(50000000U) ==
+	       HTTPD_BODY_TIMEOUT_MAX_SECONDS);
 	errno = 0;
 	assert(httpd_request_body_timeout_seconds(50000001U) == 0U);
 	assert(errno == EFBIG);

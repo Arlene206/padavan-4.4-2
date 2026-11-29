@@ -8,6 +8,7 @@
 #define HTTPD_BODY_TIMEOUT_GRACE_SECONDS 30U
 #define HTTPD_BODY_TIMEOUT_MIN_RATE_BYTES_PER_SECOND 32768U
 #define HTTPD_BODY_TIMEOUT_MAX_CONTENT_LENGTH 50000000U
+#define HTTPD_BODY_TIMEOUT_MAX_SECONDS 600U
 
 /*
  * Give legitimate uploads a 30-second setup/latency allowance plus time at a
@@ -27,6 +28,9 @@ httpd_request_body_timeout_seconds(unsigned int content_length)
 		HTTPD_BODY_TIMEOUT_MIN_RATE_BYTES_PER_SECOND;
 	if (content_length % HTTPD_BODY_TIMEOUT_MIN_RATE_BYTES_PER_SECOND)
 		++transfer_seconds;
+	if (transfer_seconds >
+	    HTTPD_BODY_TIMEOUT_MAX_SECONDS - HTTPD_BODY_TIMEOUT_GRACE_SECONDS)
+		return HTTPD_BODY_TIMEOUT_MAX_SECONDS;
 	return HTTPD_BODY_TIMEOUT_GRACE_SECONDS + transfer_seconds;
 }
 
