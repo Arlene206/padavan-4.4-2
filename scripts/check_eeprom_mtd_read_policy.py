@@ -46,8 +46,8 @@ def main() -> None:
     assert "return first_status != 0 ? first_status : operation_status;" in policy
     assert "eeprom_factory_country_code_valid(country_code)" in body
     assert "eeprom_factory_wps_pin_valid(wps_pin)" in body
-    assert "static inline int\\neeprom_factory_country_code_valid(" in policy
-    assert "static inline int\\neeprom_factory_wps_pin_valid(" in policy
+    assert "eeprom_factory_country_code_valid(const char *country_code)" in policy
+    assert "eeprom_factory_wps_pin_valid(const char *wps_pin)" in policy
     assert "int get_eeprom_params(void);" in rc_header
     assert "int\nget_eeprom_params(void)" in source
 
