@@ -38,6 +38,7 @@
 #include "dhcpc.h"
 #include "dhcpd.h"
 #include "udhcp_server_message_policy.h"
+#include "udhcp_arp_probe_policy.h"
 #include "udhcp_lease_expiry_policy.h"
 
 
@@ -157,6 +158,7 @@ static NOINLINE void send_offer(struct dhcp_packet *oldpacket,
 	struct dhcp_packet packet;
 	uint32_t lease_time_sec;
 	struct in_addr addr;
+	int arp_probe_decision;
 
 	init_packet(&packet, oldpacket, DHCPOFFER);
 
@@ -169,8 +171,9 @@ static NOINLINE void send_offer(struct dhcp_packet *oldpacket,
 		const char *p_host_name;
 
 		if (lease && udhcp_server_ip_is_dynamic_candidate(
-				ntohl(lease->lease_nip) >= server_config.start_ip
-				 && ntohl(lease->lease_nip) <= server_config.end_ip,
+				udhcp_server_ip_in_dynamic_pool(ntohl(lease->lease_nip),
+					server_config.start_ip, server_config.end_ip,
+					ntohl(server_config.server_nip)),
 				is_nip_reserved(server_config.static_leases, lease->lease_nip))) {
 			/* We have a dynamic lease for client's chaddr.
 			 * Reuse its IP (even if lease is expired).
@@ -178,24 +181,37 @@ static NOINLINE void send_offer(struct dhcp_packet *oldpacket,
 			 */
 			packet.yiaddr = lease->lease_nip;
 		}
-		/* Or: if client has requested an IP */
+		/* Or: if client has requested a usable, currently unleased IP */
 		else if (requested_ip_opt != NULL
 		 /* (read IP) */
 		 && (move_from_unaligned32(req_nip, requested_ip_opt), 1)
 		 && (lease = find_lease_by_nip(req_nip), 1)
 		 && udhcp_server_requested_ip_eligible(
-			ntohl(req_nip) >= server_config.start_ip
-			 && ntohl(req_nip) <= server_config.end_ip,
+			udhcp_server_ip_in_dynamic_pool(ntohl(req_nip),
+				server_config.start_ip, server_config.end_ip,
+				ntohl(server_config.server_nip)),
 			is_nip_reserved(server_config.static_leases, req_nip),
 			lease != NULL,
 			lease != NULL && is_expired_lease(lease))
 		) {
-			packet.yiaddr = req_nip;
+			/*
+			 * A requested address is still subject to the same ARP check as
+			 * an address selected from the pool. A conflict is quarantined
+			 * and falls back to another candidate; probe errors abort OFFER.
+			 */
+			arp_probe_decision = udhcp_arp_probe_decision_from_result(
+				udhcp_probe_ip_assignment(req_nip, oldpacket->chaddr, arpping_ms));
+			if (arp_probe_decision == UDHCP_ARP_PROBE_USE)
+				packet.yiaddr = req_nip;
+			else if (arp_probe_decision == UDHCP_ARP_PROBE_ABORT) {
+				bb_error_msg("ARP requested-address probe failed; OFFER abandoned");
+				return;
+			}
 		}
-		else {
-			/* Otherwise, find a free IP */
+
+		/* An ineligible or conflicting requested address falls back to the pool. */
+		if (!packet.yiaddr)
 			packet.yiaddr = find_free_or_expired_nip(oldpacket->chaddr, arpping_ms);
-		}
 
 		if (!packet.yiaddr) {
 			bb_error_msg("no free IP addresses. OFFER abandoned");

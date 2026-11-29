@@ -79,9 +79,23 @@ udhcp_server_message_type_length_valid(int lookup_status,
 
 
 /*
- * A DISCOVER requested address is eligible for dynamic allocation only when
- * it is inside the pool, is not reserved by a static mapping, and has no
- * active dynamic lease.
+ * The free-address allocator excludes the server address and the .0/.255
+ * host octets in addition to enforcing the configured dynamic range. Apply
+ * that same definition when reusing leases or honoring requested addresses.
+ */
+static inline int
+udhcp_server_ip_in_dynamic_pool(uint32_t address, uint32_t start_ip,
+                                uint32_t end_ip, uint32_t server_ip)
+{
+    uint32_t host_octet = address & 0xffU;
+
+    return address >= start_ip && address <= end_ip &&
+           address != server_ip && host_octet != 0U && host_octet != 0xffU;
+}
+
+/*
+ * A dynamic lease is reusable only while it remains a valid pool address and
+ * is not occupied by a static mapping.
  */
 static inline int
 udhcp_server_ip_is_dynamic_candidate(int in_pool, int statically_reserved)

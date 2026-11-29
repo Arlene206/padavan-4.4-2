@@ -6,6 +6,8 @@ ROOT = Path(".")
 BASE = ROOT / "trunk/user/busybox/busybox-1.24.x/networking/udhcp"
 leases = (BASE / "leases.c").read_text()
 arpping = (BASE / "arpping.c").read_text()
+dhcpd = (BASE / "dhcpd.c").read_text()
+dhcpd_header = (BASE / "dhcpd.h").read_text()
 policy = (BASE / "udhcp_arp_probe_policy.h").read_text()
 test = (BASE / "tests/udhcp_arp_probe_policy.c").read_text()
 workflow = (ROOT / ".github/workflows/udhcp-arp-probe-failure-policy.yml").read_text()
@@ -14,12 +16,21 @@ xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_te
 assert '#include "udhcp_arp_probe_policy.h"' in leases
 assert "Returns 1 for no conflict, 0 for conflict, and -1 on probe I/O error." in arpping
 
-probe_start = leases.index("static int nobody_responds_to_arp(")
+probe_start = leases.index("int FAST_FUNC udhcp_probe_ip_assignment(")
 probe_end = leases.index("\n}", probe_start) + 2
 probe = leases[probe_start:probe_end]
 assert "r = arpping(" in probe
 assert "if (r)" in probe and "return r;" in probe
 assert "add_lease(NULL, nip, server_config.conflict_time" in probe
+assert "int udhcp_probe_ip_assignment(uint32_t nip" in dhcpd_header
+offer_start = dhcpd.index("static NOINLINE void send_offer(")
+offer_end = dhcpd.index("\n}", offer_start) + 2
+offer = dhcpd[offer_start:offer_end]
+requested = offer[offer.index("else if (requested_ip_opt != NULL"):offer.index("\n\t\tif (!packet.yiaddr)")]
+assert "udhcp_probe_ip_assignment(req_nip, oldpacket->chaddr, arpping_ms)" in requested
+assert "udhcp_arp_probe_decision_from_result(" in requested
+assert "ARP requested-address probe failed; OFFER abandoned" in requested
+assert "find_free_or_expired_nip(oldpacket->chaddr, arpping_ms)" in offer
 
 allocator_start = leases.index("uint32_t FAST_FUNC find_free_or_expired_nip(")
 allocator_end = leases.index("\n}", allocator_start) + 2
@@ -54,6 +65,8 @@ for token in (
 expected = (
     ".github/workflows/udhcp-arp-probe-failure-policy.yml",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/leases.c",
+    "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpd.c",
+    "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpd.h",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/udhcp_arp_probe_policy.h",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/tests/udhcp_arp_probe_policy.c",
     "scripts/check_udhcp_arp_probe_policy.py",
@@ -65,7 +78,7 @@ for path in expected:
     assert push.count(quoted) == 1, ("missing/duplicate push path", path)
     assert pr.count(quoted) == 1, ("missing/duplicate PR path", path)
 
-for path in (expected[2], expected[3]):
+for path in (expected[2], expected[3], expected[4], expected[5]):
     quoted = '"' + path + '"'
     assert xy_workflow.count(quoted) == 1, ("XY-C1 missing/duplicate DHCP path", path)
 

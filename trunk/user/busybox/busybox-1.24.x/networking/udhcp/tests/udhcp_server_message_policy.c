@@ -95,6 +95,21 @@ test_message_type_option_requires_exactly_one_byte(void)
 }
 
 static void
+test_dynamic_pool_rejects_server_network_and_broadcast_addresses(void)
+{
+    assert(udhcp_server_ip_in_dynamic_pool(0xc0a80164U, 0xc0a80164U,
+                                           0xc0a801c8U, 0xc0a80101U));
+    assert(!udhcp_server_ip_in_dynamic_pool(0xc0a80163U, 0xc0a80164U,
+                                            0xc0a801c8U, 0xc0a80101U));
+    assert(!udhcp_server_ip_in_dynamic_pool(0xc0a80101U, 0xc0a80101U,
+                                            0xc0a801c8U, 0xc0a80101U));
+    assert(!udhcp_server_ip_in_dynamic_pool(0xc0a80100U, 0xc0a80100U,
+                                            0xc0a801ffU, 0xc0a80101U));
+    assert(!udhcp_server_ip_in_dynamic_pool(0xc0a801ffU, 0xc0a80100U,
+                                            0xc0a801ffU, 0xc0a80101U));
+}
+
+static void
 test_dynamic_lease_reuse_rejects_out_of_pool_and_reserved_addresses(void)
 {
     assert(udhcp_server_ip_is_dynamic_candidate(1, 0));
@@ -123,6 +138,7 @@ main(void)
     test_request_nak_requires_record_for_init_reboot();
     test_ipv4_address_options_distinguish_malformed_from_absent();
     test_message_type_option_requires_exactly_one_byte();
+    test_dynamic_pool_rejects_server_network_and_broadcast_addresses();
     test_dynamic_lease_reuse_rejects_out_of_pool_and_reserved_addresses();
     test_requested_ip_rejects_static_reservations_and_active_leases();
     puts("DHCP server message field policy regression: PASS");

@@ -121,8 +121,12 @@ struct dyn_lease* FAST_FUNC find_lease_by_nip(uint32_t nip)
 	return NULL;
 }
 
-/* Check if the IP is taken; if it is, add it to the lease table */
-static int nobody_responds_to_arp(uint32_t nip, const uint8_t *safe_mac, unsigned arpping_ms)
+/*
+ * Probe an address before dynamic assignment. Return 1 when no conflict is
+ * observed, 0 when occupied (and reserve it), or -1 on probe I/O failure.
+ */
+int FAST_FUNC udhcp_probe_ip_assignment(uint32_t nip,
+		const uint8_t *safe_mac, unsigned arpping_ms)
 {
 	struct in_addr temp;
 	int r;
@@ -190,7 +194,7 @@ uint32_t FAST_FUNC find_free_or_expired_nip(const uint8_t *safe_mac, unsigned ar
 		if (!lease) {
 //TODO: DHCP servers do not always sit on the same subnet as clients: should *ping*, not arp-ping!
 			arp_probe_decision = udhcp_arp_probe_decision_from_result(
-				nobody_responds_to_arp(nip, safe_mac, arpping_ms));
+				udhcp_probe_ip_assignment(nip, safe_mac, arpping_ms));
 			if (arp_probe_decision == UDHCP_ARP_PROBE_USE)
 				return nip;
 			if (arp_probe_decision == UDHCP_ARP_PROBE_ABORT) {
@@ -212,7 +216,7 @@ uint32_t FAST_FUNC find_free_or_expired_nip(const uint8_t *safe_mac, unsigned ar
 
 	if (oldest_lease && is_expired_lease(oldest_lease)) {
 		arp_probe_decision = udhcp_arp_probe_decision_from_result(
-			nobody_responds_to_arp(oldest_lease->lease_nip, safe_mac, arpping_ms));
+			udhcp_probe_ip_assignment(oldest_lease->lease_nip, safe_mac, arpping_ms));
 		if (arp_probe_decision == UDHCP_ARP_PROBE_USE)
 			return oldest_lease->lease_nip;
 		if (arp_probe_decision == UDHCP_ARP_PROBE_ABORT) {

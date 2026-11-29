@@ -14,13 +14,26 @@ offer_start = dhcpd.index("static NOINLINE void send_offer(")
 offer_end = dhcpd.index("\n}", offer_start) + 2
 offer = dhcpd[offer_start:offer_end]
 requested_start = offer.index("else if (requested_ip_opt != NULL")
-requested_end = offer.index("\n\t\telse {", requested_start)
+requested_end = offer.index("\n\t\tif (!packet.yiaddr)", requested_start)
 requested_offer = offer[requested_start:requested_end]
 assert "udhcp_server_requested_ip_eligible(" in requested_offer
+assert "udhcp_server_ip_in_dynamic_pool(ntohl(req_nip)" in requested_offer
 assert requested_offer.count("is_nip_reserved(server_config.static_leases, req_nip)") == 1
 assert requested_offer.index("udhcp_server_requested_ip_eligible(") < requested_offer.index("is_nip_reserved(")
+probe = requested_offer.index("udhcp_probe_ip_assignment(req_nip, oldpacket->chaddr, arpping_ms)")
+decision = requested_offer.index("udhcp_arp_probe_decision_from_result(")
+assert decision < probe
+assert "if (arp_probe_decision == UDHCP_ARP_PROBE_USE)" in requested_offer
+assert "packet.yiaddr = req_nip;" in requested_offer
+assert "else if (arp_probe_decision == UDHCP_ARP_PROBE_ABORT)" in requested_offer
+assert "return;" in requested_offer
+fallback = offer.index("if (!packet.yiaddr)", requested_end)
+free_pool = offer.index("find_free_or_expired_nip(oldpacket->chaddr, arpping_ms)", fallback)
+assert requested_end < fallback < free_pool
 assert "test_requested_ip_rejects_static_reservations_and_active_leases" in test
 assert "udhcp_server_requested_ip_eligible(1, 1, 0, 0)" in test
+assert "udhcp_server_ip_in_dynamic_pool(uint32_t address" in policy
+assert "test_dynamic_pool_rejects_server_network_and_broadcast_addresses" in test
 
 # Previously issued dynamic leases must also remain within today's pool
 # and outside every current static reservation before being re-offered.
@@ -28,8 +41,8 @@ dynamic_start = offer.index("if (lease &&")
 dynamic_end = offer.index("\n\t\t/* Or: if client has requested an IP */", dynamic_start)
 dynamic_lease = offer[dynamic_start:dynamic_end]
 assert "udhcp_server_ip_is_dynamic_candidate(" in dynamic_lease
+assert "udhcp_server_ip_in_dynamic_pool(ntohl(lease->lease_nip)" in dynamic_lease
 assert "is_nip_reserved(server_config.static_leases, lease->lease_nip)" in dynamic_lease
-assert "ntohl(lease->lease_nip) >= server_config.start_ip" in dynamic_lease
 assert "test_dynamic_lease_reuse_rejects_out_of_pool_and_reserved_addresses" in test
 
 decline_start = dhcpd.index("case DHCPDECLINE:")

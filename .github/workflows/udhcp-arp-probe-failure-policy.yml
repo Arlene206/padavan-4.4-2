@@ -6,6 +6,8 @@ on:
     paths:
       - ".github/workflows/udhcp-arp-probe-failure-policy.yml"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/leases.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpd.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpd.h"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/udhcp_arp_probe_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/tests/udhcp_arp_probe_policy.c"
       - "scripts/check_udhcp_arp_probe_policy.py"
@@ -13,6 +15,8 @@ on:
     paths:
       - ".github/workflows/udhcp-arp-probe-failure-policy.yml"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/leases.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpd.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpd.h"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/udhcp_arp_probe_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/tests/udhcp_arp_probe_policy.c"
       - "scripts/check_udhcp_arp_probe_policy.py"
