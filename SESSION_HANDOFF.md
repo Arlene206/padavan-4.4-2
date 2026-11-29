@@ -1,3 +1,22 @@
+## 2026-11-29 — Make PPPoE readiness contract formatting-independent
+
+- Parent main SHA: `4ef2e05477cd039f489e80241cdb103731b8be57`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact-head Process lifecycle run #46211802387 FAILED at `scripts/check_process_lifecycle_integration.py:667`. All preceding lifecycle, process-inventory, shell and host regression steps passed. The checker expected the two-argument `pppoe_relay_confirm_started(start_status, launch_errno)` call on one physical line, while production `net.c` correctly formats the second argument on the next line. Replaced the brittle substring match with a whitespace-tolerant regular expression; both arguments and the terminating call remain mandatory. No production C behavior changed.
+- Exact-head AI handoff run #46211802360 PASS on parent SHA. XY-C1 production SHA `d0c76a0ee43526eea15d30021b109e054720ad77` run #46211092445 completed successfully, including Build XY-C1, TRX verification and artifact upload. That L3 evidence is for the `d0c76a0` product-source SHA only; this checker/doc-only correction changes no firmware input. No physical hardware L4 claim.
+- This correction has not been executed locally because no checkout is available. Exact-head Process and AI Actions for the resulting commit must be inspected.
+
+## First action for the next GPT
+
+1. Inspect exact-head Process lifecycle and AI handoff push runs for this correction. If Process fails, read the first causal job log and repair the specific contract/test defect without weakening coverage.
+2. Continue the P1 repository-wide RC startup-result propagation queue, selecting one bounded service/module outside the already completed PPPoE checker slice; add/execute its regression and source contract before committing.
+3. Keep the backup frozen; only develop on `main`, with complete atomic trees and expected-SHA non-force updates.
+
+## Session boundary
+
+Startup recovery is complete and must not be repeated. Live main is fetched before every write; the active product-source L3 boundary remains `d0c76a0ee43526eea15d30021b109e054720ad77`, not the checker-only descendant.
+ 
+---
+
 ## 2026-11-29 — Restore Process integration and AI log gates
 
 - Parent main SHA: `775507fbeb3ea4e0ed45a8378a0906a5aeb35756`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

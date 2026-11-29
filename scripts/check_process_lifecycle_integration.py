@@ -664,7 +664,10 @@ assert "pppoe_relay_process_presence(&scan_error)" in pppoe_start
 assert pppoe_start.index("pppoe_relay_process_presence(&scan_error)") < pppoe_start.index("pppoe_relay_should_start(presence)")
 assert "if (pppoe_relay_should_start(presence))" in pppoe_start
 assert "return start_status;" in pppoe_start
-assert "start_status = pppoe_relay_confirm_started(start_status, launch_errno);" in pppoe_start
+assert re.search(
+    r"start_status\\s*=\\s*pppoe_relay_confirm_started\\s*\\(\\s*start_status\\s*,\\s*launch_errno\\s*\\)\\s*;",
+    pppoe_start,
+), "PPPoE readiness call must pass both launch status and saved errno"
 assert "launch/readiness failed" in pppoe_start
 assert "return scan_error;" in pppoe_start
 assert "return kill_services(svcs, 3, 1);" in pppoe_start

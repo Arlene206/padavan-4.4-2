@@ -1,3 +1,12 @@
+## 2026-11-29 — Make PPPoE readiness contract formatting-independent
+
+- Parent SHA: `4ef2e05477cd039f489e80241cdb103731b8be57`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact-head Process run #46211802387 failed only at the PPPoE integration assertion: production calls `pppoe_relay_confirm_started(start_status, launch_errno)` across two lines, but the checker required one-line formatting. Replaced literal matching with a whitespace-tolerant regex that still requires both arguments and the call terminator. The preceding process/lifecycle regressions passed; product C is unchanged.
+- Exact-head AI docs #46211802360 PASS on the parent. XY-C1 production run #46211092445 PASS on source SHA `d0c76a0ee43526eea15d30021b109e054720ad77`, including firmware Build, TRX and artifact upload. This checker-only follow-up does not change firmware inputs; do not transfer L3 evidence to changed product sources. Local execution NOT RUN (no checkout); this fix awaits exact-head CI.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 — Restore Process integration and AI log gates
 
 - Parent SHA: `775507fbeb3ea4e0ed45a8378a0906a5aeb35756`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
