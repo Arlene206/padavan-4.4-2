@@ -69,6 +69,7 @@ assert "typedef unsigned long long p910nd_byte_count_t;" in io_policy
 assert "p910nd_byte_count_add" in io_policy
 assert "if (amount > ULLONG_MAX - total)" in io_policy
 
+lock_tests = (ROOT / "scripts/test_p910nd_sigpipe.c").read_text()
 pid_policy = compact_c(PID_POLICY)
 assert "p910nd_pidfile_metadata_valid" in pid_policy
 assert "actual_owner==owner" in pid_policy
@@ -89,7 +90,6 @@ assert "unlink_fn(path,context)" in pid_policy
 LOCK_POLICY = (ROOT / "trunk/user/p910nd/p910nd_lock_policy.h").read_text()
 assert '#include "p910nd_lock_policy.h"' in SOURCE
 lock_policy = compact_c(LOCK_POLICY)
-lock_tests = (ROOT / "scripts/test_p910nd_sigpipe.c").read_text()
 assert "S_ISREG(mode)&&link_count==1;" in lock_policy
 assert "test_lock_metadata_requires_one_regular_inode" in lock_tests
 assert "test_lock_open_rejects_symbolic_links" in lock_tests
