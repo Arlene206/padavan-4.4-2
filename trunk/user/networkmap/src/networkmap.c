@@ -25,6 +25,7 @@
 #include "networkmap_signal_policy.h"
 #include "networkmap_arp_policy.h"
 #include "networkmap_output_file_policy.h"
+#include "networkmap_pid_file_policy.h"
 
 #define MAX_SUBNET_SCAN		(24) /* 23..24 */
 #define NUM_CLIENTS_SCAN	(1U << (32U - MAX_SUBNET_SCAN))
@@ -42,6 +43,7 @@ static volatile int scan_block = 0;
 static int networkmap_fullscan = 1;
 static volatile sig_atomic_t daemon_exit = 0;
 static volatile sig_atomic_t networkmap_refresh_requested = 0;
+static struct networkmap_pid_file_identity networkmap_pid_identity;
 
 /******** Build ARP Socket Function *********/
 static int arp_sockfd = -1;
@@ -216,7 +218,14 @@ clear_resources(void)
 	net_clients_release();
 
 	nvram_set_int_temp("networkmap_fullscan", 0);
-	remove("/var/run/networkmap.pid");
+	{
+		int saved_errno = errno;
+
+		if (networkmap_pid_file_remove("/var/run/networkmap.pid",
+					       &networkmap_pid_identity) < 0)
+			perror("networkmap PID file cleanup");
+		errno = saved_errno;
+	}
 }
 
 /*********** Signal functions **************/
@@ -839,7 +848,6 @@ nmap_iterate(void)
 
 int main(int argc, char *argv[])
 {
-	FILE *fp;
 	int c, no_daemon = 0, do_wait = 0, exit_status = 0;
 
 	SLIST_INIT(&net_clients.head);
@@ -881,11 +889,9 @@ int main(int argc, char *argv[])
 		}
 	}
 
-	fp = fopen("/var/run/networkmap.pid", "w");
-	if(fp){
-		fprintf(fp, "%d", getpid());
-		fclose(fp);
-	}
+	if (networkmap_pid_file_publish("/var/run/networkmap.pid", getpid(),
+					 &networkmap_pid_identity) < 0)
+		perror("networkmap PID file publication");
 
 	scan_now = 0;
 	networkmap_fullscan = 1;

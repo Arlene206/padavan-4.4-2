@@ -1,47 +1,42 @@
-## 2026-11-29 — DHCP lease deadline and persistence checkpoint
+## 2026-11-29 — Networkmap PID lifecycle checkpoint
 
-- DHCP source commit: `2ee0451c3d5332250199d44602daf4c82a730955` (parent `19af02d19dc5df08704ad486047ff18f5e36811f`). Current main also receives a small handoff/roadmap size correction; always resolve the live main tip rather than assuming this historical source SHA is the tip.
-- Fixed unchecked 32-bit deadline creation in `add_lease()`, DHCPDECLINE and DHCPRELEASE. One validated wall-clock snapshot precedes table mutation; invalid clock/overflow no longer erases an existing lease. Dynamic DHCPACK renewals are sent only after their record is stored; static mappings remain authoritative if optional tracking cannot be written.
-- Fixed lease-file serialization to preserve the previous durable file on an invalid clock and cap persisted remaining durations to the signed on-disk format.
-- Exact source-SHA host gates on `2ee0451c...`: DHCP lease deadline #46254264399 PASS; lease-file clock #46254264456 PASS; DHCP DECLINE/RELEASE #46254264586 PASS; lease-file framing #46254264459 PASS; lease-file atomic write #46254264551 PASS; MiniUPnP #46254264532 PASS; Process inventory #46254264461 PASS.
-- AI handoff docs #46254264444 FAILED because `REFACTOR_ROADMAP.md` was 131,286 bytes, 214 bytes over the 131,072-byte hard limit. This documentation checkpoint shortens the LAN DHCP dashboard row; its exact-head AI docs run must be checked.
-- At last poll, USB storage #46254264448, NVRAM #46254264419 and XY-C1 firmware #46254264487 were still in progress on the DHCP source SHA. Inspect each by exact `head_sha`; the XY-C1 run had not reached production-input detection/Build/TRX/artifact yet.
-- No MIPS runtime, physical router or live leasefail interoperability result is claimed.
+- Current main parent before this atomic source slice: `190c6e3123dfb0e9df3d9eed637a1c83710c7239`. Resolve the resulting live main SHA after the commit; do not assume this parent remains current.
+- DHCP server stability work through `1bac194d` added checked lease deadlines/persistence, ARP probe fail-closed behavior, static/out-of-pool requested-IP rejection and dynamic lease reuse checks. Latest main commit `190c6e31` adds validation of BOOTP reply hardware identity in the BusyBox `udhcpc` path.
+- On exact SHA `190c6e31...`, process inventory #46255611116, USB storage #46255611006, udhcpc event-script status #46255611063, DHCPv6 reply retry #46255611005, WAN DHCP callback #46255611021 and process lifecycle inventory #46255611028 passed. NVRAM #46255611052 was still auditing ioctl paths. XY-C1 #46255610951 remained in progress: production-input detection passed, Build XY-C1 running, TRX and artifact upload pending. No L3 claim.
+- AI handoff documentation contract #46254448610 passed on SHA `c126736b7c914996c3d207b30dffa0b4e3b9882e`; roadmap is within the 128KiB hard limit.
+- Networkmap PID issue: `main()` used `fopen("/var/run/networkmap.pid", "w")`, following a pre-existing symlink; `clear_resources()` used unconditional `remove()`, which could unlink a newer daemon's replacement PID file. This bounded change uses same-directory temporary publication, lock-protected rename and inode-owned cleanup, with GNU89 regression tests/source contracts. Exact-head Networkmap Actions pending.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at last confirmed SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 is closed/unmerged.
+- No MIPS runtime, physical router, live DHCP interoperability or hardware L4 result is claimed.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development commits land directly on `main`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at last confirmed SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`; never update or delete it.
-- Legacy PR #1 is closed/unmerged; CA trust-store/AliDDNS HMAC work was already ported. Do not resume it or repeat that audit.
-- Bootstrap recovery and handoff reads were completed once in this conversation. Do not repeat them without a concrete state discrepancy.
+- Repository: `Arlene206/padavan-4.4-2`; development commits only on `main`.
+- Startup protocol and prior handoff were restored once. Do not repeat audits already completed unless a concrete state discrepancy appears.
+- Active Networkmap PID change is one multi-file source/test/CI/documentation commit. Resolve live main and exact-head Actions after publication.
 
-## Active task
+## Active validation
 
-### DHCP lease clock integrity and exact-head validation
-
-- The DHCP source implementation and host regression suites are committed at `2ee0451c3d5332250199d44602daf4c82a730955`. Source-specific deadline, message-field, lease-file clock and lease-file framing/atomic gates passed on that SHA.
-- The current follow-up is the AI documentation byte-limit repair; its Action must pass on the latest docs checkpoint SHA.
-- XY-C1 remains the production gate: same-source SHA must pass production-input detection, Build XY-C1, TRX verification and artifact upload. The in-progress run #46254264487 is on the DHCP source SHA.
-- LAN DHCP leasefail/live transition behavior remains open after the deadline/persistence slice.
+1. Check exact-head Networkmap signal lifecycle regression; fix the first causal failure.
+2. Continue polling XY-C1 #46255610951 and match its `head_sha`; same-SHA Build, TRX verification and artifact upload must all pass for L3.
+3. Inspect NVRAM #46255611052 and other pending independent actions by exact SHA; do not wait idle.
 
 ## Verification boundary
 
-- L1: unchecked uint32 lease deadline mutation and lease-file clock serialization hazards were source-confirmed.
-- L2: DHCP lease deadline, server message, lease-file clock, framing and atomic-write host Actions PASS on source SHA `2ee0451c3d5332250199d44602daf4c82a730955`.
-- L2 docs: prior AI handoff Action failed solely on the roadmap hard byte limit; this checkpoint reduces the row, exact-head rerun pending.
-- L3: NOT VERIFIED until same-source XY-C1 production-input detection, Build, TRX and artifact upload all pass.
-- L4: NOT VERIFIED; no physical router, MIPS/uClibc runtime, live DHCP interoperability or lease-failover test is claimed.
+- DHCP deadline, lease-file clock, DECLINE/RELEASE, file framing/atomic checks and newer DHCP client/server host checks passed on their recorded exact source SHAs.
+- Networkmap PID lifecycle: source/test/CI change awaits exact-head Actions.
+- L3: NOT VERIFIED until the latest exact source SHA has successful XY-C1 Build, TRX and artifact upload.
+- L4: NOT VERIFIED; no physical router or production network test is asserted.
 
 ## Exact first action for the next GPT
 
-1. Resolve live `main` and check the AI handoff documentation Action for its exact SHA. Fix only its first causal failure if it is not PASS.
-2. Poll USB storage #46254264448, NVRAM #46254264419 and XY-C1 #46254264487; match `head_sha` exactly and inspect Build, TRX and artifact upload separately.
-3. Continue remaining LAN DHCP leasefail/live transition investigation or another independent P1 cross-userland reliability/security defect. Do not repeat bootstrap or completed deadline audits.
+1. Resolve live `main` and inspect exact-head Networkmap signal workflow, AI docs and XY-C1 Build/TRX/artifact jobs.
+2. Fix the first causal failing assertion only; preserve atomic multi-file commit semantics.
+3. Continue a distinct P1 userland stability/security issue while builds are pending. Do not repeat bootstrap or completed audits.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live main and update this checkpoint when the active task, exact SHA, validation state or first next action materially changes. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action remain accurate, explicitly conclude with no file change and no commit; do not create a no-op commit.
+Every session MUST inspect live main and refresh this checkpoint only when the active task, exact SHA, validation status or first next action materially changes. The checkpoint is mandatory; a handoff edit is conditional. If all facts remain accurate, conclude with no file change and no commit; never create no-op commits.
 
 # Cross-session execution mandate
 
-Continue the same authorized development work without asking the user what to do next or requesting repeated authorization. For each logical fix, inspect relevant callers and error paths, add regression tests, run tests and publish one atomic main commit. Before context exhaustion, finish a safe slice, create one atomic main commit, verify its exact-SHA Actions and leave the first next action. For multi-file work, create all blobs and one complete tree before creating the commit, then update main via non-forced compare-and-swap against the exact fetched parent. Never force-push, create development branches/PRs or modify the frozen backup. Pending Actions do not block independent tasks; never claim unrun tests, builds, firmware artifacts or hardware validation.
+Continue the same authorized development work without asking the user what to do next or requesting repeated authorization. For each logical fix, inspect relevant callers and error paths, add regression tests, run tests and publish one atomic main commit. For multi-file changes, create all blobs, one complete tree based on the exact fetched main tree, and one commit with the fetched main SHA as its sole parent; update main via non-forced compare-and-swap against that exact parent. Never force-push, create a development branch/PR or modify the frozen backup. Pending Actions do not block independent tasks. Before context exhaustion, finish a safe slice, verify exact-SHA Actions and leave an accurate first next action. Never claim unrun tests, artifacts or hardware validation.

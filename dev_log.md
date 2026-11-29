@@ -1,3 +1,12 @@
+## 2026-11-29 — Publish networkmap PID files atomically and clean up only owned inodes
+
+- The daemon previously wrote `/var/run/networkmap.pid` with `fopen("w")`, which follows a pre-created symlink and truncates its target. Its unconditional `remove()` could also delete a newer daemon's PID file during stale-process cleanup.
+- Added same-directory `mkstemp` publication with complete-write handling and atomic rename; the stable `.lock` file uses `O_NOFOLLOW` and `flock`. The publisher records device/inode identity, and cleanup unlinks only a matching regular file while holding the same lock. Failed republish retains the prior identity.
+- Added GNU89/Werror/ASan/UBSan tests for destination and lock symlinks, successor PID preservation, unrelated replacement files and identity retention. Source contracts and both workflow path filters now cover the new policy.
+- Exact-head Networkmap signal workflow and XY-C1 Build/TRX/artifact verification pending; no router/hardware L4 result is claimed.
+
+---
+
 ## 2026-11-29 — Make DHCP lease deadline creation and persistence fail closed
 
 - `add_lease()` previously cleared a client's existing table entry before checking the wall clock, then stored `time(NULL) + leasetime` without validating the 32-bit absolute deadline. A failed clock read or epoch overflow could erase a valid renewal or wrap a new deadline into the past. DHCPDECLINE used the same unchecked addition; DHCPRELEASE used a raw timestamp.

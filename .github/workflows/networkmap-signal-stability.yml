@@ -12,6 +12,8 @@ on:
       - "trunk/user/networkmap/src/tests/networkmap_packet_string_policy.c"
       - "trunk/user/networkmap/src/networkmap_output_file_policy.h"
       - "trunk/user/networkmap/src/tests/networkmap_output_file_policy.c"
+      - "trunk/user/networkmap/src/networkmap_pid_file_policy.h"
+      - "trunk/user/networkmap/src/tests/networkmap_pid_file_policy.c"
       - "trunk/user/networkmap/src/networkmap_peer_policy.h"
       - "trunk/user/networkmap/src/tests/networkmap_peer_policy.c"
       - "trunk/user/shared/src/include/ibox.h"
@@ -42,6 +44,8 @@ on:
       - "trunk/user/networkmap/src/tests/networkmap_packet_string_policy.c"
       - "trunk/user/networkmap/src/networkmap_output_file_policy.h"
       - "trunk/user/networkmap/src/tests/networkmap_output_file_policy.c"
+      - "trunk/user/networkmap/src/networkmap_pid_file_policy.h"
+      - "trunk/user/networkmap/src/tests/networkmap_pid_file_policy.c"
       - "trunk/user/networkmap/src/networkmap_peer_policy.h"
       - "trunk/user/networkmap/src/tests/networkmap_peer_policy.c"
       - "trunk/user/shared/src/include/ibox.h"
@@ -110,6 +114,14 @@ jobs:
             trunk/user/networkmap/src/tests/networkmap_output_file_policy.c \
             -o /tmp/networkmap-output-file-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/networkmap-output-file-policy
+      - name: Compile and run GNU89 atomic inode-owned networkmap PID lifecycle regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/networkmap/src \
+            trunk/user/networkmap/src/tests/networkmap_pid_file_policy.c \
+            -o /tmp/networkmap-pid-file-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/networkmap-pid-file-policy
       - name: Compile and run GNU89 networkmap UDP discovery peer regression
         run: |
           set -eu

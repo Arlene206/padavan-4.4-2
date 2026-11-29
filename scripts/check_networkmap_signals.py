@@ -61,6 +61,8 @@ packet_string_policy = read("trunk/user/networkmap/src/networkmap_packet_string_
 packet_string_test = read("trunk/user/networkmap/src/tests/networkmap_packet_string_policy.c")
 output_policy = read("trunk/user/networkmap/src/networkmap_output_file_policy.h")
 output_test = read("trunk/user/networkmap/src/tests/networkmap_output_file_policy.c")
+pid_policy = read("trunk/user/networkmap/src/networkmap_pid_file_policy.h")
+pid_test = read("trunk/user/networkmap/src/tests/networkmap_pid_file_policy.c")
 ibox_header = read("trunk/user/shared/src/include/ibox.h")
 test = read("trunk/user/networkmap/src/tests/networkmap_signal_policy.c")
 shared = read("trunk/user/networkmap/src/function.c")
@@ -462,6 +464,46 @@ for token in ("test_symlink_target_is_never_opened_or_truncated",
               "test_failed_rename_removes_staging_file",
               "networkmap static-IP snapshot symlink and atomic-publication policy: PASS"):
     assert token in output_test, token
+
+
+# PID publication replaces symlinks atomically; cleanup owns only the inode
+# it published, so stale daemons cannot remove a successor's PID file.
+assert '#include "networkmap_pid_file_policy.h"' in source
+main_body = function_body(source, "int main(")
+clear_body = function_body(source, "clear_resources(")
+assert 'networkmap_pid_file_publish("/var/run/networkmap.pid"' in main_body
+assert 'networkmap_pid_file_remove("/var/run/networkmap.pid"' in clear_body
+assert 'fopen("/var/run/networkmap.pid", "w")' not in source
+assert 'remove("/var/run/networkmap.pid")' not in source
+
+pid_lock = function_body(pid_policy, "networkmap_pid_file_lock(")
+pid_publish = function_body(pid_policy, "networkmap_pid_file_publish(")
+pid_remove = function_body(pid_policy, "networkmap_pid_file_remove(")
+assert "O_NOFOLLOW" in pid_lock
+assert "flock(fd, LOCK_EX)" in pid_lock
+assert "S_ISREG(st.st_mode)" in pid_lock
+assert "mkstemp(temp_path)" in pid_publish
+assert "fchmod(fd, 0644)" in pid_publish
+assert "write(fd, content + written" in pid_publish
+assert "rename(temp_path, path)" in pid_publish
+assert "identity->device = st.st_dev" in pid_publish
+assert "identity->inode = st.st_ino" in pid_publish
+assert "lstat(path, &st)" in pid_remove
+assert "st.st_dev == identity->device" in pid_remove
+assert "st.st_ino == identity->inode" in pid_remove
+assert pid_remove.index("lstat(path, &st)") < pid_remove.index("unlink(path)")
+for token in (
+    "networkmap_pid_file_publish(path, 101, &old_identity)",
+    "networkmap_pid_file_publish(path, 202, &new_identity)",
+    "networkmap_pid_file_remove(path, &old_identity)",
+    "networkmap_pid_file_remove(path, &new_identity)",
+    "symlink(target, path)",
+    "symlink(target, blocked_lock)",
+    "external replacement",
+    "networkmap_pid_file_publish(blocked_path, 505, &old_identity)",
+):
+    assert token in pid_test, ("PID lifecycle regression missing", token)
+assert "networkmap PID file atomic publish, symlink rejection and inode-owned cleanup: PASS" in pid_test
 
 
 # UDP discovery data must be attributed to the exact endpoint queried. Checking
