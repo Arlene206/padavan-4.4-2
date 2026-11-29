@@ -1,3 +1,11 @@
+## 2026-11-29 — Correct U2EC log-writer checker delimiter
+
+- Parent main: `23ba16e3c2e09673f1f7fe717e39dc4420ffdff0`. The U2EC GNU89/Werror ASan/UBSan regression passed, but source checker #46287609552 failed with `ValueError: substring not found`: the previous checker attempted to locate a function-body delimiter whose escaped newline sequence did not match the C source.
+- Removed the brittle substring/body-slicing check. The source checker now asserts exactly one production call to `u2ec_log_write_message(fp, format)` and rejects `fprintf(fp, format)` anywhere in usbsock.c. This does not weaken the behavior check or modify production/test code.
+- Exact 2561 U2EC test binary, MiniUPnP #46287410513, AI #46287410540 and Process #46287410563 PASS. Exact 2561 NVRAM #46287410514 remained in progress; XY-C1 #46287410500 remained in progress. Exact-head rerun is pending on this checker-only SHA.
+
+---
+
 ## 2026-11-29 — Fix U2EC log-writer checker scope
 
 - Parent main: `256184ab3fe6931100e30653fa5cf23648f398e1`. The new literal-log-message GNU89/Werror ASan/UBSan regression passed, proving percent conversion tokens are emitted unchanged. U2EC's source checker then failed because its generic function locator found the earlier `hotplug_print()` prototype and treated the next unrelated function body as its scope.
