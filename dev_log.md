@@ -1,3 +1,11 @@
+## 2026-11-29 — Exclude C literals and comments from PPPD syscall checks
+
+- Exact main SHA `e53aac72e81d6c299860e2c8135dbfcad5bbd0a2`, Process lifecycle run #46228405321 failed at the PPPD source contract after the crond policy regression, crond source contract and PPPD GNU89/ASan/UBSan wait-policy binary passed. The regex added in e53aac72 still searched raw source text, so the diagnostic string "Call manager waitpid(%d) failed" was misidentified as an executable syscall.
+- Added a small C lexical masker for comments and string/character literals before checking the PPTP function for a direct waitpid() call. Added checker self-tests proving diagnostic text is ignored while a real call remains detectable. Production source and runtime policy are unchanged.
+- The new Process and AI handoff Actions must validate this exact commit; no local full checkout, MIPS build or hardware test is claimed.
+
+---
+
 ## 2026-11-29 — Correct PPPD checker regex escaping
 
 - The exact source-contract fix at `64c465889acd2b54f166e99734c2efdb24d2b20a` used a raw Python regex but contained doubled backslashes, which would match literal backslash characters instead of a `waitpid(` call token.

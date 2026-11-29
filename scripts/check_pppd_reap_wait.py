@@ -31,6 +31,20 @@ def body(text: str, marker: str) -> str:
     raise AssertionError("unterminated function: " + marker)
 
 
+def c_code_without_literals_and_comments(text: str) -> str:
+    """Mask C comments and string/character literals before matching calls."""
+    token = re.compile(
+        r'"(?:\\.|[^"\\])*"|'
+        r"'(?:\\.|[^'\\])*'|"
+        r"/\*.*?\*/|//[^\r\n]*",
+        re.DOTALL,
+    )
+    return token.sub(
+        lambda match: "\n" * match.group(0).count("\n"),
+        text,
+    )
+
+
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise AssertionError(message)
@@ -89,9 +103,17 @@ try:
             "WINBIND must not reap arbitrary pppd children with wait()/waitpid()")
     require('#include "../../pppd_wait_retry_policy.h"' in pptp_source,
             "PPTP plugin must use pppd's shared bounded wait policy")
-    require("pppd_waitpid_with_retry(" in pptp_wait and
-            re.search(r"\bwaitpid\s*\(", pptp_wait) is None,
+    pptp_wait_code = c_code_without_literals_and_comments(pptp_wait)
+    require(re.search(r"\bwaitpid\s*\(", pptp_wait_code) is None,
+            "PPTP call manager must not directly call waitpid")
+    require("pppd_waitpid_with_retry(" in pptp_wait_code,
             "PPTP call manager must use the bounded exact-child wait wrapper")
+    require(re.search(r"\bwaitpid\s*\(", c_code_without_literals_and_comments(
+                'error("Call manager waitpid(%d) failed");')) is None,
+            "C string literals must not be interpreted as syscall calls")
+    require(re.search(r"\bwaitpid\s*\(", c_code_without_literals_and_comments(
+                "waitpid(pid, &status, 0);")) is not None,
+            "actual C waitpid calls must remain detectable")
     require("if (wait_result != pid)" in pptp_wait and
             pptp_wait.index("if (wait_result != pid)") < pptp_wait.index("WIFEXITED(status)"),
             "PPTP must validate wait success before examining child status")
