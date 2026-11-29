@@ -38,6 +38,7 @@
 #include <process_io_retry_policy.h>
 #include "lpd_child_reap_policy.h"
 #include "lpd_socket_send_policy.h"
+#include "lpd_printer_io_policy.h"
 
 #include <bin_sem_asus.h>
 #include <nvram_linux.h>
@@ -55,6 +56,13 @@ lpd_system_write(int fd, const void *buffer, size_t length, void *context)
 {
     (void)context;
     return write(fd, buffer, length);
+}
+
+static int
+lpd_system_printer_status(int fd, int *status, void *context)
+{
+    (void)context;
+    return ioctl(fd, LPGETSTATUS, status);
 }
 
 /*Lisa*/
@@ -877,23 +885,32 @@ int processReq(int sockfd)
                             return(0);
                         }
                         
-                        ioctl(fdPRN,LPGETSTATUS,&prnstatus);
-                        
+                        if (lpd_printer_status_with(
+                                fdPRN, &prnstatus,
+                                lpd_system_printer_status, NULL) < 0) {
+                            int status_errno = errno;
+
+                            (void)close(fdPRN);
+                            fdPRN = -1;
+                            errno = status_errno;
+                            body[0] = ERR_SERVER_LPT_FAIL;
+                            lpd_send_all_with_retry(sockfd, (const char *)&pktRes,
+                                                    sizeof(pktRes), lpd_system_send, NULL);
+                            lpd_send_all_with_retry(sockfd, body, sizeof(body),
+                                                    lpd_system_send, NULL);
+                            free(para_buf);
+                            return(0);
+                        }
+
                         if(prnstatus != 0)
                         {
-                            //remark PRINT("prnstatus != 0\n"); 
+                            (void)close(fdPRN);
+                            fdPRN = -1;
                             body[0] = ERR_SERVER_OCCUPIED;
-                            
-                            /*******************************************************************************/
-                            /* why we are using ERR_SERVER_OCCUPIED instead of ERR_SERVER_LPT_FAIL here ?? */
-                            /* Because ERR_SERVER_OCCUPIED will let user try again & again. Using          */
-                            /* ERR_SERVER_LPT_FAIL will fail the reques                                    */
-                            /*******************************************************************************/
-    
-                            //Send header
-                            lpd_send_all_with_retry(sockfd, (const char *)&pktRes, sizeof(pktRes), lpd_system_send, NULL);
-                            //Send body 
-                            lpd_send_all_with_retry(sockfd, body, sizeof(body), lpd_system_send, NULL);
+                            lpd_send_all_with_retry(sockfd, (const char *)&pktRes,
+                                                    sizeof(pktRes), lpd_system_send, NULL);
+                            lpd_send_all_with_retry(sockfd, body, sizeof(body),
+                                                    lpd_system_send, NULL);
                             free(para_buf);
                             return(0);
                         }
@@ -1094,8 +1111,10 @@ int processReq(int sockfd)
             //We receive Data
             int     res_fwrite;
             int     res_total_fwrite;
-            int     write_len;
             int     total_len;
+            int     write_failed = 0;
+            int     write_errno = 0;
+            int     write_result;
             PBYTE   write_buf;
             int prnstatus=0;
 
@@ -1147,7 +1166,6 @@ int processReq(int sockfd)
             pbuf.len = pHdrData->DataLength;
             pbuf.buf = para_buf;
             
-            write_len = 0;
             total_len = pHdrData->DataLength;
             write_buf = para_buf;
             res_fwrite = 0;
@@ -1155,115 +1173,79 @@ int processReq(int sockfd)
             
             //remark PRINT("total_len %d\n",total_len);
             
-            while(total_len > 0)
+            /* Validate every ioctl count before using it in pointer arithmetic. */
+            while (total_len > 0)
             {
-                if(total_len > 4096)
-                {
-                    pbuf.len = 4096;
-                    pbuf.buf = write_buf;
-                    res_fwrite = ioctl(fdPRN,LPWRITEDATA,&pbuf);
+                int chunk_len = total_len > 4096 ? 4096 : total_len;
+                DWORD retry = 0;
 
-                    if(res_fwrite != 4096)
-                    {
-                        DWORD retry = 0;
-                        
-                        ioctl(fdPRN,LPGETSTATUS,&prnstatus);
-                        
-                        //remark PRINT("prnstatus %d\n",prnstatus);
+                pbuf.len = chunk_len;
+                pbuf.buf = write_buf;
+                res_fwrite = 0;
+                write_result = ioctl(fdPRN, LPWRITEDATA, &pbuf);
+                if (lpd_printer_write_progress(
+                        chunk_len, &res_fwrite, write_result) < 0) {
+                    write_failed = 1;
+                    write_errno = errno;
+                }
 
-                        while( ((prnstatus == 0) || (prnstatus & LP_PBUSY)) && (res_fwrite != 4096) && (retry < 3))
-                        {
-                            //remark PRINT("}}}}}}}}}}}} res_fwrite %d\n",res_fwrite);
-                            pbuf.len = 4096 - res_fwrite;
-                            pbuf.buf = &(write_buf[res_fwrite]);
-                            //usleep(500); //why we don't use usleep here ?? becuse usleep will sleep longer then we expect in iBox
-                            sleep(1);
-                            res_fwrite = res_fwrite + ioctl(fdPRN,LPWRITEDATA,&pbuf);
-                            //remark PRINT("}}}}}}}}}}}} res_fwrite %d\n",res_fwrite);
-                            ioctl(fdPRN,LPGETSTATUS,&prnstatus);
-
-                            //remark PRINT("retry %d\n",retry);
-                            retry ++;   
-                        }
-                        
+                if (!write_failed && res_fwrite != chunk_len) {
+                    if (lpd_printer_status_with(
+                            fdPRN, &prnstatus,
+                            lpd_system_printer_status, NULL) < 0) {
+                        write_failed = 1;
+                        write_errno = errno;
                     }
-                    
-                    res_total_fwrite = res_total_fwrite + res_fwrite;
-                    
-                    if(res_fwrite != 4096)
-                    {
-                        break;
-                    }
-                    else
-                    {
-                        total_len = total_len - 4096;
-                        if(total_len == 0)
-                        {
-                            //remark PRINT("total_len == 0 \n");
+
+                    while (!write_failed &&
+                           ((prnstatus == 0) || (prnstatus & LP_PBUSY)) &&
+                           res_fwrite != chunk_len && retry < 3) {
+                        pbuf.len = chunk_len - res_fwrite;
+                        pbuf.buf = write_buf + res_fwrite;
+                        sleep(1);
+                        write_result = ioctl(fdPRN, LPWRITEDATA, &pbuf);
+                        if (lpd_printer_write_progress(
+                                chunk_len, &res_fwrite, write_result) < 0) {
+                            write_failed = 1;
+                            write_errno = errno;
                             break;
                         }
-                        write_buf = &(write_buf[4096]);
-                    }
-
-                    //remark PRINT("res_total_fwrite %d -- res_fwrite %d \n",res_total_fwrite,res_fwrite);
-                    
-                }
-                else
-                {
-                    pbuf.len = total_len;
-                    pbuf.buf = write_buf;
-                    res_fwrite = ioctl(fdPRN,LPWRITEDATA,&pbuf);
-
-                    //remark PRINT("PPPPPPP res_fwrite %d\n",res_fwrite);
-                    if(res_fwrite != total_len)
-                    {
-                        DWORD retry = 0;
-
-                        ioctl(fdPRN,LPGETSTATUS,&prnstatus);
-                        //remark PRINT("prnstatus %d\n",prnstatus);
-                        
-                        while( ((prnstatus == 0) || (prnstatus & LP_PBUSY))  && (res_fwrite != total_len) && (retry < 3))
-                        {
-                            pbuf.len = total_len - res_fwrite;
-                            pbuf.buf = &(write_buf[res_fwrite]);
-                            //usleep(500); //why we don't use usleep here ?? becuse usleep will sleep longer then we expect in iBox
-                            sleep(1);
-                            res_fwrite = res_fwrite + ioctl(fdPRN,LPWRITEDATA,&pbuf);
-                            //remark PRINT("}}}}}}}}}}}} res_fwrite %d\n",res_fwrite);
-                            ioctl(fdPRN,LPGETSTATUS,&prnstatus);
-                            //remark PRINT("retry %d\n",retry);
-                            retry ++;   
+                        if (lpd_printer_status_with(
+                                fdPRN, &prnstatus,
+                                lpd_system_printer_status, NULL) < 0) {
+                            write_failed = 1;
+                            write_errno = errno;
+                            break;
                         }
-                        
+                        retry++;
                     }
-
-                    res_total_fwrite = res_total_fwrite + res_fwrite;
-                    //remark PRINT("res_total_fwrite %d -- res_fwrite %d \n",res_total_fwrite,res_fwrite);
-                    break;
                 }
-                
+
+                res_total_fwrite += res_fwrite;
+                if (write_failed || res_fwrite != chunk_len)
+                    break;
+
+                total_len -= chunk_len;
+                write_buf += chunk_len;
             }
-                
-                
+
             //remark PRINT("WritePrint %d - %d bytes\n",res_total_fwrite,pHdrData->DataLength);
 
             if(res_total_fwrite != pHdrData->DataLength)
             {
-                int tmp=0;
                 //remark PRINT("res_total_fwrite != pHdrData->DataLength \n");
-                ioctl(fdPRN,LPGETSTATUS,&prnstatus);
-                
-                //remark PRINT("prnstatus %08X \n",prnstatus);
-                
-                if((prnstatus & LP_PERRORP) == 1 ) //Printer off-line
-                {
-                    //remark PRINT("Printer off-line -- prnstatus %d\n",prnstatus);
-                    res_total_fwrite = res_total_fwrite|0x8000;
-                }
-                else
-                {
-                    //remark PRINT("Paper Empty -- prnstatus %d\n",prnstatus);
-                    res_total_fwrite = res_total_fwrite|0x4000;
+                if (write_failed) {
+                    if (write_errno > 0)
+                        errno = write_errno;
+                    res_total_fwrite |= 0x8000;
+                } else if (lpd_printer_status_with(
+                               fdPRN, &prnstatus,
+                               lpd_system_printer_status, NULL) < 0) {
+                    res_total_fwrite |= 0x8000;
+                } else if((prnstatus & LP_PERRORP) == 1 ) {
+                    res_total_fwrite |= 0x8000;
+                } else {
+                    res_total_fwrite |= 0x4000;
                 }
 		check_prn_status("BUSY or ERROR", clientaddr);
             }

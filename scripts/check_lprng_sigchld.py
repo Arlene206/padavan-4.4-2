@@ -2,6 +2,8 @@
 from pathlib import Path
 
 source = Path("trunk/user/LPRng/src/src/common/lpd.c").read_text()
+printer_policy = Path("trunk/user/LPRng/src/src/include/lpd_printer_io_policy.h").read_text()
+printer_test = Path("trunk/user/LPRng/src/src/tests/lpd_printer_io_policy.c").read_text()
 start = source.rindex("void sig_child(int sig)")
 opening = source.index("{", start)
 depth = 0
@@ -217,5 +219,26 @@ status_write = status_fn.index("fprintf(STATUSFILE")
 status_close = status_fn.index("fclose(STATUSFILE)")
 assert open_check < status_write < status_close
 assert "syslog(LOG_ERR, " in status_fn[open_check:status_write]
+
+
+# Printer status and write byte counts must fail closed before any pointer use.
+assert '#include "lpd_printer_io_policy.h"' in source
+assert "lpd_system_printer_status(int fd, int *status" in source
+assert source.count("lpd_printer_status_with(") == 4
+assert "ioctl(fdPRN,LPGETSTATUS" not in source
+assert source.count("lpd_printer_write_progress(") == 2
+assert "pbuf.len = chunk_len - res_fwrite" in source
+assert "pbuf.buf = write_buf + res_fwrite" in source
+assert "if (write_failed || res_fwrite != chunk_len)" in source
+for token in ("result < 0 && saved_errno > 0 ? saved_errno : EIO",
+              "result > requested - *completed", "*completed += result"):
+    assert token in printer_policy, token
+for token in ("test_status_query_requires_a_real_success",
+              "test_status_query_rejects_invalid_inputs",
+              "test_write_progress_accepts_bounded_counts",
+              "test_negative_and_oversized_writes_never_advance",
+              "test_write_progress_rejects_invalid_state",
+              "LPD printer status and write-count policy: PASS"):
+    assert token in printer_test, token
 
 print("LPRng signal-handler safety integration contract: PASS")
