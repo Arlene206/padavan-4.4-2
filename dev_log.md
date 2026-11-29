@@ -1,3 +1,11 @@
+## 2026-11-29 — Restore cross-session mandate after handoff validator failure
+
+- Exact-head AI handoff documentation run #46315117485 on `b977cbde97c16fcb952bc0558544138e561138ae` failed because the live `SESSION_HANDOFF.md` had lost the required literal heading `# Cross-session execution mandate`. The failure was documentation governance, not a source or regression failure.
+- Restored the required cross-session execution mandate and all required handoff sections, and refreshed the first action and validation boundary with exact SHA results: WSD XML/reflection #46315117437 PASS, WSD TCP send #46315117450 PASS, HTTP framing #46315117499 PASS, MiniUPnP #46315117449 PASS, Process inventory #46315117426 PASS, NVRAM transaction audit #46315117492 PASS. XY-C1 #46315117424 remained in progress at Build XY-C1 with TRX/artifact pending.
+- This is a focused repair for a real validator failure. Exact-head AI handoff rerun pending; no firmware L3/L4 claim for the WSD source SHA.
+
+---
+
 ## 2026-11-29 — Reject truncated WSD discovery datagrams before parsing
 
 - `wsd_recv()` used `recvfrom()` with a fixed 9,999-byte payload capacity but could not inspect `MSG_TRUNC`. Oversized datagrams could be silently clipped and their prefix dispatched to the WSD XML/action parser as a normal message.
