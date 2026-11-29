@@ -1,3 +1,14 @@
+## 2026-11-30 01:40 CST (UTC+8) — Fix DHCP relay XID fixture missing stdint declarations
+
+- Parent main SHA: `748aa8096105b3c7771241aa0d07ba90983fa28b`.
+- Exact-SHA relay XID workflow #46295317548 failed at the GNU89/Werror compile step before executing tests: the newly introduced `udhcp_relay_xid_policy.h` and fixture used `uint32_t`/`uint8_t` without including `<stdint.h>`. The error is a header self-containment/fixture include defect, not a policy assertion failure.
+- Added explicit `<stdint.h>` includes to both the reusable policy header and standalone host fixture. The source checker now requires both includes to prevent recurrence.
+- No existing production relay logic or XID matching expectations changed. Re-run the focused exact-head XID workflow after this correction.
+- The same parent SHA `748aa809` DHCP relay select bounds #46295317686, giaddr/hop limit #46295317499, MiniUPnP #46295317366, AI handoff #46295317368, relay response destination #46295317413 and select-error #46295317424 PASS; XY-C1 and unrelated USB/NVRAM/process audits were still running at last poll.
+- Next: require the XID regression to compile and pass, then resume the staged UDHCP FD_SETSIZE safety slice using the then-live main tree (the initial prepared commit lost its expected-SHA lease to an independent main update and was not promoted).
+
+---
+
 ## 2026-11-30 03:10 CST (UTC+8) — Reject ambiguous DHCP relay reply keys across client interfaces
 
 - Parent main SHA: `81744678a36c3a43fe35fb4a1c9da22ffe61688e`.

@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0 */
+#include <stdint.h>
+
 #ifndef UDHCP_RELAY_XID_POLICY_H
 #define UDHCP_RELAY_XID_POLICY_H
 

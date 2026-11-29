@@ -1,4 +1,5 @@
 /* GNU89 regression tests for bounded DHCP relay transaction state. */
+#include <stdint.h>
 #include <assert.h>
 #include <stdio.h>
 

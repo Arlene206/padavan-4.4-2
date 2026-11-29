@@ -31,6 +31,8 @@ xid_del_item = body(relay, "xid_del_item(struct xid_item *target)")
 pass_to_server = body(relay, "pass_to_server(struct dhcp_packet *p")
 pass_to_client = body(relay, "pass_to_client(struct dhcp_packet *p")
 
+assert "#include <stdint.h>" in policy
+assert "#include <stdint.h>" in test
 assert "UDHCP_RELAY_MAX_PENDING_XIDS 1024U" in policy
 assert "budget->pending >= UDHCP_RELAY_MAX_PENDING_XIDS" in policy
 assert "++budget->pending" in policy
