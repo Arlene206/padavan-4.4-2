@@ -1,6 +1,9 @@
 #ifndef LPD_FILE_TRANSFER_POLICY_H
 #define LPD_FILE_TRANSFER_POLICY_H
 
+#include <ctype.h>
+#include <errno.h>
+
 /*
  * Write_fd_len_timeout() returns exactly zero on success and a negative
  * value on failure. A timeout invalidates the transfer even if the write
@@ -10,6 +13,82 @@ static inline int
 lpd_file_transfer_write_failed(int result, int timed_out)
 {
 	return result != 0 || timed_out != 0;
+}
+
+#define LPD_MAX_EXACT_FILE_LENGTH 9007199254740991.0
+
+/*
+ * RFC 1179 file lengths are unsigned decimal byte counts. Keep them inside
+ * the exact-integer range of double because the legacy transfer API and job
+ * accounting use double. Return 1 for a length, 0 for a non-length command,
+ * and -1 for malformed, non-decimal or out-of-range lengths.
+ */
+static inline int
+lpd_parse_file_length(const char *input, const char **filename, double *length)
+{
+	const unsigned char *cursor = (const unsigned char *)input;
+	double value = 0.0;
+
+	if (!input || !filename || !length) {
+		errno = EINVAL;
+		return -1;
+	}
+	while (*cursor && isspace(*cursor))
+		++cursor;
+	if (*cursor == '+' || *cursor == '-') {
+		errno = EINVAL;
+		return -1;
+	}
+	if (cursor[0] && cursor[1] && cursor[2] &&
+	    ((tolower(cursor[0]) == 'n' && tolower(cursor[1]) == 'a' &&
+	      tolower(cursor[2]) == 'n') ||
+	     (tolower(cursor[0]) == 'i' && tolower(cursor[1]) == 'n' &&
+	      tolower(cursor[2]) == 'f'))) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (*cursor < '0' || *cursor > '9') {
+		*filename = input;
+		return 0;
+	}
+
+	while (*cursor >= '0' && *cursor <= '9') {
+		unsigned int digit = (unsigned int)(*cursor - '0');
+
+		if (value > 900719925474099.0 ||
+		    (value == 900719925474099.0 && digit > 1U)) {
+			errno = ERANGE;
+			return -1;
+		}
+		value = value * 10.0 + (double)digit;
+		++cursor;
+	}
+	if (*cursor && !isspace(*cursor)) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	*filename = (const char *)cursor;
+	*length = value;
+	return 1;
+}
+
+/* Guard cumulative accounting against overflow and loss of integer precision. */
+static inline int
+lpd_file_job_size_add(double current, double next, double *total)
+{
+	if (!total || !(current >= 0.0) || !(next >= 0.0) ||
+	    current > LPD_MAX_EXACT_FILE_LENGTH ||
+	    next > LPD_MAX_EXACT_FILE_LENGTH) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (current > LPD_MAX_EXACT_FILE_LENGTH - next) {
+		errno = ERANGE;
+		return -1;
+	}
+	*total = current + next;
+	return 0;
 }
 
 #endif /* LPD_FILE_TRANSFER_POLICY_H */

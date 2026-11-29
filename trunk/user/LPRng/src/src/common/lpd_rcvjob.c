@@ -42,6 +42,7 @@
 
 #include "lpd_remove.h"
 #include "lpd_rcvjob.h"
+#include "lpd_file_transfer_policy.h"
 #include "lpd_jobs.h"
 #ifdef JYDEBUG//JYWeng
 FILE *aaaaaa;
@@ -129,6 +130,8 @@ int Receive_job( int *sock, char *input )
 	int status = 0;				/* status of the last command */
 	double len;					/* length of last read */
 	char *s, *filename;			/* name of control or data file */
+	const char *filename_end;
+	int file_length_result;
 	int temp_fd = -1;				/* used for file opening and locking */
 	int filetype;				/* type of file - control or data */
 	int fd;						/* for log file */
@@ -327,8 +330,9 @@ fclose(aaaaaa);
 		/* make sure we have length and filename */
 
 		filename = 0;
-		file_len = strtod(line+1,&filename);
-		if ((line+1) == filename){
+		file_length_result = lpd_parse_file_length(line + 1,
+							 &filename_end, &file_len);
+		if (file_length_result == 0) {
 			/* Recover from Apple Desktop Printing stupidity.
 			   It occasionally resends the queue selection cmd.
 			   Darian Davis DD 03JUL2000 */
@@ -336,6 +340,13 @@ fclose(aaaaaa);
 			LOGERR(LOG_ERR)"Recovering from incorrect job submission");
 			continue;
 		}
+		if (file_length_result < 0) {
+			ack = ACK_STOP_Q;
+			SNPRINTF(error, errlen)
+				_("invalid file length in control line '%s'"), line );
+			goto error;
+		}
+		filename = (char *)filename_end;
 
 		if( filename ){
 			while( isspace(cval(filename)) ) ++filename;
@@ -359,7 +370,12 @@ fclose(aaaaaa);
 		 * This is done here so that we can neatly clean up
 		 * if we need to. Note we do this after we truncate...
 		 ************************************************/
-		jobsize += file_len;
+		if (lpd_file_job_size_add(jobsize, file_len, &jobsize) != 0) {
+			ack = ACK_STOP_Q;
+			SNPRINTF(error, errlen)
+				_("print job size exceeds the supported file-length range") );
+			goto error;
+		}
 		read_len = file_len;
 
 

@@ -6,6 +6,8 @@ ROOT = Path(".")
 source = (ROOT / "trunk/user/LPRng/src/src/common/linksupport.c").read_text()
 receive = (ROOT / "trunk/user/LPRng/src/src/common/lpd_rcvjob.c").read_text()
 policy = (ROOT / "trunk/user/LPRng/src/src/include/lpd_file_transfer_policy.h").read_text()
+receive_policy = policy
+receive = (ROOT / "trunk/user/LPRng/src/src/common/lpd_rcvjob.c").read_text()
 test = (ROOT / "trunk/user/LPRng/src/src/tests/lpd_file_transfer_policy.c").read_text()
 makefile = (ROOT / "trunk/user/LPRng/src/src/Makefile.brcm").read_text()
 
@@ -32,10 +34,26 @@ assert "Link_file_read_test( ShortRemote_FQDN, sock," in branch
 assert "else\t{" in branch
 
 assert "return result != 0 || timed_out != 0;" in policy
+assert '#include "lpd_file_transfer_policy.h"' in receive
+assert "lpd_parse_file_length(line + 1," in receive
+assert "strtod(line+1,&filename)" not in receive
+assert "file_length_result < 0" in receive
+assert "lpd_file_job_size_add(jobsize, file_len, &jobsize)" in receive
+assert "LPD_MAX_EXACT_FILE_LENGTH 9007199254740991.0" in receive_policy
+assert "900719925474099.0" in receive_policy
+assert "if (*cursor && !isspace(*cursor))" in receive_policy
 for token in (
     "test_complete_write_is_success",
     "test_failed_or_unexpected_write_results_fail_closed",
     "test_timeout_fails_even_after_write_helper_success",
+    "test_file_length_parser_accepts_unsigned_decimal_counts",
+    "test_file_length_parser_rejects_ambiguous_numeric_forms",
+    "test_file_length_parser_distinguishes_non_length_commands",
+    "test_cumulative_job_length_is_bounded",
+    "9007199254740992 data",
+    "\"NaN data\"",
+    "\"Infinity data\"",
+    "lpd_file_job_size_add(LPD_MAX_EXACT_FILE_LENGTH, 1.0",
     "lpd_file_transfer_write_failed(-1, 0)",
     "lpd_file_transfer_write_failed(0, 1)",
 ):
