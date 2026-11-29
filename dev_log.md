@@ -1,3 +1,15 @@
+## 2026-11-29 — Stop LPRng listener select busy-loop
+
+- Parent main SHA: `76f7f36bdd7ad4fa74e86929b96d61d3543c8866`; source, policy, regression, checker and handoff update is THIS COMMIT.
+- `lpd` previously ignored every negative listener `select()` result and immediately retried. Only `EINTR` is transient; errors such as `EBADF` otherwise produce an unbounded accept-loop CPU spin and leave the printer service unavailable.
+- Added `lpd_select_error_should_retry()`; preserve retry on `EINTR`, capture and restore errno for all other failures, log the cause and exit nonzero. Keep the PID file for stale-instance detection: the shared PID/start-time reader recognizes the dead process, and startup's atomic pidfile rename replaces it safely.
+- Added GNU89/Werror regression cases for EINTR, EBADF, EIO, zero errno, timeout and ready outcomes. Extended the process-lifecycle source contract and both push/PR workflow path filters for the new policy header.
+- No local checkout/local compile is available. Exact-head LPD policy and source-contract Actions are pending.
+- Previous p910nd regression #46317457799, process lifecycle #46317456627, NVRAM #46317456652, handoff docs #46317456738 and MiniUPnP #46317456600 all PASS on `76f7f36`. XY-C1 #46317456664 was still at Build XY-C1; TRX and artifact upload had not started. RAETH exact run #46317370262 PASS on `f872b3a`.
+- Next: require this exact-head process-lifecycle regression PASS, then check same-SHA XY-C1 Build/TRX/artifact.
+
+---
+
 ## 2026-11-29 — Quiesce p910nd source after hard read errors
 
 - Parent main SHA: `f872b3a25911b9ee86dcc4af44f5fbeb01a64fe6`; this source/test/handoff update is THIS COMMIT.

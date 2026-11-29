@@ -35,6 +35,7 @@
 #include <process_inventory.h>
 #include <process_pidfile.h>
 #include "lpd_pidfile_policy.h"
+#include "lpd_select_error_policy.h"
 #include "lpd_read_length_policy.h"
 #include <process_io_retry_policy.h>
 #include "lpd_child_reap_policy.h"
@@ -612,17 +613,18 @@ int main(int argc, char *argv[])
 
         select_timeout.tv_sec = 1;
         select_timeout.tv_usec = 0;
-	if((err_select=select(nfds+1, &rfds, (fd_set *)0, (fd_set *)0,
-                              &select_timeout)) < 0)
-	{
-//JY1120	printf("select error on sockfd: error=%d\n", errno);
-		/**/
-//		printf("sockfd_FD_ISSET=%d\n", FD_ISSET(sockfd, &rfds));
-//JY1120		printf("sockfd_ASUS FD_ISSET=%d\n", FD_ISSET(sockfd_ASUS, &rfds));
-		/**/
-//		if(errno != 4)//JY1113: delete
-		//syslog(LOG_NOTICE, "select error %d\n", err_select);
-		continue;
+	err_select = select(nfds+1, &rfds, (fd_set *)0, (fd_set *)0,
+			    &select_timeout);
+	if (err_select < 0) {
+		int select_errno = errno;
+
+		if (lpd_select_error_should_retry(err_select, select_errno))
+			continue;
+
+		/* A broken listener descriptor cannot be recovered by retrying. */
+		errno = select_errno;
+		syslog(LOG_ERR, "LPD listener select failed; terminating daemon: %m");
+		exit(1);
 	}
         if (err_select == 0)
             continue;

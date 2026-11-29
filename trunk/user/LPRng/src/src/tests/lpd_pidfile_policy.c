@@ -5,6 +5,7 @@
 #include <string.h>
 #include <process_io_retry_policy.h>
 #include "lpd_pidfile_policy.h"
+#include "lpd_select_error_policy.h"
 
 static void expect_valid(const char *text, size_t length, pid_t expected)
 {
@@ -168,6 +169,16 @@ static void test_stream_write_propagates_non_eintr_error(void)
     assert(state.calls == 1U);
 }
 
+static void test_lpd_listener_select_retries_only_after_eintr(void)
+{
+	assert(lpd_select_error_should_retry(-1, EINTR));
+	assert(!lpd_select_error_should_retry(-1, EBADF));
+	assert(!lpd_select_error_should_retry(-1, EIO));
+	assert(!lpd_select_error_should_retry(-1, 0));
+	assert(!lpd_select_error_should_retry(0, EINTR));
+	assert(!lpd_select_error_should_retry(1, EINTR));
+}
+
 int main(void)
 {
 	char maximum[32];
@@ -178,6 +189,7 @@ int main(void)
 	test_stream_write_succeeds_after_eight_interruptions();
 	test_stream_write_stops_after_retry_budget();
 	test_stream_write_propagates_non_eintr_error();
+	test_lpd_listener_select_retries_only_after_eintr();
 	expect_valid("2", 1, (pid_t)2);
 	expect_valid("00042", 5, (pid_t)42);
 	snprintf(maximum, sizeof(maximum), "%d", INT_MAX);

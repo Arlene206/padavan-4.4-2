@@ -691,6 +691,8 @@ assert 'unlink("/var/run/lpdparent.pid")' not in stop_lpd
 print("process inventory and lifecycle integration contract: PASS")
 
 lpd_source = (root / "trunk/user/LPRng/src/src/common/lpd.c").read_text()
+lpd_select_policy = (root / "trunk/user/LPRng/src/src/include/lpd_select_error_policy.h").read_text()
+lpd_policy_test = (root / "trunk/user/LPRng/src/src/tests/lpd_pidfile_policy.c").read_text()
 pid_writer = lpd_source.split("static int update_pidfile(void)", 1)[1].split("static int read_lpd_pidfile_legacy", 1)[0]
 assert 'process_pidfile_write("/var/run/lpdparent.pid", "lpd")' in pid_writer
 assert "O_CREAT | O_EXCL" not in pid_writer
@@ -717,6 +719,18 @@ assert "fscanf(fp, \"%d\", &pid)" not in lpd_source
 assert "if (pid == getpid())" in lpd_source
 assert lpd_source.index("bind(sockfd") < lpd_source.index("update_pidfile() < 0")
 assert lpd_source.index("update_pidfile() < 0") < lpd_source.index("listen(sockfd")
+assert "return select_result < 0 && error_number == EINTR;" in lpd_select_policy
+assert "test_lpd_listener_select_retries_only_after_eintr" in lpd_policy_test
+select_call = lpd_source.index("err_select = select(")
+select_error = lpd_source.index("if (err_select < 0)", select_call)
+select_errno = lpd_source.index("int select_errno = errno;", select_error)
+retry_policy = lpd_source.index("lpd_select_error_should_retry(err_select, select_errno)", select_errno)
+retry_continue = lpd_source.index("continue;", retry_policy)
+fatal_log = lpd_source.index('syslog(LOG_ERR, "LPD listener select failed; terminating daemon: %m");', retry_continue)
+fatal_exit = lpd_source.index("exit(1);", fatal_log)
+accept_path = lpd_source.index("if(FD_ISSET(sockfd_ASUS, &rfds))", fatal_exit)
+assert select_call < select_error < select_errno < retry_policy < retry_continue < fatal_log < fatal_exit < accept_path
+assert "errno = select_errno;" in lpd_source[fatal_log - 80:fatal_log]
 
 
 pidfile_source = (root / "trunk/user/shared/src/process_pidfile.c").read_text()
