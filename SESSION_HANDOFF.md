@@ -1,38 +1,37 @@
-# Active session update — fail closed on PPPD passprompt child failures
+# Active session update — preserve UQMI child reaping after interrupted waitpid
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`, branch `main`; source baseline for this slice: `61a8c7d857d1a22d1ca186b566b45c4aaaac5c57`.
+- Repository `Arlene206/padavan-4.4-2`, branch `main`; source baseline for this slice: `05eb9992d2b3e79212266807521ead9a3d17114e`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only.
-- Startup protocol and prior handoff were recovered once; do not repeat the audit.
-- Bounded-I/O fixes already landed across USB printer exec pipes, RC storage/Samba/Optware, XUPnP, watchdog/firewall procfs, LAN auth/RWFS Optware, OpenVPN PID-file readers and shared shutils stdio.
-- Samba passdb child wait: `30d502502fabcdaf1c6a3f639436d1818aa32206`; Samba #46217580750 and AI #46217580689 PASS, plus same-SHA Process #46217580664, inventory #46217580794, NVRAM #46217580795 and USB storage #46217580703 PASS.
-- PPPD SIGCHLD reaper fix: `29cba0975592c4c7b1a96c109ea2415cc02c5135`; AI #46218083133, VPN lifecycle #46218083116 and process inventory #46218083171 PASS. Process #46218083254 was cancelled after checker correction moved main; replacement exact-main run #46218131285 for `61a8c7d` was still running. NVRAM #46218083174 and XY-C1 #46218083135 on `29cba097` were still active; XY was in Build. No TRX/artifact or L3 claim yet.
+- Startup protocol and earlier handoff were recovered once; do not repeat those audits.
+- Main history includes bounded-I/O/process fixes for USB printer exec pipes, RC storage/Samba/Optware, XUPnP, watchdog/firewall procfs, LAN auth/RWFS Optware, OpenVPN PID-file reads, shared shutils stdio, Samba child waits, PPPD SIGCHLD reaping and PPPD PAP passprompt child-status handling.
+- PPPD reaper: source fix `29cba0975592c4c7b1a96c109ea2415cc02c5135`; AI #46218083133, VPN lifecycle #46218083116 and inventory #46218083171 PASS. Process validation run #46218131285 on checker-only descendant `61a8c7d` PASS. XY-C1 #46218083135 remained at Build last checked; TRX/artifact not yet confirmed.
+- PPPD passprompt fail-closed fix: current parent `05eb9992d2b3e79212266807521ead9a3d17114e`; AI handoff #46218406571 PASS. Process #46218406560 and inventory #46218406548 were in progress; NVRAM #46218406627 was in progress. Local GNU89/Werror/ASan/UBSan regression PASS; full MIPS plugin build not claimed.
 
 ## Active task
 
-PPPD external PAP password prompter:
-- `plugins/passprompt.c` left `wstat` uninitialized when `waitpid(kid, ...)` failed with a non-EINTR error, then evaluated wait-status macros and returned success. Signalled or nonzero-exit child results were also warned about but accepted.
-- The diagnostic used `WEXITSTATUS(status)`, which references pppd's unrelated global exit status rather than the prompter child.
-- The fix retains the exact waitpid result, rejects any non-child result before reading `wstat`, and accepts a password only after normal exit with status zero.
-- Added GNU89/Werror ASan/UBSan host policy tests for success, nonzero exit, signal termination and failed wait, plus a source contract and process-lifecycle workflow integration.
+UQMI/libubox child reaper:
+- `trunk/user/uqmi/libubox/uloop.c::uloop_handle_processes()` cleared `do_sigchld` before calling raw `waitpid(-1, ..., WNOHANG)`. If waitpid returned EINTR, the reaper returned with no retry/deferred event, potentially leaving a child zombie and its registered process callback uncalled indefinitely.
+- The fix bounds consecutive EINTR retries at eight and schedules a one-second uloop timeout on exhaustion; the timeout callback re-arms `do_sigchld`, so recovery doesn't depend on a second child exit and doesn't busy-spin.
+- Added callback-driven GNU89/Werror ASan/UBSan tests for budget, exhaustion, ECHILD, no-ready-child and missing callback, plus a source-contract checker and USB-modem workflow integration.
 
 ## Verification boundary
 
-- Local passprompt policy regression: PASS with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
-- The exact source-integration/process workflow for this passprompt change is pending. No full MIPS plugin build is claimed.
-- PPPD reaper policy regression passed locally with GNU89/Werror/ASan/UBSan. Exact Process run #46218131285 for its checker-only descendant was still in progress at last poll; XY-C1 #46218083135 on production SHA `29cba097` was in Build; TRX/artifact not confirmed. NVRAM #46218083174 was also in progress.
-- No L3 until one exact SHA has XY-C1 Build, TRX and artifact upload PASS. No physical-router L4 claim.
+- Local UQMI/libubox wait-policy C regression: PASS with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
+- Exact-source USB modem lifecycle/workflow and full MIPS UQMI/libubox build are pending.
+- On `05eb999`, AI handoff #46218406571 PASS; Process lifecycle #46218406560, Process inventory #46218406548 and NVRAM #46218406627 were in progress at last poll.
+- No L3 unless same-source XY-C1 Build, TRX and artifact upload all PASS. No physical-router L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Check this passprompt commit's exact Process lifecycle and AI handoff Actions; fix any real source, test or checker failure.
-2. Recheck XY-C1 Build/TRX/artifact and NVRAM for `29cba097`; if pending, proceed with other independent process-lifecycle inventory candidates, especially production VPN/tunnel daemons.
-3. Keep the backup frozen and do not repeat completed audits.
+1. Check this UQMI reaper commit's exact USB modem workflow/source-contract and AI documentation runs; fix any causal failures.
+2. Poll the passprompt exact Process/inventory/NVRAM runs and the PPPD-source XY-C1 build/TRX/artifact; continue an independent production wait/reap audit while jobs run.
+3. Keep the backup frozen; don't repeat the startup audit.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state and compare this checkpoint against source baseline, exact-head Actions, validation boundary, blockers and exact first action. If accurate, do not make a documentation-only commit.
+The checkpoint is mandatory; documentation edits are conditional. Every session MUST compare this checkpoint against live source SHA, exact-head Actions, validation boundary, blockers and first action. If accurate, do not make a documentation-only commit.
 
 ## Cross-session execution mandate
 

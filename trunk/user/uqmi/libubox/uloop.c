@@ -28,6 +28,7 @@
 #include <stdbool.h>
 
 #include "uloop.h"
+#include "uloop_process_wait_policy.h"
 #include "utils.h"
 
 #ifdef USE_KQUEUE
@@ -47,6 +48,18 @@ static int poll_fd = -1;
 bool uloop_cancelled = false;
 bool uloop_handle_sigchld = true;
 static bool do_sigchld = false;
+
+static void
+uloop_sigchld_retry_cb(struct uloop_timeout *timeout)
+{
+	(void)timeout;
+	do_sigchld = true;
+}
+
+static struct uloop_timeout uloop_sigchld_retry = {
+	.cb = uloop_sigchld_retry_cb,
+};
+
 static int cur_fd, cur_nfds;
 
 #ifdef USE_KQUEUE
@@ -437,18 +450,32 @@ int uloop_process_delete(struct uloop_process *p)
 	return 0;
 }
 
+static pid_t
+uloop_process_waitpid_call(pid_t child, int *status, int options,
+                           void *context)
+{
+	(void)context;
+	return waitpid(child, status, options);
+}
+
 static void uloop_handle_processes(void)
 {
 	struct uloop_process *p, *tmp;
 	pid_t pid;
 	int ret;
+	int retry_exhausted = 0;
 
 	do_sigchld = false;
+	(void)uloop_timeout_cancel(&uloop_sigchld_retry);
 
 	while (1) {
-		pid = waitpid(-1, &ret, WNOHANG);
-		if (pid <= 0)
+		pid = uloop_process_waitpid_with_retry(-1, &ret, WNOHANG,
+			uloop_process_waitpid_call, NULL, &retry_exhausted);
+		if (pid <= 0) {
+			if (retry_exhausted)
+				(void)uloop_timeout_set(&uloop_sigchld_retry, 1000);
 			return;
+		}
 
 		list_for_each_entry_safe(p, tmp, &processes, list) {
 			if (p->pid < pid)

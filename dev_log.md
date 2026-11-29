@@ -1,3 +1,13 @@
+## 2026-11-29 — Preserve UQMI child reaping after waitpid EINTR
+
+- Parent main SHA: 05eb9992d2b3e79212266807521ead9a3d17114e; frozen backup unchanged.
+- Fixed `uloop_handle_processes()`: it cleared `do_sigchld` before the waitpid drain, then returned on EINTR. A competing signal could therefore consume the only reaper trigger and leave a child zombie/callback pending.
+- Added an eight-interruption wait policy; exhaustion schedules a one-second uloop timeout which re-arms `do_sigchld`. This preserves bounded work per event-loop turn and avoids a tight retry spin.
+- Added GNU89/Werror ASan/UBSan policy cases for normal retry, budget exhaustion, ECHILD, no ready child and invalid callback, plus source-contract and USB modem workflow integration.
+- Local host regression PASS. Exact-source USB modem/AI Actions and MIPS firmware verification pending.
+
+---
+
 ## 2026-11-29 — Fail closed on PPPD passprompt child failures
 
 - Parent main SHA: 61a8c7d857d1a22d1ca186b566b45c4aaaac5c57; frozen backup unchanged.

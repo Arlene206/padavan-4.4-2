@@ -71,6 +71,10 @@ on:
       - "trunk/user/uqmi/uqmi-status-file.h"
       - "trunk/user/uqmi/tests/status_file.c"
       - "trunk/user/uqmi/Makefile"
+      - "trunk/user/uqmi/libubox/uloop.c"
+      - "trunk/user/uqmi/libubox/uloop_process_wait_policy.h"
+      - "trunk/user/uqmi/libubox/tests/uloop_process_wait_policy.c"
+      - "scripts/check_uloop_process_reap.py"
       - "trunk/user/rc/src/modem_qmi_credentials_file.h"
       - "trunk/user/rc/src/tests/modem_qmi_credentials_file.c"
       - "scripts/check_uqmi_private_credentials.py"
@@ -163,6 +167,10 @@ on:
       - "trunk/user/uqmi/uqmi-status-file.h"
       - "trunk/user/uqmi/tests/status_file.c"
       - "trunk/user/uqmi/Makefile"
+      - "trunk/user/uqmi/libubox/uloop.c"
+      - "trunk/user/uqmi/libubox/uloop_process_wait_policy.h"
+      - "trunk/user/uqmi/libubox/tests/uloop_process_wait_policy.c"
+      - "scripts/check_uloop_process_reap.py"
       - "trunk/user/rc/src/modem_qmi_credentials_file.h"
       - "trunk/user/rc/src/tests/modem_qmi_credentials_file.c"
       - "scripts/check_uqmi_private_credentials.py"
@@ -1237,6 +1245,16 @@ jobs:
             trunk/user/uqmi/tests/nas_mode_policy.c \
             -o /tmp/uqmi-nas-mode-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uqmi-nas-mode-policy
+
+      - name: Compile and run bounded UQMI/libubox process reaper wait regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/uqmi/libubox \
+            trunk/user/uqmi/libubox/tests/uloop_process_wait_policy.c \
+            -o /tmp/uloop-process-wait-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/uloop-process-wait-policy
+          python3 scripts/check_uloop_process_reap.py
 
       - name: Verify QMI client IDs are only kept after atomic publication
         run: |
