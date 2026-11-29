@@ -21,6 +21,7 @@
 #include "raeth_qdma_idle_policy.h"
 #include "raeth_qdma_tx_map_rollback_policy.h"
 #include "raeth_qdma_reclaim_policy.h"
+#include "raeth_qdma_tx_queue_policy.h"
 
 /* skb->mark to queue mapping table */
 struct QDMA_txdesc *free_head;
@@ -1364,10 +1365,23 @@ int ei_qdma_start_xmit(struct sk_buff *skb, struct net_device *dev, int gmac_no)
 	unsigned int nr_frags = skb_shinfo(skb)->nr_frags, i;
 	struct skb_frag_struct *frag;
 	struct PSEUDO_ADAPTER *p_ad;
-	int ring_no;
+	unsigned int ring_no;
 	int tx_result;
 
-	ring_no = skb->queue_mapping + (gmac_no - 1) * gmac1_txq_num;
+	if (unlikely(raeth_qdma_tx_ring_index(
+			    (unsigned int)gmac_no, skb->queue_mapping,
+			    gmac1_txq_num, gmac2_txq_num, TOTAL_TXQ_NUM,
+			    &ring_no) != 0)) {
+		if ((ei_local->features & FE_GE2_SUPPORT) &&
+		    gmac_no == 2 && ei_local->pseudo_dev) {
+			p_ad = netdev_priv(ei_local->pseudo_dev);
+			p_ad->stat.tx_dropped++;
+		} else {
+			ei_local->stat.tx_dropped++;
+		}
+		dev_kfree_skb_any(skb);
+		return 0;
+	}
 
 #if defined(CONFIG_RA_HW_NAT)  || defined(CONFIG_RA_HW_NAT_MODULE)
 	if (ra_sw_nat_hook_tx) {

@@ -1,3 +1,11 @@
+## 2026-11-29 — Validate QDMA TX queue mapping before ring-array access
+
+- Parent main SHA: `b591161961a8d0c21d392dbc61647009257c9d6c`. QDMA TX derived `ring_no` directly from the device-local `skb->queue_mapping` plus the GMAC2 queue offset, then indexed `free_txd_num[ring_no]` and free-list state without checking the interface identity or the configured per-device queue count.
+- Added a pure queue-index policy that validates GMAC1/GMAC2 identity, the corresponding device-local queue bound and the final global ring bound before publishing an index. Invalid pairs drop and free the skb while accounting a TX drop, without dereferencing the ring arrays. Added GNU89 ASan/UBSan boundary cases and extended the QDMA source/workflow checks; XY-C1 filters include the production policy header.
+- Exact-head QDMA host/source and XY-C1 Build/TRX/artifact checks are pending. No local target compile or physical-router result is claimed.
+
+---
+
 ## 2026-11-29 — Validate QDMA descriptor reclaim pointers before release
 
 - Parent main SHA: `66ebe51ababa9a3ca9fe93c8b3d542d3468b23d8`. QDMA completion housekeeping trusted the hardware QTX_DRX_PTR and each descriptor NDP as pool indexes. An out-of-range or unaligned pointer could underflow base subtraction and index `txd_pool`, the page-mapping table or `skb_free` out of bounds; a corrupt NDP cycle could trap NAPI in an unbounded loop. Queue mapping silently mapped an unknown descriptor to queue zero.

@@ -7,6 +7,8 @@ ROOT = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth")
 SOURCE = (ROOT / "raether_qdma.c").read_text()
 POLICY = (ROOT / "raeth_qdma_reclaim_policy.h").read_text()
 TEST = (ROOT / "tests/raeth_qdma_reclaim_policy.c").read_text()
+QUEUE_POLICY = (ROOT / "raeth_qdma_tx_queue_policy.h").read_text()
+QUEUE_TEST = (ROOT / "tests/raeth_qdma_tx_queue_policy.c").read_text()
 
 
 def body(source: str, signature: str) -> str:
@@ -46,6 +48,17 @@ assert "offset % descriptor_size != 0ULL" in POLICY
 assert "offset >= descriptor_count" in POLICY
 assert "*visited_count >= descriptor_count" in POLICY
 assert "++*visited_count" in POLICY
+assert "queue_mapping >= gmac1_queue_count" in QUEUE_POLICY
+assert "queue_mapping >= gmac2_queue_count" in QUEUE_POLICY
+assert "queue_mapping >= total_queue_count - gmac1_queue_count" in QUEUE_POLICY
+for token in (
+    "test_gmac1_queue_mapping",
+    "test_gmac2_queue_mapping",
+    "test_invalid_interface_and_total_bounds",
+    "RAETH QDMA TX queue mapping bounds: PASS",
+):
+    assert token in QUEUE_TEST
+
 for token in (
     "test_descriptor_address_decode",
     "test_reclaim_walk_bounds",
@@ -77,5 +90,12 @@ assert validation_end < first_mutation
 assert "dtx_offset=(dma_ptr-ei_local->phy_txd_pool)/QTXD_LEN" not in housekeeping_compact
 assert "ring_no<0||ring_no>=TOTAL_TXQ_NUM" in housekeeping_compact
 assert "if((ei_local->features&FE_GE2_SUPPORT)&&ei_local->pseudo_dev)" in housekeeping_compact
+
+start_xmit = body(SOURCE, "int ei_qdma_start_xmit(")
+start_xmit_compact = compact(start_xmit)
+assert "raeth_qdma_tx_ring_index((unsignedint)gmac_no,skb->queue_mapping" in start_xmit_compact
+assert start_xmit_compact.index("raeth_qdma_tx_ring_index(") < start_xmit_compact.index(
+    "atomic_read(&ei_local->free_txd_num[ring_no])"
+)
 
 print("RAETH QDMA descriptor reclaim source contract: PASS")
