@@ -1,3 +1,8 @@
+## 2026-11-29 — Preserve the LPRng printer status file newline
+
+- Corrected the status-file write in the deferred child-reap callback so `PRN_CLIENT=""` ends with an actual newline escape, not a literal backslash followed by `n`. This preserves the original line-oriented status-file format.
+- The source contract now guards the exact newline escape and rejects the accidentally double-escaped form.
+
 ## 2026-11-28 — Guard LPRng listener descriptors before FD_SET
 
 - The main LPD accept loop also placed both LPR listener sockets into `fd_set` without checking `FD_SETSIZE`; optional raw-print listener setup had the same issue. A descriptor outside the representable range could corrupt the listener's stack/global fd_set before the newly hardened `waitsock()` was reached.

@@ -126,7 +126,7 @@ static void lpd_record_reaped_child(pid_t child, int status, void *context)
 
     statusFp = fopen(STATUS_FILE, "w");
     if (statusFp != NULL) {
-        fprintf(statusFp, "PRN_CLIENT=\"\"\\n");
+        fprintf(statusFp, "PRN_CLIENT=\"\"\n");
         fclose(statusFp);
     }
 
