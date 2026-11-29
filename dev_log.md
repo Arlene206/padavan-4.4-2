@@ -1,3 +1,13 @@
+## 2026-11-29 — Complete remaining MBIM/QMI source-checker marker repair
+
+- Parent main SHA: `a64596bdf0ffd5a9ea3c32d875c5beec75565a29`.
+- USB modem exact-SHA run #46298763266 on `6cc074d3` compiled and ran the MBIM fail-closed policy regression and all preceding modem/QMI fixtures, then failed only in the final QMI source checker. Two separate QMI body-boundary markers still searched for the old `const char*` spelling of the MBIM signature.
+- Updated both remaining source-checker markers to match `const char *control_node`; no production behavior or test logic changed.
+- On intervening exact SHA `a64596b`, AI docs #46299027320 and HTTPD select descriptor #46299027339 PASS. Process inventory #46299027303, NVRAM #46299027549, HTTPD auth #46299027420 and XY-C1 #46299027294 were still running. No current L3/L4 claim.
+- Next: require exact-SHA USB modem identity and AI docs PASS; poll pending audits and verify Build/TRX/artifact separately.
+
+---
+
 ## 2026-11-29 — Fail closed for unsupported MBIM NDIS control
 
 - Parent main SHA: `33660ad54d2dcaa1a9521116808c3fc964973569`.

@@ -5,28 +5,28 @@ Continue the same engineering stream on `main`; the next GPT must resume the act
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent main SHA for the MBIM control-path correction: `33660ad54d2dcaa1a9521116808c3fc964973569`.
-- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify, switch to or delete it. Only `main` and this preserved backup branch exist.
-- No local checkout is mounted. Do not claim a local full build, firmware L3 or physical hardware L4.
+- Parent main SHA for the MBIM QMI-checker signature repair: `a64596bdf0ffd5a9ea3c32d875c5beec75565a29`.
+- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve unchanged. Only `main` and this backup branch exist.
+- No local checkout is mounted; no local full firmware build or hardware L4 result is claimed.
 - Legacy PR #1 remains closed/unmerged. Preserve GPT Session Rotator.
 
 ## Active task
 
-Fail closed for NDIS devices using the MBIM transport while the repository still has no MBIM control implementation. In `ndis_control_network()`, the `cdc_mbim` branch previously sat inside the “WDM node exists” block and left `control_required=0`. When `mbim_control_network()` returned 1 (“not supported yet”), `modem_ndis_control_failed(0, 1)` treated this as optional and allowed WAN DHCP to start. If there was no matching WDM node, MBIM also fell through to the optional no-control return.
+Commit `6cc074d32372588dd859477650c377424c04ff22` makes `cdc_mbim` a required-control NDIS transport: missing matching `cdc-wdm` returns `ENODEV`; the unsupported backend returns `EOPNOTSUPP`; DHCP must not start without the control session. Its GNU89 modem WAN policy regression (including MBIM missing-node and unsupported-backend cases) passed in the USB modem workflow before the final source checker failed.
 
-This atomic source/test/workflow slice moves MBIM detection ahead of the optional-control fallback, marks MBIM control as required regardless of whether its WDM node exists, returns `ENODEV` when the matching control node is absent, and returns `EOPNOTSUPP` when the node exists but the backend is still unimplemented. The required-control gate then prevents DHCP from advertising a WAN without a control session. GNU89 regression covers both missing-node and unsupported-backend statuses; the workflow source contract pins the branch ordering and explicit errors. This does not add MBIM support.
+Exact-SHA USB modem workflow #46298763266 failed at its final QMI source-contract extraction: two remaining boundary markers still searched for `mbim_control_network(const char* control_node`, while the implementation signature is `const char *control_node`. This correction updates both remaining markers. It changes validation only, not production behavior or test semantics.
 
 ## Verification boundary
 
-- Parent exact SHA `33660ad54d2dcaa1a9521116808c3fc964973569`: LPRng SIGCHLD/receive-job regression #46298114330 PASS; Process lifecycle inventory #46298114470 PASS; NVRAM transaction boundary audit #46298114413 PASS.
-- XY-C1 firmware run #46298114500 on `33660ad` was in `Build XY-C1` at last poll; TRX verification and artifact upload were pending. No L3 claim yet.
-- The MBIM GNU89/Werror ASan/UBSan test and USB modem identity source contract require exact-SHA Actions after this commit. No local full RC/MIPS build or hardware L4 claim.
+- Exact SHA `6cc074d32372588dd859477650c377424c04ff22`: USB modem #46298763266 failed only at the final QMI source-checker boundary lookup after all preceding compile/run policy fixtures and source checks passed, including the new MBIM regression.
+- On subsequent exact SHA `a64596bdf0ffd5a9ea3c32d875c5beec75565a29`: AI handoff docs #46299027320 PASS; HTTPD select descriptor bounds #46299027339 PASS. Process inventory #46299027303, NVRAM #46299027549, HTTPD auth/security #46299027420 and XY-C1 #46299027294 were in progress at last poll.
+- XY-C1 #46299027294 had not yet completed Build/TRX/artifact at last poll. No firmware L3 or physical L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact-SHA Actions for this MBIM fail-closed slice. Require the USB modem identity regression and AI handoff documentation contract to PASS; inspect and fix any genuine test/checker failure.
-2. Check XY-C1 #46298114500 for Build, TRX verification and artifact upload separately; all must pass on the same source SHA before claiming firmware L3.
-3. Continue a concrete stability/security task outside the completed MBIM fail-closed and iNIC/UDHCP fixes. Do not repeat audits already marked PASS.
+1. Fetch current `main` and exact-SHA Actions for this MBIM checker correction. Require USB modem identity and AI docs to PASS; inspect any failure logs and correct actual defects.
+2. Poll XY-C1 #46299027294, NVRAM #46299027549, process inventory #46299027303 and HTTPD auth/security #46299027420. Distinguish Build, TRX and artifact stages; L3 requires all three to pass on one SHA.
+3. Continue an independent stability/security fix outside the completed MBIM/iNIC/UDHCP slices. Do not repeat audits already marked PASS.
 
 ## Mandatory handoff checkpoint
 
