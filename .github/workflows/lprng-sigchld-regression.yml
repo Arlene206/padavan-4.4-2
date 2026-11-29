@@ -14,6 +14,8 @@ on:
       - "trunk/user/LPRng/src/src/include/lpd_read_length_policy.h"
       - "trunk/user/LPRng/src/src/tests/lpd_read_length_policy.c"
       - "trunk/user/shared/src/process_io_retry_policy.h"
+      - "trunk/user/LPRng/src/src/include/lpd_socket_send_policy.h"
+      - "trunk/user/LPRng/src/src/tests/lpd_socket_send_policy.c"
   pull_request:
     branches: [main]
     paths:
@@ -27,6 +29,8 @@ on:
       - "trunk/user/LPRng/src/src/include/lpd_read_length_policy.h"
       - "trunk/user/LPRng/src/src/tests/lpd_read_length_policy.c"
       - "trunk/user/shared/src/process_io_retry_policy.h"
+      - "trunk/user/LPRng/src/src/include/lpd_socket_send_policy.h"
+      - "trunk/user/LPRng/src/src/tests/lpd_socket_send_policy.c"
 
 permissions:
   contents: read
@@ -61,5 +65,14 @@ jobs:
             -o "$RUNNER_TEMP/lpd-read-length-policy"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/lpd-read-length-policy"
+      - name: Compile and run LPRng socket short-write and EINTR regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/LPRng/src/src/include \
+            -I trunk/user/shared/src \
+            trunk/user/LPRng/src/src/tests/lpd_socket_send_policy.c \
+            -o "$RUNNER_TEMP/lpd-socket-send-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/lpd-socket-send-policy"
       - name: Verify SIGCHLD handler defers all child work
         run: python3 scripts/check_lprng_sigchld.py

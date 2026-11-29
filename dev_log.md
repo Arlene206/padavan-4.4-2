@@ -1,3 +1,12 @@
+## 2026-11-29 — Handle short writes and EINTR across LPRng TCP responses
+
+- `lpd.c` contained 14 direct `send(sockfd, ...)` calls across LPT response headers/bodies and one direct `write(*talk, ...)` for the single-byte LPR ACK. Their return counts were ignored, so a short TCP send could truncate a protocol response and EINTR could silently drop bytes.
+- Added `lpd_socket_send_policy.h:lpd_send_all_with_retry()`. It advances after partial progress, resets the EINTR counter only after delivered bytes, limits consecutive interruptions using the shared eight-retry policy, turns zero progress into EIO and preserves hard errors such as EPIPE. Production adapters use `send(..., 0)` for TCP payloads and `write()` for the legacy ACK descriptor.
+- Routed all 14 response sends and the ACK write through the helper. Added GNU89/Werror/ASan/UBSan fault-injection tests for partial writes, EINTR after progress, bounded exhaustion, EPIPE, zero progress and invalid arguments. Added LPRng workflow path filters, compile/run step and source-contract assertions.
+- Previous exact source SHA 527 Process #46225712361 PASS and AI handoff #46225712377 PASS. USB-printer predecessor SHA 1e68: USB modem #46225639306 PASS and AI handoff #46225639367 PASS. This LPRng source commit requires its own exact-head LPRng/AI/firmware checks; no local build or L3/L4 result is claimed.
+
+---
+
 ## 2026-11-29 — Correct Process lifecycle adapter-definition lookup
 
 - Exact c5 SHA `c5ccdac96ec443babab83194555139ec92018b30`: WAN route #46225518658 PASS and AI handoff #46225518630 PASS; Process #46225518653 failed at the adapter parser in `scripts/check_process_lifecycle_integration.py`. The newly added signature string accidentally searched for the two literal characters `\n` rather than an actual newline, so the C adapter definition was not found.

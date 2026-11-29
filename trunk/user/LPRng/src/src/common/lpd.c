@@ -37,10 +37,25 @@
 #include "lpd_read_length_policy.h"
 #include <process_io_retry_policy.h>
 #include "lpd_child_reap_policy.h"
+#include "lpd_socket_send_policy.h"
 
 #include <bin_sem_asus.h>
 #include <nvram_linux.h>
 #include <netinet/tcp.h>
+
+static ssize_t
+lpd_system_send(int fd, const void *buffer, size_t length, void *context)
+{
+    (void)context;
+    return send(fd, buffer, length, 0);
+}
+
+static ssize_t
+lpd_system_write(int fd, const void *buffer, size_t length, void *context)
+{
+    (void)context;
+    return write(fd, buffer, length);
+}
 
 /*Lisa*/
 #include	<stdlib.h>
@@ -854,10 +869,10 @@ int processReq(int sockfd)
                             //perror("ERR:");
     
                             //Send header
-                            send(sockfd , (const char *)&pktRes , sizeof(pktRes) , 0);
+                            lpd_send_all_with_retry(sockfd, (const char *)&pktRes, sizeof(pktRes), lpd_system_send, NULL);
                             //Send body
                             body[0] = ERR_SERVER_LPT_FAIL;
-                            send(sockfd , body , sizeof(body) , 0);
+                            lpd_send_all_with_retry(sockfd, body, sizeof(body), lpd_system_send, NULL);
                             free(para_buf);
                             return(0);
                         }
@@ -876,9 +891,9 @@ int processReq(int sockfd)
                             /*******************************************************************************/
     
                             //Send header
-                            send(sockfd , (const char *)&pktRes , sizeof(pktRes) , 0);
+                            lpd_send_all_with_retry(sockfd, (const char *)&pktRes, sizeof(pktRes), lpd_system_send, NULL);
                             //Send body 
-                            send(sockfd , body , sizeof(body) , 0);
+                            lpd_send_all_with_retry(sockfd, body, sizeof(body), lpd_system_send, NULL);
                             free(para_buf);
                             return(0);
                         }
@@ -905,17 +920,17 @@ int processReq(int sockfd)
                         body[0] = ERR_SERVER_OCCUPIED;
 
                         //Send header
-                        send(sockfd , (const char *)&pktRes , sizeof(pktRes) , 0);
+                        lpd_send_all_with_retry(sockfd, (const char *)&pktRes, sizeof(pktRes), lpd_system_send, NULL);
                         //Send body 
-                        send(sockfd , body , sizeof(body) , 0);
+                        lpd_send_all_with_retry(sockfd, body, sizeof(body), lpd_system_send, NULL);
                         free(para_buf);
                         return(0);
                     }
 
                     //Send header
-                    send(sockfd , (const char *)&pktRes , sizeof(pktRes) , 0);
+                    lpd_send_all_with_retry(sockfd, (const char *)&pktRes, sizeof(pktRes), lpd_system_send, NULL);
                     //Send body 
-                    send(sockfd , body , sizeof(body) , 0);
+                    lpd_send_all_with_retry(sockfd, body, sizeof(body), lpd_system_send, NULL);
 
                     break;
 
@@ -958,11 +973,11 @@ int processReq(int sockfd)
 
                 
                     //Send header
-                    send(sockfd , (const char *)&pktRes , sizeof(pktRes) , 0);
+                    lpd_send_all_with_retry(sockfd, (const char *)&pktRes, sizeof(pktRes), lpd_system_send, NULL);
 
                     //Send body 
                     body[0] = ERR_SUCCESS;
-                    send(sockfd , body , sizeof(body) , 0);
+                    lpd_send_all_with_retry(sockfd, body, sizeof(body), lpd_system_send, NULL);
 
                     closesocket(sockfd);
                     free(para_buf);
@@ -1057,12 +1072,12 @@ int processReq(int sockfd)
                     pktData.DataLength = len; //can not exceed 0xFFFF
 
                     /**********    Sending Header     **********/
-                    send(sockfd , (const char *)&pktData , sizeof(pktData) , 0);
+                    lpd_send_all_with_retry(sockfd, (const char *)&pktData, sizeof(pktData), lpd_system_send, NULL);
                 
                     if( len > 0)
                     {
                         /**********    Sending Body       **********/
-                        send(sockfd , (const char *)pReadbuf , len , 0);
+                        lpd_send_all_with_retry(sockfd, (const char *)pReadbuf, len, lpd_system_send, NULL);
                     }
                     free(pReadbuf);                     
                     
@@ -1267,10 +1282,10 @@ int processReq(int sockfd)
             pktRes.ResLength = 2;
 
             //Send header
-            send(sockfd , (const char *)&pktRes , sizeof(pktRes) , 0);
+            lpd_send_all_with_retry(sockfd, (const char *)&pktRes, sizeof(pktRes), lpd_system_send, NULL);
 
             //Send body 
-            send(sockfd , body , sizeof(body) , 0);
+            lpd_send_all_with_retry(sockfd, body, sizeof(body), lpd_system_send, NULL);
  
             free(para_buf);
         }//if( pHdrData != NULL) 
@@ -1469,7 +1484,8 @@ void send_ack_packet(int *talk, int ack)
 	buffertosend[0] = ack;
 	buffertosend[1] = 0;
 	//printf("send_ack_packet...\n");//JY1120: delete
-	if( write( *talk, buffertosend, strlen(buffertosend) ) < 0 ) 
+	if( lpd_send_all_with_retry(*talk, buffertosend, strlen(buffertosend),
+                                lpd_system_write, NULL) < 0 ) 
 	{		
 		//printf("send_ack_packet: can not write socket...\n");
 	}

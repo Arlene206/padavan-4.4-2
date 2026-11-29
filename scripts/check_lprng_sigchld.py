@@ -71,6 +71,23 @@ assert "while ((nread = read(" not in copy_stream
 assert "nwrite=write(" not in copy_stream
 assert "if (nread < 0)" in copy_stream
 
+assert '#include "lpd_socket_send_policy.h"' in source
+send_adapter = handler_body("static ssize_t lpd_system_send(")
+write_adapter = handler_body("static ssize_t lpd_system_write(")
+assert "return send(fd, buffer, length, 0);" in send_adapter
+assert "return write(fd, buffer, length);" in write_adapter
+assert source.count("lpd_send_all_with_retry(") == 15
+assert "send(sockfd" not in source
+assert "write( *talk" not in source
+send_policy = Path("trunk/user/LPRng/src/src/include/lpd_socket_send_policy.h").read_text()
+send_test = Path("trunk/user/LPRng/src/src/tests/lpd_socket_send_policy.c").read_text()
+assert "process_io_retry_interrupted(&interruptions)" in send_policy
+for marker in ("test_partial_sends_and_eintr_deliver_complete_payload",
+               "test_retry_budget_resets_after_progress",
+               "test_eintr_exhaustion_is_bounded",
+               "test_non_eintr_and_zero_progress_fail_without_retry"):
+    assert marker in send_test
+
 recv_start = source.index("DWORD RECV(int sockfd , PBYTE pRcvbuf , DWORD dwlen , DWORD timeout)")
 wait_start = source.index("int waitsock(int sockfd , int sec , int usec)", recv_start)
 reset_start = source.index("void reset_printer(int sec)", wait_start)
