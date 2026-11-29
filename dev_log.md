@@ -1,3 +1,11 @@
+## 2026-11-29 — Restore mandatory handoff accuracy checkpoint and record exact-head CI
+
+- On main SHA `8714bceb9dcb90f15a12abfcf801220ff7e2fd34`, DNSMasq lifecycle #46313145368 PASS and MiniUPnP #46313145383 PASS. DNSMasq completed its 20 substantive validation steps, including the atomic Inadyn config and daemon-start status contracts.
+- AI handoff documentation #46313145361 failed because the current SESSION_HANDOFF no longer contained the mandatory end-of-session accuracy checkpoint. This documentation correction restores the required heading and exact mandatory-check / conditional-edit statement, includes all validator-required live-handoff sections, records current exact-head results, and gives the next GPT a concrete first action.
+- XY-C1 #46312438205 remains tied to product-source SHA `f5a1a24c91ce636e93a547880c2c13abe054d375`; Build was still in progress at last inspection, with TRX and artifact upload pending. No L3 or L4 claim. This is one consolidated handoff/log commit; no firmware source changed.
+
+---
+
 ## 2026-11-29 — Align SmartDNS restore checker with the shared launch helper
 
 - DNSMasq exact-SHA run #46312909512 on `80249bd189bcc1889575eaa54f4a2f03bb79b73b` passed the SmartDNS argv regression, the lifecycle checker, and the updated count of ten startup rollback calls. It then failed on one additional stale source assertion requiring the removed direct `smartdns_Bin ... "${args:-}"` command inside `smartdns_restore_previous_instance()`.
