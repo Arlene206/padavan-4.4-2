@@ -53,8 +53,8 @@ for path in SOURCES:
 # Pin fail-closed initialization and partial resource cleanup as well.
 ctx_source = (ROOT / "trunk/user/udpxy/src/ctx.c").read_text(encoding="utf-8")
 ctx_test = (ROOT / "trunk/user/udpxy/src/test/udpxy_server_ctx_init.c").read_text(encoding="utf-8")
-init_start = ctx_source.index("int\\ninit_server_ctx(")
-free_start = ctx_source.index("void\\nfree_server_ctx(", init_start)
+init_start = ctx_source.index("int\ninit_server_ctx(")
+free_start = ctx_source.index("void\nfree_server_ctx(", init_start)
 init_body = ctx_source[init_start:free_start]
 free_end = ctx_source.index("/* find index", free_start)
 free_body = ctx_source[free_start:free_end]

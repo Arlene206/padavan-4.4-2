@@ -1,3 +1,11 @@
+## 2026-11-29 — Repair UDPXY checker anchors and restore mandatory handoff checkpoint
+
+- Exact-head UDPXY run #46245521269 on `719b8b183b5106d0dcaef0520d31dbbfa1871b5e` passed both GNU89 ASan/UBSan binaries (FD_SETSIZE policy and production-linked server-context cleanup) but its source checker failed because the newly added Python search string contained a doubled backslash and therefore did not match the C function's newline-separated declaration.
+- Exact-head AI handoff run #46245521240 failed because the active handoff lacked the validator-required mandatory end-of-session accuracy checkpoint, `## Active task` heading, and cross-session execution mandate. Restore the explicit checkpoint and atomic-main-commit rule; no product source change in this follow-up.
+- Re-run the complete UDPXY and AI checks on the new exact SHA. XY-C1 #46245521239 was IN_PROGRESS at `Build XY-C1`; NVRAM #46245521225 was auditing raw ioctl/kernel callers; Process inventory #46245521189 and MiniUPnP #46245521198 had PASSed on `719b8b1`.
+
+---
+
 ## 2026-11-29 — Fail closed on UDPXY server-context initialization errors
 
 - `init_server_ctx()` returned errors on client-table allocation, `pipe()` and nonblocking `fcntl()` failures, but both select-loop callers ignored the return and continued toward `FD_SET`/accept using incomplete state. Partial failures leaked the client table or pipe descriptors. The old zero-initialized pipe descriptors also meant cleanup could close standard input when initialization failed before `pipe()`.
