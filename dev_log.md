@@ -1,3 +1,12 @@
+## 2026-11-28 — Satisfy exact cross-session atomic-commit handoff rule
+
+- Parent main SHA: c2a5e6bcd819f80817d91aec033bf6534c411856; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Exact AI handoff run #46216154511 failed because the checker requires the case-sensitive literal `one atomic main commit`; the handoff had the same words capitalized at sentence start. Corrected the normative sentence to include the exact lower-case phrase without weakening or changing the rule.
+- Root handoff size: 4835 UTF-8 bytes (limit 65,536); roadmap: 130310 UTF-8 bytes (limit 131,072).
+- Source verification on bd3b88a: Storage, Samba, EAPOL, Process, Process inventory, Watchdog, Firewall, USB modem, WAN DHCP, DNSMasq, Crond, HTTPD auth, WAN route, Router NVRAM update and NVRAM transaction audit passed. XY-C1 #46215951921 result is recorded below from the live poll.
+
+---
+
 ## 2026-11-28 — Remove superseded queue duplicates and repair AI roadmap-size gate
 
 - Parent main SHA: bd3b88adb872d5e46802ac3f303fe41aa90c31fe; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.

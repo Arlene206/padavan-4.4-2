@@ -16,9 +16,9 @@ Continue the same repository development across GPT conversations. Recover once,
 
 ## Active task
 
-1. Complete the exact-source verification boundary for `bd3b88a`: poll NVRAM #46215951919 and XY-C1 #46215951921 through Build, TRX verification and artifact upload.
-2. Verify the AI handoff documentation job for this documentation-correction commit; both root handoff and roadmap must remain within hard byte limits.
-3. After exact gates are closed, continue the RC userland stability/security scan for another independent concrete defect, with a regression and atomic commit.
+1. Poll XY-C1 #46215951921 on source bd3b88a through Build, TRX verification and artifact upload; NVRAM #46215951919 has passed.
+2. Verify the AI handoff documentation job for this commit; both root handoff and roadmap remain within hard byte limits.
+3. Continue the RC userland scan for another independent concrete stability/security defect with regression coverage.
 
 ## Verification boundary
 
@@ -42,4 +42,4 @@ Before context exhaustion, finish a safe source slice, commit atomically, inspec
 
 ## Cross-session execution mandate
 
-One atomic main commit per logical task. Publish all blobs, one complete Git tree and one commit, then update main non-forced against its exact expected parent SHA. Before context exhaustion, record exact SHA, test results, CI status, firmware boundary and next action.
+Every logical task must produce one atomic main commit. Publish all blobs, one complete Git tree and one commit, then update main non-forced against its exact expected parent SHA. Before context exhaustion, record exact SHA, test results, CI status, firmware boundary and next action.
