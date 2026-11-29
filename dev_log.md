@@ -1,3 +1,15 @@
+## 2026-11-30 01:16 CST (UTC+8) — Fix wsdd2 boot-info signed-char whitespace handling
+
+- Base main SHA: `852f0349da038de3e6dab8d8849967dbc9d1d9f1`.
+- `init_getresp()` reads `/proc/sys/dev/boot/info` using `fgets()` and passes the data to `set_getresp()`. Four `isspace()` calls received plain `char` values; valid UTF-8 metadata may contain bytes above 0x7f, which become negative on signed-char targets and violate the ctype argument contract.
+- Added `wsd_boot_info_is_space(unsigned char)` for the six ASCII C whitespace characters and replaced all four parser calls. Added GNU99/Werror ASan/UBSan tests for whitespace, control/DEL boundaries and high-bit bytes; wired the test and source assertions into `wsdd2-xml-reflection-regression.yml`.
+- Exact-head XML workflow and same-SHA XY-C1 Build/TRX/artifact are required. No local checkout was available, so this regression was not run locally.
+- Parent SHA `852f0349`: U2EC #46287745562, MiniUPnP #46287745573 and AI handoff #46287745604 PASS. Earlier XY-C1 #46286724942 completed Build/TRX/artifact on production SHA `7a950577`; that does not verify this WSD change.
+- Resulting commit: THIS COMMIT.
+- Next: check XML reflection Actions and XY-C1 on the exact new SHA; if any run remains pending, continue an independent module instead of waiting.
+
+---
+
 ## 2026-11-29 — Correct U2EC log-writer checker delimiter
 
 - Parent main: `23ba16e3c2e09673f1f7fe717e39dc4420ffdff0`. The U2EC GNU89/Werror ASan/UBSan regression passed, but source checker #46287609552 failed with `ValueError: substring not found`: the previous checker attempted to locate a function-body delimiter whose escaped newline sequence did not match the C source.

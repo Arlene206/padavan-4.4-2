@@ -6,20 +6,24 @@ on:
     paths:
       - ".github/workflows/wsdd2-xml-reflection-regression.yml"
       - "trunk/user/wsdd2/src/wsd.c"
+      - "trunk/user/wsdd2/src/wsd_boot_info_policy.h"
       - "trunk/user/wsdd2/src/wsd_xml_text_policy.h"
       - "trunk/user/wsdd2/src/wsd_xml_request_policy.h"
       - "trunk/user/wsdd2/src/tests/wsd_xml_request_policy_test.c"
       - "trunk/user/wsdd2/src/tests/wsd_xml_text_policy_test.c"
+      - "trunk/user/wsdd2/src/tests/wsd_boot_info_policy_test.c"
       - "scripts/test_wsdd2_xml_reflection.sh"
       - "scripts/check_wsdd2_xml_reflection.py"
   pull_request:
     paths:
       - ".github/workflows/wsdd2-xml-reflection-regression.yml"
       - "trunk/user/wsdd2/src/wsd.c"
+      - "trunk/user/wsdd2/src/wsd_boot_info_policy.h"
       - "trunk/user/wsdd2/src/wsd_xml_text_policy.h"
       - "trunk/user/wsdd2/src/wsd_xml_request_policy.h"
       - "trunk/user/wsdd2/src/tests/wsd_xml_request_policy_test.c"
       - "trunk/user/wsdd2/src/tests/wsd_xml_text_policy_test.c"
+      - "trunk/user/wsdd2/src/tests/wsd_boot_info_policy_test.c"
       - "scripts/test_wsdd2_xml_reflection.sh"
       - "scripts/check_wsdd2_xml_reflection.py"
 

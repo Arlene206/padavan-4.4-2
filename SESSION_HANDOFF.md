@@ -1,15 +1,15 @@
-## 2026-11-29 — Write U2EC log messages as literal text
+## 2026-11-30 — Harden wsdd2 boot-info whitespace parsing for UTF-8 bytes
 
-- Parent main `23ba16e3c2e09673f1f7fe717e39dc4420ffdff0` contains the literal U2EC log writer helper. Its GNU89/Werror ASan/UBSan binary passed; the source checker then raised `ValueError: substring not found` because the newline delimiter in the follow-up scope locator was over-escaped. This commit removes the brittle body extraction and checks the unique production call directly; production code and test behavior are unchanged.
-- Earlier AP hostname serialization and infosvr bounded PID-file/daemonization fixes remain intact.
-- AP race: `update_hosts_ap()` acquires `DNSMASQ_HOSTNAME_LOCK_FILE` before the two-key temporary lease snapshot and holds it through files and kernel-name publication. BOUND/RENEW and queued PID 1 refresh use the same current-tuple path. Deconfig only publishes static host identity after route/address/resolver cleanup and static metadata commit; host publish errors return to `DECONFIG_PENDING`.
-- AP production host identity serialization L3 is confirmed on exact SHA `aae4d386e56ca648173dfdddce0afc75a3665ee1` (XY-C1 Build/TRX/artifact #46285189453 PASS). DNSMasq, WAN route, MiniUPnP and AI also passed on that SHA; HTTPD #46285525217 and Process #46285525174 subsequently passed on exact checker-fix SHA `c7fcde9`.
-- Infosvr bounded PID-file EINTR and daemonization errno source tests/checker passed on exact SHA `3080db4bc3c612536e06b29b0a4f3ea788e5fbaf` (#46285845403). MiniUPnP #46285845385, AI handoff #46285845442, Process inventory #46285845477 and NVRAM transaction boundary #46285845356 also PASS on 3080. XY-C1 #46285845421 remained in progress at last poll (Build step active; TRX/artifact still pending).
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+- Parent main: `852f0349da038de3e6dab8d8849967dbc9d1d9f1`. U2EC, MiniUPnP and AI handoff checks PASS on that exact SHA (#46287745562, #46287745573, #46287745604). XY-C1 #46286724942 completed Build XY-C1, TRX verification and artifact upload on its exact production SHA `7a9505776041634957a0a69d798a845a51125680`.
+- `init_getresp()` reads `/proc/sys/dev/boot/info` using `fgets()` and passes each line to `set_getresp()`. Four `isspace(*char)` calls could receive UTF-8 bytes represented as negative signed chars on MIPS, violating the ctype argument contract and invoking undefined behavior.
+- This slice replaces all four calls with an ASCII whitespace helper taking `unsigned char`, preserving the six C whitespace characters while leaving high-bit bytes as data. A GNU99/Werror ASan/UBSan fixture and source contract are integrated into the existing XML reflection workflow.
+- Separate U2EC log-writer production SHA `256184ab3fe6931100e30653fa5cf23648f398e1` XY-C1 run #46287410500 was still building at last observation (TRX/artifact pending); the completed 7a run does not verify that later production source. This WSD source change also requires its own exact-head Build/TRX/artifact.
+- No local checkout is available in this session; the new host regression has not been run locally. Exact-head CI is pending for THIS COMMIT.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` remains untouched.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; branch: `main`; checker-repair parent SHA: `23ba16e3c2e09673f1f7fe717e39dc4420ffdff0`. The current atomic U2EC slice fixes signed-char undefined behavior in USB product-name classification and adds a high-byte regression.
+- Repository: `Arlene206/padavan-4.4-2`; branch: `main`; parent of this WSD slice: `852f0349da038de3e6dab8d8849967dbc9d1d9f1`. Current task is WSD boot-info signed-char whitespace handling; U2EC product classification and literal log-writer fixes are implemented and their exact-head host checks pass.
 - U2EC product-name discovery is in `trunk/user/u2ec/src/testusb.c`; the policy/test/checker paths already belong to `.github/workflows/u2ec-socket-io-stability.yml`, so the new commit will trigger both targeted host validation and XY-C1 (via firmware input path).
 - Backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not change it.
 
@@ -24,16 +24,16 @@
 
 - AP production host identity fix L3 is confirmed on exact SHA `aae4d386e56ca648173dfdddce0afc75a3665ee1`; HTTPD and Process source-contract corrections pass on exact SHA `c7fcde9`. Preserve lock → snapshot → success gate → internal publish → unlock.
 - Infosvr daemon errno policy/test #46285845403, MiniUPnP #46285845385, AI #46285845442, Process #46285845477, NVRAM #46285845356 and XY-C1 Build/TRX/artifact #46285845421 all PASS on exact SHA `3080db4bc3c612536e06b29b0a4f3ea788e5fbaf`; infosvr L3 build validation is closed.
-- Exact SHA `7a9505776041634957a0a69d798a845a51125680`: Process #46286724924, MiniUPnP #46286724932, AI #46286725139 and NVRAM #46286724930 PASS. U2EC compile passed but checker had the stale-parenthesis failure fixed on 63d. XY-C1 #46286724942 remained in progress at last poll (Build active, TRX/artifact pending).
+- Exact SHA `852f0349da038de3e6dab8d8849967dbc9d1d9f1`: U2EC #46287745562, MiniUPnP #46287745573 and AI handoff #46287745604 PASS. XY-C1 #46286724942 on exact production SHA `7a9505776041634957a0a69d798a845a51125680` completed Build, TRX and artifact upload successfully. Separate U2EC log-writer production SHA `256184ab3fe6931100e30653fa5cf23648f398e1` XY-C1 #46287410500 remained in progress at last observation; no L3 claim is made for that later source.
 - Earlier iNIC L3 evidence is tied to `09e8cd444b3f087074aa1d7814940d568e45f9e0`; hardware-specific RT3352/USB printer L4 remains NOT VERIFIED.
 
 ## Active task
 
-`hotplug_print()` passed its sole string argument directly as `fprintf()`'s format string despite having no variadic arguments. The source now writes it through `u2ec_log_write_message()`/`fputs()`. The GNU89/Werror ASan/UBSan regression confirms `%s`, `%n` and `%08x` are emitted literally. The source checker now uses a unique direct-call count instead of brittle function-body slicing; exact-head rerun remains pending.
+`set_getresp()` parses `/proc/sys/dev/boot/info` and previously passed plain `char` values to `isspace()` at four points. UTF-8/high-bit metadata bytes can be negative on signed-char targets and cause undefined behavior in ctype. This slice replaces those calls with an unsigned-byte ASCII helper and adds sanitizer regression coverage; exact-head XML workflow and XY-C1 are pending.
 
 ## Exact first action for the next GPT
 
-Fetch Actions for the exact new checker-fix SHA. Require U2EC GNU89/Werror ASan/UBSan regression and production source checker to pass. XY-C1 #46287410500 is still running on 2561 with unchanged U2EC firmware source; require Build/TRX/artifact completion before L3. Physical RT3352/USB printer L4 remains NOT VERIFIED.
+Fetch Actions for the exact new WSD source SHA. Require `wsdd2-xml-reflection-regression.yml` to compile/run the GNU99/Werror ASan/UBSan boot-info byte-classification test and pass its production source checker. Require XY-C1 Build XY-C1, TRX verification and artifact upload on that same SHA for L3. MIPS/uClibc runtime, SOAP integration and physical L4 remain unverified; after this slice closes, continue with an independent module outside wsdd2.
 
 ## Mandatory handoff checkpoint
 

@@ -51,6 +51,7 @@
 */
 #include "wsdd.h"
 #include "wsd.h"
+#include "wsd_boot_info_policy.h"
 #include "wsd_xml_text_policy.h"
 #include "wsd_xml_request_policy.h"
 #include "wsd_http_header_policy.h"
@@ -156,7 +157,7 @@ int set_getresp(const char *str, const char **next)
 	size_t keylen, vallen;
 
 	/* Trim leading space. */
-	while (*str && isspace(*str))
+	while (*str && wsd_boot_info_is_space((unsigned char)*str))
 		str++;
 	if (!*str) {
 		*next = str;
@@ -164,15 +165,15 @@ int set_getresp(const char *str, const char **next)
 	}
 
 	/* Look for end of key. */
-	for (p = str; *p && !isspace(*p) && *p != ':' && *p != ','; p++)
+	for (p = str; *p && !wsd_boot_info_is_space((unsigned char)*p) && *p != ':' && *p != ','; p++)
 		;
 
-	if (!*p || (!isspace(*p) && *p != ':'))
+	if (!*p || (!wsd_boot_info_is_space((unsigned char)*p) && *p != ':'))
 		goto exit;
 	keylen = p++ - str;
 
 	/* Look for value. */
-	while (*p && isspace(*p))
+	while (*p && wsd_boot_info_is_space((unsigned char)*p))
 		p++;
 	if (!*p || *p == ':')
 		goto exit;

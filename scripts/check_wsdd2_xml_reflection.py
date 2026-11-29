@@ -5,6 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/wsdd2/src/wsd.c").read_text()
+BOOT_INFO_POLICY = (ROOT / "trunk/user/wsdd2/src/wsd_boot_info_policy.h").read_text()
+BOOT_INFO_TEST = (ROOT / "trunk/user/wsdd2/src/tests/wsd_boot_info_policy_test.c").read_text()
 POLICY = (ROOT / "trunk/user/wsdd2/src/wsd_xml_text_policy.h").read_text()
 REQUEST_POLICY = (ROOT / "trunk/user/wsdd2/src/wsd_xml_request_policy.h").read_text()
 REQUEST_TEST = (ROOT / "trunk/user/wsdd2/src/tests/wsd_xml_request_policy_test.c").read_text()
@@ -12,6 +14,7 @@ WORKFLOW = (ROOT / ".github/workflows/wsdd2-xml-reflection-regression.yml").read
 XY_WORKFLOW = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
 
 assert '#include "wsd_xml_text_policy.h"' in SOURCE
+assert '#include "wsd_boot_info_policy.h"' in SOURCE
 assert '#include "wsd_xml_request_policy.h"' in SOURCE
 assert "wsd_tag_find(xml, length, action_tag, &action_len)" in SOURCE
 assert "wsd_tag_find(xml, length, msgid_tag, &msgid_len)" in SOURCE
@@ -24,6 +27,18 @@ assert '"<!--"' in REQUEST_POLICY
 assert '"<![CDATA["' in REQUEST_POLICY
 assert '"?>"' in REQUEST_POLICY
 assert "memchr(xml," in REQUEST_POLICY
+boot_info_start = SOURCE.index("int set_getresp(")
+boot_info_end = SOURCE.index("static const char *get_getresp(", boot_info_start)
+boot_info_parser = SOURCE[boot_info_start:boot_info_end]
+assert boot_info_parser.count("wsd_boot_info_is_space((unsigned char)*str)") == 1
+assert boot_info_parser.count("wsd_boot_info_is_space((unsigned char)*p)") == 3
+assert "isspace(" not in boot_info_parser
+assert "wsd_boot_info_is_space" in BOOT_INFO_POLICY
+assert "test_all_ascii_whitespace_is_recognized" in BOOT_INFO_TEST
+assert "test_high_bit_bytes_are_not_whitespace" in BOOT_INFO_TEST
+for token in ("0x80U", "0x85U", "0xa0U", "0xe9U", "0xffU"):
+    assert token in BOOT_INFO_TEST
+
 for token in (
     "test_ignores_tag_lookalikes_in_comments_and_cdata",
     "test_ignores_tag_lookalikes_in_quoted_attributes_and_processing_instructions",
@@ -66,6 +81,7 @@ for marker in (
 assert "wsd_xml_text_policy_test.c" in WORKFLOW
 assert "wsd_xml_request_policy.h" in WORKFLOW
 assert "wsd_xml_request_policy_test.c" in WORKFLOW
+assert "wsd_boot_info_policy_test.c" in WORKFLOW
 assert 'trunk/user/wsdd2/**' in XY_WORKFLOW
 
 get_start = SOURCE.index("static int wsd_send_get_response(")
