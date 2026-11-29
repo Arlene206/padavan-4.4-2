@@ -1,3 +1,10 @@
+## 2026-11-29 — Correct PPPD checker regex escaping
+
+- The exact source-contract fix at `64c465889acd2b54f166e99734c2efdb24d2b20a` used a raw Python regex but contained doubled backslashes, which would match literal backslash characters instead of a `waitpid(` call token.
+- Corrected the regex to the intended single-backslash word-boundary and whitespace pattern. Re-run the checker on the next exact SHA; do not treat the previous source-check result as passing.
+
+---
+
 ## 2026-11-29 — Make PPTP checker distinguish wait calls from diagnostics
 
 - Exact SHA `290fd10ebb722c4ba2f1083c040957497e670faf` passed the crond source contract and all host policy binaries, but PPPD source validation flagged the PPTP block because the literal diagnostic string `"Call manager waitpid(%d) failed"` matched a naive substring check.
