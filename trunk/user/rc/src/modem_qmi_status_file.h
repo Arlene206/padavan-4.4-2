@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include "modem_wan_start_policy.h"
+#include "rc_io_retry_policy.h"
 #include "config_file_sync.h"
 
 #ifndef PATH_MAX
@@ -23,6 +24,12 @@
 #endif
 #ifndef O_CLOEXEC
 #define O_CLOEXEC 0
+#endif
+#ifndef MODEM_QMI_STATUS_FILE_READ
+#define MODEM_QMI_STATUS_FILE_READ read
+#endif
+#ifndef MODEM_QMI_STATUS_FILE_WRITE
+#define MODEM_QMI_STATUS_FILE_WRITE write
 #endif
 
 /*
@@ -55,6 +62,7 @@ modem_qmi_status_file_publish_pending(const char *path)
 	char staging[PATH_MAX];
 	struct stat st;
 	int length, fd = -1, saved_errno;
+	unsigned int retries = 0;
 	size_t offset = 0;
 	ssize_t written;
 
@@ -82,10 +90,10 @@ modem_qmi_status_file_publish_pending(const char *path)
 	}
 
 	while (offset < sizeof(pending) - 1) {
-		written = write(fd, pending + offset,
-				sizeof(pending) - 1 - offset);
+		written = MODEM_QMI_STATUS_FILE_WRITE(fd, pending + offset,
+						      sizeof(pending) - 1 - offset);
 		if (written < 0) {
-			if (errno == EINTR)
+			if (rc_io_retry_on_eintr(errno, &retries))
 				continue;
 			goto failed;
 		}
@@ -93,6 +101,7 @@ modem_qmi_status_file_publish_pending(const char *path)
 			errno = EIO;
 			goto failed;
 		}
+		rc_io_retry_progress(&retries);
 		offset += (size_t)written;
 	}
 	if (config_file_sync_fd(fd) != 0)
@@ -146,6 +155,7 @@ modem_qmi_status_file_read(const char *path, int *handle)
 	char extra;
 	size_t used = 0;
 	ssize_t count;
+	unsigned int retries = 0;
 	int fd, status = 0;
 
 	if (!handle)
@@ -169,16 +179,17 @@ modem_qmi_status_file_read(const char *path, int *handle)
 	for (;;) {
 		if (used == sizeof(buffer) - 1) {
 			do {
-				count = read(fd, &extra, sizeof(extra));
-			} while (count < 0 && errno == EINTR);
+				count = MODEM_QMI_STATUS_FILE_READ(fd, &extra, sizeof(extra));
+			} while (count < 0 && rc_io_retry_on_eintr(errno, &retries));
 			if (count > 0)
 				status = EOVERFLOW;
 			else if (count < 0)
 				status = errno > 0 ? errno : EIO;
 			break;
 		}
-		count = read(fd, buffer + used, sizeof(buffer) - 1 - used);
-		if (count < 0 && errno == EINTR)
+		count = MODEM_QMI_STATUS_FILE_READ(fd, buffer + used,
+						    sizeof(buffer) - 1 - used);
+		if (count < 0 && rc_io_retry_on_eintr(errno, &retries))
 			continue;
 		if (count < 0) {
 			status = errno > 0 ? errno : EIO;
@@ -186,6 +197,7 @@ modem_qmi_status_file_read(const char *path, int *handle)
 		}
 		if (count == 0)
 			break;
+		rc_io_retry_progress(&retries);
 		used += (size_t)count;
 	}
 

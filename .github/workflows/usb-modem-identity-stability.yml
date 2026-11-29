@@ -1351,6 +1351,16 @@ jobs:
           assert "fopen(" not in qmi_reader_source
           assert "open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)" in reader
           assert "config_file_sync_parent(path)" in reader
+          assert '#include "rc_io_retry_policy.h"' in reader
+          assert "rc_io_retry_on_eintr(errno, &retries)" in reader
+          assert "rc_io_retry_progress(&retries)" in reader
+          assert reader.count("MODEM_QMI_STATUS_FILE_READ(") == 2
+          assert "MODEM_QMI_STATUS_FILE_WRITE(" in reader
+          assert '#define MODEM_QMI_STATUS_FILE_READ qmi_status_test_read' in reader_test
+          assert '#define MODEM_QMI_STATUS_FILE_WRITE qmi_status_test_write' in reader_test
+          assert "test_qmi_status_file_io_eintr_retries_are_bounded" in reader_test
+          assert "RC_IO_MAX_EINTR_RETRIES + 1U" in reader_test
+          assert "errno == EINTR" not in reader
           assert "fstat(fd, &st)" in reader
           assert "modem_qmi_status_file_metadata_status(&st)" in reader
           assert "!S_ISREG(st->st_mode)" in reader
@@ -1368,6 +1378,7 @@ jobs:
               "test_qmi_status_file_rejects_relative_missing_and_directory_paths",
               "test_qmi_status_file_pending_marker_blocks_duplicate_start",
               "test_qmi_status_file_pending_marker_sync_failure_removes_file",
+              "test_qmi_status_file_io_eintr_retries_are_bounded",
           ):
               assert reader_case in reader_test
           assert "modem_qmi_handle_file_unlink_status" in qmi_start_function

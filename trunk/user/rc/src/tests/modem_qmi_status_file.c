@@ -11,6 +11,13 @@
 
 static unsigned int qmi_status_test_fsync_calls;
 static int qmi_status_test_fail_directory_fsync;
+static unsigned int qmi_status_test_read_eintr_remaining;
+static unsigned int qmi_status_test_write_eintr_remaining;
+static unsigned int qmi_status_test_read_calls;
+static unsigned int qmi_status_test_write_calls;
+static int qmi_status_test_read_partial_progress;
+static int qmi_status_test_read_eintr_after_progress;
+static int qmi_status_test_write_partial_progress;
 
 static int
 qmi_status_test_fsync(int fd)
@@ -27,7 +34,58 @@ qmi_status_test_fsync(int fd)
 	return fsync(fd);
 }
 
+static ssize_t
+qmi_status_test_read(int fd, void *buffer, size_t length)
+{
+	ssize_t count;
+
+	++qmi_status_test_read_calls;
+	if (qmi_status_test_read_eintr_remaining != 0) {
+		--qmi_status_test_read_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	if (qmi_status_test_read_partial_progress) {
+		count = read(fd, buffer, length > 1 ? 1 : length);
+		if (count > 0)
+			qmi_status_test_read_eintr_remaining = 8U;
+		else
+			qmi_status_test_read_partial_progress = 0;
+		return count;
+	}
+	count = read(fd, buffer, length);
+	if (count > 0 && qmi_status_test_read_eintr_after_progress) {
+		qmi_status_test_read_eintr_after_progress = 0;
+		qmi_status_test_read_eintr_remaining = 9U;
+	}
+	return count;
+}
+
+static ssize_t
+qmi_status_test_write(int fd, const void *buffer, size_t length)
+{
+	ssize_t count;
+
+	++qmi_status_test_write_calls;
+	if (qmi_status_test_write_eintr_remaining != 0) {
+		--qmi_status_test_write_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	if (qmi_status_test_write_partial_progress) {
+		count = write(fd, buffer, length > 1 ? 1 : length);
+		if (count > 0)
+			qmi_status_test_write_eintr_remaining = 8U;
+		else
+			qmi_status_test_write_partial_progress = 0;
+		return count;
+	}
+	return write(fd, buffer, length);
+}
+
 #define CONFIG_FILE_SYNC_FSYNC(fd) qmi_status_test_fsync(fd)
+#define MODEM_QMI_STATUS_FILE_READ qmi_status_test_read
+#define MODEM_QMI_STATUS_FILE_WRITE qmi_status_test_write
 #include "../modem_qmi_status_file.h"
 
 static void
@@ -236,6 +294,76 @@ test_qmi_status_file_rejects_embedded_nul_and_oversized_data(const char *directo
 }
 
 static void
+test_qmi_status_file_io_eintr_retries_are_bounded(const char *directory)
+{
+	char path[512], oversized[64];
+	unsigned int calls_before;
+	int handle = 71;
+
+	make_path(path, sizeof(path), directory, "read-eintr-exhausted");
+	write_fixture(path, "37", 2, 0600);
+	qmi_status_test_read_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+	calls_before = qmi_status_test_read_calls;
+	assert(modem_qmi_status_file_read(path, &handle) == EINTR);
+	assert(handle == -1);
+	assert(qmi_status_test_read_calls - calls_before ==
+	       RC_IO_MAX_EINTR_RETRIES + 1U);
+	assert(qmi_status_test_read_eintr_remaining == 0);
+
+	qmi_status_test_read_eintr_remaining = RC_IO_MAX_EINTR_RETRIES;
+	handle = -1;
+	assert(modem_qmi_status_file_read(path, &handle) == 0);
+	assert(handle == 37);
+	assert(qmi_status_test_read_eintr_remaining == 0);
+	assert(unlink(path) == 0);
+
+	/* A positive short read resets the retry budget before the next read. */
+	make_path(path, sizeof(path), directory, "read-eintr-after-progress");
+	write_fixture(path, "37", 2, 0600);
+	qmi_status_test_read_partial_progress = 1;
+	handle = -1;
+	assert(modem_qmi_status_file_read(path, &handle) == 0);
+	assert(handle == 37);
+	assert(qmi_status_test_read_eintr_remaining == 0);
+	assert(unlink(path) == 0);
+
+	/* The extra-byte overflow probe is bounded too, after a full first read. */
+	make_path(path, sizeof(path), directory, "read-overflow-probe-eintr");
+	memset(oversized, '9', sizeof(oversized));
+	write_fixture(path, oversized, sizeof(oversized), 0600);
+	qmi_status_test_read_eintr_after_progress = 1;
+	handle = 71;
+	assert(modem_qmi_status_file_read(path, &handle) == EINTR);
+	assert(handle == -1);
+	assert(qmi_status_test_read_eintr_remaining == 0);
+	assert(unlink(path) == 0);
+
+	make_path(path, sizeof(path), directory, "write-eintr-exhausted");
+	qmi_status_test_write_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+	calls_before = qmi_status_test_write_calls;
+	errno = 0;
+	assert(modem_qmi_status_file_publish_pending(path) == -1);
+	assert(errno == EINTR);
+	assert(qmi_status_test_write_calls - calls_before ==
+	       RC_IO_MAX_EINTR_RETRIES + 1U);
+	assert(qmi_status_test_write_eintr_remaining == 0);
+	assert(access(path, F_OK) != 0 && errno == ENOENT);
+
+	make_path(path, sizeof(path), directory, "write-eintr-boundary");
+	qmi_status_test_write_eintr_remaining = RC_IO_MAX_EINTR_RETRIES;
+	assert(modem_qmi_status_file_publish_pending(path) == 0);
+	assert(qmi_status_test_write_eintr_remaining == 0);
+	assert(unlink(path) == 0);
+
+	/* Short writes also reset the budget instead of exhausting cumulatively. */
+	make_path(path, sizeof(path), directory, "write-eintr-after-progress");
+	qmi_status_test_write_partial_progress = 1;
+	assert(modem_qmi_status_file_publish_pending(path) == 0);
+	assert(qmi_status_test_write_eintr_remaining == 0);
+	assert(unlink(path) == 0);
+}
+
+static void
 test_qmi_status_file_rejects_relative_missing_and_directory_paths(const char *directory)
 {
 	char missing[512];
@@ -265,6 +393,7 @@ main(void)
 	test_qmi_status_file_metadata_policy();
 	test_qmi_status_file_pending_marker_blocks_duplicate_start(directory);
 	test_qmi_status_file_pending_marker_sync_failure_removes_file(directory);
+	test_qmi_status_file_io_eintr_retries_are_bounded(directory);
 	test_qmi_status_file_reads_only_valid_numeric_handle(directory);
 	test_qmi_status_file_rejects_symlinks_and_fifo_without_blocking(directory);
 	test_qmi_status_file_enforces_permissions_and_link_count(directory);

@@ -1,3 +1,11 @@
+## 2026-11-29 — Bound QMI status-file EINTR retries
+
+- `modem_qmi_status_file_publish_pending()` and `modem_qmi_status_file_read()` retried interrupted writes/reads indefinitely. These operations establish the global modem-session recovery marker and read CID/PDH state; a signal storm could pin the RC/hotplug path instead of returning a retryable error.
+- Reused `rc_io_retry_policy.h` to cap consecutive `EINTR` retries at eight and reset the budget only after positive I/O progress. Both status-file reads (including the overflow probe) and pending-marker writes now propagate exhausted `EINTR`; failed marker writes remove the staging file and never publish success.
+- Added injected GNU89 regression cases for retry exhaustion, the success boundary, interrupted short-I/O progress and the overflow probe. The USB modem workflow now pins the source integration. A local sparse clone could not be created because the GitHub clone endpoint was unreachable; exact-head Actions are required for host and target validation.
+
+---
+
 ## 2026-11-29 — Use the next function signature as the QDMA checker boundary
 
 - Follow-up to the source-extraction repair: use the next function's signature directly as the slice terminator rather than a newline escape. This keeps the checker independent of line-ending encoding while excluding the preprocessor-sensitive remainder of the source file.
