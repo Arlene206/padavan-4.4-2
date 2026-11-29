@@ -53,7 +53,7 @@ assert "lpd_parse_file_length(line + 1," in receive
 assert "strtod(line+1,&filename)" not in receive
 assert "file_length_result < 0" in receive
 receive_start = receive.index("int Receive_job(")
-receive_end = receive.index("\n#ifdef ORIGINAL_DEBUG", receive_start)
+receive_end = receive.index("\n#ifdef ORIGINAL_DEBUG//JY@1020\n/***************************************************************************\n * Block Job Transfer", receive_start)
 receive_job = receive[receive_start:receive_end]
 assert "error[0] = '\\0';" in receive_job
 assert "line_result = lpd_file_transfer_line_result(status, rlen);" in receive_job

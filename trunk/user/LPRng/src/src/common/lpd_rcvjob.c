@@ -579,61 +579,6 @@ fclose(aaaaaa);
 }
 
 #ifdef ORIGINAL_DEBUG//JY@1020
-		DEBUGF(DRECV1)("Receive_job: error, removing job" );
-		DEBUGFC(DRECV4)Dump_job("Receive_job - error", &job );
-#endif
-		s = Find_str_value(&job.info,HF_NAME,Value_sep);
-		if( !ISNULL(s) ) unlink(s);
-		if( ack == 0 ) ack = ACK_FAIL;
-		buffer[0] = ack;
-		SNPRINTF(buffer+1,sizeof(buffer)-1)"%s\n",error);
-		/* LOG( LOG_INFO) "Receive_job: error '%s'", error ); */
-		DEBUGF(DRECV1)("Receive_job: sending ACK %d, msg '%s'", ack, error );
-		(void)Link_send( ShortRemote_FQDN, sock,
-			Send_job_rw_timeout_DYN, buffer, safestrlen(buffer), 0 );
-		Link_close( sock );
-		if( hold_fd >= 0 ){
-			close(hold_fd); hold_fd = -1;
-		}
-	} else {
-		Link_close( sock );
-		/* update the spool queue */
-		Get_spool_control( Queue_control_file_DYN, &Spool_control );
-		Set_flag_value(&Spool_control,CHANGE,1);
-		Set_spool_control( 0, Queue_control_file_DYN, &Spool_control );
-		if( Lpq_status_file_DYN ){
-			unlink( Lpq_status_file_DYN );
-		}
-		s = Server_queue_name_DYN;
-		if( !s ) s = Printer_DYN;
-
-		SNPRINTF( line, sizeof(line)) "%s\n", s );
-		DEBUGF(DRECV1)("Receive_jobs: Lpd_request fd %d, starting '%s'", Lpd_request, line );
-		if( Write_fd_str( Lpd_request, line ) < 0 ){
-			LOGERR_DIE(LOG_ERR) _("Receive_jobs: write to fd '%d' failed"),
-				Lpd_request );
-		}
-		Free_line_list(&info);
-		Free_line_list(&files);
-		Free_job(&job);
-		Free_line_list(&l);
-
-		/* Do_queue_jobs( s, 0 ); */
-	}
-	Free_line_list(&info);
-	Free_line_list(&files);
-	Free_job(&job);
-	Free_line_list(&l);
-
-	cleanup( 0 );
-#endif//JY1111
-
-/*JY1111*/
-	check_prn_status(ONLINE, "");
-	return(0);
-}
-
-#ifdef ORIGINAL_DEBUG//JY@1020
 /***************************************************************************
  * Block Job Transfer
  * \RCV_BLOCKprinter size
