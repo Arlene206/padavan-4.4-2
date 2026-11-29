@@ -734,7 +734,28 @@ bound_background_failure = client_main[client_main.index(
 assert "udhcpc_schedule_deconfig_retry(RELEASED, 0," in bound_background_failure
 assert "background_pidfile_failed = 1;" in bound_background_failure
 assert "goto ret0;" in bound_background_failure
-assert "retval = background_pidfile_failed ? 1 : 0;" in client_main
+assert "retval = (background_pidfile_failed || select_failed) ? 1 : 0;" in client_main
+select_error = function_body(client_main, "if (retval < 0)")
+assert select_error.index("if (errno == EINTR)") < select_error.index('bb_perror_msg("select");')
+assert "continue;" in select_error
+assert "select_failed = 1;" in select_error
+assert "udhcpc_select_error_requires_deconfig(" in select_error
+for active_state in ("state == BOUND", "state == RENEWING",
+                     "state == RENEW_REQUESTED", "state == REBINDING",
+                     "state == DECONFIG_PENDING"):
+    assert active_state in select_error
+assert "select_error_cleanup_required = 1;" in select_error
+assert "goto ret0;" in select_error
+assert "retval = 1;" in select_error
+assert "goto ret;" in select_error
+assert 'bb_perror_msg_and_die("select")' not in select_error
+select_error_policy = function_body(
+    policy, "udhcpc_select_error_requires_deconfig(")
+assert "return lease_active != 0;" in select_error_policy
+ret0_cleanup = client_main[client_main.index(" ret0:"):]
+assert "select_error_cleanup_required" in ret0_cleanup
+assert "test_fatal_select_error_deconfigures_only_an_active_lease" in test
+assert "test_fatal_select_error_deconfigures_only_an_active_lease() != 0" in test
 leasefail_background = leasefail[leasefail.index("if (client_background() != 0)"):]
 assert "retval = 1;" in leasefail_background
 assert "goto ret;" in leasefail_background

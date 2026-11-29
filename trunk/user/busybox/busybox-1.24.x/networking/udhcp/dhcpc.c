@@ -1507,6 +1507,8 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 	int max_fd;
 	int retval;
 	int background_pidfile_failed = 0;
+	int select_failed = 0;
+	int select_error_cleanup_required = 0;
 	int script_status;
 	fd_set rfds;
 
@@ -1712,8 +1714,23 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 					already_waited_sec += (unsigned)monotonic_sec() - timestamp_before_wait;
 					continue;
 				}
-				/* Else: an error occured, panic! */
-				bb_perror_msg_and_die("select");
+				/*
+				 * A fatal select error terminates the client. If a lease is
+				 * active, remove it (and retry failed cleanup) before exit;
+				 * otherwise return the error without touching an unrelated
+				 * interface configuration.
+				 */
+				bb_perror_msg("select");
+				select_failed = 1;
+				if (udhcpc_select_error_requires_deconfig(
+					    state == BOUND || state == RENEWING ||
+					    state == RENEW_REQUESTED || state == REBINDING ||
+					    state == DECONFIG_PENDING)) {
+					select_error_cleanup_required = 1;
+					goto ret0;
+				}
+				retval = 1;
+				goto ret;
 			}
 		}
 
@@ -2628,7 +2645,8 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
  ret0:
 	/* Do not leave the lease configured when release-on-quit or a pending
 	 * deconfig callback could not complete. Retry cleanup before exiting. */
-	if ((opt & OPT_R) || state == DECONFIG_PENDING) {
+	if ((opt & OPT_R) || state == DECONFIG_PENDING ||
+	    select_error_cleanup_required) {
 		int release_status;
 
 		if (opt & OPT_R)
@@ -2646,7 +2664,7 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 			release_status = udhcp_run_script(NULL, "deconfig");
 		}
 	}
-	retval = background_pidfile_failed ? 1 : 0;
+	retval = (background_pidfile_failed || select_failed) ? 1 : 0;
  ret:
 	/* Keep the final PID/start_time record: stale identity is harmless and
 	 * unlink-by-path can race a new publisher. */

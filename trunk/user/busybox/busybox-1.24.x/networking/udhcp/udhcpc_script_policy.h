@@ -675,5 +675,15 @@ udhcpc_background_failure_requires_deconfig(int lease_active)
 	return lease_active != 0;
 }
 
+/*
+ * A fatal select error ends the event loop. Do not leave a successfully
+ * configured lease behind without a running renewal client.
+ */
+static inline int
+udhcpc_select_error_requires_deconfig(int lease_active)
+{
+	return lease_active != 0;
+}
+
 #endif /* UDHCP_SCRIPT_POLICY_H */
 
