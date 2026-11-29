@@ -25,6 +25,7 @@
 #include <errno.h>
 
 #include "process_io_retry_policy.h"
+#include "flash_mtd_read_status_policy.h"
 #include <limits.h>
 
 #include <mtd-abi.h>
@@ -173,14 +174,14 @@ flash_mtd_read(const char *mtd_part, int offset, unsigned char *buf, size_t coun
 	struct mtd_info mi;
 
 	if (!mtd_part || !buf || offset < 0 || count < 1 || count > INT_MAX)
-		return -1;
+		return FLASH_MTD_READ_STATUS_INVALID;
 
 	memset(&mi, 0, sizeof(mi));
 	fd = mtd_dev_open(mtd_part, O_RDONLY|O_SYNC, &mi);
 	if (fd < 0) {
 		fprintf(stderr, "%s: failed to open MTD partition %s\n",
 			__func__, mtd_part);
-		return -2;
+		return FLASH_MTD_READ_STATUS_OPEN;
 	}
 
 	ret = 0;
@@ -188,27 +189,31 @@ flash_mtd_read(const char *mtd_part, int offset, unsigned char *buf, size_t coun
 	if ((size_t)offset > mi.size || count > (size_t)mi.size - (size_t)offset) {
 		fprintf(stderr, "%s: out of MTD partition (offset: 0x%x, count: 0x%x, %s size: 0x%x)\n",
 			__func__, offset, count, mi.dev, mi.size);
-		ret = -3;
+		ret = FLASH_MTD_READ_STATUS_RANGE;
 		goto out_err;
 	}
 
-	if (lseek(fd, offset, SEEK_SET) == -1) {
+	ret = flash_mtd_read_seek_status((long)lseek(fd, offset, SEEK_SET));
+	if (ret != FLASH_MTD_READ_STATUS_OK) {
 		fprintf(stderr, "%s: failed to seek %s to offset 0x%x (errno: %d)\n",
 			__func__, mi.dev, offset, errno);
-		ret = 3;
 		goto out_err;
 	}
 
 	r_len = read_safe(fd, buf, count);
-	if (r_len < 0) {
-		fprintf(stderr, "%s: failed to read %u bytes from %s (errno: %d)\n",
-			__func__, count, mi.dev, errno);
-		ret = -4;
+	ret = flash_mtd_read_length_status((long)r_len, count);
+	if (ret != FLASH_MTD_READ_STATUS_OK) {
+		if (r_len < 0) {
+			fprintf(stderr, "%s: failed to read %lu bytes from %s (errno: %d)\n",
+				__func__, (unsigned long)count, mi.dev, errno);
+		} else {
+			fprintf(stderr,
+				"%s: short read from %s (expected %lu, got %lu bytes)\n",
+				__func__, mi.dev, (unsigned long)count,
+				(unsigned long)r_len);
+		}
 		goto out_err;
 	}
-
-	if (r_len != count)
-		ret = 1;
 
 out_err:
 	fflush(stderr);

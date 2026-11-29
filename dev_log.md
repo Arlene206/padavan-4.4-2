@@ -1,3 +1,11 @@
+## 2026-11-29 — Normalize shared flash_mtd_read() failures to negative statuses
+
+- Followed the factory EEPROM exact-read change in `0fad5254dcc713316fdb278f9cd5b52ef6a4b5cb` with a shared API correction: `flash_mtd_read()` returned positive 3 for seek failure and positive 1 for short read, although callers commonly treated nonnegative results as success. It now returns negative named errors for invalid/open/range/I/O/seek/short-read cases; only a complete requested read returns 0.
+- Added GNU89 tests for seek status and exact/short/failed read lengths. Extended the dedicated EEPROM MTD Action with ASan/UBSan execution, source-contract assertions and push/PR path filters for the shared API.
+- Isolated GNU89 `-Wall -Wextra -Werror` ASan/UBSan policy tests pass. Exact-head EEPROM/MTD, Process and XY-C1 Actions for this source change are pending; no hardware/L4 result is claimed.
+
+---
+
 ## 2026-11-29 20:55 CST (UTC+8) — Align handoff verification heading with validator
 
 - Exact-main AI handoff run #46264471631 failed on the required section heading: the handoff used `## Exact verification`, while the contract requires `## Verification boundary`. The section already records L3 XY-C1 evidence and explicitly marks L4 physical hardware as NOT VERIFIED.

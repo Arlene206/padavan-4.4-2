@@ -1,10 +1,13 @@
-## 2026-11-29 — Exact-source validation complete; continue P1 stability work
+## 2026-11-29 — Shared flash MTD read status contract
+
+- Product-source base before this slice: `0fad5254dcc713316fdb278f9cd5b52ef6a4b5cb`. That commit made EEPROM consumers require status==0, but shared `flash_mtd_read()` still returned positive 3 on seek failure and positive 1 on short read. This follow-up fixes the API itself so all `<0` / `>=0` callers receive a consistent contract.
+- `flash_mtd_read()` now exposes negative named statuses for invalid args, open, range, I/O, seek and incomplete reads; exact full-length read is the only success result. Added GNU89 policy tests and extended the dedicated EEPROM MTD workflow/checker with ASan/UBSan coverage and shared-source path filters.
+- EEPROM MTD exact-read Action #46265011672 passed on `0fad5254dcc713316fdb278f9cd5b52ef6a4b5cb`. This additional shared API change requires fresh exact-head EEPROM MTD, Process and XY-C1 validation. L4 remains NOT VERIFIED.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active development branch: `main`.
-- Current main before this checkpoint: `172210dedcc34df28e250574547fc381d241b4d1`.
-- Product-source baseline: `63d97c75ddb6496a75a7f96f3b633eceee2538c6`. The three commits from that SHA to main changed only docs and source-checker scripts; no production-source files changed after the product SHA.
+- Main before this checkpoint: `0fad5254dcc713316fdb278f9cd5b52ef6a4b5cb`; it contains the factory EEPROM exact-read fix in `common_ex.c`. This commit extends the product-source baseline with the shared MTD read contract.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave it untouched.
 - Startup protocol and branch inventory were completed once in this session. Do not repeat completed bootstrap, branch comparisons, or finished audits without new evidence.
 
@@ -25,11 +28,11 @@
 
 ## Active task
 
-Continue the P1 whole-repository stability queue in `REFACTOR_ROADMAP.md`, prioritizing concrete security or severe runtime defects. Do not repeat completed DHCP self-pipe, WSDD2, USB hotplug, Process inventory, MiniUPnP bounds, storage-time parser, SCUT crontab, WAN first-error, or other already verified slices. The earlier C call-graph scan found these three unconsumed calls in `init_router()`: `get_eeprom_params()`, `init_gpio_leds_buttons()`, and `notify_leds_detect_link()`. The latter two are LED/button setup/notification and are not proven boot-critical; do not convert their interfaces speculatively. A focused next investigation may locate and inspect the real implementation/side effects of `get_eeprom_params()` before deciding whether any status is actually lost.
+Continue the P1 whole-repository stability queue in `REFACTOR_ROADMAP.md`, prioritizing concrete security or severe runtime defects. Do not repeat completed DHCP self-pipe, WSDD2, USB hotplug, Process inventory, MiniUPnP bounds, storage-time parser, SCUT crontab, WAN first-error, factory EEPROM exact-read, or shared MTD read-status slices. The current shared MTD API change needs exact-head EEPROM/MTD, Process and XY-C1 validation. Avoid speculative interface changes to LED/button setup calls.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and exact-head Actions once, then trace the definition and callers of `get_eeprom_params()` (currently a `void` call before wireless configuration generation in `init_router()`). Establish whether EEPROM read/validation failures can leave required MAC/radio parameters unset while boot proceeds. Only implement a fix if the actual implementation demonstrates a consequential unchecked failure; add a GNU89/Werror regression and integration contract, then publish one atomic commit. Otherwise move to the next concrete item in the repository-wide P1 queue. Do not change LED-only calls merely to eliminate void calls.
+Fetch live `main` and inspect the exact-head EEPROM MTD policy run first; verify the shared negative-only MTD status regression and existing factory EEPROM source contract. Then inspect Process lifecycle and XY-C1 Actions triggered by the same product SHA. Require Build, TRX verification and artifact upload to pass on that exact SHA before claiming L3. While checks are pending, continue another independent P1 stability defect.
 
 ## Mandatory handoff checkpoint
 
