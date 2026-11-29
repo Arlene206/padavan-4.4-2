@@ -11,10 +11,10 @@ xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_te
 
 # DHCPDISCOVER must not let a requested address bypass static reservations.
 offer_start = dhcpd.index("static NOINLINE void send_offer(")
-offer_end = dhcpd.index("\\n}", offer_start) + 2
+offer_end = dhcpd.index("\n}", offer_start) + 2
 offer = dhcpd[offer_start:offer_end]
 requested_start = offer.index("else if (requested_ip_opt != NULL")
-requested_end = offer.index("\\n\\t\\telse {", requested_start)
+requested_end = offer.index("\n\t\telse {", requested_start)
 requested_offer = offer[requested_start:requested_end]
 assert "udhcp_server_requested_ip_eligible(" in requested_offer
 assert requested_offer.count("is_nip_reserved(server_config.static_leases, req_nip)") == 1
