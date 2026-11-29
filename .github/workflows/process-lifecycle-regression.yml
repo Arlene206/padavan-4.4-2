@@ -45,6 +45,9 @@ on:
       - "trunk/user/adbyby/tests/adbyby_stop_postcondition.sh"
       - "trunk/user/busybox/Makefile"
       - "trunk/user/busybox/busybox-1.24.x/networking/telnetd.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/procps.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/procps_io_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_io_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpc.c"
       - "trunk/user/busybox/busybox-1.24.x/sysklogd/klogd.c"
       - "trunk/user/busybox/busybox-1.24.x/sysklogd/syslogd.c"
@@ -363,6 +366,9 @@ on:
       - "trunk/user/adbyby/tests/adbyby_stop_postcondition.sh"
       - "trunk/user/busybox/Makefile"
       - "trunk/user/busybox/busybox-1.24.x/networking/telnetd.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/procps.c"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/procps_io_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_io_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpc.c"
       - "trunk/user/busybox/busybox-1.24.x/sysklogd/klogd.c"
       - "trunk/user/busybox/busybox-1.24.x/sysklogd/syslogd.c"
@@ -697,6 +703,55 @@ jobs:
           sh -n trunk/user/shared/scripts/process_lifecycle.sh
           sh -n trunk/user/shared/tests/process_lifecycle.sh
           sh trunk/user/shared/tests/process_lifecycle.sh
+      - name: Compile and run BusyBox procps interrupted-open/read policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            -I trunk/user/busybox/busybox-1.24.x/libbb \
+            trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_io_policy.c \
+            -o "$RUNNER_TEMP/busybox-procps-io-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/busybox-procps-io-policy"
+      - name: Verify BusyBox procfs readers use bounded interrupted-open retries
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path(
+              "trunk/user/busybox/busybox-1.24.x/libbb/procps.c"
+          ).read_text()
+          start = source.index("static int read_to_buf(")
+          opening = source.index("{", start)
+          depth = 0
+          for position in range(opening, len(source)):
+              if source[position] == "{":
+                  depth += 1
+              elif source[position] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      body = source[opening + 1:position]
+                      break
+          else:
+              raise AssertionError("read_to_buf body is incomplete")
+          assert "procps_open_with_retry(filename, O_RDONLY)" in body
+          policy = Path(
+              "trunk/user/busybox/busybox-1.24.x/libbb/procps_io_policy.h"
+          ).read_text()
+          assert "PROCPS_READ_MAX_INTERRUPTS 8U" in policy
+          assert "procps_open_with_retry_cb" in policy
+          test = Path(
+              "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_io_policy.c"
+          ).read_text()
+          for case in (
+              "test_retries_after_interrupted_opens",
+              "test_open_interrupt_retries_are_bounded",
+              "test_non_interrupted_open_errors_are_not_retried",
+              "test_invalid_open_callback_fails_closed",
+          ):
+              assert case in test and case + "();" in test
+          print("BusyBox procfs open EINTR retry integration: PASS")
+          PY
       - name: Compile production scanner and injected regression (GNU89, ASan, UBSan)
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror \

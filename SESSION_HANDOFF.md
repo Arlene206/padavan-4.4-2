@@ -1,19 +1,19 @@
-## 2026-11-29 — Retry interrupted procfs file opens
+## 2026-11-29 — Retry interrupted BusyBox procfs opens
 
-- Parent main SHA: `030443d34c3de37cc07a897f6f86ed83eb3e67aa`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Parent exact-head Process lifecycle/fail-closed #46209739560 PASS, Process inventory #46209739486 PASS, AI handoff #46209739414 PASS, NVRAM audit #46209739588 PASS, USB storage hotplug #46209739455 PASS. XY-C1 firmware validation #46209739647 remains IN_PROGRESS (Build was still running; TRX/artifact pending).
-- Confirmed reliability gap in `proc_default_read_file()`: unlike its checked read loop and the surrounding `opendir/readdir` scan, its `open(path, O_RDONLY)` path returned immediately on EINTR. A transient signal could therefore mark an otherwise readable /proc snapshot UNKNOWN. Added a bounded eight-interruption retry helper and use it for procfs stat/cmdline opens; non-EINTR errors propagate unchanged. GNU89 regression covers recovery after transient EINTR, exhaustion, EACCES preservation and invalid callback; exact workflow source-contract assertions added.
-- The parent close-directory failure regression passed on exact SHA `030443d...`. This open-retry follow-up needs its own exact-head Process and XY-C1 runs; no local compile or router L4 claim.
+- Parent main SHA: `18700320f2666fbc8e5c2b7699d0d272efc50a3a`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- The prior shared-process open-retry commit had exact Process regression #46210046622 in progress when last checked; its Process-inventory, AI-doc and XY-C1 runs were still queued. Parent SHA `030443d...` had exact Process, NVRAM, storage and AI PASS; its XY-C1 validation remained running.
+- The independent BusyBox 1.24 procps scanner also opened `/proc/PID/stat` with raw `open()`, despite already having bounded EINTR handling for `read()`. A one-shot signal could make `procps_scan()` skip a live PID; callers such as `find_pid_by_name()` then receive an incomplete PID inventory. Added the same bounded eight-interruption open retry to the BusyBox-specific I/O policy, wired it into `read_to_buf()`, and added fault-injected retry/exhaustion/EACCES/invalid-callback tests plus workflow path and source-contract coverage.
+- The production source and regression are included in XY-C1 validation filters. Local target build was not run; exact-head host and firmware Actions are required before any production verification claim.
 
 ## First action for the next GPT
 
-1. Inspect exact-head Process lifecycle GNU89/ASan/UBSan regression and source contract for the new bounded procfs-open retry; fix real failures at their cause.
-2. Check exact-head XY-C1 Build/TRX/artifact for this production-source SHA. Also resolve the parent SHA `030443d...` firmware result if it finishes, without treating it as this commit's build.
-3. Continue the next verified cross-subsystem reliability/security issue, with the frozen backup untouched and expected-SHA non-force commits.
+1. Inspect exact-head Process workflow's BusyBox procps I/O regression/source-contract and shared process open-retry tests; repair any real failure at its cause.
+2. Check exact-head XY-C1 Build, TRX validation and artifact upload. Resolve the predecessor SHA `18700320...` Actions too, without transferring outcomes across SHAs.
+3. Continue a separate proven userland reliability/security issue; keep the backup branch frozen and use one full Git tree/commit with expected-SHA non-force updates.
 
 ## Session boundary
 
-Continue on `main` only. Preserve exact CI SHAs; do not repeat startup recovery.
+Continue on `main`; no repeated startup audit.
 ---
 
 ## 2026-11-29 — Exercise cyclic FT hash-chain corruption bounds

@@ -1,3 +1,13 @@
+## 2026-11-29 09:15:00 CST (UTC+8) — Retry interrupted BusyBox procfs opens
+
+- Parent SHA: `18700320f2666fbc8e5c2b7699d0d272efc50a3a`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- The preceding shared scanner open-retry commit had exact-head Process Actions running; predecessor firmware result was not yet available.
+- BusyBox 1.24's separate procps scanner still used raw `open()` for each `/proc/PID/stat` even though its read helper already retries EINTR. This could transiently skip a live process in PID enumeration. Added bounded open retry to `procps_io_policy.h`, wired `procps.c`, and added ASan/UBSan injected retry, budget, errno and argument tests with push/PR path and integration assertions.
+- No local target build. Exact-head process/XY-C1 validation pending.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 09:05:00 CST (UTC+8) — Retry interrupted procfs file opens
 
 - Parent SHA: `030443d34c3de37cc07a897f6f86ed83eb3e67aa`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.

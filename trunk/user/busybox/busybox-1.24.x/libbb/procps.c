@@ -86,7 +86,7 @@ static int read_to_buf(const char *filename, void *buf)
 	/* open_read_close() would do two reads, checking for EOF.
 	 * When you have 10000 /proc/$NUM/stat to read, it isn't desirable */
 	ssize_t ret = -1;
-	fd = open(filename, O_RDONLY);
+	fd = procps_open_with_retry(filename, O_RDONLY);
 	if (fd >= 0) {
 		ret = procps_read_with_retry(fd, buf, PROCPS_BUFSIZE-1);
 		close(fd);
