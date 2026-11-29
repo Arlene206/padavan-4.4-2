@@ -1,3 +1,12 @@
+## 2026-11-29 — Restore complete handoff contract after exact-SHA validator failures
+
+- Parent main SHA: `abbec6da9391c98de3cf69b04e29fb5805bd5cdf`; this atomic documentation repair restores the exact cross-session phrase `one atomic main commit`, required `Before context exhaustion` rule, and the missing `## Active task` / `## Verification boundary` sections while retaining the checkpoint phrases validated by the prior failure.
+- Exact SHA `abbec6d` AI handoff run #46322026211 failed because `SESSION_HANDOFF.md` lacked the literal `one atomic main commit` contract. The preceding SHA `40606b6` run #46321915878 failed because the checkpoint heading/sentence did not match the required literal contract. The validator is not weakened.
+- NVRAM audit #46321572279 completed SUCCESS on `1dac746`; XY-C1 #46321915967 and Process inventory #46321916036 are tied to `40606b6` and require state inspection.
+- Product source did not change in this milestone. Next: verify the AI validator on this exact SHA and inspect the matching XY-C1 Build/TRX/artifact steps, then resume the next concrete P1 userland fix.
+ 
+---
+
 ## 2026-11-29 — Match the complete AI handoff checkpoint contract
 
 - Parent SHA: `40606b6ad53e64a245df1ab7f53a189a6f189a31`; amended the handoff checkpoint to preserve both canonical phrases required by `scripts/check_ai_handoff_docs.py`: `Mandatory handoff checkpoint` and `The checkpoint is mandatory; a document edit is conditional.`, while keeping the explicit end-of-session checkpoint heading.
