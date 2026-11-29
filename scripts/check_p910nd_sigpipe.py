@@ -195,6 +195,14 @@ assert "freeaddrinfo(ressave);" in listener_failure
 assert "free_lock();" in listener_failure
 assert "exit(1);" in listener_failure
 
+# The optional getprotobyname path also aborts after PID publication.
+protocol_failure_at = server_source.index('if ((proto = getprotobyname("tcp")) == NULL)')
+protocol_failure_end = server_source.index("exit(1);", protocol_failure_at)
+protocol_failure = server_source[protocol_failure_at:protocol_failure_end]
+assert "(void)unlink(pidfilename);" in protocol_failure
+assert "freeaddrinfo(ressave);" in protocol_failure
+assert "free_lock();" in protocol_failure
+
 accept_failure_at = server_source.index('dolog(LOGOPTS, "accept: %m')
 accept_failure = server_source[accept_failure_at:]
 assert "(void)close(netfd);" in accept_failure

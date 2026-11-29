@@ -1,3 +1,10 @@
+## 2026-11-29 — Clean up p910nd PID ownership on protocol database failure
+
+- The optional `USE_GETPROTOBYNAME` listener build had a fatal `getprotobyname("tcp")` branch after PID publication. If both tcp6 and tcp protocol lookup failed, it exited without retiring the PID marker or freeing the listener address list/lock, despite the other listener failures now cleaning these resources.
+- Add the same owned-marker, address-list and lock cleanup before this fatal exit. Extend the p910nd source contract to pin the optional branch as well; no hardware or target build result is inferred.
+
+---
+
 ## 2026-11-29 — Fail p910nd startup when PID-file write or flush fails
 
 - The daemon previously ignored both `fprintf()` and `fclose()` results after creating its PID marker. A full filesystem or delayed stdio flush error could therefore let the printer server start with an empty/partial PID file, breaking stop/status ownership.

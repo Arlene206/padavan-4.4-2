@@ -709,7 +709,13 @@ void server(int lpnumber)
 		if ((proto = getprotobyname("tcp6")) == NULL) {
 			if ((proto = getprotobyname("tcp")) == NULL) {
 				dolog(LOGOPTS, "Cannot find protocol for TCP!\n");
-				exit(1);
+				#ifndef	TESTING
+				if (!log_to_stdout)
+					(void)unlink(pidfilename);
+#endif
+				freeaddrinfo(ressave);
+				free_lock();
+exit(1);
 			}
 		}
 		if ((netfd = socket(res->ai_family, res->ai_socktype, proto->p_proto)) < 0)
