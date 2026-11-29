@@ -37,6 +37,7 @@
 #include "firewall_nvram_match_policy.h"
 #include "service_wait_policy.h"
 #include "infosvr_lifecycle_lock.h"
+#include "networkmap_lifecycle_lock.h"
 
 static int optional_daemon_start_status(const char *service_name, const char *process_name);
 static int service_enabled_mode_status(const char *service_name, const char *nvram_key, int *enabled);
@@ -759,8 +760,8 @@ networkmap_send_signal(void *context, pid_t pid, int sig)
 	return kill(pid, sig);
 }
 
-int
-start_networkmap(int first_call)
+static int
+start_networkmap_unlocked(int first_call)
 {
 	struct process_snapshot snapshot;
 	enum process_presence state;
@@ -828,15 +829,15 @@ start_networkmap(int first_call)
 	return optional_daemon_rollback_failed_start("networkmap", -1, ETIMEDOUT);
 }
 
-int
-stop_networkmap(void)
+static int
+stop_networkmap_unlocked(void)
 {
 	char* svcs[] = { "networkmap", NULL };
 	return kill_services(svcs, 3, 1);
 }
 
-int
-restart_networkmap(void)
+static int
+restart_networkmap_unlocked(void)
 {
 	struct process_snapshot snapshot;
 	enum process_presence state;
@@ -857,7 +858,7 @@ restart_networkmap(void)
 	}
 	if (action == NETWORKMAP_DAEMON_START) {
 		process_snapshot_release(&snapshot);
-		return start_networkmap(0);
+		return start_networkmap_unlocked(0);
 	}
 
 	result = networkmap_signal_snapshot(&snapshot, SIGUSR1,
@@ -872,6 +873,103 @@ restart_networkmap(void)
 	}
 
 	return 0;
+}
+
+/*
+ * Startup, shutdown and refresh must share one lifecycle critical section.
+ * Otherwise concurrent RC requests can both observe ABSENT and launch two
+ * detached scanners whose individually atomic PID publications race.
+ */
+int
+start_networkmap(int first_call)
+{
+	int lock_fd, status, saved_errno, release_errno;
+
+	lock_fd = networkmap_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage(LOGNAME,
+			   "networkmap startup refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return -1;
+	}
+
+	status = start_networkmap_unlocked(first_call);
+	saved_errno = status > 0 ? status : errno;
+	if (networkmap_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			errno = release_errno;
+			logmessage(LOGNAME,
+				   "networkmap startup failed: cannot release lifecycle lock (status=%d)",
+				   release_errno);
+			return -1;
+		}
+	}
+	errno = saved_errno;
+	return status;
+}
+
+int
+stop_networkmap(void)
+{
+	int lock_fd, status, saved_errno, release_errno;
+
+	lock_fd = networkmap_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		errno = errno > 0 ? errno : EIO;
+		logmessage(LOGNAME,
+			   "networkmap stop refused: cannot acquire lifecycle lock (status=%d)",
+			   errno);
+		return -1;
+	}
+
+	status = stop_networkmap_unlocked();
+	saved_errno = errno;
+	if (networkmap_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			errno = release_errno;
+			logmessage(LOGNAME,
+				   "networkmap stop failed: cannot release lifecycle lock (status=%d)",
+				   release_errno);
+			return -1;
+		}
+	}
+	errno = saved_errno;
+	return status;
+}
+
+int
+restart_networkmap(void)
+{
+	int lock_fd, status, saved_errno, release_errno;
+
+	lock_fd = networkmap_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		errno = errno > 0 ? errno : EIO;
+		logmessage(LOGNAME,
+			   "networkmap restart refused: cannot acquire lifecycle lock (status=%d)",
+			   errno);
+		return -1;
+	}
+
+	status = restart_networkmap_unlocked();
+	saved_errno = errno;
+	if (networkmap_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			errno = release_errno;
+			logmessage(LOGNAME,
+				   "networkmap restart failed: cannot release lifecycle lock (status=%d)",
+				   release_errno);
+			return -1;
+		}
+	}
+	errno = saved_errno;
+	return status;
 }
 
 int

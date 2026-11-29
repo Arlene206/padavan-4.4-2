@@ -76,6 +76,8 @@ user_makefile = read("trunk/user/Makefile")
 services = read("trunk/user/rc/src/services.c")
 daemon_policy = read("trunk/user/rc/src/networkmap_daemon_policy.h")
 daemon_test = read("trunk/user/rc/src/tests/networkmap_daemon_policy.c")
+lifecycle_lock = read("trunk/user/rc/src/networkmap_lifecycle_lock.h")
+lifecycle_lock_test = read("trunk/user/rc/src/tests/networkmap_lifecycle_lock.c")
 rc = read("trunk/user/rc/src/rc.c")
 rc_header = read("trunk/user/rc/src/rc.h")
 workflow = read(".github/workflows/networkmap-signal-stability.yml")
@@ -282,9 +284,12 @@ assert "$(eval $(call BuildPackage,networkmap))" in package_makefile
 assert "$(INSTALL_BIN) $(PKG_BUILD_DIR)/networkmap $(ROMFSDIR)/usr/sbin/networkmap" in package_makefile
 assert "+= networkmap" in user_makefile
 
-start = function_body(services, "start_networkmap(int first_call)")
-stop = function_body(services, "stop_networkmap(void)")
-restart = function_body(services, "restart_networkmap(void)")
+start = function_body(services, "start_networkmap_unlocked(int first_call)")
+stop = function_body(services, "stop_networkmap_unlocked(void)")
+restart = function_body(services, "restart_networkmap_unlocked(void)")
+start_wrapper = function_body(services, "int start_networkmap(int first_call)")
+stop_wrapper = function_body(services, "int stop_networkmap(void)")
+restart_wrapper = function_body(services, "int restart_networkmap(void)")
 assert 'eval("/usr/sbin/networkmap"' in start
 assert "networkmap_start_allowed(state)" in start
 assert "if (first_call)" not in start
@@ -312,7 +317,8 @@ assert 'process_inventory_scan("networkmap", &snapshot)' in restart
 assert "networkmap_action_for_presence(state)" in restart
 assert "networkmap_signal_snapshot(&snapshot, SIGUSR1" in restart
 assert "killall" not in restart and "pids(" not in restart
-assert "start_networkmap(0);" in restart
+assert "start_networkmap_unlocked(0);" in restart
+assert "start_networkmap(0);" not in restart
 assert "start_networkmap(1);" in services
 boot_start = function_body(services, "start_services_once(int is_ap_mode)")
 networkmap_start_call = "int networkmap_start_status = start_networkmap(1);"
@@ -333,6 +339,33 @@ assert "PROCESS_PRESENCE_UNKNOWN" in daemon_test
 assert "networkmap_start_postcondition(0, PROCESS_PRESENCE_RUNNING)" in daemon_test
 assert "networkmap_start_postcondition(0, PROCESS_PRESENCE_UNKNOWN)" in daemon_test
 assert "EACCES" in daemon_test and "EPERM" in daemon_test and "ESRCH" in daemon_test
+
+# A single lifecycle lock spans every externally callable networkmap transition.
+assert '#include "networkmap_lifecycle_lock.h"' in services
+lock_acquire = function_body(lifecycle_lock, "networkmap_lifecycle_lock_acquire_path(")
+lock_release = function_body(lifecycle_lock, "networkmap_lifecycle_lock_release(")
+assert "O_NOFOLLOW" in lock_acquire and "O_CLOEXEC" in lock_acquire
+assert "st.st_uid != geteuid()" in lock_acquire and "st.st_nlink != 1" in lock_acquire
+assert "(st.st_mode & 077) != 0" in lock_acquire and "fchmod(fd, S_IRUSR | S_IWUSR)" in lock_acquire
+assert "F_SETLK" in lock_acquire and "service_wait_seconds(1)" in lock_acquire
+assert "rc_lifecycle_lock_retry_interrupted(&interruptions)" in lock_release
+for wrapper, helper in (
+    (start_wrapper, "start_networkmap_unlocked"),
+    (stop_wrapper, "stop_networkmap_unlocked"),
+    (restart_wrapper, "restart_networkmap_unlocked"),
+):
+    acquire_pos = wrapper.index("networkmap_lifecycle_lock_acquire()")
+    action_pos = wrapper.index(helper + "(")
+    release_pos = wrapper.index("networkmap_lifecycle_lock_release(lock_fd)")
+    assert acquire_pos < action_pos < release_pos
+    assert "saved_errno" in wrapper and "status == 0" in wrapper
+assert "return start_networkmap_unlocked(0);" in restart
+assert "start_networkmap(0);" not in restart
+for token in ("test_rejects_symlink", "test_rejects_hard_link",
+              "test_serializes_processes_and_preserves_inode",
+              "NETWORKMAP_LIFECYCLE_LOCK_FILE", "networkmap_lifecycle_lock_release"):
+    assert token in lifecycle_lock_test
+
 stop_services = function_body(services, "stop_services(int stopall)")
 assert 'record_service_stop_status(&stop_status, "networkmap", stop_networkmap());' in stop_services
 assert "return stop_status;" in stop_services
@@ -397,6 +430,8 @@ paths = (
     "trunk/user/networkmap/Makefile",
     "trunk/user/Makefile",
     "trunk/user/rc/src/services.c",
+    "trunk/user/rc/src/networkmap_lifecycle_lock.h",
+    "trunk/user/rc/src/tests/networkmap_lifecycle_lock.c",
     "trunk/user/rc/src/networkmap_daemon_policy.h",
     "trunk/user/rc/src/tests/networkmap_daemon_policy.c",
     "trunk/user/rc/src/rc.c",

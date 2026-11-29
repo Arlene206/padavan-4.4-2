@@ -1,3 +1,11 @@
+## 2026-11-29 — Serialize concurrent networkmap lifecycle transitions
+
+- `start_networkmap()`, `stop_networkmap()` and `restart_networkmap()` previously had no common lifecycle lock. Two RC invocations could both inventory networkmap as ABSENT, launch separate detached scanners, then race their otherwise-atomic PID-file publications. A later PID-file winner does not stop the first scanner, so process duplication and orphaned scan work were possible.
+- Added a stable, symlink-resistant `/tmp/.networkmap.lifecycle.lock` with bounded acquisition, inode/mode/owner checks and bounded interrupted unlock handling. All three public RC transitions now hold the same lock for the complete scan/launch/refresh/stop operation; internal unlocked helpers prevent recursive acquisition when restart must start an absent daemon.
+- Added GNU89/Werror ASan/UBSan regression coverage for cross-process exclusion, wait/release, stable inode, mode, symlink and hard-link rejection. The dedicated regression passed locally. Exact-head networkmap and XY-C1 Build/TRX/artifact runs for THIS COMMIT are pending; no L4 hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Validate wireless guest schedule syntax before arithmetic
 
 - `wireless_guest_schedule_time_allowed()` previously checked only field lengths before subtracting `'0'` from schedule bytes. An exact-width but malformed weekday mask or HHMMHHMM value could therefore be interpreted as a nonsensical time and produce an unintended guest-AP enable window.
