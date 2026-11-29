@@ -1,3 +1,13 @@
+## 2026-11-30 03:18 CST (UTC+8) — Align iNIC source contracts with the shared radio-off helper
+
+- Parent main SHA: `ac9e077136dd43476554e99bda6514a0e613b855`.
+- Exact-SHA wireless-radio #46296756709 compiled and ran the GNU89 radio policy, Ralink config, region, bridge and guest-isolation tests, then failed because its inline source contract still expected the removed direct `doSystem(...RadioOn=0)` call. Replaced that stale assertion with checks for the shared disable helper, NVRAM-independent startup context and isolation-before-interface-up ordering.
+- Exact-SHA iNIC signal #46296756683 compiled and ran signal deferral, guest schedule, daemon readiness and lifecycle-lock fixtures; its source checker failed only because its whitespace-normalized token did not account for the space after the helper's opening parenthesis. The checker now matches helper and callback arguments separately.
+- AI handoff docs #46296756692 PASS on `ac9e077`. Firmware #46296756687 was still in ccache/build setup at last poll. No L3/L4 claim.
+- Next: require both corrected source contracts and AI docs to PASS on the new exact SHA, and check XY-C1 Build/TRX/artifact separately.
+
+---
+
 ## 2026-11-30 03:02 CST (UTC+8) — Isolate RT3352 iNIC before radio-off interface startup
 
 - Parent main SHA: `c7dca7f3bb6a3ee8b1ca311ad53b1cf8a1c0e74f`.

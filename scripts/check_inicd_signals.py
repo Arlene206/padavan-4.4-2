@@ -341,13 +341,12 @@ assert "wireless_radio_restart_status(0, 256)" in read("trunk/user/rc/src/tests/
 # bringing rai0 up. This is the same helper used by runtime radio transitions.
 inic_start = function_body(wifi, "start_inic_mii(int inic_enabled, int radio_on)")
 inic_start_compact = " ".join(inic_start.split())
-disable_call = (
-    "wireless_inic_radio_disable_hardware("
-    "&wireless_inic_radio_ops, &radio_context)"
-)
+disable_call = "wireless_inic_radio_disable_hardware("
+disable_ops = "&wireless_inic_radio_ops, &radio_context)"
 assert "wireless_inic_radio_context_t radio_context;" in inic_start
 assert "radio_context.ifname = ifname_inic;" in inic_start
 assert disable_call in inic_start_compact
+assert disable_ops in inic_start_compact
 assert 'doSystem("iwpriv %s set %s=%d", ifname_inic, "RadioOn", 0)' not in inic_start_compact
 ifup_call = "wif_control_success(ifname_inic, 1)"
 assert inic_start_compact.index(disable_call) < inic_start_compact.index(ifup_call)

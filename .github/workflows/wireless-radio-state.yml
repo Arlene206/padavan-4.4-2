@@ -744,7 +744,13 @@ jobs:
           assert "if (operation_status != 0)" in inic
           assert "if (!wif_control_success(ifname_inic, 1))" in inic
           assert "operation_status = phy_isolate_inic(0);" in inic
-          assert 'operation_status = doSystem("iwpriv %s set %s=%d",' in inic
+          assert "wireless_inic_radio_disable_hardware(" in inic
+          assert "radio_context.ifname = ifname_inic;" in inic
+          assert 'doSystem("iwpriv %s set %s=%d",' not in inic
+          radio_off_disable = inic.index("wireless_inic_radio_disable_hardware(")
+          rai0_up = inic.index("if (!wif_control_success(ifname_inic, 1))")
+          rai0_config = inic.index("update_inic_mii();")
+          assert radio_off_disable < rai0_up < rai0_config
           assert "wireless_radio_status_success(operation_status)" in inic
           assert "wireless_bridge_membership_record(" in inic
           assert "if (!all_started)" in inic
