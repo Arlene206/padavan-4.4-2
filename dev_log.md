@@ -4,6 +4,7 @@
 - Report getaddrinfo errors with gai_strerror, retire the PID marker and release the lock on all startup-failure paths, reject an exhausted listener candidate list before accept, and close/unlink/release on fatal accept exit.
 - Extend the existing p910nd source contract to pin the cleanup ordering and failure paths. The GNU89 ASan/UBSan I/O/SIGPIPE policy suite remains the runtime regression; exact-head p910nd Actions and XY-C1 validation are required for integration. No printer hardware result is claimed.
 
+- Exact p910nd run `#46241136362` confirmed the policy binary regression passes and exposed only an over-escaped source-checker search for the `accept` diagnostic. Replace the escape-sensitive literal with a stable diagnostic prefix; production source is unchanged in this follow-up.
 ---
 
 ## 2026-11-28 — Resolve LPD response-helper source checker signature

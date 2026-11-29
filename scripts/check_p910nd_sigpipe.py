@@ -162,7 +162,7 @@ assert "freeaddrinfo(ressave);" in listener_failure
 assert "free_lock();" in listener_failure
 assert "exit(1);" in listener_failure
 
-accept_failure_at = server_source.index('dolog(LOGOPTS, "accept: %m\\\\n");')
+accept_failure_at = server_source.index('dolog(LOGOPTS, "accept: %m')
 accept_failure = server_source[accept_failure_at:]
 assert "(void)close(netfd);" in accept_failure
 assert "(void)unlink(pidfilename);" in accept_failure
