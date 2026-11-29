@@ -464,12 +464,33 @@ http_probe = function_body(shared, "http_query(")
 assert '#include "networkmap_http_status_policy.h"' in shared
 assert "MSG_WAITALL" in http_probe
 assert "networkmap_http_status_is_supported(buffer, (size_t)(recvlen > 0 ? recvlen : 0))" in re.sub(r"\s+", " ", http_probe)
+request_format = function_body(http_status_policy, "networkmap_http_request_format(")
 for token in (
+    "formatted_length = snprintf(buffer, capacity",
+    "formatted_length < 0",
+    "(size_t)formatted_length >= capacity",
+    "errno = ENOSPC",
+    "*request_length = (size_t)formatted_length",
+):
+    assert token in request_format, token
+
+assert "char buffer[128] = {0};" in http_probe
+assert "char buffer[14]" not in http_probe
+assert "networkmap_http_request_format(" in http_probe
+assert "inet_ntoa(dst_saddr.sin_addr)" in http_probe
+assert http_probe.index("networkmap_http_request_format(") < http_probe.index("networkmap_socket_send_all_with(")
+assert "request_length = strlen(buffer)" not in http_probe
+
+for token in (
+    "test_http_request_is_complete",
+    "test_http_request_rejects_truncation_without_partial_output",
+    "test_http_request_rejects_invalid_inputs",
+    "networkmap HTTP request formatting and fragmented status-line detection policy: PASS",
     '"HTTP/1.1 200 OK "',
     '"HTTP/1.1 302 Found"',
     '"HTTP/1.1 401 Unauthorized"',
     "networkmap_http_status_is_supported(NULL",
-    "networkmap fragmented HTTP status-line detection policy: PASS",
+    "networkmap HTTP request formatting and fragmented status-line detection policy: PASS",
 ):
     assert token in http_status_test, token
 for token in ("length < 13U", 'response[8] != \' \'',

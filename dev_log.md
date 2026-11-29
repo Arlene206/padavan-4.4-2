@@ -1,3 +1,11 @@
+## 2026-11-30 — Send complete HTTP requests from networkmap discovery probes
+
+- `http_query()` used a 14-byte buffer for the full `GET / HTTP/1.1\r\nHost: ...` request. The 14-character request line alone was truncated by `snprintf()`, so the function sent an incomplete HTTP request and could miss otherwise healthy HTTP services.
+- Added a bounded formatter that rejects invalid inputs and truncated output before any socket write; the probe now uses a 128-byte buffer and sends only the formatter's verified complete length.
+- Extended the GNU89/Werror ASan/UBSan HTTP policy regression for complete request bytes, short-buffer rejection/no partial output, and invalid arguments. Exact-head networkmap Actions and XY-C1 Build/TRX/artifact are pending; no MIPS runtime or hardware L4 claim.
+
+---
+
 ## 2026-11-29 — Complete remaining MBIM/QMI source-checker marker repair
 
 - Parent main SHA: `a64596bdf0ffd5a9ea3c32d875c5beec75565a29`.

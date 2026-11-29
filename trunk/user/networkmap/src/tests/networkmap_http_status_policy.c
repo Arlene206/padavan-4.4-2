@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -55,11 +56,64 @@ test_http_status_prefix_rejects_partial_or_malformed_lines(void)
 		missing_reason_separator, sizeof(missing_reason_separator) - 1U));
 }
 
+static void
+test_http_request_is_complete(void)
+{
+	static const char expected[] =
+		"GET / HTTP/1.1\r\nHost: 192.0.2.10\r\n\r\n";
+	char buffer[128];
+	size_t request_length = 0U;
+
+	assert(networkmap_http_request_format(
+		buffer, sizeof(buffer), "192.0.2.10", &request_length) == 0);
+	assert(request_length == sizeof(expected) - 1U);
+	assert(strcmp(buffer, expected) == 0);
+	assert(buffer[request_length] == '\0');
+}
+
+static void
+test_http_request_rejects_truncation_without_partial_output(void)
+{
+	char buffer[8] = "stale";
+	size_t request_length = 99U;
+
+	errno = 0;
+	assert(networkmap_http_request_format(
+		buffer, sizeof(buffer), "192.0.2.10", &request_length) == -1);
+	assert(errno == ENOSPC);
+	assert(request_length == 0U);
+	assert(buffer[0] == '\0');
+}
+
+static void
+test_http_request_rejects_invalid_inputs(void)
+{
+	char buffer[128];
+	size_t request_length = 99U;
+
+	errno = 0;
+	assert(networkmap_http_request_format(
+		buffer, sizeof(buffer), NULL, &request_length) == -1);
+	assert(errno == EINVAL && request_length == 0U);
+	errno = 0;
+	assert(networkmap_http_request_format(
+		buffer, sizeof(buffer), "", &request_length) == -1);
+	assert(errno == EINVAL && request_length == 0U);
+	errno = 0;
+	assert(networkmap_http_request_format(
+		NULL, sizeof(buffer), "192.0.2.10", &request_length) == -1);
+	assert(errno == EINVAL && request_length == 0U);
+}
+
+
 int
 main(void)
 {
 	test_supported_http_status_codes();
 	test_http_status_prefix_rejects_partial_or_malformed_lines();
-	puts("networkmap fragmented HTTP status-line detection policy: PASS");
+	test_http_request_is_complete();
+	test_http_request_rejects_truncation_without_partial_output();
+	test_http_request_rejects_invalid_inputs();
+	puts("networkmap HTTP request formatting and fragmented status-line detection policy: PASS");
 	return 0;
 }

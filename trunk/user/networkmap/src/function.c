@@ -136,7 +136,7 @@ http_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 	size_t request_length;
 	struct sockaddr_in dst_saddr;
 	struct timeval timeout = {1, 0};
-	char buffer[14] = {0};
+	char buffer[128] = {0};
 
 	/* create socket */
 	sock_http = socket(AF_INET, SOCK_STREAM, 0);
@@ -176,8 +176,15 @@ http_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 		return -1;
 	}
 
-	snprintf(buffer, sizeof(buffer), "GET / HTTP/1.1\r\nHost: %s\r\n\r\n", inet_ntoa(dst_saddr.sin_addr));
-	request_length = strlen(buffer);
+	if (networkmap_http_request_format(
+		    buffer, sizeof(buffer), inet_ntoa(dst_saddr.sin_addr),
+		    &request_length) < 0) {
+		socket_error = errno > 0 ? errno : EIO;
+		close(sock_http);
+		errno = socket_error;
+		NMP_DEBUG_M("HTTP: request formatting failed: %s\n", strerror(errno));
+		return -1;
+	}
 	if (networkmap_socket_send_all_with(send, sock_http, buffer,
 					    request_length, 0) < 0) {
 		socket_error = errno;

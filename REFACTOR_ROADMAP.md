@@ -1,3 +1,10 @@
+## 2026-11-30 — Fix truncated HTTP discovery requests
+
+- The networkmap HTTP probe used a 14-byte buffer although `GET / HTTP/1.1` itself is 14 bytes; its NUL terminator forced truncation before the final version digit, and the Host header was never sent. The probe now uses a checked bounded formatter and refuses partial requests before writing.
+- GNU89/Werror ASan/UBSan policy coverage verifies the complete request, truncation handling and invalid inputs. Exact-SHA networkmap/XY-C1 validation pending; router hardware interoperability remains unverified.
+
+---
+
 ## 2026-11-30 — Require DHCPv6 interface-index ancillary data at socket startup
 
 - DHCPv6 now fails startup if neither the modern nor supported legacy IPv6 packet-info socket option can be enabled. The receive path requires the ancillary interface index to accept valid Replies; the former generic helper silently ignored `setsockopt()` failures.
