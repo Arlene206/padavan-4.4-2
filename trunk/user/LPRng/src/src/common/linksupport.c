@@ -158,6 +158,8 @@
  * 
  ***************************************************************************/
 
+#include <unistd.h>
+
 #include "lp.h"
 #include "linksupport.h"
 #include "lpd_file_transfer_policy.h"
@@ -1509,7 +1511,11 @@ writetimeout = 600;//JY1110
 aaaaaa=fopen("/tmp/a12345", "a");
 fprintf(aaaaaa, "Linksupport: write_fd_len_timeout\n");
 fclose(aaaaaa);
-			cnt = Write_fd_len_timeout(writetimeout, fd, str, i );
+			if (writetimeout > 0) {
+				cnt = Write_fd_len_timeout(writetimeout, fd, str, i );
+			} else {
+				cnt = lpd_file_transfer_write_all(fd, str, (size_t)i, write);
+			}
 sleep(10);
 #endif
 			err = errno;

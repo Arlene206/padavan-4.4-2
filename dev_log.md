@@ -1,3 +1,12 @@
+## 2026-11-29 — Bound LPRng control-file writes against zero progress
+
+- The active Broadcom build defines `-DTEST_WRITE`; `Receive_job()` routes control-file data through `Link_file_read()` into a local temporary file with `writetimeout == 0`. The legacy zero-timeout writer may loop indefinitely if `write()` returns zero for a non-empty request, and does not bound consecutive `EINTR` results.
+- Added a dedicated local-spool writer: complete partial writes, retry at most eight consecutive `EINTR` results (reset after progress), fail with `EIO` on zero or impossible over-reported writes, and preserve other errors. Positive configured timeouts still use the existing timeout-aware helper; printer-data routing is unchanged.
+- Parent LPRng regression #46258622296 on `447e76bcf4b958ec2af360c50ba125163df88cc2` passed after the concurrent parser-test and checker corrections. New local GNU89/`-Werror`/ASan/UBSan bounded-write harness passed; exact-head integrated LPRng Actions are pending.
+- This slice makes no firmware-build or physical-printer claim.
+
+---
+
 ## 2026-11-29 — Restore explicit end-of-session accuracy checkpoint contract
 
 - AI handoff documentation check #46257567235 failed on exact SHA `4f74e34ce8867c42d56f5feaaf5a88eceff6714f`: the handoff had a `Mandatory handoff checkpoint` heading but omitted the canonical sentence `The checkpoint is mandatory; a document edit is conditional.` required by the validator.

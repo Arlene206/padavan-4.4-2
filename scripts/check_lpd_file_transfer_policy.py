@@ -16,7 +16,9 @@ end = source.index("\n}", start) + 2
 reader = source[start:end]
 
 assert '#include "lpd_file_transfer_policy.h"' in source
+assert "if (writetimeout > 0)" in reader
 assert "cnt = Write_fd_len_timeout(writetimeout, fd, str, i );" in reader
+assert "lpd_file_transfer_write_all(fd, str, (size_t)i, write)" in reader
 assert "lpd_file_transfer_write_failed(cnt, Alarm_timed_out)" in reader
 assert "sleep(10)" not in reader
 assert "//JY1111" not in reader
@@ -33,6 +35,10 @@ assert "temp_fd, &read_len, &ack" in branch
 assert "Link_file_read_test( ShortRemote_FQDN, sock," in branch
 assert "else\t{" in branch
 
+assert "#define LPD_FILE_TRANSFER_EINTR_RETRY_LIMIT 8U" in policy
+assert "written == 0" in policy
+assert "errno == EINTR" in policy
+assert "interrupted < LPD_FILE_TRANSFER_EINTR_RETRY_LIMIT" in policy
 assert "return result != 0 || timed_out != 0;" in policy
 assert '#include "lpd_file_transfer_policy.h"' in receive
 assert "lpd_parse_file_length(line + 1," in receive
@@ -46,6 +52,13 @@ for token in (
     "test_complete_write_is_success",
     "test_failed_or_unexpected_write_results_fail_closed",
     "test_timeout_fails_even_after_write_helper_success",
+    "test_partial_writes_complete_exact_payload",
+    "test_eintr_retries_are_bounded_and_reset_after_progress",
+    "test_eintr_storm_fails_after_retry_limit",
+    "test_zero_progress_fails_immediately",
+    "test_non_eintr_error_is_preserved",
+    "test_impossible_overreported_write_fails",
+    "test_empty_and_invalid_write_arguments",
     "test_file_length_parser_accepts_unsigned_decimal_counts",
     "test_file_length_parser_rejects_ambiguous_numeric_forms",
     "test_file_length_parser_distinguishes_non_length_commands",
@@ -60,4 +73,4 @@ for token in (
 ):
     assert token in test
 
-print("LPR control-file payload storage integration: PASS")
+print("LPR control-file payload storage and bounded writes integration: PASS")

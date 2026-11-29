@@ -3,6 +3,48 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <stddef.h>
+#include <sys/types.h>
+
+#define LPD_FILE_TRANSFER_EINTR_RETRY_LIMIT 8U
+
+typedef ssize_t (*lpd_file_transfer_write_fn)(int fd, const void *buffer,
+                                               size_t length);
+
+/* A local spool file must not spin on zero progress. Retry bounded EINTR. */
+static inline int
+lpd_file_transfer_write_all(int fd, const void *buffer, size_t length,
+                            lpd_file_transfer_write_fn write_fn)
+{
+	const unsigned char *cursor = (const unsigned char *)buffer;
+	size_t offset = 0;
+	unsigned int interrupted = 0;
+
+	if (fd < 0 || (length != 0 && buffer == NULL) || write_fn == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	while (offset < length) {
+		ssize_t written = write_fn(fd, cursor + offset, length - offset);
+
+		if (written < 0) {
+			if (errno == EINTR &&
+			    interrupted < LPD_FILE_TRANSFER_EINTR_RETRY_LIMIT) {
+				++interrupted;
+				continue;
+			}
+			return -1;
+		}
+		if (written == 0 || (size_t)written > length - offset) {
+			errno = EIO;
+			return -1;
+		}
+		offset += (size_t)written;
+		interrupted = 0;
+	}
+	return 0;
+}
 
 /*
  * Write_fd_len_timeout() returns exactly zero on success and a negative

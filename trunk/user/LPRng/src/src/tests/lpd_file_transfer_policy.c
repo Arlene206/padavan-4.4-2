@@ -1,7 +1,133 @@
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "lpd_file_transfer_policy.h"
+
+struct write_script {
+	const int *actions;
+	size_t action_count;
+	size_t next_action;
+	unsigned char output[64];
+	size_t output_length;
+};
+static struct write_script *active_script;
+
+static ssize_t
+scripted_write(int fd, const void *buffer, size_t length)
+{
+	struct write_script *script = active_script;
+	int action;
+	(void)fd;
+	assert(script != NULL);
+	assert(script->next_action < script->action_count);
+	action = script->actions[script->next_action++];
+	if (action < 0) {
+		errno = -action;
+		return -1;
+	}
+	if (action > 0 && (size_t)action <= length) {
+		assert(script->output_length + (size_t)action <= sizeof(script->output));
+		memcpy(script->output + script->output_length, buffer, (size_t)action);
+		script->output_length += (size_t)action;
+	}
+	return action;
+}
+
+static void
+test_partial_writes_complete_exact_payload(void)
+{
+	const int actions[] = {2, 1, 3};
+	const char payload[] = "abcdef";
+	struct write_script script = {actions, 3, 0, {0}, 0};
+	active_script = &script;
+	assert(lpd_file_transfer_write_all(1, payload, sizeof(payload)-1,
+					   scripted_write) == 0);
+	active_script = NULL;
+	assert(script.next_action == 3);
+	assert(script.output_length == sizeof(payload)-1);
+	assert(memcmp(script.output, payload, sizeof(payload)-1) == 0);
+}
+
+static void
+test_eintr_retries_are_bounded_and_reset_after_progress(void)
+{
+	const int actions[] = {-EINTR, 2, -EINTR, 4};
+	const char payload[] = "abcdef";
+	struct write_script script = {actions, 4, 0, {0}, 0};
+	active_script = &script;
+	assert(lpd_file_transfer_write_all(1, payload, sizeof(payload)-1,
+					   scripted_write) == 0);
+	active_script = NULL;
+	assert(script.next_action == 4);
+	assert(script.output_length == sizeof(payload)-1);
+}
+
+static void
+test_eintr_storm_fails_after_retry_limit(void)
+{
+	const int actions[] = {-EINTR, -EINTR, -EINTR, -EINTR, -EINTR,
+			       -EINTR, -EINTR, -EINTR, -EINTR};
+	const char payload[] = "x";
+	struct write_script script = {actions, 9, 0, {0}, 0};
+	errno = 0;
+	active_script = &script;
+	assert(lpd_file_transfer_write_all(1, payload, 1, scripted_write) == -1);
+	active_script = NULL;
+	assert(errno == EINTR && script.next_action == 9);
+}
+
+static void
+test_zero_progress_fails_immediately(void)
+{
+	const int actions[] = {0, 1};
+	const char payload[] = "x";
+	struct write_script script = {actions, 2, 0, {0}, 0};
+	errno = 0;
+	active_script = &script;
+	assert(lpd_file_transfer_write_all(1, payload, 1, scripted_write) == -1);
+	active_script = NULL;
+	assert(errno == EIO && script.next_action == 1);
+}
+
+static void
+test_non_eintr_error_is_preserved(void)
+{
+	const int actions[] = {2, -EACCES};
+	const char payload[] = "abcd";
+	struct write_script script = {actions, 2, 0, {0}, 0};
+	errno = 0;
+	active_script = &script;
+	assert(lpd_file_transfer_write_all(1, payload, 4, scripted_write) == -1);
+	active_script = NULL;
+	assert(errno == EACCES && script.output_length == 2);
+}
+
+static void
+test_impossible_overreported_write_fails(void)
+{
+	const int actions[] = {7};
+	const char payload[] = "abc";
+	struct write_script script = {actions, 1, 0, {0}, 0};
+	errno = 0;
+	active_script = &script;
+	assert(lpd_file_transfer_write_all(1, payload, 3, scripted_write) == -1);
+	active_script = NULL;
+	assert(errno == EIO);
+}
+
+static void
+test_empty_and_invalid_write_arguments(void)
+{
+	const int actions[] = {1};
+	const char payload[] = "x";
+	struct write_script script = {actions, 1, 0, {0}, 0};
+	assert(lpd_file_transfer_write_all(3, NULL, 0, scripted_write) == 0);
+	assert(lpd_file_transfer_write_all(-1, payload, 1, scripted_write) == -1);
+	assert(errno == EINVAL);
+	assert(lpd_file_transfer_write_all(3, payload, 1, NULL) == -1);
+	assert(errno == EINVAL && script.next_action == 0);
+}
 
 static void
 test_complete_write_is_success(void)
@@ -96,6 +222,13 @@ main(void)
 	test_complete_write_is_success();
 	test_failed_or_unexpected_write_results_fail_closed();
 	test_timeout_fails_even_after_write_helper_success();
+	test_partial_writes_complete_exact_payload();
+	test_eintr_retries_are_bounded_and_reset_after_progress();
+	test_eintr_storm_fails_after_retry_limit();
+	test_zero_progress_fails_immediately();
+	test_non_eintr_error_is_preserved();
+	test_impossible_overreported_write_fails();
+	test_empty_and_invalid_write_arguments();
 	test_file_length_parser_accepts_unsigned_decimal_counts();
 	test_file_length_parser_rejects_ambiguous_numeric_forms();
 	test_file_length_parser_distinguishes_non_length_commands();
