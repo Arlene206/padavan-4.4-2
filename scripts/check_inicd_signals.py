@@ -214,7 +214,9 @@ radio_read_call = 'api_result = nvram_get_checked("mlme_radio_rt", &radio_value)
 radio_parse_call = "radio_read_status = wireless_radio_nvram_flag_status("
 radio_error_gate = "if (radio_read_status != 0)"
 disabled_gate = "if (!radio_enabled)"
-disable_call = 'status = doSystem("iwpriv %s set %s=%d", IFNAME_INIC_MAIN,'
+radio_context_decl = "wireless_inic_radio_context_t radio_context;"
+radio_context_set = "radio_context.ifname = IFNAME_INIC_MAIN;"
+disable_call = "status = wireless_inic_radio_transition(0, &wireless_inic_radio_ops,"
 disable_error = "if (status != 0)"
 disable_return = "return wireless_radio_restart_status(0, status);"
 mode_read_call = 'api_result = nvram_get_checked("rt_mode_x", &mode_value);'
@@ -227,16 +229,26 @@ assert radio_parse_call in inic_compact
 assert radio_error_gate in inic_compact
 assert "return radio_read_status;" in inic_check
 assert disabled_gate in inic_compact
+assert radio_context_decl in inic_check
+assert radio_context_set in inic_compact
 assert disable_call in inic_compact
+assert 'doSystem("iwpriv %s set %s=%d", IFNAME_INIC_MAIN' not in inic_compact
 assert "get_mlme_radio_rt()" not in inic_check
 assert "get_mode_radio_rt()" not in inic_check
 radio_read_pos = inic_compact.index(radio_read_call)
 radio_parse_pos = inic_compact.index(radio_parse_call)
 radio_error_pos = inic_compact.index(radio_error_gate)
 disabled_pos = inic_compact.index(disabled_gate)
-disable_pos = inic_compact.index("status = doSystem(")
-assert radio_read_pos < radio_parse_pos < radio_error_pos < disabled_pos < disable_pos
+context_set_pos = inic_compact.index(radio_context_set)
+disable_pos = inic_compact.index(disable_call)
+assert radio_read_pos < radio_parse_pos < radio_error_pos < disabled_pos < context_set_pos < disable_pos
 assert inic_compact.index("saved_errno = errno;", radio_read_pos) < radio_parse_pos
+assert "iNIC radio fail-closed disable incomplete" in inic_check
+assert disable_return in inic_check[disable_pos:]
+assert inic_check.index(disable_error, disable_pos) < inic_check.index(disable_return, disable_pos)
+radio_policy_test = read("trunk/user/rc/src/tests/wireless_radio_policy.c")
+assert "test_inic_radio_disable_isolates_before_power_off_and_publication" in radio_policy_test
+assert "test_inic_radio_isolation_failure_still_powers_off_without_publishing" in radio_policy_test
 assert mode_read_call in inic_compact
 assert mode_parse_call in inic_compact
 assert mode_error_gate in inic_compact

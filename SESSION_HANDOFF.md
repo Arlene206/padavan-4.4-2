@@ -1,24 +1,15 @@
-## 2026-11-29 — Compact the iNIC roadmap row after exact AI-doc failure
+## 2026-11-29 — Fail closed on iNIC health-check radio disable
 
-- Exact-head AI docs `#46281573093` failed because `REFACTOR_ROADMAP.md` was 131,158 bytes, 86 bytes above the 128 KiB hard limit. The earlier attempt on parent `f9a1cfb966eaa6b3f521d23fe697fc5a143467b7` had the same cause. Condensed the iNIC row; current file size is 130055 bytes.
-- The independent DHCPv6 checker correction commit `df25dac4afb3a7ca667ec8af264f1fa5baaa5b64` passed exact-head udhcpc `#46281573169`, Process lifecycle `#46281573210`, MiniUPnP `#46281573118`, and DHCPv6 wait timestamp `#46281573154`.
-- XY-C1 `#46281573149` was IN_PROGRESS (cross-build job `#141404732870`); NVRAM `#46281573094` and USB `#46281573087` were IN_PROGRESS at last poll. No L3/L4 result is inferred.
-
-## 2026-11-29 — Correct DHCPv6 retry source-check boundary
-
-- Parent main SHA: `f9a1cfb966eaa6b3f521d23fe697fc5a143467b7`. BusyBox udhcpc run `#46281396825` compiled successfully and its GNU89/Werror ASan/UBSan retry-policy fixture passed; the source-check step failed only because its extracted D6 Reply slice excluded the `state = BOUND;` marker that the ordering assertion searched for.
-- Corrected the checker slice boundary, added a source contract that every D6 script invocation captures its return status, removed a duplicate comment and avoided logging an already-pending cleanup as a fresh failure. The D6 retry implementation is otherwise unchanged.
-- The exact-head udhcpc rerun and XY-C1 Build/TRX/artifact are pending. Do not claim firmware success until all build, TRX and artifact steps pass on one SHA.
+- Parent main SHA: `1df824988d7f239830070c893a768c7d5c28e7ed`. In `check_inic_mii_rebooted()`, the NVRAM-disabled branch called `iwpriv RadioOn=0` directly and skipped `phy_isolate_inic(1)`. That violated the documented RT3352 MII isolation boundary: radio-off alone does not guarantee that the iNIC switch port is isolated.
+- The health check now uses the shared `wireless_inic_radio_transition(0, ...)` sequence, which isolates first, attempts power-off even if isolation fails, and publishes disabled state only after successful hardware steps. Existing policy tests cover the order and failure case; iNIC and wireless-radio source checkers pin the shared transition.
+- Exact-head GNU89/Werror policy tests, source contracts, and XY-C1 Build/TRX/artifact are pending. Do not claim firmware success until all firmware steps pass on one SHA.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; live parent main: `df25dac4afb3a7ca667ec8af264f1fa5baaa5b64`.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`; this source slice is based on `1df824988d7f239830070c893a768c7d5c28e7ed`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave untouched.
-- Bootstrap and backup inventory were restored once; do not repeat those audits.
-- DHCPv6 event-script status/DECONFIG_PENDING fix and its checker correction are committed; exact udhcpc `#46281573169` PASS, including GNU89/Werror ASan/UBSan and source contracts.
-- Exact-head Process inventory `#46281573210`, MiniUPnP `#46281573118`, and DHCPv6 wait timestamp `#46281573154` PASS. AI docs `#46281573093` failed only because the roadmap exceeded its size limit by 86 bytes; this checkpoint reduces it to 130055 bytes and triggers a fresh docs run.
-- XY-C1 `#46281573149` job `#141404732870` was still building; require Build, TRX and artifact success before claiming L3. NVRAM `#46281573094` and USB `#46281573087` were still in progress at last poll.
-- Weekly guest schedule cross-day correction and XY-C1 production-header trigger fix remain in parent history. Physical RT3352 recovery is L4 NOT VERIFIED.
+- D6 DHCPv6 event-script status propagation / DECONFIG_PENDING fix passed BusyBox GNU89/Werror ASan/UBSan and source checker on `df25dac4afb3a7ca667ec8af264f1fa5baaa5b64`; roadmap-cap correction is `1df824988d7f239830070c893a768c7d5c28e7ed`.
+- Earlier iNIC lifecycle/signal and MiniUPnP checks passed on their recorded exact SHAs; this radio-health integration change requires fresh exact-head workflows.
 
 ## Completed implementation
 
@@ -34,19 +25,16 @@
 
 ## Verification boundary
 
-- DHCPv6 script status/DECONFIG_PENDING source correction: exact-head udhcpc run `#46281573169` PASS on `df25dac4afb3a7ca667ec8af264f1fa5baaa5b64`, including GNU89/Werror/ASan/UBSan and source-integration assertions.
-- Exact-head Process inventory `#46281573210`, MiniUPnP `#46281573118` and DHCPv6 wait timestamp `#46281573154` PASS.
-- AI handoff `#46281573093` failed only due roadmap size (131,158 > 131,072 bytes); this checkpoint reduces the file below the limit. Fresh AI-doc run still required.
-- XY-C1 `#46281573149` was in progress; verify Build XY-C1, TRX output and artifact upload on a single SHA. NVRAM `#46281573094` and USB `#46281573087` remained in progress at last poll.
-- No physical RT3352 L4 validation is claimed.
+- Prior D6 exact-head checks on `df25dac4afb3a7ca667ec8af264f1fa5baaa5b64`: BusyBox, wait timestamp, Process inventory, USB and MiniUPnP passed. AI docs failure was corrected by roadmap cap commit `1df824988d7f239830070c893a768c7d5c28e7ed`; AI handoff-docs #46281620388 succeeded. XY-C1/p910nd #46281620397 was pending at last poll.
+- The current iNIC force-disable slice requires exact-head iNIC signal, wireless-radio policy and XY-C1 Build/TRX/artifact verification.
 
 ## Active task
 
-The DHCPv6 event-script retry correction and its source checker now pass exact-head udhcpc GNU89/Werror/ASan/UBSan. The AI handoff validator exposed a repeated 86-byte roadmap limit overrun; the iNIC matrix entry is compacted in this docs correction. Recheck exact-head AI docs, XY-C1 Build/TRX/artifact, NVRAM and USB; while any remains pending, continue independent stability investigation.
+The iNIC health-check force-disable path now shares the fail-closed radio transition instead of bypassing switch-port isolation. Verify iNIC signal and wireless-radio-state workflows plus exact-head XY-C1 Build/TRX/artifact. Then continue the next independent stability item; do not redo D6 status/TLV work or prior iNIC lifecycle audits.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the fresh AI handoff run triggered by this roadmap compaction. Require byte-limit/governance/archive checks to pass. Re-poll XY-C1 `#46281573149` and require Build XY-C1, TRX verification and artifact upload on one exact SHA; also recheck NVRAM `#46281573094` and USB `#46281573087`. Keep the frozen backup untouched and proceed with independent source work while checks are pending.
+Fetch exact-head Actions for the iNIC force-disable commit. Require wireless-radio policy C tests (isolate-before-power-off and isolation-failure still powers off), iNIC source contract, AI handoff, and XY-C1 Build/TRX/artifact on one SHA. If XY-C1 is pending, proceed with an independent userland stability slice. Frozen backup remains untouched.
 
 ## Mandatory handoff checkpoint
 

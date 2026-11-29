@@ -1,3 +1,11 @@
+## 2026-11-29 — Fail closed when iNIC health check finds radio disabled
+
+- `check_inic_mii_rebooted()` bypassed the RT3352 MII radio transition and issued `iwpriv RadioOn=0` directly when NVRAM said the radio was disabled. That path never isolated the iNIC switch port, despite the port being a security boundary.
+- Routed the health-check force-disable path through `wireless_inic_radio_transition(0, ...)`. It now isolates first, still attempts radio-off if isolation fails, and publishes the off state only after both hardware operations succeed. Existing GNU89/Werror policy regressions cover disable ordering and isolation-failure power-off; source contracts pin this integration in both iNIC and wireless-radio workflows.
+- Exact-head workflow and XY-C1 Build/TRX/artifact verification are pending for this commit.
+
+---
+
 ## 2026-11-29 — Keep roadmap within the AI documentation hard limit
 
 - Exact-head AI handoff run `#46281573093` on `df25dac4afb3a7ca667ec8af264f1fa5baaa5b64` failed only because `REFACTOR_ROADMAP.md` was 131,158 bytes against the 131,072-byte limit.

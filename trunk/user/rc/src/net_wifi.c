@@ -1138,6 +1138,7 @@ wireless_guest_allowed_rt_checked(int *allowed)
 int
 check_inic_mii_rebooted(void)
 {
+	wireless_inic_radio_context_t radio_context;
 	char *radio_value = NULL;
 	char *mode_value = NULL;
 	int api_result;
@@ -1168,11 +1169,17 @@ check_inic_mii_rebooted(void)
 	}
 
 	if (!radio_enabled) {
-		status = doSystem("iwpriv %s set %s=%d", IFNAME_INIC_MAIN,
-				  "RadioOn", 0);
+		/*
+		 * The RT3352 MII port is a security boundary. Even if NVRAM already
+		 * says radio-off, isolate the switch port before forcing hardware
+		 * radio-off and publishing the disabled state.
+		 */
+		radio_context.ifname = IFNAME_INIC_MAIN;
+		status = wireless_inic_radio_transition(0, &wireless_inic_radio_ops,
+							&radio_context);
 		if (status != 0) {
 			logmessage(LOGNAME,
-				   "iNIC radio force-disable command failed (status=%d)",
+				   "iNIC radio fail-closed disable incomplete (status=%d)",
 				   status);
 			return wireless_radio_restart_status(0, status);
 		}
