@@ -3,6 +3,8 @@
 
 #include <errno.h>
 #include <stddef.h>
+#include <stdlib.h>
+#include <time.h>
 #include <string.h>
 
 /*
@@ -39,6 +41,23 @@ rc_timezone_env_format_status(int read_result, int read_errno,
 
 	memcpy(destination, "TZ=", 3U);
 	memcpy(destination + 3U, value, value_length + 1U);
+	return 0;
+}
+
+/*
+ * setenv() changes the process environment, but portable callers must
+ * explicitly refresh the C library timezone state before localtime_r().
+ * Keep the update and refresh together so a failed setenv preserves the
+ * previously active timezone.
+ */
+static inline int
+rc_timezone_env_apply(const char *time_zone)
+{
+	if (!time_zone)
+		return EINVAL;
+	if (setenv("TZ", time_zone, 1) != 0)
+		return errno > 0 ? errno : EIO;
+	tzset();
 	return 0;
 }
 

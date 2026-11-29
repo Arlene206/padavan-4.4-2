@@ -1902,6 +1902,15 @@ assert "test_kernel_timezone_cache_changes_only_after_success();" in timezone_te
 
 timezone_env = c_function_body(rc_source, "setenv_tz(void)")
 assert "intsetenv_tz(void)" in "".join(rc_source.split())
+timezone_apply = timezone_env.index("rc_timezone_env_apply(timezone_env + 3)")
+assert timezone_env.index("rc_timezone_env_format_status(") < timezone_apply
+assert timezone_apply < timezone_env.index("return 0;")
+assert 'setenv("TZ"' not in timezone_env
+timezone_apply_policy = "rc_timezone_env_apply(const char *time_zone)"
+assert timezone_apply_policy in timezone_policy
+assert 'setenv("TZ", time_zone, 1)' in timezone_policy
+assert timezone_policy.index('setenv("TZ", time_zone, 1)') < timezone_policy.index("tzset();")
+assert "test_timezone_apply_refreshes_localtime_r();" in timezone_test
 assert "return status;" in timezone_env
 assert "return 0;" in timezone_env
 assert "return status;" in kernel_timezone

@@ -1428,9 +1428,12 @@ setenv_tz(void)
 		return status;
 	}
 
-	/* setenv() copies the value, so a failed update preserves the old TZ. */
-	if (setenv("TZ", timezone_env + 3, 1) != 0) {
-		status = errno ? errno : EIO;
+	/*
+	 * The helper updates the environment and refreshes libc's cached
+	 * timezone rules before setkernel_tz() calls localtime_r().
+	 */
+	status = rc_timezone_env_apply(timezone_env + 3);
+	if (status != 0) {
 		errno = status;
 		logmessage(LOGNAME,
 			   "cannot publish timezone environment (status=%d)", status);

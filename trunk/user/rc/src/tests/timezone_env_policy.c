@@ -1,9 +1,28 @@
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "timezone_env_policy.h"
+
+static void
+test_timezone_apply_refreshes_localtime_r(void)
+{
+	time_t epoch = (time_t)0;
+	struct tm local;
+
+	assert(rc_timezone_env_apply(NULL) == EINVAL);
+	assert(rc_timezone_env_apply("UTC-9") == 0);
+	assert(localtime_r(&epoch, &local) == &local);
+	assert(local.tm_hour == 9);
+
+	/* A second update must replace, not reuse, the first libc TZ cache. */
+	assert(rc_timezone_env_apply("UTC+5") == 0);
+	assert(localtime_r(&epoch, &local) == &local);
+	assert(local.tm_hour == 19);
+}
 
 static void
 test_present_value_is_formatted_exactly(void)
@@ -109,6 +128,7 @@ test_kernel_timezone_cache_changes_only_after_success(void)
 int
 main(void)
 {
+	test_timezone_apply_refreshes_localtime_r();
 	test_present_value_is_formatted_exactly();
 	test_missing_key_preserves_legacy_empty_timezone();
 	test_backend_error_leaves_destination_untouched();
