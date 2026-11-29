@@ -56,6 +56,8 @@ for filename, signature in functions:
     assert "rx_ring->rxd_info4.SP == 2" in invalid_length
     assert "netdev_priv(pseudo_dev)" in invalid_length
     assert "ei_local->stat.rx_dropped++;" in invalid_length
+    assert "p_ad->stat.rx_length_errors++;" in invalid_length
+    assert "ei_local->stat.rx_length_errors++;" in invalid_length
     assert assign < deliver_legacy < recycle_label
     assert "ei_local->stat.rx_dropped++;" in body[guard:recycle_label]
 

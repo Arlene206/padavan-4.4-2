@@ -549,8 +549,10 @@ int fe_hw_lro_recv(struct net_device *dev,
 				struct PSEUDO_ADAPTER *p_ad = netdev_priv(pseudo_dev);
 
 				p_ad->stat.rx_dropped++;
+				p_ad->stat.rx_length_errors++;
 			} else {
 				ei_local->stat.rx_dropped++;
+				ei_local->stat.rx_length_errors++;
 			}
 			goto rx_recycle;
 		}
