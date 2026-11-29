@@ -1496,6 +1496,13 @@ int Pgp_send( int *sock, int transfer_timeout, char *tempfile,
 			goto error;
 		}
 	}
+	if( len < 0 ){
+		SNPRINTF(error,errlen)
+			"Pgp_send: read stream failed - %s", Errormsg(errno) );
+		status = JFAIL;
+		goto error;
+	}
+
 
 	DEBUG2("Pgp_send: sent file" );
 	close(tempfd); tempfd = -1;
@@ -1518,6 +1525,13 @@ int Pgp_send( int *sock, int transfer_timeout, char *tempfile,
 		}
 		len += n;
 	}
+	if( n < 0 ){
+		SNPRINTF(error,errlen)
+			"Pgp_send: read stream failed - %s", Errormsg(errno) );
+		status = JFAIL;
+		goto error;
+	}
+
 	close( tempfd ); tempfd = -1;
 
 	DEBUG2("Pgp_send: total %d bytes status read", len );
@@ -1561,6 +1575,13 @@ int Pgp_send( int *sock, int transfer_timeout, char *tempfile,
 				}
 				len = safestrlen(buffer);
 			}
+	if( n < 0 ){
+		SNPRINTF(error,errlen)
+			"Pgp_send: read stream failed - %s", Errormsg(errno) );
+		status = JFAIL;
+		goto error;
+	}
+
 			DEBUG2("Pgp_send: done" );
 			error[0] = 0;
 			close(fd); fd = -1;

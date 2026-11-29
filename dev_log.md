@@ -1,3 +1,12 @@
+## 2026-11-29 — Guard every LPRng auth read loop against silent truncation
+
+- A final review of the adjacent authentication code found another class of partial-transfer bug: positive-read loops in `md5_send()`, `md5_receive()` and `Pgp_send()` could complete their loop on a negative read without distinguishing an I/O error from EOF.
+- The current source now checks negative results after every such loop and takes the relevant error path with `JFAIL`. The PGP send path also tracks valid descriptor cleanup; no negative or uninitialized fd is used by its common error-report branch.
+- Strengthened the dedicated LPRng workflow to enumerate all `while(read())` loops in each of these three functions and require an immediate negative-read guard after every loop. This protects against reintroducing silent EOF handling by adding a new stream loop.
+- Host sanitizer tests previously passed on the earlier exact-head MD5/receive-staging slice; this all-loop source-contract change needs its own exact-head Actions run.
+
+---
+
 ## 2026-11-29 — Remove LPRng authentication secrets from debug logs
 
 - Follow-up review found that removing the raw key from `md5key()` was incomplete: `md5_send()` and `md5_receive()` still logged the shared `destkey`, challenge-derived intermediate values and authentication response hashes; `Pgp_get_pgppassfd()` logged the plaintext `PGPPASS` environment value.

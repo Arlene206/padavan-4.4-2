@@ -89,6 +89,26 @@ jobs:
           open_end = receive_function.index('DEBUGF(DRECV1)("md5_receive: starting read dest socket', open_start)
           open_failure = receive_function[open_start:open_end]
           assert "goto error;" in open_failure
+          def require_read_error_guards(function_text, function_name):
+              matches = list(re.finditer(r"while\\s*\\(\\s*\\(\\s*(\\w+)\\s*=\\s*read\\s*\\(", function_text))
+              for match in matches:
+                  brace = function_text.find("{", match.end())
+                  depth = 0
+                  for pos in range(brace, len(function_text)):
+                      if function_text[pos] == "{":
+                          depth += 1
+                      elif function_text[pos] == "}":
+                          depth -= 1
+                          if depth == 0:
+                              break
+                  assert depth == 0, function_name + ": unbalanced read loop"
+                  tail = function_text[pos + 1:pos + 260]
+                  assert re.search(r"if\\s*\\(\\s*" + re.escape(match.group(1)) + r"\\s*<\\s*0\\s*\\)", tail), function_name + ": negative read is treated as EOF"
+              assert matches, function_name + ": no read loops found"
+          assert "if( fd >= 0 )" in pgp_send and "if( tempfd >= 0 )" in pgp_send
+          require_read_error_guards(md5_send, "md5_send")
+          require_read_error_guards(md5_receive, "md5_receive")
+          require_read_error_guards(pgp_send, "Pgp_send")
           test = Path("trunk/user/LPRng/tests/lprng_md5_file_read_policy.c").read_text()
           assert "test_key_copy_rejects_truncation" in test
           assert "test_key_copy_terminates_the_largest_fitting_value" in test
