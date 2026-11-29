@@ -19,15 +19,34 @@
  * Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  */
 #include "common.h"
+#include "udhcp_signalpipe_pending.h"
 
 /* Global variable: we access it from signal handler */
 static struct fd_pair signal_pipe;
+static struct udhcp_signalpipe_pending pending_signals;
 
 static void signal_handler(int sig)
 {
-	unsigned char ch = sig; /* use char, avoid dealing with partial writes */
+	unsigned char ch = sig; /* one byte is atomic for a pipe */
 	if (write(signal_pipe.wr, &ch, 1) != 1)
-		bb_perror_msg("can't send signal");
+		udhcp_signalpipe_pending_record(&pending_signals, sig);
+}
+
+/* Take overflow flags without racing a nested handled signal. */
+static int take_pending_signal(void)
+{
+	sigset_t handled, old_mask;
+	int sig;
+
+	sigemptyset(&handled);
+	sigaddset(&handled, SIGTERM);
+	sigaddset(&handled, SIGUSR1);
+	sigaddset(&handled, SIGUSR2);
+	if (sigprocmask(SIG_BLOCK, &handled, &old_mask) != 0)
+		return 0;
+	sig = udhcp_signalpipe_pending_take(&pending_signals);
+	(void)sigprocmask(SIG_SETMASK, &old_mask, NULL);
+	return sig;
 }
 
 /* Call this before doing anything else. Sets up the socket pair
@@ -66,6 +85,11 @@ int FAST_FUNC udhcp_sp_fd_set(fd_set *rfds, int extra_fd)
 int FAST_FUNC udhcp_sp_read(const fd_set *rfds)
 {
 	unsigned char sig;
+	int pending;
+
+	pending = take_pending_signal();
+	if (pending)
+		return pending;
 
 	if (!FD_ISSET(signal_pipe.rd, rfds))
 		return 0;
@@ -73,5 +97,6 @@ int FAST_FUNC udhcp_sp_read(const fd_set *rfds)
 	if (safe_read(signal_pipe.rd, &sig, 1) != 1)
 		return -1;
 
-	return sig;
+	pending = take_pending_signal();
+	return pending ? pending : sig;
 }

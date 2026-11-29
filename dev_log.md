@@ -1,3 +1,12 @@
+## 2026-11-29 — Preserve self-pipe signals on overflow without unsafe handler logging
+
+- Shared `udhcp/signalpipe.c` used a nonblocking pipe from its signal handler but called `bb_perror_msg()` when the one-byte write failed. That logger is not async-signal-safe; additionally, a full pipe could discard a new signal such as SIGTERM behind unrelated queued signals.
+- Added per-signal `volatile sig_atomic_t` overflow flags. Signal handlers only issue the async-safe one-byte `write()` and set a flag on failure; no logging occurs in signal context. Normal-context `udhcp_sp_read()` blocks the registered signals while taking flags, returns pending SIGTERM first, then drains pipe bytes.
+- Added isolated GNU89/Werror ASan/UBSan tests and source-contract checks for signal preservation, priority, coalescing, handler safety and mask serialization. XY-C1 source filter now includes shared `signalpipe.c`.
+- Parent SHA `98a6e270db554b6506fb37610d83fd814a6f8c69`: WSDD2 netlink #46260777076, WSDD2 select #46260776973, Process #46260776971, MiniUPnP #46260776970 and AI docs #46260776968 PASS. NVRAM #46260776998 and XY-C1 #46260776966 were IN_PROGRESS at last inspection. Signalpipe Actions pending; no local/hardware result claimed.
+
+---
+
 ## 2026-11-29 — Validate WSDD2 netlink message and attribute bounds
 
 - `netlink_recv()` already rejected `MSG_TRUNC`, but its follow-on parsers still trusted nested lengths: `is_new_addr()` cast `NLMSG_DATA` directly to `ifaddrmsg`, and cast `IFA_CACHEINFO` data to a full structure without checking its payload length. `RTA_NEXT` also subtracts aligned attribute lengths from unsigned `size_t` without verifying padding fits, permitting underflow and out-of-bounds reads on malformed route datagrams.
