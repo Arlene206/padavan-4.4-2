@@ -1,3 +1,11 @@
+## 2026-11-29 — Repair DHCPv6 wait-timestamp validation checker
+
+- DHCPv6 timestamp production source at parent SHA `6a94be0e5958bca7417877ed62b5b4c448b2fc64` correctly has a zero initializer and updates the monotonic timestamp before each select. Exact-head workflow #46260489883 failed because the new source checker searched for a nonexistent tab-indented loop terminator; it did not reach a production assertion.
+- Replaced loop substring extraction with stable global source-order checks anchored after the main event-loop marker. Requires initializer, pre-select monotonic assignment and only-then elapsed-time accounting; verifies XY-C1 watches `d6_dhcpc.c`.
+- No local tests or hardware builds are claimed. The next exact-head workflow run is required to confirm the corrected contract.
+
+---
+
 ## 2026-11-29 — Fix self-initialized DHCPv6 wait timestamp
 
 - DHCPv6 `d6_dhcpc.c` declared a per-loop automatic variable as `unsigned timestamp_before_wait = timestamp_before_wait;`, reading its indeterminate value in its own initializer. DHCPv4's corresponding event loop initializes the same timestamp to zero for iterations where select is skipped.

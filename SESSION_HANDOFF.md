@@ -1,34 +1,35 @@
-## 2026-11-29 — Initialize DHCPv6 wait timestamp deterministically
+## 2026-11-29 — Repair DHCPv6 timestamp source-check boundary
 
-- Parent main SHA: `e1714373b955cc720246321c1b9459f6eff6049f`. Exact-head DHCP server select/self-pipe workflow #46260246951 PASS (GNU89 `-Wall -Wextra -Werror`, ASan/UBSan test and source contract); DHCPv6 server message #46260246903 PASS; DHCPv6 lease deadline #46260246922 PASS; DHCPv6 ARP probe #46260246929 PASS; AI handoff #46260246918 PASS; MiniUPnP #46260246978 PASS. Process #46260246950, NVRAM #46260246984 and USB #46260247076 were IN_PROGRESS; XY-C1 #46260246948 was IN_PROGRESS on this parent. These states do not transfer to later source SHAs.
-- Confirmed C undefined-behavior defect in DHCPv6 `d6_dhcpc.c`: the loop declared `unsigned timestamp_before_wait = timestamp_before_wait;`, evaluating an indeterminate automatic object as its own initializer on every iteration. DHCPv4 already uses the defined `= 0` initializer. DHCPv6 now does the same while retaining its later monotonic timestamp assignment immediately before `select()`.
-- Added a source-contract checker that requires zero initialization, a real timestamp assignment before `select()`, and elapsed-time accounting only after that wait. Added exact source filters to the dedicated workflow and XY-C1 so the firmware build is triggered by this production source change.
-- No local build/test was performed in this session. Exact-head DHCPv6 wait-timestamp workflow and XY-C1 Build/TRX/artifact are required; no target/hardware result claimed.
+- Parent main SHA: `6a94be0e5958bca7417877ed62b5b4c448b2fc64`. The production fix is present: `d6_dhcpc.c` now initializes `timestamp_before_wait = 0` rather than evaluating its own indeterminate value.
+- Exact-head workflow #46260489883 FAILED only in the new Python source checker: it tried to find a tab-indented closing-brace delimiter for the event loop that does not exist in the source layout. This was a checker-boundary bug, not a compiler, firmware or source-regression failure. Replaced the brittle function extraction with explicit monotonic source-order assertions: event loop start < zero initializer < assignment before select < elapsed-time accounting.
+- Parent SHA Actions: Process inventory #46260489970 PASS; AI handoff #46260489892 PASS. XY-C1 #46260489911, NVRAM #46260489878 and USB #46260489962 remained IN_PROGRESS at last inspection. Do not transfer these results to the next source SHA.
+- The corrected checker and this handoff update are in the next atomic commit. Exact-head DHCPv6 timestamp workflow must be rerun by push on that commit; XY-C1 must still pass Build/TRX/artifact on the same SHA. No local build/test or hardware result is claimed.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active development only on `main`.
-- Startup protocol and handoff recovery completed once. Do not repeat completed audits.
+- Startup protocol and handoff recovery completed once; do not repeat completed audits.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 remains closed/unmerged.
-- Recent DHCP slices: atomic lease-file EINTR bound; zero client-chaddr/empty-slot matching; server self-pipe EINTR wait. Their exact-head results are recorded in `dev_log.md`; do not transfer validations across source SHAs.
+- Current DHCPv6 production source fix: deterministic zero-initialized wait timestamp. The first workflow failed in the checker itself; no source failure has been observed yet.
 
 ## Active task
 
-1. Inspect this commit's exact-head `DHCPv6 client wait timestamp initialization` result first; fix only the first causal failure.
-2. Inspect exact same-SHA XY-C1 Build, TRX verification and artifact upload; L3 requires all three to pass on this source SHA.
-3. Reconcile the parent-SHA XY-C1/NVRAM/USB runs against their own `head_sha`; do not transfer their results to this commit.
-4. Continue another independent P1 userland stability/security defect from the whole-repository ledger without repeating completed DHCPv4/v6 timeout and persistence checks.
+1. Verify the corrected `DHCPv6 client wait timestamp initialization` workflow on the new exact source SHA. If it fails, inspect the next causal assertion only.
+2. Inspect exact same-SHA XY-C1 Build, TRX verification and artifact upload; L3 requires all three to pass.
+3. Reconcile prior parent-SHA XY-C1/NVRAM/USB states using their `head_sha`; do not infer current status.
+4. Continue another independent userland stability/security defect without repeating completed DHCPv4/v6 timeout/persistence audits.
 
 ## Verification boundary
 
 - DHCP server select/self-pipe regression: PASS on parent SHA `e1714373b955cc720246321c1b9459f6eff6049f` (run #46260246951).
-- DHCPv6 wait-timestamp source contract: added here; no local execution claimed; exact-head Actions PENDING until observed.
-- XY-C1 Build/TRX/artifact for this source SHA: PENDING until all three steps pass on the same SHA.
-- L4: NOT VERIFIED; no physical router/DHCP validation is claimed.
+- DHCPv6 production timestamp initialization: committed on SHA `6a94be0e5958bca7417877ed62b5b4c448b2fc64`.
+- Its first workflow #46260489883: FAIL in the checker delimiter lookup, now corrected; no production-source test verdict is claimed.
+- XY-C1 L3 for the current head: PENDING until Build/TRX/artifact all pass on the same SHA.
+- L4: NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, identify the exact push run for `dhcp6c-wait-timestamp.yml`, inspect its source contract, then inspect same-SHA XY-C1 Build/TRX/artifact steps. If either remains pending, continue an independent userland task.
+Fetch live `main`, inspect exact push checks for the corrected timestamp checker, then inspect same-SHA XY-C1 Build/TRX/artifact. Continue another independent issue while remaining Actions are pending.
 
 ## Mandatory handoff checkpoint
 
