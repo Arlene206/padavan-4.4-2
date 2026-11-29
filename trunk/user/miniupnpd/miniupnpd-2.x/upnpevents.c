@@ -74,6 +74,7 @@ struct upnp_event_notify {
 	char addrstr[16];
 #endif
 	char portstr[8];
+	time_t deadline;
 };
 
 /* prototypes */
@@ -318,6 +319,12 @@ upnp_event_create_notify(struct subscriber * sub)
 	if(!set_non_blocking(obj->s)) {
 		syslog(LOG_ERR, "%s: set_non_blocking(): %m",
 		       "upnp_event_create_notify");
+		goto error;
+	}
+	if (miniupnpd_event_timeout_deadline(
+		time(NULL), MINIUPNPD_EVENT_NOTIFY_TIMEOUT_SECONDS,
+		&obj->deadline) != 0) {
+		syslog(LOG_ERR, "cannot establish event notification deadline");
 		goto error;
 	}
 	if(sub)
@@ -598,12 +605,16 @@ upnp_event_process_notify(struct upnp_event_notify * obj)
 	}
 }
 
-void upnpevents_selectfds(fd_set *readset, fd_set *writeset, int * max_fd)
+void upnpevents_selectfds(fd_set *readset, fd_set *writeset,
+                          int * max_fd, struct timeval *timeout)
 {
 	struct upnp_event_notify * obj;
+	time_t now = time(NULL);
 	for(obj = notifylist.lh_first; obj != NULL; obj = obj->entries.le_next) {
 		syslog(LOG_DEBUG, "upnpevents_selectfds: %p %d %d",
 		       obj, obj->state, obj->s);
+		miniupnpd_event_notify_limit_select_timeout(timeout, now,
+		                                               obj->deadline);
 		if(obj->s >= 0) {
 			if(!miniupnpd_select_fd_is_valid(obj->s)) {
 				syslog(LOG_WARNING, "event notify socket %d outside select range [0, %d)", obj->s, FD_SETSIZE);
@@ -638,6 +649,7 @@ void upnpevents_processfds(fd_set *readset, fd_set *writeset)
 	struct subscriber * sub;
 	struct subscriber * subnext;
 	time_t curtime;
+	time_t notify_now = time(NULL);
 	for(obj = notifylist.lh_first; obj != NULL; obj = obj->entries.le_next) {
 		int readable = miniupnpd_select_fd_is_set(readset, obj->s);
 		int writable = miniupnpd_select_fd_is_set(writeset, obj->s);
@@ -645,7 +657,11 @@ void upnpevents_processfds(fd_set *readset, fd_set *writeset)
 		syslog(LOG_DEBUG, "%s: %p %d %d %d %d",
 		       "upnpevents_processfds", obj, obj->state, obj->s,
 		       readable, writable);
-		if(obj->s >= 0 && !miniupnpd_select_fd_is_valid(obj->s))
+		if (obj->state != EFinished && obj->state != EError &&
+		    miniupnpd_event_notify_deadline_expired(notify_now, obj->deadline)) {
+			syslog(LOG_WARNING, "event callback notification timed out");
+			obj->state = EError;
+		} else if(obj->s >= 0 && !miniupnpd_select_fd_is_valid(obj->s))
 			obj->state = EError;
 		else if(obj->s >= 0 && (readable || writable))
 			upnp_event_process_notify(obj);

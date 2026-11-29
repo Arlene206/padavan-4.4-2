@@ -38,6 +38,44 @@ test_subscriber_capacity_boundaries(void)
 }
 
 static void
+test_notification_deadline_wakes_select_and_expires_stalled_clients(void)
+{
+	struct timeval timeout;
+
+	assert(MINIUPNPD_EVENT_NOTIFY_TIMEOUT_SECONDS == 3);
+	assert(!miniupnpd_event_notify_deadline_expired((time_t)100,
+	                                                 (time_t)103));
+	assert(miniupnpd_event_notify_deadline_expired((time_t)103,
+	                                                (time_t)103));
+	assert(miniupnpd_event_notify_deadline_expired((time_t)104,
+	                                                (time_t)103));
+
+	timeout.tv_sec = 60;
+	timeout.tv_usec = 500000;
+	miniupnpd_event_notify_limit_select_timeout(&timeout, (time_t)100,
+	                                             (time_t)103);
+	assert(timeout.tv_sec == 3 && timeout.tv_usec == 0);
+
+	timeout.tv_sec = 1;
+	timeout.tv_usec = 500000;
+	miniupnpd_event_notify_limit_select_timeout(&timeout, (time_t)100,
+	                                             (time_t)103);
+	assert(timeout.tv_sec == 1 && timeout.tv_usec == 500000);
+
+	timeout.tv_sec = 30;
+	timeout.tv_usec = 0;
+	miniupnpd_event_notify_limit_select_timeout(&timeout, (time_t)103,
+	                                             (time_t)103);
+	assert(timeout.tv_sec == 0 && timeout.tv_usec == 0);
+
+	timeout.tv_sec = 30;
+	timeout.tv_usec = 0;
+	miniupnpd_event_notify_limit_select_timeout(&timeout, (time_t)100,
+	                                             (time_t)0);
+	assert(timeout.tv_sec == 30 && timeout.tv_usec == 0);
+}
+
+static void
 test_timeout_parse(void)
 {
 	int timeout = -1;
@@ -126,5 +164,6 @@ main(void)
 	test_subscriber_capacity_boundaries();
 	test_timeout_parse();
 	test_timeout_deadline();
+	test_notification_deadline_wakes_select_and_expires_stalled_clients();
 	return 0;
 }

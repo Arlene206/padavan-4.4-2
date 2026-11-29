@@ -2326,7 +2326,7 @@ main(int argc, char * * argv)
 #endif
 
 #ifdef ENABLE_EVENTS
-		upnpevents_selectfds(&readset, &writeset, &max_fd);
+		upnpevents_selectfds(&readset, &writeset, &max_fd, &timeout);
 #endif
 
 		/* queued "sendto" */
