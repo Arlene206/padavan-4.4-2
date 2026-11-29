@@ -1,3 +1,11 @@
+## 2026-11-29 — Close the printer-mode probe file before returning
+
+- Follow-up inspection of `check_par_usb_prn()` found a second lifetime bug: the successful `status:` branch returned immediately from inside the `fgets()` loop, bypassing the common `fclose(fp)` and leaking one procfs descriptor on each successful probe. This routine is used by both the NetUSB OPEN path and raw printer open path.
+- Removed the early return and let the existing `break` leave the read loop; the common `fclose(fp)` now always executes before the function's fallback return. The detected printer mode is retained in `g_useUsb`.
+- Extended the LPRng source contract to ensure no return occurs in the procfs status branch and `fclose(fp)` follows the read loop. Exact-head LPRng and XY-C1 Actions are required; no printer hardware behavior is claimed.
+
+---
+
 ## 2026-11-29 — Correct the LPD printer-mode fallback placement
 
 - The first `d55ce3a` edit matched the prototype `int check_par_usb_prn()` rather than its definition. Exact-head LPRng CI caught this: the fallback was inserted after the existing return in `lpd_waitpid_system()` and the actual non-USBONLY probe still fell off the end. No functional pass was claimed for that attempt.

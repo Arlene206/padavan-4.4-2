@@ -131,6 +131,12 @@ assert "if(fdPRN == 0)" not in open_command
 usb_probe = handler_body("int check_par_usb_prn()")
 assert usb_probe.rstrip().endswith("return(g_useUsb);")
 
+usb_probe_procfs = usb_probe.split("#else", 1)[1].split("#endif", 1)[0]
+status_branch_start = usb_probe_procfs.index('if(strncmp(buf , "status: "')
+assert "return(g_useUsb)" not in usb_probe_procfs[status_branch_start:]
+assert usb_probe_procfs.index("fclose(fp);") > usb_probe_procfs.index("while ( fgets")
+
+
 read_start = source.index("case NET_CMD_ID_READ:")
 read_break = source.index("                    break;", read_start)
 read_end = source.index("                free(para_buf);", read_break)

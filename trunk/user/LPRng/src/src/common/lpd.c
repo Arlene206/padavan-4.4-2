@@ -1422,7 +1422,6 @@ int check_par_usb_prn()//JY: 20031104 change to int from void
                     g_useUsb = FALSE;
 //printf("PARALLEL\n");//JY1112: delete               
                 }
-			return(g_useUsb);//JY: 1104
                 break;
             }
             
