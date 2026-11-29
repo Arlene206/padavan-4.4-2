@@ -1380,6 +1380,10 @@ jobs:
           start_rollback_gate = qmi_start_function.index("if (modem_qmi_start_attempt_requires_stop(", start_ambiguity)
           start_rollback_call = qmi_start_function.index("qmi_control_network_rollback_start(device_path)", start_rollback_gate)
           assert pending_publish < start_command < start_pdh_read < start_ambiguity < start_rollback_gate < start_rollback_call
+          qmi_control_offset = modem.index("qmi_control_network(const char *control_node, int is_start)")
+          qmi_control_end = modem.index("mbim_control_network(const char* control_node", qmi_control_offset)
+          qmi_control_function = modem[qmi_control_offset:qmi_control_end]
+          qmi_start_at = qmi_control_function.index("qmi_control_network_start(device_path)")
           owner_reservation_check = qmi_control_function.index("modem_qmi_owner_markers_absent(client_id_status, pdh_status)", qmi_start_at)
           owner_reservation_remove = qmi_control_function.index("modem_qmi_owner_file_remove(MODEM_NODE_DIR)", owner_reservation_check)
           assert qmi_start_at < owner_reservation_check < owner_reservation_remove

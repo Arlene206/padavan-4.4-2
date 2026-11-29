@@ -1,3 +1,21 @@
+## 2026-11-29 — Repair QMI owner-reservation check scope
+
+- Parent main SHA: `f21ac401d0f48ab22eaaefd0e36636e2269dcf12`. Exact-head USB run `#46207571317` failed at the final "Verify QMI client IDs are only kept after atomic publication" Python contract step with `NameError: name 'qmi_control_function' is not defined`; the new C/GNU89 ASan/UBSan regression binary step passed. AI handoff run `#46207571331` passed. Other parent run states at inspection: AI handoff documentation contract#46207571331=success; USB modem WDM/NDIS physical identity stability#46207571317=failure.
+- The previous repair changed the identifier but did not notice that `qmi_control_function` is defined in a different workflow step (separate Python process). The failing step now extracts `qmi_control_function` itself and computes its own `qmi_start_at` before checking owner-marker absence and owner retirement order. Assertions remain strict; no production source or test logic weakened.
+- Exact-head USB and AI checks for THIS FIX must be inspected. Firmware build/TRX/artifact status for the relevant production-source SHA must also be checked independently.
+
+## First action for the next GPT
+
+1. Inspect exact-head USB #462 (new run) and AI handoff; ensure the C/ASan/UBSan test and full source checker both pass.
+2. Check the matching XY-C1 build, TRX and artifact runs; do not transfer parent PASS/PENDING results.
+3. Continue with a fresh cross-subsystem stability/security defect from the roadmap after the QMI CI contract is green. Frozen backup remains unchanged.
+
+## Session boundary
+
+Work on `main` only; preserve backup unchanged. Use atomic Git trees/commits and non-force expected-SHA ref updates.
+
+---
+
 ## 2026-11-29 — Repair USB source-contract checker for QMI start-reservation guard
 
 - Parent main SHA: `31631a7f8120d8afd61da94d43c44f85b8ce6b52`. The exact-head USB Actions run `#46207458057` failed only in the final Python source-contract step: `NameError: name 'qmi_control' is not defined`. The GNU89 modem identity/metadata regression step, which executes the newly added QMI teardown/interleaving/pending-start filesystem tests, completed successfully. Other exact-head runs at this check: AI handoff documentation contract#46207458047=success; Process lifecycle inventory - 31631a7f8120d8afd61da94d43c44f85b8ce6b52#46207458039=success; USB modem WDM/NDIS physical identity stability#46207458057=failure; XY-C1 Firmware Validation#46207458133=in_progress; NVRAM transaction boundary audit#46207458194=in_progress; HTTPD Authentication and Security Regression#46207458046=success.

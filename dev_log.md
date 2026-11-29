@@ -1,3 +1,12 @@
+## 2026-11-29 08:35:00 CST (UTC+8) — Fix QMI checker extraction scope
+
+- Parent SHA: `f21ac401d0f48ab22eaaefd0e36636e2269dcf12`. Exact-head USB run `#46207571317` failed in the final source-contract step with `NameError: name 'qmi_control_function' is not defined`; AI handoff run `#46207571331` passed. The GNU89 modem identity/metadata test binary, including all newly added QMI filesystem tests, had passed earlier in the same failed job.
+- Root cause: `qmi_control_function` was extracted in a separate workflow step, so it was not in the failing step's Python namespace. This fix extracts the dispatcher body and calculates its local start offset in the correct step before asserting marker-absence and owner-removal ordering.
+- Workflow-only change; no product or test source changed. Exact-head rerun required.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:34:00 CST (UTC+8) — Fix QMI owner-reservation checker NameError
 
 - Parent SHA: `31631a7f8120d8afd61da94d43c44f85b8ce6b52`. USB modem Actions `#46207458057` failed at the final Python source-contract assertion with `NameError: name 'qmi_control' is not defined`. All preceding compile/run steps, including the GNU89 modem identity/metadata regression binary containing the new QMI filesystem cases, passed. Parent exact-head run statuses: AI handoff documentation contract#46207458047=success; Process lifecycle inventory - 31631a7f8120d8afd61da94d43c44f85b8ce6b52#46207458039=success; USB modem WDM/NDIS physical identity stability#46207458057=failure; XY-C1 Firmware Validation#46207458133=in_progress; NVRAM transaction boundary audit#46207458194=in_progress; HTTPD Authentication and Security Regression#46207458046=success.
