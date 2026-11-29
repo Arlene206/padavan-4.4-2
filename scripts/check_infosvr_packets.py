@@ -254,10 +254,25 @@ assert "infosvr SIGTERM signal deferral policy: PASS" in signal_test
 for token in (
     "flock(fd, LOCK_EX | LOCK_NB)",
     "ftruncate(fd, 0)",
-    "written < 0 && errno == EINTR",
+    "#define INFOSVR_PIDFILE_MAX_INTERRUPTS 8U",
+    "#define INFOSVR_PIDFILE_READ read",
+    "#define INFOSVR_PIDFILE_WRITE write",
+    "infosvr_pidfile_retry_interrupted(&interruptions)",
+    "INFOSVR_PIDFILE_WRITE(",
+    "INFOSVR_PIDFILE_READ(",
+    "interruptions = 0;",
     "infosvr_pidfile_matches",
 ):
     assert token in pidfile_policy, token
+for token in (
+    "test_write_interruptions = INFOSVR_PIDFILE_MAX_INTERRUPTS;",
+    "test_write_interruptions = INFOSVR_PIDFILE_MAX_INTERRUPTS + 1U;",
+    "test_read_interruptions_remaining = INFOSVR_PIDFILE_MAX_INTERRUPTS;",
+    "test_read_interruptions_remaining = INFOSVR_PIDFILE_MAX_INTERRUPTS + 1U;",
+    "test_read_success_calls_before_interrupt = 1U;",
+    "assert(errno == EINTR);",
+):
+    assert token in pidfile_test, token
 
 pidfile_acquire = function_body(source, "acquire_pidfile(void)")
 assert 'open(g_pidfile, O_RDWR | O_CREAT | O_NOFOLLOW, 0644)' in pidfile_acquire
@@ -274,6 +289,8 @@ assert "infosvr_pidfile_matches(g_pidfile_fd, getpid()) == 1" in cleanup
 assert "opened_status.st_dev == path_status.st_dev" in cleanup
 assert "opened_status.st_ino == path_status.st_ino" in cleanup
 assert cleanup.index("infosvr_pidfile_matches") < cleanup.index("unlink(g_pidfile)") < cleanup.index("close(g_pidfile_fd)")
+assert "INFOSVR_PIDFILE_READ" in pidfile_policy
+assert "INFOSVR_PIDFILE_WRITE" in pidfile_policy
 assert "remove(g_pidfile)" not in source
 assert "g_pidfile_fd = -1" in cleanup
 

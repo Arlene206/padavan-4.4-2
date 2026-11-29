@@ -6,6 +6,38 @@
 #include <string.h>
 #include <unistd.h>
 
+static unsigned int test_write_interruptions;
+static unsigned int test_read_interruptions_remaining;
+static unsigned int test_read_success_calls_before_interrupt;
+
+static ssize_t
+test_pidfile_write(int fd, const void *buffer, size_t length)
+{
+	if (test_write_interruptions > 0) {
+		--test_write_interruptions;
+		errno = EINTR;
+		return -1;
+	}
+	return write(fd, buffer, length);
+}
+
+static ssize_t
+test_pidfile_read(int fd, void *buffer, size_t length)
+{
+	if (test_read_interruptions_remaining > 0) {
+		if (test_read_success_calls_before_interrupt > 0) {
+			--test_read_success_calls_before_interrupt;
+		} else {
+			--test_read_interruptions_remaining;
+			errno = EINTR;
+			return -1;
+		}
+	}
+	return read(fd, buffer, length);
+}
+
+#define INFOSVR_PIDFILE_WRITE test_pidfile_write
+#define INFOSVR_PIDFILE_READ test_pidfile_read
 #include "infosvr_pidfile_policy.h"
 
 static void
@@ -33,7 +65,38 @@ main(void)
 	owner_fd = mkstemp(path);
 	assert(owner_fd >= 0);
 	assert(infosvr_pidfile_try_exclusive_lock(owner_fd) == 0);
+	/* A bounded burst of interruptions is retried and makes progress. */
+	test_write_interruptions = INFOSVR_PIDFILE_MAX_INTERRUPTS;
 	assert(infosvr_pidfile_write(owner_fd, (pid_t)4321) == 0);
+
+	/* A persistent signal storm fails instead of pinning startup forever. */
+	test_write_interruptions = INFOSVR_PIDFILE_MAX_INTERRUPTS + 1U;
+	errno = 0;
+	assert(infosvr_pidfile_write(owner_fd, (pid_t)5432) == -1);
+	assert(errno == EINTR);
+	test_write_interruptions = 0;
+	assert(infosvr_pidfile_write(owner_fd, (pid_t)4321) == 0);
+
+	/* Bounded EINTR retries cover both the PID bytes and the final EOF read. */
+	test_read_interruptions_remaining = INFOSVR_PIDFILE_MAX_INTERRUPTS;
+	assert(infosvr_pidfile_matches(owner_fd, (pid_t)4321) == 1);
+	test_read_interruptions_remaining = INFOSVR_PIDFILE_MAX_INTERRUPTS + 1U;
+	errno = 0;
+	assert(infosvr_pidfile_matches(owner_fd, (pid_t)4321) == -1);
+	assert(errno == EINTR);
+	test_read_interruptions_remaining = 0;
+
+	test_read_success_calls_before_interrupt = 1U;
+	test_read_interruptions_remaining = INFOSVR_PIDFILE_MAX_INTERRUPTS;
+	assert(infosvr_pidfile_matches(owner_fd, (pid_t)4321) == 1);
+	test_read_success_calls_before_interrupt = 1U;
+	test_read_interruptions_remaining = INFOSVR_PIDFILE_MAX_INTERRUPTS + 1U;
+	errno = 0;
+	assert(infosvr_pidfile_matches(owner_fd, (pid_t)4321) == -1);
+	assert(errno == EINTR);
+	test_read_success_calls_before_interrupt = 0;
+	test_read_interruptions_remaining = 0;
+
 	assert(infosvr_pidfile_matches(owner_fd, (pid_t)4321) == 1);
 	assert(infosvr_pidfile_matches(owner_fd, (pid_t)4322) == 0);
 	read_exact(owner_fd, "4321");

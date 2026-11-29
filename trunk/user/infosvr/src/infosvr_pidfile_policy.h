@@ -8,6 +8,25 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#define INFOSVR_PIDFILE_MAX_INTERRUPTS 8U
+
+#ifndef INFOSVR_PIDFILE_READ
+#define INFOSVR_PIDFILE_READ read
+#endif
+#ifndef INFOSVR_PIDFILE_WRITE
+#define INFOSVR_PIDFILE_WRITE write
+#endif
+
+/* Return nonzero while another consecutive EINTR retry remains. */
+static inline int
+infosvr_pidfile_retry_interrupted(unsigned int *interruptions)
+{
+	if (*interruptions >= INFOSVR_PIDFILE_MAX_INTERRUPTS)
+		return 0;
+	++*interruptions;
+	return 1;
+}
+
 /* Keep the lock on the opened pidfile inode for the daemon's whole lifetime. */
 static inline int
 infosvr_pidfile_try_exclusive_lock(int fd)
@@ -27,6 +46,7 @@ infosvr_pidfile_write(int fd, pid_t pid)
 	char text[32];
 	int length;
 	int written_total = 0;
+	unsigned int interruptions = 0;
 
 	if (fd < 0 || pid <= (pid_t)0) {
 		errno = EINVAL;
@@ -44,17 +64,21 @@ infosvr_pidfile_write(int fd, pid_t pid)
 		return -1;
 
 	while (written_total < length) {
-		ssize_t written = write(fd, text + written_total,
-					(size_t)(length - written_total));
+		ssize_t written = INFOSVR_PIDFILE_WRITE(
+			fd, text + written_total, (size_t)(length - written_total));
 
-		if (written < 0 && errno == EINTR)
-			continue;
+		if (written < 0 && errno == EINTR) {
+			if (infosvr_pidfile_retry_interrupted(&interruptions))
+				continue;
+			return -1;
+		}
 		if (written <= 0) {
 			if (written == 0)
 				errno = EIO;
 			return -1;
 		}
 		written_total += (int)written;
+		interruptions = 0;
 	}
 
 	return 0;
@@ -69,6 +93,7 @@ infosvr_pidfile_matches(int fd, pid_t pid)
 	char extra;
 	int expected_length;
 	int actual_length = 0;
+	unsigned int interruptions = 0;
 	ssize_t amount;
 
 	if (fd < 0 || pid <= (pid_t)0) {
@@ -85,20 +110,32 @@ infosvr_pidfile_matches(int fd, pid_t pid)
 		return -1;
 
 	while (actual_length < expected_length) {
-		amount = read(fd, actual + actual_length,
-			      (size_t)(expected_length - actual_length));
-		if (amount < 0 && errno == EINTR)
-			continue;
+		amount = INFOSVR_PIDFILE_READ(
+			fd, actual + actual_length,
+			(size_t)(expected_length - actual_length));
+		if (amount < 0 && errno == EINTR) {
+			if (infosvr_pidfile_retry_interrupted(&interruptions))
+				continue;
+			return -1;
+		}
 		if (amount < 0)
 			return -1;
 		if (amount == 0)
 			return 0;
 		actual_length += (int)amount;
+		interruptions = 0;
 	}
 
-	do {
-		amount = read(fd, &extra, 1);
-	} while (amount < 0 && errno == EINTR);
+	interruptions = 0;
+	for (;;) {
+		amount = INFOSVR_PIDFILE_READ(fd, &extra, 1);
+		if (amount < 0 && errno == EINTR) {
+			if (infosvr_pidfile_retry_interrupted(&interruptions))
+				continue;
+			return -1;
+		}
+		break;
+	}
 	if (amount < 0)
 		return -1;
 	if (amount != 0)

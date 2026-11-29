@@ -1,3 +1,12 @@
+## 2026-11-29 — Bound infosvr PID-file I/O retries under repeated signals
+
+- Parent main SHA: `24e81119323f08461252cb777c89315d3dfc2fdf`. The PID-file owner read/write helpers retried `EINTR` without a limit, including the trailing EOF check; repeated signal delivery could leave daemon startup or cleanup in an unbounded syscall loop.
+- Added an eight-consecutive-interruption budget to PID publication and owner matching. Successful byte progress resets the budget; persistent interruptions return `-1` with `errno=EINTR`, preserving fail-closed ownership behavior.
+- Added injectable read/write syscall seams and GNU89 regression cases for transient and persistent EINTR during writes, PID reads and the trailing EOF read. The existing infosvr workflow already compiles the fixture and checks the corresponding policy/source contract.
+- Host GNU89/Werror ASan/UBSan test and full source checker: pending local execution. Exact-head infosvr/AI/XY-C1 Actions: pending on this source commit; no L3/L4 result is claimed.
+
+---
+
 ## 2026-11-29 — Align source contracts with serialized AP DHCP host publisher
 
 - The exact-head WAN DHCP run `#46284395785` on `7c30a7dcc9950781f095a837a26bbbfe87684c8f` passed GNU89/Werror ASan/UBSan DHCP lease and NVRAM tests and `scripts/check_lan_dhcp_deconfig.py`. Its final inline source contract still expected the old direct lease-argument host writer and snapshot-before-lock sequence.
