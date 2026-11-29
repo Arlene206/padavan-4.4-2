@@ -125,6 +125,12 @@ open_command = source[open_start:close_start]
 assert "if(fdPRN < 0)" in open_command
 assert "if(fdPRN == 0)" not in open_command
 
+# /proc printer discovery may be unavailable or lack a status line. The
+# probe must retain the existing g_useUsb default instead of falling off
+# the end of this non-void function.
+usb_probe = handler_body("int check_par_usb_prn()")
+assert usb_probe.rstrip().endswith("return(g_useUsb);")
+
 read_start = source.index("case NET_CMD_ID_READ:")
 read_break = source.index("                    break;", read_start)
 read_end = source.index("                free(para_buf);", read_break)

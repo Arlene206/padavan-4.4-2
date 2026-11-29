@@ -1,3 +1,11 @@
+## 2026-11-29 — Preserve printer-mode fallback when procfs status is unavailable
+
+- `check_par_usb_prn()` returned `int` but its non-USBONLY build fell off the end without a return whenever `/proc/sys/dev/parport/parport0/devices/lp/deviceid` could not be opened or had no `status:` line. Both LPRng and raw-printer paths call this probe; falling through a non-void C function is undefined behavior even though callers currently use the global `g_useUsb` selection.
+- Added an unconditional fallback return of the existing `g_useUsb` state after the conditional probe. This preserves the default/last-known printer mode when procfs discovery is unavailable, without changing successful status parsing.
+- Extended the LPRng source contract to require the fallback return to be the final statement in the function. Exact-head Actions are required; no printer hardware behavior is claimed.
+
+---
+
 ## 2026-11-29 — Check LPD accept result before reading peer address
 
 - The LPD listener copied `cli_addr.sin_addr` through `inet_ntoa()` before checking whether `accept()` had returned a valid client descriptor. On an interrupted or failed accept, POSIX does not provide a valid peer address, so this read stale/uninitialized stack data and updated the global client address with an invalid value.

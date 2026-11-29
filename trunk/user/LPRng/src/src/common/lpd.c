@@ -128,6 +128,7 @@ static pid_t lpd_waitpid_system(pid_t child, int *status, int options,
 {
     (void)context;
     return waitpid(child, status, options);
+	return(g_useUsb);
 }
 
 static void lpd_record_reaped_child(pid_t child, int status, void *context)
