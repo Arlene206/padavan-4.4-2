@@ -1,3 +1,11 @@
+## 2026-11-29 — Make wireless guest schedule policy trigger XY-C1 validation
+
+- The exact-head iNIC run `#46281050502` on `dc6a3c8972fd7d01b5d6a3c5c2ad862f74a01d2c` passed the GNU89 checked guest-schedule regression and source checker. No XY-C1 workflow run was created for that source SHA because the workflow path filter listed `net_wifi.c` but omitted its included production header `wireless_guest_schedule_policy.h`.
+- Added the header to the XY-C1 push path filter and a detector contract test requiring that one production-header change triggers firmware validation. The workflow-file change itself also forces the next exact-SHA run through the build path.
+- The new workflow/test commit must be verified by its own XY-C1 Build, TRX and artifact steps; no previous artifact is attributed to this SHA.
+
+---
+
 ## 2026-11-29 — Keep overnight guest AP windows bound to the scheduled previous day
 
 - The shared weekly scheduler had two cross-day false positives. A Monday morning could inherit the weekday overnight end even when Sunday used a daytime weekend window; early Saturday could inherit a Saturday weekend overnight end even when Friday used a daytime weekday window. The date-mask bits were correct, but the transition logic mixed today's time class with the previous day's selected day.

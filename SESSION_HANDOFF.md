@@ -6,12 +6,12 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`; guest-schedule fix is based on `e8ab821de8e713d09385b0c2952fe4bff4464207`.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`; XY-C1 trigger correction is based on `dc6a3c8972fd7d01b5d6a3c5c2ad862f74a01d2c`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave untouched.
 - Bootstrap and backup inventory were restored once; do not repeat those audits.
-- Full-width DHCPv6 TLV parser commit `93cad03096ab15100f2d5e421bd6445b3075424e`: exact-head udhcpc `#46280370664`, DHCPv6 wait timestamp `#46280370706`, MiniUPnP `#46280370633`, USB storage `#46280370623`, Process inventory `#46280370626` and AI handoff `#46280370616` PASS. XY-C1 `#46280370722` was still in progress at last check.
-- Parent head `e8ab821de8e713d09385b0c2952fe4bff4464207`: iNIC signal lifecycle `#46280471443`, Wireless radio state `#46280471458`, Process inventory `#46280471606`, watchdog `#46280471482`, HTTPD `#46280471472`, Process lifecycle `#46280471471` and USB modem identity `#46280471429` PASS. NVRAM `#46280471404` and XY-C1 `#46280471486` were in progress at last check.
-- The new weekly guest schedule cross-day fix requires fresh exact-head iNIC/Wireless regressions and XY-C1 Build/TRX/artifact validation. Physical RT3352 recovery remains L4 NOT VERIFIED.
+- Guest schedule cross-day policy fix commit `dc6a3c8972fd7d01b5d6a3c5c2ad862f74a01d2c` passed exact-head iNIC signal lifecycle run `#46281050502`, including GNU89 checked schedule regression and source contract. XY-C1 did not trigger because the push filter omitted the included production header `wireless_guest_schedule_policy.h`; this checkpoint fixes that filter and adds a detector unit test.
+- Full-width DHCPv6 TLV parser commit `93cad03096ab15100f2d5e421bd6445b3075424e`: exact-head udhcpc `#46280370664`, DHCPv6 wait timestamp `#46280370706`, MiniUPnP `#46280370633`, USB storage `#46280370623`, Process inventory `#46280370626` and AI handoff `#46280370616` PASS. XY-C1 `#46280370722` remained in progress at its last check.
+- Parent head `dc6a3c8972fd7d01b5d6a3c5c2ad862f74a01d2c` iNIC validation passed. The new workflow/test commit must trigger a fresh XY-C1 Build/TRX/artifact run. Physical RT3352 recovery remains L4 NOT VERIFIED.
 
 ## Completed implementation
 
@@ -27,18 +27,18 @@
 
 ## Verification boundary
 
+- Guest schedule cross-day correction: exact-head iNIC run `#46281050502` PASS, including the GNU89 checked schedule test and source contract. It predates the XY-C1 trigger correction.
+- The XY-C1 run was not scheduled for `dc6a3c8972fd7d01b5d6a3c5c2ad862f74a01d2c` because the changed production header was missing from the workflow `paths` filter; the path-filter fix adds a contract test and must be validated by an exact-head workflow-file-triggered build.
 - Full-width DHCPv6 TLV parser: exact-head udhcpc `#46280370664` and DHCPv6 wait timestamp `#46280370706` PASS on `93cad03096ab15100f2d5e421bd6445b3075424e`; its XY-C1 run `#46280370722` was still in progress at last check.
-- Guest-schedule input validation and iNIC recovery baseline passed iNIC `#46280471443` and Wireless `#46280471458` on parent `e8ab821de8e713d09385b0c2952fe4bff4464207`; those runs predate the cross-day correction and do not validate it.
-- XY-C1 `#46280471486` on parent `e8ab821de8e713d09385b0c2952fe4bff4464207` was still in progress at last check. The new source SHA needs Build XY-C1, TRX verification and artifact upload; do not treat host-only or skipped-build success as L3.
-- LAN DHCP AP→router client-stop implementation is in parent history; no hardware router validation is claimed.
+- No physical RT3352 L4 validation is claimed.
 
 ## Active task
 
-The weekly guest AP schedule had two cross-day false positives caused by evaluating previous-day carry-over with today's weekday/weekend time class. This patch replaces the special-case branches with an explicit current-day/previous-day window calculation and adds regressions. Next verify exact-head iNIC and Wireless GNU89/Werror ASan/UBSan plus XY-C1 Build/TRX/artifact; then continue the next independent P1 stability issue without repeating this schedule work.
+The weekly guest AP schedule cross-day fix is committed and its exact-head iNIC regression passed. The XY-C1 workflow had a production-input trigger gap for the newly included schedule header; this commit adds the missing path filter and a unit test. Next require the exact-head XY-C1 workflow to build, verify TRX and upload its artifact; then continue the next independent P1 stability task.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-SHA iNIC signal lifecycle and Wireless radio state runs for the guest-schedule patch. Require `test_cross_day_uses_previous_days_window` and checker assertions to pass; require Build XY-C1, TRX verification and artifact upload on the same source SHA. If a job fails, inspect its log and fix it. Keep the frozen backup untouched.
+Fetch live `main`, then inspect the XY-C1 Firmware Validation run created by the `xy-c1-firmware-validation.yml` path-filter commit. Require detector tests, Build XY-C1, TRX verification and artifact upload to PASS on the same SHA. If no XY run exists, inspect the workflow event/path filter rather than assuming build success. Keep the frozen backup untouched.
 
 ## Mandatory handoff checkpoint
 

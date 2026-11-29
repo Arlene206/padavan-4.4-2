@@ -59,6 +59,14 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertEqual(workflow.count(source_path), 1)
         self.assertFalse(is_non_firmware_input("trunk/user/rc/src/modem_qmi_owner_file.h"))
 
+    def test_wireless_guest_schedule_policy_header_triggers_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        source_path = '      - "trunk/user/rc/src/wireless_guest_schedule_policy.h"'
+        self.assertEqual(workflow.count(source_path), 1)
+        self.assertFalse(is_non_firmware_input(
+            "trunk/user/rc/src/wireless_guest_schedule_policy.h"
+        ))
+
     def test_igmpproxy_packaging_sources_trigger_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         source_path = '      - "trunk/user/igmpproxy/**"'
