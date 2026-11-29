@@ -33,4 +33,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Cross-session execution mandate
 
+Before context exhaustion, finish a safe source slice, commit atomically, inspect the exact-SHA Actions, and leave the next precise task, test results, CI state and firmware verification boundary.
+
 Every logical task must produce one atomic main commit. Publish all changed blobs in one complete Git tree and one commit, then update main non-forced against its exact expected parent SHA. Never modify the frozen backup or claim unobserved results.

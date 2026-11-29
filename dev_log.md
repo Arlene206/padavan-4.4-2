@@ -1,3 +1,11 @@
+## 2026-11-28 — Restore explicit context-exhaustion checkpoint phrase
+
+- Parent main SHA: c6fb3cc04acd43973808dd31bf3c1fbcf6c50738; frozen backup unchanged.
+- Exact-head AI handoff job #46216461646 rejected the OpenVPN source commit's handoff because it lacked the exact required literal `Before context exhaustion`. The previous handoff run #46216328275 had passed with that phrase; replacing the handoff for the OpenVPN task had inadvertently omitted it.
+- Restored the explicit checkpoint sentence under the cross-session execution mandate. Both exact rule literals are now present: `one atomic main commit` and `Before context exhaustion`. Handoff size: 2988 UTF-8 bytes (64 KiB limit).
+
+---
+
 ## 2026-11-28 — Bound OpenVPN PID-file EINTR retries
 
 - Parent main SHA: 19b296e452e56785191412057b9ec9ab8eb0bd68; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
