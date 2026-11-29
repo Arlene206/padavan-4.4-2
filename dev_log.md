@@ -1,3 +1,11 @@
+## 2026-11-29 — Guard UDPXY select/pselect descriptor bounds
+
+- UDPXY's server loops inserted the listener, statistics pipe and every accepted HTTP socket into `fd_set` without checking `FD_SETSIZE`. A high descriptor can make `FD_SET` / the downstream `FD_ISSET` in `process_requests()` access beyond the bitset and invoke undefined behavior.
+- Both the `select()` and `pselect()` implementations now fail closed if the listener/statistics read-end is not representable, and close/compact an out-of-range accepted client before constructing the fd set. Valid clients remain in their original order; no out-of-range descriptor reaches the request processor.
+- Added a GNU89 ASan/UBSan boundary test for -1, 0, FD_SETSIZE-1, FD_SETSIZE and INT_MAX, plus source-order checks over both production loops. Exact-head host and XY-C1 build verification are required; no hardware IPTV validation is claimed.
+
+---
+
 ## 2026-11-29 — Reject truncated Networkmap discovery replies
 
 - The ASUS iBox and NBNS discovery parsers also used fixed-size UDP buffers with `recvfrom(..., 0, ...)`. Peer-IP/port binding and NBNS record-count checks protected fields within the copied prefix, but did not prove the complete wire datagram fit the buffer.

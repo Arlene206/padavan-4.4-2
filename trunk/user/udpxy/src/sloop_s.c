@@ -24,6 +24,7 @@
 
 #include "osdef.h"  /* os-specific definitions */
 #include "udpxy.h"
+#include "udpxy_select_fd_policy.h"
 
 #include "mtrace.h"
 #include "util.h"
@@ -57,7 +58,8 @@ int
 srv_loop( const char* ipaddr, int port,
              const char* mcast_addr )
 {
-    int                 rc, maxfd, err, nrdy, i;
+    int                 rc, maxfd, err, nrdy;
+    size_t              i, valid_nasock;
     struct in_addr      mcast_inaddr;
     fd_set              rset;
     struct timeval      tmout, idle_tmout, *ptmout = NULL;
@@ -106,6 +108,37 @@ srv_loop( const char* ipaddr, int port,
     TRACE( (void)tmfprintf( g_flog, "Entering server loop [%s]\n",
         SLOOP_TAG) );
     while (1) {
+        if (!udpxy_select_fd_is_valid(g_srv.lsockfd) ||
+            !udpxy_select_fd_is_valid(g_srv.cpipe[0])) {
+            errno = EINVAL;
+            mperror(g_flog, errno,
+                    "%s: listener/pipe descriptor outside FD_SETSIZE", __func__);
+            rc = ERR_INTERNAL;
+            break;
+        }
+
+        /*
+         * A process can inherit enough open descriptors that accept() returns
+         * an fd outside fd_set's representable range. Retire those clients
+         * before any FD_SET/FD_ISSET macro can touch the bitset.
+         */
+        valid_nasock = 0;
+        for (i = 0; i < nasock; ++i) {
+            if (!udpxy_select_fd_is_valid(asock[i].fd)) {
+                if (asock[i].fd >= 0) {
+                    (void)tmfprintf(g_flog,
+                        "Dropping accepted fd outside FD_SETSIZE: %d\\n",
+                        asock[i].fd);
+                    (void)close(asock[i].fd);
+                }
+                continue;
+            }
+            if (valid_nasock != i)
+                asock[valid_nasock] = asock[i];
+            ++valid_nasock;
+        }
+        nasock = valid_nasock;
+
         FD_ZERO( &rset );
         FD_SET( g_srv.lsockfd, &rset );
         FD_SET( g_srv.cpipe[0], &rset );
