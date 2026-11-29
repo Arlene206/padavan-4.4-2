@@ -7,6 +7,7 @@
  * Licensed under GPLv2, see file LICENSE in this source tree.
  */
 #include "libbb.h"
+#include "udp_io_pktinfo_policy.h"
 
 /*
  * This asks kernel to let us know dst addr/port of incoming packets
@@ -141,6 +142,7 @@ recv_from_to(int fd, void *buf, size_t len, int flags,
 	iov[0].iov_len = len;
 
 	memset(&msg, 0, sizeof(msg));
+	memset(&u, 0, sizeof(u));
 	msg.msg_name = (struct sockaddr *)from;
 	msg.msg_namelen = sa_size;
 	msg.msg_iov = iov;
@@ -163,6 +165,11 @@ recv_from_to(int fd, void *buf, size_t len, int flags,
 		 && cmsgptr->cmsg_type == IP_PKTINFO
 		) {
 			const int IPI_ADDR_OFF = offsetof(struct in_pktinfo, ipi_addr);
+			size_t cmsg_offset = (size_t)((char *)cmsgptr - (char *)&u);
+			if (!udp_io_pktinfo_cmsg_payload_fits(
+				    msg.msg_controllen, cmsg_offset,
+				    cmsgptr->cmsg_len, sizeof(struct in_pktinfo)))
+				return -1;
 			to->sa_family = AF_INET;
 			/*# define pktinfo(cmsgptr) ( (struct in_pktinfo*)(CMSG_DATA(cmsgptr)) )*/
 			/*to4->sin_addr = pktinfo(cmsgptr)->ipi_addr; - may be unaligned */
@@ -179,6 +186,11 @@ recv_from_to(int fd, void *buf, size_t len, int flags,
 		)) {
 			const int IPI6_ADDR_OFF = offsetof(struct in6_pktinfo, ipi6_addr);
 			const int IPI6_IFINDEX_OFF = offsetof(struct in6_pktinfo, ipi6_ifindex);
+			size_t cmsg_offset = (size_t)((char *)cmsgptr - (char *)&u);
+			if (!udp_io_pktinfo_cmsg_payload_fits(
+				    msg.msg_controllen, cmsg_offset,
+				    cmsgptr->cmsg_len, sizeof(struct in6_pktinfo)))
+				return -1;
 			to->sa_family = AF_INET6;
 			/*#  define pktinfo(cmsgptr) ( (struct in6_pktinfo*)(CMSG_DATA(cmsgptr)) )*/
 			/*to6->sin6_addr = pktinfo(cmsgptr)->ipi6_addr; - may be unaligned */

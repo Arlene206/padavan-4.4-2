@@ -74,6 +74,9 @@ timer_test = read(BASE + "tests/dhcp6c_timer_traversal_policy.c")
 bounds_test = read(BASE + "tests/dhcp6c_option_bounds_policy.c")
 pktinfo_policy = read(BASE + "dhcp6c_pktinfo_policy.h")
 pktinfo_test = read(BASE + "tests/dhcp6c_pktinfo_policy.c")
+udp_io = read("trunk/user/busybox/busybox-1.24.x/libbb/udp_io.c")
+udp_pktinfo_policy = read("trunk/user/busybox/busybox-1.24.x/libbb/udp_io_pktinfo_policy.h")
+udp_pktinfo_test = read("trunk/user/busybox/busybox-1.24.x/libbb/tests/udp_io_pktinfo_policy.c")
 xy_workflow = read(".github/workflows/xy-c1-firmware-validation.yml")
 workflow = read(".github/workflows/dhcp6c-ia-publication-stability.yml")
 
@@ -570,6 +573,36 @@ assert "test_duplicate_option_is_not_retried" in pktinfo_test
 assert "test_errno_less_failure_is_normalized" in pktinfo_test
 assert "test_missing_setter_is_rejected" in pktinfo_test
 assert "DHCPv6 required packet-info socket policy: PASS" in pktinfo_test
+
+# The shared recv_from_to() helper must reject undersized/out-of-range packet
+# info control records before it copies addresses or a DHCPv6 scope/interface.
+recv_from_to = function_body(udp_io, "ssize_t FAST_FUNC\nrecv_from_to(")
+assert '#include "udp_io_pktinfo_policy.h"' in udp_io
+assert "memset(&u, 0, sizeof(u));" in recv_from_to
+assert recv_from_to.count("udp_io_pktinfo_cmsg_payload_fits(") == 2
+v4_check = recv_from_to.index("udp_io_pktinfo_cmsg_payload_fits(")
+v4_copy = recv_from_to.index("memcpy(&to4->sin_addr", v4_check)
+v6_check = recv_from_to.index("udp_io_pktinfo_cmsg_payload_fits(", v4_copy)
+v6_copy = recv_from_to.index("memcpy(&to6->sin6_addr", v6_check)
+v6_ifindex = recv_from_to.index("move_from_unaligned_int(to6->sin6_scope_id", v6_copy)
+assert v4_check < v4_copy < v6_check < v6_copy < v6_ifindex
+udp_policy_body = function_body(
+    udp_pktinfo_policy, "udp_io_pktinfo_cmsg_payload_fits(")
+assert "control_offset > control_length" in udp_policy_body
+assert "cmsg_length < CMSG_LEN(payload_length)" in udp_policy_body
+assert "cmsg_length > remaining" in udp_policy_body
+assert "errno = EMSGSIZE;" in udp_policy_body
+for marker in (
+    "test_complete_ipv6_packet_info_payload_is_accepted",
+    "test_complete_ipv4_packet_info_payload_is_accepted_after_prior_control_data",
+    "test_short_packet_info_payload_is_rejected_before_copy",
+    "test_control_record_past_returned_length_is_rejected",
+    "test_control_offset_past_returned_length_is_rejected",
+    "test_overreported_control_record_is_rejected",
+):
+    assert marker in udp_pktinfo_test, marker
+assert "libbb packet-info ancillary bounds regression" in workflow
+assert "libbb packet-info ancillary bounds regression" in xy_workflow
 assert "tests/dhcp6c_pktinfo_policy.c" in workflow
 assert BASE + "dhcp6c_pktinfo_policy.h" in xy_workflow
 
@@ -622,6 +655,9 @@ required_paths = (
     BASE + "dhcp6c_socket.c",
     BASE + "dhcp6c_pktinfo_policy.h",
     BASE + "tests/dhcp6c_pktinfo_policy.c",
+    "trunk/user/busybox/busybox-1.24.x/libbb/udp_io.c",
+    "trunk/user/busybox/busybox-1.24.x/libbb/udp_io_pktinfo_policy.h",
+    "trunk/user/busybox/busybox-1.24.x/libbb/tests/udp_io_pktinfo_policy.c",
     BASE + "dhcp6c.h",
     BASE + "dhcp6c_config.h",
     BASE + "dhcp6c_ia_policy.h",
@@ -653,7 +689,10 @@ for path in required_paths:
 
 xy_push = xy_workflow.split("jobs:", 1)[0].split("  pull_request:", 1)[0]
 for path in (BASE + "dhcp6c_config_cleanup_policy.h",
-             BASE + "tests/dhcp6c_config_cleanup_policy.c"):
+             BASE + "tests/dhcp6c_config_cleanup_policy.c",
+             "trunk/user/busybox/busybox-1.24.x/libbb/udp_io.c",
+             "trunk/user/busybox/busybox-1.24.x/libbb/udp_io_pktinfo_policy.h",
+             "trunk/user/busybox/busybox-1.24.x/libbb/tests/udp_io_pktinfo_policy.c"):
     quoted = '"' + path + '"'
     assert xy_push.count(quoted) == 1, "XY-C1 push filter missing/duplicate: " + path
 print("DHCPv6 IA, required packet-info and config-cleanup source contracts: PASS")
