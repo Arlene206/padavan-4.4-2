@@ -1,3 +1,12 @@
+## 2026-11-28 — Reject unsafe USB port-id values in shared identity policy
+
+- Exact-SHA USB modem #46203889090 and HTTPD security #46203888993 both failed because the owner-file writer accepted `invalid/port`. The common USB identity predicate checked only non-empty string + devnum range, while the metadata parser independently enforced a restricted port-id alphabet.
+- Tightened `modem_node_usb_identity_is_valid()` to require 1–63 ASCII alphanumeric, hyphen, dot or underscore characters. Added regression cases for slash, newline, embedded space and 64-character values; the preexisting owner-file test now verifies that a rejected overwrite leaves the last good owner unchanged.
+- Moved the persistent QMI lock pathname into the protected `/tmp/modem` metadata directory and made owner-file removal idempotent when the record is already absent. Added exact workflow checks and ensured the owner header is a trigger path for both push and pull-request events.
+- No production QMI owner integration yet. Exact-SHA USB/HTTPD/AI results are pending.
+
+---
+
 ## 2026-11-28 — Add QMI owner-state policy, metadata helpers and process lock
 
 - Added fail-closed QMI owner preflight: any non-ENOENT CID or PDH state requires a valid persisted physical portid/devnum owner. Ownerless legacy state fails with EIO; owner mismatch fails with EXDEV; unreadable owner state propagates the error.

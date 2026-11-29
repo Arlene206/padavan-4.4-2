@@ -34,7 +34,22 @@ modem_node_manual_index_matches(int manual_index, int candidate_index)
 static inline int
 modem_node_usb_identity_is_valid(const char *port_id, int devnum)
 {
-	return port_id && *port_id && devnum >= 1 && devnum <= 127;
+	const unsigned char *cursor;
+	size_t length;
+
+	if (!port_id || devnum < 1 || devnum > 127)
+		return 0;
+	length = strlen(port_id);
+	if (length == 0 || length >= 64)
+		return 0;
+	for (cursor = (const unsigned char *)port_id; *cursor; ++cursor) {
+		if (!((*cursor >= 'a' && *cursor <= 'z') ||
+		      (*cursor >= 'A' && *cursor <= 'Z') ||
+		      (*cursor >= '0' && *cursor <= '9') ||
+		      *cursor == '-' || *cursor == '.' || *cursor == '_'))
+			return 0;
+	}
+	return 1;
 }
 
 static inline int

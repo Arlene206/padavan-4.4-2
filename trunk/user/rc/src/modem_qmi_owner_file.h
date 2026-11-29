@@ -20,6 +20,7 @@
 #endif
 
 #define MODEM_QMI_OWNER_FILE_NAME "qmi-owner"
+#define MODEM_QMI_SESSION_LOCK_PATH "/tmp/modem/qmi-session.lock"
 
 /*
  * Serialize QMI global CID/PDH state against WDM hotplug and another control
@@ -116,7 +117,9 @@ modem_qmi_owner_file_write(const char *directory, const char *port_id,
 static int
 modem_qmi_owner_file_remove(const char *directory)
 {
-	return modem_node_file_remove(directory, MODEM_QMI_OWNER_FILE_NAME);
+	if (modem_node_file_remove(directory, MODEM_QMI_OWNER_FILE_NAME) == 0)
+		return 0;
+	return errno == ENOENT ? 0 : -1;
 }
 
 #endif /* PADAVAN_MODEM_QMI_OWNER_FILE_H */

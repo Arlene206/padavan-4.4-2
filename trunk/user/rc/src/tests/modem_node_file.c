@@ -134,6 +134,7 @@ main(void)
 	char missing_path[PATH_MAX], linked_parent[PATH_MAX], linked_path[PATH_MAX];
 	char fifo_path[PATH_MAX];
 	char lock_path[PATH_MAX], owner_port_id[64];
+	char overlong_port_id[65];
 	int lock_fd, second_lock_fd, owner_devnum;
 	struct stat st;
 	FILE *fp;
@@ -149,11 +150,18 @@ main(void)
 	assert(!modem_node_manual_index_matches(4, -1));
 	assert(modem_node_usb_identity_is_valid("1-1", 7));
 	assert(modem_node_usb_identity_is_valid("1-2.3", 127));
+	assert(modem_node_usb_identity_is_valid("1-2_3.4", 9));
+	assert(!modem_node_usb_identity_is_valid("invalid/port", 7));
+	assert(!modem_node_usb_identity_is_valid("1-1\n", 7));
+	assert(!modem_node_usb_identity_is_valid("1 -1", 7));
 	assert(!modem_node_usb_identity_is_valid(NULL, 7));
 	assert(!modem_node_usb_identity_is_valid("", 7));
 	assert(!modem_node_usb_identity_is_valid("1-1", 0));
 	assert(!modem_node_usb_identity_is_valid("1-1", -1));
 	assert(!modem_node_usb_identity_is_valid("1-1", 128));
+	memset(overlong_port_id, '1', sizeof(overlong_port_id) - 1);
+	overlong_port_id[sizeof(overlong_port_id) - 1] = '\0';
+	assert(!modem_node_usb_identity_is_valid(overlong_port_id, 7));
 	assert(modem_node_usb_identity_matches("1-1", 7, "1-1", 7));
 	assert(!modem_node_usb_identity_matches("1-1", 7, "1-2", 7));
 	assert(!modem_node_usb_identity_matches("1-1", 7, "1-1", 8));
@@ -253,6 +261,7 @@ main(void)
 	assert(flock(second_lock_fd, LOCK_EX | LOCK_NB) == 0);
 	assert(flock(second_lock_fd, LOCK_UN) == 0);
 	assert(close(second_lock_fd) == 0);
+	assert(modem_qmi_owner_file_remove(directory) == 0);
 	assert(modem_qmi_owner_file_remove(directory) == 0);
 
 	assert(modem_node_file_read_devnum(directory, "ttyUSB0", &read_devnum) == 0);

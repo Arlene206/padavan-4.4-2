@@ -76,7 +76,6 @@ on:
       - "scripts/check_uqmi_private_credentials.py"
       - "trunk/user/rc/src/modem_node_file.h"
       - "trunk/user/rc/src/modem_qmi_owner_file.h"
-      - "trunk/user/rc/src/modem_qmi_owner_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/modem_node_identity_policy.h"
       - "trunk/user/rc/src/tests/modem_node_file.c"
@@ -168,6 +167,7 @@ on:
       - "trunk/user/rc/src/tests/modem_qmi_credentials_file.c"
       - "scripts/check_uqmi_private_credentials.py"
       - "trunk/user/rc/src/modem_node_file.h"
+      - "trunk/user/rc/src/modem_qmi_owner_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/modem_node_identity_policy.h"
       - "trunk/user/rc/src/tests/modem_node_file.c"
@@ -521,6 +521,14 @@ jobs:
           assert "test_manual_node_index_status_is_fail_closed" in test
           assert "test_manual_node_index_status_is_fail_closed();" in test
           assert "modem_node_manual_index_status" in identity
+
+          identity_validator = body(identity, "modem_node_usb_identity_is_valid(")
+          assert "length >= 64" in identity_validator
+          assert "*cursor == '-'" in identity_validator
+          assert "*cursor == '.'" in identity_validator
+          assert "*cursor == '_'" in identity_validator
+          assert "!modem_node_usb_identity_is_valid(\"invalid/port\", 7)" in test
+          assert "MODEM_QMI_SESSION_LOCK_PATH \"/tmp/modem/qmi-session.lock\"" in qmi_owner_file
 
           wdm = body(hotplug, "mdev_wdm_main(")
           assert "get_usb_port_by_device(device_name" in wdm
