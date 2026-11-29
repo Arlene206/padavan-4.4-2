@@ -11,6 +11,38 @@
 
 #define AUTH_STARTUP_IO_MAX_INTERRUPTS 8U
 
+#define AUTH_STARTUP_WAIT_MAX_INTERRUPTS 8U
+
+typedef pid_t (*auth_startup_waitpid_callback)(pid_t child, int *status,
+                                               int options, void *context);
+
+static inline pid_t
+auth_startup_waitpid_with_retry(pid_t child, int *status, int options,
+                                auth_startup_waitpid_callback waitpid_fn,
+                                void *context)
+{
+	unsigned int interruptions = 0;
+	pid_t waited;
+
+	if (!waitpid_fn) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	for (;;) {
+		waited = waitpid_fn(child, status, options, context);
+		if (waited >= 0)
+			return waited;
+		if (errno != EINTR)
+			return -1;
+		if (interruptions >= AUTH_STARTUP_WAIT_MAX_INTERRUPTS) {
+			errno = EINTR;
+			return -1;
+		}
+		++interruptions;
+	}
+}
+
 /*
  * wireless extensions store interface names in IFNAMSIZ-byte fields.
  * Callers supply a prefix and an AP index; never write a truncated or

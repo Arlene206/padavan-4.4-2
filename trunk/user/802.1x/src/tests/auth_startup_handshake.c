@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <sys/wait.h>
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -71,6 +72,109 @@ static const struct auth_startup_io_ops fake_ops = {
 	fake_read,
 	fake_write
 };
+
+struct fake_auth_startup_wait {
+	unsigned int interrupts_before_result;
+	unsigned int calls;
+	pid_t result;
+	int error_number;
+	int status;
+};
+
+static pid_t
+fake_auth_startup_waitpid(pid_t child, int *status, int options,
+                          void *context)
+{
+	struct fake_auth_startup_wait *fake =
+		(struct fake_auth_startup_wait *)context;
+
+	(void)child;
+	(void)options;
+	++fake->calls;
+	if (fake->calls <= fake->interrupts_before_result) {
+		errno = EINTR;
+		return -1;
+	}
+	if (fake->result < 0) {
+		errno = fake->error_number;
+		return -1;
+	}
+	if (status)
+		*status = fake->status;
+	return fake->result;
+}
+
+static void
+test_authenticator_wait_retries_through_budget(void)
+{
+	struct fake_auth_startup_wait fake;
+	int status = 0;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.interrupts_before_result = AUTH_STARTUP_WAIT_MAX_INTERRUPTS;
+	fake.result = 123;
+	fake.status = 0x4321;
+	assert(auth_startup_waitpid_with_retry(123, &status, 0,
+					      fake_auth_startup_waitpid,
+					      &fake) == 123);
+	assert(fake.calls == AUTH_STARTUP_WAIT_MAX_INTERRUPTS + 1U);
+	assert(status == 0x4321);
+}
+
+static void
+test_authenticator_wait_exhaustion_is_bounded(void)
+{
+	struct fake_auth_startup_wait fake;
+	int status = 0;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.interrupts_before_result = AUTH_STARTUP_WAIT_MAX_INTERRUPTS + 1U;
+	fake.result = 123;
+	errno = 0;
+	assert(auth_startup_waitpid_with_retry(123, &status, 0,
+					      fake_auth_startup_waitpid,
+					      &fake) == -1);
+	assert(errno == EINTR);
+	assert(fake.calls == AUTH_STARTUP_WAIT_MAX_INTERRUPTS + 1U);
+}
+
+static void
+test_authenticator_wait_non_eintr_error_is_not_retried(void)
+{
+	struct fake_auth_startup_wait fake;
+	int status = 0;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.result = -1;
+	fake.error_number = ECHILD;
+	errno = 0;
+	assert(auth_startup_waitpid_with_retry(123, &status, 0,
+					      fake_auth_startup_waitpid,
+					      &fake) == -1);
+	assert(errno == ECHILD);
+	assert(fake.calls == 1U);
+}
+
+static void
+test_authenticator_wait_preserves_nonblocking_result(void)
+{
+	struct fake_auth_startup_wait fake;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.result = 0;
+	assert(auth_startup_waitpid_with_retry(-1, NULL, WNOHANG,
+					      fake_auth_startup_waitpid,
+					      &fake) == 0);
+	assert(fake.calls == 1U);
+}
+
+static void
+test_authenticator_wait_rejects_missing_callback(void)
+{
+	errno = 0;
+	assert(auth_startup_waitpid_with_retry(123, NULL, 0, NULL, NULL) == -1);
+	assert(errno == EINVAL);
+}
 
 static void
 test_interface_name_formatting_is_bounded(void)
@@ -340,6 +444,11 @@ main(void)
 	test_io_errors_are_preserved();
 	test_interrupt_storm_is_bounded();
 	test_invalid_arguments_are_rejected();
+	test_authenticator_wait_retries_through_budget();
+	test_authenticator_wait_exhaustion_is_bounded();
+	test_authenticator_wait_non_eintr_error_is_not_retried();
+	test_authenticator_wait_preserves_nonblocking_result();
+	test_authenticator_wait_rejects_missing_callback();
 	puts("Ralink 802.1X startup handshake regression: PASS");
 	return 0;
 }

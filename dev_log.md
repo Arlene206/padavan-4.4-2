@@ -1,3 +1,10 @@
+## 2026-11-28 — Bound Ralink 802.1X authenticator startup-child reaping
+
+- Production defect: both launcher failure branches in `trunk/user/802.1x/src/rtdot1x.c` retried blocking `waitpid(child_pid)` forever on EINTR after readiness failure. Signal storms could indefinitely block wireless-authenticator startup failure handling.
+- Reused a callback-injectable policy in `auth_startup_handshake.h`, capped at eight consecutive EINTR retries. The launcher still kills the daemon child on readiness timeout/error, waits for that exact PID, preserves the original readiness errno for its diagnostic, and reports a reap failure rather than spinning indefinitely.
+- Extended the existing GNU89/Werror/ASan/UBSan startup-handshake test with retry-budget, bounded-exhaustion, ECHILD, zero-result and missing-callback cases; strengthened the Process workflow's source contract to forbid raw waitpid calls inside main().
+- Standalone GNU89/Werror+UBSan wait-policy test: PASS. Parent 02c821 Process inventory #46220138832, VPN #46220138868, NVRAM #46220138830 and AI docs #46220138814 PASS; Process regression #46220138816 failed because the PPPD checker matched a new forward declaration instead of the adapter definition (its selector is fixed in this slice). XY-C1 #46220138827 remains in Build. No physical-router L4 claim.
+
 ## 2026-11-29 — Bound PPPD synchronous script and connection waits
 
 - Production defect: main.c::device_script() and synchronous run_program(..., wait=1) both used unbounded exact-child waitpid() EINTR loops, despite the same file already using the bounded PPPD wait policy for SIGCHLD reaping.
@@ -10,7 +17,7 @@
 - Production defect: `plugins/passprompt.c` retried parent-side password-pipe `read()` and blocking `waitpid(kid)` on EINTR without a retry limit. A sustained signal storm could hold PPP authentication in an unbounded retry loop.
 - Reused PPPD's eight-interruption waitpid policy for the exact prompt child and added an injectable eight-interruption read policy. Both preserve ordinary/partial read and exit semantics; exhausted or non-EINTR failures remain fail-closed and the secret is not accepted unless the exact child exits successfully.
 - Added GNU89/Werror/ASan/UBSan policy coverage for successful read after the retry budget, bounded exhaustion, EIO, EOF, missing callback and invalid buffer; expanded the passprompt source contract and exact Process/XY-C1 path filters.
-- Local GNU89/`-Wall -Wextra -Werror` and UBSan regression PASS. The ASan binary compiled, but this container could not execute it because its runtime reported it was not first in the initial library list; GitHub Actions ASan validation remains pending. No local full MIPS/uClibc pppd build or router/hardware L4 claim.
+- Local GNU89/`-Wall -Wextra -Werror` and UBSan regression PASS. Local ASan runtime did not start because of library ordering, but exact Process regression #46219613882 (including the ASan run) and XY-C1 Build/TRX/artifact #46219613874 PASS on e816 (L3); physical-router L4 is not claimed.
 
 ## 2026-11-29 — Preserve UQMI child reaping after waitpid EINTR
 

@@ -1992,7 +1992,16 @@ jobs:
           assert "poll(&startup_poll, 1, 1000)" in auth_ready
           assert "AUTH_STARTUP_READY_TIMEOUT_SECONDS" in auth_ready
           assert "kill(child_pid, SIGKILL)" in auth_main
-          assert "waitpid(child_pid" in auth_main
+          assert auth_main.count("auth_startup_waitpid_with_retry(") == 2
+          assert "waitpid(" not in auth_main
+          auth_wait_adapter = body(auth_daemon, "auth_startup_waitpid_system(")
+          assert "return waitpid(child, status, options);" in auth_wait_adapter
+          auth_wait_policy = body(auth_handshake, "auth_startup_waitpid_with_retry(")
+          assert "interruptions >= AUTH_STARTUP_WAIT_MAX_INTERRUPTS" in auth_wait_policy
+          assert "AUTH_STARTUP_WAIT_MAX_INTERRUPTS 8U" in auth_handshake
+          assert "test_authenticator_wait_retries_through_budget" in auth_regression
+          assert "test_authenticator_wait_exhaustion_is_bounded" in auth_regression
+          assert "test_authenticator_wait_non_eintr_error_is_not_retried" in auth_regression
           assert "if (interfaces.rtapd)" in auth_main
           assert "if (eloop_initialized)" in auth_main
           assert "if (!startup_reported)" in auth_main

@@ -31,6 +31,14 @@
 #include "config.h"
 #include "auth_startup_handshake.h"
 
+static pid_t
+auth_startup_waitpid_system(pid_t child, int *status, int options,
+                            void *context)
+{
+	(void)context;
+	return waitpid(child, status, options);
+}
+
 struct hapd_interfaces {
 	int count;
 	rtapd **rtapd;
@@ -811,17 +819,21 @@ out:
 		if (startup_status != 0) {
 			int startup_error = errno;
 			(void)kill(child_pid, SIGKILL);
-			do {
-				waited = waitpid(child_pid, &child_status, 0);
-			} while (waited < 0 && errno == EINTR);
+			waited = auth_startup_waitpid_with_retry(
+				child_pid, &child_status, 0,
+				auth_startup_waitpid_system, NULL);
+			if (waited != child_pid)
+				perror("Ralink 802.1X child reap");
 			errno = startup_error;
 			perror("Ralink 802.1X child readiness");
 			return 1;
 		}
 		if (startup_result != 0) {
-			do {
-				waited = waitpid(child_pid, &child_status, 0);
-			} while (waited < 0 && errno == EINTR);
+			waited = auth_startup_waitpid_with_retry(
+				child_pid, &child_status, 0,
+				auth_startup_waitpid_system, NULL);
+			if (waited != child_pid)
+				perror("Ralink 802.1X child reap");
 			return 1;
 		}
 	}

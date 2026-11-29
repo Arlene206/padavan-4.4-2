@@ -39,7 +39,7 @@ try:
     device_script = body(source, "device_script(program, in, out, dont_wait)")
     run_program = body(source, "run_program(prog, args, must_exist, done, arg, wait)")
     reaper = body(source, "static int\nreap_kids()")
-    adapter = body(source, "pppd_waitpid_kernel_call(pid_t child,")
+    adapter = body(source, "static pid_t\npppd_waitpid_kernel_call(pid_t child,")
     retry_timeout = body(source, "reap_kids_retry(arg)")
 
     require("pppd_waitpid_with_retry(pid, &status, 0" in device_script,
