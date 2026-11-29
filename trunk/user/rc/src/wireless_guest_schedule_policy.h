@@ -1,7 +1,57 @@
 #ifndef WIRELESS_GUEST_SCHEDULE_POLICY_H
 #define WIRELESS_GUEST_SCHEDULE_POLICY_H
 #include <errno.h>
+#include <stddef.h>
 #include <string.h>
+
+/* Check exact-width NVRAM values without an unbounded strlen() scan. */
+static inline int
+wireless_guest_schedule_string_length_is(const char *value, size_t expected_length)
+{
+	size_t i;
+
+	if (!value)
+		return 0;
+	for (i = 0; i < expected_length; ++i)
+		if (value[i] == '\0')
+			return 0;
+	return value[expected_length] == '\0';
+}
+
+/* A date mask contains exactly seven ASCII day-enable bits. */
+static inline int
+wireless_guest_schedule_date_valid(const char *date)
+{
+	size_t i;
+
+	if (!wireless_guest_schedule_string_length_is(date, 7))
+		return 0;
+	for (i = 0; i < 7; ++i)
+		if (date[i] != '0' && date[i] != '1')
+			return 0;
+	return 1;
+}
+
+/* Both schedule windows are encoded as HHMMHHMM and must be real times. */
+static inline int
+wireless_guest_schedule_time_valid(const char *time)
+{
+	size_t i;
+	int begin_hour, begin_minute, end_hour, end_minute;
+
+	if (!wireless_guest_schedule_string_length_is(time, 8))
+		return 0;
+	for (i = 0; i < 8; ++i)
+		if (time[i] < '0' || time[i] > '9')
+			return 0;
+
+	begin_hour = (time[0] - '0') * 10 + time[1] - '0';
+	begin_minute = (time[2] - '0') * 10 + time[3] - '0';
+	end_hour = (time[4] - '0') * 10 + time[5] - '0';
+	end_minute = (time[6] - '0') * 10 + time[7] - '0';
+	return begin_hour <= 23 && begin_minute <= 59 &&
+		end_hour <= 23 && end_minute <= 59;
+}
 
 /* Keep the legacy unrestricted default for absent or malformed schedules. */
 static inline int
@@ -19,9 +69,10 @@ wireless_guest_schedule_time_allowed(const char *date, const char *weekday_time,
 	int weekday_begin, weekday_end, weekend_begin, weekend_end;
 	int i;
 
-	if (!date || !weekday_time || !weekend_time ||
-	    strlen(date) != 7 || strlen(weekday_time) != 8 ||
-	    strlen(weekend_time) != 8)
+	/* Preserve compatibility, but never parse malformed values as times. */
+	if (!wireless_guest_schedule_date_valid(date) ||
+	    !wireless_guest_schedule_time_valid(weekday_time) ||
+	    !wireless_guest_schedule_time_valid(weekend_time))
 		return 1;
 	if (strcmp(date, "1111111") == 0 &&
 	    strcmp(weekday_time, "00002359") == 0 &&

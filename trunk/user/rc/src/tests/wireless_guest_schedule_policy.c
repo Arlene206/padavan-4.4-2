@@ -43,6 +43,17 @@ static int test_weekend_and_week_boundary_overnight(void)
 	CHECK(wireless_guest_schedule_time_allowed("0000011", "22000200", "10001100", 6, 1, 0) == 1);
 	return 0;
 }
+static int test_malformed_values_keep_legacy_unrestricted_default(void)
+{
+	CHECK(wireless_guest_schedule_time_allowed("01x1110", "09001700", "10001100", 1, 12, 0) == 1);
+	CHECK(wireless_guest_schedule_time_allowed("0111110", "09a01700", "10001100", 1, 12, 0) == 1);
+	CHECK(wireless_guest_schedule_time_allowed("0111110", "24001700", "10001100", 1, 12, 0) == 1);
+	CHECK(wireless_guest_schedule_time_allowed("0111110", "09601700", "10001100", 1, 12, 0) == 1);
+	CHECK(wireless_guest_schedule_time_allowed("0111110", "09001700", "24001100", 1, 12, 0) == 1);
+	CHECK(wireless_guest_schedule_time_allowed("0111110", "09001700", "10001160", 1, 12, 0) == 1);
+	CHECK(wireless_guest_schedule_time_allowed("0111110", "09001700", "1000x100", 1, 12, 0) == 1);
+	return 0;
+}
 static int test_checked_status_is_fail_closed(void)
 {
 	int allowed = 1;
@@ -65,6 +76,7 @@ int main(void)
 	CHECK(test_weekday_and_weekend_windows() == 0);
 	CHECK(test_weekday_overnight_window() == 0);
 	CHECK(test_weekend_and_week_boundary_overnight() == 0);
+	CHECK(test_malformed_values_keep_legacy_unrestricted_default() == 0);
 	CHECK(test_checked_status_is_fail_closed() == 0);
 	puts("checked wireless guest schedule policy: PASS");
 	return 0;

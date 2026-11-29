@@ -292,7 +292,15 @@ assert "wireless_guest_schedule_time_allowed" in timecheck
 assert "get_enabled_guest_rt" not in schedule_resolver
 for token in ("wireless_guest_schedule_time_allowed", "wireless_guest_schedule_resolve", "DOW_MASK_SUN", "DOW_MASK_SAT"):
     assert token in schedule_policy
-for token in ("test_legacy_defaults", "test_weekday_and_weekend_windows", "test_weekday_overnight_window", "test_weekend_and_week_boundary_overnight", "test_checked_status_is_fail_closed"):
+length_check = function_body(schedule_policy, "wireless_guest_schedule_string_length_is(")
+date_check = function_body(schedule_policy, "wireless_guest_schedule_date_valid(")
+time_check = function_body(schedule_policy, "wireless_guest_schedule_time_valid(")
+assert "value[expected_length] == '\\0'" in length_check
+assert "date[i] != '0' && date[i] != '1'" in date_check
+assert "time[i] < '0' || time[i] > '9'" in time_check
+for bound in ("begin_hour <= 23", "begin_minute <= 59", "end_hour <= 23", "end_minute <= 59"):
+    assert bound in time_check
+for token in ("test_legacy_defaults", "test_weekday_and_weekend_windows", "test_weekday_overnight_window", "test_weekend_and_week_boundary_overnight", "test_malformed_values_keep_legacy_unrestricted_default", "test_checked_status_is_fail_closed"):
     assert token in schedule_test
 assert inic_check.rstrip().endswith("return 0;")
 assert "wireless_radio_restart_status(0, 256)" in read("trunk/user/rc/src/tests/wireless_radio_policy.c")

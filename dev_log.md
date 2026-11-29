@@ -1,3 +1,11 @@
+## 2026-11-29 — Validate wireless guest schedule syntax before arithmetic
+
+- `wireless_guest_schedule_time_allowed()` previously checked only field lengths before subtracting `'0'` from schedule bytes. An exact-width but malformed weekday mask or HHMMHHMM value could therefore be interpreted as a nonsensical time and produce an unintended guest-AP enable window.
+- Added bounded exact-width validation for the seven-bit day mask and both eight-character ASCII HHMMHHMM windows, including 00–23 hour and 00–59 minute bounds. Absent or malformed values preserve the explicit legacy unrestricted fallback; valid windows and overnight behavior are unchanged. Added GNU89 malformed-value regressions and strengthened the iNIC source contract. Isolated `-std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined` policy regression PASS locally.
+- Exact-head iNIC Actions and XY-C1 Build/TRX/artifact for this atomic main commit must be checked before claiming current-source validation or L3; physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-11-29 — Normalize shared flash_mtd_read() failures to negative statuses
 
 - Followed the factory EEPROM exact-read change in `0fad5254dcc713316fdb278f9cd5b52ef6a4b5cb` with a shared API correction: `flash_mtd_read()` returned positive 3 for seek failure and positive 1 for short read, although callers commonly treated nonnegative results as success. It now returns negative named errors for invalid/open/range/I/O/seek/short-read cases; only a complete requested read returns 0.
