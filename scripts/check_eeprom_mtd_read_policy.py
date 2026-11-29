@@ -8,6 +8,8 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/rc/src/common_ex.c"
 POLICY = ROOT / "trunk/user/rc/src/eeprom_mtd_read_policy.h"
+RC_SOURCE = ROOT / "trunk/user/rc/src/rc.c"
+RC_HEADER = ROOT / "trunk/user/rc/src/rc.h"
 MTD_SOURCE = ROOT / "trunk/user/shared/src/flash_mtd.c"
 MTD_POLICY = ROOT / "trunk/user/shared/src/flash_mtd_read_status_policy.h"
 MTD_TEST = ROOT / "trunk/user/shared/src/tests/flash_mtd_read_status_policy.c"
@@ -31,12 +33,28 @@ def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
     body = function_body(source, "get_eeprom_params(void)")
     policy = POLICY.read_text(encoding="utf-8")
+    rc_source = RC_SOURCE.read_text(encoding="utf-8")
+    rc_header = RC_HEADER.read_text(encoding="utf-8")
     mtd_source = MTD_SOURCE.read_text(encoding="utf-8")
     mtd_policy = MTD_POLICY.read_text(encoding="utf-8")
     mtd_test = MTD_TEST.read_text(encoding="utf-8")
 
     assert '#include "eeprom_mtd_read_policy.h"' in source
     assert "return read_status == 0;" in policy
+    assert "return first_status != 0 ? first_status : operation_status;" in policy
+    assert "int get_eeprom_params(void);" in rc_header
+    assert "int\\nget_eeprom_params(void)" in source
+
+    # Every NVRAM SET_TEMP publication retains the first failure; boot exits
+    # before generating wireless config from stale or missing factory MACs.
+    assert body.count("eeprom_record_first_status(") == 12
+    assert body.count("nvram_set_temp(") == 12
+    assert body.count("if (nvram_write_status != 0)") == 2
+    call_at = rc_source.index("eeprom_params_status = get_eeprom_params();")
+    fail_at = rc_source.index("if (eeprom_params_status != 0)", call_at)
+    wireless_at = rc_source.index("gen_ralink_config_2g(0)", call_at)
+    assert call_at < fail_at < wireless_at
+    assert "return INIT_ROUTER_RESULT_FATAL;" in rc_source[fail_at:wireless_at]
 
     # Ignore the intentionally disabled boot-version block; all live MTD reads
     # in this function must use the exact-zero completion predicate.
@@ -81,7 +99,8 @@ def main() -> None:
     pull_paths = pull_paths.split("\npermissions:", 1)[0]
     for path in ("trunk/user/shared/src/flash_mtd.c",
                  "trunk/user/shared/src/flash_mtd_read_status_policy.h",
-                 "trunk/user/shared/src/tests/flash_mtd_read_status_policy.c"):
+                 "trunk/user/shared/src/tests/flash_mtd_read_status_policy.c",
+                 "trunk/user/rc/src/rc.c", "trunk/user/rc/src/rc.h"):
         assert push_paths.count(path) == 1 and pull_paths.count(path) == 1
     assert "Compile and run shared MTD read result regression" in workflow
 

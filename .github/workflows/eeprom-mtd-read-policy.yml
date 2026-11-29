@@ -8,6 +8,8 @@ on:
       - ".github/workflows/eeprom-mtd-read-policy.yml"
       - "scripts/check_eeprom_mtd_read_policy.py"
       - "trunk/user/rc/src/common_ex.c"
+      - "trunk/user/rc/src/rc.h"
+      - "trunk/user/rc/src/rc.c"
       - "trunk/user/shared/src/flash_mtd.c"
       - "trunk/user/shared/src/flash_mtd_read_status_policy.h"
       - "trunk/user/shared/src/tests/flash_mtd_read_status_policy.c"
@@ -15,6 +17,8 @@ on:
       - "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c"
   pull_request:
     paths:
+      - "trunk/user/rc/src/rc.h"
+      - "trunk/user/rc/src/rc.c"
       - ".github/workflows/eeprom-mtd-read-policy.yml"
       - "scripts/check_eeprom_mtd_read_policy.py"
       - "trunk/user/rc/src/common_ex.c"

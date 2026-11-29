@@ -1671,6 +1671,7 @@ init_router(void)
 	int rwfs_mount_status;
 	int switch_vlan_status = 0;
 	int nvram_setup_status, legacy_migration_status;
+	int eeprom_params_status;
 	int legacy_migration_changed = 0;
 	int ipv6_disable_required = 0;
 	int ipv6_init_status = 0;
@@ -1710,7 +1711,13 @@ init_router(void)
 	if (legacy_migration_changed)
 		nvram_need_commit = 1;
 
-	get_eeprom_params();
+	eeprom_params_status = get_eeprom_params();
+	if (eeprom_params_status != 0) {
+		logmessage(LOGNAME,
+			   "Router initialization stopped: factory EEPROM/NVRAM publication failed (status=%d)",
+			   eeprom_params_status);
+		return INIT_ROUTER_RESULT_FATAL;
+	}
 
 	nvram_setup_status = nvram_convert_misc_values();
 	if (nvram_setup_status != 0) {

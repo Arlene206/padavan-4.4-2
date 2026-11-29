@@ -9,4 +9,12 @@ eeprom_mtd_read_complete(int read_status)
 	return read_status == 0;
 }
 
+/* Preserve the first failed NVRAM publication result while attempting all
+ * required writes; callers must not continue with partial factory state. */
+static inline int
+eeprom_record_first_status(int first_status, int operation_status)
+{
+	return first_status != 0 ? first_status : operation_status;
+}
+
 #endif
