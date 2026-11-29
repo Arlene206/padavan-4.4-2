@@ -131,6 +131,7 @@ static int
 http_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 {
 	int sock_http, recvlen, socket_error;
+	size_t request_length;
 	struct sockaddr_in dst_saddr;
 	struct timeval timeout = {1, 0};
 	char buffer[1024] = {0};
@@ -166,10 +167,13 @@ http_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 	}
 
 	snprintf(buffer, sizeof(buffer), "GET / HTTP/1.1\r\nHost: %s\r\n\r\n", inet_ntoa(dst_saddr.sin_addr));
-	if (send(sock_http, buffer, strlen(buffer), 0) == -1)
-	{
+	request_length = strlen(buffer);
+	if (networkmap_socket_send_all_with(send, sock_http, buffer,
+					    request_length, 0) < 0) {
+		socket_error = errno;
 		close(sock_http);
-		NMP_DEBUG_M("HTTP: send error!\n");
+		errno = socket_error;
+		NMP_DEBUG_M("HTTP: send request failed: %s\n", strerror(errno));
 		return -1;
 	}
 

@@ -3,8 +3,52 @@
 #include <stdio.h>
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <string.h>
 
 #include "networkmap_socket_timeout_policy.h"
+
+static ssize_t fake_send_script[8];
+static int fake_send_errno[8];
+static int fake_send_calls;
+static int fake_send_script_length;
+static char fake_send_output[128];
+static size_t fake_send_output_length;
+
+static ssize_t
+fake_send(int socket_fd, const void *buffer, size_t length, int flags)
+{
+	ssize_t result;
+
+	assert(socket_fd == 9);
+	assert(flags == 0);
+	assert(fake_send_calls < fake_send_script_length);
+	result = fake_send_script[fake_send_calls];
+	if (result < 0) {
+		errno = fake_send_errno[fake_send_calls];
+		fake_send_calls++;
+		return result;
+	}
+	if ((size_t)result <= length) {
+		assert(fake_send_output_length + (size_t)result <
+		       sizeof(fake_send_output));
+		memcpy(fake_send_output + fake_send_output_length, buffer,
+		       (size_t)result);
+		fake_send_output_length += (size_t)result;
+	}
+	fake_send_calls++;
+	return result;
+}
+
+static void
+reset_send_fake(void)
+{
+	memset(fake_send_script, 0, sizeof(fake_send_script));
+	memset(fake_send_errno, 0, sizeof(fake_send_errno));
+	fake_send_calls = 0;
+	fake_send_script_length = 0;
+	memset(fake_send_output, 0, sizeof(fake_send_output));
+	fake_send_output_length = 0;
+}
 
 static int fake_calls;
 static int fake_fail_option;
@@ -87,6 +131,49 @@ main(void)
 	assert(networkmap_socket_set_timeouts_with(fake_setsockopt, 7, &invalid_timeout) == -1);
 	assert(errno == EINVAL && fake_calls == 0);
 
-	puts("networkmap discovery socket timeouts fail closed: PASS");
+	const char request[] = "GET / HTTP/1.1\r\n";
+	const char expected[] = "GET / HTTP/1.1\r\n";
+
+	reset_send_fake();
+	fake_send_script[0] = 3;
+	fake_send_script[1] = 5;
+	fake_send_script[2] = 7;
+	fake_send_script_length = 3;
+	assert(networkmap_socket_send_all_with(
+		fake_send, 9, request, sizeof(request) - 1U, 0) == 0);
+	assert(fake_send_calls == 3);
+	assert(fake_send_output_length == sizeof(expected) - 1U);
+	assert(memcmp(fake_send_output, expected, sizeof(expected) - 1U) == 0);
+
+	reset_send_fake();
+	fake_send_script[0] = 0;
+	fake_send_script_length = 1;
+	assert(networkmap_socket_send_all_with(
+		fake_send, 9, request, sizeof(request) - 1U, 0) == -1);
+	assert(errno == EPIPE && fake_send_calls == 1);
+
+	reset_send_fake();
+	fake_send_script[0] = -1;
+	fake_send_errno[0] = EINTR;
+	fake_send_script_length = 1;
+	assert(networkmap_socket_send_all_with(
+		fake_send, 9, request, sizeof(request) - 1U, 0) == -1);
+	assert(errno == EINTR && fake_send_calls == 1);
+
+	reset_send_fake();
+	assert(networkmap_socket_send_all_with(
+		fake_send, 9, NULL, 0U, 0) == 0);
+	assert(fake_send_calls == 0);
+	assert(networkmap_socket_send_all_with(
+		fake_send, -1, request, sizeof(request) - 1U, 0) == -1);
+	assert(errno == EINVAL);
+	assert(networkmap_socket_send_all_with(
+		NULL, 9, request, sizeof(request) - 1U, 0) == -1);
+	assert(errno == EINVAL);
+	assert(networkmap_socket_send_all_with(
+		fake_send, 9, NULL, sizeof(request) - 1U, 0) == -1);
+	assert(errno == EINVAL);
+
+	puts("networkmap discovery socket timeouts and complete HTTP writes: PASS");
 	return 0;
 }

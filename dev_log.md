@@ -1,3 +1,10 @@
+## 2026-11-29 — Handle partial TCP writes in Networkmap HTTP discovery
+
+- `http_query()` treated every nonnegative `send()` result as a complete HTTP request. TCP is a byte stream and `send()` may accept fewer bytes than requested; the code then read from the peer even though the request might be truncated.
+- Added an injectable `networkmap_socket_send_all_with()` helper: it advances across short writes, propagates `EINTR`/other errors, converts a zero-byte write to `EPIPE`, rejects impossible over-reports and validates the descriptor/buffer. HTTP discovery now waits for a complete request or aborts the probe while preserving errno.
+- Extended the existing GNU89 sanitizer regression for multi-call short writes, zero progress, interruption and invalid arguments, plus source ordering checks that the response read follows the complete-send helper. Exact-head Networkmap and XY-C1 validation required.
+
+---
 ## 2026-11-29 — Correct Networkmap timeout ordering checker
 
 - After correcting the workflow push/pull_request path duplication, exact Networkmap run `46238024156` passed all sanitizer tests and the pre-existing source contracts. Its newly appended timeout ordering contract then failed because it searched for the enclosing `if (` token starting at the inner helper-call token, which is necessarily several characters later.

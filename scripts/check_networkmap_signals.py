@@ -518,3 +518,26 @@ for expected in (
     "networkmap discovery socket timeouts fail closed: PASS",
 ):
     assert expected in socket_timeout_test, expected
+
+# TCP discovery must not inspect a response after a partial request write.
+send_all = function_body(
+    socket_timeout_policy, "networkmap_socket_send_all_with(")
+assert "if (sent < 0)" in send_all
+assert "if (sent == 0)" in send_all and "errno = EPIPE;" in send_all
+assert "if ((size_t)sent > remaining)" in send_all
+assert "remaining -= (size_t)sent;" in send_all
+http_body = function_body(shared, "http_query(")
+http_send = http_body.index("networkmap_socket_send_all_with(send, sock_http")
+http_receive = http_body.index("recv(sock_http", http_send)
+assert http_send < http_receive
+assert "send(sock_http, buffer" not in http_body
+for expected in (
+    "networkmap_socket_send_all_with(",
+    'fake_send_script[0] = 3',
+    'fake_send_script[1] = 5',
+    'fake_send_script[2] = 7',
+    'fake_send_script[0] = 0',
+    "fake_send_errno[0] = EINTR",
+    "networkmap discovery socket timeouts and complete HTTP writes: PASS",
+):
+    assert expected in socket_timeout_test, expected
