@@ -120,6 +120,7 @@ on:
       - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_passprompt_exit_policy.h"
       - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_passprompt_io_policy.h"
       - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/passprompt.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/plugins/winbind.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_passprompt_exit_policy.c"
       - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_passprompt_io_policy.c"
       - "scripts/check_pppd_passprompt.py"

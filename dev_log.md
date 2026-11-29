@@ -1,3 +1,11 @@
+## 2026-11-29 — Validate PPPD WINBIND child registration in XY-C1 firmware
+
+- The production fix in `plugins/winbind.c` is compiled through the XY-C1 PPPD plugin path, but the firmware workflow's push path allowlist did not include that source. The Process lifecycle host regression already passed on `15415a3f`; its exact-head XY-C1 Build/TRX was not triggered.
+- Added the WINBIND plugin source to the XY-C1 workflow push filter. The detector deliberately treats a workflow-file change as requiring a full firmware build, so this change will trigger production cross-build, TRX verification and artifact upload on the new exact main SHA. Future direct edits to the plugin will also trigger it.
+- Result: THIS COMMIT; firmware validation is pending its exact-head Actions run.
+
+---
+
 ## 2026-11-29 — Fix LPRng send-adapter source-contract signature
 
 - Exact parent SHA `74d96b718a7469f706a1982c883d7703cd1d7d78`, LPRng run #46226337586 failed only in `scripts/check_lprng_sigchld.py`: the four preceding GNU89/ASan/UBSan regressions passed, but the source checker searched for `static ssize_t lpd_system_send(` on one line. Production defines the adapter with `static ssize_t` and the function name on the next line.
