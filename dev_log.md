@@ -1,3 +1,10 @@
+## 2026-11-29 — Fail closed on Pgp_send descriptor and cleanup errors
+
+- The exact-host LPRng source contract exposed that `Pgp_send()` had an uninitialized `fd`, continued after `Checkwrite()`/`Checkread()` failures in its not-a-ciphertext path, and its common error label wrote/closed `tempfd` even when opening the error tempfile failed. Several post-encode failures also returned the prior success status.
+- Initialized descriptor state, made either nested open failure abort immediately, checked the error-report writes, closed only initialized descriptors at the common error label, and made every path reaching that label return `JFAIL`. The error-line splitter now advances from the current cursor rather than repeatedly searching the first line.
+- Extended the LPRng source contract to require these fail-closed descriptor and status invariants. Host sanitizer and exact-head source-contract reruns are required; no router build claim.
+
+---
 ## 2026-11-29 — Correct the AliyunDrive procfs fallback fixture
 
 - Exact lifecycle run `46236713607` showed the fallback correctly failing closed: the synthetic unrelated PID 23456 `/proc/PID/stat` fixture had only 19 fields after `comm`, not the required 20. The candidate daemon had already been found and identity-validated, but the incomplete unrelated fixture made the whole inventory UNKNOWN.

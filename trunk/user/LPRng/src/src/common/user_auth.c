@@ -1442,7 +1442,7 @@ int Pgp_send( int *sock, int transfer_timeout, char *tempfile,
 	char *pgpfile;
 	struct line_list pgp_info;
 	char buffer[LARGEBUFFER];
-	int status, i, tempfd, len, n, fd;
+	int status, i, tempfd, len, n, fd = -1, error_write_failed;
 	struct stat statb;
 	char *from, *destination, *s, *t;
 	int pgp_exit_code = 0;
@@ -1549,15 +1549,21 @@ int Pgp_send( int *sock, int transfer_timeout, char *tempfile,
 				SNPRINTF(error,errlen)
 				"Pgp_send: open '%s' for write failed - %s",
 					tempfile, Errormsg(errno));
+				goto error;
 			}
 			if( (fd = Checkread(pgpfile,&statb)) < 0){
 				SNPRINTF(error,errlen)
-				"Pgp_send: open '%s' for write failed - %s",
+				"Pgp_send: open '%s' for read failed - %s",
 					pgpfile, Errormsg(errno));
+				goto error;
 			}
 			if( error[0] ){
-				Write_fd_str(tempfd,error);
-				Write_fd_str(tempfd,"\n Contents -\n");
+				if( Write_fd_str(tempfd,error) < 0 ||
+					Write_fd_str(tempfd,"\n Contents -\n") < 0 ){
+					SNPRINTF(error,errlen)
+						"Pgp_send: write '%s' failed - %s", tempfile, Errormsg(errno) );
+					goto error;
+				}
 			}
 			error[0] = 0;
 			len = 0;
@@ -1591,22 +1597,33 @@ int Pgp_send( int *sock, int transfer_timeout, char *tempfile,
 	}
 
  error:
+	status = JFAIL;
+	if( fd >= 0 ){
+		close( fd );
+		fd = -1;
+	}
+	if( tempfd >= 0 ){
+		close( tempfd );
+		tempfd = -1;
+	}
 	if( error[0] ){
 		char *s, *end;
 		DEBUG2("Pgp_send: writing error to file '%s'", error );
-		if( (tempfd = Checkwrite(tempfile,&statb,O_WRONLY|O_TRUNC,1,0)) < 0){
-			SNPRINTF(error,errlen)
-			"Pgp_send: open '%s' for write failed - %s",
-				tempfile, Errormsg(errno));
+		if( (tempfd = Checkwrite(tempfile,&statb,O_WRONLY|O_TRUNC,1,0)) >= 0 ){
+			error_write_failed = 0;
+			for( s = error; !ISNULL(s); s = end ){
+				if( (end = strchr( s, '\n')) ) *end++ = 0;
+				SNPRINTF(buffer,sizeof(buffer)) "%s\n", s);
+				if( Write_fd_str(tempfd, buffer ) < 0 ){
+					error_write_failed = 1;
+					break;
+				}
+				DEBUG2("Pgp_send: wrote '%s'", buffer );
+			}
+			if( close( tempfd ) < 0 ) error_write_failed = 1;
+			tempfd = -1;
+			if( !error_write_failed ) error[0] = 0;
 		}
-		for( s = error; !ISNULL(s); s = end ){
-			if( (end = strchr( error, '\n')) ) *end++ = 0;
-			SNPRINTF(buffer,sizeof(buffer)) "%s\n", s);
-			Write_fd_str(tempfd, buffer );
-			DEBUG2("Pgp_send: wrote '%s'", buffer );
-		}
-		close( tempfd ); tempfd = -1;
-		error[0] = 0;
 	}
 	Free_line_list(&pgp_info);
 	return(status);

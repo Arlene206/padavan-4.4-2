@@ -108,7 +108,10 @@ jobs:
                   tail = function_text[pos + 1:pos + 260]
                   assert re.search(r"if\s*\(\s*" + re.escape(match.group(1)) + r"\s*<\s*0\s*\)", tail), function_name + ": negative read is treated as EOF"
               assert matches, function_name + ": no read loops found"
+          assert "fd = -1" in pgp_send
+          assert "status = JFAIL;" in pgp_send[pgp_send.index("\\n error:"):]
           assert "if( fd >= 0 )" in pgp_send and "if( tempfd >= 0 )" in pgp_send
+          assert "goto error;" in pgp_send[pgp_send.index("if( (tempfd = Checkwrite(tempfile", pgp_send.index("if( not_a_ciphertext")):]
           require_read_error_guards(md5_send, "md5_send")
           require_read_error_guards(md5_receive, "md5_receive")
           require_read_error_guards(pgp_send, "Pgp_send")
