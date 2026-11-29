@@ -71,6 +71,28 @@ wireless_radio_nvram_flag_status(int api_result, int saved_errno,
  * Missing, empty and whitespace-only values preserve the caller's legacy
  * default. Non-numeric, partially numeric and out-of-range values fail closed.
  */
+/*
+ * Resolve whether a scheduled radio target can be applied. A disabled radio
+ * needs no schedule read; enabled radios require a known schedule result.
+ */
+static inline int
+wireless_radio_restart_target_resolve(int enable_status, int enabled,
+				      int schedule_status, int schedule_allowed,
+				      int *radio_on)
+{
+	if (!radio_on)
+		return EINVAL;
+	*radio_on = 0;
+	if (enable_status != 0)
+		return enable_status;
+	if (!enabled)
+		return 0;
+	if (schedule_status != 0)
+		return schedule_status;
+	*radio_on = !!schedule_allowed;
+	return 0;
+}
+
 static inline int
 wireless_radio_nvram_int_status(int api_result, int saved_errno,
                                 const char *value, int default_value,

@@ -734,6 +734,30 @@ test_txpower_config_value_is_normalized(void)
 }
 
 static int
+test_radio_restart_target_resolve_fails_closed(void)
+{
+	int radio_on = 1;
+
+	if (wireless_radio_restart_target_resolve(EIO, 0, 0, 1,
+						  &radio_on) != EIO || radio_on)
+		return 1;
+	/* Disabled radios do not need a schedule and remain explicitly off. */
+	if (wireless_radio_restart_target_resolve(0, 0, EACCES, 1,
+						  &radio_on) != 0 || radio_on)
+		return 1;
+	if (wireless_radio_restart_target_resolve(0, 1, EACCES, 1,
+						  &radio_on) != EACCES || radio_on)
+		return 1;
+	if (wireless_radio_restart_target_resolve(0, 1, 0, 1,
+						  &radio_on) != 0 || radio_on != 1)
+		return 1;
+	if (wireless_radio_restart_target_resolve(0, 1, 0, 0,
+						  &radio_on) != 0 || radio_on)
+		return 1;
+	return wireless_radio_restart_target_resolve(0, 1, 0, 1, NULL) != EINVAL;
+}
+
+static int
 test_radio_nvram_flag_status_fails_closed(void)
 {
 	int enabled = 9;
@@ -787,6 +811,7 @@ main(void)
 	    test_radio_state_transition_restores_previous_power_after_command_failure() ||
 	    test_radio_state_transition_read_failure_prevents_power_change() ||
 	    test_radio_state_transition_rejects_incomplete_operations() ||
+	    test_radio_restart_target_resolve_fails_closed() ||
 	    test_radio_nvram_flag_status_fails_closed() ||
 	    test_txpower_nvram_read_status_fails_closed() ||
 	    test_inic_start_enable_gate_fails_closed() ||
