@@ -77,10 +77,11 @@ assert "unlink_fn(path,context)" in pid_policy
 LOCK_POLICY = (ROOT / "trunk/user/p910nd/p910nd_lock_policy.h").read_text()
 assert '#include "p910nd_lock_policy.h"' in SOURCE
 lock_policy = compact_c(LOCK_POLICY)
+lock_tests = (ROOT / "scripts/test_p910nd_sigpipe.c").read_text()
 assert "S_ISREG(mode)&&link_count==1;" in lock_policy
-assert "test_lock_metadata_requires_one_regular_inode" in pid_tests
-assert "test_lock_open_rejects_symbolic_links" in pid_tests
-assert "test_lock_metadata_detects_hard_link_aliases" in pid_tests
+assert "test_lock_metadata_requires_one_regular_inode" in lock_tests
+assert "test_lock_open_rejects_symbolic_links" in lock_tests
+assert "test_lock_metadata_detects_hard_link_aliases" in lock_tests
 
 lock_start = SOURCE.index("int get_lock(")
 lock_end = SOURCE.index("/* Initializes the buffer", lock_start)
