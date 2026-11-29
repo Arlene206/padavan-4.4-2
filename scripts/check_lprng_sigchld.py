@@ -33,4 +33,30 @@ legacy_end = source.index("static int read_lpd_pidfile(pid_t *pid)", legacy_star
 legacy_reader = source[legacy_start:legacy_end]
 assert legacy_reader.count("process_io_read(") == 2
 assert "count = read(" not in legacy_reader
-print("LPRng deferred SIGCHLD integration contract: PASS")
+
+def handler_body(signature):
+    start = source.rindex(signature)
+    opening = source.index("{", start)
+    depth = 0
+    for position in range(opening, len(source)):
+        if source[position] == "{":
+            depth += 1
+        elif source[position] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening + 1:position]
+    raise AssertionError("incomplete handler: " + signature)
+
+
+cleanup_handler = handler_body("void sig_cleanup(int sig)")
+assert "_exit(0);" in cleanup_handler
+assert "    exit(" not in cleanup_handler
+for forbidden in ("fopen(", "fprintf(", "fclose(", "syslog(", "kill("):
+    assert forbidden not in cleanup_handler, "unsafe cleanup-handler work: " + forbidden
+
+remove_handler = handler_body("void sig_remove(int sig)")
+assert "int saved_errno = errno;" in remove_handler
+assert "kill(lptstatus.pid, SIGKILL)" in remove_handler
+assert "errno = saved_errno;" in remove_handler
+
+print("LPRng signal-handler safety integration contract: PASS")

@@ -1258,18 +1258,19 @@ void sig_child(int sig)
 
 void sig_cleanup(int sig)
 {
-    //remark PRINT("sig_cleanup\n");
-    exit(0);
+    (void)sig;
+    _exit(0);
 }
 
 //JY1110
 void sig_remove(int sig)
 {
-	if(lptstatus.pid != 0){
-		kill(lptstatus.pid, SIGKILL);	
-	}
-	else
-		return;
+	int saved_errno = errno;
+
+	(void)sig;
+	if (lptstatus.pid != 0)
+		(void)kill(lptstatus.pid, SIGKILL);
+	errno = saved_errno;
 }
 
 

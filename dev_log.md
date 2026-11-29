@@ -1,3 +1,12 @@
+## 2026-11-28 — Remove unsafe LPRng signal-handler exit and errno clobber
+
+- Found two remaining signal-handler contract defects in active `lpd.c`: the SIGINT/SIGQUIT cleanup handler called libc `exit()`, which is not async-signal-safe and can deadlock if a signal interrupts stdio; the SIGUSR2 child-removal handler called async-signal-safe `kill()` but failed to restore the interrupted code's `errno`.
+- Replaced handler-side `exit(0)` with `_exit(0)`, which is async-signal-safe and preserves the existing successful termination status. The SIGUSR2 handler now saves errno before checking/signalling the printer child and restores it before returning.
+- Extended the LPRng source-contract checker to extract and validate the SIGINT/SIGQUIT and SIGUSR2 handlers, reject unsafe cleanup operations, and require errno preservation around the signal-safe kill call.
+- This is an independent source/checker follow-up committed while the previous exact-head Actions were PENDING. On parent SHA `e14e01c17468c72533629d9d3f7ad6b633ce5310`, LPRng #46221955149, Process #46221955107, inventory #46221955105, NVRAM #46221955102, AI docs #46221955119 and XY-C1 #46221955109 were all IN_PROGRESS at last observation; each later source SHA requires its own exact-head result. No L3/L4 claim.
+
+---
+
 ## 2026-11-28 — Bound legacy LPRng PID-file read interruptions
 
 - Production defect: the compatibility fallback `read_lpd_pidfile_legacy()` used unbounded EINTR loops both while filling its fixed-size PID buffer and while checking for overflow. A sustained signal storm could indefinitely delay LPD startup even after the primary SIGCHLD handler was made signal-safe.
