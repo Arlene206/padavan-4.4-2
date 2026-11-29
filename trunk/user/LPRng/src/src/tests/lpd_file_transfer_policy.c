@@ -49,7 +49,7 @@ test_file_length_parser_rejects_ambiguous_numeric_forms(void)
 	const char *invalid[] = {
 		"1.5 data", "1e3 data", "0x10 data", "12junk data",
 		"-1 data", "+1 data", "NaN data", "Infinity data",
-		"9007199254740992 data", "n", "i", "x", NULL
+		"9007199254740992 data", NULL
 	};
 	unsigned int i;
 
@@ -66,7 +66,11 @@ test_file_length_parser_distinguishes_non_length_commands(void)
 	const char *filename = NULL;
 	double length = 19.0;
 
-	assert(lpd_parse_file_length("printer-name", &filename, &length) == 0);
+	const char *commands[] = { "printer-name", "", "n", "i", "x", NULL };
+	unsigned int i;
+
+	for (i = 0; commands[i] != NULL; ++i)
+		assert(lpd_parse_file_length(commands[i], &filename, &length) == 0);
 	assert(filename != NULL && *filename == 'p');
 	assert(length == 19.0);
 	assert(lpd_parse_file_length("   ", &filename, &length) == 0);
