@@ -56,6 +56,7 @@
 #include "service_lifecycle_policy.h"
 #include "inadyn_daemon_policy.h"
 #include "ddns_enabled_policy.h"
+#include "manual_ddns_hostname_policy.h"
 #include "miniupnpd_config_file.h"
 #include "miniupnpd_daemon_policy.h"
 #include "miniupnpd_presentation_url.h"
@@ -4784,9 +4785,19 @@ get_ddns_fqdn(void)
 	return ddns_fqdn;
 }
 
-void
+int
 manual_ddns_hostname_check(void)
 {
-	nvram_set_temp("ddns_return_code", "inadyn_unsupport");
+	int status = rc_manual_ddns_publish_unsupported(nvram_set_temp);
+
+	if (status != 0) {
+		if (errno <= 0)
+			errno = EIO;
+		logmessage(LOGNAME,
+			   "Manual DDNS hostname status publication failed (status=%d, errno=%d)",
+			   status, errno);
+	}
+
+	return status;
 }
 

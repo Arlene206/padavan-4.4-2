@@ -2579,7 +2579,8 @@ handle_notifications(void)
 		}
 		else if(!strcmp(entry->d_name, "manual_ddns_hostname_check"))
 		{
-			manual_ddns_hostname_check();
+			action_result = rc_notify_merge_action_result(
+				action_result, manual_ddns_hostname_check());
 		}
 #if defined (USE_USB_SUPPORT)
 		else if (!strcmp(entry->d_name, RCN_RESTART_MODEM))

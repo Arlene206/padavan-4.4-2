@@ -699,7 +699,7 @@ int start_ddns(int clear_cache);
 int stop_ddns(void);
 int stop_ftpsamba(void);
 char *get_ddns_fqdn(void);
-void manual_ddns_hostname_check(void);
+int manual_ddns_hostname_check(void);
 int restart_dhcpd(void);
 int restart_dns(void);
 
