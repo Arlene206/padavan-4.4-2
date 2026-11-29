@@ -84,7 +84,13 @@ assert "return lpd_socket_send_no_sigpipe(fd, buffer, length);" in send_adapter
 assert "send(fd, buffer, length, MSG_NOSIGNAL)" in send_policy
 assert "test_disconnected_peer_returns_epipe_without_sigpipe" in send_test
 assert "return write(fd, buffer, length);" in write_adapter
-assert source.count("lpd_send_all_with_retry(") == 17
+assert source.count("lpd_send_all_with_retry(") == 2
+response_helper = handler_body("static int lpd_send_client_response(")
+assert "if (lpd_send_all_with_retry(" in response_helper
+assert "saved_errno = errno != 0 ? errno : EIO;" in response_helper
+assert response_helper.index("free(*request_buffer)") < response_helper.index("(void)closesocket(sockfd);")
+assert response_helper.index("(void)closesocket(sockfd);") < response_helper.index("lpd_reset_close_printer_port();")
+assert response_helper.index("lpd_reset_close_printer_port();") < response_helper.index("errno = saved_errno;")
 assert "send(sockfd" not in source
 assert "write( *talk" not in source
 assert "process_io_retry_interrupted(&interruptions)" in send_policy
@@ -254,6 +260,9 @@ assert printer_cleanup.index("reset_printer(10);") < printer_cleanup.index("(voi
 assert printer_cleanup.index("(void)close(fdPRN);") < printer_cleanup.index("fdPRN = -1;")
 process_request = handler_body("int processReq(int sockfd)")
 assert process_request.count("lpd_reset_close_printer_port();") == 12
+assert process_request.count("if (lpd_send_client_response(") == 16
+assert "lpd_send_all_with_retry(" not in process_request
+assert process_request.count("free(pReadbuf);") == 2
 assert process_request.count("reset_printer(10);") == 1
 assert "if(bCancel == TRUE)" in process_request
 assert "(void)close(fdPRN);\n                    fdPRN = -1;" in process_request

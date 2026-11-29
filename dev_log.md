@@ -1,3 +1,11 @@
+## 2026-11-29 — Fail LPD requests closed when client responses cannot be sent
+
+- All 16 printer-protocol response writes in `processReq()` previously ignored the bounded send helper's error return. A disconnected/half-closed client could therefore leave the request loop running or retain an acquired printer descriptor after response delivery had already failed.
+- Added one response adapter that checks every send, frees the pending request buffer, closes the client socket, and resets/closes an acquired printer on failure while preserving the original send errno. READ response failures also release the allocated read buffer.
+- Extended the LPRng source contract to require all 16 call sites to check the adapter and prohibit raw send-helper calls in the request handler. Existing GNU89 ASan/UBSan socketpair coverage exercises SIGPIPE suppression and EPIPE; exact-head Actions are required for this integration. No local target build or printer hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Remove stale LPD PID files on every post-publication startup abort
 
 - The optional raw-print listener's socket, SO_REUSEADDR, bind, listen and FD_SETSIZE failures all occur after `update_pidfile()` succeeds, but their fatal exits left `/var/run/lpdparent.pid` behind. The LPR listener FD_SETSIZE guard had the same stale-marker path.

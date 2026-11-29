@@ -134,6 +134,32 @@ static void lpd_reset_close_printer_port(void)
     (void)close(fdPRN);
     fdPRN = -1;
 }
+
+/* A failed client response is a failed request, not a successful printer operation. */
+static int
+lpd_send_client_response(int sockfd, const void *buffer, size_t length,
+                         char **request_buffer, char *printer_opened)
+{
+    int saved_errno;
+
+    if (lpd_send_all_with_retry(sockfd, buffer, length,
+                                lpd_system_send, NULL) == 0)
+        return 0;
+
+    saved_errno = errno != 0 ? errno : EIO;
+    if (request_buffer != NULL && *request_buffer != NULL) {
+        free(*request_buffer);
+        *request_buffer = NULL;
+    }
+    (void)closesocket(sockfd);
+    if (printer_opened != NULL && *printer_opened == TRUE) {
+        lpd_reset_close_printer_port();
+        *printer_opened = FALSE;
+    }
+    errno = saved_errno;
+    return -1;
+}
+
 char g_useUsb = TRUE;
 char busy = FALSE; //Add by Lisa
 void check_prn_status(char *status_prn, char *cliadd_prn); //Added by Jiahao
@@ -893,10 +919,14 @@ int processReq(int sockfd)
                             //perror("ERR:");
     
                             //Send header
-                            lpd_send_all_with_retry(sockfd, (const char *)&pktRes, sizeof(pktRes), lpd_system_send, NULL);
+                            if (lpd_send_client_response(sockfd, (const char *)&pktRes, sizeof(pktRes),
+                                                    &para_buf, &chPortOpened) < 0)
+                        return 0;;
                             //Send body
                             body[0] = ERR_SERVER_LPT_FAIL;
-                            lpd_send_all_with_retry(sockfd, body, sizeof(body), lpd_system_send, NULL);
+                            if (lpd_send_client_response(sockfd, body, sizeof(body),
+                                                    &para_buf, &chPortOpened) < 0)
+                        return 0;;
                             free(para_buf);
                             return(0);
                         }
@@ -910,10 +940,12 @@ int processReq(int sockfd)
                             fdPRN = -1;
                             errno = status_errno;
                             body[0] = ERR_SERVER_LPT_FAIL;
-                            lpd_send_all_with_retry(sockfd, (const char *)&pktRes,
-                                                    sizeof(pktRes), lpd_system_send, NULL);
-                            lpd_send_all_with_retry(sockfd, body, sizeof(body),
-                                                    lpd_system_send, NULL);
+                            if (lpd_send_client_response(sockfd, (const char *)&pktRes, sizeof(pktRes),
+                                                    &para_buf, &chPortOpened) < 0)
+                        return 0;;
+                            if (lpd_send_client_response(sockfd, body, sizeof(body),
+                                                    &para_buf, &chPortOpened) < 0)
+                        return 0;;
                             free(para_buf);
                             return(0);
                         }
@@ -923,10 +955,12 @@ int processReq(int sockfd)
                             (void)close(fdPRN);
                             fdPRN = -1;
                             body[0] = ERR_SERVER_OCCUPIED;
-                            lpd_send_all_with_retry(sockfd, (const char *)&pktRes,
-                                                    sizeof(pktRes), lpd_system_send, NULL);
-                            lpd_send_all_with_retry(sockfd, body, sizeof(body),
-                                                    lpd_system_send, NULL);
+                            if (lpd_send_client_response(sockfd, (const char *)&pktRes, sizeof(pktRes),
+                                                    &para_buf, &chPortOpened) < 0)
+                        return 0;;
+                            if (lpd_send_client_response(sockfd, body, sizeof(body),
+                                                    &para_buf, &chPortOpened) < 0)
+                        return 0;;
                             free(para_buf);
                             return(0);
                         }
@@ -953,17 +987,25 @@ int processReq(int sockfd)
                         body[0] = ERR_SERVER_OCCUPIED;
 
                         //Send header
-                        lpd_send_all_with_retry(sockfd, (const char *)&pktRes, sizeof(pktRes), lpd_system_send, NULL);
+                        if (lpd_send_client_response(sockfd, (const char *)&pktRes, sizeof(pktRes),
+                                                    &para_buf, &chPortOpened) < 0)
+                        return 0;;
                         //Send body 
-                        lpd_send_all_with_retry(sockfd, body, sizeof(body), lpd_system_send, NULL);
+                        if (lpd_send_client_response(sockfd, body, sizeof(body),
+                                                    &para_buf, &chPortOpened) < 0)
+                        return 0;;
                         free(para_buf);
                         return(0);
                     }
 
                     //Send header
-                    lpd_send_all_with_retry(sockfd, (const char *)&pktRes, sizeof(pktRes), lpd_system_send, NULL);
+                    if (lpd_send_client_response(sockfd, (const char *)&pktRes, sizeof(pktRes),
+                                                    &para_buf, &chPortOpened) < 0)
+                        return 0;;
                     //Send body 
-                    lpd_send_all_with_retry(sockfd, body, sizeof(body), lpd_system_send, NULL);
+                    if (lpd_send_client_response(sockfd, body, sizeof(body),
+                                                    &para_buf, &chPortOpened) < 0)
+                        return 0;;
 
                     break;
 
@@ -1004,11 +1046,15 @@ int processReq(int sockfd)
 
                 
                     //Send header
-                    lpd_send_all_with_retry(sockfd, (const char *)&pktRes, sizeof(pktRes), lpd_system_send, NULL);
+                    if (lpd_send_client_response(sockfd, (const char *)&pktRes, sizeof(pktRes),
+                                                    &para_buf, &chPortOpened) < 0)
+                        return 0;;
 
                     //Send body 
                     body[0] = ERR_SUCCESS;
-                    lpd_send_all_with_retry(sockfd, body, sizeof(body), lpd_system_send, NULL);
+                    if (lpd_send_client_response(sockfd, body, sizeof(body),
+                                                    &para_buf, &chPortOpened) < 0)
+                        return 0;;
 
                     closesocket(sockfd);
                     free(para_buf);
@@ -1105,12 +1151,18 @@ int processReq(int sockfd)
                     pktData.DataLength = len; //can not exceed 0xFFFF
 
                     /**********    Sending Header     **********/
-                    lpd_send_all_with_retry(sockfd, (const char *)&pktData, sizeof(pktData), lpd_system_send, NULL);
+                    if (lpd_send_client_response(sockfd, (const char *)&pktData, sizeof(pktData),
+                                                    &para_buf, &chPortOpened) < 0)
+                        return 0;;
                 
                     if( len > 0)
                     {
                         /**********    Sending Body       **********/
-                        lpd_send_all_with_retry(sockfd, (const char *)pReadbuf, len, lpd_system_send, NULL);
+                        if (lpd_send_client_response(sockfd, (const char *)pReadbuf, len,
+                                                    &para_buf, &chPortOpened) < 0) {
+                        free(pReadbuf);
+                        return 0;
+                    };
                     }
                     free(pReadbuf);                     
                     
@@ -1276,10 +1328,14 @@ int processReq(int sockfd)
             pktRes.ResLength = 2;
 
             //Send header
-            lpd_send_all_with_retry(sockfd, (const char *)&pktRes, sizeof(pktRes), lpd_system_send, NULL);
+            if (lpd_send_client_response(sockfd, (const char *)&pktRes, sizeof(pktRes),
+                                                    &para_buf, &chPortOpened) < 0)
+                        return 0;;
 
             //Send body 
-            lpd_send_all_with_retry(sockfd, body, sizeof(body), lpd_system_send, NULL);
+            if (lpd_send_client_response(sockfd, body, sizeof(body),
+                                                    &para_buf, &chPortOpened) < 0)
+                        return 0;;
  
             free(para_buf);
         }//if( pHdrData != NULL) 
