@@ -41,6 +41,7 @@
 #include "lpd_fork_failure_policy.h"
 #include "lpd_socket_send_policy.h"
 #include "lpd_printer_io_policy.h"
+#include "lpd_busy_request_policy.h"
 
 #include <bin_sem_asus.h>
 #include <nvram_linux.h>
@@ -113,7 +114,7 @@ extern int          errno;
 #define STATUS_FILE "/var/state/parport/svr_status"
 
 
-int processReq(int sockfd); //Process the request from the client side
+int processReq(int sockfd, int reject_busy); //Process the request from the client side
 int closesocket(int sockfd); 
 void sig_child(int sig);    //signal handler to the dead of child process
 void sig_cleanup(int sig); 
@@ -679,7 +680,7 @@ int main(int argc, char *argv[])
 	{
 		file_unlock(lock);
 		//syslog(LOG_NOTICE, "Printing others 1 %d %d\n", LPRflag, clisockfd);
-		if (LPRflag==0) processReq(clisockfd);
+		if (LPRflag==0) processReq(clisockfd, 1);
 		else if (LPRflag==1) processReq_LPR(clisockfd, 0);
 		//syslog(LOG_NOTICE, "Printing others %d %d\n", LPRflag, clisockfd);
 		close(clisockfd);
@@ -708,7 +709,7 @@ int main(int argc, char *argv[])
         {
 		//syslog(LOG_NOTICE, "Printing %d\n", LPRflag);
 
-		if(LPRflag==0) processReq(clisockfd); 
+		if(LPRflag==0) processReq(clisockfd, 0); 
 #ifdef LPR_with_ASUS//JY1114 
 		else if(LPRflag==1) processReq_LPR(clisockfd, 1);
 #endif
@@ -742,7 +743,7 @@ int main(int argc, char *argv[])
 }
 
 
-int processReq(int sockfd)
+int processReq(int sockfd, int reject_busy)
 {
     
     char                recv_buf[4]; //buffer to receive header
@@ -853,6 +854,20 @@ int processReq(int sockfd)
         
         }
 
+        /*
+         * The main accept loop deliberately routes a connection to this
+         * function when another printer owner is active, so it can receive
+         * ERR_SERVER_OCCUPIED. In that mode only OPEN is meaningful: never
+         * let DATA/READ/CLOSE packets reach printer I/O without ownership.
+         */
+        if (lpd_busy_reject_non_open_packet(
+                reject_busy, pHdrCmd != NULL,
+                pHdrCmd != NULL &&
+                    pHdrCmd->CommandID == NET_CMD_ID_OPEN)) {
+            free(para_buf);
+            return 0;
+        }
+
         if( pHdrCmd != NULL) 
         {
             //We receive command
@@ -915,7 +930,8 @@ int processReq(int sockfd)
                     pktRes.CommandID = NET_CMD_ID_OPEN;
                     pktRes.ResLength = 2;
 
-                    if(busy == FALSE)
+                    if (lpd_busy_printer_open_allowed(reject_busy,
+                                                       busy != FALSE))
                     {
                         int prnstatus=0;
 		        FILE *statusFp = NULL;

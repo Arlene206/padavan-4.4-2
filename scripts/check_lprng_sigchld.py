@@ -133,7 +133,7 @@ open_printer = source[open_start:copy_start]
 assert 'open("/dev/usb/lp0",O_RDWR)' in open_printer
 assert 'open("/dev/lp0",O_RDWR)' in open_printer
 assert 'open("dev/lp0",O_RDWR)' not in open_printer
-process_start = source.index("int processReq(int sockfd)")
+process_start = source.index("int processReq(int sockfd, int reject_busy)")
 open_start = source.index("case NET_CMD_ID_OPEN:", process_start)
 close_start = source.index("case NET_CMD_ID_CLOSE:", open_start)
 open_command = source[open_start:close_start]
@@ -347,3 +347,24 @@ for _required in (
     "assert(state.rollback_count == 1);",
 ):
     assert _required in _fork_test, _required
+
+
+# Busy accepts are deliberately processed on the main server process to send
+# ERR_SERVER_OCCUPIED. Pin the explicit dispatch mode, packet gate and OPEN
+# denial so a stale FALSE global cannot reopen a printer already in use.
+busy_policy = Path("trunk/user/LPRng/src/src/include/lpd_busy_request_policy.h").read_text()
+busy_test = Path("trunk/user/LPRng/src/src/tests/lpd_busy_request_policy.c").read_text()
+busy_main = handler_body("int main(int argc, char *argv[])")
+busy_process = handler_body("int processReq(int sockfd, int reject_busy)")
+assert '#include "lpd_busy_request_policy.h"' in source
+assert busy_main.count("processReq(clisockfd, 1)") == 1
+assert busy_main.count("processReq(clisockfd, 0)") == 1
+assert "lpd_busy_reject_non_open_packet(" in busy_process
+assert busy_process.index("lpd_busy_reject_non_open_packet(") < busy_process.index("if( pHdrCmd != NULL)")
+assert "free(para_buf);" in busy_process[busy_process.index("lpd_busy_reject_non_open_packet("):]
+assert "lpd_busy_printer_open_allowed(reject_busy," in busy_process
+assert busy_process.index("lpd_busy_printer_open_allowed(reject_busy,") < busy_process.index('open(" /dev/usb/lp0"') if 'open(" /dev/usb/lp0"' in busy_process else busy_process.index("fdPRN = open(")
+assert "lpd_busy_printer_open_allowed" in busy_policy
+assert "test_busy_session_accepts_only_open_for_occupied_reply" in busy_test
+assert "test_worker_open_requires_no_other_local_owner" in busy_test
+print("LPRng busy-session admission contract: PASS")

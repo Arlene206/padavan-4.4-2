@@ -1,3 +1,11 @@
+## 2026-11-29 — Reject LPT-emulator OPEN requests while another printer owner is active
+
+- The LPD accept loop intentionally routes a new LPT-emulator connection through `processReq()` when `MFP_busy` is already nonzero, so the protocol can return `ERR_SERVER_OCCUPIED`. That busy path called the same handler as a real worker, but `processReq()` checked only the process-local `busy` flag; main's intended `busy = TRUE` assignment is commented out. The flag therefore remained FALSE and a second connection could attempt to open/use the same printer while another worker or service owned it.
+- Added an explicit `reject_busy` dispatch mode: busy accepts may read only an OPEN command and answer occupied; DATA/READ/CLOSE and non-command packets are rejected before printer I/O. Actual forked workers pass the non-busy mode and retain the existing OPEN behavior. The OPEN authorization also checks the explicit mode rather than relying on the stale global alone.
+- Added GNU89/Werror ASan/UBSan policy cases for busy/non-busy dispatch and both command classes; wired the test and production source-order/call-site contract into the existing LPRng workflow. Exact-head LPRng and XY-C1 firmware Actions are pending; no printer hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Restore HTTPD executable as the package Makefile default goal
 
 - Parent main SHA: db1129911a6c1ba617c4d426bdfd429490634384; atomic HTTPD build-system correction.
