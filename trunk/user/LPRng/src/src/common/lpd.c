@@ -502,7 +502,17 @@ int main(int argc, char *argv[])
 
     	setsockopt(sockfd_ASUS, SOL_SOCKET, SO_RCVBUF, (char *)&windowsize, sizeof(windowsize));
 
-    	listen(sockfd_ASUS , 15);
+    	if (listen(sockfd_ASUS, 15) < 0) {
+
+    	    syslog(LOG_ERR, "can't listen on ASUS LPR port %d: %m",
+
+    	           PNT_SVR_PORT_ASUS);
+
+    	    (void)unlink("/var/run/lpdparent.pid");
+
+    	    exit(1);
+
+    	}
     
     	/*set the fds; FD_SET has no bounds check on common libc implementations. */
 	if (sockfd < 0 || sockfd >= FD_SETSIZE ||

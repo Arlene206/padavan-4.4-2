@@ -1,3 +1,11 @@
+## 2026-11-29 — Fail startup when the ASUS LPR listener cannot listen
+
+- The primary LPR listener checked `listen(sockfd, 15)`, but the secondary ASUS LPR listener on port 3838 ignored the `listen(sockfd_ASUS, 15)` result and continued into `select()`. A failed listen therefore left the daemon reporting startup success while that service port was unavailable.
+- Check the secondary listener result, log the port-specific error, remove the PID file published earlier in startup, and exit nonzero. The exact-source LPRng regression now requires the checked listen and PID-file cleanup.
+- Exact-head LPRng/AI and XY-C1 firmware validation are required; no live port 3838 or router-runtime claim is made.
+
+---
+
 ## 2026-11-29 — Match LPD cleanup checker to existing cancel syntax
 
 - Exact LPRng run `46239542084` on `790fd949dbbbe5064e993157f3dda2bdede7616a` passed all six GNU89 ASan/UBSan binaries and the 12-path reset/close assertions, then failed only because the checker expected `if (bCancel == TRUE)` while the legacy source spells it `if(bCancel == TRUE)`.

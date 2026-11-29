@@ -261,4 +261,9 @@ assert "(void)close(fdPRN);\n                    fdPRN = -1;" in process_request
 closesocket_body = handler_body("int closesocket(int sockfd)")
 assert "return close(sockfd);" in closesocket_body
 
+main_body = handler_body("int main(int argc, char *argv[])")
+assert "if (listen(sockfd_ASUS, 15) < 0)" in main_body
+assert "can't listen on ASUS LPR port" in main_body
+assert '(void)unlink("/var/run/lpdparent.pid");' in main_body
+
 print("LPRng signal-handler safety integration contract: PASS")
