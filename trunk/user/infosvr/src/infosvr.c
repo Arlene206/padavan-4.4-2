@@ -110,6 +110,7 @@ error:
 int read_packet(int fd, void *packet, int size)
 {
 	int res;
+	unsigned int interruptions = 0;
 
 	if (size <= 0) {
 		errno = EINVAL;
@@ -124,18 +125,23 @@ int read_packet(int fd, void *packet, int size)
 	if (infosvr_packet_buffer_prepare(packet, (size_t)size) < 0)
 		return -1;
 
-	do {
+	for (;;) {
 		res = recvfrom(fd, packet, (size_t)size, MSG_TRUNC, NULL, NULL);
-	} while (res < 0 && errno == EINTR &&
-		 !INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested));
-
-	return res;
+		if (res >= 0 || errno != EINTR ||
+		    INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested))
+			return res;
+		if (!infosvr_io_retry_interrupted(&interruptions)) {
+			errno = EIO;
+			return -1;
+		}
+	}
 }
 
 int send_packet(int fd, void *packet, int size)
 {
 	struct sockaddr_in addr;
-	int res = 0;
+	int res;
+	unsigned int interruptions = 0;
 
 	addr.sin_family = AF_INET;
 	addr.sin_addr.s_addr = htonl(CLN_ADDR);
@@ -146,11 +152,17 @@ int send_packet(int fd, void *packet, int size)
 		return -1;
 	}
 
-	while ((res = sendto(fd, packet, size, 0, (struct sockaddr *)&addr, sizeof(addr))) < 0 &&
-	       errno == EINTR && !INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested))
-		continue;
-
-	return res;
+	for (;;) {
+		res = sendto(fd, packet, (size_t)size, 0,
+			     (struct sockaddr *)&addr, sizeof(addr));
+		if (res >= 0 || errno != EINTR ||
+		    INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested))
+			return res;
+		if (!infosvr_io_retry_interrupted(&interruptions)) {
+			errno = EIO;
+			return -1;
+		}
+	}
 }
 
 void *process_packet(int fd, void *packet, int packet_len, char *ifname)
@@ -287,6 +299,7 @@ int main(int argc, char *argv[])
 	char packet[512], *reply, *ifname;
 	int max_fd, res;
 	int exit_status = 0, saved_errno = 0;
+	unsigned int select_interruptions = 0;
 	fd_set rfds, active_rfds;
 	struct timeval select_timeout;
 	struct sigaction sigterm_action;
@@ -358,8 +371,13 @@ int main(int argc, char *argv[])
 		res = select(max_fd + 1, &active_rfds, NULL, NULL, &select_timeout);
 		if (INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested))
 			break;
-		if (res < 0 && infosvr_io_error_retryable(errno))
-			continue;
+		if (res < 0 && infosvr_io_error_retryable(errno)) {
+			if (infosvr_io_retry_interrupted(&select_interruptions))
+				continue;
+			errno = EIO;
+		} else {
+			select_interruptions = 0;
+		}
 		if (res < 0) {
 			saved_errno = errno ? errno : EIO;
 			errno = saved_errno;
@@ -391,8 +409,22 @@ int main(int argc, char *argv[])
 		reply = process_packet(g_fd4, packet, res, ifname);
 		if (INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested))
 			break;
-		if (reply)
-			send_packet(g_fd4, reply, sizeof(packet));
+		if (reply) {
+			res = send_packet(g_fd4, reply, sizeof(packet));
+			if (res != (int)sizeof(packet)) {
+				if (res >= 0)
+					errno = EIO;
+				if (INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested))
+					break;
+				if (infosvr_io_error_retryable(errno))
+					continue;
+				saved_errno = errno ? errno : EIO;
+				errno = saved_errno;
+				perror("sendto");
+				exit_status = 1;
+				break;
+			}
+		}
 	}
 
 	res_cleanup();

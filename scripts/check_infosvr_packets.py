@@ -181,11 +181,13 @@ assert "receive_timeout.tv_usec = 0" in socket_open
 reader = function_body(source, "read_packet(int fd, void *packet, int size)")
 assert "INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested)" in reader
 assert "errno = EINTR" in reader
-assert "errno == EINTR &&" in reader
+assert "infosvr_io_retry_interrupted(&interruptions)" in reader
+assert "errno = EIO;" in reader
 assert "!INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested)" in reader
 
 sender = function_body(source, "send_packet(int fd, void *packet, int size)")
-assert "errno == EINTR &&" in sender
+assert "infosvr_io_retry_interrupted(&interruptions)" in sender
+assert "errno = EIO;" in sender
 assert "!INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested)" in sender
 assert "if (INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested))" in sender
 
@@ -240,7 +242,10 @@ assert stop_after_select < read_call < stop_after_read < process_call
 assert process_call < stop_after_process < cleanup_call
 
 select_error = main.index("if (res < 0 && infosvr_io_error_retryable(errno))")
+select_retry = main.index("infosvr_io_retry_interrupted(&select_interruptions)", select_error)
 select_fatal = main.index('perror("select")', select_error)
+assert select_error < select_retry < select_fatal
+assert "select_interruptions = 0;" in main[select_error:select_fatal]
 read_call = main.index("res = read_packet(g_fd4, packet, sizeof(packet))")
 oversize_gate = main.index("infosvr_packet_length_fits((size_t)res, sizeof(packet))", read_call)
 min_header_gate = main.index("if (res < (int)sizeof(IBOX_COMM_PKT_HDR))", oversize_gate)
@@ -259,6 +264,8 @@ assert "return 0;" not in main[exit_cleanup:]
 for token in ("EINTR", "EAGAIN", "EWOULDBLOCK"):
     assert token in io_policy
 for token in (
+    "infosvr_io_retry_interrupted(NULL)",
+    "INFOSVR_IO_MAX_INTERRUPTS",
     "infosvr_io_error_retryable(EINTR)",
     "infosvr_io_error_retryable(EAGAIN)",
     "infosvr_io_error_retryable(EWOULDBLOCK)",
@@ -269,6 +276,10 @@ for token in (
 ):
     assert token in io_test
 assert "infosvr_io_error_retryable(errno)" in main
+send_failure = main.index("if (res != (int)sizeof(packet))")
+send_error = main.index('perror("sendto")', send_failure)
+send_break = main.index("break;", send_error)
+assert send_failure < send_error < send_break
 assert "infosvr_io_error_retryable(0)" in io_policy_test_body
 
 for token in (
