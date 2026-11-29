@@ -1,3 +1,12 @@
+## 2026-11-29 — Make DHCP lease deadline creation and persistence fail closed
+
+- `add_lease()` previously cleared a client's existing table entry before checking the wall clock, then stored `time(NULL) + leasetime` without validating the 32-bit absolute deadline. A failed clock read or epoch overflow could erase a valid renewal or wrap a new deadline into the past. DHCPDECLINE used the same unchecked addition; DHCPRELEASE used a raw timestamp.
+- A checked deadline constructor now validates one captured clock snapshot before lease-table mutation and slot selection. Dynamic DHCPACK renewals are sent only after their record is stored; static mappings remain authoritative if optional tracking fails. DECLINE uses the maximum representable deadline when its clock is invalid, and RELEASE marks the lease expired with zero.
+- `write_leases()` now refuses to overwrite the durable lease file when the clock cannot be represented, and serializes future deadlines as bounded signed relative durations rather than treating long positive durations as expired. This preserves the last valid file during clock failure and avoids silently dropping long-lived decline reservations.
+- Added GNU89/Werror ASan/UBSan boundary tests and source-contract checks for deadline overflow, invalid clock handling, lease mutation order, ACK publication, durable file preservation and workflow triggers. Exact-head CI pending; no target-runtime or hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Deliver the LPR printer-status response completely
 
 - The repaired `Job_status()` path still wrote its formatted TCP status response with one raw `write()` and treated any nonnegative result as success. A short stream write could therefore send only a prefix and silently truncate the status response.

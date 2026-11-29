@@ -9,7 +9,17 @@ test = (BASE / "tests/udhcp_lease_file_time_policy.c").read_text()
 workflow = (ROOT / ".github/workflows/udhcp-lease-file-clock-policy.yml").read_text()
 xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
 
+write_start = files_c.index("void FAST_FUNC write_leases(void)")
 read_start = files_c.index("void FAST_FUNC read_leases(")
+write_body = files_c[write_start:read_start]
+clock_sample = write_body.index("written_at = (int64_t)time(NULL);")
+clock_validation = write_body.index("udhcp_lease_file_clock_is_representable(written_at)")
+buffer_alloc = write_body.index("buffer = malloc(total_size)")
+assert clock_sample < clock_validation < buffer_alloc
+assert "lease.expires = udhcp_lease_file_remaining_duration(lease.expires, curr);" in write_body
+assert "lease.expires -= curr;" not in write_body
+assert "(signed_leasetime_t)lease.expires < 0" not in write_body
+
 read_body = files_c[read_start:]
 time_gate = read_body.index(
     "udhcp_lease_file_time_delta_valid(time(NULL), written_at, &time_passed)"
@@ -31,11 +41,17 @@ assert "if (now < 0 || written_at < 0)" in policy
 assert "if (written_at - now > UDHCP_LEASE_FILE_MAX_CLOCK_SKEW)" in policy
 assert "*time_passed = 0;" in policy
 assert "return *time_passed <= UDHCP_LEASE_FILE_MAX_CLOCK_SKEW;" in policy
+assert "return now >= 0 && (uint64_t)now <= UINT32_MAX;" in policy
+assert "if (expires <= now)" in policy
+assert "if (remaining > INT32_MAX)" in policy
 
 for token in (
     "test_elapsed_time_within_existing_age_limit",
     "test_bounded_backward_clock_correction",
     "test_invalid_timestamps_are_rejected",
+    "test_writer_rejects_unrepresentable_clock",
+    "test_writer_preserves_future_deadline_duration",
+    "udhcp_lease_file_remaining_duration(UINT32_MAX, 1000U) == INT32_MAX",
     "assert(elapsed == 0);",
     "UDHCP_LEASE_FILE_MAX_CLOCK_SKEW",
 ):

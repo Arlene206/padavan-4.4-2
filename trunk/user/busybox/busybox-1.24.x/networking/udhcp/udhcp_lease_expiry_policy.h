@@ -17,4 +17,24 @@ udhcp_lease_expiry_reached(uint32_t expires, int64_t now)
     return expires <= (uint32_t)now;
 }
 
+/*
+ * Build an absolute lease deadline without wrapping the 32-bit on-disk/in-memory
+ * epoch representation. On failure, leave the caller's output untouched.
+ */
+static inline int
+udhcp_lease_deadline_from_now(uint32_t duration, int64_t now, uint32_t *deadline)
+{
+    uint32_t base;
+
+    if (!deadline || now < 0 || (uint64_t)now > UINT32_MAX)
+        return 0;
+
+    base = (uint32_t)now;
+    if (duration > UINT32_MAX - base)
+        return 0;
+
+    *deadline = base + duration;
+    return 1;
+}
+
 #endif /* UDHCP_LEASE_EXPIRY_POLICY_H */

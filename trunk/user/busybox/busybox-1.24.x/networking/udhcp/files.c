@@ -151,15 +151,22 @@ void FAST_FUNC write_leases(void)
 		return;
 	}
 	total_size = sizeof(written_at) + lease_count * sizeof(lease);
+
+	written_at = (int64_t)time(NULL);
+	if (!udhcp_lease_file_clock_is_representable(written_at)) {
+		errno = ERANGE;
+		bb_error_msg("cannot write lease file with invalid wall clock");
+		return;
+	}
+	curr = (leasetime_t)written_at;
+	written_at = SWAP_BE64(written_at);
+
 	buffer = malloc(total_size);
 	if (!buffer) {
 		bb_error_msg("cannot allocate lease-file buffer");
 		return;
 	}
 
-	written_at = time(NULL);
-	curr = written_at;
-	written_at = SWAP_BE64(written_at);
 	memcpy(buffer, &written_at, sizeof(written_at));
 	cursor = buffer + sizeof(written_at);
 
@@ -168,9 +175,7 @@ void FAST_FUNC write_leases(void)
 			continue;
 
 		memcpy(&lease, &g_leases[i], sizeof(lease));
-		lease.expires -= curr;
-		if ((signed_leasetime_t)lease.expires < 0)
-			lease.expires = 0;
+		lease.expires = udhcp_lease_file_remaining_duration(lease.expires, curr);
 		lease.expires = htonl(lease.expires);
 		memcpy(cursor, &lease, sizeof(lease));
 		cursor += sizeof(lease);

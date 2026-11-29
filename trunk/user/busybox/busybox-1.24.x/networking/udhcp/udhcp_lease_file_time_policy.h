@@ -29,4 +29,28 @@ udhcp_lease_file_time_delta_valid(int64_t now, int64_t written_at,
     return *time_passed <= UDHCP_LEASE_FILE_MAX_CLOCK_SKEW;
 }
 
+/*
+ * Lease records store absolute uint32 deadlines; persisted remaining durations
+ * are signed_leasetime_t values when read back.
+ */
+static inline int
+udhcp_lease_file_clock_is_representable(int64_t now)
+{
+    return now >= 0 && (uint64_t)now <= UINT32_MAX;
+}
+
+static inline uint32_t
+udhcp_lease_file_remaining_duration(uint32_t expires, uint32_t now)
+{
+    uint32_t remaining;
+
+    if (expires <= now)
+        return 0;
+
+    remaining = expires - now;
+    if (remaining > INT32_MAX)
+        remaining = INT32_MAX;
+    return remaining;
+}
+
 #endif /* UDHCP_LEASE_FILE_TIME_POLICY_H */

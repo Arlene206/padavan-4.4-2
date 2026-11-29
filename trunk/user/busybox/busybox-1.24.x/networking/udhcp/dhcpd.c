@@ -38,6 +38,7 @@
 #include "dhcpc.h"
 #include "dhcpd.h"
 #include "udhcp_server_message_policy.h"
+#include "udhcp_lease_expiry_policy.h"
 
 
 /* Send a packet to a specific mac address and ip address by creating our own ip packet */
@@ -232,9 +233,11 @@ static NOINLINE void send_NAK(struct dhcp_packet *oldpacket)
 }
 
 /* NOINLINE: limit stack usage in caller */
-static NOINLINE void send_ACK(struct dhcp_packet *oldpacket, uint32_t yiaddr)
+static NOINLINE void send_ACK(struct dhcp_packet *oldpacket, uint32_t yiaddr,
+		int is_static_lease)
 {
 	struct dhcp_packet packet;
+	struct dyn_lease *recorded_lease;
 	uint32_t lease_time_sec;
 	struct in_addr addr;
 	const char *p_host_name;
@@ -247,16 +250,23 @@ static NOINLINE void send_ACK(struct dhcp_packet *oldpacket, uint32_t yiaddr)
 
 	add_server_options(&packet);
 
-	addr.s_addr = yiaddr;
-	bb_info_msg("Sending ACK to %s", inet_ntoa(addr));
-	send_packet(&packet, /*force_bcast:*/ 0);
-
 	p_host_name = (const char*) udhcp_get_option(oldpacket, DHCP_HOST_NAME);
-	add_lease(packet.chaddr, packet.yiaddr,
+	recorded_lease = add_lease(packet.chaddr, packet.yiaddr,
 		lease_time_sec,
 		p_host_name,
 		p_host_name ? (unsigned char)p_host_name[OPT_LEN - OPT_DATA] : 0
 	);
+	/* A static mapping remains authoritative even when optional lease tracking
+	 * cannot be updated. A dynamic renewal must not be ACKed without a record.
+	 */
+	if (!recorded_lease && !is_static_lease) {
+		bb_error_msg("cannot record DHCP lease; ACK not sent");
+		return;
+	}
+
+	addr.s_addr = yiaddr;
+	bb_info_msg("Sending ACK to %s", inet_ntoa(addr));
+	send_packet(&packet, /*force_bcast:*/ 0);
 	if (ENABLE_FEATURE_UDHCPD_WRITE_LEASES_EARLY) {
 		/* rewrite the file with leases at every new acceptance */
 		write_leases();
@@ -643,7 +653,7 @@ o DHCPREQUEST generated during REBINDING state:
 			if (lease && requested_nip == lease->lease_nip) {
 				/* client requested or configured IP matches the lease.
 				 * ACK it, and bump lease expiration time. */
-				send_ACK(&packet, lease->lease_nip);
+				send_ACK(&packet, lease->lease_nip, static_lease_nip != 0);
 				break;
 			}
 			/* No lease for this MAC, or lease IP != requested IP */
@@ -677,8 +687,17 @@ o DHCPREQUEST generated during REBINDING state:
 			 && lease  /* chaddr matches this lease */
 			 && requested_nip == lease->lease_nip
 			) {
+				leasetime_t decline_deadline;
+
+				if (udhcp_lease_deadline_from_now(server_config.decline_time,
+						(int64_t)time(NULL), &decline_deadline)) {
+					lease->expires = decline_deadline;
+				} else {
+					/* An invalid clock must not make a declined address reusable. */
+					lease->expires = UINT32_MAX;
+					bb_error_msg("invalid clock; keeping declined DHCP address reserved");
+				}
 				memset(lease->lease_mac, 0, sizeof(lease->lease_mac));
-				lease->expires = time(NULL) + server_config.decline_time;
 			}
 			break;
 
@@ -697,7 +716,7 @@ o DHCPREQUEST generated during REBINDING state:
 			 && lease  /* chaddr matches this lease */
 			 && packet.ciaddr == lease->lease_nip
 			) {
-				lease->expires = time(NULL);
+				lease->expires = 0;
 			}
 			break;
 

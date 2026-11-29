@@ -1,60 +1,44 @@
-## 2026-11-29 exact-head LPRng checkpoint (0679c71ed31f0e4216f95361872ef66b56b46d01)
+## 2026-11-29 — DHCP lease deadline and persistence checkpoint
 
-- LPD busy-session compile/run step is now in the job's steps after checkout; the source checker was updated to the explicit processReq(int sockfd, int reject_busy) signature.
-- Exact-head LPRng Actions: 46251413956 LPRng SIGCHLD reaper regression: in_progress/pending.
-- HTTPD default-goal XY-C1 run #46250655318 on cd4584c62d6feabaeaf282293b4b9b339166d5e2: in_progress/pending; no result from this older SHA is transferable to newer source heads.
-- The next action is to inspect any exact-head LPRng failure first, then check a fresh XY-C1 run on a source-triggering SHA for Build, TRX and artifact upload separately.
-
-## Current continuation checkpoint
-
-- Current main parent for the HTTPD default-goal build fix: db1129911a6c1ba617c4d426bdfd429490634384.
-- Root cause confirmed in XY-C1 build logs: the HTTPD source Makefile declared "httpd.o: httpd_select_fd_policy.h" before "all". GNU make therefore selected the dependency-only object target as its default goal, compiled only httpd.o, and skipped the linker recipe. ROMFS later failed because trunk/build/httpd/httpd was absent.
-- This change sets ".DEFAULT_GOAL := all" at the top of trunk/user/httpd/src/Makefile and extends scripts/check_httpd_select_fd.py to lock down the intended link goal and link command. The focused HTTPD workflow watches both files; XY-C1 watches the full HTTPD source directory.
-- Exact-head validation pending: HTTPD source-contract Action and XY-C1 production-input detection, Build XY-C1, TRX verification and artifact upload. Do not claim L3 until all build stages pass.
+- The active source slice is based on main parent `19af02d19dc5df08704ad486047ff18f5e36811f`. Resolve the live main SHA before inspecting Actions; results from the parent do not validate the new source.
+- Fixed unchecked 32-bit deadline creation in `add_lease()`, DHCPDECLINE and DHCPRELEASE. One validated wall-clock snapshot precedes table mutation; an invalid clock or overflow no longer erases an existing lease. Dynamic DHCPACK renewals are published only after their record is stored; static mappings remain authoritative if optional tracking cannot be written.
+- Fixed lease-file serialization to preserve the previous durable file when the clock is invalid and to retain long positive remaining durations within the signed on-disk format.
+- GNU89/Werror/ASan/UBSan tests cover normal/zero/max deadlines, overflow, invalid timestamps, file clock representability, remaining-duration boundaries and untouched outputs. Source contracts cover lease allocation, DECLINE/RELEASE, ACK ordering, writer behavior and XY-C1 filters. Standalone policy snippets were compiled and passed locally; exact repository integration is gated by Actions.
+- On parent SHA `19af02d19dc5df08704ad486047ff18f5e36811f`, LPRng #46252683972, Process inventory #46252683967, MiniUPnP #46252683968, NVRAM #46252683947 and AI docs #46252683957 passed; parent XY-C1 #46252684014 was still building and is not transferable.
+- No MIPS runtime or physical-router L4 result is claimed.
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; development commits only on main.
-- Parent main SHA: db1129911a6c1ba617c4d426bdfd429490634384. It contains the six-backend RAETH optional-GE2 fail-closed receive guard and DMA-mapped RX length validation, plus infosvr and HTTPD select-descriptor bounds fixes.
-- Frozen backup: backup/pre-plugin-overhaul-2026-11-14, last confirmed 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable. Prior compare was diverged (main 5,829 ahead, backup 1 ahead; merge base f6239a74b3feb03a056f937630e3f020e0445ec6). Never update/delete it.
-- Legacy PR #1 remains closed/unmerged; CA trust-store and AliDDNS HMAC work was already ported and verified. Do not repeat that audit.
-- Startup and branch recovery completed once; do not repeat bootstrap.
-
-## Exact-head CI evidence before this fix
-
-For parent SHA db1129911a6c1ba617c4d426bdfd429490634384:
-- RAETH mapped-length/GE2 target regression #46250071539: SUCCESS (both GNU89 ASan/UBSan policy tests and six-backend source contract).
-- Process inventory/lifecycle #46250071574: SUCCESS.
-- MiniUPnP descriptor #46250071570: SUCCESS.
-- Switch CLI ioctl status #46250071548: SUCCESS.
-- NVRAM transaction boundary #46250071525: SUCCESS.
-- AI handoff contract #46250071589: FAILED because the handoff missed the required "Before context exhaustion" instruction; the parent now includes the correction, and its exact-head AI handoff run #46250247390: SUCCESS.
-- XY-C1 Firmware Validation #46250071549 was still in progress at last poll. Earlier XY-C1 run #46249385434 on an older source head failed at HTTPD ROMFS: only httpd.o had been compiled, so the executable was missing.
+- Repository: `Arlene206/padavan-4.4-2`; development commits only on `main`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` is immutable (last confirmed SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`). Never update or delete it.
+- Legacy PR #1 is closed/unmerged; CA trust-store/AliDDNS HMAC work has already been ported. Do not resume the branch or repeat that audit.
+- Bootstrap recovery and handoff reads were completed once in this conversation. Do not repeat them unless a concrete state discrepancy requires it.
 
 ## Active task
 
-### HTTPD package default build goal
-- An explicit dependency-only httpd.o rule preceded all in the source Makefile and silently made httpd.o the default goal.
-- The package build invoked make without an explicit target; it compiled only httpd.o, skipped the all target's executable linker command, then failed during ROMFS installation.
-- Set .DEFAULT_GOAL := all so package builds execute the full object + link + strip target.
-- The HTTPD source checker now asserts the default goal and link recipe; exact-head host and firmware checks pending.
+### DHCP server deadline and lease-file clock integrity
+
+- The current bounded source slice updates IPv4 DHCP lease creation, ACK publication, DECLINE/RELEASE transitions and the on-disk lease writer. The exact-head gates are DHCP lease deadline, DHCP server message field, DHCP lease-file clock and AI handoff documentation.
+- Exact-head XY-C1 validation requires production-input detection, Build XY-C1, TRX verification and artifact upload on the same SHA.
+- Remaining LAN DHCP leasefail/live transition behavior is still open; the current deadline/persistence slice does not claim it complete.
 
 ## Verification boundary
-- L1: exact cross-build log identifies why the HTTPD binary was absent from ROMFS.
-- L2: Makefile/source-contract correction committed; exact-head HTTPD Action pending.
-- L3: exact-head XY-C1 production-input detection, Build, TRX and artifact upload pending.
-- L4: NOT VERIFIED; no physical router or live HTTP service result claimed.
 
-## Mandatory handoff checkpoint
-
-Every session MUST inspect live main and compare it with this checkpoint before ending or handing off. Verify product-source baseline, active task, exact-head Actions, validation boundary, blockers and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information and must be reflected when it changes the active gate or next action. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action are already accurate, conclude with no file change or no-op commit.
-
-# Cross-session execution mandate
-
-Continue the same authorized task across GPT conversations without asking the user what to do next. Before context exhaustion, finish a safe implementation slice, commit it atomically, verify the exact SHA, and leave the first next action clear. For each logical source fix, inspect callers/error paths, add regression coverage, run tests, then publish one atomic main commit. Create the complete Git tree and one commit before updating main with non-forced compare-and-swap against the exact fetched parent SHA. Never force-push, create a development branch or alter the frozen backup. Match Actions to exact head_sha; pending jobs do not block independent work. Never claim unrun tests, firmware artifacts or hardware checks.
+- L1: source-demonstrated invalid-clock/overflow deadline mutation and lease-file serialization hazards identified.
+- L2: GNU89/Werror/ASan/UBSan boundary cases and source-contract integration are included; exact-head Actions determine PASS.
+- L3: NOT VERIFIED until same-SHA XY-C1 Build, TRX and artifact upload all pass.
+- L4: NOT VERIFIED; no physical router, live DHCP-client interoperability or lease-failover test is claimed.
 
 ## Exact first action for the next GPT
 
-1. Inspect this commit's exact-head HTTPD select-FD/build-default contract and focused Action; fix only first-causal failures.
-2. Inspect its XY-C1 run for production-input detection, Build XY-C1, TRX output and artifact upload separately. If any stage fails, diagnose the first causal failure rather than the final ROMFS symptom.
-3. Continue broader reliability/security work in independent userland/kernel subsystems; do not repeat the completed GE2, RX-length, infosvr, or HTTPD FD-boundary audits absent new failing evidence.
+1. Resolve live `main` and its exact commit SHA. Inspect the DHCP lease deadline, DHCP server message, lease-file clock, AI docs and XY-C1 Build/TRX/artifact runs for that exact `head_sha`.
+2. Fix the first causal failing assertion/source path only; do not transfer results from a different SHA.
+3. Continue the remaining LAN DHCP leasefail/live transition review or a distinct P1 cross-userland reliability/security defect. Do not repeat bootstrap or completed audits.
+
+## Mandatory handoff checkpoint
+
+Every session MUST inspect live main and update this checkpoint when the active task, exact SHA, validation state or first next action materially changes. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action remain accurate, explicitly conclude with no file change and no commit; do not create a no-op commit.
+
+# Cross-session execution mandate
+
+Continue the same authorized development work without asking the user what to do next or requesting repeated authorization. For each logical fix, inspect relevant callers and error paths, add regression tests, run tests and publish one atomic main commit. Before context exhaustion, finish a safe slice, create one atomic main commit, verify its exact-SHA Actions and leave the first next action. For multi-file changes, create all blobs and one complete tree before creating the commit, then update main via non-forced compare-and-swap against the exact fetched parent. Never force-push, create a development branch/PR or modify the frozen backup. Pending Actions do not block independent tasks; never claim unrun tests, builds, firmware artifacts or hardware validation.

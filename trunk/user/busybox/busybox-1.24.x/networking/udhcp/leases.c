@@ -9,19 +9,11 @@
 #include "udhcp_lease_expiry_policy.h"
 
 /* Find the oldest expired lease, NULL if there are no expired leases */
-static struct dyn_lease *oldest_expired_lease(void)
+static struct dyn_lease *oldest_expired_lease(leasetime_t now)
 {
 	struct dyn_lease *oldest_lease = NULL;
-	int64_t now = (int64_t)time(NULL);
-	leasetime_t oldest_time;
+	leasetime_t oldest_time = now;
 	unsigned i;
-
-	/* The lease table stores 32-bit absolute deadlines. Do not turn a
-	 * failed or unrepresentable wall-clock read into an all-expired table.
-	 */
-	if (now < 0 || (uint64_t)now > UINT32_MAX)
-		return NULL;
-	oldest_time = (leasetime_t)now;
 
 	/* A deadline is reclaimable at the exact second it is reached. */
 	for (i = 0; i < server_config.max_leases; i++) {
@@ -58,11 +50,20 @@ struct dyn_lease* FAST_FUNC add_lease(
 		const char *hostname, int hostname_len)
 {
 	struct dyn_lease *oldest;
+	leasetime_t expires;
+	int64_t now = (int64_t)time(NULL);
+
+	/* Validate the absolute deadline before clearing or replacing any lease. */
+	if (!udhcp_lease_deadline_from_now(leasetime, now, &expires)) {
+		errno = ERANGE;
+		return NULL;
+	}
 
 	/* clean out any old ones */
 	clear_leases(chaddr, yiaddr);
 
-	oldest = oldest_expired_lease();
+	/* Use the same clock snapshot for deadline creation and slot selection. */
+	oldest = oldest_expired_lease((leasetime_t)now);
 
 	if (oldest) {
 		memset(oldest, 0, sizeof(*oldest));
@@ -83,7 +84,7 @@ struct dyn_lease* FAST_FUNC add_lease(
 		if (chaddr)
 			memcpy(oldest->lease_mac, chaddr, 6);
 		oldest->lease_nip = yiaddr;
-		oldest->expires = time(NULL) + leasetime;
+		oldest->expires = expires;
 	}
 
 	return oldest;

@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/udhcp-lease-expiry-policy.yml"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/leases.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpd.c"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/udhcp_lease_expiry_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/tests/udhcp_lease_expiry_policy.c"
       - "scripts/check_udhcp_lease_expiry_policy.py"
@@ -13,6 +14,7 @@ on:
     paths:
       - ".github/workflows/udhcp-lease-expiry-policy.yml"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/leases.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpd.c"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/udhcp_lease_expiry_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/tests/udhcp_lease_expiry_policy.c"
       - "scripts/check_udhcp_lease_expiry_policy.py"

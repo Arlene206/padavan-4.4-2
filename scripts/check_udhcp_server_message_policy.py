@@ -16,14 +16,16 @@ decline = dhcpd[decline_start:release_start]
 release = dhcpd[release_start:inform_start]
 
 decline_guard = decline.index("udhcp_server_decline_ciaddr_valid(packet.ciaddr)")
+decline_deadline = decline.index("udhcp_lease_deadline_from_now(server_config.decline_time")
 decline_mutation = decline.index("memset(lease->lease_mac")
-assert decline_guard < decline_mutation
+assert decline_guard < decline_deadline < decline_mutation
+assert "lease->expires = UINT32_MAX;" in decline
 assert "server_id_opt" in decline and "requested_ip_opt" in decline
 
 release_guard = release.index(
     "udhcp_server_release_has_no_requested_ip(requested_ip_opt != NULL)"
 )
-release_mutation = release.index("lease->expires = time(NULL)")
+release_mutation = release.index("lease->expires = 0;")
 assert release_guard < release_mutation
 assert "packet.ciaddr == lease->lease_nip" in release
 assert "server_id_opt" in release
@@ -46,7 +48,7 @@ for option_name, status_name, length_name in (
 release_status_gate = dhcpd_compact.index(
     "udhcp_server_ipv4_option_length_valid(requested_ip_status,requested_ip_length)"
 )
-release_mutation = dhcpd_compact.index("lease->expires=time(NULL)")
+release_mutation = dhcpd_compact.index("lease->expires=0;")
 assert release_status_gate < release_mutation
 
 # The required DHCP message-type option must be exactly one byte before use.
@@ -86,7 +88,7 @@ decline_start = dhcpd.index("case DHCPDECLINE:", request_start)
 request_case = dhcpd[request_start:decline_start]
 request_guard = request_case.index("udhcp_server_request_fields_valid(")
 request_lease_selection = request_case.index("if (!requested_ip_opt)")
-request_ack = request_case.index("send_ACK(&packet, lease->lease_nip)")
+request_ack = request_case.index("send_ACK(&packet, lease->lease_nip, static_lease_nip != 0)")
 assert request_guard < request_lease_selection < request_ack
 request_nak_guard = request_case.index("udhcp_server_request_should_nak(")
 request_nak_send = request_case.index("send_NAK(&packet)")

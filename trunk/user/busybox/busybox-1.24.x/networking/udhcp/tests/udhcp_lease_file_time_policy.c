@@ -43,12 +43,34 @@ test_invalid_timestamps_are_rejected(void)
     assert(!udhcp_lease_file_time_delta_valid(1000, -1, &elapsed));
 }
 
+static void
+test_writer_rejects_unrepresentable_clock(void)
+{
+    assert(udhcp_lease_file_clock_is_representable(0));
+    assert(udhcp_lease_file_clock_is_representable((int64_t)UINT32_MAX));
+    assert(!udhcp_lease_file_clock_is_representable(-1));
+    assert(!udhcp_lease_file_clock_is_representable((int64_t)UINT32_MAX + 1));
+}
+
+static void
+test_writer_preserves_future_deadline_duration(void)
+{
+    assert(udhcp_lease_file_remaining_duration(999U, 1000U) == 0U);
+    assert(udhcp_lease_file_remaining_duration(1000U, 1000U) == 0U);
+    assert(udhcp_lease_file_remaining_duration(4600U, 1000U) == 3600U);
+    assert(udhcp_lease_file_remaining_duration(UINT32_MAX, 1000U) == INT32_MAX);
+    assert(udhcp_lease_file_remaining_duration(UINT32_MAX,
+            UINT32_MAX - 100U) == 100U);
+}
+
 int
 main(void)
 {
     test_elapsed_time_within_existing_age_limit();
     test_bounded_backward_clock_correction();
     test_invalid_timestamps_are_rejected();
+    test_writer_rejects_unrepresentable_clock();
+    test_writer_preserves_future_deadline_duration();
     puts("DHCP lease file clock policy regression: PASS");
     return 0;
 }
