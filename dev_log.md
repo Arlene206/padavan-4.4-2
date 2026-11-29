@@ -6,6 +6,8 @@
 
 - Build integration follow-up: added `p910nd_pidfile_policy.h` to the daemon target's Makefile prerequisites and pinned that dependency in the source checker, so incremental builds cannot leave the production object stale after policy changes.
 
+- Exact p910nd run `#46241445971` passed the new sanitizer-backed PID-file fault-injection cases, then the source checker failed because its whitespace normalizer left single spaces while assertions expected compacted tokens. The checker now uses its existing comment/whitespace-stripping C normalizer for the policy header; no production behavior changed in this correction.
+
 ---
 
 ## 2026-11-29 — Remove p910nd PID markers on listener startup failure

@@ -63,7 +63,7 @@ assert "p910nd_timespec_deadline_reached" in io_policy
 assert "p910nd_timespec_elapsed" in io_policy
 assert "p910nd_timespec_add_milliseconds" in io_policy
 
-pid_policy = compact(PID_POLICY)
+pid_policy = compact_c(PID_POLICY)
 assert "write_result=write_fn(stream,pid,context);" in pid_policy
 assert "close_result=close_fn(stream,context);" in pid_policy
 assert "if(write_result<0)" in pid_policy
