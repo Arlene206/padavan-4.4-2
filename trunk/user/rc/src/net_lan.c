@@ -39,6 +39,7 @@
 #include "lan_dhcp_callback_policy.h"
 #include "wan_nvram_status_policy.h"
 #include "route_status_policy.h"
+#include "manual_lan_resolver_policy.h"
 #include "service_wait_policy.h"
 #include <process_pidfile.h>
 #include <rc_notify_queue.h>
@@ -2355,9 +2356,16 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 		/* A prior attempt may have installed the route before resolver
 		 * publication failed. Treat an identical existing route as ready. */
 		route_status = route_status_idempotent_add(route_status);
-		if (route_status != 0)
-			logmessage(LOGNAME, "manual LAN gateway route setup failed (status=%d)",
-				   route_status);
+		if (route_status != 0) {
+			saved_errno = manual_lan_resolver_route_failure_errno(
+				route_status, errno);
+			file_unlock(lock);
+			logmessage(LOGNAME,
+				   "manual LAN gateway route setup failed; preserving previous resolver (status=%d, errno=%d)",
+				   route_status, saved_errno);
+			errno = saved_errno;
+			return rc_first_service_start_status(status, route_status);
+		}
 		status = rc_first_service_start_status(status, route_status);
 	}
 
