@@ -1,3 +1,11 @@
+## 2026-11-29 — Reject unauthenticated LPR cancellation from the busy parent path
+
+- The LPR listener binds TCP port 515 on INADDR_ANY. While MFP_busy is set, main calls `processReq_LPR(clisockfd, 0)` in the parent process, where `lptstatus.pid` identifies the active print worker. `Dispatch_input()` previously routed `REQ_REMOVE` to the ASUS `Job_remove()` handler, which unconditionally sent SIGKILL to that PID; the standard LPR connect/control permission blocks are compiled out in this build. A remote LPR client could therefore cancel another client's active job.
+- Added an explicit busy-parent remove gate: the busy parent now returns ACK_FAIL for REQ_REMOVE and does not call the legacy kill handler. The non-busy worker dispatch remains unchanged. This intentionally fails closed because the active ASUS path has no effective per-request management ACL.
+- Extended the GNU89 ASan/UBSan policy test and source-contract checker to prove the busy-parent path is denied before Job_remove(). The exact-head LPRng and XY-C1 Actions will determine the integration result; no hardware result is claimed.
+
+---
+
 ## 2026-11-29 — LPRng checker signature correction exact-head checkpoint (0679c71ed31f0e4216f95361872ef66b56b46d01)
 
 ## 2026-11-29 exact-head LPRng checkpoint (0679c71ed31f0e4216f95361872ef66b56b46d01)

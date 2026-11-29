@@ -44,6 +44,7 @@
 #include "lpd_secure.h"
 #include "krb5_auth.h"
 #include "lpd_dispatch.h"
+#include "lpd_busy_request_policy.h"
 
 #include <bin_sem_asus.h>
 #include <nvram_linux.h>
@@ -100,6 +101,17 @@ void Dispatch_input(int *talk, char *input , int ignore_busy)	// by Jiahao for U
 			Job_status( talk, input );
 			break;
 		case REQ_REMOVE:
+			/*
+			 * When MFP_busy is set, the accept loop dispatches this request
+			 * in the parent process with ignore_busy == 0. In that context
+			 * lptstatus.pid names the active print worker, and the legacy
+			 * ASUS Job_remove path sends SIGKILL without management ACLs.
+			 * Never let an unprivileged busy-session request cancel that job.
+			 */
+			if (!lpd_remove_request_allowed(ignore_busy == 0)) {
+				send_ack_packet(talk, ACK_FAIL);
+				break;
+			}
 			Job_remove( talk, input );
 			break;
 		case REQ_CONTROL:

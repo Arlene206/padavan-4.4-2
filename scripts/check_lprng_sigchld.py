@@ -391,6 +391,19 @@ assert 'return strcmp(input, "LPRServer");' in lisa_queue_function
 assert "test_long_untrusted_queue_token_is_not_copied_to_fixed_buffer" in queue_test
 assert "test_null_request_is_rejected" in queue_test
 assert "last_space = strrchr(input, ' ')" in queue_policy
+# Active ASUS LPR uses the main accept process when another worker is busy.
+# Its legacy Job_remove handler kills lptstatus.pid and is not protected by the
+# standard REMOVE permission path, so busy-parent dispatch must fail closed.
+dispatch_source = Path("trunk/user/LPRng/src/src/common/lpd_dispatch.c").read_text()
+remove_case_start = dispatch_source.index("case REQ_REMOVE:")
+remove_case_end = dispatch_source.index("case REQ_CONTROL:", remove_case_start)
+remove_case = dispatch_source[remove_case_start:remove_case_end]
+assert '#include "lpd_busy_request_policy.h"' in dispatch_source
+assert "lpd_remove_request_allowed(ignore_busy == 0)" in remove_case
+assert "send_ack_packet(talk, ACK_FAIL)" in remove_case
+assert remove_case.index("lpd_remove_request_allowed(") < remove_case.index("Job_remove(")
+assert "lpd_remove_request_allowed(int serving_busy_parent)" in busy_policy
+assert "test_busy_parent_cannot_cancel_the_active_print_worker" in busy_test
 print("LPRng queue-name bounded parsing contract: PASS")
 
 print("LPRng busy-session admission contract: PASS")
