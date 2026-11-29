@@ -1,3 +1,13 @@
+## 2026-11-29 22:40 CST — Keep udhcpc push and pull-request trigger paths symmetric
+
+- Parent main SHA: `680ab902ccded4df34b9a30b045497175a91d9fb`.
+- The interface-bound DHCPv4 unicast sender commit added `packet.c` and `udhcp_socket_policy.h` to the workflow push filter, but the pull-request filter remained unchanged because the first insertion matched only the push block. The source checker enforces exact push/PR filter parity.
+- Added both paths under the pull-request filter. No source logic or regression expectations changed.
+- Parent exact-head DHCPv4 workflow #46293996417 was still running when this repair was prepared; this follow-up will trigger a fresh exact-SHA source/test run.
+- Next: verify the GNU89/Werror ASan/UBSan test and Python source checker; inspect XY-C1 Build/TRX/artifact for each exact head separately.
+
+---
+
 ## 2026-11-29 22:35 CST — Bind DHCPv4 unicast renew/release sockets to the lease interface
 
 - Parent main SHA: `61da802fb94bd932fe3e658305dcf6887aa716f2`.
