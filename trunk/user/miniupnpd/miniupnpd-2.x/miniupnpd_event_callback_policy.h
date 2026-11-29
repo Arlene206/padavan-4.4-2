@@ -116,4 +116,11 @@ miniupnpd_event_buffer_length_fits(int written, size_t capacity)
 	return written >= 0 && (size_t)written < capacity;
 }
 
+/* A clean TCP EOF is not a callback response; only received bytes count. */
+static inline int
+miniupnpd_event_response_result_has_data(int received)
+{
+	return received > 0;
+}
+
 #endif /* MINIUPNPD_EVENT_CALLBACK_POLICY_H */

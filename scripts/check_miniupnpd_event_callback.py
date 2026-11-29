@@ -44,6 +44,11 @@ assert "miniupnpd_event_buffer_length_fits(written" in prepare
 assert "obj->tosend = (unsigned int)written;" in prepare
 assert prepare.index("miniupnpd_event_buffer_length_fits") < prepare.index("obj->tosend = (unsigned int)written;")
 assert "return written >= 0 && (size_t)written < capacity;" in POLICY
+assert "miniupnpd_event_response_result_has_data(n)" in EVENTS
+assert 'callback closed without an HTTP response' in EVENTS
+assert "return received > 0;" in POLICY
+assert "test_empty_callback_eof_is_not_a_successful_response" in TEST
+assert "miniupnpd_event_response_result_has_data(0)" in TEST
 
 for token in (
     "http://192.0.2.10",

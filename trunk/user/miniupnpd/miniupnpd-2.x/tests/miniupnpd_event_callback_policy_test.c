@@ -85,6 +85,15 @@ test_minimal_absolute_path_is_supported(void)
 }
 
 static void
+test_empty_callback_eof_is_not_a_successful_response(void)
+{
+	assert(miniupnpd_event_response_result_has_data(1));
+	assert(miniupnpd_event_response_result_has_data(128));
+	assert(!miniupnpd_event_response_result_has_data(0));
+	assert(!miniupnpd_event_response_result_has_data(-1));
+}
+
+static void
 test_notification_length_boundaries(void)
 {
 	assert(miniupnpd_event_buffer_length_fits(0, 1));
@@ -102,6 +111,7 @@ main(void)
 	test_missing_path_and_invalid_ports_are_rejected();
 	test_bad_scheme_authority_and_path_bytes_are_rejected();
 	test_minimal_absolute_path_is_supported();
+	test_empty_callback_eof_is_not_a_successful_response();
 	test_notification_length_boundaries();
 	return 0;
 }

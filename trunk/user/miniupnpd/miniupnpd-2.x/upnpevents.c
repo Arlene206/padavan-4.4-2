@@ -545,6 +545,13 @@ static void upnp_event_recv(struct upnp_event_notify * obj)
 	/* TODO : do something with the data recevied ?
 	 * right now, n (number of bytes received) is ignored
 	 * We may need to recv() more bytes. */
+	if (!miniupnpd_event_response_result_has_data(n)) {
+		syslog(LOG_DEBUG,
+		       "%s: callback closed without an HTTP response",
+		       "upnp_event_recv");
+		obj->state = EError;
+		return;
+	}
 	obj->state = EFinished;
 	if(obj->sub)
 		obj->sub->seq++;
