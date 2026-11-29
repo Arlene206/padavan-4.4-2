@@ -1,3 +1,10 @@
+## 2026-11-29 — Normalize PDMA rollback helper call assertions
+
+- Tightened the new rollback-span source contract to remove all whitespace before checking a multi-line C helper call. This avoids treating an ordinary newline after `(` as a behavioral difference while retaining exact checks of the busy-vs-CPU-owned reset-span arguments.
+- Host sanitizer and source-contract Actions on the exact resulting SHA remain authoritative; no target build is implied by this checker-only change.
+
+---
+
 ## 2026-11-29 — Bound QMI global-lock EINTR retries
 
 - Parent main SHA: `23da589f9f9fca371c657adb69ec25b93a0aad33`. QMI ownership and CID/PDH transitions are serialized by `modem_qmi_session_lock_acquire()`, but blocking acquisition and explicit unlock retried `flock()` on EINTR indefinitely. A repeated signal stream could pin WAN start/stop or USB hotplug inside the global critical section.
