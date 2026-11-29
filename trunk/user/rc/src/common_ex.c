@@ -55,6 +55,7 @@
 #include "network_sysctl_policy.h"
 #include "service_lifecycle_policy.h"
 #include "service_wait_policy.h"
+#include "rc_io_retry_policy.h"
 #include <process_pidfile.h>
 #include <file_write_status.h>
 #include "create_file_policy.h"
@@ -1144,13 +1145,15 @@ rwfs_optware_worker_presence(pid_t child, int *presence)
 {
 	pid_t waited;
 	int child_status;
+	unsigned int interruptions = 0;
 
 	if (child <= 0 || !presence)
 		return EINVAL;
 
 	do {
 		waited = waitpid(child, &child_status, WNOHANG);
-	} while (waited < 0 && errno == EINTR);
+	} while (waited < 0 &&
+		 rc_io_retry_on_eintr(errno, &interruptions));
 
 	if (waited == 0) {
 		*presence = STORAGE_OPTWARE_STOP_RUNNING;
@@ -1190,10 +1193,19 @@ rwfs_optware_reap_group(pid_t process_group)
 {
 	pid_t waited;
 	int child_status;
+	unsigned int interruptions = 0;
 
-	do {
+	for (;;) {
 		waited = waitpid(-process_group, &child_status, WNOHANG);
-	} while (waited > 0 || (waited < 0 && errno == EINTR));
+		if (waited > 0) {
+			rc_io_retry_progress(&interruptions);
+			continue;
+		}
+		if (waited < 0 &&
+		    rc_io_retry_on_eintr(errno, &interruptions))
+			continue;
+		break;
+	}
 
 	if (waited < 0 && errno != ECHILD)
 		return errno ? errno : EIO;
@@ -1232,6 +1244,7 @@ rwfs_optware_start_result_read(void)
 {
 	unsigned char child_status = 1;
 	ssize_t bytes_read;
+	unsigned int interruptions = 0;
 	int result;
 
 	if (rwfs_optware_result_fd < 0)
@@ -1240,7 +1253,8 @@ rwfs_optware_start_result_read(void)
 	do {
 		bytes_read = read(rwfs_optware_result_fd, &child_status,
 				  sizeof(child_status));
-	} while (bytes_read < 0 && errno == EINTR);
+	} while (bytes_read < 0 &&
+		 rc_io_retry_on_eintr(errno, &interruptions));
 
 	if (bytes_read < 0) {
 		if (errno == EAGAIN || errno == EWOULDBLOCK)
@@ -1265,6 +1279,7 @@ rwfs_optware_start_worker(void)
 	char command[128];
 	unsigned char child_result;
 	ssize_t written;
+	unsigned int interruptions = 0;
 	pid_t child;
 
 	/* The parent owns at most one outstanding MTD startup result channel. */
@@ -1303,7 +1318,8 @@ rwfs_optware_start_worker(void)
 			child_result = 1;
 			do {
 				written = write(pipe_fd[1], &child_result, sizeof(child_result));
-			} while (written < 0 && errno == EINTR);
+			} while (written < 0 &&
+			 rc_io_retry_on_eintr(errno, &interruptions));
 			close(pipe_fd[1]);
 			(void)kill(1, SIGALRM);
 			_exit(1);
@@ -1314,7 +1330,8 @@ rwfs_optware_start_worker(void)
 			child_result = 1;
 			do {
 				written = write(pipe_fd[1], &child_result, sizeof(child_result));
-			} while (written < 0 && errno == EINTR);
+			} while (written < 0 &&
+			 rc_io_retry_on_eintr(errno, &interruptions));
 			close(pipe_fd[1]);
 			(void)kill(1, SIGALRM);
 			_exit(1);
@@ -1326,7 +1343,8 @@ rwfs_optware_start_worker(void)
 				WEXITSTATUS(command_status) == 0) ? 0 : 1;
 		do {
 			written = write(pipe_fd[1], &child_result, sizeof(child_result));
-		} while (written < 0 && errno == EINTR);
+		} while (written < 0 &&
+			 rc_io_retry_on_eintr(errno, &interruptions));
 		close(pipe_fd[1]);
 		/* Wake PID 1 only after the actual opt-mount result is published. */
 		(void)kill(1, SIGALRM);

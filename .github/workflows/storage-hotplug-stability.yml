@@ -900,6 +900,15 @@ jobs:
           assert "rc_io_retry_on_eintr(errno, &interruptions)" in optware_read
           optware_worker = function_body(storage, "storage_optware_start_async(void)")
           assert "rc_io_retry_on_eintr(errno, &interruptions)" in optware_worker
+          rwfs_presence = function_body(common_ex, "rwfs_optware_worker_presence(pid_t child, int *presence)")
+          assert "rc_io_retry_on_eintr(errno, &interruptions)" in rwfs_presence
+          rwfs_reap = function_body(common_ex, "rwfs_optware_reap_group(pid_t process_group)")
+          assert "rc_io_retry_on_eintr(errno, &interruptions)" in rwfs_reap
+          assert "rc_io_retry_progress(&interruptions)" in rwfs_reap
+          rwfs_result_read = function_body(common_ex, "rwfs_optware_start_result_read(void)")
+          assert "rc_io_retry_on_eintr(errno, &interruptions)" in rwfs_result_read
+          rwfs_start_worker = function_body(common_ex, "rwfs_optware_start_worker(void)")
+          assert rwfs_start_worker.count("rc_io_retry_on_eintr(errno, &interruptions)") == 3
           xupnpd_start = function_body(net_source, "start_xupnpd(char *wan_ifname)")
           assert xupnpd_start.count("rc_io_retry_on_eintr(errno, &sync_interruptions)") == 2
           clock_load = function_body(rc, "storage_load_time(void)")

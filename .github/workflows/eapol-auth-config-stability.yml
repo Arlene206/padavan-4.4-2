@@ -6,12 +6,16 @@ on:
       - ".github/workflows/eapol-auth-config-stability.yml"
       - "trunk/user/rc/src/auth.c"
       - "trunk/user/rc/src/eapol_config_policy.h"
+      - "trunk/user/rc/src/rc_io_retry_policy.h"
+      - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/tests/eapol_config_policy.c"
   pull_request:
     paths:
       - ".github/workflows/eapol-auth-config-stability.yml"
       - "trunk/user/rc/src/auth.c"
       - "trunk/user/rc/src/eapol_config_policy.h"
+      - "trunk/user/rc/src/rc_io_retry_policy.h"
+      - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/tests/eapol_config_policy.c"
 
 permissions:
@@ -30,6 +34,9 @@ jobs:
             trunk/user/rc/src/tests/eapol_config_policy.c \
             -o /tmp/eapol-config-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/eapol-config-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src trunk/user/rc/src/tests/rc_io_retry_policy.c -o /tmp/rc-io-retry-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/rc-io-retry-policy
       - name: Verify private atomic config and launcher result propagation
         run: |
           python3 - <<'PY'
@@ -39,6 +46,8 @@ jobs:
           auth = (root / "auth.c").read_text()
           policy = (root / "eapol_config_policy.h").read_text()
           test = (root / "tests/eapol_config_policy.c").read_text()
+          retry_policy = (root / "rc_io_retry_policy.h").read_text()
+          retry_test = (root / "tests/rc_io_retry_policy.c").read_text()
 
           def body(source, signature):
               start = source.index(signature)
@@ -55,6 +64,12 @@ jobs:
 
           assert '#include "eapol_config_policy.h"' in auth
           assert "wpa_eapol_config_write_quoted(" in policy
+          password_writer = body(auth, "auth_kabinet_write_password_file(")
+          assert '#include "rc_io_retry_policy.h"' in auth
+          assert "#define RC_IO_MAX_EINTR_RETRIES 8U" in retry_policy
+          assert "test_eintr_budget_is_bounded" in retry_test
+          assert "rc_io_retry_on_eintr(errno, &interruptions)" in password_writer
+          assert "rc_io_retry_progress(&interruptions)" in password_writer
           assert "control characters" in policy
           for marker in ("test_quoted_credentials_escape_parser_metacharacters",
                          "test_control_characters_are_rejected",

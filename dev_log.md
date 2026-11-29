@@ -1,3 +1,13 @@
+## 2026-11-28 — Bound auth and RWFS Optware EINTR retry loops
+
+- Parent main SHA: 2b64bb9889c7c9b5317177b47bc803abc669120e; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Fixed unbounded consecutive EINTR loops in the LAN-auth private password-file writer and RWFS Optware worker wait, process-group reap, result read and three child result writes. The shared eight-interruption budget propagates repeated signal storms through existing cleanup/error paths instead of spinning indefinitely; successful group reaping resets the budget.
+- Extended Storage, Samba and EAPOL push/PR contracts to verify production call sites and compile/run the shared GNU89/Werror ASan/UBSan retry regression.
+- Repaired the prior exact-head AI handoff failure: SESSION_HANDOFF.md had reached 70,185 bytes against a 65,536-byte hard limit. Duplicate historical session snapshots are replaced with a concise active checkpoint; dated history remains in the canonical log archive.
+- Parent #46215577271 AI handoff failed only on the byte limit; watchdog #46215577245, firewall #46215577286, process #46215577270/#46215577257, DNSMasq #46215577391, WAN DHCP #46215577280, FULLCONENAT #46215577248, HTTPD #46215577317/#46215577339, IPv6 #46215577387 and WAN route #46215577285 passed. Parent NVRAM #46215577373 and XY-C1 #46215577290 were pending at last poll. New exact-SHA checks are pending.
+
+---
+
 ## 2026-11-29 — Bound watchdog and firewall procfs read retries
 
 - Parent main SHA: d0aa030f1acc11075319cec298a302e35d380e8c; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.

@@ -32,6 +32,8 @@ on:
       - "trunk/user/rc/src/samba_process_policy.h"
       - "trunk/user/rc/src/tests/samba_process_policy.c"
       - "trunk/user/rc/src/samba_fastpath_policy.h"
+      - "trunk/user/rc/src/rc_io_retry_policy.h"
+      - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/tests/samba_fastpath_policy.c"
   pull_request:
     paths:
@@ -63,6 +65,8 @@ on:
       - "trunk/user/rc/src/samba_process_policy.h"
       - "trunk/user/rc/src/tests/samba_process_policy.c"
       - "trunk/user/rc/src/samba_fastpath_policy.h"
+      - "trunk/user/rc/src/rc_io_retry_policy.h"
+      - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/tests/samba_fastpath_policy.c"
 
 jobs:
@@ -98,6 +102,9 @@ jobs:
             trunk/user/rc/src/tests/service_wait_policy.c \
             -o /tmp/service-wait-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/service-wait-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src trunk/user/rc/src/tests/rc_io_retry_policy.c -o /tmp/rc-io-retry-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/rc-io-retry-policy
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
             -I trunk/user/rc/src -I trunk/user/shared/src \
             trunk/user/rc/src/tests/samba_process_policy.c \
@@ -740,8 +747,16 @@ jobs:
           from pathlib import Path
 
           source = Path("trunk/user/rc/src/services_stor.c").read_text()
+          retry_policy = Path("trunk/user/rc/src/rc_io_retry_policy.h").read_text()
+          retry_test = Path("trunk/user/rc/src/tests/rc_io_retry_policy.c").read_text()
           policy = Path("trunk/user/rc/src/samba_passdb_policy.h").read_text()
           test = Path("trunk/user/rc/src/tests/samba_passdb_policy.c").read_text()
+          samba_write = source.split("samba_write_all(int fd,", 1)[1].split("\n}", 1)[0]
+          assert '#include "rc_io_retry_policy.h"' in source
+          assert "rc_io_retry_on_eintr(errno, &interruptions)" in samba_write
+          assert "rc_io_retry_progress(&interruptions)" in samba_write
+          assert "#define RC_IO_MAX_EINTR_RETRIES 8U" in retry_policy
+          assert "test_eintr_budget_is_bounded" in retry_test
           writer = source.split("write_smb_conf_unlocked(const char *router_username,", 1)[1].split("\n}", 1)[0]
           run_samba = source.split("int run_samba(void)", 1)[1].split("\nint restart_smbd(void)", 1)[0]
           compact_writer = "".join(writer.split())

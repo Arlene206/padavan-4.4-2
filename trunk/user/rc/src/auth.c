@@ -25,6 +25,7 @@
 #include <unistd.h>
 
 #include "rc.h"
+#include "rc_io_retry_policy.h"
 #include "eapol_config_policy.h"
 #include "auth_kabinet_restart_policy.h"
 #include "wan_nvram_status_policy.h"
@@ -66,6 +67,7 @@ auth_kabinet_write_password_file(const char *password,
 {
     char temporary_path[] = "/tmp/.lanauth-password.XXXXXX";
     size_t password_length, written;
+    unsigned int interruptions = 0;
     ssize_t count;
     int fd = -1;
     int saved_errno;
@@ -90,13 +92,14 @@ auth_kabinet_write_password_file(const char *password,
     written = 0;
     while (written < password_length) {
         count = write(fd, password + written, password_length - written);
-        if (count < 0 && errno == EINTR)
+        if (count < 0 && rc_io_retry_on_eintr(errno, &interruptions))
             continue;
         if (count <= 0) {
             if (count == 0)
                 errno = EIO;
             goto failed;
         }
+        rc_io_retry_progress(&interruptions);
         written += (size_t)count;
     }
     if (fsync(fd) != 0)
