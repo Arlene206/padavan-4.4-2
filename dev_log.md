@@ -1,3 +1,9 @@
+## 2026-11-29 — Complete the short-write test payload
+
+- Static review before the exact-head Networkmap run completed found the new HTTP short-write fixture scripted 3 + 5 + 7 bytes, but the request literal is 16 bytes (`GET / HTTP/1.1\r\n`). Corrected the third fake send to accept the final 8 bytes; the production send-all loop was unchanged.
+- The in-flight run on parent SHA `192c4b0e729d2e35a1caa9ccc30d4bc1bea7a8ba` still evaluates its original fixture and may fail; the new SHA reruns the same test.
+
+---
 ## 2026-11-29 — Handle partial TCP writes in Networkmap HTTP discovery
 
 - `http_query()` treated every nonnegative `send()` result as a complete HTTP request. TCP is a byte stream and `send()` may accept fewer bytes than requested; the code then read from the peer even though the request might be truncated.

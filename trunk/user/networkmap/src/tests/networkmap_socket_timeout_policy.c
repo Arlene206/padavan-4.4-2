@@ -137,7 +137,7 @@ main(void)
 	reset_send_fake();
 	fake_send_script[0] = 3;
 	fake_send_script[1] = 5;
-	fake_send_script[2] = 7;
+	fake_send_script[2] = 8;
 	fake_send_script_length = 3;
 	assert(networkmap_socket_send_all_with(
 		fake_send, 9, request, sizeof(request) - 1U, 0) == 0);
