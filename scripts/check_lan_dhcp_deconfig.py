@@ -349,13 +349,20 @@ assert "lan_dhcp_effective_lease_seconds(" in bound
 assert "lease_dur = (int)parsed_lease;" in bound
 assert "dhcp_lease_decimal_is_valid(value, 0U, 2147483647U" not in bound
 for marker in (
-    "#define LAN_DHCP_DEFAULT_LEASE_SECONDS 3600U",
-    "#define LAN_DHCP_MIN_LEASE_SECONDS 0x10U",
-    "#define LAN_DHCP_MAX_LEASE_SECONDS 0x0fffffffU",
+    "#define LAN_DHCP_DEFAULT_LEASE_SECONDS DHCP_LEASE_DEFAULT_DURATION_SECONDS",
+    "#define LAN_DHCP_MIN_LEASE_SECONDS DHCP_LEASE_MIN_DURATION_SECONDS",
+    "#define LAN_DHCP_MAX_LEASE_SECONDS DHCP_LEASE_MAX_DURATION_SECONDS",
     "test_lan_lease_duration_requires_canonical_client_value",
     'lan_dhcp_effective_lease_seconds("3600 7200", &seconds)',
 ):
     assert marker in callback_policy + callback_test, marker
+for marker in (
+    "#define DHCP_LEASE_DEFAULT_DURATION_SECONDS 3600U",
+    "#define DHCP_LEASE_MIN_DURATION_SECONDS 16U",
+    "#define DHCP_LEASE_MAX_DURATION_SECONDS 0x0fffffffU",
+    "dhcp_lease_effective_duration_seconds(option, lease_seconds)",
+):
+    assert marker in policy, marker
 for key in (
     "lan_ipaddr_t", "lan_netmask_t", "lan_gateway_t", "lan_dns_t",
     "lan_domain_t", "lan_wins_t", "lan_lease_t",
