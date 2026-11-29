@@ -12,6 +12,8 @@ The checkpoint is mandatory; a document edit is conditional.
 
 # Cross-session execution mandate
 
+Each logical source/test task is one atomic main commit, published with a non-forced expected-SHA update.
+
 Continue the same userland stability/security stream across conversations. Prefer bounded production fixes with regression coverage; do not turn the work into repeated status audits or documentation-only churn. Complete one coherent source/test milestone per atomic main commit.
 
 ## Active task

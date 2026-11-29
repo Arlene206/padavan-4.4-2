@@ -1,3 +1,10 @@
+## 2026-11-29 — Restore exact atomic-main wording in handoff contract
+
+- Exact SHA `8806cd754d7eba2909e185570b66ff3697581b8f` AI handoff run #46228647517 failed its mandatory handoff phrase check: the handoff described a complete Git tree and atomic commit but omitted the exact required wording `one atomic main commit`. All other checks reached that assertion; the handoff validator is fail-fast, so the follow-up run is the authoritative full result.
+- Restored the exact phrase under the cross-session execution mandate without changing code or roadmap state. The new exact-head AI documentation Action must pass.
+
+---
+
 ## 2026-11-29 — Correct LPRng exact-child wait wrapper arity
 
 - XY-C1 run #46227703608 failed at `trunk/user/LPRng/src/src/common/child.c:88`: the production wrapper passed five arguments to `lpd_wait_exact_child_with_retry()`, while its policy header declares four. The helper already passes blocking options `0` to the injected callback, so the extra literal was invalid.
