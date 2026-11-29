@@ -33,6 +33,9 @@ assert "return -ETIMEDOUT;" in wait
 
 init = function_body(source, "int fe_hw_lro_init(struct net_device *dev)")
 wait_at = init.index("raeth_wait_for_lro_relinquish()")
+for declaration in ("int err;", "int skb_size;", "int allocated[MAX_RX_RING_NUM]",
+                    "int mapped[MAX_RX_RING_NUM]", "int i, j;"):
+    assert init.index(declaration) < wait_at, declaration
 allocation_at = init.index("dma_alloc_coherent(")
 publish_at = init.index("sys_reg_write(RX_BASE_PTR3")
 assert wait_at < allocation_at < publish_at

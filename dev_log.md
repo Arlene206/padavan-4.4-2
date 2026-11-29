@@ -2,7 +2,7 @@
 
 - Both force-port and auto-learn HW-LRO setup paths spun in unbounded `while (1)` loops while `PDMA_LRO_RELINGUISH` remained asserted. A stuck ADMA engine could therefore hang the network-device open path indefinitely.
 - Moved the handshake wait to the beginning of `fe_hw_lro_init()`, before secondary RX ring allocation or register publication. The new wait uses a 100 ms monotonic deadline and a 100–200 µs sleepable polling interval; timeout returns `-ETIMEDOUT` so the existing caller unwinds the primary RX ring without publishing secondary ring memory.
-- Added GNU89/Werror ASan/UBSan boundary and wraparound tests plus a source contract for wait ordering, both setup modes, and XY-C1 trigger coverage. Exact-SHA CI pending; no MIPS build or hardware L4 result claimed.
+- Added GNU89/Werror ASan/UBSan boundary and wraparound tests plus a source contract for wait ordering, both setup modes, declaration-before-statement ordering, and XY-C1 trigger coverage. Exact-SHA CI pending; no MIPS build or hardware L4 result claimed.
 
 ---
 

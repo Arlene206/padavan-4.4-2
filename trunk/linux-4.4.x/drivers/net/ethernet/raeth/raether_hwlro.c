@@ -279,15 +279,15 @@ int fe_hw_lro_init(struct net_device *dev)
 {
 	struct END_DEVICE *ei_local = netdev_priv(dev);
 	int err;
+	int skb_size;
+	int allocated[MAX_RX_RING_NUM] = { 0 };
+	int mapped[MAX_RX_RING_NUM] = { 0 };
+	int i, j;
 
 	/* Timeout before allocating or publishing any secondary RX ring. */
 	err = raeth_wait_for_lro_relinquish();
 	if (err)
 		return err;
-	int skb_size;
-	int allocated[MAX_RX_RING_NUM] = { 0 };
-	int mapped[MAX_RX_RING_NUM] = { 0 };
-	int i, j;
 
 	skb_size = SKB_DATA_ALIGN(MAX_LRO_RX_LENGTH + NET_IP_ALIGN + NET_SKB_PAD) +
 		   SKB_DATA_ALIGN(sizeof(struct skb_shared_info));
