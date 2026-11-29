@@ -1,3 +1,13 @@
+## 2026-11-29 — Validate ASUS MFP READ parameters before indexing
+
+- Security/stability defect: the ASUS MFP `NET_CMD_ID_READ` branch dereferenced `para_buf[1]` and `para_buf[0]` without checking `pHdrCmd->ParaLength`. A zero-byte or one-byte command could cause a NULL/heap out-of-bounds read in a worker.
+- The old length expression also shifted Linux `BYTE` values declared as signed `char`, misdecoding valid lengths when bit 7 was set.
+- Added `lpd_decode_read_length()`: rejects NULL pointers and any parameter length other than two before indexing, decodes little-endian bytes as unsigned, and tests invalid lengths plus boundary values 128, 32767, 32768 and 65535.
+- The READ handler rejects malformed requests before dereference and bounds impossible ioctl byte counts before writing a terminator. LPRng CI compiles the focused test with GNU89/Werror/ASan/UBSan, and the source contract checks the live handler integration.
+- Parent source SHA `cdde8f662b1ca702956a13209a2670209a582515`: LPRng #46223068076, Process #46223068074, Process inventory #46223068110 and AI docs #46223068119 PASS; NVRAM #46223068025 and XY-C1 #46223068042 were IN_PROGRESS at the last check. The new source SHA needs fresh exact-head Actions; no L3/L4 claim.
+
+---
+
 ## 2026-11-29 — Correct the parallel printer path used by LPRng raw printing
 
 - `check_par_usb_prn()` switches `g_useUsb` to FALSE when the detected parallel-port status is nonzero. The corresponding `open_printer()` branch opened `"dev/lp0"` relative to the LPD working directory, so a configured standard parallel printer could fail to open in raw-print mode.

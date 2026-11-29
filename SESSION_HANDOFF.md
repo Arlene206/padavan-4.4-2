@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; branch: `main`.
-- Parent source snapshot SHA at this checkpoint: `3c6ee1cfd70a4711fd4145b287179f8aaa62df81` (CI repair commit); this follow-up adds a raw parallel-printer device path correction.
+- Parent source snapshot SHA at this checkpoint: `cdde8f662b1ca702956a13209a2670209a582515` (parallel raw-printer path fix); this follow-up validates untrusted READ command parameters.
 - Frozen backup branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
 - Startup protocol and root recovery were completed earlier in this conversation; do not repeat the audit.
 - Exact source markers checked:
@@ -18,27 +18,16 @@
 
 ## Active task
 
-Raw-print parallel-device path:
-- `check_par_usb_prn()` selects the parallel path when the detected parport status is nonzero.
-- The raw-print worker's parallel branch incorrectly opened the relative path `dev/lp0`; it now opens the actual absolute device node `/dev/lp0`.
-- The LPRng source-contract checker enforces both `/dev/usb/lp0` and `/dev/lp0` and rejects the relative path.
-- Exact-head LPRng policy/source, Process regression/inventory, NVRAM, AI docs and XY-C1 checks are required for this source SHA. Continue the outstanding signal/wait lifecycle task only after validating its source markers against live code; items marked NOT CONFIRMED below are not completed claims.
+LPRng ASUS MFP READ command bounds:
+- The command header contains `ParaLength`; READ must provide exactly two parameter bytes. The old handler dereferenced `para_buf[1]` and `para_buf[0]` without validating the length, so zero-byte or one-byte requests could crash the worker.
+- Linux defines the protocol `BYTE` as signed `char`; the old high-byte shift could misdecode valid lengths when bit 7 was set.
+- The new `lpd_decode_read_length()` validates pointers and exact parameter length before reading, decodes little-endian bytes unsigned, and bounds the ioctl result before terminating the response buffer.
+- Regression covers NULL, zero/one/three-byte parameter lengths and values 128, 32767, 32768 and 65535. LPRng CI compiles it under GNU89/Werror/ASan/UBSan; the source contract checks guard-before-access.
 
 ## Verification boundary
 
-Exact-head Actions attached to the current source snapshot:
-- AI handoff documentation contract #46222813265: **completed/success** (`3c6ee1cfd70a`)
-- LPRng SIGCHLD reaper regression #46222813280: **completed/success** (`3c6ee1cfd70a`)
-- Process inventory and lifecycle fail-closed regression #46222813268: **completed/success** (`3c6ee1cfd70a`)
+Parent source SHA `cdde8f662b1ca702956a13209a2670209a582515`: LPRng #46223068076 PASS; Process regression #46223068074 PASS; Process inventory #46223068110 PASS; AI docs #46223068119 PASS. NVRAM #46223068025 and XY-C1 #46223068042 were IN_PROGRESS at last observation. The READ-command guard/test are committed on a new source SHA and need fresh exact-head verification.
 
-Prior known verification:
-- UQMI/libubox reaper source `e83e2155d9a07a090d229b3c2b136ef29da6a525`: USB WDM/NDIS #46218657303, Process inventory #46218657159, NVRAM #46218657172, XY-C1 #46218657178 Build/TRX/artifact PASS; AI docs #46218797319 PASS.
-- PPPD passprompt source `e816f8b7ebf495dcb9e8fd7349d5c9df5c7974c5`: Process #46219613882, inventory #46219613947, NVRAM #46219613901, XY-C1 #46219613874 Build/TRX/artifact PASS.
-- PPPD synchronous wait source `02c8215e8c169bb205af29c94bf0af1239ee4937`: XY-C1 #46220138827 PASS; Process regression #46220138816 exposed a checker selector issue corrected in a later commit.
-- Ralink 802.1X source `6aacfe983a20d076fa8b8b7bac1efa067d57dd66`: Process #46220546273, inventory #46220546278, NVRAM #46220546272, AI docs #46220546264 PASS.
-- XY-C1 Firmware Validation #46221327252: **completed/success** (`a17d8c1abc4d`)
-- XY-C1 Firmware Validation #46220546274: **completed/success** (`6aacfe983a20`)
-- No physical-router L4 verification is claimed.
 
 ## Exact first action for the next GPT
 

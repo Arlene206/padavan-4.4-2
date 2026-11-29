@@ -99,6 +99,15 @@ open_printer = source[open_start:copy_start]
 assert 'open("/dev/usb/lp0",O_RDWR)' in open_printer
 assert 'open("/dev/lp0",O_RDWR)' in open_printer
 assert 'open("dev/lp0",O_RDWR)' not in open_printer
+
+read_start = source.index("case NET_CMD_ID_READ:")
+read_end = source.index("\\n                free(para_buf);\\n            }//switch", read_start)
+read_branch = source[read_start:read_end]
+assert "lpd_decode_read_length(" in read_branch
+assert "pHdrCmd->ParaLength" in read_branch
+assert "para_buf[0]" not in read_branch
+assert "para_buf[1]" not in read_branch
+assert "if (res_fread > (int)len)" in read_branch
 assert "select(sockfd + 1" in wait_body
 
 print("LPRng signal-handler safety integration contract: PASS")

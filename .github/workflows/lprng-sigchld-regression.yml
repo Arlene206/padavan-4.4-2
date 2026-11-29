@@ -11,6 +11,8 @@ on:
       - "trunk/user/LPRng/src/src/tests/lpd_child_reap_policy.c"
       - "trunk/user/LPRng/src/src/include/lpd_pidfile_policy.h"
       - "trunk/user/LPRng/src/src/tests/lpd_pidfile_policy.c"
+      - "trunk/user/LPRng/src/src/include/lpd_read_length_policy.h"
+      - "trunk/user/LPRng/src/src/tests/lpd_read_length_policy.c"
       - "trunk/user/shared/src/process_io_retry_policy.h"
   pull_request:
     branches: [main]
@@ -22,6 +24,8 @@ on:
       - "trunk/user/LPRng/src/src/tests/lpd_child_reap_policy.c"
       - "trunk/user/LPRng/src/src/include/lpd_pidfile_policy.h"
       - "trunk/user/LPRng/src/src/tests/lpd_pidfile_policy.c"
+      - "trunk/user/LPRng/src/src/include/lpd_read_length_policy.h"
+      - "trunk/user/LPRng/src/src/tests/lpd_read_length_policy.c"
       - "trunk/user/shared/src/process_io_retry_policy.h"
 
 permissions:
@@ -49,5 +53,13 @@ jobs:
             -o "$RUNNER_TEMP/lpd-pidfile-policy"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/lpd-pidfile-policy"
+      - name: Compile and run LPD READ command length validation regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/LPRng/src/src/include \
+            trunk/user/LPRng/src/src/tests/lpd_read_length_policy.c \
+            -o "$RUNNER_TEMP/lpd-read-length-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/lpd-read-length-policy"
       - name: Verify SIGCHLD handler defers all child work
         run: python3 scripts/check_lprng_sigchld.py

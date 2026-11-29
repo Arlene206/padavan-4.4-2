@@ -34,6 +34,7 @@
 #include <process_inventory.h>
 #include <process_pidfile.h>
 #include "lpd_pidfile_policy.h"
+#include "lpd_read_length_policy.h"
 #include <process_io_retry_policy.h>
 #include "lpd_child_reap_policy.h"
 
@@ -986,10 +987,20 @@ int processReq(int sockfd)
                 {
                     LPT_DATA_PKT_HDR    pktData;
                     WORD                len;
+                    unsigned int        read_length;
                     int                 res_fread = 0;
                     PBYTE               pReadbuf;
 
-                    len = (para_buf[1] << 8) + para_buf[0];
+                    if (lpd_decode_read_length(
+                            (const unsigned char *)para_buf,
+                            (size_t)pHdrCmd->ParaLength, &read_length) != 0) {
+                        closesocket(sockfd);
+                        free(para_buf);
+                        if (chPortOpened == TRUE)
+                            reset_printer(10);
+                        return 0;
+                    }
+                    len = (WORD)read_length;
                     
                     //remark PRINT("NET_CMD_ID_READ len -> %d\n",len);
 
@@ -1018,6 +1029,15 @@ int processReq(int sockfd)
                     pbuf.buf = pReadbuf;
                     //PRINT("Start Read\n");
                     res_fread = ioctl(fdPRN,LPREADDATA,&pbuf);
+                    if (res_fread > (int)len) {
+                        free(pReadbuf);
+                        closesocket(sockfd);
+                        free(para_buf);
+                        if (chPortOpened == TRUE)
+                            reset_printer(10);
+                        errno = EIO;
+                        return 0;
+                    }
                     //PRINT("End Read\n");
                     //PRINT("---- res_fread %d\n",res_fread);
                     
