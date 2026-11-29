@@ -1,3 +1,11 @@
+## 2026-11-29 — Update LPD READ source contract for fail-closed ioctl results
+
+- Exact LPRng run `46239306272` on `c6f06a8daaccae4f69ae72912b421694b66a5d0d` passed every GNU89/Werror/ASan/UBSan binary, including the extended printer status/write/read-count suite. The Python source contract then failed on its obsolete assertion for the removed `res_fread > len` branch.
+- Replaced that stale check with the actual `lpd_printer_read_count` call and a policy-level upper-bound assertion. The negative, errno-less and over-reported read cases are already covered in the compiled policy suite; rerun the exact source checker.
+- No production source behavior changed in this checker-only correction.
+
+---
+
 ## 2026-11-29 — Reject failed and oversized LPD printer reads
 
 - `LPREADDATA` handled an over-length count but treated a negative ioctl result as an empty successful read, returning a zero-length response and keeping the request alive. Added a bounded result validator that preserves a real ioctl errno, maps errno-less failures and over-reports to `EIO`, while retaining zero-byte reads as valid.

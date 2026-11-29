@@ -157,7 +157,9 @@ assert "lpd_decode_read_length(" in read_branch
 assert "pHdrCmd->ParaLength" in read_branch
 assert "para_buf[0]" not in read_branch
 assert "para_buf[1]" not in read_branch
-assert "if (res_fread > (int)len)" in read_branch
+assert "lpd_printer_read_count((int)len, read_result, &read_count)" in read_branch
+assert "if (read_result < 0)" not in read_branch
+assert "if (result > requested)" in printer_policy
 assert "select(sockfd + 1" in wait_body
 
 # accept(2) does not guarantee a peer sockaddr on failure. Never pass the
