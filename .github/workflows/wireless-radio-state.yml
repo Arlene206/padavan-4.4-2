@@ -762,7 +762,7 @@ jobs:
           for effect in (
               "update_inic_mii();",
               "operation_status = phy_isolate_inic(0);",
-              'operation_status = doSystem("iwpriv %s set %s=%d",',
+              "wireless_inic_radio_disable_hardware(",
               "wireless_bridge_membership_record(\n\t\t\t&all_started, ifname_inic,",
           ):
               assert fail_start > inic.index(effect), (

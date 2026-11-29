@@ -1,3 +1,13 @@
+## 2026-11-30 03:25 CST (UTC+8) — Repair the remaining wireless radio source-contract expectation
+
+- Parent main SHA: `1168028e31824b50c5ba11ea3ede3e3cc30920a4`.
+- iNIC signal #46296917128 and AI documentation #46296917086 PASS on exact SHA `1168028e`.
+- Wireless radio #46296917083 compiled and ran the radio policy binary plus Ralink configuration, region, bridge and guest-isolation tests, then raised `ValueError: substring not found`: the inline checker still demanded the deleted direct RadioOn command in its ordered startup-effects tuple. Replaced that obsolete token with the shared `wireless_inic_radio_disable_hardware()` call.
+- No production source or test behavior changed in this validation-only correction. XY-C1 #46296917091 remained in checkout/ccache/build at last poll; no L3 claim.
+- Next: require Wireless radio state and AI docs to PASS on the correction SHA; inspect Build/TRX/artifact on #46296917091 individually.
+
+---
+
 ## 2026-11-30 03:18 CST (UTC+8) — Align iNIC source contracts with the shared radio-off helper
 
 - Parent main SHA: `ac9e077136dd43476554e99bda6514a0e613b855`.
