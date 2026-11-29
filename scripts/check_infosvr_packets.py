@@ -183,12 +183,14 @@ assert "INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested)" in reader
 assert "errno = EINTR" in reader
 assert "infosvr_io_retry_interrupted(&interruptions)" in reader
 assert "errno = EIO;" in reader
-assert "!INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested)" in reader
+assert "INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested)" in reader
+assert "errno != EINTR ||" in reader
 
 sender = function_body(source, "send_packet(int fd, void *packet, int size)")
 assert "infosvr_io_retry_interrupted(&interruptions)" in sender
 assert "errno = EIO;" in sender
-assert "!INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested)" in sender
+assert "INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested)" in sender
+assert "errno != EINTR ||" in sender
 assert "if (INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested))" in sender
 
 sigempty = main.index("sigemptyset(&sigterm_action.sa_mask)")
