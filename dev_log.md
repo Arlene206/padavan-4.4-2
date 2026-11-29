@@ -1,3 +1,15 @@
+## 2026-11-29 — Quiesce p910nd source after hard read errors
+
+- Parent main SHA: `f872b3a25911b9ee86dcc4af44f5fbeb01a64fe6`; this source/test/handoff update is THIS COMMIT.
+- In bidirectional printing, `readBuffer()` marks a buffer `err=1` on hard read failures, but `prepBuffer()` still placed its input fd in `readfds`. A disconnected or failing printer endpoint could therefore be selected and read repeatedly while the opposite network-to-printer direction remained active, causing repeated errors/logging and a stuck return stream.
+- Added `p910nd_buffer_wants_read()` to suppress read interest for invalid descriptors, hard-error buffers, EOF-latched buffers and full buffers. Transient EAGAIN/EWOULDBLOCK still remains eligible because it does not set the error flag. The network-write failure path's explicit switch to discard mode continues clearing the error flag, so printer output is drained rather than stalled.
+- Added GNU89/Werror ASan/UBSan regression cases and source-checker assertions pinning policy use before `FD_SET`. Existing p910nd workflow paths cover the changes.
+- No local checkout/local compile is available. Exact-head p910nd regression/source checker and XY-C1 Build/TRX/artifact verification are pending.
+- On parent `4353b184`, RAETH RX target/mapped-length/NAPI-budget executables all PASS; source checker failed only because a comment anchor was backend-specific. That anchor was corrected in `f872b3a`; exact-head RAETH rerun is queued. d7 exact-head DHCP, handoff, Process, storage, NVRAM and other regression runs completed PASS; d7 XY-C1 Build remained in progress.
+- Next: validate this p910nd slice on its exact SHA, then check the f872 RAETH checker rerun and same-SHA firmware artifacts.
+
+---
+
 ## 2026-11-29 — Fix brittle RAETH NAPI source-checker anchor
 
 - Parent main SHA: `4353b184cc2075d3ee3fd747d74e2ef56e4f0ec0`; checker and handoff correction is THIS COMMIT.

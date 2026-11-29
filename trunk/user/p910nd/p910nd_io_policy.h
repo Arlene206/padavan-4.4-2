@@ -23,6 +23,15 @@ p910nd_buffer_finish_after_eof(int eof_read, size_t pending_bytes,
 	return eof_read && (pending_bytes == 0 || output_error);
 }
 
+/* Stop polling a source after a hard stream error; EAGAIN is not an error. */
+static inline int
+p910nd_buffer_wants_read(int input_fd, int buffer_error, int eof_read,
+                         size_t buffered_bytes, size_t capacity)
+{
+	return input_fd >= 0 && !buffer_error && !eof_read &&
+	       buffered_bytes < capacity;
+}
+
 
 static inline p910nd_byte_count_t
 p910nd_byte_count_add(p910nd_byte_count_t total, size_t amount)

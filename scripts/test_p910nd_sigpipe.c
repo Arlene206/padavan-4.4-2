@@ -240,6 +240,19 @@ test_eof_completion_waits_for_buffer_drain(void)
 
 
 static void
+test_read_interest_stops_after_stream_error(void)
+{
+	assert(p910nd_buffer_wants_read(3, 0, 0, 0, 8192));
+	assert(p910nd_buffer_wants_read(3, 0, 0, 8191, 8192));
+	assert(!p910nd_buffer_wants_read(-1, 0, 0, 0, 8192));
+	assert(!p910nd_buffer_wants_read(3, 1, 0, 0, 8192));
+	assert(!p910nd_buffer_wants_read(3, 0, 1, 0, 8192));
+	assert(!p910nd_buffer_wants_read(3, 0, 0, 8192, 8192));
+	assert(!p910nd_buffer_wants_read(3, 0, 0, 8193, 8192));
+	assert(!p910nd_buffer_wants_read(3, 0, 0, 0, 0));
+}
+
+static void
 test_zero_length_write_progress_contract(void)
 {
 	assert(p910nd_write_no_progress(0, 1));
@@ -524,6 +537,7 @@ main(void)
 	test_lock_metadata_detects_hard_link_aliases();
 	test_io_retries_interrupted_calls();
 	test_io_would_block_is_transient();
+	test_read_interest_stops_after_stream_error();
 	test_zero_length_write_progress_contract();
 	test_eof_completion_waits_for_buffer_drain();
 	test_byte_counters_do_not_overflow_signed_int();

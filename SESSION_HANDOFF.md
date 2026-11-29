@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch: `main`.
-- Parent main SHA for this RAETH source-checker correction: `4353b184cc2075d3ee3fd747d74e2ef56e4f0ec0`; this checker/handoff update is THIS COMMIT.
+- Parent main SHA for this p910nd read-error quiescence correction: `f872b3a25911b9ee86dcc4af44f5fbeb01a64fe6`; this source/test/handoff update is THIS COMMIT.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve; do not modify.
 - One-time startup/protocol recovery is complete. Continue directly from live main.
 
@@ -13,26 +13,26 @@ Continue one implementation stream across GPT conversations. Prefer source fixes
 
 ## Active task
 
-### Enforce the NAPI RX budget exactly across all RAETH receive backends
+### Stop p910nd from repeatedly polling a failed bidirectional source
 
-- The six PDMA receive loops (normal PDMA, HW-LRO and RSS rings 0–3) used `rx_processed++ > budget` in a combined budget/descriptor-ready check. Since post-increment advances before the comparison, each loop could consume `budget + 1` packets; on an empty ring it could also report one unit of work despite processing no descriptor.
-- Added a shared budget predicate that treats zero/negative budgets as exhausted and stops when processed work reaches the supplied budget. The counter increments only after confirming a descriptor is CPU-owned, so empty queues report zero and a poll never consumes more than its assigned budget.
-- Added GNU89 ASan/UBSan regression coverage for zero, negative, one-packet, exact-boundary and over-boundary cases. The existing six-function source checker now enforces budget guard → DDONE check → count increment ordering for all six receive backends. The existing RAETH RX workflow compiles the new fixture.
-- The three GNU89/Werror ASan/UBSan policy executables passed on exact SHA `4353b184cc2075d3ee3fd747d74e2ef56e4f0ec0`. The source checker then failed on a test-only brittle anchor: normal PDMA does not contain the HW-LRO/RSS prefetch comment. Replaced it with the common RX buffer allocation anchor; exact-head source-contract rerun is pending on THIS COMMIT. No local checkout is mounted, so no local compilation is claimed. XY-C1 Build/TRX/artifact remains pending.
-- Prior exact-head DHCP hardening `d7e77f9cc6db41af16a00d26586e2eb4f99640cf`: DHCP server select policy #46316682066 PASS; AI handoff #46316682023 PASS; Process inventory #46316682060 PASS; DHCP lease deadline #46316682033 PASS; DHCP DECLINE/RELEASE #46316682311 PASS; DHCP ARP probe #46316681972 PASS; MiniUPnP bounds #46316682006 PASS; udhcpc script status #46316682073 PASS. NVRAM #46316682092 and USB storage #46316682068 were still running; XY-C1 #46316682052 had not started Build (Build/TRX/artifact pending).
-- Parent NVRAM transaction audit #46316178383 later completed PASS. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch it.
+- In bidirectional mode, `prepBuffer()` continued adding an input fd to `readfds` even after `readBuffer()` had marked that direction `err=1`. A printer-side hard read error could therefore leave the daemon selecting and retrying the failed fd (often logging the same error repeatedly) while the network-to-printer stream stayed alive.
+- Added `p910nd_buffer_wants_read()`; a source is selected only when its fd is valid, buffer has no hard error, EOF is not latched, and the ring buffer has free capacity. EAGAIN/EWOULDBLOCK remains transient because it does not set `err`; network-output failure still deliberately clears `err` and switches to discard mode.
+- Added GNU89/Werror ASan/UBSan policy cases covering valid read interest, invalid fd, hard error, EOF, full/overfull buffer, and zero capacity. Extended the p910nd source checker to assert that `prepBuffer()` uses the policy before `FD_SET`. Existing p910nd workflow path filters cover all changed source, policy, test and checker files.
+- No local checkout is mounted; no local compile is claimed. Exact-head p910nd test/source-checker and XY-C1 Build/TRX/artifact validation are pending on THIS COMMIT.
+- Prior RAETH NAPI commit `4353b184cc2075d3ee3fd747d74e2ef56e4f0ec0`: all three GNU89/Werror ASan/UBSan executables (RX target, mapped length, NAPI budget) passed. The exact-head source checker failed on its backend-specific prefetch-comment anchor. Checker-only correction `f872b3a25911b9ee86dcc4af44f5fbeb01a64fe6` now anchors on common `raeth_alloc_skb_data()`; its RAETH workflow rerun is queued (check `141517246446`).
+- Parent d7 `d7e77f9cc6db41af16a00d26586e2eb4f99640cf`: DHCP select, AI handoff, Process inventory, DHCP lease/DECLINE/RELEASE/ARP, MiniUPnP, udhcpc, USB storage and NVRAM runs all PASS. Its XY-C1 run `#46316682052` remained in progress at Build XY-C1; TRX/artifact were pending when inspected. Current f872 XY-C1 check `141517246471` was queued. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch it.
 
 ## Verification boundary
 
-- RAETH target, mapped-length and NAPI budget fixtures passed on `4353b184cc2075d3ee3fd747d74e2ef56e4f0ec0`; source contract failed on the checker-only prefetch-comment anchor and is corrected in THIS COMMIT, pending rerun.
-- XY-C1 Build, TRX verification and artifact upload: pending for THIS production-source SHA; earlier firmware runs on different SHAs do not verify this change. MIPS DMA/packet behavior and physical GE2 routing remain unverified.
-- d7 exact-head DHCP select policy and handoff-document checks PASS. That commit's XY-C1 #46316682052 was still pending at Build XY-C1 when last checked; no L3 claim for d7.
+- p910nd read-interest regression and source checker: pending exact-head Actions after THIS COMMIT. The older p910nd test result on `a171845` is not evidence for this new fix.
+- RAETH NAPI fixture passed on `4353b184`; source-contract CI failed on a brittle checker anchor, corrected on `f872b3a`. Exact-head RAETH rerun on f872 is queued and remains unverified.
+- XY-C1 Build, TRX verification and artifact upload remain unverified for f872 and THIS production-source SHA. Physical printer disconnect, RAETH MIPS DMA behavior and hardware routing/L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head RAETH RX target workflow for THIS COMMIT; confirm the source checker now passes all six functions after switching to the common allocation anchor.
-2. Inspect exact-head XY-C1 Build, TRX verification and artifact upload separately; do not substitute older-SHA evidence.
-3. Continue an independent stability/security fix while unrelated Actions are pending. Preserve the frozen backup and one-tree/one-commit expected-SHA workflow.
+1. Inspect exact-head p910nd regression/source-checker result for THIS COMMIT; fix any genuine compile, sanitizer or contract failure.
+2. Inspect f872 RAETH workflow rerun and XY-C1 Build/TRX/artifact steps separately; do not reuse older-SHA evidence.
+3. Continue another independent userland stability/security fix while unrelated Actions are pending; preserve frozen backup and the one-tree/one-commit expected-SHA workflow.
 
 ## Mandatory handoff checkpoint
 

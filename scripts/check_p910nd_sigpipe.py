@@ -54,6 +54,12 @@ assert "p910nd_fd_is_selectable(lp, FD_SETSIZE)" in copy
 assert copy.index("int result;") < copy.index("Buffer_t networkToPrinterBuffer;") < copy.index("p910nd_fd_is_selectable(fd, FD_SETSIZE)")
 assert copy.index("p910nd_fd_is_selectable") < copy.index("prepBuffer(&networkToPrinterBuffer")
 
+prep_start = SOURCE.index("void prepBuffer(")
+read_start = SOURCE.index("ssize_t readBuffer(", prep_start)
+prep = compact(SOURCE[prep_start:read_start])
+assert "p910nd_buffer_wants_read(b->infd, b->err, b->eof_read, (size_t)b->bytes, sizeof(b->buffer))" in prep
+assert prep.index("p910nd_buffer_wants_read") < prep.index("FD_SET(b->infd, readfds)")
+
 assert '#include "p910nd_io_policy.h"' in SOURCE
 io_policy = compact(IO_POLICY)
 assert "while (result < 0 && errno == EINTR)" in io_policy
@@ -64,6 +70,7 @@ assert "p910nd_timespec_deadline_reached" in io_policy
 assert "p910nd_timespec_elapsed" in io_policy
 assert "p910nd_timespec_add_milliseconds" in io_policy
 assert "return eof_read && (pending_bytes == 0 || output_error);" in io_policy
+assert "return input_fd >= 0 && !buffer_error && !eof_read && buffered_bytes < capacity;" in io_policy
 
 assert "typedef unsigned long long p910nd_byte_count_t;" in io_policy
 assert "p910nd_byte_count_add" in io_policy
@@ -120,6 +127,7 @@ for marker in (
 
 assert "test_monotonic_timespec_policy" in (ROOT / "scripts/test_p910nd_sigpipe.c").read_text()
 assert "test_eof_completion_waits_for_buffer_drain" in pid_tests
+assert "test_read_interest_stops_after_stream_error" in pid_tests
 
 assert "test_byte_counters_do_not_overflow_signed_int" in pid_tests
 assert "$(PROG): p910nd.c p910nd_io_policy.h p910nd_sigpipe_policy.h p910nd_pidfile_policy.h p910nd_lock_policy.h" in MAKEFILE

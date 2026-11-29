@@ -364,7 +364,8 @@ void prepBuffer(Buffer_t * b, fd_set * readfds, fd_set * writefds)
 	if (b->outfd>=0 && !b->err && (b->bytes != 0 || b->eof_read)) {
 		FD_SET(b->outfd, writefds);
 	}
-	if (b->infd>=0 && !b->eof_read && b->bytes < sizeof(b->buffer)) {
+	if (p910nd_buffer_wants_read(b->infd, b->err, b->eof_read,
+				     (size_t)b->bytes, sizeof(b->buffer))) {
 		FD_SET(b->infd, readfds);
 	}
 }
