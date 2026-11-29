@@ -597,7 +597,7 @@ void server(int lpnumber)
 #ifdef	USE_GETPROTOBYNAME
 	struct protoent *proto;
 #endif
-	int netfd = -1, fd, lp, one = 1;
+	int netfd = -1, fd, lp, one = 1, gai_result;
 	int open_sleep = 10;
 	socklen_t clientlen;
 	struct sockaddr_storage client;
@@ -661,8 +661,14 @@ void server(int lpnumber)
 	hints.ai_flags = AI_PASSIVE;
 	hints.ai_socktype = SOCK_STREAM;
 	(void)snprintf(service, sizeof(service), "%hu", (BASEPORT + lpnumber - '0'));
-	if (getaddrinfo(bindaddr, service, &hints, &res) != 0) {
-		dolog(LOGOPTS, "getaddr: %m\n");
+	gai_result = getaddrinfo(bindaddr, service, &hints, &res);
+	if (gai_result != 0) {
+		dolog(LOG_ERR, "getaddr: %s\n", gai_strerror(gai_result));
+#ifndef	TESTING
+		if (!log_to_stdout)
+			(void)unlink(pidfilename);
+#endif
+		free_lock();
 		exit(1);
 	}
 	ressave = res;
@@ -712,6 +718,16 @@ void server(int lpnumber)
 		}
 		break;
 	}
+	if (res == NULL) {
+		dolog(LOG_ERR, "cannot create listener socket for port %s\n", service);
+#ifndef	TESTING
+		if (!log_to_stdout)
+			(void)unlink(pidfilename);
+#endif
+		freeaddrinfo(ressave);
+		free_lock();
+		exit(1);
+	}
 	freeaddrinfo(ressave);
 	for (;;) {
 		/*
@@ -752,6 +768,11 @@ void server(int lpnumber)
 		(void)close(lp);
 	}
 	dolog(LOGOPTS, "accept: %m\n");
+	(void)close(netfd);
+#ifndef	TESTING
+	if (!log_to_stdout)
+		(void)unlink(pidfilename);
+#endif
 	free_lock();
 	exit(1);
 }

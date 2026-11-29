@@ -1,3 +1,11 @@
+## 2026-11-29 — Remove p910nd PID markers on listener startup failure
+
+- After acquiring the singleton printer lock and publishing its PID, p910nd previously exited on getaddrinfo failure or after exhausting all socket/bind/listen candidates without unlinking the PID file. Fatal accept failure also left the marker published.
+- Report getaddrinfo errors with gai_strerror, retire the PID marker and release the lock on all startup-failure paths, reject an exhausted listener candidate list before accept, and close/unlink/release on fatal accept exit.
+- Extend the existing p910nd source contract to pin the cleanup ordering and failure paths. The GNU89 ASan/UBSan I/O/SIGPIPE policy suite remains the runtime regression; exact-head p910nd Actions and XY-C1 validation are required for integration. No printer hardware result is claimed.
+
+---
+
 ## 2026-11-28 — Resolve LPD response-helper source checker signature
 
 - Exact LPRng run on `49ca3c4d23e316f63f79dd0445865bc03728c61d` failed in the Python source contract before checking `lpd_send_client_response`: the checker searched for `static int lpd_send_client_response(` on one line, while the C source places `static int` and the function name on separate lines.

@@ -143,4 +143,29 @@ assert server_lifecycle.index(lock_acquire) < server_lifecycle.index(pidfile_ope
     "p910nd must acquire its blocking singleton lock before publishing PID"
 )
 
+# Every post-publication server startup/accept failure must retire the PID
+# record as well as release the singleton lock.
+server_source = SOURCE[server_start:server_end]
+gai_error_at = server_source.index("if (gai_result != 0)")
+gai_error_end = server_source.index("ressave = res", gai_error_at)
+gai_error = server_source[gai_error_at:gai_error_end]
+assert "gai_strerror(gai_result)" in gai_error
+assert "(void)unlink(pidfilename);" in gai_error
+assert "free_lock();" in gai_error
+assert "exit(1);" in gai_error
+
+listener_failure_at = server_source.index("if (res == NULL)", server_source.index("while (res)"))
+listener_failure_end = server_source.index("for (;;)", listener_failure_at)
+listener_failure = server_source[listener_failure_at:listener_failure_end]
+assert "(void)unlink(pidfilename);" in listener_failure
+assert "freeaddrinfo(ressave);" in listener_failure
+assert "free_lock();" in listener_failure
+assert "exit(1);" in listener_failure
+
+accept_failure_at = server_source.index('dolog(LOGOPTS, "accept: %m\\\\n");')
+accept_failure = server_source[accept_failure_at:]
+assert "(void)close(netfd);" in accept_failure
+assert "(void)unlink(pidfilename);" in accept_failure
+assert accept_failure.index("(void)close(netfd);") < accept_failure.index("(void)unlink(pidfilename);") < accept_failure.index("free_lock();")
+
 print("p910nd bidirectional SIGPIPE, stream-I/O and PID publication source contract: PASS")
