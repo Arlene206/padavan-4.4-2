@@ -1,3 +1,11 @@
+## 2026-11-29 — Fail safely when LPD cannot open its printer status file
+
+- `check_prn_status()` unconditionally passed the result of `fopen("/var/state/printstatus.txt", "w")` to `fprintf()` and `fclose()`. A missing/unwritable state directory or storage error therefore dereferenced a NULL `FILE *` and could terminate the LPD worker during print-state notification.
+- Added a NULL check immediately after `fopen()`, logs the filesystem error with `syslog`, and returns without disturbing printer I/O. The status file remains best-effort; failure to publish status no longer crashes the print service.
+- Extended the LPRng source contract to require the open check before any write and the close only after guarded writes. Exact-head LPRng and firmware Actions are required; no printer-hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Close the printer-mode probe file before returning
 
 - Follow-up inspection of `check_par_usb_prn()` found a second lifetime bug: the successful `status:` branch returned immediately from inside the `fgets()` loop, bypassing the common `fclose(fp)` and leaking one procfs descriptor on each successful probe. This routine is used by both the NetUSB OPEN path and raw printer open path.

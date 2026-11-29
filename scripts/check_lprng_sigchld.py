@@ -200,4 +200,12 @@ assert "while( (result = plp_waitpid(pid,&status,0)) != pid )" not in lpc_source
 assert lpq_source.count("plp_waitpid_with_retry(pid,&procstatus)") == 1
 assert "while( (n = plp_waitpid(pid,&procstatus,0)) != pid )" not in lpq_source
 
+
+status_fn = handler_body("void check_prn_status(char *status_prn, char *cliadd_prn)")
+open_check = status_fn.index("if (STATUSFILE == NULL)")
+status_write = status_fn.index("fprintf(STATUSFILE")
+status_close = status_fn.index("fclose(STATUSFILE)")
+assert open_check < status_write < status_close
+assert "syslog(LOG_ERR, " in status_fn[open_check:status_write]
+
 print("LPRng signal-handler safety integration contract: PASS")

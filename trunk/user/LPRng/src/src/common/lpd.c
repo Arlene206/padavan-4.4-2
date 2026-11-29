@@ -1448,6 +1448,10 @@ void checkstatus_usb_par()
 void check_prn_status(char *status_prn, char *cliadd_prn)
 {
 	STATUSFILE=fopen("/var/state/printstatus.txt", "w");
+	if (STATUSFILE == NULL) {
+		syslog(LOG_ERR, "cannot open printer status file: %m");
+		return;
+	}
 	if(cliadd_prn == NULL)
 	{
 		fprintf(STATUSFILE, "PRINTER_USER=\"\"\n");
