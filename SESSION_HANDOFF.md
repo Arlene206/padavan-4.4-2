@@ -1,3 +1,22 @@
+## 2026-11-29 — Align DNSMasq source contract with port-53 handoff
+
+- Parent main SHA: `3217d55eca4832dbc9b0a41089fb5648d00e99fc`; frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- First exact-SHA DNSMasq lifecycle run #46213839324 found one stale assertion in `scripts/check_smartdns_dnsmasq_config.py:456`: it required a single unconditional `/sbin/restart_dhcpd` call before `smartdns_stop_process`. The new implementation deliberately uses a restart wrapper and branches ordering by saved listener port. The six newly added port-53 shell regression cases all executed and PASS before the checker failed.
+- Updated the source-contract assertions to require the real restart wrapper, preserve non-53 reload-before-stop ordering, and separately require port-53 process-state check → verified SmartDNS stop → DNSMasq restart → restore-on-failure. No production source/test behavior changed in this follow-up.
+- Exact parent commit `3217d55`: AI docs #46213839342 PASS; Process lifecycle #46213839260 PASS; DNSMasq lifecycle #46213839324 FAIL only on stale checker assertion; Process inventory #46213839282 and USB storage #46213839262 were IN_PROGRESS; XY-C1 Firmware Validation #46213839328 IN_PROGRESS. Check the new checker-fix SHA, then recheck pending product build and independent workflows.
+
+## First action for the next GPT
+
+1. Inspect exact-SHA DNSMasq lifecycle, AI docs, Process/inventory, USB hotplug and XY-C1 Build/TRX/artifact runs for this checker-only correction. If DNSMasq still fails, read the first causal log.
+2. Recheck parent XY-C1 run #46213839328; Build/TRX/artifact were still pending at this handoff.
+3. Continue with a separate repository stability/security defect after exact-SHA results; backup remains frozen, and main updates must use full atomic trees plus expected-SHA non-force leases.
+
+## Session boundary
+
+The SmartDNS port-53 production fix and six regression cases are already present in `3217d55`; all six cases passed in the exact DNSMasq job before its final stale source-check assertion. This commit changes only that assertion and the handoff/log. No XY-C1 L3 or physical-router L4 claim until the corresponding gates pass.
+
+---
+
 ## 2026-11-29 — Avoid DNSMasq/SmartDNS port-53 bind collision on disable
 
 - Parent main SHA: `aa3a4aa9c81bef42aa3b103b68b893e3da6a852d`; archival backup remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`.

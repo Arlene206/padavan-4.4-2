@@ -1,3 +1,12 @@
+## 2026-11-29 — Align DNSMasq source contract with port-53 handoff
+
+- Parent SHA: `3217d55eca4832dbc9b0a41089fb5648d00e99fc`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact DNSMasq lifecycle #46213839324 ran all six new port-53 handoff regressions successfully, then failed at the old source contract `stop.index("/sbin/restart_dhcpd")`. The source now dispatches through `smartdns_restart_dnsmasq()` and intentionally has different order for 53 vs non-53. Updated checker to validate both branches and restoration ordering; production files unchanged.
+- Parent `3217d55`: AI docs #46213839342 and Process lifecycle #46213839260 PASS; Process inventory #46213839282, USB storage #46213839262 and XY-C1 #46213839328 in progress. New exact-SHA actions pending.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 — Avoid DNSMasq/SmartDNS port-53 bind collision on disable
 
 - Parent SHA: `aa3a4aa9c81bef42aa3b103b68b893e3da6a852d`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.

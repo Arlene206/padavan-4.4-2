@@ -450,11 +450,19 @@ assert "nvram set sdns_enable=0" in rollback
 assert "Stop_smartdns" in rollback
 assert "DNSMasq 回滚未完成" in rollback
 assert start.count("smartdns_start_config_rollback") == 8
-# DNSMasq must successfully reload the resolver config before SmartDNS is
-# stopped, and a failed reload must preserve the daemon and saved retry state.
+# Non-53 upstreams reload while SmartDNS remains available. Port 53 must
+# release the SmartDNS socket before DNSMasq is allowed to bind it.
+restart_helper = body(smartdns, "smartdns_restart_dnsmasq")
+assert "/sbin/restart_dhcpd >/dev/null 2>&1" in restart_helper
 stop_compact = " ".join(stop.split())
-assert stop.index("Change_dnsmasq stop") < stop.index("/sbin/restart_dhcpd") < stop.index("smartdns_stop_process")
+assert stop.index("Change_dnsmasq stop") < stop.index("smartdns_restart_dnsmasq") < stop.index("Change_iptable stop")
 assert '[ "$smartdns_state_saved" = 1 ]' in stop
+assert '[ "$smartdns_port53_handoff" = 0 ]' in stop
+port53_handoff = stop.split('if [ "$smartdns_port53_handoff" = 1 ]; then', 1)[1]
+assert port53_handoff.index("smartdns_process_state") < port53_handoff.index("smartdns_stop_process")
+assert port53_handoff.index("smartdns_stop_process") < port53_handoff.index("smartdns_restart_dnsmasq")
+assert "smartdns_restore_previous_instance" in port53_handoff
+assert "port-53 handoff failed; retaining saved state for retry" in port53_handoff
 assert 'return "$dnsmasq_restart_status"' in stop
 assert 'preserving running daemon and saved state' in stop
 assert 'dnsmasq_restart_status=$?' in start
