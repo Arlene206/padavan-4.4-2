@@ -1,3 +1,14 @@
+## 2026-11-29 — Propagate AliDDNS failure-state persistence errors
+
+- Parent SHA: `6589ad6227bf9c845d272e1e4014953b56e46b57`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Replaced unchecked failure-state `nvram set aliddns_last_act=...` with the existing checked writer; logs storage errors and returns the exact NVRAM status. All six failed-update call sites now propagate the helper result.
+- Added shell fault injection for lookup failure plus NVRAM status 37, and Python integration assertions for the checked failure-state writer and six caller return paths.
+- Parent Process/AI handoff workflows #46212010518/#46212010540 passed. XY-C1 Build/TRX/artifact passed on separate production SHA `d0c76a0...`.
+- Exact-head AliDDNS Actions pending; no router runtime claim.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 — Correct PPPoE checker regex escaping
 
 - Parent SHA: `ecc229d305e0642e9ed79fcb09b581434fd4825e`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.

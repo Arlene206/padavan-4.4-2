@@ -86,6 +86,7 @@ enc = function_body(source, "enc() {")
 send_request = function_body(source, "send_request() {")
 response_ok = function_body(source, "aliddns_response_ok() {")
 nvram_writer = function_body(source, "aliddns_nvram_write_checked() {")
+update_failed = function_body(source, "aliddns_update_failed() {")
 hmac_helper = function_body(source, "aliddns_hmac_sha1() {")
 info = function_body(source, "arDdnsInfo() {")
 update = function_body(source, "arDdnsUpdate() {")
@@ -214,6 +215,11 @@ require('query_ok=0' in update and
         "failed record discovery must never be treated as a valid empty record set")
 require("return 2" in info and '"$info_status" -eq 2' in ddns_check,
         "valid empty-record responses must remain distinguishable from transport/API failures")
+require('aliddns_nvram_write_checked aliddns_last_act' in update_failed and
+        'return "$aliddns_update_status"' in update_failed and
+        '更新失败状态未能保存' in update_failed and
+        len(re.findall(r'aliddns_update_failed\s*\n\s*return \$\?', update)) == 6,
+        "AliDDNS failed-state persistence must be checked and propagated to all callers")
 require('[ "$#" -eq 2 ]' in nvram_writer and
         'nvram set "$1=$2"' in nvram_writer and
         'return "$aliddns_nvram_status"' in nvram_writer,

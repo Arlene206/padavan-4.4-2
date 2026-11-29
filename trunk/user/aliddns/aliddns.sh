@@ -769,9 +769,14 @@ aliddns_response_ok() {
 }
 
 aliddns_update_failed() {
-	nvram set aliddns_last_act="$(date '+%Y-%m-%d %H:%M:%S')   更新失败"
+	if aliddns_nvram_write_checked aliddns_last_act "$(date '+%Y-%m-%d %H:%M:%S')   更新失败"; then
+		aliddns_update_status=1
+	else
+		aliddns_update_status=$?
+		logger -t "AliDDNS" "更新失败状态未能保存 (status=$aliddns_update_status)"
+	fi
 	logger -t "【AliDDNS动态域名】" "更新失败"
-	return 1
+	return "$aliddns_update_status"
 }
 
 aliddns_ipv4_valid() {
@@ -1150,14 +1155,14 @@ esac
 		aliddns_ipv6_valid "$hostIP" || {
 			logger -t "【AliDDNS动态域名】" "拒绝更新无效的 IPv6 地址"
 			aliddns_update_failed
-			return 1
+			return $?
 		}
 	else
 		domain_type="A"
 		aliddns_ipv4_valid "$hostIP" || {
 			logger -t "【AliDDNS动态域名】" "拒绝更新无效的 IPv4 地址"
 			aliddns_update_failed
-			return 1
+			return $?
 		}
 	fi
 
@@ -1184,7 +1189,7 @@ esac
 	timestamp=$(date -u "+%Y-%m-%dT%H%%3A%M%%3A%SZ")
 	if [ "$query_ok" != "1" ]; then
 		aliddns_update_failed
-		return 1
+		return $?
 	fi
 
 	if [ -z "$aliddns_record_id" ]; then
@@ -1193,13 +1198,13 @@ esac
 		if [ "$request_status" -ne 0 ] || ! aliddns_response_ok "$response"; then
 			logger -t "【AliDDNS动态域名】" "添加记录请求失败"
 			aliddns_update_failed
-			return 1
+			return $?
 		fi
 		aliddns_record_id=$(printf '%s\n' "$response" | get_recordid)
 		if [ -z "$aliddns_record_id" ]; then
 			logger -t "【AliDDNS动态域名】" "添加记录响应缺少记录ID"
 			aliddns_update_failed
-			return 1
+			return $?
 		fi
 		echo "added record $aliddns_record_id"
 		logger -t "【AliDDNS动态域名】" "添加的记录  $aliddns_record_id"
@@ -1209,7 +1214,7 @@ esac
 		if [ "$request_status" -ne 0 ] || ! aliddns_response_ok "$response"; then
 			logger -t "【AliDDNS动态域名】" "更新记录请求失败"
 			aliddns_update_failed
-			return 1
+			return $?
 		fi
 		echo "updated record $aliddns_record_id"
 		logger -t "【AliDDNS动态域名】" "更新的记录  $aliddns_record_id"

@@ -1,3 +1,23 @@
+## 2026-11-29 — Propagate AliDDNS failure-state persistence errors
+
+- Parent main SHA: `6589ad6227bf9c845d272e1e4014953b56e46b57`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Parent exact-head Process inventory/lifecycle #46212010518 PASS and AI handoff documentation #46212010540 PASS. Production XY-C1 firmware SHA `d0c76a0ee43526eea15d30021b109e054720ad77` has Build, TRX verification and artifact upload PASS; this AliDDNS change is independent and has its own shell/API regression gate.
+- Found an AliDDNS failure-path defect: `aliddns_update_failed()` used unchecked raw `nvram set aliddns_last_act=...`, always returned generic 1, and its six callers discarded its result with `return 1`. If failure-status persistence itself failed, the UI could retain stale state and the actual NVRAM error was hidden. It now uses `aliddns_nvram_write_checked`, logs the persistence error, returns the exact NVRAM status, and all six callers propagate that status while preserving generic 1 when the status write succeeds.
+- Added shell fault injection: an injected lookup failure plus `aliddns_last_act` NVRAM status 37 must return 37 and emit both the low-level and contextual error logs. The Python source contract checks the helper and all six caller returns.
+- No local device/runtime claim. Exact-head AliDDNS API/shell Action is required for this slice.
+
+## First action for the next GPT
+
+1. Inspect the exact-head AliDDNS shell/API regression and integration contract; repair any failure at its cause.
+2. Continue the P1 RC startup-result propagation queue with a bounded independent defect and regression.
+3. Keep the frozen backup untouched; main-only complete-tree commits with expected-SHA non-force updates. Preserve exact SHA CI boundaries.
+
+## Session boundary
+
+Continue on `main`; startup recovery is complete and must not be repeated.
+
+---
+
 ## 2026-11-29 — Correct PPPoE checker regex escaping
 
 - Parent main SHA: `ecc229d305e0642e9ed79fcb09b581434fd4825e`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

@@ -254,6 +254,20 @@ fi
 grep -Fq 'aliddns_last_act=' "$NVRAM_LOG" && grep -Fq '更新失败' "$NVRAM_LOG" ||
 	fail "failed lookup did not publish a failure status"
 
+# Failure-state persistence errors must not be hidden by the original update
+# failure (for example, a DNS lookup error).
+reset_scenario lookup-failure
+FAIL_NVRAM_KEY=aliddns_last_act
+FAIL_NVRAM_STATUS=37
+export FAIL_NVRAM_KEY FAIL_NVRAM_STATUS
+persist_status=0
+arDdnsUpdate || persist_status=$?
+[ "$persist_status" -eq 37 ] || fail "failed-state NVRAM error was hidden by the lookup failure"
+grep -Fq 'NVRAM write failed for aliddns_last_act (status=37)' "$LOGGER_LOG" ||
+	fail "failed-state NVRAM writer error was not logged"
+grep -Fq '更新失败状态未能保存 (status=37)' "$LOGGER_LOG" ||
+	fail "failure-state persistence error was not associated with the update failure"
+
 # HTTP 200 API error payloads are not successful updates.
 reset_scenario update-api-error
 if arDdnsUpdate; then
