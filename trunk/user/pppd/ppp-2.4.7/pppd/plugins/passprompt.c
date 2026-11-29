@@ -13,6 +13,8 @@
 #include <sys/wait.h>
 #include <syslog.h>
 #include "pppd.h"
+#include "../pppd_passprompt_io_policy.h"
+#include "../pppd_wait_retry_policy.h"
 #include "pppd_passprompt_exit_policy.h"
 
 char pppd_version[] = VERSION;
@@ -25,6 +27,20 @@ static option_t options[] = {
       OPT_STATIC, NULL, PATH_MAX },
     { NULL }
 };
+
+static ssize_t
+passprompt_read_call(int fd, void *buffer, size_t length, void *context)
+{
+    (void)context;
+    return read(fd, buffer, length);
+}
+
+static pid_t
+passprompt_waitpid_call(pid_t child, int *status, int options, void *context)
+{
+    (void)context;
+    return waitpid(child, status, options);
+}
 
 static int promptpass(char *user, char *passwd)
 {
@@ -72,12 +88,13 @@ static int promptpass(char *user, char *passwd)
     close(p[1]);
     readgood = 0;
     do {
-	red = read(p[0], passwd + readgood, MAXSECRETLEN-1 - readgood);
+	red = pppd_passprompt_read_with_retry(
+            p[0], passwd + readgood, MAXSECRETLEN-1 - readgood,
+            passprompt_read_call, NULL);
 	if (red == 0)
 	    break;
 	if (red < 0) {
-	    if (errno == EINTR)
-		continue;
+	    /* The helper already exhausted its bounded EINTR retry budget. */
 	    error("Can't read secret from %s: %m", promptprog);
 	    readgood = -1;
 	    break;
@@ -87,15 +104,10 @@ static int promptpass(char *user, char *passwd)
     close(p[0]);
 
     /* now wait for child to exit */
-    wait_result = waitpid(kid, &wstat, 0);
-    while (wait_result < 0) {
-	if (errno == EINTR) {
-	    wait_result = waitpid(kid, &wstat, 0);
-	    continue;
-	}
-	warn("error waiting for %s: %m", promptprog);
-	break;
-    }
+    wait_result = pppd_waitpid_with_retry(kid, &wstat, 0,
+                                          passprompt_waitpid_call, NULL);
+    if (wait_result != kid)
+        warn("error waiting for %s: %m", promptprog);
 
     if (readgood < 0)
 	return 0;

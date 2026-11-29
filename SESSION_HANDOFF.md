@@ -1,38 +1,37 @@
-# Active session update — preserve UQMI child reaping after interrupted waitpid
+# Active session update — bound PPPD PAP passprompt pipe I/O and child waits
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`, branch `main`; source baseline for this slice: `05eb9992d2b3e79212266807521ead9a3d17114e`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only.
-- Startup protocol and earlier handoff were recovered once; do not repeat those audits.
-- Main history includes bounded-I/O/process fixes for USB printer exec pipes, RC storage/Samba/Optware, XUPnP, watchdog/firewall procfs, LAN auth/RWFS Optware, OpenVPN PID-file reads, shared shutils stdio, Samba child waits, PPPD SIGCHLD reaping and PPPD PAP passprompt child-status handling.
-- PPPD reaper: source fix `29cba0975592c4c7b1a96c109ea2415cc02c5135`; AI #46218083133, VPN lifecycle #46218083116 and inventory #46218083171 PASS. Process validation run #46218131285 on checker-only descendant `61a8c7d` PASS. XY-C1 #46218083135 remained at Build last checked; TRX/artifact not yet confirmed.
-- PPPD passprompt fail-closed fix: current parent `05eb9992d2b3e79212266807521ead9a3d17114e`; AI handoff #46218406571 PASS. Process #46218406560 and inventory #46218406548 were in progress; NVRAM #46218406627 was in progress. Local GNU89/Werror/ASan/UBSan regression PASS; full MIPS plugin build not claimed.
+- Repository: `Arlene206/padavan-4.4-2`, development branch `main`.
+- Parent SHA for the current passprompt slice: `bdcb90c526bbd287cb79931c3f2380987a13b373`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Startup protocol, root handoff and backup state were recovered once. Do not repeat the startup audit.
+- Prior UQMI/libubox waitpid fix is source commit `e83e2155d9a07a090d229b3c2b136ef29da6a525`. Its exact USB modem WDM/NDIS run `46218657303`, Process inventory `46218657159` and NVRAM audit `46218657172` passed. The AI documentation contract failed on that source commit due to a missing literal, then passed on docs-only descendant `bdcb90c526bbd287cb79931c3f2380987a13b373` in run `46218797319`. XY-C1 run `46218657178` was still in progress at the last check (Build XY-C1 active; TRX and artifact pending); do not claim L3.
 
 ## Active task
 
-UQMI/libubox child reaper:
-- `trunk/user/uqmi/libubox/uloop.c::uloop_handle_processes()` cleared `do_sigchld` before calling raw `waitpid(-1, ..., WNOHANG)`. If waitpid returned EINTR, the reaper returned with no retry/deferred event, potentially leaving a child zombie and its registered process callback uncalled indefinitely.
-- The fix bounds consecutive EINTR retries at eight and schedules a one-second uloop timeout on exhaustion; the timeout callback re-arms `do_sigchld`, so recovery doesn't depend on a second child exit and doesn't busy-spin.
-- Added callback-driven GNU89/Werror ASan/UBSan tests for budget, exhaustion, ECHILD, no-ready-child and missing callback, plus a source-contract checker and USB-modem workflow integration.
+PPPD PAP passprompt child I/O:
+- `trunk/user/pppd/ppp-2.4.7/pppd/plugins/passprompt.c` previously retried the parent password-pipe `read()` and blocking `waitpid(kid)` indefinitely on repeated EINTR.
+- Bound pipe reads to eight consecutive EINTR retries using a callback-injectable policy; reuse PPPD's existing eight-retry exact-child waitpid policy. Exhaustion and non-EINTR errors fail closed; preserve EOF, partial reads and successful exact-child status checks.
+- Added a GNU89/Werror/ASan/UBSan read-policy regression, passprompt source-contract assertions, and Process/XY-C1 workflow trigger coverage.
 
 ## Verification boundary
 
-- Local UQMI/libubox wait-policy C regression: PASS with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
-- Exact-source USB modem lifecycle/workflow and full MIPS UQMI/libubox build are pending.
-- On `05eb999`, AI handoff #46218406571 PASS; Process lifecycle #46218406560, Process inventory #46218406548 and NVRAM #46218406627 were in progress at last poll.
-- No L3 unless same-source XY-C1 Build, TRX and artifact upload all PASS. No physical-router L4 claim.
+- Local GNU89/`-Wall -Wextra -Werror` and UBSan read-policy regression: PASS. ASan binary compiled, but this container's runtime refused execution because it was not first in the initial library list; exact GitHub Actions ASan validation is pending.
+- This slice is committed atomically to `main`; its exact-head Process/XY-C1 Actions must be checked before claiming CI validation.
+- The prior UQMI exact-source CI listed above is complete except XY-C1 Build/TRX/artifact run `46218657178`, which remains pending at last observation.
+- No local full MIPS/uClibc pppd build and no physical-router L4 verification are claimed.
 
 ## Exact first action for the next GPT
 
-1. Check this UQMI reaper commit's exact USB modem workflow/source-contract and AI documentation runs; fix any causal failures.
-2. Poll the passprompt exact Process/inventory/NVRAM runs and the PPPD-source XY-C1 build/TRX/artifact; continue an independent production wait/reap audit while jobs run.
-3. Keep the backup frozen; don't repeat the startup audit.
+1. Check the Process lifecycle and XY-C1 Actions for the exact passprompt commit SHA; repair any causal failure on the next atomic `main` commit.
+2. Recheck UQMI XY-C1 run `46218657178` on exact source SHA `e83e2155d9a07a090d229b3c2b136ef29da6a525`; only report L3 if Build, TRX and artifact upload all succeed.
+3. Continue the targeted bounded wait/read audit across remaining PPP/network daemons, selecting only new production defects.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST compare this checkpoint against live source SHA, exact-head Actions, validation boundary, blockers and first action. If accurate, do not make a documentation-only commit.
+Every session must compare this checkpoint against live source SHA, exact-head Actions, verification boundary, blockers and first action. A document edit is conditional; if accurate, do not create a documentation-only commit.
 
 ## Cross-session execution mandate
 
-Every logical task must produce one atomic main commit. Before context exhaustion, finish a safe slice, publish all changed blobs in one complete Git tree and commit, then update main non-forced against its exact expected parent SHA and record exact tests, CI status and verification boundary.
+For each logical task, finish the source, regression, workflow and justified documentation changes in one atomic Git tree and commit. Re-fetch live `main` before writing, use one non-forced compare-and-swap ref update with its exact expected parent SHA, and never modify the frozen backup.

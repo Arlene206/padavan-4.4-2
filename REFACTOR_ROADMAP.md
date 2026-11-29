@@ -435,7 +435,8 @@ Current implementation checkpoint (2026-11-23):
 
 ## Priority queue
 - VERIFIED L2 — Samba passdb child wait bounded EINTR and fenced exact-child cleanup; regression #46217580750 and AI #46217580689 PASS on 30d502. XY-C1 L3 still pending.
-- P2 — UQMI/libubox child reaper: bound waitpid EINTR in uloop; after eight interruptions, retry through a deferred timeout which re-arms do_sigchld. Host ASan/UBSan PASS; exact USB-modem Actions pending.
+- VERIFIED L2 — UQMI/libubox child reaper: bounded waitpid EINTR retries plus a one-second deferred retry that re-arms do_sigchld. USB modem WDM/NDIS #46218657303, Process inventory #46218657159 and NVRAM audit #46218657172 PASS on exact source SHA e83e2155d9a07a090d229b3c2b136ef29da6a525; AI handoff contract #46218797319 PASS on docs-only descendant bdcb90c. XY-C1 #46218657178 was still running the Build step at last check; TRX/artifact not yet confirmed, so L3 remains pending.
+- P2 — PPPD PAP passprompt: bound parent pipe-read and exact-child waitpid EINTR retries at eight; retain fail-closed child-exit validation. GNU89/Werror/ASan/UBSan read-policy regression, source contract and exact Process/XY-C1 triggers added in this slice; exact-head validation pending.
 - VERIFIED L2 — OpenVPN process-identity and server callback PID-file reads use bounded EINTR retries; VPN server lifecycle #46216461748 and OpenVPN client-secret #46216461712 PASS on c6fb3cc, and AI handoff #46216592426 PASS on e3d809c. Firmware L3 remains tied to a single exact-SHA Build/TRX/artifact result.
 - P2 — L3 verification: exact main 30d502 Samba, AI, Process, inventory, NVRAM and USB Actions PASS; XY-C1 #46217580687 remained in Build, so TRX/artifact were pending. Continue the cross-userland lifecycle/I/O scan.
 

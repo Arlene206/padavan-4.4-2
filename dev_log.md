@@ -1,5 +1,13 @@
 ## 2026-11-29 — Preserve UQMI child reaping after waitpid EINTR
 
+## 2026-11-29 — Bound PPPD PAP passprompt pipe I/O interruptions
+
+- Production defect: `plugins/passprompt.c` retried parent-side password-pipe `read()` and blocking `waitpid(kid)` on EINTR without a retry limit. A sustained signal storm could hold PPP authentication in an unbounded retry loop.
+- Reused PPPD's eight-interruption waitpid policy for the exact prompt child and added an injectable eight-interruption read policy. Both preserve ordinary/partial read and exit semantics; exhausted or non-EINTR failures remain fail-closed and the secret is not accepted unless the exact child exits successfully.
+- Added GNU89/Werror/ASan/UBSan policy coverage for successful read after the retry budget, bounded exhaustion, EIO, EOF, missing callback and invalid buffer; expanded the passprompt source contract and exact Process/XY-C1 path filters.
+- Local GNU89/`-Wall -Wextra -Werror` and UBSan regression PASS. The ASan binary compiled, but this container could not execute it because its runtime reported it was not first in the initial library list; GitHub Actions ASan validation remains pending. No local full MIPS/uClibc pppd build or router/hardware L4 claim.
+
+
 - Parent main SHA: 05eb9992d2b3e79212266807521ead9a3d17114e; frozen backup unchanged.
 - Fixed `uloop_handle_processes()`: it cleared `do_sigchld` before the waitpid drain, then returned on EINTR. A competing signal could therefore consume the only reaper trigger and leave a child zombie/callback pending.
 - Added an eight-interruption wait policy; exhaustion schedules a one-second uloop timeout which re-arms `do_sigchld`. This preserves bounded work per event-loop turn and avoids a tight retry spin.
