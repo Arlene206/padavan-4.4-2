@@ -360,9 +360,10 @@ for marker in (
     "#define DHCP_LEASE_DEFAULT_DURATION_SECONDS 3600U",
     "#define DHCP_LEASE_MIN_DURATION_SECONDS 16U",
     "#define DHCP_LEASE_MAX_DURATION_SECONDS 0x0fffffffU",
-    "dhcp_lease_effective_duration_seconds(option, seconds)",
+    "dhcp_lease_effective_duration_seconds(const char *option,",
 ):
     assert marker in policy, marker
+assert "dhcp_lease_effective_duration_seconds(option, lease_seconds)" in callback_policy
 for key in (
     "lan_ipaddr_t", "lan_netmask_t", "lan_gateway_t", "lan_dns_t",
     "lan_domain_t", "lan_wins_t", "lan_lease_t",
