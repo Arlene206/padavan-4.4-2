@@ -180,7 +180,9 @@ assert "unsigned char *cursor = (unsigned char *)product;" in discovery_policy
 assert "*cursor >= (unsigned char)'a'" in discovery_policy
 assert "*cursor <= (unsigned char)'z'" in discovery_policy
 assert "test_product_ascii_uppercase_preserves_non_ascii_bytes" in test
-log_writer = body(source, "void hotplug_print(const char *format)")
+log_writer_start = source.rindex("void hotplug_print(const char *format)")
+log_writer_end = source.index("\\n}\\n", log_writer_start)
+log_writer = source[log_writer_start:log_writer_end]
 assert "u2ec_log_write_message(fp, format)" in log_writer
 assert "fprintf(fp, format)" not in log_writer
 assert "fputs(message, stream)" in log_policy

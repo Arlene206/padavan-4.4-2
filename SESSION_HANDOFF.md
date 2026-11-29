@@ -1,6 +1,6 @@
 ## 2026-11-29 — Write U2EC log messages as literal text
 
-- Parent main `63d0720cf3ef196083645f2006dd06a5fc3dab30` passes the U2EC high-byte classifier regression and corrected source checker (#46287010298), MiniUPnP (#46287010322) and AI handoff (#46287010338). This slice fixes a separate log-output format-string misuse in `hotplug_print()`.
+- Parent main `256184ab3fe6931100e30653fa5cf23648f398e1` contains the literal U2EC log writer helper. Its GNU89/Werror ASan/UBSan binary passed; the source checker failed because its function-body locator matched the earlier prototype, not the definition. This commit scopes the assertion to the final definition; production code and test behavior are unchanged.
 - Earlier AP hostname serialization and infosvr bounded PID-file/daemonization fixes remain intact.
 - AP race: `update_hosts_ap()` acquires `DNSMASQ_HOSTNAME_LOCK_FILE` before the two-key temporary lease snapshot and holds it through files and kernel-name publication. BOUND/RENEW and queued PID 1 refresh use the same current-tuple path. Deconfig only publishes static host identity after route/address/resolver cleanup and static metadata commit; host publish errors return to `DECONFIG_PENDING`.
 - AP production host identity serialization L3 is confirmed on exact SHA `aae4d386e56ca648173dfdddce0afc75a3665ee1` (XY-C1 Build/TRX/artifact #46285189453 PASS). DNSMasq, WAN route, MiniUPnP and AI also passed on that SHA; HTTPD #46285525217 and Process #46285525174 subsequently passed on exact checker-fix SHA `c7fcde9`.
@@ -9,7 +9,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; branch: `main`; source parent SHA: `63d0720cf3ef196083645f2006dd06a5fc3dab30`. The current atomic U2EC slice fixes signed-char undefined behavior in USB product-name classification and adds a high-byte regression.
+- Repository: `Arlene206/padavan-4.4-2`; branch: `main`; checker-repair parent SHA: `256184ab3fe6931100e30653fa5cf23648f398e1`. The current atomic U2EC slice fixes signed-char undefined behavior in USB product-name classification and adds a high-byte regression.
 - U2EC product-name discovery is in `trunk/user/u2ec/src/testusb.c`; the policy/test/checker paths already belong to `.github/workflows/u2ec-socket-io-stability.yml`, so the new commit will trigger both targeted host validation and XY-C1 (via firmware input path).
 - Backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not change it.
 
@@ -29,11 +29,11 @@
 
 ## Active task
 
-`hotplug_print()` passed its sole string argument directly as `fprintf()`'s format string even though it has no variadic arguments. A log message containing `%s`, `%n` or another conversion therefore invokes undefined behavior and may write through an invalid pointer. The new helper writes the message literally with `fputs()`; a tmpfile regression checks exact `%`-token preservation.
+`hotplug_print()` passed its sole string argument directly as `fprintf()`'s format string despite having no variadic arguments. The source now writes it through `u2ec_log_write_message()`/`fputs()`. The GNU89/Werror ASan/UBSan regression confirms `%s`, `%n` and `%08x` are emitted literally. The remaining failure is only the source checker's prototype-vs-definition scope, corrected in this follow-up.
 
 ## Exact first action for the next GPT
 
-Fetch Actions for the exact current main SHA. Require U2EC GNU89/Werror ASan/UBSan regression and production source checker to pass, plus XY-C1 Build/TRX/artifact on the same SHA. The 63d U2EC classifier checker, MiniUPnP and AI runs passed; 7a Process/MiniUPnP/AI/NVRAM passed. XY-C1 #46286724942 was still running against identical firmware source at last poll. Physical RT3352/USB printer L4 remains NOT VERIFIED.
+Fetch Actions for the exact checker-fix SHA. Require U2EC GNU89/Werror ASan/UBSan regression and production source checker to pass, plus XY-C1 Build/TRX/artifact on the same SHA. On 2561, host test, MiniUPnP, AI and Process passed; NVRAM and XY-C1 were still running at last poll. Physical RT3352/USB printer L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

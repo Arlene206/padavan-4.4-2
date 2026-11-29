@@ -1,3 +1,11 @@
+## 2026-11-29 — Fix U2EC log-writer checker scope
+
+- Parent main: `256184ab3fe6931100e30653fa5cf23648f398e1`. The new literal-log-message GNU89/Werror ASan/UBSan regression passed, proving percent conversion tokens are emitted unchanged. U2EC's source checker then failed because its generic function locator found the earlier `hotplug_print()` prototype and treated the next unrelated function body as its scope.
+- Changed the checker to locate the final `hotplug_print(const char *format)` definition explicitly before asserting the `u2ec_log_write_message(fp, format)` call and absence of `fprintf(fp, format)`. Production code and tests are unchanged.
+- Exact 2561 MiniUPnP #46287410513, AI #46287410540 and Process #46287410563 PASS; NVRAM #46287410514 and XY-C1 #46287410500 were IN_PROGRESS. Exact-head checker rerun is pending on this commit.
+
+---
+
 ## 2026-11-29 — Write U2EC log messages as literal text
 
 - Parent main: `63d0720cf3ef196083645f2006dd06a5fc3dab30`. `hotplug_print(const char *format)` called `fprintf(fp, format)` despite receiving no variadic arguments. Any log text containing a printf conversion such as `%s` or `%n` could consume nonexistent arguments, invoke undefined behavior, or write through an invalid pointer.
