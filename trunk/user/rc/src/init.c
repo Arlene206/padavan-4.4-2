@@ -52,7 +52,7 @@
 #define CONSOLE_TERMINAL	"vt100"
 #define INIT_HOME_PATH		"/home/root"
 
-static pid1_signal_state_t signal_state = { 0, 0, 0, 0, 0, 0 };
+static pid1_signal_state_t signal_state = { 0, 0, 0, 0, 0, 0, 0 };
 static int noconsole = 0;
 
 /* Synchronous faults cannot safely return to the faulting instruction. */
@@ -1112,6 +1112,7 @@ init_main_loop(void)
 		/* Wait until an event or a deferred shutdown request is pending. */
 		while (!signal_state.usr1_pending &&
 		       !signal_state.alarm_pending &&
+		       !signal_state.reap_pending &&
 		       (!signal_state.shutdown_pending || shutdown_handled)) {
 			if (pid1_signal_take_console_shell_reaped(&signal_state) &&
 			    !signal_state.shutdown_pending) {
@@ -1174,6 +1175,17 @@ init_main_loop(void)
 					sleep(1);
 				}
 			}
+		}
+
+		/*
+		 * SIGCHLD handlers have a finite EINTR budget. Continue a deferred
+		 * WNOHANG drain here, outside signal context, and pace persistent
+		 * interruption so PID 1 cannot spin while preserving the wakeup.
+		 */
+		if (signal_state.reap_pending && !signal_state.shutdown_pending) {
+			pid1_signal_reap_available_children(&signal_state, waitpid);
+			if (signal_state.reap_pending)
+				sleep(1);
 		}
 
 		/* Ordinary termination signals are handled outside signal context. */

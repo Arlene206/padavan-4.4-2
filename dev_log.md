@@ -1,3 +1,14 @@
+## 2026-11-29 — Bound PID 1 SIGCHLD reaper retries and preserve deferred wakeup
+
+- Base main SHA: `0a32f951917af6e1ce07a25667ae972debc22f11`. Production defect: `catch_sig_reap()` called `pid1_signal_reap_available_children()`, whose `waitpid(-1, NULL, WNOHANG)` loop retried EINTR without a limit. A signal storm could monopolize PID 1 in asynchronous signal context.
+- Added an eight-consecutive-EINTR budget. On exhaustion the signal-safe policy publishes `reap_pending`; PID 1's main loop treats it as a wake condition and retries the WNOHANG drain outside signal context, with a one-second delay if the retry is still interrupted. The flag retains the reap request, avoiding a lost SIGCHLD wakeup.
+- Added GNU89-compatible policy regression cases for bounded exhaustion, deferred exact-child reaping, success after eight interruptions and errno preservation. Extended `scripts/check_dev_init_boot.py` to require the handler bound and main-loop handoff.
+- Process workflow already compiles this test with GNU89/Werror/ASan/UBSan and executes the source contract; its push/pull filters already include the modified source, header, test and checker. No workflow-path edits were necessary.
+- Tests: not executed locally (no repository checkout/toolchain in this environment); exact-head Process, inventory, NVRAM, AI docs and XY-C1 Actions are PENDING for THIS COMMIT. No L3/L4 result is claimed.
+- Remaining risk: target MIPS/uClibc compilation and live signal-storm behavior require exact CI/firmware/hardware validation; next source review is the checked RC/shared-userland read and wait call sites recorded in `SESSION_HANDOFF.md`.
+
+---
+
 ## 2026-11-29 — Detect LPRng printer open failures by negative descriptor
 
 - Production defect: the ASUS `NET_CMD_ID_OPEN` path tested `fdPRN == 0` as its "failed to open printer port" condition. POSIX `open()` returns `-1` on failure, so a missing or inaccessible `/dev/usb/lp0` or `/dev/lp0` was allowed to continue through `ioctl(-1, LPGETSTATUS, ...)`; the zero-initialized status could then be interpreted as success and the client received ERR_SUCCESS.

@@ -2,44 +2,34 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; branch: `main`.
-- Latest source commit SHA at this checkpoint: `1c04f74c90df4bbbefcc7d57c7e733e767acd962` (ASUS MFP READ parameter bounds); this follow-up repairs its source-contract checker.
-- Frozen backup branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
-- Startup protocol and root recovery were completed earlier in this conversation; do not repeat the audit.
-- Exact source markers checked:
-- sigchldSignalOnly: present
-- sigactionInstall: NOT CONFIRMED
-- sigchldSetupOrder: NOT CONFIRMED
-- oneSecondWake: present
-- nonblockingGrace: NOT CONFIRMED
-- releasePidGuard: NOT CONFIRMED
-- pgpBoundedWait: NOT CONFIRMED
-- policyHasExactWait: NOT CONFIRMED
+- Repository: `Arlene206/padavan-4.4-2`; authorized development branch: `main`.
+- Source baseline before this atomic task: `0a32f951917af6e1ce07a25667ae972debc22f11`; this commit contains the PID 1 SIGCHLD reaper fix and its regression.
+- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, do not modify.
+- Startup protocol, bootstrap, handoff, roadmap, newest development-log records, main ref, backup ref and legacy PR #1 were recovered once in this session. Do not repeat the completed recovery audit.
+- No local checkout is available in this execution environment; source edits are made as one Git tree/commit directly on `main`.
 
-## Active task
+## Active engineering task
 
-LPRng printer-open failure detection:
-- The `NET_CMD_ID_OPEN` worker opens `/dev/usb/lp0` or `/dev/lp0`, but its error branch tested `fdPRN == 0`. POSIX `open()` reports failure with `-1`, so a missing/permission-denied printer device could be treated as successfully opened after `ioctl(-1, ...)` failed and the local status value remained zero.
-- Changed the descriptor sentinel to `-1` and the failure check to `fdPRN < 0`. Descriptor 0 remains a valid successful open.
-- The source checker extracts the actual `NET_CMD_ID_OPEN` case and requires the negative-descriptor check while rejecting the old zero comparison.
-- Parent SHA `de775e77814724bc87714ea8b4cae1952405b883`: LPRng #46223590828 PASS and AI docs #46223590830 PASS. This runtime change needs fresh exact-head LPRng, Process/inventory, NVRAM, AI and XY-C1 validation.
+PID 1 SIGCHLD bounded reaping:
+
+- `trunk/user/rc/src/pid1_signal_policy.h` had an unbounded `waitpid(-1, NULL, WNOHANG)` EINTR loop called by `catch_sig_reap()`. A sustained signal storm could hold PID 1 inside its SIGCHLD handler indefinitely.
+- The reaper now permits at most eight consecutive EINTR retries per pass, sets a `volatile sig_atomic_t reap_pending` flag on exhaustion, and preserves the interrupted code's `errno`.
+- `init_main_loop()` treats the flag as a wake condition and performs another nonblocking child drain outside signal context. A one-second delay follows a still-interrupted pass to prevent a hot retry loop; the pending flag preserves the only child-exit wakeup until reaping succeeds.
+- `trunk/user/rc/src/tests/pid1_signal_policy.c` covers exhaustion after the retry budget, resumption and exact-child bookkeeping, successful reaping after eight interruptions, and errno preservation.
+- `scripts/check_dev_init_boot.py` asserts both the bounded signal policy and its main-loop deferred-drain integration. Existing Process workflow path filters already include `init.c`, the policy header/test and this checker on both push and pull_request; no workflow trigger change is needed.
 
 ## Verification boundary
 
-- Source SHA `1c04f74c90df4bbbefcc7d57c7e733e767acd962`: child-reaper, PID/raw-stream I/O and READ-length policy executables all passed GNU89/Werror/ASan/UBSan; Python source checker failed only because its READ branch extraction delimiter was double-escaped. AI docs #46223436918, Process inventory #46223436787 and Process regression #46223436825 PASS. NVRAM #46223436768 and XY-C1 #46223436813 were IN_PROGRESS at last observation.
-- Checker-only repair SHA `de775e77814724bc87714ea8b4cae1952405b883`: LPRng #46223590828 PASS and AI docs #46223590830 PASS.
-- The printer-open descriptor fix is committed on a new runtime SHA; inspect its exact-head LPRng, Process/inventory, NVRAM, AI and XY-C1 checks. No L3 firmware PASS or physical-router L4 result is claimed.
+- Previous LPRng checker repair is complete: exact main SHA `de775e77814724bc87714ea8b4cae1952405b883`, LPRng push run #46223590828 PASS and AI handoff run #46223590830 PASS.
+- On source SHA `1c04f74c90df4bbbefcc7d57c7e733e767acd962`, Process lifecycle #46223436825, Process inventory #46223436787, NVRAM audit #46223436768 and AI docs #46223436918 PASS. XY-C1 #46223436813 was still IN_PROGRESS at last observation; no L3 result is claimed.
+- This commit changes PID 1 production source, its policy test and checker. Its own exact-head Process, inventory, NVRAM, AI-doc and XY-C1 Actions must be checked; no parent result substitutes for the new SHA.
+- Host GNU89/Werror/ASan/UBSan tests are wired into the Process workflow but have not been run locally in this environment. Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Check the current source snapshot's LPRng regression, Process/inventory/NVRAM/docs and XY-C1 runs above; inspect failed job logs and fix the first causal failure atomically.
-2. The older XY-C1 results #46221327252 (LPRng SIGCHLD source) and #46220546274 (Ralink 802.1X source) must be checked against their own exact SHAs; do not infer PASS from later descendant Actions.
-3. Continue the repository-wide signal-safety and bounded process wait/read audit outside the already-covered LPRng/PPPD/UQMI/802.1X slices.
+1. Fetch live `main` and inspect every push Actions run by exact `head_sha` for this commit. Triage any failed Process/source-contract job first; record pending run IDs without waiting idly.
+2. Confirm XY-C1 Build, TRX and artifact upload for this production-source SHA before claiming L3. No physical router L4 result is available.
+3. Continue the cross-userland bounded-I/O audit from the already identified call sites: `trunk/user/rc/src/rc.c` around its direct `read()`, `trunk/user/shared/src/netutils.c` around its procfs `read()`, and `trunk/user/shared/src/shutils.c` around child wait and stdio helpers. Inspect callers, progress/EOF semantics and errno handling before selecting one independent fix.
+4. Keep development on `main`, use one complete Git tree and one atomic commit per logical task, and update this handoff only when the active checkpoint changes.
 
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. Every session MUST perform an end-of-session accuracy checkpoint: inspect live main, exact-SHA Actions, the verification boundary, blockers and the first action for the next GPT. If every checkpoint fact and first action is already accurate, do not rewrite files or create a no-op commit.
-
-# Cross-session execution mandate
-
-Every logical task must land as one atomic main commit after its source and tests are complete. Create all blobs, one complete tree and one commit, then update `main` non-forced with the exact expected parent SHA. Before context exhaustion, finish a safe slice, test it, check exact-SHA Actions and leave an accurate first task. Never modify the frozen backup or ask the user what to do next.
+Before context exhaustion, finish the current safe atomic slice and keep this live handoff exact. Do not create branches or PRs; do not modify the frozen backup.

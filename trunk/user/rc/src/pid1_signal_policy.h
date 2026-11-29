@@ -6,6 +6,8 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 
+#define PID1_SIGNAL_REAP_MAX_EINTR_RETRIES 8U
+
 typedef int (*pid1_signal_set_empty_fn)(sigset_t *);
 typedef int (*pid1_signal_set_add_fn)(sigset_t *, int);
 
@@ -77,6 +79,7 @@ typedef struct {
 	volatile sig_atomic_t alarm_pending;
 	volatile sig_atomic_t console_shell_pid;
 	volatile sig_atomic_t console_shell_reaped;
+	volatile sig_atomic_t reap_pending;
 } pid1_signal_state_t;
 
 /* First shutdown request wins; discard lower-priority queued events. */
@@ -125,6 +128,11 @@ pid1_signal_take_console_shell_reaped(pid1_signal_state_t *state)
 
 typedef pid_t (*pid1_signal_waitpid_fn)(pid_t, int *, int);
 
+/*
+ * Keep SIGCHLD handling bounded. If a signal storm exhausts this budget,
+ * publish a pending drain for PID 1's main loop instead of losing the only
+ * wakeup for an already-exited child.
+ */
 static inline void
 pid1_signal_reap_available_children(pid1_signal_state_t *state,
 				    pid1_signal_waitpid_fn wait_child)
@@ -133,15 +141,27 @@ pid1_signal_reap_available_children(pid1_signal_state_t *state,
 	pid_t child_pid;
 
 	if (state && wait_child) {
+		unsigned int interruptions = 0;
+
+		state->reap_pending = 0;
 		for (;;) {
+			errno = 0;
 			child_pid = wait_child(-1, NULL, WNOHANG);
 			if (child_pid > 0) {
 				pid1_signal_record_child_reaped(
 					state, (sig_atomic_t)child_pid);
+				interruptions = 0;
 				continue;
 			}
-			if (child_pid < 0 && errno == EINTR)
+			if (child_pid < 0 && errno == EINTR) {
+				if (interruptions >=
+				    PID1_SIGNAL_REAP_MAX_EINTR_RETRIES) {
+					state->reap_pending = 1;
+					break;
+				}
+				++interruptions;
 				continue;
+			}
 			break;
 		}
 	}

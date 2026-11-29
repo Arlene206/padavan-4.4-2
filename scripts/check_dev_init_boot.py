@@ -277,6 +277,12 @@ for token in ("init_signal_set_empty", "init_signal_mask_add_group",
 assert "sigemptyset(&sa.sa_mask)" not in signal_init
 assert "sigaddset(&sa.sa_mask" not in signal_init
 assert "pid1_signal_empty_set" in signal_policy and "pid1_signal_add_set" in signal_policy
+signal_reaper = c_function(signal_policy, "pid1_signal_reap_available_children(")
+assert "PID1_SIGNAL_REAP_MAX_EINTR_RETRIES 8U" in signal_policy
+assert "interruptions >= PID1_SIGNAL_REAP_MAX_EINTR_RETRIES" in signal_reaper
+assert "state->reap_pending = 1;" in signal_reaper
+assert "test_pid1_signal_reaper_bounds_and_resumes();" in signal_test
+assert "state.reap_pending == 1" in signal_test and "state.reap_pending == 0" in signal_test
 child_shell = c_function(init, "run_shell(int timeout, int nowait)")
 child_shell_compact = "".join(child_shell.split())
 child_mask_at = child_shell_compact.index("pid1_signal_empty_set(sigemptyset,&child_mask)")
@@ -291,6 +297,9 @@ for token in ("fake_signal_empty", "fake_signal_add", "fake_empty_errno = 0",
               "fake_add_errno = 0", "!= EIO", "!= EACCES", "!= ERANGE"):
     assert token in signal_test, "PID 1 signal mask unit case missing: " + token
 assert "return first_status;" in signal_init
+assert "!signal_state.reap_pending" in loop
+assert "if (signal_state.reap_pending && !signal_state.shutdown_pending)" in loop
+assert "pid1_signal_reap_available_children(&signal_state, waitpid);" in loop
 assert "signal_status = init_signals();" in loop
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
 assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
