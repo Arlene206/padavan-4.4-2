@@ -170,7 +170,7 @@ for token in ("O_NOFOLLOW", "F_SETLK", "st_nlink != 1",
               "st_uid != geteuid()", "st_mode & 077",
               "service_wait_seconds(1)", "rc_lifecycle_lock_retry_interrupted"):
     assert token in lock_header
-assert "Never unlink this inode while locked" in lock_header
+assert "Keep this inode stable" in lock_header
 for token in ("test_rejects_symlink", "test_rejects_hard_link",
               "test_serializes_processes_and_reports_timeout"):
     assert token in lock_test
