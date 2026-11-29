@@ -35,7 +35,7 @@
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live main and refresh this checkpoint only when the active task, exact SHA, validation status or first next action materially changes. The checkpoint is mandatory; a handoff edit is conditional. If all facts remain accurate, conclude with no file change and no commit; never create no-op commits.
+Every session MUST inspect live main and refresh this checkpoint only when the active task, exact SHA, validation status or first next action materially changes. The checkpoint is mandatory; a document edit is conditional. If all facts remain accurate, conclude with no file change and no commit; never create no-op commits.
 
 # Cross-session execution mandate
 
