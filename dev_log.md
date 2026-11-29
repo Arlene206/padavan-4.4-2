@@ -1,3 +1,12 @@
+## 2026-11-28 — Bound LPRng raw-print stream I/O and propagate failures
+
+- Production defect: active `copy_stream()` used raw socket `read()` and printer `write()`; EINTR could truncate a print stream, and write failures were returned as a positive byte count so `processReq_Raw()` could mistake a failed stream for success. A zero-byte printer write made no progress but could spin forever.
+- Switched stream reads/writes to shared bounded `process_io_read()` / `process_io_write()`. A zero-byte write is now EIO; read, write and printer-readiness errors publish the error state and return -1. Partial writes advance the buffer as soon as bytes are accepted, before readiness polling, so a readiness timeout no longer causes those bytes to be resent; the final busy buffer is drained before the printer is marked ONLINE.
+- Added fault-injected write-policy coverage for success after eight EINTRs, ninth-interruption exhaustion and immediate EIO, complementing existing read-policy cases. The LPRng source contract now requires both bounded helper call sites, zero-progress handling, and error propagation.
+- This exact-source slice is committed while previous SHA `14ace89f8a688dae8b957f1ce3360c5390eecbe9` had LPRng #46222083638, Process #46222083660, inventory #46222083639, NVRAM #46222083637, AI docs #46222083631 and XY-C1 #46222083661 queued/pending at last observation. Current slice requires fresh exact-head verification; no L3/L4 claim.
+
+---
+
 ## 2026-11-28 — Remove unsafe LPRng signal-handler exit and errno clobber
 
 - Found two remaining signal-handler contract defects in active `lpd.c`: the SIGINT/SIGQUIT cleanup handler called libc `exit()`, which is not async-signal-safe and can deadlock if a signal interrupts stdio; the SIGUSR2 child-removal handler called async-signal-safe `kill()` but failed to restore the interrupted code's `errno`.

@@ -1468,61 +1468,78 @@ int copy_stream(int fd,int f)
 	int 		busyflag=0;
 
 	//PRINT("copy_stream\n");
-	while ((nread = read(fd, buffer, sizeof(buffer))) > 0)
+	while ((nread = process_io_read(fd, buffer, sizeof(buffer))) > 0)
 	{
 		int index=0,countread;
-		
-		// nwrite=fwrite(buffer, sizeof(char), nread, f);    
-                /* Lisa:fwrite => write */
- 		check_prn_status("Printing", clientaddr);  //Add by Lisa
-          
-		while	(index < nread )
+
+		check_prn_status("Printing", clientaddr);
+
+		while (index < nread)
 		{
-			countread=nread-index;
-			nwrite=write(f, &buffer[index],countread);
-
-			if (nwrite<0)
-			{					
-	     			logmessage("lpd", "write error : %d\n", errno);
-				check_prn_status("Busy or Error", clientaddr);
-				return(nread);
-			}
-#ifdef REMOVE
-			else if (nwrite==0)
-			{
-	     			syslog(LOG_NOTICE, "write error 4: %d\n", nwrite);
-				check_prn_status("Busy or Error",clientaddr);
-				busyflag=1;
-			}
-#endif
-			else if ((wait=waitsock(f,timeout,0))==0)
-			{
-	     			//logmessage("lpd", "write error %d\n", errno);
-				check_prn_status("Busy or Error",clientaddr);
-				busyflag=1;
-			}
-			else if(wait<0) 
-			{
-	     			logmessage("lpd", "can not write : %d\n", errno);
-				check_prn_status("Busy or Error",clientaddr);
-				return(nread);
-			}
-			else
-			{
-				index+=nwrite;
-
-				if (busyflag==1)
-				{
-					busyflag = 0;
-					check_prn_status("Printing",clientaddr);
+			if (busyflag) {
+				wait = waitsock(f, timeout, 0);
+				if (wait == 0) {
+					check_prn_status("Busy or Error", clientaddr);
+					continue;
 				}
+				if (wait < 0) {
+					logmessage("lpd", "can not write : %d\n", errno);
+					check_prn_status("Busy or Error", clientaddr);
+					return -1;
+				}
+				busyflag = 0;
+				check_prn_status("Printing", clientaddr);
 			}
-		}			                
+
+			countread = nread - index;
+			nwrite = process_io_write(f, &buffer[index], countread);
+			if (nwrite <= 0) {
+				if (nwrite == 0)
+					errno = EIO;
+				logmessage("lpd", "write error : %d\n", errno);
+				check_prn_status("Busy or Error", clientaddr);
+				return -1;
+			}
+
+			/* The successful write consumed these bytes before readiness polling. */
+			index += nwrite;
+			wait = waitsock(f, timeout, 0);
+			if (wait == 0) {
+				check_prn_status("Busy or Error", clientaddr);
+				busyflag = 1;
+			} else if (wait < 0) {
+				logmessage("lpd", "can not write : %d\n", errno);
+				check_prn_status("Busy or Error", clientaddr);
+				return -1;
+			}
+		}
+
+		/* Do not report the printer online while its final output buffer is busy. */
+		while (busyflag) {
+			wait = waitsock(f, timeout, 0);
+			if (wait == 0) {
+				check_prn_status("Busy or Error", clientaddr);
+				continue;
+			}
+			if (wait < 0) {
+				logmessage("lpd", "can not write : %d\n", errno);
+				check_prn_status("Busy or Error", clientaddr);
+				return -1;
+			}
+			busyflag = 0;
+			check_prn_status("Printing", clientaddr);
+		}
 	}
-	//(void)fflush(f);
-        check_prn_status(ONLINE,""); //Add by Lisa
-	return (nread);
+
+	if (nread < 0) {
+		logmessage("lpd", "read error : %d\n", errno);
+		check_prn_status("Busy or Error", clientaddr);
+		return -1;
+	}
+	check_prn_status(ONLINE, "");
+	return 0;
 }
+
 
 void processReq_Raw(int fd)
 {

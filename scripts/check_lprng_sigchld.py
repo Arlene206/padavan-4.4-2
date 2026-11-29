@@ -59,4 +59,16 @@ assert "int saved_errno = errno;" in remove_handler
 assert "kill(lptstatus.pid, SIGKILL)" in remove_handler
 assert "errno = saved_errno;" in remove_handler
 
+copy_start = source.index("int copy_stream(int fd,int f)")
+copy_end = source.index("void processReq_Raw(int fd)", copy_start)
+copy_stream = source[copy_start:copy_end]
+assert "process_io_read(fd, buffer, sizeof(buffer))" in copy_stream
+assert "process_io_write(f, &buffer[index], countread)" in copy_stream
+assert "nwrite <= 0" in copy_stream
+assert "errno = EIO" in copy_stream
+assert "index += nwrite;" in copy_stream
+assert "while ((nread = read(" not in copy_stream
+assert "nwrite=write(" not in copy_stream
+assert "if (nread < 0)" in copy_stream
+
 print("LPRng signal-handler safety integration contract: PASS")

@@ -93,6 +93,81 @@ static void test_legacy_pid_read_propagates_non_eintr_error(void)
     assert(state.calls == 1U);
 }
 
+
+struct fake_write_state {
+    unsigned int interruptions;
+    unsigned int calls;
+    int failure_errno;
+    const char *expected_data;
+    size_t expected_length;
+};
+
+static ssize_t fake_process_write(int fd, const void *buffer, size_t length,
+                                  void *context)
+{
+    struct fake_write_state *state = (struct fake_write_state *)context;
+
+    assert(fd == 8);
+    ++state->calls;
+    assert(length == state->expected_length);
+    assert(memcmp(buffer, state->expected_data, length) == 0);
+    if (state->calls <= state->interruptions) {
+        errno = EINTR;
+        return -1;
+    }
+    if (state->failure_errno != 0) {
+        errno = state->failure_errno;
+        return -1;
+    }
+    return (ssize_t)length;
+}
+
+static void test_stream_write_succeeds_after_eight_interruptions(void)
+{
+    struct fake_write_state state;
+    const char output[] = "xyz";
+
+    memset(&state, 0, sizeof(state));
+    state.interruptions = PROCESS_IO_MAX_INTERRUPTS;
+    state.expected_data = output;
+    state.expected_length = sizeof(output) - 1;
+    assert(process_io_write_with_retry(8, output, sizeof(output) - 1,
+                                       fake_process_write, &state) == 3);
+    assert(state.calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
+}
+
+static void test_stream_write_stops_after_retry_budget(void)
+{
+    struct fake_write_state state;
+    const char output[] = "x";
+
+    memset(&state, 0, sizeof(state));
+    state.interruptions = PROCESS_IO_MAX_INTERRUPTS + 1U;
+    state.expected_data = output;
+    state.expected_length = sizeof(output) - 1;
+    errno = 0;
+    assert(process_io_write_with_retry(8, output, sizeof(output) - 1,
+                                       fake_process_write, &state) == -1);
+    assert(errno == EINTR);
+    assert(state.calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
+}
+
+static void test_stream_write_propagates_non_eintr_error(void)
+{
+    struct fake_write_state state;
+    const char output[] = "x";
+
+    memset(&state, 0, sizeof(state));
+    state.failure_errno = EIO;
+    state.expected_data = output;
+    state.expected_length = sizeof(output) - 1;
+    errno = 0;
+    assert(process_io_write_with_retry(8, output, sizeof(output) - 1,
+                                       fake_process_write, &state) == -1);
+    assert(errno == EIO);
+    assert(state.calls == 1U);
+}
+
 int main(void)
 {
 	char maximum[32];
@@ -100,6 +175,9 @@ int main(void)
 	test_legacy_pid_read_succeeds_after_eight_interruptions();
 	test_legacy_pid_read_stops_after_retry_budget();
 	test_legacy_pid_read_propagates_non_eintr_error();
+	test_stream_write_succeeds_after_eight_interruptions();
+	test_stream_write_stops_after_retry_budget();
+	test_stream_write_propagates_non_eintr_error();
 	expect_valid("2", 1, (pid_t)2);
 	expect_valid("00042", 5, (pid_t)42);
 	snprintf(maximum, sizeof(maximum), "%d", INT_MAX);
@@ -118,6 +196,6 @@ int main(void)
 	expect_invalid("999999999999999999999999999999", 30);
 	expect_invalid("12345678901234567890123456789012", 32);
 
-	puts("LPD PID-file parser and bounded read regression: PASS");
+	puts("LPD PID-file and raw-stream bounded I/O regression: PASS");
 	return 0;
 }
