@@ -1,3 +1,12 @@
+## 2026-11-29 — Keep LPRng MD5 authentication key buffers terminated
+
+- `md5_receive()` passed `KEY_LENGTH` (16) as the size of a 256-byte stack `keybuffer`; `md5key()` could fill all 16 bytes without a trailing NUL. The subsequent `strpbrk()`/`safestrlen()` scanned uninitialized stack bytes, and key strings longer than 16 bytes were silently truncated before parsing.
+- Added a bounded key-copy policy that always reserves a terminator and rejects values that do not fit rather than truncating. `md5key()` now validates its destination and uses the helper; the receive path passes the actual `sizeof(keybuffer)` so the full keyfile value is parsed consistently with the send path.
+- Extended the GNU89 ASan/UBSan LPRng regression with exact-fit, overflow, empty-string and invalid-argument cases. Updated the source contract, dedicated workflow trigger filters, and the XY-C1 target filter for the new header (also removed a duplicate read-policy path entry).
+- The independent MD5 file-read fail-closed change is in parent `b2c39ce930524e74c2bcf0a587e64488a36c8b98`; this key-buffer correction needs new exact-head host and target checks.
+
+---
+
 ## 2026-11-29 — Fail closed on incomplete LPRng MD5 file reads
 
 - LPRng's `MDFile()` stopped on every negative `read()` result and finalized the digest as though it had reached EOF. A storage/read error or sustained EINTR could therefore turn a truncated file into a normal-looking digest and let the MD5 authentication flow continue with incomplete input.

@@ -410,6 +410,7 @@ int Test_receive( int *sock,
 
 #include "md5.h"
 #include "lprng_md5_file_read_policy.h"
+#include "lprng_md5_key_policy.h"
 
 /* Set the name of the file we'll be getting our key from.
    The keyfile should only be readable by the owner and
@@ -482,9 +483,16 @@ md5_file_update(void *digest_context, const void *buffer, size_t length)
  int md5key( const char *keyfile, char *name, char *key, int keysize, char *errmsg, int errlen )
 {
 	const char *keyvalue;
-	int i,  keylength = -1;
+	size_t copied = 0;
+	int keylength = -1;
 	struct line_list keys;
 
+	if (!key || keysize <= 0) {
+		errno = EINVAL;
+		SNPRINTF(errmsg, errlen)
+			"md5key: invalid destination buffer for '%s'", name );
+		return -1;
+	}
 	Init_line_list( &keys );
 	memset(key,0,keysize);
 	/*
@@ -504,11 +512,14 @@ md5_file_update(void *digest_context, const void *buffer, size_t length)
 	}
 	DEBUG1("md5key: key '%s'", keyvalue );
 
-	/* copy to string */
-	for(i = 0; keyvalue[i] && i < keysize; ++i ){
-		key[i] = keyvalue[i];
+	/* Copy the complete value or reject it; never leave an unterminated key. */
+	if (lprng_md5_key_copy(key, (size_t)keysize, keyvalue, &copied) < 0) {
+		SNPRINTF(errmsg, errlen)
+			"md5key: key for '%s' in '%s' exceeds %d bytes",
+			name, keyfile, keysize - 1 );
+		goto error;
 	}
-	keylength = i;
+	keylength = (int)copied;
 
  error:
 	Free_line_list( &keys );
@@ -896,7 +907,8 @@ int md5_receive( int *sock,
 
 	DEBUGF(DRECV1)("md5_receive: dest '%s', hash '%s', prefix '%s'",
 		dest, hash, buffer );
-	if( (destkeylength = md5key( keyfile, dest, keybuffer, KEY_LENGTH, errmsg, errlen ) ) <= 0 ){
+	if( (destkeylength = md5key( keyfile, dest, keybuffer,
+		sizeof(keybuffer), errmsg, errlen ) ) <= 0 ){
 		goto error;
 	}
 	if( (s = strpbrk(keybuffer,Whitespace)) ){

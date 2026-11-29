@@ -8,6 +8,8 @@ on:
       - ".github/workflows/lprng-md5-file-read.yml"
       - "trunk/user/LPRng/src/src/common/user_auth.c"
       - "trunk/user/LPRng/src/src/include/lprng_md5_file_read_policy.h"
+      - "trunk/user/LPRng/src/src/include/lprng_md5_key_policy.h"
+      - "trunk/user/LPRng/src/src/include/lprng_md5_key_policy.h"
       - "trunk/user/LPRng/tests/lprng_md5_file_read_policy.c"
   pull_request:
     paths:
@@ -48,5 +50,17 @@ jobs:
           assert len(re.findall(r"if\s*\(\s*MDFile\s*\(", source)) == 2
           assert source.count("read '%s' for digest failed") == 2
           assert "void MDFile(" not in source
-          print("PASS: both MD5 authentication paths reject incomplete digests")
+          key_start = source.index(" int md5key(")
+          key_end = source.index("int md5_send(", key_start)
+          key_function = source[key_start:key_end]
+          receive_start = source.index("int md5_receive(")
+          receive_end = source.index("int Pgp_get_pgppassfd(", receive_start)
+          receive_function = source[receive_start:receive_end]
+          assert "lprng_md5_key_copy" in key_function
+          assert "if (!key || keysize <= 0)" in key_function
+          assert "sizeof(keybuffer)" in receive_function
+          test = Path("trunk/user/LPRng/tests/lprng_md5_file_read_policy.c").read_text()
+          assert "test_key_copy_rejects_truncation" in test
+          assert "test_key_copy_terminates_the_largest_fitting_value" in test
+          print("PASS: MD5 digests fail closed and key strings are terminated")
           PY
