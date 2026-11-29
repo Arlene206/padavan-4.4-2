@@ -248,4 +248,14 @@ for token in ("test_read_count_accepts_zero_partial_and_full_reads",
               "LPD printer status/write/read-count policy: PASS"):
     assert token in printer_test, token
 
+
+printer_cleanup = handler_body("static void lpd_reset_close_printer_port(void)")
+assert printer_cleanup.index("reset_printer(10);") < printer_cleanup.index("(void)close(fdPRN);")
+assert printer_cleanup.index("(void)close(fdPRN);") < printer_cleanup.index("fdPRN = -1;")
+process_request = handler_body("int processReq(int sockfd)")
+assert process_request.count("lpd_reset_close_printer_port();") == 12
+assert process_request.count("reset_printer(10);") == 1
+assert "if (bCancel == TRUE)" in process_request
+assert "(void)close(fdPRN);\n                    fdPRN = -1;" in process_request
+
 print("LPRng signal-handler safety integration contract: PASS")

@@ -124,6 +124,16 @@ int check_par_usb_prn();//JY: 20031104 change to int from void
 DWORD RECV(int sockfd , PBYTE pRcvbuf , DWORD dwlen , DWORD timeout);
 
 int  fdPRN = -1; //File descriptor of the printer port
+
+/* Error paths must reset and release a printer port acquired by this request. */
+static void lpd_reset_close_printer_port(void)
+{
+    if (fdPRN < 0)
+        return;
+    reset_printer(10);
+    (void)close(fdPRN);
+    fdPRN = -1;
+}
 char g_useUsb = TRUE;
 char busy = FALSE; //Add by Lisa
 void check_prn_status(char *status_prn, char *cliadd_prn); //Added by Jiahao
@@ -711,10 +721,8 @@ int processReq(int sockfd)
                 }
                 
                 closesocket(sockfd);
-                if(chPortOpened == TRUE)
-                {
-                    reset_printer(10);
-                }
+                if (chPortOpened == TRUE)
+                    lpd_reset_close_printer_port();
                 
                 return 0;
             }
@@ -734,10 +742,8 @@ int processReq(int sockfd)
             default:
                 //PRINT("Service ID -> Not Supported \n");
                 closesocket(sockfd);
-                if(chPortOpened == TRUE)
-                {
-                    reset_printer(10);
-                }
+                if (chPortOpened == TRUE)
+                    lpd_reset_close_printer_port();
                 return(0);
                 break;
         }
@@ -756,10 +762,8 @@ int processReq(int sockfd)
                 //We should not recevice Response Packet in Server
                 //PRINT("Packet Type -> NET_PACKET_TYPE_RES Error!!! \n");
                 closesocket(sockfd);
-                if(chPortOpened == TRUE)
-                {
-                    reset_printer(10);
-                }
+                if (chPortOpened == TRUE)
+                    lpd_reset_close_printer_port();
                 return(0);
                 break;
             
@@ -771,10 +775,8 @@ int processReq(int sockfd)
             default:
                 //PRINT("Packet Type -> Not Supported \n");
                 closesocket(sockfd);
-                if(chPortOpened == TRUE)
-                {
-                    reset_printer(10);
-                }
+                if (chPortOpened == TRUE)
+                    lpd_reset_close_printer_port();
                 return(0);
                 break;
         
@@ -801,10 +803,8 @@ int processReq(int sockfd)
             {
                 //perror("malloc error 1:");
                 closesocket(sockfd);
-                if(chPortOpened == TRUE)
-                {
-                    reset_printer(10);
-                }
+                if (chPortOpened == TRUE)
+                    lpd_reset_close_printer_port();
                 return(0);
             }
 
@@ -818,10 +818,8 @@ int processReq(int sockfd)
                     //perror("2. RECV ERR:");             
                     closesocket(sockfd);
                     free(para_buf);
-                    if(chPortOpened == TRUE)
-                    {
-                        reset_printer(10);
-                    }
+                    if (chPortOpened == TRUE)
+                    lpd_reset_close_printer_port();
                     return 0;
                 }
                 
@@ -968,10 +966,8 @@ int processReq(int sockfd)
                         //remark PRINT("NET_CMD_ID_CLOSE length error -- %d\n",pHdrCmd->ParaLength);
                         closesocket(sockfd);
                         free(para_buf);
-                        if(chPortOpened == TRUE)
-                        {
-                            reset_printer(10);
-                        }
+                        if (chPortOpened == TRUE)
+                    lpd_reset_close_printer_port();
                         return(0);
                     }
                     
@@ -1009,7 +1005,8 @@ int processReq(int sockfd)
                         reset_printer(10);
                     }
 
-                    close(fdPRN); 
+                    (void)close(fdPRN);
+                    fdPRN = -1;
 
                     return(0);                              
                     break;
@@ -1031,7 +1028,7 @@ int processReq(int sockfd)
                         closesocket(sockfd);
                         free(para_buf);
                         if (chPortOpened == TRUE)
-                            reset_printer(10);
+                        lpd_reset_close_printer_port();
                         return 0;
                     }
                     len = (WORD)read_length;
@@ -1052,10 +1049,8 @@ int processReq(int sockfd)
                         //perror("malloc error 2:");
                         closesocket(sockfd);
                         free(para_buf);
-                        if(chPortOpened == TRUE)
-                        {
-                            reset_printer(10);
-                        }
+                        if (chPortOpened == TRUE)
+                    lpd_reset_close_printer_port();
                         return(0);
                     }
                     
@@ -1069,7 +1064,7 @@ int processReq(int sockfd)
                         closesocket(sockfd);
                         free(para_buf);
                         if (chPortOpened == TRUE)
-                            reset_printer(10);
+                        lpd_reset_close_printer_port();
                         return 0;
                     }
                     res_fread = read_count;
@@ -1134,10 +1129,8 @@ int processReq(int sockfd)
             {
                 //perror("malloc error 3:");
                 closesocket(sockfd);
-                if(chPortOpened == TRUE)
-                {
-                    reset_printer(10);
-                }
+                if (chPortOpened == TRUE)
+                    lpd_reset_close_printer_port();
                 return(0);
             }
             
@@ -1153,10 +1146,8 @@ int processReq(int sockfd)
                     //perror("3. RECV ERR:");             
                     closesocket(sockfd);
                     free(para_buf);
-                    if(chPortOpened == TRUE)
-                    {
-                        reset_printer(10);
-                    }
+                    if (chPortOpened == TRUE)
+                    lpd_reset_close_printer_port();
                     return 0;
                 }
 

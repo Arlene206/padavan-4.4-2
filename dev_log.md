@@ -1,3 +1,11 @@
+## 2026-11-29 — Close the LPD printer descriptor on request-abort cleanup
+
+- LPD's malformed-packet, socket-read, allocation and printer-I/O error paths reset an already opened printer port but never closed `fdPRN`. Each aborted client request could therefore leave the kernel printer descriptor held after `processReq()` returned.
+- Added one shared reset-and-close helper for the 12 `chPortOpened` error exits. It resets while the acquired descriptor is valid, closes it, and sets the global descriptor to `-1`; the normal CLOSE command also clears the global after its existing close.
+- Extended the exact-source LPRng regression to require reset-before-close-before-invalidate ordering and all 12 error-path call sites, while preserving the separate user-requested cancel reset. GNU89 sanitizer suite and exact-head source contract must pass; no printer hardware runtime is claimed.
+
+---
+
 ## 2026-11-29 — Update LPD READ source contract for fail-closed ioctl results
 
 - Exact LPRng run `46239306272` on `c6f06a8daaccae4f69ae72912b421694b66a5d0d` passed every GNU89/Werror/ASan/UBSan binary, including the extended printer status/write/read-count suite. The Python source contract then failed on its obsolete assertion for the removed `res_fread > len` branch.
