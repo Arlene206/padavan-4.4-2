@@ -34,7 +34,9 @@ static void test_invalid_interface_and_total_bounds(void)
 	assert(raeth_qdma_tx_ring_index(3, 0, 4, 4, 8, &index) != 0);
 	assert(raeth_qdma_tx_ring_index(1, 0, 4, 4, 0, &index) != 0);
 	assert(raeth_qdma_tx_ring_index(1, 0, 4, 4, 3, &index) != 0);
+	assert(index == 99);
 	assert(raeth_qdma_tx_ring_index(2, 0, 4, 4, 4, &index) != 0);
+	assert(index == 99);
 	assert(raeth_qdma_tx_ring_index(2, 0, 0, 4, 4, &index) == 0);
 	assert(index == 0);
 	assert(raeth_qdma_tx_ring_index(1, 0, 4, 4, 8, NULL) != 0);

@@ -1,3 +1,11 @@
+## 2026-11-29 — Reject inconsistent QDMA TX queue table dimensions
+
+- Exact-head QDMA workflow #46232590055 on `a13dff387f28aade738e9cc901b0a497b7a55bee`: descriptor-reclaim sanitizer regression PASS; new queue-mapping regression exposed an incomplete total-table boundary case. The helper validated only the selected index, so an undersized global table could accept queue 0 although the configured GMAC1+GMAC2 queue dimensions could not fit.
+- Tightened the policy to reject inconsistent total-vs-device queue counts before resolving either GMAC's local queue; added no-output-mutation assertions for inconsistent configurations and updated the source contract. Production call site remains gated before its first per-ring array access.
+- Exact-head QDMA workflow and XY-C1 Build/TRX/artifact validation are pending for the corrected policy.
+
+---
+
 ## 2026-11-29 — Validate QDMA TX queue mapping before ring-array access
 
 - Parent main SHA: `b591161961a8d0c21d392dbc61647009257c9d6c`. QDMA TX derived `ring_no` directly from the device-local `skb->queue_mapping` plus the GMAC2 queue offset, then indexed `free_txd_num[ring_no]` and free-list state without checking the interface identity or the configured per-device queue count.

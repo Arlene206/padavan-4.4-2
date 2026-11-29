@@ -50,7 +50,8 @@ assert "*visited_count >= descriptor_count" in POLICY
 assert "++*visited_count" in POLICY
 assert "queue_mapping >= gmac1_queue_count" in QUEUE_POLICY
 assert "queue_mapping >= gmac2_queue_count" in QUEUE_POLICY
-assert "queue_mapping >= total_queue_count - gmac1_queue_count" in QUEUE_POLICY
+assert "gmac1_queue_count > total_queue_count" in QUEUE_POLICY
+assert "gmac2_queue_count > total_queue_count - gmac1_queue_count" in QUEUE_POLICY
 for token in (
     "test_gmac1_queue_mapping",
     "test_gmac2_queue_mapping",
