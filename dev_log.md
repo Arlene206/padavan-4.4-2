@@ -1,3 +1,13 @@
+## 2026-11-29 08:25:32 CST (UTC+8) — Fix Python newline escapes in USB QMI source contract
+
+- Parent SHA: `76cacdab09b051b67e380be809a6334d58adf5d7`. USB #46206136901 failed source-contract step 32 with `ValueError: substring not found`; the preceding 31 regression/source-contract steps passed. The two helper-boundary strings contained doubled backslash-n sequences, making Python search for literal characters rather than the newline in the C definitions.
+- Replaced the doubled escapes with single Python newline escapes in both boundary searches; no production source or test behavior changed.
+- Exact `76cacda...`: USB #46206136901 FAIL at the malformed boundary lookup; AI #46206136814 PASS. XY-C1 #46205901306 on `37ea1d4...` remains IN_PROGRESS at `Build XY-C1` after all 37 preparatory steps passed; TRX and artifact stages are pending. Process inventory #46205901253 PASS on the same ancestor SHA.
+- This checker repair is awaiting exact-head Actions. No L3/L4 claim.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:23:02 CST (UTC+8) — Update USB WDM workflow contract for extracted QMI stop
 
 - Parent SHA: `d364dd36951d7ea0cf36b8159384af02bc473557`. USB #46206018725 failed step 32 after 31 prior regression/source-contract steps passed. The remaining assertion sliced the stop logic out of the public `qmi_control_network()`, although it was moved to `qmi_control_network_stop_locked()`.

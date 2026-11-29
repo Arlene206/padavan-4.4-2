@@ -1,3 +1,22 @@
+## 2026-11-29 — Fix escaped newline in USB QMI helper-boundary contract
+
+- Parent main SHA: `76cacdab09b051b67e380be809a6334d58adf5d7`. Exact USB run #46206136901 failed at source-contract step 32 with `ValueError: substring not found`; the preceding 31 test and source-contract steps passed. The stop-helper boundary strings had double-escaped newlines, so Python searched for literal backslash+n instead of the actual C source newlines.
+- Corrected both search strings to a single Python newline escape. Production source is unchanged.
+- Exact `76cacda...`: USB #46206136901 FAIL at the malformed boundary lookup; AI handoff #46206136814 PASS. The separate XY-C1 run #46205901306 remains IN_PROGRESS on ancestor source `37ea1d4...`: its 37 preparatory steps passed and `Build XY-C1` is still running; TRX verification and artifact upload are pending. Process inventory #46205901253 PASS on `37ea1d4...`. No L3 result or hardware L4 is claimed.
+- This checker correction has not yet run.
+
+## First action for the next GPT
+
+1. Inspect exact-head USB and AI Actions for the newline-search correction; fix the first causal failure if the source-contract block reveals another stale assertion.
+2. Recheck XY-C1 #46205901306 through completed firmware build, TRX validation and artifact upload; keep its `37ea1d4...` source SHA as the verification boundary.
+3. With USB source contracts green, add executable persisted-owner integration tests for two physical USB identities, lock contention/serialization, interleaved WDM add/remove, and rollback retention. Then run XY-C1 validation on the current integrated source SHA.
+
+## Session boundary
+
+Before context exhaustion, finish a safe source slice, commit atomically, inspect exact-SHA Actions and leave the precise first task here. Continue on `main`; keep the backup branch read-only and never force-push.
+
+---
+
 ## 2026-11-29 — Move USB workflow QMI stop contract to lock-held helper
 
 - Parent main SHA: `d364dd36951d7ea0cf36b8159384af02bc473557`. Exact USB #46206018725 failed at step 32, `Verify QMI client IDs are only kept after atomic publication`; the first 31 compile/regression/source-contract steps passed. Embedded Python line 237 was stale: it still bounded the stop implementation from the public dispatcher through `mbim_control_network()`, while the stop code now lives in `qmi_control_network_stop_locked()`.
