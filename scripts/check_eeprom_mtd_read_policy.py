@@ -38,6 +38,8 @@ def main() -> None:
     mtd_source = MTD_SOURCE.read_text(encoding="utf-8")
     mtd_policy = MTD_POLICY.read_text(encoding="utf-8")
     mtd_test = MTD_TEST.read_text(encoding="utf-8")
+    atomic_file_policy = (RC_SOURCE.parent / "ralink_config_file.h").read_text(encoding="utf-8")
+    atomic_file_test = (RC_SOURCE.parent / "tests/ralink_config_file.c").read_text(encoding="utf-8")
 
     assert '#include "eeprom_mtd_read_policy.h"' in source
     assert "return read_status == 0;" in policy
@@ -55,6 +57,22 @@ def main() -> None:
     wireless_at = rc_source.index("gen_ralink_config_2g(0)", call_at)
     assert call_at < fail_at < wireless_at
     assert "return INIT_ROUTER_RESULT_FATAL;" in rc_source[fail_at:wireless_at]
+
+    # The iNIC EEPROM copy is required factory data: never truncate its
+    # last-known-good image or silently ignore incomplete publication.
+    assert '#include "ralink_config_file.h"' in source
+    assert body.count("ralink_config_write_atomic(") == 1
+    assert '"/etc/Wireless/iNIC/iNIC_e2p.bin", eeprom, sizeof(eeprom)' in body
+    assert "if (inic_eeprom_status != 0)" in body
+    assert "return inic_eeprom_status;" in body
+    assert 'fopen("/etc/Wireless/iNIC/iNIC_e2p.bin", "w")' not in body
+    assert "ralink_config_write_atomic(const char *path" in atomic_file_policy
+    assert "written != data_size || ferror(stream)" in atomic_file_policy
+    assert "ralink_config_publish_atomic(&stream, temp_path, path)" in atomic_file_policy
+    for token in ("test_atomic_binary_write_preserves_mode_and_bytes",
+                  "test_atomic_binary_short_write_preserves_previous",
+                  "test_atomic_binary_rename_failure_preserves_previous"):
+        assert token in atomic_file_test
 
     # Ignore the intentionally disabled boot-version block; all live MTD reads
     # in this function must use the exact-zero completion predicate.
@@ -103,6 +121,10 @@ def main() -> None:
                  "trunk/user/rc/src/rc.c", "trunk/user/rc/src/rc.h"):
         assert push_paths.count(path) == 1 and pull_paths.count(path) == 1
     assert "Compile and run shared MTD read result regression" in workflow
+    assert "Compile and run atomic EEPROM file publication regression" in workflow
+    for path in ("trunk/user/rc/src/ralink_config_file.h",
+                 "trunk/user/rc/src/tests/ralink_config_file.c"):
+        assert push_paths.count(path) == 1 and pull_paths.count(path) == 1
 
     print("shared MTD negative-only read status and EEPROM exact-read contracts: PASS")
 

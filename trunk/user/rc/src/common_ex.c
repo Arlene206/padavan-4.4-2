@@ -60,6 +60,7 @@
 #include <process_pidfile.h>
 #include <file_write_status.h>
 #include "create_file_policy.h"
+#include "ralink_config_file.h"
 #include "pagecache_reclaim_policy.h"
 
 #define XSTR(s) STR(s)
@@ -161,6 +162,9 @@ get_eeprom_params(void)
 	int i;
 #endif
 	int i_offset, i_ret, nvram_write_status = 0;
+#if defined(USE_RT3352_MII)
+	int inic_eeprom_status;
+#endif
 	unsigned char buffer[32];
 	unsigned char ea[ETHER_ADDR_LEN];
 	char macaddr_wl[]  = "00:11:22:33:44:55";
@@ -324,10 +328,15 @@ get_eeprom_params(void)
 		if (!eeprom_mtd_read_complete(i_ret)) {
 			dbg("READ iNIC EEPROM: Out of scope!\n");
 		} else {
-			FILE *fp;
-			if((fp = fopen("/etc/Wireless/iNIC/iNIC_e2p.bin", "w"))) {
-				fwrite(eeprom, sizeof(eeprom), 1, fp);
-				fclose(fp);
+			inic_eeprom_status = ralink_config_write_atomic(
+				"/etc/Wireless/iNIC/iNIC_e2p.bin", eeprom, sizeof(eeprom));
+			if (inic_eeprom_status != 0) {
+				inic_eeprom_status = errno > 0 ? errno : EIO;
+				errno = inic_eeprom_status;
+				logmessage(LOGNAME,
+					   "cannot atomically publish factory iNIC EEPROM (status=%d)",
+					   inic_eeprom_status);
+				return inic_eeprom_status;
 			}
 		}
 	}

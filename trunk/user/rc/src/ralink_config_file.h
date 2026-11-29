@@ -11,6 +11,14 @@
 
 #include "config_file_sync.h"
 
+#ifndef RALINK_CONFIG_FILE_WRITE
+#define RALINK_CONFIG_FILE_WRITE(data, length, stream) \
+    fwrite((data), 1, (length), (stream))
+#endif
+#ifndef RALINK_CONFIG_FILE_RENAME
+#define RALINK_CONFIG_FILE_RENAME(source, destination) rename((source), (destination))
+#endif
+
 /*
  * Build a replacement in the destination directory so rename() is atomic
  * on the same filesystem. Keep new files owner-only and preserve old modes.
@@ -73,21 +81,34 @@ static inline int
 ralink_config_finish_stream(FILE *stream)
 {
     int failed = 0;
+    int saved_errno = 0;
     int fd;
 
-    if (!stream)
+    if (!stream) {
+        errno = EINVAL;
         return -1;
+    }
 
     fd = fileno(stream);
-    if (fflush(stream) != 0)
+    if (fflush(stream) != 0) {
         failed = 1;
-    if (ferror(stream))
+        saved_errno = errno ? errno : EIO;
+    }
+    if (ferror(stream) && !failed) {
         failed = 1;
-    if (!failed && config_file_sync_fd(fd) != 0)
+        saved_errno = errno ? errno : EIO;
+    }
+    if (!failed && config_file_sync_fd(fd) != 0) {
         failed = 1;
-    if (fclose(stream) != 0)
+        saved_errno = errno ? errno : EIO;
+    }
+    if (fclose(stream) != 0 && !failed) {
         failed = 1;
+        saved_errno = errno ? errno : EIO;
+    }
 
+    if (failed)
+        errno = saved_errno > 0 ? saved_errno : EIO;
     return failed ? -1 : 0;
 }
 
@@ -97,19 +118,25 @@ ralink_config_publish_atomic(FILE **stream, const char *temp_path,
 {
     FILE *fp;
     int failed;
+    int saved_errno;
 
-    if (!stream || !*stream || !temp_path || !*temp_path || !path || !*path)
+    if (!stream || !*stream || !temp_path || !*temp_path || !path || !*path) {
+        errno = EINVAL;
         return -1;
+    }
 
     fp = *stream;
     *stream = NULL;
     failed = (ralink_config_finish_stream(fp) < 0);
 
-    if (!failed && rename(temp_path, path) < 0)
+    if (!failed && RALINK_CONFIG_FILE_RENAME(temp_path, path) < 0)
         failed = 1;
 
-    if (failed)
-        unlink(temp_path);
+    if (failed) {
+        saved_errno = errno ? errno : EIO;
+        (void)unlink(temp_path);
+        errno = saved_errno;
+    }
 
     return failed ? -1 : 0;
 }
@@ -123,6 +150,44 @@ ralink_config_discard_atomic(FILE **stream, const char *temp_path)
     }
     if (temp_path && *temp_path)
         unlink(temp_path);
+}
+
+/*
+ * Publish a complete binary payload without truncating the last-known-good
+ * destination. A short stdio write or delayed flush/fsync/close/rename error
+ * discards the staged file and leaves the previous destination untouched.
+ */
+static inline int
+ralink_config_write_atomic(const char *path, const void *data, size_t data_size)
+{
+    char temp_path[PATH_MAX];
+    FILE *stream = NULL;
+    size_t written;
+    int saved_errno;
+
+    if (!data || data_size == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (ralink_config_open_atomic(path, temp_path, sizeof(temp_path),
+                                  &stream) != 0)
+        return -1;
+
+    errno = 0;
+    written = RALINK_CONFIG_FILE_WRITE(data, data_size, stream);
+    if (written != data_size || ferror(stream)) {
+        saved_errno = errno ? errno : EIO;
+        ralink_config_discard_atomic(&stream, temp_path);
+        errno = saved_errno;
+        return -1;
+    }
+
+    if (ralink_config_publish_atomic(&stream, temp_path, path) != 0) {
+        saved_errno = errno ? errno : EIO;
+        errno = saved_errno;
+        return -1;
+    }
+    return 0;
 }
 
 

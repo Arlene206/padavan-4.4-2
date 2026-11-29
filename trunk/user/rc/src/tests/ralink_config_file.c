@@ -7,6 +7,33 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/* Inject deterministic partial writes and rename failures into the writer. */
+static int ralink_test_short_write;
+static int ralink_test_fail_rename;
+
+static size_t
+ralink_test_write(const void *data, size_t length, FILE *stream)
+{
+    if (ralink_test_short_write && length > 0)
+        return fwrite(data, 1, length - 1U, stream);
+    return fwrite(data, 1, length, stream);
+}
+
+static int
+ralink_test_rename(const char *source, const char *destination)
+{
+    if (ralink_test_fail_rename) {
+        errno = EIO;
+        return -1;
+    }
+    return rename(source, destination);
+}
+
+#define RALINK_CONFIG_FILE_WRITE(data, length, stream) \
+    ralink_test_write((data), (length), (stream))
+#define RALINK_CONFIG_FILE_RENAME(source, destination) \
+    ralink_test_rename((source), (destination))
+
 /* Inject one interrupted fsync without relying on GNU ld --wrap. */
 static int ralink_test_fsync_interrupt_call = -1;
 static int ralink_test_fsync_call_count;
@@ -498,6 +525,117 @@ test_fsync_persistent_eintr_is_bounded(const char *directory)
     return 0;
 }
 
+static int
+count_prefixed_files(const char *directory, const char *prefix)
+{
+    DIR *stream;
+    struct dirent *entry;
+    int count = 0;
+    size_t prefix_length = strlen(prefix);
+
+    stream = opendir(directory);
+    if (!stream)
+        return -1;
+    while ((entry = readdir(stream)) != NULL) {
+        if (strncmp(entry->d_name, prefix, prefix_length) == 0)
+            count++;
+    }
+    if (closedir(stream) != 0)
+        return -1;
+    return count;
+}
+
+static int
+test_atomic_binary_write_preserves_mode_and_bytes(const char *directory)
+{
+    char path[256];
+    unsigned char expected[512], actual[512];
+    struct stat info;
+    FILE *fp;
+    size_t length;
+    int i;
+
+    snprintf(path, sizeof(path), "%s/inic-eeprom.bin", directory);
+    fp = fopen(path, "wb");
+    CHECK(fp != NULL);
+    CHECK(fwrite("old-valid-eeprom", 1, 16, fp) == 16);
+    CHECK(fclose(fp) == 0);
+    CHECK(chmod(path, 0640) == 0);
+    for (i = 0; i < (int)sizeof(expected); ++i)
+        expected[i] = (unsigned char)((i * 37 + 11) & 0xff);
+
+    CHECK(ralink_config_write_atomic(path, expected, sizeof(expected)) == 0);
+    CHECK(stat(path, &info) == 0 && (info.st_mode & 0777) == 0640);
+    fp = fopen(path, "rb");
+    CHECK(fp != NULL);
+    length = fread(actual, 1, sizeof(actual), fp);
+    CHECK(!ferror(fp));
+    CHECK(fclose(fp) == 0);
+    CHECK(length == sizeof(expected));
+    CHECK(memcmp(actual, expected, sizeof(expected)) == 0);
+    CHECK(unlink(path) == 0);
+
+    CHECK(ralink_config_write_atomic(path, expected, sizeof(expected)) == 0);
+    CHECK(stat(path, &info) == 0 && (info.st_mode & 0777) == 0600);
+    CHECK(unlink(path) == 0);
+    return 0;
+}
+
+static int
+test_atomic_binary_short_write_preserves_previous(const char *directory)
+{
+    char path[256], temp_prefix[300];
+    unsigned char candidate[512];
+    int i;
+
+    snprintf(path, sizeof(path), "%s/partial-eeprom.bin", directory);
+    snprintf(temp_prefix, sizeof(temp_prefix), "%s.tmp", strrchr(path, '/') + 1);
+    for (i = 0; i < (int)sizeof(candidate); ++i)
+        candidate[i] = (unsigned char)i;
+    {
+        FILE *fp = fopen(path, "wb");
+        CHECK(fp != NULL);
+        CHECK(fwrite("previous-good-eeprom", 1, 20, fp) == 20);
+        CHECK(fclose(fp) == 0);
+    }
+
+    ralink_test_short_write = 1;
+    errno = 0;
+    CHECK(ralink_config_write_atomic(path, candidate, sizeof(candidate)) < 0);
+    ralink_test_short_write = 0;
+    CHECK(errno == EIO);
+    CHECK(read_file_equals(path, "previous-good-eeprom"));
+    CHECK(count_prefixed_files(directory, temp_prefix) == 0);
+    CHECK(unlink(path) == 0);
+    return 0;
+}
+
+static int
+test_atomic_binary_rename_failure_preserves_previous(const char *directory)
+{
+    char path[256], temp_prefix[300];
+    unsigned char candidate[512];
+    FILE *fp;
+
+    snprintf(path, sizeof(path), "%s/rename-failure-eeprom.bin", directory);
+    snprintf(temp_prefix, sizeof(temp_prefix), "%s.tmp", strrchr(path, '/') + 1);
+    memset(candidate, 0xa5, sizeof(candidate));
+    fp = fopen(path, "wb");
+    CHECK(fp != NULL);
+    CHECK(fwrite("previous-good-eeprom", 1, 20, fp) == 20);
+    CHECK(fclose(fp) == 0);
+
+    ralink_test_fail_rename = 1;
+    errno = 0;
+    CHECK(ralink_config_write_atomic(path, candidate, sizeof(candidate)) < 0);
+    ralink_test_fail_rename = 0;
+    CHECK(errno == EIO);
+    CHECK(read_file_equals(path, "previous-good-eeprom"));
+    CHECK(count_prefixed_files(directory, temp_prefix) == 0);
+    CHECK(unlink(path) == 0);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -516,6 +654,9 @@ main(void)
     CHECK(test_symlink_publication_replaces_live_link_atomically(directory) == 0);
     CHECK(test_symlink_publication_failure_preserves_destination(directory) == 0);
     CHECK(test_optional_unlink_is_idempotent_and_checks_errors(directory) == 0);
+    CHECK(test_atomic_binary_write_preserves_mode_and_bytes(directory) == 0);
+    CHECK(test_atomic_binary_short_write_preserves_previous(directory) == 0);
+    CHECK(test_atomic_binary_rename_failure_preserves_previous(directory) == 0);
     CHECK(test_checked_nvram_read_status() == 0);
     CHECK(test_sku_transaction_rollback_restores_old_symlink(directory) == 0);
     CHECK(test_sku_transaction_rollback_removes_new_link(directory) == 0);
