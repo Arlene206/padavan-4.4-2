@@ -1,3 +1,13 @@
+## 2026-11-29 — Fix exact-SHA PID1 source-contract assertion and roadmap hard-limit regression
+
+- c12 exact-head runs #46224233474 (Process) and #46224233453 (AliyunDrive) both reached the same `scripts/check_dev_init_boot.py` assertion and failed because the production comparison is split across lines while the checker matched a single-line string. PID1 clock, dev_init shell and AliyunDrive lifecycle tests passed before the shared source-contract failure.
+- AI handoff run #46224233491 independently reported `REFACTOR_ROADMAP.md` at 131,475 bytes, 403 above the 131,072-byte hard limit. Replaced the overlong PID1 matrix row with a bounded summary; details remain in the handoff and log.
+- The checker now normalizes whitespace in the extracted reaper function before validating the retry-bound expression. No production behavior changed in this correction.
+- Exact c12 successes: Process inventory #46224233500, PID1 mdev #46224233505, USB storage #46224233575, RC timezone #46224233597, DNS forwarder #46224233492, DNSMasq #46224233482, PID1 notifications #46224233514 and HTTPD security #46224233558.
+- NVRAM audit #46224233557 and XY-C1 validation #46224233628 were still running at last observation. This correction commit must pass its own exact-SHA Actions; no L3/L4 result is claimed.
+
+---
+
 ## 2026-11-29 — Bound PID 1 SIGCHLD reaper retries and preserve deferred wakeup
 
 - Base main SHA: `0a32f951917af6e1ce07a25667ae972debc22f11`. Production defect: `catch_sig_reap()` called `pid1_signal_reap_available_children()`, whose `waitpid(-1, NULL, WNOHANG)` loop retried EINTR without a limit. A signal storm could monopolize PID 1 in asynchronous signal context.

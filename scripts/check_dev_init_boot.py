@@ -278,8 +278,9 @@ assert "sigemptyset(&sa.sa_mask)" not in signal_init
 assert "sigaddset(&sa.sa_mask" not in signal_init
 assert "pid1_signal_empty_set" in signal_policy and "pid1_signal_add_set" in signal_policy
 signal_reaper = c_function(signal_policy, "pid1_signal_reap_available_children(")
+signal_reaper_compact = " ".join(signal_reaper.split())
 assert "PID1_SIGNAL_REAP_MAX_EINTR_RETRIES 8U" in signal_policy
-assert "interruptions >= PID1_SIGNAL_REAP_MAX_EINTR_RETRIES" in signal_reaper
+assert "interruptions >= PID1_SIGNAL_REAP_MAX_EINTR_RETRIES" in signal_reaper_compact
 assert "state->reap_pending = 1;" in signal_reaper
 assert "test_pid1_signal_reaper_bounds_and_resumes();" in signal_test
 assert "state.reap_pending == 1" in signal_test and "state.reap_pending == 0" in signal_test
