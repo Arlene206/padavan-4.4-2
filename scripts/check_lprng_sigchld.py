@@ -84,7 +84,7 @@ assert "return lpd_socket_send_no_sigpipe(fd, buffer, length);" in send_adapter
 assert "send(fd, buffer, length, MSG_NOSIGNAL)" in send_policy
 assert "test_disconnected_peer_returns_epipe_without_sigpipe" in send_test
 assert "return write(fd, buffer, length);" in write_adapter
-assert source.count("lpd_send_all_with_retry(") == 15
+assert source.count("lpd_send_all_with_retry(") == 17
 assert "send(sockfd" not in source
 assert "write( *talk" not in source
 assert "process_io_retry_interrupted(&interruptions)" in send_policy

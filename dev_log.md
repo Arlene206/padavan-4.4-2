@@ -1,3 +1,11 @@
+## 2026-11-29 — Align LPD source contract and roadmap size after printer I/O hardening
+
+- Exact SIGCHLD workflow `46238976751` on `3f02ea41f0a4b1eef01471faa9b096ab714c4035` passed all six GNU89 ASan/UBSan policy binaries, including the new printer status/write test. The Python source contract then correctly detected that adding a fail-closed OPEN response added two response sends; updated its expected production call count from 15 to 17.
+- AI docs run `46238976686` on the same SHA reported `REFACTOR_ROADMAP.md` at 131231 bytes, 159 bytes over the 131072-byte limit. Removed the redundant new printer-I/O summary from the already-near-limit row; the concrete change remains recorded in `dev_log.md`.
+- Both exact-head checks require reruns; no source or test behavior changed in this correction.
+
+---
+
 ## 2026-11-29 — Fail closed on LPD printer status and write byte counts
 
 - LPD ignored `LPGETSTATUS` failures, so an initialized zero status was interpreted as a ready printer. During writes, a failed `LPWRITEDATA` ioctl could return -1 and the retry path computed a 4097-byte remainder and `write_buf[-1]`; an oversized return could similarly push the next pointer beyond the chunk.
