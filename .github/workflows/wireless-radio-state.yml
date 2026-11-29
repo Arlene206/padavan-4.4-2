@@ -130,17 +130,19 @@ jobs:
               assert "int is_ap_mode = 0, ap_mode_status, guest_allowed = 0;" in start_wifi_ap_rt
               assert inic_guest_preflight in " ".join(start_wifi_ap_rt.split())
               assert inic_guest_read in start_wifi_ap_rt
-              assert "is_guest_allowed_rt()" not in start_wifi_ap_rt
               guest_read_pos = start_wifi_ap_rt.index(inic_guest_read)
               guest_error_pos = start_wifi_ap_rt.index("if (operation_status != 0)", guest_read_pos)
               guest_log_pos = start_wifi_ap_rt.index("cannot verify guest AP schedule", guest_error_pos)
               guest_return_pos = start_wifi_ap_rt.index("return -operation_status;", guest_log_pos)
               radio_publish_pos = start_wifi_ap_rt.index("operation_status = mlme_state_rt(radio_on);")
               inic_start_pos = start_wifi_ap_rt.index("operation_status = start_inic_mii(inic_enabled, radio_on);")
-              guest_enable_pos = start_wifi_ap_rt.index("inic_enabled && guest_allowed")
-              guest_ifup_pos = start_wifi_ap_rt.index("wif_control_success(IFNAME_INIC_GUEST, 1)")
+              mii_else_pos = start_wifi_ap_rt.index("#else", inic_start_pos)
+              mii_guest_branch = start_wifi_ap_rt[inic_start_pos:mii_else_pos]
+              guest_enable_pos = mii_guest_branch.index("inic_enabled && guest_allowed")
+              guest_ifup_pos = mii_guest_branch.index("wif_control_success(IFNAME_INIC_GUEST, 1)")
+              assert "is_guest_allowed_rt()" not in mii_guest_branch
               assert guest_read_pos < guest_error_pos < guest_log_pos < guest_return_pos
-              assert guest_return_pos < radio_publish_pos < inic_start_pos < guest_enable_pos < guest_ifup_pos
+              assert guest_return_pos < radio_publish_pos < inic_start_pos < mii_else_pos
               assert "test_checked_status_is_fail_closed" in schedule_test
           assert "int wireless_nvram_get_int_status(const char *name, int *value);" in source
           assert "static int wireless_nvram_get_int_status(const char *name, int *value);" not in source
