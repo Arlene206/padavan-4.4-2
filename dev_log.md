@@ -1,3 +1,11 @@
+## 2026-11-29 — Repair LPRng checker after wait API consolidation
+
+- Exact SHA `d78d59cd6d789dbe5879fde509650d8c6fb95106`, LPRng Actions #46227187858 failed only in the source checker. All five preceding GNU89/ASan/UBSan test executables passed, including the new exact-child wait policy regression.
+- The checker still expected the policy include and raw `waitpid()` adapter inside `user_auth.c`, but the same commit intentionally moved both into LPRng's `child.c` abstraction to preserve opaque `plp_status_t` compatibility. Updated assertions to validate the actual central wrapper and both PGP call sites rather than the pre-consolidation implementation.
+- No production code or test behavior changed. Exact-head LPRng/AI runs are required for this checker-only repair; XY-C1 production build for `d78d59c` was still in progress at the last poll.
+
+---
+
 ## 2026-11-29 — Bound all remaining blocking LPRng child waits
 
 - Process inventory showed three more production LPRng `waitpid()` loops that retried `EINTR` forever: filter execution in `linelist.c`, the delegated LPC command in `lpc.c`, and terminal clear in `lpq.c`.
