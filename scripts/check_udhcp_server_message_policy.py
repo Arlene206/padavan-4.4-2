@@ -4,10 +4,26 @@ from pathlib import Path
 ROOT = Path(".")
 BASE = ROOT / "trunk/user/busybox/busybox-1.24.x/networking/udhcp"
 dhcpd = (BASE / "dhcpd.c").read_text()
+leases = (BASE / "leases.c").read_text()
 policy = (BASE / "udhcp_server_message_policy.h").read_text()
 test = (BASE / "tests/udhcp_server_message_policy.c").read_text()
 workflow = (ROOT / ".github/workflows/udhcp-server-message-policy.yml").read_text()
 xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+
+# Empty/invalid client identities must not resolve to unused lease slots.
+chaddr_guard = dhcpd.index(
+    "udhcp_server_ethernet_chaddr_valid(packet.hlen, packet.chaddr)"
+)
+lease_lookup_use = dhcpd.index("find_lease_by_mac(packet.chaddr)")
+assert chaddr_guard < lease_lookup_use
+lease_lookup_start = leases.index("struct dyn_lease* FAST_FUNC find_lease_by_mac(")
+lease_lookup_end = leases.index("/* Find the first lease that matches IP", lease_lookup_start)
+lease_lookup = leases[lease_lookup_start:lease_lookup_end]
+assert "udhcp_server_lease_mac_matches(g_leases[i].lease_nip" in lease_lookup
+assert "g_leases[i].lease_mac, mac" in lease_lookup
+assert "test_ethernet_chaddr_must_be_six_bytes_and_nonzero" in test
+assert "test_empty_lease_slot_cannot_match_its_zeroed_mac" in test
+assert "udhcp_server_lease_mac_matches(0U, client_mac, client_mac)" in test
 
 # DHCPDISCOVER must not let a requested address bypass static reservations.
 offer_start = dhcpd.index("static NOINLINE void send_offer(")
@@ -155,6 +171,7 @@ for token in (
 expected = (
     ".github/workflows/udhcp-server-message-policy.yml",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpd.c",
+    "trunk/user/busybox/busybox-1.24.x/networking/udhcp/leases.c",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/udhcp_server_message_policy.h",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/tests/udhcp_server_message_policy.c",
     "scripts/check_udhcp_server_message_policy.py",
@@ -165,7 +182,7 @@ for path in expected:
     quoted = '"' + path + '"'
     assert push.count(quoted) == 1, ("missing or duplicate push path", path)
     assert pr.count(quoted) == 1, ("missing or duplicate PR path", path)
-for path in expected[1:4]:
+for path in expected[1:5]:
     assert xy_workflow.count('"' + path + '"') == 1, ("XY-C1 missing/duplicate source path", path)
 
 print("DHCP server message-field integration contract: PASS")

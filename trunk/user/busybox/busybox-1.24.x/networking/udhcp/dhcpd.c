@@ -493,8 +493,8 @@ int udhcpd_main(int argc UNUSED_PARAM, char **argv)
 			}
 			continue;
 		}
-		if (packet.hlen != 6) {
-			bb_error_msg("MAC length != 6, ignoring packet");
+		if (!udhcp_server_ethernet_chaddr_valid(packet.hlen, packet.chaddr)) {
+			bb_error_msg("invalid Ethernet client hardware address, ignoring packet");
 			continue;
 		}
 		if (packet.op != BOOTREQUEST) {

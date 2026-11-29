@@ -6,6 +6,29 @@
 #include "udhcp_server_message_policy.h"
 
 static void
+test_ethernet_chaddr_must_be_six_bytes_and_nonzero(void)
+{
+    const uint8_t zero_mac[6] = { 0, 0, 0, 0, 0, 0 };
+    const uint8_t client_mac[6] = { 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 };
+
+    assert(!udhcp_server_ethernet_chaddr_valid(5U, client_mac));
+    assert(!udhcp_server_ethernet_chaddr_valid(6U, zero_mac));
+    assert(!udhcp_server_ethernet_chaddr_valid(6U, NULL));
+    assert(udhcp_server_ethernet_chaddr_valid(6U, client_mac));
+}
+
+static void
+test_empty_lease_slot_cannot_match_its_zeroed_mac(void)
+{
+    const uint8_t client_mac[6] = { 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 };
+    const uint8_t other_mac[6] = { 0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0xee };
+
+    assert(!udhcp_server_lease_mac_matches(0U, client_mac, client_mac));
+    assert(udhcp_server_lease_mac_matches(0xc0a80164U, client_mac, client_mac));
+    assert(!udhcp_server_lease_mac_matches(0xc0a80164U, client_mac, other_mac));
+}
+
+static void
 test_decline_requires_zero_ciaddr(void)
 {
     assert(udhcp_server_decline_ciaddr_valid(0U));
@@ -131,6 +154,8 @@ test_requested_ip_rejects_static_reservations_and_active_leases(void)
 int
 main(void)
 {
+    test_ethernet_chaddr_must_be_six_bytes_and_nonzero();
+    test_empty_lease_slot_cannot_match_its_zeroed_mac();
     test_decline_requires_zero_ciaddr();
     test_release_rejects_requested_ip_option();
     test_inform_requires_nonzero_ciaddr();

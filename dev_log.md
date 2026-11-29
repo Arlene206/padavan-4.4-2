@@ -1,3 +1,12 @@
+## 2026-11-29 — Reject zeroed DHCP client identities from lease lookup
+
+- DHCPv4 packet ingress checked only that `hlen == 6`; unused dynamic lease slots are zeroed, and `find_lease_by_mac()` compared `chaddr` without first checking that the slot's `lease_nip` was allocated. A zero-`chaddr` DHCPREQUEST for `0.0.0.0` could be mistaken for a known lease and receive a protocol-invalid ACK.
+- Added a six-byte/nonzero Ethernet `chaddr` predicate before table lookup and made MAC lookup ignore slots with `lease_nip == 0`. Ingress validation and the lease-table sentinel now independently fail closed.
+- Added GNU89 policy tests for zero/invalid `chaddr`, empty slots and active lease identity matching. Extended the integration checker and the existing DHCP server policy workflow source filter to include `leases.c`; XY-C1 already watches this source.
+- Parent exact-head DHCP lease atomic-write run #46259502776, NVRAM #46259502626, Process #46259502777, USB hotplug #46259502616, MiniUPnP #46259502663 and AI handoff #46259502609 all PASS on SHA `1cc7f3e9c30888deb2e814b8c57896665d82dea2`. XY-C1 #46259502648 remained IN_PROGRESS on that parent at last inspection. New DHCP source-specific and same-SHA firmware checks pending; no local or hardware result claimed.
+
+---
+
 ## 2026-11-29 — Bound interrupted writes in DHCP lease-file persistence
 
 - The shared atomic DHCP lease writer previously retried `write()` returning `EINTR` without a limit. A sustained signal storm could hold the DHCP daemon in lease persistence indefinitely.

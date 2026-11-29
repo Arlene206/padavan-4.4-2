@@ -8,6 +8,7 @@
 #include "dhcpd.h"
 #include "udhcp_lease_expiry_policy.h"
 #include "udhcp_arp_probe_policy.h"
+#include "udhcp_server_message_policy.h"
 
 /* Find the oldest expired lease, NULL if there are no expired leases */
 static struct dyn_lease *oldest_expired_lease(leasetime_t now)
@@ -103,7 +104,8 @@ struct dyn_lease* FAST_FUNC find_lease_by_mac(const uint8_t *mac)
 	unsigned i;
 
 	for (i = 0; i < server_config.max_leases; i++)
-		if (memcmp(g_leases[i].lease_mac, mac, 6) == 0)
+		if (udhcp_server_lease_mac_matches(g_leases[i].lease_nip,
+				g_leases[i].lease_mac, mac))
 			return &g_leases[i];
 
 	return NULL;

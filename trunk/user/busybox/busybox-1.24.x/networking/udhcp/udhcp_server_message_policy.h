@@ -3,6 +3,29 @@
 #define UDHCP_SERVER_MESSAGE_POLICY_H
 
 #include <stdint.h>
+#include <string.h>
+
+/* Ethernet clients require a six-byte, nonzero BOOTP chaddr. */
+static inline int
+udhcp_server_ethernet_chaddr_valid(unsigned int hlen, const uint8_t *chaddr)
+{
+    unsigned int i;
+    uint8_t nonzero = 0;
+    if (hlen != 6U || !chaddr)
+        return 0;
+    for (i = 0; i < 6U; i++)
+        nonzero |= chaddr[i];
+    return nonzero != 0U;
+}
+
+/* A zero yiaddr marks an unused slot; its zeroed MAC is not a lease. */
+static inline int
+udhcp_server_lease_mac_matches(uint32_t lease_nip, const uint8_t *lease_mac,
+                               const uint8_t *mac)
+{
+    return lease_nip != 0U && lease_mac && mac &&
+           memcmp(lease_mac, mac, 6U) == 0;
+}
 
 /* RFC 2131: DHCPDECLINE requires ciaddr to be zero. */
 static inline int
