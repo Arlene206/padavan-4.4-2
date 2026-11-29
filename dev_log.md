@@ -1,3 +1,9 @@
+## 2026-11-30 — Scope the pre-start MLME call to non-iNIC builds
+
+- Wireless radio state run #46305076976 on `d9d9b87bd266127eceab1988bac5da4b17dbc6bf` passed its compiled policy binaries, then failed at source-contract line 748. The checker incorrectly treated the legacy `mlme_state_rt(radio_on)` call as unconditional; in `start_wifi_ap_rt()` it is enclosed by `#if !defined(USE_RT3352_MII)` and is compiled out on the RT3352 iNIC target.
+- Replaced the negative substring assertion with an exact preprocessor-guard contract. No production behavior changed. Re-run wireless regression and XY-C1 validation against the resulting exact SHA; no L3 claim until Build, TRX and artifact upload all pass on one SHA.
+
+---
 ## 2026-11-30 — Bound RAETH HW-LRO relinquish polling
 
 - Both force-port and auto-learn HW-LRO setup paths spun in unbounded `while (1)` loops while `PDMA_LRO_RELINGUISH` remained asserted. A stuck ADMA engine could therefore hang the network-device open path indefinitely.

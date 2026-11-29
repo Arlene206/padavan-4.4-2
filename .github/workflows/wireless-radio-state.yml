@@ -826,7 +826,10 @@ jobs:
           disabled_gate = ap_rt.index("if (!inic_enabled)", inic_start_call)
           assert ap_rt.index('nvram_get_checked("inic_disable"') < ap_rt.index("if (policy_status != 0)") < inic_start_call
           assert inic_start_call < inic_start_failure < disabled_gate < mlme_publish < mlme_publish_failure
-          assert "mlme_state_rt(radio_on)" not in ap_rt[:inic_start_call]
+          non_inic_mlme_guard = (
+              "#if !defined(USE_RT3352_MII)\\n\\tmlme_state_rt(radio_on);\\n#endif"
+          )
+          assert non_inic_mlme_guard in ap_rt[:inic_start_call]
           assert "return operation_status;" in ap_rt[mlme_publish_failure:]
           assert 'nvram_get_int("inic_disable")' not in ap_rt
           assert "inic_enabled && guest_allowed" in ap_rt
