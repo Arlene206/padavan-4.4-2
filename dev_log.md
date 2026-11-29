@@ -1,3 +1,11 @@
+## 2026-11-30 — Correct p910nd timeout checker whitespace expectations
+
+- Parent main: `a17184597ae3a099a5cdba0fae325db0af7e7a01`. The p910nd GNU89/Werror ASan/UBSan regression binary passed, including the new EOF/pending-byte matrix. The source checker then failed because its `compact()` helper collapses whitespace to one space but preserves spaces between tokens; the new assertions had incorrectly removed all spaces.
+- Updated policy, write-buffer and timeout-source literals to match `compact()` output. This is checker/handoff-only; p910nd production logic and tests are unchanged.
+- Exact-head p910nd checker rerun and XY-C1 Build/TRX/artifact are pending on this commit. On source SHA a171, XY-C1 #46289470413 was still in progress.
+
+---
+
 ## 2026-11-30 — Drain accepted p910nd print data before idle-timeout EOF
 
 - Parent main: `6c2627087d89010320965eff2a4620a67f8d1a2e`. In bidirectional `-b -t N` mode, idle timeout set `networkToPrinterBuffer.eof_sent = 1` unconditionally. If the printer was backpressured, data already accepted from the client remained queued and the loop exited, silently truncating the print job.

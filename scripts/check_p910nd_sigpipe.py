@@ -62,7 +62,7 @@ assert "return fd >= 0 && fd_setsize > 0 && fd < fd_setsize;" in io_policy
 assert "p910nd_timespec_deadline_reached" in io_policy
 assert "p910nd_timespec_elapsed" in io_policy
 assert "p910nd_timespec_add_milliseconds" in io_policy
-assert "return eof_read&&(pending_bytes==0||output_error);" in io_policy
+assert "return eof_read && (pending_bytes == 0 || output_error);" in io_policy
 
 assert "typedef unsigned long long p910nd_byte_count_t;" in io_policy
 assert "p910nd_byte_count_add" in io_policy
@@ -112,13 +112,13 @@ write_body = compact(SOURCE[write_start:copy_start])
 assert "p910nd_write_retry_eintr(b->outfd, b->buffer + b->startidx, avail, write)" in write_body
 assert "if (result < 0 && p910nd_io_would_block(errno))" in write_body
 assert "p910nd_write_no_progress(result, avail)" in write_body
-assert "p910nd_buffer_finish_after_eof(b->eof_read,(size_t)b->bytes,b->err)" in write_body
-assert "int timeout_expired=0;" in copy
-assert "if(timeoutparam>0&&!timeout_expired)" in copy
-assert "networkToPrinterBuffer.eof_read=1;" in copy
-assert "p910nd_buffer_finish_after_eof(networkToPrinterBuffer.eof_read,(size_t)networkToPrinterBuffer.bytes,networkToPrinterBuffer.err)" in copy
-assert "networkToPrinterBuffer.eof_sent=1;" not in copy
-assert "timeout_expired=1;" in copy
+assert "p910nd_buffer_finish_after_eof(b->eof_read, (size_t)b->bytes, b->err)" in write_body
+assert "int timeout_expired = 0;" in copy
+assert "if (timeoutparam > 0 && !timeout_expired)" in copy
+assert "networkToPrinterBuffer.eof_read = 1;" in copy
+assert "p910nd_buffer_finish_after_eof( networkToPrinterBuffer.eof_read, (size_t)networkToPrinterBuffer.bytes, networkToPrinterBuffer.err)" in copy
+assert "networkToPrinterBuffer.eof_sent = 1;" not in copy
+assert "timeout_expired = 1;" in copy
 
 assert re.search(r"p910nd_byte_count_t\s+totalin\s*;", SOURCE)
 assert re.search(r"p910nd_byte_count_t\s+totalout\s*;", SOURCE)

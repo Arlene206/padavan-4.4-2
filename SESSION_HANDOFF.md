@@ -1,4 +1,4 @@
-## 2026-11-30 — Preserve queued p910nd print data on idle timeout
+## 2026-11-30 — Correct p910nd timeout checker whitespace expectations
 
 - Parent main: `5212bec8b8245cda06f8b79fe592bc0ec7123f32`. The WSD XML reflection workflow #46288690064 and HTTP framing #46288690014 both PASS, as do MiniUPnP #46288690217, Process inventory #46288690061 and AI handoff #46288690028 on the exact parent SHA.
 - `set_getresp()` treats `next` as optional elsewhere and its production caller `init_getresp()` explicitly passes `NULL`, but the empty/whitespace-only line branch unconditionally wrote `*next`. A blank line could dereference NULL and crash wsdd2.
@@ -21,19 +21,19 @@
 
 ## Verification boundary
 
-- WSD boot-info high-byte whitespace and NULL continuation regressions/source checker passed exact parent `6c2627087d89010320965eff2a4620a67f8d1a2e` (#46289131872). The earlier 09987 XML compile failure was only a missing `<stddef.h>` in the test fixture, corrected on 6c.
-- On exact 6c, Process inventory #46289131925, MiniUPnP #46289131901 and AI handoff #46289131891 passed. XY-C1 #46289131942 and NVRAM #46289131867 were still IN_PROGRESS at last poll.
-- The current p910nd timeout/queue-drain fix has not yet run through exact-head Actions. Its GNU89/Werror ASan/UBSan test and source checker are pending; no local execution is claimed.
-- AP host identity L3 remains tied to `aae4d386e56ca648173dfdddce0afc75a3665ee1`; infosvr L3 remains tied to `3080db4bc3c612536e06b29b0a4f3ea788e5fbaf`; earlier iNIC L3 evidence remains tied to `09e8cd444b3f087074aa1d7814940d568e45f9e0`.
-- Physical RT3352 / USB printer hardware L4 remains NOT VERIFIED.
+- WSD boot-info high-byte whitespace and NULL continuation regressions/source checker passed exact parent `6c2627087d89010320965eff2a4620a67f8d1a2e` (#46289131872); the previous XML compile issue was only a missing fixture include corrected on 6c.
+- On exact 6c, Process inventory #46289131925, MiniUPnP #46289131901 and AI handoff #46289131891 passed. XY-C1 #46289131942 and NVRAM #46289131867 remained in progress at last poll.
+- On exact p910nd source SHA `a17184597ae3a099a5cdba0fae325db0af7e7a01`, the GNU89/Werror ASan/UBSan regression binary completed PASS. Its source checker failed because the new expectations omitted spaces while `compact()` collapses runs but retains one space; all affected checker literals are corrected in this follow-up.
+- XY-C1 on a171 #46289470413 was in progress at last poll; require Build, TRX and artifact upload on one exact current SHA before L3.
+- AP host identity L3 remains tied to `aae4d386e56ca648173dfdddce0afc75a3665ee1`; infosvr L3 remains tied to `3080db4bc3c612536e06b29b0a4f3ea788e5fbaf`; earlier iNIC L3 remains tied to `09e8cd444b3f087074aa1d7814940d568e45f9e0`. Physical USB printer L4 remains NOT VERIFIED.
 
 ## Active task
 
-The p910nd bidirectional `-b -t N` idle timeout previously assigned `networkToPrinterBuffer.eof_sent = 1` immediately. If the printer was temporarily backpressured, bytes already read from the network remained queued and were silently truncated when the loop exited. Timeout now stops further client reads and marks input EOF; EOF completion is gated on the output queue draining, with a real write error as the only discard exception. Verify the GNU89/Werror ASan/UBSan regression and source checker on exact-head Actions, plus XY-C1 Build/TRX/artifact on the same SHA.
+The p910nd idle-timeout source fix and GNU89/Werror ASan/UBSan test binary passed on source SHA `a171845`. Only the source checker failed: its `compact()` helper leaves single spaces but new literals omitted them. The assertions now match the actual normalization. Verify the exact-head p910 checker rerun and XY-C1 Build/TRX/artifact for the current SHA, then continue another independent userland defect.
 
 ## Exact first action for the next GPT
 
-Fetch Actions for the exact current main SHA. Require `p910nd-sigpipe-regression.yml` to pass the EOF-queue drain matrix and source-contract assertions, plus XY-C1 Build/TRX/artifact on that same SHA. WSD XML/NULL/high-byte regression passed on parent 6c; XY-C1 #46289131942 and NVRAM #46289131867 were pending on that parent. Continue independent work rather than wait. Physical printer L4 remains NOT VERIFIED.
+Fetch Actions for the exact current main SHA. Confirm the p910nd regression/source checker succeeds after correcting the normalized whitespace literals, and require XY-C1 Build/TRX/artifact on the same SHA. WSD XML policy and Process/MiniUPnP/AI checks passed on parent 6c; XY and NVRAM were pending there. Continue other work if any job is PENDING. Hardware printer L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
