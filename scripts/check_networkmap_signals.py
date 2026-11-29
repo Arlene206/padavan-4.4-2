@@ -193,12 +193,25 @@ for fatal in ("EIO", "EBADF", "ENODEV", "ENETDOWN"):
 receive = function_body(source, "nmap_receive_arp(void)")
 assert "int receive_error = 0;" in receive
 recv_call = receive.index("recvsize = recvfrom(arp_sockfd")
+recv_statement_end = receive.index(";", recv_call)
+require("MSG_TRUNC" in receive[recv_call:recv_statement_end],
+        "ARP packet socket must request original datagram length to detect truncation")
 recv_error = receive.index("if (recvsize < 0)", recv_call)
 retry_gate = receive.index("networkmap_arp_receive_error_is_retryable(saved_errno)", recv_error)
 save_fatal = receive.index("receive_error = saved_errno;", retry_gate)
 error_break = receive.index("break;", save_fatal)
 storm_count = receive.index("arp_count++;", error_break)
-short_frame = receive.index("if (recvsize < (int)sizeof(ARP_HEADER))", storm_count)
+truncated_frame = receive.index(
+    "if (!networkmap_arp_datagram_fits((size_t)recvsize, sizeof(buffer)))",
+    storm_count)
+short_frame = receive.index("if (recvsize < (int)sizeof(ARP_HEADER))", truncated_frame)
+arp_policy = (ROOT / "trunk/user/networkmap/src/networkmap_arp_policy.h").read_text(encoding="utf-8")
+arp_test = (ROOT / "trunk/user/networkmap/src/tests/networkmap_arp_policy.c").read_text(encoding="utf-8")
+require("networkmap_arp_datagram_fits(size_t received_length" in arp_policy,
+        "ARP receive-size policy is missing")
+require("networkmap_arp_datagram_fits(1500U, 64U)" in arp_test and
+        "test_truncated_arp_datagrams_are_rejected" in arp_test,
+        "ARP oversized-datagram regression is missing")
 short_continue = receive.index("continue;", short_frame)
 packet_access = receive.index("arp_ptr = (ARP_HEADER*)buffer;", short_continue)
 header_check = receive.index("networkmap_arp_frame_is_supported(", packet_access)
@@ -207,7 +220,7 @@ mac_check = receive.index("networkmap_arp_sender_mac_is_valid(", header_reject)
 mac_reject = receive.index("continue;", mac_check)
 debug_packet = receive.index('NMP_DEBUG("Receive ARP', mac_reject)
 source_address = receive.index("memcpy(&src_addr, arp_ptr->source_ipaddr, 4);", debug_packet)
-assert recv_call < recv_error < retry_gate < save_fatal < error_break < storm_count < short_frame < short_continue < packet_access < header_check < header_reject < mac_check < mac_reject < debug_packet < source_address
+assert recv_call < recv_error < retry_gate < save_fatal < error_break < storm_count < truncated_frame < short_frame < short_continue < packet_access < header_check < header_reject < mac_check < mac_reject < debug_packet < source_address
 assert "arp_ptr->hardware_type" in receive[header_check:header_reject]
 assert "arp_ptr->protocol_type" in receive[header_check:header_reject]
 assert "arp_ptr->hwaddr_len" in receive[header_check:header_reject]

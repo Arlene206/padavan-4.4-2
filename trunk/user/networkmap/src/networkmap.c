@@ -638,7 +638,7 @@ nmap_receive_arp(void)
 		int recvsize;
 		nmap_changed = 0;
 		
-		recvsize = recvfrom(arp_sockfd, buffer, sizeof(buffer), 0, NULL, NULL);
+		recvsize = recvfrom(arp_sockfd, buffer, sizeof(buffer), MSG_TRUNC, NULL, NULL);
 		if (recvsize < 0) {
 			int saved_errno = errno ? errno : EIO;
 
@@ -654,6 +654,13 @@ nmap_receive_arp(void)
 			usleep(10000);
 			break;
 		}
+
+		/*
+		 * MSG_TRUNC makes packet sockets report the original datagram length.
+		 * Do not parse a prefix of an oversized ARP payload as a complete frame.
+		 */
+		if (!networkmap_arp_datagram_fits((size_t)recvsize, sizeof(buffer)))
+			continue;
 
 		/* Discard malformed short frames while continuing to drain the queue. */
 		if (recvsize < (int)sizeof(ARP_HEADER))

@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <stdint.h>
+#include <stddef.h>
 
 #include <errno.h>
 #include <arpa/inet.h>
@@ -107,6 +108,16 @@ static inline int
 networkmap_arp_socket_fd_needs_duplication(int fd)
 {
 	return fd >= 0 && fd <= 2;
+}
+
+/*
+ * With MSG_TRUNC, Linux reports the original datagram length. Reject any
+ * frame whose tail did not fit in the fixed receive buffer.
+ */
+static inline int
+networkmap_arp_datagram_fits(size_t received_length, size_t buffer_capacity)
+{
+	return buffer_capacity != 0U && received_length <= buffer_capacity;
 }
 
 #endif

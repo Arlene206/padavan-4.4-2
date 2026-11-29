@@ -1,3 +1,11 @@
+## 2026-11-29 — Reject truncated Networkmap ARP datagrams
+
+- Networkmap receives untrusted LAN ARP packets into a fixed 64-byte buffer using `recvfrom(..., 0, ...)`. Packet-socket receive without `MSG_TRUNC` reports only the copied prefix; a longer malformed datagram could therefore be parsed as if its truncated ARP header were a complete frame.
+- Request the original datagram length with Linux `MSG_TRUNC`, then reject any length above the receive buffer before inspecting the ARP header. Keep the existing short-frame drain behavior, and add an isolated GNU89 ARP size policy regression plus a source-order contract.
+- Exact-head Networkmap sanitizer/source Actions and XY-C1 firmware verification are required. The change only rejects oversized/truncated ARP datagrams; it does not authenticate ARP ownership or prevent normal LAN ARP spoofing.
+
+---
+
 ## 2026-11-29 — Guard MiniUPnP select descriptors against fd_set overflow
 
 - MiniUPnP previously passed listener, accepted HTTP client, control, event-notify and queued-send descriptors directly to unchecked `FD_SET`; it also used unchecked `FD_ISSET`. Any descriptor at or above `FD_SETSIZE` makes these macros access outside the bitset, causing undefined behavior and possible memory corruption if enough sockets or unrelated descriptors are open.

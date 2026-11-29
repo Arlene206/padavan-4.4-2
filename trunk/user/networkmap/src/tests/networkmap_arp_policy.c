@@ -4,9 +4,22 @@
 
 #include "networkmap_arp_policy.h"
 
+static void
+test_truncated_arp_datagrams_are_rejected(void)
+{
+	assert(networkmap_arp_datagram_fits(28U, 64U));
+	assert(networkmap_arp_datagram_fits(46U, 64U));
+	assert(networkmap_arp_datagram_fits(64U, 64U));
+	assert(!networkmap_arp_datagram_fits(65U, 64U));
+	assert(!networkmap_arp_datagram_fits(1500U, 64U));
+	assert(!networkmap_arp_datagram_fits(0U, 0U));
+	assert(!networkmap_arp_datagram_fits(1U, 0U));
+}
+
 int
 main(void)
 {
+	test_truncated_arp_datagrams_are_rejected();
 	static const unsigned char valid_mac[6] = {
 		0x02, 0x11, 0x22, 0x33, 0x44, 0x55
 	};
