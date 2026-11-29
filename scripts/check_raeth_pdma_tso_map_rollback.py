@@ -123,6 +123,19 @@ assert "RAETH_PDMA_TX_WAIT_POLL_LIMIT 1000U" in wait_policy
 assert "raeth_pdma_tx_wait_should_retry(polls)" in wait_body
 assert "cpu_relax()" in wait_body
 
+# Kernel diagnostics must contain a C newline escape, not a literal backslash-n.
+for message in (
+    "PDMA TSO descriptor wait timed out",
+    "PDMA TSO page descriptor wait timed out",
+    "invalid PDMA TSO rollback slot",
+    "invalid PDMA TX descriptor reservation: %u",
+    "PDMA head descriptor wait timed out",
+    "PDMA tail descriptor wait timed out",
+):
+    diagnostic = next(line for line in SOURCE.splitlines() if message in line)
+    assert r"\\n" not in diagnostic, message
+    assert r"\n" in diagnostic, message
+
 reset_body = function_body(SOURCE, "static void fe_pdma_reset_tso_descs(")
 assert "tx_ring->txd_info2.DDONE_bit = 1" in reset_body
 linear = function_body(SOURCE, "static int fe_fill_tx_tso_data(")

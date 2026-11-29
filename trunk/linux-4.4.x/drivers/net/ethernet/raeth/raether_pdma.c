@@ -378,7 +378,7 @@ static int fe_fill_tx_tso_data(struct END_DEVICE *ei_local,
 				} else {
 					ei_local->stat.tx_errors++;
 				}
-				pr_err("[%s] PDMA TSO descriptor wait timed out\\n",
+				pr_err("[%s] PDMA TSO descriptor wait timed out\n",
 				       __func__);
 				rollback_desc_count = ei_local->skb_txd_num / 2U;
 				fe_pdma_reset_tso_descs(ei_local, first_tx_desc_idx,
@@ -462,7 +462,7 @@ static int fe_fill_tx_tso_frag(struct net_device *netdev,
 					} else {
 						ei_local->stat.tx_errors++;
 					}
-					pr_err("[%s] PDMA TSO page descriptor wait timed out\\n",
+					pr_err("[%s] PDMA TSO page descriptor wait timed out\n",
 					       __func__);
 					goto err_wait;
 				}
@@ -550,7 +550,7 @@ rollback_dma:
 				    (unsigned int)first_tx_desc_idx, segment,
 				    num_tx_desc, &descriptor_index,
 				    &address_slot) != 0) {
-				pr_err("[%s] invalid PDMA TSO rollback slot\\n",
+				pr_err("[%s] invalid PDMA TSO rollback slot\n",
 				       __func__);
 				continue;
 			}
@@ -712,7 +712,7 @@ static inline int rt2880_pdma_eth_send(struct net_device *dev,
 	int err;
 
 	if (num_of_txd == 0U || num_of_txd >= num_tx_desc) {
-		pr_err("[%s] invalid PDMA TX descriptor reservation: %u\\n",
+		pr_err("[%s] invalid PDMA TX descriptor reservation: %u\n",
 		       __func__, num_of_txd);
 		return -1;
 	}
@@ -727,7 +727,7 @@ static inline int rt2880_pdma_eth_send(struct net_device *dev,
 		} else {
 			ei_local->stat.tx_errors++;
 		}
-		pr_err("[%s] PDMA head descriptor wait timed out\\n", __func__);
+		pr_err("[%s] PDMA head descriptor wait timed out\n", __func__);
 		return -1;
 	}
 
@@ -742,7 +742,7 @@ static inline int rt2880_pdma_eth_send(struct net_device *dev,
 		} else {
 			ei_local->stat.tx_errors++;
 		}
-		pr_err("[%s] PDMA tail descriptor wait timed out\\n", __func__);
+		pr_err("[%s] PDMA tail descriptor wait timed out\n", __func__);
 		return -1;
 	}
 

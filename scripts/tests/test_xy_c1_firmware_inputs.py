@@ -42,6 +42,17 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/networkmap/src/tests/networkmap_arp_policy.c"
         ))
 
+    def test_raeth_pdma_production_sources_trigger_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        for source_path in (
+            "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_pdma.c",
+            "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_tso_map_policy.h",
+            "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_tx_wait_policy.h",
+        ):
+            with self.subTest(path=source_path):
+                self.assertEqual(workflow.count(f'      - "{source_path}"'), 1)
+                self.assertFalse(is_non_firmware_input(source_path))
+
     def test_nvram_cli_production_sources_trigger_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         source_path = '      - "trunk/user/nvram/**"'

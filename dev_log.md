@@ -1,3 +1,12 @@
+## 2026-11-29 — Fix PDMA diagnostics and target-build input coverage
+
+- Parent main SHA: `d4830bbe5848e08c7228991e5e4e0a076d1a1b1a`. Exact-head RAETH host regression #46231364639 PASS and AI handoff #46231364641 PASS on the preceding source; the prior RAETH checker false-positive was corrected by central-reset assertion in `d4830bbe`.
+- Source review then found six new PDMA error diagnostics encoded as C `\\\\n` rather than `\\n`, causing literal backslash-n output. Corrected all six and extended the RAETH checker to reject a doubled escape.
+- The XY-C1 workflow already included `raether_pdma.c`, but omitted both newly included production policy headers. Added both filter entries and a detector unit test requiring all three production paths to trigger target compilation.
+- This commit must pass the exact-head RAETH sanitizer/source contract and XY-C1 Build, TRX and artifact stages. Parent XY-C1 run #46231227067 on `2b49d849` was still in progress at the previous poll; it is not validation of this fix. No local kernel or firmware compile is claimed.
+
+---
+
 ## 2026-11-29 — Correct the PDMA bounded-wait source contract
 
 - Exact-host run #46231227062 on SHA `2b49d8492a2f3f8a364d58f1cfcd6ef4bdec6493` compiled and passed the GNU89/ASan/UBSan policy binary, but the Python source contract failed because it looked for `DDONE_bit = 1` inside the page-map error block. Descriptor reset is deliberately centralized in `fe_pdma_reset_tso_descs()`, so the assertion was checking the wrong function body.
