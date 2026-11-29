@@ -1,4 +1,8 @@
 #include <assert.h>
+#include <fcntl.h>
+#include <stdarg.h>
+#include <netinet/in.h>
+#include <sys/select.h>
 #include <errno.h>
 #include <stdio.h>
 #include <sys/socket.h>
@@ -90,12 +94,282 @@ reset_fake(void)
 	fake_seen_options = 0;
 }
 
+
+static int connect_current_flags;
+static int connect_initial_flags;
+static int connect_set_calls;
+static int connect_fail_set_call;
+static int connect_fail_set_errno;
+static int connect_result;
+static int connect_errno;
+static int select_result;
+static int select_errno;
+static int selected_socket_error;
+static int getsockopt_calls;
+static int connect_calls;
+static int select_calls;
+static int connect_saved_timeout_seconds;
+
+static void
+reset_connect_fake(void)
+{
+	connect_current_flags = O_APPEND;
+	connect_initial_flags = O_APPEND;
+	connect_set_calls = 0;
+	connect_fail_set_call = 0;
+	connect_fail_set_errno = 0;
+	connect_result = 0;
+	connect_errno = 0;
+	select_result = 1;
+	select_errno = 0;
+	selected_socket_error = 0;
+	getsockopt_calls = 0;
+	connect_calls = 0;
+	select_calls = 0;
+	connect_saved_timeout_seconds = -1;
+}
+
+static int
+fake_fcntl(int socket_fd, int command, ...)
+{
+	va_list arguments;
+	int flags;
+
+	assert(socket_fd == 11);
+	if (command == F_GETFL)
+		return connect_current_flags;
+	assert(command == F_SETFL);
+	va_start(arguments, command);
+	flags = va_arg(arguments, int);
+	va_end(arguments);
+	connect_set_calls++;
+	if (connect_fail_set_call == connect_set_calls) {
+		errno = connect_fail_set_errno;
+		return -1;
+	}
+	connect_current_flags = flags;
+	return 0;
+}
+
+static int
+fake_connect(int socket_fd, const struct sockaddr *address,
+	     socklen_t address_length)
+{
+	const struct sockaddr_in *ipv4 = (const struct sockaddr_in *)address;
+
+	assert(socket_fd == 11);
+	assert(address != NULL);
+	assert(address_length == (socklen_t)sizeof(*ipv4));
+	assert(connect_current_flags & O_NONBLOCK);
+	assert(ipv4->sin_family == AF_INET);
+	connect_calls++;
+	if (connect_result < 0)
+		errno = connect_errno;
+	return connect_result;
+}
+
+static int
+fake_select(int nfds, fd_set *read_fds, fd_set *write_fds,
+	    fd_set *except_fds, struct timeval *timeout)
+{
+	assert(nfds == 12);
+	assert(read_fds == NULL);
+	assert(except_fds == NULL);
+	assert(write_fds != NULL);
+	assert(FD_ISSET(11, write_fds));
+	assert(timeout != NULL);
+	connect_saved_timeout_seconds = (int)timeout->tv_sec;
+	select_calls++;
+	if (select_result < 0) {
+		errno = select_errno;
+		return -1;
+	}
+	if (select_result > 0)
+		FD_SET(11, write_fds);
+	return select_result;
+}
+
+static int
+fake_getsockopt(int socket_fd, int level, int option, void *value,
+		socklen_t *value_length)
+{
+	assert(socket_fd == 11);
+	assert(level == SOL_SOCKET);
+	assert(option == SO_ERROR);
+	assert(value != NULL);
+	assert(value_length != NULL);
+	getsockopt_calls++;
+	*(int *)value = selected_socket_error;
+	*value_length = (socklen_t)sizeof(int);
+	return 0;
+}
+
+static struct sockaddr_in connect_address;
+static struct timeval connect_timeout = {1, 0};
+
+static int
+run_connect_fake(void)
+{
+	return networkmap_socket_connect_with_timeout(
+		11, (const struct sockaddr *)&connect_address,
+		(socklen_t)sizeof(connect_address), &connect_timeout,
+		fake_fcntl, fake_connect, fake_select, fake_getsockopt);
+}
+
+static void
+test_nonblocking_connect_success_restores_original_flags(void)
+{
+	reset_connect_fake();
+	connect_result = 0;
+	assert(run_connect_fake() == 0);
+	assert(connect_calls == 1);
+	assert(connect_set_calls == 2);
+	assert(connect_current_flags == O_APPEND);
+	assert(select_calls == 0 && getsockopt_calls == 0);
+}
+
+static void
+test_in_progress_connect_waits_for_writable_and_checks_so_error(void)
+{
+	reset_connect_fake();
+	connect_result = -1;
+	connect_errno = EINPROGRESS;
+	assert(run_connect_fake() == 0);
+	assert(connect_calls == 1 && select_calls == 1);
+	assert(connect_saved_timeout_seconds == 1);
+	assert(getsockopt_calls == 1);
+	assert(connect_current_flags == O_APPEND);
+}
+
+static void
+test_connect_timeout_is_reported_and_flags_are_restored(void)
+{
+	reset_connect_fake();
+	connect_result = -1;
+	connect_errno = EINPROGRESS;
+	select_result = 0;
+	errno = 0;
+	assert(run_connect_fake() == -1);
+	assert(errno == ETIMEDOUT);
+	assert(select_calls == 1 && getsockopt_calls == 0);
+	assert(connect_current_flags == O_APPEND);
+}
+
+static void
+test_select_interruption_is_bounded_and_preserved(void)
+{
+	reset_connect_fake();
+	connect_result = -1;
+	connect_errno = EINPROGRESS;
+	select_result = -1;
+	select_errno = EINTR;
+	errno = 0;
+	assert(run_connect_fake() == -1);
+	assert(errno == EINTR);
+	assert(select_calls == 1 && getsockopt_calls == 0);
+	assert(connect_current_flags == O_APPEND);
+}
+
+static void
+test_completed_connect_propagates_socket_error(void)
+{
+	reset_connect_fake();
+	connect_result = -1;
+	connect_errno = EINPROGRESS;
+	selected_socket_error = ECONNREFUSED;
+	errno = 0;
+	assert(run_connect_fake() == -1);
+	assert(errno == ECONNREFUSED);
+	assert(getsockopt_calls == 1);
+	assert(connect_current_flags == O_APPEND);
+}
+
+static void
+test_immediate_connect_error_is_preserved(void)
+{
+	reset_connect_fake();
+	connect_result = -1;
+	connect_errno = EACCES;
+	errno = 0;
+	assert(run_connect_fake() == -1);
+	assert(errno == EACCES);
+	assert(select_calls == 0 && getsockopt_calls == 0);
+	assert(connect_current_flags == O_APPEND);
+}
+
+static void
+test_fcntl_restore_failure_fails_closed(void)
+{
+	reset_connect_fake();
+	connect_result = 0;
+	connect_fail_set_call = 2;
+	connect_fail_set_errno = EBADF;
+	errno = 0;
+	assert(run_connect_fake() == -1);
+	assert(errno == EBADF);
+	assert(connect_set_calls == 2);
+}
+
+static void
+test_invalid_connect_inputs_fail_before_syscalls(void)
+{
+	struct timeval zero_timeout = {0, 0};
+	struct timeval bad_fraction = {0, 1000000L};
+
+	reset_connect_fake();
+	errno = 0;
+	assert(networkmap_socket_connect_with_timeout(
+		-1, (const struct sockaddr *)&connect_address,
+		(socklen_t)sizeof(connect_address), &connect_timeout,
+		fake_fcntl, fake_connect, fake_select, fake_getsockopt) == -1);
+	assert(errno == EINVAL);
+	assert(networkmap_socket_connect_with_timeout(
+		FD_SETSIZE, (const struct sockaddr *)&connect_address,
+		(socklen_t)sizeof(connect_address), &connect_timeout,
+		fake_fcntl, fake_connect, fake_select, fake_getsockopt) == -1);
+	assert(errno == EINVAL);
+	assert(networkmap_socket_connect_with_timeout(
+		11, NULL, (socklen_t)sizeof(connect_address), &connect_timeout,
+		fake_fcntl, fake_connect, fake_select, fake_getsockopt) == -1);
+	assert(errno == EINVAL);
+	assert(networkmap_socket_connect_with_timeout(
+		11, (const struct sockaddr *)&connect_address,
+		(socklen_t)sizeof(connect_address), &zero_timeout,
+		fake_fcntl, fake_connect, fake_select, fake_getsockopt) == -1);
+	assert(errno == EINVAL);
+	assert(networkmap_socket_connect_with_timeout(
+		11, (const struct sockaddr *)&connect_address,
+		(socklen_t)sizeof(connect_address), &bad_fraction,
+		fake_fcntl, fake_connect, fake_select, fake_getsockopt) == -1);
+	assert(errno == EINVAL);
+	assert(networkmap_socket_connect_with_timeout(
+		11, (const struct sockaddr *)&connect_address,
+		(socklen_t)sizeof(connect_address), &connect_timeout,
+		NULL, fake_connect, fake_select, fake_getsockopt) == -1);
+	assert(errno == EINVAL);
+	assert(connect_calls == 0 && select_calls == 0 &&
+	       getsockopt_calls == 0 && connect_set_calls == 0);
+}
+
 int
 main(void)
 {
 	struct timeval timeout = {0, 500000};
 	struct timeval zero_timeout = {0, 0};
 	struct timeval invalid_timeout = {0, 1000000};
+
+	memset(&connect_address, 0, sizeof(connect_address));
+	connect_address.sin_family = AF_INET;
+	connect_address.sin_port = htons(80);
+	connect_address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+	test_nonblocking_connect_success_restores_original_flags();
+	test_in_progress_connect_waits_for_writable_and_checks_so_error();
+	test_connect_timeout_is_reported_and_flags_are_restored();
+	test_select_interruption_is_bounded_and_preserved();
+	test_completed_connect_propagates_socket_error();
+	test_immediate_connect_error_is_preserved();
+	test_fcntl_restore_failure_fails_closed();
+	test_invalid_connect_inputs_fail_before_syscalls();
 
 	reset_fake();
 	assert(networkmap_socket_set_timeouts_with(fake_setsockopt, 7, &timeout) == 0);
@@ -174,6 +448,6 @@ main(void)
 		fake_send, 9, NULL, sizeof(request) - 1U, 0) == -1);
 	assert(errno == EINVAL);
 
-	puts("networkmap discovery socket timeouts and complete HTTP writes: PASS");
+	puts("networkmap discovery socket timeouts, bounded TCP connect and complete HTTP writes: PASS");
 	return 0;
 }

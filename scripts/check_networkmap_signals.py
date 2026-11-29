@@ -612,7 +612,7 @@ http_timeout = function_body(shared, "http_query(")
 nbns_timeout = function_body(shared, "nbns_query(")
 for body, fd, first_io in (
     (asus_timeout, "sock_dd", "sendto("),
-    (http_timeout, "sock_http", "connect("),
+    (http_timeout, "sock_http", "networkmap_socket_connect_with_timeout("),
     (nbns_timeout, "sock_nbns", "sendto("),
 ):
     failure = body.index("if (networkmap_socket_set_timeouts_with(setsockopt, " + fd)
@@ -630,6 +630,39 @@ for expected in (
     "networkmap discovery socket timeouts and complete HTTP writes: PASS",
 ):
     assert expected in socket_timeout_test, expected
+
+# The TCP connect handshake is separate from SO_RCVTIMEO/SO_SNDTIMEO:
+# use O_NONBLOCK + select + SO_ERROR, then restore the original descriptor flags.
+connect_policy = function_body(
+    socket_timeout_policy, "networkmap_socket_connect_with_timeout(")
+for token in (
+    "socket_fd >= FD_SETSIZE",
+    "original_flags | O_NONBLOCK",
+    "connect_call(socket_fd, address, address_length)",
+    "status = select_call(socket_fd + 1, NULL, &write_fds, NULL",
+    "saved_errno = ETIMEDOUT",
+    "getsockopt_call(socket_fd, SOL_SOCKET, SO_ERROR",
+    "saved_errno = socket_error",
+    "fcntl_call(socket_fd, F_SETFL, original_flags)",
+):
+    assert token in connect_policy, token
+
+http_body = function_body(shared, "http_query(")
+assert "networkmap_socket_connect_with_timeout(" in http_body
+assert "connect(sock_http" not in http_body
+assert http_body.index("networkmap_socket_set_timeouts_with") < http_body.index("networkmap_socket_connect_with_timeout")
+for token in (
+    "test_nonblocking_connect_success_restores_original_flags",
+    "test_in_progress_connect_waits_for_writable_and_checks_so_error",
+    "test_connect_timeout_is_reported_and_flags_are_restored",
+    "test_select_interruption_is_bounded_and_preserved",
+    "test_completed_connect_propagates_socket_error",
+    "test_immediate_connect_error_is_preserved",
+    "test_fcntl_restore_failure_fails_closed",
+    "test_invalid_connect_inputs_fail_before_syscalls",
+    "networkmap discovery socket timeouts, bounded TCP connect and complete HTTP writes: PASS",
+):
+    assert token in socket_timeout_test, token
 
 # TCP discovery must not inspect a response after a partial request write.
 send_all = function_body(

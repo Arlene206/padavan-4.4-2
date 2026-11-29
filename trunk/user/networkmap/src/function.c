@@ -160,11 +160,19 @@ http_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 		return -1;
 	}
 
-	/* Connecting to server */
-	if (connect(sock_http, (struct sockaddr*)&dst_saddr, sizeof(dst_saddr))== -1)
-	{
+	/*
+	 * SO_RCVTIMEO/SO_SNDTIMEO do not bound a blocking connect(). Use a
+	 * nonblocking connect plus a finite writable wait, then restore the
+	 * socket's original flags before the request/response exchange.
+	 */
+	if (networkmap_socket_connect_with_timeout(
+		    sock_http, (const struct sockaddr *)&dst_saddr,
+		    (socklen_t)sizeof(dst_saddr), &timeout,
+		    fcntl, connect, select, getsockopt) < 0) {
+		socket_error = errno > 0 ? errno : EIO;
 		close(sock_http);
-		NMP_DEBUG_M("HTTP: connect error!\n");
+		errno = socket_error;
+		NMP_DEBUG_M("HTTP: connect error: %s\n", strerror(errno));
 		return -1;
 	}
 
