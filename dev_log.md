@@ -1,3 +1,12 @@
+## 2026-11-29 — Correct UDPXY out-of-range diagnostic newline
+
+- Beijing time: 2026-11-29 17:05 (UTC+8). Parent main SHA: `a246f1314765d9672092534e9789836070dce4ba`; resulting SHA is THIS COMMIT and must be resolved from Git history.
+- Exact-head UDPXY regression #46245208715 PASS on `a246f1314765d9672092534e9789836070dce4ba`; its GNU89 ASan/UBSan boundary binary and normalized source contract both passed. Exact-head AI handoff #46245208693 and MiniUPnP select-fd #46245208697 also PASS on that SHA.
+- Review of both UDPXY server variants found the new out-of-range-client diagnostic contained two backslashes before `n`, so it printed the literal characters `\\n` instead of ending the line. Correct both `sloop_p.c` and `sloop_s.c`; extend the existing source contract to require the single C newline escape and reject the doubled form.
+- The older XY-C1 Firmware Validation #46244934009 remains IN_PROGRESS on ancestor SHA `a6c1630ad2f5c0881021ed14fd64b794249f2858`; it is not validation of current main. This production-source commit should trigger a fresh XY-C1 run through the existing `trunk/user/udpxy/**` filter. Exact-head Actions for THIS COMMIT are pending; no local firmware or hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Normalize UDPXY descriptor-prune checker whitespace
 
 - The corrected UDPXY select-order checker advanced further on exact SHA `9b07ffaf7b0d08ba6b2801104fe970ff18daa6a5`, but failed on its literal close-call assertion: production uses `(void)close(asock[i].fd)`, while the checker expected a space between `close` and `(`. The GNU89 ASan/UBSan boundary test passed.

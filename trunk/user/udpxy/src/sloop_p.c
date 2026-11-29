@@ -134,7 +134,7 @@ srv_loop( const char* ipaddr, int port,
             if (!udpxy_select_fd_is_valid(asock[i].fd)) {
                 if (asock[i].fd >= 0) {
                     (void)tmfprintf(g_flog,
-                        "Dropping accepted fd outside FD_SETSIZE: %d\\n",
+                        "Dropping accepted fd outside FD_SETSIZE: %d\n",
                         asock[i].fd);
                     (void)close(asock[i].fd);
                 }

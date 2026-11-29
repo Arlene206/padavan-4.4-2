@@ -46,4 +46,8 @@ for path in SOURCES:
     assert "close(asock[i].fd)" in compact_prune_no_space, path
     assert "asock[valid_nasock]=asock[i];" in compact_prune_no_space, path
 
+    # Keep the dropped-client diagnostic readable and prevent double escaping.
+    assert '"Dropping accepted fd outside FD_SETSIZE: %d\\n"' in source, path
+    assert '"Dropping accepted fd outside FD_SETSIZE: %d\\\\n"' not in source, path
+
 print("UDPXY select/pselect descriptor source contract: PASS")
