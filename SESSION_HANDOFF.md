@@ -1,48 +1,35 @@
-## 2026-11-29 — Fix stale firmware-flash checker scope
-
-- Product source baseline remains `63d97c75ddb6496a75a7f96f3b633eceee2538c6`; this commit changes only the Process integration checker and handoff records.
-- Process lifecycle umbrella #46263253345 FAILED on checker/docs SHA `1c2a9f3777d3c1a7495cb543d18e5feb06b1d1a3` at line 899. The checker had defined its `flash` source region through the later `storage_load_time()` definition, so it accidentally included unrelated notification-dispatch calls to `stop_vpn_client()`. The real `flash_firmware()` body uses only lifecycle-lock-owned stop helpers.
-- THIS COMMIT uses the existing C brace-aware `c_function_body()` helper to scope assertions to the actual `flash_firmware()` function. Exact-head Process rerun pending.
-- AI docs #46263253357, MiniUPnP #46263253370, HTTPD auth/security #46263253354 and AliyunDrive WebDAV #46263253358 PASS on SHA `1c2a9f3777d3c1a7495cb543d18e5feb06b1d1a3`.
-- PID 1 clock initialization regression, persisted clock parser/restore-status regression, RWFS/Optware policy and integration, and multiple process lifecycle tests passed in Process umbrella #46263253345 before its final checker assertion.
-- XY-C1 #46262878673 is still IN_PROGRESS on product source `63d97c75ddb6496a75a7f96f3b633eceee2538c6`; last observed Build pending completion, TRX and artifact upload pending. No L3 result yet.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve unchanged.
+## 2026-11-29 — Exact-source validation complete; continue P1 stability work
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development only on `main`.
-- Current product-source baseline: `63d97c75ddb6496a75a7f96f3b633eceee2538c6`; current main will include this documentation-only size correction.
-- Startup recovery and branch/legacy-PR inventory were completed once in this session. Do not repeat completed bootstrap, source audits or branch comparisons without a new reason.
-- AI handoff documentation #46263080270 and MiniUPnP #46263080231 PASS on docs-only SHA `fe2afabeaf5bde4a40a96430acd091caf0c5c4af`; Process lifecycle inventory #46262878214 and Wireless radio state #46262878831 PASS on source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6`.
-- The legacy PR #1 is closed/unmerged. Its AliDDNS CA bootstrap/HMAC work is present in current main in evolved form; current code includes stricter CA-bundle postconditions and aggregated seed-error propagation. Do not continue development on its old branch.
-- No MIPS runtime or physical-router/hardware result is claimed.
+- Repository: `Arlene206/padavan-4.4-2`; active development branch: `main`.
+- Current main before this checkpoint: `172210dedcc34df28e250574547fc381d241b4d1`.
+- Product-source baseline: `63d97c75ddb6496a75a7f96f3b633eceee2538c6`. The three commits from that SHA to main changed only docs and source-checker scripts; no production-source files changed after the product SHA.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave it untouched.
+- Startup protocol and branch inventory were completed once in this session. Do not repeat completed bootstrap, branch comparisons, or finished audits without new evidence.
+
+## Completed implementation
+
+- Fixed PID 1 persisted-clock result loss in product commit `63d97c75ddb6496a75a7f96f3b633eceee2538c6`: `storage_load_time()` returns normalized errors, expected first-boot ENOENT and stale pre-baseline timestamps remain benign, first error is preserved, and `init_router()` folds real restore failures into boot DEGRADED status without stopping independent service startup.
+- Added GNU89 restore-policy regression cases and source-integration assertions in `scripts/check_dev_init_boot.py`.
+- Corrected the checker whitespace assertion in `1c2a9f3777d3c1a7495cb543d18e5feb06b1d1a3`.
+- Corrected the unrelated firmware-flash scope in `scripts/check_process_lifecycle_integration.py` in `172210dedcc34df28e250574547fc381d241b4d1`: use its brace/comment/string-aware `c_function_body()` helper rather than a broad slice that included later notification-dispatch code.
+
+## Exact verification
+
+- XY-C1 run #46262878673 PASS on exact product SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6`: Build XY-C1 PASS; TRX verification PASS; artifact upload PASS. L3 VERIFIED for this product source.
+- Process lifecycle umbrella #46263661376 PASS on exact main SHA `172210dedcc34df28e250574547fc381d241b4d1`. The persisted system-time regression and shared-library/RC integration boundary checks both completed successfully.
+- AI handoff docs #46263661379 PASS and MiniUPnP descriptor bounds #46263661413 PASS on exact main SHA `172210dedcc34df28e250574547fc381d241b4d1`.
+- HTTPD auth/security #46263253354 and AliyunDrive WebDAV #46263253358 PASS on preceding checker SHA `1c2a9f3777d3c1a7495cb543d18e5feb06b1d1a3`.
+- L4 physical-router/hardware runtime remains NOT VERIFIED.
 
 ## Active task
 
-1. Inspect the exact-head Process lifecycle rerun triggered by THIS checker correction; confirm the final shared-library/RC integration boundaries and all process steps pass.
-2. Check XY-C1 #46262878673 on product-source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6`; do not claim L3 unless Build, TRX verification and artifact upload all pass on that SHA.
-3. Continue the independent P1 PID 1 / service-supervision result-propagation queue in `REFACTOR_ROADMAP.md`; do not repeat completed DHCP, WSDD2, USB hotplug, Process inventory, MiniUPnP, storage-time parser, or earlier SCUT/WAN fixes.
-4. For each next defect, inspect all callers and rollback semantics, add a focused GNU89/Werror regression plus source-integration contract, run tests, and publish one atomic `main` commit.
-
-
-1. Inspect the AI handoff documentation Actions run triggered by THIS COMMIT. If it fails, read the first causal job log and fix only the actual contract defect.
-2. Reconcile XY-C1 run #46260981203 against exact source SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`. Build, TRX verification and artifact upload must all complete successfully on this exact SHA before claiming L3.
-3. If XY-C1 remains pending, do not wait idly. Continue the independent P1 PID 1 / service-supervision result-propagation task from `REFACTOR_ROADMAP.md`; do not repeat DHCP, WSDD2, USB hotplug, Process inventory, MiniUPnP or completed LPR slices.
-4. For the service-supervision slice, identify one concrete still-unfixed return-status loss in the boot/init call graph, inspect its real callers and error/rollback path, add a focused GNU89/Werror host regression and source-integration contract, then publish one atomic `main` commit and inspect exact-head Actions.
-
-## Verification boundary
-
-- DHCP self-pipe overflow regression/source contract: PASS, #46260981178 on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`.
-- Process lifecycle inventory #46260981184, MiniUPnP descriptor bounds #46260981195, USB storage hotplug #46260981215: PASS on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`.
-- NVRAM transaction boundary #46260981192: PASS on that same product SHA.
-- AI docs #46261449744: FAIL on docs-only main SHA `08ed437f88d0ad8f1b561c35b2c4e308a1c4ba05`, caused by the missing part-045 pipe-table row; correction in THIS COMMIT, exact rerun pending.
-- MiniUPnP #46261449735: PASS on `08ed437f88d0ad8f1b561c35b2c4e308a1c4ba05`.
-- XY-C1 #46260981203: IN_PROGRESS on product SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba` at last check; Build running, TRX/artifact pending. No L3 claim yet.
-- L4: NOT VERIFIED.
+Continue the P1 whole-repository stability queue in `REFACTOR_ROADMAP.md`, prioritizing concrete security or severe runtime defects. Do not repeat completed DHCP self-pipe, WSDD2, USB hotplug, Process inventory, MiniUPnP bounds, storage-time parser, SCUT crontab, WAN first-error, or other already verified slices. The earlier C call-graph scan found these three unconsumed calls in `init_router()`: `get_eeprom_params()`, `init_gpio_leds_buttons()`, and `notify_leds_detect_link()`. The latter two are LED/button setup/notification and are not proven boot-critical; do not convert their interfaces speculatively. A focused next investigation may locate and inspect the real implementation/side effects of `get_eeprom_params()` before deciding whether any status is actually lost.
 
 ## Exact first action for the next GPT
 
-Fetch the new live `main` SHA and exact-head push runs; inspect Process lifecycle umbrella from this checker correction first. Then check XY-C1 #46262878673 on product-source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6`; require successful Build, TRX verification and artifact upload before claiming L3. Continue independent PID 1/service-supervision work while any Actions remain pending.
+Fetch live `main` and exact-head Actions once, then trace the definition and callers of `get_eeprom_params()` (currently a `void` call before wireless configuration generation in `init_router()`). Establish whether EEPROM read/validation failures can leave required MAC/radio parameters unset while boot proceeds. Only implement a fix if the actual implementation demonstrates a consequential unchecked failure; add a GNU89/Werror regression and integration contract, then publish one atomic commit. Otherwise move to the next concrete item in the repository-wide P1 queue. Do not change LED-only calls merely to eliminate void calls.
 
 ## Mandatory handoff checkpoint
 
@@ -50,4 +37,4 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 # Cross-session execution mandate
 
-Continue the same authorized development work without asking what to do next or requesting repeated authorization. For each logical fix, inspect callers and error paths, add regression tests, run tests and publish one atomic main commit. For multi-file changes, create all blobs, one complete tree based on the fetched main tree, and one commit with the fetched main SHA as its sole parent; update main using non-forced compare-and-swap against that exact parent. Never force-push, create development branches/PRs or modify the frozen backup. Pending Actions do not block independent tasks. Before context exhaustion, finish a safe slice, verify exact-SHA Actions and leave an accurate first next action. Never claim unrun tests, artifacts or hardware validation.
+Continue the same authorized development work without asking what to do next or requesting repeated authorization. For each logical fix, inspect callers and error paths, add regression tests, run tests and publish one atomic `main` commit. For multi-file changes, create all blobs, one complete tree based on the fetched main tree, and one commit with the fetched main SHA as its sole parent; update main using non-forced compare-and-swap against that exact parent. Never force-push, create development branches/PRs or modify the frozen backup. Pending Actions do not block independent tasks. Before context exhaustion, finish a safe slice, verify exact-SHA Actions and leave an accurate first next action. Never claim unrun tests, artifacts or hardware validation.

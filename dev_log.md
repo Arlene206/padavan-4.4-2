@@ -1,3 +1,13 @@
+## 2026-11-29 — Persisted-clock boot-status fix and exact-source validation complete
+
+- Product-source commit `63d97c75ddb6496a75a7f96f3b633eceee2538c6` carries the `storage_load_time()` status propagation change. The subsequent commits `fe2afabeaf5bde4a40a96430acd091caf0c5c4af`, `1c2a9f3777d3c1a7495cb543d18e5feb06b1d1a3`, and `172210dedcc34df28e250574547fc381d241b4d1` only changed governance docs or source-contract scripts; compare from product SHA to main confirms no later production-source edits.
+- XY-C1 #46262878673 completed SUCCESS on exact product SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6`: Build XY-C1 PASS, TRX verification PASS, artifact upload PASS. L3 VERIFIED for that exact product source. L4 hardware NOT VERIFIED.
+- Process lifecycle umbrella #46263661376 completed SUCCESS on exact main SHA `172210dedcc34df28e250574547fc381d241b4d1`. This includes the GNU89 persisted system-time parser/restore-status regression and the shared-library/RC integration boundary checker after correcting its stale flash source slice.
+- AI handoff documentation #46263661379 PASS and MiniUPnP descriptor bounds #46263661413 PASS on exact SHA `172210dedcc34df28e250574547fc381d241b4d1`. Earlier on the same main tip, HTTPD authentication/security #46263253354 and AliyunDrive WebDAV #46263253358 also PASS.
+- Corrected the PID 1 dashboard row to record the exact-source L3 result. No MIPS runtime or physical hardware/L4 result is claimed.
+
+---
+
 ## 2026-11-29 20:46 CST (UTC+8) — Scope firmware-flash lifecycle contract to the actual function body
 
 - Process umbrella #46263253345 failed at `scripts/check_process_lifecycle_integration.py:899` after the preceding process, storage, and RC policy regressions succeeded. The checker defined `flash` as every byte from `flash_firmware()` through the later `storage_load_time()` definition, unintentionally including unrelated RC notification dispatch functions.
