@@ -833,8 +833,7 @@ static void change_listen_mode(int new_mode)
 	/* else LISTEN_NONE: sockfd stays closed */
 }
 
-/* Called only on SIGUSR1 */
-/* Called only on SIGUSR1 */
+/* Retry cleanup before resuming DHCP after a failed deconfig. */
 static void
 d6_schedule_deconfig_retry(int resume_state)
 {
@@ -1355,8 +1354,9 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 			already_waited_sec = 0;
 			script_status = perform_renew();
 			if (state == DECONFIG_PENDING) {
-				bb_error_msg("manual DHCPv6 renew cleanup failed (status=%d)",
-					     script_status);
+				if (script_status != 0)
+					bb_error_msg("manual DHCPv6 renew cleanup failed (status=%d)",
+						     script_status);
 				timeout = udhcpc_retry_delay(tryagain_timeout);
 				packet_num = 0;
 				already_waited_sec = 0;

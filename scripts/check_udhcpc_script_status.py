@@ -98,6 +98,13 @@ assert "#define DECONFIG_PENDING 7" in d6_dhcpc
 assert "static smallint deconfig_resume_state;" in d6_dhcpc
 assert "d6_schedule_deconfig_retry(INIT_SELECTING)" in d6_dhcpc
 assert "case DECONFIG_PENDING:" in d6_dhcpc
+d6_script_call_lines = [
+    line.strip() for line in d6_dhcpc.splitlines()
+    if "d6_run_script(" in line
+    and not line.lstrip().startswith("static int d6_run_script(")
+]
+assert d6_script_call_lines
+assert all("= d6_run_script(" in line for line in d6_script_call_lines)
 d6_validator = function_body(d6_dhcpc, "d6_option_list_is_well_formed(uint8_t *option,")
 d6_find = function_body(d6_dhcpc, "static void *d6_find_option(")
 d6_env = function_body(d6_dhcpc, "static int option_to_env_level(")
@@ -145,7 +152,8 @@ assert "static char **fill_envp(struct d6_packet *packet, uint8_t *packet_end)" 
 assert "option_to_env(packet->d6_options, packet_end)" in d6_dhcpc
 assert 'd6_run_script(&packet, "nak", packet_end)' in d6_dhcpc
 d6_reply_start = d6_dhcpc.index("/* It's a D6_MSG_REPLY */")
-d6_reply_end = d6_dhcpc.index("state = BOUND;", d6_reply_start)
+d6_reply_marker = "state = BOUND;"
+d6_reply_end = d6_dhcpc.index(d6_reply_marker, d6_reply_start) + len(d6_reply_marker)
 d6_reply = d6_dhcpc[d6_reply_start:d6_reply_end]
 assert "udhcpc6_option_tlv_size" in d6_reply
 assert "udhcpc6_option_payload_length(iaaddr_cursor)" in d6_reply

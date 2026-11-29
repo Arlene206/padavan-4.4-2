@@ -1,16 +1,16 @@
-## 2026-11-29 — Gate DHCPv6 lease state on event-script success
+## 2026-11-29 — Correct DHCPv6 retry source-check boundary
 
-- Parent main SHA: `5728cc1eecc845fb54dda3e421c94c94593cdb37`. DHCPv6 `d6_run_script()` previously ignored the child wait status. A failed bound/renew callback could move the client to BOUND and stop listening with an unconfigured or partially configured interface.
-- The runner now returns option-parse/child status; BOUND is committed only after successful bound/renew. Failed cleanup enters DECONFIG_PENDING, closes the DHCP socket and retries deconfig before discovery/release resumes, including during SIGTERM shutdown.
-- Exact-head udhcpc source-contract, GNU89/Werror ASan/UBSan and XY-C1 verification are pending. Do not claim firmware success until Build XY-C1, TRX verification and artifact upload pass on one SHA.
+- Parent main SHA: `f9a1cfb966eaa6b3f521d23fe697fc5a143467b7`. BusyBox udhcpc run `#46281396825` compiled successfully and its GNU89/Werror ASan/UBSan retry-policy fixture passed; the source-check step failed only because its extracted D6 Reply slice excluded the `state = BOUND;` marker that the ordering assertion searched for.
+- Corrected the checker slice boundary, added a source contract that every D6 script invocation captures its return status, removed a duplicate comment and avoided logging an already-pending cleanup as a fresh failure. The D6 retry implementation is otherwise unchanged.
+- The exact-head udhcpc rerun and XY-C1 Build/TRX/artifact are pending. Do not claim firmware success until all build, TRX and artifact steps pass on one SHA.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`; this atomic slice is based on `5728cc1eecc845fb54dda3e421c94c94593cdb37`.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`; this correction is based on `f9a1cfb966eaa6b3f521d23fe697fc5a143467b7`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave untouched. Bootstrap/backup inventory were restored once.
-- Latest pre-slice iNIC lifecycle #46281050502 PASS, AI handoff #46281050496 PASS and MiniUPnP #46281050530 PASS; NVRAM #46281050587 and Process inventory #46281050581 were in progress. New D6 source changes require fresh exact-SHA checks.
-- Full-width DHCPv6 parser parent `93cad03096ab15100f2d5e421bd6445b3075424e`: udhcpc #46280370664, DHCPv6 wait timestamp #46280370706, MiniUPnP #46280370633, USB #46280370623, Process inventory #46280370626 and AI handoff #46280370616 PASS. XY-C1 #46280370722 and NVRAM #46280370662 were not complete at last poll.
-- The weekly guest schedule cross-day fix and XY-C1 path-filter correction are in parent history; physical RT3352 recovery remains L4 NOT VERIFIED.
+- Parent `f9a1cfb966eaa6b3f521d23fe697fc5a143467b7` exact-head: BusyBox udhcpc `#46281396825` FAILED at its source-contract step after its GNU89/Werror ASan/UBSan fixture PASS; XY-C1 `#46281396676` was IN_PROGRESS; AI handoff `#46281396646`, USB `#46281396657`, NVRAM `#46281396699`, process inventory `#46281396664`, wait timestamp `#46281396712`, and MiniUPnP `#46281396744` were queued/in progress at last poll.
+- Full-width DHCPv6 parser parent `93cad03096ab15100f2d5e421bd6445b3075424e`: udhcpc `#46280370664`, wait timestamp `#46280370706`, MiniUPnP `#46280370633`, USB `#46280370623`, Process inventory `#46280370626` and AI handoff `#46280370616` PASS.
+- Weekly guest schedule cross-day fix and its XY-C1 trigger path correction remain in parent history. Physical RT3352 recovery is L4 NOT VERIFIED.
 
 ## Completed implementation
 
@@ -26,16 +26,16 @@
 
 ## Verification boundary
 
-- Parent `5728cc1eecc845fb54dda3e421c94c94593cdb37`: iNIC lifecycle #46281050502 PASS; AI handoff #46281050496 PASS; MiniUPnP #46281050530 PASS. NVRAM #46281050587 and Process inventory #46281050581 were IN_PROGRESS at last poll. This DHCPv6 status patch needs its own exact-SHA udhcpc, process inventory and firmware checks.
-- Full-width DHCPv6 parser parent `93cad03096ab15100f2d5e421bd6445b3075424e`: udhcpc #46280370664, DHCPv6 wait timestamp #46280370706, MiniUPnP #46280370633, USB #46280370623, Process inventory #46280370626 and AI handoff #46280370616 PASS.
+- Parent `f9a1cfb966eaa6b3f521d23fe697fc5a143467b7`: BusyBox udhcpc `#46281396825` FAILED only in source-contract slice assertion after compile/policy fixture PASS. XY-C1 `#46281396676` was IN_PROGRESS; AI handoff `#46281396646`, USB `#46281396657`, NVRAM `#46281396699`, Process inventory `#46281396664`, DHCPv6 wait timestamp `#46281396712` and MiniUPnP `#46281396744` were queued/in progress at last poll. The correction commit requires fresh exact-SHA checks.
+- Full-width DHCPv6 parser parent `93cad03096ab15100f2d5e421bd6445b3075424e`: udhcpc `#46280370664`, wait timestamp `#46280370706`, MiniUPnP `#46280370633`, USB `#46280370623`, Process inventory `#46280370626` and AI handoff `#46280370616` PASS.
 
 ## Active task
 
-The DHCPv6 event-script status propagation and DECONFIG_PENDING cleanup retry are the current source slice. Verify exact-head udhcpc test/source checker and XY-C1 Build/TRX/artifact. Then continue independent LAN DHCP leasefail/live-transition work; do not repeat the full-width parser or D6 status implementation.
+The D6 event-script status propagation / DECONFIG_PENDING implementation is committed. Correct and rerun its source checker, then verify exact-head BusyBox and XY-C1 Build/TRX/artifact. Once green, resume the separate LAN DHCP leasefail/live-transition issue. Do not redo full-width TLV parsing, DUID bounds or the already-tested deconfig retry policy.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and exact-head Actions for this D6 status commit. Confirm GNU89/Werror ASan/UBSan policy tests and source checker pass; require XY-C1 Build, TRX validation and artifact upload on the same SHA. Then resume LAN DHCP leasefail/live-transition. Keep the frozen backup untouched.
+Fetch exact-head Actions for the D6 source-check boundary correction. Require BusyBox GNU89/Werror ASan/UBSan and source contracts to PASS; require XY-C1 Build, TRX verification and artifact upload on one SHA. Then resume independent LAN DHCP leasefail/live-transition work. Frozen backup remains untouched.
 
 ## Mandatory handoff checkpoint
 

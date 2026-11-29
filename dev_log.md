@@ -1,3 +1,11 @@
+## 2026-11-29 — Correct DHCPv6 retry source-check boundary
+
+- Exact-head run `#46281396825` compiled and passed the GNU89/Werror ASan/UBSan retry-policy fixture. Its Python source contract then failed because the extracted Reply slice stopped immediately before `state = BOUND;` while the new ordering assertion expected that marker inside the slice.
+- Corrected the half-open source range, added an integration assertion that every D6 script invocation captures the returned status, and cleaned up a duplicate comment / spurious log on an already-pending retry. No C compiler failure was reported by that run.
+- Exact-head source-contract rerun and XY-C1 Build/TRX/artifact validation are pending for this correction commit.
+
+---
+
 ## 2026-11-29 — Gate DHCPv6 lease state on event-script success
 
 - DHCPv6 `d6_run_script()` discarded `spawn_and_wait()` status, allowing a failed `bound`/`renew` hook to move the client to BOUND and close its receive socket. Initial/expiry/NAK deconfig failures could also be followed by new discovery while stale configuration remained.
