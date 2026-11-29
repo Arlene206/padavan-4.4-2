@@ -307,6 +307,7 @@
 
 | 子系统 | 当前进展 | 验证/风险 | 下一步 |
 |---|---|---|---|
+| IGMPproxy multicast routing | FIXED — NOT VERIFIED | `trunk/user/igmpproxy`: pinned 0.3 raw-socket FD_SETSIZE guard, MRT_INIT fail-closed startup and fd cleanup. | Exact-head host patch/test and XY-C1 Build/TRX/artifact pending; multicast hardware L4 unverified. |
 | RAETH MII manager | MDIO timeout 改为单调纳秒；所有 timeout 点由可测策略函数覆盖 | 精确 SHA Actions 必须独立确认；硬件总线行为仍需设备实测 | 核对最新 Switch CLI / XY-C1 build 结果 |
 | RAETH DMA/RX | RX replacement failure preserves the original ring mapping, releases only the staged replacement, and pairs map/unmap with the exact DMA buffer size across PDMA/RSS/HW-LRO. | Six-path RX lifetime/size regression added to the cleanup checker; exact-SHA Actions pending. | XY-C1 Build/TRX/artifact and hardware L4 pending. |
 | MTK ESW MIB | 计数器通过临时 snapshot 聚合，任一读失败不发布半成品 | 已有逐寄存器故障注入回归 | 保留回归并关注寄存器清零语义 |

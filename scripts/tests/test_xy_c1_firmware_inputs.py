@@ -59,6 +59,18 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertEqual(workflow.count(source_path), 1)
         self.assertFalse(is_non_firmware_input("trunk/user/rc/src/modem_qmi_owner_file.h"))
 
+    def test_igmpproxy_packaging_sources_trigger_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        source_path = '      - "trunk/user/igmpproxy/**"'
+        self.assertEqual(workflow.count(source_path), 1)
+        for path in (
+            "trunk/user/igmpproxy/Makefile",
+            "trunk/user/igmpproxy/src/igmpproxy_select_fd_policy.h",
+            "trunk/user/igmpproxy/patches/100-select-fd-and-mroute-init.patch",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(is_non_firmware_input(path))
+
     def test_nvram_cli_production_sources_trigger_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         source_path = '      - "trunk/user/nvram/**"'

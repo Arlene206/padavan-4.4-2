@@ -1,3 +1,13 @@
+## 2026-11-29 — Guard IGMPproxy pselect descriptor and raw-socket startup
+
+- Main parent SHA: `182b9c5fa8fa34d4ad07b56fc0228866bfd57cb1`; resulting SHA is THIS COMMIT (resolve from Git history on next takeover).
+- Package inspection confirmed upstream IGMPproxy 0.3 SHA256 `d1fc244cb2fbbf99f720bda3e841fe59ece9b6919073790b4b892739b1b844eb`; package rules copy local `src/` and apply `patches/*.patch`.
+- Upstream `igmpproxy.c` inserted global `MRouterFD` into `fd_set` via `FD_SET` / `FD_ISSET` without validating `FD_SETSIZE`. `enableMRouter()` logged failed `socket()` but continued to `setsockopt(-1, MRT_INIT)`; `igmpProxyInit()` ignored MRT_INIT failure and continued, allowing `FD_SET(-1)`. High descriptors were also unsafe; failed MRT_INIT leaked the socket.
+- Added shared fd policy, production patch to pinned upstream 0.3, GNU89 ASan/UBSan boundary regression, source checker, checksum/patch-application workflow and XY-C1 package trigger/detector coverage. The patch validates before MRT_INIT and pselect, closes/resets on failure, blocks VIF/event-loop startup after MRT_INIT failure, makes shutdown safe for an unowned fd, and propagates config/init/fork/run failure to process status.
+- Exact-head patch/application, sanitizer/source-contract, and XY-C1 Build/TRX/artifact Actions for THIS COMMIT pending; no firmware artifact or physical multicast/IPTV test is claimed.
+
+---
+
 ## 2026-11-29 — Make both UDPXY statistics-pipe ends non-blocking
 
 - The context initializer only set `O_NONBLOCK` on the statistics pipe's read end. The existing worker-side `tpstat_update()` explicitly tolerates `EAGAIN` when the pipe is full, but the write descriptor was blocking, so a busy router could instead stall a forked request worker while it writes a statistics record.

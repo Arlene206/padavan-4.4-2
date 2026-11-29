@@ -1,0 +1,48 @@
+name: IGMPproxy select descriptor bounds regression
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/igmpproxy-select-fd-stability.yml"
+      - "trunk/user/igmpproxy/**"
+      - "scripts/check_igmpproxy_select_fd.py"
+  pull_request:
+    paths:
+      - ".github/workflows/igmpproxy-select-fd-stability.yml"
+      - "trunk/user/igmpproxy/**"
+      - "scripts/check_igmpproxy_select_fd.py"
+permissions:
+  contents: read
+jobs:
+  igmpproxy-select-fd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch to checksum-pinned upstream 0.3 package
+        run: |
+          set -eu
+          archive=/tmp/igmpproxy-0.3.tar.gz
+          source_dir=/tmp/igmpproxy-0.3
+          curl --fail --location --retry 3 \
+            https://github.com/pali/igmpproxy/releases/download/0.3/igmpproxy-0.3.tar.gz \
+            --output "$archive"
+          printf '%s  %s\n' \
+            d1fc244cb2fbbf99f720bda3e841fe59ece9b6919073790b4b892739b1b844eb \
+            "$archive" | sha256sum --check
+          mkdir -p "$source_dir"
+          tar -xzf "$archive" --strip-components=1 -C "$source_dir"
+          cp -fpR trunk/user/igmpproxy/src/. "$source_dir/src/"
+          patch -d "$source_dir" -p1 < \
+            trunk/user/igmpproxy/patches/100-select-fd-and-mroute-init.patch
+          test -f "$source_dir/src/igmpproxy_select_fd_policy.h"
+      - name: Compile and run GNU89 ASan/UBSan descriptor boundary regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -Itrunk/user/igmpproxy/src \
+            trunk/user/igmpproxy/tests/igmpproxy_select_fd_policy.c \
+            -o /tmp/igmpproxy_select_fd_policy_test
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            /tmp/igmpproxy_select_fd_policy_test
+      - name: Verify patched source ownership and fd_set guards
+        run: python3 scripts/check_igmpproxy_select_fd.py
