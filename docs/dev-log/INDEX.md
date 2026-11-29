@@ -50,6 +50,7 @@
 | `docs/dev-log/2026-11/part-041.md` | 100 | 2026-11-28 14:10 CST (UTC+8) — Snapshot watchdog scheduled actions through checked NVRAM → 2026-11-28 — Publish Samba passwd/passdb/config from one account snapshot | 102972 | `9ef2a64ad24fd29e9ebc811536c04054af3e41a9` |
 | `docs/dev-log/2026-11/part-042.md` | 100 | 2026-11-28 → 2026-11-29 08:23:02 CST (UTC+8) — Update USB WDM workflow contract for extracted QMI stop | 112157 | `50491f2c67fc9c680c431b6e4aca0d006b63b168` |
 | `docs/dev-log/2026-11/part-043.md` | 100 | 2026-11-29 08:25:32 CST (UTC+8) — Fix Python newline escapes in USB QMI source contract → 2026-11-28 — Restore required next-action heading in session handoff | 112386 | `ae8ccceee1e0da5933aa31e95fe670e88cc4ac93` |
+| `docs/dev-log/2026-11/part-044.md` | 102 | 2026-11-28 — Preserve QMI WDS CID while packet-data state may exist → 2026-11-29 — Bound networkmap NBNS name reads by received datagram length | 104564 | `41d6df8bfa4746d8caf93470694fb923c5423603` |
 - **Rolling-window catch-up:** 102 oldest complete records evicted from root `dev_log.md` when it contained 122 entries at parent main `7cd1ffd3eecc05786846be684053428f20e8f535` are preserved verbatim, oldest first, in `part-031.md`; root retains the newest 20 pre-existing records plus this rotation checkpoint (21 total). No record was rewritten or discarded.
 
 
@@ -174,3 +175,9 @@
 ## 2026-11-29 catch-up rotation
 
 - The pre-rotation root contained 235 dated records (source blob `4d114859bcf10e08df4d02f709e2012583557e8f`). Two 100-record batches were archived chronologically as parts 042 and 043; the root now retains 36 newest complete records including this checkpoint.
+
+
+## 2026-11-29 rolling-window rotation
+
+- [part-044.md](2026-11/part-044.md) — 102 complete records in chronological order, from **2026-11-28 — Preserve QMI WDS CID while packet-data state may exist** through **2026-11-29 — Bound networkmap NBNS name reads by received datagram length**; 104564 UTF-8 bytes; Git blob `41d6df8bfa4746d8caf93470694fb923c5423603`.
+- The pre-rotation root `dev_log.md` contained 122 dated records (source blob `0668f65a63689414154b57b4944466408a7fbe28`). The oldest 102 records are preserved verbatim; the root retains the newest 20 complete records.

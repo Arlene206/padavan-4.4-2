@@ -25,6 +25,30 @@ if [ ! -d "$lock_dir" ] && ! mkdir -m 700 "$lock_dir"; then
 	logger -t "Storage" "Cannot create storage lock directory: $lock_dir"
 	exit 1
 fi
+current_uid=$(id -u 2>/dev/null) || {
+	logger -t "Storage" "Cannot determine effective owner of storage lock directory"
+	exit 1
+}
+lock_dir_uid=$(stat -c %u "$lock_dir" 2>/dev/null) || {
+	logger -t "Storage" "Cannot determine storage lock directory owner: $lock_dir"
+	exit 1
+}
+case "$current_uid" in
+	''|*[!0-9]*)
+		logger -t "Storage" "Invalid effective user ID for storage lock directory"
+		exit 1
+		;;
+esac
+case "$lock_dir_uid" in
+	''|*[!0-9]*)
+		logger -t "Storage" "Invalid storage lock directory owner: $lock_dir_uid"
+		exit 1
+		;;
+esac
+if [ "$lock_dir_uid" != "$current_uid" ]; then
+	logger -t "Storage" "Storage lock directory has an unexpected owner: $lock_dir_uid (expected $current_uid)"
+	exit 1
+fi
 if ! chmod 700 "$lock_dir"; then
 	logger -t "Storage" "Cannot secure storage lock directory: $lock_dir"
 	exit 1

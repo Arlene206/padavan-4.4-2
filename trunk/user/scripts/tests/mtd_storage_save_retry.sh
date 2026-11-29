@@ -3,6 +3,7 @@ set -eu
 script_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 repo_root=$(CDPATH= cd -- "$script_dir/../../../.." && pwd)
 sandbox=$(mktemp -d "${TMPDIR:-/tmp}/mtd-storage-retry.XXXXXX")
+real_stat=$(command -v stat)
 trap 'rm -rf "$sandbox"' EXIT HUP INT TERM
 mkdir -p "$sandbox/storage" "$sandbox/private" "$sandbox/bin"
 printf '%s\n' 'mtd5: 00010000 00010000 "Storage"' > "$sandbox/proc-mtd"
@@ -24,11 +25,23 @@ cat > "$sandbox/bin/mtd_write" <<'EOF'
 printf '%s\n' "$*" >> "$MTD_WRITE_LOG"
 [ "${MTD_WRITE_FAIL:-0}" != 1 ]
 EOF
-chmod +x "$sandbox/bin/logger" "$sandbox/bin/mtd_write"
+cat > "$sandbox/bin/stat" <<'EOF_STAT'
+#!/bin/sh
+if [ -n "${FAKE_LOCK_DIR_OWNER:-}" ] &&
+   [ "${1:-}" = "-c" ] && [ "${2:-}" = "%u" ] &&
+   [ "${3:-}" = "$MTD_STORAGE_LOCK_DIR" ]; then
+	printf '%s\n' "$FAKE_LOCK_DIR_OWNER"
+	exit 0
+fi
+exec "$REAL_STAT" "$@"
+EOF_STAT
+chmod +x "$sandbox/bin/logger" "$sandbox/bin/mtd_write" "$sandbox/bin/stat"
 if [ -n "${BUSYBOX_BIN:-}" ]; then
 	ln -s "$BUSYBOX_BIN" "$sandbox/bin/flock"
 fi
 export PATH="$sandbox/bin:$PATH"
+export REAL_STAT="$real_stat"
+export MTD_STORAGE_LOCK_DIR="$sandbox/private"
 export MTD_WRITE_LOG="$sandbox/mtd-write.log"
 run_mtd()
 {
@@ -40,6 +53,21 @@ run_mtd()
 }
 MTD_WRITE_FAIL=0 run_mtd save
 [ -s "$sandbox/private/storage_md5" ] || { echo "initial hash checkpoint missing" >&2; exit 1; }
+
+# chmod 700 does not change ownership. A foreign-owned /tmp lock directory
+# must be rejected before lock acquisition or any flash-side effect.
+current_uid=$(id -u)
+foreign_uid=$((current_uid + 1))
+writes_before=$(wc -l < "$MTD_WRITE_LOG")
+if FAKE_LOCK_DIR_OWNER="$foreign_uid" run_mtd save; then
+	echo "foreign-owned MTD lock directory unexpectedly accepted" >&2
+	exit 1
+fi
+writes_after=$(wc -l < "$MTD_WRITE_LOG")
+[ "$writes_after" -eq "$writes_before" ] || {
+	echo "foreign-owned MTD lock directory reached flash write" >&2
+	exit 1
+}
 
 # A process holding the operation lock excludes every concurrent MTD command.
 (
