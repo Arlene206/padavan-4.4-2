@@ -1303,7 +1303,7 @@ void sig_remove(int sig)
 int closesocket(int sockfd)
 {
     //shutdown(sockfd,SHUT_RDWR);
-    close(sockfd);
+    return close(sockfd);
 }
 
 /************************************/

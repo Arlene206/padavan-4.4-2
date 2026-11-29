@@ -1,3 +1,11 @@
+## 2026-11-29 — Return the real close result from LPD closesocket
+
+- `closesocket(int)` declared an integer result but discarded `close(sockfd)` and fell off the end of the function. Any caller that consumed the return value observed undefined behavior instead of the OS close status.
+- Return `close(sockfd)` directly and assert the return contract in the LPRng source checker. Existing call sites that intentionally ignore the status keep their behavior; error-reporting callers can now safely inspect it.
+- Exact-head GNU89 sanitizer/source-contract and firmware validation remain pending; this one-line runtime correction does not claim printer hardware validation.
+
+---
+
 ## 2026-11-29 — Close the LPD printer descriptor on request-abort cleanup
 
 - LPD's malformed-packet, socket-read, allocation and printer-I/O error paths reset an already opened printer port but never closed `fdPRN`. Each aborted client request could therefore leave the kernel printer descriptor held after `processReq()` returned.

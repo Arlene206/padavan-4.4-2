@@ -258,4 +258,7 @@ assert process_request.count("reset_printer(10);") == 1
 assert "if (bCancel == TRUE)" in process_request
 assert "(void)close(fdPRN);\n                    fdPRN = -1;" in process_request
 
+closesocket_body = handler_body("int closesocket(int sockfd)")
+assert "return close(sockfd);" in closesocket_body
+
 print("LPRng signal-handler safety integration contract: PASS")
