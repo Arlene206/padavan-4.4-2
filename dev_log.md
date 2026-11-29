@@ -1,3 +1,13 @@
+## 2026-11-29 — Align wireless iNIC teardown contract with the actual fall-through disable path
+
+- Parent main SHA: `b91615a87e04f2cf56a8127fe0e67f318fdb53df`.
+- Exact SHA `b91615a8` wireless-radio run #46297083195 failed after all GNU89 radio, config-publication, region, bridge and guest-isolation fixtures passed. The inline source checker still required an explicit `} else {` for `start_inic_mii()`, but the function intentionally returns from the `inic_enabled` branch and then falls through to the force-disable path.
+- Replaced the brittle `rfind("} else {")` lookup with the existing semantic marker for the force-disable block. The regression still checks that interface-down status is accumulated before bridge removal, switch isolation, RGMII disable and reset assertion; no production code changed.
+- Exact parent-SHA iNIC signal lifecycle #46297083259 and AI handoff docs #46297083181 PASS. XY-C1 #46297083188 remained at checkout/build; Build, TRX and artifact upload had not completed at last poll.
+- Next: require wireless-radio and AI handoff workflows to PASS on the new exact SHA; continue independent source work while XY-C1 is pending.
+
+---
+
 ## 2026-11-30 03:25 CST (UTC+8) — Repair the remaining wireless radio source-contract expectation
 
 - Parent main SHA: `1168028e31824b50c5ba11ea3ede3e3cc30920a4`.

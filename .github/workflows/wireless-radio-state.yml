@@ -1144,11 +1144,12 @@ jobs:
                   )
 
 
-          # The explicit inic_disable path is fail-safe: a failed ifconfig
-          # down must not prevent bridge removal, isolation, RGMII disable,
-          # or reset assertion.
-          disable_pos = inic.rfind("} else {")
-          assert disable_pos >= 0, "start_inic_mii: missing inic_disable branch"
+          # The inic_enabled branch returns after a successful startup. The
+          # force-disable path is therefore the tail after that branch, not an
+          # explicit C "else" block; anchor it by its semantic comment.
+          disable_marker = "/* Force-disable path: always complete every fail-safe action. */"
+          disable_pos = inic.index(disable_marker)
+          assert disable_pos >= 0, "start_inic_mii: missing force-disable path"
           disable_path = inic[disable_pos:]
           down_call = "all_started = wireless_radio_startup_status("
           down_argument = "all_started, wif_control_success(ifname_inic, 0));"
