@@ -1,3 +1,11 @@
+## 2026-11-29 — Roll back partial Ralink IAPP event-log appends
+
+- The optional IAPP event logger wrote each event with buffered `fwrite()`. A short/disk-full write could leave a partial binary record in the file, while subsequent one-second snapshots appended after the corrupt tail. The append-size preflight bounded total bytes but did not keep a failed batch atomic.
+- Replace stdio appends with direct descriptor writes, retry EINTR/short writes, and truncate back to the original length on any write failure. Report rollback failure without masking the original errno. Open the fixed log leaf with `O_NOFOLLOW|O_NONBLOCK`, verify it is a regular file, and apply the same leaf/type checks to startup/shutdown cleanup.
+- Extend the existing GNU89 ASan/UBSan policy regression with partial-record, EINTR, short-write, rollback-failure, zero-write and overflow cases; the existing IAPP workflow also compiles the optional source with the XY-C1 MIPS toolchain. Exact-head host/target Actions are required; no physical AP validation is claimed.
+
+---
+
 ## 2026-11-29 — Replace time-seeded MD5 challenges with kernel randomness
 
 - `md5_receive()` reseeded libc `rand()` from `time(NULL)` for every authentication request. Connections handled in the same one-second bucket therefore reused the same challenge, making captured response replay possible within that window; the challenge was also predictable from the clock.

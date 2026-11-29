@@ -26,6 +26,8 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stddef.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 #include <time.h>
 #include <unistd.h>
 #include "rtmpiapp.h"
@@ -306,23 +308,52 @@ Note:
 	EVENT_LOG_FILE = "/etc/Wireless/RT61AP/RT61APEvt.dat"
 ========================================================================
 */
+static ssize_t IAPP_EventLogWrite(int fd, const void *buffer,
+                                  size_t length, void *context)
+{
+	(void)context;
+	return write(fd, buffer, length);
+}
+
+static int IAPP_EventLogTruncate(int fd, off_t length, void *context)
+{
+	(void)context;
+	return ftruncate(fd, length);
+}
+
 static BOOLEAN IAPP_EventLogClean(
     VOID)
 {
-	FILE  *pFile;
+	struct stat FileStatus;
+	int FileFd;
+	int SavedErrno = 0;
 
-	/* re-open and truncate file to zero length by using "wb" */
-	pFile = fopen(EVENT_LOG_FILE, "wb");
-
-	if (pFile == NULL)
+	/* Reject a substituted leaf symlink and avoid blocking on a special file. */
+	FileFd = open(EVENT_LOG_FILE,
+		      O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK, 0666);
+	if (FileFd < 0)
 	{
-		DBGPRINT(RT_DEBUG_ERROR, "iapp> Open eventlog file %s failed!\n", EVENT_LOG_FILE);
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "iapp> Open eventlog file %s failed (errno=%d)!\n",
+			 EVENT_LOG_FILE, errno);
 		return FALSE;
-	} /* End of if */
+	}
 
-	if (fclose(pFile) != 0)
+	if (fstat(FileFd, &FileStatus) != 0)
+		SavedErrno = errno != 0 ? errno : EIO;
+	else if (!S_ISREG(FileStatus.st_mode))
+		SavedErrno = EINVAL;
+	else if (ftruncate(FileFd, 0) != 0)
+		SavedErrno = errno != 0 ? errno : EIO;
+
+	if (close(FileFd) != 0 && SavedErrno == 0)
+		SavedErrno = errno != 0 ? errno : EIO;
+	if (SavedErrno != 0)
 	{
-		DBGPRINT(RT_DEBUG_ERROR, "iapp> Close eventlog file %s failed!\n", EVENT_LOG_FILE);
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "iapp> Clean eventlog file %s failed (errno=%d)!\n",
+			 EVENT_LOG_FILE, SavedErrno);
+		errno = SavedErrno;
 		return FALSE;
 	}
 
@@ -348,17 +379,17 @@ Note:
 static BOOLEAN IAPP_EventLogHandle(
     IAPP_IN		PRT_802_11_EVENT_TABLE		pEvtTab)
 {
-	FILE   *pFile;
-	long   FileLen;
-	INT32  IdEvt;
-	BOOLEAN Status = TRUE;
+	struct stat FileStatus;
+	off_t FileLen;
+	int FileFd;
+	int Status = TRUE;
+	int RollbackSucceeded = 1;
 
 	if (pEvtTab == NULL)
 	{
 		DBGPRINT(RT_DEBUG_ERROR, "iapp> Event table is NULL!\n");
 		return FALSE;
 	}
-
 	if (pEvtTab->Num > MAX_NUM_OF_EVENT)
 	{
 		DBGPRINT(RT_DEBUG_ERROR, "iapp> eventlog Num exceeds limitation(pEventTab->Num=%d)!\n",
@@ -366,61 +397,66 @@ static BOOLEAN IAPP_EventLogHandle(
 		return FALSE;
 	}
 
-	/* for append binary file format */
-	pFile = fopen(EVENT_LOG_FILE, "ab");
-	if (pFile == NULL)
+	/* O_NOFOLLOW rejects leaf symlinks; O_NONBLOCK avoids hanging on a FIFO. */
+	FileFd = open(EVENT_LOG_FILE,
+		      O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_NONBLOCK, 0666);
+	if (FileFd < 0)
 	{
-		DBGPRINT(RT_DEBUG_ERROR, "iapp> Open eventlog file failed!\n");
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "iapp> Open eventlog file failed (errno=%d)!\n", errno);
 		return FALSE;
-	} /* End of if */
+	}
+	if (fstat(FileFd, &FileStatus) != 0)
+	{
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "iapp> Stat eventlog file failed (errno=%d)!\n", errno);
+		Status = FALSE;
+		goto eventlog_close;
+	}
+	if (!S_ISREG(FileStatus.st_mode) || FileStatus.st_size < 0)
+	{
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "iapp> Eventlog path is not a valid regular file!\n");
+		Status = FALSE;
+		goto eventlog_close;
+	}
 
-	FileLen = ftell(pFile);
-	if (FileLen < 0 ||
+	FileLen = FileStatus.st_size;
+	if (FileLen > (off_t)IAPP_MAX_SIZE_OF_EVENT_LOG ||
 	    !iapp_event_log_append_fits((size_t)FileLen,
 					(size_t)pEvtTab->Num,
 					sizeof(RT_802_11_EVENT_LOG),
 					(size_t)IAPP_MAX_SIZE_OF_EVENT_LOG))
 	{
 		DBGPRINT(RT_DEBUG_ERROR,
-			 "iapp> eventlog current/append size is invalid (FileLen=%ld, count=%d)!\n",
-			 FileLen, pEvtTab->Num);
-		fclose(pFile);
-		return FALSE;
-	} /* End of if */
+			 "iapp> eventlog current/append size is invalid (FileLen=%lld, count=%d)!\n",
+			 (long long)FileLen, pEvtTab->Num);
+		Status = FALSE;
+		goto eventlog_close;
+	}
 
-	for (IdEvt = 0; IdEvt < pEvtTab->Num; IdEvt++)
+	/* Roll back the complete snapshot if a write leaves a partial tail. */
+	if (iapp_event_log_append_transaction(
+		FileFd, pEvtTab->Log, (size_t)pEvtTab->Num,
+		sizeof(RT_802_11_EVENT_LOG), FileLen,
+		IAPP_EventLogWrite, IAPP_EventLogTruncate,
+		NULL, &RollbackSucceeded) != 0)
 	{
-		if (fwrite(&pEvtTab->Log[IdEvt], sizeof(RT_802_11_EVENT_LOG),
-			   1, pFile) != 1)
-		{
-			DBGPRINT(RT_DEBUG_ERROR, "iapp> File write error!\n");
-			Status = FALSE;
-			break;
-		} /* End of if */
-
-		DBGPRINT(RT_DEBUG_TRACE,
-				"iapp> (%d/%d): (Event=0x%x) (T:%02x:%02x:%02x:%02x:%02x:%02x)\n",
-				IdEvt, pEvtTab->Num, pEvtTab->Log[IdEvt].Event,
-				pEvtTab->Log[IdEvt].TriggerAddr[0],
-				pEvtTab->Log[IdEvt].TriggerAddr[1],
-				pEvtTab->Log[IdEvt].TriggerAddr[2],
-				pEvtTab->Log[IdEvt].TriggerAddr[3],
-				pEvtTab->Log[IdEvt].TriggerAddr[4],
-				pEvtTab->Log[IdEvt].TriggerAddr[5]);
-	} /* End of for */
-
-	if (fflush(pFile) != 0)
-	{
-		DBGPRINT(RT_DEBUG_ERROR, "iapp> Eventlog flush failed!\n");
+		if (!RollbackSucceeded)
+			DBGPRINT(RT_DEBUG_ERROR,
+				 "iapp> Eventlog append rollback could not be confirmed!\n");
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "iapp> Eventlog batch append failed (errno=%d)!\n", errno);
 		Status = FALSE;
 	}
 
-	if (fclose(pFile) != 0)
+eventlog_close:
+	if (close(FileFd) != 0)
 	{
-		DBGPRINT(RT_DEBUG_ERROR, "iapp> Eventlog close failed!\n");
+		DBGPRINT(RT_DEBUG_ERROR,
+			 "iapp> Eventlog close failed (errno=%d)!\n", errno);
 		Status = FALSE;
 	}
-
 	return Status;
 } /* End of IAPP_EventLogHandle */
 

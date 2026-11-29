@@ -238,28 +238,56 @@ def main() -> None:
                 "Linux TCP " + name + " must pass one absolute monotonic timespec deadline by address")
 
     require('#include "iapp_event_log_policy.h"' in source,
-            "IAPP event log must include the append-size policy")
+            "IAPP event log must include the append transaction policy")
+    event_policy = (ROOT / "trunk/user/ralinkiappd/src/iapp_event_log_policy.h").read_text(encoding="utf-8")
+    event_test = (ROOT / "trunk/user/ralinkiappd/tests/iapp_event_log_policy.c").read_text(encoding="utf-8")
+    require("iapp_event_log_append_transaction(" in event_policy and
+            "truncate_callback" in event_policy and "rollback_succeeded" in event_policy and
+            "errno = saved_errno" in event_policy,
+            "event-log append policy must roll back partial batches and preserve the primary errno")
+    require("EINTR" in event_policy and "written == 0" in event_policy,
+            "event-log append policy must retry EINTR and reject zero-byte writes")
+
     event_start = source.rfind("static BOOLEAN IAPP_EventLogHandle(")
     event_end = source.find("} /* End of IAPP_EventLogHandle */", event_start)
     require(event_start >= 0 and event_end > event_start,
             "IAPP event-log append function is missing")
     event_body = source[event_start:event_end]
-    require("FileLen = ftell(pFile);" in event_body and "FileLen < 0" in event_body,
-            "IAPP event-log append must reject ftell errors")
+    require("open(EVENT_LOG_FILE" in event_body and "O_NOFOLLOW" in event_body and
+            "O_NONBLOCK" in event_body and "fstat(FileFd, &FileStatus)" in event_body and
+            "S_ISREG(FileStatus.st_mode)" in event_body,
+            "event-log append must reject symlink leaves and non-regular files without blocking")
     require("iapp_event_log_append_fits(" in event_body and
-            event_body.find("iapp_event_log_append_fits(") < event_body.find("fwrite("),
-            "IAPP event-log append must preflight the full batch size")
-    require("if (fwrite(" in event_body and "Status = FALSE;" in event_body and
-            "break;" in event_body,
-            "IAPP event-log write failures must stop and propagate")
-    require("if (fflush(pFile) != 0)" in event_body and
-            "if (fclose(pFile) != 0)" in event_body,
-            "IAPP event-log flush and close errors must propagate")
+            event_body.find("iapp_event_log_append_fits(") < event_body.find("iapp_event_log_append_transaction("),
+            "event-log append must preflight capacity before writing")
+    require("iapp_event_log_append_transaction(" in event_body and
+            "IAPP_EventLogWrite" in event_body and "IAPP_EventLogTruncate" in event_body,
+            "event-log append must use the rollback-capable direct-write transaction")
+    require("fwrite(" not in event_body and "fflush(" not in event_body and
+            "fopen(" not in event_body,
+            "event-log append must not leave unrollbackable stdio-buffered partial records")
+
     clean_start = source.rfind("static BOOLEAN IAPP_EventLogClean(")
     clean_end = source.find("} /* End of IAPP_EventLogClean */", clean_start)
-    require(clean_start >= 0 and clean_end > clean_start and
-            "if (fclose(pFile) != 0)" in source[clean_start:clean_end],
-            "IAPP event-log cleanup must propagate close errors")
+    require(clean_start >= 0 and clean_end > clean_start,
+            "IAPP event-log cleanup function is missing")
+    clean_body = source[clean_start:clean_end]
+    require("open(EVENT_LOG_FILE" in clean_body and "O_NOFOLLOW" in clean_body and
+            "O_NONBLOCK" in clean_body and "fstat(FileFd, &FileStatus)" in clean_body and
+            "S_ISREG(FileStatus.st_mode)" in clean_body,
+            "event-log cleanup must reject symlink leaves and non-regular files")
+    require("ftruncate(FileFd, 0)" in clean_body and "close(FileFd)" in clean_body,
+            "event-log cleanup must check truncate and descriptor close errors")
+    for token in (
+        "test_transaction_handles_short_writes_and_eintr",
+        "test_partial_record_write_rolls_back_entire_batch",
+        "test_failed_rollback_does_not_mask_write_error",
+        "test_zero_write_rolls_back_with_eio",
+        "test_invalid_arguments_and_size_overflow",
+        "Ralink IAPP event-log policy and append transaction: PASS",
+    ):
+        require(token in event_test,
+                "missing event-log append transaction regression: " + token)
 
     deadline_policy = DEADLINE_POLICY.read_text(encoding="utf-8")
     deadline_test = DEADLINE_TEST.read_text(encoding="utf-8")

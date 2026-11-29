@@ -32,4 +32,65 @@ iapp_event_log_append_fits(size_t current_size, size_t event_count,
 	return event_count <= (max_size - current_size) / record_size;
 }
 
+
+typedef ssize_t (*iapp_event_log_write_callback)(int fd, const void *buffer,
+						  size_t length, void *context);
+typedef int (*iapp_event_log_truncate_callback)(int fd, off_t length,
+						void *context);
+
+/* Append a whole event batch or restore the original file length on failure. */
+static inline int
+iapp_event_log_append_transaction(
+	int fd, const void *records, size_t event_count, size_t record_size,
+	off_t original_size, iapp_event_log_write_callback write_callback,
+	iapp_event_log_truncate_callback truncate_callback, void *context,
+	int *rollback_succeeded)
+{
+	const unsigned char *cursor = (const unsigned char *)records;
+	size_t total_size;
+	size_t offset;
+	ssize_t written;
+	int saved_errno;
+
+	if (rollback_succeeded != NULL)
+		*rollback_succeeded = 1;
+	if (fd < 0 || original_size < 0 || write_callback == NULL ||
+	    truncate_callback == NULL ||
+	    (event_count != 0 && (records == NULL || record_size == 0))) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (event_count == 0)
+		return 0;
+	if (event_count > ((size_t)-1) / record_size) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	total_size = event_count * record_size;
+	offset = 0;
+	while (offset < total_size) {
+		written = write_callback(fd, cursor + offset,
+					 total_size - offset, context);
+		if (written < 0) {
+			if (errno == EINTR)
+				continue;
+			saved_errno = errno != 0 ? errno : EIO;
+			goto rollback;
+		}
+		if (written == 0 || (size_t)written > total_size - offset) {
+			saved_errno = EIO;
+			goto rollback;
+		}
+		offset += (size_t)written;
+	}
+	return 0;
+
+rollback:
+	if (truncate_callback(fd, original_size, context) != 0 &&
+	    rollback_succeeded != NULL)
+		*rollback_succeeded = 0;
+	errno = saved_errno;
+	return -1;
+}
+
 #endif /* IAPP_EVENT_LOG_POLICY_H */
