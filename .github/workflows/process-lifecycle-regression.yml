@@ -964,11 +964,50 @@ jobs:
           "$RUNNER_TEMP/detect-wan-udhcpc-policy"
       - name: Compile and run PPPoE relay tri-state startup policy regression
         run: |
-          cc -std=gnu89 -Wall -Wextra -Werror \
-            -I trunk/user/shared/src -I trunk/user/rc/src \
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/shared/src -I trunk/user/rc/src \
             trunk/user/rc/src/tests/pppoe_relay_policy.c \
             -o "$RUNNER_TEMP/pppoe-relay-policy"
-          "$RUNNER_TEMP/pppoe-relay-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/pppoe-relay-policy"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def function_body(text, signature):
+              start = text.index(signature)
+              opening = text.index("{", start)
+              depth = 0
+              for position in range(opening, len(text)):
+                  if text[position] == "{":
+                      depth += 1
+                  elif text[position] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[opening + 1:position]
+              raise AssertionError("incomplete function: " + signature)
+
+          source = Path("trunk/user/rc/src/net.c").read_text()
+          confirm = function_body(source, "pppoe_relay_confirm_started")
+          rollback = function_body(source, "pppoe_relay_rollback_failed_start")
+          stop = function_body(source, "pppoe_relay_rollback_stop")
+          assert "goto rollback" in confirm
+          assert "pppoe_relay_rollback_failed_start" in confirm
+          assert "pppoe_relay_failed_start_rollback_with_ops" in rollback
+          assert "kill_services(service_names, 3, 1)" in stop
+          policy = Path("trunk/user/rc/src/pppoe_relay_policy.h").read_text()
+          assert "presence == PROCESS_PRESENCE_RUNNING" in policy
+          test = Path("trunk/user/rc/src/tests/pppoe_relay_policy.c").read_text()
+          for case in (
+              "test_failed_launch_with_no_surviving_relay_skips_stop",
+              "test_failed_launch_stops_only_after_running_scan_and_verifies_absence",
+              "test_unknown_pre_stop_scan_never_kills",
+              "test_running_relay_after_stop_is_reported_incomplete",
+              "test_unknown_post_stop_scan_is_not_success",
+              "test_invalid_rollback_inputs_fail_closed",
+          ):
+              assert case in test and case + "();" in test
+          print("PPPoE relay failed-start rollback integration: PASS")
+          PY
       - name: Compile and run process presence start/notify tri-state regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror \

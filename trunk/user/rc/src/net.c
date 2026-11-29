@@ -2226,16 +2226,67 @@ pppoe_relay_process_presence(int *scan_error)
 	return presence;
 }
 
+static enum process_presence
+pppoe_relay_rollback_scan(void *context, int *scan_error)
+{
+	(void)context;
+	return pppoe_relay_process_presence(scan_error);
+}
+
 static int
-pppoe_relay_confirm_started(int launch_status)
+pppoe_relay_rollback_stop(void *context)
+{
+	char *service_names[] = { "pppoe-relay", NULL };
+
+	(void)context;
+	/*
+	 * kill_services() captures and validates PID/start-time identities before
+	 * signaling, and requires a fresh complete inventory to confirm absence.
+	 */
+	return kill_services(service_names, 3, 1);
+}
+
+static int
+pppoe_relay_rollback_failed_start(int failure_status, int failure_errno)
+{
+	int rollback_status = 0;
+	int scan_error = 0;
+	int saved_errno;
+	enum process_presence final_presence = PROCESS_PRESENCE_UNKNOWN;
+
+	failure_status = pppoe_relay_failed_start_rollback_with_ops(
+		failure_status, failure_errno, pppoe_relay_rollback_scan,
+		pppoe_relay_rollback_stop, NULL, &rollback_status,
+		&final_presence, &scan_error);
+	saved_errno = errno;
+	if (final_presence == PROCESS_PRESENCE_ABSENT) {
+		logmessage(LOGNAME,
+			   "pppoe-relay startup rollback confirmed process absent (stop_status=%d)",
+			   rollback_status);
+	} else {
+		logmessage(LOGNAME,
+			   "pppoe-relay startup rollback incomplete (primary_status=%d, rollback_status=%d, process_state=%d, scan_error=%d)",
+			   failure_status, rollback_status, final_presence, scan_error);
+	}
+	errno = saved_errno;
+	return failure_status;
+}
+
+static int
+pppoe_relay_confirm_started(int launch_status, int launch_errno)
 {
 	int attempt;
 	int wait_status;
+	int failure_status = 0;
+	int failure_errno = 0;
 	int scan_error = 0;
 	enum process_presence presence = PROCESS_PRESENCE_ABSENT;
 
-	if (launch_status != 0)
-		return pppoe_relay_start_status(launch_status, presence);
+	if (launch_status != 0) {
+		failure_status = launch_status;
+		failure_errno = launch_errno;
+		goto rollback;
+	}
 
 	/* eval() waits for the launcher; require the detached relay child. */
 	for (attempt = 0; attempt < PPPOE_RELAY_START_WAIT_ATTEMPTS; attempt++) {
@@ -2243,28 +2294,34 @@ pppoe_relay_confirm_started(int launch_status)
 		if (presence == PROCESS_PRESENCE_RUNNING)
 			return pppoe_relay_start_status(launch_status, presence);
 		if (presence == PROCESS_PRESENCE_UNKNOWN) {
-			errno = scan_error > 0 ? scan_error : EIO;
+			failure_status = scan_error > 0 ? scan_error : EIO;
+			failure_errno = failure_status;
 			break;
 		}
 		if (presence != PROCESS_PRESENCE_ABSENT) {
-			errno = EIO;
+			failure_status = EIO;
+			failure_errno = EIO;
 			break;
 		}
 		if (attempt + 1 < PPPOE_RELAY_START_WAIT_ATTEMPTS) {
 			wait_status = service_wait_seconds(1);
 			if (wait_status != 0) {
-				wait_status = errno > 0 ? errno : EIO;
+				failure_status = errno > 0 ? errno : EIO;
+				failure_errno = failure_status;
 				logmessage(LOGNAME, "PPPoE relay readiness wait failed (status=%d)",
-					   wait_status);
-				errno = wait_status;
-				return wait_status;
+					   failure_status);
+				break;
 			}
 		}
 	}
 
-	if (presence == PROCESS_PRESENCE_ABSENT)
-		errno = ESRCH;
-	return pppoe_relay_start_status(launch_status, presence);
+	if (failure_status == 0) {
+		failure_status = pppoe_relay_start_status(launch_status, presence);
+		failure_errno = failure_status > 0 ? failure_status : EIO;
+	}
+
+rollback:
+	return pppoe_relay_rollback_failed_start(failure_status, failure_errno);
 }
 
 int
@@ -2274,7 +2331,7 @@ set_passthrough_pppoe(int is_on)
 	if (is_on && nvram_match("fw_pt_pppoe", "1")) {
 		enum process_presence presence;
 		int scan_error = 0;
-		int start_status, interface_status;
+		int start_status, launch_errno, interface_status;
 		char relay_ifname[16];
 
 		presence = pppoe_relay_process_presence(&scan_error);
@@ -2288,9 +2345,12 @@ set_passthrough_pppoe(int is_on)
 					   interface_status);
 				return interface_status;
 			}
+			errno = 0;
 			start_status = eval("/usr/sbin/pppoe-relay", "-C", IFNAME_BR,
 					    "-S", relay_ifname);
-			start_status = pppoe_relay_confirm_started(start_status);
+			launch_errno = errno;
+			start_status = pppoe_relay_confirm_started(start_status,
+								 launch_errno);
 			if (start_status != 0)
 				logmessage(LOGNAME, "pppoe-relay launch/readiness failed (status=%d, errno=%d)",
 					   start_status, errno);

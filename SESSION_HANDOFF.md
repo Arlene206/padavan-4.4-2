@@ -1,20 +1,19 @@
-## 2026-11-29 — Repair BusyBox procps checker helper scope
+## 2026-11-29 — Roll back failed PPPoE relay launches safely
 
-- Parent main SHA: `5d9d415dac0004d8d65ffe647703915e3640e400`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Exact-head Process lifecycle run #46210508463 failed in its BusyBox procps source-contract step with `NameError: function_body is not defined`. The checker had copied calls to a helper declared in a later, separate Actions step; the later step runs in a new Python interpreter. The earlier BusyBox policy compile/test stage itself passed.
-- Added the same balanced-brace helper locally to the BusyBox verification step before extracting `procps_scan()` and `find_pid_by_name()`. All existing assertions remain intact.
-- Workflow-only correction; no product source or test semantics changed. Exact-head Process lifecycle and firmware results for the fix must be inspected.
+- Parent main SHA: `c325c2eb310e529f812f35d9a4d63ec3cb4c40ad`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- On the parent exact SHA, Process inventory/lifecycle #46210700287 completed successfully, including the repaired BusyBox procps source contract and all scanner regression stages; AI handoff documentation #46210700452 passed. The older XY-C1 run #46210508442 was still in progress when last observed; no result is carried to this commit.
+- Found a PPPoE passthrough rollback gap in `net.c`: a non-zero `eval()` launcher result returned immediately without checking whether a detached `pppoe-relay` child survived. Readiness-scan failures and readiness-wait failures also returned without cleanup. Added a testable rollback state machine: every failed launch/readiness path performs a fresh tri-state inventory; stop is invoked only after a complete RUNNING result; `kill_services()` revalidates PID/start-time identities; and a second complete inventory must prove ABSENT after stop. UNKNOWN or a still-running relay is reported as an incomplete rollback, while the original startup error remains the function result/errno.
+- Added GNU89 ASan/UBSan fault-injection cases for no-survivor launcher failure, positive-running cleanup, UNKNOWN pre-scan no-kill, residual RUNNING, UNKNOWN post-scan and invalid operations. Process source-contract and XY-C1 path filters already include the production `net.c` caller. Target firmware remains unverified until this exact SHA's Build/TRX/artifact run completes.
 
 ## First action for the next GPT
 
-1. Inspect the exact-head Process lifecycle run for this checker fix and confirm all BusyBox and shared scanner stages pass.
-2. Continue PPPoE relay lifecycle: ensure a failed launcher/readiness result scans for a surviving relay, only kills a positively identified running instance, and verifies absence after rollback. Add a GNU89 policy regression and exact source contract.
-3. Check exact-head XY-C1 build/TRX/artifacts for production-source descendants; keep the frozen backup unchanged.
+1. Inspect exact-head PPPoE rollback policy tests and the `net.c` source contract; repair any actual failure at its cause.
+2. Check exact-head XY-C1 Build, TRX validation and artifact upload for the production `net.c` change.
+3. Continue another concrete cross-subsystem stability/security fix; keep the backup frozen and use a complete tree plus expected-SHA non-force updates.
 
 ## Session boundary
 
-Continue on `main` only. Use one complete tree/commit per logical task and expected-SHA non-force branch updates.
-
+Continue on `main`; startup recovery is complete and must not be repeated.
 ---
 
 ## 2026-11-29 — Retry interrupted BusyBox procfs directory reads

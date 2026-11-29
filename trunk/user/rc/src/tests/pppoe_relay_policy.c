@@ -4,6 +4,156 @@
 
 #include "pppoe_relay_policy.h"
 
+
+struct fake_rollback_state {
+	enum process_presence states[2];
+	int errors[2];
+	unsigned int scans;
+	unsigned int stop_calls;
+	int stop_status;
+	int stop_errno;
+};
+
+static enum process_presence
+fake_rollback_scan(void *opaque, int *scan_error)
+{
+	struct fake_rollback_state *state =
+		(struct fake_rollback_state *)opaque;
+	unsigned int index = state->scans < 2U ? state->scans : 1U;
+
+	state->scans++;
+	if (scan_error)
+		*scan_error = state->errors[index];
+	return state->states[index];
+}
+
+static int
+fake_rollback_stop(void *opaque)
+{
+	struct fake_rollback_state *state =
+		(struct fake_rollback_state *)opaque;
+
+	state->stop_calls++;
+	errno = state->stop_errno;
+	return state->stop_status;
+}
+
+static void
+test_failed_launch_with_no_surviving_relay_skips_stop(void)
+{
+	struct fake_rollback_state state = {
+		{ PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT },
+		{ 0, 0 }, 0U, 0U, 0, 0
+	};
+	int rollback_status, scan_error;
+	enum process_presence final_presence;
+
+	errno = 0;
+	assert(pppoe_relay_failed_start_rollback_with_ops(
+		ENOEXEC, ENOEXEC, fake_rollback_scan, fake_rollback_stop, &state,
+		&rollback_status, &final_presence, &scan_error) == ENOEXEC);
+	assert(state.scans == 1U && state.stop_calls == 0U);
+	assert(rollback_status == 0);
+	assert(final_presence == PROCESS_PRESENCE_ABSENT);
+	assert(scan_error == 0);
+	assert(errno == ENOEXEC);
+}
+
+static void
+test_failed_launch_stops_only_after_running_scan_and_verifies_absence(void)
+{
+	struct fake_rollback_state state = {
+		{ PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_ABSENT },
+		{ 0, 0 }, 0U, 0U, EBUSY, EBUSY
+	};
+	int rollback_status, scan_error;
+	enum process_presence final_presence;
+
+	errno = 0;
+	assert(pppoe_relay_failed_start_rollback_with_ops(
+		ENOENT, ENOENT, fake_rollback_scan, fake_rollback_stop, &state,
+		&rollback_status, &final_presence, &scan_error) == ENOENT);
+	assert(state.scans == 2U && state.stop_calls == 1U);
+	assert(rollback_status == 0);
+	assert(final_presence == PROCESS_PRESENCE_ABSENT);
+	assert(errno == ENOENT);
+}
+
+static void
+test_unknown_pre_stop_scan_never_kills(void)
+{
+	struct fake_rollback_state state = {
+		{ PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_ABSENT },
+		{ EACCES, 0 }, 0U, 0U, 0, 0
+	};
+	int rollback_status, scan_error;
+	enum process_presence final_presence;
+
+	assert(pppoe_relay_failed_start_rollback_with_ops(
+		ETIMEDOUT, ETIMEDOUT, fake_rollback_scan, fake_rollback_stop, &state,
+		&rollback_status, &final_presence, &scan_error) == ETIMEDOUT);
+	assert(state.scans == 1U && state.stop_calls == 0U);
+	assert(rollback_status == EACCES);
+	assert(final_presence == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EACCES);
+}
+
+static void
+test_running_relay_after_stop_is_reported_incomplete(void)
+{
+	struct fake_rollback_state state = {
+		{ PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING },
+		{ 0, 0 }, 0U, 0U, EBUSY, EBUSY
+	};
+	int rollback_status, scan_error;
+	enum process_presence final_presence;
+
+	assert(pppoe_relay_failed_start_rollback_with_ops(
+		ETIMEDOUT, ETIMEDOUT, fake_rollback_scan, fake_rollback_stop, &state,
+		&rollback_status, &final_presence, &scan_error) == ETIMEDOUT);
+	assert(state.scans == 2U && state.stop_calls == 1U);
+	assert(rollback_status == EBUSY);
+	assert(final_presence == PROCESS_PRESENCE_RUNNING);
+}
+
+static void
+test_unknown_post_stop_scan_is_not_success(void)
+{
+	struct fake_rollback_state state = {
+		{ PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_UNKNOWN },
+		{ 0, EIO }, 0U, 0U, 0, 0
+	};
+	int rollback_status, scan_error;
+	enum process_presence final_presence;
+
+	assert(pppoe_relay_failed_start_rollback_with_ops(
+		ETIMEDOUT, ETIMEDOUT, fake_rollback_scan, fake_rollback_stop, &state,
+		&rollback_status, &final_presence, &scan_error) == ETIMEDOUT);
+	assert(state.scans == 2U && state.stop_calls == 1U);
+	assert(rollback_status == EIO);
+	assert(final_presence == PROCESS_PRESENCE_UNKNOWN);
+	assert(scan_error == EIO);
+}
+
+static void
+test_invalid_rollback_inputs_fail_closed(void)
+{
+	struct fake_rollback_state state = {
+		{ PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT },
+		{ 0, 0 }, 0U, 0U, 0, 0
+	};
+	int rollback_status, scan_error;
+	enum process_presence final_presence;
+
+	errno = 0;
+	assert(pppoe_relay_failed_start_rollback_with_ops(
+		ENOEXEC, ENOEXEC, NULL, fake_rollback_stop, &state,
+		&rollback_status, &final_presence, &scan_error) == EINVAL);
+	assert(errno == EINVAL);
+	assert(state.scans == 0U && state.stop_calls == 0U);
+}
+
+
 int main(void)
 {
 	assert(pppoe_relay_should_start(PROCESS_PRESENCE_ABSENT));
@@ -18,6 +168,13 @@ int main(void)
 	assert(pppoe_relay_start_status(ENOENT, PROCESS_PRESENCE_RUNNING) == ENOENT);
 	assert(pppoe_relay_start_status(ETIMEDOUT, PROCESS_PRESENCE_ABSENT) == ETIMEDOUT);
 
-	puts("PPPoE relay tri-state startup/readiness policy: PASS");
+	test_failed_launch_with_no_surviving_relay_skips_stop();
+	test_failed_launch_stops_only_after_running_scan_and_verifies_absence();
+	test_unknown_pre_stop_scan_never_kills();
+	test_running_relay_after_stop_is_reported_incomplete();
+	test_unknown_post_stop_scan_is_not_success();
+	test_invalid_rollback_inputs_fail_closed();
+
+	puts("PPPoE relay tri-state startup/readiness rollback policy: PASS");
 	return 0;
 }

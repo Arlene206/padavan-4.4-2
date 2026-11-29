@@ -1,3 +1,14 @@
+## 2026-11-29 09:50:00 CST (UTC+8) — Roll back failed PPPoE relay launches safely
+
+- Parent SHA: `c325c2eb310e529f812f35d9a4d63ec3cb4c40ad`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Parent Process inventory/lifecycle #46210700287 and AI handoff #46210700452 passed. The older XY-C1 run was still in progress; its result does not apply to this source change.
+- `pppoe_relay_confirm_started()` previously skipped process discovery entirely when the launcher returned failure, and readiness scan/sleep failures could leave a detached relay alive. Added tri-state failed-start rollback: scan first; invoke identity-validating `kill_services()` only if RUNNING is positively observed; rescan and require ABSENT. UNKNOWN and residual RUNNING remain explicit cleanup failures; primary startup failure is preserved.
+- Added injected GNU89 rollback state tests under ASan/UBSan and a production `net.c` source contract. The production file was already covered by both Process and XY-C1 path filters.
+- No local target firmware build. Exact-head Process and XY-C1 Actions are the validation gates.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 09:34:00 CST (UTC+8) — Fix BusyBox procps source-checker NameError
 
 - Parent SHA: `5d9d415dac0004d8d65ffe647703915e3640e400`. Process lifecycle run #46210508463 failed only at "Verify BusyBox procfs readers use bounded interrupted-open retries": the step referenced `function_body`, which was defined later in another Python step and thus not in this interpreter. The preceding BusyBox source/policy test passed.
