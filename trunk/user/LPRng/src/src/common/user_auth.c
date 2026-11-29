@@ -767,6 +767,12 @@ int md5_send( int *sock, int transfer_timeout, char *tempfile,
 			goto error;
 		}
 	}
+	if( len < 0 ){
+		SNPRINTF(errmsg, errlen)
+			"md5_send: read response failed - %s", Errormsg(errno) );
+		status = JABORT;
+		goto error;
+	}
 	close( tempfd ); tempfd = -1;
 
  error:

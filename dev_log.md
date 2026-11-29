@@ -1,3 +1,10 @@
+## 2026-11-29 — Reject failed reads while receiving the MD5 authentication response
+
+- The exact-source LPRng workflow found that the second socket read loop in `md5_send()` could exit on a negative read and still close/accept the response tempfile as complete. The file-transfer loop earlier in the same function already guarded its negative result.
+- Added an error check after the response loop; on failure it records the read error, sets `JABORT` and uses the existing descriptor cleanup path. This prevents a truncated/error response from being treated as a completed authentication reply.
+- The inline source contract enumerates every `read()` loop in `md5_send`, `md5_receive` and `Pgp_send`; exact-head sanitizer and source-contract validation are required.
+
+---
 ## 2026-11-29 — Preserve Pgp_decode failure reporting after success-path split
 
 - Final review of the new Pgp_send `done:` split found that the former shared label also persisted an `error[0]` produced by `Pgp_decode()` even when decode returned without an explicit `goto error`. Added an explicit `if( error[0] ) goto error` before normal completion so generated error text is still written and reported as JFAIL, while a deliberate not-a-ciphertext fallback that clears the error retains its existing return status.
