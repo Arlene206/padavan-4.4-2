@@ -176,8 +176,8 @@ discovery_policy = (BASE / "u2ec_discovery_snapshot_policy.h").read_text()
 assert "u2ec_ascii_uppercase_product(product);" in product_classify
 assert "toupper(product[i])" not in product_classify
 assert "unsigned char *cursor = (unsigned char *)product;" in discovery_policy
-assert "(*cursor >= (unsigned char)'a')" in discovery_policy
-assert "(*cursor <= (unsigned char)'z')" in discovery_policy
+assert "*cursor >= (unsigned char)'a'" in discovery_policy
+assert "*cursor <= (unsigned char)'z'" in discovery_policy
 assert "test_product_ascii_uppercase_preserves_non_ascii_bytes" in test
 assert "0xe9U, 0xffU" in test
 assert "U2EC_DISCOVERY_COMMAND_TIMEOUT_SECONDS 1U" in policy

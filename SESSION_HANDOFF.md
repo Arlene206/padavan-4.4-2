@@ -1,6 +1,7 @@
-## 2026-11-29 — Make U2EC product-name classification safe for arbitrary USB bytes
+## 2026-11-29 — Repair U2EC high-byte classifier source contract
 
-- Prior main `3080db4bc3c612536e06b29b0a4f3ea788e5fbaf` contains the AP hostname serialization, infosvr bounded PID-file EINTR and daemonization errno fixes. This slice addresses a separate U2EC signed-char ctype undefined-behavior path in USB product-name classification.
+- Parent main `7a9505776041634957a0a69d798a845a51125680` contains the U2EC ASCII-only unsigned-byte classifier fix. Its GNU89/Werror ASan/UBSan regression passed; the checker failed only because two assertions expected parentheses absent from the correct `*cursor >=` / `*cursor <=` expressions. This commit corrects those checker literals; production and regression logic are unchanged.
+- Earlier AP hostname serialization and infosvr bounded PID-file/daemonization fixes remain intact.
 - AP race: `update_hosts_ap()` acquires `DNSMASQ_HOSTNAME_LOCK_FILE` before the two-key temporary lease snapshot and holds it through files and kernel-name publication. BOUND/RENEW and queued PID 1 refresh use the same current-tuple path. Deconfig only publishes static host identity after route/address/resolver cleanup and static metadata commit; host publish errors return to `DECONFIG_PENDING`.
 - AP production host identity serialization L3 is confirmed on exact SHA `aae4d386e56ca648173dfdddce0afc75a3665ee1` (XY-C1 Build/TRX/artifact #46285189453 PASS). DNSMasq, WAN route, MiniUPnP and AI also passed on that SHA; HTTPD #46285525217 and Process #46285525174 subsequently passed on exact checker-fix SHA `c7fcde9`.
 - Infosvr bounded PID-file EINTR and daemonization errno source tests/checker passed on exact SHA `3080db4bc3c612536e06b29b0a4f3ea788e5fbaf` (#46285845403). MiniUPnP #46285845385, AI handoff #46285845442, Process inventory #46285845477 and NVRAM transaction boundary #46285845356 also PASS on 3080. XY-C1 #46285845421 remained in progress at last poll (Build step active; TRX/artifact still pending).
@@ -8,7 +9,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; branch: `main`; current parent SHA: `3080db4bc3c612536e06b29b0a4f3ea788e5fbaf`. The current atomic U2EC slice fixes signed-char undefined behavior in USB product-name classification and adds a high-byte regression.
+- Repository: `Arlene206/padavan-4.4-2`; branch: `main`; checker-repair parent SHA: `7a9505776041634957a0a69d798a845a51125680`. The current atomic U2EC slice fixes signed-char undefined behavior in USB product-name classification and adds a high-byte regression.
 - U2EC product-name discovery is in `trunk/user/u2ec/src/testusb.c`; the policy/test/checker paths already belong to `.github/workflows/u2ec-socket-io-stability.yml`, so the new commit will trigger both targeted host validation and XY-C1 (via firmware input path).
 - Backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not change it.
 
@@ -17,22 +18,22 @@
 - Fixed PID 1 persisted-clock result loss in `63d97c75ddb6496a75a7f96f3b633eceee2538c6`; validated wireless guest schedule date/window parsing in `51e049c17a6bad36bf8619aabbf5b3654ec3ac9f`; aligned WAN DHCP lease duration in `f516200d00808826368607ce896e1cbc9d316379`; corrected DHCPv4 ARP-conflict DECLINE server identity in `7b63da7555903b54b72933d27f1effc0639d5a1d`; serialized networkmap start/stop/restart in `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`; corrected Process checker source scope in `172210dedcc34df28e250574547fc381d241b4d1`.
 - iNIC health-check force-disable uses the shared fail-closed MII radio transition; exact-main iNIC/Wireless and XY-C1 Build/TRX/artifact passed on `09e8cd444b3f087074aa1d7814940d568e45f9e0`. Physical router L4 remains NOT VERIFIED.
 - Infosvr PID-file read/write/EOF retries now have an eight-consecutive-EINTR cap with progress reset. Infosvr daemonization failures preserve errno across socket close and return a stable nonzero status; the GNU89/Werror/ASan/UBSan policy regression and source checker pass on exact main SHA `3080db4bc3c612536e06b29b0a4f3ea788e5fbaf`.
-- U2EC product-name case normalization now uses ASCII-only unsigned-byte handling instead of passing potentially negative signed chars to `toupper()`; the high-byte regression and exact-head U2EC source checker are pending on the new commit.
+- U2EC product-name case normalization now uses ASCII-only unsigned-byte handling instead of passing potentially negative signed chars to `toupper()`; the high-byte regression passed on 7a; the source checker failed only on stale parenthesis literals and is corrected in this follow-up.
 
 ## Verification boundary
 
 - AP production host identity fix L3 is confirmed on exact SHA `aae4d386e56ca648173dfdddce0afc75a3665ee1`; HTTPD and Process source-contract corrections pass on exact SHA `c7fcde9`. Preserve lock → snapshot → success gate → internal publish → unlock.
-- Infosvr daemon errno policy/test and packet-stability/source-checker Action #46285845403 PASS on 3080; MiniUPnP, AI handoff, Process inventory and NVRAM transaction audit also PASS on 3080. Its XY-C1 #46285845421 is still building; require Build, TRX and artifact upload all PASS on one exact SHA before claiming L3.
-- The new U2EC high-byte classification regression/source checker and XY-C1 Build/TRX/artifact remain pending on the new source SHA.
+- Infosvr daemon errno policy/test #46285845403, MiniUPnP #46285845385, AI #46285845442, Process #46285845477, NVRAM #46285845356 and XY-C1 Build/TRX/artifact #46285845421 all PASS on exact SHA `3080db4bc3c612536e06b29b0a4f3ea788e5fbaf`; infosvr L3 build validation is closed.
+- Exact SHA `7a9505776041634957a0a69d798a845a51125680`: U2EC compile/run regression PASS but checker #46286725053 failed on two false-positive parentheses assertions; Process #46286724924, MiniUPnP #46286724932 and AI #46286725139 PASS. NVRAM #46286724930 was IN_PROGRESS; XY-C1 #46286724942 was building with TRX/artifact pending. The checker correction and exact-head rerun are pending.
 - Earlier iNIC L3 evidence is tied to `09e8cd444b3f087074aa1d7814940d568e45f9e0`; hardware-specific RT3352/USB printer L4 remains NOT VERIFIED.
 
 ## Active task
 
-U2EC `teststr_product()` previously passed raw signed `char` bytes from a printer's USB product descriptor to `toupper()`, which is undefined for negative values. The new source uses ASCII-only uppercase on unsigned bytes and preserves non-ASCII octets. Verify its GNU89/Werror ASan/UBSan regression, checker and exact-head XY-C1 Build/TRX/artifact; then continue the next independent userland stability defect.
+U2EC `teststr_product()` previously passed raw signed `char` bytes from a printer's USB product descriptor to `toupper()`, which is undefined for negative values. The new source uses ASCII-only uppercase on unsigned bytes and preserves non-ASCII octets. Verify the corrected checker on the new exact head, XY-C1 Build/TRX/artifact, and complete the still-running NVRAM check if needed. The product regression already passed on 7a.
 
 ## Exact first action for the next GPT
 
-Fetch Actions for the exact new main SHA. Require U2EC bounded TCP framing/socket stability (including the high-byte product classifier regression and source checker) plus XY-C1 Build/TRX/artifact to pass on that same SHA. The prior 3080 infosvr, MiniUPnP, AI, Process and NVRAM host Actions already passed; its XY-C1 build was still pending. Continue another independent slice if XY is pending. Do not repeat AP host identity, prior iNIC or infosvr PID-file audits. Physical RT3352/USB printer L4 remains NOT VERIFIED.
+Fetch Actions for the exact checker-repair SHA. Require U2EC bounded TCP framing/socket stability (including the high-byte classifier test and corrected checker) plus XY-C1 Build/TRX/artifact to pass on that same SHA. On parent 7a, Process/MiniUPnP/AI passed, NVRAM remained pending, U2EC failed only on stale assertion literals, and XY-C1 Build was in progress. Physical RT3352/USB printer L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

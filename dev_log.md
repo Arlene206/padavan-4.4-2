@@ -1,3 +1,12 @@
+## 2026-11-29 — Correct U2EC high-byte classifier source-contract assertions
+
+- Parent main: `7a9505776041634957a0a69d798a845a51125680`. Exact U2EC job #46286725053 compiled and ran the GNU89/Werror ASan/UBSan regression successfully, including the new 0xe9/0xff preservation case. Its source checker then failed solely because its expected snippets included literal parentheses absent from the helper's correct expressions.
+- Corrected the two assertions to match `*cursor >= (unsigned char)'a'` and `*cursor <= (unsigned char)'z'`. Checker-only correction; production C and regression behavior are unchanged.
+- On exact 7a, Process #46286724924, MiniUPnP #46286724932 and AI #46286725139 PASS. NVRAM #46286724930 was IN_PROGRESS. XY-C1 #46286724942 was building (TRX/artifact pending). Infosvr, MiniUPnP, AI, Process, NVRAM and XY-C1 Build/TRX/artifact all PASS on exact parent 3080 (#46285845403/#45385/#45442/#45477/#45356/#45421).
+- Exact-head checker rerun and XY-C1 Build/TRX/artifact are pending on this checker-repair SHA.
+
+---
+
 ## 2026-11-29 — Make U2EC USB product-name classification safe for non-ASCII bytes
 
 - Parent main: `3080db4bc3c612536e06b29b0a4f3ea788e5fbaf`. U2EC's `teststr_product()` passed raw `char` values from a USB product descriptor to `toupper()`. On targets where `char` is signed, bytes >= 0x80 become negative; passing those to the ctype API is undefined behavior and can index outside its classification table.
