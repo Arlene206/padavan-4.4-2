@@ -1,34 +1,34 @@
-## 2026-11-29 — Reject empty DHCPv4 client identities before lease lookup
+## 2026-11-29 — Rebuild the DHCP self-pipe wait after select interruption
 
-- Parent main SHA: `1cc7f3e9c30888deb2e814b8c57896665d82dea2`. Exact-head checks on this parent: DHCP lease-file atomic-write regression #46259502776 PASS (GNU89, `-Wall -Wextra -Werror`, ASan/UBSan fault injection and source contract); NVRAM transaction audit #46259502626 PASS; Process lifecycle inventory #46259502777 PASS; USB storage hotplug #46259502616 PASS; MiniUPnP descriptor bounds #46259502663 PASS; AI handoff contract #46259502609 PASS. XY-C1 #46259502648 remained IN_PROGRESS at last observation on this parent. Prior LPRng integration run #46259126746 PASS on its own exact parent SHA `be7ca299df8aa80c7bc3e96457bf3bd125eccf99`.
-- Confirmed DHCPv4 table-identity defect: unused `g_leases[]` slots are all zero, but `find_lease_by_mac()` compared only six MAC bytes and could return the first unused slot for an all-zero `chaddr`. Packet ingress checked only `hlen == 6`. A malformed zero-`chaddr` DHCPREQUEST carrying requested IP `0.0.0.0` could then satisfy `requested_nip == lease->lease_nip` for the empty slot and elicit an invalid DHCPACK with `yiaddr == 0`.
-- The server now rejects zero/invalid-length Ethernet `chaddr` before any lease lookup, and the lease lookup independently requires nonzero `lease_nip` so empty slots cannot match. GNU89 regression cases cover both the packet identity rule and occupied-vs-empty lease matching. The existing server-message workflow now also watches `leases.c`; XY-C1 already watches this source path.
-- No local build/test was performed in this session. Exact-head DHCP server message-policy and XY-C1 checks are required; no hardware result is claimed.
+- Parent main SHA: `122f2a053a1013d1ef072e6e04c2e667d76c8f27`. Exact-head DHCP server message-field regression #46260024976 PASS, DHCP lease deadline #46260024973 PASS, DHCP ARP-probe policy #46260025019 PASS, Process inventory #46260024981 PASS, AI handoff #46260025025 PASS, and MiniUPnP descriptor bounds #46260024991 PASS. NVRAM #46260025067 and USB storage #46260025075 were IN_PROGRESS; XY-C1 #46260025031 was IN_PROGRESS on this parent. These states do not transfer to later source SHAs.
+- Confirmed signal-delivery defect: when `select()` returned `-1/EINTR`, `dhcpd` fell through to `udhcp_sp_read(&rfds)`. POSIX does not guarantee the contents of `fd_set` after an error, so the daemon could skip a readable self-pipe and proceed to receive a DHCP packet instead of processing SIGTERM/SIGUSR1. It now immediately loops, rebuilding `rfds` through `udhcp_sp_fd_set()` and selecting again; the pending self-pipe byte is then consumed on the ready-descriptor path.
+- Added a GNU89 policy regression for EINTR vs other errors/timeout/readiness plus a source-order contract that requires the EINTR continue before self-pipe read. XY-C1 already includes `dhcpd.c` in its build filters.
+- No local build/test was performed in this session. Exact-head select-policy and XY-C1 Actions are required; no target or hardware result is claimed.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active development only on `main`.
 - Startup protocol and handoff recovery completed once. Do not repeat completed audits.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 remains closed/unmerged.
-- Most recent committed DHCP reliability fix: bounded consecutive `EINTR` retries in the atomic lease-file writer; exact-head workflow #46259502776 passed on parent SHA `1cc7f3e9c30888deb2e814b8c57896665d82dea2`.
+- Recent DHCP slices on earlier SHAs: zero-chaddr/empty-slot identity regression; atomic lease-file EINTR retry bound. Their exact-head test results are recorded in `dev_log.md`; do not claim their L3 build results for this commit.
 
 ## Active task
 
-1. Inspect this commit's exact-head `DHCP server message-field integration` result first. Fix only the first causal failure.
+1. Inspect this commit's exact-head `DHCP server select/self-pipe interruption policy` result first. Fix only the first causal failure.
 2. Inspect exact same-SHA XY-C1 Build, TRX verification and artifact upload; L3 requires all three to pass on that source SHA.
-3. Reconcile parent-SHA XY-C1 workflow #46259502648 against its own `head_sha`; do not transfer the result to this commit.
-4. Continue another independent P1 userland stability/security defect from the whole-repository ledger without repeating closed LPRng, DHCP lease-clock or lease-file EINTR audits.
+3. Reconcile parent-SHA NVRAM/USB/XY-C1 runs against their own `head_sha`; do not transfer their results to this commit.
+4. Continue another independent P1 userland stability/security defect from the whole-repository ledger; do not repeat completed DHCP identity, lease-clock or lease-file EINTR work.
 
 ## Verification boundary
 
-- DHCP lease-file atomic write EINTR bound and recovery tests: PASS on parent SHA `1cc7f3e9c30888deb2e814b8c57896665d82dea2` (run #46259502776).
-- DHCP zero-chaddr/empty-slot regressions and source contract: added in this commit; no local execution claimed; exact-head Actions PENDING until observed.
+- DHCP server select/self-pipe EINTR fix and GNU89 test: added in this commit; no local execution claimed; exact-head Actions PENDING until observed.
+- Parent source SHA `122f2a053a1013d1ef072e6e04c2e667d76c8f27`: DHCP server field, lease deadline, ARP probe, Process, AI handoff and MiniUPnP checks PASS; NVRAM/USB/XY-C1 remained IN_PROGRESS at last observation.
 - XY-C1 Build/TRX/artifact for this source SHA: PENDING until all three steps pass on the same SHA.
-- L4: NOT VERIFIED; no physical DHCP/router/printer validation is claimed.
+- L4: NOT VERIFIED; no physical DHCP/router validation is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, identify the exact push run for `udhcp-server-message-policy.yml`, inspect the GNU89 ASan/UBSan and source-contract steps, then inspect same-SHA XY-C1 Build/TRX/artifact. If either remains pending, continue an independent userland task rather than waiting.
+Fetch live `main`, identify the exact push run for `udhcp-server-select-policy.yml`, inspect the GNU89 ASan/UBSan and source-contract steps, then inspect same-SHA XY-C1 Build/TRX/artifact. If either is pending, continue an independent userland task.
 
 ## Mandatory handoff checkpoint
 

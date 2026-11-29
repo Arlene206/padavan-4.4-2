@@ -38,6 +38,7 @@
 #include "dhcpc.h"
 #include "dhcpd.h"
 #include "udhcp_server_message_policy.h"
+#include "udhcp_server_select_policy.h"
 #include "udhcp_arp_probe_policy.h"
 #include "udhcp_lease_expiry_policy.h"
 
@@ -462,7 +463,12 @@ int udhcpd_main(int argc UNUSED_PARAM, char **argv)
 			write_leases();
 			goto continue_with_autotime;
 		}
-		if (retval < 0 && errno != EINTR) {
+		/* select() leaves fd_set state unspecified after EINTR. Rebuild
+		 * the set and poll the self-pipe again on the next loop iteration.
+		 */
+		if (retval < 0 && udhcp_server_select_interrupted(retval, errno))
+			continue;
+		if (retval < 0) {
 			log1("Error on select");
 			continue;
 		}

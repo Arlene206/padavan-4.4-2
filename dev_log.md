@@ -1,3 +1,12 @@
+## 2026-11-29 — Preserve DHCP self-pipe signal delivery across select EINTR
+
+- The DHCPv4 server's select loop previously fell through to `udhcp_sp_read(&rfds)` after `select()` returned `EINTR`. POSIX leaves the fd_set contents unspecified after an error; the code could miss a queued SIGTERM/SIGUSR1 self-pipe descriptor and continue into packet receive.
+- EINTR now takes a dedicated `continue` path before any fd_set inspection. The next iteration rebuilds the descriptor set and select observes the pending self-pipe byte.
+- Added a GNU89 select-interruption policy test and an integration checker verifying the EINTR branch precedes `udhcp_sp_read()`; dedicated CI workflow compiles with ASan/UBSan. XY-C1 already watches the changed production `dhcpd.c` path.
+- Parent exact-head DHCP field-policy #46260024976, lease deadline #46260024973, ARP-probe #46260025019, Process #46260024981, AI handoff #46260025025 and MiniUPnP #46260024991 all PASS on SHA `122f2a053a1013d1ef072e6e04c2e667d76c8f27`. NVRAM #46260025067, USB #46260025075 and XY-C1 #46260025031 remained IN_PROGRESS at last inspection. New exact-head select-policy and firmware checks pending; no local/hardware result claimed.
+
+---
+
 ## 2026-11-29 — Reject zeroed DHCP client identities from lease lookup
 
 - DHCPv4 packet ingress checked only that `hlen == 6`; unused dynamic lease slots are zeroed, and `find_lease_by_mac()` compared `chaddr` without first checking that the slot's `lease_nip` was allocated. A zero-`chaddr` DHCPREQUEST for `0.0.0.0` could be mistaken for a known lease and receive a protocol-invalid ACK.
