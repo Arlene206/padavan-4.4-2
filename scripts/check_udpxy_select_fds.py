@@ -41,9 +41,9 @@ for path in SOURCES:
     client_fdset = source.index("FD_SET (asock[i].fd", compact_count)
     assert listener_check < client_check < compact_count < listener_fdset < client_fdset, path
     assert "if (asock[i].fd >= 0)" in source[client_check:compact_count], path
-    assert "close (asock[i].fd)" in source[client_check:compact_count], path
-    assert "asock[valid_nasock] = asock[i];" in source[
-        client_check:compact_count
-    ], path
+    compact_prune = source[client_check:compact_count]
+    compact_prune_no_space = "".join(compact_prune.split())
+    assert "close(asock[i].fd)" in compact_prune_no_space, path
+    assert "asock[valid_nasock]=asock[i];" in compact_prune_no_space, path
 
 print("UDPXY select/pselect descriptor source contract: PASS")

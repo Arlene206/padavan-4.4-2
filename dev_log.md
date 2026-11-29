@@ -1,3 +1,11 @@
+## 2026-11-29 — Normalize UDPXY descriptor-prune checker whitespace
+
+- The corrected UDPXY select-order checker advanced further on exact SHA `9b07ffaf7b0d08ba6b2801104fe970ff18daa6a5`, but failed on its literal close-call assertion: production uses `(void)close(asock[i].fd)`, while the checker expected a space between `close` and `(`. The GNU89 ASan/UBSan boundary test passed.
+- Normalize whitespace in the bounded client-prune block before checking the close and stable-order compaction statements. This is a checker-only repair; no product source change.
+- Re-run the exact-head UDPXY select workflow. XY-C1 Build XY-C1 remains separately in progress on ancestor source SHA `a6c1630ad2f5c0881021ed14fd64b794249f2858`; NVRAM boundary audit on that SHA completed PASS.
+
+---
+
 ## 2026-11-29 — Correct UDPXY select checker ordering
 
 - The new UDPXY descriptor boundary regression itself passed on exact SHA `a6c1630ad2f5c0881021ed14fd64b794249f2858`. Its source-contract step failed because the checker incorrectly expected the accepted-client prefilter to occur after the listener's `FD_SET`; production code correctly prunes clients before constructing the entire set.
