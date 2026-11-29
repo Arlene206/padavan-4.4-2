@@ -163,7 +163,7 @@ assert server_lifecycle.index(lock_acquire) < server_lifecycle.index(pidfile_ope
     "p910nd must acquire its blocking singleton lock before publishing PID"
 )
 
-server_compact = compact(server_lifecycle)
+server_compact = compact_c(server_lifecycle)
 assert "p910nd_finish_pidfile(f,pidfilename,getpid(),p910nd_pidfile_write_record," in server_compact
 assert "p910nd_pidfile_close_stream,p910nd_pidfile_unlink_path,NULL)<0" in server_compact
 pid_failure_at = server_lifecycle.index("p910nd_finish_pidfile(")

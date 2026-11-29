@@ -15,6 +15,8 @@
 
 - Exact p910nd run `#46241445971` passed the new sanitizer-backed PID-file fault-injection cases, then the source checker failed because its whitespace normalizer left single spaces while assertions expected compacted tokens. The checker now uses its existing comment/whitespace-stripping C normalizer for the policy header; no production behavior changed in this correction.
 
+- Exact p910nd run `#46241528426` passed the new PID-file sanitizer/fault-injection binary and then exposed one more source-contract normalization mismatch: the PID publication expression was compared without spaces against a single-space normalizer. The server lifecycle assertion now uses the existing C comment/whitespace normalizer; production source is unchanged in this checker correction.
+
 ---
 
 ## 2026-11-29 — Remove p910nd PID markers on listener startup failure
