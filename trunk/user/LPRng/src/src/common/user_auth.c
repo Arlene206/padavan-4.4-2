@@ -1070,10 +1070,23 @@ int md5_receive( int *sock,
 			goto error;
 		}
 	}
+	if( lprng_auth_close_fd(&tempfd, lprng_auth_system_close, 0) < 0 ){
+		SNPRINTF(errmsg, errlen)
+			"md5_receive: close '%s' after response send failed - '%s'",
+			tempfile, Errormsg(errno) );
+		goto error;
+	}
 	return( 0 );
 
 
  error:
+	{
+		int saved_errno = errno;
+
+		if( tempfd >= 0 )
+			(void)lprng_auth_close_fd(&tempfd, lprng_auth_system_close, 0);
+		errno = saved_errno;
+	}
 	return(JFAIL);
 }
 

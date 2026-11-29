@@ -1,3 +1,10 @@
+## 2026-11-29 — Close the MD5 response spool on every exit
+
+- The previous MD5 receive fix checked the upload/digest close and terminal ACKs, but a further pass found `md5_receive()` returned success with its final response `tempfd` still open. Read/ACK failures after opening that descriptor also returned through the error label without releasing it, leaking one descriptor per request.
+- Check the response descriptor close before reporting success and close any still-owned descriptor on all error exits while preserving the original errno. Extend the workflow source contract to require success-path closure and error-path cleanup; the close-policy sanitizer tests cover the one-owner behavior.
+
+---
+
 ## 2026-11-29 — Check MD5 spool closes and response ACK writes
 
 - `md5_receive()` still ignored close errors after receiving the authenticated payload and after hashing the spool, so delayed writeback errors could be mistaken for a complete file. It also ignored both terminal ACK writes; for an empty response this could return success without delivering any ACK.
