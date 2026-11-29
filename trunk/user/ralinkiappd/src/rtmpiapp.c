@@ -1150,7 +1150,12 @@ static BOOLEAN IAPP_SIG_Process(
 			pFrameNotify->AddressLen = ETH_ALEN;
 			IAPP_MEM_MOVE(pFrameNotify->MacAddr, pSig->MacAddr, ETH_ALEN);
 			
-			mt_iapp_ft_client_insert(&pCtrlBK->SelfFtStaTable, pSig->MacAddr, WifiMAC, if_idx);
+			if (mt_iapp_ft_client_insert(&pCtrlBK->SelfFtStaTable,
+				     pSig->MacAddr, WifiMAC, if_idx) == NULL) {
+				DBGPRINT(RT_DEBUG_ERROR,
+					 "iapp> FT client table cannot record association; suppressing notifications!\n");
+				return FALSE;
+			}
 
 			/* mark the notify is for 11r station */
 			pFrameNotify->Rsvd |= FT_KDP_ADD_NOTIFY_RSVD_11R_SUPPORT;
@@ -1207,7 +1212,12 @@ static BOOLEAN IAPP_SIG_Process(
 			pFrameNotify->AddressLen = ETH_ALEN;
 			IAPP_MEM_MOVE(pFrameNotify->MacAddr, pSig->MacAddr, ETH_ALEN);
 
-			mt_iapp_ft_client_insert(&pCtrlBK->SelfFtStaTable, pSig->MacAddr, WifiMAC, if_idx);
+			if (mt_iapp_ft_client_insert(&pCtrlBK->SelfFtStaTable,
+				     pSig->MacAddr, WifiMAC, if_idx) == NULL) {
+				DBGPRINT(RT_DEBUG_ERROR,
+					 "iapp> FT client table cannot record reassociation; suppressing notifications!\n");
+				return FALSE;
+			}
 
 			/*
 				Send the MOVE-notify with multicast address &

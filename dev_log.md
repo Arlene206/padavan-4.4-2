@@ -1,3 +1,12 @@
+## 2026-11-29 08:36:00 CST (UTC+8) — Fail closed when the IAPP FT client cache cannot record a station
+
+- Parent SHA: `dfd9ae2477c432df16ff88047b7d0b3f936fb429`. Exact QMI checks on `dfd9ae2...`: USB #46207711529 PASS, AI handoff #46207711526 PASS. IAPP source-identical baseline `a3d886a...`: IAPP lifecycle #46169864077 PASS (host regression/source contract and optional XY-C1 MIPS compile); XY-C1 firmware #46169863881 PASS.
+- Corrected both `FT_KDP_SIG_FT_ASSOCIATION` and `FT_KDP_SIG_FT_REASSOCIATION`: a NULL `mt_iapp_ft_client_insert()` result now aborts before ADD/MOVE transmission or L2 update. This prevents peer-visible roaming state from being published without local station-to-radio identity.
+- Added `tests/ft_client_hash_policy.c` and wired its GNU89 ASan/UBSan execution into the IAPP lifecycle suite. The Python source contract requires both null checks to precede all notification side effects. Local execution is NOT RUN; exact-head Actions are pending.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:35:00 CST (UTC+8) — Fix QMI checker extraction scope
 
 - Parent SHA: `f21ac401d0f48ab22eaaefd0e36636e2269dcf12`. Exact-head USB run `#46207571317` failed in the final source-contract step with `NameError: name 'qmi_control_function' is not defined`; AI handoff run `#46207571331` passed. The GNU89 modem identity/metadata test binary, including all newly added QMI filesystem tests, had passed earlier in the same failed job.

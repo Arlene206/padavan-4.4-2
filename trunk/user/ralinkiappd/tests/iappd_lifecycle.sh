@@ -109,6 +109,10 @@ delete_clear_line=$(grep -n -F 'ft_entry->used = 0;' "$iapp_util_source" | tail 
   [ "$delete_unlink_line" -lt "$delete_clear_line" ] ||
   fail "IAPP FT client deletion must detach a node before marking its slot free"
 
+ft_hash_test="$tmp/ft_client_hash_policy"
+cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I "$base/src" "$base/tests/ft_client_hash_policy.c" -o "$ft_hash_test" || fail "could not compile FT client hash-slot regression"
+ASAN_OPTIONS=detect_leaks=1 "$ft_hash_test" || fail "FT client hash-slot regression failed"
+
 eth_guard_line=$(grep -n -F "iapp_ifname_arg_valid(strlen(pArgv[0]), sizeof(pCtrlBK->IfNameEth))" "$iapp_source" | cut -d: -f1)
 eth_store_line=$(grep -n -F "strcpy(pCtrlBK->IfNameEth, pArgv[0]);" "$iapp_source" | cut -d: -f1)
 [ -n "$eth_guard_line" ] && [ -n "$eth_store_line" ] && [ "$eth_guard_line" -lt "$eth_store_line" ] ||

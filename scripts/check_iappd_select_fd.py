@@ -131,6 +131,36 @@ def main() -> None:
         require(parse > length_guard,
                 name + " must reject oversized datagrams before reading the frame")
 
+    association_start = source.index("case FT_KDP_SIG_FT_ASSOCIATION:")
+    reassociation_start = source.index("case FT_KDP_SIG_FT_REASSOCIATION:", association_start)
+    timeout_start = source.index("case FT_KDP_SIG_KEY_TIMEOUT:", reassociation_start)
+    association_branch = source[association_start:reassociation_start]
+    reassociation_branch = source[reassociation_start:timeout_start]
+    for name, branch, notify_token in (
+        ("association", association_branch, "IAPP_UDP_PACKET_SEND("),
+        ("reassociation", reassociation_branch, "IAPP_TCP_PACKET_SEND("),
+    ):
+        insert_guard = branch.find("if (mt_iapp_ft_client_insert(")
+        null_check = branch.find(") == NULL)", insert_guard)
+        failed_return = branch.find("return FALSE;", null_check)
+        notify_send = branch.find(notify_token, insert_guard)
+        l2_update = branch.find("IAPP_L2UpdateFrameSend(", insert_guard)
+        require(insert_guard >= 0 and null_check > insert_guard and
+                failed_return > null_check and notify_send > failed_return and
+                l2_update > failed_return,
+                "FT " + name + " must suppress peer and L2 notifications when client-cache insertion fails")
+        require("suppressing notifications" in branch[insert_guard:failed_return],
+                "FT " + name + " cache-insertion failure must be diagnosed")
+    hash_test = (ROOT / "trunk/user/ralinkiappd/tests/ft_client_hash_policy.c").read_text(encoding="utf-8")
+    lifecycle_test = (ROOT / "trunk/user/ralinkiappd/tests/iappd_lifecycle.sh").read_text(encoding="utf-8")
+    require("test_full_table_is_not_reusable" in hash_test and
+            "test_reused_slot_loses_stale_chain_link" in hash_test and
+            "test_chain_operations_are_bounded_and_reversible" in hash_test,
+            "FT client hash policy regression must cover full tables, stale links, and bounded unlink")
+    require("tests/ft_client_hash_policy.c" in lifecycle_test and
+            "FT client hash-slot regression failed" in lifecycle_test,
+            "IAPP lifecycle workflow must compile and execute the FT hash regression")
+
     require('#include "iapp_event_log_poll_policy.h"' in source,
             "IAPP event loop must include the event-log poll policy")
     start_handler = extract_function(source, "IAPP_Start")

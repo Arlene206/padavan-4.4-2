@@ -1,3 +1,22 @@
+## 2026-11-29 — Preserve FT station identity when the client cache is full
+
+- Parent main SHA: `dfd9ae2477c432df16ff88047b7d0b3f936fb429`. The current QMI follow-up is green: USB modem run #46207711529 and AI handoff run #46207711526 passed on exact SHA `dfd9ae2...`. IAPP baseline run #46169864077 passed on `a3d886a...`, including the Linux lifecycle/source-contract job and optional XY-C1 MIPS event-log compile; the IAPP code is unchanged between that baseline and this parent.
+- Found a concrete cache/notification ordering defect in `IAPP_SIG_Process()`: FT association and reassociation ignored the nullable return from `mt_iapp_ft_client_insert()`. When the fixed FT table was full or inconsistent, the daemon still sent ADD/MOVE notifications and L2 updates despite having no local station-to-radio mapping. Subsequent FT key requests could not resolve the station's interface. Both event paths now return failure before peer/L2 publication when identity cannot be recorded.
+- Added an ASan/UBSan GNU89 regression for full-table exhaustion, stale-link clearing, bounded hash append, and unlink integrity. The IAPP source contract pins the null-return gate before both outgoing notification and L2 update paths.
+- Exact-head IAPP + XY-C1 verification for THIS COMMIT is pending. Physical 11r roaming and multi-AP hardware L4 remain NOT VERIFIED.
+
+## First action for the next GPT
+
+1. Inspect exact-head IAPP lifecycle/source-contract and optional XY-C1 MIPS event-log compile for THIS COMMIT; fix any actual failure without relaxing cache-before-notify ordering.
+2. Inspect exact-head XY-C1 firmware Build/TRX/artifact checks, because this commit changes shipped IAPP source. Do not inherit parent green runs.
+3. Continue the next cross-subsystem high-severity stability/security defect. Preserve the frozen backup and keep source commits atomic.
+
+## Session boundary
+
+Continue on `main` only; preserve the backup branch unchanged. Use a complete Git tree and expected-SHA non-force main update.
+
+---
+
 ## 2026-11-29 — Repair QMI owner-reservation check scope
 
 - Parent main SHA: `f21ac401d0f48ab22eaaefd0e36636e2269dcf12`. Exact-head USB run `#46207571317` failed at the final "Verify QMI client IDs are only kept after atomic publication" Python contract step with `NameError: name 'qmi_control_function' is not defined`; the new C/GNU89 ASan/UBSan regression binary step passed. AI handoff run `#46207571331` passed. Other parent run states at inspection: AI handoff documentation contract#46207571331=success; USB modem WDM/NDIS physical identity stability#46207571317=failure.
