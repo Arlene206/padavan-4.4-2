@@ -282,7 +282,12 @@ assert "wireless_guest_schedule_policy.h" in wifi
 schedule_reader = function_body(wifi, "wireless_guest_schedule_read_value(const char *name, char *buffer,")
 schedule_resolver = function_body(wifi, "wireless_guest_allowed_rt_checked(int *allowed)")
 assert "nvram_get_checked(name, &stored_value)" in schedule_reader
-assert "value_length >= buffer_size" in schedule_reader
+assert "wireless_guest_schedule_value_copy_status(" in schedule_reader
+assert "value_length >= buffer_size" not in schedule_reader
+radio_schedule_reader = function_body(
+    wifi,
+    "wireless_radio_schedule_read_value(const char *name, char *buffer,")
+assert "wireless_guest_schedule_value_copy_status(" in radio_schedule_reader
 for key in ("rt_guest_enable", "rt_guest_date_x", "rt_guest_time_x", "rt_guest_time2_x"):
     assert '"' + key + '"' in schedule_resolver
 assert "wireless_guest_schedule_resolve" in schedule_resolver
@@ -290,8 +295,14 @@ assert "wireless_guest_schedule_time_allowed" in schedule_resolver
 timecheck = function_body(wifi, "timecheck_wifi(int is_aband,")
 assert "wireless_guest_schedule_time_allowed" in timecheck
 assert "get_enabled_guest_rt" not in schedule_resolver
-for token in ("wireless_guest_schedule_time_allowed", "wireless_guest_schedule_resolve", "DOW_MASK_SUN", "DOW_MASK_SAT"):
+for token in ("wireless_guest_schedule_time_allowed", "wireless_guest_schedule_resolve",
+              "wireless_guest_schedule_value_copy_status", "DOW_MASK_SUN", "DOW_MASK_SAT"):
     assert token in schedule_policy
+copy_policy = function_body(
+    schedule_policy, "wireless_guest_schedule_value_copy_status(")
+assert "i < buffer_size" in copy_policy
+assert "return EOVERFLOW;" in copy_policy
+assert "test_schedule_value_copy_is_bounded" in schedule_test
 length_check = function_body(schedule_policy, "wireless_guest_schedule_string_length_is(")
 date_check = function_body(schedule_policy, "wireless_guest_schedule_date_valid(")
 time_check = function_body(schedule_policy, "wireless_guest_schedule_time_valid(")

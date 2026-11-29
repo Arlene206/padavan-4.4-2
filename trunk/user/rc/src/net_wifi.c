@@ -1067,7 +1067,6 @@ wireless_guest_schedule_read_value(const char *name, char *buffer,
 				   size_t buffer_size)
 {
 	char *stored_value = NULL;
-	size_t value_length;
 	int api_result, saved_errno;
 
 	if (!name || !name[0] || !buffer || buffer_size == 0)
@@ -1082,12 +1081,8 @@ wireless_guest_schedule_read_value(const char *name, char *buffer,
 		return 0;
 	if (api_result != 1 || !stored_value)
 		return EIO;
-	value_length = strlen(stored_value);
-	/* Preserve the legacy unrestricted default for malformed lengths. */
-	if (value_length >= buffer_size)
-		return 0;
-	memcpy(buffer, stored_value, value_length + 1);
-	return 0;
+	return wireless_guest_schedule_value_copy_status(
+		stored_value, buffer, buffer_size);
 }
 
 /* Restarting an iNIC guest AP requires a known enable flag and known schedule. */
@@ -1238,7 +1233,6 @@ wireless_radio_schedule_read_value(const char *name, char *buffer,
 				   size_t buffer_size)
 {
 	char *stored_value = NULL;
-	size_t value_length;
 	int api_result, saved_errno;
 
 	if (!name || !name[0] || !buffer || buffer_size == 0)
@@ -1253,11 +1247,8 @@ wireless_radio_schedule_read_value(const char *name, char *buffer,
 		return 0;
 	if (api_result != 1 || !stored_value)
 		return EIO;
-	value_length = strlen(stored_value);
-	if (value_length >= buffer_size)
-		return 0;
-	memcpy(buffer, stored_value, value_length + 1);
-	return 0;
+	return wireless_guest_schedule_value_copy_status(
+		stored_value, buffer, buffer_size);
 }
 
 /*

@@ -4,6 +4,25 @@
 #include <stddef.h>
 #include <string.h>
 
+/* Copy a bounded NVRAM value without treating truncation as absence. */
+static inline int
+wireless_guest_schedule_value_copy_status(const char *value, char *buffer,
+					  size_t buffer_size)
+{
+	size_t i;
+
+	if (!value || !buffer || buffer_size == 0U)
+		return EINVAL;
+	buffer[0] = '\0';
+	for (i = 0; i < buffer_size; ++i) {
+		if (value[i] == '\0') {
+			memcpy(buffer, value, i + 1U);
+			return 0;
+		}
+	}
+	return EOVERFLOW;
+}
+
 /* Check exact-width NVRAM values without an unbounded strlen() scan. */
 static inline int
 wireless_guest_schedule_string_length_is(const char *value, size_t expected_length)

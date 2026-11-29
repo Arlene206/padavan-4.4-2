@@ -5,6 +5,34 @@
 	fprintf(stderr, "CHECK failed at %s:%d: %s\n", __FILE__, __LINE__, #c); \
 	return 1; } } while (0)
 
+static int test_schedule_value_copy_is_bounded(void)
+{
+	char date[8];
+	char time[9];
+
+	CHECK(wireless_guest_schedule_value_copy_status(
+		"0111110", date, sizeof(date)) == 0);
+	CHECK(strcmp(date, "0111110") == 0);
+	CHECK(wireless_guest_schedule_value_copy_status(
+		"09001700", time, sizeof(time)) == 0);
+	CHECK(strcmp(time, "09001700") == 0);
+
+	CHECK(wireless_guest_schedule_value_copy_status(
+		"01111101", date, sizeof(date)) == EOVERFLOW);
+	CHECK(date[0] == '\0');
+	CHECK(wireless_guest_schedule_value_copy_status(
+		"090017001", time, sizeof(time)) == EOVERFLOW);
+	CHECK(time[0] == '\0');
+
+	CHECK(wireless_guest_schedule_value_copy_status(
+		NULL, date, sizeof(date)) == EINVAL);
+	CHECK(wireless_guest_schedule_value_copy_status(
+		"0111110", NULL, sizeof(date)) == EINVAL);
+	CHECK(wireless_guest_schedule_value_copy_status(
+		"0111110", date, 0U) == EINVAL);
+	return 0;
+}
+
 static int test_legacy_defaults(void)
 {
 	CHECK(wireless_guest_schedule_time_allowed("", "", "", 2, 12, 0) == 1);
@@ -72,6 +100,7 @@ static int test_checked_status_is_fail_closed(void)
 }
 int main(void)
 {
+	CHECK(test_schedule_value_copy_is_bounded() == 0);
 	CHECK(test_legacy_defaults() == 0);
 	CHECK(test_weekday_and_weekend_windows() == 0);
 	CHECK(test_weekday_overnight_window() == 0);
