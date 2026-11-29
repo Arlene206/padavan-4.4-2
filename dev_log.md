@@ -1,3 +1,14 @@
+## 2026-11-29 — Fail closed for unsupported MBIM NDIS control
+
+- Parent main SHA: `33660ad54d2dcaa1a9521116808c3fc964973569`.
+- Source review found the `cdc_mbim` branch inside the “matching WDM node exists” block and left `control_required=0`. The backend stub returned 1 for “not supported”; because optional control failures are ignored, the caller could proceed to start WAN DHCP without establishing an MBIM packet-data session. Missing WDM nodes also fell through to the optional path.
+- Moved MBIM detection ahead of the optional-control fallback and mark it mandatory. Missing matching WDM control node now returns `ENODEV`; an available node still returns `EOPNOTSUPP` until the MBIM backend is implemented. Both failures stop dependent DHCP startup.
+- Added a GNU89 regression for both missing-node and unsupported-backend statuses and extended the USB modem workflow source contract to require the MBIM mandatory-control flag and explicit errno returns. No MBIM implementation or unsupported feature claim is added.
+- Parent SHA `33660ad`: LPRng regression #46298114330, Process lifecycle inventory #46298114470 and NVRAM transaction audit #46298114413 PASS. XY-C1 #46298114500 remained in Build XY-C1; TRX/artifact pending. No L3/L4 claim.
+- Next: exact-SHA USB modem identity and AI handoff workflows must PASS; separately confirm Build/TRX/artifact on the current firmware SHA.
+
+---
+
 ## 2026-11-29 — Fail closed for unsupported MTK iNIC switch controls
 
 - Parent main SHA: `2943c9000e19aaae627367b50b462e8c5d2d5385`.

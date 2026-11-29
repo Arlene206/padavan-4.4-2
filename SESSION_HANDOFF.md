@@ -1,50 +1,45 @@
 # Cross-session execution mandate
 
-Continue the same authorized Padavan maintenance work across cross-conversation sessions. Before context exhaustion, finish the current safe slice, inspect its exact-SHA Actions and leave the next task below. Each logical source/test/workflow slice lands as one atomic main commit: create every changed blob, one complete tree, one commit, then a non-forced compare-and-swap ref update. Finish the safe current slice and inspect its exact-SHA Actions before handing off. Pending CI never blocks independent work.
+Continue the same engineering stream on `main`; the next GPT must resume the active task instead of repeating recovery or planning. One logical source/test/workflow slice should be one atomic main commit. Before context exhaustion, finish the current safe slice, record exact-SHA test and Actions state, and state one concrete first action.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent SHA for the MTK iNIC unsupported-capability fix: `2943c9000e19aaae627367b50b462e8c5d2d5385`.
-- Latest production code baseline: `ac9e077136dd43476554e99bda6514a0e613b855`, which isolates the RT3352 iNIC switch path and requests `RadioOn=0` before `rai0` interface-up. Current `main` also contains the DHCPv4/v6 transport/descriptor fixes and the corrected wireless radio source contracts.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve unchanged.
-- No local full checkout is mounted. Do not claim full firmware builds or RT3352 hardware L4 unless exact evidence exists.
-- Legacy PR #1 remains closed/unmerged; do not import its stale delta blindly.
+- Parent main SHA for the MBIM control-path correction: `33660ad54d2dcaa1a9521116808c3fc964973569`.
+- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify, switch to or delete it. Only `main` and this preserved backup branch exist.
+- No local checkout is mounted. Do not claim a local full build, firmware L3 or physical hardware L4.
+- Legacy PR #1 remains closed/unmerged. Preserve GPT Session Rotator.
 
 ## Active task
 
-Fail closed when the MTK ESW switch backend is asked to control an iNIC port. `switch_mtk_esw.c` previously implemented both `phy_isolate_inic()` and `phy_disable_inic()` as `// N.A.` stubs that returned zero. When `USE_RT3352_MII` is enabled with this backend, callers in `net_wifi.c` treat zero as confirmed isolation/RGMII control and can continue startup even though the hardware operation never ran. The backend's `mtk_esw_ioctl()` convention returns positive errno values on failure, so the new shared unsupported-capability policy returns and sets `EOPNOTSUPP`, preserving that convention.
+Fail closed for NDIS devices using the MBIM transport while the repository still has no MBIM control implementation. In `ndis_control_network()`, the `cdc_mbim` branch previously sat inside the “WDM node exists” block and left `control_required=0`. When `mbim_control_network()` returned 1 (“not supported yet”), `modem_ndis_control_failed(0, 1)` treated this as optional and allowed WAN DHCP to start. If there was no matching WDM node, MBIM also fell through to the optional no-control return.
 
-The atomic source slice:
-- Adds `inic_switch_backend_policy.h` and changes both MTK no-op stubs to return its explicit unsupported status.
-- Adds a GNU89/Werror ASan/UBSan fixture checking both status and errno.
-- Extends `scripts/check_inicd_signals.py` to assert the two stubs call the fail-closed helper and never return success.
-- Adds exact path triggers and the fixture compile step to `.github/workflows/inicd-signal-stability.yml`.
-
-This affects only the MTK switch backend when the iNIC control path invokes these functions; it does not change the RTL8367 ioctl implementation. The repository's board config scan did not establish an actively shipped board using this combined configuration, so treat this as defensive fail-closed backend correctness rather than claim a currently deployed board regression.
+This atomic source/test/workflow slice moves MBIM detection ahead of the optional-control fallback, marks MBIM control as required regardless of whether its WDM node exists, returns `ENODEV` when the matching control node is absent, and returns `EOPNOTSUPP` when the node exists but the backend is still unimplemented. The required-control gate then prevents DHCP from advertising a WAN without a control session. GNU89 regression covers both missing-node and unsupported-backend statuses; the workflow source contract pins the branch ordering and explicit errors. This does not add MBIM support.
 
 ## Verification boundary
 
-- Exact SHA `2943c9000e19aaae627367b50b462e8c5d2d5385`: AI handoff documentation #46297550827 PASS and MiniUPnP descriptor bounds #46297550970 PASS.
-- The MTK unsupported-capability fixture passed locally with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. No full RC build or firmware build was run locally.
-- XY-C1 production-input build run #46296756687 on source SHA `ac9e077136dd43476554e99bda6514a0e613b855` was still running at last poll: Build XY-C1 in progress; TRX and artifact upload pending. Docs-only/host-only workflows on later SHAs skipped firmware steps and are not L3 evidence.
-- No RT3352 physical hardware L4 validation is established.
+- Parent exact SHA `33660ad54d2dcaa1a9521116808c3fc964973569`: LPRng SIGCHLD/receive-job regression #46298114330 PASS; Process lifecycle inventory #46298114470 PASS; NVRAM transaction boundary audit #46298114413 PASS.
+- XY-C1 firmware run #46298114500 on `33660ad` was in `Build XY-C1` at last poll; TRX verification and artifact upload were pending. No L3 claim yet.
+- The MBIM GNU89/Werror ASan/UBSan test and USB modem identity source contract require exact-SHA Actions after this commit. No local full RC/MIPS build or hardware L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Fetch this commit's exact-SHA `inicd-signal-stability` run and AI handoff docs run; require the unsupported-capability fixture and source contract to PASS.
-2. Check terminal status of XY-C1 production-input run #46296756687 on source SHA `ac9e077136dd43476554e99bda6514a0e613b855`. Verify Build, TRX and artifact upload separately; do not transfer evidence to a different SHA.
-3. Continue another independent stability/security defect outside UDHCP descriptor/transport and iNIC startup/backend handling. Pending CI does not block independent work.
-4. If a build or host regression fails, inspect the exact failing step/log and repair the real cause before recording PASS.
-
-## Operating rules
-
-- Follow `AI_BOOTSTRAP_PROMPT.md` and `AI_DEVELOPMENT_PROTOCOL.md`; only `main` is writable.
-- Re-fetch main SHA/tree before each write; create all blobs and one complete tree, one commit with exact parent, then update `main` non-forced with exact `expected_sha`. Reconcile concurrent changes after a rejected lease.
-- No feature/checkpoint branches, PRs, force push, reset/rebase/amend or per-file commits. Preserve the archive branch untouched.
-- Keep source/host L1-L2, firmware L3 and hardware L4 evidence distinct. Never claim unrun tests.
-- Preserve GPT Session Rotator. Do not ask the user what to do next.
+1. Fetch live `main` and exact-SHA Actions for this MBIM fail-closed slice. Require the USB modem identity regression and AI handoff documentation contract to PASS; inspect and fix any genuine test/checker failure.
+2. Check XY-C1 #46298114500 for Build, TRX verification and artifact upload separately; all must pass on the same source SHA before claiming firmware L3.
+3. Continue a concrete stability/security task outside the completed MBIM fail-closed and iNIC/UDHCP fixes. Do not repeat audits already marked PASS.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live repository state and compare source baseline, active task, exact-head Actions, validation boundary, blockers and exact first action with this file. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action remain accurate, do not create a no-op commit.
+Mandatory handoff checkpoint: Every session MUST inspect live source baseline, active task, exact-head Actions, validation boundary, blockers and the exact first action against this file. The checkpoint is mandatory; a document edit is conditional. If these facts remain accurate, do not create a no-op handoff commit.
+
+## Documentation anti-churn guard
+
+Recovery is read-only by default. Never commit merely because a GPT has taken over, a recorded SHA is older than live main, CI completed or a conversation is ending. Correct actual validator/governance blockers or materially stale handoff facts only when they would misdirect the next GPT.
+
+## Operating constraints
+
+- Follow `AI_BOOTSTRAP_PROMPT.md` and `AI_DEVELOPMENT_PROTOCOL.md`.
+- Only write to `main`. Re-fetch HEAD/tree before every write; create all blobs and one complete tree, then one commit with exact parent and non-forced `update_ref` using `expected_sha`.
+- No feature branches, checkpoint branches, PRs, force push, reset/rebase/amend or partial multi-file commits.
+- Never idle on PENDING Actions; continue independent work. Separate host L1/L2, firmware L3 and hardware L4 evidence.
+- Preserve the frozen backup and GPT Session Rotator. Do not ask the user what to do next.

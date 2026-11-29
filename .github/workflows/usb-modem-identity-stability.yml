@@ -688,6 +688,16 @@ jobs:
           assert ndis.index("qmi_wwan") < ndis.index("if (strlen(control_node_wdm) > 0)")
           assert "test_qmi_ndis_missing_control_node_blocks_dhcp" in retry_test
           assert "test_qmi_ndis_missing_control_node_blocks_dhcp();" in retry_test
+          mbim_gate = ndis.index('if (is_usbnet_has_module(ndis_ifname, "cdc_mbim"))')
+          mbim_end = ndis.index('if (strlen(control_node_wdm) > 0)', mbim_gate)
+          mbim_branch = ndis[mbim_gate:mbim_end]
+          assert "*control_required = 1;" in mbim_branch
+          assert mbim_branch.index("*control_required = 1;") < mbim_branch.index("return mbim_control_network(")
+          mbim_control = body(modem, "mbim_control_network(const char *control_node, int is_start)")
+          assert "return ENODEV;" in mbim_control
+          assert "errno = EOPNOTSUPP;" in mbim_control
+          assert "return EOPNOTSUPP;" in mbim_control
+          assert "test_mbim_control_path_blocks_dhcp_until_supported();" in retry_test
           assert "get_usb_port_by_device(ndis_ifname" in ndis
           assert 'find_modem_node_by_usb_identity("cdc-wdm"' in ndis
           tty_select = 'get_modem_node_by_usb_identity("ttyUSB", ndis_port_id, devnum)'

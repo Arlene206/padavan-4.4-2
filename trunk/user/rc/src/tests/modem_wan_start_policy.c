@@ -576,6 +576,28 @@ test_ndis_optional_control_path_does_not_block_dhcp(void)
 }
 
 static void
+test_mbim_control_path_blocks_dhcp_until_supported(void)
+{
+	int control_required = 1;
+	int control_status;
+	int dhcp_calls = 0;
+
+	/* The matching cdc-wdm node is absent for this physical modem. */
+	control_status = ENODEV;
+	if (!modem_ndis_control_failed(control_required, control_status))
+		dhcp_calls++;
+	assert(modem_ndis_control_failed(control_required, control_status));
+	assert(dhcp_calls == 0);
+
+	/* A WDM node exists, but the MBIM command backend is not implemented. */
+	control_status = EOPNOTSUPP;
+	if (!modem_ndis_control_failed(control_required, control_status))
+		dhcp_calls++;
+	assert(modem_ndis_control_failed(control_required, control_status));
+	assert(dhcp_calls == 0);
+}
+
+static void
 test_qmi_ndis_missing_control_node_blocks_dhcp(void)
 {
 	int control_required = 1;
@@ -1124,6 +1146,7 @@ main(void)
 	test_ndis_identity_rejects_invalid_arguments_before_writes();
 	test_ndis_firewall_failure_reaches_startup_result();
 	test_ndis_optional_control_path_does_not_block_dhcp();
+	test_mbim_control_path_blocks_dhcp_until_supported();
 	test_qmi_ndis_missing_control_node_blocks_dhcp();
 	test_ndis_required_control_failure_blocks_dhcp();
 	test_ndis_required_control_success_allows_dhcp();

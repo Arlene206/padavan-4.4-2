@@ -1292,10 +1292,20 @@ out_unlock:
 }
 
 static int
-mbim_control_network(const char* control_node, int is_start)
+mbim_control_network(const char *control_node, int is_start)
 {
-	/* MBIM device control not supported yet (libmbim depends from large libglib) */
-	return 1;
+	/*
+	 * MBIM control is not implemented (libmbim would pull in a large
+	 * libglib dependency). Return an explicit error: the caller marks this
+	 * transport as requiring control, so DHCP must never start on this path.
+	 */
+	(void)is_start;
+	if (!control_node || !control_node[0]) {
+		errno = ENODEV;
+		return ENODEV;
+	}
+	errno = EOPNOTSUPP;
+	return EOPNOTSUPP;
 }
 
 static int
@@ -1407,10 +1417,18 @@ ndis_control_network(char *ndis_ifname, int devnum, int is_start,
 		return qmi_control_network(control_node_wdm, is_start);
 	}
 
-	if (strlen(control_node_wdm) > 0) {
-		if (is_usbnet_has_module(ndis_ifname, "cdc_mbim"))
-			return mbim_control_network(control_node_wdm, is_start);
+	/*
+	 * MBIM requires a user-space control operation to establish/tear down
+	 * its packet-data session. Do not classify it as an optional NDIS path:
+	 * without a matching WDM node or an implemented MBIM backend, starting
+	 * DHCP would advertise a WAN whose control session is not established.
+	 */
+	if (is_usbnet_has_module(ndis_ifname, "cdc_mbim")) {
+		*control_required = 1;
+		return mbim_control_network(control_node_wdm, is_start);
+	}
 
+	if (strlen(control_node_wdm) > 0) {
 		if (is_usbnet_has_module(ndis_ifname, "huawei_cdc_ncm")) {
 			*control_required = 1;
 			return ncm_control_network(control_node_wdm, is_start);
