@@ -1,15 +1,13 @@
-## 2026-11-29 — Bound DHCPv6 TLV traversal and honor IAADDR lifetimes
+## 2026-11-29 — Enforce RFC 8415 DHCPv6 DUID payload bounds
 
-- Parent main SHA: `155b97a22e43cd32955c7f92717f4b7d1f0ea380`. DHCPv6 option lookup and event-script parsing advanced past a TLV and then read the next option's length to update the remaining byte count. This could read beyond a final TLV; event-script parsing also read IAADDR/IAPREFIX fields without validating their full declared payload.
-- This atomic source/test/checker commit uses bounded TLV-size calculation, validates nested payloads, decodes lifetimes from network byte order, discards zero-valid and preferred>valid addresses, corrects IAPREFIX offsets, and preserves 1–15 second lifetimes rather than extending them to 16 seconds. If no IAADDR in the Reply is usable, the client deconfigures and restarts discovery.
-- GNU89/Werror ASan/UBSan regression cases and exact-source contracts added; exact-head Actions pending.
+- Parent main SHA: `2ce73987a4ff6c3788f88d01af83b16d005d82b1`. The new atomic source/test/checker slice changes the shared DUID payload rule from a bare two-byte type to a 16-bit type plus the RFC-required 1–128 identifier octets (3–130 bytes total). Status Code continues to require only its two-byte code.
+- Regression coverage now rejects 0, 1, 2 and 131-byte DUID payloads and accepts the 3-byte minimum and 130-byte maximum. The exact-head udhcpc and XY-C1 runs for this follow-up are pending; do not claim firmware completion until Build XY-C1, TRX output verification and artifact upload pass on one SHA.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch `main`.
-- Parent main SHA: `155b97a22e43cd32955c7f92717f4b7d1f0ea380`; fetch live main to resolve this commit's SHA.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`. The commit created from parent `2ce73987a4ff6c3788f88d01af83b16d005d82b1` will become the new main head after a non-forced expected-SHA update.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave untouched.
-- Startup protocol and backup branch inventory restored once; do not repeat bootstrap work.
+- Startup protocol and backup inventory restored once in this work session; do not repeat bootstrap/audits of completed items.
 
 ## Completed implementation
 
@@ -25,6 +23,8 @@
 
 ## Verification boundary
 
+- Parent `2ce73987a4ff6c3788f88d01af83b16d005d82b1`: udhcpc event-script regression #46279081123 PASS; DHCPv6 client wait timestamp #46279081160 PASS; Process inventory #46279081109 PASS. NVRAM #46279081168, USB storage #46279081119 and XY-C1 #46279081170 were IN_PROGRESS at the last exact-head check. The DUID-bound follow-up requires fresh exact-SHA Actions.
+
 - Wireless guest schedule parser `51e049c17a6bad36bf8619aabbf5b3654ec3ac9f`: iNIC #46273310062, AI handoff #46273310038, MiniUPnP #46273310016, NVRAM #46273310056 and Process #46273310079 PASS. XY-C1 #46272333158 predates that parser.
 - Networkmap lifecycle product source `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`: Networkmap source/C regressions PASS on `d87814f0407d7d4b31df9b3f404d06bea081dfbb`; XY-C1 #46274151194 PASS on exact product source with Build/TRX/artifact all PASS.
 - DHCPv4 rebinding DHCPDECLINE source `7b63da7555903b54b72933d27f1effc0639d5a1d`: udhcpc #46275271005 PASS; XY-C1 #46275270887, NVRAM #46275270845, Process #46275270865 and USB hotplug #46275270804 PASS.
@@ -33,11 +33,12 @@
 - DHCPv6 nested TLV/IAADDR lifetime correction is THIS COMMIT. Require exact-head udhcpc source regression and XY-C1 Build/TRX/artifact verification before claiming L3. L4 physical-router/hardware runtime remains NOT VERIFIED.
 ## Active task
 
-The DHCPv6 nested TLV and IAADDR lifetime source/test/checker slice is implemented in THIS COMMIT; exact-head regression and firmware verification are pending. The LAN DHCP leasefail/live transition work remains open and is the next P1 candidate after this verification.
+The RFC 8415 DUID payload bound fix is the current source slice; exact-head udhcpc regression and XY-C1 Build/TRX/artifact verification are the immediate gate. After verifying, continue the LAN DHCP leasefail/live-transition P1 review already identified in the prior handoff; avoid repeating completed deconfig, lease-clock and DHCPv6 TLV work.
 
 ## Exact first action for the next GPT
 
-Resolve THIS COMMIT's exact main SHA and fetch the udhcpc-script-status and XY-C1 runs. Confirm GNU89/Werror ASan/UBSan coverage for truncated TLV, zero lifetime, preferred>valid and 1–15 second lifetimes; require Build XY-C1, TRX verification and artifact upload on the same exact SHA. Also check HTTPD run #46276875042 on `155b97a22e43cd32955c7f92717f4b7d1f0ea380`. Then inspect LAN DHCP leasefail/live transitions without repeating completed deconfig or lease-clock work.
+Fetch live `main` and check exact-head Actions for the DUID-bound commit. Confirm GNU89/Werror ASan/UBSan tests and source contracts pass; inspect XY-C1 Build, TRX verification and artifact upload at useful checkpoints. Recheck parent jobs still pending on `2ce73987a4ff6c3788f88d01af83b16d005d82b1` only if useful, then continue LAN DHCP leasefail/live-transition analysis. The frozen backup remains untouched.
+
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, active source SHA, exact-head CI transitions and first independent next action before ending. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.

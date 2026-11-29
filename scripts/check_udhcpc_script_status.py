@@ -103,8 +103,10 @@ assert "D6_OPT_IAPREFIX" in d6_validator and "option + 33" in d6_validator
 assert "D6_OPT_CLIENTID" in d6_validator and "udhcpc6_duid_payload_is_valid(option[3])" in d6_validator
 assert "D6_OPT_SERVERID" in d6_validator
 assert "D6_OPT_STATUS_CODE" in d6_validator and "udhcpc6_status_code_payload_is_valid(option[3])" in d6_validator
-assert "test_dhcpv6_status_and_duid_payloads_require_two_bytes" in test
-assert "test_dhcpv6_status_and_duid_payloads_require_two_bytes() != 0" in test
+duid_validator = function_body(policy, "udhcpc6_duid_payload_is_valid(")
+assert "payload_length >= 3U" in duid_validator and "payload_length <= 130U" in duid_validator
+assert "test_dhcpv6_status_and_duid_payloads_validate_bounds" in test
+assert "test_dhcpv6_status_and_duid_payloads_validate_bounds() != 0" in test
 assert "move_from_unaligned16(status_code, option->data);" in d6_dhcpc
 assert "status_code = ntohs(status_code);" in d6_dhcpc
 assert "option->data[4]" not in d6_dhcpc

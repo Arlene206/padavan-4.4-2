@@ -43,11 +43,11 @@ udhcpc6_option_list_is_well_formed(const uint8_t *options, size_t length)
 	return 1;
 }
 
-/* DUIDs and Status Code options both begin with a mandatory 16-bit field. */
+/* RFC 8415 §11.1: a 16-bit DUID type plus 1..128 identifier octets. */
 static inline int
 udhcpc6_duid_payload_is_valid(size_t payload_length)
 {
-	return payload_length >= 2U;
+	return payload_length >= 3U && payload_length <= 130U;
 }
 
 static inline int

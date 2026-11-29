@@ -1,3 +1,11 @@
+## 2026-11-29 — Enforce RFC 8415 DHCPv6 DUID payload bounds
+
+- The preceding DHCPv6 hardening accepted Client ID and Server ID TLVs with a two-byte payload containing only the DUID type and no identifier. RFC 8415 §11.1 requires 1–128 identifier octets after the 16-bit type, so the complete option payload must be 3–130 bytes.
+- Tightened the shared DUID payload validator to the RFC length bounds and expanded the GNU89/Werror ASan/UBSan fixture for type-only, minimum, maximum and oversized payloads. The DHCPv6 Status Code remains a separate 16-bit field and correctly accepts a two-byte payload.
+- Exact-head udhcpc and XY-C1 validation for this follow-up commit are pending. Parent SHA `2ce73987a4ff6c3788f88d01af83b16d005d82b1` had udhcpc #46279081123, DHCPv6 wait timestamp #46279081160 and Process inventory #46279081109 PASS; NVRAM #46279081168, USB storage #46279081119 and XY-C1 #46279081170 were still in progress at handoff.
+
+---
+
 ## 2026-11-29 — Bound DHCPv6 TLV traversal and honor IAADDR lifetimes
 
 - Both `d6_find_option()` and `option_to_env()` advanced to the next TLV and then subtracted `option[3]` from the new pointer, reading the next option's length (or past the buffer) instead of using the current option's captured size. `option_to_env()` also failed to check the declared payload before reading nested IA_NA/IA_PD, IAADDR and IAPREFIX fields.

@@ -1084,12 +1084,15 @@ test_dhcpv6_option_lists_consume_the_exact_span(void)
 }
 
 static int
-test_dhcpv6_status_and_duid_payloads_require_two_bytes(void)
+test_dhcpv6_status_and_duid_payloads_validate_bounds(void)
 {
+	/* RFC 8415 §11.1: 1..128 identifier octets follow the 16-bit DUID type. */
 	CHECK(!udhcpc6_duid_payload_is_valid(0U));
 	CHECK(!udhcpc6_duid_payload_is_valid(1U));
-	CHECK(udhcpc6_duid_payload_is_valid(2U));
-	CHECK(udhcpc6_duid_payload_is_valid(255U));
+	CHECK(!udhcpc6_duid_payload_is_valid(2U));
+	CHECK(udhcpc6_duid_payload_is_valid(3U));
+	CHECK(udhcpc6_duid_payload_is_valid(130U));
+	CHECK(!udhcpc6_duid_payload_is_valid(131U));
 
 	CHECK(!udhcpc6_status_code_payload_is_valid(0U));
 	CHECK(!udhcpc6_status_code_payload_is_valid(1U));
@@ -1165,7 +1168,7 @@ int main(void)
 	    test_message_type_option_requires_exactly_one_byte() != 0 ||
 	    test_dhcpv6_tlv_lengths_are_bounded() != 0 ||
 	    test_dhcpv6_option_lists_consume_the_exact_span() != 0 ||
-	    test_dhcpv6_status_and_duid_payloads_require_two_bytes() != 0 ||
+	    test_dhcpv6_status_and_duid_payloads_validate_bounds() != 0 ||
 	    test_dhcpv6_lifetimes_discard_revoked_and_invalid_addresses() != 0)
 		return 1;
 
