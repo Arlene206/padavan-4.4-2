@@ -1,3 +1,11 @@
+## 2026-11-29 20:31 CST (UTC+8) — Propagate persisted-clock restore failures into boot readiness
+
+- PID 1's `storage_load_time()` safely rejected malformed/unsafe state and logged open/read/clock failures, but returned `void`; `init_router()` therefore could report READY even when a non-RTC router could not restore its saved clock. The clock could remain at the fallback build date, impairing time-dependent services without a DEGRADED boot result.
+- The loader now returns normalized positive errno on actual restore failures, treats a missing first-boot time file and a stale pre-baseline timestamp as non-errors, preserves the first error if close also fails, and feeds the result into `boot_services_status`. PID 1 still proceeds with independent service startup and can process recovery events in DEGRADED state.
+- Extended the existing GNU89 persisted-time policy regression for optional ENOENT, other open errors, empty-errno fallbacks and first-error retention; extended the Process source-contract checker to pin the loader/caller path. The existing workflow already builds this test and runs the checker. Local checkout is unavailable; exact-head Actions will provide CI validation. No L3/L4 result is claimed for this new source SHA.
+
+---
+
 ## 2026-11-29 20:17 CST (UTC+8) — Restore the indexed inventory entry for dev-log part 045
 
 - Exact-main AI handoff documentation run #46261449744 failed on tip SHA `08ed437f88d0ad8f1b561c35b2c4e308a1c4ba05`. The first causal failure was `archive inventory mismatch`: `docs/dev-log/2026-11/part-045.md` existed, but its metadata appeared only in a prose bullet at the bottom of `docs/dev-log/INDEX.md`; the validator enumerates shards from the pipe-table rows.

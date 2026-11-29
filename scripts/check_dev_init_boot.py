@@ -848,3 +848,28 @@ for token in ("fake_getattr", "fake_setattr", "getter_errno = 0",
 assert "pid1_console_configure" in console_policy
 
 print("PID 1 required boot environment gating integration: PASS")
+
+storage_time_restore = c_function(rc, "storage_load_time(void)")
+router_compact = " ".join(router.split())
+storage_time_signature_start = rc.index("storage_load_time(void)")
+assert "static int" in rc[max(0, storage_time_signature_start - 24):storage_time_signature_start]
+assert "rc_storage_time_restore_open_status(fd, errno)" in storage_time_restore
+assert "rc_storage_time_restore_operation_status(-1, errno, EIO)" in storage_time_restore
+assert "rc_storage_time_restore_first_error(" in storage_time_restore
+assert "return status;" in storage_time_restore
+assert "return 0;" in storage_time_restore
+assert "int storage_time_status = storage_load_time();" in router
+assert "rc_first_service_start_status(boot_services_status, storage_time_status)" in router_compact
+assert router.index("storage_load_time();") < router.index(
+    "rc_first_service_start_status(boot_services_status, storage_time_status)")
+storage_time_policy = (root / "trunk/user/rc/src/storage_time_file_policy.h").read_text()
+storage_time_test = (root / "trunk/user/rc/src/tests/storage_time_file_policy.c").read_text()
+for token in ("rc_storage_time_restore_open_status",
+              "rc_storage_time_restore_operation_status",
+              "rc_storage_time_restore_first_error"):
+    assert token in storage_time_policy and token in storage_time_test
+for case in ("test_missing_persisted_file_is_optional_but_other_open_errors_are_not",
+             "test_restore_syscall_failures_are_normalized",
+             "test_later_restore_failure_does_not_mask_first_error"):
+    assert case in storage_time_test and case + "();" in storage_time_test
+print("PID 1 persisted system-time boot-status propagation contract: PASS")

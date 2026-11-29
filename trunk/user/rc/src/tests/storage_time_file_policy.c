@@ -48,12 +48,42 @@ test_overflow_and_invalid_arguments_fail_closed(void)
 	assert(rc_storage_time_parse_status("1", 1U, NULL) == EINVAL);
 }
 
+static void
+test_missing_persisted_file_is_optional_but_other_open_errors_are_not(void)
+{
+	assert(rc_storage_time_restore_open_status(-1, ENOENT) == 0);
+	assert(rc_storage_time_restore_open_status(3, 0) == 0);
+	assert(rc_storage_time_restore_open_status(-1, EACCES) == EACCES);
+	assert(rc_storage_time_restore_open_status(-1, 0) == EIO);
+	assert(rc_storage_time_restore_open_status(-1, -1) == EIO);
+}
+
+static void
+test_restore_syscall_failures_are_normalized(void)
+{
+	assert(rc_storage_time_restore_operation_status(0, EACCES, EIO) == 0);
+	assert(rc_storage_time_restore_operation_status(-1, EACCES, EIO) == EACCES);
+	assert(rc_storage_time_restore_operation_status(-1, 0, EOVERFLOW) == EOVERFLOW);
+	assert(rc_storage_time_restore_operation_status(-1, 0, 0) == EIO);
+}
+
+static void
+test_later_restore_failure_does_not_mask_first_error(void)
+{
+	assert(rc_storage_time_restore_first_error(0, EACCES) == EACCES);
+	assert(rc_storage_time_restore_first_error(EINVAL, EIO) == EINVAL);
+	assert(rc_storage_time_restore_first_error(EINVAL, 0) == EINVAL);
+}
+
 int
 main(void)
 {
 	test_decimal_epoch_is_parsed_exactly();
 	test_empty_zero_and_non_decimal_values_are_rejected();
 	test_overflow_and_invalid_arguments_fail_closed();
+	test_missing_persisted_file_is_optional_but_other_open_errors_are_not();
+	test_restore_syscall_failures_are_normalized();
+	test_later_restore_failure_does_not_mask_first_error();
 	puts("RC persisted system-time strict decimal parser: PASS");
 	return 0;
 }

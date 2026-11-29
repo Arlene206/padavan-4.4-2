@@ -1195,7 +1195,7 @@ flash_firmware(void)
 	return 0;
 }
 
-static void
+static int
 storage_load_time(void)
 {
 #if !defined (USE_RTC_HCTOSYS)
@@ -1215,17 +1215,18 @@ storage_load_time(void)
 	} while (fd < 0 &&
 		 rc_io_retry_on_eintr(errno, &io_interruptions));
 	if (fd < 0) {
-		if (errno != ENOENT) {
-			saved_errno = errno ? errno : EIO;
+		status = rc_storage_time_restore_open_status(fd, errno);
+		if (status != 0) {
 			logmessage(LOGNAME,
 				   "cannot open persisted system time (status=%d)",
-				   saved_errno);
+				   status);
+			errno = status;
 		}
-		return;
+		return status;
 	}
 
 	if (fstat(fd, &st) != 0) {
-		status = errno ? errno : EIO;
+		status = rc_storage_time_restore_operation_status(-1, errno, EIO);
 	} else if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() ||
 		   st.st_nlink != 1 || (st.st_mode & (S_IWGRP | S_IWOTH))) {
 		status = !S_ISREG(st.st_mode) ? EINVAL :
@@ -1240,7 +1241,8 @@ storage_load_time(void)
 			} while (bytes_read < 0 &&
 				 rc_io_retry_on_eintr(errno, &io_interruptions));
 			if (bytes_read < 0) {
-				status = errno ? errno : EIO;
+				status = rc_storage_time_restore_operation_status(
+					-1, errno, EIO);
 				break;
 			}
 			if (bytes_read == 0)
@@ -1258,54 +1260,64 @@ storage_load_time(void)
 		}
 	}
 
-	if (close(fd) != 0 && status == 0)
-		status = errno ? errno : EIO;
+	if (close(fd) != 0) {
+		saved_errno = errno;
+		status = rc_storage_time_restore_first_error(
+			status, rc_storage_time_restore_operation_status(
+				-1, saved_errno, EIO));
+	}
 	if (status != 0) {
 		logmessage(LOGNAME,
 			   "refusing invalid or unsafe persisted system time (status=%d)",
 			   status);
 		errno = status;
-		return;
+		return status;
 	}
 
 	errno = 0;
 	if (!localtime_r(&storage_time, &storage_tm)) {
-		status = errno ? errno : EOVERFLOW;
+		status = rc_storage_time_restore_operation_status(
+			-1, errno, EOVERFLOW);
 		logmessage(LOGNAME,
 			   "cannot convert persisted system time to local calendar (status=%d)",
 			   status);
 		errno = status;
-		return;
+		return status;
 	}
+	/* A stale first-boot timestamp is ignored; the base clock stays intact. */
 	if (storage_tm.tm_year < (SYS_START_YEAR - 1900))
-		return;
+		return 0;
 
 	errno = 0;
 	adjusted_time = mktime(&storage_tm);
 	if (adjusted_time == (time_t)-1) {
-		status = errno ? errno : EOVERFLOW;
+		status = rc_storage_time_restore_operation_status(
+			-1, errno, EOVERFLOW);
 		logmessage(LOGNAME,
 			   "cannot normalize persisted system time (status=%d)",
 			   status);
 		errno = status;
-		return;
+		return status;
 	}
 	if (adjusted_time > (time_t)(LONG_MAX - 5L)) {
-		errno = EOVERFLOW;
+		status = EOVERFLOW;
+		errno = status;
 		logmessage(LOGNAME, "persisted system time is too large to adjust safely");
-		return;
+		return status;
 	}
 	adjusted_time += 5; /* add delta 5 sec (~boot time) */
 
 	errno = 0;
 	if (stime(&adjusted_time) != 0) {
-		status = errno ? errno : EIO;
+		status = rc_storage_time_restore_operation_status(-1, errno, EIO);
 		logmessage(LOGNAME,
 			   "cannot restore persisted system clock (status=%d)",
 			   status);
 		errno = status;
+		return status;
 	}
 #endif
+	return 0;
 }
 
 int
@@ -1776,7 +1788,16 @@ init_router(void)
 			boot_services_status, pagecache_status);
 	}
 
-	storage_load_time();
+	{
+		int storage_time_status = storage_load_time();
+
+		if (storage_time_status != 0)
+			logmessage(LOGNAME,
+				   "continuing boot with fallback clock after persisted-time restore failure (status=%d)",
+				   storage_time_status);
+		boot_services_status = rc_first_service_start_status(
+			boot_services_status, storage_time_status);
+	}
 	{
 		int timezone_status = set_timezone();
 

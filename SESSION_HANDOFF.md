@@ -1,12 +1,12 @@
-## 2026-11-29 — Archive-index CI repair and active service-supervision task
+## 2026-11-29 — Persisted clock restoration status propagation
 
-- Product-source baseline remains `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`; current-main tip before this checkpoint was docs-only `08ed437f88d0ad8f1b561c35b2c4e308a1c4ba05`. The archive-index correction and this checkpoint are documentation-only; they do not alter the product-source baseline.
-- AI handoff documentation run #46261449744 FAILED on exact main SHA `08ed437f88d0ad8f1b561c35b2c4e308a1c4ba05` (job #141341856795). Its first causal message was that `docs/dev-log/2026-11/part-045.md` existed but was not indexed in the pipe table. The shard was already byte-for-byte intact (100 records, 93,397 bytes, blob `4e46852049ab3352c28c12342805a1a48ad8c495`); THIS COMMIT adds the missing table row without editing the shard. Verify the exact-head rerun.
-- MiniUPnP select descriptor bounds #46261449735 PASS on exact SHA `08ed437f88d0ad8f1b561c35b2c4e308a1c4ba05`.
-- NVRAM transaction boundary #46260981192 PASS on exact product SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba` (job #141340421106).
-- XY-C1 #46260981203 is still IN_PROGRESS on exact product SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`: Cross-build job #141340364710 had reached Build XY-C1; Build was IN_PROGRESS while TRX verification and artifact upload were PENDING at the last check. L3 is NOT VERIFIED until all three succeed on this SHA.
-- DHCP self-pipe overflow change at `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba` replaces async-signal-unsafe handler logging with `volatile sig_atomic_t` pending flags; normal-context reading blocks handled signals while taking flags, prioritizes SIGTERM and coalesces repeated same-type signals.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve it unchanged.
+- Product-source base before this commit: `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`. This commit changes PID 1 boot-source handling; after publication, use the new commit as the active product-source baseline.
+- Archive-index correction commit `36a7dacb2227c8407a01c04ffd63201f407a8f2c` fixed the missing `part-045.md` pipe-table row. Its exact-head AI docs run #46262012399 then failed because the handoff did not use the required literal heading `## Exact first action for the next GPT`; THIS COMMIT restores that exact heading.
+- MiniUPnP select descriptor bounds #46262012436 PASS on exact docs SHA `36a7dacb2227c8407a01c04ffd63201f407a8f2c`.
+- XY-C1 #46260981203 PASS on exact product SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`; Build, TRX verification and artifact upload all completed successfully on that same SHA. L3 is verified for that baseline only; this commit introduces new product-source inputs and needs a fresh exact-head build.
+- NVRAM transaction boundary #46260981192 PASS on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba` (job #141340421106).
+- Newly fixed P1: `storage_load_time()` previously logged invalid/unsafe file and clock-restore errors but returned `void`, so `init_router()` could still report READY. It now returns normalized errors and merges them into boot service status. Missing first-boot file remains success; malformed/unsafe files and actual read/time-setting failures degrade boot without suppressing independent service startup. GNU89 regression and Process source checker are extended; exact-head L2/L3 pending.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve unchanged.
 
 ## Current repository state
 
@@ -17,6 +17,12 @@
 - No MIPS runtime or physical-router/hardware result is claimed.
 
 ## Active task
+
+1. Inspect exact-head AI handoff, Process inventory/lifecycle, and other source-triggered Actions for this commit. Diagnose the first actual failing step; PENDING does not block independent work.
+2. Inspect the XY-C1 run triggered by this product-source SHA. Build, TRX verification and artifact upload must all pass on that exact SHA before claiming L3.
+3. Continue the independent P1 PID 1 / service-supervision result-propagation queue in `REFACTOR_ROADMAP.md`; do not repeat completed DHCP, WSDD2, USB hotplug, Process inventory, MiniUPnP, storage-time parser, or earlier SCUT/WAN fixes.
+4. For each next defect, inspect all callers and rollback semantics, add a focused GNU89/Werror regression plus source-integration contract, run tests, and publish one atomic `main` commit.
+
 
 1. Inspect the AI handoff documentation Actions run triggered by THIS COMMIT. If it fails, read the first causal job log and fix only the actual contract defect.
 2. Reconcile XY-C1 run #46260981203 against exact source SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`. Build, TRX verification and artifact upload must all complete successfully on this exact SHA before claiming L3.
@@ -33,7 +39,7 @@
 - XY-C1 #46260981203: IN_PROGRESS on product SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba` at last check; Build running, TRX/artifact pending. No L3 claim yet.
 - L4: NOT VERIFIED.
 
-## Exact first action
+## Exact first action for the next GPT
 
 Fetch the new live `main` SHA and exact-head push runs; inspect the AI handoff documentation rerun first. Then inspect the final Build/TRX/artifact steps of XY-C1 #46260981203 on product SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`. Continue the independent PID 1/service-supervision result-propagation fix if any validation is still pending.
 
