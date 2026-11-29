@@ -3,37 +3,39 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; authorized branch: `main`.
-- Parent main SHA for this regression-checker correction: `cc0f0e6148e526a10b978b2819ea054b303a7b23`; checker and updated continuation records are THIS COMMIT.
+- Parent main SHA for the vsftpd privilege-socket header self-containment fix: `e4346a622d168025917fc246579e3e48c3dffc3c`; policy header, standalone compile test, workflow checks, handoff and log update are THIS COMMIT.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve; do not modify.
-- One-time startup/protocol recovery is complete. Continue directly from live main.
 
 # Cross-session execution mandate
 
-Continue one implementation stream across GPT conversations. Prefer source fixes and focused regression tests over planning. Use one complete Git tree and one atomic main commit per logical task; update main with `force:false` and `expected_sha`. Never force-push, create working branches or open PRs. Check each landed SHA's Actions. PASS continues, FAIL is diagnosed and repaired, PENDING permits independent work.
+Continue one implementation stream across GPT conversations. Source fix, focused regression, atomic Git tree/commit, expected-SHA fast-forward to main, then exact-SHA Actions. PASS continues, FAIL is diagnosed and corrected, PENDING permits independent work. Do not force-push, create working branches or open PRs. Startup/protocol restoration has already been performed once.
 
-## Active 802.1x task
+## Active task
 
-### Deferred signal callbacks and select descriptor bounds
+### Make the vsftpd privilege-socket policy header self-contained
 
-- Main `cc0f0e6148e526a10b978b2819ea054b303a7b23` contains the production fix: the POSIX signal handler only stores `sig_atomic_t`, callbacks dispatch in normal loop context, `pselect()` atomically prevents a lost wakeup, and read-socket registration rejects invalid descriptors and NULL handlers.
-- New regression workflow #46321192664 compiled production `eloop.c` with GNU89/Werror/ASan/UBSan and its runtime fixture passed. The final source-contract step failed only because checker line 51 used `run.index("pselect(")` and matched the explanatory comment before the actual call. This is a checker false-positive, not a production-source or C-test failure. THIS COMMIT narrows the anchor to `res = pselect(`.
-- Validate the checker correction on its exact commit SHA before considering the slice complete.
+- An earlier XY-C1 build failed because `vsf_privsock_fd_policy.h` uses `NULL` in its inline validator without including the standard header that defines it. That made the public header depend on unrelated include order in `sysdeputil.c`, and the firmware compiler exposed it.
+- Added the direct `<stddef.h>` dependency and a standalone translation unit that includes only the policy header. The vsftpd stability workflow now compiles that fixture with GNU89, `-Wall -Wextra -Werror` and includes it in both push/PR path filters and source-contract assertions.
+- This is a direct firmware compile blocker fix; verify on a fresh matching-source XY-C1 Build/TRX/artifact run rather than reusing the old failed/pending runs.
 
-## Exact-head Actions on parent `cc0f0e6148e526a10b978b2819ea054b303a7b23`
+### 802.1x deferred signal callback slice remains under exact-SHA CI validation
 
-- #46321192664 802.1x regression: compile PASS, ASan/UBSan runtime PASS, source-contract checker FAIL due the test assertion bug described above.
-- #46321192603 MiniUPnP NFQUEUE regression's job PASS; #46321192541 MiniUPnP UDP regression PASS; #46321192589 MiniUPnP select bounds PASS.
-- #46321192567 NVRAM audit was still running the lock-inode/permissions/contention/crash-release step at last check.
-- #46321192545 process lifecycle inventory and #46321192543 AI handoff contract were still running.
-- Parent firmware build #46320510005 is not a matching-source result for `cc0f0e6`. Earlier XY-C1 #46319862080 FAILED in the vsftpd build because `vsf_privsock_fd_policy.h` compares against `NULL` without including `<stddef.h>`. The header currently lives at `trunk/user/vsftpd/src/vsf_privsock_fd_policy.h`; fix that independent compile blocker next, add a standalone header compile/source contract if reasonable, then inspect a fresh XY-C1 build.
-- MiniUPnP optional `ENABLE_NFQUEUE` full target build and router runtime remain NOT VERIFIED.
+- Commit `cc0f0e6148e526a10b978b2819ea054b303a7b23` moved signal callbacks out of the POSIX signal handler using `sig_atomic_t` pending flags and `pselect()`; read socket registration rejects negative, `FD_SETSIZE`-or-higher and NULL-handler inputs.
+- The C compile and sanitizer runtime passed on #46321192664. Its source-contract step initially failed only because the checker matched `pselect()` in a comment before the actual call; checker corrected in e434 and exact-head workflow #46321407336 was queued at last inspection. Confirm this corrected run before marking that slice complete.
+
+## Exact-head parent Actions — `e4346a622d168025917fc246579e3e48c3dffc3c`
+
+- On parent `cc0f0e6`: MiniUPnP NFQUEUE #46321192603 PASS; UDP #46321192541 PASS; select bounds #46321192589 PASS; process inventory #46321192545 PASS; AI handoff #46321192543 PASS. NVRAM #46321192567 was running at the last observation.
+- On parent `e4346a6`: 802.1x checker correction #46321407336 QUEUED; AI handoff #46321407348 QUEUED; MiniUPnP UDP #46321407325 IN_PROGRESS; MiniUPnP select #46321407322 QUEUED; MiniUPnP NFQUEUE #46321407286 QUEUED. New vsftpd and XY-C1 workflows will be launched by THIS COMMIT.
+- Earlier XY-C1 #46319862080 failed from the missing `<stddef.h>` dependency; exact-source successor must prove firmware build, TRX verification and artifact upload. Do not claim L3 before all three pass.
+- MiniUPnP optional `ENABLE_NFQUEUE` feature build on MIPS/uClibc and router runtime remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Verify this corrected checker on the exact-head 802.1x workflow. The C test already passed on #46321192664.
-2. Add the missing `<stddef.h>` include to `trunk/user/vsftpd/src/vsf_privsock_fd_policy.h`, with a focused compile regression if useful; then inspect new exact-SHA XY-C1 Build/TRX/artifact.
-3. Continue another independent userland P1 item while Actions are pending. Preserve the frozen backup and use expected-SHA fast-forward commits.
+1. Inspect exact-head `vsftpd configuration publication stability regression` and XY-C1 firmware Build/TRX/artifact jobs. Fix any new failures.
+2. Confirm corrected 802.1x exact-head run #46321407336, then the re-triggered run for THIS COMMIT.
+3. Continue another independent P1 userland stability/security fix while any Actions are pending. Preserve the frozen backup and use one-tree/one-commit expected-SHA fast-forward.
 
 ## Mandatory handoff checkpoint
 
-Compare live main, backup ref, current task, exact-SHA Actions, verification boundary and exact first action before ending. Update this handoff only when these facts materially change; no no-op documentation commit.
+Compare live main, immutable backup ref, exact-SHA workflows, source/test state, validation boundary and exact first action before ending. Only update the handoff when material facts change; do not create no-op documentation commits.

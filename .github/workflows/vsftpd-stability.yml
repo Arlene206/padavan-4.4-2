@@ -42,6 +42,7 @@ on:
       - "trunk/user/vsftpd/src/sysdeputil.c"
       - "trunk/user/vsftpd/src/vsf_privsock_fd_policy.h"
       - "trunk/user/vsftpd/src/tests/privsock_fd_policy.c"
+      - "trunk/user/vsftpd/src/tests/privsock_fd_header_standalone.c"
       - "trunk/user/vsftpd/src/ls.c"
       - "trunk/user/vsftpd/src/sysstr.c"
       - "trunk/user/vsftpd/src/sysstr.h"
@@ -102,6 +103,7 @@ on:
       - "trunk/user/vsftpd/src/sysdeputil.c"
       - "trunk/user/vsftpd/src/vsf_privsock_fd_policy.h"
       - "trunk/user/vsftpd/src/tests/privsock_fd_policy.c"
+      - "trunk/user/vsftpd/src/tests/privsock_fd_header_standalone.c"
       - "trunk/user/vsftpd/src/ls.c"
       - "trunk/user/vsftpd/src/sysstr.c"
       - "trunk/user/vsftpd/src/sysstr.h"
@@ -208,6 +210,11 @@ jobs:
             -o /tmp/vsftpd-privsock-fd-policy
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/vsftpd-privsock-fd-policy
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -iquote trunk/user/vsftpd/src \
+            trunk/user/vsftpd/src/tests/privsock_fd_header_standalone.c \
+            -o /tmp/vsftpd-privsock-fd-header
+          /tmp/vsftpd-privsock-fd-header
       - name: Verify vsftpd configuration publication and startup gates
         run: |
           python3 - <<'PY'
@@ -255,6 +262,7 @@ jobs:
           vsftpd_sysutil = Path("trunk/user/vsftpd/src/sysutil.c").read_text()
           vsftpd_sysdeputil = Path("trunk/user/vsftpd/src/sysdeputil.c").read_text()
           vsftpd_privsock_fd_policy = Path("trunk/user/vsftpd/src/vsf_privsock_fd_policy.h").read_text()
+          vsftpd_privsock_fd_standalone_test = Path("trunk/user/vsftpd/src/tests/privsock_fd_header_standalone.c").read_text()
           privsock_fd_test = Path("trunk/user/vsftpd/src/tests/privsock_fd_policy.c").read_text()
           vsftpd_sysutil_header = Path("trunk/user/vsftpd/src/sysutil.h").read_text()
           vsftpd_truncate_test = Path("trunk/user/vsftpd/src/tests/sysutil_ftruncate.c").read_text()
@@ -1423,6 +1431,8 @@ jobs:
           assert "MSG_CMSG_CLOEXEC" in recv_fd
           assert "recvchar != 0" in recv_fd
           assert "MSG_CTRUNC" in vsftpd_privsock_fd_policy
+          assert "#include <stddef.h>" in vsftpd_privsock_fd_policy
+          assert '#include "vsf_privsock_fd_policy.h"' in vsftpd_privsock_fd_standalone_test
           assert "cmsg_level != SOL_SOCKET" in vsftpd_privsock_fd_policy
           assert "cmsg_type != SCM_RIGHTS" in vsftpd_privsock_fd_policy
           assert "cmsg_len != CMSG_LEN(sizeof(int))" in vsftpd_privsock_fd_policy
@@ -1474,6 +1484,7 @@ jobs:
               "trunk/user/vsftpd/src/sysdeputil.c",
               "trunk/user/vsftpd/src/vsf_privsock_fd_policy.h",
               "trunk/user/vsftpd/src/tests/privsock_fd_policy.c",
+              "trunk/user/vsftpd/src/tests/privsock_fd_header_standalone.c",
               "trunk/user/vsftpd/src/privops.c",
               "trunk/user/vsftpd/src/privops.h",
               "trunk/user/vsftpd/src/postprivparent.c",

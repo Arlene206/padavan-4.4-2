@@ -2,6 +2,7 @@
 #define VSF_PRIVSOCK_FD_POLICY_H
 
 #include <errno.h>
+#include <stddef.h>
 #include <sys/socket.h>
 
 /*

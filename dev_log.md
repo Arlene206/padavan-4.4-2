@@ -1,3 +1,15 @@
+## 2026-11-29 — Make the vsftpd privilege-socket policy header self-contained
+
+- Parent main SHA: `e4346a622d168025917fc246579e3e48c3dffc3c`; added `<stddef.h>` to the SCM_RIGHTS policy header, standalone-header compile fixture and updates to the existing vsftpd stability workflow/source contract.
+- Previous XY-C1 build exposed a real include-order dependency: `vsf_privsock_fd_message_is_valid()` tests `message == NULL` and `control == NULL`, but the header included `errno.h` and `sys/socket.h` only. The firmware toolchain did not provide `NULL` transitively.
+- Added a standalone GNU89/Werror translation unit that includes this header without prior standard includes, so missing direct dependencies are caught as a dedicated test.
+- Separate 802.1x source-checker failure: C compile and ASan/UBSan runtime passed on #46321192664; only its checker used an ambiguous substring that matched a comment. Checker corrected in e434; exact-head workflow #46321407336 was queued at last observation.
+- Parent #e434 Actions: 802.1x #46321407336 QUEUED; AI handoff #46321407348 QUEUED; MiniUPnP UDP #46321407325 IN_PROGRESS; select #46321407322 and NFQUEUE #46321407286 QUEUED. Earlier exact commit cc0f had NFQUEUE #46321192603, UDP #46321192541, select #46321192589, process inventory #46321192545 and AI handoff #46321192543 PASS; NVRAM #46321192567 was still running.
+- Prior XY-C1 #46319862080 failure was the missing include fixed here. Require a fresh matching-source Build, Verify TRX and artifact upload before L3 PASS.
+- Next: inspect this commit's vsftpd job and XY-C1 build, then continue any independent userland fix.
+
+---
+
 ## 2026-11-29 — Correct 802.1x event-loop source-contract checker
 
 - Parent main SHA: `cc0f0e6148e526a10b978b2819ea054b303a7b23`; this atomic commit fixes the new checker and updates handoff/log state.
