@@ -1,44 +1,40 @@
-## 2026-11-29 — Networkmap PID lifecycle checkpoint
+## 2026-11-29 — LLMNR unicast TCP responder checkpoint
 
-- Current main parent before this atomic source slice: `190c6e3123dfb0e9df3d9eed637a1c83710c7239`. Resolve the resulting live main SHA after the commit; do not assume this parent remains current.
-- DHCP server stability work through `1bac194d` added checked lease deadlines/persistence, ARP probe fail-closed behavior, static/out-of-pool requested-IP rejection and dynamic lease reuse checks. Latest main commit `190c6e31` adds validation of BOOTP reply hardware identity in the BusyBox `udhcpc` path.
-- On exact SHA `190c6e31...`, process inventory #46255611116, USB storage #46255611006, udhcpc event-script status #46255611063, DHCPv6 reply retry #46255611005, WAN DHCP callback #46255611021 and process lifecycle inventory #46255611028 passed. NVRAM #46255611052 was still auditing ioctl paths. XY-C1 #46255610951 remained in progress: production-input detection passed, Build XY-C1 running, TRX and artifact upload pending. No L3 claim.
-- AI handoff documentation contract #46254448610 passed on SHA `c126736b7c914996c3d207b30dffa0b4e3b9882e`; roadmap is within the 128KiB hard limit.
-- Networkmap signal lifecycle run #46255876453 on source SHA `b734736979dc2743f8fddc9ad5a040bae50c5c43` completed `success`; it covers PID symlink/ownership regression, the existing signal, snapshots and peer tests. The AI handoff action #46255976402 failed because `## Active task` was absent; this checkpoint renames the validation heading and exact-head rerun is pending.
-- XY-C1 run #46255876462 on the same source SHA is `in_progress/pending`; inspect Build, TRX and artifact-upload steps directly before claiming L3. NVRAM audit #46255876512 is `in_progress/pending`.
-- Networkmap PID issue: `main()` used `fopen("/var/run/networkmap.pid", "w")`, following a pre-existing symlink; `clear_resources()` used unconditional `remove()`, which could unlink a newer daemon's replacement PID file. This bounded change uses same-directory temporary publication, lock-protected rename and inode-owned cleanup, with GNU89 regression tests/source contracts. Exact-head Networkmap Actions pending.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at last confirmed SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 is closed/unmerged.
-- No MIPS runtime, physical router, live DHCP interoperability or hardware L4 result is claimed.
+- Latest main parent before this atomic LLMNR source slice: `7857d3434b0f86b87a763a9d3fedf7e42559272a`. The new commit includes production source, transport policy, host regression, source contract, host workflow, XY-C1 path coverage, development log, roadmap and this handoff.
+- Confirmed defect: `wsdd2.c` registered IPv4/IPv6 LLMNR TCP listeners, but `llmnr_recv()` called `recvfrom()` on the listening socket. It never accepted a client, consumed DNS/TCP's two-byte length prefix or sent a response on the accepted connection. RFC 4795 requires unicast LLMNR queries to use TCP and requires the response to use the same connection. The new path accepts, reads one bounded frame under a five-second monotonic deadline, sends a length-prefixed response on the same stream and closes the client. Listener and accepted stream set IPv4 TTL / IPv6 unicast hop limit to 1. UDP now rejects truncated datagrams.
+- Isolated GNU99/`-Werror`/ASan/UBSan TCP framing policy test: PASS locally. Full source-contract integration and exact-head Actions are pending; no MIPS runtime, firmware build or L4 hardware result is claimed.
+- Prior exact-head evidence: DHCP DECLINE/RELEASE contract #46256580776 PASS on `f9b3330b510df84ce2244aa2ff86cd2c7a2c2bd0`. MiniUPnP checks and Process inventory #46256538113, #46256538355, #46256538112 and #46256538229 PASS on `8514d4b0836fab8636062a71d40122672659ab07`. NVRAM audit #46256538156 and XY-C1 #46256538133 were still in progress on that older source SHA when last checked; they do not validate the LLMNR change.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` last confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify. Legacy PR #1 remains closed/unmerged.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development commits only on `main`.
-- Startup protocol and prior handoff were restored once. Do not repeat audits already completed unless a concrete state discrepancy appears.
-- Active Networkmap PID change is one multi-file source/test/CI/documentation commit. Resolve live main and exact-head Actions after publication.
+- Repository: `Arlene206/padavan-4.4-2`; development only on `main`.
+- Startup recovery was completed once. Do not repeat earlier repository-wide audits or reopen the immutable backup.
+- Active engineering slice: restore the nonfunctional LLMNR unicast TCP response path and validate the exact production SHA.
 
 ## Active task
 
-1. Check exact-head Networkmap signal lifecycle regression; fix the first causal failure.
-2. Continue polling XY-C1 #46255610951 and match its `head_sha`; same-SHA Build, TRX verification and artifact upload must all pass for L3.
-3. Inspect NVRAM #46255611052 and other pending independent actions by exact SHA; do not wait idle.
+1. Inspect the exact-head `wsdd2 LLMNR unicast TCP framing regression` job first. Diagnose the first causal failure only; the standalone policy test passed locally, but the repository source-contract checker has not yet run in GitHub Actions.
+2. Inspect the new XY-C1 run on the exact production-source SHA. L3 requires Build, TRX verification and artifact upload all to pass on the matching SHA.
+3. Resolve the final outcomes of NVRAM audit #46256538156 and XY-C1 #46256538133 on their own SHA `8514d4b...`; do not transfer them to a newer source head.
+4. Continue with a distinct P1 userland stability/security defect while unrelated checks remain pending.
 
 ## Verification boundary
 
-- DHCP deadline, lease-file clock, DECLINE/RELEASE, file framing/atomic checks and newer DHCP client/server host checks passed on their recorded exact source SHAs.
-- Networkmap PID lifecycle: source/test/CI change awaits exact-head Actions.
-- L3: NOT VERIFIED until the latest exact source SHA has successful XY-C1 Build, TRX and artifact upload.
-- L4: NOT VERIFIED; no physical router or production network test is asserted.
+- LLMNR TCP prefix/read/send policy test: PASS locally in an isolated GNU99/`-Werror`/ASan/UBSan harness.
+- LLMNR source contract and exact-head workflow: PENDING until the Actions run for the new main commit completes.
+- LLMNR UDP truncation rejection: source change included; integrated Action pending.
+- L3: NOT VERIFIED until same-source XY-C1 Build, TRX verification and artifact upload complete.
+- L4: NOT VERIFIED; no physical-router or live LLMNR interoperability result is asserted.
 
 ## Exact first action for the next GPT
 
-1. Resolve live `main` and inspect exact-head Networkmap signal workflow, AI docs and XY-C1 Build/TRX/artifact jobs.
-2. Fix the first causal failing assertion only; preserve atomic multi-file commit semantics.
-3. Continue a distinct P1 userland stability/security issue while builds are pending. Do not repeat bootstrap or completed audits.
+Fetch live `main`, capture its exact SHA and inspect the `wsdd2 LLMNR unicast TCP framing regression` run triggered by this commit. Then inspect the matching XY-C1 run's Build/TRX/artifact steps and complete the pending NVRAM audit on its original SHA. Continue independently with the next P1 stability/security defect; do not restart bootstrap or repeat finished module audits.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live main and refresh this checkpoint only when the active task, exact SHA, validation status or first next action materially changes. The checkpoint is mandatory; a document edit is conditional. If all facts remain accurate, conclude with no file change and no commit; never create no-op commits.
+Compare live main and the source SHA containing this checkpoint before ending. Refresh this file only when the active task, validation result, blocker or first next action materially changes. Do not create a docs-only commit solely to record completed CI results.
 
 # Cross-session execution mandate
 
-Continue the same authorized development work without asking the user what to do next or requesting repeated authorization. For each logical fix, inspect relevant callers and error paths, add regression tests, run tests and publish one atomic main commit. For multi-file changes, create all blobs, one complete tree based on the exact fetched main tree, and one commit with the fetched main SHA as its sole parent; update main via non-forced compare-and-swap against that exact parent. Never force-push, create a development branch/PR or modify the frozen backup. Pending Actions do not block independent tasks. Before context exhaustion, finish a safe slice, verify exact-SHA Actions and leave an accurate first next action. Never claim unrun tests, artifacts or hardware validation.
+Continue the same authorized development work without asking the user what to do next or requesting repeated authorization. For each logical fix, inspect relevant callers and error paths, add regression tests, run tests and publish one atomic main commit. For multi-file changes, create all blobs, one complete tree based on the fetched main tree, and one commit with the fetched main SHA as its sole parent; update main via non-forced compare-and-swap against that exact parent. Never force-push, create a development branch/PR or modify the frozen backup. Pending Actions do not block independent tasks. Before context exhaustion, finish a safe slice, verify exact-SHA Actions and leave an accurate first next action. Never claim unrun tests, artifacts or hardware validation.

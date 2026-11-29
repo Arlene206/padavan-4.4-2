@@ -1,3 +1,12 @@
+## 2026-11-29 — Implement RFC 4795 unicast LLMNR over TCP
+
+- `wsdd2` registers IPv4/IPv6 LLMNR TCP listening sockets, but `llmnr_recv()` previously called `recvfrom()` on the listening socket. It never accepted a client or consumed DNS/TCP length framing, so a unicast TCP query could not receive the required same-connection response; listener read errors could trigger service restart.
+- Added accept handling, two-byte DNS/TCP framing, bounded allocation through the 16-bit maximum, an absolute five-second monotonic read deadline, fail-closed handling for short/invalid frames and EOF, and complete prefix/payload sends on the accepted connection. TCP listener and accepted response sockets set IPv4 TTL / IPv6 unicast hop limit to 1. UDP remains datagram-based and now drops datagrams reported as truncated by `MSG_TRUNC`.
+- Added GNU99/Werror ASan/UBSan regression coverage for prefix boundaries, fragmented reads, incomplete frames, invalid lengths, slow-trickle deadline enforcement and a framed response round-trip, plus source-contract and XY-C1 path coverage.
+- The standalone new TCP policy regression passed locally under GNU99/Werror/ASan/UBSan. The full repository source contract and exact-head Actions remain pending; no MIPS runtime or hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Publish networkmap PID files atomically and clean up only owned inodes
 
 - The daemon previously wrote `/var/run/networkmap.pid` with `fopen("w")`, which follows a pre-created symlink and truncates its target. Its unconditional `remove()` could also delete a newer daemon's PID file during stale-process cleanup.

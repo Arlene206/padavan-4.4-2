@@ -1,0 +1,37 @@
+name: wsdd2 LLMNR unicast TCP framing regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/wsdd2-llmnr-tcp-regression.yml"
+      - "trunk/user/wsdd2/src/llmnr.c"
+      - "trunk/user/wsdd2/src/llmnr_tcp_policy.h"
+      - "trunk/user/wsdd2/src/wsd_http_header_policy.h"
+      - "trunk/user/wsdd2/src/wsd_stream_send_policy.h"
+      - "trunk/user/wsdd2/src/tests/llmnr_tcp_policy_test.c"
+      - "scripts/test_wsdd2_llmnr_tcp.sh"
+      - "scripts/check_wsdd2_llmnr_tcp.py"
+  pull_request:
+    paths:
+      - ".github/workflows/wsdd2-llmnr-tcp-regression.yml"
+      - "trunk/user/wsdd2/src/llmnr.c"
+      - "trunk/user/wsdd2/src/llmnr_tcp_policy.h"
+      - "trunk/user/wsdd2/src/wsd_http_header_policy.h"
+      - "trunk/user/wsdd2/src/wsd_stream_send_policy.h"
+      - "trunk/user/wsdd2/src/tests/llmnr_tcp_policy_test.c"
+      - "scripts/test_wsdd2_llmnr_tcp.sh"
+      - "scripts/check_wsdd2_llmnr_tcp.py"
+
+permissions:
+  contents: read
+
+jobs:
+  llmnr-tcp:
+    name: LLMNR TCP framing and bounded connection lifecycle
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run GNU99 ASan/UBSan TCP framing regression and source contract
+        run: sh scripts/test_wsdd2_llmnr_tcp.sh

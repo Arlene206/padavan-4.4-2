@@ -48,11 +48,18 @@
    along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 #include <arpa/inet.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <netinet/in.h>
 
 #include "wsdd.h"
 #include "llmnr_question_policy.h"
+#include "llmnr_tcp_policy.h"
 
 /* set new debug class */
 #undef  DBGC_CLASS
@@ -77,7 +84,7 @@ static void dumphex(const char *label, const void *p, size_t len)
 static int llmnr_send_response(struct endpoint *ep,
 				_saddr_t *sa,
 				const uint8_t *in, size_t inlen,
-				const char *myname)
+				const char *myname, int tcp_fd)
 {
 	uint16_t qdcount, ancount, nscount, arcount;
 	uint16_t qtype, qclass;
@@ -88,7 +95,7 @@ static int llmnr_send_response(struct endpoint *ep,
 	uint8_t *out;
 	uint8_t response_rcode = 0, extended_rcode = 0;
 	struct llmnr_additional_info additional;
-	int ret;
+	ssize_t ret;
 	_saddr_t ci;
 	socklen_t slen = (sa->ss.ss_family == AF_INET)
 				? sizeof sa->in
@@ -207,31 +214,119 @@ static int llmnr_send_response(struct endpoint *ep,
 		return -1;
 	}
 	dumphex("LLMNR OUTPUT:\n", out, response_len);
-	ret = sendto(ep->sock, out, response_len, 0, (struct sockaddr *)sa, slen);
+	if (tcp_fd >= 0)
+		ret = llmnr_tcp_send_frame(tcp_fd, out, response_len, send);
+	else
+		ret = sendto(ep->sock, out, response_len, 0,
+			     (struct sockaddr *)sa, slen);
 	free(out);
 	return ret;
 }
 
+static int llmnr_tcp_set_hop_limit(int fd, int family)
+{
+	const int one = 1;
+
+	if (family == AF_INET)
+		return setsockopt(fd, IPPROTO_IP, IP_TTL, &one, sizeof(one));
+	if (family == AF_INET6)
+		return setsockopt(fd, IPPROTO_IPV6, IPV6_UNICAST_HOPS,
+				  &one, sizeof(one));
+	errno = EAFNOSUPPORT;
+	return -1;
+}
+
 int llmnr_init(struct endpoint *ep)
 {
+	if (ep->type == SOCK_STREAM &&
+	    llmnr_tcp_set_hop_limit(ep->sock, ep->family) != 0) {
+		ep->errstr = "llmnr_init: TCP hop limit";
+		ep->_errno = errno ? errno : EIO;
+		return -1;
+	}
 	return 0;
+}
+
+static int llmnr_recv_tcp(struct endpoint *ep)
+{
+	_saddr_t sa;
+	socklen_t slen = (ep->family == AF_INET) ?
+		sizeof(sa.in) : sizeof(sa.in6);
+	struct timespec deadline;
+	struct timeval send_timeout;
+	uint8_t *packet = NULL;
+	size_t packet_length = 0;
+	char name[HOST_NAME_MAX + 1];
+	int client_fd;
+	int result = 0;
+
+	memset(&sa, 0, sizeof(sa));
+	client_fd = accept(ep->sock, (struct sockaddr *)&sa, &slen);
+	if (client_fd < 0) {
+		if (errno == EINTR || errno == EAGAIN ||
+		    errno == EWOULDBLOCK || errno == ECONNABORTED)
+			return 0;
+		ep->errstr = "llmnr_recv: accept";
+		ep->_errno = errno ? errno : EIO;
+		return -1;
+	}
+
+	/* Keep the accepted response connection link-local as well. */
+	if (llmnr_tcp_set_hop_limit(client_fd, ep->family) != 0)
+		goto done;
+
+	/* Bound a blocked writer; the request reader uses one absolute deadline. */
+	send_timeout.tv_sec = 5;
+	send_timeout.tv_usec = 0;
+	if (setsockopt(client_fd, SOL_SOCKET, SO_SNDTIMEO,
+		       &send_timeout, sizeof(send_timeout)) != 0)
+		goto done;
+
+	if (wsd_http_deadline_after_ms(&deadline,
+				       LLMNR_TCP_REQUEST_TIMEOUT_MS) != 0)
+		goto done;
+	if (llmnr_tcp_read_frame(client_fd, &packet, &packet_length,
+				 &deadline) != 0) {
+		DEBUG(2, L, "llmnr: dropping incomplete TCP query: %s",
+		      strerror(errno));
+		goto done;
+	}
+
+	if (!llmnr_read_hostname(name, sizeof(name)))
+		(void)llmnr_send_response(ep, &sa, packet, packet_length,
+					   name, client_fd);
+
+done:
+	free(packet);
+	close(client_fd);
+	return result;
 }
 
 int llmnr_recv(struct endpoint *ep)
 {
 	uint8_t buf[10000];
 	_saddr_t sa;
-	socklen_t slen = sizeof sa;
-	ssize_t len = recvfrom(ep->sock, buf, sizeof(buf)-1, 0,
-				(struct sockaddr *)&sa, &slen);
+	socklen_t slen = sizeof(sa);
+	ssize_t len;
 	char name[HOST_NAME_MAX + 1];
+
+	if (ep->type == SOCK_STREAM)
+		return llmnr_recv_tcp(ep);
+
+	/* MSG_TRUNC reports the real wire length; never parse a partial datagram. */
+	len = recvfrom(ep->sock, buf, sizeof(buf) - 1, MSG_TRUNC,
+		       (struct sockaddr *)&sa, &slen);
+	if (len > (ssize_t)(sizeof(buf) - 1)) {
+		DEBUG(1, L, "llmnr: dropping oversized UDP datagram (%zd bytes)", len);
+		return 0;
+	}
 
 	if (len > 0 && !llmnr_read_hostname(name, sizeof(name))) {
 		buf[len] = '\0';
-		llmnr_send_response(ep, &sa, buf, len, name);
+		(void)llmnr_send_response(ep, &sa, buf, (size_t)len, name, -1);
 	}
 
-	return len;
+	return (int)len;
 }
 
 int llmnr_timer(struct endpoint *ep)
