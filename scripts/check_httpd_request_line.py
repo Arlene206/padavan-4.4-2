@@ -62,7 +62,8 @@ storage_reject = request[request.index("httpd_storage_route_requires_trusted_ses
 assert "eat_post_data(" not in storage_reject
 main_source = source[source.index("int\nmain("):]
 assert "handle_request(conn_fp, item);" in main_source
-assert main_source.index("handle_request(conn_fp, item);") < main_source.index("shutdown(item->fd, SHUT_RDWR);") < main_source.index("fclose(conn_fp);")
+post_handle = main_source[main_source.index("handle_request(conn_fp, item);"):]
+assert post_handle.index("shutdown(item->fd, SHUT_RDWR);") < post_handle.index("fclose(conn_fp);")
 assert "request_timed_out = 0;" in request[alarm_pos - 80:alarm_pos]
 
 for marker in (
