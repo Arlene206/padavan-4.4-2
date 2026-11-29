@@ -526,6 +526,32 @@ assert 'return "REQUEST";' in ia
 assert "test_nobinding_request_has_a_bounded_retry_watchdog" in test
 assert "dhcp6c_ia_request_retry_delay(1, 1) == 240000ULL" in test
 
+# Fatal select errors must stop new IA acquisition and drain local
+# address/prefix cleanup while the broken socket is no longer polled.
+client_mainloop = function_body(client, "static void client6_mainloop(void)")
+client_exit = function_body(client, "static void check_exit(int force)")
+assert "static int client6_select_failed;" in client
+assert "dhcp6c_ia_select_failure_requires_shutdown(" in client_mainloop
+assert "client6_select_failed = 1;" in client_mainloop
+assert "bb_perror_msg_and_die(\"select\")" not in client_mainloop
+assert "bb_perror_msg(\"select\");" in client_mainloop
+assert "int cleanup_started = ifp->shutting_down || ifp->restart_pending;" in client_mainloop
+assert "ifp->shutting_down = 1;" in client_mainloop
+assert "ifp->restart_pending = 0;" in client_mainloop
+assert "if (!cleanup_started)" in client_mainloop
+assert "free_resources(0);" in client_mainloop
+assert "if (client6_select_failed)" in client_mainloop
+assert "select(0, NULL, NULL, NULL, w)" in client_mainloop
+assert "sleep(1);" in client_mainloop
+assert "exit(client6_select_failed ? 1 : 0);" in client_exit
+select_failure_policy = function_body(
+    policy, "dhcp6c_ia_select_failure_requires_shutdown(")
+assert "select_result < 0 && !interrupted" in select_failure_policy
+assert "dhcp6c_ia_select_failure_requires_shutdown(-1, 0)" in test
+assert "dhcp6c_ia_select_failure_requires_shutdown(-1, 1)" in test
+assert "dhcp6c_ia_select_failure_requires_shutdown(0, 0)" in test
+assert "dhcp6c_ia_select_failure_requires_shutdown(1, 0)" in test
+
 required_paths = (
     ".github/workflows/dhcp6c-ia-publication-stability.yml",
     "scripts/check_dhcp6c_ia_publication.py",

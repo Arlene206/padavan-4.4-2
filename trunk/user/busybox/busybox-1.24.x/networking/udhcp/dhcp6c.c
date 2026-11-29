@@ -64,6 +64,8 @@ struct globals {
 void BUG_dhcp6c_globals_too_big(void);
 #define G (*ptr_to_globals)
 #define csock		(G.csock        )
+/* A fatal select error must drain configured IAs before exiting nonzero. */
+static int client6_select_failed;
 #define INIT_G() do { \
 	if (sizeof(struct client6_config_t) > COMMON_BUFSIZE / 2) \
 		BUG_dhcp6c_globals_too_big(); \
@@ -354,7 +356,7 @@ static void check_exit(int force)
 	}
 	remove_pidfile(G.pid_file);
 
-	exit(0);
+	exit(client6_select_failed ? 1 : 0);
 }
 
 static int client6_has_pending_ia_cleanup(void)
@@ -441,6 +443,22 @@ static void client6_mainloop(void)
 		client6_check_shutdown();
 		client6_check_restart();
 
+		/*
+		 * A fatal select error permanently disables socket readiness
+		 * monitoring. Keep the timer engine alive without polling the
+		 * broken descriptor so Release exchanges and, critically, failed
+		 * kernel address/prefix deletions can still drain.
+		 */
+		if (client6_select_failed) {
+			if (w == NULL || (w->tv_sec == 0 && w->tv_usec == 0)) {
+				sleep(1);
+			} else if (select(0, NULL, NULL, NULL, w) < 0 &&
+				   errno != EINTR) {
+				sleep(1);
+			}
+			continue;
+		}
+
 		FD_ZERO(&r);
 		FD_SET(csock, &r);
 		maxsock = csock;
@@ -449,8 +467,20 @@ static void client6_mainloop(void)
 
 		switch (ret) {
 		case -1:
-			if (errno != EINTR) {
-				bb_perror_msg_and_die("select");
+			if (dhcp6c_ia_select_failure_requires_shutdown(
+				    ret, errno == EINTR)) {
+				int cleanup_started =
+				    ifp->shutting_down || ifp->restart_pending;
+
+				bb_perror_msg("select");
+				bb_error_msg("DHCPv6 socket wait failed; draining IA cleanup before exit");
+				client6_select_failed = 1;
+				ifp->shutting_down = 1;
+				ifp->restart_pending = 0;
+				bb_got_signal = 0;
+				/* SIGHUP/SIGTERM may already have started this cleanup. */
+				if (!cleanup_started)
+					free_resources(0);
 			}
 			continue;
 		case 0:	/* timeout */

@@ -180,6 +180,10 @@ test_shutdown_waits_for_ia_cleanup_and_release_events(void)
 	assert(!dhcp6c_ia_shutdown_ready(0, 1));
 	assert(!dhcp6c_ia_shutdown_ready(1, 1));
 	assert(dhcp6c_ia_shutdown_ready(0, 0));
+	assert(dhcp6c_ia_select_failure_requires_shutdown(-1, 0));
+	assert(!dhcp6c_ia_select_failure_requires_shutdown(-1, 1));
+	assert(!dhcp6c_ia_select_failure_requires_shutdown(0, 0));
+	assert(!dhcp6c_ia_select_failure_requires_shutdown(1, 0));
 	assert(dhcp6c_ia_client_start_allowed(0, 0));
 	assert(!dhcp6c_ia_client_start_allowed(1, 0));
 	assert(!dhcp6c_ia_client_start_allowed(0, 1));

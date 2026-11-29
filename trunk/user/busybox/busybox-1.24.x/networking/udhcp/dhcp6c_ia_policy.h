@@ -139,6 +139,13 @@ dhcp6c_ia_prefix_expiry_timer_required(unsigned long valid_lifetime,
 {
 	return valid_lifetime != 0UL && valid_lifetime != infinite_lifetime;
 }
+/* EINTR only wakes the event loop; other select failures require shutdown. */
+static inline int
+dhcp6c_ia_select_failure_requires_shutdown(int select_result, int interrupted)
+{
+	return select_result < 0 && !interrupted;
+}
+
 /* Drain kernel cleanup retries before a SIGTERM shutdown may exit. */
 static inline int dhcp6c_ia_shutdown_ready(int pending_ias, int pending_events)
 {

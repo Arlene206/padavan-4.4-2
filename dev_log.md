@@ -1,3 +1,15 @@
+## 2026-11-30 02:18 CST (UTC+8) — Keep production dhcp6c IA cleanup alive after fatal select failure
+
+- Parent main SHA: `ac99a1d4e676803e39b36b3ba6569443a3b32968`.
+- Exact SHA `ac99a1d4` Actions confirmed PASS: DHCPv4/experimental udhcpc script-status #46291880821, DHCPv6 wait timestamp #46291880784, MiniUPnP #46291880835, USB hotplug #46291880766, process lifecycle inventory #46291880801, and AI handoff contract #46291880855. XY-C1 firmware validation #46291880760 and NVRAM transaction audit #46291880892 were still in progress at the last poll; no L3 build/TRX/artifact result is claimed.
+- A separate review found the production WIDE-derived `dhcp6c` event loop still treated any non-EINTR `select()` error as immediate process death. That bypassed its existing SIGTERM/SIGHUP shutdown path, which releases IA_NA/IA_PD and retries kernel address/prefix deletion. This could orphan configured IPv6 addresses or delegated-prefix subnets.
+- Fatal select errors now transition once to the existing shutdown/drain state, without duplicating cleanup if SIGTERM/SIGHUP already started it. The loop switches to timer-only waiting (zero-fd `select`, with a one-second sleep fallback) so DHCP Release expiry and local kernel cleanup retry timers continue despite the broken socket. It exits nonzero only after the existing shutdown-ready gate confirms no pending IA cleanup or Release events. EINTR remains a normal wakeup.
+- Added pure policy tests distinguishing EINTR from a fatal select error and extended the DHCPv6 IA source contract for cleanup ordering, timer fallback, no duplicate shutdown, and nonzero exit.
+- Resulting commit: THIS COMMIT. Run the exact-SHA DHCPv6 IA publication and XY-C1 validation workflows; no local checkout test is claimed.
+- Next: fix any exact-SHA contract/build failures. Then continue through DHCP/IPv6 lease-expiry and prefix-cleanup lifecycle gaps; confirm XY-C1 Build, TRX and artifact separately before any L3 claim.
+
+---
+
 ## 2026-11-30 02:03 CST (UTC+8) — Fail closed on fatal select errors in DHCPv6 client
 
 - Parent main SHA: `a09a3e7cd901c2d40fc8a69400692b120f1e6f4a`.
