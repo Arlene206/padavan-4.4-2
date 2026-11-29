@@ -1,3 +1,9 @@
+## 2026-11-29 — Correct the Pgp_send error-label source slice
+
+- The Pgp_send cleanup patch is committed, but review of its generated workflow assertion found that the Python string used a literal backslash-plus-`n` rather than the newline before the C `error:` label. Corrected the source-slice anchor before treating the source contract as meaningful.
+- Exact-head LPRng authentication and XY-C1 reruns remain pending.
+
+---
 ## 2026-11-29 — Fail closed on Pgp_send descriptor and cleanup errors
 
 - The exact-host LPRng source contract exposed that `Pgp_send()` had an uninitialized `fd`, continued after `Checkwrite()`/`Checkread()` failures in its not-a-ciphertext path, and its common error label wrote/closed `tempfd` even when opening the error tempfile failed. Several post-encode failures also returned the prior success status.
