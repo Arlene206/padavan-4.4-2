@@ -35,11 +35,11 @@ for path in SOURCES:
     ], path
 
     client_check = source.index(
-        "if (!udpxy_select_fd_is_valid(asock[i].fd))", listener_fdset
+        "if (!udpxy_select_fd_is_valid(asock[i].fd))", listener_check
     )
     compact_count = source.index("nasock = valid_nasock;", client_check)
     client_fdset = source.index("FD_SET (asock[i].fd", compact_count)
-    assert listener_fdset < client_check < compact_count < client_fdset, path
+    assert listener_check < client_check < compact_count < listener_fdset < client_fdset, path
     assert "if (asock[i].fd >= 0)" in source[client_check:compact_count], path
     assert "close (asock[i].fd)" in source[client_check:compact_count], path
     assert "asock[valid_nasock] = asock[i];" in source[

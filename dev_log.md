@@ -1,3 +1,11 @@
+## 2026-11-29 — Correct UDPXY select checker ordering
+
+- The new UDPXY descriptor boundary regression itself passed on exact SHA `a6c1630ad2f5c0881021ed14fd64b794249f2858`. Its source-contract step failed because the checker incorrectly expected the accepted-client prefilter to occur after the listener's `FD_SET`; production code correctly prunes clients before constructing the entire set.
+- Correct the source checker to assert the actual safety order: validate listener/pipe, prune accepted clients, then set base and client descriptors. No product source change in this follow-up.
+- Re-run UDPXY select and exact-head XY-C1 checks for the correction SHA.
+
+---
+
 ## 2026-11-29 — Guard UDPXY select/pselect descriptor bounds
 
 - UDPXY's server loops inserted the listener, statistics pipe and every accepted HTTP socket into `fd_set` without checking `FD_SETSIZE`. A high descriptor can make `FD_SET` / the downstream `FD_ISSET` in `process_requests()` access beyond the bitset and invoke undefined behavior.
