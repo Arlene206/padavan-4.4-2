@@ -1,3 +1,14 @@
+## 2026-11-30 01:48 CST (UTC+8) — Align udhcpc exit-cleanup checker with fatal-select deconfiguration
+
+- Parent main SHA: `f0cb754ca419ff4eaaa15fad551d314ce6c75420`.
+- Exact SHA BusyBox udhcpc workflow #46291225203 compiled the GNU89/Werror ASan/UBSan policy test successfully; the source-contract step then failed at line 937 because its old assertion expected the exact two-term `-R || DECONFIG_PENDING` guard. The source now intentionally adds `select_error_cleanup_required` so a fatal select failure with an active lease also enters the existing retry-until-cleanup exit path.
+- Updated the checker to require the three-term guard while retaining the existing `-R` release and retry ordering assertions. No production code or test expectations were relaxed.
+- Exact parent SHA `f0cb754c`: WAN DHCP callback #46291225194 and DHCPv6 script retry #46291225171 PASS; XY-C1 #46291225184, NVRAM #46291225168, Process fail-closed #46291225250 and USB hotplug #46291225220 were IN_PROGRESS at last poll.
+- Resulting commit: THIS COMMIT. The exact-head udhcpc policy/source-checker and XY-C1 Build/TRX/artifact workflows must be rechecked; no local checkout test is claimed.
+- Next: confirm the exact-head checker passes, repair any further source-contract failure, then continue independent DHCP lifecycle work while firmware Actions run.
+
+---
+
 ## 2026-11-30 01:37 CST (UTC+8) — Deconfigure an active DHCP lease when daemon PID publication fails
 
 - Parent main SHA: `0c65b1490b53e4f2e2e7ffabc5ab8ddb22520072`.
