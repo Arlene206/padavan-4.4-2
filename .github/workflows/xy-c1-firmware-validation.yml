@@ -321,6 +321,7 @@ on:
       - "trunk/user/uqmi/**"
       - "trunk/user/rc/src/modem_qmi_credentials_file.h"
       - "trunk/user/rc/src/modem_qmi_status_file.h"
+      - "trunk/user/rc/src/modem_qmi_owner_file.h"
       - "trunk/user/rc/src/tests/modem_qmi_credentials_file.c"
       - "trunk/user/rc/src/hotplug_usb.c"
       - "trunk/user/rc/src/usb_port_module_usage_policy.h"

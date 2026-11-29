@@ -1,3 +1,12 @@
+## 2026-11-29 — Bound QMI global-lock EINTR retries
+
+- Parent main SHA: `23da589f9f9fca371c657adb69ec25b93a0aad33`. QMI ownership and CID/PDH transitions are serialized by `modem_qmi_session_lock_acquire()`, but blocking acquisition and explicit unlock retried `flock()` on EINTR indefinitely. A repeated signal stream could pin WAN start/stop or USB hotplug inside the global critical section.
+- Added one injectable flock adapter with at most eight consecutive EINTR retries. Acquisition closes and fails closed when the budget is exhausted; release always closes its descriptor after bounded unlock failure, allowing the kernel to drop the flock. Non-EINTR errno is preserved.
+- Added GNU89 cases for success at the retry boundary, exhaustion, immediate EACCES and invalid callbacks. USB source-contract assertions cover both lock paths; an XY-C1 detector regression ensures this production header invokes target build validation.
+- Exact-head USB modem, AI handoff and XY-C1 Build/TRX/artifact checks are pending on the resulting SHA. No local host, firmware or hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Fix PDMA diagnostics and target-build input coverage
 
 - Parent main SHA: `d4830bbe5848e08c7228991e5e4e0a076d1a1b1a`. Exact-head RAETH host regression #46231364639 PASS and AI handoff #46231364641 PASS on the preceding source; the prior RAETH checker false-positive was corrected by central-reset assertion in `d4830bbe`.

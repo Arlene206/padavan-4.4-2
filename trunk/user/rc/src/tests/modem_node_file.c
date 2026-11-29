@@ -211,6 +211,67 @@ test_qmi_owner_session_preflight_two_device_arbitration(const char *directory)
 }
 
 
+struct test_qmi_flock_state {
+	unsigned int interruptions_remaining;
+	unsigned int calls;
+	int forced_errno;
+};
+
+static int
+test_qmi_flock_call(int fd, int operation, void *context)
+{
+	struct test_qmi_flock_state *state =
+		(struct test_qmi_flock_state *)context;
+
+	(void)fd;
+	(void)operation;
+	++state->calls;
+	if (state->interruptions_remaining > 0) {
+		--state->interruptions_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	if (state->forced_errno != 0) {
+		errno = state->forced_errno;
+		return -1;
+	}
+	return 0;
+}
+
+static void
+test_qmi_flock_retry_policy(void)
+{
+	struct test_qmi_flock_state state;
+
+	state.interruptions_remaining = MODEM_QMI_FLOCK_MAX_EINTR_RETRIES;
+	state.calls = 0;
+	state.forced_errno = 0;
+	assert(modem_qmi_flock_with_retry(-1, LOCK_EX, test_qmi_flock_call,
+					  &state) == 0);
+	assert(state.calls == MODEM_QMI_FLOCK_MAX_EINTR_RETRIES + 1);
+
+	state.interruptions_remaining = MODEM_QMI_FLOCK_MAX_EINTR_RETRIES + 1;
+	state.calls = 0;
+	errno = 0;
+	assert(modem_qmi_flock_with_retry(-1, LOCK_EX, test_qmi_flock_call,
+					  &state) == -1);
+	assert(errno == EINTR);
+	assert(state.calls == MODEM_QMI_FLOCK_MAX_EINTR_RETRIES + 1);
+
+	state.interruptions_remaining = 0;
+	state.calls = 0;
+	state.forced_errno = EACCES;
+	errno = 0;
+	assert(modem_qmi_flock_with_retry(-1, LOCK_UN, test_qmi_flock_call,
+					  &state) == -1);
+	assert(errno == EACCES && state.calls == 1);
+
+	errno = 0;
+	assert(modem_qmi_flock_with_retry(-1, LOCK_EX, NULL, NULL) == -1);
+	assert(errno == EINVAL);
+}
+
+
 static void
 test_qmi_session_lock_serializes_forked_waiter(const char *directory)
 {
@@ -613,6 +674,7 @@ main(void)
 	int n, read_devnum, read_status;
 
 	test_metadata_publication_cleanup();
+	test_qmi_flock_retry_policy();
 	test_manual_node_index_status_is_fail_closed();
 
 	assert(modem_node_manual_index_matches(-1, 0));

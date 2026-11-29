@@ -27,11 +27,45 @@
  * node. Keep the lock inode in place; unlinking a flock file would let waiters
  * and new callers lock different inodes.
  */
+#define MODEM_QMI_FLOCK_MAX_EINTR_RETRIES 8U
+
+typedef int (*modem_qmi_flock_call_fn)(int, int, void *);
+
+static int
+modem_qmi_flock_system_call(int fd, int operation, void *context)
+{
+	(void)context;
+	return flock(fd, operation);
+}
+
+/*
+ * A signal storm must not pin the global modem lock forever. Permit at most
+ * eight consecutive EINTR retries; preserve all non-EINTR failures.
+ */
+static int
+modem_qmi_flock_with_retry(int fd, int operation,
+			   modem_qmi_flock_call_fn flock_call, void *context)
+{
+	unsigned int retries = 0;
+
+	if (!flock_call) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (;;) {
+		if (flock_call(fd, operation, context) == 0)
+			return 0;
+		if (errno != EINTR || retries >= MODEM_QMI_FLOCK_MAX_EINTR_RETRIES)
+			return -1;
+		++retries;
+	}
+}
+
 static int
 modem_qmi_session_lock_acquire(const char *lock_path)
 {
 	struct stat lock_stat;
-	int fd, lock_status;
+	int fd;
 
 	if (!lock_path || lock_path[0] != '/') {
 		errno = EINVAL;
@@ -49,10 +83,8 @@ modem_qmi_session_lock_acquire(const char *lock_path)
 	}
 	if (fchmod(fd, 0600) != 0)
 		goto fail;
-	do {
-		lock_status = flock(fd, LOCK_EX);
-	} while (lock_status != 0 && errno == EINTR);
-	if (lock_status != 0)
+	if (modem_qmi_flock_with_retry(fd, LOCK_EX,
+				       modem_qmi_flock_system_call, NULL) != 0)
 		goto fail;
 	return fd;
 
@@ -72,12 +104,10 @@ modem_qmi_session_lock_release(int fd)
 
 	if (fd < 0)
 		return EINVAL;
-	while (flock(fd, LOCK_UN) != 0) {
-		if (errno == EINTR)
-			continue;
+	if (modem_qmi_flock_with_retry(fd, LOCK_UN,
+				       modem_qmi_flock_system_call, NULL) != 0)
 		status = errno > 0 ? errno : EIO;
-		break;
-	}
+	/* close() also drops the flock if explicit unlock retries are exhausted. */
 	close_status = close(fd);
 	if (close_status != 0 && status == 0)
 		status = errno > 0 ? errno : EIO;

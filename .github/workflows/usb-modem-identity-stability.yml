@@ -464,10 +464,19 @@ jobs:
           assert write_body.index("fchmod(fd, 0644)") < write_body.index("config_file_sync_fd(fd)")
           write_rename = write_body.index("rename(staging, path)")
           assert write_body.index("config_file_sync_parent(path)", write_rename) > write_rename
+          qmi_flock = body(qmi_owner_file, "modem_qmi_flock_with_retry(")
+          qmi_flock_system = body(qmi_owner_file, "modem_qmi_flock_system_call(")
+          assert "MODEM_QMI_FLOCK_MAX_EINTR_RETRIES 8U" in qmi_owner_file
+          assert "errno != EINTR" in qmi_flock
+          assert "return flock(fd, operation)" in qmi_flock_system
+          assert "test_qmi_flock_retry_policy();" in test
           qmi_lock = body(qmi_owner_file, "modem_qmi_session_lock_acquire(")
           assert "O_NOFOLLOW" in qmi_lock and "O_NONBLOCK" in qmi_lock and "fstat(fd, &lock_stat)" in qmi_lock
-          assert "flock(fd, LOCK_EX)" in qmi_lock
+          assert "modem_qmi_flock_with_retry(fd, LOCK_EX" in qmi_lock
           assert "S_ISREG(lock_stat.st_mode)" in qmi_lock
+          qmi_unlock = body(qmi_owner_file, "modem_qmi_session_lock_release(")
+          assert "modem_qmi_flock_with_retry(fd, LOCK_UN" in qmi_unlock
+          assert qmi_unlock.index("modem_qmi_flock_with_retry") < qmi_unlock.index("close(fd)")
           owner_writer = body(qmi_owner_file, "modem_qmi_owner_file_write(")
           assert "modem_node_file_write(directory, MODEM_QMI_OWNER_FILE_NAME" in owner_writer
           owner_reader = body(qmi_owner_file, "modem_qmi_owner_file_read(")

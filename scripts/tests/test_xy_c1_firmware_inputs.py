@@ -53,6 +53,12 @@ class FirmwareInputPathTests(unittest.TestCase):
                 self.assertEqual(workflow.count(f'      - "{source_path}"'), 1)
                 self.assertFalse(is_non_firmware_input(source_path))
 
+    def test_qmi_owner_header_triggers_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        source_path = '      - "trunk/user/rc/src/modem_qmi_owner_file.h"'
+        self.assertEqual(workflow.count(source_path), 1)
+        self.assertFalse(is_non_firmware_input("trunk/user/rc/src/modem_qmi_owner_file.h"))
+
     def test_nvram_cli_production_sources_trigger_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         source_path = '      - "trunk/user/nvram/**"'
