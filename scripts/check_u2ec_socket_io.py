@@ -254,8 +254,9 @@ assert "open(U2EC_FIFO, O_RDWR|O_NONBLOCK)" not in fifo_reader
 assert "u2ec_read_fifo_event(*fd, &c)" in fifo_reader
 assert fifo_reader.index("if (fifo_status < 0)") < fifo_reader.index("if (c == 'a')")
 assert fifo_reader.index("if (fifo_status == 0)") < fifo_reader.index("lock = u2ec_acquire_printer_lock();")
-assert "O_RDWR|O_NONBLOCK" in fifo_reader
-assert "O_RDWR|O_NONBLOCK" in daemon_main
+assert "u2ec_open_fifo_nonblocking(U2EC_FIFO)" in fifo_reader
+assert "u2ec_open_fifo_nonblocking(U2EC_FIFO)" in daemon_main
+assert "O_RDWR|O_NONBLOCK|O_NOFOLLOW" in "".join(fifo_open.split())
 assert "u2ec_read_fifo_event" in policy
 assert "u2ec_release_lock_once(&lock, file_unlock)" in fifo_reader
 assert "file_unlock(lock)" not in fifo_reader
