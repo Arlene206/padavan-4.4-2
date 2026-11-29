@@ -1,3 +1,13 @@
+## 2026-11-29 — Bound bridge-port sysfs open/read EINTR handling
+
+- `brport_get_param_int()` in `trunk/user/shared/src/netutils.c` read bridge-port M2U sysfs parameters using one-shot `open()` and `read()`. An unrelated signal could turn either call into a false M2U configuration failure or rollback error.
+- Switched the path to `process_io_open_with_retry(..., process_io_system_open, NULL)` and `process_io_read()`, reusing the shared eight-interruption bound. Existing close/error and strict integer parsing behavior is unchanged.
+- Extended the GNU89/ASan/UBSan `process_inventory.c` regression with an injected read callback: retry success, retry-budget exhaustion, immediate EACCES failure, invalid callback and invalid buffer. Added a Process workflow source contract requiring production brport integration and test invocation.
+- Exact 9ba Actions: Process #46224540418 PASS; HTTPD #46224540429 PASS; AI handoff #46224540416 failed because the rewritten handoff omitted the mandatory-checkpoint heading and sentence. This commit restores both exact required strings and contains the source fix. Earlier c12 NVRAM #46224233557 PASS; XY-C1 #46224233628 remained IN_PROGRESS at last observation.
+- No local checkout/toolchain is available, so no local compile result is claimed. Exact-head Process/AI and XY-C1 validation are required for this commit; physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-11-29 — Fix exact-SHA PID1 source-contract assertion and roadmap hard-limit regression
 
 - c12 exact-head runs #46224233474 (Process) and #46224233453 (AliyunDrive) both reached the same `scripts/check_dev_init_boot.py` assertion and failed because the production comparison is split across lines while the checker matched a single-line string. PID1 clock, dev_init shell and AliyunDrive lifecycle tests passed before the shared source-contract failure.

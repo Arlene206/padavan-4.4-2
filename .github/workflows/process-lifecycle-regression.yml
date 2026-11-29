@@ -878,6 +878,14 @@ jobs:
           # The wrapper owns the bounded EINTR counter; do not restart it.
           assert "if (errno == EINTR)" not in read_body
           assert "if (errno == EINTR)" not in write_body
+
+          netutils = Path("trunk/user/shared/src/netutils.c").read_text()
+          brport_body = function_body(netutils, "brport_get_param_int(")
+          brport_compact = " ".join(brport_body.split())
+          assert '#include "process_io_retry_policy.h"' in netutils
+          assert "process_io_open_with_retry(path, O_RDONLY, process_io_system_open, NULL)" in brport_compact
+          assert "process_io_read(fd, buffer, sizeof(buffer) - 1)" in brport_compact
+          assert "test_process_io_read_eintr_retries_are_bounded();" in test
           assert "continue;" not in read_body
           assert "continue;" not in write_body
           assert "ssize_t ret = read(fd, buf + r_len" not in read_body

@@ -36,6 +36,39 @@ fake_file_open(const char *path, int flags, void *opaque)
 	return context->result_fd;
 }
 
+struct fake_file_read_context {
+	unsigned int interruptions_remaining;
+	unsigned int calls;
+	int error;
+	const char *payload;
+	size_t payload_length;
+};
+
+static ssize_t
+fake_file_read(int fd, void *buffer, size_t length, void *opaque)
+{
+	struct fake_file_read_context *context =
+		(struct fake_file_read_context *)opaque;
+
+	assert(fd == 17);
+	context->calls++;
+	if (context->interruptions_remaining > 0) {
+		context->interruptions_remaining--;
+		errno = EINTR;
+		return -1;
+	}
+	if (context->error) {
+		errno = context->error;
+		return -1;
+	}
+	if (context->payload_length > length) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	memcpy(buffer, context->payload, context->payload_length);
+	return (ssize_t)context->payload_length;
+}
+
 struct fake_process {
 	pid_t pid;
 	char stat_text[256];
@@ -712,6 +745,50 @@ test_procfs_read_eintr_retries_are_bounded(void)
 	assert(errno == EINVAL);
 }
 
+static void
+test_process_io_read_eintr_retries_are_bounded(void)
+{
+	struct fake_file_read_context context;
+	char buffer[8];
+	ssize_t bytes;
+
+	memset(&context, 0, sizeof(context));
+	context.interruptions_remaining = 3;
+	context.payload = "42\n";
+	context.payload_length = 3;
+	errno = 0;
+	bytes = process_io_read_with_retry(17, buffer, sizeof(buffer),
+					   fake_file_read, &context);
+	assert(bytes == 3);
+	assert(context.calls == 4);
+	assert(memcmp(buffer, "42\n", 3) == 0);
+
+	memset(&context, 0, sizeof(context));
+	context.interruptions_remaining = PROCESS_IO_MAX_INTERRUPTS + 1;
+	errno = 0;
+	assert(process_io_read_with_retry(17, buffer, sizeof(buffer),
+					  fake_file_read, &context) == -1);
+	assert(context.calls == PROCESS_IO_MAX_INTERRUPTS + 1);
+	assert(errno == EINTR);
+
+	memset(&context, 0, sizeof(context));
+	context.error = EACCES;
+	errno = 0;
+	assert(process_io_read_with_retry(17, buffer, sizeof(buffer),
+					  fake_file_read, &context) == -1);
+	assert(context.calls == 1);
+	assert(errno == EACCES);
+
+	errno = 0;
+	assert(process_io_read_with_retry(17, buffer, sizeof(buffer),
+					  NULL, &context) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(process_io_read_with_retry(17, NULL, sizeof(buffer),
+					  fake_file_read, &context) == -1);
+	assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
@@ -719,6 +796,7 @@ main(void)
 	test_long_truncated_comm_requires_matching_argv1();
 	test_exact_max_length_comm_is_not_truncated();
 	test_procfs_read_eintr_retries_are_bounded();
+	test_process_io_read_eintr_retries_are_bounded();
 	test_procfs_open_eintr_retries_are_bounded();
 	test_proc_directory_open_retries_eintr();
 	test_proc_directory_read_retries_eintr();

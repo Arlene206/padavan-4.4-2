@@ -48,6 +48,7 @@
 #include "usb_modem_wan_policy.h"
 #include "netutils.h"
 #include "shutils.h"
+#include "process_io_retry_policy.h"
 #include "bridge_membership_policy.h"
 #include "net_ifstats_policy.h"
 #include "ipv6_service_type_policy.h"
@@ -1287,10 +1288,11 @@ brport_get_param_int(const char *ifname, const char *param, int *value)
 		errno = ENAMETOOLONG;
 		return -1;
 	}
-	fd = open(path, O_RDONLY);
+	fd = process_io_open_with_retry(path, O_RDONLY,
+					 process_io_system_open, NULL);
 	if (fd < 0)
 		return -1;
-	bytes = read(fd, buffer, sizeof(buffer) - 1);
+	bytes = process_io_read(fd, buffer, sizeof(buffer) - 1);
 	if (bytes < 0)
 		status = errno ? errno : EIO;
 	else if (bytes == 0 || bytes >= (ssize_t)(sizeof(buffer) - 1))
