@@ -1,3 +1,13 @@
+## 2026-11-29 08:50:00 CST (UTC+8) — Propagate procfs directory-close failures
+
+- Parent SHA: `8b720dd5ee49e5c92f6bf3cd002838415d23feef`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Parent exact-head USB storage, USB modem identity, Process inventory and AI handoff Actions passed; XY-C1 firmware validation and NVRAM transaction audit were still running.
+- The shared process inventory ignored `closedir()` failure because the injected directory-close operation returned void. Converted the callback to status-bearing; a failed close now returns UNKNOWN and discards the complete-snapshot result rather than silently publishing RUNNING/ABSENT. Added injected EIO and successful-close assertions and an exact-source workflow contract.
+- Local compiler execution was not available in this tool session; the Process workflow compiles the production scanner plus fault-injection test as GNU89 with ASan/UBSan. Exact-head Actions pending.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:43:00 CST (UTC+8) — Fail closed on incomplete USB topology reads
 
 - Parent SHA: `0f16ce624a885bc7a66577a1810cd966f90e2e23`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.

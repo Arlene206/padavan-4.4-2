@@ -39,7 +39,8 @@ struct process_inventory_ops {
 	void *(*dir_open)(void *context, const char *path);
 	int (*dir_read)(void *context, void *directory, char *name,
 			size_t capacity);
-	void (*dir_close)(void *context, void *directory);
+	/* 0 = closed, -1 = failure (errno is set). */
+	int (*dir_close)(void *context, void *directory);
 	int (*read_file)(void *context, const char *path, char *buffer,
 		 size_t capacity, size_t *length);
 	void *(*allocate)(void *context, size_t size);

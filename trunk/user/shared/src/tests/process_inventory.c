@@ -24,6 +24,8 @@ struct fake_context {
 	size_t entry_index;
 	int open_error;
 	int readdir_error_at;
+	int close_error;
+	unsigned int close_calls;
 	unsigned int open_interruptions_remaining;
 	unsigned int readdir_interruptions_remaining;
 	unsigned int open_calls;
@@ -93,11 +95,18 @@ fake_dir_read(void *opaque, void *directory, char *name, size_t capacity)
 	return 1;
 }
 
-static void
+static int
 fake_dir_close(void *opaque, void *directory)
 {
-	(void)opaque;
-	(void)directory;
+	struct fake_context *context = (struct fake_context *)opaque;
+
+	assert(directory == context);
+	context->close_calls++;
+	if (context->close_error) {
+		errno = context->close_error;
+		return -1;
+	}
+	return 0;
 }
 
 static int
@@ -307,7 +316,23 @@ test_normal_eof_is_absent(void)
 	struct process_snapshot snapshot;
 	fake_init(&context, NULL, 0);
 	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_ABSENT);
+	assert(context.close_calls == 1);
 	assert(snapshot.count == 0 && snapshot.items == NULL);
+}
+
+static void
+test_proc_directory_close_failure_is_unknown(void)
+{
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	fake_init(&context, NULL, 0);
+	context.close_error = EIO;
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(context.close_calls == 1);
+	assert(snapshot.state == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+	assert(snapshot.error == EIO);
 }
 
 static void
@@ -635,6 +660,7 @@ main(void)
 	test_context_allocation_failure();
 	test_proc_open_failure();
 	test_normal_eof_is_absent();
+	test_proc_directory_close_failure_is_unknown();
 	test_readdir_error_is_unknown();
 	test_disappeared_pid_is_skipped();
 	test_pid_disappearing_between_stat_and_cmdline_is_skipped();

@@ -51,11 +51,11 @@ proc_default_dir_read(void *context, void *directory, char *name,
 	return 1;
 }
 
-static void
+static int
 proc_default_dir_close(void *context, void *directory)
 {
 	(void)context;
-	closedir((DIR *)directory);
+	return closedir((DIR *)directory);
 }
 
 static int
@@ -524,7 +524,12 @@ process_inventory_scan_with_ops(const char *process_name,
 		}
 		items[count++] = identity;
 	}
-	ops->dir_close(context, directory);
+	if (ops->dir_close(context, directory) != 0) {
+		error = errno ? errno : EIO;
+		directory = NULL;
+		goto failed;
+	}
+	directory = NULL;
 	ops->release(context, scan_context);
 	snapshot->items = items;
 	snapshot->count = count;

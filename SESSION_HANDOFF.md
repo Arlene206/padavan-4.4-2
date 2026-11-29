@@ -1,21 +1,19 @@
-## 2026-11-29 — Reject partial USB topology snapshots
+## 2026-11-29 — Propagate procfs directory-close failures
 
-- Parent main SHA: `0f16ce624a885bc7a66577a1810cd966f90e2e23`. Frozen backup remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Exact-head parent checks: IAPP lifecycle #46208560761 PASS (GNU89/ASan/UBSan regression and optional XY-C1 MIPS IAPP compile), AI handoff #46208560804 PASS, Process inventory #46208560756 PASS, NVRAM transaction audit #46208560736 PASS. XY-C1 firmware run #46208422743 was still IN_PROGRESS, but it belongs to older product SHA `5acc4530...` and is not evidence for this commit.
-- Confirmed defect in `libdisk/src/usb_info.c:get_usb_info()`: allocation failure returned the already accumulated device-list prefix; stream read errors and close errors were ignored; and a line filling the 256-byte buffer without a newline could be parsed as a complete record. This inventory feeds USB modem safe-eject port validation (`services_usb.c`) and the USB-port status endpoint (`aidisk.c`).
-- The reader now fails the whole snapshot on read error, truncated line, allocation failure or close failure; it frees all accumulated nodes and returns NULL with EIO/EOVERFLOW/ENOMEM instead of publishing a plausible partial list. Added `usb_inventory_policy.h`, a standalone GNU89 policy test, workflow push/PR path coverage, an ASan/UBSan step and source-contract assertions for failure handling/order.
-- Local standalone policy compile/run: PASS with `-std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined`, ASan leak detection and UBSan halt-on-error. Full libdisk build, target firmware build and hardware tests are NOT RUN; exact-head Actions are pending.
+- Parent main SHA: `8b720dd5ee49e5c92f6bf3cd002838415d23feef`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Parent exact-head Actions: USB storage hotplug #46209245417 PASS; USB modem identity #46209245415 PASS; Process lifecycle inventory #46209245419 PASS; AI handoff #46209245406 PASS. NVRAM transaction audit #46209245414 and XY-C1 firmware validation #46209245395 were IN_PROGRESS; the XY-C1 job had completed preparatory checks and was compiling, with TRX verification and artifact upload pending. No current-source L3 claim.
+- Confirmed shared process-inventory status gap: `process_inventory_scan_with_ops()` discarded the return value from `closedir()` because its injectable `dir_close` callback returned void. A directory-stream close error was therefore silently converted into a successful RUNNING/ABSENT snapshot. The callback is now status-bearing; close failure sets UNKNOWN, preserves errno (or EIO fallback), discards any snapshot, and avoids a second close. The injected GNU89 test covers EIO and normal-close behavior; the exact Process workflow source contract pins the checked call.
+- Full target compile and device runtime remain separate. Exact-head Process regression, XY-C1 Build/TRX/artifact and NVRAM audit for the resulting SHA must be checked after this commit; pending runs are not proof.
 
 ## First action for the next GPT
 
-1. Inspect the exact-head USB storage hotplug workflow for THIS COMMIT; fix any sanitizer or source-contract failure at the causal line.
-2. Inspect exact-head XY-C1 firmware Build, TRX validation and artifact upload, because `usb_info.c` is shipped production code. Do not inherit the pending `5acc453...` build result.
-3. Continue another concrete cross-subsystem reliability/security defect after verification. Preserve the frozen backup and use atomic expected-SHA updates.
+1. Inspect exact-head Process lifecycle regression for the close-failure test and source contract; repair any real failure at its cause.
+2. Check exact-head XY-C1 Build, TRX validation and artifact upload, plus the NVRAM transaction audit. Do not transfer older SHA results to the new source.
+3. Continue one concrete cross-subsystem stability/security fix; keep the frozen backup untouched and use a complete tree plus expected-SHA non-force update.
 
 ## Session boundary
 
-Continue on `main` only. Do not repeat startup recovery; preserve exact SHA and CI state in the next handoff.
-
+Continue on `main` only. Preserve this exact SHA and the live Actions state; do not repeat startup recovery.
 ---
 
 ## 2026-11-29 — Exercise cyclic FT hash-chain corruption bounds
