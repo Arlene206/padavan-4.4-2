@@ -505,6 +505,8 @@ int stop_8021x_all(void);
 int  is_radio_on_wl(void);
 int  is_radio_on_rt(void);
 int  wireless_radio_power_status(int is_5g, int *is_on);
+int
+wireless_radio_restart_target_status(int is_5g, int *radio_on);
 int  is_radio_allowed_wl(void);
 int  is_radio_allowed_rt(void);
 int  is_guest_allowed_wl(void);

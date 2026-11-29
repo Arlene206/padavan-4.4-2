@@ -1140,6 +1140,71 @@ wireless_guest_allowed_rt_checked(int *allowed)
 		enable_status, enabled, schedule_status, schedule_allowed, allowed);
 }
 
+/*
+ * Resolve the radio restart target without converting NVRAM, clock or
+ * schedule-read failures into "radio disabled". Legacy callers used
+ * nvram_wlan_get_int()/timecheck_wifi(), both of which hide backend errors.
+ */
+int
+wireless_radio_restart_target_status(int is_5g, int *radio_on)
+{
+	char *enabled_value = NULL;
+	const char *radio_key, *date_key, *weekday_key, *weekend_key;
+	char date[8], weekday_time[9], weekend_time[9];
+	int api_result, saved_errno, enabled = 0;
+	int enable_status, schedule_status = 0, schedule_allowed = 0;
+	time_t now;
+	struct tm *local_time;
+
+	if (!radio_on || (is_5g != 0 && is_5g != 1))
+		return EINVAL;
+	*radio_on = 0;
+#if !BOARD_HAS_5G_RADIO
+	if (is_5g)
+		return 0;
+#endif
+
+	radio_key = is_5g ? "wl_radio_x" : "rt_radio_x";
+	date_key = is_5g ? "wl_radio_date_x" : "rt_radio_date_x";
+	weekday_key = is_5g ? "wl_radio_time_x" : "rt_radio_time_x";
+	weekend_key = is_5g ? "wl_radio_time2_x" : "rt_radio_time2_x";
+
+	errno = 0;
+	api_result = nvram_get_checked(radio_key, &enabled_value);
+	saved_errno = errno;
+	enable_status = wireless_radio_nvram_flag_status(
+		api_result, saved_errno, enabled_value, &enabled);
+	if (enable_status != 0 || !enabled)
+		return wireless_guest_schedule_resolve(
+			enable_status, enabled, 0, 0, radio_on);
+
+	schedule_status = wireless_guest_schedule_read_value(
+		date_key, date, sizeof(date));
+	if (schedule_status == 0)
+		schedule_status = wireless_guest_schedule_read_value(
+			weekday_key, weekday_time, sizeof(weekday_time));
+	if (schedule_status == 0)
+		schedule_status = wireless_guest_schedule_read_value(
+			weekend_key, weekend_time, sizeof(weekend_time));
+	if (schedule_status == 0) {
+		errno = 0;
+		if (time(&now) == (time_t)-1) {
+			schedule_status = errno > 0 ? errno : EIO;
+		} else {
+			local_time = localtime(&now);
+			if (!local_time)
+				schedule_status = errno > 0 ? errno : EIO;
+			else
+				schedule_allowed = wireless_guest_schedule_time_allowed(
+					date, weekday_time, weekend_time, local_time->tm_wday,
+					local_time->tm_hour, local_time->tm_min);
+		}
+	}
+
+	return wireless_guest_schedule_resolve(
+		enable_status, enabled, schedule_status, schedule_allowed, radio_on);
+}
+
 int
 check_inic_mii_rebooted(void)
 {

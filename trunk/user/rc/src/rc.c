@@ -3212,19 +3212,31 @@ handle_notifications(void)
 		}
 		else if (!strcmp(entry->d_name, RCN_RESTART_WIFI5))
 		{
-			int radio_on = get_enabled_radio_wl();
-			if (radio_on)
-				radio_on = is_radio_allowed_wl();
-			if (restart_wifi_wl(radio_on, 1) < 0)
+			int radio_on = 0;
+			int radio_status = wireless_radio_restart_target_status(1, &radio_on);
+			if (radio_status != 0) {
+				errno = radio_status;
+				logmessage(LOGNAME,
+					   "5GHz radio restart skipped: cannot resolve scheduled target (status=%d)",
+					   radio_status);
+				action_result = rc_notify_merge_action_result(action_result, radio_status);
+			} else if (restart_wifi_wl(radio_on, 1) < 0) {
 				action_result = -1;
+			}
 		}
 		else if (!strcmp(entry->d_name, RCN_RESTART_WIFI2))
 		{
-			int radio_on = get_enabled_radio_rt();
-			if (radio_on)
-				radio_on = is_radio_allowed_rt();
-			if (restart_wifi_rt(radio_on, 1) < 0)
+			int radio_on = 0;
+			int radio_status = wireless_radio_restart_target_status(0, &radio_on);
+			if (radio_status != 0) {
+				errno = radio_status;
+				logmessage(LOGNAME,
+					   "2.4GHz radio restart skipped: cannot resolve scheduled target (status=%d)",
+					   radio_status);
+				action_result = rc_notify_merge_action_result(action_result, radio_status);
+			} else if (restart_wifi_rt(radio_on, 1) < 0) {
 				action_result = -1;
+			}
 		}
 		else if (!strcmp(entry->d_name, "control_wifi_guest_wl"))
 		{
@@ -3260,19 +3272,33 @@ handle_notifications(void)
 		}
 		else if (!strcmp(entry->d_name, "control_wifi_radio_wl"))
 		{
-			int radio_on = get_enabled_radio_wl();
-			if (radio_on)
-				radio_on = is_radio_allowed_wl();
-			action_result = rc_notify_merge_action_result(
-				action_result, rc_notify_apply_radio_control(1, radio_on, 1));
+			int radio_on = 0;
+			int radio_status = wireless_radio_restart_target_status(1, &radio_on);
+			if (radio_status != 0) {
+				errno = radio_status;
+				logmessage(LOGNAME,
+					   "5GHz radio control skipped: cannot resolve scheduled target (status=%d)",
+					   radio_status);
+				action_result = rc_notify_merge_action_result(action_result, radio_status);
+			} else {
+				action_result = rc_notify_merge_action_result(
+					action_result, rc_notify_apply_radio_control(1, radio_on, 1));
+			}
 		}
 		else if (!strcmp(entry->d_name, "control_wifi_radio_rt"))
 		{
-			int radio_on = get_enabled_radio_rt();
-			if (radio_on)
-				radio_on = is_radio_allowed_rt();
-			action_result = rc_notify_merge_action_result(
-				action_result, rc_notify_apply_radio_control(0, radio_on, 1));
+			int radio_on = 0;
+			int radio_status = wireless_radio_restart_target_status(0, &radio_on);
+			if (radio_status != 0) {
+				errno = radio_status;
+				logmessage(LOGNAME,
+					   "2.4GHz radio control skipped: cannot resolve scheduled target (status=%d)",
+					   radio_status);
+				action_result = rc_notify_merge_action_result(action_result, radio_status);
+			} else {
+				action_result = rc_notify_merge_action_result(
+					action_result, rc_notify_apply_radio_control(0, radio_on, 1));
+			}
 		}
 		else if (!strcmp(entry->d_name, "control_wifi_radio_wl_on"))
 		{
@@ -3623,10 +3649,18 @@ main(int argc, char **argv)
 		}
 	}
 	else if (!strcmp(base, "radio2_restart")) {
-		int radio_on = get_enabled_radio_rt();
-		if (radio_on)
-			radio_on = is_radio_allowed_rt();
-		ret = restart_wifi_rt(radio_on, 1);
+		int radio_on = 0;
+		int radio_status = wireless_radio_restart_target_status(0, &radio_on);
+
+		if (radio_status != 0) {
+			errno = radio_status;
+			logmessage(LOGNAME,
+				   "2.4GHz radio restart skipped: cannot resolve scheduled target (status=%d)",
+				   radio_status);
+			ret = -radio_status;
+		} else {
+			ret = restart_wifi_rt(radio_on, 1);
+		}
 	}
 #if BOARD_HAS_5G_RADIO
 	else if (!strcmp(base, "radio5_toggle")) {
@@ -3659,10 +3693,18 @@ main(int argc, char **argv)
 		}
 	}
 	else if (!strcmp(base, "radio5_restart")) {
-		int radio_on = get_enabled_radio_wl();
-		if (radio_on)
-			radio_on = is_radio_allowed_wl();
-		ret = restart_wifi_wl(radio_on, 1);
+		int radio_on = 0;
+		int radio_status = wireless_radio_restart_target_status(1, &radio_on);
+
+		if (radio_status != 0) {
+			errno = radio_status;
+			logmessage(LOGNAME,
+				   "5GHz radio restart skipped: cannot resolve scheduled target (status=%d)",
+				   radio_status);
+			ret = -radio_status;
+		} else {
+			ret = restart_wifi_wl(radio_on, 1);
+		}
 	}
 #endif
 	else if (!strcmp(base, "lan_eeprom_mac")) {
