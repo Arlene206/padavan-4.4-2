@@ -24,6 +24,9 @@ on:
       - "trunk/user/rc/src/tests/samba_config_file.c"
       - "trunk/user/rc/src/samba_passdb_policy.h"
       - "trunk/user/rc/src/tests/samba_passdb_policy.c"
+      - "trunk/user/rc/src/samba_child_wait_policy.h"
+      - "trunk/user/rc/src/tests/samba_child_wait_policy.c"
+      - "scripts/check_samba_child_wait.py"
       - "trunk/user/rc/src/samba_config_transaction.h"
       - "trunk/user/rc/src/tests/samba_config_transaction.c"
       - "scripts/check_samba_transaction_durability.py"
@@ -57,6 +60,9 @@ on:
       - "trunk/user/rc/src/tests/samba_config_file.c"
       - "trunk/user/rc/src/samba_passdb_policy.h"
       - "trunk/user/rc/src/tests/samba_passdb_policy.c"
+      - "trunk/user/rc/src/samba_child_wait_policy.h"
+      - "trunk/user/rc/src/tests/samba_child_wait_policy.c"
+      - "scripts/check_samba_child_wait.py"
       - "trunk/user/rc/src/samba_config_transaction.h"
       - "trunk/user/rc/src/tests/samba_config_transaction.c"
       - "scripts/check_samba_transaction_durability.py"
@@ -87,6 +93,11 @@ jobs:
             trunk/user/rc/src/tests/samba_passdb_policy.c \
             -o /tmp/samba-passdb-policy
           /tmp/samba-passdb-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/samba_child_wait_policy.c \
+            -o /tmp/samba-child-wait-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/samba-child-wait-policy
           cc -std=gnu89 -Wall -Wextra -Werror \
             -I trunk/user/rc/src \
             trunk/user/rc/src/tests/samba_config_transaction.c \
@@ -800,3 +811,5 @@ jobs:
 
       - name: Verify Samba paired-transaction durability ordering
         run: python3 scripts/check_samba_transaction_durability.py
+      - name: Verify bounded smbpasswd child wait and exact-child cleanup
+        run: python3 scripts/check_samba_child_wait.py

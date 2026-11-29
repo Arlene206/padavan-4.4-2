@@ -47,6 +47,7 @@
 #include "process_inventory.h"
 #include "service_wait_policy.h"
 #include "rc_io_retry_policy.h"
+#include "samba_child_wait_policy.h"
 #include "service_daemon_wait_policy.h"
 #include "storage_operation_lock.h"
 #include "samba_share_policy.h"
@@ -795,6 +796,41 @@ samba_write_all(int fd, const char *data, size_t length)
 	return 0;
 }
 
+
+static pid_t
+samba_smbpasswd_waitpid(pid_t child, int *status, int options, void *context)
+{
+	(void)context;
+	return waitpid(child, status, options);
+}
+
+static int
+samba_smbpasswd_kill(pid_t child, int signal_number, void *context)
+{
+	(void)context;
+	return kill(child, signal_number);
+}
+
+static int
+samba_smbpasswd_sigprocmask(int how, const sigset_t *set,
+			    sigset_t *old_set, void *context)
+{
+	(void)context;
+	return sigprocmask(how, set, old_set);
+}
+
+static int
+samba_wait_smbpasswd_child(pid_t child, int *status)
+{
+	const struct samba_child_wait_ops ops = {
+		samba_smbpasswd_waitpid,
+		samba_smbpasswd_kill,
+		samba_smbpasswd_sigprocmask
+	};
+
+	return samba_child_wait_for_exit(child, status, &ops, NULL);
+}
+
 /* Pass plaintext credentials only through a private unlinked stdin file. */
 static int
 samba_run_smbpasswd(const char *passdb_path, const char *username,
@@ -803,7 +839,7 @@ samba_run_smbpasswd(const char *passdb_path, const char *username,
 	char input_path[] = "/tmp/.smbpasswd-input.XXXXXX";
 	char newline = '\n';
 	int input_fd = -1, status, saved_errno;
-	pid_t child, waited;
+	pid_t child;
 
 	if (!samba_passdb_password_is_safe(password))
 		return -1;
@@ -846,12 +882,12 @@ samba_run_smbpasswd(const char *passdb_path, const char *username,
 	close(input_fd);
 	input_fd = -1;
 
-	do {
-		waited = waitpid(child, &status, 0);
-	} while (waited < 0 && errno == EINTR);
-
-	if (waited != child || !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+	if (samba_wait_smbpasswd_child(child, &status) != 0)
 		return -1;
+	if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+		errno = EIO;
+		return -1;
+	}
 
 	return 0;
 

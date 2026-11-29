@@ -1,3 +1,13 @@
+## 2026-11-29 — Bound Samba passdb child wait after EINTR storms
+
+- Parent main SHA: 492b0d6eab7556d26e2b21de7bbe4948bcc0094a; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Replaced the unbounded `waitpid(child, ..., 0)` EINTR loop in `samba_run_smbpasswd()` with a shared child-wait policy and production syscall adapters. The policy caps consecutive interruptions at the RC I/O retry budget.
+- On exhaustion, it fences the exact child against SIGCHLD-handler reaping/PID reuse, kills only a confirmed-live child, reaps it before the caller's passdb transaction rollback, and restores the original signal mask. If masking fails, it avoids unsafe PID signalling and still collects the child before returning failure.
+- Added a real fork/wait regression for below-budget retries, over-budget SIGKILL + mandatory reap, and ECHILD without signalling an unowned PID; added a source checker and Samba push/PR workflow integration.
+- Local standalone GNU89/Werror ASan/UBSan child-wait policy regression: PASS. Exact-SHA Samba workflow, downstream checks and XY-C1 verification remain pending; no L3/L4 claim.
+
+---
+
 ## 2026-11-28 — Bound shared shutils file and stdio EINTR retries
 
 - Parent main SHA: e3d809c48323d70463f153896217eaeaf85d1968; frozen backup unchanged.
