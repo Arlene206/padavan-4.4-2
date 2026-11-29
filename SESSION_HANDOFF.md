@@ -31,7 +31,7 @@ UQMI/libubox child reaper:
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; documentation edits are conditional. Every session MUST compare this checkpoint against live source SHA, exact-head Actions, validation boundary, blockers and first action. If accurate, do not make a documentation-only commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST compare this checkpoint against live source SHA, exact-head Actions, validation boundary, blockers and first action. If accurate, do not make a documentation-only commit.
 
 ## Cross-session execution mandate
 
