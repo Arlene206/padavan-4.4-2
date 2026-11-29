@@ -5,6 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <poll.h>
+#include <sys/file.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 /* Inject EINTR specifically into the staged metadata-file durability barrier. */
@@ -205,6 +208,68 @@ test_qmi_owner_session_preflight_two_device_arbitration(const char *directory)
 					 owner_port_id, sizeof(owner_port_id)) == ENOENT);
 }
 
+
+static void
+test_qmi_session_lock_serializes_forked_waiter(const char *directory)
+{
+	char lock_path[256], signal_byte;
+	int lock_fd, pipe_fd[2], child_fd, poll_status, wait_status;
+	pid_t child;
+	struct pollfd ready;
+
+	poll_status = snprintf(lock_path, sizeof(lock_path),
+			      "%s/qmi-session.lock", directory);
+	assert(poll_status > 0 && poll_status < (int)sizeof(lock_path));
+	lock_fd = modem_qmi_session_lock_acquire(lock_path);
+	assert(lock_fd >= 0);
+	assert(pipe(pipe_fd) == 0);
+
+	child = fork();
+	assert(child >= 0);
+	if (child == 0) {
+		close(pipe_fd[0]);
+		child_fd = open(lock_path, O_RDWR | O_NOFOLLOW | O_CLOEXEC);
+		if (child_fd < 0)
+			_exit(10);
+		if (flock(child_fd, LOCK_EX | LOCK_NB) == 0) {
+			(void)write(pipe_fd[1], "E", 1);
+			_exit(11);
+		}
+		if (errno != EWOULDBLOCK && errno != EAGAIN)
+			_exit(12);
+		if (write(pipe_fd[1], "B", 1) != 1)
+			_exit(13);
+		/* This blocks until the parent releases the helper-owned flock. */
+		if (flock(child_fd, LOCK_EX) != 0)
+			_exit(14);
+		if (write(pipe_fd[1], "A", 1) != 1)
+			_exit(15);
+		(void)flock(child_fd, LOCK_UN);
+		close(child_fd);
+		close(pipe_fd[1]);
+		_exit(0);
+	}
+
+	close(pipe_fd[1]);
+	ready.fd = pipe_fd[0];
+	ready.events = POLLIN;
+	ready.revents = 0;
+	assert(poll(&ready, 1, 2000) == 1);
+	assert(read(pipe_fd[0], &signal_byte, 1) == 1 && signal_byte == 'B');
+
+	/* The competing process proved the lock was held and is now blocked. */
+	ready.revents = 0;
+	assert(poll(&ready, 1, 100) == 0);
+	assert(modem_qmi_session_lock_release(lock_fd) == 0);
+
+	ready.revents = 0;
+	assert(poll(&ready, 1, 2000) == 1);
+	assert(read(pipe_fd[0], &signal_byte, 1) == 1 && signal_byte == 'A');
+	close(pipe_fd[0]);
+	assert(waitpid(child, &wait_status, 0) == child);
+	assert(WIFEXITED(wait_status) && WEXITSTATUS(wait_status) == 0);
+}
+
 int
 main(void)
 {
@@ -329,6 +394,7 @@ main(void)
 					 owner_port_id, sizeof(owner_port_id)) == 0);
 	assert(owner_devnum == 7 && strcmp(owner_port_id, "1-1.2") == 0);
 	test_qmi_owner_session_preflight_two_device_arbitration(directory);
+	test_qmi_session_lock_serializes_forked_waiter(directory);
 
 	/* The global QMI lock serializes different control-node/hotplug callers. */
 	n = snprintf(lock_path, sizeof(lock_path), "%s/qmi-session.lock", root);

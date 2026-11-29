@@ -1,3 +1,21 @@
+## 2026-11-29 — Add cross-process QMI flock serialization regression
+
+- Parent main SHA: `d0a9ab1ba74fd62ab877595dccc447da80115b47`. The preceding owner-arbitration filesystem regression is committed as `d0a9ab1ba74fd62ab877595dccc447da80115b47`; inspect its exact-SHA Actions before treating the new test as verified.
+- Extended the GNU89 node-file regression to fork a competing process against the real `modem_qmi_session_lock_acquire()` lock file. The child first proves nonblocking exclusive flock is denied while the parent owns the helper lock, then blocks on exclusive flock; the parent proves no acquisition notification arrives before unlock and that the child acquires afterward. This tests actual cross-process serialization, not only the policy predicate.
+- The USB workflow source contract pins the test's invocation and both lock acquisition modes. No local test run or target build is claimed.
+
+## First action for the next GPT
+
+1. Inspect exact-head USB/AI Actions for this lock-contention regression. Fix compile/test/source-contract failures at the causal step.
+2. Inspect exact-SHA Actions for parent `d0a9ab1...` if not already complete; the two-device filesystem preflight test must pass before extending further.
+3. Continue with a rollback-retention regression that simulates failed stop/PDH/CID cleanup and proves saved physical owner and WDS CID markers remain available for retry. Then rerun XY-C1 build/TRX/artifact checks on the current source SHA.
+
+## Session boundary
+
+Before context exhaustion, finish a bounded source slice, commit atomically, inspect exact-SHA Actions and leave the exact next task. Continue on `main`; preserve the frozen backup and never force-push.
+
+---
+
 ## 2026-11-29 — Add executable two-device persisted QMI-owner regression
 
 - Parent main SHA: `5b8b88ec4b7635b9fac0dfbbbeb9a5855898212a`. The escaped-newline correction `5b8b88ec4b7635b9fac0dfbbbeb9a5855898212a` is verified: USB modem #46206333013 PASS and AI handoff #46206332987 PASS, both on that exact SHA.

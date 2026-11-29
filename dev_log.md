@@ -1,3 +1,12 @@
+## 2026-11-29 08:30:54 CST (UTC+8) — Test global QMI flock blocking across processes
+
+- Parent SHA: `d0a9ab1ba74fd62ab877595dccc447da80115b47`. The previous commit `d0a9ab1...` adds a filesystem-level two-modem owner-preflight regression; its exact Actions must be inspected independently.
+- Added a fork/pipe/poll GNU89 regression around `modem_qmi_session_lock_acquire()`: while the parent holds the actual lock, the child confirms nonblocking flock contention, emits a marker and blocks; only after parent release can it emit the acquired marker. The workflow contract verifies both child flock attempts and the registered test invocation.
+- No local host test, firmware build, TRX or hardware result is claimed. Exact-head Actions for this lock test are pending.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:28:28 CST (UTC+8) — Add executable two-device QMI owner preflight regression
 
 - Parent SHA: `5b8b88ec4b7635b9fac0dfbbbeb9a5855898212a`. Exact USB #46206333013 PASS and AI #46206332987 PASS on this SHA after the escaped-newline contract repair.

@@ -569,6 +569,11 @@ jobs:
           assert "test_qmi_owner_hotplug_cleanup_requires_exact_owner_and_complete_markers();" in retry_test
           assert '#include "../modem_wan_start_policy.h"' in test
           assert "test_qmi_owner_session_preflight_two_device_arbitration(directory);" in test
+          assert "test_qmi_session_lock_serializes_forked_waiter(directory);" in test
+          assert "flock(child_fd, LOCK_EX | LOCK_NB)" in test
+          assert "flock(child_fd, LOCK_EX)" in test
+          assert "poll(&ready, 1, 100)" in test
+
           assert "modem_qmi_owner_session_preflight(" in test
           assert '"1-1.2", 7' in test and '"1-1.3", 8' in test
 
