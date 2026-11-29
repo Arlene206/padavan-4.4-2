@@ -1,3 +1,15 @@
+## 2026-11-30 01:37 CST (UTC+8) — Deconfigure an active DHCP lease when daemon PID publication fails
+
+- Parent main SHA: `0c65b1490b53e4f2e2e7ffabc5ab8ddb22520072`.
+- `client_background()` forks through `bb_daemonize(0)` and then atomically republishes the pidfile with the child PID/start-time identity. If the publication failed, it called `bb_perror_msg_and_die()`. On the BOUND path, the address and lease deadlines had already been committed by the event script; immediate exit could leave the router configured with no daemon to renew or expire the lease.
+- Changed `client_background()` to return the publication error. The discovery-only `-b` caller exits nonzero without a lease; the post-BOUND caller schedules `DECONFIG_PENDING`, retries deconfiguration until successful, then exits nonzero. Added `udhcpc_background_failure_requires_deconfig()` policy coverage and checker assertions pinning both branches, the pending-deconfig transition and nonzero exit.
+- No production build or local test is claimed because no checkout is mounted. Exact-head DHCP policy Actions and XY-C1 Build/TRX/artifact are pending on THIS COMMIT.
+- Parent exact SHA `0c65b149`: p910nd #46289989769, MiniUPnP #46289989768 and AI handoff #46289989774 PASS. XY-C1 #46289470413 was still IN_PROGRESS on p910nd production SHA `a1718459`; it is not same-SHA evidence for this DHCP change.
+- Resulting commit: THIS COMMIT.
+- Next: inspect exact-head udhcpc regression/source-contract and XY-C1 results. If either remains pending, continue an independent DHCPv4 failover issue.
+
+---
+
 ## 2026-11-30 01:30 CST (UTC+8) — Fix remaining p910nd EOF source-checker spacing
 
 - Parent main SHA: `5630b2312df55846dfbeaa4f506a6b884902a1b7`.

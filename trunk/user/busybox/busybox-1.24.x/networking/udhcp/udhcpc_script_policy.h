@@ -664,5 +664,16 @@ udhcpc_message_type_option_length_valid(int lookup_status,
 	return lookup_status == 1 && option_length == 1U;
 }
 
+
+/*
+ * A post-bind daemonization failure leaves the address active but the daemon
+ * unmanageable unless the lease is removed before the child exits.
+ */
+static inline int
+udhcpc_background_failure_requires_deconfig(int lease_active)
+{
+	return lease_active != 0;
+}
+
 #endif /* UDHCP_SCRIPT_POLICY_H */
 

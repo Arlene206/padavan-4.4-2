@@ -624,6 +624,13 @@ static int test_pending_deconfig_manual_stop_releases_existing_lease(void)
 	return 0;
 }
 
+static int test_background_pidfile_failure_cleans_only_an_active_lease(void)
+{
+	CHECK(!udhcpc_background_failure_requires_deconfig(0));
+	CHECK(udhcpc_background_failure_requires_deconfig(1));
+	return 0;
+}
+
 static int test_discovery_retry_delay_has_one_second_floor(void)
 {
 	CHECK(udhcpc_retry_delay(5) == 5);
@@ -1161,6 +1168,7 @@ int main(void)
 	    test_leasefail_and_decline_backoff_have_one_second_floor() != 0 ||
 	    test_failed_packet_send_blocks_dhcp_reselection_until_retry() != 0 ||
 	    test_pending_deconfig_manual_stop_releases_existing_lease() != 0 ||
+	    test_background_pidfile_failure_cleans_only_an_active_lease() != 0 ||
 	    test_initial_acquisition_retries_selected_request() != 0 ||
 	    test_nonpositive_retry_interval_is_throttled() != 0 ||
 	    test_discovery_retry_delay_has_one_second_floor() != 0 ||

@@ -717,6 +717,29 @@ assert "return retry_timeout > 0 ? retry_timeout : 1;" in policy
 assert "test_discovery_retry_delay_has_one_second_floor" in test
 assert "test_discovery_retry_delay_has_one_second_floor() != 0" in test
 
+# If daemonizing succeeds but atomically republishing the child PID identity
+# fails, never leave a bound address running without a manageable renewer.
+background_body = function_body(dhcpc, "static int client_background(")
+assert "return -1;" in background_body
+assert "return 0;" in background_body
+assert "bb_perror_msg_and_die" not in background_body
+assert dhcpc.count("if (client_background() != 0)") == 2
+assert "udhcpc_background_failure_requires_deconfig" in policy
+assert "test_background_pidfile_failure_cleans_only_an_active_lease" in test
+assert "udhcpc_background_failure_requires_deconfig(state == BOUND)" in client_main
+bound_background_failure = client_main[client_main.index(
+    "if (client_background() != 0)", client_main.index("state = BOUND;")
+):client_main.index("continue; /* back to main loop */",
+    client_main.index("if (client_background() != 0)", client_main.index("state = BOUND;")))]
+assert "udhcpc_schedule_deconfig_retry(RELEASED, 0," in bound_background_failure
+assert "background_pidfile_failed = 1;" in bound_background_failure
+assert "goto ret0;" in bound_background_failure
+assert "retval = background_pidfile_failed ? 1 : 0;" in client_main
+leasefail_background = leasefail[leasefail.index("if (client_background() != 0)"):]
+assert "retval = 1;" in leasefail_background
+assert "goto ret;" in leasefail_background
+
+
 
 arpping_body = function_body(arpping_source, "int FAST_FUNC arpping(")
 arpping_compact = "".join(arpping_body.split())

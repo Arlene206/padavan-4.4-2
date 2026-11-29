@@ -1375,13 +1375,14 @@ failed:
 }
 
 #if BB_MMU
-static void client_background(void)
+static int client_background(void)
 {
 	bb_daemonize(0);
 	logmode &= ~LOGMODE_STDIO;
 	/* rewrite pidfile, as our pid is different now */
 	if (write_udhcpc_pidfile(client_config.pidfile) != 0)
-		bb_perror_msg_and_die("cannot publish identity PID file %s", client_config.pidfile);
+		return -1;
+	return 0;
 }
 #endif
 
@@ -1505,6 +1506,7 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 	IF_FEATURE_UDHCPC_ARPING(unsigned arpping_ms;)
 	int max_fd;
 	int retval;
+	int background_pidfile_failed = 0;
 	int script_status;
 	fd_set rfds;
 
@@ -1767,7 +1769,14 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 #if BB_MMU /* -b is not supported on NOMMU */
 				if (opt & OPT_b) { /* background if no lease */
 					bb_info_msg("No lease, forking to background");
-					client_background();
+					if (client_background() != 0) {
+						int background_errno = errno ? errno : EIO;
+
+						bb_error_msg("cannot publish identity PID file %s after backgrounding without a lease (errno %d)",
+							client_config.pidfile, background_errno);
+						retval = 1;
+						goto ret;
+					}
 					/* do not background again! */
 					opt = ((opt & ~OPT_b) | OPT_f);
 				} else
@@ -2531,7 +2540,23 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 				opt &= ~OPT_n;
 #if BB_MMU /* NOMMU case backgrounded earlier */
 				if (!(opt & OPT_f)) {
-					client_background();
+					if (client_background() != 0) {
+						int background_errno = errno ? errno : EIO;
+
+						if (udhcpc_background_failure_requires_deconfig(state == BOUND)) {
+							bb_error_msg("cannot publish identity PID file %s after binding (errno %d); deconfiguring active lease",
+								client_config.pidfile, background_errno);
+							udhcpc_schedule_deconfig_retry(RELEASED, 0,
+								tryagain_timeout, &timeout, &packet_num,
+								&already_waited_sec);
+							background_pidfile_failed = 1;
+							goto ret0;
+						}
+						bb_error_msg("cannot publish identity PID file %s after backgrounding (errno %d)",
+							client_config.pidfile, background_errno);
+						retval = 1;
+						goto ret;
+					}
 					/* do not background again! */
 					opt = ((opt & ~OPT_b) | OPT_f);
 				}
@@ -2621,7 +2646,7 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 			release_status = udhcp_run_script(NULL, "deconfig");
 		}
 	}
-	retval = 0;
+	retval = background_pidfile_failed ? 1 : 0;
  ret:
 	/* Keep the final PID/start_time record: stale identity is harmless and
 	 * unlink-by-path can race a new publisher. */
