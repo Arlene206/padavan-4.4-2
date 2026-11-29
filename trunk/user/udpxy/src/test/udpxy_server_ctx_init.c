@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/resource.h>
@@ -48,6 +49,32 @@ test_successful_init_and_idempotent_free(void)
 
     flags = fcntl(ctx.cpipe[0], F_GETFL);
     assert(flags >= 0 && (flags & O_NONBLOCK) != 0);
+    flags = fcntl(ctx.cpipe[1], F_GETFL);
+    assert(flags >= 0 && (flags & O_NONBLOCK) != 0);
+
+    /*
+     * Fill the writer until EAGAIN. Since each write is PIPE_BUF-sized,
+     * O_NONBLOCK must fail atomically rather than strand a worker process.
+     */
+    {
+        char chunk[PIPE_BUF];
+        ssize_t written;
+        size_t writes = 0;
+
+        memset(chunk, 0x5a, sizeof(chunk));
+        do {
+            written = write(ctx.cpipe[1], chunk, sizeof(chunk));
+            if (written == (ssize_t)sizeof(chunk))
+                ++writes;
+            else if (written < 0 && errno == EINTR)
+                continue;
+            else
+                break;
+        } while (writes < 65536U);
+        assert(writes > 0);
+        assert(written == -1);
+        assert(errno == EAGAIN || errno == EWOULDBLOCK);
+    }
 
     free_server_ctx(&ctx);
     assert_context_released(&ctx);

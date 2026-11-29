@@ -10,6 +10,8 @@ on:
       - "trunk/user/udpxy/src/udpxy_select_fd_policy.h"
       - "trunk/user/udpxy/src/test/udpxy_select_fd_policy.c"
       - "scripts/check_udpxy_select_fds.py"
+      - "trunk/user/udpxy/src/test/udpxy_server_ctx_init.c"
+      - "trunk/user/udpxy/src/ctx.c"
   pull_request:
     paths:
       - ".github/workflows/udpxy-select-fd-stability.yml"
@@ -18,6 +20,8 @@ on:
       - "trunk/user/udpxy/src/udpxy_select_fd_policy.h"
       - "trunk/user/udpxy/src/test/udpxy_select_fd_policy.c"
       - "scripts/check_udpxy_select_fds.py"
+      - "trunk/user/udpxy/src/test/udpxy_server_ctx_init.c"
+      - "trunk/user/udpxy/src/ctx.c"
 
 permissions:
   contents: read

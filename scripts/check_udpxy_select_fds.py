@@ -61,6 +61,9 @@ free_body = ctx_source[free_start:free_end]
 assert "ctx->lsockfd = -1;" in init_body
 assert "ctx->cpipe[0] = -1;" in init_body and "ctx->cpipe[1] = -1;" in init_body
 assert "max > ((size_t)-1) / sizeof(struct client_ctx)" in init_body
+assert "fcntl(ctx->cpipe[0], F_GETFL)" in init_body
+assert "fcntl(ctx->cpipe[1], F_GETFL)" in init_body
+assert init_body.count("O_NONBLOCK") >= 2
 assert "goto fail;" in init_body and "free_server_ctx(ctx);" in init_body
 assert "ctx->cpipe[i] = -1;" in free_body and "ctx->lsockfd = -1;" in free_body
 for path in SOURCES:
@@ -74,6 +77,8 @@ for path in SOURCES:
     assert listener_cleanup < source.index("return rc;", listener_cleanup), path
 for token in (
     "test_successful_init_and_idempotent_free",
+    "PIPE_BUF",
+    "errno == EAGAIN || errno == EWOULDBLOCK",
     "test_allocation_overflow_fails_closed",
     "test_pipe_failure_releases_client_table_in_child",
     "UDPXY server context initialization cleanup regression: PASS",

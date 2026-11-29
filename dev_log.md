@@ -1,3 +1,11 @@
+## 2026-11-29 — Make both UDPXY statistics-pipe ends non-blocking
+
+- The context initializer only set `O_NONBLOCK` on the statistics pipe's read end. The existing worker-side `tpstat_update()` explicitly tolerates `EAGAIN` when the pipe is full, but the write descriptor was blocking, so a busy router could instead stall a forked request worker while it writes a statistics record.
+- Set both pipe descriptors non-blocking and route either fcntl failure through the just-added context cleanup path. Extend the production-linked sanitizer test to verify both flags and fill the pipe with atomic `PIPE_BUF` writes until `EAGAIN`, proving the writer doesn't block. Add the initializer and test paths to both workflow path filters.
+- Exact-head UDPXY host regression and XY-C1 build are required; no hardware IPTV result is claimed.
+
+---
+
 ## 2026-11-29 — Repair UDPXY checker anchors and restore mandatory handoff checkpoint
 
 - Exact-head UDPXY run #46245521269 on `719b8b183b5106d0dcaef0520d31dbbfa1871b5e` passed both GNU89 ASan/UBSan binaries (FD_SETSIZE policy and production-linked server-context cleanup) but its source checker failed because the newly added Python search string contained a doubled backslash and therefore did not match the C function's newline-separated declaration.

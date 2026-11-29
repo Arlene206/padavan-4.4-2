@@ -98,11 +98,21 @@ init_server_ctx( struct server_ctx* ctx,
         goto fail;
     }
 
-    /* The server's statistics pipe read end must not block. */
+    /*
+     * Both ends are non-blocking: the select loop drains the read end, while
+     * forked request workers must never block when the statistics pipe fills.
+     * tpstat_update() already treats EAGAIN as a dropped interval.
+     */
     if (-1 == (flags = fcntl(ctx->cpipe[0], F_GETFL)) ||
         -1 == fcntl(ctx->cpipe[0], F_SETFL, flags | O_NONBLOCK)) {
         saved_errno = (errno != 0) ? errno : EIO;
-        failure_step = "fcntl(O_NONBLOCK)";
+        failure_step = "fcntl(read pipe O_NONBLOCK)";
+        goto fail;
+    }
+    if (-1 == (flags = fcntl(ctx->cpipe[1], F_GETFL)) ||
+        -1 == fcntl(ctx->cpipe[1], F_SETFL, flags | O_NONBLOCK)) {
+        saved_errno = (errno != 0) ? errno : EIO;
+        failure_step = "fcntl(write pipe O_NONBLOCK)";
         goto fail;
     }
 
