@@ -15,6 +15,7 @@
 #include <process_pidfile.h>
 #include "inicd_signal_policy.h"
 #include "inicd_start_policy.h"
+#include "inicd_lifecycle_lock.h"
 #include "service_wait_policy.h"
 
 #define INICD_POLL_INTERVAL 15
@@ -58,8 +59,8 @@ inicd_cleanup(void)
 	 */
 }
 
-int
-stop_inicd(void)
+static int
+stop_inicd_unlocked(void)
 {
 	char *services[] = { "inicd", NULL };
 	const char *pidfiles[] = { INICD_PID_FILE, NULL };
@@ -69,6 +70,68 @@ stop_inicd(void)
 
 int
 start_inicd(void)
+{
+	int lock_fd, status, saved_errno, release_errno;
+
+	lock_fd = inicd_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		status = errno > 0 ? errno : EIO;
+		errno = status;
+		logmessage("inicd",
+			   "Startup refused: cannot acquire lifecycle lock (status=%d)",
+			   status);
+		return status;
+	}
+
+	status = start_inicd_unlocked();
+	saved_errno = status > 0 ? status : errno;
+	if (inicd_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			errno = release_errno;
+			logmessage("inicd",
+				   "Startup failed: cannot release lifecycle lock (status=%d)",
+				   release_errno);
+			return release_errno;
+		}
+	}
+	errno = saved_errno;
+	return status;
+}
+
+int
+stop_inicd(void)
+{
+	int lock_fd, status, saved_errno, release_errno;
+
+	lock_fd = inicd_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+		errno = lock_status;
+		logmessage("inicd",
+			   "Stop refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return -1;
+	}
+
+	status = stop_inicd_unlocked();
+	saved_errno = errno;
+	if (inicd_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			errno = release_errno;
+			logmessage("inicd",
+				   "Stop failed: cannot release lifecycle lock (status=%d)",
+				   release_errno);
+			return -1;
+		}
+	}
+	errno = saved_errno;
+	return status;
+}
+
+static int
+start_inicd_unlocked(void)
 {
 	struct process_snapshot snapshot;
 	struct process_identity identity;

@@ -56,6 +56,8 @@ source = read("trunk/user/rc/src/inicd.c")
 policy = read("trunk/user/rc/src/inicd_signal_policy.h")
 start_policy = read("trunk/user/rc/src/inicd_start_policy.h")
 start_test = read("trunk/user/rc/src/tests/inicd_start_policy.c")
+lock_header = read("trunk/user/rc/src/inicd_lifecycle_lock.h")
+lock_test = read("trunk/user/rc/src/tests/inicd_lifecycle_lock.c")
 test = read("trunk/user/rc/src/tests/inicd_signal_policy.c")
 schedule_policy = read("trunk/user/rc/src/wireless_guest_schedule_policy.h")
 schedule_test = read("trunk/user/rc/src/tests/wireless_guest_schedule_policy.c")
@@ -115,7 +117,14 @@ assert timer_start < timer_failure < publish_failure
 assert "Failed to publish identity PID file" in main[publish_failure:]
 assert "inicd_cleanup();" in main[publish_failure:publish_failure + 500]
 
-start = function_body(source, "start_inicd(void)")
+start_wrapper = function_body(source, "start_inicd(void)")
+start_lock_acquire = start_wrapper.index("lock_fd = inicd_lifecycle_lock_acquire();")
+start_operation = start_wrapper.index("status = start_inicd_unlocked();")
+start_lock_release = start_wrapper.index("inicd_lifecycle_lock_release(lock_fd)")
+assert start_lock_acquire < start_operation < start_lock_release
+assert "Startup refused: cannot acquire lifecycle lock" in start_wrapper
+assert "cannot release lifecycle lock" in start_wrapper
+start = function_body(source, "start_inicd_unlocked(void)")
 inventory = start.index('process_inventory_scan("inicd", &snapshot)')
 unknown_gate = start.index("if (presence == PROCESS_PRESENCE_UNKNOWN)", inventory)
 existing_gate = start.index("if (presence == PROCESS_PRESENCE_RUNNING)", unknown_gate)
@@ -145,11 +154,26 @@ assert "inicd_alarmtimer(0)" in cleanup
 assert "remove(INICD_PID_FILE)" not in cleanup
 assert "replacement daemon may already have atomically published a newer one" in source
 
-pidfile_stop = function_body(source, "stop_inicd(void)")
+stop_wrapper = function_body(source, "stop_inicd(void)")
+stop_lock_acquire = stop_wrapper.index("lock_fd = inicd_lifecycle_lock_acquire();")
+stop_operation = stop_wrapper.index("status = stop_inicd_unlocked();")
+stop_lock_release = stop_wrapper.index("inicd_lifecycle_lock_release(lock_fd)")
+assert stop_lock_acquire < stop_operation < stop_lock_release
+assert "Stop refused: cannot acquire lifecycle lock" in stop_wrapper
+assert "cannot release lifecycle lock" in stop_wrapper
+pidfile_stop = function_body(source, "stop_inicd_unlocked(void)")
 assert 'char *services[] = { "inicd", NULL };' in pidfile_stop
 assert 'const char *pidfiles[] = { INICD_PID_FILE, NULL };' in pidfile_stop
 assert 'kill_services_with_pidfiles(services, pidfiles, "inicd", 0, 3, 1)' in pidfile_stop
 assert "killall" not in pidfile_stop
+for token in ("O_NOFOLLOW", "F_SETLK", "st_nlink != 1",
+              "st_uid != geteuid()", "st_mode & 077",
+              "service_wait_seconds(1)", "rc_lifecycle_lock_retry_interrupted"):
+    assert token in lock_header
+assert "Never unlink this inode while locked" in lock_header
+for token in ("test_rejects_symlink", "test_rejects_hard_link",
+              "test_serializes_processes_and_reports_timeout"):
+    assert token in lock_test
 assert 'int process_pidfile_write(const char *path, const char *process_name);' in pidfile_header
 assert "return -errno;" in function_body(source, "inicd_alarmtimer(unsigned long sec)")
 
@@ -277,6 +301,8 @@ paths = (
     ".github/workflows/inicd-signal-stability.yml",
     "scripts/check_inicd_signals.py",
     "trunk/user/rc/src/inicd.c",
+    "trunk/user/rc/src/inicd_lifecycle_lock.h",
+    "trunk/user/rc/src/tests/inicd_lifecycle_lock.c",
     "trunk/user/rc/src/inicd_signal_policy.h",
     "trunk/user/rc/src/tests/inicd_signal_policy.c",
     "trunk/user/rc/src/net_wifi.c",

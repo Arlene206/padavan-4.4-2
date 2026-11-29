@@ -6,6 +6,8 @@ on:
       - ".github/workflows/inicd-signal-stability.yml"
       - "scripts/check_inicd_signals.py"
       - "trunk/user/rc/src/inicd.c"
+      - "trunk/user/rc/src/inicd_lifecycle_lock.h"
+      - "trunk/user/rc/src/tests/inicd_lifecycle_lock.c"
       - "trunk/user/rc/src/inicd_signal_policy.h"
       - "trunk/user/rc/src/tests/inicd_start_policy.c"
       - "trunk/user/rc/src/inicd_start_policy.h"
@@ -24,6 +26,8 @@ on:
       - ".github/workflows/inicd-signal-stability.yml"
       - "scripts/check_inicd_signals.py"
       - "trunk/user/rc/src/inicd.c"
+      - "trunk/user/rc/src/inicd_lifecycle_lock.h"
+      - "trunk/user/rc/src/tests/inicd_lifecycle_lock.c"
       - "trunk/user/rc/src/inicd_signal_policy.h"
       - "trunk/user/rc/src/tests/inicd_signal_policy.c"
       - "trunk/user/rc/src/net_wifi.c"
@@ -63,5 +67,13 @@ jobs:
             trunk/user/rc/src/tests/inicd_start_policy.c \
             -o /tmp/inicd-start-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/inicd-start-policy
+      - name: Compile and run GNU89 iNIC lifecycle lock regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Itrunk/user/rc/src \
+            trunk/user/rc/src/tests/inicd_lifecycle_lock.c \
+            -o /tmp/inicd-lifecycle-lock
+          ASAN_OPTIONS=detect_leaks=1 /tmp/inicd-lifecycle-lock
       - name: Verify iNIC signal deferral and daemon lifecycle source contracts
         run: python3 scripts/check_inicd_signals.py
