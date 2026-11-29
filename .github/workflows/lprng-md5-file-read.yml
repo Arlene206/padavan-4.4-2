@@ -9,7 +9,6 @@ on:
       - "trunk/user/LPRng/src/src/common/user_auth.c"
       - "trunk/user/LPRng/src/src/include/lprng_md5_file_read_policy.h"
       - "trunk/user/LPRng/src/src/include/lprng_md5_key_policy.h"
-      - "trunk/user/LPRng/src/src/include/lprng_md5_key_policy.h"
       - "trunk/user/LPRng/tests/lprng_md5_file_read_policy.c"
   pull_request:
     paths:
@@ -17,6 +16,7 @@ on:
       - "trunk/user/LPRng/src/src/common/user_auth.c"
       - "trunk/user/LPRng/src/src/include/lprng_md5_file_read_policy.h"
       - "trunk/user/LPRng/tests/lprng_md5_file_read_policy.c"
+      - "trunk/user/LPRng/src/src/include/lprng_md5_key_policy.h"
 
 permissions:
   contents: read
@@ -62,6 +62,29 @@ jobs:
           assert "if (!key || keysize <= 0)" in key_function
           assert "sizeof(keybuffer)" in receive_function
           assert 'DEBUG1("md5key: key' not in key_function
+          auth_secret_markers = (
+              "md5_send: challenge '",
+              "md5_send: decoded challenge '",
+              "md5_send: destkey '",
+              "md5_send: challenge^",
+              "md5_send: filehash '",
+              "md5_send: idstuff len ",
+              "md5_send: result challenge^",
+              "md5_send: sending response '",
+              "md5_receive: response '",
+              "md5_receive: dest '",
+              "md5_receive: challenge '",
+              "md5_receive: destkey '",
+              "md5_receive: challenge^",
+              "md5_receive: filehash '",
+              "md5_receive: idstuff len ",
+              "md5_receive: result challenge^",
+              "md5_receive: calculated hash '",
+              "md5_receive: sent hash '",
+              "Pgp_get_pgppassfd: PGPPASS '",
+          )
+          for marker in auth_secret_markers:
+              assert marker not in source, f"sensitive authentication diagnostic remains: {marker}"
           open_start = receive_function.index("if( (tempfd = Checkwrite(tempfile")
           open_end = receive_function.index('DEBUGF(DRECV1)("md5_receive: starting read dest socket', open_start)
           open_failure = receive_function[open_start:open_end]
@@ -69,5 +92,5 @@ jobs:
           test = Path("trunk/user/LPRng/tests/lprng_md5_file_read_policy.c").read_text()
           assert "test_key_copy_rejects_truncation" in test
           assert "test_key_copy_terminates_the_largest_fitting_value" in test
-          print("PASS: MD5 digests fail closed, keys terminate, and shared secrets are not logged")
+          print("PASS: MD5 I/O/key policy and MD5/PGP authentication secrets are not logged")
           PY

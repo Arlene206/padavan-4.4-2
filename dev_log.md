@@ -1,3 +1,11 @@
+## 2026-11-29 — Remove LPRng authentication secrets from debug logs
+
+- Follow-up review found that removing the raw key from `md5key()` was incomplete: `md5_send()` and `md5_receive()` still logged the shared `destkey`, challenge-derived intermediate values and authentication response hashes; `Pgp_get_pgppassfd()` logged the plaintext `PGPPASS` environment value.
+- Removed the sensitive MD5 challenge/key/file-hash/response diagnostics and the raw PGP passphrase diagnostic while retaining non-content lifecycle/error logging. Extended the exact-source regression contract to forbid these diagnostic markers.
+- Aligned the LPRng workflow push/pull_request path coverage for both MD5 policy headers and removed a duplicate push path. Exact-head host and XY-C1 Actions are required; no local build, printer runtime or device L4 result is claimed.
+
+---
+
 ## 2026-11-29 — Abort MD5 receive when spool staging open fails
 
 - `md5_receive()` reported a failed `Checkwrite()` for its incoming spool file but continued consuming the socket. If the transfer was empty, it could later reopen and digest stale content already at the tempfile path rather than aborting the failed receive.

@@ -629,7 +629,6 @@ int md5_send( int *sock, int transfer_timeout, char *tempfile,
 		"md5_send: zero length challenge");
 		goto error;
 	}
-	DEBUG1("md5_send: challenge '%s'", buffer );
 	n = safestrlen(buffer);
 	if( n == 0 || n % 2 || n/2 > KEY_LENGTH ){
 		SNPRINTF(errmsg, errlen)
@@ -643,10 +642,6 @@ int md5_send( int *sock, int transfer_timeout, char *tempfile,
 		challenge[i] = strtol(smallbuffer,0,16);
 	}
 
-	DEBUG1("md5_send: decoded challenge '%s'",
-		hexstr( challenge, KEY_LENGTH, buffer, sizeof(buffer) ));
-	DEBUG1("md5_send: destkey '%s'", 
-		hexstr( destkey, KEY_LENGTH, buffer, sizeof(buffer) ));
 	/* xor the challenge with the dest key */
 	n = 0;
 	len = destkeylength;
@@ -654,11 +649,7 @@ int md5_send( int *sock, int transfer_timeout, char *tempfile,
 		challenge[i] = (challenge[i]^destkey[n]);
 		n=(n+1)%len;
 	}
-	DEBUG1("md5_send: challenge^destkey '%s'", 
-		hexstr( challenge, KEY_LENGTH, buffer, sizeof(buffer) ));
 
-	DEBUG1("md5_send: challenge^destkey^idkey '%s'", 
-		hexstr( challenge, KEY_LENGTH, buffer, sizeof(buffer) ));
 
 	DEBUG1("md5_send: opening tempfile '%s'", tempfile );
 
@@ -677,8 +668,6 @@ int md5_send( int *sock, int transfer_timeout, char *tempfile,
 		status = JABORT;
 		goto error;
 	}
-	DEBUG1("md5_send: filehash '%s'", 
-		hexstr( filehash, KEY_LENGTH, buffer, sizeof(buffer) ));
 
 	/* xor the challenge with the file key */
 	n = 0;
@@ -688,21 +677,16 @@ int md5_send( int *sock, int transfer_timeout, char *tempfile,
 		n=(n+1)%len;
 	}
 
-	DEBUG1("md5_send: challenge^destkey^idkey^filehash '%s'", 
-		hexstr( challenge, KEY_LENGTH, buffer, sizeof(buffer) ));
 
 	SNPRINTF( smallbuffer, sizeof(smallbuffer)) "%s", dest );
 
 	/* now we xor the buffer with the key */
 	len = safestrlen(smallbuffer);
-	DEBUG1("md5_send: idstuff len %d '%s'", len, smallbuffer );
 	n = 0;
 	for(i = 0; i < len; i++){
 		challenge[n] = (challenge[n]^smallbuffer[i]);
 		n=(n+1)%KEY_LENGTH;
 	}
-	DEBUG1("md5_send: result challenge^destkey^idkey^filehash^idstuff '%s'", 
-		hexstr( challenge, KEY_LENGTH, buffer, sizeof(buffer) ));
 
 	/* now, MD5 hash the string */
 	MDString(challenge, response, KEY_LENGTH, KEY_LENGTH);
@@ -711,7 +695,6 @@ int md5_send( int *sock, int transfer_timeout, char *tempfile,
 	hexstr( response, KEY_LENGTH, buffer, sizeof(buffer) );
 	n = safestrlen(smallbuffer);
 	SNPRINTF(smallbuffer+n, sizeof(smallbuffer)-n-1) " %s", buffer );
-	DEBUG1("md5_send: sending response '%s'", smallbuffer );
 	safestrncat(smallbuffer,"\n");
 	ack = 0;
 	if( (n =  Link_send( RemoteHost_DYN, sock, Send_query_rw_timeout_DYN,
@@ -880,7 +863,6 @@ int md5_receive( int *sock,
 		"md5_receive: response too long");
 		goto error;
 	}
-	DEBUGF(DRECV1)("md5_receive: response '%s'", input );
 
 	dest = input;
 	if( (s = strchr(input,' ')) ) *s++ = 0;
@@ -904,8 +886,6 @@ int md5_receive( int *sock,
 	}
 
 
-	DEBUGF(DRECV1)("md5_receive: dest '%s', hash '%s', prefix '%s'",
-		dest, hash, buffer );
 	if( (destkeylength = md5key( keyfile, dest, keybuffer,
 		sizeof(keybuffer), errmsg, errlen ) ) <= 0 ){
 		goto error;
@@ -978,14 +958,8 @@ int md5_receive( int *sock,
 		close(tempfd); tempfd = -1;
 		goto error;
 	}
-	DEBUG1("md5_receive: filehash '%s'", 
-		hexstr( filehash, KEY_LENGTH, buffer, sizeof(buffer) ));
 	close(tempfd); tempfd = -1;
 
-	DEBUGF(DRECV1)("md5_receive: challenge '%s'",
-		hexstr( challenge, KEY_LENGTH, buffer, sizeof(buffer) ));
-	DEBUGF(DRECV1)("md5_receive: destkey '%s'", 
-		hexstr( destkey, KEY_LENGTH, buffer, sizeof(buffer) ));
 	/* xor the challenge with the dest key */
 	n = 0;
 	len = destkeylength;
@@ -993,15 +967,9 @@ int md5_receive( int *sock,
 		challenge[i] = (challenge[i]^destkey[n]);
 		n=(n+1)%len;
 	}
-	DEBUGF(DRECV1)("md5_receive: challenge^destkey '%s'", 
-		hexstr( challenge, KEY_LENGTH, buffer, sizeof(buffer) ));
-
-	DEBUGF(DRECV1)("md5_receive: challenge^destkey^idkey '%s'", 
-		hexstr( challenge, KEY_LENGTH, buffer, sizeof(buffer) ));
 
 
-	DEBUGF(DRECV1)("md5_receive: filehash '%s'", 
-		hexstr( filehash, KEY_LENGTH, buffer, sizeof(buffer) ));
+
 
 	/* xor the challenge with the file key */
 	n = 0;
@@ -1010,28 +978,21 @@ int md5_receive( int *sock,
 		challenge[i] = (challenge[i]^filehash[n]);
 		n=(n+1)%len;
 	}
-	DEBUGF(DRECV1)("md5_receive: challenge^destkey^idkey^filehash '%s'", 
-		hexstr( challenge, KEY_LENGTH, buffer, sizeof(buffer) ));
 
 
 	/* now we xor the buffer with the key */
 	len = safestrlen(input);
-	DEBUGF(DRECV1)("md5_receive: idstuff len %d '%s'", len, input );
 	n = 0;
 	for(i = 0; i < len; i++){
 		challenge[n] = (challenge[n]^input[i]);
 		n=(n+1)%KEY_LENGTH;
 	}
-	DEBUGF(DRECV1)("md5_receive: result challenge^destkey^idkey^filehash^deststuff '%s'", 
-		hexstr( challenge, KEY_LENGTH, buffer, sizeof(buffer) ));
 
 	/* now, MD5 hash the string */
 	MDString(challenge, response, KEY_LENGTH, KEY_LENGTH);
 
 	hexstr( response, KEY_LENGTH, buffer, sizeof(buffer) );
 
-	DEBUGF(DRECV1)("md5_receive: calculated hash '%s'", buffer );
-	DEBUGF(DRECV1)("md5_receive: sent hash '%s'", hash );
 
 	if( strcmp( buffer, hash ) ){
 		SNPRINTF(errmsg, errlen)
@@ -1098,7 +1059,6 @@ int Pgp_get_pgppassfd( struct line_list *info, char *error, int errlen )
 	if( !Is_server ){
 		char *passphrasefile = Find_str_value(info,"passphrasefile",Value_sep);
 		if( (s = getenv( "PGPPASS" )) ){
-			DEBUG1("Pgp_get_pgppassfd: PGPPASS '%s'", s );
 		} else if( (s = getenv( "PGPPASSFD" )) ){
 			pgppassfd = atoi(s);
 			if( pgppassfd <= 0 || fstat(pgppassfd, &statb ) ){
