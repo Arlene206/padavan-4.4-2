@@ -572,6 +572,17 @@ for path in required + callback_required:
 for path in required[1:]:
     assert xy.count('"' + path + '"') == 1, "missing/duplicate XY-C1 path: " + path
 
+# Manual LAN resolver policy and its regression sources are explicit XY-C1
+# inputs so production changes trigger a firmware build, not just host tests.
+manual_resolver_xy_required = (
+    "trunk/user/rc/src/manual_lan_resolver_policy.h",
+    "trunk/user/rc/src/tests/manual_lan_resolver_policy.c",
+    "scripts/check_manual_lan_resolver_route.py",
+    ".github/workflows/manual-lan-resolver-route.yml",
+)
+for path in manual_resolver_xy_required:
+    assert xy.count('"' + path + '"') == 1, "missing/duplicate XY-C1 path: " + path
+
 # Kernel hostname/domain syscalls are part of the LAN host publication
 # contract: both must be attempted and their first errno must reach deconfig.
 assert '#include "lan_kernel_name_policy.h"' in lan

@@ -65,6 +65,7 @@ class FirmwareInputPathTests(unittest.TestCase):
         for path in (
             "trunk/user/rc/src/tests/manual_lan_resolver_policy.c",
             "scripts/check_manual_lan_resolver_route.py",
+            ".github/workflows/manual-lan-resolver-route.yml",
         ):
             with self.subTest(path=path):
                 self.assertEqual(workflow.count('      - "' + path + '"'), 1)
