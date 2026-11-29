@@ -135,6 +135,8 @@ main(void)
 	char fifo_path[PATH_MAX];
 	char lock_path[PATH_MAX], owner_port_id[64];
 	char overlong_port_id[65];
+	char lock_target_path[PATH_MAX];
+	int lock_target_fd;
 	int lock_fd, second_lock_fd, owner_devnum;
 	struct stat st;
 	FILE *fp;
@@ -261,6 +263,45 @@ main(void)
 	assert(flock(second_lock_fd, LOCK_EX | LOCK_NB) == 0);
 	assert(flock(second_lock_fd, LOCK_UN) == 0);
 	assert(close(second_lock_fd) == 0);
+
+	/*
+	 * Lock paths are filesystem trust boundaries: symlinks, FIFOs and
+	 * hard-linked regular files must not be accepted as the shared inode.
+	 */
+	assert(unlink(lock_path) == 0);
+	n = snprintf(lock_target_path, sizeof(lock_target_path),
+		     "%s/qmi-session-target", root);
+	assert(n > 0 && n < (int)sizeof(lock_target_path));
+	lock_target_fd = open(lock_target_path,
+			     O_CREAT | O_EXCL | O_RDWR | O_NOFOLLOW, 0600);
+	assert(lock_target_fd >= 0);
+	assert(close(lock_target_fd) == 0);
+	assert(symlink(lock_target_path, lock_path) == 0);
+	errno = 0;
+	assert(modem_qmi_session_lock_acquire(lock_path) == -1);
+	assert(errno == ELOOP);
+	assert(access(lock_target_path, F_OK) == 0);
+	assert(unlink(lock_path) == 0);
+	assert(unlink(lock_target_path) == 0);
+
+	/* O_NONBLOCK must let the helper reject a FIFO instead of hanging. */
+	assert(mkfifo(lock_path, 0600) == 0);
+	errno = 0;
+	assert(modem_qmi_session_lock_acquire(lock_path) == -1);
+	assert(errno == EPERM);
+	assert(unlink(lock_path) == 0);
+
+	/* The flock inode must have a single link to prevent lock splitting. */
+	lock_target_fd = open(lock_path,
+			     O_CREAT | O_EXCL | O_RDWR | O_NOFOLLOW, 0600);
+	assert(lock_target_fd >= 0);
+	assert(close(lock_target_fd) == 0);
+	assert(link(lock_path, lock_target_path) == 0);
+	errno = 0;
+	assert(modem_qmi_session_lock_acquire(lock_path) == -1);
+	assert(errno == EPERM);
+	assert(unlink(lock_target_path) == 0);
+	assert(unlink(lock_path) == 0);
 	assert(modem_qmi_owner_file_remove(directory) == 0);
 	assert(modem_qmi_owner_file_remove(directory) == 0);
 

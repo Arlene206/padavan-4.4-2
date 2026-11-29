@@ -1,5 +1,12 @@
 # Session Handoff
 
+## 2026-11-28 — Test QMI lock-file object validation
+
+- Extended the GNU89 modem metadata regression to reject a symlink lock path, a FIFO lock path and a hard-linked regular lock file. The tests verify symlink targets are not opened or changed and that non-regular/multi-link objects fail closed.
+- The existing mutual-exclusion test still confirms a second descriptor cannot take the flock until the first lock is released. Exact-SHA USB workflow will compile and run the expanded regression.
+- Current implementation status and previous SHA-specific validation remain in the sections below.
+
+
 ## 2026-11-29 — Repair the exact-head USB QMI owner-helper validation failures
 
 - Repository: `Arlene206/padavan-4.4-2`; development branch `main` only. Live base SHA for this correction: `aa794c2dfc38d7374e83fef98e74861920d1f725`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only.

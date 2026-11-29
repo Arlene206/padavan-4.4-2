@@ -1,3 +1,9 @@
+## 2026-11-28 — Test QMI lock-file object validation
+
+- Extended the GNU89 modem metadata regression to reject a symlink lock path, a FIFO lock path and a hard-linked regular lock file. The tests verify symlink targets are not opened or changed and that non-regular/multi-link objects fail closed.
+- The existing mutual-exclusion test still confirms a second descriptor cannot take the flock until the first lock is released. Exact-SHA USB workflow will compile and run the expanded regression.
+- Current implementation status and previous SHA-specific validation remain in the sections below.
+
 ## 2026-11-29 08:06:32 CST (UTC+8) — Restore mandatory pre-exhaustion handoff wording
 
 - Base main SHA: `d7d481ccbc00b127bb4587319cf71d2fb0addfb1`. Exact-source USB modem #46204639861 PASS and HTTPD security #46204639838 PASS, confirming the corrected GNU89 and metadata source-contract regressions. AI handoff contract #46204639828 failed only because the handoff omitted its required literal phrase `Before context exhaustion`.
