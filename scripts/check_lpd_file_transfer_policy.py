@@ -7,7 +7,7 @@ source = (ROOT / "trunk/user/LPRng/src/src/common/linksupport.c").read_text()
 receive = (ROOT / "trunk/user/LPRng/src/src/common/lpd_rcvjob.c").read_text()
 policy = (ROOT / "trunk/user/LPRng/src/src/include/lpd_file_transfer_policy.h").read_text()
 test = (ROOT / "trunk/user/LPRng/src/src/tests/lpd_file_transfer_policy.c").read_text()
-makefile = (ROOT / "trunk/user/LPRng/src/src/Makefile").read_text()
+makefile = (ROOT / "trunk/user/LPRng/src/src/Makefile.brcm").read_text()
 
 start = source.index("int Link_file_read(char *host")
 end = source.index("\n}", start) + 2
