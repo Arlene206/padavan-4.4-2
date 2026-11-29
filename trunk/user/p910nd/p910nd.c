@@ -130,6 +130,7 @@
 
 #include "p910nd_sigpipe_policy.h"
 #include "p910nd_io_policy.h"
+#include "p910nd_pidfile_policy.h"
 
 #ifdef	USE_LIBWRAP
 #include	"tcpd.h"
@@ -176,6 +177,30 @@ static int bidir = 0;
 static char *bindaddr = 0;
 static int log_to_stdout = 0;
 static int timeoutparam = -1;
+
+#ifndef	TESTING
+static int
+p910nd_pidfile_write_record(FILE *stream, pid_t pid, void *context)
+{
+	(void)context;
+	return fprintf(stream, "%ld\n", (long)pid);
+}
+
+static int
+p910nd_pidfile_close_stream(FILE *stream, void *context)
+{
+	(void)context;
+	return fclose(stream);
+}
+
+static int
+p910nd_pidfile_unlink_path(const char *path, void *context)
+{
+	(void)context;
+	return unlink(path);
+}
+#endif
+
 
 
 /* Helper function: convert a struct sockaddr address (IPv4 and IPv6) to a string */
@@ -650,10 +675,17 @@ void server(int lpnumber)
 		(void)snprintf(pidfilename, sizeof(pidfilename), PIDFILE, lpnumber);
 		if ((f = fopen(pidfilename, "w")) == NULL) {
 			dolog(LOGOPTS, "%s: %m\n", pidfilename);
+			free_lock();
 			exit(1);
 		}
-		(void)fprintf(f, "%d\n", getpid());
-		(void)fclose(f);
+		if (p910nd_finish_pidfile(f, pidfilename, getpid(),
+				p910nd_pidfile_write_record,
+				p910nd_pidfile_close_stream,
+				p910nd_pidfile_unlink_path, NULL) < 0) {
+			dolog(LOGOPTS, "%s: cannot publish PID: %m\n", pidfilename);
+			free_lock();
+			exit(1);
+		}
 	}
 #endif
 	memset(&hints, 0, sizeof(hints));

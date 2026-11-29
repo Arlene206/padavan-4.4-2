@@ -8,6 +8,7 @@
 
 #include "../trunk/user/p910nd/p910nd_sigpipe_policy.h"
 #include "../trunk/user/p910nd/p910nd_io_policy.h"
+#include "../trunk/user/p910nd/p910nd_pidfile_policy.h"
 
 static int read_attempts;
 static int write_attempts;
@@ -156,6 +157,158 @@ test_zero_length_write_progress_contract(void)
 	assert(!p910nd_write_no_progress(-1, 1));
 }
 
+
+struct pidfile_test_script {
+	int write_result;
+	int write_errno;
+	int close_result;
+	int close_errno;
+	int unlink_result;
+	int unlink_errno;
+	int write_calls;
+	int close_calls;
+	int unlink_calls;
+	pid_t written_pid;
+	const char *unlinked_path;
+};
+
+static FILE pidfile_test_stream;
+
+static int
+scripted_pidfile_write(FILE *stream, pid_t pid, void *context)
+{
+	struct pidfile_test_script *script =
+		(struct pidfile_test_script *)context;
+
+	assert(stream == &pidfile_test_stream);
+	script->write_calls++;
+	script->written_pid = pid;
+	if (script->write_result < 0)
+		errno = script->write_errno;
+	return script->write_result;
+}
+
+static int
+scripted_pidfile_close(FILE *stream, void *context)
+{
+	struct pidfile_test_script *script =
+		(struct pidfile_test_script *)context;
+
+	assert(stream == &pidfile_test_stream);
+	script->close_calls++;
+	if (script->close_result < 0)
+		errno = script->close_errno;
+	return script->close_result;
+}
+
+static int
+scripted_pidfile_unlink(const char *path, void *context)
+{
+	struct pidfile_test_script *script =
+		(struct pidfile_test_script *)context;
+
+	script->unlink_calls++;
+	script->unlinked_path = path;
+	if (script->unlink_result < 0)
+		errno = script->unlink_errno;
+	return script->unlink_result;
+}
+
+static void
+reset_pidfile_script(struct pidfile_test_script *script)
+{
+	memset(script, 0, sizeof(*script));
+	script->write_result = 1;
+	script->close_result = 0;
+	script->unlink_result = 0;
+}
+
+static int
+finish_test_pidfile(struct pidfile_test_script *script)
+{
+	return p910nd_finish_pidfile(&pidfile_test_stream,
+		"/tmp/p910nd-test.pid", (pid_t)1234,
+		scripted_pidfile_write, scripted_pidfile_close,
+		scripted_pidfile_unlink, script);
+}
+
+static void
+test_pidfile_publish_requires_write_and_close_success(void)
+{
+	struct pidfile_test_script script;
+
+	reset_pidfile_script(&script);
+	errno = 0;
+	assert(finish_test_pidfile(&script) == 0);
+	assert(script.write_calls == 1 && script.close_calls == 1);
+	assert(script.unlink_calls == 0);
+	assert(script.written_pid == (pid_t)1234);
+}
+
+static void
+test_pidfile_write_failure_closes_and_unlinks_partial_marker(void)
+{
+	struct pidfile_test_script script;
+
+	reset_pidfile_script(&script);
+	script.write_result = -1;
+	script.write_errno = ENOSPC;
+	script.unlink_result = -1;
+	script.unlink_errno = EACCES;
+	errno = 0;
+	assert(finish_test_pidfile(&script) == -1);
+	assert(errno == ENOSPC);
+	assert(script.write_calls == 1 && script.close_calls == 1);
+	assert(script.unlink_calls == 1);
+	assert(strcmp(script.unlinked_path, "/tmp/p910nd-test.pid") == 0);
+}
+
+static void
+test_pidfile_close_failure_unlinks_marker(void)
+{
+	struct pidfile_test_script script;
+
+	reset_pidfile_script(&script);
+	script.close_result = -1;
+	script.close_errno = EIO;
+	errno = 0;
+	assert(finish_test_pidfile(&script) == -1);
+	assert(errno == EIO);
+	assert(script.write_calls == 1 && script.close_calls == 1);
+	assert(script.unlink_calls == 1);
+}
+
+static void
+test_pidfile_write_error_remains_primary_when_close_also_fails(void)
+{
+	struct pidfile_test_script script;
+
+	reset_pidfile_script(&script);
+	script.write_result = -1;
+	script.write_errno = ENOSPC;
+	script.close_result = -1;
+	script.close_errno = EROFS;
+	errno = 0;
+	assert(finish_test_pidfile(&script) == -1);
+	assert(errno == ENOSPC);
+	assert(script.close_calls == 1 && script.unlink_calls == 1);
+}
+
+static void
+test_pidfile_invalid_arguments_fail_before_consuming_stream(void)
+{
+	struct pidfile_test_script script;
+
+	reset_pidfile_script(&script);
+	errno = 0;
+	assert(p910nd_finish_pidfile(NULL, "/tmp/p910nd-test.pid", 1234,
+		scripted_pidfile_write, scripted_pidfile_close,
+		scripted_pidfile_unlink, &script) == -1);
+	assert(errno == EINVAL);
+	assert(script.write_calls == 0 && script.close_calls == 0);
+	assert(script.unlink_calls == 0);
+}
+
 int
 main(void)
 {
@@ -170,6 +323,12 @@ main(void)
 	test_zero_length_write_progress_contract();
 	test_monotonic_timespec_policy();
 	test_select_fd_bounds_are_checked_before_fd_set();
+
+	test_pidfile_publish_requires_write_and_close_success();
+	test_pidfile_write_failure_closes_and_unlinks_partial_marker();
+	test_pidfile_close_failure_unlinks_marker();
+	test_pidfile_write_error_remains_primary_when_close_also_fails();
+	test_pidfile_invalid_arguments_fail_before_consuming_stream();
 
 	assert(signal(SIGPIPE, SIG_DFL) != SIG_ERR);
 	assert(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
@@ -186,5 +345,6 @@ main(void)
 	assert(write(sockets[0], &byte, sizeof(byte)) == -1);
 	assert(errno == EPIPE);
 	assert(close(sockets[0]) == 0);
+	puts("p910nd PID-file write/close cleanup policy: PASS");
 	return 0;
 }

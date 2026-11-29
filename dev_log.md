@@ -1,3 +1,11 @@
+## 2026-11-29 — Fail p910nd startup when PID-file write or flush fails
+
+- The daemon previously ignored both `fprintf()` and `fclose()` results after creating its PID marker. A full filesystem or delayed stdio flush error could therefore let the printer server start with an empty/partial PID file, breaking stop/status ownership.
+- Added a bounded publication policy: always close the stream, require both record-write and close/flush success, unlink a partial marker on either failure, and preserve the first write/close errno. The production path now releases the singleton lock and exits nonzero when publication fails; an open failure also releases the lock.
+- Added injected GNU89 ASan/UBSan cases for success, write failure, close/flush failure, dual failure precedence, cleanup failure errno preservation and invalid arguments. The p910nd workflow compiles these with the existing SIGPIPE/I/O suite; exact-head Actions and XY-C1 remain the integration gate. No physical printer test is claimed.
+
+---
+
 ## 2026-11-29 — Remove p910nd PID markers on listener startup failure
 
 - After acquiring the singleton printer lock and publishing its PID, p910nd previously exited on getaddrinfo failure or after exhausting all socket/bind/listen candidates without unlinking the PID file. Fatal accept failure also left the marker published.

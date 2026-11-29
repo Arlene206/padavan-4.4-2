@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/p910nd/p910nd.c").read_text()
 POLICY = (ROOT / "trunk/user/p910nd/p910nd_sigpipe_policy.h").read_text()
 IO_POLICY = (ROOT / "trunk/user/p910nd/p910nd_io_policy.h").read_text()
+PID_POLICY = (ROOT / "trunk/user/p910nd/p910nd_pidfile_policy.h").read_text()
 MAKEFILE = (ROOT / "trunk/user/p910nd/Makefile").read_text()
 
 
@@ -22,6 +23,7 @@ def compact_c(text):
     )
     return re.sub(r"\s+", "", without_comments)
 assert '#include "p910nd_sigpipe_policy.h"' in SOURCE
+assert '#include "p910nd_pidfile_policy.h"' in SOURCE
 
 main_start = SOURCE.index("int main(")
 main = SOURCE[main_start:]
@@ -60,6 +62,24 @@ assert "return fd >= 0 && fd_setsize > 0 && fd < fd_setsize;" in io_policy
 assert "p910nd_timespec_deadline_reached" in io_policy
 assert "p910nd_timespec_elapsed" in io_policy
 assert "p910nd_timespec_add_milliseconds" in io_policy
+
+pid_policy = compact(PID_POLICY)
+assert "write_result=write_fn(stream,pid,context);" in pid_policy
+assert "close_result=close_fn(stream,context);" in pid_policy
+assert "if(write_result<0)" in pid_policy
+assert "if(close_result<0&&saved_errno==0)" in pid_policy
+assert "unlink_fn(path,context)" in pid_policy
+assert "errno=saved_errno;" in pid_policy
+pid_tests = (ROOT / "scripts/test_p910nd_sigpipe.c").read_text()
+for marker in (
+    "test_pidfile_publish_requires_write_and_close_success",
+    "test_pidfile_write_failure_closes_and_unlinks_partial_marker",
+    "test_pidfile_close_failure_unlinks_marker",
+    "test_pidfile_write_error_remains_primary_when_close_also_fails",
+    "test_pidfile_invalid_arguments_fail_before_consuming_stream",
+):
+    assert marker in pid_tests
+
 assert "test_monotonic_timespec_policy" in (ROOT / "scripts/test_p910nd_sigpipe.c").read_text()
 assert "$(PROG): p910nd.c p910nd_io_policy.h p910nd_sigpipe_policy.h" in MAKEFILE
 assert "$(CC) -o $@ p910nd.c $(CFLAGS) $(DEFINES) $(LIBS)" in MAKEFILE
@@ -142,6 +162,19 @@ assert server_lifecycle.index("setsid()") < server_lifecycle.index(lock_acquire)
 assert server_lifecycle.index(lock_acquire) < server_lifecycle.index(pidfile_open), (
     "p910nd must acquire its blocking singleton lock before publishing PID"
 )
+
+server_compact = compact(server_lifecycle)
+assert "p910nd_finish_pidfile(f,pidfilename,getpid(),p910nd_pidfile_write_record," in server_compact
+assert "p910nd_pidfile_close_stream,p910nd_pidfile_unlink_path,NULL)<0" in server_compact
+pid_failure_at = server_lifecycle.index("p910nd_finish_pidfile(")
+pid_failure_end = server_lifecycle.index("exit(1);", pid_failure_at)
+pid_failure = server_lifecycle[pid_failure_at:pid_failure_end]
+assert "cannot publish PID" in pid_failure
+assert "free_lock();" in pid_failure
+
+fopen_failure_at = server_lifecycle.index('if ((f = fopen(pidfilename, "w")) == NULL)')
+fopen_failure_end = server_lifecycle.index("exit(1);", fopen_failure_at)
+assert "free_lock();" in server_lifecycle[fopen_failure_at:fopen_failure_end]
 
 # Every post-publication server startup/accept failure must retire the PID
 # record as well as release the singleton lock.
