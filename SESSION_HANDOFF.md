@@ -1,3 +1,23 @@
+## 2026-11-29 — Avoid DNSMasq/SmartDNS port-53 bind collision on disable
+
+- Parent main SHA: `aa3a4aa9c81bef42aa3b103b68b893e3da6a852d`; archival backup remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Confirmed a SmartDNS stop-order defect for saved upstream port 53. `Change_dnsmasq stop` removes the managed `port=0` directive, then the old path immediately restarted DNSMasq while SmartDNS still owned TCP/UDP 53. The repository's `restart_dhcpd()` is synchronous and verifies stop/start postconditions, so this was a real bind conflict, not a fire-and-forget command.
+- Split the reload ordering by saved port: non-53 modes retain the existing reload-before-stop sequence so DNSMasq can still reach its SmartDNS upstream; port-53 mode removes the resolver override and firewall rules, verifies SmartDNS process state, stops it to release the socket, then restarts DNSMasq. If that restart fails, the previous SmartDNS instance is restored only if it was running before handoff, and the durable saved-state file remains for retry. Unknown process state aborts before stopping either service.
+- Added `smartdns_dnsmasq_port53_stop_order.sh` with six cases: non-53 ordering, 53 handoff ordering, restore after restart failure, no resurrection of an already-absent daemon, fail-closed unknown process inventory, and non-53 failure retaining the live daemon. Local isolated shell fixture regression PASS; repository-wide SmartDNS Actions are pending on this commit.
+- Parent USB/clock baseline `aa3a4aa`: exact Storage #46213065726, Process inventory #46213065734, AI docs #46213065708 and NVRAM audit #46213065746 PASS. Its exact XY-C1 Firmware Validation #46213065707 was still IN_PROGRESS at last poll. Earlier PID 1 clock commit `e38e64e` completed XY-C1 Build, TRX verification and artifact upload successfully; no physical-router L4 claim.
+
+## First action for the next GPT
+
+1. Inspect exact-SHA DNSMasq/SmartDNS lifecycle Actions and XY-C1 Build/TRX/artifact for this port-53 fix. Read the first causal job log if any check fails.
+2. Recheck XY-C1 run #46213065707 for parent `aa3a4aa`; its host Storage, Process, AI and NVRAM gates already passed.
+3. Continue another bounded stability/security defect after these checks; do not repeat the completed PPPoE, PID 1 clock, or USB sysfs slices. Keep backup frozen and use atomic complete trees with expected-SHA non-force updates.
+
+## Session boundary
+
+Startup recovery is complete and must not be repeated. Port-53 stop ordering is changed only for the saved SmartDNS port-53 handoff; non-53 reload behavior remains unchanged. New exact-SHA Actions are pending. Physical-router L4 remains unverified.
+
+---
+
 ## 2026-11-29 — Enforce USB root-port identity boundaries
 
 - Parent main SHA: `69521c463e6d7172dc4e07b2542e4412a34e5f0b`; archival backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

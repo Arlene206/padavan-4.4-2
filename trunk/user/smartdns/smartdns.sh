@@ -1332,9 +1332,22 @@ Start_smartdns () {
     esac
 }
 
+smartdns_restart_dnsmasq()
+{
+    /sbin/restart_dhcpd >/dev/null 2>&1
+}
+
 Stop_smartdns () {
-    # Remove the resolver override and reload DNSMasq while SmartDNS is still
-    # available. A failed reload must leave both the daemon and its retry state.
+    smartdns_port53_handoff=0
+    if [ "$sdns_enable" = 0 ] &&
+       [ "$smartdns_state_saved" = 1 ] &&
+       [ "$sdns_ported" = 53 ]; then
+        smartdns_port53_handoff=1
+    fi
+
+    # First remove the resolver override. For non-53 upstreams, DNSMasq can
+    # reload while SmartDNS remains available. For port 53, defer the reload
+    # until SmartDNS has released the socket.
     if Change_dnsmasq stop; then
         smartdns_dnsmasq_status=0
     else
@@ -1347,9 +1360,10 @@ Stop_smartdns () {
 
     if [ "$sdns_enable" = 0 ] &&
        { [ "$smartdns_state_saved" = 1 ] ||
-         [ "$dnsmasq_md5" != $(md5sum "$dnsmasq_Conf" | awk '{ print $1 }') ]; }; then
+         [ "$dnsmasq_md5" != $(md5sum "$dnsmasq_Conf" | awk '{ print $1 }') ]; } &&
+       [ "$smartdns_port53_handoff" = 0 ]; then
         logger -t "SmartDNS" "正在重启 DNSmasq 进程..."
-        /sbin/restart_dhcpd >/dev/null 2>&1
+        smartdns_restart_dnsmasq
         dnsmasq_restart_status=$?
         if [ "$dnsmasq_restart_status" -ne 0 ]; then
             logger -t "SmartDNS" "DNSMasq 重启失败；保留 SmartDNS 和状态文件以便重试 (status=$dnsmasq_restart_status)"
@@ -1366,11 +1380,51 @@ Stop_smartdns () {
         return "$smartdns_firewall_status"
     fi
 
-    smartdns_stop_process
-    stop_status=$?
-    if [ "$stop_status" -ne 0 ]; then
-        logger -t "SmartDNS" "SmartDNS stop was not verified; preserving state for retry (status=$stop_status)"
-        return "$stop_status"
+    if [ "$smartdns_port53_handoff" = 1 ]; then
+        # DNSMasq must not bind port 53 until SmartDNS releases it. Record the
+        # prior daemon state so a failed DNSMasq restart can restore service.
+        smartdns_previous_running=0
+        smartdns_process_state
+        smartdns_previous_process_status=$?
+        case "$smartdns_previous_process_status" in
+            0) smartdns_previous_running=1 ;;
+            1) smartdns_previous_running=0 ;;
+            *)
+                logger -t "SmartDNS" "Cannot verify SmartDNS before port-53 handoff; preserving state for retry (status=$smartdns_previous_process_status)"
+                return 2
+                ;;
+        esac
+
+        smartdns_stop_process
+        stop_status=$?
+        if [ "$stop_status" -ne 0 ]; then
+            logger -t "SmartDNS" "SmartDNS stop was not verified before port-53 handoff (status=$stop_status)"
+            return "$stop_status"
+        fi
+
+        logger -t "SmartDNS" "SmartDNS released port 53; restarting DNSMasq..."
+        smartdns_restart_dnsmasq
+        dnsmasq_restart_status=$?
+        if [ "$dnsmasq_restart_status" -ne 0 ]; then
+            if [ "$smartdns_previous_running" = 1 ]; then
+                if smartdns_restore_previous_instance; then
+                    :
+                else
+                    smartdns_restore_status=$?
+                    logger -t "SmartDNS" "DNSMasq restart failed and prior SmartDNS instance could not be restored (restart=$dnsmasq_restart_status restore=$smartdns_restore_status)"
+                fi
+            fi
+            logger -t "SmartDNS" "DNSMasq port-53 handoff failed; retaining saved state for retry (status=$dnsmasq_restart_status)"
+            return "$dnsmasq_restart_status"
+        fi
+        logger -t "SmartDNS" "DNSMasq 端口 53 接管完成..."
+    else
+        smartdns_stop_process
+        stop_status=$?
+        if [ "$stop_status" -ne 0 ]; then
+            logger -t "SmartDNS" "SmartDNS stop was not verified; preserving state for retry (status=$stop_status)"
+            return "$stop_status"
+        fi
     fi
 
     logger -t "SmartDNS" "结束 SmartDNS 进程..."
@@ -1389,7 +1443,6 @@ Stop_smartdns () {
     fi
     return 0
 }
-
 Main () {
 # 【调用各子函数】
     case $action in

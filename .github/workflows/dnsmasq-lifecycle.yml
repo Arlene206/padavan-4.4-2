@@ -75,6 +75,7 @@ on:
       - "trunk/user/smartdns/tests/smartdns_runtime_nvram_snapshot.sh"
       - "trunk/user/smartdns/tests/smartdns_config_file.sh"
       - "trunk/user/smartdns/tests/dnsmasq_config_preservation.sh"
+      - "trunk/user/smartdns/tests/smartdns_dnsmasq_port53_stop_order.sh"
       - "trunk/user/smartdns/Makefile"
       - "scripts/check_smartdns_lifecycle.py"
       - "trunk/user/scripts/files/usr/bin/autostart.sh"
@@ -153,6 +154,7 @@ on:
       - "trunk/user/smartdns/tests/smartdns_runtime_nvram_snapshot.sh"
       - "trunk/user/smartdns/tests/smartdns_config_file.sh"
       - "trunk/user/smartdns/tests/dnsmasq_config_preservation.sh"
+      - "trunk/user/smartdns/tests/smartdns_dnsmasq_port53_stop_order.sh"
       - "trunk/user/smartdns/Makefile"
       - "scripts/check_smartdns_lifecycle.py"
       - "trunk/user/scripts/files/usr/bin/autostart.sh"
@@ -184,6 +186,8 @@ jobs:
           sh -n trunk/user/smartdns/tests/dnsmasq_config_preservation.sh
           sh -n trunk/user/smartdns/tests/smartdns_config_file.sh
           sh trunk/user/smartdns/tests/dnsmasq_config_preservation.sh
+          sh -n trunk/user/smartdns/tests/smartdns_dnsmasq_port53_stop_order.sh
+          sh trunk/user/smartdns/tests/smartdns_dnsmasq_port53_stop_order.sh
           sh trunk/user/smartdns/tests/smartdns_config_file.sh
           sh -n trunk/user/smartdns/tests/smartdns_lifecycle_lock.sh
           sh trunk/user/smartdns/tests/smartdns_lifecycle_lock.sh

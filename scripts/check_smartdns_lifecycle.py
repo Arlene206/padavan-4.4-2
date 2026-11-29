@@ -65,6 +65,25 @@ assert 'SmartDNS failure blocked independent DDNSTO startup' in autostart_test
 assert 'SmartDNS failure blocked independent FRP startup' in autostart_test
 start = body(script, 'Start_smartdns () {', '\n}\n\nStop_smartdns')
 stop = body(script, 'Stop_smartdns () {', '\n}\n\nMain')
+
+port53_order_test = (root / "trunk/user/smartdns/tests/smartdns_dnsmasq_port53_stop_order.sh").read_text()
+assert 'smartdns_restart_dnsmasq()' in script
+restart_dnsmasq_helper = body(script, 'smartdns_restart_dnsmasq()', '\n}\n\nStop_smartdns')
+assert '/sbin/restart_dhcpd >/dev/null 2>&1' in restart_dnsmasq_helper
+assert '[ "$sdns_ported" = 53 ]' in stop
+assert 'Change_dnsmasq stop' in stop
+assert 'smartdns_port53_handoff' in stop
+assert stop.index('smartdns_restart_dnsmasq') < stop.index('Change_iptable stop')
+port53_handoff = stop.split('if [ \"$smartdns_port53_handoff\" = 1 ]; then', 1)[1]
+assert port53_handoff.index('smartdns_process_state') < port53_handoff.index('smartdns_stop_process')
+assert port53_handoff.index('smartdns_stop_process') < port53_handoff.index('smartdns_restart_dnsmasq')
+assert 'smartdns_restore_previous_instance' in port53_handoff
+assert 'retaining saved state for retry' in port53_handoff
+assert 'port-53 DNSMasq restart occurs only after SmartDNS releases the listener' in port53_order_test
+assert 'non-53 upstream keeps current reload-before-daemon-stop ordering' in port53_order_test
+assert 'unknown SmartDNS process state aborts port handoff' in port53_order_test
+assert 'failed port-53 reload restores SmartDNS and preserves retry state' in port53_order_test
+
 main = body(script, 'Main () {', '\n}\n\nRead_ini')
 assert start.index('smartdns_process_state') < start.index('smartdns_stop_process')
 assert start.index('smartdns_stop_process') < start.index('smartdns_dnsmasq_remove_saved_directives')

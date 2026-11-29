@@ -1,3 +1,13 @@
+## 2026-11-29 — Avoid DNSMasq/SmartDNS port-53 bind collision on disable
+
+- Parent SHA: `aa3a4aa9c81bef42aa3b103b68b893e3da6a852d`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- SmartDNS disable previously removed DNSMasq's managed `port=0` directive and restarted DNSMasq before stopping the SmartDNS listener on port 53. The restart path checks daemon readiness, so DNSMasq could fail to bind while SmartDNS still held the socket.
+- Port 53 now defers DNSMasq restart until SmartDNS is verified stopped; failed restart restores the prior daemon only if it was running and preserves saved state for retry. Non-53 keeps its existing availability-preserving order. Unknown process state fails closed.
+- Added six shell regression cases; isolated local fixture PASS. Exact-SHA SmartDNS lifecycle/AI/XY-C1 runs pending. Parent `aa3a4aa` Storage, Process, AI and NVRAM checks PASS; its XY-C1 run #46213065707 was still in progress. Previous PID 1 clock commit `e38e64e` XY-C1 Build/TRX/artifact PASS.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 — Enforce USB root-port identity boundaries
 
 - Parent SHA: `69521c463e6d7172dc4e07b2542e4412a34e5f0b`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
