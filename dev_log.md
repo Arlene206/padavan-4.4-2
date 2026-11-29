@@ -1,3 +1,11 @@
+## 2026-11-29 — Gate DHCPv6 lease state on event-script success
+
+- DHCPv6 `d6_run_script()` discarded `spawn_and_wait()` status, allowing a failed `bound`/`renew` hook to move the client to BOUND and close its receive socket. Initial/expiry/NAK deconfig failures could also be followed by new discovery while stale configuration remained.
+- Propagated option-parse and child status to the D6 state machine, gated BOUND on successful lease application, and added DECONFIG_PENDING to retry deconfig with sockets closed before resuming discovery/release. Retry persists through SIGTERM/exit as well.
+- Exact-head GNU89/Werror ASan/UBSan, source-contract and XY-C1 Build/TRX/artifact validation are pending for this commit.
+
+---
+
 ## 2026-11-29 — Make wireless guest schedule policy trigger XY-C1 validation
 
 - The exact-head iNIC run `#46281050502` on `dc6a3c8972fd7d01b5d6a3c5c2ad862f74a01d2c` passed the GNU89 checked guest-schedule regression and source checker. No XY-C1 workflow run was created for that source SHA because the workflow path filter listed `net_wifi.c` but omitted its included production header `wireless_guest_schedule_policy.h`.

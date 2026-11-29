@@ -1,17 +1,16 @@
-## 2026-11-29 — Parse full-width DHCPv6 option fields
+## 2026-11-29 — Gate DHCPv6 lease state on event-script success
 
-- Parent main SHA: `f0ab027123014ee46932c79d29e9d0dd74da25e8`. RFC 8415 section 21.1 defines both option code and option length as 16-bit fields. The previous hardening rejected nonzero high bytes and narrowed received nested lengths to one byte, rejecting unknown options and payloads over 255 bytes.
-- The production TLV validator, lookup/copy path, event exporter, IAADDR scan and cached IA_NA retransmission now use shared 16-bit network-order accessors. Regression fixtures accept unknown code 0x0102 and a 256-byte payload, and reject the truncated form.
-- Exact-head udhcpc and XY-C1 verification are pending; do not claim firmware completion without Build XY-C1, TRX verification and artifact upload on the same SHA.
+- Parent main SHA: `5728cc1eecc845fb54dda3e421c94c94593cdb37`. DHCPv6 `d6_run_script()` previously ignored the child wait status. A failed bound/renew callback could move the client to BOUND and stop listening with an unconfigured or partially configured interface.
+- The runner now returns option-parse/child status; BOUND is committed only after successful bound/renew. Failed cleanup enters DECONFIG_PENDING, closes the DHCP socket and retries deconfig before discovery/release resumes, including during SIGTERM shutdown.
+- Exact-head udhcpc source-contract, GNU89/Werror ASan/UBSan and XY-C1 verification are pending. Do not claim firmware success until Build XY-C1, TRX verification and artifact upload pass on one SHA.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`; XY-C1 trigger correction is based on `dc6a3c8972fd7d01b5d6a3c5c2ad862f74a01d2c`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave untouched.
-- Bootstrap and backup inventory were restored once; do not repeat those audits.
-- Guest schedule cross-day policy fix commit `dc6a3c8972fd7d01b5d6a3c5c2ad862f74a01d2c` passed exact-head iNIC signal lifecycle run `#46281050502`, including GNU89 checked schedule regression and source contract. XY-C1 did not trigger because the push filter omitted the included production header `wireless_guest_schedule_policy.h`; this checkpoint fixes that filter and adds a detector unit test.
-- Full-width DHCPv6 TLV parser commit `93cad03096ab15100f2d5e421bd6445b3075424e`: exact-head udhcpc `#46280370664`, DHCPv6 wait timestamp `#46280370706`, MiniUPnP `#46280370633`, USB storage `#46280370623`, Process inventory `#46280370626` and AI handoff `#46280370616` PASS. XY-C1 `#46280370722` remained in progress at its last check.
-- Parent head `dc6a3c8972fd7d01b5d6a3c5c2ad862f74a01d2c` iNIC validation passed. The new workflow/test commit must trigger a fresh XY-C1 Build/TRX/artifact run. Physical RT3352 recovery remains L4 NOT VERIFIED.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`; this atomic slice is based on `5728cc1eecc845fb54dda3e421c94c94593cdb37`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave untouched. Bootstrap/backup inventory were restored once.
+- Latest pre-slice iNIC lifecycle #46281050502 PASS, AI handoff #46281050496 PASS and MiniUPnP #46281050530 PASS; NVRAM #46281050587 and Process inventory #46281050581 were in progress. New D6 source changes require fresh exact-SHA checks.
+- Full-width DHCPv6 parser parent `93cad03096ab15100f2d5e421bd6445b3075424e`: udhcpc #46280370664, DHCPv6 wait timestamp #46280370706, MiniUPnP #46280370633, USB #46280370623, Process inventory #46280370626 and AI handoff #46280370616 PASS. XY-C1 #46280370722 and NVRAM #46280370662 were not complete at last poll.
+- The weekly guest schedule cross-day fix and XY-C1 path-filter correction are in parent history; physical RT3352 recovery remains L4 NOT VERIFIED.
 
 ## Completed implementation
 
@@ -27,18 +26,16 @@
 
 ## Verification boundary
 
-- Guest schedule cross-day correction: exact-head iNIC run `#46281050502` PASS, including the GNU89 checked schedule test and source contract. It predates the XY-C1 trigger correction.
-- The XY-C1 run was not scheduled for `dc6a3c8972fd7d01b5d6a3c5c2ad862f74a01d2c` because the changed production header was missing from the workflow `paths` filter; the path-filter fix adds a contract test and must be validated by an exact-head workflow-file-triggered build.
-- Full-width DHCPv6 TLV parser: exact-head udhcpc `#46280370664` and DHCPv6 wait timestamp `#46280370706` PASS on `93cad03096ab15100f2d5e421bd6445b3075424e`; its XY-C1 run `#46280370722` was still in progress at last check.
-- No physical RT3352 L4 validation is claimed.
+- Parent `5728cc1eecc845fb54dda3e421c94c94593cdb37`: iNIC lifecycle #46281050502 PASS; AI handoff #46281050496 PASS; MiniUPnP #46281050530 PASS. NVRAM #46281050587 and Process inventory #46281050581 were IN_PROGRESS at last poll. This DHCPv6 status patch needs its own exact-SHA udhcpc, process inventory and firmware checks.
+- Full-width DHCPv6 parser parent `93cad03096ab15100f2d5e421bd6445b3075424e`: udhcpc #46280370664, DHCPv6 wait timestamp #46280370706, MiniUPnP #46280370633, USB #46280370623, Process inventory #46280370626 and AI handoff #46280370616 PASS.
 
 ## Active task
 
-The weekly guest AP schedule cross-day fix is committed and its exact-head iNIC regression passed. The XY-C1 workflow had a production-input trigger gap for the newly included schedule header; this commit adds the missing path filter and a unit test. Next require the exact-head XY-C1 workflow to build, verify TRX and upload its artifact; then continue the next independent P1 stability task.
+The DHCPv6 event-script status propagation and DECONFIG_PENDING cleanup retry are the current source slice. Verify exact-head udhcpc test/source checker and XY-C1 Build/TRX/artifact. Then continue independent LAN DHCP leasefail/live-transition work; do not repeat the full-width parser or D6 status implementation.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then inspect the XY-C1 Firmware Validation run created by the `xy-c1-firmware-validation.yml` path-filter commit. Require detector tests, Build XY-C1, TRX verification and artifact upload to PASS on the same SHA. If no XY run exists, inspect the workflow event/path filter rather than assuming build success. Keep the frozen backup untouched.
+Fetch live `main` and exact-head Actions for this D6 status commit. Confirm GNU89/Werror ASan/UBSan policy tests and source checker pass; require XY-C1 Build, TRX validation and artifact upload on the same SHA. Then resume LAN DHCP leasefail/live-transition. Keep the frozen backup untouched.
 
 ## Mandatory handoff checkpoint
 

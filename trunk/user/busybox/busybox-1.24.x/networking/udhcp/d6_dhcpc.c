@@ -294,16 +294,17 @@ static char **fill_envp(struct d6_packet *packet, uint8_t *packet_end)
 }
 
 /* Call a script with a par file and env vars */
-static void d6_run_script(struct d6_packet *packet, const char *name,
-			  uint8_t *packet_end)
+static int d6_run_script(struct d6_packet *packet, const char *name,
+			 uint8_t *packet_end)
 {
 	char **envp, **curr;
 	char *argv[3];
+	int script_status;
 
 	envp = fill_envp(packet, packet_end);
 	if (!envp) {
 		bb_error_msg("refusing DHCPv6 %s script with malformed options", name);
-		return;
+		return EINVAL;
 	}
 
 	/* call script */
@@ -311,13 +312,14 @@ static void d6_run_script(struct d6_packet *packet, const char *name,
 	argv[0] = (char*) client_config.script;
 	argv[1] = (char*) name;
 	argv[2] = NULL;
-	spawn_and_wait(argv);
+	script_status = spawn_and_wait(argv);
 
 	for (curr = envp; *curr; curr++) {
 		log2(" %s", *curr);
 		bb_unsetenv_and_free(*curr);
 	}
 	free(envp);
+	return script_status;
 }
 
 /*** Sending/receiving packets ***/
@@ -727,7 +729,10 @@ static smallint listen_mode;
 #define RENEW_REQUESTED 5
 /* release, possibly manually requested (SIGUSR2) */
 #define RELEASED        6
+/* Retry an unsuccessful deconfig before restarting DHCP. */
+#define DECONFIG_PENDING 7
 static smallint state;
+static smallint deconfig_resume_state;
 
 static int d6_raw_socket(int ifindex)
 {
@@ -829,8 +834,19 @@ static void change_listen_mode(int new_mode)
 }
 
 /* Called only on SIGUSR1 */
-static void perform_renew(void)
+/* Called only on SIGUSR1 */
+static void
+d6_schedule_deconfig_retry(int resume_state)
 {
+	change_listen_mode(LISTEN_NONE);
+	deconfig_resume_state = resume_state;
+	state = DECONFIG_PENDING;
+}
+
+static int perform_renew(void)
+{
+	int script_status;
+
 	bb_info_msg("Performing a DHCP renew");
 	switch (state) {
 	case BOUND:
@@ -840,19 +856,27 @@ static void perform_renew(void)
 		state = RENEW_REQUESTED;
 		break;
 	case RENEW_REQUESTED: /* impatient are we? fine, square 1 */
-		d6_run_script(NULL, "deconfig", NULL);
+		script_status = d6_run_script(NULL, "deconfig", NULL);
+		if (udhcpc_deconfig_retry_required(script_status)) {
+			d6_schedule_deconfig_retry(INIT_SELECTING);
+			return script_status;
+		}
 	case REQUESTING:
 	case RELEASED:
 		change_listen_mode(LISTEN_RAW);
 		state = INIT_SELECTING;
 		break;
 	case INIT_SELECTING:
+	case DECONFIG_PENDING:
 		break;
 	}
+	return 0;
 }
 
-static void perform_d6_release(struct in6_addr *server_ipv6, struct in6_addr *our_cur_ipv6)
+static int perform_d6_release(struct in6_addr *server_ipv6, struct in6_addr *our_cur_ipv6)
 {
+	int script_status;
+
 	/* send release packet */
 	if (state == BOUND
 	 || state == RENEWING
@@ -864,15 +888,20 @@ static void perform_d6_release(struct in6_addr *server_ipv6, struct in6_addr *ou
 	}
 	bb_info_msg("Entering released state");
 
-/*
- * We can be here on: SIGUSR2,
- * or on exit (SIGTERM) and -R "release on quit" is specified.
- * Users requested to be notified in all cases, even if not in one
- * of the states above.
- */
-	d6_run_script(NULL, "deconfig", NULL);
+	/*
+	 * We can be here on: SIGUSR2,
+	 * or on exit (SIGTERM) and -R "release on quit" is specified.
+	 * Users requested to be notified in all cases, even if not in one
+	 * of the states above.
+	 */
+	script_status = d6_run_script(NULL, "deconfig", NULL);
+	if (udhcpc_deconfig_retry_required(script_status)) {
+		d6_schedule_deconfig_retry(RELEASED);
+		return script_status;
+	}
 	change_listen_mode(LISTEN_NONE);
 	state = RELEASED;
+	return 0;
 }
 
 ///static uint8_t* alloc_dhcp_option(int code, const char *str, int extra)
@@ -996,6 +1025,7 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 	int packet_num;
 	int timeout; /* must be signed */
 	unsigned already_waited_sec;
+	int script_status, deconfig_status;
 	unsigned opt;
 	int max_fd;
 	int retval;
@@ -1112,10 +1142,17 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 	srand(monotonic_us());
 
 	state = INIT_SELECTING;
-	d6_run_script(NULL, "deconfig", NULL);
-	change_listen_mode(LISTEN_RAW);
+	deconfig_status = d6_run_script(NULL, "deconfig", NULL);
+	if (udhcpc_deconfig_retry_required(deconfig_status)) {
+		bb_error_msg("initial DHCPv6 deconfig failed (status=%d); retrying before discovery",
+			     deconfig_status);
+		d6_schedule_deconfig_retry(INIT_SELECTING);
+		timeout = udhcpc_retry_delay(tryagain_timeout);
+	} else {
+		change_listen_mode(LISTEN_RAW);
+		timeout = 0;
+	}
 	packet_num = 0;
-	timeout = 0;
 	already_waited_sec = 0;
 
 	/* Main event loop. select() waits on signal pipe and possibly
@@ -1181,6 +1218,26 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 			already_waited_sec = 0;
 
 			switch (state) {
+			case DECONFIG_PENDING:
+				deconfig_status = d6_run_script(NULL, "deconfig", NULL);
+				if (udhcpc_deconfig_retry_required(deconfig_status)) {
+					bb_error_msg("DHCPv6 deconfig retry failed (status=%d)",
+						     deconfig_status);
+					timeout = udhcpc_retry_delay(tryagain_timeout);
+					packet_num = 0;
+					already_waited_sec = 0;
+					continue;
+				}
+				state = deconfig_resume_state;
+				packet_num = 0;
+				already_waited_sec = 0;
+				if (state == RELEASED) {
+					timeout = INT_MAX;
+					continue;
+				}
+				change_listen_mode(LISTEN_RAW);
+				timeout = 0;
+				continue;
 			case INIT_SELECTING:
 				if (!discover_retries || packet_num < discover_retries) {
 					if (packet_num == 0)
@@ -1192,7 +1249,10 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 					continue;
 				}
  leasefail:
-				d6_run_script(NULL, "leasefail", NULL);
+				script_status = d6_run_script(NULL, "leasefail", NULL);
+				if (udhcpc_deconfig_retry_required(script_status))
+					bb_error_msg("DHCPv6 leasefail script failed (status=%d)",
+						     script_status);
 #if BB_MMU /* -b is not supported on NOMMU */
 				if (opt & OPT_b) { /* background if no lease */
 					bb_info_msg("No lease, forking to background");
@@ -1266,11 +1326,17 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 				}
 				/* Timed out, enter init state */
 				bb_info_msg("Lease lost, entering init state");
-				d6_run_script(NULL, "deconfig", NULL);
-				state = INIT_SELECTING;
+				deconfig_status = d6_run_script(NULL, "deconfig", NULL);
 				client_config.first_secs = 0; /* make secs field count from 0 */
-				/*timeout = 0; - already is */
 				packet_num = 0;
+				already_waited_sec = 0;
+				if (udhcpc_deconfig_retry_required(deconfig_status)) {
+					d6_schedule_deconfig_retry(INIT_SELECTING);
+					timeout = udhcpc_retry_delay(tryagain_timeout);
+				} else {
+					state = INIT_SELECTING;
+					timeout = 0;
+				}
 				continue;
 			/* case RELEASED: */
 			}
@@ -1287,7 +1353,15 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 		case SIGUSR1:
 			client_config.first_secs = 0; /* make secs field count from 0 */
 			already_waited_sec = 0;
-			perform_renew();
+			script_status = perform_renew();
+			if (state == DECONFIG_PENDING) {
+				bb_error_msg("manual DHCPv6 renew cleanup failed (status=%d)",
+					     script_status);
+				timeout = udhcpc_retry_delay(tryagain_timeout);
+				packet_num = 0;
+				already_waited_sec = 0;
+				continue;
+			}
 			if (state == RENEW_REQUESTED) {
 				/* We might be either on the same network
 				 * (in which case renew might work),
@@ -1309,8 +1383,16 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 			timeout = 0;
 			continue;
 		case SIGUSR2:
-			perform_d6_release(&srv6_buf, requested_ipv6);
-			timeout = INT_MAX;
+			script_status = perform_d6_release(&srv6_buf, requested_ipv6);
+			if (state == DECONFIG_PENDING) {
+				bb_error_msg("DHCPv6 release cleanup failed (status=%d)",
+					     script_status);
+				timeout = udhcpc_retry_delay(tryagain_timeout);
+				packet_num = 0;
+				already_waited_sec = 0;
+			} else {
+				timeout = INT_MAX;
+			}
 			continue;
 		case SIGTERM:
 			bb_info_msg("Received SIGTERM");
@@ -1386,9 +1468,20 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 				if (option && status_code != 0U) {
 					/* return to init state */
 					bb_info_msg("Received DHCPv6 status code %u", (unsigned)status_code);
-					d6_run_script(&packet, "nak", packet_end);
-					if (state != REQUESTING)
-						d6_run_script(NULL, "deconfig", NULL);
+					script_status = d6_run_script(&packet, "nak", packet_end);
+					if (udhcpc_deconfig_retry_required(script_status))
+						bb_error_msg("DHCPv6 NAK script failed (status=%d)",
+							     script_status);
+					if (state != REQUESTING) {
+						deconfig_status = d6_run_script(NULL, "deconfig", NULL);
+						if (udhcpc_deconfig_retry_required(deconfig_status)) {
+							d6_schedule_deconfig_retry(INIT_SELECTING);
+							timeout = udhcpc_retry_delay(tryagain_timeout);
+							packet_num = 0;
+							already_waited_sec = 0;
+							continue;
+						}
+					}
 					change_listen_mode(LISTEN_RAW);
 					sleep(3); /* avoid excessive network traffic */
 					state = INIT_SELECTING;
@@ -1573,22 +1666,46 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 				}
 				if (!reply_ipv6) {
 					bb_info_msg("DHCPv6 Reply contains no usable IAADDR; restarting discovery");
-					d6_run_script(NULL, "deconfig", NULL);
+					deconfig_status = d6_run_script(NULL, "deconfig", NULL);
 					requested_ipv6 = NULL;
-					change_listen_mode(LISTEN_RAW);
-					state = INIT_SELECTING;
 					client_config.first_secs = 0;
-					timeout = 0;
 					packet_num = 0;
 					already_waited_sec = 0;
+					if (udhcpc_deconfig_retry_required(deconfig_status)) {
+						d6_schedule_deconfig_retry(INIT_SELECTING);
+						timeout = udhcpc_retry_delay(tryagain_timeout);
+					} else {
+						change_listen_mode(LISTEN_RAW);
+						state = INIT_SELECTING;
+						timeout = 0;
+					}
 					continue;
 				}
 				requested_ipv6 = reply_ipv6;
-				/* enter bound state */
+				/* Commit BOUND only after the event script applies the lease. */
 				timeout = lease_seconds / 2;
 				bb_info_msg("Lease obtained, lease time %u",
 					/*inet_ntoa(temp_addr),*/ (unsigned)lease_seconds);
-				d6_run_script(&packet, state == REQUESTING ? "bound" : "renew", packet_end);
+				script_status = d6_run_script(&packet,
+					state == REQUESTING ? "bound" : "renew", packet_end);
+				if (udhcpc_deconfig_retry_required(script_status)) {
+					bb_error_msg("DHCPv6 lease event script failed (status=%d); deconfiguring before retry",
+						     script_status);
+					deconfig_status = d6_run_script(NULL, "deconfig", NULL);
+					requested_ipv6 = NULL;
+					client_config.first_secs = 0;
+					packet_num = 0;
+					already_waited_sec = 0;
+					if (udhcpc_deconfig_retry_required(deconfig_status)) {
+						d6_schedule_deconfig_retry(INIT_SELECTING);
+						timeout = udhcpc_retry_delay(tryagain_timeout);
+					} else {
+						change_listen_mode(LISTEN_RAW);
+						state = INIT_SELECTING;
+						timeout = 0;
+					}
+					continue;
+				}
 
 				state = BOUND;
 				change_listen_mode(LISTEN_NONE);
@@ -1615,8 +1732,23 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 	} /* for (;;) - main loop ends */
 
  ret0:
-	if (opt & OPT_R) /* release on quit */
-		perform_d6_release(&srv6_buf, requested_ipv6);
+	if (opt & OPT_R) { /* release on quit */
+		script_status = perform_d6_release(&srv6_buf, requested_ipv6);
+		if (script_status != 0)
+			bb_error_msg("DHCPv6 release on exit needs cleanup retry (status=%d)",
+				     script_status);
+	}
+	while (state == DECONFIG_PENDING) {
+		sleep(udhcpc_retry_delay(tryagain_timeout));
+		deconfig_status = d6_run_script(NULL, "deconfig", NULL);
+		if (udhcpc_deconfig_retry_required(deconfig_status)) {
+			bb_error_msg("DHCPv6 deconfig retry on exit failed (status=%d)",
+				     deconfig_status);
+			continue;
+		}
+		change_listen_mode(LISTEN_NONE);
+		state = RELEASED;
+	}
 	retval = 0;
  ret:
 	/*if (client_config.pidfile) - remove_pidfile has its own check */

@@ -90,6 +90,14 @@ assert "test_raw_packet_lengths_reject_underflow_and_truncation() != 0" in test
 # DHCPv6 has the same signed-length subtraction hazard and stale-tail risk.
 d6_dhcpc = read(udhcp_dir + "d6_dhcpc.c")
 assert '#include "udhcpc_script_policy.h"' in d6_dhcpc
+d6_runner = function_body(d6_dhcpc, "static int d6_run_script(")
+assert "script_status = spawn_and_wait(argv);" in d6_runner
+assert "return script_status;" in d6_runner
+assert "return EINVAL;" in d6_runner
+assert "#define DECONFIG_PENDING 7" in d6_dhcpc
+assert "static smallint deconfig_resume_state;" in d6_dhcpc
+assert "d6_schedule_deconfig_retry(INIT_SELECTING)" in d6_dhcpc
+assert "case DECONFIG_PENDING:" in d6_dhcpc
 d6_validator = function_body(d6_dhcpc, "d6_option_list_is_well_formed(uint8_t *option,")
 d6_find = function_body(d6_dhcpc, "static void *d6_find_option(")
 d6_env = function_body(d6_dhcpc, "static int option_to_env_level(")
@@ -137,7 +145,7 @@ assert "static char **fill_envp(struct d6_packet *packet, uint8_t *packet_end)" 
 assert "option_to_env(packet->d6_options, packet_end)" in d6_dhcpc
 assert 'd6_run_script(&packet, "nak", packet_end)' in d6_dhcpc
 d6_reply_start = d6_dhcpc.index("/* It's a D6_MSG_REPLY */")
-d6_reply_end = d6_dhcpc.index('d6_run_script(&packet, state == REQUESTING ? "bound" : "renew", packet_end);', d6_reply_start)
+d6_reply_end = d6_dhcpc.index("state = BOUND;", d6_reply_start)
 d6_reply = d6_dhcpc[d6_reply_start:d6_reply_end]
 assert "udhcpc6_option_tlv_size" in d6_reply
 assert "udhcpc6_option_payload_length(iaaddr_cursor)" in d6_reply
@@ -145,6 +153,10 @@ assert "udhcpc6_option_code_value(iaaddr_cursor)" in d6_reply
 assert "client6_data.ia_na->len" not in d6_reply
 assert "udhcpc6_address_lifetimes_usable" in d6_reply
 assert "udhcpc6_valid_lifetime_normalize(valid_lifetime)" in d6_reply
+assert "script_status = d6_run_script(&packet," in d6_reply
+assert "udhcpc_deconfig_retry_required(script_status)" in d6_reply
+assert 'deconfig_status = d6_run_script(NULL, "deconfig", NULL);' in d6_reply
+assert d6_reply.index("script_status = d6_run_script(&packet,") < d6_reply.index("state = BOUND;")
 assert "if (!reply_ipv6)" in d6_reply and 'd6_run_script(NULL, "deconfig", NULL);' in d6_reply
 assert "requested_ipv6 = NULL;" in d6_reply and "state = INIT_SELECTING;" in d6_reply
 assert "lease_seconds < 0x10" not in d6_reply
