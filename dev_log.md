@@ -1,3 +1,11 @@
+## 2026-11-29 — Correct the LPRng MDFile source-check anchor
+
+- Exact-head LPRng workflow #46235407525 on 8bf442276442d8fe7eeeb0f49bd6e447d0f14329 compiled the GNU89 ASan/UBSan test and passed all read-policy runtime cases. Its source-contract failed because the checker looked for a newline sequence represented as a literal backslash-n, so Python could not locate the MDFile definition.
+- Replaced the escaped-newline search with rindex() for the actual MDFile definition and a forward search for the next hexstr definition. This is a checker-only correction; no production source or regression logic changed.
+- On 8bf442276, AI handoff #46235407477 and Process lifecycle #46235407536 passed; LPRng SIGCHLD #46235407564 passed; NVRAM #46235407492 and XY-C1 #46235407510 were still pending/in progress at last poll. The source checker needs exact-head rerun.
+
+---
+
 ## 2026-11-29 — Stop logging LPRng shared authentication keys
 
 - `md5key()` emitted the complete key-file value through `DEBUG1("md5key: key '%s'", keyvalue)`. Any build/runtime configuration with this diagnostic enabled exposed the shared authentication secret in the printer daemon log.
