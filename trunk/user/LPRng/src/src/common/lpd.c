@@ -34,6 +34,7 @@
 #include <process_inventory.h>
 #include <process_pidfile.h>
 #include "lpd_pidfile_policy.h"
+#include <process_io_retry_policy.h>
 #include "lpd_child_reap_policy.h"
 
 #include <bin_sem_asus.h>
@@ -204,7 +205,7 @@ static int read_lpd_pidfile_legacy(pid_t *pid)
 	}
 
 	while (used < sizeof(buffer) - 1) {
-		count = read(fd, buffer + used, sizeof(buffer) - 1 - used);
+		count = process_io_read(fd, buffer + used, sizeof(buffer) - 1 - used);
 		if (count < 0) {
 			if (errno == EINTR)
 				continue;
@@ -221,7 +222,7 @@ static int read_lpd_pidfile_legacy(pid_t *pid)
 	if (used == sizeof(buffer) - 1) {
 		char extra;
 		do {
-			count = read(fd, &extra, 1);
+			count = process_io_read(fd, &extra, 1);
 		} while (count < 0 && errno == EINTR);
 		if (count != 0) {
 			saved_errno = count < 0 ? errno : EOVERFLOW;

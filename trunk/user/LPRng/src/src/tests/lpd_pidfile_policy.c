@@ -3,6 +3,7 @@
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
+#include <process_io_retry_policy.h>
 #include "lpd_pidfile_policy.h"
 
 static void expect_valid(const char *text, size_t length, pid_t expected)
@@ -19,10 +20,86 @@ static void expect_invalid(const char *text, size_t length)
 	assert(errno == EINVAL);
 }
 
+
+struct fake_read_state {
+    unsigned int interruptions;
+    unsigned int calls;
+    int failure_errno;
+    const char *data;
+    size_t data_length;
+};
+
+static ssize_t fake_process_read(int fd, void *buffer, size_t length,
+                                 void *context)
+{
+    struct fake_read_state *state = (struct fake_read_state *)context;
+    size_t copy_length;
+
+    assert(fd == 7);
+    ++state->calls;
+    if (state->calls <= state->interruptions) {
+        errno = EINTR;
+        return -1;
+    }
+    if (state->failure_errno != 0) {
+        errno = state->failure_errno;
+        return -1;
+    }
+    copy_length = state->data_length < length ? state->data_length : length;
+    memcpy(buffer, state->data, copy_length);
+    return (ssize_t)copy_length;
+}
+
+static void test_legacy_pid_read_succeeds_after_eight_interruptions(void)
+{
+    struct fake_read_state state;
+    char buffer[4] = { 0, 0, 0, 0 };
+
+    memset(&state, 0, sizeof(state));
+    state.interruptions = PROCESS_IO_MAX_INTERRUPTS;
+    state.data = "123";
+    state.data_length = 3;
+    assert(process_io_read_with_retry(7, buffer, 3, fake_process_read,
+                                      &state) == 3);
+    assert(state.calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
+    assert(strcmp(buffer, "123") == 0);
+}
+
+static void test_legacy_pid_read_stops_after_retry_budget(void)
+{
+    struct fake_read_state state;
+    char buffer[1];
+
+    memset(&state, 0, sizeof(state));
+    state.interruptions = PROCESS_IO_MAX_INTERRUPTS + 1U;
+    errno = 0;
+    assert(process_io_read_with_retry(7, buffer, sizeof(buffer),
+                                      fake_process_read, &state) == -1);
+    assert(errno == EINTR);
+    assert(state.calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
+}
+
+static void test_legacy_pid_read_propagates_non_eintr_error(void)
+{
+    struct fake_read_state state;
+    char buffer[1];
+
+    memset(&state, 0, sizeof(state));
+    state.failure_errno = EIO;
+    errno = 0;
+    assert(process_io_read_with_retry(7, buffer, sizeof(buffer),
+                                      fake_process_read, &state) == -1);
+    assert(errno == EIO);
+    assert(state.calls == 1U);
+}
+
 int main(void)
 {
 	char maximum[32];
 
+	test_legacy_pid_read_succeeds_after_eight_interruptions();
+	test_legacy_pid_read_stops_after_retry_budget();
+	test_legacy_pid_read_propagates_non_eintr_error();
 	expect_valid("2", 1, (pid_t)2);
 	expect_valid("00042", 5, (pid_t)42);
 	snprintf(maximum, sizeof(maximum), "%d", INT_MAX);
@@ -41,6 +118,6 @@ int main(void)
 	expect_invalid("999999999999999999999999999999", 30);
 	expect_invalid("12345678901234567890123456789012", 32);
 
-	puts("LPD PID-file parser regression: PASS");
+	puts("LPD PID-file parser and bounded read regression: PASS");
 	return 0;
 }

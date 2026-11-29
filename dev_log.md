@@ -1,3 +1,12 @@
+## 2026-11-28 — Bound legacy LPRng PID-file read interruptions
+
+- Production defect: the compatibility fallback `read_lpd_pidfile_legacy()` used unbounded EINTR loops both while filling its fixed-size PID buffer and while checking for overflow. A sustained signal storm could indefinitely delay LPD startup even after the primary SIGCHLD handler was made signal-safe.
+- Replaced both raw reads with the shared `process_io_read()` policy, which allows at most eight consecutive EINTR retries per syscall and propagates exhaustion as EINTR. Short-read accumulation, EOF handling, overflow detection, strict PID parsing and the no-follow/root-owned metadata checks remain unchanged.
+- Extended the LPD PID parser regression with injected-read cases for success after eight interruptions, ninth-interruption exhaustion and immediate EIO propagation; the LPRng workflow now compiles/runs that regression under GNU89/Werror/ASan/UBSan and checks both production call sites.
+- This follow-up is a source/test/workflow milestone on main; exact-head LPRng, Process, inventory, NVRAM, AI-doc and XY-C1 Actions are pending. The preceding a17d8 source SHA had LPRng/Process/inventory/AI PASS, with NVRAM and XY-C1 still in progress at last observation. No L3 result for this new source slice or physical L4 result is claimed.
+
+---
+
 ## 2026-11-28 — Move LPRng SIGCHLD cleanup out of signal context
 
 - Production defect: active `lpd.c::sig_child()` called `waitpid`, stdio, `sleep(10)` and printer-status routines from SIGCHLD context. Non-async-signal-safe stdio/NVRAM/status work could deadlock on libc locks and the long wait ran inside the signal handler.

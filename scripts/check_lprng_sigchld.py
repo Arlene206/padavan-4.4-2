@@ -26,4 +26,11 @@ assert "lpd_process_pending_children();" in source
 assert "sigprocmask(SIG_BLOCK, &child_set, &previous_set)" in source
 assert "select_timeout.tv_sec = 1" in source
 assert "lptstatus.busy = FALSE" in source
+
+assert '#include <process_io_retry_policy.h>' in source
+legacy_start = source.index("static int read_lpd_pidfile_legacy(pid_t *pid)")
+legacy_end = source.index("static int read_lpd_pidfile(pid_t *pid)", legacy_start)
+legacy_reader = source[legacy_start:legacy_end]
+assert legacy_reader.count("process_io_read(") == 2
+assert "count = read(" not in legacy_reader
 print("LPRng deferred SIGCHLD integration contract: PASS")

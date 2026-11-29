@@ -436,7 +436,7 @@ Current implementation checkpoint (2026-11-23):
 ## Priority queue
 - VERIFIED L2 — Samba passdb child wait bounded EINTR and fenced exact-child cleanup; regression #46217580750 and AI #46217580689 PASS on 30d502. XY-C1 L3 still pending.
 - VERIFIED L3 — UQMI/libubox reaper: exact source e83e2155 passed USB WDM/NDIS #46218657303, Process #46218657159, NVRAM #46218657172 and XY-C1 Build/TRX/artifact #46218657178; AI docs #46218797319 passed on docs-only descendant bdcb90c.
-- P2 — LPRng SIGCHLD: defer child cleanup outside the handler; bounded main-context reaping. Exact-head checks pending.
+- P2 — LPRng child lifecycle: SIGCHLD handler defers all child work; main-context reaper and legacy PID-only fallback reads now cap consecutive EINTR at eight. GNU89/Werror ASan/UBSan regressions and source contracts are wired into the LPRng workflow; exact-head checks pending.
 - VERIFIED L2 — OpenVPN process-identity and server callback PID-file reads use bounded EINTR retries; VPN server lifecycle #46216461748 and OpenVPN client-secret #46216461712 PASS on c6fb3cc, and AI handoff #46216592426 PASS on e3d809c. Firmware L3 remains tied to a single exact-SHA Build/TRX/artifact result.
 - P2 — L3 backlog: main 30d502 Samba/AI/Process/inventory/NVRAM/USB PASS; XY-C1 #46217580687 was still building. Continue cross-userland lifecycle/I/O review.
 
