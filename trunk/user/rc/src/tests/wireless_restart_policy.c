@@ -1,6 +1,7 @@
 #include "wireless_restart_policy.h"
 
 #include <stdio.h>
+#include <string.h>
 
 static int generator_calls;
 static int generator_argument;
