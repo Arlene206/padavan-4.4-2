@@ -15,7 +15,7 @@
 - Corrected the checker whitespace assertion in `1c2a9f3777d3c1a7495cb543d18e5feb06b1d1a3`.
 - Corrected the unrelated firmware-flash scope in `scripts/check_process_lifecycle_integration.py` in `172210dedcc34df28e250574547fc381d241b4d1`: use its brace/comment/string-aware `c_function_body()` helper rather than a broad slice that included later notification-dispatch code.
 
-## Exact verification
+## Verification boundary
 
 - XY-C1 run #46262878673 PASS on exact product SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6`: Build XY-C1 PASS; TRX verification PASS; artifact upload PASS. L3 VERIFIED for this product source.
 - Process lifecycle umbrella #46263661376 PASS on exact main SHA `172210dedcc34df28e250574547fc381d241b4d1`. The persisted system-time regression and shared-library/RC integration boundary checks both completed successfully.

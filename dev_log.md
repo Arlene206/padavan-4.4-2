@@ -1,3 +1,10 @@
+## 2026-11-29 20:55 CST (UTC+8) — Align handoff verification heading with validator
+
+- Exact-main AI handoff run #46264471631 failed on the required section heading: the handoff used `## Exact verification`, while the contract requires `## Verification boundary`. The section already records L3 XY-C1 evidence and explicitly marks L4 physical hardware as NOT VERIFIED.
+- Renamed the heading only; verification statements and source baselines were not changed. No product source changed.
+- The documentation validator must be rerun on the new exact main SHA before considering the handoff contract green.
+
+---
 ## 2026-11-29 20:49 CST (UTC+8) — Restore exact atomic-main handoff validator wording
 
 - Exact-main AI handoff documentation run #46263952121 failed in the cross-session execution rule because the required literal phrase `one atomic main commit` was interrupted by Markdown backticks around `main`. The handoff already required atomic multi-file commits and non-forced expected-parent updates; this was a formatting mismatch, not a missing development rule.
