@@ -361,9 +361,10 @@ for wrapper, helper in (
     assert "saved_errno" in wrapper and "status == 0" in wrapper
 assert "return start_networkmap_unlocked(0);" in restart
 assert "start_networkmap(0);" not in restart
+assert "NETWORKMAP_LIFECYCLE_LOCK_FILE" in lifecycle_lock
 for token in ("test_rejects_symlink", "test_rejects_hard_link",
               "test_serializes_processes_and_preserves_inode",
-              "NETWORKMAP_LIFECYCLE_LOCK_FILE", "networkmap_lifecycle_lock_release"):
+              "networkmap_lifecycle_lock_release"):
     assert token in lifecycle_lock_test
 
 stop_services = function_body(services, "stop_services(int stopall)")

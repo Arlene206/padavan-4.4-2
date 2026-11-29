@@ -1,3 +1,11 @@
+## 2026-11-29 — Correct the networkmap lock-path source-contract ownership
+
+- Exact-head networkmap run #46274331292 on `4685661015ddf8379c4385f9ac8b82beb7d0ad15` again ran every GNU89/Werror ASan/UBSan C regression successfully, including the new lifecycle lock test, but the source checker failed at line 367. It incorrectly looked for `NETWORKMAP_LIFECYCLE_LOCK_FILE` in the C test file even though that constant is defined in the lock policy header.
+- Moved that assertion to the header contract and kept the test-file assertions scoped to symbols and cases that the test actually contains. This is a checker-only correction; production source and regression code are unchanged. Exact-head networkmap rerun pending.
+- AI handoff contract #46274331285 PASS on the failed source-checker's SHA. XY-C1 #46274151194 was still IN_PROGRESS on unchanged product-source SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`.
+
+---
+
 ## 2026-11-29 — Correct the networkmap lifecycle wrapper source-contract signatures
 
 - Exact-head networkmap run #46274151326 on `37d98c20ea145b1898eb2f0a19b913d1fde56fb4` ran all GNU89 ASan/UBSan C regressions successfully, including the new fork-based lifecycle-lock test, but the final Python source checker failed before its new wrapper assertions: the checker searched for a literal `int start_networkmap(...)`, while `services.c` uses the repository's return-type-on-the-previous-line style.
