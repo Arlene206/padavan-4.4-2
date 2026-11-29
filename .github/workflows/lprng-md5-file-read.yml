@@ -58,6 +58,9 @@ jobs:
           receive_start = source.index("int md5_receive(")
           receive_end = source.index("int Pgp_get_pgppassfd(", receive_start)
           receive_function = source[receive_start:receive_end]
+          pgp_start = source.index("int Pgp_send(")
+          pgp_end = source.index("int Pgp_receive(", pgp_start)
+          pgp_send = source[pgp_start:pgp_end]
           assert "lprng_md5_key_copy" in key_function
           assert "if (!key || keysize <= 0)" in key_function
           assert "sizeof(keybuffer)" in receive_function
@@ -90,7 +93,7 @@ jobs:
           open_failure = receive_function[open_start:open_end]
           assert "goto error;" in open_failure
           def require_read_error_guards(function_text, function_name):
-              matches = list(re.finditer(r"while\\s*\\(\\s*\\(\\s*(\\w+)\\s*=\\s*read\\s*\\(", function_text))
+              matches = list(re.finditer(r"while\s*\(\s*\(\s*(\w+)\s*=\s*read\s*\(", function_text))
               for match in matches:
                   brace = function_text.find("{", match.end())
                   depth = 0
@@ -103,7 +106,7 @@ jobs:
                               break
                   assert depth == 0, function_name + ": unbalanced read loop"
                   tail = function_text[pos + 1:pos + 260]
-                  assert re.search(r"if\\s*\\(\\s*" + re.escape(match.group(1)) + r"\\s*<\\s*0\\s*\\)", tail), function_name + ": negative read is treated as EOF"
+                  assert re.search(r"if\s*\(\s*" + re.escape(match.group(1)) + r"\\s*<\\s*0\\s*\\)", tail), function_name + ": negative read is treated as EOF"
               assert matches, function_name + ": no read loops found"
           assert "if( fd >= 0 )" in pgp_send and "if( tempfd >= 0 )" in pgp_send
           require_read_error_guards(md5_send, "md5_send")

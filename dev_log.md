@@ -1,3 +1,10 @@
+## 2026-11-29 — Repair LPRng authentication source-contract guard
+
+- Exact-head auth run `46236406879` compiled and passed the GNU89 ASan/UBSan runtime tests, then failed the final inline source contract with `NameError: pgp_send is not defined`. The new Python raw regexes also had double escapes, so whitespace/read-loop matching would not work after the missing slice was fixed.
+- The source contract now extracts the `Pgp_send()` slice through `Pgp_receive()` and uses single-backslash raw regexes to enumerate `while ((var = read(...)) > 0)` loops and require a negative-read guard immediately after each loop. No production C changes in this follow-up.
+- Exact-head workflow rerun is required; prior runtime PASS applies only to its recorded source SHA.
+
+---
 ## 2026-11-29 — Reconcile AliyunDrive long-name pidof false negatives
 
 - BusyBox 1.24's `find_pid_by_name()` disambiguates a truncated 15-byte `comm` value by consulting `/proc/PID/cmdline`. When argv data is unavailable, a still-running `aliyundrive-webdav` can be omitted and `pidof` returns its normal no-match status; the launcher previously treated that as confirmed ABSENT.
