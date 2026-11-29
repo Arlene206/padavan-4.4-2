@@ -24,6 +24,7 @@ def compact_c(text):
     return re.sub(r"\s+", "", without_comments)
 assert '#include "p910nd_sigpipe_policy.h"' in SOURCE
 assert '#include "p910nd_pidfile_policy.h"' in SOURCE
+assert "p910nd_open_pidfile" in PID_POLICY
 
 main_start = SOURCE.index("int main(")
 main = SOURCE[main_start:]
@@ -69,6 +70,17 @@ assert "p910nd_byte_count_add" in io_policy
 assert "if (amount > ULLONG_MAX - total)" in io_policy
 
 pid_policy = compact_c(PID_POLICY)
+assert "p910nd_pidfile_metadata_valid" in pid_policy
+assert "actual_owner==owner" in pid_policy
+assert "link_count==1" in pid_policy
+assert "(mode&(S_IWGRP|S_IWOTH))==0" in pid_policy
+assert "open(path,O_WRONLY|O_CREAT|O_NOFOLLOW,0600)" in pid_policy
+assert "fstat(fd,&status)" in pid_policy
+assert "fchmod(fd,0600)" in pid_policy
+assert "ftruncate(fd,0)" in pid_policy
+assert "test_pidfile_open_rejects_symlink_without_truncating_target" in pid_tests
+assert "test_pidfile_open_rejects_hard_link_before_truncation" in pid_tests
+assert "test_pidfile_open_truncates_only_validated_owned_regular_file" in pid_tests
 assert "write_result=write_fn(stream,pid,context);" in pid_policy
 assert "close_result=close_fn(stream,context);" in pid_policy
 assert "if(write_result<0)" in pid_policy
@@ -198,12 +210,14 @@ server_start = SOURCE.index("void server(")
 server_end = SOURCE.index("int is_standalone(", server_start)
 server_lifecycle = compact(SOURCE[server_start:server_end])
 lock_acquire = "if (get_lock(lpnumber) == 0) exit(1);"
-pidfile_open = 'fopen(pidfilename, "w")'
+pidfile_open = "pidfd = p910nd_open_pidfile(pidfilename, geteuid())"
+pidfile_stream = 'f = fdopen(pidfd, "w")'
 assert lock_acquire in server_lifecycle
 assert pidfile_open in server_lifecycle
+assert pidfile_stream in server_lifecycle
 assert server_lifecycle.index("setsid()") < server_lifecycle.index(lock_acquire)
-assert server_lifecycle.index(lock_acquire) < server_lifecycle.index(pidfile_open), (
-    "p910nd must acquire its blocking singleton lock before publishing PID"
+assert server_lifecycle.index(lock_acquire) < server_lifecycle.index(pidfile_open) < server_lifecycle.index(pidfile_stream), (
+    "p910nd must validate the PID inode after acquiring its singleton lock"
 )
 
 server_compact = compact_c(SOURCE[server_start:server_end])
@@ -215,9 +229,15 @@ pid_failure = server_lifecycle[pid_failure_at:pid_failure_end]
 assert "cannot publish PID" in pid_failure
 assert "free_lock();" in pid_failure
 
-fopen_failure_at = server_lifecycle.index('if ((f = fopen(pidfilename, "w")) == NULL)')
-fopen_failure_end = server_lifecycle.index("exit(1);", fopen_failure_at)
-assert "free_lock();" in server_lifecycle[fopen_failure_at:fopen_failure_end]
+pid_open_failure_at = server_lifecycle.index("if (pidfd < 0)")
+pid_open_failure_end = server_lifecycle.index("exit(1);", pid_open_failure_at)
+assert "free_lock();" in server_lifecycle[pid_open_failure_at:pid_open_failure_end]
+pid_stream_failure_at = server_lifecycle.index("if (f == NULL)", pid_open_failure_at)
+pid_stream_failure_end = server_lifecycle.index("exit(1);", pid_stream_failure_at)
+pid_stream_failure = server_lifecycle[pid_stream_failure_at:pid_stream_failure_end]
+assert "close(pidfd);" in pid_stream_failure
+assert "unlink(pidfilename);" in pid_stream_failure
+assert "free_lock();" in pid_stream_failure
 
 # Every post-publication server startup/accept failure must retire the PID
 # record as well as release the singleton lock.

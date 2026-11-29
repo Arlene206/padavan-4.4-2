@@ -667,6 +667,9 @@ void server(int lpnumber)
 	struct protoent *proto;
 #endif
 	int netfd = -1, fd, lp, one = 1, gai_result;
+#ifndef TESTING
+	int pidfd, saved_pid_errno;
+#endif
 	int open_sleep = 10;
 	socklen_t clientlen;
 	struct sockaddr_storage client;
@@ -717,8 +720,19 @@ void server(int lpnumber)
 
 	if (!log_to_stdout) {
 		(void)snprintf(pidfilename, sizeof(pidfilename), PIDFILE, lpnumber);
-		if ((f = fopen(pidfilename, "w")) == NULL) {
-			dolog(LOGOPTS, "%s: %m\n", pidfilename);
+		pidfd = p910nd_open_pidfile(pidfilename, geteuid());
+		if (pidfd < 0) {
+			dolog(LOGOPTS, "%s: cannot safely open PID file: %m\n", pidfilename);
+			free_lock();
+			exit(1);
+		}
+		f = fdopen(pidfd, "w");
+		if (f == NULL) {
+			saved_pid_errno = errno ? errno : EIO;
+			(void)close(pidfd);
+			(void)unlink(pidfilename);
+			errno = saved_pid_errno;
+			dolog(LOGOPTS, "%s: cannot create PID stream: %m\n", pidfilename);
 			free_lock();
 			exit(1);
 		}

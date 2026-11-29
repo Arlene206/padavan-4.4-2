@@ -325,6 +325,111 @@ finish_test_pidfile(struct pidfile_test_script *script)
 }
 
 static void
+test_pidfile_metadata_requires_private_single_link_regular_file(void)
+{
+	uid_t owner = geteuid();
+	uid_t other = owner == (uid_t)0 ? (uid_t)1 : (uid_t)0;
+
+	assert(p910nd_pidfile_metadata_valid(S_IFREG | 0600, owner, owner, 1));
+	assert(p910nd_pidfile_metadata_valid(S_IFREG | 0644, owner, owner, 1));
+	assert(!p910nd_pidfile_metadata_valid(S_IFREG | 0600, owner, owner, 2));
+	assert(!p910nd_pidfile_metadata_valid(S_IFREG | 0600, owner, other, 1));
+	assert(!p910nd_pidfile_metadata_valid(S_IFREG | 0620, owner, owner, 1));
+	assert(!p910nd_pidfile_metadata_valid(S_IFDIR | 0700, owner, owner, 1));
+}
+
+static void
+test_pidfile_open_rejects_symlink_without_truncating_target(void)
+{
+	char target[] = "/tmp/p910nd-pid-target.XXXXXX";
+	char link_path[] = "/tmp/p910nd-pid-link.XXXXXX";
+	char contents[8] = {0};
+	int target_fd, link_fd;
+
+	target_fd = mkstemp(target);
+	assert(target_fd >= 0);
+	assert(write(target_fd, "keep", 4) == 4);
+	assert(close(target_fd) == 0);
+
+	link_fd = mkstemp(link_path);
+	assert(link_fd >= 0);
+	assert(close(link_fd) == 0);
+	assert(unlink(link_path) == 0);
+	assert(symlink(target, link_path) == 0);
+
+	errno = 0;
+	assert(p910nd_open_pidfile(link_path, geteuid()) == -1);
+	assert(errno == ELOOP);
+
+	target_fd = open(target, O_RDONLY);
+	assert(target_fd >= 0);
+	assert(read(target_fd, contents, 4) == 4);
+	assert(memcmp(contents, "keep", 4) == 0);
+	assert(close(target_fd) == 0);
+
+	assert(unlink(link_path) == 0);
+	assert(unlink(target) == 0);
+}
+
+static void
+test_pidfile_open_rejects_hard_link_before_truncation(void)
+{
+	char original[] = "/tmp/p910nd-pid-original.XXXXXX";
+	char alias[] = "/tmp/p910nd-pid-alias.XXXXXX";
+	char contents[8] = {0};
+	int fd;
+
+	fd = mkstemp(original);
+	assert(fd >= 0);
+	assert(write(fd, "keep", 4) == 4);
+	assert(close(fd) == 0);
+
+	fd = mkstemp(alias);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	assert(unlink(alias) == 0);
+	assert(link(original, alias) == 0);
+
+	errno = 0;
+	assert(p910nd_open_pidfile(alias, geteuid()) == -1);
+	assert(errno == EINVAL);
+
+	fd = open(original, O_RDONLY);
+	assert(fd >= 0);
+	assert(read(fd, contents, 4) == 4);
+	assert(memcmp(contents, "keep", 4) == 0);
+	assert(close(fd) == 0);
+
+	assert(unlink(alias) == 0);
+	assert(unlink(original) == 0);
+}
+
+static void
+test_pidfile_open_truncates_only_validated_owned_regular_file(void)
+{
+	char path[] = "/tmp/p910nd-pid-safe.XXXXXX";
+	struct stat status;
+	int fd;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	assert(write(fd, "stale", 5) == 5);
+	assert(close(fd) == 0);
+
+	fd = p910nd_open_pidfile(path, geteuid());
+	assert(fd >= 0);
+	assert(fstat(fd, &status) == 0);
+	assert(S_ISREG(status.st_mode));
+	assert(status.st_uid == geteuid());
+	assert(status.st_nlink == 1);
+	assert((status.st_mode & 0777) == 0600);
+	assert(status.st_size == 0);
+	assert(close(fd) == 0);
+
+	assert(unlink(path) == 0);
+}
+
+static void
 test_pidfile_publish_requires_write_and_close_success(void)
 {
 	struct pidfile_test_script script;
@@ -410,6 +515,10 @@ main(void)
 	const char byte = 'x';
 	struct sigaction action;
 
+	test_pidfile_metadata_requires_private_single_link_regular_file();
+	test_pidfile_open_rejects_symlink_without_truncating_target();
+	test_pidfile_open_rejects_hard_link_before_truncation();
+	test_pidfile_open_truncates_only_validated_owned_regular_file();
 	test_lock_metadata_requires_one_regular_inode();
 	test_lock_open_rejects_symbolic_links();
 	test_lock_metadata_detects_hard_link_aliases();

@@ -2,8 +2,59 @@
 #define P910ND_PIDFILE_POLICY_H
 
 #include <errno.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <sys/types.h>
+
+/*
+ * Open the PID record without following links or truncating an untrusted
+ * inode. Only truncate after fstat proves the descriptor is a private,
+ * regular file owned by this daemon's effective UID.
+ */
+static inline int
+p910nd_pidfile_metadata_valid(mode_t mode, uid_t owner, uid_t actual_owner,
+                              nlink_t link_count)
+{
+	return S_ISREG(mode) && actual_owner == owner && link_count == 1 &&
+	       (mode & (S_IWGRP | S_IWOTH)) == 0;
+}
+
+static inline int
+p910nd_open_pidfile(const char *path, uid_t owner)
+{
+	struct stat status;
+	int fd, saved_errno;
+
+	if (!path || path[0] == '\0') {
+		errno = EINVAL;
+		return -1;
+	}
+
+	fd = open(path, O_WRONLY | O_CREAT | O_NOFOLLOW, 0600);
+	if (fd < 0)
+		return -1;
+	if (fstat(fd, &status) < 0)
+		goto fail;
+	if (!p910nd_pidfile_metadata_valid(status.st_mode, owner,
+					   status.st_uid, status.st_nlink)) {
+		errno = EINVAL;
+		goto fail;
+	}
+	if (fchmod(fd, 0600) < 0)
+		goto fail;
+	if (ftruncate(fd, 0) < 0)
+		goto fail;
+
+	return fd;
+
+fail:
+	saved_errno = errno ? errno : EIO;
+	(void)close(fd);
+	errno = saved_errno;
+	return -1;
+}
 
 typedef int (*p910nd_pidfile_write_fn)(FILE *stream, pid_t pid, void *context);
 typedef int (*p910nd_pidfile_close_fn)(FILE *stream, void *context);
