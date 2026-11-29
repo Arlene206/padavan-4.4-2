@@ -255,7 +255,7 @@ assert printer_cleanup.index("(void)close(fdPRN);") < printer_cleanup.index("fdP
 process_request = handler_body("int processReq(int sockfd)")
 assert process_request.count("lpd_reset_close_printer_port();") == 12
 assert process_request.count("reset_printer(10);") == 1
-assert "if (bCancel == TRUE)" in process_request
+assert "if(bCancel == TRUE)" in process_request
 assert "(void)close(fdPRN);\n                    fdPRN = -1;" in process_request
 
 closesocket_body = handler_body("int closesocket(int sockfd)")

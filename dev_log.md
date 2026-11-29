@@ -1,3 +1,10 @@
+## 2026-11-29 — Match LPD cleanup checker to existing cancel syntax
+
+- Exact LPRng run `46239542084` on `790fd949dbbbe5064e993157f3dda2bdede7616a` passed all six GNU89 ASan/UBSan binaries and the 12-path reset/close assertions, then failed only because the checker expected `if (bCancel == TRUE)` while the legacy source spells it `if(bCancel == TRUE)`.
+- Corrected the source-contract spelling to match the existing CLOSE/cancel branch. No production behavior changed in this checker-only fix; exact-head rerun required.
+
+---
+
 ## 2026-11-29 — Return the real close result from LPD closesocket
 
 - `closesocket(int)` declared an integer result but discarded `close(sockfd)` and fell off the end of the function. Any caller that consumed the return value observed undefined behavior instead of the OS close status.
