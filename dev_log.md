@@ -1,3 +1,11 @@
+## 2026-11-29 — Gate front LED monitor refresh on successful NVRAM publication
+
+- `show_hide_front_leds()` ignored `nvram_set_int_temp("led_front_t", ...)` failure and still sent SIGHUP to `detect_link`; the RC `leds_front` command also discarded the function status. This could report success while the monitor refreshed the old value.
+- The function now returns the NVRAM publication status, calls the monitor refresh only after successful publication, and its RC dispatch propagates that result. The refresh remains best-effort, preserving existing behavior when publication itself succeeds.
+- Extended the detect-link GNU89 regression for failed-write/no-refresh, successful-write/one-refresh, exact error preservation and missing callback. Existing detect-link Actions compile with Werror + ASan/UBSan and run the source/caller contract; exact-head result pending. No hardware or firmware L3 claim.
+
+---
+
 ## 2026-11-29 — Fail closed when networkmap cannot publish its owned PID file
 
 - `networkmap.c:main()` previously logged `networkmap_pid_file_publish()` failure and continued into scan initialization. That allowed an active networkmap daemon without the PID-file identity relied on by service lifecycle tooling.

@@ -517,11 +517,26 @@ notify_leds_detect_link(void)
 	(void)process_pidfile_signal(DL_PID_FILE, "detect_link", SIGHUP);
 }
 
-void
+static void
+dl_refresh_front_led(void *context)
+{
+	(void)context;
+	notify_leds_detect_link();
+}
+
+int
 show_hide_front_leds(int is_show)
 {
-	nvram_set_int_temp("led_front_t", (is_show) ? 1 : 0);
-	notify_leds_detect_link();
+	int status;
+
+	status = nvram_set_int_temp("led_front_t", (is_show) ? 1 : 0);
+	status = detect_link_front_led_publish_status(
+		status, dl_refresh_front_led, NULL);
+	if (status != 0)
+		logmessage("detect_link",
+			   "cannot publish front LED visibility (status=%d)",
+			   status);
+	return status;
 }
 
 void

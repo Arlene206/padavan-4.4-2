@@ -278,7 +278,19 @@ jobs:
           assert 'process_pidfile_write(DL_PID_FILE, "detect_link")' in main
           assert 'kill_services_with_pidfiles(services, pidfiles, "detect_link", 0, 3, 1)' in stop_notify
           assert "killall" not in stop_notify
-          assert "notify_leds_detect_link();" in show_leds
+          assert '#include "detect_link_notification_policy.h"' in detect
+          assert "detect_link_front_led_publish_status(" in show_leds
+          assert show_leds.index('nvram_set_int_temp("led_front_t"') < show_leds.index("detect_link_front_led_publish_status(")
+          assert "return status;" in show_leds
+          led_refresh = body(detect, "dl_refresh_front_led(void *context)")
+          assert "notify_leds_detect_link();" in led_refresh
+          assert "int show_hide_front_leds(int is_show);" in header
+          assert "ret = show_hide_front_leds(power_on);" in dispatcher
+          assert "test_failed_front_led_publication_skips_stale_refresh" in notify_test
+          assert "test_successful_front_led_publication_refreshes_once" in notify_test
+          assert "test_negative_front_led_write_failure_is_preserved" in notify_test
+          assert "test_missing_front_led_refresh_callback_fails_closed" in notify_test
+          assert "detect_link notification/front LED publication policy: PASS" in notify_test
           assert "notify_reset_detect_link();" in wan
           assert "notify_reset_detect_link();" in lan
           assert "int stop_detect_link(void);" in header

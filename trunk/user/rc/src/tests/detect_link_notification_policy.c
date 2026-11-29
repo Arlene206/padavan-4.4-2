@@ -38,6 +38,54 @@ test_errno_less_failure_is_not_reported_as_success(void)
     return 0;
 }
 
+static void
+count_front_led_refresh(void *context)
+{
+    int *calls = (int *)context;
+
+    (*calls)++;
+}
+
+static int
+test_failed_front_led_publication_skips_stale_refresh(void)
+{
+    int calls = 0;
+
+    CHECK(detect_link_front_led_publish_status(
+        EACCES, count_front_led_refresh, &calls) == EACCES);
+    CHECK(calls == 0);
+    return 0;
+}
+
+static int
+test_successful_front_led_publication_refreshes_once(void)
+{
+    int calls = 0;
+
+    CHECK(detect_link_front_led_publish_status(
+        0, count_front_led_refresh, &calls) == 0);
+    CHECK(calls == 1);
+    return 0;
+}
+
+static int
+test_negative_front_led_write_failure_is_preserved(void)
+{
+    int calls = 0;
+
+    CHECK(detect_link_front_led_publish_status(
+        -1, count_front_led_refresh, &calls) == -1);
+    CHECK(calls == 0);
+    return 0;
+}
+
+static int
+test_missing_front_led_refresh_callback_fails_closed(void)
+{
+    CHECK(detect_link_front_led_publish_status(0, NULL, NULL) == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -45,6 +93,10 @@ main(void)
     CHECK(test_positive_launcher_status_is_preserved() == 0);
     CHECK(test_signal_failure_preserves_errno() == 0);
     CHECK(test_errno_less_failure_is_not_reported_as_success() == 0);
-    puts("detect_link monitor notification result policy: PASS");
+    CHECK(test_failed_front_led_publication_skips_stale_refresh() == 0);
+    CHECK(test_successful_front_led_publication_refreshes_once() == 0);
+    CHECK(test_negative_front_led_write_failure_is_preserved() == 0);
+    CHECK(test_missing_front_led_refresh_callback_fails_closed() == 0);
+    puts("detect_link notification/front LED publication policy: PASS");
     return 0;
 }
