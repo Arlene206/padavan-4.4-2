@@ -1,3 +1,9 @@
+## 2026-11-29 — Finish LPRng negative-read regex correction
+
+- The first workflow correction extracted `Pgp_send()` but left the tail of the raw regex double-escaped after the captured variable. Corrected that remaining segment so the source contract matches whitespace and `if (var < 0)` rather than literal backslashes.
+- No production change; exact-head sanitizer and source-contract rerun still required.
+
+---
 ## 2026-11-29 — Repair LPRng authentication source-contract guard
 
 - Exact-head auth run `46236406879` compiled and passed the GNU89 ASan/UBSan runtime tests, then failed the final inline source contract with `NameError: pgp_send is not defined`. The new Python raw regexes also had double escapes, so whitespace/read-loop matching would not work after the missing slice was fixed.

@@ -106,7 +106,7 @@ jobs:
                               break
                   assert depth == 0, function_name + ": unbalanced read loop"
                   tail = function_text[pos + 1:pos + 260]
-                  assert re.search(r"if\s*\(\s*" + re.escape(match.group(1)) + r"\\s*<\\s*0\\s*\\)", tail), function_name + ": negative read is treated as EOF"
+                  assert re.search(r"if\s*\(\s*" + re.escape(match.group(1)) + r"\s*<\s*0\s*\)", tail), function_name + ": negative read is treated as EOF"
               assert matches, function_name + ": no read loops found"
           assert "if( fd >= 0 )" in pgp_send and "if( tempfd >= 0 )" in pgp_send
           require_read_error_guards(md5_send, "md5_send")
