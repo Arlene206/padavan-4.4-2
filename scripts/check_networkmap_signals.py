@@ -627,7 +627,7 @@ for expected in (
     "fake_fail_option = SO_SNDTIMEO",
     "fake_fail_option = SO_RCVTIMEO",
     "fake_fail_errno = 0",
-    "networkmap discovery socket timeouts and complete HTTP writes: PASS",
+    "networkmap discovery socket timeouts, bounded TCP connect and complete HTTP writes: PASS",
 ):
     assert expected in socket_timeout_test, expected
 
@@ -683,6 +683,6 @@ for expected in (
     'fake_send_script[2] = 8',
     'fake_send_script[0] = 0',
     "fake_send_errno[0] = EINTR",
-    "networkmap discovery socket timeouts and complete HTTP writes: PASS",
+    "networkmap discovery socket timeouts, bounded TCP connect and complete HTTP writes: PASS",
 ):
     assert expected in socket_timeout_test, expected
