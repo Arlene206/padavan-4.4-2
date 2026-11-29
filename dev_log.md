@@ -1,3 +1,13 @@
+## 2026-11-29 — Trigger XY-C1 builds for vsftpd production sources
+
+- Parent main SHA: `f6d10ca73e76912cfb2ca9e3a6d5cd14f47e3b54`; extended the XY-C1 push path filter to cover `trunk/user/vsftpd/src/**` and added detector tests that distinguish firmware source/header inputs from host-only test fixtures.
+- The previous matching-source XY-C1 failure #46320510005 on `781fd47` exposed the missing `<stddef.h>` dependency in `vsf_privsock_fd_policy.h`; this is corrected in `1dac746`. But XY-C1's source path filter did not include vsftpd, so the correcting commit could not receive a matching-source build. Changes to the XY-C1 workflow itself force the detector's full build path, so the current filter/test commit also initiates validation.
+- On exact SHA `1dac746`: vsftpd #46321572307 PASS; 802.1x #46321572314 PASS; Process inventory #46321572347 PASS; MiniUPnP UDP #46321572325 PASS; NFQUEUE #46321572301 PASS; select bounds #46321572281 PASS. AI handoff #46321572285 FAIL was a missing exact heading/language in SESSION_HANDOFF, corrected in `f6d10ca`; confirm its rerun. NVRAM #46321572279 was still auditing raw userland ioctls/kernel callers.
+- No XY-C1 Build/TRX/artifact result on `1dac746` yet. Require exact-SHA L3 evidence.
+- Next: verify this workflow/test change starts a full XY-C1 Build and completes TRX/artifact; check the corrected AI handoff contract and NVRAM audit; then resume independent userland stability work.
+
+---
+
 ## 2026-11-29 — Align handoff checkpoint wording with the documentation validator
 
 - Parent SHA: `1dac74697dea701007d0d284cfd128a1790dcd57`; corrected the root `SESSION_HANDOFF.md` end-of-session checkpoint heading and mandatory live-state verification language to match the canonical bootstrap/protocol contract. No source behavior changed.

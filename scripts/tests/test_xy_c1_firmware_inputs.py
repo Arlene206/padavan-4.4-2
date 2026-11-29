@@ -588,5 +588,19 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertEqual(workflow.count('      - "' + test_path + '"'), 1)
         self.assertTrue(is_non_firmware_input(test_path))
 
+    def test_vsftpd_production_sources_trigger_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        source_path = '      - "trunk/user/vsftpd/src/**"'
+        self.assertEqual(workflow.count(source_path), 1)
+        for path in (
+            "trunk/user/vsftpd/src/vsf_privsock_fd_policy.h",
+            "trunk/user/vsftpd/src/sysdeputil.c",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(is_non_firmware_input(path))
+        self.assertTrue(is_non_firmware_input(
+            "trunk/user/vsftpd/src/tests/privsock_fd_header_standalone.c"
+        ))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -8,6 +8,7 @@ on:
       - "Makefile"
       - "trunk/user/nvram/**"
       - "trunk/user/miniupnpd/**"
+      - "trunk/user/vsftpd/src/**"
       - "trunk/user/LPRng/**"
       - "trunk/user/aliyundrive-webdav/**"
       - "trunk/user/LPRng/src/src/common/user_auth.c"
