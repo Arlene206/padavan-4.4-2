@@ -970,7 +970,19 @@ start_inic_mii(int inic_enabled, int radio_on)
 			goto fail_start;
 		}
 
-		/* Enable the RGMII port before bringing rai0 up. */
+		/*
+		 * The switch port must remain isolated while the iNIC firmware is
+		 * restarted and its requested radio state is re-established.
+		 */
+		radio_context.ifname = ifname_inic;
+		operation_status = phy_isolate_inic(1);
+		if (operation_status != 0) {
+			logmessage(LOGNAME, "failed to isolate iNIC before RGMII startup (status=%d)",
+				   operation_status);
+			goto fail_start;
+		}
+
+		/* Enable the RGMII port while keeping the iNIC switch port isolated. */
 		operation_status = phy_disable_inic(0);
 		if (operation_status != 0) {
 			logmessage(LOGNAME, "failed to enable iNIC RGMII port (status=%d)",
@@ -979,12 +991,11 @@ start_inic_mii(int inic_enabled, int radio_on)
 		}
 
 		/*
-		 * When the requested radio state is off, secure the switch boundary
-		 * and issue MLME RadioOn=0 before the interface is brought up.
+		 * Power the radio off before rai0 is brought up. The transition also
+		 * publishes MLME state only after isolation and RadioOn=0 both succeed.
 		 */
 		if (!radio_on) {
-			radio_context.ifname = ifname_inic;
-			operation_status = wireless_inic_radio_disable_hardware(
+			operation_status = wireless_inic_radio_transition(0,
 				&wireless_inic_radio_ops, &radio_context);
 			if (operation_status != 0) {
 				logmessage(LOGNAME,
@@ -1005,10 +1016,16 @@ start_inic_mii(int inic_enabled, int radio_on)
 		update_inic_mii();
 
 		if (radio_on) {
-			/* clear isolation iNIC port from all LAN ports */
-			operation_status = phy_isolate_inic(0);
+			/*
+			 * Do not expose a freshly reset iNIC using only its config-file
+			 * RadioOn default. Reapply RadioOn and checked TxPower while isolated;
+			 * the shared transition removes isolation and publishes state last.
+			 */
+			operation_status = wireless_inic_radio_transition(1,
+				&wireless_inic_radio_ops, &radio_context);
 			if (operation_status != 0) {
-				logmessage(LOGNAME, "failed to remove iNIC port isolation (status=%d)",
+				logmessage(LOGNAME,
+					   "failed to enable and expose iNIC MLME radio (status=%d)",
 					   operation_status);
 				goto fail_start;
 			}
@@ -1566,15 +1583,7 @@ start_wifi_ap_rt(int radio_on)
 	}
 #endif
 
-#if defined(USE_RT3352_MII)
-	operation_status = mlme_state_rt(radio_on);
-	if (operation_status != 0) {
-		logmessage(LOGNAME,
-			   "2.4GHz iNIC startup aborted: cannot publish MLME radio state (status=%d)",
-			   operation_status);
-		return operation_status;
-	}
-#else
+#if !defined(USE_RT3352_MII)
 	mlme_state_rt(radio_on);
 #endif
 
@@ -1597,6 +1606,21 @@ start_wifi_ap_rt(int radio_on)
 		logmessage(LOGNAME, "2.4GHz iNIC startup failed (status=%d)",
 			   operation_status);
 		return operation_status;
+	}
+
+	/*
+	 * An enabled iNIC publishes MLME state only after its checked hardware
+	 * transition. When the iNIC is intentionally disabled, publish the
+	 * requested logical radio state after the switch shutdown completed.
+	 */
+	if (!inic_enabled) {
+		operation_status = mlme_state_rt(radio_on);
+		if (operation_status != 0) {
+			logmessage(LOGNAME,
+				   "2.4GHz disabled iNIC startup could not publish MLME radio state (status=%d)",
+				   operation_status);
+			return operation_status;
+		}
 	}
 
 	// check Radio enabled and check not WDS only, not ApCli only

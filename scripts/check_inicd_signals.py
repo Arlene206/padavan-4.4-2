@@ -340,23 +340,39 @@ assert "previous_begin >= previous_end && current_min <= previous_end" in schedu
 assert inic_check.rstrip().endswith("return 0;")
 assert "wireless_radio_restart_status(0, 256)" in read("trunk/user/rc/src/tests/wireless_radio_policy.c")
 
-# RT3352 radio-off startup must secure isolation and request power-off before
-# bringing rai0 up. This is the same helper used by runtime radio transitions.
+# RT3352 startup must keep the switch port isolated while RGMII/rai0
+# initialize, then apply the requested state through the same checked radio
+# transition used by runtime toggles. Radio-on must reapply RadioOn and TxPower
+# before the switch port is exposed; radio-off must complete before rai0 up.
 inic_start = function_body(wifi, "start_inic_mii(int inic_enabled, int radio_on)")
 inic_start_compact = " ".join(inic_start.split())
-disable_call = "wireless_inic_radio_disable_hardware("
-disable_ops = "&wireless_inic_radio_ops, &radio_context)"
+initial_isolate = "operation_status = phy_isolate_inic(1);"
+rgmii_enable = "operation_status = phy_disable_inic(0);"
+radio_off_transition = (
+    "wireless_inic_radio_transition(0, &wireless_inic_radio_ops, &radio_context)"
+)
+radio_on_transition = (
+    "wireless_inic_radio_transition(1, &wireless_inic_radio_ops, &radio_context)"
+)
+ifup_call = "wif_control_success(ifname_inic, 1)"
+bridge_call = "wireless_bridge_membership_record("
 assert "wireless_inic_radio_context_t radio_context;" in inic_start
 assert "radio_context.ifname = ifname_inic;" in inic_start
-assert disable_call in inic_start_compact
-assert disable_ops in inic_start_compact
+assert initial_isolate in inic_start
+assert rgmii_enable in inic_start
+assert radio_off_transition in inic_start_compact
+assert radio_on_transition in inic_start_compact
+assert inic_start_compact.index(initial_isolate) < inic_start_compact.index(rgmii_enable)
+assert inic_start_compact.index(radio_off_transition) < inic_start_compact.index(ifup_call)
+assert inic_start_compact.index(ifup_call) < inic_start_compact.index(radio_on_transition)
+assert inic_start_compact.index(radio_on_transition) < inic_start_compact.index(bridge_call)
+assert "phy_isolate_inic(0)" not in inic_start_compact
+assert "wireless_inic_radio_disable_hardware(" not in inic_start_compact
 assert 'doSystem("iwpriv %s set %s=%d", ifname_inic, "RadioOn", 0)' not in inic_start_compact
-ifup_call = "wif_control_success(ifname_inic, 1)"
-assert inic_start_compact.index(disable_call) < inic_start_compact.index(ifup_call)
-assert inic_start_compact.index(ifup_call) < inic_start_compact.index("update_inic_mii();")
-assert "test_inic_radio_start_disable_attempts_power_off_after_isolation_failure" in read(
-    "trunk/user/rc/src/tests/wireless_radio_policy.c"
-)
+radio_policy_test = read("trunk/user/rc/src/tests/wireless_radio_policy.c")
+assert "test_inic_radio_enable_orders_power_before_unisolation_and_publication" in radio_policy_test
+assert "test_inic_radio_disable_isolates_before_power_off_and_publication" in radio_policy_test
+assert "test_txpower_nvram_read_status_fails_closed" in radio_policy_test
 
 # The MTK ESW backend does not implement the iNIC isolation/RGMII controls.
 # Its former N.A. stubs returned success, making the higher-level radio path
