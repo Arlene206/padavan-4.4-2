@@ -111,6 +111,42 @@ test_write_progress_rejects_invalid_state(void)
     assert(errno == EINVAL && completed == 0);
 }
 
+static void
+test_read_count_accepts_zero_partial_and_full_reads(void)
+{
+    int count = 99;
+    assert(lpd_printer_read_count(16, 0, &count) == 0 && count == 0);
+    assert(lpd_printer_read_count(16, 7, &count) == 0 && count == 7);
+    assert(lpd_printer_read_count(16, 16, &count) == 0 && count == 16);
+}
+
+static void
+test_read_count_rejects_kernel_errors_and_overreports(void)
+{
+    int count = 99;
+    errno = EIO;
+    assert(lpd_printer_read_count(16, -1, &count) == -1);
+    assert(errno == EIO && count == 0);
+    errno = 0;
+    assert(lpd_printer_read_count(16, -1, &count) == -1);
+    assert(errno == EIO && count == 0);
+    errno = 0;
+    assert(lpd_printer_read_count(16, 17, &count) == -1);
+    assert(errno == EIO && count == 0);
+}
+
+static void
+test_read_count_rejects_invalid_arguments(void)
+{
+    int count = 55;
+    errno = 0;
+    assert(lpd_printer_read_count(-1, 0, &count) == -1);
+    assert(errno == EINVAL && count == 55);
+    errno = 0;
+    assert(lpd_printer_read_count(16, 0, NULL) == -1);
+    assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
@@ -119,6 +155,9 @@ main(void)
     test_write_progress_accepts_bounded_counts();
     test_negative_and_oversized_writes_never_advance();
     test_write_progress_rejects_invalid_state();
-    puts("LPD printer status and write-count policy: PASS");
+    test_read_count_accepts_zero_partial_and_full_reads();
+    test_read_count_rejects_kernel_errors_and_overreports();
+    test_read_count_rejects_invalid_arguments();
+    puts("LPD printer status/write/read-count policy: PASS");
     return 0;
 }

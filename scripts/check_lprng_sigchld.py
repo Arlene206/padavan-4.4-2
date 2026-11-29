@@ -227,18 +227,23 @@ assert "lpd_system_printer_status(int fd, int *status" in source
 assert source.count("lpd_printer_status_with(") == 4
 assert "ioctl(fdPRN,LPGETSTATUS" not in source
 assert source.count("lpd_printer_write_progress(") == 2
+assert source.count("lpd_printer_read_count(") == 1
+assert "lpd_printer_read_count((int)len, read_result, &read_count)" in source
 assert "pbuf.len = chunk_len - res_fwrite" in source
 assert "pbuf.buf = write_buf + res_fwrite" in source
 assert "if (write_failed || res_fwrite != chunk_len)" in source
 for token in ("result < 0 && saved_errno > 0 ? saved_errno : EIO",
               "result > requested - *completed", "*completed += result"):
     assert token in printer_policy, token
-for token in ("test_status_query_requires_a_real_success",
+for token in ("test_read_count_accepts_zero_partial_and_full_reads",
+              "test_read_count_rejects_kernel_errors_and_overreports",
+              "test_read_count_rejects_invalid_arguments",
+              "test_status_query_requires_a_real_success",
               "test_status_query_rejects_invalid_inputs",
               "test_write_progress_accepts_bounded_counts",
               "test_negative_and_oversized_writes_never_advance",
               "test_write_progress_rejects_invalid_state",
-              "LPD printer status and write-count policy: PASS"):
+              "LPD printer status/write/read-count policy: PASS"):
     assert token in printer_test, token
 
 print("LPRng signal-handler safety integration contract: PASS")

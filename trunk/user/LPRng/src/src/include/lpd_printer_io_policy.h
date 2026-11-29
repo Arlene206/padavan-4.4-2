@@ -45,4 +45,26 @@ lpd_printer_write_progress(int requested, int *completed, int result)
     *completed += result;
     return 0;
 }
+
+/* LPREADDATA may return zero, but negative or over-length counts are errors. */
+static inline int
+lpd_printer_read_count(int requested, int result, int *read_count)
+{
+    if (requested < 0 || !read_count) {
+        errno = EINVAL;
+        return -1;
+    }
+    *read_count = 0;
+    if (result < 0) {
+        if (errno == 0)
+            errno = EIO;
+        return -1;
+    }
+    if (result > requested) {
+        errno = EIO;
+        return -1;
+    }
+    *read_count = result;
+    return 0;
+}
 #endif /* LPD_PRINTER_IO_POLICY_H */

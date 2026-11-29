@@ -1021,6 +1021,8 @@ int processReq(int sockfd)
                     WORD                len;
                     unsigned int        read_length;
                     int                 res_fread = 0;
+                    int                 read_count = 0;
+                    int                 read_result;
                     PBYTE               pReadbuf;
 
                     if (lpd_decode_read_length(
@@ -1060,16 +1062,17 @@ int processReq(int sockfd)
                     pbuf.len = len;
                     pbuf.buf = pReadbuf;
                     //PRINT("Start Read\n");
-                    res_fread = ioctl(fdPRN,LPREADDATA,&pbuf);
-                    if (res_fread > (int)len) {
+                    errno = 0;
+                    read_result = ioctl(fdPRN, LPREADDATA, &pbuf);
+                    if (lpd_printer_read_count((int)len, read_result, &read_count) < 0) {
                         free(pReadbuf);
                         closesocket(sockfd);
                         free(para_buf);
                         if (chPortOpened == TRUE)
                             reset_printer(10);
-                        errno = EIO;
                         return 0;
                     }
+                    res_fread = read_count;
                     //PRINT("End Read\n");
                     //PRINT("---- res_fread %d\n",res_fread);
                     

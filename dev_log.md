@@ -1,3 +1,12 @@
+## 2026-11-29 — Reject failed and oversized LPD printer reads
+
+- `LPREADDATA` handled an over-length count but treated a negative ioctl result as an empty successful read, returning a zero-length response and keeping the request alive. Added a bounded result validator that preserves a real ioctl errno, maps errno-less failures and over-reports to `EIO`, while retaining zero-byte reads as valid.
+- The READ command now validates the result before using it as a buffer index or response length; errors release the response buffer/socket state and reset an opened printer as in other protocol failures.
+- Extended the existing GNU89 ASan/UBSan policy regression with zero/partial/full, negative, errno-less, oversized and invalid-argument cases. The exact-source contract requires the production integration.
+- Exact-head LPRng and AI/XY-C1 checks are required; no local firmware build or hardware printer runtime is claimed.
+
+---
+
 ## 2026-11-29 — Align LPD source contract and roadmap size after printer I/O hardening
 
 - Exact SIGCHLD workflow `46238976751` on `3f02ea41f0a4b1eef01471faa9b096ab714c4035` passed all six GNU89 ASan/UBSan policy binaries, including the new printer status/write test. The Python source contract then correctly detected that adding a fail-closed OPEN response added two response sends; updated its expected production call count from 15 to 17.
