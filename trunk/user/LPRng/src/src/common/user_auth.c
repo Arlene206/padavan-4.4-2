@@ -1643,7 +1643,7 @@ int Pgp_send( int *sock, int transfer_timeout, char *tempfile,
 	goto done;
 
  error:
-	status = JFAIL;
+	if( status == 0 ) status = JFAIL;
 	if( fd >= 0 ){
 		close( fd );
 		fd = -1;

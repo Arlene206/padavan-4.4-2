@@ -119,6 +119,7 @@ jobs:
           assert "if( error[0] ) goto error;" in pgp_send
           assert error_label < done_label
           assert "status = JFAIL;" in pgp_send[error_label:done_label]
+          assert "if( status == 0 ) status = JFAIL;" in pgp_send[error_label:done_label]
           assert "if( fd >= 0 )" in pgp_send and "if( tempfd >= 0 )" in pgp_send
           assert "goto error;" in pgp_send[pgp_send.index("if( (tempfd = Checkwrite(tempfile", pgp_send.index("if( not_a_ciphertext")):]
           assert "if( Write_fd_str(*sock,buffer) < 0 )" in pgp_send

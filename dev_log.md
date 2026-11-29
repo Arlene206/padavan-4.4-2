@@ -1,3 +1,10 @@
+## 2026-11-29 — Preserve PGP sender abort status
+
+- Review of the new Pgp_send common error label found that unconditionally assigning `JFAIL` overwrote deliberate `JABORT` results from MD5/PGP operations such as a local file read failure. Changed the fallback assignment to set `JFAIL` only when no more specific nonzero status was already produced.
+- Added an exact-source assertion that the error path preserves pre-existing status values while still failing closed when status was zero.
+- Exact-head GNU89 ASan/UBSan and XY-C1 validation are required.
+
+---
 ## 2026-11-29 — Check Pgp_send framing, flush and fallback writes
 
 - A targeted review of `Pgp_send()` found additional unchecked I/O after the negative-read fixes: the encrypted-file size header write, socket half-close, response-tempfile close (which flushes writes), the plaintext fallback's per-line write and its two final closes were ignored. These could leave the peer framing or spool file incomplete while returning the decoder's status.
