@@ -1678,16 +1678,41 @@ restart_wifi_wl = wifi_source.split("restart_wifi_wl(int radio_on, int need_relo
 restart_wifi_rt = wifi_source.split("restart_wifi_rt(int radio_on, int need_reload_conf)", 1)[1].split(
     "\nint\n", 1
 )[0]
-assert "if (stop_8021x_wl() != 0)" in restart_wifi_wl
-assert "if (need_reload_conf && stop_8021x_rt() != 0)" in restart_wifi_wl
-assert restart_wifi_wl.index("if (stop_8021x_wl() != 0)") < restart_wifi_wl.index(
-    'nvram_set_int_temp("reload_svc_wl", 1)'
-)
-assert "if (stop_8021x_rt() != 0)" in restart_wifi_rt
-assert "if (need_reload_conf && stop_8021x_wl() != 0)" in restart_wifi_rt
-assert restart_wifi_rt.index("if (stop_8021x_rt() != 0)") < restart_wifi_rt.index(
-    'nvram_set_int_temp("reload_svc_rt", 1)'
-)
+restart_wifi_wl_compact = "".join(restart_wifi_wl.split())
+restart_wifi_rt_compact = "".join(restart_wifi_rt.split())
+for restart, band, opposite_band_stop in (
+    (restart_wifi_wl_compact, "wl", "if(need_reload_conf&&stop_8021x_rt()!=0)"),
+    (restart_wifi_rt_compact, "rt", "if(need_reload_conf&&stop_8021x_wl()!=0)"),
+):
+    if band == "wl":
+        stop_calls = (
+            "if(stop_wifi_all_wl()<0)",
+            "if(stop_wifi_all_rt()<0)",
+            "if(stop_8021x_wl()!=0)",
+            opposite_band_stop,
+        )
+        marker_name = "reload_svc_wl"
+        start_call = "if(start_wifi_ap_wl(radio_on)<0||"
+    else:
+        stop_calls = (
+            "if(stop_wifi_all_rt()<0)",
+            "if(stop_wifi_all_wl()<0)",
+            "if(stop_8021x_rt()!=0)",
+            opposite_band_stop,
+        )
+        marker_name = "reload_svc_rt"
+        start_call = "if(start_wifi_ap_rt(radio_on)<0||"
+    stop_positions = [restart.index(call) for call in stop_calls]
+    marker_call = (
+        "wireless_restart_publish_marker(need_reload_conf,"
+        + chr(34) + marker_name + chr(34)
+        + ",nvram_set_int_temp)"
+    )
+    marker_position = restart.index(marker_call)
+    error_position = restart.index("if(marker_status!=0)", marker_position)
+    return_position = restart.index("returnmarker_status;", error_position)
+    start_position = restart.index(start_call)
+    assert max(stop_positions) < marker_position < error_position < return_position < start_position
 assert "DBDC rollback could not stop the 5GHz 802.1X daemon" in restart_wifi_wl
 assert "DBDC rollback could not stop the 2.4GHz 802.1X daemon" in restart_wifi_rt
 assert "auth_start_status = start_8021x_wl();" in restart_wifi_wl
