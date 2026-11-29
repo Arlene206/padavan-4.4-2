@@ -1063,7 +1063,11 @@ vsf_sysutil_send_fd(int sock_fd, int send_fd)
    */
   vec.iov_base = &sendchar;
   vec.iov_len = sizeof(sendchar);
-  retval = sendmsg(sock_fd, &msg, 0);
+  do
+  {
+    retval = sendmsg(sock_fd, &msg, 0);
+  }
+  while (vsf_privsock_io_was_interrupted(retval, errno));
   if (retval != 1)
   {
     die("sendmsg");
@@ -1078,6 +1082,7 @@ vsf_sysutil_recv_fd(const int sock_fd)
   char recvchar;
   struct iovec vec;
   int recv_fd;
+  int recv_flags;
   char cmsgbuf[CMSG_SPACE(sizeof(recv_fd))];
   struct cmsghdr* p_cmsg;
   int* p_fd;
@@ -1088,16 +1093,21 @@ vsf_sysutil_recv_fd(const int sock_fd)
   msg.msg_iov = &vec;
   msg.msg_iovlen = 1;
   msg.msg_control = cmsgbuf;
-  msg.msg_controllen = sizeof(cmsgbuf);
-  msg.msg_flags = 0;
-  /* In case something goes wrong, set the fd to -1 before the syscall. */
-  p_fd = (int*)CMSG_DATA(CMSG_FIRSTHDR(&msg));
-  *p_fd = -1;
 #ifdef MSG_CMSG_CLOEXEC
-  retval = recvmsg(sock_fd, &msg, MSG_CMSG_CLOEXEC);
+  recv_flags = MSG_CMSG_CLOEXEC;
 #else
-  retval = recvmsg(sock_fd, &msg, 0);
+  recv_flags = 0;
 #endif
+  do
+  {
+    msg.msg_controllen = sizeof(cmsgbuf);
+    msg.msg_flags = 0;
+    /* Reset the sentinel and control capacity before every retry. */
+    p_fd = (int*)CMSG_DATA(CMSG_FIRSTHDR(&msg));
+    *p_fd = -1;
+    retval = recvmsg(sock_fd, &msg, recv_flags);
+  }
+  while (vsf_privsock_io_was_interrupted(retval, errno));
   if (retval != 1)
   {
     die("recvmsg");
@@ -1137,7 +1147,11 @@ vsf_sysutil_send_fd(int sock_fd, int send_fd)
   msg.msg_iovlen = 1;
   msg.msg_accrights = (caddr_t) &send_fd;
   msg.msg_accrightslen = sizeof(send_fd);
-  retval = sendmsg(sock_fd, &msg, 0);
+  do
+  {
+    retval = sendmsg(sock_fd, &msg, 0);
+  }
+  while (vsf_privsock_io_was_interrupted(retval, errno));
   if (retval != 1)
   {
     die("sendmsg");
@@ -1159,8 +1173,13 @@ vsf_sysutil_recv_fd(int sock_fd)
   msg.msg_iov = &vec;
   msg.msg_iovlen = 1;
   msg.msg_accrights = (caddr_t) &recv_fd;
-  msg.msg_accrightslen = sizeof(recv_fd);
-  retval = recvmsg(sock_fd, &msg, 0);
+  do
+  {
+    recv_fd = -1;
+    msg.msg_accrightslen = sizeof(recv_fd);
+    retval = recvmsg(sock_fd, &msg, 0);
+  }
+  while (vsf_privsock_io_was_interrupted(retval, errno));
   if (retval != 1)
   {
     die("recvmsg");

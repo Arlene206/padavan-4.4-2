@@ -1,3 +1,14 @@
+## 2026-11-29 — Retry interrupted vsftpd privilege-socket transfers
+
+- Parent main SHA: `7efb604b50d0bc6e620c666c4b2b952b8f7f1cd5`; source, regression, source-contract and handoff update is THIS COMMIT.
+- Both modern and legacy privilege-separated fd-transfer paths treated negative `sendmsg()`/`recvmsg()` as fatal. EINTR is transient for blocking one-byte transfers, so a signal could unnecessarily terminate a worker or privileged process.
+- Added EINTR-only retry handling to both calls in both platform branches. Reset the receive control capacity/flags and sentinel fd before retries (or the legacy rights length and sentinel) to avoid stale ancillary state. EAGAIN and other errors remain fatal.
+- Extended GNU89/Werror ASan/UBSan tests and source contracts for EINTR, EAGAIN, EIO, zero and successful returns; the source checker requires all four syscall retry loops.
+- Parent `7efb604b`: vsftpd ancillary validation #46318752353 PASS, Process inventory #46318752396 PASS, MiniUPnP #46318752484 PASS, AI handoff #46318752350 PASS. NVRAM #46318752452 remained in raw ioctl audit. XY-C1 was not triggered for the vsftpd-only change; older #46318017092 remained in Build.
+- Next: validate this exact-head EINTR retry slice; continue while the independent NVRAM audit is pending.
+
+---
+
 ## 2026-11-29 — Validate vsftpd privilege-socket fd messages
 
 - Parent main SHA: `1d15c3c97845f1d228d21760a14a6dfd6bd80cd9`; production source, regression, CI and handoff changes are THIS COMMIT.

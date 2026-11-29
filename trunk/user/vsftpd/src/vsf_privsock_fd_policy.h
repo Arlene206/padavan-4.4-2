@@ -1,6 +1,7 @@
 #ifndef VSF_PRIVSOCK_FD_POLICY_H
 #define VSF_PRIVSOCK_FD_POLICY_H
 
+#include <errno.h>
 #include <sys/socket.h>
 
 /*
@@ -22,6 +23,13 @@ vsf_privsock_fd_message_is_valid(struct msghdr *message,
 	if (CMSG_NXTHDR(message, control) != NULL)
 		return 0;
 	return 1;
+}
+
+/* Only EINTR is retryable for blocking descriptor transfers. */
+static inline int
+vsf_privsock_io_was_interrupted(int syscall_result, int error_number)
+{
+	return syscall_result < 0 && error_number == EINTR;
 }
 
 #endif /* VSF_PRIVSOCK_FD_POLICY_H */

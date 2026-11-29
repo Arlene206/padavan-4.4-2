@@ -1427,6 +1427,9 @@ jobs:
           assert "cmsg_type != SCM_RIGHTS" in vsftpd_privsock_fd_policy
           assert "cmsg_len != CMSG_LEN(sizeof(int))" in vsftpd_privsock_fd_policy
           assert "CMSG_NXTHDR" in vsftpd_privsock_fd_policy
+          assert "return syscall_result < 0 && error_number == EINTR;" in vsftpd_privsock_fd_policy
+          assert "test_interrupted_descriptor_io_is_retryable" in privsock_fd_test
+          assert vsftpd_sysdeputil.count("while (vsf_privsock_io_was_interrupted(retval, errno));") == 4
           for token in (
               "test_one_well_formed_passed_descriptor_is_accepted",
               "test_truncated_control_data_is_rejected",

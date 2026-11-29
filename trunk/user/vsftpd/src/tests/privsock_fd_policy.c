@@ -100,6 +100,17 @@ test_additional_control_message_is_rejected(void)
 	assert(!vsf_privsock_fd_message_is_valid(&message, header));
 }
 
+static void
+test_interrupted_descriptor_io_is_retryable(void)
+{
+	assert(vsf_privsock_io_was_interrupted(-1, EINTR));
+	assert(!vsf_privsock_io_was_interrupted(-1, EAGAIN));
+	assert(!vsf_privsock_io_was_interrupted(-1, EIO));
+	assert(!vsf_privsock_io_was_interrupted(-1, 0));
+	assert(!vsf_privsock_io_was_interrupted(0, EINTR));
+	assert(!vsf_privsock_io_was_interrupted(1, EINTR));
+}
+
 int
 main(void)
 {
@@ -108,6 +119,7 @@ main(void)
 	test_missing_or_wrong_control_type_is_rejected();
 	test_malformed_control_length_is_rejected();
 	test_additional_control_message_is_rejected();
+	test_interrupted_descriptor_io_is_retryable();
 	puts("vsftpd privilege-socket descriptor validation policy: PASS");
 	return 0;
 }
