@@ -103,6 +103,25 @@ test_matching_port_is_reported_after_complete_scan(void)
 }
 
 static void
+test_near_prefix_port_does_not_match_another_root_port(void)
+{
+    int used = -1;
+    int status;
+
+    reset_fixture();
+    add_entry("1-10:1.0");
+    add_entry("1-11.2:1.0");
+    status = usb_port_module_usage_status("usblp", port_prefixes, 4,
+                                          &fake_ops, &used);
+    assert(status == 0);
+    assert(used == 0);
+    assert(usb_port_module_usage_port_matches("1-1.3:1.0", "1-1"));
+    assert(usb_port_module_usage_port_matches("1-1:1.0", "1-1"));
+    assert(!usb_port_module_usage_port_matches("1-10:1.0", "1-1"));
+    assert(!usb_port_module_usage_port_matches("1-11.2:1.0", "1-1"));
+}
+
+static void
 test_complete_scan_without_matching_port_reports_unused(void)
 {
     int used = -1;
@@ -241,6 +260,7 @@ main(void)
 {
     test_matching_port_is_reported_after_complete_scan();
     test_complete_scan_without_matching_port_reports_unused();
+    test_near_prefix_port_does_not_match_another_root_port();
     test_absent_module_directory_is_unused();
     test_permission_denied_does_not_mean_unused();
     test_read_error_after_partial_scan_is_unknown();

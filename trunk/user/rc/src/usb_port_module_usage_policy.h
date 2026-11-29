@@ -33,6 +33,28 @@ usb_port_module_usage_name_valid(const char *module)
 }
 
 /*
+ * USB port paths are hierarchical: "1-1.3" belongs to root port "1-1",
+ * while "1-10" is a different port and must not match by string prefix.
+ */
+static int
+usb_port_module_usage_port_matches(const char *entry_name,
+                                   const char *port_prefix)
+{
+    size_t prefix_length;
+
+    if (!entry_name || !port_prefix)
+        return 0;
+
+    prefix_length = strlen(port_prefix);
+    if (strncmp(entry_name, port_prefix, prefix_length) != 0)
+        return 0;
+
+    return entry_name[prefix_length] == '\0' ||
+           entry_name[prefix_length] == '.' ||
+           entry_name[prefix_length] == ':';
+}
+
+/*
  * Return 0 with *used set only after a complete directory scan and close.
  * ENOENT means the module's sysfs binding directory is absent, so no port is
  * bound. Other open/read/close errors are UNKNOWN and must not authorize
@@ -89,10 +111,8 @@ usb_port_module_usage_status(const char *module,
         }
 
         for (i = 0; i < port_count; i++) {
-            size_t prefix_length = strlen(port_prefixes[i]);
-
-            if (strncmp(entry->d_name, port_prefixes[i],
-                        prefix_length) == 0) {
+            if (usb_port_module_usage_port_matches(
+                    entry->d_name, port_prefixes[i])) {
                 matched = 1;
                 break;
             }

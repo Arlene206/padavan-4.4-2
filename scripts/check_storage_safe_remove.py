@@ -1970,10 +1970,11 @@ require(
 )
 for token in ("scan_error == ENOENT", "scan_error != 0",
               "close_status != 0", "(size_t)path_length >= sizeof(path)",
-              "usb_port_module_usage_name_valid"):
+              "usb_port_module_usage_name_valid", "usb_port_module_usage_port_matches"):
     require(token in module_usage_policy,
             "USB module usage policy failure handling missing " + token)
 for case in ("test_matching_port_is_reported_after_complete_scan",
+             "test_near_prefix_port_does_not_match_another_root_port",
              "test_complete_scan_without_matching_port_reports_unused",
              "test_absent_module_directory_is_unused",
              "test_permission_denied_does_not_mean_unused",

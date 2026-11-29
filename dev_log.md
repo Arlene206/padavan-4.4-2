@@ -1,3 +1,12 @@
+## 2026-11-29 — Enforce USB root-port identity boundaries
+
+- Parent SHA: `69521c463e6d7172dc4e07b2542e4412a34e5f0b`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Tightened port matching to require exact, dot-descendant, or interface-colon boundary after a configured root-port token. This prevents `1-10` and `1-11.*` from falsely matching configured root port `1-1`.
+- Added near-prefix collision regression; standalone GNU89 `-Wall -Wextra -Werror` ASan/UBSan test PASS. Exact-SHA Actions pending for this follow-up; parent USB workflows were queued and parent clock XY-C1 remains in progress. No L3/L4 claim.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 — Preserve USB printer services on incomplete sysfs binding scans
 
 - Parent SHA: `e38e64eb4cfe02bd9db1506cd50f056cf60dc8d4`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.

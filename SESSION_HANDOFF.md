@@ -1,3 +1,22 @@
+## 2026-11-29 — Enforce USB root-port identity boundaries
+
+- Parent main SHA: `69521c463e6d7172dc4e07b2542e4412a34e5f0b`; archival backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Review of the newly added USB binding scan found that it still used an unbounded string-prefix comparison. A scan entry for `1-10:1.0` could be misclassified as a descendant of root port `1-1`; USB topology identifiers are hierarchical, so only exact, dot-descendant, or interface-colon boundaries may match.
+- Added `usb_port_module_usage_port_matches()` and expanded the regression to verify that `1-1.3:1.0` / `1-1:1.0` match while `1-10:1.0` / `1-11.2:1.0` do not. The GNU89 `-Wall -Wextra -Werror` ASan/UBSan standalone harness passed. The prior incomplete-scan tri-state behavior remains unchanged.
+- Exact-SHA Actions for parent USB fix `69521c4` have appeared: USB storage #46212952355 queued, XY-C1 #46212952430 queued, Process lifecycle #46212952306 in progress, AI docs #46212952363 in progress at the last poll. Previous clock commit XY-C1 #46212574710 remains in progress. Recheck both SHAs; no firmware L3 claim yet.
+
+## First action for the next GPT
+
+1. Inspect exact-SHA Storage hotplug, Process lifecycle, AI docs, and XY-C1 Build/TRX/artifact runs for this boundary follow-up; also finish XY-C1 run #46212574710 for parent clock commit `e38e64e`.
+2. If any check fails, inspect first causal job log and repair the regression without weakening assertions.
+3. Continue another independent stability/security slice once those test outcomes are known; keep backup frozen and use full-tree atomic commits with expected-SHA non-force main updates.
+
+## Session boundary
+
+Startup recovery remains complete. USB unplug inventory now distinguishes complete absence from incomplete sysfs scans and also enforces actual USB port-token boundaries. No target firmware L3 or physical-router L4 is claimed until exact-SHA build/TRX/artifact and hardware results respectively.
+
+---
+
 ## 2026-11-29 — Preserve USB printer services on incomplete sysfs binding scans
 
 - Parent main SHA: `e38e64eb4cfe02bd9db1506cd50f056cf60dc8d4`; archival backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
