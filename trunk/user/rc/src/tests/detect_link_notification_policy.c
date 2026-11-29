@@ -100,11 +100,11 @@ test_negative_switch_led_refresh_failure_is_preserved(void)
 static int
 test_negative_front_led_write_failure_is_preserved(void)
 {
-    int calls = 0;
+    struct led_refresh_result result = { 0, -1 };
 
     CHECK(detect_link_led_publish_status(
-        -1, count_front_led_refresh, &calls) == -1);
-    CHECK(calls == 0);
+        -1, report_led_refresh_result, &result) == -1);
+    CHECK(result.calls == 0);
     return 0;
 }
 

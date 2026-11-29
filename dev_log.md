@@ -1,3 +1,11 @@
+## 2026-11-29 — Repair stale callback reference in LED policy regression
+
+- Exact-head detect-link run #46316004426 on `05fe7b4d9de33a66a49eb16a5742846da36ed671` failed while compiling `detect_link_notification_policy.c`: `test_negative_front_led_write_failure_is_preserved()` still referenced the removed `count_front_led_refresh` callback.
+- The new status-carrying callback had already replaced that helper in the other tests. Updated this remaining test to pass the same callback/result structure and verify the callback count stays zero when NVRAM publication fails. Four preceding policy compilations/regressions passed before this failing step.
+- No production code changed in this correction. GNU89 Werror + ASan/UBSan rerun and remaining exact-head workflows pending.
+
+---
+
 ## 2026-11-29 — Propagate Ethernet PHY LED application errors
 
 - `update_ether_leds()` previously returned `void` and ignored both PHY driver results. The MTK/RTL switch wrappers return nonzero errno values on device-open/ioctl/close failures, but the `leds_ether` RC command could still report success.
