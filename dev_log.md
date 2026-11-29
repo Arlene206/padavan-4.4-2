@@ -1,3 +1,14 @@
+## 2026-11-30 02:34 CST (UTC+8) — Repair UDHCP select-fd checker function extraction
+
+- Parent main SHA: `79a7d9095674626ff64cde348f94b90085566a7a`.
+- Exact-SHA DHCPv6 IA #46295599111 on `79a7d909` compiled and ran every GNU89/Werror ASan/UBSan policy fixture, then the source checker raised `ValueError: substring not found`: a short token with `rindex` selected a later helper call rather than the function definition.
+- Exact-SHA udhcpc script #46295599075 also compiled and ran its policy fixture, then its checker selected the `client6_mainloop()` forward declaration instead of the definition and failed to find a body. Neither failure was a production C or policy assertion failure.
+- The DHCPv6 checker now identifies the full `static inline int` helper definition; the udhcpc checker anchors the main-loop definition with its newline/open brace. No runtime code or test semantics changed.
+- Exact SHA `79a7d909` PASS: DHCP server ARP allocation #46295599149, DHCP server DECLINE/RELEASE #46295599076, signal overflow #46295599088, select interruption #46295599067, DHCPv6 wait timestamp #46295599077, DHCPv6 Reply retry #46295599071, MiniUPnP #46295599085, WAN DHCP #46295599081, process regression #46295599078, process inventory #46295599073, USB storage #46295599089 and AI docs #46295599070. DHCPv6 IA and udhcpc source checkers failed as stated. XY-C1 #46295599086 remained in Build; NVRAM #46295599103 was running. No L3/L4 claim.
+- Next: require exact-SHA DHCPv6 IA + udhcpc contracts to PASS; inspect XY-C1 Build/TRX/artifact and NVRAM terminal status.
+
+---
+
 ## 2026-11-30 01:50 CST (UTC+8) — Guard UDHCP fixed-size select fd_set boundaries
 
 - Parent main SHA: `e6037489db2018d0e87f006ad697621d3697ca2e`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

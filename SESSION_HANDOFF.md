@@ -1,46 +1,51 @@
 # Cross-session execution mandate
 
-Continue the same engineering stream on `main`; the next GPT must resume the active task instead of repeating recovery or planning. One logical source/test/workflow slice should be one atomic main commit. Use Git data APIs to create all blobs, one tree and one commit, then update `main` with a non-forced compare-and-swap against the exact parent SHA. Before context exhaustion, finish the current safe slice, record true test and exact-SHA Actions state, and state one concrete first action.
+Continue the same engineering stream on `main`; the next GPT must resume the active task instead of repeating recovery or planning. One logical source/test/workflow slice should be one atomic main commit. Use Git Data APIs to create all blobs, one tree and one commit, then update `main` with a non-forced compare-and-swap against the exact parent SHA. Before context exhaustion, finish the current safe slice, record true test and exact-SHA Actions state, and state one concrete first action.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch is `main`.
-- Parent main SHA before the DHCP relay transaction-key fix: `81744678a36c3a43fe35fb4a1c9da22ffe61688e`.
-- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify, switch to, or delete it.
-- Only `main` and the preserved backup branch exist. Preserve the GPT Session Rotator workflow.
-- No local repository checkout is mounted. Do not claim a full-tree, firmware, or hardware build without exact evidence.
-- Legacy PR #1 is closed and unmerged; do not blindly import its stale delta.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
+- Parent SHA for this checker repair: `79a7d9095674626ff64cde348f94b90085566a7a`.
+- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify, switch to or delete it. Only `main` and this preserved backup branch exist.
+- No local repository checkout is mounted. Do not claim a full-tree build, local firmware build or hardware L4.
+- Legacy PR #1 remains closed/unmerged; do not import its stale delta. Preserve GPT Session Rotator.
 
 ## Active task
 
-DHCP relay XID response matching previously allowed two distinct client-side sockets to create entries with an identical server-visible key: transaction ID, `giaddr`, hardware type/length and all 16 `chaddr` bytes. `xid_find()` cannot see the local client-interface index in a server reply, so the first matching list entry could route the reply to the wrong client interface.
+The preceding `79a7d9095674626ff64cde348f94b90085566a7a` commit fixed fixed-size `fd_set` descriptor safety in shared UDHCP signal-pipe code, DHCPv4/v6 clients, DHCP server and production DHCPv6. The focused signal-pipe overflow regression #46295599088 passed.
 
-This atomic slice rejects a new transaction when its server-visible reply key is already pending on a different client interface. Same-interface retransmissions continue to refresh the existing mapping; the 1024-entry cap and response routing fields are unchanged. Both `xid_add()` and `xid_find()` now share one full-key comparison policy, with GNU89 regression coverage for each key field and cross-interface ambiguity.
+Two exact-SHA workflows on 79a exposed source-checker extraction defects, not C compilation or policy-test failures:
+- DHCPv6 IA #46295599111 compiled and ran all GNU89/Werror ASan/UBSan policy binaries successfully, then its checker raised `ValueError`: `function_body()` used `rindex` with the short `udhcp_select_fd_fits_set(` token and selected a later call inside the pair helper instead of the standalone helper definition.
+- udhcpc script #46295599075 also compiled and ran its policy binary successfully, then its checker selected the earlier `client6_mainloop()` forward declaration, which has no opening brace.
+
+This atomic correction updates only those checker anchors: the DHCPv6 checker targets the full `static inline int` helper definition; the udhcpc checker includes the newline/open brace so it selects the actual main-loop definition. No production source or test semantics change.
 
 ## Verification boundary
 
-- Prior production SHA `53e853521113cf455b379fdd7e993a278315422f`: exact focused DHCPv6 IA, WAN DHCP callback, MiniUPnP, process/lifecycle inventory, USB storage and NVRAM regression workflows PASS.
-- Exact documentation correction SHA `81744678a36c3a43fe35fb4a1c9da22ffe61688e`: AI handoff documentation contract #46294825902 and MiniUPnP regression #46294826009 PASS.
-- XY-C1 firmware run #46294389881 on production SHA `53e85352` was last observed compiling XY-C1; TRX verification and artifact upload were not yet complete. Check live state; do not claim L3 until all three steps pass on the source SHA. No hardware L4 is claimed.
-- No local full checkout is available. The relay policy regression must be checked in Actions on this slice's exact SHA.
+On exact SHA `79a7d909`:
+- PASS: DHCP server ARP allocation #46295599149; DHCP server DECLINE/RELEASE #46295599076; DHCP self-pipe overflow #46295599088; server select interruption #46295599067; DHCPv6 client wait timestamp #46295599077; DHCPv6 Reply script retry #46295599071; MiniUPnP #46295599085; WAN DHCP callback #46295599081; process fail-closed #46295599078; process inventory #46295599073; USB storage #46295599089; AI handoff docs #46295599070.
+- FAIL (checker-only after C fixture binaries passed): DHCPv6 IA #46295599111 and udhcpc script #46295599075, for the extraction causes above.
+- IN_PROGRESS at last poll: XY-C1 #46295599086 (Build XY-C1 step) and NVRAM audit #46295599103. TRX verification and artifact upload had not yet been reached; no L3 claim.
+- DHCP relay XID fixture on exact SHA `e6037489`, run #46295490044, PASS. No hardware L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact-SHA Actions for this transaction-key slice. Require the DHCP relay XID policy and AI handoff documentation workflows to PASS; diagnose/fix any failure.
-2. Check whether the XY-C1 Build/TRX/artifact run for the source SHA completed; report each stage separately.
-3. Continue with an independent concrete stability/security defect outside completed DHCPv6 packet-info and DHCP relay XID ambiguity coverage. Do not repeat already-passed audits.
+1. Fetch live `main` and exact-SHA Actions for this checker repair; require DHCPv6 IA and udhcpc script workflows to PASS, repairing any genuine remaining failure.
+2. Check XY-C1 run #46295599086 for Build completion, TRX verification and artifact upload; inspect NVRAM #46295599103 terminal state.
+3. Continue one independent stability/security defect outside the active UDHCP descriptor slice. Do not repeat audits already marked PASS.
 
 ## Mandatory handoff checkpoint
 
-Mandatory handoff checkpoint: Every session MUST inspect live repository state and compare relevant source baseline, active task, exact-head Actions, validation boundary, blockers and exact first action with this file. The checkpoint is mandatory; a document edit is conditional. If material facts change, update the handoff once in the same atomic slice; if all facts and the first action remain accurate, do not create a no-op commit.
+Mandatory handoff checkpoint: Every session MUST inspect live repository state and compare source baseline, active task, exact-head Actions, validation boundary, blockers and exact first action with this file. The checkpoint is mandatory; a document edit is conditional. If the checkpoint facts and first action remain accurate, do not create a no-op commit.
 
 ## Documentation anti-churn guard
 
-Recovery is read-only by default. Never commit merely because a GPT has taken over, a recorded SHA is older than live main, CI completed, or a conversation is ending. This is not a ban on useful documentation-only work: fix a real validator/governance blocker or materially stale handoff when it would misdirect the next GPT. If the current handoff remains accurate, leave it untouched.
+Recovery is read-only by default. Never commit merely because a GPT has taken over, a recorded SHA is older than live main, CI completed, or a conversation is ending. Correct a real validator/governance blocker or materially stale handoff only when it would misdirect the next GPT; do not rewrite accurate documentation.
 
 ## Operating constraints
 
 - Follow `AI_BOOTSTRAP_PROMPT.md` and `AI_DEVELOPMENT_PROTOCOL.md`.
-- Only write to `main`. Re-fetch its HEAD/tree before every write; create complete blobs and one full tree, then one commit with the exact parent and non-forced `update_ref` using `expected_sha`. Reconcile a rejected lease before retry.
+- Only write to `main`. Re-fetch HEAD/tree before every write; create all blobs and one complete tree, then one commit with the exact parent and non-forced `update_ref` using `expected_sha`. Reconcile a rejected lease before retry.
 - No feature branches, checkpoint branches, PRs, force push, reset/rebase/amend, or partial multi-file commits.
 - Never idle on PENDING Actions; continue independent work. Separate host L1/L2, firmware L3 and hardware L4 evidence.
+- Preserve the frozen backup and GPT Session Rotator. Do not ask the user what to do next.

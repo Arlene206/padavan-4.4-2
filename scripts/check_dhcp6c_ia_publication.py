@@ -593,7 +593,7 @@ assert "exit(client6_select_failed ? 1 : 0);" in client_exit
 # The WIDE-derived client also builds an fd_set directly; guard csock
 # before FD_SET and route an invalid descriptor through fatal-select cleanup.
 select_fd = function_body(
-    select_fd_policy, "udhcp_select_fd_fits_set(")
+    select_fd_policy, "static inline int udhcp_select_fd_fits_set(")
 assert "fd >= 0 && fd_set_size > 0 && fd < fd_set_size" in select_fd
 client_loop = function_body(client, "static void client6_mainloop(void)")
 assert '#include "udhcp_select_fd_policy.h"' in client

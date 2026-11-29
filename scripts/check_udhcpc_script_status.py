@@ -134,7 +134,7 @@ server_main = function_body(dhcpd, "int udhcpd_main(")
 assert server_main.index("max_sock = udhcp_sp_fd_set(&rfds, server_socket);") < server_main.index("if (max_sock < 0)") < server_main.index("retval = select(max_sock + 1")
 assert "errno = EOVERFLOW;" in server_main and "goto ret;" in server_main
 assert '#include "udhcp_select_fd_policy.h"' in dhcp6client
-d6_loop = function_body(dhcp6client, "static void client6_mainloop(void)")
+d6_loop = function_body(dhcp6client, "static void client6_mainloop(void)\n{")
 assert d6_loop.index("udhcp_select_fd_fits_set(csock, FD_SETSIZE)") < d6_loop.index("FD_SET(csock, &r)")
 assert "errno = EOVERFLOW;" in d6_loop
 assert "ret = -1;" in d6_loop
