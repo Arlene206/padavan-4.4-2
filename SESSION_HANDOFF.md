@@ -1,15 +1,15 @@
-## 2026-11-29 — Correct the networkmap lock-path source-contract ownership
+## 2026-11-29 — Add networkmap lifecycle lock paths to pull-request CI
 
-- Parent main SHA: `4685661015ddf8379c4385f9ac8b82beb7d0ad15`. Exact-head Networkmap run #46274331292 ran all C regressions successfully, but the final checker incorrectly expected the lock-path constant in the test source rather than in the policy header.
-- This atomic checker-only commit scopes the constant assertion to `networkmap_lifecycle_lock.h`; test function and call-site assertions remain in the test source. No production code or C test behavior changes.
-- XY-C1 #46274151194 remains IN_PROGRESS on product-source SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`. The next Networkmap exact-head run must validate this correction.
+- Parent main SHA: `4f920f5e81acd1246209bb817965e357e099640a`. Exact-head Networkmap regression #46274481114 passed all GNU89/Werror ASan/UBSan tests and production/source contracts, then failed because the new lock policy and C test were absent from the `pull_request.paths` filter. They were already present in `push.paths`.
+- This atomic workflow correction adds the two lock paths to the PR filter. No production source or regression behavior changes.
+- The exact-head Networkmap source-contract rerun must confirm the push and pull-request path counts on this commit. XY-C1 for the networkmap product-source commit remains separately tied to SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active development branch: `main`.
-- Parent main SHA for this checker correction: `4685661015ddf8379c4385f9ac8b82beb7d0ad15`; fetch live main for the resulting SHA.
+- Parent main SHA for this workflow correction: `4f920f5e81acd1246209bb817965e357e099640a`; fetch live main for the resulting commit.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave it untouched.
-- Startup protocol and branch inventory have already been restored. Do not repeat completed bootstrap or audits without new evidence.
+- Startup protocol and branch inventory are already restored; do not repeat completed bootstrap work.
 
 ## Completed implementation
 
@@ -23,11 +23,11 @@
 
 ## Verification boundary
 
-- Wireless guest schedule grammar commit `51e049c17a6bad36bf8619aabbf5b3654ec3ac9f`: exact-head iNIC signal/lifecycle #46273310062 PASS; AI handoff contract #46273310038 PASS; MiniUPnP descriptor bounds #46273310016 PASS; NVRAM transaction boundary #46273310056 PASS; Process lifecycle inventory #46273310079 PASS.
-- Parent-source XY-C1 run #46272333158 PASS on exact SHA `70c8b98d851955c0006b127a1e25252422f0a2ca`: Build XY-C1 PASS, TRX output verification PASS, artifact upload PASS. It predates the later product source commits and is not transferable to them.
-- Networkmap product commit `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`: all GNU89/Werror ASan/UBSan C regression steps PASS in exact-head runs #46274151326 and #46274331292, including the new lifecycle-lock regression. The first checker run failed because three public-wrapper lookups assumed same-line return type/function name; the second failed because a header constant was incorrectly asserted in the C test. Both are checker-only defects, now corrected in commits `4685661015ddf8379c4385f9ac8b82beb7d0ad15` and THIS COMMIT. The exact-head rerun remains pending.
-- AI handoff contract #46274331285 PASS on exact SHA `4685661015ddf8379c4385f9ac8b82beb7d0ad15`.
-- XY-C1 run #46274151194 remains IN_PROGRESS on exact product-source SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`. Require Build XY-C1, TRX verification and artifact upload all PASS before claiming L3.
+- Wireless guest schedule grammar commit `51e049c17a6bad36bf8619aabbf5b3654ec3ac9f`: exact-head iNIC signal/lifecycle #46273310062 PASS; AI handoff contract #46273310038 PASS; MiniUPnP descriptor bounds #46273310016 PASS; NVRAM boundary #46273310056 PASS; Process lifecycle inventory #46273310079 PASS.
+- Parent-source XY-C1 run #46272333158 PASS on exact SHA `70c8b98d851955c0006b127a1e25252422f0a2ca`: Build XY-C1 PASS, TRX output verification PASS and artifact upload PASS. It predates the schedule parser commit and is not transferable to later product source.
+- Networkmap product commit `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`: all GNU89/Werror ASan/UBSan C regressions PASS in exact-head runs #46274151326, #46274331292 and #46274481114, including the new fork-based lock regression. Final checker attempts exposed three sequential contract defects: wrapper signature formatting, constant ownership (header vs test), and the new files missing from the PR path filter. Those checker/workflow-only corrections are recorded in separate atomic commits; the production source has not failed its C regression or source semantics checks. Exact-head rerun after THIS COMMIT is pending.
+- AI handoff contract #46274331285 PASS on exact SHA `4685661015ddf8379c4385f9ac8b82beb7d0ad15`; AI exact-head status after later docs-only descendants is to be checked on the current head.
+- XY-C1 run #46274151194 was still IN_PROGRESS at last inspection on exact product-source SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`. Require Build XY-C1, TRX verification and artifact upload all PASS before claiming L3.
 - Local GNU89/Werror ASan/UBSan tests PASS for guest schedule malformed-input handling and networkmap lifecycle-lock behavior. L4 physical-router/hardware runtime remains NOT VERIFIED.
 ## Active task
 
@@ -35,7 +35,7 @@ Continue the P1 whole-repository stability queue in `REFACTOR_ROADMAP.md`, prior
 
 ## Exact first action for the next GPT
 
-Fetch this commit's exact-head networkmap regression and the XY-C1 run #46274151194. Confirm the source checker, Build XY-C1, TRX output verification and artifact upload independently. Then resume the next P1 whole-repository stability defect outside the completed wireless guest schedule and networkmap daemon lifecycle slices; do not repeat completed audits.
+Fetch the exact-head Networkmap signal lifecycle and AI handoff Actions for THIS workflow-filter correction. Check XY-C1 #46274151194 on the production-source SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4` for Build, TRX verification and artifact upload. Then continue the next concrete P1 stability task outside the completed wireless guest schedule and networkmap lifecycle slices.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, active source SHA, exact-head CI transitions and first independent next action before ending. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.

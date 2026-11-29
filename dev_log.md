@@ -1,3 +1,10 @@
+## 2026-11-29 — Add networkmap lifecycle lock paths to pull-request CI
+
+- Exact-head networkmap run #46274481114 on `4f920f5e81acd1246209bb817965e357e099640a` passed the new lifecycle-lock C regression and source contracts, then failed at the final workflow-path contract: the two new lock files were present in `push.paths` but missing from `pull_request.paths`.
+- The earlier source-filter edit only updated the first occurrence of `services.c`; this commit adds the lock header and regression path to the PR filter as well. The checker already requires exactly one entry in each filter. This is workflow-only; production code and regression tests are unchanged. Exact-head networkmap rerun pending.
+
+---
+
 ## 2026-11-29 — Correct the networkmap lock-path source-contract ownership
 
 - Exact-head networkmap run #46274331292 on `4685661015ddf8379c4385f9ac8b82beb7d0ad15` again ran every GNU89/Werror ASan/UBSan C regression successfully, including the new lifecycle lock test, but the source checker failed at line 367. It incorrectly looked for `NETWORKMAP_LIFECYCLE_LOCK_FILE` in the C test file even though that constant is defined in the lock policy header.
