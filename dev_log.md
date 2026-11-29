@@ -1,3 +1,16 @@
+## 2026-11-30 02:15 CST (UTC+8) — Require DHCPv6 packet-info ancillary data before socket startup
+
+- Parent main SHA: `ddd4eff1d77ae44e74addf2e608e6c92c21ccb72`.
+- Source review found `sock6_init()` called BusyBox's optional `socket_want_pktinfo()`, which deliberately ignores `setsockopt()` failures. The DHCPv6 receive path later requires `IPV6_PKTINFO` ancillary data to populate `sin6_scope_id` and rejects packets whose interface index is missing or mismatched. If packet-info setup failed, the daemon could start and then silently discard every valid Reply until the acquisition timer expired.
+- Added a DHCPv6-specific checked option policy: try `IPV6_RECVPKTINFO` first, then `IPV6_2292PKTINFO` only when the compiled receive parser supports it; preserve caller errno on success and fail startup with the final socket-option error when neither option works. Generic optional libbb behavior remains unchanged.
+- Added a GNU89/Werror ASan/UBSan fault-injection fixture for primary success, legacy fallback, both-option failure, compile-time unavailability, duplicate option avoidance, errno-less failure and missing setter. Extended DHCPv6 source contracts and push/PR filters; added the production header to XY-C1 path triggers.
+- Local fixture command: GNU89/Werror + ASan/UBSan; result PASS. No full checkout, local firmware build, or hardware test is claimed.
+- Parent exact SHA `ddd4eff1`: AI handoff, udhcpc source-filter and MiniUPnP runs #46294140199, #46294140277 and #46294140204 were IN_PROGRESS at last poll. The prior parent `680ab902` udhcpc run #46293996417 failed because its `pull_request` workflow filter omitted the two new DHCPv4 send-path files; the follow-up `ddd4eff1` adds both paths and starts a fresh exact-SHA run.
+- This commit's DHCPv6 IA regression and XY-C1 Build/TRX/artifact are pending. Hardware DHCPv6 interoperability remains NOT VERIFIED.
+- Next: poll exact-SHA DHCPv6 IA and XY-C1; fix any failures. Then continue the DHCPv4 server/relay socket scoping review without waiting on pending firmware work.
+
+---
+
 ## 2026-11-29 22:40 CST — Keep udhcpc push and pull-request trigger paths symmetric
 
 - Parent main SHA: `680ab902ccded4df34b9a30b045497175a91d9fb`.

@@ -33,10 +33,40 @@
 
 #include "dhcp6c.h"
 #include "dhcp6c_ia_policy.h"
+#include "dhcp6c_pktinfo_policy.h"
 
 #ifndef SO_REUSEPORT
 #define SO_REUSEPORT SO_REUSEADDR
 #endif
+
+static int set_ipv6_pktinfo_option(void *context, int option, int enabled)
+{
+	int sock = *(int *)context;
+
+	return setsockopt(sock, IPPROTO_IPV6, option, &enabled, sizeof(enabled));
+}
+
+/* DHCPv6 receive rejects packets without the ancillary interface index.
+ * Fail startup rather than run a client that silently drops every Reply.
+ */
+static int require_ipv6_pktinfo(int sock)
+{
+#if defined(IPV6_RECVPKTINFO) && defined(IPV6_PKTINFO)
+	const int primary_option = IPV6_RECVPKTINFO;
+#elif defined(IPV6_PKTINFO)
+	const int primary_option = IPV6_PKTINFO;
+#else
+	const int primary_option = -1;
+#endif
+#if defined(IPV6_RECVPKTINFO) && defined(IPV6_PKTINFO) && defined(IPV6_2292PKTINFO)
+	const int compatibility_option = IPV6_2292PKTINFO;
+#else
+	const int compatibility_option = -1;
+#endif
+
+	return dhcp6c_pktinfo_enable(set_ipv6_pktinfo_option, &sock,
+				     primary_option, compatibility_option);
+}
 
 int sock6_init(const char *boundaddr, const char *port)
 {
@@ -59,7 +89,9 @@ int sock6_init(const char *boundaddr, const char *port)
 	if (setsockopt_SOL_SOCKET_1(sock, SO_REUSEPORT) < 0) {
 		bb_perror_msg_and_die("setsockopt(SO_REUSEPORT)");
 	}
-	socket_want_pktinfo(sock);
+	if (require_ipv6_pktinfo(sock) < 0) {
+		bb_perror_msg_and_die("cannot enable IPv6 packet-info reception");
+	}
 #ifdef IPV6_V6ONLY
 	if (setsockopt_1(sock, IPPROTO_IPV6, IPV6_V6ONLY) < 0) {
 		bb_perror_msg_and_die("setsockopt(IPV6_V6ONLY)");

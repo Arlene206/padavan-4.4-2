@@ -71,6 +71,8 @@ bounds_policy = read(BASE + "dhcp6c_option_bounds_policy.h")
 timer_policy = read(BASE + "dhcp6c_timer_policy.h")
 timer_test = read(BASE + "tests/dhcp6c_timer_traversal_policy.c")
 bounds_test = read(BASE + "tests/dhcp6c_option_bounds_policy.c")
+pktinfo_policy = read(BASE + "dhcp6c_pktinfo_policy.h")
+pktinfo_test = read(BASE + "tests/dhcp6c_pktinfo_policy.c")
 xy_workflow = read(".github/workflows/xy-c1-firmware-validation.yml")
 workflow = read(".github/workflows/dhcp6c-ia-publication-stability.yml")
 
@@ -542,6 +544,34 @@ start_exchange = client_main.index("client6_startall(0);")
 assert bind_setup < bind_failure < multicast_setup < pid_publication < start_exchange
 assert "setsockopt_bindtodevice(csock, client6_config.dhcp6c_if.ifname);" not in client_main
 
+# The DHCPv6 receive path rejects packets without the ancillary interface index.
+# Packet-info setup is therefore a mandatory socket precondition, unlike the
+# generic libbb best-effort helper.
+assert '#include "dhcp6c_pktinfo_policy.h"' in socket
+assert "dhcp6c_pktinfo_enable" in pktinfo_policy
+assert "errno = EINVAL;" in pktinfo_policy
+assert "errno = saved_errno;" in pktinfo_policy
+assert "errno = last_errno;" in pktinfo_policy
+pktinfo_setup = function_body(socket, "static int require_ipv6_pktinfo(int sock)")
+assert "IPV6_RECVPKTINFO" in pktinfo_setup
+assert "IPV6_PKTINFO" in pktinfo_setup
+assert "IPV6_2292PKTINFO" in pktinfo_setup
+assert "dhcp6c_pktinfo_enable(set_ipv6_pktinfo_option, &sock" in pktinfo_setup
+socket_init = function_body(socket, "int sock6_init(")
+assert "socket_want_pktinfo(sock)" not in socket_init
+assert "if (require_ipv6_pktinfo(sock) < 0)" in socket_init
+assert socket_init.index("require_ipv6_pktinfo(sock)") < socket_init.index("xbind(")
+assert "test_primary_option_success" in pktinfo_test
+assert "test_legacy_fallback_success" in pktinfo_test
+assert "test_failure_preserves_last_option_error" in pktinfo_test
+assert "test_unavailable_options_fail_closed" in pktinfo_test
+assert "test_duplicate_option_is_not_retried" in pktinfo_test
+assert "test_errno_less_failure_is_normalized" in pktinfo_test
+assert "test_missing_setter_is_rejected" in pktinfo_test
+assert "DHCPv6 required packet-info socket policy: PASS" in pktinfo_test
+assert "tests/dhcp6c_pktinfo_policy.c" in workflow
+assert BASE + "dhcp6c_pktinfo_policy.h" in xy_workflow
+
 client_mainloop = function_body(client, "static void client6_mainloop(void)")
 client_exit = function_body(client, "static void check_exit(int force)")
 assert "static int client6_select_failed;" in client
@@ -573,6 +603,8 @@ required_paths = (
     BASE + "dhcp6c_ia.c",
     BASE + "dhcp6c.c",
     BASE + "dhcp6c_socket.c",
+    BASE + "dhcp6c_pktinfo_policy.h",
+    BASE + "tests/dhcp6c_pktinfo_policy.c",
     BASE + "dhcp6c.h",
     BASE + "dhcp6c_config.h",
     BASE + "dhcp6c_ia_policy.h",
@@ -607,4 +639,4 @@ for path in (BASE + "dhcp6c_config_cleanup_policy.h",
              BASE + "tests/dhcp6c_config_cleanup_policy.c"):
     quoted = '"' + path + '"'
     assert xy_push.count(quoted) == 1, "XY-C1 push filter missing/duplicate: " + path
-print("DHCPv6 IA retry/publication and config-cleanup source contracts: PASS")
+print("DHCPv6 IA, required packet-info and config-cleanup source contracts: PASS")
