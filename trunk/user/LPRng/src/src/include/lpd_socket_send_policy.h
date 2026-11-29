@@ -4,8 +4,16 @@
 #include <errno.h>
 #include <stddef.h>
 #include <sys/types.h>
+#include <sys/socket.h>
 
 #include <process_io_retry_policy.h>
+
+/* Suppress SIGPIPE per call; callers receive EPIPE for normal cleanup. */
+static inline ssize_t
+lpd_socket_send_no_sigpipe(int fd, const void *buffer, size_t length)
+{
+    return send(fd, buffer, length, MSG_NOSIGNAL);
+}
 
 typedef ssize_t (*lpd_send_callback)(int fd, const void *buffer,
                                      size_t length, void *context);

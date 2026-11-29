@@ -2,6 +2,9 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <signal.h>
+#include <sys/socket.h>
+#include <unistd.h>
 #include <sys/types.h>
 
 #include "lpd_socket_send_policy.h"
@@ -18,6 +21,46 @@ struct fake_send_state {
     char output[32];
     size_t output_length;
 };
+
+static ssize_t
+real_socket_send(int fd, const void *buffer, size_t length, void *opaque)
+{
+    (void)opaque;
+    return lpd_socket_send_no_sigpipe(fd, buffer, length);
+}
+
+static void
+test_disconnected_peer_returns_epipe_without_sigpipe(void)
+{
+    int sockets[2];
+    const char payload[] = "peer disconnected";
+    sigset_t pipe_set, previous_set, pending_set;
+    struct sigaction default_action, previous_action;
+
+    assert(sigemptyset(&pipe_set) == 0);
+    assert(sigaddset(&pipe_set, SIGPIPE) == 0);
+    assert(sigprocmask(SIG_BLOCK, &pipe_set, &previous_set) == 0);
+
+    memset(&default_action, 0, sizeof(default_action));
+    default_action.sa_handler = SIG_DFL;
+    assert(sigemptyset(&default_action.sa_mask) == 0);
+    assert(sigaction(SIGPIPE, &default_action, &previous_action) == 0);
+    assert(sigpending(&pending_set) == 0);
+    assert(sigismember(&pending_set, SIGPIPE) == 0);
+
+    assert(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
+    assert(close(sockets[1]) == 0);
+    errno = 0;
+    assert(lpd_send_all_with_retry(sockets[0], payload, sizeof(payload) - 1,
+                                   real_socket_send, NULL) == -1);
+    assert(errno == EPIPE);
+    assert(sigpending(&pending_set) == 0);
+    assert(sigismember(&pending_set, SIGPIPE) == 0);
+    assert(close(sockets[0]) == 0);
+
+    assert(sigaction(SIGPIPE, &previous_action, NULL) == 0);
+    assert(sigprocmask(SIG_SETMASK, &previous_set, NULL) == 0);
+}
 
 static ssize_t
 fake_send(int fd, const void *buffer, size_t length, void *opaque)
@@ -160,6 +203,7 @@ main(void)
     test_eintr_exhaustion_is_bounded();
     test_non_eintr_and_zero_progress_fail_without_retry();
     test_invalid_arguments_and_empty_payload();
+    test_disconnected_peer_returns_epipe_without_sigpipe();
     puts("LPRng TCP response short-write/EINTR policy: PASS");
     return 0;
 }

@@ -47,7 +47,7 @@ static ssize_t
 lpd_system_send(int fd, const void *buffer, size_t length, void *context)
 {
     (void)context;
-    return send(fd, buffer, length, 0);
+    return lpd_socket_send_no_sigpipe(fd, buffer, length);
 }
 
 static ssize_t

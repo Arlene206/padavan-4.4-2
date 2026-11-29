@@ -76,7 +76,9 @@ send_adapter_signature = "static ssize_t" + chr(10) + "lpd_system_send("
 send_adapter = handler_body(send_adapter_signature)
 write_adapter_signature = "static ssize_t" + chr(10) + "lpd_system_write("
 write_adapter = handler_body(write_adapter_signature)
-assert "return send(fd, buffer, length, 0);" in send_adapter
+assert "return lpd_socket_send_no_sigpipe(fd, buffer, length);" in send_adapter
+assert "send(fd, buffer, length, MSG_NOSIGNAL)" in send_policy
+assert "test_disconnected_peer_returns_epipe_without_sigpipe" in send_test
 assert "return write(fd, buffer, length);" in write_adapter
 assert source.count("lpd_send_all_with_retry(") == 15
 assert "send(sockfd" not in source

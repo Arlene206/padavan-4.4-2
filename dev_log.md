@@ -1,3 +1,12 @@
+## 2026-11-29 — Prevent LPD replies from terminating the daemon on SIGPIPE
+
+- The LPD response adapter called `send(..., 0)`, so a client disconnect during an ACK/error reply could deliver SIGPIPE. This is especially important for the busy-client path: `main()` calls `processReq()` directly in the long-lived parent instead of forking a worker.
+- Route production replies through a shared `MSG_NOSIGNAL` adapter. The existing bounded short-write/EINTR loop now receives `EPIPE` and returns the error instead of allowing a peer-controlled signal to terminate the parent daemon.
+- Added a real UNIX socketpair regression with SIGPIPE set to its default disposition and temporarily blocked; it asserts that a disconnected peer returns `EPIPE` and does not leave SIGPIPE pending. The exact-source checker requires the production adapter and the new regression.
+- Exact-head LPRng SIGCHLD, Process, AI, NVRAM and XY-C1 Build/TRX/artifact validation remains pending; no local MIPS build, printer runtime or hardware L4 claim.
+
+---
+
 ## 2026-11-29 — Align the Networkmap source checker with the 16-byte fixture
 
 - Static review of the checker after the partial-write fixture correction found its source contract still required `fake_send_script[2] = 7`, although the corrected test intentionally accepts 8 bytes on its third call to cover the full 16-byte HTTP request.
