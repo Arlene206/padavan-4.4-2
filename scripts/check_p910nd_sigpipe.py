@@ -74,6 +74,26 @@ assert "close_result=close_fn(stream,context);" in pid_policy
 assert "if(write_result<0)" in pid_policy
 assert "if(close_result<0&&saved_errno==0)" in pid_policy
 assert "unlink_fn(path,context)" in pid_policy
+LOCK_POLICY = (ROOT / "trunk/user/p910nd/p910nd_lock_policy.h").read_text()
+assert '#include "p910nd_lock_policy.h"' in SOURCE
+lock_policy = compact_c(LOCK_POLICY)
+assert "S_ISREG(mode)&&link_count==1;" in lock_policy
+assert "test_lock_metadata_requires_one_regular_inode" in pid_tests
+assert "test_lock_open_rejects_symbolic_links" in pid_tests
+assert "test_lock_metadata_detects_hard_link_aliases" in pid_tests
+
+lock_start = SOURCE.index("int get_lock(")
+lock_end = SOURCE.index("/* Initializes the buffer", lock_start)
+lock_source = compact_c(SOURCE[lock_start:lock_end])
+assert "open(lockname,O_CREAT|O_RDWR|O_NOFOLLOW,0666)" in lock_source
+assert "fstat(fd,&status)" in lock_source
+assert "p910nd_lock_file_metadata_valid(status.st_mode,status.st_nlink)" in lock_source
+assert "fcntl(fd,F_SETLKW,&lplock)" in lock_source
+assert "lockfd=fd;" in lock_source
+assert "close(fd);" in lock_source
+assert "lockfd=-1;" in lock_source
+assert lock_source.index("fstat(fd,&status)") < lock_source.index("fcntl(fd,F_SETLKW,&lplock)")
+assert lock_source.index("p910nd_lock_file_metadata_valid") < lock_source.index("fcntl(fd,F_SETLKW,&lplock)")
 assert "errno=saved_errno;" in pid_policy
 pid_tests = (ROOT / "scripts/test_p910nd_sigpipe.c").read_text()
 for marker in (
@@ -89,7 +109,7 @@ assert "test_monotonic_timespec_policy" in (ROOT / "scripts/test_p910nd_sigpipe.
 assert "test_eof_completion_waits_for_buffer_drain" in pid_tests
 
 assert "test_byte_counters_do_not_overflow_signed_int" in pid_tests
-assert "$(PROG): p910nd.c p910nd_io_policy.h p910nd_sigpipe_policy.h p910nd_pidfile_policy.h" in MAKEFILE
+assert "$(PROG): p910nd.c p910nd_io_policy.h p910nd_sigpipe_policy.h p910nd_pidfile_policy.h p910nd_lock_policy.h" in MAKEFILE
 assert "$(CC) -o $@ p910nd.c $(CFLAGS) $(DEFINES) $(LIBS)" in MAKEFILE
 
 read_start = SOURCE.index("ssize_t readBuffer(")

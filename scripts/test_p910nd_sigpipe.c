@@ -9,6 +9,74 @@
 #include "../trunk/user/p910nd/p910nd_sigpipe_policy.h"
 #include "../trunk/user/p910nd/p910nd_io_policy.h"
 #include "../trunk/user/p910nd/p910nd_pidfile_policy.h"
+#include "../trunk/user/p910nd/p910nd_lock_policy.h"
+#include <fcntl.h>
+#include <sys/stat.h>
+
+static void
+test_lock_metadata_requires_one_regular_inode(void)
+{
+	assert(p910nd_lock_file_metadata_valid(S_IFREG | 0600, 1));
+	assert(!p910nd_lock_file_metadata_valid(S_IFREG | 0600, 2));
+	assert(!p910nd_lock_file_metadata_valid(S_IFDIR | 0700, 1));
+	assert(!p910nd_lock_file_metadata_valid(S_IFIFO | 0600, 1));
+	assert(!p910nd_lock_file_metadata_valid(S_IFCHR | 0600, 1));
+}
+
+static void
+test_lock_open_rejects_symbolic_links(void)
+{
+	char target[] = "/tmp/p910nd-lock-target.XXXXXX";
+	char link_path[] = "/tmp/p910nd-lock-link.XXXXXX";
+	struct stat status;
+	int target_fd, link_fd;
+
+	target_fd = mkstemp(target);
+	assert(target_fd >= 0);
+	assert(fstat(target_fd, &status) == 0);
+	assert(p910nd_lock_file_metadata_valid(status.st_mode, status.st_nlink));
+	assert(close(target_fd) == 0);
+
+	/* Reserve a unique path, then replace it with a symlink. */
+	link_fd = mkstemp(link_path);
+	assert(link_fd >= 0);
+	assert(close(link_fd) == 0);
+	assert(unlink(link_path) == 0);
+	assert(symlink(target, link_path) == 0);
+
+	errno = 0;
+	link_fd = open(link_path, O_RDONLY | O_NOFOLLOW);
+	assert(link_fd == -1);
+	assert(errno == ELOOP);
+
+	assert(unlink(link_path) == 0);
+	assert(unlink(target) == 0);
+}
+
+static void
+test_lock_metadata_detects_hard_link_aliases(void)
+{
+	char first[] = "/tmp/p910nd-lock-first.XXXXXX";
+	char second[] = "/tmp/p910nd-lock-second.XXXXXX";
+	struct stat status;
+	int fd;
+
+	fd = mkstemp(first);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+
+	fd = mkstemp(second);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	assert(unlink(second) == 0);
+	assert(link(first, second) == 0);
+	assert(stat(first, &status) == 0);
+	assert(status.st_nlink == 2);
+	assert(!p910nd_lock_file_metadata_valid(status.st_mode, status.st_nlink));
+
+	assert(unlink(second) == 0);
+	assert(unlink(first) == 0);
+}
 
 static int read_attempts;
 static int write_attempts;
@@ -341,6 +409,9 @@ main(void)
 	const char byte = 'x';
 	struct sigaction action;
 
+	test_lock_metadata_requires_one_regular_inode();
+	test_lock_open_rejects_symbolic_links();
+	test_lock_metadata_detects_hard_link_aliases();
 	test_io_retries_interrupted_calls();
 	test_io_would_block_is_transient();
 	test_zero_length_write_progress_contract();
@@ -370,6 +441,6 @@ main(void)
 	assert(write(sockets[0], &byte, sizeof(byte)) == -1);
 	assert(errno == EPIPE);
 	assert(close(sockets[0]) == 0);
-	puts("p910nd PID-file write/close cleanup policy: PASS");
+	puts("p910nd lock-file and PID-file safety policies: PASS");
 	return 0;
 }

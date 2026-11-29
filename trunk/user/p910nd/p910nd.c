@@ -131,6 +131,7 @@
 #include "p910nd_sigpipe_policy.h"
 #include "p910nd_io_policy.h"
 #include "p910nd_pidfile_policy.h"
+#include "p910nd_lock_policy.h"
 
 #ifdef	USE_LIBWRAP
 #include	"tcpd.h"
@@ -287,26 +288,58 @@ int get_lock(int lpnumber)
 {
 	char lockname[sizeof(LOCKFILE)];
 	struct flock lplock;
+	struct stat status;
+	int fd, saved_errno;
 
 	(void)snprintf(lockname, sizeof(lockname), LOCKFILE, lpnumber);
-	if ((lockfd = open(lockname, O_CREAT | O_RDWR, 0666)) < 0) {
-		dolog(LOGOPTS, "%s: %m\n", lockname);
-		return (0);
+	if (lockfd >= 0) {
+		errno = EBUSY;
+		dolog(LOGOPTS, "%s: lock already held by this process\n", lockname);
+		return 0;
 	}
+
+	/*
+	 * Do not follow a planted lock-file symlink or lock a special file.
+	 * Reject multiply-linked files so the lock inode has one private name.
+	 */
+	fd = open(lockname, O_CREAT | O_RDWR | O_NOFOLLOW, 0666);
+	if (fd < 0) {
+		dolog(LOGOPTS, "%s: %m\n", lockname);
+		return 0;
+	}
+	if (fstat(fd, &status) < 0)
+		goto fail;
+	if (!p910nd_lock_file_metadata_valid(status.st_mode, status.st_nlink)) {
+		errno = EINVAL;
+		goto fail;
+	}
+
 	memset(&lplock, 0, sizeof(lplock));
 	lplock.l_type = F_WRLCK;
 	lplock.l_pid = getpid();
-	if (fcntl(lockfd, F_SETLKW, &lplock) < 0) {
-		dolog(LOGOPTS, "%s: %m\n", lockname);
-		return (0);
-	}
-	return (1);
+	if (fcntl(fd, F_SETLKW, &lplock) < 0)
+		goto fail;
+
+	lockfd = fd;
+	return 1;
+
+fail:
+	saved_errno = errno ? errno : EIO;
+	(void)close(fd);
+	errno = saved_errno;
+	dolog(LOGOPTS, "%s: %m\n", lockname);
+	return 0;
 }
 
 void free_lock(void)
 {
-	if (lockfd >= 0)
-		(void)close(lockfd);
+	if (lockfd >= 0) {
+		int fd = lockfd;
+
+		/* Make repeated cleanup harmless even when close() reports an error. */
+		lockfd = -1;
+		(void)close(fd);
+	}
 }
 
 /* Initializes the buffer, at the start. */
