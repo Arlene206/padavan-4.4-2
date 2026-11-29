@@ -14,6 +14,8 @@
 #include "rc.h"
 #include <process_pidfile.h>
 #include "inicd_signal_policy.h"
+#include "inicd_start_policy.h"
+#include "service_wait_policy.h"
 
 #define INICD_POLL_INTERVAL 15
 #define INICD_PID_FILE "/var/run/inicd.pid"
@@ -68,7 +70,87 @@ stop_inicd(void)
 int
 start_inicd(void)
 {
-	return eval("/sbin/inicd");
+	struct process_snapshot snapshot;
+	struct process_identity identity;
+	enum process_presence presence;
+	size_t process_count;
+	int scan_error, status, launch_status;
+	unsigned int attempt;
+
+	/*
+	 * Never start a second monitor when inventory is unknown or an older
+	 * instance is running without a matching identity PID file.
+	 */
+	presence = process_inventory_scan("inicd", &snapshot);
+	scan_error = snapshot.error;
+	process_count = snapshot.count;
+	process_snapshot_release(&snapshot);
+	if (presence == PROCESS_PRESENCE_UNKNOWN) {
+		status = inicd_start_presence_status(presence, scan_error);
+		errno = status;
+		logmessage("inicd",
+			   "Startup refused: process inventory is unknown (status=%d)",
+			   status);
+		return status;
+	}
+	if (presence == PROCESS_PRESENCE_RUNNING) {
+		if (process_count != 1) {
+			errno = EBUSY;
+			logmessage("inicd",
+				   "Startup refused: %lu existing monitor processes are present",
+				   (unsigned long)process_count);
+			return EBUSY;
+		}
+		presence = process_pidfile_read_identity(
+			INICD_PID_FILE, "inicd", &identity);
+		if (presence == PROCESS_PRESENCE_RUNNING)
+			return 0;
+		status = presence == PROCESS_PRESENCE_UNKNOWN ?
+			inicd_start_presence_status(presence, errno) : EBUSY;
+		errno = status;
+		logmessage("inicd",
+			   "Startup refused: existing process has no verified PID identity (status=%d)",
+			   status);
+		return status;
+	}
+
+	launch_status = eval("/sbin/inicd");
+	if (launch_status != 0)
+		return launch_status;
+
+	for (attempt = 0; attempt < INICD_START_PROBE_ATTEMPTS; ++attempt) {
+		int saved_errno;
+
+		errno = 0;
+		presence = process_pidfile_read_identity(
+			INICD_PID_FILE, "inicd", &identity);
+		saved_errno = errno;
+		status = inicd_start_presence_status(presence, saved_errno);
+		if (status == 0)
+			return 0;
+		if (presence == PROCESS_PRESENCE_UNKNOWN) {
+			errno = status;
+			logmessage("inicd",
+				   "Startup readiness is unknown (status=%d)",
+				   status);
+			return status;
+		}
+		if (!inicd_start_should_retry(presence, attempt))
+			break;
+		if (service_wait_seconds(INICD_START_RETRY_WAIT_SECONDS) != 0) {
+			status = errno > 0 ? errno : EIO;
+			errno = status;
+			logmessage("inicd",
+				   "Startup readiness wait failed (status=%d)",
+				   status);
+			return status;
+		}
+	}
+
+	errno = ETIMEDOUT;
+	logmessage("inicd",
+		   "Startup failed: detached health monitor did not publish a verified PID identity");
+	return ETIMEDOUT;
 }
 
 int
@@ -142,19 +224,21 @@ inicd_main(int argc, char *argv[])
 		return saved_errno;
 	}
 
-	if (process_pidfile_write(INICD_PID_FILE, "inicd") != 0) {
-		int saved_errno = errno ? errno : EIO;
-		logmessage("inicd", "Failed to publish identity PID file: %s", strerror(saved_errno));
-		(void)sigprocmask(SIG_SETMASK, &previous_mask, NULL);
-		return saved_errno;
-	}
-
+	/* Enable the monitor before publishing readiness to its parent. */
 	timer_status = inicd_alarmtimer(INICD_POLL_INTERVAL);
 	if (timer_status < 0) {
 		logmessage("inicd", "Failed to start health-check timer: %s", strerror(-timer_status));
 		inicd_cleanup();
 		(void)sigprocmask(SIG_SETMASK, &previous_mask, NULL);
 		return -timer_status;
+	}
+
+	if (process_pidfile_write(INICD_PID_FILE, "inicd") != 0) {
+		int saved_errno = errno ? errno : EIO;
+		logmessage("inicd", "Failed to publish identity PID file: %s", strerror(saved_errno));
+		inicd_cleanup();
+		(void)sigprocmask(SIG_SETMASK, &previous_mask, NULL);
+		return saved_errno;
 	}
 
 	/*

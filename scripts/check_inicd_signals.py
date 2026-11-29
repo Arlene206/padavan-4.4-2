@@ -54,6 +54,8 @@ def function_body(source, signature):
 
 source = read("trunk/user/rc/src/inicd.c")
 policy = read("trunk/user/rc/src/inicd_signal_policy.h")
+start_policy = read("trunk/user/rc/src/inicd_start_policy.h")
+start_test = read("trunk/user/rc/src/tests/inicd_start_policy.c")
 test = read("trunk/user/rc/src/tests/inicd_signal_policy.c")
 schedule_policy = read("trunk/user/rc/src/wireless_guest_schedule_policy.h")
 schedule_test = read("trunk/user/rc/src/tests/wireless_guest_schedule_policy.c")
@@ -105,12 +107,36 @@ assert "events == 0" in main
 retry_wait = main.index("if (events == 0 &&", poll_error)
 assert poll_log < retry_wait
 assert "break;" not in main[poll_error:retry_wait]
-publish_pidfile = main.index('process_pidfile_write(INICD_PID_FILE, "inicd")')
-publish_failure = main.index("if (process_pidfile_write(INICD_PID_FILE, \"inicd\") != 0)")
 timer_start = main.index("timer_status = inicd_alarmtimer(INICD_POLL_INTERVAL)")
-assert publish_failure < timer_start
-assert "Failed to publish identity PID file" in main[publish_failure:timer_start]
-assert "return saved_errno;" in main[publish_failure:timer_start]
+timer_failure = main.index("if (timer_status < 0)", timer_start)
+publish_pidfile = main.index('process_pidfile_write(INICD_PID_FILE, "inicd")')
+publish_failure = main.index('if (process_pidfile_write(INICD_PID_FILE, "inicd") != 0)')
+assert timer_start < timer_failure < publish_failure
+assert "Failed to publish identity PID file" in main[publish_failure:]
+assert "inicd_cleanup();" in main[publish_failure:publish_failure + 500]
+
+start = function_body(source, "start_inicd(void)")
+inventory = start.index('process_inventory_scan("inicd", &snapshot)')
+unknown_gate = start.index("if (presence == PROCESS_PRESENCE_UNKNOWN)", inventory)
+existing_gate = start.index("if (presence == PROCESS_PRESENCE_RUNNING)", unknown_gate)
+launch = start.index('launch_status = eval("/sbin/inicd")')
+probe = start.index("for (attempt = 0; attempt < INICD_START_PROBE_ATTEMPTS", launch)
+read_identity = start.index("process_pidfile_read_identity(", probe)
+ready = start.index("if (status == 0)", read_identity)
+timeout = start.index("errno = ETIMEDOUT;", probe)
+assert inventory < unknown_gate < existing_gate < launch < probe < read_identity < ready < timeout
+assert "process_snapshot_release(&snapshot)" in start
+assert "process_count != 1" in start
+assert "service_wait_seconds(INICD_START_RETRY_WAIT_SECONDS)" in start
+assert "INICD_START_RETRY_WAIT_SECONDS" in start_policy
+assert "return status;" in start[unknown_gate:launch]
+for token in ("PROCESS_PRESENCE_RUNNING", "PROCESS_PRESENCE_ABSENT", "PROCESS_PRESENCE_UNKNOWN"):
+    assert token in start_test
+for token in ("inicd_start_presence_status", "inicd_start_should_retry",
+              "iNIC detached-daemon readiness policy: PASS"):
+    assert token in start_test
+assert "inicd_start_presence_status" in start_policy
+assert "inicd_start_should_retry" in start_policy
 assert main.index("inicd_cleanup();", main.index("for (;;)")) > callback
 assert "if (timer_status < 0)" in main
 
