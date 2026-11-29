@@ -47,7 +47,6 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <sys/time.h>
-#include <sys/wait.h>
 #include <string.h>
 #include <unistd.h>
 #include <stdlib.h>
@@ -255,7 +254,6 @@ unsigned int run_ntlm_auth(const char *username,
 	pid_t forkret;
         int child_in[2];
         int child_out[2];
-	int status;
 
 	int authenticated = NOT_AUTHENTICATED; /* not auth */
 	int got_user_session_key = 0; /* not got key */
@@ -311,6 +309,8 @@ unsigned int run_ntlm_auth(const char *username,
 	}
 
         /* parent */
+	/* Let pppd's central SIGCHLD path reap this exact child. */
+	record_child(forkret, ntlm_auth, NULL, NULL, 0);
 	close(child_out[1]);
 	close(child_in[0]);
 
@@ -442,9 +442,6 @@ unsigned int run_ntlm_auth(const char *username,
                 notice("error closing pipe?!? for child IN[1]");
                 return NOT_AUTHENTICATED;
         }
-
-	while ((wait(&status) == -1) && errno == EINTR)
-                ;
 
 	if ((authenticated == AUTHENTICATED) && nt_key && !got_user_session_key) {
 		notice("Did not get user session key, despite being authenticated!");

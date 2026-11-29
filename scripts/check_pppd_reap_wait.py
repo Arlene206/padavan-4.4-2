@@ -8,6 +8,7 @@ base = ROOT / "trunk/user/pppd/ppp-2.4.7/pppd"
 source = (base / "main.c").read_text()
 policy = (base / "pppd_wait_retry_policy.h").read_text()
 test = (base / "tests/pppd_wait_retry_policy.c").read_text()
+winbind_source = (base / "plugins/winbind.c").read_text()
 
 
 def body(text: str, marker: str) -> str:
@@ -41,6 +42,7 @@ try:
     reaper = body(source, "static int\nreap_kids()")
     adapter = body(source, "static pid_t\npppd_waitpid_kernel_call(pid_t child,")
     retry_timeout = body(source, "reap_kids_retry(arg)")
+    winbind = body(winbind_source, "unsigned int run_ntlm_auth(")
 
     require("pppd_waitpid_with_retry(pid, &status, 0" in device_script,
             "device scripts must use the bounded exact-child wait wrapper")
@@ -72,6 +74,14 @@ try:
             "delayed retry callback must re-arm mainline child reaping")
     require("return waitpid(child, status, options);" in adapter,
             "production adapter must call the exact system waitpid operation")
+    require("record_child(forkret, ntlm_auth, NULL, NULL, 0);" in winbind,
+            "WINBIND helper must enter pppd's central child-reaper registry")
+    parent_path = winbind[winbind.index("/* parent */"):]
+    require(parent_path.index("record_child(forkret, ntlm_auth, NULL, NULL, 0);") <
+            parent_path.index("close(child_out[1])"),
+            "WINBIND child must be registered before parent pipe processing")
+    require("wait(" not in winbind and "waitpid(" not in winbind,
+            "WINBIND must not reap arbitrary pppd children with wait()/waitpid()")
     require("PPPD_WAIT_MAX_EINTR_RETRIES 8U" in policy,
             "wait retry policy must retain its bounded interruption budget")
     require("interruptions >= PPPD_WAIT_MAX_EINTR_RETRIES" in policy,

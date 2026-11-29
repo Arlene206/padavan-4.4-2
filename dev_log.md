@@ -1,3 +1,13 @@
+## 2026-11-29 — Track PPPD WINBIND helper with the central SIGCHLD reaper
+
+- `plugins/winbind.c:run_ntlm_auth()` used `wait()`, which could consume the exit status of an unrelated pppd child and bypass its registered callback/accounting. It also retried EINTR without a bound.
+- Register the successful `safe_fork()` child immediately with `record_child(forkret, ntlm_auth, NULL, NULL, 0)`; pppd's existing SIGCHLD event loop now performs the eventual reap. Remove the arbitrary-child wait and its unused status/sys/wait dependency.
+- Extended `scripts/check_pppd_reap_wait.py` to assert registration precedes parent pipe handling and that the WINBIND routine contains no `wait()`/`waitpid()`. Added `winbind.c` to both push and pull-request path filters.
+- No local full-tree checkout or toolchain is available; GNU89/ASan/UBSan and production plugin compilation are not claimed. Exact-head Process Actions will execute the existing bounded-reaper test and the new source contract.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 — Handle short writes and EINTR across LPRng TCP responses
 
 - `lpd.c` contained 14 direct `send(sockfd, ...)` calls across LPT response headers/bodies and one direct `write(*talk, ...)` for the single-byte LPR ACK. Their return counts were ignored, so a short TCP send could truncate a protocol response and EINTR could silently drop bytes.
