@@ -535,7 +535,8 @@ assert "dhcp6c_ia_select_failure_requires_shutdown(" in client_mainloop
 assert "client6_select_failed = 1;" in client_mainloop
 assert "bb_perror_msg_and_die(\"select\")" not in client_mainloop
 assert "bb_perror_msg(\"select\");" in client_mainloop
-assert "int cleanup_started = ifp->shutting_down || ifp->restart_pending;" in client_mainloop
+client_mainloop_compact = "".join(client_mainloop.split())
+assert "intcleanup_started=ifp->shutting_down||ifp->restart_pending;" in client_mainloop_compact
 assert "ifp->shutting_down = 1;" in client_mainloop
 assert "ifp->restart_pending = 0;" in client_mainloop
 assert "if (!cleanup_started)" in client_mainloop

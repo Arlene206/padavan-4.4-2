@@ -1,3 +1,13 @@
+## 2026-11-30 02:24 CST (UTC+8) — Normalize DHCP6C select-shutdown source assertion
+
+- Parent main SHA: `75b4c8a464eff8604ca8fba6ff338d182fece541`.
+- Exact SHA `75b4c8a4` DHCPv6 IA publication workflow #46292381277 compiled and ran all GNU89/Werror ASan/UBSan regression binaries successfully. The source-contract phase failed only because the new checker expected `int cleanup_started = ...` on one physical line, while the valid C declaration intentionally wraps after the equals sign.
+- Normalize whitespace in the extracted main-loop body and keep the same exact declaration contract. No C source or policy test was changed and no production behavior was loosened.
+- Resulting commit: THIS COMMIT. Recheck exact-SHA DHCPv6 IA source contract and XY-C1 Build/TRX/artifact.
+- Next: after the IA workflow is green, continue independent stability fixes while the firmware workflow runs.
+
+---
+
 ## 2026-11-30 02:18 CST (UTC+8) — Keep production dhcp6c IA cleanup alive after fatal select failure
 
 - Parent main SHA: `ac99a1d4e676803e39b36b3ba6569443a3b32968`.
