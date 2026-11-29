@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,6 +31,7 @@ modem_test_fsync(int fd)
 #include "../modem_node_identity_policy.h"
 #include "../modem_qmi_owner_file.h"
 #include "../modem_wan_start_policy.h"
+#include "../modem_qmi_status_file.h"
 
 static int test_metadata_write_calls;
 static int test_metadata_remove_calls;
@@ -270,6 +272,146 @@ test_qmi_session_lock_serializes_forked_waiter(const char *directory)
 	assert(WIFEXITED(wait_status) && WEXITSTATUS(wait_status) == 0);
 }
 
+
+static void
+test_qmi_status_marker_write(const char *path, const char *value)
+{
+	size_t length = strlen(value), offset = 0;
+	ssize_t written;
+	int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+
+	assert(fd >= 0);
+	while (offset < length) {
+		written = write(fd, value + offset, length - offset);
+		if (written < 0 && errno == EINTR)
+			continue;
+		assert(written > 0);
+		offset += (size_t)written;
+	}
+	assert(fsync(fd) == 0);
+	assert(close(fd) == 0);
+}
+
+static void
+test_qmi_stop_seed_retry_state(const char *directory,
+			       const char *client_id_path,
+			       const char *pdh_path)
+{
+	if (unlink(client_id_path) != 0)
+		assert(errno == ENOENT);
+	if (unlink(pdh_path) != 0)
+		assert(errno == ENOENT);
+	assert(modem_qmi_owner_file_write(directory, "1-1.2", 7) == 0);
+	test_qmi_status_marker_write(client_id_path, "17\n");
+	test_qmi_status_marker_write(pdh_path, "4\n");
+}
+
+static void
+test_qmi_stop_assert_retry_state(const char *directory,
+				 const char *client_id_path,
+				 const char *pdh_path, int expect_pdh)
+{
+	char port_id[64];
+	int client_id = -1, pdh = -1, devnum = 0;
+	int client_status, pdh_status;
+
+	client_status = modem_qmi_status_file_read(client_id_path, &client_id);
+	assert(client_status == 0 && client_id == 17);
+	pdh_status = modem_qmi_status_file_read(pdh_path, &pdh);
+	if (expect_pdh)
+		assert(pdh_status == 0 && pdh == 4);
+	else
+		assert(pdh_status == ENOENT && pdh == -1);
+
+	assert(modem_qmi_owner_file_read(directory, &devnum,
+					 port_id, sizeof(port_id)) == 0);
+	assert(devnum == 7 && strcmp(port_id, "1-1.2") == 0);
+}
+
+static void
+test_qmi_stop_cleanup_preserves_retry_state(const char *directory)
+{
+	char state_directory[PATH_MAX];
+	char client_id_path[PATH_MAX], pdh_path[PATH_MAX], owner_port_id[64];
+	int n, client_id = -1, pdh = -1, devnum = 0;
+	int stop_required = -1, cleanup_status, release_status;
+	int client_status, pdh_status;
+
+	n = snprintf(state_directory, sizeof(state_directory),
+		     "%s/qmi-stop-retry", directory);
+	assert(n > 0 && n < (int)sizeof(state_directory));
+	assert(mkdir(state_directory, 0700) == 0);
+	n = snprintf(client_id_path, sizeof(client_id_path),
+		     "%s/qmi-client-id", state_directory);
+	assert(n > 0 && n < (int)sizeof(client_id_path));
+	n = snprintf(pdh_path, sizeof(pdh_path),
+		     "%s/qmi-handle-pdh", state_directory);
+	assert(n > 0 && n < (int)sizeof(pdh_path));
+
+	/* A failed stop-network command must leave both recovery markers and owner. */
+	test_qmi_stop_seed_retry_state(state_directory, client_id_path, pdh_path);
+	assert(modem_qmi_stop_preflight(17, 0, 4, 0, &stop_required) == 0);
+	assert(stop_required == 1);
+	assert(modem_qmi_command_status(1) != 0);
+	test_qmi_stop_assert_retry_state(state_directory, client_id_path,
+					 pdh_path, 1);
+
+	/* A failed PDH unlink must block CID release and preserve all retry state. */
+	cleanup_status = modem_qmi_handle_file_unlink_status(-1, EIO);
+	assert(cleanup_status == EIO);
+	assert(!modem_qmi_client_id_release_allowed(cleanup_status));
+	test_qmi_stop_assert_retry_state(state_directory, client_id_path,
+					 pdh_path, 1);
+
+	/* Once PDH is removed, a failed release still retains the persisted CID/owner. */
+	test_qmi_stop_seed_retry_state(state_directory, client_id_path, pdh_path);
+	assert(unlink(pdh_path) == 0);
+	cleanup_status = modem_qmi_handle_file_unlink_status(0, 0);
+	assert(modem_qmi_client_id_release_allowed(cleanup_status));
+	release_status = modem_qmi_command_status(1);
+	assert(release_status != 0);
+	test_qmi_stop_assert_retry_state(state_directory, client_id_path,
+					 pdh_path, 0);
+	assert(modem_qmi_stop_preflight(17, 0, -1, ENOENT,
+					&stop_required) == 0);
+	assert(stop_required == 1);
+
+	/* A failed CID-marker unlink retains the same CID and physical owner. */
+	test_qmi_stop_seed_retry_state(state_directory, client_id_path, pdh_path);
+	assert(unlink(pdh_path) == 0);
+	assert(modem_qmi_client_id_release_allowed(
+		modem_qmi_handle_file_unlink_status(0, 0)));
+	cleanup_status = modem_qmi_handle_file_unlink_status(-1, EIO);
+	assert(cleanup_status == EIO);
+	test_qmi_stop_assert_retry_state(state_directory, client_id_path,
+					 pdh_path, 0);
+
+	/* Owner removal is forbidden until both markers are positively absent. */
+	test_qmi_stop_seed_retry_state(state_directory, client_id_path, pdh_path);
+	assert(unlink(client_id_path) == 0);
+	client_status = modem_qmi_status_file_read(client_id_path, &client_id);
+	pdh_status = modem_qmi_status_file_read(pdh_path, &pdh);
+	assert(client_status == ENOENT && pdh_status == 0 && pdh == 4);
+	assert(!modem_qmi_owner_markers_absent(client_status, pdh_status));
+	assert(modem_qmi_owner_file_read(state_directory, &devnum,
+					 owner_port_id, sizeof(owner_port_id)) == 0);
+	assert(devnum == 7 && strcmp(owner_port_id, "1-1.2") == 0);
+
+	/* Only the fully absent marker pair permits retirement of the owner. */
+	test_qmi_stop_seed_retry_state(state_directory, client_id_path, pdh_path);
+	assert(unlink(pdh_path) == 0);
+	assert(unlink(client_id_path) == 0);
+	client_status = modem_qmi_status_file_read(client_id_path, &client_id);
+	pdh_status = modem_qmi_status_file_read(pdh_path, &pdh);
+	assert(client_status == ENOENT && pdh_status == ENOENT);
+	assert(modem_qmi_owner_markers_absent(client_status, pdh_status));
+	assert(modem_qmi_owner_file_remove(state_directory) == 0);
+	assert(modem_qmi_owner_file_read(state_directory, &devnum,
+					 owner_port_id, sizeof(owner_port_id)) == ENOENT);
+	assert(rmdir(state_directory) == 0);
+}
+
+
 int
 main(void)
 {
@@ -395,6 +537,7 @@ main(void)
 	assert(owner_devnum == 7 && strcmp(owner_port_id, "1-1.2") == 0);
 	test_qmi_owner_session_preflight_two_device_arbitration(directory);
 	test_qmi_session_lock_serializes_forked_waiter(directory);
+	test_qmi_stop_cleanup_preserves_retry_state(directory);
 
 	/* The global QMI lock serializes different control-node/hotplug callers. */
 	n = snprintf(lock_path, sizeof(lock_path), "%s/qmi-session.lock", root);

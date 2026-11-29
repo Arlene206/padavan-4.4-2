@@ -1,3 +1,12 @@
+## 2026-11-29 08:31:00 CST (UTC+8) — Add QMI stop teardown retry-state regression
+
+- Parent SHA: `0484a170307ced6e1ba7dbc775d44525fe0217a0`. Parent exact-head checks: AI handoff documentation contract#46206768767=success; Process lifecycle inventory - 0484a170307ced6e1ba7dbc775d44525fe0217a0#46206767958=success; USB modem WDM/NDIS physical identity stability#46206768037=success; HTTPD Authentication and Security Regression#46206768002=success; XY-C1 Firmware Validation#46206768172=success; NVRAM transaction boundary audit#46206768115=success.
+- Added a filesystem-backed GNU89 regression in `tests/modem_node_file.c` using the production QMI status-file reader and owner-file helper. It proves stop/PDH/CID cleanup failures preserve the persisted CID and physical owner for retry, that a surviving marker prevents owner retirement, and that complete marker absence permits cleanup.
+- Extended `.github/workflows/usb-modem-identity-stability.yml` to execute the regression and assert the production teardown ordering. Product source behavior is unchanged; local test execution is NOT RUN because no repository checkout is available.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:30:54 CST (UTC+8) — Test global QMI flock blocking across processes
 
 - Parent SHA: `d0a9ab1ba74fd62ab877595dccc447da80115b47`. The previous commit `d0a9ab1...` adds a filesystem-level two-modem owner-preflight regression; its exact Actions must be inspected independently.

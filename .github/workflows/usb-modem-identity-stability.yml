@@ -573,6 +573,12 @@ jobs:
           assert "flock(child_fd, LOCK_EX | LOCK_NB)" in test
           assert "flock(child_fd, LOCK_EX)" in test
           assert "poll(&ready, 1, 100)" in test
+          assert '#include "../modem_qmi_status_file.h"' in test
+          assert "test_qmi_stop_cleanup_preserves_retry_state(directory);" in test
+          assert "modem_qmi_command_status(1)" in test
+          assert "modem_qmi_handle_file_unlink_status(-1, EIO)" in test
+          assert "modem_qmi_client_id_release_allowed(cleanup_status)" in test
+          assert "modem_qmi_owner_markers_absent(client_status, pdh_status)" in test
 
           assert "modem_qmi_owner_session_preflight(" in test
           assert '"1-1.2", 7' in test and '"1-1.3", 8' in test
@@ -592,6 +598,16 @@ jobs:
           qmi_stop = body(modem, "qmi_control_network_stop_locked(const char *device_path)")
           assert "modem_qmi_stop_preflight(" in qmi_stop
           assert "modem_qmi_owner_file_remove(MODEM_NODE_DIR)" in qmi_stop
+          stop_command = qmi_stop.index("command_status = modem_qmi_command_status(")
+          stop_failure = qmi_stop.index("if (command_status != 0)")
+          pdh_unlink = qmi_stop.index("unlink(QMI_HANDLE_PDH)")
+          pdh_failure = qmi_stop.index("if (!modem_qmi_client_id_release_allowed(cleanup_status))")
+          cid_release = qmi_stop.index("release_status = modem_qmi_command_status(")
+          release_failure = qmi_stop.index("if (release_status != 0)")
+          cid_unlink = qmi_stop.index("unlink(QMI_CLIENT_ID)")
+          owner_check = qmi_stop.index("modem_qmi_owner_markers_absent(")
+          owner_remove = qmi_stop.rindex("modem_qmi_owner_file_remove(MODEM_NODE_DIR)")
+          assert stop_command < stop_failure < pdh_unlink < pdh_failure < cid_release < release_failure < cid_unlink < owner_check < owner_remove
           assert "modem_qmi_client_id_hotplug_cleanup_allowed(pdh_status)" not in wdm
 
           legacy_finder = body(modem, "find_modem_node(")

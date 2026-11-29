@@ -1,3 +1,22 @@
+## 2026-11-29 — Add on-disk QMI teardown retry-state regression
+
+- Parent main SHA: `0484a170307ced6e1ba7dbc775d44525fe0217a0`. The prior fork/flock regression is verified on this parent: AI handoff documentation contract#46206768767=success; Process lifecycle inventory - 0484a170307ced6e1ba7dbc775d44525fe0217a0#46206767958=success; USB modem WDM/NDIS physical identity stability#46206768037=success; HTTPD Authentication and Security Regression#46206768002=success; XY-C1 Firmware Validation#46206768172=success; NVRAM transaction boundary audit#46206768115=success. The two-device owner-preflight parent `d0a9ab1...` had its exact-head USB, AI, Process, HTTPD, NVRAM and XY-C1 checks PASS.
+- Added a filesystem-backed GNU89 regression using the actual QMI status-file reader and persisted owner-file helper. It models stop-network failure, PDH unlink failure, client-ID release failure, client-ID marker unlink failure, a surviving marker that blocks owner removal, and the fully successful cleanup case. Failed stages prove the saved WDS CID and physical owner remain readable for retry; a retry after PDH removal still selects the same persisted CID.
+- Extended the USB workflow contract to pin the regression invocation and the production stop → PDH unlink → CID release → CID unlink → positive marker-absence → owner removal order.
+- No local host execution or target build is claimed. Exact-head USB/AI/XY-C1 Actions for THIS COMMIT must be inspected; L3/L4 remain unverified.
+
+## First action for the next GPT
+
+1. Inspect exact-head USB modem and AI handoff Actions for THIS COMMIT; repair any first causal failure without weakening the retention checks.
+2. Inspect exact-head XY-C1 and NVRAM runs when useful. The parent's NVRAM/XY-C1 runs must not be attributed to this commit.
+3. Continue executable interleaved WDM ADD/REMOVE and QMI start/stop coverage, especially failure rollback and marker retention; then trigger and inspect XY-C1 firmware/TRX/artifact validation on the resulting production-source SHA. Physical multi-modem/hub and real uqmi L4 remain NOT VERIFIED.
+
+## Session boundary
+
+Continue only on `main`; preserve the frozen backup unchanged. Finish the current safe slice, inspect exact-SHA Actions and leave the exact next action before context exhaustion.
+
+---
+
 ## 2026-11-29 — Add cross-process QMI flock serialization regression
 
 - Parent main SHA: `d0a9ab1ba74fd62ab877595dccc447da80115b47`. The preceding owner-arbitration filesystem regression is committed as `d0a9ab1ba74fd62ab877595dccc447da80115b47`; inspect its exact-SHA Actions before treating the new test as verified.
