@@ -746,14 +746,24 @@ jobs:
           assert "operation_status = phy_disable_inic(0);" in inic
           assert "if (operation_status != 0)" in inic
           assert "if (!wif_control_success(ifname_inic, 1))" in inic
-          assert "operation_status = phy_isolate_inic(0);" in inic
-          assert "wireless_inic_radio_disable_hardware(" in inic
+          assert "operation_status = phy_isolate_inic(1);" in inic
+          assert "wireless_inic_radio_transition(0," in inic
+          assert "wireless_inic_radio_transition(1," in inic
           assert "radio_context.ifname = ifname_inic;" in inic
           assert 'doSystem("iwpriv %s set %s=%d",' not in inic
-          radio_off_disable = inic.index("wireless_inic_radio_disable_hardware(")
+          initial_isolate = inic.index("operation_status = phy_isolate_inic(1);")
+          rgmii_enable = inic.index("operation_status = phy_disable_inic(0);")
+          radio_off_transition = inic.index("wireless_inic_radio_transition(0,")
           rai0_up = inic.index("if (!wif_control_success(ifname_inic, 1))")
           rai0_config = inic.index("update_inic_mii();")
-          assert radio_off_disable < rai0_up < rai0_config
+          radio_on_transition = inic.index("wireless_inic_radio_transition(1,")
+          success_bridge = inic.index(
+              "wireless_bridge_membership_record(\n\t\t\t&all_started, ifname_inic,")
+          assert initial_isolate < rgmii_enable
+          assert radio_off_transition < rai0_up < rai0_config
+          assert rai0_config < radio_on_transition < success_bridge
+          assert "operation_status = phy_isolate_inic(0);" not in inic
+          assert "wireless_inic_radio_disable_hardware(" not in inic
           assert "wireless_radio_status_success(operation_status)" in inic
           assert "wireless_bridge_membership_record(" in inic
           assert "if (!all_started)" in inic
@@ -763,9 +773,10 @@ jobs:
           assert enabled_start < fail_start
           assert inic.index("if (operation_status != 0)", enabled_start) < fail_start
           for effect in (
+              "operation_status = phy_isolate_inic(1);",
               "update_inic_mii();",
-              "operation_status = phy_isolate_inic(0);",
-              "wireless_inic_radio_disable_hardware(",
+              "wireless_inic_radio_transition(0,",
+              "wireless_inic_radio_transition(1,",
               "wireless_bridge_membership_record(\n\t\t\t&all_started, ifname_inic,",
           ):
               assert fail_start > inic.index(effect), (
@@ -808,11 +819,15 @@ jobs:
           assert "rc_wan_nvram_read_int_status(" in ap_rt
           assert "wireless_inic_start_enabled(" in ap_rt
           assert "if (policy_status != 0)" in ap_rt
-          mlme_publish = ap_rt.index("operation_status = mlme_state_rt(radio_on);")
+          inic_start_call = ap_rt.index("operation_status = start_inic_mii(inic_enabled, radio_on);")
+          inic_start_failure = ap_rt.index("if (operation_status < 0)", inic_start_call)
+          mlme_publish = ap_rt.index("operation_status = mlme_state_rt(radio_on);", inic_start_call)
           mlme_publish_failure = ap_rt.index("if (operation_status != 0)", mlme_publish)
-          first_bridge_change = ap_rt.index("wireless_bridge_membership_record(")
-          assert ap_rt.index('nvram_get_checked("inic_disable"') < ap_rt.index("if (policy_status != 0)") < mlme_publish < mlme_publish_failure < first_bridge_change
-          assert "return operation_status;" in ap_rt[mlme_publish_failure:first_bridge_change]
+          disabled_gate = ap_rt.index("if (!inic_enabled)", inic_start_call)
+          assert ap_rt.index('nvram_get_checked("inic_disable"') < ap_rt.index("if (policy_status != 0)") < inic_start_call
+          assert inic_start_call < inic_start_failure < disabled_gate < mlme_publish < mlme_publish_failure
+          assert "mlme_state_rt(radio_on)" not in ap_rt[:inic_start_call]
+          assert "return operation_status;" in ap_rt[mlme_publish_failure:]
           assert 'nvram_get_int("inic_disable")' not in ap_rt
           assert "inic_enabled && guest_allowed" in ap_rt
           assert "if (inic_enabled)" in ap_rt
