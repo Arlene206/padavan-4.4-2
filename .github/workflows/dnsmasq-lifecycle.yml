@@ -67,6 +67,7 @@ on:
       - "trunk/user/smartdns/smartdns_lifecycle_lock.sh"
       - "trunk/user/smartdns/smartdns_process_lifecycle.sh"
       - "trunk/user/smartdns/tests/smartdns_process_lifecycle.sh"
+      - "trunk/user/smartdns/tests/smartdns_launch_arguments.sh"
       - "trunk/user/smartdns/tests/smartdns_adblock_preservation.sh"
       - "trunk/user/smartdns/tests/smartdns_firewall_status.sh"
       - "trunk/user/smartdns/tests/smartdns_lifecycle_lock.sh"
@@ -146,6 +147,7 @@ on:
       - "trunk/user/smartdns/smartdns_lifecycle_lock.sh"
       - "trunk/user/smartdns/smartdns_process_lifecycle.sh"
       - "trunk/user/smartdns/tests/smartdns_process_lifecycle.sh"
+      - "trunk/user/smartdns/tests/smartdns_launch_arguments.sh"
       - "trunk/user/smartdns/tests/smartdns_adblock_preservation.sh"
       - "trunk/user/smartdns/tests/smartdns_firewall_status.sh"
       - "trunk/user/smartdns/tests/smartdns_lifecycle_lock.sh"
@@ -176,6 +178,9 @@ jobs:
           sh -n trunk/user/smartdns/smartdns_config_file.sh
           sh -n trunk/user/smartdns/smartdns_lifecycle_lock.sh
           sh -n trunk/user/smartdns/smartdns_process_lifecycle.sh
+          sh -n trunk/user/smartdns/smartdns.sh
+          sh -n trunk/user/smartdns/tests/smartdns_launch_arguments.sh
+          sh trunk/user/smartdns/tests/smartdns_launch_arguments.sh
           sh -n trunk/user/smartdns/tests/smartdns_process_lifecycle.sh
           sh trunk/user/smartdns/tests/smartdns_process_lifecycle.sh
           sh -n trunk/user/smartdns/tests/smartdns_adblock_preservation.sh

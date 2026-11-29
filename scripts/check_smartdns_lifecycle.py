@@ -6,6 +6,7 @@ root = Path(__file__).resolve().parents[1]
 script = (root / "trunk/user/smartdns/smartdns.sh").read_text()
 helper = (root / "trunk/user/smartdns/smartdns_process_lifecycle.sh").read_text()
 test = (root / "trunk/user/smartdns/tests/smartdns_process_lifecycle.sh").read_text()
+launch_test = (root / "trunk/user/smartdns/tests/smartdns_launch_arguments.sh").read_text()
 autostart_test = (root / "trunk/user/scripts/tests/autostart_optional_start_status.sh").read_text()
 makefile = (root / "trunk/user/smartdns/Makefile").read_text()
 process_workflow = (root / ".github/workflows/process-lifecycle-regression.yml").read_text()
@@ -65,6 +66,19 @@ assert 'SmartDNS failure blocked independent DDNSTO startup' in autostart_test
 assert 'SmartDNS failure blocked independent FRP startup' in autostart_test
 start = body(script, 'Start_smartdns () {', '\n}\n\nStop_smartdns')
 stop = body(script, 'Stop_smartdns () {', '\n}\n\nMain')
+launch_process = body(script, 'smartdns_launch_process () {', '\\n}\\n\\nsmartdns_restore_previous_instance')
+assert 'case "${sdns_coredump:-0}" in' in launch_process
+assert ' -S >/dev/null 2>&1 &' in launch_process
+assert ' -c "$smartdns_Conf" >/dev/null 2>&1 &' in launch_process
+restore_instance = body(script, 'smartdns_restore_previous_instance()\\n{', '\\n}\\n\\nsmartdns_start_config_rollback')
+assert 'smartdns_launch_process' in restore_instance
+assert start.count('smartdns_launch_process') == 2
+assert ' "$args"' not in start and ' "$args"' not in restore_instance
+assert script.count('smartdns_launch_process') == 4
+assert 'run_case 1 ' in launch_test
+assert "run_case '' " in launch_test
+assert 'invalid coredump selector fails closed before launch' in launch_test
+
 
 port53_order_test = (root / "trunk/user/smartdns/tests/smartdns_dnsmasq_port53_stop_order.sh").read_text()
 assert 'smartdns_restart_dnsmasq()' in script
@@ -175,4 +189,4 @@ assert 'sh trunk/user/smartdns/tests/smartdns_firewall_status.sh' in dnsmasq_wor
 assert 'python3 scripts/check_smartdns_lifecycle.py' in dnsmasq_workflow
 assert 'scripts/check_smartdns_lifecycle.py' in process_workflow
 assert xy_workflow.count('trunk/user/smartdns/**') == 1
-print("SmartDNS lifecycle, firewall status and fail-closed cleanup contract: PASS")
+print("SmartDNS lifecycle, daemon argv, firewall status and fail-closed cleanup contract: PASS")

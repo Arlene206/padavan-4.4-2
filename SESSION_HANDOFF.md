@@ -1,36 +1,42 @@
 # Current continuation checkpoint — 2026-11-29
 
-This checkpoint supersedes older active-task and validation statements below. Continue directly from live `main`; startup recovery has already been completed in the preceding session and must not be repeated.
+This checkpoint supersedes older active-task and validation statements below. Continue directly from live `main`; startup recovery has already been completed and must not be repeated.
 
 ## Live Git state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent main SHA for the current engineering slice: `b751693e5a8d0c968907dfa9198211637af13d86`. The resulting source commit is THIS COMMIT; fetch live `main` for its final SHA.
-- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve it and never write to it.
-- All task files below were prepared as one complete Git tree/commit; main is updated with `force:false` and `expected_sha`.
+- Parent main SHA for this atomic engineering slice: `5831010b551db91095dcfeace685385eaba08a26`; resulting commit is THIS COMMIT. Fetch live `main` for its resulting SHA.
+- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve it; never write to it.
+- All source, tests, workflow, handoff and log changes are one complete Git tree/commit. Main is updated only with `force:false` and `expected_sha`.
 
-## Current engineering slice: bound MTK TRGMII training
+## Current source slice: fix SmartDNS daemon argument vector
 
-- Source: `trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.c`.
-- Both `trgmii_calibration_7623()` and `trgmii_calibration_7530()` had outer RX-clock training loops whose only completion condition was training flags or the magic readback value `0x68`. Neither loop had an explicit attempt limit, so a non-converging PHY/switch state could stall Ethernet initialization indefinitely.
-- This commit introduces a shared 32-iteration budget, fails the corresponding initialization path with `-ETIMEDOUT` on exhaustion, and logs a distinct calibration-timeout diagnostic. Normal convergence and the existing MDIO error paths remain unchanged.
-- Regression coverage: `trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_trgmii_calibration_policy.c`; source-contract checker: `scripts/check_raeth_trgmii_calibration.py`; dedicated GNU89/Werror ASan/UBSan Actions workflow: `.github/workflows/raeth-trgmii-calibration.yml`.
-- Exact-head TRGMII regression and XY-C1 firmware validation must be checked after this commit lands. Do not claim PASS until the corresponding exact `head_sha` run completes. The XY-C1 workflow already watches `ra_switch.c`; Build, TRX verification and artifact upload all need PASS on one exact source SHA before L3 can be claimed.
-- No physical-router L4 validation is established.
+- `trunk/user/smartdns/smartdns.sh` assembled the optional coredump flag in a string and passed it as one quoted argument. With coredumps disabled it passed an unnecessary empty argv; enabled it passed the single string `" -S"` rather than the discrete `-S` option. The same flawed pattern was used by normal startup, fallback launch and previous-instance restoration.
+- One launch helper now builds the fixed argv explicitly: `-S` is present only as its own token when `sdns_coredump=1`; disabled/empty selectors pass no extra token; malformed selectors fail closed. No user-controlled value is re-parsed as shell syntax.
+- Regression: `trunk/user/smartdns/tests/smartdns_launch_arguments.sh` captures the mock daemon's exact argv for disabled, enabled, empty and invalid-selector cases. DNSMasq lifecycle workflow runs shell syntax, argv regression and SmartDNS source contracts.
+- Exact-head DNSMasq lifecycle and XY-C1 firmware validation are pending. XY-C1 already covers `trunk/user/smartdns/**`. Do not claim L3 without Build, TRX and artifact-upload PASS on the same SHA. Hardware/L4 remains NOT VERIFIED.
+
+## Previous RAETH TRGMII guardrail — exact status
+
+- Source/test/workflow commit: `5831010b551db91095dcfeace685385eaba08a26`.
+- Exact-SHA RAETH TRGMII regression #46310931104 PASS; switch ioctl/MDIO #46310931099 PASS; MiniUPnP descriptor bounds #46310931146 PASS; AI handoff contract #46310931151 PASS; NVRAM transaction audit #46310931155 PASS.
+- XY-C1 run #46310931110 was still IN_PROGRESS at last poll; Build/TRX/artifact outcome not established.
+- Scope correction: both local RXC scan values already advanced by fixed steps (4 on MT7623, 8 on MT7530) toward the `0x68` sentinel. The added 32-attempt check makes the existing implicit progression ceiling explicit and guards against future non-progressing loop changes; this was defense-in-depth, not a demonstrated existing infinite-loop defect.
+- Firmware L3 and hardware L4 are NOT VERIFIED until exact-source evidence is available.
 
 ## Recently completed source slices — preserve, do not re-audit
 
 - U2EC scheduler FIFO notifications: production `b8b4447eae27cc04c82f1cff434b690a7103fb0c`; checker fix `c450b1ce03a42568af1bd54e84163a2d4148892a`; exact U2EC run #46309875512 PASS on `c450b1ce`.
 - RT3352 iNIC startup radio sequencing: production `27cf3ea6341f0891577da31a3cbaf06b63614fb7`; wireless regression #46305591133 and iNIC signal lifecycle #46305591314 PASS on `4a2eed7e8b4a08ea4b1ce9aa4d60a479a22e1a6c`.
 - RC libc timezone cache refresh: production `4a2eed7e8b4a08ea4b1ce9aa4d60a479a22e1a6c`; timezone regression #46305723861 PASS.
-- U2EC FIFO path validation: #46307907678 PASS. U2EC PID-file validation-before-publish and p910nd lock/PID validation are complete prior slices; do not repeat their implementation reviews without new failure evidence.
+- U2EC FIFO path validation #46307907678 PASS. U2EC PID-file validation-before-publish and p910nd lock/PID validation are completed prior slices; do not repeat without new failure evidence.
 
 ## Exact first action for the next session
 
-1. Fetch live `main`, then inspect the RAETH TRGMII workflow and XY-C1 firmware run filtered by that exact `head_sha`.
-2. If TRGMII fails, inspect the failing job log and make the smallest safe correction in one atomic commit. If pending, continue another independent source-level reliability/security fix rather than waiting.
-3. For XY-C1, inspect Build, TRX and artifact steps; do not claim L3 unless all pass for the same source SHA.
-4. Continue with a distinct kernel/userland reliability defect, not the finished iNIC, timezone, p910nd lock/PID, or U2EC FIFO slices.
+1. Fetch live `main`; inspect DNSMasq lifecycle and XY-C1 Actions for that exact `head_sha`.
+2. If SmartDNS argv regression fails, inspect its job log and fix the narrowest defect. If pending, continue an independent source task instead of waiting.
+3. Inspect Build XY-C1, TRX verification and artifact upload on this exact SHA; do not claim L3 if any step is absent/skipped/failed.
+4. Continue across distinct kernel/userland areas; do not repeat iNIC, timezone, U2EC FIFO or p910nd work.
 
 ---
 ---

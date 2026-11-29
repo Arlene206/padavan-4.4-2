@@ -1012,6 +1012,21 @@ smartdns_reconcile_previous_redirect()
     fi
 }
 
+smartdns_launch_process () {
+    # Build argv from fixed tokens; never pass the optional flag as a string.
+    case "${sdns_coredump:-0}" in
+        ''|0)
+            "$smartdns_Bin" -f -c "$smartdns_Conf" >/dev/null 2>&1 &
+            ;;
+        1)
+            "$smartdns_Bin" -f -c "$smartdns_Conf" -S >/dev/null 2>&1 &
+            ;;
+        *)
+            return 22
+            ;;
+    esac
+}
+
 smartdns_restore_previous_instance()
 {
     [ "${smartdns_previous_running:-0}" = 1 ] || return 0
@@ -1026,7 +1041,13 @@ smartdns_restore_previous_instance()
         logger -t "SmartDNS" "原 SmartDNS 配置不可安全读取，无法恢复旧进程"
         return 1
     fi
-    "$smartdns_Bin" -f -c "$smartdns_Conf" "${args:-}" >/dev/null 2>&1 &
+    if smartdns_launch_process; then
+        :
+    else
+        _smartdns_launch_status=$?
+        logger -t "SmartDNS" "Cannot launch SmartDNS while restoring the previous instance (status=$_smartdns_launch_status)"
+        return "$_smartdns_launch_status"
+    fi
     sleep 1
     smartdns_process_state
     _smartdns_restore_state=$?
@@ -1217,7 +1238,6 @@ Start_smartdns () {
         return $?
     fi
     rm -f /tmp/sdnsipset.conf
-    args=""
     logger -t "SmartDNS" "SmartDNS 创建配置文件..."
     ipset -N smartdns hash:net >/dev/null
     smartdns_tmp_Conf=$(mktemp "${smartdns_Conf}.input.XXXXXX") || {
@@ -1268,9 +1288,6 @@ Start_smartdns () {
         return $?
     fi
     rm -f "$smartdns_tmp_Conf"
-    if [ "$sdns_coredump" = "1" ] ; then
-        args="$args -S"
-    fi
     if [ "$dnsmasq_md5" != $(md5sum "$dnsmasq_Conf" | awk '{ print $1 }') ] ; then
         logger -t "SmartDNS" "正在重启 DNSmasq 进程..."
         /sbin/restart_dhcpd >/dev/null 2>&1
@@ -1282,7 +1299,14 @@ Start_smartdns () {
         fi
         logger -t "SmartDNS" "DNSmasq 进程已重启..."
     fi
-    "$smartdns_Bin" -f -c "$smartdns_Conf" "$args"  &>/dev/null &
+    if smartdns_launch_process; then
+        :
+    else
+        smartdns_launch_status=$?
+        logger -t "SmartDNS" "SmartDNS process launch failed (status=$smartdns_launch_status)"
+        smartdns_start_config_rollback "$smartdns_launch_status"
+        return $?
+    fi
     sleep 1
 
     smartdns_process_state
@@ -1295,7 +1319,14 @@ Start_smartdns () {
                 logger -t "SmartDNS" "删除 $smartdns_Conf 中 conf-file 附加去广告设置，再次启动..."
                 logger -t "SmartDNS" "若启动成功，则请检查相关去广告规则格式是否符合 SmartDNS 要求？"
                 sed -i '/conf-file /d' "$smartdns_Conf"
-                "$smartdns_Bin" -f -c "$smartdns_Conf" "$args"  &>/dev/null &
+                if smartdns_launch_process; then
+                    :
+                else
+                    smartdns_launch_status=$?
+                    logger -t "SmartDNS" "SmartDNS fallback launch failed (status=$smartdns_launch_status)"
+                    smartdns_start_config_rollback "$smartdns_launch_status"
+                    return $?
+                fi
             fi
             ;;
         *)

@@ -1,8 +1,16 @@
-## 2026-11-29 — Bound both MTK TRGMII calibration loops
+## 2026-11-29 — Pass SmartDNS coredump option as a discrete argv token
 
-- Both MT7623/MT7530 outer training loops in `ra_switch.c` relied on training flags or the `0x68` RXC-delay sentinel without an iteration limit. A non-converging PHY/switch state could therefore stall Ethernet initialization indefinitely.
-- Added a shared 32-attempt budget to both outer loops. Exhaustion follows the existing initialization error return with `-ETIMEDOUT` and a distinct diagnostic; normal training and MDIO error handling remain unchanged.
-- Added a GNU89/Werror ASan/UBSan policy boundary regression and source-order contract, wired into the dedicated RAETH TRGMII workflow. Production/test/workflow change: THIS COMMIT. Exact-head Actions and XY-C1 Build/TRX/artifact validation are pending; physical-router L4 is NOT VERIFIED.
+- `smartdns.sh` built the optional `-S` coredump option in a string and then quoted the whole string at each daemon launch site. Coredump-enabled launch therefore received one invalid `" -S"` argument; disabled launch appended an unnecessary empty argument. Restore, normal startup and fallback startup shared this defect.
+- Centralized daemon launch in `smartdns_launch_process()`: only exact `sdns_coredump=1` adds a separate `-S` token; empty/disabled selectors add no optional argument, and malformed selectors fail closed.
+- Added an exact-argv mock-daemon regression for disabled, enabled, empty and invalid-selector cases, plus source-contract and DNSMasq lifecycle workflow coverage. Exact-head DNSMasq lifecycle and XY-C1 Build/TRX/artifact are pending; hardware L4 is NOT VERIFIED.
+
+---
+
+## 2026-11-29 — Make the MTK TRGMII RXC scan ceiling explicit
+
+- Source review confirmed both local RXC scan values advance by their fixed step toward the `0x68` sentinel (MT7623 step 4; MT7530 step 8). The new 32-attempt counter is defense-in-depth against future non-progressing loop changes, not a fix for a demonstrated existing infinite loop.
+- Both paths now return `-ETIMEDOUT` with a distinct diagnostic if the explicit safety ceiling is ever exhausted. Existing convergence and MDIO error paths remain unchanged.
+- GNU89/Werror ASan/UBSan policy and production source-order contract: exact RAETH run #46310931104 PASS. Switch ioctl/MDIO #46310931099, MiniUPnP descriptor #46310931146, NVRAM audit #46310931155 and AI handoff #46310931151 PASS on source SHA `5831010b551db91095dcfeace685385eaba08a26`. XY-C1 #46310931110 was IN_PROGRESS at last poll; Build/TRX/artifact and physical-router L4 are NOT VERIFIED.
 
 ---
 
