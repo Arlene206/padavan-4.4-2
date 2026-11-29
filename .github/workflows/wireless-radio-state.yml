@@ -435,7 +435,7 @@ jobs:
           assert "wireless_guest_schedule_time_allowed(" in radio_target
           assert "wireless_guest_schedule_resolve(" in radio_target
           assert "if (enable_status != 0 || !enabled)" in radio_target
-          mii_end = source.index("#endif\\n\\n"+ "void\\nupdate_vga_clamp_wl")
+          mii_end = source.index("#endif" + chr(10)*2 + "/* Read the band schedule")
           assert source.index("wireless_radio_restart_target_status(int is_5g") > mii_end
 
           notification_adapter = function_body(
