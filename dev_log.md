@@ -1,3 +1,11 @@
+## 2026-11-29 — Correct the PDMA bounded-wait source contract
+
+- Exact-host run #46231227062 on SHA `2b49d8492a2f3f8a364d58f1cfcd6ef4bdec6493` compiled and passed the GNU89/ASan/UBSan policy binary, but the Python source contract failed because it looked for `DDONE_bit = 1` inside the page-map error block. Descriptor reset is deliberately centralized in `fe_pdma_reset_tso_descs()`, so the assertion was checking the wrong function body.
+- Updated the contract to require the centralized reset call in the rollback path (the helper's DDONE restoration was already asserted separately). Also removed a duplicate push path and added the new wait-policy header to the workflow's pull-request path filter.
+- Re-run the exact-head PDMA workflow; no target-kernel/XY-C1 result is inferred from the host policy test.
+
+---
+
 ## 2026-11-29 — Bound PDMA TX descriptor waits while the TX lock is held
 
 - The PDMA transmit path contained unbounded `DDONE_bit == 0` loops in the TSO linear-data mapper, page-fragment mapper and send routine. `ei_pdma_start_xmit()` holds `page_lock` across this path, so a stalled TX DMA engine could spin forever while monopolizing the lock and CPU.

@@ -9,7 +9,6 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_pdma.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_tso_map_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_tx_wait_policy.h"
-      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_tx_wait_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_tso_map_policy.c"
   pull_request:
     branches: [main]
@@ -18,6 +17,7 @@ on:
       - "scripts/check_raeth_pdma_tso_map_rollback.py"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_pdma.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_tso_map_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_tx_wait_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_tso_map_policy.c"
 
 permissions:

@@ -93,7 +93,7 @@ assert "rollback_desc->txd_info3.SDP1" in error_path
 assert "rollback_desc->txd_info2.SDL0" in error_path
 assert "rollback_desc->txd_info2.SDL1" in error_path
 assert "rollback_desc_count = failed_segment / 2U + 1U" in error_path
-assert "rollback_desc->txd_info2.DDONE_bit = 1" in error_path
+assert "fe_pdma_reset_tso_descs(ei_local, first_tx_desc_idx" in error_path
 assert "*tx_cpu_owner_idx = first_tx_desc_idx" in error_path
 assert "ei_local->skb_txd_num = 1U" in error_path
 assert "unmap_idx" not in fragment
