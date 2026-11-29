@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <stddef.h>
 
 #include "wsd_boot_info_policy.h"
 

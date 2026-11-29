@@ -1,3 +1,11 @@
+## 2026-11-30 — Fix missing NULL definition in WSD regression fixture
+
+- Parent main: `09987a32370f398e7111ffe003097af0778c9dac`. Exact-head WSD XML policy Action #46288939738 failed at C compilation, not at runtime: the new test used `NULL` without including `<stddef.h>`. Compiler diagnostic pointed to `wsd_boot_info_policy_test.c:44`.
+- Added the required standard header and pinned it in `check_wsdd2_xml_reflection.py`. No production code change in this follow-up; it repairs the regression fixture that blocks validating the preceding NULL-safe parser fix.
+- Parent exact-head Process inventory #46288939701 PASS. XY-C1 #46288939723 and HTTP/XML/MiniUPnP/NVRAM/AI jobs were in progress or pending at last poll. Exact-head reruns for this repair are pending.
+
+---
+
 ## 2026-11-30 01:19 CST (UTC+8) — Prevent wsdd2 boot-info blank-line NULL dereference
 
 - Parent main SHA: `5212bec8b8245cda06f8b79fe592bc0ec7123f32`. Exact-parent WSD XML reflection #46288690064, HTTP framing #46288690014, MiniUPnP #46288690217, Process #46288690061 and AI handoff #46288690028 PASS.

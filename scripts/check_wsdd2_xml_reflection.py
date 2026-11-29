@@ -37,6 +37,7 @@ assert "wsd_boot_info_is_space" in BOOT_INFO_POLICY
 assert "wsd_boot_info_empty_line_result" in BOOT_INFO_POLICY
 assert "return wsd_boot_info_empty_line_result(str, next)" in boot_info_parser
 assert "test_empty_input_accepts_optional_next_pointer" in BOOT_INFO_TEST
+assert "#include <stddef.h>" in BOOT_INFO_TEST
 assert "set_getresp(buf, NULL);" in SOURCE
 assert "test_all_ascii_whitespace_is_recognized" in BOOT_INFO_TEST
 assert "test_high_bit_bytes_are_not_whitespace" in BOOT_INFO_TEST

@@ -1,4 +1,4 @@
-## 2026-11-30 — Fix optional set_getresp continuation pointer on blank lines
+## 2026-11-30 — Repair WSD NULL continuation regression fixture include
 
 - Parent main: `5212bec8b8245cda06f8b79fe592bc0ec7123f32`. The WSD XML reflection workflow #46288690064 and HTTP framing #46288690014 both PASS, as do MiniUPnP #46288690217, Process inventory #46288690061 and AI handoff #46288690028 on the exact parent SHA.
 - `set_getresp()` treats `next` as optional elsewhere and its production caller `init_getresp()` explicitly passes `NULL`, but the empty/whitespace-only line branch unconditionally wrote `*next`. A blank line could dereference NULL and crash wsdd2.
@@ -8,7 +8,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; branch: `main`; parent of this follow-up is `5212bec8b8245cda06f8b79fe592bc0ec7123f32`. Current task is the NULL continuation-pointer crash on empty boot-info lines; the signed-byte whitespace fix and its test pass on the parent SHA.
+- Repository: `Arlene206/padavan-4.4-2`; branch: `main`; parent of this fixture repair is `09987a32370f398e7111ffe003097af0778c9dac`. The production `set_getresp()` empty-line fix is on 09987; its first regression compile failed only due to a missing `<stddef.h>` include, now added.
 - U2EC product-name discovery is in `trunk/user/u2ec/src/testusb.c`; the policy/test/checker paths already belong to `.github/workflows/u2ec-socket-io-stability.yml`, so the new commit will trigger both targeted host validation and XY-C1 (via firmware input path).
 - Backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not change it.
 
@@ -28,11 +28,11 @@
 
 ## Active task
 
-`set_getresp()` had an unconditional `*next = str` on empty/whitespace-only lines even though `init_getresp()` calls it with `next == NULL`. This follow-up uses `wsd_boot_info_empty_line_result()` to publish the continuation pointer only when supplied; the regression exercises both optional-pointer cases. The unsigned-byte ctype fix remains covered.
+The production NULL-continuation fix is present. The fixture now includes `<stddef.h>` for `NULL`; exact-head WSD XML regression and XY-C1 Build/TRX/artifact must be rerun on the latest SHA.
 
 ## Exact first action for the next GPT
 
-Fetch Actions for this exact new main SHA. Require `wsdd2-xml-reflection-regression.yml` to compile/run both boot-info regressions (unsigned high-byte whitespace classification and NULL optional continuation pointer) under GNU99/Werror/ASan/UBSan and pass the source checker. Require XY-C1 Build, TRX verification and artifact upload on the same SHA for L3. When either run is pending, continue another independent stability task rather than waiting.
+Fetch Actions for the exact fixture-repair SHA. Require `wsdd2-xml-reflection-regression.yml` to compile/run both boot-info regressions under GNU99/Werror/ASan/UBSan and pass the source checker. Require XY-C1 Build, TRX verification and artifact upload on the same SHA for L3. When either run is pending, continue another independent stability task rather than waiting.
 
 ## Mandatory handoff checkpoint
 
