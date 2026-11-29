@@ -86,7 +86,7 @@ error_path_compact = "".join(error_path.split())
 assert "first_page_segment = ei_local->skb_txd_num" in fragment
 assert "first_tx_desc_idx" in fragment
 assert "raeth_pdma_tso_segment_location(" in error_path
-assert "for (segment = first_page_segment; segment < failed_segment; segment++)" in error_path_compact
+assert "for(segment=first_page_segment;segment<failed_segment;segment++)" in error_path_compact
 assert "dma_unmap_page(" in error_path
 assert "rollback_desc->txd_info1.SDP0" in error_path
 assert "rollback_desc->txd_info3.SDP1" in error_path
@@ -145,7 +145,7 @@ assert "fe_pdma_reset_tso_descs(ei_local, first_tx_desc_idx" in linear
 
 page_wait = fragment.split("err_wait:", 1)[1].split("err_dma:", 1)[0]
 page_wait_compact = "".join(page_wait.split())
-assert "rollback_desc_count = failed_segment / 2U" in page_wait_compact
+assert "rollback_desc_count=failed_segment/2U" in page_wait_compact
 assert "fe_pdma_tx_desc_ready(tx_ring)" in fragment
 assert "rollback_desc_count = failed_segment / 2U + 1U" in error_path
 

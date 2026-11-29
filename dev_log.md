@@ -1,3 +1,11 @@
+## 2026-11-29 — Align RAETH source assertions with whitespace-free normalization
+
+- Exact-head RAETH run #46231952161 on `11f9a1c491fc5a8f211a4c906a6ee6eaef1464fe`: the GNU89 ASan/UBSan regression passed, but the source checker still failed because two expected C snippets retained spaces after their source bodies had been normalized with `"".join(split())`.
+- Corrected the rollback-loop and timeout reset-span expected tokens to the same whitespace-free form. No production source changed in this checker-only repair.
+- Re-run the exact-head RAETH sanitizer/source contract is required; XY-C1 firmware validation remains pending on the source commits containing the PDMA and QMI changes.
+
+---
+
 ## 2026-11-29 — Normalize PDMA rollback helper call assertions
 
 - Tightened the new rollback-span source contract to remove all whitespace before checking a multi-line C helper call. This avoids treating an ordinary newline after `(` as a behavioral difference while retaining exact checks of the busy-vs-CPU-owned reset-span arguments.
