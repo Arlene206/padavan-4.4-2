@@ -1,3 +1,13 @@
+## 2026-11-29 20:46 CST (UTC+8) — Scope firmware-flash lifecycle contract to the actual function body
+
+- Process umbrella #46263253345 failed at `scripts/check_process_lifecycle_integration.py:899` after the preceding process, storage, and RC policy regressions succeeded. The checker defined `flash` as every byte from `flash_firmware()` through the later `storage_load_time()` definition, unintentionally including unrelated RC notification dispatch functions.
+- That oversized region contains a legitimate `stop_vpn_client()` invocation for the `RCN_STOP_VPN_CLIENT` notification (around the later notification dispatcher), although `flash_firmware()` itself exclusively uses the lifecycle-lock-owned stop entry points. Thus the assertion rejecting legacy wrappers was testing unrelated code and falsely failed.
+- THIS COMMIT replaces the broad text slice with the existing brace/comment/string-aware `c_function_body()` extractor. All existing firmware-update assertions now apply to the actual function and retain their lifecycle-order checks. No product source changed.
+- On source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6`, the RC PID 1 clock initialization policy, persisted system-time parser/restore-status regression, dev_init shell policy, copyscripts CA checks, RWFS policy/integration and multiple process lifecycle tests passed in Process run #46263253345 before the unrelated flash-region checker failure.
+- AI docs #46263253357, MiniUPnP #46263253370, HTTPD auth/security #46263253354 and AliyunDrive WebDAV #46263253358 PASS on checker/docs SHA `1c2a9f3777d3c1a7495cb543d18e5feb06b1d1a3`. XY-C1 #46262878673 remains IN_PROGRESS on exact product-source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6`; Build still running, TRX and artifact pending. No L3 claim.
+ 
+---
+
 ## 2026-11-29 20:40 CST (UTC+8) — Make PID 1 persisted-clock integration assertion whitespace-tolerant
 
 - Process lifecycle umbrella #46262878272 failed on product-source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6` at `scripts/check_dev_init_boot.py:862`. The assertion expected `rc_first_service_start_status(boot_services_status, storage_time_status)` without whitespace; production code intentionally wrapped the call after the opening parenthesis. The source fix itself was not implicated.

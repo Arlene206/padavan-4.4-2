@@ -889,9 +889,7 @@ services_source = (root / "trunk/user/rc/src/services.c").read_text()
 logger_stop = services_source.split("int\nstop_logger(void)", 1)[1].split("\n}", 1)[0]
 rc_source = (root / "trunk/user/rc/src/rc.c").read_text()
 shutdown = rc_source.split("shutdown_router(int level)", 1)[1].split("\n}\n", 1)[0]
-flash = rc_source.split("flash_firmware(void)", 1)[1].split(
-    "\nstatic void\nstorage_load_time", 1
-)[0]
+flash = c_function_body(rc_source, "flash_firmware(void)")
 assert "auth_stop_status = stop_8021x_all();" in flash
 assert "int vpn_client_stop_status, vpn_server_stop_status, residual_stop_status;" in flash
 assert "stop_vpn_client_under_lifecycle_lock()" in flash
