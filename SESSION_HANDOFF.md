@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; branch: `main`.
-- Source snapshot SHA at this checkpoint: `3c6ee1cfd70a4711fd4145b287179f8aaa62df81`; subject: `test(lpd): repair bounded IO regression CI contracts`.
+- Parent source snapshot SHA at this checkpoint: `3c6ee1cfd70a4711fd4145b287179f8aaa62df81` (CI repair commit); this follow-up adds a raw parallel-printer device path correction.
 - Frozen backup branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
 - Startup protocol and root recovery were completed earlier in this conversation; do not repeat the audit.
 - Exact source markers checked:
@@ -18,12 +18,11 @@
 
 ## Active task
 
-LPRng child lifecycle stability:
-- LPRng SIGCHLD handler now performs only `sig_atomic_t` notification and errno preservation.
-- Startup closes the lost-handler window: add SIGCHLD to the blocked mask, install checked `sigaction(SA_RESTART)`, then unblock.
-- Main-context WNOHANG reaper has an eight-EINTR budget.
-- Printer grace is a nonblocking one-second-loop deadline and is keyed to the reaped child PID, preventing stale grace from clearing a newer print job.
-- PGP encode/decode exact-child waits use the same eight-EINTR budget through `plp_waitpid()` to preserve `plp_status_t`.
+Raw-print parallel-device path:
+- `check_par_usb_prn()` selects the parallel path when the detected parport status is nonzero.
+- The raw-print worker's parallel branch incorrectly opened the relative path `dev/lp0`; it now opens the actual absolute device node `/dev/lp0`.
+- The LPRng source-contract checker enforces both `/dev/usb/lp0` and `/dev/lp0` and rejects the relative path.
+- Exact-head LPRng policy/source, Process regression/inventory, NVRAM, AI docs and XY-C1 checks are required for this source SHA. Continue the outstanding signal/wait lifecycle task only after validating its source markers against live code; items marked NOT CONFIRMED below are not completed claims.
 
 ## Verification boundary
 
@@ -49,8 +48,8 @@ Prior known verification:
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live main, its exact-SHA Actions, the verification boundary, blockers and the first action for the next GPT. If every checkpoint fact and first action is already accurate, do not rewrite files or create a no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST perform an end-of-session accuracy checkpoint: inspect live main, exact-SHA Actions, the verification boundary, blockers and the first action for the next GPT. If every checkpoint fact and first action is already accurate, do not rewrite files or create a no-op commit.
 
 # Cross-session execution mandate
 
-Every logical task is one atomic commit after its source and tests are complete. Create all blobs, one tree and one commit, then update `main` non-forced with the exact expected parent SHA. Before context exhaustion, finish a safe slice, test it, check exact-SHA Actions and leave an accurate first task. Never modify the frozen backup or ask the user what to do next.
+Every logical task must land as one atomic main commit after its source and tests are complete. Create all blobs, one complete tree and one commit, then update `main` non-forced with the exact expected parent SHA. Before context exhaustion, finish a safe slice, test it, check exact-SHA Actions and leave an accurate first task. Never modify the frozen backup or ask the user what to do next.

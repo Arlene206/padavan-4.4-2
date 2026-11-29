@@ -1475,7 +1475,7 @@ int open_printer(void)
 	}
 	else
 	{
-		if ((f=open("dev/lp0",O_RDWR)) < 0)
+		if ((f=open("/dev/lp0",O_RDWR)) < 0)
 		{
 //			syslog(LOGOPTS, "Open Parallel port error");
 			exit(1);

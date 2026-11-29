@@ -1,3 +1,11 @@
+## 2026-11-29 — Correct the parallel printer path used by LPRng raw printing
+
+- `check_par_usb_prn()` switches `g_useUsb` to FALSE when the detected parallel-port status is nonzero. The corresponding `open_printer()` branch opened `"dev/lp0"` relative to the LPD working directory, so a configured standard parallel printer could fail to open in raw-print mode.
+- Changed the path to the absolute Linux device node `"/dev/lp0"`. Extended the LPRng source contract to verify both USB and parallel device paths are absolute and reject the relative-path regression.
+- Exact CI repair SHA `3c6ee1cfd70a4711fd4145b287179f8aaa62df81` had LPRng #46222813280 PASS, Process umbrella #46222813268 PASS and AI docs #46222813265 PASS. A docs-only child commit `32f095ae972543aca32db2f4725b9fef308960bb` then failed AI docs #46222970892 solely because the rewritten handoff omitted the required literal `one atomic main commit`; that literal is restored here. The new source SHA requires its own exact-head Actions. No L3/L4 claim.
+
+---
+
 ## 2026-11-29 — Handoff checkpoint refresh
 
 - Refreshed `SESSION_HANDOFF.md` from the live `main` ref and the workflow runs attached to the exact source SHA `3c6ee1cfd70a4711fd4145b287179f8aaa62df81`. The frozen backup ref was verified unchanged.

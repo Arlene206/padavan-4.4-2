@@ -93,6 +93,12 @@ assert "sockfd >= FD_SETSIZE" in lpr_listeners
 assert "sockfd_ASUS >= FD_SETSIZE" in lpr_listeners
 assert lpr_listeners.index("sockfd_ASUS >= FD_SETSIZE") < lpr_listeners.index("FD_ZERO(&afds)")
 assert "nfds = MAX(nfds, netfd)" in lpr_listeners
+open_start = source.index("int open_printer(void)")
+copy_start = source.index("int copy_stream(int fd,int f)", open_start)
+open_printer = source[open_start:copy_start]
+assert 'open("/dev/usb/lp0",O_RDWR)' in open_printer
+assert 'open("/dev/lp0",O_RDWR)' in open_printer
+assert 'open("dev/lp0",O_RDWR)' not in open_printer
 assert "select(sockfd + 1" in wait_body
 
 print("LPRng signal-handler safety integration contract: PASS")
