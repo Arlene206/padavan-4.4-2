@@ -36,6 +36,6 @@ Continue one implementation stream across GPT conversations. Source fix, focused
 2. Confirm corrected 802.1x exact-head run #46321407336, then the re-triggered run for THIS COMMIT.
 3. Continue another independent P1 userland stability/security fix while any Actions are pending. Preserve the frozen backup and use one-tree/one-commit expected-SHA fast-forward.
 
-## Mandatory handoff checkpoint
+## Mandatory end-of-session handoff checkpoint
 
-Compare live main, immutable backup ref, exact-SHA workflows, source/test state, validation boundary and exact first action before ending. Only update the handoff when material facts change; do not create no-op documentation commits.
+Every session MUST inspect the live repository state before ending: source/test/build baseline, active task, relevant exact-head Actions, validation boundary, unresolved blockers and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit. Handoff content changes only when facts materially change.

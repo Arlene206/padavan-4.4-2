@@ -1,3 +1,12 @@
+## 2026-11-29 — Align handoff checkpoint wording with the documentation validator
+
+- Parent SHA: `1dac74697dea701007d0d284cfd128a1790dcd57`; corrected the root `SESSION_HANDOFF.md` end-of-session checkpoint heading and mandatory live-state verification language to match the canonical bootstrap/protocol contract. No source behavior changed.
+- Exact `1dac746` AI handoff run #46321572285 failed because the handoff used the generic heading `Mandatory handoff checkpoint` and did not include the required phrase `Mandatory end-of-session handoff checkpoint`. This was a documentation-contract mismatch, not an application test failure.
+- Exact `1dac746` PASS: vsftpd #46321572307, 802.1x #46321572314, Process inventory #46321572347, MiniUPnP UDP #46321572325, NFQUEUE #46321572301 and select bounds #46321572281. NVRAM #46321572279 remained in the raw ioctl/kernel-caller audit step. XY-C1 was not triggered by the vsftpd-only source change because its path filter did not yet include vsftpd; old XY-C1 #46320510005 is a different SHA and its failed build must not be used as L3 evidence.
+- Next: verify this handoff correction; add vsftpd source inputs to XY-C1's production-input path gate so standalone vsftpd fixes receive exact-source firmware compile validation, then inspect the latest build/TRX/artifact.
+
+---
+
 ## 2026-11-29 — Make the vsftpd privilege-socket policy header self-contained
 
 - Parent main SHA: `e4346a622d168025917fc246579e3e48c3dffc3c`; added `<stddef.h>` to the SCM_RIGHTS policy header, standalone-header compile fixture and updates to the existing vsftpd stability workflow/source contract.
