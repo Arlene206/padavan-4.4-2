@@ -6,6 +6,7 @@ BASE = ROOT / "trunk/user/u2ec/src"
 source = (BASE / "usbsock.c").read_text()
 usb_test_source = (BASE / "testusb.c").read_text()
 policy = (BASE / "u2ec_socket_io_policy.h").read_text()
+log_policy = (BASE / "u2ec_log_output_policy.h").read_text()
 test = (BASE / "tests/u2ec_socket_io_policy_test.c").read_text()
 makefile = (BASE / "Makefile").read_text()
 workflow = (ROOT / ".github/workflows/u2ec-socket-io-stability.yml").read_text()
@@ -179,6 +180,13 @@ assert "unsigned char *cursor = (unsigned char *)product;" in discovery_policy
 assert "*cursor >= (unsigned char)'a'" in discovery_policy
 assert "*cursor <= (unsigned char)'z'" in discovery_policy
 assert "test_product_ascii_uppercase_preserves_non_ascii_bytes" in test
+log_writer = body(source, "void hotplug_print(const char *format)")
+assert "u2ec_log_write_message(fp, format)" in log_writer
+assert "fprintf(fp, format)" not in log_writer
+assert "fputs(message, stream)" in log_policy
+assert "if (!stream || !message)" in log_policy
+assert "test_log_messages_are_written_as_literal_text" in test
+assert "raw percent tokens: %s %n %08x" in test
 assert "0xe9U, 0xffU" in test
 assert "U2EC_DISCOVERY_COMMAND_TIMEOUT_SECONDS 1U" in policy
 assert "u2ec_recv_all_timeout(" in add_remote
@@ -344,6 +352,8 @@ for token in (
 ):
     assert token in test, token
 assert "usbsock.o: u2ec_socket_io_policy.h" in makefile
+assert "u2ec_log_output_policy.h" in makefile
+assert workflow.count('"trunk/user/u2ec/src/u2ec_log_output_policy.h"') == 2
 
 paths = (
     ".github/workflows/u2ec-socket-io-stability.yml",

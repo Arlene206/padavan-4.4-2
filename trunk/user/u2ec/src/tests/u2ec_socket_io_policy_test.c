@@ -10,6 +10,7 @@
 
 #include "u2ec_socket_io_policy.h"
 #include "u2ec_discovery_snapshot_policy.h"
+#include "u2ec_log_output_policy.h"
 
 
 static void
@@ -58,6 +59,34 @@ test_product_ascii_uppercase_preserves_non_ascii_bytes(void)
     u2ec_ascii_uppercase_product((char *)product);
     assert(memcmp(product, expected, sizeof(expected)) == 0);
     u2ec_ascii_uppercase_product(NULL);
+}
+
+
+static void
+test_log_messages_are_written_as_literal_text(void)
+{
+    FILE *stream;
+    const char message[] = "raw percent tokens: %s %n %08x\n";
+    char output[sizeof(message)];
+    long length;
+
+    stream = tmpfile();
+    assert(stream != NULL);
+    assert(u2ec_log_write_message(stream, message) == 0);
+    assert(fflush(stream) == 0);
+    assert(fseek(stream, 0L, SEEK_END) == 0);
+    length = ftell(stream);
+    assert(length == (long)(sizeof(message) - 1U));
+    rewind(stream);
+    memset(output, 0, sizeof(output));
+    assert(fread(output, 1U, sizeof(message) - 1U, stream) ==
+           sizeof(message) - 1U);
+    assert(memcmp(output, message, sizeof(message)) == 0);
+    assert(fclose(stream) == 0);
+
+    errno = 0;
+    assert(u2ec_log_write_message(NULL, message) == -1);
+    assert(errno == EINVAL);
 }
 
 
@@ -651,6 +680,7 @@ main(void)
     test_lock_fd_is_released_exactly_once();
     test_discovery_product_snapshot_copy_is_bounded();
     test_product_ascii_uppercase_preserves_non_ascii_bytes();
+    test_log_messages_are_written_as_literal_text();
     test_fifo_idle_readiness_and_event_bytes_are_safe();
     test_socket_initialization_failure_closes_descriptor_and_preserves_errno();
     test_send_completes_a_tcp_stream_write();

@@ -33,6 +33,7 @@
 #include "usb.h"
 #include "urb64.h"
 #include "u2ec_socket_io_policy.h"
+#include "u2ec_log_output_policy.h"
 #include "u2ec_discovery_snapshot_policy.h"
 
 void decode(char *file);
@@ -4718,7 +4719,7 @@ void hotplug_print(const char *format)
 	if ((fp = fopen(logFilePath, "a")))
 #endif
 	{
-		fprintf(fp, format);
+		(void)u2ec_log_write_message(fp, format);
 		fclose(fp);
 	}
 }

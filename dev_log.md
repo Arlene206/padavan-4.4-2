@@ -1,3 +1,12 @@
+## 2026-11-29 — Write U2EC log messages as literal text
+
+- Parent main: `63d0720cf3ef196083645f2006dd06a5fc3dab30`. `hotplug_print(const char *format)` called `fprintf(fp, format)` despite receiving no variadic arguments. Any log text containing a printf conversion such as `%s` or `%n` could consume nonexistent arguments, invoke undefined behavior, or write through an invalid pointer.
+- Added `u2ec_log_write_message()`, which validates the stream/message and writes message bytes using `fputs()`; production now treats the log argument as data, never as a format string. Added a GNU89/Werror ASan/UBSan tmpfile regression proving `%s %n %08x` is emitted byte-for-byte, plus invalid-stream coverage.
+- Updated the Makefile dependency, targeted workflow path filters and source checker. Exact-head U2EC and XY-C1 Build/TRX/artifact are pending. Parent 63d U2EC classifier regression/checker #46287010298, MiniUPnP #46287010322 and AI #46287010338 PASS.
+- Hardware USB printer runtime / RT3352 L4 remains unverified.
+
+---
+
 ## 2026-11-29 — Correct U2EC high-byte classifier source-contract assertions
 
 - Parent main: `7a9505776041634957a0a69d798a845a51125680`. Exact U2EC job #46286725053 compiled and ran the GNU89/Werror ASan/UBSan regression successfully, including the new 0xe9/0xff preservation case. Its source checker then failed solely because its expected snippets included literal parentheses absent from the helper's correct expressions.
