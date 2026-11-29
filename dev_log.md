@@ -1,3 +1,13 @@
+## 2026-11-29 — Repair LPRng and Process umbrella CI integration contracts
+
+- Exact-head Actions on `25d5dc292d90b701e380eaaae8aff3985d99351a` showed three concrete integration defects:
+  - Process regression #46222557231 failed compiling `lpd_pidfile_policy.c` because the test now includes shared `process_io_retry_policy.h`, but the umbrella compile step omitted `-I trunk/user/shared/src`. The Process workflow already tracks the shared header in its path filters; only the compiler include directory was missing.
+  - LPRng #46222557334 ran its C reaper and PID/raw-stream regression tests successfully, then the Python source contract raised IndexError because it split on an obsolete `/*set the fds*/` comment. The production source now uses a longer explanatory comment and a live listener guard; anchor the check to the listener guard after the ASUS listener is created.
+  - AI docs #46222557272 rejected the handoff because it lacked the literal `The checkpoint is mandatory; a document edit is conditional.` contract; it also lacked the required `## Active task` section.
+- The listener newline follow-up on subsequent main SHA `74a0307adedb7c30db318edba8f60b657b1bbf1d` changed only `lpd.c` and `dev_log.md`; its LPRng #46222676958 and AI-doc #46222676930 checks also failed at the same two checker/documentation gates. Process regression #46222676928 and inventory #46222676996 were still running at last observation; XY-C1 #46222676993 and NVRAM #46222677028 were IN_PROGRESS. Current CI repair requires fresh exact-head checks; no L3/L4 claim.
+
+---
+
 ## 2026-11-29 — Preserve the LPRng printer status file newline
 
 - Corrected the status-file write in the deferred child-reap callback so `PRN_CLIENT=""` ends with an actual newline escape, not a literal backslash followed by `n`. This preserves the original line-oriented status-file format.

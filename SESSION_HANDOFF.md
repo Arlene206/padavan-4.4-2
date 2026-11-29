@@ -7,6 +7,12 @@
 - Startup protocol, handoff, roadmap, dev log, XY-C1 discussion context, backup note, branch inventory and legacy PR #1 have already been recovered once. Do not repeat recovery.
 - Previously verified L3 work: UQMI/libubox reaper `e83e2155d9a07a090d229b3c2b136ef29da6a525` with USB WDM/NDIS #46218657303, Process inventory #46218657159, NVRAM #46218657172, XY-C1 Build/TRX/artifact #46218657178 and AI docs #46218797319 PASS; PPPD passprompt `e816f8b7ebf495dcb9e8fd7349d5c9df5c7974c5` with Process #46219613882, inventory #46219613947, NVRAM #46219613901 and XY-C1 #46219613874 PASS; Ralink 802.1X bounded reaping `6aacfe983a20d076fa8b8b7bac1efa067d57dd66` with Process #46220546273, inventory #46220546278, NVRAM #46220546272, AI #46220546264 and XY-C1 #46220546274 PASS.
 
+## Active task
+
+The active task is CI integration repair for the LPRng hardening already on main. Exact-head workflows identified three concrete issues: (1) the Process umbrella PID-file test needs the shared-source include path for `process_io_retry_policy.h`; (2) the LPRng static checker was still anchoring listener validation to a source comment removed when the guarded listener block was implemented; and (3) the handoff omitted the literal accuracy-checkpoint and Active task contract required by the repository's AI documentation checker. This slice fixes only those integration/contract regressions; it does not change firmware runtime code.
+
+Once these are corrected, continue the next distinct stability issue outside the completed LPRng slices, while checking the new SHA's own LPRng, Process, inventory, NVRAM, AI-doc and XY-C1 Actions. No parent-SHA green result substitutes for current verification.
+
 ## LPRng source work completed in this stream
 
 Active target is `trunk/user/LPRng/src/src/common/lpd.c` (`LPD_OBJS=lpd.o`); alternate `lpd_lisa.c` is intentionally untouched.
@@ -34,8 +40,8 @@ The LPRng regression workflow contains callback-injected read/write EINTR succes
 
 ## Mandatory handoff checkpoint
 
-Inspect live main, exact-head Actions, verification boundaries, blockers and next actionable task at session end. Keep records accurate and avoid no-op documentation commits.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST perform an end-of-session accuracy checkpoint: inspect live main, exact-head Actions, verification boundaries, blockers and the first action for the next GPT. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
 
 # Cross-session execution mandate
 
-Commit each logical source/test/doc slice atomically on main: all blobs, one complete tree, one commit and non-forced expected-SHA ref update. Never modify the frozen backup or ask the user to choose the next task.
+Every logical task uses one atomic main commit: create all blobs, one complete tree and one commit, then update main non-forced with the exact expected parent SHA. Before context exhaustion, finish a tested safe slice and leave an accurate first action for the next GPT. Never modify the frozen backup or ask the user to choose the next task.

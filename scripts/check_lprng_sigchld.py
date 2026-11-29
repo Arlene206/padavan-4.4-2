@@ -85,7 +85,10 @@ assert "process_io_retry_interrupted(&interruptions)" in wait_body
 
 raw_listener = source.split("if ((netfd = socket", 1)[1].split("#endif", 1)[0]
 assert "netfd >= FD_SETSIZE" in raw_listener
-lpr_listeners = source.split("/*set the fds*/", 1)[1].split("while(TRUE)", 1)[0]
+lpr_guard_start = source.index(
+    "if (sockfd < 0 || sockfd >= FD_SETSIZE", source.index("sockfd_ASUS = socket")
+)
+lpr_listeners = source[lpr_guard_start:source.index("while(TRUE)", lpr_guard_start)]
 assert "sockfd >= FD_SETSIZE" in lpr_listeners
 assert "sockfd_ASUS >= FD_SETSIZE" in lpr_listeners
 assert lpr_listeners.index("sockfd_ASUS >= FD_SETSIZE") < lpr_listeners.index("FD_ZERO(&afds)")
