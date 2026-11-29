@@ -22,6 +22,16 @@ assert requested_offer.index("udhcp_server_requested_ip_eligible(") < requested_
 assert "test_requested_ip_rejects_static_reservations_and_active_leases" in test
 assert "udhcp_server_requested_ip_eligible(1, 1, 0, 0)" in test
 
+# Previously issued dynamic leases must also remain within today's pool
+# and outside every current static reservation before being re-offered.
+dynamic_start = offer.index("if (lease &&")
+dynamic_end = offer.index("\n\t\t/* Or: if client has requested an IP */", dynamic_start)
+dynamic_lease = offer[dynamic_start:dynamic_end]
+assert "udhcp_server_ip_is_dynamic_candidate(" in dynamic_lease
+assert "is_nip_reserved(server_config.static_leases, lease->lease_nip)" in dynamic_lease
+assert "ntohl(lease->lease_nip) >= server_config.start_ip" in dynamic_lease
+assert "test_dynamic_lease_reuse_rejects_out_of_pool_and_reserved_addresses" in test
+
 decline_start = dhcpd.index("case DHCPDECLINE:")
 release_start = dhcpd.index("case DHCPRELEASE:", decline_start)
 inform_start = dhcpd.index("case DHCPINFORM:", release_start)

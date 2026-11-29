@@ -84,10 +84,16 @@ udhcp_server_message_type_length_valid(int lookup_status,
  * active dynamic lease.
  */
 static inline int
+udhcp_server_ip_is_dynamic_candidate(int in_pool, int statically_reserved)
+{
+    return in_pool && !statically_reserved;
+}
+
+static inline int
 udhcp_server_requested_ip_eligible(int in_pool, int statically_reserved,
                                    int lease_found, int lease_expired)
 {
-    if (!in_pool || statically_reserved)
+    if (!udhcp_server_ip_is_dynamic_candidate(in_pool, statically_reserved))
         return 0;
     return !lease_found || lease_expired;
 }

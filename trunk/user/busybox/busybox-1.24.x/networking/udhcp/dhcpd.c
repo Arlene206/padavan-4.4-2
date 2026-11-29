@@ -168,7 +168,10 @@ static NOINLINE void send_offer(struct dhcp_packet *oldpacket,
 		uint32_t req_nip;
 		const char *p_host_name;
 
-		if (lease) {
+		if (lease && udhcp_server_ip_is_dynamic_candidate(
+				ntohl(lease->lease_nip) >= server_config.start_ip
+				 && ntohl(lease->lease_nip) <= server_config.end_ip,
+				is_nip_reserved(server_config.static_leases, lease->lease_nip))) {
 			/* We have a dynamic lease for client's chaddr.
 			 * Reuse its IP (even if lease is expired).
 			 * Note that we ignore requested IP in this case.
