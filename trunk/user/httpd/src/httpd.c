@@ -1262,7 +1262,7 @@ handle_request(FILE *conn_fp, const conn_item_t *item)
 	                             host_seen ? host_header : NULL,
 	                             request_is_https, origin_invalid,
 	                             referer_invalid, host_invalid)) {
-		eat_post_data(conn_fp, clen);
+
 		send_error(403, "Forbidden", NULL,
 			   "Origin or Referer does not match the management host.",
 			   conn_fp);
@@ -1274,7 +1274,7 @@ handle_request(FILE *conn_fp, const conn_item_t *item)
 	/* A different IP must not bypass auth on CGI routes while another client is logged in. */
 	if (handler->need_auth && login_state == 0 && !do_logout) {
 		if (method_id == HTTP_METHOD_POST)
-			eat_post_data(conn_fp, clen);
+
 		send_error(403, "Forbidden", NULL,
 			   "Another client is already logged in.", conn_fp);
 		return;
@@ -1284,7 +1284,7 @@ handle_request(FILE *conn_fp, const conn_item_t *item)
 		if (authorization_header.duplicate || !auth_check(authorization)) {
 			http_logout(&conn_ip);
 			if (method_id == HTTP_METHOD_POST)
-				eat_post_data(conn_fp, clen);
+
 			send_authenticate(conn_fp);
 			return;
 		}
@@ -1311,7 +1311,7 @@ handle_request(FILE *conn_fp, const conn_item_t *item)
 	 */
 	if (httpd_storage_route_requires_trusted_session(file) && !get_login_safe()) {
 		if (method_id == HTTP_METHOD_POST)
-			eat_post_data(conn_fp, clen);
+
 		send_error(403, "Forbidden", NULL,
 			   "A trusted management session is required for this storage operation.",
 			   conn_fp);

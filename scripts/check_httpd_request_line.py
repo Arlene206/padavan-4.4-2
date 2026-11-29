@@ -51,6 +51,18 @@ timeout_check_pos = request.index("if (request_timed_out)", cancel_pos)
 pull_pos = request.index("try_pull_data(conn_fp, item->fd)", timeout_check_pos)
 assert deadline_pos < alarm_pos < consumer_pos < cancel_pos < timeout_check_pos < pull_pos
 assert 'send_error(408, "Request Timeout"' in request[timeout_check_pos:pull_pos]
+# This server handles one request per connection and closes it after
+# handle_request(); never drain rejected POST bodies before the timeout gate.
+assert request.count("eat_post_data(conn_fp, clen)") == 1
+csrf_reject = request[request.index("!httpd_csrf_post_allowed"):request.index("do_logout =")]
+assert "eat_post_data(" not in csrf_reject
+auth_reject = request[request.index("if (handler->need_auth && login_state == 0"):request.index("if (handler->need_auth && login_state > 1")]
+assert "eat_post_data(" not in auth_reject
+storage_reject = request[request.index("httpd_storage_route_requires_trusted_session"):request.index("if (method_id == HTTP_METHOD_POST) {", request.index("httpd_storage_route_requires_trusted_session"))]
+assert "eat_post_data(" not in storage_reject
+main_source = source[source.index("int\nmain("):]
+assert "handle_request(conn_fp, item);" in main_source
+assert main_source.index("handle_request(conn_fp, item);") < main_source.index("shutdown(item->fd, SHUT_RDWR);") < main_source.index("fclose(conn_fp);")
 assert "request_timed_out = 0;" in request[alarm_pos - 80:alarm_pos]
 
 for marker in (
