@@ -20,11 +20,11 @@ detect_link_notification_status(int operation_status, int saved_errno)
  * handles SIGHUP. Never send that refresh after a failed setting publication:
  * the daemon would re-read stale state and the caller would see false success.
  */
-typedef void (*detect_link_front_led_refresh_fn)(void *context);
+typedef void (*detect_link_led_refresh_fn)(void *context);
 
 static inline int
-detect_link_front_led_publish_status(
-	int publish_status, detect_link_front_led_refresh_fn refresh,
+detect_link_led_publish_status(
+	int publish_status, detect_link_led_refresh_fn refresh,
 	void *context)
 {
 	if (publish_status != 0)

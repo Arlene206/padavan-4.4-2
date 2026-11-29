@@ -3737,7 +3737,7 @@ main(int argc, char **argv)
 	else if (!strcmp(base, "leds_ether")) {
 		if (argc > 1) {
 			int power_on = atoi(argv[1]);
-			show_hide_ether_leds(power_on);
+			ret = show_hide_ether_leds(power_on);
 		} else {
 			printf("Usage: %s <show>\n\n", base);
 		}

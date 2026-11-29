@@ -1,3 +1,11 @@
+## 2026-11-29 — Extend LED publication gate to Ethernet status
+
+- After the front-LED publication fix passed exact-head detect-link Actions (#46314259911 on `59002f4`), the sibling `show_hide_ether_leds()` path was confirmed to have the same stale-state defect: it ignored `nvram_set_int_temp("led_ether_t", ...)` failure and still called `update_ether_leds()`, which reads the old NVRAM setting.
+- Generalized the tested LED publication policy and gated both front SIGHUP refresh and Ethernet hardware update on successful NVRAM publication. Both `leds_front` and `leds_ether` RC dispatch paths now propagate publication failure.
+- Source-contract assertions cover both call sequences, callbacks, header prototypes and dispatcher return paths. Exact-head GNU89/ASan/UBSan and source checks pending for this slice.
+
+---
+
 ## 2026-11-29 — Gate front LED monitor refresh on successful NVRAM publication
 
 - `show_hide_front_leds()` ignored `nvram_set_int_temp("led_front_t", ...)` failure and still sent SIGHUP to `detect_link`; the RC `leds_front` command also discarded the function status. This could report success while the monitor refreshed the old value.

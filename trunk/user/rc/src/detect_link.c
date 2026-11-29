@@ -524,13 +524,20 @@ dl_refresh_front_led(void *context)
 	notify_leds_detect_link();
 }
 
+static void
+dl_update_ether_leds(void *context)
+{
+	(void)context;
+	update_ether_leds();
+}
+
 int
 show_hide_front_leds(int is_show)
 {
 	int status;
 
 	status = nvram_set_int_temp("led_front_t", (is_show) ? 1 : 0);
-	status = detect_link_front_led_publish_status(
+	status = detect_link_led_publish_status(
 		status, dl_refresh_front_led, NULL);
 	if (status != 0)
 		logmessage("detect_link",
@@ -539,11 +546,19 @@ show_hide_front_leds(int is_show)
 	return status;
 }
 
-void
+int
 show_hide_ether_leds(int is_show)
 {
-	nvram_set_int_temp("led_ether_t", (is_show) ? 1 : 0);
-	update_ether_leds();
+	int status;
+
+	status = nvram_set_int_temp("led_ether_t", (is_show) ? 1 : 0);
+	status = detect_link_led_publish_status(
+		status, dl_update_ether_leds, NULL);
+	if (status != 0)
+		logmessage("detect_link",
+			   "cannot publish Ethernet LED visibility (status=%d)",
+			   status);
+	return status;
 }
 
 int

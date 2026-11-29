@@ -51,7 +51,7 @@ test_failed_front_led_publication_skips_stale_refresh(void)
 {
     int calls = 0;
 
-    CHECK(detect_link_front_led_publish_status(
+    CHECK(detect_link_led_publish_status(
         EACCES, count_front_led_refresh, &calls) == EACCES);
     CHECK(calls == 0);
     return 0;
@@ -62,7 +62,7 @@ test_successful_front_led_publication_refreshes_once(void)
 {
     int calls = 0;
 
-    CHECK(detect_link_front_led_publish_status(
+    CHECK(detect_link_led_publish_status(
         0, count_front_led_refresh, &calls) == 0);
     CHECK(calls == 1);
     return 0;
@@ -73,7 +73,7 @@ test_negative_front_led_write_failure_is_preserved(void)
 {
     int calls = 0;
 
-    CHECK(detect_link_front_led_publish_status(
+    CHECK(detect_link_led_publish_status(
         -1, count_front_led_refresh, &calls) == -1);
     CHECK(calls == 0);
     return 0;
@@ -82,7 +82,7 @@ test_negative_front_led_write_failure_is_preserved(void)
 static int
 test_missing_front_led_refresh_callback_fails_closed(void)
 {
-    CHECK(detect_link_front_led_publish_status(0, NULL, NULL) == EINVAL);
+    CHECK(detect_link_led_publish_status(0, NULL, NULL) == EINVAL);
     return 0;
 }
 

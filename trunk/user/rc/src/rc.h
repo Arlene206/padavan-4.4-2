@@ -856,7 +856,7 @@ int stop_detect_link(void);
 int notify_reset_detect_link(void);
 void notify_leds_detect_link(void);
 int show_hide_front_leds(int is_show);
-void show_hide_ether_leds(int is_show);
+int show_hide_ether_leds(int is_show);
 
 /* detect_internet.c */
 int detect_internet_main(int argc, char *argv[]);
