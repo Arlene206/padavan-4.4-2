@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "../raeth_pdma_tso_map_policy.h"
+#include "../raeth_pdma_tx_wait_policy.h"
 
 static void test_pdma_tso_two_segments_per_descriptor(void)
 {
@@ -57,11 +58,26 @@ static void test_pdma_tso_invalid_arguments(void)
 	assert(descriptor == 17U && slot == 23U);
 }
 
+static void test_pdma_tx_wait_limit_is_bounded(void)
+{
+	assert(raeth_pdma_tx_wait_should_retry(0U));
+	assert(raeth_pdma_tx_wait_should_retry(1U));
+	assert(raeth_pdma_tx_wait_should_retry(
+		RAETH_PDMA_TX_WAIT_POLL_LIMIT - 1U));
+	assert(!raeth_pdma_tx_wait_should_retry(
+		RAETH_PDMA_TX_WAIT_POLL_LIMIT));
+	assert(!raeth_pdma_tx_wait_should_retry(
+		RAETH_PDMA_TX_WAIT_POLL_LIMIT + 1U));
+	assert(!raeth_pdma_tx_wait_should_retry(~0U));
+}
+
 int main(void)
 {
 	test_pdma_tso_two_segments_per_descriptor();
 	test_pdma_tso_ring_wraparound();
 	test_pdma_tso_invalid_arguments();
+	test_pdma_tx_wait_limit_is_bounded();
 	puts("RAETH PDMA TSO map rollback segment indexing: PASS");
+	puts("RAETH PDMA TX descriptor wait bound: PASS");
 	return 0;
 }

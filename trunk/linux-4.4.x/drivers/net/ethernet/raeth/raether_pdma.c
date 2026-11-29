@@ -12,6 +12,44 @@
  */
 #include "raether.h"
 #include "raeth_pdma_tso_map_policy.h"
+#include "raeth_pdma_tx_wait_policy.h"
+
+static int fe_pdma_tx_desc_ready(struct PDMA_txdesc *tx_ring)
+{
+	unsigned int polls;
+
+	for (polls = 0; raeth_pdma_tx_wait_should_retry(polls); polls++) {
+		if (tx_ring->txd_info2.DDONE_bit != 0)
+			return 1;
+		cpu_relax();
+	}
+
+	return tx_ring->txd_info2.DDONE_bit != 0;
+}
+
+static void fe_pdma_reset_tso_descs(struct END_DEVICE *ei_local,
+				    unsigned long first_desc_idx,
+				    unsigned int desc_count)
+{
+	unsigned int i;
+	unsigned int desc_idx;
+	struct PDMA_txdesc *tx_ring;
+
+	if (desc_count > num_tx_desc)
+		desc_count = num_tx_desc;
+
+	for (i = 0; i < desc_count; i++) {
+		desc_idx = (first_desc_idx + i) % num_tx_desc;
+		tx_ring = &ei_local->tx_ring0[desc_idx];
+		tx_ring->txd_info1.SDP0 = 0;
+		tx_ring->txd_info2.SDL0 = 0;
+		tx_ring->txd_info2.LS0_bit = 1;
+		tx_ring->txd_info3.SDP1 = 0;
+		tx_ring->txd_info2.SDL1 = 0;
+		tx_ring->txd_info2.LS1_bit = 1;
+		tx_ring->txd_info2.DDONE_bit = 1;
+	}
+}
 
 int fe_pdma_wait_dma_idle(void)
 {
@@ -307,12 +345,14 @@ static int fe_fill_tx_tso_data(struct END_DEVICE *ei_local,
 			       unsigned int frag_offset,
 			       unsigned int frag_size,
 			       unsigned long *tx_cpu_owner_idx,
+			       unsigned long first_tx_desc_idx,
 			       unsigned int nr_frags,
 			       int gmac_no)
 {
 	struct PSEUDO_ADAPTER *p_ad;
 	unsigned int size;
 	unsigned int frag_txd_num;
+	unsigned int rollback_desc_count;
 	struct PDMA_txdesc *tx_ring;
 
 	frag_txd_num = pdma_cal_frag_txd_num(frag_size);
@@ -329,18 +369,27 @@ static int fe_fill_tx_tso_data(struct END_DEVICE *ei_local,
 			    (*tx_cpu_owner_idx + 1) % num_tx_desc;
 			tx_ring = &ei_local->tx_ring0[*tx_cpu_owner_idx];
 
-			while (tx_ring->txd_info2.DDONE_bit == 0) {
+			if (unlikely(!fe_pdma_tx_desc_ready(tx_ring))) {
 				if (gmac_no == 2) {
-					p_ad =
-					    netdev_priv(ei_local->pseudo_dev);
-					p_ad->stat.tx_errors++;
+					if (ei_local->pseudo_dev) {
+						p_ad = netdev_priv(ei_local->pseudo_dev);
+						p_ad->stat.tx_errors++;
+					}
 				} else {
 					ei_local->stat.tx_errors++;
 				}
+				pr_err("[%s] PDMA TSO descriptor wait timed out\\n",
+				       __func__);
+				rollback_desc_count = ei_local->skb_txd_num / 2U;
+				fe_pdma_reset_tso_descs(ei_local, first_tx_desc_idx,
+							rollback_desc_count);
+				*tx_cpu_owner_idx = first_tx_desc_idx;
+				ei_local->skb_txd_num = 1U;
+				return -1;
 			}
 			tx_ring->txd_info1.SDP0 = frag_offset;
 			tx_ring->txd_info2.SDL0 = size;
-			if (((nr_frags == 0)) && (frag_txd_num == 1))
+			if ((nr_frags == 0) && (frag_txd_num == 1))
 				tx_ring->txd_info2.LS0_bit = 1;
 			else
 				tx_ring->txd_info2.LS0_bit = 0;
@@ -349,7 +398,7 @@ static int fe_fill_tx_tso_data(struct END_DEVICE *ei_local,
 		} else {
 			tx_ring->txd_info3.SDP1 = frag_offset;
 			tx_ring->txd_info2.SDL1 = size;
-			if (((nr_frags == 0)) && (frag_txd_num == 1))
+			if ((nr_frags == 0) && (frag_txd_num == 1))
 				tx_ring->txd_info2.LS1_bit = 1;
 			else
 				tx_ring->txd_info2.LS1_bit = 0;
@@ -379,6 +428,8 @@ static int fe_fill_tx_tso_frag(struct net_device *netdev,
 	struct PDMA_txdesc *tx_ring;
 	int i = 0;
 	unsigned int first_page_segment;
+	unsigned int failed_segment;
+	unsigned int rollback_desc_count;
 
 	nr_frags = skb_shinfo(skb)->nr_frags;
 	first_page_segment = ei_local->skb_txd_num;
@@ -402,15 +453,18 @@ static int fe_fill_tx_tso_frag(struct net_device *netdev,
 				tx_ring =
 					&ei_local->tx_ring0[*tx_cpu_owner_idx];
 
-				while (tx_ring->txd_info2.DDONE_bit == 0) {
+				if (unlikely(!fe_pdma_tx_desc_ready(tx_ring))) {
 					if (gmac_no == 2) {
-						p_ad =
-						    netdev_priv
-						    (ei_local->pseudo_dev);
-						p_ad->stat.tx_errors++;
+						if (ei_local->pseudo_dev) {
+							p_ad = netdev_priv(ei_local->pseudo_dev);
+							p_ad->stat.tx_errors++;
+						}
 					} else {
 						ei_local->stat.tx_errors++;
 					}
+					pr_err("[%s] PDMA TSO page descriptor wait timed out\\n",
+					       __func__);
+					goto err_wait;
 				}
 
 				tx_ring->txd_info1.SDP0 =
@@ -467,19 +521,27 @@ static int fe_fill_tx_tso_frag(struct net_device *netdev,
 	return 0;
 
 
+
+err_wait:
+	failed_segment = ei_local->skb_txd_num;
+	/* The current descriptor remains DMA-owned. */
+	rollback_desc_count = failed_segment / 2U;
+	goto rollback_dma;
+
 err_dma:
+	failed_segment = ei_local->skb_txd_num;
+	/* The mapping failed after the target descriptor was CPU-owned. */
+	rollback_desc_count = failed_segment / 2U + 1U;
+
+rollback_dma:
 	/*
-	 * skb_txd_num is the ordinal of the failed page segment.  Earlier
-	 * successful page chunks occupy consecutive segment ordinals starting
-	 * at first_page_segment; map their descriptor/SDP slot from that ordinal
-	 * instead of reusing the final parity for every earlier fragment.
+	 * Unmap every successful page chunk using its original segment ordinal.
+	 * On a wait timeout, rollback_desc_count excludes the busy descriptor.
 	 */
 	{
 		unsigned int segment;
 		unsigned int descriptor_index;
 		unsigned int address_slot;
-		unsigned int failed_segment = ei_local->skb_txd_num;
-		unsigned int rollback_desc_count = failed_segment / 2U + 1U;
 		struct PDMA_txdesc *rollback_desc;
 
 		for (segment = first_page_segment;
@@ -488,7 +550,7 @@ err_dma:
 				    (unsigned int)first_tx_desc_idx, segment,
 				    num_tx_desc, &descriptor_index,
 				    &address_slot) != 0) {
-				pr_err("[%s] invalid PDMA TSO rollback slot\n",
+				pr_err("[%s] invalid PDMA TSO rollback slot\\n",
 				       __func__);
 				continue;
 			}
@@ -499,38 +561,16 @@ err_dma:
 					       rollback_desc->txd_info1.SDP0,
 					       rollback_desc->txd_info2.SDL0,
 					       DMA_TO_DEVICE);
-				rollback_desc->txd_info1.SDP0 = 0;
-				rollback_desc->txd_info2.SDL0 = 0;
-				rollback_desc->txd_info2.LS0_bit = 1;
 			} else {
 				dma_unmap_page(netdev->dev.parent,
 					       rollback_desc->txd_info3.SDP1,
 					       rollback_desc->txd_info2.SDL1,
-				       DMA_TO_DEVICE);
-				rollback_desc->txd_info3.SDP1 = 0;
-				rollback_desc->txd_info2.SDL1 = 0;
-				rollback_desc->txd_info2.LS1_bit = 1;
+					       DMA_TO_DEVICE);
 			}
 		}
 
-		/*
-		 * The failed mapping may have written an error DMA address into
-		 * its SDP field.  Restore every descriptor touched by this packet,
-		 * including that failed slot and the un-mapped linear head.
-		 */
-		for (segment = 0; segment < rollback_desc_count; segment++) {
-			descriptor_index =
-				((unsigned int)first_tx_desc_idx + segment) %
-				num_tx_desc;
-			rollback_desc = &ei_local->tx_ring0[descriptor_index];
-			rollback_desc->txd_info1.SDP0 = 0;
-			rollback_desc->txd_info2.SDL0 = 0;
-			rollback_desc->txd_info2.LS0_bit = 1;
-			rollback_desc->txd_info3.SDP1 = 0;
-			rollback_desc->txd_info2.SDL1 = 0;
-			rollback_desc->txd_info2.LS1_bit = 1;
-			rollback_desc->txd_info2.DDONE_bit = 1;
-		}
+		fe_pdma_reset_tso_descs(ei_local, first_tx_desc_idx,
+					rollback_desc_count);
 	}
 
 	*tx_cpu_owner_idx = first_tx_desc_idx;
@@ -604,9 +644,13 @@ int fe_fill_tx_desc_tso(struct net_device *dev,
 		offset += MAX_PTXD_LEN;
 	}
 
-	if (len > 0)
-		fe_fill_tx_tso_data(ei_local, offset, len,
-				    tx_cpu_owner_idx, nr_frags, gmac_no);
+	if (len > 0) {
+		err = fe_fill_tx_tso_data(ei_local, offset, len,
+					  tx_cpu_owner_idx, first_tx_desc_idx,
+					  nr_frags, gmac_no);
+		if (unlikely(err))
+			return err;
+	}
 
 	/* skb fragments handle */
 	if (nr_frags > 0) {
@@ -653,7 +697,8 @@ int fe_fill_tx_desc_tso(struct net_device *dev,
 
 static inline int rt2880_pdma_eth_send(struct net_device *dev,
 				       struct sk_buff *skb, int gmac_no,
-				       unsigned int num_of_frag)
+				       unsigned int num_of_frag,
+				       unsigned int num_of_txd)
 {
 	unsigned int length = skb->len;
 	struct END_DEVICE *ei_local = netdev_priv(dev);
@@ -662,23 +707,43 @@ static inline int rt2880_pdma_eth_send(struct net_device *dev,
 #else
 	unsigned long tx_cpu_owner_idx0 = sys_reg_read(TX_CTX_IDX0);
 #endif
+	unsigned int next_tx_desc_idx;
 	struct PSEUDO_ADAPTER *p_ad;
 	int err;
 
-	while (ei_local->tx_ring0[tx_cpu_owner_idx0].txd_info2.DDONE_bit == 0) {
+	if (num_of_txd == 0U || num_of_txd >= num_tx_desc) {
+		pr_err("[%s] invalid PDMA TX descriptor reservation: %u\\n",
+		       __func__, num_of_txd);
+		return -1;
+	}
+
+	if (unlikely(!fe_pdma_tx_desc_ready(
+			&ei_local->tx_ring0[tx_cpu_owner_idx0]))) {
 		if (gmac_no == 2) {
 			if (ei_local->pseudo_dev) {
 				p_ad = netdev_priv(ei_local->pseudo_dev);
 				p_ad->stat.tx_errors++;
-			} else {
-				pr_err
-				    ("pseudo_dev is still not initialize ");
-				pr_err
-				    ("but receive packet from GMAC2\n");
 			}
 		} else {
 			ei_local->stat.tx_errors++;
 		}
+		pr_err("[%s] PDMA head descriptor wait timed out\\n", __func__);
+		return -1;
+	}
+
+	next_tx_desc_idx = (tx_cpu_owner_idx0 + num_of_txd) % num_tx_desc;
+	if (unlikely(!fe_pdma_tx_desc_ready(
+			&ei_local->tx_ring0[next_tx_desc_idx]))) {
+		if (gmac_no == 2) {
+			if (ei_local->pseudo_dev) {
+				p_ad = netdev_priv(ei_local->pseudo_dev);
+				p_ad->stat.tx_errors++;
+			}
+		} else {
+			ei_local->stat.tx_errors++;
+		}
+		pr_err("[%s] PDMA tail descriptor wait timed out\\n", __func__);
+		return -1;
 	}
 
 	if (num_of_frag > 1)
@@ -689,23 +754,12 @@ static inline int rt2880_pdma_eth_send(struct net_device *dev,
 	if (err)
 		return err;
 
-	tx_cpu_owner_idx0 = (tx_cpu_owner_idx0 + 1) % num_tx_desc;
-	while (ei_local->tx_ring0[tx_cpu_owner_idx0].txd_info2.DDONE_bit == 0) {
-		if (gmac_no == 2) {
-			p_ad = netdev_priv(ei_local->pseudo_dev);
-			p_ad->stat.tx_errors++;
-		} else {
-			ei_local->stat.tx_errors++;
-		}
-	}
+	/* The next index was confirmed CPU-owned before descriptor writes. */
+	tx_cpu_owner_idx0 = next_tx_desc_idx;
 #ifdef CONFIG_RAETH_RW_PDMAPTR_FROM_VAR
 	ei_local->tx_cpu_owner_idx0 = tx_cpu_owner_idx0;
 #endif
-	/* make sure that all changes to the dma ring are flushed before we
-	 * continue
-	 */
 	wmb();
-
 	sys_reg_write(TX_CTX_IDX0, cpu_to_le32((u32)tx_cpu_owner_idx0));
 
 	if (gmac_no == 2) {
@@ -773,7 +827,7 @@ int ei_pdma_start_xmit(struct sk_buff *skb, struct net_device *dev, int gmac_no)
 
 	if ((ei_local->skb_free[tx_cpu_owner_idx_next] == 0) &&
 	    (ei_local->skb_free[tx_cpu_owner_idx] == 0)) {
-		if (rt2880_pdma_eth_send(dev, skb, gmac_no, num_of_frag) < 0) {
+		if (rt2880_pdma_eth_send(dev, skb, gmac_no, num_of_frag, num_of_txd) < 0) {
 			dev_kfree_skb_any(skb);
 			if (gmac_no == 2) {
 				p_ad = netdev_priv(ei_local->pseudo_dev);

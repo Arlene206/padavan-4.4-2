@@ -8,6 +8,8 @@ on:
       - "scripts/check_raeth_pdma_tso_map_rollback.py"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_pdma.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_tso_map_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_tx_wait_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_tx_wait_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_tso_map_policy.c"
   pull_request:
     branches: [main]
@@ -26,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Compile and run PDMA TSO segment-location regression
+      - name: Compile and run PDMA TSO map and bounded TX wait regressions
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
             -fno-omit-frame-pointer \
@@ -35,5 +37,5 @@ jobs:
             -o "$RUNNER_TEMP/raeth-pdma-tso-map-policy"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/raeth-pdma-tso-map-policy"
-      - name: Verify PDMA TSO DMA-map rollback source contract
+      - name: Verify PDMA TSO DMA-map rollback and bounded wait source contract
         run: python3 scripts/check_raeth_pdma_tso_map_rollback.py

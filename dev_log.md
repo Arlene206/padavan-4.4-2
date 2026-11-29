@@ -1,3 +1,11 @@
+## 2026-11-29 — Bound PDMA TX descriptor waits while the TX lock is held
+
+- The PDMA transmit path contained unbounded `DDONE_bit == 0` loops in the TSO linear-data mapper, page-fragment mapper and send routine. `ei_pdma_start_xmit()` holds `page_lock` across this path, so a stalled TX DMA engine could spin forever while monopolizing the lock and CPU.
+- Added a shared 1000-poll wait policy with `cpu_relax()`. The send path preflights the head and descriptor after the packet before modifying the ring, removing the post-build wait. TSO intermediate waits are bounded; a timeout resets only descriptors already CPU-owned, and the page path unmaps all successful page chunks. The still-busy descriptor is left untouched.
+- Added policy boundary tests, source-contract checks for bounded waits/preflight/timeout rollback, and extended the host sanitizer workflow. Exact-head host Actions and XY-C1 build are required; no local kernel or firmware compile is claimed.
+
+---
+
 ## 2026-11-29 — Remove an unmatched comment terminator blocking the LPRng build
 
 - Exact XY-C1 build run #46230048777 on SHA `a69dc85f439da7ccd4c39864c8479abd2ba6f789` failed compiling `trunk/user/LPRng/src/src/common/lpd.c:1445` with `expected identifier or '(' before '/' token`. The `check_par_usb_prn()` and `checkstatus_usb_par()` definitions ended with an unmatched `*/`; the preceding printer comment was already closed on its opening line.

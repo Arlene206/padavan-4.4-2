@@ -116,4 +116,39 @@ for token in (
 ):
     assert token in TEST
 
-print("RAETH PDMA TSO exact page-map rollback ordering: PASS")
+
+wait_policy = (ROOT / "raeth_pdma_tx_wait_policy.h").read_text()
+wait_body = function_body(SOURCE, "static int fe_pdma_tx_desc_ready(")
+assert "RAETH_PDMA_TX_WAIT_POLL_LIMIT 1000U" in wait_policy
+assert "raeth_pdma_tx_wait_should_retry(polls)" in wait_body
+assert "cpu_relax()" in wait_body
+
+reset_body = function_body(SOURCE, "static void fe_pdma_reset_tso_descs(")
+assert "tx_ring->txd_info2.DDONE_bit = 1" in reset_body
+linear = function_body(SOURCE, "static int fe_fill_tx_tso_data(")
+assert "fe_pdma_tx_desc_ready(tx_ring)" in linear
+assert "rollback_desc_count = ei_local->skb_txd_num / 2U" in linear
+assert "fe_pdma_reset_tso_descs(ei_local, first_tx_desc_idx" in linear
+
+page_wait = fragment.split("err_wait:", 1)[1].split("err_dma:", 1)[0]
+page_wait_compact = " ".join(page_wait.split())
+assert "rollback_desc_count = failed_segment / 2U" in page_wait_compact
+assert "fe_pdma_tx_desc_ready(tx_ring)" in fragment
+assert "rollback_desc_count = failed_segment / 2U + 1U" in error_path
+
+send_body = function_body(SOURCE, "static inline int rt2880_pdma_eth_send(")
+send_compact = " ".join(send_body.split())
+assert "num_of_txd == 0U || num_of_txd >= num_tx_desc" in send_compact
+assert "next_tx_desc_idx = (tx_cpu_owner_idx0 + num_of_txd) % num_tx_desc" in send_compact
+assert send_compact.count("fe_pdma_tx_desc_ready(") == 2
+assert send_body.index("fe_pdma_tx_desc_ready") < send_body.index("fe_fill_tx_desc_tso")
+assert "while (" not in send_body
+assert "rt2880_pdma_eth_send(dev, skb, gmac_no, num_of_frag, num_of_txd)" in SOURCE
+assert "while (tx_ring->txd_info2.DDONE_bit == 0)" not in SOURCE
+for token in (
+    "test_pdma_tx_wait_limit_is_bounded",
+    "RAETH PDMA TX descriptor wait bound: PASS",
+):
+    assert token in TEST
+
+print("RAETH PDMA TSO exact page-map rollback and bounded TX wait: PASS")
