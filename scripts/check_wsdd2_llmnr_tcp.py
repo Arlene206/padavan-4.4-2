@@ -50,7 +50,7 @@ assert "llmnr_tcp_send_frame(tcp_fd, out, response_len, send)" in compact(sender
 assert "if (tcp_fd >= 0)" in sender
 receiver = function_body(SOURCE, "int llmnr_recv(")
 assert "MSG_TRUNC" in receiver
-assert "(size_t)len > (sizeof(buf) - 1)" in compact(receiver)
+assert "if (len > (ssize_t)(sizeof(buf) - 1))" in compact(receiver)
 assert "llmnr_send_response(ep, &sa, buf, (size_t)len, name, -1)" in compact(receiver)
 
 policy = compact(POLICY)

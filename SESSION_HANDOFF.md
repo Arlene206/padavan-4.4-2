@@ -1,40 +1,39 @@
 ## 2026-11-29 — LLMNR unicast TCP responder checkpoint
 
-- Latest main parent before this atomic LLMNR source slice: `7857d3434b0f86b87a763a9d3fedf7e42559272a`. The new commit includes production source, transport policy, host regression, source contract, host workflow, XY-C1 path coverage, development log, roadmap and this handoff.
-- Confirmed defect: `wsdd2.c` registered IPv4/IPv6 LLMNR TCP listeners, but `llmnr_recv()` called `recvfrom()` on the listening socket. It never accepted a client, consumed DNS/TCP's two-byte length prefix or sent a response on the accepted connection. RFC 4795 requires unicast LLMNR queries to use TCP and requires the response to use the same connection. The new path accepts, reads one bounded frame under a five-second monotonic deadline, sends a length-prefixed response on the same stream and closes the client. Listener and accepted stream set IPv4 TTL / IPv6 unicast hop limit to 1. UDP now rejects truncated datagrams.
-- Isolated GNU99/`-Werror`/ASan/UBSan TCP framing policy test: PASS locally. Full source-contract integration and exact-head Actions are pending; no MIPS runtime, firmware build or L4 hardware result is claimed.
-- Prior exact-head evidence: DHCP DECLINE/RELEASE contract #46256580776 PASS on `f9b3330b510df84ce2244aa2ff86cd2c7a2c2bd0`. MiniUPnP checks and Process inventory #46256538113, #46256538355, #46256538112 and #46256538229 PASS on `8514d4b0836fab8636062a71d40122672659ab07`. NVRAM audit #46256538156 and XY-C1 #46256538133 were still in progress on that older source SHA when last checked; they do not validate the LLMNR change.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` last confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify. Legacy PR #1 remains closed/unmerged.
+- Product-source SHA: `4f74e34ce8867c42d56f5feaaf5a88eceff6714f`; it adds accepted DNS/TCP framing, same-stream response, monotonic deadline, hop-limit 1 and UDP datagram truncation rejection. The isolated GNU99/`-Werror`/ASan/UBSan policy regression passed locally and the exact-head Actions regression binary ran before the Python source contract failed.
+- Exact-head LLMNR TCP workflow #46257567356 failed at the checker assertion for the UDP length guard because the checker expected a `size_t` cast while production correctly compared the `ssize_t` return from `recvfrom(MSG_TRUNC)`. This corrective commit changes only that checker assertion; exact-head rerun pending.
+- On source SHA `4f74e34...`, bounded LLMNR question regression #46257567178 and MiniUPnP descriptor bounds #46257567227 passed. NVRAM audit #46257567216, XY-C1 #46257567192, Process inventory #46257567183, Process lifecycle #46257567264 and AI docs #46257567235 were still running at last check. None of those pending results is yet transferable to a later SHA.
+- Previous baseline evidence remains in Git history; do not repeat repository-wide audits. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` last confirmed at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify. Legacy PR #1 remains closed/unmerged.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development only on `main`.
-- Startup recovery was completed once. Do not repeat earlier repository-wide audits or reopen the immutable backup.
-- Active engineering slice: restore the nonfunctional LLMNR unicast TCP response path and validate the exact production SHA.
+- Startup recovery completed once. Do not reopen the immutable backup or repeat completed module inventories.
+- Active task: correct the signed-`ssize_t` expectation in the LLMNR TCP source checker, then validate its exact SHA.
 
 ## Active task
 
-1. Inspect the exact-head `wsdd2 LLMNR unicast TCP framing regression` job first. Diagnose the first causal failure only; the standalone policy test passed locally, but the repository source-contract checker has not yet run in GitHub Actions.
-2. Inspect the new XY-C1 run on the exact production-source SHA. L3 requires Build, TRX verification and artifact upload all to pass on the matching SHA.
-3. Resolve the final outcomes of NVRAM audit #46256538156 and XY-C1 #46256538133 on their own SHA `8514d4b...`; do not transfer them to a newer source head.
-4. Continue with a distinct P1 userland stability/security defect while unrelated checks remain pending.
+1. Inspect the exact-head LLMNR TCP source-checker rerun for this correction. Repair only the first causal failure.
+2. Inspect XY-C1 on the latest production-source SHA: Build, TRX verification and artifact upload must all pass for L3.
+3. Complete the pending NVRAM, Process inventory/lifecycle and AI-handoff runs against their own recorded SHAs; don't mistake PENDING for PASS.
+4. Continue an independent P1 stability/security defect while builds and audits are pending.
 
 ## Verification boundary
 
-- LLMNR TCP prefix/read/send policy test: PASS locally in an isolated GNU99/`-Werror`/ASan/UBSan harness.
-- LLMNR source contract and exact-head workflow: PENDING until the Actions run for the new main commit completes.
-- LLMNR UDP truncation rejection: source change included; integrated Action pending.
-- L3: NOT VERIFIED until same-source XY-C1 Build, TRX verification and artifact upload complete.
-- L4: NOT VERIFIED; no physical-router or live LLMNR interoperability result is asserted.
+- LLMNR TCP framing policy regression: PASS locally in GNU99/`-Werror`/ASan/UBSan harness; exact-head job reached the source-contract step and failed on the checker cast expectation.
+- LLMNR TCP checker correction: committed here; exact-head rerun pending.
+- Existing LLMNR question parser check: PASS on `4f74e34...`.
+- L3: NOT VERIFIED until exact production-source XY-C1 Build, TRX and artifact upload all pass.
+- L4: NOT VERIFIED; no MIPS runtime, physical router or live LLMNR interoperability is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, capture its exact SHA and inspect the `wsdd2 LLMNR unicast TCP framing regression` run triggered by this commit. Then inspect the matching XY-C1 run's Build/TRX/artifact steps and complete the pending NVRAM audit on its original SHA. Continue independently with the next P1 stability/security defect; do not restart bootstrap or repeat finished module audits.
+Fetch live `main`, inspect its exact SHA's `wsdd2 LLMNR unicast TCP framing regression` run first, then inspect XY-C1 Build/TRX/artifact steps for the matching production SHA. Finish NVRAM and Process checks on their own SHAs and continue the next independent P1 stability/security fix.
 
 ## Mandatory handoff checkpoint
 
-Compare live main and the source SHA containing this checkpoint before ending. Refresh this file only when the active task, validation result, blocker or first next action materially changes. Do not create a docs-only commit solely to record completed CI results.
+Compare live main and the product-source SHA before ending. Update this file only when active task, validation, blocker or exact next action materially changes. Do not create a docs-only follow-up solely to record completed CI.
 
 # Cross-session execution mandate
 
-Continue the same authorized development work without asking the user what to do next or requesting repeated authorization. For each logical fix, inspect relevant callers and error paths, add regression tests, run tests and publish one atomic main commit. For multi-file changes, create all blobs, one complete tree based on the fetched main tree, and one commit with the fetched main SHA as its sole parent; update main via non-forced compare-and-swap against that exact parent. Never force-push, create a development branch/PR or modify the frozen backup. Pending Actions do not block independent tasks. Before context exhaustion, finish a safe slice, verify exact-SHA Actions and leave an accurate first next action. Never claim unrun tests, artifacts or hardware validation.
+Continue the same authorized development work without asking the user what to do next or requesting repeated authorization. For each logical fix, inspect callers and error paths, add regression tests, run tests and publish one atomic main commit. For multi-file changes, create all blobs, one complete tree based on the exact fetched main tree, and one commit with the fetched main SHA as its sole parent; update main via non-forced compare-and-swap against that exact parent. Never force-push, create a development branch/PR or modify the frozen backup. Pending Actions do not block independent tasks. Before context exhaustion, finish a safe slice, verify exact-SHA Actions and leave an accurate first next action. Never claim unrun tests, artifacts or hardware validation.

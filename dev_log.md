@@ -1,3 +1,10 @@
+## 2026-11-29 — Correct LLMNR TCP checker truncation-type assertion
+
+- Exact-head LLMNR TCP workflow #46257567356 on source SHA `4f74e34ce8867c42d56f5feaaf5a88eceff6714f` executed the GNU99 ASan/UBSan framing regression before the source contract failed at one checker assertion. Production correctly uses `ssize_t` for the `recvfrom(MSG_TRUNC)` wire length; the new checker mistakenly expected a `size_t` cast.
+- Updated only the source-contract assertion to match the actual signed syscall return type and explicit buffer-bound comparison. No production code or regression behavior changed. Exact-head rerun is required for this checker correction.
+
+---
+
 ## 2026-11-29 — Implement RFC 4795 unicast LLMNR over TCP
 
 - `wsdd2` registers IPv4/IPv6 LLMNR TCP listening sockets, but `llmnr_recv()` previously called `recvfrom()` on the listening socket. It never accepted a client or consumed DNS/TCP length framing, so a unicast TCP query could not receive the required same-connection response; listener read errors could trigger service restart.
