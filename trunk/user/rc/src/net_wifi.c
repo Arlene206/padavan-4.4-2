@@ -1110,9 +1110,9 @@ wireless_guest_allowed_rt_checked(int *allowed)
 	enable_status = wireless_radio_nvram_flag_status(
 		api_result, saved_errno, enabled_value, &enabled);
 	if (enable_status != 0)
-		return wireless_radio_restart_target_resolve(enable_status, enabled, 0, 0, allowed);
+		return wireless_guest_schedule_resolve(enable_status, enabled, 0, 0, allowed);
 	if (!enabled)
-		return wireless_radio_restart_target_resolve(0, 0, 0, 0, allowed);
+		return wireless_guest_schedule_resolve(0, 0, 0, 0, allowed);
 
 	schedule_status = wireless_guest_schedule_read_value(
 		"rt_guest_date_x", date, sizeof(date));
@@ -1136,7 +1136,7 @@ wireless_guest_allowed_rt_checked(int *allowed)
 					local_time->tm_hour, local_time->tm_min);
 		}
 	}
-	return wireless_radio_restart_target_resolve(
+	return wireless_guest_schedule_resolve(
 		enable_status, enabled, schedule_status, schedule_allowed, allowed);
 }
 
@@ -1324,6 +1324,7 @@ wireless_radio_restart_target_status(int is_5g, int *radio_on)
 	return wireless_radio_restart_target_resolve(
 		enable_status, enabled, schedule_status, schedule_allowed, radio_on);
 }
+
 void
 update_vga_clamp_wl(int first_call)
 {
