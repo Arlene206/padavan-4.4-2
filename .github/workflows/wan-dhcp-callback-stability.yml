@@ -2021,7 +2021,8 @@ jobs:
           assert 'nvram_set_temp("lan_ipaddr_t", lease_ip)' not in lan_bound
           lan_publish = body(lan_source, "lan_dhcp_publish_hosts_and_schedule_retry(")
           assert "hosts_status = lan_dhcp_publish_hosts_and_schedule_retry(" in lan_bound
-          assert "hosts_status = create_hosts_lan((char *)lease_ip, (char *)lease_domain);" in lan_publish
+          assert "hosts_status = update_hosts_ap();" in lan_publish
+          assert "create_hosts_lan(" not in lan_publish
           assert "LAN lease applied but hostname files could not be published" in lan_publish
           assert "watchdog_status = notify_watchdog_time();" in lan_bound
           assert "watchdog time notification after lease update failed" in lan_bound
@@ -2068,9 +2069,14 @@ jobs:
           update_hosts_compact = "".join(update_hosts.split())
           host_ip_field = update_hosts_compact.index('fields[0].param_name="lan_ipaddr_t";')
           host_domain_field = update_hosts_compact.index('fields[1].param_name="lan_domain_t";')
+          host_lock = update_hosts_compact.index("dnsmasq_lifecycle_lock_acquire_path(")
           host_snapshot = update_hosts_compact.index("status=rc_wan_nvram_copy_snapshot(")
-          host_publish = update_hosts_compact.index("create_hosts_lan(lan_ipaddr,lan_dname)")
-          assert host_ip_field < host_domain_field < host_snapshot < host_publish
+          host_publish = update_hosts_compact.index(
+              "create_hosts_lan_internal(lan_ipaddr,lan_dname,hosts_lock)"
+          )
+          host_unlock = update_hosts_compact.index("dnsmasq_lifecycle_lock_release(hosts_lock)")
+          assert host_ip_field < host_domain_field < host_lock < host_snapshot < host_publish < host_unlock
+          assert "DNSMASQ_HOSTNAME_LOCK_FILE" in update_hosts
           assert "lan_dhcp_snapshot_begin" in update_hosts
           assert "lan_dhcp_snapshot_get" in update_hosts
           assert "lan_dhcp_snapshot_end" in update_hosts

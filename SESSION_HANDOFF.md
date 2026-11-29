@@ -1,39 +1,34 @@
-## 2026-11-29 — Serialize AP DHCP hostname snapshot and publication
+## 2026-11-29 — Repair source contracts for serialized AP DHCP host publication
 
-- Parent main SHA: `09e8cd444b3f087074aa1d7814940d568e45f9e0`. AP DHCP hostname refresh read the temporary address/domain snapshot before acquiring `DNSMASQ_HOSTNAME_LOCK_FILE`. A queued PID 1 refresh could stage lease A, wait while a newer BOUND callback published lease B, then overwrite `/etc/hosts`, `/etc/hostname` and kernel names with stale lease A.
-- `update_hosts_ap()` now acquires the hostname lock before reading the two-key NVRAM snapshot and holds it through staged file replacement and kernel-name publication. Its internal publisher accepts the already-held descriptor so the lock is not recursively acquired or released by the helper. BOUND/RENEW and PID 1 retry paths now use this serialized current-tuple publisher.
-- LAN deconfig publishes its restored static host identity only after route/address/resolver cleanup and the static DHCP metadata transaction succeed. A host publication failure returns to BusyBox `DECONFIG_PENDING`, retaining callback retry instead of committing incomplete host state. `scripts/check_lan_dhcp_deconfig.py` pins lock → snapshot → file/kernel publish → unlock and metadata → host publish → callback-success ordering.
-- Exact-head WAN DHCP regression and XY-C1 Build/TRX/artifact are pending for the resulting source commit until their workflows report on its exact SHA. Do not infer target success from the parent build.
+- Current parent main SHA: `7c30a7dcc9950781f095a837a26bbbfe87684c8f`. The production race fix is committed there: AP hostname writers acquire `DNSMASQ_HOSTNAME_LOCK_FILE` before taking the temporary DHCP address/domain snapshot and retain it through file/kernel publication; deconfig only publishes static host identity after route/address/resolver cleanup and metadata commit.
+- The exact-head WAN DHCP run `#46284395785` on `7c30a7dcc9950781f095a837a26bbbfe87684c8f` passed the GNU89/Werror ASan/UBSan DHCP lease and NVRAM policy tests plus `scripts/check_lan_dhcp_deconfig.py`. Its later inline source-contract step failed because it still expected `create_hosts_lan(lease_ip, lease_domain)` and the pre-lock AP snapshot sequence. Updated those assertions to require the current no-argument retry path and lock → snapshot → publish → unlock.
+- Exact-head IPv6 checker run `#46284395748` also failed only because it searched the thin `create_hosts_lan()` wrapper for IPv6 reads now located in `create_hosts_lan_internal()`. Updated the checker to inspect the internal implementation. Both checker repairs still need exact-head CI verification.
+- Parent `09e8cd444b3f087074aa1d7814940d568e45f9e0` passed iNIC, Wireless, Watchdog, NVRAM, HTTPD, Process, USB, MiniUPnP, AI handoff and XY-C1 Build/TRX/artifact. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`; source parent for this slice: `09e8cd444b3f087074aa1d7814940d568e45f9e0`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave it untouched.
-- The preceding iNIC health-check force-disable integration on `09e8cd444b3f087074aa1d7814940d568e45f9e0` passed iNIC signal #46282848516, Wireless radio #46282848593, AI handoff #46282848652, Watchdog #46282848633, NVRAM #46282848617, HTTPD #46282848608, Process inventory #46282848604, USB #46282848602 and MiniUPnP #46282848511. Exact-SHA XY-C1 #46282848630 passed Build XY-C1, TRX verification and artifact upload.
-- D6 DHCPv6 event-script status propagation / DECONFIG_PENDING passed BusyBox GNU89/Werror ASan/UBSan and source checker on `df25dac4afb3a7ca667ec8af264f1fa5baaa5b64`; roadmap cap correction is `1df824988d7f239830070c893a768c7d5c28e7ed`.
+- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`; source fix commit: `7c30a7dcc9950781f095a837a26bbbfe87684c8f`; this checker-only repair is based on that exact SHA.
+- The source fix changes `trunk/user/rc/src/net_lan.c`, its LAN DHCP checker, `SESSION_HANDOFF.md`, `REFACTOR_ROADMAP.md` and `dev_log.md`. It uses one prelocked publisher for the current AP lease tuple, removes the earlier pre-commit static host publish from deconfig, and returns host-publication failures for BusyBox `DECONFIG_PENDING` retry.
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
 
 ## Completed implementation
 
-- Fixed PID 1 persisted-clock result loss in product commit `63d97c75ddb6496a75a7f96f3b633eceee2538c6`: `storage_load_time()` returns normalized errors, expected first-boot ENOENT and stale pre-baseline timestamps remain benign, first error is preserved, and `init_router()` folds real restore failures into boot DEGRADED status without stopping independent service startup. GNU89 policy regression and integration assertions are in `scripts/check_dev_init_boot.py`.
-- Validated wireless guest schedule date masks and HHMMHHMM fields before parsing; malformed values preserve the legacy unrestricted fallback. Commit `51e049c17a6bad36bf8619aabbf5b3654ec3ac9f` includes GNU89/Werror ASan/UBSan regression coverage.
-- WAN DHCP bound callbacks publish BusyBox's effective lease duration, including the one-hour default when option 51 is absent; constants and regression landed in `f516200d00808826368607ce896e1cbc9d316379`.
-- DHCPv4 ARP-conflict DECLINE during REBINDING uses the server identifier from the ACK being declined and preserves it across DECLINE_PENDING retries (`7b63da7555903b54b72933d27f1effc0639d5a1d`).
-- Serialized networkmap start/stop/restart with one cross-process lifecycle lock in `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`; fork-based exclusion and source contracts are included.
-- Corrected the Process checker firmware-flash scope in `172210dedcc34df28e250574547fc381d241b4d1` using the brace/comment/string-aware function extractor.
-- iNIC health-check force-disable now uses `wireless_inic_radio_transition(0, ...)`, isolating the MII switch port before radio-off and withholding disabled-state publication on incomplete hardware transitions; exact-main iNIC/Wireless tests and XY-C1 Build/TRX/artifact passed on `09e8cd444b3f087074aa1d7814940d568e45f9e0`.
+- Fixed PID 1 persisted-clock result loss in `63d97c75ddb6496a75a7f96f3b633eceee2538c6`; fixed the wireless guest schedule date/window parser in `51e049c17a6bad36bf8619aabbf5b3654ec3ac9f`; aligned WAN DHCP lease duration publication in `f516200d00808826368607ce896e1cbc9d316379`; corrected DHCPv4 ARP-conflict DECLINE server identity in `7b63da7555903b54b72933d27f1effc0639d5a1d`; serialized networkmap start/stop/restart in `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`; corrected Process source-checker scope in `172210dedcc34df28e250574547fc381d241b4d1`.
+- iNIC health-check force-disable now uses the shared fail-closed MII radio transition; iNIC/Wireless and XY-C1 Build/TRX/artifact passed on `09e8cd444b3f087074aa1d7814940d568e45f9e0`.
+- AP DHCP hostname snapshot/publication race fix is on `7c30a7dcc9950781f095a837a26bbbfe87684c8f`; source checker coverage now verifies lock-before-snapshot and deconfig publish-after-metadata order.
 
 ## Verification boundary
 
-- Parent SHA `09e8cd444b3f087074aa1d7814940d568e45f9e0`: exact-head iNIC, Wireless, Watchdog, NVRAM, HTTPD, Process, USB, MiniUPnP and AI documentation workflows passed. XY-C1 Build/TRX/artifact all passed on that same SHA.
-- The AP hostname serialization change in the new commit still requires its own exact-head WAN DHCP GNU89/Werror ASan/UBSan and Python source checker, plus exact-head XY-C1 Build/TRX/artifact. Physical router L4 remains NOT VERIFIED.
+- Exact-head `7c30a7dcc9950781f095a837a26bbbfe87684c8f`: WAN DHCP lease/NVRAM GNU89/Werror ASan/UBSan C tests and `scripts/check_lan_dhcp_deconfig.py` passed. The WAN callback inline checker and IPv6 service-type integration checker failed on stale source-name/order assumptions; they are corrected in the current changes but remain unverified until their exact-head runs.
+- Exact-SHA runs for XY-C1, DNSMasq, MiniUPnP, NVRAM, Process inventory, WAN route and HTTPD were still pending at the last poll on `7c30a7dcc9950781f095a837a26bbbfe87684c8f`. Do not claim current-SHA firmware validation. Physical router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Verify the AP DHCP host-identity serialization commit on its exact SHA. On failure, inspect the specific failed job log, correct the source/checker and publish a separate atomic fix. On pending, proceed with the next independent DHCP/userland stability issue rather than waiting.
+Verify the source-checker compatibility repair. If any updated contract fails, inspect its job log and correct the exact stale assertion. Then require the WAN DHCP callback GNU89/Werror ASan/UBSan/source checker, IPv6 service-type checker and XY-C1 Build/TRX/artifact to pass on one SHA.
 
 ## Exact first action for the next GPT
 
-Fetch Actions for the exact current main SHA. Require the WAN DHCP callback regression (GNU89/Werror ASan/UBSan plus `scripts/check_lan_dhcp_deconfig.py`) and XY-C1 Build, TRX verification and artifact upload to pass on that same SHA. Then investigate the remaining LAN DHCP failover/leasefail edge cases from `REFACTOR_ROADMAP.md`; do not redo the AP snapshot race, D6 status/TLV work or prior iNIC lifecycle audit. Frozen backup remains untouched.
+Fetch Actions for the exact current main SHA and inspect `WAN DHCP callback state stability regression`, `IPv6 service-type checked-read regression` and `XY-C1 Firmware Validation`. The WAN DHCP failure must remain fixed without weakening the lock → snapshot → publish ordering contract. If any exact-head Action is pending, continue with the next independent stability issue; do not redo the source race investigation. Frozen backup remains untouched.
 
 ## Mandatory handoff checkpoint
 

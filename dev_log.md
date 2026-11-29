@@ -1,3 +1,11 @@
+## 2026-11-29 — Align source contracts with serialized AP DHCP host publisher
+
+- The exact-head WAN DHCP run `#46284395785` on `7c30a7dcc9950781f095a837a26bbbfe87684c8f` passed GNU89/Werror ASan/UBSan DHCP lease and NVRAM tests and `scripts/check_lan_dhcp_deconfig.py`. Its final inline source contract still expected the old direct lease-argument host writer and snapshot-before-lock sequence.
+- The exact-head IPv6 service-type run `#46284395748` also failed because its source checker inspected the thin `create_hosts_lan()` wrapper rather than the renamed internal publisher containing checked IPv6 reads.
+- Updated the WAN workflow assertions to require hostname lock → current NVRAM snapshot → internal publish → unlock, and the new no-argument BOUND/RENEW refresh path. Updated the IPv6 checker to inspect `create_hosts_lan_internal()`. Exact-head reruns remain pending for this checker-only commit.
+
+---
+
 ## 2026-11-29 — Serialize AP DHCP host snapshot and publication
 
 - `update_hosts_ap()` previously read `lan_ipaddr_t/lan_domain_t` before taking the hostname publication lock. A queued PID 1 refresh could snapshot lease A, wait while a newer BOUND callback publishes lease B, then publish A afterward and roll back `/etc/hosts`, `/etc/hostname` and kernel names.

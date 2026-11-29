@@ -251,7 +251,7 @@ assert "return firewall_status;" in nat_rules[nat_error:nat_file]
 assert "get_ipv6_type()" not in nat_rules
 
 
-lan_hosts = function_body(net_lan, "create_hosts_lan(")
+lan_hosts = function_body(net_lan, "create_hosts_lan_internal(")
 hosts_read = lan_hosts.index("get_ipv6_type_status(&ipv6_type)")
 hosts_error = lan_hosts.index("if (ipv6_type_status != 0)", hosts_read)
 hosts_return = lan_hosts.index("return ipv6_type_status;", hosts_error)
