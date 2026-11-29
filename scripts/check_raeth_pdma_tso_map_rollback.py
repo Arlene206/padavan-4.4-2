@@ -17,7 +17,7 @@ def mask_comments_and_literals(source: str) -> str:
     position = 0
 
     def blank(index: int) -> None:
-        if output[index] not in ("\\n", "\\r"):
+        if output[index] not in ("\n", "\r"):
             output[index] = " "
 
     while position < len(source):
@@ -48,13 +48,13 @@ def mask_comments_and_literals(source: str) -> str:
                 position += 2
                 continue
         elif state == "line":
-            if char == "\\n":
+            if char == "\n":
                 state = "code"
             else:
                 blank(position)
         else:
             blank(position)
-            if char == "\\\\" and following:
+            if char == "\\" and following:
                 blank(position + 1)
                 position += 2
                 continue
@@ -82,10 +82,11 @@ def function_body(source: str, signature: str) -> str:
 
 fragment = function_body(SOURCE, "static int fe_fill_tx_tso_frag(")
 error_path = fragment.split("err_dma:", 1)[1]
+error_path_compact = " ".join(error_path.split())
 assert "first_page_segment = ei_local->skb_txd_num" in fragment
 assert "first_tx_desc_idx" in fragment
 assert "raeth_pdma_tso_segment_location(" in error_path
-assert "for (segment = first_page_segment; segment < failed_segment; segment++)" in error_path
+assert "for (segment = first_page_segment; segment < failed_segment; segment++)" in error_path_compact
 assert "dma_unmap_page(" in error_path
 assert "rollback_desc->txd_info1.SDP0" in error_path
 assert "rollback_desc->txd_info3.SDP1" in error_path
