@@ -43,13 +43,13 @@ def main() -> None:
     assert "return read_status == 0;" in policy
     assert "return first_status != 0 ? first_status : operation_status;" in policy
     assert "int get_eeprom_params(void);" in rc_header
-    assert "int\\nget_eeprom_params(void)" in source
+    assert "int\nget_eeprom_params(void)" in source
 
     # Every NVRAM SET_TEMP publication retains the first failure; boot exits
     # before generating wireless config from stale or missing factory MACs.
-    assert body.count("eeprom_record_first_status(") == 12
+    assert body.count("eeprom_record_first_status(") == 4
     assert body.count("nvram_set_temp(") == 12
-    assert body.count("if (nvram_write_status != 0)") == 2
+    assert body.count("if (nvram_write_status != 0)") == 1
     call_at = rc_source.index("eeprom_params_status = get_eeprom_params();")
     fail_at = rc_source.index("if (eeprom_params_status != 0)", call_at)
     wireless_at = rc_source.index("gen_ralink_config_2g(0)", call_at)

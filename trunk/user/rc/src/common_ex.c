@@ -292,8 +292,7 @@ get_eeprom_params(void)
 #else
 	strcpy(regspec_code, "CE");
 #endif
-	nvram_write_status = eeprom_record_first_status(
-		nvram_write_status, nvram_set_temp("regspec_code", regspec_code));
+	nvram_set_temp("regspec_code", regspec_code);
 
 #if defined (VENDOR_ASUS)
 	/* reserved for Ralink. used as ASUS pin code. */
@@ -314,8 +313,7 @@ get_eeprom_params(void)
 #else
 	strcpy(wps_pin, "12345670");
 #endif
-	nvram_write_status = eeprom_record_first_status(
-		nvram_write_status, nvram_set_temp("secret_code", wps_pin));
+	nvram_set_temp("secret_code", wps_pin);
 
 #if defined(USE_RT3352_MII)
  #define EEPROM_INIC_SIZE (512)
@@ -342,10 +340,8 @@ get_eeprom_params(void)
 	memset(buffer, 0, sizeof(buffer));
 	i_ret = flash_mtd_read(MTD_PART_NAME_KERNEL, 0x20, buffer, 32);
 	if (!eeprom_mtd_read_complete(i_ret)) {
-		nvram_write_status = eeprom_record_first_status(
-			nvram_write_status, nvram_set_temp("productid", "unknown"));
-		nvram_write_status = eeprom_record_first_status(
-			nvram_write_status, nvram_set_temp("firmver", "unknown"));
+		nvram_set_temp("productid", "unknown");
+		nvram_set_temp("firmver", "unknown");
 	} else {
 		strncpy(productid, buffer + 4, 12);
 		productid[12] = 0;
@@ -370,12 +366,9 @@ get_eeprom_params(void)
 		strcat(fwver_sub, FWREVSTR);
 	}
 #endif
-	nvram_write_status = eeprom_record_first_status(
-		nvram_write_status, nvram_set_temp("productid", trim_r(productid)));
-	nvram_write_status = eeprom_record_first_status(
-		nvram_write_status, nvram_set_temp("firmver", trim_r(fwver)));
-	nvram_write_status = eeprom_record_first_status(
-		nvram_write_status, nvram_set_temp("firmver_sub", trim_r(fwver_sub)));
+	nvram_set_temp("productid", trim_r(productid));
+	nvram_set_temp("firmver", trim_r(fwver));
+	nvram_set_temp("firmver_sub", trim_r(fwver_sub));
 
 #if 0
 #if defined (VENDOR_ASUS)
@@ -384,8 +377,7 @@ get_eeprom_params(void)
 	if (i_ret == 0) {
 		char blver[32];
 		snprintf(blver, sizeof(blver), "%s-0%c-0%c-0%c-0%c", trim_r(productid), buffer[0], buffer[1], buffer[2], buffer[3]);
-		nvram_write_status = eeprom_record_first_status(
-			nvram_write_status, nvram_set_temp("blver", trim_r(blver)));
+		nvram_set_temp("blver", trim_r(blver));
 	}
 #endif
 #endif
@@ -422,8 +414,6 @@ get_eeprom_params(void)
 		nvram_wlan_set_int(1, "txbf_en", (count_0xff == 33) ? 0 : 1);
 		}
 	}
-	if (nvram_write_status != 0)
-		return nvram_write_status;
 	return 0;
 }
 
