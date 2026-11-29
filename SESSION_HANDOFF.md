@@ -1,41 +1,42 @@
 ## Current continuation checkpoint
 
-- Current main parent for this RAETH RX descriptor-length safety fix: d2dd50121df7d6bd7af264bfb0c61cb8a6fbe4f7.
-- New defect found across all six receive paths (base PDMA, HW-LRO, RSS rings 0–3): descriptor-provided PLEN was passed to skb_put() without verifying that the packet length fit the buffer mapped for DMA or that it contained a complete Ethernet header.
-- The new shared policy requires length >= ETH_HLEN and <= the exact mapped size (MAX_RX_LENGTH for base PDMA; per-ring map_size for HW-LRO/RSS). It runs before skb_put(). Invalid frames are freed, counted, and the already-staged replacement buffer is returned via the normal RX descriptor recycle path.
-- Exact-head GNU89 ASan/UBSan policy tests and six-function source-contract workflow pending; XY-C1 must verify the new production header is a firmware trigger. No hardware result claimed.
+- Current main parent for the HTTPD default-goal build fix: db1129911a6c1ba617c4d426bdfd429490634384.
+- Root cause confirmed in XY-C1 build logs: the HTTPD source Makefile declared "httpd.o: httpd_select_fd_policy.h" before "all". GNU make therefore selected the dependency-only object target as its default goal, compiled only httpd.o, and skipped the linker recipe. ROMFS later failed because trunk/build/httpd/httpd was absent.
+- This change sets ".DEFAULT_GOAL := all" at the top of trunk/user/httpd/src/Makefile and extends scripts/check_httpd_select_fd.py to lock down the intended link goal and link command. The focused HTTPD workflow watches both files; XY-C1 watches the full HTTPD source directory.
+- Exact-head validation pending: HTTPD source-contract Action and XY-C1 production-input detection, Build XY-C1, TRX verification and artifact upload. Do not claim L3 until all build stages pass.
 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; development commits only on main.
-- Parent source SHA: d2dd50121df7d6bd7af264bfb0c61cb8a6fbe4f7; includes base PDMA + RSS/HW-LRO GE2 fail-closed checks, HTTPD listener select descriptor guard and infosvr select descriptor guard.
+- Parent main SHA: db1129911a6c1ba617c4d426bdfd429490634384. It contains the six-backend RAETH optional-GE2 fail-closed receive guard and DMA-mapped RX length validation, plus infosvr and HTTPD select-descriptor bounds fixes.
 - Frozen backup: backup/pre-plugin-overhaul-2026-11-14, last confirmed 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable. Prior compare was diverged (main 5,829 ahead, backup 1 ahead; merge base f6239a74b3feb03a056f937630e3f020e0445ec6). Never update/delete it.
-- Legacy PR #1 remains closed/unmerged; CA trust-store and AliDDNS HMAC work was ported and verified. Do not repeat that audit.
+- Legacy PR #1 remains closed/unmerged; CA trust-store and AliDDNS HMAC work was already ported and verified. Do not repeat that audit.
 - Startup and branch recovery completed once; do not repeat bootstrap.
 
 ## Exact-head CI evidence before this fix
 
-For parent SHA d2dd50121df7d6bd7af264bfb0c61cb8a6fbe4f7:
-- RAETH optional GE2 receive target workflow #46249680683: SUCCESS across all six receive backends (ASan/UBSan policy test and source checker).
-- AI handoff #46249680656: SUCCESS.
-- Switch CLI status #46249680702, MiniUPnP descriptor #46249680696, NVRAM transaction audit #46249680691: SUCCESS.
-- XY-C1 Firmware Validation #46249680783: IN_PROGRESS at cross-build job; no Build/TRX/artifact result yet.
-- Earlier base-PDMA check #46249385426: SUCCESS on parent f3324b76dbf2a416d0c3546fe7bcee8e1e2f4075; it does not cover the new HW-LRO/RSS/length extension.
+For parent SHA db1129911a6c1ba617c4d426bdfd429490634384:
+- RAETH mapped-length/GE2 target regression #46250071539: SUCCESS (both GNU89 ASan/UBSan policy tests and six-backend source contract).
+- Process inventory/lifecycle #46250071574: SUCCESS.
+- MiniUPnP descriptor #46250071570: SUCCESS.
+- Switch CLI ioctl status #46250071548: SUCCESS.
+- NVRAM transaction boundary #46250071525: SUCCESS.
+- AI handoff contract #46250071589: FAILED because the handoff missed the required "Before context exhaustion" instruction; the parent now includes the correction, and its exact-head AI handoff run #46250247390: SUCCESS.
+- XY-C1 Firmware Validation #46250071549 was still in progress at last poll. Earlier XY-C1 run #46249385434 on an older source head failed at HTTPD ROMFS: only httpd.o had been compiled, so the executable was missing.
 
 ## Active task
 
-### RAETH RX descriptor mapped-length validation
-
-- All six RX paths validate source-port target availability and now also validate packet length before skb_put().
-- The length must be at least ETH_HLEN and at most the precise DMA mapping length. This prevents invalid PLEN from extending skb tail beyond the DMA buffer and blocks truncated Ethernet headers from reaching eth_type_trans().
-- Invalid frames are freed and counted; the already mapped replacement buffer remains owned by the descriptor-recycle path.
-- Dedicated host workflow builds two GNU89 ASan/UBSan policy binaries and runs a source-order contract across base PDMA, HW-LRO and RSS0–RSS3. XY-C1 input detection includes the new production header.
+### HTTPD package default build goal
+- An explicit dependency-only httpd.o rule preceded all in the source Makefile and silently made httpd.o the default goal.
+- The package build invoked make without an explicit target; it compiled only httpd.o, skipped the all target's executable linker command, then failed during ROMFS installation.
+- Set .DEFAULT_GOAL := all so package builds execute the full object + link + strip target.
+- The HTTPD source checker now asserts the default goal and link recipe; exact-head host and firmware checks pending.
 
 ## Verification boundary
-- L1: inspected DMA mapping size, PLEN construction, skb_put(), pseudo target gate and all six RX descriptor-recycle paths.
-- L2: exact-head sanitizer/source Actions pending.
-- L3: exact-head XY-C1 Build, TRX verification and artifact upload pending.
-- L4: NOT VERIFIED; no MIPS runtime or physical Ethernet traffic claim.
+- L1: exact cross-build log identifies why the HTTPD binary was absent from ROMFS.
+- L2: Makefile/source-contract correction committed; exact-head HTTPD Action pending.
+- L3: exact-head XY-C1 production-input detection, Build, TRX and artifact upload pending.
+- L4: NOT VERIFIED; no physical router or live HTTP service result claimed.
 
 ## Mandatory handoff checkpoint
 
@@ -47,6 +48,6 @@ Continue the same authorized task across GPT conversations without asking the us
 
 ## Exact first action for the next GPT
 
-1. Inspect this SHA's RAETH mapped-length and GE2 target sanitizer/source contract. Fix only first-causal failures.
-2. Check its matching XY-C1 run for production-input detection, Build XY-C1, TRX verification and artifact upload separately. Do not wait on pending jobs.
-3. Continue broad userland/kernel reliability and security review outside already hardened RAETH RX, infosvr and HTTPD descriptor paths unless fresh evidence finds a regression.
+1. Inspect this commit's exact-head HTTPD select-FD/build-default contract and focused Action; fix only first-causal failures.
+2. Inspect its XY-C1 run for production-input detection, Build XY-C1, TRX output and artifact upload separately. If any stage fails, diagnose the first causal failure rather than the final ROMFS symptom.
+3. Continue broader reliability/security work in independent userland/kernel subsystems; do not repeat the completed GE2, RX-length, infosvr, or HTTPD FD-boundary audits absent new failing evidence.

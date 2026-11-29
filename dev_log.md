@@ -1,3 +1,12 @@
+## 2026-11-29 — Restore HTTPD executable as the package Makefile default goal
+
+- Parent main SHA: db1129911a6c1ba617c4d426bdfd429490634384; atomic HTTPD build-system correction.
+- Exact XY-C1 cross-build logs showed the HTTPD package stage compiled only httpd.o, then ROMFS failed because trunk/build/httpd/httpd did not exist. Root cause: the explicit dependency-only rule "httpd.o: httpd_select_fd_policy.h" appears before "all", so GNU make selects httpd.o as the default goal and never links the executable.
+- Added an explicit ".DEFAULT_GOAL := all" at the top of the source Makefile. The all target already owns the full object list and link/strip commands, so package builds now produce the binary consumed by ROMFS.
+- Extended scripts/check_httpd_select_fd.py to require the explicit default goal and executable link recipe. The focused HTTPD workflow watches both paths; XY-C1 already watches trunk/user/httpd/src/**. Exact-head HTTPD contract and XY-C1 Build/TRX/artifact verification pending.
+
+---
+
 ## 2026-11-29 — Bound RAETH RX descriptor lengths to the DMA mapping
 
 - Parent main SHA: d2dd50121df7d6bd7af264bfb0c61cb8a6fbe4f7; independent memory-safety fix across base PDMA, HW-LRO and RSS.

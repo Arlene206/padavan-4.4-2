@@ -47,6 +47,9 @@ for token in (
     assert token in source or token in policy, token
 assert "return fd >= 0 && fd < FD_SETSIZE;" in policy
 assert "httpd.o: httpd_select_fd_policy.h" in makefile
+assert makefile.splitlines()[0] == ".DEFAULT_GOAL := all"
+assert "all: $(OBJS) Makefile" in makefile
+assert "$(CC) -o $(EXEC) $(OBJS) $(LDFLAGS)" in makefile
 
 for token in (
     "httpd_select_fd_valid(-1)",

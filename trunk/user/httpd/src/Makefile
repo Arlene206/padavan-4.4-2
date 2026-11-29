@@ -1,3 +1,5 @@
+.DEFAULT_GOAL := all
+
 ifndef ROOTDIR
 ROOTDIR=../..
 endif
