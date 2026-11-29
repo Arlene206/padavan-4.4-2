@@ -374,14 +374,14 @@ void doaction( struct line_list *args )
 		} else if( pid < 0 ) {
 			DIEMSG( _("fork failed - '%s'"), Errormsg(errno) );
 		}
-		while( (result = plp_waitpid(pid,&status,0)) != pid ){
+		result = plp_waitpid_with_retry(pid,&status);
+		if (result != pid) {
 			int err = errno;
 			DEBUG1("lpc: waitpid(%d) returned %d, err '%s'",
 				pid, result, Errormsg(err) );
-			if( err == EINTR ) continue; 
 			Errorcode = JABORT;
 			LOGERR_DIE(LOG_ERR) _("doaction: waitpid(%d) failed"), pid);
-		} 
+		}
 		DEBUG1("lpc: system pid %d, exit status %s",
 			result, Decode_status( &status ) );
 	} else {

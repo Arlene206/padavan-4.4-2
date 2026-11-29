@@ -3085,16 +3085,16 @@ int Filter_file( int input_fd, int output_fd, char *error_header,
 			of_error[0]);
 	}
 	of_error[0] = -1;
-	while( (n = plp_waitpid(pid,&status,0)) != pid ){
+	n = plp_waitpid_with_retry(pid,&status);
+	if (n != pid) {
 		int err = errno;
 #ifdef ORIGINAL_DEBUG//JY@1020
 		DEBUG1("Filter_file: waitpid(%d) returned %d, err '%s'",
 			pid, n, Errormsg(err) );
 #endif
-		if( err == EINTR ) continue; 
 		Errorcode = JABORT;
 		LOGERR_DIE(LOG_ERR) "Filter_file: waitpid(%d) failed", pid);
-	} 
+	}
 	DEBUG1("Filter_file: pid %d, exit status '%s'", pid, Decode_status(&status) );
 	n = 0;
 	if( WIFSIGNALED(status) ){

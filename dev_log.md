@@ -1,3 +1,12 @@
+## 2026-11-29 — Bound all remaining blocking LPRng child waits
+
+- Process inventory showed three more production LPRng `waitpid()` loops that retried `EINTR` forever: filter execution in `linelist.c`, the delegated LPC command in `lpc.c`, and terminal clear in `lpq.c`.
+- Promoted the retry helper behind `plp_waitpid_with_retry()` so it preserves LPRng's `plp_status_t`/legacy union-wait abstraction. The helper now accepts opaque status storage; PGP encode/decode and the three other blocking callers share the same bounded exact-child implementation.
+- Added source-contract assertions for the central wrapper and all four call sites, and added the new production sources/headers to both LPRng regression and XY-C1 firmware path filters. GNU89/ASan/UBSan exact-child policy regression remains part of the focused workflow.
+- Exact-head host and XY-C1 build checks are pending; no target firmware result is claimed before those Actions finish.
+
+---
+
 ## 2026-11-29 — Bound LPRng PGP exact-child waits
 
 - Both `Pgp_decode()` and `Pgp_encode()` retried `waitpid(pid, ..., 0)` on `EINTR` with unbounded loops. A sustained unrelated signal stream could pin the LPRng authentication worker indefinitely.

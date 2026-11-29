@@ -34,6 +34,7 @@
 #include "proctitle.h"
 #include "linksupport.h"
 #include "child.h"
+#include "lpd_exact_child_wait_policy.h"
 /**** ENDINCLUDE ****/
 
 /*
@@ -72,6 +73,20 @@ pid_t plp_waitpid (pid_t pid, plp_status_t *statusPtr, int options)
 	DEBUG2("plp_waitpid: returned %d, status %s", report,
 		Decode_status( statusPtr ) );
 	return report;
+}
+
+static pid_t
+plp_waitpid_exact_callback(pid_t pid, void *status, int options, void *context)
+{
+	(void)context;
+	return plp_waitpid(pid, (plp_status_t *)status, options);
+}
+
+pid_t
+plp_waitpid_with_retry(pid_t pid, plp_status_t *statusPtr)
+{
+	return lpd_wait_exact_child_with_retry(pid, statusPtr, 0,
+					       plp_waitpid_exact_callback, NULL);
 }
 
 #ifdef ORIGINAL_DEBUG//JY@1020

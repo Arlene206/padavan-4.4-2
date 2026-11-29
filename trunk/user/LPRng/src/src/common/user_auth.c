@@ -54,19 +54,10 @@
 #include "lpd_secure.h"
 #include "lpd_dispatch.h"
 #include "permission.h"
-#include "lpd_exact_child_wait_policy.h"
 
 #ifdef SSL_ENABLE
 # include "ssl_auth.h"
 #endif
-
-static pid_t
-lpd_auth_waitpid_system(pid_t child, int *status, int options, void *context)
-{
-	(void)context;
-	return waitpid(child, status, options);
-}
-
 
 /**************************************************************
  * Secure Protocol
@@ -1205,8 +1196,7 @@ int Pgp_decode(struct line_list *info, char *tempfile, char *pgpfile,
 	close(error_fd[0]); error_fd[0] = -1;
 
 	/* wait for pgp to exit and check status */
-	n = lpd_wait_exact_child_with_retry(pid, &procstatus,
-					     lpd_auth_waitpid_system, NULL);
+	n = plp_waitpid_with_retry(pid, &procstatus);
 	if (n != pid) {
 		int err = errno;
 		DEBUG1("Pgp_decode: waitpid(%d) returned %d, err '%s'",
@@ -1361,8 +1351,7 @@ int Pgp_encode(struct line_list *info, char *tempfile, char *pgpfile,
 	close(error_fd[0]); error_fd[0] = -1;
 
 	/* wait for pgp to exit and check status */
-	n = lpd_wait_exact_child_with_retry(pid, &procstatus,
-					     lpd_auth_waitpid_system, NULL);
+	n = plp_waitpid_with_retry(pid, &procstatus);
 	if (n != pid) {
 		int err = errno;
 		DEBUG1("Pgp_encode: waitpid(%d) returned %d, err '%s', status '%s'",

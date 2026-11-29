@@ -19,10 +19,11 @@ struct fake_wait_context {
 };
 
 static pid_t
-fake_waitpid(pid_t child, int *status, int options, void *opaque)
+fake_waitpid(pid_t child, void *status_buffer, int options, void *opaque)
 {
     struct fake_wait_context *context =
         (struct fake_wait_context *)opaque;
+    int *status = (int *)status_buffer;
     struct wait_step step;
 
     assert(context != NULL);

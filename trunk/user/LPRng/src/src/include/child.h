@@ -30,6 +30,7 @@
 
 /* PROTOTYPES */
 pid_t plp_waitpid (pid_t pid, plp_status_t *statusPtr, int options);
+pid_t plp_waitpid_with_retry (pid_t pid, plp_status_t *statusPtr);
 void Dump_pinfo( char *title, struct line_list *p ) ;
 int Countpid(void);
 void Killchildren( int sig );

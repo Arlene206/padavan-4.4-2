@@ -469,11 +469,11 @@ void Term_clear()
 	} else if( pid < 0 ){
 		LOGERR_DIE(LOG_ERR) _("fork() failed") );
 	}
-	while( (n = plp_waitpid(pid,&procstatus,0)) != pid ){
+	n = plp_waitpid_with_retry(pid,&procstatus);
+	if (n != pid) {
 		int err = errno;
 		DEBUG1("Filterprintcap: waitpid(%d) returned %d, err '%s'",
 			pid, n, Errormsg(err) );
-		if( err == EINTR ) continue; 
 		LOGERR(LOG_ERR) _("Term_clear: waitpid(%d) failed"), pid);
 		exit(1);
 	}

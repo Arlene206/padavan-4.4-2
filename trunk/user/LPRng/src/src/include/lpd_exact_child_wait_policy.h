@@ -6,12 +6,12 @@
 
 #define LPD_EXACT_CHILD_WAIT_MAX_EINTR_RETRIES 8U
 
-typedef pid_t (*lpd_exact_child_waitpid_callback)(pid_t child, int *status,
+typedef pid_t (*lpd_exact_child_waitpid_callback)(pid_t child, void *status,
                                                   int options, void *context);
 
 /* Wait for one owned child; repeated signal interruptions are bounded. */
 static inline pid_t
-lpd_wait_exact_child_with_retry(pid_t child, int *status,
+lpd_wait_exact_child_with_retry(pid_t child, void *status,
                                 lpd_exact_child_waitpid_callback wait_child,
                                 void *context)
 {

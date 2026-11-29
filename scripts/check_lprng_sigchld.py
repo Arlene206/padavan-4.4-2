@@ -153,4 +153,24 @@ for marker in ("test_exact_child_retries_eintr_and_preserves_status",
                "test_exact_wait_rejects_invalid_inputs_and_unexpected_results"):
     assert marker in wait_test
 
+
+auth = Path("trunk/user/LPRng/src/src/common/user_auth.c").read_text()
+child_source = Path("trunk/user/LPRng/src/src/common/child.c").read_text()
+child_header = Path("trunk/user/LPRng/src/src/include/child.h").read_text()
+linelist_source = Path("trunk/user/LPRng/src/src/common/linelist.c").read_text()
+lpc_source = Path("trunk/user/LPRng/src/src/common/lpc.c").read_text()
+lpq_source = Path("trunk/user/LPRng/src/src/common/lpq.c").read_text()
+assert auth.count("plp_waitpid_with_retry(pid, &procstatus)") == 2
+assert "lpd_auth_waitpid_system" not in auth
+assert "plp_waitpid_with_retry" in child_header
+assert '#include "lpd_exact_child_wait_policy.h"' in child_source
+assert "return plp_waitpid(pid, (plp_status_t *)status, options);" in child_source
+assert "lpd_wait_exact_child_with_retry(pid, statusPtr, 0," in child_source
+assert linelist_source.count("plp_waitpid_with_retry(pid,&status)") == 1
+assert "while( (n = plp_waitpid(pid,&status,0)) != pid )" not in linelist_source
+assert lpc_source.count("plp_waitpid_with_retry(pid,&status)") == 1
+assert "while( (result = plp_waitpid(pid,&status,0)) != pid )" not in lpc_source
+assert lpq_source.count("plp_waitpid_with_retry(pid,&procstatus)") == 1
+assert "while( (n = plp_waitpid(pid,&procstatus,0)) != pid )" not in lpq_source
+
 print("LPRng signal-handler safety integration contract: PASS")
