@@ -1,3 +1,11 @@
+## 2026-11-29 — Anchor LPRng MDFile source check at its definition
+
+- Exact-head LPRng auth workflow #46235094123 on `b2c39ce930524e74c2bcf0a587e64488a36c8b98` compiled the GNU89 ASan/UBSan regression and passed every injected read-failure test. It failed only in the Python source-contract step: the slice used `source.index(" char *hexstr")`, which matched the earlier forward declaration before the MDFile definition, yielding an empty source slice.
+- Anchor the contract at the exact MDFile function definition and find the following hexstr definition from that offset. Production code and the sanitizer test are unchanged.
+- In the same push, LPRng SIGCHLD #46235094061, AI handoff #46235094116, Process inventory #46235094049, NVRAM audit #46235094034 and Process lifecycle #46235094031 all passed. The separate key-buffer fix is in `02e0adbe` and will be verified together with this corrected harness on a new exact-head run.
+
+---
+
 ## 2026-11-29 — Keep LPRng MD5 authentication key buffers terminated
 
 - `md5_receive()` passed `KEY_LENGTH` (16) as the size of a 256-byte stack `keybuffer`; `md5key()` could fill all 16 bytes without a trailing NUL. The subsequent `strpbrk()`/`safestrlen()` scanned uninitialized stack bytes, and key strings longer than 16 bytes were silently truncated before parsing.

@@ -42,7 +42,9 @@ jobs:
           import re
 
           source = Path("trunk/user/LPRng/src/src/common/user_auth.c").read_text()
-          digest = source[source.index(" int MDFile"):source.index(" char *hexstr")]
+          digest_start = source.index(" int MDFile( int fd, char *outstring, int outlen )\\n{")
+          digest_end = source.index("\\n char *hexstr", digest_start)
+          digest = source[digest_start:digest_end]
           assert "lprng_md5_file_read_update" in digest
           assert "MD5Final(&mdContext)" in digest
           assert digest.index("lprng_md5_file_read_update") < digest.index("MD5Final(&mdContext)")
