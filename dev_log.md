@@ -1,3 +1,11 @@
+## 2026-11-29 — Update the remaining LPD checker signature after admission-mode split
+
+- Exact LPRng run #46250888927 on `d0c5e3b542cb1bb122075decc290838840ad723e` compiled and passed the new busy-session GNU89 ASan/UBSan regression, then the source checker failed at line 266 because a second helper still extracted `processReq(int sockfd)` using the old signature. The earlier function-slice anchor had already been migrated; this remaining stale anchor was the first causal failure.
+- Updated that final `handler_body()` signature to include the new `reject_busy` argument. No production code or test behavior changed. The exact-head LPRng workflow must rerun the complete policy suite and source-contract checks.
+- XY-C1 validation for the product-source parent remains tracked separately; no firmware/TRX/artifact or hardware result is claimed here.
+
+---
+
 ## 2026-11-29 — Place the LPD busy-request regression in the Actions job
 
 - Exact LPRng workflow run #46250761201 on 0df725da1adc6a17da98d25368a32d0ec6cfa8c9 failed before creating a job. Inspection showed the new compile step was accidentally inserted under pull_request.paths rather than the job's steps, so GitHub did not load the workflow job. The product-source commit is not treated as CI-verified.

@@ -263,7 +263,7 @@ for token in ("test_read_count_accepts_zero_partial_and_full_reads",
 printer_cleanup = handler_body("static void lpd_reset_close_printer_port(void)")
 assert printer_cleanup.index("reset_printer(10);") < printer_cleanup.index("(void)close(fdPRN);")
 assert printer_cleanup.index("(void)close(fdPRN);") < printer_cleanup.index("fdPRN = -1;")
-process_request = handler_body("int processReq(int sockfd)")
+process_request = handler_body("int processReq(int sockfd, int reject_busy)")
 assert process_request.count("lpd_reset_close_printer_port();") == 12
 assert process_request.count("if (lpd_send_client_response(") == 16
 assert "lpd_send_all_with_retry(" not in process_request
