@@ -44,6 +44,7 @@
 
 #include "nvram_linux.h"
 #include "shutils.h"
+#include "process_io_retry_policy.h"
 #include "shutils_pidfile_policy.h"
 #include "shutils_sync_wait_policy.h"
 #include "file_write_status.h"
@@ -91,9 +92,7 @@ fd2str(int fd, size_t chunk_size)
 		}
 		buf = new_buf;
 
-		do {
-			n = read(fd, buf + count, chunk_size);
-		} while (n < 0 && errno == EINTR);
+		n = process_io_read(fd, buf + count, chunk_size);
 
 		if (n < 0) {
 			int saved_errno = errno;
@@ -723,14 +722,23 @@ _eval(char *const argv[], char *path, int timeout, int *ppid)
 int
 safe_fread(void *ptr, size_t size, size_t nmemb, FILE *stream)
 {
-	size_t ret = 0;
 
-	do {
-		clearerr(stream);
-		ret += fread((char *)ptr + (ret * size), size, nmemb - ret, stream);
-	} while (ret < nmemb && ferror(stream) && errno == EINTR);
+    size_t ret = 0;
+    size_t count;
+    unsigned int interruptions = 0;
 
-	return ret;
+    do {
+        clearerr(stream);
+        errno = 0;
+        count = fread((char *)ptr + ret * size, size, nmemb - ret, stream);
+        ret += count;
+        if (count > 0)
+            process_io_retry_progress(&interruptions);
+    } while (ret < nmemb && ferror(stream) && errno == EINTR &&
+             process_io_retry_interrupted(&interruptions) == 0);
+
+    return ret;
+
 }
 
 /*
@@ -744,14 +752,24 @@ safe_fread(void *ptr, size_t size, size_t nmemb, FILE *stream)
 int
 safe_fwrite(const void *ptr, size_t size, size_t nmemb, FILE *stream)
 {
-	size_t ret = 0;
 
-	do {
-		clearerr(stream);
-		ret += fwrite((char *)ptr + (ret * size), size, nmemb - ret, stream);
-	} while (ret < nmemb && ferror(stream) && errno == EINTR);
+    size_t ret = 0;
+    size_t count;
+    unsigned int interruptions = 0;
 
-	return ret;
+    do {
+        clearerr(stream);
+        errno = 0;
+        count = fwrite((const char *)ptr + ret * size, size,
+                       nmemb - ret, stream);
+        ret += count;
+        if (count > 0)
+            process_io_retry_progress(&interruptions);
+    } while (ret < nmemb && ferror(stream) && errno == EINTR &&
+             process_io_retry_interrupted(&interruptions) == 0);
+
+    return ret;
+
 }
 
 /*

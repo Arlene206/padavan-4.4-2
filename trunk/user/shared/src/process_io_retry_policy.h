@@ -132,4 +132,12 @@ process_io_write(int fd, const void *buffer, size_t length)
 					   process_io_system_write, NULL);
 }
 
+/* Reset the consecutive EINTR budget after observable I/O progress. */
+static inline void
+process_io_retry_progress(unsigned int *interruptions)
+{
+    if (interruptions)
+        *interruptions = 0;
+}
+
 #endif /* PADAVAN_PROCESS_IO_RETRY_POLICY_H */

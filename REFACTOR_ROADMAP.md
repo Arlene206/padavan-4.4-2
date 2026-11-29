@@ -434,6 +434,7 @@ Current implementation checkpoint (2026-11-23):
 - Uploaded planet transaction cleanup follow-up: found an EXIT-trap registration gap if the pre-read of the previous NVRAM value failed after `.planet-import.*` creation. Cleanup now registers before the first fallible read, and rollback is gated on explicit publish/delete pending state; added NVRAM-get fault injection, preserving old file/NVRAM and upload, and checking no stage directory leaks. Exact-head verification pending.
 
 ## Priority queue
+- P2 — Shared shutils file/stdio I/O: bound fd2str read retries and safe_fread/safe_fwrite EINTR storms; exact-SHA stdio source-contract and ASan/UBSan regression pending.
 - P2 — OpenVPN process-identity and server callback PID-file reads now have bounded EINTR retries; exact-SHA VPN server/client-secret and XY-C1 Build/TRX/artifact validation pending.
 - P2 — Verification follow-through: same-source XY-C1 Build/TRX/artifact and NVRAM audit for bd3b88a remain pending; then continue scanning RC for unsafe or unbounded blocking-I/O paths. LAN auth and RWFS Optware retry sites are now bounded and source-gated.
 

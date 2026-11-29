@@ -1,3 +1,13 @@
+## 2026-11-28 — Bound shared shutils file and stdio EINTR retries
+
+- Parent main SHA: e3d809c48323d70463f153896217eaeaf85d1968; frozen backup unchanged.
+- Fixed three shared-userland I/O retry loops: `fd2str()` now delegates each chunk to bounded `process_io_read()`; `safe_fread()` and `safe_fwrite()` cap consecutive EINTR retries and reset only after positive byte/item progress. Each stdio attempt clears stream state and errno first so stale EINTR cannot be misclassified.
+- Added a standalone GNU89/Werror ASan/UBSan retry-progress regression, a Python source contract for all three production call sites, and a push/PR workflow scoped to the changed source, helper, test and checker.
+- OpenVPN PID-file fix passed VPN server lifecycle #46216461748 and client-secret #46216461712 on c6fb3cc. Its AI handoff check failed because the OpenVPN checkpoint omitted the literal `Before context exhaustion`; the follow-up e3d809c restores it and is pending exact-SHA AI validation. XY-C1 for bd3b88a #46215951921 remained in Build at last poll.
+- New shared stdio workflow and same-SHA downstream checks are pending; no L3/L4 claim.
+
+---
+
 ## 2026-11-28 — Restore explicit context-exhaustion checkpoint phrase
 
 - Parent main SHA: c6fb3cc04acd43973808dd31bf3c1fbcf6c50738; frozen backup unchanged.
