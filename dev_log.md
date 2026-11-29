@@ -1,3 +1,11 @@
+## 2026-11-29 — Deliver the LPR printer-status response completely
+
+- The repaired `Job_status()` path still wrote its formatted TCP status response with one raw `write()` and treated any nonnegative result as success. A short stream write could therefore send only a prefix and silently truncate the status response.
+- Reused the already-tested LPRng `lpd_send_all_with_retry()` policy with its per-call `MSG_NOSIGNAL` adapter. The existing GNU89 short-write/EINTR test already covers the send helper; the source checker now pins this status callsite to it.
+- This change is independent of the bounded local status-file parser. Exact-head LPRng/XY-C1 results will be checked; no device/hardware behavior is claimed.
+
+---
+
 ## 2026-11-29 — Complete UDPXY HTTP header sends across short writes
 
 - The TCP control response in `udpxy.c::send_http_response()` called `send()` once and treated every nonnegative result as success. Stream sockets may return a positive short count, so a valid HTTP response could be truncated even though the server logged success.

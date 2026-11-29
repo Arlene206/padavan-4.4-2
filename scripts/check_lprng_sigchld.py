@@ -435,6 +435,11 @@ assert "close(fdPRNPARorUSB)" in status_handler
 assert status_handler.index("close(fdPRNPARorUSB)") < status_handler.index('SNPRINTF(buffertosend')
 assert "status_parse_failed || !have_status" in status_handler
 assert status_handler.index("status_parse_failed || !have_status") < status_handler.index('SNPRINTF(buffertosend')
+assert '#include "lpd_socket_send_policy.h"' in status_source
+assert "lpd_status_send_adapter" in status_source
+assert "lpd_socket_send_no_sigpipe(fd, buffer, length)" in status_source
+assert "lpd_send_all_with_retry(*sock, buffertosend, strlen(buffertosend)," in status_handler
+assert "write(*sock, buffertosend" not in status_handler
 assert "value_length >= destination_size" in status_policy
 assert "destination[value_length] = '\\0'" in status_policy
 assert "test_overlong_value_is_rejected_without_partial_copy" in status_test

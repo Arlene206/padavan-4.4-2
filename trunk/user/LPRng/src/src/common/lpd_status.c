@@ -40,6 +40,7 @@
 #include "permission.h"
 #include "lockfile.h"
 #include "errorcodes.h"
+#include "lpd_socket_send_policy.h"
 
 #include "lpd_jobs.h"
 #include "lpd_status.h"
@@ -94,6 +95,15 @@
 #define FILEW 18
 #define SIZEW 6
 #define TIMEW 8
+
+
+static ssize_t
+lpd_status_send_adapter(int fd, const void *buffer, size_t length,
+                        void *context)
+{
+	(void)context;
+	return lpd_socket_send_no_sigpipe(fd, buffer, length);
+}
 
 
 int Job_status( int *sock, char *input )
@@ -174,7 +184,9 @@ int Job_status( int *sock, char *input )
 	}
 
 	SNPRINTF(buffertosend, sizeof(buffertosend))"Status: %s\n", printerstatus);
-	if (write(*sock, buffertosend, strlen(buffertosend)) < 0) cleanup(0);
+	if (lpd_send_all_with_retry(*sock, buffertosend, strlen(buffertosend),
+				     lpd_status_send_adapter, NULL) < 0)
+		cleanup(0);
 	exit(0);
 	
 #endif
