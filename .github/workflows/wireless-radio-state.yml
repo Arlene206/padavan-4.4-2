@@ -661,12 +661,13 @@ jobs:
           # RGMII enable, rai0 up, isolation/MLME configuration and RADIUS bridge.
           inic = function_body(source, "start_inic_mii(int inic_enabled)")
           mlme_read = inic.index(
-              'mlme_radio_status = wireless_nvram_get_int_status('
-              '\\"mlme_radio_rt\\", &mlme_radio_enabled);')
-          mlme_read_failure = inic.index("if (mlme_radio_status != 0)", mlme_read)
+              "mlme_radio_status = wireless_nvram_get_int_status(")
+          mlme_key = inic.index(
+              '"mlme_radio_rt", &mlme_radio_enabled);', mlme_read)
+          mlme_read_failure = inic.index("if (mlme_radio_status != 0)", mlme_key)
           mlme_read_abort = inic.index("return -mlme_radio_status;", mlme_read_failure)
           reset_release = inic.index("cpu_gpio_set_pin(1, 1);")
-          assert mlme_read < mlme_read_failure < mlme_read_abort < reset_release
+          assert mlme_read < mlme_key < mlme_read_failure < mlme_read_abort < reset_release
           assert 'if (mlme_radio_enabled)' in inic
           assert "get_mlme_radio_rt()" not in inic
           reset_wait = inic.index("operation_status = service_wait_microseconds(50000U);", reset_release)
