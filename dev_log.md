@@ -1,3 +1,11 @@
+## 2026-11-29 20:34 CST (UTC+8) — Trim duplicated roadmap queue detail to satisfy the handoff size contract
+
+- Exact-main AI handoff run #46262878801 failed on product/source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6` because `REFACTOR_ROADMAP.md` was 131,571 UTF-8 bytes, exceeding the validator's 131,072-byte hard limit. The code and handoff section checks had not yet been evaluated by that run.
+- Removed the newly duplicated long PID 1 queue paragraph; the whole-repository PID 1 dashboard row retains the persisted-clock defect, implementation summary and pending L2/L3 boundary. The roadmap is now 130939 UTF-8 bytes.
+- This is a documentation-only correction. Product source remains `63d97c75ddb6496a75a7f96f3b633eceee2538c6`. Process lifecycle inventory #46262878214 and Wireless radio state #46262878831 passed on that source SHA. XY-C1 #46262878673 was still building at the last check; Process lifecycle umbrella #46262878272 was still running. The next exact-head AI docs validation is pending. No new firmware or hardware result is claimed.
+
+---
+
 ## 2026-11-29 20:31 CST (UTC+8) — Propagate persisted-clock restore failures into boot readiness
 
 - PID 1's `storage_load_time()` safely rejected malformed/unsafe state and logged open/read/clock failures, but returned `void`; `init_router()` therefore could report READY even when a non-RTC router could not restore its saved clock. The clock could remain at the fallback build date, impairing time-dependent services without a DEGRADED boot result.
