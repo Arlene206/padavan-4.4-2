@@ -30,7 +30,7 @@ def body(text, signature):
 
 
 add = body(events, "upnpevents_addSubscriber(")
-notify_create = body(events, "static void\nupnp_event_create_notify(")
+notify_create = body(events, "static void\nupnp_event_create_notify(struct subscriber * sub)\n{")
 event_select = body(events, "void upnpevents_selectfds(")
 event_process = body(events, "void upnpevents_processfds(")
 subscribe_start = http.index("ProcessHTTPSubscribe_upnphttp(struct upnphttp * h, const char * path)")

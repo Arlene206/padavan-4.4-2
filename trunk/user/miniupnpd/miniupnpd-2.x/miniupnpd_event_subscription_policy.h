@@ -2,6 +2,8 @@
 #define MINIUPNPD_EVENT_SUBSCRIPTION_POLICY_H
 
 #include <stddef.h>
+#include <sys/time.h>
+#include <time.h>
 
 /*
  * Event subscriptions own heap state and a notification socket. Keep an
@@ -16,10 +18,6 @@ miniupnpd_event_subscriber_has_capacity(size_t current_count)
 	return current_count < MINIUPNPD_EVENT_MAX_SUBSCRIBERS;
 }
 
-
-#include <stdint.h>
-#include <sys/time.h>
-#include <time.h>
 
 #define MINIUPNPD_EVENT_NOTIFY_TIMEOUT_SECONDS 3
 
