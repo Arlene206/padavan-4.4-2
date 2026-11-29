@@ -1,3 +1,12 @@
+## 2026-11-29 — Correct bounded-I/O counter placement before CI gate
+
+- Parent main SHA: 24e053545156581a34911ccbd3cf7fae038dfe80; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- A post-commit diff inspection found the generic retry counter reset had been placed inside two XUPnP fsync do-loops and both persisted-time do-loops, which would have restarted the budget on every EINTR. The second XUPnP fsync loop also retained its old unlimited condition. Corrected the reset to occur once before each individual syscall loop, routed both fsyncs through the same bounded helper, and fixed loop indentation.
+- Strengthened the storage-hotplug Python source contract to require reset-before-do ordering for both XUPnP fsyncs and persisted-time open/read. No L3 claim was made for the intermediate commit.
+- The shared policy and USB exec-pipe C regressions passed locally, but exact-SHA Actions for the intermediate source are not a release gate; the corrected source now needs its own full Storage/Process/AI/NVRAM/XY-C1 validation.
+
+---
+
 ## 2026-11-29 — Bound EINTR retries across RC configuration and result I/O
 
 - Parent main SHA: af9aa6e453faed5cb3949b95428bd1aaa490bd89; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.

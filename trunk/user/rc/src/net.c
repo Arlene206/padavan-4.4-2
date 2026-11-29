@@ -1175,10 +1175,10 @@ start_xupnpd(char *wan_ifname)
 	if (config_status == 0 && ferror(fp1))
 		config_status = errno ? errno : EIO;
 	if (config_status == 0) {
+		rc_io_retry_progress(&sync_interruptions);
 		do {
 			errno = 0;
-			rc_io_retry_progress(&sync_interruptions);
-		sync_status = fsync(fileno(fp1));
+			sync_status = fsync(fileno(fp1));
 		} while (sync_status != 0 &&
 			 rc_io_retry_on_eintr(errno, &sync_interruptions));
 		if (sync_status != 0)
@@ -1270,11 +1270,12 @@ start_xupnpd(char *wan_ifname)
 	if (config_status == 0 && ferror(fp3))
 		config_status = errno ? errno : EIO;
 	if (config_status == 0) {
+		rc_io_retry_progress(&sync_interruptions);
 		do {
 			errno = 0;
-			rc_io_retry_progress(&sync_interruptions);
-		sync_status = fsync(fileno(fp3));
-		} while (sync_status != 0 && errno == EINTR);
+			sync_status = fsync(fileno(fp3));
+		} while (sync_status != 0 &&
+			 rc_io_retry_on_eintr(errno, &sync_interruptions));
 		if (sync_status != 0)
 			config_status = errno ? errno : EIO;
 	}

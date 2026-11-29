@@ -1,3 +1,22 @@
+## 2026-11-29 — Correct bounded-I/O counter placement before CI gate
+
+- Parent main SHA: 24e053545156581a34911ccbd3cf7fae038dfe80; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- A diff audit caught that the retry-counter resets in XUPnP fsync and persisted system-time open/read had landed inside the do-loops, unintentionally making their retry budgets unbounded; one of the two fsync loops also still used the legacy EINTR condition. Both implementation defects are corrected in this commit: each retry counter resets once before the individual I/O loop, and both fsyncs use the bounded shared helper.
+- The Storage hotplug source contract now asserts reset-before-do ordering for all four affected call sites. No L3 claim was made for the intermediate commit. Local shared-policy and USB exec-pipe regressions pass; corrected exact-SHA Actions and XY-C1 gates are pending.
+- Previous-parent Actions for 24e053 were still starting/running when superseded; use this commit's exact SHA for verification.
+
+## First action for the next GPT
+
+1. Check the corrected commit's exact-SHA Storage hotplug regression first; the added contract must pass both fsync and both persisted-time call-site order checks.
+2. Then check Process lifecycle, AI handoff, NVRAM audit, and XY-C1 Build/TRX/artifact on this exact same SHA; repair causal failures before claiming L3.
+3. Continue with a separate stability/security defect while any independent workflow remains pending. Never change the frozen backup branch.
+
+## Session boundary
+
+The caller retry-reset placement was audited and corrected before release verification. Both host C regressions pass locally; repository Actions and target firmware validation for the corrected SHA are pending.
+
+---
+
 ## 2026-11-29 — Bound EINTR retries across RC configuration and result I/O
 
 - Parent main SHA: af9aa6e453faed5cb3949b95428bd1aaa490bd89; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.

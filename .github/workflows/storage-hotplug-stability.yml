@@ -904,6 +904,18 @@ jobs:
           assert xupnpd_start.count("rc_io_retry_on_eintr(errno, &sync_interruptions)") == 2
           clock_load = function_body(rc, "storage_load_time(void)")
           assert clock_load.count("rc_io_retry_on_eintr(errno, &io_interruptions)") == 2
+          assert xupnpd_start.count("rc_io_retry_progress(&sync_interruptions)") == 2
+          for io_call_marker in ("fsync(fileno(fp1))", "fsync(fileno(fp3))"):
+              io_call = xupnpd_start.index(io_call_marker)
+              reset = xupnpd_start.rfind("rc_io_retry_progress(&sync_interruptions)", 0, io_call)
+              loop = xupnpd_start.rfind("do {", 0, io_call)
+              assert reset < loop < io_call
+          assert clock_load.count("rc_io_retry_progress(&io_interruptions)") == 2
+          for io_call_marker in ('fd = open("/etc/storage/system_time"', "bytes_read = read(fd, buffer + length"):
+              io_call = clock_load.index(io_call_marker)
+              reset = clock_load.rfind("rc_io_retry_progress(&io_interruptions)", 0, io_call)
+              loop = clock_load.rfind("do {", 0, io_call)
+              assert reset < loop < io_call
           exec_failure = spawn_daemon.split("if (received == sizeof(exec_error))", 1)[1].split("/* A partial status write", 1)[0]
           assert exec_failure.index("usb_printer_reap_failed_exec_child") < exec_failure.index("return saved_exec_error;")
           partial_failure = spawn_daemon.split("/* A partial status write", 1)[1]

@@ -1208,9 +1208,9 @@ storage_load_time(void)
 	struct tm storage_tm;
 	time_t storage_time, adjusted_time;
 
+	rc_io_retry_progress(&io_interruptions);
 	do {
-		rc_io_retry_progress(&io_interruptions);
-	fd = open("/etc/storage/system_time",
+		fd = open("/etc/storage/system_time",
 			  O_RDONLY | O_NOFOLLOW | O_NONBLOCK, 0);
 	} while (fd < 0 &&
 		 rc_io_retry_on_eintr(errno, &io_interruptions));
@@ -1233,8 +1233,8 @@ storage_load_time(void)
 			 (st.st_nlink != 1 ? EMLINK : EPERM));
 	} else {
 		while (length < sizeof(buffer)) {
+			rc_io_retry_progress(&io_interruptions);
 			do {
-				rc_io_retry_progress(&io_interruptions);
 				bytes_read = read(fd, buffer + length,
 						  sizeof(buffer) - length);
 			} while (bytes_read < 0 &&
