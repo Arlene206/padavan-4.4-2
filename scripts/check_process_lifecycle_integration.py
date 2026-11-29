@@ -1341,7 +1341,7 @@ assert "get_ap_mode()" not in lan_status_update
 
 hosts_retry = c_function_body(
     net_lan_dhcp,
-    "lan_dhcp_publish_hosts_and_schedule_retry(const char *lease_ip,"
+    "lan_dhcp_publish_hosts_and_schedule_retry(void)"
 )
 hosts_retry_mode = hosts_retry.index("get_ap_mode_status(&is_ap_mode)")
 hosts_retry_error = hosts_retry.index("if (ap_mode_status != 0)", hosts_retry_mode)

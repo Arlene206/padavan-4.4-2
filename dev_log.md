@@ -1,3 +1,11 @@
+## 2026-11-29 — Repair stale AP DHCP source contracts across userland workflows
+
+- Exact SHA `24e81119323f08461252cb777c89315d3dfc2fdf` passed WAN DHCP callback (#46284650219), IPv6 service-type (#46284650215), AI handoff (#46284650217) and MiniUPnP (#46284650195).
+- The AP DHCP production fix `7c30a7dcc9950781f095a837a26bbbfe87684c8f` exposed older source contracts in DNSMasq, WAN-route, HTTPD and Process integration. Updated those checkers to follow the renamed internal hostname publisher and new no-argument BOUND retry helper; HTTPD now pins lock → lease snapshot → file/kernel publish → unlock and metadata commit → static host publish → callback success. The production ordering invariants remain asserted.
+- Parent main `b0561b85d2a0e7fd78ff66bd5e6770579a99ea16` already passed infosvr-packets #46284862992, Process inventory #46284863006, AI handoff #46284863017 and MiniUPnP #46284862898. NVRAM #46284862961 and XY-C1 #46284862923 were pending at last poll. Exact-head reruns for the four repaired source contracts are pending for this checker-only commit.
+
+---
+
 ## 2026-11-29 — Bound infosvr PID-file I/O retries under repeated signals
 
 - Parent main SHA: `24e81119323f08461252cb777c89315d3dfc2fdf`. The PID-file owner read/write helpers retried `EINTR` without a limit, including the trailing EOF check; repeated signal delivery could leave daemon startup or cleanup in an unbounded syscall loop.

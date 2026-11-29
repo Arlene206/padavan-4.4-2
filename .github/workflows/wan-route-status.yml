@@ -815,7 +815,7 @@ jobs:
           assert 'lan6_read_config_value_status(\n\t\t"lan_addr6"' in host_status
           assert "strchr(lan_addr6, '/')" in host_status
           for signature, source in (
-              ("create_hosts_lan(const char *lan_ipaddr, const char *lan_dname)", net_lan),
+              ("create_hosts_lan_internal(const char *lan_ipaddr, const char *lan_dname,", net_lan),
               ("update_hosts_router(const char *lan_ipaddr)", wan),
           ):
               publisher = body(source, signature)

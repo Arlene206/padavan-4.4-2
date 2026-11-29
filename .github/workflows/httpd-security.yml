@@ -2868,7 +2868,8 @@ jobs:
           assert 'nvram_match("lan_hosts_retry"' not in lan_bound
           assert lan_bound.index("if (refresh_hosts)") < lan_bound.index("lan_dhcp_publish_hosts_and_schedule_retry(")
           assert "hosts_status = lan_dhcp_publish_hosts_and_schedule_retry(" in lan_bound
-          assert "hosts_status = create_hosts_lan((char *)lease_ip, (char *)lease_domain);" in lan_publish
+          assert "hosts_status = update_hosts_ap();" in lan_publish
+          assert "create_hosts_lan(" not in lan_publish
           assert "LAN lease applied but hostname files could not be published" in lan_publish
           assert "lan_hosts_retry" not in lan
           assert "notify_rc_status(RCN_RESTART_DHCPD)" in lan_publish
@@ -2887,8 +2888,8 @@ jobs:
           assert "lan_dhcp_bound_callback_status(0, ancillary_failures[i]) == 0" in lan_callback_test
           assert "lan_dhcp_bound_callback_status(ENOSPC, EIO) == ENOSPC" in lan_callback_test
           assert "int status, rollback_status = 0, hosts_status = 0;" in lan_bound
-          hosts_writer_start = lan.index("static int\ncreate_hosts_lan(const char *lan_ipaddr, const char *lan_dname)")
-          hosts_writer_end = lan.index("\nint\nupdate_hosts_ap(", hosts_writer_start)
+          hosts_writer_start = lan.index("static int\ncreate_hosts_lan_internal(const char *lan_ipaddr, const char *lan_dname,")
+          hosts_writer_end = lan.index("\nstatic int\ncreate_hosts_lan(", hosts_writer_start)
           hosts_writer = lan[hosts_writer_start:hosts_writer_end]
           assert 'hostname_fp = dnsmasq_file_open(hostname_temp);' in hosts_writer
           assert 'hosts_fp = dnsmasq_file_open(hosts_temp);' in hosts_writer
@@ -2914,10 +2915,14 @@ jobs:
           assert "lan_dhcp_snapshot_begin" in lan_update_ap
           assert "lan_dhcp_snapshot_get" in lan_update_ap
           assert "lan_dhcp_snapshot_end" in lan_update_ap
+          host_lock = lan_update_ap_compact.index("dnsmasq_lifecycle_lock_acquire_path(")
           snapshot_call = lan_update_ap_compact.index("rc_wan_nvram_copy_snapshot(")
           snapshot_failure = lan_update_ap_compact.index("if (status != 0)", snapshot_call)
-          publish_hosts = lan_update_ap_compact.index("create_hosts_lan(lan_ipaddr, lan_dname)")
-          assert snapshot_call < snapshot_failure < publish_hosts
+          publish_hosts = lan_update_ap_compact.index(
+              "create_hosts_lan_internal(lan_ipaddr, lan_dname, hosts_lock)"
+          )
+          host_unlock = lan_update_ap_compact.index("dnsmasq_lifecycle_lock_release(hosts_lock)")
+          assert host_lock < snapshot_call < snapshot_failure < publish_hosts < host_unlock
           assert "rc_wan_nvram_copy_value(" not in lan_update_ap
           assert "nvram_safe_get(" not in lan_update_ap
           assert "lan_hosts_retry" not in lan_update_ap
@@ -2931,8 +2936,8 @@ jobs:
           assert "rc_notify_merge_action_result(action_result, hosts_status)" in dhcpd_notify
           assert "dhcp_lease_deconfig_status" in test
           assert "lan_kernel_names_apply" in kernel_name_policy
-          hosts_start = lan.index("create_hosts_lan(const char *lan_ipaddr, const char *lan_dname)")
-          hosts_end = lan.index("\nint\nupdate_hosts_ap", hosts_start)
+          hosts_start = lan.index("static int\ncreate_hosts_lan_internal(const char *lan_ipaddr, const char *lan_dname,")
+          hosts_end = lan.index("\nstatic int\ncreate_hosts_lan(", hosts_start)
           hosts_body = lan[hosts_start:hosts_end]
           assert "char *lan_hname;" in hosts_body
           assert "lan_hname = get_our_hostname();" in hosts_body
@@ -2969,8 +2974,11 @@ jobs:
           metadata_publish = lan_down.index("metadata_status = lan_dhcp_nvram_state_publish(", metadata_prepare)
           metadata_failure = lan_down.index("if (metadata_status != 0)", metadata_publish)
           metadata_return = lan_down.index("return metadata_status;", metadata_failure)
+          hosts_publish = lan_down.index("hosts_status = update_hosts_ap();")
+          hosts_error = lan_down.index("if (hosts_status != 0)", hosts_publish)
+          hosts_return = lan_down.index("return hosts_status;", hosts_error)
           detector_pause = lan_down.index("notify_pause_detect_internet()")
-          assert route_delete < route_gate < interface_config < resolver_lock < resolver_open < resolver_publish < final_gate < metadata_prepare < metadata_publish < metadata_failure < metadata_return < detector_pause
+          assert route_delete < route_gate < interface_config < resolver_lock < resolver_open < resolver_publish < final_gate < metadata_prepare < metadata_publish < metadata_failure < metadata_return < hosts_publish < hosts_error < hosts_return < detector_pause
           assert "update_lan_status(0)" not in lan_down
           assert "LAN_DHCP_DECONFIG_METADATA_COUNT" in lan_down
           assert "metadata_rollback_status" in lan_down

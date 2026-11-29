@@ -634,7 +634,7 @@ jobs:
 
           hosts_writer = function_body(
               net_lan,
-              "create_hosts_lan(const char *lan_ipaddr, const char *lan_dname)",
+              "create_hosts_lan_internal(const char *lan_ipaddr, const char *lan_dname,",
           )
           static_hosts_gate = hosts_writer[
               hosts_writer.index("/* Preserve administrator-defined host entries across AP lease updates. */"):
