@@ -1,3 +1,10 @@
+## 2026-11-29 — Load LPD send policy before checking SIGPIPE contract
+
+- Exact LPRng run `46238426183` on `bdbfc284cd445365bdd90126d5c46fe4ba52c4ac` compiled and passed all five GNU89 ASan/UBSan binaries, including the real socketpair disconnect test. The final Python source contract failed with `NameError: send_policy is not defined`: new MSG_NOSIGNAL assertions were placed before the existing header/test file loads.
+- Moved both file loads ahead of their first use. Production source and the passing socketpair test are unchanged; the LPRng source-contract rerun is required.
+
+---
+
 ## 2026-11-29 — Fix LPRng SIGCHLD checker variable initialization order
 
 - Exact run `46238426183` compiled and passed the child reaper, PID-file, LPD command-length, socket short-write/EINTR and exact-child-wait regressions, then failed the final source checker with `NameError: send_policy is not defined`.

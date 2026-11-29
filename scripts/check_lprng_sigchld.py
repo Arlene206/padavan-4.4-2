@@ -72,6 +72,8 @@ assert "nwrite=write(" not in copy_stream
 assert "if (nread < 0)" in copy_stream
 
 assert '#include "lpd_socket_send_policy.h"' in source
+send_policy = Path("trunk/user/LPRng/src/src/include/lpd_socket_send_policy.h").read_text()
+send_test = Path("trunk/user/LPRng/src/src/tests/lpd_socket_send_policy.c").read_text()
 send_adapter_signature = "static ssize_t" + chr(10) + "lpd_system_send("
 send_adapter = handler_body(send_adapter_signature)
 write_adapter_signature = "static ssize_t" + chr(10) + "lpd_system_write("
@@ -83,8 +85,6 @@ assert "return write(fd, buffer, length);" in write_adapter
 assert source.count("lpd_send_all_with_retry(") == 15
 assert "send(sockfd" not in source
 assert "write( *talk" not in source
-send_policy = Path("trunk/user/LPRng/src/src/include/lpd_socket_send_policy.h").read_text()
-send_test = Path("trunk/user/LPRng/src/src/tests/lpd_socket_send_policy.c").read_text()
 assert "process_io_retry_interrupted(&interruptions)" in send_policy
 for marker in ("test_partial_sends_and_eintr_deliver_complete_payload",
                "test_retry_budget_resets_after_progress",
