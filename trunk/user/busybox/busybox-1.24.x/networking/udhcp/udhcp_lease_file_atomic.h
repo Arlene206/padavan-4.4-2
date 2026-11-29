@@ -9,6 +9,8 @@
 #include <string.h>
 #include <sys/types.h>
 
+#define UDHCP_LEASE_FILE_EINTR_RETRY_LIMIT 8U
+
 struct udhcp_lease_file_io_ops {
     int (*mkstemp_fn)(char *path_template);
     ssize_t (*write_fn)(int fd, const void *buffer, size_t length);
@@ -28,13 +30,17 @@ udhcp_lease_file_write_all(int fd, const void *buffer, size_t length,
                            const struct udhcp_lease_file_io_ops *ops)
 {
     const unsigned char *cursor = buffer;
+    unsigned int interrupted = 0;
 
     while (length != 0) {
         ssize_t written = ops->write_fn(fd, cursor, length);
 
         if (written < 0) {
-            if (errno == EINTR)
+            if (errno == EINTR &&
+                interrupted < UDHCP_LEASE_FILE_EINTR_RETRY_LIMIT) {
+                ++interrupted;
                 continue;
+            }
             return -1;
         }
         if (written == 0 || (size_t)written > length) {
@@ -43,6 +49,7 @@ udhcp_lease_file_write_all(int fd, const void *buffer, size_t length,
         }
         cursor += written;
         length -= (size_t)written;
+        interrupted = 0;
     }
 
     return 0;

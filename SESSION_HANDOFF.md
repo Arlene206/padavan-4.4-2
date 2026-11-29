@@ -1,35 +1,35 @@
-## 2026-11-29 — LPRng bounded control-file write checkpoint
+## 2026-11-29 — Bound EINTR retries in the DHCP lease-file writer
 
-- Parent main SHA: `447e76bcf4b958ec2af360c50ba125163df88cc2`. Prior LPRng run #46258622296 on this exact parent passed after fixing the parser edge-test expectation and matching source-check token.
-- Confirmed risk: active Broadcom `-DTEST_WRITE` `Receive_job()` stores control-file data through `Link_file_read()` to `temp_fd` with `writetimeout == 0`. Legacy zero-timeout `Write_fd_len()` loops while `write() >= 0`; a zero-byte result for a non-empty chunk leaves the remaining length unchanged and can spin indefinitely. New helper finishes short writes, retries up to eight consecutive `EINTR` results (reset after progress), and reports `EIO` for zero / over-reported results. Positive write-timeout and printer-data paths remain unchanged.
-- Local GNU89/`-Wall -Wextra -Werror` ASan/UBSan bounded-write regression: PASS (short writes, EINTR recovery and storm bound, zero progress, preserved fatal errno, over-reported write and invalid inputs).
-- Parent exact-head LPRng run #46258622296 PASS. Parent XY-C1 #46258520541, NVRAM #46258520508 and Process #46258520507 were still in progress/pending when last checked; those results are not transferable to this new source SHA.
-- Prior LLMNR TCP regression #46257668195 PASS on `546b542...`; NVRAM #46257807419, Process #46257807422, AI docs #46257807427 and LPRng #46257807454 PASS on `d410868...`. No same-source XY-C1 Build/TRX/artifact completion is recorded.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 remains closed/unmerged.
+- Parent main SHA: `be7ca299df8aa80c7bc3e96457bf3bd125eccf99`. The previous LPRng production-path correction is now verified at L2: exact-head LPRng run #46259126746 PASS on this SHA. It covers the active `Link_file_read()` bounded local-spool writer and unknown-length socket-read error handling.
+- At last inspection, XY-C1 run #46259126735 and NVRAM transaction audit #46259126784 were still IN_PROGRESS on `be7ca299df8aa80c7bc3e96457bf3bd125eccf99`; neither result transfers to a later source SHA. No same-SHA Build/TRX/artifact L3 result is claimed.
+- New independent P2 defect: `udhcp_lease_file_write_all()` retried `EINTR` with an unbounded `continue`, so a sustained signal-interruption storm could keep `udhcpd` stuck while persisting its lease file. The helper now caps consecutive retries at eight, resets the counter after any positive write, and preserves `EINTR` on exhaustion.
+- Added deterministic GNU89 fault-injection cases: an interrupted-write storm must terminate on call nine and preserve the old lease file; a partial successful write must reset the retry budget so a second eight-interruption sequence can still complete. The source contract pins the bound and both scenarios.
+- No local checkout/host execution was performed in this session. Exact-head DHCP lease-file atomic-write Actions and XY-C1 Build/TRX/artifact are required; no target or hardware result is claimed.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development on `main`.
-- Startup recovery completed once; do not repeat bootstrap or completed module audits.
-- Active engineering slice: make the LPRng control-file local-temp write loop bounded when no write timeout is configured.
+- Repository: `Arlene206/padavan-4.4-2`; active development only on `main`.
+- Startup protocol and handoff recovery completed once. Do not repeat completed audits.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 remains closed/unmerged.
+- Active source slice: bounded `EINTR` retry in the DHCP lease-file atomic writer.
 
 ## Active task
 
-1. Inspect this commit's exact-head LPRng SIGCHLD/file-transfer regression first. Fix the first causal failure only.
-2. Inspect XY-C1 Build/TRX/artifact for the exact production-source SHA. L3 requires all three steps to pass on the same SHA.
-3. Record final outcomes for prior XY-C1 #46258520541 (`0bb1ca8...`) and previous build #46257807430 (`d410868...`) against their own SHAs.
-4. Continue the next independent LPD/userland stability defect without redoing the LLMNR, parser, NVRAM, Process or AI audits already completed.
+1. Inspect this commit's exact-head `DHCP lease-file atomic-write validation` result first. Fix only the first causal failure.
+2. Inspect exact same-SHA XY-C1 Build, TRX verification and artifact upload; L3 requires all three to pass on that source SHA.
+3. Reconcile the prior LPRng PASS #46259126746 and the parent-SHA XY-C1/NVRAM runs against their own `head_sha`; do not infer a transfer to this commit.
+4. Continue the next independent P1 stability/security defect from the repository-wide ledger; do not repeat closed LPRng parser, reaper, or DHCP lease-clock audits.
 
 ## Verification boundary
 
-- New bounded local-spool writer harness: PASS locally under GNU89/`-Werror`/ASan/UBSan.
-- New production-callsite/source contract and exact-head LPRng Actions: PENDING.
-- Exact-source XY-C1 Build/TRX/artifact: PENDING; no L3 result claimed.
-- L4: NOT VERIFIED; no physical printer/router result claimed.
+- LPRng active control-file writer/read-error integration: PASS on parent source SHA `be7ca299df8aa80c7bc3e96457bf3bd125eccf99` (run #46259126746).
+- DHCP atomic-writer host regression and source contract: added here; no local execution claimed; exact-head Actions PENDING until observed.
+- XY-C1 Build/TRX/artifact for this source SHA: PENDING until all three steps pass on the same SHA.
+- L4: NOT VERIFIED; no physical DHCP/printer/router validation is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, inspect the exact `LPRng SIGCHLD reaper regression` run for this commit, then inspect the matching XY-C1 Build/TRX/artifact steps. Continue with a distinct LPD/userland stability defect without restarting the startup audit.
+Fetch live `main`, identify the exact push run for `udhcp-lease-file-atomic.yml` and inspect its GNU89 ASan/UBSan fault-injection and source-contract steps. Then inspect the matching XY-C1 Build/TRX/artifact steps. If either workflow remains pending, continue an independent whole-userland P1 task rather than waiting.
 
 ## Mandatory handoff checkpoint
 

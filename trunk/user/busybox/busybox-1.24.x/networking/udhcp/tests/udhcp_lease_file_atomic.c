@@ -19,7 +19,9 @@ enum failure_mode {
     FAIL_CLOSE,
     FAIL_RENAME,
     FAIL_OPEN_DIR,
-    FAIL_DIR_FSYNC
+    FAIL_DIR_FSYNC,
+    FAIL_EINTR_STORM,
+    FAIL_EINTR_RECOVERY
 };
 
 static enum failure_mode active_failure;
@@ -41,6 +43,23 @@ test_mkstemp(char *path_template)
 static ssize_t
 test_write(int fd, const void *buffer, size_t length)
 {
+    if (active_failure == FAIL_EINTR_STORM) {
+        write_calls++;
+        errno = EINTR;
+        return -1;
+    }
+    if (active_failure == FAIL_EINTR_RECOVERY) {
+        int call = write_calls++;
+
+        if (call < (int)UDHCP_LEASE_FILE_EINTR_RETRY_LIMIT ||
+            (call > (int)UDHCP_LEASE_FILE_EINTR_RETRY_LIMIT &&
+             call <= 2 * (int)UDHCP_LEASE_FILE_EINTR_RETRY_LIMIT)) {
+            errno = EINTR;
+            return -1;
+        }
+        if (call == (int)UDHCP_LEASE_FILE_EINTR_RETRY_LIMIT && length > 1)
+            length /= 2;
+    }
     if (active_failure == FAIL_PARTIAL_WRITE) {
         if (write_calls++ != 0) {
             errno = EIO;
@@ -219,6 +238,33 @@ test_directory_fsync_failure_reports_published_file(const char *path)
     assert_file_contents(path, "published");
 }
 
+
+static void
+test_eintr_storm_is_bounded_and_preserves_old_file(const char *path)
+{
+    active_failure = FAIL_EINTR_STORM;
+    write_calls = 0;
+    write_original(path);
+    errno = 0;
+    assert(udhcp_lease_file_write_atomic(path, "replacement", 11,
+                                         &test_ops) == -1);
+    assert(errno == EINTR);
+    assert(write_calls == (int)UDHCP_LEASE_FILE_EINTR_RETRY_LIMIT + 1);
+    assert_file_contents(path, "old-valid");
+}
+
+static void
+test_eintr_retry_budget_resets_after_progress(const char *path)
+{
+    active_failure = FAIL_EINTR_RECOVERY;
+    write_calls = 0;
+    write_original(path);
+    assert(udhcp_lease_file_write_atomic(path, "new-retry-data", 14,
+                                         &test_ops) == 0);
+    assert(write_calls == 2 * (int)UDHCP_LEASE_FILE_EINTR_RETRY_LIMIT + 2);
+    assert_file_contents(path, "new-retry-data");
+}
+
 int
 main(void)
 {
@@ -231,6 +277,8 @@ main(void)
     test_pre_rename_failures_preserve_old_file(path);
     test_directory_open_failure_preserves_old_file(path);
     test_directory_fsync_failure_reports_published_file(path);
+    test_eintr_storm_is_bounded_and_preserves_old_file(path);
+    test_eintr_retry_budget_resets_after_progress(path);
     active_failure = FAIL_NONE;
     assert(unlink(path) == 0);
     assert(rmdir(directory) == 0);

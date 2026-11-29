@@ -1,3 +1,12 @@
+## 2026-11-29 — Bound interrupted writes in DHCP lease-file persistence
+
+- The shared atomic DHCP lease writer previously retried `write()` returning `EINTR` without a limit. A sustained signal storm could hold the DHCP daemon in lease persistence indefinitely.
+- Added an eight-consecutive-`EINTR` retry ceiling, reset only after forward write progress; exhaustion returns the original `EINTR`, causing the atomic transaction to discard its staged file and preserve the prior lease database.
+- Added fault injection for the ninth interrupted write and for two full retry windows separated by a partial successful write. The latter proves progress resets the retry budget. Updated the existing lease-file integration checker; workflow source filters already include the shared header and regression.
+- LPRng exact-head integration #46259126746 PASS on parent SHA `be7ca299df8aa80c7bc3e96457bf3bd125eccf99`. XY-C1 #46259126735 and NVRAM #46259126784 were IN_PROGRESS on that parent at last inspection. New DHCP host/source-contract and same-SHA XY-C1 checks pending; no local or hardware result claimed.
+
+---
+
 ## 2026-11-29 — Bound LPRng control-file writes against zero progress
 
 - The active Broadcom build defines `-DTEST_WRITE`; `Receive_job()` routes control-file data through `Link_file_read()` into a local temporary file with `writetimeout == 0`. The legacy zero-timeout writer may loop indefinitely if `write()` returns zero for a non-empty request, and does not bound consecutive `EINTR` results.

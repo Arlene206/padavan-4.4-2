@@ -31,6 +31,13 @@ assert "write_status < 0" in files_c
 assert "write_status == UDHCP_LEASE_FILE_ATOMIC_RENAMED_UNSYNCED" in files_c
 
 assert "if (written == 0 || (size_t)written > length)" in io_header
+assert "#define UDHCP_LEASE_FILE_EINTR_RETRY_LIMIT 8U" in io_header
+write_all_start = io_header.index("udhcp_lease_file_write_all(")
+write_all_end = io_header.index("/*", write_all_start)
+write_all = io_header[write_all_start:write_all_end]
+assert "interrupted < UDHCP_LEASE_FILE_EINTR_RETRY_LIMIT" in write_all
+assert "++interrupted;" in write_all
+assert "interrupted = 0;" in write_all
 assert "if (temporary_created)" in io_header
 assert "temporary_created = 1;" in io_header
 assert "if (temporary_created)\n        ops->unlink_fn(temporary_path)" in io_header
@@ -44,6 +51,11 @@ for token in (
     "FAIL_RENAME",
     "FAIL_OPEN_DIR",
     "FAIL_DIR_FSYNC",
+    "FAIL_EINTR_STORM",
+    "FAIL_EINTR_RECOVERY",
+    "test_eintr_storm_is_bounded_and_preserves_old_file",
+    "test_eintr_retry_budget_resets_after_progress",
+    "UDHCP_LEASE_FILE_EINTR_RETRY_LIMIT",
     "test_success_replaces_file_atomically",
     "test_directory_open_failure_preserves_old_file",
     "test_directory_fsync_failure_reports_published_file",
