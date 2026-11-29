@@ -2975,10 +2975,14 @@ assert '#include "shutils_sync_wait_policy.h"' in shared_source
 assert "sync_wait = (ppid == NULL);" in eval_body
 assert eval_body.index("shutils_sync_wait_block_sigchld(") < eval_body.index("fork()")
 assert eval_body.count("shutils_sync_wait_restore_mask(") == 2
-assert eval_body.index("ret = waitpid(pid, &status, 0)") < eval_body.rindex(
+assert eval_body.index("shutils_sync_waitpid_with_retry(") < eval_body.rindex(
     "shutils_sync_wait_restore_mask("
 )
-assert eval_body.index("if (ppid)") < eval_body.index("ret = waitpid(pid, &status, 0)")
+assert eval_body.index("if (ppid)") < eval_body.index("shutils_sync_waitpid_with_retry(")
+assert "ret = shutils_sync_waitpid_with_retry(" in eval_body
+assert "waitpid(pid, &status, 0)" not in eval_body
+wait_adapter = c_function_body(shared_source, "static pid_t\\nshutils_waitpid_call(")
+assert "return waitpid(child_pid, status, options);" in wait_adapter
 assert "sigprocmask(SIG_SETMASK, &set, NULL);" in eval_body
 assert "wait_child(-1" not in eval_body
 assert "change_mask(SIG_BLOCK, &blocked, previous_mask)" in sync_wait_policy

@@ -1,3 +1,12 @@
+## 2026-11-29 — Update _eval and bridge M2U checker contracts after shared retry abstractions
+
+- Exact a6 source SHA `a6f59a22826d43df57476368282f85ce764d2c72`: GPIO #46225301489 PASS and AI handoff #46225301434 PASS; Process #46225301553 FAIL at `scripts/check_process_lifecycle_integration.py:2978`. The check still called `eval_body.index("ret = waitpid(pid, &status, 0)")` after `_eval()` had been moved to `shutils_sync_waitpid_with_retry()`.
+- Exact cc SHA `cc2749a477ff3ea79cae4459a7d525661f550554`: WAN route #46224789195 FAIL because `scripts/check_wan_vlan_setup.py` required direct `open(path, O_RDONLY)` and `read(fd, ...)` markers. The bridge M2U reader now calls the shared bounded `process_io_open_with_retry()` and `process_io_read()`.
+- Updated the Process lifecycle checker to assert bounded helper use before signal-mask restoration, exact-PID adapter delegation and absence of direct unbounded wait. Updated the WAN checker to assert the shared bounded sysfs read and preserve the strict integer parse checks.
+- b545 USB-printer child reaper Process run #46225419598 was queued at last observation. No test/CI result for b545 is claimed in this entry.
+
+---
+
 ## 2026-11-29 — Bound USB printer failed-exec child reaping after EINTR storms
 
 - `usb_printer_reap_failed_exec_child()` in `usb_printer_child_reap_policy.h` used an unbounded do/while loop around exact-child `waitpid()`. A sustained stream of unrelated signal interruptions could trap USB printer startup cleanup indefinitely.

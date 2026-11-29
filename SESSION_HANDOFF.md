@@ -1,10 +1,10 @@
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active development branch is `main`.
-- Source baseline for this slice: `a6f59a22826d43df57476368282f85ce764d2c72`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, do not modify.
-- Startup recovery and branch/PR audit were completed once. Do not repeat completed recovery.
-- No local checkout/toolchain is available. Changes use GitHub's Git data API: complete blobs, one complete tree, one commit, and a non-forced expected-SHA update.
+- Repository: `Arlene206/padavan-4.4-2`; work continues on `main`.
+- Source baseline for the next atomic correction: `b545de347f69018ff179dbece87d8ce06c474c53`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable; never modify.
+- Startup protocol and handoff recovery were completed once. Do not repeat the already-completed branch/PR audit.
+- No local checkout/toolchain is available. Publish each logical fix with one complete Git tree, one commit and a non-forced expected-SHA ref update.
 
 ## Mandatory handoff checkpoint
 
@@ -12,27 +12,33 @@ The checkpoint is mandatory; a document edit is conditional.
 
 # Cross-session execution mandate
 
-Continue the same engineering stream across conversations. Each logical fix and regression is one atomic main commit. Before context exhaustion, preserve exact source SHA, tests, exact-SHA Actions, risks, and a concrete next action.
+Continue the same development stream across conversations. Use one atomic main commit per logical fix/test pair. Before context exhaustion, preserve exact source SHA, tests, exact-head Actions, remaining risks and the next first action.
 
 ## Active task
 
-- PID 1 SIGCHLD WNOHANG child reaping is limited to eight consecutive EINTR retries in signal context; exhaustion defers draining to the main loop.
-- Bridge-port M2U sysfs reads use bounded EINTR-safe open/read helpers with injected retry/exhaustion/error tests.
-- Synchronous `_eval()` waits use bounded exact-child wait retries while SIGCHLD is blocked; any exhausted wait restores the complete prior mask before returning EINTR.
-- USB printer failed-exec cleanup previously retried `waitpid(child, ..., 0)` on EINTR forever. The reaper now uses the shared eight-retry policy; exhaustion reports EINTR rather than allowing an unrelated signal storm to monopolize the cleanup path. Its tests now cover recoverable interruptions, retry exhaustion, non-EINTR errors, invalid inputs, and real child reaping.
+Four bounded-retry slices are implemented:
+
+- PID 1 SIGCHLD WNOHANG reaping: eight EINTR retries in signal context, with deferred main-loop draining after budget exhaustion.
+- Bridge-port M2U sysfs parameter reads: shared bounded EINTR-safe open/read operations, with fault-injected regression coverage.
+- Synchronous `_eval()` child waiting: bounded exact-PID wait while SIGCHLD is blocked; exhaustion restores the prior signal mask before returning EINTR.
+- USB printer failed-exec cleanup: replaced an unbounded exact-child waitpid EINTR loop with the shared eight-retry policy; the regression covers retries, exhaustion, ECHILD, invalid arguments and actual child reaping.
+
+The current source-contract correction updates two downstream audits to follow the new `_eval()` wait abstraction and the bridge sysfs I/O helpers. These checkers had still encoded the old direct syscall spellings.
 
 ## Verification boundary
 
-- Exact source SHA `a6f59a22826d43df57476368282f85ce764d2c72`: AI handoff #46225301434, Process #46225301553 and GPIO #46225301489 were queued at the last check; their completion must not be assumed.
-- Prior source SHA `a411ba4eccf7f2040ee19b54f3bb99a3c5cd4d82`: AI handoff #46225162531 PASS; Process #46225162530 and GPIO #46225162529 failed on an assertion that compacted C call whitespace incorrectly. This commit corrects the expected normalized call spelling; exact a6 CI still must validate those checkers.
-- Source SHA `6b651df590c8aedc2db59ddf5b1fbc9235a61add`: AI handoff #46224964526 PASS, HTTPD #46224964559 PASS, shared stdio #46224964561 PASS, process inventory #46224964574 PASS, legacy wrapper #46224964531 PASS, WAN DHCP #46224964640 PASS, DNS Forwarder #46224964488 PASS and NVRAM #46224964489 PASS. Process #46224964536 and GPIO #46224964491 failed at the stale source-contract assertions corrected in later commits; XY-C1 #46224964528 remained IN_PROGRESS at last poll.
-- No local toolchain/checkout exists; local GNU89/ASan/UBSan results are not claimed. Hardware L4 is NOT VERIFIED. Do not claim firmware L3 until a single exact source SHA has Build, TRX and artifact upload all PASS.
+- Exact source SHA `b545de347f69018ff179dbece87d8ce06c474c53`: Process inventory/lifecycle #46225419598 was QUEUED at last check; no result is claimed.
+- Exact SHA `a6f59a22826d43df57476368282f85ce764d2c72`: AI handoff #46225301434 PASS and GPIO lifecycle #46225301489 PASS. Process #46225301553 FAIL because `scripts/check_process_lifecycle_integration.py` still required direct `waitpid(pid, &status, 0)` text in `_eval()`; the implementation now correctly delegates to `shutils_sync_waitpid_with_retry()`. This commit updates the checker to assert the helper, adapter, mask ordering and absence of direct unbounded waiting.
+- Exact SHA `cc2749a477ff3ea79cae4459a7d525661f550554`: WAN route #46224789195 FAIL because `scripts/check_wan_vlan_setup.py` required the previous direct `open/read` calls in the M2U sysfs snapshot reader. This commit updates that contract to require the bounded shared policy. cc Process #46224789042 PASS; inventory #46224789069 PASS; NVRAM #46224789067 PASS; USB modem #46224789040 PASS. AI handoff #46224789093 failed before the checkpoint headings were corrected in subsequent commits.
+- Exact SHA `6b651df590c8aedc2db59ddf5b1fbc9235a61add`: NVRAM #46224964489 PASS; AI handoff #46224964526 PASS; other independent successes recorded in prior log. XY-C1 #46224964528 was still running at last check. Process/GPIO failures from this SHA were checker spelling errors fixed in the a6 follow-up.
+- Exact SHA `c12ea61b11c4ae2e8a651da3136003ddb4b6bf68`: XY-C1 validation #46224233628 completed SUCCESS. This is L3 evidence only for that older c12 source baseline, not for later sysfs, _eval or USB-printer production changes.
+- No local GNU89/ASan/UBSan result is claimed. Current later production sources still need exact-SHA XY-C1 Build, TRX and artifact validation before any L3 claim. Physical L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch exact-head Actions for this USB reaper commit. Confirm Process lifecycle and any affected source-contract jobs pass; triage any failure by its log rather than inferring success.
-2. Confirm Process/GPIO/AI exact-head outcomes for the current checker correction and check XY-C1 Build, TRX and artifact upload on a source SHA containing all four bounded-retry fixes before claiming L3.
-3. Continue the userland lifecycle audit beyond PID1, bridge sysfs, synchronous `_eval()`, and USB printer failed-exec reaping. Inspect remaining direct wait/child lifecycle call sites, preserving exact child ownership and bounded EINTR semantics.
-4. Work directly on `main`, one full tree and one atomic commit per task, using non-forced expected-SHA updates. Never create branches/PRs or modify the frozen backup.
+1. Inspect exact-head Actions for this checker-correction commit. Confirm Process lifecycle, WAN route and AI handoff pass. If any fail, inspect the failing assertion/log and fix the actual contract rather than weakening unrelated checks.
+2. Check the queued b545 Process run #46225419598 and then the new source-contract run; ensure the USB printer retry test actually compiles and executes under GNU89/Werror/ASan/UBSan.
+3. Verify XY-C1 Build, TRX and artifact upload for the exact source SHA containing all four production retry fixes. Do not infer L3 from the older c12 success.
+4. Continue the cross-userland audit beyond these bounded paths, preserving exact-child ownership and bounded EINTR semantics. Continue on `main`, use atomic trees/commits and expected-SHA non-force updates, and never modify the backup branch.
 
-Before context exhaustion, update this handoff only when facts or the next task materially change. Do not fabricate any test/CI/firmware/hardware results.
+Before context exhaustion, keep this handoff factual. Do not fabricate tests, Actions, firmware artifacts or hardware results.

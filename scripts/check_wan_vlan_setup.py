@@ -130,10 +130,14 @@ m2u_policy = body(bridge_policy, "bridge_port_m2u_apply_with_ops(")
 require("bridge_port_m2u_apply_with_ops(" in m2u and
         "brport_get_param_int" in m2u and "syslog(LOG_ERR" in m2u,
         "M2U updates must snapshot before writes and report incomplete rollback")
-for marker in ('open(path, O_RDONLY)', 'read(fd, buffer, sizeof(buffer) - 1)',
-               'strtol(buffer, &end, 10)', '*value = (int)parsed'):
-    require(marker in m2u_reader,
-            "M2U snapshot reader must parse checked sysfs values: " + marker)
+m2u_reader_compact = " ".join(m2u_reader.split())
+require('#include "process_io_retry_policy.h"' in netutils,
+        "M2U snapshot reader must use shared bounded I/O policy")
+for marker in ("process_io_open_with_retry(path, O_RDONLY, process_io_system_open, NULL)",
+               "process_io_read(fd, buffer, sizeof(buffer) - 1)",
+               "strtol(buffer, &end, 10)", "*value = (int)parsed"):
+    require(marker in m2u_reader_compact,
+            "M2U snapshot reader must parse bounded checked sysfs values: " + marker)
 m2u_first_get = m2u_policy.index('get_param(ifname, "multicast_fast_leave"')
 m2u_second_get = m2u_policy.index('get_param(ifname, "multicast_to_unicast"')
 m2u_first_set = m2u_policy.index('set_param(ifname, "multicast_fast_leave"')
