@@ -1,3 +1,13 @@
+## 2026-11-30 02:43 CST (UTC+8) — Restore mandatory handoff checkpoint contract
+
+- Parent main SHA: `cbcd9603b9454636d3267fc7886da374da4b98eb`.
+- The exact-SHA AI documentation workflow #46294638527 on `cbcd9603` passed the prior roadmap size gate but failed because the revised handoff lacked the validator-required mandatory checkpoint contract and current repository/active task/verification/next-action section headings.
+- Restored the handoff's cross-session execution mandate, mandatory-but-conditional-write checkpoint, anti-churn guard, exact first-action section and verification boundary. No production source, workflow trigger or test expectation changed.
+- Exact-SHA MiniUPnP regression #46294638497 PASS on `cbcd9603`. Production source SHA `53e85352` focused DHCPv6, WAN DHCP, MiniUPnP, both process checks, USB storage and NVRAM workflows PASS; XY-C1 #46294389881 was still in Build with TRX/artifact pending at last observation. No L3 claim.
+- Next: require the AI handoff documentation contract to PASS on this correction SHA; separately check the final XY-C1 Build/TRX/artifact outcome for production SHA `53e85352`.
+
+---
+
 ## 2026-11-30 02:27 CST (UTC+8) — Restore the roadmap hard-size gate after DHCPv6 packet-info
 
 - Parent main SHA: `53e853521113cf455b379fdd7e993a278315422f`.
