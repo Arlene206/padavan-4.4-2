@@ -1,42 +1,45 @@
-## 2026-11-29 — Preserve overflowed self-pipe signals without unsafe logging
+## 2026-11-29 — Self-pipe signal overflow fix and handoff checkpoint
 
-- Parent main SHA: `98a6e270db554b6506fb37610d83fd814a6f8c69`. This parent contains the concurrent WSDD2 netlink parser bounds slice; netlink regression #46260777076, WSDD2 select descriptor regression #46260776973, Process inventory #46260776971, MiniUPnP descriptor bounds #46260776970 and AI docs #46260776968 all PASS. NVRAM #46260776998 and XY-C1 #46260776966 were IN_PROGRESS at last observation.
-- Exact-head DHCPv6 wait-timestamp checker #46260606435 PASS on ancestor SHA `500378742b4c0cbb2bb28878e7150124d037cd6d`; XY-C1 for the DHCPv6 production source `6a94be0e5958bca7417877ed62b5b4c448b2fc64` remained IN_PROGRESS at last observation.
-- Confirmed signal-path reliability issue in shared `signalpipe.c`: signal handlers write to a nonblocking self-pipe. When it is full, `write()` fails and the handler called `bb_perror_msg()`, a non-async-signal-safe logger that can reenter stdio/syslog state. The failed signal was also silently lost (e.g. SIGTERM arriving during a queued SIGUSR1 storm).
-- Replaced signal-context logging with per-signal `volatile sig_atomic_t` overflow flags. The normal-context reader blocks SIGTERM/SIGUSR1/SIGUSR2 while taking and clearing flags, prioritizes SIGTERM, and still drains queued pipe bytes one at a time. Thus signals dropped by EAGAIN or handler interruption remain observable without unsafe logging; repeated same-type signals coalesce.
-- Added GNU89/Werror ASan/UBSan tests for preservation/priority/coalescing and source-contract assertions that prohibit logging in the handler and require block/take/restore ordering. Added the shared source to XY-C1 trigger filters.
-- No local test or firmware build was run. Exact-head signalpipe and XY-C1 Build/TRX/artifact validation required; no hardware result claimed.
+- Current product-source SHA: `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`.
+- DHCP self-pipe signal overflow safety #46260981178 PASS on this exact SHA. GNU89/Werror ASan/UBSan test and source integration contract both completed successfully.
+- Process lifecycle inventory #46260981184 PASS; MiniUPnP descriptor bounds #46260981195 PASS; USB storage hotplug #46260981215 PASS, all on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`.
+- AI handoff documentation contract #46260981182 FAILED on this same SHA because this file used the near-synonym “document edits are conditional” rather than the exact mandatory sentence required by `scripts/check_ai_handoff_docs.py`. This docs-only follow-up restores the exact literal without weakening the checker; exact-head rerun is required.
+- NVRAM transaction audit #46260981192 remained IN_PROGRESS at last observation on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`.
+- XY-C1 #46260981203 remained IN_PROGRESS; its Cross-build XY-C1 firmware job #141340364710 had not completed, so Build/TRX/artifact L3 is NOT VERIFIED. Do not infer success from earlier SHAs.
+- Signalpipe change replaces async-signal-unsafe logging in the signal handler with `volatile sig_atomic_t` pending flags; normal-context reader blocks the handled signals while taking the flags. SIGTERM has priority and repeated same-type signals coalesce.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development only on `main`.
-- Startup recovery completed once. Do not repeat bootstrap, completed audits or backup review.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify.
-- Recent DHCP slices: bounded lease-file EINTR retry; reject zero client chaddr/empty slots; rebuild server select after EINTR; deterministic DHCPv6 wait timestamp. Exact SHA and CI records remain in `dev_log.md`.
+- Repository: `Arlene206/padavan-4.4-2`; development remains on `main`.
+- Startup recovery was completed once; do not repeat bootstrap, handoff recovery or completed audits.
+- Recent completed engineering slices on their own SHAs: bounded DHCP lease-file EINTR retries; DHCP zero-chaddr/empty-slot validation; DHCP server select/self-pipe EINTR handling; deterministic DHCPv6 wait timestamp; WSDD2 nested netlink bounds; DHCP self-pipe overflow preservation. See `dev_log.md` for exact commit and Actions evidence.
+- No MIPS runtime or physical-router/hardware result is claimed.
 
 ## Active task
 
-1. Inspect this commit's exact-head `DHCP self-pipe signal overflow safety` run first; fix only the first causal failure.
-2. Inspect same-SHA XY-C1 Build, TRX verification and artifact upload after the signalpipe source trigger. L3 requires all three to pass on one SHA.
-3. Reconcile the parent-SHA NVRAM/XY-C1 states using their own `head_sha`; do not transfer their results.
-4. Continue another independent P1 userland reliability/security item while builds remain pending.
+1. Verify AI handoff docs on this documentation-correction commit; fix the first causal failure only if it still fails.
+2. Inspect the existing XY-C1 run #46260981203 against its exact head `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`: complete Build, TRX verification and artifact upload must all pass on this same product-source SHA to claim L3.
+3. Reconcile NVRAM #46260981192 and any other pending runs against their own `head_sha`; PENDING is not a reason to wait.
+4. Continue with an independent P1 PID 1 / service-supervision result-propagation defect from the whole-repository roadmap; do not repeat the completed DHCP, WSDD2, USB, Process or MiniUPnP slices.
 
 ## Verification boundary
 
-- DHCPv6 timestamp source contract: PASS on SHA `500378742b4c0cbb2bb28878e7150124d037cd6d` (run #46260606435).
-- WSDD2 netlink parser exact regression: PASS on parent SHA `98a6e270db554b6506fb37610d83fd814a6f8c69` (run #46260777076); no transfer to this commit.
-- Signal overflow handling and source contract: added in this commit; no local execution claimed; exact-head Actions PENDING.
-- XY-C1 for signalpipe product source: PENDING until Build/TRX/artifact all pass on the same SHA.
+- DHCP signalpipe regression/source contract: PASS, #46260981178 on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`.
+- Process #46260981184, MiniUPnP #46260981195, USB #46260981215: PASS on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`.
+- AI docs #46260981182: FAIL solely because the exact handoff checkpoint sentence was missing; this commit repairs that contract. Rerun pending.
+- NVRAM #46260981192: IN_PROGRESS on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba` at last observation.
+- XY-C1 #46260981203: cross-build job #141340364710 IN_PROGRESS on `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`; TRX/artifact not yet verified.
 - L4: NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, inspect the exact push run for `udhcp-signalpipe-pending.yml`, then inspect same-SHA XY-C1 Build/TRX/artifact. If either is pending, continue independent work.
+Fetch live `main` and exact-head Actions; inspect AI docs rerun first, then obtain the final job/step result for XY-C1 #46260981203 on product SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`. Continue an independent PID 1/service-supervision stability fix if any CI remains pending.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; document edits are conditional. Every session MUST inspect live repository state, active source SHA, exact-head CI transitions and first independent next action before ending. If all checkpoint facts and the first action remain accurate, no commit is needed.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, active source SHA, exact-head CI transitions and first independent next action before ending. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
 
 # Cross-session execution mandate
 
-Continue authorized development without asking what to do next. For each logical fix, inspect callers/error paths, add regression tests, run tests and publish one atomic main commit. For multi-file changes, create all blobs, one complete tree based on fetched main tree, one commit with fetched main SHA as sole parent, and update main using non-forced compare-and-swap. Never force-push, create development branches/PRs or modify the frozen backup. Pending Actions do not block independent tasks. Never claim unrun tests, artifacts or hardware validation.
+Continue the same authorized development work without asking what to do next or requesting repeated authorization. For each logical fix, inspect callers and error paths, add regression tests, run tests and publish one atomic main commit. For multi-file changes, create all blobs, one complete tree based on the fetched main tree, and one commit with the fetched main SHA as its sole parent; update main using non-forced compare-and-swap against that exact parent. Never force-push, create development branches/PRs or modify the frozen backup. Pending Actions do not block independent tasks. Before context exhaustion, finish a safe slice, verify exact-SHA Actions and leave an accurate first next action. Never claim unrun tests, artifacts or hardware validation.
