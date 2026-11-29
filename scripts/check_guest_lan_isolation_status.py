@@ -211,8 +211,10 @@ assert "return brport_set_m2u(wifname, i_m2u);" in wifi
 for signature in ("int\nrestart_wifi_wl(int radio_on, int need_reload_conf)",
                   "int\nrestart_wifi_rt(int radio_on, int need_reload_conf)"):
     body = function_body(wifi, signature)
-    assert "isolation_status = restart_guest_lan_isolation();" in body
-    assert "return isolation_status;" in body
+    compact = "".join(body.split())
+    assert "isolation_status=restart_guest_lan_isolation();" in compact
+    assert "intrestart_status=0;" in compact
+    assert "returnwireless_radio_restart_status(isolation_status,restart_status);" in compact
 
 init_bridge = function_body(lan, "int\ninit_bridge(int is_ap_mode, int *switch_vlan_status)")
 assert 'rc_bridge_init_record(&bridge_status, "guest LAN isolation", guest_isolation_status);' in init_bridge
