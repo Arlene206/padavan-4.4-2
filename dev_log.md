@@ -1,3 +1,11 @@
+## 2026-11-29 — Correct LAN DHCP transition checker whitespace contract
+
+- Exact-head WAN DHCP callback run `#46279680353` on `a788d99f29a466f6d2cc8a93bdb29d2428d17f74` reached `scripts/check_lan_dhcp_deconfig.py` and failed at line 509. The new assertion expected a whitespace-free call, but the existing `compact()` helper collapses whitespace to single spaces rather than removing it.
+- Corrected the source contract to match the helper's actual normalization and re-evaluated all AP preflight/stop/target-mode/router fail-closed ordering assertions against the fetched main source. The C policy regressions that ran before the checker reported PASS; the job as a whole remains FAIL until this descendant is validated.
+- The exact-head XY-C1 Build/TRX/artifact workflow from `a788d99f29a466f6d2cc8a93bdb29d2428d17f74` was still in progress at this checkpoint; no L3 result is inferred.
+
+---
+
 ## 2026-11-29 — Retire the AP LAN DHCP client during AP→router transitions
 
 - `stop_lan(is_ap_mode)` receives the target operating mode. The old code stopped `udhcpc_lan` only when the target was still AP mode, so switching AP→router left the previously started DHCP client alive. It could renew later and overwrite the router's static bridge address and default routes.

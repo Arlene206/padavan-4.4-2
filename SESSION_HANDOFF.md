@@ -6,12 +6,12 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent main SHA for the AP→router DHCP stop fix: `8b5e0be70d3f1e8f5e4fc0eeb73de46d5ca96c1c`; the source commit created by this checkpoint becomes the next main head.
+- Parent main SHA for the LAN DHCP checker correction: `a788d99f29a466f6d2cc8a93bdb29d2428d17f74`; the preceding AP→router implementation is `a788d99f29a466f6d2cc8a93bdb29d2428d17f74`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave untouched.
-- Startup protocol and backup branch inventory were restored once in this session; do not repeat bootstrap work.
-- Parent-head XY-C1 run `#46279569269`, NVRAM audit `#46279569365`, Process inventory `#46279569351`, networkmap lifecycle `#46279569393`, and AI handoff `#46279569316` were in progress; the NVRAM run was pending. These belong to parent SHA `8b5e0be70d3f1e8f5e4fc0eeb73de46d5ca96c1c`, not to the new source commit.
-- Earlier exact-head XY-C1 run `#46277417435` on `e75dcc40649e0bbae719142a305ee0efe0ac7272` passed Build XY-C1, TRX verification and artifact upload; artifact `XY-C1-firmware-e75dcc40649e0bbae719142a305ee0efe0ac7272` was published. It is historical validation only.
-- The new AP→router source slice requires exact-head LAN DHCP regression and firmware checks; do not attribute earlier CI success to it.
+- Startup protocol and backup inventory were restored once; do not repeat bootstrap/audits of completed work.
+- AP→router stop implementation `a788d99f29a466f6d2cc8a93bdb29d2428d17f74` was committed atomically with the source contract and docs. Exact-head WAN DHCP callback workflow `#46279680353` FAIL was solely in the new checker assertion at line 509: its no-space literal did not match the helper's space-preserving `compact()`. The corrected assertion is validated against the current source, but needs a fresh exact-head Actions run.
+- At the time of the previous checkpoint, XY-C1 `#46279680217`, NVRAM `#46279680274`, HTTPD `#46279680301`, Process inventory `#46279680348`, WAN route `#46279680312`, DNSMasq `#46279680293`, and Process fail-closed `#46279680309` were still pending/in progress. Recheck exact runs for the new checker commit before attributing any pass.
+- Earlier XY-C1 `#46277417435` on `e75dcc40649e0bbae719142a305ee0efe0ac7272` passed Build, TRX and artifact upload; historical only.
 
 ## Completed implementation
 
