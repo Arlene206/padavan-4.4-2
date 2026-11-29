@@ -243,24 +243,28 @@ nbns_query(struct in_addr *src_ip, struct in_addr *dst_ip, NET_CLIENT *pnet_clie
 		memset(&other_addr2, 0, sizeof(other_addr2));
 		bzero(recvbuf, sizeof(recvbuf));
 		recvlen = recvfrom(sock_nbns, recvbuf, sizeof(recvbuf), 0, (struct sockaddr *)&other_addr2, &other_addr_len2);
-		if (recvlen > 74)
+		if (recvlen >= (int)offsetof(NBNS_RESPONSE, device_name1))
 		{
 			NBNS_RESPONSE *nbns_rsp = (NBNS_RESPONSE *)recvbuf;
+			unsigned int complete_name_count = networkmap_nbns_complete_name_count(
+				(size_t)recvlen, offsetof(NBNS_RESPONSE, device_name1),
+				sizeof(nbns_rsp->device_name1) + sizeof(nbns_rsp->name_flags1),
+				nbns_rsp->number_of_names, 4U);
 			if (networkmap_discovery_peer_matches(
 				    &other_addr2, other_addr_len2, &dst_saddr) &&
 			    ((nbns_rsp->flags[0]>>4) == 8) &&
-			    (nbns_rsp->number_of_names > 0))
+			    (complete_name_count > 0U))
 			{
 				nbns_result = 1;
 				
 				// check Group indicator (0x80)
 				if ( !(nbns_rsp->name_flags1[0] & 0x80) )
 					memcpy(device_name, nbns_rsp->device_name1, 16);
-				else if ( nbns_rsp->number_of_names > 1 && !(nbns_rsp->name_flags2[0] & 0x80) )
+				else if ( complete_name_count > 1U && !(nbns_rsp->name_flags2[0] & 0x80) )
 					memcpy(device_name, nbns_rsp->device_name2, 16);
-				else if ( nbns_rsp->number_of_names > 2 && !(nbns_rsp->name_flags3[0] & 0x80) )
+				else if ( complete_name_count > 2U && !(nbns_rsp->name_flags3[0] & 0x80) )
 					memcpy(device_name, nbns_rsp->device_name3, 16);
-				else if ( nbns_rsp->number_of_names > 3 && !(nbns_rsp->name_flags4[0] & 0x80) )
+				else if ( complete_name_count > 3U && !(nbns_rsp->name_flags4[0] & 0x80) )
 					memcpy(device_name, nbns_rsp->device_name4, 16);
 				
 				break;

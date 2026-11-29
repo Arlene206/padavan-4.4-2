@@ -1,3 +1,12 @@
+## 2026-11-29 — Bound networkmap NBNS name reads by received datagram length
+
+- `nbns_query()` previously trusted peer-controlled `number_of_names` after only checking `recvlen > 74`, which guaranteed one 18-byte name record but not the later records it could select. A truncated reply could therefore expose zero-filled fields beyond the received datagram and produce false device identification.
+- Added a bounded complete-record counter and require all records in the four-entry layout that the parser may inspect to be present. Replaced raw count checks with the validated count.
+- Added GNU89/ASan/UBSan regression cases for exact and truncated one/two/four-record boundaries, oversized declared counts capped to the fixed layout, missing header, zero count and invalid helper parameters. Updated the networkmap source contract to enforce receive-length validation before declared count authorizes field reads.
+- The existing networkmap workflow already covers all changed paths; exact-head Actions are pending. No local firmware or hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Restore exact atomic-main wording in handoff contract
 
 - Exact SHA `8806cd754d7eba2909e185570b66ff3697581b8f` AI handoff run #46228647517 failed its mandatory handoff phrase check: the handoff described a complete Git tree and atomic commit but omitted the exact required wording `one atomic main commit`. All other checks reached that assertion; the handoff validator is fail-fast, so the follow-up run is the authoritative full result.

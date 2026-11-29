@@ -7,10 +7,42 @@
 
 #include "networkmap_peer_policy.h"
 
+
+static int
+test_nbns_reply_requires_complete_declared_name_records(void)
+{
+	const size_t first_record = 57U;
+	const size_t record_size = 18U;
+
+	assert(networkmap_nbns_complete_name_count(75U, first_record, record_size,
+						   1U, 4U) == 1U);
+	assert(networkmap_nbns_complete_name_count(74U, first_record, record_size,
+						   1U, 4U) == 0U);
+	assert(networkmap_nbns_complete_name_count(93U, first_record, record_size,
+						   2U, 4U) == 2U);
+	assert(networkmap_nbns_complete_name_count(92U, first_record, record_size,
+						   2U, 4U) == 0U);
+	assert(networkmap_nbns_complete_name_count(129U, first_record, record_size,
+						   9U, 4U) == 4U);
+	assert(networkmap_nbns_complete_name_count(128U, first_record, record_size,
+						   9U, 4U) == 0U);
+	assert(networkmap_nbns_complete_name_count(56U, first_record, record_size,
+						   1U, 4U) == 0U);
+	assert(networkmap_nbns_complete_name_count(200U, first_record, record_size,
+						   0U, 4U) == 0U);
+	assert(networkmap_nbns_complete_name_count(200U, first_record, 0U,
+						   1U, 4U) == 0U);
+	assert(networkmap_nbns_complete_name_count(200U, first_record, record_size,
+						   1U, 0U) == 0U);
+	return 0;
+}
+
 int
 main(void)
 {
 	struct sockaddr_in expected, peer;
+	assert(test_nbns_reply_requires_complete_declared_name_records() == 0);
+
 
 	memset(&expected, 0, sizeof(expected));
 	expected.sin_family = AF_INET;
@@ -50,5 +82,6 @@ main(void)
 		&peer, (socklen_t)sizeof(peer), &expected));
 
 	puts("networkmap UDP discovery peer address/port binding: PASS");
+	puts("networkmap NBNS reply complete-name bounds: PASS");
 	return 0;
 }

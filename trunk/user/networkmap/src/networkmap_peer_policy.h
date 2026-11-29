@@ -3,6 +3,7 @@
 
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <stddef.h>
 
 /*
  * Discovery replies are untrusted UDP input. Accept them only from the exact
@@ -22,6 +23,32 @@ networkmap_discovery_peer_matches(const struct sockaddr_in *peer,
 	       expected->sin_family == AF_INET &&
 	       peer->sin_addr.s_addr == expected->sin_addr.s_addr &&
 	       peer->sin_port == expected->sin_port;
+}
+
+/*
+ * Return the declared NBNS name records that the fixed parser may inspect
+ * only when every selected record is fully present in the received datagram.
+ */
+static inline unsigned int
+networkmap_nbns_complete_name_count(size_t received_length,
+				    size_t first_record_offset,
+				    size_t record_size,
+				    unsigned int declared_count,
+				    unsigned int maximum_records)
+{
+	size_t required_count;
+
+	if (record_size == 0U || maximum_records == 0U ||
+	    declared_count == 0U || received_length < first_record_offset)
+		return 0U;
+
+	required_count = declared_count < maximum_records ?
+		(size_t)declared_count : (size_t)maximum_records;
+	if (required_count >
+	    (received_length - first_record_offset) / record_size)
+		return 0U;
+
+	return (unsigned int)required_count;
 }
 
 #endif /* NETWORKMAP_PEER_POLICY_H */
