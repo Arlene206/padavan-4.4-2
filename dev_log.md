@@ -1,3 +1,14 @@
+## 2026-11-29 — LPRng checker signature correction exact-head checkpoint (0679c71ed31f0e4216f95361872ef66b56b46d01)
+
+## 2026-11-29 exact-head LPRng checkpoint (0679c71ed31f0e4216f95361872ef66b56b46d01)
+
+- LPD busy-session compile/run step is now in the job's steps after checkout; the source checker was updated to the explicit processReq(int sockfd, int reject_busy) signature.
+- Exact-head LPRng Actions: 46251413956 LPRng SIGCHLD reaper regression: in_progress/pending.
+- HTTPD default-goal XY-C1 run #46250655318 on cd4584c62d6feabaeaf282293b4b9b339166d5e2: in_progress/pending; no result from this older SHA is transferable to newer source heads.
+- The next action is to inspect any exact-head LPRng failure first, then check a fresh XY-C1 run on a source-triggering SHA for Build, TRX and artifact upload separately.
+
+---
+
 ## 2026-11-29 — Remove unbounded LPR queue-name stack copies
 
 - Trace: LPR request lines enter `Service_connection()` / `processReq_LPR()` in `lpd_dispatch.c` through a `char input[SMALLBUFFER]` buffer and are passed to `Receive_job()`, `Job_status()` and `Job_remove()`. Those handlers call `get_queue_name(input)`; the active `lpd.o` implementation copied the peer-controlled first token with `strcpy()` into `char QueueName_got[32]`, with no length check. The alternate `lpd_lisa.c` implementation had the same overflow.
