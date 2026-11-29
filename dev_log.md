@@ -1,3 +1,10 @@
+## 2026-11-29 — Use the next function signature as the QDMA checker boundary
+
+- Follow-up to the source-extraction repair: use the next function's signature directly as the slice terminator rather than a newline escape. This keeps the checker independent of line-ending encoding while excluding the preprocessor-sensitive remainder of the source file.
+- The exact-head QDMA sanitizer/source contract must pass on this result; XY-C1 firmware validation is running separately against its own exact source SHA.
+
+---
+
 ## 2026-11-29 — Bound QDMA TX source-contract extraction to its function
 
 - Exact-head QDMA workflow #46232723914 on `b849fd22fd4861c09ed2d15bc376d4c284d98321`: both GNU89 ASan/UBSan binaries passed, including descriptor reclaim and queue-index boundary cases. The Python source contract then failed because its raw-brace scanner parsed `ei_qdma_start_xmit()` across conditional-compilation branches and reported an unterminated function.

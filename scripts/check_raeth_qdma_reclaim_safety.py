@@ -96,7 +96,7 @@ assert "if((ei_local->features&FE_GE2_SUPPORT)&&ei_local->pseudo_dev)" in housek
 # can make a raw-brace scanner see an unmatched brace. Bound this source
 # contract at the next top-level function instead of parsing preprocessor text.
 start_xmit_start = SOURCE.index("int ei_qdma_start_xmit(")
-start_xmit_end = SOURCE.index("\\nint ei_qdma_xmit_housekeeping(", start_xmit_start)
+start_xmit_end = SOURCE.index("int ei_qdma_xmit_housekeeping(", start_xmit_start)
 start_xmit = SOURCE[start_xmit_start:start_xmit_end]
 start_xmit_compact = compact(start_xmit)
 assert "raeth_qdma_tx_ring_index((unsignedint)gmac_no,skb->queue_mapping" in start_xmit_compact
