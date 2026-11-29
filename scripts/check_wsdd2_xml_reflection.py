@@ -34,6 +34,10 @@ assert boot_info_parser.count("wsd_boot_info_is_space((unsigned char)*str)") == 
 assert boot_info_parser.count("wsd_boot_info_is_space((unsigned char)*p)") == 3
 assert "isspace(" not in boot_info_parser
 assert "wsd_boot_info_is_space" in BOOT_INFO_POLICY
+assert "wsd_boot_info_empty_line_result" in BOOT_INFO_POLICY
+assert "return wsd_boot_info_empty_line_result(str, next)" in boot_info_parser
+assert "test_empty_input_accepts_optional_next_pointer" in BOOT_INFO_TEST
+assert "set_getresp(buf, NULL);" in SOURCE
 assert "test_all_ascii_whitespace_is_recognized" in BOOT_INFO_TEST
 assert "test_high_bit_bytes_are_not_whitespace" in BOOT_INFO_TEST
 for token in ("0x80U", "0x85U", "0xa0U", "0xe9U", "0xffU"):

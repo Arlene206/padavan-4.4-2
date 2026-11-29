@@ -160,8 +160,7 @@ int set_getresp(const char *str, const char **next)
 	while (*str && wsd_boot_info_is_space((unsigned char)*str))
 		str++;
 	if (!*str) {
-		*next = str;
-		return 0;
+		return wsd_boot_info_empty_line_result(str, next);
 	}
 
 	/* Look for end of key. */

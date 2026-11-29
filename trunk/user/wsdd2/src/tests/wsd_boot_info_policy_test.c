@@ -35,11 +35,29 @@ test_other_ascii_bytes_are_not_whitespace(void)
 	assert(!wsd_boot_info_is_space(0x7fU));
 }
 
+
+static void
+test_empty_input_accepts_optional_next_pointer(void)
+{
+	static const char empty[] = "";
+	static const char whitespace[] = " \t";
+	const char *next = NULL;
+	const char *cursor = whitespace;
+
+	assert(wsd_boot_info_empty_line_result(empty, NULL) == 0);
+	while (*cursor && wsd_boot_info_is_space((unsigned char)*cursor))
+		++cursor;
+	assert(*cursor == '\0');
+	assert(wsd_boot_info_empty_line_result(cursor, &next) == 0);
+	assert(next == cursor);
+}
+
 int
 main(void)
 {
 	test_all_ascii_whitespace_is_recognized();
 	test_high_bit_bytes_are_not_whitespace();
 	test_other_ascii_bytes_are_not_whitespace();
+	test_empty_input_accepts_optional_next_pointer();
 	return 0;
 }

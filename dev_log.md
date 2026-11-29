@@ -1,3 +1,15 @@
+## 2026-11-30 01:19 CST (UTC+8) — Prevent wsdd2 boot-info blank-line NULL dereference
+
+- Parent main SHA: `5212bec8b8245cda06f8b79fe592bc0ec7123f32`. Exact-parent WSD XML reflection #46288690064, HTTP framing #46288690014, MiniUPnP #46288690217, Process #46288690061 and AI handoff #46288690028 PASS.
+- `set_getresp()` has an optional `next` parameter: the error path checks `if (next)`, and production `init_getresp()` calls `set_getresp(buf, NULL)`. The empty/whitespace-only line branch nevertheless dereferenced `*next` unconditionally; a blank boot-info line could crash wsdd2.
+- Added `wsd_boot_info_empty_line_result()` to return success and conditionally publish the continuation pointer. Added GNU99/Werror ASan/UBSan regression for NULL and non-NULL continuation pointers after whitespace trimming. The unsigned-byte whitespace regression remains in the same workflow.
+- No local checkout was available, so no local test run is claimed. Exact-head XML reflection and XY-C1 Build/TRX/artifact are pending on THIS COMMIT.
+- Parent SHA `5212bec` XML reflection/HTTP/MiniUPnP/Process/AI checks PASS; XY-C1 #46288690201 was still in progress.
+- Resulting commit: THIS COMMIT.
+- Next: verify exact-SHA XML workflow and XY-C1; then continue an independent module while any CI is pending.
+
+---
+
 ## 2026-11-30 01:16 CST (UTC+8) — Fix wsdd2 boot-info signed-char whitespace handling
 
 - Base main SHA: `852f0349da038de3e6dab8d8849967dbc9d1d9f1`.
