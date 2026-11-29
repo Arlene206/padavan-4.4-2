@@ -131,6 +131,14 @@ assert "if(fdPRN == 0)" not in open_command
 usb_probe = handler_body("int check_par_usb_prn()")
 assert usb_probe.rstrip().endswith("return(g_useUsb);")
 
+# Both legacy printer-status helpers are active function definitions.  A
+# dangling block-comment terminator after them breaks the LPRng translation
+# unit before it can be linked.
+assert "int check_par_usb_prn()//JY: 20031104 change to int from void" in source
+assert "void checkstatus_usb_par()" in source
+assert "}\\n*/\\n\\n/*JY1114: check printer status*/" not in source
+
+
 usb_probe_procfs = usb_probe.split("#else", 1)[1].split("#endif", 1)[0]
 status_branch_start = usb_probe_procfs.index('if(strncmp(buf , "status: "')
 assert "return(g_useUsb)" not in usb_probe_procfs[status_branch_start:]

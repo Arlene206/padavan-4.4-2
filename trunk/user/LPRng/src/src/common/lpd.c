@@ -1442,7 +1442,6 @@ void checkstatus_usb_par()
 		check_prn_status(ONLINE, "");
 	}
 }
-*/
 
 /*JY1114: check printer status*/
 void check_prn_status(char *status_prn, char *cliadd_prn)
