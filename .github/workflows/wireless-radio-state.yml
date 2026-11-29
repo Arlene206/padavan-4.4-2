@@ -659,17 +659,11 @@ jobs:
 
           # RT3352 iNIC startup must verify every state-changing dependency:
           # RGMII enable, rai0 up, isolation/MLME configuration and RADIUS bridge.
-          inic = function_body(source, "start_inic_mii(int inic_enabled)")
-          mlme_read = inic.index(
-              "mlme_radio_status = wireless_nvram_get_int_status(")
-          mlme_key = inic.index(
-              '"mlme_radio_rt", &mlme_radio_enabled);', mlme_read)
-          mlme_read_failure = inic.index("if (mlme_radio_status != 0)", mlme_key)
-          mlme_read_abort = inic.index("return -mlme_radio_status;", mlme_read_failure)
-          reset_release = inic.index("cpu_gpio_set_pin(1, 1);")
-          assert mlme_read < mlme_key < mlme_read_failure < mlme_read_abort < reset_release
-          assert 'if (mlme_radio_enabled)' in inic
+          inic = function_body(source, "start_inic_mii(int inic_enabled, int radio_on)")
+          assert "if (radio_on)" in inic
           assert "get_mlme_radio_rt()" not in inic
+          assert "wireless_nvram_get_int_status(" not in inic
+          reset_release = inic.index("cpu_gpio_set_pin(1, 1);")
           reset_wait = inic.index("operation_status = service_wait_microseconds(50000U);", reset_release)
           wait_failure = inic.index("if (operation_status != 0)", reset_wait)
           wait_errno = inic.index("operation_status = errno > 0 ? errno : EIO;", wait_failure)
@@ -729,7 +723,7 @@ jobs:
           assert "return;" not in disable_path
 
           ap_rt = function_body(source, "start_wifi_ap_rt(int radio_on)")
-          assert "operation_status = start_inic_mii(inic_enabled);" in ap_rt
+          assert "operation_status = start_inic_mii(inic_enabled, radio_on);" in ap_rt
           assert "int operation_status;" in ap_rt
           assert "if (operation_status < 0)" in ap_rt
           assert "return operation_status;" in ap_rt
@@ -737,7 +731,11 @@ jobs:
           assert "rc_wan_nvram_read_int_status(" in ap_rt
           assert "wireless_inic_start_enabled(" in ap_rt
           assert "if (policy_status != 0)" in ap_rt
-          assert ap_rt.index("nvram_get_checked(\"inic_disable\"") < ap_rt.index("if (policy_status != 0)") < ap_rt.index("mlme_state_rt(radio_on)")
+          mlme_publish = ap_rt.index("operation_status = mlme_state_rt(radio_on);")
+          mlme_publish_failure = ap_rt.index("if (operation_status != 0)", mlme_publish)
+          first_bridge_change = ap_rt.index("wireless_bridge_membership_record(")
+          assert ap_rt.index("nvram_get_checked(\\"inic_disable\\"") < ap_rt.index("if (policy_status != 0)") < mlme_publish < mlme_publish_failure < first_bridge_change
+          assert "return operation_status;" in ap_rt[mlme_publish_failure:first_bridge_change]
           assert 'nvram_get_int("inic_disable")' not in ap_rt
           assert "inic_enabled && is_guest_allowed_rt()" in ap_rt
           assert "if (inic_enabled)" in ap_rt
