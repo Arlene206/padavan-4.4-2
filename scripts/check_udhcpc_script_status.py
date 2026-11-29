@@ -935,7 +935,7 @@ assert pending_signal_branch.index("script_status=perform_release(server_addr,re
 assert "timeout=INT_MAX;" in pending_signal_branch
 
 assert "select_error_cleanup_required" in exit_cleanup
-assert "if((opt&OPT_R)||state==DECONFIG_PENDING||select_error_cleanup_required)" in exit_compact
+assert "if((opt&OPT_R)||state==DECONFIG_PENDING||select_error_cleanup_required)" in "".join(exit_cleanup.split())
 assert "if (opt & OPT_R)" in exit_cleanup
 assert "release_status = perform_release(server_addr, requested_ip);" in exit_cleanup
 assert "while (udhcpc_deconfig_retry_required(release_status))" in exit_cleanup

@@ -1,3 +1,13 @@
+## 2026-11-30 01:50 CST (UTC+8) — Fix source-checker normalization order for DHCPv4 select cleanup
+
+- Parent main SHA: `44992a5f2c6c4e7b65510f7bb68254c65a9408f6`.
+- Exact SHA `44992a5f` udhcpc run #46291397239 compiled and ran the GNU89/Werror ASan/UBSan regression suite successfully. The checker then failed at line 938 with a Python `NameError`: the new cleanup-guard assertion referenced `exit_compact` before that variable is assigned later in the checker.
+- Replaced the premature variable reference with inline whitespace normalization of the already-extracted exit-cleanup block. The assertion still requires the exact three-term cleanup gate; no source or test behavior was relaxed.
+- Resulting commit: THIS COMMIT. Re-run exact-head udhcpc workflow and keep XY-C1 Build/TRX/artifact status separate; local checkout is unavailable, so no local test is claimed.
+- Next: once DHCPv4 checker is green, apply the same fatal-select cleanup audit to the DHCPv6 client, which has an analogous direct fatal `select()` exit while a lease may be active.
+
+---
+
 ## 2026-11-30 01:48 CST (UTC+8) — Align udhcpc exit-cleanup checker with fatal-select deconfiguration
 
 - Parent main SHA: `f0cb754ca419ff4eaaa15fad551d314ce6c75420`.
