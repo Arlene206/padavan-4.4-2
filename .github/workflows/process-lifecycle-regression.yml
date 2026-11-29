@@ -1011,7 +1011,8 @@ jobs:
           end = source.index("static void reopen_logfile_to_stderr", start)
           check = source[start:end]
           assert '#include "crond_child_wait_policy.h"' in source
-          assert "crond_poll_child(line->cl_pid, crond_waitpid_nonblocking, NULL)" in check
+          check_compact = " ".join(check.split())
+          assert "crond_poll_child(line->cl_pid, crond_waitpid_nonblocking, NULL)" in check_compact
           assert "waitpid(line->cl_pid, NULL, WNOHANG)" not in check
           assert "CROND_WAIT_MAX_EINTR_RETRIES 8U" in policy
           assert "CROND_CHILD_WAIT_UNKNOWN" in check

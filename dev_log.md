@@ -1,3 +1,11 @@
+## 2026-11-29 — Repair PPPD and crond source-contract matchers
+
+- Exact SHA `5de281f67307c13109bdf4d37fd280456ef5565b`: the crond host policy binary and prior regression cases passed, but its source-contract assertion compared a one-line string against a deliberately wrapped C call. Normalize the extracted body whitespace before checking the call.
+- Exact SHA `85abe0be5727539891a0d817b40c1c6989ee2fec`: bounded PPPD wait tests passed, but the PPTP checker selected the forward declaration's first occurrence and therefore extracted the wrong function body. Anchor the matcher to the complete definition signature plus opening brace.
+- These are CI source-contract corrections only; no production code or runtime test policy changed. New exact-head Actions must validate both repaired matchers.
+
+---
+
 ## 2026-11-29 — Keep uncertain cron child state from starting duplicate jobs
 
 - BusyBox `crond.c:check_completions()` treated every negative `waitpid(pid, NULL, WNOHANG)` result as proof the job had finished. An `EINTR` or other transient/unexpected error could therefore clear `cl_pid` while the command was still running, allowing the next scheduler pass to launch a duplicate instance.

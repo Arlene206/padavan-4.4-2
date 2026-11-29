@@ -44,7 +44,8 @@ try:
     adapter = body(source, "static pid_t\npppd_waitpid_kernel_call(pid_t child,")
     retry_timeout = body(source, "reap_kids_retry(arg)")
     winbind = body(winbind_source, "unsigned int run_ntlm_auth(")
-    pptp_wait = body(pptp_source, "static int open_callmgr(")
+    pptp_wait = body(pptp_source,
+        "static int open_callmgr(int call_id,struct in_addr inetaddr, char *phonenr,int window)\n{")
     pptp_adapter = body(pptp_source, "static pid_t\npptp_waitpid_call(")
 
     require("pppd_waitpid_with_retry(pid, &status, 0" in device_script,
