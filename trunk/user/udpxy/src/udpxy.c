@@ -59,6 +59,7 @@
 #include "netop.h"
 
 #include "udpxy_multicast_refresh_policy.h"
+#include "udpxy_http_send_policy.h"
 
 /* external globals */
 
@@ -303,14 +304,23 @@ terminate_all_clients( struct server_ctx* ctx )
 }
 
 
+/* keep complete TCP responses despite EINTR and short writes */
+static ssize_t
+udpxy_http_socket_send(int fd, const void *buffer, size_t length,
+                       void *context)
+{
+    (void)context;
+    return send(fd, buffer, length, 0);
+}
+
+
 /* send HTTP response to socket
  */
 static int
 send_http_response( int sockfd, int code, const char* reason)
 {
     static char msg[ 3072 ];
-    ssize_t nsent;
-    a_socklen_t msglen;
+    int msglen;
     int err = 0;
 
     assert( (sockfd > 0) && code && reason );
@@ -318,17 +328,18 @@ send_http_response( int sockfd, int code, const char* reason)
     msg[0] = '\0';
 
     if ((200 == code) && g_uopt.h200_ftr[0]) {
-        msglen = snprintf( msg, sizeof(msg) - 1, "HTTP/1.1 %d %s\r\nServer: %s\r\n%s\r\n%s\r\n\r\n",
+        msglen = snprintf( msg, sizeof(msg), "HTTP/1.1 %d %s\r\nServer: %s\r\n%s\r\n%s\r\n\r\n",
             code, reason, g_app_info, g_uopt.cnt_type, g_uopt.h200_ftr);
     }
     else {
-        msglen = snprintf( msg, sizeof(msg) - 1, "HTTP/1.1 %d %s\r\nServer: %s\r\n%s\r\n\r\n",
+        msglen = snprintf( msg, sizeof(msg), "HTTP/1.1 %d %s\r\nServer: %s\r\n%s\r\n\r\n",
                 code, reason, g_app_info, g_uopt.cnt_type );
     }
-    if( msglen <= 0 ) return ERR_INTERNAL;
+    if (msglen <= 0 || (size_t)msglen >= sizeof(msg))
+        return ERR_INTERNAL;
 
-    nsent = send( sockfd, msg, msglen, 0 );
-    if( -1 == nsent ) {
+    if (udpxy_http_send_all_with(sockfd, msg, (size_t)msglen,
+                                 udpxy_http_socket_send, NULL) < 0) {
         err = errno;
         if( !no_fault(err) )
             mperror(g_flog, err, "%s - send", __func__);

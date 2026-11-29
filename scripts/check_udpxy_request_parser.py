@@ -86,3 +86,19 @@ for path in paths:
 assert xy_workflow.count('"trunk/user/udpxy/**"') == 1
 
 print("UDPXY request parsing source and workflow contract: PASS")
+
+# send() on a TCP stream may be interrupted or accept only a prefix. A
+# successful response requires every formatted header byte to be transmitted.
+http_send_policy = Path("trunk/user/udpxy/src/udpxy_http_send_policy.h").read_text()
+http_send_test = Path("trunk/user/udpxy/src/test/udpxy_http_send_policy.c").read_text()
+response = body(caller, "send_http_response( int sockfd")
+socket_sender = body(caller, "udpxy_http_socket_send(int fd")
+assert '#include "udpxy_http_send_policy.h"' in caller
+assert "return send(fd, buffer, length, 0);" in socket_sender
+assert "udpxy_http_send_all_with(sockfd, msg, (size_t)msglen" in response
+assert "nsent = send(" not in response
+assert "(size_t)msglen >= sizeof(msg)" in response
+assert "if (errno == EINTR)" in http_send_policy
+assert "offset += (size_t)sent" in http_send_policy
+assert "test_short_writes_and_eintr_complete_the_response" in http_send_test
+assert "test_zero_write_fails_with_epipe" in http_send_test

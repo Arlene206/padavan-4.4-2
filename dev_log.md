@@ -1,3 +1,11 @@
+## 2026-11-29 — Complete UDPXY HTTP header sends across short writes
+
+- The TCP control response in `udpxy.c::send_http_response()` called `send()` once and treated every nonnegative result as success. Stream sockets may return a positive short count, so a valid HTTP response could be truncated even though the server logged success.
+- Added an injectable complete-send policy that advances only by bytes actually sent, retries EINTR, and fails closed on zero/oversized returns or other errors. The production adapter keeps the daemon's existing SIGPIPE policy. The response formatter now checks the full `snprintf()` result against the buffer capacity before sending.
+- Added GNU89/Werror ASan/UBSan regression coverage for short writes, EINTR, zero writes, fatal errors, invalid arguments and complete byte-for-byte output, plus checker and workflow integration. Exact-head UDPXY run pending; this is a TCP response reliability fix, not a claimed remote memory-safety issue.
+
+---
+
 ## 2026-11-29 — Bound local LPR printer-status parsing and descriptor handling
 
 - The ASUS LPR `Job_status()` path read `/var/state/printstatus.txt` into a 512-byte line buffer and copied the quoted status into global `printerstatus[32]` using a length derived from unvalidated file contents. A long or malformed local status line could overflow the destination, omit its NUL terminator, or leave a stale value for the later `%s`. It also treated descriptor 0 as an open failure while failing to detect the actual `open() == -1` case.
