@@ -1,3 +1,11 @@
+## 2026-11-29 — Correct the LPD printer-mode fallback placement
+
+- The first `d55ce3a` edit matched the prototype `int check_par_usb_prn()` rather than its definition. Exact-head LPRng CI caught this: the fallback was inserted after the existing return in `lpd_waitpid_system()` and the actual non-USBONLY probe still fell off the end. No functional pass was claimed for that attempt.
+- Removed the misplaced statement from the waitpid adapter and placed `return(g_useUsb);` after the procfs probe's `#endif`, in the actual `check_par_usb_prn()` definition. Kept the source contract that requires the real function body to end with the fallback.
+- Re-run exact-head LPRng, Process, AI docs, NVRAM and XY-C1 validation on this correction. The previous LPRng policy binaries passed; the failing check was the source contract. No local firmware or hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Preserve printer-mode fallback when procfs status is unavailable
 
 - `check_par_usb_prn()` returned `int` but its non-USBONLY build fell off the end without a return whenever `/proc/sys/dev/parport/parport0/devices/lp/deviceid` could not be opened or had no `status:` line. Both LPRng and raw-printer paths call this probe; falling through a non-void C function is undefined behavior even though callers currently use the global `g_useUsb` selection.
