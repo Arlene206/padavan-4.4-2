@@ -1,3 +1,12 @@
+## 2026-11-29 — Validate U2EC scheduler FIFO notifications
+
+- Replaced unchecked one-byte `U2EC_FIFO` scheduler notifications with a shared checked writer using `O_NOFOLLOW`, `fstat()` and `S_ISFIFO`, EINTR-safe write and checked close. The multi-client timeout retains its one-second retry when notification fails. Production commit: `b8b4447eae27cc04c82f1cff434b690a7103fb0c`.
+- Added regressions for successful FIFO event delivery, regular-file rejection without content modification, symlink rejection and invalid arguments. Updated the U2EC source checker to pin the new writer and timeout retry ordering.
+- The first exact-SHA workflow found a checker assertion comparing different offsets (the `if` guard and the inner function call). Fixed the checker in `c450b1ce03a42568af1bd54e84163a2d4148892a`. Exact Actions status for this final SHA remains unconfirmed; the next session must inspect the exact SHA's U2EC workflow before claiming PASS.
+- XY-C1 run #46309001144 was last observed pending on earlier U2EC PID SHA `dd94ca5775088f629f8cb9b71e4b1c2193d15b45`; it predates this production source change and is not evidence for the current head. Require Build XY-C1, TRX and artifact upload PASS on the exact latest source SHA before claiming L3.
+
+---
+
 ## 2026-11-30 — Correct iNIC startup radio sequencing and timezone cache refresh
 
 - RT3352 iNIC startup now keeps the switch port isolated through RGMII/interface initialization. Radio-off uses the shared checked transition before `rai0` is raised; radio-on reapplies `RadioOn` and checked `TxPower` while isolated, then unisolates and publishes state. The premature MII MLME publication was moved after successful hardware startup (or the completed disabled path). Source commit: `27cf3ea6341f0891577da31a3cbaf06b63614fb7`.
