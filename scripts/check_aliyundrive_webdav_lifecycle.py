@@ -246,23 +246,32 @@ require('ald_secure_workdir || return 1' in start and
         'exec 9>&-' in start,
         "daemon launch must protect token storage, suppress token-bearing INFO logs, and close inherited lifecycle lock")
 
+proc_exe_scan = function_body(launcher, "ald_scan_proc_executable_pids() {")
 require('pidof "$NAME"' in process_state and
         'case "$ald_pid_status" in' in process_state and
-        '[ -z "$ald_pid_output" ] && return 1' in process_state and
-        '[ -n "$ald_pid_output" ] || return 2' in process_state and
-        'ald_expected_uid=$(id -u 2>/dev/null) || return 2' in process_state and
+        '[ -z "$ald_pid_output" ] || return 2' in process_state and
+        'ald_scan_proc_executable_pids' in process_state and
+        'ald_process_pids=$ald_proc_exe_identities' in process_state and
+        'for ald_proc_dir in "$ALD_PROC_ROOT"/[0-9]*' in proc_exe_scan and
+        'ald_proc_comm_prefix=$(printf \'%.15s\' "$NAME")' in proc_exe_scan and
+        'ald_proc_actual_exe=$(stat -L -c \'%d:%i\' "$ald_proc_dir/exe"' in proc_exe_scan and
+        '[ "$ald_proc_actual_exe" = "$ald_proc_expected_exe" ] || continue' in proc_exe_scan and
+        '[ "$ald_pid_starttime" = "$ald_proc_first_starttime" ] || return 2' in proc_exe_scan and
+        '[ "$ald_proc_actual_uid" = "$ald_proc_expected_uid" ] || return 2' in proc_exe_scan and
         'ald_read_pid_starttime "$ald_pid" || return 2' in process_state and
         '[ "$ald_pid_starttime" = "$ald_first_starttime" ] || return 2' in process_state and
         'ald_actual_starttime=$ald_first_starttime' in process_state and
-        'stat -c %u "/proc/$ald_pid"' in process_state and
+        'stat -c %u "$ALD_PROC_ROOT/$ald_pid"' in process_state and
         '[ "$ald_actual_uid" = "$ald_expected_uid" ] || return 2' in process_state and
         "stat -L -c '%d:%i' \"$ALD_BIN\"" in process_state and
-        "stat -L -c '%d:%i' \"/proc/$ald_pid/exe\"" in process_state and
+        "stat -L -c '%d:%i' \"$ALD_PROC_ROOT/$ald_pid/exe\"" in process_state and
         '[ "$ald_actual_exe" = "$ald_expected_exe" ] || return 2' in process_state and
         '$ald_pid:$ald_actual_starttime' in process_state and
         'return 2' in process_state,
-        "pidof candidates must match UID, executable inode and stable /proc starttime, failing closed on mismatch/error")
-require('ald_stat_line=$(cat "/proc/$ald_stat_pid/stat" 2>/dev/null) || return 1' in pid_starttime and
+        "pidof and comm-prefix fallback must bind candidates to UID, executable inode and stable starttime")
+require('ald_stat_line=$(cat "$ALD_PROC_ROOT/$ald_stat_pid/stat" 2>/dev/null) || return 1' in pid_starttime and
+        'ald_stat_comm_tail=${ald_stat_line#"$ald_stat_pid ("}' in pid_starttime and
+        'ald_stat_comm=${ald_stat_comm_tail%)*}' in pid_starttime and
         'ald_stat_fields=${ald_stat_line##*) }' in pid_starttime and
         'ald_stat_field_count" -eq 20' in pid_starttime and
         'ald_pid_starttime=$ald_stat_field' in pid_starttime,
@@ -458,6 +467,9 @@ for marker in (
     "FAIL: NVRAM read failure allowed launch/workdir mutation",
     "FAIL: pidof error was accepted as process absence during start",
     "FAIL: pidof error was accepted as process absence during stop",
+    "FAIL: procfs executable-inode fallback missed a daemon hidden by pidof",
+    "FAIL: unreadable comm-prefix candidate was not reported as UNKNOWN",
+    "FAIL: a different executable sharing the truncated comm prefix was not treated as ABSENT",
     "FAIL: UNKNOWN after TERM escalated or signaled an unvalidated PID",
     "FAIL: sleep failure escalated or signaled an unvalidated PID",
     "FAIL: graceful stop did not signal exactly the validated PID once",

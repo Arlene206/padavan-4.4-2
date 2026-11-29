@@ -1,3 +1,10 @@
+## 2026-11-29 — Reconcile AliyunDrive long-name pidof false negatives
+
+- BusyBox 1.24's `find_pid_by_name()` disambiguates a truncated 15-byte `comm` value by consulting `/proc/PID/cmdline`. When argv data is unavailable, a still-running `aliyundrive-webdav` can be omitted and `pidof` returns its normal no-match status; the launcher previously treated that as confirmed ABSENT.
+- On the ABSENT path, added a procfs reconciliation for the truncated comm prefix that requires the configured executable inode, current UID and stable starttime. Disappeared entries are skipped; extant unreadable/malformed candidates and foreign-UID matches return UNKNOWN. This prevents duplicate startup and false successful stop when pidof cannot see the daemon's argv.
+- Added lifecycle cases for pidof false-negative recovery, unreadable candidate fail-closed behavior and a different executable sharing the same comm prefix. Exact-head AliyunDrive Actions and XY-C1 verification are pending.
+
+---
 ## 2026-11-29 — Guard every LPRng auth read loop against silent truncation
 
 - A final review of the adjacent authentication code found another class of partial-transfer bug: positive-read loops in `md5_send()`, `md5_receive()` and `Pgp_send()` could complete their loop on a negative read without distinguishing an I/O error from EOF.

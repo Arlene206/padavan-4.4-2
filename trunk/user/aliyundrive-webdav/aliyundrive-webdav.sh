@@ -2,6 +2,7 @@
 
 NAME=aliyundrive-webdav
 ALD_BIN=/usr/bin/aliyundrive-webdav
+ALD_PROC_ROOT=/proc
 ALD_WORK_DIR="/tmp/$NAME"
 ALD_STOP_WAIT_SECONDS=5
 ALD_START_WAIT_SECONDS=10
@@ -14,11 +15,18 @@ ald_read_pid_starttime() {
   case "$ald_stat_pid" in
     ''|*[!0123456789]*) return 1 ;;
   esac
-  ald_stat_line=$(cat "/proc/$ald_stat_pid/stat" 2>/dev/null) || return 1
+  ald_stat_line=$(cat "$ALD_PROC_ROOT/$ald_stat_pid/stat" 2>/dev/null) || return 1
   case "$ald_stat_line" in
-    "$ald_stat_pid ("*") "*) ;;
+    "$ald_stat_pid ("*) ;;
     *) return 1 ;;
   esac
+  ald_stat_comm_tail=${ald_stat_line#"$ald_stat_pid ("}
+  [ "$ald_stat_comm_tail" != "$ald_stat_line" ] || return 1
+  case "$ald_stat_comm_tail" in
+    *") "*) ;;
+    *) return 1 ;;
+  esac
+  ald_stat_comm=${ald_stat_comm_tail%)*}
   ald_stat_fields=${ald_stat_line##*) }
   [ "$ald_stat_fields" != "$ald_stat_line" ] || return 1
   ald_stat_field_count=0
@@ -36,6 +44,82 @@ ald_read_pid_starttime() {
   return 1
 }
 
+# BusyBox pidof can miss truncated comm names when argv data is unavailable.
+# Reconcile an ABSENT result against the target executable inode before
+# permitting a duplicate start or reporting a successful stop.
+ald_scan_proc_executable_pids() {
+  ald_proc_exe_identities=
+  ald_proc_scan_entries=0
+  ald_proc_expected_exe=
+  ald_proc_expected_uid=
+  ald_proc_comm_prefix=$(printf '%.15s' "$NAME")
+
+  [ -d "$ALD_PROC_ROOT" ] && [ -r "$ALD_PROC_ROOT" ] || return 2
+
+  for ald_proc_dir in "$ALD_PROC_ROOT"/[0-9]*; do
+    [ -d "$ald_proc_dir" ] || continue
+    ald_proc_pid=${ald_proc_dir##*/}
+    case "$ald_proc_pid" in
+      ''|0*|1|*[!0-9]*) continue ;;
+    esac
+    [ "$ald_proc_pid" -gt 1 ] 2>/dev/null || continue
+    ald_proc_scan_entries=$((ald_proc_scan_entries + 1))
+
+    if ald_read_pid_starttime "$ald_proc_pid"; then
+      ald_proc_first_starttime=$ald_pid_starttime
+      ald_proc_comm_prefix_actual=$(printf '%.15s' "$ald_stat_comm")
+    else
+      # A vanished PID is a normal procfs race; an extant malformed entry
+      # means that a negative inventory cannot be trusted.
+      [ -d "$ald_proc_dir" ] && return 2
+      continue
+    fi
+    [ "$ald_proc_comm_prefix_actual" = "$ald_proc_comm_prefix" ] || continue
+
+    if [ -z "$ald_proc_expected_exe" ]; then
+      ald_proc_expected_exe=$(stat -L -c '%d:%i' "$ALD_BIN" 2>/dev/null) || return 2
+      case "$ald_proc_expected_exe" in
+        ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+      esac
+      ald_proc_expected_uid=$(id -u 2>/dev/null) || return 2
+      case "$ald_proc_expected_uid" in
+        ''|*[!0-9]*) return 2 ;;
+      esac
+    fi
+
+    if ald_proc_actual_exe=$(stat -L -c '%d:%i' "$ald_proc_dir/exe" 2>/dev/null); then
+      :
+    else
+      [ -d "$ald_proc_dir" ] && return 2
+      continue
+    fi
+    case "$ald_proc_actual_exe" in
+      ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+    esac
+    [ "$ald_proc_actual_exe" = "$ald_proc_expected_exe" ] || continue
+
+    if ald_proc_actual_uid=$(stat -c %u "$ald_proc_dir" 2>/dev/null); then
+      :
+    else
+      [ -d "$ald_proc_dir" ] && return 2
+      continue
+    fi
+    case "$ald_proc_actual_uid" in
+      ''|*[!0-9]*) return 2 ;;
+    esac
+    [ "$ald_proc_actual_uid" = "$ald_proc_expected_uid" ] || return 2
+
+    if ! ald_read_pid_starttime "$ald_proc_pid"; then
+      [ -d "$ald_proc_dir" ] && return 2
+      continue
+    fi
+    [ "$ald_pid_starttime" = "$ald_proc_first_starttime" ] || return 2
+    ald_proc_exe_identities="${ald_proc_exe_identities}${ald_proc_exe_identities:+ }$ald_proc_pid:$ald_proc_first_starttime"
+  done
+
+  [ "$ald_proc_scan_entries" -gt 0 ] || return 2
+  return 0
+}
 ald_process_state() {
   # Publish the validated PID set only after the complete scan succeeds.
   ald_process_pids=
@@ -66,7 +150,7 @@ ald_process_state() {
         # Bind UID/executable checks to one kernel process generation.
         ald_read_pid_starttime "$ald_pid" || return 2
         ald_first_starttime=$ald_pid_starttime
-        ald_actual_uid=$(stat -c %u "/proc/$ald_pid" 2>/dev/null) || return 2
+        ald_actual_uid=$(stat -c %u "$ALD_PROC_ROOT/$ald_pid" 2>/dev/null) || return 2
         case "$ald_actual_uid" in
           ''|*[!0-9]*) return 2 ;;
         esac
@@ -80,7 +164,7 @@ ald_process_state() {
         case "$ald_expected_exe" in
           ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
         esac
-        ald_actual_exe=$(stat -L -c '%d:%i' "/proc/$ald_pid/exe" 2>/dev/null) || return 2
+        ald_actual_exe=$(stat -L -c '%d:%i' "$ALD_PROC_ROOT/$ald_pid/exe" 2>/dev/null) || return 2
         [ "$ald_actual_exe" = "$ald_expected_exe" ] || return 2
         ald_read_pid_starttime "$ald_pid" || return 2
         [ "$ald_pid_starttime" = "$ald_first_starttime" ] || return 2
@@ -94,8 +178,15 @@ ald_process_state() {
       return 0
       ;;
     1)
-      [ -z "$ald_pid_output" ] && return 1
-      return 2
+      [ -z "$ald_pid_output" ] || return 2
+      if ! ald_scan_proc_executable_pids; then
+        return 2
+      fi
+      if [ -n "$ald_proc_exe_identities" ]; then
+        ald_process_pids=$ald_proc_exe_identities
+        return 0
+      fi
+      return 1
       ;;
     *) return 2 ;;
   esac

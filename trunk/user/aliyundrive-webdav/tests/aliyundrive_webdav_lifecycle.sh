@@ -60,6 +60,7 @@ pidof() {
   [ "$1" = "aliyundrive-webdav" ] || return 2
   case "$TEST_PIDOF_MODE" in
     error|unknown-after-term) return 2 ;;
+    false-negative) return 1 ;;
     empty-success) return 0 ;;
     malformed) printf '%s\n' '12345 nope'; return 0 ;;
     inconsistent) printf '%s\n' '12345'; return 1 ;;
@@ -152,7 +153,7 @@ export ALD_WORK_DIR TEST_UMASK_LOG
 # stat format used by the lifecycle lock and private token directory checks.
 stat() {
   if [ "$#" -eq 3 ] && [ "$1" = "-c" ] &&
-     [ "$2" = "%u" ] && [ "$3" = "/proc/12345" ]; then
+     [ "$2" = "%u" ] && [ "$3" = "$ALD_PROC_ROOT/12345" ]; then
     case "$TEST_PROCESS_UID_MODE" in
       owner) printf '%s\n' "$TEST_EXPECTED_UID"; return 0 ;;
       foreign) printf '%s\n' "$TEST_FOREIGN_UID"; return 0 ;;
@@ -168,7 +169,7 @@ stat() {
         printf '%s\n' '8:100'
         return 0
         ;;
-      /proc/12345/exe)
+      "$ALD_PROC_ROOT/12345/exe")
         case "$TEST_EXE_IDENTITY_MODE" in
           valid) printf '%s\n' '8:100'; return 0 ;;
           impostor) printf '%s\n' '8:101'; return 0 ;;
@@ -184,7 +185,7 @@ stat() {
 
 # Persist reads across command substitutions to model a changing PID generation.
 cat() {
-  if [ "$#" -eq 1 ] && [ "$1" = "/proc/12345/stat" ]; then
+  if [ "$#" -eq 1 ] && [ "$1" = "$ALD_PROC_ROOT/12345/stat" ]; then
     test_proc_stat_reads=$(command cat "$TEST_PROC_STAT_READS_FILE") || return 1
     case "$test_proc_stat_reads" in
       ''|*[!0123456789]*) return 2 ;;
@@ -369,6 +370,51 @@ for TEST_PIDOF_MODE in error empty-success malformed inconsistent; do
     echo "FAIL: pidof mode $TEST_PIDOF_MODE did not return UNKNOWN" >&2; exit 1;
   }
 done
+# BusyBox pidof may report ABSENT when the long process name's comm is
+# truncated and /proc/PID/cmdline is empty. Reconcile the executable inode.
+TEST_PROC_ROOT="$TEST_DIR/proc"
+mkdir -p "$TEST_PROC_ROOT/12345" "$TEST_PROC_ROOT/23456"
+printf '%s\n' '23456 (unrelated) S 1 1 1 0 0 0 0 0 0 0 0 0 0 20 0 1 0 654321' > "$TEST_PROC_ROOT/23456/stat"
+ALD_PROC_ROOT="$TEST_PROC_ROOT"
+TEST_RUNNING=1
+TEST_PIDOF_MODE=false-negative
+TEST_PROC_STAT_MODE=valid
+TEST_PROCESS_UID_MODE=owner
+TEST_EXE_IDENTITY_MODE=valid
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+if ! ald_process_state; then
+  echo "FAIL: procfs executable-inode fallback missed a daemon hidden by pidof" >&2
+  exit 1
+fi
+[ "$ald_process_pids" = "12345:123456" ] &&
+[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 2 ] || {
+  echo "FAIL: pidof false-negative fallback did not retain a stable executable identity" >&2
+  exit 1
+}
+TEST_PROC_STAT_MODE=inaccessible
+if ald_process_state; then
+  echo "FAIL: unreadable comm-prefix candidate was accepted as a confirmed absence" >&2
+  exit 1
+else
+  TEST_STATE_STATUS=$?
+fi
+[ "$TEST_STATE_STATUS" -eq 2 ] || {
+  echo "FAIL: unreadable comm-prefix candidate was not reported as UNKNOWN" >&2
+  exit 1
+}
+TEST_PROC_STAT_MODE=valid
+TEST_EXE_IDENTITY_MODE=impostor
+if ald_process_state; then
+  echo "FAIL: same-comm process with a different executable was accepted" >&2
+  exit 1
+else
+  TEST_STATE_STATUS=$?
+fi
+[ "$TEST_STATE_STATUS" -eq 1 ] || {
+  echo "FAIL: a different executable sharing the truncated comm prefix was not treated as ABSENT" >&2
+  exit 1
+}
+ALD_PROC_ROOT=/proc
 TEST_PIDOF_MODE=normal
 TEST_RUNNING=0
 TEST_ENABLE=1
