@@ -895,8 +895,13 @@ int main(int argc, char *argv[])
 	}
 
 	if (networkmap_pid_file_publish("/var/run/networkmap.pid", getpid(),
-					 &networkmap_pid_identity) < 0)
+					 &networkmap_pid_identity) < 0) {
+		exit_status = networkmap_pid_file_publish_error(errno);
+		errno = exit_status;
 		perror("networkmap PID file publication");
+		clear_resources();
+		return exit_status;
+	}
 
 	scan_now = 0;
 	networkmap_fullscan = 1;

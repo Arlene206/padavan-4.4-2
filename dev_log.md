@@ -1,3 +1,11 @@
+## 2026-11-29 — Fail closed when networkmap cannot publish its owned PID file
+
+- `networkmap.c:main()` previously logged `networkmap_pid_file_publish()` failure and continued into scan initialization. That allowed an active networkmap daemon without the PID-file identity relied on by service lifecycle tooling.
+- Startup now preserves the publication errno (normalizing a missing/invalid errno to EIO), logs the failure, releases socket/client resources and exits nonzero before `nmap_init()`. RC's existing detached-child readiness probe can therefore reject a child that cannot complete required lifecycle setup.
+- Added GNU89-testable errno normalization, expanded the PID policy regression to verify old identity preservation and fresh identity invalidity on publish failure, and strengthened `check_networkmap_signals.py` to pin the fail-closed ordering. Existing networkmap Actions already compile/run this test with Werror + ASan/UBSan; XY-C1 paths already cover the package. Exact-head CI pending; no L3/L4 claim.
+
+---
+
 ## 2026-11-29 — Restore mandatory handoff accuracy checkpoint and record exact-head CI
 
 - On main SHA `8714bceb9dcb90f15a12abfcf801220ff7e2fd34`, DNSMasq lifecycle #46313145368 PASS and MiniUPnP #46313145383 PASS. DNSMasq completed its 20 substantive validation steps, including the atomic Inadyn config and daemon-start status contracts.

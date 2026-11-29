@@ -49,7 +49,7 @@ main(void)
 	char *dir;
 	char path[PATH_MAX], target[PATH_MAX], lock_path[PATH_MAX];
 	char blocked_path[PATH_MAX], blocked_lock[PATH_MAX], replacement[PATH_MAX];
-	struct networkmap_pid_file_identity old_identity, new_identity;
+	struct networkmap_pid_file_identity old_identity, new_identity, failed_identity;
 	struct stat st;
 
 	dir = mkdtemp(directory);
@@ -62,6 +62,10 @@ main(void)
 	assert(snprintf(replacement, sizeof(replacement), "%s/replacement", dir) > 0);
 	memset(&old_identity, 0, sizeof(old_identity));
 	memset(&new_identity, 0, sizeof(new_identity));
+	memset(&failed_identity, 0, sizeof(failed_identity));
+	assert(networkmap_pid_file_publish_error(EACCES) == EACCES);
+	assert(networkmap_pid_file_publish_error(0) == EIO);
+	assert(networkmap_pid_file_publish_error(-1) == EIO);
 
 	/* Existing destination symlinks are replaced, never followed/truncated. */
 	write_file(target, "target must remain unchanged\n");
@@ -99,7 +103,12 @@ main(void)
 	assert(symlink(target, blocked_lock) == 0);
 	errno = 0;
 	assert(networkmap_pid_file_publish(blocked_path, 505, &old_identity) == -1);
+	assert(networkmap_pid_file_publish_error(errno) != 0);
 	assert(old_identity.valid);
+	errno = 0;
+	assert(networkmap_pid_file_publish(blocked_path, 506, &failed_identity) == -1);
+	assert(!failed_identity.valid);
+	assert(networkmap_pid_file_publish_error(errno) != 0);
 	assert_file_contents(path, "404\n");
 	assert_file_contents(target, "lock target must remain unchanged\n");
 	assert(access(blocked_path, F_OK) != 0 && errno == ENOENT);

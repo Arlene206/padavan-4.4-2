@@ -22,6 +22,17 @@ struct networkmap_pid_file_identity {
 };
 
 /*
+ * A daemon without its owned PID file cannot be managed safely by service
+ * stop/restart callers. Preserve the publication error, using EIO if a
+ * failing lower layer returned without setting errno.
+ */
+static inline int
+networkmap_pid_file_publish_error(int saved_errno)
+{
+	return saved_errno > 0 ? saved_errno : EIO;
+}
+
+/*
  * Publication and cleanup share a stable lock so an exiting daemon cannot
  * unlink a replacement daemon's PID file after checking inode identity.
  * O_NOFOLLOW prevents a substituted lock-file symlink from being followed.

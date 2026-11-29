@@ -574,6 +574,23 @@ assert 'networkmap_pid_file_publish("/var/run/networkmap.pid"' in main_body
 assert 'networkmap_pid_file_remove("/var/run/networkmap.pid"' in clear_body
 assert 'fopen("/var/run/networkmap.pid", "w")' not in source
 assert 'remove("/var/run/networkmap.pid")' not in source
+pid_publish_failure = main_body[
+    main_body.index('if (networkmap_pid_file_publish("/var/run/networkmap.pid"'):
+    main_body.index("scan_now = 0;", main_body.index('if (networkmap_pid_file_publish("/var/run/networkmap.pid"'))
+]
+for token in (
+    "networkmap_pid_file_publish_error(errno)",
+    "errno = exit_status",
+    'perror("networkmap PID file publication")',
+    "clear_resources()",
+    "return exit_status",
+):
+    assert token in pid_publish_failure, token
+assert pid_publish_failure.index("networkmap_pid_file_publish_error(errno)") < pid_publish_failure.index("clear_resources()")
+assert pid_publish_failure.index("clear_resources()") < pid_publish_failure.index("return exit_status")
+assert main_body.index('if (networkmap_pid_file_publish("/var/run/networkmap.pid"') < main_body.index("nmap_init()")
+pid_publish_error = function_body(pid_policy, "networkmap_pid_file_publish_error(")
+assert "saved_errno > 0 ? saved_errno : EIO" in pid_publish_error
 
 pid_lock = function_body(pid_policy, "networkmap_pid_file_lock(")
 pid_publish = function_body(pid_policy, "networkmap_pid_file_publish(")
