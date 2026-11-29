@@ -994,6 +994,7 @@ handle_request(FILE *conn_fp, const conn_item_t *item)
 	unsigned long parsed_clen;
 	char *clen_end;
 	struct timeval body_timeout;
+	unsigned int body_timeout_seconds;
 	time_t if_modified_since = (time_t)-1;
 	struct mime_handler *handler;
 	struct stat st, *p_st = NULL;
@@ -1334,10 +1335,32 @@ handle_request(FILE *conn_fp, const conn_item_t *item)
 				   "Unable to enforce request body timeout.", conn_fp);
 			return;
 		}
+		body_timeout_seconds =
+			httpd_request_body_timeout_seconds((unsigned int)clen);
+		if (body_timeout_seconds == 0U) {
+			send_error(413, "Payload Too Large", NULL,
+				   "Request body exceeds the supported limit.", conn_fp);
+			return;
+		}
+
+		/*
+		 * SO_RCVTIMEO limits idle gaps; the absolute alarm also limits a
+		 * client that keeps a worker alive by dripping bytes just before
+		 * each idle timeout. SIGALRM is installed without SA_RESTART.
+		 */
+		request_timed_out = 0;
+		alarm(body_timeout_seconds);
 		if (handler->input)
 			handler->input(file, conn_fp, clen, boundary);
 		else
 			eat_post_data(conn_fp, clen);
+		alarm(0);
+		if (request_timed_out) {
+			clearerr(conn_fp);
+			send_error(408, "Request Timeout", NULL,
+				   "Request body exceeded its time budget.", conn_fp);
+			return;
+		}
 		try_pull_data(conn_fp, item->fd);
 	} else {
 		if (query)

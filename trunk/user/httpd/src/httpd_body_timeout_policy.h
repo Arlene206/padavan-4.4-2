@@ -5,6 +5,31 @@
 #include <sys/socket.h>
 #include <sys/time.h>
 
+#define HTTPD_BODY_TIMEOUT_GRACE_SECONDS 30U
+#define HTTPD_BODY_TIMEOUT_MIN_RATE_BYTES_PER_SECOND 32768U
+#define HTTPD_BODY_TIMEOUT_MAX_CONTENT_LENGTH 50000000U
+
+/*
+ * Give legitimate uploads a 30-second setup/latency allowance plus time at a
+ * minimum sustained rate of 32 KiB/s. This is an absolute request deadline;
+ * SO_RCVTIMEO separately handles an idle peer.
+ */
+static inline unsigned int
+httpd_request_body_timeout_seconds(unsigned int content_length)
+{
+	unsigned int transfer_seconds;
+
+	if (content_length > HTTPD_BODY_TIMEOUT_MAX_CONTENT_LENGTH) {
+		errno = EFBIG;
+		return 0U;
+	}
+	transfer_seconds = content_length /
+		HTTPD_BODY_TIMEOUT_MIN_RATE_BYTES_PER_SECOND;
+	if (content_length % HTTPD_BODY_TIMEOUT_MIN_RATE_BYTES_PER_SECOND)
+		++transfer_seconds;
+	return HTTPD_BODY_TIMEOUT_GRACE_SECONDS + transfer_seconds;
+}
+
 typedef int (*httpd_body_timeout_setsockopt_fn)(
 	int fd, int level, int option, const void *value, socklen_t value_length);
 

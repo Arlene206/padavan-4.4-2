@@ -89,6 +89,23 @@ test_errno_less_setter_failure_becomes_eio(void)
 }
 
 static void
+test_absolute_body_deadline_scales_and_caps_content_length(void)
+{
+	assert(httpd_request_body_timeout_seconds(0U) ==
+	       HTTPD_BODY_TIMEOUT_GRACE_SECONDS);
+	assert(httpd_request_body_timeout_seconds(1U) ==
+	       HTTPD_BODY_TIMEOUT_GRACE_SECONDS + 1U);
+	assert(httpd_request_body_timeout_seconds(32768U) ==
+	       HTTPD_BODY_TIMEOUT_GRACE_SECONDS + 1U);
+	assert(httpd_request_body_timeout_seconds(32769U) ==
+	       HTTPD_BODY_TIMEOUT_GRACE_SECONDS + 2U);
+	assert(httpd_request_body_timeout_seconds(50000000U) == 1556U);
+	errno = 0;
+	assert(httpd_request_body_timeout_seconds(50000001U) == 0U);
+	assert(errno == EFBIG);
+}
+
+static void
 test_invalid_socket_or_unbounded_timeout_fails_before_setter(void)
 {
 	struct timeval zero = {0, 0};
@@ -120,6 +137,7 @@ main(void)
 	test_success_installs_the_finite_receive_timeout();
 	test_setter_failure_is_preserved();
 	test_errno_less_setter_failure_becomes_eio();
+	test_absolute_body_deadline_scales_and_caps_content_length();
 	test_invalid_socket_or_unbounded_timeout_fails_before_setter();
 	puts("HTTPD fail-closed request-body timeout regression: PASS");
 	return 0;

@@ -39,11 +39,25 @@ assert "setsockopt(item->fd, SOL_SOCKET, SO_RCVTIMEO" not in request
 assert "SO_RCVTIMEO" in body_timeout_policy
 assert "errno = EIO;" in body_timeout_policy
 assert "timeout->tv_sec == 0 && timeout->tv_usec == 0" in body_timeout_policy
+assert "HTTPD_BODY_TIMEOUT_MIN_RATE_BYTES_PER_SECOND 32768U" in body_timeout_policy
+assert "content_length > HTTPD_BODY_TIMEOUT_MAX_CONTENT_LENGTH" in body_timeout_policy
+assert "errno = EFBIG;" in body_timeout_policy
+assert "alarm_action.sa_flags = 0;" in source
+deadline_pos = request.index("httpd_request_body_timeout_seconds((unsigned int)clen)")
+alarm_pos = request.index("alarm(body_timeout_seconds)", deadline_pos)
+consumer_pos = request.index("if (handler->input)", alarm_pos)
+cancel_pos = request.index("alarm(0)", consumer_pos)
+timeout_check_pos = request.index("if (request_timed_out)", cancel_pos)
+pull_pos = request.index("try_pull_data(conn_fp, item->fd)", timeout_check_pos)
+assert deadline_pos < alarm_pos < consumer_pos < cancel_pos < timeout_check_pos < pull_pos
+assert 'send_error(408, "Request Timeout"' in request[timeout_check_pos:pull_pos]
+assert "request_timed_out = 0;" in request[alarm_pos - 80:alarm_pos]
 
 for marker in (
     "test_success_installs_the_finite_receive_timeout",
     "test_setter_failure_is_preserved",
     "test_errno_less_setter_failure_becomes_eio",
+    "test_absolute_body_deadline_scales_and_caps_content_length",
     "test_invalid_socket_or_unbounded_timeout_fails_before_setter",
 ):
     assert marker in body_timeout_test, marker
