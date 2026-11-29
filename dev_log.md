@@ -1,3 +1,10 @@
+## 2026-11-29 — Preserve successful Pgp_send status and complete auth slices
+
+- Exact LPRng run `46237131153` again passed the GNU89 ASan/UBSan runtime tests, then exposed a second source-contract `NameError`: the checker called `md5_send` and `md5_receive` without extracting/aliasing those function slices. Added explicit extraction for both functions.
+- Reviewing the just-added Pgp_send common error status handling found a production control-flow bug: normal success fell through the `error:` label, so assigning `JFAIL` there would turn every completed send into a failure. Added an explicit successful `goto done` and a separate common return label; only error jumps now set `JFAIL`. The checker now asserts that normal completion bypasses the error label and that the error status assignment is inside that block.
+- Exact-head GNU89 ASan/UBSan, workflow source contract and XY-C1 validation are required for this correction.
+
+---
 ## 2026-11-29 — Correct the Pgp_send error-label source slice
 
 - The Pgp_send cleanup patch is committed, but review of its generated workflow assertion found that the Python string used a literal backslash-plus-`n` rather than the newline before the C `error:` label. Corrected the source-slice anchor before treating the source contract as meaningful.

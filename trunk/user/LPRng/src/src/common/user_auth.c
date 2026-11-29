@@ -1596,6 +1596,9 @@ int Pgp_send( int *sock, int transfer_timeout, char *tempfile,
 		}
 	}
 
+	Free_line_list(&pgp_info);
+	goto done;
+
  error:
 	status = JFAIL;
 	if( fd >= 0 ){
@@ -1626,6 +1629,7 @@ int Pgp_send( int *sock, int transfer_timeout, char *tempfile,
 		}
 	}
 	Free_line_list(&pgp_info);
+ done:
 	return(status);
 }
 

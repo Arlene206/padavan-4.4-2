@@ -55,9 +55,13 @@ jobs:
           key_start = source.index(" int md5key(")
           key_end = source.index("int md5_send(", key_start)
           key_function = source[key_start:key_end]
+          md5_send_start = source.index("int md5_send(")
+          md5_send_end = source.index("int md5_receive(", md5_send_start)
+          md5_send = source[md5_send_start:md5_send_end]
           receive_start = source.index("int md5_receive(")
           receive_end = source.index("int Pgp_get_pgppassfd(", receive_start)
           receive_function = source[receive_start:receive_end]
+          md5_receive = receive_function
           pgp_start = source.index("int Pgp_send(")
           pgp_end = source.index("int Pgp_receive(", pgp_start)
           pgp_send = source[pgp_start:pgp_end]
@@ -109,7 +113,11 @@ jobs:
                   assert re.search(r"if\s*\(\s*" + re.escape(match.group(1)) + r"\s*<\s*0\s*\)", tail), function_name + ": negative read is treated as EOF"
               assert matches, function_name + ": no read loops found"
           assert "fd = -1" in pgp_send
-          assert "status = JFAIL;" in pgp_send[pgp_send.index("\n error:"):]
+          error_label = pgp_send.index("\n error:")
+          done_label = pgp_send.index("\n done:")
+          assert "goto done;" in pgp_send[:error_label]
+          assert error_label < done_label
+          assert "status = JFAIL;" in pgp_send[error_label:done_label]
           assert "if( fd >= 0 )" in pgp_send and "if( tempfd >= 0 )" in pgp_send
           assert "goto error;" in pgp_send[pgp_send.index("if( (tempfd = Checkwrite(tempfile", pgp_send.index("if( not_a_ciphertext")):]
           require_read_error_guards(md5_send, "md5_send")
