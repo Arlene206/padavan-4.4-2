@@ -1,3 +1,11 @@
+## 2026-11-29 — Check LPD accept result before reading peer address
+
+- The LPD listener copied `cli_addr.sin_addr` through `inet_ntoa()` before checking whether `accept()` had returned a valid client descriptor. On an interrupted or failed accept, POSIX does not provide a valid peer address, so this read stale/uninitialized stack data and updated the global client address with an invalid value.
+- Moved the negative-descriptor guard ahead of peer-address formatting. Added an LPRng source-contract regression requiring every configured accept path to precede the guard and the guard to precede the address copy.
+- The focused LPRng workflow will compile/run the existing GNU89/ASan/UBSan policy suites and execute the updated source contract on the exact commit. This is a small source-safety correction; no runtime hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Bound networkmap NBNS name reads by received datagram length
 
 - `nbns_query()` previously trusted peer-controlled `number_of_names` after only checking `recvlen > 74`, which guaranteed one 18-byte name record but not the later records it could select. A truncated reply could therefore expose zero-filled fields beyond the received datagram and produce false device identification.

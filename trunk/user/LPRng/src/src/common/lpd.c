@@ -580,13 +580,13 @@ int main(int argc, char *argv[])
 		continue;
 	}
 
-	strcpy(clientaddr , inet_ntoa(cli_addr.sin_addr));
-	
 	if(clisockfd < 0)
         {
 	     //syslog(LOG_NOTICE, "LPD error: No clisockfd %d\n", LPRflag);
              continue;
         }
+
+	strcpy(clientaddr , inet_ntoa(cli_addr.sin_addr));
 
 	lock = file_lock("printer");
 //	if (busy!=FALSE)	/* 2004/09/10 by Joey, process nack in parent for LPR and Remote Prot */

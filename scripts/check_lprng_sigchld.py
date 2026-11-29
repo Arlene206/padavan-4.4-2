@@ -136,6 +136,18 @@ assert "para_buf[1]" not in read_branch
 assert "if (res_fread > (int)len)" in read_branch
 assert "select(sockfd + 1" in wait_body
 
+# accept(2) does not guarantee a peer sockaddr on failure. Never pass the
+# uninitialized cli_addr to inet_ntoa() until the descriptor has been checked.
+accept_dispatch = source.index("if(FD_ISSET(sockfd_ASUS, &rfds))")
+accept_guard = source.index("if(clisockfd < 0)", accept_dispatch)
+peer_address_copy = source.index("strcpy(clientaddr , inet_ntoa(cli_addr.sin_addr));", accept_dispatch)
+accept_calls = [
+    source.index("accept(sockfd_ASUS,", accept_dispatch),
+    source.index("accept(sockfd,", accept_dispatch),
+    source.index("accept(netfd,", accept_dispatch),
+]
+assert max(accept_calls) < accept_guard < peer_address_copy
+
 
 auth = Path("trunk/user/LPRng/src/src/common/user_auth.c").read_text()
 child_source = Path("trunk/user/LPRng/src/src/common/child.c").read_text()
