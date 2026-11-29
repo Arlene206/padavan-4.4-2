@@ -1,3 +1,10 @@
+## 2026-11-29 — Bound PPPD synchronous script and connection waits
+
+- Production defect: main.c::device_script() and synchronous run_program(..., wait=1) both used unbounded exact-child waitpid() EINTR loops, despite the same file already using the bounded PPPD wait policy for SIGCHLD reaping.
+- Reused the existing eight-interruption pppd_waitpid_with_retry() adapter for both blocking call sites. Exact-child semantics, tracked-child cleanup, connection accounting and the existing fatal error path are preserved; retry exhaustion now fails instead of spinning indefinitely.
+- Extended check_pppd_reap_wait.py to require both call sites to use the bounded helper and to permit a direct waitpid() only inside the single syscall adapter. Existing GNU89/Werror/ASan/UBSan wait-policy tests cover budget, exhaustion and non-EINTR errors.
+- Parent e816 exact-source Process lifecycle regression and source inventory PASS; this additional source-contract slice requires new exact-head Process and XY-C1 verification. No full MIPS/uClibc build or router L4 claim until XY-C1 Build/TRX/artifact complete.
+
 ## 2026-11-29 — Bound PPPD PAP passprompt pipe I/O interruptions
 
 - Production defect: `plugins/passprompt.c` retried parent-side password-pipe `read()` and blocking `waitpid(kid)` on EINTR without a retry limit. A sustained signal storm could hold PPP authentication in an unbounded retry loop.

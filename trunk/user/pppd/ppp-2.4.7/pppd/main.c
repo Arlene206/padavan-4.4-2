@@ -248,6 +248,8 @@ static void open_ccp __P((int));
 static void bad_signal __P((int));
 static void holdoff_end __P((void *));
 static void forget_child __P((int pid, int status));
+static pid_t pppd_waitpid_kernel_call(pid_t child, int *status,
+                                     int options, void *context);
 static int reap_kids __P((void));
 static void childwait_end __P((void *));
 
@@ -1898,11 +1900,9 @@ device_script(program, in, out, dont_wait)
 	record_child(pid, program, NULL, NULL, 1);
 	status = 0;
 	if (!dont_wait) {
-	    while (waitpid(pid, &status, 0) < 0) {
-		if (errno == EINTR)
-		    continue;
+	    if (pppd_waitpid_with_retry(pid, &status, 0,
+					pppd_waitpid_kernel_call, NULL) != pid)
 		fatal("error waiting for (dis)connection process: %m");
-	    }
 	    forget_child(pid, status);
 	    --conn_running;
 	}
@@ -2009,11 +2009,9 @@ run_program(prog, args, must_exist, done, arg, wait)
 	    dbglog("Script %s started (pid %d)", prog, pid);
 	record_child(pid, prog, done, arg, 0);
 	if (wait) {
-	    while (waitpid(pid, &status, 0) < 0) {
-		if (errno == EINTR)
-		    continue;
+	    if (pppd_waitpid_with_retry(pid, &status, 0,
+					pppd_waitpid_kernel_call, NULL) != pid)
 		fatal("error waiting for script %s: %m", prog);
-	    }
 	    forget_child(pid, status);
 	}
 	return pid;
