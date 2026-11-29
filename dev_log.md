@@ -1,3 +1,9 @@
+## 2026-11-29 — Update Networkmap socket test output contract
+
+- Exact Networkmap run on `ad8ba19a16d0a07a560a29ba94d2b715ae5ab87e` compiled and passed the expanded sanitizer test, including the corrected 16-byte partial-write fixture. The final source checker failed only because its expected stdout marker still named the earlier timeout-only test after the test was expanded to cover complete HTTP writes.
+- Updated the checker to require the new precise pass marker. Production and sanitizer tests passed in the parent run; exact-head source-contract rerun is required.
+
+---
 ## 2026-11-29 — Complete the short-write test payload
 
 - Static review before the exact-head Networkmap run completed found the new HTTP short-write fixture scripted 3 + 5 + 7 bytes, but the request literal is 16 bytes (`GET / HTTP/1.1\r\n`). Corrected the third fake send to accept the final 8 bytes; the production send-all loop was unchanged.

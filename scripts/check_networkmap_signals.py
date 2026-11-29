@@ -515,7 +515,7 @@ for expected in (
     "fake_fail_option = SO_SNDTIMEO",
     "fake_fail_option = SO_RCVTIMEO",
     "fake_fail_errno = 0",
-    "networkmap discovery socket timeouts fail closed: PASS",
+    "networkmap discovery socket timeouts and complete HTTP writes: PASS",
 ):
     assert expected in socket_timeout_test, expected
 
