@@ -1,3 +1,11 @@
+## 2026-11-29 — Correct QMI EINTR fixture state and handoff checkpoint
+
+- Exact-head USB/QMI run #46233477426 on `c8ae1fbe2a1819acd7c7b96b9ea7de5256763ac8` passed the earlier modem identity, WAN, credential, atomic-status publication and QMI credential integration checks, then failed only in the new short-write fixture: it left eight synthetic EINTR events queued after the final byte. Disable the injected partial-write mode when the final byte is emitted.
+- Exact-head AI handoff run #46233477403 found the rewritten live handoff omitted the required mandatory-checkpoint wording/section. Restore the canonical checkpoint semantics and all required section headings; do not relax the validator.
+- Process inventory #46233477370 passed. NVRAM audit #46233477383 and XY-C1 #46233477459 were still in progress at the last inspection. This is a focused test/contract correction; production QMI retry logic is unchanged.
+
+---
+
 ## 2026-11-29 — Bound QMI status-file EINTR retries
 
 - `modem_qmi_status_file_publish_pending()` and `modem_qmi_status_file_read()` retried interrupted writes/reads indefinitely. These operations establish the global modem-session recovery marker and read CID/PDH state; a signal storm could pin the RC/hotplug path instead of returning a retryable error.

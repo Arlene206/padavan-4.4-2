@@ -74,8 +74,10 @@ qmi_status_test_write(int fd, const void *buffer, size_t length)
 	}
 	if (qmi_status_test_write_partial_progress) {
 		count = write(fd, buffer, length > 1 ? 1 : length);
-		if (count > 0)
+		if (count > 0 && length > 1)
 			qmi_status_test_write_eintr_remaining = 8U;
+		else if (count > 0)
+			qmi_status_test_write_partial_progress = 0;
 		else
 			qmi_status_test_write_partial_progress = 0;
 		return count;

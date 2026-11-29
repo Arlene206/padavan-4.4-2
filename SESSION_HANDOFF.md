@@ -1,26 +1,39 @@
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
+- Repository: `Arlene206/padavan-4.4-2`; development branch `main`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and untouched.
-- Startup recovery and branch inventory were completed once for this session. Do not repeat the recovery or re-audit completed milestones.
-- QDMA TX descriptor-reclaim and queue-index policy/source-contract regression passes on exact main SHA `722a22a2c434f823a0cd39460fb714218de01699` (Actions #46232876220); AI handoff contract also passes (#46232876281).
-- XY-C1 firmware validation is still running against product-source SHA `a13dff387f28aade738e9cc901b0a497b7a55bee` (run #46232590083). Later main commits through `722a22a` only changed the QDMA checker and development log; no newer XY-C1 result is confirmed. Do not claim a current-main firmware artifact or hardware test.
-
-## Cross-session execution mandate
-
-Continue the stability/security stream across userland and kernel code. Prefer bounded production fixes with regression coverage. Each logical source/test task is one complete Git tree and one atomic commit directly to `main`, published with a non-forced expected-SHA ref update. Never create a development branch or modify the frozen backup.
+- Startup recovery and branch inventory were completed once in this session. Do not repeat recovery or re-audit completed milestones.
+- QDMA TX reclaim-chain/queue-index tests and source contract pass on `722a22a2c434f823a0cd39460fb714218de01699` (Actions #46232876220); AI handoff also passed there (#46232876281).
+- This session's QMI EINTR change is on `c8ae1fbe2a1819acd7c7b96b9ea7de5256763ac8`. Its first exact-head USB/QMI run exposed a defect in the injected write-test fixture; production tests before that final case passed. The first AI handoff run exposed omitted mandatory checkpoint wording, now corrected in this commit.
 
 ## Active task
 
-- QMI status-file publication and reads in `trunk/user/rc/src/modem_qmi_status_file.h` previously retried `read()` and `write()` on `EINTR` without a bound. A sustained signal stream could pin an RC/hotplug path while it holds the global modem-session lock or publishes the durable pending-session marker.
-- The bounded-I/O correction uses the existing `rc_io_retry_policy.h` budget (eight consecutive `EINTR` retries), resets the budget after positive progress, and propagates exhausted `EINTR` without converting it into false absence/success. Regression coverage injects repeated interruptions into the production read/write call sites; the USB/QMI workflow source contract pins the integration.
-- A local sparse clone could not be created because the GitHub clone endpoint was unreachable. Exact-head USB/QMI sanitizer/source-contract and XY-C1 checks are therefore required for host and target validation.
+- Bound the QMI status-file read/write EINTR retry loops in `trunk/user/rc/src/modem_qmi_status_file.h` to the shared policy's eight consecutive retries, resetting after positive I/O progress.
+- Regression cases inject repeated EINTR into both production I/O sites, test success at the retry boundary and test retry-budget reset across short reads/writes and the overflow probe.
+- The first fixture failure was test-only: the one-byte write adapter kept injecting EINTR after the final byte, leaving its artificial counter nonzero. The adapter now disables partial-write mode on its last byte. The first documentation failure was also contract-only: this handoff now restores the mandatory checkpoint section and exact required wording.
+- A local sparse clone could not be created because the GitHub clone endpoint was unreachable. Exact-head Actions provide host and target evidence.
+
+## Verification boundary
+
+- QMI commit `c8ae1fbe2a1819acd7c7b96b9ea7de5256763ac8`: USB workflow #46233477426 failed at `modem_qmi_status_file.c:362` because the injected partial-write fixture left eight synthetic EINTRs queued after the final byte. The preceding USB/WDM/NDIS tests, QMI credential tests, atomic status-file publication test, and other earlier checks passed. This is a test-fixture failure, not a reported production-source failure.
+- AI handoff workflow #46233477403 failed because the replacement handoff omitted the required mandatory-checkpoint statement/section. The checker identified that exact missing contract.
+- Process inventory workflow #46233477370 passed on the same SHA. NVRAM transaction audit #46233477383 and XY-C1 firmware validation #46233477459 were in progress at last inspection.
+- No local build, successful XY-C1 build/TRX/artifact for this QMI source SHA, or physical hardware/L4 result is claimed.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional.
+
+Before context exhaustion, inspect the latest main SHA and exact-head Actions for the active slice. Incorporate any material PASS/FAIL/PENDING transition into the next action. If all checkpoint facts and the first action remain accurate, leave the handoff untouched and do not create a no-op commit.
+
+# Cross-session execution mandate
+
+Continue stability and security fixes across userland and kernel code. Prefer bounded production fixes with regression coverage. Each logical task is one atomic main commit: create all blobs, one complete Git tree, one commit, then a non-forced expected-SHA update. Never create development branches or PRs and never modify the frozen backup. Pending CI does not block independent work.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head USB modem identity/QMI workflow, Process inventory/lifecycle, AI handoff and XY-C1 run for the latest main SHA. Diagnose any FAIL from its first causal log; pending XY-C1 checks do not block independent work.
-2. If the source/header/test contract passes, continue with a separate userland stability/security defect beyond the already bounded QMI status-file I/O path.
-3. Keep the XY-C1 result for `a13dff387f28aade738e9cc901b0a497b7a55bee` separate from later documentation/checker SHAs. An older-source firmware build must not be described as a build of a newer product-source SHA.
-4. Update this live checkpoint only when the active task or next action materially changes. Do not churn roadmap or other handoff documents.
+1. Inspect USB/QMI workflow, AI docs, Process inventory, NVRAM audit and XY-C1 Build/TRX/artifact runs for the corrective commit from this checkpoint. Fix any actual failed step from its first causal log.
+2. If the bounded QMI regression/source contract passes, move to a separate stability/security defect outside the QMI status-file I/O slice; do not wait on pending XY-C1 checks.
+3. Maintain the exact-SHA boundary: XY-C1 for an earlier source SHA does not verify newer product-source changes. Hardware L4 remains unverified.
 
-No local firmware build, TRX artifact, device runtime or L4 hardware behavior is claimed unless exact-SHA evidence is retrieved.
+Do not fabricate commits, test results, firmware artifacts or hardware checks. Before context exhaustion, keep this checkpoint accurate; do not churn the roadmap unless a whole-repository priority or module status materially changes.
