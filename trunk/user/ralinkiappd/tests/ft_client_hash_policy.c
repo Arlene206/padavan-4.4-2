@@ -68,12 +68,36 @@ test_chain_operations_are_bounded_and_reversible(void)
 	assert(!ft_client_hash_unlink(&head, NULL, 3));
 }
 
+
+static void
+test_cyclic_chain_is_bounded(void)
+{
+	FT_CLIENT_INFO entries[3] = {
+		{ 1, NULL },
+		{ 1, NULL },
+		{ 0, NULL }
+	};
+	FT_CLIENT_INFO *head = &entries[0];
+
+	/* A corrupted bucket must not make append/unlink spin forever. */
+	entries[0].next = &entries[1];
+	entries[1].next = &entries[0];
+	assert(!ft_client_hash_append(&head, &entries[2], 2));
+	assert(!ft_client_hash_unlink(&head, &entries[2], 2));
+	assert(head == &entries[0]);
+	assert(entries[0].next == &entries[1]);
+	assert(entries[1].next == &entries[0]);
+	assert(entries[2].next == NULL);
+}
+
+
 int
 main(void)
 {
 	test_full_table_is_not_reusable();
 	test_reused_slot_loses_stale_chain_link();
 	test_chain_operations_are_bounded_and_reversible();
+	test_cyclic_chain_is_bounded();
 	puts("Ralink IAPP FT client hash slot policy: PASS");
 	return 0;
 }

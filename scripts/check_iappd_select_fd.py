@@ -155,7 +155,8 @@ def main() -> None:
     lifecycle_test = (ROOT / "trunk/user/ralinkiappd/tests/iappd_lifecycle.sh").read_text(encoding="utf-8")
     require("test_full_table_is_not_reusable" in hash_test and
             "test_reused_slot_loses_stale_chain_link" in hash_test and
-            "test_chain_operations_are_bounded_and_reversible" in hash_test,
+            "test_chain_operations_are_bounded_and_reversible" in hash_test and
+            "test_cyclic_chain_is_bounded" in hash_test,
             "FT client hash policy regression must cover full tables, stale links, and bounded unlink")
     require("tests/ft_client_hash_policy.c" in lifecycle_test and
             "FT client hash-slot regression failed" in lifecycle_test,

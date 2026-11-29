@@ -1,3 +1,22 @@
+## 2026-11-29 — Exercise cyclic FT hash-chain corruption bounds
+
+- Parent main SHA: `5acc4530ecb025d4cd318a1d7075ad17a6e503d4`. On this SHA, IAPP lifecycle #46208422805 and AI handoff #46208422767 passed; process inventory #46208422747 passed. XY-C1 firmware #46208422743, NVRAM #46208422741 and Process fail-closed #46208422762 were still running at last poll. Full state: Process lifecycle inventory - 5acc4530ecb025d4cd318a1d7075ad17a6e503d4 #46208422747: success; XY-C1 Firmware Validation #46208422743: in_progress; NVRAM transaction boundary audit #46208422741: in_progress; Process inventory and lifecycle fail-closed regression #46208422762: in_progress; Ralink IAPP daemon firewall lifecycle regression #46208422805: success; AI handoff documentation contract #46208422767: success.
+- Extended the real helper regression with a deliberately cyclic two-node bucket. Both bounded append and bounded unlink must refuse a missing target within the supplied capacity and preserve all links; this protects the daemon against an accidental/corrupt cycle becoming a CPU hang.
+- The IAPP workflow already compiles and runs this test under GNU89 with ASan/UBSan; the source checker now requires the cycle case. This follow-up changes tests/checker/docs only, not shipped C behavior.
+- Exact-head IAPP and AI checks for THIS COMMIT pending. No router/hardware L4 claim.
+
+## First action for the next GPT
+
+1. Inspect exact-head IAPP host/ASan/UBSan and XY-C1 MIPS optional-event-log jobs; then verify exact-head firmware Build/TRX/artifact because the previous source commit changed product C.
+2. Check whether the parent XY-C1/NVRAM/Process jobs finished, but do not treat their results as this test-only descendant's direct evidence unless they are explicitly attached to the descendant SHA.
+3. Continue with the next concrete P1 stability/security defect in a different subsystem and keep the backup frozen.
+
+## Session boundary
+
+Continue on `main` only; use atomic tree/commit and expected-SHA non-force updates.
+
+---
+
 ## 2026-11-29 — Preserve FT station identity when the client cache is full
 
 - Parent main SHA: `dfd9ae2477c432df16ff88047b7d0b3f936fb429`. The current QMI follow-up is green: USB modem run #46207711529 and AI handoff run #46207711526 passed on exact SHA `dfd9ae2...`. IAPP baseline run #46169864077 passed on `a3d886a...`, including the Linux lifecycle/source-contract job and optional XY-C1 MIPS event-log compile; the IAPP code is unchanged between that baseline and this parent.

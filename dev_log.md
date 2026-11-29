@@ -1,3 +1,12 @@
+## 2026-11-29 08:37:00 CST (UTC+8) — Add cyclic FT hash-chain boundedness test
+
+- Parent SHA: `5acc4530ecb025d4cd318a1d7075ad17a6e503d4`. Parent results: IAPP #46208422805 PASS (both host/source-contract and XY-C1 optional target compile), AI docs #46208422767 PASS, Process inventory #46208422747 PASS; XY-C1 firmware #46208422743, NVRAM #46208422741 and Process fail-closed #46208422762 were running at last poll.
+- Added a cycle fixture for the actual `ft_client_hash_policy.h` helpers. A two-node cycle must cause append and missing-node unlink to return false after the capacity bound and leave the cyclic links untouched. The checker requires this regression, and the already-wired IAPP GNU89 ASan/UBSan run executes it.
+- Test/checker/docs-only; no production source change. Exact-head CI pending.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:36:00 CST (UTC+8) — Fail closed when the IAPP FT client cache cannot record a station
 
 - Parent SHA: `dfd9ae2477c432df16ff88047b7d0b3f936fb429`. Exact QMI checks on `dfd9ae2...`: USB #46207711529 PASS, AI handoff #46207711526 PASS. IAPP source-identical baseline `a3d886a...`: IAPP lifecycle #46169864077 PASS (host regression/source contract and optional XY-C1 MIPS compile); XY-C1 firmware #46169863881 PASS.
