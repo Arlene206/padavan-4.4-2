@@ -120,4 +120,37 @@ networkmap_arp_datagram_fits(size_t received_length, size_t buffer_capacity)
 	return buffer_capacity != 0U && received_length <= buffer_capacity;
 }
 
+#define NETWORKMAP_PROBE_PENDING_MAX 15U
+#define NETWORKMAP_PROBE_SUCCESS_DELAY 224U
+#define NETWORKMAP_PROBE_RETRY_DELAY 240U
+
+/*
+ * Keep local transmit failures separate from missing peer responses. Only a
+ * successfully sent ARP request is eligible to increment the 4-bit pending
+ * counter; failed sends get a shorter retry delay without aging the client.
+ */
+static inline int
+networkmap_probe_record_send_result(int send_status,
+				    unsigned int current_pending,
+				    unsigned char *next_pending,
+				    unsigned char *next_skip_ping)
+{
+	if (!next_pending || !next_skip_ping ||
+	    current_pending > NETWORKMAP_PROBE_PENDING_MAX) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	*next_pending = (unsigned char)current_pending;
+	if (send_status == 0) {
+		if (current_pending < NETWORKMAP_PROBE_PENDING_MAX)
+			++*next_pending;
+		*next_skip_ping = NETWORKMAP_PROBE_SUCCESS_DELAY;
+		return 1;
+	}
+
+	*next_skip_ping = NETWORKMAP_PROBE_RETRY_DELAY;
+	return 0;
+}
+
 #endif

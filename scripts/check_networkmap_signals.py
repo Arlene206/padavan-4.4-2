@@ -215,6 +215,28 @@ arp_test = (ROOT / "trunk/user/networkmap/src/tests/networkmap_arp_policy.c").re
 assert "networkmap_arp_datagram_fits(size_t received_length" in arp_policy
 assert "networkmap_arp_datagram_fits(1500U, 64U)" in arp_test
 assert "test_truncated_arp_datagrams_are_rejected" in arp_test
+
+probe_policy = function_body(
+    arp_policy, "networkmap_probe_record_send_result(")
+probe_loop = function_body(source, "nmap_ping_hosts_again(void)")
+assert "sent_status" not in probe_loop
+assert "send_status = sent_arppacket(arp_sockfd, &in);" in probe_loop
+assert "networkmap_probe_record_send_result(" in probe_loop
+probe_result = probe_loop.index("networkmap_probe_record_send_result(")
+pending_update = probe_loop.index("item->pending = next_pending;", probe_result)
+delay_update = probe_loop.index("item->skip_ping = next_skip_ping;", probe_result)
+assert probe_result < pending_update < delay_update
+assert "if (send_status == 0)" in probe_policy
+assert "*next_skip_ping = NETWORKMAP_PROBE_RETRY_DELAY;" in probe_policy
+assert "*next_skip_ping = NETWORKMAP_PROBE_SUCCESS_DELAY;" in probe_policy
+for marker in (
+    "test_failed_local_probe_does_not_age_client",
+    "test_successful_probe_increments_pending_and_sets_normal_delay",
+    "test_probe_pending_saturates_without_four_bit_wraparound",
+    "test_probe_result_rejects_invalid_output_or_pending_state",
+):
+    assert marker in arp_test, marker
+
 short_continue = receive.index("continue;", short_frame)
 packet_access = receive.index("arp_ptr = (ARP_HEADER*)buffer;", short_continue)
 header_check = receive.index("networkmap_arp_frame_is_supported(", packet_access)

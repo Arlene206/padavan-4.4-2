@@ -16,10 +16,72 @@ test_truncated_arp_datagrams_are_rejected(void)
 	assert(!networkmap_arp_datagram_fits(1U, 0U));
 }
 
+
+static void
+test_failed_local_probe_does_not_age_client(void)
+{
+	unsigned char pending = 2;
+	unsigned char skip_ping = 0;
+
+	assert(networkmap_probe_record_send_result(
+		1, 2U, &pending, &skip_ping) == 0);
+	assert(pending == 2U);
+	assert(skip_ping == NETWORKMAP_PROBE_RETRY_DELAY);
+}
+
+static void
+test_successful_probe_increments_pending_and_sets_normal_delay(void)
+{
+	unsigned char pending = 0;
+	unsigned char skip_ping = 0;
+
+	assert(networkmap_probe_record_send_result(
+		0, 0U, &pending, &skip_ping) == 1);
+	assert(pending == 1U);
+	assert(skip_ping == NETWORKMAP_PROBE_SUCCESS_DELAY);
+}
+
+static void
+test_probe_pending_saturates_without_four_bit_wraparound(void)
+{
+	unsigned char pending = NETWORKMAP_PROBE_PENDING_MAX;
+	unsigned char skip_ping = 0;
+
+	assert(networkmap_probe_record_send_result(
+		0, NETWORKMAP_PROBE_PENDING_MAX, &pending, &skip_ping) == 1);
+	assert(pending == NETWORKMAP_PROBE_PENDING_MAX);
+	assert(skip_ping == NETWORKMAP_PROBE_SUCCESS_DELAY);
+}
+
+static void
+test_probe_result_rejects_invalid_output_or_pending_state(void)
+{
+	unsigned char pending = 1;
+	unsigned char skip_ping = 1;
+
+	errno = 0;
+	assert(networkmap_probe_record_send_result(
+		0, 0U, NULL, &skip_ping) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(networkmap_probe_record_send_result(
+		0, 0U, &pending, NULL) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(networkmap_probe_record_send_result(
+		0, NETWORKMAP_PROBE_PENDING_MAX + 1U,
+		&pending, &skip_ping) == -1);
+	assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
 	test_truncated_arp_datagrams_are_rejected();
+	test_failed_local_probe_does_not_age_client();
+	test_successful_probe_increments_pending_and_sets_normal_delay();
+	test_probe_pending_saturates_without_four_bit_wraparound();
+	test_probe_result_rejects_invalid_output_or_pending_state();
 	static const unsigned char valid_mac[6] = {
 		0x02, 0x11, 0x22, 0x33, 0x44, 0x55
 	};

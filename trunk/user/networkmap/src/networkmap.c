@@ -595,6 +595,8 @@ nmap_ping_hosts_again(void)
 {
 	NET_CLIENT *item;
 	int need_update_file = 0;
+	int send_status;
+	unsigned char next_pending, next_skip_ping;
 	struct in_addr in;
 
 	SLIST_FOREACH(item, &net_clients.head, entry) {
@@ -619,10 +621,13 @@ nmap_ping_hosts_again(void)
 		item->skip_ping++;
 		
 		if (!item->skip_ping) {
-			item->pending++;
-			item->skip_ping = 224; // next ping after ~60s
-			
-			sent_arppacket(arp_sockfd, &in);
+			send_status = sent_arppacket(arp_sockfd, &in);
+			if (networkmap_probe_record_send_result(
+				    send_status, item->pending,
+				    &next_pending, &next_skip_ping) < 0)
+				continue;
+			item->pending = next_pending;
+			item->skip_ping = next_skip_ping;
 		}
 	}
 
