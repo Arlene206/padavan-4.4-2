@@ -13,6 +13,7 @@
 
 #include "dev_info.h"
 #include "usb_info.h"
+#include "usb_inventory_policy.h"
 #include "disk_io_tools.h"
 
 static int is_valid_sysfs_component(const char *value);
@@ -567,25 +568,41 @@ usb_info_t *get_usb_info(void)
 	FILE *fp;
 	char line[256];
 	int skip;
+	int read_error = 0, truncated_line = 0;
+	int allocation_error = 0, close_error = 0;
+	int snapshot_errno = 0;
 	usb_info_t *usb_info_list, *new_dev, *old_dev;
 
+	usb_info_list = NULL;
+	old_dev = NULL;
+	new_dev = NULL;
 	fp = fopen(USB_BUS_PATH, "r");
 	if (!fp)
 		return NULL;
 
 	if (!fgets(line, sizeof(line), fp)) {
-		fclose(fp);
-		return NULL;
+		read_error = 1;
+		snapshot_errno = EIO;
+		goto usb_info_finalize;
+	}
+	if (!strchr(line, '\n') && !feof(fp)) {
+		truncated_line = 1;
+		snapshot_errno = EOVERFLOW;
+		goto usb_info_finalize;
 	}
 
 	skip = 0;
-	old_dev = NULL;
-	new_dev = NULL;
-	usb_info_list = NULL;
 	while (fgets(line, sizeof(line), fp)) {
 		char *ptr;
 		int id_parent;
-		
+
+		/* A full buffer without a record terminator is not a complete row. */
+		if (!strchr(line, '\n') && !feof(fp)) {
+			truncated_line = 1;
+			snapshot_errno = EOVERFLOW;
+			break;
+		}
+
 		if ((ptr = strchr(line, '\n')))
 			*ptr = 0;
 
@@ -607,9 +624,12 @@ usb_info_t *get_usb_info(void)
 				continue;
 			}
 			new_dev = malloc(sizeof(usb_info_t));
-			if (!new_dev)
-				goto usb_info_exit;
-			
+			if (!new_dev) {
+				allocation_error = 1;
+				snapshot_errno = ENOMEM;
+				break;
+			}
+
 			memset(new_dev, 0, sizeof(usb_info_t));
 			new_dev->dev_type = DEVICE_TYPE_UNKNOWN;
 			new_dev->id_parent = id_parent;
@@ -694,10 +714,28 @@ usb_info_t *get_usb_info(void)
 		default:
 			break;
 		}
+		if (allocation_error)
+			break;
 	}
 
-usb_info_exit:
-	fclose(fp);
+usb_info_finalize:
+	if (ferror(fp)) {
+		read_error = 1;
+		if (!snapshot_errno)
+			snapshot_errno = EIO;
+	}
+	if (fclose(fp) != 0) {
+		close_error = 1;
+		if (!snapshot_errno)
+			snapshot_errno = EIO;
+	}
+	if (!usb_inventory_snapshot_is_complete(read_error, truncated_line,
+					 allocation_error, close_error)) {
+		/* Never return an apparently valid prefix of the USB inventory. */
+		free_usb_info(usb_info_list);
+		errno = snapshot_errno ? snapshot_errno : EIO;
+		return NULL;
+	}
 
 	for (new_dev = usb_info_list; new_dev != NULL; new_dev = new_dev->next) {
 		if (!new_dev->port_root) {

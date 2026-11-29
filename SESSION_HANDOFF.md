@@ -1,3 +1,23 @@
+## 2026-11-29 — Reject partial USB topology snapshots
+
+- Parent main SHA: `0f16ce624a885bc7a66577a1810cd966f90e2e23`. Frozen backup remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact-head parent checks: IAPP lifecycle #46208560761 PASS (GNU89/ASan/UBSan regression and optional XY-C1 MIPS IAPP compile), AI handoff #46208560804 PASS, Process inventory #46208560756 PASS, NVRAM transaction audit #46208560736 PASS. XY-C1 firmware run #46208422743 was still IN_PROGRESS, but it belongs to older product SHA `5acc4530...` and is not evidence for this commit.
+- Confirmed defect in `libdisk/src/usb_info.c:get_usb_info()`: allocation failure returned the already accumulated device-list prefix; stream read errors and close errors were ignored; and a line filling the 256-byte buffer without a newline could be parsed as a complete record. This inventory feeds USB modem safe-eject port validation (`services_usb.c`) and the USB-port status endpoint (`aidisk.c`).
+- The reader now fails the whole snapshot on read error, truncated line, allocation failure or close failure; it frees all accumulated nodes and returns NULL with EIO/EOVERFLOW/ENOMEM instead of publishing a plausible partial list. Added `usb_inventory_policy.h`, a standalone GNU89 policy test, workflow push/PR path coverage, an ASan/UBSan step and source-contract assertions for failure handling/order.
+- Local standalone policy compile/run: PASS with `-std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined`, ASan leak detection and UBSan halt-on-error. Full libdisk build, target firmware build and hardware tests are NOT RUN; exact-head Actions are pending.
+
+## First action for the next GPT
+
+1. Inspect the exact-head USB storage hotplug workflow for THIS COMMIT; fix any sanitizer or source-contract failure at the causal line.
+2. Inspect exact-head XY-C1 firmware Build, TRX validation and artifact upload, because `usb_info.c` is shipped production code. Do not inherit the pending `5acc453...` build result.
+3. Continue another concrete cross-subsystem reliability/security defect after verification. Preserve the frozen backup and use atomic expected-SHA updates.
+
+## Session boundary
+
+Continue on `main` only. Do not repeat startup recovery; preserve exact SHA and CI state in the next handoff.
+
+---
+
 ## 2026-11-29 — Exercise cyclic FT hash-chain corruption bounds
 
 - Parent main SHA: `5acc4530ecb025d4cd318a1d7075ad17a6e503d4`. On this SHA, IAPP lifecycle #46208422805 and AI handoff #46208422767 passed; process inventory #46208422747 passed. XY-C1 firmware #46208422743, NVRAM #46208422741 and Process fail-closed #46208422762 were still running at last poll. Full state: Process lifecycle inventory - 5acc4530ecb025d4cd318a1d7075ad17a6e503d4 #46208422747: success; XY-C1 Firmware Validation #46208422743: in_progress; NVRAM transaction boundary audit #46208422741: in_progress; Process inventory and lifecycle fail-closed regression #46208422762: in_progress; Ralink IAPP daemon firewall lifecycle regression #46208422805: success; AI handoff documentation contract #46208422767: success.

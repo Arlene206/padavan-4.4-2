@@ -1,3 +1,14 @@
+## 2026-11-29 08:43:00 CST (UTC+8) — Fail closed on incomplete USB topology reads
+
+- Parent SHA: `0f16ce624a885bc7a66577a1810cd966f90e2e23`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Parent exact-head checks: IAPP #46208560761 PASS, AI handoff #46208560804 PASS, Process inventory #46208560756 PASS, NVRAM transaction audit #46208560736 PASS. Older XY-C1 firmware #46208422743 was IN_PROGRESS for source SHA `5acc453...`, not this upcoming commit.
+- Fixed `get_usb_info()` so read error, full-buffer unterminated record, malloc failure, or fclose failure discards and frees the entire partial list; the API now returns NULL with a failure errno instead of publishing an incomplete topology.
+- Added `usb_inventory_snapshot_is_complete()` and a GNU89 regression that accepts only all-zero status and rejects each individual failure/negative status. The standalone test compiled and passed locally under ASan/UBSan with leak detection. Wired it into `storage-hotplug-stability.yml` and added source integration assertions. Full libdisk/XY-C1 build not run locally.
+- Exact-head CI for the resulting commit pending.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:37:00 CST (UTC+8) — Add cyclic FT hash-chain boundedness test
 
 - Parent SHA: `5acc4530ecb025d4cd318a1d7075ad17a6e503d4`. Parent results: IAPP #46208422805 PASS (both host/source-contract and XY-C1 optional target compile), AI docs #46208422767 PASS, Process inventory #46208422747 PASS; XY-C1 firmware #46208422743, NVRAM #46208422741 and Process fail-closed #46208422762 were running at last poll.

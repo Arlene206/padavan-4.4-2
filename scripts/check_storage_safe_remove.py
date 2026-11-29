@@ -100,6 +100,9 @@ require("return 1;" in body(_shell_probe, "func probe()"),
 
 libdisk = read("trunk/user/libdisk/src/disk_initial.c")
 disk_policy = read("trunk/user/libdisk/src/disk_inventory_policy.h")
+usb_info_source = read("trunk/user/libdisk/src/usb_info.c")
+usb_inventory_policy = read("trunk/user/libdisk/src/usb_inventory_policy.h")
+usb_inventory_test = read("trunk/user/libdisk/src/tests/usb_inventory_policy.c")
 disk_policy_test = read("trunk/user/libdisk/src/tests/disk_inventory_policy.c")
 swap_policy = read("trunk/user/libdisk/src/storage_swap_policy.h")
 swap_policy_test = read("trunk/user/rc/src/tests/storage_swap_policy.c")
@@ -1978,3 +1981,48 @@ require('nvram_set_int_temp("usb_hotplug_ms", 1)' not in safe_remove_retry and
         "safe-removal caller must not rely on a short-lived process alarm")
 require("cannot queue storage application restart after safe removal" in safe_remove_retry,
         "safe-removal retry queue failure must be reported")
+
+# USB topology enumeration is a single snapshot used by modem safe-eject and
+# web USB-port reporting. Never publish a partial linked-list prefix.
+usb_get_info = body(usb_info_source, "usb_info_t *get_usb_info(void)")
+for token in (
+    "usb_inventory_snapshot_is_complete(read_error, truncated_line",
+    "if (ferror(fp))",
+    "if (fclose(fp) != 0)",
+    "allocation_error = 1;",
+    "truncated_line = 1;",
+    "free_usb_info(usb_info_list);",
+):
+    require(token in usb_get_info,
+            "USB inventory snapshot failure handling missing " + token)
+require("if (!strchr(line, '\\n') && !feof(fp))" in usb_get_info,
+        "USB inventory must reject an overlong record instead of parsing its fragment")
+failure_gate = usb_get_info.index("if (!usb_inventory_snapshot_is_complete(")
+failure_free = usb_get_info.index("free_usb_info(usb_info_list);", failure_gate)
+failure_return = usb_get_info.index("return NULL;", failure_free)
+port_resolution = usb_get_info.index("for (new_dev = usb_info_list;", failure_return)
+require(usb_get_info.index("if (ferror(fp))") < usb_get_info.index("if (fclose(fp) != 0)") <
+        failure_gate < failure_free < failure_return < port_resolution,
+        "incomplete USB inventory must be freed and rejected before publication")
+for token in (
+    "test_only_complete_inventory_snapshots_are_published",
+    "usb_inventory_snapshot_is_complete(1, 0, 0, 0)",
+    "usb_inventory_snapshot_is_complete(0, 1, 0, 0)",
+    "usb_inventory_snapshot_is_complete(0, 0, 1, 0)",
+    "usb_inventory_snapshot_is_complete(0, 0, 0, 1)",
+):
+    require(token in usb_inventory_test,
+            "USB inventory completeness regression missing " + token)
+require("usb_inventory_snapshot_is_complete" in usb_inventory_policy,
+        "USB inventory policy helper missing")
+storage_workflow = read(".github/workflows/storage-hotplug-stability.yml")
+for path in (
+    "trunk/user/libdisk/src/usb_info.c",
+    "trunk/user/libdisk/src/usb_inventory_policy.h",
+    "trunk/user/libdisk/src/tests/usb_inventory_policy.c",
+):
+    require(storage_workflow.count(path) >= 2,
+            "storage workflow must watch USB inventory file in push and PR filters: " + path)
+require("tests/usb_inventory_policy.c" in storage_workflow and
+        "ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-inventory-policy" in storage_workflow,
+        "storage workflow must execute the USB inventory sanitizer regression")

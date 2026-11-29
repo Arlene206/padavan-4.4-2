@@ -57,6 +57,9 @@ on:
       - "trunk/user/libdisk/src/disk_initial.c"
       - "trunk/user/libdisk/src/disk_initial.h"
       - "trunk/user/libdisk/src/disk_inventory_policy.h"
+      - "trunk/user/libdisk/src/usb_info.c"
+      - "trunk/user/libdisk/src/usb_inventory_policy.h"
+      - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
       - "trunk/user/libdisk/src/tests/disk_inventory_policy.c"
       - "scripts/check_storage_safe_remove.py"
       - "trunk/user/libdisk/src/storage_swap_policy.h"
@@ -166,6 +169,9 @@ on:
       - "trunk/user/libdisk/src/disk_initial.c"
       - "trunk/user/libdisk/src/disk_initial.h"
       - "trunk/user/libdisk/src/disk_inventory_policy.h"
+      - "trunk/user/libdisk/src/usb_info.c"
+      - "trunk/user/libdisk/src/usb_inventory_policy.h"
+      - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
       - "trunk/user/libdisk/src/tests/disk_inventory_policy.c"
       - "scripts/check_storage_safe_remove.py"
       - "trunk/user/libdisk/src/storage_swap_policy.h"
@@ -472,6 +478,11 @@ jobs:
             trunk/user/libdisk/src/tests/disk_inventory_policy.c \
             -o /tmp/disk-inventory-policy
           /tmp/disk-inventory-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/libdisk/src \
+            trunk/user/libdisk/src/tests/usb_inventory_policy.c \
+            -o /tmp/usb-inventory-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-inventory-policy
           cc -std=gnu89 -Wall -Wextra -Werror \
             -I trunk/user/rc/src \
             -I trunk/user/shared/src \
