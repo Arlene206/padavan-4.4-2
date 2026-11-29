@@ -1,42 +1,37 @@
 # Current continuation checkpoint — 2026-11-29
 
-This checkpoint supersedes older active-task and validation statements below. Continue directly from live `main`; startup recovery has already been completed and must not be repeated.
+This checkpoint supersedes older active-task and validation statements below. Continue directly from live `main`; one-time bootstrap recovery and branch inspection are already complete.
 
 ## Live Git state
 
-- Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent main SHA for this atomic engineering slice: `5831010b551db91095dcfeace685385eaba08a26`; resulting commit is THIS COMMIT. Fetch live `main` for its resulting SHA.
-- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Preserve it; never write to it.
-- All source, tests, workflow, handoff and log changes are one complete Git tree/commit. Main is updated only with `force:false` and `expected_sha`.
+- Repository: `Arlene206/padavan-4.4-2`, active branch `main`.
+- Parent main SHA for this small checker/handoff correction: `b6a16fc66dd4c10ffc9ff1d7afc7e767500bbd9e`; resulting commit is THIS COMMIT.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve unchanged.
+- All files in this correction are prepared in one complete Git tree and one commit. Main update uses `force:false`, `expected_sha`; never rewrite history.
 
-## Current source slice: fix SmartDNS daemon argument vector
+## Current source slice: SmartDNS coredump argv
 
-- `trunk/user/smartdns/smartdns.sh` assembled the optional coredump flag in a string and passed it as one quoted argument. With coredumps disabled it passed an unnecessary empty argv; enabled it passed the single string `" -S"` rather than the discrete `-S` option. The same flawed pattern was used by normal startup, fallback launch and previous-instance restoration.
-- One launch helper now builds the fixed argv explicitly: `-S` is present only as its own token when `sdns_coredump=1`; disabled/empty selectors pass no extra token; malformed selectors fail closed. No user-controlled value is re-parsed as shell syntax.
-- Regression: `trunk/user/smartdns/tests/smartdns_launch_arguments.sh` captures the mock daemon's exact argv for disabled, enabled, empty and invalid-selector cases. DNSMasq lifecycle workflow runs shell syntax, argv regression and SmartDNS source contracts.
-- Exact-head DNSMasq lifecycle and XY-C1 firmware validation are pending. XY-C1 already covers `trunk/user/smartdns/**`. Do not claim L3 without Build, TRX and artifact-upload PASS on the same SHA. Hardware/L4 remains NOT VERIFIED.
+- Production fix: `f5a1a24c91ce636e93a547880c2c13abe054d375`. The optional coredump flag now enters daemon argv as a discrete `-S` token; disabled/empty selector adds no token; malformed selector fails closed. Normal startup, fallback and previous-instance restoration share the same launch helper.
+- Exact-argv regression ran successfully in DNSMasq workflow #46312438186 (disabled, enabled, empty and invalid selectors), along with the existing SmartDNS shell regressions.
+- Checker delimiter correction: `b6a16fc66dd4c10ffc9ff1d7afc7e767500bbd9e`. The Python source checker now uses actual newline delimiters; Process inventory/lifecycle workflow #46312630950 PASS on that exact SHA.
+- DNSMasq lifecycle run #46312630984 on `b6a16fc` then failed at one stale source-count assertion: it still expected 8 calls to `smartdns_start_config_rollback`, while the newly added primary/fallback daemon-exec failure branches correctly bring the function to 10 calls. Every preceding DNSMasq and SmartDNS host regression passed. THIS COMMIT updates the exact count to 10 and explicitly pins both launch-failure rollback branches.
+- Exact-head DNSMasq rerun and AI handoff validation are pending after THIS COMMIT. XY-C1 run #46312438205 is pinned to production source SHA `f5a1a24c`; at last inspection the Build XY-C1 step was still running and TRX/artifact upload had not completed. Do not claim L3 until Build, TRX verification and artifact upload pass on the same production source SHA. No hardware/L4 result.
 
-## Previous RAETH TRGMII guardrail — exact status
+## Previous completed slices — preserve, do not re-audit
 
-- Source/test/workflow commit: `5831010b551db91095dcfeace685385eaba08a26`.
-- Exact-SHA RAETH TRGMII regression #46310931104 PASS; switch ioctl/MDIO #46310931099 PASS; MiniUPnP descriptor bounds #46310931146 PASS; AI handoff contract #46310931151 PASS; NVRAM transaction audit #46310931155 PASS.
-- XY-C1 run #46310931110 was still IN_PROGRESS at last poll; Build/TRX/artifact outcome not established.
-- Scope correction: both local RXC scan values already advanced by fixed steps (4 on MT7623, 8 on MT7530) toward the `0x68` sentinel. The added 32-attempt check makes the existing implicit progression ceiling explicit and guards against future non-progressing loop changes; this was defense-in-depth, not a demonstrated existing infinite-loop defect.
-- Firmware L3 and hardware L4 are NOT VERIFIED until exact-source evidence is available.
-
-## Recently completed source slices — preserve, do not re-audit
-
-- U2EC scheduler FIFO notifications: production `b8b4447eae27cc04c82f1cff434b690a7103fb0c`; checker fix `c450b1ce03a42568af1bd54e84163a2d4148892a`; exact U2EC run #46309875512 PASS on `c450b1ce`.
-- RT3352 iNIC startup radio sequencing: production `27cf3ea6341f0891577da31a3cbaf06b63614fb7`; wireless regression #46305591133 and iNIC signal lifecycle #46305591314 PASS on `4a2eed7e8b4a08ea4b1ce9aa4d60a479a22e1a6c`.
-- RC libc timezone cache refresh: production `4a2eed7e8b4a08ea4b1ce9aa4d60a479a22e1a6c`; timezone regression #46305723861 PASS.
-- U2EC FIFO path validation #46307907678 PASS. U2EC PID-file validation-before-publish and p910nd lock/PID validation are completed prior slices; do not repeat without new failure evidence.
+- TRGMII explicit retry ceiling: source SHA `5831010b551db91095dcfeace685385eaba08a26`; RAETH regression #46310931104 PASS. Review confirmed RXC value advances by fixed steps (4 MT7623, 8 MT7530) toward `0x68`; this is defense-in-depth, not a fix for a demonstrated infinite loop.
+- U2EC scheduler FIFO notification: production `b8b4447eae27cc04c82f1cff434b690a7103fb0c`; checker fix `c450b1ce03a42568af1bd54e84163a2d4148892a`; exact U2EC #46309875512 PASS.
+- iNIC startup sequencing: production `27cf3ea6341f0891577da31a3cbaf06b63614fb7`; exact wireless regression #46305591133 and iNIC signal lifecycle #46305591314 PASS on `4a2eed7e8b4a08ea4b1ce9aa4d60a479a22e1a6c`.
+- RC timezone cache refresh: `4a2eed7e8b4a08ea4b1ce9aa4d60a479a22e1a6c`; timezone regression #46305723861 PASS.
+- U2EC FIFO path validation #46307907678 PASS; U2EC PID-file validation and p910nd lock/PID validation are completed.
 
 ## Exact first action for the next session
 
-1. Fetch live `main`; inspect DNSMasq lifecycle and XY-C1 Actions for that exact `head_sha`.
-2. If SmartDNS argv regression fails, inspect its job log and fix the narrowest defect. If pending, continue an independent source task instead of waiting.
-3. Inspect Build XY-C1, TRX verification and artifact upload on this exact SHA; do not claim L3 if any step is absent/skipped/failed.
-4. Continue across distinct kernel/userland areas; do not repeat iNIC, timezone, U2EC FIFO or p910nd work.
+1. Fetch live `main`; inspect DNSMasq lifecycle and AI handoff Actions filtered to THIS exact SHA.
+2. Inspect XY-C1 run #46312438205 for production SHA `f5a1a24c`: Build, TRX and artifact steps individually. Do not attribute checker-only descendant results as firmware L3.
+3. If DNSMasq fails, inspect its failing step log and fix only that contract; if pending, continue a separate source-level stability/security task.
+4. Continue broad cross-module implementation; do not repeat completed iNIC, timezone, U2EC FIFO, p910nd or TRGMII reviews.
+
 
 ---
 ---

@@ -1,3 +1,11 @@
+## 2026-11-29 — Correct SmartDNS lifecycle source-count contract
+
+- Exact DNSMasq workflow #46312630984 on source checker SHA `b6a16fc66dd4c10ffc9ff1d7afc7e767500bbd9e` ran the full preceding SmartDNS/DNSMasq shell regressions successfully, then failed at `scripts/check_smartdns_dnsmasq_config.py`: a legacy assertion expected eight `smartdns_start_config_rollback()` call sites.
+- The SmartDNS argv fix added two required fail-closed rollback branches—one for the primary daemon exec and one for fallback exec—so the actual startup function correctly contains ten rollback call sites. The checker is updated to require ten total and exactly two launch-status rollback calls, pinning both failure paths instead of loosening the contract.
+- The prior checker delimiter correction `b6a16fc66dd4c10ffc9ff1d7afc7e767500bbd9e` passed Process inventory/lifecycle #46312630950. Exact DNSMasq/AI reruns on THIS commit are pending; XY-C1 Build for production SHA `f5a1a24c91ce636e93a547880c2c13abe054d375` was still running with TRX/artifact incomplete at last poll. No L3/L4 claim.
+
+---
+
 ## 2026-11-29 — Pass SmartDNS coredump option as a discrete argv token
 
 - `smartdns.sh` built the optional `-S` coredump option in a string and then quoted the whole string at each daemon launch site. Coredump-enabled launch therefore received one invalid `" -S"` argument; disabled launch appended an unnecessary empty argument. Restore, normal startup and fallback startup shared this defect.

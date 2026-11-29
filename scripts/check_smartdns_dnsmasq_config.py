@@ -449,7 +449,11 @@ rollback = body(smartdns, "smartdns_start_config_rollback")
 assert "nvram set sdns_enable=0" in rollback
 assert "Stop_smartdns" in rollback
 assert "DNSMasq 回滚未完成" in rollback
-assert start.count("smartdns_start_config_rollback") == 8
+assert start.count("smartdns_start_config_rollback") == 10
+# The two daemon-exec failure branches must each roll back staged DNS state.
+assert start.count('smartdns_start_config_rollback "$smartdns_launch_status"') == 2
+assert "SmartDNS process launch failed" in start
+assert "SmartDNS fallback launch failed" in start
 # Non-53 upstreams reload while SmartDNS remains available. Port 53 must
 # release the SmartDNS socket before DNSMasq is allowed to bind it.
 restart_helper = body(smartdns, "smartdns_restart_dnsmasq")
