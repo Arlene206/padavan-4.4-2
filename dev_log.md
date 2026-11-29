@@ -1,3 +1,10 @@
+## 2026-11-29 — Align HTTPD security contract with shared LAN lease constants
+
+- The preceding checker update at `a7117185580fe6d873c2b8a19f7a569fbc8a4b4f` corrected `scripts/check_lan_dhcp_deconfig.py`; WAN DHCP callback #46276598127 PASS and XY-C1 #46276598173 PASS on that exact SHA.
+- HTTPD security still embedded one stale assertion requiring a duplicated `LAN_DHCP_DEFAULT_LEASE_SECONDS 3600U` definition. The LAN callback policy now aliases the shared `DHCP_LEASE_DEFAULT_DURATION_SECONDS`; updated the inline Python contract accordingly. No runtime source changes; exact-head HTTPD rerun pending.
+
+---
+
 ## 2026-11-29 — Send DHCPDECLINE to the server that issued a rebinding ACK
 
 - The udhcpc client accepts an alternate server's DHCPACK while in REBINDING and later commits that server ID for future renewals. But the ARP-conflict path ran before that commit and built DHCPDECLINE using the *previous* `server_addr`. In a multi-server deployment, the server that actually allocated the conflicting address could therefore ignore the decline and keep the address allocated.
