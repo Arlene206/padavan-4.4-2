@@ -1,3 +1,11 @@
+## 2026-11-28 — Guard LPRng listener descriptors before FD_SET
+
+- The main LPD accept loop also placed both LPR listener sockets into `fd_set` without checking `FD_SETSIZE`; optional raw-print listener setup had the same issue. A descriptor outside the representable range could corrupt the listener's stack/global fd_set before the newly hardened `waitsock()` was reached.
+- Added startup validation for the LPR and optional raw-print listener descriptors. When raw printing is enabled, its fd is also included when computing `nfds`. Out-of-range descriptors fail startup with EINVAL before any `FD_SET`.
+- Extended the LPRng source-contract checker to require both listener guards before the loop's descriptor-set initialization. Exact-head LPRng/Process/inventory/NVRAM/AI/XY-C1 verification pending; no L3/L4 claim.
+
+---
+
 ## 2026-11-28 — Bound LPRng socket readiness and validate select descriptors
 
 - Confirmed `waitsock()` passed caller-controlled socket descriptors directly to `FD_SET` without checking `FD_SETSIZE`; common libc FD_SET macros do not provide a safe bounds check. An out-of-range fd could write beyond the fd_set object. It also returned immediately on EINTR, and `RECV()` treated only timeout 0 as failure, proceeding to a potentially blocking `recv()` after a select error.

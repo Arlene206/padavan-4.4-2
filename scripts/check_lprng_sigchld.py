@@ -82,6 +82,14 @@ assert "recv(sockfd" not in recv_body
 assert "sockfd < 0 || sockfd >= FD_SETSIZE" in wait_body
 assert wait_body.index("sockfd >= FD_SETSIZE") < wait_body.index("FD_SET(sockfd")
 assert "process_io_retry_interrupted(&interruptions)" in wait_body
+
+raw_listener = source.split("if ((netfd = socket", 1)[1].split("#endif", 1)[0]
+assert "netfd >= FD_SETSIZE" in raw_listener
+lpr_listeners = source.split("/*set the fds*/", 1)[1].split("while(TRUE)", 1)[0]
+assert "sockfd >= FD_SETSIZE" in lpr_listeners
+assert "sockfd_ASUS >= FD_SETSIZE" in lpr_listeners
+assert lpr_listeners.index("sockfd_ASUS >= FD_SETSIZE") < lpr_listeners.index("FD_ZERO(&afds)")
+assert "nfds = MAX(nfds, netfd)" in lpr_listeners
 assert "select(sockfd + 1" in wait_body
 
 print("LPRng signal-handler safety integration contract: PASS")

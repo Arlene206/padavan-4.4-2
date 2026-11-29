@@ -439,6 +439,12 @@ int main(int argc, char *argv[])
 		syslog(LOGOPTS, "cannot listen socket for raw printing: %m\n");
 		exit(1);
 	}
+	if (netfd >= FD_SETSIZE) {
+		errno = EINVAL;
+		syslog(LOGOPTS, "raw print socket fd %d exceeds select limit %d",
+		       netfd, FD_SETSIZE);
+		exit(1);
+	}
 	//clientlen = sizeof(client);
 	//memset(&client, 0, sizeof(client));
 #endif
@@ -464,9 +470,18 @@ int main(int argc, char *argv[])
 
     	listen(sockfd_ASUS , 15);
     
-    	/*set the fds*/
-    	nfds=MAX(sockfd, sockfd_ASUS);
-    	FD_ZERO(&afds);
+    	/*set the fds; FD_SET has no bounds check on common libc implementations. */
+	if (sockfd < 0 || sockfd >= FD_SETSIZE ||
+	    sockfd_ASUS < 0 || sockfd_ASUS >= FD_SETSIZE) {
+		errno = EINVAL;
+		syslog(LOG_ERR, "LPR listener fd exceeds select limit %d", FD_SETSIZE);
+		exit(1);
+	}
+	nfds = MAX(sockfd, sockfd_ASUS);
+#ifdef Raw_Printing_with_ASUS
+	nfds = MAX(nfds, netfd);
+#endif
+	FD_ZERO(&afds);
 #endif
     
     while(TRUE)
