@@ -15,6 +15,7 @@
 #include "networkmap_packet_string_policy.h"
 #include "networkmap_peer_policy.h"
 #include "networkmap_socket_timeout_policy.h"
+#include "networkmap_http_status_policy.h"
 
 extern unsigned int scan_now;
 
@@ -135,7 +136,7 @@ http_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 	size_t request_length;
 	struct sockaddr_in dst_saddr;
 	struct timeval timeout = {1, 0};
-	char buffer[1024] = {0};
+	char buffer[14] = {0};
 
 	/* create socket */
 	sock_http = socket(AF_INET, SOCK_STREAM, 0);
@@ -178,17 +179,16 @@ http_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 		return -1;
 	}
 
-	bzero(buffer, sizeof(buffer));
-	recvlen = recv(sock_http, buffer, sizeof(buffer)-1, 0);
-	if (recvlen > 12)
-	{
+	/*
+	 * TCP recv() may return a short prefix even when the peer is sending a
+	 * valid status line in several segments. MSG_WAITALL collects the fixed
+	 * 13-byte status prefix; SO_RCVTIMEO still bounds the wait to one second.
+	 */
+	recvlen = recv(sock_http, buffer, sizeof(buffer) - 1U, MSG_WAITALL);
+	if (networkmap_http_status_is_supported(buffer, (size_t)(recvlen > 0 ? recvlen : 0))) {
 		NMP_DEBUG_M("Check http response: %s\n", buffer);
-		if (!memcmp(buffer, "HTTP/1.", 7) &&
-		   (!memcmp(buffer+9, "2", 1) || !memcmp(buffer+9, "3", 1) || !memcmp(buffer+9, "401", 3)) )
-		{
-			NMP_DEBUG("Found HTTP!\n");
-			pnet_client->http = 1;
-		}
+		NMP_DEBUG("Found HTTP!\n");
+		pnet_client->http = 1;
 	}
 
 	close(sock_http);

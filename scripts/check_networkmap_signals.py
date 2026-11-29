@@ -70,6 +70,8 @@ socket_timeout_policy = read("trunk/user/networkmap/src/networkmap_socket_timeou
 socket_timeout_test = read("trunk/user/networkmap/src/tests/networkmap_socket_timeout_policy.c")
 peer_policy = read("trunk/user/networkmap/src/networkmap_peer_policy.h")
 peer_test = read("trunk/user/networkmap/src/tests/networkmap_peer_policy.c")
+http_status_policy = read("trunk/user/networkmap/src/networkmap_http_status_policy.h")
+http_status_test = read("trunk/user/networkmap/src/tests/networkmap_http_status_policy.c")
 src_makefile = read("trunk/user/networkmap/src/Makefile")
 package_makefile = read("trunk/user/networkmap/Makefile")
 user_makefile = read("trunk/user/Makefile")
@@ -417,6 +419,8 @@ paths = (
     "trunk/user/networkmap/src/networkmap_signal_policy.h",
     "trunk/user/networkmap/src/tests/networkmap_signal_policy.c",
     "trunk/user/networkmap/src/function.c",
+    "trunk/user/networkmap/src/networkmap_http_status_policy.h",
+    "trunk/user/networkmap/src/tests/networkmap_http_status_policy.c",
     "trunk/user/networkmap/src/networkmap_socket_timeout_policy.h",
     "trunk/user/networkmap/src/tests/networkmap_socket_timeout_policy.c",
     "trunk/user/networkmap/src/networkmap_packet_string_policy.h",
@@ -455,6 +459,22 @@ for expected in (
     "networkmap signal deferral policy: PASS",
 ):
     assert expected in test, expected
+
+http_probe = function_body(shared, "http_query(")
+assert '#include "networkmap_http_status_policy.h"' in shared
+assert "MSG_WAITALL" in http_probe
+assert "networkmap_http_status_is_supported(buffer, (size_t)(recvlen > 0 ? recvlen : 0))" in re.sub(r"\s+", " ", http_probe)
+for token in (
+    '"HTTP/1.1 200 OK "',
+    '"HTTP/1.1 302 Found"',
+    '"HTTP/1.1 401 Unauthorized"',
+    "networkmap_http_status_is_supported(NULL",
+    "networkmap fragmented HTTP status-line detection policy: PASS",
+):
+    assert token in http_status_test, token
+for token in ("length < 13U", 'response[8] != \' \'',
+              "status >= 200U && status < 400U", "status == 401U"):
+    assert token in http_status_policy, token
 
 nbns_peer = function_body(shared, "nbns_query(")
 nbns_compact = "".join(nbns_peer.split())
