@@ -10,6 +10,8 @@
 typedef struct fake_wait_context {
     unsigned int interruptions_before_result;
     unsigned int calls;
+    pid_t expected_child;
+    int expected_options;
     pid_t result;
     int error_number;
     int result_status;
@@ -20,8 +22,8 @@ fake_waitpid(pid_t child, int *status, int options, void *context)
 {
     fake_wait_context_t *fake = (fake_wait_context_t *)context;
 
-    (void)child;
-    (void)options;
+    assert(child == fake->expected_child);
+    assert(options == fake->expected_options);
     fake->calls++;
     if (fake->calls <= fake->interruptions_before_result) {
         errno = EINTR;
@@ -44,6 +46,8 @@ test_retries_through_the_configured_budget(void)
     pid_t waited;
 
     memset(&fake, 0, sizeof(fake));
+    fake.expected_child = -1;
+    fake.expected_options = WNOHANG;
     fake.interruptions_before_result = PPPD_WAIT_MAX_EINTR_RETRIES;
     fake.result = 42;
     fake.result_status = 0x4321;
@@ -63,6 +67,8 @@ test_exhaustion_returns_eintr_without_spinning_forever(void)
     pid_t waited;
 
     memset(&fake, 0, sizeof(fake));
+    fake.expected_child = -1;
+    fake.expected_options = WNOHANG;
     fake.interruptions_before_result = PPPD_WAIT_MAX_EINTR_RETRIES + 1U;
     fake.result = 42;
 
@@ -81,6 +87,8 @@ test_non_interrupt_error_is_not_retried(void)
     int status = 0;
 
     memset(&fake, 0, sizeof(fake));
+    fake.expected_child = -1;
+    fake.expected_options = WNOHANG;
     fake.result = -1;
     fake.error_number = ECHILD;
 
@@ -97,11 +105,34 @@ test_no_ready_child_is_returned_without_retry(void)
     fake_wait_context_t fake;
 
     memset(&fake, 0, sizeof(fake));
+    fake.expected_child = -1;
+    fake.expected_options = WNOHANG;
     fake.result = 0;
 
     assert(pppd_waitpid_with_retry(-1, NULL, WNOHANG,
                                   fake_waitpid, &fake) == 0);
     assert(fake.calls == 1U);
+}
+
+static void
+test_exact_child_wait_forwards_pid_and_blocking_options(void)
+{
+    fake_wait_context_t fake;
+    int status = 0;
+    pid_t waited;
+
+    memset(&fake, 0, sizeof(fake));
+    fake.expected_child = 4321;
+    fake.expected_options = 0;
+    fake.interruptions_before_result = 2;
+    fake.result = 4321;
+    fake.result_status = 0x1234;
+
+    waited = pppd_waitpid_with_retry(4321, &status, 0,
+                                     fake_waitpid, &fake);
+    assert(waited == 4321);
+    assert(fake.calls == 3U);
+    assert(status == 0x1234);
 }
 
 static void
@@ -119,6 +150,7 @@ main(void)
     test_exhaustion_returns_eintr_without_spinning_forever();
     test_non_interrupt_error_is_not_retried();
     test_no_ready_child_is_returned_without_retry();
+    test_exact_child_wait_forwards_pid_and_blocking_options();
     test_missing_callback_is_rejected();
     puts("PPPD bounded waitpid retry policy: PASS");
     return 0;

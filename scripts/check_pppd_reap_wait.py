@@ -9,6 +9,7 @@ source = (base / "main.c").read_text()
 policy = (base / "pppd_wait_retry_policy.h").read_text()
 test = (base / "tests/pppd_wait_retry_policy.c").read_text()
 winbind_source = (base / "plugins/winbind.c").read_text()
+pptp_source = (base / "plugins/pptp/pptp.c").read_text()
 
 
 def body(text: str, marker: str) -> str:
@@ -43,6 +44,8 @@ try:
     adapter = body(source, "static pid_t\npppd_waitpid_kernel_call(pid_t child,")
     retry_timeout = body(source, "reap_kids_retry(arg)")
     winbind = body(winbind_source, "unsigned int run_ntlm_auth(")
+    pptp_wait = body(pptp_source, "static int open_callmgr(")
+    pptp_adapter = body(pptp_source, "static pid_t\\npptp_waitpid_call(")
 
     require("pppd_waitpid_with_retry(pid, &status, 0" in device_script,
             "device scripts must use the bounded exact-child wait wrapper")
@@ -82,6 +85,19 @@ try:
             "WINBIND child must be registered before parent pipe processing")
     require("wait(" not in winbind and "waitpid(" not in winbind,
             "WINBIND must not reap arbitrary pppd children with wait()/waitpid()")
+    require('#include "../../pppd_wait_retry_policy.h"' in pptp_source,
+            "PPTP plugin must use pppd's shared bounded wait policy")
+    require("pppd_waitpid_with_retry(" in pptp_wait and
+            "waitpid(" not in pptp_wait,
+            "PPTP call manager must use the bounded exact-child wait wrapper")
+    require("if (wait_result != pid)" in pptp_wait and
+            pptp_wait.index("if (wait_result != pid)") < pptp_wait.index("WIFEXITED(status)"),
+            "PPTP must validate wait success before examining child status")
+    require("return waitpid(child, status, options);" in pptp_adapter,
+            "PPTP adapter must call the exact system waitpid operation")
+    require("test_exact_child_wait_forwards_pid_and_blocking_options" in test,
+            "PPPD regression must verify exact target PID and blocking options")
+
     require("PPPD_WAIT_MAX_EINTR_RETRIES 8U" in policy,
             "wait retry policy must retain its bounded interruption budget")
     require("interruptions >= PPPD_WAIT_MAX_EINTR_RETRIES" in policy,

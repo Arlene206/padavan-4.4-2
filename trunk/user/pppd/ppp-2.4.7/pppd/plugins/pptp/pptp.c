@@ -39,6 +39,7 @@
 #include <sys/ioctl.h>
 
 #include "pppd/pppd.h"
+#include "../../pppd_wait_retry_policy.h"
 #include "pppd/fsm.h"
 #include "pppd/lcp.h"
 #include "pppd/ipcp.h"
@@ -79,6 +80,13 @@ int call_ID;
 
 //static struct in_addr get_ip_address(char *name);
 static int open_callmgr(int call_id,struct in_addr inetaddr, char *phonenr,int window);
+static pid_t
+pptp_waitpid_call(pid_t child, int *status, int options, void *context)
+{
+    (void)context;
+    return waitpid(child, status, options);
+}
+
 static void launch_callmgr(int call_is,struct in_addr inetaddr, char *phonenr,int window);
 static int get_call_id(int sock, pid_t gre, pid_t pppd, u_int16_t *peer_call_id);
 
@@ -269,7 +277,8 @@ static int open_callmgr(int call_id,struct in_addr inetaddr, char *phonenr,int w
     const int NUM_TRIES = 3;
     int i, fd;
     pid_t pid;
-    int status;
+    pid_t wait_result;
+    int status = 0;
     /* Open socket */
     if ((fd = socket(AF_UNIX, SOCK_STREAM, 0)) < 0)
     {
@@ -300,9 +309,21 @@ static int open_callmgr(int call_id,struct in_addr inetaddr, char *phonenr,int w
                     launch_callmgr(call_id,inetaddr, phonenr,window);
                 }
                 default: /* parent */
-                    waitpid(pid, &status, 0);
+                    wait_result = pppd_waitpid_with_retry(
+                        pid, &status, 0, pptp_waitpid_call, NULL);
+                    if (wait_result != pid) {
+                        int wait_error = wait_result < 0 ? errno : ECHILD;
+                        close(fd);
+                        error("Call manager waitpid(%d) failed: %s",
+                              (int)pid, strerror(wait_error));
+                        return -1;
+                    }
                     if (WIFEXITED(status))
                         status = WEXITSTATUS(status);
+                    else if (WIFSIGNALED(status))
+                        status = 128 + WTERMSIG(status);
+                    else
+                        status = 1;
                     if (status!= 0)
                     {
                     	close(fd);

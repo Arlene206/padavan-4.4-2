@@ -1,3 +1,12 @@
+## 2026-11-29 — Bound PPTP call-manager child wait
+
+- `plugins/pptp/pptp.c:open_callmgr()` ignored the return from blocking `waitpid(pid, &status, 0)` and immediately inspected `status`. On `EINTR` or any other wait error this read an uninitialized status value and could misclassify a failed call-manager launch; the one-shot wait also had no interruption bound.
+- Reused the existing `pppd_waitpid_with_retry()` policy with an exact call-manager PID and blocking options. The parent now fails closed on any unsuccessful wait before inspecting status, and classifies normal, signaled and unexpected terminal states deterministically.
+- Extended the GNU89 wait regression to assert the callback receives the exact PID and blocking options, added the PPTP source contract, and wired `pptp.c` into Process and XY-C1 path filters.
+- Host policy regression and exact-head Process/XY-C1 Actions are pending; no target firmware result is claimed yet.
+
+---
+
 ## 2026-11-29 — Repair LPRng checker after wait API consolidation
 
 - Exact SHA `d78d59cd6d789dbe5879fde509650d8c6fb95106`, LPRng Actions #46227187858 failed only in the source checker. All five preceding GNU89/ASan/UBSan test executables passed, including the new exact-child wait policy regression.
