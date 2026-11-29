@@ -1,3 +1,11 @@
+## 2026-11-29 — Fix LPRng READ source-checker branch extraction
+
+- Exact-head LPRng run #46223436834 on `1c04f74c90df4bbbefcc7d57c7e733e767acd962` showed the child-reaper, bounded PID/raw-stream I/O and new READ-length C regression executables all PASS under GNU89/Werror/ASan/UBSan.
+- The workflow then failed in the Python source contract because the new READ-branch extraction looked for a double-escaped newline sequence instead of an actual C source boundary. Replaced it with a branch-local `break;` anchor followed by the outer `free(para_buf);` boundary; the existing no-direct-index, validated-ParaLength and ioctl-bound assertions remain.
+- On the same SHA, AI docs #46223436918 and Process inventory #46223436787 PASS; Process regression #46223436825, NVRAM #46223436768 and XY-C1 #46223436813 remained IN_PROGRESS at last observation. The checker repair requires fresh exact-head validation; no firmware/L4 result is inferred.
+
+---
+
 ## 2026-11-29 — Validate ASUS MFP READ parameters before indexing
 
 - Security/stability defect: the ASUS MFP `NET_CMD_ID_READ` branch dereferenced `para_buf[1]` and `para_buf[0]` without checking `pHdrCmd->ParaLength`. A zero-byte or one-byte command could cause a NULL/heap out-of-bounds read in a worker.

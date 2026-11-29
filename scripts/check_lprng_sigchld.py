@@ -101,7 +101,8 @@ assert 'open("/dev/lp0",O_RDWR)' in open_printer
 assert 'open("dev/lp0",O_RDWR)' not in open_printer
 
 read_start = source.index("case NET_CMD_ID_READ:")
-read_end = source.index("\\n                free(para_buf);\\n            }//switch", read_start)
+read_break = source.index("                    break;", read_start)
+read_end = source.index("                free(para_buf);", read_break)
 read_branch = source[read_start:read_end]
 assert "lpd_decode_read_length(" in read_branch
 assert "pHdrCmd->ParaLength" in read_branch

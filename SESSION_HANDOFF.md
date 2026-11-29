@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; branch: `main`.
-- Parent source snapshot SHA at this checkpoint: `cdde8f662b1ca702956a13209a2670209a582515` (parallel raw-printer path fix); this follow-up validates untrusted READ command parameters.
+- Latest source commit SHA at this checkpoint: `1c04f74c90df4bbbefcc7d57c7e733e767acd962` (ASUS MFP READ parameter bounds); this follow-up repairs its source-contract checker.
 - Frozen backup branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
 - Startup protocol and root recovery were completed earlier in this conversation; do not repeat the audit.
 - Exact source markers checked:
@@ -18,16 +18,20 @@
 
 ## Active task
 
-LPRng ASUS MFP READ command bounds:
-- The command header contains `ParaLength`; READ must provide exactly two parameter bytes. The old handler dereferenced `para_buf[1]` and `para_buf[0]` without validating the length, so zero-byte or one-byte requests could crash the worker.
-- Linux defines the protocol `BYTE` as signed `char`; the old high-byte shift could misdecode valid lengths when bit 7 was set.
-- The new `lpd_decode_read_length()` validates pointers and exact parameter length before reading, decodes little-endian bytes unsigned, and bounds the ioctl result before terminating the response buffer.
-- Regression covers NULL, zero/one/three-byte parameter lengths and values 128, 32767, 32768 and 65535. LPRng CI compiles it under GNU89/Werror/ASan/UBSan; the source contract checks guard-before-access.
+LPRng READ-command source-checker repair:
+- The new READ command policy test itself compiled and passed under GNU89/Werror/ASan/UBSan, and the child reaper and PID/raw-stream policy tests also passed on source SHA `1c04f74c90df4bbbefcc7d57c7e733e767acd962`.
+- The LPRng workflow then failed only in `scripts/check_lprng_sigchld.py`: its newly added READ branch slice searched for a double-escaped newline marker that is not present in the source. Replace that brittle marker with the actual branch `break;` and the subsequent outer `free(para_buf);` boundary.
+- Exact-head LPRng run #46223436834 failed at this checker assertion; AI docs #46223436918 passed; Process inventory #46223436787 passed; Process lifecycle regression #46223436825, NVRAM #46223436768 and XY-C1 #46223436813 were still in progress at last observation.
+- After checker repair, inspect Actions for the repair commit's exact SHA. Do not reuse a parent result.
 
 ## Verification boundary
 
-Parent source SHA `cdde8f662b1ca702956a13209a2670209a582515`: LPRng #46223068076 PASS; Process regression #46223068074 PASS; Process inventory #46223068110 PASS; AI docs #46223068119 PASS. NVRAM #46223068025 and XY-C1 #46223068042 were IN_PROGRESS at last observation. The READ-command guard/test are committed on a new source SHA and need fresh exact-head verification.
-
+Exact-head Actions for source SHA `1c04f74c90df4bbbefcc7d57c7e733e767acd962`:
+- LPRng SIGCHLD/reliability regression #46223436834: **FAIL** in the Python source checker after all three GNU89/Werror/ASan/UBSan policy executables passed; failure was the incorrectly escaped READ branch extraction delimiter.
+- AI handoff documentation #46223436918: **PASS**.
+- Process lifecycle inventory #46223436787: **PASS**.
+- Process regression #46223436825, NVRAM transaction audit #46223436768, and XY-C1 firmware Build/TRX/artifact #46223436813: **IN_PROGRESS** at the last observation.
+- Checker repair is committed on a new SHA and needs fresh exact-head LPRng, Process/inventory, NVRAM, AI-doc and XY-C1 results. No L3 firmware PASS or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
