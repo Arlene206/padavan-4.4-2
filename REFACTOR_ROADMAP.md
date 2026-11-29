@@ -434,6 +434,7 @@ Current implementation checkpoint (2026-11-23):
 - Uploaded planet transaction cleanup follow-up: found an EXIT-trap registration gap if the pre-read of the previous NVRAM value failed after `.planet-import.*` creation. Cleanup now registers before the first fallible read, and rollback is gated on explicit publish/delete pending state; added NVRAM-get fault injection, preserving old file/NVRAM and upload, and checking no stage directory leaks. Exact-head verification pending.
 
 ## Priority queue
+- P2 — OpenVPN process-identity and server callback PID-file reads now have bounded EINTR retries; exact-SHA VPN server/client-secret and XY-C1 Build/TRX/artifact validation pending.
 - P2 — Verification follow-through: same-source XY-C1 Build/TRX/artifact and NVRAM audit for bd3b88a remain pending; then continue scanning RC for unsafe or unbounded blocking-I/O paths. LAN auth and RWFS Optware retry sites are now bounded and source-gated.
 
 - Follow-up 2026-11-26: USB storage hotplug #45764010116 on `87cfc6c7983710d5a85af2a8cd5fb68948f22c5d` failed only on an obsolete FTP source-contract expectation after the implementation switched to `ftp_storage_stop_needs_firewall_refresh()` and tri-state startup reconciliation. Checker correction committed separately; exact-head rerun pending. The same SHA's XY-C1 Build/TRX/artifact all PASS.

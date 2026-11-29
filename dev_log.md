@@ -1,3 +1,12 @@
+## 2026-11-28 — Bound OpenVPN PID-file EINTR retries
+
+- Parent main SHA: 19b296e452e56785191412057b9ec9ab8eb0bd68; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Fixed two unbounded retry loops in `vpn_openvpn.c`: the process identity PID-file reader caps consecutive EINTR failures and resets only after positive progress; the OpenVPN server callback PID marker read shares the eight-retry budget. Exhaustion follows existing UNKNOWN/fail-closed paths and cannot signal or accept a stale daemon.
+- Extended the VPN server lifecycle source contract and push/PR gates to run the shared GNU89/Werror ASan/UBSan retry-policy regression and assert both production integrations.
+- AI handoff correction run #46216328275 was pending at last poll. Source bd3b88a had Storage/Samba/EAPOL/Process/Watchdog/Firewall/NVRAM and related gates PASS; XY-C1 #46215951921 was still building. New exact-SHA VPN, OpenVPN client-secret and firmware checks remain pending; no L3/L4 claim.
+
+---
+
 ## 2026-11-28 — Satisfy exact cross-session atomic-commit handoff rule
 
 - Parent main SHA: c2a5e6bcd819f80817d91aec033bf6534c411856; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.

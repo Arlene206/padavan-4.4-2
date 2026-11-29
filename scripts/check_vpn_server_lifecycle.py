@@ -41,6 +41,8 @@ def ordered(txt,tokens,label):
 
 vpn=read("trunk/user/rc/src/vpn_server.c")
 vpn_openvpn=read("trunk/user/rc/src/vpn_openvpn.c")
+retry_policy=read("trunk/user/rc/src/rc_io_retry_policy.h")
+retry_policy_test=read("trunk/user/rc/src/tests/rc_io_retry_policy.c")
 cert_script=read("trunk/user/openvpn/openvpn-cert.sh")
 cert_input_policy=read("trunk/user/rc/src/openvpn_cert_input_policy.h")
 cert_input_policy_test=read("trunk/user/rc/src/tests/openvpn_cert_input_policy.c")
@@ -1154,6 +1156,14 @@ ordered(pid_identity,["open(pidfile, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBL
 for token in ("before.st_uid != (uid_t)0","before.st_nlink != 1",
               "(before.st_mode & 022) != 0","before.st_size != after.st_size"):
     require(token in pid_identity,f"OpenVPN numeric PID file validation missing {token}")
+require('#include "rc_io_retry_policy.h"' in openvpn,
+        "OpenVPN PID readers must use shared bounded EINTR policy")
+require("#define RC_IO_MAX_EINTR_RETRIES 8U" in retry_policy and
+        "test_eintr_budget_is_bounded" in retry_policy_test,
+        "shared bounded EINTR policy regression missing")
+require("rc_io_retry_on_eintr(errno, &read_interruptions)" in pid_identity and
+        "rc_io_retry_progress(&read_interruptions)" in pid_identity,
+        "OpenVPN process identity PID-file read must bound EINTR and reset only on progress")
 signal_identity=body(openvpn,"static int\nopenvpn_signal_process_identity")
 ordered(signal_identity,["process_identity_validate(\"openvpn\", identity)",
     "kill(identity->pid, signal_number)"],"OpenVPN identity-bound signal")
@@ -1291,6 +1301,8 @@ ordered(parent_fence,["parent_pid = getppid()",
     "OpenVPN callback daemon identity fence")
 for token in ("st.st_uid != (uid_t)0","st.st_nlink != 1","(st.st_mode & 022) != 0"):
     require(token in parent_fence,f"OpenVPN PID marker trust validation missing {token}")
+require("rc_io_retry_on_eintr(errno, &interruptions)" in parent_fence,
+        "OpenVPN callback PID marker read must bound consecutive EINTR")
 lease_update=body(openvpn,"static int\nopenvpn_server_lease_update(")
 ordered(lease_update,["vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)",
     "openvpn_server_lease_parent_is_current()",

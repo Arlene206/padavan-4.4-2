@@ -30,6 +30,7 @@
 #include <time.h>
 
 #include "rc.h"
+#include "rc_io_retry_policy.h"
 #include "openvpn_client_secret_file.h"
 #include "openvpn_script_link.h"
 #include "openvpn_client_credentials_policy.h"
@@ -1622,6 +1623,7 @@ openvpn_read_process_identity(const char *pidfile,
 	int fd, saved_errno;
 	size_t used = 0, i;
 	ssize_t count;
+	unsigned int read_interruptions = 0;
 
 	if (!pidfile || !identity) {
 		errno = EINVAL;
@@ -1644,12 +1646,13 @@ openvpn_read_process_identity(const char *pidfile,
 	while (used < sizeof(pid_text)) {
 		count = read(fd, pid_text + used, sizeof(pid_text) - used);
 		if (count < 0) {
-			if (errno == EINTR)
+			if (rc_io_retry_on_eintr(errno, &read_interruptions))
 				continue;
 			goto failed;
 		}
 		if (count == 0)
 			break;
+		rc_io_retry_progress(&read_interruptions);
 		used += (size_t)count;
 	}
 	if (fstat(fd, &after) != 0)
@@ -1886,6 +1889,7 @@ openvpn_server_lease_parent_is_current(void)
 {
 	int fd = -1, saved_errno;
 	ssize_t length;
+	unsigned int interruptions = 0;
 	struct stat st;
 	char pid_text[32];
 	pid_t parent_pid = getppid();
@@ -1907,7 +1911,8 @@ openvpn_server_lease_parent_is_current(void)
 	}
 	do {
 		length = read(fd, pid_text, sizeof(pid_text));
-	} while (length < 0 && errno == EINTR);
+	} while (length < 0 &&
+		 rc_io_retry_on_eintr(errno, &interruptions));
 	if (length < 0)
 		goto failed;
 	if ((off_t)length != st.st_size) {

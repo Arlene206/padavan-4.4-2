@@ -58,6 +58,8 @@ on:
       - 'scripts/check_vpn_server_lifecycle.py'
       - '.github/workflows/vpn-server-stability.yml'
       - 'trunk/user/shared/src/process_pidfile.c'
+      - 'trunk/user/rc/src/rc_io_retry_policy.h'
+      - 'trunk/user/rc/src/tests/rc_io_retry_policy.c'
       - 'trunk/user/shared/src/process_pidfile.h'
   pull_request:
     paths:
@@ -118,6 +120,8 @@ on:
       - 'scripts/check_vpn_server_lifecycle.py'
       - '.github/workflows/vpn-server-stability.yml'
       - 'trunk/user/shared/src/process_pidfile.c'
+      - 'trunk/user/rc/src/rc_io_retry_policy.h'
+      - 'trunk/user/rc/src/tests/rc_io_retry_policy.c'
       - 'trunk/user/shared/src/process_pidfile.h'
   workflow_dispatch:
 
@@ -233,5 +237,12 @@ jobs:
             trunk/user/rc/src/tests/openvpn_start_rollback_policy.c \
             -o /tmp/openvpn-start-rollback-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/openvpn-start-rollback-policy
+      - name: Compile and run shared bounded EINTR retry regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src trunk/user/rc/src/tests/rc_io_retry_policy.c \
+            -o /tmp/rc-io-retry-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/rc-io-retry-policy
       - name: Verify VPN lifecycle serialization and caller integration
         run: python3 scripts/check_vpn_server_lifecycle.py
