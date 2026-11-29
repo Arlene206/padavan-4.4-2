@@ -55,8 +55,25 @@
 #include "usb_printer_nvram_policy.h"
 #include "usb_printer_p910nd_policy.h"
 #include "usb_printer_child_reap_policy.h"
+#include "usb_printer_exec_pipe_policy.h"
 #include "usb_printer_executable_policy.h"
 #include "service_lifecycle_policy.h"
+
+static ssize_t
+usb_printer_exec_pipe_read_syscall(void *context, int fd, void *buffer,
+                                   size_t count)
+{
+	(void)context;
+	return read(fd, buffer, count);
+}
+
+static ssize_t
+usb_printer_exec_pipe_write_syscall(void *context, int fd, const void *buffer,
+                                    size_t count)
+{
+	(void)context;
+	return write(fd, buffer, count);
+}
 
 static int
 usb_printer_nvram_get_checked(void *context, const char *name, char **value)
@@ -481,7 +498,6 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 	int pipe_flags, exec_error = 0, read_error = 0, saved_error;
 	int scan_error = 0, start_status;
 	pid_t child;
-	ssize_t count;
 	size_t received = 0, written = 0;
 	enum process_presence presence;
 	enum process_presence_start_action start_action;
@@ -551,32 +567,16 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 		close(exec_pipe[0]);
 		execv(argv[0], argv);
 		exec_error = errno;
-		while (written < sizeof(exec_error)) {
-			count = write(exec_pipe[1], (char *)&exec_error + written,
-				      sizeof(exec_error) - written);
-			if (count < 0 && errno == EINTR)
-				continue;
-			if (count <= 0)
-				break;
-			written += (size_t)count;
-		}
+		(void)usb_printer_exec_pipe_write_status(
+			exec_pipe[1], &exec_error, sizeof(exec_error), &written,
+			usb_printer_exec_pipe_write_syscall, NULL);
 		_exit(127);
 	}
 
 	close(exec_pipe[1]);
-	while (received < sizeof(exec_error)) {
-		count = read(exec_pipe[0], (char *)&exec_error + received,
-			     sizeof(exec_error) - received);
-		if (count < 0 && errno == EINTR)
-			continue;
-		if (count < 0) {
-			read_error = errno;
-			break;
-		}
-		if (count == 0)
-			break;
-		received += (size_t)count;
-	}
+	read_error = usb_printer_exec_pipe_read_status(
+		exec_pipe[0], &exec_error, sizeof(exec_error), &received,
+		usb_printer_exec_pipe_read_syscall, NULL);
 	close(exec_pipe[0]);
 
 	if (read_error != 0)

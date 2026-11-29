@@ -1,3 +1,23 @@
+## 2026-11-29 — Bound USB printer exec-handshake EINTR retries
+
+- Parent main SHA: 5b872acc7dd500a0d8646d05b5117907998d5f5b; frozen backup SHA: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Fixed an unbounded EINTR loop on both ends of the U2EC/LPRng close-on-exec status pipe. A repeated signal storm could otherwise hold the RC hotplug/startup path before daemon readiness, failure rollback and event retry handling.
+- The production launcher now uses an injectable read/write-all policy with eight consecutive EINTR retries, progress-aware retry reset, short-EOF preservation and fail-closed handling of zero writes/errors.
+- Added trunk/user/rc/src/tests/usb_printer_exec_pipe_policy.c; local GNU89/Werror ASan/UBSan compile/run PASS. The Storage hotplug workflow now compiles/runs it and asserts production wiring and push/pull path filters.
+- Current main commit: this handoff-bearing commit (parent 5b872acc7dd500a0d8646d05b5117907998d5f5b). Exact-SHA Storage hotplug Actions and XY-C1 Build/TRX/artifact are pending. No L3/L4 claim.
+
+## First action for the next GPT
+
+1. Inspect this commit's exact-SHA Storage hotplug regression and AI handoff Actions; resolve any first causal failure.
+2. Inspect its XY-C1 Firmware Validation job and require Build, TRX verification and artifact upload success before marking this source slice L3.
+3. Continue with a separate stability/security defect; keep the backup branch frozen and use complete-tree, expected-SHA non-force updates.
+
+## Session boundary
+
+The USB printer exec-status pipe EINTR retry bound is implemented and locally host-tested. The repository Actions and same-source target firmware gate have not yet completed. Prior startup recovery, branch confirmation and PR #1 porting are already complete; do not repeat them.
+
+---
+
 ## 2026-11-29 — Align DNSMasq source contract with port-53 handoff
 
 - Parent main SHA: `3217d55eca4832dbc9b0a41089fb5648d00e99fc`; frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.

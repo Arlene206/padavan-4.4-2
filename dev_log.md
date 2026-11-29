@@ -1,3 +1,13 @@
+## 2026-11-29 — Bound USB printer exec-handshake EINTR retries
+
+- Parent main SHA: 5b872acc7dd500a0d8646d05b5117907998d5f5b; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- The U2EC/LPRng exec-status pipe retried read() and write() on EINTR without a limit in both fork sides. Repeated signal interruptions could pin the RC hotplug/startup path indefinitely before readiness checks, rollback or event acknowledgement.
+- Added an injectable exact-frame I/O policy with at most eight consecutive EINTR retries, consecutive-interruption reset after progress, correct partial-frame/EOF handling, zero-progress write rejection and preserved non-EINTR errors. Production U2EC/LPRng launcher now uses it for both ends of the close-on-exec pipe.
+- Added GNU89/Werror ASan/UBSan regression cases for partial transfers, interrupted-then-success, persistent EINTR bounds, EOF, zero progress, invalid callbacks and error propagation. Local host compile/run PASS: USB printer exec-pipe bounded I/O policy: PASS.
+- Wired the regression and both new paths into the storage-hotplug workflow's push/pull filters and source contract. Exact-SHA Actions and XY-C1 Build/TRX/artifact are pending; no firmware L3 or router L4 claim.
+
+---
+
 ## 2026-11-29 — Align DNSMasq source contract with port-53 handoff
 
 - Parent SHA: `3217d55eca4832dbc9b0a41089fb5648d00e99fc`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
