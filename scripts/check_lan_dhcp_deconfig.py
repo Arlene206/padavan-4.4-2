@@ -360,7 +360,7 @@ for marker in (
     "#define DHCP_LEASE_DEFAULT_DURATION_SECONDS 3600U",
     "#define DHCP_LEASE_MIN_DURATION_SECONDS 16U",
     "#define DHCP_LEASE_MAX_DURATION_SECONDS 0x0fffffffU",
-    "dhcp_lease_effective_duration_seconds(option, lease_seconds)",
+    "dhcp_lease_effective_duration_seconds(option, seconds)",
 ):
     assert marker in policy, marker
 for key in (
