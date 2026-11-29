@@ -234,7 +234,8 @@ echo "Automount mount ownership tri-state inventory policy: PASS"
 # The lock helper is shared with swap activation. Verify private creation,
 # umask restoration and exclusion of a competing worker.
 sed -e "s|/tmp/automount_mountpoint.lock|$tmpdir/automount.lock|g" \
-	-n -e '/^automount_acquire_mountpoint_lock()$/,/^}$/p' "$automount" > "$tmpdir/lock-function.sh"
+	-n -e '/^func_validate_lock_file()/,/^)$/p' \
+	-e '/^automount_acquire_mountpoint_lock()$/,/^}$/p' "$automount" > "$tmpdir/lock-function.sh"
 [ -s "$tmpdir/lock-function.sh" ]
 (umask 077; : > "$tmpdir/automount.lock")
 logger() { :; }
@@ -256,7 +257,8 @@ exec 8>&-
 # The runtime helper must reject symlinks even if the pre-boot provisioner is
 # bypassed or the /tmp entry is unexpectedly replaced.
 sed -e "s|/tmp/automount_mountpoint.lock|$tmpdir/unsafe-lock|g" \
-	-n -e '/^automount_acquire_mountpoint_lock()$/,/^}$/p' "$automount" > "$tmpdir/unsafe-lock-function.sh"
+	-n -e '/^func_validate_lock_file()/,/^)$/p' \
+	-e '/^automount_acquire_mountpoint_lock()$/,/^}$/p' "$automount" > "$tmpdir/unsafe-lock-function.sh"
 ln -s "$tmpdir/target" "$tmpdir/unsafe-lock"
 if (
 	logger() { :; }

@@ -1,3 +1,11 @@
+## 2026-11-29 — Include the lock validator in the mountpoint fixture
+
+- Exact-head storage-hotplug run #46234532220 on `1e935140c682455126a6f8a7d93263e0a182bd8b` passed the new filesystem-module foreign-owner/multi-link cases but failed the existing `storage_mountpoint_inventory.sh` when it sourced `automount_acquire_mountpoint_lock()` alone. That function now intentionally calls the shared `func_validate_lock_file()`, which the standalone fixture had not extracted.
+- Updated both the normal and symlink mountpoint-lock fixture extractions to source the validator together with the mountpoint function. No production source was changed. The workflow's Python source-contract fixture declarations were also added in the immediately preceding checker correction and still need exact-head validation.
+- The failure is a test-fixture dependency omission, not a failed production lock decision. Re-run storage-hotplug, source-contract and BusyBox ash tests on the resulting SHA; no local shell result is claimed.
+
+---
+
 ## 2026-11-29 — Load lock regression fixtures before storage source assertions
 
 - Manual review of the exact-head storage workflow caught a checker wiring defect introduced with the owner/hardlink tests: the source-contract block read `module_test` and `spindown_test` before assigning either fixture. The later spindown assignment was below the assertion site, and the module fixture had no earlier assignment.
