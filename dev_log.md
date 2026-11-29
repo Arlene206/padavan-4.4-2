@@ -1,3 +1,9 @@
+## 2026-11-29 — Handoff checkpoint refresh
+
+- Refreshed `SESSION_HANDOFF.md` from the live `main` ref and the workflow runs attached to the exact source SHA `3c6ee1cfd70a4711fd4145b287179f8aaa62df81`. The frozen backup ref was verified unchanged.
+- Consolidated the LPRng SIGCHLD setup, bounded WNOHANG/PGP waits, nonblocking child-owned printer grace and exact-source verification boundary into one continuation checkpoint.
+- Roadmap entry points to the handoff for current Actions status; no build or L4 status is inferred beyond exact reported runs.
+
 ## 2026-11-29 — Repair LPRng and Process umbrella CI integration contracts
 
 - Exact-head Actions on `25d5dc292d90b701e380eaaae8aff3985d99351a` showed three concrete integration defects:
