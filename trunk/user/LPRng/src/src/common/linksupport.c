@@ -1622,8 +1622,11 @@ int Link_file_read(char *host, int *sock, int readtimeout, int writetimeout,
 		if( *count && l > len ) l = len;
 		i = Read_fd_len_timeout( readtimeout, *sock, str, l );
 		err = errno;
-		if( Alarm_timed_out ){
-			DEBUGF(DNW2)( "Link_file_read: read from '%s' timed out", host);
+		if (lpd_file_transfer_read_failed(i, Alarm_timed_out, *count != 0)) {
+#ifdef ORIGINAL_DEBUG//JY@1020
+			DEBUGF(DNW2)( "Link_file_read: read from '%s' failed or timed out - %s",
+				host, Errormsg(err) );
+#endif
 			status = LINK_TRANSFER_FAIL;
 		} else if( i > 0 ){
 			DEBUGF(DNW2)("Link_file_read: len %0.0f, readlen %d, read %d", len, l, i );
@@ -1642,13 +1645,8 @@ int Link_file_read(char *host, int *sock, int readtimeout, int writetimeout,
 #endif
 				status = LINK_TRANSFER_FAIL; 
 			}
-		} else if( *count ){
-#ifdef ORIGINAL_DEBUG//JY@1020
-			DEBUGF(DNW2)("Link_file_read: read from '%s' failed - %s",
-				host, Errormsg(err) );
-#endif
-			status = LINK_TRANSFER_FAIL;
 		} else {
+			/* A zero result with no requested length is normal EOF. */
 			break;
 		}
 	}

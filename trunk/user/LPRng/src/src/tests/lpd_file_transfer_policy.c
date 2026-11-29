@@ -151,6 +151,23 @@ test_timeout_fails_even_after_write_helper_success(void)
 }
 
 static void
+test_unknown_length_read_distinguishes_eof_from_io_errors(void)
+{
+	assert(!lpd_file_transfer_read_failed(0, 0, 0));
+	assert(lpd_file_transfer_read_failed(-1, 0, 0));
+	assert(lpd_file_transfer_read_failed(-2, 0, 0));
+}
+
+static void
+test_exact_length_read_rejects_eof_and_all_modes_reject_timeout(void)
+{
+	assert(lpd_file_transfer_read_failed(0, 0, 1));
+	assert(!lpd_file_transfer_read_failed(1, 0, 1));
+	assert(lpd_file_transfer_read_failed(1, 1, 1));
+	assert(lpd_file_transfer_read_failed(0, 1, 0));
+}
+
+static void
 test_file_length_parser_accepts_unsigned_decimal_counts(void)
 {
 	const char *filename;
@@ -222,6 +239,8 @@ main(void)
 	test_complete_write_is_success();
 	test_failed_or_unexpected_write_results_fail_closed();
 	test_timeout_fails_even_after_write_helper_success();
+	test_unknown_length_read_distinguishes_eof_from_io_errors();
+	test_exact_length_read_rejects_eof_and_all_modes_reject_timeout();
 	test_partial_writes_complete_exact_payload();
 	test_eintr_retries_are_bounded_and_reset_after_progress();
 	test_eintr_storm_fails_after_retry_limit();

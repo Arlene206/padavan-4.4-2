@@ -23,6 +23,9 @@ assert "if (writetimeout > 0)" in reader
 assert "cnt = Write_fd_len_timeout(writetimeout, fd, str, i );" in reader
 assert "cnt = lpd_file_transfer_write_all(fd, str, (size_t)i, write);" in reader
 assert "lpd_file_transfer_write_failed(cnt, Alarm_timed_out)" in reader
+assert "lpd_file_transfer_read_failed(i, Alarm_timed_out, *count != 0)" in reader
+assert "A zero result with no requested length is normal EOF." in reader
+assert "result < 0" in policy and "exact_length != 0 && result == 0" in policy
 assert "lpd_file_transfer_write_all" not in test_reader
 assert "if (writetimeout > 0)" not in test_reader
 assert "sleep(10)" not in reader
@@ -57,6 +60,10 @@ for token in (
     "test_complete_write_is_success",
     "test_failed_or_unexpected_write_results_fail_closed",
     "test_timeout_fails_even_after_write_helper_success",
+    "test_unknown_length_read_distinguishes_eof_from_io_errors",
+    "test_exact_length_read_rejects_eof_and_all_modes_reject_timeout",
+    "lpd_file_transfer_read_failed(-1, 0, 0)",
+    "lpd_file_transfer_read_failed(0, 0, 1)",
     "test_partial_writes_complete_exact_payload",
     "test_eintr_retries_are_bounded_and_reset_after_progress",
     "test_eintr_storm_fails_after_retry_limit",

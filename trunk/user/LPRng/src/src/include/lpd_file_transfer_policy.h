@@ -57,6 +57,17 @@ lpd_file_transfer_write_failed(int result, int timed_out)
 	return result != 0 || timed_out != 0;
 }
 
+/*
+ * A zero-byte read is EOF only for an unknown-length stream. Negative reads
+ * are errors in both modes; timeouts remain failures even after partial I/O.
+ */
+static inline int
+lpd_file_transfer_read_failed(int result, int timed_out, int exact_length)
+{
+	return timed_out != 0 || result < 0 ||
+	       (exact_length != 0 && result == 0);
+}
+
 #define LPD_MAX_EXACT_FILE_LENGTH 9007199254740991.0
 
 /*
