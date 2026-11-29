@@ -475,13 +475,15 @@ assert "peer->sin_addr.s_addr == expected->sin_addr.s_addr" in peer_match
 assert "peer->sin_port == expected->sin_port" in peer_match
 
 asus_discovery = re.sub(r"\s+", "", function_body(shared, "asus_dd_query("))
-assert "recvfrom(sock_dd,buffer,sizeof(buffer),0,(structsockaddr*)&peer_addr,&peer_addr_len)" in asus_discovery
+assert "recvfrom(sock_dd,buffer,sizeof(buffer),MSG_TRUNC,(structsockaddr*)&peer_addr,&peer_addr_len)" in asus_discovery
+assert "networkmap_discovery_datagram_fits((size_t)recvlen,sizeof(buffer))" in asus_discovery
 assert "networkmap_discovery_peer_matches(&peer_addr,peer_addr_len,&dst_saddr)" in asus_discovery
 assert "recv(sock_dd," not in asus_discovery
 assert asus_discovery.index("networkmap_discovery_peer_matches(") < asus_discovery.index("dd_res->ServiceID")
 
 nbns_discovery = re.sub(r"\s+", "", function_body(shared, "nbns_query("))
-assert "recvfrom(sock_nbns,recvbuf,sizeof(recvbuf),0,(structsockaddr*)&other_addr2,&other_addr_len2)" in nbns_discovery
+assert "recvfrom(sock_nbns,recvbuf,sizeof(recvbuf),MSG_TRUNC,(structsockaddr*)&other_addr2,&other_addr_len2)" in nbns_discovery
+assert "networkmap_discovery_datagram_fits((size_t)recvlen,sizeof(recvbuf))" in nbns_discovery
 assert "networkmap_discovery_peer_matches(&other_addr2,other_addr_len2,&dst_saddr)" in nbns_discovery
 assert nbns_discovery.index("networkmap_discovery_peer_matches(") < nbns_discovery.index("nbns_rsp->flags[0]")
 
@@ -490,6 +492,8 @@ for expected in (
     "peer.sin_addr.s_addr = htonl(INADDR_LOOPBACK)",
     "peer.sin_port = htons(10000)",
     "peer.sin_family = AF_UNSPEC",
+    "networkmap_discovery_datagram_fits(65535U, 512U)",
+    "test_discovery_datagram_size_must_fit",
     "networkmap UDP discovery peer address/port binding: PASS",
 ):
     assert expected in peer_test, expected

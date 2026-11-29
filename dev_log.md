@@ -1,3 +1,11 @@
+## 2026-11-29 — Reject truncated Networkmap discovery replies
+
+- The ASUS iBox and NBNS discovery parsers also used fixed-size UDP buffers with `recvfrom(..., 0, ...)`. Peer-IP/port binding and NBNS record-count checks protected fields within the copied prefix, but did not prove the complete wire datagram fit the buffer.
+- Request the original datagram size with Linux `MSG_TRUNC` and require it to fit before parsing either response. Add boundary tests (including maximum UDP length) and exact source contracts for both receive paths.
+- Exact-head Networkmap GNU89/ASan/UBSan/source Actions and XY-C1 firmware verification are required. This rejects incomplete oversized datagrams; peer matching still does not authenticate content against a malicious host at the queried IP.
+
+---
+
 ## 2026-11-29 — Correct Networkmap source-checker assertion style
 
 - The just-created Networkmap checker additions initially used a `require()` helper that this script does not define; its existing contract style is plain Python `assert`. Convert the three new receive-size checks to direct assertions without weakening the contract.

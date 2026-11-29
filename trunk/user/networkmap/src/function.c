@@ -83,9 +83,10 @@ asus_dd_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 		bzero(buffer, sizeof(buffer));
 		memset(&peer_addr, 0, sizeof(peer_addr));
 		peer_addr_len = (socklen_t)sizeof(peer_addr);
-		recvlen = recvfrom(sock_dd, buffer, sizeof(buffer), 0,
+		recvlen = recvfrom(sock_dd, buffer, sizeof(buffer), MSG_TRUNC,
 				   (struct sockaddr *)&peer_addr, &peer_addr_len);
 		if (recvlen >= (int)(sizeof(IBOX_COMM_PKT_RES)+sizeof(PKT_GET_INFO)) &&
+		    networkmap_discovery_datagram_fits((size_t)recvlen, sizeof(buffer)) &&
 		    networkmap_discovery_peer_matches(
 			    &peer_addr, peer_addr_len, &dst_saddr)) {
 			IBOX_COMM_PKT_RES_EX *dd_res = (IBOX_COMM_PKT_RES_EX *)buffer;
@@ -262,8 +263,9 @@ nbns_query(struct in_addr *src_ip, struct in_addr *dst_ip, NET_CLIENT *pnet_clie
 		other_addr_len2 = sizeof(other_addr2);
 		memset(&other_addr2, 0, sizeof(other_addr2));
 		bzero(recvbuf, sizeof(recvbuf));
-		recvlen = recvfrom(sock_nbns, recvbuf, sizeof(recvbuf), 0, (struct sockaddr *)&other_addr2, &other_addr_len2);
-		if (recvlen >= (int)offsetof(NBNS_RESPONSE, device_name1))
+		recvlen = recvfrom(sock_nbns, recvbuf, sizeof(recvbuf), MSG_TRUNC, (struct sockaddr *)&other_addr2, &other_addr_len2);
+		if (recvlen >= (int)offsetof(NBNS_RESPONSE, device_name1) &&
+		    networkmap_discovery_datagram_fits((size_t)recvlen, sizeof(recvbuf)))
 		{
 			NBNS_RESPONSE *nbns_rsp = (NBNS_RESPONSE *)recvbuf;
 			unsigned int complete_name_count = networkmap_nbns_complete_name_count(

@@ -9,6 +9,18 @@
 
 
 static int
+test_discovery_datagram_size_must_fit(void)
+{
+	assert(networkmap_discovery_datagram_fits(75U, 512U));
+	assert(networkmap_discovery_datagram_fits(512U, 512U));
+	assert(!networkmap_discovery_datagram_fits(513U, 512U));
+	assert(!networkmap_discovery_datagram_fits(65535U, 512U));
+	assert(!networkmap_discovery_datagram_fits(0U, 0U));
+	assert(!networkmap_discovery_datagram_fits(1U, 0U));
+	return 0;
+}
+
+static int
 test_nbns_reply_requires_complete_declared_name_records(void)
 {
 	const size_t first_record = 57U;
@@ -41,6 +53,7 @@ int
 main(void)
 {
 	struct sockaddr_in expected, peer;
+	assert(test_discovery_datagram_size_must_fit() == 0);
 	assert(test_nbns_reply_requires_complete_declared_name_records() == 0);
 
 

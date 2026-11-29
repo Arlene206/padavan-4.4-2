@@ -51,4 +51,14 @@ networkmap_nbns_complete_name_count(size_t received_length,
 	return (unsigned int)required_count;
 }
 
+/*
+ * Linux UDP MSG_TRUNC reports the original datagram length. Reject a reply
+ * when its complete wire image did not fit in the parser's fixed buffer.
+ */
+static inline int
+networkmap_discovery_datagram_fits(size_t received_length, size_t buffer_capacity)
+{
+	return buffer_capacity != 0U && received_length <= buffer_capacity;
+}
+
 #endif /* NETWORKMAP_PEER_POLICY_H */
