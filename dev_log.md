@@ -1,3 +1,12 @@
+## 2026-11-28 — Reclaim DHCP server leases at the exact expiry second
+
+- `oldest_expired_lease()` and `is_expired_lease()` both used strict `expires < now` comparisons. A lease whose deadline equaled the current whole second therefore remained active for one extra second and could temporarily prevent a full pool from reusing an already-ended lease.
+- Both allocation and request-state checks now share an inclusive deadline predicate (`expires <= now`). The table scan also refuses a failed or out-of-range `time()` value instead of converting it to an unsigned 32-bit timestamp and treating every lease as expired.
+- Added a focused GNU89 ASan/UBSan regression for before/equal/after boundaries, empty slots, failed clocks and unrepresentable timestamps. The source-contract workflow also verifies both production call sites, and XY-C1 is wired to rebuild when `leases.c` or the new policy/test changes.
+- Hardware DHCP lease renewal and target MIPS/uClibc behavior remain unverified pending exact-head Build/TRX/artifact validation.
+
+---
+
 ## 2026-11-29 — Fail LPD requests closed when client responses cannot be sent
 
 - All 16 printer-protocol response writes in `processReq()` previously ignored the bounded send helper's error return. A disconnected/half-closed client could therefore leave the request loop running or retain an acquired printer descriptor after response delivery had already failed.

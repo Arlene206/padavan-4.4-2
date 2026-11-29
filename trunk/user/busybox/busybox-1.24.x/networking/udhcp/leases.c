@@ -6,18 +6,26 @@
  */
 #include "common.h"
 #include "dhcpd.h"
+#include "udhcp_lease_expiry_policy.h"
 
 /* Find the oldest expired lease, NULL if there are no expired leases */
 static struct dyn_lease *oldest_expired_lease(void)
 {
 	struct dyn_lease *oldest_lease = NULL;
-	leasetime_t oldest_time = time(NULL);
+	int64_t now = (int64_t)time(NULL);
+	leasetime_t oldest_time;
 	unsigned i;
 
-	/* Unexpired leases have g_leases[i].expires >= current time
-	 * and therefore can't ever match */
+	/* The lease table stores 32-bit absolute deadlines. Do not turn a
+	 * failed or unrepresentable wall-clock read into an all-expired table.
+	 */
+	if (now < 0 || (uint64_t)now > UINT32_MAX)
+		return NULL;
+	oldest_time = (leasetime_t)now;
+
+	/* A deadline is reclaimable at the exact second it is reached. */
 	for (i = 0; i < server_config.max_leases; i++) {
-		if (g_leases[i].expires < oldest_time) {
+		if (udhcp_lease_expiry_reached(g_leases[i].expires, oldest_time)) {
 			oldest_time = g_leases[i].expires;
 			oldest_lease = &g_leases[i];
 		}
@@ -84,7 +92,7 @@ struct dyn_lease* FAST_FUNC add_lease(
 /* True if a lease has expired */
 int FAST_FUNC is_expired_lease(struct dyn_lease *lease)
 {
-	return (lease->expires < (leasetime_t) time(NULL));
+	return udhcp_lease_expiry_reached(lease->expires, (int64_t)time(NULL));
 }
 
 /* Find the first lease that matches MAC, NULL if no match */
