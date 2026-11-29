@@ -1,3 +1,11 @@
+## 2026-11-29 — Bound QDMA TX source-contract extraction to its function
+
+- Exact-head QDMA workflow #46232723914 on `b849fd22fd4861c09ed2d15bc376d4c284d98321`: both GNU89 ASan/UBSan binaries passed, including descriptor reclaim and queue-index boundary cases. The Python source contract then failed because its raw-brace scanner parsed `ei_qdma_start_xmit()` across conditional-compilation branches and reported an unterminated function.
+- Replaced that one extraction with a bounded source slice ending at the next top-level `ei_qdma_xmit_housekeeping()` definition. The queue-policy ordering assertions remain unchanged.
+- Exact-head QDMA regression and XY-C1 Build/TRX/artifact validation are pending for this checker repair. No local firmware or hardware result is claimed.
+
+---
+
 ## 2026-11-29 — Reject inconsistent QDMA TX queue table dimensions
 
 - Exact-head QDMA workflow #46232590055 on `a13dff387f28aade738e9cc901b0a497b7a55bee`: descriptor-reclaim sanitizer regression PASS; new queue-mapping regression exposed an incomplete total-table boundary case. The helper validated only the selected index, so an undersized global table could accept queue 0 although the configured GMAC1+GMAC2 queue dimensions could not fit.

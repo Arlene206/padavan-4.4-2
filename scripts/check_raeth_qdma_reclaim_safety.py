@@ -92,7 +92,12 @@ assert "dtx_offset=(dma_ptr-ei_local->phy_txd_pool)/QTXD_LEN" not in housekeepin
 assert "ring_no<0||ring_no>=TOTAL_TXQ_NUM" in housekeeping_compact
 assert "if((ei_local->features&FE_GE2_SUPPORT)&&ei_local->pseudo_dev)" in housekeeping_compact
 
-start_xmit = body(SOURCE, "int ei_qdma_start_xmit(")
+# The function follows conditional-compilation blocks whose alternate branches
+# can make a raw-brace scanner see an unmatched brace. Bound this source
+# contract at the next top-level function instead of parsing preprocessor text.
+start_xmit_start = SOURCE.index("int ei_qdma_start_xmit(")
+start_xmit_end = SOURCE.index("\\nint ei_qdma_xmit_housekeeping(", start_xmit_start)
+start_xmit = SOURCE[start_xmit_start:start_xmit_end]
 start_xmit_compact = compact(start_xmit)
 assert "raeth_qdma_tx_ring_index((unsignedint)gmac_no,skb->queue_mapping" in start_xmit_compact
 assert start_xmit_compact.index("raeth_qdma_tx_ring_index(") < start_xmit_compact.index(
