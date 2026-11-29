@@ -1,3 +1,11 @@
+## 2026-11-28 — Resolve LPD response-helper source checker signature
+
+- Exact LPRng run on `49ca3c4d23e316f63f79dd0445865bc03728c61d` failed in the Python source contract before checking `lpd_send_client_response`: the checker searched for `static int lpd_send_client_response(` on one line, while the C source places `static int` and the function name on separate lines.
+- Match the stable declaration substring `lpd_send_client_response(int sockfd` instead. This is a checker-only correction; the helper itself already releases the request buffer/socket and any owned printer descriptor when response delivery fails.
+- Exact-head LPRng and AI checks must rerun; no printer hardware or XY-C1 build claim is made.
+
+---
+
 ## 2026-11-28 — Reclaim DHCP server leases at the exact expiry second
 
 - `oldest_expired_lease()` and `is_expired_lease()` both used strict `expires < now` comparisons. A lease whose deadline equaled the current whole second therefore remained active for one extra second and could temporarily prevent a full pool from reusing an already-ended lease.

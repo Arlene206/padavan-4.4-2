@@ -85,7 +85,7 @@ assert "send(fd, buffer, length, MSG_NOSIGNAL)" in send_policy
 assert "test_disconnected_peer_returns_epipe_without_sigpipe" in send_test
 assert "return write(fd, buffer, length);" in write_adapter
 assert source.count("lpd_send_all_with_retry(") == 2
-response_helper = handler_body("static int lpd_send_client_response(")
+response_helper = handler_body("lpd_send_client_response(int sockfd")
 assert "if (lpd_send_all_with_retry(" in response_helper
 assert "saved_errno = errno != 0 ? errno : EIO;" in response_helper
 assert response_helper.index("free(*request_buffer)") < response_helper.index("(void)closesocket(sockfd);")
