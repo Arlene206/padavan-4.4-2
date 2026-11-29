@@ -1,3 +1,12 @@
+## 2026-11-29 08:21:36 CST (UTC+8) — Update QMI credential checker for lock-held stop helper
+
+- Parent SHA: `37ea1d49a8bb70c488b23bd385cd987d06f2b6b6`. USB run #46205901285 failed at the private-credentials source checker after the parser, staging integration and sanitizer regressions passed. The failing assertion looked for PDH cleanup inside the public QMI dispatcher even though the stop body was extracted into `qmi_control_network_stop_locked()`; a second stale assertion expected recursive public-dispatcher rollback, which is no longer safe under flock.
+- Updated the checker to validate global lock/identity/owner/start sequencing in the public dispatcher, and validate exact WDS CID, stop-network, PDH cleanup and release ordering in the locked stop helper. Rollback assertion now requires reuse of the already-locked stop function.
+- On `37ea1d4...`: AI #46205901269 PASS, Firewall #46205901268 PASS, USB #46205901285 FAIL at the stale checker, Process #46205901253 and XY-C1 #46205901306 IN_PROGRESS. No target firmware build result yet.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 08:20:09 CST (UTC+8) — Align WAN/QMI source checker with lock-held stop helper
 
 - Parent SHA: `4c08212e4d175157793415619ed5fd533c85da38`. USB workflow #46205754332 failed at `scripts/check_modem_wan_start_status.py:1637` after all 13 GNU89 tests and the new WDM owner/lock source contract passed; AI handoff #46205754326 passed. The checker still expected the persisted-CID stop implementation inside the public dispatcher, while it now lives in `qmi_control_network_stop_locked()`.

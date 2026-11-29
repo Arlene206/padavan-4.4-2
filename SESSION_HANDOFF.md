@@ -1,3 +1,22 @@
+## 2026-11-29 — Align private-credentials checker with serialized QMI dispatcher
+
+- Parent main SHA: `37ea1d49a8bb70c488b23bd385cd987d06f2b6b6`. Exact USB #46205901285 failed at step 20 (`Verify QMI modem credentials never enter process arguments`), after the private credential parser, staging integration and sanitizer regressions passed. The Python traceback points to `scripts/check_uqmi_private_credentials.py:43`, which still searched for the PDH cleanup statement in public `qmi_control_network()`; that logic now resides in `qmi_control_network_stop_locked()`.
+- The same checker still expected rollback to recurse through the public dispatcher (`qmi_control_network(control_node + 1, 0)`), which would deadlock under the new global flock. Updated it to assert the public lock/physical-owner gate and the already-locked stop helper, while preserving all exact WDS CID/PDH cleanup order checks in the locked helper.
+- Exact SHA `37ea1d4...`: USB #46205901285 FAIL only at this stale source checker; AI #46205901269 PASS; Firewall Startup #46205901268 PASS. Process inventory #46205901253 and XY-C1 #46205901306 were still IN_PROGRESS at the last exact-SHA snapshot. No local/target test claim yet.
+- This checker correction has not yet run. L3 remains unverified until XY-C1 progresses through actual firmware/TRX/artifact stages; no physical QMI L4 claim.
+
+## First action for the next GPT
+
+1. Inspect exact-head USB, Process inventory and XY-C1 Actions for the credential-checker correction; read first failing job logs.
+2. Once shared source contracts pass, confirm XY-C1 reaches actual compilation, TRX validation and artifact upload. Then add executable multi-device owner/lock transition tests.
+3. Preserve the frozen backup and keep QMI owner/marker handling fail-closed.
+
+## Session boundary
+
+Before context exhaustion, finish a bounded source slice, commit atomically, inspect its exact-SHA Actions and leave the precise next task here. Continue only on `main`; never force-push.
+
+---
+
 ## 2026-11-29 — Update QMI source checker for the lock-held stop helper
 
 - Parent main SHA: `4c08212e4d175157793415619ed5fd533c85da38`. Exact USB run #46205754332 FAILED after all 13 GNU89 and preceding WDM/NDIS source-contract steps passed; the new WDM owner/lock source contract also passed. The remaining failure was the inherited `scripts/check_modem_wan_start_status.py:1637` assertion searching for `get_qmi_handle(QMI_CLIENT_ID)` inside the public `qmi_control_network()` dispatcher. The QMI stop body was deliberately extracted into `qmi_control_network_stop_locked()`; this is a checker path mismatch, not a failed production regression.

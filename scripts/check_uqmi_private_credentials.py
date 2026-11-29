@@ -39,13 +39,27 @@ def main() -> None:
     makefile = (UQMI / "Makefile").read_text()
     workflow = Path(".github/workflows/usb-modem-identity-stability.yml").read_text()
 
-    qmi_stop = body(modem, "qmi_control_network(const char *control_node, int is_start)")
+    # The public dispatcher serializes QMI session operations and binds them
+    # to the persisted physical USB identity before entering start/stop paths.
+    qmi_control = body(modem, "qmi_control_network(const char *control_node, int is_start)")
+    assert "modem_qmi_session_lock_acquire(MODEM_QMI_SESSION_LOCK_PATH)" in qmi_control
+    assert "modem_node_file_read_identity(" in qmi_control
+    assert "modem_qmi_owner_session_preflight(" in qmi_control
+    assert "modem_qmi_owner_file_write(MODEM_NODE_DIR, usb_port_id, devnum)" in qmi_control
+    qmi_lock = qmi_control.index("modem_qmi_session_lock_acquire(")
+    qmi_identity = qmi_control.index("modem_node_file_read_identity(")
+    qmi_owner = qmi_control.index("modem_qmi_owner_session_preflight(")
+    qmi_owner_write = qmi_control.index("modem_qmi_owner_file_write(")
+    qmi_start_call = qmi_control.index("qmi_control_network_start(device_path)")
+    assert qmi_lock < qmi_identity < qmi_owner < qmi_owner_write < qmi_start_call
+    assert "qmi_control_network_stop_locked(device_path)" in qmi_control
+
+    qmi_stop = body(modem, "qmi_control_network_stop_locked(const char *device_path)")
     pdh_cleanup = qmi_stop.index("cleanup_status = modem_qmi_handle_file_unlink_status(unlink_status, errno);")
     release_gate = qmi_stop.index("if (!modem_qmi_client_id_release_allowed(cleanup_status))", pdh_cleanup)
     release_return = qmi_stop.index("return 1;", release_gate)
-    # The CID is needed before stop-network so uqmi uses the exact session
-    # identity created by start-network. Releasing it remains gated on verified
-    # PDH-marker cleanup to avoid orphaning a still-recoverable WDS client.
+    # Stop uses the exact CID that start-network persisted; release remains gated
+    # on verified PDH-marker cleanup so a recoverable WDS client is never orphaned.
     cid_read = qmi_stop.index("qmi_client_id = get_qmi_handle(QMI_CLIENT_ID);")
     stop_command = qmi_stop.index('"--stop-network"')
     release_client_option = qmi_stop.index('"--set-client-id"', release_gate)
@@ -53,6 +67,8 @@ def main() -> None:
     assert cid_read < stop_command < pdh_cleanup < release_gate < release_return < release_client_option < release_command
     assert qmi_stop.index("client_id_arg", release_client_option) < release_command
     assert "preserving WDS client ID for recovery" in qmi_stop[release_gate:release_return]
+    assert "modem_qmi_owner_markers_absent(" in qmi_stop
+    assert "modem_qmi_owner_file_remove(MODEM_NODE_DIR)" in qmi_stop
     assert "modem_qmi_client_id_release_allowed(int packet_data_handle_cleanup_status)" in start_policy
     assert "return packet_data_handle_cleanup_status == 0;" in start_policy
     assert "test_qmi_client_id_release_waits_for_pdh_cleanup" in start_policy_test
@@ -90,7 +106,7 @@ def main() -> None:
     preserve_errno = qmi_start_compact.index("errno=cleanup_status;", rollback_log)
     assert credential_cleanup < rollback_gate < rollback_call < rollback_log < preserve_errno
     rollback_helper = body(modem, "qmi_control_network_rollback_start(")
-    assert "return qmi_control_network(control_node + 1, 0);" in rollback_helper
+    assert "return qmi_control_network_stop_locked(device_path);" in rollback_helper
     pending_publish = qmi_start_compact.index(
         "modem_qmi_status_file_publish_pending(QMI_HANDLE_PDH)"
     )
