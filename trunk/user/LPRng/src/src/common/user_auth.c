@@ -409,6 +409,7 @@ int Test_receive( int *sock,
 
 
 #include "md5.h"
+#include "lprng_md5_file_read_policy.h"
 
 /* Set the name of the file we'll be getting our key from.
    The keyfile should only be readable by the owner and
@@ -419,7 +420,7 @@ int Test_receive( int *sock,
 #define KEY_LENGTH 16
  char *hexstr( char *str, int len, char *outbuf, int outlen );
  void MDString (char *inString, char *outstring, int inlen, int outlen);
- void MDFile( int fd, char *outstring, int outlen );
+ int MDFile( int fd, char *outstring, int outlen );
  int md5key( const char *keyfile, char *name, char *key, int keysize, char *errmsg, int errlen );
 
 /* The md5 hashing function, which does the real work */
@@ -433,18 +434,38 @@ int Test_receive( int *sock,
 	memcpy( outstring, mdContext.digest, outlen );
 }
 
- void MDFile( int fd, char *outstring, int outlen )
+static ssize_t
+md5_file_read(int fd, void *buffer, size_t length, void *context)
+{
+	(void)context;
+	return read(fd, buffer, length);
+}
+
+static void
+md5_file_update(void *digest_context, const void *buffer, size_t length)
+{
+	MD5Update((MD5_CONTEXT *)digest_context, (unsigned char *)buffer,
+		 (unsigned int)length);
+}
+
+ int MDFile( int fd, char *outstring, int outlen )
 {
 	MD5_CONTEXT mdContext;
-	char buffer[LARGEBUFFER];
-	int n;
 
+	if (fd < 0 || !outstring || outlen < 0 ||
+	    outlen > (int)sizeof(mdContext.digest)) {
+		errno = EINVAL;
+		return -1;
+	}
 	MD5Init (&mdContext);
-	while( (n = read( fd, buffer, sizeof(buffer))) > 0 ){
-		MD5Update(&mdContext, buffer, n);
+	if (lprng_md5_file_read_update(fd, &mdContext, md5_file_read,
+				       md5_file_update, NULL) < 0) {
+		memset(outstring, 0, outlen);
+		return -1;
 	}
 	MD5Final(&mdContext);
 	memcpy( outstring, mdContext.digest, outlen );
+	return 0;
 }
 
  char *hexstr( char *str, int len, char *outbuf, int outlen )
@@ -639,7 +660,13 @@ int md5_send( int *sock, int transfer_timeout, char *tempfile,
 		goto error;
 	}
 	DEBUG1("md5_send: doing md5 of file");
-	MDFile( tempfd, filehash, KEY_LENGTH);
+	if( MDFile( tempfd, filehash, KEY_LENGTH) < 0 ){
+		SNPRINTF(errmsg, errlen)
+			"md5_send: read '%s' for digest failed - %s",
+			tempfile, Errormsg(errno) );
+		status = JABORT;
+		goto error;
+	}
 	DEBUG1("md5_send: filehash '%s'", 
 		hexstr( filehash, KEY_LENGTH, buffer, sizeof(buffer) ));
 
@@ -932,7 +959,13 @@ int md5_receive( int *sock,
 		goto error;
 	}
 	DEBUG1("md5_receive: doing md5 of file");
-	MDFile( tempfd, filehash, KEY_LENGTH);
+	if( MDFile( tempfd, filehash, KEY_LENGTH) < 0 ){
+		SNPRINTF(errmsg, errlen)
+			"md5_receive: read '%s' for digest failed - %s",
+			tempfile, Errormsg(errno) );
+		close(tempfd); tempfd = -1;
+		goto error;
+	}
 	DEBUG1("md5_receive: filehash '%s'", 
 		hexstr( filehash, KEY_LENGTH, buffer, sizeof(buffer) ));
 	close(tempfd); tempfd = -1;

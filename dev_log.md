@@ -1,3 +1,12 @@
+## 2026-11-29 — Fail closed on incomplete LPRng MD5 file reads
+
+- LPRng's `MDFile()` stopped on every negative `read()` result and finalized the digest as though it had reached EOF. A storage/read error or sustained EINTR could therefore turn a truncated file into a normal-looking digest and let the MD5 authentication flow continue with incomplete input.
+- Made `MDFile()` return an explicit error, added a bounded eight-consecutive-EINTR read policy that resets after positive progress, and only finalizes/copies a digest after real EOF. Both MD5 send and receive paths now abort on read failure; the receive path closes its descriptor before returning failure.
+- Added a standalone GNU89 ASan/UBSan regression for the retry boundary, repeated-EINTR exhaustion, progress reset, EIO preservation, oversized callback results and invalid arguments. Added a dedicated CI workflow with source-contract assertions and included the new production header in both XY-C1 build path filters.
+- Parent SHA `b87958d757427812800dd161a3092db3f61efaff`: storage-hotplug #46234725998, AI handoff #46234725989 and Process inventory #46234726050 PASS. XY-C1 run #46234532228 for product source `1e935140` remained in progress at last inspection; it is not evidence for a later source SHA. No local build or device L4 result is claimed.
+
+---
+
 ## 2026-11-29 — Include the lock validator in the mountpoint fixture
 
 - Exact-head storage-hotplug run #46234532220 on `1e935140c682455126a6f8a7d93263e0a182bd8b` passed the new filesystem-module foreign-owner/multi-link cases but failed the existing `storage_mountpoint_inventory.sh` when it sourced `automount_acquire_mountpoint_lock()` alone. That function now intentionally calls the shared `func_validate_lock_file()`, which the standalone fixture had not extracted.

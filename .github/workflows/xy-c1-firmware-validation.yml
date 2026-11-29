@@ -10,6 +10,8 @@ on:
       - "trunk/user/miniupnpd/**"
       - "trunk/user/aliyundrive-webdav/**"
       - "trunk/user/LPRng/src/src/common/user_auth.c"
+      - "trunk/user/LPRng/src/src/include/lprng_md5_file_read_policy.h"
+      - "trunk/user/LPRng/src/src/include/lprng_md5_file_read_policy.h"
       - "trunk/user/LPRng/src/src/common/child.c"
       - "trunk/user/LPRng/src/src/include/child.h"
       - "trunk/user/LPRng/src/src/common/linelist.c"

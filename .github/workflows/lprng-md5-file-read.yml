@@ -1,0 +1,52 @@
+name: LPRng authentication file I/O regression
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/lprng-md5-file-read.yml"
+      - "trunk/user/LPRng/src/src/common/user_auth.c"
+      - "trunk/user/LPRng/src/src/include/lprng_md5_file_read_policy.h"
+      - "trunk/user/LPRng/tests/lprng_md5_file_read_policy.c"
+  pull_request:
+    paths:
+      - ".github/workflows/lprng-md5-file-read.yml"
+      - "trunk/user/LPRng/src/src/common/user_auth.c"
+      - "trunk/user/LPRng/src/src/include/lprng_md5_file_read_policy.h"
+      - "trunk/user/LPRng/tests/lprng_md5_file_read_policy.c"
+
+permissions:
+  contents: read
+
+jobs:
+  md5-file-read:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Compile GNU89 ASan/UBSan regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -Wno-unused-parameter \
+            -fsanitize=address,undefined -fno-omit-frame-pointer -O1 \
+            trunk/user/LPRng/tests/lprng_md5_file_read_policy.c \
+            -o /tmp/lprng-md5-file-read-policy
+      - name: Run interrupted and failed read regressions
+        run: /tmp/lprng-md5-file-read-policy
+      - name: Verify MD5 callers reject incomplete file reads
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          source = Path("trunk/user/LPRng/src/src/common/user_auth.c").read_text()
+          digest = source[source.index(" int MDFile"):source.index(" char *hexstr")]
+          assert "lprng_md5_file_read_update" in digest
+          assert "MD5Final(&mdContext)" in digest
+          assert digest.index("lprng_md5_file_read_update") < digest.index("MD5Final(&mdContext)")
+          assert "memset(outstring, 0, outlen)" in digest
+          assert len(re.findall(r"if\s*\(\s*MDFile\s*\(", source)) == 2
+          assert source.count("read '%s' for digest failed") == 2
+          assert "void MDFile(" not in source
+          print("PASS: both MD5 authentication paths reject incomplete digests")
+          PY
