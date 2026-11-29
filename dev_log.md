@@ -1,3 +1,11 @@
+## 2026-11-29 — Propagate Ethernet PHY LED application errors
+
+- `update_ether_leds()` previously returned `void` and ignored both PHY driver results. The MTK/RTL switch wrappers return nonzero errno values on device-open/ioctl/close failures, but the `leds_ether` RC command could still report success.
+- The function now returns the first nonzero NVRAM/PHY status, preserves its errno, and attempts both LED writes on dual-LED boards. Single-LED boards return their PHY result; no-LED boards return success. Switch initialization remains explicitly best-effort.
+- The `detect_link` Ethernet callback and shared publication policy now propagate callback status to the RC dispatcher. Added positive/negative callback-result unit tests and strengthened the exact workflow source contract to verify PHY result collection/error preservation. GNU89/Werror/ASan/UBSan and exact-head Actions pending; no hardware or L3 claim.
+
+---
+
 ## 2026-11-29 — Restore cross-session mandate after handoff validator failure
 
 - Exact-head AI handoff documentation run #46315117485 on `b977cbde97c16fcb952bc0558544138e561138ae` failed because the live `SESSION_HANDOFF.md` had lost the required literal heading `# Cross-session execution mandate`. The failure was documentation governance, not a source or regression failure.

@@ -38,33 +38,62 @@ test_errno_less_failure_is_not_reported_as_success(void)
     return 0;
 }
 
-static void
-count_front_led_refresh(void *context)
-{
-    int *calls = (int *)context;
+struct led_refresh_result {
+    int calls;
+    int status;
+};
 
-    (*calls)++;
+static int
+report_led_refresh_result(void *context)
+{
+    struct led_refresh_result *result =
+        (struct led_refresh_result *)context;
+
+    result->calls++;
+    return result->status;
 }
 
 static int
 test_failed_front_led_publication_skips_stale_refresh(void)
 {
-    int calls = 0;
+    struct led_refresh_result result = { 0, 0 };
 
     CHECK(detect_link_led_publish_status(
-        EACCES, count_front_led_refresh, &calls) == EACCES);
-    CHECK(calls == 0);
+        EACCES, report_led_refresh_result, &result) == EACCES);
+    CHECK(result.calls == 0);
     return 0;
 }
 
 static int
 test_successful_front_led_publication_refreshes_once(void)
 {
-    int calls = 0;
+    struct led_refresh_result result = { 0, 0 };
 
     CHECK(detect_link_led_publish_status(
-        0, count_front_led_refresh, &calls) == 0);
-    CHECK(calls == 1);
+        0, report_led_refresh_result, &result) == 0);
+    CHECK(result.calls == 1);
+    return 0;
+}
+
+static int
+test_switch_led_refresh_failure_is_reported(void)
+{
+    struct led_refresh_result result = { 0, EIO };
+
+    CHECK(detect_link_led_publish_status(
+        0, report_led_refresh_result, &result) == EIO);
+    CHECK(result.calls == 1);
+    return 0;
+}
+
+static int
+test_negative_switch_led_refresh_failure_is_preserved(void)
+{
+    struct led_refresh_result result = { 0, -1 };
+
+    CHECK(detect_link_led_publish_status(
+        0, report_led_refresh_result, &result) == -1);
+    CHECK(result.calls == 1);
     return 0;
 }
 
@@ -97,6 +126,8 @@ main(void)
     CHECK(test_successful_front_led_publication_refreshes_once() == 0);
     CHECK(test_negative_front_led_write_failure_is_preserved() == 0);
     CHECK(test_missing_front_led_refresh_callback_fails_closed() == 0);
-    puts("detect_link notification/front LED publication policy: PASS");
+    CHECK(test_switch_led_refresh_failure_is_reported() == 0);
+    CHECK(test_negative_switch_led_refresh_failure_is_preserved() == 0);
+    puts("detect_link LED publication/refresh policy: PASS");
     return 0;
 }

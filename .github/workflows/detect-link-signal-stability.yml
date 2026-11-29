@@ -289,7 +289,16 @@ jobs:
           assert show_ether_leds.index('nvram_set_int_temp("led_ether_t"') < show_ether_leds.index("detect_link_led_publish_status(")
           assert "return status;" in show_ether_leds
           ether_refresh = body(detect, "dl_update_ether_leds(void *context)")
-          assert "update_ether_leds();" in ether_refresh
+          assert "return update_ether_leds();" in ether_refresh
+          ether_update = body(lan, "update_ether_leds(void)")
+          assert "int\nupdate_ether_leds(void)" in lan
+          assert "operation_status = phy_led_mode_green(" in ether_update
+          assert "operation_status = phy_led_mode_yellow(" in ether_update
+          assert "if (operation_status != 0 && first_status == 0)" in ether_update
+          assert "errno = first_errno;" in ether_update
+          assert "return first_status;" in ether_update
+          assert "(void)update_ether_leds();" in lan
+          assert "int update_ether_leds(void);" in header
           assert "int show_hide_front_leds(int is_show);" in header
           assert "int show_hide_ether_leds(int is_show);" in header
           assert "ret = show_hide_front_leds(power_on);" in dispatcher
@@ -298,7 +307,9 @@ jobs:
           assert "test_successful_front_led_publication_refreshes_once" in notify_test
           assert "test_negative_front_led_write_failure_is_preserved" in notify_test
           assert "test_missing_front_led_refresh_callback_fails_closed" in notify_test
-          assert "detect_link notification/front LED publication policy: PASS" in notify_test
+          assert "test_switch_led_refresh_failure_is_reported" in notify_test
+          assert "test_negative_switch_led_refresh_failure_is_preserved" in notify_test
+          assert "detect_link LED publication/refresh policy: PASS" in notify_test
           assert "notify_reset_detect_link();" in wan
           assert "notify_reset_detect_link();" in lan
           assert "int stop_detect_link(void);" in header

@@ -517,18 +517,19 @@ notify_leds_detect_link(void)
 	(void)process_pidfile_signal(DL_PID_FILE, "detect_link", SIGHUP);
 }
 
-static void
+static int
 dl_refresh_front_led(void *context)
 {
 	(void)context;
 	notify_leds_detect_link();
+	return 0;
 }
 
-static void
+static int
 dl_update_ether_leds(void *context)
 {
 	(void)context;
-	update_ether_leds();
+	return update_ether_leds();
 }
 
 int
@@ -556,7 +557,7 @@ show_hide_ether_leds(int is_show)
 		status, dl_update_ether_leds, NULL);
 	if (status != 0)
 		logmessage("detect_link",
-			   "cannot publish Ethernet LED visibility (status=%d)",
+			   "cannot update Ethernet LED visibility (status=%d)",
 			   status);
 	return status;
 }

@@ -875,7 +875,7 @@ switch_config_base(void)
 		return read_status;
 
 	/* LED indication is best-effort; it does not affect forwarding setup. */
-	update_ether_leds();
+	(void)update_ether_leds();
 
 	operation_status = phy_jumbo_frames(ether_jumbo);
 	rc_bridge_init_record(&base_status, "jumbo frame setting", operation_status);
@@ -1149,11 +1149,12 @@ is_vlan_vid_valid(int vlan_vid)
 	return (vlan_vid >= MIN_EXT_VLAN_VID && vlan_vid < 4095) ? 1 : 0;
 }
 
-void
+int
 update_ether_leds(void)
 {
 #if (BOARD_NUM_ETH_LEDS > 1)
 	int led0, led1, led_enabled, status;
+	int first_status = 0, first_errno = 0, operation_status;
 
 	status = lan_nvram_get_int_status("ether_led0", &led0);
 	if (status == 0)
@@ -1165,7 +1166,7 @@ update_ether_leds(void)
 			   "cannot read Ethernet LED configuration; preserving hardware state (status=%d)",
 			   status);
 		errno = status;
-		return;
+		return status;
 	}
 
 	if (!led_enabled) {
@@ -1173,12 +1174,34 @@ update_ether_leds(void)
 		led1 = SWAPI_LED_OFF;
 	}
 #if BOARD_ETH_LED_SWAP
-	phy_led_mode_green(led1);
-	phy_led_mode_yellow(led0);
+	operation_status = phy_led_mode_green(led1);
+	if (operation_status != 0 && first_status == 0) {
+		first_status = operation_status;
+		first_errno = operation_status > 0 ? operation_status :
+			(errno > 0 ? errno : EIO);
+	}
+	operation_status = phy_led_mode_yellow(led0);
 #else
-	phy_led_mode_green(led0);
-	phy_led_mode_yellow(led1);
+	operation_status = phy_led_mode_green(led0);
+	if (operation_status != 0 && first_status == 0) {
+		first_status = operation_status;
+		first_errno = operation_status > 0 ? operation_status :
+			(errno > 0 ? errno : EIO);
+	}
+	operation_status = phy_led_mode_yellow(led1);
 #endif
+	if (operation_status != 0 && first_status == 0) {
+		first_status = operation_status;
+		first_errno = operation_status > 0 ? operation_status :
+			(errno > 0 ? errno : EIO);
+	}
+	if (first_status != 0) {
+		errno = first_errno;
+		logmessage(LOGNAME,
+			   "cannot apply Ethernet LED configuration (status=%d)",
+			   first_status);
+	}
+	return first_status;
 #elif (BOARD_NUM_ETH_LEDS == 1)
 	int led0, led_enabled, status;
 
@@ -1190,16 +1213,28 @@ update_ether_leds(void)
 			   "cannot read Ethernet LED configuration; preserving hardware state (status=%d)",
 			   status);
 		errno = status;
-		return;
+		return status;
 	}
 
 	if (!led_enabled)
 		led0 = SWAPI_LED_OFF;
 #if BOARD_ETH_LED_SWAP
-	phy_led_mode_yellow(led0);
+	status = phy_led_mode_yellow(led0);
 #else
-	phy_led_mode_green(led0);
+	status = phy_led_mode_green(led0);
 #endif
+	if (status != 0) {
+		if (status > 0)
+			errno = status;
+		else if (errno <= 0)
+			errno = EIO;
+		logmessage(LOGNAME,
+			   "cannot apply Ethernet LED configuration (status=%d)",
+			   status);
+	}
+	return status;
+#else
+	return 0;
 #endif
 }
 

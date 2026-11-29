@@ -261,7 +261,7 @@ int switch_config_storm(void);
 int switch_config_link(void);
 int switch_config_vlan(int first_call);
 int restart_switch_config_vlan(void);
-void update_ether_leds(void);
+int update_ether_leds(void);
 int  is_vlan_vid_valid(int vlan_vid);
 int  start_udhcpc_lan(char *lan_ifname);
 int  stop_udhcpc_lan(void);

@@ -16,11 +16,10 @@ detect_link_notification_status(int operation_status, int saved_errno)
 
 
 /*
- * The detect_link monitor reads front-LED visibility from NVRAM when it
- * handles SIGHUP. Never send that refresh after a failed setting publication:
- * the daemon would re-read stale state and the caller would see false success.
+ * Run the monitor/hardware refresh only after successful NVRAM publication.
+ * Preserve callback errors so RC commands do not report false success.
  */
-typedef void (*detect_link_led_refresh_fn)(void *context);
+typedef int (*detect_link_led_refresh_fn)(void *context);
 
 static inline int
 detect_link_led_publish_status(
@@ -31,8 +30,7 @@ detect_link_led_publish_status(
 		return publish_status;
 	if (!refresh)
 		return EINVAL;
-	refresh(context);
-	return 0;
+	return refresh(context);
 }
 
 #endif /* PADAVAN_DETECT_LINK_NOTIFICATION_POLICY_H */
