@@ -1,3 +1,15 @@
+## 2026-11-30 — Bound optional MiniUPnP NFQUEUE packet parsing
+
+- Parent main SHA: `ae823124344f565377c7edab8fd9a72211a5ad01`; NFQUEUE callback/netlink receive, IPv4/UDP policy, GNU89 regression, dedicated workflow, source contract, handoff and log update are THIS COMMIT.
+- The experimental NFQUEUE callback read IPv4 protocol and UDP destination-port fields at fixed offsets before validating the captured packet size. It ignored IPv4 IHL/options, IP total length, fragment state and UDP length; short/malformed packets could cause out-of-bounds reads or invalid SSDP payload lengths.
+- Added a byte-wise parser that bounds IPv4 version/IHL/total length, exact IPv4/UDP payload-length agreement, protocol, fragmentation, multicast destination, UDP header/length and destination port before exposing packet offsets. Source address/UDP source port reads now happen only after parser success.
+- Changed NFQUEUE netlink receive to `recvmsg()`; drop truncated control/data messages and check `nfq_handle_packet()` failures. Invalid/short NFQUEUE packets with a valid packet header still receive the existing NF_ACCEPT verdict.
+- Local GNU89/Werror ASan/UBSan fixture PASS: short-header sweep, options, IP/UDP boundaries, malformed lengths, wrong protocol/address/port, fragmentation and invalid arguments. Exact-head CI pending. Optional `ENABLE_NFQUEUE` target compilation and router runtime are not claimed.
+- Parent `ae82312`: networkmap #46319861914, AI handoff #46319861888, Process inventory #46319861857 and NVRAM audit #46319861851 (including raw ioctl/kernel caller audit) PASS. XY-C1 #46319862080 reached Build XY-C1; TRX/artifact not yet started. MiniUPnP UDP regression #46319682115 PASS on ff64.
+- Next: validate this exact-head NFQUEUE workflow and matching-source XY-C1 Build/TRX/artifact, then continue another cross-userland safety fix.
+
+---
+
 ## 2026-11-30 — Reject truncated MiniUPnP UDP requests
 
 - Parent main SHA: `faddc31b4614145db9cc12a55b3e8621078d2d4d`; NAT-PMP/PCP/SSDP source, regression, dedicated workflow, source contract, handoff and log update are THIS COMMIT.

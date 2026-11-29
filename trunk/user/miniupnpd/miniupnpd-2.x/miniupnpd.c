@@ -12,6 +12,8 @@
 /* apt-get install libnetfilter-queue-dev */
 #include <netinet/ip.h>
 #include <netinet/udp.h>
+#include <sys/uio.h>
+#include "miniupnpd_nfqueue_ssdp_policy.h"
 #if 0
 #include <linux/netfilter_ipv4.h>  /* Defines verdicts (NF_ACCEPT, etc) */
 #endif
@@ -105,8 +107,6 @@ static struct sockaddr_in ssdp;
 
 /* prototypes */
 static int nfqueue_cb( struct nfq_q_handle *qh, struct nfgenmsg *nfmsg, struct nfq_data *nfa, void *data) ;
-int identify_ip_protocol (char *payload);
-int get_udp_dst_port (char *payload);
 #endif	/* ENABLE_NFQUEUE */
 
 /* variables used by signals */
@@ -516,25 +516,6 @@ ProcessIncomingHTTP(int shttpl, const char * protocol)
 
 #ifdef ENABLE_NFQUEUE
 
-int identify_ip_protocol(char *payload) {
-    return payload[9];
-}
-
-
-/*
- * This function returns the destination port of the captured packet UDP
- */
-int get_udp_dst_port(char *payload) {
-        char *pkt_data_ptr = NULL;
-        pkt_data_ptr = payload + sizeof(struct ip);
-
-    /* Cast the UDP Header from the raw packet */
-    struct udphdr *udp = (struct udphdr *) pkt_data_ptr;
-
-    /* get the dst port of the packet */
-    return(ntohs(udp->dest));
-
-}
 static int
 OpenAndConfNFqueue(){
 
@@ -589,76 +570,92 @@ static int nfqueue_cb(
                 struct nfgenmsg *nfmsg,
                 struct nfq_data *nfa,
                 void *data) {
+	unsigned char *packet = NULL;
+	struct nfqnl_msg_packet_hdr *packet_header;
+	int packet_length;
+	unsigned int packet_id;
+	int parse_result;
 
-	char	*pkt;
-	struct nfqnl_msg_packet_hdr *ph;
-	ph = nfq_get_msg_packet_hdr(nfa);
+	(void)nfmsg;
+	(void)data;
+	packet_header = nfq_get_msg_packet_hdr(nfa);
+	if(packet_header == NULL) {
+		syslog(LOG_ERR, "nfq_get_msg_packet_hdr failed");
+		return 1;
+	}
 
-	if ( ph ) {
+	packet_id = ntohl(packet_header->packet_id);
+	packet_length = nfq_get_payload(nfa, &packet);
+	if(packet_length > 0 && packet != NULL) {
+		struct miniupnpd_nfqueue_ssdp_view view;
 
-		int id = 0, size = 0;
-		id = ntohl(ph->packet_id);
+		parse_result = miniupnpd_nfqueue_ssdp_parse(
+			packet, (size_t)packet_length, ssdp.sin_addr.s_addr, &view);
+		if(parse_result == 1 && view.payload_length > 0) {
+			u_int32_t interface_index = nfq_get_indev(nfa);
+			int i;
 
-		size = nfq_get_payload(nfa, &pkt);
-
-    		struct ip *iph = (struct ip *) pkt;
-
-		int id_protocol = identify_ip_protocol(pkt);
-
-		int dport = get_udp_dst_port(pkt);
-
-		int x = sizeof (struct ip) + sizeof (struct udphdr);
-
-		/* packets we are interested in are UDP multicast to 239.255.255.250:1900
-		 * and start with a data string M-SEARCH
-		 */
-		if ( (dport == 1900) && (id_protocol == IPPROTO_UDP)
-			&& (ssdp.sin_addr.s_addr == iph->ip_dst.s_addr) ) {
-
-			/* get the index that the packet came in on */
-			u_int32_t idx = nfq_get_indev(nfa);
-			int i = 0;
-			for ( ;i < n_nfqix ; i++) {
-				if ( nfqix[i] == idx ) {
-
-					struct udphdr *udp = (struct udphdr *) (pkt + sizeof(struct ip));
-
-					char *dd = pkt + x;
-
+			for(i = 0; interface_index != 0 && i < n_nfqix; i++) {
+				if(nfqix[i] != 0 && nfqix[i] == interface_index) {
 					struct sockaddr_in sendername;
-					sendername.sin_family = AF_INET;
-					sendername.sin_port = udp->source;
-					sendername.sin_addr.s_addr = iph->ip_src.s_addr;
 
-					/* printf("pkt found %s\n",dd);*/
-					ProcessSSDPData (sudp, dd, size - x,
-					                 &sendername, (unsigned short) 5555);
+					memset(&sendername, 0, sizeof(sendername));
+					sendername.sin_family = AF_INET;
+					memcpy(&sendername.sin_port,
+					       packet + view.udp_header_offset,
+					       sizeof(sendername.sin_port));
+					memcpy(&sendername.sin_addr.s_addr,
+					       packet + 12,
+					       sizeof(sendername.sin_addr.s_addr));
+					ProcessSSDPData(sudp,
+					                (const char *)(packet + view.payload_offset),
+					                (int)view.payload_length,
+					                &sendername, (unsigned short)5555);
+					break;
 				}
 			}
 		}
-
-		nfq_set_verdict(qh, id, NF_ACCEPT, 0, NULL);
-
-	} else {
-		syslog(LOG_ERR,"nfq_get_msg_packet_hdr failed");
-		return 1;
-		/* from nfqueue source: 0 = ok, >0 = soft error, <0 hard error */
 	}
 
+	if(nfq_set_verdict(qh, packet_id, NF_ACCEPT, 0, NULL) < 0) {
+		if(errno == 0)
+			errno = EIO;
+		syslog(LOG_ERR, "nfq_set_verdict: %m");
+		return -1;
+	}
 	return 0;
 }
 
 static void ProcessNFQUEUE(int fd){
 	char buf[4096];
+	struct iovec iov;
+	struct msghdr message;
+	ssize_t received;
 
-	socklen_t len_r;
-	struct sockaddr_in sendername;
-	len_r = sizeof(struct sockaddr_in);
+	memset(&message, 0, sizeof(message));
+	iov.iov_base = buf;
+	iov.iov_len = sizeof(buf);
+	message.msg_iov = &iov;
+	message.msg_iovlen = 1;
 
-        int res = recvfrom(fd, buf, sizeof(buf), 0,
-			(struct sockaddr *)&sendername, &len_r);
-
-	nfq_handle_packet(nfqHandle, buf, res);
+	received = recvmsg(fd, &message, 0);
+	if(received < 0) {
+		if(errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
+			syslog(LOG_ERR, "recvmsg(nfqueue): %m");
+		return;
+	}
+	if(received == 0)
+		return;
+	if((message.msg_flags & (MSG_TRUNC | MSG_CTRUNC)) != 0 ||
+	   (size_t)received > sizeof(buf)) {
+		syslog(LOG_WARNING, "recvmsg(nfqueue): dropping truncated netlink datagram");
+		return;
+	}
+	if(nfq_handle_packet(nfqHandle, buf, (int)received) < 0) {
+		if(errno == 0)
+			errno = EIO;
+		syslog(LOG_ERR, "nfq_handle_packet: %m");
+	}
 }
 #endif
 
