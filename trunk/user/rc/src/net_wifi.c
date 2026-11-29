@@ -1407,7 +1407,7 @@ start_wifi_ap_rt(int radio_on)
 	char *inic_disable_value = NULL;
 	int nvram_api_result, nvram_saved_errno, nvram_read_status;
 	int inic_disabled = 0, inic_enabled = 0, policy_status;
-	int is_ap_mode = 0, ap_mode_status;
+	int is_ap_mode = 0, ap_mode_status, guest_allowed = 0;
 #endif
 
 	/*
@@ -1450,6 +1450,22 @@ start_wifi_ap_rt(int radio_on)
 			   policy_status);
 		return -policy_status;
 	}
+
+	/*
+	 * Snapshot the guest schedule before publishing radio state or starting
+	 * the iNIC. The legacy boolean getter hides NVRAM errors as "disabled",
+	 * which could otherwise report a successful but incomplete radio start.
+	 */
+	if (radio_on && i_mode_x != 1 && i_mode_x != 3 && inic_enabled) {
+		operation_status = wireless_guest_allowed_rt_checked(&guest_allowed);
+		if (operation_status != 0) {
+			errno = operation_status;
+			logmessage(LOGNAME,
+				   "iNIC startup aborted: cannot verify guest AP schedule (status=%d)",
+				   operation_status);
+			return -operation_status;
+		}
+	}
 #endif
 
 #if defined(USE_RT3352_MII)
@@ -1487,7 +1503,7 @@ start_wifi_ap_rt(int radio_on)
 
 	// check Radio enabled and check not WDS only, not ApCli only
 	if (radio_on && i_mode_x != 1 && i_mode_x != 3 &&
-	    inic_enabled && is_guest_allowed_rt())
+	    inic_enabled && guest_allowed)
 	{
 		if (!wif_control_success(IFNAME_INIC_GUEST, 1))
 			return -EIO;
