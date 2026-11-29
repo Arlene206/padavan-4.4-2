@@ -1,6 +1,6 @@
 # Cross-session execution mandate
 
-Continue the same authorized Padavan maintenance work across conversations. Each logical source/test/workflow slice lands as one atomic main commit: create every changed blob, one complete tree, one commit, then a non-forced compare-and-swap ref update. Finish the safe current slice and inspect its exact-SHA Actions before handing off. Pending CI never blocks independent work.
+Continue the same authorized Padavan maintenance work across cross-conversation sessions. Before context exhaustion, finish the current safe slice, inspect its exact-SHA Actions and leave the next task below. Each logical source/test/workflow slice lands as one atomic main commit: create every changed blob, one complete tree, one commit, then a non-forced compare-and-swap ref update. Finish the safe current slice and inspect its exact-SHA Actions before handing off. Pending CI never blocks independent work.
 
 ## Current repository state
 

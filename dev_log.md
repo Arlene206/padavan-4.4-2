@@ -1,3 +1,12 @@
+## 2026-11-29 — Restore the required pre-context-exhaustion handoff rule
+
+- Parent main SHA: `1f9c2e5b79069c2eb6762e3dccac46de60bbee15`.
+- Exact SHA `1f9c2e5b` wireless-radio state regression #46297223924 PASS and MiniUPnP descriptor-bounds #46297223925 PASS. AI handoff docs #46297223931 failed because the concurrent handoff rewrite omitted the validator-required literal `Before context exhaustion`; the new cross-session intro now states the exact rule.
+- The same SHA wireless teardown checker passed after replacing the obsolete explicit-`else` lookup with the semantic force-disable-path marker. XY-C1 run #46297223944 remained in progress; Build/TRX/artifact results not yet established.
+- This is a documentation-contract correction only; no production behavior changed. The next AI handoff workflow must pass on its exact SHA.
+
+---
+
 ## 2026-11-29 — Align wireless iNIC teardown contract with the actual fall-through disable path
 
 - Parent main SHA: `b91615a87e04f2cf56a8127fe0e67f318fdb53df`.
