@@ -7,6 +7,20 @@
 #include <time.h>
 #include <sys/types.h>
 
+/* The transfer counters are diagnostic but must not overflow signed int on
+ * multi-gigabyte print jobs. Saturation keeps them monotonic even at the
+ * unsigned long long limit. */
+typedef unsigned long long p910nd_byte_count_t;
+
+static inline p910nd_byte_count_t
+p910nd_byte_count_add(p910nd_byte_count_t total, size_t amount)
+{
+	if (amount > ULLONG_MAX - total)
+		return ULLONG_MAX;
+	return total + (p910nd_byte_count_t)amount;
+}
+
+
 /* Retry interrupted stream operations; leave EAGAIN/EWOULDBLOCK to select(). */
 static inline ssize_t
 p910nd_read_retry_eintr(int fd, void *buffer, size_t length,

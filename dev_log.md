@@ -1,3 +1,11 @@
+## 2026-11-29 — Prevent p910nd print-byte counter signed overflow
+
+- `Buffer_t.totalin` and `totalout` were signed 32-bit `int` counters incremented for every accepted/written byte. A raw print job larger than `INT_MAX` could overflow them, invoking undefined behavior even though they are used only for completion diagnostics.
+- Convert both fields to an unsigned 64-bit counter, saturate additions at `ULLONG_MAX`, and match all completion-log conversions to `%llu`. Add GNU89 regression coverage above `INT_MAX`, at the saturation boundary and at zero increment, with source assertions pinning production fields/updates/formats.
+- Exact-head p910nd Actions and XY-C1 target build remain required; this is not a physical printer validation.
+
+---
+
 ## 2026-11-29 — Clean up p910nd PID ownership on protocol database failure
 
 - The optional `USE_GETPROTOBYNAME` listener build had a fatal `getprotobyname("tcp")` branch after PID publication. If both tcp6 and tcp protocol lookup failed, it exited without retiring the PID marker or freeing the listener address list/lock, despite the other listener failures now cleaning these resources.

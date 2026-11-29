@@ -63,6 +63,10 @@ assert "p910nd_timespec_deadline_reached" in io_policy
 assert "p910nd_timespec_elapsed" in io_policy
 assert "p910nd_timespec_add_milliseconds" in io_policy
 
+assert "typedef unsigned long long p910nd_byte_count_t;" in io_policy
+assert "p910nd_byte_count_add" in io_policy
+assert "if (amount > ULLONG_MAX - total)" in io_policy
+
 pid_policy = compact_c(PID_POLICY)
 assert "write_result=write_fn(stream,pid,context);" in pid_policy
 assert "close_result=close_fn(stream,context);" in pid_policy
@@ -81,6 +85,8 @@ for marker in (
     assert marker in pid_tests
 
 assert "test_monotonic_timespec_policy" in (ROOT / "scripts/test_p910nd_sigpipe.c").read_text()
+
+assert "test_byte_counters_do_not_overflow_signed_int" in pid_tests
 assert "$(PROG): p910nd.c p910nd_io_policy.h p910nd_sigpipe_policy.h p910nd_pidfile_policy.h" in MAKEFILE
 assert "$(CC) -o $@ p910nd.c $(CFLAGS) $(DEFINES) $(LIBS)" in MAKEFILE
 
@@ -104,6 +110,13 @@ write_body = compact(SOURCE[write_start:copy_start])
 assert "p910nd_write_retry_eintr(b->outfd, b->buffer + b->startidx, avail, write)" in write_body
 assert "if (result < 0 && p910nd_io_would_block(errno))" in write_body
 assert "p910nd_write_no_progress(result, avail)" in write_body
+
+assert re.search(r"p910nd_byte_count_t\s+totalin\s*;", SOURCE)
+assert re.search(r"p910nd_byte_count_t\s+totalout\s*;", SOURCE)
+assert "p910nd_byte_count_add(b->totalin, (size_t)result)" in compact(SOURCE)
+assert "p910nd_byte_count_add(b->totalout, (size_t)result)" in compact(SOURCE)
+assert "Finished job: %llu/%llu bytes sent to printer" in SOURCE
+assert "%llu/%llu bytes sent to network" in SOURCE
 assert "errno = EIO;" in write_body
 
 # Opening the default printer path must not retain open_printer()'s

@@ -160,8 +160,8 @@ typedef struct {
 	int startidx;		/* Index of the start of valid data. */
 	int endidx;		/* Index of the end of valid data. */
 	int bytes;		/* The number of bytes currently buffered. */
-	int totalin;		/* Total bytes that have been read. */
-	int totalout;		/* Total bytes that have been written. */
+	p910nd_byte_count_t totalin;	/* Total bytes that have been read. */
+	p910nd_byte_count_t totalout;	/* Total bytes that have been written. */
 	int eof_read;		/* Nonzero indicates the input file has reached EOF. */
 	int eof_sent;		/* Nonzero indicates the output file has fully received all data. */
 	int err;		/* Nonzero indicates an error detected on the output file. */
@@ -362,7 +362,7 @@ ssize_t readBuffer(Buffer_t * b)
 		if (result > 0) {
 			/* Some data was read. Update accordingly. */
 			b->endidx += result;
-			b->totalin += result;
+			b->totalin = p910nd_byte_count_add(b->totalin, (size_t)result);
 			b->bytes += result;
 			if (b->endidx == sizeof(b->buffer)) {
 				/* Time to wrap the buffer. */
@@ -424,7 +424,7 @@ ssize_t writeBuffer(Buffer_t * b)
 			/* Advance only by the bytes actually written. */
 			b->startidx += result;
 			if (b->outfd>=0)
-				b->totalout += result;
+				b->totalout = p910nd_byte_count_add(b->totalout, (size_t)result);
 			b->bytes -= result;
 			if (b->startidx == sizeof(b->buffer)) {
 				/* Unwrap the buffer. */
@@ -575,8 +575,9 @@ int copy_stream(int fd, int lp)
 			}
 		}
 		dolog(LOG_NOTICE,
-		       "Finished job: %d/%d bytes sent to printer, %d/%d bytes sent to network\n",
-		       networkToPrinterBuffer.totalout,networkToPrinterBuffer.totalin, printerToNetworkBuffer.totalout, printerToNetworkBuffer.totalin);
+		       "Finished job: %llu/%llu bytes sent to printer, %llu/%llu bytes sent to network\n",
+		       networkToPrinterBuffer.totalout, networkToPrinterBuffer.totalin,
+		       printerToNetworkBuffer.totalout, printerToNetworkBuffer.totalin);
 	} else {
 		/* Unidirectional: simply read from network, and write to printer. */
 		while (!networkToPrinterBuffer.eof_sent && !networkToPrinterBuffer.err) {
@@ -587,7 +588,8 @@ int copy_stream(int fd, int lp)
 			if (result > 0)
 				dolog(LOG_DEBUG,"wrote %d bytes to printer\n",result);
 		}
-		dolog(LOG_NOTICE, "Finished job: %d/%d bytes sent to printer\n", networkToPrinterBuffer.totalout, networkToPrinterBuffer.totalin);
+		dolog(LOG_NOTICE, "Finished job: %llu/%llu bytes sent to printer\n",
+		       networkToPrinterBuffer.totalout, networkToPrinterBuffer.totalin);
 	}
 	return (networkToPrinterBuffer.err?-1:0);
 }

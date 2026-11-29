@@ -147,6 +147,18 @@ test_monotonic_timespec_policy(void)
 	assert(errno == EINVAL);
 }
 
+
+static void
+test_byte_counters_do_not_overflow_signed_int(void)
+{
+	p910nd_byte_count_t count = (p910nd_byte_count_t)INT_MAX;
+
+	count = p910nd_byte_count_add(count, 1U);
+	assert(count == (p910nd_byte_count_t)INT_MAX + 1ULL);
+	assert(p910nd_byte_count_add(ULLONG_MAX - 1ULL, 2U) == ULLONG_MAX);
+	assert(p910nd_byte_count_add(ULLONG_MAX, 0U) == ULLONG_MAX);
+}
+
 static void
 test_zero_length_write_progress_contract(void)
 {
@@ -321,6 +333,7 @@ main(void)
 	test_io_retries_interrupted_calls();
 	test_io_would_block_is_transient();
 	test_zero_length_write_progress_contract();
+	test_byte_counters_do_not_overflow_signed_int();
 	test_monotonic_timespec_policy();
 	test_select_fd_bounds_are_checked_before_fd_set();
 
