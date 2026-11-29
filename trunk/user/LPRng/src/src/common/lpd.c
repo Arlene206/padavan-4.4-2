@@ -416,7 +416,7 @@ int main(int argc, char *argv[])
     if((sockfd = socket(AF_INET,SOCK_STREAM,0)) < 0 )
     {
         syslog(LOGOPTS, "can't open stream socket: %m");
-        exit(0);
+        exit(1);
     }
     
     bzero((char *)&serv_addr , sizeof(serv_addr));
@@ -428,7 +428,7 @@ int main(int argc, char *argv[])
     if(bind(sockfd,(struct sockaddr *)&serv_addr , sizeof(serv_addr)) < 0 )
     {
         syslog(LOGOPTS, "can't bind socket with port %d: %m", PNT_SVR_PORT_LPR);
-        exit(0);
+        exit(1);
     }
 
 	/* The bound LPR port is the singleton lock; publish only after it is held. */
@@ -487,7 +487,8 @@ int main(int argc, char *argv[])
 	if((sockfd_ASUS = socket(AF_INET,SOCK_STREAM,0)) < 0 )
 	{
 	        syslog(LOG_ERR, "can't open stream socket for LPR: %m");
-	        exit(0);
+	        (void)unlink("/var/run/lpdparent.pid");
+	        exit(1);
 	}
     	bzero((char *)&serv_addr_ASUS , sizeof(serv_addr_ASUS));
     	serv_addr_ASUS.sin_family        = AF_INET;
@@ -497,7 +498,8 @@ int main(int argc, char *argv[])
     	if(bind(sockfd_ASUS,(struct sockaddr *)&serv_addr_ASUS , sizeof(serv_addr_ASUS)) < 0 )
     	{
 		syslog(LOG_ERR, "can't bind socket for LPR: %m");
-		exit(0);
+		(void)unlink("/var/run/lpdparent.pid");
+		exit(1);
    	}
 
     	setsockopt(sockfd_ASUS, SOL_SOCKET, SO_RCVBUF, (char *)&windowsize, sizeof(windowsize));

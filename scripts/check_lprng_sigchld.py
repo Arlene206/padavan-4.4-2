@@ -263,6 +263,19 @@ assert "return close(sockfd);" in closesocket_body
 
 main_body = handler_body("int main(int argc, char *argv[])")
 assert "if (listen(sockfd_ASUS, 15) < 0)" in main_body
+
+def require_startup_failure_cleanup(message, *, remove_pidfile=False):
+    begin = main_body.index(message)
+    end = main_body.index("}", begin)
+    block = main_body[begin:end]
+    assert "exit(1);" in block, message
+    if remove_pidfile:
+        assert '(void)unlink("/var/run/lpdparent.pid");' in block, message
+
+require_startup_failure_cleanup("can't open stream socket: %m")
+require_startup_failure_cleanup("can't bind socket with port %d: %m")
+require_startup_failure_cleanup("can't open stream socket for LPR: %m", remove_pidfile=True)
+require_startup_failure_cleanup("can't bind socket for LPR: %m", remove_pidfile=True)
 assert "can't listen on ASUS LPR port" in main_body
 assert '(void)unlink("/var/run/lpdparent.pid");' in main_body
 

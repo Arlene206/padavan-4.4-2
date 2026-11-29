@@ -1,3 +1,11 @@
+## 2026-11-29 — Propagate all required LPD listener startup failures
+
+- The primary LPR socket create/bind failures exited with status 0, making PID 1/RC treat a daemon that never opened its required listener as a successful start. The secondary ASUS socket create/bind failures also exited 0 after the LPD PID file had been published, leaving a stale marker to reconcile on the next start.
+- All four required socket create/bind failures now exit nonzero. The secondary ASUS paths unlink the already-published PID file before exit; the secondary listen failure is checked separately. The exact-source regression requires each error branch and its cleanup.
+- Exact-head LPRng, AI and XY-C1 Build/TRX/artifact checks are required; no live network listener behavior is claimed.
+
+---
+
 ## 2026-11-29 — Fail startup when the ASUS LPR listener cannot listen
 
 - The primary LPR listener checked `listen(sockfd, 15)`, but the secondary ASUS LPR listener on port 3838 ignored the `listen(sockfd_ASUS, 15)` result and continued into `select()`. A failed listen therefore left the daemon reporting startup success while that service port was unavailable.
