@@ -7,6 +7,7 @@ on:
       - "trunk/user/LPRng/**"
       - ".github/workflows/lprng-sigchld-regression.yml"
       - "scripts/check_lprng_sigchld.py"
+      - "scripts/check_lpd_file_transfer_policy.py"
       - "trunk/user/LPRng/src/src/common/lpd.c"
       - "trunk/user/LPRng/src/src/common/child.c"
       - "trunk/user/LPRng/src/src/include/child.h"
@@ -33,6 +34,7 @@ on:
       - "trunk/user/LPRng/**"
       - ".github/workflows/lprng-sigchld-regression.yml"
       - "scripts/check_lprng_sigchld.py"
+      - "scripts/check_lpd_file_transfer_policy.py"
       - "trunk/user/LPRng/src/src/common/lpd.c"
       - "trunk/user/LPRng/src/src/common/child.c"
       - "trunk/user/LPRng/src/src/include/child.h"
@@ -144,6 +146,18 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
             UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/lpd_printer_status_policy_test
+      - name: Compile and run LPR control-file transfer policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/LPRng/src/src/include \
+            trunk/user/LPRng/src/src/tests/lpd_file_transfer_policy.c \
+            -o /tmp/lpd_file_transfer_policy_test
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/lpd_file_transfer_policy_test
+      - name: Verify LPR control-file bytes reach their temporary file
+        run: python3 scripts/check_lpd_file_transfer_policy.py
       - name: Verify SIGCHLD handler defers all child work
         run: python3 scripts/check_lprng_sigchld.py
 

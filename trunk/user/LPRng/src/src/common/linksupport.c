@@ -160,6 +160,7 @@
 
 #include "lp.h"
 #include "linksupport.h"
+#include "lpd_file_transfer_policy.h"
 #include "gethostinfo.h"
 #include "errorcodes.h"
 /**** ENDINCLUDE ****/
@@ -1626,10 +1627,9 @@ int Link_file_read(char *host, int *sock, int readtimeout, int writetimeout,
 			DEBUGF(DNW2)("Link_file_read: len %0.0f, readlen %d, read %d", len, l, i );
 			if( *count ) len -= i;
 			readcount += i;
-//JY1111			cnt = Write_fd_len_timeout(writetimeout, fd, str, i );
-sleep(10);
+			cnt = Write_fd_len_timeout(writetimeout, fd, str, i );
 			err = errno;
-			if( Alarm_timed_out || cnt < 0 ){
+			if( lpd_file_transfer_write_failed(cnt, Alarm_timed_out) ){
 #ifdef ORIGINAL_DEBUG//JY@1020
 				DEBUGF(DNW2)( "Link_file_read: write %d to fd %d failed - %s",
 					i, fd, Errormsg(err) );
