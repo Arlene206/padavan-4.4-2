@@ -1,3 +1,10 @@
+## 2026-11-29 — Fail closed when Networkmap discovery socket timeouts cannot be installed
+
+- `asus_dd_query()`, `http_query()` and `nbns_query()` ignored both `SO_SNDTIMEO` and `SO_RCVTIMEO` setup results. If the kernel rejected the receive timeout, their subsequent blocking receive could wait indefinitely; callers still treated the failed setup as an ordinary probe.
+- Added an injectable GNU89 socket-option policy that validates nonzero bounded timeval values, requires both options to succeed, preserves the reported errno and maps an errno-less option failure to `EIO`. Each discovery function now closes its socket and returns failure before send/connect/receive when timeout setup is rejected.
+- Added a sanitizer regression for send-option failure, receive-option failure, errno-less failure, invalid descriptor/timeval and successful two-option setup. Wired the test and exact-source ordering contract into `networkmap-signal-stability.yml`; exact-head router validation pending.
+
+---
 ## 2026-11-29 — Preserve PGP sender abort status
 
 - Review of the new Pgp_send common error label found that unconditionally assigning `JFAIL` overwrote deliberate `JABORT` results from MD5/PGP operations such as a local file read failure. Changed the fallback assignment to set `JFAIL` only when no more specific nonzero status was already produced.

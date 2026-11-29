@@ -18,6 +18,10 @@ on:
       - "trunk/user/networkmap/src/tests/networkmap_arp_policy.c"
       - "trunk/user/networkmap/src/tests/networkmap_signal_policy.c"
       - "trunk/user/networkmap/src/function.c"
+      - "trunk/user/networkmap/src/networkmap_socket_timeout_policy.h"
+      - "trunk/user/networkmap/src/tests/networkmap_socket_timeout_policy.c"
+      - "trunk/user/networkmap/src/networkmap_socket_timeout_policy.h"
+      - "trunk/user/networkmap/src/tests/networkmap_socket_timeout_policy.c"
       - "trunk/user/networkmap/src/networkmap.h"
       - "trunk/user/networkmap/src/Makefile"
       - "trunk/user/networkmap/Makefile"
@@ -114,5 +118,13 @@ jobs:
             trunk/user/networkmap/src/tests/networkmap_peer_policy.c \
             -o /tmp/networkmap-peer-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/networkmap-peer-policy
+      - name: Compile and run GNU89 discovery socket timeout regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/networkmap/src \
+            trunk/user/networkmap/src/tests/networkmap_socket_timeout_policy.c \
+            -o /tmp/networkmap-socket-timeout-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/networkmap-socket-timeout-policy
       - name: Verify networkmap signal deferral and lifecycle contracts
         run: python3 scripts/check_networkmap_signals.py

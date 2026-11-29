@@ -14,6 +14,7 @@
 #include "networkmap.h"
 #include "networkmap_packet_string_policy.h"
 #include "networkmap_peer_policy.h"
+#include "networkmap_socket_timeout_policy.h"
 
 extern unsigned int scan_now;
 
@@ -26,7 +27,7 @@ asus_dd_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 	struct sockaddr_in own_saddr, dst_saddr, peer_addr;
 	socklen_t peer_addr_len;
 	struct timeval timeout;
-	int sock_dd, recvlen, retry, dd_result, flag_one;
+	int sock_dd, recvlen, retry, dd_result, flag_one, socket_error;
 	IBOX_COMM_PKT_HDR_EX dd_hdr;
 
 	sock_dd = socket(AF_INET, SOCK_DGRAM, 0);
@@ -51,8 +52,13 @@ asus_dd_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 
 	timeout.tv_sec = 0;
 	timeout.tv_usec = 500000;
-	setsockopt(sock_dd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
-	setsockopt(sock_dd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+	if (networkmap_socket_set_timeouts_with(setsockopt, sock_dd, &timeout) < 0) {
+		socket_error = errno;
+		close(sock_dd);
+		errno = socket_error;
+		NMP_DEBUG_M("DD: socket timeout setup failed: %s\n", strerror(errno));
+		return -1;
+	}
 
 	/* initialize value in dest */
 	memset(&dst_saddr, 0, sizeof(dst_saddr));
@@ -124,7 +130,7 @@ asus_dd_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 static int
 http_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 {
-	int sock_http, recvlen;
+	int sock_http, recvlen, socket_error;
 	struct sockaddr_in dst_saddr;
 	struct timeval timeout = {1, 0};
 	char buffer[1024] = {0};
@@ -143,8 +149,13 @@ http_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 	dst_saddr.sin_family = AF_INET;
 	dst_saddr.sin_port = htons(HTTP_PORT);
 
-	setsockopt(sock_http, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
-	setsockopt(sock_http, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+	if (networkmap_socket_set_timeouts_with(setsockopt, sock_http, &timeout) < 0) {
+		socket_error = errno;
+		close(sock_http);
+		errno = socket_error;
+		NMP_DEBUG_M("HTTP: socket timeout setup failed: %s\n", strerror(errno));
+		return -1;
+	}
 
 	/* Connecting to server */
 	if (connect(sock_http, (struct sockaddr*)&dst_saddr, sizeof(dst_saddr))== -1)
@@ -185,7 +196,7 @@ static int
 nbns_query(struct in_addr *src_ip, struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 {
 	struct sockaddr_in own_saddr, dst_saddr, other_addr2;
-	int sock_nbns, recvlen, retry, nbns_result, flag_one;
+	int sock_nbns, recvlen, retry, nbns_result, flag_one, socket_error;
 	socklen_t other_addr_len2;
 	struct timeval timeout;
 	char recvbuf[512], device_name[18];
@@ -221,8 +232,13 @@ nbns_query(struct in_addr *src_ip, struct in_addr *dst_ip, NET_CLIENT *pnet_clie
 
 	timeout.tv_sec = 0;
 	timeout.tv_usec = 500000;
-	setsockopt(sock_nbns, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
-	setsockopt(sock_nbns, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+	if (networkmap_socket_set_timeouts_with(setsockopt, sock_nbns, &timeout) < 0) {
+		socket_error = errno;
+		close(sock_nbns);
+		errno = socket_error;
+		NMP_DEBUG_M("NBNS: socket timeout setup failed: %s\n", strerror(errno));
+		return -1;
+	}
 
 	memset(&dst_saddr, 0, sizeof(dst_saddr));
 	memcpy(&dst_saddr.sin_addr, dst_ip, sizeof(struct in_addr));

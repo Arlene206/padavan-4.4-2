@@ -64,6 +64,8 @@ output_test = read("trunk/user/networkmap/src/tests/networkmap_output_file_polic
 ibox_header = read("trunk/user/shared/src/include/ibox.h")
 test = read("trunk/user/networkmap/src/tests/networkmap_signal_policy.c")
 shared = read("trunk/user/networkmap/src/function.c")
+socket_timeout_policy = read("trunk/user/networkmap/src/networkmap_socket_timeout_policy.h")
+socket_timeout_test = read("trunk/user/networkmap/src/tests/networkmap_socket_timeout_policy.c")
 peer_policy = read("trunk/user/networkmap/src/networkmap_peer_policy.h")
 peer_test = read("trunk/user/networkmap/src/tests/networkmap_peer_policy.c")
 src_makefile = read("trunk/user/networkmap/src/Makefile")
@@ -369,6 +371,8 @@ paths = (
     "trunk/user/networkmap/src/networkmap_signal_policy.h",
     "trunk/user/networkmap/src/tests/networkmap_signal_policy.c",
     "trunk/user/networkmap/src/function.c",
+    "trunk/user/networkmap/src/networkmap_socket_timeout_policy.h",
+    "trunk/user/networkmap/src/tests/networkmap_socket_timeout_policy.c",
     "trunk/user/networkmap/src/networkmap_packet_string_policy.h",
     "trunk/user/networkmap/src/tests/networkmap_packet_string_policy.c",
     "trunk/user/networkmap/src/networkmap_output_file_policy.h",
@@ -479,3 +483,39 @@ for expected in (
     "networkmap UDP discovery peer address/port binding: PASS",
 ):
     assert expected in peer_test, expected
+
+# Discovery sockets must fail closed if the kernel rejects either timeout.
+timeout_option = function_body(
+    socket_timeout_policy, "networkmap_socket_set_timeout_option_with(")
+timeout_pair = function_body(
+    socket_timeout_policy, "networkmap_socket_set_timeouts_with(")
+assert "socket_fd < 0" in timeout_option
+assert "timeout->tv_usec >= 1000000" in timeout_option
+assert "(timeout->tv_sec == 0 && timeout->tv_usec == 0)" in timeout_option
+assert "saved_errno > 0 ? saved_errno : EIO" in timeout_option
+assert "SO_SNDTIMEO" in timeout_pair and "SO_RCVTIMEO" in timeout_pair
+
+asus_timeout = function_body(shared, "asus_dd_query(")
+http_timeout = function_body(shared, "http_query(")
+nbns_timeout = function_body(shared, "nbns_query(")
+for body, fd, first_io in (
+    (asus_timeout, "sock_dd", "sendto("),
+    (http_timeout, "sock_http", "connect("),
+    (nbns_timeout, "sock_nbns", "sendto("),
+):
+    setup = body.index("networkmap_socket_set_timeouts_with(setsockopt, " + fd)
+    failure = body.index("if (networkmap_socket_set_timeouts_with", setup)
+    close = body.index("close(" + fd + ");", failure)
+    reject = body.index("return -1;", close)
+    io = body.index(first_io, setup)
+    assert setup < failure < close < reject < io
+for fd in ("sock_dd", "sock_http", "sock_nbns"):
+    assert "setsockopt(" + fd + ", SOL_SOCKET, SO_RCVTIMEO" not in shared
+for expected in (
+    "networkmap_socket_set_timeouts_with(",
+    "fake_fail_option = SO_SNDTIMEO",
+    "fake_fail_option = SO_RCVTIMEO",
+    "fake_fail_errno = 0",
+    "networkmap discovery socket timeouts fail closed: PASS",
+):
+    assert expected in socket_timeout_test, expected
