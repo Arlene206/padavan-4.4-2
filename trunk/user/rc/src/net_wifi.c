@@ -954,8 +954,23 @@ start_inic_mii(int inic_enabled)
 {
 	const char *ifname_inic = IFNAME_INIC_MAIN;
 	int operation_status, all_started = 1;
+	int mlme_radio_enabled = 0, mlme_radio_status;
 
 	if (inic_enabled) {
+		/*
+		 * Do not infer an MLME radio state from nvram_get_int()'s fallback.
+		 * A backend failure must stop before the iNIC reset/RGMII sequence.
+		 */
+		mlme_radio_status = wireless_nvram_get_int_status(
+			"mlme_radio_rt", &mlme_radio_enabled);
+		if (mlme_radio_status != 0) {
+			errno = mlme_radio_status;
+			logmessage(LOGNAME,
+				   "iNIC startup aborted: cannot read MLME radio state (status=%d)",
+				   mlme_radio_status);
+			return -mlme_radio_status;
+		}
+
 		/* release iNIC reset pin */
 		cpu_gpio_set_pin(1, 1);
 
@@ -987,7 +1002,7 @@ start_inic_mii(int inic_enabled)
 		/* update some iNIC params */
 		update_inic_mii();
 
-		if (get_mlme_radio_rt()) {
+		if (mlme_radio_enabled) {
 			/* clear isolation iNIC port from all LAN ports */
 			operation_status = phy_isolate_inic(0);
 			if (operation_status != 0) {
