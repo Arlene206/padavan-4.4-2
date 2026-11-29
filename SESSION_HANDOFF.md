@@ -1,35 +1,35 @@
-## 2026-11-29 — Repair DHCPv6 timestamp source-check boundary
+## 2026-11-29 — WSDD2 netlink parser bounds checkpoint
 
-- Parent main SHA: `6a94be0e5958bca7417877ed62b5b4c448b2fc64`. The production fix is present: `d6_dhcpc.c` now initializes `timestamp_before_wait = 0` rather than evaluating its own indeterminate value.
-- Exact-head workflow #46260489883 FAILED only in the new Python source checker: it tried to find a tab-indented closing-brace delimiter for the event loop that does not exist in the source layout. This was a checker-boundary bug, not a compiler, firmware or source-regression failure. Replaced the brittle function extraction with explicit monotonic source-order assertions: event loop start < zero initializer < assignment before select < elapsed-time accounting.
-- Parent SHA Actions: Process inventory #46260489970 PASS; AI handoff #46260489892 PASS. XY-C1 #46260489911, NVRAM #46260489878 and USB #46260489962 remained IN_PROGRESS at last inspection. Do not transfer these results to the next source SHA.
-- The corrected checker and this handoff update are in the next atomic commit. Exact-head DHCPv6 timestamp workflow must be rerun by push on that commit; XY-C1 must still pass Build/TRX/artifact on the same SHA. No local build/test or hardware result is claimed.
+- Parent main SHA: `500378742b4c0cbb2bb28878e7150124d037cd6d`. This slice hardens route-notification parsing in `wsdd2`, independent of the DHCPv6 timestamp validation fix.
+- Confirmed defect: although `netlink_recv()` checked `MSG_TRUNC`, `is_new_addr()` cast netlink payload to `ifaddrmsg` before validating message-specific length and cast `IFA_CACHEINFO` payload to a full struct without checking size. `RTA_NEXT` subtracts aligned lengths from unsigned `size_t`; a truncated final alignment tail can underflow and move the cursor past the datagram.
+- The replacement parser validates every netlink message boundary and nested IFA attribute using `memcpy` into aligned locals, including DELADDR attributes. It rejects short/oversized headers, missing ifaddr payloads, short cacheinfo, malformed attrs, partial padding and trailing bytes; it permits fully padded records and a final record omitting all its own padding. Cacheinfo new/old semantics and `MSG_TRUNC` fail-closed behavior remain intact.
+- Isolated GNU89/`-Wall -Wextra -Werror` ASan/UBSan parser regression: PASS locally. Integrated source-contract and exact-head Actions pending for this commit.
+- Parent `5003787...`: DHCPv6 wait-timestamp checker #46260606435 PASS; MiniUPnP descriptor bounds #46260606436 and AI docs #46260606427 were IN_PROGRESS. The previous DHCPv6 checker failure #46260489883 was repaired on the parent. Results do not transfer to this SHA.
+- Prior verified slices remain SHA-specific: LPRng #46259126746 PASS on `be7ca299df8aa80c7bc3e96457bf3bd125eccf99`; LLMNR TCP #46257668195 PASS on `546b54221ddf1defad2c7b9775908bda412b7dc6`; infosvr/XY-C1 #46248386694 passed Build/TRX/artifact on `c0f7ee7a06a9f9a05bf0cc38e7dbadae37cf5b97`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active development only on `main`.
-- Startup protocol and handoff recovery completed once; do not repeat completed audits.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 remains closed/unmerged.
-- Current DHCPv6 production source fix: deterministic zero-initialized wait timestamp. The first workflow failed in the checker itself; no source failure has been observed yet.
+- Repository: `Arlene206/padavan-4.4-2`; development only on `main`.
+- Startup recovery completed once. Do not repeat bootstrap, completed audits or backup review.
+- Active engineering slice: validate WSDD2 netlink message headers and nested IFA attributes without integer underflow or out-of-bounds reads.
 
 ## Active task
 
-1. Verify the corrected `DHCPv6 client wait timestamp initialization` workflow on the new exact source SHA. If it fails, inspect the next causal assertion only.
-2. Inspect exact same-SHA XY-C1 Build, TRX verification and artifact upload; L3 requires all three to pass.
-3. Reconcile prior parent-SHA XY-C1/NVRAM/USB states using their `head_sha`; do not infer current status.
-4. Continue another independent userland stability/security defect without repeating completed DHCPv4/v6 timeout/persistence audits.
+1. Inspect exact-head `wsdd2 netlink receive regression` for this commit. Fix only the first causal failure if present.
+2. Inspect same-SHA XY-C1 Build, TRX verification and artifact upload. L3 requires all three to pass on one production-source SHA.
+3. Continue independent P1 userland stability/security work while unrelated checks remain pending. Do not repeat LPRng, LLMNR, infosvr, DHCP or completed Process/USB audits.
 
 ## Verification boundary
 
-- DHCP server select/self-pipe regression: PASS on parent SHA `e1714373b955cc720246321c1b9459f6eff6049f` (run #46260246951).
-- DHCPv6 production timestamp initialization: committed on SHA `6a94be0e5958bca7417877ed62b5b4c448b2fc64`.
-- Its first workflow #46260489883: FAIL in the checker delimiter lookup, now corrected; no production-source test verdict is claimed.
-- XY-C1 L3 for the current head: PENDING until Build/TRX/artifact all pass on the same SHA.
-- L4: NOT VERIFIED.
+- Netlink parser unit regression: PASS locally in isolated GNU89/`-Werror`/ASan/UBSan harness.
+- Integrated source-contract check and exact-head Actions: PENDING for this commit.
+- Exact-source XY-C1 Build/TRX/artifact: NOT VERIFIED; parent `5003787...` had no L3 completion and does not validate this SHA.
+- L4: NOT VERIFIED; no physical router, MIPS runtime or live network interoperability test is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, inspect exact push checks for the corrected timestamp checker, then inspect same-SHA XY-C1 Build/TRX/artifact. Continue another independent issue while remaining Actions are pending.
+Fetch live `main`, inspect exact push run for `wsdd2-netlink-recv-regression.yml`, review GNU89 ASan/UBSan and source-contract steps, then inspect same-SHA XY-C1 Build/TRX/artifact. If pending, continue an independent userland stability/security task.
 
 ## Mandatory handoff checkpoint
 

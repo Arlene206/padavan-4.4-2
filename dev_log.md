@@ -1,3 +1,13 @@
+## 2026-11-29 — Validate WSDD2 netlink message and attribute bounds
+
+- `netlink_recv()` already rejected `MSG_TRUNC`, but its follow-on parsers still trusted nested lengths: `is_new_addr()` cast `NLMSG_DATA` directly to `ifaddrmsg`, and cast `IFA_CACHEINFO` data to a full structure without checking its payload length. `RTA_NEXT` also subtracts aligned attribute lengths from unsigned `size_t` without verifying padding fits, permitting underflow and out-of-bounds reads on malformed route datagrams.
+- Replaced macro-based parsing with explicit, memcpy-based bounds checks for every netlink message and route attribute (including DELADDR). The parser rejects incomplete headers, short address payloads, truncated cacheinfo, invalid attribute lengths, partial alignment padding and trailing garbage; it permits a final message/attribute to omit all of its own trailing padding. Existing cacheinfo semantics (`cstamp == tstamp` means new) and MSG_TRUNC fail-closed behavior are preserved.
+- Added GNU89/`-Wall -Wextra -Werror` ASan/UBSan cases for valid new/old notifications, missing/short payloads, malformed attributes, final unpadded tails, partial padding, DELADDR validation, concatenated messages and trailing garbage. Isolated host regression passed locally; full repository source contract and exact-head Actions are pending.
+- Parent main `500378742b4c0cbb2bb28878e7150124d037cd6d`: DHCPv6 wait-timestamp checker #46260606435 PASS; MiniUPnP descriptor bounds #46260606436 and AI docs #46260606427 were IN_PROGRESS. The prior DHCPv6 run #46260489883 failed only on a brittle checker delimiter and was corrected by this parent. These exact-SHA results do not validate this source change.
+- No MIPS runtime, exact-source firmware artifact or L4 router result is claimed.
+
+---
+
 ## 2026-11-29 — Repair DHCPv6 wait-timestamp validation checker
 
 - DHCPv6 timestamp production source at parent SHA `6a94be0e5958bca7417877ed62b5b4c448b2fc64` correctly has a zero initializer and updates the monotonic timestamp before each select. Exact-head workflow #46260489883 failed because the new source checker searched for a nonexistent tab-indented loop terminator; it did not reach a production assertion.

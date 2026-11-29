@@ -461,36 +461,14 @@ void restart_service(void)
 	longjmp(sigenv, 1);
 }
 
-static bool is_new_addr(struct nlmsghdr *nh)
-{
-	struct ifaddrmsg *ifam = (struct ifaddrmsg *)NLMSG_DATA(nh);
-	struct rtattr *rta = IFA_RTA(ifam);
-	size_t rtasize = IFA_PAYLOAD(nh);
-
-	if (nh->nlmsg_type != RTM_NEWADDR)
-		return false;
-
-	while (RTA_OK(rta, rtasize)) {
-		struct ifa_cacheinfo *cache_info;
-		if (rta->rta_type == IFA_CACHEINFO) {
-			cache_info = (struct ifa_cacheinfo *)(RTA_DATA(rta));
-			if (cache_info->cstamp != cache_info->tstamp)
-				return false;
-		}
-		rta = RTA_NEXT(rta, rtasize);
-	}
-
-	return true;
-}
-
 static int netlink_recv(struct endpoint *ep)
 {
 #define __FUNCTION__	"netlink_recv"
 	char buf[4096];
 	struct iovec iov = { buf, sizeof buf };
 	struct sockaddr_nl sa;
-	struct nlmsghdr *nh;
 	struct msghdr msg = { &sa, sizeof sa, &iov, 1, NULL, 0, 0 };
+	int address_change;
 	ssize_t msglen = recvmsg(ep->sock, &msg, 0);
 
 	DEBUG(2, W, "%s: %zd bytes", __func__, msglen);
@@ -509,15 +487,16 @@ static int netlink_recv(struct endpoint *ep)
 		return -1;
 	}
 
-	for (nh = (struct nlmsghdr *)buf;
-			NLMSG_OK(nh, msglen) && nh->nlmsg_type != NLMSG_DONE;
-			nh = NLMSG_NEXT(nh, msglen)) {
-		if (is_new_addr(nh) || nh->nlmsg_type == RTM_DELADDR) {
-			DEBUG(1, W,
-		"I/F address addition/change/deletion detected.");
-			restart_service();
-			break;
-		}
+	address_change = wsd_netlink_datagram_has_address_change(buf,
+								(size_t)msglen);
+	if (address_change < 0) {
+		ep->_errno = errno ? errno : EPROTO;
+		ep->errstr = __FUNCTION__ ": netlink_recv: malformed datagram";
+		return -1;
+	}
+	if (address_change > 0) {
+		DEBUG(1, W, "I/F address addition/change/deletion detected.");
+		restart_service();
 	}
 
 	return 0;

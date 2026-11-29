@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Ensure WSDD2 never silently consumes truncated netlink address events."""
+"""Enforce bounded parsing of WSDD2 route-notification datagrams."""
+
 from pathlib import Path
 import re
 
@@ -34,14 +35,49 @@ assert '#include "wsd_netlink_recv_policy.h"' in SOURCE
 receiver = function_body(SOURCE, "static int netlink_recv(struct endpoint *ep)\n{")
 assert "recvmsg(ep->sock, &msg, 0)" in receiver
 assert "wsd_netlink_datagram_truncated(msg.msg_flags)" in receiver
-assert receiver.index("wsd_netlink_datagram_truncated(msg.msg_flags)") < receiver.index("for (nh = (struct nlmsghdr *)buf")
-reject = receiver[receiver.index("wsd_netlink_datagram_truncated(msg.msg_flags)"):receiver.index("for (nh = (struct nlmsghdr *)buf")]
-assert "ep->_errno = EMSGSIZE;" in reject
-assert "return -1;" in reject
+assert "wsd_netlink_datagram_has_address_change(buf, (size_t)msglen)" in compact(receiver)
+assert receiver.index("wsd_netlink_datagram_truncated(msg.msg_flags)") < receiver.index(
+    "wsd_netlink_datagram_has_address_change"
+)
+assert "is_new_addr(" not in SOURCE
+assert "address_change < 0" in receiver
+assert "malformed datagram" in receiver
+assert "address_change > 0" in receiver and "restart_service();" in receiver
+
+policy = compact(POLICY)
+for token in (
+    "header.nlmsg_len < sizeof(header)",
+    "(size_t)header.nlmsg_len > remaining",
+    "attribute.rta_len < sizeof(attribute)",
+    "(size_t)attribute.rta_len > remaining",
+    "payload_length < sizeof(cache_info)",
+    "RTA_ALIGN(attribute.rta_len)",
+    "NLMSG_ALIGN(header.nlmsg_len)",
+    "attribute.rta_len != remaining",
+    "header.nlmsg_len != remaining",
+    "header.nlmsg_type == RTM_DELADDR ? 1 : is_new",
+):
+    assert token in policy, token
+
 assert "MSG_TRUNC" in POLICY
-assert "message_flags & MSG_TRUNC" in compact(POLICY)
-for token in ("MSG_TRUNC", "MSG_DONTWAIT", "wsd_netlink_datagram_truncated"):
-    assert token in TEST
+assert "message_flags & MSG_TRUNC" in policy
+for token in (
+    "MSG_TRUNC",
+    "MSG_DONTWAIT",
+    "test_new_address_without_cacheinfo_triggers_refresh",
+    "test_old_address_cacheinfo_is_ignored",
+    "test_short_ifaddr_payload_is_rejected",
+    "test_short_cacheinfo_payload_is_rejected",
+    "test_attribute_header_and_length_are_validated",
+    "test_final_attribute_without_alignment_padding_is_valid",
+    "test_incomplete_alignment_padding_is_rejected",
+    "test_delete_address_requires_complete_ifaddr_header",
+    "test_delete_address_rejects_malformed_attributes",
+    "test_trailing_garbage_and_malformed_message_lengths_fail",
+    "test_multiple_messages_are_checked_and_combined",
+):
+    assert token in TEST, token
+
 assert "-std=gnu89 -Wall -Wextra -Werror" in RUNNER
 assert "-fsanitize=address,undefined" in RUNNER
 assert "wsd_netlink_recv_policy_test.c" in RUNNER
@@ -55,4 +91,4 @@ for path in (
 ):
     assert path in WORKFLOW, path
 assert 'trunk/user/wsdd2/**' in XY_WORKFLOW
-print("wsdd2 netlink truncation source contract: PASS")
+print("wsdd2 netlink datagram bounds source contract: PASS")
