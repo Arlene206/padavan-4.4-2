@@ -1065,7 +1065,12 @@ jobs:
           disk_inventory_test = (libdisk_dir / "tests/disk_inventory_policy.c").read_text()
           swap_policy = (libdisk_dir / "storage_swap_policy.h").read_text()
           automount = Path("trunk/user/scripts/files/sbin/automount.sh").read_text()
+          lock_validator = automount[automount.index("func_validate_lock_file()"):automount.index("func_load_module()")]
+          assert 'stat -c %u "$lock_file"' in lock_validator
+          assert 'stat -c %h "$lock_file"' in lock_validator
+          assert 'chmod 600 "$lock_file"' in lock_validator
           module_loader = automount[automount.index("func_load_module()"):automount.index("# Device names")]
+          assert 'if ! func_validate_lock_file "$lock_file"; then' in module_loader
           assert "if ! flock 9; then" in module_loader
           assert 'module_inventory=$(cat "$modules_file" 2>/dev/null)' in module_loader
           assert "modules_file=" in module_loader
@@ -1114,10 +1119,18 @@ jobs:
           spindown = Path("trunk/user/scripts/files/sbin/spindown.sh").read_text()
           assert 'automount_lock_file="/tmp/automount_mountpoint.lock"' in automount
           assert 'if [ -L "$automount_lock_file" ] || [ ! -f "$automount_lock_file" ]; then' in automount
+          assert 'if ! func_validate_lock_file "$automount_lock_file"; then' in automount
           assert 'spindown_lock_file=/tmp/automount_mountpoint.lock' in spindown
-          assert 'if [ -L "$spindown_lock_file" ] || [ ! -f "$spindown_lock_file" ]; then' in spindown
+          assert "spindown_validate_lock_file()" in spindown
+          assert 'stat -c %u "$lock_file"' in spindown
+          assert 'stat -c %h "$lock_file"' in spindown
+          assert 'if ! spindown_validate_lock_file "$spindown_lock_file"; then' in spindown
           assert "lock_file=/tmp/automount_fs_module.lock" in automount
           assert 'if [ -L "$lock_file" ] || [ ! -f "$lock_file" ]; then' in automount
+          assert 'MOCK_STAT_UID=$(($(id -u) + 1))' in module_test
+          assert 'MOCK_STAT_LINKS=2' in module_test
+          assert 'SPINDOWN_LOCK_OWNER="$foreign_uid"' in spindown_test
+          assert 'SPINDOWN_LOCK_LINKS=2' in spindown_test
           opt_mount = Path("trunk/user/optware/opt-mount.sh").read_text()
           lock_policy = (rc_dir / "storage_operation_lock.h").read_text()
           lock_test = (rc_dir / "tests/storage_operation_lock.c").read_text()

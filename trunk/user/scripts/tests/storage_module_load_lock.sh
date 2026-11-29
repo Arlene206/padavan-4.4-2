@@ -4,10 +4,12 @@ set -eux
 repo_root=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
 automount="$repo_root/trunk/user/scripts/files/sbin/automount.sh"
 tmpdir=$(mktemp -d /tmp/padavan-module-load-lock.XXXXXX)
+real_stat=$(command -v stat)
 trap 'rm -rf "$tmpdir"' 0 HUP INT TERM
 mkdir -p "$tmpdir/bin"
 
-sed -n '/^func_load_module()/,/^)$/p; /^func_read_module_catalog()/,/^}/p; /^func_module_catalog_contains()/,/^}/p' "$automount" > "$tmpdir/module-function.sh"
+sed -n '/^func_validate_lock_file()/,/^)$/p; /^func_load_module()/,/^)$/p; /^func_read_module_catalog()/,/^}/p; /^func_module_catalog_contains()/,/^}/p; /^automount_acquire_mountpoint_lock()/,/^}/p' "$automount" |
+	sed "s|/tmp/automount_mountpoint.lock|$tmpdir/mountpoint.lock|g" > "$tmpdir/module-function.sh"
 [ -s "$tmpdir/module-function.sh" ]
 . "$tmpdir/module-function.sh"
 
@@ -45,6 +47,16 @@ cat > "$tmpdir/bin/logger" <<'MOCK'
 printf 'logger %s\n' "$*" >> "$MOCK_LOG"
 exit 0
 MOCK
+cat > "$tmpdir/bin/stat" <<'MOCK_STAT'
+#!/bin/sh
+if [ "${1:-}" = "-c" ] && [ "${3:-}" = "$MOCK_STAT_PATH" ]; then
+	case "$2" in
+		%u) if [ -n "$MOCK_STAT_UID" ]; then printf '%s\n' "$MOCK_STAT_UID"; exit 0; fi ;;
+		%h) if [ -n "$MOCK_STAT_LINKS" ]; then printf '%s\n' "$MOCK_STAT_LINKS"; exit 0; fi ;;
+	esac
+fi
+exec "$REAL_STAT" "$@"
+MOCK_STAT
 chmod +x "$tmpdir/bin/"*
 PATH="$tmpdir/bin:$PATH"
 export PATH
@@ -61,9 +73,68 @@ MOCK_RACE_MODULE=
 MOCK_RACE_INVENTORY_ERROR=0
 export MOCK_CALLS MOCK_LOG MOCK_CATALOG_CALLS MOCK_CATALOG_OUTPUT MOCK_CATALOG_STATUS MOCK_MODULES_FILE
 export MOCK_FLOCK_STATUS MOCK_MODPROBE_STATUS MOCK_RACE_LOAD MOCK_RACE_MODULE MOCK_RACE_INVENTORY_ERROR
+export REAL_STAT="$real_stat"
+MOCK_STAT_PATH="$tmpdir/fs_module.lock"
+MOCK_STAT_UID=$(id -u)
+MOCK_STAT_LINKS=1
+export MOCK_STAT_PATH MOCK_STAT_UID MOCK_STAT_LINKS
 lock_file="$tmpdir/fs_module.lock"
 (umask 077; : > "$lock_file")
 [ "$(stat -c %a "$lock_file")" = 600 ]
+
+# A foreign-owned regular file in /tmp must be rejected before inventory or flock.
+: > "$MOCK_MODULES_FILE"
+: > "$MOCK_CALLS"
+MOCK_STAT_UID=$(($(id -u) + 1))
+export MOCK_STAT_UID
+if func_load_module ext4 "$MOCK_MODULES_FILE" "$lock_file"; then
+	echo "module loader accepted a foreign-owned lock" >&2
+	exit 1
+fi
+[ ! -s "$MOCK_CALLS" ]
+
+# A hard-linked lock must not alias the lock namespace from another path.
+MOCK_STAT_UID=$(id -u)
+MOCK_STAT_LINKS=2
+export MOCK_STAT_UID MOCK_STAT_LINKS
+: > "$MOCK_CALLS"
+if func_load_module ext4 "$MOCK_MODULES_FILE" "$lock_file"; then
+	echo "module loader accepted a multiply-linked lock" >&2
+	exit 1
+fi
+[ ! -s "$MOCK_CALLS" ]
+MOCK_STAT_LINKS=1
+export MOCK_STAT_LINKS
+
+# Automount's mountpoint lock uses the same policy before opening FD 8.
+mount_lock_file="$tmpdir/mountpoint.lock"
+(umask 077; : > "$mount_lock_file")
+MOCK_STAT_PATH="$mount_lock_file"
+MOCK_STAT_UID=$(($(id -u) + 1))
+export MOCK_STAT_PATH MOCK_STAT_UID
+: > "$MOCK_CALLS"
+if automount_acquire_mountpoint_lock; then
+	echo "automount accepted a foreign-owned mountpoint lock" >&2
+	exec 8>&-
+	exit 1
+fi
+[ ! -s "$MOCK_CALLS" ]
+MOCK_STAT_UID=$(id -u)
+MOCK_STAT_LINKS=2
+export MOCK_STAT_UID MOCK_STAT_LINKS
+if automount_acquire_mountpoint_lock; then
+	echo "automount accepted a multiply-linked mountpoint lock" >&2
+	exec 8>&-
+	exit 1
+fi
+[ ! -s "$MOCK_CALLS" ]
+MOCK_STAT_LINKS=1
+export MOCK_STAT_LINKS
+automount_acquire_mountpoint_lock
+grep -qx 'flock 8' "$MOCK_CALLS"
+exec 8>&-
+MOCK_STAT_PATH="$lock_file"
+export MOCK_STAT_PATH
 
 # Catalog selection must retain the status of modprobe -l.
 : > "$MOCK_CATALOG_CALLS"

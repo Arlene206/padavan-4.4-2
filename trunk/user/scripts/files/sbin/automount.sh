@@ -1,5 +1,30 @@
 #!/bin/sh
 logger -t "automount" "/sbin/automount.sh $1    $2"
+# Validate predictable /tmp lock files before opening them. A sticky
+# directory does not stop a file owner from holding a regular-file lock.
+func_validate_lock_file()
+(
+	lock_file=$1
+	if [ -z "$lock_file" ] || [ -L "$lock_file" ] || [ ! -f "$lock_file" ]; then
+		return 1
+	fi
+	process_uid=$(id -u 2>/dev/null) || return 1
+	lock_file_owner=$(stat -c %u "$lock_file" 2>/dev/null) || return 1
+	lock_file_links=$(stat -c %h "$lock_file" 2>/dev/null) || return 1
+	case "$process_uid" in
+		''|*[!0-9]*) return 1 ;;
+	esac
+	case "$lock_file_owner" in
+		''|*[!0-9]*) return 1 ;;
+	esac
+	case "$lock_file_links" in
+		''|*[!0-9]*) return 1 ;;
+	esac
+	[ "$lock_file_owner" = "$process_uid" ] || return 1
+	[ "$lock_file_links" = 1 ] || return 1
+	chmod 600 "$lock_file"
+)
+
 func_load_module()
 (
 	module_name=$1
@@ -13,6 +38,10 @@ func_load_module()
 	fi
 	if [ -L "$lock_file" ] || [ ! -f "$lock_file" ]; then
 		logger -t "automount" "Refusing unsafe or missing filesystem-module lock $lock_file"
+		return 1
+	fi
+	if ! func_validate_lock_file "$lock_file"; then
+		logger -t "automount" "Refusing filesystem-module lock with unsafe owner or links: $lock_file"
 		return 1
 	fi
 	case "$module_name" in
@@ -151,6 +180,10 @@ automount_acquire_mountpoint_lock()
 	automount_lock_file="/tmp/automount_mountpoint.lock"
 	if [ -L "$automount_lock_file" ] || [ ! -f "$automount_lock_file" ]; then
 		logger -t "automount" "Refusing unsafe or missing mountpoint lock $automount_lock_file"
+		return 1
+	fi
+	if ! func_validate_lock_file "$automount_lock_file"; then
+		logger -t "automount" "Refusing mountpoint lock with unsafe owner or links: $automount_lock_file"
 		return 1
 	fi
 	exec 8>>"$automount_lock_file" || return 1

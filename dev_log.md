@@ -1,3 +1,12 @@
+## 2026-11-29 — Validate automount and spindown lock-file ownership
+
+- The shared `/tmp/automount_mountpoint.lock` and filesystem-module `/tmp/automount_fs_module.lock` were accepted after only checking regular-file/non-symlink status. A local user can pre-create a regular file and hold its advisory lock, blocking root filesystem hotplug or disk-spindown work; hardlinks can alias the lock inode outside its intended namespace.
+- Added owner/link validation to the automount module-load and mountpoint lock paths and to spindown's shared mountpoint path: the file must belong to the caller's effective UID, have exactly one hard link, and be set to mode 0600 before open/flock. All three paths fail closed before acquiring an untrusted lock.
+- Extended shell regressions with injected `stat -c %u/%h` responses for foreign ownership and multiple links, asserting no `flock`, `modprobe` or `hdparm` side effect. The storage-hotplug workflow runs these tests in host shell and BusyBox ash; XY-C1 trigger paths already include both production scripts.
+- Parent SHA `5d915648`: MTD lock-directory regression, AI handoff, Process inventory, HTTPD security and GPIO startup checks PASS. XY-C1 #46234068594 had completed host/source checks and was building; TRX/artifact remained pending. No firmware L3 or device L4 result is claimed.
+
+---
+
 ## 2026-11-29 — Reject foreign-owned MTD storage lock directories
 
 - `mtd_storage.sh` previously checked only whether `/tmp/.httpd-private` was a real directory, then applied `chmod 700`. That does not change ownership: a user who pre-created the directory remains its owner and can replace the root storage lock namespace or race the predictable lock-file open.

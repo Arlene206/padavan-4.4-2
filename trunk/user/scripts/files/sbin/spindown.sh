@@ -1,5 +1,30 @@
 #!/bin/sh
 
+# Validate the shared /tmp lock before opening it. The mountpoint lock
+# must not be owned by an unrelated user or alias another pathname.
+spindown_validate_lock_file()
+(
+	lock_file=$1
+	if [ -z "$lock_file" ] || [ -L "$lock_file" ] || [ ! -f "$lock_file" ]; then
+		return 1
+	fi
+	process_uid=$(id -u 2>/dev/null) || return 1
+	lock_file_owner=$(stat -c %u "$lock_file" 2>/dev/null) || return 1
+	lock_file_links=$(stat -c %h "$lock_file" 2>/dev/null) || return 1
+	case "$process_uid" in
+		''|*[!0-9]*) return 1 ;;
+	esac
+	case "$lock_file_owner" in
+		''|*[!0-9]*) return 1 ;;
+	esac
+	case "$lock_file_links" in
+		''|*[!0-9]*) return 1 ;;
+	esac
+	[ "$lock_file_owner" = "$process_uid" ] || return 1
+	[ "$lock_file_links" = 1 ] || return 1
+	chmod 600 "$lock_file"
+)
+
 [ ! -x /sbin/hdparm ] && exit 1
 
 # check param
@@ -14,6 +39,9 @@ esac
 # start between the snapshot and the power command.
 spindown_lock_file=/tmp/automount_mountpoint.lock
 if [ -L "$spindown_lock_file" ] || [ ! -f "$spindown_lock_file" ]; then
+	exit 1
+fi
+if ! spindown_validate_lock_file "$spindown_lock_file"; then
 	exit 1
 fi
 exec 9>>"$spindown_lock_file" || exit 1

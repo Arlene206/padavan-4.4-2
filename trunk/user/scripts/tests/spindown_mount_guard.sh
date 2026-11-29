@@ -100,6 +100,11 @@ real_flock=$(command -v flock) || {
 	echo "flock is required for the mount/spindown serialization regression" >&2
 	exit 1
 }
+real_stat=$(command -v stat) || {
+	echo "stat is required for the mount/spindown lock ownership regression" >&2
+	exit 1
+}
+export SPINDOWN_REAL_STAT="$real_stat"
 mkdir -p "$tmp/bin" "$tmp/sys/block/sda"
 printf '0\n' > "$tmp/sys/block/sda/removable"
 cat > "$tmp/bin/hdparm" <<'EOF_HDPARM'
@@ -112,7 +117,17 @@ cat > "$tmp/bin/flock" <<'EOF_FLOCK'
 : > "$FLOCK_ATTEMPT_MARKER"
 exec "$FLOCK_REAL" "$@"
 EOF_FLOCK
-chmod 755 "$tmp/bin/hdparm" "$tmp/bin/flock"
+cat > "$tmp/bin/stat" <<'EOF_STAT'
+#!/bin/sh
+if [ "${1:-}" = "-c" ] && [ "${3:-}" = "$SPINDOWN_LOCK_FILE" ]; then
+	case "$2" in
+		%u) printf '%s\n' "$SPINDOWN_LOCK_OWNER"; exit 0 ;;
+		%h) printf '%s\n' "$SPINDOWN_LOCK_LINKS"; exit 0 ;;
+	esac
+fi
+exec "$SPINDOWN_REAL_STAT" "$@"
+EOF_STAT
+chmod 755 "$tmp/bin/hdparm" "$tmp/bin/flock" "$tmp/bin/stat"
 sed \
 	-e "s|/sbin/hdparm|$tmp/bin/hdparm|g" \
 	-e "s|/proc/mounts|$tmp/mounts|g" \
@@ -122,6 +137,32 @@ sed \
 	"$script" > "$tmp/spindown.sh"
 chmod 755 "$tmp/spindown.sh"
 (umask 077; : > "$tmp/mountpoint.lock")
+spindown_lock_owner_regression()
+{
+	env PATH="$tmp/bin:$PATH" SPINDOWN_REAL_STAT="$real_stat" \
+		SPINDOWN_LOCK_FILE="$tmp/mountpoint.lock" \
+		SPINDOWN_LOCK_OWNER="${SPINDOWN_LOCK_OWNER:-$(id -u)}" \
+		SPINDOWN_LOCK_LINKS="${SPINDOWN_LOCK_LINKS:-1}" \
+		FLOCK_REAL="$real_flock" FLOCK_ATTEMPT_MARKER="$tmp/flock-attempted" \
+		HDPARM_LOG="$tmp/hdparm.log" sh "$tmp/spindown.sh" sda
+}
+# Foreign ownership and multiple hard links must fail before flock/hdparm.
+rm -f "$tmp/flock-attempted"
+: > "$tmp/hdparm.log"
+foreign_uid=$(($(id -u) + 1))
+if SPINDOWN_LOCK_OWNER="$foreign_uid" spindown_lock_owner_regression; then
+	echo "spindown accepted a foreign-owned mountpoint lock" >&2
+	exit 1
+fi
+[ ! -e "$tmp/flock-attempted" ]
+[ ! -s "$tmp/hdparm.log" ]
+if SPINDOWN_LOCK_LINKS=2 spindown_lock_owner_regression; then
+	echo "spindown accepted a multiply-linked mountpoint lock" >&2
+	exit 1
+fi
+[ ! -e "$tmp/flock-attempted" ]
+[ ! -s "$tmp/hdparm.log" ]
+
 # A complete non-empty mount table with only another disk proves sda is unused.
 printf '/dev/sdb1 /mnt/other ext4 rw 0 0\\n' > "$tmp/mounts"
 cat > "$tmp/swaps" <<'EOF_SWAP'
