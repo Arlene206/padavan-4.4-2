@@ -1,3 +1,9 @@
+## 2026-11-29 — Align the Networkmap source checker with the 16-byte fixture
+
+- Static review of the checker after the partial-write fixture correction found its source contract still required `fake_send_script[2] = 7`, although the corrected test intentionally accepts 8 bytes on its third call to cover the full 16-byte HTTP request.
+- Updated the expected fixture literal to 8; this is a checker-only correction. The current Actions for the earlier SHA are not evidence for this revision, so exact-head CI is still required.
+
+---
 ## 2026-11-29 — Update Networkmap socket test output contract
 
 - Exact Networkmap run on `ad8ba19a16d0a07a560a29ba94d2b715ae5ab87e` compiled and passed the expanded sanitizer test, including the corrected 16-byte partial-write fixture. The final source checker failed only because its expected stdout marker still named the earlier timeout-only test after the test was expanded to cover complete HTTP writes.

@@ -535,7 +535,7 @@ for expected in (
     "networkmap_socket_send_all_with(",
     'fake_send_script[0] = 3',
     'fake_send_script[1] = 5',
-    'fake_send_script[2] = 7',
+    'fake_send_script[2] = 8',
     'fake_send_script[0] = 0',
     "fake_send_errno[0] = EINTR",
     "networkmap discovery socket timeouts and complete HTTP writes: PASS",
