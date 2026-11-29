@@ -734,7 +734,7 @@ jobs:
           mlme_publish = ap_rt.index("operation_status = mlme_state_rt(radio_on);")
           mlme_publish_failure = ap_rt.index("if (operation_status != 0)", mlme_publish)
           first_bridge_change = ap_rt.index("wireless_bridge_membership_record(")
-          assert ap_rt.index("nvram_get_checked(\\"inic_disable\\"") < ap_rt.index("if (policy_status != 0)") < mlme_publish < mlme_publish_failure < first_bridge_change
+          assert ap_rt.index('nvram_get_checked("inic_disable"') < ap_rt.index("if (policy_status != 0)") < mlme_publish < mlme_publish_failure < first_bridge_change
           assert "return operation_status;" in ap_rt[mlme_publish_failure:first_bridge_change]
           assert 'nvram_get_int("inic_disable")' not in ap_rt
           assert "inic_enabled && is_guest_allowed_rt()" in ap_rt
