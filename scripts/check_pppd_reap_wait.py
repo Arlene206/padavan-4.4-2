@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Guard bounded PPPD child-reap waits and deferred SIGCHLD retry."""
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -89,7 +90,7 @@ try:
     require('#include "../../pppd_wait_retry_policy.h"' in pptp_source,
             "PPTP plugin must use pppd's shared bounded wait policy")
     require("pppd_waitpid_with_retry(" in pptp_wait and
-            "waitpid(" not in pptp_wait,
+            re.search(r"\\bwaitpid\\s*\\(", pptp_wait) is None,
             "PPTP call manager must use the bounded exact-child wait wrapper")
     require("if (wait_result != pid)" in pptp_wait and
             pptp_wait.index("if (wait_result != pid)") < pptp_wait.index("WIFEXITED(status)"),

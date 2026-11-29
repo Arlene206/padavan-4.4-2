@@ -1,3 +1,11 @@
+## 2026-11-29 — Make PPTP checker distinguish wait calls from diagnostics
+
+- Exact SHA `290fd10ebb722c4ba2f1083c040957497e670faf` passed the crond source contract and all host policy binaries, but PPPD source validation flagged the PPTP block because the literal diagnostic string `"Call manager waitpid(%d) failed"` matched a naive substring check.
+- Changed the checker to detect the actual C call token with a word-boundary/optional-whitespace regex, so error messages mentioning the syscall do not look like raw calls. The complete PPTP function signature matcher is now anchored to the definition, not its earlier prototype.
+- No production behavior or runtime test changed; exact-head Process Lifecycle Actions must re-run the source checker.
+
+---
+
 ## 2026-11-29 — Repair PPPD and crond source-contract matchers
 
 - Exact SHA `5de281f67307c13109bdf4d37fd280456ef5565b`: the crond host policy binary and prior regression cases passed, but its source-contract assertion compared a one-line string against a deliberately wrapped C call. Normalize the extracted body whitespace before checking the call.
