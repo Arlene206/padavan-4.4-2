@@ -66,11 +66,11 @@ assert 'SmartDNS failure blocked independent DDNSTO startup' in autostart_test
 assert 'SmartDNS failure blocked independent FRP startup' in autostart_test
 start = body(script, 'Start_smartdns () {', '\n}\n\nStop_smartdns')
 stop = body(script, 'Stop_smartdns () {', '\n}\n\nMain')
-launch_process = body(script, 'smartdns_launch_process () {', '\\n}\\n\\nsmartdns_restore_previous_instance')
+launch_process = body(script, 'smartdns_launch_process () {', '\n}\n\nsmartdns_restore_previous_instance')
 assert 'case "${sdns_coredump:-0}" in' in launch_process
 assert ' -S >/dev/null 2>&1 &' in launch_process
 assert ' -c "$smartdns_Conf" >/dev/null 2>&1 &' in launch_process
-restore_instance = body(script, 'smartdns_restore_previous_instance()\\n{', '\\n}\\n\\nsmartdns_start_config_rollback')
+restore_instance = body(script, 'smartdns_restore_previous_instance()\n{', '\n}\n\nsmartdns_start_config_rollback')
 assert 'smartdns_launch_process' in restore_instance
 assert start.count('smartdns_launch_process') == 2
 assert ' "$args"' not in start and ' "$args"' not in restore_instance
