@@ -8,6 +8,7 @@ on:
       - "Makefile"
       - "trunk/user/nvram/**"
       - "trunk/user/miniupnpd/**"
+      - "trunk/user/LPRng/**"
       - "trunk/user/aliyundrive-webdav/**"
       - "trunk/user/LPRng/src/src/common/user_auth.c"
       - "trunk/user/LPRng/src/src/include/lprng_md5_file_read_policy.h"

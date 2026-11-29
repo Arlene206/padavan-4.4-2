@@ -1,3 +1,10 @@
+## 2026-11-29 — Trigger XY-C1 firmware builds for the complete LPRng source tree
+
+- The XY-C1 workflow watched only a short allow-list of LPRng files (user_auth, child, linelist, lpc/lpq and a few policy headers). It did not watch the active `lpd.c`, `lpd_dispatch.c`, `lpd_remove.c`, `lpd_lisa.c`, or the current LPD policy/test changes. Consequently source-level LPRng commits could receive host Actions but no matching firmware build.
+- Added `trunk/user/LPRng/**` to the XY-C1 push path filter so all production LPRng, build and policy changes trigger the cross-build. This also schedules a fresh firmware validation for the current LPD source head when the workflow change lands.
+
+---
+
 ## 2026-11-29 — Reject unauthenticated LPR cancellation from the busy parent path
 
 - The LPR listener binds TCP port 515 on INADDR_ANY. While MFP_busy is set, main calls `processReq_LPR(clisockfd, 0)` in the parent process, where `lptstatus.pid` identifies the active print worker. `Dispatch_input()` previously routed `REQ_REMOVE` to the ASUS `Job_remove()` handler, which unconditionally sent SIGKILL to that PID; the standard LPR connect/control permission blocks are compiled out in this build. A remote LPR client could therefore cancel another client's active job.
