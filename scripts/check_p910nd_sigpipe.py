@@ -78,9 +78,9 @@ assert "open(path,O_WRONLY|O_CREAT|O_NOFOLLOW,0600)" in pid_policy
 assert "fstat(fd,&status)" in pid_policy
 assert "fchmod(fd,0600)" in pid_policy
 assert "ftruncate(fd,0)" in pid_policy
-assert "test_pidfile_open_rejects_symlink_without_truncating_target" in pid_tests
-assert "test_pidfile_open_rejects_hard_link_before_truncation" in pid_tests
-assert "test_pidfile_open_truncates_only_validated_owned_regular_file" in pid_tests
+assert "test_pidfile_open_rejects_symlink_without_truncating_target" in lock_tests
+assert "test_pidfile_open_rejects_hard_link_before_truncation" in lock_tests
+assert "test_pidfile_open_truncates_only_validated_owned_regular_file" in lock_tests
 assert "write_result=write_fn(stream,pid,context);" in pid_policy
 assert "close_result=close_fn(stream,context);" in pid_policy
 assert "if(write_result<0)" in pid_policy
