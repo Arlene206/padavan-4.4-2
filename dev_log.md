@@ -1,3 +1,10 @@
+## 2026-11-29 20:49 CST (UTC+8) — Restore exact atomic-main handoff validator wording
+
+- Exact-main AI handoff documentation run #46263952121 failed in the cross-session execution rule because the required literal phrase `one atomic main commit` was interrupted by Markdown backticks around `main`. The handoff already required atomic multi-file commits and non-forced expected-parent updates; this was a formatting mismatch, not a missing development rule.
+- Reworded the handoff sentence to contain the validator's exact phrase while retaining the `main` branch identity and the full blob/tree/commit/compare-and-swap requirement.
+- No product source changed. A local checkout is unavailable, so the documentation checker was not run locally; the new exact-head AI handoff Action must verify this correction. The previous failure was run #46263952121 on SHA `f7de893872db26592e46378d7bd25c4ab8bb0a4a`.
+
+---
 ## 2026-11-29 — Persisted-clock boot-status fix and exact-source validation complete
 
 - Product-source commit `63d97c75ddb6496a75a7f96f3b633eceee2538c6` carries the `storage_load_time()` status propagation change. The subsequent commits `fe2afabeaf5bde4a40a96430acd091caf0c5c4af`, `1c2a9f3777d3c1a7495cb543d18e5feb06b1d1a3`, and `172210dedcc34df28e250574547fc381d241b4d1` only changed governance docs or source-contract scripts; compare from product SHA to main confirms no later production-source edits.
