@@ -1,3 +1,12 @@
+## 2026-11-29 — Fix self-initialized DHCPv6 wait timestamp
+
+- DHCPv6 `d6_dhcpc.c` declared a per-loop automatic variable as `unsigned timestamp_before_wait = timestamp_before_wait;`, reading its indeterminate value in its own initializer. DHCPv4's corresponding event loop initializes the same timestamp to zero for iterations where select is skipped.
+- Replaced the undefined self-initialization with `= 0`; the timestamp is still overwritten by `monotonic_sec()` immediately before any actual select wait. Added a source checker covering initialization, timestamp assignment, select ordering and elapsed accounting.
+- Added a dedicated DHCPv6 timestamp workflow and added `d6_dhcpc.c` to the XY-C1 push path filter so production changes trigger firmware validation.
+- Parent SHA `e1714373b955cc720246321c1b9459f6eff6049f`: DHCP server select/self-pipe #46260246951 PASS; DHCPv6 message field #46260246903 PASS; lease deadline #46260246922 PASS; ARP probe #46260246929 PASS; AI handoff #46260246918 PASS; MiniUPnP #46260246978 PASS. Process/NVRAM/USB/XY-C1 remained IN_PROGRESS at last observation. New timestamp and same-SHA firmware Actions pending; no local/hardware result claimed.
+
+---
+
 ## 2026-11-29 — Preserve DHCP self-pipe signal delivery across select EINTR
 
 - The DHCPv4 server's select loop previously fell through to `udhcp_sp_read(&rfds)` after `select()` returned `EINTR`. POSIX leaves the fd_set contents unspecified after an error; the code could miss a queued SIGTERM/SIGUSR1 self-pipe descriptor and continue into packet receive.

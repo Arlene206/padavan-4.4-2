@@ -1072,8 +1072,8 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 		struct timeval tv;
 		struct d6_packet packet;
 		uint8_t *packet_end;
-		/* silence "uninitialized!" warning */
-		unsigned timestamp_before_wait = timestamp_before_wait;
+		/* Defined even when the select wait is skipped after timeout. */
+		unsigned timestamp_before_wait = 0;
 
 		//bb_error_msg("sockfd:%d, listen_mode:%d", sockfd, listen_mode);
 
