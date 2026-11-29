@@ -882,6 +882,7 @@ int  stop_wan_usbnet(void);
 int  zerocd_main(int argc, char **argv);
 
 /* hotplug_usb.c */
+/* 1=module bound to a known port, 0=unused/absent, -1=inventory UNKNOWN (errno). */
 int  usb_port_module_used(const char *mod_usb);
 int  mdev_sg_main(int argc, char **argv);
 int  mdev_sr_main(int argc, char **argv);

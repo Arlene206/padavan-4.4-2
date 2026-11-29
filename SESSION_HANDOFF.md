@@ -1,3 +1,23 @@
+## 2026-11-29 — Preserve USB printer services on incomplete sysfs binding scans
+
+- Parent main SHA: `e38e64eb4cfe02bd9db1506cd50f056cf60dc8d4`; archival backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Found a false-negative unplug path: `usb_port_module_used()` returned `0` for every `opendir()` failure and ignored `readdir()`/ `closedir()` errors. The deferred printer-unplug handler interpreted an inaccessible or incomplete sysfs inventory as “no printers remain”, stopped shared spoolers, and acknowledged the event even when other printers could still be bound.
+- Added a checked tri-state sysfs directory policy: complete match => used, complete no-match or absent module directory (`ENOENT`) => unused, any other open/read/close/path/input failure => UNKNOWN. The wrapper restores errno after logging. Deferred unplug now leaves spoolers running and retains the durable event for retry when the scan is UNKNOWN. Module path components and snprintf length are checked.
+- Added nine host regression cases covering match/no-match, absent module, permission denied, partial readdir failure, close failure, ENOTDIR, invalid/path-long module names, and invalid arguments. Local GNU89 `-Wall -Wextra -Werror` ASan/UBSan test executed successfully in an isolated host harness. Storage hotplug CI and XY-C1 firmware path filters include the source/header/test.
+- Parent clock fix `e38e64e` validation: exact-SHA Process lifecycle regression #46212574836 PASS (includes the PID 1 clock regression), AI docs #46212574803 PASS, Storage hotplug #46212574805 PASS, NVRAM audit #46212574712 PASS, and the additional Process/HTTPD/PID1/watchdog/DNS/firewall/timezone/modem checks all PASS. XY-C1 firmware Build run #46212574710 remained IN_PROGRESS; its Build/TRX/artifact L3 gate is still pending.
+
+## First action for the next GPT
+
+1. Check exact-head Storage hotplug regression, Process lifecycle regression, AI docs, and XY-C1 firmware Build/TRX/artifact for this USB tri-state commit. Resolve any failed job using its first causal log.
+2. Also recheck XY-C1 run #46212574710 for clock commit `e38e64e`; its host Process/PID1 regressions already passed, but target Build/TRX/artifact was pending at this handoff.
+3. Continue another bounded stability/security defect; do not repeat the closed PID1 clock or PPPoE slices. Keep the archival backup frozen and use atomic complete trees with expected-SHA non-force main updates.
+
+## Session boundary
+
+Startup recovery is complete. PID 1 clock error propagation is committed as `e38e64eb4cfe02bd9db1506cd50f056cf60dc8d4`; its exact-SHA Process regression passed, while target firmware L3 awaits XY-C1 Build/TRX/artifact. This USB follow-up is a separate main-only change; no physical-router L4 claim.
+
+---
+
 ## 2026-11-29 — Propagate PID 1 early clock initialization errors
 
 - Parent main SHA: `17a74d34249ac1f55f7f0ca3bf33a0dcf589962b`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

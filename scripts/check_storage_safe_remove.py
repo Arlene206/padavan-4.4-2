@@ -138,6 +138,9 @@ services = read("trunk/user/rc/src/services.c")
 msd_config = read("trunk/user/rc/src/msd_lite_config_file.h")
 msd_test = read("trunk/user/rc/src/tests/msd_lite_config_file.c")
 services_usb = read("trunk/user/rc/src/services_usb.c")
+hotplug_usb = read("trunk/user/rc/src/hotplug_usb.c")
+module_usage_policy = read("trunk/user/rc/src/usb_port_module_usage_policy.h")
+module_usage_test = read("trunk/user/rc/src/tests/usb_port_module_usage_policy.c")
 usb_name_policy = read("trunk/user/rc/src/storage_hotplug_name_policy.h")
 usb_name_policy_test = read("trunk/user/rc/src/tests/storage_hotplug_name_policy.c")
 hotplug_stor = read("trunk/user/rc/src/hotplug_stor.c")
@@ -1945,6 +1948,43 @@ for token in ("usb_hotplug_event_action_should_run",
               "*action_ack_pending = 1"):
     require(token in usb_event_policy,
             "USB action acknowledgement policy missing " + token)
+module_probe = body(hotplug_usb, "int\nusb_port_module_used(const char *mod_usb)")
+require(
+    '#include "usb_port_module_usage_policy.h"' in hotplug_usb
+    and "usb_port_module_usage_status(" in module_probe
+    and "errno = status;" in module_probe
+    and module_probe.index("logmessage(") < module_probe.rindex("errno = status;")
+        < module_probe.index("return -1;")
+    and "return -1;" in module_probe,
+    "USB module usage probe must expose UNKNOWN separately from an unused module",
+)
+deferred_events_code = "".join(deferred_events.split())
+require(
+    'printer_module_status=usb_port_module_used("usblp")' in deferred_events_code
+    and "if(printer_module_status<0)" in deferred_events_code
+    and "printer_unplug_status=printer_module_error;" in deferred_events_code
+    and "elseif(printer_module_status==0)" in deferred_events_code
+    and deferred_events_code.index("if(printer_module_status<0)")
+        < deferred_events_code.index("stop_usb_printer_spoolers()"),
+    "printer spoolers must remain running and the unplug event queued when sysfs binding inventory is unknown",
+)
+for token in ("scan_error == ENOENT", "scan_error != 0",
+              "close_status != 0", "(size_t)path_length >= sizeof(path)",
+              "usb_port_module_usage_name_valid"):
+    require(token in module_usage_policy,
+            "USB module usage policy failure handling missing " + token)
+for case in ("test_matching_port_is_reported_after_complete_scan",
+             "test_complete_scan_without_matching_port_reports_unused",
+             "test_absent_module_directory_is_unused",
+             "test_permission_denied_does_not_mean_unused",
+             "test_read_error_after_partial_scan_is_unknown",
+             "test_close_error_does_not_publish_a_partial_result",
+             "test_non_directory_open_failure_is_not_absence",
+             "test_module_component_and_path_length_are_validated",
+             "test_invalid_operations_and_prefixes_are_rejected"):
+    require(case in module_usage_test and case + "();" in module_usage_test,
+            "USB module usage regression missing " + case)
+
 for token in ("test_ack_failure_does_not_replay_successful_action",
               "test_action_failure_remains_eligible_for_retry",
               "test_absent_event_releases_action_latch"):

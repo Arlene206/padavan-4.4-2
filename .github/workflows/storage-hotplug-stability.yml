@@ -43,6 +43,8 @@ on:
       - "trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh"
       - "trunk/user/rc/src/hotplug_stor.c"
       - "trunk/user/rc/src/hotplug_usb.c"
+      - "trunk/user/rc/src/usb_port_module_usage_policy.h"
+      - "trunk/user/rc/src/tests/usb_port_module_usage_policy.c"
       - "trunk/user/rc/src/hotplug_action_policy.h"
       - "trunk/user/rc/src/tests/hotplug_action_policy.c"
       - "trunk/user/scripts/files/sbin/hddtune.sh"
@@ -155,6 +157,8 @@ on:
       - "trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh"
       - "trunk/user/rc/src/hotplug_stor.c"
       - "trunk/user/rc/src/hotplug_usb.c"
+      - "trunk/user/rc/src/usb_port_module_usage_policy.h"
+      - "trunk/user/rc/src/tests/usb_port_module_usage_policy.c"
       - "trunk/user/rc/src/hotplug_action_policy.h"
       - "trunk/user/rc/src/tests/hotplug_action_policy.c"
       - "trunk/user/scripts/files/sbin/hddtune.sh"
@@ -490,6 +494,15 @@ jobs:
             trunk/user/shared/src/bin_sem_asus.c \
             -o /tmp/storage-operation-lock
           /tmp/storage-operation-lock
+      - name: Compile and run USB module port scan tri-state regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/usb_port_module_usage_policy.c \
+            -o /tmp/usb-port-module-usage-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/usb-port-module-usage-policy
       - name: Compile and run deferred storage cleanup acknowledgement regression
         run: |
           set -eu

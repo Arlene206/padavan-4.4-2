@@ -1,3 +1,13 @@
+## 2026-11-29 — Preserve USB printer services on incomplete sysfs binding scans
+
+- Parent SHA: `e38e64eb4cfe02bd9db1506cd50f056cf60dc8d4`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- `usb_port_module_used()` conflated all sysfs `opendir()` failures with “unused” and ignored `readdir()`/ `closedir()` failures. During printer unplug, an unreadable/partial directory could therefore stop shared spoolers and acknowledge the event while another printer was still bound.
+- Added a tri-state policy: complete match -> used; complete no match or ENOENT binding directory -> unused; other open/read/close/validation failures -> UNKNOWN. The deferred handler retains the event and defers spooler shutdown on UNKNOWN. Checked path construction/module component; restores errno after logging. Added nine injected GNU89 regressions. Local standalone ASan/UBSan host test PASS; exact-SHA Actions pending. No hardware L4 claim.
+- Parent PID 1 clock fix `e38e64e`: exact Process lifecycle #46212574836 PASS including the clock policy test; AI docs #46212574803, USB storage #46212574805 and NVRAM #46212574712 PASS. XY-C1 Build run #46212574710 still IN_PROGRESS; no L3 claim.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 — Propagate PID 1 early clock initialization errors
 
 - Parent SHA: `17a74d34249ac1f55f7f0ca3bf33a0dcf589962b`; frozen backup SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`.

@@ -5352,6 +5352,7 @@ on_deferred_hotplug_dev(void)
 	int plug_modem = 0;
 	int unplug_modem = 0;
 	int printer_start_status;
+	int printer_module_status, printer_module_error;
 	int modem_unplug_status = 0;
 	int modem_plug_status = 0;
 	int modem_rule_value = 0, modem_rule_status = 0;
@@ -5497,8 +5498,16 @@ on_deferred_hotplug_dev(void)
 			printer_unplug_status = 0;
 			if (usb_hotplug_event_action_should_run(printer_unplug_pending,
 							 printer_unplug_action_done)) {
-				if (!usb_port_module_used("usblp"))
-					printer_unplug_status = stop_usb_printer_spoolers();
+                printer_module_status = usb_port_module_used("usblp");
+                if (printer_module_status < 0) {
+                    printer_module_error = errno > 0 ? errno : EIO;
+                    printer_unplug_status = printer_module_error;
+                    logmessage("USB Printer",
+                               "cannot verify remaining usblp bindings; deferring spooler shutdown (errno=%d)",
+                               printer_module_error);
+                } else if (printer_module_status == 0) {
+                    printer_unplug_status = stop_usb_printer_spoolers();
+                }
 			}
 			printer_marker_status = 0;
 			if (printer_unplug_status == 0)

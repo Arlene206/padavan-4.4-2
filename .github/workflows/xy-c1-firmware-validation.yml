@@ -304,6 +304,7 @@ on:
       - "trunk/user/rc/src/modem_qmi_status_file.h"
       - "trunk/user/rc/src/tests/modem_qmi_credentials_file.c"
       - "trunk/user/rc/src/hotplug_usb.c"
+      - "trunk/user/rc/src/usb_port_module_usage_policy.h"
       - "trunk/user/rc/src/hotplug_action_policy.h"
       - "trunk/user/rc/src/modem_node_file.h"
       - "trunk/user/rc/src/modem_node_identity_policy.h"

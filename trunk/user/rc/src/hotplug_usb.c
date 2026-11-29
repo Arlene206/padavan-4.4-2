@@ -31,6 +31,7 @@
 #include <usb_info.h>
 
 #include "rc.h"
+#include "usb_port_module_usage_policy.h"
 #include "hotplug_action_policy.h"
 #include "modem_node_file.h"
 #include "modem_sr_status_policy.h"
@@ -93,39 +94,53 @@ _basename(char *name)
 	return name;
 }
 
+static DIR *
+usb_module_usage_opendir(const char *path)
+{
+    return opendir(path);
+}
+
+static struct dirent *
+usb_module_usage_readdir(DIR *dir)
+{
+    return readdir(dir);
+}
+
+static int
+usb_module_usage_closedir(DIR *dir)
+{
+    return closedir(dir);
+}
+
 int
 usb_port_module_used(const char *mod_usb)
 {
-	DIR* dir;
-	int ret = 0;
-	char mod_path_usb[128];
+    static const char *const port_prefixes[] = {
+        USB_EHCI_PORT_1,
+        USB_OHCI_PORT_1,
+        USB_EHCI_PORT_2,
+        USB_OHCI_PORT_2
+    };
+    static const usb_port_module_usage_ops_t operations = {
+        usb_module_usage_opendir,
+        usb_module_usage_readdir,
+        usb_module_usage_closedir
+    };
+    int used = 0;
+    int status;
 
-	snprintf(mod_path_usb, sizeof(mod_path_usb), "/sys/module/%s/drivers/usb:%s", mod_usb, mod_usb);
+    status = usb_port_module_usage_status(mod_usb, port_prefixes,
+                                          sizeof(port_prefixes) / sizeof(port_prefixes[0]),
+                                          &operations, &used);
+    if (status != 0) {
+        logmessage("USB", "cannot determine whether module %s is still bound to a USB port (status=%d)",
+                   mod_usb ? mod_usb : "(null)", status);
+        errno = status;
+        return -1;
+    }
 
-	dir = opendir(mod_path_usb);
-	if (dir) {
-		struct dirent *de;
-		char ports_id[4][32];
-		strcpy(ports_id[0], USB_EHCI_PORT_1);
-		strcpy(ports_id[1], USB_OHCI_PORT_1);
-		strcpy(ports_id[2], USB_EHCI_PORT_2);
-		strcpy(ports_id[3], USB_OHCI_PORT_2);
-		while ((de = readdir(dir)) != NULL){
-			int i, len;
-			for (i = 0; i < 4; i++) {
-				len = strlen(ports_id[i]);
-				if (len > 0 && strncmp(de->d_name, ports_id[i], len) == 0) {
-					ret = 1;
-					break;
-				}
-			}
-		}
-		closedir(dir);
-	}
-	
-	return ret;
+    return used;
 }
-
 int mdev_lp_main(int argc, char **argv)
 {
 	int isLock, notification_status;
