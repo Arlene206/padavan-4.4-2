@@ -1,3 +1,10 @@
+## 2026-11-28 — Move LPRng SIGCHLD cleanup out of signal context
+
+- Production defect: active `lpd.c::sig_child()` called `waitpid`, stdio, `sleep(10)` and printer-status routines from SIGCHLD context. Non-async-signal-safe stdio/NVRAM/status work could deadlock on libc locks and the long wait ran inside the signal handler.
+- The handler now only preserves `errno` and sets a `volatile sig_atomic_t` notification. The main event loop atomically takes that flag with SIGCHLD briefly blocked, then reaps with an injectable WNOHANG policy capped at eight EINTR retries. Exhaustion re-arms the flag; a one-second select timeout bounds notification latency and retry pacing.
+- Printer status-file writes, the legacy ten-second slow-printer grace and `check_prn_status()` now run in normal process context. The grace sleep resumes after intervening signals so its duration is retained.
+- Added GNU89/Werror ASan/UBSan policy tests for multi-child drain, retry success/exhaustion, ECHILD, EIO and invalid callbacks, plus a source-level signal-handler safety contract. Local ASan/UBSan regression PASS; exact Process workflow and XY-C1 firmware checks pending.
+
 ## 2026-11-28 — Bound Ralink 802.1X authenticator startup-child reaping
 
 - Production defect: both launcher failure branches in `trunk/user/802.1x/src/rtdot1x.c` retried blocking `waitpid(child_pid)` forever on EINTR after readiness failure. Signal storms could indefinitely block wireless-authenticator startup failure handling.

@@ -1,0 +1,38 @@
+name: LPRng SIGCHLD reaper regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/lprng-sigchld-regression.yml"
+      - "scripts/check_lprng_sigchld.py"
+      - "trunk/user/LPRng/src/src/common/lpd.c"
+      - "trunk/user/LPRng/src/src/include/lpd_child_reap_policy.h"
+      - "trunk/user/LPRng/src/src/tests/lpd_child_reap_policy.c"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/lprng-sigchld-regression.yml"
+      - "scripts/check_lprng_sigchld.py"
+      - "trunk/user/LPRng/src/src/common/lpd.c"
+      - "trunk/user/LPRng/src/src/include/lpd_child_reap_policy.h"
+      - "trunk/user/LPRng/src/src/tests/lpd_child_reap_policy.c"
+
+permissions:
+  contents: read
+
+jobs:
+  lprng-child-reaper:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run bounded LPRng child reaper policy regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/LPRng/src/src/include \
+            trunk/user/LPRng/src/src/tests/lpd_child_reap_policy.c \
+            -o "$RUNNER_TEMP/lpd-child-reap-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/lpd-child-reap-policy"
+      - name: Verify SIGCHLD handler defers all child work
+        run: python3 scripts/check_lprng_sigchld.py

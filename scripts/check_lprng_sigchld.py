@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+from pathlib import Path
+
+source = Path("trunk/user/LPRng/src/src/common/lpd.c").read_text()
+start = source.rindex("void sig_child(int sig)")
+opening = source.index("{", start)
+depth = 0
+for position in range(opening, len(source)):
+    if source[position] == "{":
+        depth += 1
+    elif source[position] == "}":
+        depth -= 1
+        if depth == 0:
+            handler = source[opening + 1:position]
+            break
+else:
+    raise AssertionError("incomplete SIGCHLD handler")
+
+for forbidden in ("waitpid(", "fopen(", "fprintf(", "fclose(",
+                  "sleep(", "check_prn_status(", "syslog("):
+    assert forbidden not in handler, "unsafe SIGCHLD work: " + forbidden
+assert "lpd_sigchld_pending = 1" in handler
+assert "errno = saved_errno" in handler
+assert "lpd_reap_children_with_retry(" in source
+assert "lpd_process_pending_children();" in source
+assert "sigprocmask(SIG_BLOCK, &child_set, &previous_set)" in source
+assert "select_timeout.tv_sec = 1" in source
+assert "lptstatus.busy = FALSE" in source
+print("LPRng deferred SIGCHLD integration contract: PASS")

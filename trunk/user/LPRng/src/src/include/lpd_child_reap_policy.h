@@ -1,0 +1,60 @@
+#ifndef LPD_CHILD_REAP_POLICY_H
+#define LPD_CHILD_REAP_POLICY_H
+
+#include <errno.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+
+#define LPD_CHILD_REAP_MAX_EINTR_RETRIES 8U
+
+typedef pid_t (*lpd_waitpid_callback)(pid_t child, int *status, int options,
+                                      void *context);
+typedef void (*lpd_reaped_child_callback)(pid_t child, int status,
+                                          void *context);
+
+/* Drain available children in normal process context; bound EINTR retries. */
+static inline int
+lpd_reap_children_with_retry(lpd_waitpid_callback waitpid_fn,
+                             lpd_reaped_child_callback reaped_fn,
+                             void *context, unsigned int *reaped_count)
+{
+    unsigned int interruptions = 0;
+    unsigned int reaped = 0;
+
+    if (reaped_count)
+        *reaped_count = 0;
+    if (!waitpid_fn || !reaped_fn) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    for (;;) {
+        int status = 0;
+        pid_t child = waitpid_fn(-1, &status, WNOHANG, context);
+
+        if (child > 0) {
+            ++reaped;
+            reaped_fn(child, status, context);
+            continue;
+        }
+        if (child == 0 || (child < 0 && errno == ECHILD)) {
+            if (reaped_count)
+                *reaped_count = reaped;
+            return 0;
+        }
+        if (errno != EINTR) {
+            if (reaped_count)
+                *reaped_count = reaped;
+            return -1;
+        }
+        if (interruptions >= LPD_CHILD_REAP_MAX_EINTR_RETRIES) {
+            if (reaped_count)
+                *reaped_count = reaped;
+            errno = EINTR;
+            return -1;
+        }
+        ++interruptions;
+    }
+}
+
+#endif /* LPD_CHILD_REAP_POLICY_H */

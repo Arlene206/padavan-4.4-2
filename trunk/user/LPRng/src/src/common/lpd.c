@@ -34,6 +34,7 @@
 #include <process_inventory.h>
 #include <process_pidfile.h>
 #include "lpd_pidfile_policy.h"
+#include "lpd_child_reap_policy.h"
 
 #include <bin_sem_asus.h>
 #include <nvram_linux.h>
@@ -102,6 +103,79 @@ char g_useUsb = TRUE;
 char busy = FALSE; //Add by Lisa
 void check_prn_status(char *status_prn, char *cliadd_prn); //Added by Jiahao
 void processReq_Raw(int fd); //Added by Jiahao
+
+static volatile sig_atomic_t lpd_sigchld_pending;
+
+static pid_t lpd_waitpid_system(pid_t child, int *status, int options,
+                                void *context)
+{
+    (void)context;
+    return waitpid(child, status, options);
+}
+
+static void lpd_record_reaped_child(pid_t child, int status, void *context)
+{
+    FILE *statusFp;
+    unsigned int remaining = 10;
+
+    (void)status;
+    (void)context;
+    if (lptstatus.pid != child)
+        return;
+
+    statusFp = fopen(STATUS_FILE, "w");
+    if (statusFp != NULL) {
+        fprintf(statusFp, "PRN_CLIENT=\"\"\\n");
+        fclose(statusFp);
+    }
+
+    /* Keep the historical grace; retry sleep if another signal interrupts it. */
+    while (remaining > 0)
+        remaining = sleep(remaining);
+
+    lptstatus.busy = FALSE;
+    lptstatus.pid = 0;
+    check_prn_status(ONLINE, "");
+}
+
+static void lpd_reap_children_in_process_context(void)
+{
+    unsigned int reaped_count = 0;
+
+    if (lpd_reap_children_with_retry(lpd_waitpid_system,
+                                     lpd_record_reaped_child, NULL,
+                                     &reaped_count) < 0) {
+        if (errno == EINTR)
+            lpd_sigchld_pending = 1;
+        else
+            syslog(LOG_ERR, "lpd waitpid child reap failed: %m");
+    }
+}
+
+static int lpd_take_sigchld_pending(void)
+{
+    sigset_t child_set;
+    sigset_t previous_set;
+    int pending;
+
+    sigemptyset(&child_set);
+    sigaddset(&child_set, SIGCHLD);
+    if (sigprocmask(SIG_BLOCK, &child_set, &previous_set) < 0)
+        return 0;
+    pending = lpd_sigchld_pending != 0;
+    lpd_sigchld_pending = 0;
+    if (sigprocmask(SIG_SETMASK, &previous_set, NULL) < 0) {
+        lpd_sigchld_pending = 1;
+        return 0;
+    }
+    return pending;
+}
+
+static void lpd_process_pending_children(void)
+{
+    if (lpd_take_sigchld_pending())
+        lpd_reap_children_in_process_context();
+}
 
 static int update_pidfile(void)
 {
@@ -265,6 +339,7 @@ int main(int argc, char *argv[])
 	pid_t pid;
 	int pidfile_state;
 	int existing_state;
+    struct timeval select_timeout;
 
 	pidfile_state = read_lpd_pidfile(&pid);
 	if (pidfile_state < 0) {
@@ -395,6 +470,7 @@ int main(int argc, char *argv[])
     
     while(TRUE)
     {
+        lpd_process_pending_children();
 	//if (busy) syslog(LOG_NOTICE, "busying %d %d\n", lptstatus.busy, busy);
 
 	lock = file_lock("printer");				// by Jiahao for U2EC. 20080808.
@@ -415,7 +491,10 @@ int main(int argc, char *argv[])
 	FD_SET(sockfd_ASUS, &afds);
 	memcpy(&rfds, &afds, sizeof(rfds));
 
-	if((err_select=select(nfds+1, &rfds, (fd_set *)0, (fd_set *)0, (struct timeval *)0 )) < 0) 
+        select_timeout.tv_sec = 1;
+        select_timeout.tv_usec = 0;
+	if((err_select=select(nfds+1, &rfds, (fd_set *)0, (fd_set *)0,
+                              &select_timeout)) < 0)
 	{
 //JY1120	printf("select error on sockfd: error=%d\n", errno);
 		/**/
@@ -426,6 +505,8 @@ int main(int argc, char *argv[])
 		//syslog(LOG_NOTICE, "select error %d\n", err_select);
 		continue;
 	}
+        if (err_select == 0)
+            continue;
 #endif
         clilen = sizeof(cli_addr);
 
@@ -1167,50 +1248,11 @@ int processReq(int sockfd)
 
 void sig_child(int sig)
 {
-    int childpid;
-    
-    childpid = waitpid(-1, NULL , WNOHANG);
+    int saved_errno = errno;
 
-    while( childpid > 0)
-    {
-   
-	//syslog(LOG_NOTICE, "sig child: %d\n", childpid); 
-    	//remark PRINT("sig_child %d\n",childpid);
-    
-	    if( lptstatus.pid == childpid )
-    	{
-	        FILE *statusFp = NULL;
-
-        	statusFp = fopen(STATUS_FILE , "w");
-            
-        	if(statusFp != NULL)
-        	{
-            		fprintf(statusFp,"PRN_CLIENT=\"\"\n");
-            		fclose(statusFp);
-        	}
-        	else
-        	{
-            		//perror("Open status file failed: ");
-        	}
-
-
-    	    	/*** Wait 10 seconds here      ***/
-        	/*** Because some slow printer ***/
-        	/*** need some time to consume ***/
-        	/*** the data...               ***/
-        	sleep(10);
-
-        	lptstatus.busy = FALSE;
-        	lptstatus.pid  = 0;
-		check_prn_status(ONLINE, "");
-           
-    	}
-
-    	childpid = waitpid(-1, NULL , WNOHANG);
-	}
-
-   	//remark PRINT("waitpid -- childpid%d\n",childpid); 
-    
+    (void)sig;
+    lpd_sigchld_pending = 1;
+    errno = saved_errno;
 }
 
 void sig_cleanup(int sig)
