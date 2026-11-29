@@ -72,8 +72,10 @@ assert "nwrite=write(" not in copy_stream
 assert "if (nread < 0)" in copy_stream
 
 assert '#include "lpd_socket_send_policy.h"' in source
-send_adapter = handler_body("static ssize_t lpd_system_send(")
-write_adapter = handler_body("static ssize_t lpd_system_write(")
+send_adapter_signature = "static ssize_t" + chr(10) + "lpd_system_send("
+send_adapter = handler_body(send_adapter_signature)
+write_adapter_signature = "static ssize_t" + chr(10) + "lpd_system_write("
+write_adapter = handler_body(write_adapter_signature)
 assert "return send(fd, buffer, length, 0);" in send_adapter
 assert "return write(fd, buffer, length);" in write_adapter
 assert source.count("lpd_send_all_with_retry(") == 15

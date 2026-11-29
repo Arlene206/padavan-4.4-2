@@ -1,3 +1,12 @@
+## 2026-11-29 — Fix LPRng send-adapter source-contract signature
+
+- Exact parent SHA `74d96b718a7469f706a1982c883d7703cd1d7d78`, LPRng run #46226337586 failed only in `scripts/check_lprng_sigchld.py`: the four preceding GNU89/ASan/UBSan regressions passed, but the source checker searched for `static ssize_t lpd_system_send(` on one line. Production defines the adapter with `static ssize_t` and the function name on the next line.
+- Changed both send/write adapter lookups to use an explicit newline (`chr(10)`) so they match the real declarations; no production code or regression behavior changed.
+- The repair is committed on top of current main and needs its own exact-head LPRng/AI checks. No local toolchain or firmware result is claimed here.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-11-29 — Track PPPD WINBIND helper with the central SIGCHLD reaper
 
 - `plugins/winbind.c:run_ntlm_auth()` used `wait()`, which could consume the exit status of an unrelated pppd child and bypass its registered callback/accounting. It also retried EINTR without a bound.
