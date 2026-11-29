@@ -45,8 +45,8 @@ for filename, signature in functions:
     budget_guard = body.index("raeth_rx_budget_exhausted(rx_processed, budget)")
     ddone_check = body.index("rx_ring->rxd_info2.DDONE_bit == 0", budget_guard)
     count_work = body.index("rx_processed++;", ddone_check)
-    next_prefetch = body.index("/* prefetch the next handling RXD */", count_work)
-    assert budget_guard < ddone_check < count_work < next_prefetch
+    next_allocation = body.index("raeth_alloc_skb_data(", count_work)
+    assert budget_guard < ddone_check < count_work < next_allocation
     assert "rx_processed++ > budget" not in body
 
     guard = body.index("raeth_pdma_rx_target_valid(")

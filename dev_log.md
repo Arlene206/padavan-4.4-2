@@ -1,3 +1,15 @@
+## 2026-11-29 — Fix brittle RAETH NAPI source-checker anchor
+
+- Parent main SHA: `4353b184cc2075d3ee3fd747d74e2ef56e4f0ec0`; checker and handoff correction is THIS COMMIT.
+- On exact SHA `4353b184cc2075d3ee3fd747d74e2ef56e4f0ec0`, all three GNU89/Werror ASan/UBSan executables passed: GE2 RX target, mapped RX length and NAPI budget.
+- The six-backend source checker then failed because it anchored the count-order assertion on a prefetch comment present in HW-LRO/RSS code but absent in normal PDMA. This was a test-contract defect, not a compile or runtime-policy failure.
+- Replaced that backend-specific comment anchor with the common `raeth_alloc_skb_data()` call, retaining the ordering requirement that the budget check and DDONE readiness check happen before work is counted and before RX replacement allocation.
+- The corrected exact-head source checker and XY-C1 Build/TRX/artifact verification are pending on THIS COMMIT. No local build is claimed.
+- d7 exact-head DHCP select policy, AI handoff, Process inventory, DHCP lease/DECLINE/RELEASE/ARP, MiniUPnP, udhcpc, USB storage and NVRAM checks completed PASS. d7 XY-C1 #46316682052 remained in progress at Build XY-C1, with TRX and artifact steps pending.
+- Next: inspect the corrected RAETH workflow on THIS exact SHA and continue a distinct stability fix while XY-C1/NVRAM checks are pending.
+
+---
+
 ## 2026-11-29 — Enforce NAPI RX budgets across RAETH receive backends
 
 - Parent main SHA: `d7e77f9cc6db41af16a00d26586e2eb4f99640cf`; this source/test/workflow/handoff update is THIS COMMIT.
