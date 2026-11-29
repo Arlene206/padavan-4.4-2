@@ -1,3 +1,12 @@
+## 2026-11-29 20:40 CST (UTC+8) — Make PID 1 persisted-clock integration assertion whitespace-tolerant
+
+- Process lifecycle umbrella #46262878272 failed on product-source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6` at `scripts/check_dev_init_boot.py:862`. The assertion expected `rc_first_service_start_status(boot_services_status, storage_time_status)` without whitespace; production code intentionally wrapped the call after the opening parenthesis. The source fix itself was not implicated.
+- The preceding PID 1 clock initialization regression, `dev_init_boot_policy.sh`, and `copyscripts_ca_status.sh` passed. The new persisted-time parser/restore-status regression was skipped because the brittle source assertion stopped the compound step first.
+- THIS COMMIT changes the source contract to use a whitespace-tolerant regular expression and explicitly verifies the loader call precedes the merge. The new host regression already passed locally with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. Exact-head Process rerun pending.
+- AI handoff documentation #46263080270 PASS and MiniUPnP #46263080231 PASS on docs-only SHA `fe2afabeaf5bde4a40a96430acd091caf0c5c4af`; roadmap is within its 131,072-byte hard limit. XY-C1 #46262878673 remained in Build, with TRX and artifact steps pending. No L3 claim for the new source SHA.
+
+---
+
 ## 2026-11-29 20:34 CST (UTC+8) — Trim duplicated roadmap queue detail to satisfy the handoff size contract
 
 - Exact-main AI handoff run #46262878801 failed on product/source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6` because `REFACTOR_ROADMAP.md` was 131,571 UTF-8 bytes, exceeding the validator's 131,072-byte hard limit. The code and handoff section checks had not yet been evaluated by that run.

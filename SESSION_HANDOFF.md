@@ -1,12 +1,10 @@
-## 2026-11-29 — Roadmap validator size correction and PID 1 status work
+## 2026-11-29 — PID 1 source-contract follow-up
 
-- Product-source commit `63d97c75ddb6496a75a7f96f3b633eceee2538c6` implements persisted-clock restore result propagation in PID 1. This follow-up is documentation-only; product source remains that SHA.
-- AI handoff documentation run #46262878801 FAILED on `63d97c75ddb6496a75a7f96f3b633eceee2538c6` because `REFACTOR_ROADMAP.md` measured 131,571 UTF-8 bytes against a 131,072-byte hard limit. THIS COMMIT removes duplicated prose from the priority queue; the dashboard row retains the active PID 1 status. New roadmap size: 130939 bytes.
-- The earlier exact-heading failure (#46262012399) on docs commit `36a7dacb2227c8407a01c04ffd63201f407a8f2c` was corrected in product commit `63d97c75ddb6496a75a7f96f3b633eceee2538c6`; this handoff retains the exact required heading `## Exact first action for the next GPT`.
-- Process lifecycle inventory #46262878214 PASS and Wireless radio state #46262878831 PASS on exact source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6`.
-- Process lifecycle umbrella #46262878272 remained IN_PROGRESS (job #141346268317) at the last check.
-- XY-C1 #46262878673 remained IN_PROGRESS (build job #141346269616); TRX verification and artifact upload were still PENDING. L3 is not yet verified for the new product source.
-- Previous XY-C1 #46260981203 PASS on exact product SHA `6d822533f1eb6ee93f1cae6ae7c0c39be3e868ba`; that result does not cover the new PID 1 code.
+- Product-source commit `63d97c75ddb6496a75a7f96f3b633eceee2538c6` implements persisted-clock restore result propagation.
+- AI handoff documentation #46263080270 PASS and MiniUPnP descriptor bounds #46263080231 PASS on docs-only commit `fe2afabeaf5bde4a40a96430acd091caf0c5c4af`. That docs commit trimmed duplicated roadmap queue prose; roadmap measured 130,939 bytes against the 131,072-byte hard limit.
+- Process lifecycle umbrella #46262878272 FAILED on source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6` at the source checker: its new status-merge assertion was whitespace-sensitive. Existing PID 1 clock initialization, dev_init shell and copyscripts shell tests preceding it passed; the newly added persisted-time test was skipped after the source checker failure. THIS COMMIT changes the checker to use a whitespace-tolerant match and order assertion; exact-head rerun pending.
+- Process lifecycle inventory #46262878214 PASS, Wireless radio state #46262878831 PASS, NVRAM transaction boundary #46262878578 PASS on source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6`.
+- XY-C1 #46262878673 remained IN_PROGRESS at Build XY-C1 (job #141346269616); TRX verification and artifact upload pending. L3 is not verified for this source SHA.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve unchanged.
 
 ## Current repository state
@@ -14,14 +12,14 @@
 - Repository: `Arlene206/padavan-4.4-2`; development only on `main`.
 - Current product-source baseline: `63d97c75ddb6496a75a7f96f3b633eceee2538c6`; current main will include this documentation-only size correction.
 - Startup recovery and branch/legacy-PR inventory were completed once in this session. Do not repeat completed bootstrap, source audits or branch comparisons without a new reason.
-- Exact-main AI handoff documentation FAIL (#46262878801) is being corrected here; Process lifecycle inventory #46262878214 and Wireless radio state #46262878831 PASS on the product-source baseline.
+- AI handoff documentation #46263080270 and MiniUPnP #46263080231 PASS on docs-only SHA `fe2afabeaf5bde4a40a96430acd091caf0c5c4af`; Process lifecycle inventory #46262878214 and Wireless radio state #46262878831 PASS on source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6`.
 - The legacy PR #1 is closed/unmerged. Its AliDDNS CA bootstrap/HMAC work is present in current main in evolved form; current code includes stricter CA-bundle postconditions and aggregated seed-error propagation. Do not continue development on its old branch.
 - No MIPS runtime or physical-router/hardware result is claimed.
 
 ## Active task
 
-1. Inspect the new exact-head AI handoff documentation run first; its prior failure was only the roadmap hard byte limit. Fix any newly exposed real contract failure.
-2. Check Process lifecycle umbrella #46262878272 and XY-C1 #46262878673, both associated with product-source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6`; do not claim L3 unless Build, TRX verification and artifact upload all pass on that SHA.
+1. Inspect the exact-head Process lifecycle rerun triggered by THIS checker correction. Confirm the persisted-time parser/restore-status GNU89 regression executes after the source contract.
+2. Check XY-C1 #46262878673 on product-source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6`; do not claim L3 unless Build, TRX verification and artifact upload all pass on that SHA.
 3. Continue the independent P1 PID 1 / service-supervision result-propagation queue in `REFACTOR_ROADMAP.md`; do not repeat completed DHCP, WSDD2, USB hotplug, Process inventory, MiniUPnP, storage-time parser, or earlier SCUT/WAN fixes.
 4. For each next defect, inspect all callers and rollback semantics, add a focused GNU89/Werror regression plus source-integration contract, run tests, and publish one atomic `main` commit.
 
@@ -43,7 +41,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch the new live `main` SHA and exact-head push runs; inspect AI handoff documentation first. Then inspect Process lifecycle umbrella #46262878272 and XY-C1 #46262878673 on product-source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6`; require successful Build, TRX verification and artifact upload before claiming L3. Continue independent PID 1/service-supervision work while any Actions remain pending.
+Fetch the new live `main` SHA and exact-head push runs; inspect the Process lifecycle rerun from this checker repair first, then XY-C1 #46262878673 on product-source SHA `63d97c75ddb6496a75a7f96f3b633eceee2538c6`. Require successful Build, TRX verification and artifact upload before claiming L3. Continue independent PID 1/service-supervision work while any Actions remain pending.
 
 ## Mandatory handoff checkpoint
 

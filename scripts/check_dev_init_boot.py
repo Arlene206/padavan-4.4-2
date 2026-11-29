@@ -850,7 +850,6 @@ assert "pid1_console_configure" in console_policy
 print("PID 1 required boot environment gating integration: PASS")
 
 storage_time_restore = c_function(rc, "storage_load_time(void)")
-router_compact = " ".join(router.split())
 storage_time_signature_start = rc.index("storage_load_time(void)")
 assert "static int" in rc[max(0, storage_time_signature_start - 24):storage_time_signature_start]
 assert "rc_storage_time_restore_open_status(fd, errno)" in storage_time_restore
@@ -859,9 +858,13 @@ assert "rc_storage_time_restore_first_error(" in storage_time_restore
 assert "return status;" in storage_time_restore
 assert "return 0;" in storage_time_restore
 assert "int storage_time_status = storage_load_time();" in router
-assert "rc_first_service_start_status(boot_services_status, storage_time_status)" in router_compact
-assert router.index("storage_load_time();") < router.index(
-    "rc_first_service_start_status(boot_services_status, storage_time_status)")
+storage_time_merge = re.search(
+    r"rc_first_service_start_status\s*\(\s*boot_services_status\s*,\s*storage_time_status\s*\)",
+    router)
+assert storage_time_merge, "persisted-time restore status is not merged into boot_services_status"
+storage_time_call = router.index("int storage_time_status = storage_load_time();")
+assert storage_time_call < storage_time_merge.start(), (
+    "persisted-time restore must precede its first-error boot status merge")
 storage_time_policy = (root / "trunk/user/rc/src/storage_time_file_policy.h").read_text()
 storage_time_test = (root / "trunk/user/rc/src/tests/storage_time_file_policy.c").read_text()
 for token in ("rc_storage_time_restore_open_status",
