@@ -4,6 +4,8 @@
 #include <errno.h>
 #include <sys/types.h>
 
+#include "rc_io_retry_policy.h"
+
 typedef pid_t (*usb_printer_waitpid_fn)(pid_t child, int *status, int options);
 
 /*
@@ -16,6 +18,8 @@ static inline int
 usb_printer_reap_failed_exec_child(pid_t child, int *status,
                                    usb_printer_waitpid_fn wait_child)
 {
+    unsigned int interruptions = 0;
+    int saved_errno = errno;
     pid_t result;
 
     if (child <= 0 || !status || !wait_child) {
@@ -23,12 +27,18 @@ usb_printer_reap_failed_exec_child(pid_t child, int *status,
         return EINVAL;
     }
 
-    do {
+    for (;;) {
+        errno = 0;
         result = wait_child(child, status, 0);
-    } while (result < 0 && errno == EINTR);
-
-    if (result == child)
-        return 0;
+        if (result == child) {
+            errno = saved_errno;
+            return 0;
+        }
+        if (result < 0 && errno == EINTR &&
+            rc_io_retry_on_eintr(errno, &interruptions))
+            continue;
+        break;
+    }
 
     if (result == 0 || errno <= 0)
         errno = ECHILD;

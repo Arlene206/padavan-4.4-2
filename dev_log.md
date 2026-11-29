@@ -1,3 +1,13 @@
+## 2026-11-29 — Bound USB printer failed-exec child reaping after EINTR storms
+
+- `usb_printer_reap_failed_exec_child()` in `usb_printer_child_reap_policy.h` used an unbounded do/while loop around exact-child `waitpid()`. A sustained stream of unrelated signal interruptions could trap USB printer startup cleanup indefinitely.
+- Replaced the open-ended retry with the shared `rc_io_retry_on_eintr()` budget (eight consecutive EINTR retries). The helper clears errno before each injected wait, preserves the caller errno on successful reaping, returns EINTR on retry exhaustion, and continues to preserve non-EINTR wait failures.
+- Expanded the GNU89/ASan/UBSan regression: two interruptions then success with errno preservation, nine EINTR results then bounded EINTR failure, immediate ECHILD, invalid inputs, and a real fork/exit/reap test. Updated Process workflow source contract to require the shared retry policy and new test.
+- Previous exact a6 runs #46225301434 (AI handoff), #46225301553 (Process) and #46225301489 (GPIO) were queued at the last poll; no results for them are claimed.
+- No local checkout/toolchain is available. Exact-head Actions must run the compile/test and source contracts; firmware/hardware checks remain separate.
+
+---
+
 ## 2026-11-29 — Normalize whitespace after _eval() wait-policy call in CI consumers
 
 - Exact SHA `a411ba4eccf7f2040ee19b54f3bb99a3c5cd4d82`: Process #46225162530 and GPIO #46225162529 both reached their source-contract assertions and failed because the real `_eval()` call puts a line break after the opening parenthesis. The checker first compacted whitespace but then expected the argument to follow `(` with zero intervening spaces.
