@@ -67,7 +67,7 @@ assert "handle_request(conn_fp, item);" in main_source
 post_handle = main_source[main_source.index("handle_request(conn_fp, item);"):]
 assert post_handle.index("shutdown(item->fd, SHUT_RDWR);") < post_handle.index("fclose(conn_fp);")
 
-assert "httpd_socket_io_timeouts_apply(" in policy
+assert "httpd_socket_io_timeouts_apply(" in body_timeout_policy
 for marker in (
     "test_connection_timeouts_require_receive_and_send_options",
     "test_connection_receive_timeout_failure_rejects_before_send_option",
