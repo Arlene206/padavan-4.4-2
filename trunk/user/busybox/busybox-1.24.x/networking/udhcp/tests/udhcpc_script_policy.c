@@ -457,6 +457,7 @@ static int test_ack_updates_server_address_after_rebinding(void)
 {
 	uint32_t original_server = 0x01020304U;
 	uint32_t alternate_server = 0x05060708U;
+	uint32_t decline_server_addr;
 
 	/* Normal renewals stay pinned to the originally selected server. */
 	CHECK(udhcpc_server_addr_after_ack(original_server, 0, 1,
@@ -470,9 +471,17 @@ static int test_ack_updates_server_address_after_rebinding(void)
 	CHECK(udhcpc_server_addr_after_ack(original_server, 1, 0, 0) ==
 	      original_server);
 
+	/* An ARP-conflicted REBINDING ACK must be declined to its replying server. */
+	decline_server_addr = udhcpc_server_addr_after_ack(original_server, 1, 1,
+						   alternate_server);
+	CHECK(decline_server_addr == alternate_server);
+
 	/* Preserve compatibility with an address-less initial offer. */
 	CHECK(udhcpc_server_addr_after_ack(0, 0, 1, alternate_server) ==
 	      alternate_server);
+	decline_server_addr = udhcpc_server_addr_after_ack(0, 0, 1,
+						   alternate_server);
+	CHECK(decline_server_addr == alternate_server);
 	CHECK(udhcpc_server_addr_after_ack(0, 0, 1, 0) == 0);
 	CHECK(udhcpc_server_addr_after_ack(0, 0, 0, 0) == 0);
 	return 0;

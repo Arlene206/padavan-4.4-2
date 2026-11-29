@@ -533,9 +533,10 @@ udhcpc_nak_server_id_rejected(int rebinding,
 }
 
 /*
- * A REBINDING ACK may be issued by any server. Once the event callback has
- * committed that lease, use its server identifier for future unicast renewals
- * and releases. Also learn an identifier when an address-less offer had none.
+ * A REBINDING ACK may be issued by any server. Resolve its effective server
+ * identifier before either committing the lease or sending DHCPDECLINE for
+ * an ARP-conflicted address. The same identity is retained for future unicast
+ * renewals/releases, and is learned when an address-less offer had no ID.
  */
 static inline uint32_t
 udhcpc_server_addr_after_ack(uint32_t current_server_addr, int rebinding,

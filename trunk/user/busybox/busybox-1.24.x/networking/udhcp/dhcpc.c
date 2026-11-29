@@ -2336,6 +2336,8 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 						continue;
 					}
 					if (arp_probe_status == 0) {
+						uint32_t ack_server_addr;
+
 /* RFC 2131 3.1 paragraph 5:
  * "The client receives the DHCPACK message with configuration
  * parameters. The client SHOULD perform a final check on the
@@ -2348,11 +2350,16 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 					
 						bb_info_msg("Offered address is in use "
 							"(got ARP reply), declining");
-						decline_status = send_decline(server_addr, packet.yiaddr);
+						/* A REBINDING ACK may be from a different server. DHCPDECLINE
+						 * must identify the server that issued this ACK, not the
+						 * previous lease's server identifier. */
+						ack_server_addr = udhcpc_server_addr_after_ack(server_addr,
+							state == REBINDING, server_id_status > 0, svid);
+						decline_status = send_decline(ack_server_addr, packet.yiaddr);
 						if (udhcpc_packet_send_failed(decline_status)) {
 							bb_error_msg("DHCPDECLINE send failed (status %d); blocking address reselection",
 								decline_status);
-							decline_server_addr = server_addr;
+							decline_server_addr = ack_server_addr;
 							decline_requested_ip = packet.yiaddr;
 						}
 

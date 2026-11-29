@@ -1,15 +1,14 @@
-## 2026-11-29 — Add networkmap lifecycle lock paths to pull-request CI
+## 2026-11-29 — Send DHCPDECLINE to the server that issued a rebinding ACK
 
-- Parent main SHA: `4f920f5e81acd1246209bb817965e357e099640a`. Exact-head Networkmap regression #46274481114 passed all GNU89/Werror ASan/UBSan tests and production/source contracts, then failed because the new lock policy and C test were absent from the `pull_request.paths` filter. They were already present in `push.paths`.
-- This atomic workflow correction adds the two lock paths to the PR filter. No production source or regression behavior changes.
-- The exact-head Networkmap source-contract rerun must confirm the push and pull-request path counts on this commit. XY-C1 for the networkmap product-source commit remains separately tied to SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`.
+- Parent main SHA: `d87814f0407d7d4b31df9b3f404d06bea081dfbb`. In `udhcpc`, a REBINDING DHCPACK can be accepted from a different server, but an ARP-conflict DHCPDECLINE was still populated with the previous lease's `server_addr`. The new atomic source/test/checker slice uses the ACK's effective server ID for the initial DECLINE and any `DECLINE_PENDING` retry.
+- The helper preserves normal selected-server behavior and address-less initial offer compatibility. The regression covers alternate rebinding server identity and address-less offer identity; exact-head udhcpc and XY-C1 Actions for THIS COMMIT are pending.
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active development branch: `main`.
-- Parent main SHA for this workflow correction: `4f920f5e81acd1246209bb817965e357e099640a`; fetch live main for the resulting commit.
+- Parent main SHA: `d87814f0407d7d4b31df9b3f404d06bea081dfbb`; fetch live main to resolve the resulting commit SHA.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave it untouched.
-- Startup protocol and branch inventory are already restored; do not repeat completed bootstrap work.
+- Startup protocol and branch inventory were restored once; do not repeat bootstrap work or completed audits without new evidence.
 
 ## Completed implementation
 
@@ -24,18 +23,18 @@
 ## Verification boundary
 
 - Wireless guest schedule grammar commit `51e049c17a6bad36bf8619aabbf5b3654ec3ac9f`: exact-head iNIC signal/lifecycle #46273310062 PASS; AI handoff contract #46273310038 PASS; MiniUPnP descriptor bounds #46273310016 PASS; NVRAM boundary #46273310056 PASS; Process lifecycle inventory #46273310079 PASS.
-- Parent-source XY-C1 run #46272333158 PASS on exact SHA `70c8b98d851955c0006b127a1e25252422f0a2ca`: Build XY-C1 PASS, TRX output verification PASS and artifact upload PASS. It predates the schedule parser commit and is not transferable to later product source.
-- Networkmap product commit `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`: all GNU89/Werror ASan/UBSan C regressions PASS in exact-head runs #46274151326, #46274331292 and #46274481114, including the new fork-based lock regression. Final checker attempts exposed three sequential contract defects: wrapper signature formatting, constant ownership (header vs test), and the new files missing from the PR path filter. Those checker/workflow-only corrections are recorded in separate atomic commits; the production source has not failed its C regression or source semantics checks. Exact-head rerun after THIS COMMIT is pending.
-- AI handoff contract #46274331285 PASS on exact SHA `4685661015ddf8379c4385f9ac8b82beb7d0ad15`; AI exact-head status after later docs-only descendants is to be checked on the current head.
-- XY-C1 run #46274151194 was still IN_PROGRESS at last inspection on exact product-source SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`. Require Build XY-C1, TRX verification and artifact upload all PASS before claiming L3.
-- Local GNU89/Werror ASan/UBSan tests PASS for guest schedule malformed-input handling and networkmap lifecycle-lock behavior. L4 physical-router/hardware runtime remains NOT VERIFIED.
+- Guest schedule parser's product-source L3 is not claimed: XY-C1 #46272333158 was for parent SHA `70c8b98d851955c0006b127a1e25252422f0a2ca`, preceding that parser.
+- Networkmap lifecycle product commit `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`: Networkmap exact-head source/regression #46274654677 PASS on descendant `d87814f0407d7d4b31df9b3f404d06bea081dfbb`; all GNU89/Werror ASan/UBSan C regressions, fork-based lock test and source contracts PASS. AI handoff #46274654572 PASS and MiniUPnP select bounds #46274654568 PASS on the same exact main SHA `d87814f0407d7d4b31df9b3f404d06bea081dfbb`.
+- XY-C1 #46274151194 PASS on exact product-source SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`: Build XY-C1 PASS, TRX output verification PASS, artifact upload PASS. This verifies the networkmap RC integration on that product source.
+- The new DHCPDECLINE rebinding-server correction is in THIS COMMIT and needs exact-head udhcpc workflow, plus XY-C1 Build/TRX/artifact on a source SHA containing this DHCP change, before claiming L3.
+- L4 physical-router/hardware runtime remains NOT VERIFIED.
 ## Active task
 
-Continue the P1 whole-repository stability queue in `REFACTOR_ROADMAP.md`, prioritizing confirmed security or severe runtime faults. Do not repeat completed DHCP self-pipe, WSDD2, USB hotplug, Process inventory, MiniUPnP bounds, storage-time parser, SCUT crontab, WAN first-error, factory EEPROM exact-read, shared MTD read-status, wireless guest schedule grammar, or networkmap lifecycle serialization. Pending Actions do not block independent work.
+Continue the P1 whole-repository stability queue in `REFACTOR_ROADMAP.md`, prioritizing confirmed security or severe runtime faults. Do not repeat completed DHCP self-pipe, DHCP lease-clock/persistence, WSDD2, USB hotplug, Process inventory, MiniUPnP bounds, storage-time parser, SCUT crontab, WAN first-error, factory EEPROM exact-read, shared MTD read-status, wireless guest schedule grammar, or networkmap lifecycle serialization. Keep the remaining LAN DHCP leasefail/live transition work separate from this targeted rebinding DECLINE fix.
 
 ## Exact first action for the next GPT
 
-Fetch the exact-head Networkmap signal lifecycle and AI handoff Actions for THIS workflow-filter correction. Check XY-C1 #46274151194 on the production-source SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4` for Build, TRX verification and artifact upload. Then continue the next concrete P1 stability task outside the completed wireless guest schedule and networkmap lifecycle slices.
+Resolve THIS COMMIT's exact main SHA, fetch its `udhcpc-script-status-stability` run and check the XY-C1 run triggered by the DHCP source change. Require the new policy regression and source checker to PASS, and Build XY-C1, TRX output verification and artifact upload to PASS on one exact product-source SHA. Then resume the next concrete P1 stability defect outside the just-completed networkmap and DHCP rebinding DECLINE slices.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, active source SHA, exact-head CI transitions and first independent next action before ending. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.

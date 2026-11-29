@@ -418,6 +418,7 @@ assert "state == REBINDING" in ack[server_address_commit:bound_transition]
 assert "server_id_status > 0" in ack[server_address_commit:bound_transition]
 assert "udhcpc_server_addr_after_ack" in policy
 assert "test_ack_updates_server_address_after_rebinding" in test
+assert "decline_server_addr == alternate_server" in test
 assert "test_ack_updates_server_address_after_rebinding() != 0" in test
 ack_clock_start = ack.index("start = monotonic_sec();")
 arp_probe_start = ack.index("arp_probe_start_ms = monotonic_ms();")
@@ -658,15 +659,17 @@ assert ("arpping(packet.yiaddr,client_config.client_mac,(uint32_t)0,"
 assert "udhcpc_arp_probe_failed(arp_probe_status)" in arp_conflict
 assert "if (state == REQUESTING)" in arp_conflict
 assert "udhcpc_script_failure_prepare_retry(1," in arp_conflict
-assert arp_conflict.index("udhcpc_arp_probe_failed(arp_probe_status)") < arp_conflict.index("if (arp_probe_status == 0)") < arp_conflict.index("send_decline(server_addr, packet.yiaddr)")
+assert arp_conflict.index("udhcpc_arp_probe_failed(arp_probe_status)") < arp_conflict.index("if (arp_probe_status == 0)") < arp_conflict.index("udhcpc_server_addr_after_ack(") < arp_conflict.index("send_decline(ack_server_addr, packet.yiaddr)")
 assert "udhcpc_arp_probe_failed(int probe_status)" in policy
 assert "test_arp_probe_errors_do_not_publish_a_dhcp_lease" in test
 assert "test_arp_probe_errors_do_not_publish_a_dhcp_lease() != 0" in test
 
-assert "decline_status = send_decline(server_addr, packet.yiaddr);" in arp_conflict
+assert "uint32_t ack_server_addr;" in arp_conflict
+assert "decline_status = send_decline(ack_server_addr, packet.yiaddr);" in arp_conflict
 assert "udhcpc_packet_send_failed(decline_status)" in arp_conflict
-assert "decline_server_addr = server_addr;" in arp_conflict
+assert "decline_server_addr = ack_server_addr;" in arp_conflict
 assert "decline_requested_ip = packet.yiaddr;" in arp_conflict
+assert "send_decline(server_addr, packet.yiaddr);" not in arp_conflict
 assert "DECLINE_PENDING : INIT_SELECTING" in " ".join(arp_conflict.split())
 assert "state = DECLINE_PENDING;" in arp_conflict
 assert arp_conflict.count("timeout = udhcpc_decline_retry_delay(tryagain_timeout);") == 2

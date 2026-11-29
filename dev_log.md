@@ -1,3 +1,11 @@
+## 2026-11-29 — Send DHCPDECLINE to the server that issued a rebinding ACK
+
+- The udhcpc client accepts an alternate server's DHCPACK while in REBINDING and later commits that server ID for future renewals. But the ARP-conflict path ran before that commit and built DHCPDECLINE using the *previous* `server_addr`. In a multi-server deployment, the server that actually allocated the conflicting address could therefore ignore the decline and keep the address allocated.
+- Resolve the ACK's effective server identifier before sending a conflict DHCPDECLINE, using the same rebinding/address-less compatibility policy as the post-ACK server commit. Save that exact identifier for `DECLINE_PENDING` retries when the first send fails. Added policy regression coverage for an alternate rebinding server and an address-less initial offer, plus source-order/call-site contracts. RFC 2131 uses the server-identifier option to identify the server in DHCP messages; see sections 3.1/4.3.3.
+- Exact-head networkmap lifecycle #46274654677, AI handoff #46274654572 and MiniUPnP bounds #46274654568 PASS on `d87814f0407d7d4b31df9b3f404d06bea081dfbb`. XY-C1 #46274151194 PASS on product source SHA `37d98c20ea145b1898eb2f0a19b913d1fde56fb4`: Build XY-C1, TRX output verification and artifact upload all PASS. The new DHCP source commit still needs its own exact-head regression and firmware validation.
+
+---
+
 ## 2026-11-29 — Add networkmap lifecycle lock paths to pull-request CI
 
 - Exact-head networkmap run #46274481114 on `4f920f5e81acd1246209bb817965e357e099640a` passed the new lifecycle-lock C regression and source contracts, then failed at the final workflow-path contract: the two new lock files were present in `push.paths` but missing from `pull_request.paths`.
