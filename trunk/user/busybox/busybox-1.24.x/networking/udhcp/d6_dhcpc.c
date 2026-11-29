@@ -92,24 +92,20 @@ enum {
 
 static void *d6_find_option(uint8_t *option, uint8_t *option_end, unsigned code)
 {
-	/* "length minus 4" */
-	int len_m4 = option_end - option - 4;
-	while (len_m4 >= 0) {
-		/* Next option's len is too big? */
-		if (option[3] > len_m4)
-			return NULL; /* yes. bogus packet! */
-		/* So far we treat any opts with code >255
-		 * or len >255 as bogus, and stop at once.
-		 * This simplifies big-endian handling.
-		 */
-		if (option[0] != 0 || option[2] != 0)
+	size_t remaining = (size_t)(option_end - option);
+
+	while (remaining >= 4U) {
+		size_t option_size;
+
+		/* Capture the current TLV size before advancing the pointer. */
+		if (option[0] != 0 || option[2] != 0 ||
+		    !udhcpc6_option_tlv_size(remaining, option[3], &option_size))
 			return NULL;
-		/* Option seems to be valid */
-		/* Does its code match? */
 		if (option[1] == code)
-			return option; /* yes! */
-		option += option[3] + 4;
-		len_m4 -= option[3] + 4;
+			return option;
+
+		option += option_size;
+		remaining -= option_size;
 	}
 	return NULL;
 }
@@ -140,13 +136,15 @@ static char** new_env(void)
 /* put all the parameters into the environment */
 static void option_to_env(uint8_t *option, uint8_t *option_end)
 {
-	/* "length minus 4" */
-	int len_m4 = option_end - option - 4;
-	while (len_m4 >= 0) {
-		uint32_t v32;
+	size_t remaining = (size_t)(option_end - option);
+
+	while (remaining >= 4U) {
+		size_t option_size;
+		uint32_t preferred_lifetime, valid_lifetime;
 		char ipv6str[sizeof("ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff")];
 
-		if (option[0] != 0 || option[2] != 0)
+		if (option[0] != 0 || option[2] != 0 ||
+		    !udhcpc6_option_tlv_size(remaining, option[3], &option_size))
 			break;
 
 		switch (option[1]) {
@@ -154,30 +152,27 @@ static void option_to_env(uint8_t *option, uint8_t *option_end)
 		//case D6_OPT_SERVERID:
 		case D6_OPT_IA_NA:
 		case D6_OPT_IA_PD:
+			/* IA_NA and IA_PD each begin with IAID, T1 and T2. */
+			if (option[3] < (4 + 4 + 4))
+				break;
 			option_to_env(option + 16, option + 4 + option[3]);
 			break;
 		//case D6_OPT_IA_TA:
 		case D6_OPT_IAADDR:
-/*   0                   1                   2                   3
- *  0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
- * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
- * |          OPTION_IAADDR        |          option-len           |
- * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
- * |                                                               |
- * |                         IPv6 address                          |
- * |                                                               |
- * |                                                               |
- * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
- * |                      preferred-lifetime                       |
- * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
- * |                        valid-lifetime                         |
- * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
- */
+			/* IPv6 address (16), preferred lifetime (4), valid (4). */
+			if (option[3] < (16 + 4 + 4))
+				break;
+			move_from_unaligned32(preferred_lifetime, option + 4 + 16);
+			move_from_unaligned32(valid_lifetime, option + 4 + 16 + 4);
+			preferred_lifetime = ntohl(preferred_lifetime);
+			valid_lifetime = ntohl(valid_lifetime);
+			if (!udhcpc6_address_lifetimes_usable(
+					preferred_lifetime, valid_lifetime))
+				break;
+			valid_lifetime = udhcpc6_valid_lifetime_normalize(valid_lifetime);
 			sprint_nip6(ipv6str, option + 4);
 			*new_env() = xasprintf("ipv6=%s", ipv6str);
-
-			move_from_unaligned32(v32, option + 4 + 16 + 4);
-			*new_env() = xasprintf("lease=%u", (unsigned)v32);
+			*new_env() = xasprintf("lease=%u", (unsigned)valid_lifetime);
 			break;
 
 		//case D6_OPT_ORO:
@@ -196,31 +191,25 @@ static void option_to_env(uint8_t *option, uint8_t *option_end)
 		//case D6_OPT_RECONF_ACCEPT:
 
 		case D6_OPT_IAPREFIX:
-/*  0                   1                   2                   3
- *  0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
- * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
- * |        OPTION_IAPREFIX        |         option-length         |
- * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
- * |                      preferred-lifetime                       |
- * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
- * |                        valid-lifetime                         |
- * +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
- * | prefix-length |                                               |
- * +-+-+-+-+-+-+-+-+          IPv6 prefix                          |
- * |                           (16 octets)                         |
- * |                                                               |
- * |               +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
- * |               |
- * +-+-+-+-+-+-+-+-+
- */
-			//move_from_unaligned32(v32, option + 4 + 4);
-			//*new_env() = xasprintf("lease=%u", (unsigned)v32);
-
-			sprint_nip6(ipv6str, option + 4 + 4 + 1);
-			*new_env() = xasprintf("ipv6prefix=%s/%u", ipv6str, (unsigned)(option[4 + 4]));
+			/* preferred (4), valid (4), prefix length (1), prefix (16). */
+			if (option[3] < (4 + 4 + 1 + 16))
+				break;
+			move_from_unaligned32(preferred_lifetime, option + 4);
+			move_from_unaligned32(valid_lifetime, option + 4 + 4);
+			preferred_lifetime = ntohl(preferred_lifetime);
+			valid_lifetime = ntohl(valid_lifetime);
+			if (!udhcpc6_address_lifetimes_usable(
+					preferred_lifetime, valid_lifetime) ||
+			    option[4 + 4 + 4] > 128U)
+				break;
+			sprint_nip6(ipv6str, option + 4 + 4 + 4 + 1);
+			*new_env() = xasprintf("ipv6prefix=%s/%u", ipv6str,
+					       (unsigned)(option[4 + 4 + 4]));
+			break;
 		}
-		option += 4 + option[3];
-		len_m4 -= 4 + option[3];
+
+		option += option_size;
+		remaining -= option_size;
 	}
 }
 
@@ -1310,7 +1299,12 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 		case REBINDING:
 			if (packet.d6_msg_type == D6_MSG_REPLY) {
 				uint32_t lease_seconds;
-				struct d6_option *option, *iaaddr;
+				uint32_t preferred_lifetime, valid_lifetime;
+				struct d6_option *option;
+				uint8_t *iaaddr_cursor, *iaaddr_end;
+				size_t option_size;
+				struct in6_addr *reply_ipv6;
+				int iaaddr_found, iaaddr_malformed;
  type_is_ok:
 				option = d6_find_option(packet.d6_options, packet_end, D6_OPT_STATUS_CODE);
 				if (option && option->data[4] != 0) {
@@ -1444,30 +1438,68 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 					bb_error_msg("IA_NA option is too short:%d bytes", client6_data.ia_na->len);
 					continue;
 				}
-				iaaddr = d6_find_option(client6_data.ia_na->data + 4 + 4 + 4,
-						client6_data.ia_na->data + client6_data.ia_na->len,
-						D6_OPT_IAADDR
-				);
-				if (!iaaddr) {
+				/*
+				 * Validate every IA_NA suboption. More than one IAADDR may
+				 * be returned; select the last usable address, matching the
+				 * event-script environment constructed below.
+				 */
+				iaaddr_cursor = client6_data.ia_na->data + 4 + 4 + 4;
+				iaaddr_end = client6_data.ia_na->data + client6_data.ia_na->len;
+				reply_ipv6 = NULL;
+				iaaddr_found = 0;
+				iaaddr_malformed = 0;
+				while (iaaddr_cursor < iaaddr_end) {
+					size_t remaining = (size_t)(iaaddr_end - iaaddr_cursor);
+
+					if (remaining < 4U ||
+					    iaaddr_cursor[0] != 0 || iaaddr_cursor[2] != 0 ||
+					    !udhcpc6_option_tlv_size(remaining, iaaddr_cursor[3],
+								     &option_size)) {
+						iaaddr_malformed = 1;
+						break;
+					}
+					if (iaaddr_cursor[1] == D6_OPT_IAADDR) {
+						iaaddr_found = 1;
+						if (iaaddr_cursor[3] < (16 + 4 + 4)) {
+							iaaddr_malformed = 1;
+							break;
+						}
+						move_from_unaligned32(preferred_lifetime,
+								      iaaddr_cursor + 4 + 16);
+						move_from_unaligned32(valid_lifetime,
+								      iaaddr_cursor + 4 + 16 + 4);
+						preferred_lifetime = ntohl(preferred_lifetime);
+						valid_lifetime = ntohl(valid_lifetime);
+						if (udhcpc6_address_lifetimes_usable(
+							    preferred_lifetime, valid_lifetime)) {
+							reply_ipv6 = (struct in6_addr *)(iaaddr_cursor + 4);
+							lease_seconds =
+								udhcpc6_valid_lifetime_normalize(valid_lifetime);
+						}
+					}
+					iaaddr_cursor += option_size;
+				}
+				if (iaaddr_malformed) {
+					bb_error_msg("malformed IA_NA suboption, ignoring packet");
+					continue;
+				}
+				if (!iaaddr_found) {
 					bb_error_msg("no %s option, ignoring packet", "IAADDR");
 					continue;
 				}
-				if (iaaddr->len < (16 + 4 + 4)) {
-					bb_error_msg("IAADDR option is too short:%d bytes", iaaddr->len);
+				if (!reply_ipv6) {
+					bb_info_msg("DHCPv6 Reply contains no usable IAADDR; restarting discovery");
+					d6_run_script(NULL, "deconfig");
+					requested_ipv6 = NULL;
+					change_listen_mode(LISTEN_RAW);
+					state = INIT_SELECTING;
+					client_config.first_secs = 0;
+					timeout = 0;
+					packet_num = 0;
+					already_waited_sec = 0;
 					continue;
 				}
-				/* Note: the address is sufficiently aligned for cast:
-				 * we _copied_ IA-NA, and copy is always well-aligned.
-				 */
-				requested_ipv6 = (struct in6_addr*) iaaddr->data;
-				move_from_unaligned32(lease_seconds, iaaddr->data + 16 + 4);
-				lease_seconds = ntohl(lease_seconds);
-				/* paranoia: must not be too small and not prone to overflows */
-				if (lease_seconds < 0x10)
-					lease_seconds = 0x10;
-/// TODO: check for 0 lease time?
-				if (lease_seconds >= 0x10000000)
-					lease_seconds = 0x0fffffff;
+				requested_ipv6 = reply_ipv6;
 				/* enter bound state */
 				timeout = lease_seconds / 2;
 				bb_info_msg("Lease obtained, lease time %u",

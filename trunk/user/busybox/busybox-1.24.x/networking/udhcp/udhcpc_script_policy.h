@@ -11,6 +11,37 @@
  * Reject mismatched BOOTP operation or hardware identity before parsing
  * options, even when xid and chaddr happen to match.
  */
+/* Bound a DHCPv6 option TLV before reading its payload or advancing. */
+static inline int
+udhcpc6_option_tlv_size(size_t remaining, size_t payload_length,
+			size_t *total_size)
+{
+	if (!total_size)
+		return 0;
+	*total_size = 0;
+	if (remaining < 4U || payload_length > remaining - 4U)
+		return 0;
+	*total_size = payload_length + 4U;
+	return 1;
+}
+
+/* RFC 9915: discard zero-lifetime leases and preferred > valid addresses. */
+static inline int
+udhcpc6_address_lifetimes_usable(uint32_t preferred_lifetime,
+				 uint32_t valid_lifetime)
+{
+	return valid_lifetime != 0U && preferred_lifetime <= valid_lifetime;
+}
+
+/* Keep timers in the signed-safe interval without extending short leases. */
+static inline uint32_t
+udhcpc6_valid_lifetime_normalize(uint32_t valid_lifetime)
+{
+	if (valid_lifetime >= 0x10000000U)
+		return 0x0fffffffU;
+	return valid_lifetime;
+}
+
 #define UDHCP_BOOTP_OP_REPLY 2U
 #define UDHCP_BOOTP_HTYPE_ETHERNET 1U
 #define UDHCP_BOOTP_HLEN_ETHERNET 6U

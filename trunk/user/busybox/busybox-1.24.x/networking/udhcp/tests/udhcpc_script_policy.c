@@ -1031,6 +1031,43 @@ test_message_type_option_requires_exactly_one_byte(void)
 	return 0;
 }
 
+static int
+test_dhcpv6_tlv_lengths_are_bounded(void)
+{
+	size_t total_size = 99U;
+
+	CHECK(udhcpc6_option_tlv_size(4U, 0U, &total_size) == 1);
+	CHECK(total_size == 4U);
+	CHECK(udhcpc6_option_tlv_size(28U, 24U, &total_size) == 1);
+	CHECK(total_size == 28U);
+	CHECK(udhcpc6_option_tlv_size(27U, 24U, &total_size) == 0);
+	CHECK(total_size == 0U);
+	CHECK(udhcpc6_option_tlv_size(3U, 0U, &total_size) == 0);
+	CHECK(total_size == 0U);
+	CHECK(udhcpc6_option_tlv_size(32U, 255U, &total_size) == 0);
+	CHECK(total_size == 0U);
+	CHECK(udhcpc6_option_tlv_size(4U, 0U, NULL) == 0);
+	return 0;
+}
+
+static int
+test_dhcpv6_lifetimes_discard_revoked_and_invalid_addresses(void)
+{
+	CHECK(udhcpc6_address_lifetimes_usable(0U, 0U) == 0);
+	CHECK(udhcpc6_address_lifetimes_usable(0U, 1U) == 1);
+	CHECK(udhcpc6_address_lifetimes_usable(1U, 1U) == 1);
+	CHECK(udhcpc6_address_lifetimes_usable(2U, 1U) == 0);
+	CHECK(udhcpc6_address_lifetimes_usable(0xffffffffU, 0xffffffffU) == 1);
+	CHECK(udhcpc6_valid_lifetime_normalize(0U) == 0U);
+	CHECK(udhcpc6_valid_lifetime_normalize(1U) == 1U);
+	CHECK(udhcpc6_valid_lifetime_normalize(15U) == 15U);
+	CHECK(udhcpc6_valid_lifetime_normalize(16U) == 16U);
+	CHECK(udhcpc6_valid_lifetime_normalize(0x0fffffffU) == 0x0fffffffU);
+	CHECK(udhcpc6_valid_lifetime_normalize(0x10000000U) == 0x0fffffffU);
+	CHECK(udhcpc6_valid_lifetime_normalize(0xffffffffU) == 0x0fffffffU);
+	return 0;
+}
+
 int main(void)
 {
 	if (test_listener_socket_recovery_preserves_lease_deadline() != 0 ||
@@ -1077,7 +1114,9 @@ int main(void)
 	    test_retry_timer_overrun_is_carried_across_multiple_intervals() != 0 ||
 	    test_script_runtime_at_full_lease_expiry_does_not_resurrect() != 0 ||
 	    test_incoming_packets_require_ethernet_bootp_reply_fields() != 0 ||
-	    test_message_type_option_requires_exactly_one_byte() != 0)
+	    test_message_type_option_requires_exactly_one_byte() != 0 ||
+	    test_dhcpv6_tlv_lengths_are_bounded() != 0 ||
+	    test_dhcpv6_lifetimes_discard_revoked_and_invalid_addresses() != 0)
 		return 1;
 
 	puts("udhcpc script failure and deconfig retry policy: PASS");

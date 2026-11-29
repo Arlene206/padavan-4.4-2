@@ -1,3 +1,11 @@
+## 2026-11-29 — Bound DHCPv6 TLV traversal and honor IAADDR lifetimes
+
+- Both `d6_find_option()` and `option_to_env()` advanced to the next TLV and then subtracted `option[3]` from the new pointer, reading the next option's length (or past the buffer) instead of using the current option's captured size. `option_to_env()` also failed to check the declared payload before reading nested IA_NA/IA_PD, IAADDR and IAPREFIX fields.
+- Added a bounded TLV-size helper and used the captured size in both loops. Nested IA options and IAADDR/IAPREFIX are length-checked before access. IAADDR preferred/valid lifetimes are decoded from network byte order; zero valid lifetime and preferred>valid addresses are discarded. IAPREFIX offsets now include both 32-bit lifetimes before the prefix-length/prefix. The selected address matches the last usable address exported to the event script.
+- Removed the old 16-second minimum that extended server-supplied 1–15 second lifetimes; the existing signed-safe upper bound remains. An IA_NA Reply with no usable IAADDR deconfigures and restarts discovery. Added GNU89/Werror ASan/UBSan policy regression cases and exact-source contracts; exact-head Actions pending. RFC 9915 Sections 18.2.10.1 and 21.6 require discarding valid-lifetime-zero leases and addresses with preferred lifetime greater than valid lifetime.
+
+---
+
 ## 2026-11-29 — Align HTTPD security contract with shared LAN lease constants
 
 - The preceding checker update at `a7117185580fe6d873c2b8a19f7a569fbc8a4b4f` corrected `scripts/check_lan_dhcp_deconfig.py`; WAN DHCP callback #46276598127 PASS and XY-C1 #46276598173 PASS on that exact SHA.
