@@ -109,6 +109,7 @@ test_http_request_rejects_invalid_inputs(void)
 int
 main(void)
 {
+	assert(NETWORKMAP_HTTP_STATUS_PREFIX_LENGTH == 13U);
 	test_supported_http_status_codes();
 	test_http_status_prefix_rejects_partial_or_malformed_lines();
 	test_http_request_is_complete();

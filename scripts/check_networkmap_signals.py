@@ -507,8 +507,9 @@ for expected in (
 
 http_probe = function_body(shared, "http_query(")
 assert '#include "networkmap_http_status_policy.h"' in shared
-assert "MSG_WAITALL" in http_probe
+assert "recv(sock_http, buffer, NETWORKMAP_HTTP_STATUS_PREFIX_LENGTH, MSG_WAITALL)" in re.sub(r"\s+", " ", http_probe)
 assert "networkmap_http_status_is_supported(buffer, (size_t)(recvlen > 0 ? recvlen : 0))" in re.sub(r"\s+", " ", http_probe)
+assert "NETWORKMAP_HTTP_STATUS_PREFIX_LENGTH 13U" in http_status_policy
 request_format = function_body(http_status_policy, "networkmap_http_request_format(")
 for token in (
     "formatted_length = snprintf(buffer, capacity",

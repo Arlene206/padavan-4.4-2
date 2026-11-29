@@ -199,7 +199,8 @@ http_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 	 * valid status line in several segments. MSG_WAITALL collects the fixed
 	 * 13-byte status prefix; SO_RCVTIMEO still bounds the wait to one second.
 	 */
-	recvlen = recv(sock_http, buffer, sizeof(buffer) - 1U, MSG_WAITALL);
+	recvlen = recv(sock_http, buffer,
+		     NETWORKMAP_HTTP_STATUS_PREFIX_LENGTH, MSG_WAITALL);
 	if (networkmap_http_status_is_supported(buffer, (size_t)(recvlen > 0 ? recvlen : 0))) {
 		NMP_DEBUG_M("Check http response: %s\n", buffer);
 		NMP_DEBUG("Found HTTP!\n");

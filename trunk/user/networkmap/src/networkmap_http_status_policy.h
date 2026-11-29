@@ -6,6 +6,9 @@
 #include <stdio.h>
 #include <string.h>
 
+/* Only the HTTP/1.x status prefix is needed to classify a peer. */
+#define NETWORKMAP_HTTP_STATUS_PREFIX_LENGTH 13U
+
 /*
  * Read only the bounded HTTP/1.x status-line prefix. 200-399 and 401 mean
  * that an HTTP service is present; other status codes do not.
