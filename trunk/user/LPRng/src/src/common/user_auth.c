@@ -49,6 +49,7 @@
 #include "errorcodes.h"
 #include "fileopen.h"
 #include "lprng_auth_close_policy.h"
+#include "lprng_auth_random_policy.h"
 #include "linksupport.h"
 #include "child.h"
 #include "getqueue.h"
@@ -61,6 +62,20 @@ lprng_auth_system_close(int fd, void *context)
 {
 	(void)context;
 	return close(fd);
+}
+
+static int
+lprng_auth_system_open(const char *path, int flags, void *context)
+{
+	(void)context;
+	return open(path, flags);
+}
+
+static ssize_t
+lprng_auth_system_read(int fd, void *buffer, size_t length, void *context)
+{
+	(void)context;
+	return read(fd, buffer, length);
 }
 
 #ifdef SSL_ENABLE
@@ -836,13 +851,16 @@ int md5_receive( int *sock,
 			Link_err_str(n), RemotePrinter_DYN, RemoteHost_DYN );
 		goto error;
 	}
-	/* First, seed the random number generator */
-	srand(time(NULL));
-
-	/* Now, fill the challenge with 16 random values */
-	for(i = 0; i < KEY_LENGTH; i++){
-		challenge[i] = rand() >> 8;
+	/* Generate the authentication challenge from the kernel CSPRNG. */
+	if( lprng_auth_random_fill(challenge, KEY_LENGTH,
+		lprng_auth_system_open, lprng_auth_system_read,
+		lprng_auth_system_close, 0) < 0 ){
+		SNPRINTF(errmsg, errlen)
+			"md5_receive: cannot obtain unpredictable challenge - '%s'",
+			Errormsg(errno) );
+		goto error;
 	}
+	challenge[KEY_LENGTH] = 0;
 	hexstr( challenge, KEY_LENGTH, buffer, sizeof(buffer) );
 	DEBUGF(DRECV1)("md5_receive: sending challenge '%s'", buffer );
 	safestrncat(buffer,"\n");

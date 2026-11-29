@@ -1,3 +1,11 @@
+## 2026-11-29 — Replace time-seeded MD5 challenges with kernel randomness
+
+- `md5_receive()` reseeded libc `rand()` from `time(NULL)` for every authentication request. Connections handled in the same one-second bucket therefore reused the same challenge, making captured response replay possible within that window; the challenge was also predictable from the clock.
+- Replace the time-seeded PRNG with an exact-length read from `/dev/urandom`, fail closed if the kernel source cannot be opened/read/closed, and bound consecutive EINTR retries. No weak fallback is allowed.
+- Add a GNU89 ASan/UBSan callback suite for partial reads, EINTR limits, EOF, read/open/close failures, invalid lengths and errno preservation; extend the source contract to forbid the old `srand()/rand()` challenge path. Exact-head auth regression and XY-C1 build remain integration gates.
+
+---
+
 ## 2026-11-29 — Pin atomic main commit wording in handoff
 
 - Exact-head AI handoff workflow #46242812605 on `0141f6797d226624e21a5c59ca9458abe1a110f9` failed because the cross-session mandate described the complete tree/commit workflow but omitted the validator's required phrase `one atomic main commit`.

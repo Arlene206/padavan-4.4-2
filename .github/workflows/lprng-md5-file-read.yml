@@ -10,8 +10,10 @@ on:
       - "trunk/user/LPRng/src/src/include/lprng_md5_file_read_policy.h"
       - "trunk/user/LPRng/src/src/include/lprng_md5_key_policy.h"
       - "trunk/user/LPRng/src/src/include/lprng_auth_close_policy.h"
+      - "trunk/user/LPRng/src/src/include/lprng_auth_random_policy.h"
       - "trunk/user/LPRng/tests/lprng_md5_file_read_policy.c"
       - "trunk/user/LPRng/tests/lprng_auth_close_policy.c"
+      - "trunk/user/LPRng/tests/lprng_auth_random_policy.c"
   pull_request:
     paths:
       - ".github/workflows/lprng-md5-file-read.yml"
@@ -19,8 +21,10 @@ on:
       - "trunk/user/LPRng/src/src/include/lprng_md5_file_read_policy.h"
       - "trunk/user/LPRng/tests/lprng_md5_file_read_policy.c"
       - "trunk/user/LPRng/tests/lprng_auth_close_policy.c"
+      - "trunk/user/LPRng/tests/lprng_auth_random_policy.c"
       - "trunk/user/LPRng/src/src/include/lprng_md5_key_policy.h"
       - "trunk/user/LPRng/src/src/include/lprng_auth_close_policy.h"
+      - "trunk/user/LPRng/src/src/include/lprng_auth_random_policy.h"
 
 permissions:
   contents: read
@@ -47,6 +51,14 @@ jobs:
             -o /tmp/lprng-auth-close-policy
       - name: Run authentication close regressions
         run: /tmp/lprng-auth-close-policy
+      - name: Compile GNU89 ASan/UBSan authentication random regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/LPRng/tests/lprng_auth_random_policy.c \
+            -o /tmp/lprng-auth-random-policy
+      - name: Run authentication random regressions
+        run: /tmp/lprng-auth-random-policy
       - name: Verify MD5 callers reject incomplete file reads
         run: |
           python3 - <<'PY'
@@ -74,6 +86,24 @@ jobs:
           receive_end = source.index("int Pgp_get_pgppassfd(", receive_start)
           receive_function = source[receive_start:receive_end]
           md5_receive = receive_function
+
+          assert "lprng_auth_random_fill(challenge, KEY_LENGTH," in md5_receive
+          assert "srand(" not in md5_receive
+          assert "rand()" not in md5_receive
+          assert "challenge[KEY_LENGTH] = 0;" in md5_receive
+          random_policy = Path("trunk/user/LPRng/src/src/include/lprng_auth_random_policy.h").read_text()
+          random_test = Path("trunk/user/LPRng/tests/lprng_auth_random_policy.c").read_text()
+          assert 'open_file("/dev/urandom", O_RDONLY, context)' in random_policy
+          assert "LPRNG_AUTH_RANDOM_MAX_EINTR_RETRIES" in random_policy
+          assert "if (count == 0)" in random_policy
+          for marker in (
+              "test_exact_fill_retries_interruptions_and_partial_reads",
+              "test_repeated_eintr_is_bounded_and_closes_device",
+              "test_eof_and_read_error_fail_closed",
+              "test_overreported_read_and_close_failure_fail_closed",
+              "test_open_and_argument_errors",
+          ):
+              assert marker in random_test
           pgp_start = source.index("int Pgp_send(")
           pgp_end = source.index("int Pgp_receive(", pgp_start)
           pgp_send = source[pgp_start:pgp_end]
