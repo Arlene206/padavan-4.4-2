@@ -1,3 +1,12 @@
+## 2026-11-29 — Extend GE2 fail-closed RX target guard to HW-LRO and RSS
+
+- Parent main SHA: f3324b76dbf2a416d0c3546fe7bcee8e1e2f4075; follow-up atomic kernel-source completion.
+- Review found that the same optional GE2 pseudo-netdev assumption existed beyond base PDMA in fe_hw_lro_recv() and all four RSS receive functions. Each had an unconditional netdev_priv(ei_local->pseudo_dev) prologue, logged and continued when a GE2 source-port frame had no pseudo interface (leaving skb->dev unset), and dereferenced p_ad again on the RX allocation/map failure path.
+- Applied the shared target policy to HW-LRO and RSS rings 0–3. Each takes a local pseudo-netdev snapshot, drops/frees a GE2 skb before checksum/NAT/protocol-stack delivery when absent, increments primary RX drop stats, and jumps to the normal newly-mapped-buffer descriptor-recycle path. Error-label statistics now check pseudo_dev before deriving private data.
+- Extended the source checker to inspect all six receive entry points (base PDMA, HW-LRO, RSS0–RSS3), added the HW-LRO/RSS C sources to the focused workflow and asserted all corresponding production paths remain in XY-C1 trigger coverage. Local policy sanitizer regression had passed on the parent; re-run exact-head sanitizer/source checks and XY-C1 firmware Build/TRX/artifact on this SHA. No MIPS or physical-router test is claimed.
+
+---
+
 ## 2026-11-29 — Fail closed on PDMA GE2 packets without the optional pseudo interface
 
 - Parent main SHA: d5eefef7b0b6cfc6e1897b0726ff8f542c6b217c; this is a separate atomic kernel-source fix.

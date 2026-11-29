@@ -1,10 +1,12 @@
-name: RAETH PDMA optional GE2 receive target regression
+name: RAETH optional GE2 receive target regression
 
 on:
   push:
     branches: [main]
     paths:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_hwlro.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_rss.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_rx_target_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_target_policy.c"
       - "scripts/check_raeth_pdma_rx_target.py"
@@ -13,6 +15,8 @@ on:
     branches: [main]
     paths:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_hwlro.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_rss.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_rx_target_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_target_policy.c"
       - "scripts/check_raeth_pdma_rx_target.py"
@@ -23,7 +27,7 @@ permissions:
 
 jobs:
   pdma-rx-target:
-    name: PDMA optional GE2 receive target
+    name: PDMA/RSS/HW-LRO optional GE2 receive target
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -38,5 +42,5 @@ jobs:
             -o "$RUNNER_TEMP/raeth-pdma-rx-target"
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
             UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/raeth-pdma-rx-target"
-      - name: Verify PDMA RX routing and null-target cleanup
+      - name: Verify all PDMA RX backend routing and null-target cleanup
         run: python3 scripts/check_raeth_pdma_rx_target.py

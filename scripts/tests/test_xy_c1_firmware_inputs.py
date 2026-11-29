@@ -522,6 +522,18 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertEqual(paths, [])
         self.assertIn("fail-safe", reason)
 
+    def test_raeth_receive_backends_trigger_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        for path in (
+            "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether.c",
+            "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_hwlro.c",
+            "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_rss.c",
+            "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_rx_target_policy.h",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(workflow.count('      - "' + path + '"'), 1)
+                self.assertFalse(is_non_firmware_input(path))
+
     def test_openvpn_start_rollback_policy_header_triggers_xy_c1_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         path = "trunk/user/rc/src/openvpn_start_rollback_policy.h"

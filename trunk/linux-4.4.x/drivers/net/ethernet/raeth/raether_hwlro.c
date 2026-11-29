@@ -13,6 +13,7 @@
 #include "raether.h"
 #include "raether_hwlro.h"
 #include "ra_mac.h"
+#include "raeth_pdma_rx_target_policy.h"
 
 /* HW LRO Force port */
 int set_fe_lro_ring1_cfg(struct net_device *dev)
@@ -426,7 +427,7 @@ int fe_hw_lro_recv(struct net_device *dev,
 		   int budget)
 {
 	struct END_DEVICE *ei_local = netdev_priv(dev);
-	struct PSEUDO_ADAPTER *p_ad = netdev_priv(ei_local->pseudo_dev);
+	struct net_device *pseudo_dev;
 	struct sk_buff *rx_skb;
 	struct PDMA_rxdesc *rx_ring, *rx_ring_next;
 	void *rx_data, *rx_data_next, *new_data;
@@ -531,19 +532,19 @@ int fe_hw_lro_recv(struct net_device *dev,
 		/* skb processing */
 		skb_put(rx_skb, length);
 
-		/* rx packet from GE2 */
+		/* A GE2 packet cannot be delivered without its registered netdev. */
+		pseudo_dev = ei_local->pseudo_dev;
+		if (unlikely(!raeth_pdma_rx_target_valid(
+				rx_ring->rxd_info4.SP, pseudo_dev != NULL))) {
+			pr_info("dropping GE2 packet: pseudo interface unavailable\n");
+			dev_kfree_skb_any(rx_skb);
+			ei_local->stat.rx_dropped++;
+			goto rx_recycle;
+		}
+
 		if (rx_ring->rxd_info4.SP == 2) {
-			if (ei_local->pseudo_dev) {
-				rx_skb->dev = ei_local->pseudo_dev;
-				rx_skb->protocol =
-				    eth_type_trans(rx_skb,
-						   ei_local->pseudo_dev);
-			} else {
-				pr_err
-				    ("pseudo_dev is still not initialize ");
-				pr_err
-				    ("but receive packet from GMAC2\n");
-			}
+			rx_skb->dev = pseudo_dev;
+			rx_skb->protocol = eth_type_trans(rx_skb, pseudo_dev);
 		} else {
 			rx_skb->dev = dev;
 			rx_skb->protocol = eth_type_trans(rx_skb, dev);
@@ -604,6 +605,8 @@ int fe_hw_lro_recv(struct net_device *dev,
 #endif
 
 		if (rx_ring->rxd_info4.SP == 2) {
+			struct PSEUDO_ADAPTER *p_ad = netdev_priv(pseudo_dev);
+
 			p_ad->stat.rx_packets++;
 			p_ad->stat.rx_bytes += length;
 		} else {
@@ -611,6 +614,7 @@ int fe_hw_lro_recv(struct net_device *dev,
 			ei_local->stat.rx_bytes += length;
 		}
 
+rx_recycle:
 		/* Init RX desc. */
 		hw_lro_rx_desc_init(ei_local,
 				    rx_ring,
@@ -638,11 +642,15 @@ int fe_hw_lro_recv(struct net_device *dev,
 	return rx_processed;
 
 skb_err:
-	/* rx packet from GE2 */
-	if (rx_ring->rxd_info4.SP == 2)
+	/* Use primary-interface statistics if GE2 has no registered pseudo interface. */
+	pseudo_dev = ei_local->pseudo_dev;
+	if (rx_ring->rxd_info4.SP == 2 && pseudo_dev) {
+		struct PSEUDO_ADAPTER *p_ad = netdev_priv(pseudo_dev);
+
 		p_ad->stat.rx_dropped++;
-	else
+	} else {
 		ei_local->stat.rx_dropped++;
+	}
 
 	/* Discard the rx packet */
 	hw_lro_rx_desc_init(ei_local,
