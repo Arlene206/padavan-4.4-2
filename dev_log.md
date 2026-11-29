@@ -7,12 +7,401 @@
 
 ---
 
-## 2026-11-29 — Fail closed on LPD printer status and write byte counts
+## 2026-11-29 — Load LPD send policy before checking SIGPIPE contract
 
-- LPD ignored `LPGETSTATUS` failures, so an initialized zero status was interpreted as a ready printer. During writes, a failed `LPWRITEDATA` ioctl could return -1 and the retry path computed a 4097-byte remainder and `write_buf[-1]`; an oversized return could similarly push the next pointer beyond the chunk.
-- Added an injectable status-query policy that clears stale status and accepts only a successful ioctl. The OPEN command now closes the printer descriptor and reports open failure on status-query errors, and closes it on an occupied printer response. Every write count is range-checked before advancing the per-chunk offset; failed/over-reported writes stop the transfer without unsafe pointer arithmetic.
-- Added GNU89 ASan/UBSan coverage for status failures, errno-less and unexpected positive returns, invalid inputs, partial/zero/full writes, negative writes and oversized write counts. The exact-source checker and LPRng SIGCHLD workflow compile/run the new test.
-- Exact-head LPRng, Process, AI, NVRAM and XY-C1 Build/TRX/artifact checks are required; no local firmware build, printer runtime or hardware L4 claim.
+- Exact LPRng run `46238426183` on `bdbfc284cd445365bdd90126d5c46fe4ba52c4ac` compiled and passed all five GNU89 ASan/UBSan binaries, including the real socketpair disconnect test. The final Python source contract failed with `NameError: send_policy is not defined`: new MSG_NOSIGNAL assertions were placed before the existing header/test file loads.
+- Moved both file loads ahead of their first use. Production source and the passing socketpair test are unchanged; the LPRng source-contract rerun is required.
+
+---
+
+## 2026-11-29 — Fix LPRng SIGCHLD checker variable initialization order
+
+- Exact run `46238426183` compiled and passed the child reaper, PID-file, LPD command-length, socket short-write/EINTR and exact-child-wait regressions, then failed the final source checker with `NameError: send_policy is not defined`.
+- The checker asserted the new `MSG_NOSIGNAL` adapter before reading `lpd_socket_send_policy.h` and its socketpair test source. Moved both reads to the initial input-loading block and removed the late duplicate assignments; no production source changed.
+- Exact-head LPRng SIGCHLD regression rerun required. The failed run's earlier compiled tests remain valid only for its own SHA.
+
+---
+## 2026-11-29 — Prevent LPD replies from terminating the daemon on SIGPIPE
+
+- The LPD response adapter called `send(..., 0)`, so a client disconnect during an ACK/error reply could deliver SIGPIPE. This is especially important for the busy-client path: `main()` calls `processReq()` directly in the long-lived parent instead of forking a worker.
+- Route production replies through a shared `MSG_NOSIGNAL` adapter. The existing bounded short-write/EINTR loop now receives `EPIPE` and returns the error instead of allowing a peer-controlled signal to terminate the parent daemon.
+- Added a real UNIX socketpair regression with SIGPIPE set to its default disposition and temporarily blocked; it asserts that a disconnected peer returns `EPIPE` and does not leave SIGPIPE pending. The exact-source checker requires the production adapter and the new regression.
+- Exact-head LPRng SIGCHLD, Process, AI, NVRAM and XY-C1 Build/TRX/artifact validation remains pending; no local MIPS build, printer runtime or hardware L4 claim.
+
+---
+
+## 2026-11-29 — Align the Networkmap source checker with the 16-byte fixture
+
+- Static review of the checker after the partial-write fixture correction found its source contract still required `fake_send_script[2] = 7`, although the corrected test intentionally accepts 8 bytes on its third call to cover the full 16-byte HTTP request.
+- Updated the expected fixture literal to 8; this is a checker-only correction. The current Actions for the earlier SHA are not evidence for this revision, so exact-head CI is still required.
+
+---
+## 2026-11-29 — Update Networkmap socket test output contract
+
+- Exact Networkmap run on `ad8ba19a16d0a07a560a29ba94d2b715ae5ab87e` compiled and passed the expanded sanitizer test, including the corrected 16-byte partial-write fixture. The final source checker failed only because its expected stdout marker still named the earlier timeout-only test after the test was expanded to cover complete HTTP writes.
+- Updated the checker to require the new precise pass marker. Production and sanitizer tests passed in the parent run; exact-head source-contract rerun is required.
+
+---
+## 2026-11-29 — Complete the short-write test payload
+
+- Static review before the exact-head Networkmap run completed found the new HTTP short-write fixture scripted 3 + 5 + 7 bytes, but the request literal is 16 bytes (`GET / HTTP/1.1\r\n`). Corrected the third fake send to accept the final 8 bytes; the production send-all loop was unchanged.
+- The in-flight run on parent SHA `192c4b0e729d2e35a1caa9ccc30d4bc1bea7a8ba` still evaluates its original fixture and may fail; the new SHA reruns the same test.
+
+---
+## 2026-11-29 — Handle partial TCP writes in Networkmap HTTP discovery
+
+- `http_query()` treated every nonnegative `send()` result as a complete HTTP request. TCP is a byte stream and `send()` may accept fewer bytes than requested; the code then read from the peer even though the request might be truncated.
+- Added an injectable `networkmap_socket_send_all_with()` helper: it advances across short writes, propagates `EINTR`/other errors, converts a zero-byte write to `EPIPE`, rejects impossible over-reports and validates the descriptor/buffer. HTTP discovery now waits for a complete request or aborts the probe while preserving errno.
+- Extended the existing GNU89 sanitizer regression for multi-call short writes, zero progress, interruption and invalid arguments, plus source ordering checks that the response read follows the complete-send helper. Exact-head Networkmap and XY-C1 validation required.
+
+---
+## 2026-11-29 — Correct Networkmap timeout ordering checker
+
+- After correcting the workflow push/pull_request path duplication, exact Networkmap run `46238024156` passed all sanitizer tests and the pre-existing source contracts. Its newly appended timeout ordering contract then failed because it searched for the enclosing `if (` token starting at the inner helper-call token, which is necessarily several characters later.
+- Changed the checker to locate the complete `if (networkmap_socket_set_timeouts_with(...` expression as its anchor and assert close/return happens before the first network I/O. Production socket-timeout behavior and its GNU89 ASan/UBSan test had already passed this run.
+- Exact-head Networkmap Actions must rerun; no router build status inferred from the older SHA.
+
+---
+## 2026-11-29 — Correct Networkmap timeout workflow path filters
+
+- Exact Networkmap run `46237892080` compiled and passed all seven sanitizer binaries, including the new socket-timeout test, but the final source checker failed because the timeout header/test paths had been inserted twice in the `push` filter and not at all in `pull_request`.
+- Normalized the workflow so each new path appears exactly once under both push and pull_request; the existing source contract now checks this one-per-event requirement.
+- Exact-head Networkmap, Process inventory, NVRAM audit and XY-C1 Actions must be checked on the new commit; the older `5a97d05` run remains a path-filter-only failure.
+
+---
+## 2026-11-29 — Fail closed when Networkmap discovery socket timeouts cannot be installed
+
+- `asus_dd_query()`, `http_query()` and `nbns_query()` ignored both `SO_SNDTIMEO` and `SO_RCVTIMEO` setup results. If the kernel rejected the receive timeout, their subsequent blocking receive could wait indefinitely; callers still treated the failed setup as an ordinary probe.
+- Added an injectable GNU89 socket-option policy that validates nonzero bounded timeval values, requires both options to succeed, preserves the reported errno and maps an errno-less option failure to `EIO`. Each discovery function now closes its socket and returns failure before send/connect/receive when timeout setup is rejected.
+- Added a sanitizer regression for send-option failure, receive-option failure, errno-less failure, invalid descriptor/timeval and successful two-option setup. Wired the test and exact-source ordering contract into `networkmap-signal-stability.yml`; exact-head router validation pending.
+
+---
+## 2026-11-29 — Preserve PGP sender abort status
+
+- Review of the new Pgp_send common error label found that unconditionally assigning `JFAIL` overwrote deliberate `JABORT` results from MD5/PGP operations such as a local file read failure. Changed the fallback assignment to set `JFAIL` only when no more specific nonzero status was already produced.
+- Added an exact-source assertion that the error path preserves pre-existing status values while still failing closed when status was zero.
+- Exact-head GNU89 ASan/UBSan and XY-C1 validation are required.
+
+---
+## 2026-11-29 — Check Pgp_send framing, flush and fallback writes
+
+- A targeted review of `Pgp_send()` found additional unchecked I/O after the negative-read fixes: the encrypted-file size header write, socket half-close, response-tempfile close (which flushes writes), the plaintext fallback's per-line write and its two final closes were ignored. These could leave the peer framing or spool file incomplete while returning the decoder's status.
+- Made the size header and shutdown fail through the common error path, checked close results for the encrypted read and response write descriptors, checked every fallback line write, and checked both fallback closes before accepting the plaintext spool. Descriptors are marked invalid before taking the error path so cleanup will not close them twice.
+- Extended the exact-source contract for these write/flush/error transitions. Exact-head GNU89 ASan/UBSan and XY-C1 validation are required; no physical printer or local firmware build is claimed.
+
+---
+## 2026-11-29 — Reject failed reads while receiving the MD5 authentication response
+
+- The exact-source LPRng workflow found that the second socket read loop in `md5_send()` could exit on a negative read and still close/accept the response tempfile as complete. The file-transfer loop earlier in the same function already guarded its negative result.
+- Added an error check after the response loop; on failure it records the read error, sets `JABORT` and uses the existing descriptor cleanup path. This prevents a truncated/error response from being treated as a completed authentication reply.
+- The inline source contract enumerates every `read()` loop in `md5_send`, `md5_receive` and `Pgp_send`; exact-head sanitizer and source-contract validation are required.
+
+---
+## 2026-11-29 — Preserve Pgp_decode failure reporting after success-path split
+
+- Final review of the new Pgp_send `done:` split found that the former shared label also persisted an `error[0]` produced by `Pgp_decode()` even when decode returned without an explicit `goto error`. Added an explicit `if( error[0] ) goto error` before normal completion so generated error text is still written and reported as JFAIL, while a deliberate not-a-ciphertext fallback that clears the error retains its existing return status.
+- Strengthened the inline source contract to pin that decode-error transition. Exact-head auth and XY-C1 Actions remain the required validation.
+
+---
+## 2026-11-29 — Preserve successful Pgp_send status and complete auth slices
+
+- Exact LPRng run `46237131153` again passed the GNU89 ASan/UBSan runtime tests, then exposed a second source-contract `NameError`: the checker called `md5_send` and `md5_receive` without extracting/aliasing those function slices. Added explicit extraction for both functions.
+- Reviewing the just-added Pgp_send common error status handling found a production control-flow bug: normal success fell through the `error:` label, so assigning `JFAIL` there would turn every completed send into a failure. Added an explicit successful `goto done` and a separate common return label; only error jumps now set `JFAIL`. The checker now asserts that normal completion bypasses the error label and that the error status assignment is inside that block.
+- Exact-head GNU89 ASan/UBSan, workflow source contract and XY-C1 validation are required for this correction.
+
+---
+## 2026-11-29 — Correct the Pgp_send error-label source slice
+
+- The Pgp_send cleanup patch is committed, but review of its generated workflow assertion found that the Python string used a literal backslash-plus-`n` rather than the newline before the C `error:` label. Corrected the source-slice anchor before treating the source contract as meaningful.
+- Exact-head LPRng authentication and XY-C1 reruns remain pending.
+
+---
+## 2026-11-29 — Fail closed on Pgp_send descriptor and cleanup errors
+
+- The exact-host LPRng source contract exposed that `Pgp_send()` had an uninitialized `fd`, continued after `Checkwrite()`/`Checkread()` failures in its not-a-ciphertext path, and its common error label wrote/closed `tempfd` even when opening the error tempfile failed. Several post-encode failures also returned the prior success status.
+- Initialized descriptor state, made either nested open failure abort immediately, checked the error-report writes, closed only initialized descriptors at the common error label, and made every path reaching that label return `JFAIL`. The error-line splitter now advances from the current cursor rather than repeatedly searching the first line.
+- Extended the LPRng source contract to require these fail-closed descriptor and status invariants. Host sanitizer and exact-head source-contract reruns are required; no router build claim.
+
+---
+## 2026-11-29 — Correct the AliyunDrive procfs fallback fixture
+
+- Exact lifecycle run `46236713607` showed the fallback correctly failing closed: the synthetic unrelated PID 23456 `/proc/PID/stat` fixture had only 19 fields after `comm`, not the required 20. The candidate daemon had already been found and identity-validated, but the incomplete unrelated fixture made the whole inventory UNKNOWN.
+- Added the missing stat field. Kept the failure diagnostic with process/identity context to make future procfs fixture regressions actionable. No production-source change in this correction.
+- Exact-head AliyunDrive workflow rerun required.
+
+---
+## 2026-11-29 — Finish LPRng negative-read regex correction
+
+- The first workflow correction extracted `Pgp_send()` but left the tail of the raw regex double-escaped after the captured variable. Corrected that remaining segment so the source contract matches whitespace and `if (var < 0)` rather than literal backslashes.
+- No production change; exact-head sanitizer and source-contract rerun still required.
+
+---
+## 2026-11-29 — Repair LPRng authentication source-contract guard
+
+- Exact-head auth run `46236406879` compiled and passed the GNU89 ASan/UBSan runtime tests, then failed the final inline source contract with `NameError: pgp_send is not defined`. The new Python raw regexes also had double escapes, so whitespace/read-loop matching would not work after the missing slice was fixed.
+- The source contract now extracts the `Pgp_send()` slice through `Pgp_receive()` and uses single-backslash raw regexes to enumerate `while ((var = read(...)) > 0)` loops and require a negative-read guard immediately after each loop. No production C changes in this follow-up.
+- Exact-head workflow rerun is required; prior runtime PASS applies only to its recorded source SHA.
+
+---
+## 2026-11-29 — Reconcile AliyunDrive long-name pidof false negatives
+
+- BusyBox 1.24's `find_pid_by_name()` disambiguates a truncated 15-byte `comm` value by consulting `/proc/PID/cmdline`. When argv data is unavailable, a still-running `aliyundrive-webdav` can be omitted and `pidof` returns its normal no-match status; the launcher previously treated that as confirmed ABSENT.
+- On the ABSENT path, added a procfs reconciliation for the truncated comm prefix that requires the configured executable inode, current UID and stable starttime. Disappeared entries are skipped; extant unreadable/malformed candidates and foreign-UID matches return UNKNOWN. This prevents duplicate startup and false successful stop when pidof cannot see the daemon's argv.
+- Added lifecycle cases for pidof false-negative recovery, unreadable candidate fail-closed behavior and a different executable sharing the same comm prefix. Exact-head AliyunDrive Actions and XY-C1 verification are pending.
+
+---
+## 2026-11-29 — Guard every LPRng auth read loop against silent truncation
+
+- A final review of the adjacent authentication code found another class of partial-transfer bug: positive-read loops in `md5_send()`, `md5_receive()` and `Pgp_send()` could complete their loop on a negative read without distinguishing an I/O error from EOF.
+- The current source now checks negative results after every such loop and takes the relevant error path with `JFAIL`. The PGP send path also tracks valid descriptor cleanup; no negative or uninitialized fd is used by its common error-report branch.
+- Strengthened the dedicated LPRng workflow to enumerate all `while(read())` loops in each of these three functions and require an immediate negative-read guard after every loop. This protects against reintroducing silent EOF handling by adding a new stream loop.
+- Host sanitizer tests previously passed on the earlier exact-head MD5/receive-staging slice; this all-loop source-contract change needs its own exact-head Actions run.
+
+---
+
+## 2026-11-29 — Remove LPRng authentication secrets from debug logs
+
+- Follow-up review found that removing the raw key from `md5key()` was incomplete: `md5_send()` and `md5_receive()` still logged the shared `destkey`, challenge-derived intermediate values and authentication response hashes; `Pgp_get_pgppassfd()` logged the plaintext `PGPPASS` environment value.
+- Removed the sensitive MD5 challenge/key/file-hash/response diagnostics and the raw PGP passphrase diagnostic while retaining non-content lifecycle/error logging. Extended the exact-source regression contract to forbid these diagnostic markers.
+- Aligned the LPRng workflow push/pull_request path coverage for both MD5 policy headers and removed a duplicate push path. Exact-head host and XY-C1 Actions are required; no local build, printer runtime or device L4 result is claimed.
+
+---
+
+## 2026-11-29 — Abort MD5 receive when spool staging open fails
+
+- `md5_receive()` reported a failed `Checkwrite()` for its incoming spool file but continued consuming the socket. If the transfer was empty, it could later reopen and digest stale content already at the tempfile path rather than aborting the failed receive.
+- Added an immediate `goto error` on the failed staging-file open. The descriptor starts at -1 and the shared error path closes it only when valid, so this exits safely before reading the socket.
+- Extended the LPRng auth workflow's source contract to require that the failed-open branch terminates before the first socket read. No other MD5 send/receive semantics changed.
+- The prior LPRng MD5 workflow run #46235407525 on `8bf442276442d8fe7eeeb0f49bd6e447d0f14329` compiled and passed the ASan/UBSan policy test, but failed its Python source contract because of an escaped-newline search anchor. The rindex-based anchor correction is in `f7f7acc6d4179875e94a77b4be03a43bc73f5a1f`; it has not yet been run on an exact-head auth workflow.
+
+---
+
+## 2026-11-29 — Correct the LPRng MDFile source-check anchor
+
+- Exact-head LPRng workflow #46235407525 on 8bf442276442d8fe7eeeb0f49bd6e447d0f14329 compiled the GNU89 ASan/UBSan test and passed all read-policy runtime cases. Its source-contract failed because the checker looked for a newline sequence represented as a literal backslash-n, so Python could not locate the MDFile definition.
+- Replaced the escaped-newline search with rindex() for the actual MDFile definition and a forward search for the next hexstr definition. This is a checker-only correction; no production source or regression logic changed.
+- On 8bf442276, AI handoff #46235407477 and Process lifecycle #46235407536 passed; LPRng SIGCHLD #46235407564 passed; NVRAM #46235407492 and XY-C1 #46235407510 were still pending/in progress at last poll. The source checker needs exact-head rerun.
+
+---
+
+## 2026-11-29 — Stop logging LPRng shared authentication keys
+
+- `md5key()` emitted the complete key-file value through `DEBUG1("md5key: key '%s'", keyvalue)`. Any build/runtime configuration with this diagnostic enabled exposed the shared authentication secret in the printer daemon log.
+- Removed the secret-bearing diagnostic and extended the LPRng auth workflow source contract to reject its reintroduction. Key parsing, return values and the MD5 challenge exchange are otherwise unchanged.
+- The previous MD5 file-read source-contract failure was confined to its checker anchor; the read-policy compile/sanitizer and runtime regression both passed on SHA `b2c39ce`. Key-buffer safety was added on `02e0adbe`; this commit adds a separate credential-confidentiality hardening check.
+
+---
+
+## 2026-11-29 — Anchor LPRng MDFile source check at its definition
+
+- Exact-head LPRng auth workflow #46235094123 on `b2c39ce930524e74c2bcf0a587e64488a36c8b98` compiled the GNU89 ASan/UBSan regression and passed every injected read-failure test. It failed only in the Python source-contract step: the slice used `source.index(" char *hexstr")`, which matched the earlier forward declaration before the MDFile definition, yielding an empty source slice.
+- Anchor the contract at the exact MDFile function definition and find the following hexstr definition from that offset. Production code and the sanitizer test are unchanged.
+- In the same push, LPRng SIGCHLD #46235094061, AI handoff #46235094116, Process inventory #46235094049, NVRAM audit #46235094034 and Process lifecycle #46235094031 all passed. The separate key-buffer fix is in `02e0adbe` and will be verified together with this corrected harness on a new exact-head run.
+
+---
+
+## 2026-11-29 — Keep LPRng MD5 authentication key buffers terminated
+
+- `md5_receive()` passed `KEY_LENGTH` (16) as the size of a 256-byte stack `keybuffer`; `md5key()` could fill all 16 bytes without a trailing NUL. The subsequent `strpbrk()`/`safestrlen()` scanned uninitialized stack bytes, and key strings longer than 16 bytes were silently truncated before parsing.
+- Added a bounded key-copy policy that always reserves a terminator and rejects values that do not fit rather than truncating. `md5key()` now validates its destination and uses the helper; the receive path passes the actual `sizeof(keybuffer)` so the full keyfile value is parsed consistently with the send path.
+- Extended the GNU89 ASan/UBSan LPRng regression with exact-fit, overflow, empty-string and invalid-argument cases. Updated the source contract, dedicated workflow trigger filters, and the XY-C1 target filter for the new header (also removed a duplicate read-policy path entry).
+- The independent MD5 file-read fail-closed change is in parent `b2c39ce930524e74c2bcf0a587e64488a36c8b98`; this key-buffer correction needs new exact-head host and target checks.
+
+---
+
+## 2026-11-29 — Fail closed on incomplete LPRng MD5 file reads
+
+- LPRng's `MDFile()` stopped on every negative `read()` result and finalized the digest as though it had reached EOF. A storage/read error or sustained EINTR could therefore turn a truncated file into a normal-looking digest and let the MD5 authentication flow continue with incomplete input.
+- Made `MDFile()` return an explicit error, added a bounded eight-consecutive-EINTR read policy that resets after positive progress, and only finalizes/copies a digest after real EOF. Both MD5 send and receive paths now abort on read failure; the receive path closes its descriptor before returning failure.
+- Added a standalone GNU89 ASan/UBSan regression for the retry boundary, repeated-EINTR exhaustion, progress reset, EIO preservation, oversized callback results and invalid arguments. Added a dedicated CI workflow with source-contract assertions and included the new production header in both XY-C1 build path filters.
+- Parent SHA `b87958d757427812800dd161a3092db3f61efaff`: storage-hotplug #46234725998, AI handoff #46234725989 and Process inventory #46234726050 PASS. XY-C1 run #46234532228 for product source `1e935140` remained in progress at last inspection; it is not evidence for a later source SHA. No local build or device L4 result is claimed.
+
+---
+
+## 2026-11-29 — Include the lock validator in the mountpoint fixture
+
+- Exact-head storage-hotplug run #46234532220 on `1e935140c682455126a6f8a7d93263e0a182bd8b` passed the new filesystem-module foreign-owner/multi-link cases but failed the existing `storage_mountpoint_inventory.sh` when it sourced `automount_acquire_mountpoint_lock()` alone. That function now intentionally calls the shared `func_validate_lock_file()`, which the standalone fixture had not extracted.
+- Updated both the normal and symlink mountpoint-lock fixture extractions to source the validator together with the mountpoint function. No production source was changed. The workflow's Python source-contract fixture declarations were also added in the immediately preceding checker correction and still need exact-head validation.
+- The failure is a test-fixture dependency omission, not a failed production lock decision. Re-run storage-hotplug, source-contract and BusyBox ash tests on the resulting SHA; no local shell result is claimed.
+
+---
+
+## 2026-11-29 — Load lock regression fixtures before storage source assertions
+
+- Manual review of the exact-head storage workflow caught a checker wiring defect introduced with the owner/hardlink tests: the source-contract block read `module_test` and `spindown_test` before assigning either fixture. The later spindown assignment was below the assertion site, and the module fixture had no earlier assignment.
+- Load both test files next to the production automount source before checking the injected foreign-owner and hardlink cases. The shell regressions and production scripts are unchanged.
+- Exact-head storage-hotplug, AI docs, Process, HTTPD and XY-C1 workflows for `1e935140c682455126a6f8a7d93263e0a182bd8b` were still running at the time of this correction; the current SHA must re-run the source contract and both shell environments. No local test was claimed.
+
+---
+
+## 2026-11-29 — Validate automount and spindown lock-file ownership
+
+- The shared `/tmp/automount_mountpoint.lock` and filesystem-module `/tmp/automount_fs_module.lock` were accepted after only checking regular-file/non-symlink status. A local user can pre-create a regular file and hold its advisory lock, blocking root filesystem hotplug or disk-spindown work; hardlinks can alias the lock inode outside its intended namespace.
+- Added owner/link validation to the automount module-load and mountpoint lock paths and to spindown's shared mountpoint path: the file must belong to the caller's effective UID, have exactly one hard link, and be set to mode 0600 before open/flock. All three paths fail closed before acquiring an untrusted lock.
+- Extended shell regressions with injected `stat -c %u/%h` responses for foreign ownership and multiple links, asserting no `flock`, `modprobe` or `hdparm` side effect. The storage-hotplug workflow runs these tests in host shell and BusyBox ash; XY-C1 trigger paths already include both production scripts.
+- Parent SHA `5d915648`: MTD lock-directory regression, AI handoff, Process inventory, HTTPD security and GPIO startup checks PASS. XY-C1 #46234068594 had completed host/source checks and was building; TRX/artifact remained pending. No firmware L3 or device L4 result is claimed.
+
+---
+
+## 2026-11-29 — Reject foreign-owned MTD storage lock directories
+
+- `mtd_storage.sh` previously checked only whether `/tmp/.httpd-private` was a real directory, then applied `chmod 700`. That does not change ownership: a user who pre-created the directory remains its owner and can replace the root storage lock namespace or race the predictable lock-file open.
+- The script now obtains the effective UID and directory owner, validates both numeric results, and fails closed on lookup errors or an owner mismatch before chmod or lock acquisition.
+- `mtd_storage_save_retry.sh` injects a foreign owner from its `stat -c %u` shim and asserts the save aborts without issuing an MTD write. The existing storage-hotplug workflow runs this regression in both the host shell and BusyBox ash; XY-C1 already watches the production script path.
+- At the previous checkpoint, QMI bounded-EINTR, Process inventory and NVRAM audit all passed on exact SHA `384b9fab`. The AI docs check failed only because the root log had 121 records; this commit performs the required rolling-window catch-up, preserving the oldest 102 records in part-044 and retaining the newest 20.
+
+---
+
+## 2026-11-29 — Correct QMI EINTR fixture state and handoff checkpoint
+
+- Exact-head USB/QMI run #46233477426 on `c8ae1fbe2a1819acd7c7b96b9ea7de5256763ac8` passed the earlier modem identity, WAN, credential, atomic-status publication and QMI credential integration checks, then failed only in the new short-write fixture: it left eight synthetic EINTR events queued after the final byte. Disable the injected partial-write mode when the final byte is emitted.
+- Exact-head AI handoff run #46233477403 found the rewritten live handoff omitted the required mandatory-checkpoint wording/section. Restore the canonical checkpoint semantics and all required section headings; do not relax the validator.
+- Process inventory #46233477370 passed. NVRAM audit #46233477383 and XY-C1 #46233477459 were still in progress at the last inspection. This is a focused test/contract correction; production QMI retry logic is unchanged.
+
+---
+
+## 2026-11-29 — Bound QMI status-file EINTR retries
+
+- `modem_qmi_status_file_publish_pending()` and `modem_qmi_status_file_read()` retried interrupted writes/reads indefinitely. These operations establish the global modem-session recovery marker and read CID/PDH state; a signal storm could pin the RC/hotplug path instead of returning a retryable error.
+- Reused `rc_io_retry_policy.h` to cap consecutive `EINTR` retries at eight and reset the budget only after positive I/O progress. Both status-file reads (including the overflow probe) and pending-marker writes now propagate exhausted `EINTR`; failed marker writes remove the staging file and never publish success.
+- Added injected GNU89 regression cases for retry exhaustion, the success boundary, interrupted short-I/O progress and the overflow probe. The USB modem workflow now pins the source integration. A local sparse clone could not be created because the GitHub clone endpoint was unreachable; exact-head Actions are required for host and target validation.
+
+---
+
+## 2026-11-29 — Use the next function signature as the QDMA checker boundary
+
+- Follow-up to the source-extraction repair: use the next function's signature directly as the slice terminator rather than a newline escape. This keeps the checker independent of line-ending encoding while excluding the preprocessor-sensitive remainder of the source file.
+- The exact-head QDMA sanitizer/source contract must pass on this result; XY-C1 firmware validation is running separately against its own exact source SHA.
+
+---
+
+## 2026-11-29 — Bound QDMA TX source-contract extraction to its function
+
+- Exact-head QDMA workflow #46232723914 on `b849fd22fd4861c09ed2d15bc376d4c284d98321`: both GNU89 ASan/UBSan binaries passed, including descriptor reclaim and queue-index boundary cases. The Python source contract then failed because its raw-brace scanner parsed `ei_qdma_start_xmit()` across conditional-compilation branches and reported an unterminated function.
+- Replaced that one extraction with a bounded source slice ending at the next top-level `ei_qdma_xmit_housekeeping()` definition. The queue-policy ordering assertions remain unchanged.
+- Exact-head QDMA regression and XY-C1 Build/TRX/artifact validation are pending for this checker repair. No local firmware or hardware result is claimed.
+
+---
+
+## 2026-11-29 — Reject inconsistent QDMA TX queue table dimensions
+
+- Exact-head QDMA workflow #46232590055 on `a13dff387f28aade738e9cc901b0a497b7a55bee`: descriptor-reclaim sanitizer regression PASS; new queue-mapping regression exposed an incomplete total-table boundary case. The helper validated only the selected index, so an undersized global table could accept queue 0 although the configured GMAC1+GMAC2 queue dimensions could not fit.
+- Tightened the policy to reject inconsistent total-vs-device queue counts before resolving either GMAC's local queue; added no-output-mutation assertions for inconsistent configurations and updated the source contract. Production call site remains gated before its first per-ring array access.
+- Exact-head QDMA workflow and XY-C1 Build/TRX/artifact validation are pending for the corrected policy.
+
+---
+
+## 2026-11-29 — Validate QDMA TX queue mapping before ring-array access
+
+- Parent main SHA: `b591161961a8d0c21d392dbc61647009257c9d6c`. QDMA TX derived `ring_no` directly from the device-local `skb->queue_mapping` plus the GMAC2 queue offset, then indexed `free_txd_num[ring_no]` and free-list state without checking the interface identity or the configured per-device queue count.
+- Added a pure queue-index policy that validates GMAC1/GMAC2 identity, the corresponding device-local queue bound and the final global ring bound before publishing an index. Invalid pairs drop and free the skb while accounting a TX drop, without dereferencing the ring arrays. Added GNU89 ASan/UBSan boundary cases and extended the QDMA source/workflow checks; XY-C1 filters include the production policy header.
+- Exact-head QDMA host/source and XY-C1 Build/TRX/artifact checks are pending. No local target compile or physical-router result is claimed.
+
+---
+
+## 2026-11-29 — Validate QDMA descriptor reclaim pointers before release
+
+- Parent main SHA: `66ebe51ababa9a3ca9fe93c8b3d542d3468b23d8`. QDMA completion housekeeping trusted the hardware QTX_DRX_PTR and each descriptor NDP as pool indexes. An out-of-range or unaligned pointer could underflow base subtraction and index `txd_pool`, the page-mapping table or `skb_free` out of bounds; a corrupt NDP cycle could trap NAPI in an unbounded loop. Queue mapping silently mapped an unknown descriptor to queue zero.
+- Added strict DMA-address-to-index validation and a descriptor-count traversal bound. Housekeeping preflights the full outstanding chain and every descriptor's queue mapping before mutating any free list, DMA mapping, skb ownership or release cursor. Invalid/cyclic chains fail closed with `-EIO`; unknown queue mappings return -1. Also guard the optional GE2 netdev before waking its TX queue because pseudo-device registration may fail and leave it NULL.
+- Added GNU89 ASan/UBSan regressions for valid first/last addresses, below-pool, unaligned, one-past-end and invalid parameters, plus cyclic-walk exhaustion. A source contract verifies preflight precedes reclaim mutation. XY-C1 path filtering includes the new production policy header.
+- Exact-head QDMA regression, source contract and XY-C1 Build/TRX/artifact checks are pending. No local compile, firmware or hardware result is claimed.
+
+---
+
+## 2026-11-29 — Align RAETH source assertions with whitespace-free normalization
+
+- Exact-head RAETH run #46231952161 on `11f9a1c491fc5a8f211a4c906a6ee6eaef1464fe`: the GNU89 ASan/UBSan regression passed, but the source checker still failed because two expected C snippets retained spaces after their source bodies had been normalized with `"".join(split())`.
+- Corrected the rollback-loop and timeout reset-span expected tokens to the same whitespace-free form. No production source changed in this checker-only repair.
+- Re-run the exact-head RAETH sanitizer/source contract is required; XY-C1 firmware validation remains pending on the source commits containing the PDMA and QMI changes.
+
+---
+
+## 2026-11-29 — Normalize PDMA rollback helper call assertions
+
+- Tightened the new rollback-span source contract to remove all whitespace before checking a multi-line C helper call. This avoids treating an ordinary newline after `(` as a behavioral difference while retaining exact checks of the busy-vs-CPU-owned reset-span arguments.
+- Host sanitizer and source-contract Actions on the exact resulting SHA remain authoritative; no target build is implied by this checker-only change.
+
+---
+
+## 2026-11-29 — Bound QMI global-lock EINTR retries
+
+- Parent main SHA: `23da589f9f9fca371c657adb69ec25b93a0aad33`. QMI ownership and CID/PDH transitions are serialized by `modem_qmi_session_lock_acquire()`, but blocking acquisition and explicit unlock retried `flock()` on EINTR indefinitely. A repeated signal stream could pin WAN start/stop or USB hotplug inside the global critical section.
+- Added one injectable flock adapter with at most eight consecutive EINTR retries. Acquisition closes and fails closed when the budget is exhausted; release always closes its descriptor after bounded unlock failure, allowing the kernel to drop the flock. Non-EINTR errno is preserved.
+- Added GNU89 cases for success at the retry boundary, exhaustion, immediate EACCES and invalid callbacks. USB source-contract assertions cover both lock paths; an XY-C1 detector regression ensures this production header invokes target build validation.
+- Exact-head USB modem, AI handoff and XY-C1 Build/TRX/artifact checks are pending on the resulting SHA. No local host, firmware or hardware result is claimed.
+
+---
+
+## 2026-11-29 — Fix PDMA diagnostics and target-build input coverage
+
+- Parent main SHA: `d4830bbe5848e08c7228991e5e4e0a076d1a1b1a`. Exact-head RAETH host regression #46231364639 PASS and AI handoff #46231364641 PASS on the preceding source; the prior RAETH checker false-positive was corrected by central-reset assertion in `d4830bbe`.
+- Source review then found six new PDMA error diagnostics encoded as C `\\\\n` rather than `\\n`, causing literal backslash-n output. Corrected all six and extended the RAETH checker to reject a doubled escape.
+- The XY-C1 workflow already included `raether_pdma.c`, but omitted both newly included production policy headers. Added both filter entries and a detector unit test requiring all three production paths to trigger target compilation.
+- This commit must pass the exact-head RAETH sanitizer/source contract and XY-C1 Build, TRX and artifact stages. Parent XY-C1 run #46231227067 on `2b49d849` was still in progress at the previous poll; it is not validation of this fix. No local kernel or firmware compile is claimed.
+
+---
+
+## 2026-11-29 — Correct the PDMA bounded-wait source contract
+
+- Exact-host run #46231227062 on SHA `2b49d8492a2f3f8a364d58f1cfcd6ef4bdec6493` compiled and passed the GNU89/ASan/UBSan policy binary, but the Python source contract failed because it looked for `DDONE_bit = 1` inside the page-map error block. Descriptor reset is deliberately centralized in `fe_pdma_reset_tso_descs()`, so the assertion was checking the wrong function body.
+- Updated the contract to require the centralized reset call in the rollback path (the helper's DDONE restoration was already asserted separately). Also removed a duplicate push path and added the new wait-policy header to the workflow's pull-request path filter.
+- Re-run the exact-head PDMA workflow; no target-kernel/XY-C1 result is inferred from the host policy test.
+
+---
+
+## 2026-11-29 — Bound PDMA TX descriptor waits while the TX lock is held
+
+- The PDMA transmit path contained unbounded `DDONE_bit == 0` loops in the TSO linear-data mapper, page-fragment mapper and send routine. `ei_pdma_start_xmit()` holds `page_lock` across this path, so a stalled TX DMA engine could spin forever while monopolizing the lock and CPU.
+- Added a shared 1000-poll wait policy with `cpu_relax()`. The send path preflights the head and descriptor after the packet before modifying the ring, removing the post-build wait. TSO intermediate waits are bounded; a timeout resets only descriptors already CPU-owned, and the page path unmaps all successful page chunks. The still-busy descriptor is left untouched.
+- Added policy boundary tests, source-contract checks for bounded waits/preflight/timeout rollback, and extended the host sanitizer workflow. Exact-head host Actions and XY-C1 build are required; no local kernel or firmware compile is claimed.
+
+---
+
+## 2026-11-29 — Remove an unmatched comment terminator blocking the LPRng build
+
+- Exact XY-C1 build run #46230048777 on SHA `a69dc85f439da7ccd4c39864c8479abd2ba6f789` failed compiling `trunk/user/LPRng/src/src/common/lpd.c:1445` with `expected identifier or '(' before '/' token`. The `check_par_usb_prn()` and `checkstatus_usb_par()` definitions ended with an unmatched `*/`; the preceding printer comment was already closed on its opening line.
+- Removed the stray terminator without disabling either helper, and extended the LPRng source contract to prevent its reintroduction. The same build log confirms the failure occurred before any firmware/TRX/artifact stage; no L3 claim is made for that SHA.
+- The next exact-head XY-C1 build must pass compilation and all subsequent TRX/artifact checks before this LPD series is considered firmware-verified.
+
+---
+
+## 2026-11-29 — Tighten the PDMA rollback checker after first exact-head run\n\n- The initial PDMA TSO rollback commit created the host workflow and production fix. Review of its newly added checker caught two test-harness defects before accepting its CI result: escaped newline/backslash literals in the C lexer were over-escaped, and one source-contract assertion assumed a C loop remained on one line. The underlying production source was unchanged by this correction.\n- Corrected the lexer to recognize actual line breaks and C escape sequences, and normalized whitespace before checking the multi-line rollback loop. The exact-head PDMA workflow must now demonstrate both the GNU89 sanitizer binary and source contract pass.\n\n---\n\n## 2026-11-29 — Roll back PDMA TSO page mappings by exact descriptor slot\n\n- `fe_fill_tx_tso_frag()` previously reconstructed rollback by walking only fully completed earlier fragments and reusing the final `skb_txd_num` parity. A failed mapping after one or more chunks of the current fragment therefore leaked those earlier chunks; the stale parity could also select the wrong descriptor address/length pair for unmap.\n- Added a pure segment-ordinal to ring-descriptor/SDP-slot policy and use the original packet descriptor index to unmap every successfully mapped page chunk exactly once. The failed slot is not unmapped; all touched descriptors are reset to an empty, DMA-done state and the producer index/segment counter are restored before returning the packet error.\n- Added GNU89/ASan/UBSan coverage for SDP0/SDP1 packing, ring wraparound and invalid arguments, plus a source contract for exact rollback bounds, tuple selection and descriptor reset. Exact-head host Actions and the XY-C1 cross-build are required; no local compile or hardware result is claimed.\n\n---\n\n## 2026-11-29 — Fail safely when LPD cannot open its printer status file
+
+- `check_prn_status()` unconditionally passed the result of `fopen("/var/state/printstatus.txt", "w")` to `fprintf()` and `fclose()`. A missing/unwritable state directory or storage error therefore dereferenced a NULL `FILE *` and could terminate the LPD worker during print-state notification.
+- Added a NULL check immediately after `fopen()`, logs the filesystem error with `syslog`, and returns without disturbing printer I/O. The status file remains best-effort; failure to publish status no longer crashes the print service.
+- Extended the LPRng source contract to require the open check before any write and the close only after guarded writes. Exact-head LPRng and firmware Actions are required; no printer-hardware result is claimed.
+
+---
+
+## 2026-11-29 — Close the printer-mode probe file before returning
+
+- Follow-up inspection of `check_par_usb_prn()` found a second lifetime bug: the successful `status:` branch returned immediately from inside the `fgets()` loop, bypassing the common `fclose(fp)` and leaking one procfs descriptor on each successful probe. This routine is used by both the NetUSB OPEN path and raw printer open path.
+- Removed the early return and let the existing `break` leave the read loop; the common `fclose(fp)` now always executes before the function's fallback return. The detected printer mode is retained in `g_useUsb`.
+- Extended the LPRng source contract to ensure no return occurs in the procfs status branch and `fclose(fp)` follows the read loop. Exact-head LPRng and XY-C1 Actions are required; no printer hardware behavior is claimed.
+
+---
+
+## 2026-11-29 — Correct the LPD printer-mode fallback placement
+
+- The first `d55ce3a` edit matched the prototype `int check_par_usb_prn()` rather than its definition. Exact-head LPRng CI caught this: the fallback was inserted after the existing return in `lpd_waitpid_system()` and the actual non-USBONLY probe still fell off the end. No functional pass was claimed for that attempt.
+- Removed the misplaced statement from the waitpid adapter and placed `return(g_useUsb);` after the procfs probe's `#endif`, in the actual `check_par_usb_prn()` definition. Kept the source contract that requires the real function body to end with the fallback.
+- Re-run exact-head LPRng, Process, AI docs, NVRAM and XY-C1 validation on this correction. The previous LPRng policy binaries passed; the failing check was the source contract. No local firmware or hardware result is claimed.
+
+---
+
+## 2026-11-29 — Preserve printer-mode fallback when procfs status is unavailable
+
+- `check_par_usb_prn()` returned `int` but its non-USBONLY build fell off the end without a return whenever `/proc/sys/dev/parport/parport0/devices/lp/deviceid` could not be opened or had no `status:` line. Both LPRng and raw-printer paths call this probe; falling through a non-void C function is undefined behavior even though callers currently use the global `g_useUsb` selection.
+- Added an unconditional fallback return of the existing `g_useUsb` state after the conditional probe. This preserves the default/last-known printer mode when procfs discovery is unavailable, without changing successful status parsing.
+- Extended the LPRng source contract to require the fallback return to be the final statement in the function. Exact-head Actions are required; no printer hardware behavior is claimed.
+
+---
+
+## 2026-11-29 — Check LPD accept result before reading peer address
+
+- The LPD listener copied `cli_addr.sin_addr` through `inet_ntoa()` before checking whether `accept()` had returned a valid client descriptor. On an interrupted or failed accept, POSIX does not provide a valid peer address, so this read stale/uninitialized stack data and updated the global client address with an invalid value.
+- Moved the negative-descriptor guard ahead of peer-address formatting. Added an LPRng source-contract regression requiring every configured accept path to precede the guard and the guard to precede the address copy.
+- The focused LPRng workflow will compile/run the existing GNU89/ASan/UBSan policy suites and execute the updated source contract on the exact commit. This is a small source-safety correction; no runtime hardware result is claimed.
 
 ---
 
