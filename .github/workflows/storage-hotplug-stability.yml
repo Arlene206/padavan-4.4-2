@@ -1065,6 +1065,8 @@ jobs:
           disk_inventory_test = (libdisk_dir / "tests/disk_inventory_policy.c").read_text()
           swap_policy = (libdisk_dir / "storage_swap_policy.h").read_text()
           automount = Path("trunk/user/scripts/files/sbin/automount.sh").read_text()
+          module_test = Path("trunk/user/scripts/tests/storage_module_load_lock.sh").read_text()
+          spindown_test = Path("trunk/user/scripts/tests/spindown_mount_guard.sh").read_text()
           lock_validator = automount[automount.index("func_validate_lock_file()"):automount.index("func_load_module()")]
           assert 'stat -c %u "$lock_file"' in lock_validator
           assert 'stat -c %h "$lock_file"' in lock_validator

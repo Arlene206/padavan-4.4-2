@@ -1,3 +1,11 @@
+## 2026-11-29 — Load lock regression fixtures before storage source assertions
+
+- Manual review of the exact-head storage workflow caught a checker wiring defect introduced with the owner/hardlink tests: the source-contract block read `module_test` and `spindown_test` before assigning either fixture. The later spindown assignment was below the assertion site, and the module fixture had no earlier assignment.
+- Load both test files next to the production automount source before checking the injected foreign-owner and hardlink cases. The shell regressions and production scripts are unchanged.
+- Exact-head storage-hotplug, AI docs, Process, HTTPD and XY-C1 workflows for `1e935140c682455126a6f8a7d93263e0a182bd8b` were still running at the time of this correction; the current SHA must re-run the source contract and both shell environments. No local test was claimed.
+
+---
+
 ## 2026-11-29 — Validate automount and spindown lock-file ownership
 
 - The shared `/tmp/automount_mountpoint.lock` and filesystem-module `/tmp/automount_fs_module.lock` were accepted after only checking regular-file/non-symlink status. A local user can pre-create a regular file and hold its advisory lock, blocking root filesystem hotplug or disk-spindown work; hardlinks can alias the lock inode outside its intended namespace.
