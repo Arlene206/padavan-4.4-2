@@ -154,7 +154,7 @@ valid_subver(char subfs)
 		return 0;
 }
 
-void
+int
 get_eeprom_params(void)
 {
 #if defined (VENDOR_ASUS)
