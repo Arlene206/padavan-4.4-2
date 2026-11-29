@@ -1,3 +1,11 @@
+## 2026-11-29 — Normalize whitespace after _eval() wait-policy call in CI consumers
+
+- Exact SHA `a411ba4eccf7f2040ee19b54f3bb99a3c5cd4d82`: Process #46225162530 and GPIO #46225162529 both reached their source-contract assertions and failed because the real `_eval()` call puts a line break after the opening parenthesis. The checker first compacted whitespace but then expected the argument to follow `(` with zero intervening spaces.
+- Updated both contracts to assert the actual normalized spelling, retaining checks for the bounded policy, exact-PID adapter and removal of direct unbounded wait calls. AI handoff #46225162531 PASS on a411. On 6b, NVRAM #46224964489 PASS; XY-C1 #46224964528 remained in progress.
+- This is a checker-only correction; no production C behavior changed. Exact-head Process and GPIO runs must validate the new assertions.
+
+---
+
 ## 2026-11-29 — Update wait-policy CI consumers after bounded _eval() change
 
 - Exact 6b SHA `6b651df590c8aedc2db59ddf5b1fbc9235a61add` produced Process lifecycle #46224964536 FAIL and GPIO lifecycle #46224964491 FAIL. The Process C GNU89/ASan/UBSan tests ran through the new synchronous-wait policy; its inline Python source contract chose the first `shutils_waitpid_call(` occurrence (the caller) rather than the function definition. The GPIO checker still expected the removed one-shot `waitpid(pid, &status, 0)` text.
