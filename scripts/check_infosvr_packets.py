@@ -66,6 +66,8 @@ io_policy = read("trunk/user/infosvr/src/infosvr_io_policy.h")
 io_test = read("trunk/user/infosvr/src/tests/infosvr_io_policy.c")
 pidfile_policy = read("trunk/user/infosvr/src/infosvr_pidfile_policy.h")
 pidfile_test = read("trunk/user/infosvr/src/tests/infosvr_pidfile_policy.c")
+daemon_failure_policy = read("trunk/user/infosvr/src/infosvr_daemon_failure_policy.h")
+daemon_failure_test = read("trunk/user/infosvr/src/tests/infosvr_daemon_failure_policy.c")
 select_fd_policy = read("trunk/user/infosvr/src/infosvr_select_fd_policy.h")
 select_fd_test = read("trunk/user/infosvr/src/tests/infosvr_select_fd_policy.c")
 infosvr_makefile = read("trunk/user/infosvr/src/Makefile")
@@ -194,6 +196,33 @@ pidfile_call = main.index("if (acquire_pidfile() != 0)")
 loop_start = main.index("while (!INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested))")
 assert main.index("sigterm_action.sa_handler = catch_sig_infosvr") < sigempty
 assert sigempty < sig_handler_install < daemon_call < pidfile_call < loop_start
+assert '#include "infosvr_daemon_failure_policy.h"' in source
+daemon_failure = main.index("if (daemon(0, 0) < 0)")
+daemon_cleanup = main.index(
+    "infosvr_daemon_failure_cleanup(g_fd4, errno, close)", daemon_failure
+)
+daemon_fd_reset = main.index("g_fd4 = -1;", daemon_cleanup)
+daemon_perror = main.index('perror("daemon");', daemon_fd_reset)
+daemon_return = main.index("return 1;", daemon_perror)
+assert daemon_failure < daemon_cleanup < daemon_fd_reset < daemon_perror < daemon_return
+assert "exit(errno);" not in main[daemon_failure:daemon_return]
+for token in (
+    "daemon_errno > 0 ? daemon_errno : EIO",
+    "if (fd >= 0 && close_fd)",
+    "(void)close_fd(fd);",
+    "errno = saved_errno;",
+    "return 1;",
+):
+    assert token in daemon_failure_policy, token
+for token in (
+    "test_daemon_errno_survives_close_failure",
+    "test_missing_daemon_errno_is_normalized",
+    "test_invalid_socket_is_not_closed",
+    "assert(errno == EADDRINUSE);",
+    "assert(errno == EIO);",
+    "assert(errno == EACCES);",
+):
+    assert token in daemon_failure_test, token
 assert "sigterm_action.sa_flags = 0" in main
 assert "sigterm_action.sa_flags = SA_RESTART" not in main
 

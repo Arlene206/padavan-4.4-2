@@ -15,6 +15,8 @@ on:
       - "trunk/user/rc/src/infosvr_daemon_policy.h"
       - "trunk/user/rc/src/tests/infosvr_daemon_policy.c"
       - "trunk/user/infosvr/src/infosvr.c"
+      - "trunk/user/infosvr/src/infosvr_daemon_failure_policy.h"
+      - "trunk/user/infosvr/src/tests/infosvr_daemon_failure_policy.c"
       - "trunk/user/infosvr/src/Makefile"
       - "trunk/user/infosvr/src/infosvr_select_fd_policy.h"
       - "trunk/user/infosvr/src/tests/infosvr_select_fd_policy.c"
@@ -45,6 +47,8 @@ on:
       - "trunk/user/rc/src/infosvr_daemon_policy.h"
       - "trunk/user/rc/src/tests/infosvr_daemon_policy.c"
       - "trunk/user/infosvr/src/infosvr.c"
+      - "trunk/user/infosvr/src/infosvr_daemon_failure_policy.h"
+      - "trunk/user/infosvr/src/tests/infosvr_daemon_failure_policy.c"
       - "trunk/user/infosvr/src/Makefile"
       - "trunk/user/infosvr/src/infosvr_select_fd_policy.h"
       - "trunk/user/infosvr/src/tests/infosvr_select_fd_policy.c"
@@ -114,6 +118,11 @@ jobs:
             trunk/user/rc/src/tests/infosvr_daemon_policy.c \
             -o /tmp/infosvr-daemon-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/infosvr-daemon-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/infosvr/src \
+            trunk/user/infosvr/src/tests/infosvr_daemon_failure_policy.c \
+            -o /tmp/infosvr-daemon-failure-policy
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 /tmp/infosvr-daemon-failure-policy
       - name: Compile and run GNU89 infosvr lifecycle lock regression
         run: |
           set -eu

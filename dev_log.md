@@ -1,3 +1,12 @@
+## 2026-11-29 — Preserve infosvr daemonization failure errno across socket cleanup
+
+- Parent main: `c7fcde9ca6b400033cf6dff6b4878c7d39c879b8`. In `infosvr.c`, the `daemon()` failure path closed `g_fd4` before retaining the daemonization errno and then exited using whatever errno remained. A failed cleanup could mask the original failure.
+- Added `infosvr_daemon_failure_cleanup()`: best-effort close, restore original daemon errno (unset errno becomes EIO), return stable nonzero status. infosvr resets the closed descriptor, prints the preserved diagnostic and returns 1.
+- Added GNU89/Werror ASan/UBSan regressions for close-side errno clobbering, unset daemon errno and invalid descriptors. Integrated the fixture and source contract into the exact-head infosvr workflow; the XY-C1 workflow already includes all `trunk/user/infosvr/**` paths.
+- On exact SHA `c7fcde9ca6b400033cf6dff6b4878c7d39c879b8`, HTTPD #46285525217, MiniUPnP #46285525170 and AI handoff #46285525282 PASS; Process #46285525174 was still in progress at last poll. The new infosvr regression and XY-C1 result are pending on this source SHA.
+
+---
+
 ## 2026-11-29 — Align HTTPD and Process AP hostname-lock contracts
 
 - Exact main `aae4d386e56ca648173dfdddce0afc75a3665ee1`: DNSMasq lifecycle #46285189428, WAN route #46285189434, MiniUPnP #46285189432, AI handoff #46285189435 and XY-C1 Build/TRX/artifact #46285189453 all PASS.

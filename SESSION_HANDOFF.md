@@ -1,15 +1,15 @@
-## 2026-11-29 — Repair cross-module contracts for AP DHCP host serialization
+## 2026-11-29 — Preserve infosvr daemonization failure errno
 
 - Active main before this checker repair: `b0561b85d2a0e7fd78ff66bd5e6770579a99ea16`; it includes production AP DHCP host identity serialization `7c30a7dcc9950781f095a837a26bbbfe87684c8f`, its initial checker follow-up `24e81119323f08461252cb777c89315d3dfc2fdf`, and infosvr bounded PID-file EINTR work `b0561b85d2a0e7fd78ff66bd5e6770579a99ea16`.
 - AP race: `update_hosts_ap()` acquires `DNSMASQ_HOSTNAME_LOCK_FILE` before the two-key temporary lease snapshot and holds it through files and kernel-name publication. BOUND/RENEW and queued PID 1 refresh use the same current-tuple path. Deconfig only publishes static host identity after route/address/resolver cleanup and static metadata commit; host publish errors return to `DECONFIG_PENDING`.
 - Exact SHA `24e81119323f08461252cb777c89315d3dfc2fdf`: WAN DHCP callback #46284650219, IPv6 service-type #46284650215, AI handoff #46284650217 and MiniUPnP #46284650195 all PASS.
-- The production SHA `7c30a7dcc9950781f095a837a26bbbfe87684c8f` exposed stale contracts in DNSMasq, WAN route, HTTPD and Process. DNSMasq #46285189428, WAN route #46285189434 and MiniUPnP #46285189432 pass on `aae4d386`; the HTTPD and Process failures were stale expectations for update_hosts_ap success-gate/function naming and are corrected in the next checker-only commit. XY-C1 Build/TRX/artifact #46285189453 passes on `aae4d386`.
+- The production SHA `7c30a7dcc9950781f095a837a26bbbfe87684c8f` exposed stale contracts in DNSMasq, WAN route, HTTPD and Process. DNSMasq #46285189428, WAN route #46285189434, MiniUPnP #46285189432, AI handoff #46285189435 and XY-C1 Build/TRX/artifact #46285189453 pass on `aae4d386`. HTTPD #46285189465 and Process #46285189461 initially failed on stale `update_hosts_ap()` expectations; checker corrections are on `c7fcde9`, where HTTPD #46285525217 passes and Process #46285525174 remained in progress at last poll.
 - Main's latest infosvr PID-file EINTR job #46284862992, Process inventory #46284863006, AI handoff #46284863017 and MiniUPnP #46284862898 PASS on `b0561b85d2a0e7fd78ff66bd5e6770579a99ea16`; NVRAM #46284862961 and XY-C1 #46284862923 were pending at last poll. Earlier XY-C1 run #46284395753 on 7c30a was still building; it has not yet been counted as L3.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; branch: `main`; current parent SHA: `aae4d386e56ca648173dfdddce0afc75a3665ee1`; the new atomic commit only updates the two AP DHCP source-contract assertions and the handoff/log state.
+- Repository: `Arlene206/padavan-4.4-2`; branch: `main`; current parent SHA: `c7fcde9ca6b400033cf6dff6b4878c7d39c879b8`; the new atomic slice fixes infosvr `daemon()` errno handling and adds an injected-close regression.
 - Production source fix `7c30a7dcc9950781f095a837a26bbbfe87684c8f` and its targeted checker updates `24e81119323f08461252cb777c89315d3dfc2fdf` are already on main. The new checker-only commit touches DNSMasq, WAN route, HTTPD and Process source-contract checks only; no production C source is modified.
 - Backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not change it.
 
@@ -21,17 +21,18 @@
 
 ## Verification boundary
 
-- AP production fix L3 is confirmed: exact SHA `aae4d386e56ca648173dfdddce0afc75a3665ee1` passed XY-C1 Build, TRX validation and artifact upload; DNSMasq, WAN route, MiniUPnP and AI handoff also passed. HTTPD and Process Actions failed only on stale AP `update_hosts_ap()` source-contract assertions; those exact assertions are corrected in the current pending checker commit. Preserve the real lock → snapshot → success-gate → internal publish → unlock ordering.
+- AP production fix L3 is confirmed: exact SHA `aae4d386e56ca648173dfdddce0afc75a3665ee1` passed XY-C1 Build, TRX and artifact upload; DNSMasq, WAN route, MiniUPnP and AI handoff also passed. The AP checker corrections are on `c7fcde9`; HTTPD passes exact-head and Process remains in progress at last poll. Preserve lock → snapshot → success gate → internal publish → unlock.
+- The infosvr PID-file EINTR tests and source checker passed on `b0561b85`; the current daemonization errno handling fix includes a dedicated close-error regression and awaits exact-head infosvr + XY-C1 Actions.
 - Infosvr bounded PID-file EINTR regression, Process inventory and NVRAM regressions passed on `b0561b85d2a0e7fd78ff66bd5e6770579a99ea16`; exact-head XY-C1 had not completed on b0561. Earlier iNIC L3 evidence remains tied to `09e8cd444b3f087074aa1d7814940d568e45f9e0`.
 - Physical router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Recheck the HTTPD and Process exact-head Actions for this AP hostname contract repair. If they pass, the serialized AP DHCP fix is closed at source/host/product-build levels. Next resume an independent infosvr startup error-path defect: the `daemon()` failure path currently closes its socket before preserving errno and exits using errno after cleanup. Correct this fail-safe path with a source-contract regression, then require exact-head infosvr and XY-C1 Actions.
+The infosvr `daemon()` failure path now preserves its original errno across socket close, normalizes an unset errno to EIO, and returns a stable nonzero result. Verify the new injected-close unit test and source checker on exact-head infosvr Actions, plus XY-C1 Build/TRX/artifact for this source SHA. Also recheck Process #46285525174 on c7fc; HTTPD #46285525217 already PASS.
 
 ## Exact first action for the next GPT
 
-Fetch Actions for the exact current main SHA and confirm HTTPD authentication/security and Process lifecycle jobs pass with the corrected AP lock/snapshot/publish order assertions. Then fix infosvr `daemon()` error preservation as the next independent source task; the aae4 SHA already passed XY-C1 Build/TRX/artifact. Do not repeat the AP host snapshot race, DHCP callback status repair or prior iNIC audit.
+Fetch Actions for the exact current main SHA. Require the infosvr daemonization errno unit test and source checker plus XY-C1 Build/TRX/artifact to pass on that SHA. Recheck Process lifecycle #46285525174 on c7fc; do not repeat the AP host snapshot race, DHCP callback status repair or prior iNIC audit. Physical router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

@@ -39,6 +39,7 @@
 #include "infosvr_interface_policy.h"
 #include "infosvr_pidfile_policy.h"
 #include "infosvr_select_fd_policy.h"
+#include "infosvr_daemon_failure_policy.h"
 
 #define SRV_ADDR INADDR_ANY
 #define CLN_ADDR INADDR_BROADCAST
@@ -326,9 +327,10 @@ int main(int argc, char *argv[])
 	}
 
 	if (daemon(0, 0) < 0) {
-		close(g_fd4);
+		(void)infosvr_daemon_failure_cleanup(g_fd4, errno, close);
+		g_fd4 = -1;
 		perror("daemon");
-		exit(errno);
+		return 1;
 	}
 
 	/* The daemonized child must own the singleton PID-file lock before serving. */
