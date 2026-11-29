@@ -27,18 +27,20 @@ The current source-contract correction updates two downstream audits to follow t
 
 ## Verification boundary
 
-- Exact source SHA `b545de347f69018ff179dbece87d8ce06c474c53`: Process inventory/lifecycle #46225419598 was QUEUED at last check; no result is claimed.
-- Exact SHA `a6f59a22826d43df57476368282f85ce764d2c72`: AI handoff #46225301434 PASS and GPIO lifecycle #46225301489 PASS. Process #46225301553 FAIL because `scripts/check_process_lifecycle_integration.py` still required direct `waitpid(pid, &status, 0)` text in `_eval()`; the implementation now correctly delegates to `shutils_sync_waitpid_with_retry()`. This commit updates the checker to assert the helper, adapter, mask ordering and absence of direct unbounded waiting.
-- Exact SHA `cc2749a477ff3ea79cae4459a7d525661f550554`: WAN route #46224789195 FAIL because `scripts/check_wan_vlan_setup.py` required the previous direct `open/read` calls in the M2U sysfs snapshot reader. This commit updates that contract to require the bounded shared policy. cc Process #46224789042 PASS; inventory #46224789069 PASS; NVRAM #46224789067 PASS; USB modem #46224789040 PASS. AI handoff #46224789093 failed before the checkpoint headings were corrected in subsequent commits.
-- Exact SHA `6b651df590c8aedc2db59ddf5b1fbc9235a61add`: NVRAM #46224964489 PASS; AI handoff #46224964526 PASS; other independent successes recorded in prior log. XY-C1 #46224964528 was still running at last check. Process/GPIO failures from this SHA were checker spelling errors fixed in the a6 follow-up.
-- Exact SHA `c12ea61b11c4ae2e8a651da3136003ddb4b6bf68`: XY-C1 validation #46224233628 completed SUCCESS. This is L3 evidence only for that older c12 source baseline, not for later sysfs, _eval or USB-printer production changes.
-- No local GNU89/ASan/UBSan result is claimed. Current later production sources still need exact-SHA XY-C1 Build, TRX and artifact validation before any L3 claim. Physical L4 remains NOT VERIFIED.
+- Exact source SHA `c5ccdac96ec443babab83194555139ec92018b30`: WAN route #46225518658 PASS and AI handoff #46225518630 PASS. Process lifecycle #46225518653 was IN_PROGRESS at the last poll; its updated `_eval()` policy integration checker had not yet completed.
+- Exact source SHA `b545de347f69018ff179dbece87d8ce06c474c53`: Process inventory #46225419572 PASS, USB storage #46225419580 PASS and AI handoff #46225419613 PASS. Process lifecycle #46225419598 failed because its checker still asserted the removed direct `waitpid(pid, &status, 0)` call; c5 updates that checker. USB modem #46225419594 failed at `scripts/check_usb_printer_nvram.py:122` because that independent contract still demanded the former unbounded EINTR loop. This commit updates it to require the shared bounded policy and exhaustion regression.
+- b545 NVRAM #46225419614 and XY-C1 firmware #46225419616 remained IN_PROGRESS at the last poll; USB modem failure above is a stale source-contract mismatch, not a demonstrated production regression. No L3 result is claimed for post-c12 production sources. Physical L4 remains NOT VERIFIED.
+- c5 must be checked again by exact SHA after its Process run finishes; its checker fix for the WAN M2U path has already passed in WAN route #46225518658.
+- Earlier source-SHA CI outcomes are historical and must not substitute for current exact-head validation. No local checkout/toolchain is available, so no local compile result is claimed.
 
 ## Exact first action for the next GPT
 
 1. Inspect exact-head Actions for this checker-correction commit. Confirm Process lifecycle, WAN route and AI handoff pass. If any fail, inspect the failing assertion/log and fix the actual contract rather than weakening unrelated checks.
-2. Check the queued b545 Process run #46225419598 and then the new source-contract run; ensure the USB printer retry test actually compiles and executes under GNU89/Werror/ASan/UBSan.
-3. Verify XY-C1 Build, TRX and artifact upload for the exact source SHA containing all four production retry fixes. Do not infer L3 from the older c12 success.
-4. Continue the cross-userland audit beyond these bounded paths, preserving exact-child ownership and bounded EINTR semantics. Continue on `main`, use atomic trees/commits and expected-SHA non-force updates, and never modify the backup branch.
+2. Check the queued b545 Process run #46225419598 and then the new source-contract run; ensure the USB printer retry t## Exact first action for the next GPT
 
-Before context exhaustion, keep this handoff factual. Do not fabricate tests, Actions, firmware artifacts or hardware results.
+1. Poll exact-head Process #46225518653 for c5 and verify the bounded `_eval()` source-contract change. Check this USB-printer contract correction's own exact-SHA Process/USB modem/AI runs; diagnose any failed assertion from logs.
+2. Confirm XY-C1 Build, TRX and artifact upload on a single source SHA containing PID1, bridge sysfs, synchronous `_eval()`, and USB printer reaper fixes before claiming L3. Do not reuse the older c12 success.
+3. Continue the cross-userland lifecycle audit beyond these bounded waits; preserve exact-child ownership, signal-mask restoration, bounded EINTR and reaping semantics.
+4. Continue directly on `main` with one complete tree/atomic commit per task and a non-forced expected-SHA update. Do not create branches/PRs or modify the frozen backup.
+
+Before context exhaustion, keep handoff status exact and factual; do not claim local tests, CI, firmware or hardware results without evidence.

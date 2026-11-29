@@ -119,9 +119,14 @@ full_return = launcher.index("return saved_exec_error;", full_status)
 assert full_status < full_reap < full_return
 reap_policy = (RC/"usb_printer_child_reap_policy.h").read_text()
 reap_test = (RC/"tests/usb_printer_child_reap_policy.c").read_text()
-assert "while (result < 0 && errno == EINTR)" in reap_policy
-for marker in ("test_waitpid_retries_eintr", "test_invalid_arguments_fail",
-               "test_waitpid_error_is_preserved", "test_real_exec_failure_child_is_reaped"):
+retry_policy = (RC/"rc_io_retry_policy.h").read_text()
+assert '#include "rc_io_retry_policy.h"' in reap_policy
+assert "rc_io_retry_on_eintr(errno, &interruptions)" in reap_policy
+assert "RC_IO_MAX_EINTR_RETRIES 8U" in retry_policy
+assert "while (result < 0 && errno == EINTR)" not in reap_policy
+for marker in ("test_waitpid_retries_eintr", "test_waitpid_eintr_retries_are_bounded",
+               "test_invalid_arguments_fail", "test_waitpid_error_is_preserved",
+               "test_real_exec_failure_child_is_reaped"):
     assert marker in reap_test
 raw=body("start_p910nd(char *devlp)")
 read=raw.index('read_usb_printer_setting_status("rawd_enable"')

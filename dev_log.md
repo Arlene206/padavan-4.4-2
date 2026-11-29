@@ -1,3 +1,13 @@
+## 2026-11-29 — Update USB-printer NVRAM source contract for bounded child reaping
+
+- Exact b545 SHA `b545de347f69018ff179dbece87d8ce06c474c53`: USB printer NVRAM workflow #46225419594 failed at `scripts/check_usb_printer_nvram.py:122`, whose old assertion required `while (result < 0 && errno == EINTR)`. The production helper was deliberately changed to the shared eight-retry `rc_io_retry_on_eintr()` policy; the same workflow's preceding modem identity/module and WAN status contracts passed.
+- Updated the USB-printer checker to require the shared retry header/call, the eight-retry constant, absence of the old unbounded loop, and the new retry-exhaustion regression.
+- b545 Process inventory #46225419572, USB storage #46225419580 and AI handoff #46225419613 PASS. Process lifecycle #46225419598 failed on a stale direct-`waitpid` assertion now corrected by c5. NVRAM #46225419614 and XY-C1 #46225419616 were still running at last poll.
+- c5 WAN route #46225518658 and AI handoff #46225518630 PASS; Process lifecycle #46225518653 was still running. This commit's exact-head checks remain pending.
+- No local checkout/toolchain is available; GNU89/ASan/UBSan and firmware validation are CI tasks, not claimed locally.
+
+---
+
 ## 2026-11-29 — Update _eval and bridge M2U checker contracts after shared retry abstractions
 
 - Exact a6 source SHA `a6f59a22826d43df57476368282f85ce764d2c72`: GPIO #46225301489 PASS and AI handoff #46225301434 PASS; Process #46225301553 FAIL at `scripts/check_process_lifecycle_integration.py:2978`. The check still called `eval_body.index("ret = waitpid(pid, &status, 0)")` after `_eval()` had been moved to `shutils_sync_waitpid_with_retry()`.
