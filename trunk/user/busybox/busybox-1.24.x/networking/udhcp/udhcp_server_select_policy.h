@@ -15,4 +15,11 @@ udhcp_server_select_interrupted(int select_result, int error_number)
     return select_result < 0 && error_number == EINTR;
 }
 
+/* A non-EINTR select failure is not recoverable by rebuilding fd_set. */
+static inline int
+udhcp_server_select_requires_shutdown(int select_result, int error_number)
+{
+    return select_result < 0 && error_number != EINTR;
+}
+
 #endif /* UDHCP_SERVER_SELECT_POLICY_H */

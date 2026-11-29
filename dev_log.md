@@ -1,3 +1,15 @@
+## 2026-11-29 — Stop DHCP server busy-loop after fatal select failure
+
+- Parent main SHA: `9e3a638ebde3d79a142a6cc76e6311ca0c1b66bf`; resulting source/test/documentation change is THIS COMMIT.
+- Source review found that `udhcpd_main()` retried every non-`EINTR` `select()` failure after logging only a generic message. A permanently invalid descriptor could therefore cause an unbounded busy loop and prevent the DHCP self-pipe path from servicing SIGTERM.
+- Preserve the existing `EINTR` behavior, but treat other negative select results as fatal: log the underlying errno, flush lease state, set a nonzero exit result, and use the existing PID-file cleanup path.
+- Extended the GNU89 policy fixture for `EBADF`, `EIO`, zero errno, `EINTR`, timeout and ready results. The source checker requires lease persistence and nonzero exit before any attempt to read the self-pipe. Existing workflow path filters cover the production source and test; XY-C1 path detection already includes `dhcpd.c`.
+- No local checkout or local compile is available. Exact-head UDHCP select/source-contract and XY-C1 Build/TRX/artifact validation are pending on THIS COMMIT.
+- Parent exact-head detect-link #46316178368, AI docs #46316178357, MiniUPnP #46316178388 and Process inventory #46316178387 PASS; NVRAM #46316178383 was IN_PROGRESS at last check.
+- Next: require exact-head UDHCP select PASS, then inspect the XY-C1 Build/TRX/artifact steps for this source SHA.
+
+---
+
 ## 2026-11-29 — Repair stale callback reference in LED policy regression
 
 - Exact-head detect-link run #46316004426 on `05fe7b4d9de33a66a49eb16a5742846da36ed671` failed while compiling `detect_link_notification_policy.c`: `test_negative_front_led_write_failure_is_preserved()` still referenced the removed `count_front_led_refresh` callback.

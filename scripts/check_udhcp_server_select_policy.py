@@ -15,11 +15,18 @@ select_call = dhcpd.index("retval = select(", fdset)
 interrupt = dhcpd.index(
     "udhcp_server_select_interrupted(retval, errno)", select_call
 )
-signal_read = dhcpd.index("switch (udhcp_sp_read(&rfds))", interrupt)
-assert fdset < select_call < interrupt < signal_read
+fatal = dhcpd.index("udhcp_server_select_requires_shutdown(retval, errno)", interrupt)
+error_log = dhcpd.index('bb_perror_msg("select failed; stopping DHCP server")', fatal)
+persist = dhcpd.index("write_leases();", error_log)
+nonzero_exit = dhcpd.index("retval = 1;", persist)
+exit_path = dhcpd.index("goto ret;", nonzero_exit)
+signal_read = dhcpd.index("switch (udhcp_sp_read(&rfds))", fatal)
+assert fdset < select_call < interrupt < fatal < error_log < persist < nonzero_exit < exit_path < signal_read
 assert "if (retval < 0 && udhcp_server_select_interrupted(retval, errno))\n\t\t\tcontinue;" in dhcpd
 assert "if (retval < 0 && errno != EINTR)" not in dhcpd
+assert 'log1("Error on select");' not in dhcpd
 assert "return select_result < 0 && error_number == EINTR;" in policy
+assert "return select_result < 0 && error_number != EINTR;" in policy
 
 for token in (
     "test_only_interrupted_select_requests_a_fresh_wait",
@@ -27,6 +34,10 @@ for token in (
     "udhcp_server_select_interrupted(-1, EIO)",
     "udhcp_server_select_interrupted(0, EINTR)",
     "udhcp_server_select_interrupted(1, EINTR)",
+    "test_fatal_select_failure_requires_shutdown",
+    "udhcp_server_select_requires_shutdown(-1, EBADF)",
+    "udhcp_server_select_requires_shutdown(-1, EIO)",
+    "udhcp_server_select_requires_shutdown(-1, EINTR)",
 ):
     assert token in test
 

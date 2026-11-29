@@ -474,9 +474,12 @@ int udhcpd_main(int argc UNUSED_PARAM, char **argv)
 		 */
 		if (retval < 0 && udhcp_server_select_interrupted(retval, errno))
 			continue;
-		if (retval < 0) {
-			log1("Error on select");
-			continue;
+		if (retval < 0 && udhcp_server_select_requires_shutdown(retval, errno)) {
+			/* A broken descriptor cannot be recovered by a tight select retry. */
+			bb_perror_msg("select failed; stopping DHCP server");
+			write_leases();
+			retval = 1;
+			goto ret;
 		}
 
 		switch (udhcp_sp_read(&rfds)) {
