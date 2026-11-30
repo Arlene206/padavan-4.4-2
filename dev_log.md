@@ -1,3 +1,15 @@
+## 2026-11-30 — Validate fixed-width scalar DHCPv4 option lengths
+
+- Parent main SHA: `ff7d4810a1971f263e3f5c5888dc56d70f67cfee`; production `fill_envp()`, scalar-width policy, GNU89 regression, Python source contract, session handoff and dev log are committed atomically in THIS COMMIT.
+- The DHCP option formatter `xmalloc_optname_optval()` consumes a value repeatedly in `option_type`-sized chunks, even for non-list options; its source contains an explicit TODO noting that repetition should only be allowed for `OPTION_LIST`. This left single-value DHCP fields vulnerable to malformed lengths being interpreted as multiple values or silently truncated.
+- Added `udhcpc_fixed_width_scalar_option_is_well_formed()` and applied it to non-list `OPTION_IP`, `OPTION_U8`, `OPTION_U16`, `OPTION_U32` and `OPTION_S32` values using `dhcp_option_lengths[option_type]`. Malformed lengths are converted to `!invalid!` before generic conversion, while true lists and variable/custom formats retain their existing parsers.
+- Added GNU89 regression coverage for valid 1/2/4-byte widths, absent/zero, short, overlong, mismatched widths and invalid NULL/zero-width arguments; extended the Python source contract to verify the production fail-closed ordering.
+- Parent AP Process regression #46338253515 PASS; Process inventory #46338253439, AI docs #46338253469, MiniUPnP NFQUEUE/select/UDP #46338253522/#46338253401/#46338253395 and 802.1x #46338253470 PASS. Parent XY-C1 #46338253380 is marked success but Build XY-C1, TRX and artifact upload were SKIPPED, so no firmware L3 claim is made.
+- No local compile or physical router test is available. Exact-head DHCP source/test workflow and firmware validation are pending at commit creation.
+- Next: verify the scalar-width DHCP regression on this SHA and require an actual XY-C1 Build/TRX/artifact sequence rather than interpreting skipped steps as PASS.
+
+---
+
 ## 2026-11-30 — Clear previous AP output before symlink fixture
 
 - Parent main SHA: `64b567f6a83bb7cf2e442090e5319a554de10285`; AP shell regression, handoff and dev log are committed atomically in THIS COMMIT.

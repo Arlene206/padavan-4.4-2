@@ -423,6 +423,25 @@ fill_envp = function_body(dhcpc, "static char **fill_envp(struct dhcp_packet *pa
 ip_lists_guard = fill_envp.index(
     "udhcpc_fixed_width_option_list_is_well_formed("
 )
+scalar_guard = fill_envp.index(
+    "udhcpc_fixed_width_scalar_option_is_well_formed("
+)
+scalar_invalid = fill_envp.index(
+    'xasprintf("%s=!invalid!", opt_name)', scalar_guard
+)
+scalar_convert = fill_envp.index(
+    "xmalloc_optname_optval(temp, &dhcp_optflags[i], opt_name)",
+    scalar_guard
+)
+assert "!(dhcp_optflags[i].flags & OPTION_LIST)" in fill_envp
+for scalar_type in ("OPTION_IP", "OPTION_U8", "OPTION_U16", "OPTION_U32", "OPTION_S32"):
+    assert "option_type == " + scalar_type in fill_envp
+assert "dhcp_option_lengths[option_type]" in fill_envp
+assert scalar_guard < scalar_invalid < scalar_convert
+assert "udhcpc_fixed_width_scalar_option_is_well_formed" in policy
+assert "test_fixed_width_scalar_options_require_exact_size" in test
+assert "test_fixed_width_scalar_options_require_exact_size() != 0" in test
+
 static_routes_guard = fill_envp.index(
     "udhcpc_static_routes_option_is_well_formed("
 )

@@ -602,6 +602,23 @@ static char **fill_envp(struct dhcp_packet *packet)
 				*curr = xmalloc_optname_optval(
 					temp, &dhcp_optflags[i], opt_name);
 #endif
+		} else if (!(dhcp_optflags[i].flags & OPTION_LIST) &&
+			   (option_type == OPTION_IP ||
+			    option_type == OPTION_U8 ||
+			    option_type == OPTION_U16 ||
+			    option_type == OPTION_U32 ||
+			    option_type == OPTION_S32)) {
+			unsigned int option_length = temp[-OPT_DATA + OPT_LEN];
+			unsigned int scalar_width = dhcp_option_lengths[option_type];
+
+			/* Scalar options must not be formatted as repeated values or
+			 * silently truncated when their payload width is malformed. */
+			if (!udhcpc_fixed_width_scalar_option_is_well_formed(
+				    temp, option_length, scalar_width))
+				*curr = xasprintf("%s=!invalid!", opt_name);
+			else
+				*curr = xmalloc_optname_optval(
+					temp, &dhcp_optflags[i], opt_name);
 		} else {
 			*curr = xmalloc_optname_optval(temp, &dhcp_optflags[i], opt_name);
 		}

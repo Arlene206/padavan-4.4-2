@@ -146,6 +146,34 @@ static int test_fixed_width_option_lists_reject_partial_tuples(void)
 }
 
 
+static int test_fixed_width_scalar_options_require_exact_size(void)
+{
+	static const uint8_t scalar_value[] = { 1, 2, 3, 4 };
+
+	/* U8, U16, IPv4/U32 and S32 are single fixed-width values. */
+	CHECK(udhcpc_fixed_width_scalar_option_is_well_formed(
+		scalar_value, 1U, 1U));
+	CHECK(udhcpc_fixed_width_scalar_option_is_well_formed(
+		scalar_value, 2U, 2U));
+	CHECK(udhcpc_fixed_width_scalar_option_is_well_formed(
+		scalar_value, 4U, 4U));
+
+	CHECK(!udhcpc_fixed_width_scalar_option_is_well_formed(
+		scalar_value, 0U, 1U));
+	CHECK(!udhcpc_fixed_width_scalar_option_is_well_formed(
+		scalar_value, 1U, 2U));
+	CHECK(!udhcpc_fixed_width_scalar_option_is_well_formed(
+		scalar_value, 3U, 4U));
+	CHECK(!udhcpc_fixed_width_scalar_option_is_well_formed(
+		scalar_value, 5U, 4U));
+	CHECK(!udhcpc_fixed_width_scalar_option_is_well_formed(
+		scalar_value, 4U, 2U));
+	CHECK(!udhcpc_fixed_width_scalar_option_is_well_formed(NULL, 0U, 4U));
+	CHECK(!udhcpc_fixed_width_scalar_option_is_well_formed(
+		scalar_value, 4U, 0U));
+	return 0;
+}
+
 static int test_static_routes_reject_malformed_trailing_tuples(void)
 {
 	static const uint8_t default_route[] = {
@@ -1221,6 +1249,7 @@ int main(void)
 	    test_dhcp_option_overload_is_a_validated_single_byte() != 0 ||
 	    test_dhcp_option_overload_is_unique_to_main_field() != 0 ||
 	    test_fixed_width_option_lists_reject_partial_tuples() != 0 ||
+	    test_fixed_width_scalar_options_require_exact_size() != 0 ||
 	    test_static_routes_reject_malformed_trailing_tuples() != 0 ||
 	    test_6rd_option_rejects_invalid_prefixes_and_partial_br_addresses() != 0 ||
 	    test_subnet_mask_requires_contiguous_network_bits() != 0 ||

@@ -172,6 +172,17 @@ udhcpc_fixed_width_option_list_is_well_formed(const uint8_t *option,
 	return length % tuple_length == 0U;
 }
 
+/* A non-list DHCP scalar must contain exactly one value of its encoded width.
+ * The generic formatter otherwise accepts repeated values and may discard a
+ * malformed trailing fragment. */
+static inline int
+udhcpc_fixed_width_scalar_option_is_well_formed(const uint8_t *option,
+						unsigned int length,
+						unsigned int value_width)
+{
+	return option != NULL && value_width != 0U && length == value_width;
+}
+
 /* DHCP classless-route options are a sequence of prefix + router tuples.
  * A truncated or invalid trailing tuple must not be silently discarded by
  * xmalloc_optname_optval(), which otherwise returns the valid prefix. */
