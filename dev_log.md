@@ -1,3 +1,10 @@
+## 2026-11-30 14:13 UTC+8 — Bring VPN roadmap below the handoff size limit
+
+- Follow-up to `58121a2ed2c16770789bf3334624de46b871f2ca`: the first exact-head AI handoff contract failed because `REFACTOR_ROADMAP.md` was 131,200 bytes, 128 bytes above its 131,072-byte hard limit.
+- This docs-only correction compresses the VPN module summary without dropping the bounded lease-write EINTR fix or its validation boundary.
+- The VPN server lifecycle workflow #46364509586 passed on `58121a2`; the docs failure was isolated to the roadmap byte limit. Exact-head AI handoff validation for THIS COMMIT remains pending.
+- No firmware source changed; this correction adds no new firmware/L3 claim.
+
 ## 2026-11-30 14:10 UTC+8 — Bound VPN server lease append EINTR retries
 
 - Base main SHA: `0518538d167b484bc2637baba33d3a0b9587582d`; resulting SHA: THIS COMMIT (resolve from live main during the next recovery).
