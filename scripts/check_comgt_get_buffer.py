@@ -7,6 +7,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/comgt-0.32/comgt.c").read_text()
 POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_get_buffer_policy.h").read_text()
+STRING_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_string_policy.h").read_text()
 TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy_test.c").read_text()
 RUNNER = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh").read_text()
 WORKFLOW = (ROOT / ".github/workflows/comgt-get-buffer.yml").read_text()
@@ -48,6 +49,38 @@ require("strcpy(stringvars[index],string);" in doget,
         "bounded response is not copied to the destination variable")
 require("string[b++]" not in doget and "string[b]" not in doget,
         "unbounded GET writes remain in the input loop")
+
+string_match = re.search(r"(?m)^void getstring\(void\)\s*\{", SOURCE)
+require(string_match is not None, "getstring definition is missing")
+string_end = SOURCE.index("\n/* Get a value, multiply by a hundred", string_match.start())
+getstring = SOURCE[string_match.start():string_end]
+compact_getstring = re.sub(r"\s+", "", getstring)
+require('#include "comgt_string_policy.h"' in SOURCE,
+        "production source does not include the bounded string policy")
+for helper in ("comgt_string_append(", "comgt_string_append_n(",
+               "comgt_string_append_char(", "comgt_string_appendf(",
+               "comgt_string_copy("):
+    require(helper in getstring, f"getstring bypasses {helper}")
+for unsafe in ("strcat(", "strcpy(", "sprintf(", "string[p++]",
+               "toto[a++]", "toto[c++]"):
+    require(unsafe not in getstring, f"unbounded string composition remains: {unsafe}")
+require("while((c=fgetc(fp))!=EOF)" in compact_getstring,
+        "rpipe does not drain child output")
+require("comgt_get_buffer_append(string,sizeof(string),&used,&truncated," in compact_getstring,
+        "rpipe output does not use bounded storage")
+require("pending!='\\n'" in compact_getstring,
+        "rpipe does not preserve a final non-newline byte")
+require("if(truncated)serror(\"String too long\",7);" in compact_getstring,
+        "rpipe truncation is not reported after draining")
+require("getcwd(string,sizeof(string))==NULL" in compact_getstring,
+        "cwd expansion does not check bounded getcwd failure")
+for marker in ("capacity - used - 1", "memmove(buffer + used, suffix, suffix_length)",
+               "(size_t)written >= available", "errno = EOVERFLOW"):
+    require(marker in STRING_POLICY, f"string policy is missing {marker}")
+for marker in ("test_string_append_overflow_is_atomic",
+               "test_string_copy_append_and_overlap", "test_formatted_append",
+               "EOVERFLOW", "comgt bounded modem GET buffer regression"):
+    require(marker in TEST, f"string composition regression is missing {marker}")
 
 for marker in ("capacity == 0", "*used >= capacity", "*used == capacity - 1",
                "*truncated = 1", "buffer[*used] = '\\0'"):

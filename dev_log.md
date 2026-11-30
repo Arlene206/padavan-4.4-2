@@ -1,3 +1,12 @@
+## 2026-11-30 — Bound comgt string-literal and expansion composition
+
+- Found additional memory-corruption paths in `comgt-0.32:getstring()`: quoted/unquoted script characters, string variables, device/script/baud/time expansions, formatting functions and recursive transformations used unchecked append/copy/format operations against the fixed 1024-byte `string` and 1024-byte temporary `toto`. The previous GET/hard-string guards did not cover this general parser.
+- Added a reusable bounded string policy for exact-byte, C-string, character, copy and formatted append operations. Every parser branch now checks capacity before publishing new data; overflowing composed strings fail closed instead of overwriting adjacent state. Overlapping `sprintf` source/destination operations were removed.
+- `$rpipe()` now drains child output after reaching the buffer limit, checks read and `pclose()` errors, and fails closed on truncation. A one-byte pending window allows a final newline to be stripped without rejecting a full 1023-byte payload, while preserving a final non-newline byte.
+- Extended GNU89/Werror/ASan/UBSan boundary, canary, overlap, copy and formatted-output regressions; added source contracts and a dedicated workflow path for the new policy header. An isolated policy prototype had already passed locally; exact-head combined host regression, AI docs and XY-C1 Build/TRX/artifact are pending on this commit.
+
+---
+
 ## 2026-11-30 — Reject parent traversal in privileged config-file path walks
 
 - `config_file_open_parent_dir()` rejected a final `..` but opened intermediate `..` with `openat()`. This allowed relative privileged target paths to climb out of the caller's starting directory, weakening the directory-pinning boundary.

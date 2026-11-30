@@ -42,6 +42,7 @@
 #include <sys/stat.h>
 #include "comgt.h"
 #include "comgt_get_buffer_policy.h"
+#include "comgt_string_policy.h"
 
 
 
@@ -581,14 +582,20 @@ void getstring(void) {
   FILE *fp;
   time_t t;
   unsigned int a,b;
-  int c,p=0;
+  size_t length, used;
+  int c, pending, truncated;
   unsigned char ch,match;
+  char *text;
+  char toto[STRINGL];
+
   string[0]=0;
   skipspaces();
   if(script[pc]!='"' && script[pc]!='\'' && script[pc]!='$' ) {
     serror("Expected a string",7);
   }
-  while(script[pc]!=' ' && script[pc]!='\t' && script[pc]!='\n' && script[pc]!=','  && script[pc]!=')' && script[pc]!='=' && script[pc]!='<' && script[pc]!='>' && script[pc]!='!' ) {
+  while(script[pc]!=' ' && script[pc]!='\t' && script[pc]!='\n' &&
+        script[pc]!=',' && script[pc]!=')' && script[pc]!='=' &&
+        script[pc]!='<' && script[pc]!='>' && script[pc]!='!' ) {
     if(script[pc]=='+') pc++;
     skipspaces();
     if( (script[pc]=='$' && script[pc+1]>='a' && script[pc+1]<='z' &&
@@ -600,26 +607,56 @@ void getstring(void) {
       getopen();
       if(strcmp(token,"time")==0) {
         t=time(0);
-        strcat(string,ctime(&t));
-        string[strlen(string)-1]=0;
+        text=ctime(&t);
+        if(text==NULL) serror("Could not read current time",4);
+        length=strlen(text);
+        if(length>0 && text[length-1]=='\n') length--;
+        if(comgt_string_append_n(string,sizeof(string),text,length)!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"rpipe")==0) {
-        char toto[STRINGL];
-        strcpy(toto,string);
+        if(comgt_string_copy(toto,sizeof(toto),string)!=0)
+          serror("String too long",7);
         getstring();
         if((fp=popen(string,"r"))==NULL) serror("Could not popen!",4);
-        fgets(string,STRINGL-1,fp);
-        string[strlen(string)-1]=0;
-        pclose(fp);
-        strcat(toto,string);
-        strcpy(string,toto);
+
+        /* Delay one byte so a final newline is not counted against capacity. */
+        used=0;
+        truncated=0;
+        pending=-1;
+        string[0]=0;
+        while((c=fgetc(fp))!=EOF) {
+          if(pending>=0 &&
+             comgt_get_buffer_append(string,sizeof(string),&used,&truncated,
+                                     (unsigned char)pending)<0) {
+            (void)pclose(fp);
+            serror("Could not read pipe output",4);
+          }
+          pending=c;
+        }
+        if(ferror(fp)) {
+          (void)pclose(fp);
+          serror("Could not read pipe output",4);
+        }
+        if(pclose(fp)==-1) serror("Could not close pipe",4);
+        if(pending>=0 && pending!='\n' &&
+           comgt_get_buffer_append(string,sizeof(string),&used,&truncated,
+                                   (unsigned char)pending)<0)
+          serror("Could not read pipe output",4);
+        if(truncated) serror("String too long",7);
+        if(comgt_string_append(toto,sizeof(toto),string)!=0 ||
+           comgt_string_copy(string,sizeof(string),toto)!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"env")==0) {
-        char toto[STRINGL];
-        strcpy(toto,string);
+        if(comgt_string_copy(toto,sizeof(toto),string)!=0)
+          serror("String too long",7);
         getstring();
-        if(getenv(string)) strcat(toto,(char *)getenv(string));
-        strcpy(string,toto);
+        text=getenv(string);
+        if(text!=NULL && comgt_string_append(toto,sizeof(toto),text)!=0)
+          serror("String too long",7);
+        if(comgt_string_copy(string,sizeof(string),toto)!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"hms")==0) {
         long sec,min,hour;
@@ -628,134 +665,150 @@ void getstring(void) {
         sec-=min*60L;
         hour=min/60L;
         min-=hour*60L;
-        sprintf(string,"%s%02ld:%02ld:%02ld",string,hour,min,sec);
+        if(comgt_string_appendf(string,sizeof(string),"%02ld:%02ld:%02ld",
+                                hour,min,sec)!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"dev")==0) {
-        strcat(string,device);
+        if(comgt_string_append(string,sizeof(string),device)!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"cwd")==0) {
-        getcwd(string,STRINGL);
+        if(getcwd(string,sizeof(string))==NULL)
+          serror("Could not get current directory",4);
       }
       else if(strcmp(token,"baud")==0) {
-        strcat(string,cspeed);
+        if(comgt_string_append(string,sizeof(string),cspeed)!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"str")==0 || strcmp(token,"ltoa")==0) {
-        sprintf(string,"%s%ld",string,getvalue());
+        if(comgt_string_appendf(string,sizeof(string),"%ld",getvalue())!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"hexu")==0) {
-        sprintf(string,"%s%lX",string,getvalue());
+        if(comgt_string_appendf(string,sizeof(string),"%lX",
+                                (unsigned long)getvalue())!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"hex")==0) {
-        sprintf(string,"%s%lx",string,getvalue());
+        if(comgt_string_appendf(string,sizeof(string),"%lx",
+                                (unsigned long)getvalue())!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"oct")==0) {
-        sprintf(string,"%s%lo",string,getvalue());
+        if(comgt_string_appendf(string,sizeof(string),"%lo",
+                                (unsigned long)getvalue())!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"dirname")==0) {
-        char toto[STRINGL];
-        strcpy(toto,string);
+        if(comgt_string_copy(toto,sizeof(toto),string)!=0)
+          serror("String too long",7);
         getstring();
         b=0;
-        for(a=0;a<strlen(string);a++) {
+        length=strlen(string);
+        for(a=0;a<length;a++) {
           if(string[a]=='/' || string[a]=='\\') b=a;
         }
         string[b]=0;
-        strcat(toto,string);
-        strcpy(string,toto);
+        if(comgt_string_append(toto,sizeof(toto),string)!=0 ||
+           comgt_string_copy(string,sizeof(string),toto)!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"tolower")==0) {
-        char toto[STRINGL];
-        strcpy(toto,string);
+        if(comgt_string_copy(toto,sizeof(toto),string)!=0)
+          serror("String too long",7);
         getstring();
-        for(a=0;a<strlen(string);a++) {
-          if(string[a]>='A' && string[a]<='Z' ) string[a]=string[a]-'A'+'a';
+        length=strlen(string);
+        for(a=0;a<length;a++) {
+          if(string[a]>='A' && string[a]<='Z') string[a]=string[a]-'A'+'a';
         }
-        strcat(toto,string);
-        strcpy(string,toto);
+        if(comgt_string_append(toto,sizeof(toto),string)!=0 ||
+           comgt_string_copy(string,sizeof(string),toto)!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"toupper")==0) {
-        char toto[STRINGL];
-        strcpy(toto,string);
+        if(comgt_string_copy(toto,sizeof(toto),string)!=0)
+          serror("String too long",7);
         getstring();
-        for(a=0;a<strlen(string);a++) {
-          if(string[a]>='a' && string[a]<='z' ) string[a]=string[a]-'a'+'A';
+        length=strlen(string);
+        for(a=0;a<length;a++) {
+          if(string[a]>='a' && string[a]<='z') string[a]=string[a]-'a'+'A';
         }
-        strcat(toto,string);
-        strcpy(string,toto);
+        if(comgt_string_append(toto,sizeof(toto),string)!=0 ||
+           comgt_string_copy(string,sizeof(string),toto)!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"basename")==0) {
-        char toto[STRINGL];
-        strcpy(toto,string);
+        if(comgt_string_copy(toto,sizeof(toto),string)!=0)
+          serror("String too long",7);
         getstring();
         b=0;
-        for(a=0;a<strlen(string);a++) {
+        length=strlen(string);
+        for(a=0;a<length;a++) {
           if(string[a]=='/' || string[a]=='\\') b=a+1;
         }
-        a=strlen(toto);
-        while(string[b]) toto[a++]=string[b++];
-        toto[a]=0;
-        strcpy(string,toto);
+        if(comgt_string_append(toto,sizeof(toto),string+b)!=0 ||
+           comgt_string_copy(string,sizeof(string),toto)!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"script")==0) {
-        strcat(string,scriptfile);
+        if(comgt_string_append(string,sizeof(string),scriptfile)!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"right")==0) {
-        char toto[STRINGL];
-        strcpy(toto,string);
+        if(comgt_string_copy(toto,sizeof(toto),string)!=0)
+          serror("String too long",7);
         getstring();
         getcomma();
         b=getvalue();
-        if(b>strlen(string)) serror("String is shorter than second argument",7);
-        c=strlen(toto);
-        a=strlen(string)-b;
-        while(b!=0 && string[a]!=0) {
-          toto[c++]=string[a++];
-          b--;
-        }
-        toto[c]=0;
-        strcpy(string,toto);
+        length=strlen(string);
+        if((size_t)b>length)
+          serror("String is shorter than second argument",7);
+        if(comgt_string_append_n(toto,sizeof(toto),string+length-b,b)!=0 ||
+           comgt_string_copy(string,sizeof(string),toto)!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"left")==0) {
-        char toto[STRINGL];
-        strcpy(toto,string);
+        if(comgt_string_copy(toto,sizeof(toto),string)!=0)
+          serror("String too long",7);
         getstring();
         getcomma();
         b=getvalue();
-        if(b>strlen(string)) serror("String is shorter than second argument",7);
-        c=strlen(toto);
-        a=0;
-        while(b!=0 && string[a]!=0) {
-          toto[c++]=string[a++];
-          b--;
-        }
-        toto[c]=0;
-        strcpy(string,toto);
+        length=strlen(string);
+        if((size_t)b>length)
+          serror("String is shorter than second argument",7);
+        if(comgt_string_append_n(toto,sizeof(toto),string,b)!=0 ||
+           comgt_string_copy(string,sizeof(string),toto)!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"mid")==0) {
-        char toto[STRINGL];
-        strcpy(toto,string);
+        if(comgt_string_copy(toto,sizeof(toto),string)!=0)
+          serror("String too long",7);
         getstring();
         getcomma();
         a=getvalue();
         getcomma();
         b=getvalue();
-        if(a>strlen(string)) serror("String is shorter than second argument",7);
-        c=strlen(toto);
-        while(b!=0 && string[a]!=0) {
-          toto[c++]=string[a++];
-          b--;
-        }
-        toto[c]=0;
-        strcpy(string,toto);
+        length=strlen(string);
+        if((size_t)a>length)
+          serror("String is shorter than second argument",7);
+        if((size_t)b>length-a) b=(unsigned int)(length-a);
+        if(comgt_string_append_n(toto,sizeof(toto),string+a,b)!=0 ||
+           comgt_string_copy(string,sizeof(string),toto)!=0)
+          serror("String too long",7);
       }
       else if(strcmp(token,"sex")==0) {
-        strcat(string,"You're a naughty boy, you!");
+        if(comgt_string_append(string,sizeof(string),
+                               "You're a naughty boy, you!")!=0)
+          serror("String too long",7);
       }
       else serror("Invalid string funtion",5);
       getclose();
     }
     else if(script[pc]=='$') {
-      strcat(string,stringvars[getstringindex()]);
+      text=stringvars[getstringindex()];
+      if(text!=NULL && comgt_string_append(string,sizeof(string),text)!=0)
+        serror("String too long",7);
     }
     else if(script[pc]=='"' || script[pc]=='\'') {
       match=script[pc++];
@@ -798,16 +851,16 @@ void getstring(void) {
           }
           pc++;
         }
-        p=strlen(string);
-        string[p++]=ch;
-        string[p]=0;
+        if(comgt_string_append_char(string,sizeof(string),ch)!=0)
+          serror("String too long",7);
       }
       pc++; /* Space over quote */
     }
     else {
-      p=strlen(string);
-      string[p++]=script[pc++];
-      string[p]=0;
+      if(comgt_string_append_char(string,sizeof(string),
+                                  (unsigned char)script[pc])!=0)
+        serror("String too long",7);
+      pc++;
     }
   }
 }
