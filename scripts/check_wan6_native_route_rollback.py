@@ -64,6 +64,9 @@ def main() -> None:
     rollback = body.split("native_failed:", 1)
     assert len(rollback) == 2, "native failure rollback label is missing"
     rollback_body = rollback[1]
+    assert "int ipv6_type, allow_ra = 0, status, operation_status;" in body
+    assert "allow_ra = !wan_dhcp_enabled;" in body
+    assert "control_if_ipv6_autoconf(wan_ifname, allow_ra)" in body
 
     for route_kind in (
         "WAN6_NATIVE_ROUTE_STATIC_GATEWAY",

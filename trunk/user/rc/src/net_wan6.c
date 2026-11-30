@@ -1553,7 +1553,7 @@ wan6_native_route_delete(void *opaque, enum wan6_native_route_kind kind)
 
 int wan6_up(char *wan_ifname, int unit)
 {
-	int ipv6_type, allow_ra, status, operation_status;
+	int ipv6_type, allow_ra = 0, status, operation_status;
 	int wan_dhcp_enabled = 0, wan_priv_enabled = 0, privacy_enabled = 0;
 	int address_added, radv_touched;
 	int autoconf_touched, privacy_touched, dhcp6_start_attempted;
