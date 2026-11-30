@@ -2,34 +2,31 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; work only on `main`.
-- Active MTD private-stage PID fix is on source commit `8502322a7aba763a719247fdc3604d8ca475455b`; the matching static source contract correction is `2e0953324cf564773720fca1ad977420d6c29170`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. PR #1 remains closed/unmerged; unmerged AliDDNS changes still require a bounded port assessment.
-- Startup recovery and branch inventory were completed once; do not repeat without a material state change.
-- No local checkout/host build is available.
+- Repository: `Arlene206/padavan-4.4-2`; work only on `main`. Checkpoint parent SHA: `6f3f2a332fce1e6ea18f79ae883e7528ac305d0e`.
+- Startup recovery and branch inventory were completed once; do not repeat without a material state change. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- PR #1 is closed/unmerged and must not be developed on or re-ported: its valid CA trust-store propagation and secret-safe HMAC helper were ported to main in `74b66ff960457379518d13c723c44a3515e6a228`; bounded HMAC I/O retry hardening followed in `2e87df72c5905f7aaa8dd54b6f5b17b68554fdbf`. Exact AliDDNS workflows #43251115223 and #46132321082 PASS.
+- No local checkout/host build is available. Use exact-SHA GitHub Actions; router hardware L4 remains unverified.
 - `REFACTOR_ROADMAP.md` remains near the 128 KiB limit; do not append without rotation/reduction.
 
 ## Active task
 
-- SmartDNS source commit `9fcb32ef5c1ef79f2de9c8e3a74544c558f48b15` fixes incomplete daemon inventory: `pidof` can omit the real daemon while returning an impostor, so the lifecycle helper now scans procfs and validates executable, full argv and start-time identity before classifying process state. New omitted-by-pidof regression passes.
-- Its process inventory workflow #46418808252 and full lifecycle regression #46418808401 PASS. DNSMasq regression initially failed on stale assertions, corrected by test-only commit `c597ba515d5749a3fb17711cc53f903acb9caf35`; rerun #46419098585 PASS.
-- SmartDNS `9fcb32ef` process inventory #46418808252 and lifecycle regression #46418808401 PASS; DNSMasq rerun #46419098585 PASS. MTD stage PID fix `8502322a7aba763a719247fdc3604d8ca475455b` changed both allocator and cleanup to the real shell PID. USB run #46421077663 passed the real allocator/cleanup runtime regression and failed only at an umbrella checker with stale PID expectations; checker follow-ups `9bf45413` and `7fca5171` still had a stale suffix, corrected in `2e0953324cf564773720fca1ad977420d6c29170`. Exact USB storage #46421811672 and XY-C1 #46421811901 are now running; no L3 claim yet.
-- NFS-utils source-integrity fix `d2b93f77321e53a54f756444cf4a0415513c2f92` passed exact host checks and actual archive digest verification (#46416365893 and #46416691301); same-source XY-C1 #46416365728 subsequently PASS including Build, TRX, artifact.
-- LPRng source SHA `557845b591af25c0b843f3aa00c1e7059c7e5e6b`: LPRng ASan/UBSan workflow #46415376695 and XY-C1 #46415376371 PASS including Build/TRX/artifact.
-- p910nd SIGPIPE/lock regression #46418614277 PASS on exact source `c2be05c98f3e646e61b473fc5810d49ff134a331`; this older-SHA result does not validate the current MTD tree.
-- USB modem `15ed6b5` L3 PASS (#46412752775); DHCPv6 `53e8535` / `11c20af` L3 PASS; networkmap `d2c620c` L3 PASS.
-- Physical router L4 remains unverified.
+- MTD private-stage ownership is corrected in production commit `8502322a7aba763a719247fdc3604d8ca475455b`: allocator uses `candidate="${prefix}.stage.$$. ${attempt}"` with no space between the PID and attempt in source (`candidate="${prefix}.stage.$$.\${attempt}"`); cleanup uses `pid_suffix=".stage.$$."`. Static contract is corrected in `2e0953324cf564773720fca1ad977420d6c29170`. USB storage hotplug #46421811672 PASS. Exact production-source XY-C1 #46421077658 PASS including Build XY-C1, TRX verification and artifact upload; this closes L3 for the MTD production SHA. The later checker-only XY run #46421811901 skipped firmware build/TRX/artifact and is not L3 evidence.
+- AliDDNS retry cooldown path quoting is fixed in `6f3f2a332fce1e6ea18f79ae883e7528ac305d0e`: the existence test and both content reads now quote `"$relock"`. Regression uses an `ALIDDNS_RELOCK_PATH` containing spaces, asserts the path reaches `cat` as one argument and makes the fallback NVRAM path fail if cooldown detection is bypassed. Exact AliDDNS workflow #46423052492 PASS with the new marker; HTTPD security #46423052487 and Process inventory #46423052575 also PASS.
+- Exact-current-main XY-C1 #46423052600 is still building on `6f3f2a3`; Build XY-C1 is in progress and TRX/artifact are pending. Do not claim L3 for this newer source SHA until all three steps pass.
+- SmartDNS procfs inventory/lifecycle and DNSMasq regressions passed on their recorded SHAs; do not re-audit. p910nd SIGPIPE workflow #46418614277 PASS on older source `c2be05c`; that is not a current-head check.
+- USB modem `15ed6b5`, DHCPv6 `53e8535/11c20af`, Networkmap `d2c620c`, LPRng `557845b` and NFS-utils `d2b93f7` have their respective previously recorded L3 results; physical router L4 remains unverified.
 
 ## Verification boundary
 
-- Current main includes the correct MTD stage PID source fix `8502322` and its exact static-contract correction `2e0953324cf564773720fca1ad977420d6c29170`. USB storage #46421811672 is in progress at BusyBox ash integration (step 17); XY-C1 #46421811901 is in progress before firmware build. Wait for exact-head results, and investigate any newly failing checks; no L3 claim yet.
-- Exact `8502322` Process inventory #46421077841, MTD save/backup #46421077723, GPIO #46421077655, HTTPD security #46421077648 and AI handoff #46421077639 PASS. The USB storage run failed only in checker assertions and has a new exact-source rerun #46421811672. XY-C1 #46421077658 was still in progress at Build at the previous poll; the newer exact run #46421811901 must finish Build, TRX and artifact upload before L3.
-- p910nd SIGPIPE/lock workflow #46418614277 PASS on `c2be05c`; do not apply that result to the current main SHA.
-- NFS XY #46416365728, LPRng XY #46415376371 and p910nd XY #46416850494 completed Build/TRX/artifact successfully on their source SHAs.
-- Hardware-router L4 has not been performed.
+- MTD production fix `8502322a7aba763a719247fdc3604d8ca475455b`: USB storage regression #46421077663 initially passed runtime PID allocation/cleanup and exposed only a stale static assertion; corrected exact-source USB regression #46421811672 PASS. Production XY-C1 #46421077658 PASS: Build XY-C1, Verify TRX output and artifact upload all completed successfully. L3 is verified for this production SHA.
+- Static-only correction `2e0953324cf564773720fca1ad977420d6c29170`: USB storage #46421811672 PASS; XY #46421811901 was overall SUCCESS but Build/TRX/artifact were skipped because this was checker-only, so it is not L3 evidence.
+- AliDDNS retry-lock quote fix `6f3f2a332fce1e6ea18f79ae883e7528ac305d0e`: exact AliDDNS #46423052492 PASS, including shell syntax, API transport, DNS, custom-script, lifecycle lock, fingerprint, CA bootstrap/status, HMAC I/O/privacy and source-contract steps. HTTPD security #46423052487 and Process inventory #46423052575 PASS.
+- XY-C1 #46423052600 for `6f3f2a3` is IN_PROGRESS at Build XY-C1; TRX and artifact upload are pending. Its result is the first action below; no L3 claim for this SHA yet.
+- No local build/host runtime or physical-router L4 was performed. Keep those boundaries explicit.
 
 ## Exact first action for the next GPT
 
-Inspect exact-main USB storage #46421811672 and XY-C1 #46421811901. Confirm the corrected MTD PID source contract and runtime regression pass; require Build, TRX verification and artifact upload on the same SHA before recording L3. Then inspect and port valid unmerged CA-bootstrap/AliDDNS security work from closed PR #1 directly onto main; do not develop on its old head.
+Poll exact-current-source XY-C1 run #46423052600. Require Build XY-C1, Verify TRX output and artifact upload all SUCCESS before assigning L3 to `6f3f2a3`. If it fails, inspect the failing step/log and fix the source; if pending, continue a separate userland stability/security slice. Then update this checkpoint and choose the next unclosed actionable item without repeating completed audits.
 
 ## Mandatory handoff checkpoint
 
