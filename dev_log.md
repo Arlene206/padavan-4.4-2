@@ -1,3 +1,11 @@
+## 2026-11-30 — Run PID-reuse regression against the synthetic procfs inventory
+
+- Parent main SHA: `ce6f2edf1888a533a50d68dec3d99c7869e6ce0d`.
+- Exact AliyunDrive run `#46406290153` still failed the updated PID-reuse assertion: the test used the host `/proc`, where its synthetic PID 12345 directory does not exist. The scanner therefore could not observe the fake process and final revalidation detected the generation change earlier (read 3, not read 5).
+- Point this specific PID-reuse scenario at the already prepared synthetic proc root, so the scanner sees the pidof-reported process and exercises the intended post-scan revalidation path. Restore `ALD_PROC_ROOT=/proc` immediately afterward. The test continues to require UNKNOWN and zero signals.
+
+---
+
 ## 2026-11-30 — Align HTTPD workflow restore checks with the MTD private-stage helper
 
 - Parent main SHA: `6d5b273203fc64eae5e4fea526cfb2bac0a19024`.

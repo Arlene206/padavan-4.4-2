@@ -622,6 +622,8 @@ fi
 }
 
 # Same PID, UID and executable, but a different starttime on the next inventory.
+# Use the synthetic proc root so the full scan observes the same PID that pidof reports.
+ALD_PROC_ROOT="$TEST_PROC_ROOT"
 TEST_PROC_STAT_MODE=reused
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 TEST_RUNNING=1
@@ -640,6 +642,7 @@ fi
   echo "FAIL: PID-reused process received a signal or generation was not rechecked" >&2
   exit 1
 }
+ALD_PROC_ROOT=/proc
 TEST_PROC_STAT_MODE=valid
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 TEST_RUNNING=0
