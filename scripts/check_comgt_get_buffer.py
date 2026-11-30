@@ -272,7 +272,7 @@ compact_error = re.sub(r"\s+", "", serror)
 require("column>(int)sizeof(lmsg)-9" in compact_error and
         "caret+1]=0;" in compact_error,
         "error caret position is not clamped to lmsg capacity")
-require("comgt_string_appendf(lmsg,sizeof(lmsg),\\"Error @%d, line %d, \\",pc,line)" in compact_error and
+require('comgt_string_appendf(lmsg,sizeof(lmsg),"Error @%d, line %d, ",pc,line)' in compact_error and
         "comgt_string_append_n(lmsg,sizeof(lmsg),text,text_length)" in compact_error,
         "dynamic error message text bypasses bounded composition")
 require("lmsg[a+8]" in serror and "(size_t)(a+8)<sizeof(lmsg)-1" in compact_error,

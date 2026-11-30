@@ -2,35 +2,35 @@
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main for this COMGT test slice: `1bf8548fc9901b666e8918079a301eb38f0a851b`. Direct-to-main complete-tree commits only; no branches/PRs. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never touch it. Startup recovery is complete.
-- The full `dev_log.md` history (77 KiB) has been restored; append future entries by prepending, never replacing the history.
+- Repository `Arlene206/padavan-4.4-2`; parent main for this checker correction: `9bf6f72fc30697a8f78316b4e70f0a8a9dce2917`. Main-only complete-tree commits with expected-SHA non-forced ref update. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, never modify. Startup recovery complete; no repeat audit.
+- Full development-log history has been restored and is intact; future entries are prepended.
 
 ## Exact-SHA evidence
 
-- FRP lifecycle #46503842353 on ancestor `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06` failed only because the config test expected a literal dollar instead of its PID token. Commit `1bf8548fc9901b666e8918079a301eb38f0a851b` corrects that assertion; exact-head FRP run #46504514173 was IN_PROGRESS at last poll.
-- AI handoff check #46503842127 on `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06` failed because the log had been truncated to one entry; `1bf8548fc9901b666e8918079a301eb38f0a851b` restores the previous 77 KiB log and adds a new entry. Exact AI docs run #46504514015 was IN_PROGRESS at last poll.
-- On `1bf8548fc9901b666e8918079a301eb38f0a851b`: MiniUPnP NFQUEUE #46504513725 PASS; MiniUPnP UDP #46504513957 PASS. Process lifecycle inventory #46504514142, 802.1x #46504513926 and MiniUPnP select #46504514148 were still IN_PROGRESS at last poll.
-- XY-C1 #46503842297 on the earlier runtime-triggered SHA `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06` passed input/source host gates and had built XY-C1; the job had advanced to artifact upload but still showed IN_PROGRESS. Verify TRX and successful upload before claiming L3.
-- The prior COMGT exact run #46503115977 failed in `test_long_diagnostic_text_is_bounded`: an 8-byte guarded buffer held a 5-byte prefix, leaving only 2 bytes, but the test subtracted 3 for an ellipsis, underflowing `size_t`. Production `printwhere()` already checks `available > 3` before subtracting.
+- FRP lifecycle #46504514173 on `1bf8548fc9901b666e8918079a301eb38f0a851b` PASS; the stale PID-fixture expectation is fixed. AI handoff contract #46504514015 on the same SHA PASS.
+- XY-C1 Firmware Validation #46504707488 on `9bf6f72fc30697a8f78316b4e70f0a8a9dce2917` completed SUCCESS. Verify exact job steps and artifact metadata before claiming the build milestone; no physical router L4 claim.
+- COMGT regression #46504707520 on `9bf6f72fc30697a8f78316b4e70f0a8a9dce2917`: all 11 shell/C regression cases, including long diagnostic truncation, passed. Python checker then failed to parse due malformed quoting at line 275 of `scripts/check_comgt_get_buffer.py`, before source-contract assertions ran. This commit replaces that malformed string with a single-quoted Python literal; rerun exact COMGT Actions.
+- On `9bf6f72fc30697a8f78316b4e70f0a8a9dce2917`: AI docs #46504707541 PASS; Process inventory #46504708519 PASS; MiniUPnP NFQUEUE #46504708339 PASS; UDP #46504707724 PASS; 802.1x #46504707661 PASS; MiniUPnP select #46504707479 PASS. NVRAM boundary audit #46504707454 remains IN_PROGRESS at last poll.
 
 ## Active task
 
-- This commit gives the long-diagnostic test its own 11-byte canary-guarded buffer (5-byte prefix + 2 copied characters + 3-byte ellipsis + NUL) and asserts `available > 3` before subtracting. The bounded production append helper is not changed.
-- Re-run exact-head COMGT host regression and inspect all remaining COMGT source-contract steps. Then continue the FRP and XY-C1 exact-SHA verification.
+- Verify the COMGT checker after correcting its syntax. The shell/C regressions passed on `9bf6f72fc30697a8f78316b4e70f0a8a9dce2917`, including the 11-byte guarded diagnostic buffer and explicit `available > 3` assertion.
+- Continue a separate pending shared SysV binary semaphore verification: `bin_sem_init()` initializes only a newly created semaphore set and attaches to an existing set without `SETALL`; the test now uses only public SysV operations. The dedicated shared-file-lock regression has no current exact rerun recorded; inspect trigger/history and secure a same-SHA run before closing the P2 item.
 
 ## Verification boundary
 
-- COMGT is a test-only correction and is not PASS until the exact new workflow passes.
-- FRP still requires exact-head lifecycle PASS after the PID-fixture correction.
-- L3 requires same-SHA XY-C1 Build, TRX verification and artifact upload. Router runtime/hardware L4 is not claimed.
+- COMGT is not PASS until the checker runs successfully on a new exact SHA.
+- FRP and AI documentation have exact PASS evidence on `1bf8548fc9901b666e8918079a301eb38f0a851b`.
+- XY-C1 #46504707488 is exact-SHA SUCCESS on `9bf6f72fc30697a8f78316b4e70f0a8a9dce2917`; verify Build, TRX and artifact steps and retain artifact ID.
+- No physical target runtime or hardware L4 claim.
 
 ## Exact first action for the next GPT
 
-Fetch latest main and the exact-SHA Actions for this commit. Resolve any COMGT/FRP/doc checker failures from job logs; verify XY-C1 Build/TRX/artifact. Continue an independent stability/security slice if workflows remain pending. Do not redo startup recovery or modify the backup.
+Fetch live main and exact-SHA COMGT checker run. If it fails, inspect the full syntax/source-contract output and make an atomic repair. Verify the XY-C1 job's Build/TRX/artifact. While checks are pending, continue shared SysV semaphore validation and another independent stability/security fix. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
-Preserve the historical milestone ledger below. Avoid documentation-only no-op commits.
+Preserve the historical ledger below and the entire development-log history. No documentation-only no-op commits.
 
 # Cross-session execution mandate
 

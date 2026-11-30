@@ -1,3 +1,10 @@
+## 2026-11-30 — Repair COMGT source-checker quoting
+
+- Exact COMGT run #46504707520 on `9bf6f72fc30697a8f78316b4e70f0a8a9dce2917` passed all shell/C regressions, including bounded modem GET, string composition, serial I/O, WAITFOR, token parsing, command/output and path bounds, script-COM handling, and long diagnostic truncation. The checker then stopped at a Python `SyntaxError` in `scripts/check_comgt_get_buffer.py:275` caused by over-escaped quotes in an expected C source fragment.
+- Replaced the malformed double-quoted expected fragment with a single-quoted Python literal so the checker can parse and execute. Re-run exact-SHA COMGT Actions; no PASS claim until source contracts pass.
+
+---
+
 ## 2026-11-30 — Fix COMGT diagnostic truncation test capacity
 
 - COMGT run #46503115977 exposed a test-only underflow: `test_long_diagnostic_text_is_bounded` used an 8-byte canary buffer with a 5-byte prefix, then reserved three bytes for ellipsis despite only two bytes being available.
