@@ -267,9 +267,15 @@ sys_script(char *name)
 	if (strcmp(name,"syscmd.sh")==0)
 	{
 		if (SystemCmd[0] && get_login_safe()) {
-			char path_env[64];
-			snprintf(path_env, sizeof(path_env), "PATH=%s", SYS_EXEC_PATH_OPT);
-			putenv(path_env);
+			if (setenv("PATH", SYS_EXEC_PATH_OPT, 1) != 0) {
+				int path_errno = errno;
+
+				SystemCmd[0] = '\0';
+				syslog(LOG_WARNING,
+				       "HTTPD syscmd rejected: cannot set restricted PATH (errno=%d)",
+				       path_errno);
+				return;
+			}
 			doSystem("%s >/tmp/syscmd.log 2>&1\n", SystemCmd);
 			SystemCmd[0] = '\0';
 		} else {

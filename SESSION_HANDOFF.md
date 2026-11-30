@@ -2,31 +2,31 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; main source commit `ada7201903e65ef8c5835cd6d00d6527987468f9` fixes Networkmap's default build target.
+- Repository: `Arlene206/padavan-4.4-2`; current parent `5d7eeaaef7d4321c87330c5d887151c7a6219488`.
 - Startup recovery completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- Root `dev_log.md` retains 20 prior records plus the latest corrections; 100 older complete records are preserved in part-048.
+- The part-046 archive inventory row was restored in the preceding documentation-only commit; AI exact run #46457686958 is in progress.
 
 ## Verified milestones
 
-- Shared POSIX file-lock correction `22039e5a`: exact GNU89 regression #46455572347 PASS; Process, NVRAM, MiniUPnP and 802.1x companion checks PASS.
-- Networkmap default-goal source fix `ada72019`: dedicated networkmap signal/source regression #46456926642 PASS; Process inventory #46456926633 PASS; 802.1x #46456926715, MiniUPnP select #46456926851/NFQUEUE #46456926867/UDP #46456926688 PASS.
-- AI handoff #46456926709 failed only because part-046 existed but was not indexed in the archive table. This docs-only follow-up adds its verified 105-record/117597-byte/Git-blob-SHA row; exact AI rerun pending.
-- XY-C1 Build/TRX/artifact #46456926718 on `ada72019` was IN_PROGRESS at last poll. Do not claim L3 until all target stages PASS on this SHA.
+- Shared POSIX file-lock regression #46455572347 PASS on `22039e5a`.
+- Networkmap executable default-goal source fix `ada72019`: networkmap signal/source regression #46456926642, Process #46456926633 and MiniUPnP/802.1x companions PASS. XY-C1 #46456926718 was still IN_PROGRESS at last poll; exact Build/TRX/artifact not yet confirmed.
+- AI handoff #46456926709 on `ada72019` failed only because the extant part-046 archive lacked a table row. Commit `5d7eeaae` adds the verified index row; exact AI check #46457686958 is IN_PROGRESS.
 
 ## Active task
 
-- Implement the HTTPD `sys_script()` environment-lifetime fix in `trunk/user/httpd/src/web_ex.c`: local `char path_env[64]` is passed to `putenv()`, which retains the pointer after return. Replace it with `setenv("PATH", SYS_EXEC_PATH_OPT, 1)`; on failure clear the pending command, log a warning and return without execution. Add a source-contract regression to the HTTPD shared-file workflow.
-- Continue investigating exact-SHA XY-C1 results for `ada72019` while other independent work proceeds.
+- Fixed HTTPD `sys_script()` dangling PATH pointer: the callback previously passed stack-local `path_env[64]` to `putenv()`, which retains the pointer beyond function return. It now calls `setenv("PATH", SYS_EXEC_PATH_OPT, 1)`; if that fails, it clears the pending command, logs a warning and returns without executing it.
+- Added `scripts/check_httpd_sys_script_environment.py` and wired the checker into both push and PR triggers of the focused HTTPD shared-file workflow.
+- This source slice is not yet committed or Action-verified.
 
 ## Verification boundary
 
-- Networkmap `src/Makefile` now places the dependency-only `networkmap.o:` rule after `all: $(EXEC)`, preventing GNU make from skipping the executable link before ROMFS. Dedicated networkmap regression PASS; firmware L3 awaits exact Build/TRX/artifact.
-- The AI docs failure was an index-only archive inventory mismatch for part-046; this commit repairs the table. Exact rerun pending.
-- Physical router L4 remains unverified.
+- Networkmap default-goal change on `ada72019` passes its dedicated host/source regression; exact XY-C1 #46456926718 remained in progress at last poll.
+- AI docs archive inventory correction is committed as `5d7eeaae`; exact AI #46457686958 still pending.
+- HTTPD syscmd source checker and firmware Build/TRX/artifact must run on the new source commit's exact SHA. Physical router L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-Implement and test the HTTPD `putenv()` stack-lifetime fix, then inspect exact AI and XY-C1 results for the Networkmap build-goal correction. Do not repeat startup recovery or modify the frozen backup.
+Check HTTPD, AI and XY-C1 exact-SHA runs for the syscmd PATH fix, diagnose any failure, and continue the next independent userland reliability issue. Do not repeat bootstrap recovery or modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 

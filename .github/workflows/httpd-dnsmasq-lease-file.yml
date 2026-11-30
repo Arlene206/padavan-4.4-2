@@ -1,4 +1,4 @@
-name: HTTPD shared lease file safety
+name: HTTPD shared-file and command safety
 
 on:
   push:
@@ -9,6 +9,7 @@ on:
       - "trunk/user/httpd/src/httpd_dnsmasq_lease_file_policy.h"
       - "trunk/user/httpd/src/tests/httpd_dnsmasq_lease_file.c"
       - "scripts/check_httpd_dnsmasq_lease_file.py"
+      - "scripts/check_httpd_sys_script_environment.py"
       - "trunk/user/httpd/src/httpd_command_stream_policy.h"
       - "trunk/user/httpd/src/tests/httpd_command_stream_policy.c"
       - "scripts/check_httpd_nat_table_capture.py"
@@ -20,6 +21,7 @@ on:
       - "trunk/user/httpd/src/httpd_dnsmasq_lease_file_policy.h"
       - "trunk/user/httpd/src/tests/httpd_dnsmasq_lease_file.c"
       - "scripts/check_httpd_dnsmasq_lease_file.py"
+      - "scripts/check_httpd_sys_script_environment.py"
       - "trunk/user/httpd/src/httpd_command_stream_policy.h"
       - "trunk/user/httpd/src/tests/httpd_command_stream_policy.c"
       - "scripts/check_httpd_nat_table_capture.py"
@@ -34,6 +36,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify lease path source contract
         run: python3 scripts/check_httpd_dnsmasq_lease_file.py
+      - name: Verify syscmd PATH lifetime and fail-closed contract
+        run: python3 scripts/check_httpd_sys_script_environment.py
       - name: Compile and run GNU89 lease file safety regression
         run: |
           set -eu

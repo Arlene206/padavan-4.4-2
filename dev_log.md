@@ -1,3 +1,11 @@
+## 2026-11-30 — Fix HTTPD syscmd PATH environment lifetime
+
+- `sys_script()` passed a stack-local `char path_env[64]` to `putenv()`. POSIX `putenv` retains the caller's pointer, so the process environment could keep a PATH pointer into expired stack storage and later calls could overwrite it.
+- Replaced the borrowed buffer with `setenv("PATH", SYS_EXEC_PATH_OPT, 1)`, which copies the value into environment-owned storage. If the environment update fails, the pending command is cleared, a warning is logged, and no command is executed.
+- Added an exact-source contract to the HTTPD host workflow. Exact-head HTTPD and XY-C1 Build/TRX/artifact checks pending.
+
+---
+
 ## 2026-11-30 — Index the preserved LPRng development-log batch
 
 - Exact AI handoff run #46456926709 on `ada72019` passed the root log-window check, then found one archive inventory gap: `docs/dev-log/2026/11/part-046.md` existed and was described in the index narrative but lacked its machine-readable table row.
