@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Latest main parent for this ASUS infosvr transaction-ID correlation slice: `0bf77ae4503decb7f00a37b53164cf039153f8f4`; the preceding Networkmap DHCP lease-helper correction is committed on this parent and exact-head CI #46342459519 is IN_PROGRESS. p910nd printer-lock ownership hardening and its exact-SHA regression #46341985986 PASS; UDPXY RTP and XUPnD fixes remain in verified history.
+- Latest main parent for the ttyd port-validation slice: `3807d16db9ea767a8dda76a14927b74ebe957fd5`; infosvr transaction-ID correlation and its exact host/source-contract suite #46342800168 PASS on `1a9294e6` / docs descendant `3807d16d`; AI handoff #46342800173 PASS. Networkmap signal-stability #46342459519 PASS on source `0bf77ae4`. p910nd lock regression #46341985986 PASS; LPRng zero-ACK regression #46341408412 PASS.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; the root `BACKUP_BRANCH_DO_NOT_TOUCH.md` was read. Do not modify it.
 - Remote branch inventory contains only `main` and the named frozen backup.
 - Legacy PR #1 is closed and unmerged. All 13 changed paths were reviewed against current main: CA-failure propagation, OpenSSL 3 EVP_MAC helper, package integration and associated tests/workflow already exist on main in later or stronger form; no port is required. Do not develop on the legacy PR branch.
@@ -17,6 +17,9 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Verified source milestones
 
+- `3807d16db9ea767a8dda76a14927b74ebe957fd5`: corrected the infosvr checker to expect the updated transaction-ID regression PASS message after #46342670100 exposed that single stale assertion. Exact infosvr #46342800168, AI docs #46342800173, MiniUPnP UDP #46342800220, select #46342800159, NFQUEUE #46342800178 and 802.1x #46342800188 PASS. XY-C1 #46342800162 skipped Build/TRX/artifact because no additional product-source input changed in this checker/docs correction; production infosvr SHA `1a9294e6` XY-C1 #46342670269 remains IN_PROGRESS at Build when last polled.
+- `1a9294e6cab31b57e54ff34d1045bf78096ebdee`: infosvr GETINFO / GETINFO_MANU response headers now echo the request transaction `Info` field; exact GNU89/Werror ASan/UBSan policy binaries PASS, source contract initially failed only on obsolete test output text and was corrected in `3807d16d`.
+- `0bf77ae4503decb7f00a37b53164cf039153f8f4`: Networkmap DHCP lease-file missing-path cleanup uses a bare return matching the helper's void signature; exact Networkmap signal stability #46342459519 PASS.
 - `0bf77ae4503decb7f00a37b53164cf039153f8f4`: Networkmap `lookup_dhcp_list()` now uses a bare return when the DHCP lease file is unavailable and removes unused locals/counter. Exact networkmap signal-stability workflow #46342459519 is IN_PROGRESS; its source contract has not yet completed.
 - `06d866fb4e6e2b1933cabfde961d552e4130d73d`: p910nd lock metadata requires a regular, single-link inode owned by the effective daemon UID and not group/other writable; new lock files use mode 0600. Exact p910nd SIGPIPE/lock regression #46341985986 PASS.
 - `14a27188866996859a58273240ac6102f1c76e6f`: LPRng zero ACK is sent as one binary byte using the MSG_NOSIGNAL socket-send adapter; exact LPRng regression #46341408412 PASS.
@@ -36,19 +39,18 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Verify the ASUS infosvr transaction-correlation fix on its exact pushed SHA:
+Fix ttyd's port-zero acceptance:
 
-- `trunk/user/infosvr/src/infosvr.c` now copies `hdr->Info` into the response header after enforcing the GETINFO / GETINFO_MANU read-only opcode whitelist. The previous response-buffer reset correctly cleared stale data but also left every response transaction identifier at zero.
-- The dispatcher regression checks GETINFO correlation for aligned and unaligned request buffers, then verifies GETINFO_MANU echoes a different 32-bit transaction identifier. `scripts/check_infosvr_packets.py` pins the production assignment and expected nonzero test values, including assignment ordering after the opcode allowlist.
-- `.github/workflows/infosvr-packet-stability.yml` already includes the production source, dispatcher test and source checker in push filters; XY-C1 already watches the firmware source. No workflow edit was needed.
-- First exact-head infosvr run #46342670100 compiled and passed all GNU89/Werror ASan/UBSan binaries, including the new transaction-ID dispatch regression, then failed in `check_infosvr_packets.py` because one source assertion still expected the old PASS string. The checker message assertion is corrected in this commit; rerun the whole exact-SHA workflow. Also inspect XY-C1 Build, TRX and artifact upload; the parent SHA's earlier firmware result is not evidence for this changed production source.
+- `ttyd_normalize_port()` strips leading zeroes, checks decimal syntax, length and the upper bound, but omitted the lower bound. Consequently `ttyd_port=0` and `00000` were accepted and passed to `ttyd -p 0`, despite the script's explicit 1–65535 contract.
+- Add the missing lower-bound validation after leading-zero normalization. The existing `trunk/user/ttyd/tests/ttyd_lifecycle.sh` already covers both `0` and `00000` and asserts rejection occurs before daemon launch or NVRAM mutation.
+- `.github/workflows/process-lifecycle-regression.yml` already path-filters and runs the ttyd script test; `.github/workflows/xy-c1-firmware-validation.yml` already watches `trunk/user/ttyd/ttyd.sh`. Require exact-SHA regression and XY-C1 Build/TRX/artifact; no workflow edits are needed.
 ## Verification boundary
 
-- Parent main SHA for this atomic infosvr source/test/checker/roadmap/handoff/log slice: `0bf77ae4503decb7f00a37b53164cf039153f8f4`.
-- Parent networkmap signal-stability regression/source contract #46342459519 is IN_PROGRESS at the signal-deferral test; the remaining GNU89 regressions and source contract are pending. AI docs #46342459616 is IN_PROGRESS.
-- Parent XY-C1 #46342459552 is IN_PROGRESS with setup complete but Build XY-C1 not yet started; TRX/artifact are pending. This infosvr source change requires a fresh exact-SHA firmware result.
-- Infosvr #46342670100 exact SHA `1a9294e6` compiled and passed all packet, dispatch, PID-file, signal, I/O, interface, select-FD and RC daemon policy binaries with GNU89/Werror ASan/UBSan; it failed only at the Python source-contract's obsolete PASS-message assertion, diagnosed from the job log and fixed in this commit. Exact rerun is pending. XY-C1 #46342670269 remains IN_PROGRESS before Build XY-C1; TRX/artifact pending. p910nd exact-head regression #46341985986 PASS on ancestor `06d866fb4e6e2b1933cabfde961d552e4130d73d`. No local repository checkout/build was possible; no local compile, firmware TRX or physical-router L4 is claimed.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. The closed legacy PR #1 remains preservation-only.
+- Parent SHA for this ttyd production slice: `3807d16db9ea767a8dda76a14927b74ebe957fd5`.
+- Latest relevant exact-head host checks on ancestor `3807d16d`: infosvr source/ASan suite #46342800168 PASS; AI handoff #46342800173 PASS; Networkmap #46342459519 PASS on `0bf77ae4`.
+- The earlier infosvr exact product-source XY-C1 #46342670269 was IN_PROGRESS at Build when last inspected; #46342800162 on its checker/docs descendant skipped Build/TRX/artifact because no new product-source inputs changed. The new ttyd source commit must trigger a fresh XY-C1 build.
+- TTYD process-lifecycle regression for this change and its XY-C1 Build/TRX/artifact are pending. No local clone/build was available; no local ttyd test, firmware TRX or physical-router L4 is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Legacy PR #1 remains closed/unmerged and preservation-only.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, including the source/test/build baseline, current branch tip, relevant exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
@@ -60,10 +62,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-SHA rerun of the infosvr packet-stability workflow after the stale checker-message correction; require all GNU89/Werror ASan/UBSan binaries and the source contract to pass.
-2. Inspect the corresponding exact-SHA XY-C1 Build, TRX verification and artifact upload; do not treat pending or skipped build steps as success.
-3. If either check fails, diagnose and fix it on main; otherwise continue with another independent userland reliability/security defect without waiting for unrelated pending Actions.
-4. Do not repeat the completed p910nd/LPRng fixes, bootstrap recovery, frozen-backup inspection or closed PR #1 review. Preserve the frozen backup.
+1. Inspect exact-SHA `process-lifecycle-regression` and the ttyd checked-NVRAM lifecycle regression; require both `0` and `00000` invalid-port cases to pass without launch or NVRAM mutation.
+2. Inspect the same SHA's XY-C1 production-input detector, Build XY-C1, TRX verification and artifact upload; do not count skipped or pending steps as PASS.
+3. If checks pass, continue with the next independent userland reliability/security defect from the priority queue; if any fail, diagnose from the exact job log and fix atomically.
+4. Do not repeat bootstrap recovery, frozen-backup inspection, Networkmap DHCP or infosvr transaction-ID work. Preserve the frozen backup.
 ## Mandatory end-of-session handoff checkpoint
 
 Every session MUST perform a handoff checkpoint before ending. If the current handoff, source baseline and first action remain accurate, leave the handoff untouched; never create a no-op commit merely to synchronize documentation.

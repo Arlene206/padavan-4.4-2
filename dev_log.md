@@ -1,3 +1,13 @@
+## 2026-11-30 — Reject ttyd port zero after decimal normalization
+
+- Parent main SHA: `3807d16db9ea767a8dda76a14927b74ebe957fd5`; the one-line production range fix, live module dashboard, handoff and root development log are one atomic commit.
+- `ttyd_normalize_port()` removed leading zeroes and checked decimal syntax, width and `<= 65535`, but failed to require `>= 1`. Port `0` and zero-padded `00000` therefore passed validation even though the configured service port is documented by the script as 1–65535; passing zero asks the OS to choose an ephemeral port rather than the configured/listener port.
+- Added the lower-bound guard after normalization. Existing `trunk/user/ttyd/tests/ttyd_lifecycle.sh` already exercises `0` and `00000` and verifies rejection before launch or NVRAM mutation; positive `00080` still normalizes to 80.
+- Existing Process lifecycle workflow path filters include the ttyd source and test and its job runs the shell regression. Existing XY-C1 firmware path filters include `ttyd.sh`; exact-head Actions must verify both test and product build.
+- Parent exact tests: infosvr source/ASan suite #46342800168 PASS, AI handoff #46342800173 PASS, Networkmap #46342459519 PASS; MiniUPnP UDP #46342800220, select #46342800159, NFQUEUE #46342800178 and 802.1x #46342800188 PASS. Ancestor p910nd #46341985986 and LPRng #46341408412 PASS.
+- This commit's ttyd/Process/XY-C1 exact-SHA checks are pending. No local shell execution, firmware build or router runtime is claimed.
+
+---
 ## 2026-11-30 — Correct infosvr dispatch checker after transaction-ID regression
 
 - Parent main SHA: `1a9294e6cab31b57e54ff34d1045bf78096ebdee`; source-contract correction, roadmap, handoff and development-log update are one atomic commit.

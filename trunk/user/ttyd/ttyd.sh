@@ -15,6 +15,7 @@ ttyd_normalize_port() {
 	done
 	[ -n "$ttyd_port_value" ] || return 1
 	[ "${#ttyd_port_value}" -le 5 ] || return 1
+	[ "$ttyd_port_value" -ge 1 ] 2>/dev/null || return 1
 	[ "$ttyd_port_value" -le 65535 ] 2>/dev/null || return 1
 	printf '%s\n' "$ttyd_port_value"
 }
