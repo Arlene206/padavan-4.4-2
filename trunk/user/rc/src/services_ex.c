@@ -3163,11 +3163,23 @@ start_upnp_locked(void)
 	config.eport_max = i_eports[1];
 	memcpy(config.lan_mac, lan_mac, sizeof(config.lan_mac));
 
-	ret = miniupnpd_config_publish("/etc/miniupnpd.conf",
-				       miniupnpd_write_config, &config);
-	if (ret != 0) {
-		logmessage(LOGNAME, "miniupnpd configuration publication failed (status %d)", ret);
-		return ret;
+	{
+		char *retained_stage_path = NULL;
+
+		ret = miniupnpd_config_publish("/etc/miniupnpd.conf",
+					       miniupnpd_write_config, &config,
+					       &retained_stage_path);
+		if (ret != 0) {
+			if (retained_stage_path) {
+				if (miniupnpd_config_file_remove(retained_stage_path) != 0)
+					logmessage(LOGNAME,
+						   "cannot remove failed MiniUPnP staging file '%s' (errno=%d)",
+						   retained_stage_path, errno ? errno : EIO);
+				free(retained_stage_path);
+			}
+			logmessage(LOGNAME, "miniupnpd configuration publication failed (status %d)", ret);
+			return ret;
+		}
 	}
 
 	state = miniupnpd_process_presence(&scan_error);

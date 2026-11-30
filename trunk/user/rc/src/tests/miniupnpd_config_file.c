@@ -8,12 +8,26 @@
 #include <unistd.h>
 
 static int config_test_fsync(int fd);
+static int config_test_unlink(const char *path);
 #define CONFIG_FILE_SYNC_FSYNC(fd) config_test_fsync(fd)
+#define MINIUPNPD_CONFIG_UNLINK config_test_unlink
 
 #include "miniupnpd_config_file.h"
 static unsigned int config_test_fsync_calls;
 static unsigned int config_test_fsync_eintr_remaining;
 static int config_test_fsync_always_eintr;
+static unsigned int config_test_unlink_failures;
+
+static int
+config_test_unlink(const char *path)
+{
+	if (config_test_unlink_failures > 0U) {
+		--config_test_unlink_failures;
+		errno = EACCES;
+		return -1;
+	}
+	return unlink(path);
+}
 
 static int
 config_test_fsync(int fd)
@@ -160,6 +174,7 @@ main(void)
 	char linked_path[256];
 	struct writer_context context;
 	struct stat st;
+	char *retained_stage_path = NULL;
 	int status;
 
 	test_checked_integer_read_preserves_defaults_and_rejects_errors();
@@ -170,14 +185,31 @@ main(void)
 
 	context.text = "partial-new-config\n";
 	context.result = EIO;
-	status = miniupnpd_config_publish(path, write_config, &context);
+	status = miniupnpd_config_publish(path, write_config, &context, &retained_stage_path);
 	assert(status == EIO);
 	assert_file_equals(path, "last-good\n");
 	assert_only_target_remains(directory, "miniupnpd.conf");
 
+	/* The helper transfers a failed stage path so the service can retry. */
+	config_test_unlink_failures = 1U;
+	context.text = "partial-new-config\n";
+	context.result = EIO;
+	status = miniupnpd_config_publish(path, write_config, &context,
+					  &retained_stage_path);
+	assert(status == EIO);
+	assert(retained_stage_path != NULL);
+	assert(strstr(retained_stage_path, ".tmp.") != NULL);
+	assert(access(retained_stage_path, F_OK) == 0);
+	assert_file_equals(path, "last-good\n");
+	assert(miniupnpd_config_file_remove(retained_stage_path) == 0);
+	assert(retained_stage_path[0] == '\0');
+	free(retained_stage_path);
+	retained_stage_path = NULL;
+	assert_only_target_remains(directory, "miniupnpd.conf");
+
 	context.text = "complete-new-config\n";
 	context.result = 0;
-	status = miniupnpd_config_publish(path, write_config, &context);
+	status = miniupnpd_config_publish(path, write_config, &context, &retained_stage_path);
 	assert(status == 0);
 	assert_file_equals(path, "complete-new-config\n");
 
@@ -185,7 +217,7 @@ main(void)
 	config_test_fsync_calls = 0U;
 	config_test_fsync_eintr_remaining = 2U;
 	context.text = "retry-complete-config\n";
-	status = miniupnpd_config_publish(path, write_config, &context);
+	status = miniupnpd_config_publish(path, write_config, &context, &retained_stage_path);
 	assert(status == 0);
 	assert(config_test_fsync_eintr_remaining == 0U);
 	assert(config_test_fsync_calls == 4U);
@@ -197,7 +229,7 @@ main(void)
 	config_test_fsync_calls = 0U;
 	config_test_fsync_always_eintr = 1;
 	context.text = "must-not-publish\n";
-	status = miniupnpd_config_publish(path, write_config, &context);
+	status = miniupnpd_config_publish(path, write_config, &context, &retained_stage_path);
 	config_test_fsync_always_eintr = 0;
 	assert(status == EINTR);
 	assert(config_test_fsync_calls == CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U);
@@ -205,7 +237,7 @@ main(void)
 	assert_only_target_remains(directory, "miniupnpd.conf");
 
 	context.text = "complete-new-config\n";
-	status = miniupnpd_config_publish(path, write_config, &context);
+	status = miniupnpd_config_publish(path, write_config, &context, &retained_stage_path);
 	assert(status == 0);
 	assert_file_equals(path, "complete-new-config\n");
 	assert(config_file_sync_parent(path) == 0);
@@ -227,13 +259,13 @@ main(void)
 	assert((st.st_mode & 0777) == 0600);
 	assert_only_target_remains(directory, "miniupnpd.conf");
 
-	assert(miniupnpd_config_publish(path, NULL, &context) == EINVAL);
-	assert(miniupnpd_config_publish(NULL, write_config, &context) == EINVAL);
+	assert(miniupnpd_config_publish(path, NULL, &context, &retained_stage_path) == EINVAL);
+	assert(miniupnpd_config_publish(NULL, write_config, &context, &retained_stage_path) == EINVAL);
 	assert_file_equals(path, "complete-new-config\n");
 
 	/* A failed final rename must preserve its destination and remove the stage. */
 	assert(mkdir(directory_target, 0700) == 0);
-	status = miniupnpd_config_publish(directory_target, write_config, &context);
+	status = miniupnpd_config_publish(directory_target, write_config, &context, &retained_stage_path);
 	assert(status == EISDIR);
 	assert(stat(directory_target, &st) == 0 && S_ISDIR(st.st_mode));
 	assert_two_targets_remain(directory, "miniupnpd.conf", "directory-target");

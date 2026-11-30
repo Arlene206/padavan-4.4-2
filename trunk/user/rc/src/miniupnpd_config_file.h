@@ -10,6 +10,47 @@
 #include <string.h>
 #include <unistd.h>
 
+#ifndef MINIUPNPD_CONFIG_UNLINK
+#define MINIUPNPD_CONFIG_UNLINK unlink
+#endif
+
+typedef int (*miniupnpd_config_unlink_fn)(const char *);
+
+/* A failed unlink must not erase the only reference to a staged config. */
+static int
+miniupnpd_config_file_remove_with_unlink(char *path,
+                                         miniupnpd_config_unlink_fn unlink_fn)
+{
+	int saved_errno;
+
+	if (!path || !unlink_fn) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (!path[0])
+		return 0;
+
+	errno = 0;
+	if (unlink_fn(path) == 0) {
+		path[0] = '\0';
+		return 0;
+	}
+	saved_errno = errno;
+	if (saved_errno == ENOENT) {
+		path[0] = '\0';
+		return 0;
+	}
+	errno = saved_errno ? saved_errno : EIO;
+	return -1;
+}
+
+static int
+miniupnpd_config_file_remove(char *path)
+{
+	return miniupnpd_config_file_remove_with_unlink(path,
+		MINIUPNPD_CONFIG_UNLINK);
+}
+
 /* Parse checked NVRAM integers without turning backend failures into defaults. */
 static int
 miniupnpd_config_file_read_integer_status(int api_result, int saved_errno,
@@ -65,7 +106,7 @@ typedef int (*miniupnpd_config_writer_t)(FILE *stream, void *context);
 static int
 miniupnpd_config_publish(const char *path,
                          miniupnpd_config_writer_t writer,
-                         void *context)
+                         void *context, char **retained_stage_path)
 {
 	static const char suffix[] = ".tmp.XXXXXX";
 	char *temporary_path;
@@ -73,6 +114,9 @@ miniupnpd_config_publish(const char *path,
 	int fd, status;
 	FILE *stream;
 
+	if (!retained_stage_path)
+		return EINVAL;
+	*retained_stage_path = NULL;
 	if (path == NULL || path[0] == '\0' || writer == NULL)
 		return EINVAL;
 
@@ -96,9 +140,7 @@ miniupnpd_config_publish(const char *path,
 	if (stream == NULL) {
 		status = errno ? errno : EIO;
 		close(fd);
-		unlink(temporary_path);
-		free(temporary_path);
-		return status;
+		goto cleanup;
 	}
 
 	status = writer(stream, context);
@@ -117,9 +159,14 @@ miniupnpd_config_publish(const char *path,
 		else if (config_file_sync_parent(path) != 0)
 			status = errno ? errno : EIO;
 	}
-	if (status != 0)
-		unlink(temporary_path);
 
+cleanup:
+	if (status != 0 &&
+	    miniupnpd_config_file_remove(temporary_path) != 0) {
+		/* Transfer allocation to the caller so it can retry and log it. */
+		*retained_stage_path = temporary_path;
+		temporary_path = NULL;
+	}
 	free(temporary_path);
 	return status;
 }
