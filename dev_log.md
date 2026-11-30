@@ -1,3 +1,9 @@
+## 2026-11-30 — Finish Networkmap IBOX/NBNS source matcher migration
+
+- The follow-up source checker run on `2eeb7deb` failed at the obsolete ARP cast; correction `305ec7a7` updated that token to `packet_buffer.data`.
+- Reviewed all remaining packet-buffer references and found four more stale IBOX/NBNS expectations still referring to the previous `buffer` / `recvbuf` arrays. Updated recvfrom destinations and datagram capacity expectations to match the production union-backed byte members.
+- No production code or test semantics changed. Exact-head Networkmap rerun on the resulting SHA is pending. The production-source XY-C1 gate remains associated with `73707513`; no same-SHA Build/TRX/artifact pass is claimed.
+
 ## 2026-11-30 — Correct networkmap alignment source matcher
 
 - Exact networkmap run #46444921197 for `16f5e7b371703f67bd9f6b3f02d78be2b89e07b5` compiled and ran all host C regressions successfully, including the zero-initialized ARP/IBOX/NBNS alignment test. Its Python source contract failed at the ARP truncation assertion: it still expected the previous `sizeof(buffer)` spelling, while the aligned production code correctly uses `sizeof(packet_buffer.data)`.

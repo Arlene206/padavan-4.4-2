@@ -2,32 +2,33 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; main parent for this checker correction: `16f5e7b371703f67bd9f6b3f02d78be2b89e07b5`.
-- Startup protocol/handoff recovery was already completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- PR #1 remains closed/unmerged; its CA trust-store and secret-safe HMAC work is already on main.
-- No local checkout/MIPS toolchain or physical router is available; use exact-SHA Actions and do not claim hardware L4.
+- Repository: `Arlene206/padavan-4.4-2`; main SHA at this checker follow-up parent: `305ec7a797b9b288aa291491a524e89a06dfe67d`. The correction updates remaining IBOX/NBNS source matcher strings; no product C source changed.
+- Bootstrap recovery completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+- No local MIPS toolchain or physical router is available.
 
-## Recent verified milestones
+## Verified milestones
 
-- WSDD2 signal wait, Ralink IAPP signal-safe shutdown, and shared POSIX file-lock source regressions passed their exact host suites. Shared-lock source `fc8ec40c` had dedicated test #46443620309, Process inventory #46443620379 and MiniUPnP/802.1x checks pass; AI docs byte-cap follow-up `97420581` passed #46444109747.
-- Networkmap receive storage source `73707513a48dca1857f833c783208bc1033db75d` changed ARP, IBOX and NBNS receive storage to suitably aligned unions without shrinking the original capacities (ARP 64 bytes; discovery 512 bytes).
-- Follow-up `16f5e7b371703f67bd9f6b3f02d78be2b89e07b5` zero-initialized the test-only unions. The full set of networkmap host binaries then compiled and ran, including the alignment regression. The final Python source checker failed because it still looked for the old pre-union `sizeof(buffer)` expression rather than production `sizeof(packet_buffer.data)`; this commit updates that stale matcher and pins the new receive-buffer declaration.
-- On SHA `16f5e7b3`, Process inventory #46444921299 PASS and AI docs #46444923923 PASS. Correction-only XY-C1 run #46444921177 appropriately skipped Build/TRX/artifact. NVRAM #46444921067 was still auditing raw ioctl/API callers at last poll.
+- Shared POSIX `file_lock()` source SHA `fc8ec40c`: dedicated GNU89/Werror/ASan/UBSan regression #46443620309 PASS; Process inventory #46443620379, Process umbrella #46443620237, NVRAM #46443620364, MiniUPnP UDP/select/NFQUEUE and 802.1x checks passed. AI docs correction `97420581` passed #46444109747.
+- Networkmap receive alignment source SHA `73707513a48dca1857f833c783208bc1033db75d`: ARP, IBOX and NBNS buffers changed to union-aligned storage with existing 64-/512-byte capacities preserved. Test fixtures zero-initialized in `16f5e7b3`; all GNU89 host binaries passed on that SHA.
+- The Networkmap source checker had stale pre-union expectations at ARP truncation, ARP cast, IBOX recvfrom/capacity and NBNS recvfrom/capacity. Corrections landed in `2eeb7deb` and `305ec7a7`; this commit finishes the IBOX/NBNS matcher migration.
+- On `2eeb7deb`, Networkmap host binaries passed but checker failed at the old ARP cast. On `305ec7a7`, ARP cast is corrected; exact Networkmap run #46446128071 is pending at last poll. AI, MiniUPnP UDP/select/NFQUEUE and 802.1x on prior exact SHA passed.
+- XY-C1 production run #46444454946 is still associated with source SHA `73707513`; detector passed, Build was in progress at last poll, TRX/artifact pending. Do not confuse fixture-only correction workflows with L3.
 
-## Active task
+## Active work
 
-- Complete the networkmap union-alignment slice: re-run exact-head networkmap tests and checker after this matcher correction; inspect Process/AI checks; confirm XY-C1 Build, TRX and artifact on production-source SHA `73707513` (run #46444454946) or a later production-source descendant.
-- Next independent stability issue: harden `lookup_dhcp_list()` opening `/tmp/dnsmasq.leases`. Avoid following a substituted symlink or blocking on an attacker-created FIFO in shared `/tmp`: open with `O_NOFOLLOW|O_NONBLOCK`, `fstat()`, require a regular file, then use `fdopen()`. Cover regular, symlink, FIFO, directory, missing and invalid paths in GNU89/Werror/ASan/UBSan tests.
+- Verify current Networkmap checker correction covers ARP, IBOX and NBNS `packet_buffer.data` use and all GNU89/Werror/ASan/UBSan tests pass.
+- Next source task: harden HTTPD LAN lease display `ej_lan_leases()` in `trunk/user/httpd/src/ralink.c` when it reads `/tmp/dnsmasq.leases`. A prior handoff called the function `lookup_dhcp_list()`; current symbol is `ej_lan_leases()`. Use `O_NOFOLLOW|O_NONBLOCK`, `fstat()`, require a regular file, and only then `fdopen()`. Test regular, symlink, FIFO, directory and missing path.
+- Do not repeat completed WSDD2, IAPP or shared file_lock audits.
 
 ## Verification boundary
 
-- Networkmap source SHA `73707513a48dca1857f833c783208bc1033db75d`: initial host run #46444454911 failed at fixture compile due uninitialized union locals; the exact test correction on `16f5e7b3` resolved that compile issue.
-- On `16f5e7b3`, all networkmap host C regressions passed, including the aligned packet buffer binary; source checker #46444921197 then failed on the stale `sizeof(buffer)` assertion. Process inventory #46444921299 PASS; AI docs #46444923923 PASS; MiniUPnP UDP #46444921209, select #46444921151, NFQUEUE #46444921138 and 802.1x #46444921120 PASS.
-- XY-C1 #46444454946 is the target run tied to production source `73707513`; it was still at build dependency setup at the prior poll. The fixture/docs-only run #46444921177 skipped target steps. No L3 claim until the production-source Build/TRX/artifact steps pass.
+- Parent SHA `305ec7a7`: Networkmap host suite #46446128071 still running when last checked. The previous Networkmap run #46445560919 failed only in Python source contract after every C fixture passed; its ARP cast matcher was corrected in `305ec7a7`.
+- The remaining IBOX/NBNS checker matcher corrections are in this follow-up; host re-run pending.
+- XY-C1 Build/TRX/artifact on production source SHA `73707513` remains unverified; no firmware image or hardware L4 is claimed.
 
 ## Exact first action for the next GPT
 
-Inspect the exact-head networkmap source checker after this matcher correction. Require all networkmap GNU89/Werror/ASan/UBSan binaries and the Python source contract to pass. Recheck the original production SHA's XY-C1 Build/TRX/artifact run. Then implement the independent safe regular-file open for the dnsmasq leases file.
+Inspect exact-head Networkmap Actions and require all C fixtures and source checker PASS. Then implement the safe regular-file open for `ej_lan_leases()` and continue another independent userland security/stability fix while remaining Actions are pending.
 
 ## Mandatory handoff checkpoint
 
