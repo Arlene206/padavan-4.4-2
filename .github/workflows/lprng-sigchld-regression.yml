@@ -9,6 +9,7 @@ on:
       - "scripts/check_lprng_sigchld.py"
       - "scripts/check_lpd_file_transfer_policy.py"
       - "scripts/check_lpd_lock_policy.py"
+      - "scripts/check_lpd_status_file.py"
       - "trunk/user/LPRng/src/src/common/lpd.c"
       - "trunk/user/LPRng/src/src/common/child.c"
       - "trunk/user/LPRng/src/src/include/child.h"
@@ -37,6 +38,7 @@ on:
       - "scripts/check_lprng_sigchld.py"
       - "scripts/check_lpd_file_transfer_policy.py"
       - "scripts/check_lpd_lock_policy.py"
+      - "scripts/check_lpd_status_file.py"
       - "trunk/user/LPRng/src/src/common/lpd.c"
       - "trunk/user/LPRng/src/src/common/child.c"
       - "trunk/user/LPRng/src/src/include/child.h"
@@ -183,6 +185,19 @@ jobs:
             "$RUNNER_TEMP/lpd-printer-fd-policy"
       - name: Verify SIGCHLD handler defers all child work
         run: python3 scripts/check_lprng_sigchld.py
+
+      - name: Compile and run privileged LPRng status-file path regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/LPRng/src/src/include \
+            trunk/user/LPRng/src/src/tests/lpd_status_file_policy.c \
+            -o /tmp/lpd_status_file_policy_test
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/lpd_status_file_policy_test
+      - name: Verify privileged LPRng status-file integration
+        run: python3 scripts/check_lpd_status_file.py
 
       - name: Compile and run GNU89 ASan/UBSan fork-failure rollback regression
         run: |

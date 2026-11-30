@@ -45,6 +45,7 @@
 #include "lpd_printer_fd_policy.h"
 #include "lpd_busy_request_policy.h"
 #include "lpd_queue_name_policy.h"
+#include "lpd_status_file_policy.h"
 
 #include <bin_sem_asus.h>
 #include <nvram_linux.h>
@@ -114,7 +115,24 @@ extern int          errno;
 
 #define UCHAR unsigned char
 
-#define STATUS_FILE "/var/state/parport/svr_status"
+static FILE *lpd_open_status_file(const char *directory, const char *leaf)
+{
+	int fd, saved_errno;
+	FILE *stream;
+
+	fd = lpd_status_file_open(directory, leaf, 0644);
+	if (fd < 0)
+		return NULL;
+	stream = fdopen(fd, "w");
+	if (stream == NULL) {
+		saved_errno = errno ? errno : EIO;
+		(void)close(fd);
+		errno = saved_errno;
+	}
+	return stream;
+}
+
+
 
 
 int processReq(int sockfd, int reject_busy); //Process the request from the client side
@@ -211,10 +229,15 @@ static void lpd_record_reaped_child(pid_t child, int status, void *context)
     if (lptstatus.pid != child)
         return;
 
-    statusFp = fopen(STATUS_FILE, "w");
-    if (statusFp != NULL) {
-        fprintf(statusFp, "PRN_CLIENT=\"\"\n");
-        fclose(statusFp);
+    statusFp = lpd_open_status_file("/var/state/parport", "svr_status");
+    if (statusFp == NULL) {
+        syslog(LOG_ERR, "cannot open printer session status file safely: %m");
+    } else {
+        int status_failed = fprintf(statusFp, "PRN_CLIENT=\"\"\n") < 0;
+        if (fclose(statusFp) < 0)
+            status_failed = 1;
+        if (status_failed)
+            syslog(LOG_ERR, "cannot publish printer session status file: %m");
     }
 
     /* Keep the historical grace; retry sleep if another signal interrupts it. */
@@ -1014,17 +1037,18 @@ int processReq(int sockfd, int reject_busy)
                             return(0);
                         }
                         
-			            statusFp = fopen(STATUS_FILE , "w");
-            
-            			if(statusFp != NULL)
-            			{
-                			fprintf(statusFp,"PRN_CLIENT=\"%s\"\n",lptstatus.addr);
-                			fclose(statusFp);
-            			}
-            			else
-            			{
-                			//perror("Open status file failed: ");
-            			}
+			            statusFp = lpd_open_status_file("/var/state/parport", "svr_status");
+
+                        if (statusFp != NULL) {
+                            int status_failed = fprintf(statusFp,
+                                "PRN_CLIENT=\"%s\"\n", lptstatus.addr) < 0;
+                            if (fclose(statusFp) < 0)
+                                status_failed = 1;
+                            if (status_failed)
+                                syslog(LOG_ERR, "cannot publish printer session status file: %m");
+                        } else {
+                            syslog(LOG_ERR, "cannot open printer session status file safely: %m");
+                        }
 
                         chPortOpened = TRUE;
                         
@@ -1547,21 +1571,26 @@ void checkstatus_usb_par()
 /*JY1114: check printer status*/
 void check_prn_status(char *status_prn, char *cliadd_prn)
 {
-	STATUSFILE=fopen("/var/state/printstatus.txt", "w");
+	int status_failed = 0;
+
+	STATUSFILE = lpd_open_status_file("/var/state", "printstatus.txt");
 	if (STATUSFILE == NULL) {
-		syslog(LOG_ERR, "cannot open printer status file: %m");
+		syslog(LOG_ERR, "cannot open printer status file safely: %m");
 		return;
 	}
-	if(cliadd_prn == NULL)
-	{
-		fprintf(STATUSFILE, "PRINTER_USER=\"\"\n");
+	if (cliadd_prn == NULL) {
+		if (fprintf(STATUSFILE, "PRINTER_USER=\"\"\n") < 0)
+			status_failed = 1;
+	} else if (fprintf(STATUSFILE, "PRINTER_USER=\"%s\"\n", cliadd_prn) < 0) {
+		status_failed = 1;
 	}
-	else
-	{
-		fprintf(STATUSFILE, "PRINTER_USER=\"%s\"\n", cliadd_prn);
-	}
-	fprintf(STATUSFILE, "PRINTER_STATUS=\"%s\"\n", status_prn);
-	fclose(STATUSFILE);
+	if (fprintf(STATUSFILE, "PRINTER_STATUS=\"%s\"\n", status_prn) < 0)
+		status_failed = 1;
+	if (fclose(STATUSFILE) < 0)
+		status_failed = 1;
+	if (status_failed)
+		syslog(LOG_ERR, "cannot publish printer status file: %m");
+
 	//strcpy(printerstatus, status_prn);
 }
 /*JY1114: get printer queue name for LPR*/
