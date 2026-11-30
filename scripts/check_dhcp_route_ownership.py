@@ -34,16 +34,28 @@ assert "&entry.metric" not in policy
 assert "Service ownership survives changes to interface and metric." in test
 assert "route_del(" not in body
 assert "dhcp_route_add_owned(" in body
-assert "dhcp_route_ownership_add(" in src
+assert "dhcp_route_ownership_add_ex(" in src
+assert "route may remain installed without ownership tracking" in src
 assert "dhcp_route_ownership_cleanup(" in src
 assert "DHCP_ROUTE_OWNERSHIP_FILE" in src
 assert "DHCP_ROUTE_OWNERSHIP_MAGIC" in policy
 assert "EEXIST" in policy
 assert "entries[count++] = *entry;" in policy
 assert "dhcp_route_ownership_save(path, entries, count)" in policy
+add_ex = policy.split("dhcp_route_ownership_add_ex(", 1)[1].split(
+    "dhcp_route_ownership_add(", 1
+)[0]
+assert add_ex.index("i == count && count >= DHCP_ROUTE_OWNERSHIP_MAX_RECORDS") < add_ex.index("add_operation(context, entry)")
+assert "*rollback_status = delete_status" in add_ex
+assert "rollback_status" in add_ex
+assert "dhcp_route_ownership_add_ex(" in policy
 assert "delete_status == 0 || delete_status == ESRCH" in policy
 assert "remaining[kept++] = entries[i];" in policy
 assert "A route that predated DHCP (EEXIST) is never entered in the manifest." in test
+assert "full manifest must be detected before the route-add callback" in test
+assert "capacity_fake.add_count == 0 && capacity_fake.delete_count == 0" in test
+assert "rollback_status == EIO" in test
+assert "failed kernel rollback" in test
 assert "A failed delete retains ownership for a later retry." in test
 assert "Malformed/symlink state fails closed" in test
 assert 'dhcp_route_ownership_owner_is_valid("wan0_")' in test

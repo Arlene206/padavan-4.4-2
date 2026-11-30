@@ -7100,7 +7100,7 @@ dhcp_route_add_owned(char *owner, char *ifname, int metric,
 		     char *destination, char *gateway, char *netmask)
 {
 	struct dhcp_route_ownership_entry entry;
-	int length;
+	int length, status, rollback_status = 0;
 
 	if (!owner || !ifname || !destination || !gateway || !netmask)
 		return EINVAL;
@@ -7125,10 +7125,16 @@ dhcp_route_add_owned(char *owner, char *ifname, int metric,
 	if (!dhcp_route_ownership_entry_is_valid(&entry))
 		return EINVAL;
 
-	return dhcp_route_ownership_add(
+	status = dhcp_route_ownership_add_ex(
 		DHCP_ROUTE_OWNERSHIP_FILE, &entry,
 		dhcp_route_ownership_add_kernel_route,
-		dhcp_route_ownership_delete_kernel_route, NULL);
+		dhcp_route_ownership_delete_kernel_route, NULL,
+		&rollback_status);
+	if (rollback_status != 0)
+		logmessage(LOGNAME,
+			   "failed to roll back DHCP route %s via %s on %s after ownership-manifest error (status=%d, rollback_status=%d); route may remain installed without ownership tracking",
+			   destination, gateway, ifname, status, rollback_status);
+	return status;
 }
 
 static int

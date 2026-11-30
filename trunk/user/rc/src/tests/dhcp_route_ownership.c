@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "dhcp_route_ownership.h"
@@ -12,6 +13,7 @@ struct fake_routes {
 	int delete_status;
 	unsigned int add_count;
 	unsigned int delete_count;
+	const char *create_manifest_directory;
 };
 
 static int
@@ -21,6 +23,11 @@ fake_add(void *opaque, const struct dhcp_route_ownership_entry *entry)
 
 	assert(dhcp_route_ownership_entry_is_valid(entry));
 	fake->add_count++;
+	if (fake->create_manifest_directory) {
+		if (mkdir(fake->create_manifest_directory, 0700) != 0)
+			return errno ? errno : EIO;
+		fake->create_manifest_directory = NULL;
+	}
 	return fake->add_status;
 }
 
@@ -65,11 +72,17 @@ main(void)
 	char directory[] = "/tmp/dhcp-route-ownership.XXXXXX";
 	char path[320], victim[320], link_path[320];
 	char lock_state[320], lock_state_lock[340];
+	char full_path[320], full_lock_path[340];
+	char rollback_path[320], rollback_lock_path[340];
 	struct dhcp_route_ownership_entry route, other, stale_route, malformed;
+	struct dhcp_route_ownership_entry full_entries[DHCP_ROUTE_OWNERSHIP_MAX_RECORDS];
+	struct dhcp_route_ownership_entry full_new_route;
+	struct fake_routes capacity_fake, rollback_fake;
 	char unterminated_ifname[IFNAMSIZ], unterminated_owner[16];
 	struct fake_routes fake;
 	struct stat st;
-	int fd;
+	int fd, rollback_status;
+	size_t i;
 	unsigned int add_before;
 	unsigned int delete_before;
 
@@ -77,6 +90,10 @@ main(void)
 	assert(snprintf(path, sizeof(path), "%s/owned.routes", directory) > 0);
 	assert(snprintf(victim, sizeof(victim), "%s/victim", directory) > 0);
 	assert(snprintf(link_path, sizeof(link_path), "%s/routes-link", directory) > 0);
+	assert(snprintf(full_path, sizeof(full_path), "%s/full.routes", directory) > 0);
+	assert(snprintf(full_lock_path, sizeof(full_lock_path), "%s.lock", full_path) > 0);
+	assert(snprintf(rollback_path, sizeof(rollback_path), "%s/rollback.routes", directory) > 0);
+	assert(snprintf(rollback_lock_path, sizeof(rollback_lock_path), "%s.lock", rollback_path) > 0);
 	make_entry(&route, "wan0_", "eth2", 0, "198.51.100.0", "192.0.2.1", "255.255.255.0");
 	make_entry(&other, "manv_", "eth2", 0, "203.0.113.0", "192.0.2.2", "255.255.255.0");
 	make_entry(&stale_route, "wan0_", "ppp0", 7, "198.51.100.0", "192.0.2.3", "255.255.255.0");
@@ -151,6 +168,42 @@ main(void)
 					    fake_delete, &fake) == 0);
 	assert(fake.delete_count == delete_before + 3U);
 
+	/*
+	 * A full manifest must be detected before the route-add callback. Adding
+	 * first and deleting after ENOSPC can leak an untracked route if rollback
+	 * fails.
+	 */
+	for (i = 0; i < DHCP_ROUTE_OWNERSHIP_MAX_RECORDS; ++i)
+		make_entry(&full_entries[i], "wan0_", "eth2", (int)i,
+			   "198.51.100.0", "192.0.2.1", "255.255.255.0");
+	make_entry(&full_new_route, "wan0_", "eth2",
+		   (int)DHCP_ROUTE_OWNERSHIP_MAX_RECORDS + 1,
+		   "203.0.113.0", "192.0.2.1", "255.255.255.0");
+	assert(dhcp_route_ownership_save(
+		full_path, full_entries, DHCP_ROUTE_OWNERSHIP_MAX_RECORDS) == 0);
+	memset(&capacity_fake, 0, sizeof(capacity_fake));
+	assert(dhcp_route_ownership_add(
+		full_path, &full_new_route, fake_add, fake_delete,
+		&capacity_fake) == ENOSPC);
+	assert(capacity_fake.add_count == 0 && capacity_fake.delete_count == 0);
+
+	/*
+	 * A manifest save failure followed by a failed kernel rollback is
+	 * separately surfaced so the caller can report that the route may remain.
+	 * The fake add creates a directory at the manifest path after load.
+	 */
+	memset(&rollback_fake, 0, sizeof(rollback_fake));
+	rollback_fake.create_manifest_directory = rollback_path;
+	rollback_fake.delete_status = EIO;
+	rollback_status = 0;
+	assert(dhcp_route_ownership_add_ex(
+		rollback_path, &route, fake_add, fake_delete,
+		&rollback_fake, &rollback_status) == EINVAL);
+	assert(rollback_fake.add_count == 1 && rollback_fake.delete_count == 1);
+	assert(rollback_status == EIO);
+	assert(stat(rollback_path, &st) == 0 && S_ISDIR(st.st_mode));
+	assert(rmdir(rollback_path) == 0);
+
 	/* Owner prefixes are strict service identifiers. */
 	assert(dhcp_route_ownership_owner_is_valid("wan0_"));
 	assert(dhcp_route_ownership_owner_is_valid("manv_"));
@@ -213,6 +266,9 @@ main(void)
 	assert(fake.delete_count == 0);
 
 	unlink(path);
+	unlink(full_path);
+	unlink(full_lock_path);
+	unlink(rollback_lock_path);
 	unlink(victim);
 	unlink(link_path);
 	{

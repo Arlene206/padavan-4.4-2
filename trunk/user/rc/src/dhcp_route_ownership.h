@@ -397,18 +397,21 @@ out:
  * claimed and therefore cannot be deleted by a later DHCP teardown.
  */
 static inline int
-dhcp_route_ownership_add(
+dhcp_route_ownership_add_ex(
 	const char *path,
 	const struct dhcp_route_ownership_entry *entry,
 	dhcp_route_ownership_operation add_operation,
 	dhcp_route_ownership_operation delete_operation,
-	void *context)
+	void *context,
+	int *rollback_status)
 {
 	struct dhcp_route_ownership_entry entries[DHCP_ROUTE_OWNERSHIP_MAX_RECORDS];
 	char *lock_path;
 	size_t count = 0, i, path_length;
-	int lock_fd = -1, status, saved_errno;
+	int lock_fd = -1, status, saved_errno, delete_status;
 
+	if (rollback_status)
+		*rollback_status = 0;
 	if (!path || !path[0] || !dhcp_route_ownership_entry_is_valid(entry) ||
 	    !add_operation || !delete_operation)
 		return EINVAL;
@@ -433,6 +436,15 @@ dhcp_route_ownership_add(
 		if (dhcp_route_ownership_entry_matches(&entries[i], entry))
 			break;
 	}
+	/*
+	 * Do not install a route that cannot be recorded. This check must happen
+	 * before the kernel side effect; a best-effort delete after ENOSPC could
+	 * itself fail and leave an untracked route behind.
+	 */
+	if (i == count && count >= DHCP_ROUTE_OWNERSHIP_MAX_RECORDS) {
+		status = ENOSPC;
+		goto out;
+	}
 	status = add_operation(context, entry);
 	if (status == EEXIST) {
 		/* Existing manifest record means the route was ours in an earlier
@@ -442,16 +454,14 @@ dhcp_route_ownership_add(
 	}
 	if (status != 0 || i < count)
 		goto out;
-	if (count >= DHCP_ROUTE_OWNERSHIP_MAX_RECORDS) {
-		status = ENOSPC;
-		(void)delete_operation(context, entry);
-		goto out;
-	}
 	entries[count++] = *entry;
 	status = dhcp_route_ownership_save(path, entries, count);
 	if (status != 0) {
 		saved_errno = status;
-		(void)delete_operation(context, entry);
+		delete_status = delete_operation(context, entry);
+		if (rollback_status && delete_status != 0 &&
+		    delete_status != ESRCH && delete_status != ENOENT)
+			*rollback_status = delete_status;
 		status = saved_errno;
 	}
 
@@ -462,6 +472,18 @@ out:
 			status = saved_errno;
 	}
 	return status;
+}
+
+static inline int
+dhcp_route_ownership_add(
+	const char *path,
+	const struct dhcp_route_ownership_entry *entry,
+	dhcp_route_ownership_operation add_operation,
+	dhcp_route_ownership_operation delete_operation,
+	void *context)
+{
+	return dhcp_route_ownership_add_ex(
+		path, entry, add_operation, delete_operation, context, NULL);
 }
 
 /*
