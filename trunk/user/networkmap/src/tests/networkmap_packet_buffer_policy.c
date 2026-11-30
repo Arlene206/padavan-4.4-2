@@ -31,11 +31,13 @@ main(void)
 		return 1;
 	}
 	if (!buffer_is_aligned(arp_buffer.data, __alignof__(ARP_HEADER)) ||
-	    sizeof(arp_buffer.data) != NETWORKMAP_ARP_PACKET_BUFFER_SIZE) {
+	    sizeof(arp_buffer.data) != NETWORKMAP_ARP_PACKET_BUFFER_SIZE ||
+	    NETWORKMAP_ARP_PACKET_SEND_SIZE != 46U ||
+	    NETWORKMAP_ARP_PACKET_SEND_SIZE > sizeof(arp_buffer.data)) {
 		fprintf(stderr, "ARP storage alignment/capacity mismatch\n");
 		return 1;
 	}
 
-	puts("networkmap ARP/IBOX/NBNS receive buffers preserve parser alignment and wire capacity: PASS");
+	puts("networkmap ARP/IBOX/NBNS receive and transmit buffers preserve parser alignment and wire capacity: PASS");
 	return 0;
 }

@@ -189,14 +189,18 @@ create_socket(const char *device)
 static int
 sent_arppacket(int raw_sockfd, struct in_addr *dst_ip)
 {
-	char raw_buffer[46];
+	NETWORKMAP_ARP_PACKET_BUFFER packet_buffer;
 	ARP_HEADER* arp;
 
 	memset(dst_sockll.sll_addr, 0xFF, sizeof(dst_sockll.sll_addr));  // set dmac addr FF:FF:FF:FF:FF:FF
-	bzero(raw_buffer, sizeof(raw_buffer));
+	bzero(packet_buffer.data, sizeof(packet_buffer.data));
 
-	// Allow 14 bytes for the ethernet header
-	arp = (ARP_HEADER *)raw_buffer;
+	/*
+	 * Use the aligned union for the same padded AF_PACKET payload. A plain
+	 * char array does not guarantee the alignment required by ARP_HEADER on
+	 * strict-alignment MIPS targets.
+	 */
+	arp = (ARP_HEADER *)packet_buffer.data;
 	arp->hardware_type = htons(ARPHRD_ETHER);
 	arp->protocol_type = htons(ETH_P_IP);
 	arp->hwaddr_len = 6;
@@ -211,7 +215,7 @@ sent_arppacket(int raw_sockfd, struct in_addr *dst_ip)
 	memset(arp->dest_hwaddr, 0xFF, 6);
 	memcpy(arp->dest_ipaddr, dst_ip, 4);
 
-	if ((sendto(raw_sockfd, raw_buffer, sizeof(raw_buffer), 0, (struct sockaddr *)&dst_sockll, sizeof(dst_sockll))) < 0) {
+	if ((sendto(raw_sockfd, packet_buffer.data, NETWORKMAP_ARP_PACKET_SEND_SIZE, 0, (struct sockaddr *)&dst_sockll, sizeof(dst_sockll))) < 0) {
 		perror("sendto");
 		return 1;
 	}

@@ -261,12 +261,23 @@ for required in ("ARPHRD_IEEE802", "ETH_P_IPV6", "htons(3)",
                  "zero_mac", "multicast_mac", "broadcast_mac"):
     assert required in arp_test
 assert "networkmap ARP frame, receive and socket error policy: PASS" in arp_test
+sent_arp = function_body(
+    source, "sent_arppacket(int raw_sockfd, struct in_addr *dst_ip)")
+assert "NETWORKMAP_ARP_PACKET_BUFFER packet_buffer;" in sent_arp
+assert "bzero(packet_buffer.data, sizeof(packet_buffer.data));" in sent_arp
+assert "arp = (ARP_HEADER *)packet_buffer.data;" in sent_arp
+assert "sendto(raw_sockfd, packet_buffer.data, NETWORKMAP_ARP_PACKET_SEND_SIZE" in sent_arp
+assert "char raw_buffer[46]" not in sent_arp
+assert "#define NETWORKMAP_ARP_PACKET_SEND_SIZE 46U" in packet_buffer_policy
+
 for token in (
     "typedef union {",
     "IBOX_COMM_PKT_RES_EX alignment;",
     "NBNS_RESPONSE alignment;",
     "ARP_HEADER alignment;",
     "NETWORKMAP_DISCOVERY_PACKET_BUFFER_SIZE 512U",
+    "NETWORKMAP_ARP_PACKET_SEND_SIZE 46U",
+
     "NETWORKMAP_ARP_PACKET_BUFFER_SIZE 64U",
 ):
     assert token in packet_buffer_policy, token
@@ -278,7 +289,7 @@ for token in (
     "__alignof__(NBNS_RESPONSE)",
     "__alignof__(ARP_HEADER)",
     "#include <netinet/in.h>",
-    "networkmap ARP/IBOX/NBNS receive buffers preserve parser alignment and wire capacity: PASS",
+    "networkmap ARP/IBOX/NBNS receive and transmit buffers preserve parser alignment and wire capacity: PASS",
 ):
     assert token in packet_buffer_test, token
 for retryable in ("EINTR", "EAGAIN", "EWOULDBLOCK"):
