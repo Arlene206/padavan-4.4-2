@@ -1,3 +1,13 @@
+## 2026-11-30 — Bound networkmap PID lifecycle flock interruptions
+
+- Parent main SHA: `3a1463843a070eed3c1aeab19926a07b4999c324`.
+- Defect: PID publication and inode-owned cleanup serialize through blocking `flock(LOCK_EX)`, but the lock helper returned immediately on EINTR. A signal arriving while another networkmap instance held the PID lifecycle lock could make startup or cleanup fail even though the lock was only temporarily unavailable.
+- Add an injectable `flock` adapter and an eight-consecutive-EINTR retry ceiling for exclusive acquisition. The ninth consecutive interruption fails with EINTR preserved; EACCES and other non-EINTR errors remain immediate. The existing fail-closed temp cleanup and inode-identity rules remain unchanged; unlock/close still release kernel lock state.
+- Add PID lifecycle regression cases for eight EINTRs followed by real lock acquisition, nine EINTRs bounded failure with no PID publication or staged-file leak, immediate EACCES propagation and invalid retry input. The existing `networkmap-signal-stability.yml` workflow compiles this fixture with GNU89/Werror/ASan/UBSan and runs the whole networkmap source contract.
+- Exact predecessor evidence: networkmap signal/PID workflow #46386093282 PASS on `164e8749`; p910nd lock EINTR #46387338225 PASS and process lifecycle regression #46387473639 PASS on their respective exact SHAs; AI handoff validator #46387473545 PASS on `3a146384`. SmartDNS DNSMasq no-`mktemp` fix #1584b2cd has DNSMasq regression #46372996741 and same-source XY-C1 Build/TRX/artifact run #46372996892 PASS. New networkmap host/source and same-source XY-C1 Build/TRX/artifact checks are pending for this commit. No hardware L4 claim.
+
+---
+
 ## 2026-11-30 — Correct compacted source contracts after timezone and p910nd refactors
 
 - Parent main SHA: `bb092299c3e827076391b43dedddd0bbf9d0e21e`.

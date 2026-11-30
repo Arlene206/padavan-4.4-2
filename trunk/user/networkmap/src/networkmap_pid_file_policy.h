@@ -12,10 +12,49 @@
 #include <unistd.h>
 
 #define NETWORKMAP_PID_FILE_MAX_INTERRUPTS 8U
+#define NETWORKMAP_PID_FILE_LOCK_MAX_INTERRUPTS 8U
 
 #ifndef NETWORKMAP_PID_FILE_WRITE
 #define NETWORKMAP_PID_FILE_WRITE write
 #endif
+
+#ifndef NETWORKMAP_PID_FILE_FLOCK
+#define NETWORKMAP_PID_FILE_FLOCK flock
+#endif
+
+typedef int (*networkmap_pid_file_flock_fn)(int fd, int operation);
+
+/*
+ * flock(LOCK_EX) can be interrupted while another networkmap instance is
+ * publishing or removing the PID file. Bound consecutive EINTR retries so a
+ * signal storm cannot turn a transient interruption into startup failure.
+ */
+static inline int
+networkmap_pid_file_flock_with_retry(int fd, int operation,
+                                     networkmap_pid_file_flock_fn flock_fn)
+{
+	unsigned int interruptions = 0;
+	int result;
+
+	if (fd < 0 || !flock_fn) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	for (;;) {
+		errno = 0;
+		result = flock_fn(fd, operation);
+		if (result == 0)
+			return 0;
+		if (errno != EINTR ||
+		    interruptions >= NETWORKMAP_PID_FILE_LOCK_MAX_INTERRUPTS) {
+			if (errno <= 0)
+				errno = EIO;
+			return -1;
+		}
+		++interruptions;
+	}
+}
 
 #ifndef PATH_MAX
 #define PATH_MAX 4096
@@ -88,7 +127,9 @@ networkmap_pid_file_lock(const char *path)
 		errno = EINVAL;
 		return -1;
 	}
-	if (fchmod(fd, 0600) != 0 || flock(fd, LOCK_EX) != 0) {
+	if (fchmod(fd, 0600) != 0 ||
+	    networkmap_pid_file_flock_with_retry(
+		    fd, LOCK_EX, NETWORKMAP_PID_FILE_FLOCK) != 0) {
 		saved_errno = errno ? errno : EIO;
 		(void)close(fd);
 		errno = saved_errno;

@@ -636,8 +636,15 @@ pid_lock = function_body(pid_policy, "networkmap_pid_file_lock(")
 pid_publish = function_body(pid_policy, "networkmap_pid_file_publish(")
 pid_remove = function_body(pid_policy, "networkmap_pid_file_remove(")
 assert "O_NOFOLLOW" in pid_lock
-assert "flock(fd, LOCK_EX)" in pid_lock
+assert "networkmap_pid_file_flock_with_retry(" in pid_lock
+assert "NETWORKMAP_PID_FILE_FLOCK" in pid_lock
 assert "S_ISREG(st.st_mode)" in pid_lock
+assert "#define NETWORKMAP_PID_FILE_LOCK_MAX_INTERRUPTS 8U" in pid_policy
+pid_lock_retry = function_body(
+    pid_policy, "networkmap_pid_file_flock_with_retry(")
+assert "errno != EINTR" in pid_lock_retry
+assert "interruptions >= NETWORKMAP_PID_FILE_LOCK_MAX_INTERRUPTS" in pid_lock_retry
+assert "++interruptions;" in pid_lock_retry
 assert "mkstemp(temp_path)" in pid_publish
 assert "fchmod(fd, 0644)" in pid_publish
 assert "NETWORKMAP_PID_FILE_WRITE(" in pid_publish
@@ -659,6 +666,13 @@ for token in (
     "networkmap_pid_file_publish(path, 101, &old_identity)",
     "persistent_interruptions",
     "progress_resets_budget",
+    "NETWORKMAP_PID_FILE_LOCK_MAX_INTERRUPTS",
+    "test_lock_script.interruptions_remaining",
+    "test_lock_script.final_error = EACCES",
+    "networkmap_pid_file_publish(lock_retry_path, 709,",
+    "networkmap_pid_file_publish(lock_interrupted_path, 710,",
+    "networkmap_pid_file_publish(lock_error_path, 711,",
+    "networkmap_pid_file_flock_with_retry("
     "assert(errno == EINTR);",
     "NETWORKMAP_PID_FILE_MAX_INTERRUPTS + 1U",
     "assert_directory_empty(dir);",
