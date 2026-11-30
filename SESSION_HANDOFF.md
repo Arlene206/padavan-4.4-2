@@ -2,37 +2,35 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Parent main for this slice: a912c56be60d55352c0f394906f1e82beae94d91. Direct-to-main only. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never touch it. PR #1 remains closed/unmerged. Startup recovery is complete; do not repeat it.
-- Multi-file commits use one complete tree and one non-forced expected-SHA main update. No branches or PRs.
+- Repository: `Arlene206/padavan-4.4-2`. Parent main for this engineering slice: `337dcb6b73be9b3c461d9fd1fe77503bd1dd76bd`; direct-to-main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Startup recovery is complete; do not repeat it.
+- Complete-tree commits with one parent and one non-forced expected-SHA main ref update; no branches/PRs.
+- At handoff preparation the main head was fetched live. Fetch again before any write; other GPT sessions may advance main.
 
-## Exact-SHA CI state on parent
+## Recent exact-SHA evidence
 
-- comgt host #46501462712 completed/success; AI handoff #46501462139 completed/success; XY-C1 #46501462596 in_progress; NVRAM #46501462711 completed/success.
-- On the latest XY run #46501462596 the production-input detector passed, Build XY-C1 was in progress, TRX and artifact were pending. Do not claim L3 until all complete on a single source SHA.
-- The earlier diagnostic hardening is in this parent: fixed printf format for COM device errors, bounded open success and argv messages.
+- On `337dcb6b73be9b3c461d9fd1fe77503bd1dd76bd`: Process lifecycle inventory #46502137244 IN_PROGRESS; comgt modem GET buffer regression #46502137278 IN_PROGRESS; MiniUPnP select descriptor #46502137327 IN_PROGRESS; AI handoff documentation contract #46502137320 IN_PROGRESS; XY-C1 Firmware Validation #46502137313 IN_PROGRESS; 802.1x event-loop signal and descriptor safety #46502137297 IN_PROGRESS; MiniUPnP UDP datagram receive framing regression #46502137187 IN_PROGRESS; NVRAM transaction boundary audit #46502137197 IN_PROGRESS; MiniUPnP NFQUEUE SSDP packet framing regression #46502137789 IN_PROGRESS. All remain pending as of last poll; inspect their exact job details rather than assuming outcomes.
+- The parent contains the COMGT parser diagnostic hardening (bounded PRINT/EXEC and diagnostic formatting); the previous exact COMGT host regression and AI doc checks on ancestor SHA `a912c56be60d55352c0f394906f1e82beae94d91` passed, but this newest diagnostic slice has its own pending checks.
+- Backup ref was verified live at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 
 ## Active task
 
-- `printwhere()` copied an arbitrarily long script source line byte-by-byte into global `msg[1024]` without a capacity check. A long script line followed by a parser error could corrupt adjacent memory while trying to report the location.
-- `dodump()` used `sprintf(lmsg, "$  = \"%s\"", stringvars[...])`; adding the label and quotes to a 1023-byte string could overflow the 1024-byte local buffer.
-- `serror()` wrote tab positions into `lmsg[a+8]` and placed a caret based on `pc-lastpc` without clamping the column; a long input line could write beyond the buffer. It also formatted the dynamic error string into the same fixed array with unbounded sprintf.
-- Reworked all three diagnostic paths to use bounded append/copy operations, clamp caret/tab locations, and visibly truncate overly long source/value/error text instead of risking memory corruption.
+- Confirmed target-runtime defect in FRP: `trunk/configs/boards/busybox.config` explicitly has `# CONFIG_MKTEMP is not set`, while `trunk/user/frp/frp.sh` and `trunk/user/frp/frp_script.sh` invoke `mktemp`. This prevents managed watchdog crontab staging and client/server credential configuration/backup staging on the target firmware.
+- Replace these runtime calls with bounded exclusive `mkdir` allocation, `umask 077`, at most 16 candidate attempts and private mode-0700 staging directories. Preserve mode-0600 credential files, same-filesystem atomic publication, paired rollback and signal/EXIT cleanup.
+- Regression coverage exercises occupied candidates, unsafe prefixes, allocation failures, preservation of existing configs/crontab, and no leaked staging paths. The source checker asserts that target BusyBox disables MKTEMP and that the runtime scripts do not depend on it. Host-only archive tests may keep using host mktemp.
+- This slice has a prepared multi-file Git tree draft; confirm its blobs are still valid/current, finish one atomic commit on latest main and inspect exact-SHA Actions. Do not report it as committed until the expected-SHA ref update succeeds.
 
 ## Verification boundary
 
-- Existing comgt host on parent a912c56be60d55352c0f394906f1e82beae94d91 and AI/docs status are listed above. This new diagnostic slice extends the C ASan/UBSan test and Python source contract; exact-head host and AI must pass before L2.
-- Parent XY-C1 has production input detected but was still building. The new source SHA must pass same-SHA production-input detection, Build, TRX and artifact before L3. No MIPS/uClibc runtime, modem hardware or physical router L4 claim.
+- Source-level until exact FRP lifecycle workflow passes, including config, crontab and source-contract tests.
+- Same-source XY-C1 must pass production-input detection, Build XY-C1, TRX verification and artifact upload before L3. No target BusyBox runtime or hardware L4 result is implied.
 
 ## Exact first action for the next GPT
 
-Fetch live main; inspect exact-head comgt host/AI results. Inspect same-SHA XY-C1 production input, Build, TRX and artifact. If firmware is pending, continue another independent userland stability/security fix; do not wait. Do not repeat startup recovery or touch the frozen backup.
+Fetch live main; complete/rebase and publish the prepared FRP private-stage fix as one complete-tree commit using expected_sha. Then inspect the exact SHA's FRP lifecycle, AI handoff and XY-C1 Build/TRX/artifact jobs. Fix any FRP regression failure; if unrelated jobs remain pending, continue another independent security/stability slice. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Preserve the historical ledger, and do not create no-op handoff commits.
-
-
-Preserve the verified historical milestone ledger below. Update this single-copy handoff only when the active task or verification state materially changes; do not create no-op documentation commits.
+The checkpoint is mandatory; a document edit is conditional. Preserve the historical milestone ledger; avoid no-op documentation commits.
 
 # Cross-session execution mandate
 

@@ -12,6 +12,7 @@ tr -d '\r' < "$repo_root/trunk/user/frp/frp_script.sh" |
 	-e '/^frp_read_enable_selectors()$/,/^}/p' \
 	-e '/^frp_validate_credentials()$/,/^}/p' \
 	-e '/^frp_prepare_runtime_dir()$/,/^}/p' \
+	-e '/^frp_create_private_stage_dir()$/,/^}/p' \
 	-e '/^frp_validate_config_target()$/,/^}/p' \
 	-e '/^frp_stage_client_config()$/,/^}/p' \
 	-e '/^frp_stage_server_config()$/,/^}/p' \
@@ -88,6 +89,8 @@ frp_dashboard_user='frp_operator'
 frp_dashboard_password='A9b2C4d6E8f0G1h3J5k7'
 frp_client_tmp=
 frp_server_tmp=
+frp_client_stage_dir=
+frp_server_stage_dir=
 frp_backup_dir=
 frp_client_backup=
 frp_server_backup=
@@ -137,7 +140,22 @@ if frp_prepare_runtime_dir "$test_root/wrong-owner" "$(id -u)"; then
 fi
 unset -f ls
 
-# Stage both enabled configs before publishing either one. Each stage is 0600.
+# Exclusive mkdir allocation retries collisions, rejects unsafe prefixes, and
+# creates a private directory without depending on BusyBox CONFIG_MKTEMP.
+frp_collision_dir="$frp_runtime_dir/.frp-test-stage.$.0"
+mkdir "$frp_collision_dir" || fail "could not prepare allocator collision"
+frp_allocated_dir=$(frp_create_private_stage_dir "$frp_runtime_dir" "frp-test-stage") ||
+	fail "private directory allocation failed after a name collision"
+[ "$frp_allocated_dir" = "$frp_runtime_dir/.frp-test-stage.$.1" ] ||
+	fail "allocator did not advance past its occupied first candidate"
+expect_mode "$frp_allocated_dir" 700
+rmdir "$frp_allocated_dir" "$frp_collision_dir"
+if frp_create_private_stage_dir "$frp_runtime_dir" "../unsafe"; then
+	fail "unsafe stage prefix was accepted"
+fi
+
+# Stage both enabled configs before publishing either one. Each file is 0600
+# and is held inside its own mode-0700 private staging directory.
 frp_prepare_runtime_dir "$frp_runtime_dir" "$(id -u)" ||
 	fail "runtime directory was not reusable"
 frp_stage_client_config || fail "client config staging failed"
@@ -166,23 +184,35 @@ grep -Fqx "token = $frp_token" "$frp_runtime_dir/myfrpc.ini" ||
 	fail "published client config is incomplete"
 grep -Fqx "dashboard_pwd = $frp_dashboard_password" "$frp_runtime_dir/myfrps.ini" ||
 	fail "published server config is incomplete"
+frp_cleanup_config_stages
+[ -z "$frp_client_stage_dir" ] && [ -z "$frp_server_stage_dir" ] ||
+	fail "successful config publication leaked private staging directories"
 
-# A staging failure must preserve the last-good config and leave no temp file.
+# A private-directory allocation failure must preserve the last-good config.
 printf 'last-good client config\n' > "$frp_runtime_dir/myfrpc.ini"
-mktemp() { return 1; }
-if frp_stage_client_config; then fail "mktemp failure was ignored"; fi
-unset -f mktemp
+mkdir()
+{
+	case "$1" in
+		"$frp_runtime_dir"/.frp-client-stage.*) return 1 ;;
+	esac
+	command mkdir "$@"
+}
+if frp_stage_client_config; then fail "private staging allocation failure was ignored"; fi
+unset -f mkdir
 [ "$(cat "$frp_runtime_dir/myfrpc.ini")" = "last-good client config" ] ||
-	fail "failed mktemp damaged last-good client config"
-[ -z "$frp_client_tmp" ] || fail "failed mktemp retained a temporary path"
+	fail "failed private allocation damaged last-good client config"
+[ -z "$frp_client_tmp" ] && [ -z "$frp_client_stage_dir" ] ||
+	fail "failed private allocation retained a staging path"
 
 # A chmod failure discards its stage and leaves the live config untouched.
 chmod() { return 1; }
 if frp_stage_client_config; then fail "staged config chmod failure was ignored"; fi
 unset -f chmod
+frp_cleanup_config_stages
 [ "$(cat "$frp_runtime_dir/myfrpc.ini")" = "last-good client config" ] ||
 	fail "chmod failure damaged last-good client config"
-[ -z "$frp_client_tmp" ] || fail "chmod failure retained a temporary path"
+[ -z "$frp_client_tmp" ] && [ -z "$frp_client_stage_dir" ] ||
+	fail "chmod failure retained a private staging path"
 
 # A failed final rename preserves the existing live file.
 frp_stage_client_config || fail "rename-failure fixture staging failed"
@@ -195,6 +225,29 @@ frp_cleanup_config_stages
 frp_client_tmp=
 [ "$(cat "$frp_runtime_dir/myfrpc.ini")" = "last-good client config" ] ||
 	fail "failed rename damaged last-good client config"
+
+# Paired backup allocation failure must not move either last-good config.
+printf 'last-good client before backup failure\n' > "$frp_runtime_dir/myfrpc.ini"
+printf 'last-good server before backup failure\n' > "$frp_runtime_dir/myfrps.ini"
+frp_client_tmp=
+frp_server_tmp=
+frp_stage_client_config || fail "backup-allocation client staging failed"
+frp_stage_server_config || fail "backup-allocation server staging failed"
+mkdir()
+{
+	case "$1" in
+		"$frp_runtime_dir"/.frp-config-backup.*) return 1 ;;
+	esac
+	command mkdir "$@"
+}
+if frp_publish_enabled_configs; then fail "paired backup allocation failure was ignored"; fi
+unset -f mkdir
+[ "$(cat "$frp_runtime_dir/myfrpc.ini")" = "last-good client before backup failure" ] ||
+	fail "backup allocation failure moved or changed the client config"
+[ "$(cat "$frp_runtime_dir/myfrps.ini")" = "last-good server before backup failure" ] ||
+	fail "backup allocation failure moved or changed the server config"
+frp_cleanup_config_stages
+echo "FRP private backup allocation failure preserves both live configs: PASS"
 
 # A failure of the second publish rename must restore both last-good files.
 printf 'last-good client pair\n' > "$frp_runtime_dir/myfrpc.ini"
@@ -222,6 +275,7 @@ unset -f mv
 	fail "second rename failure did not restore the server config"
 [ "$frp_preserve_config_backups" = "0" ] ||
 	fail "successful rollback incorrectly retained recovery backups"
+frp_cleanup_config_stages
 
 # A failed restoration must retain the private old-config backup for manual recovery.
 printf 'recoverable client pair\n' > "$frp_runtime_dir/myfrpc.ini"
@@ -293,6 +347,7 @@ unset -f mv
 	fail "rollback left a newly-created client config"
 [ ! -e "$frp_runtime_dir/myfrps.ini" ] ||
 	fail "rollback left a newly-created server config"
+frp_cleanup_config_stages
 
 # EXIT cleanup restores a backup when a signal interrupts publication.
 rm -f "$frp_runtime_dir/myfrpc.ini" "$frp_runtime_dir/myfrps.ini"

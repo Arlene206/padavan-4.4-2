@@ -1,3 +1,12 @@
+## 2026-11-30 — Replace FRP runtime mktemp calls unavailable in target BusyBox
+
+- XY-C1 BusyBox configuration has `# CONFIG_MKTEMP is not set`, yet FRP runtime watchdog crontab, client/server config and paired-backup staging depended on `mktemp`. Host regression coverage did not catch the missing target applet.
+- Replace runtime staging with bounded exclusive `mkdir` allocations (PID plus 16 collision attempts, `umask 077`). Keep config files mode 0600 in mode-0700 directories and keep staging on the same filesystem so existing atomic rename and rollback semantics remain intact. Cleanup removes only known files and empty private directories.
+- Add collision, unsafe-prefix, allocation-failure, last-good preservation, backup-failure and cleanup regressions; source contract asserts `CONFIG_MKTEMP` remains disabled and runtime files do not invoke it. Host-only packaging helpers are unchanged.
+- Commit and exact-head FRP lifecycle/AI docs/XY-C1 Build-TRX-artifact verification remain pending. No target-runtime or L3/L4 claim.
+
+---
+
 ## 2026-11-30 — Bound comgt source, variable and error diagnostics
 
 - `printwhere()` copied the source line containing the current parser position into the 1024-byte global message buffer with unchecked indexed writes. Long or generated script lines could overflow the buffer during error reporting.

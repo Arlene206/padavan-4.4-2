@@ -41,6 +41,29 @@ FRP_RUNTIME_DIR='/tmp/frp'
 FRP_PROC_ROOT='/proc'
 FRP_START_WAIT_ATTEMPTS=5
 
+frp_create_private_stage_dir()
+{
+	frp_stage_parent="$1"
+	frp_stage_prefix="$2"
+	case "$frp_stage_prefix" in
+		''|*[!A-Za-z0-9_-]*) return 1 ;;
+	esac
+	[ -d "$frp_stage_parent" ] && [ ! -L "$frp_stage_parent" ] || return 1
+
+	# mkdir is an atomic exclusive allocator. The bounded PID/attempt suffix
+	# avoids relying on a disabled BusyBox temporary-file applet on router firmware.
+	frp_stage_attempt=0
+	while [ "$frp_stage_attempt" -lt 16 ]; do
+		frp_stage_candidate="$frp_stage_parent/.$frp_stage_prefix.$.$frp_stage_attempt"
+		if (umask 077; mkdir "$frp_stage_candidate") 2>/dev/null; then
+			printf '%s\n' "$frp_stage_candidate"
+			return 0
+		fi
+		frp_stage_attempt=$((frp_stage_attempt + 1))
+	done
+	return 1
+}
+
 frp_service_config_path()
 {
 	case "$1" in
@@ -267,9 +290,11 @@ frp_manage_watchdog_cron()
 		fi
 
 		umask 077
-		frp_cron_tmp=$(mktemp "$FRP_CRON_ROOT/.frp-crontab.XXXXXX") || exit 1
-		trap 'rm -f "$frp_cron_tmp"' 0
+		frp_cron_stage_dir=$(frp_create_private_stage_dir "$FRP_CRON_ROOT" "frp-crontab") || exit 1
+		frp_cron_tmp="$frp_cron_stage_dir/entry"
+		trap 'rm -f "$frp_cron_tmp"; rmdir "$frp_cron_stage_dir" 2>/dev/null || :' 0
 		trap 'exit 1' HUP INT TERM
+		( set -C; : > "$frp_cron_tmp" ) 2>/dev/null || exit 1
 		if [ -f "$frp_cron_file" ]; then
 			awk -v managed="$FRP_WATCHDOG_CRON" '$0 != managed { print }' \
 				"$frp_cron_file" > "$frp_cron_tmp" || exit 1
@@ -284,7 +309,7 @@ frp_manage_watchdog_cron()
 			logger -t "frp" "原子更新FRP crontab失败。"
 			exit 1
 		}
-		trap - 0 HUP INT TERM
+		trap - HUP INT TERM
 		exit 0
 	)
 }

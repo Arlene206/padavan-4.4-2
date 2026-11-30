@@ -107,6 +107,31 @@ expect_has_line "$crontab" '@reboot /usr/local/sbin/frp-backup'
 [ "$(stat -c '%a' "$crontab")" = 600 ] || fail "published crontab is not mode 0600"
 expect_no_stage
 
+# An occupied PID/attempt candidate must be skipped, not reused or truncated.
+frp_collision_dir="$FRP_CRON_ROOT/.frp-crontab.$.0"
+mkdir "$frp_collision_dir" || fail "could not prepare crontab stage collision"
+frp_manage_watchdog_cron add || fail "crontab allocator did not retry an occupied candidate"
+rmdir "$frp_collision_dir"
+[ "$(grep -Fxc "$watchdog_line" "$crontab")" -eq 1 ] ||
+	fail "collision retry duplicated the managed watchdog"
+expect_no_stage
+
+# Failure to allocate any private stage must preserve the published crontab.
+before=$(cat "$crontab")
+mkdir()
+{
+	case "$1" in
+		"$FRP_CRON_ROOT"/.frp-crontab.*) return 1 ;;
+	esac
+	command mkdir "$@"
+}
+if frp_manage_watchdog_cron add; then fail "private crontab stage allocation failure was ignored"; fi
+unset -f mkdir
+[ "$(cat "$crontab")" = "$before" ] ||
+	fail "private stage allocation failure changed the published crontab"
+expect_no_stage
+echo "FRP crontab private staging uses bounded exclusive mkdir allocation: PASS"
+
 # Stop when both FRP services are disabled removes only the exact managed line.
 frpc_enable=0
 frps_enable=0

@@ -207,6 +207,7 @@ require('seed_storage_file "/etc_ro/frp_script.sh" "$frp_script_path" 700 1' in 
         "FRP boot seeding must use exclusive storage publication and enforce mode 0700")
 frp_template = (ROOT / "trunk/user/frp/frp_script.sh").read_text()
 frp_config_test = (ROOT / "trunk/user/frp/tests/frp_config.sh").read_text()
+frp_cron_test = (ROOT / "trunk/user/frp/tests/frp_crontab.sh").read_text()
 frp_enable_snapshot = function_body(frp_template, "frp_read_enable_selectors()")
 require('frpc_enable=$(nvram get_checked frpc_enable) || return $?' in frp_enable_snapshot and
         'frps_enable=$(nvram get_checked frps_enable) || return $?' in frp_enable_snapshot and
@@ -366,6 +367,30 @@ require("tr -cd" not in process_match and "wc -c" not in process_match and
         "FRP cmdline parser must reject embedded LF before checked NUL-to-LF conversion")
 require("CONFIG_WC=y" in busybox_config,
         "FRP procfs matcher requires the target BusyBox wc applet")
+require("# CONFIG_MKTEMP is not set" in busybox_config and "CONFIG_MKTEMP=y" not in busybox_config,
+        "target BusyBox intentionally omits mktemp; FRP runtime must not depend on it")
+require("mktemp" not in source and "mktemp" not in frp_template,
+        "FRP router runtime launch/config scripts must not invoke the unavailable mktemp applet")
+
+cron_allocator = function_body(source, "frp_create_private_stage_dir()")
+config_allocator = function_body(frp_template, "frp_create_private_stage_dir()")
+for allocator_body, owner in ((cron_allocator, "launcher"), (config_allocator, "config publisher")):
+    for marker in ('[ -d "$frp_stage_parent" ] && [ ! -L "$frp_stage_parent" ]',
+                   'while [ "$frp_stage_attempt" -lt 16 ]',
+                   'frp_stage_candidate="$frp_stage_parent/.$frp_stage_prefix.$.$frp_stage_attempt"',
+                   '(umask 077; mkdir "$frp_stage_candidate")',
+                   "printf '%s"):
+        require(marker in allocator_body, f"FRP {owner} allocator omits {marker}")
+cron_stage = function_body(source, "frp_manage_watchdog_cron()")
+require('frp_create_private_stage_dir "$FRP_CRON_ROOT" "frp-crontab"' in cron_stage and
+        'frp_cron_tmp="$frp_cron_stage_dir/entry"' in cron_stage and
+        'rmdir "$frp_cron_stage_dir"' in cron_stage and
+        '( set -C; : > "$frp_cron_tmp" )' in cron_stage,
+        "managed crontab must use an exclusive private same-filesystem stage and clean it on exit")
+require("private crontab stage allocation failure" in frp_cron_test and
+        "occupied PID/attempt candidate" in frp_cron_test and
+        "FRP crontab private staging uses bounded exclusive mkdir allocation: PASS" in frp_cron_test,
+        "FRP crontab regression must cover allocator collision and fail-closed allocation errors")
 require("newline-injected argv was accepted as the exact FRPC command" in stop_test and
         "newline-injected decoy process received a signal" in stop_test,
         "FRP stop regression must keep newline bytes distinct from NUL argv boundaries")
@@ -483,10 +508,15 @@ require("CHANGE_ME_TO_A_UNIQUE_RANDOM_TOKEN" in validate_credentials and
         "FRP must fail closed on sample credentials and short/unsafe values")
 client_stage = function_body(frp_template, "frp_stage_client_config()")
 server_stage = function_body(frp_template, "frp_stage_server_config()")
-for body, name in ((client_stage, "myfrpc.ini"), (server_stage, "myfrps.ini")):
-    require(f'mktemp "$frp_runtime_dir/.{name}.XXXXXX"' in body and
+for body, name, role in ((client_stage, "myfrpc.ini", "client"),
+                         (server_stage, "myfrps.ini", "server")):
+    require(f'frp_create_private_stage_dir "$frp_runtime_dir" "frp-{role}-stage"' in body and
+            f'frp_{role}_tmp="$frp_{role}_stage_dir/{name}"' in body and
             'chmod 0600' in body and 'cat > "$frp_' in body,
-            f"FRP {name} must be written to a private same-directory stage")
+            f"FRP {name} must be written inside an exclusive mode-0700 stage directory")
+backup_stage = function_body(frp_template, "frp_publish_enabled_configs()")
+require('frp_create_private_stage_dir "$frp_runtime_dir" "frp-config-backup"' in backup_stage,
+        "FRP paired-config rollback directory must use the bounded private mkdir allocator")
 publish = function_body(frp_template, "frp_publish_staged_config()")
 require("frp_validate_config_target" in publish and
         'mv -f "$frp_stage_path" "$frp_config_target"' in publish and
@@ -502,9 +532,14 @@ require('[ -n "$frp_client_backup" ] && [ -e "$frp_client_backup" ]' in rollback
         '[ -n "$frp_server_backup" ] && [ -e "$frp_server_backup" ]' in rollback_pair and
         "frp_pair_transaction_active=1" in publish_pair and
         "frp_preserve_config_backups=1" in publish_pair and
-        "frp_rollback_config_pair" in function_body(frp_template, "frp_cleanup_config_stages()"),
+        "frp_rollback_config_pair" in function_body(frp_template, "frp_cleanup_config_stages()") and
+        'rmdir "$frp_client_stage_dir"' in function_body(frp_template, "frp_cleanup_config_stages()") and
+        'rmdir "$frp_server_stage_dir"' in function_body(frp_template, "frp_cleanup_config_stages()"),
         "FRP pair rollback and EXIT cleanup must restore old files and retain backups if recovery fails")
 for marker in ("FRP private runtime directory and credential config publication: PASS",
+               "Exclusive mkdir allocation retries collisions",
+               "private staging allocation failure",
+               "FRP private backup allocation failure preserves both live configs: PASS",
                "FRP paired second-rename failure restores existing last-good configs: PASS",
                "FRP paired second-rename failure removes originally absent configs: PASS",
                "FRP interrupted publication restores private backup on EXIT: PASS",

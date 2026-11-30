@@ -24,6 +24,8 @@ frp_dashboard_password='CHANGE_ME_TO_A_UNIQUE_PASSWORD'
 frp_runtime_dir='/tmp/frp'
 frp_client_tmp=
 frp_server_tmp=
+frp_client_stage_dir=
+frp_server_stage_dir=
 frp_backup_dir=
 frp_client_backup=
 frp_server_backup=
@@ -87,6 +89,29 @@ frp_prepare_runtime_dir()
 	return 0
 }
 
+frp_create_private_stage_dir()
+{
+	frp_stage_parent="$1"
+	frp_stage_prefix="$2"
+	case "$frp_stage_prefix" in
+		''|*[!A-Za-z0-9_-]*) return 1 ;;
+	esac
+	[ -d "$frp_stage_parent" ] && [ ! -L "$frp_stage_parent" ] || return 1
+
+	# mkdir is an atomic exclusive allocator. The bounded PID/attempt suffix
+	# avoids relying on a disabled BusyBox temporary-file applet on router firmware.
+	frp_stage_attempt=0
+	while [ "$frp_stage_attempt" -lt 16 ]; do
+		frp_stage_candidate="$frp_stage_parent/.$frp_stage_prefix.$.$frp_stage_attempt"
+		if (umask 077; mkdir "$frp_stage_candidate") 2>/dev/null; then
+			printf '%s\n' "$frp_stage_candidate"
+			return 0
+		fi
+		frp_stage_attempt=$((frp_stage_attempt + 1))
+	done
+	return 1
+}
+
 frp_validate_config_target()
 {
 	frp_config_target="$1"
@@ -103,10 +128,12 @@ frp_validate_config_target()
 
 frp_stage_client_config()
 {
-	frp_client_tmp=$(mktemp "$frp_runtime_dir/.myfrpc.ini.XXXXXX") || {
+	frp_client_stage_dir=$(frp_create_private_stage_dir "$frp_runtime_dir" "frp-client-stage") || {
+		frp_client_stage_dir=
 		frp_client_tmp=
 		return 1
 	}
+	frp_client_tmp="$frp_client_stage_dir/myfrpc.ini"
 	if ! cat > "$frp_client_tmp" <<-FRP_CLIENT_CONFIG
 		# ==========客户端配置：==========
 		[common]
@@ -124,8 +151,6 @@ frp_stage_client_config()
 		# ====================
 		FRP_CLIENT_CONFIG
 	then
-		rm -f "$frp_client_tmp"
-		frp_client_tmp=
 		return 1
 	fi
 	if ! chmod 0600 "$frp_client_tmp"; then
@@ -138,10 +163,12 @@ frp_stage_client_config()
 
 frp_stage_server_config()
 {
-	frp_server_tmp=$(mktemp "$frp_runtime_dir/.myfrps.ini.XXXXXX") || {
+	frp_server_stage_dir=$(frp_create_private_stage_dir "$frp_runtime_dir" "frp-server-stage") || {
+		frp_server_stage_dir=
 		frp_server_tmp=
 		return 1
 	}
+	frp_server_tmp="$frp_server_stage_dir/myfrps.ini"
 	if ! cat > "$frp_server_tmp" <<-FRP_SERVER_CONFIG
 		# ==========服务端配置：==========
 		[common]
@@ -156,8 +183,6 @@ frp_stage_server_config()
 		# ====================
 		FRP_SERVER_CONFIG
 	then
-		rm -f "$frp_server_tmp"
-		frp_server_tmp=
 		return 1
 	fi
 	if ! chmod 0600 "$frp_server_tmp"; then
@@ -253,7 +278,7 @@ frp_publish_enabled_configs()
 		frp_validate_config_target "$frp_server_target" || return 1
 	fi
 
-	frp_backup_dir=$(mktemp -d "$frp_runtime_dir/.frp-config-backup.XXXXXX") || {
+	frp_backup_dir=$(frp_create_private_stage_dir "$frp_runtime_dir" "frp-config-backup") || {
 		frp_pair_transaction_active=0
 		frp_preserve_config_backups=0
 		return 1
@@ -320,6 +345,20 @@ frp_cleanup_config_stages()
 	fi
 	[ -z "$frp_client_tmp" ] || rm -f "$frp_client_tmp"
 	[ -z "$frp_server_tmp" ] || rm -f "$frp_server_tmp"
+	if [ -n "$frp_client_stage_dir" ]; then
+		if rmdir "$frp_client_stage_dir" 2>/dev/null; then
+			frp_client_stage_dir=
+		else
+			logger -t "frp" "FRPC私有暂存目录无法清理，保留供诊断。"
+		fi
+	fi
+	if [ -n "$frp_server_stage_dir" ]; then
+		if rmdir "$frp_server_stage_dir" 2>/dev/null; then
+			frp_server_stage_dir=
+		else
+			logger -t "frp" "FRPS私有暂存目录无法清理，保留供诊断。"
+		fi
+	fi
 	if [ "$frp_preserve_config_backups" != "1" ] && [ -n "$frp_backup_dir" ]; then
 		rm -rf "$frp_backup_dir"
 		frp_backup_dir=
