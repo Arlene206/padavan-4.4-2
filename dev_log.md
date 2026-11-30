@@ -1,3 +1,12 @@
+## 2026-11-30 — Restrict MTD private-stage cleanup to owned attempts
+
+- Parent main SHA: `74bbc8a8ae64769e93fe12212b7c4b2090621f19`.
+- Tighten MTD stage-file cleanup to accept only names ending in the current shell PID and allocator attempt 0–15, matching the stage allocator's exact namespace. A foreign process can no longer nominate a similarly named directory under a writable storage parent for root cleanup.
+- Add a focused host regression that creates foreign-PID and out-of-range directories with sentinel files, verifies cleanup rejects them without deleting contents, and confirms the current process can remove a valid stage.
+- Register the regression in the storage-hotplug workflow and extend the static source contract.
+
+---
+
 ## 2026-11-30 — Bind AP relay staging cleanup to its creating process
 
 - Parent main SHA: `87ccc1d1e87ddeb07e6997d15c2eab7fd2f0dc73`.

@@ -148,7 +148,10 @@ func_remove_private_stage_file()
 	stage=$1
 	case "$stage" in */file) ;; *) return 1 ;; esac
 	dir=${stage%/*}; name=${dir##*/}
-	case "$name" in *.stage.*) ;; *) return 1 ;; esac
+	case "$name" in
+		*.stage.$.[0-9] | *.stage.$.1[0-5]) ;;
+		*) return 1 ;;
+	esac
 	if [ -L "$dir" ]; then return 1; fi
 	if [ ! -e "$dir" ]; then return 0; fi
 	if [ ! -d "$dir" ] || [ -L "$stage" ] || { [ -e "$stage" ] && [ ! -f "$stage" ]; }; then return 1; fi

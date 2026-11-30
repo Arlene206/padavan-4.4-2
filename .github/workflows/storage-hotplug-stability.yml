@@ -468,6 +468,7 @@ jobs:
         run: |
           set -eu
           sh trunk/user/scripts/tests/mtd_storage_fill_safe_paths.sh
+          sh trunk/user/scripts/tests/mtd_storage_stage_cleanup.sh
           busybox_bin="$PWD/trunk/user/busybox/busybox-1.24.x/busybox"
           test -x "$busybox_bin"
           BUSYBOX_BIN="$busybox_bin" sh trunk/user/scripts/tests/mtd_storage_fill_safe_paths.sh

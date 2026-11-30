@@ -284,6 +284,7 @@ require('while [ "$attempt" -lt 16 ]; do' in mtd_stage_dir and
         '(umask 077; set -C; : > "$path")' in mtd_stage_file and
         'chmod 600 "$path"' in mtd_stage_file and
         'rmdir "$dir"' in mtd_stage_cleanup and
+        '*.stage.$.[0-9] | *.stage.$.1[0-5])' in mtd_stage_cleanup and
         "mktemp" not in mtd_storage,
         "MTD staging must be bounded, private and independent of disabled CONFIG_MKTEMP")
 require("mktemp" not in reset_ss_source and
