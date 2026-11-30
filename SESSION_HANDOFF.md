@@ -1,3 +1,58 @@
+# Current resume checkpoint — 2026-11-30
+
+> This section supersedes older active-task summaries below. It was prepared from live refs at the time of this checkpoint. Re-read `refs/heads/main` before any write.
+
+## Branch baseline
+
+- Repository: `Arlene206/padavan-4.4-2`
+- Main baseline before this handoff-only commit: `dd9b86b9145d33969f524ec70814c720764c9927`
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; do not reset or advance it).
+- USB modem EINTR slice: implementation-not-confirmed. Header helper present: `false`; regression present: `false`.
+- No router, USB modem, or physical printer hardware L4 validation was performed in this conversation.
+
+## Exact-SHA Actions on the baseline
+
+NVRAM transaction boundary audit #46393249363: in_progress (dd9b86b9145d)
+XY-C1 Firmware Validation #46393249394: in_progress (dd9b86b9145d)
+Process lifecycle inventory - dd9b86b9145d33969f524ec70814c720764c9927 #46393249414: completed/success (dd9b86b9145d)
+MiniUPnP NFQUEUE SSDP packet framing regression #46393249532: completed/success (dd9b86b9145d)
+networkmap signal lifecycle stability regression #46393249509: completed/failure (dd9b86b9145d)
+MiniUPnP UDP datagram receive framing regression #46393249647: completed/success (dd9b86b9145d)
+802.1x event-loop signal and descriptor safety #46393249400: completed/success (dd9b86b9145d)
+AI handoff documentation contract #46393249375: completed/success (dd9b86b9145d)
+MiniUPnP select descriptor bounds regression #46393249413: completed/success (dd9b86b9145d)
+
+- USB modem workflow runs on this exact baseline: none returned
+- LPRng workflow runs on this exact baseline: none returned
+- A run listed as queued/in-progress is not a pass. Poll only its exact run ID and record the final outcome against its own head SHA.
+
+## Current first task
+
+Complete the USB modem metadata reader EINTR repair: add the shared bounded read helper (eight retries; ninth consecutive EINTR returns EINTR) to both the metadata buffer read and trailing-byte probe, inject read calls in the GNU89 host fixture, and pin both call sites in the USB modem workflow source contract. Commit atomically and verify exact-SHA Actions.
+
+After the USB modem slice, continue broad stability/security work across userland. A known next independent area is printer/USB process lifecycle, but first poll exact pending workflow runs from earlier SHAs before starting a duplicate fix. Keep firmware build, TRX validation, and artifact upload tied to the same production source SHA; do not wait idly on pending jobs.
+
+## Recent known atomic commits in this work stream
+
+- `164e874916735065a9f782455ce78727a7d8f490`: prevent kernel timezone update after TZ/NVRAM environment failure.
+- `5acca7aa557987670b06f40116069715b27f0292`: bounded p910nd singleton-lock EINTR retries.
+- `3a1463843a070eed3c1aeab19926a07b4999c324`: process lifecycle integration source contract aligned with timezone startup change.
+- `dd2626a501ae12cb763d37d9e87692adebf25c4d`: networkmap PID lock EINTR retries and checker correction.
+- `53a75190bec151a5cdb7f21d558ab80444c3f79a`: bounded LPRng lock EINTR retries.
+- `3d4927776d0b2038396479df46d74d44316572e1`: correct flock unlock to use `LOCK_UN` alone.
+- `ff59d55a167f173b709320d2fff4cf84a2b22ad6`: preserve LPRng fallback-lock errno instead of stale TIOCEXCL errno.
+- `c47997031a0b54d08a91b13c50cfc139445211c6`: fix LPRng fallback-errno checker semantics.
+- `132e3da6c9208cc4c5de97f0debefc0001cf29f6`: trigger LPRng checker workflow on checker-only changes.
+
+## Verification boundaries
+
+- Host GNU89/Werror/ASan/UBSan regression success is L2 evidence only.
+- XY-C1 build + TRX validation + artifact upload is L3 only when all three are PASS for the same source SHA.
+- Physical router/modem/printer behavior remains L4 NOT VERIFIED unless a real device test is recorded.
+- Preserve the required loop: source fix → regression → atomic commit → exact-SHA Actions; continue independent work while a run is pending.
+
+---
+
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; development remains directly on main.

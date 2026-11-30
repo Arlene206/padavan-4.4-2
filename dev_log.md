@@ -1,3 +1,13 @@
+## 2026-11-30 — Live cross-session resume checkpoint
+
+- Main baseline before the handoff checkpoint commit: `dd9b86b9145d33969f524ec70814c720764c9927`.
+- Backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it was only read, never changed.
+- USB modem metadata reader helper present: `false`; corresponding EINTR regression present: `false`.
+- Exact-head Actions on the baseline: NVRAM transaction boundary audit #46393249363 in_progress; XY-C1 Firmware Validation #46393249394 in_progress; Process lifecycle inventory - dd9b86b9145d33969f524ec70814c720764c9927 #46393249414 completed/success; MiniUPnP NFQUEUE SSDP packet framing regression #46393249532 completed/success; networkmap signal lifecycle stability regression #46393249509 completed/failure; MiniUPnP UDP datagram receive framing regression #46393249647 completed/success; 802.1x event-loop signal and descriptor safety #46393249400 completed/success; AI handoff documentation contract #46393249375 completed/success; MiniUPnP select descriptor bounds regression #46393249413 completed/success.
+- Resume by polling the exact run IDs and following the first task in SESSION_HANDOFF. No L4 hardware claim.
+
+---
+
 ## 2026-11-30 — Preserve AF_PACKET SO_ERROR through networkmap bind failures
 
 - Parent main SHA: 132e3da6c9208cc4c5de97f0debefc0001cf29f6.
