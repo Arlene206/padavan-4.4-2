@@ -5,6 +5,8 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+AUTOSTART_SCRIPT = ROOT / "trunk/user/scripts/files/usr/bin/autostart.sh"
+AUTOSTART_TEST = ROOT / "trunk/user/scripts/tests/autostart_optional_start_status.sh"
 SCUT_SCRIPT = ROOT / "trunk/user/scutclient/scripts/scutclient.sh"
 MENTOHUST_SCRIPT = ROOT / "trunk/user/mentohust/scripts/mentohust.sh"
 PROCESS_LIFECYCLE_LIB = ROOT / "trunk/user/shared/scripts/process_lifecycle.sh"
@@ -21,6 +23,22 @@ ARIA2_NVRAM_TEST = ROOT / "trunk/user/aria2/tests/aria2_nvram_read_fail_closed.s
 IAPPD_TEST = ROOT / "trunk/user/ralinkiappd/tests/iappd_lifecycle.sh"
 IAPPD_MAKEFILE = ROOT / "trunk/user/ralinkiappd/Makefile"
 PROCESS_WORKFLOW = ROOT / ".github/workflows/process-lifecycle-regression.yml"
+
+
+def check_autostart_seed_staging_avoids_unavailable_mktemp():
+    source = AUTOSTART_SCRIPT.read_text()
+    start = source.index("autostart_seed_storage_script()")
+    end = source.index("\\n}\\n", start)
+    helper = source[start:end]
+    test = AUTOSTART_TEST.read_text()
+    assert "mktemp" not in helper
+    assert 'mkdir -m 700 "$_autostart_stage_dir"' in helper
+    assert '"${_autostart_destination}.stage.$.${_autostart_attempt}"' in helper
+    assert "autostart_seed_cleanup_stage" in helper
+    assert 'cat > "$TMP_DIR/bin/mktemp"' in test
+    assert "exit 127" in test
+    assert "packaged sh_ezscript default was not seeded without mktemp" in test
+    print("autostart default seeding without unavailable mktemp applet: PASS")
 
 
 def executable(path, content):
@@ -1484,6 +1502,7 @@ def check_vlmcsd_iperf3_checked_enable_reads():
 
 
 if __name__ == "__main__":
+    check_autostart_seed_staging_avoids_unavailable_mktemp()
     check_dns_forwarder_rc_shutdown_registration()
     check_ralink_iappd_rc_shutdown_registration()
     check_shared_process_lifecycle()

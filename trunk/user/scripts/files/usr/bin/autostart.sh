@@ -13,11 +13,32 @@ fi
 # Publish packaged defaults without following persistent symlinks. These
 # paths are restored from user-controlled storage archives, so a dangling link
 # must not redirect a privileged boot-time copy outside /etc/storage.
+autostart_seed_cleanup_stage()
+{
+	_autostart_cleanup_tmp=$1
+	_autostart_cleanup_dir=$2
+
+	if [ -n "$_autostart_cleanup_tmp" ] &&
+	   { [ -e "$_autostart_cleanup_tmp" ] || [ -L "$_autostart_cleanup_tmp" ]; }; then
+		if ! rm -f "$_autostart_cleanup_tmp"; then
+			return 1
+		fi
+	fi
+	if [ -n "$_autostart_cleanup_dir" ] &&
+	   [ -d "$_autostart_cleanup_dir" ]; then
+		if ! rmdir "$_autostart_cleanup_dir"; then
+			return 1
+		fi
+	fi
+	return 0
+}
+
 autostart_seed_storage_script()
 {
 	_autostart_source=$1
 	_autostart_destination=$2
 	_autostart_tmp=
+	_autostart_stage_dir=
 
 	case "$_autostart_destination" in
 		/etc/storage/*) ;;
@@ -50,40 +71,68 @@ autostart_seed_storage_script()
 		return 1
 	fi
 
-	_autostart_tmp=$(mktemp "${_autostart_destination}.tmp.XXXXXX") || {
-		logger -t "自动启动" "Cannot allocate temporary script beside $_autostart_destination"
+	# BusyBox is built without CONFIG_MKTEMP. Allocate a private sibling
+	# directory using bounded exclusive mkdir attempts instead of relying on
+	# an applet that is absent from the firmware image.
+	_autostart_attempt=0
+	while [ "$_autostart_attempt" -lt 16 ]; do
+		_autostart_stage_dir="${_autostart_destination}.stage.$$.${_autostart_attempt}"
+		if (umask 077; mkdir -m 700 "$_autostart_stage_dir") 2>/dev/null; then
+			break
+		fi
+		_autostart_stage_dir=
+		_autostart_attempt=$((_autostart_attempt + 1))
+	done
+	if [ -z "$_autostart_stage_dir" ]; then
+		logger -t "自动启动" "Cannot allocate private temporary directory beside $_autostart_destination"
 		return 1
-	}
+	fi
+
+	_autostart_tmp="$_autostart_stage_dir/script"
+	if ! (umask 077; : > "$_autostart_tmp"); then
+		if ! rmdir "$_autostart_stage_dir"; then
+			logger -t "自动启动" "Cannot remove empty temporary directory $_autostart_stage_dir"
+		fi
+		logger -t "自动启动" "Cannot create temporary script for $_autostart_destination"
+		return 1
+	fi
 	if ! cat "$_autostart_source" > "$_autostart_tmp" ||
 	   ! chmod 755 "$_autostart_tmp"; then
-		rm -f "$_autostart_tmp"
+		if ! autostart_seed_cleanup_stage "$_autostart_tmp" "$_autostart_stage_dir"; then
+			logger -t "自动启动" "Cannot clean temporary script stage $_autostart_stage_dir"
+		fi
 		logger -t "自动启动" "Cannot prepare packaged script for $_autostart_destination"
 		return 1
 	fi
 	if [ "$_autostart_destination_exists" = "1" ]; then
 		# Repair a pre-existing regular but non-executable default atomically.
 		if ! mv -f "$_autostart_tmp" "$_autostart_destination"; then
-			rm -f "$_autostart_tmp"
+			if ! autostart_seed_cleanup_stage "$_autostart_tmp" "$_autostart_stage_dir"; then
+				logger -t "自动启动" "Cannot clean temporary script stage $_autostart_stage_dir"
+			fi
 			logger -t "自动启动" "Cannot replace non-executable persistent script: $_autostart_destination"
 			return 1
 		fi
 	else
-		# A same-directory hard link publishes without replacing a destination
+		# A same-filesystem hard link publishes without replacing a destination
 		# created concurrently after the initial no-follow checks.
 		if ! ln "$_autostart_tmp" "$_autostart_destination"; then
 			if [ -L "$_autostart_destination" ] ||
 			   [ ! -f "$_autostart_destination" ]; then
-				rm -f "$_autostart_tmp"
+				if ! autostart_seed_cleanup_stage "$_autostart_tmp" "$_autostart_stage_dir"; then
+					logger -t "自动启动" "Cannot clean temporary script stage $_autostart_stage_dir"
+				fi
 				logger -t "自动启动" "Cannot publish packaged script: $_autostart_destination"
 				return 1
 			fi
 			# A concurrently published regular file wins; preserve its contents.
 			logger -t "自动启动" "Persistent script appeared during publication; preserving it: $_autostart_destination"
 		fi
-		if ! rm -f "$_autostart_tmp"; then
-			logger -t "自动启动" "Cannot remove temporary packaged script: $_autostart_tmp"
-			return 1
-		fi
+	fi
+
+	if ! autostart_seed_cleanup_stage "$_autostart_tmp" "$_autostart_stage_dir"; then
+		logger -t "自动启动" "Cannot clean temporary script stage $_autostart_stage_dir"
+		return 1
 	fi
 	return 0
 }

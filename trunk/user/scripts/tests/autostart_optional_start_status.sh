@@ -86,6 +86,13 @@ AUTOSTART_CALLS="$TMP_DIR/calls.log"
 export AUTOSTART_LOG AUTOSTART_CALLS
 PATH="$TMP_DIR/bin:$PATH"
 export PATH
+# The firmware disables BusyBox CONFIG_MKTEMP; fail loudly if the script
+# regresses to an unavailable applet instead of silently using the host binary.
+cat > "$TMP_DIR/bin/mktemp" <<'STUB'
+#!/bin/sh
+exit 127
+STUB
+chmod 755 "$TMP_DIR/bin/mktemp"
 ADGUARD_STATUS=41
 DDNSTO_STATUS=42
 FRP_STATUS=43
@@ -99,6 +106,8 @@ sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || {
 	echo "autostart aborted after an optional add-on failure" >&2
 	exit 1
 }
+[ -x "$TMP_DIR/storage/sh_ezscript.sh" ] || fail "packaged sh_ezscript default was not seeded without mktemp"
+[ -x "$TMP_DIR/storage/ap_script.sh" ] || fail "packaged ap_script default was not seeded without mktemp"
 grep -Fxq 'adguardhome:start' "$AUTOSTART_CALLS" || {
 	echo "AdGuardHome start was not attempted" >&2
 	exit 1
