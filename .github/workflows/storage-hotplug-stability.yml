@@ -388,9 +388,8 @@ jobs:
           export PATH="$runtime_dir/bin:$PATH"
           export OPTWARE_TEST_SHELL="$runtime_dir/bin/sh"
 
-          # mktemp is intentionally supplied by the runner: it is disabled in
-          # firmware config. Tested shell and lifecycle applets resolve from
-          # the BusyBox 1.24.2 applet directory above.
+          # mktemp is used only to create this host-side harness directory.
+          # SmartDNS staging is separately tested below with a rejecting shim.
           "$busybox_bin" ash -n trunk/user/optware/opt-mount.sh
           "$busybox_bin" ash -n trunk/user/optware/opt-umount.sh
           "$busybox_bin" ash -n trunk/user/optware/opt-start.sh

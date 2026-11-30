@@ -115,7 +115,8 @@ assert start.index('smartdns_write_ini_state') < start.index('Change_dnsmasq sta
 assert 'smartdns_state_version=managed-v1' in start
 assert ':>"$smartdns_Ini"' not in start
 writer = body(script, 'smartdns_write_ini_state () {', '\n}\n\n')
-assert 'mktemp "${smartdns_Ini}.tmp.XXXXXX"' in writer
+assert 'smartdns_temp_file_create "$smartdns_Ini"' in writer
+assert 'smartdns_temp_file_cleanup "$smartdns_ini_tmp"' in writer
 assert 'chmod 600 "$smartdns_ini_tmp"' in writer
 assert 'mv -f "$smartdns_ini_tmp" "$smartdns_Ini"' in writer
 assert 'smartdns_dnsmasq_publish_managed_block "$@"' in script
@@ -143,7 +144,9 @@ for phrase in ('status 1 plus empty output means absent','status 0 plus empty ou
 adblock = body(script, 'smartdns_prepare_adblock_filter()', '\n}\n\nStart_AD')
 adblock_start = body(script, 'Start_AD () {', '\n}\n\nChange_adbyby')
 adblock_preservation_test = (root / "trunk/user/smartdns/tests/smartdns_adblock_preservation.sh").read_text()
-assert 'mktemp ' in adblock and 'cat "$_smartdns_adblock_input"' in adblock
+assert 'smartdns_temp_file_create "$_smartdns_adblock_output"' in adblock
+assert 'cat "$_smartdns_adblock_input"' in adblock
+assert 'smartdns_temp_file_cleanup' in adblock
 assert 'grep -Eq' in adblock and 'awk ' in adblock
 assert 'index(rule, "||") != 1' in adblock
 assert 'converted == 0' in adblock
