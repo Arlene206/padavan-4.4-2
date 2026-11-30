@@ -2952,6 +2952,27 @@ assert "trunk/user/openssh/tests/sshd_pidfile_lifecycle.sh" in openssh_workflow
 # The AP relay monitor must retain its lock until both independent workers exit.
 ap_script = (root / "trunk/user/scripts/files/usr/bin/ap_script.sh").read_text()
 ap_test = (root / "trunk/user/scripts/tests/ap_script_lock_cleanup.sh").read_text()
+ap_publish_signature = "ap_publish_tmp_config()" + chr(10) + "("
+ap_publish_start = ap_script.index(ap_publish_signature)
+ap_publish_end = ap_script.index(chr(10) + ")" + chr(10), ap_publish_start) + 2
+ap_publish_function = ap_script[ap_publish_start:ap_publish_end]
+ap_publish_compact = "".join(ap_publish_function.split())
+assert ap_script.count(ap_publish_signature) == 2
+assert 'case "$_ap_publish_destination" in' in ap_publish_function
+assert "/tmp/ap2g5g.txt|/tmp/ap2g5g" in ap_publish_function
+assert "mktemp/tmp/.ap-script-config.XXXXXX" in ap_publish_compact
+assert 'chmod600"$_ap_publish_tmp"' in ap_publish_compact
+assert '[ -L "$_ap_publish_destination" ]' in ap_publish_function
+assert 'ln "$_ap_publish_tmp" "$_ap_publish_destination"' in ap_publish_function
+assert ap_publish_function.index("chmod 600") < ap_publish_function.index('[ -L "$_ap_publish_destination" ]')
+assert ap_publish_function.index('[ -L "$_ap_publish_destination" ]') < ap_publish_function.index('ln "$_ap_publish_tmp" "$_ap_publish_destination"')
+assert ap_script.count("ap_publish_tmp_config /tmp/ap2g5g.txt <<-") == 1
+assert ap_script.count("ap_publish_tmp_config /tmp/ap2g5g grep -v") == 2
+assert "cat >/tmp/ap2g5g.txt" not in ap_script
+assert "> /tmp/ap2g5g" not in ap_script
+assert "AP relay private config publication and symlink rejection" in ap_test
+assert "publisher followed a planted AP config symlink" in ap_test
+assert "publisher accepted a failed content producer" in ap_test
 ap_monitor_start = ap_script.index("ap_script_num=$(ps")
 ap_monitor_end = ap_script.index("\nfi\n", ap_monitor_start) + len("\nfi")
 ap_monitor_gate = ap_script[ap_monitor_start:ap_monitor_end]

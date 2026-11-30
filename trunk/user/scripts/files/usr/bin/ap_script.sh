@@ -5,6 +5,71 @@
 # 每隔15秒检查AP中断/连接(之前是63秒)
 
 # AP中继连接守护功能。【0】 Internet互联网断线后自动搜寻；【1】 当中继信号断开时启动自动搜寻。
+# Publish root-generated AP relay configs without following predictable /tmp links.
+ap_publish_tmp_config()
+(
+	[ "$#" -ge 1 ] || return 1
+	_ap_publish_destination=$1
+	shift
+	case "$_ap_publish_destination" in
+		/tmp/ap2g5g.txt|/tmp/ap2g5g) ;;
+		*)
+			logger -t "AP 中继" "拒绝写入非预期配置路径：$_ap_publish_destination"
+			return 1
+			;;
+	esac
+	_ap_publish_tmp=$(umask 077; mktemp /tmp/.ap-script-config.XXXXXX) || {
+		logger -t "AP 中继" "无法创建私有配置暂存文件"
+		return 1
+	}
+	if [ "$#" -gt 0 ]; then
+		if ! "$@" > "$_ap_publish_tmp"; then
+			rm -f "$_ap_publish_tmp"
+			logger -t "AP 中继" "无法生成配置内容：$_ap_publish_destination"
+			return 1
+		fi
+	else
+		if ! cat > "$_ap_publish_tmp"; then
+			rm -f "$_ap_publish_tmp"
+			logger -t "AP 中继" "无法接收配置内容：$_ap_publish_destination"
+			return 1
+		fi
+	fi
+	if ! chmod 600 "$_ap_publish_tmp"; then
+		rm -f "$_ap_publish_tmp"
+		logger -t "AP 中继" "无法限制配置文件权限：$_ap_publish_destination"
+		return 1
+	fi
+	if [ -L "$_ap_publish_destination" ] ||
+	   { [ -e "$_ap_publish_destination" ] && [ ! -f "$_ap_publish_destination" ]; }; then
+		rm -f "$_ap_publish_tmp"
+		logger -t "AP 中继" "拒绝替换符号链接或非普通配置文件：$_ap_publish_destination"
+		return 1
+	fi
+	if [ -e "$_ap_publish_destination" ] &&
+	   ! rm -f "$_ap_publish_destination"; then
+		rm -f "$_ap_publish_tmp"
+		logger -t "AP 中继" "无法移除旧配置文件：$_ap_publish_destination"
+		return 1
+	fi
+	# Exclusive link publication rejects a path planted after the no-follow check.
+	if ! ln "$_ap_publish_tmp" "$_ap_publish_destination"; then
+		rm -f "$_ap_publish_tmp"
+		logger -t "AP 中继" "无法安全发布配置文件：$_ap_publish_destination"
+		return 1
+	fi
+	if [ -L "$_ap_publish_destination" ] || [ ! -f "$_ap_publish_destination" ]; then
+		rm -f "$_ap_publish_tmp"
+		logger -t "AP 中继" "配置发布后路径类型发生变化：$_ap_publish_destination"
+		return 1
+	fi
+	if ! rm -f "$_ap_publish_tmp"; then
+		logger -t "AP 中继" "无法清理配置暂存文件：$_ap_publish_tmp"
+		return 1
+	fi
+	return 0
+)
+
 nvram set ap_check=0
 
 # AP连接成功条件，【0】 连上AP即可，不检查是否联网；【1】 连上AP并连上Internet互联网。
@@ -24,7 +89,7 @@ nvram set ap_fenge='@'
 nvram set ap_rule=0
 
 # 【自动切换中继信号】功能 填写配置参数启动
-cat >/tmp/ap2g5g.txt <<-\EOF
+if ! ap_publish_tmp_config /tmp/ap2g5g.txt <<-\EOF
 # 中继AP配置填写说明：
 # 各参数用【@】分割开，如果有多个信号可回车换行继续填写即可(从第一行的参数开始搜寻)【第一行的是最优先信号】
 # 搜寻时无线网络会瞬断一下
@@ -45,11 +110,18 @@ cat >/tmp/ap2g5g.txt <<-\EOF
 
 
 EOF
+then
+	logger -t "AP 中继" "无法安全发布 AP 中继配置模板"
+	exit 1
+fi
 
 rt_mode_x=`nvram get rt_mode_x`
 wl_mode_x=`nvram get wl_mode_x`
-if [ $rt_mode_x -gt 2 ] || [ $wl_mode_x -gt 2 ]; then
-cat /tmp/ap2g5g.txt | grep -v '^#'  | grep -v "^$" > /tmp/ap2g5g
+if [ "$rt_mode_x" -gt 2 ] || [ "$wl_mode_x" -gt 2 ]; then
+	if ! ap_publish_tmp_config /tmp/ap2g5g grep -v '^#' /tmp/ap2g5g.txt; then
+		logger -t "AP 中继" "无法安全发布 AP 中继配置"
+		exit 1
+	fi
 fi
 killall sh_apauto.sh
 if [ -f /tmp/ap2g5g ] ; then
@@ -69,6 +141,71 @@ if [ -n "$ap_auto_dir" ]; then
 ap_auto_script="$ap_auto_dir/sh_apauto.sh"
 cat > "$ap_auto_script" <<-\EOF
 #!/bin/sh
+# Publish root-generated AP relay configs without following predictable /tmp links.
+ap_publish_tmp_config()
+(
+	[ "$#" -ge 1 ] || return 1
+	_ap_publish_destination=$1
+	shift
+	case "$_ap_publish_destination" in
+		/tmp/ap2g5g.txt|/tmp/ap2g5g) ;;
+		*)
+			logger -t "AP 中继" "拒绝写入非预期配置路径：$_ap_publish_destination"
+			return 1
+			;;
+	esac
+	_ap_publish_tmp=$(umask 077; mktemp /tmp/.ap-script-config.XXXXXX) || {
+		logger -t "AP 中继" "无法创建私有配置暂存文件"
+		return 1
+	}
+	if [ "$#" -gt 0 ]; then
+		if ! "$@" > "$_ap_publish_tmp"; then
+			rm -f "$_ap_publish_tmp"
+			logger -t "AP 中继" "无法生成配置内容：$_ap_publish_destination"
+			return 1
+		fi
+	else
+		if ! cat > "$_ap_publish_tmp"; then
+			rm -f "$_ap_publish_tmp"
+			logger -t "AP 中继" "无法接收配置内容：$_ap_publish_destination"
+			return 1
+		fi
+	fi
+	if ! chmod 600 "$_ap_publish_tmp"; then
+		rm -f "$_ap_publish_tmp"
+		logger -t "AP 中继" "无法限制配置文件权限：$_ap_publish_destination"
+		return 1
+	fi
+	if [ -L "$_ap_publish_destination" ] ||
+	   { [ -e "$_ap_publish_destination" ] && [ ! -f "$_ap_publish_destination" ]; }; then
+		rm -f "$_ap_publish_tmp"
+		logger -t "AP 中继" "拒绝替换符号链接或非普通配置文件：$_ap_publish_destination"
+		return 1
+	fi
+	if [ -e "$_ap_publish_destination" ] &&
+	   ! rm -f "$_ap_publish_destination"; then
+		rm -f "$_ap_publish_tmp"
+		logger -t "AP 中继" "无法移除旧配置文件：$_ap_publish_destination"
+		return 1
+	fi
+	# Exclusive link publication rejects a path planted after the no-follow check.
+	if ! ln "$_ap_publish_tmp" "$_ap_publish_destination"; then
+		rm -f "$_ap_publish_tmp"
+		logger -t "AP 中继" "无法安全发布配置文件：$_ap_publish_destination"
+		return 1
+	fi
+	if [ -L "$_ap_publish_destination" ] || [ ! -f "$_ap_publish_destination" ]; then
+		rm -f "$_ap_publish_tmp"
+		logger -t "AP 中继" "配置发布后路径类型发生变化：$_ap_publish_destination"
+		return 1
+	fi
+	if ! rm -f "$_ap_publish_tmp"; then
+		logger -t "AP 中继" "无法清理配置暂存文件：$_ap_publish_tmp"
+		return 1
+	fi
+	return 0
+)
+
 ap_auto_cleanup() {
 	rm -f "$0"
 	rmdir "${0%/*}" 2>/dev/null
@@ -140,7 +277,10 @@ radio5_apcli=`nvram get radio5_apcli`
     fi
   fi
   sleep 15
-  cat /tmp/ap2g5g.txt | grep -v '^#'  | grep -v "^$" > /tmp/ap2g5g
+  if ! ap_publish_tmp_config /tmp/ap2g5g grep -v '^#' /tmp/ap2g5g.txt; then
+    logger -t "【AP 中继】" "配置更新失败，停止连接守护"
+    exit 1
+  fi
 done
 EOF
 if chmod 700 "$ap_auto_script"; then

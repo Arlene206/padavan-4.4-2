@@ -1,3 +1,14 @@
+## 2026-11-30 10:24 CST (UTC+8) — Publish AP relay temporary configs without following /tmp symlinks
+
+- Parent main SHA: `b79f1d1b41047bd4d25092d9fd14828608ec9690`.
+- `ap_script.sh` wrote `/tmp/ap2g5g.txt` and the repeatedly refreshed `/tmp/ap2g5g` using direct truncating shell redirection. The script and detached monitor run with root privileges, while the predictable destinations reside in shared `/tmp`; an attacker-planted symlink could redirect the write.
+- Added an allowlisted publisher for exactly these two config paths. Content is staged in a private `mktemp` file, chmodded 0600, and hard-linked into place only after no-follow/non-regular checks; exclusive `ln` refuses a path planted during publication. Both foreground script and generated background monitor use the same policy.
+- Extended `ap_script_lock_cleanup.sh` to exercise production helper code for publication, replacement, permissions, command failure, outside-path rejection, directories, symlink target preservation and temporary-file cleanup. Extended Process source-contract assertions for both helper copies and removal of direct redirections.
+- No local checkout/shell execution is available. Exact Process/XY-C1 Actions will validate shell/runtime behavior and target build. No physical AP/router L4 result is claimed.
+- Next: inspect exact-head Process and XY-C1 Build/TRX/artifact outcomes; repair any failed test or checker assertion.
+
+---
+
 ## 2026-11-30 10:12 CST (UTC+8) — Normalize whitespace in DHCPv4 subnet-mask source contract
 
 - Parent main SHA: `f4ec8aab2fd0af1162cfa6eb4f910756d8adad29`.

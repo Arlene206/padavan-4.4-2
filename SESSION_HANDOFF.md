@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Live main parent for this checker follow-up: `f4ec8aab2fd0af1162cfa6eb4f910756d8adad29`, which adds strict present-option length validation for the DHCPv4 subnet-mask option. CA/storage directory hardening source remains `34d071cdf8c2d7a5155399d04ec04f7477a91876`; p910nd accept fix remains `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc`; DHCPv6 IA retry remains `95a3a99a2213b98a4a88f792611ae1fd31f30715`.
+- Live main parent for this AP config hardening slice: `b79f1d1b41047bd4d25092d9fd14828608ec9690`; DHCPv4 subnet-mask validation is on `f4ec8aab2fd0af1162cfa6eb4f910756d8adad29` and its source-contract whitespace repair is this parent. CA/storage directory hardening source remains `34d071cdf8c2d7a5155399d04ec04f7477a91876`; p910nd accept fix remains `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc`; DHCPv6 IA retry remains `95a3a99a2213b98a4a88f792611ae1fd31f30715`.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; the root `BACKUP_BRANCH_DO_NOT_TOUCH.md` was read. Do not modify it.
 - Remote branch inventory contains only `main` and the named frozen backup.
 - Legacy PR #1 is closed and unmerged. All 13 changed paths were reviewed against current main: CA-failure propagation, OpenSSL 3 EVP_MAC helper, package integration and associated tests/workflow already exist on main in later or stronger form; no port is required. Do not develop on the legacy PR branch.
@@ -33,19 +33,20 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Complete exact-SHA verification for the DHCPv4 subnet-mask option validation and repair its source-contract formatting assumption:
+Prevent root AP relay startup from following attacker-planted symlinks in predictable temporary config files:
 
-- Product commit `f4ec8aab2fd0af1162cfa6eb4f910756d8adad29` changed the validator to `udhcp_get_option_with_length()`, allowing absence but requiring every present subnet-mask option to be exactly four octets. The host GNU89/Werror ASan/UBSan policy binary passed.
-- Exact DHCP event-script Actions #46336930318 failed only in `scripts/check_udhcpc_script_status.py:491`: the checker compared a whitespace-sensitive function-call string even though the production call is line-wrapped. The policy implementation is present and correctly formatted; no source behavior or host-test assertion failed.
-- This correction normalizes whitespace in the extracted source function before checking the API and policy call. The focused checker and exact-head Actions are pending on this follow-up SHA.
-- No local checkout or local compile is available. No physical router/L4 result is claimed.
+- `ap_script.sh` previously used direct shell redirection to write `/tmp/ap2g5g.txt` and `/tmp/ap2g5g`, including a recurring write from the detached AP monitor every 15 seconds. Since the script and monitor run as root and `/tmp` is shared, pre-created symlinks could redirect writes into other files.
+- This slice introduces a strict allowlisted publisher for only those two config paths. It stages in a private `mktemp` file under `/tmp`, uses mode 0600, rejects symlink/non-regular destinations, removes only an existing regular file, and uses exclusive hard-link publication so a path planted after validation is rejected rather than followed.
+- Both the foreground AP script and generated background monitor use the same publication policy. The update path exits the monitor on publication failure instead of truncating a path blindly.
+- The existing AP process-presence lock regression is extended to execute the real helper for initial publication, replacement, producer failure, allowlist rejection, directory rejection, and symlink target preservation. The Python source contract pins both helper copies and removal of direct predictable redirections.
+- No local checkout or local shell run is available; exact Process/XY-C1 Actions will provide GNU shell and target-build validation.
 
 ## Verification boundary
 
-- DHCPv4 subnet-mask policy binary on product SHA `f4ec8aab2fd0af1162cfa6eb4f910756d8adad29` passed GNU89, `-Wall -Wextra -Werror`, ASan and UBSan; the Python production-source contract failed at a whitespace-sensitive assertion (line wrapping), now corrected in this test/checker follow-up.
-- On the same product SHA, DHCPv6 Reply script retry #46336930248 PASS; AI docs #46336930258 PASS; WAN DHCP callback #46336930250 PASS; MiniUPnP select #46336930385 PASS; MiniUPnP NFQUEUE #46336930241 PASS; MiniUPnP UDP #46336930264 PASS; 802.1x #46336930305 PASS. DHCPv4 checker #46336930318 FAIL only as described above. XY-C1 #46336930259, NVRAM #46336930394, Process #46336930434 and USB storage #46336930398 were still in progress at last poll; XY-C1 Build/TRX/artifact had not started when last inspected.
-- Prior CA/storage directory hardening at `34d071c` is validated by AliDDNS #46336724366 PASS and AI docs #46336724352 PASS after the fixture reset commit `444d61a`. The predecessor Process umbrella #46336724347 was then still in progress; do not attribute that result to this new product SHA.
-- p910nd transient TCP accept-error regression: exact source SHA `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc`, run #46336016760 PASS (GNU89/Werror + ASan/UBSan and production source contract).
+- Parent main SHA: `b79f1d1b41047bd4d25092d9fd14828608ec9690`. The AP temporary-config publisher source/test/checker slice is included atomically in THIS COMMIT; no local checkout or shell execution was available before push.
+- Exact Process lifecycle and XY-C1 firmware Actions for this slice are pending; no L3 Build/TRX/artifact or physical hardware L4 result is claimed.
+- DHCPv4 subnet-mask host policy passed on product SHA `f4ec8aab2fd0af1162cfa6eb4f910756d8adad29`; DHCPv6 Reply retry #46336930248, WAN DHCP callback #46336930250, AI docs #46336930258, MiniUPnP select #46336930385, NFQUEUE #46336930241, UDP #46336930264 and 802.1x #46336930305 passed on that SHA. Its DHCPv4 source checker #46336930318 failed only on a line-wrap-sensitive assertion, corrected by parent `b79f1d1`; exact rerun pending.
+- On AP source predecessor `34d071c`, AliDDNS #46336724366 and AI docs #46336724352 PASS; Process umbrella #46336724347 completed PASS. CA/storage directory hardening plus its fixture reset are closed.
 - Physical DHCPv4/DHCPv6 router interoperability and WAN L4 remain NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
@@ -54,9 +55,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head DHCPv4 event-script workflow after the checker whitespace normalization; then check XY-C1 #46336930259, NVRAM #46336930394, Process #46336930434 and USB storage #46336930398 without idly waiting.
-2. Resume the independent P1 userland security work after the exact-head DHCPv4 checker is green; the CA/storage symlink hardening and its test-fixture repair are already closed.
-3. Preserve the frozen backup branch and do not repeat the completed PR #1 port audit.
+1. Inspect the exact-head Process lifecycle regression and XY-C1 Build/TRX/artifact Actions for the AP config publication hardening. Fix any runtime fixture or semantic contract failure using the failed job log.
+2. Check whether DHCPv4 checker normalization on `b79f1d1` is PASS and whether predecessor product SHA `f4ec8aab` completed Build/TRX/artifact; do not wait idly on a PENDING run.
+3. Continue a separate P1 reliability/security source fix across Padavan userland after this bounded AP writer slice is green.
+4. Preserve the frozen backup and do not repeat startup recovery or legacy PR #1 review.
 
 ## Mandatory end-of-session handoff checkpoint
 

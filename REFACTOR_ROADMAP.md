@@ -576,6 +576,7 @@ Current implementation checkpoint (2026-11-23):
 
 
 4. **P2 — Continue storage/configuration boundary hardening.** Inspect other privileged writers for predictable temp names, symlink substitution, unchecked file operations, and unsafe config interpolation; add host regressions where practical.
+   - Newly confirmed AP relay privileged-writer defect: `ap_script.sh` wrote `/tmp/ap2g5g.txt` and repeatedly refreshed `/tmp/ap2g5g` with direct truncating redirections while running as root. A predictable symlink could redirect the write. This slice stages private mode-0600 output and exclusively links into the two allowlisted paths; exact Process/XY-C1 checks pending.
    - Strict SD/MMC partition inventory parser L2 PASS on f873 (`44480440427`); staged public-header correction is covered by storage hotplug `44486117414` on 2a and the duplicate HTTPD compile fix by HTTPD `44487439944` on bc4. Current corrected storage target still needs a fresh XY-C1 Build/TRX/artifact run; d82 failure predates the include fix.
 5. **P2 — Keep handoff state current.** Update `SESSION_HANDOFF.md`, this roadmap, and `dev_log.md` after material commits; do not duplicate verified work.
 

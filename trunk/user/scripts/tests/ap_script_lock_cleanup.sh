@@ -5,6 +5,49 @@ SOURCE="$ROOT/trunk/user/scripts/files/usr/bin/ap_script.sh"
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/ap-script-lock-test.XXXXXX")
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 [ -r "$SOURCE" ] || { echo "AP monitor source missing" >&2; exit 1; }
+sed -n '/^ap_publish_tmp_config()$/,/^)$/{p;}' "$SOURCE" |
+	sed "s|/tmp|$TMP_DIR|g" > "$TMP_DIR/publish-function.sh"
+[ -s "$TMP_DIR/publish-function.sh" ] || {
+	echo "could not extract private AP config publisher" >&2
+	exit 1
+}
+logger() { :; }
+. "$TMP_DIR/publish-function.sh"
+printf 'first profile\\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
+[ "$(cat "$TMP_DIR/ap2g5g.txt")" = "first profile" ]
+[ "$(stat -c %a "$TMP_DIR/ap2g5g.txt")" = 600 ]
+printf 'second profile\\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
+[ "$(cat "$TMP_DIR/ap2g5g.txt")" = "second profile" ]
+ap_publish_tmp_config "$TMP_DIR/ap2g5g" printf 'filtered profile\\n'
+[ "$(cat "$TMP_DIR/ap2g5g")" = "filtered profile" ]
+[ "$(stat -c %a "$TMP_DIR/ap2g5g")" = 600 ]
+if ap_publish_tmp_config "$TMP_DIR/outside" printf 'bad\\n'; then
+	echo "publisher accepted a destination outside its allowlist" >&2
+	exit 1
+fi
+printf 'protected target\\n' > "$TMP_DIR/protected"
+ln -s "$TMP_DIR/protected" "$TMP_DIR/ap2g5g.txt"
+if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'overwrite\\n'; then
+	echo "publisher followed a planted AP config symlink" >&2
+	exit 1
+fi
+[ "$(cat "$TMP_DIR/protected")" = "protected target" ]
+[ -L "$TMP_DIR/ap2g5g.txt" ]
+rm -f "$TMP_DIR/ap2g5g.txt"
+mkdir "$TMP_DIR/ap2g5g.txt"
+if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'overwrite\\n'; then
+	echo "publisher accepted a directory config destination" >&2
+	exit 1
+fi
+rmdir "$TMP_DIR/ap2g5g.txt"
+if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" false; then
+	echo "publisher accepted a failed content producer" >&2
+	exit 1
+fi
+[ ! -e "$TMP_DIR/ap2g5g.txt" ]
+[ "$(find "$TMP_DIR" -name '.ap-script-config.*' | wc -l)" -eq 0 ]
+printf '%s\\n' "AP relay private config publication and symlink rejection: PASS"
+
 SNIPPET=$(awk '
  /^ap_script_num=/ { if (found != 0) exit 1; found=1; capture=1 }
  capture { print }
