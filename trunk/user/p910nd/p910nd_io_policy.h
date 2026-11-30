@@ -60,6 +60,13 @@ p910nd_io_retry_on_eintr(int error_code, unsigned int *retry_count)
 	return 1;
 }
 
+static inline void
+p910nd_io_retry_progress(unsigned int *retry_count)
+{
+	if (retry_count)
+		*retry_count = 0;
+}
+
 /* Retry interrupted stream operations at most eight consecutive times. */
 static inline ssize_t
 p910nd_read_retry_eintr(int fd, void *buffer, size_t length,

@@ -1,3 +1,11 @@
+## 2026-11-30 15:09 UTC+8 — Fix p910nd bounded-EINTR helper compile failure
+
+- Parent: 36de688942f213de3082b00b37e47eba46dd6f3a; p910nd run #46369815182 failed GNU89/Werror because the bounded select/accept paths referenced an undefined retry-progress helper.
+- Add the missing inline counter-reset helper and clear accept interruption state after a successful accept, so one connection cannot consume the next connection's EINTR allowance. Source contract pins the reset.
+- Exact retry/test and XY-C1 validations remain pending; no hardware result claimed.
+
+---
+
 ## 2026-11-30 15:05 UTC+8 — Bound p910nd EINTR retries
 
 - Parent main: a5a2c76aedc812c01d9c95e77e61da1a5671ded8.

@@ -844,8 +844,10 @@ exit(1);
 		memset(&client, 0, sizeof(client));
 		for (;;) {
 			fd = accept(netfd, (struct sockaddr *)&client, &clientlen);
-			if (fd >= 0)
+			if (fd >= 0) {
+				p910nd_io_retry_progress(&accept_interruptions);
 				break;
+			}
 			if (errno == EINTR) {
 				if (p910nd_io_retry_on_eintr(errno,
 							     &accept_interruptions))

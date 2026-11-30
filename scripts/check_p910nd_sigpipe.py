@@ -77,6 +77,7 @@ io_policy = compact(IO_POLICY)
 assert "#define P910ND_IO_MAX_EINTR_RETRIES 8U" in io_policy
 assert "if (*retry_count >= P910ND_IO_MAX_EINTR_RETRIES)" in io_policy
 assert "p910nd_io_retry_on_eintr(errno, &retry_count)" in io_policy
+assert "p910nd_io_retry_progress(unsigned int *retry_count)" in io_policy
 assert "test_io_retry_budget_rejects_persistent_eintr" in lock_tests
 assert "return error == EAGAIN || error == EWOULDBLOCK;" in io_policy
 assert "return requested > 0 && result == 0;" in io_policy
@@ -221,7 +222,7 @@ accept_loop = (
     "memset(&client,0,sizeof(client));"
     "for(;;){"
     "fd=accept(netfd,(structsockaddr*)&client,&clientlen);"
-    "if(fd>=0)break;"
+    "if(fd>=0){p910nd_io_retry_progress(&accept_interruptions);break;}"
     "if(errno==EINTR){"
     "if(p910nd_io_retry_on_eintr(errno,&accept_interruptions))continue;"
     "break;"
