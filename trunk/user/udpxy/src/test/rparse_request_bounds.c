@@ -58,6 +58,31 @@ test_unterminated_request_buffer(void)
 }
 
 static int
+test_http_request_line_must_start_with_get(void)
+{
+    static const char prefixed[] =
+        "junkGET /udp/239.1.2.3:5000 HTTP/1.1\r\n";
+    static const char leading_space[] =
+        " GET /udp/239.1.2.3:5000 HTTP/1.1\r\n";
+    static const char unsupported_method[] =
+        "POST /udp/239.1.2.3:5000 HTTP/1.1\r\n";
+    char request[64];
+    size_t request_len;
+
+    request_len = sizeof(request);
+    CHECK(get_request(prefixed, sizeof(prefixed) - 1U,
+                      request, &request_len) == 1);
+    request_len = sizeof(request);
+    CHECK(get_request(leading_space, sizeof(leading_space) - 1U,
+                      request, &request_len) == 1);
+    request_len = sizeof(request);
+    CHECK(get_request(unsupported_method, sizeof(unsupported_method) - 1U,
+                      request, &request_len) == 1);
+
+    return 0;
+}
+
+static int
 test_length_delimited_parameters(void)
 {
     const char plain[] = {
@@ -169,6 +194,9 @@ main(void)
     int rc;
 
     rc = test_unterminated_request_buffer();
+    if (rc != 0)
+        return rc;
+    rc = test_http_request_line_must_start_with_get();
     if (rc != 0)
         return rc;
     rc = test_length_delimited_parameters();

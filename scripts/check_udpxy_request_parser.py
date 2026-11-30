@@ -34,7 +34,9 @@ parse_udprelay_code = re.sub(r"/\*.*?\*/|//[^\n]*", "", parse_udprelay, flags=re
 read_command = body(caller, "read_command( int sockfd")
 
 assert "memchr(src, '\\0', srclen)" in get_request
-assert "memcmp(src + i, HEAD, head_len)" in get_request
+assert "memcmp(src, HEAD, head_len) != 0" in get_request
+assert "p = src + head_len;" in get_request
+assert "memcmp(src + i, HEAD, head_len)" not in get_request
 assert "memchr(p, ' ', remaining)" in get_request
 for token in ("strstr(", "strcspn(", "strlen(", "strncpy("):
     assert token not in get_request, token
@@ -61,6 +63,10 @@ assert "get_request( httpbuf, (size_t)hlen, request, &rlen )" in read_command
 
 for token in (
     "test_unterminated_request_buffer",
+    "test_http_request_line_must_start_with_get",
+    "prefixed",
+    "leading_space",
+    "unsupported_method",
     "test_length_delimited_parameters",
     "test_source_address_bounds_and_port",
     "high_byte_group",

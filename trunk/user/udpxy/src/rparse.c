@@ -51,8 +51,8 @@ get_request( const char* src, size_t srclen,
 {
     static const char HEAD[] = "GET /";
     const size_t head_len = sizeof(HEAD) - 1U;
-    const char *nul, *end, *p = NULL, *space;
-    size_t input_len = srclen, i, remaining, n;
+    const char *nul, *end, *p, *space;
+    size_t input_len = srclen, remaining, n;
 
     if (!src || !request || !rqlen || *rqlen == 0U)
         return 3;
@@ -64,14 +64,9 @@ get_request( const char* src, size_t srclen,
     if (input_len < head_len)
         return 1;
 
-    for (i = 0; i <= input_len - head_len; ++i) {
-        if (memcmp(src + i, HEAD, head_len) == 0) {
-            p = src + i + head_len;
-            break;
-        }
-    }
-    if (!p)
+    if (memcmp(src, HEAD, head_len) != 0)
         return 1;
+    p = src + head_len;
 
     end = src + input_len;
     remaining = (size_t)(end - p);

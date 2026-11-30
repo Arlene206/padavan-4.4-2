@@ -1,3 +1,13 @@
+## 2026-11-30 — Anchor UDPXY GET parsing to the request-line start
+
+- Parent main SHA: 1d044199f3eb537ed5d97843d7c717ba60e3ab6e; the production parser, GNU89 regression, Python source contract, handoff and development log are committed atomically in THIS COMMIT.
+- get_request() previously searched the whole recv() buffer for "GET /", accepting a valid GET substring after arbitrary prefix bytes or leading whitespace. Such input is not a valid HTTP request line and should not be normalized into a relay command.
+- Require "GET /" at offset zero while retaining length-bounded NUL detection and path extraction. Added regression for junk-prefixed GET, leading whitespace and unsupported POST; the existing request-parser workflow already covers these paths.
+- At commit time the XUPnD checker follow-up Process run #46339278951 and AI docs #46339278950 were in progress; the prior source commit's USB storage #46339004648 and NVRAM #46339004623 both passed. The prior XY-C1 run #46339004523 was still building with TRX/artifact pending.
+- No local test or hardware result is claimed. Next: inspect exact-head UDPXY parser Actions, the corrected Process umbrella and XY-C1 Build/TRX/artifact.
+
+---
+
 ## 2026-11-30 — Normalize XUPnD selector checker whitespace
 
 - Parent main SHA: f7fada6ac55537ed4a10db69bc774bc66e8fd0a0; this commit adjusts only the Python/workflow source assertions and refreshes the handoff/log.

@@ -33,21 +33,20 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Complete exact-SHA validation of the XUPnD IPTV integration selector hardening:
+Reject malformed UDPXY HTTP request lines that contain a valid GET substring only after an arbitrary prefix:
 
-- Production parsing and the standalone XUPnD config-file regression are already compiled and executed successfully by Process run #46339004573, step 87.
-- The first umbrella failed only in its Python source checker at line 562: the checker expected the helper call without whitespace after the opening parenthesis, while the C call is intentionally split across lines. The failure is a formatting-sensitive test assertion, not a C compilation or regression failure.
-- Normalize whitespace in both the Python checker and embedded workflow contract so they assert the actual token order independent of line wrapping; preserve all source and test behavior.
-- Re-run the exact-head Process umbrella and require the selector regression, source contracts and remaining lifecycle suite to pass. Keep the frozen backup untouched.
+- get_request() currently searches the entire received byte span for "GET /". That accepts invalid request lines such as "junkGET /udp/..." or a leading-space request, even though this socket receives the HTTP request line at offset zero.
+- Anchor the method check at byte zero, preserve the existing bounded-NUL/path parsing, and reject unsupported methods or prefixed garbage before parsing the relay target.
+- Add GNU89/Werror ASan/UBSan regression cases for an arbitrary prefix, leading whitespace and POST. Extend the parser source contract; the existing udpxy-request-parser workflow already path-filters rparse.c, its test and checker.
+- Keep the change limited to request-line framing; do not alter accepted relay URL syntax or multicast handling.
 
 ## Verification boundary
 
-- Parent main SHA: f7fada6ac55537ed4a10db69bc774bc66e8fd0a0.
-- XUPnD source/helper and GNU89/Werror ASan/UBSan regression compiled and ran PASS in Process run #46339004573, step 87.
-- Process run #46339004573 FAIL at step 104, scripts/check_process_lifecycle_integration.py line 562: exact helper-call assertion was not whitespace-normalized. All earlier steps, including the XUPnD executable regression and AP relay symlink/lock tests, passed.
-- On the same exact SHA, Process inventory #46339004635, DNSMasq #46339004641, HTTPD security #46339004620, WAN route #46339004606, MiniUPnP UDP/NFQUEUE/select #46339004598/#46339004530/#46339004528, 802.1x #46339004579, WAN DHCP #46339004575, AI docs #46339004560 and Firewall startup #46339004541 passed.
-- USB storage #46339004648 and NVRAM transaction audit #46339004623 were still running at last check. XY-C1 #46339004523 was still running; Build XY-C1/TRX/artifact had not yet completed at the last detailed poll.
-- No local compilation or firmware build is claimed. Physical router L4 remains NOT VERIFIED.
+- Parent main SHA: 1d044199f3eb537ed5d97843d7c717ba60e3ab6e.
+- XUPnD strict-selector production change is on main at f7fada6ac55537ed4a10db69bc774bc66e8fd0a0; its standalone GNU89/Werror ASan/UBSan regression passed in Process run #46339004573 step 87. That parent umbrella failed only on a whitespace-sensitive Python source assertion at step 104; follow-up commit 1d044199f3eb537ed5d97843d7c717ba60e3ab6e normalizes the call matching.
+- Exact-head Process run #46339278951 and AI handoff #46339278950 were still IN_PROGRESS at last check after the checker fix. The preceding source commit's USB storage #46339004648 and NVRAM audit #46339004623 both PASS.
+- Parent XY-C1 run #46339004523 on f7fada6 was still building; Build XY-C1 was IN_PROGRESS and TRX/artifact steps pending at the last detailed poll. The new UDPXY production-source change should trigger both the parser regression and the firmware input detector.
+- No local compilation, firmware build or physical router L4 is claimed. Exact-head UDPXY parser, Process and XY-C1 results remain pending.
 
 ## Mandatory handoff checkpoint
 
@@ -58,9 +57,9 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Verify the exact-head Process lifecycle run after this checker correction; require XUPnD GNU89/Werror ASan/UBSan and both whitespace-normalized source contracts to pass.
-2. Check exact-head XY-C1 Build, TRX verification and artifact upload, and record actual step conclusions.
-3. Check completion of USB storage and NVRAM audits, then continue an independent userland source reliability/security fix.
+1. Verify the exact-SHA UDPXY request-parser GNU89/Werror ASan/UBSan test and Python source contract; confirm prefixed and non-GET request lines are rejected.
+2. Verify exact-SHA Process #46339278951 and AI handoff #46339278950 after the XUPnD checker whitespace fix.
+3. Check XY-C1 Build/TRX/artifact for the latest production-source SHA; pending or skipped steps are not a pass.
 4. Preserve the frozen backup; do not repeat bootstrap recovery or the closed PR #1 review.
 
 ## Mandatory end-of-session handoff checkpoint
