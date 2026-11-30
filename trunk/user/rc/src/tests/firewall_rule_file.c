@@ -5,6 +5,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+static int test_rule_file_unlink(const char *path);
 #define FIREWALL_RULE_FILE_UNLINK test_rule_file_unlink
 #include "../firewall_rule_file.h"
 
