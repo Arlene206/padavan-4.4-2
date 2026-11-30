@@ -1,3 +1,12 @@
+## 2026-11-30 — Include Redsocks firmware sources in XY-C1 validation trigger
+
+- Parent main SHA: `7dd858da2b72b92f0c297fa1ef14e8c807fb4217`.
+- The Redsocks country-zone firmware fix passed its dedicated host lifecycle/source-contract workflow `#46408886617`, but the XY-C1 workflow did not trigger because its push path filter omitted `trunk/user/redsocks/**`.
+- Add the package source tree to the XY-C1 push path list. This makes subsequent Redsocks source changes request the same-target firmware build/TRX/artifact validation. The workflow currently has `push` and manual `workflow_dispatch` triggers (no `pull_request` trigger), so no nonexistent PR filter was added.
+- The workflow-file change itself is in the existing XY-C1 watched path list and should trigger an exact-head run; L3 remains unverified until Build, TRX verification and artifact upload all PASS on one SHA.
+
+---
+
 ## 2026-11-30 — Remove Redsocks country-zone dependency on disabled BusyBox mktemp
 
 - Parent main SHA: `b3e5ccb4d0378a619238d273bfcbff1d9eb448f2`.

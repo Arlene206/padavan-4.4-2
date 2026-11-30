@@ -13,6 +13,7 @@ on:
       - "trunk/user/aliyundrive-webdav/**"
       - "trunk/user/frp/Makefile"
       - "trunk/user/frp/frp_download.sh"
+      - "trunk/user/redsocks/**"
       - "trunk/user/LPRng/src/src/common/user_auth.c"
       - "trunk/user/LPRng/src/src/include/lprng_md5_file_read_policy.h"
       - "trunk/user/LPRng/src/src/include/lprng_md5_key_policy.h"
