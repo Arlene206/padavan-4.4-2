@@ -336,14 +336,17 @@ for path in paths:
 
 process_identity = body(process_helper, "smartdns_process_identity")
 process_state = body(process_helper, "smartdns_process_state")
+process_scan = body(process_helper, "smartdns_process_scan_procfs")
 assert '_smartdns_proc_root=${SMARTDNS_PROC_ROOT:-/proc}' in process_identity
-assert '_smartdns_proc_root=${SMARTDNS_PROC_ROOT:-/proc}' in process_state
+assert '_smartdns_scan_root=${SMARTDNS_PROC_ROOT:-/proc}' in process_scan
+assert '[ -d "$_smartdns_scan_root" ]' in process_scan
 assert 'unset SMARTDNS_PROC_ROOT' in process_test
 assert 'confirmed-absent process lookup uses default /proc' in process_test
 process_stop = body(process_helper, "smartdns_stop_process")
 assert "readlink" in process_identity and "cmdline" in process_identity
 assert "$20" in process_identity and "start_time" in process_helper
-assert "pidof smartdns" in process_state and "smartdns_process_identity" in process_state
+assert "pidof smartdns" in process_state and "smartdns_process_scan_procfs" in process_state
+assert "smartdns_process_identity" in process_scan
 assert "killall" not in process_helper
 assert 'kill "-$_smartdns_signal" "$_smartdns_signal_pid"' in process_helper
 assert "smartdns_named_process_state adbyby" in smartdns
