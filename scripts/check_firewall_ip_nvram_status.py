@@ -274,4 +274,20 @@ assert "test_storage_time_persistence_gate_preserves_legacy_absence_and_fails_cl
 assert ("test_storage_time_persistence_gate_preserves_legacy_absence_and_fails_closed();"
         in TEST)
 
+# Rule-file unlink failures remain owned by the firewall transaction.
+remove_helper = body(SOURCE, "firewall_remove_rule_file(char *path")
+assert "firewall_rule_file_remove(path)" in remove_helper
+assert "firewall_restore_transaction_retain_cleanup_path" in remove_helper
+assert "cleanup_untracked = 1" in remove_helper
+assert "firewall_restore_transaction_cleanup_snapshots" in remove_helper
+assert "firewall_rule_file_remove(ipt_file)" not in SOURCE
+assert SOURCE.count("firewall_remove_rule_file(ipt_file,") >= 15
+open_helper = body(SOURCE, "firewall_open_rule_file(char *path")
+assert "if (path && path[0])" in open_helper
+assert "firewall_remove_rule_file(path, operation)" in open_helper
+finish_helper = body(SOURCE, "firewall_finish_rule_file(FILE *fp")
+assert "if (path && path[0])" in finish_helper
+assert "firewall_remove_rule_file(path, operation)" in finish_helper
+assert "cleanup_untracked" in (ROOT / "trunk/user/rc/src/firewall_restore_transaction.h").read_text()
+
 print("Firewall IP NVRAM snapshot contract: PASS")

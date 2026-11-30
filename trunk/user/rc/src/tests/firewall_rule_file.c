@@ -5,7 +5,20 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#define FIREWALL_RULE_FILE_UNLINK test_rule_file_unlink
 #include "../firewall_rule_file.h"
+
+static int unlink_failures;
+static int
+test_rule_file_unlink(const char *path)
+{
+	if (unlink_failures > 0) {
+		--unlink_failures;
+		errno = EACCES;
+		return -1;
+	}
+	return unlink(path);
+}
 
 int
 main(void)
@@ -71,6 +84,26 @@ main(void)
 	assert(finish_errno != 0);
 	assert(failure_template[0] == '\0');
 	assert(access(failure_path, F_OK) != 0 && errno == ENOENT);
+
+	/* Failed unlink keeps the pathname alive for a subsequent transaction retry. */
+	{
+		char retry_template[] = "/tmp/firewall-rule-file-retry.XXXXXX";
+		char retry_path[256];
+		FILE *retry_fp = firewall_rule_file_open(retry_template);
+		assert(retry_fp != NULL);
+		assert(fputs("retryable\n", retry_fp) >= 0);
+		assert(firewall_rule_file_finish(retry_fp, retry_template) == 0);
+		assert(snprintf(retry_path, sizeof(retry_path), "%s", retry_template) > 0);
+		unlink_failures = 1;
+		assert(firewall_rule_file_remove_with(retry_template,
+			test_rule_file_unlink) == -1);
+		assert(errno == EACCES);
+		assert(strcmp(retry_template, retry_path) == 0);
+		assert(access(retry_path, F_OK) == 0);
+		assert(firewall_rule_file_remove(retry_template) == 0);
+		assert(retry_template[0] == '\0');
+		assert(access(retry_path, F_OK) != 0 && errno == ENOENT);
+	}
 
 	assert(rmdir(directory) == 0);
 	return 0;

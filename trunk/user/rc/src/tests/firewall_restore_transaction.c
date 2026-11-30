@@ -340,6 +340,28 @@ test_prepare_reset_preserves_failed_rollback_recovery_set(void)
 	assert(strcmp(tx.snapshots[1].path, "/tmp/snapshot-1") == 0);
 }
 
+static void
+test_untracked_cleanup_failure_blocks_reset(void)
+{
+	firewall_restore_transaction_t tx;
+	test_context_t t = {0};
+	size_t i;
+
+	firewall_restore_transaction_reset(&tx);
+	for (i = 0; i < FIREWALL_RESTORE_TX_MAX_CLEANUP_PATHS; ++i) {
+		snprintf(tx.cleanup_paths[i], sizeof(tx.cleanup_paths[i]),
+			 "/tmp/queued-%lu", (unsigned long)i);
+		++tx.cleanup_path_count;
+	}
+	assert(firewall_restore_transaction_retain_cleanup_path(
+		&tx, "/tmp/untracked-overflow") == -1);
+	assert(tx.cleanup_untracked);
+	assert(firewall_restore_transaction_status(&tx) == EIO);
+	assert(firewall_restore_transaction_prepare_reset(&tx, test_remove, &t) == -1);
+	assert(tx.cleanup_untracked && tx.cleanup_failed);
+	assert(t.remove_attempt_count == 0);
+}
+
 int
 main(void)
 {
@@ -354,5 +376,6 @@ main(void)
 	test_rollback_failure_retains_snapshots();
 	test_abort_and_invalid_tokens();
 	test_path_validation_rejects_short_and_non_child_paths();
+	test_untracked_cleanup_failure_blocks_reset();
 	return 0;
 }

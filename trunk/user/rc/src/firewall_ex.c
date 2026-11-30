@@ -384,6 +384,9 @@ firewall_log_retained_restore_snapshots(const firewall_restore_transaction_t *tx
 		logmessage(LOGNAME,
 			   "Firewall partial snapshot cleanup remains pending at %s",
 			   tx->cleanup_paths[i]);
+	if (tx->cleanup_untracked)
+		logmessage(LOGNAME,
+			   "Firewall cleanup path could not be tracked; refusing another rebuild until recovery");
 }
 
 static void
@@ -688,6 +691,49 @@ firewall_apply_core_restore(const char *operation, const char *family,
 	return result;
 }
 
+/* Failed rule-file unlink is owned by the transaction until cleanup succeeds. */
+static int
+firewall_remove_rule_file(char *path, const char *operation)
+{
+	int saved_errno, tracked;
+
+	if (!path || !path[0])
+		return 0;
+	if (firewall_rule_file_remove(path) == 0)
+		return 0;
+
+	saved_errno = errno ? errno : EIO;
+	tracked = firewall_restore_transaction_retain_cleanup_path(
+		&firewall_core_restore_transaction, path);
+	if (tracked == 0) {
+		path[0] = '\0';
+		firewall_core_restore_transaction.cleanup_failed = 1;
+		logmessage(LOGNAME,
+			   "%s: rule file cleanup deferred for retry",
+			   operation ? operation : "Firewall");
+	} else {
+		firewall_core_restore_transaction.cleanup_failed = 1;
+		firewall_core_restore_transaction.cleanup_untracked = 1;
+		logmessage(LOGNAME,
+			   "%s: cannot track failed rule-file cleanup at %s (errno=%d); refusing future rebuilds",
+			   operation ? operation : "Firewall", path, saved_errno);
+	}
+
+	/* Standalone callers have no enclosing rebuild finish point. Retry once now;
+	 * an unresolved path remains recorded and blocks the next firewall apply. */
+	if (!firewall_core_restore_transaction_active &&
+	    !firewall_core_restore_transaction.rollback_failed &&
+	    !firewall_core_restore_transaction.cleanup_untracked &&
+	    firewall_restore_transaction_cleanup_snapshots(
+		&firewall_core_restore_transaction,
+		firewall_remove_restore_snapshot, NULL) != 0)
+		logmessage(LOGNAME, "%s: rule-file cleanup remains pending",
+			   operation ? operation : "Firewall");
+
+	errno = saved_errno;
+	return saved_errno;
+}
+
 static int
 firewall_log_hook_stage_failure(const char *operation, int error_number)
 {
@@ -721,6 +767,8 @@ firewall_open_rule_file(char *path, const char *operation)
 	if (!fp) {
 		firewall_abort_core_restore_after_staging_failure();
 		saved_errno = errno ? errno : EIO;
+		if (path && path[0])
+			(void)firewall_remove_rule_file(path, operation);
 		logmessage(LOGNAME, "%s: cannot create private rule file (errno=%d)",
 			   operation, saved_errno);
 		errno = saved_errno;
@@ -737,6 +785,8 @@ firewall_finish_rule_file(FILE *fp, char *path, const char *operation)
 	if (result != 0) {
 		firewall_abort_core_restore_after_staging_failure();
 		saved_errno = errno ? errno : EIO;
+		if (path && path[0])
+			(void)firewall_remove_rule_file(path, operation);
 		logmessage(LOGNAME, "%s: cannot flush/close private rule file (errno=%d)",
 			   operation, saved_errno);
 		errno = saved_errno;
@@ -2634,7 +2684,7 @@ FILE *fp;
 		saved_errno = errno ? errno : EIO;
 		(void)fclose(fp);
 		firewall_abort_core_restore_after_staging_failure();
-		firewall_rule_file_remove(ipt_file);
+		(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 		errno = saved_errno;
 		return -1;
 	}
@@ -2808,7 +2858,7 @@ FILE *fp;
 				   saved_errno);
 			(void)fclose(fp);
 			firewall_abort_core_restore_after_staging_failure();
-			firewall_rule_file_remove(ipt_file);
+			(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 			errno = saved_errno;
 			return -1;
 		}
@@ -2857,7 +2907,7 @@ FILE *fp;
 				   saved_errno);
 			(void)fclose(fp);
 			firewall_abort_core_restore_after_staging_failure();
-			firewall_rule_file_remove(ipt_file);
+			(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 			errno = saved_errno;
 			return -1;
 		}
@@ -2875,7 +2925,7 @@ FILE *fp;
 					   saved_errno);
 				(void)fclose(fp);
 				firewall_abort_core_restore_after_staging_failure();
-				firewall_rule_file_remove(ipt_file);
+				(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 				errno = saved_errno;
 				return -1;
 			}
@@ -2889,7 +2939,7 @@ FILE *fp;
 						   saved_errno);
 					(void)fclose(fp);
 					firewall_abort_core_restore_after_staging_failure();
-					firewall_rule_file_remove(ipt_file);
+					(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 					errno = saved_errno;
 					return -1;
 				}
@@ -2954,7 +3004,7 @@ FILE *fp;
 				   saved_errno);
 			(void)fclose(fp);
 			firewall_abort_core_restore_after_staging_failure();
-			firewall_rule_file_remove(ipt_file);
+			(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 			errno = saved_errno;
 			return -1;
 		}
@@ -2968,7 +3018,7 @@ FILE *fp;
 					   saved_errno);
 				(void)fclose(fp);
 				firewall_abort_core_restore_after_staging_failure();
-				firewall_rule_file_remove(ipt_file);
+				(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 				errno = saved_errno;
 				return -1;
 			}
@@ -3041,7 +3091,7 @@ FILE *fp;
 				   saved_errno);
 			(void)fclose(fp);
 			firewall_abort_core_restore_after_staging_failure();
-			firewall_rule_file_remove(ipt_file);
+			(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 			errno = saved_errno;
 			return -1;
 		}
@@ -3074,7 +3124,7 @@ FILE *fp;
 					   saved_errno);
 				(void)fclose(fp);
 				firewall_abort_core_restore_after_staging_failure();
-				firewall_rule_file_remove(ipt_file);
+				(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 				errno = saved_errno;
 				return -1;
 			}
@@ -3126,7 +3176,7 @@ FILE *fp;
 			module_smart_load("xt_webstr", NULL);
 		firewall_apply_core_restore("IPv4 filter restore", "iptables", "filter", ipt_file);
 	}
-	firewall_rule_file_remove(ipt_file);
+	(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 	if (vpn_lease_lock_fd >= 0 &&
 	    vpn_server_lease_lock_release(vpn_lease_lock_fd) != 0) {
 		saved_errno = errno ? errno : EIO;
@@ -3183,7 +3233,7 @@ ipt_filter_default(void)
 	fprintf(fp, "COMMIT\n\n");
 	if (firewall_finish_rule_file(fp, ipt_file, "IPv4 default filter") == 0)
 		result = firewall_apply_core_restore("IPv4 default filter restore", "iptables", "filter", ipt_file);
-	firewall_rule_file_remove(ipt_file);
+	(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 	return result;
 }
 
@@ -3320,7 +3370,7 @@ ipt_mangle_rules(const char *man_if, const char *wan_if, int use_man)
 	fprintf(fp, "COMMIT\n\n");
 	if (firewall_finish_rule_file(fp, ipt_file, "IPv4 mangle") == 0 && should_restore)
 		firewall_apply_core_restore("IPv4 mangle restore", "iptables", "mangle", ipt_file);
-	firewall_rule_file_remove(ipt_file);
+	(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 }
 
 static void
@@ -3344,7 +3394,7 @@ ipt_raw_rules(void)
 	fprintf(fp, "COMMIT\n\n");
 	if (firewall_finish_rule_file(fp, ipt_file, "IPv4 raw") == 0 && should_restore)
 		firewall_apply_core_restore("IPv4 raw restore", "iptables", "raw", ipt_file);
-	firewall_rule_file_remove(ipt_file);
+	(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 }
 
 #if defined (USE_IPV6)
@@ -3642,7 +3692,7 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 		saved_errno = errno ? errno : EIO;
 		(void)fclose(fp);
 		firewall_abort_core_restore_after_staging_failure();
-		firewall_rule_file_remove(ipt_file);
+		(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 		errno = saved_errno;
 		return -1;
 	}
@@ -3788,7 +3838,7 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 				   saved_errno);
 			(void)fclose(fp);
 			firewall_abort_core_restore_after_staging_failure();
-			firewall_rule_file_remove(ipt_file);
+			(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 			errno = saved_errno;
 			return -1;
 		}
@@ -3806,7 +3856,7 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 					   saved_errno);
 				(void)fclose(fp);
 				firewall_abort_core_restore_after_staging_failure();
-				firewall_rule_file_remove(ipt_file);
+				(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 				errno = saved_errno;
 				return -1;
 			}
@@ -3820,7 +3870,7 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 						   saved_errno);
 					(void)fclose(fp);
 					firewall_abort_core_restore_after_staging_failure();
-					firewall_rule_file_remove(ipt_file);
+					(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 					errno = saved_errno;
 					return -1;
 				}
@@ -3911,7 +3961,7 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 			module_smart_load("xt_webstr", NULL);
 		firewall_apply_core_restore("IPv6 filter restore", "ip6tables", "filter", ipt_file);
 	}
-	firewall_rule_file_remove(ipt_file);
+	(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 
 	return ret;
 }
@@ -3961,7 +4011,7 @@ ip6t_filter_default(void)
 	fprintf(fp, "COMMIT\n\n");
 	if (firewall_finish_rule_file(fp, ipt_file, "IPv6 default filter") == 0)
 		result = firewall_apply_core_restore("IPv6 default filter restore", "ip6tables", "filter", ipt_file);
-	firewall_rule_file_remove(ipt_file);
+	(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 	return result;
 }
 
@@ -3989,7 +4039,7 @@ ip6t_mangle_rules(char *man_if)
 	fprintf(fp, "COMMIT\n\n");
 	if (firewall_finish_rule_file(fp, ipt_file, "IPv6 mangle") == 0 && should_restore)
 		firewall_apply_core_restore("IPv6 mangle restore", "ip6tables", "mangle", ipt_file);
-	firewall_rule_file_remove(ipt_file);
+	(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 }
 
 static void
@@ -4010,7 +4060,7 @@ ip6t_nat_rules(char *man_if)
 	fprintf(fp, "COMMIT\n\n");
 	if (firewall_finish_rule_file(fp, ipt_file, "IPv6 NAT") == 0)
 		firewall_apply_core_restore("IPv6 NAT restore", "ip6tables", "nat", ipt_file);
-	firewall_rule_file_remove(ipt_file);
+	(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 }
 
 
@@ -4530,7 +4580,7 @@ FILE *fp;
 				   saved_errno);
 			(void)fclose(fp);
 			firewall_abort_core_restore_after_staging_failure();
-			firewall_rule_file_remove(ipt_file);
+			(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 			errno = saved_errno;
 			return -1;
 		}
@@ -4667,7 +4717,7 @@ FILE *fp;
 	fprintf(fp, "COMMIT\n\n");
 	if (firewall_finish_rule_file(fp, ipt_file, "IPv4 NAT") == 0)
 		firewall_apply_core_restore("IPv4 NAT restore", "iptables", "nat", ipt_file);
-	firewall_rule_file_remove(ipt_file);
+	(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 
 	return 0;
 }
@@ -4733,7 +4783,7 @@ ipt_nat_default(void)
 	fprintf(fp, "COMMIT\n\n");
 	if (firewall_finish_rule_file(fp, ipt_file, "IPv4 default NAT") == 0)
 		result = firewall_apply_core_restore("IPv4 default NAT restore", "iptables", "nat", ipt_file);
-	firewall_rule_file_remove(ipt_file);
+	(void)firewall_remove_rule_file(ipt_file, "Firewall rule file");
 	return result;
 }
 

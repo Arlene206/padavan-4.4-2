@@ -6,6 +6,46 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#ifndef FIREWALL_RULE_FILE_UNLINK
+#define FIREWALL_RULE_FILE_UNLINK unlink
+#endif
+
+typedef int (*firewall_rule_file_unlink_fn)(const char *);
+
+/* Keep the owned pathname when unlink fails so the transaction can retry. */
+static int
+firewall_rule_file_remove_with(char *path,
+                               firewall_rule_file_unlink_fn unlink_fn)
+{
+	int saved_errno;
+
+	if (!path || !unlink_fn) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (!path[0])
+		return 0;
+
+	errno = 0;
+	if (unlink_fn(path) == 0) {
+		path[0] = '\0';
+		return 0;
+	}
+	saved_errno = errno;
+	if (saved_errno == ENOENT) {
+		path[0] = '\0';
+		return 0;
+	}
+	errno = saved_errno ? saved_errno : EIO;
+	return -1;
+}
+
+static int
+firewall_rule_file_remove(char *path)
+{
+	return firewall_rule_file_remove_with(path, FIREWALL_RULE_FILE_UNLINK);
+}
+
 /* Atomically claim a private /tmp rule file; never follow a pre-existing path. */
 static FILE *
 firewall_rule_file_open(char *path)
@@ -22,19 +62,17 @@ firewall_rule_file_open(char *path)
 		return NULL;
 	}
 	if (fchmod(fd, S_IRUSR | S_IWUSR) != 0) {
-		int saved_errno = errno;
+		int saved_errno = errno ? errno : EIO;
 		close(fd);
-		unlink(path);
-		path[0] = '\0';
+		(void)firewall_rule_file_remove(path);
 		errno = saved_errno;
 		return NULL;
 	}
 	fp = fdopen(fd, "w");
 	if (!fp) {
-		int saved_errno = errno;
+		int saved_errno = errno ? errno : EIO;
 		close(fd);
-		unlink(path);
-		path[0] = '\0';
+		(void)firewall_rule_file_remove(path);
 		errno = saved_errno;
 		return NULL;
 	}
@@ -49,10 +87,8 @@ firewall_rule_file_finish(FILE *fp, char *path)
 	int saved_errno = 0;
 
 	if (!fp) {
-		if (path && path[0]) {
-			unlink(path);
-			path[0] = '\0';
-		}
+		if (path && path[0])
+			(void)firewall_rule_file_remove(path);
 		errno = EINVAL;
 		return -1;
 	}
@@ -71,22 +107,11 @@ firewall_rule_file_finish(FILE *fp, char *path)
 		failed = 1;
 	}
 	if (failed) {
-		if (path && path[0]) {
-			unlink(path);
-			path[0] = '\0';
-		}
+		if (path && path[0])
+			(void)firewall_rule_file_remove(path);
 		errno = saved_errno ? saved_errno : EIO;
 		return -1;
 	}
 	return 0;
-}
-
-static void
-firewall_rule_file_remove(char *path)
-{
-	if (path && path[0]) {
-		unlink(path);
-		path[0] = '\0';
-	}
 }
 #endif /* PADAVAN_FIREWALL_RULE_FILE_H */

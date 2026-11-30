@@ -21,6 +21,7 @@ typedef struct {
 	int rollback_failed;
 	int rollback_attempted;
 	int cleanup_failed;
+	int cleanup_untracked;
 	size_t snapshot_count;
 	firewall_restore_snapshot_t snapshots[FIREWALL_RESTORE_TX_MAX_SNAPSHOTS];
 	size_t cleanup_path_count;
@@ -105,7 +106,8 @@ firewall_restore_transaction_status(const firewall_restore_transaction_t *tx)
 {
 	if (!tx)
 		return EINVAL;
-	if (tx->failed || tx->rollback_failed || tx->cleanup_failed)
+	if (tx->failed || tx->rollback_failed || tx->cleanup_failed ||
+	    tx->cleanup_untracked)
 		return EIO;
 	return 0;
 }
@@ -141,6 +143,7 @@ firewall_restore_transaction_retain_cleanup_path(firewall_restore_transaction_t 
 			return 0;
 	if (tx->cleanup_path_count >= FIREWALL_RESTORE_TX_MAX_CLEANUP_PATHS) {
 		tx->cleanup_failed = 1;
+		tx->cleanup_untracked = 1;
 		return -1;
 	}
 	strncpy(tx->cleanup_paths[tx->cleanup_path_count], path,
@@ -203,7 +206,7 @@ firewall_restore_transaction_prepare_reset(firewall_restore_transaction_t *tx,
 					   firewall_restore_remove_fn remove_fn,
 					   void *context)
 {
-	if (!tx || tx->rollback_failed)
+	if (!tx || tx->rollback_failed || tx->cleanup_untracked)
 		return -1;
 	if ((tx->snapshot_count || tx->cleanup_path_count) &&
 	    firewall_restore_transaction_cleanup_snapshots(tx, remove_fn, context) != 0)
