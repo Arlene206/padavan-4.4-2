@@ -117,7 +117,8 @@ mdev_sd_main(int argc, char **argv)
 	device_name = argv[1];
 	action = argv[2];
 
-	if (get_device_type_by_device(device_name) != DEVICE_TYPE_SCSI_DISK)
+	if (!storage_hotplug_device_name_is_valid(device_name, 0) ||
+	    get_device_type_by_device(device_name) != DEVICE_TYPE_SCSI_DISK)
 		return 1;
 
 	// Check Lock.
@@ -244,7 +245,8 @@ mdev_mmc_main(int argc, char **argv)
 	device_name = argv[1];
 	action = argv[2];
 
-	if (get_device_type_by_device(device_name) != DEVICE_TYPE_MMC)
+	if (!storage_hotplug_device_name_is_valid(device_name, 1) ||
+	    get_device_type_by_device(device_name) != DEVICE_TYPE_MMC)
 		return 1;
 
 	// Check Lock.

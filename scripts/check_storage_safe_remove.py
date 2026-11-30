@@ -1807,6 +1807,34 @@ require("notify_rc_status(event_name)" in notify_helper and
         "mass-storage notifications must use the checked PID-1 queue API and preserve the failure")
 require("notify_rc(" not in hotplug_stor,
         "mass-storage handlers must not discard notification status through the legacy void API")
+for signature, is_mmc in (
+        ("mdev_sd_main(int argc, char **argv)", 0),
+        ("mdev_mmc_main(int argc, char **argv)", 1),
+):
+    handler = body(hotplug_stor, signature)
+    validation = "storage_hotplug_device_name_is_valid(device_name, %d)" % is_mmc
+    require(validation in handler and
+            handler.index(validation) < handler.index("file_lock(device_name)"),
+            "block hotplug identity must be validated before deriving lock or swap paths: " + signature)
+require(
+    "storage_hotplug_device_name_is_valid" in usb_name_policy
+    and "test_canonical_scsi_hotplug_device_names" in usb_name_policy_test
+    and "test_canonical_mmc_hotplug_device_names" in usb_name_policy_test
+    and 'storage_hotplug_device_name_is_valid("sda/../x", 0)' in usb_name_policy_test
+    and 'storage_hotplug_device_name_is_valid("mmcblk0boot0", 1)' in usb_name_policy_test
+    and 'storage_hotplug_device_name_is_valid("mmcblk0p0", 1)' in usb_name_policy_test,
+    "block hotplug identity regression must reject traversal, auxiliary and zero partition aliases",
+)
+for path in (
+        "trunk/user/rc/src/hotplug_stor.c",
+        "trunk/user/rc/src/storage_hotplug_name_policy.h",
+        "trunk/user/rc/src/tests/storage_hotplug_name_policy.c",
+):
+    require(workflow.count('"' + path + '"') >= 2,
+            "storage push/PR filters must include block-name validation dependency " + path)
+    require(path in xy_workflow,
+            "XY-C1 validation must watch block-name validation dependency " + path)
+
 for signature in ("mdev_sd_main(int argc, char **argv)",
                   "mdev_mmc_main(int argc, char **argv)"):
     handler = body(hotplug_stor, signature)

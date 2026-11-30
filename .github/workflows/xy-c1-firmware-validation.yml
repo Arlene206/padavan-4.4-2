@@ -249,6 +249,8 @@ on:
       - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
       - "trunk/user/rc/src/apcli_wait_policy.h"
       - "trunk/user/rc/src/hotplug_stor.c"
+      - "trunk/user/rc/src/storage_hotplug_name_policy.h"
+      - "trunk/user/rc/src/tests/storage_hotplug_name_policy.c"
       - "trunk/user/rc/src/storage_hotplug_notify_policy.h"
       - "trunk/user/rc/src/tests/storage_hotplug_notify_policy.c"
       - "trunk/user/scripts/files/sbin/hddtune.sh"
