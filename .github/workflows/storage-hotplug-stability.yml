@@ -1116,9 +1116,20 @@ jobs:
           assert 'chmod 700 "$automount_mount_path"' in mountpoint_prepare
           assert 'if ! automount_prepare_mountpoint /media "$dev_mount"; then' in automount
           assert 'mkdir -p "$dev_mount"' not in automount
+          private_log_cleanup = automount[automount.index("automount_cleanup_private_log()"):automount.index("automount_create_private_log()")]
+          private_log_create = automount[automount.index("automount_create_private_log()"):automount.index("automount_publish_private_log()")]
           private_log = automount[automount.index("automount_publish_private_log()"):automount.index("# Keep the unmounted placeholder root-only.")]
+          assert "mktemp" not in automount
+          assert 'while [ "$automount_log_stage_attempt" -lt 16 ]; do' in private_log_create
+          assert '(umask 077; mkdir "$automount_log_candidate_dir")' in private_log_create
+          assert '(umask 077; set -C; : > "$automount_log_stage_file")' in private_log_create
+          assert 'chmod 600 "$automount_log_stage_file"' in private_log_create
+          assert 'rmdir "$automount_log_cleanup_dir"' in private_log_cleanup
           assert 'if ! (umask 077; set -C; : > "$automount_log_target"); then' in private_log
           assert 'mv -f "$automount_log_tmp_arg" "$automount_log_target"' in private_log
+          assert 'automount_cleanup_private_log "$automount_log_tmp_arg"' in private_log
+          for result_path in ("fsck_fat_result_path", "chkntfs_result_path", "e2fsck_result_path"):
+              assert 'automount_create_private_log "$' + result_path + '"' in automount
           assert "automount_publish_private_log" in automount
           for unsafe_log in (
               '> "/tmp/fsck.fat_result_$1"',

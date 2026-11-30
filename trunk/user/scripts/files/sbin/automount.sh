@@ -294,13 +294,93 @@ fi
 # Publish predictable fsck result names without following attacker-created
 # symlinks in sticky /tmp. Reserve the final name with noclobber before rename,
 # so a racing user cannot turn the destination into a symlink or directory.
+# Allocate private same-filesystem directories because firmware BusyBox
+# deliberately omits CONFIG_MKTEMP.
+automount_cleanup_private_log()
+{
+	automount_log_cleanup_file=$1
+	case "$automount_log_cleanup_file" in
+		/tmp/*/file) ;;
+		*) return 1 ;;
+	esac
+	automount_log_cleanup_dir=${automount_log_cleanup_file%/*}
+	automount_log_cleanup_name=${automount_log_cleanup_dir##*/}
+	case "$automount_log_cleanup_name" in
+		*.stage.*) ;;
+		*) return 1 ;;
+	esac
+	if [ -L /tmp ] || [ ! -d /tmp ]; then
+		return 1
+	fi
+	if [ -L "$automount_log_cleanup_dir" ]; then
+		return 1
+	fi
+	if [ ! -e "$automount_log_cleanup_dir" ]; then
+		return 0
+	fi
+	if [ ! -d "$automount_log_cleanup_dir" ]; then
+		return 1
+	fi
+	if [ -L "$automount_log_cleanup_file" ] ||
+	   { [ -e "$automount_log_cleanup_file" ] &&
+	     [ ! -f "$automount_log_cleanup_file" ]; }; then
+		return 1
+	fi
+	if { [ -e "$automount_log_cleanup_file" ] ||
+	     [ -L "$automount_log_cleanup_file" ]; } &&
+	   ! rm -f "$automount_log_cleanup_file"; then
+		return 1
+	fi
+	rmdir "$automount_log_cleanup_dir"
+}
+
+automount_create_private_log()
+{
+	automount_log_create_target=$1
+	case "$automount_log_create_target" in
+		/tmp/*) ;;
+		*) return 1 ;;
+	esac
+	if [ -L /tmp ] || [ ! -d /tmp ]; then
+		return 1
+	fi
+	automount_log_create_parent=${automount_log_create_target%/*}
+	if [ -L "$automount_log_create_parent" ] || [ ! -d "$automount_log_create_parent" ]; then
+		return 1
+	fi
+
+	automount_log_stage_attempt=0
+	automount_log_stage_dir=
+	while [ "$automount_log_stage_attempt" -lt 16 ]; do
+		automount_log_candidate_dir="${automount_log_create_target}.stage.$$.${automount_log_stage_attempt}"
+		if (umask 077; mkdir "$automount_log_candidate_dir") 2>/dev/null; then
+			automount_log_stage_dir=$automount_log_candidate_dir
+			break
+		fi
+		automount_log_stage_attempt=$((automount_log_stage_attempt + 1))
+	done
+	if [ -z "$automount_log_stage_dir" ]; then
+		return 1
+	fi
+
+	automount_log_stage_file="$automount_log_stage_dir/file"
+	if [ -L "$automount_log_stage_dir" ] || [ ! -d "$automount_log_stage_dir" ] ||
+	   [ -e "$automount_log_stage_file" ] || [ -L "$automount_log_stage_file" ] ||
+	   ! (umask 077; set -C; : > "$automount_log_stage_file") ||
+	   ! chmod 600 "$automount_log_stage_file"; then
+		automount_cleanup_private_log "$automount_log_stage_file" >/dev/null 2>&1 || :
+		return 1
+	fi
+	printf '%s\n' "$automount_log_stage_file"
+}
+
 automount_publish_private_log()
 {
 	automount_log_tmp_arg=$1
 	automount_log_target=$2
 
 	case "$automount_log_tmp_arg" in
-		/tmp/*) ;;
+		/tmp/*/file) ;;
 		*) return 1 ;;
 	esac
 	case "$automount_log_target" in
@@ -325,8 +405,12 @@ automount_publish_private_log()
 		rm -f "$automount_log_target"
 		return 1
 	fi
+	if ! automount_cleanup_private_log "$automount_log_tmp_arg"; then
+		return 1
+	fi
 	return 0
 }
+
 
 # Keep the unmounted placeholder root-only. The mdev caller currently uses
 # umask 0000 and cleanup's rmdir is best-effort; a leftover 0777 directory
@@ -463,13 +547,13 @@ if [ "$ID_FS_TYPE" == "msdos" -o "$ID_FS_TYPE" == "vfat" ] ; then
 		fi
 		. /sbin/storage_fsck_status.sh
 		fsck_fat_result_path="/tmp/fsck.fat_result_$1"
-		fsck_fat_result_tmp=$(mktemp "${fsck_fat_result_path}.XXXXXX") || {
+		fsck_fat_result_tmp=$(automount_create_private_log "$fsck_fat_result_path") || {
 			logger -t "automount" "Unable to create a private FAT checker log for $dev_full"
 			rmdir "$dev_mount"
 			exit 1
 		}
 		if ! chmod 600 "$fsck_fat_result_tmp"; then
-			rm -f "$fsck_fat_result_tmp"
+			automount_cleanup_private_log "$fsck_fat_result_tmp"
 			logger -t "automount" "Unable to protect the FAT checker log for $dev_full"
 			rmdir "$dev_mount"
 			exit 1
@@ -481,7 +565,7 @@ if [ "$ID_FS_TYPE" == "msdos" -o "$ID_FS_TYPE" == "vfat" ] ; then
 			fsck_fat_status=$?
 		fi
 		if ! automount_publish_private_log "$fsck_fat_result_tmp" "$fsck_fat_result_path"; then
-			rm -f "$fsck_fat_result_tmp"
+			automount_cleanup_private_log "$fsck_fat_result_tmp"
 			logger -t "automount" "Unable to publish the FAT checker log safely for $dev_full"
 			rmdir "$dev_mount"
 			exit 1
@@ -516,13 +600,13 @@ elif [ "$ID_FS_TYPE" == "ntfs" ] ; then
 		fi
 		. /sbin/storage_fsck_status.sh
 		chkntfs_result_path="/tmp/chkntfs_result_$1"
-		chkntfs_result_tmp=$(mktemp "${chkntfs_result_path}.XXXXXX") || {
+		chkntfs_result_tmp=$(automount_create_private_log "$chkntfs_result_path") || {
 			logger -t "automount" "Unable to create a private NTFS checker log for $dev_full"
 			rmdir "$dev_mount"
 			exit 1
 		}
 		if ! chmod 600 "$chkntfs_result_tmp"; then
-			rm -f "$chkntfs_result_tmp"
+			automount_cleanup_private_log "$chkntfs_result_tmp"
 			logger -t "automount" "Unable to protect the NTFS checker log for $dev_full"
 			rmdir "$dev_mount"
 			exit 1
@@ -530,7 +614,7 @@ elif [ "$ID_FS_TYPE" == "ntfs" ] ; then
 		/sbin/chkntfs -a -f --verbose "$dev_full" > "$chkntfs_result_tmp" 2>&1
 		chkntfs_status=$?
 		if ! automount_publish_private_log "$chkntfs_result_tmp" "$chkntfs_result_path"; then
-			rm -f "$chkntfs_result_tmp"
+			automount_cleanup_private_log "$chkntfs_result_tmp"
 			logger -t "automount" "Unable to publish the NTFS checker log safely for $dev_full"
 			rmdir "$dev_mount"
 			exit 1
@@ -579,19 +663,19 @@ elif [ "$ID_FS_TYPE" == "ext4" -o "$ID_FS_TYPE" == "ext3" -o "$ID_FS_TYPE" == "e
 		fi
 		. /sbin/storage_fsck_status.sh
 		e2fsck_result_path="/tmp/e2fsck_result_$1"
-		e2fsck_result_tmp=$(mktemp "${e2fsck_result_path}.XXXXXX") || {
+		e2fsck_result_tmp=$(automount_create_private_log "$e2fsck_result_path") || {
 			logger -t "automount" "Unable to create a private ext filesystem checker log for $dev_full"
 			exit 1
 		}
 		if ! chmod 600 "$e2fsck_result_tmp"; then
-			rm -f "$e2fsck_result_tmp"
+			automount_cleanup_private_log "$e2fsck_result_tmp"
 			logger -t "automount" "Unable to protect the ext filesystem checker log for $dev_full"
 			exit 1
 		fi
 		/sbin/e2fsck -p -v "$dev_full" > "$e2fsck_result_tmp" 2>&1
 		e2fsck_status=$?
 		if ! automount_publish_private_log "$e2fsck_result_tmp" "$e2fsck_result_path"; then
-			rm -f "$e2fsck_result_tmp"
+			automount_cleanup_private_log "$e2fsck_result_tmp"
 			logger -t "automount" "Unable to publish the ext filesystem checker log safely for $dev_full"
 			exit 1
 		fi

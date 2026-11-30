@@ -5,6 +5,33 @@ automount="$(dirname "$0")/../files/sbin/automount.sh"
 tmpdir=$(mktemp -d /tmp/padavan-mount-owner.XXXXXX)
 trap 'rm -rf "$tmpdir"' 0 HUP INT TERM
 
+# Host workspace setup is complete. Model the missing firmware applet now.
+mktemp()
+{
+	echo "unexpected mktemp use in automount regression" >&2
+	return 127
+}
+AUTOMOUNT_TEST_STAGE_ATTEMPTS="$tmpdir/stage-attempts"
+AUTOMOUNT_TEST_FAIL_STAGE=0
+AUTOMOUNT_TEST_FAIL_FIRST_STAGE=0
+: > "$AUTOMOUNT_TEST_STAGE_ATTEMPTS"
+mkdir()
+{
+	for automount_test_arg do
+		case "$automount_test_arg" in
+			*.stage.*)
+				printf '%s\n' "$automount_test_arg" >> "$AUTOMOUNT_TEST_STAGE_ATTEMPTS" || return 1
+				if [ "$AUTOMOUNT_TEST_FAIL_STAGE" -ne 0 ] ||
+				   { [ "$AUTOMOUNT_TEST_FAIL_FIRST_STAGE" -ne 0 ] &&
+				     [ "$(wc -l < "$AUTOMOUNT_TEST_STAGE_ATTEMPTS")" -eq 1 ]; }; then
+					return 1
+				fi
+				;;
+		esac
+	done
+	command mkdir "$@"
+}
+
 sed -n '/^mount_from_device()/,/^}/p' "$automount" > "$tmpdir/mount-function.sh"
 [ -s "$tmpdir/mount-function.sh" ]
 . "$tmpdir/mount-function.sh"
@@ -13,7 +40,11 @@ sed -n '/^automount_prepare_mountpoint()$/,/^}/p' "$automount" > "$tmpdir/mountp
 [ -s "$tmpdir/mountpoint-function.sh" ]
 . "$tmpdir/mountpoint-function.sh"
 
-sed -n '/^automount_publish_private_log()$/,/^}/p' "$automount" > "$tmpdir/private-log-function.sh"
+sed -n \
+	-e '/^automount_cleanup_private_log()$/,/^}/p' \
+	-e '/^automount_create_private_log()$/,/^}/p' \
+	-e '/^automount_publish_private_log()$/,/^}/p' \
+	"$automount" > "$tmpdir/private-log-function.sh"
 [ -s "$tmpdir/private-log-function.sh" ]
 . "$tmpdir/private-log-function.sh"
 
@@ -24,10 +55,16 @@ protected_file="$tmpdir/protected"
 printf '%s' 'keep-this-content' > "$protected_file"
 private_log="$log_root/fsck.fat_result_sda1"
 ln -s "$protected_file" "$private_log"
-log_tmp=$(mktemp "$log_root/fsck.fat_result_sda1.XXXXXX")
+# A one-time allocation collision/failure must advance to a fresh candidate.
+: > "$AUTOMOUNT_TEST_STAGE_ATTEMPTS"
+AUTOMOUNT_TEST_FAIL_FIRST_STAGE=1
+log_tmp=$(automount_create_private_log "$private_log")
+AUTOMOUNT_TEST_FAIL_FIRST_STAGE=0
+[ "$(wc -l < "$AUTOMOUNT_TEST_STAGE_ATTEMPTS")" -eq 2 ]
 chmod 600 "$log_tmp"
 printf '%s' 'safe checker output' > "$log_tmp"
 automount_publish_private_log "$log_tmp" "$private_log"
+[ "$(find "$log_root" -type d -name 'fsck.fat_result_sda1.stage.*' | wc -l)" -eq 0 ]
 [ ! -L "$private_log" ]
 [ -f "$private_log" ]
 [ "$(stat -c %a "$private_log")" = "600" ]
@@ -37,7 +74,7 @@ grep -Fqx 'keep-this-content' "$protected_file"
 # An attacker-created directory at the final name is also rejected. Without
 # this check mv could treat the directory as a container and change semantics.
 mkdir "$log_root/chkntfs_result_sda1"
-log_tmp=$(mktemp "$log_root/chkntfs_result_sda1.XXXXXX")
+log_tmp=$(automount_create_private_log "$log_root/chkntfs_result_sda1")
 chmod 600 "$log_tmp"
 printf '%s' 'ntfs output' > "$log_tmp"
 if automount_publish_private_log "$log_tmp" "$log_root/chkntfs_result_sda1"; then
@@ -45,7 +82,19 @@ if automount_publish_private_log "$log_tmp" "$log_root/chkntfs_result_sda1"; the
 	exit 1
 fi
 [ -d "$log_root/chkntfs_result_sda1" ]
-rm -f "$log_tmp"
+automount_cleanup_private_log "$log_tmp"
+[ "$(find "$log_root" -type d -name 'chkntfs_result_sda1.stage.*' | wc -l)" -eq 0 ]
+
+# Allocator failure is bounded and cannot leave a partial result file.
+: > "$AUTOMOUNT_TEST_STAGE_ATTEMPTS"
+AUTOMOUNT_TEST_FAIL_STAGE=1
+if automount_create_private_log "$log_root/exhausted_result"; then
+	echo "automount accepted exhausted staging allocation" >&2
+	exit 1
+fi
+AUTOMOUNT_TEST_FAIL_STAGE=0
+[ "$(wc -l < "$AUTOMOUNT_TEST_STAGE_ATTEMPTS")" -eq 16 ]
+[ "$(find "$log_root" -type d -name 'exhausted_result.stage.*' | wc -l)" -eq 0 ]
 
 # An unmounted placeholder stays private even when the caller has umask 0000.
 media_root="$tmpdir/media"
@@ -235,6 +284,11 @@ assert "Unable to activate swap partition" in inactive
 print("Automount swap activation fail-closed caller contract: PASS")
 PY
 
+if grep -Fq 'mktemp' "$automount"; then
+	echo "automount still depends on disabled BusyBox mktemp" >&2
+	exit 1
+fi
+echo "Automount private-log staging with BusyBox mkdir (mktemp disabled): PASS"
 echo "Automount mount ownership tri-state inventory policy: PASS"
 # The lock helper is shared with swap activation. Verify private creation,
 # umask restoration and exclusion of a competing worker.

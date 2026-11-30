@@ -1,3 +1,13 @@
+## 2026-11-30 — Remove automount checker dependency on firmware-disabled mktemp
+
+- Parent main SHA: `0dd86abb529473af8fe963aa854c040ad04004e9`.
+- Defect: FAT, NTFS and ext filesystem-checker result logs used BusyBox `mktemp`, but the shared firmware BusyBox configuration disables `CONFIG_MKTEMP`. With automatic checking enabled, supported volumes could be rejected before the checker or mount operation ran.
+- Replace all three calls with a common private sibling-directory allocator using exclusive `mkdir`, `umask 077`, 16 bounded retries and a no-clobber mode-0600 file. Publication stays on the same filesystem; checked cleanup removes staged files/directories after success and failure.
+- Extend the mount-owner regression and source contract: `mktemp` is unavailable after host workspace setup, a transient allocation failure exercises retry, allocation exhaustion fails closed after 16 attempts, and publish/failure paths verify stage cleanup.
+- Exact storage-hotplug and same-SHA XY-C1 Build/TRX/artifact validation are required. No physical router or USB filesystem L4 result is claimed.
+
+---
+
 ## 2026-11-30 — Replace firmware-disabled mktemp in privileged default seeding
 
 - Parent main SHA: `f3206bb30b7778d3e15103928462cb25e3ec042b`.
