@@ -2,13 +2,12 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; changes remain on main.
-- Current main parent for U2EC checker repair: 15d653d11a198dbd4203f85ce43095afa265f3e6.
-- U2EC production/test implementation on 15d653d11a198dbd4203f85ce43095afa265f3e6: GNU89/Werror ASan/UBSan compile and runtime regression PASS. Static checker failed only because it searched for ECONNRESET inside the public recv wrapper rather than `u2ec_recv_all_with()`; checker correction is the current slice.
-- Parent exact-SHA checks: AI handoff #46384353870 PASS; 802.1x #46384353648, NFQUEUE #46384353726 and MiniUPnP select #46384353677 PASS; inventory #46384353697 completed successfully. XY-C1 #46384353707, MiniUPnP UDP #46384353834 and NVRAM audit #46384353817 were pending/running at last poll.
-- Samba predecessor 90f19afd80a7efe684630eff4ea0dcf4cfaa6544: Samba #46382244198, NVRAM #46382244171 and XY-C1 build/TRX/artifact #46382244139 PASS. Corrected AI handoff #46382634072 PASS on 31c0636f19dc04d3555c068855f2705629f60009.
-- Frozen backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify. Bootstrap/protocol/branch recovery completed once. No physical-router runtime result is claimed.
-
+- Repository: Arlene206/padavan-4.4-2; source development remains on main.
+- Parent main SHA for the U2EC PID-file writer reliability slice: `4e26e15e27e9afacc232d2903963227be97b81d6`.
+- On exact SHA `4e26e15e27e9afacc232d2903963227be97b81d6`, U2EC bounded FIFO/TCP/select regression #46384713893 PASS (both GNU89/Werror ASan/UBSan compile/runtime and production source checker); AI handoff #46384713976, 802.1x #46384713853, NFQUEUE #46384713943, MiniUPnP select #46384713841 and MiniUPnP UDP #46384713889 PASS.
+- XY-C1 run #46384353707 belongs to the older source SHA `15d653d11a198dbd4203f85ce43095afa265f3e6`; it was IN_PROGRESS at last poll and is not a result for SHA `4e26e15e`.
+- Earlier Samba transaction journal fix `90f19afd80a7efe684630eff4ea0dcf4cfaa6544`: Samba #46382244198, NVRAM #46382244171 and XY-C1 build/TRX/artifact #46382244139 PASS. No physical-router runtime result is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify. Bootstrap/protocol/branch recovery completed once; do not repeat absent material state change.
 # Cross-session execution mandate
 
 Continue the same implementation stream: inspect the active defect, change production source, add a focused regression, create all blobs and one complete Git tree, create one atomic main commit per logical slice parented to the exact current main SHA, then update main with force:false and expected_sha. Never publish file-by-file commits, force-push, create development branches or use PRs.
@@ -56,28 +55,25 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 
 ## Active task
 
-### Re-run U2EC source checker after binding it to recv-all implementation
+### U2EC PID-file publication EINTR retry bounds — exact-SHA validation
 
-- Production/test source SHA: 15d653d11a198dbd4203f85ce43095afa265f3e6.
-- Exact U2EC job #46384353857: GNU89/Werror ASan/UBSan compile and runtime regression PASS; static checker FAILED at line 122 because it searched for `errno = ECONNRESET;` in the thin `u2ec_recv_all()` wrapper. The new production code and injected EINTR regressions compiled and passed.
-- Current checker correction binds `recv_all_policy` to `u2ec_recv_all_with()` before assertions execute and checks ECONNRESET plus the bounded retry helper in that full implementation. Require a new exact-SHA run to pass both compile/run and static checker.
-- Other checks on parent 15d653d11a198dbd4203f85ce43095afa265f3e6: AI handoff #46384353870 PASS; 802.1x #46384353648, NFQUEUE #46384353726 and MiniUPnP select #46384353677 PASS; process inventory #46384353697 complete. XY-C1 #46384353707, MiniUPnP UDP #46384353834 and NVRAM audit #46384353817 were pending at last poll.
-
-
+- Parent main SHA: `4e26e15e27e9afacc232d2903963227be97b81d6`.
+- Defect: `u2ec_publish_pidfile()` had an unbounded EINTR retry loop around `write()`, so repeated signals could indefinitely delay U2EC startup.
+- Production adds an injectable write adapter and an eight-consecutive-interruption budget. The ninth consecutive EINTR returns failure with errno preserved; a positive short write resets the budget. The existing public entry point remains unchanged.
+- New regression injects nine EINTRs and verifies bounded failure plus an empty truncated PID file, then injects eight EINTRs, one-byte write progress and another eight EINTRs and verifies complete PID publication.
+- Files: `trunk/user/u2ec/src/u2ec_pidfile_policy.h`, `trunk/user/u2ec/src/tests/u2ec_socket_io_policy_test.c`, `scripts/check_u2ec_socket_io.py`. Existing `.github/workflows/u2ec-socket-io-stability.yml` compiles/runs the GNU89/Werror ASan/UBSan fixture and static checker. New PID change is pending exact-SHA CI; no local compile or physical-router runtime result claimed.
 ## Verification boundary
 
-- Predecessor Samba commit 90f19afd80a7efe684630eff4ea0dcf4cfaa6544: Samba share stability #46382244198 PASS; NVRAM transaction boundary audit #46382244171 PASS; XY-C1 firmware validation #46382244139 PASS including Build XY-C1, Verify TRX output and artifact upload.
-- Corrected AI handoff contract on 31c0636f19dc04d3555c068855f2705629f60009: #46382634072 PASS.
-- The new U2EC bounded-EINTR slice has not yet run; require exact-SHA GNU89/Werror ASan/UBSan regression and static checker to PASS before claiming L2.
-- Frozen backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify. No physical-router L4 result is claimed.
-
+- Exact SHA `4e26e15e27e9afacc232d2903963227be97b81d6`: U2EC bounded FIFO/TCP/select stability #46384713893 PASS, including GNU89/Werror ASan/UBSan compile/runtime and static checker; AI handoff #46384713976 PASS; 802.1x #46384713853 PASS; NFQUEUE #46384713943 PASS; MiniUPnP select #46384713841 PASS; MiniUPnP UDP #46384713889 PASS.
+- The new U2EC PID-file write bounded-EINTR fix is based on `4e26e15e27e9afacc232d2903963227be97b81d6`; its exact-SHA U2EC and AI handoff runs are pending.
+- XY-C1 #46384353707 was still in progress on older source SHA `15d653d11a198dbd4203f85ce43095afa265f3e6`; do not attach it to any descendant SHA without a separately confirmed run.
+- Samba predecessor `90f19afd80a7efe684630eff4ea0dcf4cfaa6544`: Samba #46382244198, NVRAM audit #46382244171 and XY-C1 Build/TRX/artifact #46382244139 PASS.
+- Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. No physical-router L4 result is claimed.
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect U2EC socket-I/O stability and AI handoff Actions for the exact source SHA. If either fails, inspect the failing job log and repair the cause.
-2. Confirm the U2EC compile/run step and source checker both PASS; do not transfer Samba or prior U2EC results to this SHA.
-3. Continue another independent userland reliability/security defect while unrelated Actions are pending; keep the backup frozen.
-
-
+1. Fetch live main and inspect exact-head U2EC PID-file regression and AI handoff Actions. Require both the GNU89/Werror ASan/UBSan test binary and static checker to PASS on the same SHA; inspect job logs on failure.
+2. Confirm bounded nine-EINTR failure and retry-budget reset after positive short-write progress; do not claim local or router runtime verification without evidence.
+3. Continue another independent userland reliability/security fix while unrelated Actions are pending; keep the backup branch frozen.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST perform a handoff checkpoint before ending. Inspect the live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.

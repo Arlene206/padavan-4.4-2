@@ -1,3 +1,11 @@
+## 2026-11-30 — Bound U2EC PID-file write EINTR retries
+
+- Defect: `u2ec_publish_pidfile()` retried every `write()` interruption forever. A signal storm during daemon startup could keep U2EC from finishing PID-file publication and entering its event loop.
+- Add an injectable writer and cap consecutive EINTR retries at eight; the ninth interrupted write fails with EINTR preserved. Any positive short write resets the consecutive-interruption budget. Existing close/error behavior remains, and the default wrapper still uses `write(2)`.
+- Add GNU89 host regressions for nine consecutive EINTRs (bounded failure, exact call count, empty truncated file) and for eight EINTRs + one-byte progress + eight EINTRs (budget reset and complete PID contents). Extend the existing U2EC static source contract.
+- Parent main `4e26e15e27e9afacc232d2903963227be97b81d6`: U2EC bounded socket-I/O workflow #46384713893 PASS, including both GNU89/Werror ASan/UBSan regression and production source checker; AI handoff #46384713976, 802.1x #46384713853, NFQUEUE #46384713943, MiniUPnP select #46384713841 and MiniUPnP UDP #46384713889 PASS. The older XY-C1 run #46384353707 belongs to SHA `15d653d11a198dbd4203f85ce43095afa265f3e6` and was still IN_PROGRESS at last poll; do not transfer it to main `4e26`.
+
+---
 ## 2026-11-30 — Correct U2EC recv static-checker binding after implementation refactor
 
 - Exact U2EC job #46384353857 on 15d653d11a198dbd4203f85ce43095afa265f3e6: GNU89/Werror ASan/UBSan compile and runtime regression PASS, including all newly injected EINTR-limit tests. Static checker FAIL was solely a stale assertion reading `errno = ECONNRESET;` from the thin `u2ec_recv_all()` wrapper after the implementation moved into `u2ec_recv_all_with()`.

@@ -8,6 +8,10 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#define U2EC_PIDFILE_MAX_EINTR_RETRIES 8U
+
+typedef ssize_t (*u2ec_pidfile_write_call_fn)(int, const void *, size_t);
+
 /*
  * PID files are privileged filesystem writes. Reject links, aliases, special
  * files, foreign owners and writable-by-others files before truncating any
@@ -23,14 +27,16 @@ u2ec_pidfile_metadata_valid(mode_t mode, uid_t expected_owner,
 }
 
 static inline int
-u2ec_publish_pidfile(const char *path, pid_t pid)
+u2ec_publish_pidfile_with(const char *path, pid_t pid,
+                           u2ec_pidfile_write_call_fn write_call)
 {
     char pid_text[32];
     struct stat status;
+    unsigned int interruptions = 0;
     int fd, length, saved_errno;
     size_t written = 0;
 
-    if (!path || path[0] == '\0' || pid <= 0) {
+    if (!path || path[0] == '\0' || pid <= 0 || !write_call) {
         errno = EINVAL;
         return -1;
     }
@@ -58,12 +64,15 @@ u2ec_publish_pidfile(const char *path, pid_t pid)
         goto fail;
 
     while (written < (size_t)length) {
-        ssize_t result = write(fd, pid_text + written,
-                               (size_t)length - written);
+        ssize_t result = write_call(fd, pid_text + written,
+                                     (size_t)length - written);
 
         if (result > 0) {
             written += (size_t)result;
-        } else if (result < 0 && errno == EINTR) {
+            interruptions = 0;
+        } else if (result < 0 && errno == EINTR &&
+                   interruptions < U2EC_PIDFILE_MAX_EINTR_RETRIES) {
+            ++interruptions;
             continue;
         } else {
             if (result == 0)
@@ -81,6 +90,12 @@ fail:
     (void)close(fd);
     errno = saved_errno;
     return -1;
+}
+
+static inline int
+u2ec_publish_pidfile(const char *path, pid_t pid)
+{
+    return u2ec_publish_pidfile_with(path, pid, write);
 }
 
 #endif /* U2EC_PIDFILE_POLICY_H */

@@ -206,6 +206,10 @@ assert "open(path,O_WRONLY|O_CREAT|O_NOFOLLOW,0644)" in pid_compact
 assert "fstat(fd,&status)" in pid_compact
 assert "fchmod(fd,0644)" in pid_compact
 assert "ftruncate(fd,0)" in pid_compact
+assert "#define U2EC_PIDFILE_MAX_EINTR_RETRIES 8U" in pid_policy
+assert "write_call(fd,pid_text+written,(size_t)length-written)" in pid_compact
+assert "interruptions<U2EC_PIDFILE_MAX_EINTR_RETRIES" in pid_compact
+assert "test_pidfile_write_bounds_eintr_retries" in test
 assert pid_compact.index("fstat(fd,&status)") < pid_compact.index("ftruncate(fd,0)")
 assert pid_compact.index("u2ec_pidfile_metadata_valid") < pid_compact.index("ftruncate(fd,0)")
 for token in (

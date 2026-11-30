@@ -14,6 +14,60 @@
 #include "u2ec_pidfile_policy.h"
 
 
+#define U2EC_PIDFILE_TEST_SCRIPT_MAX 32
+#define U2EC_PIDFILE_TEST_EINTR 1
+#define U2EC_PIDFILE_TEST_SHORT 2
+
+struct u2ec_pidfile_test_write_step {
+    int action;
+    size_t amount;
+};
+
+static struct u2ec_pidfile_test_write_step u2ec_pidfile_test_write_script[U2EC_PIDFILE_TEST_SCRIPT_MAX];
+static size_t u2ec_pidfile_test_write_script_length;
+static size_t u2ec_pidfile_test_write_script_position;
+static unsigned int u2ec_pidfile_test_write_calls;
+
+static void
+u2ec_pidfile_test_write_reset(void)
+{
+    u2ec_pidfile_test_write_script_length = 0;
+    u2ec_pidfile_test_write_script_position = 0;
+    u2ec_pidfile_test_write_calls = 0;
+}
+
+static void
+u2ec_pidfile_test_write_add(int action, size_t amount)
+{
+    size_t index = u2ec_pidfile_test_write_script_length;
+    assert(index < U2EC_PIDFILE_TEST_SCRIPT_MAX);
+    u2ec_pidfile_test_write_script[index].action = action;
+    u2ec_pidfile_test_write_script[index].amount = amount;
+    ++u2ec_pidfile_test_write_script_length;
+}
+
+static ssize_t
+u2ec_pidfile_test_write(int fd, const void *buffer, size_t length)
+{
+    ++u2ec_pidfile_test_write_calls;
+    if (u2ec_pidfile_test_write_script_position <
+        u2ec_pidfile_test_write_script_length) {
+        struct u2ec_pidfile_test_write_step step =
+            u2ec_pidfile_test_write_script[u2ec_pidfile_test_write_script_position++];
+        if (step.action == U2EC_PIDFILE_TEST_EINTR) {
+            errno = EINTR;
+            return -1;
+        }
+        if (step.action == U2EC_PIDFILE_TEST_SHORT) {
+            size_t amount = step.amount < length ? step.amount : length;
+            return write(fd, buffer, amount);
+        }
+    }
+    return write(fd, buffer, length);
+}
+
+
+
 static unsigned int u2ec_test_fifo_write_eintr;
 static unsigned int u2ec_test_fifo_write_calls;
 static unsigned int u2ec_test_fifo_read_eintr;
@@ -913,6 +967,53 @@ test_pidfile_publishes_complete_pid_to_private_regular_file(void)
     assert(unlink(path) == 0);
 }
 
+
+static void
+test_pidfile_write_bounds_eintr_retries(void)
+{
+    char path[] = "/tmp/u2ec-pid-eintr.XXXXXX";
+    char contents[16] = {0};
+    struct stat status;
+    unsigned int retries = U2EC_PIDFILE_MAX_EINTR_RETRIES;
+    unsigned int i;
+    int fd;
+
+    fd = mkstemp(path);
+    assert(fd >= 0);
+    assert(close(fd) == 0);
+
+    u2ec_pidfile_test_write_reset();
+    for (i = 0; i < retries + 1U; ++i)
+        u2ec_pidfile_test_write_add(U2EC_PIDFILE_TEST_EINTR, 0);
+    errno = 0;
+    assert(u2ec_publish_pidfile_with(path, (pid_t)4321,
+                                     u2ec_pidfile_test_write) == -1);
+    assert(errno == EINTR);
+    assert(u2ec_pidfile_test_write_calls == retries + 1U);
+    assert(stat(path, &status) == 0);
+    assert(status.st_size == 0);
+
+    u2ec_pidfile_test_write_reset();
+    for (i = 0; i < retries; ++i)
+        u2ec_pidfile_test_write_add(U2EC_PIDFILE_TEST_EINTR, 0);
+    u2ec_pidfile_test_write_add(U2EC_PIDFILE_TEST_SHORT, 1);
+    for (i = 0; i < retries; ++i)
+        u2ec_pidfile_test_write_add(U2EC_PIDFILE_TEST_EINTR, 0);
+
+    assert(u2ec_publish_pidfile_with(path, (pid_t)4321,
+                                     u2ec_pidfile_test_write) == 0);
+    assert(u2ec_pidfile_test_write_calls == (retries * 2U) + 2U);
+    assert(stat(path, &status) == 0);
+    assert(status.st_size == 4);
+
+    fd = open(path, O_RDONLY);
+    assert(fd >= 0);
+    assert(read(fd, contents, sizeof(contents) - 1U) == 4);
+    assert(strcmp(contents, "4321") == 0);
+    assert(close(fd) == 0);
+    assert(unlink(path) == 0);
+}
+
 static void
 test_pidfile_rejects_invalid_arguments(void)
 {
@@ -1167,6 +1268,7 @@ main(void)
     test_pidfile_rejects_hard_link_before_truncation();
     test_pidfile_rejects_world_writable_file_before_truncation();
     test_pidfile_publishes_complete_pid_to_private_regular_file();
+    test_pidfile_write_bounds_eintr_retries();
     test_pidfile_rejects_invalid_arguments();
     test_fifo_event_writer_delivers_one_scheduler_event();
     test_fifo_event_writer_bounds_eintr_retries();
