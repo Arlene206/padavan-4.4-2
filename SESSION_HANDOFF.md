@@ -15,18 +15,19 @@
 
 ## Active task
 
-- Verify the exact-SHA SmartDNS process-lifecycle workflow and XY-C1 firmware validation after correcting the per-PID case and its source-check assertion. DNSMasq #46509315253 on `aa3b13363e1568d80d53f62a1c9cab274e69e78e` passed shell syntax but failed only because the checker expected the wrong indentation around the loop's `esac`; the current commit replaces it with structural assertions. Exact reruns are pending. Do not report firmware L3 unless Build, TRX verification and artifact upload all pass on the same production SHA.
-- Once exact validation completes, continue with an independent concrete stability/security defect. No bootstrap repeat or frozen-backup mutation.
+- SmartDNS Adbyby false-negative fix is host-verified: Process inventory/lifecycle workflow #46509647242 PASS, DNSMasq lifecycle #46509646986 PASS, AI handoff #46509647154 PASS, all on descendant SHA `cb0fd2f1fea9b9608cfd784441767263838ffde0`. That commit changes checker/docs only; production helper/test implementation is unchanged from `aa3b13363e1568d80d53f62a1c9cab274e69e78e`.
+- XY-C1 run #46509315446 on production SHA `aa3b13363e1568d80d53f62a1c9cab274e69e78e` remains IN_PROGRESS. Its SmartDNS procfs verification step PASS; `Build XY-C1` is still active and TRX/artifact steps are pending. Do not claim L3 until all three complete successfully on that same SHA.
+- While firmware CI remains pending, continue another independent, concrete stability/security fix from the P1/P2 roadmap; do not block on the firmware run and do not repeat startup recovery.
 
 ## Current source slice
 
 - SmartDNS defect: `smartdns_named_process_state()` used `pidof` status 1 with empty output as authoritative ABSENT, even though the shared lifecycle helper explicitly treats this BusyBox result as ambiguous until procfs has been scanned.
-- The helper retains strict canonical-space PID validation when `pidof` succeeds and uses shared `pl_process_state` only to disambiguate status 1. Regressions cover a live synthetic Adbyby process omitted by `pidof` (must still trigger DNS ownership transition) and an incomplete proc entry (must return UNKNOWN without NVRAM writes). Exact runs exposed, in order, a tab-delimiter regression, a missing `esac` closing the delimiter case, a missing `esac` closing the per-PID case in the `for` loop, and a brittle checker assertion with incorrect indentation. The current code closes both cases; the current checker uses separate structural assertions. Exact tests remain pending.
-- Parent main is `aa3b13363e1568d80d53f62a1c9cab274e69e78e`; exact process-lifecycle, DNSMasq and XY-C1 reruns for this checker correction are pending. AI handoff #46509315433 PASS on this parent. Check exact `head_sha` results before transferring any verification claim.
+- The helper retains strict canonical-space PID validation when `pidof` succeeds and uses shared `pl_process_state` only to disambiguate status 1. Regressions cover a live synthetic Adbyby process omitted by `pidof` (must still trigger DNS ownership transition) and an incomplete proc entry (must return UNKNOWN without NVRAM writes). The initial exact iterations exposed and corrected a tab-delimiter regression, two missing `esac` closures, and an overly brittle checker indentation assertion. Process workflow #46509647242 and DNSMasq lifecycle #46509646986 then PASS on `cb0fd2f1fea9b9608cfd784441767263838ffde0`; AI handoff #46509647154 PASS. XY-C1 production run #46509315446 remains in progress at Build; TRX/artifact pending.
+- Latest main at this checkpoint: `cb0fd2f1fea9b9608cfd784441767263838ffde0`. Production source SHA for this SmartDNS fix: `aa3b13363e1568d80d53f62a1c9cab274e69e78e`. Host Process/DNSMasq/AI checks PASS on the descendant checker/docs SHA; XY-C1 remains IN_PROGRESS on the production SHA.
 
 ## Exact first action for the next GPT
 
-- Fetch live main and exact-SHA Actions after this checker correction. Verify process-lifecycle/SmartDNS and XY-C1 first; diagnose any remaining failure from the exact job log. If the firmware build is pending, continue an independent stability/security defect instead of waiting. Do not repeat bootstrap or modify the frozen backup.
+- First fetch exact run #46509315446 and its latest job steps. Confirm `Build XY-C1`, `Verify TRX output`, and artifact upload on production SHA `aa3b13363e1568d80d53f62a1c9cab274e69e`; if still pending, keep implementing another independent P1/P2 defect. Process #46509647242, DNSMasq #46509646986 and AI docs #46509647154 already PASS on `cb0fd2f1fea9b9608cfd784441767263838ffde0`. Do not repeat bootstrap or modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 
