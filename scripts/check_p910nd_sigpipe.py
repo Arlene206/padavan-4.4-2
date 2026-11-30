@@ -78,7 +78,6 @@ assert "#define P910ND_IO_MAX_EINTR_RETRIES 8U" in io_policy
 assert "if (*retry_count >= P910ND_IO_MAX_EINTR_RETRIES)" in io_policy
 assert "p910nd_io_retry_on_eintr(errno, &retry_count)" in io_policy
 assert "p910nd_io_retry_progress(unsigned int *retry_count)" in io_policy
-assert "test_io_retry_budget_rejects_persistent_eintr" in lock_tests
 assert "return error == EAGAIN || error == EWOULDBLOCK;" in io_policy
 assert "return requested > 0 && result == 0;" in io_policy
 assert "return fd >= 0 && fd_setsize > 0 && fd < fd_setsize;" in io_policy
@@ -93,6 +92,7 @@ assert "p910nd_byte_count_add" in io_policy
 assert "if (amount > ULLONG_MAX - total)" in io_policy
 
 lock_tests = (ROOT / "scripts/test_p910nd_sigpipe.c").read_text()
+assert "test_io_retry_budget_rejects_persistent_eintr" in lock_tests
 pid_policy = compact_c(PID_POLICY)
 assert "p910nd_pidfile_metadata_valid" in pid_policy
 assert "actual_owner==owner" in pid_policy

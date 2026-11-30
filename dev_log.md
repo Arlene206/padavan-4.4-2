@@ -1,3 +1,12 @@
+## 2026-11-30 15:12 UTC+8 — Fix p910nd source-checker assertion ordering
+
+- Parent main: e6dd9cf56e9afc2216f0ffd0a8f88773101a02fe.
+- Exact p910nd #46370062000 completed the GNU89/Werror ASan/UBSan C regression successfully, then failed in Python with NameError because the newly added test-presence assertion referenced lock_tests before its assignment.
+- Move the assertion directly after loading scripts/test_p910nd_sigpipe.c. Product C sources and runtime behavior unchanged. Exact p910nd rerun required; AI docs #46370062015 PASS on prior source.
+- Firewall production XY-C1 #46368725984 and USB production XY-C1 #46368152659 both completed Build, TRX and artifact successfully on their respective exact product SHAs.
+
+---
+
 ## 2026-11-30 15:09 UTC+8 — Fix p910nd bounded-EINTR helper compile failure
 
 - Parent: 36de688942f213de3082b00b37e47eba46dd6f3a; p910nd run #46369815182 failed GNU89/Werror because the bounded select/accept paths referenced an undefined retry-progress helper.

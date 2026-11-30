@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; direct development remains on main only.
-- Parent `main` SHA for the active p910nd bounded I/O interruption correction: `36de688942f213de3082b00b37e47eba46dd6f3a`. The initial implementation exposed an undefined retry-progress helper under exact-head GNU89/Werror; this slice defines it and resets accept retry state after a successful connection. Fetch live `main` before any write.
+- Parent `main` SHA for the active p910nd source-checker scope correction: `e6dd9cf56e9afc2216f0ffd0a8f88773101a02fe`. The missing progress-reset helper and accept reset are implemented; exact p910nd run then reached source contract and exposed an assertion placed before `lock_tests` initialization. Fetch live `main` before any write.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; it is immutable and must not be modified.
 - Legacy PR #1 remains closed/unmerged; valid work was superseded/ported. No PR or development-branch workflow is authorized.
 - Recovery and branch inventory were completed once. Do not repeat completed bootstrap/protocol/branch audits absent a material live-state change.
@@ -55,32 +55,32 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-### p910nd bidirectional stream reliability — bounded EINTR retry correction
+### p910nd bidirectional stream reliability — source-checker ordering correction
 
-- Production attempt `36de688942f213de3082b00b37e47eba46dd6f3a` bounded read, write, select and accept EINTR loops at eight consecutive retries. Exact p910nd runner #46369815182 failed during GNU89/Werror compilation because read/write/select/accept called `p910nd_io_retry_progress()` but the helper definition had not been added.
-- THIS COMMIT adds the missing inline reset helper and resets the accept retry counter when an accepted connection succeeds. Without that success reset, a prior connection's eight interrupted accepts could exhaust the next client's first interruption. Source contract now requires the successful-accept reset.
-- Read/write fault injection covers 8 interruptions (recover) and 9 (fail with EINTR and untouched buffers); policy test covers retry/progress resets. Re-run exact p910nd CI and AI docs.
-- XY-C1 run #46369815204 for the p910nd production attempt `36de688` was in progress at firmware build, with TRX/artifact pending. New correction does not change product firmware bytes, but require the production SHA's exact Build/TRX/artifact result before L3; no physical printer claim.
+- Production bounded EINTR paths are in `36de688942f213de3082b00b37e47eba46dd6f3a`; the missing progress helper plus successful-accept retry reset are in `e6dd9cf56e9afc2216f0ffd0a8f88773101a02fe`.
+- Exact p910nd run #46370062000 compiled and ran the GNU89/Werror ASan/UBSan C regression successfully (`p910nd lock-file and PID-file safety policies: PASS`) but the Python source checker failed with `NameError: name 'lock_tests' is not defined`: the new test-presence assertion was placed before the script assigned `lock_tests`. THIS COMMIT moves that assertion immediately after the source file is loaded; no product C source changes.
+- Exact AI handoff #46370062015 PASS on `e6dd9cf`. p910nd rerun required after checker correction.
+- p910nd XY-C1 #46370062102 was in progress before firmware build (Build/TRX/artifact pending). Require same-source Build, TRX and artifact all PASS before L3; no physical printer L4 claim.
 
 ### Completed in this session
 
-- Firewall hook staging source-copy read and private-stage write now use the shared eight-consecutive-EINTR budget in `092f565`. Exact Firewall Startup Stability #46368984785 and HTTPD Authentication/Security #46368984720 PASS on `a5a2c76` after correcting the shared test fixture's NUL character literal. AI handoff #46368984699 and Process lifecycle #46368984725 PASS. MiniUPnP UDP #46368984697, select #46368984739, NFQUEUE #46368984674 and 802.1x #46368984907 PASS. NVRAM transaction audit #46368984678 was still IN_PROGRESS at last poll.
-- XY-C1 for firewall production SHA `092f565`, run #46368725984, was still at Build with TRX/artifact pending at last poll. Test correction `a5a2c76` changed only regression/docs. Do not claim L3 without same-source Build/TRX/artifact PASS.
-- USB modem selector hardening `e80dd0f` plus checker correction `a830a0f`: exact USB workflow #46368408370 and AI docs #46368408264 PASS. Same-source XY-C1 #46368152659 completed Build, TRX and artifact upload successfully.
+- Firewall hook staging source-copy read and private-stage write now use the shared eight-consecutive-EINTR budget in `092f565`. Exact Firewall Startup Stability #46368984785 and HTTPD Authentication/Security #46368984720 PASS on `a5a2c76` after correcting the shared test fixture's NUL character literal. AI handoff #46368984699 and Process lifecycle #46368984725 PASS. MiniUPnP UDP #46368984697, select #46368984739, NFQUEUE #46368984674 and 802.1x #46368984907 PASS.
+- Firewall production-source XY-C1 #46368725984 completed Build XY-C1, TRX verification and artifact upload successfully on exact product SHA `092f565`.
+- USB modem selector hardening `e80dd0f` plus checker correction `a830a0f`: exact USB workflow #46368408370 and AI docs #46368408264 PASS; same-source XY-C1 #46368152659 completed Build, TRX and artifact upload successfully.
 
 ## Verification boundary
 
-- RAETH production SHA `20a8025e`: dedicated host/source PASS, broad switch CLI PASS on `2f17f8c`, and same-source XY-C1 Build/TRX/artifact PASS. No physical router L4 result is claimed.
-- USB modem exact host/source tests PASS on `a830a0f`; its production-source XY-C1 #46368152659 Build/TRX/artifact PASS.
-- Firewall hook bounded EINTR production fix `092f565`; exact Firewall and HTTPD shared-fixture regressions PASS on test-correction descendant `a5a2c76`. Its production-source XY-C1 #46368725984 remained in progress at Build.
-- p910nd read/write/select/accept retry changes are `36de688` plus THIS COMMIT. Exact p910nd run #46369815182 failed only because the progress-reset helper was missing at compile time; exact rerun must pass. Exact AI and XY-C1 checks pending; no hardware L4 claim.
+- RAETH production SHA `20a8025e`: dedicated host/source PASS, switch CLI PASS on `2f17f8c`, same-source XY-C1 Build/TRX/artifact PASS. No physical router L4 result claimed.
+- USB modem exact host/source tests PASS on `a830a0f`; XY-C1 Build/TRX/artifact PASS on production SHA `e80dd0f`.
+- Firewall hook bounded EINTR production fix `092f565`; exact Firewall/HTTPD host regressions PASS on descendant `a5a2c76`; production-source XY-C1 #46368725984 PASSed Build/TRX/artifact on `092f565`.
+- p910nd bounded read/write/select/accept retries in `36de688`, reset helper correction in `e6dd9cf`. Exact p910nd #46370062000 reached C test PASS then failed only because source checker referenced `lock_tests` before initialization; THIS COMMIT moves the assertion after initialization. Exact rerun required. p910nd XY-C1 #46370062102 pending at last poll; no L3 until same source SHA Build/TRX/artifact PASS. No physical printer claim.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head p910nd SIGPIPE/resilience and AI handoff workflows after the missing helper/success-reset correction; fix the first failed step.
-2. Refresh XY-C1 runs #46369815204 (p910nd production attempt `36de688`) and #46368725984 (firewall production SHA `092f565`); require exact-source Build, TRX and artifact upload before claiming L3.
-3. Refresh NVRAM transaction boundary #46369815233 and other independent pending checks; continue another cross-userland stability/security fix without waiting on PENDING.
+1. Fetch live main and inspect exact p910nd runner and AI handoff workflows after the checker-order correction; fix the first failing step.
+2. Refresh XY-C1 #46370062102; require Build, TRX verification and artifact upload all PASS on the same p910nd production-source SHA. Refresh firewall XY #46368725984 only if necessary (it completed PASS).
+3. Refresh NVRAM transaction boundary #46370062004 and any pending source workflows; continue one independent P1/P2 userland fix without waiting on PENDING.
 4. Keep the frozen backup branch unchanged.
 
 ## Mandatory handoff checkpoint
