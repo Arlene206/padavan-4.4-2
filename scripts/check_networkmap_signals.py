@@ -240,8 +240,22 @@ assert "protocol_address_length == 4U" in arp_frame
 assert "host_operation == ARPOP_REQUEST" in arp_frame
 assert "host_operation == ARPOP_REPLY" in arp_frame
 arp_mac = function_body(arp_policy, "networkmap_arp_sender_mac_is_valid(")
+arp_sender_ip = function_body(
+    arp_policy, "networkmap_arp_sender_ipv4_is_usable(")
+assert "networkmap_arp_netmask_is_contiguous(network_mask)" in arp_sender_ip
+assert "host_mask > 1U" in arp_sender_ip
+assert "sender_address == network_address" in arp_sender_ip
+assert "sender_address == broadcast_address" in arp_sender_ip
+assert "networkmap_arp_sender_ipv4_is_usable(" in source
+assert source.index("networkmap_arp_sender_ipv4_is_usable(") < source.index(
+    "is_same_subnet(&src_addr, &my_ipaddr, &my_ipmask)")
 assert "if (!sender_mac || (sender_mac[0] & 0x01U))" in arp_mac
 assert "return nonzero != 0;" in arp_mac
+for token in (
+    "test_sender_ipv4_rejects_network_and_broadcast_addresses",
+    "networkmap ARP sender IPv4 host-address validation: PASS",
+):
+    assert token in arp_test, token
 for required in ("ARPHRD_IEEE802", "ETH_P_IPV6", "htons(3)",
                  "zero_mac", "multicast_mac", "broadcast_mac"):
     assert required in arp_test

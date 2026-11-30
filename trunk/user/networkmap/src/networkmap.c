@@ -735,12 +735,14 @@ nmap_receive_arp(void)
 		
 		memcpy(&src_addr, arp_ptr->source_ipaddr, 4);
 		
-		// Check valid source IP
-		if (src_addr.s_addr == INADDR_ANY || src_addr.s_addr == INADDR_NONE)
-			continue;
-		
-		// Check own source IP
-		if (src_addr.s_addr == my_ipaddr.s_addr)
+		/*
+		 * Ignore the router's own address, unspecified/limited-broadcast
+		 * sources, and the subnet network/directed-broadcast addresses.
+		 * /31 links retain both usable host addresses.
+		 */
+		if (!networkmap_arp_sender_ipv4_is_usable(
+			    ntohl(src_addr.s_addr), ntohl(my_ipaddr.s_addr),
+			    ntohl(my_ipmask.s_addr)))
 			continue;
 		
 		// Check ARP packet if source ip and router ip at the same network

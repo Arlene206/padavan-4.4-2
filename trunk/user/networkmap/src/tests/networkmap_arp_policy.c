@@ -149,6 +149,36 @@ test_non_arpable_interface_reports_address_family_error(void)
 	assert(errno == 0);
 }
 
+static void
+test_sender_ipv4_rejects_network_and_broadcast_addresses(void)
+{
+	const uint32_t local = 0xc0a80101U;
+	const uint32_t mask = 0xffffff00U;
+
+	assert(networkmap_arp_sender_ipv4_is_usable(
+		0xc0a80102U, local, mask));
+	assert(!networkmap_arp_sender_ipv4_is_usable(
+		0xc0a80100U, local, mask));
+	assert(!networkmap_arp_sender_ipv4_is_usable(
+		0xc0a801ffU, local, mask));
+	assert(!networkmap_arp_sender_ipv4_is_usable(
+		0U, local, mask));
+	assert(!networkmap_arp_sender_ipv4_is_usable(
+		~(uint32_t)0, local, mask));
+	assert(!networkmap_arp_sender_ipv4_is_usable(
+		local, local, mask));
+
+	/* RFC 3021 /31 links have two usable endpoint addresses. */
+	assert(networkmap_arp_sender_ipv4_is_usable(
+		0xc0a80100U, 0xc0a80101U, 0xfffffffeU));
+	assert(networkmap_arp_sender_ipv4_is_usable(
+		0xc0a80101U, 0xc0a80100U, 0xfffffffeU));
+
+	assert(!networkmap_arp_sender_ipv4_is_usable(
+		0xc0a80102U, local, 0xff00ff00U));
+	puts("networkmap ARP sender IPv4 host-address validation: PASS");
+}
+
 int
 main(void)
 {
@@ -245,6 +275,7 @@ main(void)
 	test_socket_so_error_is_propagated_through_errno();
 	test_socket_so_error_rejects_malformed_option_lengths();
 	test_non_arpable_interface_reports_address_family_error();
+	test_sender_ipv4_rejects_network_and_broadcast_addresses();
 	puts("networkmap ARP frame, receive and socket error policy: PASS");
 	return 0;
 }

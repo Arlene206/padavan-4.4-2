@@ -85,6 +85,36 @@ networkmap_arp_netmask_is_contiguous(uint32_t host_mask)
 }
 
 /*
+ * A subnet's network and directed-broadcast addresses are not client hosts.
+ * Keep both valid endpoints for /31 links; /32 has no other on-link host.
+ * Addresses and mask are supplied in host byte order.
+ */
+static inline int
+networkmap_arp_sender_ipv4_is_usable(uint32_t sender_address,
+                                     uint32_t local_address,
+                                     uint32_t network_mask)
+{
+	uint32_t host_mask, network_address, broadcast_address;
+
+	if (!networkmap_arp_netmask_is_contiguous(network_mask))
+		return 0;
+	if (sender_address == 0U || sender_address == ~(uint32_t)0 ||
+	    sender_address == local_address)
+		return 0;
+
+	host_mask = ~network_mask;
+	if (host_mask > 1U) {
+		network_address = local_address & network_mask;
+		broadcast_address = network_address | host_mask;
+		if (sender_address == network_address ||
+		    sender_address == broadcast_address)
+			return 0;
+	}
+
+	return 1;
+}
+
+/*
  * Do not start a LAN scan until all address inputs are parsed. A malformed or
  * missing NVRAM value must not be mistaken for successful receive-timeout setup.
  */
