@@ -44,6 +44,7 @@ for token in (
     "errno = EINVAL",
 ):
     assert token in POLICY, token
+assert "#include <stddef.h>" in TEST
 for token in (
     "test_timeout_is_initialized_and_reinitialized",
     "test_rejects_missing_timeout",

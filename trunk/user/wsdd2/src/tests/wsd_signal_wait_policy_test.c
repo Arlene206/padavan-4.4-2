@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <stddef.h>
 #include <sys/time.h>
 
 #include "wsd_signal_wait_policy.h"

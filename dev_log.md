@@ -1,3 +1,11 @@
+## 2026-11-30 — Fix WSDD2 signal-wakeup test fixture include
+
+- Exact run #46436662408 for `b94f924a584ce81f217b5680d8ce9c03e9073ba6` failed before running the policy or source contract: the GNU89 test fixture passed `NULL` but omitted `<stddef.h>`. The production finite-select change was not implicated.
+- Added the standard header and strengthened `check_wsdd2_signal_wait.py` to require it, preventing recurrence. Exact-head rerun is pending; no test pass is claimed yet.
+- On parent SHA, Process inventory #46436662410, WSDD2 netlink #46436662310, fd_set #46436662158, AI docs #46436662140, hostname #46436662100, async handler #46436662088, MiniUPnP NFQUEUE/select/UDP and 802.1x passed. XY-C1 #46436662119 remained at Build; NVRAM #46436662178 remained in progress.
+
+---
+
 ## 2026-11-30 — Close WSDD2 signal check-to-block race
 
 - Found a lost-wakeup race in WSDD2's main loop: `restart` was checked in the `do/while` condition, then the daemon called `select(..., NULL)`. A stop/restart signal in the gap before the syscall set the flag but could not interrupt the subsequent indefinite wait.
