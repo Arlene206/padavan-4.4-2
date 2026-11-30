@@ -109,7 +109,6 @@ failed:
 	saved_errno = errno ? errno : EIO;
 	close(fd);
 	(void)ftp_config_file_remove(staged_path);
-	staged_path[0] = '\0';
 	errno = saved_errno;
 	return -1;
 }
@@ -139,7 +138,6 @@ ftp_config_file_publish(FILE **stream, char *staged_path,
 		saved_errno = errno ? errno : EIO;
 		fclose(fp);
 		(void)ftp_config_file_remove(staged_path);
-		staged_path[0] = '\0';
 		errno = saved_errno;
 		return -1;
 	}
@@ -149,7 +147,6 @@ ftp_config_file_publish(FILE **stream, char *staged_path,
 		saved_errno = errno ? errno : EIO;
 		fclose(fp);
 		(void)ftp_config_file_remove(staged_path);
-		staged_path[0] = '\0';
 		errno = saved_errno;
 		return -1;
 	}
@@ -157,7 +154,6 @@ ftp_config_file_publish(FILE **stream, char *staged_path,
 	if (fclose(fp) != 0) {
 		saved_errno = errno ? errno : EIO;
 		(void)ftp_config_file_remove(staged_path);
-		staged_path[0] = '\0';
 		errno = saved_errno;
 		return -1;
 	}
@@ -165,7 +161,6 @@ ftp_config_file_publish(FILE **stream, char *staged_path,
 	if (rename(staged_path, target_path) != 0) {
 		saved_errno = errno ? errno : EIO;
 		(void)ftp_config_file_remove(staged_path);
-		staged_path[0] = '\0';
 		errno = saved_errno;
 		return -1;
 	}
