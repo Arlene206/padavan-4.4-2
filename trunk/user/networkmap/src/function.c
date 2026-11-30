@@ -12,6 +12,7 @@
 #include <ibox.h>
 
 #include "networkmap.h"
+#include "networkmap_packet_buffer_policy.h"
 #include "networkmap_packet_string_policy.h"
 #include "networkmap_peer_policy.h"
 #include "networkmap_socket_timeout_policy.h"
@@ -24,7 +25,7 @@ extern unsigned int scan_now;
 static int
 asus_dd_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 {
-	char buffer[512];
+	NETWORKMAP_IBOX_PACKET_BUFFER packet_buffer;
 	struct sockaddr_in own_saddr, dst_saddr, peer_addr;
 	socklen_t peer_addr_len;
 	struct timeval timeout;
@@ -81,21 +82,21 @@ asus_dd_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 			break;
 		}
 		
-		bzero(buffer, sizeof(buffer));
+		bzero(packet_buffer.data, sizeof(packet_buffer.data));
 		memset(&peer_addr, 0, sizeof(peer_addr));
 		peer_addr_len = (socklen_t)sizeof(peer_addr);
-		recvlen = recvfrom(sock_dd, buffer, sizeof(buffer), MSG_TRUNC,
+		recvlen = recvfrom(sock_dd, packet_buffer.data, sizeof(packet_buffer.data), MSG_TRUNC,
 				   (struct sockaddr *)&peer_addr, &peer_addr_len);
 		if (recvlen >= (int)(sizeof(IBOX_COMM_PKT_RES)+sizeof(PKT_GET_INFO)) &&
-		    networkmap_discovery_datagram_fits((size_t)recvlen, sizeof(buffer)) &&
+		    networkmap_discovery_datagram_fits((size_t)recvlen, sizeof(packet_buffer.data)) &&
 		    networkmap_discovery_peer_matches(
 			    &peer_addr, peer_addr_len, &dst_saddr)) {
-			IBOX_COMM_PKT_RES_EX *dd_res = (IBOX_COMM_PKT_RES_EX *)buffer;
+			IBOX_COMM_PKT_RES_EX *dd_res = (IBOX_COMM_PKT_RES_EX *)packet_buffer.data;
 			
 			if (dd_res->ServiceID == NET_SERVICE_ID_IBOX_INFO &&
 			    dd_res->PacketType == NET_PACKET_TYPE_RES &&
 			    dd_res->OpCode == NET_CMD_ID_GETINFO) {
-				PKT_GET_INFO *dd_info = (PKT_GET_INFO *)(buffer+sizeof(IBOX_COMM_PKT_RES));
+				PKT_GET_INFO *dd_info = (PKT_GET_INFO *)(packet_buffer.data+sizeof(IBOX_COMM_PKT_RES));
 				
 				dd_result = 1;
 				
@@ -221,7 +222,8 @@ nbns_query(struct in_addr *src_ip, struct in_addr *dst_ip, NET_CLIENT *pnet_clie
 	int sock_nbns, recvlen, retry, nbns_result, flag_one, socket_error;
 	socklen_t other_addr_len2;
 	struct timeval timeout;
-	char recvbuf[512], device_name[18];
+	NETWORKMAP_NBNS_PACKET_BUFFER packet_buffer;
+	char device_name[18];
 	char sendbuf[50] = {0x87, 0x96, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
 			    0x00, 0x00, 0x00, 0x00, 0x20, 0x43, 0x4b, 0x41,
 			    0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41, 0x41,
@@ -279,12 +281,12 @@ nbns_query(struct in_addr *src_ip, struct in_addr *dst_ip, NET_CLIENT *pnet_clie
 		
 		other_addr_len2 = sizeof(other_addr2);
 		memset(&other_addr2, 0, sizeof(other_addr2));
-		bzero(recvbuf, sizeof(recvbuf));
-		recvlen = recvfrom(sock_nbns, recvbuf, sizeof(recvbuf), MSG_TRUNC, (struct sockaddr *)&other_addr2, &other_addr_len2);
+		bzero(packet_buffer.data, sizeof(packet_buffer.data));
+		recvlen = recvfrom(sock_nbns, packet_buffer.data, sizeof(packet_buffer.data), MSG_TRUNC, (struct sockaddr *)&other_addr2, &other_addr_len2);
 		if (recvlen >= (int)offsetof(NBNS_RESPONSE, device_name1) &&
-		    networkmap_discovery_datagram_fits((size_t)recvlen, sizeof(recvbuf)))
+		    networkmap_discovery_datagram_fits((size_t)recvlen, sizeof(packet_buffer.data)))
 		{
-			NBNS_RESPONSE *nbns_rsp = (NBNS_RESPONSE *)recvbuf;
+			NBNS_RESPONSE *nbns_rsp = (NBNS_RESPONSE *)packet_buffer.data;
 			unsigned int complete_name_count = networkmap_nbns_complete_name_count(
 				(size_t)recvlen, offsetof(NBNS_RESPONSE, device_name1),
 				sizeof(nbns_rsp->device_name1) + sizeof(nbns_rsp->name_flags1),

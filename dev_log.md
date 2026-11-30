@@ -1,3 +1,12 @@
+## 2026-11-30 — Align networkmap wire-packet receive storage
+
+- Defect: networkmap received ARP, ASUS IBOX discovery and NBNS datagrams into plain character arrays, then parsed those bytes through structs containing 16-bit or 32-bit fields. C only guarantees byte alignment for those arrays; strict-alignment MIPS targets can fault on typed accesses even when the datagram length is valid.
+- Added union-backed byte buffers aligned by ARP_HEADER, IBOX_COMM_PKT_RES_EX and NBNS_RESPONSE, retaining the existing 64-byte ARP and 512-byte discovery capacities. All three recvfrom/parser paths now use the aligned byte member.
+- Added a GNU89/Werror ASan/UBSan regression checking the actual union data-member addresses against each parser type's __alignof__ and verifying unchanged capacities. The networkmap source checker and push/PR workflow pin the three production buffers and execute the new regression; XY-C1 already watches trunk/user/networkmap/**.
+- Exact-head networkmap, Process/AI and XY-C1 Build/TRX/artifact Actions are pending at commit creation. No local MIPS toolchain, firmware execution or physical-router L4 is claimed.
+
+---
+
 ## 2026-11-30 — Restore roadmap size margin after shared lock slice
 
 - Exact SHA `fc8ec40c4bf600b122ad40a61798d12ee2f7e9ec` passed the dedicated shared POSIX file-lock GNU89/Werror/ASan/UBSan regression (#46443620309), Process inventory (#46443620379), MiniUPnP UDP/select/NFQUEUE (#46443620246, #46443620134, #46443620399) and 802.1x (#46443620376).

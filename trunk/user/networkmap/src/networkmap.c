@@ -15,6 +15,8 @@
 #include <net/if.h>
 #include <net/if_arp.h>
 #include <netdb.h>
+#include <stdint.h>
+#include <ibox.h>
 
 #include <shutils.h>
 #include <netutils.h>
@@ -22,6 +24,7 @@
 #include <bin_sem_asus.h>
 
 #include "networkmap.h"
+#include "networkmap_packet_buffer_policy.h"
 #include "networkmap_signal_policy.h"
 #include "networkmap_arp_policy.h"
 #include "networkmap_output_file_policy.h"
@@ -657,7 +660,7 @@ nmap_ping_hosts_again(void)
 static int
 nmap_receive_arp(void)
 {
-	char buffer[64] = {0};
+	NETWORKMAP_ARP_PACKET_BUFFER packet_buffer;
 	struct in_addr src_addr;
 	int arp_count, nmap_changed, need_update_file;
 	int receive_error = 0;
@@ -672,7 +675,8 @@ nmap_receive_arp(void)
 		int recvsize;
 		nmap_changed = 0;
 		
-		recvsize = recvfrom(arp_sockfd, buffer, sizeof(buffer), MSG_TRUNC, NULL, NULL);
+		memset(packet_buffer.data, 0, sizeof(packet_buffer.data));
+		recvsize = recvfrom(arp_sockfd, packet_buffer.data, sizeof(packet_buffer.data), MSG_TRUNC, NULL, NULL);
 		if (recvsize < 0) {
 			int saved_errno = errno ? errno : EIO;
 
@@ -693,14 +697,14 @@ nmap_receive_arp(void)
 		 * MSG_TRUNC makes packet sockets report the original datagram length.
 		 * Do not parse a prefix of an oversized ARP payload as a complete frame.
 		 */
-		if (!networkmap_arp_datagram_fits((size_t)recvsize, sizeof(buffer)))
+		if (!networkmap_arp_datagram_fits((size_t)recvsize, sizeof(packet_buffer.data)))
 			continue;
 
 		/* Discard malformed short frames while continuing to drain the queue. */
 		if (recvsize < (int)sizeof(ARP_HEADER))
 			continue;
 		
-		arp_ptr = (ARP_HEADER*)buffer;
+		arp_ptr = (ARP_HEADER*)packet_buffer.data;
 
 		/* Reject malformed or unrelated ARP payloads before using addresses. */
 		if (!networkmap_arp_frame_is_supported(

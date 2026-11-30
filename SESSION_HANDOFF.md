@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; production changes continue directly on `main`. Source fix commit: `fc8ec40c4bf600b122ad40a61798d12ee2f7e9ec`; this documentation follow-up is based on that exact SHA.
+- Repository: `Arlene206/padavan-4.4-2`; next source update is based on `main` SHA `97420581a0698b5486e3356ec2747825599697e8`. The source baseline includes the shared POSIX file-lock fix at `fc8ec40c4bf600b122ad40a61798d12ee2f7e9ec`.
 - Startup protocol and handoff were restored once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 - PR #1 remains closed/unmerged; its CA trust-store and secret-safe HMAC changes are already on main. Do not reopen or re-port it.
 - No local firmware checkout/MIPS toolchain is available. Exact-SHA Actions are authoritative for host/firmware verification; physical router L4 remains unverified.
@@ -18,20 +18,20 @@
 
 ## Active task
 
-- Source fix for `trunk/user/shared/src/bin_sem_asus.c:file_lock()` is committed. The prior implementation opened the lock inode, read a PID marker and returned `-1` on same-PID reentry without closing the descriptor; closing it would release the process's POSIX record locks for that inode. Repeated rejected reentries therefore leaked file descriptors. Stale PID text could also block a free lock after PID reuse.
-- A process-local active-path registry now refuses a duplicate before opening another descriptor. The marker is diagnostic only; kernel record locking still serializes processes. The registry drops inherited descriptors on first use after fork because POSIX record locks are not inherited.
-- Exact shared host workflow #46443620309 PASS. Remaining gate is same-source XY-C1 Build, TRX and artifact verification on `fc8ec40c`, plus correction of the AI docs size limit check.
+- Fix unaligned typed access to untrusted networkmap packet receive storage. The ARP, ASUS IBOX discovery and NBNS paths used plain character arrays then cast them to structs requiring 2- or 4-byte alignment; C does not guarantee that alignment for character arrays, and strict-alignment MIPS targets can fault.
+- Add union-backed receive buffers aligned by ARP_HEADER, IBOX_COMM_PKT_RES and NBNS_RESPONSE, preserving 64-byte ARP and 512-byte discovery capacities. A GNU89/Werror ASan/UBSan test checks each union member's actual alignment and capacity; the source checker locks all production receive/cast call sites.
+- Changed paths: `trunk/user/networkmap/src/networkmap.c`, `trunk/user/networkmap/src/function.c`, new `trunk/user/networkmap/src/networkmap_packet_buffer_policy.h`, new `trunk/user/networkmap/src/tests/networkmap_packet_buffer_policy.c`, `scripts/check_networkmap_signals.py`, `.github/workflows/networkmap-signal-stability.yml`, `dev_log.md`, `REFACTOR_ROADMAP.md`, and this handoff.
 
 ## Verification boundary
 
-- Exact SHA `fc8ec40c4bf600b122ad40a61798d12ee2f7e9ec`: shared file-lock regression #46443620309 PASS; Process inventory #46443620379 PASS; MiniUPnP UDP #46443620246, select #46443620134, NFQUEUE #46443620399 and 802.1x #46443620376 PASS.
-- AI docs #46443620270 failed solely on `REFACTOR_ROADMAP.md` exceeding the 131,072-byte hard limit (131,326 bytes). The correction shortens only the newly added row and priority item. The exact-head AI docs rerun is pending.
-- XY-C1 #46443620321 was at toolchain setup, before the input detector, Build XY-C1, TRX verification and artifact upload. NVRAM #46443620364 was in the raw ioctl/caller audit; Process umbrella #46443620237 was still executing. No same-SHA firmware L3 pass is claimed yet.
-- No MIPS/uClibc artifact or physical-router L4 behavior is claimed until the exact corresponding steps pass.
+- Shared POSIX file-lock source SHA `fc8ec40c4bf600b122ad40a61798d12ee2f7e9ec`: dedicated GNU89/Werror/ASan/UBSan regression #46443620309 PASS; Process inventory #46443620379, 802.1x #46443620376, MiniUPnP UDP #46443620246, select #46443620134 and NFQUEUE #46443620399 PASS. XY-C1 #46443620321 remains IN_PROGRESS before Build/TRX/artifact; NVRAM #46443620364 and Process umbrella #46443620237 were still running at last poll. No L3 claim yet.
+- Roadmap-size correction SHA `97420581a0698b5486e3356ec2747825599697e8` restored REFACTOR_ROADMAP.md below the 131072-byte hard cap; AI handoff check #46444109747 PASS. This correction changed documentation only.
+- Ralink IAPP source SHA `53d9a36f551073c7a8d6bb9b216284c430b4ccac`: signal-safe termination #46442304858, Process #46442304802, IAPP lifecycle plus optional XY-C1 MIPS event-log compile #46442304951, 802.1x #46442305105, MiniUPnP UDP #46442305071 and select #46442304818 PASS. XY-C1 #46442304960 was still IN_PROGRESS at last inspection.
+- New networkmap alignment regression and exact-head Process/AI/XY-C1 checks are pending on the resulting source commit. Require same-SHA Build XY-C1, Verify TRX output and artifact upload before claiming L3. No local compile or physical-router L4 is claimed.
 
 ## Exact first action for the next GPT
 
-Inspect the docs-correction SHA Actions. Require AI handoff docs to PASS; then inspect the completed XY-C1 run #46443620321 tied to source SHA `fc8ec40c` and require Build, TRX and artifact upload all PASS on that exact SHA. Resolve any failed step from its logs. Continue independent source work while still-pending Actions run; do not repeat bootstrap, WSDD2 or Ralink audits.
+Inspect Actions for the networkmap alignment commit: require the GNU89/Werror ASan/UBSan alignment/capacity regression and networkmap source contract to pass; inspect Process inventory, AI handoff and shared POSIX lock checks; then require XY-C1 Build, TRX verification and artifact upload to PASS on that exact SHA. Diagnose any FAIL before declaring the slice validated, and continue another independent userland stability/security fix while unrelated Actions are pending.
 
 ## Mandatory handoff checkpoint
 

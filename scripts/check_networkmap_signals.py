@@ -72,6 +72,8 @@ test = read("trunk/user/networkmap/src/tests/networkmap_signal_policy.c")
 shared = read("trunk/user/networkmap/src/function.c")
 socket_timeout_policy = read("trunk/user/networkmap/src/networkmap_socket_timeout_policy.h")
 socket_timeout_test = read("trunk/user/networkmap/src/tests/networkmap_socket_timeout_policy.c")
+packet_buffer_policy = read("trunk/user/networkmap/src/networkmap_packet_buffer_policy.h")
+packet_buffer_test = read("trunk/user/networkmap/src/tests/networkmap_packet_buffer_policy.c")
 peer_policy = read("trunk/user/networkmap/src/networkmap_peer_policy.h")
 peer_test = read("trunk/user/networkmap/src/tests/networkmap_peer_policy.c")
 http_status_policy = read("trunk/user/networkmap/src/networkmap_http_status_policy.h")
@@ -242,6 +244,23 @@ for required in ("ARPHRD_IEEE802", "ETH_P_IPV6", "htons(3)",
                  "zero_mac", "multicast_mac", "broadcast_mac"):
     assert required in arp_test
 assert "networkmap ARP frame, receive and socket error policy: PASS" in arp_test
+for token in (
+    "typedef union {",
+    "IBOX_COMM_PKT_RES_EX alignment;",
+    "NBNS_RESPONSE alignment;",
+    "ARP_HEADER alignment;",
+    "NETWORKMAP_DISCOVERY_PACKET_BUFFER_SIZE 512U",
+    "NETWORKMAP_ARP_PACKET_BUFFER_SIZE 64U",
+):
+    assert token in packet_buffer_policy, token
+for token in (
+    "__alignof__(IBOX_COMM_PKT_RES_EX)",
+    "__alignof__(NBNS_RESPONSE)",
+    "__alignof__(ARP_HEADER)",
+    "#include <netinet/in.h>",
+    "networkmap ARP/IBOX/NBNS receive buffers preserve parser alignment and wire capacity: PASS",
+):
+    assert token in packet_buffer_test, token
 for retryable in ("EINTR", "EAGAIN", "EWOULDBLOCK"):
     assert "networkmap_arp_receive_error_is_retryable(" + retryable + ")" in arp_test
 for fatal in ("EIO", "EBADF", "ENODEV", "ENETDOWN"):
@@ -307,6 +326,9 @@ assert "errno = receive_error;" in receive
 assert "return -1;" in receive
 assert "return 0;" in receive
 assert "recvsize < (int)(sizeof(ARP_HEADER))" not in receive
+assert "NETWORKMAP_ARP_PACKET_BUFFER packet_buffer;" in receive
+assert "recvfrom(arp_sockfd, packet_buffer.data, sizeof(packet_buffer.data)" in receive
+assert "arp_ptr = (ARP_HEADER*)packet_buffer.data;" in receive
 assert "static int\nnmap_receive_arp(void)" in source
 
 iterate_body = function_body(source, "nmap_iterate(void)")
@@ -475,6 +497,10 @@ assert "(int)sizeof(dd_info->ProductID)" in asus_query_compact
 assert asus_query_compact.index(
     "recvlen>=(int)(sizeof(IBOX_COMM_PKT_RES)+sizeof(PKT_GET_INFO))"
 ) < packet_guard
+assert "NETWORKMAP_IBOX_PACKET_BUFFER packet_buffer;" in asus_query
+assert "recvfrom(sock_dd,packet_buffer.data,sizeof(packet_buffer.data),MSG_TRUNC" in asus_query_compact
+assert "(IBOX_COMM_PKT_RES_EX*)packet_buffer.data" in asus_query_compact
+assert "(PKT_GET_INFO*)(packet_buffer.data+sizeof(IBOX_COMM_PKT_RES))" in asus_query_compact
 
 for expected in (
     "networkmap_fixed_field_is_nul_terminated(product_id,",
@@ -575,6 +601,9 @@ for token in ("length < 13U", 'response[8] != \' \'',
 nbns_peer = function_body(shared, "nbns_query(")
 nbns_compact = "".join(nbns_peer.split())
 assert "recvlen>=(int)offsetof(NBNS_RESPONSE,device_name1)" in nbns_compact
+assert "NETWORKMAP_NBNS_PACKET_BUFFER packet_buffer;" in nbns_peer
+assert "recvfrom(sock_nbns,packet_buffer.data,sizeof(packet_buffer.data),MSG_TRUNC" in nbns_compact
+assert "(NBNS_RESPONSE*)packet_buffer.data" in nbns_compact
 assert "networkmap_nbns_complete_name_count((size_t)recvlen,offsetof(NBNS_RESPONSE,device_name1)," in nbns_compact
 assert "sizeof(nbns_rsp->device_name1)+sizeof(nbns_rsp->name_flags1)" in nbns_compact
 assert "complete_name_count>0U" in nbns_compact

@@ -6,6 +6,8 @@ on:
       - ".github/workflows/networkmap-signal-stability.yml"
       - "scripts/check_networkmap_signals.py"
       - "trunk/user/networkmap/src/networkmap.c"
+      - "trunk/user/networkmap/src/networkmap_packet_buffer_policy.h"
+      - "trunk/user/networkmap/src/tests/networkmap_packet_buffer_policy.c"
       - "trunk/user/networkmap/src/networkmap_signal_policy.h"
       - "trunk/user/networkmap/src/networkmap_arp_policy.h"
       - "trunk/user/networkmap/src/networkmap_packet_string_policy.h"
@@ -42,6 +44,8 @@ on:
       - ".github/workflows/networkmap-signal-stability.yml"
       - "scripts/check_networkmap_signals.py"
       - "trunk/user/networkmap/src/networkmap.c"
+      - "trunk/user/networkmap/src/networkmap_packet_buffer_policy.h"
+      - "trunk/user/networkmap/src/tests/networkmap_packet_buffer_policy.c"
       - "trunk/user/networkmap/src/networkmap_signal_policy.h"
       - "trunk/user/networkmap/src/networkmap_arp_policy.h"
       - "trunk/user/networkmap/src/networkmap_packet_string_policy.h"
@@ -146,6 +150,14 @@ jobs:
             trunk/user/networkmap/src/tests/networkmap_peer_policy.c \
             -o /tmp/networkmap-peer-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/networkmap-peer-policy
+      - name: Compile and run GNU89 aligned wire packet buffer regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/networkmap/src -I trunk/user/shared/src/include \
+            trunk/user/networkmap/src/tests/networkmap_packet_buffer_policy.c \
+            -o /tmp/networkmap-packet-buffer-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/networkmap-packet-buffer-policy
       - name: Compile and run GNU89 discovery socket timeout regression
         run: |
           set -eu
