@@ -144,6 +144,7 @@ create_smartdns_proc 2346 "$SMARTDNS_IMPOSTOR" "$smartdns_Conf" "" 12346
 PIDOF_STATUS=0; PIDOF_OUTPUT="2345 2346"
 expect_smartdns_state 0 "exact executable and argv exclude same-name impostors"
 [ "$smartdns_process_ids" = "2345:12345" ] || fail "inventory included a same-name impostor"
+rm -rf "$SMARTDNS_PROC_ROOT/2345"
 PIDOF_OUTPUT=2346
 expect_smartdns_state 1 "wrong executable is confirmed non-SmartDNS"
 create_smartdns_proc 2347 "$smartdns_Bin" "$tmpdir/other.conf" "" 12347
@@ -173,6 +174,16 @@ create_smartdns_proc 2350 "$smartdns_Bin" "$smartdns_Conf" "" 12350
 PIDOF_STATUS=1; PIDOF_OUTPUT=
 expect_smartdns_state 2 "procfs finds SmartDNS omitted by pidof"
 rm -rf "$SMARTDNS_PROC_ROOT/2350"
+
+# pidof may report only a same-name impostor while omitting the actual daemon.
+# A complete procfs scan must find the real executable and preserve its
+# PID/start-time identity for subsequent PID-scoped signaling.
+create_smartdns_proc 2352 "$smartdns_Bin" "$smartdns_Conf" "" 12352
+create_smartdns_proc 2353 "$SMARTDNS_IMPOSTOR" "$smartdns_Conf" "" 12353
+PIDOF_STATUS=0; PIDOF_OUTPUT=2353
+expect_smartdns_state 0 "procfs finds exact SmartDNS omitted beside a pidof impostor"
+[ "$smartdns_process_ids" = "2352:12352" ] || fail "procfs inventory omitted the exact SmartDNS PID"
+rm -rf "$SMARTDNS_PROC_ROOT/2352" "$SMARTDNS_PROC_ROOT/2353"
 
 # An incomplete numeric proc entry makes the inventory UNKNOWN, never ABSENT.
 mkdir -p "$SMARTDNS_PROC_ROOT/2351"

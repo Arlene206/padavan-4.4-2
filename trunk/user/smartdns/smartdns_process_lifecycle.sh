@@ -127,49 +127,150 @@ smartdns_process_confirm_absent()
 }
 
 # pidof supplies candidate PIDs only; it never authorizes process control.
+# Validate numeric pidof output: only canonical, space-separated decimal PIDs.
+smartdns_pid_list_validate()
+{
+    _smartdns_validate_list=$1
+    [ -n "$_smartdns_validate_list" ] || return 2
+    case "$_smartdns_validate_list" in *[!0123456789\ ]*) return 2 ;; esac
+    _smartdns_validate_lines=$(printf '%s\n' "$_smartdns_validate_list" | tr ' ' '\n') || return 2
+    _smartdns_validate_count=0
+    while IFS= read -r _smartdns_validate_pid; do
+        [ -n "$_smartdns_validate_pid" ] || continue
+        case "$_smartdns_validate_pid" in ''|0|1|0*|*[!0-9]*) return 2 ;; esac
+        _smartdns_validate_count=$((_smartdns_validate_count + 1))
+    done <<EOF
+$_smartdns_validate_lines
+EOF
+    [ "$_smartdns_validate_count" -gt 0 ] || return 2
+    return 0
+}
+
+# pidof may report a name-spoofing process while omitting the actual daemon.
+# Scan every visible PID and validate executable, complete argv and start
+# time before reporting RUNNING or confirmed ABSENT.
+smartdns_process_scan_procfs()
+{
+    smartdns_process_pids=
+    smartdns_process_ids=
+    _smartdns_scan_root=${SMARTDNS_PROC_ROOT:-/proc}
+    [ -d "$_smartdns_scan_root" ] &&
+        [ -r "$_smartdns_scan_root" ] &&
+        [ -x "$_smartdns_scan_root" ] || return 2
+    command -v ls >/dev/null 2>&1 || return 2
+    _smartdns_scan_entries=$(LC_ALL=C ls -1 "$_smartdns_scan_root" 2>/dev/null) || return 2
+    [ -n "$_smartdns_scan_entries" ] || return 2
+    _smartdns_scan_numeric_found=0
+
+    while IFS= read -r _smartdns_scan_pid; do
+        case "$_smartdns_scan_pid" in
+            ''|*[!0-9]*) continue ;;
+            0*) return 2 ;;
+        esac
+        _smartdns_scan_dir="$_smartdns_scan_root/$_smartdns_scan_pid"
+        [ -d "$_smartdns_scan_dir" ] || continue
+        _smartdns_scan_numeric_found=1
+        if IFS= read -r _smartdns_scan_stat < "$_smartdns_scan_dir/stat"; then
+            :
+        else
+            [ -d "$_smartdns_scan_dir" ] || continue
+            return 2
+        fi
+        case "$_smartdns_scan_stat" in
+            "$_smartdns_scan_pid ("*) ;;
+            *) return 2 ;;
+        esac
+        _smartdns_scan_rest=${_smartdns_scan_stat#"$_smartdns_scan_pid ("}
+        _smartdns_scan_comm=${_smartdns_scan_rest%)*}
+        [ "$_smartdns_scan_comm" != "$_smartdns_scan_rest" ] || return 2
+        [ "$_smartdns_scan_comm" = smartdns ] || continue
+
+        if _smartdns_scan_start=$(smartdns_process_identity "$_smartdns_scan_pid"); then
+            if [ -n "$smartdns_process_ids" ]; then
+                smartdns_process_ids="$smartdns_process_ids $_smartdns_scan_pid:$_smartdns_scan_start"
+                smartdns_process_pids="$smartdns_process_pids $_smartdns_scan_pid"
+            else
+                smartdns_process_ids="$_smartdns_scan_pid:$_smartdns_scan_start"
+                smartdns_process_pids=$_smartdns_scan_pid
+            fi
+        else
+            _smartdns_scan_identity_status=$?
+            case "$_smartdns_scan_identity_status" in
+                1) ;; # Same comm, but executable or argv proves it is an impostor.
+                *) return 2 ;;
+            esac
+        fi
+    done <<EOF
+$_smartdns_scan_entries
+EOF
+
+    [ "$_smartdns_scan_numeric_found" -eq 1 ] || return 2
+    [ -n "$smartdns_process_ids" ] && return 0
+    return 1
+}
+
+# pidof supplies candidates, never authority for process control.
 smartdns_process_state()
 {
     smartdns_process_pids=
     smartdns_process_ids=
-    _smartdns_proc_root=${SMARTDNS_PROC_ROOT:-/proc}
     _smartdns_pid_output=$(pidof smartdns 2>/dev/null)
     _smartdns_pid_status=$?
     case "$_smartdns_pid_status" in
         0)
-            [ -n "$_smartdns_pid_output" ] || return 2
-            case "$_smartdns_pid_output" in *[!0123456789\ ]*) return 2 ;; esac
-            case $- in
-                *f*) _smartdns_restore_glob=0 ;;
-                *) set -f; _smartdns_restore_glob=1 ;;
-            esac
-            _smartdns_saved_ifs=$IFS
-            IFS=' '
-            set -- $_smartdns_pid_output
-            IFS=$_smartdns_saved_ifs
-            [ "$_smartdns_restore_glob" -eq 0 ] || set +f
-            [ "$#" -gt 0 ] || return 2
-            for _smartdns_candidate in "$@"; do
-                case "$_smartdns_candidate" in ''|0|1|0*|*[!0-9]*) return 2 ;; esac
-                if _smartdns_candidate_start=$(smartdns_process_identity "$_smartdns_candidate"); then
-                    if [ -n "$smartdns_process_ids" ]; then
-                        smartdns_process_ids="$smartdns_process_ids $_smartdns_candidate:$_smartdns_candidate_start"
-                        smartdns_process_pids="$smartdns_process_pids $_smartdns_candidate"
-                    else
-                        smartdns_process_ids="$_smartdns_candidate:$_smartdns_candidate_start"
-                        smartdns_process_pids=$_smartdns_candidate
-                    fi
-                else
-                    _smartdns_candidate_status=$?
-                    case "$_smartdns_candidate_status" in 1) ;; *) return 2 ;; esac
-                fi
-            done
-            [ -n "$smartdns_process_ids" ] && return 0
-            return 1
+            smartdns_pid_list_validate "$_smartdns_pid_output" || return 2
             ;;
         1)
             [ -z "$_smartdns_pid_output" ] || return 2
             smartdns_process_confirm_absent
             return $?
+            ;;
+        *) return 2 ;;
+    esac
+
+    if smartdns_process_scan_procfs; then
+        return 0
+    else
+        _smartdns_scan_status=$?
+    fi
+    case "$_smartdns_scan_status" in
+        1) ;;
+        *) return 2 ;;
+    esac
+
+    # Close the appearance race by revalidating the post-scan PID snapshot.
+    _smartdns_post_output=$(pidof smartdns 2>/dev/null)
+    _smartdns_post_status=$?
+    case "$_smartdns_post_status" in
+        1)
+            [ -z "$_smartdns_post_output" ] || return 2
+            return 1
+            ;;
+        0)
+            smartdns_pid_list_validate "$_smartdns_post_output" || return 2
+            _smartdns_post_lines=$(printf '%s\n' "$_smartdns_post_output" | tr ' ' '\n') || return 2
+            while IFS= read -r _smartdns_post_pid; do
+                [ -n "$_smartdns_post_pid" ] || continue
+                if _smartdns_post_start=$(smartdns_process_identity "$_smartdns_post_pid"); then
+                    if [ -n "$smartdns_process_ids" ]; then
+                        smartdns_process_ids="$smartdns_process_ids $_smartdns_post_pid:$_smartdns_post_start"
+                        smartdns_process_pids="$smartdns_process_pids $_smartdns_post_pid"
+                    else
+                        smartdns_process_ids="$_smartdns_post_pid:$_smartdns_post_start"
+                        smartdns_process_pids=$_smartdns_post_pid
+                    fi
+                else
+                    _smartdns_post_identity_status=$?
+                    case "$_smartdns_post_identity_status" in
+                        1) ;;
+                        *) return 2 ;;
+                    esac
+                fi
+            done <<EOF
+$_smartdns_post_lines
+EOF
+            [ -n "$smartdns_process_ids" ] && return 0
+            return 1
             ;;
         *) return 2 ;;
     esac

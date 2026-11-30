@@ -44,6 +44,11 @@ assert 'Cannot determine Adbyby process state' in change_adbyby
 assert 'pidof adbyby' not in script
 assert 'Adbyby process inventory errors preserve DNS ownership' in test
 assert '[ -z "$_smartdns_pid_output" ] || return 2' in process_state
+assert "smartdns_process_scan_procfs()" in helper
+assert "smartdns_process_scan_procfs" in process_state
+assert 'smartdns_process_identity "$_smartdns_scan_pid"' in helper
+assert "procfs finds exact SmartDNS omitted beside a pidof impostor" in test
+
 assert 'wc -l < "$_smartdns_proc_dir/cmdline"' in process_identity
 assert 'case "$_smartdns_cmdline_lf_count" in' in process_identity
 assert process_identity.index('wc -l < "$_smartdns_proc_dir/cmdline"') < process_identity.index("if ! tr '\\000' '\\n'")
