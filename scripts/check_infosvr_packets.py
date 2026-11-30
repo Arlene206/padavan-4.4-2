@@ -396,6 +396,6 @@ assert "response->Info == 0x24681357U" in dispatch_test
 assert "response->Info == 0x89abcdefU" in dispatch_test
 assert "hdr_res->Info = hdr->Info;" in processor
 assert "memcmp(response->MacAddress, info->PrinterInfo, sizeof(response->MacAddress)) == 0" in dispatch_test
-assert "infosvr accepts unaligned input and clears cached replies: PASS" in dispatch_test
+assert "infosvr echoes discovery transaction IDs and clears cached replies: PASS" in dispatch_test
 
 print("infosvr packet bounds, opcode dispatch and SIGTERM signal-lifecycle source contracts: PASS")

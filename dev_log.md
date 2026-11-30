@@ -1,3 +1,12 @@
+## 2026-11-30 — Correct infosvr dispatch checker after transaction-ID regression
+
+- Parent main SHA: `1a9294e6cab31b57e54ff34d1045bf78096ebdee`; source-contract correction, roadmap, handoff and development-log update are one atomic commit.
+- Exact infosvr run #46342670100 compiled and executed all GNU89/Werror ASan/UBSan tests successfully, including the updated aligned/unaligned GETINFO and GETINFO_MANU transaction-ID echoes. It then failed before RC source-contract validation because `check_infosvr_packets.py` still expected the previous console PASS message; the production output had already been renamed to describe transaction-ID correlation.
+- Updated the source contract to require the new exact PASS message. No production source or test behavior changed in this correction. Trigger a fresh exact-SHA infosvr run and verify the rest of the suite.
+- Exact AI docs #46342670084, Process #46342670147, 802.1x #46342670109, MiniUPnP UDP #46342670193, select #46342670154 and NFQUEUE #46342670292 PASS on parent. XY-C1 #46342670269 is still IN_PROGRESS before Build XY-C1; TRX/artifact pending.
+- No local host compilation or firmware test is claimed.
+
+---
 ## 2026-11-30 — Echo ASUS infosvr discovery transaction IDs in replies
 
 - Parent main SHA: `0bf77ae4503decb7f00a37b53164cf039153f8f4`; the production response fix, GNU89 sanitizer dispatch regression, source-contract update, infosvr roadmap row, handoff and this log entry are one atomic main commit.

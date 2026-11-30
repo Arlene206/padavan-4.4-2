@@ -41,13 +41,13 @@ Verify the ASUS infosvr transaction-correlation fix on its exact pushed SHA:
 - `trunk/user/infosvr/src/infosvr.c` now copies `hdr->Info` into the response header after enforcing the GETINFO / GETINFO_MANU read-only opcode whitelist. The previous response-buffer reset correctly cleared stale data but also left every response transaction identifier at zero.
 - The dispatcher regression checks GETINFO correlation for aligned and unaligned request buffers, then verifies GETINFO_MANU echoes a different 32-bit transaction identifier. `scripts/check_infosvr_packets.py` pins the production assignment and expected nonzero test values, including assignment ordering after the opcode allowlist.
 - `.github/workflows/infosvr-packet-stability.yml` already includes the production source, dispatcher test and source checker in push filters; XY-C1 already watches the firmware source. No workflow edit was needed.
-- Check exact-head infosvr host/sanitizer and source-contract Actions plus XY-C1 Build, TRX and artifact upload. The parent SHA's earlier firmware result is not evidence for this changed production source.
+- First exact-head infosvr run #46342670100 compiled and passed all GNU89/Werror ASan/UBSan binaries, including the new transaction-ID dispatch regression, then failed in `check_infosvr_packets.py` because one source assertion still expected the old PASS string. The checker message assertion is corrected in this commit; rerun the whole exact-SHA workflow. Also inspect XY-C1 Build, TRX and artifact upload; the parent SHA's earlier firmware result is not evidence for this changed production source.
 ## Verification boundary
 
 - Parent main SHA for this atomic infosvr source/test/checker/roadmap/handoff/log slice: `0bf77ae4503decb7f00a37b53164cf039153f8f4`.
 - Parent networkmap signal-stability regression/source contract #46342459519 is IN_PROGRESS at the signal-deferral test; the remaining GNU89 regressions and source contract are pending. AI docs #46342459616 is IN_PROGRESS.
 - Parent XY-C1 #46342459552 is IN_PROGRESS with setup complete but Build XY-C1 not yet started; TRX/artifact are pending. This infosvr source change requires a fresh exact-SHA firmware result.
-- Exact-head infosvr regression/source contract and new XY-C1 result are pending for this change. p910nd exact-head regression #46341985986 PASS on ancestor `06d866fb4e6e2b1933cabfde961d552e4130d73d`. No local repository checkout/build was possible in this environment; no local compile, firmware TRX or physical-router L4 is claimed.
+- Infosvr #46342670100 exact SHA `1a9294e6` compiled and passed all packet, dispatch, PID-file, signal, I/O, interface, select-FD and RC daemon policy binaries with GNU89/Werror ASan/UBSan; it failed only at the Python source-contract's obsolete PASS-message assertion, diagnosed from the job log and fixed in this commit. Exact rerun is pending. XY-C1 #46342670269 remains IN_PROGRESS before Build XY-C1; TRX/artifact pending. p910nd exact-head regression #46341985986 PASS on ancestor `06d866fb4e6e2b1933cabfde961d552e4130d73d`. No local repository checkout/build was possible; no local compile, firmware TRX or physical-router L4 is claimed.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. The closed legacy PR #1 remains preservation-only.
 ## Mandatory handoff checkpoint
 
@@ -60,7 +60,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the push-triggered infosvr packet-stability workflow for that exact SHA; require all GNU89/Werror ASan/UBSan tests and the Python source contract to pass.
+1. Inspect the exact-SHA rerun of the infosvr packet-stability workflow after the stale checker-message correction; require all GNU89/Werror ASan/UBSan binaries and the source contract to pass.
 2. Inspect the corresponding exact-SHA XY-C1 Build, TRX verification and artifact upload; do not treat pending or skipped build steps as success.
 3. If either check fails, diagnose and fix it on main; otherwise continue with another independent userland reliability/security defect without waiting for unrelated pending Actions.
 4. Do not repeat the completed p910nd/LPRng fixes, bootstrap recovery, frozen-backup inspection or closed PR #1 review. Preserve the frozen backup.
