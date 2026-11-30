@@ -141,7 +141,7 @@ stage_concurrent_one=$(cat "$stage_output_one")
 stage_concurrent_two=$(cat "$stage_output_two")
 assert_stage_path "$stage_concurrent_one"
 assert_stage_path "$stage_concurrent_two"
-[ "$stage_concurrent_one" != "$stage_concurrent_two" ] || fail "concurrent stage allocators collided"
+[ "$stage_concurrent_one" != "$stage_concurrent_two" ] || fail "concurrent stage allocators collided: $stage_concurrent_one / $stage_concurrent_two"
 rm -f "$stage_concurrent_one" "$stage_concurrent_two"
 rmdir "${stage_concurrent_one%/*}" "${stage_concurrent_two%/*}"
 echo "concurrent private GFWList stage allocation: PASS"

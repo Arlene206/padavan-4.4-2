@@ -53,8 +53,8 @@ input_loop = lua_text.index("io.lines(")
 input_loop_end = lua_text.index("\n\tend", input_loop)
 assert lua_guard < input_loop < input_loop_end < lua_stage < lua_open
 assert 'mkdir -m 700 "$dnsmasq_dom_stage_dir"' in helper
-assert "dnsmasq_dom_stage_pid=$PPID" in helper
 assert "dnsmasq_dom_stage_dir=" in helper
+assert ".gfwlist-stage." + chr(36) * 2 + "." in helper
 assert "--stage" in helper and "dnsmasq_dom_attempt" in helper
 assert r"%.gfwlist%-stage%.%d+%.%d+" in lua_text
 assert 'assert_stage_path "$stage_file_one"' in stage_test

@@ -102,10 +102,8 @@ dnsmasq_dom_prepare()
 		# Allocate a private sibling directory atomically, without relying on mktemp.
 		umask 077 || return 1
 		dnsmasq_dom_attempt=0
-		dnsmasq_dom_stage_pid=$PPID
-		case "$dnsmasq_dom_stage_pid" in ''|*[!0-9]*) return 1 ;; esac
 		while [ "$dnsmasq_dom_attempt" -lt 16 ]; do
-			dnsmasq_dom_stage_dir="$dnsmasq_dom_directory/.gfwlist-stage.${dnsmasq_dom_stage_pid}.${dnsmasq_dom_attempt}"
+			dnsmasq_dom_stage_dir="$dnsmasq_dom_directory/.gfwlist-stage.$$.${dnsmasq_dom_attempt}"
 			if mkdir -m 700 "$dnsmasq_dom_stage_dir" 2>/dev/null; then
 				[ ! -L "$dnsmasq_dom_stage_dir" ] && [ -d "$dnsmasq_dom_stage_dir" ] || {
 					rmdir "$dnsmasq_dom_stage_dir" 2>/dev/null
