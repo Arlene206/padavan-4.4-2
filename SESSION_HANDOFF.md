@@ -1,32 +1,32 @@
 # Current resume checkpoint — 2026-11-30
 
-> This section supersedes older active-task summaries below. It is a live checkpoint; re-read `refs/heads/main` before any write.
+> This checkpoint supersedes earlier active-task summaries below. Verify this commit's exact-SHA Actions; do not repeat completed bootstrap recovery.
 
-## Branch baseline
+## Branch state
 
-- Repository: `Arlene206/padavan-4.4-2`
-- Current main parent for this checker-only slice: `3c304b2cdd7c0315f4deb8191ba6be2e05a519c8`
-- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- Networkmap SO_ERROR errno fix and wrapped-call checker correction are on main at `dd9b86b9` / `eb7d1645`; exact Networkmap #46393861901, AI docs #46393861755 and MiniUPnP/802.1x companion checks PASS on `eb7d1645`.
-- LPRng bounded lock EINTR, LOCK_UN, fallback errno, descriptor-zero and SIGCHLD/fork rollback regressions passed on exact SHA `132e3da6` (#46391682563); AI docs #46391682520 also PASS.
-- USB modem source commit `3c304b2cdd7c0315f4deb8191ba6be2e05a519c8` added the shared eight-retry metadata reader and injected regression fixture. Exact run #46395076354 passed every C compile/run fixture, including this new test, then failed only at the final WDM/NDIS source contract because it still expected the old test-output string. This checker-only commit corrects that marker; exact rerun is pending.
-- On `3c304b2c`, AI handoff #46395076488 PASS. XY-C1 #46395076399, Process inventory #46395076002 and NVRAM audit #46395076012 were still running at last poll; TRX/artifact must be confirmed on the same production source SHA.
-- No physical router, modem or printer L4 validation is claimed.
+- Repository: `Arlene206/padavan-4.4-2`; development remains directly on `main`.
+- Parent main SHA for this source slice: `dda4d3ba47c02502074fb4fc44b72f3b3a420662`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- USB modem workflow `#46395425721` PASS and AI handoff `#46395425665` PASS on parent `dda4d3ba`; companion 802.1x and MiniUPnP select/UDP/NFQUEUE checks also PASS on that SHA.
+- XY-C1 `#46395076399` completed Build, TRX validation and artifact upload on production-source SHA `3c304b2cdd7c0315f4deb8191ba6be2e05a519c8`. Descendant `dda4d3ba` was checker-only. This does NOT validate the new RAETH production change.
 
-## Immediate validation follow-up
+## Production source slice in THIS COMMIT
 
-Inspect the exact USB modem rerun for this checker correction. Its GNU89/Werror/ASan/UBSan fixtures, including bounded read retries at both metadata sites, already passed on `3c304b2c`; the only failure was a stale expected PASS string in the inline workflow source checker.
+- `trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_pdma.c`: program PDMA hardware `RX_2B_OFFSET` only when `NET_IP_ALIGN == 2`, matching the two-byte skb headroom contract.
+- Add `raeth_rx_2b_offset_policy.h` and GNU89 fixture for alignment values 0, 1, 2 and 3. The equivalent focused fixture passed locally with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
+- Extend RAETH workflow with the sanitizer regression, production source assertions, and push/pull_request path filters. XY-C1 already watches `raether_pdma.c`.
+- Exact RAETH, AI handoff and XY-C1 push Actions for THIS COMMIT are pending at commit creation. MIPS runtime and physical router L4 are not claimed.
 
-## Current first task
+## First action for the next conversation
 
-The metadata read EINTR implementation is committed, and the workflow marker correction is this slice. Verify the exact checker rerun, then continue an independent userland stability/security defect. Keep Build, TRX and artifact validation bound to the same production-source SHA.
+Fetch live main and inspect exact-`head_sha`, `event=push` Actions for RAETH PDMA RX, AI handoff docs and XY-C1 firmware validation. Fix the first causal failure; pending checks do not block independent work. Do not transfer the prior `3c304b2c` XY-C1 result to this production-source commit.
 
 ## Verification boundaries
 
-- Host GNU89/Werror/ASan/UBSan regression success is L2 evidence only.
-- XY-C1 Build + TRX validation + artifact upload is L3 only when all three PASS for the same source SHA.
-- Physical router/modem/printer behavior remains L4 NOT VERIFIED unless a real device test is recorded.
-- Preserve: source fix → regression → atomic commit → exact-SHA Actions; continue independent work while PENDING.
+- Focused GNU89/Werror/ASan/UBSan fixture is host L2 evidence only.
+- XY-C1 is L3 only after Build, TRX validation and artifact upload all PASS for the same production-source SHA.
+- MIPS runtime and physical GE2 router L4 remain NOT VERIFIED.
+- Preserve source fix → regression → atomic commit → exact-SHA Actions; never force-push or change the frozen backup branch.
 
 ---
 

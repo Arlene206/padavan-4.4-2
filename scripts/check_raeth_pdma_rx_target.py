@@ -9,6 +9,9 @@ budget_policy = (root / "raeth_rx_budget_policy.h").read_text()
 budget_test = (root / "tests/raeth_pdma_rx_budget_policy.c").read_text()
 length_test = (root / "tests/raeth_pdma_rx_length_policy.c").read_text()
 test = (root / "tests/raeth_pdma_rx_target_policy.c").read_text()
+pdma_source = (root / "raether_pdma.c").read_text()
+offset_policy = (root / "raeth_rx_2b_offset_policy.h").read_text()
+offset_test = (root / "tests/raeth_rx_2b_offset_policy.c").read_text()
 workflow = Path(".github/workflows/raeth-pdma-rx-target.yml").read_text()
 
 
@@ -25,6 +28,22 @@ def function_body(source, signature):
                 return source[brace + 1:pos]
     raise AssertionError("unterminated function: " + signature)
 
+
+pdma_cfg = function_body(pdma_source, "void set_fe_pdma_glo_cfg(void)")
+assert '#include "raeth_rx_2b_offset_policy.h"' in pdma_source
+assert "raeth_rx_2b_offset_enabled(NET_IP_ALIGN)" in pdma_cfg
+offset_guard = pdma_cfg.index("if (raeth_rx_2b_offset_enabled(NET_IP_ALIGN))")
+offset_set = pdma_cfg.index("dma_glo_cfg |= (RX_2B_OFFSET);")
+assert offset_guard < offset_set
+assert "return net_ip_align == 2U;" in offset_policy
+for token in (
+    "raeth_rx_2b_offset_enabled(0U)",
+    "raeth_rx_2b_offset_enabled(1U)",
+    "raeth_rx_2b_offset_enabled(2U)",
+    "raeth_rx_2b_offset_enabled(3U)",
+    "RAETH RX 2-byte offset / NET_IP_ALIGN compatibility policy: PASS",
+):
+    assert token in offset_test, token
 
 functions = (
     ("raether.c", "static int rt2880_eth_recv("),
@@ -110,6 +129,9 @@ for token in (
 
 for path in (
     "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether.c",
+    "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_pdma.c",
+    "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_rx_2b_offset_policy.h",
+    "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_rx_2b_offset_policy.c",
     "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_hwlro.c",
     "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether_rss.c",
     "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_rx_target_policy.h",

@@ -13,6 +13,7 @@
 #include "raether.h"
 #include "raeth_pdma_tso_map_policy.h"
 #include "raeth_pdma_tx_wait_policy.h"
+#include "raeth_rx_2b_offset_policy.h"
 
 static int fe_pdma_tx_desc_ready(struct PDMA_txdesc *tx_ring)
 {
@@ -254,7 +255,8 @@ void set_fe_pdma_glo_cfg(void)
 	dma_glo_cfg =
 	    (TX_WB_DDONE | RX_DMA_EN | TX_DMA_EN | PDMA_BT_SIZE_16DWORDS |
 	     MULTI_EN | ADMA_RX_BT_SIZE_32DWORDS);
-	dma_glo_cfg |= (RX_2B_OFFSET);
+	if (raeth_rx_2b_offset_enabled(NET_IP_ALIGN))
+		dma_glo_cfg |= (RX_2B_OFFSET);
 
 	sys_reg_write(PDMA_GLO_CFG, dma_glo_cfg);
 }

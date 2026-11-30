@@ -1,3 +1,12 @@
+## 2026-11-30 — Match RAETH PDMA RX two-byte offset to NET_IP_ALIGN
+
+- Parent main SHA: `dda4d3ba47c02502074fb4fc44b72f3b3a420662`.
+- Defect: `set_fe_pdma_glo_cfg()` enabled the hardware two-byte RX shift unconditionally although skb headroom depends on `NET_IP_ALIGN`. If it is not 2, hardware and software disagree about the received packet-data start.
+- Add a testable policy that enables `RX_2B_OFFSET` only when `NET_IP_ALIGN == 2`. The GNU89/Werror ASan/UBSan fixture covers 0, 1, 2 and 3-byte alignments. RAETH workflow now runs it and checks the production register gate and path filters; XY-C1 already watches the changed PDMA source.
+- Local GNU89/Werror/ASan/UBSan fixture PASS. Exact-SHA RAETH, AI handoff and XY-C1 Actions pending on THIS COMMIT. MIPS runtime and physical GE2 L4 remain unverified.
+
+---
+
 ## 2026-11-30 — Align USB modem workflow contract with expanded metadata-read regression
 
 - Parent main SHA: `3c304b2cdd7c0315f4deb8191ba6be2e05a519c8`.
