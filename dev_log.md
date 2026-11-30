@@ -1,3 +1,10 @@
+## 2026-11-30 — Check the shared UDPXY EINTR limit in its owning policy header
+
+- Exact request-parser workflow #46460734716 ran all parser, RTP, HTTP-send and receive EINTR regression binaries successfully, then its Python checker failed because it searched for `UDPXY_IO_EINTR_RETRY_LIMIT` inside `udpxy_recv_retry_policy.h`. That wrapper deliberately delegates the retry budget to `udpxy_io_retry_policy.h`.
+- Updated the source checker to require the include edge and assert the retry-limit constant in the shared policy header. This is a checker-only correction; production UDPXY behavior is unchanged. Exact-head rerun pending.
+
+---
+
 ## 2026-11-30 — Fail closed when UDPXY cannot fork a relay worker
 
 - `udp_relay()` tested only whether `fork()` returned nonzero. The error result `-1` therefore entered the parent path and was registered through `add_client()` as if it were a worker PID. This could consume a client slot permanently, report a phantom client and leave the accepted socket without a relay process.

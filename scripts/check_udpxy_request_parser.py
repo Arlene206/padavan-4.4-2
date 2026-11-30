@@ -67,12 +67,14 @@ for token in ("strchr(", "strncpy(", "strcspn(", "atoi(", "strlen("):
     assert token not in parse_udprelay_code, token
 
 recv_policy = Path("trunk/user/udpxy/src/udpxy_recv_retry_policy.h").read_text()
+io_policy = Path("trunk/user/udpxy/src/udpxy_io_retry_policy.h").read_text()
 recv_test = Path("trunk/user/udpxy/src/test/udpxy_recv_retry_policy.c").read_text()
 assert '#include "udpxy_recv_retry_policy.h"' in caller
 assert "udpxy_recv_with_retry( sockfd, httpbuf, sizeof(httpbuf), 0 )" in read_command
 assert "recv( sockfd, httpbuf" not in read_command
 assert "udpxy_io_retry_on_error(err, &retries)" in recv_policy
-assert "UDPXY_IO_EINTR_RETRY_LIMIT" in recv_policy
+assert '#include "udpxy_io_retry_policy.h"' in recv_policy
+assert "UDPXY_IO_EINTR_RETRY_LIMIT" in io_policy
 for token in (
     "test_eintr_then_request_bytes",
     "test_eintr_retry_limit",

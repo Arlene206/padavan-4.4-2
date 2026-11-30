@@ -2,30 +2,33 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current main parent `eda72595d1d490140765776610730da9bbdf4e49`.
-- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 is closed/unmerged.
+- Repository: `Arlene206/padavan-4.4-2`; current main parent `98cca6b528208df681328379a7926b1ce6f3a1d6`.
+- Startup recovery completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 is closed/unmerged.
 
 ## Verified milestones
 
-- Shared file-lock regression #46455572347 PASS on `22039e5a`.
-- Networkmap default-goal correction `ada72019`: focused regression PASS; XY-C1 #46456926718 completed SUCCESS with Build/TRX/artifact.
-- HTTPD syscmd PATH ownership correction `3fd251c4`: HTTPD #46458077853, HTTPD security #46458077716 and AI docs #46458077779 PASS; XY-C1 #46458077712 completed SUCCESS with Build/TRX/artifact.
-- LPRng legacy PID reader bounded-EINTR fix #2821659 plus checker whitespace correction #eda7259: exact LPRng SIGCHLD run #46460032306 PASS. Exact run #46459615020 failed only on the original whitespace-sensitive checker assertion; no C test failure. Process/1x/MiniUPnP companion checks were PASS on #2821659.
-- XY-C1 run #46459614970 on production source #2821659 remained IN_PROGRESS at its Build step at last poll; no L3 claim yet for the LPRng source delta.
+- Shared POSIX file-lock regression #46455572347 PASS on `22039e5a`.
+- Networkmap default-goal fix `ada72019`: source regression PASS; XY-C1 #46456926718 completed SUCCESS with Build/TRX/artifact.
+- HTTPD syscmd PATH owned-storage fix `3fd251c4`: focused HTTPD #46458077853, HTTPD security #46458077716, AI docs #46458077779 PASS; XY-C1 #46458077712 completed SUCCESS with Build/TRX/artifact.
+- LPRng bounded legacy PID-file EINTR correction plus checker repair: exact LPRng #46460032306 PASS.
+- UDPXY fork-failure fix `98cca6b5`: focused signal-handler/fork regression #46460734594 PASS; UDPXY multicast refresh #46460735411 PASS; UDP receive #46460735147 PASS; AI docs #46460735541 was still in progress at last poll.
+- Exact XY-C1 #46460734820 on `98cca6b5` remained IN_PROGRESS; verify Build/TRX/artifact before any L3 claim.
 
 ## Active task
 
-- `udp_relay()` treated every nonzero `fork()` result as the parent branch. On `fork() == -1`, it called `add_client()` with PID -1, consumed a client slot, and returned without a worker or SIGCHLD cleanup. The new branch classifies failure/child/parent separately, returns HTTP 503 and ERR_INTERNAL on failure, and preserves the fork errno. A GNU89/ASan/UBSan unit test and source-order contract are included.
+- `udp_relay()` previously treated every nonzero `fork()` result as the parent branch. A `fork() == -1` result was sent to `add_client()` as a fake PID, consuming a client slot without creating a worker or receiving SIGCHLD cleanup.
+- The fork failure path now returns HTTP 503/ERR_INTERNAL, preserves errno and never registers PID -1. Added a GNU89/ASan/UBSan classifier regression and a source-order contract. Its focused exact-head workflow #46460734594 PASS.
+- UDPXY request-parser workflow #46460734716 FAILED in the Python source checker only: it searched for `UDPXY_IO_EINTR_RETRY_LIMIT` in the receive wrapper header, but the constant correctly lives in the wrapper's included `udpxy_io_retry_policy.h`. This commit fixes the checker to validate the shared policy header.
 
 ## Verification boundary
 
-- UDPXY fork-failure source/test/workflow slice is committed in this checkpoint; exact focused host workflow and XY-C1 Build/TRX/artifact pending.
-- LPRng exact checker rerun #46460032306 PASS. XY-C1 #46459614970 on #2821659 was still IN_PROGRESS; verify its completion before recording L3.
-- Physical-router L4 remains unverified.
+- UDPXY fork-failure regression and source checker #46460734594 PASS on `98cca6b5`.
+- Request-parser source regression binaries passed; checker-only correction is the current documentation/test delta and exact rerun is pending.
+- XY-C1 #46460734820 was still pending at Build at the last poll. Physical-router L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-Check the exact UDPXY fork-failure workflow and XY-C1 Build/TRX/artifact for this commit. Diagnose any failed job; pending runs do not block independent source fixes. Do not repeat startup recovery or touch the frozen backup.
+Check exact request-parser rerun, AI docs and XY-C1 Build/TRX/artifact on the latest main SHA. Resolve any failures from their own logs; pending builds do not block independent userland fixes. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
