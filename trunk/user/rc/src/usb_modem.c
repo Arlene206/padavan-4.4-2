@@ -374,56 +374,52 @@ invalid_credential:
 }
 
 static int
-find_modem_node(const char* pattern, int fetch_pref, int fetch_devnum, int fetch_index, int *devnum_out)
+find_modem_node(const char *pattern, int fetch_pref, int fetch_devnum,
+		int fetch_index, int *devnum_out)
 {
-	FILE *fp;
-	int i, node_pref, node_devnum;
-	char node_fname[64];
-	
+	int i, node_pref, node_devnum, status, name_length;
+	char node_name[64];
+
 	if (devnum_out)
 		*devnum_out = 0;
-	
-	for (i=0; i<MAX_USB_NODE; i++) {
+	if (!pattern || !pattern[0]) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	for (i = 0; i < MAX_USB_NODE; ++i) {
 		if (!modem_node_manual_index_matches(fetch_index, i))
 			continue;
-		node_pref = 0;
-		node_devnum = 0;
-		sprintf(node_fname, "%s/%s%d", MODEM_NODE_DIR, pattern, i);
-		fp = fopen(node_fname, "r");
-		if (fp) {
-			char buf[32];
-			while (fgets(buf, sizeof(buf), fp)) {
-				int tmp;
-				char *ptr;
-				if ((ptr = strchr(buf, '\n')))
-					*ptr = 0;
-				tmp = get_param_int(buf, "pref=", 10, -1);
-				if (tmp >= 0) {
-					node_pref = tmp;
-				} else {
-					tmp = get_param_int(buf, "devnum=", 10, -1);
-					if (tmp >= 0) {
-						node_devnum = tmp;
-						if (devnum_out)
-							*devnum_out = tmp;
-					}
-				}
-			}
-			fclose(fp);
-			
-			
-			if (fetch_index >= 0) {
-				if (i == fetch_index)
-					return i;
-			} else {
-				if (fetch_devnum && fetch_devnum != node_devnum)
-					continue;
-				
-				if (!fetch_pref || node_pref > 0)
-					return i;
-			}
+
+		name_length = snprintf(node_name, sizeof(node_name), "%s%d",
+				       pattern, i);
+		if (name_length < 0 || name_length >= (int)sizeof(node_name)) {
+			errno = ENAMETOOLONG;
+			return -1;
 		}
+
+		status = modem_node_file_read_node_info(
+			MODEM_NODE_DIR, node_name, &node_devnum, &node_pref);
+		if (status != 0)
+			continue;
+
+		/* A manual index remains a hard pin, but requires valid metadata. */
+		if (fetch_index >= 0) {
+			if (devnum_out)
+				*devnum_out = node_devnum;
+			return i;
+		}
+
+		if (fetch_devnum && fetch_devnum != node_devnum)
+			continue;
+		if (fetch_pref && !node_pref)
+			continue;
+
+		if (devnum_out)
+			*devnum_out = node_devnum;
+		return i;
 	}
+
 	return -1;
 }
 

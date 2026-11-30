@@ -9,6 +9,7 @@ RC = ROOT / "trunk/user/rc/src"
 USB_SOURCE = (RC / "usb_modem.c").read_text()
 HOTPLUG_SOURCE = (RC / "hotplug_usb.c").read_text()
 MODEM_NODE_POLICY_SOURCE = (RC / "modem_node_identity_policy.h").read_text()
+MODEM_NODE_FILE_SOURCE = (RC / "modem_node_file.h").read_text()
 MODEM_NODE_TEST_SOURCE = (RC / "tests/modem_node_file.c").read_text()
 WAN_SOURCE = (RC / "net_wan.c").read_text()
 NET_WIFI_SOURCE = (RC / "net_wifi.c").read_text()
@@ -1652,6 +1653,28 @@ for marker in ("test_failed_notifications_schedule_bounded_retries",
                "test_success_and_not_needed_state_clear_pending_retry",
                "test_invalid_outputs_fail_closed_without_partial_mutation"):
     assert marker in MODEM_RECONNECT_POLICY_TEST
+
+# Legacy TTY/NDIS selection must validate complete no-follow metadata, not a partial fgets prefix.
+legacy_node_finder = tight(body(USB_SOURCE, "find_modem_node("))
+assert "modem_node_file_read_node_info(MODEM_NODE_DIR,node_name,&node_devnum,&node_pref)" in legacy_node_finder
+for unsafe_reader in ("fopen(", "fgets(", "sprintf("):
+    assert unsafe_reader not in legacy_node_finder
+assert "if(status!=0)continue;" in legacy_node_finder
+assert "if(fetch_pref&&!node_pref)continue;" in legacy_node_finder
+assert "if(devnum_out)*devnum_out=node_devnum;" in legacy_node_finder
+
+node_info_reader = tight(body(MODEM_NODE_FILE_SOURCE, "modem_node_file_read_identity_ex("))
+assert "openat(directory_fd,leaf,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC)" in node_info_reader
+assert "fstat(fd,&file_stat)" in node_info_reader
+assert "modem_node_file_parse_identity_ex(buffer,used,devnum,port_id,port_id_size,preferred_out)" in node_info_reader
+assert "if(preferred_out)*preferred_out=0;" in node_info_reader
+for marker in (
+    "modem_node_file_read_node_info(directory, \"ttyUSB0\"",
+    "read_devnum == 7 && read_preferred == 1",
+    "read_devnum == 0 && read_preferred == 0",
+    "read_devnum == 7 && read_preferred == 0",
+):
+    assert marker in MODEM_NODE_TEST_SOURCE
 
 # The public QMI dispatcher owns the global lock and validates the physical modem.
 qmi_control = tight(body(USB_SOURCE, "qmi_control_network(const char *control_node, int is_start)"))

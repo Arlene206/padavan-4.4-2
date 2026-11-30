@@ -141,16 +141,19 @@ fail:
 #endif
 
 static int
-modem_node_file_parse_identity(char *contents, size_t length, int *devnum,
-			       char *port_id_out, size_t port_id_size)
+modem_node_file_parse_identity_ex(char *contents, size_t length, int *devnum,
+			  char *port_id_out, size_t port_id_size,
+			  int *preferred_out)
 {
 	char port_id[64];
 	char *line, *newline, *value, *cursor, *end;
 	size_t offset = 0, port_length;
 	long parsed_devnum;
 	int have_pref = 0, have_devnum = 0, have_port_id = 0;
-	int result_devnum = 0;
+	int result_devnum = 0, result_preferred = 0;
 
+	if (preferred_out)
+		*preferred_out = 0;
 	if (!devnum || !port_id_out || port_id_size == 0)
 		return EINVAL;
 	*devnum = 0;
@@ -172,6 +175,7 @@ modem_node_file_parse_identity(char *contents, size_t length, int *devnum,
 			if (have_pref || (strcmp(line + 5, "0") != 0 &&
 					  strcmp(line + 5, "1") != 0))
 				return EINVAL;
+			result_preferred = line[5] == '1';
 			have_pref = 1;
 		} else if (strncmp(line, "devnum=", 7) == 0) {
 			if (have_devnum)
@@ -218,13 +222,22 @@ modem_node_file_parse_identity(char *contents, size_t length, int *devnum,
 
 	*devnum = result_devnum;
 	memcpy(port_id_out, port_id, port_length + 1);
+	if (preferred_out)
+		*preferred_out = result_preferred;
 	return 0;
+}static int
+modem_node_file_parse_identity(char *contents, size_t length, int *devnum,
+			       char *port_id_out, size_t port_id_size)
+{
+	return modem_node_file_parse_identity_ex(contents, length, devnum,
+						 port_id_out, port_id_size, NULL);
 }
 
 /* Pin the root-managed metadata directory and return both identity components. */
 static int
-modem_node_file_read_identity(const char *directory, const char *name,
-			      int *devnum, char *port_id, size_t port_id_size)
+modem_node_file_read_identity_ex(const char *directory, const char *name,
+			 int *devnum, char *port_id, size_t port_id_size,
+			 int *preferred_out)
 {
 	char path[PATH_MAX], leaf[PATH_MAX], buffer[128], extra;
 	struct stat directory_stat, file_stat;
@@ -232,6 +245,8 @@ modem_node_file_read_identity(const char *directory, const char *name,
 	size_t used = 0;
 	ssize_t count;
 
+	if (preferred_out)
+		*preferred_out = 0;
 	if (devnum)
 		*devnum = 0;
 	if (port_id && port_id_size > 0)
@@ -301,9 +316,15 @@ modem_node_file_read_identity(const char *directory, const char *name,
 			break;
 		used += (size_t)count;
 	}
-	if (status == 0)
-		status = modem_node_file_parse_identity(
-			buffer, used, devnum, port_id, port_id_size);
+	if (status == 0) {
+		if (preferred_out)
+			status = modem_node_file_parse_identity_ex(
+				buffer, used, devnum, port_id, port_id_size,
+				preferred_out);
+		else
+			status = modem_node_file_parse_identity(
+				buffer, used, devnum, port_id, port_id_size);
+	}
 done:
 	if (fd >= 0 && close(fd) != 0 && status == 0)
 		status = errno > 0 ? errno : EIO;
@@ -312,9 +333,36 @@ done:
 	if (status != 0) {
 		*devnum = 0;
 		port_id[0] = '\0';
+		if (preferred_out)
+			*preferred_out = 0;
 	}
 	return status;
+}static int
+modem_node_file_read_identity(const char *directory, const char *name,
+			      int *devnum, char *port_id, size_t port_id_size)
+{
+	return modem_node_file_read_identity_ex(directory, name, devnum,
+						port_id, port_id_size, NULL);
 }
+
+/* Return the complete validated identity and preference for legacy selectors. */
+static int
+modem_node_file_read_node_info(const char *directory, const char *name,
+			       int *devnum, int *preferred_out)
+{
+	char port_id[64];
+
+	if (!preferred_out) {
+		if (devnum)
+			*devnum = 0;
+		return EINVAL;
+	}
+	*preferred_out = 0;
+	return modem_node_file_read_identity_ex(directory, name, devnum,
+						port_id, sizeof(port_id),
+						preferred_out);
+}
+
 
 static int
 modem_node_file_read_devnum(const char *directory, const char *name, int *devnum)

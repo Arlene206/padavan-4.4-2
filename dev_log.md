@@ -1,3 +1,10 @@
+## 2026-11-30 14:40 UTC+8 — Fail closed on partial USB modem node metadata
+
+- Parent main SHA: `2f17f8c2b5fb7610234179aba35cae8bcaf49575`.
+- Defect: `find_modem_node()` used `fopen()/fgets()`, accepted a preferred/devnum prefix without requiring a complete `pref/devnum/portid` record, ignored stream/close failures, and could leave `devnum_out` populated by a candidate it later rejected.
+- Fix: expose the validated preference bit from the existing no-follow, root-owner/mode/link-count checked metadata reader. Route legacy TTY and NDIS selection through that complete reader; malformed, truncated or unreadable candidates are skipped, manual index remains a hard pin, and outputs are written only after a valid candidate is selected.
+- Regression: cover preferred=1, preferred=0 and invalid-record output reset under the existing GNU89/Werror/ASan/UBSan modem identity test. Extend the source contract to prohibit `fopen/fgets/sprintf` in the selector and require the strict reader.
+- Validation: no local checkout/compiler is available in this connector-only session. Exact-head USB identity workflow and AI handoff Actions are pending; no physical multi-modem/hub or live QMI WAN result is claimed.
 ## 2026-11-30 14:30 UTC+8 — Align remaining RAETH resource-lifetime assertions
 
 - Parent main SHA: `12603214f6bfa0bf630c139fa59c66604fc85384`.

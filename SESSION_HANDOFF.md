@@ -56,23 +56,26 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 
 ### RAETH pseudo-netdev unregister RTNL deadlock
 
-- Confirmed Linux 4.4 invokes `ndo_uninit` from `rollback_registered_many()` while RTNL is held; `unregister_netdev()` recursively calls `rtnl_lock()`. Production fix `20a8025eedd6e5ca2b290ecbefb65b4d1cdf2119` moves dependent teardown to platform remove: close primary, detach GE2, unregister pseudo then primary with `unregister_netdevice()` under one RTNL section, free pseudo after unlock.
-- Dedicated RAETH workflow #46366406596 PASS and AI docs #46366406665 PASS on `77ed2987ff6e0c82249f860eb62b00786035c55b`. It passed the new RTNL lifecycle test and all existing RX sanitizer/source-contract checks.
-- Switch CLI umbrella #46366652484 on `12603214` reached its resource lifetime checker but failed on stale assertions still expecting old pseudo and primary `unregister_netdev()` call locations in `ei_uninit`/remove. THIS COMMIT updates the final section to check the new platform teardown sequence and delayed DT-node release. Exact reruns pending.
-- The first switch CLI failure on `20a8025` was fixed through two small checker commits: 10, not 9, static NAPI deletion call sites; exact switch rerun on `12603214` then exposed this remaining obsolete expectation.
+- Confirmed Linux 4.4 invokes `ndo_uninit` under RTNL; RAETH previously called RTNL-acquiring `unregister_netdev()` from that callback. Production fix `20a8025eedd6e5ca2b290ecbefb65b4d1cdf2119` moves pseudo teardown into platform remove: close primary, detach GE2, unregister pseudo then primary with `unregister_netdevice()` inside one RTNL section, then free pseudo storage after unlock.
+- Exact RAETH host/source workflow #46366406596 PASS and AI documentation #46366406665 PASS on `77ed2987`. Switch CLI umbrella #46366854796 PASS on exact SHA `2f17f8c2b5fb7610234179aba35cae8bcaf49575`; stale NAPI/resource-lifetime checker assertions are resolved.
+- Same-production-source XY-C1 run #46365914516 for `20a8025e` completed Build XY-C1, TRX verification and artifact upload successfully. Cross-build/artifact verification only; no physical hardware runtime.
 
-### VPN and wireless previous slices
+### VPN PPP lease append retry bound
 
-- VPN lease append has bounded eight-consecutive-EINTR retries in `58121a2ed2c16770789bf3334624de46b871f2ca`; exact VPN regression #46364509586 PASS.
-- Wireless guest helper is fixed and production-source XY-C1 Build/TRX/artifact passed on `b7c12c7`; no hardware runtime claim.
-- XY-C1 production run #46365914516 for RAETH source SHA `20a8025e` was still in-progress Build; refresh its status before making L3 claim.
+- `vpn_server_lease_append_record()` uses the shared eight-consecutive-EINTR retry ceiling and resets after partial-write progress in `58121a2ed2c16770789bf3334624de46b871f2ca`; exact VPN host workflow #46364509586 PASS.
+- XY-C1 trigger paths include both changed production headers since `5088d2ef4aaa452e7ef7625d4cee39b8a0f7f07b`.
+
+### USB modem node metadata selection
+
+- THIS COMMIT replaces legacy `find_modem_node()` partial `fopen/fgets` parsing with the root-owned, no-follow full identity reader. It validates the entire `pref/devnum/portid` record and publishes devnum/preference only for a selected valid candidate; manual index remains a hard pin.
+- The strict reader exposes validated `pref=0|1` through `modem_node_file_read_node_info()`; tests cover preferred, non-preferred and invalid-record output reset. Exact USB workflow and source-contract Actions are pending.
 
 ## Verification boundary
 
-- RAETH production fix: dedicated host/source workflow #46366406596 PASS; source checker change #126032 has not yet passed the broad switch CLI workflow. No local kernel compile or MIPS/hardware result claimed.
-- Exact switch CLI failure #46366652484 was confined to stale source-contract references, after other checks passed; this commit updates the remaining sequence assertions.
-- The XY-C1 build for `20a8025e` remains separate from checker-only follow-ups; require Build, TRX and artifact upload PASS on one production source SHA.
-- Backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- RAETH production SHA `20a8025e` has dedicated host/source PASS, broad switch CLI PASS on `2f17f8c`, and same-source XY-C1 Build/TRX/artifact PASS. No MIPS runtime or physical router L4 result is claimed.
+- VPN lease write EINTR test/source contract PASS on exact `58121a2`.
+- USB modem metadata changes in THIS COMMIT have not yet run on Actions; no local compile or multi-device hardware testing is claimed.
+- Backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Mandatory handoff checkpoint
 
@@ -80,10 +83,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect switch CLI, RAETH and AI handoff exact-head reruns after the resource-lifetime source contract correction.
-2. Refresh XY-C1 run #46365914516 for production SHA `20a8025e` (or newer production source); require Build, TRX and artifact PASS on the same SHA.
-3. Continue an independent P1/P2 source-level stability/security item beyond RAETH and VPN.
-4. Keep the frozen backup branch unchanged.
+1. Fetch live `main` and inspect the exact-head USB modem identity/metadata workflow plus AI handoff documentation Action for THIS COMMIT; fix the first causal failure.
+2. This slice changes rc userspace metadata selection, not kernel firmware code. Do not claim XY-C1 L3 from this commit.
+3. Continue an independent P1/P2 source-level stability/security item across Padavan userland; do not repeat completed RAETH/VPN audits.
+4. Preserve `backup/pre-plugin-overhaul-2026-11-14` unchanged.
 
 ## Mandatory end-of-session handoff checkpoint
 

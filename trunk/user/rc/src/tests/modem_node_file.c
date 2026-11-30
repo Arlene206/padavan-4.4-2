@@ -671,7 +671,7 @@ main(void)
 	struct stat st;
 	FILE *fp;
 	char line[64], read_port_id[64], short_port_id[5];
-	int n, read_devnum, read_status;
+	int n, read_devnum, read_status, read_preferred;
 
 	test_metadata_publication_cleanup();
 	test_qmi_flock_retry_policy();
@@ -848,6 +848,10 @@ main(void)
 					     read_port_id, sizeof(read_port_id)) == 0);
 	assert(read_devnum == 7);
 	assert(strcmp(read_port_id, "1-1.2") == 0);
+	read_preferred = 0;
+	assert(modem_node_file_read_node_info(directory, "ttyUSB0",
+					      &read_devnum, &read_preferred) == 0);
+	assert(read_devnum == 7 && read_preferred == 1);
 
 	/* A small caller buffer must fail without returning a partial identity. */
 	memset(short_port_id, 'x', sizeof(short_port_id));
@@ -866,6 +870,17 @@ main(void)
 					     read_port_id, sizeof(read_port_id)) == EINVAL);
 	assert(read_devnum == 0);
 	assert(read_port_id[0] == '\0');
+	read_devnum = 99;
+	read_preferred = 1;
+	assert(modem_node_file_read_node_info(directory, "ttyUSB0",
+					      &read_devnum, &read_preferred) == EINVAL);
+	assert(read_devnum == 0 && read_preferred == 0);
+	assert(modem_node_file_write(directory, "ttyUSB0",
+		"pref=0\ndevnum=7\nportid=1-1.2\n") == 0);
+	read_preferred = 1;
+	assert(modem_node_file_read_node_info(directory, "ttyUSB0",
+					      &read_devnum, &read_preferred) == 0);
+	assert(read_devnum == 7 && read_preferred == 0);
 	assert(modem_node_file_write(directory, "ttyUSB0",
 		"pref=1\ndevnum=128\nportid=1-1.2\n") == 0);
 	assert(modem_node_file_read_devnum(directory, "ttyUSB0", &read_devnum) == EINVAL);
