@@ -390,10 +390,21 @@ func_createkeys()
 		func_key_rotation_preflight "$key_rotation_name" || return $?
 	done
 
-	if key_stage_dir=$(umask 077; mktemp -d "$dir_storage/.newkeys.XXXXXX"); then :; else
-		key_rotation_stage_status=$?
-		func_log "Cannot create private host-key rotation staging directory (status=$key_rotation_stage_status)"
-		return "$key_rotation_stage_status"
+	# The temporary-file applet is disabled in this firmware's BusyBox.
+	# Exclusive mkdir under the private parent atomically allocates the stage.
+	key_rotation_attempt=0
+	key_stage_dir=""
+	while [ "$key_rotation_attempt" -lt 10 ]; do
+		key_stage_dir="$dir_storage/.newkeys.$.$key_rotation_attempt"
+		if (umask 077; mkdir "$key_stage_dir" 2>/dev/null); then
+			break
+		fi
+		key_stage_dir=""
+		key_rotation_attempt=$((key_rotation_attempt + 1))
+	done
+	if [ -z "$key_stage_dir" ]; then
+		func_log "Cannot create private host-key rotation staging directory"
+		return 1
 	fi
 	if [ -z "$key_stage_dir" ] || [ -L "$key_stage_dir" ] || [ ! -d "$key_stage_dir" ]; then
 		func_log "Refusing invalid host-key rotation staging directory"

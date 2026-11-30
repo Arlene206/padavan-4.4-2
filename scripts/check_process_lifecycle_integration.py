@@ -3105,7 +3105,10 @@ assert "Dropbear private storage and daemon-argument permissions: PASS" in dropb
 assert "Dropbear daemon-argument symlink/special/hard-link rejection: PASS" in dropbear_lifecycle_test
 assert "func_restore_key_rotation()" in dropbear_script
 assert "func_recover_key_rotation()" in dropbear_script
-assert 'mktemp -d "$dir_storage/.newkeys.XXXXXX"' in dropbear_script
+dropbear_busybox_config = (root / "trunk/configs/boards/busybox.config").read_text()
+assert "# CONFIG_MKTEMP is not set" in dropbear_busybox_config
+assert 'mktemp -d "$dir_storage/' not in dropbear_script
+assert 'mkdir "$key_stage_dir" 2>/dev/null' in dropbear_script
 assert 'func_keygen rsa "$key_stage_dir/new_rsa_host_key"' in dropbear_script
 assert 'mv "$key_stage_dir/new_$key_rotation_name" "$dir_storage/$key_rotation_name"' in dropbear_script
 assert '"$key_stage_dir/rotation_started"' in dropbear_script
