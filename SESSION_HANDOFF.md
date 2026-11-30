@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main for the current SmartDNS source slice: `4d7ce9346336a72d319e9cb8740ca61ead727369`. Direct-main complete-tree atomic commits; expected-SHA, non-forced ref update only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Startup recovery already completed; do not repeat it.
+- Repository `Arlene206/padavan-4.4-2`; parent main for this SmartDNS syntax correction: `b229f64f929570af092ddb317af339f3fbcdc556`. Direct-main complete-tree atomic commits; expected-SHA, non-forced ref update only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Startup recovery already completed; do not repeat it.
 - `dev_log.md` history is preserved (95 newest-first entries after this slice); future entries must be prepended, never replace prior history.
 
 ## Exact-SHA evidence
@@ -21,8 +21,8 @@
 ## Current source slice
 
 - SmartDNS defect: `smartdns_named_process_state()` used `pidof` status 1 with empty output as authoritative ABSENT, even though the shared lifecycle helper explicitly treats this BusyBox result as ambiguous until procfs has been scanned.
-- The helper retains strict canonical-space PID validation when `pidof` succeeds and uses shared `pl_process_state` only to disambiguate status 1. The regression adds two cases: a live synthetic Adbyby process missed by `pidof` must still trigger the correct DNS ownership transition; an incomplete numeric proc entry must return UNKNOWN and make no NVRAM changes. The first exact run caught a tab-delimiter regression from unconditional delegation; strict status-0 validation has been restored. The follow-up exact run caught a missing `esac` after the restored delimiter case; the syntax error is corrected and the static checker now asserts the closure.
-- Parent main is `4d7ce9346336a72d319e9cb8740ca61ead727369`; exact process-lifecycle and XY-C1 push Actions for this production-source SHA are pending. Check their exact `head_sha` results before transferring any verification claim.
+- The helper retains strict canonical-space PID validation when `pidof` succeeds and uses shared `pl_process_state` only to disambiguate status 1. The exact runs exposed a tab-delimiter regression, then the missing `esac` closing the PID delimiter case, and then a second missing `esac` closing the per-PID validation case inside the `for` loop. Both case blocks are now explicitly closed and statically guarded. The regression adds two cases: a live synthetic Adbyby process missed by `pidof` must still trigger the correct DNS ownership transition; an incomplete numeric proc entry must return UNKNOWN and make no NVRAM changes. The first exact run caught a tab-delimiter regression from unconditional delegation; strict status-0 validation has been restored. The follow-up exact run caught a missing `esac` after the restored delimiter case; the syntax error is corrected and the static checker now asserts the closure.
+- Parent main is `b229f64f929570af092ddb317af339f3fbcdc556`; exact process-lifecycle and XY-C1 reruns for this syntax correction are pending. AI handoff #46508914367 PASS on the prior parent. Check exact `head_sha` results before transferring any verification claim.
 
 ## Exact first action for the next GPT
 

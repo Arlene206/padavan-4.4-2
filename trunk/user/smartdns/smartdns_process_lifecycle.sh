@@ -22,6 +22,7 @@ smartdns_named_process_state()
             [ "$#" -gt 0 ] || return 2
             for _smartdns_pid in "$@"; do
                 case "$_smartdns_pid" in ''|0*|*[!0-9]*) return 2 ;;
+                esac
             done
             return 0
             ;;
