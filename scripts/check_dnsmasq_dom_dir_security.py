@@ -62,6 +62,8 @@ assert 'concurrent stage allocators collided' in stage_test
 assert 'os.rename(stage_file, "/tmp/dnsmasq.dom/gfwlist_list.conf")' in lua_text
 assert 'os.execute("chmod 644 " .. stage_file)' in lua_text
 assert "out:close()" in lua_text and "discard_stage()" in lua_text
+assert "if next(domains) == nil then" in lua_text
+assert "GFWList source contains no valid domains" in lua_text
 assert "if dnsmasq_dom_status ~= 0 then" in lua_text
 assert "os.exit(1)" in lua_text
 assert 'lua /etc_ro/ss/gfwcreate.lua' in rules

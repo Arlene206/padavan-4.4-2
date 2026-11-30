@@ -40,6 +40,11 @@ local function generate_gfwlist()
 		end
 	end
 	-- Allocate a private sibling stage only after the complete source list was read.
+	if next(domains) == nil then
+		io.stderr:write("GFWList source contains no valid domains; preserving previous output\\n")
+		os.exit(1)
+	end
+
 	local stage_pipe = io.popen("/sbin/dnsmasq_dom_dir.sh --stage", "r")
 	if not stage_pipe then
 		io.stderr:write("Unable to allocate GFWList staging directory\n")
