@@ -1,3 +1,12 @@
+## 2026-11-30 — Correct Networkmap AF_PACKET source-checker line-wrap contract
+
+- Parent main SHA: `ae1d31406eb53ab3296afdbbed64900b326e2a13`.
+- Exact Networkmap workflow #46393249509 on dd9b86b9 compiled and ran every GNU89/Werror/ASan/UBSan fixture successfully, including the new SO_ERROR errno tests. The final source checker failed only because it expected a multiline production call and argument to appear on the same line.
+- Split that assertion into independent helper-call and argument checks. This checker-only correction is pending exact-SHA rerun; its C tests already passed on the previous SHA.
+- Resume checkpoint ae1d3140 also identified the next source task: add bounded EINTR handling to USB modem metadata reads and the trailing-byte probe.
+
+---
+
 ## 2026-11-30 — Live cross-session resume checkpoint
 
 - Main baseline before the handoff checkpoint commit: `dd9b86b9145d33969f524ec70814c720764c9927`.

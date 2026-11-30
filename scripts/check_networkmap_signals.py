@@ -196,7 +196,8 @@ assert "returned_length != expected_length" in socket_error_policy
 assert "errno = EPROTO;" in socket_error_policy
 assert "errno = EIO;" in socket_error_policy
 assert "errno = socket_error;" in socket_error_policy
-assert "networkmap_arp_socket_link_address_status(src_sockll.sll_halen)" in arp_bind
+assert "networkmap_arp_socket_link_address_status(" in arp_bind
+assert "src_sockll.sll_halen" in arp_bind
 assert "errno = EAFNOSUPPORT;" in link_address_policy
 for expected in (
     "test_socket_so_error_is_propagated_through_errno",

@@ -5,32 +5,23 @@
 ## Branch baseline
 
 - Repository: `Arlene206/padavan-4.4-2`
-- Main baseline before this handoff-only commit: `dd9b86b9145d33969f524ec70814c720764c9927`
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; do not reset or advance it).
-- USB modem EINTR slice: implementation-not-confirmed. Header helper present: `false`; regression present: `false`.
-- No router, USB modem, or physical printer hardware L4 validation was performed in this conversation.
+- Current main baseline: `ae1d31406eb53ab3296afdbbed64900b326e2a13`
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
+- The handoff-only refresh commit `ae1d31406eb53ab3296afdbbed64900b326e2a13` added the USB modem metadata EINTR task.
+- Before that docs-only descendant, exact Networkmap run #46393249509 passed every C regression and failed at the final source checker because a helper call was wrapped across lines. This commit splits the assertion; exact Networkmap rerun is required.
+- dd9b86b9 exact Actions: Process inventory, MiniUPnP NFQUEUE/UDP/select, 802.1x and AI handoff PASS; Networkmap failed only as above. NVRAM audit #46393249363 later completed successfully. XY-C1 #46393249394 last seen at Build in progress; TRX/artifact not confirmed.
+- No router, USB modem, or physical printer hardware L4 validation is claimed.
 
-## Exact-SHA Actions on the baseline
+## Immediate validation follow-up
 
-NVRAM transaction boundary audit #46393249363: in_progress (dd9b86b9145d)
-XY-C1 Firmware Validation #46393249394: in_progress (dd9b86b9145d)
-Process lifecycle inventory - dd9b86b9145d33969f524ec70814c720764c9927 #46393249414: completed/success (dd9b86b9145d)
-MiniUPnP NFQUEUE SSDP packet framing regression #46393249532: completed/success (dd9b86b9145d)
-networkmap signal lifecycle stability regression #46393249509: completed/failure (dd9b86b9145d)
-MiniUPnP UDP datagram receive framing regression #46393249647: completed/success (dd9b86b9145d)
-802.1x event-loop signal and descriptor safety #46393249400: completed/success (dd9b86b9145d)
-AI handoff documentation contract #46393249375: completed/success (dd9b86b9145d)
-MiniUPnP select descriptor bounds regression #46393249413: completed/success (dd9b86b9145d)
-
-- USB modem workflow runs on this exact baseline: none returned
-- LPRng workflow runs on this exact baseline: none returned
-- A run listed as queued/in-progress is not a pass. Poll only its exact run ID and record the final outcome against its own head SHA.
+First, verify the exact-SHA Networkmap workflow for the checker correction. The C regression fixtures passed on dd9b86b9; only a static checker formatting assertion needed correction.
 
 ## Current first task
 
 Complete the USB modem metadata reader EINTR repair: add the shared bounded read helper (eight retries; ninth consecutive EINTR returns EINTR) to both the metadata buffer read and trailing-byte probe, inject read calls in the GNU89 host fixture, and pin both call sites in the USB modem workflow source contract. Commit atomically and verify exact-SHA Actions.
 
-After the USB modem slice, continue broad stability/security work across userland. A known next independent area is printer/USB process lifecycle, but first poll exact pending workflow runs from earlier SHAs before starting a duplicate fix. Keep firmware build, TRX validation, and artifact upload tied to the same production source SHA; do not wait idly on pending jobs.
+After the USB modem slice, continue broad stability/security work across userland. Poll the exact run IDs and keep firmware Build/TRX/artifact checks tied to the same production source SHA. Keep the backup branch read-only.
+
 
 ## Recent known atomic commits in this work stream
 
