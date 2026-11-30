@@ -5,6 +5,7 @@
 
 #include "../comgt_get_buffer_policy.h"
 #include "../comgt_string_policy.h"
+#include "../comgt_io_policy.h"
 
 struct guarded_buffer {
     unsigned char before;
@@ -119,6 +120,68 @@ static void test_string_policy_rejects_invalid_inputs(void)
     assert(comgt_string_appendf(bytes, sizeof(bytes), "%s", "x") == -1 && errno == EINVAL);
 }
 
+
+static void test_comgt_select_read_byte_policy(void)
+{
+    static const unsigned char bytes[] = {0x00, 0x7f, 0x80, 0xff};
+    struct timeval timeout;
+    unsigned char value = 0xaa;
+    int pipe_fds[2];
+    int i;
+
+    assert(pipe(pipe_fds) == 0);
+    timeout.tv_sec = 0;
+    timeout.tv_usec = 10000;
+    assert(comgt_select_read_byte(pipe_fds[0], &timeout, &value) == 0);
+    assert(value == 0xaa);
+    /* The helper must not consume the caller's timeout structure. */
+    assert(timeout.tv_sec == 0 && timeout.tv_usec == 10000);
+
+    timeout.tv_usec = 100000;
+    for (i = 0; i < (int)(sizeof(bytes) / sizeof(bytes[0])); ++i) {
+        assert(write(pipe_fds[1], &bytes[i], 1) == 1);
+        assert(comgt_select_read_byte(pipe_fds[0], &timeout, &value) == 1);
+        assert(value == bytes[i]);
+    }
+
+    assert(close(pipe_fds[1]) == 0);
+    errno = 0;
+    assert(comgt_select_read_byte(pipe_fds[0], &timeout, &value) == -1);
+    assert(errno == EIO);
+    assert(close(pipe_fds[0]) == 0);
+}
+
+static void test_comgt_select_read_byte_rejects_bad_descriptors(void)
+{
+    struct timeval timeout;
+    unsigned char value;
+    int pipe_fds[2];
+    int closed_fd;
+
+    timeout.tv_sec = 0;
+    timeout.tv_usec = 10000;
+    errno = 0;
+    assert(comgt_select_read_byte(-1, &timeout, &value) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(comgt_select_read_byte(FD_SETSIZE, &timeout, &value) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(comgt_select_read_byte(0, NULL, &value) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(comgt_select_read_byte(0, &timeout, NULL) == -1);
+    assert(errno == EINVAL);
+
+    assert(pipe(pipe_fds) == 0);
+    closed_fd = pipe_fds[0];
+    assert(close(pipe_fds[0]) == 0);
+    errno = 0;
+    assert(comgt_select_read_byte(closed_fd, &timeout, &value) == -1);
+    assert(errno == EBADF);
+    assert(close(pipe_fds[1]) == 0);
+}
+
 int main(void)
 {
     test_modem_buffer_boundaries();
@@ -126,7 +189,10 @@ int main(void)
     test_string_copy_append_and_overlap();
     test_formatted_append();
     test_string_policy_rejects_invalid_inputs();
+    test_comgt_select_read_byte_policy();
+    test_comgt_select_read_byte_rejects_bad_descriptors();
     puts("comgt bounded modem GET buffer regression: PASS");
     puts("comgt bounded string composition policy regression: PASS");
+    puts("comgt nonblocking serial select/read regression: PASS");
     return 0;
 }

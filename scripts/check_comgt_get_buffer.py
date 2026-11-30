@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/comgt-0.32/comgt.c").read_text()
 POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_get_buffer_policy.h").read_text()
 STRING_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_string_policy.h").read_text()
+IO_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_io_policy.h").read_text()
 TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy_test.c").read_text()
 RUNNER = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh").read_text()
 WORKFLOW = (ROOT / ".github/workflows/comgt-get-buffer.yml").read_text()
@@ -74,6 +75,33 @@ require("if(truncated)" in compact_getstring and 'serror("String too long",7);' 
         "rpipe truncation is not reported after draining")
 require("getcwd(string,sizeof(string))==NULL" in compact_getstring,
         "cwd expansion does not check bounded getcwd failure")
+
+io_match = re.search(r"(?m)^int getonebyte\(void\)\s*\{", SOURCE)
+require(io_match is not None, "getonebyte definition is missing")
+io_end = SOURCE.index("\n}\n", io_match.start()) + 2
+getonebyte = SOURCE[io_match.start():io_end]
+compact_getonebyte = re.sub(r"\s+", "", getonebyte)
+require('#include "comgt_io_policy.h"' in SOURCE,
+        "production source does not include the guarded COM select/read policy")
+require("comgt_select_read_byte(comfd,&timeout,&ch)" in compact_getonebyte,
+        "getonebyte bypasses the checked select/read helper")
+require("unsignedchar ch;" in getonebyte and "return((int)ch);" in compact_getonebyte,
+        "serial bytes must be returned as unsigned octets")
+require("if(status==0)return(-1);" in compact_getonebyte and
+        "if(status<0)serror(" in compact_getonebyte,
+        "getonebyte must distinguish no-data from fatal I/O errors")
+require("FD_SET(" not in getonebyte and "select(" not in getonebyte and "read(" not in getonebyte,
+        "raw select/read calls must remain behind the checked helper")
+for marker in ("fd < 0", "fd >= FD_SETSIZE", "errno == EINTR",
+               "errno == EAGAIN", "errno == EWOULDBLOCK",
+               "received == 0", "errno = EIO", "FD_ISSET"):
+    require(marker in IO_POLICY, f"COM select/read policy is missing {marker}")
+for marker in ("test_comgt_select_read_byte_policy",
+               "test_comgt_select_read_byte_rejects_bad_descriptors",
+               "FD_SETSIZE", "0x80", "0xff", "errno == EBADF",
+               "errno == EIO", "nonblocking serial select/read regression"):
+    require(marker in TEST, f"COM select/read regression is missing {marker}")
+
 for marker in ("capacity - used - 1", "memmove(buffer + used, suffix, suffix_length)",
                "(size_t)written >= available", "errno = EOVERFLOW"):
     require(marker in STRING_POLICY, f"string policy is missing {marker}")

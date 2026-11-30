@@ -43,6 +43,7 @@
 #include "comgt.h"
 #include "comgt_get_buffer_policy.h"
 #include "comgt_string_policy.h"
+#include "comgt_io_policy.h"
 
 
 
@@ -231,33 +232,24 @@ void writecom(char *text) {
 
 /* Gets a single byte from comm. device.  Return -1 if none avail. */
 int getonebyte(void) {
-  fd_set rfds;
-  int res;
-  char ch;
-  comecho = 1;
+  int status;
+  unsigned char ch;
   struct timeval timeout;
+
+  comecho = 1;
   timeout.tv_sec=0L;
   timeout.tv_usec=10000;
-  FD_ZERO(&rfds);
-  FD_SET(comfd, &rfds);
-  res=select(comfd+1,&rfds,NULL,NULL,&timeout);
-  if(res) {
-    res=read(comfd,&ch,1);
-    if(res==1) {
-      if(comecho) {
-        if(ch=='\n') lastcharnl=1;
-        else {
-          if(ch!='\r') lastcharnl=0;
-        }
-        /*fputc(ch,stderr);*/
-      }
-      return(ch);
+  status=comgt_select_read_byte(comfd,&timeout,&ch);
+  if(status==0) return(-1); /* Timeout or a retryable interruption. */
+  if(status<0) serror("Could not read from COM device",1);
+  if(comecho) {
+    if(ch=='\n') lastcharnl=1;
+    else {
+      if(ch!='\r') lastcharnl=0;
     }
+    /*fputc(ch,stderr);*/
   }
-  else {
-    return(-1); /* Nada. */
-  }
-  return(0);
+  return((int)ch);
 }
 
 void dodump(void) {

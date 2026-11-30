@@ -1,3 +1,12 @@
+## 2026-11-30 — Harden comgt nonblocking serial select/read handling
+
+- `getonebyte()` treated every nonzero `select()` result as readiness. A negative result such as EINTR therefore fell through to `read()`; with the modem fd opened O_NONBLOCK, transient read errors could be converted to byte 0, which GET/WAIT callers treated as real modem data. Fatal select/read errors were also collapsed to 0.
+- The local `char ch` return could sign-extend byte 0xff to -1, colliding with the existing no-data sentinel and silently dropping a valid serial byte.
+- Added a shared select/read helper that checks `0 <= fd < FD_SETSIZE` before FD_SET, distinguishes readiness/timeout/transient EINTR or EAGAIN from fatal errors, detects EOF, and copies the timeout to avoid select() modifying caller state. Production returns serial data as an unsigned octet.
+- Added pipe-backed GNU89/Werror/ASan/UBSan regressions for no-data timeout, NUL/0x7f/0x80/0xff bytes, EOF, invalid descriptors and EBADF, plus exact source/workflow contracts. Exact-head Actions pending.
+
+---
+
 ## 2026-11-30 — Repair comgt string-parser source contract
 
 - Exact host run #46495464881 compiled and passed the expanded GNU89/Werror/ASan/UBSan C regression, then failed in the Python source contract. The checker removed all whitespace from `getstring()` before searching for the literal `"String too long"`, so the checker itself removed the space inside that C string and created a false failure.
