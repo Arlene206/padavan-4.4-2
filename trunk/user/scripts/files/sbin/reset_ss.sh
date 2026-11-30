@@ -16,17 +16,64 @@ if { [ -L "$script_start" ] && [ -d "$script_start" ]; } ||
 	echo "reset_ss: unsafe existing start script target: $script_start" >&2
 	exit 1
 fi
-script_tmp=$(mktemp "$script_dir/.start_script.sh.XXXXXX") || {
-	echo "reset_ss: cannot stage start script in $script_dir" >&2
-	exit 1
-}
+script_tmp_dir=
+script_tmp=
 cleanup_script_tmp()
 {
-	if [ -n "$script_tmp" ]; then
-		rm -f "$script_tmp"
+	cleanup_status=0
+	if [ -n "$script_tmp_dir" ]; then
+		case "$script_tmp_dir" in
+			"$script_dir"/.start_script.sh.stage.*) ;;
+			*) return 1 ;;
+		esac
+		if [ -L "$script_tmp_dir" ] ||
+		   { [ -e "$script_tmp_dir" ] && [ ! -d "$script_tmp_dir" ]; }; then
+			echo "reset_ss: unsafe start-script staging directory: $script_tmp_dir" >&2
+			return 1
+		fi
+		if [ -d "$script_tmp_dir" ]; then
+			if [ -n "$script_tmp" ]; then
+				if [ -L "$script_tmp" ] ||
+				   { [ -e "$script_tmp" ] && [ ! -f "$script_tmp" ]; }; then
+					echo "reset_ss: unsafe staged start-script file: $script_tmp" >&2
+					cleanup_status=1
+				elif [ -e "$script_tmp" ] && ! rm -f "$script_tmp"; then
+					echo "reset_ss: cannot remove staged start-script file: $script_tmp" >&2
+					cleanup_status=1
+				fi
+			fi
+			if [ "$cleanup_status" -eq 0 ] && ! rmdir "$script_tmp_dir"; then
+				echo "reset_ss: cannot remove staging directory: $script_tmp_dir" >&2
+				cleanup_status=1
+			fi
+		fi
 	fi
+	if [ "$cleanup_status" -eq 0 ]; then
+		script_tmp=
+		script_tmp_dir=
+	fi
+	return "$cleanup_status"
 }
 trap 'cleanup_script_tmp' EXIT
+script_stage_attempt=0
+while [ "$script_stage_attempt" -lt 16 ]; do
+	script_stage_candidate="$script_dir/.start_script.sh.stage.$.$script_stage_attempt"
+	if (umask 077; mkdir "$script_stage_candidate") 2>/dev/null; then
+		script_tmp_dir=$script_stage_candidate
+		break
+	fi
+	script_stage_attempt=$((script_stage_attempt + 1))
+done
+if [ -z "$script_tmp_dir" ]; then
+	echo "reset_ss: cannot allocate private start-script staging directory in $script_dir" >&2
+	exit 1
+fi
+script_tmp="$script_tmp_dir/file"
+if ! (umask 077; set -C; : > "$script_tmp") ||
+   ! chmod 600 "$script_tmp"; then
+	echo "reset_ss: cannot create private staged start script: $script_tmp" >&2
+	exit 1
+fi
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -133,7 +180,10 @@ if ! mv -f "$script_tmp" "$script_start"; then
 	echo "reset_ss: cannot publish start script: $script_start" >&2
 	exit 1
 fi
-script_tmp=
+if ! cleanup_script_tmp; then
+	echo "reset_ss: published start script but cannot clean up its private stage" >&2
+	exit 1
+fi
 trap - EXIT HUP INT TERM
 
 if [ -z "$1" ] ; then

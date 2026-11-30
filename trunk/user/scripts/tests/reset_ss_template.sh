@@ -4,6 +4,13 @@ set -eu
 script_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 repo_root=$(CDPATH= cd -- "$script_dir/../../../.." && pwd)
 sandbox=$(mktemp -d "${TMPDIR:-/tmp}/reset-ss-template.XXXXXX")
+# The test harness may use host mktemp for its sandbox, production may not.
+mktemp()
+{
+	echo "unexpected mktemp use in reset_ss regression" >&2
+	return 127
+}
+
 real_rm=$(command -v rm)
 real_mkdir=$(command -v mkdir)
 trap '"$real_rm" -rf "$sandbox"' EXIT HUP INT TERM

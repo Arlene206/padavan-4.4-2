@@ -183,6 +183,8 @@ require("Compile and run MSD Lite nonblocking config source regression" in workf
         "MSD Lite FIFO regression must compile and execute in the storage workflow")
 
 mtd_storage = read("trunk/user/scripts/files/sbin/mtd_storage.sh")
+reset_ss_source = read("trunk/user/scripts/files/sbin/reset_ss.sh")
+reset_ss_test = read("trunk/user/scripts/tests/reset_ss_template.sh")
 opt_umount = read("trunk/user/optware/opt-umount.sh")
 opt_lock = read("trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh")
 opt_teardown_test = read("trunk/user/scripts/tests/optware_lifecycle_teardown.sh")
@@ -284,6 +286,15 @@ require('while [ "$attempt" -lt 16 ]; do' in mtd_stage_dir and
         'rmdir "$dir"' in mtd_stage_cleanup and
         "mktemp" not in mtd_storage,
         "MTD staging must be bounded, private and independent of disabled CONFIG_MKTEMP")
+require("mktemp" not in reset_ss_source and
+        'while [ "$script_stage_attempt" -lt 16 ]; do' in reset_ss_source and
+        '(umask 077; mkdir "$script_stage_candidate")' in reset_ss_source and
+        '(umask 077; set -C; : > "$script_tmp")' in reset_ss_source and
+        'chmod 600 "$script_tmp"' in reset_ss_source and
+        'rmdir "$script_tmp_dir"' in reset_ss_source and
+        'mktemp()' in reset_ss_test and
+        'unexpected mktemp use in reset_ss regression' in reset_ss_test,
+        "reset_ss must publish its template without disabled BusyBox CONFIG_MKTEMP")
 for mtd_test in (mtd_storage_test, mtd_storage_restore_test, mtd_storage_load_test,
                  mtd_storage_backup_test, mtd_storage_fill_test, mtd_storage_erase_reset_test):
     require('mktemp()' in mtd_test and 'unexpected mktemp use in MTD storage regression' in mtd_test,

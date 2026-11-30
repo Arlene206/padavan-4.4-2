@@ -1,3 +1,12 @@
+## 2026-11-30 — Remove reset_ss template generation dependency on disabled mktemp
+
+- Parent main SHA: `df683cca4fd2cf7f2a7edd51c170816293a41b39`.
+- Defect: `reset_ss.sh` allocated its same-directory temporary startup script with BusyBox `mktemp`, but the firmware config disables `CONFIG_MKTEMP`; storage reset/default seeding could therefore fail before publishing `start_script.sh`.
+- Replace the file allocator with a 16-attempt exclusive sibling-directory allocator, mode-0700 directory and mode-0600 no-clobber file. Publish by same-filesystem rename and remove the now-empty private directory; EXIT cleanup checks both staged file and directory.
+- Extend the deferred-template regression to make `mktemp` unavailable after its sandbox setup and update the storage source checker. Exact-SHA storage and XY-C1 Build/TRX/artifact Actions pending; no device L4 claim.
+
+---
+
 ## 2026-11-30 — Correct stale automount source-contract assertions
 
 - Parent main SHA: `887ca0234df89235169b30fa7f1f7c58981cd2c9`.
