@@ -1,24 +1,34 @@
 # Current resume checkpoint — 2026-11-30
 
-> This section supersedes older active-task summaries below. It was prepared from live refs at the time of this checkpoint. Re-read `refs/heads/main` before any write.
+> This section supersedes older active-task summaries below. It is a live checkpoint; re-read `refs/heads/main` before any write.
 
 ## Branch baseline
 
 - Repository: `Arlene206/padavan-4.4-2`
-- Current main parent for this slice: `eb7d164554d34a8edd00da1c18cd49c740d1fddb`
+- Current main parent for this checker-only slice: `3c304b2cdd7c0315f4deb8191ba6be2e05a519c8`
 - Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- Exact Networkmap checker correction commit `eb7d164554d34a8edd00da1c18cd49c740d1fddb` is now on main. Its Networkmap workflow #46393861901, AI docs #46393861755 and MiniUPnP/802.1x companion checks were in progress at last poll.
-- Earlier dd9b86b9 Networkmap C fixtures passed; its checker failed only on a line-wrap-sensitive matcher. The corrected contract is in eb7d1645.
-- NVRAM audit #46393249363 completed successfully on dd9b86b9; XY-C1 #46393249394 was last observed building, with TRX/artifact not yet confirmed.
-- No physical router, modem or printer L4 result is claimed.
+- Networkmap SO_ERROR errno fix and wrapped-call checker correction are on main at `dd9b86b9` / `eb7d1645`; exact Networkmap #46393861901, AI docs #46393861755 and MiniUPnP/802.1x companion checks PASS on `eb7d1645`.
+- LPRng bounded lock EINTR, LOCK_UN, fallback errno, descriptor-zero and SIGCHLD/fork rollback regressions passed on exact SHA `132e3da6` (#46391682563); AI docs #46391682520 also PASS.
+- USB modem source commit `3c304b2cdd7c0315f4deb8191ba6be2e05a519c8` added the shared eight-retry metadata reader and injected regression fixture. Exact run #46395076354 passed every C compile/run fixture, including this new test, then failed only at the final WDM/NDIS source contract because it still expected the old test-output string. This checker-only commit corrects that marker; exact rerun is pending.
+- On `3c304b2c`, AI handoff #46395076488 PASS. XY-C1 #46395076399, Process inventory #46395076002 and NVRAM audit #46395076012 were still running at last poll; TRX/artifact must be confirmed on the same production source SHA.
+- No physical router, modem or printer L4 validation is claimed.
 
 ## Immediate validation follow-up
 
-After this source commit, inspect the exact `eb7d1645` Networkmap checker run and this commit's USB modem read retry workflow. The Networkmap C fixtures had passed on dd9b86b9; only the source-checker line-wrap contract needed correction.
+Inspect the exact USB modem rerun for this checker correction. Its GNU89/Werror/ASan/UBSan fixtures, including bounded read retries at both metadata sites, already passed on `3c304b2c`; the only failure was a stale expected PASS string in the inline workflow source checker.
 
 ## Current first task
 
-The USB modem identity metadata reader now uses one bounded eight-retry EINTR budget for both its bulk read and trailing-byte probe. Verify this commit's exact-SHA GNU89/Werror/ASan/UBSan regression and source contract, repair any genuine failure, and then continue cross-userland stability/security work.
+The metadata read EINTR implementation is committed, and the workflow marker correction is this slice. Verify the exact checker rerun, then continue an independent userland stability/security defect. Keep Build, TRX and artifact validation bound to the same production-source SHA.
+
+## Verification boundaries
+
+- Host GNU89/Werror/ASan/UBSan regression success is L2 evidence only.
+- XY-C1 Build + TRX validation + artifact upload is L3 only when all three PASS for the same source SHA.
+- Physical router/modem/printer behavior remains L4 NOT VERIFIED unless a real device test is recorded.
+- Preserve: source fix → regression → atomic commit → exact-SHA Actions; continue independent work while PENDING.
+
+---
 
 ## Recent known atomic commits in this work stream
 

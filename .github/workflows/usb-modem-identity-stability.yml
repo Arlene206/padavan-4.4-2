@@ -865,7 +865,7 @@ jobs:
               'modem_node_usb_identity_matches("1-1", 7, "1-1", 8)',
               'modem_node_usb_identity_node_is_eligible("1-1", 7, "1-1", 7, 2, 0, -1, 1)',
               'modem_node_usb_identity_node_is_eligible("1-1", 7, "1-1", 7, 4, 0, 4, 1)',
-              "USB modem node identity and private metadata staging: PASS",
+              "USB modem node identity, bounded metadata reads and private staging: PASS",
           ):
               assert marker in test
 

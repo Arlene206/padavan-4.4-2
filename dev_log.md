@@ -1,3 +1,13 @@
+## 2026-11-30 — Align USB modem workflow contract with expanded metadata-read regression
+
+- Parent main SHA: `3c304b2cdd7c0315f4deb8191ba6be2e05a519c8`.
+- Exact USB modem run #46395076354 compiled and ran every GNU89/Werror/ASan/UBSan C fixture successfully, including the new bounded metadata-read tests for both the bulk read and trailing-byte probe.
+- The final WDM/NDIS source-contract step failed at its existing test-output marker assertion: the fixture's success text was intentionally expanded to `USB modem node identity, bounded metadata reads and private staging: PASS`, but the workflow still expected the former shorter message. This was a stale checker expectation, not a C regression failure.
+- Update that one expected marker. No production source changes in this checker-only slice; exact USB modem rerun is required.
+- Exact AI handoff #46395076488 passed. XY-C1 #46395076399 was still in progress at last poll; no TRX/artifact result was yet confirmed on the same source SHA.
+
+---
+
 ## 2026-11-30 — Bound USB modem metadata reads under repeated EINTR
 
 - Parent main SHA: `eb7d164554d34a8edd00da1c18cd49c740d1fddb`.
