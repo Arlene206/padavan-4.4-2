@@ -25,12 +25,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Compile the production utility with injected write/close wrappers
+      - name: Compile the production utility with injected create/write/close wrappers
         run: |
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
             -fno-omit-frame-pointer -ffunction-sections -fdata-sections \
             -Dclose=udpxy_test_close -Dwrite=udpxy_test_write \
+            -Dcreat=udpxy_test_creat \
             -Itrunk/user/udpxy/src \
             -c trunk/user/udpxy/src/util.c -o /tmp/udpxy_util.o
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

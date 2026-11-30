@@ -82,8 +82,11 @@ save_buffer( const void* buf, size_t len, const char* filename )
     fd = creat( filename,
             (mode_t)(S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH) );
     if( -1 == fd ) {
+        int err = errno ? errno : EIO;
+        errno = err;
         perror("creat");
-        return 1;
+        errno = err;
+        return -1;
     }
 
     for( p = (const char*)buf, nw = 0, left = len; left > 0; ) {

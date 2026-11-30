@@ -11,6 +11,19 @@
 
 static int injected_close_errno;
 static int injected_write_errno;
+static int injected_creat_errno;
+
+int
+udpxy_test_creat(const char *path, mode_t mode)
+{
+    if (injected_creat_errno) {
+        int err = injected_creat_errno;
+        injected_creat_errno = 0;
+        errno = err;
+        return -1;
+    }
+    return creat(path, mode);
+}
 
 ssize_t
 udpxy_test_write(int fd, const void *buffer, size_t count)
@@ -89,6 +102,12 @@ main(void)
            (ssize_t)(sizeof(payload) - 1));
     verify_file(path, payload, (ssize_t)(sizeof(payload) - 1));
     assert(unlink(path) == 0);
+
+    /* Create failure must not masquerade as one byte written. */
+    injected_creat_errno = EACCES;
+    errno = 0;
+    assert(save_buffer(payload, sizeof(payload) - 1, path) == -1);
+    assert(errno == EACCES);
 
     puts("UDPXY save_buffer close-error regression: PASS");
     return 0;

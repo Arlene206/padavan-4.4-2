@@ -1,3 +1,12 @@
+## 2026-11-30 — Return a negative error when UDPXY save_buffer cannot create its target
+
+- `save_buffer()` returns an `ssize_t` byte count on success and `-1` for write/close failures, but its `creat()` failure branch returned positive `1`. Callers could interpret failed file creation as a successful one-byte write.
+- Return `-1` on create failure and restore the captured errno after `perror("creat")`. Add injected EACCES coverage linked against production `util.c`; the fixture retains delayed close EIO, preservation of a prior write EACCES, and normal-success cases.
+- Parent close/write regression #46376784604 PASS on source SHA `de942ad4c1e986f1ab1ec66d094596b33bc7a988`. The latest parent AI handoff contract #46377626610 PASS after the part-047 rolling-log rotation. Parent XY-C1 #46377008308 remains in progress at Build XY-C1, with TRX and artifact steps pending; this production-source change requires a fresh exact-SHA build.
+- The new create-failure case and updated source checker are pending exact-head Actions. No local compile or MIPS/router runtime result is claimed.
+
+---
+
 ## 2026-11-30 — Batch-rotate the development log after exact-head validation
 
 - Exact-head AI handoff workflow `#46377008443` failed because `dev_log.md` had reached 120 dated records; the validator requires the oldest 100 complete entries to be archived before another root record is committed.
