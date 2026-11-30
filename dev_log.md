@@ -1,3 +1,13 @@
+## 2026-11-30 — Echo ASUS infosvr discovery transaction IDs in replies
+
+- Parent main SHA: `0bf77ae4503decb7f00a37b53164cf039153f8f4`; the production response fix, GNU89 sanitizer dispatch regression, source-contract update, infosvr roadmap row, handoff and this log entry are one atomic main commit.
+- `IBOX_COMM_PKT_HDR.Info` is the request transaction identifier. `process_packet()` correctly cleared its reused 512-byte response buffer and applied a read-only opcode allowlist, but it rebuilt only ServiceID, PacketType and OpCode. Every GETINFO / GETINFO_MANU response therefore carried Info=0 instead of correlating with the request. Existing dispatch coverage accidentally asserted this broken zero value.
+- The response now copies `hdr->Info` into `hdr_res->Info` only after the GETINFO / GETINFO_MANU whitelist succeeds. Unsupported mutating opcodes still return without a response. The dispatcher test checks aligned and unaligned GETINFO transaction echo and a second distinct GETINFO_MANU identifier; the Python source contract pins the production assignment and its position after the whitelist.
+- `.github/workflows/infosvr-packet-stability.yml` already path-filters the production file, dispatcher test and checker; the existing XY-C1 source path filter also covers `infosvr.c`, so no workflow changes were required.
+- Exact parent status: Networkmap #46342459519 and AI handoff docs #46342459616 are IN_PROGRESS; parent XY-C1 #46342459552 is IN_PROGRESS before Build XY-C1. Ancestor p910nd #46341985986 and LPRng #46341408412 regressions PASS.
+- New exact-SHA infosvr host/sanitizer/source-contract and XY-C1 Build/TRX/artifact checks are pending. No local compile or physical-router L4 is claimed.
+
+---
 ## 2026-11-30 — Fix Networkmap DHCP lease helper's invalid void return
 
 - Parent main SHA: 06d866fb4e6e2b1933cabfde961d552e4130d73d; production source, Networkmap checker, handoff and root log are committed atomically in THIS commit.

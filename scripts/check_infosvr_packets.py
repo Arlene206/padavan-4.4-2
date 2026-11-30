@@ -97,7 +97,9 @@ assert "hdr->OpCode == hdr_res->OpCode" not in processor
 supported_guard = processor.index("if (hdr->OpCode != NET_CMD_ID_GETINFO && hdr->OpCode != NET_CMD_ID_GETINFO_MANU)")
 response_reset = processor.index("memset(packet_res, 0, sizeof(packet_res_storage.bytes))")
 response_header = processor.index("hdr_res->ServiceID =")
-assert supported_guard < response_reset < response_header
+response_info = processor.index("hdr_res->Info = hdr->Info;")
+response_switch = processor.index("switch (hdr->OpCode)")
+assert supported_guard < response_reset < response_header < response_info < response_switch
 assert "only the implemented read-only opcodes" in processor.lower().lower()
 base_guard = processor.index("infosvr_packet_length_valid((size_t)packet_len, sizeof(header))")
 service_read = processor.index("hdr->ServiceID")
@@ -390,7 +392,9 @@ for path in paths:
 
 assert "NET_CMD_ID_SETINFO" in dispatch_test
 assert "duplicate unsupported command" in dispatch_test
-assert "response->Info == 0" in dispatch_test
+assert "response->Info == 0x24681357U" in dispatch_test
+assert "response->Info == 0x89abcdefU" in dispatch_test
+assert "hdr_res->Info = hdr->Info;" in processor
 assert "memcmp(response->MacAddress, info->PrinterInfo, sizeof(response->MacAddress)) == 0" in dispatch_test
 assert "infosvr accepts unaligned input and clears cached replies: PASS" in dispatch_test
 

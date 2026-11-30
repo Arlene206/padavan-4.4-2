@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Latest main parent for this Networkmap DHCP lease-helper cleanup: `06d866fb4e6e2b1933cabfde961d552e4130d73d`; p910nd printer-lock ownership hardening and its exact-SHA regression passed on this parent. UDPXY RTP and XUPnD fixes remain in verified history.
+- Latest main parent for this ASUS infosvr transaction-ID correlation slice: `0bf77ae4503decb7f00a37b53164cf039153f8f4`; the preceding Networkmap DHCP lease-helper correction is committed on this parent and exact-head CI #46342459519 is IN_PROGRESS. p910nd printer-lock ownership hardening and its exact-SHA regression #46341985986 PASS; UDPXY RTP and XUPnD fixes remain in verified history.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; the root `BACKUP_BRANCH_DO_NOT_TOUCH.md` was read. Do not modify it.
 - Remote branch inventory contains only `main` and the named frozen backup.
 - Legacy PR #1 is closed and unmerged. All 13 changed paths were reviewed against current main: CA-failure propagation, OpenSSL 3 EVP_MAC helper, package integration and associated tests/workflow already exist on main in later or stronger form; no port is required. Do not develop on the legacy PR branch.
@@ -17,6 +17,9 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Verified source milestones
 
+- `0bf77ae4503decb7f00a37b53164cf039153f8f4`: Networkmap `lookup_dhcp_list()` now uses a bare return when the DHCP lease file is unavailable and removes unused locals/counter. Exact networkmap signal-stability workflow #46342459519 is IN_PROGRESS; its source contract has not yet completed.
+- `06d866fb4e6e2b1933cabfde961d552e4130d73d`: p910nd lock metadata requires a regular, single-link inode owned by the effective daemon UID and not group/other writable; new lock files use mode 0600. Exact p910nd SIGPIPE/lock regression #46341985986 PASS.
+- `14a27188866996859a58273240ac6102f1c76e6f`: LPRng zero ACK is sent as one binary byte using the MSG_NOSIGNAL socket-send adapter; exact LPRng regression #46341408412 PASS.
 - ff64b194ad733fcdc33f3cf24fca068614fcac48: MiniUPnP NAT-PMP/PCP/SSDP truncated UDP datagrams rejected before parser dispatch; exact SHA UDP #46319682115 PASS.
 - 781fd47760a0de67e261eaea59cd4fe65a4d62df: optional NFQUEUE IPv4/UDP frame validation and netlink truncation check; exact #46320510093 PASS; optional MIPS runtime NOT VERIFIED.
 - cc0f0e6148e526a10b978b2819ea054b303a7b23: 802.1x async signal callback deferral and select fd bounds; checker correction e4346a622d168025917fc246579e3e48c3dffc3c validated #46321407336 SUCCESS.
@@ -33,20 +36,19 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Remove a stale return-value implementation from Networkmap's DHCP lease hostname lookup:
+Verify the ASUS infosvr transaction-correlation fix on its exact pushed SHA:
 
-- lookup_dhcp_list() is declared static void, but its missing-lease-file branch returns the local integer ret. This is a C constraint violation (compiler diagnostic: return with a value in a void function); ret is never assigned and does not represent a meaningful status.
-- The helper also declares an unused i and a conditional IPv6 ip6_count that is only incremented and never read. Remove the stale variables and use a bare return when /tmp/dnsmasq.leases cannot be opened.
-- Extend the existing Networkmap source contract to pin the void return semantics and missing-file early exit. The current networkmap-signal-stability workflow already triggers on networkmap.c and scripts/check_networkmap_signals.py; no workflow edits are needed.
-
+- `trunk/user/infosvr/src/infosvr.c` now copies `hdr->Info` into the response header after enforcing the GETINFO / GETINFO_MANU read-only opcode whitelist. The previous response-buffer reset correctly cleared stale data but also left every response transaction identifier at zero.
+- The dispatcher regression checks GETINFO correlation for aligned and unaligned request buffers, then verifies GETINFO_MANU echoes a different 32-bit transaction identifier. `scripts/check_infosvr_packets.py` pins the production assignment and expected nonzero test values, including assignment ordering after the opcode allowlist.
+- `.github/workflows/infosvr-packet-stability.yml` already includes the production source, dispatcher test and source checker in push filters; XY-C1 already watches the firmware source. No workflow edit was needed.
+- Check exact-head infosvr host/sanitizer and source-contract Actions plus XY-C1 Build, TRX and artifact upload. The parent SHA's earlier firmware result is not evidence for this changed production source.
 ## Verification boundary
 
-- Parent main SHA: 06d866fb4e6e2b1933cabfde961d552e4130d73d.
-- p910nd lock ownership regression #46341985986 PASS on that exact SHA (GNU89/-Werror, ASan/UBSan and production-source contract).
-- AI handoff documentation #46341985978 PASS; NVRAM transaction audit #46341985972 PASS, including raw userland ioctl/kernel API caller audit.
-- XY-C1 firmware validation #46341985998 remains IN_PROGRESS at Build XY-C1; firmware-input detection and atomic musl sys/queue installation passed, while TRX verification and artifact upload remained pending at last poll.
-- No local host compile, cross-build, TRX validation or physical-router L4 is claimed. Frozen backup remains untouched.
-
+- Parent main SHA for this atomic infosvr source/test/checker/roadmap/handoff/log slice: `0bf77ae4503decb7f00a37b53164cf039153f8f4`.
+- Parent networkmap signal-stability regression/source contract #46342459519 is IN_PROGRESS at the signal-deferral test; the remaining GNU89 regressions and source contract are pending. AI docs #46342459616 is IN_PROGRESS.
+- Parent XY-C1 #46342459552 is IN_PROGRESS with setup complete but Build XY-C1 not yet started; TRX/artifact are pending. This infosvr source change requires a fresh exact-SHA firmware result.
+- Exact-head infosvr regression/source contract and new XY-C1 result are pending for this change. p910nd exact-head regression #46341985986 PASS on ancestor `06d866fb4e6e2b1933cabfde961d552e4130d73d`. No local repository checkout/build was possible in this environment; no local compile, firmware TRX or physical-router L4 is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. The closed legacy PR #1 remains preservation-only.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, including the source/test/build baseline, current branch tip, relevant exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
@@ -58,11 +60,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Verify exact-SHA Networkmap signal-stability workflow after the DHCP lease-helper correction; require all GNU89/-Werror ASan/UBSan unit regressions and the updated production-source contract to pass.
-2. Check XY-C1 #46341985998 for final Build XY-C1, TRX verification and artifact-upload conclusions; pending is not PASS.
-3. Continue another independent userland reliability/security source fix while unrelated Actions remain pending; diagnose exact-SHA failures instead of waiting.
-4. Preserve the frozen backup; do not repeat bootstrap recovery or closed PR #1 review.
-
+1. Fetch live `main` and inspect the push-triggered infosvr packet-stability workflow for that exact SHA; require all GNU89/Werror ASan/UBSan tests and the Python source contract to pass.
+2. Inspect the corresponding exact-SHA XY-C1 Build, TRX verification and artifact upload; do not treat pending or skipped build steps as success.
+3. If either check fails, diagnose and fix it on main; otherwise continue with another independent userland reliability/security defect without waiting for unrelated pending Actions.
+4. Do not repeat the completed p910nd/LPRng fixes, bootstrap recovery, frozen-backup inspection or closed PR #1 review. Preserve the frozen backup.
 ## Mandatory end-of-session handoff checkpoint
 
 Every session MUST perform a handoff checkpoint before ending. If the current handoff, source baseline and first action remain accurate, leave the handoff untouched; never create a no-op commit merely to synchronize documentation.

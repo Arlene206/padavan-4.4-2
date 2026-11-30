@@ -203,6 +203,8 @@ void *process_packet(int fd, void *packet, int packet_len, char *ifname)
 	hdr_res->ServiceID = NET_SERVICE_ID_IBOX_INFO;
 	hdr_res->PacketType = NET_PACKET_TYPE_RES;
 	hdr_res->OpCode = hdr->OpCode;
+	/* Preserve the request transaction identifier for client correlation. */
+	hdr_res->Info = hdr->Info;
 
 	switch (hdr->OpCode) {
 	case NET_CMD_ID_GETINFO:

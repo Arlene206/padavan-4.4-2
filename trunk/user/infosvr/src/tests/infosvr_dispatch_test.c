@@ -121,6 +121,7 @@ main(void)
 	assert(response->ServiceID == NET_SERVICE_ID_IBOX_INFO);
 	assert(response->PacketType == NET_PACKET_TYPE_RES);
 	assert(response->OpCode == NET_CMD_ID_GETINFO);
+	assert(response->Info == 0x24681357U);
 
 	/* The regular aligned-frame path must retain the same response contract. */
 	response = (IBOX_COMM_PKT_RES_EX *)process_packet(
@@ -129,7 +130,7 @@ main(void)
 	assert(response->ServiceID == NET_SERVICE_ID_IBOX_INFO);
 	assert(response->PacketType == NET_PACKET_TYPE_RES);
 	assert(response->OpCode == NET_CMD_ID_GETINFO);
-	assert(response->Info == 0);
+	assert(response->Info == 0x24681357U);
 	/* GETINFO has an 8-byte base header; bytes after it are payload, not an extended MAC. */
 
 	info = (PKT_GET_INFO *)((unsigned char *)response + sizeof(IBOX_COMM_PKT_RES));
@@ -137,6 +138,14 @@ main(void)
 	assert(memcmp(info->MacAddress, local_mac, sizeof(local_mac)) == 0);
 	assert(strcmp((char *)info->SSID, "ssid") == 0);
 
-	puts("infosvr accepts unaligned input and clears cached replies: PASS");
+	/* Manufacturer discovery must echo a distinct transaction identifier too. */
+	prepare_request(&frame, NET_CMD_ID_GETINFO_MANU, 0x89abcdefU, NULL);
+	response = (IBOX_COMM_PKT_RES_EX *)process_packet(
+		-1, frame.bytes, sizeof(IBOX_COMM_PKT_HDR), "br0");
+	assert(response != NULL);
+	assert(response->OpCode == NET_CMD_ID_GETINFO_MANU);
+	assert(response->Info == 0x89abcdefU);
+
+	puts("infosvr echoes discovery transaction IDs and clears cached replies: PASS");
 	return 0;
 }
