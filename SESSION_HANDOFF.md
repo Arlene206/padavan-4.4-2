@@ -2,30 +2,28 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Parent main for this slice: 4ce38b6e7a1777ace0b9dd612f9f45a4f1179145. Direct-to-main only. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never write to it. PR #1 remains closed/unmerged. Startup recovery is complete; do not repeat it.
-- Multi-file commits use one complete tree and one non-forced expected-SHA main update. No branches/PRs.
+- Repository: Arlene206/padavan-4.4-2. Current main parent: df4cd7707c1a7e3828d9acb67d5e65401212475d. Direct-to-main only. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it. PR #1 remains closed/unmerged. Startup recovery is complete; do not repeat it.
+- Multi-file work uses one complete tree and one non-forced expected-SHA update to main.
 
 ## Recent exact-SHA evidence
 
-- On 4ce38b6e7a1777ace0b9dd612f9f45a4f1179145: comgt host #46499605999 completed/success; AI handoff #46499606060 completed/success; XY-C1 #46499606028 in_progress; Process inventory #46499606244 completed/success; NVRAM audit #46499627974 in_progress.
-- Prior 08d0fa8578114a57634f575ce684f35142c03f39 comgt host #46499043930 PASS and AI docs #46499043671 PASS. Earlier WAITFOR host #46498614635 PASS.
-- XY-C1 must pass production-input detection, Build, TRX and artifact on one exact SHA before claiming firmware L3.
+- df4cd7707c1a7e3828d9acb67d5e65401212475d: AI handoff documentation contract #46500144519 PASS. Comgt host #46500144586 FAIL at the new path helper test before the Python source contract; the canary buffer is 8 bytes, so "/etc/" + "abc" is 8 payload bytes and cannot fit with its NUL. This is a test-fixture error, not a production-source failure. The test now uses "/etc/" + "ab" (7 payload bytes), then verifies the next byte is rejected.
+- Same-SHA XY-C1 run #46500144603 was at Cross-build XY-C1 firmware (job #142135617963) when last checked; TRX and artifact were pending. Its result validates the new CLI/env product source if build, TRX and artifact all pass on this same SHA.
+- Earlier comgt parser/serial/WAITFOR/token host passes: #46499043930, #46498614635. Do not conflate their status with this source commit.
 
 ## Active task
 
-- Fixed unchecked PRINT and EXEC command composition: repeated PRINT fragments and EXEC's "exec " prefix plus a full-length script command could overflow global msg[1024]. PRINT now uses bounded append/format; EXEC uses bounded copy/append. Empty LOG no longer indexes msg[-1].
-- Now bounding external CLI/environment paths: COMGTDEVICE, -d, positional script filename, and fallback /etc/comgt/<script> path used unchecked fixed-buffer copies/appends. The fallback prefix also makes near-capacity script filenames overflow. The script filename status message is now bounded as well.
-- Overlong device/script paths fail closed before path use; a long but valid script filename can still run even if its verbose status string must use a generic fallback.
+- The CLI/environment path fix is committed in df4cd7707c1a7e3828d9acb67d5e65401212475d: bounded COMGTDEVICE, -d, argv scriptfile, and /etc/comgt fallback concatenation; bounded verbose status.
+- Corrected only the new test's boundary fixture: a path payload equal to the entire 8-byte test buffer had been mistakenly marked as a fitting case, despite needing a terminating NUL. Production code is unchanged in this correction.
 
 ## Verification boundary
 
-- Parent 4ce38b6e7a1777ace0b9dd612f9f45a4f1179145 exact-head comgt and AI workflow statuses above should be refreshed; its XY Build is not a validation of this new source commit.
-- New command-line path tests and source contract are included in the same GNU89/Werror/ASan/UBSan host runner. Exact-head host/AI must PASS before L2.
-- New source commit requires same-SHA XY production-input detection, Build, TRX and artifact before L3. No MIPS/uClibc runtime, modem hardware or physical router L4 claim.
+- The production source change is in df4cd7707c1a7e3828d9acb67d5e65401212475d; its own XY-C1 run #46500144603 must finish Build/TRX/artifact before claiming firmware L3.
+- The corrected helper C test rerun and source contract must pass on this correction SHA before host L2. No MIPS/uClibc runtime or physical modem/router claim.
 
 ## Exact first action for the next GPT
 
-Fetch live main; inspect exact-head comgt host/source contract and AI docs, then XY-C1 Build/TRX/artifact. If target CI remains pending, continue another independent userland security/stability slice. Do not repeat startup recovery or touch the frozen backup.
+Fetch live main; inspect exact-head comgt host and AI runs. Check the df4cd7707c1a7e3828d9acb67d5e65401212475d XY-C1 Build/TRX/artifact and do not infer completion from Build alone. Then continue the next clear comgt/Padavan userland memory-safety slice. Do not repeat startup recovery or touch backup.
 
 ## Mandatory handoff checkpoint
 

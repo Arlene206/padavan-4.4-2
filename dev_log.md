@@ -1,3 +1,11 @@
+## 2026-11-30 — Correct comgt path regression fixture boundary
+
+- Exact host run #46500144586 failed at test_path_buffer_composition_boundaries before the source contract. The test used an 8-byte char array and expected the 8-byte payload "/etc/abc" to fit; it did not leave room for the required NUL terminator.
+- Corrected the fixture to test the exact-fit 7-byte payload "/etc/ab", then reject the next byte without modifying the destination. Production code was not changed.
+- AI documentation contract #46500144519 PASS. XY-C1 #46500144603 on production source SHA df4cd7707c1a7e3828d9acb67d5e65401212475d was still building at last poll; TRX/artifact pending.
+
+---
+
 ## 2026-11-30 — Bound comgt command-line and environment paths
 
 - Fixed-buffer device and script paths accepted external COMGTDEVICE, -d and positional argv values with unchecked strcpy. The fallback loader also concatenated /etc/comgt/ plus the filename without checking combined capacity.

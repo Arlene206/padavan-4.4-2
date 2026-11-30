@@ -357,12 +357,12 @@ static void test_path_buffer_composition_boundaries(void)
     guarded.before = 0xa5;
     guarded.after = 0x5a;
     assert(comgt_string_copy(guarded.data, sizeof(guarded.data), "/etc/") == 0);
-    assert(comgt_string_append(guarded.data, sizeof(guarded.data), "abc") == 0);
-    assert(strcmp(guarded.data, "/etc/abc") == 0);
+    assert(comgt_string_append(guarded.data, sizeof(guarded.data), "ab") == 0);
+    assert(strcmp(guarded.data, "/etc/ab") == 0);
     errno = 0;
-    assert(comgt_string_append(guarded.data, sizeof(guarded.data), "123") == -1);
+    assert(comgt_string_append(guarded.data, sizeof(guarded.data), "c") == -1);
     assert(errno == EOVERFLOW);
-    assert(strcmp(guarded.data, "/etc/abc") == 0);
+    assert(strcmp(guarded.data, "/etc/ab") == 0);
     assert(guarded.before == 0xa5 && guarded.after == 0x5a);
 
     guarded.data[0] = '\0';
