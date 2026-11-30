@@ -42,6 +42,7 @@
 #include "lpd_fork_failure_policy.h"
 #include "lpd_socket_send_policy.h"
 #include "lpd_printer_io_policy.h"
+#include "lpd_printer_fd_policy.h"
 #include "lpd_busy_request_policy.h"
 #include "lpd_queue_name_policy.h"
 
@@ -428,6 +429,8 @@ int main(int argc, char *argv[])
 	int existing_state;
     struct timeval select_timeout;
 
+	/* Descriptor zero is valid; keep -1 as the unopened sentinel. */
+	fd_print = -1;
 	pidfile_state = read_lpd_pidfile(&pid);
 	if (pidfile_state < 0) {
 		syslog(LOG_ERR, "cannot read lpd pid file safely: %m");
@@ -1533,7 +1536,7 @@ int check_par_usb_prn()//JY: 20031104 change to int from void
 }
 void checkstatus_usb_par()
 {
-	if(fd_print <= 0 || fd_print == NULL){
+	if (!lpd_printer_fd_is_valid(fd_print)) {
 		check_prn_status("Off-line", "");
 	}
 	else {

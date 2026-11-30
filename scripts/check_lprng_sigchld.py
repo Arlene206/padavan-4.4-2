@@ -9,6 +9,9 @@ assert ioctl_header < ioctl_helper, "ioctl must be declared before the early pri
 assert source.count("#include <sys/ioctl.h>") == 1
 printer_policy = Path("trunk/user/LPRng/src/src/include/lpd_printer_io_policy.h").read_text()
 printer_test = Path("trunk/user/LPRng/src/src/tests/lpd_printer_io_policy.c").read_text()
+dispatch_source = Path("trunk/user/LPRng/src/src/common/lpd_dispatch.c").read_text()
+fd_policy = Path("trunk/user/LPRng/src/src/include/lpd_printer_fd_policy.h").read_text()
+fd_test = Path("trunk/user/LPRng/src/src/tests/lpd_printer_fd_policy.c").read_text()
 start = source.rindex("void sig_child(int sig)")
 opening = source.index("{", start)
 depth = 0
@@ -62,6 +65,30 @@ for forbidden in ("fopen(", "fprintf(", "fclose(", "syslog(", "kill("):
     assert forbidden not in cleanup_handler, "unsafe cleanup-handler work: " + forbidden
 
 remove_handler = handler_body("void sig_remove(int sig)")
+
+# A file descriptor returned by open(2) may be zero when stdin is closed.
+# Keep -1 as the unopened/error sentinel, and use the same policy for dispatch
+# and the externally visible printer-status helper.
+printer_fd_main = handler_body("int main(int argc, char *argv[])")
+assert printer_fd_main.index("fd_print = -1;") < printer_fd_main.index(
+    "pidfile_state = read_lpd_pidfile(&pid)")
+printer_fd_status = handler_body("void checkstatus_usb_par()")
+assert "lpd_printer_fd_is_valid(fd_print)" in printer_fd_status
+assert "fd_print <= 0" not in printer_fd_status
+dispatch_receive_start = dispatch_source.index("case REQ_RECV:")
+dispatch_receive_end = dispatch_source.index("case REQ_DSHORT:", dispatch_receive_start)
+dispatch_receive = dispatch_source[dispatch_receive_start:dispatch_receive_end]
+assert '#include "lpd_printer_fd_policy.h"' in dispatch_source
+assert "lpd_printer_fd_is_valid(fd_print)" in dispatch_receive
+assert dispatch_receive.index("lpd_printer_fd_is_valid(fd_print)") < dispatch_receive.index("Receive_job(")
+assert "fd_print <= 0" not in dispatch_receive
+assert "return fd >= 0;" in fd_policy
+for marker in ("test_negative_descriptor_is_invalid",
+               "test_descriptor_zero_is_valid",
+               "test_positive_descriptor_is_valid",
+               "LPR printer descriptor validity policy: PASS"):
+    assert marker in fd_test, marker
+
 assert "int saved_errno = errno;" in remove_handler
 assert "kill(lptstatus.pid, SIGKILL)" in remove_handler
 assert "errno = saved_errno;" in remove_handler

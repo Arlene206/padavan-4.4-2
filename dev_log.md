@@ -1,3 +1,13 @@
+## 2026-11-30 — Accept printer descriptor zero as a valid LPR device handle
+
+- Parent main SHA: `3d4927776d0b2038396479df46d74d44316572e1`.
+- Defect: LPR request dispatch and printer-status reporting treated `fd_print == 0` as an unopened/failed printer. If standard input is closed, POSIX `open()` may legitimately return descriptor zero, causing valid print requests to be discarded and the printer to be shown offline.
+- Initialize the global printer descriptor to the explicit `-1` unopened sentinel before daemon setup; centralize descriptor validity as `fd >= 0`; use that policy in both the REQ_RECV path and printer-status helper.
+- Add GNU89 regression cases for negative sentinels, descriptor zero and ordinary positive descriptors. Wire the fixture into the existing LPRng ASan/UBSan workflow and extend its production-source contract.
+- Exact-head LPRng, AI handoff and same-source XY-C1 Build/TRX/artifact checks are pending at commit creation. No hardware printer/runtime result is claimed.
+
+---
+
 ## 2026-11-30 — Correct LPRng flock unlock operation
 
 - Parent main SHA: `53a75190bec151a5cdb7f21d558ab80444c3f79a`.

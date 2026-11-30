@@ -45,6 +45,7 @@
 #include "krb5_auth.h"
 #include "lpd_dispatch.h"
 #include "lpd_busy_request_policy.h"
+#include "lpd_printer_fd_policy.h"
 
 #include <bin_sem_asus.h>
 #include <nvram_linux.h>
@@ -88,7 +89,7 @@ void Dispatch_input(int *talk, char *input , int ignore_busy)	// by Jiahao for U
 				fd_print=open("/dev/usb/lp0", O_RDWR);
 			else
 				fd_print=open("/dev/lp0", O_RDWR);
-			if((fd_print <= 0) ||(fd_print == NULL))
+			if (!lpd_printer_fd_is_valid(fd_print))
 			{
 				//printf("device open error\n");//JY1113
 				return(0);//JY1120: exit
