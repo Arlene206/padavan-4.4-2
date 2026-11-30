@@ -2,32 +2,35 @@
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; base main for this handoff refresh: `95c4ff4e2294c6c52e93dcc96c25fdb1b416f291`. Direct-main complete-tree atomic commits; expected-SHA, non-forced ref update only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Startup recovery already completed; do not repeat it.
-- `dev_log.md` history is preserved (95 newest-first entries after this slice); future entries must be prepended, never replace prior history.
+- Repository `Arlene206/padavan-4.4-2`; current source base `1a397ded8b488dcc4600de75495f35f39daa1c40` includes a separate COMGT script-duration validation change. This documentation commit is parented to that live main. Direct-main complete-tree atomic commits; expected-SHA, non-forced ref update only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Startup recovery already completed; do not repeat it.
+- `dev_log.md` full history is preserved; 98 newest-first records after this update. Prepend future entries; do not replace prior history.
 
 ## Exact-SHA evidence
 
-- Shared POSIX file-lock and SysV binary semaphore regression #46506352955 PASS on `4d7ce9346336a72d319e9cb8740ca61ead727369`; the new same-process reinitialization test plus existing cross-process attach/held-lock tests all passed. AI handoff contract #46506353059 PASS.
-- NVRAM transaction-boundary audit #46506352840 PASS on `4d7ce9346336a72d319e9cb8740ca61ead727369`, including raw userland/ioctl and kernel-caller checks.
-- COMGT source-contract/regression #46505897312 PASS on `34323bd2f85d58666d827d4757ce680cee8ed123`; AI handoff #46505897392 PASS.
-- FRP lifecycle #46504514173 and AI handoff #46504514015 PASS on `1bf8548fc9901b666e8918079a301eb38f0a851b`.
-- XY-C1 Build, TRX verification and artifact upload all PASS on production-input SHA `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06`, run #46503842297; artifact ID `15418413774` (12,877,945 bytes). L3 evidence is tied only to that production SHA; no later-source L3 or physical-router L4 claim.
+- LPRng Checkread/Checkwrite workflow #46512830763 PASS on production/test SHA `b50d3d5b91ff6d0b47540f9bc09db5d552f4b548`: source contracts, GNU89 ASan/UBSan compile and timeout-bounded FIFO/symlink/regular-file regression all SUCCESS. This covers the Checkwrite `O_CREAT|O_NOFOLLOW` policy. XY-C1 #46512830752 on b50 was still IN_PROGRESS at last poll; do not claim L3 yet.
+- LPRng SIGCHLD reaper workflow #46512830827 PASS on b50. Process lifecycle inventory #46512830966 PASS on b50. AI handoff docs #46512830877 PASS on b50. NVRAM transaction boundary audit #46512830531 remained IN_PROGRESS at last poll.
+- The new current main `1a397ded8b488dcc4600de75495f35f39daa1c40` is a separate COMGT script-duration validation source commit parented to b50. Its COMGT workflow #46513130016, XY-C1 #46513129702 and AI docs #46513129802 were IN_PROGRESS at last observation. Preserve this concurrent COMGT work and check its exact SHA.
+- SmartDNS production SHA `aa3b13363e1568d80d53f62a1c9cab274e69e78e`: XY-C1 #46509315446 PASS for Build, TRX verification and artifact upload; artifact `15421639088` (12,876,727 bytes). Process lifecycle #46509647242 and DNSMasq #46509646986 PASS on checker/docs descendant `cb0fd2f1fea9b9608cfd784441767263838ffde0`; AI docs #46511014335 PASS on `95c4ff4e2294c6c52e93dcc96c25fdb1b416f291`. L3 is tied to aa3 only; physical-router L4 remains NOT VERIFIED.
+- Shared POSIX file-lock/SysV semaphore regression #46506352955 and NVRAM boundary audit #46506352840 PASS on `4d7ce9346336a72d319e9cb8740ca61ead727369`; AI docs #46506353059 PASS.
+- COMGT baud-rate overflow regression #46512227068 PASS on `bfa348550107e30f91652fff7cda8d9319f06a05`; the concurrent 1a source change has its own exact COMGT run pending.
+- FRP lifecycle #46504514173 and AI docs #46504514015 PASS on `1bf8548fc9901b666e8918079a301eb38f0a851b`.
 
 ## Active task
 
-- SmartDNS Adbyby false-negative fix is host-verified: Process inventory/lifecycle workflow #46509647242 PASS, DNSMasq lifecycle #46509646986 PASS, AI handoff #46509647154 PASS, all on descendant SHA `cb0fd2f1fea9b9608cfd784441767263838ffde0`. That commit changes checker/docs only; production helper/test implementation is unchanged from `aa3b13363e1568d80d53f62a1c9cab274e69e78e`.
-- XY-C1 run #46509315446 on production SHA `aa3b13363e1568d80d53f62a1c9cab274e69e78e` remains IN_PROGRESS. Its SmartDNS procfs verification step PASS; `Build XY-C1` is still active and TRX/artifact steps are pending. Do not claim L3 until all three complete successfully on that same SHA.
-- While firmware CI remains pending, continue another independent, concrete stability/security fix from the P1/P2 roadmap; do not block on the firmware run and do not repeat startup recovery.
+- LPRng `Checkwrite()` now adds `O_NOFOLLOW` whenever the effective open flags include `O_CREAT`. This protects privileged spool lock/hold-file creation from final-component symlink redirection while preserving non-creating device/printer/log symlink compatibility. Its exact host regression is PASS (#46512830763 on b50).
+- Confirm target-build evidence on the latest production SHA. XY-C1 #46512830752 on b50 was still running; newer descendant XY-C1 #46513129702 on 1a is also running because the concurrent COMGT commit moved main. Do not claim L3 until Build XY-C1, TRX verification and artifact upload all succeed on a single exact production SHA containing the LPRng change.
+- Continue another independent stability/security item while build/audit workflows run. Do not repeat bootstrap or touch the frozen backup.
 
 ## Current source slice
 
-- SmartDNS defect: `smartdns_named_process_state()` used `pidof` status 1 with empty output as authoritative ABSENT, even though the shared lifecycle helper explicitly treats this BusyBox result as ambiguous until procfs has been scanned.
-- The helper retains strict canonical-space PID validation when `pidof` succeeds and uses shared `pl_process_state` only to disambiguate status 1. Regressions cover a live synthetic Adbyby process omitted by `pidof` (must still trigger DNS ownership transition) and an incomplete proc entry (must return UNKNOWN without NVRAM writes). The initial exact iterations exposed and corrected a tab-delimiter regression, two missing `esac` closures, and an overly brittle checker indentation assertion. Process workflow #46509647242 and DNSMasq lifecycle #46509646986 then PASS on `cb0fd2f1fea9b9608cfd784441767263838ffde0`; AI handoff #46509647154 PASS. XY-C1 production run #46509315446 remains in progress at Build; TRX/artifact pending.
-- Base main for this handoff refresh: `95c4ff4e2294c6c52e93dcc96c25fdb1b416f291`; preceding exact checker/docs SHA `cb0fd2f1fea9b9608cfd784441767263838ffde0`. Production source SHA for this SmartDNS fix: `aa3b13363e1568d80d53f62a1c9cab274e69e78e`. Process #46509647242 and DNSMasq #46509646986 PASS on cb0; AI handoff #46511014335 PASS on `95c4ff4e2294c6c52e93dcc96c25fdb1b416f291`. XY-C1 remains IN_PROGRESS on the production SHA.
+- `trunk/user/LPRng/src/src/common/fileopen.c::Checkwrite()` applies the policy after composing the effective flags, so it covers both `create=1` and an `O_CREAT` bit already present in `rw`. The policy adds no other flag changes.
+- The regression verifies: `O_CREAT` symlink open returns `ELOOP`; non-creating symlink open still succeeds; target contents remain `abc`. Exact source-check, GNU89 ASan/UBSan compile and runtime test all passed on b50.
+- SmartDNS Adbyby false-negative fix is L3 verified on exact source `aa3b133...` as listed above; no physical-device L4 claim.
 
 ## Exact first action for the next GPT
 
-- First fetch exact run #46509315446 and its latest job steps. Confirm `Build XY-C1`, `Verify TRX output`, and artifact upload on production SHA `aa3b13363e1568d80d53f62a1c9cab274e69e78e`; if still pending, keep implementing another independent P1/P2 defect. Process #46509647242 and DNSMasq #46509646986 PASS on `cb0fd2f1fea9b9608cfd784441767263838ffde0`; AI docs #46511014335 PASS on base SHA `95c4ff4e2294c6c52e93dcc96c25fdb1b416f291`. This handoff refresh needs its own exact AI docs result. Do not repeat bootstrap or modify the frozen backup.
+- Fetch live main and latest exact-SHA Actions for `1a397ded8b488dcc4600de75495f35f39daa1c40`: inspect XY-C1 #46513129702 (Build/TRX/artifact), COMGT #46513130016 and AI docs #46513129802, plus the still-running NVRAM audit #46512830531 on b50. The LPRng host test #46512830763 already PASS on b50; use a successful exact descendant Build/TRX/artifact to close its L3. If builds remain pending, continue an independent P1/P2 source fix rather than waiting.
+- Keep all direct-main updates atomic and expected-SHA/non-forced; never modify `backup/pre-plugin-overhaul-2026-11-14` or repeat startup recovery.
 
 ## Mandatory handoff checkpoint
 

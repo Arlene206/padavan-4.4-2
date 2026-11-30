@@ -1,3 +1,11 @@
+## 2026-11-30 — Prevent symlink redirection on LPRng Checkwrite-created files
+
+- `Checkwrite()` opened `O_CREAT` targets without `O_NOFOLLOW`. Its privileged spool lock/hold-file call sites could follow a substituted final-component symlink and redirect writes to an unintended target.
+- Added a narrow policy: add `O_NOFOLLOW` only when the effective final `open()` flags include `O_CREAT` (whether requested by `create` or supplied through `rw`). Existing non-creating printer/device/log opens retain legacy symlink behavior.
+- Added regression coverage: `O_CREAT` through an existing symlink fails with `ELOOP`; a non-creating symlink open remains allowed; the referenced file contents remain unchanged. Exact LPRng workflow #46512830763 PASS on source SHA `b50d3d5b91ff6d0b47540f9bc09db5d552f4b548` (source contract, GNU89 ASan/UBSan compile and runtime regression all SUCCESS). XY-C1 #46512830752 was still IN_PROGRESS on that SHA at last poll; L3 is not claimed.
+
+---
+
 ## 2026-11-30 — Validate COMGT duration values before conversion and delay arithmetic
 
 - `getdvalue()` previously parsed with `sscanf("%f")` into an uninitialized local and never checked conversion success or trailing input. Negative, NaN/Inf and out-of-range values could then reach an undefined float-to-unsigned conversion; `senddelay` and `flash` also multiplied unchecked centiseconds by 10,000 in signed `long`.
@@ -22,7 +30,7 @@
 - The first follow-up on `56dd9082b6f99f640b04796d84cb720f41b7675d` exposed a syntax error: the restored one-line PID-delimiter `case` was missing its closing `esac`. Close the case explicitly and add a checker assertion that guards the nesting. Exact process/firmware rerun pending.
 - Exact DNSMasq run #46508914472 on `b229f64f929570af092ddb317af339f3fbcdc556` found the second parser defect at line 26: the per-PID validation `case` inside the `for` loop also lacked its closing `esac`. The outer case closure had allowed parsing to advance far enough to expose this next omission. This commit closes the loop case and adds a checker assertion. Exact process/firmware reruns pending.
 - Exact DNSMasq run #46509315253 on `aa3b13363e1568d80d53f62a1c9cab274e69e78e` passed shell syntax but failed the new source checker because its expected `esac` indentation did not match the nested loop. Replace the brittle full-line string with separate structural checks for the PID case marker and the correctly indented closure. Exact process/firmware reruns pending.
-- Exact process-lifecycle regression #46509647242, DNSMasq lifecycle #46509646986, and AI handoff contract #46509647154 all PASS on descendant checker/docs SHA `cb0fd2f1fea9b9608cfd784441767263838ffde0`. The production SmartDNS helper remains identical to `aa3b13363e1568d80d53f62a1c9cab274e69e78e`; XY-C1 run #46509315446 is still IN_PROGRESS on that production SHA (`Build XY-C1` active; TRX and artifact upload pending). No L3 or hardware L4 claim.
+- Process inventory/lifecycle #46509647242 and DNSMasq lifecycle #46509646986 PASS on checker/docs descendant `cb0fd2f1fea9b9608cfd784441767263838ffde0`; AI docs #46511014335 PASS on `95c4ff4e2294c6c52e93dcc96c25fdb1b416f291`. XY-C1 #46509315446 completed Build, TRX verification and artifact upload successfully on production source `aa3b13363e1568d80d53f62a1c9cab274e69e78e`; artifact `15421639088` (12,876,727 bytes). L3 is verified on that exact production SHA only; physical-router L4 remains NOT VERIFIED.
 - Handoff/roadmap record commit `95c4ff4e2294c6c52e93dcc96c25fdb1b416f291` passed exact AI handoff contract #46511014335; the handoff/log refresh below keeps the production L3 state explicitly pending.
 - The first exact AI handoff run #46508228293 exposed a missing required `## Active task` heading in the new checkpoint; this schema issue is corrected in this commit and its exact rerun is pending.
 
