@@ -56,25 +56,29 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 
 SmartDNS firmware temporary staging was converted away from the board-disabled BusyBox `mktemp` applet.
 
-- Production SHA `efbde876753cbcc4c9c0c0fb5d41a9242d9fbab8` adds `smartdns_temp_file_create()` / `smartdns_temp_file_cleanup()` and routes SmartDNS configuration, INI-state and Adblock staging through a same-directory exclusive mode-0700 temporary directory containing a mode-0600 stage file. Successful publication remains atomic through same-directory rename.
-- The allocator names private directories with both the current shell PID and a bounded collision-attempt suffix. The rejecting-`mktemp` regression exercises unique sibling stages, permissions, cleanup, successful deduplicated publication and last-good preservation after injected AWK/rename failures.
-- CI contract corrections are in `b8e1cfbd1d46f55728e50ff777ef529a0aaa5fa5` and `8036ac53b6000df3847b6337556b8c763ab0a0e8`; the latter also corrected the YAML heredoc indentation. Source commit `d8cff1b83db62c14cd70a1a4109efb0526119ea3` changed the allocator suffix from a literal-dot form to PID-based `$$` and added a checker assertion, but that assertion itself incorrectly expected `tmp.$.`. The current commit corrects it to match the production PID-plus-attempt suffix.
+- Production SHA `efbde876753cbcc4c9c0c0fb5d41a9242d9fbab8` adds `smartdns_temp_file_create()` / `smartdns_temp_file_cleanup()` and routes SmartDNS config, INI-state and Adblock staging through an exclusive same-directory mode-0700 directory with a mode-0600 stage file. Successful publication remains atomic through same-directory rename.
+- The allocator uses shell PID plus a bounded collision-attempt suffix. The rejecting-`mktemp` regression checks unique sibling stages, permissions, cleanup, deduplicated publication and last-good preservation after AWK/rename failures.
+- CI correction sequence: `b8e1cfbd` fixed stale INI/adblock checker expectations; `8036ac53` fixed the DNSMasq checker and YAML heredoc indentation; `d8cff1b8` changed the path to include `$$` and then added a stale checker assertion; `d2b5c178` corrected that assertion. The next fix updates the DNSMasq checker for an eleventh rollback branch added when private staging allocation itself fails, and restores the exact mandatory handoff checkpoint text required by the AI-doc contract.
 
 ## Verification boundary
 
-- Current main SHA before this checker repair: `d8cff1b83db62c14cd70a1a4109efb0526119ea3`.
-- Exact-head Process lifecycle inventory #46355644641 PASS.
-- DNSMasq #46355644628 and Process fail-closed #46355644609 FAIL only at the same stale `scripts/check_smartdns_lifecycle.py:29` assertion (`tmp.$.`); all preceding SmartDNS shell lifecycle/config regressions in those jobs passed.
-- USB storage workflow #46355644588 and XY-C1 #46355644575 are IN_PROGRESS on this exact SHA. No target Build/TRX/artifact completion is claimed yet.
-- Host shell tests do not establish target MIPS/uClibc runtime or hardware L4. Physical router behavior remains NOT VERIFIED.
+- Current main SHA before this correction: `d2b5c17849c088001a1a99d79cbc95401dcb17cf`.
+- On `d2b5c178`, DNSMasq #46355886091 failed only at `scripts/check_smartdns_dnsmasq_config.py:453`: the checker expected ten startup rollback call sites, but the source now has eleven, including rollback on private-stage allocation failure. All preceding SmartDNS shell/config/firewall regression cases passed.
+- AI handoff docs #46355886158 failed because this handoff omitted the exact mandatory-checkpoint sentence/heading required by its contract; the wording is restored below.
+- Process fail-closed #46355886048 was IN_PROGRESS at last observation. On parent `d8cff1b8`, USB storage #46355644588 PASS, Process inventory #46355644641 PASS, and XY-C1 #46355644575 remained IN_PROGRESS. Build/TRX/artifact completion is not claimed.
+- Host regressions do not establish target MIPS/uClibc runtime or hardware L4; router behavior remains NOT VERIFIED.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Every session MUST perform a handoff checkpoint before ending. Inspect the live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect only Actions whose `head_sha` matches it. Check the new exact-head DNSMasq, Process fail-closed, USB storage, Process inventory and XY-C1 runs after this checker repair.
-2. If the same checker or a newly exposed contract fails, inspect its first causal log and make the smallest atomic correction. If checks are pending, continue an independent high-priority RC/service stability slice rather than waiting.
-3. Claim firmware L3 only after Build XY-C1, TRX verification and artifact upload have all passed on the same production-source SHA. Do not equate a checker-only SHA with a product-source L3 result.
-4. Keep the frozen backup immutable; do not repeat the completed DUID, IGMPproxy, FRP TLS, Networkmap NBNS or Dropbear host-key audits.
+1. Fetch live `main` and inspect only Actions whose `head_sha` exactly matches it. Verify the new DNSMasq, AI handoff and Process fail-closed runs for this correction.
+2. If an exact-head checker fails, inspect the first causal log and correct only that contract or production defect. Continue independent RC/service stability work while other checks are pending; do not wait idly.
+3. Claim firmware L3 only after Build XY-C1, TRX verification and artifact upload all pass on the same production-source SHA. The current XY-C1 run is on `d8cff1b8`, not the docs/checker-only parent.
+4. Keep the frozen backup immutable. Do not repeat the completed DUID, IGMPproxy, FRP TLS, Networkmap NBNS, Dropbear host-key or SmartDNS private-staging implementation audits.
 
 ## Mandatory end-of-session handoff checkpoint
 
-Every session MUST inspect current main, exact-head Actions, first failing steps, source/test baseline and validation boundary. Update this handoff only when material state changes; never create no-op commits to synchronize documentation.
+Every session MUST perform a handoff checkpoint before ending and leave an accurate first action for the next GPT. If the current handoff remains accurate, leave it untouched; do not create a no-op commit merely to synchronize SHA strings.

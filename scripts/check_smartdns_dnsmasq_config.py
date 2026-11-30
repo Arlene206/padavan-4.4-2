@@ -450,7 +450,8 @@ rollback = body(smartdns, "smartdns_start_config_rollback")
 assert "nvram set sdns_enable=0" in rollback
 assert "Stop_smartdns" in rollback
 assert "DNSMasq 回滚未完成" in rollback
-assert start.count("smartdns_start_config_rollback") == 10
+assert start.count("smartdns_start_config_rollback") == 11
+assert 'smartdns_temp_file_create "$smartdns_Conf" || {' in start
 # The two daemon-exec failure branches must each roll back staged DNS state.
 assert start.count('smartdns_start_config_rollback "$smartdns_launch_status"') == 2
 assert "SmartDNS process launch failed" in start

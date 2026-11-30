@@ -1,3 +1,11 @@
+## 2026-11-30 — Align SmartDNS startup rollback and handoff contracts
+
+- DNSMasq #46355886091 on parent `d2b5c17849c088001a1a99d79cbc95401dcb17cf` passed the SmartDNS launch, process, firewall, DNSMasq, NVRAM and atomic-config shell regressions, then failed at the final source contract because `Start_smartdns()` now contains 11 rollback call sites (the additional branch handles failure to allocate the private config stage) while the checker still expected 10. The checker now asserts the eleventh call and pins the allocation-failure rollback branch.
+- AI docs #46355886158 failed because the current handoff had lost the mandatory exact checkpoint heading/sentence. The required conditional-edit/no-op wording and end-of-session accuracy checkpoint are restored. Process fail-closed #46355886048 was IN_PROGRESS at last poll.
+- Earlier same-source evidence on `d8cff1b8`: USB storage #46355644588 PASS and Process inventory #46355644641 PASS; XY-C1 #46355644575 remained IN_PROGRESS. No Build/TRX/artifact or hardware L4 claim is made.
+
+---
+
 ## 2026-11-30 — Correct SmartDNS private-stage PID identity contract
 
 - Production SHA `efbde876753cbcc4c9c0c0fb5d41a9242d9fbab8` removes the firmware-disabled BusyBox `mktemp` dependency from SmartDNS config, INI-state and Adblock staging using exclusive sibling directories (0700) and private stage files (0600); same-directory atomic rename and failure cleanup are retained.
