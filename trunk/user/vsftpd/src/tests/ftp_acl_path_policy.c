@@ -510,6 +510,91 @@ test_hidden_share_marker_fails_closed(void)
 }
 
 
+static int
+test_upload_descriptor_identity_revalidation(void)
+{
+  char template[] = "/tmp/ftp-upload-identity-XXXXXX";
+  char *root;
+  int dir_fd = -1, file_fd = -1, replacement_fd = -1;
+  int cleanup_allowed = 0, result = 1;
+  struct stat opened, named, replacement;
+
+  root = mkdtemp(template);
+  if (!root) {
+    perror("create upload identity fixture");
+    return 1;
+  }
+  dir_fd = open(root, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  if (dir_fd < 0) {
+    perror("open upload identity fixture");
+    goto out;
+  }
+
+  file_fd = ftp_acl_path_open_upload_entry(
+      dir_fd, "target", 1, 0, 0600, &cleanup_allowed);
+  if (file_fd < 0 || !cleanup_allowed || fstat(file_fd, &opened) != 0 ||
+      ftp_acl_path_verify_upload_file_entry_at(dir_fd, "target", &opened) != 0) {
+    fprintf(stderr, "new upload entry failed descriptor/name identity validation\n");
+    goto out;
+  }
+
+  if (linkat(dir_fd, "target", dir_fd, "hardlink", 0) != 0) {
+    perror("create upload hard-link race fixture");
+    goto out;
+  }
+  errno = 0;
+  if (ftp_acl_path_verify_upload_file_entry_at(dir_fd, "target", &opened) == 0 ||
+      errno != EACCES) {
+    fprintf(stderr, "upload entry revalidation accepted a newly-linked inode\n");
+    goto out;
+  }
+  if (unlinkat(dir_fd, "hardlink", 0) != 0) {
+    perror("remove upload hard-link race fixture");
+    goto out;
+  }
+
+  if (renameat(dir_fd, "target", dir_fd, "target.saved") != 0) {
+    perror("replace upload target fixture");
+    goto out;
+  }
+  replacement_fd = openat(dir_fd, "target",
+      O_CREAT | O_EXCL | O_RDWR | O_CLOEXEC, 0600);
+  if (replacement_fd < 0 || write(replacement_fd, "replacement", 11) != 11 ||
+      fstatat(dir_fd, "target", &replacement, AT_SYMLINK_NOFOLLOW) != 0 ||
+      fstatat(dir_fd, "target.saved", &named, AT_SYMLINK_NOFOLLOW) != 0) {
+    perror("install upload pathname replacement");
+    goto out;
+  }
+
+  errno = 0;
+  if (ftp_acl_path_verify_upload_file_entry_at(dir_fd, "target", &opened) == 0 ||
+      errno != ESTALE || opened.st_dev != named.st_dev ||
+      opened.st_ino != named.st_ino ||
+      (replacement.st_dev == opened.st_dev && replacement.st_ino == opened.st_ino)) {
+    fprintf(stderr, "upload descriptor was accepted after its authorized leaf was replaced\n");
+    goto out;
+  }
+
+  result = 0;
+out:
+  if (replacement_fd >= 0)
+    close(replacement_fd);
+  if (file_fd >= 0)
+    close(file_fd);
+  if (dir_fd >= 0) {
+    (void)unlinkat(dir_fd, "target", 0);
+    (void)unlinkat(dir_fd, "target.saved", 0);
+    (void)unlinkat(dir_fd, "hardlink", 0);
+    close(dir_fd);
+  }
+  if (rmdir(root) != 0 && result == 0) {
+    perror("remove upload identity fixture");
+    result = 1;
+  }
+  return result;
+}
+
+
 int
 main(void)
 {
@@ -550,7 +635,8 @@ main(void)
   struct stat st, canonical_st, cleanup_st, replacement_st;
   char *created;
 
-  if (test_share_read_permission_policy() != 0 ||
+  if (test_upload_descriptor_identity_revalidation() != 0 ||
+      test_share_read_permission_policy() != 0 ||
       test_hidden_share_marker_fails_closed() != 0 ||
       test_write_entry_canonical_parent_metadata() != 0 ||
       test_share_permission_records() != 0 ||

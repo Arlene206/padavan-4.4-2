@@ -805,6 +805,48 @@ ftp_acl_path_resolve_write_entry(const char *path, char *resolved_parent,
  * failed upload can never mistake a pre-existing file for a rollback target.
  */
 static int
+ftp_acl_path_verify_upload_file_entry_at(int dir_fd, const char *leaf,
+                                         const struct stat *opened)
+{
+  struct stat named;
+
+  if (dir_fd < 0 || !leaf || !*leaf || strchr(leaf, '/') ||
+      strcmp(leaf, ".") == 0 || strcmp(leaf, "..") == 0 || !opened) {
+    errno = EINVAL;
+    return -1;
+  }
+  if (ftp_acl_path_is_internal_metadata(leaf)) {
+    errno = EACCES;
+    return -1;
+  }
+  if (!S_ISREG(opened->st_mode)) {
+    errno = EINVAL;
+    return -1;
+  }
+  if (opened->st_nlink != 1) {
+    errno = EACCES;
+    return -1;
+  }
+  if (fstatat(dir_fd, leaf, &named, AT_SYMLINK_NOFOLLOW) != 0)
+    return -1;
+  if (!S_ISREG(named.st_mode)) {
+    errno = EINVAL;
+    return -1;
+  }
+  if (named.st_nlink != 1) {
+    errno = EACCES;
+    return -1;
+  }
+  if (opened->st_dev != named.st_dev ||
+      opened->st_ino != named.st_ino) {
+    errno = ESTALE;
+    return -1;
+  }
+  return 0;
+}
+
+
+static int
 ftp_acl_path_open_upload_entry(int dir_fd, const char *leaf, int exclusive,
                                int append, mode_t mode, int *cleanup_allowed)
 {
@@ -827,8 +869,16 @@ ftp_acl_path_open_upload_entry(int dir_fd, const char *leaf, int exclusive,
   if (exclusive) {
     file_fd = openat(dir_fd, leaf,
                      flags | O_CREAT | O_EXCL, mode);
-    if (file_fd >= 0)
-      *cleanup_allowed = 1;
+    if (file_fd < 0)
+      return -1;
+    if (fstat(file_fd, &opened) != 0 ||
+        ftp_acl_path_verify_upload_file_entry_at(dir_fd, leaf, &opened) != 0) {
+      saved_errno = errno ? errno : EIO;
+      close(file_fd);
+      errno = saved_errno;
+      return -1;
+    }
+    *cleanup_allowed = 1;
     return file_fd;
   }
 
@@ -839,6 +889,13 @@ ftp_acl_path_open_upload_entry(int dir_fd, const char *leaf, int exclusive,
    */
   file_fd = openat(dir_fd, leaf, flags | O_CREAT | O_EXCL, mode);
   if (file_fd >= 0) {
+    if (fstat(file_fd, &opened) != 0 ||
+        ftp_acl_path_verify_upload_file_entry_at(dir_fd, leaf, &opened) != 0) {
+      saved_errno = errno ? errno : EIO;
+      close(file_fd);
+      errno = saved_errno;
+      return -1;
+    }
     *cleanup_allowed = 1;
     return file_fd;
   }
@@ -848,31 +905,15 @@ ftp_acl_path_open_upload_entry(int dir_fd, const char *leaf, int exclusive,
   file_fd = openat(dir_fd, leaf, flags, mode);
   if (file_fd < 0)
     return -1;
-  if (fstat(file_fd, &opened) != 0) {
-    saved_errno = errno;
+  if (fstat(file_fd, &opened) != 0 ||
+      ftp_acl_path_verify_upload_file_entry_at(dir_fd, leaf, &opened) != 0) {
+    saved_errno = errno ? errno : EIO;
     close(file_fd);
     errno = saved_errno;
     return -1;
   }
-  if (!S_ISREG(opened.st_mode)) {
-    close(file_fd);
-    errno = EINVAL;
-    return -1;
-  }
-  if (opened.st_nlink != 1) {
-    close(file_fd);
-    errno = EACCES;
-    return -1;
-  }
   return file_fd;
 }
-
-/*
- * Linux has no unlink-by-file-descriptor or conditional unlinkat operation.
- * Move the leaf atomically into an effective-UID-owned 0700 directory first;
- * the quarantined name cannot be replaced through the public upload directory
- * while its inode is checked.
- */
 static int
 ftp_acl_path_cleanup_directory_name(char *name, size_t name_size)
 {
