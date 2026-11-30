@@ -99,47 +99,144 @@ int bin_sem_post()
 	return semop (semid_bs, operations, 1);
 }
 
-int file_lock(char *tag)
+#ifndef BIN_SEM_LOCK_DIR
+#define BIN_SEM_LOCK_DIR "/var/lock"
+#endif
+
+/*
+ * POSIX record locks belong to a process, not to an individual descriptor.
+ * Closing any descriptor for a locked inode releases all of that process's
+ * locks on the inode. Track active lock paths before opening so a rejected
+ * same-process reentry does not leak another descriptor.
+ */
+struct file_lock_registry_entry {
+	int fd;
+	char path[64];
+	struct file_lock_registry_entry *next;
+};
+
+static struct file_lock_registry_entry *file_lock_registry;
+static pid_t file_lock_registry_pid;
+
+static void
+file_lock_registry_prepare(void)
+{
+	pid_t current_pid = getpid();
+	struct file_lock_registry_entry *entry;
+
+	if (file_lock_registry_pid == current_pid)
+		return;
+
+	/* POSIX record locks are not inherited across fork(). */
+	while (file_lock_registry) {
+		entry = file_lock_registry;
+		file_lock_registry = entry->next;
+		(void)close(entry->fd);
+		free(entry);
+	}
+	file_lock_registry_pid = current_pid;
+}
+
+static int
+file_lock_registry_contains(const char *path)
+{
+	struct file_lock_registry_entry *entry;
+
+	for (entry = file_lock_registry; entry; entry = entry->next) {
+		if (strcmp(entry->path, path) == 0)
+			return 1;
+	}
+	return 0;
+}
+
+static void
+file_lock_registry_remove(int fd)
+{
+	struct file_lock_registry_entry **cursor = &file_lock_registry;
+
+	while (*cursor) {
+		struct file_lock_registry_entry *entry = *cursor;
+
+		if (entry->fd == fd) {
+			*cursor = entry->next;
+			free(entry);
+			return;
+		}
+		cursor = &entry->next;
+	}
+}
+
+int
+file_lock(char *tag)
 {
 	char fn[64];
 	struct flock fl;
-	int fd_lock = -1;
-	pid_t ppid, fpid;
+	struct file_lock_registry_entry *entry;
+	int fd_lock, path_length, saved_errno;
+	pid_t ppid;
 
-	snprintf(fn, sizeof(fn), "/var/lock/%s.lock", tag);
-	if ((fd_lock = open(fn, O_CREAT | O_RDWR, 0666)) < 0)
+	if (!tag) {
+		errno = EINVAL;
 		return -1;
-
-	fpid = 0;
-	ppid = getpid();
-
-	if (read(fd_lock, &fpid, sizeof(fpid))) {
-		if (ppid == fpid) {
-			// don't close the file here as that will release all locks
-			return -1;
-		}
 	}
 
+	file_lock_registry_prepare();
+	path_length = snprintf(fn, sizeof(fn), "%s/%s.lock",
+			       BIN_SEM_LOCK_DIR, tag);
+	if (path_length < 0 || (size_t)path_length >= sizeof(fn)) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+
+	/* Preserve the legacy nested-call refusal without opening/leaking an fd. */
+	if (file_lock_registry_contains(fn))
+		return -1;
+
+	entry = (struct file_lock_registry_entry *)malloc(sizeof(*entry));
+	if (!entry)
+		return -1;
+	entry->fd = -1;
+	memcpy(entry->path, fn, (size_t)path_length + 1U);
+	entry->next = NULL;
+
+	fd_lock = open(fn, O_CREAT | O_RDWR, 0666);
+	if (fd_lock < 0) {
+		saved_errno = errno;
+		free(entry);
+		errno = saved_errno;
+		return -1;
+	}
+
+	ppid = getpid();
 	memset(&fl, 0, sizeof(fl));
 	fl.l_type = F_WRLCK;
 	fl.l_pid = ppid;
-
 	if (fcntl(fd_lock, F_SETLKW, &fl) < 0) {
-		close(fd_lock);
+		saved_errno = errno;
+		(void)close(fd_lock);
+		free(entry);
+		errno = saved_errno;
 		return -1;
 	}
 
-	lseek(fd_lock, 0, SEEK_SET);
-	write(fd_lock, &ppid, sizeof(ppid));
+	/* Keep the PID as diagnostic metadata, not as the lock authority. */
+	(void)lseek(fd_lock, 0, SEEK_SET);
+	(void)write(fd_lock, &ppid, sizeof(ppid));
 
+	entry->fd = fd_lock;
+	entry->next = file_lock_registry;
+	file_lock_registry = entry;
 	return fd_lock;
 }
 
-void file_unlock(int fd_lock)
+void
+file_unlock(int fd_lock)
 {
 	if (fd_lock >= 0) {
-		ftruncate(fd_lock, 0);
-		close(fd_lock);
+		file_lock_registry_prepare();
+		file_lock_registry_remove(fd_lock);
+		(void)ftruncate(fd_lock, 0);
+		(void)close(fd_lock);
 	}
 }
 

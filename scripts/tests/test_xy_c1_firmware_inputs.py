@@ -32,6 +32,16 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertFalse(is_non_firmware_input("trunk/user/dns-forwarder/dns-forwarder.sh"))
         self.assertIn('      - "trunk/user/shared/scripts/process_lifecycle.sh"', workflow)
 
+    def test_shared_file_lock_production_source_triggers_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        source_path = '      - "trunk/user/shared/src/bin_sem_asus.c"'
+        # XY-C1 currently runs on push and workflow_dispatch, not pull_request.
+        self.assertEqual(workflow.count(source_path), 1)
+        self.assertFalse(is_non_firmware_input("trunk/user/shared/src/bin_sem_asus.c"))
+        self.assertTrue(is_non_firmware_input(
+            "trunk/user/shared/tests/bin_sem_asus_file_lock.c"
+        ))
+
     def test_networkmap_production_sources_trigger_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         source_path = '      - "trunk/user/networkmap/**"'

@@ -1,3 +1,9 @@
+## 2026-11-30 — Shared POSIX file-lock reentrancy and stale PID metadata
+
+- Confirmed a process-wide descriptor leak in `trunk/user/shared/src/bin_sem_asus.c:file_lock()`: each same-process reentry opened the lock inode, detected its PID marker, and returned `-1` without closing the descriptor. Closing that second descriptor would release all POSIX record locks held by the process for the inode, so the old code intentionally retained it; repeated reentry could exhaust the daemon's descriptor table. The PID marker could also falsely reject a free lock after an interrupted process exit and PID reuse.
+- Added a process-local active-path registry checked before `open()`, preserving the existing `-1` nested-call contract without another descriptor. The PID marker remains diagnostic only; `F_SETLKW` is the cross-process lock authority. After `fork()`, the child closes inherited registry descriptors because POSIX record locks are not inherited. Path truncation now fails with `ENAMETOOLONG`.
+- Added a GNU89/Werror/ASan/UBSan regression for 128 nested attempts with stable FD count, stale same-PID metadata, and parent/child record-lock exclusion. The XY-C1 detector test and push path filter now classify the production shared object as a firmware input. Isolated host execution passed before commit; exact-head shared regression and XY-C1 Build/TRX/artifact Actions are pending. MIPS/uClibc and physical-router L4 are not claimed.
+
 ## 2026-11-30 — Correct handoff heading rejected by exact-SHA documentation contract
 
 - The Ralink IAPP signal-safety source commit `53d9a36f551073c7a8d6bb9b216284c430b4ccac` passed its dedicated GNU89/Werror ASan/UBSan regression (#46442304858), Process inventory (#46442304802), Ralink lifecycle host job (#46442304951), 802.1x signal/FD_SET (#46442305105), MiniUPnP UDP (#46442305071) and MiniUPnP select (#46442304818).
