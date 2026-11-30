@@ -1,3 +1,13 @@
+## 2026-11-30 — Use the HTTPD syslog identifier in NAT capture error reporting
+
+- Parent main SHA: `9bdf93d7b28b268abe6005bf7beed1ef2614b596`.
+- Exact XY-C1 run #46450673115 on production source `33ddb0a1a464ff13135e172a89ce53ab1d88ec72` failed during the firmware compile at `httpd/src/ralink.c:474`: `LOGNAME` was undeclared. This is a compile-time defect in the new NAT pipe error path, not an infrastructure failure.
+- Use the existing `SYSLOG_ID_HTTPD` identifier from `httpd.h`; pin the logger identifier in the NAT source checker and explicitly include `ralink.c` in the XY-C1 HTTPD source-trigger regression.
+- HTTPD run #46450672921 compiled and executed the lease-file and command-output GNU89/ASan/UBSan regressions successfully, then failed in the source checker because the pull_request path list omitted the new NAT policy/test/checker. The matching path entries were added to both push and pull_request in main commit `9bdf93d7`; exact source-triggered rerun is pending.
+- Firmware Build/TRX/artifact are not verified; the previous target build stopped at the HTTPD compiler error before TRX verification.
+
+---
+
 ## 2026-11-30 — Wire NAT command-pipe regression into pull-request triggers
 
 - Exact HTTPD run #46450672921 on `33ddb0a1`: DNSMasq lease contract and both GNU89/Werror/ASan/UBSan binaries passed; NAT source checker failed because new policy/test/checker paths were added to push but omitted from pull_request.

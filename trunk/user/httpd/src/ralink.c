@@ -471,7 +471,7 @@ ej_nat_table(int eid, webs_t wp, int argc, char **argv)
 		command_status = httpd_command_stream_close(fp);
 		if (command_status < 0 || !WIFEXITED(command_status) ||
 		    WEXITSTATUS(command_status) != 0)
-			logmessage(LOGNAME, "iptables NAT table listing command failed (status=%d)",
+			logmessage(SYSLOG_ID_HTTPD, "iptables NAT table listing command failed (status=%d)",
 				   command_status);
 	}
 

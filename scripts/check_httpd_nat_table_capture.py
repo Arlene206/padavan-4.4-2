@@ -23,6 +23,7 @@ assert "httpd_command_stream_close(fp)" in nat
 assert "/tmp/nat.log" not in nat
 assert "_eval(" not in nat
 assert "fopen(" not in nat
+assert "logmessage(SYSLOG_ID_HTTPD," in nat
 
 assert 'popen(command, "r")' in policy
 assert "pclose(stream)" in policy
