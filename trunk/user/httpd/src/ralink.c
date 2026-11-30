@@ -51,12 +51,12 @@
 #include "httpd_dnsmasq_lease_file_policy.h"
 
 static FILE *
-open_dnsmasq_lease_stream(void)
+open_httpd_lease_stream(const char *path)
 {
 	int fd, saved_errno;
 	FILE *fp;
 
-	fd = httpd_open_regular_file_nofollow("/tmp/dnsmasq.leases");
+	fd = httpd_open_regular_file_nofollow(path);
 	if (fd < 0)
 		return NULL;
 
@@ -249,7 +249,7 @@ ej_lan_leases(int eid, webs_t wp, int argc, char **argv)
 	//                    192.168.100.100    00:90:F5:XX:XX:XX    Padavan
 	//                    ffff:ffff:ffff:0001:0000:0000:0000:0001 Padavan
 
-	if (!(fp = open_dnsmasq_lease_stream()))
+	if (!(fp = open_httpd_lease_stream("/tmp/dnsmasq.leases")))
 		return ret;
 
 	while (fgets(buff, sizeof(buff), fp)) {
@@ -288,7 +288,7 @@ ej_lan_leases(int eid, webs_t wp, int argc, char **argv)
 	ret += websWrite(wp, "\nIPv6 Address                            Host Name\n");
 	//                      ffff:ffff:ffff:0001:0000:0000:0000:0001 Padavan
 
-	fp = open_dnsmasq_lease_stream();
+	fp = open_httpd_lease_stream("/tmp/dnsmasq.leases");
 	if (fp) {
 		while (fgets(buff, sizeof(buff), fp)) {
 			if (sscanf(buff, "%31s %63s %63s %63s %*s", dh_lease, dh_mac, dh_ip, dh_host) != 4)
@@ -325,9 +325,8 @@ ej_vpns_leases(int eid, webs_t wp, int argc, char **argv)
 
 	ret += websWrite(wp, "#  IP Local         IP Remote        Login          NetIf\n");
 
-	if (!(fp = fopen("/tmp/vpns.leases", "r"))) {
+	if (!(fp = open_httpd_lease_stream("/tmp/vpns.leases")))
 		return ret;
-	}
 
 	while (fscanf(fp, "%15s %63s %63s %63[^\n]\n", ifname, addr_l, addr_r, peer_name) == 4) 
 	{

@@ -1,3 +1,11 @@
+## 2026-11-30 — Extend safe lease-file opens to VPN leases
+
+- The HTTPD DNSMasq lease reader was already protected, but ej_vpns_leases() still used fopen("/tmp/vpns.leases") on another file in shared /tmp. A substituted symlink could redirect the reader and a FIFO could stall a web request.
+- Generalized the descriptor-to-FILE wrapper to accept a path and routed both DNSMasq and VPN lease displays through the same O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC + fstat/S_ISREG + clear-nonblocking + fdopen policy. Existing generic fixture already exercises regular, symlink, FIFO, directory, missing and invalid paths with FD_CLOEXEC/blocking checks.
+- Source contract now pins both DNSMasq IPv4/IPv6 reads and the VPN lease reader to the checked wrapper. The dedicated HTTPD lease workflow is triggered by ralink.c; exact-head rerun pending.
+
+---
+
 ## 2026-11-30 — Harden Networkmap dnsmasq lease-file lookup
 
 - Follow-up to the HTTPD reader fix: networkmap's independent lookup_dhcp_list() still opened the same shared /tmp/dnsmasq.leases path with plain fopen(), so a substituted symlink could be followed and an attacker-created FIFO could stall the scanner.

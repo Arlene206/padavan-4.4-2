@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pin the HTTPD dnsmasq lease path to a no-follow, nonblocking regular-file open."""
+"""Pin HTTPD shared-/tmp lease paths to no-follow regular-file opens."""
 
 from pathlib import Path
 
@@ -22,19 +22,23 @@ for token in (
     assert token in policy, token
 
 assert '#include "httpd_dnsmasq_lease_file_policy.h"' in source
-start = source.index("static FILE *\nopen_dnsmasq_lease_stream(void)")
+start = source.index("static FILE *\nopen_httpd_lease_stream(const char *path)")
 end = source.index("/* Dump leases", start)
 opener = source[start:end]
-assert 'httpd_open_regular_file_nofollow("/tmp/dnsmasq.leases")' in opener
+assert "httpd_open_regular_file_nofollow(path)" in opener
 assert 'fdopen(fd, "r")' in opener
 assert "(void)close(fd);" in opener
 assert "saved_errno = errno;" in opener
 
 start = source.index("ej_lan_leases(int eid, webs_t wp, int argc, char **argv)")
 end = source.index("\nint\nej_vpns_leases", start)
-leases = source[start:end]
-assert leases.count("open_dnsmasq_lease_stream()") == 2
-assert 'fopen("/tmp/dnsmasq.leases"' not in leases
+lan_leases = source[start:end]
+assert lan_leases.count('open_httpd_lease_stream("/tmp/dnsmasq.leases")') == 2
+assert 'fopen("/tmp/dnsmasq.leases"' not in lan_leases
+
+vpn_leases = source[source.index("ej_vpns_leases(int eid"):source.index("\nint is_hwnat_loaded", source.index("ej_vpns_leases(int eid"))]
+assert 'open_httpd_lease_stream("/tmp/vpns.leases")' in vpn_leases
+assert 'fopen("/tmp/vpns.leases"' not in vpn_leases
 
 for token in (
     "test_regular_file_is_readable",

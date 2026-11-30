@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; new Networkmap lease-reader source slice is based on main `6b9fd1ec869075d951744be562d40210604f57e7`.
+- Repository: `Arlene206/padavan-4.4-2`; VPN lease follow-up is based on main `5acea045eda5fe73ce3813ba86159f2432bd04aa`.
 - Bootstrap recovery completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
 - No local MIPS toolchain or router hardware is available; physical L4 is unverified.
 
@@ -12,20 +12,21 @@
 - Networkmap ARP/IBOX/NBNS packet alignment source SHA `73707513a48dca1857f833c783208bc1033db75d`; test fixtures zero-initialized in `16f5e7b3`; static-checker union matcher corrections `2eeb7deb`, `305ec7a7`, `f42ca417`. Exact Networkmap run #46446335329 on `f42ca417` PASS; MiniUPnP UDP #46446335424, select #46446335463, NFQUEUE #46446335398 and 802.1x #46446335319 PASS.
 - AI docs #46446335391 failed because the current handoff omitted the required exact heading `## Active task
 
-- Networkmap's `lookup_dhcp_list()` also reads shared `/tmp/dnsmasq.leases`; it still used plain `fopen()` after the HTTPD reader had been hardened. This source slice opens with `O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC`, validates the opened inode using `fstat/S_ISREG`, clears nonblocking mode and wraps the descriptor with `fdopen()`. Missing files remain a quiet return.
-- Added GNU89/Werror/ASan/UBSan regression for regular/symlink/FIFO/directory/missing/empty/null inputs plus FD_CLOEXEC and normal blocking semantics; the source checker and Networkmap push/PR workflow enforce integration.
-- Changed paths: networkmap.c, networkmap_lease_file_policy.h, tests/networkmap_lease_file_policy.c, src/Makefile, check_networkmap_signals.py, networkmap-signal-stability.yml, dev_log.md, SESSION_HANDOFF.md and REFACTOR_ROADMAP.md.
+- Extend the validated shared-/tmp lease-file opener to `ej_vpns_leases()`, which also read `/tmp/vpns.leases` through unchecked `fopen()`. The generic HTTPD stream wrapper now receives the path; both DNSMasq passes and the VPN lease view use the same no-follow, FIFO-safe, opened-inode regular-file validation.
+- Existing generic GNU89/Werror/ASan/UBSan test already covers readable regular files, symlink, FIFO, directory, missing/empty/NULL paths, FD_CLOEXEC and blocking flags. The Python source contract now pins all three call sites. No new test fixture required.
+- Changed paths: `trunk/user/httpd/src/ralink.c`, `scripts/check_httpd_dnsmasq_lease_file.py`, `dev_log.md`, `SESSION_HANDOFF.md` and `REFACTOR_ROADMAP.md`.
 
 ## Verification boundary
 
-- HTTPD dnsmasq lease safety source SHA `6b9fd1ec869075d951744be562d40210604f57e7`: dedicated workflow #46446891281 PASS (source contract + GNU89/Werror/ASan/UBSan test); AI docs #46446891102 PASS; Process #46446890979, NVRAM #46446891028, MiniUPnP NFQUEUE #46446890922, select #46446891103, UDP #46446891390 and 802.1x #46446890994 PASS.
-- XY-C1 workflow #46446891030 on `6b9fd1ec` was IN_PROGRESS at ccache/build dependency checks; Build XY-C1, TRX and artifact steps had not concluded at last poll. The new Networkmap change below requires its own exact-SHA firmware validation.
-- Networkmap ARP/IBOX/NBNS alignment production SHA `73707513a48dca1857f833c783208bc1033db75d` has exact Networkmap workflow #46446335329 PASS on source-checker descendant `f42ca417`; AI handoff and host regressions also pass. The original production-source XY-C1 run #46444454946 remains a separate pending firmware gate; no L3 or hardware L4 claim.
-- This Networkmap lease-reader slice has not yet been committed or tested by Actions at handoff write time. Require exact-head Networkmap source contract, GNU89/Werror/ASan/UBSan test and XY-C1 Build/TRX/artifact before claiming validation. No MIPS toolchain or physical router available here.
+- HTTPD DNSMasq lease source SHA `6b9fd1ec869075d951744be562d40210604f57e7`: dedicated workflow #46446891281 PASS (source checker and GNU89/Werror/ASan/UBSan test); AI docs #46446891102 PASS; Process #46446890979, NVRAM #46446891028, MiniUPnP NFQUEUE #46446890922/select #46446891103/UDP #46446891390 and 802.1x #46446890994 PASS.
+- Networkmap lease source SHA `5acea045eda5fe73ce3813ba86159f2432bd04aa`: dedicated Networkmap #46448234101 PASS; AI #46448233859 PASS; Process #46448233906, MiniUPnP NFQUEUE #46448233942, select #46448233896, UDP #46448234079 and 802.1x #46448233903 PASS. NVRAM #46448234002 remained IN_PROGRESS, XY-C1 #46448233920 remained IN_PROGRESS; Build/TRX/artifact results pending.
+- XY-C1 HTTPD lease SHA `6b9fd1ec` #46446891030 remained IN_PROGRESS at last poll. The new VPN-reader call-site update requires its own exact-head HTTPD workflow and XY-C1 checks. No MIPS/runtime L4 claim.
+- Networkmap ARP/IBOX/NBNS alignment source SHA `73707513`, exact Networkmap host/source workflow #46446335329 on descendant `f42ca417` PASS; original production XY-C1 #46444454946 had not produced a completed build/TRX/artifact result at last inspection.
+- This VPN lease extension is not yet committed or Action-verified at handoff write time.
 
 ## Exact first action for the next GPT
 
-Inspect the Networkmap lease-file workflow and the exact-SHA XY-C1 Build/TRX/artifact result. Fix any real failure; if PASS, continue with the next independent security/stability issue. Keep backup branch frozen, and do not repeat the bootstrap audit.
+Inspect the exact-head HTTPD lease workflow for the new VPN lease reader assertion; then check XY-C1 Build/TRX/artifact for the HTTPD and Networkmap source descendants. If green, continue to another independent shared-/tmp security issue; if red, inspect logs and repair the real regression.
 
 ## Mandatory handoff checkpoint
 
