@@ -487,9 +487,18 @@ assert "test_failed_renewal_expiry_forces_deconfiguration" in test
 assert "test_failed_renewal_expiry_forces_deconfiguration() != 0" in test
 
 subnet_validation = function_body(dhcpc, "static int udhcpc_subnet_mask_option_valid")
-assert "udhcp_get_option(packet, DHCP_SUBNET)" in subnet_validation
-assert "option[-OPT_DATA + OPT_LEN] != sizeof(subnet)" in subnet_validation
+assert "udhcp_get_option_with_length(packet, DHCP_SUBNET" in subnet_validation
+assert "udhcpc_subnet_mask_option_status_valid(lookup_status, option_length)" in subnet_validation
+assert "lookup_status == 0" in subnet_validation
+assert "if (option == NULL)" in subnet_validation
 assert "udhcpc_subnet_mask_prefix_length(ntohl(subnet)" in subnet_validation
+subnet_status_policy = function_body(
+    policy, "udhcpc_subnet_mask_option_status_valid("
+)
+subnet_status_compact = "".join(subnet_status_policy.split())
+assert "udhcpc_uint32_option_status_valid(lookup_status,option_length)" in subnet_status_compact
+assert "test_subnet_mask_option_status_rejects_invalid_presence" in test
+assert "test_subnet_mask_option_status_rejects_invalid_presence() != 0" in test
 subnet_gate = ack.index("if (!udhcpc_subnet_mask_option_valid(&packet))")
 subnet_retry = ack.index("udhcpc_script_failure_prepare_retry", subnet_gate)
 subnet_continue = ack.index("continue;", subnet_retry)

@@ -33,33 +33,31 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Close the CA/storage directory-hardening regression follow-up:
+Reject malformed DHCPv4 subnet-mask option presence before publishing a DHCP lease:
 
-- Product source SHA `34d071cdf8c2d7a5155399d04ec04f7477a91876` adds pre-extraction rejection of symlinked CA root and `certs` directories, post-extraction parent revalidation, and a validated direct-child helper for the two DNSMasq storage directories.
-- On that SHA, shell syntax and the dedicated CA bootstrap regression passed. The CA/default-script status regression failed after its intentional negative nested-path case left `copyscripts_seed_status=1`; the next successful `ensure_storage_subdir()` call does not clear prior aggregate failure state. This is a test-fixture reset defect, not a demonstrated production failure.
-- Reset the test's aggregate status before the subsequent success case and assert both status and directory postconditions. The product source remains unchanged in this follow-up.
-- The production-source build remains tied to the product SHA `34d071...`; verify its XY-C1 Build, TRX and artifact outcomes separately from the test-only follow-up.
+- `udhcpc_subnet_mask_option_valid()` previously used the legacy `udhcp_get_option()` API, which intentionally treats a zero-length option as absent. That made a packet containing an empty subnet-mask option pass the optional-option path as though option 1 had not been supplied.
+- RFC 2132 §3.3 specifies that DHCP subnet-mask option 1 has a four-octet payload. The new validation uses `udhcp_get_option_with_length()` and a dedicated status policy: absence is accepted, a present option must be exactly four octets, and malformed lookup/presence is rejected before lease callback/state publication.
+- Regression tests cover absent, valid four-byte, zero-length, short, overlong and malformed lookup states; the source contract ensures the production DHCP ACK gate uses the status-preserving API.
+- No local checkout or local compile is available. Exact-head DHCP regression/source-contract and XY-C1 firmware checks are pending; no physical router/L4 result is claimed.
 
 ## Verification boundary
 
-- Parent main SHA: `34d071cdf8c2d7a5155399d04ec04f7477a91876`.
-- Exact AliDDNS run #46336456139 FAIL: shell syntax, signed API, IPv4/IPv6 lookup, DNS lifecycle, custom-script lifecycle, configuration fingerprint, and CA bootstrap steps PASS; CA/default-script boot-status regression failed because the negative-case status flag was not reset before a later success assertion. HMAC and source checker were skipped after this failure.
-- Exact AI handoff #46336456152 PASS; MiniUPnP select #46336456103 PASS; Adbyby #46336456188 PASS; FRP #46336456130 PASS; 802.1x #46336456116 PASS; MiniUPnP UDP #46336456185 PASS; NFQUEUE #46336456178 PASS; Process inventory #46336456296 PASS. Process umbrella #46336456169 was still IN_PROGRESS at last poll.
-- Exact product-source XY-C1 #46336456141 was IN_PROGRESS after checkout and toolchain setup; Build, TRX and artifact upload remained pending at that poll.
-- Earlier p910nd source regression #46336016760 PASS; handoff repair #46336139727 PASS. DHCPv6 correction and related exact checks remain recorded above.
-- The status-test follow-up commit has no Actions until pushed. No L3/L4, MIPS runtime, physical router or live printer result is claimed.
-
-## Exact first action for the next GPT
-
-1. Inspect the exact-head AliDDNS workflow triggered by this test correction. Require both CA/storage shell regressions and the source contract to pass; inspect the failed step log before any further edit.
-2. Inspect XY-C1 run #46336456141 on product source SHA `34d071...` for Build, TRX and artifact upload; do not infer success from the test-only follow-up SHA.
-3. Continue with an independent P1 reliability/security defect across another userland subsystem; preserve the frozen backup and avoid repeating the completed PR #1 audit.
+- p910nd transient TCP accept-error regression: exact source SHA `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc`, run #46336016760 PASS (GNU89/Werror + ASan/UBSan and production source contract).
+- CA/storage test-fixture correction on predecessor main `444d61ae5db6e06fc7f4fa74e4a5d85353118138`: AliDDNS workflow #46336724366 PASS and AI handoff documentation #46336724352 PASS; process umbrella #46336724347 was still in progress at last check. Its earlier failed parent runs were due the test fixture failing to reset its aggregate seed-status flag, now corrected in the follow-up.
+- Predecessor product-source XY-C1 run #46336456141 for `34d071cdf8c2d7a5155399d04ec04f7477a91876` was still in progress at Build XY-C1; TRX and artifact upload had not started when last checked. Do not claim firmware validation until Build, TRX and artifact upload all pass on an exact source SHA.
+- Physical DHCPv4/DHCPv6 router interoperability and WAN L4 remain NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, including the source/test/build baseline, current branch tip, relevant exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
 
+## Exact first action for the next GPT
+
+1. Inspect DHCPv4 option-status regression/source-contract Actions on this task's exact main SHA. Fix any compile, unit-test or source-contract failure.
+2. Check the process umbrella run #46336724347 and the CA/storage status test after its fixture reset; inspect logs if the process umbrella remains failed.
+3. Check whether the predecessor XY-C1 run #46336456141 completed Build, TRX and artifact upload; continue independent source work while it remains pending.
+4. Preserve the frozen backup branch and do not repeat the completed PR #1 port audit.
+
 ## Mandatory end-of-session handoff checkpoint
 
 Every session MUST perform a handoff checkpoint before ending. If the current handoff, source baseline and first action remain accurate, leave the handoff untouched; never create a no-op commit merely to synchronize documentation.
-

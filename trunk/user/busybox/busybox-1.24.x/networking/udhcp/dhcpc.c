@@ -153,13 +153,20 @@ static int sprint_nip(char *dest, const char *pre, const uint8_t *ip)
 /* Reject malformed or non-contiguous subnet masks before accepting a lease. */
 static int udhcpc_subnet_mask_option_valid(struct dhcp_packet *packet)
 {
-	uint8_t *option = udhcp_get_option(packet, DHCP_SUBNET);
+	uint8_t *option = NULL;
 	uint32_t subnet;
+	unsigned int option_length = 0;
 	unsigned int prefix_length;
+	int lookup_status;
 
-	if (!option)
+	lookup_status = udhcp_get_option_with_length(packet, DHCP_SUBNET,
+					     &option, &option_length);
+	if (!udhcpc_subnet_mask_option_status_valid(lookup_status,
+						    option_length))
+		return 0;
+	if (lookup_status == 0)
 		return 1;
-	if (option[-OPT_DATA + OPT_LEN] != sizeof(subnet))
+	if (option == NULL)
 		return 0;
 	move_from_unaligned32(subnet, option);
 	return udhcpc_subnet_mask_prefix_length(ntohl(subnet),

@@ -1,3 +1,14 @@
+## 2026-11-30 — Reject zero-length DHCPv4 subnet-mask option
+
+- Parent main SHA: `444d61ae5db6e06fc7f4fa74e4a5d85353118138`; DHCP client source, shared status policy, GNU89 regression, Python production-source contract, handoff and dev log are included atomically in THIS COMMIT.
+- `udhcpc_subnet_mask_option_valid()` previously used `udhcp_get_option()`. That legacy API deliberately excludes zero-length options and returns NULL, so an empty-but-present DHCP subnet mask was accepted as if optional option 1 were absent. RFC 2132 §3.3 defines subnet-mask option 1 as exactly four octets.
+- Switched to `udhcp_get_option_with_length()` and added explicit status/length policy: absent is allowed; present must be exactly one uint32; malformed lookup, empty and all non-four-byte lengths are rejected before the DHCP ACK can publish the lease.
+- Added policy regressions for absent, valid, malformed, zero-length, short, overlong and inconsistent absent-length combinations; updated the checker to require the status-preserving API in the production validator.
+- No local checkout or local compile is available. The focused exact-head DHCP regression/source contract and XY-C1 firmware checks are pending. Predecessor main `444d61ae5db6e06fc7f4fa74e4a5d85353118138` has AliDDNS #46336724366 PASS and AI docs #46336724352 PASS after correcting the CA/storage status fixture; process umbrella #46336724347 remained pending.
+- Next: verify the new exact-SHA DHCP tests, check the process umbrella and predecessor XY-C1 Build/TRX/artifact state, and continue source work without waiting.
+
+---
+
 ## 2026-11-30 09:58 CST (UTC+8) — Reset aggregate status between storage-path rejection and success fixtures
 
 - Parent main SHA: `34d071cdf8c2d7a5155399d04ec04f7477a91876`.

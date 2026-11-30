@@ -269,6 +269,16 @@ udhcpc_lease_time_option_status_valid(int lookup_status,
 	return udhcpc_uint32_option_status_valid(lookup_status, option_length);
 }
 
+/* The subnet mask option is optional, but RFC 2132 requires a
+ * present value to contain exactly four octets. */
+static inline int
+udhcpc_subnet_mask_option_status_valid(int lookup_status,
+				       unsigned int option_length)
+{
+	return udhcpc_uint32_option_status_valid(lookup_status, option_length);
+}
+
+
 /* RFC 2131 defaults: T1=0.5*lease and T2=0.875*lease. */
 static inline int
 udhcpc_lease_times_resolve(uint32_t lease_seconds,

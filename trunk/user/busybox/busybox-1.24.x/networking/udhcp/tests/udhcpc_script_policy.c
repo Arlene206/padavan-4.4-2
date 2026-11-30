@@ -79,6 +79,18 @@ static int test_subnet_mask_requires_contiguous_network_bits(void)
 	return 0;
 }
 
+static int test_subnet_mask_option_status_rejects_invalid_presence(void)
+{
+	CHECK(udhcpc_subnet_mask_option_status_valid(0, 0U));
+	CHECK(udhcpc_subnet_mask_option_status_valid(1, sizeof(uint32_t)));
+	CHECK(!udhcpc_subnet_mask_option_status_valid(-1, 0U));
+	CHECK(!udhcpc_subnet_mask_option_status_valid(1, 0U));
+	CHECK(!udhcpc_subnet_mask_option_status_valid(1, 3U));
+	CHECK(!udhcpc_subnet_mask_option_status_valid(1, 5U));
+	CHECK(!udhcpc_subnet_mask_option_status_valid(0, sizeof(uint32_t)));
+	return 0;
+}
+
 static int test_option_bitmap_mask_uses_unsigned_high_bit(void)
 {
 	CHECK(udhcpc_option_bitmap_mask(0U) == 1U);
@@ -1201,6 +1213,7 @@ int main(void)
 	    test_static_routes_reject_malformed_trailing_tuples() != 0 ||
 	    test_6rd_option_rejects_invalid_prefixes_and_partial_br_addresses() != 0 ||
 	    test_subnet_mask_requires_contiguous_network_bits() != 0 ||
+	    test_subnet_mask_option_status_rejects_invalid_presence() != 0 ||
 	    test_option_bitmap_mask_uses_unsigned_high_bit() != 0 ||
 	    test_effective_lease_time_bounds_match_client_timer() != 0 ||
 	    test_lease_time_option_requires_exactly_one_uint32() != 0 ||
