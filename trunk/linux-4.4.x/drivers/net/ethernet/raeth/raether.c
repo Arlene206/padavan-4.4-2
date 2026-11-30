@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 #include "raether.h"
+#include <linux/rtnetlink.h>
 #include <linux/pm_runtime.h>
 #include <linux/capability.h>
 #include "ra_mac.h"
@@ -811,7 +812,6 @@ static int __init ei_init(struct net_device *dev)
 static void ei_uninit(struct net_device *dev)
 {
 	struct END_DEVICE *ei_local = netdev_priv(dev);
-	struct net_device *pseudo_dev = ei_local->pseudo_dev;
 
 	/*
 	 * ndo_uninit runs as part of the core's unregister/free lifecycle.
@@ -840,13 +840,10 @@ static void ei_uninit(struct net_device *dev)
 	}
 
 	/*
-	 * ndo_uninit must never unregister or free the primary net_device.
+	 * Dependent pseudo netdev teardown is done by raether_remove() before
+	 * unregistering the primary device. ndo_uninit runs with RTNL held;
+	 * unregister_netdev() here would recursively acquire RTNL and deadlock.
 	 */
-	if ((ei_local->features & FE_GE2_SUPPORT) && pseudo_dev) {
-		ei_local->pseudo_dev = NULL;
-		unregister_netdev(pseudo_dev);
-		free_netdev(pseudo_dev);
-	}
 
 	pr_info("Free ei_local and unregister netdev...\n");
 	debug_proc_exit();
@@ -4042,16 +4039,43 @@ err_free_dev:
 	return ret;
 }
 
+/*
+ * Unregister GE2 before the primary interface. The kernel invokes ndo_uninit
+ * from rollback_registered_many() with RTNL held, so dependent netdevs must
+ * be removed here rather than recursively through unregister_netdev() in
+ * ei_uninit(). Closing the primary first quiesces RX/NAPI and GE2 TX before
+ * the pseudo netdev pointer is detached and its storage is released.
+ */
+static struct net_device *raeth_unregister_devices(struct net_device *netdev)
+{
+	struct END_DEVICE *ei_local = netdev_priv(netdev);
+	struct net_device *pseudo_dev;
+
+	rtnl_lock();
+	dev_close(netdev);
+	pseudo_dev = ei_local->pseudo_dev;
+	ei_local->pseudo_dev = NULL;
+	if (pseudo_dev)
+		unregister_netdevice(pseudo_dev);
+	unregister_netdevice(netdev);
+	rtnl_unlock();
+
+	return pseudo_dev;
+}
+
 static int raether_remove(struct platform_device *pdev)
 {
 	struct net_device *netdev = platform_get_drvdata(pdev);
+	struct net_device *pseudo_dev;
 	struct END_DEVICE *ei_local;
 
 	if (!netdev)
 		return 0;
 
 	ei_local = netdev_priv(netdev);
-	unregister_netdev(netdev);
+	pseudo_dev = raeth_unregister_devices(netdev);
+	if (pseudo_dev)
+		free_netdev(pseudo_dev);
 
 #if defined (CONFIG_RAETH_ESW_CONTROL)
 	esw_ioctl_uninit();

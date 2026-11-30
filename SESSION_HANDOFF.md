@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; direct development remains on main only.
-- Production code baseline: `58121a2ed2c16770789bf3334624de46b871f2ca` (VPN PPP lease append uses a bounded eight-consecutive-EINTR retry budget; exact VPN host workflow passed). Docs-only roadmap size correction is `f32403bd23a8dc7f017b0f13105fddd8da01b4e4`; this commit adds XY-C1 header path coverage. Fetch live `main` on takeover.
+- Parent `main` SHA for the active RAETH RTNL teardown fix: `5088d2ef4aaa452e7ef7625d4cee39b8a0f7f07b`; this slice is its single atomic child. Prior production milestones include the VPN bounded-EINTR fix (`58121a2`), roadmap size correction (`f32403b`) and XY-C1 header path coverage (`5088d2e`). Fetch live `main` on takeover.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; it is immutable and must not be modified.
 - Legacy PR #1 remains closed/unmerged; valid work was superseded/ported. No PR or development-branch workflow is authorized.
 - Recovery and branch inventory were completed once. Do not repeat completed bootstrap/protocol/branch audits absent a material live-state change.
@@ -54,20 +54,28 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-### Wireless checked guest AP schedule build gate
+### Wireless guest AP schedule build gate
 
-- The non-MII 2.4 GHz startup path called `wireless_guest_allowed_checked()`, but the helper had been compiled only inside `USE_RT3352_MII`; XY-C1 builds exposed an undefined reference. The shared guest schedule reader and policy helper were moved to file scope outside the MII-only block in main commit `b7c12c7447ed36f134bc00768f77984485c51caf`.
-- Wireless source regression #46363853356 and AI handoff docs #46363853412 PASS on exact SHA `0abfecdd578aef329b88e1dea92c8c8be7146a92`.
-- XY-C1 run #46363787303 is the production-source run for `b7c12c7`; its last observed state was Build XY-C1 IN_PROGRESS. The later test-only SHA `0abfec...` run #46363853421 completed with Build, TRX and artifact steps SKIPPED, so it is host-only and must not be counted as L3 firmware verification.
+- The non-MII 2.4 GHz startup path called `wireless_guest_allowed_checked()` although the helper had been scoped under `USE_RT3352_MII`. The helper was moved to file scope in `b7c12c7447ed36f134bc00768f77984485c51caf`, with the source checker correction in `0abfecdd578aef329b88e1dea92c8c8be7146a92`.
+- Host wireless regression #46363853356 and AI docs #46363853412 PASS on `0abfec...`. Production-source XY-C1 run #46363787303 on `b7c12c7` has now completed Build XY-C1, TRX verification and artifact upload: all PASS (cross-build/artifact L3 only; no hardware runtime claim).
 
 ### VPN PPP lease append retry bound
 
-- `vpn_server_lease_append_record()` in `vpn_server_lease_policy.h` previously retried `write()## Verification boundary
+- `vpn_server_lease_append_record()` no longer retries consecutive `write()` EINTR indefinitely. Commit `58121a2ed2c16770789bf3334624de46b871f2ca` uses the shared eight-retry bound and resets after partial-write progress; the injected GNU89/ASan/UBSan regression and VPN server workflow #46364509586 PASS.
+- The XY-C1 firmware workflow path-filter fix in `5088d2ef4aaa452e7ef7625d4cee39b8a0f7f07b` adds both production headers. Exact production-source XY-C1 run #46364971608 on `5088d2e` was still IN_PROGRESS at Build when last checked; TRX/artifact pending. Do not substitute the earlier host-only run that skipped firmware steps.
 
-- VPN lease append production fix, injected GNU89/ASan/UBSan regression, and lifecycle source contract PASS on `58121a2ed2c16770789bf3334624de46b871f2ca` (VPN workflow #46364509586).
-- AI handoff #46364509352 failed on that SHA only because the roadmap was 131,200 bytes; the size correction is `f32403bd23a8dc7f017b0f13105fddd8da01b4e4`. Its exact-head docs rerun #46364831943 was queued/in progress when last checked.
-- XY-C1 trigger inspection found its push/PR path filters included `vpn_server.c` but not `vpn_server_lease_policy.h` or `rc_io_retry_policy.h`. THIS COMMIT adds both headers to both path filters; a fresh production-source XY-C1 build is now expected.
-- The test-only wireless XY run #46363853421 skipped Build/TRX/artifact and is not L3. Require Build, TRX and artifact PASS on one source SHA before an L3 claim. MIPS runtime and physical L4 remain unverified.
+### RAETH pseudo-netdev unregister deadlock
+
+- Confirmed a real RTNL self-deadlock: Linux 4.4 `rollback_registered_many()` asserts RTNL and calls `ndo_uninit` while RTNL remains held; `unregister_netdev()` itself calls `rtnl_lock()`. RAETH `ei_uninit()` was calling `unregister_netdev(pseudo_dev)` from that callback.
+- THIS COMMIT moves dependent netdev teardown into platform remove: under one RTNL section, close the primary device (quiescing RX/NAPI/TX), detach the pseudo pointer, unregister pseudo then primary with `unregister_netdevice()`, and free pseudo storage after RTNL release. `ei_uninit()` is limited to its NAPI and non-netdev cleanup.
+- A focused source regression checks the kernel contract, lock ordering, and remove/free ordering. Exact-head RAETH and AI handoff checks are pending for THIS COMMIT.
+
+## Verification boundary
+
+- VPN bounded EINTR host test and source contract PASS on `58121a2ed2c16770789bf3334624de46b871f2ca`; NVRAM transaction boundary #46364509520 PASS on that SHA.
+- AI handoff docs #46364831943 PASS on `f32403bd23a8dc7f017b0f13105fddd8da01b4e4`. The later XY filter commit is `5088d2ef4aaa452e7ef7625d4cee39b8a0f7f07b`; current RAETH source slice is based on it.
+- XY-C1 production build/TRX/artifact all PASS on wireless source SHA `b7c12c7447ed36f134bc00768f77984485c51caf`. The VPN header-triggered run #46364971608 on `5088d2e` was last seen building; no result yet.
+- RAETH RTNL lifecycle regression, existing six-function RX host regression and AI docs have not yet run on THIS COMMIT. MIPS/uClibc runtime and physical router L4 remain unverified.
 
 ## Mandatory handoff checkpoint
 
@@ -75,10 +83,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; verify AI handoff docs run #46364831943 (or the replacement exact-head run) and repair any remaining assertion.
-2. Check the XY-C1 firmware validation push run now triggered by the added `vpn_server_lease_policy.h` and `rc_io_retry_policy.h` path filters. Require Build, TRX and artifact success on that exact SHA.
-3. Refresh NVRAM transaction boundary run #46364509520 if still relevant to the live main SHA; diagnose failure rather than waiting.
-4. Continue an independent P1/P2 source stability/security item; keep `backup/pre-plugin-overhaul-2026-11-14` immutable.
+1. Fetch live `main` and inspect exact-head RAETH workflow + AI documentation Actions. Fix any real regression before starting another slice.
+2. Refresh XY-C1 run #46364971608 (or the newer run for the live production source SHA); require Build, TRX and artifact upload all PASS on one exact SHA.
+3. Continue an independent P1/P2 stability/security issue across the Padavan userland. Do not redo completed audits.
+4. Preserve `backup/pre-plugin-overhaul-2026-11-14` unchanged.
 
 ## Mandatory end-of-session handoff checkpoint
 

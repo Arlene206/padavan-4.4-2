@@ -14,6 +14,7 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_length_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_target_policy.c"
       - "scripts/check_raeth_pdma_rx_target.py"
+      - "scripts/check_raeth_netdev_unregister.py"
       - ".github/workflows/raeth-pdma-rx-target.yml"
   pull_request:
     branches: [main]
@@ -28,6 +29,7 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_length_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_pdma_rx_target_policy.c"
       - "scripts/check_raeth_pdma_rx_target.py"
+      - "scripts/check_raeth_netdev_unregister.py"
       - ".github/workflows/raeth-pdma-rx-target.yml"
 
 permissions:
@@ -66,3 +68,5 @@ jobs:
             UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/raeth-pdma-rx-budget"
       - name: Verify all PDMA RX backend routing and null-target cleanup
         run: python3 scripts/check_raeth_pdma_rx_target.py
+      - name: Verify pseudo-netdev unregister stays outside ndo_uninit RTNL
+        run: python3 scripts/check_raeth_netdev_unregister.py

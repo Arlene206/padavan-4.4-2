@@ -1,3 +1,11 @@
+## 2026-11-30 14:22 UTC+8 — Move RAETH pseudo-netdev teardown out of ndo_uninit
+
+- Parent main SHA: `5088d2ef4aaa452e7ef7625d4cee39b8a0f7f07b`.
+- Defect: Linux 4.4 `rollback_registered_many()` executes `ndo_uninit` with RTNL held. RAETH's `ei_uninit()` called `unregister_netdev(pseudo_dev)`, whose wrapper calls `rtnl_lock()` again, causing recursive RTNL deadlock on primary interface removal.
+- Fix: platform remove now closes the primary interface and unregisters the pseudo then primary devices using `unregister_netdevice()` inside one explicit RTNL critical section. The pseudo pointer is detached before unregister; pseudo storage is freed after RTNL unlock. `ei_uninit()` no longer unregisters/frees another netdev.
+- Regression: new source contract verifies the in-tree Linux 4.4 RTNL/ndo_uninit call contract and the required close/detach/unregister/free ordering. Added the check to the RAETH RX host workflow's push and PR path filters.
+- Validation: exact-head RAETH GNU89/ASan/UBSan and AI documentation Actions are pending. No local kernel compile, MIPS/uClibc runtime or hardware L4 result is claimed.
+
 ## 2026-11-30 14:14 UTC+8 — Trigger XY-C1 for shared VPN lease headers
 
 - The PPP lease retry fix in source commit `58121a2ed2c16770789bf3334624de46b871f2ca` changed `vpn_server_lease_policy.h` and its `rc_io_retry_policy.h` dependency. The XY-C1 firmware workflow's push and pull-request path filters tracked `vpn_server.c` but omitted both headers, so a header-only production change did not trigger target Build/TRX/artifact verification.
