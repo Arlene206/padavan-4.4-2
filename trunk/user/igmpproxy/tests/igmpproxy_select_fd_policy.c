@@ -11,6 +11,12 @@ main(void)
     assert(!igmpproxy_select_fd_is_valid(FD_SETSIZE));
     assert(!igmpproxy_select_fd_is_valid(FD_SETSIZE + 1));
     assert(!igmpproxy_select_fd_is_valid(INT_MAX));
-    puts("IGMPproxy select descriptor boundary policy: PASS");
+    assert(igmpproxy_vif_slot_index(0U, 4U) == 0);
+    assert(igmpproxy_vif_slot_index(3U, 4U) == 3);
+    assert(igmpproxy_vif_slot_index(4U, 4U) == -1);
+    assert(igmpproxy_vif_slot_index(100U, 4U) == -1);
+    assert(igmpproxy_vif_slot_index((size_t)INT_MAX + 1U,
+                                    (size_t)INT_MAX + 2U) == -1);
+    puts("IGMPproxy select descriptor and VIF slot boundary policy: PASS");
     return 0;
 }

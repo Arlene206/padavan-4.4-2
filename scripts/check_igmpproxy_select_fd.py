@@ -67,4 +67,25 @@ mrt_log = mroute_source.index("IGMP socket close after MRT_INIT failure", mrt_in
 mrt_reset = mroute_source.index("MRouterFD = -1;", mrt_log)
 assert mrt_init < mrt_log < mrt_reset
 assert "void disableMRouter(void)\n{\n    if (MRouterFD < 0)" in mroute_source
-print("IGMPproxy select-fd, socket ownership and startup source contract: PASS")
+policy_test = (PACKAGE / "tests/igmpproxy_select_fd_policy.c").read_text()
+header_source = patched_file("src/igmpproxy.h")
+ifvc_source = patched_file("src/ifvc.c")
+assert "int addVIF( struct IfDesc *Dp );" in header_source
+assert "int rebuildIfVc( void );" in header_source
+add_vif_at = mroute_source.index("int addVIF( struct IfDesc *IfDp )")
+vif_capacity = mroute_source.index("igmpproxy_vif_slot_index(", add_vif_at)
+vif_capacity_fail = mroute_source.index("return ENOMEM;", vif_capacity)
+vif_kernel_add = mroute_source.index("setsockopt(MRouterFD, IPPROTO_IP, MRT_ADD_VIF", vif_capacity_fail)
+vif_index_publish = mroute_source.index("IfDp->index = (unsigned int)vif_index;", vif_kernel_add)
+assert add_vif_at < vif_capacity < vif_capacity_fail < vif_kernel_add < vif_index_publish
+assert "return err;" in mroute_source[vif_kernel_add:vif_index_publish]
+assert "Err = addVIF(Dp);" in main_source
+assert "if (Err != 0)" in main_source
+assert "if (config->rescanVif && rebuildIfVc() != 0)" in main_source
+assert "int rebuildIfVc ()" in ifvc_source
+assert "err = addVIF(Dp);" in ifvc_source
+assert "close(Sock);" in ifvc_source
+assert "return err;" in ifvc_source
+assert "igmpproxy_vif_slot_index(4U, 4U) == -1" in policy_test
+assert "IGMPproxy select descriptor and VIF slot boundary policy: PASS" in policy_test
+print("IGMPproxy select-fd, VIF capacity and fail-closed lifecycle source contract: PASS")

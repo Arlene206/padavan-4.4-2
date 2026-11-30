@@ -1,6 +1,6 @@
 --- a/src/igmpproxy.c
 +++ b/src/igmpproxy.c
-@@ -1,393 +1,420 @@
+@@ -1,393 +1,424 @@
  /*
  **  igmpproxy - IGMP proxy based multicast router
  **  Copyright (C) 2005 Johnny Egeland <johnny@rlo.org>
@@ -247,10 +247,18 @@
                      }
                  }
  
-                 if (Dp->state != IF_STATE_DISABLED) {
-                     addVIF( Dp );
-                     vifcount++;
-                 }
+-                 if (Dp->state != IF_STATE_DISABLED) {
+-                     addVIF( Dp );
+-                     vifcount++;
+-                 }
++                 if (Dp->state != IF_STATE_DISABLED) {
++                     Err = addVIF(Dp);
++                     if (Err != 0) {
++                         disableMRouter();
++                         return 0;
++                     }
++                     vifcount++;
++                 }
              }
          }
  
@@ -324,8 +332,10 @@
          }
  
          /* aimwang: call rebuildIfVc */
-         if (config->rescanVif)
-             rebuildIfVc();
+-         if (config->rescanVif)
+-             rebuildIfVc();
++         if (config->rescanVif && rebuildIfVc() != 0)
++             return EXIT_FAILURE;
  
          // Prepare timeout...
          secs = timer_nextTimer();
@@ -428,7 +438,7 @@
  }
 --- a/src/mroute-api.c
 +++ b/src/mroute-api.c
-@@ -1,252 +1,277 @@
+@@ -1,252 +1,287 @@
  /*
  **  igmpproxy - IGMP proxy based multicast router
  **  Copyright (C) 2005 Johnny Egeland <johnny@rlo.org>
@@ -576,52 +586,108 @@
  ** Adds the interface '*IfDp' as virtual interface to the mrouted API
  **
  */
- void addVIF( struct IfDesc *IfDp )
- {
-     struct vifctl VifCtl;
-     struct VifDesc *VifDp;
- 
-     /* search free (aimwang: or exist) VifDesc
-      */
-     for ( VifDp = VifDescVc; VifDp < VCEP( VifDescVc ); VifDp++ ) {
-         if ( ! VifDp->IfDp || VifDp->IfDp == IfDp)
-             break;
-     }
- 
-     /* no more space
-      */
-     if ( VifDp >= VCEP( VifDescVc ) )
-         my_log( LOG_ERR, ENOMEM, "addVIF, out of VIF space" );
- 
-     VifDp->IfDp = IfDp;
- 
-     VifCtl.vifc_vifi  = VifDp - VifDescVc;
-     VifCtl.vifc_flags = 0;        /* no tunnel, no source routing, register ? */
-     VifCtl.vifc_threshold  = VifDp->IfDp->threshold;    // Packet TTL must be at least 1 to pass them
-     VifCtl.vifc_rate_limit = VifDp->IfDp->ratelimit;    // Ratelimit
- 
-     VifCtl.vifc_lcl_addr.s_addr = VifDp->IfDp->InAdr.s_addr;
-     VifCtl.vifc_rmt_addr.s_addr = INADDR_ANY;
- 
-     // Set the index...
-     VifDp->IfDp->index = VifCtl.vifc_vifi;
- 
-     my_log( LOG_NOTICE, 0, "adding VIF, Ix %d Fl 0x%x IP 0x%08x %s, Threshold: %d, Ratelimit: %d",
-          VifCtl.vifc_vifi, VifCtl.vifc_flags,  VifCtl.vifc_lcl_addr.s_addr, VifDp->IfDp->Name,
-          VifCtl.vifc_threshold, VifCtl.vifc_rate_limit);
- 
-     struct SubnetList *currSubnet;
-     for(currSubnet = IfDp->allowednets; currSubnet; currSubnet = currSubnet->next) {
-         my_log(LOG_DEBUG, 0, "        Network for [%s] : %s",
-             IfDp->Name,
-             inetFmts(currSubnet->subnet_addr, currSubnet->subnet_mask, s1));
-     }
- 
-     if ( setsockopt( MRouterFD, IPPROTO_IP, MRT_ADD_VIF,
-                      (char *)&VifCtl, sizeof( VifCtl ) ) )
-         my_log( LOG_ERR, errno, "MRT_ADD_VIF" );
- 
- }
+- void addVIF( struct IfDesc *IfDp )
+- {
+-     struct vifctl VifCtl;
+-     struct VifDesc *VifDp;
+- 
+-     /* search free (aimwang: or exist) VifDesc
+-      */
+-     for ( VifDp = VifDescVc; VifDp < VCEP( VifDescVc ); VifDp++ ) {
+-         if ( ! VifDp->IfDp || VifDp->IfDp == IfDp)
+-             break;
+-     }
+- 
+-     /* no more space
+-      */
+-     if ( VifDp >= VCEP( VifDescVc ) )
+-         my_log( LOG_ERR, ENOMEM, "addVIF, out of VIF space" );
+- 
+-     VifDp->IfDp = IfDp;
+- 
+-     VifCtl.vifc_vifi  = VifDp - VifDescVc;
+-     VifCtl.vifc_flags = 0;        /* no tunnel, no source routing, register ? */
+-     VifCtl.vifc_threshold  = VifDp->IfDp->threshold;    // Packet TTL must be at least 1 to pass them
+-     VifCtl.vifc_rate_limit = VifDp->IfDp->ratelimit;    // Ratelimit
+- 
+-     VifCtl.vifc_lcl_addr.s_addr = VifDp->IfDp->InAdr.s_addr;
+-     VifCtl.vifc_rmt_addr.s_addr = INADDR_ANY;
+- 
+-     // Set the index...
+-     VifDp->IfDp->index = VifCtl.vifc_vifi;
+- 
+-     my_log( LOG_NOTICE, 0, "adding VIF, Ix %d Fl 0x%x IP 0x%08x %s, Threshold: %d, Ratelimit: %d",
+-          VifCtl.vifc_vifi, VifCtl.vifc_flags,  VifCtl.vifc_lcl_addr.s_addr, VifDp->IfDp->Name,
+-          VifCtl.vifc_threshold, VifCtl.vifc_rate_limit);
+- 
+-     struct SubnetList *currSubnet;
+-     for(currSubnet = IfDp->allowednets; currSubnet; currSubnet = currSubnet->next) {
+-         my_log(LOG_DEBUG, 0, "        Network for [%s] : %s",
+-             IfDp->Name,
+-             inetFmts(currSubnet->subnet_addr, currSubnet->subnet_mask, s1));
+-     }
+- 
+-     if ( setsockopt( MRouterFD, IPPROTO_IP, MRT_ADD_VIF,
+-                      (char *)&VifCtl, sizeof( VifCtl ) ) )
+-         my_log( LOG_ERR, errno, "MRT_ADD_VIF" );
+- 
+- }
++ int addVIF( struct IfDesc *IfDp )
++ {
++     struct vifctl VifCtl;
++     struct VifDesc *VifDp;
++     int vif_index, was_registered, err;
++ 
++     /* search free (aimwang: or exist) VifDesc
++      */
++     for ( VifDp = VifDescVc; VifDp < VCEP( VifDescVc ); VifDp++ ) {
++         if ( ! VifDp->IfDp || VifDp->IfDp == IfDp)
++             break;
++     }
++ 
++     /* Reject the one-past-end slot before dereferencing the array. */
++     vif_index = igmpproxy_vif_slot_index(
++         (size_t)(VifDp - VifDescVc), (size_t)VCMC(VifDescVc));
++     if (vif_index < 0) {
++         my_log(LOG_ERR, ENOMEM, "addVIF, out of VIF space");
++         return ENOMEM;
++     }
++ 
++     was_registered = (VifDp->IfDp == IfDp);
++     VifDp->IfDp = IfDp;
++ 
++     VifCtl.vifc_vifi  = vif_index;
++     VifCtl.vifc_flags = 0;        /* no tunnel, no source routing, register ? */
++     VifCtl.vifc_threshold  = IfDp->threshold;    // Packet TTL must be at least 1 to pass them
++     VifCtl.vifc_rate_limit = IfDp->ratelimit;    // Ratelimit
++ 
++     VifCtl.vifc_lcl_addr.s_addr = IfDp->InAdr.s_addr;
++     VifCtl.vifc_rmt_addr.s_addr = INADDR_ANY;
++ 
++     my_log( LOG_NOTICE, 0, "adding VIF, Ix %d Fl 0x%x IP 0x%08x %s, Threshold: %d, Ratelimit: %d",
++          VifCtl.vifc_vifi, VifCtl.vifc_flags, VifCtl.vifc_lcl_addr.s_addr, IfDp->Name,
++          VifCtl.vifc_threshold, VifCtl.vifc_rate_limit);
++ 
++     struct SubnetList *currSubnet;
++     for(currSubnet = IfDp->allowednets; currSubnet; currSubnet = currSubnet->next) {
++         my_log(LOG_DEBUG, 0, "        Network for [%s] : %s",
++             IfDp->Name,
++             inetFmts(currSubnet->subnet_addr, currSubnet->subnet_mask, s1));
++     }
++ 
++     if (setsockopt(MRouterFD, IPPROTO_IP, MRT_ADD_VIF,
++                    (char *)&VifCtl, sizeof(VifCtl)) < 0) {
++         err = errno ? errno : EIO;
++         if (!was_registered)
++             VifDp->IfDp = NULL;
++         my_log(LOG_ERR, err, "MRT_ADD_VIF");
++         return err;
++     }
++ 
++     // Publish the interface index only after the kernel accepts the VIF.
++     IfDp->index = (unsigned int)vif_index;
++     return 0;
++ }
  
  /*
  ** Adds the multicast routed '*Dp' to the kernel routes
@@ -714,4 +780,63 @@
              return Dp - VifDescVc;
  
      return -1;
+ }
+
+--- a/src/igmpproxy.h
++++ b/src/igmpproxy.h
+@@ -188,1 +188,1 @@
+-void rebuildIfVc( void );
++int rebuildIfVc( void );
+@@ -210,1 +210,1 @@
+-void addVIF( struct IfDesc *Dp );
++int addVIF( struct IfDesc *Dp );
+
+--- a/src/ifvc.c
++++ b/src/ifvc.c
+@@ -52,1 +52,1 @@
+-void rebuildIfVc () {
++int rebuildIfVc () {
+@@ -59,1 +59,2 @@
+     int Sock;
++    int err;
+@@ -64,2 +65,5 @@
+-    if ( (Sock = socket( AF_INET, SOCK_DGRAM, 0 )) < 0 )
+-        my_log( LOG_ERR, errno, "RAW socket open" );
++    if ( (Sock = socket( AF_INET, SOCK_DGRAM, 0 )) < 0 ) {
++        err = errno ? errno : EIO;
++        my_log( LOG_ERR, err, "RAW socket open" );
++        return err;
++    }
+@@ -160,7 +164,11 @@
+         // when IF become enabeld from downstream, addVIF to enable its VIF
+         if (Dp->state == IF_STATE_HIDDEN) {
+             my_log(LOG_NOTICE, 0, "%s [Hidden -> Downstream]", Dp->Name);
++            err = addVIF(Dp);
++            if (err != 0) {
++                close(Sock);
++                return err;
++            }
+             Dp->state = IF_STATE_DOWNSTREAM;
+-            addVIF(Dp);
+             k_join(Dp, allrouters_group);
+         }
+@@ -168,6 +176,12 @@
+         if (Dp == IfDescEp) {
+             my_log(LOG_NOTICE, 0, "%s [New]", Dp->Name);
+             Dp->state = config->defaultInterfaceState;
+-            addVIF(Dp);
+-            k_join(Dp, allrouters_group);
++            if (Dp->state != IF_STATE_DISABLED) {
++                err = addVIF(Dp);
++                if (err != 0) {
++                    close(Sock);
++                    return err;
++                }
++                k_join(Dp, allrouters_group);
++            }
+             IfDescEp++;
+@@ -193,3 +207,4 @@
+ 
+     close( Sock );
++    return 0;
  }
