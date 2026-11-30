@@ -550,10 +550,15 @@ assert "recvlen>=(int)offsetof(NBNS_RESPONSE,device_name1)" in nbns_compact
 assert "networkmap_nbns_complete_name_count((size_t)recvlen,offsetof(NBNS_RESPONSE,device_name1)," in nbns_compact
 assert "sizeof(nbns_rsp->device_name1)+sizeof(nbns_rsp->name_flags1)" in nbns_compact
 assert "complete_name_count>0U" in nbns_compact
+assert "networkmap_nbns_response_header_matches(nbns_rsp->transaction_id,nbns_rsp->flags,sizeof(nbns_rsp->flags))" in nbns_compact
 for count in range(1, 4):
     assert "complete_name_count>%dU" % count in nbns_compact
 for token in (
     "networkmap_nbns_complete_name_count(",
+    "networkmap_nbns_response_header_matches(",
+    "ntohs(transaction_id) == NETWORKMAP_NBNS_QUERY_TRANSACTION_ID",
+    "test_nbns_reply_must_match_query_transaction_id",
+    "networkmap NBNS query transaction-ID/opcode correlation: PASS",
     "received_length - first_record_offset",
     "required_count >",
     "test_nbns_reply_requires_complete_declared_name_records",

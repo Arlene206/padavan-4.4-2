@@ -21,6 +21,28 @@ test_discovery_datagram_size_must_fit(void)
 }
 
 static int
+test_nbns_reply_must_match_query_transaction_id(void)
+{
+	unsigned char response_flags[2] = {0x80, 0x00};
+
+	assert(networkmap_nbns_response_header_matches(
+		htons(NETWORKMAP_NBNS_QUERY_TRANSACTION_ID),
+		response_flags, sizeof(response_flags)));
+	assert(!networkmap_nbns_response_header_matches(
+		htons(NETWORKMAP_NBNS_QUERY_TRANSACTION_ID + 1U),
+		response_flags, sizeof(response_flags)));
+	response_flags[0] = 0x70;
+	assert(!networkmap_nbns_response_header_matches(
+		htons(NETWORKMAP_NBNS_QUERY_TRANSACTION_ID),
+		response_flags, sizeof(response_flags)));
+	response_flags[0] = 0x80;
+	assert(!networkmap_nbns_response_header_matches(
+		htons(NETWORKMAP_NBNS_QUERY_TRANSACTION_ID),
+		NULL, 0U));
+	return 0;
+}
+
+static int
 test_nbns_reply_requires_complete_declared_name_records(void)
 {
 	const size_t first_record = 57U;
@@ -54,6 +76,7 @@ main(void)
 {
 	struct sockaddr_in expected, peer;
 	assert(test_discovery_datagram_size_must_fit() == 0);
+	assert(test_nbns_reply_must_match_query_transaction_id() == 0);
 	assert(test_nbns_reply_requires_complete_declared_name_records() == 0);
 
 
@@ -95,6 +118,7 @@ main(void)
 		&peer, (socklen_t)sizeof(peer), &expected));
 
 	puts("networkmap UDP discovery peer address/port binding: PASS");
+	puts("networkmap NBNS query transaction-ID/opcode correlation: PASS");
 	puts("networkmap NBNS reply complete-name bounds: PASS");
 	return 0;
 }

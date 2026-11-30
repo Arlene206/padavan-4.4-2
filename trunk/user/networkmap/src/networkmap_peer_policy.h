@@ -1,6 +1,7 @@
 #ifndef NETWORKMAP_PEER_POLICY_H
 #define NETWORKMAP_PEER_POLICY_H
 
+#include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <stddef.h>
@@ -23,6 +24,25 @@ networkmap_discovery_peer_matches(const struct sockaddr_in *peer,
 	       expected->sin_family == AF_INET &&
 	       peer->sin_addr.s_addr == expected->sin_addr.s_addr &&
 	       peer->sin_port == expected->sin_port;
+}
+
+/* The outbound NBNS name query uses transaction ID 0x8796. */
+#define NETWORKMAP_NBNS_QUERY_TRANSACTION_ID 0x8796U
+
+/*
+ * A matching source address/port is not enough: discard stale or unrelated
+ * NBNS replies unless their transaction ID and response opcode match.
+ */
+static inline int
+networkmap_nbns_response_header_matches(unsigned short transaction_id,
+					const unsigned char *flags,
+					 size_t flags_length)
+{
+	if (!flags || flags_length < 1U)
+		return 0;
+
+	return ntohs(transaction_id) == NETWORKMAP_NBNS_QUERY_TRANSACTION_ID &&
+	       (flags[0] >> 4) == 8U;
 }
 
 /*

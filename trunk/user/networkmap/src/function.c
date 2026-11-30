@@ -291,7 +291,9 @@ nbns_query(struct in_addr *src_ip, struct in_addr *dst_ip, NET_CLIENT *pnet_clie
 				nbns_rsp->number_of_names, 4U);
 			if (networkmap_discovery_peer_matches(
 				    &other_addr2, other_addr_len2, &dst_saddr) &&
-			    ((nbns_rsp->flags[0]>>4) == 8) &&
+			    networkmap_nbns_response_header_matches(
+				    nbns_rsp->transaction_id, nbns_rsp->flags,
+				    sizeof(nbns_rsp->flags)) &&
 			    (complete_name_count > 0U))
 			{
 				nbns_result = 1;
