@@ -254,6 +254,9 @@ for token in (
 ):
     assert token in packet_buffer_policy, token
 for token in (
+    "NETWORKMAP_IBOX_PACKET_BUFFER ibox_buffer = {0};",
+    "NETWORKMAP_NBNS_PACKET_BUFFER nbns_buffer = {0};",
+    "NETWORKMAP_ARP_PACKET_BUFFER arp_buffer = {0};",
     "__alignof__(IBOX_COMM_PKT_RES_EX)",
     "__alignof__(NBNS_RESPONSE)",
     "__alignof__(ARP_HEADER)",

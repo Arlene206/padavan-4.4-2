@@ -16,9 +16,9 @@ buffer_is_aligned(const void *buffer, size_t alignment)
 int
 main(void)
 {
-	NETWORKMAP_IBOX_PACKET_BUFFER ibox_buffer;
-	NETWORKMAP_NBNS_PACKET_BUFFER nbns_buffer;
-	NETWORKMAP_ARP_PACKET_BUFFER arp_buffer;
+	NETWORKMAP_IBOX_PACKET_BUFFER ibox_buffer = {0};
+	NETWORKMAP_NBNS_PACKET_BUFFER nbns_buffer = {0};
+	NETWORKMAP_ARP_PACKET_BUFFER arp_buffer = {0};
 
 	if (!buffer_is_aligned(ibox_buffer.data, __alignof__(IBOX_COMM_PKT_RES_EX)) ||
 	    sizeof(ibox_buffer.data) != NETWORKMAP_DISCOVERY_PACKET_BUFFER_SIZE) {

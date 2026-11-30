@@ -1,3 +1,12 @@
+## 2026-11-30 — Initialize networkmap alignment-test fixtures under Werror
+
+- Exact networkmap Actions #46444454911 for source SHA `73707513a48dca1857f833c783208bc1033db75d` passed the signal, daemon identity, lifecycle lock, ARP, fixed-width packet strings, snapshot output, PID file and peer/NBNS tests. The new aligned-wire-buffer fixture failed to compile because GCC's `-Werror=maybe-uninitialized` flagged each uninitialized union local when its `.data` member was passed to the alignment helper.
+- Zero-initialize all three test-only union objects and make the source checker require those initializers. Production receive-buffer alignment code is unchanged.
+- On parent SHA, Process inventory #46444454947, AI handoff #46444454870, MiniUPnP UDP #46444455097, select #46444455012, NFQUEUE #46444454805 and 802.1x #46444454933 passed. XY-C1 #46444454946 was still installing dependencies before Build/TRX/artifact; NVRAM #46444455336 was still running.
+- Corrected host regression and exact-head checks are pending; no new build or target pass is claimed.
+
+---
+
 ## 2026-11-30 — Align networkmap wire-packet receive storage
 
 - Defect: networkmap received ARP, ASUS IBOX discovery and NBNS datagrams into plain character arrays, then parsed those bytes through structs containing 16-bit or 32-bit fields. C only guarantees byte alignment for those arrays; strict-alignment MIPS targets can fault on typed accesses even when the datagram length is valid.
