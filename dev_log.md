@@ -1,3 +1,11 @@
+## 2026-11-30 — Prevent LPRng root status-file symlink and hard-link clobbering
+
+- lpd.c wrote /var/state/parport/svr_status and /var/state/printstatus.txt through privileged fopen(path, "w"). A pre-created symlink could redirect the root daemon's truncating write; hard links and special files were also not checked.
+- Added a shared no-follow status opener that validates parent-directory and leaf ownership/type/link count/write permissions, opens nonblocking, and truncates only after validation. All session/reaper and printer-status paths use it and log write/close failures.
+- Focused exact-SHA LPRng workflow #46415376695 PASS: GNU89/-Werror ASan/UBSan regression plus source integration contract. Same-SHA XY-C1 #46415376371 remained in progress at checkpoint; no L3/L4 claim.
+
+---
+
 ## 2026-11-30 — Correct USB modem stop checker and required handoff heading
 
 - Exact parent main SHA: `f47edd3652f594c5dc9f41838879e8c9dafdb373`. USB identity #46412752870 passed all preceding runtime/compiler steps and failed only because the stop-contract body extractor matched an earlier call site; anchor it to the function-definition newline as done for the NDIS selector. AI handoff docs #46412752986 also required the exact next-action heading, which is now restored.

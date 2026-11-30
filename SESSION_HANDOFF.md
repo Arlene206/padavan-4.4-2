@@ -2,25 +2,33 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development only on `main`.
-- Active production-source baseline: `15ed6b54adcbe333ccf6c460b985482328a437e4` (`fix(usb-modem): propagate node metadata read errors`); current main was this SHA at the start of this checker repair.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserved read-only.
-- Legacy PR #1 is closed (not merged). Its final discussion records that valid AliDDNS work was ported to main; do not reopen or resume its historical branch.
+- Repository: Arlene206/padavan-4.4-2; work only on main.
+- Current production source commit: 557845b591af25c0b843f3aa00c1e7059c7e5e6b (LPRng status-file symlink hardening).
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; preserve read-only. Legacy PR #1 remains closed and unmerged.
 - Startup recovery and branch inventory were completed once. Do not repeat completed audits without a material state change.
-- No local checkout or local host build is available in this session. No MIPS firmware build or physical-router L4 result is claimed.
+- No local checkout or local host build is available. Host policy tests run through GitHub Actions.
+- REFACTOR_ROADMAP.md is close to its 128 KiB hard cap. Do not append without first reducing/rotating it.
+
+## Completed work and verified CI
+
+- USB modem node metadata fix 15ed6b54adcbe333ccf6c460b985482328a437e4 makes ENOENT the only status that allows tty/NDIS fallback and propagates other node metadata errors. GNU89 C regression binaries passed.
+- Checker corrections: f47edd3652f594c5dc9f41838879e8c9dafdb373 fixed function-definition extraction and ENOENT-only checker expectations; 5750aab707c2b4bfca4d5ec98f94bd5eb7b4e60d fixed NDIS-stop extraction and the exact AI handoff heading.
+- USB exact-source firmware run #46412752775 on f47edd3 ultimately PASS: all host checks, firmware-input detector, Build XY-C1, TRX verification and artifact upload succeeded. This verifies the USB production source baseline at L3. This run predates the latest LPRng source edit.
+- On exact main SHA 5750aab, USB identity #46413164192, AI docs #46413164250, MiniUPnP UDP #46413164333, NFQUEUE #46413164245, select #46413164212 and 802.1x #46413164220 PASS. Process lifecycle #46412752879 PASS on f47edd3; its production sources were unchanged on that checker/docs-only descendant.
+- DHCPv6 packet-info fix: DHCPv6 IA #46294389901 and XY-C1 #46294389881 PASS on 53e853521113cf455b379fdd7e993a278315422f. Shared ancillary-buffer follow-up: DHCPv6 #46303273778 and XY-C1 #46303273746 PASS on 11c20af2244f0f18465de5103f09511352da84d0.
+- Networkmap HTTP probe fix: XY-C1 #46301346243 PASS on d2c620c00c5c1febe6bba5b470b2ada9f6c91960, including Build/TRX/artifact.
+- LPRng privileged status-file source fix is commit 557845b591af25c0b843f3aa00c1e7059c7e5e6b. Exact LPRng workflow #46415376695 PASS, including the GNU89 -Werror ASan/UBSan symlink/hard-link/FIFO/permission regression and source contract. AI docs #46415377108 PASS on this SHA.
+- On 557845b, XY-C1 #46415376371 and Process lifecycle #46415376399 were still running at last poll; NVRAM audit #46415376765 was in progress. Require exact-SHA completion; do not infer results from earlier SHAs.
 
 ## Active task
 
-- Production fix `15ed6b54adcbe333ccf6c460b985482328a437e4` makes ENOENT the only status that permits USB modem TTY/NDIS fallback; GNU89 regression binaries passed on the initial exact-head run.
-- Checker correction commit `f47edd3652f594c5dc9f41838879e8c9dafdb373` corrected two stale source assertions but exact-head validation exposed one more call-site extraction bug in the NDIS stop contract, and the AI handoff checker requires the exact heading `## Exact first action for the next GPT`.
-- USB modem identity #46412752870 failed only at `check_modem_module_reload.py` because its new stop-function extraction matched an earlier call site; use the definition newline anchor just as for `get_modem_ndis_ifname()`. The preceding C/runtime steps passed.
-- AI handoff docs #46412752986 failed on the missing exact heading string; this checkpoint corrects it.
-- Process lifecycle fail-closed regression #46412752879 PASS; 802.1x #46412752842, MiniUPnP NFQUEUE #46412752991, Firewall startup #46412753171, WAN route #46412752636, MiniUPnP UDP #46412752650 and select #46412753590 PASS on f47 SHA.
-- XY-C1 #46412752775 was IN_PROGRESS at last check. Exact source firmware Build/TRX/artifact are not yet confirmed on the USB production SHA; no L3/L4 claim.
+- LPRng status updates used privileged fopen(path, "w") for /var/state/parport/svr_status and /var/state/printstatus.txt. A pre-created symlink could redirect root's truncating write; a hard link or special file could also be opened without validation.
+- Commit 557845b adds lpd_status_file_policy.h: no-follow parent/leaf open, validates directory and file ownership/type/link count/modes, uses O_NONBLOCK, and truncates only after validation. All status writers use the guarded stream helper and report write/close failures.
+- Exact focused workflow PASS is L2; Build XY-C1/TRX/artifact on the same 557845b are still required for L3. Hardware-router L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-After the checker-only correction lands on main, inspect exact-head push runs for `USB modem WDM/NDIS physical identity stability`, `Process inventory and lifecycle fail-closed regression`, `XY-C1 Firmware Validation` and `AI handoff documentation contract`. Diagnose the first failing step if any; do not count earlier/stale-SHA results. Require Build XY-C1, TRX verification and artifact upload on one exact production-source SHA before claiming L3. If these checks pass, resume the next repository-wide stability/security item from the ranked roadmap rather than revisiting the completed USB metadata audit.
+Poll exact-SHA runs #46415376371 (XY-C1), #46415376399 (Process lifecycle) and #46415376765 (NVRAM audit). Investigate any failures from job logs. Do not declare LPRng firmware verification complete until Build XY-C1, TRX verification and artifact upload all pass on 557845b. Then continue with the next concrete stability/security finding; do not redo USB modem, DHCPv6 packet-info or networkmap audits.
 
 ## Mandatory handoff checkpoint
 
