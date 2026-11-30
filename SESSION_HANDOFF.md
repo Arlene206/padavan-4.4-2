@@ -2,35 +2,36 @@
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; current source base `1a397ded8b488dcc4600de75495f35f39daa1c40` includes a separate COMGT script-duration validation change. This documentation commit is parented to that live main. Direct-main complete-tree atomic commits; expected-SHA, non-forced ref update only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Startup recovery already completed; do not repeat it.
-- `dev_log.md` full history is preserved; 98 newest-first records after this update. Prepend future entries; do not replace prior history.
+- Repository `Arlene206/padavan-4.4-2`; parent main for this LPRng lock-policy CI slice: `538f777fa09329d0c72be005a3933f7f500dc252`. Direct-main complete-tree atomic commits; expected-SHA, non-forced ref update only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Startup recovery already completed; do not repeat it.
+- `dev_log.md` full history is preserved; 100 newest-first records after this update. Prepend future entries, never replace prior history.
 
 ## Exact-SHA evidence
 
-- LPRng Checkread/Checkwrite workflow #46512830763 PASS on production/test SHA `b50d3d5b91ff6d0b47540f9bc09db5d552f4b548`: source contracts, GNU89 ASan/UBSan compile and timeout-bounded FIFO/symlink/regular-file regression all SUCCESS. This covers the Checkwrite `O_CREAT|O_NOFOLLOW` policy. XY-C1 #46512830752 on b50 was still IN_PROGRESS at last poll; do not claim L3 yet.
-- LPRng SIGCHLD reaper workflow #46512830827 PASS on b50. Process lifecycle inventory #46512830966 PASS on b50. AI handoff docs #46512830877 PASS on b50. NVRAM transaction boundary audit #46512830531 remained IN_PROGRESS at last poll.
-- The new current main `1a397ded8b488dcc4600de75495f35f39daa1c40` is a separate COMGT script-duration validation source commit parented to b50. Its COMGT workflow #46513130016, XY-C1 #46513129702 and AI docs #46513129802 were IN_PROGRESS at last observation. Preserve this concurrent COMGT work and check its exact SHA.
-- SmartDNS production SHA `aa3b13363e1568d80d53f62a1c9cab274e69e78e`: XY-C1 #46509315446 PASS for Build, TRX verification and artifact upload; artifact `15421639088` (12,876,727 bytes). Process lifecycle #46509647242 and DNSMasq #46509646986 PASS on checker/docs descendant `cb0fd2f1fea9b9608cfd784441767263838ffde0`; AI docs #46511014335 PASS on `95c4ff4e2294c6c52e93dcc96c25fdb1b416f291`. L3 is tied to aa3 only; physical-router L4 remains NOT VERIFIED.
+- Current base `538f777fa09329d0c72be005a3933f7f500dc252`: COMGT regression #46514350246 PASS; AI handoff #46514350146 PASS; 802.1x event-loop safety #46514350088 PASS; MiniUPnP UDP, select-FD and NFQUEUE regressions #46514350180, #46514350271 and #46514350404 PASS; process lifecycle inventory #46514350593 PASS.
+- XY-C1 run #46514350156 and NVRAM transaction-boundary run #46514350256 were IN_PROGRESS at last poll on the current base. Do not claim target L3 until Build XY-C1, TRX verification and artifact upload all pass for one exact production SHA.
+- LPRng Checkread/Checkwrite source-contract and GNU89 ASan/UBSan regression #46512830763 PASS on `b50d3d5b91ff6d0b47540f9bc09db5d552f4b548`; LPRng SIGCHLD reaper #46512830827 PASS on the same SHA. Current XY-C1 #46514350156 is a later descendant containing that production source change, but remains in progress.
+- SmartDNS Adbyby false-negative fix L3 PASS on production source `aa3b13363e1568d80d53f62a1c9cab274e69e78e`: XY-C1 #46509315446 Build/TRX/artifact all SUCCESS; artifact `15421639088` (12,876,727 bytes). Process lifecycle #46509647242 and DNSMasq lifecycle #46509646986 PASS on descendant `cb0fd2f1fea9b9608cfd784441767263838ffde0`; AI docs #46511014335 PASS on `95c4ff4e2294c6c52e93dcc96c25fdb1b416f291`. Physical router L4 NOT VERIFIED.
 - Shared POSIX file-lock/SysV semaphore regression #46506352955 and NVRAM boundary audit #46506352840 PASS on `4d7ce9346336a72d319e9cb8740ca61ead727369`; AI docs #46506353059 PASS.
-- COMGT baud-rate overflow regression #46512227068 PASS on `bfa348550107e30f91652fff7cda8d9319f06a05`; the concurrent 1a source change has its own exact COMGT run pending.
-- FRP lifecycle #46504514173 and AI docs #46504514015 PASS on `1bf8548fc9901b666e8918079a301eb38f0a851b`.
+- COMGT duration/baud/time-wrap regressions pass on their respective exact SHAs: #46512227068 on `bfa348550107e30f91652fff7cda8d9319f06a05`, and current clock-wrap COMGT #46514350246 on `538f777fa09329d0c72be005a3933f7f500dc252`.
+- FRP lifecycle #46504514173 and AI docs #46504514173 PASS on `1bf8548fc9901b666e8918079a301eb38f0a851b`.
 
 ## Active task
 
-- LPRng `Checkwrite()` now adds `O_NOFOLLOW` whenever the effective open flags include `O_CREAT`. This protects privileged spool lock/hold-file creation from final-component symlink redirection while preserving non-creating device/printer/log symlink compatibility. Its exact host regression is PASS (#46512830763 on b50).
-- Confirm target-build evidence on the latest production SHA. XY-C1 #46512830752 on b50 was still running; newer descendant XY-C1 #46513129702 on 1a is also running because the concurrent COMGT commit moved main. Do not claim L3 until Build XY-C1, TRX verification and artifact upload all succeed on a single exact production SHA containing the LPRng change.
-- Continue another independent stability/security item while build/audit workflows run. Do not repeat bootstrap or touch the frozen backup.
+- LPRng already has regression coverage for `LockDevice()` fallback errno, eight bounded EINTR retries for flock/lockf/fcntl, non-EINTR error propagation, missing-errno normalization and flock unlock. Those tests were not wired into any existing LPRng workflow. This slice adds a dedicated checker and GNU89/Werror/ASan/UBSan workflow; exact Actions are pending.
+- The Checkwrite final-component symlink protection is separately host-verified by #46512830763 on b50. Its target-build verification is pending the current descendant XY-C1 run #46514350156.
+- Continue another independent stability/security issue while XY-C1 and NVRAM Actions run. Do not repeat startup recovery or modify the frozen backup.
 
 ## Current source slice
 
-- `trunk/user/LPRng/src/src/common/fileopen.c::Checkwrite()` applies the policy after composing the effective flags, so it covers both `create=1` and an `O_CREAT` bit already present in `rw`. The policy adds no other flag changes.
-- The regression verifies: `O_CREAT` symlink open returns `ELOOP`; non-creating symlink open still succeeds; target contents remain `abc`. Exact source-check, GNU89 ASan/UBSan compile and runtime test all passed on b50.
-- SmartDNS Adbyby false-negative fix is L3 verified on exact source `aa3b133...` as listed above; no physical-device L4 claim.
+- New workflow `.github/workflows/lprng-lock-policy.yml` compiles and executes `trunk/user/LPRng/src/src/tests/lpd_lock_policy.c`. Static contracts check the three `Do_lock()` backend wrappers, three matching `Do_unlock()` operations, `LockDevice()` fallback-errno ordering, retry cap and each test case.
+- Production behavior under test: retry only EINTR and stop after eight interruptions; propagate contention/other errors; normalize missing errno to EIO; report fallback lock errno rather than stale TIOCEXCL errno; release flock with LOCK_UN.
+- No production LPRng C code changed in this coverage slice. Checkwrite's separate O_NOFOLLOW change is in b50 and passed host CI there.
 
 ## Exact first action for the next GPT
 
-- Fetch live main and latest exact-SHA Actions for `1a397ded8b488dcc4600de75495f35f39daa1c40`: inspect XY-C1 #46513129702 (Build/TRX/artifact), COMGT #46513130016 and AI docs #46513129802, plus the still-running NVRAM audit #46512830531 on b50. The LPRng host test #46512830763 already PASS on b50; use a successful exact descendant Build/TRX/artifact to close its L3. If builds remain pending, continue an independent P1/P2 source fix rather than waiting.
-- Keep all direct-main updates atomic and expected-SHA/non-forced; never modify `backup/pre-plugin-overhaul-2026-11-14` or repeat startup recovery.
+- Fetch live main and the new `LPRng device lock fallback errno and bounded EINTR regression` run created by this commit. Diagnose source-checker, GNU89 ASan/UBSan compile or timeout-bounded runtime failures from its exact job log and fix atomically.
+- Also poll XY-C1 #46514350156 and NVRAM audit #46514350256 on source SHA `538f777fa09329d0c72be005a3933f7f500dc252`; do not wait idly if pending. Confirm `Build XY-C1`, `Verify TRX output` and artifact upload before recording L3 for the LPRng source.
+- Keep expected-SHA/non-forced direct-main commits; do not repeat startup recovery or modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 

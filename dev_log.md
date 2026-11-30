@@ -1,3 +1,11 @@
+## 2026-11-30 — Wire LPRng device lock-policy tests into exact-head CI
+
+- `lpd_lock_policy.h` and `lpd_lock_policy.c` already covered `LockDevice()` fallback errno, bounded eight-EINTR retries for flock/lockf/fcntl, non-EINTR propagation, missing-errno normalization, and real `flock(LOCK_UN)` release. The existing LPRng workflows did not compile or execute this test file, leaving those regressions outside exact-SHA CI.
+- Added `scripts/check_lprng_lock_policy.py` to pin all three `Do_lock()` backend wrappers, all three `Do_unlock()` release operations, `LockDevice()` fallback-errno propagation, the retry cap and all unit-test cases. Added a dedicated GNU89/Werror/ASan/UBSan workflow with a hard runtime timeout.
+- No production C code changed in this CI-coverage slice. Exact-head source-contract, compile and runtime Actions are pending.
+
+---
+
 ## 2026-11-30 — Make COMGT wait/get deadlines safe across unsigned clock wrap
 
 - COMGT stores elapsed time in unsigned-long hundredths of seconds. On 32-bit MIPS the counter wraps after about 497 days; direct absolute `now >= deadline` / `now < deadline` tests then expire or extend waits incorrectly when a deadline crosses the wrap.
