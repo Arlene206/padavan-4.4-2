@@ -1,3 +1,14 @@
+## 2026-11-30 — Correct final static-address result gate assertion in WAN callback checker
+
+- Parent main SHA: 80b1fb7589fb4a45ab40e6589e40f9ebff36384a.
+- Exact parent Actions: WAN route status #46333620951, USB modem identity #46333621007, Firewall Startup #46333620897, AI handoff #46333620902, MiniUPnP select #46333620874, NFQUEUE #46333620956, UDP #46333620935 and 802.1x #46333620915 PASS. WAN callback #46333620920 FAILs only because its embedded operation-gating marker expects an inline eval expression, while current production stores eval status, marks ownership on successful add, and gates that status with WAN6_NATIVE_CHECK(status,...). Process inventory #46333620910 and XY-C1 #46333621079 were in progress at last poll.
+- Changed the callback check to assert WAN6_NATIVE_CHECK(status, "add native static IPv6 address") instead. No product source changed.
+- Commit SHA PENDING; exact-SHA callback/XY-C1/process Actions pending.
+- Identified a concrete candidate DHCPv6 bug: Reply retries after partial kernel failure or a failed callback repeatedly reset prefix update timestamp, valid-lifetime timer and IA T1/T2. Needs event-XID guard plus monotonic remaining-lifetime tests; not yet modified.
+- Physical WAN/DHCPv6 L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-11-30 — Fix remaining whitespace and ownership-aware WAN IPv6 source assertions
 
 - Parent main SHA: 37120b2b3aa307fc804b40f2c547033e78f723ef.

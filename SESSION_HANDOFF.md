@@ -32,28 +32,23 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Parent 37120b2b3aa307fc804b40f2c547033e78f723ef confirms the native WAN IPv6 route-ownership unit/integration workflow PASS (#46332657407), but the test-only checker repair at 37120b2b3aa307fc804b40f2c547033e78f723ef exposed three remaining stale assertions:
-- scripts/check_modem_wan_start_status.py matched a route deletion command as a single unbroken string even though the production call deliberately splits arguments over lines.
-- wan-dhcp-callback-stability.yml retained a first operation list that expected native route adds directly inside WAN6_NATIVE_CHECK(eval(...)), although they are now checked via the attempt-ownership helper.
-- wan-route-status.yml still asserted direct native default route add source text rather than checking the ownership helper and route-kind values.
+The checker-only repair SHA 80b1fb7589fb4a45ab40e6589e40f9ebff36384a is partially validated. Exact-SHA WAN route status #46333620951 PASS, USB modem identity #46333621007 PASS, Firewall Startup #46333620897 PASS, Process inventory regression #46333620910 and XY-C1 #46333621079 were still running at the last poll. AI handoff #46333620902, MiniUPnP select #46333620874, NFQUEUE #46333620956, UDP #46333620935 and 802.1x #46333620915 PASS. WAN DHCP callback #46333620920 FAILs only on the second embedded source-contract list: it expected the static address addition to be syntactically nested as WAN6_NATIVE_CHECK(eval(...)). Production correctly stores the eval result, marks address ownership on status 0, then passes that status through WAN6_NATIVE_CHECK. The checker must assert this result-gating shape instead of demanding a different syntax.
 
-The current slice only repairs those test contracts. It does not modify product source. The shared checker now compacts whitespace before matching all three exact delete argv forms. The callback and route workflow assertions verify exactly three ownership-note operations and the static-gateway/static-default/DHCP-fallback route kinds.
-
-A possible new DHCPv6 lifetime-refresh-on-retry issue was spotted while surveying BusyBox IA retries, but it is not yet established; it must be confirmed against update_ia() / update_prefix6() timer and first-seen semantics before any source edit. Existing IA_NA ownership, IA_PD partial retry and retryable prefix-removal state already exist and must not be duplicated.
+This tiny slice changes only that callback assertion. The ownership-aware native route checks and exact static address rollback remain unchanged. No product source change is included.
 
 ## Verification boundary
 
-- Exact product-source baseline SHA 4e6e804709a59ab222909a11b0b862efcff1087e: XY-C1 #46330544680 PASS including Build, TRX and artifact upload. The native WAN IPv6 source change faeeb4f34530545609e781c6150e97bfd5e70ca3 has its dedicated host regression PASS (#46332657407), but no XY-C1 Build/TRX result is established for it yet.
-- Parent faeeb4f34530545609e781c6150e97bfd5e70ca3 exact Actions: native WAN IPv6 route rollback #46332657407 PASS; DHCPv6 IA publication #46332657295, DHCPv6 config durability #46332657403, WAN IPv6 static DNS #46332657416, WAN 6rd #46332657293, IPv6 service type #46332657296, HTTPD auth/security #46332657350, MiniUPnP select #46332657291, UDP #46332657303, NFQUEUE #46332657277, 802.1x #46332657316, AI docs #46332657448, Process inventory #46332657691 and NVRAM transaction boundary #46332657411 PASS.
-- Exact SHA faeeb4f34530545609e781c6150e97bfd5e70ca3 checker failures #46332657396 WAN route, #46332657325 WAN callback, #46332657438 Process regression and #46332657455 XY-C1 were due stale broad rollback assertions.
-- Exact SHA 37120b2b3aa307fc804b40f2c547033e78f723ef: MiniUPnP NFQUEUE #46333180372, UDP #46333180360, select #46333180371, 802.1x #46333180374 and AI docs #46333180472 PASS. Checker failures: Process #46333180387, USB modem #46333180438, Firewall #46333180541, WAN route #46333180450, WAN callback #46333180646 and XY-C1 #46333180437. The first three/Process/XY shared checker errors were whitespace-fragile matching in the new exact-route-delete assertion; WAN callback additionally had a missed old direct-add assertion at its first native-operation list; WAN route additionally had a stale direct-add assertion. XY-C1 Build/TRX/artifact again did NOT run because the host checker failed.
-- This checker-only follow-up commit and matching-SHA reruns are pending at commit creation. No source/build/L4 status is inferred. Physical router WAN/DHCPv6 L4 remains NOT VERIFIED.
+- Exact source SHA faeeb4f34530545609e781c6150e97bfd5e70ca3: dedicated native WAN IPv6 route rollback #46332657407 PASS. Prior XY-C1 Build/TRX/artifact pass #46330544680 was on 4e6e804709a59ab222909a11b0b862efcff1087e only; do not transfer it.
+- Exact checker SHA 37120b2b3aa307fc804b40f2c547033e78f723ef had stale shared-delete matching and old direct native route-add assertions; these were corrected in 80b1fb7589fb4a45ab40e6589e40f9ebff36384a.
+- Exact SHA 80b1fb7589fb4a45ab40e6589e40f9ebff36384a: WAN route status #46333620951 PASS, USB modem identity #46333621007 PASS, Firewall Startup #46333620897 PASS, AI docs #46333620902 PASS, MiniUPnP select #46333620874 PASS, NFQUEUE #46333620956 PASS, UDP #46333620935 PASS and 802.1x #46333620915 PASS. WAN callback #46333620920 FAIL is isolated to a stale static-address status-gating string check; Process inventory #46333620910 and XY-C1 #46333621079 were still running at last poll. This change only repairs the callback assertion. Exact run for this follow-up: pending at commit creation.
+- The XY-C1 Build, TRX check and artifact upload stages for SHA 80b1fb... must be inspected individually before claiming anything; the host test may have stopped before build.
+- No physical router WAN/DHCPv6 L4 validation. Mark L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main, then check exact-SHA actions for the checker-only repair: shared modem startup checker (and its USB/firewall/process/XY consumers), WAN DHCP callback, WAN route status, AI docs and XY-C1 host/build/TRX/artifact stages. Do not conflate skipped firmware steps with failures.
-2. If green, verify WAN native route source contracts are now exact; then resume the candidate DHCPv6 reply retry/lifetime investigation by tracing update_ia() and update_prefix6() across partial kernel failure and delayed callback retry. Only implement if it provably resets original reply lifetime/T1 or prefix timestamps.
-3. Keep backup read-only, small atomic commits, expected-SHA main updates and exact SHA Action checks. Keep physical WAN L4 marked NOT VERIFIED.
+1. Fetch live main and exact-SHA runs for the callback contract repair. Inspect Process inventory and XY-C1 run 46333621079 on its prior SHA for terminal status and Build/TRX/artifact step outcomes; then inspect all exact follow-up checks.
+2. Once green, trace DHCPv6 Reply replay in update_ia()/update_prefix6(): a failed local publication or delayed configuration script can replay the same Reply and currently resets prefix updatetime_ms, valid-lifetime timers and IA T1/T2. Confirm how to key a reply attempt using its XID and preserve original monotonic receipt time through partial failures; add a host regression before source edits.
+3. Preserve backup branch read-only and continue small atomic main commits with expected SHA updates. Physical WAN L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

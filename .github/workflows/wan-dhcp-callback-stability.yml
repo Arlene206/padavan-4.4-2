@@ -1752,7 +1752,7 @@ jobs:
               "WAN6_NATIVE_CHECK(control_if_ipv6_privacy(wan_ifname, 0)",
               "WAN6_NATIVE_CHECK(control_if_ipv6_radv(wan_ifname, 0)",
               "WAN6_NATIVE_CHECK(clear_if_addr6(wan_ifname)",
-              'WAN6_NATIVE_CHECK(eval("ip", "-6", "addr", "add", addr6_text',
+              'WAN6_NATIVE_CHECK(status, "add native static IPv6 address")',
               "WAN6_NATIVE_CHECK(wan6_native_route_note_add(",
               "WAN6_NATIVE_ROUTE_STATIC_GATEWAY",
               "WAN6_NATIVE_ROUTE_STATIC_DEFAULT",
