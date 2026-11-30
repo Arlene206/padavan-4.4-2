@@ -73,7 +73,7 @@ assert "end == text" in timeout_policy
 assert "errno == ERANGE || value > (long)INT_MAX" in timeout_policy
 assert "value <= 0" in timeout_policy
 assert "isspace((unsigned char)*end)" in timeout_policy
-assert "if (*end != '\\0')" in timeout_policy
+assert "if (*end != '\0')" in timeout_policy
 assert "*seconds = (int)value" in timeout_policy
 
 timeout_case_at = main.index("case 't':")
