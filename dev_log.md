@@ -1,3 +1,11 @@
+## 2026-11-30 — Retry interrupted UDPXY HTTP request receives safely
+
+- Defect: `read_command()` used one `recv()` on an accepted nonblocking TCP socket and treated every negative result as a terminal client error. With UDPXY's non-restarting signal handlers, an unrelated SIGCHLD/SIGTERM interruption could discard a valid request.
+- Route request reads through a small wrapper using the existing eight-consecutive-`EINTR` policy. Positive data and EOF return unchanged; non-`EINTR` errors fail immediately; repeated signal interruption is bounded and preserves the final errno.
+- Add deterministic injected-recv tests for interrupted-then-success, the nine-call retry limit, EAGAIN and EOF. GNU89/ASan/UBSan local regression passed; exact-head parser workflow will verify source and CI integration. Partial TCP request framing remains a separate follow-up because accepted sockets are nonblocking and must not stall the single-threaded event loop.
+
+---
+
 ## 2026-11-30 — Return a negative error when UDPXY save_buffer cannot create its target
 
 - `save_buffer()` returns an `ssize_t` byte count on success and `-1` for write/close failures, but its `creat()` failure branch returned positive `1`. Callers could interpret failed file creation as a successful one-byte write.

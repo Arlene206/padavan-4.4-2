@@ -66,7 +66,20 @@ assert "s_addr[0] = '\\0'" in parse_udprelay
 for token in ("strchr(", "strncpy(", "strcspn(", "atoi(", "strlen("):
     assert token not in parse_udprelay_code, token
 
-assert "recv( sockfd, httpbuf, sizeof(httpbuf), 0 )" in read_command
+recv_policy = Path("trunk/user/udpxy/src/udpxy_recv_retry_policy.h").read_text()
+recv_test = Path("trunk/user/udpxy/src/test/udpxy_recv_retry_policy.c").read_text()
+assert '#include "udpxy_recv_retry_policy.h"' in caller
+assert "udpxy_recv_with_retry( sockfd, httpbuf, sizeof(httpbuf), 0 )" in read_command
+assert "recv( sockfd, httpbuf" not in read_command
+assert "udpxy_io_retry_on_error(err, &retries)" in recv_policy
+assert "UDPXY_IO_EINTR_RETRY_LIMIT" in recv_policy
+for token in (
+    "test_eintr_then_request_bytes",
+    "test_eintr_retry_limit",
+    "test_non_eintr_error_and_eof",
+    "UDPXY request receive bounded EINTR regression: PASS",
+):
+    assert token in recv_test
 assert "get_request( httpbuf, (size_t)hlen, request, &rlen )" in read_command
 
 for token in (

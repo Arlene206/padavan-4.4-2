@@ -60,6 +60,7 @@
 
 #include "udpxy_multicast_refresh_policy.h"
 #include "udpxy_http_send_policy.h"
+#include "udpxy_recv_retry_policy.h"
 
 /* external globals */
 
@@ -214,7 +215,7 @@ read_command( int sockfd, struct server_ctx *srv)
 
     TRACE( (void)tmfprintf( g_flog,  "Reading command from socket [%d]\n",
                             sockfd ) );
-    hlen = recv( sockfd, httpbuf, sizeof(httpbuf), 0 );
+    hlen = udpxy_recv_with_retry( sockfd, httpbuf, sizeof(httpbuf), 0 );
     if( 0>hlen ) {
         rc = errno;
         if( !no_fault(rc) )
