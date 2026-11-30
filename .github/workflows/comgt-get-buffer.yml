@@ -11,6 +11,7 @@ on:
       - "trunk/user/comgt-0.32/comgt_io_policy.h"
       - "trunk/user/comgt-0.32/comgt_waitfor_policy.h"
       - "trunk/user/comgt-0.32/comgt_token_policy.h"
+      - "trunk/user/comgt-0.32/comgt_baud_policy.h"
       - "trunk/user/comgt-0.32/tests/**"
   pull_request:
     paths:
@@ -38,5 +39,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check comgt regression script syntax
         run: sh -n trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh
+      - name: Run COMGT baud-rate overflow regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            trunk/user/comgt-0.32/tests/comgt_baud_policy_test.c \
+            -o "$RUNNER_TEMP/comgt-baud-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/comgt-baud-policy"
       - name: Run bounded modem GET response regression
         run: sh trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh

@@ -11,7 +11,9 @@ STRING_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_string_policy.h").read_text
 IO_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_io_policy.h").read_text()
 WAITFOR_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_waitfor_policy.h").read_text()
 TOKEN_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_token_policy.h").read_text()
+BAUD_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_baud_policy.h").read_text()
 TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy_test.c").read_text()
+BAUD_TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_baud_policy_test.c").read_text()
 RUNNER = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh").read_text()
 WORKFLOW = (ROOT / ".github/workflows/comgt-get-buffer.yml").read_text()
 XY_WORKFLOW = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
@@ -321,5 +323,30 @@ require('      - "scripts/check_comgt_get_buffer.py"' in XY_WORKFLOW,
         "comgt source contract is missing from XY-C1 trigger")
 require('      - ".github/workflows/comgt-get-buffer.yml"' in XY_WORKFLOW,
         "comgt host workflow is missing from XY-C1 trigger")
+
+baud_match = re.search(r"(?m)^void doset\(void\)\s*\{", SOURCE)
+require(baud_match is not None, "doset definition is missing")
+baud_end = SOURCE.index("\nvoid dogoto", baud_match.start())
+doset = SOURCE[baud_match.start():baud_end]
+compact_doset = re.sub(r"\s+", "", doset)
+require('#include "comgt_baud_policy.h"' in SOURCE and
+        "comgt_baud_parse(token,&a,&b)" in compact_doset,
+        "set com does not use the checked baud-rate parser")
+require('comgt_string_appendf(cspeed,sizeof(cspeed),"%d",a)' in compact_doset and
+        'sprintf(cspeed,"%d",a)' not in doset and
+        "a=10*a+" not in compact_doset,
+        "baud rate must be bounded before arithmetic and destination formatting")
+for marker in ("4000000U", "(4000000U - digit) / 10U",
+               "errno = ERANGE", "*suffix_offset = offset"):
+    require(marker in BAUD_POLICY, f"baud policy is missing {marker}")
+for marker in ("test_valid_rates_and_suffix_offsets",
+               "test_oversized_rates_fail_without_changing_outputs",
+               "test_invalid_arguments", "4000001n81",
+               "9999999999999999999n81"):
+    require(marker in BAUD_TEST, f"baud regression is missing {marker}")
+require("Run COMGT baud-rate overflow regression" in WORKFLOW,
+        "dedicated baud overflow regression is not run by CI")
+require(WORKFLOW.count('"trunk/user/comgt-0.32/comgt_baud_policy.h"') == 2,
+        "baud policy path missing from both workflow triggers")
 
 print("comgt bounded modem GET buffer source/workflow contract: PASS")

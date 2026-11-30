@@ -1,3 +1,11 @@
+## 2026-11-30 — Reject COMGT baud-rate integer overflow before formatting
+
+- `doset()` accumulated the decimal baud-rate prefix with signed `int` arithmetic and then formatted it into the fixed 11-byte global `cspeed` buffer. A long script-provided rate could overflow the signed accumulator; the resulting negative boundary value can require more bytes than that destination and corrupt adjacent global state.
+- Added a bounded decimal-prefix parser capped at the highest supported rate (4,000,000), with checked multiply/add, explicit `ERANGE` failure and a suffix offset for the existing parity/data/stop-bit parser. The legacy no-prefix `B0` spelling remains accepted. `cspeed` formatting now uses the existing capacity-aware string helper.
+- Added GNU89/Werror boundary regression for supported limits, preserved suffix offsets, long decimal overflow, unchanged output parameters on failure and invalid arguments. Local GNU89/UBSan compile and run PASS; ASan could not initialize in this container because its inherited jemalloc preload prevents shadow-memory reservation. Exact COMGT Actions and XY-C1 verification are pending for the committed source SHA.
+
+---
+
 ## 2026-11-30 — Confirm Adbyby with shared procfs tri-state when pidof misses it
 
 - Defect: `smartdns_named_process_state()` treated BusyBox `pidof` status 1 with empty output as confirmed ABSENT, despite the shared lifecycle contract documenting that this status can also mean an incomplete procfs scan. `Change_adbyby()` could therefore skip the required DNS-owner transition while an Adbyby process was live but omitted by `pidof`.

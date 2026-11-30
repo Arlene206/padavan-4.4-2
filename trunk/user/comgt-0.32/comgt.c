@@ -46,6 +46,7 @@
 #include "comgt_io_policy.h"
 #include "comgt_waitfor_policy.h"
 #include "comgt_token_policy.h"
+#include "comgt_baud_policy.h"
 
 
 
@@ -1027,7 +1028,8 @@ int setcom(void) {
 
 void doset(void) {
   struct termios console;
-  int a,b;
+  int a;
+  size_t b;
   gettoken();
   if(strcmp(token,"echo")==0) {
     a=0;
@@ -1066,11 +1068,8 @@ void doset(void) {
       serror("COM speed specification too long",5);
     }
     else gettoken();
-    a=0;
-    b=0;
-    while(token[b]>='0' && token[b]<='9') {
-      a=10*a+token[b++]-'0';
-    }
+    if(comgt_baud_parse(token, &a, &b)!=0)
+      serror("Invalid baudrate",1);
     if(token[b]) {
       switch(token[b]) {
         case 'n': parity=0; break;
@@ -1097,7 +1096,9 @@ void doset(void) {
         }
       }
     }
-    sprintf(cspeed,"%d",a);
+    cspeed[0]=0;
+    if(comgt_string_appendf(cspeed,sizeof(cspeed),"%d",a)!=0)
+      serror("Invalid baudrate",1);
     switch(a) {
       case 0: speed = B0;break;
       case 50: speed = B50;break;
