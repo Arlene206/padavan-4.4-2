@@ -2,31 +2,30 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Live main baseline for this continuation: `b3dac75b1fa49e807a54bced3d956cb689dec9ad` (`fix(rc): reject parent traversal in config file paths`). The storage parent-path traversal change immediately preceding this task passed its exact-head storage regression. The frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged.
-- Direct-to-main only, no development branch or PR. Startup recovery has already been completed once; do not repeat it.
+- Repository: `Arlene206/padavan-4.4-2`. Live main baseline for this follow-up: `8014a47fd4859241d10d883c2d278d9dc7bfcf25`. The bounded comgt `getstring()` parser change is committed; this follow-up preserves the old `$rpipe()` first-line behavior while draining the remaining output. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged.
+- Main-only development; no branches or PRs. Startup recovery is complete; do not repeat it.
 
 ## Recent exact-SHA evidence
 
-- On `b3dac75b1fa49e807a54bced3d956cb689dec9ad`: USB storage hotplug #46494542027 PASS, including the new config-file sync parent-path regression; AI handoff contract #46494541502 PASS. HTTPD security #46494541917, DNSMasq lifecycle #46494542144, USB modem #46494541535, Inadyn #46494541853, MiniUPnP select #46494541755, 802.1x #46494541530, Samba #46494541647, MiniDLNA #46494541827, MiniUPnP UDP #46494542170, OpenVPN #46494541525, Process inventory #46494541916, MSD Lite #46494542236, Firefly #46494541783, DHCPv6 #46494541831, USB storage #46494542027, NFS #46494541397, Ralink wireless #46494541417 and mdev security #46494541428 PASS.
-- Same-SHA XY-C1 #46494541847 was still in progress at Build XY-C1 at last poll; TRX and artifact upload were pending. Same-SHA NVRAM transaction audit #46494541786 was also in progress.
-- comgt GET/hard-string host regression #46492998026 PASS on ancestor `d0b137ed1b0cd3e6172dbca0890bf4b57e281186`; the previous hard-string fix was already in that ancestor. New `getstring()` coverage in this commit now supersedes that earlier test boundary.
+- On parent `8014a47fd4859241d10d883c2d278d9dc7bfcf25`, comgt bounded buffer/string-composition workflow #46495464881 and AI handoff #46495464718 were queued at the last poll; exact results must be checked on their respective SHAs.
+- The previous source SHA `b3dac75b1fa49e807a54bced3d956cb689dec9ad` had USB storage hotplug #46494542027 PASS, including config-file sync parent-path regression, and AI docs #46494541502 PASS. Its XY-C1 Build was still in progress; parent-SHA firmware status cannot validate the comgt change.
+- Current production commit series: `8014a47fd4859241d10d883c2d278d9dc7bfcf25` bounds all `getstring()` string compositions; this commit corrects `rpipe()` output compatibility without changing the bound policy or other parser branches.
 
 ## Active task
 
-- comgt-0.32 `getstring()` appended script literals and arbitrary expansions to the fixed 1024-byte global string using unchecked `strcat`, `sprintf`, `strcpy` and direct indexed writes. Composite functions also copied concatenated values into fixed-size `toto` without validating the combined length; `sprintf` had overlapping source/destination.
-- Introduced a bounded append/copy/format policy and routed every `getstring()` literal, variable and expansion through it. Excess output now fails closed instead of corrupting adjacent memory.
-- Hardened `$rpipe()` to drain child output after the string buffer reaches its limit, report truncation after closing the pipe, check read/close errors, and discard only a trailing newline. Delaying the last byte means a full-capacity payload followed by one newline still fits; a final non-newline byte is preserved.
-- Expanded the existing GNU89/Werror/ASan/UBSan regression, source contract and host workflow path filters. The same directory is already part of the XY-C1 production-input trigger.
+- comgt-0.32 `getstring()` now routes string literals, variables and function expansions through bounded append/copy/format helpers; overflow fails closed.
+- `$rpipe()` originally used `fgets()`, so only the first output line was part of the string result. The initial bounded implementation drained the pipe but accidentally accumulated all lines. This follow-up retains only the first line, discards only its newline, drains all remaining child output to avoid a full-pipe deadlock, checks read/close errors, and rejects a first line exceeding 1023 bytes.
+- The C boundary/canary/copy/overlap/format regression, Python source contract and dedicated host workflow path filters are already included in the parent commit.
 
 ## Verification boundary
 
-- Existing isolated bounded string policy prototype regression: GNU89, `-Wall -Wextra -Werror`, ASan and UBSan PASS locally. The committed combined modem-GET/string-composition regression and production source contract must pass exact-head Actions before L2 is claimed.
-- Exact-head AI handoff contract and XY-C1 Build/TRX/artifact must be checked after commit. No MIPS/uClibc runtime, router or real modem behavior claim.
-- XY-C1 #46494541847 on the parent SHA `b3dac75b1fa49e807a54bced3d956cb689dec9ad` was at Build; its TRX/artifact results do not validate this new product-source change.
+- Isolated bounded string helper prototype: GNU89/`-Wall -Wextra -Werror`/ASan/UBSan PASS locally.
+- Parent commit exact-head comgt workflow and AI docs were queued at last poll; this follow-up creates new exact-SHA runs. No host/target result is claimed until those complete.
+- Same-SHA XY-C1 Build/TRX/artifact must all complete for firmware L3. MIPS/uClibc runtime, router and actual modem behavior remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main; inspect the exact-head comgt bounded buffer/string-composition workflow and AI handoff contract, then XY-C1 Build, TRX and artifact on the same SHA. If checks remain pending, continue another independent userland stability/security slice. Do not repeat startup recovery or touch the frozen backup.
+Fetch live main; inspect exact-head comgt bounded buffer/string-composition and AI handoff runs. Inspect XY-C1 Build, TRX and artifact on the same production-source SHA. If any are pending, continue an independent userland stability/security slice. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

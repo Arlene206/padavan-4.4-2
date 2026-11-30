@@ -583,7 +583,7 @@ void getstring(void) {
   time_t t;
   unsigned int a,b;
   size_t length, used;
-  int c, pending, truncated;
+  int c, line_complete, truncated;
   unsigned char ch,match;
   char *text;
   char toto[STRINGL];
@@ -620,29 +620,27 @@ void getstring(void) {
         getstring();
         if((fp=popen(string,"r"))==NULL) serror("Could not popen!",4);
 
-        /* Delay one byte so a final newline is not counted against capacity. */
+        /* Keep the legacy first-line result, but drain all remaining output. */
         used=0;
         truncated=0;
-        pending=-1;
+        line_complete=0;
         string[0]=0;
         while((c=fgetc(fp))!=EOF) {
-          if(pending>=0 &&
-             comgt_get_buffer_append(string,sizeof(string),&used,&truncated,
-                                     (unsigned char)pending)<0) {
-            (void)pclose(fp);
-            serror("Could not read pipe output",4);
+          if(!line_complete) {
+            if(c=='\n')
+              line_complete=1;
+            else if(comgt_get_buffer_append(string,sizeof(string),&used,&truncated,
+                                            (unsigned char)c)<0) {
+              (void)pclose(fp);
+              serror("Could not read pipe output",4);
+            }
           }
-          pending=c;
         }
         if(ferror(fp)) {
           (void)pclose(fp);
           serror("Could not read pipe output",4);
         }
         if(pclose(fp)==-1) serror("Could not close pipe",4);
-        if(pending>=0 && pending!='\n' &&
-           comgt_get_buffer_append(string,sizeof(string),&used,&truncated,
-                                   (unsigned char)pending)<0)
-          serror("Could not read pipe output",4);
         if(truncated) serror("String too long",7);
         if(comgt_string_append(toto,sizeof(toto),string)!=0 ||
            comgt_string_copy(string,sizeof(string),toto)!=0)

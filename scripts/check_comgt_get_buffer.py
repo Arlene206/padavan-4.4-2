@@ -68,8 +68,8 @@ require("while((c=fgetc(fp))!=EOF)" in compact_getstring,
         "rpipe does not drain child output")
 require("comgt_get_buffer_append(string,sizeof(string),&used,&truncated," in compact_getstring,
         "rpipe output does not use bounded storage")
-require("pending!='\\n'" in compact_getstring,
-        "rpipe does not preserve a final non-newline byte")
+require("line_complete" in getstring and "fgetc(fp)" in getstring,
+        "rpipe must preserve the first-line result while draining trailing output")
 require("if(truncated)serror(\"String too long\",7);" in compact_getstring,
         "rpipe truncation is not reported after draining")
 require("getcwd(string,sizeof(string))==NULL" in compact_getstring,

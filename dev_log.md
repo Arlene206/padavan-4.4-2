@@ -2,7 +2,7 @@
 
 - Found additional memory-corruption paths in `comgt-0.32:getstring()`: quoted/unquoted script characters, string variables, device/script/baud/time expansions, formatting functions and recursive transformations used unchecked append/copy/format operations against the fixed 1024-byte `string` and 1024-byte temporary `toto`. The previous GET/hard-string guards did not cover this general parser.
 - Added a reusable bounded string policy for exact-byte, C-string, character, copy and formatted append operations. Every parser branch now checks capacity before publishing new data; overflowing composed strings fail closed instead of overwriting adjacent state. Overlapping `sprintf` source/destination operations were removed.
-- `$rpipe()` now drains child output after reaching the buffer limit, checks read and `pclose()` errors, and fails closed on truncation. A one-byte pending window allows a final newline to be stripped without rejecting a full 1023-byte payload, while preserving a final non-newline byte.
+- `$rpipe()` now preserves its legacy first-line result, drains all later child output to prevent full-pipe deadlock, checks read and `pclose()` errors, and fails closed if the first line exceeds 1023 bytes. It removes only an actual newline, preserving a final non-newline byte.
 - Extended GNU89/Werror/ASan/UBSan boundary, canary, overlap, copy and formatted-output regressions; added source contracts and a dedicated workflow path for the new policy header. An isolated policy prototype had already passed locally; exact-head combined host regression, AI docs and XY-C1 Build/TRX/artifact are pending on this commit.
 
 ---
