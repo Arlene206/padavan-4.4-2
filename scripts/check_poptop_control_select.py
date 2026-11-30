@@ -25,7 +25,7 @@ def require(condition: bool, message: str) -> None:
 
 
 main_start = source.index("int main(int argc, char **argv)")
-main_end = source.index("/* Local functions only below */", main_start)
+main_end = source.index("/*\\n * Local functions only below\\n */", main_start)
 main = source[main_start:main_end]
 require("if (sigpipe_create() < 0)" in main, "signal-pipe creation must be checked")
 signal_error = main.split("if (sigpipe_create() < 0)", 1)[1].split(

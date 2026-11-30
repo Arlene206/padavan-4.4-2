@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Main immediately before this PoPToP implementation slice: `dacb1e618d6c40a52a70f5874594a9994d8ccd30` (BusyBox regression path-filter follow-up). The current main commit containing this checkpoint also carries the PoPToP source fix, regression, and firmware/host workflow integration.
+- Repository: `Arlene206/padavan-4.4-2`. Main immediately before this PoPToP checker repair: `7e19b9f3e33ee463e78aa7caeb94f93bd89614ee`. The current main commit carries the PoPToP signal-pipe source fix, a working C regression include, and the source-contract marker repair.
 - Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Direct-to-main only; no branches or PRs.
 
 ## Recent exact-SHA evidence
@@ -11,22 +11,28 @@
 - Product source SHA `4db348eb485a75c869c0c8869b280c6196e6bc9d` XY-C1 run #46489344270 was IN_PROGRESS at Build; TRX and artifact steps were pending at last poll. This is the latest product-source validation before the PoPToP change.
 - Original BusyBox shmat-sentinel source SHA `3372f798...` host #46486409242 PASS; its XY-C1 build/TRX/artifact completed on `c24a1e925e83e12ec25e7cc5ca64266ae5867683`. The subsequent logread metadata and compatibility fixes are newer than that older product build.
 
+- On `7e19b9f3e33ee463e78aa7caeb94f93bd89614ee`, AI handoff contract #46490261819 PASS; MiniUPnP NFQUEUE #46490261945, UDP #46490261699, select #46490261798, 802.1x #46490261815, NVRAM audit #46490261888 and Process inventory #46490261800 PASS.
+- PoPToP host #46490261872 failed after the C regression itself passed; the source checker used a single-line comment marker while the source has a three-line comment. The current commit updates the marker to match the source. Exact-head re-run is pending.
+- XY-C1 #46490261799 completed successfully but its Build, TRX and artifact steps were SKIPPED because this SHA changed only test/handoff tooling; it does not validate the PoPToP source fix. The latest product-source build evidence remains pending/unknown from the earlier #46489344270 run and must not be inferred from skipped steps.
+- Previous source SHA `419ae068d200d2d944210a76151bab986564848a` host regression compiled and ran the C pipe-readiness test PASS, but Python source contract failed on the stale marker. The first run #46489969674 had an earlier header path issue, corrected in `7e19b9f...`.
+
 ## Active task
 
-- Confirmed shutdown-notification defect in `pptpctrl`: `pptpd` hands the accepted TCP control socket to the exec'd child as fd 0. The child creates a fresh CLOEXEC signal pipe after exec (its read fd is normally 3), but initialized `maxfd` only to `clientSocket` (0). Although the loop set `FD_SET(sig_fd)`, it called `select(maxfd + 1)` with `nfds=1`. If SIGTERM arrives while nonblocking packet handling consumes EINTR as retryable, the queued signal byte is not seen on the next select.
-- `pptpctrl` now checks `sigpipe_create()` before installing its handler. The control loop adds the signal pipe to `maxfd` before entering the loop and adds each PTY/GRE descriptor after allocation. The shared helper rejects negative descriptors and values at/above `FD_SETSIZE`, preventing invalid `FD_SET` access.
-- Added a real pipe-readiness C regression that reproduces the old fd-0/`nfds=1` blind spot, verifies that including the signal fd makes it readable, and checks invalid descriptor bounds. Added GNU89/Werror/ASan/UBSan execution, source-order contracts, a dedicated push/PR workflow, and XY-C1 production-source path filters.
-- The policy C regression was compiled and passed locally with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. The GitHub host workflow and same-source XY-C1 Build/TRX/artifact are pending on the new main head.
+- The production `pptpctrl` shutdown-notification fix is in the current main ancestry. It adds the post-exec signal-pipe fd to the event-loop `select()` high-water mark and bounds PTY/GRE/signal descriptors before `FD_SET`.
+- The host pipe-readiness C regression now compiles and passes under GNU89/Werror/ASan/UBSan. The source contract was blocked only by a stale comment delimiter; this commit repairs the exact source marker. Wait for the exact new host workflow result without blocking independent work.
+- Target firmware validation has not passed for this production source change: the later XY run's expensive Build/TRX/artifact steps were skipped because the product tree was unchanged in that follow-up SHA.
+
 
 ## Verification boundary
 
-- Local PoPToP policy regression: PASS. GitHub exact-head host regression: pending at commit creation.
-- The new XY-C1 path trigger covers the PoPToP source tree and contract workflow. Build, TRX and artifact upload must all pass on the exact main SHA before L3 is claimed.
-- MIPS/uClibc control-child runtime, live PPTP session shutdown, and physical router L4 remain NOT VERIFIED. No hardware success is inferred from the host test.
+- PoPToP C pipe-readiness regression: PASS on `7e19b9f...`; Python source contract: exact-head rerun pending after correcting its source-comment anchor.
+- XY-C1 Build/TRX/artifact on `7e19b9f...`: SKIPPED, not PASS for product code. Require a production-input SHA with all three stages completed before claiming target validation.
+- MIPS/uClibc control-child runtime, live PPTP session shutdown, and physical router L4 remain NOT VERIFIED.
+
 
 ## Exact first action for the next GPT
 
-Fetch live `main`; inspect the exact-head PoPToP control-select workflow and confirm its C policy test plus source contract PASS. Inspect the same-SHA XY-C1 Build, TRX verification and artifact upload. If any are pending, continue an independent userland stability/security slice rather than waiting. Do not repeat startup recovery or touch the frozen backup.
+Fetch live `main`; inspect the exact-head PoPToP control-select workflow and confirm both the C policy test and Python source contract PASS. Require an XY-C1 SHA whose production-input detector reports changes and whose Build, TRX verification, and artifact upload all complete. Continue independent userland work while checks are pending. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

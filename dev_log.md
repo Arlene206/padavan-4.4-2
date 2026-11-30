@@ -1,3 +1,11 @@
+## 2026-11-30 — Repair PoPToP source-contract boundary marker
+
+- The exact-head host run compiled and passed the C pipe-readiness regression, then the Python checker failed before assertions because it expected a one-line comment. The actual `pptpctrl.c` boundary is a three-line block comment; the checker now matches that real source delimiter.
+- Exact-head AI handoff contract #46490261819 passed. XY-C1 #46490261799 ran the workflow but skipped Build/TRX/artifact because only a host test and documentation changed; this is not a product-code validation.
+- New exact-head PoPToP host re-run pending. The firmware Build/TRX/artifact must run on a production-input SHA before L3 can be claimed.
+
+---
+
 ## 2026-11-30 — Correct PoPToP regression include and handoff contract heading
 
 - Exact-head PoPToP workflow #46489969674 exposed that its test source lives under `tests/` while the policy header is one directory above; the compiler include path did not reach the header. The regression now includes it relative to its source directory.
