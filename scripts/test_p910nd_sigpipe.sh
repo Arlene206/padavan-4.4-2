@@ -26,4 +26,18 @@ if ! timeout 5 "$tmp_dir/p910nd" -v >"$tmp_dir/version.out" 2>&1; then
 fi
 grep -Fx "p910nd Version 0.97" "$tmp_dir/version.out" >/dev/null
 
+for invalid_port in 3 9 10 1x -1 printer; do
+	if "$tmp_dir/p910nd" -d "$invalid_port" >"$tmp_dir/invalid-port.out" 2>&1; then
+		echo "p910nd unexpectedly accepted port selector '$invalid_port'" >&2
+		exit 1
+	fi
+	grep -q "Usage:" "$tmp_dir/invalid-port.out"
+done
+if "$tmp_dir/p910nd" -d 0 1 >"$tmp_dir/extra-port.out" 2>&1; then
+	echo "p910nd unexpectedly accepted multiple port selectors" >&2
+	exit 1
+fi
+grep -q "Usage:" "$tmp_dir/extra-port.out"
+
+
 python3 "$repo_root/scripts/check_p910nd_sigpipe.py"

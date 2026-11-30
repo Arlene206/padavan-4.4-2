@@ -134,6 +134,7 @@
 #include "p910nd_pidfile_policy.h"
 #include "p910nd_lock_policy.h"
 #include "p910nd_timeout_policy.h"
+#include "p910nd_port_policy.h"
 
 #ifdef	USE_LIBWRAP
 #include	"tcpd.h"
@@ -966,10 +967,8 @@ int main(int argc, char *argv[])
 	}
 	argc -= optind;
 	argv += optind;
-	if (argc > 0) {
-		if (isdigit(argv[0][0]))
-			lpnumber = argv[0][0];
-	}
+	if (p910nd_parse_port_argument(argc, argv, &lpnumber) < 0)
+		usage();
 	/* change the n in argv[0] to match the port so ps will show that */
 	if ((p = strstr(progname, "p910n")) != NULL)
 		p[4] = lpnumber;

@@ -11,6 +11,7 @@ ACCEPT_POLICY = (ROOT / "trunk/user/p910nd/p910nd_accept_policy.h").read_text()
 IO_POLICY = (ROOT / "trunk/user/p910nd/p910nd_io_policy.h").read_text()
 PID_POLICY = (ROOT / "trunk/user/p910nd/p910nd_pidfile_policy.h").read_text()
 TIMEOUT_POLICY = (ROOT / "trunk/user/p910nd/p910nd_timeout_policy.h").read_text()
+PORT_POLICY = (ROOT / "trunk/user/p910nd/p910nd_port_policy.h").read_text()
 MAKEFILE = (ROOT / "trunk/user/p910nd/Makefile").read_text()
 
 
@@ -28,7 +29,9 @@ assert '#include "p910nd_sigpipe_policy.h"' in SOURCE
 assert '#include "p910nd_accept_policy.h"' in SOURCE
 assert '#include "p910nd_pidfile_policy.h"' in SOURCE
 assert '#include "p910nd_timeout_policy.h"' in SOURCE
+assert '#include "p910nd_port_policy.h"' in SOURCE
 assert "p910nd_open_pidfile" in PID_POLICY
+assert "p910nd_port_policy.h" in MAKEFILE
 
 main_start = SOURCE.index("int main(")
 main = SOURCE[main_start:]
@@ -51,6 +54,18 @@ assert "show_version();" in version_case
 assert "return0;" in version_case
 assert "break;" not in version_case
 
+
+
+port_policy = compact(PORT_POLICY)
+assert "argc != 1" in port_policy
+assert "argv[0][0] < '0'" in port_policy
+assert "argv[0][0] > '2'" in port_policy
+assert "argv[0][1] != '\\\\0'" in port_policy
+assert "errno = EINVAL;" in port_policy
+
+port_parse_at = main.index("p910nd_parse_port_argument(argc, argv, &lpnumber)")
+assert port_parse_at > main.index("argv += optind;")
+assert "isdigit(argv[0][0])" not in main
 
 timeout_policy = compact(TIMEOUT_POLICY)
 assert "strtol(text, &end, 10)" in timeout_policy

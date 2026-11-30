@@ -743,6 +743,68 @@ test_timeout_parser_rejects_partial_and_invalid_values(void)
 	assert(errno == EINVAL);
 }
 
+
+static void
+test_port_parser_defaults_and_accepts_documented_values(void)
+{
+	char zero[] = "0";
+	char one[] = "1";
+	char two[] = "2";
+	char *zero_argv[] = {zero};
+	char *one_argv[] = {one};
+	char *two_argv[] = {two};
+	int port = -1;
+
+	assert(p910nd_parse_port_argument(0, NULL, &port) == 0);
+	assert(port == '0');
+	assert(p910nd_parse_port_argument(1, zero_argv, &port) == 0);
+	assert(port == '0');
+	assert(p910nd_parse_port_argument(1, one_argv, &port) == 0);
+	assert(port == '1');
+	assert(p910nd_parse_port_argument(1, two_argv, &port) == 0);
+	assert(port == '2');
+}
+
+static void
+test_port_parser_rejects_malformed_or_ambiguous_arguments(void)
+{
+	char empty[] = "";
+	char invalid_three[] = "3";
+	char invalid_nine[] = "9";
+	char invalid_multi[] = "10";
+	char invalid_suffix[] = "1x";
+	char invalid_negative[] = "-1";
+	char invalid_name[] = "printer";
+	char high_bit[] = {(char)0xff, '\\0'};
+	char zero[] = "0";
+	char *invalid_values[] = {
+		empty, invalid_three, invalid_nine, invalid_multi,
+		invalid_suffix, invalid_negative, invalid_name, high_bit
+	};
+	char *two_arguments[] = {zero, zero};
+	char *null_argument[] = {NULL};
+	int port = '2';
+	unsigned int i;
+
+	for (i = 0; i < sizeof(invalid_values) / sizeof(invalid_values[0]); ++i) {
+		errno = 0;
+		assert(p910nd_parse_port_argument(1, &invalid_values[i],
+				&port) == -1);
+		assert(errno == EINVAL);
+		assert(port == '2');
+	}
+	assert(p910nd_parse_port_argument(2, two_arguments, &port) == -1);
+	assert(errno == EINVAL);
+	assert(p910nd_parse_port_argument(1, NULL, &port) == -1);
+	assert(errno == EINVAL);
+	assert(p910nd_parse_port_argument(1, null_argument, &port) == -1);
+	assert(errno == EINVAL);
+	assert(p910nd_parse_port_argument(-1, NULL, &port) == -1);
+	assert(errno == EINVAL);
+	assert(p910nd_parse_port_argument(0, NULL, NULL) == -1);
+	assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
@@ -756,6 +818,8 @@ main(void)
 	test_pidfile_open_rejects_symlink_without_truncating_target();
 	test_pidfile_open_rejects_hard_link_before_truncation();
 	test_pidfile_open_truncates_only_validated_owned_regular_file();
+	test_port_parser_defaults_and_accepts_documented_values();
+	test_port_parser_rejects_malformed_or_ambiguous_arguments();
 	test_timeout_parser_accepts_positive_decimal_values();
 	test_timeout_parser_rejects_partial_and_invalid_values();
 	test_lock_metadata_requires_owned_private_regular_inode();
@@ -794,6 +858,6 @@ main(void)
 	assert(write(sockets[0], &byte, sizeof(byte)) == -1);
 	assert(errno == EPIPE);
 	assert(close(sockets[0]) == 0);
-	puts("p910nd timeout, lock-file and PID-file safety policies: PASS");
+	puts("p910nd port, timeout, lock-file and PID-file safety policies: PASS");
 	return 0;
 }
