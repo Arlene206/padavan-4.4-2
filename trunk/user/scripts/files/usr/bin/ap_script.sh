@@ -55,7 +55,7 @@ ap_create_private_config_stage_file()
 		ap_cleanup_private_config_stage_file "$_ap_stage_file" >/dev/null 2>&1 || :
 		return 1
 	fi
-	printf '%s\\n' "$_ap_stage_file"
+	printf '%s\n' "$_ap_stage_file"
 }
 
 ap_publish_tmp_config()
@@ -243,7 +243,7 @@ ap_create_private_config_stage_file()
 		ap_cleanup_private_config_stage_file "$_ap_stage_file" >/dev/null 2>&1 || :
 		return 1
 	fi
-	printf '%s\\n' "$_ap_stage_file"
+	printf '%s\n' "$_ap_stage_file"
 }
 
 ap_publish_tmp_config()

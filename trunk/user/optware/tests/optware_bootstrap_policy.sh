@@ -17,7 +17,7 @@ mkdir()
     for optware_test_arg do
         case "$optware_test_arg" in
             "$test_dir"/entware-bootstrap.stage.*)
-                printf '%s\\n' "$optware_test_arg" >> "$OPTWARE_TEST_STAGE_ATTEMPTS" || return 1
+                printf '%s\n' "$optware_test_arg" >> "$OPTWARE_TEST_STAGE_ATTEMPTS" || return 1
                 if [ "$OPTWARE_TEST_FAIL_ALL_STAGES" -ne 0 ] ||
                    { [ "$OPTWARE_TEST_FAIL_FIRST_STAGE" -ne 0 ] &&
                      [ "$(wc -l < "$OPTWARE_TEST_STAGE_ATTEMPTS")" -eq 1 ]; }; then

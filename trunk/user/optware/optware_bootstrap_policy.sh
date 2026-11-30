@@ -15,7 +15,7 @@ optware_bootstrap_create_stage_dir()
         ob_stage_candidate="${ob_stage_prefix}.stage.$.$ob_stage_attempt"
         if (umask 077; mkdir "$ob_stage_candidate") 2>/dev/null; then
             if [ -L "$ob_stage_candidate" ] || [ ! -d "$ob_stage_candidate" ]; then return 1; fi
-            printf '%s\\n' "$ob_stage_candidate"
+            printf '%s\n' "$ob_stage_candidate"
             return 0
         fi
         ob_stage_attempt=$((ob_stage_attempt + 1))

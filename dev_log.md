@@ -1,3 +1,11 @@
+## 2026-11-30 — Correct newline escapes in newly added BusyBox stage allocators
+
+- Parent main SHA: `a2ef4a66d6d7e1ba21c87ccaccc19e0b9937903a`.
+- Static review found the AP relay and Entware stage helpers (and their host regressions) emitted a literal backslash-n in `printf` output instead of a line terminator. The command-substitution result would therefore contain an invalid staging path on firmware, despite the private directory/file being created correctly.
+- Correct the `printf` format and test fixture strings to use an actual newline escape. No allocation policy or retry/cleanup behavior changed.
+
+---
+
 ## 2026-11-30 — Reconcile successful partial pidof results with the full AliyunDrive process inventory
 
 - Parent main SHA: `fc7a998b4e591ac5fe5e7e0556b9808309164971`.

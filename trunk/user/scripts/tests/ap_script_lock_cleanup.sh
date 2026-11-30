@@ -18,7 +18,7 @@ mkdir()
 	for ap_test_arg do
 		case "$ap_test_arg" in
 			"$TMP_DIR"/.ap-script-config.stage.*)
-				printf '%s\\n' "$ap_test_arg" >> "$AP_TEST_STAGE_ATTEMPTS" || return 1
+				printf '%s\n' "$ap_test_arg" >> "$AP_TEST_STAGE_ATTEMPTS" || return 1
 				if [ "$AP_TEST_FAIL_ALL_STAGES" -ne 0 ] ||
 				   { [ "$AP_TEST_FAIL_FIRST_STAGE" -ne 0 ] &&
 				     [ "$(wc -l < "$AP_TEST_STAGE_ATTEMPTS")" -eq 1 ]; }; then
@@ -47,7 +47,7 @@ logger() { :; }
 # A transient staging collision retries with a different private directory.
 : > "$AP_TEST_STAGE_ATTEMPTS"
 AP_TEST_FAIL_FIRST_STAGE=1
-printf 'retry profile\\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
+printf 'retry profile\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
 AP_TEST_FAIL_FIRST_STAGE=0
 [ "$(wc -l < "$AP_TEST_STAGE_ATTEMPTS")" -eq 2 ]
 [ "$(cat "$TMP_DIR/ap2g5g.txt")" = "retry profile" ]
@@ -56,7 +56,7 @@ AP_TEST_FAIL_FIRST_STAGE=0
 # Exhaustion is bounded and must not disturb an existing published config.
 : > "$AP_TEST_STAGE_ATTEMPTS"
 AP_TEST_FAIL_ALL_STAGES=1
-if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'must not publish\\n'; then
+if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'must not publish\n'; then
 	echo "AP publisher accepted exhausted private staging allocation" >&2
 	exit 1
 fi
