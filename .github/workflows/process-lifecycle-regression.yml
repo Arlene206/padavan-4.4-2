@@ -1687,11 +1687,15 @@ jobs:
               source = (root / name).read_text()
               start = source.index(signature)
               body = source[start:]
-              rename = body.index("rename(temporary_path, path)")
-              sync = body.index("config_file_sync_parent(path)", rename)
+              parent = body.index("config_file_open_parent_dir(")
+              staged = body.index("config_file_create_staged_at(", parent)
+              rename = body.index("renameat(directory_fd, stage_name,", staged)
+              sync = body.index("config_file_sync_fd(directory_fd)", rename)
               assert "config_file_sync_fd(fileno(output))" in body, name
+              assert "config_file_unlink_staged_at(directory_fd, stage_name)" in body, name
               assert "sync_status = fsync(fileno(output))" not in body, name
-              assert sync > rename, name
+              assert "rename(temporary_path, path)" not in body, name
+              assert parent < staged < rename < sync, name
           print("Media-server config rename + parent-directory fsync contract: PASS")
           PY
       - name: Compile and run optional daemon uncertain-start rollback policy regression
