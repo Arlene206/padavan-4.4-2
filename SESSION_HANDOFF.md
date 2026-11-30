@@ -2,33 +2,32 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active development and CI fixes are on `main` only.
-- Exact parent main SHA for this checkpoint: `280ae9513ff1e3a2a995237220bae51616b78e41`. The next atomic commit must use this SHA as its sole parent and update `main` non-forced with `expected_sha`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, and unchanged.
-- Startup protocol, continuation record, roadmap, development log, current main and backup state were recovered once in this session. Do not repeat completed inventory/audits without a material state change.
-- No local checkout was available; no local host test, MIPS firmware build or physical-router L4 result is claimed.
+- Repository: `Arlene206/padavan-4.4-2`; development remains on `main` only.
+- Last completed main SHA before this small checker correction: `ece61c69d87fbc33efa57edd1f1a2cdbb32ef153`; the resulting checkpoint is carried by this atomic main commit. On resume, fetch live `main` before editing rather than creating a SHA-sync commit.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and read-only.
+- Startup recovery was completed once. Do not repeat branch inventory or completed audits unless repository state materially changes.
+- No local checkout/test execution, MIPS firmware build, or physical-router L4 validation is claimed.
 
 ## Active task
 
-- Entware bootstrap staging confinement commit `b3e5ccb4d0378a619238d273bfcbff1d9eb448f2` fixed the `/tmp` parent boundary in allocation and privileged cleanup, with a regression for nested-parent rejection.
-- Exact Process run `#46408502545` on `b3e5ccb4d0378a619238d273bfcbff1d9eb448f2` failed later in `scripts/check_process_lifecycle_integration.py`, not in the Entware regression: its AP relay assertion still expected a removed `mktemp` template. The same job log confirms both `Entware private staging uses bounded BusyBox mkdir with mktemp unavailable: PASS` and `AP relay private config publication and symlink rejection: PASS`; the process inventory run `#46408502508` passed.
-- The AP relay production helper `ap_create_private_config_stage_file()` now uses a 16-attempt exclusive `mkdir` loop, `umask 077`, a no-clobber mode-0600 file, and bounded cleanup. The checker must assert those actual invariants and that the regression makes `mktemp` unusable, rather than expect the old template.
-- The same `b3e5` AI handoff run `#46408502359` failed because a preceding checkpoint renamed the required heading `## Current repository state`; this checkpoint restores the validator's literal heading and preserves the anti-churn/continuation material below.
-- At parent SHA `280ae9513ff1e3a2a995237220bae51616b78e41`, exact push runs were: Process lifecycle umbrella `#46409640833` IN_PROGRESS, AI handoff `#46409640823` IN_PROGRESS, and XY-C1 firmware validation `#46409641037` IN_PROGRESS. MiniUPnP NFQUEUE/UDP and 802.1x checks were respectively IN_PROGRESS/IN_PROGRESS/PASS at the last query.
+- The first AP relay checker repair was committed as `ece61c69d87fbc33efa57edd1f1a2cdbb32ef153`, but its newly added source assertion encoded the double-dollar shell PID marker with one `$`. This small correction assembles the literal shell `$$` from string fragments, so Python does not collapse or misread it.
+- The production AP relay helper uses a bounded 16-attempt exclusive `mkdir` allocator, `umask 077`, no-clobber staging file and mode 0600. The existing AP relay shell regression has a `mktemp` stub that fails if called; both runtime regression cases had passed on the previous Process job.
+- On parent SHA `ece61c69d87fbc33efa57edd1f1a2cdbb32ef153`, exact Process umbrella run `#46409870338` and AI handoff run `#46409870215` were IN_PROGRESS at the last poll. The preceding Process run `#46408502545` failed only at the stale AP assertion; its Entware private staging and AP relay runtime tests passed, and Process inventory `#46408502508` passed.
+- The next source slice is the USB modem node metadata lookup: `find_modem_node()` currently skips every nonzero `modem_node_file_read_node_info()` result, conflating malformed/unsafe/I/O failures with confirmed `ENOENT` absence. Only ENOENT should permit fallback; other read errors must propagate through RAS/NDIS readiness and WAN startup/stop.
 
 ## Verification boundary
 
-- The Entware source/test pair passed its shell regression inside the Process job log at `b3e5ccb4`; the umbrella job is FAIL only because of the unrelated stale AP source assertion. It must be rerun on the new checker commit's exact SHA.
-- No same-SHA XY-C1 completion is available yet. Require Build, TRX verification and artifact upload all PASS on the production SHA before claiming firmware L3. MIPS/uClibc runtime coverage outside CI and physical router/device L4 remain NOT VERIFIED.
-- An Actions run is evidence only for its recorded head SHA. PENDING does not block independent work; do not wait idly.
+- This commit is a checker-assertion correction. Its exact-head Process and AI workflows must be checked; no new local test was run.
+- Require same-production-SHA XY-C1 Build, TRX verification and artifact upload before claiming L3. MIPS/uClibc runtime coverage and physical router/device L4 remain NOT VERIFIED.
+- A PENDING Actions run does not block independent work.
 
 ## Exact first action for the next GPT
 
-Fetch the exact-head Actions launched by the checker/handoff repair commit. Confirm the Process lifecycle umbrella reaches PASS past the AP relay contract, and AI handoff docs PASS. Check the XY-C1 Build, TRX and artifact-upload steps on that same production SHA. Then continue the active USB modem metadata lookup hardening: `find_modem_node()` currently treats every nonzero metadata read status as “node absent,” allowing corrupt/unsafe/I/O-failed records to be silently skipped; distinguish only `ENOENT` as confirmed absence and propagate other errors through RAS/NDIS readiness and WAN start/stop.
+Fetch live `main` once. Inspect the exact-head Process lifecycle umbrella and AI handoff results for this correction commit. If Process PASS, continue the USB modem metadata error-propagation fix with focused GNU89 regression and source-contract checks. Also inspect the current exact-head XY-C1 steps before making any firmware validation claim.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Keep this record accurate across cross-conversation work, use small source/test/atomic-commit slices, and do not create a no-op commit merely to synchronize a documented SHA.
+The checkpoint is mandatory; a document edit is conditional. Keep this record accurate across cross-conversation development and do not create a no-op SHA-synchronization commit.
 
 ---
 

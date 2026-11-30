@@ -1,3 +1,9 @@
+## 2026-11-30 — Correct AP relay checker PID-pattern assertion
+
+- Parent main SHA: `ece61c69d87fbc33efa57edd1f1a2cdbb32ef153`.
+- The AP allocator source matcher added in the preceding checker repair must match the shell's literal `$$` process ID marker. Correct the Python assertion by concatenating the dollar characters explicitly rather than storing the incomplete single-dollar pattern.
+- Exact Process umbrella and AI handoff runs on the parent SHA were still pending. No local execution or firmware/hardware validation is claimed.
+
 ## 2026-11-30 — Repair stale AP relay Process checker and handoff contract
 
 - Parent main SHA: `280ae9513ff1e3a2a995237220bae51616b78e41`.
