@@ -512,14 +512,11 @@ load_ipset_modules(void)
 static int
 set_timezone(void)
 {
-	int status, kernel_status;
+	int status;
 
 	time_zone_x_mapping();
 	status = setenv_tz();
-	kernel_status = setkernel_tz();
-	if (status == 0)
-		status = kernel_status;
-	return status;
+	return rc_timezone_kernel_update_after_env(status, setkernel_tz);
 }
 
 static void

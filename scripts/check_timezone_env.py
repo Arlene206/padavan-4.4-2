@@ -56,6 +56,7 @@ for marker in (
     "test_invalid_read_results_and_present_null_are_rejected",
     "test_timezone_length_boundary_is_checked_without_truncation",
     "test_timezone_apply_refreshes_localtime_r",
+    "test_environment_failure_skips_kernel_timezone_update",
     "RC timezone environment checked-read policy: PASS",
 ):
     assert marker in regression, marker
@@ -82,5 +83,12 @@ assert recovery_compact.index("if(tz_status!=0)") < recovery_compact.index("envp
 assert "time_zone_x_mapping();" in recovery_compact
 assert 'nvram_safe_get("time_zone_x")' not in recovery_compact
 
-assert "setenv_tz();" in body(rc, "set_timezone(void)")
+startup_timezone = body(rc, "set_timezone(void)")
+startup_compact = " ".join(startup_timezone.split())
+assert "status = setenv_tz();" in startup_compact
+assert "rc_timezone_kernel_update_after_env(status, setkernel_tz)" in startup_compact
+assert startup_compact.index("status = setenv_tz();") < startup_compact.index(
+    "rc_timezone_kernel_update_after_env(status, setkernel_tz)"
+)
+assert "rc_timezone_kernel_update_after_env" in policy
 print("RC timezone checked-read and failure-preserving integration: PASS")

@@ -62,6 +62,24 @@ rc_timezone_env_apply(const char *time_zone)
 }
 
 /*
+ * Do not derive a kernel timezone from stale inherited libc state when the
+ * configured TZ could not be read or applied. The previous kernel offset is
+ * left untouched until the process environment is known to match NVRAM.
+ */
+typedef int (*rc_timezone_kernel_update_fn)(void);
+
+static inline int
+rc_timezone_kernel_update_after_env(int environment_status,
+                                    rc_timezone_kernel_update_fn update_kernel)
+{
+	if (environment_status != 0)
+		return environment_status;
+	if (!update_kernel)
+		return EINVAL;
+	return update_kernel();
+}
+
+/*
  * Update the cached kernel timezone only after settimeofday succeeds. A
  * failed syscall must leave the previous cache value intact so a later
  * notification can retry the same requested offset.

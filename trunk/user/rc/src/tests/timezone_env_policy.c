@@ -107,6 +107,39 @@ test_cache_validity_does_not_collide_with_negative_one_offset(void)
 	assert(rc_timezone_kernel_cache_needs_update(1, -1, 0));
 }
 
+static unsigned int mock_kernel_update_calls;
+static int mock_kernel_update_status;
+
+static int
+mock_timezone_kernel_update(void)
+{
+	++mock_kernel_update_calls;
+	return mock_kernel_update_status;
+}
+
+static void
+test_environment_failure_skips_kernel_timezone_update(void)
+{
+	mock_kernel_update_calls = 0;
+	mock_kernel_update_status = 0;
+
+	assert(rc_timezone_kernel_update_after_env(EACCES,
+						   mock_timezone_kernel_update) == EACCES);
+	assert(mock_kernel_update_calls == 0);
+
+	assert(rc_timezone_kernel_update_after_env(0,
+						   mock_timezone_kernel_update) == 0);
+	assert(mock_kernel_update_calls == 1);
+
+	mock_kernel_update_status = EPERM;
+	assert(rc_timezone_kernel_update_after_env(0,
+						   mock_timezone_kernel_update) == EPERM);
+	assert(mock_kernel_update_calls == 2);
+
+	assert(rc_timezone_kernel_update_after_env(0, NULL) == EINVAL);
+	assert(mock_kernel_update_calls == 2);
+}
+
 static void
 test_kernel_timezone_cache_changes_only_after_success(void)
 {
@@ -136,6 +169,7 @@ main(void)
 	test_timezone_length_boundary_is_checked_without_truncation();
 	test_time_conversion_failures_have_deterministic_status();
 	test_cache_validity_does_not_collide_with_negative_one_offset();
+	test_environment_failure_skips_kernel_timezone_update();
 	test_kernel_timezone_cache_changes_only_after_success();
 	puts("RC timezone environment checked-read policy: PASS");
 	return 0;
