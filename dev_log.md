@@ -1,3 +1,11 @@
+## 2026-11-30 — Verify NAND MTD writes through the bad-block relocation map
+
+- `flash_mtd_write()` already relocated logical erase blocks around NAND bad blocks by accumulating `bad_shift`, but its non-UBI verification called `flash_mtd_read()` over the original offset/count. When an erase block was skipped, valid relocated output was read from the wrong raw offsets and reported as a verification failure after the write had completed.
+- Added one bounds-checked erase-block resolver shared by the write path and readback. Verification now advances through logical chunks while reading each from the same mapped physical block used during the write; bad-block probe errors and exhausted partition space remain fail-closed.
+- Extended the GNU89/Werror/ASan/UBSan MTD policy regression for clean mappings, consecutive bad blocks, propagated shifts, partition exhaustion, probe errors and invalid boundaries. The host policy test passed locally; exact MTD Actions and XY-C1 validation for this commit are pending.
+
+---
+
 ## 2026-11-30 — Align Infosvr source checker with send-bounds test output
 
 - After the file-scope test placement was corrected in `65bf4a700251a7ec1c7921c2da449a0511b803ed`, exact Infosvr run #46477576334 compiled and passed all GNU89/Werror/ASan/UBSan packet, dispatch, PID-file, signal, interface, select-FD, daemon-failure and lifecycle-lock tests.

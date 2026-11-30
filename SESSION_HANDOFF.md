@@ -2,35 +2,32 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; source base for this slice: `60eb9663bf550a16b9f9c853d23fb4e68a2e5063`.
-- Startup recovery completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not write it. PR #1 remains closed/unmerged.
-- FRP archive extraction production source: `efd37cde924b523317c09f55387f9e5599875d81`; checker corrections: `afd347656f829cf234a895151cd38801836e4378`, `509c99cfc94f97388ad8b325c3652f74de16e37c`.
+- Repository: `Arlene206/padavan-4.4-2`. The parent of the current MTD source/test slice is `0014f12e55bc6fc1986e46c6b3965f87c4741207`; this checkpoint and its source regression are committed together on `main`.
+- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 is closed/unmerged. Its CA-bootstrap/AliDDNS source and test paths were compared with `main`; current main versions are later and include stronger path validation, broader regressions and additional helper I/O hardening. Do not port older PR snapshots or use its legacy branch.
+- Development is direct-to-main only. No development branch or PR is to be created.
 
 ## Verified milestones
 
-- Shared POSIX file-lock + SysV semaphore GNU89/Werror/ASan/UBSan regression #46474889827 PASS on `ab25db0524ef1cd1c5a503b67f367c5ce1445efd`. It includes symlink/hardlink/FIFO/directory and unsafe-tag rejection, 128 reentries without descriptor leakage, stale-PID handling, forked interprocess exclusion, and the SysV EEXIST/live-value regression.
-- AI handoff #46474889907, Process inventory #46474889802, 802.1x #46474889890 and MiniUPnP NFQUEUE #46474889839 PASS on the same SHA.
-- FRP exact workflow #46467615360 PASS on `509c99cfc94f97388ad8b325c3652f74de16e37c`; XY-C1 L3 on product source `efd37cde924b523317c09f55387f9e5599875d81`, artifact SHA-256 `004d9e6c6e7417f04dcc3562d62f3e47744905ed08207b30b50ed9a8ac84b553`.
-- U2EC hotplug logger regression #46471115998 and AI #46471115827 PASS on `cde7ac488a7fcb414ae708ddd1832954b01e22a5`; XY-C1 #46470102747 passed Build/TRX/artifact on its product source `4240a11e`.
+- LPRng Checkread/Checkwrite exact workflow #46476148660 PASS on `6f32a27ef3d1eb18ce4d6bf1f19c0631dfaf6121`, including Checkwrite invalid-pointer and source-order regressions.
+- Infosvr packet/send-bound and lifecycle workflow #46478006970 PASS on `0014f12e55bc6fc1986e46c6b3965f87c4741207`; AI handoff contract #46478007403 PASS on the same SHA.
+- Shared POSIX file-lock regression #46475408097 PASS on `c6ca942b1412344d60346cd746b1958d97b3a960`; related Process inventory, 802.1x and MiniUPnP exact-head suites passed on their own recorded SHAs.
+- XY-C1 firmware run #46478006897 was IN_PROGRESS on parent SHA `0014f12e55bc6fc1986e46c6b3965f87c4741207` at the last observation. No Build/TRX/artifact or L3 claim is made for that run.
 
 ## Active task
 
-- Infosvr `send_packet(fd, packet, size)` accepted a signed `int size` without validation, then cast it to `size_t` for `sendto()`. A negative or oversized value could turn into an invalid, potentially enormous read length; unlike `read_packet()`, the send path had no pointer/size guard.
-- Added a packet-policy gate that requires a non-NULL buffer and a size in `1..512` before any `sendto()` call. Current production caller sends the fixed 512-byte response, so valid wire behavior is unchanged.
-- GNU89/Werror/ASan/UBSan policy tests and source-order checks cover NULL, zero, negative, >512 and valid full-frame inputs.
+- In `flash_mtd_write()`, NAND bad erase blocks were skipped by accumulating `bad_shift`; however, the non-UBI post-write verifier called `flash_mtd_read()` at the original unshifted offsets. A successful write relocated past a bad block could therefore be falsely reported as a readback mismatch.
+- Added `flash_mtd_bad_block_policy.h` with one bounds-checked logical-to-physical erase-block resolver. The writer and post-write verifier both use it, preserving the same bad-block shift across sequential logical blocks. Verification now reads mapped physical chunks and compares them with the corresponding source bytes.
+- Extended the existing MTD policy regression and Python integration checker, and added the helper to both push and pull_request path filters of `eeprom-mtd-read-policy.yml`.
 
 ## Verification boundary
 
-- LPRng Checkread/Checkwrite exact run #46476148660 PASS on `6f32a27ef3d1eb18ce4d6bf1f19c0631dfaf6121`: source contract, GNU89/Werror/ASan/UBSan and FIFO/symlink/regular-file plus Checkwrite NULL-argument/F_GETFL-errno runtime all passed; AI docs #46476148526 PASS.
-- Shared POSIX file-lock/SysV semaphore regression #46475408097 PASS on `c6ca942b1412344d60346cd746b1958d97b3a960`; AI/Process/802.1x/MiniUPnP/NFQUEUE/select jobs PASS.
-- Infosvr exact run #46477370721 first failed at C compilation because send-bound assertions were accidentally at file scope. Correction `65bf4a700251a7ec1c7921c2da449a0511b803ed` moved them inside `main()`; exact run #46477576334 then passed every GNU89/Werror/ASan/UBSan compile and runtime binary, including lifecycle lock, but failed only the Python source checker because it still expected the old PASS message. This commit updates the checker token to match the new output; exact rerun pending.
-- On `65bf4a700251a7ec1c7921c2da449a0511b803ed`, XY-C1 #46477576319 was IN_PROGRESS; its Build/TRX/artifact completion remains un## Exact first action for the next GPT
+- L1 source review and the L2 host mapping-policy regression were completed. The policy test passed locally with GNU89, `-Wall -Wextra -Werror`, AddressSanitizer and UndefinedBehaviorSanitizer.
+- The exact MTD workflow, AI handoff workflow and XY-C1 run triggered by this checkpoint's commit must be checked by its exact `head_sha`. A pending XY-C1 job is not evidence of a firmware build.
+- No physical-router L4 verification was performed. The MTD mapping test does not substitute for a board-level NAND flash test.
 
-Inspect the exact-head Infosvr rerun for this checker-token correction. Require all packet/send-bound, dispatch, PID-file, signal, interface, select-FD, daemon-failure, lifecycle-lock tests and both Python source contracts to pass. Check exact-head XY-C1 and require Build, TRX verification and artifact upload to pass on the same production-source SHA. If these are pending, continue another independent userland stability/security task without repeating startup recovery or touching the frozen backup.
+## Exact first action for the next GPT
 
-regressions and both Python source contracts to pass. Check exact-head XY-C1 and require Build, TRX and artifact upload on the same production-source SHA. If pending, continue an independent userland stability/security task without repeating startup recovery or touching the frozen backup.
-
-out repeating startup recovery or touching the frozen backup.
+Fetch the live `main` SHA, then inspect the `EEPROM MTD exact-read and NAND bad-block write mapping policy` workflow run whose `head_sha` exactly matches that SHA. Diagnose any failure before changing the source. Check the same-SHA AI handoff and XY-C1 Actions; require successful Build, TRX verification and artifact upload before claiming L3. If MTD CI is still pending, continue an independent userland stability/security task rather than waiting.
 
 ## Mandatory handoff checkpoint
 

@@ -26,6 +26,7 @@
 
 #include "process_io_retry_policy.h"
 #include "flash_mtd_read_status_policy.h"
+#include "flash_mtd_bad_block_policy.h"
 #include <limits.h>
 
 #include <mtd-abi.h>
@@ -128,6 +129,26 @@ mtd_block_is_bad(int fd, int mtd_type, loff_t offset)
 	return 0;
 }
 
+struct mtd_bad_block_context {
+	int fd;
+	int type;
+};
+
+static int
+mtd_bad_block_probe(size_t physical_offset, void *opaque)
+{
+	struct mtd_bad_block_context *context =
+		(struct mtd_bad_block_context *)opaque;
+
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return mtd_block_is_bad(context->fd, context->type,
+				(loff_t)physical_offset);
+}
+
+
 static ssize_t
 read_safe(int fd, unsigned char *buf, size_t buf_len)
 {
@@ -165,6 +186,73 @@ write_safe(int fd, const unsigned char *buf, size_t buf_len)
 
 	return (ssize_t)w_len;
 }
+
+static int
+mtd_verify_mapped_write(int fd, const struct mtd_info *mi, size_t offset,
+			const unsigned char *expected, size_t count)
+{
+	struct mtd_bad_block_context context;
+	unsigned char *verify;
+	size_t remaining, logical_offset, expected_offset, bad_shift;
+	int saved_errno, map_status;
+
+	if (!mi || !expected || !mi->erasesize || count == 0 ||
+	    offset > (size_t)mi->size ||
+	    count > (size_t)mi->size - offset) {
+		errno = EINVAL;
+		return -1;
+	}
+	verify = (unsigned char *)malloc(mi->erasesize);
+	if (!verify)
+		return -1;
+
+	context.fd = fd;
+	context.type = mi->type;
+	remaining = count;
+	logical_offset = offset;
+	expected_offset = 0;
+	bad_shift = 0;
+
+	while (remaining > 0) {
+		size_t block_start = logical_offset -
+			(logical_offset % (size_t)mi->erasesize);
+		size_t in_block = logical_offset - block_start;
+		size_t chunk = (size_t)mi->erasesize - in_block;
+		size_t physical_block;
+		ssize_t read_length;
+
+		if (chunk > remaining)
+			chunk = remaining;
+		map_status = flash_mtd_map_good_erase_block(
+			block_start, mi->erasesize, mi->size, &bad_shift,
+			mtd_bad_block_probe, &context, &physical_block);
+		if (map_status != FLASH_MTD_BAD_BLOCK_MAP_OK)
+			goto failed;
+		if (lseek(fd, (off_t)(physical_block + in_block),
+			  SEEK_SET) < 0)
+			goto failed;
+		read_length = read_safe(fd, verify, chunk);
+		if (read_length < 0)
+			goto failed;
+		if ((size_t)read_length != chunk ||
+		    memcmp(verify, expected + expected_offset, chunk) != 0) {
+			errno = EIO;
+			goto failed;
+		}
+		logical_offset += chunk;
+		expected_offset += chunk;
+		remaining -= chunk;
+	}
+	free(verify);
+	return 0;
+
+failed:
+	saved_errno = errno ? errno : EIO;
+	free(verify);
+	errno = saved_errno;
+	return -1;
+}
+
 
 int
 flash_mtd_read(const char *mtd_part, int offset, unsigned char *buf, size_t count)
@@ -230,6 +318,7 @@ flash_mtd_write(const char *mtd_part, int offset, unsigned char *buf, size_t cou
 	size_t bad_shift;
 	unsigned char *ptr, *tmp = NULL, *tmp_ubi = NULL;
 	struct mtd_info mi;
+	struct mtd_bad_block_context bad_context;
 	struct erase_info_user ei;
 
 	if (!mtd_part || !buf || offset < 0 || count < 1 || count > INT_MAX ||
@@ -311,33 +400,30 @@ flash_mtd_write(const char *mtd_part, int offset, unsigned char *buf, size_t cou
 	cnt = (int)count;
 	ofs = offset;
 	bad_shift = 0;
+	bad_context.fd = fd;
+	bad_context.type = mi.type;
 
 	while (cnt > 0) {
+		size_t physical_block;
+		int map_status;
+
 		ofs_align = (ofs / (int)mi.erasesize) * (int)mi.erasesize;	/* aligned to erase boundary */
 		len = (int)mi.erasesize - (ofs - ofs_align);
 		if (cnt < len)
 			len = cnt;
-		
-		if (bad_shift > (size_t)mi.size - (size_t)ofs_align ||
-		    mi.erasesize > (size_t)mi.size - (size_t)ofs_align - bad_shift) {
-			ret = -3;
+
+		map_status = flash_mtd_map_good_erase_block(
+			(size_t)ofs_align, mi.erasesize, mi.size, &bad_shift,
+			mtd_bad_block_probe, &bad_context, &physical_block);
+		if (map_status != FLASH_MTD_BAD_BLOCK_MAP_OK) {
+			fprintf(stderr,
+				"%s: failed to map erase block 0x%x on %s (errno: %d)\n",
+				__func__, ofs_align, mi.dev, errno);
+			ret = (map_status == FLASH_MTD_BAD_BLOCK_MAP_IO) ? -4 : -3;
 			break;
 		}
-		ei.start = (unsigned int)((size_t)ofs_align + bad_shift);
+		ei.start = (unsigned int)physical_block;
 		ei.length = mi.erasesize;
-
-		/* check bad block */
-		{
-			int bad_block = mtd_block_is_bad(fd, mi.type, ei.start);
-			if (bad_block < 0) {
-				ret = -4;
-				break;
-			}
-			if (bad_block > 0) {
-				bad_shift += mi.erasesize;
-				continue;
-			}
-		}
 		/* backup */
 		if (lseek(fd, ei.start, SEEK_SET) < 0) {
 			fprintf(stderr, "%s: failed to seek 0x%x on %s (errno: %d)\n",
@@ -382,21 +468,14 @@ flash_mtd_write(const char *mtd_part, int offset, unsigned char *buf, size_t cou
 
 	free(tmp);
 
-	/* verify after write */
+	/* Verify through the same bad-block mapping used by the write loop. */
 	if (cnt == 0 && mi.type != MTD_UBIVOLUME) {
-		tmp = (unsigned char *)malloc(count);
-		if (!tmp) {
-			fprintf(stderr, "%s: failed to alloc memory for %u verification bytes\n",
-				__func__, count);
-			ret = -1;
-		} else {
-			if (flash_mtd_read(mtd_part, offset, tmp, count) != 0 ||
-			    memcmp(tmp, buf, count) != 0) {
-				fprintf(stderr, "%s: failed to verify after write to %s\n",
-					__func__, mi.dev);
-				ret = -7;
-			}
-			free(tmp);
+		if (mtd_verify_mapped_write(fd, &mi, (size_t)offset,
+					    buf, count) < 0) {
+			fprintf(stderr,
+				"%s: failed to verify after write to %s (errno: %d)\n",
+				__func__, mi.dev, errno);
+			ret = -7;
 		}
 	}
 

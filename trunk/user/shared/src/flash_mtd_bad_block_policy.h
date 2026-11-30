@@ -1,0 +1,74 @@
+#ifndef FLASH_MTD_BAD_BLOCK_POLICY_H
+#define FLASH_MTD_BAD_BLOCK_POLICY_H
+
+#include <errno.h>
+#include <stddef.h>
+
+/*
+ * Map a logical erase-block start to the next good physical block. The shift
+ * is carried between adjacent logical blocks so a skipped block is not
+ * counted twice. The same resolver must be used for writing and readback.
+ */
+typedef int (*flash_mtd_bad_block_probe_fn)(size_t physical_block_start,
+                                            void *context);
+
+enum flash_mtd_bad_block_map_status {
+	FLASH_MTD_BAD_BLOCK_MAP_OK = 0,
+	FLASH_MTD_BAD_BLOCK_MAP_INVALID = -1,
+	FLASH_MTD_BAD_BLOCK_MAP_RANGE = -2,
+	FLASH_MTD_BAD_BLOCK_MAP_IO = -3
+};
+
+static inline int
+flash_mtd_map_good_erase_block(size_t logical_block_start,
+                               size_t erase_size,
+                               size_t partition_size,
+                               size_t *bad_block_shift,
+                               flash_mtd_bad_block_probe_fn probe,
+                               void *context,
+                               size_t *physical_block_start)
+{
+	size_t physical;
+	int bad;
+
+	if (!erase_size || !bad_block_shift || !probe ||
+	    !physical_block_start || logical_block_start % erase_size != 0 ||
+	    *bad_block_shift % erase_size != 0) {
+		errno = EINVAL;
+		return FLASH_MTD_BAD_BLOCK_MAP_INVALID;
+	}
+	if (logical_block_start > partition_size ||
+	    erase_size > partition_size - logical_block_start) {
+		errno = ENOSPC;
+		return FLASH_MTD_BAD_BLOCK_MAP_RANGE;
+	}
+	for (;;) {
+		if (*bad_block_shift > partition_size - logical_block_start) {
+			errno = ENOSPC;
+			return FLASH_MTD_BAD_BLOCK_MAP_RANGE;
+		}
+		physical = logical_block_start + *bad_block_shift;
+		if (physical > partition_size ||
+		    erase_size > partition_size - physical) {
+			errno = ENOSPC;
+			return FLASH_MTD_BAD_BLOCK_MAP_RANGE;
+		}
+		bad = probe(physical, context);
+		if (bad < 0) {
+			if (errno == 0)
+				errno = EIO;
+			return FLASH_MTD_BAD_BLOCK_MAP_IO;
+		}
+		if (bad == 0) {
+			*physical_block_start = physical;
+			return FLASH_MTD_BAD_BLOCK_MAP_OK;
+		}
+		if (*bad_block_shift > (size_t)-1 - erase_size) {
+			errno = EOVERFLOW;
+			return FLASH_MTD_BAD_BLOCK_MAP_RANGE;
+		}
+		*bad_block_shift += erase_size;
+	}
+}
+
+#endif /* FLASH_MTD_BAD_BLOCK_POLICY_H */

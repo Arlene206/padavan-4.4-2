@@ -12,6 +12,7 @@ RC_SOURCE = ROOT / "trunk/user/rc/src/rc.c"
 RC_HEADER = ROOT / "trunk/user/rc/src/rc.h"
 MTD_SOURCE = ROOT / "trunk/user/shared/src/flash_mtd.c"
 MTD_POLICY = ROOT / "trunk/user/shared/src/flash_mtd_read_status_policy.h"
+MTD_BAD_BLOCK_POLICY = ROOT / "trunk/user/shared/src/flash_mtd_bad_block_policy.h"
 MTD_TEST = ROOT / "trunk/user/shared/src/tests/flash_mtd_read_status_policy.c"
 
 
@@ -37,6 +38,7 @@ def main() -> None:
     rc_header = RC_HEADER.read_text(encoding="utf-8")
     mtd_source = MTD_SOURCE.read_text(encoding="utf-8")
     mtd_policy = MTD_POLICY.read_text(encoding="utf-8")
+    mtd_bad_block_policy = MTD_BAD_BLOCK_POLICY.read_text(encoding="utf-8")
     mtd_test = MTD_TEST.read_text(encoding="utf-8")
     atomic_file_policy = (RC_SOURCE.parent / "ralink_config_file.h").read_text(encoding="utf-8")
     atomic_file_test = (RC_SOURCE.parent / "tests/ralink_config_file.c").read_text(encoding="utf-8")
@@ -122,12 +124,35 @@ def main() -> None:
     assert "flash_mtd_read_length_status(32L, 33)" in mtd_test
     assert "flash_mtd_read_seek_status(-1L)" in mtd_test
 
+    # NAND writes skip bad erase blocks. Readback must apply the exact same
+    # logical-to-physical mapping or a successful relocated write is reported
+    # as corrupt simply because verification reads the original bad-block span.
+    assert '#include "flash_mtd_bad_block_policy.h"' in mtd_source
+    assert "flash_mtd_map_good_erase_block" in mtd_bad_block_policy
+    write_body = function_body(mtd_source, "flash_mtd_write(")
+    verify_body = function_body(mtd_source, "mtd_verify_mapped_write(")
+    assert "flash_mtd_map_good_erase_block(" in write_body
+    assert "ei.start = (unsigned int)physical_block;" in write_body
+    assert "mtd_verify_mapped_write(fd, &mi, (size_t)offset, buf, count)" in write_body
+    assert "flash_mtd_map_good_erase_block(" in verify_body
+    assert "read_safe(fd, verify, chunk)" in verify_body
+    assert "memcmp(verify, expected + expected_offset, chunk)" in verify_body
+    assert "flash_mtd_read(mtd_part, offset, tmp, count)" not in write_body
+    for marker in (
+        "test_bad_blocks_shift_every_following_logical_block",
+        "test_bad_block_mapping_fails_when_no_spare_block_remains",
+        "test_bad_block_probe_errors_are_not_treated_as_good",
+        "test_bad_block_mapping_rejects_invalid_boundaries",
+    ):
+        assert marker in mtd_test, marker
+
     # Both workflow triggers must run the same source and regression checks.
     workflow = (ROOT / ".github/workflows/eeprom-mtd-read-policy.yml").read_text()
     push_paths, pull_paths = workflow.split("  pull_request:", 1)
     pull_paths = pull_paths.split("\npermissions:", 1)[0]
     for path in ("trunk/user/shared/src/flash_mtd.c",
                  "trunk/user/shared/src/flash_mtd_read_status_policy.h",
+                 "trunk/user/shared/src/flash_mtd_bad_block_policy.h",
                  "trunk/user/shared/src/tests/flash_mtd_read_status_policy.c",
                  "trunk/user/rc/src/rc.c", "trunk/user/rc/src/rc.h"):
         assert push_paths.count(path) == 1 and pull_paths.count(path) == 1
@@ -137,7 +162,7 @@ def main() -> None:
                  "trunk/user/rc/src/tests/ralink_config_file.c"):
         assert push_paths.count(path) == 1 and pull_paths.count(path) == 1
 
-    print("shared MTD negative-only read status and EEPROM exact-read contracts: PASS")
+    print("shared MTD exact-read and NAND bad-block write/readback mapping contracts: PASS")
 
 
 if __name__ == "__main__":
