@@ -1,5 +1,6 @@
 SRC_NAME=nfs-utils-2.6.1
 SRC_URL=https://www.kernel.org/pub/linux/utils/nfs-utils/2.6.1/$(SRC_NAME).tar.xz
+SRC_SHA256=60dfcd94a9f3d72a12bc7058d811787ec87a6d593d70da2123faf9aad3d7a1df
 
 CFLAGS += -fvisibility=hidden -D_LARGEFILE64_SOURCE
 
@@ -7,9 +8,7 @@ all: download_test extract_test config_test
 	$(MAKE) -j$(HOST_NCPU) -C $(SRC_NAME)
 
 download_test:
-	( if [ ! -f $(SRC_NAME).tar.xz ]; then \
-		wget -t5 --timeout=20 --no-check-certificate -O $(SRC_NAME).tar.xz $(SRC_URL); \
-	fi )
+	$(THISDIR)/verify_source.sh "$(SRC_NAME).tar.xz" "$(SRC_URL)" "$(SRC_SHA256)"
 
 extract_test:
 	( if [ ! -d $(SRC_NAME) ]; then \
