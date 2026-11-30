@@ -272,14 +272,14 @@ assert guest_state_error in inic_check
 assert "iNIC guest AP state is unknown; recovery deferred until the next health check" in inic_check
 assert guest_gate in inic_check
 assert "is_guest_allowed_rt()" not in inic_check
-assert "wireless_guest_allowed_rt_checked(&guest_allowed)" in inic_check
+assert "wireless_guest_allowed_checked(0, &guest_allowed)" in inic_check
 assert "iNIC guest AP schedule is unknown; recovery deferred until the next health check" in inic_check
 assert "is_interface_up(IFNAME_INIC_GUEST)" not in inic_check
 guest_state_call_pos = inic_check.index("wireless_guest_interface_state_checked(")
 guest_state_error_pos = inic_check.index(guest_state_error, guest_state_call_pos)
 guest_state_return_pos = inic_check.index("return status;", guest_state_error_pos)
 guest_state_gate_pos = inic_check.index(guest_gate)
-schedule_check_pos = inic_check.index("wireless_guest_allowed_rt_checked(&guest_allowed)")
+schedule_check_pos = inic_check.index("wireless_guest_allowed_checked(0, &guest_allowed)")
 schedule_error_pos = inic_check.index("if (status != 0)", schedule_check_pos)
 schedule_return_pos = inic_check.index("return status;", schedule_error_pos)
 guest_action_gate_pos = inic_check.index("if (guest_allowed)", schedule_check_pos)
@@ -295,7 +295,7 @@ assert inic_check.index("wireless_radio_status_success(status)") < inic_check.ri
 assert "iNIC guest AP recovery deferred until the next health check (status=%d)" in inic_check
 assert "wireless_guest_schedule_policy.h" in wifi
 schedule_reader = function_body(wifi, "wireless_guest_schedule_read_value(const char *name, char *buffer,")
-schedule_resolver = function_body(wifi, "wireless_guest_allowed_rt_checked(int *allowed)")
+schedule_resolver = function_body(wifi, "wireless_guest_allowed_checked(int is_5g, int *allowed)")
 assert "nvram_get_checked(name, &stored_value)" in schedule_reader
 assert "wireless_guest_schedule_value_copy_status(" in schedule_reader
 assert "value_length >= buffer_size" not in schedule_reader
@@ -303,8 +303,12 @@ radio_schedule_reader = function_body(
     wifi,
     "wireless_radio_schedule_read_value(const char *name, char *buffer,")
 assert "wireless_guest_schedule_value_copy_status(" in radio_schedule_reader
-for key in ("rt_guest_enable", "rt_guest_date_x", "rt_guest_time_x", "rt_guest_time2_x"):
-    assert '"' + key + '"' in schedule_resolver
+assert "wireless_guest_schedule_band_keys(" in schedule_resolver
+for key in ("rt_guest_enable", "rt_guest_date_x", "rt_guest_time_x", "rt_guest_time2_x",
+            "wl_guest_enable", "wl_guest_date_x", "wl_guest_time_x", "wl_guest_time2_x"):
+    assert '"' + key + '"' in schedule_policy
+assert "nvram_get_checked(enabled_key, &enabled_value)" in schedule_resolver
+assert "wireless_guest_schedule_read_value(" in schedule_resolver
 assert "wireless_guest_schedule_resolve" in schedule_resolver
 assert "wireless_guest_schedule_time_allowed" in schedule_resolver
 timecheck = function_body(wifi, "timecheck_wifi(int is_aband,")
@@ -318,6 +322,7 @@ copy_policy = function_body(
 assert "i < buffer_size" in copy_policy
 assert "return EOVERFLOW;" in copy_policy
 assert "test_schedule_value_copy_is_bounded" in schedule_test
+assert "test_band_schedule_key_mapping" in schedule_test
 length_check = function_body(schedule_policy, "wireless_guest_schedule_string_length_is(")
 date_check = function_body(schedule_policy, "wireless_guest_schedule_date_valid(")
 time_check = function_body(schedule_policy, "wireless_guest_schedule_time_valid(")

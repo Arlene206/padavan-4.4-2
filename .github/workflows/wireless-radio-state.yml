@@ -133,9 +133,10 @@ jobs:
                   "if (radio_on && i_mode_x != 1 && i_mode_x != 3 && inic_enabled)"
               )
               inic_guest_read = (
-                  "operation_status = wireless_guest_allowed_rt_checked(&guest_allowed);"
+                  "operation_status = wireless_guest_allowed_checked(0, &guest_allowed);"
               )
-              assert "int is_ap_mode = 0, ap_mode_status, guest_allowed = 0;" in start_wifi_ap_rt
+              assert "int guest_allowed = 0;" in start_wifi_ap_rt
+              assert "int is_ap_mode = 0, ap_mode_status;" in start_wifi_ap_rt
               assert inic_guest_preflight in " ".join(start_wifi_ap_rt.split())
               assert inic_guest_read in start_wifi_ap_rt
               guest_read_pos = start_wifi_ap_rt.index(inic_guest_read)
@@ -1057,7 +1058,7 @@ jobs:
           assert "test_inic_radio_isolation_failure_still_powers_off_without_publishing" in radio_policy_test
           guest_state_check = "status = wireless_guest_interface_state_checked(IFNAME_INIC_GUEST,"
           guest_state_error = "if (status != 0)"
-          guest_schedule_check = "status = wireless_guest_allowed_rt_checked(&guest_allowed);"
+          guest_schedule_check = "status = wireless_guest_allowed_checked(0, &guest_allowed);"
           guest_schedule_error = "iNIC guest AP schedule is unknown; recovery deferred until the next health check"
           guest_gate = "if (guest_allowed)"
           guest_isolation_policy = (rc / "wireless_guest_isolation_policy.h").read_text()
