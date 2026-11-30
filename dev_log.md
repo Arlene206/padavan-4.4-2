@@ -1,3 +1,10 @@
+## 2026-11-30 — Reject IGMPproxy startup without an upstream VIF
+
+- Parent main: `acef1caec22e5a865b30e529e08a9107f9af6005`; the patch/apply and source-contract baseline passed exact IGMPproxy workflow #46352425112.
+- `igmpProxyInit()` previously emitted an error if `upsvifcount` was zero but still initialized IGMP, routing state and timers, leaving a daemon that cannot forward multicast. It now checks `igmpproxy_has_upstream_vif()`, calls `disableMRouter()` and returns initialization failure before those stages.
+- Added zero/positive upstream-count policy assertions and Python source-contract ordering checks. The new exact-head workflow is pending; no target multicast routing or hardware validation is claimed.
+
+---
 ## 2026-11-30 — Restore TLS verification and atomic cache publication for FRP release archive
 
 - Parent main SHA: 079fefaa8632fda702853db36f2dd490f633c27c; FRP Makefile/helper/regression, source checker/workflow, XY-C1 build-input paths, module roadmap and handoff repair are one atomic main commit.

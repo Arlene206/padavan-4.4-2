@@ -1,6 +1,6 @@
 --- a/src/igmpproxy.c
 +++ b/src/igmpproxy.c
-@@ -1,393 +1,424 @@
+@@ -1,393 +1,426 @@
 -/*
 -**  igmpproxy - IGMP proxy based multicast router
 -**  Copyright (C) 2005 Johnny Egeland <johnny@rlo.org>
@@ -647,8 +647,10 @@
 +            }
 +        }
 +
-+        if(0 == upsvifcount) {
++        if (!igmpproxy_has_upstream_vif((size_t)upsvifcount)) {
 +            my_log(LOG_ERR, 0, "There must be at least 1 Vif as upstream.");
++            disableMRouter();
++            return 0;
 +        }
 +    }
 +

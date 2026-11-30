@@ -19,4 +19,11 @@ igmpproxy_vif_slot_index(size_t slot_index, size_t slot_count)
     return (int)slot_index;
 }
 
+/* A valid multicast proxy configuration requires an upstream VIF. */
+static int
+igmpproxy_has_upstream_vif(size_t upstream_count)
+{
+    return upstream_count > 0U;
+}
+
 #endif /* IGMPPROXY_SELECT_FD_POLICY_H */

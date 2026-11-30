@@ -41,6 +41,16 @@ assert '#include "igmpproxy_select_fd_policy.h"' in main_source
 assert '#include "igmpproxy_select_fd_policy.h"' in mroute_source
 assert "int     igmpProxyRun(void);" in main_source
 assert "int igmpProxyRun(void)" in main_source
+upstream_guard = main_source.index("if (!igmpproxy_has_upstream_vif((size_t)upsvifcount))")
+upstream_cleanup = main_source.index("disableMRouter();", upstream_guard)
+upstream_failure = main_source.index("return 0;", upstream_cleanup)
+upstream_igmp_init = main_source.index("// Initialize IGMP", upstream_failure)
+assert upstream_guard < upstream_cleanup < upstream_failure < upstream_igmp_init
+assert "igmpproxy_has_upstream_vif(size_t upstream_count)" in header_text
+assert "return upstream_count > 0U;" in header_text
+assert "assert(!igmpproxy_has_upstream_vif(0U));" in policy_test
+assert "assert(igmpproxy_has_upstream_vif(1U));" in policy_test
+assert "IGMPproxy rejects startup without an upstream VIF: PASS" in policy_test
 assert "if (daemon_pid < 0)" in main_source
 assert "int ExitStatus = EXIT_FAILURE;" in main_source
 assert "return ExitStatus;" in main_source

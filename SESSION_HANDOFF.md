@@ -3,11 +3,11 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; direct development remains on main only.
-- Parent main SHA for the active FRP archive security slice: 079fefaa8632fda702853db36f2dd490f633c27c. The next takeover must fetch the live main ref and exact-head Actions; this handoff cannot encode its own resulting commit SHA.
+- Parent main SHA for the IGMPproxy upstream-VIF slice: `acef1caec22e5a865b30e529e08a9107f9af6005`. Fetch live `main` before writes and use exact parent plus `expected_sha`.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; it is immutable and must not be modified.
 - Legacy PR #1 remains closed/unmerged; valid work was superseded/ported. No PR or development-branch workflow is authorized.
 - Recovery and branch inventory were completed once. Do not repeat completed bootstrap/protocol/branch audits absent a material live-state change.
-- Current source includes Dropbear crash-recoverable host-key rotation plus BusyBox mktemp compatibility correction, and Networkmap NBNS transaction-ID/opcode correlation. Exact Process/Networkmap results and previous XY-C1 pending states are in verified milestones; revalidate only current-head Actions.
+- Current source also includes Dropbear crash-recoverable host-key rotation with BusyBox-compatible staging, Networkmap NBNS transaction-ID/opcode correlation, and FRP CA-verified staged archive publication. See verified milestones; do not repeat those audits.
 
 # Cross-session execution mandate
 
@@ -17,7 +17,9 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 
 ## Verified source milestones
 
-- `079fefaa8632fda702853db36f2dd490f633c27c`: NBNS checker assertion corrected to follow the new transaction-ID/opcode predicate instead of the removed direct flag expression. The initial exact source run #46350776854 failed only in this obsolete checker assertion (`ValueError: substring not found`); exact rerun #46351092763 PASS.
+- `acef1caec22e5a865b30e529e08a9107f9af6005`: repaired IGMPproxy patch/apply source alignment and VIF call-site source contract; exact IGMPproxy workflow #46352425112 PASS. This commit adds explicit fail-closed zero-upstream behavior.
+
+- `8b5ce630c578b19879b61548a64e652a08cad649`: FRP archive fetch now retains TLS CA verification, validates a private staged tar archive and publishes atomically; exact fake-Wget regression is committed (new exact-host Actions should be checked if applicable).
 - `bb7a04e26bd98360f61349c55f24e873c0f03b60`: Dropbear host-key transaction staging no longer relies on BusyBox mktemp, which is disabled in this firmware. Private staging allocation uses bounded exclusive mkdir attempts. Exact Process lifecycle regression #46350972560 and Process lifecycle inventory #46350972512 PASS; same-SHA XY-C1 #46350972529 was still building at the last check.
 - `63736e7c264e18996d374a7b31c000fec9db2f6c`: Networkmap NBNS discovery now rejects responses unless transaction ID matches outbound query 0x8796 and opcode is a response, in addition to peer address/port and complete-name bounds. Process inventory #46350776803 PASS; initial exact Networkmap run #46350776854 hit a stale source-check assertion, then checker was corrected in 079fefaa and its exact rerun PASS.
 - `fb6ea6100b1ec110d33c55f396d39fa0720dcbf9`: Dropbear host-key rotation now stages and validates the complete replacement set before publication and records state to roll back or recover an interrupted rename transaction. Exact Process lifecycle regression #46350577837 and inventory #46350577799 PASS; same-SHA XY-C1 #46350577844 was still building at the last observation.
@@ -49,22 +51,19 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-Fix FRP release archive transport and cache publication in trunk/user/frp/Makefile.
+Fail closed when IGMPproxy has no configured upstream VIF.
 
-- The prior FRP 0.60.0 MIPSel archive download explicitly used Wget --no-check-certificate, disabling TLS certificate-chain verification. It also wrote directly to the final archive: a failed transfer could leave a partial file that the next -f check would accept as cached.
-- trunk/user/frp/frp_download.sh is a build-host helper: validates archive name and HTTPS scheme before cache inspection, keeps Wget default CA verification, uses --https-only, stages into a mode-0600 same-directory mktemp path, validates a non-empty gzip/tar listing, then atomically renames only a complete archive. Cleanup traps remove partial stage files.
-- The Makefile delegates download_test to the helper while preserving pinned FRP version/URL, Wget five-attempt setting and 20-second timeout. The helper is not installed into the router image; it runs only during the host build.
-- New trunk/user/frp/tests/frp_download.sh uses fake Wget plus a local tar fixture to check partial-transfer cleanup/retry, valid-cache reuse, corrupt-cache replacement, successful-but-invalid transfer rejection, symlink cache replacement without touching its referent, HTTP downgrade rejection, and archive-name path-traversal rejection.
-- scripts/check_frp_lifecycle.py enforces helper/Makefile/test source contracts and path-filter registration. .github/workflows/frp-lifecycle.yml runs the new regression on push and PR. .github/workflows/xy-c1-firmware-validation.yml tracks both Makefile and helper as production inputs; its pull_request event remains unfiltered.
+- The source previously logged `There must be at least 1 Vif as upstream.` but continued to initialize IGMP, routing tables and timers with `upsvifcount == 0`; this leaves a nominally started but unusable proxy.
+- This commit adds `igmpproxy_has_upstream_vif()` to the policy header and makes `igmpProxyInit()` call `disableMRouter()` and return `0` before IGMP/route/timer initialization when the count is zero.
+- The policy C regression now checks zero and positive upstream counts; the Python source contract enforces cleanup-before-failure-before-IGMP-init ordering.
+- The earlier patch-application failure on #46351918738 was resolved by changes on main; the latest exact IGMPproxy run #46352425112 passed after aligning the VIF source contract with `Err = addVIF(Dp);`.
 
 ## Verification boundary
 
-- Parent main / last pre-slice production-source SHA: 079fefaa8632fda702853db36f2dd490f633c27c. Dropbear Process tests #46350972560/#46350972512 PASS; Networkmap exact checker/run #46351092763 PASS after correcting stale assertion. Previous XY-C1 runs for Dropbear/Networkmap were still building and are not claimed as passing.
-- The FRP host fixture was executed against a disposable copy of the Makefile/helper/test: shell syntax and fault-injected partial, invalid archive, retry, cache, symlink and downgrade cases PASS. No live FRP download was performed.
-- FRP workflow, AI documentation contract and same-SHA XY-C1 Build/TRX/artifact remain pending for the atomic commit containing this handoff. Fetch live main after the commit and require exact head_sha matches.
-- This change does not pin an independent SHA-256 release digest and does not make extraction-directory publication transactional. These remain explicit residual areas, not verified properties.
-- No full local repository build was performed in this session. MIPS/uClibc runtime, actual FRP connectivity and router hardware L4 remain NOT VERIFIED. Linux 4.4 PID-reuse limitations documented in FRP module remain a separate residual risk.
-- Keep frozen backup unchanged. Root dev log remains within 20–119 entries and 384-KiB target; roadmap remains below 128 KiB.
+- Previous IGMPproxy exact Actions: `IGMPproxy select descriptor bounds regression` #46352425112 PASS on `acef1caec22e5a865b30e529e08a9107f9af6005`; its patch application and GNU89/ASan/UBSan policy check succeeded.
+- New zero-upstream production guard, policy assertions and source-order contract are pending exact-head Actions for this commit. No pass is claimed for the new SHA until its workflow run is observed.
+- Host policy test must compile with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. The CI workflow runs the C test and Python source contract.
+- No target-router test has been performed: actual multicast socket setup, upstream/downstream interface behavior, MIPS/uClibc runtime and hardware L4 remain NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -72,11 +71,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch current main and inspect actions/runs?head_sha=<exact-main-sha>; ignore runs whose head_sha differs.
-2. Require FRP asynchronous startup lifecycle regression PASS, including shell syntax, new frp_download.sh failure/retry/cache/symlink/HTTPS/path-traversal tests and scripts/check_frp_lifecycle.py.
-3. Require AI handoff documentation contract PASS on the same SHA.
-4. Require XY-C1 Firmware Validation on the same SHA to pass Build XY-C1, Verify TRX output and artifact upload. Both FRP Makefile and helper are registered as production-input paths.
-5. If any relevant check fails, inspect its job log and repair the smallest cause in one atomic main commit. If pending, continue independent userland security/stability work rather than waiting. Once green, resume the highest-priority unresolved module in roadmap; do not redo completed Dropbear storage/rotation or FRP lifecycle audits.
+1. Fetch live `main` and inspect only Actions whose `head_sha` equals it.
+2. Require `IGMPproxy select descriptor bounds regression` to pass patch application, GNU89/ASan/UBSan policy tests and Python source contract on the exact SHA.
+3. Check the matching XY-C1 firmware run if that production source path triggered it; claim Build/TRX/artifact success only when all three exact-SHA steps pass.
+4. If a check fails, inspect its job log and make the smallest atomic source/test correction. If pending, continue another independent userland stability/security issue rather than waiting.
 
 ## Mandatory end-of-session handoff checkpoint
 
