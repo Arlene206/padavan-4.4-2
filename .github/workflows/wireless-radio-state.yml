@@ -826,7 +826,7 @@ jobs:
           assert "return;" not in disable_path
 
           ap_rt = function_body(source, "start_wifi_ap_rt(int radio_on)")
-          assert "operation_status = start_inic_mii(inic_enabled, radio_on);" in ap_rt
+          assert "operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x);" in ap_rt
           assert "int operation_status;" in ap_rt
           assert "if (operation_status < 0)" in ap_rt
           assert "return operation_status;" in ap_rt
@@ -834,7 +834,7 @@ jobs:
           assert "rc_wan_nvram_read_int_status(" in ap_rt
           assert "wireless_inic_start_enabled(" in ap_rt
           assert "if (policy_status != 0)" in ap_rt
-          inic_start_call = ap_rt.index("operation_status = start_inic_mii(inic_enabled, radio_on);")
+          inic_start_call = ap_rt.index("operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x);")
           inic_start_failure = ap_rt.index("if (operation_status < 0)", inic_start_call)
           mlme_publish = ap_rt.index("operation_status = mlme_state_rt(radio_on);", inic_start_call)
           mlme_publish_failure = ap_rt.index("if (operation_status != 0)", mlme_publish)
