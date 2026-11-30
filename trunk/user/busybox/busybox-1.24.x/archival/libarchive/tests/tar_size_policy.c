@@ -1,0 +1,60 @@
+#include <assert.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdio.h>
+#include <sys/types.h>
+
+#include "../tar_size_policy.h"
+
+static void
+test_accepts_zero_and_representable_sizes(void)
+{
+	off_t size = (off_t)-1;
+
+	assert(bb_tar_size_to_off_t(0ULL, (off_t)INT_MAX, &size) == 0);
+	assert(size == 0);
+	assert(bb_tar_size_to_off_t((unsigned long long)INT_MAX,
+				    (off_t)INT_MAX, &size) == 0);
+	assert(size == (off_t)INT_MAX);
+}
+
+static void
+test_rejects_values_outside_a_32_bit_off_t(void)
+{
+	off_t size = 17;
+
+	errno = 0;
+	assert(bb_tar_size_to_off_t(0x80000000ULL, (off_t)INT_MAX, &size) == -1);
+	assert(errno == EOVERFLOW);
+	assert(size == 17);
+
+	errno = 0;
+	assert(bb_tar_size_to_off_t(ULLONG_MAX, (off_t)INT_MAX, &size) == -1);
+	assert(errno == EOVERFLOW);
+	assert(size == 17);
+}
+
+static void
+test_rejects_invalid_output_and_limit(void)
+{
+	off_t size = 23;
+
+	errno = 0;
+	assert(bb_tar_size_to_off_t(1ULL, (off_t)INT_MAX, NULL) == -1);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(bb_tar_size_to_off_t(0ULL, (off_t)-1, &size) == -1);
+	assert(errno == EINVAL);
+	assert(size == 23);
+}
+
+int
+main(void)
+{
+	test_accepts_zero_and_representable_sizes();
+	test_rejects_values_outside_a_32_bit_off_t();
+	test_rejects_invalid_output_and_limit();
+	puts("BusyBox tar size conversion regression: PASS");
+	return 0;
+}

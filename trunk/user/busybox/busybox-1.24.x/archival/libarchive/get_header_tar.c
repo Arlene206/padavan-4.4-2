@@ -13,6 +13,7 @@
 
 #include "libbb.h"
 #include "bb_archive.h"
+#include "tar_size_policy.h"
 
 typedef uint32_t aliased_uint32_t FIX_ALIASING;
 typedef off_t    aliased_off_t    FIX_ALIASING;
@@ -283,7 +284,9 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 	file_header->tar__gname = tar.gname[0] ? xstrndup(tar.gname, sizeof(tar.gname)) : NULL;
 #endif
 	file_header->mtime = GET_OCTAL(tar.mtime);
-	file_header->size = GET_OCTAL(tar.size);
+	if (bb_tar_size_to_off_t(GET_OCTAL(tar.size), OFF_T_MAX,
+					 &file_header->size) != 0)
+		bb_error_msg_and_die("invalid tar file size");
 	file_header->gid = GET_OCTAL(tar.gid);
 	file_header->uid = GET_OCTAL(tar.uid);
 	/* Set bits 0-11 of the files mode */

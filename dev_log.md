@@ -1,3 +1,10 @@
+## 2026-11-30 — Reject malformed negative BusyBox tar member sizes
+
+- Bound the raw octal/base-256 TAR size against OFF_T_MAX before converting to signed off_t. This closes a parser-to-copy-helper mismatch: a wrapped negative length is otherwise treated as an absolute length by the copy path and can cause malformed archive members to be written.
+- Added GNU89/ASan/UBSan boundary tests and an end-to-end host BusyBox extraction test for negative octal and base-256 sizes. The existing storage-hotplug workflow builds the production BusyBox tree and executes both regressions; exact-head CI is pending.
+
+---
+
 ## 2026-11-30 — Prevent BusyBox tar --overwrite symlink and hardlink truncation
 
 - `tar --overwrite` sets `ARCHIVE_O_TRUNC`, which previously bypassed old-leaf unlinking and opened archive members with `O_TRUNC`. A symlink member followed by a same-name regular member could write through the symlink; an existing hardlink could truncate its shared inode. Treat `ARCHIVE_O_TRUNC` as an unlink-old policy and keep `O_EXCL` for creation. `unlink()` acts on the directory entry itself and a racing replacement is rejected by exclusive create.

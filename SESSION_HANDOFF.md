@@ -2,33 +2,32 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Current `main`: `070e6a8fe9bf35e5e4c7f60474a7fea368311c3c` (`fix(busybox): prevent tar overwrite symlink truncation`).
+- Repository: `Arlene206/padavan-4.4-2`. Parent `main` before this source slice: `dc65923adcf9c9b7f5d5e71a1a9397397f6e3b59`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it read-only.
 - Startup protocol and handoff recovery were completed once. Do not repeat bootstrap, protocol reads, or audits of completed work.
-- Source changes use complete Git trees, one logical commit per slice, `force:false` and `expected_sha`; no partial multi-file commits or force-pushes.
+- Changes below are prepared as one complete Git tree and one commit parented to the exact main SHA, with `force:false` and `expected_sha`; no partial multi-file commits or force-pushes.
 
 ## Active task
 
-1. **BusyBox tar overwrite symlink/hardlink safety.** `tar --overwrite` sets `ARCHIVE_O_TRUNC`; before this fix, the extraction path skipped leaf unlink and opened regular output with `O_TRUNC`. A preceding archive symlink member could therefore redirect a later same-name regular member outside the extraction tree, and a hardlink leaf could truncate a shared inode. `data_extract_all.c` now routes both `ARCHIVE_UNLINK_OLD` and `ARCHIVE_O_TRUNC` through safe leaf `unlink()`, then retains `O_EXCL` creation. Removing a symlink unlinks the link itself; removing a hardlink only drops that directory entry. Regression covers symlink target preservation, hardlink inode preservation and missing targets. Commit: `070e6a8fe9bf35e5e4c7f60474a7fea368311c3c`.
-2. **HTTPD firmware image-header alignment.** Byte-wise big-endian decoding replaced an unaligned `image_header_t *` dereference; tests force misalignment and cover magic/product/length rejection. Commits: `b979929ff3de8b06b01e0ffa5b3ca60521e7e508`, `9ba937438a174eb9f6eea737024651e098562f47`; checker correction `ea7d38e3758f2837493c8f7050aa97c6d8481f36`.
-3. **HTTPD NVRAM profile length overflow.** The legacy `HDR1` 32-bit length is bounded against signed `long` before conversion; `HDR2` 24-bit masking remains compatible. Commit: `4529f804a9b66a2617013c563cafe4c482a11dd2`.
-4. **COMGT serial-write EINTR safety.** `writecom()` retries interrupted one-byte writes and preserves real errors / caller success semantics. Commit: `8eb11cabb2ce04bd1955350886da144a5fa5e9f6`.
-5. The earlier MiniUPnP firmware-stop gate, USB SCSI/MMC identity/canonical-alias checks, HW NAT selector bounds, VSFTPD descriptor/inode validation and Process checker correction are in main history; do not re-audit without a new failing case.
+1. **BusyBox TAR size parser hardening.** `get_header_tar.c` previously assigned the unsigned `getOctal(tar.size)` result directly to signed `off_t`. The parser accepts negative octal/base-256 representations, while negative copy-helper lengths mean absolute lengths and suppress write errors. The new `tar_size_policy.h` conversion rejects values above `OFF_T_MAX` before storing. GNU89 tests cover conversion boundaries; host extraction fixtures require malformed negative octal and base-256 archives to fail before creating a member. Storage CI compiles BusyBox 1.24.x and runs both tests.
+2. **Roadmap size contract.** AI handoff workflow #46528593920 failed on parent SHA `041c938541f02f239aa06e27265668604c3a6cd1` because `REFACTOR_ROADMAP.md` was 131,793 bytes against the 131,072-byte hard limit. This slice compresses duplicated historical detail while retaining current state/evidence and places per-slice history in `dev_log.md`.
+3. **Recent independent COMGT regression correction.** Parent `dc65923adcf9c9b7f5d5e71a1a9397397f6e3b59` fixes the COMGT source-checker anchor; exact COMGT run #46528970980 is SUCCESS. Parent `a1f7eec` corrected the EINTR remainder expectation; its COMGT run failed on a stale checker anchor, fixed in `dc65923`.
 
 ## Verification boundary
 
-- Exact current SHA `070e6a8fe9bf35e5e4c7f60474a7fea368311c3c`: HTTPD Authentication/Security `#46527247259` PASS; Process lifecycle inventory `#46527247240` PASS; USB storage hotplug `#46527247227` PASS; NVRAM transaction audit `#46527247281` PASS; AI handoff `#46527247125` PASS.
-- The USB storage run `#46527247227` compiled BusyBox 1.24.x at this exact SHA; log shows `CC archival/libarchive/data_extract_all.o` and the BusyBox/ash lifecycle suite completed successfully. HTTPD security's GNU89/Werror policy suite also compiled and ran `safe_extract_path.c`; isolated GNU89/Werror/ASan/UBSan overwrite-symlink/hardlink smoke test passed locally.
-- Exact production SHA `4529f804a9b66a2617013c563cafe4c482a11dd2` completed XY-C1 `#46525449024`: Build XY-C1 PASS, TRX verification PASS, artifact upload PASS. Artifact `15430750379`, `XY-C1-firmware-4529f804a9b66a2617013c563cafe4c482a11dd2`, 12,877,441 bytes. This L3 result applies to `4529...`, not current main `070e...`; current SHA's BusyBox source was host-built and tested but no exact-SHA XY-C1 run was triggered by these path filters.
-- HTTPD image-header checker-fix run `#46524630680` and AI handoff `#46524630873` PASS on `ea7d38e3758f2837493c8f7050aa97c6d8481f36`.
-- COMGT `#46525067135`, Process inventory `#46525067261`, and NVRAM boundary `#46525067124` PASS on `8eb11cabb2ce04bd1955350886da144a5fa5e9f6`.
-- No physical-router runtime, flash operation, or hardware L4 result is claimed.
+- Parent SHA `dc65923adcf9c9b7f5d5e71a1a9397397f6e3b59`: COMGT #46528970980 PASS. XY-C1 validation #46528970919 reports host validation SUCCESS, but Build XY-C1, TRX verification and artifact upload were SKIPPED because that commit changed no production firmware input; this is not L3.
+- Parent SHA `a1f7eec12a6adbd4ae58e79dbe7aec90ddf5ae2c`: Process lifecycle #46528772062 and NVRAM #46528771989 PASS; XY-C1 #46528772517 completed host-only with Build/TRX/artifact skipped. COMGT #46528772132 failed only on the source-checker anchor, corrected on `dc65923`.
+- Parent SHA `041c938541f02f239aa06e27265668604c3a6cd1`: Process lifecycle #46528594026 PASS; COMGT #46528593957 initially failed on the incorrect 300 ms expectation (the correct injected remainder is 400 ms); the expectation was corrected in `a1f7eec`. AI handoff #46528593920 failed due to roadmap byte limit, addressed in this slice.
+- BusyBox tar overwrite symlink/hardlink fix has storage/ash test PASS on SHA `070e6a8fe9bf35e5e4c7f60474a7fea368311c3c`; do not re-audit it without a new failing case.
+- Exact production SHA `4529f804a9b66a2617013c563cafe4c482a11dd2` completed XY-C1 Build/TRX/artifact (#46525449024; artifact `15430750379`, 12,877,441 bytes). This does not verify this new source slice.
+- No physical-router, flash-operation or hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Continue to the next independent source defect. The archive overwrite fix has exact-SHA regression, full BusyBox host compilation and storage lifecycle CI PASS; do not re-audit it without new evidence.
-2. Keep the backup branch frozen. Before every write, refresh live `main`, inspect touched-path changes, create all blobs and a complete tree on that exact parent, then update the ref with `force:false` and `expected_sha`.
-3. Preserve the exact L3 boundary above: `4529...` is production Build/TRX/artifact verified; current `070e...` is L2 host/build/test verified but not full XY-C1 verified. When a matching production build becomes available, record its exact SHA and all three steps.
+1. Fetch current `main` and identify this TAR-size source commit SHA; inspect its exact-SHA Storage hotplug and AI handoff Actions, then fix any real failures. PENDING results do not block independent work.
+2. Confirm the negative-size regression ran against the host-built firmware BusyBox and inspect the complete workflow logs; do not claim L3 unless the same production SHA completes XY-C1 Build, TRX verification and artifact upload.
+3. Keep the backup branch frozen. Before every write, refresh main and touched-path blobs; create all blobs and one complete tree against the live root tree, commit to that exact parent, then update main with `force:false` and `expected_sha`.
+4. Continue with the next concrete userland stability/security defect. Do not repeat the bootstrap or completed audits.
 
 ## Mandatory handoff checkpoint
 
