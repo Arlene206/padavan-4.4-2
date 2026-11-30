@@ -103,7 +103,7 @@ dnsmasq_dom_prepare()
 		umask 077 || return 1
 		dnsmasq_dom_attempt=0
 		while [ "$dnsmasq_dom_attempt" -lt 16 ]; do
-			dnsmasq_dom_stage_dir="$dnsmasq_dom_directory/.gfwlist-stage.$.$dnsmasq_dom_attempt"
+			dnsmasq_dom_stage_dir="$dnsmasq_dom_directory/.gfwlist-stage.$.${dnsmasq_dom_attempt}"
 			if mkdir -m 700 "$dnsmasq_dom_stage_dir" 2>/dev/null; then
 				[ ! -L "$dnsmasq_dom_stage_dir" ] && [ -d "$dnsmasq_dom_stage_dir" ] || {
 					rmdir "$dnsmasq_dom_stage_dir" 2>/dev/null

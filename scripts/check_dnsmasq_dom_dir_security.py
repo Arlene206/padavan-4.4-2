@@ -52,7 +52,9 @@ input_loop = lua_text.index("io.lines(")
 input_loop_end = lua_text.index("\n\tend", input_loop)
 assert lua_guard < input_loop < input_loop_end < lua_stage < lua_open
 assert 'mkdir -m 700 "$dnsmasq_dom_stage_dir"' in helper
+assert '.gfwlist-stage.$.' in helper
 assert "--stage" in helper and "dnsmasq_dom_attempt" in helper
+assert r"%.gfwlist%-stage%.%d+%.%d+" in lua_text
 assert 'os.rename(stage_file, "/tmp/dnsmasq.dom/gfwlist_list.conf")' in lua_text
 assert 'os.execute("chmod 644 " .. stage_file)' in lua_text
 assert "out:close()" in lua_text and "discard_stage()" in lua_text

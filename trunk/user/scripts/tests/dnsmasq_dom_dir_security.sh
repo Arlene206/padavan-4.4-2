@@ -109,10 +109,23 @@ echo "non-directory and attacker-writable target rejection: PASS"
 
 stage_file_one=$(sh "$helper" --stage "$private_parent")
 stage_file_two=$(sh "$helper" --stage "$private_parent")
-case "$stage_file_one" in
-	"$private_parent/dnsmasq.dom"/.gfwlist-stage.*/gfwlist_list.conf) ;;
-	*) fail "stage allocator returned an unexpected path: $stage_file_one" ;;
-esac
+assert_stage_path()
+{
+	case "$1" in
+		"$private_parent/dnsmasq.dom"/.gfwlist-stage.*/gfwlist_list.conf) ;;
+		*) fail "stage allocator returned an unexpected path: $1" ;;
+	esac
+	stage_dir=${1%/*}
+	stage_name=${stage_dir##*/}
+	case "$stage_name" in .gfwlist-stage.*.*) ;; *) fail "stage directory name is malformed: $stage_name" ;; esac
+	stage_suffix=${stage_name#.gfwlist-stage.}
+	stage_pid=${stage_suffix%%.*}
+	stage_attempt=${stage_suffix#*.}
+	case "$stage_pid" in ''|*[!0-9]*) fail "stage path has no numeric helper PID: $stage_name" ;; esac
+	case "$stage_attempt" in ''|*[!0-9]*) fail "stage path has no numeric allocation attempt: $stage_name" ;; esac
+}
+assert_stage_path "$stage_file_one"
+assert_stage_path "$stage_file_two"
 [ "$stage_file_one" != "$stage_file_two" ] || fail "stage allocator reused a live path"
 stage_dir_one=${stage_file_one%/*}
 stage_dir_two=${stage_file_two%/*}
