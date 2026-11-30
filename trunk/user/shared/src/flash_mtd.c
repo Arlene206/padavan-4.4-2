@@ -213,6 +213,15 @@ mtd_verify_mapped_write(int fd, const struct mtd_info *mi, size_t offset,
 	expected_offset = 0;
 	bad_shift = 0;
 
+	if (mi->type == MTD_NANDFLASH || mi->type == MTD_MLCNANDFLASH) {
+		map_status = flash_mtd_map_logical_prefix_shift(
+			logical_offset - logical_offset % mi->erasesize,
+			mi->erasesize, mi->size, mtd_bad_block_probe, &context,
+			&bad_shift);
+		if (map_status != FLASH_MTD_BAD_BLOCK_MAP_OK)
+			goto failed;
+	}
+
 	while (remaining > 0) {
 		size_t physical_offset, chunk;
 		ssize_t read_length;
@@ -287,6 +296,25 @@ flash_mtd_read(const char *mtd_part, int offset, unsigned char *buf, size_t coun
 		}
 		context.fd = fd;
 		context.type = mi.type;
+
+		{
+			int prefix_status = flash_mtd_map_logical_prefix_shift(
+				logical_offset - logical_offset % mi.erasesize,
+				mi.erasesize, mi.size, mtd_bad_block_probe, &context,
+				&bad_shift);
+			if (prefix_status != FLASH_MTD_BAD_BLOCK_MAP_OK) {
+				if (prefix_status == FLASH_MTD_BAD_BLOCK_MAP_IO)
+					ret = FLASH_MTD_READ_STATUS_IO;
+				else if (prefix_status == FLASH_MTD_BAD_BLOCK_MAP_RANGE)
+					ret = FLASH_MTD_READ_STATUS_RANGE;
+				else
+					ret = FLASH_MTD_READ_STATUS_INVALID;
+				fprintf(stderr,
+					"%s: failed to map NAND prefix before logical offset 0x%lx (errno: %d)\n",
+					__func__, (unsigned long)logical_offset, errno);
+				goto out_err;
+			}
+		}
 
 		while (remaining > 0) {
 			size_t physical_offset, chunk;
@@ -372,6 +400,7 @@ int
 flash_mtd_write(const char *mtd_part, int offset, unsigned char *buf, size_t count)
 {
 	int fd, ret, cnt, len, ofs, ofs_align;
+	int prefix_status;
 	size_t bad_shift;
 	unsigned char *ptr, *tmp = NULL, *tmp_ubi = NULL;
 	struct mtd_info mi;
@@ -446,6 +475,25 @@ flash_mtd_write(const char *mtd_part, int offset, unsigned char *buf, size_t cou
 		}
 	}
 
+	bad_context.fd = fd;
+	bad_context.type = mi.type;
+	bad_shift = 0;
+	if (mi.type == MTD_NANDFLASH || mi.type == MTD_MLCNANDFLASH) {
+		size_t logical_block_start =
+			((size_t)offset / mi.erasesize) * mi.erasesize;
+
+		prefix_status = flash_mtd_map_logical_prefix_shift(
+			logical_block_start, mi.erasesize, mi.size,
+			mtd_bad_block_probe, &bad_context, &bad_shift);
+		if (prefix_status != FLASH_MTD_BAD_BLOCK_MAP_OK) {
+			fprintf(stderr,
+				"%s: failed to map NAND prefix before logical offset 0x%x (errno: %d)\n",
+				__func__, offset, errno);
+			ret = (prefix_status == FLASH_MTD_BAD_BLOCK_MAP_IO) ? -4 : -3;
+			goto out_err;
+		}
+	}
+
 	tmp = (unsigned char *)malloc(mi.erasesize);
 	if (!tmp) {
 		fprintf(stderr, "%s: failed to alloc memory for %u bytes\n",
@@ -456,9 +504,6 @@ flash_mtd_write(const char *mtd_part, int offset, unsigned char *buf, size_t cou
 
 	cnt = (int)count;
 	ofs = offset;
-	bad_shift = 0;
-	bad_context.fd = fd;
-	bad_context.type = mi.type;
 
 	while (cnt > 0) {
 		size_t physical_block;

@@ -224,6 +224,73 @@ test_logical_read_chunk_rejects_invalid_ranges_and_no_spare(void)
 }
 
 
+static void
+test_prefix_shift_accounts_for_bad_blocks_before_random_access(void)
+{
+	static const size_t bad[] = { 4096 };
+	struct fake_bad_blocks fake = { bad, 1, 0, 0, 0 };
+	size_t shift = 0, physical = 0, chunk = 0;
+
+	assert(flash_mtd_map_logical_prefix_shift(
+		8192, 4096, 32768, fake_bad_block_probe, &fake, &shift) ==
+		FLASH_MTD_BAD_BLOCK_MAP_OK);
+	assert(shift == 4096);
+	assert(flash_mtd_map_logical_read_chunk(
+		8192, 2048, 4096, 32768, &shift,
+		fake_bad_block_probe, &fake, &physical, &chunk) ==
+		FLASH_MTD_BAD_BLOCK_MAP_OK);
+	assert(physical == 12288);
+	assert(chunk == 2048);
+}
+
+static void
+test_prefix_shift_counts_multiple_prior_bad_blocks(void)
+{
+	static const size_t bad[] = { 0, 4096, 12288 };
+	struct fake_bad_blocks fake = { bad, 3, 0, 0, 0 };
+	size_t shift = 0, physical = 0, chunk = 0;
+
+	assert(flash_mtd_map_logical_prefix_shift(
+		8192, 4096, 32768, fake_bad_block_probe, &fake, &shift) ==
+		FLASH_MTD_BAD_BLOCK_MAP_OK);
+	assert(shift == 12288);
+	assert(flash_mtd_map_logical_read_chunk(
+		8192, 1024, 4096, 32768, &shift,
+		fake_bad_block_probe, &fake, &physical, &chunk) ==
+		FLASH_MTD_BAD_BLOCK_MAP_OK);
+	assert(physical == 20480);
+	assert(chunk == 1024);
+}
+
+static void
+test_prefix_probe_failure_preserves_shift(void)
+{
+	struct fake_bad_blocks fake = { NULL, 0, 4096, 1, 0 };
+	size_t shift = 1234;
+
+	errno = 0;
+	assert(flash_mtd_map_logical_prefix_shift(
+		8192, 4096, 32768, fake_bad_block_probe, &fake, &shift) ==
+		FLASH_MTD_BAD_BLOCK_MAP_IO);
+	assert(errno == EIO);
+	assert(shift == 1234);
+}
+
+static void
+test_prefix_shift_rejects_unaligned_target(void)
+{
+	struct fake_bad_blocks fake = { NULL, 0, 0, 0, 0 };
+	size_t shift = 1234;
+
+	errno = 0;
+	assert(flash_mtd_map_logical_prefix_shift(
+		8193, 4096, 32768, fake_bad_block_probe, &fake, &shift) ==
+		FLASH_MTD_BAD_BLOCK_MAP_INVALID);
+	assert(errno == EINVAL);
+	assert(shift == 1234);
+}
+
+
 int
 main(void)
 {
@@ -236,5 +303,9 @@ main(void)
 	test_bad_block_mapping_rejects_invalid_boundaries();
 	test_logical_read_chunks_follow_bad_block_mapping();
 	test_logical_read_chunk_rejects_invalid_ranges_and_no_spare();
+	test_prefix_shift_accounts_for_bad_blocks_before_random_access();
+	test_prefix_shift_counts_multiple_prior_bad_blocks();
+	test_prefix_probe_failure_preserves_shift();
+	test_prefix_shift_rejects_unaligned_target();
 	return 0;
 }

@@ -73,6 +73,52 @@ flash_mtd_map_good_erase_block(size_t logical_block_start,
 
 
 /*
+ * Reconstruct the skipped-block shift before a random-access logical block.
+ * Bad physical blocks before the requested offset shift every later logical
+ * block, so a caller cannot start with bad_block_shift == 0 at an arbitrary
+ * nonzero offset. Scan the logical prefix once, then carry the resulting
+ * shift through the caller's adjacent read/write segments.
+ */
+static inline int
+flash_mtd_map_logical_prefix_shift(size_t logical_block_start,
+                                   size_t erase_size,
+                                   size_t partition_size,
+                                   flash_mtd_bad_block_probe_fn probe,
+                                   void *context,
+                                   size_t *bad_block_shift)
+{
+    size_t logical_block, shift = 0, physical_block;
+    int status;
+
+    if (!erase_size || !probe || !bad_block_shift ||
+        logical_block_start % erase_size != 0) {
+        errno = EINVAL;
+        return FLASH_MTD_BAD_BLOCK_MAP_INVALID;
+    }
+    if (logical_block_start > partition_size) {
+        errno = ENOSPC;
+        return FLASH_MTD_BAD_BLOCK_MAP_RANGE;
+    }
+
+    for (logical_block = 0; logical_block < logical_block_start; ) {
+        status = flash_mtd_map_good_erase_block(
+            logical_block, erase_size, partition_size, &shift,
+            probe, context, &physical_block);
+        if (status != FLASH_MTD_BAD_BLOCK_MAP_OK)
+            return status;
+        if (logical_block > (size_t)-1 - erase_size) {
+            errno = EOVERFLOW;
+            return FLASH_MTD_BAD_BLOCK_MAP_RANGE;
+        }
+        logical_block += erase_size;
+    }
+
+    *bad_block_shift = shift;
+    return FLASH_MTD_BAD_BLOCK_MAP_OK;
+}
+
+
+/*
  * Resolve a logical read segment through the same bad-block relocation used
  * by flash_mtd_write(). A segment never crosses its logical erase-block
  * boundary; callers keep bad_block_shift across successive segments.
