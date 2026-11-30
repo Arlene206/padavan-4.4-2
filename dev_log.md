@@ -1,3 +1,11 @@
+## 2026-11-30 — Propagate UDPXY save_buffer close failures
+
+- Defect: `save_buffer()` ignored the final `close()` result and returned the full byte count after a delayed writeback/storage error, reporting success even though file writeback failed.
+- Check `close()` exactly once, report its error when all writes succeeded, and return failure. Preserve the original write errno when both write and close fail; do not retry ambiguous `close(EINTR)`.
+- Add a GNU89/Werror ASan/UBSan regression linked against production `util.c` with injected write/close wrappers. It covers delayed close failure, primary write errno preservation and the success path. Exact-head Actions pending; no local build, MIPS firmware or router runtime result claimed.
+
+---
+
 ## 2026-11-30 — Prevent UDPXY status-page heap disclosure and truncated HTTP replies
 
 - Defects: `report_status()` cleared only `sizeof(bufsz)` bytes of its heap buffer, then sent `nlen` bytes even when `mk_status_page()` failed (which leaves the input capacity unchanged). A page-generation failure could therefore expose uninitialized heap contents. On success, the function used one `send()` and ignored short positive writes and `EINTR`, silently truncating the status page.

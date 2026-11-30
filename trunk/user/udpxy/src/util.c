@@ -110,7 +110,26 @@ save_buffer( const void* buf, size_t len, const char* filename )
         p += nw;
     }
 
-    (void)close(fd);
+    {
+        int saved_errno = errno;
+
+        if (close(fd) != 0) {
+            int close_errno = errno ? errno : EIO;
+
+            if (rc) {
+                /* Keep the original write failure as the primary error. */
+                errno = saved_errno ? saved_errno : EIO;
+            } else {
+                /* A delayed writeback error is reported by close(). */
+                errno = close_errno;
+                perror("close");
+                rc = -1;
+            }
+        } else if (rc) {
+            errno = saved_errno ? saved_errno : EIO;
+        }
+    }
+
     return (rc ? -1 : ((ssize_t)len - left));
 }
 

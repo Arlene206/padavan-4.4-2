@@ -1,0 +1,47 @@
+name: UDPXY save_buffer close-error regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/udpxy-save-buffer-close.yml"
+      - "trunk/user/udpxy/src/util.c"
+      - "trunk/user/udpxy/src/udpxy_io_retry_policy.h"
+      - "trunk/user/udpxy/src/test/udpxy_save_buffer_close.c"
+      - "scripts/check_udpxy_save_buffer_close.py"
+  pull_request:
+    paths:
+      - ".github/workflows/udpxy-save-buffer-close.yml"
+      - "trunk/user/udpxy/src/util.c"
+      - "trunk/user/udpxy/src/udpxy_io_retry_policy.h"
+      - "trunk/user/udpxy/src/test/udpxy_save_buffer_close.c"
+      - "scripts/check_udpxy_save_buffer_close.py"
+
+permissions:
+  contents: read
+
+jobs:
+  save-buffer-close:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile the production utility with injected write/close wrappers
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -ffunction-sections -fdata-sections \
+            -Dclose=udpxy_test_close -Dwrite=udpxy_test_write \
+            -Itrunk/user/udpxy/src \
+            -c trunk/user/udpxy/src/util.c -o /tmp/udpxy_util.o
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -ffunction-sections -fdata-sections \
+            -Itrunk/user/udpxy/src \
+            -c trunk/user/udpxy/src/test/udpxy_save_buffer_close.c \
+            -o /tmp/udpxy_save_buffer_close.o
+          cc -fsanitize=address,undefined -Wl,--gc-sections \
+            /tmp/udpxy_util.o /tmp/udpxy_save_buffer_close.o \
+            -o /tmp/udpxy_save_buffer_close
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            /tmp/udpxy_save_buffer_close
+      - name: Verify save_buffer close-error propagation
+        run: python3 scripts/check_udpxy_save_buffer_close.py

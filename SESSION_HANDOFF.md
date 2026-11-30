@@ -2,12 +2,12 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; direct development remains on main only.
-- Parent `main` SHA for the active LPRng fallback-copy source-checker correction: `fd44982ee8f3f95714a26be3f3b17f5eb1807e3c`. All LPRng C regression binaries, including the new file-transfer suite, passed on this parent; the source checker expected two rather than three temp allocations after adding the ENOENT recovery path. Fetch live `main` before any write.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; it is immutable and must not be modified.
-- Legacy PR #1 remains closed/unmerged; valid work was superseded/ported. No PR or development-branch workflow is authorized.
-- Recovery and branch inventory were completed once. Do not repeat completed bootstrap/protocol/branch audits absent a material live-state change.
-- Current source also includes Dropbear crash-recoverable host-key rotation with BusyBox-compatible staging, Networkmap NBNS transaction-ID/opcode correlation, FRP CA-verified staged archive publication, and DHCPv6 DUID hardware-identity fail-closed validation. See verified milestones; do not repeat those audits.
+- Repository: Arlene206/padavan-4.4-2; the only development ref is `main`.
+- Parent main SHA for this UDPXY `save_buffer()` close-error slice: `3f94bcb2a89820c8574e943d7e2d57136eff0ac1`. The production source, GNU89 regression, dedicated workflow, source checker, dev-log milestone and this checkpoint are committed atomically in THIS COMMIT.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 remains closed/unmerged and is not a development target.
+- The exact-main UDPXY pid-file write-all regression passed on parent `53a20e56fedad4bcb19426145136d813f244592b` (run #46376148061); AI handoff documentation also passed there (#46376148193).
+- XY-C1 validation on the parent SHA was still running at the last observation (run #46376147938); this source commit introduces a product-source input and requires its own same-SHA Build/TRX/artifact result.
+- Bootstrap/protocol/branch recovery was completed once. Do not repeat completed recovery or audits without a material live-state change.
 
 # Cross-session execution mandate
 
@@ -55,41 +55,31 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-### RAETH PDMA/HW-LRO/RSS NAPI return contract — exact-SHA validation
+### UDPXY save_buffer() close-error propagation — exact-SHA validation
 
-- Production SHA: `b1f2111bee302d0a4ff22f5d334de630479c2443`; current main: `b1f2111bee302d0a4ff22f5d334de630479c2443`.
-- The six RX error paths should return the assigned positive NAPI budget rather than `budget + 1`; policy regression covers positive, zero and negative budgets. Checker is expected to pin all six backends and Linux 4.4 `napi_poll()` semantics.
-- Exact Actions: RAETH not found on first Actions page; AI handoff in_progress (run #46374453109, b1f2111b); same-source XY-C1 in_progress (run #46374452836, b1f2111b).
-- XY-C1 firmware stages: Build XY-C1=pending; Verify TRX output=pending; Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9=pending.
-- No failed jobs were present in the selected Actions result set.
-- LPRng production XY-C1 #46371713291 is completed/success on `fd44982ee8f3f95714a26be3f3b17f5eb1807e3c`; it must complete Build/TRX/artifact on that same source SHA before L3.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; keep it immutable.
-- No MIPS runtime or physical GE2 L4 result is claimed.
+- Parent main SHA: `3f94bcb2a89820c8574e943d7e2d57136eff0ac1`; production `trunk/user/udpxy/src/util.c` change, GNU89 regression, workflow and checker are THIS COMMIT.
+- `save_buffer()` previously ignored `close(fd)`; a delayed writeback error could be lost and the helper could report success after an unsuccessful file writeback. The change makes close failure fatal when writes otherwise succeeded and preserves a prior write errno when both operations fail.
+- Regression `trunk/user/udpxy/src/test/udpxy_save_buffer_close.c` injects close EIO after actually releasing the descriptor, injects write EACCES followed by close EIO, and verifies the normal success result. Workflow: `.github/workflows/udpxy-save-buffer-close.yml`; source contract: `scripts/check_udpxy_save_buffer_close.py`.
+- New exact-head regression, checker and XY-C1 Build/TRX/artifact are pending until Actions for THIS COMMIT complete. No local compile, MIPS runtime or hardware L4 result is claimed.
+- Last completed adjacent regression: UDPXY pid-file short-write test #46376148061 PASS on `53a20e56fedad4bcb19426145136d813f244592b`; it does not substitute for this source SHA.
 
 ## Verification boundary
 
-- Exact statuses are captured above, scoped to their respective SHA. A workflow on a documentation-only descendant is not substituted for a production source check.
-- Previously completed: p910nd production `e6dd9cf` and XY-C1 #46370062102 PASS; firewall hook staging production `092f565` and XY-C1 #46368725984 PASS; USB modem production `e80dd0f` and XY-C1 #46368152659 PASS; RAETH RTNL fix `20a8025e` source/host and XY-C1 PASS.
-- LPRng `fd44982` host #46371921093 PASS, AI #46371921032 PASS, NVRAM #46371713299 PASS; exact-source XY-C1 #46371713291 status is refreshed above.
-- Preserve backup branch unchanged.
+- The UDPXY pid-file write-all test passed on exact parent SHA `53a20e56fedad4bcb19426145136d813f244592b` (#46376148061); AI handoff contract passed on the same SHA (#46376148193).
+- The current `save_buffer()` source/regression slice is THIS COMMIT. Its dedicated host workflow and source checker must be matched to the exact resulting main `head_sha`; no result is assumed.
+- XY-C1 on parent SHA `53a20e56fedad4bcb19426145136d813f244592b` was in progress (#46376147938). This product-source change requires a new same-SHA XY-C1 workflow with Build, TRX verification and artifact upload all successful before claiming L3.
+- No MIPS runtime or physical router L4 result is claimed. Preserve the frozen backup.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect RAETH/AI/XY-C1 exact-source statuses above. Correct the first failure before closing the task.
-2. Require same-source XY-C1 Build, TRX verification and artifact upload PASS for `b1f2111bee302d0a4ff22f5d334de630479c2443`; no hardware L4 claim.
-3. Refresh LPRng XY-C1 #46371713291 for `fd44982` if still pending; keep the result tied to exact production SHA.
-4. Continue another independent cross-userland stability/security task without waiting on PENDING; preserve the frozen backup.
+1. Fetch live `main`; inspect the dedicated UDPXY save_buffer close-error regression and source-checker Actions for the exact current SHA. Diagnose any failed step before considering L2 verified.
+2. Inspect the matching-source XY-C1 run; require Build XY-C1, Verify TRX output and artifact upload to PASS on the same production-source SHA before recording L3.
+3. Continue another independent cross-userland reliability/security fix while unrelated checks are pending; do not wait idly.
+4. Keep `backup/pre-plugin-overhaul-2026-11-14` unchanged.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST perform a handoff checkpoint before ending. Inspect the live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
-
-## Exact first action for the next GPT
-
-1. Fetch live `main`; inspect exact-head LPRng file-transfer regression, AI handoff documentation and XY-C1 firmware run after the fallback-copy repair.
-2. Require XY-C1 Build, TRX verification and artifact upload to PASS on the same LPRng production-source SHA.
-3. Diagnose any failure and continue another independent userland stability/security task; do not wait on PENDING.
-4. Preserve `backup/pre-plugin-overhaul-2026-11-14` unchanged.
 
 ## Mandatory end-of-session handoff checkpoint
 
