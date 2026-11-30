@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "httpd_upload_file.h"
+#include "httpd_upload_image_header.h"
 
 #define TEST_IMAGE_HEADER_SIZE 64U
 #define TEST_IMAGE_MAGIC 0x27051956U
