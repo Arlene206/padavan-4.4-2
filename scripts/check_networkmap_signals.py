@@ -712,6 +712,11 @@ main_body = function_body(source, "int main(")
 clear_body = function_body(source, "clear_resources(")
 assert 'networkmap_pid_file_publish("/var/run/networkmap.pid"' in main_body
 assert 'networkmap_pid_file_remove("/var/run/networkmap.pid"' in clear_body
+cleanup_errno_save = clear_body.index("saved_errno = errno;")
+cleanup_nvram = clear_body.index('nvram_set_int_temp("networkmap_fullscan", 0);')
+cleanup_pid = clear_body.index("networkmap_pid_file_remove(")
+cleanup_errno_restore = clear_body.rindex("errno = saved_errno;")
+assert cleanup_errno_save < cleanup_nvram < cleanup_pid < cleanup_errno_restore
 assert 'fopen("/var/run/networkmap.pid", "w")' not in source
 assert 'remove("/var/run/networkmap.pid")' not in source
 pid_publish_failure = main_body[

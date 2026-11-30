@@ -239,6 +239,8 @@ net_clients_release(void)
 static void
 clear_resources(void)
 {
+	int saved_errno = errno;
+
 	if (networkmap_arp_socket_fd_is_valid(arp_sockfd)) {
 		close(arp_sockfd);
 		arp_sockfd = -1;
@@ -247,14 +249,12 @@ clear_resources(void)
 	net_clients_release();
 
 	nvram_set_int_temp("networkmap_fullscan", 0);
-	{
-		int saved_errno = errno;
+	if (networkmap_pid_file_remove("/var/run/networkmap.pid",
+				       &networkmap_pid_identity) < 0)
+		perror("networkmap PID file cleanup");
 
-		if (networkmap_pid_file_remove("/var/run/networkmap.pid",
-					       &networkmap_pid_identity) < 0)
-			perror("networkmap PID file cleanup");
-		errno = saved_errno;
-	}
+	/* Cleanup helpers and NVRAM I/O must not overwrite the caller's failure. */
+	errno = saved_errno;
 }
 
 /*********** Signal functions **************/
