@@ -1,3 +1,10 @@
+## 2026-11-30 14:14 UTC+8 — Trigger XY-C1 for shared VPN lease headers
+
+- The PPP lease retry fix in source commit `58121a2ed2c16770789bf3334624de46b871f2ca` changed `vpn_server_lease_policy.h` and its `rc_io_retry_policy.h` dependency. The XY-C1 firmware workflow's push and pull-request path filters tracked `vpn_server.c` but omitted both headers, so a header-only production change did not trigger target Build/TRX/artifact verification.
+- Add both production headers to both path filters. The workflow file itself is already in the trigger paths, so this correction schedules a fresh exact-head XY-C1 run.
+- The VPN host regression #46364509586 passed for the source fix; the prior test-only firmware run skipped the build, and no L3 result was available. The new production-source XY-C1 run is required.
+- Exact-head AI handoff run #46364831943 and the new XY-C1 run triggered by THIS COMMIT remain pending.
+
 ## 2026-11-30 14:13 UTC+8 — Bring VPN roadmap below the handoff size limit
 
 - Follow-up to `58121a2ed2c16770789bf3334624de46b871f2ca`: the first exact-head AI handoff contract failed because `REFACTOR_ROADMAP.md` was 131,200 bytes, 128 bytes above its 131,072-byte hard limit.

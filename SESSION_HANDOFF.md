@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; direct development remains on main only.
-- Current source baseline: `58121a2ed2c16770789bf3334624de46b871f2ca` (VPN PPP lease append now uses a bounded eight-consecutive-EINTR retry budget; exact VPN workflow passed). The current commit is a documentation-only correction to the roadmap size contract; fetch live `main` on takeover.
+- Production code baseline: `58121a2ed2c16770789bf3334624de46b871f2ca` (VPN PPP lease append uses a bounded eight-consecutive-EINTR retry budget; exact VPN host workflow passed). Docs-only roadmap size correction is `f32403bd23a8dc7f017b0f13105fddd8da01b4e4`; this commit adds XY-C1 header path coverage. Fetch live `main` on takeover.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; it is immutable and must not be modified.
 - Legacy PR #1 remains closed/unmerged; valid work was superseded/ported. No PR or development-branch workflow is authorized.
 - Recovery and branch inventory were completed once. Do not repeat completed bootstrap/protocol/branch audits absent a material live-state change.
@@ -64,10 +64,10 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 
 - `vpn_server_lease_append_record()` in `vpn_server_lease_policy.h` previously retried `write()## Verification boundary
 
-- VPN lease append production fix, injected GNU89/ASan/UBSan regression, and lifecycle source contract PASS on exact main SHA `58121a2ed2c16770789bf3334624de46b871f2ca` (VPN workflow #46364509586).
-- AI handoff workflow #46364509352 failed only because `REFACTOR_ROADMAP.md` measured 131,200 bytes versus 131,072-byte maximum. THIS COMMIT reduces that file below the hard limit; exact-head AI documentation rerun is pending.
-- Other exact 58121a Actions: Process inventory #46364509547, HTTPD auth/security #46364509390, MiniUPnP UDP #46364509396 and NFQUEUE SSDP #46364509657, 802.1x event loop #46364509396? (check distinct run ID before asserting), and MiniUPnP select bounds #46364509795 PASS. NVRAM transaction boundary #46364509520 was IN_PROGRESS at last observation.
-- XY-C1 did not appear in the exact 58121a Actions listing. The test-only wireless XY run #46363853421 skipped Build/TRX/artifact and does not prove L3. Require a production-source Build, TRX and artifact pass on one SHA before any L3 claim; MIPS runtime and hardware L4 remain unverified.
+- VPN lease append production fix, injected GNU89/ASan/UBSan regression, and lifecycle source contract PASS on `58121a2ed2c16770789bf3334624de46b871f2ca` (VPN workflow #46364509586).
+- AI handoff #46364509352 failed on that SHA only because the roadmap was 131,200 bytes; the size correction is `f32403bd23a8dc7f017b0f13105fddd8da01b4e4`. Its exact-head docs rerun #46364831943 was queued/in progress when last checked.
+- XY-C1 trigger inspection found its push/PR path filters included `vpn_server.c` but not `vpn_server_lease_policy.h` or `rc_io_retry_policy.h`. THIS COMMIT adds both headers to both path filters; a fresh production-source XY-C1 build is now expected.
+- The test-only wireless XY run #46363853421 skipped Build/TRX/artifact and is not L3. Require Build, TRX and artifact PASS on one source SHA before an L3 claim. MIPS runtime and physical L4 remain unverified.
 
 ## Mandatory handoff checkpoint
 
@@ -75,10 +75,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and verify that the AI handoff documentation workflow passes on THIS COMMIT; the prior failure was the roadmap's 128-byte hard-limit overrun.
-2. Refresh NVRAM transaction boundary run #46364509520 and diagnose it if it finishes red.
-3. Confirm whether the current VPN production-header change is included in a same-SHA XY-C1 Build/TRX/artifact run; do not count host-only/skipped firmware steps as L3.
-4. Continue an independent P1/P2 source stability/security task. Keep `backup/pre-plugin-overhaul-2026-11-14` immutable.
+1. Fetch live `main`; verify AI handoff docs run #46364831943 (or the replacement exact-head run) and repair any remaining assertion.
+2. Check the XY-C1 firmware validation push run now triggered by the added `vpn_server_lease_policy.h` and `rc_io_retry_policy.h` path filters. Require Build, TRX and artifact success on that exact SHA.
+3. Refresh NVRAM transaction boundary run #46364509520 if still relevant to the live main SHA; diagnose failure rather than waiting.
+4. Continue an independent P1/P2 source stability/security item; keep `backup/pre-plugin-overhaul-2026-11-14` immutable.
 
 ## Mandatory end-of-session handoff checkpoint
 
