@@ -76,12 +76,54 @@ static void test_wrap_safe_deadline_comparison(void)
     assert(!comgt_time_before(0UL, ULONG_MAX / 2UL + 1UL));
 }
 
+static void test_monotonic_htime_anchor_and_progress(void)
+{
+    struct timespec now;
+    unsigned long start = 0UL, offset = 0UL, value = 999UL;
+
+    now.tv_sec = 100;
+    now.tv_nsec = 230000000L;
+    assert(comgt_htime_set(&now, 0UL, &start, &offset) == 0);
+    assert(start == 100UL);
+    assert(comgt_htime_value(&now, start, offset, &value) == 0);
+    assert(value == 0UL);
+
+    now.tv_nsec = 450000000L;
+    assert(comgt_htime_value(&now, start, offset, &value) == 0);
+    assert(value == 22UL);
+
+    assert(comgt_htime_set(&now, 123UL, &start, &offset) == 0);
+    assert(comgt_htime_value(&now, start, offset, &value) == 0);
+    assert(value == 123UL);
+
+    now.tv_sec = 101;
+    assert(comgt_htime_value(&now, start, offset, &value) == 0);
+    assert(value == 223UL);
+}
+
+static void test_monotonic_htime_invalid_samples(void)
+{
+    struct timespec now;
+    unsigned long start = 7UL, offset = 9UL, value = 11UL;
+
+    now.tv_sec = 1;
+    now.tv_nsec = 1000000000L;
+    errno = 0;
+    assert(comgt_htime_value(&now, start, offset, &value) == -1);
+    assert(errno == EINVAL && value == 11UL);
+    errno = 0;
+    assert(comgt_htime_set(&now, 0UL, &start, &offset) == -1);
+    assert(errno == EINVAL && start == 7UL && offset == 9UL);
+}
+
 int main(void)
 {
     test_decimal_values_and_legacy_precision();
     test_bad_values_fail_closed_and_preserve_output();
     test_microsecond_conversion_bounds();
     test_wrap_safe_deadline_comparison();
+    test_monotonic_htime_anchor_and_progress();
+    test_monotonic_htime_invalid_samples();
     puts("COMGT duration parsing and conversion regression: PASS");
     return 0;
 }

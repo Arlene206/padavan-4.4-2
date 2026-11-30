@@ -148,11 +148,16 @@ char GTdevice[4][20] = {"/dev/noz2",
                         "/dev/ttyUSB2",
                         "/dev/modem",""}; /* default device names to search for */
 
-/* Returns hundreds of seconds */
+/* Returns hundredths of elapsed monotonic seconds. */
 unsigned long htime(void) {
-  struct timeval timenow;
-  gettimeofday(&timenow,NULL);
-  return(100L*(timenow.tv_sec-hstart)+(timenow.tv_usec)/10000L-hset);
+  static unsigned long last_value;
+  struct timespec monotonic_now;
+  unsigned long value;
+
+  if (clock_gettime(CLOCK_MONOTONIC, &monotonic_now) == 0 &&
+      comgt_htime_value(&monotonic_now, hstart, hset, &value) == 0)
+    last_value = value;
+  return last_value;
 }
 
 /* I use select() 'cause CX/UX 6.2 doesn't have usleep().
@@ -1507,8 +1512,9 @@ void doopen(void) {
 int doscript(void) {
   int a,b;
   int exitcode=0;
-  unsigned long duration;
+  unsigned long duration, htime_value;
   long microseconds;
+  struct timespec monotonic_now;
   char line[STRINGL];
   pc=0;
   while(script[pc]) {
@@ -1554,9 +1560,11 @@ int doscript(void) {
       resultcode=fork();
     }
     else if(strcmp(token,"hset")==0) {
-      hset=0;
-      hstart=time(0);
-      hset=htime()-getvalue();
+      htime_value=(unsigned long)getvalue();
+      if (clock_gettime(CLOCK_MONOTONIC, &monotonic_now) != 0 ||
+          comgt_htime_set(&monotonic_now, htime_value,
+                          &hstart, &hset) != 0)
+        serror("Could not reset monotonic timer",5);
     }
     else if(strcmp(token,"cd")==0) {
       getstring();
@@ -1680,6 +1688,7 @@ int main(int argc,char **argv) {
   unsigned char ch;
   unsigned char terminator='\n';
   char *devenv,line[STRINGL];
+  struct timespec monotonic_now;
 
   //Load up the COMGT device env variable if it exists
   devenv = getenv("COMGTDEVICE");
@@ -1693,8 +1702,11 @@ int main(int argc,char **argv) {
     strcpy(device,"-");
 
   FILE *fp;
-  hstart=time(0);
-  hset=htime();
+  if (clock_gettime(CLOCK_MONOTONIC, &monotonic_now) != 0 ||
+      comgt_htime_set(&monotonic_now, 0UL, &hstart, &hset) != 0) {
+    perror("Could not initialize monotonic timer");
+    return 1;
+  }
   preturn=0;
   skip_default=0;
   filep=NULL;

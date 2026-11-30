@@ -391,6 +391,26 @@ require("if(duration<10000UL)dormir(10000UL*duration);" in compact_script and
 require("dormir(10000L*a)" not in compact_script and "sleep(a/100)" not in compact_script,
         "legacy narrowed duration arithmetic remains")
 
+for marker in ("comgt_htime_value(const struct timespec *now",
+               "comgt_htime_set(const struct timespec *now",
+               "(unsigned long)now->tv_sec - start_seconds"):
+    require(marker in DURATION_POLICY, f"monotonic htime policy is missing {marker}")
+require("test_monotonic_htime_anchor_and_progress" in DURATION_TEST and
+        "test_monotonic_htime_invalid_samples" in DURATION_TEST,
+        "monotonic htime boundary regression is missing")
+htime_match = re.search(r"(?m)^unsigned long htime\(void\)\s*\{", SOURCE)
+require(htime_match is not None, "htime implementation is missing")
+htime_end = SOURCE.index("\n/* I use select()", htime_match.start())
+htime_body = SOURCE[htime_match.start():htime_end]
+require("clock_gettime(CLOCK_MONOTONIC" in htime_body and
+        "comgt_htime_value(&monotonic_now,hstart,hset,&value)" in
+        re.sub(r"\s+", "", htime_body) and
+        "gettimeofday" not in htime_body,
+        "htime must use CLOCK_MONOTONIC, not wall-clock time")
+require("comgt_htime_set(&monotonic_now, 0UL, &hstart, &hset)" in SOURCE and
+        "comgt_htime_set(&monotonic_now, htime_value," in SOURCE,
+        "htime anchors are not initialized/reset from monotonic samples")
+
 for marker in ("comgt_time_before(unsigned long now, unsigned long deadline)",
                "remaining <= ULONG_MAX / 2UL"):
     require(marker in DURATION_POLICY, f"wrap-safe deadline policy is missing {marker}")

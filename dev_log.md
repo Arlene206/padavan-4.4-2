@@ -1,3 +1,11 @@
+## 2026-11-30 — Use CLOCK_MONOTONIC for COMGT elapsed-time deadlines
+
+- `htime()` previously subtracted wall-clock `gettimeofday()` samples from a startup `time(0)` anchor. NTP synchronization or an administrator changing the clock could move waits and modem GET timeouts forward or backward even though elapsed time had not changed.
+- Rebased `htime()` and the `hset` command onto `CLOCK_MONOTONIC`. The policy helper preserves the hundredths-of-a-second API and unsigned wrap semantics; a failed transient clock read returns the last valid sample rather than jumping to zero. Startup now fails cleanly if the monotonic clock cannot be initialized.
+- Added GNU89/Werror/ASan/UBSan tests for anchor/reset semantics, centisecond progress, and malformed timespecs. Exact COMGT and XY-C1 checks for the monotonic slice are pending.
+
+---
+
 ## 2026-11-30 — Wire LPRng device lock-policy tests into exact-head CI
 
 - `lpd_lock_policy.h` and `lpd_lock_policy.c` already covered `LockDevice()` fallback errno, bounded eight-EINTR retries for flock/lockf/fcntl, non-EINTR propagation, missing-errno normalization, and real `flock(LOCK_UN)` release. The existing LPRng workflows did not compile or execute this test file, leaving those regressions outside exact-SHA CI.
