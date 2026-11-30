@@ -142,7 +142,7 @@ unset -f ls
 
 # Exclusive mkdir allocation retries collisions, rejects unsafe prefixes, and
 # creates a private directory without depending on BusyBox CONFIG_MKTEMP.
-frp_collision_dir="$frp_runtime_dir/.frp-test-stage.$.0"
+frp_collision_dir="$frp_runtime_dir/.frp-test-stage.${$}.0"
 mkdir "$frp_collision_dir" || fail "could not prepare allocator collision"
 frp_allocated_dir=$(frp_create_private_stage_dir "$frp_runtime_dir" "frp-test-stage") ||
 	fail "private directory allocation failed after a name collision"

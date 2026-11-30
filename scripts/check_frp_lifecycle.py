@@ -144,7 +144,8 @@ for marker in ("client-only configuration", "server-only configuration",
 
 cron = function_body(source, "frp_manage_watchdog_cron()")
 for marker in ("add|remove", "A-Za-z0-9_.-", "FRP_CRONTAB_DIR", "FRP_CRON_ROOT",
-               "mktemp", "umask 077", "awk -v managed=", "chmod 0600", "mv -f",
+               "frp_create_private_stage_dir", "frp_cron_stage_dir", "set -C", "umask 077",
+               "awk -v managed=", "chmod 0600", "mv -f", "rmdir",
                "frp_validate_cron_directory", "stat -c '%u %a'",
                "stat -c '%u %a %h'", "frp_cron_uid", "0022",
                '[ "$3" = 1 ]'):
@@ -377,7 +378,7 @@ config_allocator = function_body(frp_template, "frp_create_private_stage_dir()")
 for allocator_body, owner in ((cron_allocator, "launcher"), (config_allocator, "config publisher")):
     for marker in ('[ -d "$frp_stage_parent" ] && [ ! -L "$frp_stage_parent" ]',
                    'while [ "$frp_stage_attempt" -lt 16 ]',
-                   'frp_stage_candidate="$frp_stage_parent/.$frp_stage_prefix.$.$frp_stage_attempt"',
+                   'frp_stage_candidate="$frp_stage_parent/.$frp_stage_prefix.${$}.$frp_stage_attempt"',
                    '(umask 077; mkdir "$frp_stage_candidate")',
                    "printf '%s"):
         require(marker in allocator_body, f"FRP {owner} allocator omits {marker}")

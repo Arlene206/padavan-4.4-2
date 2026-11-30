@@ -102,7 +102,7 @@ frp_create_private_stage_dir()
 	# avoids relying on a disabled BusyBox temporary-file applet on router firmware.
 	frp_stage_attempt=0
 	while [ "$frp_stage_attempt" -lt 16 ]; do
-		frp_stage_candidate="$frp_stage_parent/.$frp_stage_prefix.$.$frp_stage_attempt"
+		frp_stage_candidate="$frp_stage_parent/.$frp_stage_prefix.${$}.$frp_stage_attempt"
 		if (umask 077; mkdir "$frp_stage_candidate") 2>/dev/null; then
 			printf '%s\n' "$frp_stage_candidate"
 			return 0

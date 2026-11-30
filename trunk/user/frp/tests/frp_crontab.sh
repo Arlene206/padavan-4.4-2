@@ -108,7 +108,7 @@ expect_has_line "$crontab" '@reboot /usr/local/sbin/frp-backup'
 expect_no_stage
 
 # An occupied PID/attempt candidate must be skipped, not reused or truncated.
-frp_collision_dir="$FRP_CRON_ROOT/.frp-crontab.$.0"
+frp_collision_dir="$FRP_CRON_ROOT/.frp-crontab.${$}.0"
 mkdir "$frp_collision_dir" || fail "could not prepare crontab stage collision"
 frp_manage_watchdog_cron add || fail "crontab allocator did not retry an occupied candidate"
 rmdir "$frp_collision_dir"

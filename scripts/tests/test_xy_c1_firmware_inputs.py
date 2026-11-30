@@ -212,6 +212,13 @@ class FirmwareInputPathTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertFalse(is_non_firmware_input(path))
 
+    def test_frp_runtime_scripts_trigger_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        for path in ("trunk/user/frp/frp.sh", "trunk/user/frp/frp_script.sh"):
+            with self.subTest(path=path):
+                self.assertIn('      - "' + path + '"', workflow)
+                self.assertFalse(is_non_firmware_input(path))
+
     def test_spindown_script_triggers_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         path = "trunk/user/scripts/files/sbin/spindown.sh"
