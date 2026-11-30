@@ -1,3 +1,12 @@
+## 2026-11-30 — Align HTTPD workflow restore checks with the MTD private-stage helper
+
+- Parent main SHA: `6d5b273203fc64eae5e4fea526cfb2bac0a19024`.
+- Exact HTTPD workflow run `#46405181231` failed in its embedded source checker at the obsolete assertion requiring `mktemp -d` for storage restore staging.
+- The production restore path now allocates the same-filesystem private sibling directory through `func_mk_private_stage_dir()` because firmware BusyBox disables `CONFIG_MKTEMP`. The dedicated storage checker already asserts the new helper; update the duplicate HTTPD workflow assertions to cover its bounded 16-attempt, umask-077, non-symlink-parent allocation and the restore staging call.
+- Static checker correction only; MTD source and restore transaction behavior are unchanged. Exact-head HTTPD workflow verification pending.
+
+---
+
 ## 2026-11-30 — Expect UNKNOWN when post-scan revalidation detects PID reuse
 
 - Parent main SHA: `5147e0bd5b04e5ce1fb9cf6e77756ae443020afc`.

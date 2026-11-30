@@ -5402,12 +5402,17 @@ jobs:
           assert 'tmp="/tmp/.httpd-private/storage.tar"' in storage_script
           assert 'rtbz="/tmp/.httpd-private/storage-restore.tar.bz2"' in storage_script
           assert 'hsh="/tmp/.httpd-private/storage_md5"' in storage_script
-          assert 'tmp_storage="/tmp/.httpd-private/storage-restore"' in restore
-          assert 'while ! mkdir -m 700 "$tmp_storage" 2>/dev/null; do' in restore
-          assert 'tmp_storage="/tmp/.httpd-private/storage-restore-$restore_suffix"' in restore
-          assert 'if [ "$restore_suffix" -gt 999 ]; then' in restore
-          assert 'stage_storage=`mktemp -d "${dir_storage}.restore.XXXXXX" 2>/dev/null`' in restore
+          stage_dir_start = storage_script.index("func_mk_private_stage_dir()")
+          stage_dir_end = storage_script.index(chr(10) + "func_remove_private_stage_file()", stage_dir_start)
+          private_stage_dir = storage_script[stage_dir_start:stage_dir_end]
+          assert 'stage_storage=$(func_mk_private_stage_dir "${dir_storage}.restore")' in restore
+          assert 'if [ -z "$stage_storage" ] || [ ! -d "$stage_storage" ]; then' in restore
+          assert 'while [ "$attempt" -lt 16 ]; do' in private_stage_dir
+          assert 'candidate="${prefix}.stage.$.$attempt"' in private_stage_dir
+          assert 'if (umask 077; mkdir "$candidate") 2>/dev/null; then' in private_stage_dir
+          assert 'if [ -L "$parent" ] || [ ! -d "$parent" ]; then return 1; fi' in private_stage_dir
           assert 'cp -a "$tmp_storage"/. "$stage_storage"/' in restore
+          assert 'chmod 755 "$stage_storage"' in restore
           assert 'mv "$dir_storage" "$rollback_storage"' in restore
           assert 'mv "$stage_storage" "$dir_storage"' in restore
           assert 'mv "$rollback_storage" "$dir_storage"' in restore
