@@ -175,8 +175,8 @@ if [ "$1" = "o" ] ; then
 	return 0
 fi
 if [ "$1" = "x" ] ; then
-	if [ -f $relock ] ; then
-		logger -t "【aliddns】" "多次尝试启动失败，等待【"`cat $relock`"分钟】后自动尝试重新启动"
+	if [ -f "$relock" ] ; then
+		logger -t "【aliddns】" "多次尝试启动失败，等待【"`cat "$relock"`"分钟】后自动尝试重新启动"
 		exit 0
 	fi
 	aliddns_renum=${aliddns_renum:-"0"}

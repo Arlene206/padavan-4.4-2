@@ -346,6 +346,31 @@ fi
 rm() { command rm "$@"; }
 aliddns_restart_lock_remove "$ALIDDNS_RELOCK_PATH" || { echo "retry-lock removal failed unexpectedly" >&2; exit 1; }
 [ ! -e "$ALIDDNS_RELOCK_PATH" ] || { echo "retry-lock removal left a stale lock file" >&2; exit 1; }
+
+# The configured retry-lock path is a single pathname even when it contains blanks.
+ALIDDNS_RELOCK_PATH="$TEST_DIR/retry lock"
+printf '%s\n' 19 > "$ALIDDNS_RELOCK_PATH"
+RELOCK_CAT_LOG="$TEST_DIR/relock-cat.log"
+: > "$RELOCK_CAT_LOG"
+cat() {
+	printf '%s\n' "$*" >> "$RELOCK_CAT_LOG"
+	command cat "$@"
+}
+nvram() { return 73; }
+if (aliddns_restart x); then
+	:
+else
+	echo "AliDDNS split a retry-lock path containing spaces" >&2
+	exit 1
+fi
+[ "$(sed -n '1p' "$RELOCK_CAT_LOG")" = "$ALIDDNS_RELOCK_PATH" ] || {
+	echo "AliDDNS retry-lock content read did not receive one quoted pathname" >&2
+	exit 1
+}
+cat() { command cat "$@"; }
+nvram() { return 2; }
+unset ALIDDNS_RELOCK_PATH
+echo "AliDDNS retry cooldown preserves retry-lock paths containing spaces: PASS"
 unset ALIDDNS_RELOCK_PATH
 echo "AliDDNS retry lock writes and removals fail closed on filesystem errors: PASS"
 

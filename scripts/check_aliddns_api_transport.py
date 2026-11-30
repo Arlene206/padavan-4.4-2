@@ -770,6 +770,9 @@ require('nvram set "$1=$2"' in nvram_writer and
         "nvram set aliddns_renum" not in restart_loop and
         "nvram set aliddns_status=0" not in restart_loop,
         "retry and relaunch state writes must not be silently discarded")
+restart_loop = function_body(source, "aliddns_restart () {")
+require('if [ -f "$relock" ]' in restart_loop and 'cat "$relock"' in restart_loop,
+        "retry cooldown must treat its configured lock as one quoted pathname")
 lock_writer = function_body(source, "aliddns_restart_lock_write() {")
 lock_remover = function_body(source, "aliddns_restart_lock_remove() {")
 require('[ -L "$1" ]' in lock_writer and
