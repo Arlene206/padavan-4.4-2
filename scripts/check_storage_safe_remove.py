@@ -284,7 +284,7 @@ require('while [ "$attempt" -lt 16 ]; do' in mtd_stage_dir and
         '(umask 077; mkdir "$candidate")' in mtd_stage_dir and
         '(umask 077; set -C; : > "$path")' in mtd_stage_file and
         'chmod 600 "$path"' in mtd_stage_file and
-        'pid_suffix=".stage.$."' in mtd_stage_cleanup and
+        'pid_suffix=".stage.$$."' in mtd_stage_cleanup and
         '*"$pid_suffix"[0-9] | *"$pid_suffix"1[0-5])' in mtd_stage_cleanup and
         'rmdir "$dir"' in mtd_stage_cleanup and
         "mktemp" not in mtd_storage,
