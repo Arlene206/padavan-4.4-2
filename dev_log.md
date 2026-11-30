@@ -1,3 +1,10 @@
+## 2026-11-30 14:28 UTC+8 — Correct RAETH NAPI teardown branch count
+
+- Parent main SHA: `77ed2987ff6e0c82249f860eb62b00786035c55b`.
+- The corrected RAETH lifecycle workflow #46366406596 now PASSes on this exact SHA, including the new kernel-contract check. AI handoff docs #46366406665 also PASS.
+- The switch CLI umbrella #46366406789 reaches only one remaining stale assertion in `check_raeth_rx_ring_cleanup.py`: the exact `ei_uninit()` source contains ten static `netif_napi_del()` call sites, not nine. The extra occurrence is the non-RSS NAPI fallback under `FE_INT_NAPI_RX_ONLY`'s outer else; these are mutually exclusive feature branches.
+- Update both NAPI-count checks from nine to ten. No production source changes; exact-head switch CLI rerun pending.
+
 ## 2026-11-30 14:26 UTC+8 — Correct RAETH teardown checker call detection
 
 - Parent main SHA: `20a8025eedd6e5ca2b290ecbefb65b4d1cdf2119`.

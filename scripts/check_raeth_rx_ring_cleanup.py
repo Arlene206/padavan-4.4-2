@@ -349,7 +349,7 @@ uninit_body = function_body(UNINIT_SOURCE, "static void ei_uninit(")
 uninit_code = re.sub(r"/\*.*?\*/|//[^\n]*", "", uninit_body, flags=re.S)
 for forbidden_call in ("unregister_netdev", "unregister_netdevice", "free_netdev"):
     assert re.search(rf"\b{forbidden_call}\s*\(", uninit_code) is None
-assert uninit_body.count("netif_napi_del(") == 9
+assert uninit_body.count("netif_napi_del(") == 10
 assert "struct net_device *pseudo_dev" not in uninit_body
 
 pseudo_teardown = function_body(
@@ -394,7 +394,7 @@ for napi_name in (
     "napi_rx_rss2", "napi_rx_rss3", "napi",
 ):
     assert f"netif_napi_del(&ei_local->{napi_name});" in napi_uninit[napi_remove:]
-assert napi_uninit.count("netif_napi_del(") == 9
+assert napi_uninit.count("netif_napi_del(") == 10
 print("RAETH ndo_uninit removes all configured NAPI instances without nested netdev teardown: PASS")
 
 # The MT7622 switch's regulator/pin state is paired with open even when

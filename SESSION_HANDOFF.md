@@ -56,25 +56,24 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 
 ### Wireless guest AP schedule build gate
 
-- The non-MII guest schedule helper fix is in `b7c12c7447ed36f134bc00768f77984485c51caf`; checker correction is `0abfecdd578aef329b88e1dea92c8c8be7146a92`. Host wireless and AI docs regressions PASS; production-source XY-C1 run #46363787303 completed Build, TRX and artifact upload successfully. This is cross-build/artifact evidence only.
+- Non-MII guest schedule helper fix `b7c12c7447ed36f134bc00768f77984485c51caf` and source checker `0abfecdd578aef329b88e1dea92c8c8be7146a92` are verified. Production-source XY-C1 run #46363787303 completed Build, TRX and artifact upload successfully; no hardware runtime claim.
 
 ### VPN PPP lease append retry bound
 
-- `vpn_server_lease_append_record()` uses the shared eight-consecutive-EINTR limit and resets after partial-write progress in `58121a2ed2c16770789bf3334624de46b871f2ca`; exact VPN host regression #46364509586 PASS.
-- XY-C1 path filters include both modified production headers in commit `5088d2ef4aaa452e7ef7625d4cee39b8a0f7f07b`; refresh its production-source target run separately.
+- `vpn_server_lease_append_record()` now uses the shared eight-consecutive-EINTR budget in `58121a2ed2c16770789bf3334624de46b871f2ca`; exact VPN regression #46364509586 PASS.
+- XY-C1 path filters include the VPN production headers from `5088d2ef4aaa452e7ef7625d4cee39b8a0f7f07b`; firmware run #46365914516 on production SHA `20a8025e` is still pending Build/TRX/artifact.
 
 ### RAETH pseudo-netdev unregister RTNL deadlock
 
-- Linux 4.4 holds RTNL in `rollback_registered_many()` while invoking `ndo_uninit`; `unregister_netdev()` takes RTNL. RAETH `ei_uninit()` previously nested these operations and could deadlock during primary interface removal.
-- Production fix `20a8025eedd6e5ca2b290ecbefb65b4d1cdf2119` moves teardown into platform remove: close primary, detach pseudo pointer, unregister pseudo then primary with `unregister_netdevice()` under one RTNL lock, and free pseudo storage after unlock.
-- Exact RAETH #46365914606 passed all existing RX sanitizer binaries and the six receive-backend source contract. The added lifecycle check failed due to matching comment text; switch CLI #46365914659 failed because its older checker still required the old `ei_uninit` cleanup. THIS COMMIT fixes both contracts, including all nine NAPI branch deletion occurrences. Exact reruns pending.
-- AI handoff #46365914555 PASS on `20a8025e`; XY-C1 #46365914516 was in progress at Build when last checked.
+- Linux 4.4 runs `ndo_uninit` with RTNL held; RAETH previously called the RTNL-acquiring `unregister_netdev()` from `ei_uninit()`. Production fix `20a8025eedd6e5ca2b290ecbefb65b4d1cdf2119` closes primary, detaches GE2, unregisters pseudo then primary with `unregister_netdevice()` under RTNL, and frees pseudo storage after unlock.
+- Exact RAETH workflow #46366406596 PASS on `77ed2987`, including three GNU89/ASan/UBSan RX policies, six-backend source contract and new RTNL lifecycle contract. AI docs #46366406665 PASS.
+- The switch CLI umbrella #46366406789 fails only because its existing RX cleanup checker expected nine static NAPI delete sites; inspection shows ten (TX/RX, RSS4, RSS2, inner non-RSS, outer non-RX-only fallback). THIS COMMIT updates that stale count; exact switch rerun pending.
 
 ## Verification boundary
 
-- RAETH production fix is committed; the updated lifecycle/static contracts have not passed an exact-head Action yet. No local kernel compile, MIPS runtime or hardware L4 is claimed.
-- Existing RX host sanitizer tests and six-path receive checker passed on `20a8025e`; only the newly added lifecycle checker and stale switch source contract failed.
-- Wireless production-source XY-C1 Build/TRX/artifact passed on `b7c12c7`; not a validation of later VPN or RAETH changes.
+- The RAETH pseudo-netdev deadlock production fix has a passing exact-head dedicated host/source workflow (#46366406596 on `77ed2987`) and passing AI handoff contract (#46366406665).
+- The broad switch CLI workflow is still red only at the NAPI call-count assertion in `check_raeth_rx_ring_cleanup.py`; other preceding RAETH setup, IRQ and buffer-headroom checks passed.
+- XY-C1 run #46365914516 for production SHA `20a8025e` remains pending; require Build, TRX and artifact upload PASS on that same source SHA. No MIPS runtime or physical-router L4 result is claimed.
 - Backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Mandatory handoff checkpoint
@@ -83,10 +82,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect exact RAETH, switch CLI and AI documentation reruns from this checker correction.
-2. Refresh XY-C1 #46365914516 (or the newer run matching live production source); require Build, TRX and artifact upload all PASS on one exact SHA.
-3. Continue an independent P1/P2 stability/security source fix across the Padavan userland.
-4. Preserve `backup/pre-plugin-overhaul-2026-11-14` unchanged.
+1. Fetch live `main` and verify the switch CLI rerun after the NAPI static-call count correction.
+2. Refresh XY-C1 run #46365914516 (or an exact-source replacement); require Build, TRX and artifact upload all PASS on one SHA.
+3. Continue another independent P1/P2 userland or driver stability/security source fix.
+4. Keep `backup/pre-plugin-overhaul-2026-11-14` immutable.
 
 ## Mandatory end-of-session handoff checkpoint
 
