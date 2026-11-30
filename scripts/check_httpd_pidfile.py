@@ -14,9 +14,9 @@ assert "Unable to publish HTTPD pid file" in source
 assert 'fopen("/var/run/httpd.pid", "w")' not in source
 assert "FILE *pid_fp;" not in source
 assert "httpd.o: httpd_select_fd_policy.h httpd_pidfile_policy.h" in makefile
-for marker in ("mkstemp(path)", "FD_CLOEXEC", "HTTPD_PIDFILE_MAX_EINTR_RETRIES 8U",
-               "fchmod(fd, mode)", "fsync(fd)", "rename(source, destination)",
-               "unlink(path)", "written == 0"):
+for marker in ("return mkstemp(p)", "FD_CLOEXEC", "HTTPD_PIDFILE_MAX_EINTR_RETRIES 8U",
+               "return fchmod(f, m)", "return fsync(f)", "return rename(s, d)",
+               "return unlink(p)", "written == 0"):
     assert marker in compact(policy), marker
 for marker in ("test_atomic_replace", "test_symlink_replace",
                "test_short_write_and_eintr", "test_failures"):
