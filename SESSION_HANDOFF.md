@@ -21,7 +21,7 @@
 ## Current source slice
 
 - SmartDNS defect: `smartdns_named_process_state()` used `pidof` status 1 with empty output as authoritative ABSENT, even though the shared lifecycle helper explicitly treats this BusyBox result as ambiguous until procfs has been scanned.
-- The helper retains strict canonical-space PID validation when `pidof` succeeds and uses shared `pl_process_state` only to disambiguate status 1. The regression adds two cases: a live synthetic Adbyby process missed by `pidof` must still trigger the correct DNS ownership transition; an incomplete numeric proc entry must return UNKNOWN and make no NVRAM changes. The first exact run caught a tab-delimiter regression from unconditional delegation; strict status-0 validation has been restored.
+- The helper retains strict canonical-space PID validation when `pidof` succeeds and uses shared `pl_process_state` only to disambiguate status 1. The regression adds two cases: a live synthetic Adbyby process missed by `pidof` must still trigger the correct DNS ownership transition; an incomplete numeric proc entry must return UNKNOWN and make no NVRAM changes. The first exact run caught a tab-delimiter regression from unconditional delegation; strict status-0 validation has been restored. The follow-up exact run caught a missing `esac` after the restored delimiter case; the syntax error is corrected and the static checker now asserts the closure.
 - Parent main is `4d7ce9346336a72d319e9cb8740ca61ead727369`; exact process-lifecycle and XY-C1 push Actions for this production-source SHA are pending. Check their exact `head_sha` results before transferring any verification claim.
 
 ## Exact first action for the next GPT

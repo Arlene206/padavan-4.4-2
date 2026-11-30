@@ -12,6 +12,7 @@ smartdns_named_process_state()
         0)
             [ -n "$_smartdns_pids" ] || return 2
             case "$_smartdns_pids" in *[!0123456789\ ]*) return 2 ;;
+            esac
             case $- in
                 *f*) _smartdns_restore_glob=0 ;;
                 *) set -f; _smartdns_restore_glob=1 ;;
