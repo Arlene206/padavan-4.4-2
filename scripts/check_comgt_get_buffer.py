@@ -59,7 +59,7 @@ require("string[b++]" not in doget and "string[b]" not in doget,
 
 string_match = re.search(r"(?m)^void getstring\(void\)\s*\{", SOURCE)
 require(string_match is not None, "getstring definition is missing")
-string_end = SOURCE.index("\n/* Get a value, multiply by a hundred", string_match.start())
+string_end = SOURCE.index("\n/* Parse a time value into bounded hundredths of a second.", string_match.start())
 getstring = SOURCE[string_match.start():string_end]
 compact_getstring = re.sub(r"\s+", "", getstring)
 require('#include "comgt_string_policy.h"' in SOURCE,
