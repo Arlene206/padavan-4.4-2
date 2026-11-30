@@ -393,14 +393,15 @@ assert "secondary UDP bind write failure propagates" in config_file_test
 assert "secondary TCP bind failure propagates" in config_file_test
 for token in ('[ ! -f "$_smartdns_source" ]',
               '[ -L "$_smartdns_destination" ]',
-              'mktemp "${_smartdns_destination}.tmp.XXXXXX"',
+              'smartdns_temp_file_create "$_smartdns_destination"',
               'awk \'!seen[$0]++\' "$_smartdns_source" > "$_smartdns_stage"',
               'chmod 0644 "$_smartdns_stage"',
               'mv -f "$_smartdns_stage" "$_smartdns_destination"'):
     assert token in config_publish, token
 assert '. "$smartdns_config_file_lib"' in smartdns
 assert 'smartdns_config_file_lib="/usr/bin/smartdns_config_file.sh"' in smartdns
-assert 'smartdns_tmp_Conf=$(mktemp "${smartdns_Conf}.input.XXXXXX")' in start
+assert 'smartdns_temp_file_create "$smartdns_Conf"' in start
+assert 'smartdns_tmp_Conf=$SMARTDNS_TEMP_FILE' in start
 assert 'smartdns_config_publish_deduplicated "$smartdns_tmp_Conf" "$smartdns_Conf"' in start
 assert 'awk \'!x[$0]++\' "$smartdns_tmp_Conf" > "$smartdns_Conf"' not in start
 assert "smartdns_start_config_rollback" in start

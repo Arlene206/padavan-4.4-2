@@ -405,10 +405,10 @@ jobs:
 
           mkdir -p "$runtime_dir/no-mktemp-bin" "$runtime_dir/smartdns-temp-tests"
           cat > "$runtime_dir/no-mktemp-bin/mktemp" <<'NO_MKTEMP'
-#!/bin/sh
-echo "mktemp is intentionally unavailable in firmware BusyBox" >&2
-exit 127
-NO_MKTEMP
+          #!/bin/sh
+          echo "mktemp is intentionally unavailable in firmware BusyBox" >&2
+          exit 127
+          NO_MKTEMP
           chmod 0700 "$runtime_dir/no-mktemp-bin/mktemp"
           PATH="$runtime_dir/no-mktemp-bin:$runtime_dir/bin:$PATH"
           export PATH
