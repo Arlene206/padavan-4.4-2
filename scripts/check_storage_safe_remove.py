@@ -280,7 +280,7 @@ require('func_remove_private_stage_file "$stage"' in fill_abort and
         'func_remove_private_stage_file "$fill_stage"' in fill_publish,
         "MTD fill must check staged file and directory cleanup")
 require('while [ "$attempt" -lt 16 ]; do' in mtd_stage_dir and
-        'candidate="${prefix}.stage.$. ${attempt}"'.replace("$. ", "$.") in mtd_stage_dir and
+        'candidate="${prefix}.stage.$$.${attempt}"' in mtd_stage_dir and
         '(umask 077; mkdir "$candidate")' in mtd_stage_dir and
         '(umask 077; set -C; : > "$path")' in mtd_stage_file and
         'chmod 600 "$path"' in mtd_stage_file and
