@@ -1,66 +1,43 @@
 # Current resume checkpoint — 2026-11-30
 
-> This checkpoint supersedes older active-task summaries below. Verify exact-SHA push Actions after each atomic commit; do not repeat completed startup recovery.
+> This active checkpoint supersedes all older task/status notes below. Startup protocol recovery and frozen-branch inventory were completed once; do not repeat them without a material state change.
 
-## Branch state
+## Branch state and exact head
 
-- Repository: `Arlene206/padavan-4.4-2`; development remains on `main`.
-- Parent main SHA for this slice: `5b0a0c4adc0c5c223b424bacb301c55afb2f22fe`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- RAETH RX offset commit `4cc61a9a`: RAETH workflow `#46397762008` PASS and AI handoff `#46397762260` PASS on exact SHA. XY-C1 `#46397761981` was still running at last check.
-- Exact `5b0a0c4a` p910nd SIGPIPE `#46398204441`, AI handoff `#46398204350`, process lifecycle `#46398204393`, process inventory/lifecycle `#46398204502`, 802.1x `#46398204402`, MiniUPnP select `#46398204390`, NFQUEUE `#46398204465` and UDP `#46398204376` PASS. XY-C1 `#46398204345` was in progress at last observation.
-- No physical router/modem/printer L4 result is claimed.
+- Repository: `Arlene206/padavan-4.4-2`; direct development on `main`.
+- Current main SHA: `b3ef8626a4edd138ec6cfbf462b43e0f51d00ea2`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
+- No local source build was run in this session. All status statements below refer to GitHub Actions on the exact listed SHA.
+- No physical router/device L4 result is claimed.
 
-## Production source slice in THIS COMMIT
+## Source and regression changes in the latest work stream
 
-- `trunk/user/smartdns/smartdns_process_lifecycle.sh`: pidof status 1 with empty output no longer becomes ABSENT merely because `/proc/1/stat` is readable. It delegates to the shared process lifecycle scanner, which enumerates numeric procfs entries, validates stat records and performs a post-scan pidof check. Missing helper, incomplete inventory, or a same-name process omitted by pidof produces UNKNOWN. Exact executable/argv/start-time validation remains required before signals.
-- `trunk/user/smartdns/tests/smartdns_process_lifecycle.sh`: add deterministic fake-proc regressions for pidof false-negative, confirmed absence and incomplete stat metadata.
-- `.github/workflows/xy-c1-firmware-validation.yml`: run shell syntax checks and the SmartDNS process lifecycle regression on the host. The shared lifecycle helper is already installed at `/usr/lib/process_lifecycle.sh` by the shared package.
-- Local SmartDNS runtime test not run in this session; exact AI handoff and XY-C1 Actions are pending on THIS COMMIT. MIPS/uClibc runtime and hardware L4 remain NOT VERIFIED.
+- `14ca5acd2b3f15063c65aee3f1072a13635d95ee`: replaced MTD backup/load/restore/default-seeding `mktemp` use with bounded private sibling-directory staging because firmware BusyBox disables `CONFIG_MKTEMP`. XY-C1 run `#46401627585` completed Build, TRX verification and artifact upload successfully on that production SHA; this does not validate later production changes.
+- `df683cca4fd2cf7f2a7edd51c170816293a41b39`: removed stale storage checker assertions that still demanded deleted automount `mktemp` calls. Exact-head AI docs, MiniUPnP UDP/NFQUEUE/select and 802.1x checks passed; Storage `#46402885704` failed later at the MTD safe-path regression, before the checker.
+- `f1a016c4269029be6c2c83e04092f889207d3f88`: removed disabled-BusyBox-`mktemp` dependency from `reset_ss.sh` by using an exclusive private sibling stage and same-filesystem publication. Its exact XY-C1 run `#46403164964` was still at Build on last inspection; exact Storage `#46403165011` failed in the MTD fill test.
+- `235bdfc720e9f61b49876feebc7761f05b877ec6`: added failure-case and captured-logger diagnostics to `mtd_storage_fill_safe_paths.sh`. Exact Process inventory, MiniUPnP UDP/select, 802.1x and AI-doc checks passed; Storage `#46403747199` isolated the failure to the “default-file chmod failure” fixture.
+- `b3ef8626a4edd138ec6cfbf462b43e0f51d00ea2` (current): corrected the fixture to inject failure only on the later mode-0755 publication call, not on the required mode-0600 private-stage creation. This is test-only; production source is unchanged from `f1a016c`.
+
+## Current exact-SHA Actions
+
+- Current SHA `b3ef8626a4edd138ec6cfbf462b43e0f51d00ea2`: Storage `#46404113588`, AI handoff `#46404113783`, and MiniUPnP UDP `#46404113730` were QUEUED at last poll. Inspect the Storage job first.
+- Previous SHA `235bdfc`: Storage failure was specifically `mtd_storage_fill_safe_paths.sh` case “default-file chmod failure”; its captured logger said “Cannot stage default storage file: .../started_script.sh”. Cause: the fixture's chmod wrapper also rejected the initial secure mode-0600 stage creation. The current commit scopes injection to `chmod 755`; exact rerun is the required proof.
+- Product-source SHA `f1a016c`: XY-C1 `#46403164964` had completed all host steps and was still executing “Build XY-C1”; TRX and artifact upload were pending. Poll the exact run and require all three steps to pass before claiming L3 for this production SHA.
+- The earlier `14ca...` XY-C1 pass is valid only for that earlier source SHA, not for `f1a016c`.
 
 ## First action for the next conversation
 
-Fetch live main and inspect exact-`head_sha`, `event=push` Actions for XY-C1 and AI handoff; ensure the SmartDNS process regression step passes. Diagnose any failure from its first causal step. While CI is pending, continue an independent cross-userland stability/security repair; do not repeat the completed RAETH or p910nd source audits.
+Fetch live `main` and check exact push Actions for `b3ef8626a4edd138ec6cfbf462b43e0f51d00ea2`. Confirm the MTD fill regression now reaches and passes its intended chmod-failure assertion in both host shell and BusyBox ash. If it fails, use its emitted case name and captured storage log to correct the first causal failure. Also inspect the pending XY-C1 `#46403164964` for production SHA `f1a016c`; do not wait idly on PENDING checks—continue an independent P1 RC startup-result propagation or userland lifecycle repair.
 
 ## Verification boundaries
 
-- SmartDNS shell regression is host L2 evidence only.
-- XY-C1 is L3 only after Build, TRX verification and artifact upload all PASS for the same production-source SHA.
-- MIPS/uClibc runtime and physical router behavior remain NOT VERIFIED.
-- Preserve source fix → regression → atomic commit → exact-SHA Actions; never force-push or change the frozen backup branch.
+- Host shell/BusyBox regression success is L2 evidence only.
+- XY-C1 L3 requires Build, TRX verification and artifact upload all PASS for the same production-source SHA.
+- MIPS/uClibc runtime details not covered by QEMU/CI and all physical router/device behavior remain NOT VERIFIED.
+- Preserve source fix → regression → atomic commit → exact-SHA Actions. Use one complete Git tree, parent exact current main, update with force=false and expected_sha. Never force-push, create development branches/PRs, or modify the frozen backup.
 
 ---
 
-## Recent known atomic commits in this work stream
-
-- `164e874916735065a9f782455ce78727a7d8f490`: prevent kernel timezone update after TZ/NVRAM environment failure.
-- `5acca7aa557987670b06f40116069715b27f0292`: bounded p910nd singleton-lock EINTR retries.
-- `3a1463843a070eed3c1aeab19926a07b4999c324`: process lifecycle integration source contract aligned with timezone startup change.
-- `dd2626a501ae12cb763d37d9e87692adebf25c4d`: networkmap PID lock EINTR retries and checker correction.
-- `53a75190bec151a5cdb7f21d558ab80444c3f79a`: bounded LPRng lock EINTR retries.
-- `3d4927776d0b2038396479df46d74d44316572e1`: correct flock unlock to use `LOCK_UN` alone.
-- `ff59d55a167f173b709320d2fff4cf84a2b22ad6`: preserve LPRng fallback-lock errno instead of stale TIOCEXCL errno.
-- `c47997031a0b54d08a91b13c50cfc139445211c6`: fix LPRng fallback-errno checker semantics.
-- `132e3da6c9208cc4c5de97f0debefc0001cf29f6`: trigger LPRng checker workflow on checker-only changes.
-
-## Verification boundaries
-
-- Host GNU89/Werror/ASan/UBSan regression success is L2 evidence only.
-- XY-C1 build + TRX validation + artifact upload is L3 only when all three are PASS for the same source SHA.
-- Physical router/modem/printer behavior remains L4 NOT VERIFIED unless a real device test is recorded.
-- Preserve the required loop: source fix → regression → atomic commit → exact-SHA Actions; continue independent work while a run is pending.
-
----
-
-## Current repository state
-
-- Repository: Arlene206/padavan-4.4-2; development remains directly on main.
-- Current parent main SHA: 132e3da6c9208cc4c5de97f0debefc0001cf29f6.
-- Exact parent LPRng workflow #46391682563 PASS, including bounded lock EINTR, LOCK_UN release, fallback errno, descriptor-zero and SIGCHLD/fork rollback tests; AI handoff #46391682520 PASS. 802.1x #46391682636 and MiniUPnP UDP #46391682631, select #46391682555 and NFQUEUE #46391682551 PASS on the same SHA.
-- Networkmap's previous exact source validation #46388827865 and associated AI/docs #46388827887, 802.1x #46388827845, MiniUPnP UDP/select/NFQUEUE #46388827951/#46388827834/#46388827818 PASS on ancestor dd2626a501ae12cb763d37d9e87692adebf25c4d; Networkmap source was unchanged between that validation and this parent. This commit adds AF_PACKET bind errno regression coverage, which still needs exact-head Actions.
-- XY-C1 run #46391213410 was last observed in progress at its Build job on product-source SHA ff59d55a167f173b709320d2fff4cf84a2b22ad6. It does not validate the current full SHA; do not claim L3 until Build, TRX and artifact upload are all confirmed for a single production-source SHA.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only.
-- Bootstrap/protocol/handoff/roadmap recovery and branch inventory were completed once for this takeover. Do not repeat them absent a material state change.
 # Cross-session execution mandate
 
 Continue the same implementation stream: inspect the active defect, change production source, add a focused regression, create all blobs and one complete Git tree, create one atomic main commit per logical slice parented to the exact current main SHA, then update main with force:false and expected_sha. Never publish file-by-file commits, force-push, create development branches or use PRs.
@@ -104,7 +81,7 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - 78d1443ccf49716fa617225f9ed412592e002503: manual LAN startup refuses to publish new resolver contents if adding the configured gateway route fails; route failure preserves the previous resolver and propagates errno. First exact XY-C1 #46325853424 and WAN callback #46325853435 failed only because net_lan.c appeared twice in XY path registration; the duplicate was removed in the following path-filter correction.
 - 9ecc97824c72e0e6bcf940568ef8a3194ae20aac: LAN DHCP deconfig defers static resolver publication until DHCP route removal, static interface restoration and configured static gateway route setup all succeed; the regression covers success and each fail-closed condition. Exact-head checks were still running at checkpoint.
 - dbe054d231bc5eeb094b12625759d3e16b242149: corrected the XY-C1 path detector registration for manual LAN resolver inputs. Exact WAN DHCP callback #46325986520 PASS, Process inventory #46325986532 PASS, AI handoff docs #46325986551 PASS. Matching-source XY-C1 #46325986518 was IN_PROGRESS at last check. The following 078ad763... commit has the same tree but no file changes; do not claim an exact-SHA run for that no-op commit.
-- a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.## Active task
+- a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.## Historical task record — superseded by the active checkpoint above
 
 ### Networkmap AF_PACKET bind errno propagation
 
@@ -122,7 +99,7 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - Require Build, TRX verification and artifact upload all to PASS on the same production-source SHA before claiming firmware L3. No router/USB printer hardware L4 result is claimed.
 - Frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
 
-## Exact first action for the next GPT
+## Historical first-action record — superseded by the active checkpoint above
 
 1. Fetch live main; inspect this commit's exact-SHA Networkmap workflow and AI handoff documentation check. Diagnose any failed step from its job log.
 2. Poll the XY-C1 run on the matching production-source SHA; require Build, TRX verification and artifact upload all PASS before claiming L3.
