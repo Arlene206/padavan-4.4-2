@@ -28,16 +28,12 @@ static const size_t RTP_MIN_SIZE = 4;
 static const size_t RTP_HDR_SIZE = 12; /* RFC 3550 */
 static const int    RTP_VER2 = 0x02;
 
-/* offset to header extension and extension length,
-    * as per RFC 3550 5.3.1 */
-static const size_t XTLEN_OFFSET = 14;
+/* RFC 3550 extension header: 16-bit profile plus 16-bit word count. */
 static const size_t XTSIZE = 4;
-
-/* minimum length to determine size of an extended RTP header
- */
-#define RTP_XTHDRLEN (XTLEN_OFFSET + XTSIZE)
-
 static const size_t CSRC_SIZE = 4;
+
+/* Largest prefix needed to reach the extension length field after 15 CSRCs. */
+#define RTP_XTHDRLEN (RTP_HDR_SIZE + (15U * CSRC_SIZE) + XTSIZE)
 
 /* MPEG payload-type constants - adopted from VLC 0.8.6 */
 #define P_MPGA      0x0E     /* MPEG audio */

@@ -7,6 +7,10 @@ BASE = ROOT / "trunk/user/udpxy/src"
 parser = (BASE / "rparse.c").read_text()
 caller = (BASE / "udpxy.c").read_text()
 test = (BASE / "test/rparse_request_bounds.c").read_text()
+rtp_parser = (BASE / "rtp.c").read_text()
+rtp_header = (BASE / "rtp.h").read_text()
+rtp_test = (BASE / "test/rtp_header_bounds.c").read_text()
+dpkt = (BASE / "dpkt.c").read_text()
 workflow = (ROOT / ".github/workflows/udpxy-request-parser-stability.yml").read_text()
 xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
 
@@ -32,6 +36,10 @@ parse_udprelay = body(parser, "parse_udprelay( const char* opt")
 # is unsafe for signed high-bit bytes, and that comment must not trip the gate.
 parse_udprelay_code = re.sub(r"/\*.*?\*/|//[^\n]*", "", parse_udprelay, flags=re.S)
 read_command = body(caller, "read_command( int sockfd")
+rtp_hdrlen = body(rtp_parser, "RTP_hdrlen( const char* buf")
+rtp_process = body(rtp_parser, "RTP_process( void** pbuf")
+read_rtp_file = body(dpkt, "read_rtp_file( int fd")
+get_mstream_type = body(dpkt, "get_mstream_type( const char* data")
 
 assert "memchr(src, '\\0', srclen)" in get_request
 assert "memcmp(src, HEAD, head_len) != 0" in get_request
@@ -92,6 +100,34 @@ for path in paths:
 assert xy_workflow.count('"trunk/user/udpxy/**"') == 1
 
 print("UDPXY request parsing source and workflow contract: PASS")
+
+# RTP extension length fields follow the complete CSRC list and are decoded as
+# unsigned network-order bytes. ENOMEM reports the next minimum header size.
+assert "header_len = RTP_HDR_SIZE + ((size_t)csrc_count * CSRC_SIZE)" in rtp_hdrlen
+assert "(unsigned char)buf[header_len + 2U]" in rtp_hdrlen
+assert "(unsigned char)buf[header_len + 3U]" in rtp_hdrlen
+assert "extension_words * 4U" in rtp_hdrlen
+assert "if (len < header_len)" in rtp_hdrlen
+assert "XTLEN_OFFSET" not in rtp_header
+assert "RTP_hdrlen(buf, pkt_len, &front_skip, log) != 0" in rtp_process
+assert "(unsigned char)buf[pkt_len - 1U]" in rtp_process
+assert "pad_len == 0U || pad_len > pkt_len - front_skip" in rtp_process
+assert "*len = pkt_len - front_skip - pad_len" in rtp_process
+assert "if (verify && pkt_len <" not in rtp_process
+assert "while (ENOMEM == rc)" in read_rtp_file
+assert "hdrlen > len" in read_rtp_file
+assert "RTP_hdrlen(data, (size_t)offset, &hdrlen, log)" in read_rtp_file
+assert "(len <= hdrlen)" in get_mstream_type
+for token in (
+    "test_extension_follows_complete_csrc_list",
+    "test_extension_word_is_unsigned",
+    "test_valid_padding_is_removed",
+    "test_padding_is_validated_without_payload_verification",
+    "check_invalid_padding(0x80U",
+):
+    assert token in rtp_test, token
+
+print("UDPXY RTP variable-header and padding source contract: PASS")
 
 # send() on a TCP stream may be interrupted or accept only a prefix. A
 # successful response requires every formatted header byte to be transmitted.

@@ -138,54 +138,77 @@ RTP_verify( const char* buf, const size_t len, FILE* log )
 
 
 /* calculate length of an RTP header
+ *
+ * On ENOMEM, hdrlen receives the minimum total byte count required to
+ * continue parsing. RTP extension fields are located after the complete
+ * CSRC list, and the 16-bit word count is decoded as an unsigned value.
  */
 int
 RTP_hdrlen( const char* buf, const size_t len, size_t* hdrlen, FILE* log )
 {
-    int rtp_CSRC = -1, rtp_ext = -1;
-    int rtp_payload = -1;
-    ssize_t front_skip = 0,
-            ext_len = 0;
+    unsigned int rtp_payload, csrc_count;
+    unsigned char first_byte, second_byte;
+    size_t header_len, extension_header_len;
+    size_t extension_words, extension_len;
 
-    assert( buf && (len >= RTP_HDR_SIZE) && hdrlen && log );
+    if (!hdrlen)
+        return EINVAL;
+    *hdrlen = 0U;
+    if (!buf)
+        return EINVAL;
 
-    rtp_payload = buf[1] & 0x7F;
-    rtp_CSRC    = buf[0] & 0x0F;
-    rtp_ext     = buf[0] & 0x10;
+    if (len < RTP_HDR_SIZE) {
+        *hdrlen = RTP_HDR_SIZE;
+        return ENOMEM;
+    }
 
-    /* profile-based skip: adopted from vlc 0.8.6 code */
-    if( (P_MPGA == rtp_payload) || (P_MPGV == rtp_payload) )
-        front_skip = 4;
-    else if( P_MPGTS != rtp_payload ) {
-        (void)tmfprintf( log, "RTP_process: "
-                "Unsupported payload type [%d]\n", rtp_payload );
+    first_byte = (unsigned char)buf[0];
+    second_byte = (unsigned char)buf[1];
+    rtp_payload = (unsigned int)(second_byte & 0x7FU);
+    csrc_count = (unsigned int)(first_byte & 0x0FU);
+
+    if (rtp_payload != P_MPGA && rtp_payload != P_MPGV &&
+        rtp_payload != P_MPGTS) {
+        if (log)
+            (void)tmfprintf(log, "RTP_process: Unsupported payload type [%u]\n",
+                            rtp_payload);
         return -1;
     }
 
-    if( rtp_ext ) {
-        /*
-        TRACE( (void)tmfprintf( log, "%s: RTP x-header detected, CSRC=[%d]\n",
-                    __func__, rtp_CSRC) );
-        */
+    header_len = RTP_HDR_SIZE + ((size_t)csrc_count * CSRC_SIZE);
+    if (len < header_len) {
+        *hdrlen = header_len;
+        return ENOMEM;
+    }
 
-        if( len < RTP_XTHDRLEN ) {
-            /*
-            TRACE( (void)tmfprintf( log, "%s: RTP x-header requires "
-                    "[%lu] bytes, only [%lu] provided\n", __func__,
-                    (u_long)(XTLEN_OFFSET + 1), (u_long)len ) );
-            */
+    if ((first_byte & 0x10U) != 0U) {
+        extension_header_len = header_len + XTSIZE;
+        if (len < extension_header_len) {
+            *hdrlen = extension_header_len;
+            return ENOMEM;
+        }
+
+        extension_words =
+            ((size_t)(unsigned char)buf[header_len + 2U] << 8) |
+            (size_t)(unsigned char)buf[header_len + 3U];
+        extension_len = XTSIZE + (extension_words * 4U);
+        header_len += extension_len;
+        if (len < header_len) {
+            *hdrlen = header_len;
             return ENOMEM;
         }
     }
 
-    if( rtp_ext ) {
-        ext_len = XTSIZE +
-            sizeof(int32_t) * ((buf[ XTLEN_OFFSET ] << 8) + buf[ XTLEN_OFFSET + 1 ]);
+    /* Keep the MPEG profile-specific four-byte prefix supported by udpxy. */
+    if (rtp_payload == P_MPGA || rtp_payload == P_MPGV) {
+        header_len += 4U;
+        if (len < header_len) {
+            *hdrlen = header_len;
+            return ENOMEM;
+        }
     }
 
-    front_skip += RTP_HDR_SIZE + (CSRC_SIZE * rtp_CSRC) + ext_len;
-
-    *hdrlen = front_skip;
+    *hdrlen = header_len;
     return 0;
 }
 
@@ -195,54 +218,46 @@ RTP_hdrlen( const char* buf, const size_t len, size_t* hdrlen, FILE* log )
 int
 RTP_process( void** pbuf, size_t* len, int verify, FILE* log )
 {
-    int rtp_padding = -1;
-    size_t front_skip = 0, back_skip = 0, pad_len = 0;
+    char* buf;
+    size_t pkt_len, front_skip = 0U, pad_len = 0U;
 
-    char* buf = NULL;
-    size_t pkt_len = 0;
+    if (!pbuf || !len || !*pbuf || !log) {
+        errno = EINVAL;
+        return -1;
+    }
 
-    assert( pbuf && len && log );
-    buf = *pbuf;
+    buf = (char*)*pbuf;
     pkt_len = *len;
 
-    if( verify && !RTP_verify( buf, pkt_len, log ) )
+    if (verify && !RTP_verify(buf, pkt_len, log))
         return -1;
 
-    if( 0 != RTP_hdrlen( buf, pkt_len, &front_skip, log ) )
+    /* Structural bounds apply even when file conversion disables payload
+     * verification. Do not allow a malformed packet to wrap the length. */
+    if (RTP_hdrlen(buf, pkt_len, &front_skip, log) != 0)
         return -1;
-
-    rtp_padding = buf[0] & 0x20;
-    if( rtp_padding ) {
-        pad_len = buf[ pkt_len - 1 ];
-    }
-
-    back_skip += pad_len;
-
-    if( verify && (pkt_len < (front_skip + back_skip)) ) {
-        (void) tmfprintf( log, "RTP_process: invalid header "
-                "(skip [%lu] exceeds packet length [%lu])\n",
-                (u_long)(front_skip + back_skip), (u_long)pkt_len );
+    if (front_skip > pkt_len) {
+        errno = EINVAL;
         return -1;
     }
 
-    /* adjust buffer/length to skip heading and padding */
-    /*
-    TRACE( (void)tmfprintf( log, "In: RTP buf=[%p] of [%lu] bytes, "
-                "fskip=[%ld], bskip=[%lu]\n",
-                (void*)buf, (u_long)pkt_len,
-                (u_long)front_skip, (u_long)back_skip ) );
-    */
+    if (((unsigned char)buf[0] & 0x20U) != 0U) {
+        if (pkt_len == front_skip) {
+            errno = EINVAL;
+            return -1;
+        }
+        pad_len = (size_t)(unsigned char)buf[pkt_len - 1U];
+        if (pad_len == 0U || pad_len > pkt_len - front_skip) {
+            (void)tmfprintf(log,
+                            "RTP_process: invalid padding length [%lu] for packet [%lu]\n",
+                            (u_long)pad_len, (u_long)pkt_len);
+            errno = EINVAL;
+            return -1;
+        }
+    }
 
-    buf += front_skip;
-    pkt_len -= (front_skip + back_skip);
-
-    /*
-    TRACE( (void)tmfprintf( log, "Out RTP buf=[%p] of [%lu] bytes\n",
-                (void*)buf, (u_long)pkt_len ) );
-    */
-    *pbuf = buf;
-    *len  = pkt_len;
-
+    *pbuf = buf + front_skip;
+    *len = pkt_len - front_skip - pad_len;
     return 0;
 }
 

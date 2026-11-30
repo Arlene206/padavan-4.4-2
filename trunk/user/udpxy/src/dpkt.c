@@ -122,7 +122,7 @@ get_mstream_type( const char* data, size_t len, FILE* log )
      * TS signature to be RTP over TS */
 
     if( (0 != RTP_hdrlen( data, len, &hdrlen, log )) ||
-        (len < hdrlen) ) {
+        (len <= hdrlen) ) {
         return UPXDT_UNKNOWN;
     }
 
@@ -237,136 +237,79 @@ read_rtp_file( int fd, char* data, const size_t len, FILE* log )
     size_t hdrlen = 0, rdlen = 0;
     u_int frg = 0;
     int rtp_end = 0, rc = 0;
-    off_t where = 0;
 
     assert( (fd > 0) && data && len && log);
 
-    assert( !buf_overrun( data, len, 0, RTP_HDR_SIZE, log ) );
+    if (len < RTP_HDR_SIZE)
+        return -1;
     nrd = read_buf( fd, data, RTP_HDR_SIZE, log );
     if( nrd <= 0 ) return nrd;
     offset += nrd;
 
-    if( -1 == sizecheck( "Bad RTP header", RTP_HDR_SIZE, nrd,
-                log, __func__ ) )
+    if (sizecheck("Bad RTP header", RTP_HDR_SIZE, nrd,
+                  log, __func__) != 0)
         return -1;
 
-    if( 0 == RTP_verify( data, nrd, log ) )
+    if (0 == RTP_verify(data, (size_t)offset, log))
         return -1;
 
-    if( -1 == (rc = RTP_hdrlen( data, nrd, &hdrlen, log )) )
-        return -1;
-
-    /* if there is an extended header, read it in */
-    if( ENOMEM == rc ) {
-        assert( !buf_overrun( data, len, offset,
-                    RTP_XTHDRLEN - RTP_HDR_SIZE, log ) );
-        nrd = read_buf( fd, data + offset,
-                RTP_XTHDRLEN - RTP_HDR_SIZE, log );
-        if( (nrd <= 0) ||
-            (-1 == sizecheck("Bad RTP x-header",
-                             RTP_XTHDRLEN - RTP_HDR_SIZE, nrd,
-                             log, __func__ )) ) {
+    rc = RTP_hdrlen(data, (size_t)offset, &hdrlen, log);
+    while (ENOMEM == rc) {
+        if (hdrlen <= (size_t)offset || hdrlen > len) {
+            (void)tmfprintf(log,
+                            "%s: RTP header requires [%lu] bytes, buffer has [%lu]\n",
+                            __func__, (u_long)hdrlen, (u_long)len);
+            errno = EMSGSIZE;
             return -1;
         }
-        if( 0 == nrd ) return nrd;
+
+        rdlen = hdrlen - (size_t)offset;
+        if (buf_overrun(data, len, (size_t)offset, rdlen, log))
+            return -1;
+
+        nrd = read_buf(fd, data + offset, (ssize_t)rdlen, log);
+        if (nrd <= 0)
+            return -1;
+        if (sizecheck("Bad RTP variable header", (ssize_t)rdlen, nrd,
+                      log, __func__) != 0)
+            return -1;
 
         offset += nrd;
-        rc = RTP_hdrlen( data, offset, &hdrlen, log );
-        if( 0 != rc ) {
-            TRACE( (void)tmfprintf( log, "%s: bad RTP header - quitting\n",
-                        __func__ ) );
-            return -1;
-        }
+        rc = RTP_hdrlen(data, (size_t)offset, &hdrlen, log);
+    }
+    if (rc != 0)
+        return -1;
 
-        /*
-        TRACE( (void)tmfprintf( log, "%s: RTP x-header length=[%lu]\n",
-                    __func__, (u_long)hdrlen ) );
-        */
-
-        if( (size_t)offset > hdrlen ) {
-            /* read more than needed: step back */
-
-            where = lseek( fd, (-1)*((size_t)offset - hdrlen), SEEK_CUR );
-            if( -1 == where ) {
-                mperror( log, errno, "%s: lseek", __func__ );
-                return -1;
-            }
-
-            offset -= ((size_t)offset - hdrlen);
-            assert( (size_t)offset == hdrlen );
-
-            /*
-            TRACE( (void)tmfprintf( log, "%s: back to fpos=[0x%X], "
-                        "offset=[%ld]\n", __func__, (u_int)where, (long)offset ) );
-            */
-        }
-        else if( hdrlen > (size_t)offset ) {
-            /* read remainder of the header in */
-
-            assert( !buf_overrun( data, len, offset,
-                        (hdrlen - (size_t)offset), log ) );
-            nrd = read_buf( fd, data + offset,
-                    (hdrlen - (size_t)offset), log );
-            if( nrd <= 0 ||
-               (-1 == sizecheck("Bad RTP x-header tail",
-                             (hdrlen - (size_t)offset), nrd,
-                             log, __func__ )) ) {
-                    return -1;
-            }
-            if( 0 == nrd ) return nrd;
-
-            offset += nrd;
-            assert( (size_t)offset == hdrlen );
-        }
-    } /* read extended header */
-
-
-    /* read TS records until there is another RTP header or EOF */
     for( frg = 0; (ssize_t)len > offset; ++frg ) {
-
-        rdlen = ( (len - offset) < TS_SEG_LEN
-                  ? (len - offset)
+        rdlen = ( (len - (size_t)offset) < TS_SEG_LEN
+                  ? (len - (size_t)offset)
                   : TS_SEG_LEN );
 
-       /*
-       TRACE( (void)tmfprintf( log, "%s: reading [%lu] more bytes\n",
-               __func__, (u_long)rdlen ) );
-       */
-
-        assert( !buf_overrun( data, len, offset, rdlen, log ) );
-        nrd = read_buf( fd, data + offset, rdlen, log );
+        assert( !buf_overrun( data, len, (size_t)offset, rdlen, log ) );
+        nrd = read_buf( fd, data + offset, (ssize_t)rdlen, log );
         if( nrd <= 0 ) break;
 
-        /* if it's an RTP header, roll back and return
-         */
-        rtp_end = RTP_verify( data + offset, nrd, log );
+        rtp_end = RTP_verify( data + offset, (size_t)nrd, log );
         if( 1 == rtp_end ) {
             if( -1 == lseek( fd, (-1) * nrd, SEEK_CUR ) ) {
                 mperror( log, errno, "%s: lseek", __func__ );
                 return -1;
             }
-
             break;
         }
 
-        /* check if it is a TS packet and it's of the right size
-         */
-        if( (-1 == ts_sigcheck( data[offset], offset, (u_long)TS_SEG_LEN,
-                    log, __func__ )) ||
-            (-1 == sizecheck( "Bad TS segment size", TS_SEG_LEN, nrd,
-                    log, __func__ )) ) {
-            TRACE( hex_dump( "Data in question", data, offset + nrd, log ) );
+        if( (-1 == ts_sigcheck( (unsigned char)data[offset], offset,
+                                (u_long)TS_SEG_LEN, log, __func__ )) ||
+            (-1 == sizecheck( "Bad TS segment size", (ssize_t)TS_SEG_LEN,
+                              nrd, log, __func__ )) ) {
+            TRACE( hex_dump( "Data in question", data,
+                             (size_t)offset + (size_t)nrd, log ) );
             return -1;
         }
 
         offset += nrd;
-    } /* for */
+    }
 
-
-    /* If it is not EOF and no RTP header for the next message is found,
-     * it is either our buffer is too small (to fit the whole message)
-     * or the stream is invalid
-     */
     if( !rtp_end && (0 != nrd) ) {
         (void)tmfprintf( log, "%s: no RTP end after reading [%ld] bytes\n",
                 __func__, (long)offset );
@@ -375,7 +318,6 @@ read_rtp_file( int fd, char* data, const size_t len, FILE* log )
 
     return (nrd < 0) ? nrd : offset;
 }
-
 
 /* read record of one of the supported types from file
  */

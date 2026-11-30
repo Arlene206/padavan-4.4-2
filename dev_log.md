@@ -1,3 +1,15 @@
+## 2026-11-30 — Harden UDPXY RTP variable-header and padding parsing
+
+- Parent main SHA: 35bb8ef17eb14fd67379adaf8b01ff54fb04e817; RTP parser/header, file-reader integration, GNU89 regression, Python source contract, UDPXY workflow, handoff and dev log are committed atomically in THIS COMMIT.
+- RTP_hdrlen previously read extension length at fixed byte 14 regardless of CSRC count, although RFC 3550 places extension fields after the complete CSRC list. This misframed CSRC+extension packets. The signed-char length-word shift also invoked undefined behavior when its high bit was set.
+- RTP_process applied header/padding bounds only when verify was enabled. The RTP-to-TS file conversion path disables payload verification, so malformed lengths could underflow the payload length. The new parser decodes unsigned network-order words, reports required sizes at incomplete boundaries, validates nonzero in-range padding on all paths, and preserves caller pointer/length on failure.
+- read_rtp_file now fetches CSRC/extension portions incrementally. Stream-type probing rejects a buffer with no payload byte after the parsed header. Maximum extension-prefix sizing includes all 15 CSRC slots.
+- Added GNU89/Werror ASan/UBSan tests for truncated fixed/CSRC/extension headers, CSRC+extension offset, high-bit length words, audio profile prefix, valid padding, zero/oversized/high-bit padding and verify-disabled malformed packets. Exact-head tests are pending.
+- Parent 8460e6f checks: Process #46339646354, inventory #46339646378, AI #46339646396, 802.1x #46339646402, MiniUPnP select #46339646341, UDP #46339646504 and NFQUEUE #46339646567 PASS. XY-C1 #46339646453 still had Build running and TRX/artifact pending. No local test or hardware result is claimed.
+- Next: inspect exact-head UDPXY RTP sanitizer/source-contract and XY-C1 Build/TRX/artifact status.
+
+---
+
 ## 2026-11-29 — Restore TLS verification for OpenVPN source download
 
 - Parent main SHA: `8460e6fbe56cc5cc81e74ec5c7f6174fb2976a9d`; OpenVPN package Makefile, shell regression, workflow path filters, handoff and dev log are committed atomically in THIS COMMIT.
