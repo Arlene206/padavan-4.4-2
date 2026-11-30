@@ -29,8 +29,41 @@ lpd_file_transfer_line_result(int read_status, int read_length)
 		LPD_FILE_TRANSFER_LINE_DATA;
 }
 
+typedef ssize_t (*lpd_file_transfer_read_fn)(int fd, void *buffer,
+                                              size_t length);
 typedef ssize_t (*lpd_file_transfer_write_fn)(int fd, const void *buffer,
                                                size_t length);
+
+/* A failed source read must never be mistaken for successful end-of-file. */
+static inline ssize_t
+lpd_file_transfer_read_retry_eintr(int fd, void *buffer, size_t length,
+                                   lpd_file_transfer_read_fn read_fn)
+{
+	unsigned int interrupted = 0;
+
+	if (fd < 0 || (length != 0 && buffer == NULL) || read_fn == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (length == 0)
+		return 0;
+
+	for (;;) {
+		ssize_t received = read_fn(fd, buffer, length);
+
+		if (received >= 0) {
+			if ((size_t)received > length) {
+				errno = EIO;
+				return -1;
+			}
+			return received;
+		}
+		if (errno != EINTR ||
+		    interrupted >= LPD_FILE_TRANSFER_EINTR_RETRY_LIMIT)
+			return -1;
+		++interrupted;
+	}
+}
 
 /* A local spool file must not spin on zero progress. Retry bounded EINTR. */
 static inline int
@@ -65,6 +98,33 @@ lpd_file_transfer_write_all(int fd, const void *buffer, size_t length,
 		interrupted = 0;
 	}
 	return 0;
+}
+
+/* Copy until clean EOF; errors on either side invalidate the whole copy. */
+static inline int
+lpd_file_transfer_copy_stream(int source_fd, int destination_fd,
+                              void *buffer, size_t buffer_size,
+                              lpd_file_transfer_read_fn read_fn,
+                              lpd_file_transfer_write_fn write_fn)
+{
+	if (source_fd < 0 || destination_fd < 0 || !buffer || buffer_size == 0 ||
+	    !read_fn || !write_fn) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	for (;;) {
+		ssize_t received = lpd_file_transfer_read_retry_eintr(
+			source_fd, buffer, buffer_size, read_fn);
+
+		if (received < 0)
+			return -1;
+		if (received == 0)
+			return 0;
+		if (lpd_file_transfer_write_all(destination_fd, buffer,
+		                                (size_t)received, write_fn) < 0)
+			return -1;
+	}
 }
 
 /*

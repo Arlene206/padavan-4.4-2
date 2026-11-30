@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -12,6 +13,43 @@ struct write_script {
 	size_t output_length;
 };
 static struct write_script *active_script;
+
+struct read_script {
+	const int *actions;
+	size_t action_count;
+	size_t next_action;
+	const unsigned char *input;
+	size_t input_length;
+	size_t input_offset;
+};
+static struct read_script *active_read_script;
+
+static ssize_t
+scripted_read(int fd, void *buffer, size_t length)
+{
+	struct read_script *script = active_read_script;
+	int action;
+
+	(void)fd;
+	assert(script != NULL);
+	assert(script->next_action < script->action_count);
+	action = script->actions[script->next_action++];
+	if (action < 0) {
+		errno = -action;
+		return -1;
+	}
+	if (action == 0)
+		return 0;
+	if ((size_t)action > length ||
+	    script->input_offset > script->input_length ||
+	    (size_t)action > script->input_length - script->input_offset) {
+		errno = EIO;
+		return -1;
+	}
+	memcpy(buffer, script->input + script->input_offset, (size_t)action);
+	script->input_offset += (size_t)action;
+	return (ssize_t)action;
+}
 
 static ssize_t
 scripted_write(int fd, const void *buffer, size_t length)
@@ -32,6 +70,107 @@ scripted_write(int fd, const void *buffer, size_t length)
 		script->output_length += (size_t)action;
 	}
 	return action;
+}
+
+static void
+test_copy_stream_retries_and_preserves_exact_payload(void)
+{
+	const int read_actions[] = { -EINTR, 3, 2, 0 };
+	const int write_actions[] = { -EINTR, 2, 1, 1, 1 };
+	const unsigned char input[] = "hello";
+	char buffer[4];
+	struct read_script read_script = {
+		read_actions, sizeof(read_actions) / sizeof(read_actions[0]),
+		0, input, sizeof(input) - 1, 0
+	};
+	struct write_script write_script = {
+		write_actions, sizeof(write_actions) / sizeof(write_actions[0]),
+		0, {0}, 0
+	};
+
+	active_read_script = &read_script;
+	active_script = &write_script;
+	assert(lpd_file_transfer_copy_stream(7, 8, buffer, sizeof(buffer),
+					     scripted_read, scripted_write) == 0);
+	active_read_script = NULL;
+	active_script = NULL;
+	assert(read_script.next_action == 4);
+	assert(write_script.next_action == 5);
+	assert(write_script.output_length == sizeof(input) - 1);
+	assert(memcmp(write_script.output, input, sizeof(input) - 1) == 0);
+}
+
+static void
+test_copy_stream_fails_after_partial_data_on_source_error(void)
+{
+	const int read_actions[] = { 3, -EIO };
+	const int write_actions[] = { 3 };
+	const unsigned char input[] = "abc";
+	char buffer[4];
+	struct read_script read_script = {
+		read_actions, 2, 0, input, sizeof(input) - 1, 0
+	};
+	struct write_script write_script = { write_actions, 1, 0, {0}, 0 };
+
+	active_read_script = &read_script;
+	active_script = &write_script;
+	errno = 0;
+	assert(lpd_file_transfer_copy_stream(7, 8, buffer, sizeof(buffer),
+					     scripted_read, scripted_write) == -1);
+	active_read_script = NULL;
+	active_script = NULL;
+	assert(errno == EIO);
+	assert(read_script.next_action == 2);
+	assert(write_script.output_length == 3);
+	assert(memcmp(write_script.output, input, 3) == 0);
+}
+
+static void
+test_copy_stream_rejects_persistent_read_eintr(void)
+{
+	const int read_actions[] = {
+		-EINTR, -EINTR, -EINTR, -EINTR, -EINTR,
+		-EINTR, -EINTR, -EINTR, -EINTR
+	};
+	char buffer[4];
+	struct read_script read_script = {
+		read_actions, sizeof(read_actions) / sizeof(read_actions[0]),
+		0, NULL, 0, 0
+	};
+	struct write_script write_script = { NULL, 0, 0, {0}, 0 };
+
+	active_read_script = &read_script;
+	active_script = &write_script;
+	errno = 0;
+	assert(lpd_file_transfer_copy_stream(7, 8, buffer, sizeof(buffer),
+					     scripted_read, scripted_write) == -1);
+	active_read_script = NULL;
+	active_script = NULL;
+	assert(errno == EINTR);
+	assert(read_script.next_action == 9);
+	assert(write_script.output_length == 0);
+}
+
+static void
+test_copy_stream_rejects_zero_progress_destination(void)
+{
+	const int read_actions[] = { 3 };
+	const int write_actions[] = { 0 };
+	const unsigned char input[] = "abc";
+	char buffer[4];
+	struct read_script read_script = { read_actions, 1, 0, input, 3, 0 };
+	struct write_script write_script = { write_actions, 1, 0, {0}, 0 };
+
+	active_read_script = &read_script;
+	active_script = &write_script;
+	errno = 0;
+	assert(lpd_file_transfer_copy_stream(7, 8, buffer, sizeof(buffer),
+					     scripted_read, scripted_write) == -1);
+	active_read_script = NULL;
+	active_script = NULL;
+	assert(errno == EIO);
+	assert(read_script.next_action == 1);
+	assert(write_script.next_action == 1);
 }
 
 static void
@@ -260,6 +399,10 @@ int
 main(void)
 {
 	test_receive_line_status_and_eof_are_distinguished();
+	test_copy_stream_retries_and_preserves_exact_payload();
+	test_copy_stream_fails_after_partial_data_on_source_error();
+	test_copy_stream_rejects_persistent_read_eintr();
+	test_copy_stream_rejects_zero_progress_destination();
 	test_complete_write_is_success();
 	test_failed_or_unexpected_write_results_fail_closed();
 	test_timeout_fails_even_after_write_helper_success();

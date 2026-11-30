@@ -1,3 +1,14 @@
+## 2026-11-30 — Repair LPRng hard-link fallback spool copies
+
+- Parent main: `e9453aede79b7c3eee6801c3710ca2c3b85e232e`.
+- `Make_temp_copy()` unlinked its temporary pathname before attempting a hard link. If linking failed, its fallback wrote to the now-unlinked inode and returned a nonexistent path; source read errors and zero-progress writes could also be mistaken for success.
+- Recreate a named destination after failed hard-linking; copy through bounded-EINTR read and write-all helpers; fail closed and remove partial output on read/write/close errors.
+- Regression injects short reads/writes, EINTR, source EIO after partial data, persistent EINTR and zero-progress writes. Checker pins the second named-temp allocation and production helper integration.
+- LPRng host workflow and XY-C1 path filters cover this directory. Exact-head host/AI/XY-C1 validations pending; no local compile or firmware result claimed.
+- p910nd checker correction `e9453ae`: p910nd #46370251590 and AI docs #46370251651 PASS; p910nd production XY-C1 #46370062102 Build/TRX/artifact PASS on `e6dd9cf`; NVRAM audit #46370062004 PASS.
+
+---
+
 ## 2026-11-30 15:12 UTC+8 — Fix p910nd source-checker assertion ordering
 
 - Parent main: e6dd9cf56e9afc2216f0ffd0a8f88773101a02fe.

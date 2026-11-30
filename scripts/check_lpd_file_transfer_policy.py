@@ -10,6 +10,7 @@ receive_policy = policy
 receive = (ROOT / "trunk/user/LPRng/src/src/common/lpd_rcvjob.c").read_text()
 test = (ROOT / "trunk/user/LPRng/src/src/tests/lpd_file_transfer_policy.c").read_text()
 makefile = (ROOT / "trunk/user/LPRng/src/src/Makefile.brcm").read_text()
+jobs = (ROOT / "trunk/user/LPRng/src/src/common/lpd_jobs.c").read_text()
 
 start = source.index("\nint Link_file_read(char *host") + 1
 end = source.index("\n}", start) + 2
@@ -26,6 +27,19 @@ assert "lpd_file_transfer_write_failed(cnt, Alarm_timed_out)" in reader
 assert "lpd_file_transfer_read_failed(i, Alarm_timed_out, *count != 0)" in reader
 assert "A zero result with no requested length is normal EOF." in reader
 assert "result < 0" in policy and "exact_length != 0 && result == 0" in policy
+copy_start = jobs.index("char *Make_temp_copy(")
+copy_end = jobs.index(" error:", copy_start)
+copy_function = jobs[copy_start:copy_end]
+assert '#include "lpd_file_transfer_policy.h"' in jobs
+assert "if (unlink(path) == 0)" in copy_function
+assert "if (link(srcfile, path) == 0)" in copy_function
+assert "} else if (errno == ENOENT) {" in copy_function
+assert "create a replacement before copying into it" in copy_function
+assert copy_function.count("Make_temp_fd_in_dir(&path, destdir)") == 2
+assert copy_function.index("Make_temp_fd_in_dir(&path, destdir)") < copy_function.index("if (link(srcfile, path) == 0)")
+assert copy_function.rindex("Make_temp_fd_in_dir(&path, destdir)") > copy_function.index("if (link(srcfile, path) == 0)")
+assert "if (lpd_file_transfer_copy_stream" in copy_function
+assert "saved_errno = errno ? errno : EIO;" in copy_function
 assert "lpd_file_transfer_write_all" not in test_reader
 assert "if (writetimeout > 0)" not in test_reader
 assert "sleep(10)" not in reader
@@ -81,6 +95,10 @@ for token in (
     "test_exact_length_read_rejects_eof_and_all_modes_reject_timeout",
     "lpd_file_transfer_read_failed(-1, 0, 0)",
     "lpd_file_transfer_read_failed(0, 0, 1)",
+    "test_copy_stream_retries_and_preserves_exact_payload",
+    "test_copy_stream_fails_after_partial_data_on_source_error",
+    "test_copy_stream_rejects_persistent_read_eintr",
+    "test_copy_stream_rejects_zero_progress_destination",
     "test_partial_writes_complete_exact_payload",
     "test_eintr_retries_are_bounded_and_reset_after_progress",
     "test_eintr_storm_fails_after_retry_limit",

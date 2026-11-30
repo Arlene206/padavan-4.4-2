@@ -38,6 +38,7 @@
 #include "linksupport.h"
 #include "lockfile.h"
 #include "lpd_remove.h"
+#include "lpd_file_transfer_policy.h"
 #include "merge.h"
 #include "permission.h"
 #include "printjob.h"
@@ -338,45 +339,95 @@ char *Make_temp_copy( char *srcfile, char *destdir )
 	char buffer[LARGEBUFFER];
 	char *path = 0;
 	struct stat statb;
-	int srcfd, destfd, fail, n, len, count;
+	int srcfd, destfd, fail, saved_errno;
 
 	fail = 0;
 	srcfd = destfd = -1;
+	saved_errno = 0;
 
 	DEBUG3("Make_temp_copy: '%s' to '%s'", srcfile, destdir);
 
 	destfd = Make_temp_fd_in_dir(&path, destdir);
-	unlink(path);
-	if( link( srcfile, path ) == -1 ){
+	if (unlink(path) == 0) {
+		if (link(srcfile, path) == 0) {
+			if (close(destfd) < 0) {
+				saved_errno = errno ? errno : EIO;
+				destfd = -1;
+				fail = 1;
+				goto error;
+			}
+			destfd = -1;
+			goto done;
+		}
 #ifdef ORIGINAL_DEBUG//JY@1020
 		DEBUG3("Make_temp_copy: link '%s' to '%s' failed, '%s'",
 			srcfile, path, Errormsg(errno) );
 #endif
-		srcfd = Checkread(srcfile, &statb );
-		if( srcfd < 0 ){
-			LOGERR(LOG_INFO)"Make_temp_copy: open '%s' failed", srcfile );
+		/* Recreate a named destination: the first temporary inode was
+		 * unlinked before the hard-link attempt and cannot be returned. */
+		if (close(destfd) < 0) {
+			saved_errno = errno ? errno : EIO;
+			destfd = -1;
 			fail = 1;
 			goto error;
 		}
-		while( (n = read(srcfd,buffer,sizeof(buffer))) > 0 ){
-			for( count = len = 0; len < n
-				&& (count = write(destfd, buffer+len,n-len)) > 0;
-				len += count );
-			if( count < 0 ){
-				LOGERR(LOG_INFO)"Make_temp_copy: copy to '%s' failed", path );
-				fail = 1;
-				goto error;
-			}
+		destfd = -1;
+		destfd = Make_temp_fd_in_dir(&path, destdir);
+	} else if (errno == ENOENT) {
+		/* If the name vanished before unlink, the open inode is also
+		 * unnamed; create a replacement before copying into it. */
+		if (close(destfd) < 0) {
+			saved_errno = errno ? errno : EIO;
+			destfd = -1;
+			fail = 1;
+			goto error;
 		}
+		destfd = -1;
+		destfd = Make_temp_fd_in_dir(&path, destdir);
 	}
 
- error:
-	if( fail ){
-		unlink(path); path = 0;
+	srcfd = Checkread(srcfile, &statb);
+	if (srcfd < 0) {
+		saved_errno = errno ? errno : EIO;
+		LOGERR(LOG_INFO)"Make_temp_copy: open '%s' failed", srcfile );
+		fail = 1;
+		goto error;
 	}
-	if( srcfd >= 0 ) close(srcfd); srcfd = -1;
-	if( destfd >= 0 ) close(destfd); destfd = -1;
-	return( path );
+	if (lpd_file_transfer_copy_stream(srcfd, destfd, buffer, sizeof(buffer),
+					  read, write) < 0) {
+		saved_errno = errno ? errno : EIO;
+		LOGERR(LOG_INFO)"Make_temp_copy: copy to '%s' failed", path );
+		fail = 1;
+		goto error;
+	}
+
+ done:
+	if (srcfd >= 0) {
+		close(srcfd);
+		srcfd = -1;
+	}
+	if (destfd >= 0) {
+		if (close(destfd) < 0 && !fail) {
+			saved_errno = errno ? errno : EIO;
+			fail = 1;
+		}
+		destfd = -1;
+	}
+	if (fail) {
+		if (path)
+			unlink(path);
+		path = 0;
+		if (saved_errno)
+			errno = saved_errno;
+	}
+	return path;
+
+ error:
+	if (fail && path) {
+		unlink(path);
+		path = 0;
+	}
+	goto done;
 }
 
 /***************************************************************************
