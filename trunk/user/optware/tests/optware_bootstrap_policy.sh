@@ -53,7 +53,13 @@ if optware_bootstrap_create_stage_dir "$test_dir/entware-bootstrap"; then
 fi
 OPTWARE_TEST_FAIL_ALL_STAGES=0
 [ "$(wc -l < "$OPTWARE_TEST_STAGE_ATTEMPTS")" -eq 16 ]
-[ "$(find "$test_dir" -type d -name 'entware-bootstrap.stage.*' | wc -l)" -eq 0 ]
+while IFS= read -r attempted_stage; do
+    [ ! -e "$attempted_stage" ]
+done < "$OPTWARE_TEST_STAGE_ATTEMPTS"
+if optware_bootstrap_create_stage_dir "$test_dir/entware-bootstrap"; then
+    echo "Entware bootstrap accepted a staging parent outside /tmp" >&2
+    exit 1
+fi
 if optware_bootstrap_cleanup_stage_dir "$test_dir/untrusted"; then
     echo "Entware bootstrap cleanup accepted an untrusted stage name" >&2
     exit 1

@@ -1,3 +1,10 @@
+## 2026-11-30 — Assert Entware stage cleanup stays within /tmp
+
+- Parent main SHA: `6d05fb37abd548527c09b1221ffdd0ec925a120e`.
+- Strengthen the bootstrap regression for the fixed `/tmp` staging parent: check all 16 exhausted candidate paths are absent and reject allocator requests whose parent is outside `/tmp`. The source contract now enforces both creation and cleanup parent guards.
+
+---
+
 ## 2026-11-30 — Preserve AP relay publisher no-replace semantics
 
 - Parent main SHA: `31e4efec328ebef2711a9c8b24a313a47223b234`.
