@@ -41,10 +41,16 @@ func_storage_dir_prepare()
 		func_log "cannot inspect host-key storage directory owner"
 		return 1
 	}
-	process_owner=$(stat -c '%u' "/proc/$" 2>/dev/null) || {
+	process_owner=$(id -u 2>/dev/null) || {
 		func_log "cannot inspect daemon launcher owner"
 		return 1
 	}
+	case "$process_owner" in
+		''|*[!0-9]*)
+			func_log "invalid daemon launcher owner identity"
+			return 1
+			;;
+	esac
 	if [ "$storage_owner" != "$process_owner" ]; then
 		func_log "Refusing host-key storage directory owned by another user"
 		return 1
@@ -254,10 +260,16 @@ func_get_extra_args()
 		func_log "cannot inspect daemon-argument file"
 		return 1
 	}
-	process_owner=$(stat -c '%u' "/proc/$" 2>/dev/null) || {
+	process_owner=$(id -u 2>/dev/null) || {
 		func_log "cannot inspect daemon launcher owner"
 		return 1
 	}
+	case "$process_owner" in
+		''|*[!0-9]*)
+			func_log "invalid daemon launcher owner identity"
+			return 1
+			;;
+	esac
 	case "$args_metadata" in
 		"$process_owner:1") ;;
 		*)

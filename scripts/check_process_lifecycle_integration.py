@@ -3099,6 +3099,8 @@ assert 'if [ -L "$extra_args" ]' in dropbear_script
 assert 'set -C; printf' in dropbear_script
 assert "stat -c '%u:%h' \"$extra_args\"" in dropbear_script
 assert 'chmod 600 "$extra_args"' in dropbear_script
+assert dropbear_script.count("process_owner=$(id -u 2>/dev/null)") == 2
+assert '"/proc/$"' not in dropbear_script
 assert "Dropbear private storage and daemon-argument permissions: PASS" in dropbear_lifecycle_test
 assert "Dropbear daemon-argument symlink/special/hard-link rejection: PASS" in dropbear_lifecycle_test
 print("Dropbear private persistent storage and daemon-argument validation: PASS")

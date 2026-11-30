@@ -1,3 +1,13 @@
+## 2026-11-30 — Correct Dropbear effective-UID lookup in storage regression
+
+- Parent main SHA: `62fff5cc31aedfde25c9cf619800bd421d268601`; this correction changes Dropbear implementation, its adversarial regression and source contract, the module row, session handoff and root log atomically.
+- Process lifecycle exact run #46346423448 exposed a genuine regression in the new Dropbear fixture: default daemon arguments could not be created. Reviewing the committed source showed both effective-owner commands had been transformed by JavaScript template interpolation from `/proc/$$` into the literal `/proc/$`; the production helper therefore always failed its UID lookup. The fixture correctly caught this.
+- Replaced the broken procfs-derived owner lookup with `id -u`, explicitly rejecting empty/nonnumeric identity output before comparing directory and argument-file owners. BusyBox includes the `id` applet and its `-u` option.
+- The fixture now includes the failure status in its diagnostic; symlink, dangling-link, FIFO and hard-link cases remain. The Process checker pins two `id -u` lookups and rejects the malformed `/proc/$` spelling.
+- AI handoff checkpoint correction #62fff5 exact run #46346574770 PASS. Parent d69 MTD/USB regression suite and MTD-source XY-C1 Build/TRX/artifact #46344952721 PASS. Corrected Dropbear exact-head Process and XY-C1 checks are pending. No local shell or physical-router validation is claimed.
+
+---
+
 ## 2026-11-30 — Restore the mandatory session handoff checkpoint
 
 - Parent main SHA: `5084ec0a672c601ae8bc2fedbd38fc13dc698362`; this correction restores the required handoff checkpoint section and refreshes the exact validation facts in the handoff and root log.

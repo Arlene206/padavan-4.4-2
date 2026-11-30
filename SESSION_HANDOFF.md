@@ -3,10 +3,18 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Current main before this handoff correction: `5084ec0a672c601ae8bc2fedbd38fc13dc698362`; Dropbear daemon-argument/storage hardening is the active source slice.
+- Current main before this effective-UID correction: `62fff5cc31aedfde25c9cf619800bd421d268601`; Dropbear daemon-argument/storage hardening is the active source slice.
 - Parent d69 exact-SHA MTD save/backup #46345458919, USB storage hotplug #46345458917 (including BusyBox ash lifecycle and full storage caller graph), AI docs #46345458935, Process inventory #46345458955, MiniUPnP UDP #46345458923, NFQUEUE #46345458941, select #46345458970 and 802.1x #46345458910 all PASS.
 - MTD production-source XY-C1 run #46344952721 completed SUCCESS on product SHA `0bcf948bd9299e1849e0e60a554f2e53da67ad56`; Build XY-C1, TRX verification and artifact upload all PASS. This verifies the MTD source ancestor, not the later Dropbear source slice.
-- On exact main SHA `5084ec0a672c601ae8bc2fedbd38fc13dc698362`, Process inventory #46346423345 and MiniUPnP/802.1x regressions PASS; Process lifecycle #46346423448 and XY-C1 #46346423437 remain IN_PROGRESS. AI handoff docs #46346423367 FAILED only because this handoff lost its mandatory checkpoint section; this correction restores the required contract.
+- On exact main SHA `5084ec0a672c601ae8bc2fedbd38fc13dc698362`, Process inventory #46346423345 and MiniUPnP/802.1x regressions PASS; Process lifecycle #46346423448 FAILED in the Dropbear default-args fixture because the generated source contained literal `/proc/# Current continuation checkpoint — 2026-11-30
+
+## Current repository state
+
+- Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
+- Current main before this effective-UID correction: `62fff5cc31aedfde25c9cf619800bd421d268601`; Dropbear daemon-argument/storage hardening is the active source slice.
+- Parent d69 exact-SHA MTD save/backup #46345458919, USB storage hotplug #46345458917 (including BusyBox ash lifecycle and full storage caller graph), AI docs #46345458935, Process inventory #46345458955, MiniUPnP UDP #46345458923, NFQUEUE #46345458941, select #46345458970 and 802.1x #46345458910 all PASS.
+- MTD production-source XY-C1 run #46344952721 completed SUCCESS on product SHA `0bcf948bd9299e1849e0e60a554f2e53da67ad56`; Build XY-C1, TRX verification and artifact upload all PASS. This verifies the MTD source ancestor, not the later Dropbear source slice.
+. AI docs #46346423367 initially caught the omitted checkpoint; #62fff5cc31aedfde25c9cf619800bd421d268601 restored it and AI docs #46346574770 PASSed.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 - Remote branch inventory remains `main` plus the named frozen backup. Legacy PR #1 remains closed/unmerged and requires no port.
 - Recovery was completed once. Do not repeat completed audits or modify the immutable archive.
@@ -47,22 +55,23 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Harden Dropbear's persistent SSH host-key and daemon-argument storage:
+Complete Dropbear persistent SSH host-key and daemon-argument storage hardening:
 
-- `trunk/user/dropbear/sshd.sh` previously created the storage directory mode 0755 without verifying its owner, while `func_get_extra_args()` followed an unchecked `extra_args` path for both default-file redirection and later reads. A dangling link could redirect the privileged default write; symlink/FIFO/hard-link inputs could redirect argument consumption or permission changes.
-- This slice binds the storage directory to the launching effective UID and mode 0700. The extra-argument file is created using umask 077 plus shell noclobber (exclusive creation), then required to be a same-owner, singly-linked regular non-symlink file and restricted to mode 0600 before reading.
-- `trunk/user/dropbear/tests/dropbear_daemon_lifecycle.sh` adds default/regular-file compatibility and hostile symlink, dangling symlink, FIFO and hard-link cases, including assertions that external targets remain untouched.
-- `scripts/check_process_lifecycle_integration.py` pins the new source and fixture contracts. The Process workflow already watches the production script, fixture and checker on both push and pull_request; the XY-C1 workflow already watches `sshd.sh`, so no workflow-filter edits are needed.
-- The prior MTD backup cleanup fix remains committed; its d69 MTD/USB regressions and the MTD-source XY-C1 Build/TRX/artifact run #46344952721 all PASS. The exact Dropbear Process and XY-C1 checks remain pending on current source SHA `5084ec0`.
+- `sshd.sh` creates the key directory as mode 0700 and checks its owner against the launcher's effective UID. Daemon args use umask 077 + shell noclobber/O_EXCL creation, then same-owner, singly-linked regular non-symlink validation and mode 0600 before reading.
+- Exact Process run #46346423448 exposed a generation defect: JavaScript template-string interpolation transformed the intended `/proc/$$` owner path into literal `/proc/$` in both checks, so valid default-argument creation failed. This correction replaces both with `id -u` and rejects empty/nonnumeric output.
+- The lifecycle regression reports the failing status and covers default/regular config plus symlink, dangling symlink, FIFO and hard-link rejection with external-target preservation.
+- AI handoff checkpoint correction #62fff5cc exact run #46346574770 PASS. Parent d69 MTD/USB regressions and MTD-source XY-C1 #46344952721 Build/TRX/artifact PASS; that older product SHA does not validate Dropbear.
+- Existing Process filters include the script, fixture and checker; XY-C1 filters include `sshd.sh`. Exact corrected Process and XY-C1 runs are pending.
+
 
 ## Verification boundary
 
-- Parent main SHA for this Dropbear slice: `d69fb8df8dc4522ac41ce34d7ecedd9fdba19045`. No local shell execution is available in this session; no local test pass is claimed.
-- On exact parent SHA `d69fb8df8dc4522ac41ce34d7ecedd9fdba19045`, MTD save/backup #46345458919, USB hotplug #46345458917, AI docs #46345458935, Process inventory #46345458955, MiniUPnP UDP #46345458923, NFQUEUE #46345458941, select #46345458970 and 802.1x #46345458910 all PASS.
-- MTD production-source XY-C1 #46344952721 completed Build XY-C1, TRX verification and artifact upload successfully on exact product SHA `0bcf948bd9299e1849e0e60a554f2e53da67ad56`; this does not validate Dropbear.
-- On exact SHA `5084ec0a672c601ae8bc2fedbd38fc13dc698362`, Process inventory #46346423345, MiniUPnP NFQUEUE #46346423417, UDP #46346423426, select #46346423373 and 802.1x #46346423456 PASS. Process lifecycle #46346423448 and XY-C1 #46346423437 remain IN_PROGRESS. AI docs #46346423367 FAILED because the handoff checkpoint section was omitted; this commit restores the required heading and rule.
-- Exact-head Dropbear shell regression/source contract remains pending in Process #46346423448; exact-head XY-C1 Build/TRX/artifact remains pending in #46346423437. BusyBox ash/MIPS behavior, live SSH interoperability and hardware L4 are NOT VERIFIED.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Parent SHA for this Dropbear effective-UID correction: `62fff5cc31aedfde25c9cf619800bd421d268601`. No local shell execution is claimed.
+- Exact parent d69 MTD save/backup #46345458919, USB storage/hotplug #46345458917, AI docs #46345458935, Process inventory #46345458955, MiniUPnP UDP #46345458923, NFQUEUE #46345458941, select #46345458970 and 802.1x #46345458910 all PASS.
+- MTD-source XY-C1 #46344952721 completed Build XY-C1, TRX verification and artifact upload on SHA `0bcf948bd9299e1849e0e60a554f2e53da67ad56`; this validates the MTD slice only.
+- On 5084ec0, AI docs #46346574770 after the checkpoint correction PASS. Process lifecycle #46346423448 FAILED only in the Dropbear default-args fixture because the generated owner path was literal `/proc/$`; preceding lifecycle/ASan/UBSan tests passed. Corrected exact-head Process and XY-C1 runs are pending.
+- BusyBox ash/MIPS behavior, live SSH interoperability and router hardware L4 remain NOT VERIFIED. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+
 
 ## Mandatory handoff checkpoint
 
@@ -70,10 +79,11 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch the live `main` SHA and inspect its exact-head Process lifecycle run. Require the Dropbear extra-argument adversarial fixture and Python source contract to pass.
-2. Inspect the exact same-SHA XY-C1 run triggered by `trunk/user/dropbear/sshd.sh`; require Build XY-C1, TRX verification and artifact upload to all pass before marking L3 verified.
-3. Recheck USB storage run #46345458917 and the MTD-source XY-C1 run #46344952721. Diagnose any exact-head failure; if pending, continue independent work without waiting.
-4. If Dropbear checks pass, continue with the next highest-priority independent userland stability/security defect. Preserve the frozen backup and do not repeat completed MTD cleanup work.
+1. Verify exact-head Process lifecycle for the current Dropbear UID correction. Require the Dropbear adversarial fixture and source contract to pass.
+2. Verify exact same-SHA XY-C1 Build XY-C1, TRX output and artifact upload for the `sshd.sh` source change.
+3. Require AI handoff docs to PASS on the live main SHA; the 62fff5 correction itself passed #46346574770.
+4. On PASS, continue with the next independent userland stability/security defect. On failure, inspect causal job logs and repair atomically. Preserve the frozen backup.
+
 
 ## Mandatory end-of-session handoff checkpoint
 

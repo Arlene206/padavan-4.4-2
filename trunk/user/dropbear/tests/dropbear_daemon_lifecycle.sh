@@ -64,7 +64,10 @@ reset_args_store() {
   mkdir -m 755 "$DROPBEAR_STORAGE_DIR"
 }
 reset_args_store
-if default_args=$(func_get_extra_args); then :; else fail "default daemon arguments could not be created"; fi
+if default_args=$(func_get_extra_args); then :; else
+  args_status=$?
+  fail "default daemon arguments could not be created (status=$args_status)"
+fi
 [ "$default_args" = "-p 22" ] || fail "unexpected default daemon arguments: $default_args"
 [ "$(stat -c '%a' "$DROPBEAR_STORAGE_DIR")" = 700 ] || fail "host-key storage directory is not private"
 [ "$(stat -c '%a' "$extra_args")" = 600 ] || fail "new daemon-argument file is not private"
