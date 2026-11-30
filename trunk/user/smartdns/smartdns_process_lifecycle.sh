@@ -6,23 +6,44 @@ smartdns_named_process_state()
     [ "$#" -eq 1 ] || return 2
     _smartdns_name=$1
     [ -n "$_smartdns_name" ] || return 2
-
-    # BusyBox pidof status 1 is not authoritative absence: it can mean that
-    # procfs enumeration was incomplete. Reuse the shared tri-state scanner
-    # so a hidden Adbyby process is not mistaken for a stopped daemon.
-    if ! command -v pl_process_state >/dev/null 2>&1; then
-        _smartdns_shared_process_lib=${SMARTDNS_SHARED_PROCESS_LIFECYCLE_LIB:-/usr/lib/process_lifecycle.sh}
-        [ -r "$_smartdns_shared_process_lib" ] || return 2
-        . "$_smartdns_shared_process_lib" || return 2
-    fi
-
-    if PL_PROC_ROOT="${SMARTDNS_PROC_ROOT:-/proc}" pl_process_state "$_smartdns_name"; then
-        return 0
-    else
-        _smartdns_named_status=$?
-    fi
-    case "$_smartdns_named_status" in
-        1) return 1 ;;
+    _smartdns_pids=$(pidof "$_smartdns_name" 2>/dev/null)
+    _smartdns_pid_status=$?
+    case "$_smartdns_pid_status" in
+        0)
+            [ -n "$_smartdns_pids" ] || return 2
+            case "$_smartdns_pids" in *[!0123456789\ ]*) return 2 ;;
+            case $- in
+                *f*) _smartdns_restore_glob=0 ;;
+                *) set -f; _smartdns_restore_glob=1 ;;
+            esac
+            set -- $_smartdns_pids
+            [ "$_smartdns_restore_glob" -eq 0 ] || set +f
+            [ "$#" -gt 0 ] || return 2
+            for _smartdns_pid in "$@"; do
+                case "$_smartdns_pid" in ''|0*|*[!0-9]*) return 2 ;;
+            done
+            return 0
+            ;;
+        1)
+            [ -z "$_smartdns_pids" ] || return 2
+            # BusyBox pidof status 1 is not authoritative absence: it can mean
+            # that procfs enumeration was incomplete. Confirm with the shared
+            # tri-state scanner so a hidden Adbyby process is not missed.
+            if ! command -v pl_process_state >/dev/null 2>&1; then
+                _smartdns_shared_process_lib=${SMARTDNS_SHARED_PROCESS_LIFECYCLE_LIB:-/usr/lib/process_lifecycle.sh}
+                [ -r "$_smartdns_shared_process_lib" ] || return 2
+                . "$_smartdns_shared_process_lib" || return 2
+            fi
+            if PL_PROC_ROOT="${SMARTDNS_PROC_ROOT:-/proc}" pl_process_state "$_smartdns_name"; then
+                return 0
+            else
+                _smartdns_named_status=$?
+            fi
+            case "$_smartdns_named_status" in
+                1) return 1 ;;
+                *) return 2 ;;
+            esac
+            ;;
         *) return 2 ;;
     esac
 }
