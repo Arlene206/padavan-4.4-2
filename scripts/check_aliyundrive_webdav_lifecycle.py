@@ -277,7 +277,11 @@ require('ald_stat_line=$(cat "$ALD_PROC_ROOT/$ald_stat_pid/stat" 2>/dev/null) ||
         'ald_pid_starttime=$ald_stat_field' in pid_starttime,
         "PID generation helper must safely parse field 22 despite spaces/parentheses in comm")
 
-require("TEST_EXE_IDENTITY_MODE=impostor" in test and
+require("TEST_PIDOF_MODE=partial-success" in test and
+        "TEST_ALLOW_SECOND_PID=1" in test and
+        "23456:654321" in test and
+        "stop did not signal every exact validated daemon instance once" in test and
+        "TEST_EXE_IDENTITY_MODE=impostor" in test and
         "TEST_EXE_IDENTITY_MODE=inaccessible" in test and
         "TEST_EXE_IDENTITY_MODE=malformed" in test and
         "same-name process with a different executable" in test and
@@ -303,7 +307,12 @@ signal_processes = function_body(launcher, "ald_signal_validated_processes() {")
 require('ald_process_pids=' in process_state and
         'ald_validated_pids=' in process_state and
         'ald_process_pids=$ald_validated_pids' in process_state and
-        'ald_actual_uid' in process_state and 'ald_actual_exe' in process_state,
+        'ald_actual_uid' in process_state and 'ald_actual_exe' in process_state and
+        'if ! ald_scan_proc_executable_pids; then' in process_state and
+        'for ald_scan_identity in $ald_proc_exe_identities; do' in process_state and
+        'ald_check_identity in $ald_validated_pids' in process_state and
+        'ald_check_starttime' in process_state and
+        'case "$ald_check_expected_exe" in' in process_state,
         "process inventory must publish only a complete PID set after UID/executable validation")
 
 require('ald_process_state' in signal_processes and

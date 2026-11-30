@@ -1,3 +1,12 @@
+## 2026-11-30 — Reconcile successful partial pidof results with the full AliyunDrive process inventory
+
+- Parent main SHA: `fc7a998b4e591ac5fe5e7e0556b9808309164971`.
+- Defect: `ald_process_state()` only scanned procfs when `pidof` reported ABSENT. A successful but incomplete `pidof` result was treated as the complete process set, so stop could signal the visible instance and report success while a second same-executable daemon with the truncated comm prefix remained alive.
+- On the successful-`pidof` path, require the existing bounded procfs scan, revalidate the pidof-visible PID generations and executable identity after the scan, merge exact executable/UID-bound identities without duplicates, and reject generation conflicts as UNKNOWN.
+- Extend lifecycle regression with a successful partial-`pidof` fixture exposing only PID 12345 while procfs also contains a second matching executable PID 23456; assert inventory contains both and exact-PID TERM reaches each once. The source checker requires the reconciliation contract. Exact-head AliyunDrive/Process/AI-doc/XY-C1 checks pending; no device L4 claim.
+
+---
+
 ## 2026-11-30 — Remove Entware bootstrap dependency on disabled BusyBox mktemp
 
 - Parent main SHA: `912e2513772bb5ede90525ac9224ae2677f9af15`.

@@ -174,7 +174,50 @@ ald_process_state() {
         ald_pid_count=$((ald_pid_count + 1))
       done
       [ "$ald_pid_count" -gt 0 ] || return 2
+
+      # A successful pidof result is not necessarily a complete inventory:
+      # truncated comm names can hide additional instances of this executable.
+      if ! ald_scan_proc_executable_pids; then
+        return 2
+      fi
+
+      # Revalidate every pidof result after the full scan so an exited/reused
+      # PID cannot survive in the published snapshot.
+      for ald_check_identity in $ald_validated_pids; do
+        ald_check_pid=${ald_check_identity%%:*}
+        ald_check_starttime=${ald_check_identity#*:}
+        ald_read_pid_starttime "$ald_check_pid" || return 2
+        [ "$ald_pid_starttime" = "$ald_check_starttime" ] || return 2
+        ald_check_uid=$(stat -c %u "$ALD_PROC_ROOT/$ald_check_pid" 2>/dev/null) || return 2
+        [ "$ald_check_uid" = "$ald_expected_uid" ] || return 2
+        ald_check_expected_exe=$(stat -L -c '%d:%i' "$ALD_BIN" 2>/dev/null) || return 2
+        case "$ald_check_expected_exe" in
+          ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+        esac
+        ald_check_actual_exe=$(stat -L -c '%d:%i' "$ALD_PROC_ROOT/$ald_check_pid/exe" 2>/dev/null) || return 2
+        [ "$ald_check_actual_exe" = "$ald_check_expected_exe" ] || return 2
+        ald_read_pid_starttime "$ald_check_pid" || return 2
+        [ "$ald_pid_starttime" = "$ald_check_starttime" ] || return 2
+      done
+
+      # Merge the procfs-discovered subset with pidof-visible processes.
+      # A PID with conflicting generations makes the whole inventory UNKNOWN.
       ald_process_pids=$ald_validated_pids
+      for ald_scan_identity in $ald_proc_exe_identities; do
+        ald_scan_pid=${ald_scan_identity%%:*}
+        ald_scan_present=0
+        for ald_check_identity in $ald_validated_pids; do
+          ald_check_pid=${ald_check_identity%%:*}
+          if [ "$ald_check_pid" = "$ald_scan_pid" ]; then
+            [ "$ald_check_identity" = "$ald_scan_identity" ] || return 2
+            ald_scan_present=1
+            break
+          fi
+        done
+        if [ "$ald_scan_present" -eq 0 ]; then
+          ald_process_pids="${ald_process_pids}${ald_process_pids:+ }$ald_scan_identity"
+        fi
+      done
       return 0
       ;;
     1)

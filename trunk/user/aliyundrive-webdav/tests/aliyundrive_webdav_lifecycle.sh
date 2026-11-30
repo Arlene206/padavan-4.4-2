@@ -34,6 +34,9 @@ TEST_TARGETED_SIGNAL_COUNT=0
 TEST_UNEXPECTED_SIGNAL_COUNT=0
 TEST_ARG_LOG="$TEST_DIR/argv.log"
 TEST_ENV_LOG="$TEST_DIR/env.log"
+TEST_SIGNAL_LOG="$TEST_DIR/signals.log"
+TEST_ALLOW_SECOND_PID=0
+: > "$TEST_SIGNAL_LOG"
 export TEST_ARG_LOG TEST_ENV_LOG
 
 logger() { :; }
@@ -61,6 +64,7 @@ pidof() {
   case "$TEST_PIDOF_MODE" in
     error|unknown-after-term) return 2 ;;
     false-negative) return 1 ;;
+    partial-success) printf '%s\n' '12345'; return 0 ;;
     empty-success) return 0 ;;
     malformed) printf '%s\n' '12345 nope'; return 0 ;;
     inconsistent) printf '%s\n' '12345'; return 1 ;;
@@ -76,10 +80,24 @@ test_mark_stopped() {
   rm -f "$TEST_RUN_MARKER"
 }
 kill() {
-  [ "$#" -eq 2 ] && [ "$2" = "12345" ] || {
+  [ "$#" -eq 2 ] || {
     TEST_UNEXPECTED_SIGNAL_COUNT=$((TEST_UNEXPECTED_SIGNAL_COUNT + 1))
     return 1
   }
+  case "$2" in
+    12345) ;;
+    23456)
+      if [ "${TEST_ALLOW_SECOND_PID:-0}" != 1 ]; then
+        TEST_UNEXPECTED_SIGNAL_COUNT=$((TEST_UNEXPECTED_SIGNAL_COUNT + 1))
+        return 1
+      fi
+      ;;
+    *)
+      TEST_UNEXPECTED_SIGNAL_COUNT=$((TEST_UNEXPECTED_SIGNAL_COUNT + 1))
+      return 1
+      ;;
+  esac
+  printf '%s\n' "$2" >> "$TEST_SIGNAL_LOG"
   TEST_TARGETED_SIGNAL_COUNT=$((TEST_TARGETED_SIGNAL_COUNT + 1))
   case "$1" in
     -TERM)
@@ -153,7 +171,8 @@ export ALD_WORK_DIR TEST_UMASK_LOG
 # stat format used by the lifecycle lock and private token directory checks.
 stat() {
   if [ "$#" -eq 3 ] && [ "$1" = "-c" ] &&
-     [ "$2" = "%u" ] && [ "$3" = "$ALD_PROC_ROOT/12345" ]; then
+     [ "$2" = "%u" ] &&
+     { [ "$3" = "$ALD_PROC_ROOT/12345" ] || [ "$3" = "$ALD_PROC_ROOT/23456" ]; }; then
     case "$TEST_PROCESS_UID_MODE" in
       owner) printf '%s\n' "$TEST_EXPECTED_UID"; return 0 ;;
       foreign) printf '%s\n' "$TEST_FOREIGN_UID"; return 0 ;;
@@ -169,7 +188,7 @@ stat() {
         printf '%s\n' '8:100'
         return 0
         ;;
-      "$ALD_PROC_ROOT/12345/exe")
+      "$ALD_PROC_ROOT/12345/exe"|"$ALD_PROC_ROOT/23456/exe")
         case "$TEST_EXE_IDENTITY_MODE" in
           valid) printf '%s\n' '8:100'; return 0 ;;
           impostor) printf '%s\n' '8:101'; return 0 ;;
@@ -394,6 +413,44 @@ fi
   echo "FAIL: pidof false-negative fallback did not retain a stable executable identity" >&2
   exit 1
 }
+
+# A successful pidof may still return only a subset of long-name daemon
+# instances. The full procfs inventory must merge the hidden same-binary PID.
+printf '%s\n' '23456 (aliyundrive-web) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 654321' > "$TEST_PROC_ROOT/23456/stat"
+TEST_PIDOF_MODE=partial-success
+TEST_ALLOW_SECOND_PID=1
+: > "$TEST_SIGNAL_LOG"
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+if ald_process_state; then
+  :
+else
+  TEST_STATE_STATUS=$?
+  echo "FAIL: successful partial pidof inventory was not reconciled (status=$TEST_STATE_STATUS)" >&2
+  exit 1
+fi
+[ "$ald_process_pids" = "12345:123456 23456:654321" ] || {
+  echo "FAIL: partial pidof inventory omitted the hidden executable instance: $ald_process_pids" >&2
+  exit 1
+}
+TEST_TERM_COUNT=0
+TEST_KILL_COUNT=0
+TEST_TARGETED_SIGNAL_COUNT=0
+TEST_UNEXPECTED_SIGNAL_COUNT=0
+if ! ald_signal_validated_processes TERM; then
+  echo "FAIL: reconciled multi-instance inventory could not be signaled safely" >&2
+  exit 1
+fi
+[ "$(command cat "$TEST_SIGNAL_LOG")" = "$(printf '12345\n23456')" ] &&
+[ "$TEST_TERM_COUNT" -eq 2 ] &&
+[ "$TEST_TARGETED_SIGNAL_COUNT" -eq 2 ] &&
+[ "$TEST_UNEXPECTED_SIGNAL_COUNT" -eq 0 ] || {
+  echo "FAIL: stop did not signal every exact validated daemon instance once" >&2
+  exit 1
+}
+TEST_ALLOW_SECOND_PID=0
+printf '%s\n' '23456 (unrelated) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 654321' > "$TEST_PROC_ROOT/23456/stat"
+TEST_PIDOF_MODE=false-negative
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 TEST_PROC_STAT_MODE=inaccessible
 if ald_process_state; then
   echo "FAIL: unreadable comm-prefix candidate was accepted as a confirmed absence" >&2
