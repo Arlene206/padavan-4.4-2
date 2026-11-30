@@ -246,8 +246,9 @@ assert "networkmap_arp_netmask_is_contiguous(network_mask)" in arp_sender_ip
 assert "host_mask > 1U" in arp_sender_ip
 assert "sender_address == network_address" in arp_sender_ip
 assert "sender_address == broadcast_address" in arp_sender_ip
-assert "networkmap_arp_sender_ipv4_is_usable(" in source
-assert source.index("networkmap_arp_sender_ipv4_is_usable(") < source.index(
+arp_receive = function_body(source, "nmap_receive_arp(void)")
+assert "networkmap_arp_sender_ipv4_is_usable(" in arp_receive
+assert arp_receive.index("networkmap_arp_sender_ipv4_is_usable(") < arp_receive.index(
     "is_same_subnet(&src_addr, &my_ipaddr, &my_ipmask)")
 assert "if (!sender_mac || (sender_mac[0] & 0x01U))" in arp_mac
 assert "return nonzero != 0;" in arp_mac
