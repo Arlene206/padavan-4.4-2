@@ -2,33 +2,32 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current main parent for the shared SysV semaphore slice: `597b7a34376eb4cad3693173ad04b604927cfd4b`.
+- Repository: `Arlene206/padavan-4.4-2`; source base for this slice: `60eb9663bf550a16b9f9c853d23fb4e68a2e5063`.
 - Startup recovery completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not write it. PR #1 remains closed/unmerged.
-- FRP archive extraction production source is on `efd37cde924b523317c09f55387f9e5599875d81`; checker corrections are on descendants `afd347656f829cf234a895151cd38801836e4378` and `509c99cfc94f97388ad8b325c3652f74de16e37c`.
+- FRP archive extraction production source: `efd37cde924b523317c09f55387f9e5599875d81`; checker corrections: `afd347656f829cf234a895151cd38801836e4378`, `509c99cfc94f97388ad8b325c3652f74de16e37c`.
 
 ## Verified milestones
 
-- FRP exact workflow #46467615360 on `509c99cfc94f97388ad8b325c3652f74de16e37c`: all 22 job steps SUCCESS, including archive download/cache, extraction shell syntax/fault-injection tests, asynchronous startup, managed crontab, boot/config, exact process stop, lifecycle lock and source-contract checks.
-- XY-C1 run #46466701169 on production source `efd37cde924b523317c09f55387f9e5599875d81`: Build XY-C1, TRX verification and artifact upload SUCCESS. Artifact `XY-C1-firmware-efd37cde924b523317c09f55387f9e5599875d81`, SHA-256 `004d9e6c6e7417f04dcc3562d62f3e47744905ed08207b30b50ed9a8ac84b553`. L3 is verified for that product-source SHA; physical-router L4 remains unverified.
-- Networkmap `ada72019`, HTTPD `3fd251c4`, LPRng `28216592` and UDPXY `bb63d88a` remain previously verified milestones in the historical ledger below.
+- Shared POSIX file-lock + SysV semaphore GNU89/Werror/ASan/UBSan regression #46474889827 PASS on `ab25db0524ef1cd1c5a503b67f367c5ce1445efd`. It includes symlink/hardlink/FIFO/directory and unsafe-tag rejection, 128 reentries without descriptor leakage, stale-PID handling, forked interprocess exclusion, and the SysV EEXIST/live-value regression.
+- AI handoff #46474889907, Process inventory #46474889802, 802.1x #46474889890 and MiniUPnP NFQUEUE #46474889839 PASS on the same SHA.
+- FRP exact workflow #46467615360 PASS on `509c99cfc94f97388ad8b325c3652f74de16e37c`; XY-C1 L3 on product source `efd37cde924b523317c09f55387f9e5599875d81`, artifact SHA-256 `004d9e6c6e7417f04dcc3562d62f3e47744905ed08207b30b50ed9a8ac84b553`.
+- U2EC hotplug logger regression #46471115998 and AI #46471115827 PASS on `cde7ac488a7fcb414ae708ddd1832954b01e22a5`; XY-C1 #46470102747 passed Build/TRX/artifact on its product source `4240a11e`.
 
 ## Active task
 
-- SysV `bin_sem_init()` no longer reinitializes an existing semaphore set: only the process that creates the set with `IPC_EXCL` sets its initial value to 1. A child attaching while the parent owns the lock must observe zero until the parent posts. `bin_sem_dealloc()` also removes the set cleanly and clears the private ID after success.
-- Follow-up safety: the regression now requires `BIN_SEM_TEST_KEY` at compile time and the workflow passes a dedicated non-production key. This prevents the host test from deleting or resetting the firmware's fixed `KEY_ID` semaphore if someone runs the regression on a machine with a live service.
-- Exact shared regression #46474889827 and AI docs #46474889907 passed on `ab25db05`; this test-isolation follow-up is pending. XY-C1 #46474518116 on production source `c20c8b2c` was still building, TRX/artifact pending.
+- Shared `file_lock()` already rejects unsafe paths/inodes and prevents same-process reentry leaks. A caller in `services_ex.c` records `errno` when lock acquisition fails, but the recursive-reentry branch returned `-1` without setting it; a previous unrelated errno could therefore be reported as the lock failure. This slice sets `errno = EDEADLK` and changes the 128-iteration reentry regression to seed stale `EACCES` before each call and require `EDEADLK`.
 
 ## Verification boundary
 
-- Shared POSIX file-lock and SysV semaphore regression #46474889827 PASS on `ab25db0524ef1cd1c5a503b67f367c5ce1445efd`; AI handoff #46474889907 PASS on the same SHA. First shared run #46474518129 failed only because the test referenced private `semid_bs`; the follow-up removed that assertion while retaining the public removal/ENOENT check.
-- XY-C1 #46474518116 on production source `c20c8b2c373379fb734f4b371da9b50043642b7d` was IN_PROGRESS at Build with TRX/artifact pending. The current test-isolation change alters the shared production source's test-only key selector; a new exact-source build is needed for L3.
-- LPRng Checkread/Checkwrite #46473925832 and AI #46473925998 PASS on `597b7a34`; the Checkwrite errno fix remains in main. Its XY-C1 #46473671169 was still building at last poll.
-- BusyBox IPv6-only and dual-stack fixtures passed in XY-C1 #46472408495 on `5f29275f`; Build/TRX/artifact were pending at last poll.
-- Physical router L4, all target uClibc runtime variants and live DHCPv6 interoperability remain unverified.
+- Exact shared/POSIX/SysV workflow #46474889827 and AI docs #46474889907 PASS on predecessor `ab25db0524ef1cd1c5a503b67f367c5ce1445efd`; this errno-specific follow-up needs exact-head shared and AI reruns.
+- Process inventory #46474889802, 802.1x #46474889890 and MiniUPnP NFQUEUE #46474889839 PASS on `ab25db`; NVRAM #46474889919 was still in progress at last poll.
+- XY-C1 #46474518116 on parent production SHA `c20c8b2c373379fb734f4b371da9b50043642b7d` was still building; TRX/artifact pending. This source follow-up should trigger a new product build. Do not claim L3 until Build/TRX/artifact complete.
+- IPv6-only and dual-stack UDP packet-info actual-source host fixtures passed on `5f29275f63e1d20136e48df6069e600b2979cf1f`; target build for that later production source remains unverified.
+- Physical router L4, MIPS/uClibc runtime variants and live DHCPv6 interoperability remain unverified.
 
 ## Exact first action for the next GPT
 
-Check the exact shared lock/semaphore workflow for this isolated-key correction; require the GNU89/Werror/ASan/UBSan run and parent-held/child-reattach exclusion test to pass. Check exact-head XY-C1 for the shared source and require Build, TRX verification and artifact upload on the same production SHA. Then continue an independent userland reliability/security slice; do not repeat startup recovery or touch the frozen backup.
+Check exact-head shared/POSIX/SysV and AI handoff Actions for this commit; then check XY-C1 Build/TRX/artifact for the same production SHA. Preserve the seeded-stale-errno assertion and the semaphore live-value assertions. Diagnose the first causal failure and continue another independent userland stability/security fix without repeating startup recovery or touching the frozen backup.
 
 ## Mandatory handoff checkpoint
 

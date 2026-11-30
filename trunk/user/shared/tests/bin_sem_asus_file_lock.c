@@ -64,8 +64,11 @@ static void test_reentrant_refusal_does_not_leak_descriptors(void)
 		assert((descriptor_flags & FD_CLOEXEC) != 0);
 	}
 	locked = count_open_fds();
-	for (i = 0; i < 128U; ++i)
+	for (i = 0; i < 128U; ++i) {
+		errno = EACCES;
 		assert(file_lock(tag) == -1);
+		assert(errno == EDEADLK);
+	}
 	assert(count_open_fds() == locked);
 	file_unlock(fd);
 	assert(count_open_fds() == baseline);

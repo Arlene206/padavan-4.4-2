@@ -1,3 +1,11 @@
+## 2026-11-30 — Report recursive shared file-lock refusal as EDEADLK
+
+- `file_lock()` intentionally rejects same-process reentry before opening the lock path, preventing a second descriptor from bypassing process-associated POSIX record-lock semantics and avoiding fd leakage. The rejection previously returned `-1` without setting `errno`; callers that preserve and log the error could surface an unrelated stale errno.
+- Set `errno = EDEADLK` on the reentry path. The GNU89/ASan/UBSan regression now seeds `EACCES` before every one of 128 rejected reentries and requires `EDEADLK`, while retaining the open-fd count invariant.
+- Exact combined shared/POSIX/SysV workflow #46474889827 passed on predecessor `ab25db0524ef1cd1c5a503b67f367c5ce1445efd`. Exact-head shared, AI handoff and XY-C1 Build/TRX/artifact for this production change are pending.
+
+---
+
 ## 2026-11-30 — Isolate the SysV semaphore host regression key
 
 - The first shared workflow #46474518129 exposed a compile-only test bug (private `semid_bs` access), corrected in #46474889827; the corrected GNU89/Werror/ASan/UBSan file-lock + semaphore regression and AI handoff #46474889907 now PASS on `ab25db0524ef1cd1c5a503b67f367c5ce1445efd`.

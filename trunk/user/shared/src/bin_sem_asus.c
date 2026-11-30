@@ -213,8 +213,10 @@ file_lock(char *tag)
 	}
 
 	/* Preserve the legacy nested-call refusal without opening/leaking an fd. */
-	if (file_lock_registry_contains(fn))
+	if (file_lock_registry_contains(fn)) {
+		errno = EDEADLK;
 		return -1;
+	}
 
 	entry = (struct file_lock_registry_entry *)malloc(sizeof(*entry));
 	if (!entry)
