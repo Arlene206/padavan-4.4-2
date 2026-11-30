@@ -1,3 +1,11 @@
+## 2026-11-30 — Preserve MTD fill regression diagnostics on failure
+
+- Parent main SHA: `f1a016c4269029be6c2c83e04092f889207d3f88`.
+- Exact storage-hotplug job `#46403165011` still failed in `mtd_storage_fill_safe_paths.sh` after all preceding storage checks passed. Its test suppresses the child command's output and its EXIT trap immediately deletes the logger capture, so GitHub Actions exposes only exit code 1 and no failing scenario.
+- Record the active test case and print the captured storage log before sandbox cleanup on failure. This is a test-observability change only; no production behavior is changed. Next exact-head run must identify whether the host or firmware BusyBox ash pass fails before attempting a source repair.
+ 
+---
+
 ## 2026-11-30 — Remove reset_ss template generation dependency on disabled mktemp
 
 - Parent main SHA: `df683cca4fd2cf7f2a7edd51c170816293a41b39`.

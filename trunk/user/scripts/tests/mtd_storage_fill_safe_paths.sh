@@ -16,8 +16,16 @@ real_mkdir=$(command -v mkdir)
 real_cat=$(command -v cat)
 real_chmod=$(command -v chmod)
 real_mv=$(command -v mv)
+test_case="initialization"
 cleanup()
 {
+	test_status=$?
+	if [ "$test_status" -ne 0 ]; then
+		echo "MTD storage fill regression failed in case: $test_case (status=$test_status)" >&2
+		if [ -n "${LOGGER_LOG:-}" ] && [ -f "$LOGGER_LOG" ]; then
+			"$real_cat" "$LOGGER_LOG" >&2 || :
+		fi
+	fi
 	"$real_rm" -rf "$sandbox"
 }
 trap cleanup EXIT
@@ -125,6 +133,7 @@ reset_case()
 	export FILL_MKDIR_FAIL_PATH FILL_CAT_FAIL FILL_CHMOD_FAIL_PATH FILL_MV_FAIL RESET_SS_FAIL
 }
 
+test_case="nested dnsmasq directory symlink"
 # A nested directory symlink must not let dnsmasq defaults escape /etc/storage.
 reset_case
 ln -s "$sandbox/outside" "$sandbox/storage/dnsmasq"
@@ -136,6 +145,7 @@ test ! -e "$sandbox/outside/dnsmasq.conf"
 test ! -s "$RESET_SS_LOG"
 grep -Fq 'Unsafe storage directory component:' "$LOGGER_LOG"
 
+test_case="cron ancestor symlink"
 # The validator must inspect every ancestor, not just the final crontabs path.
 reset_case
 ln -s "$sandbox/outside" "$sandbox/storage/cron"
@@ -146,6 +156,7 @@ fi
 test ! -e "$sandbox/outside/crontabs"
 test ! -s "$RESET_SS_LOG"
 
+test_case="dnsmasq config symlink"
 # Existing config symlinks are not trusted merely because test -f follows them.
 reset_case
 mkdir -p "$sandbox/storage/dnsmasq"
@@ -158,6 +169,7 @@ test "$(cat "$sandbox/outside/sentinel")" = outside-sentinel
 test ! -s "$RESET_SS_LOG"
 grep -Fq 'Unsafe storage file target:' "$LOGGER_LOG"
 
+test_case="start script symlink"
 # A symlinked boot script must not be treated as an already-installed script.
 reset_case
 ln -s "$sandbox/outside/sentinel" "$sandbox/storage/start_script.sh"
@@ -167,6 +179,7 @@ if run_fill >/dev/null 2>&1; then
 fi
 test "$(cat "$sandbox/outside/sentinel")" = outside-sentinel
 test ! -s "$RESET_SS_LOG"
+test_case="authorized_keys symlink"
 # dev_init copies authorized_keys as root; reject symlinks before that privileged read.
 reset_case
 ln -s "$sandbox/outside/sentinel" "$sandbox/storage/authorized_keys"
@@ -178,6 +191,7 @@ test "$(cat "$sandbox/outside/sentinel")" = outside-sentinel
 test ! -s "$RESET_SS_LOG"
 grep -Fq "Unsafe storage file target:" "$LOGGER_LOG"
 
+test_case="default-file write failure"
 # A failed default-file heredoc write must stop fill before chmod/next file.
 reset_case
 FILL_CAT_FAIL=1
@@ -192,6 +206,7 @@ test ! -e "$sandbox/storage/started_script.sh"
 test -z "$(find "$sandbox/storage" -name 'started_script.sh.tmp.*' -print)"
 grep -Fq 'Cannot write default storage file:' "$LOGGER_LOG"
 
+test_case="default-file chmod failure"
 # A chmod failure is also fatal; do not continue with non-executable hooks.
 reset_case
 FILL_CHMOD_FAIL_PATH="$sandbox/storage/started_script.sh"
@@ -207,6 +222,7 @@ test -z "$(find "$sandbox/storage" -name 'started_script.sh.tmp.*' -print)"
 test ! -e "$sandbox/storage/shutdown_script.sh"
 grep -Fq 'Cannot set default file mode:' "$LOGGER_LOG"
 
+test_case="default-file atomic rename failure"
 # A failed atomic rename must leave no final file or staging residue.
 reset_case
 FILL_MV_FAIL=1
@@ -221,6 +237,7 @@ test ! -e "$sandbox/storage/started_script.sh"
 test -z "$(find "$sandbox/storage" -name 'started_script.sh.tmp.*' -print)"
 grep -Fq 'Cannot publish default storage file:' "$LOGGER_LOG"
 
+test_case="required directory creation failure"
 # A required default directory failure must stop fill and reach its caller.
 reset_case
 FILL_MKDIR_FAIL_PATH="$sandbox/storage/cron/crontabs"
@@ -233,6 +250,7 @@ test ! -d "$sandbox/storage/cron/crontabs"
 test ! -s "$RESET_SS_LOG"
 grep -Fq 'Cannot create storage directory:' "$LOGGER_LOG"
 
+test_case="start-script generator failure"
 # A failed start-script generator must not be reported as a successful fill.
 reset_case
 RESET_SS_FAIL=1
@@ -244,6 +262,7 @@ fi
 grep -Fqx -- '-a' "$RESET_SS_LOG"
 grep -Fq 'Cannot generate default start script:' "$LOGGER_LOG"
 
+test_case="partial chnroute extraction"
 # Failed bundled archive extraction must not leave a partial directory that
 # causes later boot fills to mistake an incomplete tree for a completed one.
 reset_case
@@ -256,6 +275,7 @@ test ! -e "$sandbox/storage/chinadns"
 test ! -s "$RESET_SS_LOG"
 grep -Fq 'Cannot extract chnroute archive:' "$LOGGER_LOG"
 
+test_case="normal default generation"
 # A clean storage tree must still complete normal default generation.
 # The preceding failure test deliberately leaves a corrupt archive payload.
 reset_case
