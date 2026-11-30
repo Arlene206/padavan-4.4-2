@@ -155,10 +155,29 @@ assert "u2ec_usb_configuration_index_from_value" in source
 assert "u2ec_usb_index_is_valid" in policy
 assert "u2ec_urb_interface_record_bounds_valid" in policy
 assert "u2ec_usb_interface_target_valid" in source
+assert "u2ec_pipe_handle_decode" in policy
+assert "test_pipe_handle_decoding_validates_encoded_indices" in test
+assert "test_pipe_handle_decoding_rejects_underflow_and_null_outputs" in test
+pipe_endpoint = body(source, "u2ec_usb_pipe_endpoint_address(")
+assert "u2ec_pipe_handle_decode(" in pipe_endpoint
+assert "u2ec_usb_interface_target_valid(" in pipe_endpoint
+assert "u2ec_usb_index_is_valid(endpoint_index, alternate->bNumEndpoints)" in pipe_endpoint
+assert pipe_endpoint.index("u2ec_usb_interface_target_valid(") < pipe_endpoint.index("alternate->endpoint[endpoint_index].bEndpointAddress")
 assert "dev->descriptor.bNumConfigurations" in source
 assert "USB_DT_CONFIG_SIZE" in handle_urb32 and "USB_DT_CONFIG_SIZE" in handle_urb64
 assert "u2ec_usb_interface_target_valid(tmp_config, tmp_int, tmp_alt)" in handle_urb32
 assert "u2ec_usb_interface_target_valid(tmp_config, tmp_int, tmp_alt)" in handle_urb64
+for handler in (handle_urb32, handle_urb64):
+    abort_pipe = handler.split("case URB_FUNCTION_ABORT_PIPE:", 1)[1].split("case URB_FUNCTION_RESET_PIPE:", 1)[0]
+    reset_pipe = handler.split("case URB_FUNCTION_RESET_PIPE:", 1)[1].split("default:", 1)[0]
+    assert "u2ec_usb_pipe_endpoint_address(" in abort_pipe
+    assert "u2ec_usb_pipe_endpoint_address(" in reset_pipe
+    assert "usb_clear_halt(udev, pipe_endpoint_address)" in abort_pipe
+    assert "usb_resetep(udev, pipe_endpoint_address)" in reset_pipe
+    assert "endpoint[tmp_ep]" not in abort_pipe
+    assert "endpoint[tmp_ep]" not in reset_pipe
+    assert abort_pipe.index("u2ec_usb_pipe_endpoint_address(") < abort_pipe.index("usb_open(dev)")
+    assert reset_pipe.index("u2ec_usb_pipe_endpoint_address(") < reset_pipe.index("usb_open(dev)")
 assert "offsetof(struct _URB_SELECT_CONFIGURATION, Interface)" in handle_urb32
 assert "offsetof(struct _URB_SELECT_CONFIGURATION_64, Interface)" in handle_urb64
 assert "interface_info->Length" in handle_urb32 and "interface_info->Length" in handle_urb64
@@ -459,4 +478,4 @@ for path in paths:
     assert pr.count(quoted) == 1, ("pull_request path missing/duplicated", path)
 assert xy_workflow.count('"trunk/user/u2ec/**"') == 1
 
-print("U2EC bounded TCP framing, partial-read handling and SIGPIPE-safe writes: PASS")
+print("U2EC bounded TCP framing, validated USB pipe indices, partial-read handling and SIGPIPE-safe writes: PASS")

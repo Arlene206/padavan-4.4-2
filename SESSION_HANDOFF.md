@@ -2,30 +2,33 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Production source SHA `cafdd069beb45ba81982e0a629b1e5136327a905` is live on `main`; the current follow-up is checker-only.
-- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged; no development branch or PR.
-- Direct-to-main only, one complete tree/commit, non-force expected-SHA ref update.
+- Repository: `Arlene206/padavan-4.4-2`. Current U2EC PipeHandle source/test parent: `df6515d38fbf0e0ea0ccf9704d6485ce59f4eb93`; production fix, host regression, integration checker and handoff are committed atomically on `main`.
+- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Direct-to-main only; no development branch or PR.
 
-## Verified milestones and exact-SHA evidence
+## Verified milestones
 
-- LPD production slice `cafdd069beb45ba81982e0a629b1e5136327a905`: new printer-lock policy GNU89/Werror/ASan/UBSan binary PASS in exact run #46483436981; every earlier LPRng host binary and source checker prerequisites passed. The final Python integration checker failed before new assertions because its new block used `main_body` and `_rollback_source` before assignment. Checker-only correction committed immediately after; exact rerun pending.
-- XY-C1 Firmware Validation #46483436485 on production SHA `cafdd069...` was IN_PROGRESS at last poll; Build/TRX/artifact not yet confirmed.
-- WSD Content-Type exact HTTP framing #46481893071, XML #46481893264, TCP send #46481892995, LLMNR #46481893213, AI docs #46481892685, Process #46481892817, NVRAM #46481893408, MiniUPnP UDP/NFQUEUE/select and 802.1x all PASS on prior SHA `c905ab64f5f6b42f325e926fae04ecdcdae2c8ff`.
+- WSD Content-Type normalization: exact HTTP framing #46481893071, XML reflection #46481893264, TCP send #46481892995, LLMNR TCP #46481893213, AI handoff #46481892685, Process inventory #46481892817, NVRAM audit #46481893408, MiniUPnP UDP/NFQUEUE/select and 802.1x passed on `c905ab64f5f6b42f325e926fae04ecdcdae2c8ff`. XY-C1 #46481892884 on that SHA remained IN_PROGRESS; no Build/TRX/artifact claim.
+- LPD shared printer-state lock fix: production commit `cafdd069beb45ba81982e0a629b1e5136327a905`; its initial LPRng workflow #46483436981 passed the new policy binary but failed in the Python source checker due to initialization order. Checker-only follow-up `df6515d38fbf0e0ea0ccf9704d6485ce59f4eb93` is live; exact LPRng rerun #46483712507 was IN_PROGRESS at last poll. AI docs #46483712641, MiniUPnP UDP #46483712526 and select #46483713125 passed on that follow-up SHA; NFQUEUE #46483712485 and 802.1x #46483712533 were also in progress. XY-C1 #46483436485 on the production source SHA remained IN_PROGRESS.
+- WSD Content-Length parsing and corrected tab literals: exact HTTP framing #46480768508 and companion LLMNR/AI/NVRAM suites passed on `3176fd6c407809d1c4c8b0716e345b4fb7277302`.
+- NAND MTD bad-block write/readback mapping: source commit `74731a8df40efd75a043ef8f230bcb28a084f9c2`; MTD workflow #46479911888 passed on descendant `185b142a8c91a84f7fe7a83459dd1c803e66292e`, including ASan/UBSan mapping tests and source integration. No physical NAND/L4 claim.
+- p910nd zero-result printer-read pacing: exact SIGPIPE/resilience workflow #46480123149 passed on `0e718823964101dbc8b71e13be6c76d618fa608b`.
+- Historical LPRng #46476148660 and Infosvr #46478006970 passed on their recorded SHAs.
 
 ## Active task
 
-- LPD now checks successful ownership of the cross-process printer lock before periodic busy-state reconciliation, raw-client admission, accepted-worker reservation and failed-fork rollback. Negative lock results fail closed; descriptor zero remains valid. The accepted socket is closed on reservation failure; failed rollback keeps the busy reservation rather than racing an external owner.
-- Exact LPRng run #46483436981 confirmed the new policy C test PASS but failed at checker initialization order (not a production or test compile failure). The checker follow-up extracts the main function and rollback body before asserting their lock gates.
+- U2EC 32-bit and 64-bit URB handlers decoded peer-provided PipeHandle nibbles for `ABORT_PIPE` and `RESET_PIPE`, subtracted bias values without checking sentinels, then indexed USB configuration/interface/alternate/endpoint descriptor arrays. The outer URB bounds checks did not validate device-owned array indices, leaving a peer-triggerable out-of-bounds read/potential daemon crash.
+- Added checked nibble decoding and a validated endpoint-address resolver. All four 32-/64-bit abort/reset handlers now invoke it before opening the USB device and use its validated endpoint address.
+- Added GNU89/Werror/ASan/UBSan tests and source integration assertions for all four handlers. Exact U2EC Actions for the current commit must be inspected by its exact `head_sha`.
 
 ## Verification boundary
 
-- Standalone GNU89/Werror/ASan/UBSan printer-lock policy test passed locally and in #46483436981.
-- Exact-head LPRng workflow after the checker correction and same-source XY-C1 Build/TRX/artifact remain required. No router runtime or hardware L4 claim.
-- WSD exact checks are prior-SHA evidence only, not verification of the LPD changes.
+- U2EC source/tests are committed; exact U2EC Actions must compile/run the test binary and full production checker. No physical USB-device runtime, target firmware L3 or hardware L4 claim.
+- LPD checker-only follow-up `df6515d...` LPRng #46483712507 was in progress at last poll; NFQUEUE #46483712485 and 802.1x #46483712533 also in progress. The production LPD SHA is cafdd; a checker-only descendant is not new production firmware validation.
+- WSD exact suites, MTD host policy and p910nd regressions are verified on their recorded SHAs above.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the exact-head `LPRng SIGCHLD reaper regression`; require the printer-lock C binary and the full Python source integration contract to PASS. Then inspect XY-C1 for the production source SHA and require Build, TRX and artifact upload. If either is pending, continue another independent userland fix. Do not repeat startup recovery or touch the frozen backup.
+Fetch live `main` and inspect the exact-head U2EC bounded TCP/socket-stability workflow; require GNU89/Werror/ASan/UBSan and the production source checker to PASS. Diagnose any failure before changing source. Separately check the LPRng rerun, NFQUEUE/802.1x and same-source XY-C1 runs; require Build, TRX verification and artifact upload on the exact production SHA before claiming L3. If pending, continue another independent userland security/stability slice. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

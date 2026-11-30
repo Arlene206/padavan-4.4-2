@@ -574,6 +574,68 @@ test_usb_selection_indices_and_variable_interface_records_are_bounded(void)
 }
 
 static void
+test_pipe_handle_decoding_validates_encoded_indices(void)
+{
+    unsigned long config = 99UL, interface = 99UL;
+    unsigned long alternate = 99UL, endpoint = 99UL;
+
+    assert(u2ec_pipe_handle_decode(0x80001112UL, &config, &interface,
+                                   &alternate, &endpoint));
+    assert(config == 0UL && interface == 0UL &&
+           alternate == 0UL && endpoint == 0UL);
+    assert(u2ec_pipe_handle_decode(0x80003426UL, &config, &interface,
+                                   &alternate, &endpoint));
+    assert(config == 2UL && interface == 3UL &&
+           alternate == 1UL && endpoint == 4UL);
+}
+
+static void
+test_pipe_handle_decoding_rejects_underflow_and_null_outputs(void)
+{
+    unsigned long config = 11UL, interface = 12UL;
+    unsigned long alternate = 13UL, endpoint = 14UL;
+
+    errno = 0;
+    assert(!u2ec_pipe_handle_decode(0x80000112UL, &config, &interface,
+                                    &alternate, &endpoint));
+    assert(errno == EINVAL);
+    assert(config == 11UL && interface == 12UL &&
+           alternate == 13UL && endpoint == 14UL);
+    errno = 0;
+    assert(!u2ec_pipe_handle_decode(0x80001012UL, &config, &interface,
+                                    &alternate, &endpoint));
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(!u2ec_pipe_handle_decode(0x80001102UL, &config, &interface,
+                                    &alternate, &endpoint));
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(!u2ec_pipe_handle_decode(0x80001101UL, &config, &interface,
+                                    &alternate, &endpoint));
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(!u2ec_pipe_handle_decode(0x80001110UL, &config, &interface,
+                                    &alternate, &endpoint));
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(!u2ec_pipe_handle_decode(0x80001112UL, NULL, &interface,
+                                    &alternate, &endpoint));
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(!u2ec_pipe_handle_decode(0x80001112UL, &config, NULL,
+                                    &alternate, &endpoint));
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(!u2ec_pipe_handle_decode(0x80001112UL, &config, &interface,
+                                    NULL, &endpoint));
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(!u2ec_pipe_handle_decode(0x80001112UL, &config, &interface,
+                                    &alternate, NULL));
+    assert(errno == EINVAL);
+}
+
+static void
 test_fd_set_descriptors_must_fit_both_capacities(void)
 {
     assert(u2ec_fd_is_usable(0, 1U));
@@ -1403,6 +1465,8 @@ main(void)
     test_irp_buffer_size_must_fit_actual_received_frame();
     test_urb_buffer_bounds_reject_underflow_and_oversized_transfers();
     test_usb_selection_indices_and_variable_interface_records_are_bounded();
+    test_pipe_handle_decoding_validates_encoded_indices();
+    test_pipe_handle_decoding_rejects_underflow_and_null_outputs();
     test_discovery_commands_are_read_as_complete_stream_tokens();
     test_select_retries_restore_fdsets_and_preserve_errors();
     test_select_and_pselect_bound_eintr_retries();

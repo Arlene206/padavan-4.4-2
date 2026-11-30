@@ -1,3 +1,11 @@
+## 2026-11-30 — Validate remote U2EC PipeHandle indices before descriptor access
+
+- The 32-bit and 64-bit U2EC URB dispatchers decoded peer-supplied PipeHandle nibbles for `ABORT_PIPE` and `RESET_PIPE`, subtracted encoding biases without checking sentinel values, then indexed configuration/interface/alternate/endpoint arrays. This bypassed existing bounds checks in other URB paths; malformed TCP requests could underflow indices or read beyond device-owned descriptor arrays.
+- Added a checked PipeHandle decoder and a validated endpoint-address resolver. Both URB widths now use the resolver before `usb_clear_halt()` and `usb_resetep()`; invalid indices fail closed before opening or touching the USB device.
+- Added GNU89 host regressions for valid encoded handles, invalid sentinel/underflow cases and null outputs, plus source checks for all four abort/reset handlers. Exact U2EC Actions for this commit are pending; no physical USB-device runtime claim.
+
+---
+
 ## 2026-11-30 — Correct LPD printer-lock source checker ordering
 
 - Exact LPRng run #46483436981 on `cafdd069beb45ba81982e0a629b1e5136327a905` compiled and passed the new GNU89/Werror/ASan/UBSan printer-lock policy test and every preceding host regression. The Python integration checker then stopped before evaluating the new call-site assertions because `main_body` and the prior rollback slice were initialized later in the checker.

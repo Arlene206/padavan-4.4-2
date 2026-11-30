@@ -643,6 +643,36 @@ u2ec_usb_index_is_valid(unsigned long index, unsigned long count)
 }
 
 /*
+ * Pipe handles encode one-based configuration/interface/alternate indices
+ * and an endpoint number biased by two. Check sentinels before subtraction.
+ */
+static inline int
+u2ec_pipe_handle_decode(unsigned long pipe_handle,
+                        unsigned long *config_index,
+                        unsigned long *interface_index,
+                        unsigned long *alternate_index,
+                        unsigned long *endpoint_index)
+{
+    unsigned long config = (pipe_handle >> 12) & 0x0fUL;
+    unsigned long interface = (pipe_handle >> 8) & 0x0fUL;
+    unsigned long alternate = (pipe_handle >> 4) & 0x0fUL;
+    unsigned long endpoint = pipe_handle & 0x0fUL;
+
+    if (!config_index || !interface_index || !alternate_index ||
+        !endpoint_index || config == 0UL || interface == 0UL ||
+        alternate == 0UL || endpoint < 2UL) {
+        errno = EINVAL;
+        return 0;
+    }
+    *config_index = config - 1UL;
+    *interface_index = interface - 1UL;
+    *alternate_index = alternate - 1UL;
+    *endpoint_index = endpoint - 2UL;
+    return 1;
+}
+
+
+/*
  * Validate a variable-length USBD_INTERFACE_INFORMATION record before
  * reading or writing its pipe array and before advancing to the next record.
  */

@@ -344,6 +344,38 @@ u2ec_usb_interface_target_valid(unsigned long config_index,
 }
 
 /*
+ * Resolve an untrusted encoded pipe handle only after validating all
+ * device-owned arrays and the endpoint index.
+ */
+static int
+u2ec_usb_pipe_endpoint_address(unsigned long pipe_handle,
+                               unsigned char *endpoint_address)
+{
+    unsigned long config_index, interface_index;
+    unsigned long alternate_index, endpoint_index;
+    struct usb_interface_descriptor *alternate;
+
+    if (!endpoint_address ||
+        !u2ec_pipe_handle_decode(pipe_handle, &config_index, &interface_index,
+                                 &alternate_index, &endpoint_index))
+        return 0;
+    if (!u2ec_usb_interface_target_valid(config_index, interface_index,
+                                         alternate_index)) {
+        errno = EINVAL;
+        return 0;
+    }
+    alternate = &dev->config[config_index].interface[interface_index]
+                     .altsetting[alternate_index];
+    if (!alternate->endpoint ||
+        !u2ec_usb_index_is_valid(endpoint_index, alternate->bNumEndpoints)) {
+        errno = EINVAL;
+        return 0;
+    }
+    *endpoint_address = alternate->endpoint[endpoint_index].bEndpointAddress;
+    return 1;
+}
+
+/*
  * Handle urbs in irp_saverw.Buffer.
  */
 int handleURB(PIRP_SAVE pirp_saverw, struct u2ec_list_head *curt_pos)
@@ -363,6 +395,7 @@ int handleURB(PIRP_SAVE pirp_saverw, struct u2ec_list_head *curt_pos)
 	u_int32_t tmp_alt;
 	u_int32_t tmp_ep;
 	u_int32_t tmp_intclass;
+	unsigned char pipe_endpoint_address;
 
 	int timeout_bulk_read_msg_tmp;
 	int timeout_bulk_write_msg_tmp;
@@ -1263,20 +1296,17 @@ PDEBUG("URB_FUNCTION_SELECT_INTERFACE:: config, int, alt, ep: %x %x %x %x\n", tm
 		purb->UrbHeader.UsbdFlags = 0x10;
 
 		PDEBUG("PipeHandle: 0x%x", (u_int32_t)purb->UrbPipeRequest.PipeHandle);
-		tmp_config = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<16)>>28;
-		tmp_int = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<20)>>28;
-		tmp_alt = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<24)>>28;
-		tmp_ep = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<28)>>28;
-		tmp_config--;
-		tmp_int--;
-		tmp_alt--;
-		tmp_ep -= 2;
-		PDEBUG("config, int, alt, ep: %x %x %x %x\n", tmp_config, tmp_int, tmp_alt, tmp_ep);
+		if (dev && !u2ec_usb_pipe_endpoint_address(
+				(unsigned long)(u_int32_t)purb->UrbPipeRequest.PipeHandle,
+				&pipe_endpoint_address)) {
+			PDEBUG("rejecting invalid PipeHandle for pipe operation\n");
+			return -1;
+		}
 
 		if (dev) {
 			udev = usb_open(dev);
 			if (udev) {
-				usb_clear_halt(udev, dev->config[tmp_config].interface[tmp_int].altsetting[tmp_alt].endpoint[tmp_ep].bEndpointAddress);
+				usb_clear_halt(udev, pipe_endpoint_address);
 				usb_close(udev);
 			}
 		}
@@ -1294,20 +1324,17 @@ PDEBUG("URB_FUNCTION_SELECT_INTERFACE:: config, int, alt, ep: %x %x %x %x\n", tm
 		purb->UrbHeader.UsbdFlags = 0x10;
 
 		PDEBUG("PipeHandle: 0x%x", (u_int32_t)purb->UrbPipeRequest.PipeHandle);
-		tmp_config = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<16)>>28;
-		tmp_int = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<20)>>28;
-		tmp_alt = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<24)>>28;
-		tmp_ep = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<28)>>28;
-		tmp_config--;
-		tmp_int--;
-		tmp_alt--;
-		tmp_ep -= 2;
-		PDEBUG("config, int, alt, ep: %x %x %x %x\n", tmp_config, tmp_int, tmp_alt, tmp_ep);
+		if (dev && !u2ec_usb_pipe_endpoint_address(
+				(unsigned long)(u_int32_t)purb->UrbPipeRequest.PipeHandle,
+				&pipe_endpoint_address)) {
+			PDEBUG("rejecting invalid PipeHandle for pipe operation\n");
+			return -1;
+		}
 
 		if (dev) {
 			udev = usb_open(dev);
 			if (udev) {
-				usb_resetep(udev, dev->config[tmp_config].interface[tmp_int].altsetting[tmp_alt].endpoint[tmp_ep].bEndpointAddress);
+				usb_resetep(udev, pipe_endpoint_address);
 				usb_close(udev);
 			}
 		}
@@ -1343,6 +1370,7 @@ int handleURB_64(PIRP_SAVE pirp_saverw, struct u2ec_list_head *curt_pos)
 	u_int32_t tmp_alt;
 	u_int32_t tmp_ep;
 	u_int32_t tmp_intclass;
+	unsigned char pipe_endpoint_address;
 
 	int timeout_bulk_read_msg_tmp;
 	int timeout_bulk_write_msg_tmp;
@@ -2225,20 +2253,17 @@ int handleURB_64(PIRP_SAVE pirp_saverw, struct u2ec_list_head *curt_pos)
 		purb->UrbHeader.UsbdFlags = 0x10;
 
 		PDEBUG("PipeHandle: 0x%x", (u_int32_t)purb->UrbPipeRequest.PipeHandle);
-		tmp_config = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<16)>>28;
-		tmp_int = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<20)>>28;
-		tmp_alt = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<24)>>28;
-		tmp_ep = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<28)>>28;
-		tmp_config--;
-		tmp_int--;
-		tmp_alt--;
-		tmp_ep -= 2;
-		PDEBUG("config, int, alt, ep: %x %x %x %x\n", tmp_config, tmp_int, tmp_alt, tmp_ep);
+		if (dev && !u2ec_usb_pipe_endpoint_address(
+				(unsigned long)(u_int32_t)purb->UrbPipeRequest.PipeHandle,
+				&pipe_endpoint_address)) {
+			PDEBUG("rejecting invalid PipeHandle for pipe operation\n");
+			return -1;
+		}
 
 		if (dev) {
 			udev = usb_open(dev);
 			if (udev) {
-				usb_clear_halt(udev, dev->config[tmp_config].interface[tmp_int].altsetting[tmp_alt].endpoint[tmp_ep].bEndpointAddress);
+				usb_clear_halt(udev, pipe_endpoint_address);
 				usb_close(udev);
 			}
 		}
@@ -2256,20 +2281,17 @@ int handleURB_64(PIRP_SAVE pirp_saverw, struct u2ec_list_head *curt_pos)
 		purb->UrbHeader.UsbdFlags = 0x10;
 
 		PDEBUG("PipeHandle: 0x%x", (u_int32_t)purb->UrbPipeRequest.PipeHandle);
-		tmp_config = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<16)>>28;
-		tmp_int = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<20)>>28;
-		tmp_alt = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<24)>>28;
-		tmp_ep = (((u_int32_t)purb->UrbPipeRequest.PipeHandle)<<28)>>28;
-		tmp_config--;
-		tmp_int--;
-		tmp_alt--;
-		tmp_ep -= 2;
-		PDEBUG("config, int, alt, ep: %x %x %x %x\n", tmp_config, tmp_int, tmp_alt, tmp_ep);
+		if (dev && !u2ec_usb_pipe_endpoint_address(
+				(unsigned long)(u_int32_t)purb->UrbPipeRequest.PipeHandle,
+				&pipe_endpoint_address)) {
+			PDEBUG("rejecting invalid PipeHandle for pipe operation\n");
+			return -1;
+		}
 
 		if (dev) {
 			udev = usb_open(dev);
 			if (udev) {
-				usb_resetep(udev, dev->config[tmp_config].interface[tmp_int].altsetting[tmp_alt].endpoint[tmp_ep].bEndpointAddress);
+				usb_resetep(udev, pipe_endpoint_address);
 				usb_close(udev);
 			}
 		}
