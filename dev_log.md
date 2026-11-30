@@ -1,3 +1,11 @@
+## 2026-12-01 — Preserve existing dual-stack IPv4-source send semantics
+
+- Review of the IPv6-only packet-info fix found that its new IPv4 send branch had become narrower than the original dual-stack condition: an IPv4 source paired with an IPv6 destination had previously received the IPv4 `IP_PKTINFO` ancillary record. Restored the original family-selection condition when `IP_PKTINFO` is defined, and kept the IPv6 branch as an `else if` in dual-stack builds; when the IPv4 macro is absent, the IPv6-only branch remains a standalone `if`.
+- This follow-up preserves the prior mixed-family behavior while retaining the repaired IPv6-only `recvmsg`/ancillary and `sendmsg` paths. The new actual-source IPv6-only fixture already passed on ancestor `b437017001df6e032c5acfd8c1110d85e6df5724`; this compatibility-only follow-up needs exact-head Actions and Build/TRX/artifact verification.
+- U2EC #46471115998 and AI handoff #46471115827 passed on `cde7ac488a7fcb414ae708ddd1832954b01e22a5`.
+
+---
+
 ## 2026-12-01 — Make U2EC descriptor assertions independently auditable
 
 - The U2EC host regression on ancestor `4240a11e6d698dbdd809ac95abfc27c65d5f3a2b` compiled under GNU89/Werror/ASan/UBSan and all runtime assertions passed. Its exact workflow #46470102786 then failed only in the Python source checker because the fixture combined `status.st_nlink == 2` with the preceding `stat()` assertion and combined `FD_CLOEXEC` with the `fcntl()` success check.

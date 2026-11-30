@@ -20,13 +20,14 @@
 ## Verification boundary
 
 - FRP L2 passed on exact source-contract SHA `509c99cfc94f97388ad8b325c3652f74de16e37c`; XY-C1 L3 passed on product-source SHA `efd37cde924b523317c09f55387f9e5599875d81`.
-- On the current code line, exact XY-C1 run #46470636536 for `b437017001df6e032c5acfd8c1110d85e6df5724` passed the existing UDP ancillary-bounds regression and the new actual-source IPv6-only send/receive/socket-option regression. `Build XY-C1` was still IN_PROGRESS when last checked; TRX/artifact pending.
-- U2EC parent run #46470102786 on ancestor `4240a11e6d698dbdd809ac95abfc27c65d5f3a2b` passed GNU89/ASan/UBSan behavior tests, then failed only because its static checker required two standalone assert-text markers while the test combined each marker with a preceding condition. The test is now split into logically equivalent sequential assertions; exact U2EC/AI reruns remain pending.
+- U2EC exact run #46471115998 and AI handoff run #46471115827 passed on `cde7ac488a7fcb414ae708ddd1832954b01e22a5`, including the corrected descriptor assertions.
+- XY-C1 #46470636536 on `b437017001df6e032c5acfd8c1110d85e6df5724` passed the pre-existing UDP ancillary-bounds regression and the new actual-source IPv6-only send/receive/socket-option regression; firmware Build was still IN_PROGRESS at last poll, with TRX/artifact pending. Descendant XY-C1 #46471115696 is also in progress; its host fixture and build dependencies have not failed.
+- A source review follow-up restores the pre-existing dual-stack send behavior for an IPv4 source paired with an IPv6 destination when `IP_PKTINFO` is available, while leaving the IPv6-only test path intact. Exact Actions for the resulting SHA must be checked.
 - Physical router L4, runtime on all target uClibc variants and live DHCPv6 interoperability remain unverified.
 
 ## Exact first action for the next GPT
 
-Check exact U2EC/AI and XY-C1 Actions for the current main SHA. Confirm the U2EC source checker passes after the assertion-only fixture correction; on XY-C1, require the new IPv6-only transport regression, firmware Build, TRX and artifact to pass. Diagnose the first causal failure without weakening source or behavioral assertions. If both pass, continue with another independent userland stability/security defect without repeating startup recovery or touching the backup branch.
+Check exact-head XY-C1 Actions for the current source SHA. Confirm the IPv6-only transport regression, Build, TRX and artifact; also verify U2EC/AI checks if they were retriggered by the follow-up. Preserve the legacy dual-stack IPv4-source/IPv6-destination source-selection branch whenever `IP_PKTINFO` exists. Diagnose first causal failures without weakening behavioral assertions. If the build passes, continue with another independent userland stability/security defect without repeating startup recovery or touching the backup branch.
 
 ## Mandatory handoff checkpoint
 
