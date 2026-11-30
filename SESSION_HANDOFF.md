@@ -2,34 +2,36 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Parent main for this correction: `57c9bc9216270df853d70b65a127ba77709ddef5`; direct-to-main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 closed/unmerged. Startup recovery complete; do not repeat it.
-- Complete-tree commits with one parent and one non-forced expected-SHA main update; no branches/PRs.
+- Repository: `Arlene206/padavan-4.4-2`; current parent main for this slice: `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06`. Main-only direct commits; no branches/PRs. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, never modify it. PR #1 closed/unmerged. Startup recovery is complete; do not repeat it.
+- Latest main is fetched before each publication. Multi-file tasks use one complete Git tree, one parent commit, and non-forced expected-SHA ref update.
 
 ## Exact-SHA evidence
 
-- FRP lifecycle #46502556895 on ancestor `e620dbe49f37f185e0a3ac9d5e8a409d574b4793` FAILED at its Python source-contract step. The shell suites, including config staging, paired rollback, crontab collision and allocation-failure tests, all passed. The checker still contained one stale requirement for runtime `mktemp`.
-- On parent `57c9bc9216270df853d70b65a127ba77709ddef5`: AI handoff docs #46503116011 PASS; Process lifecycle inventory #46503116315 PASS; MiniUPnP UDP #46503116130 PASS; MiniUPnP select #46503116278 PASS; MiniUPnP NFQUEUE #46503116250 PASS; 802.1x #46503116194 PASS. COMGT bounded modem GET run #46503115977 FAILED at `test_long_diagnostic_text_is_bounded` (assertion in `comgt_string_append_n`); diagnose separately.
-- XY-C1 run #46503116003 on `57c9bc9216270df853d70b65a127ba77709ddef5` passed all preceding source/host gates and had entered Build XY-C1; TRX and artifact were still pending at last poll. This build was triggered by COMGT production-path changes, not by FRP.
-- XY-C1 workflow previously omitted the FRP runtime shell scripts from its push path filter. This correction adds both scripts and a detector regression so future runtime changes trigger Build/TRX/artifact. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- FRP lifecycle #46503842353 on `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06` FAILED in `frp_config.sh`: allocator correctly skipped the PID-scoped occupied candidate, but the test's expected path still contained a literal `$` instead of `${$}`. Earlier same-job shell checks and the runtime enable-selector regression passed. Fix this test assertion and rerun exact-head FRP.
+- AI handoff docs #46503842127 FAILED because `dev_log.md` temporarily contained only one entry; the preceding documentation commit accidentally replaced rather than prepended the historical log. This commit restores the full 77 KiB history from parent `57c9bc9216270df853d70b65a127ba77709ddef5` and prepends a new entry. Re-run the exact documentation contract.
+- On `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06`: Process inventory #46503842114 PASS; fail-closed Process lifecycle #46503843777 PASS; 802.1x #46503842220 PASS; MiniUPnP NFQUEUE #46503842106 PASS; select #46503842263 PASS; UDP #46503842342 PASS.
+- XY-C1 #46503842297 on `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06` passed production-input detection and preceding host gates; Build XY-C1 was IN_PROGRESS, TRX and artifact steps pending at last inspection. This is the first same-SHA firmware run triggered by the FRP runtime path-filter fix. Verify completion; no L3 claim yet.
+- Backup SHA verified above; never write to it.
 
-## Active task
+## Active tasks
 
-- Target BusyBox disables `CONFIG_MKTEMP`; FRP runtime crontab and credential/config backup staging must not call it. The first implementation migrated staging to private mode-0700 directories, but the committed candidate suffix was accidentally a literal dollar rather than a PID, and the source checker retained an obsolete `mktemp` marker.
-- Use POSIX special parameter `${$}` to generate process-specific staging candidates, with 16 bounded collision attempts and `umask 077`. Preserve mode-0600 config files, atomic same-filesystem publication, paired rollback, and cleanup of only known files/empty stage directories.
-- Fix the source checker and keep the collision/allocation-failure regression cases aligned with the shell implementation. Add XY-C1 push-filter and input-detector regression coverage for both deployed runtime scripts.
+- Finish FRP runtime replacement for disabled BusyBox `CONFIG_MKTEMP`: correct the remaining fixture expectation to use the actual POSIX shell PID token `${$}`. The two launch/config allocators use bounded exclusive mkdir, mode-0700 private staging dirs, mode-0600 credential files, same-filesystem rename, and bounded retry.
+- Preserve the repaired full `dev_log.md`; future entries must be prepended, never replace the historic log.
+- Independent COMGT test failure on ancestor #46503115977 remains open: `test_long_diagnostic_text_is_bounded` computes `available - 3` while its 8-byte guard leaves only 2 bytes. Correct the test buffer/guard calculation, not the already-bounded production append helper, unless further evidence contradicts this.
 
 ## Verification boundary
 
-- The previous exact-head FRP workflow is FAIL, not a pass. The correction requires a fresh exact-head FRP lifecycle PASS with source-contract validation.
-- The path-filter correction must cause the next FRP runtime-source commit to run XY-C1; require production-input detection, Build XY-C1, TRX verification and artifact upload on one SHA before L3. No target BusyBox runtime or hardware L4 claim.
+- FRP is not PASS yet. Require exact-SHA lifecycle workflow success through the Python source contract and every runtime test.
+- AI docs requires full newest-entry log retention and archival integrity. Verify it on the new commit.
+- XY-C1 must complete Build, TRX output verification and artifact upload on one exact production-source SHA before L3. No MIPS/uClibc router runtime or hardware L4 claim.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact Actions. Fix any FRP source/test failure; separately resolve the COMGT diagnostic-bound regression if still failing. Verify same-SHA XY-C1 Build/TRX/artifact after the new filter. Continue independent work while jobs are pending. Do not repeat startup recovery or touch the frozen backup.
+Fetch live main and exact Actions for the newest commit. Confirm FRP and AI docs pass; inspect XY-C1 Build/TRX/artifact. In parallel, fix the independent COMGT long-diagnostic regression as a test-only capacity/underflow correction, add the guard assertion, then commit and verify that exact SHA. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; doc edits are conditional on material changes. Preserve the historical milestone ledger.
+Preserve the historical milestone ledger below. Handoff edits are conditional on material state changes; never create documentation-only no-op commits.
 
 # Cross-session execution mandate
 

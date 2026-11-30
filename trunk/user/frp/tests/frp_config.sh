@@ -146,7 +146,7 @@ frp_collision_dir="$frp_runtime_dir/.frp-test-stage.${$}.0"
 mkdir "$frp_collision_dir" || fail "could not prepare allocator collision"
 frp_allocated_dir=$(frp_create_private_stage_dir "$frp_runtime_dir" "frp-test-stage") ||
 	fail "private directory allocation failed after a name collision"
-[ "$frp_allocated_dir" = "$frp_runtime_dir/.frp-test-stage.$.1" ] ||
+[ "$frp_allocated_dir" = "$frp_runtime_dir/.frp-test-stage.${$}.1" ] ||
 	fail "allocator did not advance past its occupied first candidate"
 expect_mode "$frp_allocated_dir" 700
 rmdir "$frp_allocated_dir" "$frp_collision_dir"
