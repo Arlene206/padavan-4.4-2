@@ -16,6 +16,7 @@ rules = read("trunk/user/shadowsocks/scripts/ss-rules")
 shadowsocks = read("trunk/user/shadowsocks/scripts/shadowsocks.sh")
 gfwcreate = read("trunk/user/shadowsocks/ss/gfwcreate.lua")
 gfw_update = read("trunk/user/shadowsocks/scripts/update_gfwlist.sh")
+stage_test = read("trunk/user/scripts/tests/dnsmasq_dom_dir_security.sh")
 
 assert "stat -c %u" in helper and "stat -c %a" in helper
 assert '[ ! -L "$dnsmasq_dom_directory" ]' in helper
@@ -55,6 +56,9 @@ assert 'mkdir -m 700 "$dnsmasq_dom_stage_dir"' in helper
 assert '.gfwlist-stage.$.' in helper
 assert "--stage" in helper and "dnsmasq_dom_attempt" in helper
 assert r"%.gfwlist%-stage%.%d+%.%d+" in lua_text
+assert 'assert_stage_path "$stage_file_one"' in stage_test
+assert 'assert_stage_path "$stage_concurrent_one"' in stage_test
+assert 'concurrent stage allocators collided' in stage_test
 assert 'os.rename(stage_file, "/tmp/dnsmasq.dom/gfwlist_list.conf")' in lua_text
 assert 'os.execute("chmod 644 " .. stage_file)' in lua_text
 assert "out:close()" in lua_text and "discard_stage()" in lua_text

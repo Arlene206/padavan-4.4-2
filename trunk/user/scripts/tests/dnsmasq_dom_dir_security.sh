@@ -127,6 +127,24 @@ assert_stage_path()
 assert_stage_path "$stage_file_one"
 assert_stage_path "$stage_file_two"
 [ "$stage_file_one" != "$stage_file_two" ] || fail "stage allocator reused a live path"
+
+# Concurrent helpers must not allocate the same live staging directory.
+stage_output_one="$tmp/stage-output-one"
+stage_output_two="$tmp/stage-output-two"
+sh "$helper" --stage "$private_parent" > "$stage_output_one" &
+stage_job_one=$!
+sh "$helper" --stage "$private_parent" > "$stage_output_two" &
+stage_job_two=$!
+wait "$stage_job_one" || fail "first concurrent stage allocation failed"
+wait "$stage_job_two" || fail "second concurrent stage allocation failed"
+stage_concurrent_one=$(cat "$stage_output_one")
+stage_concurrent_two=$(cat "$stage_output_two")
+assert_stage_path "$stage_concurrent_one"
+assert_stage_path "$stage_concurrent_two"
+[ "$stage_concurrent_one" != "$stage_concurrent_two" ] || fail "concurrent stage allocators collided"
+rm -f "$stage_concurrent_one" "$stage_concurrent_two"
+rmdir "${stage_concurrent_one%/*}" "${stage_concurrent_two%/*}"
+echo "concurrent private GFWList stage allocation: PASS"
 stage_dir_one=${stage_file_one%/*}
 stage_dir_two=${stage_file_two%/*}
 assert_owner_and_mode "$stage_dir_one" 700
