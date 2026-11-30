@@ -1,3 +1,11 @@
+## 2026-11-30 — Remove privileged HTTPD NAT output redirection through shared /tmp
+
+- `ej_nat_table()` redirected privileged `iptables` output to predictable `/tmp/nat.log`. A local user able to plant that path could make a root HTTPD request truncate an arbitrary file through a symlink; a FIFO could block the request during shell redirection.
+- Replaced the file round-trip with a fixed-command `popen()` pipe and `pclose()` wait-status handling. Added GNU89/Werror ASan/UBSan coverage for captured output, nonzero child status and invalid inputs; the focused HTTPD workflow now checks the source and test.
+- Exact-head HTTPD and XY-C1 Build/TRX/artifact validation pending.
+
+---
+
 ## 2026-11-30 — Repair LPRng Checkread checker false positive
 
 - Dedicated Checkread workflow #46449783930 on `0158d57458f9a953043a20370e3095b78c363f20` stopped at source-check step 3; compilation and FIFO runtime were skipped. The failing assertion `"stat(" not in policy` also matched the substring inside `fstat()` in a descriptive comment, so it did not actually distinguish pathname stat from descriptor fstat.

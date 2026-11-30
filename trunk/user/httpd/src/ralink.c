@@ -49,6 +49,7 @@
 #include "httpd_html_output_policy.h"
 #include "httpd_json_output_policy.h"
 #include "httpd_dnsmasq_lease_file_policy.h"
+#include "httpd_command_stream_policy.h"
 
 static FILE *
 open_httpd_lease_stream(const char *path)
@@ -380,7 +381,7 @@ ej_nat_table(int eid, webs_t wp, int argc, char **argv)
 	int ret, sw_mode;
 	char line[256], tmp[256], target[16], proto[16], src[24], dst[24];
 	char *range, *host, *port, *ptr, *val;
-	char *nat_argv[] = {"iptables", "-t", "nat", "-nxL", NULL};
+	int command_status;
 
 	ret = 0;
 	sw_mode = nvram_get_int("sw_mode");
@@ -415,9 +416,7 @@ ej_nat_table(int eid, webs_t wp, int argc, char **argv)
 //		ret += websWrite(wp, "Source             Destination        Proto Port Range  Redirect to     Local port\n");
 //                                    255.255.255.255/24 255.255.255.255/24 other 65535:65535 255.255.255.255 65535:65535
 
-		_eval(nat_argv, ">/tmp/nat.log", 3, NULL);
-
-		fp = fopen("/tmp/nat.log", "r");
+		fp = httpd_command_stream_open("iptables -t nat -nxL");
 		if (fp == NULL)
 			return ret;
 
@@ -469,7 +468,11 @@ ej_nat_table(int eid, webs_t wp, int argc, char **argv)
 			ret += write_escaped_html_column(wp, port ? : range, 11);
 			ret += websWrite(wp, "\n");
 		}
-		fclose(fp);
+		command_status = httpd_command_stream_close(fp);
+		if (command_status < 0 || !WIFEXITED(command_status) ||
+		    WEXITSTATUS(command_status) != 0)
+			logmessage(LOGNAME, "iptables NAT table listing command failed (status=%d)",
+				   command_status);
 	}
 
 	return ret;

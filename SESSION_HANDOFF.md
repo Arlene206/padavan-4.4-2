@@ -2,34 +2,32 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; LPRng Checkread source SHA `0158d57458f9a953043a20370e3095b78c363f20`. This follow-up corrects a false-positive assertion in its Python checker only.
-- Bootstrap recovery completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- No MIPS toolchain or physical router is available; hardware L4 is not claimed.
+- Repository: `Arlene206/padavan-4.4-2`; HTTPD NAT pipe slice based on main `431ab00e4d344466cf7d251dffecf5281c52bde0`.
+- Startup recovery completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+- No local MIPS toolchain or physical router is available; hardware L4 is unverified.
 
 ## Verified milestones
 
-- Shared POSIX `file_lock()` source `fc8ec40c`: dedicated GNU89/Werror/ASan/UBSan regression #46443620309 PASS; Process inventory/umbrella, NVRAM and selected MiniUPnP/802.1x checks passed; AI byte-cap correction #46444109747 PASS.
-- Networkmap ARP/IBOX/NBNS alignment source `73707513` plus fixture/checker follow-ups `16f5e7b3`, `2eeb7deb`, `305ec7a7`, `f42ca417`: exact Networkmap #46446335329 PASS.
-- HTTPD DNSMasq lease hardening `6b9fd1ec869075d951744be562d40210604f57e7`: HTTPD #46446891281 and AI #46446891102 PASS; Process, NVRAM, MiniUPnP and 802.1x PASS. XY-C1 #46446891030 PASS on exact SHA, including Build, TRX and artifact.
-- Networkmap lease helper source `5acea045eda5fe73ce3813ba86159f2432bd04aa`: dedicated Networkmap #46448234101 PASS; selected Process/MiniUPnP/802.1x/AI checks PASS. NVRAM #46448234002 was CANCELLED; XY-C1 #46448233920 had remained in progress at last check.
-- HTTPD VPN lease reader source `89dd52060fac14045c5aa6ebeba1a3feaf00d195`: HTTPD #46448795670, AI #46448795627, Process #46448795946, MiniUPnP select/UDP/NFQUEUE and 802.1x passed. NVRAM #46448795755 later PASS; XY-C1 #46448797161 remained in progress at last check.
-- LPRng Checkread FIFO source `0158d57458f9a953043a20370e3095b78c363f20`: production uses nonblocking open → fstat/regular-file gate → restore blocking mode. LPRng SIGCHLD #46449783940, Process #46449784014, AI #46449783985, MiniUPnP select/UDP/NFQUEUE and 802.1x PASS. Dedicated Checkread workflow #46449783930 failed before compilation because its Python contract asserted the substring `"stat("` was absent, which also matches the legitimate `fstat()` in the policy comment; fix is checker-only.
-- XY-C1 #46449784056 and NVRAM #46449784016 on `0158d574` were still in progress at last poll. Build/TRX/artifact not yet claimed.
+- HTTPD DNSMasq lease source `6b9fd1ec869075d951744be562d40210604f57e7`: dedicated #46446891281, AI #46446891102, Process #46446890979, NVRAM #46446891028, MiniUPnP NFQUEUE/select/UDP and 802.1x PASS; XY-C1 Build/TRX/artifact PASS on the exact SHA.
+- Networkmap DNSMasq lease source `5acea045eda5fe73ce3813ba86159f2432bd04aa`: dedicated #46448234101 PASS, AI #46448233859 and companion host checks PASS. NVRAM #46448234002 was cancelled; XY-C1 #46448233920 had no completed result at last checkpoint.
+- HTTPD VPN lease source `89dd52060fac14045c5aa6ebeba1a3feaf00d195`: HTTPD #46448795670 and AI #46448795627 PASS; Process, MiniUPnP NFQUEUE/select/UDP and 802.1x PASS. NVRAM #46448795755 later PASS; XY-C1 #46448797161 remained in progress.
+- LPRng Checkread FIFO hardening source `0158d57458f9a953043a20370e3095b78c363f20` plus source-checker correction at `431ab00e4d344466cf7d251dffecf5281c52bde0`: LPRng #46450143082 PASS, AI #46450142802, Process and MiniUPnP/802.1x companions PASS. NVRAM #46449784016 PASS; XY-C1 #46449784056 was still running on the production-source SHA at last poll.
 
 ## Active task
 
-- Re-run LPRng Checkread source contract and FIFO regression after replacing the substring false positive with a pathname-call-specific assertion. The policy header itself contains no pathname `stat()` or `lstat()`; validation occurs using `fstat(fd, statb)` in the caller after nonblocking open.
-- After this checker repair passes, continue the next independent userland security/stability fix. Do not repeat the already passing LPRng SIGCHLD suite or earlier shared lock/Networkmap/HTTPD audits.
+- `ej_nat_table()` in HTTPD `ralink.c` executed privileged `iptables` with stdout redirected to predictable shared-`/tmp` path `/tmp/nat.log`, then reopened it. A planted symlink could redirect root output into an arbitrary file; a FIFO could block the request.
+- Replace this file round-trip with a fixed-command `popen()` read pipe and `pclose()` wait-status handling. Add GNU89/Werror/ASan/UBSan host coverage and an exact-source contract, wired into the focused HTTPD lease workflow.
+- Intended changed paths: HTTPD `ralink.c`, new command-stream policy header/test/source checker, focused HTTPD workflow, `dev_log.md`, `SESSION_HANDOFF.md`, and one compact HTTPD roadmap row.
 
 ## Verification boundary
 
-- Exact `0158d574`: LPRng Checkread job #46449783930 FAILED at step 3 only; compiler and FIFO test were skipped. Its failure is in the source-checker's overly broad `"stat("` substring assertion; no production/test failure observed yet.
-- The same SHA's LPRng SIGCHLD #46449783940, AI #46449783985, Process #46449784014, MiniUPnP NFQUEUE #46449784302/select #46449784082/UDP #46449784117 and 802.1x #46449784012 all PASS.
-- XY-C1 #46449784056 and NVRAM #46449784016 were still in progress at last poll. No exact Build/TRX/artifact or L4 claim yet.
+- NAT pipe change not yet committed or Action-verified. Require the new focused HTTPD workflow to pass the host regression and static contract on the exact SHA.
+- The production-source edit also requires XY-C1 input detector, Build, TRX and artifact upload on that exact SHA before L3 is claimed. Physical router L4 remains unverified.
+- No pending action is a reason to wait before pursuing independent work.
 
 ## Exact first action for the next GPT
 
-Inspect Actions for the checker-fix SHA. Require the LPRng source contract and GNU89/Werror/ASan/UBSan FIFO regression to PASS, then inspect exact-source XY-C1 Build/TRX/artifact and NVRAM. Continue independent work while pending; do not wait or re-audit already passing suites.
+Inspect the exact-SHA HTTPD command-pipe regression and XY-C1 Build/TRX/artifact. Fix real failures; otherwise continue with the next independent userland security/stability issue. Do not repeat bootstrap recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
