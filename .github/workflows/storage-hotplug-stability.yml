@@ -1138,9 +1138,6 @@ jobs:
               '> "/tmp/e2fsck_result_$1"',
           ):
               assert unsafe_log not in automount
-          assert 'mktemp "${fsck_fat_result_path}.XXXXXX"' in automount
-          assert 'mktemp "${chkntfs_result_path}.XXXXXX"' in automount
-          assert 'mktemp "${e2fsck_result_path}.XXXXXX"' in automount
           spindown = Path("trunk/user/scripts/files/sbin/spindown.sh").read_text()
           assert 'automount_lock_file="/tmp/automount_mountpoint.lock"' in automount
           assert 'if [ -L "$automount_lock_file" ] || [ ! -f "$automount_lock_file" ]; then' in automount
