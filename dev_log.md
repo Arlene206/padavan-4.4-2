@@ -1,3 +1,10 @@
+## 2026-11-30 — Correct RC integer source-contract helper name
+
+- Exact NVRAM workflow #46518194482: the new checked-integer C regression passed under ASan/UBSan; all previous NVRAM transaction, lock, compaction, rehash and snapshot tests also passed. The only failure was a Python source-contract typo that expected `rc_nvram_legacy_publish_and_unset()` instead of the actual existing helper `nvram_legacy_publish_and_unset()`.
+- Corrected the two contract assertions to match the real helper. No production code changed in this follow-up; the exact workflow rerun is pending.
+
+---
+
 ## 2026-11-30 — Reject out-of-range RC NVRAM integer conversions
 
 - `rc.c` used `atoi()` on persistent `mr_ttl_fix` and `front_leds` values before legacy NVRAM migration. ISO C leaves `atoi()` behavior undefined when the decimal result is outside `int`; malformed flash state could invoke undefined conversion while startup decides which keys to publish and delete. Two LED command arguments used the same unchecked conversion.

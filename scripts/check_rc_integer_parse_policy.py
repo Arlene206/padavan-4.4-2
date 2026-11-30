@@ -29,14 +29,14 @@ migration = body(SOURCE, "nvram_migrate_legacy_setting(")
 migration_compact = re.sub(r"\s+", "", migration)
 assert "rc_atoi_checked(source_value,&parsed_source)" in migration_compact
 assert migration_compact.index("rc_atoi_checked(") < migration_compact.index(
-    "rc_nvram_legacy_publish_and_unset("
+    "nvram_legacy_publish_and_unset("
 ), "range validation must precede deletion of the original NVRAM key"
 
 front_leds = body(SOURCE, "nvram_migrate_legacy_front_leds(")
 front_compact = re.sub(r"\s+", "", front_leds)
 assert "rc_atoi_checked(source_value,&front_leds)" in front_compact
 assert front_compact.index("rc_atoi_checked(") < front_compact.index(
-    "rc_nvram_legacy_publish_and_unset("
+    "nvram_legacy_publish_and_unset("
 ), "front_leds overflow must preserve the original NVRAM key"
 
 assert SOURCE.count("rc_atoi_checked(argv[1], &power_on)") == 2
