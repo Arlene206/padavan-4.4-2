@@ -1,3 +1,12 @@
+## 2026-11-30 14:10 UTC+8 — Bound VPN server lease append EINTR retries
+
+- Base main SHA: `0518538d167b484bc2637baba33d3a0b9587582d`; resulting SHA: THIS COMMIT (resolve from live main during the next recovery).
+- Scope: `trunk/user/rc/src/vpn_server_lease_policy.h`, `trunk/user/rc/src/tests/vpn_server_lease_policy.c`, `.github/workflows/vpn-server-stability.yml`, and `scripts/check_vpn_server_lifecycle.py`.
+- Defect: `vpn_server_lease_append_record()` retried `write()` indefinitely on consecutive EINTR results. A signal storm could keep the PPP lease publication callback spinning rather than returning a bounded error.
+- Fix: use the shared eight-consecutive-EINTR policy; successful partial writes reset the retry budget. On exhaustion, return failure with the original EINTR status so the caller's existing append rollback runs.
+- Regression: the lease-policy test injects three transient EINTR failures and checks successful publication, then injects more than the retry budget and verifies bounded failure without fsync. The VPN workflow now compiles/runs this previously unwired test under GNU89, Werror, ASan and UBSan; its source checker asserts the production retry order.
+- Validation: no local repository checkout was available for a local compile. Exact-head VPN Actions and same-source XY-C1 Build/TRX/artifact verification are PENDING for THIS COMMIT. No MIPS firmware or hardware L4 result is claimed.
+
 ## 2026-11-29 — Preserve last-good GFWList on empty input
 
 - Added an explicit nonempty-domain check after reading the complete GFWList source and before allocating a stage. An empty or entirely-invalid list now exits without replacing the previous DNSMasq domain list.

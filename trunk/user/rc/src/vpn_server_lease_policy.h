@@ -7,6 +7,8 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "rc_io_retry_policy.h"
+
 #define VPN_SERVER_LEASE_IFNAME_SIZE 16
 #define VPN_SERVER_LEASE_FIELD_SIZE 64
 #define VPN_SERVER_LEASE_LINE_SIZE 256
@@ -146,6 +148,7 @@ vpn_server_lease_append_record(int fd, const char *record, size_t record_length)
 {
 	size_t written = 0;
 	ssize_t result;
+	unsigned int interruptions = 0;
 
 	if (fd < 0 || !record || record_length == 0) {
 		errno = EINVAL;
@@ -153,13 +156,15 @@ vpn_server_lease_append_record(int fd, const char *record, size_t record_length)
 	}
 	while (written < record_length) {
 		result = write(fd, record + written, record_length - written);
-		if (result < 0 && errno == EINTR)
+		if (result < 0 &&
+		    rc_io_retry_on_eintr(errno, &interruptions))
 			continue;
 		if (result <= 0) {
 			if (result == 0 || errno == 0)
 				errno = EIO;
 			return -1;
 		}
+		rc_io_retry_progress(&interruptions);
 		written += (size_t)result;
 	}
 	if (fsync(fd) != 0)

@@ -54,6 +54,8 @@ rc_header=read("trunk/user/rc/src/rc.h")
 lock=read("trunk/user/rc/src/vpn_server_lifecycle_lock.h")
 lease_lock=read("trunk/user/rc/src/vpn_server_lease_lock.h")
 lease_lock_test=read("trunk/user/rc/src/tests/vpn_server_lease_lock.c")
+lease_policy=read("trunk/user/rc/src/vpn_server_lease_policy.h")
+lease_policy_test=read("trunk/user/rc/src/tests/vpn_server_lease_policy.c")
 rc=read("trunk/user/rc/src/rc.c")
 services=read("trunk/user/rc/src/services.c")
 boot_services=body(services,"int\nstart_services_once(int is_ap_mode)")
@@ -184,6 +186,21 @@ require("fork()" in lease_lock_test and "select(" in lease_lock_test and
         "mkfifo(path, 0600)" in lease_lock_test and
         "errno == ENXIO" in lease_lock_test,
         "shared lease lock ownership/contention regression incomplete")
+lease_append=body(lease_policy,"vpn_server_lease_append_record(int fd")
+ordered(lease_append,[
+    "unsigned int interruptions = 0;",
+    "write(fd, record + written, record_length - written)",
+    "rc_io_retry_on_eintr(errno, &interruptions)",
+    "if (result <= 0)",
+    "rc_io_retry_progress(&interruptions)",
+    "written += (size_t)result",
+    "fsync(fd)"
+],"VPN lease append must bound consecutive EINTR retries")
+require("lease_test_write_eintr_remaining = 3" in lease_policy_test and
+        "RC_IO_MAX_EINTR_RETRIES + 1U" in lease_policy_test and
+        "lease_test_write_calls" in lease_policy_test and
+        "lease_test_fsync_calls == 0" in lease_policy_test,
+        "VPN lease append EINTR regression must cover progress and retry exhaustion")
 
 require("attempt++ >= wait_seconds" in lock,"lock retry must be bounded")
 

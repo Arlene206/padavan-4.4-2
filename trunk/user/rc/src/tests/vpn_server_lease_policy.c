@@ -7,8 +7,38 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <sys/wait.h>
+static ssize_t vpn_server_lease_test_write(int fd, const void *buffer, size_t length);
+static int vpn_server_lease_test_fsync(int fd);
+#define write vpn_server_lease_test_write
+#define fsync vpn_server_lease_test_fsync
 #include "vpn_server_lease_policy.h"
+#undef fsync
+#undef write
 #include "vpn_server_lease_lock.h"
+
+
+static unsigned int lease_test_write_eintr_remaining;
+static unsigned int lease_test_write_calls;
+static unsigned int lease_test_fsync_calls;
+
+static ssize_t
+vpn_server_lease_test_write(int fd, const void *buffer, size_t length)
+{
+	++lease_test_write_calls;
+	if (lease_test_write_eintr_remaining > 0) {
+		--lease_test_write_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	return write(fd, buffer, length);
+}
+
+static int
+vpn_server_lease_test_fsync(int fd)
+{
+	++lease_test_fsync_calls;
+	return fsync(fd);
+}
 
 static int
 read_one(const unsigned char *bytes, size_t length, char *line, size_t line_size,
@@ -179,13 +209,34 @@ main(void)
 		char path[] = "/tmp/vpns-append-test.XXXXXX";
 		int fd = mkstemp(path);
 		assert(fd >= 0);
+		lease_test_write_eintr_remaining = 3;
+		lease_test_write_calls = 0;
+		lease_test_fsync_calls = 0;
 		assert(vpn_server_lease_append_record(fd, valid, sizeof(valid) - 1) == 0);
+		assert(lease_test_write_calls == 4);
+		assert(lease_test_fsync_calls == 1);
 		assert(lseek(fd, 0, SEEK_SET) == 0);
 		assert(read(fd, line, sizeof(line)) == (ssize_t)(sizeof(valid) - 1));
 		assert(memcmp(line, valid, sizeof(valid) - 1) == 0);
 		assert(close(fd) == 0);
 		unlink(path);
 	}
+	{
+		char path[] = "/tmp/vpns-eintr-budget-test.XXXXXX";
+		int fd = mkstemp(path);
+		assert(fd >= 0);
+		lease_test_write_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+		lease_test_write_calls = 0;
+		lease_test_fsync_calls = 0;
+		errno = 0;
+		assert(vpn_server_lease_append_record(fd, valid, sizeof(valid) - 1) == -1);
+		assert(errno == EINTR);
+		assert(lease_test_write_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+		assert(lease_test_fsync_calls == 0);
+		assert(close(fd) == 0);
+		assert(unlink(path) == 0);
+	}
+
 	{
 		int fd = open("/dev/full", O_WRONLY | O_APPEND);
 		if (fd >= 0) {
