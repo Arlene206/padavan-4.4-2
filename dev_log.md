@@ -1,3 +1,15 @@
+## 2026-11-30 09:44 CST (UTC+8) — Correct rollback fsync regression expectation
+
+- Parent main SHA: 4e6e804709a59ab222909a11b0b862efcff1087e.
+- Exact DNSMasq lifecycle #46330544666 and Process lifecycle regression #46330544641 both reached the GNU89/Werror/ASan/UBSan dnsmasq_file test and failed only at the assertion in dnsmasq_file.c:762.
+- The test expected +14 fsync calls. Inspection of the helper shows three backup links cost 6 parent syncs, two successful staged publishes cost 4 (destination and stage parents), first rollback pass costs 4, and retry of the pending restored member costs 2; the correct total is +16. Changed only this test oracle.
+- Production rollback-retry logic was exercised to this assertion; no test result is claimed until the corrected exact-SHA workflows pass.
+- Exact 4e6 AI handoff #46330544636 and Process inventory #46330544662 PASS. XY-C1 #46330544680 production-input detection PASS / Build IN_PROGRESS; NVRAM audit #46330544777 IN_PROGRESS at last observation.
+- Resulting commit: THIS COMMIT.
+- Next: inspect exact-head DNSMasq and Process lifecycle runs; if green, return to cross-userland P1 reliability/security work.
+
+---
+
 ## 2026-11-30 09:12 CST (UTC+8) — Retry generated-file publisher rollback sync failures
 
 - Parent main SHA: 0ac4cbc0ae3e533587ef761a508b948154ffd7bc.

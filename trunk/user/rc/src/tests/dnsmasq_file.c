@@ -759,7 +759,7 @@ test_publish_set_second_rename_failure_restores_all_published_paths(
         mock_publish_failure_after_selected_rename) == -1);
     fsync_fail_call = -1;
     assert(mock_publish_inject_rollback_fsync_failure == 0);
-    assert(fsync_call_count == fsync_calls_before + 14);
+    assert(fsync_call_count == fsync_calls_before + 16);
     assert(errno == EIO);
     read_exact(first, "old-first\n");
     read_exact(second, "old-second\n");
