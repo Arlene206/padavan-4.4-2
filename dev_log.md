@@ -1,3 +1,10 @@
+## 2026-11-30 — Trigger BusyBox regression for logical-ring compatibility refinement
+
+- The logical-ring compatibility follow-up changed the policy helper/test, but the dedicated BusyBox workflow path filters initially watched only the earlier shmat header/test. Added the new layout header and regression C file to both push and pull_request path lists so future edits cannot bypass host validation.
+- Current 4db348e... local GNU89/Werror/ASan/UBSan test is PASS; exact-head CI will be triggered by this workflow-only commit. XY-C1 #46489344270 on the preceding source SHA remained in progress at last poll.
+
+---
+
 ## 2026-11-30 — Preserve larger stale SysV segments in logread layout validation
 
 - Compatibility review found a pre-existing shared-memory segment can be larger than the current syslogd logical ring after a configuration change or unclean restart. shmget(KEY_ID, 0, 0) returns the existing segment; syslogd writes its configured ring size into the header while the kernel segment may remain larger.

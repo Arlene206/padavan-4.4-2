@@ -2,31 +2,32 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Main contains BusyBox logread shared-memory metadata hardening at dcfb5f53eb2e9de936ae6f0f39a437e726ff9f37; this follow-up relaxes only the logical-ring upper bound to preserve compatibility with an existing SysV segment larger than the current configured ring.
+- Repository: Arlene206/padavan-4.4-2. Main before the current CI-path follow-up: 4db348eb485a75c869c0c8869b280c6196e6bc9d. That commit relaxes logread header validation to allow a logical ring smaller than an existing larger SysV segment, while bounding it within the actual segment.
 - Startup recovery was completed once. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never write to it. PR #1 remains closed/unmerged. Direct-to-main only; no branches or PRs.
 
 ## Verified milestones and exact-SHA evidence
 
-- Logread sentinel fix: host regression #46486409242 PASS on 3372f798ba74309d47ab3889ba3a5958e565b148; XY-C1 #46487062139 PASS on c24a1e925e83e12ec25e7cc5ca64266ae5867683, including Build, TRX verification and artifact upload.
-- Logread shared-memory metadata slice dcfb5f53...: exact BusyBox workflow #46488808247 PASS (shmat sentinel C test, shared-memory layout C test, source checker). XY-C1 #46488807873 was in progress at Build-preparation steps at last poll; Build, TRX and artifact were still pending.
-- On dcfb5f53..., Process inventory #46488807919, MiniUPnP UDP #46488807917, NFQUEUE #46488807921, select #46488807928, 802.1x #46488807975 and AI handoff #46488807944 passed. USB hotplug #46488808243 and process lifecycle #46488807907 were still running.
-- LPD printer-lock and transactional busy-state publication regression #46485620902 PASS on a50f30540f5efd9d7910661776b83fc1ef92bc83; U2EC PipeHandle regression #46484238430 PASS on 8336a78ebfeab6d4be6983b0a7f8c442d0e01d8a.
+- Original logread shmat sentinel fix host workflow #46486409242 PASS on 3372f798ba74309d47ab3889ba3a5958e565b148; XY-C1 #46487062139 PASS on c24a1e925e83e12ec25e7cc5ca64266ae5867683 (Build, TRX and artifact upload).
+- First shared-memory metadata implementation dcfb5f53eb2e9de936ae6f0f39a437e726ff9f37: BusyBox workflow #46488808247 PASS on that SHA, including both C regressions and source checker. Follow-up 4db348eb485a75c869c0c8869b280c6196e6bc9d relaxed the size check for oversized stale segments and passed locally under GNU89/Werror/ASan/UBSan.
+- XY-C1 #46489344270 on 4db348e... and Process inventory #46489344253 were IN_PROGRESS; NVRAM audit #46489344009 was QUEUED at last poll. MiniUPnP NFQUEUE #46489344483, select #46489344339 and UDP #46489344587 were also running.
+- The dedicated BusyBox workflow path filter did not yet include the new metadata helper/test, so its exact-head rerun is being enabled in this CI-path-only follow-up.
+- LPD printer-lock + transactional busy-state regression #46485620902 PASS on a50f30540f5efd9d7910661776b83fc1ef92bc83; U2EC PipeHandle regression #46484238430 PASS on 8336a78ebfeab6d4be6983b0a7f8c442d0e01d8a.
 
 ## Active task
 
-- Compatibility review caught a pre-existing shared-memory segment can be larger than the current syslogd logical ring after a configuration change or unclean restart. shmget(KEY_ID, 0, 0) returns the existing segment; syslogd writes its configured ring size into the header while the kernel segment may remain larger.
-- Header validation now requires 0 < logical_size <= kernel segment capacity - data_offset - 1, rather than exact equality. Tail remains bounded by logical size, and the reserved NUL at data[logical_size] remains safely indexable. Tests explicitly preserve the larger-segment/smaller-logical-ring case while rejecting any advertised size beyond the mapping.
-- The first version's host workflow #46488808247 passed all C tests and source checker; this compatibility refinement has its own exact-head validation pending.
+- Logread now validates the kernel segment length before mapping and, under its reader semaphore, checks that the logical syslogd ring fits the segment, tail remains inside that logical ring, the reserved NUL is present, and the saved cursor stays in range.
+- A compatibility review found the backing SysV segment may be larger than the current logical ring after config changes or unclean restarts. Header validation is now 0 < data_size <= kernel_segment_capacity - data_offset - 1, not exact equality. The regression covers this valid larger-segment/smaller-ring case.
+- The follow-up C policy test passed locally under GNU89/Werror/ASan/UBSan. This CI-only update adds both new helper/test paths to the dedicated BusyBox workflow's push and pull_request filters; exact-head host and XY-C1 checks will run again.
 
 ## Verification boundary
 
-- The revised policy test passed locally using GNU89, -Wall -Wextra -Werror, ASan and UBSan.
-- The first metadata-hardening SHA #46488808247 BusyBox host workflow is PASS, but does not contain this follow-up relaxation. The follow-up must pass the same workflow on its own SHA.
-- XY-C1 Build/TRX/artifact for dcfb5f53... was still pending at last poll; this follow-up also changes production code and must be validated on its own exact SHA.
+- First metadata SHA dcfb5f53 has BusyBox host workflow PASS, but it predates the oversized-segment compatibility refinement. The new 4db348... revision needs its own host regression.
+- XY-C1 for 4db348... was still in progress at last poll; the current follow-up should trigger another same-source build. Require Build, TRX and artifact upload before target claim.
+- No router runtime or hardware L4 claim.
 
 ## Exact first action for the next GPT
 
-Fetch live main; verify exact-head BusyBox tests/checker and XY-C1 Build, TRX and artifact on the newest SHA. Then continue independent userland hardening while pending. Do not repeat startup recovery or touch the frozen backup.
+Fetch live main; inspect the exact-head BusyBox host workflow (two policy binaries + checker) and XY-C1 Build, TRX verification and artifact upload on the latest SHA. If either is pending, continue a separate userland stability/security fix. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
