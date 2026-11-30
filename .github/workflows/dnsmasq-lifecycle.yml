@@ -850,7 +850,7 @@ jobs:
               dnsmasq_file_helper, "dnsmasq_file_snapshot_set_restore("
           )
           publish_set_start = dnsmasq_file_helper.rindex(
-              "static inline int\\ndnsmasq_file_publish_set_with_ops("
+              "dnsmasq_file_publish_set_with_ops("
           )
           publish_set_body = function_body(
               dnsmasq_file_helper[publish_set_start:],

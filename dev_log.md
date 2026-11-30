@@ -1,3 +1,14 @@
+## 2026-11-30 11:02 CST (UTC+8) — Fix DNSMasq workflow function-name lookup
+
+- Parent main SHA: 2686dc144227286a807658c38ed6abb404c0fd3b.
+- Exact DNSMasq lifecycle #46331305980 failed in "Verify daemon start postconditions and RC exit status propagation" at embedded Python line 344. The failing expression called rindex("static inline int\\ndnsmasq_file_publish_set_with_ops("), which searched for literal backslash-n characters; the C helper has a real line break there.
+- Changed the workflow lookup to rindex("dnsmasq_file_publish_set_with_ops("). The existing brace-aware function_body() then extracts the actual definition. Production source and host tests remain unchanged.
+- Exact SHA 2686 AI handoff #46331306074, HTTPD #46331306017, 802.1x #46331306082, MiniUPnP select #46331305958, NFQUEUE #46331306156 and UDP #46331306079 PASS.
+- Resulting commit: THIS COMMIT.
+- Next: verify exact-head DNSMasq workflow; poll be69 XY-C1/NVRAM completion; then resume open WAN IPv6/BusyBox callback P1 work.
+
+---
+
 ## 2026-11-30 10:19 CST (UTC+8) — Refresh stale DNSMasq rollback source contracts
 
 - Parent main SHA: be69beb9607aad382a0efad3e386ca56220c7842.
