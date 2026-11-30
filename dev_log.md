@@ -1,3 +1,11 @@
+## 2026-11-30 — Prevent UDPXY status-page heap disclosure and truncated HTTP replies
+
+- Defects: `report_status()` cleared only `sizeof(bufsz)` bytes of its heap buffer, then sent `nlen` bytes even when `mk_status_page()` failed (which leaves the input capacity unchanged). A page-generation failure could therefore expose uninitialized heap contents. On success, the function used one `send()` and ignored short positive writes and `EINTR`, silently truncating the status page.
+- Clear the full allocation, guard capacity arithmetic against overflow, reject failed/zero/over-capacity page results before sending any bytes, and use the existing complete-send policy used by other HTTP responses. Preserve socket mode restoration and propagate send errors.
+- Extend the GNU89 HTTP-send policy regression with page-generation length gate boundaries and add an exact-source checker/workflow. Exact UDPXY/AI handoff/XY-C1 Actions pending; no router runtime claim.
+
+---
+
 ## 2026-11-30 — Include errno definitions in UDPXY pid-file write fixture
 
 - The rerun `#46375995443` progressed past the missing-link-symbol issue after test-only classifiers were added, then failed compilation because the fixture did not include `<errno.h>` for EAGAIN/EWOULDBLOCK/EPIPE/ECONNRESET. The test itself did not execute.

@@ -7,6 +7,16 @@
 
 typedef ssize_t (*udpxy_http_send_fn)(int, const void *, size_t, void *);
 
+/* Reject failed/truncated page generation before exposing the page buffer. */
+static inline int
+udpxy_http_status_page_ready(int generation_status, size_t page_length,
+                             size_t capacity)
+{
+    return generation_status == 0 && page_length > 0U &&
+           page_length <= capacity;
+}
+
+
 /* Complete a TCP response despite short writes and interruptible send calls. */
 static inline int
 udpxy_http_send_all_with(int fd, const void *buffer, size_t length,

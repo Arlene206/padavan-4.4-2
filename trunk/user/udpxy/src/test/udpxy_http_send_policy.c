@@ -111,6 +111,17 @@ test_sender_cannot_advance_past_remaining_bytes(void)
 }
 
 static void
+test_status_page_generation_gate(void)
+{
+    assert(udpxy_http_status_page_ready(0, 1U, 1U));
+    assert(udpxy_http_status_page_ready(0, 16U, 16U));
+    assert(!udpxy_http_status_page_ready(-1, 1U, 16U));
+    assert(!udpxy_http_status_page_ready(0, 0U, 16U));
+    assert(!udpxy_http_status_page_ready(0, 17U, 16U));
+    assert(!udpxy_http_status_page_ready(0, (size_t)-1, 16U));
+}
+
+static void
 test_empty_message_and_invalid_arguments(void)
 {
     assert(udpxy_http_send_all_with(7, NULL, 0U, zero_send, NULL) == 0);
@@ -130,6 +141,8 @@ main(void)
     test_fatal_error_is_propagated_without_retry();
     test_sender_cannot_advance_past_remaining_bytes();
     test_empty_message_and_invalid_arguments();
+    test_status_page_generation_gate();
     puts("UDPXY HTTP response complete-send regression: PASS");
+    puts("UDPXY HTTP status page send gate regression: PASS");
     return 0;
 }

@@ -859,9 +859,8 @@ report_status( int sockfd, const struct server_ctx* ctx, int options )
 {
     char *buf = NULL;
     int rc = 0;
-    ssize_t n = -1;
+    int err = 0;
     size_t nlen = 0, bufsz, i;
-    struct client_ctx *clc = NULL;
 
     enum {BLOCKING = 0, NON_BLOCKING = 1};
     enum {BYTES_HDR = 4096, BYTES_PER_CLI = 512};
@@ -869,40 +868,57 @@ report_status( int sockfd, const struct server_ctx* ctx, int options )
     assert( (sockfd > 0) && ctx );
 
     bufsz = BYTES_HDR;
-    for (i = 0, clc=ctx->cl; i < ctx->clmax; ++i, ++clc) {
-        if( ctx->cl[i].pid > 0 )
-            bufsz += BYTES_PER_CLI + strlen(clc->tail);
+    for (i = 0; i < ctx->clmax; ++i) {
+        if (ctx->cl[i].pid > 0) {
+            size_t tail_len = strlen(ctx->cl[i].tail);
+            if (tail_len > (size_t)-1 - BYTES_PER_CLI ||
+                bufsz > (size_t)-1 - BYTES_PER_CLI - tail_len) {
+                errno = EOVERFLOW;
+                return ERR_INTERNAL;
+            }
+            bufsz += BYTES_PER_CLI + tail_len;
+        }
     }
 
     buf = malloc(bufsz);
-    if( !buf ) {
+    if (!buf) {
         mperror(g_flog, ENOMEM, "malloc for %ld bytes for HTTP buffer "
-            "failed in %s", (long)bufsz, __func__ );
+            "failed in %s", (long)bufsz, __func__);
         return ERR_INTERNAL;
     }
 
-    (void) memset( buf, 0, sizeof(bufsz) );
+    /* Zero the full allocation; sizeof(bufsz) only clears the size_t itself. */
+    (void)memset(buf, 0, bufsz);
 
     nlen = bufsz;
-    rc = mk_status_page( ctx, buf, &nlen, options | MSO_HTTP_HEADER );
-
-    (void) set_nblock(sockfd, BLOCKING);
-        n = send( sockfd, buf, (int)nlen, 0 );
-        if( (-1 == n) && (EINTR != errno) ) {
-            mperror(g_flog, errno, "%s: send", __func__);
-            rc = ERR_INTERNAL;
-        }
-    (void) set_nblock(sockfd, NON_BLOCKING);
-
-    if( 0 != rc ) {
-        TRACE( (void)tmfprintf( g_flog, "Error generating status report\n" ) );
+    errno = 0;
+    rc = mk_status_page(ctx, buf, &nlen, options | MSO_HTTP_HEADER);
+    if (!udpxy_http_status_page_ready(rc, nlen, bufsz)) {
+        if (errno == 0)
+            errno = (rc == 0) ? EOVERFLOW : EIO;
+        TRACE((void)tmfprintf(g_flog,
+            "Status page generation failed or returned an invalid length "
+            "(rc=%d, length=%lu, capacity=%lu)\n",
+            rc, (unsigned long)nlen, (unsigned long)bufsz));
+        free(buf);
+        return ERR_INTERNAL;
     }
-    else {
-        /* DEBUG only
-        TRACE( (void)tmfprintf( g_flog, "Saved status buffer to file\n" ) );
-        TRACE( (void)save_buffer(buf, nlen, "/tmp/status-udpxy.html") );
-        */
+
+    (void)set_nblock(sockfd, BLOCKING);
+    if (udpxy_http_send_all_with(sockfd, buf, nlen,
+                                 udpxy_http_socket_send, NULL) < 0) {
+        err = errno ? errno : EIO;
+        errno = err;
+        if (!no_fault(err))
+            mperror(g_flog, err, "%s: send", __func__);
+        else
+            TRACE(mperror(g_flog, err, "%s: send", __func__));
+        rc = ERR_INTERNAL;
     }
+    (void)set_nblock(sockfd, NON_BLOCKING);
+
+    if (rc != 0)
+        TRACE((void)tmfprintf(g_flog, "Error sending status report\n"));
 
     free(buf);
     return rc;
