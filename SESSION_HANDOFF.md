@@ -2,33 +2,34 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Parent main before this source slice: `cc2073a68a71d06fc8dbb7d038a8e6a99e4602c3`.
+- Repository: `Arlene206/padavan-4.4-2`. Main at checkpoint preparation: `c727298df00473a348a7c07558f4eb52ef663249`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; keep it read-only.
 - Startup protocol and handoff recovery were completed once. Do not repeat bootstrap or audits already marked PASS.
-- Multi-file source changes use one complete Git tree/commit parented to refreshed main, then a non-force update with `expected_sha`.
+- Multi-file work is published as one complete Git tree/commit parented to refreshed main, then a non-force update with `expected_sha`.
 
 ## Active task
 
-1. **BusyBox TAR size bounds.** Commit `aa70d3224e35435e3f272a904c38e6fe9ba03036` checks octal/base-256 sizes against `OFF_T_MAX` before signed `off_t` conversion. Storage hotplug #46529490827 PASS. XY-C1 #46529788102 completed detector, Build, TRX and artifact upload; artifact `15432201817`, 12,877,368 bytes. L3 is verified for the TAR-size fix.
-2. **BusyBox PAX record bounds.** Commit `d3c0ba7d66172e83eff8c6c7d30a97138566b464` validates nonzero PAX record length against remaining data before pointer arithmetic. Storage hotplug #46530587423 PASS. Exact XY-C1 #46530587338 completed Build/TRX/artifact successfully; artifact `15432975651`, 12,877,567 bytes. L3 is verified for this source.
-3. **BusyBox empty symlink target.** This slice rejects NULL/empty tar symlink targets before filesystem writes or invalid `%s` diagnostics. GNU89 cases cover NULL, empty and nonempty targets; a host BusyBox USTAR fixture checks a type-2 entry with empty linkname is rejected without creating a symlink. Storage workflow compiles the safe-extract C policy under ASan/UBSan and runs the expanded archive fixture. XY-C1 allowlist and detector assertions are extended for both production paths.
-4. **NAND MTD logical mapping.** Commit `2292f137b361b126a74818ac5d16ff173ab57090` adds logical read mapping around bad erase blocks; follow-up `cc2073a68a71d06fc8dbb7d038a8e6a99e4602c3` has MTD policy #46531024831 PASS and XY-C1 #46530757464 Build/TRX/artifact PASS (artifact `15431282825`, 12,877,987 bytes). No physical flash L4 is claimed.
-5. **Handoff contract.** The PAX handoff heading repair `8ffab1d173f5e3aeaa74cb0c795df750b2043bdf` passed AI documentation #46530885046.
+1. **BusyBox TAR size and PAX parser hardening.** Negative/unrepresentable TAR member sizes are bounded against `OFF_T_MAX`; PAX record lengths are checked before pointer arithmetic. Storage runs #46529490827 and #46530587423 PASS. Exact descendant XY-C1 runs #46529788102 (TAR) and #46530587338 (PAX) passed Build/TRX/artifact.
+2. **BusyBox archive symlink validation.** Commit `7eb408bcc434adc0edd215473e0510b879002ef9` rejects NULL/empty symbolic-link targets before filesystem operations or invalid `%s` diagnostics. Storage #46532494245 PASS; AI handoff #46532494251 PASS; same-SHA XY-C1 #46532494287 Build/TRX/artifact PASS (artifact `15432697604`, 12,878,002 bytes). Process inventory/fail-closed and HTTPD auth checks passed. NVRAM audit #46532494318 was CANCELLED, not PASS.
+3. **NAND MTD bad-block mapping.** Commit `2292f137b361b126a74818ac5d16ff173ab57090` with source checker follow-up `cc2073a68a71d06fc8dbb7d038a8e6a99e4602c3` passed MTD policy #46531024831 and XY-C1 #46530757464 Build/TRX/artifact (artifact `15431282825`, 12,877,987 bytes). Physical flash L4 is not verified.
+4. **RAETH P1 DMA/RX.** Exact source/policy run #46397762008 PASS on `4cc61a9`; same-SHA XY-C1 #46397761981 Build/TRX/artifact PASS (artifact `15368303062`, 12,872,723 bytes). GE2 target fail-closed, RX length/budget guards, pseudo-netdev RTNL teardown and RX_2B_OFFSET alignment are host-verified/build-verified; MIPS/physical GE2 L4 remains open.
+5. **infosvr P1.** Production source `90c515943df91b7acea6e444354be63c5b04f7bd` has same-SHA XY-C1 #46477370694 Build/TRX/artifact PASS (artifact `15406412430`, 12,876,018 bytes). The packet test's file-scope insertion error was corrected in `65bf4a7`; a stale PASS-message assertion was then corrected in `0014f12`. Exact infosvr workflow #46478006970 PASS. Live broadcast/uClibc/physical L4 remains open.
+6. **Latest main change.** `c727298df00473a348a7c07558f4eb52ef663249` is a networkmap source-checker-only commit; it does not modify the above production slices.
 
 ## Verification boundary
 
-- TAR-size SHA `aa70d3224e35435e3f272a904c38e6fe9ba03036`: Storage #46529490827, Process #46529490805, NVRAM #46529491035 and AI #46529490835 PASS. Descendant XY-C1 #46529788102 Build/TRX/artifact PASS; artifact `15432201817`.
-- PAX SHA `d3c0ba7d66172e83eff8c6c7d30a97138566b464`: Storage #46530587423 PASS; Process #46530587337 PASS; XY-C1 #46530587338 Build/TRX/artifact PASS; artifact `15432975651`. Its AI check #46530587427 failed only on the stale active-heading name; subsequent docs repair #46530885046 PASS.
-- MTD SHA `2292f137b361b126a74818ac5d16ff173ab57090` with checker follow-up `cc2073a68a71d06fc8dbb7d038a8e6a99e4602c3`: MTD policy #46531024831 PASS; XY-C1 #46530757464 Build/TRX/artifact PASS; artifact `15431282825`.
-- Prior BusyBox archive overwrite symlink/hardlink fix had storage/ash PASS on `070e6a8fe9bf35e5e4c7f60474a7fea368311c3c`; do not re-audit without a new case.
-- No physical-router, flash-operation hardware or other L4 result is claimed.
+- BusyBox TAR size: Storage #46529490827 PASS; descendant XY-C1 #46529788102 Build/TRX/artifact PASS. PAX span: Storage #46530587423 PASS; exact XY-C1 #46530587338 Build/TRX/artifact PASS.
+- BusyBox empty symlink: Storage #46532494245 PASS; AI handoff #46532494251 PASS; exact XY-C1 #46532494287 Build/TRX/artifact PASS; artifact `15432697604`. NVRAM #46532494318 CANCELLED; do not infer a pass.
+- RAETH: exact RX source/policy #46397762008 PASS; XY-C1 #46397761981 Build/TRX/artifact PASS; artifact `15368303062`.
+- infosvr: production XY-C1 #46477370694 Build/TRX/artifact PASS; artifact `15406412430`. Corrected exact packet/source contract #46478006970 PASS on checker/test follow-up `0014f12`. Earlier #46477370721 and #46477576334 failed on test placement and a stale checker assertion respectively; both were superseded by corrected exact passes.
+- MTD bad-block mapping: #46531024831 PASS; XY-C1 #46530757464 Build/TRX/artifact PASS; artifact `15431282825`.
+- No physical-router, flash-operation hardware, MIPS/uClibc runtime or other L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Inspect this empty-symlink slice's exact Storage hotplug, XY-C1 and AI handoff runs. Confirm the safe-extract helper test and empty-linkname archive fixture executed; require same-SHA Build/TRX/artifact PASS before claiming L3.
-2. Inspect full Storage job logs if any new source/fixture step fails; fix real compile or runtime failures before changing unrelated code.
-3. Keep the backup frozen. Refresh main and every touched path before each write; stage multi-file edits in one complete tree and use expected-SHA non-force update.
-4. Continue a concrete userland stability/security defect while independent Actions are pending. Do not repeat bootstrap, protocol reads or completed audits.
+1. Continue the P1 Firewall/NAT transaction path: inspect current source, tests and its exact-SHA actions for a concrete rollback/status-propagation gap. Make a source change only when a reproducible defect is identified; add a focused regression and run exact-SHA tests.
+2. Keep the backup branch frozen. Refresh main and every touched path before writing; create all blobs and one complete Git tree/commit, then update with `force:false` and `expected_sha`.
+3. Pending Actions do not block unrelated work. Do not repeat the bootstrap or audits already recorded as PASS.
 
 ## Mandatory handoff checkpoint
 

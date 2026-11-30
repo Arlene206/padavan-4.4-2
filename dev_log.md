@@ -1,3 +1,12 @@
+## 2026-11-30 — Record exact-SHA L2/L3 for BusyBox, RAETH and infosvr
+
+- BusyBox empty symlink-target extraction guard 7eb408b: storage hotplug #46532494245 PASS; AI handoff #46532494251 PASS; same-SHA XY-C1 #46532494287 Build/TRX/artifact PASS (artifact 15432697604, 12,878,002 bytes). Process inventory/fail-closed and HTTPD auth regressions PASS. NVRAM audit #46532494318 was cancelled and is not counted as PASS.
+- RAETH RX alignment/source slice 4cc61a9: dedicated GE2/RX workflow #46397762008 PASS; same-SHA XY-C1 #46397761981 Build/TRX/artifact PASS (artifact 15368303062, 12,872,723 bytes).
+- infosvr production source 90c5159: same-SHA XY-C1 #46477370694 Build/TRX/artifact PASS (artifact 15406412430, 12,876,018 bytes). Packet test placement was corrected in 65bf4a7; stale checker text was corrected in 0014f12; exact infosvr workflow #46478006970 PASS. Earlier failures #46477370721 and #46477576334 are superseded by those corrected runs.
+- MTD NAND logical mapping and its checker passed MTD policy #46531024831 and XY-C1 #46530757464 Build/TRX/artifact (artifact 15431282825). No hardware L4 is claimed.
+
+---
+
 ## 2026-11-30 — Reject empty symbolic-link targets during BusyBox archive extraction
 
 - data_extract_all() retained a TODO for corrupted archives with a NULL symlink target. It passed the pointer to symlink(2), then formatted it with %s on the error path, risking undefined variadic behavior.
