@@ -1,3 +1,11 @@
+## 2026-11-30 — Restore mandatory handoff checkpoint after exact-source validation
+
+- Exact Samba share stability workflow #46382244198 on source SHA 90f19afd80a7efe684630eff4ea0dcf4cfaa6544 PASS, including the GNU89/Werror production-linked transaction fixture and durability/source checker.
+- Exact AI handoff workflow #46382244082 on the same SHA FAILED because the handoff splice accidentally truncated the mandatory checkpoint section and left a partial old VPN task heading. Restore that complete contract from the valid parent handoff and preserve the newly updated Samba verification boundary and first action.
+- MiniUPnP select #46382244107, UDP #46382244064, NFQUEUE #46382244053, 802.1x #46382244325 and Process inventory #46382244045 PASS. NVRAM audit #46382244171 and XY-C1 firmware validation #46382244139 remained in progress at the last poll.
+
+---
+
 ## 2026-11-30 — Bound Samba configuration journal and transaction-lock EINTR retries
 
 - Defect: the V1/V2 Samba crash-recovery journal used unbounded EINTR loops for read/write; V2 also retried the one-byte oversized-journal probe indefinitely, while samba_config_transaction_lock_acquire() retried blocking F_SETLKW without a retry ceiling. A sustained signal stream could pin account/passdb/config publication or recovery.

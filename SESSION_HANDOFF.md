@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; source development remains on main.
-- Parent main SHA for this Samba transaction-journal slice: 0202b3e17a4b768983e4660aaaa51d13ef3adf4a.
-- Immediately preceding VPN workflow correction on 0202b3e17a4b768983e4660aaaa51d13ef3adf4a: VPN lifecycle #46381675424 and AI handoff #46381675549 were IN_PROGRESS. 802.1x #46381675357 and MiniUPnP select #46381675421 had their regression steps PASS but workflows had not finalized; NFQUEUE #46381675485 and UDP #46381675374 were also in progress.
-- HTTPD lifecycle/security and NVRAM checks on 324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd eventually all PASS: HTTPD lifecycle #46380579999, HTTPD auth/security #46380584301, NVRAM audit #46380579682, and the remaining exact-SHA push Actions.
-- Firewall lifecycle lock commit cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd: Firewall Startup Stability #46380118635 and AI handoff #46380118680 PASS.
-- Frozen backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable. part-047 retains the previous 100-record development-log archive.
-- Bootstrap/protocol/branch recovery completed once; do not repeat absent a material live-state change.
+- Repository: Arlene206/padavan-4.4-2; direct source work remains on main.
+- Current Samba transaction-journal fix: 90f19afd80a7efe684630eff4ea0dcf4cfaa6544. Exact Samba share stability regression #46382244198 PASS (GNU89/Werror production-linked test and durability/source checker).
+- The exact-head AI handoff validation #46382244082 failed because the handoff text splice accidentally truncated the mandatory checkpoint heading and its instruction. This correction restores the required checkpoint contract; rerun the AI handoff workflow on the resulting exact SHA.
+- On 90f19afd80a7efe684630eff4ea0dcf4cfaa6544, MiniUPnP select #46382244107, UDP #46382244064, NFQUEUE #46382244053, 802.1x #46382244325 and Process inventory #46382244045 PASS. NVRAM transaction audit #46382244171 remained in progress.
+- XY-C1 firmware validation #46382244139 remained in progress: Build XY-C1 had not started at the last poll; TRX verification and artifact upload were pending. Do not claim L3 until those exact-source steps pass.
+- Prior HTTPD lifecycle/security/NVRAM checks on 324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd passed; Firewall lifecycle lock and AI handoff checks on cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd passed.
+- Frozen backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable. Bootstrap/protocol/branch recovery completed once; do not repeat absent material state change.
 
 # Cross-session execution mandate
 
@@ -56,31 +56,30 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-### VPN server lease-lock PPP## Active task
+### Re-run AI handoff validation after restoring its checkpoint contract
 
-### Samba V1/V2 configuration journal EINTR bounds — exact-SHA validation
-
-- Parent main SHA: 0202b3e17a4b768983e4660aaaa51d13ef3adf4a.
-- Defect: the four-file Samba recovery journal retried EINTR without a limit in blocking lock acquisition, V1/V2 journal writes and reads; V2 also had an unbounded one-byte overflow probe. Signal storms could pin credential/config refresh or crash recovery.
-- Production now uses the shared eight-consecutive-EINTR policy for those syscalls. Positive short reads/writes reset the budget; exhausted I/O preserves EINTR, removes unpublished state.new and fails closed. V1 and V2 readers both bound their overflow probes and preserve the actual read error.
-- Regressions inject nine consecutive EINTRs and verify bounded failure/cleanup; verify eight EINTRs, one byte of progress, another eight EINTRs, and successful completion for both journal generations; exercise oversized-journal probes and lock acquire.
-- Files: trunk/user/rc/src/samba_config_transaction.h, trunk/user/rc/src/tests/samba_config_transaction.c, scripts/check_samba_transaction_durability.py. Existing .github/workflows/samba-share-stability.yml compiles/runs the GNU89/Werror fixture and static checker. Exact-head result pending; no local compile, XY-C1, or router-runtime result claimed.
+- Samba production/test fix commit: 90f19afd80a7efe684630eff4ea0dcf4cfaa6544. Exact Samba share stability regression #46382244198 PASS, including the GNU89/Werror transaction test and durability checker.
+- The exact-SHA AI handoff check #46382244082 FAILED because this handoff had been incorrectly spliced: it contained a truncated VPN heading and had lost the required 'Mandatory handoff checkpoint' heading and conditional-edit rule. Restore the complete mandatory section from the prior valid handoff; do not hide or suppress the checker.
+- Re-read and verify the active task, verification boundary, exact first action and mandatory checkpoint wording in this corrected file. The next exact-head AI handoff run must PASS before recording the documentation contract as green.
+- On source SHA 90f19afd80a7efe684630eff4ea0dcf4cfaa6544, MiniUPnP select #46382244107, UDP #46382244064, NFQUEUE #46382244053, 802.1x #46382244325, Samba #46382244198 and Process inventory #46382244045 PASS. NVRAM audit #46382244171 and XY-C1 #46382244139 were still in progress at the last poll.
 
 ## Verification boundary
 
-- Parent-main Actions from 0202b3e17a4b768983e4660aaaa51d13ef3adf4a: VPN lifecycle #46381675424 and AI handoff #46381675549 were IN_PROGRESS; 802.1x #46381675357 and MiniUPnP select #46381675421 had regression steps PASS but had not finalized; NFQUEUE #46381675485 and UDP #46381675374 were still in progress.
-- HTTPD exact commit 324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd: all nine push Actions PASS, including HTTPD daemon lifecycle, HTTPD authentication/security and NVRAM audit.
-- Firewall exact commit cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd: Firewall Startup Stability #46380118635 and AI handoff #46380118680 PASS.
-- Current Samba changes require their own exact-SHA Samba share workflow and AI handoff validation. XY-C1 run #46379396709 belongs to 0833f6ad; do not transfer it to this source SHA.
-- Frozen backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it. No physical-router L4 result is claimed.
+- Samba transaction journal V1/V2 lock/read/write bounded-EINTR regression and static durability checker: exact SHA 90f19afd80a7efe684630eff4ea0dcf4cfaa6544, workflow #46382244198 PASS.
+- AI handoff docs exact SHA 90f19afd80a7efe684630eff4ea0dcf4cfaa6544: #46382244082 FAIL due to this handoff text being truncated; current commit restores the mandatory checkpoint section and wording. Do not record AI docs PASS until the new exact-SHA rerun succeeds.
+- XY-C1 #46382244139 on source SHA 90f19afd80a7efe684630eff4ea0dcf4cfaa6544: Build XY-C1, TRX verification and artifact upload were pending at last poll; no L3 or physical-router L4 claim.
+- NVRAM audit #46382244171 was still executing its raw userland ioctl/kernel API inventory step. Other listed L2 workflows are PASS on 90f19afd80a7efe684630eff4ea0dcf4cfaa6544.
+- Frozen backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect current exact-SHA Samba share stability Actions. Require the GNU89/Werror transaction binary and check_samba_transaction_durability.py to PASS on the same SHA; inspect job logs if either fails.
-2. Inspect the same SHA's AI handoff validation and any triggered XY-C1 run independently. Do not transfer older commit results.
-3. Continue another independent userland reliability/security fix while unrelated Actions are pending; keep the backup frozen.
+1. Fetch live main and inspect exact-SHA AI handoff validation for this correction commit; require PASS and inspect logs if it fails.
+2. Inspect the terminal state of NVRAM audit #46382244171 and the XY-C1 run #46382244139. Require Build XY-C1, Verify TRX output and artifact upload to PASS before recording L3.
+3. Continue another independent userland reliability/security fix while any checks remain pending; preserve the frozen backup.
 
-nt is mandatory; a document edit is conditional. Every session MUST perform a handoff checkpoint before ending. Inspect the live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Every session MUST perform a handoff checkpoint before ending. Inspect the live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
 
 ## Mandatory end-of-session handoff checkpoint
 
