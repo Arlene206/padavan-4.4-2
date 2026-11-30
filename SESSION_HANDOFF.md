@@ -5,23 +5,20 @@
 ## Branch baseline
 
 - Repository: `Arlene206/padavan-4.4-2`
-- Current main baseline: `ae1d31406eb53ab3296afdbbed64900b326e2a13`
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- The handoff-only refresh commit `ae1d31406eb53ab3296afdbbed64900b326e2a13` added the USB modem metadata EINTR task.
-- Before that docs-only descendant, exact Networkmap run #46393249509 passed every C regression and failed at the final source checker because a helper call was wrapped across lines. This commit splits the assertion; exact Networkmap rerun is required.
-- dd9b86b9 exact Actions: Process inventory, MiniUPnP NFQUEUE/UDP/select, 802.1x and AI handoff PASS; Networkmap failed only as above. NVRAM audit #46393249363 later completed successfully. XY-C1 #46393249394 last seen at Build in progress; TRX/artifact not confirmed.
-- No router, USB modem, or physical printer hardware L4 validation is claimed.
+- Current main parent for this slice: `eb7d164554d34a8edd00da1c18cd49c740d1fddb`
+- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
+- Exact Networkmap checker correction commit `eb7d164554d34a8edd00da1c18cd49c740d1fddb` is now on main. Its Networkmap workflow #46393861901, AI docs #46393861755 and MiniUPnP/802.1x companion checks were in progress at last poll.
+- Earlier dd9b86b9 Networkmap C fixtures passed; its checker failed only on a line-wrap-sensitive matcher. The corrected contract is in eb7d1645.
+- NVRAM audit #46393249363 completed successfully on dd9b86b9; XY-C1 #46393249394 was last observed building, with TRX/artifact not yet confirmed.
+- No physical router, modem or printer L4 result is claimed.
 
 ## Immediate validation follow-up
 
-First, verify the exact-SHA Networkmap workflow for the checker correction. The C regression fixtures passed on dd9b86b9; only a static checker formatting assertion needed correction.
+After this source commit, inspect the exact `eb7d1645` Networkmap checker run and this commit's USB modem read retry workflow. The Networkmap C fixtures had passed on dd9b86b9; only the source-checker line-wrap contract needed correction.
 
 ## Current first task
 
-Complete the USB modem metadata reader EINTR repair: add the shared bounded read helper (eight retries; ninth consecutive EINTR returns EINTR) to both the metadata buffer read and trailing-byte probe, inject read calls in the GNU89 host fixture, and pin both call sites in the USB modem workflow source contract. Commit atomically and verify exact-SHA Actions.
-
-After the USB modem slice, continue broad stability/security work across userland. Poll the exact run IDs and keep firmware Build/TRX/artifact checks tied to the same production source SHA. Keep the backup branch read-only.
-
+The USB modem identity metadata reader now uses one bounded eight-retry EINTR budget for both its bulk read and trailing-byte probe. Verify this commit's exact-SHA GNU89/Werror/ASan/UBSan regression and source contract, repair any genuine failure, and then continue cross-userland stability/security work.
 
 ## Recent known atomic commits in this work stream
 

@@ -79,6 +79,7 @@ on:
       - "trunk/user/rc/src/tests/modem_qmi_credentials_file.c"
       - "scripts/check_uqmi_private_credentials.py"
       - "trunk/user/rc/src/modem_node_file.h"
+      - "trunk/user/rc/src/rc_io_retry_policy.h"
       - "trunk/user/rc/src/modem_qmi_owner_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/modem_node_identity_policy.h"
@@ -175,6 +176,7 @@ on:
       - "trunk/user/rc/src/tests/modem_qmi_credentials_file.c"
       - "scripts/check_uqmi_private_credentials.py"
       - "trunk/user/rc/src/modem_node_file.h"
+      - "trunk/user/rc/src/rc_io_retry_policy.h"
       - "trunk/user/rc/src/modem_qmi_owner_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/modem_node_identity_policy.h"
@@ -486,6 +488,18 @@ jobs:
           assert "modem_qmi_owner_session_preflight(" in owner_policy
           assert "test_qmi_owner_preflight_requires_exact_physical_device();" in owner_test
           metadata_reader = body(metadata, "modem_node_file_read_identity_ex(")
+          metadata_read_helper = body(metadata, "modem_node_file_read_with_retry(")
+          assert '#include "rc_io_retry_policy.h"' in metadata
+          assert "rc_io_retry_on_eintr(errno, retry_count)" in metadata_read_helper
+          assert "rc_io_retry_progress(retry_count)" in metadata_read_helper
+          assert "MODEM_NODE_FILE_READ(fd, buffer, length)" in metadata_read_helper
+          assert metadata_reader.count("modem_node_file_read_with_retry(") == 2
+          assert "fd, &extra, sizeof(extra), &read_retries" in metadata_reader
+          assert "fd, buffer + used, sizeof(buffer) - 1 - used, &read_retries" in metadata_reader
+          assert "RC_IO_MAX_EINTR_RETRIES + 1U" in test
+          assert '#define MODEM_NODE_FILE_READ modem_node_test_read' in test
+          assert "test_modem_node_file_read_eintr_is_bounded" in test
+          assert "test_modem_node_file_read_eintr_is_bounded(directory);" in test
           assert "config_file_open_parent_dir(path, leaf, sizeof(leaf))" in metadata_reader
           assert "openat(directory_fd, leaf" in metadata_reader
           assert "O_NOFOLLOW | O_NONBLOCK" in metadata_reader

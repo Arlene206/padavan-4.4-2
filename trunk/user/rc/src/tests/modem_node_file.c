@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/types.h>
 #include <sys/stat.h>
 #include <poll.h>
 #include <sys/file.h>
@@ -27,6 +28,111 @@ modem_test_fsync(int fd)
 }
 
 #define CONFIG_FILE_SYNC_FSYNC(fd) modem_test_fsync(fd)
+enum modem_node_test_read_action {
+	MODEM_NODE_TEST_READ_REAL,
+	MODEM_NODE_TEST_READ_ERROR,
+	MODEM_NODE_TEST_READ_BYTES,
+	MODEM_NODE_TEST_READ_EOF
+};
+
+struct modem_node_test_read_event {
+	int action;
+	ssize_t count;
+	int error;
+	unsigned char byte;
+};
+
+#define MODEM_NODE_TEST_READ_EVENTS 32U
+static struct modem_node_test_read_event
+	modem_node_test_read_events[MODEM_NODE_TEST_READ_EVENTS];
+static size_t modem_node_test_read_event_count;
+static size_t modem_node_test_read_event_index;
+static unsigned int modem_node_test_read_calls;
+
+static void
+modem_node_test_read_script_reset(void)
+{
+	modem_node_test_read_event_count = 0;
+	modem_node_test_read_event_index = 0;
+	modem_node_test_read_calls = 0;
+}
+
+static void
+modem_node_test_read_script_add(int action, ssize_t count, int error,
+				unsigned char byte)
+{
+	struct modem_node_test_read_event *event;
+
+	assert(modem_node_test_read_event_count < MODEM_NODE_TEST_READ_EVENTS);
+	event = &modem_node_test_read_events[modem_node_test_read_event_count++];
+	event->action = action;
+	event->count = count;
+	event->error = error;
+	event->byte = byte;
+}
+
+static void
+modem_node_test_read_script_eintr(unsigned int count)
+{
+	unsigned int i;
+
+	for (i = 0; i < count; ++i)
+		modem_node_test_read_script_add(
+			MODEM_NODE_TEST_READ_ERROR, -1, EINTR, 0);
+}
+
+static void
+modem_node_test_read_script_real(void)
+{
+	modem_node_test_read_script_add(MODEM_NODE_TEST_READ_REAL, 0, 0, 0);
+}
+
+static void
+modem_node_test_read_script_bytes(ssize_t count, unsigned char byte)
+{
+	modem_node_test_read_script_add(MODEM_NODE_TEST_READ_BYTES,
+					count, 0, byte);
+}
+
+static void
+modem_node_test_read_script_eof(void)
+{
+	modem_node_test_read_script_add(MODEM_NODE_TEST_READ_EOF, 0, 0, 0);
+}
+
+static ssize_t
+modem_node_test_read(int fd, void *buffer, size_t length)
+{
+	struct modem_node_test_read_event event;
+
+	modem_node_test_read_calls++;
+	if (modem_node_test_read_event_index >= modem_node_test_read_event_count)
+		return read(fd, buffer, length);
+	event = modem_node_test_read_events[modem_node_test_read_event_index++];
+	switch (event.action) {
+	case MODEM_NODE_TEST_READ_REAL:
+		return read(fd, buffer, length);
+	case MODEM_NODE_TEST_READ_ERROR:
+		errno = event.error;
+		return -1;
+	case MODEM_NODE_TEST_READ_BYTES:
+		if (event.count < 0 || (size_t)event.count > length) {
+			errno = EINVAL;
+			return -1;
+		}
+		memset(buffer, event.byte, (size_t)event.count);
+		return event.count;
+	case MODEM_NODE_TEST_READ_EOF:
+		return 0;
+	default:
+		errno = EINVAL;
+		return -1;
+	}
+}
+
+#define MODEM_NODE_FILE_READ modem_node_test_read
+
+
 #include "../modem_node_file.h"
 #include "../modem_node_identity_policy.h"
 #include "../modem_qmi_owner_file.h"
@@ -655,6 +761,68 @@ test_qmi_pending_start_retains_rollback_identity(const char *directory)
 }
 
 
+static void
+test_modem_node_file_read_eintr_is_bounded(const char *directory)
+{
+	char port_id[64];
+	int devnum, status;
+
+	/* Eight interruptions are retried before real metadata is consumed. */
+	modem_node_test_read_script_reset();
+	modem_node_test_read_script_eintr(RC_IO_MAX_EINTR_RETRIES);
+	modem_node_test_read_script_real();
+	modem_node_test_read_script_real();
+	devnum = 0;
+	port_id[0] = '\0';
+	status = modem_node_file_read_identity(
+		directory, "ttyUSB0", &devnum, port_id, sizeof(port_id));
+	assert(status == 0);
+	assert(devnum == 7 && strcmp(port_id, "1-1.2") == 0);
+	assert(modem_node_test_read_calls == RC_IO_MAX_EINTR_RETRIES + 2U);
+	assert(modem_node_test_read_event_index == modem_node_test_read_event_count);
+
+	/* The ninth consecutive EINTR fails closed and clears the output identity. */
+	modem_node_test_read_script_reset();
+	modem_node_test_read_script_eintr(RC_IO_MAX_EINTR_RETRIES + 1U);
+	devnum = 99;
+	strcpy(port_id, "stale");
+	status = modem_node_file_read_identity(
+		directory, "ttyUSB0", &devnum, port_id, sizeof(port_id));
+	assert(status == EINTR);
+	assert(devnum == 0 && port_id[0] == '\0');
+	assert(modem_node_test_read_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+
+	/*
+	 * Simulate a file that grows after fstat: the one-byte trailing probe has
+	 * a fresh retry window after the full-buffer read made positive progress.
+	 */
+	modem_node_test_read_script_reset();
+	modem_node_test_read_script_bytes(127, 'x');
+	modem_node_test_read_script_eintr(RC_IO_MAX_EINTR_RETRIES);
+	modem_node_test_read_script_eof();
+	devnum = 99;
+	strcpy(port_id, "stale");
+	status = modem_node_file_read_identity(
+		directory, "ttyUSB0", &devnum, port_id, sizeof(port_id));
+	assert(status == EINVAL);
+	assert(devnum == 0 && port_id[0] == '\0');
+	assert(modem_node_test_read_calls == RC_IO_MAX_EINTR_RETRIES + 2U);
+	assert(modem_node_test_read_event_index == modem_node_test_read_event_count);
+
+	/* The trailing-byte probe also fails on the ninth consecutive EINTR. */
+	modem_node_test_read_script_reset();
+	modem_node_test_read_script_bytes(127, 'x');
+	modem_node_test_read_script_eintr(RC_IO_MAX_EINTR_RETRIES + 1U);
+	devnum = 99;
+	strcpy(port_id, "stale");
+	status = modem_node_file_read_identity(
+		directory, "ttyUSB0", &devnum, port_id, sizeof(port_id));
+	assert(status == EINTR);
+	assert(devnum == 0 && port_id[0] == '\0');
+	assert(modem_node_test_read_calls == RC_IO_MAX_EINTR_RETRIES + 2U);
+	modem_node_test_read_script_reset();
+}
+
 int
 main(void)
 {
@@ -853,6 +1021,8 @@ main(void)
 					      &read_devnum, &read_preferred) == 0);
 	assert(read_devnum == 7 && read_preferred == 1);
 
+	test_modem_node_file_read_eintr_is_bounded(directory);
+
 	/* A small caller buffer must fail without returning a partial identity. */
 	memset(short_port_id, 'x', sizeof(short_port_id));
 	read_devnum = 99;
@@ -928,6 +1098,6 @@ main(void)
 	rmdir(outside);
 	rmdir(directory);
 	rmdir(root);
-	puts("USB modem node identity and private metadata staging: PASS");
+	puts("USB modem node identity, bounded metadata reads and private staging: PASS");
 	return 0;
 }

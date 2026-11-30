@@ -1,3 +1,13 @@
+## 2026-11-30 — Bound USB modem metadata reads under repeated EINTR
+
+- Parent main SHA: `eb7d164554d34a8edd00da1c18cd49c740d1fddb`.
+- Defect: the root-managed USB modem node identity reader retried both its bulk metadata read and one-byte trailing-growth probe indefinitely on consecutive EINTR. A sustained signal storm could therefore keep a hotplug/QMI caller stuck instead of returning a bounded failure.
+- Add `modem_node_file_read_with_retry()`, backed by the existing shared `rc_io_retry_policy.h`. One eight-retry counter is carried across both read sites and reset only after positive byte progress; the ninth consecutive EINTR is returned as EINTR. Existing no-follow, O_NONBLOCK, regular-file, owner/mode/link-count and parent-directory checks remain unchanged.
+- Extend the GNU89 fixture with an injected read adapter. It tests eight retries then success, ninth-interruption failure on the main buffer read, and the same success/failure boundaries on the trailing-byte probe after a synthetic full-buffer read. The USB modem workflow source contract now pins both call sites and the retry semantics; the retry header is included in workflow path filters.
+- Exact-SHA USB modem, AI handoff and same-source XY-C1 Build/TRX/artifact checks are pending at commit creation. No physical modem/router behavior is claimed.
+
+---
+
 ## 2026-11-30 — Correct Networkmap AF_PACKET source-checker line-wrap contract
 
 - Parent main SHA: `ae1d31406eb53ab3296afdbbed64900b326e2a13`.

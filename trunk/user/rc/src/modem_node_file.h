@@ -13,6 +13,7 @@
 
 #include "modem_node_identity_policy.h"
 #include "config_file_sync.h"
+#include "rc_io_retry_policy.h"
 
 /*
  * USB hotplug handlers run as root. Their metadata directory must never be
@@ -133,6 +134,10 @@ fail:
 }
 
 
+#ifndef MODEM_NODE_FILE_READ
+#define MODEM_NODE_FILE_READ read
+#endif
+
 #ifndef O_NOFOLLOW
 #error "USB modem node metadata reads require O_NOFOLLOW support"
 #endif
@@ -234,6 +239,33 @@ modem_node_file_parse_identity(char *contents, size_t length, int *devnum,
 }
 
 /* Pin the root-managed metadata directory and return both identity components. */
+/*
+ * Bound consecutive interruptions across the metadata read and its
+ * trailing-byte probe. Successful data progress starts a fresh retry window.
+ */
+static ssize_t
+modem_node_file_read_with_retry(int fd, void *buffer, size_t length,
+				 unsigned int *retry_count)
+{
+	ssize_t count;
+
+	if (!retry_count) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (;;) {
+		count = MODEM_NODE_FILE_READ(fd, buffer, length);
+		if (count < 0) {
+			if (rc_io_retry_on_eintr(errno, retry_count))
+				continue;
+			return -1;
+		}
+		if (count > 0)
+			rc_io_retry_progress(retry_count);
+		return count;
+	}
+}
+
 static int
 modem_node_file_read_identity_ex(const char *directory, const char *name,
 			 int *devnum, char *port_id, size_t port_id_size,
@@ -243,6 +275,7 @@ modem_node_file_read_identity_ex(const char *directory, const char *name,
 	struct stat directory_stat, file_stat;
 	int path_length, directory_fd = -1, fd = -1, status = 0;
 	size_t used = 0;
+	unsigned int read_retries = 0;
 	ssize_t count;
 
 	if (preferred_out)
@@ -296,18 +329,16 @@ modem_node_file_read_identity_ex(const char *directory, const char *name,
 	}
 	for (;;) {
 		if (used == sizeof(buffer) - 1) {
-			do {
-				count = read(fd, &extra, sizeof(extra));
-			} while (count < 0 && errno == EINTR);
+			count = modem_node_file_read_with_retry(
+				fd, &extra, sizeof(extra), &read_retries);
 			if (count > 0)
 				status = EOVERFLOW;
 			else if (count < 0)
 				status = errno > 0 ? errno : EIO;
 			break;
 		}
-		count = read(fd, buffer + used, sizeof(buffer) - 1 - used);
-		if (count < 0 && errno == EINTR)
-			continue;
+		count = modem_node_file_read_with_retry(
+			fd, buffer + used, sizeof(buffer) - 1 - used, &read_retries);
 		if (count < 0) {
 			status = errno > 0 ? errno : EIO;
 			break;
