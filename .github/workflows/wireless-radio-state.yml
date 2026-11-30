@@ -1384,8 +1384,9 @@ jobs:
           assert "is_guest_allowed_rt()" not in rt
           assert rt_compact.count("wireless_guest_allowed_checked(0,&guest_allowed)") == 2
           assert "if(guest_allowed)" in rt_compact
-          nmi_start = rt_compact.index("#if!defined(USE_RT3352_MII)")
-          nmi_end = rt_compact.index("#endif", nmi_start)
+          nmi_state = rt_compact.index("mlme_state_rt(radio_on)")
+          nmi_start = rt_compact.rindex("#if!defined(USE_RT3352_MII)", 0, nmi_state)
+          nmi_end = rt_compact.index("#endif", nmi_state)
           nmi = rt_compact[nmi_start:nmi_end]
           assert nmi.index("wireless_guest_allowed_checked(0,&guest_allowed)") < nmi.index("mlme_state_rt(radio_on)")
           assert "return-guest_status;" in nmi
