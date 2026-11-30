@@ -13,6 +13,7 @@
 #include "../trunk/user/p910nd/p910nd_pidfile_policy.h"
 #include "../trunk/user/p910nd/p910nd_lock_policy.h"
 #include "../trunk/user/p910nd/p910nd_timeout_policy.h"
+#include "../trunk/user/p910nd/p910nd_port_policy.h"
 #include <fcntl.h>
 #include <sys/stat.h>
 
