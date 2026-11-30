@@ -1,3 +1,11 @@
+## 2026-11-30 — Target MTD default-mode failure injection after secure staging
+
+- Parent main SHA: `235bdfc720e9f61b49876feebc7761f05b877ec6`.
+- The diagnostic run for storage-hotplug `#46403747199` isolated the failure to the chmod-injection case. The production writer correctly creates every stage as mode 0600 before later changing executable defaults to mode 0755; the fixture had injected failure for every chmod of the target's stage path, so it rejected the required secure 0600 creation and never reached the behavior under test.
+- Restrict the mock failure to the later `chmod 755` publication call. This is test-only; no production source is altered. Exact-head storage run will verify both host-shell and firmware BusyBox ash cases.
+ 
+---
+
 ## 2026-11-30 — Preserve MTD fill regression diagnostics on failure
 
 - Parent main SHA: `f1a016c4269029be6c2c83e04092f889207d3f88`.

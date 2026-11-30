@@ -64,11 +64,15 @@ exec "$REAL_CAT" "$@"
 EOF_CAT
 cat > "$sandbox/bin/chmod" <<'EOF_CHMOD'
 #!/bin/sh
-for arg do
-	case "$arg" in
-		"$FILL_CHMOD_FAIL_PATH"|"$FILL_CHMOD_FAIL_PATH".tmp.*) [ -z "${FILL_CHMOD_FAIL_PATH:-}" ] || exit 1 ;;
-	esac
-done
+# Stage creation must first establish mode 0600; inject failure only into
+# the later executable-mode publication of the requested default file.
+if [ -n "${FILL_CHMOD_FAIL_PATH:-}" ] && [ "$1" = 755 ]; then
+	for arg do
+		case "$arg" in
+			"$FILL_CHMOD_FAIL_PATH"|"$FILL_CHMOD_FAIL_PATH".tmp.*) exit 1 ;;
+		esac
+	done
+fi
 exec "$REAL_CHMOD" "$@"
 EOF_CHMOD
 cat > "$sandbox/bin/mv" <<'EOF_MV'
