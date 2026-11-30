@@ -1,3 +1,13 @@
+## 2026-11-30 — Restore mandatory handoff accuracy checkpoint after p910nd slice
+
+- Parent main SHA: `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc`; this documentation/validation correction is THIS COMMIT.
+- On parent `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc`, p910nd's transient TCP accept-error fix passed its exact GNU89/Werror ASan/UBSan and production source-contract workflow #46336016760.
+- The exact-head AI handoff documentation workflow #46336016736 failed because the updated active-task section had accidentally removed the required `Mandatory handoff checkpoint` heading and conditional-edit marker. Restored those mandatory checkpoint requirements and updated the verification boundary to distinguish the p910nd PASS from still-pending XY-C1 Build/TRX/artifact validation.
+- No source or test logic changes in this correction. No local checkout/compile, printer hardware, or L4 validation is claimed.
+- Next: verify the handoff checker on this exact SHA, inspect XY-C1 run #46336016706 when it completes, and continue independent source work while it is pending.
+
+---
+
 ## 2026-11-30 — Keep p910nd alive after transient TCP accept errors
 
 - Parent main SHA: `66ba69eebd88c65a1fb8bf17c846011709cc01d9`; source, focused GNU89/Werror ASan/UBSan tests, source contract, build dependency, workflow path filter and handoff are committed atomically in THIS COMMIT.

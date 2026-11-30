@@ -33,21 +33,30 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Harden p910nd's long-running TCP listener against transient per-connection accept errors:
+Complete the p910nd transient TCP accept-error slice and close its documentation-contract validation follow-up:
 
 - Linux `accept(2)` can surface pending TCP network errors (including `ENETDOWN`, `EPROTO`, `ENOPROTOOPT`, `EHOSTDOWN`, `ENONET`, `EHOSTUNREACH`, `EOPNOTSUPP` and `ENETUNREACH`) as `accept()` failures. These describe the queued peer, not a broken listening socket; exiting the server loop drops the printer daemon after one such connection.
 - The new `p910nd_accept_error_should_retry()` policy also recognizes `ECONNABORTED`, `EINTR` and nonblocking no-pending results, while preserving fatal treatment for invalid descriptors, resource exhaustion and programming errors.
 - GNU89/Werror ASan/UBSan policy tests cover the retryable and fatal error sets. The source contract binds the policy to the production accept loop; the workflow path filter and firmware Makefile dependency include the new header.
-- No local checkout or local compile is available. Exact-head p910nd Actions are pending at commit creation; no firmware or router L4 result is claimed.
+- Exact p910nd regression/source-contract run #46336016760 PASS on source commit `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc`, including GNU89/Werror ASan/UBSan tests. No local checkout or local compile is available; no firmware or router L4 result is claimed.
 
 ## Verification boundary
 
 - DHCPv6 Reply retry product source `95a3a99a2213b98a4a88f792611ae1fd31f30715` is validated by the exact-head correction commit `66ba69eebd88c65a1fb8bf17c846011709cc01d9`: DHCPv6 IA publication #46335411283, AI docs #46335411258, MiniUPnP NFQUEUE #46335411330, MiniUPnP UDP #46335411205, MiniUPnP select #46335411190 and 802.1x #46335411184 all PASS.
-- The matching product-source XY-C1 run #46335183686 remained at Build XY-C1 when last inspected; TRX and artifact upload were still pending. Do not claim L3 until that exact `95a3` product SHA finishes Build, TRX and artifact upload.
+- The matching product-source XY-C1 run #46335183686 on `95a3a99a2213b98a4a88f792611ae1fd31f30715` remained pending at Build XY-C1 at last check. A newer XY-C1 run #46336016706 was queued for p910nd source SHA `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc`; Build/TRX/artifact were pending at last check. Do not claim L3 until the corresponding exact product SHA completes Build, TRX and artifact upload.
 - Physical DHCPv6 router interoperability / WAN L4 and p910nd live-printer behavior remain NOT VERIFIED.
+
+## Verification of the handoff correction
+
+- AI handoff workflow #46336016736 failed on commit `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc` because the replacement of the old active-task section inadvertently removed two required end-of-session checkpoint markers. This correction restores the required marker and accuracy rule; no product source or test behavior is changed.
+- The p910nd regression itself is already PASS (#46336016760). The exact-head documentation workflow for this correction must pass before the checkpoint is considered closed.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, including the source/test/build baseline, current branch tip, relevant exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
 
 ## Exact first action for the next GPT
 
-1. Inspect the p910nd regression/source-contract Actions triggered by this commit on its exact main SHA. Diagnose and repair any failure; do not wait idly if it is pending.
-2. Check whether XY-C1 run #46335183686 on product source SHA `95a3a99a...` completed Build, TRX and artifact upload.
+1. Verify the AI handoff documentation workflow on this correction's exact main SHA; its parent failed solely on the two missing checkpoint markers described above.
+2. Check whether XY-C1 run #46336016706 on product-source SHA `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc` completed Build, TRX and artifact upload; continue an independent code fix rather than waiting if pending.
 3. Continue cross-userland stability/security work on latest main; preserve the frozen backup branch and do not repeat the completed PR #1 port audit.
