@@ -7,14 +7,14 @@
 - Startup protocol and handoff recovery were completed once. Do not repeat bootstrap, protocol reads, or audits of completed work.
 - Main updates use complete Git trees, one logical commit at a time, `force:false` and `expected_sha`; no partial multi-file commits or force-pushes.
 
-## Current implementation slices
+## Active task
 
 1. **HTTPD firmware image-header alignment safety.** `upload.c::check_header_image()` no longer dereferences the multipart receive buffer through a potentially unaligned `image_header_t *`. The byte-wise parser lives in `trunk/user/httpd/src/httpd_upload_image_header.h`, validates big-endian magic and product ID, and checks payload/header length addition against `LONG_MAX`. Tests force a misaligned buffer and cover valid headers, product mismatch, truncation and invalid magic. Source/refactor commits: `b979929ff3de8b06b01e0ffa5b3ca60521e7e508` and `9ba937438a174eb9f6eea737024651e098562f47`; checker correction: `ea7d38e3758f2837493c8f7050aa97c6d8481f36`.
 2. **HTTPD NVRAM profile length overflow.** Legacy `HDR1` stores a full 32-bit profile length while the HTTPD upload API carries it in signed `long`; values above `LONG_MAX` on 32-bit router builds previously converted to a negative length. Added `httpd_upload_nvram_header.h` to validate legacy `HDR1` before conversion while preserving the `HDR2` 24-bit length format. Regression simulates a 32-bit signed-long limit on a 64-bit host and checks upper-bound acceptance, overflow rejection/output preservation, HDR2 masking and invalid arguments. Commit: `4529f804a9b66a2617013c563cafe4c482a11dd2`.
 3. **COMGT serial-write EINTR safety.** In `writecom()`, each one-byte `write()` previously treated `EINTR` as a fatal modem I/O error. `comgt_write_byte_with()` now retries only interrupted writes, preserves real errors, maps zero-byte writes to `EIO`, and returns 1 on success to preserve the existing caller contract. Tests inject one `EINTR` before success, exercise a real pipe byte (`0x80`), and verify `EPIPE`, zero-write and invalid-argument handling. Commit: `8eb11cabb2ce04bd1955350886da144a5fa5e9f6`.
 4. **Concurrent Process checker correction.** `d220bf858a1ceed6d8eaa239a07311e2d7fe8493` aligned the lifecycle checker with the source declaration layout; exact Process run `#46523689896` passed. The MiniUPnP firmware-stop gate, USB SCSI/MMC identity validation, HW NAT selector range check, USB leading-zero alias rejection and VSFTPD descriptor identity checks remain in main history.
 
-## Exact-SHA verification boundary
+## Verification boundary
 
 - Exact SHA `4529f804a9b66a2617013c563cafe4c482a11dd2`: HTTPD security `#46525448176`, AI handoff `#46525448215`, Process inventory `#46525448015`, and USB storage `#46525448188` PASS. NVRAM transaction audit `#46525447996` was still in progress, as was XY-C1 `#46525449024` at `Build XY-C1` (TRX and artifact steps pending).
 - Exact source SHA `8eb11cabb2ce04bd1955350886da144a5fa5e9f6`: COMGT regression `#46525067135`, Process inventory `#46525067261`, and NVRAM transaction boundary `#46525067124` PASS. Its XY-C1 run `#46525066928` was still building at the last poll.
