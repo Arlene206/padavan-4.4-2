@@ -1365,6 +1365,11 @@ jobs:
               assert key in policy, "missing guest schedule key: " + key
 
           helper = function_body(source, "wireless_guest_allowed_checked(int is_5g, int *allowed)")
+          inic_mii_guard = source.index("#if defined(USE_RT3352_MII)")
+          guest_read_helper = source.index("static int\\nwireless_guest_schedule_read_value(")
+          guest_policy_helper = source.index("static int\\nwireless_guest_allowed_checked(")
+          assert guest_read_helper < inic_mii_guard
+          assert guest_policy_helper < inic_mii_guard
           assert "wireless_guest_schedule_band_keys(" in helper
           assert "nvram_get_checked(enabled_key" in helper
           assert "wireless_guest_schedule_read_value(" in helper

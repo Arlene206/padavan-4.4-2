@@ -181,6 +181,91 @@ wireless_guest_ap_rollback(const char *ifname_ap, const char *bridge_ifname,
 static const char *
 wireless_guest_rt_bridge_ifname(int is_ap_mode)
 {
+/* Read a bounded schedule string without collapsing NVRAM backend errors. */
+static int
+wireless_guest_schedule_read_value(const char *name, char *buffer,
+				   size_t buffer_size)
+{
+	char *stored_value = NULL;
+	int api_result, saved_errno;
+
+	if (!name || !name[0] || !buffer || buffer_size == 0)
+		return EINVAL;
+	buffer[0] = '\0';
+	errno = 0;
+	api_result = nvram_get_checked(name, &stored_value);
+	saved_errno = errno;
+	if (api_result < 0)
+		return saved_errno > 0 ? saved_errno : EIO;
+	if (api_result == 0)
+		return 0;
+	if (api_result != 1 || !stored_value)
+		return EIO;
+	return wireless_guest_schedule_value_copy_status(
+		stored_value, buffer, buffer_size);
+}
+
+/*
+ * Resolve a guest AP schedule using checked NVRAM reads for either radio.
+ * Missing enable keys retain the legacy disabled default; backend errors and
+ * incomplete enabled schedules are returned to the startup caller.
+ */
+static int
+wireless_guest_allowed_checked(int is_5g, int *allowed)
+{
+	char *enabled_value = NULL;
+	const char *enabled_key, *date_key, *weekday_key, *weekend_key;
+	char date[8], weekday_time[9], weekend_time[9];
+	int api_result, saved_errno, enabled = 0;
+	int enable_status, schedule_status = 0, schedule_allowed = 0;
+	int key_status;
+	time_t now;
+	struct tm *local_time;
+
+	if (!allowed)
+		return EINVAL;
+	*allowed = 0;
+	key_status = wireless_guest_schedule_band_keys(
+		is_5g, &enabled_key, &date_key, &weekday_key, &weekend_key);
+	if (key_status != 0)
+		return key_status;
+	errno = 0;
+	api_result = nvram_get_checked(enabled_key, &enabled_value);
+	saved_errno = errno;
+	enable_status = wireless_radio_nvram_flag_status(
+		api_result, saved_errno, enabled_value, &enabled);
+	if (enable_status != 0)
+		return wireless_guest_schedule_resolve(enable_status, enabled, 0, 0, allowed);
+	if (!enabled)
+		return wireless_guest_schedule_resolve(0, 0, 0, 0, allowed);
+	schedule_status = wireless_guest_schedule_read_value(
+		date_key, date, sizeof(date));
+	if (schedule_status == 0)
+		schedule_status = wireless_guest_schedule_read_value(
+			weekday_key, weekday_time, sizeof(weekday_time));
+	if (schedule_status == 0)
+		schedule_status = wireless_guest_schedule_read_value(
+			weekend_key, weekend_time, sizeof(weekend_time));
+	if (schedule_status == 0) {
+		errno = 0;
+		if (time(&now) == (time_t)-1) {
+			schedule_status = errno > 0 ? errno : EIO;
+		} else {
+			local_time = localtime(&now);
+			if (!local_time)
+				schedule_status = errno > 0 ? errno : EIO;
+			else
+				schedule_allowed = wireless_guest_schedule_time_allowed(
+					date, weekday_time, weekend_time, local_time->tm_wday,
+					local_time->tm_hour, local_time->tm_min);
+		}
+	}
+	return wireless_guest_schedule_resolve(
+		enable_status, enabled, schedule_status, schedule_allowed, allowed);
+}
+
+
+
 #if defined(USE_RT3352_MII)
 	if (!is_ap_mode)
 		return IFNAME_INIC_GUEST_VLAN;
@@ -1084,89 +1169,6 @@ fail_start:
 	return wireless_radio_startup_result(all_started);
 }
 
-
-/* Read a bounded schedule string without collapsing NVRAM backend errors. */
-static int
-wireless_guest_schedule_read_value(const char *name, char *buffer,
-				   size_t buffer_size)
-{
-	char *stored_value = NULL;
-	int api_result, saved_errno;
-
-	if (!name || !name[0] || !buffer || buffer_size == 0)
-		return EINVAL;
-	buffer[0] = '\0';
-	errno = 0;
-	api_result = nvram_get_checked(name, &stored_value);
-	saved_errno = errno;
-	if (api_result < 0)
-		return saved_errno > 0 ? saved_errno : EIO;
-	if (api_result == 0)
-		return 0;
-	if (api_result != 1 || !stored_value)
-		return EIO;
-	return wireless_guest_schedule_value_copy_status(
-		stored_value, buffer, buffer_size);
-}
-
-/*
- * Resolve a guest AP schedule using checked NVRAM reads for either radio.
- * Missing enable keys retain the legacy disabled default; backend errors and
- * incomplete enabled schedules are returned to the startup caller.
- */
-static int
-wireless_guest_allowed_checked(int is_5g, int *allowed)
-{
-	char *enabled_value = NULL;
-	const char *enabled_key, *date_key, *weekday_key, *weekend_key;
-	char date[8], weekday_time[9], weekend_time[9];
-	int api_result, saved_errno, enabled = 0;
-	int enable_status, schedule_status = 0, schedule_allowed = 0;
-	int key_status;
-	time_t now;
-	struct tm *local_time;
-
-	if (!allowed)
-		return EINVAL;
-	*allowed = 0;
-	key_status = wireless_guest_schedule_band_keys(
-		is_5g, &enabled_key, &date_key, &weekday_key, &weekend_key);
-	if (key_status != 0)
-		return key_status;
-	errno = 0;
-	api_result = nvram_get_checked(enabled_key, &enabled_value);
-	saved_errno = errno;
-	enable_status = wireless_radio_nvram_flag_status(
-		api_result, saved_errno, enabled_value, &enabled);
-	if (enable_status != 0)
-		return wireless_guest_schedule_resolve(enable_status, enabled, 0, 0, allowed);
-	if (!enabled)
-		return wireless_guest_schedule_resolve(0, 0, 0, 0, allowed);
-	schedule_status = wireless_guest_schedule_read_value(
-		date_key, date, sizeof(date));
-	if (schedule_status == 0)
-		schedule_status = wireless_guest_schedule_read_value(
-			weekday_key, weekday_time, sizeof(weekday_time));
-	if (schedule_status == 0)
-		schedule_status = wireless_guest_schedule_read_value(
-			weekend_key, weekend_time, sizeof(weekend_time));
-	if (schedule_status == 0) {
-		errno = 0;
-		if (time(&now) == (time_t)-1) {
-			schedule_status = errno > 0 ? errno : EIO;
-		} else {
-			local_time = localtime(&now);
-			if (!local_time)
-				schedule_status = errno > 0 ? errno : EIO;
-			else
-				schedule_allowed = wireless_guest_schedule_time_allowed(
-					date, weekday_time, weekend_time, local_time->tm_wday,
-					local_time->tm_hour, local_time->tm_min);
-		}
-	}
-	return wireless_guest_schedule_resolve(
-		enable_status, enabled, schedule_status, schedule_allowed, allowed);
-}
 
 int
 check_inic_mii_rebooted(void)
