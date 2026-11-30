@@ -94,17 +94,25 @@ assert "backup_paths[1] = second_backup_path" in pair_transaction
 assert "staged_files, staged_paths, destinations, backup_paths, 2, mode" in pair_transaction_compact
 assert "dnsmasq_file_backup_create(destinations[i], backup_paths[i])" in set_publisher
 assert "publish_fn(staged_fp, staged_paths[i], destinations[i], mode," in set_publisher
+state_init = set_compact.index("restore_states[i] = backup_paths[i][0] ?")
 failed_publish = set_compact.index("if (publish_fn(")
 failed_rename_accounting = set_compact.index("if (rename_completed) published++;", failed_publish)
 failed_rollback = set_compact.index("goto rollback;", failed_rename_accounting)
-rollback_loop = set_compact.index("while (published > 0)")
-rollback_decrement = set_compact.index("published--;", rollback_loop)
 rollback_restore = set_compact.index(
-    "dnsmasq_file_backup_restore(destinations[published], backup_paths[published])",
-    rollback_decrement,
+    "dnsmasq_file_snapshot_set_restore_retry(",
+    failed_rollback,
 )
-assert failed_publish < failed_rename_accounting < failed_rollback < rollback_loop
-assert rollback_loop < rollback_decrement < rollback_restore
+rollback_failure_record = set_compact.index("rollback_failed = 1;", rollback_restore)
+preserve_snapshot = set_compact.index(
+    "if (!rollback_failed || i >= restore_count)", rollback_failure_record
+)
+assert state_init < failed_publish < failed_rename_accounting < failed_rollback
+assert failed_rollback < rollback_restore < rollback_failure_record < preserve_snapshot
+assert "restore_count = published;" in set_compact
+assert "DNSMASQ_FILE_SNAPSHOT_SET_RESTORE_ATTEMPTS 2" in helper
+assert "test_publish_set_second_rename_failure_restores_all_published_paths" in test
+assert "fsync_fail_call = fsync_call_count + 1;" in test
+assert "fsync_calls_before + 18" in test
 assert "dnsmasq_file_publish_set_with_ops(" in helper
 
 

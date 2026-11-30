@@ -2163,7 +2163,11 @@ jobs:
           assert 'dnsmasq_file_publish_set(fp, staged_paths, destinations, backup_paths,' in static_hosts_body
           assert 'dnsmasq_file_publish(staged_fp, staged_paths[i]' not in static_hosts_body
           assert 'dnsmasq_file_publish_set' in helper
-          assert 'dnsmasq_file_backup_restore(destinations[published]' in helper
+          assert 'dnsmasq_file_snapshot_set_restore_retry(' in helper
+          assert 'DNSMASQ_FILE_SNAPSHOT_SET_RESTORE_ATTEMPTS 2' in helper
+          assert 'restore_states[i] = backup_paths[i][0] ?' in helper
+          assert 'test_publish_set_second_rename_failure_restores_all_published_paths' in test
+          assert 'fsync_calls_before + 18' in test
           assert 'dnsmasq_file_publish_set(set_files, set_stages, set_destinations,' in test
           assert 'read_exact(set_first, "old-one\\n")' in test
           assert 'read_exact(set_second, "old-two\\n")' in test

@@ -1,3 +1,15 @@
+## 2026-11-30 10:19 CST (UTC+8) — Refresh stale DNSMasq rollback source contracts
+
+- Parent main SHA: be69beb9607aad382a0efad3e386ca56220c7842.
+- Confirmed the exact +18 rollback-fsync regression passes in the DNSMasq workflow on be69 (the job passed both SmartDNS saved-state checks and "Compile and run DNSMasq staged-file cleanup regression").
+- The next DNSMasq workflow step failed in scripts/check_xupnpd_config_pair.py: it still required the old "while (published > 0)" / published-- / dnsmasq_file_backup_restore() rollback sequence. The production helper now uses per-member restore states and dnsmasq_file_snapshot_set_restore_retry(), so the checker was stale rather than the rollback test failing.
+- The HTTPD umbrella failed in its broad DNSMasq check at an embedded assertion requiring "dnsmasq_file_backup_restore(destinations[published]" in dnsmasq_file.h. This is the same stale old-loop contract.
+- Updated both checkers to assert original present/absent state initialization, retry wrapper usage, preserved snapshots on unresolved rollback, and the injected +18 fsync regression. No production logic or unit test changed here.
+- Resulting commit: THIS COMMIT.
+- Next: verify exact-head DNSMasq/HTTPD contracts and finish any pending workflows for the parent SHA before returning to cross-userland P1 work.
+
+---
+
 ## 2026-11-30 10:03 CST (UTC+8) — Correct the publisher rollback fsync expectation to 18
 
 - Parent main SHA: 6e7dc329b4d2fd4673f7fd1ada40f57376404cb6.
