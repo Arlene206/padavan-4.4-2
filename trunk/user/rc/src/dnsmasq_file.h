@@ -624,13 +624,14 @@ member_failed:
 }
 
 static inline int
-dnsmasq_file_snapshot_set_discard(const char **destinations,
-				  char **backup_paths, size_t count)
+dnsmasq_file_snapshot_set_discard_with_unlink(
+	const char **destinations, char **backup_paths, size_t count,
+	dnsmasq_file_unlink_fn unlink_fn)
 {
 	size_t i;
 	int result = 0, saved_errno = 0;
 
-	if (!destinations || !backup_paths || count == 0 ||
+	if (!destinations || !backup_paths || !unlink_fn || count == 0 ||
 	    count > DNSMASQ_FILE_SNAPSHOT_SET_MAX) {
 		errno = EINVAL;
 		return -1;
@@ -642,7 +643,8 @@ dnsmasq_file_snapshot_set_discard(const char **destinations,
 		}
 	}
 	for (i = count; i > 0; --i) {
-		if (dnsmasq_file_backup_discard(backup_paths[i - 1]) != 0) {
+		if (dnsmasq_file_backup_discard_with_unlink(
+			    backup_paths[i - 1], unlink_fn) != 0) {
 			if (result == 0)
 				saved_errno = errno ? errno : EIO;
 			result = -1;
@@ -651,6 +653,48 @@ dnsmasq_file_snapshot_set_discard(const char **destinations,
 	if (result != 0)
 		errno = saved_errno ? saved_errno : EIO;
 	return result;
+}
+
+/* EINTR is retried by the unlink adapter. A second complete pass also covers
+ * transient filesystem errors while keeping failed pathnames live for a later
+ * caller retry or diagnostics. Successful members are no-ops on that pass. */
+#define DNSMASQ_FILE_SNAPSHOT_SET_DISCARD_ATTEMPTS 2
+
+static inline int
+dnsmasq_file_snapshot_set_discard_retry_with_unlink(
+	const char **destinations, char **backup_paths, size_t count,
+	dnsmasq_file_unlink_fn unlink_fn)
+{
+	unsigned int attempt;
+	int status, saved_errno = 0;
+
+	for (attempt = 0;
+	     attempt < DNSMASQ_FILE_SNAPSHOT_SET_DISCARD_ATTEMPTS; ++attempt) {
+		status = dnsmasq_file_snapshot_set_discard_with_unlink(
+			destinations, backup_paths, count, unlink_fn);
+		if (status == 0)
+			return 0;
+		if (saved_errno == 0)
+			saved_errno = errno ? errno : EIO;
+	}
+	errno = saved_errno ? saved_errno : EIO;
+	return -1;
+}
+
+static inline int
+dnsmasq_file_snapshot_set_discard(const char **destinations,
+				  char **backup_paths, size_t count)
+{
+	return dnsmasq_file_snapshot_set_discard_with_unlink(
+		destinations, backup_paths, count, unlink);
+}
+
+static inline int
+dnsmasq_file_snapshot_set_discard_retry(const char **destinations,
+					char **backup_paths, size_t count)
+{
+	return dnsmasq_file_snapshot_set_discard_retry_with_unlink(
+		destinations, backup_paths, count, unlink);
 }
 
 /* The set publisher tracks a rename that completed even if its following

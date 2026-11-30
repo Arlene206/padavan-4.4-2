@@ -97,6 +97,85 @@ test_discard_preserves_path_when_unlink_fails(void)
 	assert(strcmp(stage, "/tmp/dnsmasq-discard-test.stage") == 0);
 }
 
+static const char *snapshot_discard_mock_paths[3];
+static unsigned int snapshot_discard_mock_failures[3];
+static unsigned int snapshot_discard_mock_calls[3];
+
+static int
+mock_snapshot_discard_unlink(const char *path)
+{
+	size_t i;
+
+	for (i = 0; i < 3; ++i) {
+		if (strcmp(path, snapshot_discard_mock_paths[i]) == 0) {
+			snapshot_discard_mock_calls[i]++;
+			if (snapshot_discard_mock_failures[i] > 0) {
+				snapshot_discard_mock_failures[i]--;
+				errno = EACCES;
+				return -1;
+			}
+			return 0;
+		}
+	}
+	assert(0);
+	errno = EINVAL;
+	return -1;
+}
+
+static void
+test_snapshot_set_discard_retries_transient_unlink(void)
+{
+	char first[] = "/tmp/dnsmasq-snapshot-cleanup-first.rollback";
+	char second[] = "/tmp/dnsmasq-snapshot-cleanup-second.rollback";
+	char third[] = "/tmp/dnsmasq-snapshot-cleanup-third.rollback";
+	char *backups[3];
+	const char *destinations[3];
+
+	destinations[0] = "/tmp/dnsmasq-snapshot-cleanup-first";
+	destinations[1] = "/tmp/dnsmasq-snapshot-cleanup-second";
+	destinations[2] = "/tmp/dnsmasq-snapshot-cleanup-third";
+	backups[0] = first;
+	backups[1] = second;
+	backups[2] = third;
+	snapshot_discard_mock_paths[0] = first;
+	snapshot_discard_mock_paths[1] = second;
+	snapshot_discard_mock_paths[2] = third;
+	memset(snapshot_discard_mock_failures, 0,
+	       sizeof(snapshot_discard_mock_failures));
+	memset(snapshot_discard_mock_calls, 0,
+	       sizeof(snapshot_discard_mock_calls));
+
+	/* One transient EACCES is retried, without re-unlinking completed members. */
+	snapshot_discard_mock_failures[1] = 1;
+	assert(dnsmasq_file_snapshot_set_discard_retry_with_unlink(
+		destinations, backups, 3, mock_snapshot_discard_unlink) == 0);
+	assert(first[0] == '\0' && second[0] == '\0' && third[0] == '\0');
+	assert(snapshot_discard_mock_calls[0] == 1);
+	assert(snapshot_discard_mock_calls[1] == 2);
+	assert(snapshot_discard_mock_calls[2] == 1);
+
+	/* Persistent failure preserves only the failed member for a later retry. */
+	strcpy(first, "/tmp/dnsmasq-snapshot-cleanup-first.rollback");
+	strcpy(second, "/tmp/dnsmasq-snapshot-cleanup-second.rollback");
+	strcpy(third, "/tmp/dnsmasq-snapshot-cleanup-third.rollback");
+	memset(snapshot_discard_mock_calls, 0,
+	       sizeof(snapshot_discard_mock_calls));
+	snapshot_discard_mock_failures[1] = 2;
+	errno = 0;
+	assert(dnsmasq_file_snapshot_set_discard_retry_with_unlink(
+		destinations, backups, 3, mock_snapshot_discard_unlink) == -1);
+	assert(errno == EACCES);
+	assert(first[0] == '\0' && second[0] != '\0' && third[0] == '\0');
+	assert(snapshot_discard_mock_calls[0] == 1);
+	assert(snapshot_discard_mock_calls[1] == 2);
+	assert(snapshot_discard_mock_calls[2] == 1);
+
+	snapshot_discard_mock_failures[1] = 0;
+	assert(dnsmasq_file_snapshot_set_discard_retry_with_unlink(
+		destinations, backups, 3, mock_snapshot_discard_unlink) == 0);
+	assert(second[0] == '\0');
+}
+
 static FILE *
 mock_fdopen_failure(int fd, const char *mode)
 {
@@ -711,6 +790,7 @@ main(void)
 	int saved_errno;
 
 	test_discard_preserves_path_when_unlink_fails();
+	test_snapshot_set_discard_retries_transient_unlink();
 
 	assert(dnsmasq_valid_server_domain("example.com"));
 	assert(dnsmasq_valid_server_domain("sub-domain.example.co"));

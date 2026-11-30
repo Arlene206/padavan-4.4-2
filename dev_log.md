@@ -1,3 +1,16 @@
+## 2026-11-30 08:51 CST (UTC+8) — Retry transient DNSMasq snapshot cleanup failures
+
+- Parent main SHA: 7ce4693026d1ce365e77d0951b40bf4492f2aac9.
+- Found a cleanup gap in the lifecycle-level three-output snapshot: the set discard helper preserved a pathname after unlink failure, but both snapshot setup failure and commit only made one pass before the stack-local snapshot went out of scope. This differed from the inner DHCP static-host publisher, which already makes a second cleanup pass while its path buffers remain live.
+- Added an injectable snapshot-set discard adapter plus a two-pass retry helper. Both lifecycle snapshot setup cleanup and committed-snapshot cleanup now retry all remaining links once; already removed members become no-ops, and repeatedly failing members keep their original path for diagnostics/further caller recovery.
+- Added host regression coverage for one-shot unlink EACCES (the second pass succeeds) and two consecutive failures (only the failing pathname remains and a later invocation can finish). The DNSMasq workflow checks both service call sites and the fixture contract.
+- Fixed a malformed duplicate verification-boundary fragment in SESSION_HANDOFF.md while updating exact-SHA status. The required headings are now unique.
+- No local checkout/toolchain is available; exact-head Actions will verify the GNU89/Werror/ASan/UBSan regression and XY-C1 build path. Persistent unlink failures after two immediate attempts are logged; this does not create a cross-invocation persistent cleanup queue.
+- Resulting commit: THIS COMMIT.
+- Next: inspect exact-head Actions, then complete only a concrete, reproducible gap in DNSMasq DHCP lease/output safety.
+
+---
+
 ## 2026-11-30 08:23 CST (UTC+8) — Make three-file DNSMasq snapshot rollback retry-safe
 
 - Parent main SHA: a9a04c065b38d645385bc13e67443772d5cf2666.

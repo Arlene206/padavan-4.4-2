@@ -1566,7 +1566,7 @@ dnsmasq_static_host_files_snapshot_begin(
 		logmessage(LOGNAME,
 			   "cannot snapshot static DHCP host outputs before DNSMasq preparation (errno=%d)",
 			   saved_errno);
-		if (dnsmasq_file_snapshot_set_discard(
+		if (dnsmasq_file_snapshot_set_discard_retry(
 				destinations, backups,
 				DNSMASQ_STATIC_HOST_OUTPUT_COUNT) != 0) {
 			logmessage(LOGNAME,
@@ -1629,7 +1629,7 @@ dnsmasq_static_host_files_snapshot_commit(
 	backups[0] = snapshot->backups[0];
 	backups[1] = snapshot->backups[1];
 	backups[2] = snapshot->backups[2];
-	if (dnsmasq_file_snapshot_set_discard(
+	if (dnsmasq_file_snapshot_set_discard_retry(
 		destinations, backups, DNSMASQ_STATIC_HOST_OUTPUT_COUNT) != 0) {
 		logmessage(LOGNAME,
 			   "DNSMasq committed static host outputs but could not discard every rollback link (errno=%d)",

@@ -849,6 +849,19 @@ jobs:
           snapshot_restore_policy = function_body(
               dnsmasq_file_helper, "dnsmasq_file_snapshot_set_restore("
           )
+          snapshot_begin_cleanup = function_body(
+              services, "dnsmasq_static_host_files_snapshot_begin("
+          )
+          snapshot_commit_cleanup = function_body(
+              services, "dnsmasq_static_host_files_snapshot_commit("
+          )
+          snapshot_discard_policy = function_body(
+              dnsmasq_file_helper, "dnsmasq_file_snapshot_set_discard_retry_with_unlink("
+          )
+          assert "dnsmasq_file_snapshot_set_discard_retry(" in snapshot_begin_cleanup
+          assert "dnsmasq_file_snapshot_set_discard_retry(" in snapshot_commit_cleanup
+          assert "DNSMASQ_FILE_SNAPSHOT_SET_DISCARD_ATTEMPTS" in dnsmasq_file_helper
+          assert "test_snapshot_set_discard_retries_transient_unlink" in static_hosts_test
           assert "snapshot->restore_states" in snapshot_begin
           assert "snapshot->restore_states" in snapshot_restore
           assert "DNSMASQ_FILE_SNAPSHOT_RESTORE_BACKUP_SYNC_PENDING" in snapshot_restore_policy
