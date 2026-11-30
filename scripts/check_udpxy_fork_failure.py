@@ -64,4 +64,10 @@ for required in (
 ):
     assert required in failure, required
 assert "0 != (new_pid = fork())" not in body
+registration_failure = body[add_client:child_path]
+assert "if (0 != rc)" in registration_failure
+assert "fork_errno = errno;" in registration_failure
+assert "udpxy_client_abort_unregistered(new_pid, rc, kill)" in registration_failure
+assert "errno = fork_errno;" in registration_failure
+assert "terminate unregistered client" in registration_failure
 print("UDPXY fork failure and client registration source contract: PASS")

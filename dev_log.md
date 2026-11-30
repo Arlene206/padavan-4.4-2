@@ -1,3 +1,11 @@
+## 2026-11-30 — Reap workers that fail UDPXY client registration
+
+- After a successful `fork()`, `udp_relay()` returned an `add_client()` error without terminating the newly created child. If source metadata lookup or client registration failed, the relay remained alive but was absent from the parent client table, so restart/shutdown could not target it through `terminate_all_clients()`.
+- Added a checked cleanup policy that sends SIGTERM only when registration failed and the child PID is positive. The parent logs unexpected cleanup errors (but treats ESRCH as already-exited) and restores the original registration errno.
+- Extended the GNU89/Werror ASan/UBSan fork-policy test and source integration checker. Exact-head UDPXY and XY-C1 verification pending.
+
+---
+
 ## 2026-11-30 — Check the shared UDPXY EINTR limit in its owning policy header
 
 - Exact request-parser workflow #46460734716 ran all parser, RTP, HTTP-send and receive EINTR regression binaries successfully, then its Python checker failed because it searched for `UDPXY_IO_EINTR_RETRY_LIMIT` inside `udpxy_recv_retry_policy.h`. That wrapper deliberately delegates the retry budget to `udpxy_io_retry_policy.h`.

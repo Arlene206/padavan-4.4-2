@@ -689,7 +689,7 @@ udp_relay( int sockfd, struct server_ctx* ctx )
 
     uint16_t    port;
     pid_t       new_pid;
-    int         fork_action, fork_errno;
+    int         fork_action, fork_errno, cleanup_errno;
     int         rc = 0, flags;
     int         msockfd = -1, sfilefd = -1,
                 dfilefd = -1, srcfd = -1;
@@ -749,6 +749,16 @@ udp_relay( int sockfd, struct server_ctx* ctx )
     }
     if (UDPXY_CLIENT_FORK_PARENT == fork_action) {
         rc = add_client( ctx, new_pid, mcast_addr, port, sockfd );
+        if (0 != rc) {
+            fork_errno = errno;
+            if (udpxy_client_abort_unregistered(new_pid, rc, kill) < 0 &&
+                errno != ESRCH) {
+                cleanup_errno = errno;
+                mperror(g_flog, cleanup_errno,
+                        "%s: terminate unregistered client", __func__);
+            }
+            errno = fork_errno;
+        }
         return rc; /* parent returns */
     }
 
