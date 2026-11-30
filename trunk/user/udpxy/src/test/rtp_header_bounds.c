@@ -60,9 +60,9 @@ test_extension_follows_complete_csrc_list(FILE *log)
     memset(packet, 0, sizeof(packet));
     packet[0] = (char)0x90;
     packet[1] = P_MPGTS;
-    packet[14] = (char)0xBE;
-    packet[15] = (char)0xDE;
-    packet[17] = 1;
+    packet[12] = (char)0xBE;
+    packet[13] = (char)0xDE;
+    packet[15] = 1;
     CHECK(RTP_hdrlen(packet, 15U, &header_len, log) == ENOMEM);
     CHECK(header_len == 16U);
     CHECK(RTP_hdrlen(packet, 16U, &header_len, log) == ENOMEM);

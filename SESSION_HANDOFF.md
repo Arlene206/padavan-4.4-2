@@ -33,22 +33,19 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Harden UDPXY RTP variable-header parsing and padding bounds:
+Correct the RTP regression's extension-header wire fixture and rerun the exact-SHA suite:
 
-- RTP extension profile/length fields follow the entire CSRC list, but RTP_hdrlen previously read the length word at fixed offset 14. Packets with CSRC entries plus an extension were misframed; its signed-char shift also made high-bit length bytes undefined behavior.
-- RTP_process only checked combined header/padding bounds when verify was enabled. File conversion calls it with verification disabled, allowing malformed lengths to underflow the output length and move the payload pointer beyond the packet.
-- Decode extension word count from the correct post-CSRC offset using unsigned bytes; return ENOMEM with the minimum required header size at each incomplete boundary; enforce nonzero, in-range padding independently of verify; keep caller pointer/length unchanged on failure.
-- Make read_rtp_file fetch variable RTP header portions incrementally, update maximum extension-prefix sizing, and prevent get_mstream_type from reading one byte past a header-only buffer.
-- Add a GNU89/Werror ASan/UBSan regression and integrate it into the UDPXY parser workflow and source contract.
+- Exact-head workflow #46340387317 compiled the original UDPXY request parser regression successfully. The new RTP test also compiled with GNU89, -Wall/-Wextra/-Werror, ASan and UBSan, but failed at test line 69 because the no-CSRC fixture placed the 16-bit profile identifier at bytes 14-15 (the extension length field) instead of bytes 12-13.
+- Correct the fixture to put profile bytes at 12-13 and the one-word length at 14-15. Production parsing changes did not trigger a sanitizer or compiler failure; the fixture itself encoded an invalid header layout.
+- Rerun the exact-head UDPXY RTP regression and source contract after the fixture correction; keep the CSRC+extension case unchanged because its offsets are already correct.
 
 ## Verification boundary
 
-- Parent main SHA: 35bb8ef17eb14fd67379adaf8b01ff54fb04e817 (OpenVPN source download now validates TLS certificates; Dropbear hardening remains enabled).
-- UDPXY GET request-line hardening SHA 347b5ecefdc73902962a9b24ea372dd9f5e70e4e passed exact parser workflow #46339446604.
-- The XUPnD strict-selector change f7fada6 and checker correction 1d044199 were followed by Process #46339278951 PASS.
-- On parent 8460e6f, Process #46339646354, inventory #46339646378, AI #46339646396, 802.1x #46339646402, MiniUPnP select #46339646341, UDP #46339646504 and NFQUEUE #46339646567 passed.
-- Parent XY-C1 #46339646453 was still building; TRX/artifact upload were pending. Parent OpenVPN workflows triggered on 35bb had not yet been checked to completion.
-- No local host compile, firmware build/TRX or physical router L4 is claimed. This RTP regression awaits exact-head Actions.
+- RTP production parser, header constants, incremental file-reader integration, test/workflow wiring commit: 58166de6e56de6ac0fa9ff3e8427e215625556be.
+- Exact-head UDPXY workflow #46340387317: request-parser regression PASS; RTP regression compiled successfully but failed at test fixture assertion line 69; later HTTP-send and source-contract steps skipped. Failure cause is test data layout, not a compiler/sanitizer report.
+- Exact-head NVRAM audit #46340387326 PASS; Process inventory #46340387270 PASS; AI handoff #46340387277 PASS; 802.1x #46340387264 PASS; MiniUPnP select #46340387396 PASS; UDP receive #46340387333 PASS; NFQUEUE #46340387274 PASS.
+- Exact-head XY-C1 #46340387342 was still running Build XY-C1; TRX verification and artifact upload were pending at last poll.
+- No local compile, firmware/TRX or physical router L4 is claimed. The corrected regression and source contract need new exact-head Actions.
 
 ## Mandatory handoff checkpoint
 
@@ -61,10 +58,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-SHA UDPXY parser workflow. Require RTP GNU89/Werror ASan/UBSan and the new source contract to pass; diagnose any compile, sanitizer or stale assertion failure.
-2. Inspect Process, AI handoff and XY-C1 on the RTP source SHA. For firmware, require Build XY-C1, TRX verification and artifact upload to execute and pass.
-3. Continue an independent reliability/security source fix while unrelated workflows are pending; repair and rerun any failed exact-SHA check.
-4. Preserve the frozen backup; do not repeat bootstrap recovery or the completed PR #1 audit.
+1. Inspect the exact-head UDPXY parser workflow after the fixture correction; require RTP ASan/UBSan regression, existing HTTP-send regression and the Python source contract all to pass.
+2. Inspect exact-head XY-C1 Build, TRX and artifact-upload steps; pending or skipped does not count as firmware validation.
+3. Continue another independent userland reliability/security fix while unrelated CI is pending.
+4. Preserve the frozen backup; do not repeat bootstrap recovery or PR #1 review.
 
 ## Mandatory end-of-session handoff checkpoint
 
