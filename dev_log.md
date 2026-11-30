@@ -1,3 +1,12 @@
+## 2026-11-30 — Trigger LPRng workflow when the lock source checker changes
+
+- Parent main SHA: c47997031a0b54d08a91b13c50cfc139445211c6.
+- The previous exact LPRng run #46391213286 compiled and ran every C regression, including the new fallback-errno case, but failed in the source checker because it searched the helper body for its own function name. The checker-only fix is in c4799703. The LPRng workflow's path filter omitted `scripts/check_lpd_lock_policy.py`, so a checker-only correction would not trigger the regression workflow.
+- Add the checker path to both push and pull-request path filters. The workflow already executes the checker after its GNU89/Werror/ASan/UBSan test fixture; this change ensures future checker-only edits cannot silently skip validation.
+- Production source was unchanged from ff59d55a. XY-C1 run #46391213410 on that exact production SHA remains in progress at Build, with TRX and artifact upload pending. NVRAM audit #46391213296 is also pending execution. No L4 hardware claim.
+
+---
+
 ## 2026-11-30 — Correct LPRng device-lock errno checker contract
 
 - Parent main SHA: ff59d55a167f173b709320d2fff4cf84a2b22ad6.
