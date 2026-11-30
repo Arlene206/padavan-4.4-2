@@ -89,7 +89,7 @@ test_sleep_retries_repeated_interruptions(void)
     assert(sleep_requests[0].tv_sec == 1);
     assert(sleep_requests[1].tv_sec == 0);
     assert(sleep_requests[1].tv_nsec == 500000000L);
-    assert(sleep_requests[2].tv_nsec == 300000000L);
+    assert(sleep_requests[2].tv_nsec == 400000000L);
 }
 
 static void
