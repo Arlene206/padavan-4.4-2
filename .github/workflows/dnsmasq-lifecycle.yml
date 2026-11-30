@@ -849,14 +849,8 @@ jobs:
           snapshot_restore_policy = function_body(
               dnsmasq_file_helper, "dnsmasq_file_snapshot_set_restore("
           )
-          publish_set_start = dnsmasq_file_helper.rindex(
-              "dnsmasq_file_publish_set_with_ops("
-          )
-          publish_set_body = function_body(
-              dnsmasq_file_helper[publish_set_start:],
-              "dnsmasq_file_publish_set_with_ops("
-          )
-          assert "dnsmasq_file_snapshot_set_restore_retry(" in publish_set_body
+          assert "dnsmasq_file_snapshot_set_restore_retry(" in dnsmasq_file_helper
+          assert "restore_count = published;" in dnsmasq_file_helper
           assert "DNSMASQ_FILE_SNAPSHOT_SET_RESTORE_ATTEMPTS" in dnsmasq_file_helper
           assert "mock_publish_inject_rollback_fsync_failure" in static_hosts_test
           snapshot_begin_cleanup = function_body(

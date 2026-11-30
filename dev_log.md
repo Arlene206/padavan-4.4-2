@@ -1,3 +1,15 @@
+## 2026-11-30 11:21 CST (UTC+8) — Stabilize DNSMasq publisher source contract
+
+- Parent main SHA: f900669852375b8f9165791cb82d74154633a29f.
+- Exact DNSMasq #46331516428 passed the compiled host-test stage (including the +18 injected rollback-fsync retry regression) but failed in the embedded daemon-start source contract at Python line 351.
+- The new source contract selected the last textual occurrence of dnsmasq_file_publish_set_with_ops(), which is the public wrapper call site, not the helper definition. The parser consequently extracted the wrong body and the retry-helper assertion failed.
+- Changed the workflow contract to check the stateful restore helper and published-prefix accounting in the header as a whole, avoiding fragile occurrence-position assumptions. C production source and regression fixture are unchanged.
+- Exact SHA f900 AI #46331516486, 802.1x #46331516427, MiniUPnP NFQUEUE #46331516385, UDP #46331516487 and bounds #46331516380 PASS.
+- Resulting commit: THIS COMMIT.
+- Next: verify exact-head DNSMasq workflow completes; then return to WAN IPv6 route / BusyBox callback P1 work.
+
+---
+
 ## 2026-11-30 11:02 CST (UTC+8) — Fix DNSMasq workflow function-name lookup
 
 - Parent main SHA: 2686dc144227286a807658c38ed6abb404c0fd3b.
