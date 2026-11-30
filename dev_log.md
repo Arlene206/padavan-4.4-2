@@ -1,3 +1,13 @@
+## 2026-11-30 — Remove Redsocks country-zone dependency on disabled BusyBox mktemp
+
+- Parent main SHA: `b3e5ccb4d0378a619238d273bfcbff1d9eb448f2`.
+- Confirmed `trunk/configs/boards/busybox.config` has `# CONFIG_MKTEMP is not set`, while `func_iptables()` invoked `mktemp "$REDSOCKS_DIR/.cn.zone.XXXXXX"`. Host Bash tests did not expose this firmware incompatibility.
+- Replace it with a 16-attempt exclusive sibling-directory allocator using `umask 077`, a mode-0600 file and bounded cleanup. Validate storage/cache paths and reject symlink/special cache entries.
+- Move destructive `func_clean()` until after the replacement country-zone cache has been downloaded, validated and atomically published. A partial/failed transfer now preserves the currently active firewall chain and jumps.
+- Extend the regression to force `mktemp` failure if called, assert no call occurred, and seed an existing firewall rule/chain that must survive a failed partial download. Exact-head Redsocks/Process/AI and XY-C1 verification pending.
+
+---
+
 ## 2026-11-30 — Confine Entware bootstrap staging and cleanup to /tmp
 
 - Parent main SHA: `6f0e3152e9b9ab8f2c7782b97597ab3bda94d1a3`.

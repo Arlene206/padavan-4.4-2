@@ -489,9 +489,51 @@ redsocks_iptables_add_rule_once()
 	esac
 }
 
+redsocks_create_zone_stage()
+{
+	local attempt stage_dir stage_file
+	[ -d "$REDSOCKS_DIR" ] && [ ! -L "$REDSOCKS_DIR" ] || return 1
+	attempt=0
+	while [ "$attempt" -lt 16 ]; do
+		stage_dir="$REDSOCKS_DIR/.cn.zone.stage.$.$attempt"
+		if ( umask 077; mkdir "$stage_dir" ) 2>/dev/null; then
+			stage_file="$stage_dir/file"
+			if ( umask 077; set -C; : > "$stage_file" ) 2>/dev/null &&
+			   chmod 600 "$stage_file"; then
+				printf '%s\n' "$stage_file"
+				return 0
+			fi
+			rm -f "$stage_file" >/dev/null 2>&1 || :
+			rmdir "$stage_dir" >/dev/null 2>&1 || :
+			return 1
+		fi
+		attempt=$((attempt + 1))
+	done
+	return 1
+}
+
+redsocks_cleanup_zone_stage()
+{
+	local stage_file stage_dir
+	stage_file=$1
+	case "$stage_file" in
+		"$REDSOCKS_DIR"/.cn.zone.stage.*/file) ;;
+		*) return 1 ;;
+	esac
+	stage_dir=${stage_file%/*}
+	[ ! -L "$stage_dir" ] && [ -d "$stage_dir" ] || return 1
+	if [ -L "$stage_file" ] || { [ -e "$stage_file" ] && [ ! -f "$stage_file" ]; }; then
+		return 1
+	fi
+	if [ -e "$stage_file" ] && ! rm -f "$stage_file"; then
+		return 1
+	fi
+	rmdir "$stage_dir"
+}
+
 func_iptables()
 {
-	local ipset_entry ipset_status zone_tmp wget_status publish_status
+	local config_parent ipset_entry ipset_status zone_tmp wget_status publish_status zone_updated
 	if [ -n "$ARG2" ]; then
 		REMOTE_IP="$ARG2"
 	else
@@ -502,37 +544,77 @@ func_iptables()
 		logger -t "$BINARY_NAME" "invalid REMOTE_IP: $REMOTE_IP"
 		return 2
 	fi
-	if [ ! -d "$REDSOCKS_DIR" ]; then
-		mkdir -p "$REDSOCKS_DIR" || return $?
+	# Keep cache downloads and staging under the validated private storage directory.
+	config_parent=$(dirname "$REDSOCKS_DIR") || return 1
+	[ -d "$config_parent" ] && [ ! -L "$config_parent" ] || return 1
+	if [ -L "$REDSOCKS_DIR" ] ||
+	   { [ -e "$REDSOCKS_DIR" ] && [ ! -d "$REDSOCKS_DIR" ]; }; then
+		return 1
 	fi
-	func_clean || return $?
+	if [ ! -d "$REDSOCKS_DIR" ]; then
+		mkdir -m 700 "$REDSOCKS_DIR" || return $?
+	fi
+	redsocks_config_paths_validate || return 1
+	chmod 700 "$REDSOCKS_DIR" || return $?
+	[ "$CNZONE_FILE" = "$REDSOCKS_DIR/cn.zone" ] || return 1
+	if [ -L "$CNZONE_FILE" ] ||
+	   { [ -e "$CNZONE_FILE" ] && [ ! -f "$CNZONE_FILE" ]; }; then
+		logger -t "$BINARY_NAME" "unsafe country-zone cache path"
+		return 1
+	fi
 
+	zone_updated=0
 	if [ ! -s "$CNZONE_FILE" ]; then
-		# Never let an interrupted download become the cache used by the next run.
-		if zone_tmp=$(mktemp "$REDSOCKS_DIR/.cn.zone.XXXXXX"); then
+		# The firmware BusyBox disables CONFIG_MKTEMP. Reserve a private sibling
+		# directory with bounded exclusive mkdir attempts and stage mode 0600.
+		if zone_tmp=$(redsocks_create_zone_stage); then
 			:
 		else
-			wget_status=$?
-			return "$wget_status"
+			logger -t "$BINARY_NAME" "cannot reserve private country-zone staging file"
+			return 1
 		fi
 		if wget -O "$zone_tmp" http://www.ipdeny.com/ipblocks/data/countries/cn.zone; then
 			:
 		else
 			wget_status=$?
-			rm -f "$zone_tmp" || logger -t "$BINARY_NAME" "cannot remove incomplete country-zone staging file"
+			redsocks_cleanup_zone_stage "$zone_tmp" ||
+				logger -t "$BINARY_NAME" "cannot remove incomplete country-zone staging file"
 			return "$wget_status"
 		fi
 		if [ ! -s "$zone_tmp" ]; then
-			rm -f "$zone_tmp" || logger -t "$BINARY_NAME" "cannot remove empty country-zone staging file"
+			redsocks_cleanup_zone_stage "$zone_tmp" ||
+				logger -t "$BINARY_NAME" "cannot remove empty country-zone staging file"
+			return 1
+		fi
+		if [ -L "$CNZONE_FILE" ] ||
+		   { [ -e "$CNZONE_FILE" ] && [ ! -f "$CNZONE_FILE" ]; }; then
+			redsocks_cleanup_zone_stage "$zone_tmp" ||
+				logger -t "$BINARY_NAME" "cannot remove unpublished country-zone staging file"
+			logger -t "$BINARY_NAME" "country-zone cache path changed during download"
 			return 1
 		fi
 		if mv -f "$zone_tmp" "$CNZONE_FILE"; then
 			:
 		else
 			publish_status=$?
-			rm -f "$zone_tmp" || logger -t "$BINARY_NAME" "cannot remove unpublished country-zone staging file"
+			redsocks_cleanup_zone_stage "$zone_tmp" ||
+				logger -t "$BINARY_NAME" "cannot remove unpublished country-zone staging file"
 			return "$publish_status"
 		fi
+		if ! redsocks_cleanup_zone_stage "$zone_tmp"; then
+			logger -t "$BINARY_NAME" "cannot remove country-zone staging directory"
+			return 1
+		fi
+		if [ -L "$CNZONE_FILE" ] || [ ! -f "$CNZONE_FILE" ] || [ ! -s "$CNZONE_FILE" ]; then
+			logger -t "$BINARY_NAME" "country-zone cache changed during publication"
+			return 1
+		fi
+		zone_updated=1
+	fi
+
+	# Never remove a working firewall policy until its replacement cache exists.
+	func_clean || return $?
+	if [ "$zone_updated" -eq 1 ]; then
 		func_save || return $?
 	fi
 	if [ ! -f "$LOCK" ]; then

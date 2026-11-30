@@ -92,6 +92,13 @@ func_redsocks() {
 }
 func_save() { :; }
 
+# Firmware BusyBox has CONFIG_MKTEMP disabled; production must not call it.
+TEST_MKTEMP_CALLS=0
+mktemp() {
+  TEST_MKTEMP_CALLS=$((TEST_MKTEMP_CALLS + 1))
+  return 97
+}
+
 # Source the complete production script with its explicit test-only
 # dispatcher guard; this keeps heredoc-containing functions intact.
 set -- check nolog test
@@ -488,8 +495,10 @@ firewall_expect_clean() {
   [[ ! -s "$TEST_IPTABLES_CHAINS" ]] || fail "firewall rollback left the REDSOCKS chain"
 }
 
-# A failed download must never publish a partial country-zone cache.
+# Failed downloads must preserve both the old cache and the active firewall policy.
 rm -f "$CNZONE_FILE"
+printf '%s\n' 'nat|PREROUTING -p tcp -j REDSOCKS' >> "$TEST_IPTABLES_RULES"
+printf '%s\n' 'REDSOCKS' >> "$TEST_IPTABLES_CHAINS"
 COUNTRY_ZONE_WGET_CALLS=0
 wget() {
   [[ "$1" == "-O" && "$3" == "http://www.ipdeny.com/ipblocks/data/countries/cn.zone" ]] || return 97
@@ -505,12 +514,17 @@ wget() {
 if func_iptables; then fail "partial country-zone download was accepted"; else zone_status=$?; fi
 [[ "$zone_status" == 23 ]] || fail "country-zone download failure status was $zone_status"
 [[ ! -e "$CNZONE_FILE" ]] || fail "partial country-zone download replaced the cache"
+grep -Fqx 'nat|PREROUTING -p tcp -j REDSOCKS' "$TEST_IPTABLES_RULES" ||
+  fail "failed country-zone download removed the active firewall jump"
+grep -Fqx 'REDSOCKS' "$TEST_IPTABLES_CHAINS" ||
+  fail "failed country-zone download removed the active firewall chain"
 shopt -s nullglob
 country_zone_stages=( "$REDSOCKS_DIR"/.cn.zone.* )
 [[ "${#country_zone_stages[@]}" == 0 ]] || fail "failed country-zone download left a staging file"
 shopt -u nullglob
 func_iptables || fail "country-zone retry after failed download did not recover"
 [[ "$COUNTRY_ZONE_WGET_CALLS" == 2 ]] || fail "partial country-zone cache suppressed the retry"
+[[ "$TEST_MKTEMP_CALLS" == 0 ]] || fail "firmware country-zone staging called unavailable mktemp"
 printf '%s\n' '198.51.100.0/24' '203.0.113.0/24' > "$TEST_TMP/expected-zone"
 cmp -s "$CNZONE_FILE" "$TEST_TMP/expected-zone" || fail "completed country-zone cache content mismatch"
 shopt -s nullglob

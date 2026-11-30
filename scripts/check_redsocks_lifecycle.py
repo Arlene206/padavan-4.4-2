@@ -141,6 +141,8 @@ clean = body("func_clean()")
 add_rule = body("redsocks_iptables_add_rule()")
 add_once = body("redsocks_iptables_add_rule_once()")
 firewall = body("func_iptables()")
+zone_stage_create = body("redsocks_create_zone_stage()")
+zone_stage_cleanup = body("redsocks_cleanup_zone_stage()")
 require('iptables -t "$table" -C "$@"' in delete_all and
         'iptables -t "$table" -D "$@"' in delete_all and
         '[ "$check_status" -eq 1 ] && return 0' in delete_all,
@@ -158,19 +160,34 @@ require('0*) return 1' in ipv4 and ' -le 255 ' in ipv4,
 require('redsocks_ipv4_valid "$REMOTE_IP"' in firewall and
         firewall.index('redsocks_ipv4_valid "$REMOTE_IP"') < firewall.index("func_clean"),
         "invalid REMOTE_IP must fail before the active NAT policy is touched")
-require('mktemp "$REDSOCKS_DIR/.cn.zone.XXXXXX"' in firewall and
+require('attempt" -lt 16' in zone_stage_create and
+        'stage_dir="$REDSOCKS_DIR/.cn.zone.stage.$.$attempt"' in zone_stage_create and
+        '( umask 077; mkdir "$stage_dir" )' in zone_stage_create and
+        '( umask 077; set -C; : > "$stage_file" )' in zone_stage_create and
+        'chmod 600 "$stage_file"' in zone_stage_create and
+        'local stage_file stage_dir' in zone_stage_cleanup and
+        '[ ! -L "$stage_dir" ] && [ -d "$stage_dir" ]' in zone_stage_cleanup and
+        'rmdir "$stage_dir"' in zone_stage_cleanup,
+        "country-zone staging must use bounded exclusive private mkdir and securely clean its sibling directory")
+require('redsocks_config_paths_validate' in firewall and
+        '[ "$CNZONE_FILE" = "$REDSOCKS_DIR/cn.zone" ]' in firewall and
+        'if [ -L "$CNZONE_FILE" ]' in firewall and
+        'if zone_tmp=$(redsocks_create_zone_stage); then' in firewall and
+        'mktemp' not in firewall and
         'wget -O "$zone_tmp"' in firewall and
-        'if [ ! -s "$zone_tmp" ]; then' in firewall and
         'mv -f "$zone_tmp" "$CNZONE_FILE"' in firewall and
-        firewall.index('wget -O "$zone_tmp"') < firewall.index('mv -f "$zone_tmp" "$CNZONE_FILE"') < firewall.index('func_save'),
-        "country-zone downloads must use same-directory staging, reject empty output and publish atomically only after success")
+        firewall.index('wget -O "$zone_tmp"') < firewall.index('mv -f "$zone_tmp" "$CNZONE_FILE"') <
+        firewall.index('func_clean || return $?') < firewall.index('func_save || return $?'),
+        "country-zone downloads must avoid disabled mktemp, validate paths, stage privately, publish atomically, and retain the old firewall policy until cache completion")
 require('return "$wget_status"' in firewall and
-        'rm -f "$zone_tmp"' in firewall and
-        'COUNTRY_ZONE_WGET_CALLS' in test and
+        'redsocks_cleanup_zone_stage "$zone_tmp"' in firewall and
+        'TEST_MKTEMP_CALLS' in test and
+        'mktemp() {' in test and
+        'failed country-zone download removed the active firewall jump' in test and
         'cmp -s "$CNZONE_FILE" "$TEST_TMP/expected-zone"' in test and
         'partial country-zone cache suppressed the retry' in test and
         'country-zone download is staged, atomic and retryable' in test,
-        "failed or partial country-zone downloads must be cleaned and retried on the next firewall invocation")
+        "failed or partial country-zone downloads must clean private stages, avoid disabled mktemp, preserve active firewall rules, and retry")
 require('iptables -t nat -A "$@"' in add_rule and 'redsocks_iptables_rollback "$add_status"' in add_rule and
         'iptables -t nat -C "$@"' in add_once,
         "every firewall append must propagate failure and roll back partial policy")
