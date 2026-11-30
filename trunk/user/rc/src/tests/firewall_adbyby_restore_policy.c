@@ -230,6 +230,8 @@ test_snapshot_path_validation_requires_a_direct_child_file(void)
 	char dot_path[] = "/tmp/.";
 	char parent_path[] = "/tmp/../outside";
 	char nested_path[] = "/tmp/subdir/snapshot";
+	char maximum_path[FIREWALL_ADBYBY_RESTORE_PATH_SIZE];
+	char oversized_path[FIREWALL_ADBYBY_RESTORE_PATH_SIZE + 8];
 
 	if (firewall_adbyby_restore_policy_path_is_safe(NULL) ||
 	    firewall_adbyby_restore_policy_path_is_safe(empty_path) ||
@@ -242,6 +244,21 @@ test_snapshot_path_validation_requires_a_direct_child_file(void)
 		return 1;
 	if (!firewall_adbyby_restore_policy_path_is_safe("/tmp/.hidden") ||
 	    !firewall_adbyby_restore_policy_path_is_safe("/tmp/adbyby-filter.snapshot"))
+		return 1;
+
+	/* Transaction storage is fixed-size: do not accept a path that truncates. */
+	memcpy(maximum_path, "/tmp/", 5);
+	memset(maximum_path + 5, 'a', sizeof(maximum_path) - 6);
+	maximum_path[sizeof(maximum_path) - 1] = '\0';
+	if (strlen(maximum_path) != FIREWALL_ADBYBY_RESTORE_PATH_SIZE - 1 ||
+	    !firewall_adbyby_restore_policy_path_is_safe(maximum_path))
+		return 1;
+
+	memcpy(oversized_path, "/tmp/", 5);
+	memset(oversized_path + 5, 'a', sizeof(oversized_path) - 6);
+	oversized_path[sizeof(oversized_path) - 1] = '\0';
+	if (strlen(oversized_path) < FIREWALL_ADBYBY_RESTORE_PATH_SIZE ||
+	    firewall_adbyby_restore_policy_path_is_safe(oversized_path))
 		return 1;
 	return 0;
 }
