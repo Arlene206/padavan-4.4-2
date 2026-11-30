@@ -1,3 +1,11 @@
+## 2026-11-30 — Bound UDPXY text-file reads by remaining destination capacity
+
+- Defect: `txtf_read()` reduced its remaining destination capacity after a short positive read but passed the original `maxlen - 1` to subsequent `read()` calls. A second short-read completion could therefore write past the caller's buffer.
+- Fix the read request to use `left`, then add a deterministic short-read regression: the first read returns three bytes and the second must be limited to the four remaining bytes. The focused GNU89 ASan/UBSan link exercises the actual `util.c` implementation with only the read syscall wrapped; a source contract prevents recurrence.
+- Exact UDPXY utility, AI handoff and XY-C1 validations are pending. No local compile, firmware build or target runtime result is claimed.
+
+---
+
 ## 2026-11-30 UTC+8 — Record RAETH NAPI exact-SHA validation checkpoint
 
 - Production source SHA: `da025189135b3b2682592dd20b5e693f414473fa`; main checkpoint: `da025189135b3b2682592dd20b5e693f414473fa`.

@@ -122,7 +122,7 @@ txtf_read (const char* fpath, char* dst, size_t maxlen, FILE* log)
     }
 
     while (left > 0) {
-        n = read (fd, p, maxlen - 1);
+        n = read (fd, p, left);
         if (!n) break;
         if (n < 0) {
             n = 0; rc = errno;
