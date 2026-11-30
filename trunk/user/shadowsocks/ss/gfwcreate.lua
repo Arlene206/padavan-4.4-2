@@ -31,11 +31,6 @@ local function generate_gfwlist()
 	end
 
 	local domains = {}
-	local out = io.open("/tmp/dnsmasq.dom/gfwlist_list.conf", "w")
-	if not out then
-		io.stderr:write("Unable to open GFWList DNSMasq output\n")
-		os.exit(1)
-	end
 	for line in io.lines("/etc/storage/gfwlist/gfwlist_list.conf") do
 		if not (string.find(line, comment_pattern) or string.find(line, ip_pattern) or check_excluded_domain(line)) then
 			local start, finish, match = string.find(line, domain_pattern)
@@ -43,6 +38,11 @@ local function generate_gfwlist()
 				domains[match] = true
 			end
 		end
+	end
+	local out = io.open("/tmp/dnsmasq.dom/gfwlist_list.conf", "w")
+	if not out then
+		io.stderr:write("Unable to open GFWList DNSMasq output\n")
+		os.exit(1)
 	end
 	for k, v in pairs(domains) do
 		out:write(string.format("server=/%s/%s#%s\n", k, mydnsip, mydnsport))
