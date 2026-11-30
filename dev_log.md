@@ -1,3 +1,9 @@
+## 2026-11-30 — Compare the exact AP relay PID path without string ambiguity
+
+- Parent main SHA: `67e4af361b35d542dcbaf1cbae6d5f120fd48996`.
+- The previous checker correction still emitted one dollar sign before the retry separator dot, while the production shell path contains `$$` for PID. Build the expected string using `chr(36) * 2` and a separate suffix dollar to make the check exact and unambiguous.
+- Exact-head Process/AI and companion workflows were in progress; the corrected source contract must be verified on its own SHA.
+
 ## 2026-11-30 — Match exact AP relay staging PID template
 
 - Parent main SHA: `5d8a3b32e112e7c66a6cb29c7f3a04c993fc8ec3`.

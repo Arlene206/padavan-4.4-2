@@ -3,31 +3,31 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development remains on `main` only.
-- Parent main SHA for this checker repair: `5d8a3b32e112e7c66a6cb29c7f3a04c993fc8ec3`. The resulting commit is the single atomic checkpoint; fetch live `main` before another write.
+- Parent main SHA for this checker correction: `67e4af361b35d542dcbaf1cbae6d5f120fd48996`; resulting commit is one complete atomic checkpoint. Fetch live main before the next write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and read-only.
-- Startup recovery was completed once. Do not repeat branch inventory or completed audits without a material state change.
-- No local checkout, local host test, MIPS build or physical-router L4 result is claimed.
+- Startup recovery was completed once. Do not repeat completed branch inventory or audits without a material state change.
+- No local checkout, host test, MIPS build or physical-router L4 validation is claimed.
 
 ## Active task
 
-- Process exact-head run `#46411091273` on `5d8a3b32e112e7c66a6cb29c7f3a04c993fc8ec3` passed all runtime regression steps, including AP relay publication/cleanup, but failed the static assertion at `scripts/check_process_lifecycle_integration.py:2978`. The production candidate is `/tmp/.ap-script-config.stage.$$.$_ap_stage_attempt`; the checker expectation contained only one dollar sign before the separator dot.
-- This repair makes the source checker compare the exact literal shell string (both PID dollars and the separator dot). No production AP relay logic or regression behavior is changed.
-- Process run `#46410033426` on parent `4296fe437a86f3d02eb4d01879d23d5eda0de757` failed for the same preceding dollar/dot assertion; all other exact-429 companion workflows (AI handoff, MiniUPnP NFQUEUE/UDP/select and 802.1x) PASS.
-- The next production source task is P1 USB modem metadata lookup hardening: only ENOENT is confirmed node absence; unsafe, malformed, permission and I/O errors must not trigger fallback to a different tty, NDIS interface or control node.
+- On parent `5d8a3b32e112e7c66a6cb29c7f3a04c993fc8ec3`, Process run `#46411091273` completed all runtime regression steps successfully but failed the AP relay static source assertion. The production allocator path is `/tmp/.ap-script-config.stage.$$.$_ap_stage_attempt`.
+- The prior repair in `67e4af361b35d542dcbaf1cbae6d5f120fd48996` still encoded only one PID dollar in the expected path. This correction builds the literal expectation from `chr(36) * 2`, then a dot and a final dollar, so the checker compares both shell PID dollars and retry suffix exactly.
+- The exact-67e Process, AI handoff, MiniUPnP UDP/NFQUEUE/select and 802.1x workflows were IN_PROGRESS at last poll: Process `#46411514901`, AI `#46411514942`, MiniUPnP `#46411514960`, `#46411514909`, `#46411514899`, 802.1x `#46411514939`.
+- Next production source task: P1 USB modem metadata selection must treat only ENOENT as confirmed absence; all other corrupt/unsafe/permission/I/O failures must not trigger a different tty, NDIS interface or control node.
 
 ## Verification boundary
 
-- The exact Process runtime checks passed before the static checker failure on `#46411091273`; this new checker commit needs a new exact-head run.
-- XY-C1 run `#46408502391` passed Build, TRX verification and artifact upload on earlier production-source SHA `b3e5ccb4d0378a619238d273bfcbff1d9eb448f2`. It does not cover later USB modem source changes.
-- No local test is claimed. MIPS/uClibc runtime and physical hardware L4 remain NOT VERIFIED.
+- The Process runtime steps passed before the checker assertion failure on `#46411091273`; this correction requires a new exact-head Process run.
+- XY-C1 `#46408502391` passed Build, TRX and artifact upload on earlier source SHA `b3e5ccb4d0378a619238d273bfcbff1d9eb448f2`. It does not validate subsequent USB modem source changes.
+- No local test is claimed. MIPS/uClibc target runtime and physical hardware L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` once and inspect its exact-head Process and AI runs. Process must pass the corrected AP checker. Then continue the USB modem metadata read-error propagation slice with the GNU89/ASan/UBSan node metadata regression and exact-source contracts; check same-SHA XY-C1 Build/TRX/artifact results.
+Fetch live `main` once; inspect exact-head Process and AI actions. If the corrected AP path contract passes, continue USB modem metadata read-error propagation with GNU89/ASan/UBSan C regressions and source contracts, then inspect same-SHA XY-C1 Build/TRX/artifact status.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Keep cross-conversation task state accurate; do not create no-op SHA-sync commits.
+The checkpoint is mandatory; a document edit is conditional. Preserve accurate cross-conversation state, and do not create no-op SHA-sync commits.
 
 ---
 
