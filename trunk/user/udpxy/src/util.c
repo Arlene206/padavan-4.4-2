@@ -314,8 +314,9 @@ make_pidfile( const char* fpath, pid_t pid, FILE* log )
             break;
         }
 
-        nwr = write( fd, buf, n );
+        nwr = write_buf( fd, buf, n, NULL );
         if( (ssize_t)n != nwr ) {
+            if (nwr >= 0) errno = EIO;
             mperror( log, errno, "make_pidfile - write");
             rc = EXIT_FAILURE;
             break;

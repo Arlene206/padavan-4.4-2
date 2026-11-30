@@ -1,3 +1,11 @@
+## 2026-11-30 — Complete short writes when publishing UDPXY pid files
+
+- Defect: `make_pidfile()` issued one `write()` for the PID string and treated any short positive write or EINTR as a fatal setup error, leaving a truncated pid-file after `ftruncate()`.
+- Reuse the now-bounded `write_buf()` write-all path; it advances over short writes and caps consecutive EINTR. The caller still verifies that the entire PID string was written and reports failure otherwise.
+- Add an integration regression that wraps the syscall to force a two-byte first write, then verifies `make_pidfile()` completes the remaining bytes and publishes the full PID. Exact PID-file, AI handoff and XY-C1 validations pending; no router runtime claim.
+
+---
+
 ## 2026-11-30 — Close UDPXY pid-file descriptor zero on setup failure
 
 - Defect: `make_pidfile()` closed its acquired lock descriptor on failure only when `fd > 0`. When the daemon starts with standard input already closed, `open()` can legitimately return descriptor 0; a later lock/truncate/write failure then leaves the pid-file descriptor and lock open while the caller handles the failure.
