@@ -1,3 +1,11 @@
+## 2026-11-30 — Bound repeated EINTR retries in UDPXY utility I/O
+
+- Four utility helpers (`save_buffer`, `txtf_read`, `write_buf` and `read_buf`) retried consecutive `EINTR` indefinitely. Repeated signals could pin these callers in a non-progress loop.
+- Add a shared eight-consecutive-`EINTR` policy. Positive I/O progress resets the budget; unrelated errors reset it and fail immediately. Exhaustion returns the existing error form instead of spinning. Zero-byte writes now fail as `EIO` rather than repeatedly making no progress.
+- Add a GNU89/ASan/UBSan policy regression plus a source contract pinning all four production call sites. Exact UDPXY utility, XY-C1 and handoff Actions pending; no local build or router runtime result claimed.
+
+---
+
 ## 2026-11-30 UTC+8 — RAETH exact validation checkpoint b1f2111bee302d0a4ff22f5d334de630479c2443
 
 - Production SHA: `b1f2111bee302d0a4ff22f5d334de630479c2443`.

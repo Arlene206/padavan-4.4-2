@@ -41,6 +41,7 @@
 #include "uopt.h"
 #include "mtrace.h"
 #include "osdef.h"
+#include "udpxy_io_retry_policy.h"
 
 extern const char  COMPILE_MODE[];
 extern const char  VERSION[];
@@ -65,12 +66,13 @@ extern struct udpxy_opt g_uopt;
 
 /* write buffer to a file
  *
- */
+ */ 
 ssize_t
 save_buffer( const void* buf, size_t len, const char* filename )
 {
     int fd, rc;
     ssize_t nw, left;
+    unsigned int retries = 0;
     const char* p;
 
     assert( buf && len && filename );
@@ -85,15 +87,24 @@ save_buffer( const void* buf, size_t len, const char* filename )
 
     for( p = (const char*)buf, nw = 0, left = len; left > 0; ) {
         nw = write( fd, p, left );
-        if( nw <= 0 ) {
-            nw = 0;
-            if( EINTR != errno) {
-                perror("write");
-                rc = -1;
-                break;
-            }
+        if( nw < 0 ) {
+            int err = errno;
+            if( udpxy_io_retry_on_error(err, &retries) )
+                continue;
+            if (!err) err = EIO;
+            errno = err;
+            perror("write");
+            rc = -1;
+            break;
+        }
+        if( 0 == nw ) {
+            errno = EIO;
+            perror("write");
+            rc = -1;
+            break;
         }
 
+        udpxy_io_retry_progress(&retries);
         left -= nw;
         p += nw;
     }
@@ -101,7 +112,6 @@ save_buffer( const void* buf, size_t len, const char* filename )
     (void)close(fd);
     return (rc ? -1 : ((ssize_t)len - left));
 }
-
 
 /* read text file into a buffer
  *
@@ -112,6 +122,7 @@ txtf_read (const char* fpath, char* dst, size_t maxlen, FILE* log)
     int rc = 0, fd = -1;
     ssize_t n = 0;
     ssize_t left = maxlen - 1;
+    unsigned int retries = 0;
     char *p = dst;
 
     assert (fpath && dst && maxlen);
@@ -123,15 +134,17 @@ txtf_read (const char* fpath, char* dst, size_t maxlen, FILE* log)
 
     while (left > 0) {
         n = read (fd, p, left);
-        if (!n) break;
         if (n < 0) {
-            n = 0; rc = errno;
-            if (EINTR != rc) {
-                mperror (log, errno, "%s read %s", __func__, fpath);
-                break;
-            }
-            rc = 0;
+            int err = errno;
+            if (udpxy_io_retry_on_error(err, &retries))
+                continue;
+            rc = err ? err : EIO;
+            errno = rc;
+            mperror (log, rc, "%s read %s", __func__, fpath);
+            break;
         }
+        udpxy_io_retry_progress(&retries);
+        if (!n) break;
         left -= (size_t)n;
         p += n;
     }
@@ -142,7 +155,6 @@ txtf_read (const char* fpath, char* dst, size_t maxlen, FILE* log)
     }
     return (rc ? -1 : ((ssize_t)maxlen - left - 1));
 }
-
 
 /* make current process run as a daemon
  */
@@ -361,24 +373,30 @@ write_buf( int fd, const char* data, const ssize_t len, FILE* log )
 {
     ssize_t n = 0, nwr = 0, error = IO_ERR;
     int err = 0;
+    unsigned int retries = 0;
 
     for( n = 0; errno = 0, n < len ; ) {
         nwr = write( fd, &(data[n]), len - n );
-        if( nwr <= 0 ) {
+        if( nwr < 0 ) {
             err = errno;
-            if( EINTR == err ) {
+            if( udpxy_io_retry_on_error(err, &retries) ) {
                 TRACE( (void)tmfprintf( log,
                             "%s interrupted\n", __func__ ) );
                 continue;
             }
-            else {
-                if( would_block(err) )
-                    error = IO_BLK;
-
-                break;
-            }
+            if (!err) err = EIO;
+            errno = err;
+            if( would_block(err) )
+                error = IO_BLK;
+            break;
+        }
+        if( 0 == nwr ) {
+            err = EIO;
+            errno = err;
+            break;
         }
 
+        udpxy_io_retry_progress(&retries);
         n += nwr;
 
         if( nwr != len ) {
@@ -405,7 +423,6 @@ write_buf( int fd, const char* data, const ssize_t len, FILE* log )
     return n;
 }
 
-
 /* read data chunk of designated size (or less) into buffer
  * (will *NOT* attempt to re-read if read less than expected
  *  w/o interruption)
@@ -414,21 +431,23 @@ ssize_t
 read_buf( int fd, char* data, const ssize_t len, FILE* log )
 {
     ssize_t n = 0, nrd = 0, err = 0;
+    unsigned int retries = 0;
 
     for( n = 0; errno = 0, n < len ; ) {
         nrd = read( fd, &(data[n]), len - n );
-        if( nrd <= 0 ) {
+        if( nrd < 0 ) {
             err = errno;
-            if( EINTR == err ) {
+            if( udpxy_io_retry_on_error((int)err, &retries) ) {
                 TRACE( (void)tmfprintf( log,
                         "%s interrupted\n", __func__ ) );
-                errno = 0;
                 continue;
             }
-            else {
-                break;
-            }
+            if (!err) err = EIO;
+            errno = (int)err;
+            break;
         }
+        udpxy_io_retry_progress(&retries);
+        if( 0 == nrd ) break;
 
         n += nrd;
         /*
@@ -447,16 +466,15 @@ read_buf( int fd, char* data, const ssize_t len, FILE* log )
 
     if( nrd < 0 ) {
         if( log ) {
-            if( would_block(err) )
+            if( would_block((int)err) )
                 (void)tmfprintf( log, "%s: socket time-out on read", __func__);
-            else if( !no_fault(err) || g_uopt.is_verbose )
-                mperror( log, errno, "%s: read", __func__ );
+            else if( !no_fault((int)err) || g_uopt.is_verbose )
+                mperror( log, (int)err, "%s: read", __func__ );
         }
     }
 
     return n;
 }
-
 
 /* output hex dump of a memory fragment
  */

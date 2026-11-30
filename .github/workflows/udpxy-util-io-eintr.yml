@@ -1,0 +1,37 @@
+name: UDPXY utility bounded EINTR retry regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/udpxy-util-io-eintr.yml"
+      - "trunk/user/udpxy/src/util.c"
+      - "trunk/user/udpxy/src/udpxy_io_retry_policy.h"
+      - "trunk/user/udpxy/src/test/udpxy_io_retry_policy.c"
+      - "scripts/check_udpxy_util_io_retries.py"
+  pull_request:
+    paths:
+      - ".github/workflows/udpxy-util-io-eintr.yml"
+      - "trunk/user/udpxy/src/util.c"
+      - "trunk/user/udpxy/src/udpxy_io_retry_policy.h"
+      - "trunk/user/udpxy/src/test/udpxy_io_retry_policy.c"
+      - "scripts/check_udpxy_util_io_retries.py"
+
+permissions:
+  contents: read
+
+jobs:
+  utility-io-retries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run GNU89 ASan/UBSan retry policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -Itrunk/user/udpxy/src \
+            trunk/user/udpxy/src/test/udpxy_io_retry_policy.c \
+            -o /tmp/udpxy_io_retry_policy
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 /tmp/udpxy_io_retry_policy
+      - name: Verify all UDPXY utility retry call sites
+        run: python3 scripts/check_udpxy_util_io_retries.py
