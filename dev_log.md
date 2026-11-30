@@ -1,3 +1,11 @@
+## 2026-11-30 — Correct comgt unsigned-byte source assertion
+
+- Exact C regression on `3725e377` compiled and passed all three suites under GNU89/Werror/ASan/UBSan, including pipe-backed timeout/NUL/high-bit/EOF/descriptor tests.
+- The Python source checker failed on a test-only mismatch: it searched raw C source for the compacted spelling `unsignedchar ch;`; the actual declaration correctly contains the space `unsigned char ch;`. Corrected the raw-source assertion without changing production code.
+- Exact-host rerun pending. AI docs #46497359664 PASS; XY-C1 #46497359787 was still at Build with TRX/artifact pending on production SHA `3725e377`.
+
+---
+
 ## 2026-11-30 — Harden comgt nonblocking serial select/read handling
 
 - `getonebyte()` treated every nonzero `select()` result as readiness. A negative result such as EINTR therefore fell through to `read()`; with the modem fd opened O_NONBLOCK, transient read errors could be converted to byte 0, which GET/WAIT callers treated as real modem data. Fatal select/read errors were also collapsed to 0.

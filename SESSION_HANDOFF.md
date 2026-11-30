@@ -2,31 +2,29 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Parent main for this slice: `6886927e7ff988499fedd9faef536d6d4889b993`; current direct-to-main development only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Startup recovery is complete; do not repeat it.
-- No branches or PRs. All multi-file work uses a complete tree, one commit and a non-forced expected-SHA main update.
+- Repository: `Arlene206/padavan-4.4-2`. Parent main for this correction: `3725e377299151b6379646ec674c0d6d5b5b6787`; direct-to-main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Startup recovery is complete; do not repeat it.
+- No branches or PRs; multi-file updates are one complete Git tree and one expected-SHA, non-forced main update.
 
 ## Recent exact-SHA evidence
 
-- On `6886927e7ff988499fedd9faef536d6d4889b993`: comgt GET/string/rpipe host regression #46496050825 PASS; AI handoff contract #46496051285 PASS; 802.1x #46496050795, MiniUPnP UDP #46496050877, select #46496051091 and NFQUEUE #46496050773 PASS.
-- XY-C1 run #46496050905 on that SHA skipped Build, TRX and artifact because only source-contract/docs changes were made relative to production inputs; it is NOT a firmware build validation.
-- Latest production-source SHA in the comgt slice is `0dfee933d003f3cec3f28d5b3535bdf25cb05e30`. Its XY-C1 run #46495769335 had detected production input changes and was still building at last poll (TRX/artifact pending); same-SHA NVRAM audit #46495769470 PASS. Host run #46495769464 failed on the pre-correction checker assertion; the corrected current-head host run #46496050825 PASS now covers the same production source tree plus the later checker correction.
-- Product MIPS/uClibc runtime, actual modem behavior and physical router L4 are not verified.
+- On `3725e377299151b6379646ec674c0d6d5b5b6787`, the C regression compiled and ran under GNU89, `-Wall -Wextra -Werror`, ASan and UBSan; output confirmed the modem GET, bounded string composition and nonblocking serial select/read regressions all PASS.
+- The comgt host workflow #46497359411 failed only in the Python source contract: the assertion searched raw C source for the whitespace-compacted token `unsignedchar ch;`, while the real declaration is `unsigned char ch;`. This correction aligns the checker with the source; no production code change is required for that failure.
+- AI handoff contract #46497359664 PASS, Process inventory #46497359838 PASS, MiniUPnP select #46497359883 PASS, NFQUEUE #46497359711 PASS, UDP #46497359642 PASS and 802.1x #46497359948 PASS on `3725e377299151b6379646ec674c0d6d5b5b6787`.
+- Same-SHA XY-C1 #46497359787 detected production changes and was still in Build at the last poll; TRX/artifact pending. Same-SHA NVRAM audit #46497359426 was still in progress. Earlier product SHA `0dfee933d003f3cec3f28d5b3535bdf25cb05e30` run #46495769335 was also still in Build; it is superseded by the new product-source SHA.
 
 ## Active task
 
-- comgt-0.32 `getonebyte()` treated every nonzero `select()` result as readiness. A negative result such as EINTR therefore fell through to `read()`; because the modem fd is opened O_NONBLOCK, transient EINTR/EAGAIN could become a fabricated NUL byte. Fatal descriptor/I/O errors were also collapsed into 0. The local `char` return could sign-extend byte 0xff to -1, colliding with the no-data sentinel.
-- Added a shared checked select/read helper that rejects fd values outside `[0, FD_SETSIZE)` before any FD_SET, handles timeout/interrupted/spurious readiness as no data, handles EAGAIN/EWOULDBLOCK as transient, and reports EOF/fatal I/O separately. The production wrapper returns bytes as unsigned octets, preserving 0x80-0xff.
-- Added pipe-backed GNU89/Werror/ASan/UBSan regressions for timeout, NUL/high-bit bytes, EOF, invalid descriptor and EBADF, plus production source/workflow contracts. Exact-head host and XY-C1 verification are pending.
+- comgt `getonebyte()` no longer interprets negative `select()` results as ready data. The production helper checks `FD_SETSIZE`, distinguishes timeout/transient EINTR/EAGAIN from fatal I/O/EOF, and returns bytes as unsigned octets so `0xff` cannot collide with the `-1` no-data sentinel.
+- The compiled pipe-backed C regressions passed on `3725e377299151b6379646ec674c0d6d5b5b6787`. The initial Python source-contract failure was a whitespace mismatch in the checker, corrected here. Exact-head host rerun is required before L2 is claimed.
 
 ## Verification boundary
 
-- The prior bounded GET/string/rpipe C regression and Python source contract PASS on current parent `6886927e7ff988499fedd9faef536d6d4889b993` via host run #46496050825. The new descriptor/select/read slice must pass its exact-head regression before host L2 is claimed.
-- The latest production-source XY-C1 run #46495769335 was still at Build on `0dfee...`; TRX and artifact are pending. The current new source commit will trigger its own exact-SHA Build/TRX/artifact; do not infer L3 from parent SHA results.
-- No MIPS/uClibc runtime, real modem or physical router L4 claim.
+- This commit is checker/docs-only; it does not alter the product source. XY-C1 on `3725e377299151b6379646ec674c0d6d5b5b6787` is the product-source run; Build/TRX/artifact must finish on one matching production-source SHA to claim L3.
+- No MIPS/uClibc runtime, modem hardware or physical router L4 claim.
 
 ## Exact first action for the next GPT
 
-Fetch live main; inspect this exact SHA's comgt regression and AI handoff contract. Inspect same-SHA XY-C1 production-input detection, Build, TRX and artifact. If pending, continue an independent userland stability/security fix without waiting. Do not repeat startup recovery or touch the frozen backup.
+Fetch live main; inspect the exact-head comgt host/source contract and AI docs. Inspect XY-C1 Build/TRX/artifact for product source SHA `3725e377299151b6379646ec674c0d6d5b5b6787`. Continue an independent userland memory-safety slice while any target jobs remain pending. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

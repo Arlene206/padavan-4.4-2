@@ -85,7 +85,7 @@ require('#include "comgt_io_policy.h"' in SOURCE,
         "production source does not include the guarded COM select/read policy")
 require("comgt_select_read_byte(comfd,&timeout,&ch)" in compact_getonebyte,
         "getonebyte bypasses the checked select/read helper")
-require("unsignedchar ch;" in getonebyte and "return((int)ch);" in compact_getonebyte,
+require("unsigned char ch;" in getonebyte and "return((int)ch);" in compact_getonebyte,
         "serial bytes must be returned as unsigned octets")
 require("if(status==0)return(-1);" in compact_getonebyte and
         "if(status<0)serror(" in compact_getonebyte,
