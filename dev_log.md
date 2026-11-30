@@ -1,3 +1,11 @@
+## 2026-11-30 — Make p910nd lock-adapter source lookup whitespace-robust
+
+- Parent main SHA: `710f7df5457d7450dd436ab0b51da42d6677d4d8`.
+- Follow-up to checker correction: the C adapter declaration intentionally places `p910nd_lock_set_blocking()` on the line after `static int`; searching the raw source for a quoted newline escape remained brittle. Use the checker's existing regex support to locate the declaration across C whitespace, then inspect the adapter body.
+- The previous exact p910nd run #46387045476 on `5acca7aa557987670b06f40116069715b27f0292` completed the GNU89/Werror ASan/UBSan C fixture successfully, but failed in the source checker at its whitespace-sensitive macro matcher. SHA `710f7df5457d7450dd436ab0b51da42d6677d4d8` has the compact macro assertion fix; its p910nd rerun was in progress at last poll. This commit fixes the remaining declaration lookup and triggers another exact-head p910nd workflow.
+
+---
+
 ## 2026-11-30 — Correct p910nd source-checker whitespace matching
 
 - Parent main SHA: `5acca7aa557987670b06f40116069715b27f0292`.

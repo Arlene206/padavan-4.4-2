@@ -130,7 +130,11 @@ lock_source = compact_c(SOURCE[lock_start:lock_end])
 assert "open(lockname,O_CREAT|O_RDWR|O_NOFOLLOW,0600)" in lock_source
 assert "fstat(fd,&status)" in lock_source
 assert "p910nd_lock_file_metadata_valid(status.st_mode,geteuid(),status.st_uid,status.st_nlink)" in lock_source
-lock_apply_start = SOURCE.index("static int\\np910nd_lock_set_blocking(")
+lock_apply_match = re.search(
+    r"static\s+int\s+p910nd_lock_set_blocking\(", SOURCE
+)
+assert lock_apply_match is not None
+lock_apply_start = lock_apply_match.start()
 lock_apply_end = SOURCE.index("int get_lock(", lock_apply_start)
 lock_apply_source = compact_c(SOURCE[lock_apply_start:lock_apply_end])
 assert "fcntl(fd,F_SETLKW,lock)" in lock_apply_source
