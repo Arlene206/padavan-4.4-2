@@ -1,5 +1,6 @@
 # Development log archive index
 | `docs/dev-log/2026/11/part-046.md` | 105 | 2026-11-29 exact-head LPRng checkpoint (0679c71ed31f0e4216f95361872ef66b56b46d01) → 2026-11-29 — Reject truncated WSD discovery datagrams before parsing | 117597 | 5418720c472b8e7b95b3c5fe34783677c38bc1c0 |
+| `docs/dev-log/2026/11/part-047.md` | 100 | 2026-11-29 — Restore cross-session mandate after handoff validator failure → 2026-11-30 15:09 UTC+8 — Fix p910nd bounded-EINTR helper compile failure | 131547 | `f546f1489cb003c9f1d706c8f610572a3c0ab271` |
 
 - Root `dev_log.md` is a rolling window of 20–119 complete records, newest first; when the next entry would make 120, archive the oldest 100 complete records verbatim and retain the newest 20 in the root.
 - Archive parts are chronological oldest-to-newest. For this rolling-window rotation, keep the 18 previous newest records from the root first, then reverse the newly appended archived records.
