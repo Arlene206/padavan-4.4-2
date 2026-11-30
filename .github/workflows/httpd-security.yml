@@ -5408,11 +5408,11 @@ jobs:
           assert 'stage_storage=$(func_mk_private_stage_dir "${dir_storage}.restore")' in restore
           assert 'if [ -z "$stage_storage" ] || [ ! -d "$stage_storage" ]; then' in restore
           assert 'while [ "$attempt" -lt 16 ]; do' in private_stage_dir
-          assert 'candidate="${prefix}.stage.$.${attempt}"' in private_stage_dir
+          assert 'candidate="${prefix}.stage.$$.${attempt}"' in private_stage_dir
           stage_cleanup_start = storage_script.index("func_remove_private_stage_file()")
           stage_cleanup_end = storage_script.index(chr(10) + "func_mk_private_stage_file()", stage_cleanup_start)
           private_stage_cleanup = storage_script[stage_cleanup_start:stage_cleanup_end]
-          assert 'pid_suffix=".stage.$."' in private_stage_cleanup
+          assert 'pid_suffix=".stage.$$."' in private_stage_cleanup
           assert '*"$pid_suffix"[0-9]' in private_stage_cleanup
           assert '*"$pid_suffix"1[0-5]' in private_stage_cleanup
           assert 'if (umask 077; mkdir "$candidate") 2>/dev/null; then' in private_stage_dir

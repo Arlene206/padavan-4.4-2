@@ -133,7 +133,7 @@ func_mk_private_stage_dir()
 	if [ -L "$parent" ] || [ ! -d "$parent" ]; then return 1; fi
 	attempt=0
 	while [ "$attempt" -lt 16 ]; do
-		candidate="${prefix}.stage.$.${attempt}"
+		candidate="${prefix}.stage.$$.${attempt}"
 		if (umask 077; mkdir "$candidate") 2>/dev/null; then
 			printf '%s\n' "$candidate"
 			return 0
@@ -148,7 +148,7 @@ func_remove_private_stage_file()
 	stage=$1
 	case "$stage" in */file) ;; *) return 1 ;; esac
 	dir=${stage%/*}; name=${dir##*/}
-	pid_suffix=".stage.$."
+	pid_suffix=".stage.$$."
 	case "$name" in
 		*"$pid_suffix"[0-9] | *"$pid_suffix"1[0-5]) ;;
 		*) return 1 ;;
