@@ -6,6 +6,7 @@
 - Exact-head Firefly, Process, AI handoff and XY-C1 Build/TRX/artifact Actions for this commit: pending. The preceding Process workflow #46426411811 passed on `e701fe694ce318b0bfec278b52ceb493aa24c1e8`; XY-C1 #46425036839 completed successfully on production SHA `d0d0672f662c0fd8aee1d45d04a00d0ce02fab17`, subject to the recorded step verification in the handoff.
 - No local checkout/host execution or physical router L4 was available.
 
+- Exact-head follow-up: Firefly run #46428127909 passed the GNU89/Werror ASan/UBSan C regression and failed only in the inline Python contract: it referenced `updater` before assignment and still searched for the old direct-publisher symbol. This workflow-only correction moves the assertion after extraction and checks the legacy-aware publisher call. AI docs run #46428128041 exposed a missing literal required by the handoff validator; the mandate now includes `one atomic main commit`.
 ---
 
 ## 2026-11-30 — Quote AliDDNS retry cooldown lock paths

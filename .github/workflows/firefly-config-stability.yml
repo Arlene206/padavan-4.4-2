@@ -44,7 +44,6 @@ jobs:
           assert sync_helper.count("O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC") == 2
           assert "openat(directory_fd, component" in sync_helper
           assert "firefly_config_publish_with_legacy(" in config
-          assert "firefly_config_publish_with_legacy(" in updater
           assert "firefly_config_publish_with_legacy(" in test
           assert "status == ELOOP || status == ENOTDIR" in test
           assert "custom_setting = legacy-survives" in test
@@ -76,7 +75,8 @@ jobs:
           positions = [credentials.index(token) for token in ordered]
           assert positions == sorted(positions)
           assert credentials.count("rc_wan_nvram_copy_value(") == 2
-          assert updater.index("storage_read_firefly_credentials_status(") < updater.index("firefly_config_publish(")
+          assert updater.index("storage_read_firefly_credentials_status(") < updater.index("firefly_config_publish_with_legacy(")
+          assert "firefly_config_publish_with_legacy(" in updater
           assert "if (credential_status != 0)" in updater
           assert 'nvram_safe_get("http_username")' not in updater
           assert 'nvram_safe_get("http_passwd")' not in updater

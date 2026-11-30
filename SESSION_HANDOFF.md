@@ -32,7 +32,7 @@ The checkpoint is mandatory; preserve the verified historical milestone ledger b
 
 # Cross-session execution mandate
 
-Continue the same implementation stream: implement a focused source fix, add regression coverage, verify complete diffs, and commit one logical slice directly to `main`. For multi-file changes, create all blobs, one complete tree based on the current main tree, one commit parented to the exact main SHA, then advance main with `force:false` and `expected_sha`. Never force-push, create development branches, or use PRs.
+Continue the same implementation stream: implement a focused source fix, add regression coverage, verify complete diffs, and create one atomic main commit per logical slice directly on `main`. For multi-file changes, create all blobs, one complete tree based on the current main tree, one commit parented to the exact main SHA, then advance main with `force:false` and `expected_sha`. Never force-push, create development branches, or use PRs.
 
 For each resulting SHA, inspect corresponding Actions. PASS continues, FAIL is diagnosed and fixed, PENDING does not block independent work. Before stopping, finish a safe slice and leave an accurate checkpoint. Do not repeat completed audits.
 
