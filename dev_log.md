@@ -1,3 +1,12 @@
+## 2026-11-30 — Align process lifecycle integration contract with timezone fail-closed startup
+
+- Parent main SHA: `164e874916735065a9f782455ce78727a7d8f490`.
+- Exact process lifecycle regression #46386093698 failed only at `scripts/check_process_lifecycle_integration.py:1980`: its timezone startup assertion still required the pre-fix unconditional `setkernel_tz()` call and post-call status guard.
+- Production `set_timezone()` now correctly routes the checked `setenv_tz()` result through `rc_timezone_kernel_update_after_env()`, so a failed NVRAM read/value application cannot publish a kernel offset derived from stale libc timezone state. The timezone-specific GNU89/Werror ASan/UBSan regression and its source checker passed on #46386093634; update the cross-module integration contract to require the new gate and regression marker.
+- Exact DNSMasq lifecycle #46386093595 and NVRAM boundary #46386093668 also PASS on the same parent SHA. XY-C1 firmware run #46386093551 was still building at last poll (Build XY-C1 in progress; TRX and artifact upload pending). Re-run process lifecycle regression on this checker-only commit; then proceed with the independent p910nd blocking-lock EINTR fix.
+
+---
+
 ## 2026-11-30 — Bound U2EC PID-file write EINTR retries
 
 - Defect: `u2ec_publish_pidfile()` retried every `write()` interruption forever. A signal storm during daemon startup could keep U2EC from finishing PID-file publication and entering its event loop.

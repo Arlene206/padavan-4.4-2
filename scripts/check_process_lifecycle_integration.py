@@ -1976,9 +1976,12 @@ assert "rc_timezone_conversion_status(0, errno)" in kernel_timezone
 assert "test_time_conversion_failures_have_deterministic_status();" in timezone_test
 assert "rc_timezone_conversion_status(int conversion_succeeded, int saved_errno)" in timezone_policy
 timezone_update = c_function_body(rc_source, "set_timezone(void)")
+timezone_update_compact = "".join(timezone_update.split())
 assert "status = setenv_tz();" in timezone_update
-assert "kernel_status = setkernel_tz();" in timezone_update
-assert "if (status == 0)" in timezone_update
+assert "rc_timezone_kernel_update_after_env(status, setkernel_tz)" in timezone_update_compact
+assert "kernel_status = setkernel_tz();" not in timezone_update
+assert "test_environment_failure_skips_kernel_timezone_update();" in timezone_test
+assert "rc_timezone_kernel_update_after_env(int environment_status" in timezone_policy
 assert "return status;" in kernel_timezone
 boot_router = c_function_body(rc_source, "init_router(void)")
 assert "int timezone_status = set_timezone();" in boot_router
