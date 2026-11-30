@@ -1,3 +1,20 @@
+## 2026-11-30 — Refresh cross-session developer handoff
+
+- Snapshot parent main SHA: `47deca19f4e7f2afb2957cb175759be9cce8d037`.
+- Backup branch SHA: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Recorded exact-SHA Actions state for the snapshot parent:
+- 802.1x event-loop signal and descriptor safety (#46407052425): success
+- MiniUPnP select descriptor bounds regression (#46407052468): success
+- XY-C1 Firmware Validation (#46407052368): in_progress
+- Process lifecycle inventory - 47deca19f4e7f2afb2957cb175759be9cce8d037 (#46407052287): success
+- Process inventory and lifecycle fail-closed regression (#46407052307): failure; failed jobs: process-lifecycle-regression
+- MiniUPnP UDP datagram receive framing regression (#46407052359): success
+- MiniUPnP NFQUEUE SSDP packet framing regression (#46407052363): success
+- AI handoff documentation contract (#46407052245): success
+- Preserved all four required handoff headings and wrote a concrete first action for the next session. No production source changed in this handoff commit.
+
+---
+
 ## 2026-11-30 — Assert Entware stage cleanup stays within /tmp
 
 - Parent main SHA: `6d05fb37abd548527c09b1221ffdd0ec925a120e`.

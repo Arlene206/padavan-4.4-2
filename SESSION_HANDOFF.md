@@ -12,12 +12,19 @@
 
 ## Current repository state
 
-- Live `main` was `d9ed7d9b64badb30d7712a6c83c55ee601fdd272` when the handoff validator ran; the latest storage regression result for `b3ef8626` was PASS (`#46404113588`). This confirms the corrected host/BusyBox chmod-fixture test path, but does not change the production-source verification boundary.
-- The exact current handoff run `#46404324298` failed only because this refreshed document omitted the validator's required literal section headings. Restore those headings without changing the execution policy, and re-run the exact-SHA AI docs check.
+- Repository: `Arlene206/padavan-4.4-2`; default branch `main`.
+- Snapshot parent before this handoff-only update: `47deca19f4e7f2afb2957cb175759be9cce8d037`.
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; do not move it).
+- Snapshot commit message: `unknown`.
+- Relevant earlier implementation checkpoints: storage seed `0dd86abb529473af8fe963aa854c040ad04004e9`; automount fsck staging `14ca5acd2b3f15063c65aee3f1072a13635d95ee`; MTD staging `887ca0234df89235169b30fa7f1f7c58981cd2c9`; reset_ss staging `f1a016c4269029be6c2c83e04092f889207d3f88`.
+- Subsequent AP/Entware and CI corrections are present in the snapshot parent; always use live refs rather than assuming any SHA remains HEAD.
 
 ## Active task
 
-Fix the handoff contract failure by restoring the required headings `## Current repository state`, `## Active task`, `## Verification boundary` and `## Exact first action for the next GPT`. Keep the latest main/CI state above accurate; this is a documentation-only repair, not a source change.
+- Immediate focus: finish exact-SHA verification of the AP relay and Entware bootstrap staging changes, diagnose any concrete failed job, and continue to the next independent stability/security defect after PASS.
+- Recently addressed production dependencies on firmware-disabled BusyBox `mktemp`: storage file seeding, FAT/NTFS/ext checker logs, MTD load/backup/restore/default-file staging, reset_ss startup template, AP relay config publication and Entware bootstrap staging.
+- AP config publisher retains no-replace hard-link semantics; private staging uses bounded exclusive directory creation, restrictive umask, mode-0600 files, and cleanup. Entware stage creation/cleanup is confined to non-symlink `/tmp`.
+- Keep commits atomic and do not force-push; if main moves, re-fetch and reapply against the new expected SHA.
 
 ## Source and regression changes in the latest work stream
 
