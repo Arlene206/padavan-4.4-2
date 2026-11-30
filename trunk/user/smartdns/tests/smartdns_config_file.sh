@@ -3,7 +3,12 @@ set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 . "$HERE/../smartdns_config_file.sh"
 . "$HERE/../smartdns_dnsmasq_config.sh"
-T=$(mktemp -d "${TMPDIR:-/tmp}/smartdns-config-file.XXXXXX")
+if [ -n "${SMARTDNS_TEMP_TEST_ROOT:-}" ]; then
+    T=$SMARTDNS_TEMP_TEST_ROOT
+else
+    T=$(mktemp -d "${TMPDIR:-/tmp}/smartdns-config-file.XXXXXX")
+fi
+[ -d "$T" ] && [ ! -L "$T" ] || { echo "invalid SmartDNS test temp root" >&2; exit 1; }
 TEST_WHITELIST_LINK=0
 TEST_BLACKLIST_LINK=0
 cleanup()
@@ -24,6 +29,50 @@ trap cleanup 0
 trap 'exit 1' HUP INT TERM
 fail() { echo "SmartDNS atomic config regression: FAIL: $*" >&2; exit 1; }
 pass() { echo "SmartDNS atomic config regression: PASS: $*"; }
+
+if [ "${SMARTDNS_NO_MKTEMP:-0}" = 1 ]; then
+    MKTEMP_CALLS=0
+    mktemp() { MKTEMP_CALLS=$((MKTEMP_CALLS + 1)); return 127; }
+
+    smartdns_temp_file_create "$T/result.conf" || fail "first private allocation failed"
+    first=$SMARTDNS_TEMP_FILE
+    smartdns_temp_file_create "$T/result.conf" || fail "second private allocation failed"
+    second=$SMARTDNS_TEMP_FILE
+    [ "$first" != "$second" ] || fail "allocator reused a path"
+    first_dir=${first%/*}
+    [ "${first_dir%/*}" = "$T" ] || fail "stage dir is not beside target"
+    [ "$(stat -c '%a' "$first_dir")" = 700 ] || fail "private directory mode is not 0700"
+    [ "$(stat -c '%a' "$first")" = 600 ] || fail "private file mode is not 0600"
+    smartdns_temp_file_cleanup "$first" || fail "first temp cleanup failed"
+    smartdns_temp_file_cleanup "$second" || fail "second temp cleanup failed"
+
+    src="$T/no-mktemp.source"
+    dst="$T/no-mktemp.conf"
+    printf 'server-name router\ncache-size 4096\nserver-name router\n' > "$src"
+    printf 'previous-good-config\n' > "$dst"
+    smartdns_config_publish_deduplicated "$src" "$dst" || fail "atomic publish failed"
+    [ "$(cat "$dst")" = "$(printf 'server-name router\ncache-size 4096')" ] || fail "deduplicated result incorrect"
+    [ "$(stat -c '%a' "$dst")" = 644 ] || fail "published config mode is not 0644"
+
+    printf '%s\n' last-good > "$dst"
+    awk() { printf '%s\n' partial; return 37; }
+    if smartdns_config_publish_deduplicated "$src" "$dst"; then fail "AWK failure accepted"; else status=$?; fi
+    unset -f awk
+    [ "$status" -eq 37 ] || fail "AWK status changed"
+    [ "$(cat "$dst")" = last-good ] || fail "AWK failure damaged live config"
+
+    mv() { return 41; }
+    if smartdns_config_publish_deduplicated "$src" "$dst"; then fail "rename failure accepted"; else status=$?; fi
+    unset -f mv
+    [ "$status" -eq 41 ] || fail "rename status changed"
+    [ "$(cat "$dst")" = last-good ] || fail "rename failure damaged live config"
+    for temp_dir in "$T"/.result.conf.tmp.* "$T"/.no-mktemp.conf.tmp.*; do
+        [ ! -e "$temp_dir" ] && [ ! -L "$temp_dir" ] || fail "staging directory leaked"
+    done
+    [ "$MKTEMP_CALLS" -eq 0 ] || fail "mktemp command was invoked"
+    pass "firmware temp allocator works with mktemp disabled"
+    exit 0
+fi
 
 sed -n '/^Get_sdns_conf () {/,/^}/p' "$HERE/../smartdns.sh" > "$T/smartdns_generators.sh"
 sed -n '/^Get_sdnse_conf () {/,/^}/p' "$HERE/../smartdns.sh" >> "$T/smartdns_generators.sh"
@@ -339,7 +388,7 @@ PATH=$old_path
 export PATH
 [ "$status" -eq 37 ] || fail "AWK status not propagated: $status"
 cmp -s "$DST" "$T/before-awk-failure" || fail "AWK failure truncated the live config"
-for tmp in "$DST".tmp.*; do [ ! -e "$tmp" ] || fail "AWK failure leaked staging file"; done
+for tmp in "$T"/.smartdns.conf.tmp.*; do [ ! -e "$tmp" ] && [ ! -L "$tmp" ] || fail "AWK failure leaked staging directory"; done
 pass "generator failure preserves last-good config and removes stage"
 
 cp "$DST" "$T/before-mv-failure"
@@ -348,7 +397,7 @@ if smartdns_config_publish_deduplicated "$SRC" "$DST"; then fail "rename failure
 unset -f mv
 [ "$status" -eq 41 ] || fail "rename status not propagated: $status"
 cmp -s "$DST" "$T/before-mv-failure" || fail "rename failure changed live config"
-for tmp in "$DST".tmp.*; do [ ! -e "$tmp" ] || fail "rename failure leaked staging file"; done
+for tmp in "$T"/.smartdns.conf.tmp.*; do [ ! -e "$tmp" ] && [ ! -L "$tmp" ] || fail "rename failure leaked staging directory"; done
 pass "rename failure preserves last-good config and cleans stage"
 
 ln -s "$DST" "$T/source-link"

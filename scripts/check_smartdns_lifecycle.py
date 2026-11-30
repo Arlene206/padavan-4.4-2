@@ -5,6 +5,8 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 script = (root / "trunk/user/smartdns/smartdns.sh").read_text()
 helper = (root / "trunk/user/smartdns/smartdns_process_lifecycle.sh").read_text()
+config_file = (root / "trunk/user/smartdns/smartdns_config_file.sh").read_text()
+config_test = (root / "trunk/user/smartdns/tests/smartdns_config_file.sh").read_text()
 test = (root / "trunk/user/smartdns/tests/smartdns_process_lifecycle.sh").read_text()
 launch_test = (root / "trunk/user/smartdns/tests/smartdns_launch_arguments.sh").read_text()
 autostart_test = (root / "trunk/user/scripts/tests/autostart_optional_start_status.sh").read_text()
@@ -22,6 +24,13 @@ assert 'smartdns_process_lifecycle_lib="/usr/bin/smartdns_process_lifecycle.sh"'
 assert '. "$smartdns_process_lifecycle_lib"' in script
 assert '$(INSTALL_BIN) ./smartdns_process_lifecycle.sh $(ROMFSDIR)/usr/bin/smartdns_process_lifecycle.sh' in makefile
 assert 'smartdns_process_state()' in helper and 'smartdns_stop_process()' in helper
+assert '$(mktemp' not in script and '$(mktemp' not in config_file
+assert 'smartdns_temp_file_create()' in config_file and 'smartdns_temp_file_cleanup()' in config_file
+assert 'mkdir -m 0700' in config_file
+assert script.count('smartdns_temp_file_create') >= 5
+assert script.count('smartdns_temp_file_cleanup') >= 10
+assert 'SMARTDNS_NO_MKTEMP' in config_test and 'MKTEMP_CALLS' in config_test
+assert 'smartdns_temp_file_create' in config_test
 named_state = body(helper, 'smartdns_named_process_state()\n{', '\n}\n\n# Return start_time')
 process_state = body(helper, 'smartdns_process_state()\n{', '\n}\n\n# Return 0 when absent')
 process_identity = body(helper, 'smartdns_process_identity()\n{', '\n}\n\n# pidof supplies')

@@ -4,6 +4,7 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
 SMARTDNS_SCRIPT="$ROOT/trunk/user/smartdns/smartdns.sh"
 TMP_DIR=$(mktemp -d /tmp/smartdns-adblock-preservation.XXXXXX) || exit 1
+. "$ROOT/trunk/user/smartdns/smartdns_config_file.sh"
 trap 'rm -rf "$TMP_DIR"' 0 HUP INT TERM
 
 fail() { echo "FAIL: $*" >&2; exit 1; }

@@ -235,6 +235,7 @@ pass "PID-scoped stop revalidates executable and start_time before signalling"
 
 # Verify the downloaded Adblock Plus list is converted to SmartDNS syntax.
 SMARTDNS_TEST_DIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+. "$SMARTDNS_TEST_DIR/../smartdns_config_file.sh"
 sed -n '/^smartdns_prepare_adblock_filter()/,/^}/p' "$SMARTDNS_TEST_DIR/../smartdns.sh" > "$tmpdir/adblock-function.sh"
 [ -s "$tmpdir/adblock-function.sh" ] || fail "adblock filter helper missing"
 . "$tmpdir/adblock-function.sh"
@@ -295,6 +296,7 @@ pass "failed adblock conversion preserves the previous output"
 # Adbyby shares the strict tri-state parser: a failed lookup must not
 # masquerade as "not running" and silently skip a DNS ownership update.
 SMARTDNS_TEST_DIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+. "$SMARTDNS_TEST_DIR/../smartdns_config_file.sh"
 sed -n '/^Change_adbyby () {$/,/^}/p' "$SMARTDNS_TEST_DIR/../smartdns.sh" > "$tmpdir/change-adbyby.sh"
 [ -s "$tmpdir/change-adbyby.sh" ] || fail "Change_adbyby helper missing"
 . "$tmpdir/change-adbyby.sh"

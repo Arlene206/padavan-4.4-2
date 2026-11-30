@@ -536,7 +536,7 @@ Get_sdns_conf () {
     done
     if [ "$sdns_white" = "1" ] && [ -f "$chn_Route" ] ; then
         logger -t "SmartDNS" "开始处理白名单IP..."
-        # Write into the private mktemp config stage. Predictable files under
+        # Write into a private sibling config stage. Predictable files under
         # world-writable /tmp let an attacker pre-place symlinks that root
         # would follow while truncating the route include.
         awk '{printf("whitelist-ip %s\n", $1 )}' "$chn_Route" >> "$smartdns_tmp_Conf" || return $?
@@ -634,44 +634,40 @@ smartdns_prepare_adblock_filter()
 {
     _smartdns_adblock_input=$1
     _smartdns_adblock_output=$2
-    _smartdns_adblock_snapshot=$(mktemp "${_smartdns_adblock_output}.input.XXXXXX") || return 1
-    _smartdns_adblock_tmp=$(mktemp "${_smartdns_adblock_output}.tmp.XXXXXX") || {
-        rm -f "$_smartdns_adblock_snapshot"
+    _smartdns_adblock_snapshot=
+    _smartdns_adblock_tmp=
+    smartdns_temp_file_create "$_smartdns_adblock_output" || return 1
+    _smartdns_adblock_snapshot=$SMARTDNS_TEMP_FILE
+    smartdns_temp_file_create "$_smartdns_adblock_output" || {
+        smartdns_temp_file_cleanup "$_smartdns_adblock_snapshot" || :
         return 1
     }
-
-    # Snapshot with a checked read: awk's END block can otherwise mask an
-    # input-open error and make an incomplete list look like a valid empty one.
+    _smartdns_adblock_tmp=$SMARTDNS_TEMP_FILE
     if ! cat "$_smartdns_adblock_input" > "$_smartdns_adblock_snapshot"; then
-        rm -f "$_smartdns_adblock_snapshot" "$_smartdns_adblock_tmp"
+        smartdns_temp_file_cleanup "$_smartdns_adblock_snapshot" || :
+        smartdns_temp_file_cleanup "$_smartdns_adblock_tmp" || :
         return 1
     fi
-
     if grep -Eq '^[[:space:]]*address=' "$_smartdns_adblock_snapshot"; then
-        # A downloaded native filter is data, not a general SmartDNS config.
-        # Keep only address rules, comments and blank lines so a compromised
-        # list cannot inject bind/server/conf-file or other daemon directives.
         awk '
             /^[[:space:]]*(#|$)/ { print; next }
             /^[[:space:]]*address=/ { print; address_count++; next }
             { invalid = 1 }
-            END {
-                if (address_count == 0 || invalid)
-                    exit 1
-            }
+            END { if (address_count == 0 || invalid) exit 1 }
         ' "$_smartdns_adblock_snapshot" > "$_smartdns_adblock_tmp"
         _smartdns_adblock_status=$?
         if [ "$_smartdns_adblock_status" -ne 0 ]; then
-            rm -f "$_smartdns_adblock_snapshot" "$_smartdns_adblock_tmp"
+            smartdns_temp_file_cleanup "$_smartdns_adblock_snapshot" || :
+            smartdns_temp_file_cleanup "$_smartdns_adblock_tmp" || :
             return "$_smartdns_adblock_status"
         fi
     else
         _smartdns_adblock_grep_status=$?
         if [ "$_smartdns_adblock_grep_status" -ne 1 ]; then
-            rm -f "$_smartdns_adblock_snapshot" "$_smartdns_adblock_tmp"
+            smartdns_temp_file_cleanup "$_smartdns_adblock_snapshot" || :
+            smartdns_temp_file_cleanup "$_smartdns_adblock_tmp" || :
             return "$_smartdns_adblock_grep_status"
         fi
-
         awk '
             /^[[:space:]]*!/ || /^[[:space:]]*$/ { next }
             {
@@ -679,7 +675,6 @@ smartdns_prepare_adblock_filter()
                 sub(/\r$/, "", rule)
                 if (index(rule, "||") != 1 || substr(rule, length(rule), 1) != "^")
                     next
-
                 domain = substr(rule, 3, length(rule) - 3)
                 if (length(domain) <= 253 &&
                     domain ~ /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$/) {
@@ -687,72 +682,78 @@ smartdns_prepare_adblock_filter()
                     converted++
                 }
             }
-            END {
-                if (converted == 0)
-                    exit 1
-            }
+            END { if (converted == 0) exit 1 }
         ' "$_smartdns_adblock_snapshot" > "$_smartdns_adblock_tmp"
         _smartdns_adblock_status=$?
         if [ "$_smartdns_adblock_status" -ne 0 ]; then
-            rm -f "$_smartdns_adblock_snapshot" "$_smartdns_adblock_tmp"
+            smartdns_temp_file_cleanup "$_smartdns_adblock_snapshot" || :
+            smartdns_temp_file_cleanup "$_smartdns_adblock_tmp" || :
             return "$_smartdns_adblock_status"
         fi
     fi
-
-    rm -f "$_smartdns_adblock_snapshot"
-    if ! mv -f "$_smartdns_adblock_tmp" "$_smartdns_adblock_output"; then
-        rm -f "$_smartdns_adblock_tmp"
-        return 1
+    if smartdns_temp_file_cleanup "$_smartdns_adblock_snapshot"; then
+        :
+    else
+        _smartdns_adblock_cleanup_status=$?
+        smartdns_temp_file_cleanup "$_smartdns_adblock_tmp" || :
+        return "$_smartdns_adblock_cleanup_status"
     fi
-    return 0
+    if mv -f "$_smartdns_adblock_tmp" "$_smartdns_adblock_output"; then
+        smartdns_temp_file_cleanup "$_smartdns_adblock_tmp"
+    else
+        _smartdns_adblock_status=$?
+        smartdns_temp_file_cleanup "$_smartdns_adblock_tmp" || :
+        return "$_smartdns_adblock_status"
+    fi
 }
 
 Start_AD () {
-# Download and normalize the optional Adblock Plus/SmartDNS rule list.
     _smartdns_adblock_output=/tmp/anti-ad-for-smartdns.conf
-
-    # Keep the last successfully published filter if the next download or
-    # validation fails. Initialize an empty file only on a fresh installation.
     if [ -L "$_smartdns_adblock_output" ] ||
         { [ -e "$_smartdns_adblock_output" ] && [ ! -f "$_smartdns_adblock_output" ]; }; then
         logger -t "SmartDNS" "广告过滤目标不是普通文件，保留现有状态并跳过更新"
         return 1
     fi
     if [ ! -e "$_smartdns_adblock_output" ]; then
-        _smartdns_adblock_empty=$(mktemp "${_smartdns_adblock_output}.empty.XXXXXX") || {
+        smartdns_temp_file_create "$_smartdns_adblock_output" || {
             logger -t "SmartDNS" "无法创建广告过滤临时文件，跳过广告过滤"
             return 1
         }
-        if ! mv -f "$_smartdns_adblock_empty" "$_smartdns_adblock_output"; then
-            rm -f "$_smartdns_adblock_empty"
+        _smartdns_adblock_empty=$SMARTDNS_TEMP_FILE
+        if mv -f "$_smartdns_adblock_empty" "$_smartdns_adblock_output"; then
+            smartdns_temp_file_cleanup "$_smartdns_adblock_empty" || return 1
+        else
+            smartdns_temp_file_cleanup "$_smartdns_adblock_empty" || :
             logger -t "SmartDNS" "无法初始化广告过滤文件，跳过广告过滤"
             return 1
         fi
     fi
-
-    _smartdns_adblock_download=$(mktemp /tmp/sdnsadnew.conf.XXXXXX) || {
+    smartdns_temp_file_create /tmp/sdnsadnew.conf || {
         logger -t "SmartDNS" "无法创建广告过滤下载文件，继续使用上次有效过滤列表"
         return 1
     }
+    _smartdns_adblock_download=$SMARTDNS_TEMP_FILE
     if [ -z "$sdns_adblock_url" ] ||
         ! curl -fsS -o "$_smartdns_adblock_download" --connect-timeout 10 --max-time 30 --retry 1 "$sdns_adblock_url"; then
         logger -t "SmartDNS" "广告过滤文件下载失败，继续使用上次有效过滤列表"
-        rm -f "$_smartdns_adblock_download"
+        smartdns_temp_file_cleanup "$_smartdns_adblock_download" || :
         return 1
     fi
     if [ ! -s "$_smartdns_adblock_download" ]; then
         logger -t "SmartDNS" "广告过滤文件为空，继续使用上次有效过滤列表"
-        rm -f "$_smartdns_adblock_download"
+        smartdns_temp_file_cleanup "$_smartdns_adblock_download" || :
         return 1
     fi
     if ! smartdns_prepare_adblock_filter "$_smartdns_adblock_download" "$_smartdns_adblock_output"; then
         logger -t "SmartDNS" "广告过滤文件格式无效，继续使用上次有效过滤列表"
-        rm -f "$_smartdns_adblock_download"
+        smartdns_temp_file_cleanup "$_smartdns_adblock_download" || :
         return 1
     fi
-
     logger -t "SmartDNS" "去广告文件下载并处理成功..."
-    rm -f "$_smartdns_adblock_download"
+    smartdns_temp_file_cleanup "$_smartdns_adblock_download" || {
+        logger -t "SmartDNS" "无法清理广告过滤下载目录"
+        return 1
+    }
     return 0
 }
 
@@ -876,24 +877,25 @@ Change_dnsmasq () {
 }
 smartdns_write_ini_state () {
     [ ! -L "$smartdns_Ini" ] || return 1
-    smartdns_ini_tmp=$(mktemp "${smartdns_Ini}.tmp.XXXXXX") || return 1
+    smartdns_temp_file_create "$smartdns_Ini" || return 1
+    smartdns_ini_tmp=$SMARTDNS_TEMP_FILE
     if printf '%s\n' "$hosts_type" "$sdns_redirected" "$sdns_ported" "$sdnse_port" "$smartdns_state_version" > "$smartdns_ini_tmp"; then
         :
     else
         smartdns_ini_status=$?
-        rm -f "$smartdns_ini_tmp"
+        smartdns_temp_file_cleanup "$smartdns_ini_tmp" || :
         return "$smartdns_ini_status"
     fi
     if chmod 600 "$smartdns_ini_tmp"; then :; else
         smartdns_ini_status=$?
-        rm -f "$smartdns_ini_tmp"
+        smartdns_temp_file_cleanup "$smartdns_ini_tmp" || :
         return "$smartdns_ini_status"
     fi
     if mv -f "$smartdns_ini_tmp" "$smartdns_Ini"; then
-        return 0
+        smartdns_temp_file_cleanup "$smartdns_ini_tmp"
     else
         smartdns_ini_status=$?
-        rm -f "$smartdns_ini_tmp"
+        smartdns_temp_file_cleanup "$smartdns_ini_tmp" || :
         return "$smartdns_ini_status"
     fi
 }
@@ -1063,7 +1065,8 @@ smartdns_start_config_rollback()
 {
     _smartdns_failure_status=$1
     if [ -n "$smartdns_tmp_Conf" ]; then
-        rm -f "$smartdns_tmp_Conf"
+        smartdns_temp_file_cleanup "$smartdns_tmp_Conf" || :
+        smartdns_tmp_Conf=
     fi
 
     if nvram set sdns_enable=0; then
@@ -1240,11 +1243,12 @@ Start_smartdns () {
     rm -f /tmp/sdnsipset.conf
     logger -t "SmartDNS" "SmartDNS 创建配置文件..."
     ipset -N smartdns hash:net >/dev/null
-    smartdns_tmp_Conf=$(mktemp "${smartdns_Conf}.input.XXXXXX") || {
+    smartdns_temp_file_create "$smartdns_Conf" || {
         logger -t "SmartDNS" "无法创建 SmartDNS 配置 staging 文件"
         smartdns_start_config_rollback 1
         return $?
     }
+    smartdns_tmp_Conf=$SMARTDNS_TEMP_FILE
     if Get_sdns_conf; then
         :
     else
@@ -1287,7 +1291,14 @@ Start_smartdns () {
         smartdns_start_config_rollback "$smartdns_config_status"
         return $?
     fi
-    rm -f "$smartdns_tmp_Conf"
+    if smartdns_temp_file_cleanup "$smartdns_tmp_Conf"; then
+        smartdns_tmp_Conf=
+    else
+        smartdns_stage_cleanup_status=$?
+        logger -t "SmartDNS" "SmartDNS 配置 staging 清理失败 (status=$smartdns_stage_cleanup_status)"
+        smartdns_start_config_rollback "$smartdns_stage_cleanup_status"
+        return $?
+    fi
     if [ "$dnsmasq_md5" != $(md5sum "$dnsmasq_Conf" | awk '{ print $1 }') ] ; then
         logger -t "SmartDNS" "正在重启 DNSmasq 进程..."
         /sbin/restart_dhcpd >/dev/null 2>&1

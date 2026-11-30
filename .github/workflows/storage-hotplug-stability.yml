@@ -356,7 +356,8 @@ jobs:
 
           for feature in CONFIG_ASH CONFIG_FEATURE_SH_IS_ASH CONFIG_AWK CONFIG_FLOCK \
                          CONFIG_CAT CONFIG_CHMOD CONFIG_DIRNAME CONFIG_GREP CONFIG_MKDIR \
-                         CONFIG_RM CONFIG_SLEEP CONFIG_STAT CONFIG_FEATURE_STAT_FORMAT CONFIG_ASH_CMDCMD CONFIG_WC; do
+                         CONFIG_RM CONFIG_SLEEP CONFIG_STAT CONFIG_FEATURE_STAT_FORMAT CONFIG_ASH_CMDCMD CONFIG_WC \
+                         CONFIG_MV CONFIG_RMDIR; do
             if ! grep -qx "$feature=y" "$busybox_dir/.config"; then
               echo "Required firmware BusyBox feature is disabled: $feature" >&2
               exit 1
@@ -380,7 +381,7 @@ jobs:
             "$busybox_bin" flock -n 9
             "$busybox_bin" flock -u 9
           )
-          for applet in awk cat chmod dirname flock grep mkdir rm sleep stat wc; do
+          for applet in awk cat chmod dirname flock grep mkdir rm sleep stat wc mv rmdir; do
             ln -s "$busybox_bin" "$runtime_dir/bin/$applet"
           done
           ln -s "$busybox_bin" "$runtime_dir/bin/sh"
@@ -402,6 +403,18 @@ jobs:
           "$busybox_bin" ash -n trunk/user/smartdns/smartdns.sh
           "$busybox_bin" ash -n trunk/user/smartdns/smartdns_process_lifecycle.sh
           "$busybox_bin" ash trunk/user/smartdns/tests/smartdns_process_lifecycle.sh
+
+          mkdir -p "$runtime_dir/no-mktemp-bin" "$runtime_dir/smartdns-temp-tests"
+          cat > "$runtime_dir/no-mktemp-bin/mktemp" <<'NO_MKTEMP'
+#!/bin/sh
+echo "mktemp is intentionally unavailable in firmware BusyBox" >&2
+exit 127
+NO_MKTEMP
+          chmod 0700 "$runtime_dir/no-mktemp-bin/mktemp"
+          PATH="$runtime_dir/no-mktemp-bin:$runtime_dir/bin:$PATH"
+          export PATH
+          SMARTDNS_TEMP_TEST_ROOT="$runtime_dir/smartdns-temp-tests" SMARTDNS_NO_MKTEMP=1 \
+            "$busybox_bin" ash trunk/user/smartdns/tests/smartdns_config_file.sh
       - name: Verify RWFS-to-UBI flash and configuration failure handling
         run: |
           set -eu
