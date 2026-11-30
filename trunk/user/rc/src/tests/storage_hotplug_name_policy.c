@@ -67,6 +67,8 @@ test_canonical_scsi_hotplug_device_names(void)
 	assert(!storage_hotplug_device_name_is_valid("sd", 0));
 	assert(!storage_hotplug_device_name_is_valid("sdA", 0));
 	assert(!storage_hotplug_device_name_is_valid("sda0", 0));
+	assert(!storage_hotplug_device_name_is_valid("sda01", 0));
+	assert(!storage_hotplug_device_name_is_valid("sda0001", 0));
 	assert(!storage_hotplug_device_name_is_valid("sda1x", 0));
 	assert(!storage_hotplug_device_name_is_valid("sda/../x", 0));
 	assert(!storage_hotplug_device_name_is_valid("/dev/sda", 0));
@@ -87,6 +89,9 @@ test_canonical_mmc_hotplug_device_names(void)
 	assert(!storage_hotplug_device_name_is_valid("mmcblk0rpmb", 1));
 	assert(!storage_hotplug_device_name_is_valid("mmcblk0gp0", 1));
 	assert(!storage_hotplug_device_name_is_valid("mmcblk0p0", 1));
+	assert(!storage_hotplug_device_name_is_valid("mmcblk00", 1));
+	assert(!storage_hotplug_device_name_is_valid("mmcblk01", 1));
+	assert(!storage_hotplug_device_name_is_valid("mmcblk0p01", 1));
 	assert(!storage_hotplug_device_name_is_valid("mmcblk0p1x", 1));
 	assert(!storage_hotplug_device_name_is_valid("mmcblk0/../../etc", 1));
 }

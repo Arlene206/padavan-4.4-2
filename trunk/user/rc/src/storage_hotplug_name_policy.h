@@ -35,7 +35,6 @@ storage_hotplug_device_name_is_valid(const char *device_name, int is_mmc)
 {
 	const unsigned char *p;
 	size_t length;
-	int suffix_has_nonzero;
 
 	if (!device_name)
 		return 0;
@@ -49,20 +48,21 @@ storage_hotplug_device_name_is_valid(const char *device_name, int is_mmc)
 		p = (const unsigned char *)device_name + 6;
 		if (*p < '0' || *p > '9')
 			return 0;
+		/* Kernel disk indices use canonical decimal without leading zeroes. */
+		if (*p == '0' && p[1] >= '0' && p[1] <= '9')
+			return 0;
 		while (*p >= '0' && *p <= '9')
 			p++;
 		if (!*p)
 			return 1;
-		if (*p++ != 'p' || *p < '0' || *p > '9')
+		/* Partition indices are positive canonical decimal integers. */
+		if (*p++ != 'p' || *p < '1' || *p > '9')
 			return 0;
-		suffix_has_nonzero = 0;
 		for (; *p; ++p) {
 			if (*p < '0' || *p > '9')
 				return 0;
-			if (*p != '0')
-				suffix_has_nonzero = 1;
 		}
-		return suffix_has_nonzero;
+		return 1;
 	}
 
 	if (strncmp(device_name, "sd", 2) != 0)
@@ -75,15 +75,14 @@ storage_hotplug_device_name_is_valid(const char *device_name, int is_mmc)
 	if (!*p)
 		return 1;
 
-	/* A partition suffix is a positive decimal index, never a bare disk alias. */
-	suffix_has_nonzero = 0;
+	/* A partition suffix is a positive canonical decimal index. */
+	if (*p < '1' || *p > '9')
+		return 0;
 	for (; *p; ++p) {
 		if (*p < '0' || *p > '9')
 			return 0;
-		if (*p != '0')
-			suffix_has_nonzero = 1;
 	}
-	return suffix_has_nonzero;
+	return 1;
 }
 
 
