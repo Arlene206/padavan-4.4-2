@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HEADER = ROOT / "trunk/user/udpxy/src/udpxy_select_fd_policy.h"
 TEST = ROOT / "trunk/user/udpxy/src/test/udpxy_select_fd_policy.c"
+RETRY_HEADER = ROOT / "trunk/user/udpxy/src/udpxy_select_eintr_policy.h"
 SOURCES = (
     ROOT / "trunk/user/udpxy/src/sloop_p.c",
     ROOT / "trunk/user/udpxy/src/sloop_s.c",
@@ -12,6 +13,7 @@ SOURCES = (
 
 policy = HEADER.read_text(encoding="utf-8")
 test = TEST.read_text(encoding="utf-8")
+retry_policy = RETRY_HEADER.read_text(encoding="utf-8")
 assert "#include <sys/select.h>" in policy
 assert "fd >= 0 && fd < FD_SETSIZE" in policy
 for token in (
@@ -22,9 +24,24 @@ for token in (
 ):
     assert token in test
 
+assert "#define UDPXY_SELECT_EINTR_RETRY_LIMIT 8U" in retry_policy
+assert "error_code != EINTR" in retry_policy
+assert "if (retry_count)" in retry_policy
+for token in (
+    "EINTR", "EIO", "UDPXY_SELECT_EINTR_RETRY_LIMIT",
+    "UDPXY select EINTR bounded retry policy: PASS",
+):
+    assert token in test
+
 for path in SOURCES:
     source = path.read_text(encoding="utf-8")
     assert '#include "udpxy_select_fd_policy.h"' in source, path
+    assert '#include "udpxy_select_eintr_policy.h"' in source, path
+    assert "unsigned int        select_eintr_retries = 0;" in source, path
+    assert "udpxy_select_retry_progress(&select_eintr_retries)" in source, path
+    assert "udpxy_select_retry_on_error(err, &select_eintr_retries)" in source, path
+    assert "consecutive EINTR retry limit reached" in source, path
+    assert "rc = ERR_INTERNAL;" in source, path
 
     listener_check = source.index(
         "if (!udpxy_select_fd_is_valid(g_srv.lsockfd) ||")

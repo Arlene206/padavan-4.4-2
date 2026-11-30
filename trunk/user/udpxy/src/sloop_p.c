@@ -25,6 +25,7 @@
 #include "osdef.h"  /* os-specific definitions */
 #include "udpxy.h"
 #include "udpxy_select_fd_policy.h"
+#include "udpxy_select_eintr_policy.h"
 
 #include "mtrace.h"
 #include "util.h"
@@ -59,6 +60,7 @@ srv_loop( const char* ipaddr, int port,
              const char* mcast_addr )
 {
     int                 rc, maxfd, err, nrdy;
+    unsigned int        select_eintr_retries = 0;
     size_t              i, valid_nasock;
     struct in_addr      mcast_inaddr;
     fd_set              rset;
@@ -170,6 +172,8 @@ srv_loop( const char* ipaddr, int port,
             "%s timeout\n", (long)(2 + nasock), (ptmout ? "with" : "NO")));
 
         nrdy = pselect (maxfd + 1, &rset, NULL, NULL, ptmout, &oset);
+        if (nrdy >= 0)
+            udpxy_select_retry_progress(&select_eintr_retries);
         err = errno;
 
         if( must_quit() ) {
@@ -180,9 +184,16 @@ srv_loop( const char* ipaddr, int port,
 
         if( nrdy < 0 ) {
             if (EINTR == err) {
-                TRACE( (void)tmfputs ("INTERRUPTED, yet "
-                        "will continue.\n", g_flog)  );
-                rc = 0; continue;
+                if (udpxy_select_retry_on_error(err, &select_eintr_retries)) {
+                    TRACE( (void)tmfputs ( "INTERRUPTED, yet "
+                            "will continue.\n", g_flog)  );
+                    rc = 0; continue;
+                }
+                (void)tmfprintf(g_flog,
+                    "%s: consecutive EINTR retry limit reached (%u)\n",
+                    __func__, UDPXY_SELECT_EINTR_RETRY_LIMIT);
+                rc = ERR_INTERNAL;
+                break;
             }
 
             mperror( g_flog, err, "%s: pselect", __func__ );

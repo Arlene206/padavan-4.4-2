@@ -1,3 +1,11 @@
+## 2026-11-30 — Bound UDPXY select/pselect interruption retries
+
+- Both UDPXY server-loop variants retried every `EINTR` from `select()`/`pselect()` indefinitely. A sustained signal storm could starve timeout and request processing and keep the server loop alive without a bounded recovery path.
+- Add one shared GNU89-compatible policy allowing eight consecutive interrupted waits, resetting the count after a nonnegative readiness result or a non-`EINTR` error. On exhaustion, both loops log the condition and fail closed with `ERR_INTERNAL`; descriptor validation and child-reaping order remain unchanged.
+- Extend the existing ASan/UBSan policy binary and exact-source checker, and register the new production header in push/PR path filters. Exact UDPXY/umbrella/XY-C1 Actions pending; no target build or runtime result is claimed here.
+
+---
+
 ## 2026-11-30 — Remove disabled BusyBox mktemp dependency from SmartDNS DNSMasq updates
 
 - Defect: all three atomic DNSMasq publication/removal paths in `smartdns_dnsmasq_config.sh` invoked the external `mktemp` applet. This firmware intentionally disables BusyBox `mktemp`, so SmartDNS could fail while applying or restoring its resolver block even though its own config and INI staging already used the private mkdir allocator.
