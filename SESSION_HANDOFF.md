@@ -2,32 +2,32 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Current main before this trigger-only commit: `5638f1830f3060ce779dec89dba44eff22eaf81a` (`fix(udpxy): grow packet registry transactionally`). Concurrent main advancement is preserved; this change adds the missing XY-C1 trigger paths for the BusyBox logread sentinel fix.
-- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Direct-to-main only, no branches or PRs.
+- Repository: `Arlene206/padavan-4.4-2`. Main before the current follow-up slice: `c24a1e925e83e12ec25e7cc5ca64266ae5867683`. The previous BusyBox logread `shmat()` sentinel fix and XY-C1 trigger update are live.
+- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Direct-to-main only; no branches or PRs.
 
 ## Verified milestones and exact-SHA evidence
 
-- BusyBox logread shmat sentinel host regression #46486409242 PASS on `3372f798ba74309d47ab3889ba3a5958e565b148`; GNU89/Werror/ASan/UBSan policy binary and source-order checker passed.
-- LPD printer-lock and transactional busy-state publication regressions #46485620902 PASS on `a50f30540f5efd9d7910661776b83fc1ef92bc83`; both C policy binaries and full LPRng source checker passed.
-- U2EC PipeHandle regression #46484238430 PASS on `8336a78ebfeab6d4be6983b0a7f8c442d0e01d8a`; AI docs, MiniUPnP UDP/NFQUEUE/select, Process inventory and 802.1x passed on that exact SHA.
-- Current main's UDpxy packet-registry transaction source commit `5638f1830f3060ce779dec89dba44eff22eaf81a`: UDPXY request parser #46486725272, MiniUPnP NFQUEUE #46486725160, UDP #46486725178, Process inventory #46486725131, AI docs #46486725410, MiniUPnP select #46486725413 and 802.1x #46486725597 PASS. XY-C1 #46486725216 and NVRAM audit #46486725300 were IN_PROGRESS at last poll.
-- WSD exact HTTP/content, MTD mapping and p910nd pacing milestone SHAs remain in the historical ledger below.
+- BusyBox logread shmat sentinel host regression #46486409242 PASS on `3372f798ba74309d47ab3889ba3a5958e565b148`; GNU89/Werror/ASan/UBSan test and source checker passed.
+- XY-C1 Firmware Validation #46487062139 PASS on exact SHA `c24a1e925e83e12ec25e7cc5ca64266ae5867683`: Build XY-C1, TRX verification and artifact upload all completed successfully. This validates the logread shmat sentinel source as present on that tree; it does not include the uncommitted shared-memory metadata hardening below.
+- On `c24a1e...`, Process inventory #46487061991, MiniUPnP UDP #46487062073, NFQUEUE #46487062169, select #46487062013, 802.1x #46487061972 and AI handoff docs #46487062110 also passed.
+- LPD printer-lock and transactional busy-state publication regression #46485620902 PASS on `a50f30540f5efd9d7910661776b83fc1ef92bc83`.
+- U2EC PipeHandle regression #46484238430 PASS on `8336a78ebfeab6d4be6983b0a7f8c442d0e01d8a`. UDpxy packet-registry commit `5638f1830f3060ce779dec89dba44eff22eaf81a` had its request parser, MiniUPnP, Process inventory, AI docs and 802.1x host workflows PASS.
 
 ## Active task
 
-- BusyBox `logread_main()` compared `shmat()` failure against NULL instead of documented `(void *)-1`. A failed attach could pass and be dereferenced as `shbuf->tail`. The code now checks the actual failure sentinel using a shared policy helper.
-- Dedicated host regression PASS on source SHA `3372f798...`. The XY-C1 workflow omitted BusyBox sysklogd paths, so this commit adds source, helper header and regression to its push path filter; exact current-head Build/TRX/artifact pending.
-- The latest unrelated UDpxy atomic packet-registry commit was preserved as the parent; no overlap.
+- Follow-up integrity defect: `logread` trusted the kernel shared-memory segment capacity and its in-band `size`/`tail` fields. Since `shmget(KEY_ID, 0, 0)` can return an existing segment without requiring its expected size, malformed/stale IPC state could advertise a ring outside the mapping and drive unsafe string/copy operations.
+- New code calls `shmctl(IPC_STAT)` and checks segment size before `shmat`; while holding the reader semaphore it validates the exact syslogd ABI ring size, tail bounds, reserved final NUL, and saved cursor before reading the ring. Invalid metadata releases the semaphore and fails with `EINVAL`.
+- Added host tests for tiny/oversized segments, negative/mismatched data size, negative/out-of-range tail, cursor bounds and missing sentinel. The layout test passed locally under GNU89/Werror/ASan/UBSan. Dedicated workflow, source checker and XY-C1 trigger are extended; exact-head CI is pending for this commit.
 
 ## Verification boundary
 
-- BusyBox host test + source contract pass, but no same-source XY-C1 Build/TRX/artifact yet. The current path-filter update should trigger the product workflow.
-- LPD exact LPRng run #46485620902 passed on its source SHA; no physical printer/router L4 claim.
-- No router hardware/runtime verification inferred from host Actions.
+- Prior logread sentinel fix is host-tested and its XY-C1 Build/TRX/artifact passed on `c24a1e...`. The current metadata-hardening source extension is not yet in that firmware SHA.
+- LPD exact LPRng #46485620902 passed on its own source SHA; no physical printer/router L4 claim.
+- No router runtime or hardware verification is inferred from host tests.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`; inspect the exact-head XY-C1 run triggered by this path-filter update and require Build, TRX verification and artifact upload to PASS. Also check NVRAM audit and Process/USB status on current SHA. If pending, continue another independent userland stability/security fix. Do not repeat startup recovery or touch the frozen backup.
+Fetch live `main`; inspect exact-head BusyBox logread workflow for both policy binaries and the full source checker. Inspect same-SHA XY-C1 Build, TRX verification and artifact upload. If pending, continue another independent userland security/stability task. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

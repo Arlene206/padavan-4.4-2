@@ -21,6 +21,7 @@
 #include <sys/sem.h>
 #include <sys/shm.h>
 #include "logread_shmat_policy.h"
+#include "logread_shm_layout_policy.h"
 
 #define DEBUG 0
 
@@ -83,6 +84,8 @@ int logread_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
 int logread_main(int argc UNUSED_PARAM, char **argv)
 {
 	unsigned cur;
+	int cur_initialized = 0;
+	struct shmid_ds shbuf_status;
 	int log_semid; /* ipc semaphore id */
 	int log_shmid; /* ipc shared memory id */
 	int follow = getopt32(argv, "fF");
@@ -92,6 +95,15 @@ int logread_main(int argc UNUSED_PARAM, char **argv)
 	log_shmid = shmget(KEY_ID, 0, 0);
 	if (log_shmid == -1)
 		bb_perror_msg_and_die("can't %s syslogd buffer", "find");
+
+	/* Validate kernel segment capacity before mapping or indexing it. */
+	if (shmctl(log_shmid, IPC_STAT, &shbuf_status) == -1)
+		bb_perror_msg_and_die("can't stat syslogd buffer");
+	if (!logread_shm_segment_size_valid(
+		    shbuf_status.shm_segsz, offsetof(struct shbuf_ds, data))) {
+		errno = EINVAL;
+		bb_perror_msg_and_die("invalid syslogd shared buffer size");
+	}
 
 	/* Attach shared memory to our char* */
 	shbuf = shmat(log_shmid, NULL, SHM_RDONLY);
@@ -122,10 +134,28 @@ int logread_main(int argc UNUSED_PARAM, char **argv)
 		if (semop(log_semid, SMrdn, 2) == -1)
 			error_exit("semop[SMrdn]");
 
+		/* Validate shared header under the reader semaphore before indexing. */
+		if (!logread_shm_header_valid(
+			    shbuf_status.shm_segsz,
+			    offsetof(struct shbuf_ds, data), shbuf->size, shbuf->tail) ||
+		    !logread_shm_sentinel_valid(shbuf->data[shbuf->size])) {
+			sem_up(log_semid);
+			errno = EINVAL;
+			error_exit("invalid syslogd shared buffer metadata");
+		}
+
 		/* Copy the info, helps gcc to realize that it doesn't change */
-		shbuf_size = shbuf->size;
-		shbuf_tail = shbuf->tail;
+		shbuf_size = (unsigned)shbuf->size;
+		shbuf_tail = (unsigned)shbuf->tail;
 		shbuf_data = shbuf->data; /* pointer! */
+		if (!cur_initialized) {
+			cur = shbuf_tail;
+			cur_initialized = 1;
+		} else if (!logread_shm_cursor_valid(cur, shbuf->size)) {
+			sem_up(log_semid);
+			errno = EINVAL;
+			error_exit("invalid syslogd shared buffer cursor");
+		}
 
 		if (DEBUG)
 			printf("cur:%u tail:%u size:%u\n",

@@ -1,3 +1,12 @@
+## 2026-11-30 — Validate BusyBox logread shared-memory ring metadata
+
+- Follow-up review found `logread` trusted the mapped segment's in-band `size` and `tail`. `shmget(KEY_ID, 0, 0)` does not enforce the expected capacity; stale or malformed SysV IPC state could advertise offsets outside the mapped segment before string/copy operations.
+- Added a kernel-reported `shmctl(IPC_STAT)` size check before mapping, then validate the exact syslogd ring-size ABI, tail bounds, reserved final NUL and saved cursor while the reader semaphore is held. Malformed state releases the semaphore and exits with `EINVAL`.
+- Added GNU89/Werror/ASan/UBSan tests for undersized/oversized segments, negative/mismatched size, invalid tail/cursor and missing sentinel. Extended source-order checker, dedicated BusyBox workflow and XY-C1 trigger paths.
+- The preceding logread sentinel change has exact XY-C1 #46487062139 PASS on `c24a1e925e83e12ec25e7cc5ca64266ae5867683` (Build, TRX and artifact all PASS); the new metadata slice requires its own exact-head validations.
+
+---
+
 ## 2026-11-30 — Add BusyBox logread to XY-C1 firmware path filter
 
 - BusyBox logread shmat-sentinel host workflow #46486409242 passed on `3372f798ba74309d47ab3889ba3a5958e565b148`, including GNU89/Werror/ASan/UBSan and source-order validation.
