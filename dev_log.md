@@ -1,3 +1,11 @@
+## 2026-11-30 — Publish FRP archive extraction atomically
+
+- The package Makefile extracted the checksum-verified archive directly into the source tree. If `tar` failed after creating the package directory, the next build saw that directory and skipped extraction, leaving a partial package to fail later during ROMFS installation.
+- Replaced direct `tar xf` with a dedicated helper that validates the archive member root and path components, extracts into a private same-filesystem staging directory, requires nonempty regular `frpc` and `frps` binaries, and atomically renames the complete package into place. Existing incomplete or symlinked package paths fail closed; failure cleanup removes partial staging state.
+- Added regression coverage for successful/idempotent extraction, injected partial failure and retry, traversal rejection before extraction, incomplete-directory preservation and symlink rejection. Local shell syntax and extraction regression PASS. Exact FRP and XY-C1 Build/TRX/artifact Actions pending on THIS COMMIT.
+
+---
+
 ## 2026-11-30 — Exercise FRP downgrade and path guards with a valid checksum
 
 - Exact FRP run #46463005184 passed all new checksum/cache cases, then exposed a stale fixture counter: the added cases perform three more successful Wget invocations, so the HTTP/path rejection checks must expect eight rather than five.

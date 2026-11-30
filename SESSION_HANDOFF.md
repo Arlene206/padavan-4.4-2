@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current main parent `e5c8a05d652bc2955d0587071a41b1df74688473`.
+- Repository: `Arlene206/padavan-4.4-2`; current main parent `65b7f727bed1df0476b83c4728feb1943ba82c59`. The prior FRP production-source baseline is `e5c8a05d652bc2955d0587071a41b1df74688473`; `65b7f727` only corrected the FRP download regression fixture plus its handoff/log.
 - Startup recovery completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 is closed/unmerged.
 
 ## Verified milestones
@@ -15,20 +15,21 @@
 - UDPXY parser checker correction `1544a013`: exact request-parser #46461044006 and AI docs #46461043931 PASS.
 - UDPXY unregistered-worker cleanup `bb63d88a`: focused signal/fork #46461617337, process inventory #46461617032, AI docs #46461616800, NVRAM #46461617079, multicast #46461617212, WAN route #46461617277, parser #46461616766, status page #46461617440 and MiniUPnP/802.1x companions PASS.
 - Exact XY-C1 #46461617071 on `bb63d88a` remained IN_PROGRESS at Build when last checked; no L3 claim yet.
+- FRP download/cache regression #46463372902 PASS on exact main SHA `65b7f727`; all archive checksum/cache and FRP lifecycle steps passed. XY-C1 #46463004990 on production source `e5c8a05d` completed Build, TRX verification and artifact upload successfully (L3 for that parent source baseline).
 
 ## Active task
 
-- FRP release archive download/cache is now SHA-256 pinned for the v0.60.0 MIPSLE artifact in `e5c8a05d`. The first exact FRP run #46463005184 verified the new checksum/mismatch cases, then failed in the final HTTP downgrade assertion because the test still expected five Wget calls (the new cases increased the count to eight); the HTTP/path test invocations also omitted the required valid fixture checksum and exited before the intended guards. This commit fixes both test-only issues.
+- FRP v0.60.0 MIPSLE archive SHA-256 pinning and cache validation are verified. This slice closes the remaining direct-extraction gap: replace Makefile `tar xf` into the source tree with a private staging directory, member-root/traversal checks, complete-binary postconditions and atomic directory rename. Add a failure/retry regression and wire it into FRP CI.
 
 ## Verification boundary
 
-- FRP syntax checks and all checksum/cache regression cases before the final HTTP/path guards passed on `e5c8a05d`; exact rerun after this correction is pending.
-- XY-C1 #46463004990 on `e5c8a05d` was still in progress at Build; the new main commit will trigger a fresh exact-SHA build.
+- Exact FRP run #46463372902 on `65b7f727` passed all archive download/cache and lifecycle steps. Exact XY-C1 #46463004990 on production parent `e5c8a05d` passed Build, TRX verification and artifact upload; this does not validate the new extraction Makefile/helper change.
+- Local `sh -n` and `sh trunk/user/frp/tests/frp_extract.sh` passed for the new extraction slice. Its exact-head FRP and XY-C1 Build/TRX/artifact Actions are pending after publication.
 - Physical-router L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-Check the FRP rerun and same-SHA XY-C1 Build/TRX/artifact for this commit. If FRP still fails, diagnose the new failure from the exact job log. Do not weaken checksum/TLS validation. Continue independent userland fixes while target build is pending. Do not repeat startup recovery or modify the frozen backup.
+Check the exact-head FRP lifecycle workflow and XY-C1 Build/TRX/artifact for the atomic extraction commit. If either fails, inspect the first causal job step/log and repair without weakening archive SHA-256 or TLS validation. Then continue an independent userland stability/security slice; do not repeat startup recovery or modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 

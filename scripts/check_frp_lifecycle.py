@@ -40,6 +40,8 @@ workflow = (ROOT / ".github/workflows/frp-lifecycle.yml").read_text()
 frp_makefile = (ROOT / "trunk/user/frp/Makefile").read_text()
 frp_download_helper = (ROOT / "trunk/user/frp/frp_download.sh").read_text()
 frp_download_test = (ROOT / "trunk/user/frp/tests/frp_download.sh").read_text()
+frp_extract_helper = (ROOT / "trunk/user/frp/frp_extract.sh").read_text()
+frp_extract_test = (ROOT / "trunk/user/frp/tests/frp_extract.sh").read_text()
 
 require("FRP_VER := 0.60.0" in frp_makefile and
         "FRP_URL_BASE := https://github.com/fatedier/frp/releases/download" in frp_makefile and
@@ -79,6 +81,29 @@ require("run: sh trunk/user/frp/tests/frp_download.sh" in workflow and
         "run: sh -n trunk/user/frp/tests/frp_download.sh" in workflow and
         "run: sh -n trunk/user/frp/frp_download.sh" in workflow,
         "FRP workflow must syntax-check and execute the archive download regression")
+require('FRP_NAME="$(FRP_NAME)" FRP_ARCHIVE="$(FRP_NAME).tar.gz" /bin/sh "$(THISDIR)/frp_extract.sh"' in frp_makefile,
+        "FRP package extraction must use the staged extraction helper")
+for marker in ('mktemp -d "./.$FRP_NAME.extract.XXXXXX"',
+               'tar -tzf "$frp_archive"',
+               'tar -xzf "$frp_archive" -C "$frp_stage"',
+               'mv "$frp_staged_package" "$frp_target"',
+               '*"/../"*', '*"/./"*', '[ ! -L "$frp_target" ]',
+               '[ ! -L "$frp_staged_package/frpc" ]',
+               '[ ! -L "$frp_staged_package/frps" ]',
+               "trap 'frp_cleanup_stage' 0"):
+    require(marker in frp_extract_helper, f"FRP extraction helper omits {marker}")
+for marker in ("FRP extraction publishes a complete package: PASS",
+               "FRP complete extraction is idempotent: PASS",
+               "FRP failed extraction leaves no partial package: PASS",
+               "FRP extraction retry after failure: PASS",
+               "FRP archive traversal is rejected before extraction: PASS",
+               "FRP incomplete existing package is preserved and rejected: PASS",
+               "FRP symlinked package path is rejected: PASS"):
+    require(marker in frp_extract_test, f"FRP extraction regression omits {marker}")
+require("run: sh -n trunk/user/frp/frp_extract.sh" in workflow and
+        "run: sh -n trunk/user/frp/tests/frp_extract.sh" in workflow and
+        "run: sh trunk/user/frp/tests/frp_extract.sh" in workflow,
+        "FRP workflow must syntax-check and run the atomic extraction regression")
 
 check = function_body(source, "check_frp ()")
 require(check.count("frp_start") == 1,
@@ -272,7 +297,9 @@ paths = (
     "trunk/user/frp/frp.sh",
     "trunk/user/frp/Makefile",
     "trunk/user/frp/frp_download.sh",
+    "trunk/user/frp/frp_extract.sh",
     "trunk/user/frp/tests/frp_download.sh",
+    "trunk/user/frp/tests/frp_extract.sh",
     "trunk/user/frp/tests/frp_lifecycle.sh",
     "trunk/user/frp/tests/frp_crontab.sh",
     "trunk/user/frp/tests/frp_stop.sh",

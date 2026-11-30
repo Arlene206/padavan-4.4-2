@@ -7,7 +7,9 @@ on:
       - "trunk/user/frp/frp.sh"
       - "trunk/user/frp/Makefile"
       - "trunk/user/frp/frp_download.sh"
+      - "trunk/user/frp/frp_extract.sh"
       - "trunk/user/frp/tests/frp_download.sh"
+      - "trunk/user/frp/tests/frp_extract.sh"
       - "trunk/configs/boards/busybox.config"
       - "trunk/user/frp/tests/frp_lifecycle.sh"
       - "trunk/user/frp/tests/frp_crontab.sh"
@@ -33,7 +35,9 @@ on:
       - "trunk/user/frp/frp.sh"
       - "trunk/user/frp/Makefile"
       - "trunk/user/frp/frp_download.sh"
+      - "trunk/user/frp/frp_extract.sh"
       - "trunk/user/frp/tests/frp_download.sh"
+      - "trunk/user/frp/tests/frp_extract.sh"
       - "trunk/configs/boards/busybox.config"
       - "trunk/user/frp/tests/frp_lifecycle.sh"
       - "trunk/user/frp/tests/frp_crontab.sh"
@@ -67,6 +71,12 @@ jobs:
         run: sh -n trunk/user/frp/tests/frp_download.sh
       - name: Run FRP archive download failure/retry regression
         run: sh trunk/user/frp/tests/frp_download.sh
+      - name: Check FRP atomic extraction helper shell syntax
+        run: sh -n trunk/user/frp/frp_extract.sh
+      - name: Check FRP atomic extraction regression shell syntax
+        run: sh -n trunk/user/frp/tests/frp_extract.sh
+      - name: Run FRP atomic extraction regression
+        run: sh trunk/user/frp/tests/frp_extract.sh
       - name: Run asynchronous startup regression
         run: sh trunk/user/frp/tests/frp_lifecycle.sh
       - name: Check FRP crontab regression shell syntax
