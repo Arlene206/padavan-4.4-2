@@ -3,11 +3,11 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Latest main parent for the MTD test-output compatibility correction: `54d95861986278f7af998ec0813b995708ec70f1`; exact MTD save+backup workflow #46345174714 PASS, AI docs #46345174681 PASS, MiniUPnP select #46345174732 PASS, 802.1x #46345174690 PASS, MiniUPnP UDP #46345174743 PASS and NFQUEUE #46345174762 PASS. USB hotplug #46344952958 failed only in its final independent source contract because the new MTD backup fixture had replaced the legacy `MTD storage backup failure and integrity regression` PASS marker; all preceding USB/storage runtime and caller-graph steps passed. The marker is restored below. XY-C1 #46344952721 is IN_PROGRESS at Build XY-C1; TRX/artifact pending.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; the root `BACKUP_BRANCH_DO_NOT_TOUCH.md` was read. Do not modify it.
-- Remote branch inventory contains only `main` and the named frozen backup.
-- Legacy PR #1 is closed and unmerged. All 13 changed paths were reviewed against current main: CA-failure propagation, OpenSSL 3 EVP_MAC helper, package integration and associated tests/workflow already exist on main in later or stronger form; no port is required. Do not develop on the legacy PR branch.
-- Recovery has been completed once. Do not repeat completed audits.
+- Parent main SHA for the Dropbear private-storage hardening slice: `d69fb8df8dc4522ac41ce34d7ecedd9fdba19045`. Exact d69 SHA MTD save/backup #46345458919 PASS, AI handoff #46345458935 PASS and Process inventory #46345458955 PASS. USB storage hotplug #46345458917 remained IN_PROGRESS in the RWFS-to-UBI regression; prior failure #46344952958 was fixed by restoring both legacy and cleanup-specific MTD test success markers.
+- MTD production-source XY-C1 run #46344952721 is still IN_PROGRESS on product SHA `0bcf948bd9299e1849e0e60a554f2e53da67ad56`, at Build XY-C1; TRX verification/artifact upload pending. This is not exact validation of the later Dropbear source slice.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Remote branch inventory remains `main` plus the named frozen backup. Legacy PR #1 remains closed/unmerged and requires no port.
+- Recovery was completed once. Do not repeat completed audits or modify the immutable archive.
 
 # Cross-session execution mandate
 
@@ -45,35 +45,29 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Fix MTD backup success-status loss when plaintext archive cleanup fails:
+Harden Dropbear's persistent SSH host-key and daemon-argument storage:
 
-- `func_backup()` validates the compressed archive by decompressing it to `$tmp` and checking its tar structure, then runs `rm -f "$tmp"` and unconditionally returns 0. If removing that plaintext tarball fails, the backup command still reports success and leaves an uncompressed copy of the storage configuration in the private work directory.
-- Make verified-tar cleanup a checked postcondition: set global `result=1`, log the failure and return the nonzero status. Keep the already validated compressed backup in place so a later backup/cleanup retry can recover safely.
-- Extend `trunk/user/scripts/tests/mtd_storage_backup_failure.sh` with an `rm` fault injection that fails only the second `$tmp` removal (the final cleanup after tar creation), requires CLI status 1 while preserving the compressed archive, then retries and verifies the plaintext tar is removed.
-- Extend `scripts/check_mtd_storage_save.py` and `.github/workflows/mtd-storage-save-retry.yml` so both the existing MTD save retry and backup failure/integrity/cleanup fixtures run on each relevant change. The workflow now includes the backup test in both push and pull_request path filters, so test-only PR changes cannot silently skip the regression.
-- `.github/workflows/xy-c1-firmware-validation.yml` already tracks `mtd_storage.sh`; this production source slice needs same-SHA Build, TRX verification and artifact upload.
-- A separate USB hotplug caller-graph run #46344952958 reached its last static checker and failed solely because that checker still expects the earlier backup-fixture success marker; restoring the old marker at the end of the same fixture preserves the newer cleanup-specific marker and makes both test contracts coexist.
+- `trunk/user/dropbear/sshd.sh` previously created the storage directory mode 0755 without verifying its owner, while `func_get_extra_args()` followed an unchecked `extra_args` path for both default-file redirection and later reads. A dangling link could redirect the privileged default write; symlink/FIFO/hard-link inputs could redirect argument consumption or permission changes.
+- This slice binds the storage directory to the launching effective UID and mode 0700. The extra-argument file is created using umask 077 plus shell noclobber (exclusive creation), then required to be a same-owner, singly-linked regular non-symlink file and restricted to mode 0600 before reading.
+- `trunk/user/dropbear/tests/dropbear_daemon_lifecycle.sh` adds default/regular-file compatibility and hostile symlink, dangling symlink, FIFO and hard-link cases, including assertions that external targets remain untouched.
+- `scripts/check_process_lifecycle_integration.py` pins the new source and fixture contracts. The Process workflow already watches the production script, fixture and checker on both push and pull_request; the XY-C1 workflow already watches `sshd.sh`, so no workflow-filter edits are needed.
+- The prior MTD backup cleanup fix remains committed and its d69 MTD regression passed; the d69 USB hotplug run was still pending. MTD-source XY-C1 #46344952721 remains pending on source SHA `0bcf948`.
+
 ## Verification boundary
 
-- Exact MTD save+backup workflow #46345174714 on parent `54d95861` PASS; AI docs #46345174681, MiniUPnP select #46345174732, UDP #46345174743, NFQUEUE #46345174762 and 802.1x #46345174690 PASS.
-- USB hotplug #46344952958 FAILED only at `scripts/check_storage_safe_remove.py`: its established contract still requires the literal `MTD storage backup failure and integrity regression` in the backup test; the new cleanup regression replaced that one marker. All preceding USB tests, including MTD backup integrity/runtime and cleanup-failure/retry, passed. This commit restores both success messages; rerun the exact USB workflow.
-- Same-SHA product-source XY-C1 #46344952721 is IN_PROGRESS at Build XY-C1; TRX verification and artifact upload remain pending. The firmware source SHA includes the MTD backup cleanup change.
-- No local shell/BusyBox-target test, physical storage write or router L4 is claimed. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Legacy PR #1 remains closed/unmerged and preservation-only.
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, including the source/test/build baseline, current branch tip, relevant exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
-
-
-
-
-
+- Parent main SHA for this Dropbear slice: `d69fb8df8dc4522ac41ce34d7ecedd9fdba19045`. No local shell execution is available in this session; no local test pass is claimed.
+- On exact parent SHA `d69fb8df8dc4522ac41ce34d7ecedd9fdba19045`, MTD save/backup #46345458919 PASS, AI handoff docs #46345458935 PASS, Process inventory #46345458955 PASS, MiniUPnP UDP #46345458923 PASS, NFQUEUE #46345458941 PASS, select #46345458970 PASS and 802.1x #46345458910 PASS. USB storage #46345458917 was IN_PROGRESS in RWFS-to-UBI validation at last check.
+- The previous MTD production-source XY-C1 run #46344952721 is IN_PROGRESS on `0bcf948bd9299e1849e0e60a554f2e53da67ad56` at Build XY-C1, with TRX/artifact pending; it does not validate Dropbear changes.
+- Exact-head Process lifecycle shell regression/source-contract run and exact-head XY-C1 Build/TRX/artifact for the Dropbear `sshd.sh` source change are pending for THIS COMMIT. BusyBox ash/MIPS behavior, live SSH interoperability and hardware L4 are NOT VERIFIED.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 
 ## Exact first action for the next GPT
 
-1. Verify the MTD and USB hotplug workflows triggered by the restored legacy backup PASS marker; require the MTD save/backup tests and USB's full storage caller-graph contract to pass.
-2. Poll XY-C1 #46344952721 until Build, TRX verification and artifact upload complete; all three must PASS before claiming product-build verification.
-3. If both gates pass, continue with another userland reliability/security defect. If either fails, diagnose the exact job log and fix atomically without weakening tests.
-4. Do not repeat the completed MTD save/backup fixes, Redsocks country-zone, ttyd port-zero, infosvr transaction-ID, Networkmap, p910nd or LPRng work. Preserve the frozen backup.
+1. Fetch the live `main` SHA and inspect its exact-head Process lifecycle run. Require the Dropbear extra-argument adversarial fixture and Python source contract to pass.
+2. Inspect the exact same-SHA XY-C1 run triggered by `trunk/user/dropbear/sshd.sh`; require Build XY-C1, TRX verification and artifact upload to all pass before marking L3 verified.
+3. Recheck USB storage run #46345458917 and the MTD-source XY-C1 run #46344952721. Diagnose any exact-head failure; if pending, continue independent work without waiting.
+4. If Dropbear checks pass, continue with the next highest-priority independent userland stability/security defect. Preserve the frozen backup and do not repeat completed MTD cleanup work.
+
 ## Mandatory end-of-session handoff checkpoint
 
 Every session MUST perform a handoff checkpoint before ending. If the current handoff, source baseline and first action remain accurate, leave the handoff untouched; never create a no-op commit merely to synchronize documentation.

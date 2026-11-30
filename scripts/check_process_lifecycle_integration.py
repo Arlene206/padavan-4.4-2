@@ -3093,4 +3093,13 @@ assert "PKG_VERSION:=2025.87" in dropbear_makefile
 assert "--disable-harden" not in dropbear_makefile
 assert "grep -Fq -- '--disable-harden' \"$DROPBEAR_MAKEFILE\"" in dropbear_lifecycle_test
 assert "Dropbear compiler hardening remains enabled by upstream configure default: PASS" in dropbear_lifecycle_test
+dropbear_script = (root / "trunk/user/dropbear/sshd.sh").read_text()
+assert 'chmod 700 "$dir_storage"' in dropbear_script
+assert 'if [ -L "$extra_args" ]' in dropbear_script
+assert 'set -C; printf' in dropbear_script
+assert "stat -c '%u:%h' \"$extra_args\"" in dropbear_script
+assert 'chmod 600 "$extra_args"' in dropbear_script
+assert "Dropbear private storage and daemon-argument permissions: PASS" in dropbear_lifecycle_test
+assert "Dropbear daemon-argument symlink/special/hard-link rejection: PASS" in dropbear_lifecycle_test
+print("Dropbear private persistent storage and daemon-argument validation: PASS")
 print("Dropbear configure-time hardening remains enabled: PASS")

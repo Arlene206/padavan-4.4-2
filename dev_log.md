@@ -1,3 +1,14 @@
+## 2026-11-30 — Harden Dropbear persistent SSH argument storage
+
+- Parent main SHA: `d69fb8df8dc4522ac41ce34d7ecedd9fdba19045`; Dropbear script, lifecycle regression, Process source contract, module dashboard, session handoff and root log are one atomic slice in THIS COMMIT.
+- Source review found that `func_storage_dir_prepare()` created the host-key directory as mode 0755 without owner validation, while `func_get_extra_args()` followed an unchecked `extra_args` path for both default-file creation and reading. A dangling symlink could redirect the privileged default write; symlink/FIFO/hard-link inputs were not explicitly rejected before argument consumption.
+- The storage directory now must be owned by the launching effective UID and is restricted to mode 0700. Missing argument files are created under umask 077 with shell noclobber; existing paths must be regular, non-symlink, same-owner and singly-linked, then are restricted to mode 0600 before read.
+- Extended the Dropbear lifecycle regression with regular/default compatibility and symlink, dangling-symlink, FIFO and hard-link fault fixtures; hostile cases assert that external targets/content/modes remain unchanged. Extended the Process integration checker to pin the source/test contract.
+- Existing Process workflow path filters already include the production script, fixture and checker for both push and pull_request; XY-C1 already tracks `sshd.sh`. No workflow-trigger change was needed.
+- Parent exact-SHA d69: MTD #46345458919, Process inventory #46345458955 and AI docs #46345458935 PASS; USB storage #46345458917 remained IN_PROGRESS. This slice's exact Process and XY-C1 checks are pending. No local test, target MIPS build, live SSH or hardware L4 result is claimed.
+
+---
+
 ## 2026-11-30 — Preserve the legacy MTD backup regression marker
 
 - Parent main SHA: `54d95861986278f7af998ec0813b995708ec70f1`; this is a test-fixture compatibility correction plus handoff, roadmap and log updates in one atomic commit.

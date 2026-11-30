@@ -29,14 +29,33 @@ func_storage_dir_prepare()
 {
 	func_storage_dir_check || return $?
 	if [ ! -d "$dir_storage" ]; then
-		if mkdir -p -m 755 "$dir_storage"; then :; else
+		if mkdir -p -m 700 "$dir_storage"; then :; else
 			storage_status=$?
 			func_log "cannot create key storage (status=$storage_status)"
 			return "$storage_status"
 		fi
 	fi
 	# Recheck after creation so a replaced path is not accepted.
-	func_storage_dir_check
+	func_storage_dir_check || return $?
+	storage_owner=$(stat -c '%u' "$dir_storage" 2>/dev/null) || {
+		func_log "cannot inspect host-key storage directory owner"
+		return 1
+	}
+	process_owner=$(stat -c '%u' "/proc/$" 2>/dev/null) || {
+		func_log "cannot inspect daemon launcher owner"
+		return 1
+	}
+	if [ "$storage_owner" != "$process_owner" ]; then
+		func_log "Refusing host-key storage directory owned by another user"
+		return 1
+	fi
+	if chmod 700 "$dir_storage"; then
+		return 0
+	else
+		storage_status=$?
+		func_log "cannot make host-key storage directory private (status=$storage_status)"
+		return "$storage_status"
+	fi
 }
 
 
@@ -204,9 +223,52 @@ func_createkeys()
 
 func_get_extra_args()
 {
-	func_storage_dir_check || return $?
-	if [ ! -f "$extra_args" ]; then
-		printf '%s\n' "-p 22" > "$extra_args" || return $?
+	func_storage_dir_prepare || return $?
+
+	# Never follow a persistent symlink or treat a FIFO/device as an argument
+	# file: this script runs with the privileges of the SSH daemon.
+	if [ -L "$extra_args" ] ||
+	   { [ -e "$extra_args" ] && [ ! -f "$extra_args" ]; }; then
+		func_log "Refusing unsafe daemon-argument file"
+		return 1
+	fi
+
+	if [ ! -e "$extra_args" ]; then
+		# noclobber gives creation O_EXCL semantics, while umask keeps the
+		# persisted control file private from the first byte.
+		if (umask 077; set -C; printf '%s\n' "-p 22" > "$extra_args"); then :; else
+			create_status=$?
+			# A concurrent legitimate launcher may have created the file.
+			if [ ! -e "$extra_args" ] && [ ! -L "$extra_args" ]; then
+				func_log "cannot create daemon-argument file (status=$create_status)"
+				return "$create_status"
+			fi
+		fi
+	fi
+
+	if [ -L "$extra_args" ] || [ ! -f "$extra_args" ]; then
+		func_log "Refusing replaced or non-regular daemon-argument file"
+		return 1
+	fi
+	args_metadata=$(stat -c '%u:%h' "$extra_args" 2>/dev/null) || {
+		func_log "cannot inspect daemon-argument file"
+		return 1
+	}
+	process_owner=$(stat -c '%u' "/proc/$" 2>/dev/null) || {
+		func_log "cannot inspect daemon launcher owner"
+		return 1
+	}
+	case "$args_metadata" in
+		"$process_owner:1") ;;
+		*)
+			func_log "Refusing unowned or multiply-linked daemon-argument file"
+			return 1
+			;;
+	esac
+	if chmod 600 "$extra_args"; then :; else
+		args_chmod_status=$?
+		func_log "cannot restrict daemon-argument file (status=$args_chmod_status)"
+		return "$args_chmod_status"
 	fi
 	cat "$extra_args"
 }

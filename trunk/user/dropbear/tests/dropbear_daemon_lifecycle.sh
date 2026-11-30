@@ -56,6 +56,53 @@ kill() {
   return 0
 }
 fail() { echo "FAIL: $*" >&2; exit 1; }
+
+# Persistent SSH state is private, and the argument file must be a private,
+# singly-linked regular file owned by the daemon launcher.
+reset_args_store() {
+  rm -rf "$DROPBEAR_STORAGE_DIR"
+  mkdir -m 755 "$DROPBEAR_STORAGE_DIR"
+}
+reset_args_store
+if default_args=$(func_get_extra_args); then :; else fail "default daemon arguments could not be created"; fi
+[ "$default_args" = "-p 22" ] || fail "unexpected default daemon arguments: $default_args"
+[ "$(stat -c '%a' "$DROPBEAR_STORAGE_DIR")" = 700 ] || fail "host-key storage directory is not private"
+[ "$(stat -c '%a' "$extra_args")" = 600 ] || fail "new daemon-argument file is not private"
+printf '%s\n' "-p 2222" > "$extra_args"
+chmod 666 "$extra_args"
+if configured_args=$(func_get_extra_args); then :; else fail "valid daemon-argument file was rejected"; fi
+[ "$configured_args" = "-p 2222" ] || fail "valid daemon arguments changed"
+[ "$(stat -c '%a' "$extra_args")" = 600 ] || fail "existing daemon-argument permissions were not restricted"
+echo "Dropbear private storage and daemon-argument permissions: PASS"
+
+# Symlinks, dangling links, FIFOs and hard links must not redirect privileged
+# reads or writes away from the dedicated persistent configuration file.
+reset_args_store
+printf '%s\n' "outside-arguments-sentinel" > "$TEST_ROOT/outside-args"
+ln -s "$TEST_ROOT/outside-args" "$extra_args"
+if func_get_extra_args > "$TEST_ROOT/args-output" 2>/dev/null; then fail "symlinked daemon arguments were accepted"; fi
+[ -L "$extra_args" ] || fail "unsafe daemon-argument symlink was replaced"
+[ "$(cat "$TEST_ROOT/outside-args")" = "outside-arguments-sentinel" ] || fail "symlink target was modified"
+[ ! -s "$TEST_ROOT/args-output" ] || fail "symlinked daemon arguments were read"
+reset_args_store
+ln -s "$TEST_ROOT/missing-args" "$extra_args"
+if func_get_extra_args > "$TEST_ROOT/args-output" 2>/dev/null; then fail "dangling daemon-argument symlink was accepted"; fi
+[ -L "$extra_args" ] || fail "dangling daemon-argument symlink was replaced"
+[ ! -e "$TEST_ROOT/missing-args" ] || fail "dangling symlink target was created"
+reset_args_store
+mkfifo "$extra_args"
+if func_get_extra_args > "$TEST_ROOT/args-output" 2>/dev/null; then fail "FIFO daemon arguments were accepted"; fi
+[ -p "$extra_args" ] || fail "unsafe FIFO path was replaced"
+reset_args_store
+printf '%s\n' "-p 2222" > "$TEST_ROOT/hardlinked-args"
+chmod 644 "$TEST_ROOT/hardlinked-args"
+ln "$TEST_ROOT/hardlinked-args" "$extra_args"
+if func_get_extra_args > "$TEST_ROOT/args-output" 2>/dev/null; then fail "multiply-linked daemon arguments were accepted"; fi
+[ "$(stat -c '%h' "$extra_args")" = 2 ] || fail "hard-linked argument file link count changed"
+[ "$(stat -c '%a' "$TEST_ROOT/hardlinked-args")" = 644 ] || fail "external hard-link permissions were modified"
+[ "$(cat "$TEST_ROOT/hardlinked-args")" = "-p 2222" ] || fail "external hard-link contents were modified"
+echo "Dropbear daemon-argument symlink/special/hard-link rejection: PASS"
+
 make_proc() {
   pid=$1; comm=$2; exe=$3; start=$4
   mkdir -p "$TEST_PROC_ROOT/$pid"
