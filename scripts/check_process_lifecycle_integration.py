@@ -974,7 +974,7 @@ assert "service_stop_status = stop_services(0);" in flash
 assert "if (upnp_stop_status != 0 || service_stop_status != 0)" in flash
 assert "MiniUPnPd did not stop" in flash
 upnp_stop = flash.index("upnp_stop_status = stop_upnp();")
-upnp_errno = flash.index("saved_errno = firmware_update_stop_first_errno(\\n\\t\\tupnp_stop_status", upnp_stop)
+upnp_errno = flash.index("upnp_stop_status, errno, saved_errno);", upnp_stop)
 services_stop = flash.index("service_stop_status = stop_services(0);", upnp_stop)
 stop_gate = flash.index("if (upnp_stop_status != 0 || service_stop_status != 0)", services_stop)
 assert upnp_stop < upnp_errno < services_stop < stop_gate
