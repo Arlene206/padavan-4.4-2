@@ -1,19 +1,14 @@
-## 2026-11-30 — Expand the real shell PID in MTD private-stage names
+## 2026-11-30 — Correct MTD PID stage implementation and static contract history
 
-- Exact USB storage hotplug run #46419536972 on source `748fd3cc5bd2039d0388c6e921bbc10f2d104a4c` failed in `mtd_storage_stage_cleanup.sh`: the allocator returned `allocated.stage.$.0`, proving the previous string used a literal `$` rather than the shell PID. Earlier storage tests, including the symlink-path regression, passed before this PID-boundary assertion.
-- Fix both production expressions: allocate with `.stage.$$.${attempt}` and recognize cleanup names with `.stage.$$.'`. This restores per-process namespace separation and makes cleanup's ownership check match the allocator.
-- The existing regression checks the real allocator result, foreign-PID rejection, out-of-range-attempt rejection, and removal of an owned stage. Exact-head USB storage regression, broader inventory and XY-C1 validation are pending; no local checkout or router runtime result is claimed.
+- USB storage #46419536972 on earlier source `748fd3cc` caught a real defect: `func_mk_private_stage_dir` emitted a literal-dollar path `.stage.$.0`, not a path scoped to the current shell PID. The first apparent follow-up commit `37f497347775f10fdaba67518ed6acd45240f473` changed only `dev_log.md`, due to JavaScript replacement-string expansion; it did not modify the production helper.
+- The actual source fix landed in `8502322a7aba763a719247fdc3604d8ca475455b`: allocator `candidate="${prefix}.stage.$$.${attempt}"` and cleanup `pid_suffix=".stage.$$.."` (source spelling is `.stage.$$.'` with one trailing separator dot). The real MTD stage runtime regression then passed on USB storage #46421077663, but a stale static checker still asserted a literal-dollar suffix.
+- Checker commits `9bf45413` and `7fca5171` corrected allocator expectations but still expected a literal `$` in cleanup. `2e0953324cf564773720fca1ad977420d6c29170` finally changed the assertion to `pid_suffix=".stage.$$ ."` (actual expected source string `.stage.$$.'`, no embedded space). Exact USB storage #46421811672 and XY-C1 #46421811901 are in progress on that SHA; no L3/L4 result yet.
 
 ---
-
 ## 2026-11-30 — Bind MTD private staging directories to the creating process
 
 - USB storage hotplug run #46418808320 on source `9fcb32ef` failed after all earlier SmartDNS, MTD, and storage tests passed. The failing second command was the private-stage cleanup regression: `func_mk_private_stage_dir` created names ending `.stage.$.<attempt>` (literal dollar) while `func_remove_private_stage_file` only intended cleanup to accept this process's PID and the test expected `.stage.$$.<attempt>`.
-- The first source follow-up did not actually expand the shell PID: `.stage.$.${attempt}` and `.stage.$.` both contain a literal dollar because the second `## 2026-11-30 — Bind MTD private staging directories to the creating process
-
-- USB storage hotplug run #46418808320 on source `9fcb32ef` failed after all earlier SmartDNS, MTD, and storage tests passed. The failing second command was the private-stage cleanup regression: `func_mk_private_stage_dir` created names ending `.stage.$.<attempt>` (literal dollar) while `func_remove_private_stage_file` only intended cleanup to accept this process's PID and the test expected `.stage.$$.<attempt>`.
- is followed by punctuation. The exact USB storage run caught the real allocator returning `.stage.$.0`; the test's PID expectation was correct.
-- This correction changes allocation to `.stage.$.${attempt}` and cleanup's `pid_suffix` to `.stage.$.' so both use the current shell PID. The regression sources the real helpers, rejects a foreign PID and an out-of-range attempt, and verifies cleanup of a directory returned by the real allocator.
+- Added a focused regression that sources both helpers, validates allocator PID binding, rejects a foreign PID and an out-of-range suffix, then removes a stage created by the real allocator. The initial source-string edit did not expand `$$` as intended; exact follow-up testing caught and corrected that defect.
 
 ---
 
