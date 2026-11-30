@@ -185,7 +185,7 @@ if [ "$1" = "x" ] ; then
 	if [ "$aliddns_renum" -gt "2" ] ; then
 		I=19
 		aliddns_restart_lock_write "$relock" "$I" || return $?
-		logger -t "【aliddns】" "多次尝试启动失败，等待【"`cat $relock`"分钟】后自动尝试重新启动"
+		logger -t "【aliddns】" "多次尝试启动失败，等待【"`cat "$relock"`"分钟】后自动尝试重新启动"
 		while [ $I -gt 0 ]; do
 			I=$(($I - 1))
 			aliddns_restart_lock_write "$relock" "$I" || return $?
