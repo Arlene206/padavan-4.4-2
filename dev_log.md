@@ -1,3 +1,16 @@
+## 2026-11-30 UTC+8 — RAETH exact validation checkpoint b1f2111bee302d0a4ff22f5d334de630479c2443
+
+- Production SHA: `b1f2111bee302d0a4ff22f5d334de630479c2443`.
+- Main: `b1f2111bee302d0a4ff22f5d334de630479c2443`.
+- RAETH: not found on first Actions page.
+- AI handoff: in_progress (run #46374453109, b1f2111b).
+- XY-C1: in_progress (run #46374452836, b1f2111b); firmware steps: Build XY-C1=pending; Verify TRX output=pending; Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9=pending.
+- Failed selected jobs: none reported.
+- LPRng XY-C1 #46371713291: `completed/success` on `fd44982ee8f3f95714a26be3f3b17f5eb1807e3c`.
+- Backup ref: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
+---
+
 ## 2026-11-30 — Link UDPXY txtf_read regression against the real utility logger
 
 - Exact UDPXY regression #46374307489 failed at link time before running the test: the focused fixture defined `tmfprintf()`, but `util.c` already provides the production implementation. This was a test-only duplicate-symbol error, not a production compiler or sanitizer finding.
