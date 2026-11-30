@@ -23,6 +23,7 @@ def read(relative):
 
 rc_source = read("trunk/user/rc/src/net_wan6.c")
 shared_header = ROOT / "trunk/user/shared/src/dhcp6c_duid_file_policy.h"
+shared_hwid_header = ROOT / "trunk/user/shared/src/dhcp6c_duid_hwid_policy.h"
 shared_make = read("trunk/user/shared/src/Makefile")
 shared_package = read("trunk/user/shared/Makefile")
 rc_package = read("trunk/user/rc/Makefile")
@@ -61,7 +62,11 @@ busybox_order = user_make.find("+= busybox")
 require(busybox_order >= 0 and shared_order > busybox_order,
         "BusyBox source-header lookup must not assume shared is staged first")
 require('#include "dhcp6c_duid_file_policy.h"' in busybox_source,
-        "BusyBox DHCPv6 source must include the shared DUID policy header")
+        "BusyBox DHCPv6 source must include the shared DUID file policy header")
+require('#include "dhcp6c_duid_hwid_policy.h"' in busybox_source,
+        "BusyBox DHCPv6 source must include the shared DUID hardware-identity policy header")
+require("dhcp6c_duid_hwid_status(hwlen, errno)" in busybox_source,
+        "empty or failed hardware identity discovery must block DUID publication")
 require("EXTRA_CFLAGS += -I$(ROOTDIR)/user/shared/src" in busybox_make,
         "BusyBox must expose the canonical shared source-header directory")
 romfs_recipe = busybox_make.split("romfs:", 1)[1]
@@ -79,6 +84,7 @@ required_paths = (
     "trunk/user/shared/src/Makefile",
     "trunk/user/busybox/Makefile",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c",
+    "trunk/user/shared/src/dhcp6c_duid_hwid_policy.h",
     "scripts/check_dhcp6c_duid_header_staging.py",
 )
 for path in required_paths:
@@ -102,14 +108,18 @@ with tempfile.TemporaryDirectory(prefix="dhcp6c-duid-stage-") as directory:
     stage_include = Path(directory) / "stage" / "include" / "shared"
     stage_include.mkdir(parents=True)
     shutil.copy2(shared_header, stage_include / "dhcp6c_duid_file_policy.h")
+    shutil.copy2(shared_hwid_header, stage_include / "dhcp6c_duid_hwid_policy.h")
 
     staged_probe = Path(directory) / "rc_dhcp6c_duid_stage_probe.c"
     staged_probe.write_text(
         """#include <dhcp6c_duid_file_policy.h>
+#include <dhcp6c_duid_hwid_policy.h>
 int rc_dhcp6c_duid_stage_probe(const char *path)
 {
     int fd = dhcp6c_duid_open_existing(path);
-    return fd < 0 ? dhcp6c_duid_open_create(path) : close(fd);
+    if (fd >= 0)
+        close(fd);
+    return dhcp6c_duid_hwid_status(0, 0);
 }
 """,
         encoding="utf-8",
@@ -123,10 +133,13 @@ int rc_dhcp6c_duid_stage_probe(const char *path)
     busybox_probe = Path(directory) / "busybox_dhcp6c_duid_source_probe.c"
     busybox_probe.write_text(
         """#include "dhcp6c_duid_file_policy.h"
+#include "dhcp6c_duid_hwid_policy.h"
 int busybox_dhcp6c_duid_source_probe(const char *path)
 {
     int fd = dhcp6c_duid_open_existing(path);
-    return fd < 0 ? dhcp6c_duid_open_create(path) : close(fd);
+    if (fd >= 0)
+        close(fd);
+    return dhcp6c_duid_hwid_status(0, 0);
 }
 """,
         encoding="utf-8",

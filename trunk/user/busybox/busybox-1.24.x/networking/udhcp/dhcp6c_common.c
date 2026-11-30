@@ -37,6 +37,7 @@
 
 #include "dhcp6c.h"
 #include "dhcp6c_duid_file_policy.h"
+#include "dhcp6c_duid_hwid_policy.h"
 #include "dhcp6c_script_retry_policy.h"
 #include "dhcp6c_option_bounds_policy.h"
 #include "dhcp6c_timer_policy.h"
@@ -670,6 +671,7 @@ static ssize_t gethwid(char *buf, uint16_t *hwtype)
 	struct ifreq *ifr;
 	int skfd;
 	ssize_t l = 0;
+	int saved_errno = 0;
 
 	ifc.ifc_buf = NULL;
 	skfd = socket(AF_INET, SOCK_DGRAM, 0);
@@ -682,6 +684,7 @@ static ssize_t gethwid(char *buf, uint16_t *hwtype)
 		ifc.ifc_buf = xrealloc(ifc.ifc_buf, ifc.ifc_len);
 
 		if (ioctl_or_warn(skfd, SIOCGIFCONF, &ifc) < 0) {
+			saved_errno = errno ? errno : EIO;
 			goto out;
 		}
 		if (ifc.ifc_len == (int)(sizeof(struct ifreq) * numreqs)) {
@@ -716,6 +719,12 @@ static ssize_t gethwid(char *buf, uint16_t *hwtype)
  out:
 	close(skfd);
 	free(ifc.ifc_buf);
+	if (saved_errno != 0) {
+		errno = saved_errno;
+		return -1;
+	}
+	if (l == 0)
+		errno = ENODEV;
 	return l;
 }
 
@@ -755,14 +764,16 @@ int get_duid(const char *idfile, struct dhcp6_vbuf *duid, int duid_type)
 		log1("extracted an existing DUID from %s: %s",
 		    idfile, duidstr(duid));
 	} else {
-		int hwlen;
+		int hwlen, hwid_status;
 		struct iovec iov[2];
 		union dhcp6opt_duid_type *dp;
 		char tmpbuf[64];	/* HWID should be no more than 64 bytes */
 
 		hwlen = gethwid(tmpbuf, &hwtype);
-		if (hwlen < 0) {
-			bb_error_msg("can't get hardware address");
+		hwid_status = dhcp6c_duid_hwid_status(hwlen, errno);
+		if (hwid_status != 0) {
+			errno = hwid_status;
+			bb_error_msg("can't get a usable hardware address");
 			goto fail;
 		}
 		duid->dv_buf = xmalloc(hwlen + sizeof(union dhcp6opt_duid_type));
