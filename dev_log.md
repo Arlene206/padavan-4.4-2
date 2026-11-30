@@ -1,3 +1,15 @@
+## 2026-11-29 — Restore TLS verification for OpenVPN source download
+
+- Parent main SHA: `8460e6fbe56cc5cc81e74ec5c7f6174fb2976a9d`; OpenVPN package Makefile, shell regression, workflow path filters, handoff and dev log are committed atomically in THIS COMMIT.
+- `trunk/user/openvpn/Makefile` fetched the upstream OpenVPN 2.5.10 release archive over HTTPS with wget's `--no-check-certificate`, disabling TLS certificate-chain verification and allowing a network attacker to impersonate the download host during firmware builds.
+- Removed only `--no-check-certificate`; the same HTTPS release-tag URL, retry count, timeout and output path are preserved. Wget now verifies the certificate chain against the build host's configured trust.
+- Extended the OpenVPN regression to reject the insecure flag, require the exact upstream HTTPS v2.5.10 release archive URL and pin the expected wget invocation. Added the package Makefile to both push and pull-request workflow path filters.
+- This restores transport authentication but does not claim a separately pinned SHA-256 archive digest.
+- Parent Dropbear exact checks: Process #46339646354 PASS, inventory #46339646378 PASS, AI docs #46339646396 PASS, MiniUPnP select #46339646341, UDP #46339646504, NFQUEUE #46339646567, and 802.1x #46339646402 all PASS. Parent XY-C1 #46339646453 was still at Build XY-C1; TRX and artifact upload were pending.
+- No local shell run, package build or router L4 result is claimed. Next: verify the OpenVPN workflow on this exact SHA and re-check XY-C1 Build/TRX/artifact before another independent source fix.
+
+---
+
 ## 2026-11-29 — Re-enable Dropbear upstream hardening probes
 
 - Parent main SHA: `347b5ecefdc73902962a9b24ea372dd9f5e70e4e`; Dropbear package Makefile, lifecycle regression, process source contract, session handoff and dev log are committed atomically in THIS COMMIT.

@@ -33,20 +33,20 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Restore Dropbear's upstream compiler/linker hardening defaults in the firmware package:
+Restore TLS certificate verification for OpenVPN source downloads:
 
-- `trunk/user/dropbear/Makefile` builds Dropbear 2025.87 but explicitly passes `--disable-harden`. Upstream 2025.87 defaults its hardening build probes on and feature-detects the compiler/linker options it can support; this package flag unnecessarily opts out of that protection.
-- Remove only `--disable-harden`. Keep the other package options (lastlog/utmp/wtmp/loginfunc/SFTP and bundled libtom) unchanged. Unsupported target flags remain the responsibility of upstream configure's compile/link probes; do not hardcode host-only flags into cross-build CFLAGS.
-- Extend the Dropbear daemon lifecycle shell regression and process integration source contract to reject reintroducing the opt-out. The Process workflow already path-filters the Dropbear Makefile and lifecycle test, and invokes `scripts/check_process_lifecycle_integration.py`.
+- `trunk/user/openvpn/Makefile` downloads OpenVPN 2.5.10 from GitHub over HTTPS but passed `--no-check-certificate` to wget. That explicitly disables TLS peer certificate validation and exposes the firmware build's upstream-source download to a network man-in-the-middle.
+- Removed only that option. Wget now validates the HTTPS certificate chain using the build host's configured trust store; retry count, timeout, output path and the pinned upstream release-tag URL remain unchanged.
+- Extended `scripts/tests/openvpn_cert_key_permissions.sh` to assert the package Makefile retains the exact HTTPS upstream release archive URL, uses the verified wget invocation, and never opts out of certificate checks. Added the Makefile to the certificate workflow's push and pull-request path filters so the security contract runs when package download configuration changes.
+- This restores transport authentication but does not provide an independently pinned archive digest.
 
 ## Verification boundary
 
-- Parent main SHA: `347b5ecefdc73902962a9b24ea372dd9f5e70e4e`; this Dropbear build-hardening opt-out removal has not yet been tested by exact-head Actions.
-- UDPXY request-line parser source fix `347b5ecefdc73902962a9b24ea372dd9f5e70e4e` passed exact UDPXY parser regression #46339446604. AI docs #46339446647, MiniUPnP select #46339446613, UDP #46339446653, NFQUEUE #46339446542 and 802.1x #46339466611 passed on that parent SHA.
-- XUPnD strict-selector source change `f7fada6ac55537ed4a10db69bc774bc66e8fd0a0` passed its GNU89/Werror ASan/UBSan test; the initial Process checker failed due whitespace-sensitive assertion, then checker correction `1d044199f3eb537ed5d97843d7c717ba60e3ab6e` was followed by Process #46339278951 PASS.
-- Parent Process inventory #46339446559 was still in progress (inventory job itself completed PASS), and NVRAM audit #46339446556 was still auditing raw ioctl/NVRAM callers.
-- Parent XY-C1 #46339446577 was running `Build XY-C1`; TRX validation and artifact upload were pending at last check. Do not count skipped or pending steps as a firmware pass.
-- No local cross-compile, firmware TRX, or physical SSH/router L4 verification is claimed.
+- Parent main SHA: `8460e6fbe56cc5cc81e74ec5c7f6174fb2976a9d`.
+- Dropbear 2025.87 hardening opt-out removal `8460e6fbe56cc5cc81e74ec5c7f6174fb2976a9d`: Process lifecycle regression #46339646354 PASS; process lifecycle inventory #46339646378 PASS; AI handoff contract #46339646396 PASS; MiniUPnP select #46339646341 PASS; MiniUPnP UDP #46339646504 PASS; MiniUPnP NFQUEUE #46339646567 PASS; 802.1x #46339646402 PASS.
+- Exact-head XY-C1 #46339646453 remains in progress at `Build XY-C1`; TRX verification and artifact upload are pending. No firmware L3 success is claimed.
+- OpenVPN certificate permission workflow is extended to include this package source-download contract; its exact-head regression has not yet run.
+- No local package build, cross-compile or router hardware L4 verification is available.
 
 ## Mandatory handoff checkpoint
 
@@ -56,12 +56,13 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 
 
+
 ## Exact first action for the next GPT
 
-1. Verify the exact-head Process regression and process source contract on this Dropbear hardening commit; confirm both the shell test and Python checker pass.
-2. Inspect the exact-head XY-C1 Build, TRX and artifact-upload steps; diagnose failures and do not report firmware success until all required steps execute and pass.
-3. Refresh the NVRAM and Process umbrella status from parent run IDs #46339446556 and #46339446559, then continue another independent security/stability source fix.
-4. Preserve the frozen backup and avoid repeating completed startup recovery and PR #1 review.
+1. Inspect the OpenVPN certificate/download regression triggered by this commit. Confirm shell syntax and the new HTTPS/no-insecure-flag package assertions pass; repair any exact-head failure.
+2. Poll XY-C1 run #46339646453 on source SHA `8460e6fbe56cc5cc81e74ec5c7f6174fb2976a9d` until Build, TRX and artifact upload have final conclusions; pending is not a firmware pass.
+3. Continue another independent cross-userland security or stability fix while unrelated Actions are pending.
+4. Preserve the frozen backup and do not repeat startup recovery or the completed legacy PR #1 audit.
 
 ## Mandatory end-of-session handoff checkpoint
 

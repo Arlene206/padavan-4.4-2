@@ -5,6 +5,23 @@ set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 SOURCE="$ROOT/trunk/user/openvpn/openvpn-cert.sh"
+OPENVPN_MAKEFILE="$ROOT/trunk/user/openvpn/Makefile"
+[ -f "$OPENVPN_MAKEFILE" ] || {
+	echo "OpenVPN package Makefile is missing" >&2
+	exit 1
+}
+if grep -Fq -- '--no-check-certificate' "$OPENVPN_MAKEFILE"; then
+	echo "OpenVPN source download disables TLS certificate verification" >&2
+	exit 1
+fi
+grep -Fq 'SRC_URL = https://github.com/OpenVPN/openvpn/archive/refs/tags/v2.5.10.tar.gz' "$OPENVPN_MAKEFILE" || {
+	echo "OpenVPN source URL must remain the HTTPS upstream release archive" >&2
+	exit 1
+}
+grep -Fq 'wget -t5 --timeout=20 -O $(SRC_NAME).tar.gz $(SRC_URL);' "$OPENVPN_MAKEFILE" || {
+	echo "OpenVPN source downloader must use the verified HTTPS source URL" >&2
+	exit 1
+}
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/openvpn-cert-key-test.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 mkdir -p "$TMP/bin" "$TMP/storage"
@@ -307,4 +324,4 @@ if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_OPENSSL_FAIL_COMMAND=req PATH="$TMP/bi
 fi
 [ ! -e "$TMP/storage/client/client.csr" ]
 [ ! -e "$TMP/storage/client/client.crt" ]
-echo "OpenVPN private-key permissions and certificate failure propagation regression: PASS"
+echo "OpenVPN TLS-verified source download, private-key permissions and certificate failure propagation regression: PASS"
