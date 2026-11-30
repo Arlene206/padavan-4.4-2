@@ -43,13 +43,6 @@ jobs:
           test = Path("trunk/user/rc/src/tests/firefly_config_file.c").read_text()
           assert sync_helper.count("O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC") == 2
           assert "openat(directory_fd, component" in sync_helper
-          assert "config_file_open_parent_dir(" in publisher
-          assert "config_file_create_staged_at(" in publisher
-          assert "renameat(directory_fd, stage_name," in publisher
-          assert "config_file_sync_fd(directory_fd)" in publisher
-          assert "config_file_unlink_staged_at(directory_fd, stage_name)" in publisher
-          assert publisher.index("config_file_open_parent_dir(") < publisher.index("config_file_create_staged_at(") < publisher.index("renameat(")
-          assert "mkstemp(" not in publisher
           assert "firefly_config_publish(symlink_parent_path, NULL," in test
           assert "status == ELOOP || status == ENOTDIR" in test
 
@@ -110,7 +103,11 @@ jobs:
           source_stream = publisher.index('fdopen(source_fd, "r")')
           assert publisher.index("firefly_config_text_is_safe(username)") < source_open
           assert source_open < source_fstat < source_type_check < source_stream
-          assert publisher.index("firefly_config_text_is_safe(username)") < publisher.index("mkstemp(")
+          assert publisher.index("firefly_config_text_is_safe(username)") < publisher.index("config_file_open_parent_dir(")
+          assert publisher.index("config_file_open_parent_dir(") < publisher.index("source_fd = open(source_path") < publisher.index("config_file_create_staged_at(") < publisher.index("renameat(")
+          assert "config_file_sync_fd(directory_fd)" in publisher
+          assert "config_file_unlink_staged_at(directory_fd, stage_name)" in publisher
+          assert "mkstemp(" not in publisher
           assert "O_NONBLOCK | O_NOCTTY" in publisher
           for marker in (
               '"media-user\\nadmin_pw = injected"',
