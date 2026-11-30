@@ -4658,6 +4658,7 @@ jobs:
           archive_root = Path("trunk/user/busybox/busybox-1.24.x/archival/libarchive")
           data_extract = (archive_root / "data_extract_all.c").read_text()
           safe_extract = (archive_root / "safe_extract_path.h").read_text()
+          safe_extract_test = (archive_root / "tests/safe_extract_path.c").read_text()
           storage_script = Path("trunk/user/scripts/files/sbin/mtd_storage.sh").read_text()
           upload_policy = (root / "httpd_upload_file.h").read_text()
           upload_policy_test = (root / "tests/httpd_upload_file.c").read_text()
@@ -5487,9 +5488,15 @@ jobs:
           safety_check = extract.index("bb_archive_path_has_unsafe_component(file_header->name,")
           hardlink_check = extract.index("bb_archive_path_has_unsafe_component(file_header->link_target, 0)")
           leading_dirs = extract.index("if (archive_handle->ah_flags & ARCHIVE_CREATE_LEADING_DIRS)")
-          unlink_old = extract.index("if (archive_handle->ah_flags & ARCHIVE_UNLINK_OLD)")
+          unlink_old = extract.index("if (archive_handle->ah_flags & (ARCHIVE_UNLINK_OLD | ARCHIVE_O_TRUNC))")
           hardlink_create = extract.index("res = link(file_header->link_target, file_header->name)")
           assert safety_check < hardlink_check < leading_dirs < unlink_old < hardlink_create
+          assert "bb_archive_unlink_old_entry(file_header->name)" in extract
+          assert "bb_archive_unlink_old_entry" in safe_extract
+          assert "O_TRUNC" not in extract[extract.index("case S_IFREG:"):extract.index("case S_IFDIR:")]
+          assert "test_overwrite_unlinks_symlink_without_following_target" in safe_extract_test
+          assert "test_overwrite_unlinks_hardlink_not_shared_inode" in safe_extract_test
+          assert "ARCHIVE_O_TRUNC" in extract[unlink_old:hardlink_create]
           assert "file_header->size == 0" in extract[hardlink_check - 140:hardlink_check]
           assert 'if (!path || !path[0] || path[0] == \'/\')' in safe_extract
           assert 'strcmp(component, "..") == 0' in safe_extract

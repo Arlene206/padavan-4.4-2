@@ -49,8 +49,10 @@ void FAST_FUNC data_extract_all(archive_handle_t *archive_handle)
 		}
 	}
 
-	if (archive_handle->ah_flags & ARCHIVE_UNLINK_OLD) {
-		/* Remove the entry if it exists */
+	if (archive_handle->ah_flags & (ARCHIVE_UNLINK_OLD | ARCHIVE_O_TRUNC)) {
+		/* Remove the entry if it exists. --overwrite must unlink too: O_TRUNC
+		 * would follow symlink leaves and truncate shared hardlink inodes.
+		 */
 		if (!S_ISDIR(file_header->mode)) {
 			/* Is it hardlink?
 			 * We encode hard links as regular files of size 0 with a symlink */
@@ -69,9 +71,7 @@ void FAST_FUNC data_extract_all(archive_handle_t *archive_handle)
 					goto ret;
 			}
 			/* Proceed with deleting */
-			if (unlink(file_header->name) == -1
-			 && errno != ENOENT
-			) {
+			if (bb_archive_unlink_old_entry(file_header->name) != 0) {
 				bb_perror_msg_and_die("can't remove old file %s",
 						file_header->name);
 			}
@@ -125,8 +125,6 @@ void FAST_FUNC data_extract_all(archive_handle_t *archive_handle)
 		/* Regular file */
 		char *dst_name;
 		int flags = O_WRONLY | O_CREAT | O_EXCL;
-		if (archive_handle->ah_flags & ARCHIVE_O_TRUNC)
-			flags = O_WRONLY | O_CREAT | O_TRUNC;
 		dst_name = file_header->name;
 #ifdef ARCHIVE_REPLACE_VIA_RENAME
 		if (archive_handle->ah_flags & ARCHIVE_REPLACE_VIA_RENAME)

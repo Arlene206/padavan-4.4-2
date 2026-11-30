@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 /*
  * Archive member names are relative to the extraction directory. Reject an
@@ -68,6 +69,25 @@ bb_archive_path_has_unsafe_component(const char *path, int check_leaf)
 
 	free(copy);
 	return 0;
+}
+
+
+/*
+ * ARCHIVE_O_TRUNC is used by tar --overwrite. Unlinking a leaf is safe for
+ * both symlinks and hardlinks; opening it with O_TRUNC is not, because that
+ * follows symlinks and truncates the shared inode of a hardlink. Recreate
+ * with O_EXCL so a racing replacement cannot redirect the archive write.
+ */
+static int
+bb_archive_unlink_old_entry(const char *path)
+{
+	if (!path || !path[0]) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (unlink(path) == 0 || errno == ENOENT)
+		return 0;
+	return -1;
 }
 
 #endif /* BB_ARCHIVE_SAFE_EXTRACT_PATH_H */
