@@ -161,7 +161,7 @@ def main() -> None:
                  "trunk/user/shared/src/tests/flash_mtd_read_status_policy.c",
                  "trunk/user/rc/src/rc.c", "trunk/user/rc/src/rc.h"):
         assert push_paths.count(path) == 1 and pull_paths.count(path) == 1
-    assert "Compile and run shared MTD read and NAND bad-block mapping regressions" in workflow
+    assert "Compile and run shared MTD exact-read and NAND logical read/write mapping regressions" in workflow
     assert "Compile and run atomic EEPROM file publication regression" in workflow
     for path in ("trunk/user/rc/src/ralink_config_file.h",
                  "trunk/user/rc/src/tests/ralink_config_file.c"):
