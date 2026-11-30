@@ -54,10 +54,10 @@ def main() -> None:
     )
     assert "dnsmasq_file_publish(fp,resolv_temp,DNS_RESOLV_CONF,0644)" not in compact
     rollback_failure_log = manual.index(
-        '"manual LAN resolver rollback/durability confirmation incomplete"'
+        "manual LAN resolver rollback/durability confirmation incomplete"
     )
     committed_cleanup_log = manual.index(
-        '"manual LAN resolver committed but rollback snapshot cleanup failed"'
+        "manual LAN resolver committed but rollback snapshot cleanup failed"
     )
     rollback_publish_source = manual.index("dnsmasq_file_publish_with_rollback(")
     assert rollback_publish == publish_resolver

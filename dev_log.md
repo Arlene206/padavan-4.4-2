@@ -1,3 +1,11 @@
+## 2026-11-29 — Repair manual LAN resolver rollback CI contracts
+
+- Parent main SHA: daabe8d786bb6f46a1f23308c694f1332b2f982c. Exact route #46326593590 failed because the checker searched for a quote-terminated diagnostic phrase, but the C log string continues with status/path formatting. The assertions now search stable phrase prefixes in original source text.
+- Exact DNSMasq lifecycle #46326467095 on source SHA 9ecc978 failed at inline Python line 180 because the source contract still expected the old dnsmasq_file_publish() call. It now requires dnsmasq_file_publish_with_rollback(), the unique recovery snapshot and recovery-status argument, and rejects the old call.
+- Exact AI docs #46326593523 failed because SESSION_HANDOFF used '## Cross-session execution contract' instead of the validator-required '# Cross-session execution mandate'. Restored the exact required heading and updated verification records.
+- Exact XY-C1 #46326593619 on daabe8 completed SUCCESS, but Build XY-C1/TRX/artifact steps were SKIPPED because this commit changed only checker/workflow/docs files. Product-source SHA 9ecc978 XY-C1 #46326467117 remained IN_PROGRESS at last check; no current L3 claim.
+
+---
 ## 2026-11-29 — Correct resolver checker and restore mandatory handoff checkpoint
 
 - Parent main SHA: 9ecc97824c72e0e6bcf940568ef8a3194ae20aac. Exact route #46326373549 failed because the checker removed all whitespace from the C function but still searched for spaced call arguments and diagnostic messages. The rollback-call token now uses the whitespace-free form, while message-order assertions inspect the original source body.

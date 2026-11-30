@@ -685,8 +685,12 @@ jobs:
           lan_failure = lan_manual.index("if (lock < 0)", lan_lock)
           lan_route = lan_manual.index("route_add(")
           lan_open = lan_manual.index("fp = dnsmasq_file_open(resolv_temp);")
-          lan_publish = lan_manual.index("dnsmasq_file_publish(fp, resolv_temp, DNS_RESOLV_CONF, 0644)")
+          lan_publish = lan_manual.index("dnsmasq_file_publish_with_rollback(")
           assert lan_domain_check < lan_lock < lan_failure < lan_route < lan_open < lan_publish
+          assert 'char resolv_backup[] = "/etc/resolv.conf.rollback.XXXXXX";' in lan_manual
+          assert "int recovery_status = 0;" in lan_manual
+          assert "&recovery_status) != 0" in lan_manual[lan_publish:lan_publish + 320]
+          assert "dnsmasq_file_publish(fp, resolv_temp, DNS_RESOLV_CONF, 0644)" not in lan_manual
           assert 'fopen(DNS_RESOLV_CONF, "w+")' not in lan_manual
           assert "cannot stage manual LAN resolver configuration" in lan_manual
           assert "cannot publish manual LAN resolver configuration" in lan_manual
