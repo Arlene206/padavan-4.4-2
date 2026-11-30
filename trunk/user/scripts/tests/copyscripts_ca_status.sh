@@ -175,7 +175,9 @@ if ensure_storage_subdir "$tmp/storage/nested/child"; then
 fi
 [ "$copyscripts_seed_status" -eq 1 ]
 
+copyscripts_seed_status=0
 ensure_storage_subdir "$tmp/storage/gfwlist"
+[ "$copyscripts_seed_status" -eq 0 ]
 [ -d "$tmp/storage/gfwlist" ]
 
 seed_storage_file "$tmp/source.sh" "$tmp/storage/default.sh" 755

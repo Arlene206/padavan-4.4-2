@@ -1,3 +1,14 @@
+## 2026-11-30 09:58 CST (UTC+8) — Reset aggregate status between storage-path rejection and success fixtures
+
+- Parent main SHA: `34d071cdf8c2d7a5155399d04ec04f7477a91876`.
+- Exact AliDDNS run #46336456139 on the parent source passed shell syntax, signed API transport, public IPv4, WAN IPv6, DNS lifecycle, custom-script lifecycle, configuration fingerprint and CA bootstrap tests. It failed in `copyscripts_ca_status.sh` after the negative nested-path test because the fixture correctly set `copyscripts_seed_status=1` but did not reset it before testing successful directory creation and file seeding.
+- Reset the aggregate flag before the subsequent success case and added an explicit zero-status assertion. This corrects the regression harness; production source from `34d071c` is unchanged.
+- Exact AI docs #46336456152, MiniUPnP select #46336456103, Adbyby #46336456188, FRP #46336456130, 802.1x #46336456116, MiniUPnP UDP #46336456185, NFQUEUE #46336456178 and Process inventory #46336456296 passed. Process umbrella #46336456169 and XY-C1 product build #46336456141 were pending at the last poll.
+- The new test-only commit must pass CA/bootstrap and full AliDDNS source contract on its exact SHA. XY-C1 remains tied to product SHA `34d071c`; no firmware or hardware L4 result is claimed.
+- Next: inspect exact-head AliDDNS tests/checker and the product-SHA XY-C1 Build/TRX/artifact steps.
+
+---
+
 ## 2026-11-30 09:52 CST (UTC+8) — Reject symlinked CA and storage directory parents before privileged creation
 
 - Parent main SHA: `bb86f52239de722921652ffc49e711661ee285c1`.
