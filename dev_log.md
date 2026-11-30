@@ -1,3 +1,12 @@
+## 2026-11-30 — Correct compacted source contracts after timezone and p910nd refactors
+
+- Parent main SHA: `bb092299c3e827076391b43dedddd0bbf9d0e21e`.
+- Exact p910nd #46387045476 (source `5acca7aa`) passed the GNU89/Werror ASan/UBSan C fixture and failed the Python contract at its whitespace-bearing macro check. The first checker follow-up fixed the compacted macro spelling; p910nd #46387145059 (source `710f7df5`) passed the C fixture but exposed a raw-source declaration lookup that encoded a literal backslash-n. The current checker now uses regex across C whitespace; trigger exact verification on this commit.
+- Exact process lifecycle regression #46387045472 (source `5acca7aa`) failed only at the updated timezone orchestration assertion: `timezone_update_compact` removes whitespace, but the checker still expected a space after the helper argument comma. Normalize that assertion to the compact representation. The earlier pre-fix failure #46386093698 was the stale old-call expectation and has already been superseded by the fix in parent `5ff7da9e`.
+- No production source changes in this checker-only correction. Keep all test results attached to their exact source SHA.
+
+---
+
 ## 2026-11-30 — Make p910nd lock-adapter source lookup whitespace-robust
 
 - Parent main SHA: `710f7df5457d7450dd436ab0b51da42d6677d4d8`.

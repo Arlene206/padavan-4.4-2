@@ -1978,7 +1978,7 @@ assert "rc_timezone_conversion_status(int conversion_succeeded, int saved_errno)
 timezone_update = c_function_body(rc_source, "set_timezone(void)")
 timezone_update_compact = "".join(timezone_update.split())
 assert "status = setenv_tz();" in timezone_update
-assert "rc_timezone_kernel_update_after_env(status, setkernel_tz)" in timezone_update_compact
+assert "rc_timezone_kernel_update_after_env(status,setkernel_tz)" in timezone_update_compact
 assert "kernel_status = setkernel_tz();" not in timezone_update
 assert "test_environment_failure_skips_kernel_timezone_update();" in timezone_test
 assert "rc_timezone_kernel_update_after_env(int environment_status" in timezone_policy
