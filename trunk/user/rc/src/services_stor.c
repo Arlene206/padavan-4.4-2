@@ -3524,7 +3524,7 @@ storage_read_firefly_credentials_status(char *username, size_t username_size,
 
 static int
 update_firefly_conf(const char *link_path, const char *conf_path,
-		    const char *conf_file)
+		    const char *conf_file, const char *legacy_conf_path)
 {
 	char conf_full[128];
 	char username[256], password[256];
@@ -3544,8 +3544,8 @@ update_firefly_conf(const char *link_path, const char *conf_path,
 		return credential_status;
 	}
 
-	return firefly_config_publish(conf_full, conf_full, link_path,
-				      username, password);
+	return firefly_config_publish_with_legacy(
+		conf_full, legacy_conf_path, link_path, username, password);
 }
 
 int run_itunes(void)
@@ -3611,14 +3611,12 @@ int run_itunes(void)
 		logmessage(apps_name, "configuration path is too long");
 		return ENAMETOOLONG;
 	}
-	if (!check_if_file_exist(conf_new) && check_if_file_exist(conf_old) &&
-	    rename(conf_old, conf_new) != 0) {
-		config_status = errno ? errno : EIO;
-		logmessage(apps_name, "legacy configuration migration failed (status=%d)", config_status);
-		return config_status;
-	}
-
-	config_status = update_firefly_conf(link_path, conf_path, conf_file);
+	/* Legacy config is read-only input. The publisher validates and pins
+	 * the destination parent before it opens the selected source or stages
+	 * a replacement, so a symlinked conf_path cannot redirect this startup.
+	 */
+	config_status = update_firefly_conf(
+		link_path, conf_path, conf_file, conf_old);
 	if (config_status != 0) {
 		logmessage(apps_name, "configuration publication failed (status=%d)", config_status);
 		return config_status;

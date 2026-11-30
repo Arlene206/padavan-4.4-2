@@ -1,3 +1,13 @@
+## 2026-11-30 — Keep Firefly legacy config out of an untrusted target path
+
+- Found a startup ordering defect: `run_itunes()` accepted `mkdir(conf_path)` returning `EEXIST` without proving that `/etc/storage/firefly` was a real directory, then used pathname-based `rename(conf_old, conf_new)` before the publisher's no-follow parent-directory check. If the target parent was a symlink, that privileged rename could modify a file outside the intended config directory.
+- Removed the pre-publication rename. The publisher now chooses the existing destination as its source, falling back to the legacy config only when `lstat(destination)` reports `ENOENT`; it then pins the destination parent with the shared no-follow directory traversal before reading the source or staging the replacement. Existing destinations take precedence, and a failed publication leaves the legacy source intact.
+- Added Firefly regression cases for legacy-source fallback, destination precedence, and symlinked-parent rejection with the legacy input preserved. Process and dedicated Firefly workflow source contracts now lock the ordering.
+- Exact-head Firefly, Process, AI handoff and XY-C1 Build/TRX/artifact Actions for this commit: pending. The preceding Process workflow #46426411811 passed on `e701fe694ce318b0bfec278b52ceb493aa24c1e8`; XY-C1 #46425036839 completed successfully on production SHA `d0d0672f662c0fd8aee1d45d04a00d0ce02fab17`, subject to the recorded step verification in the handoff.
+- No local checkout/host execution or physical router L4 was available.
+
+---
+
 ## 2026-11-30 — Quote AliDDNS retry cooldown lock paths
 
 - `aliddns_restart()` split a configured cooldown-lock pathname containing blanks: `[ -f $relock ]` treated the words as separate test operands, and `cat $relock` likewise lost the single pathname. The resulting false miss could bypass the active cooldown gate and continue into retry-state mutation.

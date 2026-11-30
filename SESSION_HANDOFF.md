@@ -2,43 +2,39 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; work only on `main`. Checkpoint parent SHA: `6f3f2a332fce1e6ea18f79ae883e7528ac305d0e`.
-- Startup recovery and branch inventory were completed once; do not repeat without a material state change. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- PR #1 is closed/unmerged and must not be developed on or re-ported: its valid CA trust-store propagation and secret-safe HMAC helper were ported to main in `74b66ff960457379518d13c723c44a3515e6a228`; bounded HMAC I/O retry hardening followed in `2e87df72c5905f7aaa8dd54b6f5b17b68554fdbf`. Exact AliDDNS workflows #43251115223 and #46132321082 PASS.
+- Repository: `Arlene206/padavan-4.4-2`; work on `main` only. Parent SHA for this active source slice: `e701fe694ce318b0bfec278b52ceb493aa24c1e8`.
+- Startup protocol, prior handoff and frozen branch inventory were restored once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- PR #1 remains closed/unmerged. Its valid CA trust-store and secret-safe HMAC work was ported to main in `74b66ff960457379518d13c723c44a3515e6a228`, with follow-up `2e87df72c5905f7aaa8dd54b6f5b17b68554fdbf`; do not reopen or re-port it.
 - No local checkout/host build is available. Use exact-SHA GitHub Actions; router hardware L4 remains unverified.
-- `REFACTOR_ROADMAP.md` remains near the 128 KiB limit; do not append without rotation/reduction.
 
 ## Active task
 
-- MTD private-stage ownership is corrected in production commit `8502322a7aba763a719247fdc3604d8ca475455b`: allocator uses `candidate="${prefix}.stage.$$.${attempt}"`; cleanup uses `pid_suffix=".stage.$$."`. Static contract is corrected in `2e0953324cf564773720fca1ad977420d6c29170`. USB storage hotplug #46421811672 PASS. Exact production-source XY-C1 #46421077658 PASS including Build XY-C1, TRX verification and artifact upload; this closes L3 for the MTD production SHA. The later checker-only XY run #46421811901 skipped firmware build/TRX/artifact and is not L3 evidence.
-- AliDDNS retry cooldown path quoting is fixed in `6f3f2a332fce1e6ea18f79ae883e7528ac305d0e`: the existence test and both content reads now quote `"$relock"`. Regression uses an `ALIDDNS_RELOCK_PATH` containing spaces, asserts the path reaches `cat` as one argument and makes the fallback NVRAM path fail if cooldown detection is bypassed. Exact AliDDNS workflow #46423052492 PASS with the new marker; HTTPD security #46423052487 and Process inventory #46423052575 also PASS.
-- Exact-current-main XY-C1 #46423052600 is still building on `6f3f2a3`; Build XY-C1 is in progress and TRX/artifact are pending. Do not claim L3 for this newer source SHA until all three steps pass.
-- SmartDNS procfs inventory/lifecycle and DNSMasq regressions passed on their recorded SHAs; do not re-audit. p910nd SIGPIPE workflow #46418614277 PASS on older source `c2be05c`; that is not a current-head check.
-- USB modem `15ed6b5`, DHCPv6 `53e8535/11c20af`, Networkmap `d2c620c`, LPRng `557845b` and NFS-utils `d2b93f7` have their respective previously recorded L3 results; physical router L4 remains unverified.
+- Found and fixed a Firefly startup path-redirection defect. `run_itunes()` previously accepted `mkdir("/etc/storage/firefly") == EEXIST` without verifying the object type, then moved `/etc/storage/mt-daapd.conf` into the target via pathname-based `rename()` before the publisher's no-follow parent traversal. A symlink at the target parent could redirect that privileged rename outside the intended directory.
+- The code now treats the legacy config as a read-only source: choose the current destination when `lstat()` finds it; use the legacy source only when the destination is confirmed missing; then call the existing publisher, which pins and validates the target parent before source open/staging and publishes with `renameat()`. The legacy file is preserved if publication fails. New tests cover legacy fallback, destination precedence, and symlink-parent fail-closed behavior.
+- Changed source/test/check contracts: `firefly_config_file.h`, `tests/firefly_config_file.c`, `services_stor.c`, `scripts/check_process_lifecycle_integration.py`, and `.github/workflows/firefly-config-stability.yml`.
 
 ## Verification boundary
 
-- MTD production fix `8502322a7aba763a719247fdc3604d8ca475455b`: USB storage regression #46421077663 initially passed runtime PID allocation/cleanup and exposed only a stale static assertion; corrected exact-source USB regression #46421811672 PASS. Production XY-C1 #46421077658 PASS: Build XY-C1, Verify TRX output and artifact upload all completed successfully. L3 is verified for this production SHA.
-- Static-only correction `2e0953324cf564773720fca1ad977420d6c29170`: USB storage #46421811672 PASS; XY #46421811901 was overall SUCCESS but Build/TRX/artifact were skipped because this was checker-only, so it is not L3 evidence.
-- AliDDNS retry-lock quote fix `6f3f2a332fce1e6ea18f79ae883e7528ac305d0e`: exact AliDDNS #46423052492 PASS, including shell syntax, API transport, DNS, custom-script, lifecycle lock, fingerprint, CA bootstrap/status, HMAC I/O/privacy and source-contract steps. HTTPD security #46423052487 and Process inventory #46423052575 PASS.
-- XY-C1 #46423052600 for `6f3f2a3` is IN_PROGRESS at Build XY-C1; TRX and artifact upload are pending. Its result is the first action below; no L3 claim for this SHA yet.
-- No local build/host runtime or physical-router L4 was performed. Keep those boundaries explicit.
+- Exact Process run #46426411811 PASS on parent SHA `e701fe694ce318b0bfec278b52ceb493aa24c1e8`; it covered the prior storage publisher C regressions and lifecycle suite.
+- XY-C1 run #46425036839 for product source SHA `d0d0672f662c0fd8aee1d45d04a00d0ce02fab17` completed successfully. Verify its exact job steps again before asserting L3: Build XY-C1, TRX verification and artifact upload must all be successful. Later e701 was checker-only relative to that product source.
+- The current Firefly path-redirection fix has no local runtime execution; exact-head Firefly, Process, AI-handoff and XY-C1 checks must be inspected after the new commit. Do not claim tests or CI pass until observed.
+- The latest Process checker-only sequence was `23506131f21b3afd312ab114dfc72adcf9f88b5c` (obsolete path-based Firefly/MiniDLNA staging contract fix) and `e701fe694ce318b0bfec278b52ceb493aa24c1e8` (move no-follow stage flags assertion to shared `config_file_sync.h`); exact Process run #46426411811 PASS.
 
 ## Exact first action for the next GPT
 
-Poll exact-current-source XY-C1 run #46423052600. Require Build XY-C1, Verify TRX output and artifact upload all SUCCESS before assigning L3 to `6f3f2a3`. If it fails, inspect the failing step/log and fix the source; if pending, continue a separate userland stability/security slice. Then update this checkpoint and choose the next unclosed actionable item without repeating completed audits.
+Inspect push Actions for the exact SHA of this Firefly source commit. Diagnose any first failing step and update the implementation or checker, rather than weakening the no-follow parent contract. Confirm the XY-C1 Build, TRX and artifact steps on product SHA `d0d0672f662c0fd8aee1d45d04a00d0ce02fab17`; then continue an independent high-priority userland security/stability slice. Do not repeat the completed MTD, AliDDNS, USB modem, or LPRng audits.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Preserve accurate cross-conversation state, and do not create no-op SHA-sync commits.
+The checkpoint is mandatory; preserve the verified historical milestone ledger below and do not create no-op documentation commits.
 
 ---
 
 # Cross-session execution mandate
 
-Continue the same implementation stream: inspect the active defect, change production source, add a focused regression, create all blobs and one complete Git tree, create one atomic main commit per logical slice parented to the exact current main SHA, then update main with force:false and expected_sha. Never publish file-by-file commits, force-push, create development branches or use PRs.
+Continue the same implementation stream: implement a focused source fix, add regression coverage, verify complete diffs, and commit one logical slice directly to `main`. For multi-file changes, create all blobs, one complete tree based on the current main tree, one commit parented to the exact main SHA, then advance main with `force:false` and `expected_sha`. Never force-push, create development branches, or use PRs.
 
-Check push Actions for the exact resulting SHA only. PASS continues, FAIL is diagnosed and corrected, and PENDING does not block independent work. Before context exhaustion, finish a safe slice, inspect its committed diff and leave an accurate checkpoint. Do not manufacture no-op commits or repeat completed audits.
+For each resulting SHA, inspect corresponding Actions. PASS continues, FAIL is diagnosed and fixed, PENDING does not block independent work. Before stopping, finish a safe slice and leave an accurate checkpoint. Do not repeat completed audits.
 
 ## Verified source milestones
 

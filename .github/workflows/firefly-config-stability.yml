@@ -43,8 +43,12 @@ jobs:
           test = Path("trunk/user/rc/src/tests/firefly_config_file.c").read_text()
           assert sync_helper.count("O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC") == 2
           assert "openat(directory_fd, component" in sync_helper
-          assert "firefly_config_publish(symlink_parent_path, NULL," in test
+          assert "firefly_config_publish_with_legacy(" in config
+          assert "firefly_config_publish_with_legacy(" in updater
+          assert "firefly_config_publish_with_legacy(" in test
           assert "status == ELOOP || status == ENOTDIR" in test
+          assert "custom_setting = legacy-survives" in test
+          assert "rename(conf_old, conf_new)" not in source
 
           def body(text, signature):
               start = text.find(signature)

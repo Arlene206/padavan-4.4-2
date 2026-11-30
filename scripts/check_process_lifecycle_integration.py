@@ -270,12 +270,25 @@ assert '"trunk/user/rc/src/services_stor.c"' in process_workflow
 assert '"trunk/user/rc/src/services_stor.c"' in xy_workflow
 assert '#include "firefly_config_file.h"' in storage_services
 firefly_update = storage_services.split("static int\nupdate_firefly_conf(", 1)[1].split("\nint run_itunes(void)", 1)[0]
-assert "return firefly_config_publish(conf_full, conf_full, link_path," in firefly_update
+assert "return firefly_config_publish_with_legacy(" in firefly_update
+assert "firefly_config_select_source_path(" in firefly_config_header
+source_selector = c_function_body(
+    firefly_config_header, "firefly_config_select_source_path("
+)
+assert "lstat(path, &target_info)" in source_selector
+assert "else if (errno == ENOENT)" in source_selector
+assert "selected_path = legacy_path" in source_selector
+assert "selected_path = path" in source_selector
+assert "ENAMETOOLONG" in source_selector
 assert "ENAMETOOLONG" in firefly_update
 itunes_config = storage_services.split("int run_itunes(void)", 1)[1].split("void restart_itunes(void)", 1)[0]
 assert "if (mkdir(conf_path, 0755) != 0 && errno != EEXIST)" in itunes_config
-assert "rename(conf_old, conf_new) != 0" in itunes_config
-assert "config_status = update_firefly_conf(link_path, conf_path, conf_file);" in itunes_config
+assert "rename(conf_old, conf_new)" not in itunes_config
+assert "config_status = update_firefly_conf(" in itunes_config
+assert "conf_file, conf_old);" in itunes_config
+assert "firefly_config_publish_with_legacy(" in firefly_config_header
+assert "custom_setting = from-legacy" in firefly_config_test
+assert "custom_setting = legacy-survives" in firefly_config_test
 assert "configuration publication failed (status=%d)" in itunes_config
 assert itunes_config.index("if (config_status != 0)") < itunes_config.index('launch_status = eval("/usr/bin/mt-daapd", "-c", conf_new);')
 assert "config_file_open_parent_dir(" in firefly_config_header

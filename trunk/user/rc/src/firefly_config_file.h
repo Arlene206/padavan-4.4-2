@@ -297,4 +297,60 @@ out:
 	return status;
 }
 
+
+/*
+ * Read an existing target in preference to the legacy location. lstat()
+ * deliberately treats a dangling target symlink as present: the publisher
+ * will replace that leaf without following it. Parent components are still
+ * validated and pinned by firefly_config_publish() before any source is read
+ * or any output is staged.
+ */
+static int
+firefly_config_select_source_path(const char *path, const char *legacy_path,
+                                  char *source_path, size_t source_path_size)
+{
+	struct stat target_info;
+	const char *selected_path;
+	size_t selected_length;
+
+	if (!path || !path[0] || !legacy_path || !legacy_path[0] ||
+	    !source_path || source_path_size == 0)
+		return EINVAL;
+
+	if (lstat(path, &target_info) == 0)
+		selected_path = path;
+	else if (errno == ENOENT)
+		selected_path = legacy_path;
+	else
+		return errno ? errno : EIO;
+
+	selected_length = strlen(selected_path);
+	if (selected_length >= source_path_size)
+		return ENAMETOOLONG;
+	memcpy(source_path, selected_path, selected_length + 1);
+	return 0;
+}
+
+/*
+ * Import a legacy config as read-only input. Never rename it into the target
+ * pathname: the target parent may be a symlink, which is rejected only when
+ * the descriptor-relative publisher pins that parent.
+ */
+static int
+firefly_config_publish_with_legacy(const char *path, const char *legacy_path,
+                                   const char *link_path, const char *username,
+                                   const char *password)
+{
+	char source_path[PATH_MAX];
+	int status;
+
+	status = firefly_config_select_source_path(
+		path, legacy_path, source_path, sizeof(source_path));
+	if (status != 0)
+		return status;
+
+	return firefly_config_publish(path, source_path, link_path,
+				      username, password);
+}
+
 #endif /* FIREFLY_CONFIG_FILE_H */

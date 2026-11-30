@@ -192,6 +192,8 @@ main(void)
 	char missing_parent[256];
 	char directory_symlink[256];
 	char symlink_parent_path[256];
+	char legacy_path[256];
+	char migrated_path[256];
 	struct stat st;
 	int status;
 
@@ -204,9 +206,32 @@ main(void)
 	assert(snprintf(fifo_path, sizeof(fifo_path), "%s/fifo.conf", directory) > 0);
 	assert(snprintf(directory_symlink, sizeof(directory_symlink), "%s/directory-link", directory) > 0);
 	assert(snprintf(symlink_parent_path, sizeof(symlink_parent_path), "%s/mt-daapd.conf", directory_symlink) > 0);
+	assert(snprintf(legacy_path, sizeof(legacy_path), "%s/legacy.conf", directory) > 0);
+	assert(snprintf(migrated_path, sizeof(migrated_path), "%s/migrated.conf", directory) > 0);
 
 	test_embedded_nul_cannot_inject_following_directive(directory, path);
 	test_overlong_key_line_cannot_inject_following_directive(directory, path);
+
+	/* Legacy config is read as input; publication never renames through a
+	 * possibly symlinked target parent before the pinned-directory check.
+	 */
+	write_file(legacy_path, "[general]\\ncustom_setting = from-legacy\\n");
+	status = firefly_config_publish_with_legacy(
+		migrated_path, legacy_path, "/mnt/firefly",
+		"media-user", "media-pass");
+	assert(status == 0);
+	assert_contains(migrated_path, "custom_setting = from-legacy\\n");
+	assert_contains(legacy_path, "custom_setting = from-legacy\\n");
+
+	/* An existing destination takes precedence over the legacy source. */
+	write_file(migrated_path, "[general]\\ncustom_setting = from-target\\n");
+	write_file(legacy_path, "[general]\\ncustom_setting = stale-legacy\\n");
+	status = firefly_config_publish_with_legacy(
+		migrated_path, legacy_path, "/mnt/firefly",
+		"media-user", "media-pass");
+	assert(status == 0);
+	assert_contains(migrated_path, "custom_setting = from-target\\n");
+	assert_not_contains(migrated_path, "stale-legacy");
 
 	write_file(path,
 		   "[general]\n"
@@ -338,10 +363,15 @@ main(void)
 	assert(mkdir(directory_target, 0700) == 0);
 	assert(symlink(directory_target, directory_symlink) == 0);
 	errno = 0;
-	status = firefly_config_publish(symlink_parent_path, NULL,
-					"/mnt/firefly", "media-user", "media-pass");
+	write_file(legacy_path, "[general]\\ncustom_setting = legacy-survives\\n");
+	status = firefly_config_publish_with_legacy(
+		symlink_parent_path, legacy_path, "/mnt/firefly",
+		"media-user", "media-pass");
 	assert(status == ELOOP || status == ENOTDIR);
 	assert(access(symlink_parent_path, F_OK) != 0 && errno == ENOENT);
+	assert_contains(legacy_path, "custom_setting = legacy-survives\\n");
+	assert(access(directory_target, F_OK) == 0);
+	assert_no_temporary_files(directory_target);
 	assert(unlink(directory_symlink) == 0);
 	status = firefly_config_publish(directory_target, NULL, "/mnt/firefly",
 					"media-user", "media-pass");
@@ -364,6 +394,8 @@ main(void)
 	assert(unlink(default_path) == 0);
 	assert(unlink(symlink_source) == 0);
 	assert(unlink(symlink_output) == 0);
+	assert(unlink(legacy_path) == 0);
+	assert(unlink(migrated_path) == 0);
 	assert(rmdir(directory_target) == 0);
 	assert(rmdir(directory) == 0);
 	puts("Firefly atomic configuration publication: PASS");
