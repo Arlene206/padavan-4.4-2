@@ -1,3 +1,12 @@
+## 2026-11-30 — Bound OpenVPN and PPP lease-lock EINTR retries
+
+- Both compile-time branches of `vpn_server_lease_lock.h` used blocking `fcntl(F_SETLKW)` and unlock `fcntl(F_SETLK)` loops that retried every EINTR forever. A persistent signal storm could pin OpenVPN or PPP lease callbacks while acquiring/releasing the shared lease lock.
+- Use the shared eight-consecutive-interruption policy for acquire and release in both APP_OPENVPN and PPP-only branches. Exhausted acquisition closes the descriptor and returns EINTR; exhausted release also closes the descriptor to drop the process-associated POSIX lock, then returns EINTR.
+- Extend the OpenVPN lease regression with injected eight-then-success and ninth-interruption acquire/release paths, plus a child-process reacquisition check after failed unlock. Add a separate PPP-only build-mode regression to exercise the #else implementation. The VPN workflow compiles/runs both under GNU89/Werror/ASan/UBSan.
+- Parent `324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd`: HTTPD daemon lifecycle #46380579999 PASS; AI handoff #46380579601 PASS. NVRAM audit #46380579682 and HTTPD security #46380584301 were IN_PROGRESS at last poll.
+
+---
+
 ## 2026-11-30 — Bound HTTPD lifecycle unlock EINTR retries
 
 - httpd_lifecycle_lock_release() retried fcntl(F_SETLK, F_UNLCK) forever on EINTR. Under repeated signal delivery, HTTPD stop/restart cleanup could spin indefinitely.

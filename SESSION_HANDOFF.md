@@ -2,13 +2,14 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; direct source development remains on main only.
-- Parent main SHA for the HTTPD lifecycle unlock change: cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd.
-- Firewall lifecycle lock bounded-EINTR fix cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd: exact firewall startup/lifecycle regression #46380118635 PASS; AI handoff contract #46380118680 PASS.
-- IAPP TCP overflow-read EINTR fix 0833f6ad89c7ed6baff4b9434acf13a9d9b72a73: IAPP lifecycle/deadline regression #46379396584 PASS; optional XY-C1 MIPS IAPP event-log compile PASS; AI docs #46379396393 PASS. XY-C1 full build #46379396709 was still in Build at last poll.
-- Networkmap PID-file bounded write f226882b42c999552da384c1d01f5704ece70ee4, WSDD2 kernel-only NETLINK_ROUTE sender check 9fb75cf9aa46386f9f746d92e99a715289d54772, and UDPXY save_buffer create/write/close contract 8dbacf6076daedc262e9bc6d5bfbbeae7b5241fe have exact L2 regression and handoff checks PASS.
-- Frozen backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable. Root dev log is a 28-entry newest-first window; part-047 archives the prior 100 oldest entries.
-- Startup/protocol/branch recovery completed once; do not repeat unless live state materially changes.
+- Repository: Arlene206/padavan-4.4-2; source development remains on `main` only.
+- Parent main SHA for this VPN server lease-lock bounded-EINTR slice: `324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd`.
+- HTTPD lifecycle unlock fix `324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd`: HTTPD daemon lifecycle #46380579999 PASS; AI handoff #46380579601 PASS. HTTPD Security #46380584301 and NVRAM audit #46380579682 were in progress at last poll.
+- Firewall lifecycle EINTR fix `cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd`: Firewall Startup Stability #46380118635 PASS; AI docs #46380118680 PASS.
+- IAPP overflow EINTR fix `0833f6ad89c7ed6baff4b9434acf13a9d9b72a73`: IAPP lifecycle/deadline #46379396584 PASS; optional XY-C1 MIPS IAPP compile PASS; AI docs #46379396393 PASS.
+- Networkmap PID-file EINTR bound `f226882b42c999552da384c1d01f5704ece70ee4`, WSDD2 kernel-only netlink sender validation `9fb75cf9aa46386f9f746d92e99a715289d54772`, UDPXY save_buffer contract `8dbacf6076daedc262e9bc6d5bfbbeae7b5241fe`: exact L2 regression and handoff checks PASS.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. Root dev log now has `29` newest-first entries; part-047 archives the prior 100 oldest records verbatim.
+- Startup/protocol/branch recovery completed once; do not repeat absent material live-state changes.
 
 # Cross-session execution mandate
 
@@ -56,25 +57,26 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-### HTTPD lifecycle lock bounded unlock EINTR retries — exact-SHA validation
+### VPN server lease lock bounded EINTR retries — OpenVPN and PPP variants
 
-- Parent main SHA: cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd.
-- Defect: httpd_lifecycle_lock_release() retried unlock fcntl(F_SETLK) on EINTR without a limit. It now uses the existing shared rc_lifecycle_lock_retry_interrupted() policy, which allows eight consecutive retries.
-- After the retry budget is exhausted, it preserves EINTR and closes the descriptor so the process releases its POSIX record lock.
-- The existing test file trunk/user/rc/src/tests/httpd_lifecycle_lock.c now injects eight EINTRs followed by a successful unlock, then nine consecutive EINTRs, checks return/errno/close, and proves a child process can acquire the lock after the failed unlock path closes.
-- Existing workflow .github/workflows/httpd-daemon-lifecycle.yml already filters on the production header and test path. Exact-head Actions pending; no local compilation or target/router result claimed.
+- Parent main SHA: `324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd`.
+- Both APP_OPENVPN and PPP-only branches of `vpn_server_lease_lock.h` retried blocking `F_SETLKW` acquire and `F_SETLK` unlock indefinitely on EINTR.
+- Both now use shared `rc_lifecycle_lock_retry_interrupted()` with an eight-consecutive-interruption cap. Failed acquisition closes its descriptor; failed release closes it to drop the process-associated POSIX lock while preserving EINTR.
+- Existing OpenVPN regression `tests/vpn_server_lease_lock.c` gains injected acquire/release sequences (eight EINTRs then success, ninth fails, close and child reacquisition). New `tests/vpn_server_lease_lock_ppp.c` independently compiles and exercises the #else branch. Existing VPN workflow compiles/runs both GNU89/Werror/ASan/UBSan fixtures.
+- Exact-head VPN Actions pending; no local compile, target firmware, or router result claimed.
 
 ## Verification boundary
 
-- Firewall exact parent cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd: Firewall Startup Stability Regression #46380118635 PASS, including the prior injected acquire/release EINTR tests; AI handoff docs #46380118680 PASS.
-- The current HTTPD unlock change has not yet been tested on its own commit SHA. Its existing host fixture previously covered cross-process exclusion and path integrity; the newly added injected EINTR tests need exact-head httpd-daemon-lifecycle Actions.
-- No full XY-C1 firmware or physical router result is claimed for this HTTPD lifecycle lock slice. Frozen backup remains unchanged.
+- HTTPD exact parent SHA `324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd`: HTTPD daemon lifecycle #46380579999 PASS; AI handoff #46380579601 PASS.
+- HTTPD Security #46380584301 and NVRAM audit #46380579682 were in progress at the last poll; outcomes are not assumed.
+- VPN lease-lock source and both build-mode regressions are THIS COMMIT; exact workflow result has not yet been produced.
+- No MIPS runtime, full XY-C1 Build/TRX or physical router L4 result is claimed. Frozen backup unchanged.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the HTTPD daemon lifecycle workflow for the exact current SHA. Require eight unlock EINTRs then success; the ninth returns EINTR; descriptor close occurs; and a child process reacquires the lock.
-2. Inspect any pending parent Actions separately; do not transfer results from the older firewall SHA to the new HTTPD SHA.
-3. Continue another independent reliability/security fix while unrelated Actions are pending; never modify the frozen backup.
+1. Fetch live `main`; inspect exact-SHA VPN stability workflow. Require OpenVPN and PPP-only fixtures to prove eight EINTRs retry, the ninth fails with EINTR, descriptors close, and another process acquires after failed release.
+2. Poll HTTPD Security #46380584301 and NVRAM audit #46380579682 separately; inspect any failures in their own logs.
+3. Continue another independent cross-userland reliability/security fix while Actions are pending; do not touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

@@ -9,6 +9,15 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#include "lifecycle_lock_retry_policy.h"
+
+#ifndef VPN_SERVER_LEASE_LOCK_FCNTL
+#define VPN_SERVER_LEASE_LOCK_FCNTL fcntl
+#endif
+#ifndef VPN_SERVER_LEASE_LOCK_CLOSE
+#define VPN_SERVER_LEASE_LOCK_CLOSE close
+#endif
+
 #if defined(APP_OPENVPN)
 
 #define VPN_SERVER_LEASE_LOCK_FILE "/tmp/.vpns.leases.shared.lock"
@@ -24,6 +33,7 @@ vpn_server_lease_lock_acquire_path(const char *path, uid_t owner_uid,
 	int fd, saved_errno;
 	struct stat st, tmp_stat;
 	struct flock lock;
+	unsigned int interruptions = 0;
 
 	if (!path || !*path) {
 		errno = EINVAL;
@@ -76,8 +86,9 @@ vpn_server_lease_lock_acquire_path(const char *path, uid_t owner_uid,
 	lock.l_whence = SEEK_SET;
 	lock.l_start = 0;
 	lock.l_len = 0;
-	while (fcntl(fd, F_SETLKW, &lock) != 0) {
-		if (errno == EINTR)
+	while (VPN_SERVER_LEASE_LOCK_FCNTL(fd, F_SETLKW, &lock) != 0) {
+		if (errno == EINTR &&
+		    rc_lifecycle_lock_retry_interrupted(&interruptions) == 0)
 			continue;
 		goto failed;
 	}
@@ -85,7 +96,7 @@ vpn_server_lease_lock_acquire_path(const char *path, uid_t owner_uid,
 
 failed:
 	saved_errno = errno ? errno : EIO;
-	(void)close(fd);
+	(void)VPN_SERVER_LEASE_LOCK_CLOSE(fd);
 	errno = saved_errno;
 	return -1;
 }
@@ -113,6 +124,7 @@ static inline int
 vpn_server_lease_lock_release(int fd)
 {
 	int saved_errno = 0;
+	unsigned int interruptions = 0;
 	struct flock lock;
 
 	if (fd < 0) {
@@ -124,13 +136,14 @@ vpn_server_lease_lock_release(int fd)
 	lock.l_whence = SEEK_SET;
 	lock.l_start = 0;
 	lock.l_len = 0;
-	while (fcntl(fd, F_SETLK, &lock) != 0) {
-		if (errno == EINTR)
+	while (VPN_SERVER_LEASE_LOCK_FCNTL(fd, F_SETLK, &lock) != 0) {
+		if (errno == EINTR &&
+		    rc_lifecycle_lock_retry_interrupted(&interruptions) == 0)
 			continue;
 		saved_errno = errno ? errno : EIO;
 		break;
 	}
-	if (close(fd) != 0 && saved_errno == 0)
+	if (VPN_SERVER_LEASE_LOCK_CLOSE(fd) != 0 && saved_errno == 0)
 		saved_errno = errno ? errno : EIO;
 	if (saved_errno != 0) {
 		errno = saved_errno;
@@ -151,6 +164,7 @@ vpn_server_lease_lock_acquire(const char *path)
 	int fd, saved_errno;
 	struct stat st;
 	struct flock lock;
+	unsigned int interruptions = 0;
 
 	if (!path || !*path) {
 		errno = EINVAL;
@@ -174,8 +188,9 @@ vpn_server_lease_lock_acquire(const char *path)
 	lock.l_whence = SEEK_SET;
 	lock.l_start = 0;
 	lock.l_len = 0;
-	while (fcntl(fd, F_SETLKW, &lock) != 0) {
-		if (errno == EINTR)
+	while (VPN_SERVER_LEASE_LOCK_FCNTL(fd, F_SETLKW, &lock) != 0) {
+		if (errno == EINTR &&
+		    rc_lifecycle_lock_retry_interrupted(&interruptions) == 0)
 			continue;
 		goto failed;
 	}
@@ -183,7 +198,7 @@ vpn_server_lease_lock_acquire(const char *path)
 
 failed:
 	saved_errno = errno ? errno : EIO;
-	(void)close(fd);
+	(void)VPN_SERVER_LEASE_LOCK_CLOSE(fd);
 	errno = saved_errno;
 	return -1;
 }
@@ -192,6 +207,7 @@ static inline int
 vpn_server_lease_lock_release(int fd)
 {
 	int saved_errno = 0;
+	unsigned int interruptions = 0;
 	struct flock lock;
 
 	if (fd < 0) {
@@ -203,13 +219,14 @@ vpn_server_lease_lock_release(int fd)
 	lock.l_whence = SEEK_SET;
 	lock.l_start = 0;
 	lock.l_len = 0;
-	while (fcntl(fd, F_SETLK, &lock) != 0) {
-		if (errno == EINTR)
+	while (VPN_SERVER_LEASE_LOCK_FCNTL(fd, F_SETLK, &lock) != 0) {
+		if (errno == EINTR &&
+		    rc_lifecycle_lock_retry_interrupted(&interruptions) == 0)
 			continue;
 		saved_errno = errno ? errno : EIO;
 		break;
 	}
-	if (close(fd) != 0 && saved_errno == 0)
+	if (VPN_SERVER_LEASE_LOCK_CLOSE(fd) != 0 && saved_errno == 0)
 		saved_errno = errno ? errno : EIO;
 	if (saved_errno != 0) {
 		errno = saved_errno;

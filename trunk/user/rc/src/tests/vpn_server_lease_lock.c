@@ -16,6 +16,33 @@
 #ifndef SYS_GROUP_NOGROUP
 #define SYS_GROUP_NOGROUP "nogroup"
 #endif
+
+static unsigned int test_fcntl_eintr_remaining;
+static unsigned int test_fcntl_calls;
+static unsigned int test_lock_close_calls;
+
+static int
+test_vpn_lease_fcntl(int fd, int command, struct flock *lock)
+{
+	++test_fcntl_calls;
+	if ((command == F_SETLKW || command == F_SETLK) &&
+	    test_fcntl_eintr_remaining != 0) {
+		--test_fcntl_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	return fcntl(fd, command, lock);
+}
+
+static int
+test_vpn_lease_close(int fd)
+{
+	++test_lock_close_calls;
+	return close(fd);
+}
+
+#define VPN_SERVER_LEASE_LOCK_FCNTL test_vpn_lease_fcntl
+#define VPN_SERVER_LEASE_LOCK_CLOSE test_vpn_lease_close
 #include "vpn_server_lease_lock.h"
 
 static void
@@ -42,6 +69,87 @@ read_byte(int fd)
 	return byte;
 }
 
+static void
+test_eintr_retries_are_bounded(void)
+{
+	char directory[] = "/tmp/vpns-lease-eintr.XXXXXX";
+	char path[256];
+	int fd, pipefd[2], ready, status;
+	pid_t child;
+	struct timeval timeout;
+	fd_set readfds;
+
+	assert(mkdtemp(directory) != NULL);
+	assert(snprintf(path, sizeof(path), "%s/lock", directory) > 0);
+
+	test_fcntl_eintr_remaining = RC_LIFECYCLE_LOCK_MAX_INTERRUPTS;
+	test_fcntl_calls = 0;
+	test_lock_close_calls = 0;
+	fd = vpn_server_lease_lock_acquire_path(path, geteuid(), getegid(), 1);
+	assert(fd >= 0);
+	assert(test_fcntl_calls == RC_LIFECYCLE_LOCK_MAX_INTERRUPTS + 1U);
+	assert(test_lock_close_calls == 0U);
+	assert(vpn_server_lease_lock_release(fd) == 0);
+
+	test_fcntl_eintr_remaining = RC_LIFECYCLE_LOCK_MAX_INTERRUPTS + 1U;
+	test_fcntl_calls = 0;
+	test_lock_close_calls = 0;
+	errno = 0;
+	assert(vpn_server_lease_lock_acquire_path(path, geteuid(), getegid(), 0) == -1);
+	assert(errno == EINTR);
+	assert(test_fcntl_calls == RC_LIFECYCLE_LOCK_MAX_INTERRUPTS + 1U);
+	assert(test_lock_close_calls == 1U);
+
+	test_fcntl_eintr_remaining = 0;
+	fd = vpn_server_lease_lock_acquire_path(path, geteuid(), getegid(), 0);
+	assert(fd >= 0);
+	test_fcntl_eintr_remaining = RC_LIFECYCLE_LOCK_MAX_INTERRUPTS;
+	test_fcntl_calls = 0;
+	test_lock_close_calls = 0;
+	assert(vpn_server_lease_lock_release(fd) == 0);
+	assert(test_fcntl_calls == RC_LIFECYCLE_LOCK_MAX_INTERRUPTS + 1U);
+	assert(test_lock_close_calls == 1U);
+
+	fd = vpn_server_lease_lock_acquire_path(path, geteuid(), getegid(), 0);
+	assert(fd >= 0);
+	test_fcntl_eintr_remaining = RC_LIFECYCLE_LOCK_MAX_INTERRUPTS + 1U;
+	test_fcntl_calls = 0;
+	test_lock_close_calls = 0;
+	errno = 0;
+	assert(vpn_server_lease_lock_release(fd) == -1);
+	assert(errno == EINTR);
+	assert(test_fcntl_calls == RC_LIFECYCLE_LOCK_MAX_INTERRUPTS + 1U);
+	assert(test_lock_close_calls == 1U);
+
+	test_fcntl_eintr_remaining = 0;
+	assert(pipe(pipefd) == 0);
+	child = fork();
+	assert(child >= 0);
+	if (child == 0) {
+		int child_fd;
+		close(pipefd[0]);
+		child_fd = vpn_server_lease_lock_acquire_path(path, geteuid(), getegid(), 0);
+		if (child_fd < 0)
+			_exit(31);
+		write_byte(pipefd[1], 'A');
+		if (vpn_server_lease_lock_release(child_fd) != 0)
+			_exit(32);
+		_exit(0);
+	}
+	close(pipefd[1]);
+	FD_ZERO(&readfds);
+	FD_SET(pipefd[0], &readfds);
+	timeout.tv_sec = 2;
+	timeout.tv_usec = 0;
+	ready = select(pipefd[0] + 1, &readfds, NULL, NULL, &timeout);
+	assert(ready == 1 && read_byte(pipefd[0]) == 'A');
+	assert(waitpid(child, &status, 0) == child);
+	assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+	close(pipefd[0]);
+	assert(unlink(path) == 0);
+	assert(rmdir(directory) == 0);
+}
+
 int
 main(void)
 {
@@ -58,6 +166,7 @@ main(void)
 	assert(vpn_server_lease_lock_acquire_path(NULL, owner, group, 1) == -1 &&
 	       errno == EINVAL);
 	assert(vpn_server_lease_lock_release(-1) == -1 && errno == EBADF);
+	test_eintr_retries_are_bounded();
 	assert(mkdtemp(directory) != NULL);
 	assert(snprintf(path, sizeof(path), "%s/lock", directory) > 0);
 	assert(snprintf(hardlink, sizeof(hardlink), "%s/hard", directory) > 0);
