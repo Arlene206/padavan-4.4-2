@@ -13,6 +13,10 @@ test = TEST.read_text(encoding="utf-8")
 
 assert "udpxy_http_status_page_ready" in header
 assert "page_length <= capacity" in header
+assert "#define UDPXY_HTTP_SEND_EINTR_RETRY_LIMIT 8U" in header
+assert "eintr_retries >= UDPXY_HTTP_SEND_EINTR_RETRY_LIMIT" in header
+assert "test_repeated_eintr_is_bounded" in test
+
 for token in (
     "test_status_page_generation_gate",
     "udpxy_http_status_page_ready(0, 17U, 16U)",

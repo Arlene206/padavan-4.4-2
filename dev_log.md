@@ -1,3 +1,11 @@
+## 2026-11-30 — Bound UDPXY HTTP send retries under signal storms
+
+- The shared HTTP complete-send helper retried `EINTR` without a limit. A sustained signal storm could pin an HTTP worker indefinitely even after the status-page path was changed to use the helper.
+- Permit eight consecutive interrupted sends, reset the budget after positive byte progress, and fail with the final `EINTR` when the budget is exhausted. This applies to status pages and short HTTP error/success responses.
+- Extend the existing GNU89 ASan/UBSan test with nine injected interruptions and strengthen the status-page source contract. Exact Actions pending; no target runtime claim.
+
+---
+
 ## 2026-11-30 — Remove stdio logging from UDPXY signal handlers
 
 - Defect: `handle_quitsigs()` and `handle_sigchld()` called `TRACE(tmfprintf(...))` in asynchronous signal context. The logging path uses stdio/time formatting and is not async-signal-safe; a signal interrupting another logger call can deadlock or corrupt process state.

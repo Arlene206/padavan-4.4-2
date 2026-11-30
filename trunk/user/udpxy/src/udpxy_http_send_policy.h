@@ -5,6 +5,8 @@
 #include <stddef.h>
 #include <sys/types.h>
 
+#define UDPXY_HTTP_SEND_EINTR_RETRY_LIMIT 8U
+
 typedef ssize_t (*udpxy_http_send_fn)(int, const void *, size_t, void *);
 
 /* Reject failed/truncated page generation before exposing the page buffer. */
@@ -24,6 +26,7 @@ udpxy_http_send_all_with(int fd, const void *buffer, size_t length,
 {
     const unsigned char *bytes = (const unsigned char *)buffer;
     size_t offset = 0U;
+    unsigned int eintr_retries = 0U;
 
     if ((!buffer && length != 0U) || !sender) {
         errno = EINVAL;
@@ -35,8 +38,12 @@ udpxy_http_send_all_with(int fd, const void *buffer, size_t length,
         ssize_t sent = sender(fd, bytes + offset, remaining, context);
 
         if (sent < 0) {
-            if (errno == EINTR)
+            if (errno == EINTR) {
+                if (eintr_retries >= UDPXY_HTTP_SEND_EINTR_RETRY_LIMIT)
+                    return -1;
+                ++eintr_retries;
                 continue;
+            }
             return -1;
         }
         if (sent == 0) {
@@ -48,6 +55,7 @@ udpxy_http_send_all_with(int fd, const void *buffer, size_t length,
             return -1;
         }
 
+        eintr_retries = 0U;
         offset += (size_t)sent;
     }
 

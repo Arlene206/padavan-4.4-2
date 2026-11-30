@@ -84,6 +84,26 @@ test_short_writes_and_eintr_complete_the_response(void)
 }
 
 static void
+test_repeated_eintr_is_bounded(void)
+{
+    static const ssize_t results[] = {
+        -1, -1, -1, -1, -1, -1, -1, -1, -1
+    };
+    struct fake_sender sender;
+    int rc;
+
+    memset(&sender, 0, sizeof(sender));
+    sender.results = results;
+    sender.result_count = sizeof(results) / sizeof(results[0]);
+    errno = 0;
+    rc = udpxy_http_send_all_with(7, "x", 1U, fake_send, &sender);
+    assert(rc == -1);
+    assert(errno == EINTR);
+    assert(sender.next_result == UDPXY_HTTP_SEND_EINTR_RETRY_LIMIT + 1U);
+    assert(sender.output_length == 0U);
+}
+
+static void
 test_zero_write_fails_with_epipe(void)
 {
     errno = 0;
@@ -137,11 +157,13 @@ int
 main(void)
 {
     test_short_writes_and_eintr_complete_the_response();
+    test_repeated_eintr_is_bounded();
     test_zero_write_fails_with_epipe();
     test_fatal_error_is_propagated_without_retry();
     test_sender_cannot_advance_past_remaining_bytes();
     test_empty_message_and_invalid_arguments();
     test_status_page_generation_gate();
+    puts("UDPXY HTTP bounded EINTR retry regression: PASS");
     puts("UDPXY HTTP response complete-send regression: PASS");
     puts("UDPXY HTTP status page send gate regression: PASS");
     return 0;
