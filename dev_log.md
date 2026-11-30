@@ -1,3 +1,11 @@
+## 2026-11-30 — Remove stdio logging from UDPXY signal handlers
+
+- Defect: `handle_quitsigs()` and `handle_sigchld()` called `TRACE(tmfprintf(...))` in asynchronous signal context. The logging path uses stdio/time formatting and is not async-signal-safe; a signal interrupting another logger call can deadlock or corrupt process state.
+- Restrict both handlers to setting their existing `volatile sig_atomic_t` flags. Reaping and all diagnostics remain in normal event-loop context.
+- Add a source-contract workflow that pins the flag assignments and forbids stdio, allocation, file and logging calls from either handler. Exact Actions pending; no target runtime claim.
+
+---
+
 ## 2026-11-30 — Restore UDPXY errno after perror diagnostics
 
 - Exact regression #46376595565 compiled the production utility and ran the injected close-error case, then failed its errno assertion: `perror("close")` changed the thread's `errno` before `save_buffer()` returned. The write-error diagnostic had the same preservation hazard.

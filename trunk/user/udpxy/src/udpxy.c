@@ -109,10 +109,7 @@ static void
 handle_quitsigs(int signo)
 {
     g_quit = (sig_atomic_t)1;
-    (void) &signo;
-
-    TRACE( (void)tmfprintf( g_flog, "*** Caught SIGNAL %d ***\n", signo ) );
-    return;
+    (void)signo;
 }
 
 
@@ -126,11 +123,8 @@ sig_atomic_t must_quit() { return g_quit; }
 static void
 handle_sigchld(int signo)
 {
-    (void) &signo;
     g_childexit = (sig_atomic_t)1;
-
-    TRACE( (void)tmfprintf( g_flog, "*** Caught SIGCHLD (%d) ***\n", signo ) );
-    return;
+    (void)signo;
 }
 
 /*

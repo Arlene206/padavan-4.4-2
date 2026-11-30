@@ -1,0 +1,25 @@
+name: UDPXY signal handler async-safety regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/udpxy-signal-handler-safety.yml"
+      - "trunk/user/udpxy/src/udpxy.c"
+      - "scripts/check_udpxy_signal_handlers.py"
+  pull_request:
+    paths:
+      - ".github/workflows/udpxy-signal-handler-safety.yml"
+      - "trunk/user/udpxy/src/udpxy.c"
+      - "scripts/check_udpxy_signal_handlers.py"
+
+permissions:
+  contents: read
+
+jobs:
+  signal-handler-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify UDPXY handlers only set signal-safe flags
+        run: python3 scripts/check_udpxy_signal_handlers.py
