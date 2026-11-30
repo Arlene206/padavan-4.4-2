@@ -194,6 +194,8 @@ main(void)
 	char symlink_parent_path[256];
 	char legacy_path[256];
 	char migrated_path[256];
+	char broken_link_path[256];
+	char missing_target[256];
 	struct stat st;
 	int status;
 
@@ -208,6 +210,8 @@ main(void)
 	assert(snprintf(symlink_parent_path, sizeof(symlink_parent_path), "%s/mt-daapd.conf", directory_symlink) > 0);
 	assert(snprintf(legacy_path, sizeof(legacy_path), "%s/legacy.conf", directory) > 0);
 	assert(snprintf(migrated_path, sizeof(migrated_path), "%s/migrated.conf", directory) > 0);
+	assert(snprintf(broken_link_path, sizeof(broken_link_path), "%s/broken-link.conf", directory) > 0);
+	assert(snprintf(missing_target, sizeof(missing_target), "%s/not-present.conf", directory) > 0);
 
 	test_embedded_nul_cannot_inject_following_directive(directory, path);
 	test_overlong_key_line_cannot_inject_following_directive(directory, path);
@@ -232,6 +236,20 @@ main(void)
 	assert(status == 0);
 	assert_contains(migrated_path, "custom_setting = from-target\\n");
 	assert_not_contains(migrated_path, "stale-legacy");
+
+	/* A dangling leaf symlink is absent for config migration purposes.
+	 * Replace the symlink atomically while preserving the legacy contents.
+	 */
+	write_file(legacy_path, "[general]\\ncustom_setting = recovered-from-legacy\\n");
+	assert(symlink(missing_target, broken_link_path) == 0);
+	status = firefly_config_publish_with_legacy(
+		broken_link_path, legacy_path, "/mnt/firefly",
+		"media-user", "media-pass");
+	assert(status == 0);
+	assert_contains(broken_link_path, "custom_setting = recovered-from-legacy\\n");
+	assert(lstat(broken_link_path, &st) == 0 && S_ISREG(st.st_mode));
+	errno = 0;
+	assert(access(missing_target, F_OK) != 0 && errno == ENOENT);
 
 	write_file(path,
 		   "[general]\n"
@@ -396,6 +414,7 @@ main(void)
 	assert(unlink(symlink_output) == 0);
 	assert(unlink(legacy_path) == 0);
 	assert(unlink(migrated_path) == 0);
+	assert(unlink(broken_link_path) == 0);
 	assert(rmdir(directory_target) == 0);
 	assert(rmdir(directory) == 0);
 	puts("Firefly atomic configuration publication: PASS");

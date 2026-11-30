@@ -275,7 +275,7 @@ assert "firefly_config_select_source_path(" in firefly_config_header
 source_selector = c_function_body(
     firefly_config_header, "firefly_config_select_source_path("
 )
-assert "lstat(path, &target_info)" in source_selector
+assert "stat(path, &target_info)" in source_selector
 assert "else if (errno == ENOENT)" in source_selector
 assert "selected_path = legacy_path" in source_selector
 assert "selected_path = path" in source_selector

@@ -299,11 +299,11 @@ out:
 
 
 /*
- * Read an existing target in preference to the legacy location. lstat()
- * deliberately treats a dangling target symlink as present: the publisher
- * will replace that leaf without following it. Parent components are still
- * validated and pinned by firefly_config_publish() before any source is read
- * or any output is staged.
+ * Read an existing target in preference to the legacy location. stat()
+ * follows the final component to preserve the previous existence semantics:
+ * a dangling destination symlink is absent and can be replaced using the
+ * legacy source. Parent components are still validated and pinned by the
+ * publisher before any source is read or any output is staged.
  */
 static int
 firefly_config_select_source_path(const char *path, const char *legacy_path,
@@ -317,7 +317,7 @@ firefly_config_select_source_path(const char *path, const char *legacy_path,
 	    !source_path || source_path_size == 0)
 		return EINVAL;
 
-	if (lstat(path, &target_info) == 0)
+	if (stat(path, &target_info) == 0)
 		selected_path = path;
 	else if (errno == ENOENT)
 		selected_path = legacy_path;
