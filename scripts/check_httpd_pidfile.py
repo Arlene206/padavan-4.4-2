@@ -29,4 +29,7 @@ for path in (".github/workflows/httpd-pidfile-regression.yml",
              "scripts/test_httpd_pidfile.sh",
              "scripts/check_httpd_pidfile.py"):
     assert path in workflow, path
+assert 'snprintf(staging, sizeof(staging), "%s.tmp.XXXXXX", path)' in compact(policy)
+assert "flags | FD_CLOEXEC" in compact(policy)
+assert "saved_errno = errno > 0 ? errno : EIO;" in compact(policy)
 print("HTTPD PID-file atomic publication and startup integration contract: PASS")
