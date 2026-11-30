@@ -277,12 +277,18 @@ assert "rename(conf_old, conf_new) != 0" in itunes_config
 assert "config_status = update_firefly_conf(link_path, conf_path, conf_file);" in itunes_config
 assert "configuration publication failed (status=%d)" in itunes_config
 assert itunes_config.index("if (config_status != 0)") < itunes_config.index('launch_status = eval("/usr/bin/mt-daapd", "-c", conf_new);')
-assert "mkstemp(temporary_path)" in firefly_config_header
+assert "config_file_open_parent_dir(" in firefly_config_header
+assert "config_file_create_staged_at(" in firefly_config_header
+assert "O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC" in firefly_config_header
 assert "fflush(output)" in firefly_config_header
 assert "config_file_sync_fd(fileno(output))" in firefly_config_header
+assert "config_file_sync_fd(directory_fd)" in firefly_config_header
 assert "fsync(fileno(output))" not in firefly_config_header
-assert "rename(temporary_path, path)" in firefly_config_header
-assert "config_file_unlink_staged(temporary_path)" in firefly_config_header
+assert "renameat(directory_fd, stage_name," in firefly_config_header
+assert "config_file_unlink_staged_at(directory_fd, stage_name)" in firefly_config_header
+assert "mkstemp(" not in firefly_config_header
+assert "rename(temporary_path, path)" not in firefly_config_header
+assert "config_file_unlink_staged(" not in firefly_config_header
 assert "unlink(temporary_path);" not in firefly_config_header
 assert "ferror(source)" in firefly_config_header
 assert "last-good-configuration" in firefly_config_test
@@ -324,12 +330,18 @@ assert "process_error == ETIMEDOUT" in normalized_minidlna_post_launch
 assert normalized_minidlna_post_launch.index("process_state = is_dms_run();") < normalized_minidlna_post_launch.index(minidlna_logger)
 assert dms_start.index("if (config_status != 0)") < dms_start.index("_eval(minidlna_argv, NULL, 0, NULL);")
 assert '#include "config_file_sync.h"' in minidlna_config_header
-assert "mkstemp(temporary_path)" in minidlna_config_header
+assert "config_file_open_parent_dir(" in minidlna_config_header
+assert "config_file_create_staged_at(" in minidlna_config_header
+assert "O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC" in minidlna_config_header
 assert "fflush(output)" in minidlna_config_header
 assert "config_file_sync_fd(fileno(output))" in minidlna_config_header
-assert "config_file_sync_parent(path)" in minidlna_config_header
-assert "rename(temporary_path, path)" in minidlna_config_header
-assert "config_file_unlink_staged(temporary_path)" in minidlna_config_header
+assert "config_file_sync_fd(directory_fd)" in minidlna_config_header
+assert "renameat(directory_fd, stage_name," in minidlna_config_header
+assert "config_file_unlink_staged_at(directory_fd, stage_name)" in minidlna_config_header
+assert "mkstemp(" not in minidlna_config_header
+assert "config_file_sync_parent(path)" not in minidlna_config_header
+assert "rename(temporary_path, path)" not in minidlna_config_header
+assert "config_file_unlink_staged(" not in minidlna_config_header
 assert "minidlna_config_publish(directory_target, &values)" in minidlna_config_test
 assert "old-incomplete-config" in minidlna_config_test
 assert "0600" in minidlna_config_test
