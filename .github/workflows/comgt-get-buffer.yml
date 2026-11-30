@@ -12,6 +12,7 @@ on:
       - "trunk/user/comgt-0.32/comgt_waitfor_policy.h"
       - "trunk/user/comgt-0.32/comgt_token_policy.h"
       - "trunk/user/comgt-0.32/comgt_baud_policy.h"
+      - "trunk/user/comgt-0.32/comgt_baud_policy.h"
       - "trunk/user/comgt-0.32/tests/**"
   pull_request:
     paths:
