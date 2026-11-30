@@ -1,3 +1,11 @@
+## 2026-11-30 — Align USB modem metadata checkers with ENOENT-only fallback
+
+- Exact parent main SHA: `15ed6b54adcbe333ccf6c460b985482328a437e4`. USB modem identity run #46411766134 compiled and executed all GNU89 modem node/identity regression binaries successfully, then failed because the new static checker extracted the earlier call site instead of the `get_modem_ndis_ifname()` definition before asserting its success errno reset.
+- Exact XY-C1 run #46411766188 and Process lifecycle run #46411766720 reached the same stale assertion in `check_modem_wan_start_status.py`, which still expected every metadata read error to be skipped. The implementation now permits fallback only for confirmed ENOENT and propagates all other errors; update the contract to assert that behavior rather than weakening the production path.
+- This slice changes checker expectations only; the preceding production source and GNU89 policy regression remain unchanged. The XY-C1 job failed before Build/TRX/artifact steps, so firmware L3 and hardware L4 are not verified. Re-run the exact-head USB, Process and XY-C1 checks after this correction.
+
+---
+
 ## 2026-11-30 — Propagate unreadable USB modem node metadata
 
 - Parent main SHA: `e7651571b375c7aceab7202375910acc69fb0b93`.

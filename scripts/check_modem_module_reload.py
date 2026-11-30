@@ -258,7 +258,7 @@ assert "valid_node < 0 && errno == ENOENT" in get_node
 ras_node = body(USB, "get_modem_node_ras(")
 assert "if (errno != ENOENT)" in ras_node
 assert "*selection_status_out = errno > 0 ? errno : EIO;" in ras_node
-ndis_name = body(USB, "get_modem_ndis_ifname(")
+ndis_name = body(USB, "\nget_modem_ndis_ifname(")
 assert "if (errno != ENOENT)" in ndis_name
 assert "errno = 0;" in ndis_name
 ndis_ready = body(USB, "is_ready_modem_ndis(")

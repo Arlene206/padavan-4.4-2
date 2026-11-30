@@ -2,28 +2,26 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development remains on `main` only.
-- Parent main SHA for this checker correction: `67e4af361b35d542dcbaf1cbae6d5f120fd48996`; resulting commit is one complete atomic checkpoint. Fetch live main before the next write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and read-only.
-- Startup recovery was completed once. Do not repeat completed branch inventory or audits without a material state change.
-- No local checkout, host test, MIPS build or physical-router L4 validation is claimed.
+- Repository: `Arlene206/padavan-4.4-2`; development only on `main`.
+- Active production-source baseline: `15ed6b54adcbe333ccf6c460b985482328a437e4` (`fix(usb-modem): propagate node metadata read errors`); current main was this SHA at the start of this checker repair.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserved read-only.
+- Legacy PR #1 is closed (not merged). Its final discussion records that valid AliDDNS work was ported to main; do not reopen or resume its historical branch.
+- Startup recovery and branch inventory were completed once. Do not repeat completed audits without a material state change.
+- No local checkout or local host build is available in this session. No MIPS firmware build or physical-router L4 result is claimed.
 
 ## Active task
 
-- On parent `5d8a3b32e112e7c66a6cb29c7f3a04c993fc8ec3`, Process run `#46411091273` completed all runtime regression steps successfully but failed the AP relay static source assertion. The production allocator path is `/tmp/.ap-script-config.stage.$$.$_ap_stage_attempt`.
-- The prior repair in `67e4af361b35d542dcbaf1cbae6d5f120fd48996` still encoded only one PID dollar in the expected path. This correction builds the literal expectation from `chr(36) * 2`, then a dot and a final dollar, so the checker compares both shell PID dollars and retry suffix exactly.
-- The exact-67e Process, AI handoff, MiniUPnP UDP/NFQUEUE/select and 802.1x workflows were IN_PROGRESS at last poll: Process `#46411514901`, AI `#46411514942`, MiniUPnP `#46411514960`, `#46411514909`, `#46411514899`, 802.1x `#46411514939`.
-- Next production source task: P1 USB modem metadata selection must treat only ENOENT as confirmed absence; all other corrupt/unsafe/permission/I/O failures must not trigger a different tty, NDIS interface or control node.
+- The USB modem metadata fix on `15ed6b54adcbe333ccf6c460b985482328a437e4` makes ENOENT the only status that permits automatic tty/NDIS fallback. Corrupt, symlinked, permission-denied and I/O-failed metadata now propagates through selection, WAN start and stop. GNU89 policy regression binaries passed in the USB workflow before its static checker failed.
+- Three exact-main push workflows failed on checker-only assertions, not production runtime regressions:
+  - USB modem identity #46411766134: `check_modem_module_reload.py` selected an earlier call site for `get_modem_ndis_ifname()`, so the function-body contract missed the existing `errno = 0` success reset.
+  - XY-C1 firmware validation #46411766188: `check_modem_wan_start_status.py:1662` still required `if(status!=0)continue;`, which contradicts the new fail-closed error propagation.
+  - Process lifecycle regression #46411766720: same stale WAN-status checker assertion as XY-C1.
+- On that same SHA, AI handoff #46411766223, 802.1x #46411766848, detect_link #46411766148, MiniUPnP NFQUEUE #46411766169, WAN DHCP callback #46411766177, WAN teardown #46411766271, MiniUPnP select #46411766312, MiniUPnP UDP #46411766181, Process inventory #46411766143, HTTPD security #46411766227 and NVRAM transaction audit #46411766211 passed.
+- The XY-C1 job stopped before the firmware-input detector, Build XY-C1, TRX verification and artifact upload. L3 is therefore unverified for this production change; L4 remains unverified.
 
-## Verification boundary
+## Exact first action
 
-- The Process runtime steps passed before the checker assertion failure on `#46411091273`; this correction requires a new exact-head Process run.
-- XY-C1 `#46408502391` passed Build, TRX and artifact upload on earlier source SHA `b3e5ccb4d0378a619238d273bfcbff1d9eb448f2`. It does not validate subsequent USB modem source changes.
-- No local test is claimed. MIPS/uClibc target runtime and physical hardware L4 remain NOT VERIFIED.
-
-## Exact first action for the next GPT
-
-Fetch live `main` once; inspect exact-head Process and AI actions. If the corrected AP path contract passes, continue USB modem metadata read-error propagation with GNU89/ASan/UBSan C regressions and source contracts, then inspect same-SHA XY-C1 Build/TRX/artifact status.
+After the checker-only correction lands on main, inspect exact-head push runs for `USB modem WDM/NDIS physical identity stability`, `Process inventory and lifecycle fail-closed regression`, `XY-C1 Firmware Validation` and `AI handoff documentation contract`. Diagnose the first failing step if any; do not count earlier/stale-SHA results. Require Build XY-C1, TRX verification and artifact upload on one exact production-source SHA before claiming L3. If these checks pass, resume the next repository-wide stability/security item from the ranked roadmap rather than revisiting the completed USB metadata audit.
 
 ## Mandatory handoff checkpoint
 

@@ -1659,7 +1659,12 @@ legacy_node_finder = tight(body(USB_SOURCE, "find_modem_node("))
 assert "modem_node_file_read_node_info(MODEM_NODE_DIR,node_name,&node_devnum,&node_pref)" in legacy_node_finder
 for unsafe_reader in ("fopen(", "fgets(", "sprintf("):
     assert unsafe_reader not in legacy_node_finder
-assert "if(status!=0)continue;" in legacy_node_finder
+assert (
+    "if(status!=0){read_error=modem_node_file_read_status_error(status);"
+    "if(read_error!=0){errno=read_error;return-1;}continue;}"
+    in legacy_node_finder
+)
+assert "errno=ENOENT;" in legacy_node_finder
 assert "if(fetch_pref&&!node_pref)continue;" in legacy_node_finder
 assert "if(devnum_out)*devnum_out=node_devnum;" in legacy_node_finder
 
