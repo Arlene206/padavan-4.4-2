@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/wireless-radio-state.yml"
       - "trunk/user/rc/src/net_wifi.c"
+      - "trunk/user/rc/src/wireless_guest_schedule_policy.h"
+      - "trunk/user/rc/src/tests/wireless_guest_schedule_policy.c"
       - "trunk/user/rc/src/wireless_auth_mode_policy.h"
       - "trunk/user/rc/src/tests/wireless_auth_mode_policy.c"
       - "trunk/user/rc/src/ralink.c"
@@ -31,6 +33,8 @@ on:
     paths:
       - ".github/workflows/wireless-radio-state.yml"
       - "trunk/user/rc/src/net_wifi.c"
+      - "trunk/user/rc/src/wireless_guest_schedule_policy.h"
+      - "trunk/user/rc/src/tests/wireless_guest_schedule_policy.c"
       - "trunk/user/rc/src/wireless_auth_mode_policy.h"
       - "trunk/user/rc/src/tests/wireless_auth_mode_policy.c"
       - "trunk/user/rc/src/ralink.c"
@@ -1320,6 +1324,83 @@ jobs:
           assert "test_checked_nvram_read_status" in sku_policy_test
           assert "ralink_config_file.c" in workflow
           print("Wireless driver/restart failure state-publication contracts: PASS")
+          PY
+
+      - name: Compile and run checked guest AP schedule regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/wireless_guest_schedule_policy.c \
+            -o /tmp/wireless-guest-schedule-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/wireless-guest-schedule-policy
+
+      - name: Verify guest AP schedule reads fail closed before radio state changes
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("trunk/user/rc/src")
+          source = (root / "net_wifi.c").read_text()
+          policy = (root / "wireless_guest_schedule_policy.h").read_text()
+          test = (root / "tests/wireless_guest_schedule_policy.c").read_text()
+
+          def function_body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          for key in (
+              '"rt_guest_enable"', '"rt_guest_date_x"', '"rt_guest_time_x"',
+              '"rt_guest_time2_x"', '"wl_guest_enable"', '"wl_guest_date_x"',
+              '"wl_guest_time_x"', '"wl_guest_time2_x"',
+          ):
+              assert key in policy, "missing guest schedule key: " + key
+
+          helper = function_body(source, "wireless_guest_allowed_checked(int is_5g, int *allowed)")
+          assert "wireless_guest_schedule_band_keys(" in helper
+          assert "nvram_get_checked(enabled_key" in helper
+          assert "wireless_guest_schedule_read_value(" in helper
+          assert "wireless_guest_schedule_resolve(" in helper
+
+          wl = function_body(source, "start_wifi_ap_wl(int radio_on)")
+          wl_compact = "".join(wl.split())
+          wl_read = "wireless_guest_allowed_checked(1,&guest_allowed)"
+          assert wl_read in wl_compact
+          assert "is_guest_allowed_wl()" not in wl
+          assert "if(guest_allowed)" in wl_compact
+          assert wl_compact.index(wl_read) < wl_compact.index("mlme_state_wl(radio_on)")
+          assert "return-guest_status;" in wl_compact
+
+          rt = function_body(source, "start_wifi_ap_rt(int radio_on)")
+          rt_compact = "".join(rt.split())
+          assert "is_guest_allowed_rt()" not in rt
+          assert rt_compact.count("wireless_guest_allowed_checked(0,&guest_allowed)") == 2
+          assert "if(guest_allowed)" in rt_compact
+          nmi_start = rt_compact.index("#if!defined(USE_RT3352_MII)")
+          nmi_end = rt_compact.index("#endif", nmi_start)
+          nmi = rt_compact[nmi_start:nmi_end]
+          assert nmi.index("wireless_guest_allowed_checked(0,&guest_allowed)") < nmi.index("mlme_state_rt(radio_on)")
+          assert "return-guest_status;" in nmi
+
+          health = function_body(source, "check_inic_mii_rebooted(void)")
+          assert "wireless_guest_allowed_checked(0, &guest_allowed)" in health
+          for marker in (
+              "test_band_schedule_key_mapping",
+              "test_checked_status_is_fail_closed",
+              "test_cross_day_uses_previous_days_window",
+          ):
+              assert marker in test
+
+          print("Guest AP checked schedule and startup ordering contracts: PASS")
           PY
 
       - name: Compile and run checked 802.1X authentication-mode regression

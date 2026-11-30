@@ -158,6 +158,32 @@ wireless_guest_schedule_time_allowed(const char *date, const char *weekday_time,
 
 	return 0;
 }
+/*
+ * Keep NVRAM prefixes in one place: 5GHz keys use wl_*, 2.4GHz keys rt_*.
+ */
+static inline int
+wireless_guest_schedule_band_keys(int is_5g, const char **enabled_key,
+				  const char **date_key,
+				  const char **weekday_time_key,
+				  const char **weekend_time_key)
+{
+	if ((is_5g != 0 && is_5g != 1) || !enabled_key || !date_key ||
+	    !weekday_time_key || !weekend_time_key)
+		return EINVAL;
+	if (is_5g) {
+		*enabled_key = "wl_guest_enable";
+		*date_key = "wl_guest_date_x";
+		*weekday_time_key = "wl_guest_time_x";
+		*weekend_time_key = "wl_guest_time2_x";
+	} else {
+		*enabled_key = "rt_guest_enable";
+		*date_key = "rt_guest_date_x";
+		*weekday_time_key = "rt_guest_time_x";
+		*weekend_time_key = "rt_guest_time2_x";
+	}
+	return 0;
+}
+
 /* Do not collapse UNKNOWN NVRAM state into "guest AP may be started". */
 static inline int
 wireless_guest_schedule_resolve(int enable_status, int enabled,

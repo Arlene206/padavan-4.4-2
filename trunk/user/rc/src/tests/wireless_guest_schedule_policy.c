@@ -105,6 +105,28 @@ static int test_malformed_values_keep_legacy_unrestricted_default(void)
 	CHECK(wireless_guest_schedule_time_allowed("0111110", "09001700", "1000x100", 1, 12, 0) == 1);
 	return 0;
 }
+static int test_band_schedule_key_mapping(void)
+{
+	const char *enabled_key = NULL, *date_key = NULL;
+	const char *weekday_key = NULL, *weekend_key = NULL;
+	CHECK(wireless_guest_schedule_band_keys(0, &enabled_key, &date_key, &weekday_key, &weekend_key) == 0);
+	CHECK(strcmp(enabled_key, "rt_guest_enable") == 0);
+	CHECK(strcmp(date_key, "rt_guest_date_x") == 0);
+	CHECK(strcmp(weekday_key, "rt_guest_time_x") == 0);
+	CHECK(strcmp(weekend_key, "rt_guest_time2_x") == 0);
+	CHECK(wireless_guest_schedule_band_keys(1, &enabled_key, &date_key, &weekday_key, &weekend_key) == 0);
+	CHECK(strcmp(enabled_key, "wl_guest_enable") == 0);
+	CHECK(strcmp(date_key, "wl_guest_date_x") == 0);
+	CHECK(strcmp(weekday_key, "wl_guest_time_x") == 0);
+	CHECK(strcmp(weekend_key, "wl_guest_time2_x") == 0);
+	CHECK(wireless_guest_schedule_band_keys(2, &enabled_key, &date_key, &weekday_key, &weekend_key) == EINVAL);
+	CHECK(wireless_guest_schedule_band_keys(0, NULL, &date_key, &weekday_key, &weekend_key) == EINVAL);
+	CHECK(wireless_guest_schedule_band_keys(0, &enabled_key, NULL, &weekday_key, &weekend_key) == EINVAL);
+	CHECK(wireless_guest_schedule_band_keys(0, &enabled_key, &date_key, NULL, &weekend_key) == EINVAL);
+	CHECK(wireless_guest_schedule_band_keys(0, &enabled_key, &date_key, &weekday_key, NULL) == EINVAL);
+	return 0;
+}
+
 static int test_checked_status_is_fail_closed(void)
 {
 	int allowed = 1;
@@ -123,6 +145,7 @@ static int test_checked_status_is_fail_closed(void)
 }
 int main(void)
 {
+	CHECK(test_band_schedule_key_mapping() == 0);
 	CHECK(test_schedule_value_copy_is_bounded() == 0);
 	CHECK(test_legacy_defaults() == 0);
 	CHECK(test_weekday_and_weekend_windows() == 0);

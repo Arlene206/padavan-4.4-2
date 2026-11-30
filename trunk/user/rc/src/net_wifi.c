@@ -1109,22 +1109,32 @@ wireless_guest_schedule_read_value(const char *name, char *buffer,
 		stored_value, buffer, buffer_size);
 }
 
-/* Restarting an iNIC guest AP requires a known enable flag and known schedule. */
+/*
+ * Resolve a guest AP schedule using checked NVRAM reads for either radio.
+ * Missing enable keys retain the legacy disabled default; backend errors and
+ * incomplete enabled schedules are returned to the startup caller.
+ */
 static int
-wireless_guest_allowed_rt_checked(int *allowed)
+wireless_guest_allowed_checked(int is_5g, int *allowed)
 {
 	char *enabled_value = NULL;
+	const char *enabled_key, *date_key, *weekday_key, *weekend_key;
 	char date[8], weekday_time[9], weekend_time[9];
 	int api_result, saved_errno, enabled = 0;
 	int enable_status, schedule_status = 0, schedule_allowed = 0;
+	int key_status;
 	time_t now;
 	struct tm *local_time;
 
 	if (!allowed)
 		return EINVAL;
 	*allowed = 0;
+	key_status = wireless_guest_schedule_band_keys(
+		is_5g, &enabled_key, &date_key, &weekday_key, &weekend_key);
+	if (key_status != 0)
+		return key_status;
 	errno = 0;
-	api_result = nvram_get_checked("rt_guest_enable", &enabled_value);
+	api_result = nvram_get_checked(enabled_key, &enabled_value);
 	saved_errno = errno;
 	enable_status = wireless_radio_nvram_flag_status(
 		api_result, saved_errno, enabled_value, &enabled);
@@ -1132,15 +1142,14 @@ wireless_guest_allowed_rt_checked(int *allowed)
 		return wireless_guest_schedule_resolve(enable_status, enabled, 0, 0, allowed);
 	if (!enabled)
 		return wireless_guest_schedule_resolve(0, 0, 0, 0, allowed);
-
 	schedule_status = wireless_guest_schedule_read_value(
-		"rt_guest_date_x", date, sizeof(date));
+		date_key, date, sizeof(date));
 	if (schedule_status == 0)
 		schedule_status = wireless_guest_schedule_read_value(
-			"rt_guest_time_x", weekday_time, sizeof(weekday_time));
+			weekday_key, weekday_time, sizeof(weekday_time));
 	if (schedule_status == 0)
 		schedule_status = wireless_guest_schedule_read_value(
-			"rt_guest_time2_x", weekend_time, sizeof(weekend_time));
+			weekend_key, weekend_time, sizeof(weekend_time));
 	if (schedule_status == 0) {
 		errno = 0;
 		if (time(&now) == (time_t)-1) {
@@ -1235,7 +1244,7 @@ check_inic_mii_rebooted(void)
 		}
 
 		if (!guest_is_up) {
-			status = wireless_guest_allowed_rt_checked(&guest_allowed);
+			status = wireless_guest_allowed_checked(0, &guest_allowed);
 			if (status != 0) {
 				logmessage(LOGNAME,
 					   "iNIC guest AP schedule is unknown; recovery deferred until the next health check (status=%d)",
@@ -1467,6 +1476,7 @@ start_wifi_ap_wl(int radio_on)
 #if BOARD_HAS_5G_RADIO
 	int all_started = 1;
 	int i_mode_x = 0, mode_status;
+	int guest_allowed = 0, guest_status;
 
 	mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
 	if (mode_status != 0) {
@@ -1475,6 +1485,18 @@ start_wifi_ap_wl(int radio_on)
 			   "5GHz AP startup aborted: cannot read mode_x (status=%d)",
 			   mode_status);
 		return -mode_status;
+	}
+
+	/* Verify the guest schedule before changing MLME or bridge state. */
+	if (radio_on && i_mode_x != 1 && i_mode_x != 3) {
+		guest_status = wireless_guest_allowed_checked(1, &guest_allowed);
+		if (guest_status != 0) {
+			errno = guest_status;
+			logmessage(LOGNAME,
+				   "5GHz AP startup aborted: cannot verify guest schedule (status=%d)",
+				   guest_status);
+			return -guest_status;
+		}
 	}
 
 	// check WDS only, ApCli only or Radio disabled
@@ -1495,7 +1517,7 @@ start_wifi_ap_wl(int radio_on)
 		all_started = wireless_radio_startup_status(all_started,
 			wireless_radio_status_success(wif_control_m2u(1, IFNAME_5G_MAIN)));
 		
-		if (is_guest_allowed_wl())
+		if (guest_allowed)
 		{
 			if (!wif_control_success(IFNAME_5G_GUEST, 1))
 				return -EIO;
@@ -1517,6 +1539,10 @@ start_wifi_ap_rt(int radio_on)
 {
 	int all_started = 1;
 	int i_mode_x = 0, mode_status;
+	int guest_allowed = 0;
+#if !defined(USE_RT3352_MII)
+	int guest_status;
+#endif
 #if defined(USE_RT3352_MII)
 	int operation_status;
 	int auth_mode_status, requires_8021x = 0;
@@ -1524,7 +1550,7 @@ start_wifi_ap_rt(int radio_on)
 	char *inic_disable_value = NULL;
 	int nvram_api_result, nvram_saved_errno, nvram_read_status;
 	int inic_disabled = 0, inic_enabled = 0, policy_status;
-	int is_ap_mode = 0, ap_mode_status, guest_allowed = 0;
+	int is_ap_mode = 0, ap_mode_status;
 #endif
 
 	/*
@@ -1574,7 +1600,7 @@ start_wifi_ap_rt(int radio_on)
 	 * which could otherwise report a successful but incomplete radio start.
 	 */
 	if (radio_on && i_mode_x != 1 && i_mode_x != 3 && inic_enabled) {
-		operation_status = wireless_guest_allowed_rt_checked(&guest_allowed);
+		operation_status = wireless_guest_allowed_checked(0, &guest_allowed);
 		if (operation_status != 0) {
 			errno = operation_status;
 			logmessage(LOGNAME,
@@ -1602,6 +1628,17 @@ start_wifi_ap_rt(int radio_on)
 #endif
 
 #if !defined(USE_RT3352_MII)
+	/* Reject an unknown guest schedule before publishing radio state. */
+	if (radio_on && i_mode_x != 1 && i_mode_x != 3) {
+		guest_status = wireless_guest_allowed_checked(0, &guest_allowed);
+		if (guest_status != 0) {
+			errno = guest_status;
+			logmessage(LOGNAME,
+				   "2.4GHz AP startup aborted: cannot verify guest schedule (status=%d)",
+				   guest_status);
+			return -guest_status;
+		}
+	}
 	mlme_state_rt(radio_on);
 #endif
 
@@ -1671,7 +1708,7 @@ start_wifi_ap_rt(int radio_on)
 		all_started = wireless_radio_startup_status(all_started,
 			wireless_radio_status_success(wif_control_m2u(0, IFNAME_2G_MAIN)));
 		
-		if (is_guest_allowed_rt())
+		if (guest_allowed)
 		{
 			if (!wif_control_success(IFNAME_2G_GUEST, 1))
 				return -EIO;
