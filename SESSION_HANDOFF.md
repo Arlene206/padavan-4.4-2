@@ -2,28 +2,28 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; work on `main` only. Parent SHA for this active source slice: `e701fe694ce318b0bfec278b52ceb493aa24c1e8`.
+- Repository: `Arlene206/padavan-4.4-2`; work on `main` only. Parent SHA for this DHCP listener slice: `d389a5ee5a27d9fdb0a2322ce8edc433de014514`.
 - Startup protocol, prior handoff and frozen branch inventory were restored once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - PR #1 remains closed/unmerged. Its valid CA trust-store and secret-safe HMAC work was ported to main in `74b66ff960457379518d13c723c44a3515e6a228`, with follow-up `2e87df72c5905f7aaa8dd54b6f5b17b68554fdbf`; do not reopen or re-port it.
 - No local checkout/host build is available. Use exact-SHA GitHub Actions; router hardware L4 remains unverified.
 
 ## Active task
 
-- Found and fixed a Firefly startup path-redirection defect. `run_itunes()` previously accepted `mkdir("/etc/storage/firefly") == EEXIST` without verifying the object type, then moved `/etc/storage/mt-daapd.conf` into the target via pathname-based `rename()` before the publisher's no-follow parent traversal. A symlink at the target parent could redirect that privileged rename outside the intended directory.
-- The code now treats the legacy config as a read-only source: choose the current destination when `stat()` finds it; use the legacy source only when the destination is confirmed missing; then call the existing publisher, which pins and validates the target parent before source open/staging and publishes with `renameat()`. After a successful fallback import, remove the legacy entry through a pinned no-follow parent descriptor and sync that directory; on publication failure the legacy file remains intact. New tests cover legacy fallback, destination precedence, and symlink-parent fail-closed behavior.
-- Changed source/test/check contracts: `firefly_config_file.h`, `tests/firefly_config_file.c`, `services_stor.c`, `scripts/check_process_lifecycle_integration.py`, and `.github/workflows/firefly-config-stability.yml`.
-
+- Previous Firefly migration fix: removed the unsafe pathname-based rename before no-follow target-parent validation; legacy import now reads through a selected source, publishes via the pinned-directory publisher, and only then removes the old entry with descriptor-relative unlink plus directory fsync. stat() preserves old dangling-leaf existence behavior while parent components remain no-follow.
+- Firefly, Process lifecycle, Process inventory, AI handoff, NVRAM, MiniUPnP UDP/NFQUEUE/select and 802.1x regression runs all PASS on exact SHA d389a5ee5a27d9fdb0a2322ce8edc433de014514.
+- New active DHCPv4 fix: dhcpc.c refreshes client_config.ifindex after select timeouts on bridge interfaces, but the existing raw AF_PACKET listener remains bound to the old ifindex; discover/rebind packets then go out on the new index while incoming offers/replies are still listened for on the old one. The current slice records the old index, applies a small listener-refresh policy, and calls change_listen_mode(listen_mode) after an ifindex change, reopening the existing RAW or KERNEL listener before the next state transition/wait. Added GNU89 policy regression and exact source-order workflow contract.
+- Changed files for this slice: udhcp/dhcpc.c, udhcp/udhcpc_listener_refresh_policy.h, udhcp/tests/udhcpc_listener_refresh_policy.c, and .github/workflows/udhcpc-listener-refresh-stability.yml.
 ## Verification boundary
 
-- Exact Process run #46426411811 PASS on parent SHA `e701fe694ce318b0bfec278b52ceb493aa24c1e8`; it covered the prior storage publisher C regressions and lifecycle suite.
-- XY-C1 run #46425036839 for product source SHA `d0d0672f662c0fd8aee1d45d04a00d0ce02fab17` completed successfully. Verify its exact job steps again before asserting L3: Build XY-C1, TRX verification and artifact upload must all be successful. Later e701 was checker-only relative to that product source.
-- The current Firefly path-redirection fix has no local runtime execution; exact-head Firefly, Process, AI-handoff and XY-C1 checks must be inspected after the new commit. Do not claim tests or CI pass until observed.
-- The latest Process checker-only sequence was `23506131f21b3afd312ab114dfc72adcf9f88b5c` (obsolete path-based Firefly/MiniDLNA staging contract fix) and `e701fe694ce318b0bfec278b52ceb493aa24c1e8` (move no-follow stage flags assertion to shared `config_file_sync.h`); exact Process run #46426411811 PASS.
-
+- Exact SHA d389a5ee5a27d9fdb0a2322ce8edc433de014514: Firefly #46429879018 PASS; Process lifecycle #46429878886 PASS; Process inventory #46429879053 PASS; AI handoff docs #46429878602 PASS; NVRAM #46429878582 PASS; MiniUPnP UDP #46429878583 PASS; MiniUPnP NFQUEUE #46429878539 PASS; MiniUPnP select #46429879362 PASS; 802.1x #46429878799 PASS.
+- XY-C1 firmware run #46429878889 is for exact source SHA d389a5ee5a27d9fdb0a2322ce8edc433de014514; at last poll Build XY-C1 was queued/pending and TRX/artifact steps had not run. No L3 claim for d389.
+- Prior source baseline d0d0672f662c0fd8aee1d45d04a00d0ce02fab17 had XY-C1 Build, TRX verification and artifact upload PASS (#46425036839), but this older build does not verify later Firefly production changes.
+- No local checkout/host execution or physical router L4 was available. The new DHCP listener regression and same-source firmware build must be verified on its resulting SHA.
 ## Exact first action for the next GPT
 
-Inspect push Actions for the exact SHA of this Firefly source commit. Diagnose any first failing step and update the implementation or checker, rather than weakening the no-follow parent contract. Confirm the XY-C1 Build, TRX and artifact steps on product SHA `d0d0672f662c0fd8aee1d45d04a00d0ce02fab17`; then continue an independent high-priority userland security/stability slice. Do not repeat the completed MTD, AliDDNS, USB modem, or LPRng audits.
+Inspect push Actions for t## Exact first action for the next GPT
 
+Inspect exact-SHA Actions for the DHCP listener-refresh commit, especially the new GNU89/Werror ASan/UBSan workflow, Process inventory, AI handoff and XY-C1 Build/TRX/artifact. If any checker fails, fix the actual source contract; do not weaken the interface rebind. After checks pass, continue the next independently verified userland stability/security issue.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; preserve the verified historical milestone ledger below and do not create no-op documentation commits.

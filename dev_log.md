@@ -1,3 +1,12 @@
+## 2026-11-30 — Reopen udhcpc listener after bridge ifindex changes
+
+- Found a DHCPv4 receive-path consistency bug in BusyBox udhcpc: after a select timeout, the client re-reads the configured interface and updates client_config.ifindex, then sends raw discover/rebind traffic using that new index. The existing AF_PACKET listener was not recreated, however, and remained bound to the old ifindex; a bridge/device recreation or membership transition could therefore make offers/replies invisible while outbound frames use the new device identity.
+- Capture the prior ifindex before the refresh. When an active RAW or KERNEL listener sees an index change, close and recreate that listener through change_listen_mode(listen_mode); LISTEN_NONE is deliberately left closed. This also refreshes the UDP socket's SO_BINDTODEVICE association if the same interface name was recreated with a new kernel index.
+- Added a focused GNU89/Werror ASan/UBSan policy fixture for active/inactive listeners and changed/stable indexes, plus a source-order contract proving rebind occurs after interface refresh and before the state machine sends/retries. XY-C1 path filters already include udhcp/dhcpc.c.
+- Parent SHA d389a5ee5a27d9fdb0a2322ce8edc433de014514: Firefly #46429879018, Process lifecycle #46429878886, Process inventory #46429879053, AI handoff #46429878602, NVRAM #46429878582, MiniUPnP UDP #46429878583, NFQUEUE #46429878539, select #46429879362 and 802.1x #46429878799 PASS. XY-C1 #46429878889 was still pending Build XY-C1; TRX/artifact not yet run. Exact-head tests for this commit are pending.
+- No local checkout/host execution or physical router L4 was available.
+
+---
 ## 2026-11-30 — Keep Firefly legacy config out of an untrusted target path
 
 - Found a startup ordering defect: `run_itunes()` accepted `mkdir(conf_path)` returning `EEXIST` without proving that `/etc/storage/firefly` was a real directory, then used pathname-based `rename(conf_old, conf_new)` before the publisher's no-follow parent-directory check. If the target parent was a symlink, that privileged rename could modify a file outside the intended config directory.

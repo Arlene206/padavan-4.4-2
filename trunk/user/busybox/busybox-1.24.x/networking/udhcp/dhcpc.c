@@ -26,6 +26,7 @@
 #include "dhcpc.h"
 #include "dhcp_script_env_policy.h"
 #include "udhcpc_script_policy.h"
+#include "udhcpc_listener_refresh_policy.h"
 #include "process_pidfile_record.h"
 #include <fcntl.h>
 #include <stdlib.h>
@@ -1703,6 +1704,7 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 	for (;;) {
 		struct timeval tv;
 		struct dhcp_packet packet;
+		int previous_ifindex;
 		/* Keep the value defined when a wait is skipped; reset before select(). */
 		unsigned timestamp_before_wait = 0;
 
@@ -1794,11 +1796,11 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 					continue;
 			}
 
-			/* When running on a bridge, the ifindex may have changed
-			 * (e.g. if member interfaces were added/removed
-			 * or if the status of the bridge changed).
-			 * Refresh ifindex and client_mac:
+			/* A bridge may be recreated or change its ifindex while
+			 * udhcpc is waiting. Save the bound identity before refreshing
+			 * interface data so the existing listener can be rebound too.
 			 */
+			previous_ifindex = client_config.ifindex;
 			if (udhcp_read_interface(client_config.interface,
 					&client_config.ifindex,
 					NULL,
@@ -1809,6 +1811,14 @@ int udhcpc_main(int argc UNUSED_PARAM, char **argv)
 			}
 			if (clientid_mac_ptr)
 				memcpy(clientid_mac_ptr, client_config.client_mac, 6);
+
+			if (udhcpc_listener_refresh_required(
+				    listen_mode, LISTEN_NONE,
+				    previous_ifindex, client_config.ifindex)) {
+				log1("Interface index changed from %d to %d; reopening DHCP listener",
+				     previous_ifindex, client_config.ifindex);
+				change_listen_mode(listen_mode);
+			}
 
 			/* The scheduled timer has elapsed. */
 			already_waited_sec = 0;
