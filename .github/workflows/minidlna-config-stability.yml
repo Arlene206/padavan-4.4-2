@@ -43,8 +43,15 @@ jobs:
           test = Path("trunk/user/rc/src/tests/minidlna_config_file.c").read_text()
           assert sync_helper.count("O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC") == 2
           assert "openat(directory_fd, component" in sync_helper
-          assert "config_file_sync_parent(symlink_parent_path)" in test
-          assert "errno == ELOOP || errno == ENOTDIR" in test
+          assert "config_file_open_parent_dir(" in publisher
+          assert "config_file_create_staged_at(" in publisher
+          assert "renameat(directory_fd, stage_name," in publisher
+          assert "config_file_sync_fd(directory_fd)" in publisher
+          assert "config_file_unlink_staged_at(directory_fd, stage_name)" in publisher
+          assert publisher.index("config_file_open_parent_dir(") < publisher.index("config_file_create_staged_at(") < publisher.index("renameat(")
+          assert "mkstemp(" not in publisher
+          assert "minidlna_config_publish(symlink_parent_path, &values)" in test
+          assert "status == ELOOP || status == ENOTDIR" in test
 
           def body(text, signature):
               start = text.find(signature)

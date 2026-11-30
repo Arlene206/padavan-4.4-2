@@ -41,7 +41,21 @@ config_test_unlink(const char *path)
 }
 
 #define CONFIG_FILE_SYNC_FSYNC(fd) config_test_fsync(fd)
+static int
+config_test_unlinkat(int directory_fd, const char *name, int flags)
+{
+	++config_test_unlink_calls;
+	if (config_test_unlink_eintr_remaining > 0U) {
+		--config_test_unlink_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	return unlinkat(directory_fd, name, flags);
+}
+
 #define CONFIG_FILE_SYNC_UNLINK(path) config_test_unlink(path)
+#define CONFIG_FILE_SYNC_UNLINKAT(directory_fd, name, flags) \
+	config_test_unlinkat((directory_fd), (name), (flags))
 #include "firefly_config_file.h"
 
 static void
@@ -91,8 +105,10 @@ assert_no_temporary_files(const char *directory)
 	struct dirent *entry;
 
 	assert(dir != NULL);
-	while ((entry = readdir(dir)) != NULL)
+	while ((entry = readdir(dir)) != NULL) {
 		assert(strstr(entry->d_name, ".tmp.") == NULL);
+		assert(strstr(entry->d_name, ".padavan-config-") == NULL);
+	}
 	assert(closedir(dir) == 0);
 }
 
@@ -322,9 +338,10 @@ main(void)
 	assert(mkdir(directory_target, 0700) == 0);
 	assert(symlink(directory_target, directory_symlink) == 0);
 	errno = 0;
-	status = config_file_sync_parent(symlink_parent_path);
-	assert(status != 0);
-	assert(errno == ELOOP || errno == ENOTDIR);
+	status = firefly_config_publish(symlink_parent_path, NULL,
+					"/mnt/firefly", "media-user", "media-pass");
+	assert(status == ELOOP || status == ENOTDIR);
+	assert(access(symlink_parent_path, F_OK) != 0 && errno == ENOENT);
 	assert(unlink(directory_symlink) == 0);
 	status = firefly_config_publish(directory_target, NULL, "/mnt/firefly",
 					"media-user", "media-pass");

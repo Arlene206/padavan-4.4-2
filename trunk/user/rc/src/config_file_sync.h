@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <stdio.h>
 #include <string.h>
 
 #ifndef PATH_MAX
@@ -17,6 +18,9 @@
 #endif
 #ifndef CONFIG_FILE_SYNC_UNLINK
 #define CONFIG_FILE_SYNC_UNLINK(path) unlink(path)
+#endif
+#ifndef CONFIG_FILE_SYNC_UNLINKAT
+#define CONFIG_FILE_SYNC_UNLINKAT(directory_fd, name, flags) unlinkat((directory_fd), (name), (flags))
 #endif
 
 /* Retry transient interruption without treating it as a durability success. */
@@ -34,6 +38,60 @@ config_file_unlink_staged(const char *path)
 	}
 	for (;;) {
 		if (CONFIG_FILE_SYNC_UNLINK(path) == 0 || errno == ENOENT)
+			return 0;
+		if (errno != EINTR ||
+		    interruptions >= CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES)
+			return -1;
+		++interruptions;
+	}
+}
+
+/* Create a private staged file relative to the pinned parent directory. */
+static inline int
+config_file_create_staged_at(int directory_fd, char *stage_name,
+                             size_t stage_name_size)
+{
+	static unsigned long sequence;
+	unsigned int attempt;
+
+	if (directory_fd < 0 || !stage_name || stage_name_size == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (attempt = 0; attempt < 64U; ++attempt) {
+		int length;
+		int fd;
+		++sequence;
+		length = snprintf(stage_name, stage_name_size,
+				  ".padavan-config-%ld-%lu",
+				  (long)getpid(), sequence);
+		if (length < 0 || (size_t)length >= stage_name_size) {
+			errno = ENAMETOOLONG;
+			return -1;
+		}
+		fd = openat(directory_fd, stage_name,
+			    O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+			    0600);
+		if (fd >= 0)
+			return fd;
+		if (errno != EEXIST)
+			return -1;
+	}
+	errno = EEXIST;
+	return -1;
+}
+
+static inline int
+config_file_unlink_staged_at(int directory_fd, const char *stage_name)
+{
+	unsigned int interruptions = 0;
+	if (directory_fd < 0 || !stage_name || !stage_name[0]) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (;;) {
+		if (CONFIG_FILE_SYNC_UNLINKAT(directory_fd, stage_name, 0) == 0 ||
+		    errno == ENOENT)
 			return 0;
 		if (errno != EINTR ||
 		    interruptions >= CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES)

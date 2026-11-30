@@ -182,45 +182,39 @@ firefly_config_text_is_safe(const char *value)
 }
 
 
-/* Publish a complete config; never replace the last good file on failure. */
+/* Publish atomically through a pinned, no-follow parent directory. */
 static int
 firefly_config_publish(const char *path, const char *source_path,
 		       const char *link_path, const char *username,
 		       const char *password)
 {
-	static const char suffix[] = ".tmp.XXXXXX";
 	struct firefly_config_values values;
 	struct stat source_info;
-	char *temporary_path = NULL;
-	size_t path_length;
-	FILE *source = NULL;
-	FILE *output = NULL;
-	int source_fd = -1;
-	int fd = -1;
-	int status = 0;
-
+	char target_name[PATH_MAX], stage_name[64];
+	FILE *source = NULL, *output = NULL;
+	int directory_fd = -1, source_fd = -1, fd = -1;
+	int stage_created = 0, status = 0;
 	if (path == NULL || path[0] == '\0' ||
 	    !firefly_config_text_is_safe(link_path) ||
 	    !firefly_config_text_is_safe(username) ||
 	    !firefly_config_text_is_safe(password))
 		return EINVAL;
-
 	values.link_path = link_path;
 	values.username = username;
 	values.password = password;
-
+	directory_fd = config_file_open_parent_dir(path, target_name,
+						    sizeof(target_name));
+	if (directory_fd < 0)
+		return errno ? errno : EIO;
 	if (source_path != NULL && source_path[0] != '\0') {
-		/*
-		 * A corrupt FIFO at the persisted config path must not block
-		 * service startup forever. Open nonblocking, pin the object with
-		 * fstat(), and only read a regular file. Symlinks to regular files
-		 * remain compatible because open() follows and pins their target.
-		 */
+		/* Nonblocking open plus fstat keeps a corrupt FIFO from hanging startup. */
 		errno = 0;
 		source_fd = open(source_path, O_RDONLY | O_NONBLOCK | O_NOCTTY);
 		if (source_fd < 0) {
-			if (errno != ENOENT)
-				return errno ? errno : EIO;
+			if (errno != ENOENT) {
+				status = errno ? errno : EIO;
+				goto out;
+			}
 		} else {
 			if (fstat(source_fd, &source_info) != 0) {
 				status = errno ? errno : EIO;
@@ -238,39 +232,27 @@ firefly_config_publish(const char *path, const char *source_path,
 			source_fd = -1;
 		}
 	}
-
-	path_length = strlen(path);
-	if (path_length > (size_t)-1 - sizeof(suffix)) {
-		status = ENAMETOOLONG;
-		goto out;
-	}
-	temporary_path = (char *)malloc(path_length + sizeof(suffix));
-	if (temporary_path == NULL) {
-		status = ENOMEM;
-		goto out;
-	}
-	memcpy(temporary_path, path, path_length);
-	memcpy(temporary_path + path_length, suffix, sizeof(suffix));
-
-	fd = mkstemp(temporary_path);
+	fd = config_file_create_staged_at(directory_fd, stage_name,
+					  sizeof(stage_name));
 	if (fd < 0) {
+		status = errno ? errno : EIO;
+		goto out;
+	}
+	stage_created = 1;
+	if (fchmod(fd, 0600) != 0) {
 		status = errno ? errno : EIO;
 		goto out;
 	}
 	output = fdopen(fd, "w");
 	if (output == NULL) {
 		status = errno ? errno : EIO;
-		close(fd);
-		fd = -1;
 		goto out;
 	}
 	fd = -1;
-
 	if (source != NULL)
 		status = firefly_config_write_existing(output, source, &values);
 	else
 		status = firefly_config_write_defaults(output, &values);
-
 	if (source != NULL) {
 		if (fclose(source) != 0 && status == 0)
 			status = errno ? errno : EIO;
@@ -286,28 +268,32 @@ firefly_config_publish(const char *path, const char *source_path,
 	if (fclose(output) != 0 && status == 0)
 		status = errno ? errno : EIO;
 	output = NULL;
-
 	if (status == 0) {
 		errno = 0;
-		if (rename(temporary_path, path) != 0)
+		if (renameat(directory_fd, stage_name,
+			     directory_fd, target_name) != 0)
 			status = errno ? errno : EIO;
-		else if (config_file_sync_parent(path) != 0)
-			status = errno ? errno : EIO;
+		else {
+			stage_created = 0;
+			if (config_file_sync_fd(directory_fd) != 0)
+				status = errno ? errno : EIO;
+		}
 	}
 out:
 	if (source != NULL)
-		fclose(source);
+		(void)fclose(source);
 	if (source_fd >= 0)
-		close(source_fd);
+		(void)close(source_fd);
 	if (output != NULL)
-		fclose(output);
+		(void)fclose(output);
 	if (fd >= 0)
-		close(fd);
-	if (temporary_path != NULL) {
-		if (status != 0 && config_file_unlink_staged(temporary_path) != 0)
-			status = errno ? errno : EIO;
-		free(temporary_path);
-	}
+		(void)close(fd);
+	if (stage_created &&
+	    config_file_unlink_staged_at(directory_fd, stage_name) != 0 &&
+	    status == 0)
+		status = errno ? errno : EIO;
+	if (directory_fd >= 0 && close(directory_fd) != 0 && status == 0)
+		status = errno ? errno : EIO;
 	return status;
 }
 

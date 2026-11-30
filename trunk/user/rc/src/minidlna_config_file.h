@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 struct minidlna_config_values {
@@ -172,45 +173,40 @@ minidlna_config_values_are_safe(const struct minidlna_config_values *values)
 }
 
 
-/* Replace the active config only after a complete, durable staged write. */
+/* Publish through a pinned parent directory so path replacement cannot
+ * redirect the staged write or final rename through a symlink.
+ */
 static int
 minidlna_config_publish(const char *path,
 			const struct minidlna_config_values *values)
 {
-	static const char suffix[] = ".tmp.XXXXXX";
-	char *temporary_path = NULL;
-	size_t path_length;
+	char target_name[PATH_MAX], stage_name[64];
 	FILE *output = NULL;
-	int fd = -1;
-	int status = 0;
-
+	int directory_fd = -1, fd = -1, stage_created = 0, status = 0;
 	if (path == NULL || path[0] == '\0' ||
 	    !minidlna_config_values_are_safe(values))
 		return EINVAL;
-
-	path_length = strlen(path);
-	if (path_length > (size_t)-1 - sizeof(suffix))
-		return ENAMETOOLONG;
-	temporary_path = (char *)malloc(path_length + sizeof(suffix));
-	if (temporary_path == NULL)
-		return ENOMEM;
-	memcpy(temporary_path, path, path_length);
-	memcpy(temporary_path + path_length, suffix, sizeof(suffix));
-
-	fd = mkstemp(temporary_path);
+	directory_fd = config_file_open_parent_dir(path, target_name,
+						    sizeof(target_name));
+	if (directory_fd < 0)
+		return errno ? errno : EIO;
+	fd = config_file_create_staged_at(directory_fd, stage_name,
+					  sizeof(stage_name));
 	if (fd < 0) {
+		status = errno ? errno : EIO;
+		goto out;
+	}
+	stage_created = 1;
+	if (fchmod(fd, 0600) != 0) {
 		status = errno ? errno : EIO;
 		goto out;
 	}
 	output = fdopen(fd, "w");
 	if (output == NULL) {
 		status = errno ? errno : EIO;
-		close(fd);
-		fd = -1;
 		goto out;
 	}
 	fd = -1;
-
 	status = minidlna_config_write(output, values);
 	if (status == 0) {
 		errno = 0;
@@ -222,23 +218,28 @@ minidlna_config_publish(const char *path,
 	if (fclose(output) != 0 && status == 0)
 		status = errno ? errno : EIO;
 	output = NULL;
-
 	if (status == 0) {
 		errno = 0;
-		if (rename(temporary_path, path) != 0)
+		if (renameat(directory_fd, stage_name,
+			     directory_fd, target_name) != 0)
 			status = errno ? errno : EIO;
-		else if (config_file_sync_parent(path) != 0)
-			status = errno ? errno : EIO;
+		else {
+			stage_created = 0;
+			if (config_file_sync_fd(directory_fd) != 0)
+				status = errno ? errno : EIO;
+		}
 	}
-
 out:
 	if (output != NULL)
-		fclose(output);
+		(void)fclose(output);
 	if (fd >= 0)
-		close(fd);
-	if (status != 0 && config_file_unlink_staged(temporary_path) != 0)
+		(void)close(fd);
+	if (stage_created &&
+	    config_file_unlink_staged_at(directory_fd, stage_name) != 0 &&
+	    status == 0)
 		status = errno ? errno : EIO;
-	free(temporary_path);
+	if (directory_fd >= 0 && close(directory_fd) != 0 && status == 0)
+		status = errno ? errno : EIO;
 	return status;
 }
 
