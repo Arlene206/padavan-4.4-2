@@ -1,3 +1,11 @@
+## 2026-11-30 — Finalize p910nd test correction and refresh exact CI checkpoint
+
+- The p910nd source change `2e19995` returns immediately after `show_version()`; exact regression #46416850445 initially failed only because the test program was named `p910nd-version` while the daemon reports argv[0]. The test-only correction landed as `b7252a6`; exact rerun #46417107951 PASS.
+- LPRng source SHA `557845b` reached L3: XY-C1 #46415376371 completed Build XY-C1, TRX verification and artifact upload successfully. NFS source SHA `d2b93f7` XY #46416365728 and p910nd source SHA `2e19995` XY #46416850494 were still building at last poll.
+- Restored the exact handoff contract headings required by `check_ai_handoff_docs.py` after #46416691381 exposed the mismatch. The next AI docs Action must confirm this correction.
+
+---
+
 ## 2026-11-30 — Pin and verify the NFS-utils build archive
 
 - The NFS-utils 2.6.1 recipe disabled TLS certificate verification and skipped all archive integrity checks for both preexisting and downloaded tarballs.
