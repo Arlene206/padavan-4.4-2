@@ -138,8 +138,10 @@ lock_tests = (ROOT / "scripts/test_p910nd_sigpipe.c").read_text()
 for marker in (
     "test_timeout_parser_accepts_positive_decimal_values",
     "test_timeout_parser_rejects_partial_and_invalid_values",
+    "test_port_parser_defaults_and_accepts_documented_values",
+    "test_port_parser_rejects_malformed_or_ambiguous_arguments",
     'p910nd_parse_timeout_seconds("2147483648", &seconds)',
-    "p910nd timeout, lock-file and PID-file safety policies: PASS",
+    "p910nd port, timeout, lock-file and PID-file safety policies: PASS",
 ):
     assert marker in lock_tests, marker
 assert "p910nd_timeout_policy.h" in MAKEFILE
