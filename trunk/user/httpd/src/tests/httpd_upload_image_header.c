@@ -1,9 +1,11 @@
 #include <assert.h>
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "httpd_upload_image_header.h"
+#include "httpd_upload_nvram_header.h"
 
 #define TEST_IMAGE_HEADER_SIZE 64U
 #define TEST_IMAGE_MAGIC 0x27051956U
@@ -60,10 +62,43 @@ test_image_header_parser_accepts_unaligned_buffer(void)
 	assert(file_length == -1);
 }
 
+static void
+test_nvram_profile_length_must_fit_signed_long(void)
+{
+	long file_length = 17L;
+	const uint64_t simulated_mips_long_max = 0x7fffffffULL;
+
+	assert(httpd_upload_nvram_length_from_header(
+		0x7fffffffU, 0, simulated_mips_long_max, &file_length) == 0);
+	assert(file_length == 2147483647L);
+
+	file_length = 17L;
+	errno = 0;
+	assert(httpd_upload_nvram_length_from_header(
+		0x80000000U, 0, simulated_mips_long_max, &file_length) == -1);
+	assert(errno == EOVERFLOW);
+	assert(file_length == 17L);
+
+	/* HDR2 deliberately masks the 32-bit field down to its 24-bit length. */
+	assert(httpd_upload_nvram_length_from_header(
+		0xff123456U, 1, simulated_mips_long_max, &file_length) == 0);
+	assert(file_length == 0x123456L);
+
+	errno = 0;
+	assert(httpd_upload_nvram_length_from_header(
+		1U, 2, simulated_mips_long_max, &file_length) == -1);
+	assert(errno == EINVAL);
+	assert(httpd_upload_nvram_length_from_header(
+		1U, 0, simulated_mips_long_max, NULL) == -1);
+	assert(errno == EINVAL);
+}
+
+
 int
 main(void)
 {
 	test_image_header_parser_accepts_unaligned_buffer();
+	test_nvram_profile_length_must_fit_signed_long();
 	puts("HTTPD unaligned firmware image header regression: OK");
 	return 0;
 }

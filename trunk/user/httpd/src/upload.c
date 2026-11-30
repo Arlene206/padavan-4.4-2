@@ -21,6 +21,7 @@
 #include <string.h>
 #include <ctype.h>
 #include <stdint.h>
+#include <limits.h>
 #include <errno.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -34,6 +35,7 @@
 #include "common.h"
 #include "httpd.h"
 #include "httpd_upload_file.h"
+#include "httpd_upload_nvram_header.h"
 
 #ifndef O_BINARY
 #define O_BINARY	0
@@ -63,22 +65,26 @@ check_header_bz2(const char *buf, long *file_len)
 static int
 check_header_nvram(const char *buf, long *file_len)
 {
-	unsigned int raw_len;
+	uint32_t raw_len;
+	int extended_format;
+
 	memcpy(&raw_len, buf + 4, sizeof(raw_len));
-
 	if (strncmp(buf, PROFILE_HEADER_NEW, 4) == 0) {
-		*file_len = (long)(raw_len & 0xffffff);
-		return 0;
+		extended_format = 1;
+	} else if (strncmp(buf, PROFILE_HEADER, 4) == 0) {
+		extended_format = 0;
+	} else {
+		httpd_log("%s: Incorrect %s header!", "NVRAM restore", "profile");
+		return -1;
 	}
 
-	if (strncmp(buf, PROFILE_HEADER, 4) == 0) {
-		*file_len = (long)raw_len;
-		return 0;
+	if (httpd_upload_nvram_length_from_header(
+		raw_len, extended_format, (uint64_t)LONG_MAX, file_len) != 0) {
+		httpd_log("%s: Invalid %s length!", "NVRAM restore", "profile");
+		return -1;
 	}
 
-	httpd_log("%s: Incorrect %s header!", "NVRAM restore", "profile");
-
-	return -1;
+	return 0;
 }
 
 static int
