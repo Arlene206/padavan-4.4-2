@@ -1,3 +1,10 @@
+## 2026-11-30 — Fix LPD lock-order checker to inspect the successful reservation path
+
+- Exact LPRng workflow #46483712507 on `df6515d38fbf0e0ea0ccf9704d6485ce59f4eb93` compiled and passed all host policy binaries, including the new fail-closed printer-lock test. Its source checker then failed because the reservation slice contains an intentional early `file_unlock(lock)` in the already-busy rejection branch before the successful `MFP_busy=1` update.
+- Corrected the source contract to locate the successful busy-state publication first, then assert the corresponding busy-IP write and subsequent unlock. Production C source and policy tests are unchanged; exact LPRng rerun pending.
+
+---
+
 ## 2026-11-30 — Validate remote U2EC PipeHandle indices before descriptor access
 
 - The 32-bit and 64-bit U2EC URB dispatchers decoded peer-supplied PipeHandle nibbles for `ABORT_PIPE` and `RESET_PIPE`, subtracted encoding biases without checking sentinel values, then indexed configuration/interface/alternate/endpoint arrays. This bypassed existing bounds checks in other URB paths; malformed TCP requests could underflow indices or read beyond device-owned descriptor arrays.

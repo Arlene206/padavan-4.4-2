@@ -311,7 +311,10 @@ _reservation_end = main_body.index("childpid = fork()", _reservation_start)
 _reservation = main_body[_reservation_start:_reservation_end]
 assert _reservation.index("if (!lpd_printer_lock_is_held(lock))") < _reservation.index('nvram_invmatch("MFP_busy", "0")')
 assert _reservation.index("(void)close(clisockfd);") < _reservation.index("continue;")
-assert _reservation.index('nvram_set_int_temp("MFP_busy", 1)') < _reservation.index("file_unlock(lock)")
+_reservation_busy_set = _reservation.index('nvram_set_int_temp("MFP_busy", 1)')
+_reservation_busyip_set = _reservation.index('nvram_set_temp("u2ec_busyip",')
+_reservation_unlock = _reservation.index("file_unlock(lock)", _reservation_busy_set)
+assert _reservation_busy_set < _reservation_busyip_set < _reservation_unlock
 
 _rollback_check_start = source.index("static void\nlpd_rollback_failed_fork(void *context)")
 _rollback_check_open = source.index("{", _rollback_check_start)
