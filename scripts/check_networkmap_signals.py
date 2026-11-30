@@ -672,7 +672,6 @@ for token in (
     "networkmap_pid_file_publish(lock_retry_path, 709,",
     "networkmap_pid_file_publish(lock_interrupted_path, 710,",
     "networkmap_pid_file_publish(lock_error_path, 711,",
-    "networkmap_pid_file_flock_with_retry("
     "assert(errno == EINTR);",
     "NETWORKMAP_PID_FILE_MAX_INTERRUPTS + 1U",
     "assert_directory_empty(dir);",

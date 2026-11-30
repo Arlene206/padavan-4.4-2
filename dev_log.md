@@ -1,3 +1,11 @@
+## 2026-11-30 — Fix networkmap PID-lock test-token source in static checker
+
+- Parent main SHA: `cd093b056e7a38de11c8428447b75484f2b071c8`.
+- Exact networkmap run #46388595462 compiled and ran every GNU89/Werror ASan/UBSan fixture successfully, including the new PID-lock tests (`networkmap PID file atomic publish, symlink rejection and inode-owned cleanup: PASS)). The source checker itself passed the networkmap integration contracts, then failed only because a helper-symbol expectation was accidentally included in the PID test-source token tuple; Python concatenated it with the preceding adjacent string and looked for a non-existent combined string.
+- Keep the helper contract checked against `pid_policy`/its function body, and keep test tokens limited to test source. No production code or fixture logic changes. Exact networkmap and XY-C1 runs on this checker-only SHA are pending.
+
+---
+
 ## 2026-11-30 — Bound networkmap PID lifecycle flock interruptions
 
 - Parent main SHA: `3a1463843a070eed3c1aeab19926a07b4999c324`.
