@@ -49,6 +49,7 @@
 #include "comgt_baud_policy.h"
 #include "comgt_integer_policy.h"
 #include "comgt_duration_policy.h"
+#include "comgt_sleep_policy.h"
 
 
 
@@ -161,14 +162,9 @@ unsigned long htime(void) {
   return last_value;
 }
 
-/* I use select() 'cause CX/UX 6.2 doesn't have usleep().
-   On Linux, usleep() uses select() anyway.
-*/
+/* Keep serial pacing and modem-script delays complete across signals. */
 void dormir(unsigned long microsecs) {
-  struct timeval timeout;
-  timeout.tv_sec=microsecs/1000000L;
-  timeout.tv_usec=microsecs-(timeout.tv_sec*1000000L);
-  select(1,0,0,0,&timeout);
+  (void)comgt_sleep_microseconds(microsecs);
 }
 
 /* Tests for ENTER key */
@@ -1663,7 +1659,7 @@ int doscript(void) {
     else if(strcmp(token,"sleep")==0) {
       duration=getdvalue();
       if(duration<10000UL) dormir(10000UL*duration);
-      else sleep((unsigned int)(duration/100UL));
+      else (void)comgt_sleep_seconds(duration/100UL);
     }
     else {
       /* Humour is the spice of life. */

@@ -17,6 +17,8 @@ BAUD_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_baud_policy.h").read_text()
 TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy_test.c").read_text()
 BAUD_TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_baud_policy_test.c").read_text()
 DURATION_TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_duration_policy_test.c").read_text()
+SLEEP_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_sleep_policy.h").read_text()
+SLEEP_TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_sleep_policy_test.c").read_text()
 INTEGER_TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_integer_policy_test.c").read_text()
 RUNNER = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh").read_text()
 WORKFLOW = (ROOT / ".github/workflows/comgt-get-buffer.yml").read_text()
@@ -403,10 +405,31 @@ require("comgt_duration_to_microseconds(duration,&microseconds)" in compact_scri
         "dormir((unsignedlong)microseconds)" in compact_script,
         "flash microsecond conversion is not checked")
 require("if(duration<10000UL)dormir(10000UL*duration);" in compact_script and
-        "sleep((unsignedint)(duration/100UL))" in compact_script,
-        "sleep still narrows or multiplies an unchecked duration")
+        "comgt_sleep_seconds(duration/100UL)" in compact_script,
+        "short and long sleeps do not use bounded delay conversions")
 require("dormir(10000L*a)" not in compact_script and "sleep(a/100)" not in compact_script,
         "legacy narrowed duration arithmetic remains")
+
+dormir_start = SOURCE.index("void dormir(unsigned long microsecs)")
+dormir_end = SOURCE.index("\n}", dormir_start) + 2
+dormir_body = SOURCE[dormir_start:dormir_end]
+require("comgt_sleep_microseconds(microsecs)" in re.sub(r"\s+", "", dormir_body) and
+        "select(" not in dormir_body,
+        "modem pacing sleep can return early on EINTR")
+require("comgt_sleep_seconds(duration/100UL)" in compact_script and
+        "sleep((unsignedint)(duration/100UL))" not in compact_script,
+        "long COMGT sleep still loses its remaining delay on signals")
+for marker in ("errno != EINTR", "request = remaining",
+               "remaining.tv_sec == 0 && remaining.tv_nsec == 0",
+               "remaining.tv_nsec >= 1000000000L"):
+    require(marker in SLEEP_POLICY, f"signal-resilient sleep policy is missing {marker}")
+for marker in ("test_sleep_restarts_with_reported_remaining_time",
+               "test_sleep_retries_repeated_interruptions",
+               "test_sleep_accepts_interruption_after_deadline",
+               "test_sleep_preserves_non_interruption_errors",
+               "test_sleep_rejects_invalid_arguments_and_overflow"):
+    require(marker in SLEEP_TEST, f"sleep regression is missing {marker}")
+
 
 for marker in ("comgt_htime_value(const struct timespec *now",
                "comgt_htime_set(const struct timespec *now",
@@ -417,7 +440,7 @@ require("test_monotonic_htime_anchor_and_progress" in DURATION_TEST and
         "monotonic htime boundary regression is missing")
 htime_match = re.search(r"(?m)^unsigned long htime\(void\)\s*\{", SOURCE)
 require(htime_match is not None, "htime implementation is missing")
-htime_end = SOURCE.index("\n/* I use select()", htime_match.start())
+htime_end = SOURCE.index("\nvoid dormir(", htime_match.start())
 htime_body = SOURCE[htime_match.start():htime_end]
 require("clock_gettime(CLOCK_MONOTONIC" in htime_body and
         "comgt_htime_value(&monotonic_now,hstart,hset,&value)" in
