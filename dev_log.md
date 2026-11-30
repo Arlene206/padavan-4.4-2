@@ -1,3 +1,13 @@
+## 2026-11-30 — Parse p910nd idle timeout as a complete bounded integer
+
+- Parent main SHA: 4cc61a9ad441281756ed8265375905e30d9efd7a.
+- Defect: the -t option used sscanf(optarg, "%d", &timeoutparam). It accepted numeric prefixes such as 30junk or 3e2 as valid values and relied on an out-of-range %d conversion whose result is not safely representable as int.
+- Add p910nd_parse_timeout_seconds() using strtol(), explicit ERANGE/INT_MAX checks, complete-token validation, and a positive-only contract. Keep conventional leading/trailing whitespace and an optional plus sign accepted; preserve the caller's output on failure.
+- Add GNU89 regression cases for valid values, signs/whitespace, zero/negative/empty input, trailing garbage, decimal/scientific notation, INT_MAX overflow, very long overflow and null arguments. Pin the helper, CLI call site, test markers and Makefile dependency in the source checker/workflow; include the new policy header in push and PR path filters.
+- The standalone policy compile/run passed locally under GNU89 with -Wall -Wextra -Werror -fsanitize=address,undefined. The full repo runner and exact-SHA Actions remain pending. Same-source XY-C1 Build/TRX/artifact must all pass before claiming L3; no printer hardware test is claimed.
+
+---
+
 ## 2026-11-30 — Match RAETH PDMA RX two-byte offset to NET_IP_ALIGN
 
 - Parent main SHA: `dda4d3ba47c02502074fb4fc44b72f3b3a420662`.

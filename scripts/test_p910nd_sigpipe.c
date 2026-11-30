@@ -12,6 +12,7 @@
 #include "../trunk/user/p910nd/p910nd_io_policy.h"
 #include "../trunk/user/p910nd/p910nd_pidfile_policy.h"
 #include "../trunk/user/p910nd/p910nd_lock_policy.h"
+#include "../trunk/user/p910nd/p910nd_timeout_policy.h"
 #include <fcntl.h>
 #include <sys/stat.h>
 
@@ -690,6 +691,58 @@ test_pidfile_invalid_arguments_fail_before_consuming_stream(void)
 	assert(script.unlink_calls == 0);
 }
 
+static void
+test_timeout_parser_accepts_positive_decimal_values(void)
+{
+	int seconds = -1;
+
+	assert(p910nd_parse_timeout_seconds("1", &seconds) == 0);
+	assert(seconds == 1);
+	assert(p910nd_parse_timeout_seconds("+9", &seconds) == 0);
+	assert(seconds == 9);
+	assert(p910nd_parse_timeout_seconds(" 12 \t", &seconds) == 0);
+	assert(seconds == 12);
+	assert(p910nd_parse_timeout_seconds("2147483647", &seconds) == 0);
+	assert(seconds == INT_MAX);
+}
+
+static void
+test_timeout_parser_rejects_partial_and_invalid_values(void)
+{
+	const char *invalid_values[] = {
+		"", " ", "0", "-1", "30junk", "30.5", "3e2"
+	};
+	int seconds;
+	unsigned int i;
+
+	for (i = 0; i < sizeof(invalid_values) / sizeof(invalid_values[0]); ++i) {
+		seconds = 77;
+		errno = 0;
+		assert(p910nd_parse_timeout_seconds(
+			invalid_values[i], &seconds) == -1);
+		assert(errno == EINVAL);
+		assert(seconds == 77);
+	}
+
+	seconds = 77;
+	errno = 0;
+	assert(p910nd_parse_timeout_seconds("2147483648", &seconds) == -1);
+	assert(errno == ERANGE);
+	assert(seconds == 77);
+
+	errno = 0;
+	assert(p910nd_parse_timeout_seconds(
+		"999999999999999999999999999999999", &seconds) == -1);
+	assert(errno == ERANGE);
+	assert(seconds == 77);
+
+	errno = 0;
+	assert(p910nd_parse_timeout_seconds(NULL, &seconds) == -1);
+	assert(errno == EINVAL);
+	assert(p910nd_parse_timeout_seconds("1", NULL) == -1);
+	assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
@@ -703,6 +756,8 @@ main(void)
 	test_pidfile_open_rejects_symlink_without_truncating_target();
 	test_pidfile_open_rejects_hard_link_before_truncation();
 	test_pidfile_open_truncates_only_validated_owned_regular_file();
+	test_timeout_parser_accepts_positive_decimal_values();
+	test_timeout_parser_rejects_partial_and_invalid_values();
 	test_lock_metadata_requires_owned_private_regular_inode();
 	test_lock_acquire_retries_eintr_with_a_hard_limit();
 	test_lock_open_rejects_symbolic_links();
@@ -739,6 +794,6 @@ main(void)
 	assert(write(sockets[0], &byte, sizeof(byte)) == -1);
 	assert(errno == EPIPE);
 	assert(close(sockets[0]) == 0);
-	puts("p910nd lock-file and PID-file safety policies: PASS");
+	puts("p910nd timeout, lock-file and PID-file safety policies: PASS");
 	return 0;
 }

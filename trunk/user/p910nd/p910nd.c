@@ -133,6 +133,7 @@
 #include "p910nd_io_policy.h"
 #include "p910nd_pidfile_policy.h"
 #include "p910nd_lock_policy.h"
+#include "p910nd_timeout_policy.h"
 
 #ifdef	USE_LIBWRAP
 #include	"tcpd.h"
@@ -953,7 +954,7 @@ int main(int argc, char *argv[])
 			show_version();
 			break;
 		case 't':
-			if ((sscanf(optarg, "%d", &timeoutparam) != 1) || (timeoutparam <= 0)) {
+			if (p910nd_parse_timeout_seconds(optarg, &timeoutparam) < 0) {
 				fprintf(stderr, "invalid timeout value\n");
 				usage();
 			}

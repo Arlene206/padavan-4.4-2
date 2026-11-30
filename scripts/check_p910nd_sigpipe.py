@@ -10,6 +10,7 @@ POLICY = (ROOT / "trunk/user/p910nd/p910nd_sigpipe_policy.h").read_text()
 ACCEPT_POLICY = (ROOT / "trunk/user/p910nd/p910nd_accept_policy.h").read_text()
 IO_POLICY = (ROOT / "trunk/user/p910nd/p910nd_io_policy.h").read_text()
 PID_POLICY = (ROOT / "trunk/user/p910nd/p910nd_pidfile_policy.h").read_text()
+TIMEOUT_POLICY = (ROOT / "trunk/user/p910nd/p910nd_timeout_policy.h").read_text()
 MAKEFILE = (ROOT / "trunk/user/p910nd/Makefile").read_text()
 
 
@@ -26,6 +27,7 @@ def compact_c(text):
 assert '#include "p910nd_sigpipe_policy.h"' in SOURCE
 assert '#include "p910nd_accept_policy.h"' in SOURCE
 assert '#include "p910nd_pidfile_policy.h"' in SOURCE
+assert '#include "p910nd_timeout_policy.h"' in SOURCE
 assert "p910nd_open_pidfile" in PID_POLICY
 
 main_start = SOURCE.index("int main(")
@@ -38,6 +40,21 @@ assert re.search(
 install_at = main_compact.index("p910nd_install_sigpipe_policy()")
 assert install_at < main_compact.index("server(lpnumber)")
 assert install_at < main_compact.index("one_job(lpnumber)")
+
+timeout_policy = compact(TIMEOUT_POLICY)
+assert "strtol(text, &end, 10)" in timeout_policy
+assert "end == text" in timeout_policy
+assert "errno == ERANGE || value > (long)INT_MAX" in timeout_policy
+assert "value <= 0" in timeout_policy
+assert "isspace((unsigned char)*end)" in timeout_policy
+assert "if (*end != '\\0')" in timeout_policy
+assert "*seconds = (int)value" in timeout_policy
+
+timeout_case_at = main.index("case 't':")
+timeout_case_end = main.index("break;", timeout_case_at)
+timeout_case = compact_c(main[timeout_case_at:timeout_case_end])
+assert "p910nd_parse_timeout_seconds(optarg,&timeoutparam)<0" in timeout_case
+assert "sscanf(optarg" not in timeout_case
 
 accept_policy = compact(ACCEPT_POLICY)
 for error_name in (
@@ -92,6 +109,15 @@ assert "p910nd_byte_count_add" in io_policy
 assert "if (amount > ULLONG_MAX - total)" in io_policy
 
 lock_tests = (ROOT / "scripts/test_p910nd_sigpipe.c").read_text()
+for marker in (
+    "test_timeout_parser_accepts_positive_decimal_values",
+    "test_timeout_parser_rejects_partial_and_invalid_values",
+    'p910nd_parse_timeout_seconds("2147483648", &seconds)',
+    "p910nd timeout, lock-file and PID-file safety policies: PASS",
+):
+    assert marker in lock_tests, marker
+assert "p910nd_timeout_policy.h" in MAKEFILE
+
 assert "test_io_retry_budget_rejects_persistent_eintr" in lock_tests
 pid_policy = compact_c(PID_POLICY)
 assert "p910nd_pidfile_metadata_valid" in pid_policy
