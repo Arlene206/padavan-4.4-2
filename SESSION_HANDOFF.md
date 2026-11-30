@@ -2,30 +2,31 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current main parent `3fd251c4f2f3f4e52e14bdfd32a3e002e7400a4a`.
+- Repository: `Arlene206/padavan-4.4-2`; main source checkpoint `282165921bc126e7a1f128d6b123092e3d8110ff`.
 - Startup recovery completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
 
 ## Verified milestones
 
 - Shared POSIX file-lock regression #46455572347 PASS on `22039e5a`.
-- Networkmap default-goal fix `ada72019`: source regression #46456926642 and Process #46456926633 PASS. Exact XY-C1 #46456926718 on `ada72019` was still in progress at the last poll.
+- Networkmap default-goal fix `ada72019`: source regression #46456926642 PASS; exact XY-C1 workflow #46456926718 completed SUCCESS, including target build/TRX/artifact validation.
 - AI archive-index correction `5d7eeaae`: exact AI workflow #46457686958 PASS.
-- HTTPD syscmd PATH fix `3fd251c4`: focused HTTPD #46458077853, HTTPD security #46458077716 and AI docs #46458077779 PASS. XY-C1 #46458077712 was still in progress at ccache setup; Build/TRX/artifact not yet confirmed.
+- HTTPD syscmd PATH fix `3fd251c4`: focused HTTPD #46458077853, HTTPD security #46458077716 and AI docs #46458077779 PASS. Exact XY-C1 #46458077712 was still IN_PROGRESS at the last poll; do not infer L3 from the independent networkmap SHA.
+- LPRng legacy PID-file bounded-read source/test commit `28216592`: all GNU89/ASan/UBSan binaries compiled and their tests passed, but the source integration checker failed on a whitespace-sensitive assertion; see active task.
 
 ## Active task
 
-- LPRng legacy PID-file fallback wrapped the shared `process_io_read()` (already bounded to eight EINTR retries) in an outer `while(errno == EINTR)`/do-while loop. Continuous signal interruption could therefore reset the retry budget forever while reading old PID-only pidfiles.
-- Added `lpd_pidfile_read_legacy_bounded()` to read the bounded record and overflow probe under one explicit policy; the caller propagates retry-budget exhaustion without a second EINTR loop. Regression covers retry success, exhaustion, non-EINTR errors and oversized records; the SIGCHLD source checker forbids an outer retry loop.
+- The exact LPRng run #46459615020 failed only at `scripts/check_lprng_sigchld.py:47`: it expected the literal contiguous text `process_io_system_read, NULL`, while the valid call is wrapped across source lines. Correct the checker to test the two tokens independently; this does not change production C.
+- Production change adds `lpd_pidfile_read_legacy_bounded()`, eliminating the second outer EINTR loop that could reset the shared eight-interruption budget indefinitely. Regression coverage includes successful retry, retry exhaustion, non-EINTR failure and oversized records.
 
 ## Verification boundary
 
-- LPRng legacy PID-file reader correction is the current source delta; exact GNU89/ASan/UBSan workflow and XY-C1 Build/TRX/artifact are pending.
-- Networkmap #46456926718 and HTTPD PATH #46458077712 XY-C1 runs were still in progress at their last polls. L3 requires Build, TRX and artifact upload to pass on one exact production SHA.
+- LPRng focused workflow #46459615020: FAILED at checker-only whitespace assertion after the GNU89/ASan/UBSan test steps; correction is the current next commit and requires an exact rerun.
+- XY-C1 #46459614970 and companion workflows launched on `28216592` were IN_PROGRESS at the last poll. L3 requires Build, TRX and artifact upload on one exact production SHA.
 - Physical-router L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-Check the exact LPRng SIGCHLD regression and XY-C1 Build/TRX/artifact runs for the current main SHA. Diagnose failures from logs; pending target builds do not block independent userland work. Do not repeat startup recovery or modify the frozen backup.
+Check the LPRng exact-SHA rerun and XY-C1 Build/TRX/artifact for the latest main SHA. Diagnose failures from their job logs; do not wait on pending builds before continuing independent userland fixes. Do not repeat startup recovery or modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 

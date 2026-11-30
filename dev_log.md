@@ -1,3 +1,10 @@
+## 2026-11-30 — Correct LPRng bounded PID-reader source assertion
+
+- Exact LPRng workflow #46459615020 on `282165921bc126e7a1f128d6b123092e3d8110ff` compiled and ran the GNU89/ASan/UBSan regression binaries, then failed in the integration checker because it searched for the single-line literal `process_io_system_read, NULL`; the actual call wraps the arguments across lines.
+- Relaxed the source assertion to check the callback and NULL argument separately. This is a checker-only correction; no production source behavior changed. Exact-head rerun pending.
+
+---
+
 ## 2026-11-30 — Keep LPRng legacy PID-file reads within the EINTR budget
 
 - `read_lpd_pidfile_legacy()` wrapped the shared `process_io_read()` helper in its own EINTR retry loops. The shared helper already retries eight interruptions before returning EINTR; the outer loop reset that budget indefinitely under a continuous signal stream.

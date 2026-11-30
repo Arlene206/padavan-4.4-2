@@ -44,7 +44,8 @@ legacy_reader = source[legacy_start:legacy_end]
 legacy_policy = Path("trunk/user/LPRng/src/src/include/lpd_pidfile_policy.h").read_text()
 legacy_test = Path("trunk/user/LPRng/src/src/tests/lpd_pidfile_policy.c").read_text()
 assert "lpd_pidfile_read_legacy_bounded(" in legacy_reader
-assert "process_io_system_read, NULL" in legacy_reader
+assert "process_io_system_read," in legacy_reader
+assert "NULL) < 0" in legacy_reader
 assert "process_io_read(" not in legacy_reader
 assert "if (errno == EINTR)" not in legacy_reader
 assert "while (used <" not in legacy_reader
