@@ -1,3 +1,10 @@
+## 2026-11-30 — Verify same-process SysV semaphore reinitialization
+
+- The existing public-API regression proved that a forked child attaching to a parent-held SysV binary semaphore does not release the parent's lock. Added a same-process repeated `bin_sem_init()` call immediately after `bin_sem_wait()`, asserting `GETVAL` remains zero before and after reinitialization.
+- This exercises the EEXIST attach path without using the private `semid_bs` global and preserves the child-process attach test. Exact GNU89/Werror ASan/UBSan workflow result pending; no L2 closure until that exact run passes.
+
+---
+
 ## 2026-12-01 — Preserve COMGT format-string whitespace in source contracts
 
 - Exact COMGT run #46505352279 on `41bb8afec119c4be85e781dc8e3b1d4c64f8843d` passed the shell/C regressions, including the bounded GET, string, serial I/O, WAITFOR, token, command/path, COM-device and long-diagnostic tests. The checker then falsely rejected `printwhere()`: its whitespace compaction also removed the significant space inside the C format string `"@%04d "`.

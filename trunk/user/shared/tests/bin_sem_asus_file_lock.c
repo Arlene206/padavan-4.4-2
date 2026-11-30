@@ -252,9 +252,13 @@ static void test_bin_sem_init_preserves_a_live_lock(void)
 	assert(semid >= 0);
 	assert(semctl(semid, 0, GETVAL, argument) == 1);
 
-	/* A child attaching while the parent owns the lock must not release it. */
+	/* Reinitializing the lock owner must attach without releasing its lock. */
 	assert(bin_sem_wait() == 0);
 	assert(semctl(semid, 0, GETVAL, argument) == 0);
+	assert(bin_sem_init() == 0);
+	assert(semctl(semid, 0, GETVAL, argument) == 0);
+
+	/* A child attaching while the parent owns the lock must not release it. */
 	child = fork();
 	assert(child >= 0);
 	if (child == 0)

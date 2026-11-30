@@ -2,35 +2,35 @@
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main for this checker correction: `41bb8afec119c4be85e781dc8e3b1d4c64f8843d`. Main-only complete-tree commits, one complete Git tree per logical task, non-forced ref updates with expected SHA. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Startup recovery is complete; do not repeat it.
-- The full chronological `dev_log.md` history is intact (92 records); future entries must be prepended, never replace the history.
+- Repository `Arlene206/padavan-4.4-2`; parent main for this slice: `34323bd2f85d58666d827d4757ce680cee8ed123`. Main-only complete-tree commits, one parent SHA, non-forced expected-SHA ref update. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Startup recovery is complete; do not repeat it.
+- The full chronological `dev_log.md` history is intact; prepend future entries, never replace the history.
 
 ## Exact-SHA evidence
 
-- FRP lifecycle #46504514173 and AI handoff contract #46504514015 both PASS on `1bf8548fc9901b666e8918079a301eb38f0a851b`; the PID allocator fixture and restored log are validated on that exact SHA.
-- XY-C1 run #46503842297 on production-input SHA `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06` completed successfully. The exact job steps `Build XY-C1`, `Verify TRX output` and artifact upload all concluded SUCCESS. Artifact `XY-C1-firmware-f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06` is ID `15418413774` (12,877,945 bytes; not expired). L3 is verified for that production SHA; no physical router L4 claim.
-- COMGT run #46505352279 on `41bb8afec119c4be85e781dc8e3b1d4c64f8843d`: shell/C tests passed, then the source checker failed at `long script source lines bypass bounded diagnostic composition`. This was a checker false negative: it stripped all whitespace from function text, including meaningful spaces inside C string literals. This commit tests format-bearing calls against raw function source in `printwhere()`, `dodump()` and `serror()`, while retaining whitespace-insensitive checks for code-only fragments. Exact rerun pending.
-- AI handoff contract #46505352363 completed PASS on `41bb8afec119c4be85e781dc8e3b1d4c64f8843d`. XY-C1 run #46505352189 on the same SHA was IN_PROGRESS at last inspection; this checker/log/handoff-only change is not itself a new production-build claim.
+- COMGT run #46505897312 on `34323bd2f85d58666d827d4757ce680cee8ed123` PASS. The checker now preserves meaningful whitespace inside format strings when inspecting `printwhere()`, `dodump()` and `serror()`; all source-contract checks completed.
+- AI handoff contract #46505897392 on `34323bd2f85d58666d827d4757ce680cee8ed123` PASS. MiniUPnP NFQUEUE #46505897457, UDP #46505897308, select #46505897299 and 802.1x #46505897505 also PASS.
+- FRP lifecycle #46504514173 and AI docs #46504514015 PASS on `1bf8548fc9901b666e8918079a301eb38f0a851b`.
+- XY-C1 L3 is verified on production SHA `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06`, run #46503842297: Build XY-C1, TRX verification and artifact upload all SUCCESS. Artifact ID `15418413774`, 12,877,945 bytes, not expired. This does not claim L3 for later docs/test-only descendants or physical router L4.
+- Shared SysV semaphore P2 is the next focus. Existing test already proves a child process attaching to a held semaphore does not reset it; this slice adds same-process repeated-init coverage before the fork attach. The dedicated workflow watches this test path.
 
 ## Active task
 
-- Verify the COMGT source checker on the new exact main SHA. The host shell/C regressions already passed on the parent; close this task only after the repaired checker and the complete workflow pass.
-- Then validate the pending shared POSIX file-lock and SysV binary-semaphore work. `bin_sem_init()` must initialize only a newly created semaphore set and must attach to an existing set without issuing `SETALL`; use the public SysV API in tests. Inspect the dedicated `shared-file-lock-regression` workflow and secure exact-SHA coverage before closing the P2 item.
+- Verify `bin_sem_init()` re-entry semantics under a live lock. After `bin_sem_wait()`, call `bin_sem_init()` again in the same process and assert `GETVAL` remains 0; then preserve the existing child-process attach and GETVAL assertions. This checks both same-process and cross-process EEXIST attach paths without referencing private global `semid_bs`.
+- Run the dedicated GNU89/Werror ASan/UBSan `shared-file-lock-regression` workflow on the exact commit. Only after PASS, update the P2 roadmap item to VERIFIED L2. No firmware-build or hardware L4 claim is needed for this isolated host regression.
 
 ## Verification boundary
 
-- COMGT is not PASS until the new exact-head workflow runs through all source/workflow assertions.
-- FRP and AI docs have exact PASS evidence on `1bf8548fc9901b666e8918079a301eb38f0a851b`.
-- XY-C1 L3 is verified on `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06`; it is not a claim about later source SHAs. No hardware L4 claim.
-- Current main before this commit: `41bb8afec119c4be85e781dc8e3b1d4c64f8843d`. No unrelated target/runtime verification is inferred.
+- Current COMGT source-contract and host regression are exact-SHA PASS on `34323bd2f85d58666d827d4757ce680cee8ed123`.
+- The shared SysV regression change is pending its dedicated exact-head workflow.
+- Existing XY-C1 L3 evidence remains tied to `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06`; no later firmware-input SHA is implied.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-SHA COMGT Actions for this checker correction. Diagnose any remaining checker or regression failure from the job log; then complete the shared POSIX file-lock/SysV semaphore validation while independent workflows run. Do not redo startup recovery or touch the frozen backup.
+Fetch live main and exact-head shared-file-lock Actions. Fix any sanitizer/test failure without weakening the live-lock assertions. If PASS, mark the SysV P2 as verified L2 and continue with the next concrete stability/security issue. If pending, work an independent issue rather than waiting. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
-Preserve the historical ledger below and the entire development-log history. No documentation-only no-op commits.
+Preserve the historical ledger and full `dev_log.md`. Handoff/log updates are conditional on material progress; do not create documentation-only no-op commits.
 
 # Cross-session execution mandate
 
