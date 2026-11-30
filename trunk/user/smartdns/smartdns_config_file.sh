@@ -16,7 +16,7 @@ smartdns_temp_file_create()
 	[ -d "$_smartdns_temp_parent" ] && [ ! -L "$_smartdns_temp_parent" ] || return 1
 	_smartdns_temp_attempt=0
 	while [ "$_smartdns_temp_attempt" -lt 32 ]; do
-		_smartdns_temp_dir="$_smartdns_temp_parent/.$_smartdns_temp_name.tmp.$.$_smartdns_temp_attempt"
+		_smartdns_temp_dir="$_smartdns_temp_parent/.$_smartdns_temp_name.tmp.$$.$_smartdns_temp_attempt"
 		if (umask 077; mkdir -m 0700 "$_smartdns_temp_dir") 2>/dev/null; then
 			_smartdns_temp_file="$_smartdns_temp_dir/stage"
 			if (umask 077; : > "$_smartdns_temp_file") 2>/dev/null; then
