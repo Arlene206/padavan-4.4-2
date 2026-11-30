@@ -1,3 +1,11 @@
+## 2026-11-30 — Include MTD backup regression in pull-request path filters
+
+- Parent main SHA: `0bcf948bd9299e1849e0e60a554f2e53da67ad56`; this one-file CI trigger correction and its handoff/roadmap/log status form one atomic documentation/CI commit.
+- The prior MTD workflow update added `mtd_storage_backup_failure.sh` to the push path filter and executed it successfully, but the parallel `pull_request.paths` list still omitted that fixture. A PR editing only the backup test could therefore skip the workflow. Added the same path to the PR filter.
+- Exact parent MTD run #46344952681 PASS for both save and backup regressions and source contract. AI docs #46344952875 and all triggered MiniUPnP, 802.1x, GPIO, HTTPD and Process checks PASS; USB hotplug #46344952958 and XY-C1 #46344952721 were still in progress. The same-SHA XY-C1 build, TRX and artifact steps had not started yet.
+- The workflow path-filter correction itself triggers a new exact-SHA MTD workflow; its result is pending. No production source changed in this follow-up.
+
+---
 ## 2026-11-30 — Propagate MTD backup plaintext-cleanup failures
 
 - Parent main SHA: `4a195731f7d3417122ab5d8482df85406d9fdb24`; production backup status handling, injected cleanup/retry regression, source contract, existing MTD Actions workflow, module dashboard, handoff and root log form one atomic commit.

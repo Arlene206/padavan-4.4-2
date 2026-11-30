@@ -14,6 +14,7 @@ on:
       - "scripts/check_mtd_storage_save.py"
       - "trunk/user/scripts/files/sbin/mtd_storage.sh"
       - "trunk/user/scripts/tests/mtd_storage_save_retry.sh"
+      - "trunk/user/scripts/tests/mtd_storage_backup_failure.sh"
 
 permissions:
   contents: read
