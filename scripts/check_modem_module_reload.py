@@ -269,7 +269,7 @@ assert "return errno > 0 ? errno : EIO;" in wan_config
 ndis_start = body(USB, "launch_wan_usbnet(")
 assert "NDIS node metadata is unreadable" in ndis_start
 assert "modem_wan_start_status(node_selection_status, identity_status)" in ndis_start
-ndis_stop = body(USB, "stop_wan_usbnet(")
+ndis_stop = body(USB, "\nstop_wan_usbnet(")
 assert "if (errno == ENOENT)" in ndis_stop
 assert "cannot read USB modem NDIS node metadata during stop" in ndis_stop
 assert "return errno;" in ndis_stop

@@ -11,15 +11,14 @@
 
 ## Active task
 
-- The USB modem metadata fix on `15ed6b54adcbe333ccf6c460b985482328a437e4` makes ENOENT the only status that permits automatic tty/NDIS fallback. Corrupt, symlinked, permission-denied and I/O-failed metadata now propagates through selection, WAN start and stop. GNU89 policy regression binaries passed in the USB workflow before its static checker failed.
-- Three exact-main push workflows failed on checker-only assertions, not production runtime regressions:
-  - USB modem identity #46411766134: `check_modem_module_reload.py` selected an earlier call site for `get_modem_ndis_ifname()`, so the function-body contract missed the existing `errno = 0` success reset.
-  - XY-C1 firmware validation #46411766188: `check_modem_wan_start_status.py:1662` still required `if(status!=0)continue;`, which contradicts the new fail-closed error propagation.
-  - Process lifecycle regression #46411766720: same stale WAN-status checker assertion as XY-C1.
-- On that same SHA, AI handoff #46411766223, 802.1x #46411766848, detect_link #46411766148, MiniUPnP NFQUEUE #46411766169, WAN DHCP callback #46411766177, WAN teardown #46411766271, MiniUPnP select #46411766312, MiniUPnP UDP #46411766181, Process inventory #46411766143, HTTPD security #46411766227 and NVRAM transaction audit #46411766211 passed.
-- The XY-C1 job stopped before the firmware-input detector, Build XY-C1, TRX verification and artifact upload. L3 is therefore unverified for this production change; L4 remains unverified.
+- Production fix `15ed6b54adcbe333ccf6c460b985482328a437e4` makes ENOENT the only status that permits USB modem TTY/NDIS fallback; GNU89 regression binaries passed on the initial exact-head run.
+- Checker correction commit `f47edd3652f594c5dc9f41838879e8c9dafdb373` corrected two stale source assertions but exact-head validation exposed one more call-site extraction bug in the NDIS stop contract, and the AI handoff checker requires the exact heading `## Exact first action for the next GPT`.
+- USB modem identity #46412752870 failed only at `check_modem_module_reload.py` because its new stop-function extraction matched an earlier call site; use the definition newline anchor just as for `get_modem_ndis_ifname()`. The preceding C/runtime steps passed.
+- AI handoff docs #46412752986 failed on the missing exact heading string; this checkpoint corrects it.
+- Process lifecycle fail-closed regression #46412752879 PASS; 802.1x #46412752842, MiniUPnP NFQUEUE #46412752991, Firewall startup #46412753171, WAN route #46412752636, MiniUPnP UDP #46412752650 and select #46412753590 PASS on f47 SHA.
+- XY-C1 #46412752775 was IN_PROGRESS at last check. Exact source firmware Build/TRX/artifact are not yet confirmed on the USB production SHA; no L3/L4 claim.
 
-## Exact first action
+## Exact first action for the next GPT
 
 After the checker-only correction lands on main, inspect exact-head push runs for `USB modem WDM/NDIS physical identity stability`, `Process inventory and lifecycle fail-closed regression`, `XY-C1 Firmware Validation` and `AI handoff documentation contract`. Diagnose the first failing step if any; do not count earlier/stale-SHA results. Require Build XY-C1, TRX verification and artifact upload on one exact production-source SHA before claiming L3. If these checks pass, resume the next repository-wide stability/security item from the ranked roadmap rather than revisiting the completed USB metadata audit.
 

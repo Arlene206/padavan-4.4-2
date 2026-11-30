@@ -1,3 +1,10 @@
+## 2026-11-30 — Correct USB modem stop checker and required handoff heading
+
+- Exact parent main SHA: `f47edd3652f594c5dc9f41838879e8c9dafdb373`. USB identity #46412752870 passed all preceding runtime/compiler steps and failed only because the stop-contract body extractor matched an earlier call site; anchor it to the function-definition newline as done for the NDIS selector. AI handoff docs #46412752986 also required the exact next-action heading, which is now restored.
+- Process lifecycle #46412752879 and companion 802.1x, firewall, WAN route and MiniUPnP checks passed on the parent SHA. XY-C1 #46412752775 was still running; this checker/docs repair does not change firmware sources.
+
+---
+
 ## 2026-11-30 — Align USB modem metadata checkers with ENOENT-only fallback
 
 - Exact parent main SHA: `15ed6b54adcbe333ccf6c460b985482328a437e4`. USB modem identity run #46411766134 compiled and executed all GNU89 modem node/identity regression binaries successfully, then failed because the new static checker extracted the earlier call site instead of the `get_modem_ndis_ifname()` definition before asserting its success errno reset.
