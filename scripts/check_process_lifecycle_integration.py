@@ -968,6 +968,19 @@ assert "if (vpn_client_stop_status != 0 && stop_status == 0)" in flash
 assert "if (vpn_server_stop_status != 0 && stop_status == 0)" in flash
 assert "if (residual_stop_status != 0 && stop_status == 0)" in flash
 assert "VPN client/server or residual L2TP/PPP services did not stop" in flash
+assert "upnp_stop_status = stop_upnp();" in flash
+assert "if (upnp_stop_status != 0)" in flash
+assert "service_stop_status = stop_services(0);" in flash
+assert "if (upnp_stop_status != 0 || service_stop_status != 0)" in flash
+assert "MiniUPnPd did not stop" in flash
+upnp_stop = flash.index("upnp_stop_status = stop_upnp();")
+upnp_errno = flash.index("saved_errno = firmware_update_stop_first_errno(\\n\\t\\tupnp_stop_status", upnp_stop)
+services_stop = flash.index("service_stop_status = stop_services(0);", upnp_stop)
+stop_gate = flash.index("if (upnp_stop_status != 0 || service_stop_status != 0)", services_stop)
+assert upnp_stop < upnp_errno < services_stop < stop_gate
+assert stop_gate < flash.index("eapol_stop_status = stop_auth_eapol();")
+assert stop_gate < flash.index("storage_save_time(60)")
+assert stop_gate < flash.index('eval("/tmp/mtd_write", "-r", "write", FW_IMG_NAME, FW_MTD_NAME)')
 assert flash.index("vpn_server_lifecycle_lock_acquire()") < flash.index("stop_vpn_client_under_lifecycle_lock()")
 assert flash.index("stop_vpn_client_under_lifecycle_lock()") < flash.index("stop_vpn_server_under_lifecycle_lock()")
 assert flash.index("stop_vpn_server_under_lifecycle_lock()") < flash.index("kill_services(svcs, 6, 1)")
