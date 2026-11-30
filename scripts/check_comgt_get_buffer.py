@@ -23,6 +23,17 @@ require(match is not None, "doget definition is missing")
 end = SOURCE.index("\nvoid doprint(int channel)", match.start())
 doget = SOURCE[match.start():end]
 
+hard_match = re.search(r"(?m)^void gethardstring\(void\)\s*\{", SOURCE)
+require(hard_match is not None, "gethardstring definition is missing")
+hard_end = SOURCE.index("\n}\n", hard_match.start()) + 2
+hard_string = SOURCE[hard_match.start():hard_end]
+require("comgt_get_buffer_append(string, sizeof(string), &used, &truncated," in hard_string,
+        "hard-string token bypasses the bounded append policy")
+require('serror("Hard string too long",7);' in hard_string,
+        "overlong hard-string tokens must fail closed")
+require("string[a++]" not in hard_string and "string[a]=0" not in hard_string,
+        "unbounded hard-string writes remain")
+
 require('#include "comgt_get_buffer_policy.h"' in SOURCE,
         "production source does not include the bounded append policy")
 require("size_t used = 0;" in doget and "int truncated=0;" in doget,

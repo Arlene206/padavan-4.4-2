@@ -1,3 +1,11 @@
+## 2026-11-30 — Bound comgt hard-string token parsing
+
+- A second fixed-buffer write was present in gethardstring(): it copied an arbitrary non-whitespace script token into the same 1024-byte global string using string[a++] with no capacity check. An oversized COMGT script token (notably OPEN com's unquoted device argument) could overwrite adjacent state.
+- The parser now uses the bounded append policy already introduced for modem GET responses and fails closed with a script error before exceeding the buffer. The shared C regression covers the 1023-byte payload ceiling and safe terminator; the source contract now verifies the parser uses that helper.
+- The exact-parent comgt host regression #46492564368 and AI handoff contract #46492566236 PASS on ae087f1...; XY-C1 #46492564905 detected production input changes and was still building at last poll. New exact-head comgt/XY validation is pending.
+
+---
+
 ## 2026-11-30 — Bound comgt modem GET response accumulation
 
 - doget() read serial-modem bytes into the fixed 1024-byte global string with string[b++] = c and no bound check. An unterminated or oversized modem response could write beyond the buffer and corrupt adjacent process state.

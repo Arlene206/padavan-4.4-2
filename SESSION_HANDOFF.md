@@ -3,34 +3,34 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2. Live main before this checker-only repair: f0ea9041f52eb2eebf086a58afc93549d287dfa2. PoPToP production fix was introduced in 419ae068d200d2d944210a76151bab986564848a; the current task repairs its Python source-contract checker.
-- Main parent for this comgt source slice: a1f9aaa25600606d93429c344de5e7eb4ea6de38. The atomic implementation commit adds bounded serial GET capture, its regression, dedicated CI, and XY-C1 production-input coverage.
+- Main parent for this hard-string parser slice: ae087f1e7b873a13079ed0e3c43aa93939a67e2e. This commit closes an additional unbounded script-token write using the shared bounded buffer helper.
 - Startup recovery was completed once. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never write to it. PR #1 remains closed/unmerged. Direct-to-main only; no branches or PRs.
 
 ## Recent exact-SHA evidence
 
-- PoPToP source change 419ae068d200d2d944210a76151bab986564848a host C regression PASS; checker fix a1f9aaa25600606d93429c344de5e7eb4ea6de38 PoPToP host #46491353084 PASS and AI handoff contract #46491352766 PASS.
-- On a1f9aaa25600606d93429c344de5e7eb4ea6de38, MiniUPnP NFQUEUE #46491353086, select #46491352809, UDP #46491352707 and 802.1x #46491352710 PASS.
-- Same-SHA XY-C1 #46491353322 completed successfully, but Build XY-C1, TRX verification and artifact upload were all SKIPPED because this checker/docs-only SHA did not change production inputs. It is not firmware validation for PoPToP.
-- Previous source-input XY-C1 run #46489969545 for PoPToP production SHA 419ae068... was still building at last observation; no completed Build/TRX/artifact evidence was available then.
-- Earlier PoPToP checker attempts 7e19b9f... and f0ea904... failed only at the brittle source-boundary marker; the corrected checker on a1f9aaa... passed. Preserve that history for traceability.
+- PoPToP host regression and source contract #46491353084 PASS on a1f9aaa25600606d93429c344de5e7eb4ea6de38; AI handoff contract #46491352766 PASS.
+- comgt bounded modem GET host workflow #46492564368 PASS on ae087f1e7b873a13079ed0e3c43aa93939a67e2e. AI handoff contract #46492566236 PASS; MiniUPnP NFQUEUE #46492564387, select #46492564329 and UDP #46492564613 PASS; 802.1x #46492564770 PASS.
+- Same-SHA XY-C1 #46492564905 detected production input changes successfully and was still executing Build XY-C1 at last poll; TRX and artifact were pending. Do not claim L3 until all three steps complete.
+- Previous XY-C1 #46491353322 on a1f9aaa... skipped Build/TRX/artifact because only checker/docs changed; it is not a firmware validation for PoPToP. The newer ae087f1... source commit properly triggers production build.
 
 ## Active task
 
-- Current production task: comgt-0.32 serial modem get. The old doget() appended unbounded input bytes to its fixed 1024-byte global response buffer. The new bounded helper stores at most 1023 data bytes plus NUL, drains excess bytes until the requested terminator/timeout, and reports truncation via resultcode=-1.
-- The C policy test compiles and passes locally with GNU89/Werror. ASan/UBSan cannot initialize in this container because its shadow-memory reservation fails; dedicated GitHub CI is configured to run the sanitizer version and exact-head result is pending.
-- The XY-C1 workflow now watches the entire comgt production directory and its dedicated host validation, so the source SHA should invoke Build/TRX/artifact rather than skip.
+- comgt-0.32: bounded modem GET response capture is implemented in doget(); excess bytes are drained, the buffer remains NUL-terminated, and truncated responses return resultcode=-1.
+- Follow-up source fix: gethardstring() also accepted arbitrary script tokens into the same 1024-byte string with an unchecked string[a++] write. It now shares the bounded append helper and fails closed on overlong tokens.
+- The shared C policy regression and source/workflow contract are run with GNU89/Werror/ASan/UBSan in GitHub Actions. Exact-head run for the hard-string change is pending; local sanitizer initialization is unavailable in this container.
 
 
 ## Verification boundary
 
-- comgt bounded-buffer helper regression: local GNU89/Werror compile/run PASS; ASan/UBSan local execution unavailable because the container runtime cannot reserve shadow memory; exact-head GitHub sanitizer/source-contract workflow pending.
-- PoPToP host regression and checker: PASS on a1f9aaa...; latest XY-C1 on that SHA skipped Build/TRX/artifact because it was checker/docs-only, not a production firmware validation.
-- The next comgt source SHA must complete XY-C1 Build, TRX verification and artifact upload to establish L3. MIPS/uClibc runtime and real modem behavior remain NOT VERIFIED.
+- Modem GET bounded-buffer host workflow: PASS on ae087f1e7b873a13079ed0e3c43aa93939a67e2e; exact-head test/checker rerun after the gethardstring source edit is pending.
+- PoPToP host regression and source contract: PASS on a1f9aaa25600606d93429c344de5e7eb4ea6de38.
+- XY-C1 on ae087f1... detected production changes and was building; TRX verification and artifact upload were not yet complete at last poll. Require all three on the new production SHA.
+- MIPS/uClibc runtime, target router and physical modem behavior remain NOT VERIFIED.
 
 
 ## Exact first action for the next GPT
 
-Fetch live main; verify the exact-head comgt bounded-buffer host regression/source contract, PoPToP regression and AI handoff contract. Inspect the same-SHA XY-C1 Build, TRX verification and artifact upload; all three must complete for target validation. If checks remain pending, continue a separate userland stability/security slice. Do not repeat startup recovery or touch the frozen backup.
+Fetch live main; verify the exact-head comgt GET/hard-string bounded-buffer regression and source contract, PoPToP host regression and AI handoff contract. Inspect same-SHA XY-C1 Build, TRX verification and artifact upload; all three must complete for target validation. If checks remain pending, continue another independent userland stability/security fix. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

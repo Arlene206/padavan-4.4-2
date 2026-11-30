@@ -562,13 +562,18 @@ void getcomma(void) {
 }
 
 void gethardstring(void) {
-  int a=0;
+  size_t used = 0;
+  int truncated = 0;
+
   skipspaces();
+  string[0] = 0;
   while(script[pc]!=0 && script[pc]!=' ' && script[pc]!='\t' &&
         script[pc]!='\n') {
-    string[a++]=script[pc++];
+    if (comgt_get_buffer_append(string, sizeof(string), &used, &truncated,
+                                (unsigned char)script[pc]) != 1)
+      serror("Hard string too long",7);
+    pc++;
   }
-  string[a]=0;
 }
 
 /* Parse a string from script[pc] */
