@@ -33,22 +33,21 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Reject malformed DHCPv4 fixed-width scalar options before exporting lease data:
+Reject malformed XUPnD IPTV integration selectors before publishing the generated Lua configuration:
 
-- `xmalloc_optname_optval()` formats multiple values by repeatedly consuming its base type width even when the DHCP option is not flagged `OPTION_LIST`. Its own source comment records this unfinished constraint. A malformed scalar can therefore be exported as a truncated/partial string or as repeated values instead of rejecting the entire DHCP event.
-- The `fill_envp()` production path now validates every non-list scalar with type `OPTION_IP`, `OPTION_U8`, `OPTION_U16`, `OPTION_U32` or `OPTION_S32` against the exact width in `dhcp_option_lengths[]`. A mismatch is converted to the existing `!invalid!` sentinel before generic formatting, so event-script lease validation can fail closed. Variable-length strings and custom encodings (DNS names, SIP, static routes, 6RD) and legitimate `OPTION_LIST` paths are excluded.
-- Added a host regression covering 1-, 2- and 4-byte valid scalar widths and zero, short, overlong, mismatched-width, NULL and zero-width cases. The source contract pins the option-type guard and verifies invalid-sentinel handling precedes conversion.
-- The previous AP process umbrella now passes on the immediate parent: run #46338253515 PASS. XY-C1 run #46338253380 reports overall workflow success but the Build XY-C1, TRX and artifact-upload steps were all SKIPPED, so this is explicitly NOT a firmware-build validation.
-- No local checkout/compiler or physical router L4 is available; the new exact-head DHCP regression and any firmware build triggered by this source commit remain pending until Actions report them.
+- The IPTV UI exposes xupnpd_udpxy as the exact values 0 (No) and 1 (Yes). The startup path previously treated every readable value other than 1 as disabled, so corrupted values such as 2, true or whitespace silently suppressed the generated cfg.udpxy_url integration.
+- Add a strict parser that preserves the legacy absent-key default (empty string means disabled), accepts only empty/0/1, and returns EINVAL for all other values. On invalid input, abort the XUPnD staged configuration before the pair publisher can replace the live files.
+- Extend the existing XUPnD GNU89/Werror ASan/UBSan regression with valid, malformed, NULL and output-pointer cases. Pin production call ordering and helper/test presence in both the Python integration checker and the Process lifecycle workflow's embedded source contract.
+- This is an RC userland change. Do not change the UI, port-range policy, or the frozen backup.
 
 ## Verification boundary
 
-- Parent main SHA: `ff7d4810a1971f263e3f5c5888dc56d70f67cfee`.
-- AP Process lifecycle regression #46338253515 PASS on exact parent `ff7d4810a1971f263e3f5c5888dc56d70f67cfee`, including the corrected AP publication/symlink/lock test.
-- Process inventory #46338253439, AI handoff #46338253469, MiniUPnP NFQUEUE #46338253522, select #46338253401, UDP #46338253395 and 802.1x #46338253470 PASS on that same SHA.
-- XY-C1 #46338253380 is marked SUCCESS at workflow level, but Build XY-C1, TRX verification and artifact upload each have conclusion SKIPPED. Do not claim firmware validation from this run.
-- DHCPv4 fixed-width IP-list validation #46337673322 PASS on SHA `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00`; p910nd transient accept-error regression #46336016760 PASS on SHA `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc`.
-- Physical DHCP/AP/router interoperability, printer hardware behavior and WAN L4 remain NOT VERIFIED.
+- Parent main SHA: 7cebea5a6bbdf93965526e8bfa1341839400818f.
+- BusyBox udhcpc event-script regression #46338562053 PASS on exact parent 7cebea5a6bbdf93965526e8bfa1341839400818f: GNU89 -Wall -Wextra -Werror, ASan/UBSan test prints PASS; scripts/check_udhcpc_script_status.py source contract also PASS, including the new fixed-width scalar guard.
+- Process lifecycle regression #46338562263 on that parent was still IN_PROGRESS at last check; all completed steps were successful, including XUPnD unique-temp file safety and AP relay lock cleanup. Process inventory #46338562291, WAN DHCP callback #46338562154, USB storage #46338562103, 802.1x #46338562092, MiniUPnP UDP/select/NFQUEUE #46338562271/#46338562062/#46338562046, DHCPv6 retry #46338562043 and AI handoff #46338562178 were PASS.
+- XY-C1 firmware validation #46338562148 on the same parent was still building: all setup and pre-build validation steps passed; Build XY-C1 was IN_PROGRESS and TRX verification/artifact upload were pending. The previous parent run #46338253380 skipped those three steps and is not firmware validation.
+- NVRAM transaction audit #46338562161 was still executing its raw ioctl/API caller audit; its preceding host checks passed.
+- No local firmware build, local host compilation or physical router L4 is claimed. Hardware interoperability remains NOT VERIFIED. The new XUPnD selector regression and source contracts are pending on the next exact commit's Actions.
 
 ## Mandatory handoff checkpoint
 
@@ -59,9 +58,9 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head BusyBox udhcpc GNU89/Werror ASan/UBSan regression and Python source contract for this scalar-width guard; repair any compile, unit-test or source-contract failure before continuing.
-2. Check the exact-head XY-C1 workflow for an actual executed Build XY-C1, TRX check and artifact upload. The parent workflow's three corresponding steps were skipped, not passed.
-3. Check the exact-head AP/process regression and preserve its PASS while continuing another independent reliability/security source fix.
+1. Inspect the exact-SHA Process lifecycle regression for the strict XUPnD selector helper: run the GNU89/Werror ASan/UBSan host regression and both production source-contract checks; diagnose any failure from its job log.
+2. Check the exact-SHA XY-C1 workflow for an actually executed Build XY-C1, TRX verification and artifact upload; a skipped or pending step is not a pass.
+3. Check completion of the parent Process lifecycle and NVRAM transaction audits, then continue another independent userland reliability/security fix.
 4. Preserve the frozen backup; do not repeat startup recovery or the closed legacy PR #1 audit.
 
 ## Mandatory end-of-session handoff checkpoint

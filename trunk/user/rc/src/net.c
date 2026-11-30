@@ -1244,7 +1244,16 @@ start_xupnpd(char *wan_ifname)
 					   config_status);
 				break;
 			}
-			udpxy_enabled = (strcmp(udpxy_enable_text, "1") == 0);
+			udpxy_status = xupnpd_config_boolean_status(
+				udpxy_enable_text, &udpxy_enabled);
+			if (udpxy_status != 0) {
+				config_status = udpxy_status;
+				errno = config_status;
+				logmessage(LOGNAME,
+					   "invalid xupnpd IPTV proxy integration selector (status=%d)",
+					   config_status);
+				break;
+			}
 			if (udpxy_port > 1023 && udpxy_enabled)
 				lua_rem = "";
 			if (udpxy_port == 0)

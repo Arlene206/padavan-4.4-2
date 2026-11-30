@@ -559,13 +559,15 @@ lua_udpxy = xupnpd_start.split('else if (strstr(line, "cfg.udpxy_url="))', 1)[1]
 assert '"udpxy_enable_x"' in lua_udpxy
 assert "rc_wan_nvram_parse_int_value(udpxy_port_text, &udpxy_port)" in lua_udpxy
 assert '"xupnpd_udpxy"' in lua_udpxy
-assert 'strcmp(udpxy_enable_text, "1") == 0' in lua_udpxy
+assert "xupnpd_config_boolean_status(udpxy_enable_text, &udpxy_enabled)" in lua_udpxy
+assert 'strcmp(udpxy_enable_text, "1") == 0' not in lua_udpxy
 assert 'nvram_get_int("udpxy_enable_x")' not in lua_udpxy
 assert 'nvram_match("xupnpd_udpxy", "1")' not in lua_udpxy
 assert "cannot read IPTV proxy port while preparing xupnpd configuration" in lua_udpxy
-assert "cannot read xupnpd IPTV proxy integration setting" in lua_udpxy
+assert "invalid xupnpd IPTV proxy integration selector" in lua_udpxy
 assert lua_udpxy.index('"udpxy_enable_x"') < lua_udpxy.index("rc_wan_nvram_parse_int_value")
 assert lua_udpxy.index("rc_wan_nvram_parse_int_value") < lua_udpxy.index('"xupnpd_udpxy"')
+assert lua_udpxy.index('"xupnpd_udpxy"') < lua_udpxy.index("xupnpd_config_boolean_status")
 assert 'nvram_safe_get("lan_ipaddr_t")' not in xupnpd_start
 xupnpd_start_compact = " ".join(xupnpd_start.split())
 assert "xupnpd_config_tempfile_open(common_path, common_stage, sizeof(common_stage))" in xupnpd_start_compact
@@ -574,6 +576,8 @@ assert "xupnpd_config_tempfile_open(tmp2, tmp1, sizeof(tmp1))" not in xupnpd_sta
 assert 'fopen(tmp1, "w")' not in xupnpd_start
 xupnpd_config_header = (root / "trunk/user/rc/src/xupnpd_config_file.h").read_text()
 xupnpd_config_test = (root / "trunk/user/rc/src/tests/xupnpd_config_file.c").read_text()
+assert "xupnpd_config_boolean_status" in xupnpd_config_header
+assert "test_boolean_selector_accepts_only_ui_values" in xupnpd_config_test
 assert "mkstemp(temporary)" in xupnpd_config_header
 assert "lstat(destination, &st)" in xupnpd_config_header
 assert "fchmod(fd, mode)" in xupnpd_config_header

@@ -45,6 +45,28 @@ xupnpd_config_valid_ipv4(const char *address)
 }
 
 /*
+ * xupnpd_udpxy is a strict UI boolean. Preserve the legacy absent-key
+ * default (empty => disabled), but do not silently treat corrupted values
+ * as an intentional request to disable the udpxy URL in generated Lua.
+ */
+static inline int
+xupnpd_config_boolean_status(const char *value, int *enabled_out)
+{
+	if (!enabled_out)
+		return EINVAL;
+	*enabled_out = 0;
+	if (!value)
+		return EINVAL;
+	if (value[0] == '\0' || strcmp(value, "0") == 0)
+		return 0;
+	if (strcmp(value, "1") == 0) {
+		*enabled_out = 1;
+		return 0;
+	}
+	return EINVAL;
+}
+
+/*
  * Open only a regular, non-symlink config file. O_NONBLOCK makes a path swap
  * to a FIFO harmless; lstat/fstat identity comparison closes the path-swap
  * window even on platforms without O_NOFOLLOW.

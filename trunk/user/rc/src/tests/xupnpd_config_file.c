@@ -45,6 +45,36 @@ read_text(const char *path, char *out, size_t size)
 
 
 static void
+test_boolean_selector_accepts_only_ui_values(void)
+{
+	static const char *const invalid[] = {
+		"2", "-1", "true", "yes", "01", " 1", "1 ", "false"
+	};
+	int enabled;
+	size_t i;
+
+	enabled = -1;
+	assert(xupnpd_config_boolean_status("", &enabled) == 0);
+	assert(enabled == 0);
+	enabled = -1;
+	assert(xupnpd_config_boolean_status("0", &enabled) == 0);
+	assert(enabled == 0);
+	enabled = -1;
+	assert(xupnpd_config_boolean_status("1", &enabled) == 0);
+	assert(enabled == 1);
+
+	for (i = 0; i < sizeof(invalid) / sizeof(invalid[0]); ++i) {
+		enabled = 1;
+		assert(xupnpd_config_boolean_status(invalid[i], &enabled) == EINVAL);
+		assert(enabled == 0);
+	}
+	enabled = 1;
+	assert(xupnpd_config_boolean_status(NULL, &enabled) == EINVAL);
+	assert(enabled == 0);
+	assert(xupnpd_config_boolean_status("1", NULL) == EINVAL);
+}
+
+static void
 test_ensure_directory_creates_and_rejects_unsafe_paths(const char *directory)
 {
 	char created[PATH_MAX], real_dir[PATH_MAX], link_path[PATH_MAX];
@@ -181,6 +211,7 @@ main(void)
 	size_t i;
 
 	assert(mkdtemp(dir) != NULL);
+	test_boolean_selector_accepts_only_ui_values();
 	join(destination, sizeof(destination), dir, "common.lua");
 	join(fixed_temp, sizeof(fixed_temp), dir, "common.lua.tmp");
 	join(sentinel, sizeof(sentinel), dir, "sentinel");

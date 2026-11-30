@@ -1,3 +1,14 @@
+## 2026-11-30 — Reject malformed XUPnD IPTV integration selector
+
+- Parent main SHA: 7cebea5a6bbdf93965526e8bfa1341839400818f; the XUPnD selector parser, production fail-closed gate, GNU89 regression, source contracts, handoff and log are committed atomically in THIS COMMIT.
+- The UI exposes xupnpd_udpxy as a strict 0/1 selector, but the generated-Lua path previously treated every value other than 1 as disabled. Corrupt stored values could therefore suppress the udpxy URL without reporting invalid configuration.
+- Added a strict helper preserving the missing-key empty-string default and accepting only empty, 0 or 1; malformed values now return EINVAL and abort staging before the live XUPnD configuration pair is published. Regression covers valid values, malformed strings, NULL input and NULL output.
+- Exact parent udhcpc regression #46338562053 PASS, including the scalar-width GNU89/Werror ASan/UBSan host test and Python source contract. Parent Process lifecycle #46338562263 and XY-C1 #46338562148 were still in progress at last check: completed Process XUPnD/AP subtests and firmware pre-build steps passed; XY-C1 Build was running while TRX/artifact upload remained pending. NVRAM audit #46338562161 was still in its raw ioctl/API caller audit.
+- No local compilation or hardware test is claimed. Exact-head XUPnD Actions and final XY-C1 Build/TRX/artifact status remain pending on this commit.
+- Next: verify the exact-head Process lifecycle regression and XY-C1 build outputs, then continue an independent source reliability/security fix.
+
+---
+
 ## 2026-11-30 — Validate fixed-width scalar DHCPv4 option lengths
 
 - Parent main SHA: `ff7d4810a1971f263e3f5c5888dc56d70f67cfee`; production `fill_envp()`, scalar-width policy, GNU89 regression, Python source contract, session handoff and dev log are committed atomically in THIS COMMIT.
