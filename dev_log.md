@@ -1,3 +1,11 @@
+## 2026-11-30 — Add BusyBox logread to XY-C1 firmware path filter
+
+- BusyBox logread shmat-sentinel host workflow #46486409242 passed on `3372f798ba74309d47ab3889ba3a5958e565b148`, including GNU89/Werror/ASan/UBSan and source-order validation.
+- The XY-C1 workflow's existing push path filter omitted production `sysklogd/logread.c` and its policy header; no firmware validation was triggered by the BusyBox fix. Added production source, helper header and host regression paths.
+- Same-source firmware run is triggered by this CI-only commit; require Build, TRX and artifact upload before target verification is claimed.
+
+---
+
 ## 2026-11-30 — Make UDPXY packet registry growth allocation-safe
 
 - `dpkt.c:register_packet()` doubled a signed 32-bit capacity with `<<= 1` and assigned `realloc()` directly to its only live pointer. On allocation failure, the old registry allocation was leaked and `spc->pkt` became NULL while its capacity had already changed; allocation-size multiplication was also unchecked.
