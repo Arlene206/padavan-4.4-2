@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; last meaningful FRP source baseline `efd37cde924b523317c09f55387f9e5599875d81` (parent `65b7f727bed1df0476b83c4728feb1943ba82c59`). The checksum-pinned download/cache fix predates this source baseline.
+- Repository: `Arlene206/padavan-4.4-2`; main parent immediately before the U2EC hotplug-log slice was `509c99cfc94f97388ad8b325c3652f74de16e37c`. FRP production source baseline `efd37cde924b523317c09f55387f9e5599875d81` is verified by XY-C1 Build/TRX/artifact; checker-only descendants `afd34765` and `509c99c` do not alter firmware source.
 - Startup recovery completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 is closed/unmerged.
 
 ## Verified milestones
@@ -15,21 +15,21 @@
 - UDPXY parser checker correction `1544a013`: exact request-parser #46461044006 and AI docs #46461043931 PASS.
 - UDPXY unregistered-worker cleanup `bb63d88a`: focused signal/fork #46461617337, process inventory #46461617032, AI docs #46461616800, NVRAM #46461617079, multicast #46461617212, WAN route #46461617277, parser #46461616766, status page #46461617440 and MiniUPnP/802.1x companions PASS.
 - Exact XY-C1 #46461617071 on `bb63d88a` remained IN_PROGRESS at Build when last checked; no L3 claim yet.
-- FRP download/cache regression #46463372902 PASS on exact SHA `65b7f727`. FRP extraction jobs #46466701241 and #46467063669 on source `efd37cde` passed helper/test syntax, archive-download regression, atomic extraction regression and every lifecycle shell test; the final Python source contract exposed two checker-only mismatches (the symlink branch syntax and the variable-driven `frpc`/`frps` validation loop). Production code and tests passed; the contract is being corrected to check the actual loop and dynamic path. XY-C1 #46466701169 on `efd37cde` is in_progress. Exact Build/TRX/artifact evidence will be recorded when finished.
+- FRP download/cache regression #46463372902 PASS on `65b7f727`. FRP atomic extraction source `efd37cde` passed XY-C1 #46466701169 on that exact source SHA, including `Build XY-C1`, `Verify TRX output` and artifact upload. Checker-only descendants `afd34765` and `509c99c` corrected source-contract syntax; exact FRP lifecycle run #46467615360 on current main `509c99c` PASS, including archive download, atomic extraction fault-injection, and all startup/config/stop/lock regressions.
 
 ## Active task
 
-- FRP archive extraction production change is on `efd37cde`: the Makefile delegates to private same-filesystem staging, validates member root/path components and nonempty `frpc`/`frps`, then atomically renames the completed directory. All shell extraction tests passed in exact runs #46466701241 and #46467063669; the static checker was still rejecting source-equivalent symlink/binary-loop syntax and is corrected in this commit.
+- U2EC hotplug log writer: `hotplug_print()` appends to the predictable little-endian path `/tmp/hotplug_usb` using `fopen(path, "a")`, which follows symlinks and may block on a FIFO. Replace it with a descriptor-bound no-follow/nonblocking regular-file append, validate effective-UID ownership and single-link metadata, normalize permissions, and add symlink/hard-link/FIFO/directory regressions. Exact U2EC, AI handoff and XY-C1 checks are pending on this source commit.
 
 ## Verification boundary
 
-- Exact FRP run #46467063669 on `afd34765` passed the download/cache regression, both extraction syntax checks, atomic extraction regression and all FRP lifecycle shell regressions; Python source contract failed only on the checker’s hard-coded `frpc`/`frps` symlink markers, while production correctly validates the role names through a `for frp_binary in frpc frps` loop. Correcting the contract to test the dynamic path inside that loop; exact rerun pending.
-- Exact XY-C1 #46466701169 on `efd37cde` is in_progress; require Build, TRX verification and artifact upload on this Makefile/source SHA. The older successful XY-C1 #46463004990 on `e5c8a05d` is not a substitute for the extraction Makefile change.
+- FRP exact lifecycle run #46467615360 on main `509c99c` PASS, including the atomic extraction regression and the full FRP lifecycle suite. FRP source SHA `efd37cde` passed exact XY-C1 #46466701169 with Build, TRX verification and artifact upload; the later main descendants only changed the Python checker and handoff text.
+- U2EC log path hardening is in the current candidate; its GNU89/ASan/UBSan regression, static source contract, and same-SHA XY-C1 Build/TRX/artifact are pending.
 - Physical-router L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-Check the exact-head FRP rerun for the corrected variable-driven symlink/binary contract, and check the XY-C1 `efd37cde` Build/TRX/artifact status. If a new failure occurs, inspect the precise first causal step; do not weaken archive SHA-256/TLS or the fail-closed path checks. Then continue an independent userland stability/security fix without repeating startup recovery or touching the frozen backup.
+Check exact U2EC logger and XY-C1 Actions for this commit. If a check fails, inspect the first failing step and correct the production policy or regression as appropriate; preserve no-follow, nonblocking open, owner/single-link validation, and the existing literal-message behavior. Then continue an independent userland stability/security slice without repeating startup recovery or touching the frozen backup.
 
 ## Mandatory handoff checkpoint
 

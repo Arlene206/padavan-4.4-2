@@ -190,6 +190,116 @@ test_log_messages_are_written_as_literal_text(void)
 
 
 static void
+test_log_append_rejects_unsafe_paths_and_appends_safely(void)
+{
+    char directory[128];
+    char path[160];
+    char target[160];
+    char output[32];
+    struct stat status;
+    FILE *stream;
+    int fd, flags, reader;
+
+    assert(snprintf(directory, sizeof(directory), "/tmp/u2ec-log.%ld",
+                    (long)getpid()) > 0);
+    assert(mkdir(directory, 0700) == 0);
+    assert(snprintf(path, sizeof(path), "%s/hotplug_usb", directory) > 0);
+    assert(snprintf(target, sizeof(target), "%s/target", directory) > 0);
+
+    /* Creation, append semantics, ownership, and close-on-exec are bound to
+     * the descriptor actually returned by the no-follow open. */
+    stream = u2ec_log_open_append(path);
+    assert(stream != NULL);
+    flags = fcntl(fileno(stream), F_GETFD);
+    assert(flags >= 0 && (flags & FD_CLOEXEC) != 0);
+    assert(u2ec_log_write_message(stream, "first\n") == 0);
+    assert(fclose(stream) == 0);
+    assert(stat(path, &status) == 0);
+    assert(S_ISREG(status.st_mode));
+    assert(status.st_uid == geteuid());
+    assert(status.st_nlink == 1);
+    assert((status.st_mode & 0777) == 0644);
+
+    /* Existing legacy modes are normalized instead of preserving a
+     * world-writable log after opening it through a checked descriptor. */
+    assert(chmod(path, 0666) == 0);
+    stream = u2ec_log_open_append(path);
+    assert(stream != NULL);
+    assert(u2ec_log_write_message(stream, "second\n") == 0);
+    assert(fclose(stream) == 0);
+    assert(stat(path, &status) == 0);
+    assert((status.st_mode & 0777) == 0644);
+    stream = fopen(path, "r");
+    assert(stream != NULL);
+    memset(output, 0, sizeof(output));
+    assert(fread(output, 1U, sizeof(output) - 1U, stream) == 13U);
+    assert(strcmp(output, "first\nsecond\n") == 0);
+    assert(fclose(stream) == 0);
+
+    /* A symlink must fail before its referent receives even an append. */
+    fd = open(target, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    assert(fd >= 0);
+    assert(write(fd, "protected", 9U) == 9);
+    assert(close(fd) == 0);
+    assert(unlink(path) == 0);
+    assert(symlink(target, path) == 0);
+    errno = 0;
+    assert(u2ec_log_open_append(path) == NULL);
+    assert(errno == ELOOP);
+    assert(lstat(path, &status) == 0 && S_ISLNK(status.st_mode));
+    fd = open(target, O_RDONLY);
+    assert(fd >= 0);
+    memset(output, 0, sizeof(output));
+    assert(read(fd, output, 9U) == 9);
+    assert(strcmp(output, "protected") == 0);
+    assert(close(fd) == 0);
+    assert(unlink(path) == 0);
+    assert(unlink(target) == 0);
+
+    /* A hard-link alias is rejected before changing or appending to it. */
+    fd = open(target, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    assert(fd >= 0);
+    assert(write(fd, "keep", 4U) == 4);
+    assert(close(fd) == 0);
+    assert(link(target, path) == 0);
+    errno = 0;
+    assert(u2ec_log_open_append(path) == NULL);
+    assert(errno == EINVAL);
+    assert(stat(path, &status) == 0 && status.st_nlink == 2);
+    fd = open(target, O_RDONLY);
+    assert(fd >= 0);
+    memset(output, 0, sizeof(output));
+    assert(read(fd, output, 4U) == 4);
+    assert(strcmp(output, "keep") == 0);
+    assert(close(fd) == 0);
+    assert(unlink(path) == 0);
+    assert(unlink(target) == 0);
+
+    /* Nonblocking open plus fstat rejects FIFOs and directories. */
+    assert(mkfifo(path, 0600) == 0);
+    reader = open(path, O_RDONLY | O_NONBLOCK);
+    assert(reader >= 0);
+    errno = 0;
+    assert(u2ec_log_open_append(path) == NULL);
+    assert(errno == EINVAL);
+    assert(close(reader) == 0);
+    assert(unlink(path) == 0);
+
+    assert(mkdir(path, 0700) == 0);
+    assert(u2ec_log_open_append(path) == NULL);
+    assert(rmdir(path) == 0);
+
+    errno = 0;
+    assert(u2ec_log_open_append(NULL) == NULL);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(u2ec_log_open_append("") == NULL);
+    assert(errno == EINVAL);
+
+    assert(rmdir(directory) == 0);
+}
+
+static void
 test_send_completes_a_tcp_stream_write(void)
 {
     int sockets[2];
@@ -1263,6 +1373,7 @@ main(void)
     test_discovery_product_snapshot_copy_is_bounded();
     test_product_ascii_uppercase_preserves_non_ascii_bytes();
     test_log_messages_are_written_as_literal_text();
+    test_log_append_rejects_unsafe_paths_and_appends_safely();
     test_pidfile_metadata_requires_private_single_link_regular_file();
     test_pidfile_rejects_symlink_without_truncating_target();
     test_pidfile_rejects_hard_link_before_truncation();

@@ -194,6 +194,25 @@ assert source.count("u2ec_log_write_message(fp, format)") == 1
 assert "fprintf(fp, format)" not in source
 assert "fputs(message, stream)" in log_policy
 assert "if (!stream || !message)" in log_policy
+log_open = body(log_policy, "u2ec_log_open_append(const char *path)")
+log_compact = "".join(log_policy.split())
+hotplug_log = body(source, "void hotplug_print(const char *format)\n{")
+hotplug_compact = "".join(hotplug_log.split())
+assert "O_WRONLY|O_CREAT|O_APPEND|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC" in log_compact
+assert "fstat(fd,&status)" in log_compact
+assert "S_ISREG(status.st_mode)" in log_compact
+assert "status.st_uid!=geteuid()" in log_compact
+assert "status.st_nlink!=1" in log_compact
+assert "fchmod(fd,0644)" in log_compact
+assert "fdopen(fd,\"a\")" in log_compact
+assert "u2ec_log_open_append(logFilePath)" in hotplug_compact
+assert 'fopen(logFilePath, "a")' not in hotplug_log
+assert "u2ec_log_write_message(fp, format)" in hotplug_log
+assert "test_log_append_rejects_unsafe_paths_and_appends_safely" in test
+for token in ("assert(errno == ELOOP)", "assert(errno == EINVAL)",
+              "assert(status.st_nlink == 2)", "assert((status.st_mode & 0777) == 0644)",
+              "assert((flags & FD_CLOEXEC) != 0)"):
+    assert token in test, token
 assert '#include "u2ec_pidfile_policy.h"' in source
 assert "u2ec_publish_pidfile" in source
 assert 'fopen("/var/run/u2ec.pid", "w")' not in source

@@ -1,3 +1,11 @@
+## 2026-11-30 — Harden the U2EC hotplug log append path
+
+- On little-endian firmware, `hotplug_print()` writes to the predictable `/tmp/hotplug_usb` path through `fopen(path, "a")`. This follows a pre-planted symlink and can block the service on a FIFO before any file-type check; rotation does not protect the subsequent append.
+- Added a descriptor-bound append helper using `O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC`, then `fstat()` checks for a regular file owned by the daemon with a single link before applying mode 0644 and converting the checked descriptor to a stream. The literal `fputs()` message path remains unchanged.
+- Added GNU89 regression coverage for creation/append, close-on-exec, permission normalization, symlink referent preservation, hard-link rejection, FIFO/directory rejection and invalid paths. Exact U2EC, AI handoff and XY-C1 Build/TRX/artifact Actions pending.
+
+---
+
 ## 2026-11-30 — Match FRP extraction contract to the validated role loop
 
 - Exact FRP run #46467063669 on descendant `afd347656f829cf234a895151cd38801836e4378` passed archive download/cache, extraction helper/test syntax, atomic extraction fault-injection and all FRP lifecycle shell regressions. The final checker then rejected a hard-coded `frpc` path assertion even though production validates both roles inside `for frp_binary in frpc frps` using the dynamic `$frp_binary` path.

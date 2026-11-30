@@ -4720,13 +4720,9 @@ void hotplug_print(const char *format)
 	}
 	logFileLineCount++;
 
-#if __BYTE_ORDER == __LITTLE_ENDIAN
-	if ((fp = fopen(logFilePath, "a")))
-#else
-	if ((fp = fopen(logFilePath, "a")))
-#endif
-	{
+	fp = u2ec_log_open_append(logFilePath);
+	if (fp) {
 		(void)u2ec_log_write_message(fp, format);
-		fclose(fp);
+		(void)fclose(fp);
 	}
 }
