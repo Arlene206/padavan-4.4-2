@@ -1,3 +1,11 @@
+## 2026-11-30 — Repair PoPToP checker comment anchor
+
+- Exact PoPToP runs #46490261872 (7e19b9f...) and #46490961449 (f0ea904...) both compiled and ran the C signal-pipe/select regression successfully, then failed in the Python checker at its main-function boundary.
+- Source has a three-line comment containing the stable phrase "Local functions only below"; the checker repair mistakenly encoded literal backslash-n sequences. Replaced the fragile full-comment literal with the stable phrase token.
+- Production source is unchanged. Exact-head PoPToP rerun pending. XY-C1 #46489969545 for production source SHA 419ae068... was still building at last poll; Build/TRX/artifact not yet claimed.
+
+---
+
 ## 2026-11-30 — Repair PoPToP source-contract boundary marker
 
 - The exact-head host run compiled and passed the C pipe-readiness regression, then the Python checker failed before assertions because it expected a one-line comment. The actual `pptpctrl.c` boundary is a three-line block comment; the checker now matches that real source delimiter.
