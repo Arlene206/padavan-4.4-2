@@ -1,3 +1,12 @@
+## 2026-11-30 — Confirm SmartDNS absence with a complete procfs inventory
+
+- Parent main SHA: `5b0a0c4adc0c5c223b424bacb301c55afb2f22fe`.
+- Defect: SmartDNS treated `pidof smartdns` status 1 plus empty output as confirmed ABSENT whenever only `/proc/1/stat` was readable. That single-file check did not prove a complete process inventory and could permit duplicate daemon startup after a pidof false negative.
+- Reuse the shared process lifecycle scanner on this path. A same-name process found despite pidof, malformed/inaccessible proc metadata, or an unavailable scanner yields UNKNOWN; only a complete no-match scan plus post-scan pidof check returns ABSENT. Exact executable/argv/start-time validation still gates PID signals.
+- Add shell regressions for false-negative, full-absence and incomplete-stat cases; wire them into XY-C1 host validation. Exact-SHA SmartDNS/AI/XY Actions pending; no target-runtime L4 claim.
+
+---
+
 ## 2026-11-30 — Parse p910nd idle timeout as a complete bounded integer
 
 - Parent main SHA: 4cc61a9ad441281756ed8265375905e30d9efd7a.

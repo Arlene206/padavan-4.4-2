@@ -1085,6 +1085,13 @@ jobs:
           bash trunk/user/pppoe/tests/mwan_lifecycle.sh "$GITHUB_WORKSPACE"
           python3 scripts/check_pppoe_mwan_status.py
 
+      - name: Verify SmartDNS procfs fallback on pidof misses
+        run: |
+          set -eu
+          sh -n trunk/user/shared/scripts/process_lifecycle.sh
+          sh -n trunk/user/smartdns/smartdns_process_lifecycle.sh
+          sh -n trunk/user/smartdns/tests/smartdns_process_lifecycle.sh
+          sh trunk/user/smartdns/tests/smartdns_process_lifecycle.sh
       - name: Verify Ralink IAPP daemon firewall lifecycle
         run: |
           set -eu

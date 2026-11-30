@@ -104,6 +104,28 @@ smartdns_process_identity()
     printf '%s\n' "$_smartdns_start_time"
 }
 
+# Confirm ABSENT only after the shared helper completes its procfs
+# inventory and post-scan pidof check. A same-name process omitted by pidof
+# is UNKNOWN here because no validated PID/start-time set is available.
+smartdns_process_confirm_absent()
+{
+    _smartdns_confirm_root=${SMARTDNS_PROC_ROOT:-/proc}
+    if ! command -v pl_process_state >/dev/null 2>&1; then
+        _smartdns_shared_process_lib=${SMARTDNS_SHARED_PROCESS_LIFECYCLE_LIB:-/usr/lib/process_lifecycle.sh}
+        [ -r "$_smartdns_shared_process_lib" ] || return 2
+        . "$_smartdns_shared_process_lib" || return 2
+    fi
+    if PL_PROC_ROOT="$_smartdns_confirm_root" pl_process_state smartdns; then
+        return 2
+    else
+        _smartdns_confirm_status=$?
+    fi
+    case "$_smartdns_confirm_status" in
+        1) return 1 ;;
+        *) return 2 ;;
+    esac
+}
+
 # pidof supplies candidate PIDs only; it never authorizes process control.
 smartdns_process_state()
 {
@@ -142,12 +164,15 @@ smartdns_process_state()
                 fi
             done
             [ -n "$smartdns_process_ids" ] && return 0
+            return 1
             ;;
-        1) [ -z "$_smartdns_pid_output" ] || return 2 ;;
+        1)
+            [ -z "$_smartdns_pid_output" ] || return 2
+            smartdns_process_confirm_absent
+            return $?
+            ;;
         *) return 2 ;;
     esac
-    [ -r "$_smartdns_proc_root/1/stat" ] && return 1
-    return 2
 }
 
 # Return 0 when absent, 1 when still running after bounded wait, 2 unknown.

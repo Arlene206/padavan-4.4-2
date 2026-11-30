@@ -1,34 +1,33 @@
 # Current resume checkpoint — 2026-11-30
 
-> This section supersedes older active-task summaries below. Re-fetch refs/heads/main before any write.
+> This checkpoint supersedes older active-task summaries below. Verify exact-SHA push Actions after each atomic commit; do not repeat completed startup recovery.
 
-## Branch baseline
+## Branch state
 
-- Repository: Arlene206/padavan-4.4-2
-- Parent main SHA for this source slice: 4cc61a9ad441281756ed8265375905e30d9efd7a
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only).
-- USB modem bounded-read source and follow-up checker commits are on main. Exact dda4d3ba USB modem #46395425721, AI handoff #46395425665, MiniUPnP NFQUEUE #46395425841, 802.1x #46395425602, select #46395425538 and UDP #46395425605 PASS.
-- Networkmap AF_PACKET SO_ERROR errno policy + wrapped-call checker correction passed on exact eb7d1645 (#46393861901); AI docs #46393861755 and companion checks passed.
-- LPRng lock EINTR, LOCK_UN, fallback errno, descriptor-zero and SIGCHLD/fork rollback regressions passed on exact 132e3da6 (#46391682563); AI docs #46391682520 also PASS.
-- Latest main before this slice included RAETH RX offset alignment fix 4cc61a9a; its source-target Actions need exact-head verification.
-- USB modem exact run #46395076354 had all C fixtures pass; stale output-marker correction was committed in dda4d3ba, whose exact USB run passed. Matching XY-C1 Build + TRX + artifact for the latest production source still needs confirmation.
-- No physical router, modem or printer L4 validation is claimed.
+- Repository: `Arlene206/padavan-4.4-2`; development remains on `main`.
+- Parent main SHA for this slice: `5b0a0c4adc0c5c223b424bacb301c55afb2f22fe`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- RAETH RX offset commit `4cc61a9a`: RAETH workflow `#46397762008` PASS and AI handoff `#46397762260` PASS on exact SHA. XY-C1 `#46397761981` was still running at last check.
+- Exact `5b0a0c4a` p910nd SIGPIPE `#46398204441`, AI handoff `#46398204350`, process lifecycle `#46398204393`, process inventory/lifecycle `#46398204502`, 802.1x `#46398204402`, MiniUPnP select `#46398204390`, NFQUEUE `#46398204465` and UDP `#46398204376` PASS. XY-C1 `#46398204345` was in progress at last observation.
+- No physical router/modem/printer L4 result is claimed.
 
-## Immediate validation follow-up
+## Production source slice in THIS COMMIT
 
-Inspect the exact p910nd SIGPIPE regression triggered by this timeout parser slice. The standalone parser compile/run passed locally under GNU89/Werror/ASan/UBSan; integrated C fixture and source contract are pending Actions.
+- `trunk/user/smartdns/smartdns_process_lifecycle.sh`: pidof status 1 with empty output no longer becomes ABSENT merely because `/proc/1/stat` is readable. It delegates to the shared process lifecycle scanner, which enumerates numeric procfs entries, validates stat records and performs a post-scan pidof check. Missing helper, incomplete inventory, or a same-name process omitted by pidof produces UNKNOWN. Exact executable/argv/start-time validation remains required before signals.
+- `trunk/user/smartdns/tests/smartdns_process_lifecycle.sh`: add deterministic fake-proc regressions for pidof false-negative, confirmed absence and incomplete stat metadata.
+- `.github/workflows/xy-c1-firmware-validation.yml`: run shell syntax checks and the SmartDNS process lifecycle regression on the host. The shared lifecycle helper is already installed at `/usr/lib/process_lifecycle.sh` by the shared package.
+- Local SmartDNS runtime test not run in this session; exact AI handoff and XY-C1 Actions are pending on THIS COMMIT. MIPS/uClibc runtime and hardware L4 remain NOT VERIFIED.
 
-## Current first task
+## First action for the next conversation
 
-p910nd -t timeout parsing now rejects partial numeric tokens and values above INT_MAX safely rather than accepting scanf numeric prefixes or relying on out-of-range conversion. Verify the exact-SHA p910nd Actions, repair any real failures, then continue an independent cross-userland stability/security slice. Do not wait on pending CI.
+Fetch live main and inspect exact-`head_sha`, `event=push` Actions for XY-C1 and AI handoff; ensure the SmartDNS process regression step passes. Diagnose any failure from its first causal step. While CI is pending, continue an independent cross-userland stability/security repair; do not repeat the completed RAETH or p910nd source audits.
 
 ## Verification boundaries
 
-- Standalone C policy compile/run is local host evidence, not a full firmware build.
-- Full exact-SHA p910nd GNU89/Werror/ASan/UBSan + source contract is required for this slice.
-- XY-C1 Build + TRX verification + artifact upload must all PASS on one identical production-source SHA before claiming firmware L3.
-- Physical printer/router/modem behavior remains L4 NOT VERIFIED without actual hardware results.
-- Preserve source fix → regression → atomic commit → exact-SHA Actions; continue independent work while PENDING.
+- SmartDNS shell regression is host L2 evidence only.
+- XY-C1 is L3 only after Build, TRX verification and artifact upload all PASS for the same production-source SHA.
+- MIPS/uClibc runtime and physical router behavior remain NOT VERIFIED.
+- Preserve source fix → regression → atomic commit → exact-SHA Actions; never force-push or change the frozen backup branch.
 
 ---
 

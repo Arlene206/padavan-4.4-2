@@ -1,6 +1,9 @@
 #!/bin/sh
 set -u
-. "$(dirname "$0")/../smartdns_process_lifecycle.sh"
+SMARTDNS_TEST_DIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+SMARTDNS_SHARED_PROCESS_LIFECYCLE_LIB="$SMARTDNS_TEST_DIR/../../shared/scripts/process_lifecycle.sh"
+export SMARTDNS_SHARED_PROCESS_LIFECYCLE_LIB
+. "$SMARTDNS_TEST_DIR/../smartdns_process_lifecycle.sh"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 pass() { echo "PASS: $*"; }
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/smartdns-process-lifecycle.XXXXXX") || fail "temporary directory creation failed"
@@ -93,8 +96,23 @@ SMARTDNS_PROC_ROOT="$tmpdir/proc"
 smartdns_Bin="$tmpdir/smartdns"
 smartdns_Conf="$tmpdir/smartdns.conf"
 SMARTDNS_IMPOSTOR="$tmpdir/not-smartdns"
+write_proc_stat()
+{
+    proc_pid=$1
+    proc_comm=$2
+    proc_start=$3
+    proc_dir="$SMARTDNS_PROC_ROOT/$proc_pid"
+    mkdir -p "$proc_dir"
+    printf '%s (%s) S 1' "$proc_pid" "$proc_comm" > "$proc_dir/stat"
+    stat_field=5
+    while [ "$stat_field" -le 21 ]; do
+        printf ' 0' >> "$proc_dir/stat"
+        stat_field=$((stat_field + 1))
+    done
+    printf ' %s\n' "$proc_start" >> "$proc_dir/stat"
+}
 mkdir -p "$SMARTDNS_PROC_ROOT/1"
-: > "$SMARTDNS_PROC_ROOT/1/stat"
+write_proc_stat 1 init 1
 : > "$smartdns_Bin"
 : > "$smartdns_Conf"
 : > "$SMARTDNS_IMPOSTOR"
@@ -109,13 +127,7 @@ create_smartdns_proc() {
     rm -rf "$proc_dir"
     mkdir -p "$proc_dir"
     ln -s "$proc_exe" "$proc_dir/exe"
-    printf '%s (smartdns) S 1' "$proc_pid" > "$proc_dir/stat"
-    stat_field=5
-    while [ "$stat_field" -le 21 ]; do
-        printf ' 0' >> "$proc_dir/stat"
-        stat_field=$((stat_field + 1))
-    done
-    printf ' %s\n' "$proc_start" >> "$proc_dir/stat"
+    write_proc_stat "$proc_pid" smartdns "$proc_start"
     printf '%s\000%s\000%s\000%s\000%s\000' \
         "$proc_exe" "-f" "-c" "$proc_config" "$proc_optional" > "$proc_dir/cmdline"
 }
@@ -151,6 +163,24 @@ PIDOF_OUTPUT=2348
 expect_smartdns_state 2 "incomplete proc metadata is unknown"
 PIDOF_STATUS=2; PIDOF_OUTPUT=
 expect_smartdns_state 2 "pidof failure cannot prove SmartDNS absence"
+
+# pidof status 1 with empty output is not proof of absence: the shared
+# procfs scanner detects a live SmartDNS task that pidof omitted.
+rm -rf "$SMARTDNS_PROC_ROOT/2345" "$SMARTDNS_PROC_ROOT/2346" \
+    "$SMARTDNS_PROC_ROOT/2347" "$SMARTDNS_PROC_ROOT/2348" \
+    "$SMARTDNS_PROC_ROOT/2349"
+create_smartdns_proc 2350 "$smartdns_Bin" "$smartdns_Conf" "" 12350
+PIDOF_STATUS=1; PIDOF_OUTPUT=
+expect_smartdns_state 2 "procfs finds SmartDNS omitted by pidof"
+rm -rf "$SMARTDNS_PROC_ROOT/2350"
+
+# An incomplete numeric proc entry makes the inventory UNKNOWN, never ABSENT.
+mkdir -p "$SMARTDNS_PROC_ROOT/2351"
+: > "$SMARTDNS_PROC_ROOT/2351/stat"
+expect_smartdns_state 2 "incomplete procfs stat cannot prove absence"
+rm -rf "$SMARTDNS_PROC_ROOT/2351"
+PIDOF_STATUS=1; PIDOF_OUTPUT=
+expect_smartdns_state 1 "complete procfs inventory confirms SmartDNS absence"
 pass "unknown daemon state fails closed"
 
 KILL_LOG="$tmpdir/signals.log"
