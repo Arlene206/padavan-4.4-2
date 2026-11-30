@@ -2,38 +2,35 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Main before the current CI-path follow-up: 4db348eb485a75c869c0c8869b280c6196e6bc9d. That commit relaxes logread header validation to allow a logical ring smaller than an existing larger SysV segment, while bounding it within the actual segment.
-- Startup recovery was completed once. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never write to it. PR #1 remains closed/unmerged. Direct-to-main only; no branches or PRs.
+- Repository: `Arlene206/padavan-4.4-2`. Main immediately before this PoPToP implementation slice: `dacb1e618d6c40a52a70f5874594a9994d8ccd30` (BusyBox regression path-filter follow-up). The current main commit containing this checkpoint also carries the PoPToP source fix, regression, and firmware/host workflow integration.
+- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Direct-to-main only; no branches or PRs.
 
-## Verified milestones and exact-SHA evidence
+## Recent exact-SHA evidence
 
-- Original logread shmat sentinel fix host workflow #46486409242 PASS on 3372f798ba74309d47ab3889ba3a5958e565b148; XY-C1 #46487062139 PASS on c24a1e925e83e12ec25e7cc5ca64266ae5867683 (Build, TRX and artifact upload).
-- First shared-memory metadata implementation dcfb5f53eb2e9de936ae6f0f39a437e726ff9f37: BusyBox workflow #46488808247 PASS on that SHA, including both C regressions and source checker. Follow-up 4db348eb485a75c869c0c8869b280c6196e6bc9d relaxed the size check for oversized stale segments and passed locally under GNU89/Werror/ASan/UBSan.
-- XY-C1 #46489344270 on 4db348e... and Process inventory #46489344253 were IN_PROGRESS; NVRAM audit #46489344009 was QUEUED at last poll. MiniUPnP NFQUEUE #46489344483, select #46489344339 and UDP #46489344587 were also running.
-- The dedicated BusyBox workflow path filter did not yet include the new metadata helper/test, so its exact-head rerun is being enabled in this CI-path-only follow-up.
-- LPD printer-lock + transactional busy-state regression #46485620902 PASS on a50f30540f5efd9d7910661776b83fc1ef92bc83; U2EC PipeHandle regression #46484238430 PASS on 8336a78ebfeab6d4be6983b0a7f8c442d0e01d8a.
+- On `dacb1e618d6c40a52a70f5874594a9994d8ccd30`, BusyBox logread #46489550717, MiniUPnP select #46489550859, NFQUEUE #46489550509, UDP #46489550455, 802.1x #46489550485 and AI handoff docs #46489550461 all PASS.
+- Product source SHA `4db348eb485a75c869c0c8869b280c6196e6bc9d` XY-C1 run #46489344270 was IN_PROGRESS at Build; TRX and artifact steps were pending at last poll. This is the latest product-source validation before the PoPToP change.
+- Original BusyBox shmat-sentinel source SHA `3372f798...` host #46486409242 PASS; its XY-C1 build/TRX/artifact completed on `c24a1e925e83e12ec25e7cc5ca64266ae5867683`. The subsequent logread metadata and compatibility fixes are newer than that older product build.
 
-## Active task
+## Active implementation
 
-- Logread now validates the kernel segment length before mapping and, under its reader semaphore, checks that the logical syslogd ring fits the segment, tail remains inside that logical ring, the reserved NUL is present, and the saved cursor stays in range.
-- A compatibility review found the backing SysV segment may be larger than the current logical ring after config changes or unclean restarts. Header validation is now 0 < data_size <= kernel_segment_capacity - data_offset - 1, not exact equality. The regression covers this valid larger-segment/smaller-ring case.
-- The follow-up C policy test passed locally under GNU89/Werror/ASan/UBSan. This CI-only update adds both new helper/test paths to the dedicated BusyBox workflow's push and pull_request filters; exact-head host and XY-C1 checks will run again.
+- Confirmed shutdown-notification defect in `pptpctrl`: `pptpd` hands the accepted TCP control socket to the exec'd child as fd 0. The child creates a fresh CLOEXEC signal pipe after exec (its read fd is normally 3), but initialized `maxfd` only to `clientSocket` (0). Although the loop set `FD_SET(sig_fd)`, it called `select(maxfd + 1)` with `nfds=1`. If SIGTERM arrives while nonblocking packet handling consumes EINTR as retryable, the queued signal byte is not seen on the next select.
+- `pptpctrl` now checks `sigpipe_create()` before installing its handler. The control loop adds the signal pipe to `maxfd` before entering the loop and adds each PTY/GRE descriptor after allocation. The shared helper rejects negative descriptors and values at/above `FD_SETSIZE`, preventing invalid `FD_SET` access.
+- Added a real pipe-readiness C regression that reproduces the old fd-0/`nfds=1` blind spot, verifies that including the signal fd makes it readable, and checks invalid descriptor bounds. Added GNU89/Werror/ASan/UBSan execution, source-order contracts, a dedicated push/PR workflow, and XY-C1 production-source path filters.
+- The policy C regression was compiled and passed locally with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. The GitHub host workflow and same-source XY-C1 Build/TRX/artifact are pending on the new main head.
 
 ## Verification boundary
 
-- First metadata SHA dcfb5f53 has BusyBox host workflow PASS, but it predates the oversized-segment compatibility refinement. The new 4db348... revision needs its own host regression.
-- XY-C1 for 4db348... was still in progress at last poll; the current follow-up should trigger another same-source build. Require Build, TRX and artifact upload before target claim.
-- No router runtime or hardware L4 claim.
+- Local PoPToP policy regression: PASS. GitHub exact-head host regression: pending at commit creation.
+- The new XY-C1 path trigger covers the PoPToP source tree and contract workflow. Build, TRX and artifact upload must all pass on the exact main SHA before L3 is claimed.
+- MIPS/uClibc control-child runtime, live PPTP session shutdown, and physical router L4 remain NOT VERIFIED. No hardware success is inferred from the host test.
 
 ## Exact first action for the next GPT
 
-Fetch live main; inspect the exact-head BusyBox host workflow (two policy binaries + checker) and XY-C1 Build, TRX verification and artifact upload on the latest SHA. If either is pending, continue a separate userland stability/security fix. Do not repeat startup recovery or touch the frozen backup.
+Fetch live `main`; inspect the exact-head PoPToP control-select workflow and confirm its C policy test plus source contract PASS. Inspect the same-SHA XY-C1 Build, TRX verification and artifact upload. If any are pending, continue an independent userland stability/security slice rather than waiting. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; preserve the verified historical milestone ledger below and do not create no-op documentation commits.
-
----
+Preserve the verified historical milestone ledger below. Update this single-copy handoff only when the active task or verification state materially changes; do not create no-op documentation commits.
 
 # Cross-session execution mandate
 

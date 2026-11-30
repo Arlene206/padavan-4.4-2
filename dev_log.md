@@ -1,3 +1,12 @@
+## 2026-11-30 — Monitor PoPToP control-child signal pipe in select()
+
+- `pptpd` passes each accepted TCP control socket to `pptpctrl` as fd 0. After exec, `pptpctrl` creates its own close-on-exec signal pipe (normally fd 3/4), but the event loop initialized `maxfd` only from fd 0 while setting the signal-pipe bit. If SIGTERM arrives while a nonblocking packet read is being handled as retryable EINTR, the handler queues a signal byte but the next `select(maxfd + 1)` still does not watch that pipe, so the shutdown event can be stranded.
+- `pptpctrl` now fails closed if signal-pipe creation fails and accounts for signal, PTY and GRE descriptors before select. A shared policy rejects descriptors outside `[0, FD_SETSIZE)` before they reach `FD_SET`.
+- Added a GNU89/Werror/ASan/UBSan pipe-readiness regression that reproduces the old `nfds=1` blind spot, plus source-order/workflow contracts and an XY-C1 firmware path trigger.
+- Local policy regression passed. Exact-head PoPToP Actions and XY-C1 Build/TRX/artifact are pending on the commit containing this entry; target MIPS runtime and hardware L4 remain unverified.
+
+---
+
 ## 2026-11-30 — Trigger BusyBox regression for logical-ring compatibility refinement
 
 - The logical-ring compatibility follow-up changed the policy helper/test, but the dedicated BusyBox workflow path filters initially watched only the earlier shmat header/test. Added the new layout header and regression C file to both push and pull_request path lists so future edits cannot bypass host validation.

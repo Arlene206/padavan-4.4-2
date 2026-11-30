@@ -47,6 +47,7 @@
 #include "pptpctrl.h"
 #include "pptpgre.h"
 #include "pptpdefs.h"
+#include "pptp_select_fd_policy.h"
 #include "ctrlpacket.h"
 #include "defaults.h"
 // placing net/if.h here fixes build on Solaris
@@ -200,7 +201,12 @@ int main(int argc, char **argv)
             inet_ntoa(addr.sin_addr), ' ');
 
         /* be ready for a grisly death */
-        sigpipe_create();
+        if (sigpipe_create() < 0) {
+                syslog(LOG_ERR, "CTRL: Failed to create signal pipe");
+                syslog_perror("sigpipe_create");
+                close(clientSocket);
+                return 1;
+        }
         sigpipe_assign(SIGTERM);
         NOTE_VALUE(PAC, call_id_pair, htons(-1));
         NOTE_VALUE(PNS, call_id_pair, htons(-1));
@@ -259,6 +265,12 @@ static void pptp_handle_ctrl_connection(char **pppaddrs, struct in_addr *inetadd
 
         struct pptp_echo_rply *packet = alloca(PPTP_MAX_CTRL_PCKT_SIZE);
         struct pptp_out_call_rply *rply_packet = alloca(PPTP_MAX_CTRL_PCKT_SIZE);
+
+        /* The signal pipe is created after exec and is not fd 0. */
+        if (pptp_select_fd_include(&maxfd, sig_fd) != 0) {
+                syslog(LOG_ERR, "CTRL: Signal pipe descriptor cannot be monitored by select()");
+                goto leave_clear_call;
+        }
 
         for (;;) {
 
@@ -395,9 +407,17 @@ static void pptp_handle_ctrl_connection(char **pppaddrs, struct in_addr *inetadd
                                 /* start the call, by launching pppd */
                                 syslog(LOG_INFO, "CTRL: Starting call (launching pppd, opening GRE)");
                                 pty_fd = startCall(pppaddrs, inetaddrs);
-                                if (pty_fd > maxfd) maxfd = pty_fd;
-                                if ((gre_fd = pptp_gre_init(call_id_pair, pty_fd, inetaddrs)) > maxfd)
-                                        maxfd = gre_fd;
+                                if (pty_fd != -1 &&
+                                    pptp_select_fd_include(&maxfd, pty_fd) != 0) {
+                                        syslog(LOG_ERR, "CTRL: PTY descriptor cannot be monitored by select()");
+                                        goto leave_clear_call;
+                                }
+                                gre_fd = pptp_gre_init(call_id_pair, pty_fd, inetaddrs);
+                                if (gre_fd != -1 &&
+                                    pptp_select_fd_include(&maxfd, gre_fd) != 0) {
+                                        syslog(LOG_ERR, "CTRL: GRE descriptor cannot be monitored by select()");
+                                        goto leave_clear_call;
+                                }
                                 break;
 
                         case ECHO_RPLY:
