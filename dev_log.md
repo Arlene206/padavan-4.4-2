@@ -1,3 +1,11 @@
+## 2026-11-30 — Correct AP relay checker PID-pattern delimiter
+
+- Parent main SHA: `4296fe437a86f3d02eb4d01879d23d5eda0de757`.
+- Exact Process run `#46410033426` passed the AP relay runtime and surrounding integration checks but failed its static assertion at `scripts/check_process_lifecycle_integration.py:2978`.
+- The production helper names its exclusive staging directory `.ap-script-config.stage.$$.$_ap_stage_attempt`; the checker assembled the expected string without the separator dot after the PID. Correct only the source-contract expectation; production staging logic and runtime tests are unchanged.
+
+---
+
 ## 2026-11-30 — Correct AP relay checker PID-pattern assertion
 
 - Parent main SHA: `ece61c69d87fbc33efa57edd1f1a2cdbb32ef153`.
