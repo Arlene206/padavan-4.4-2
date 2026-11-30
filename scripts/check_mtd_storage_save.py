@@ -6,6 +6,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / "trunk/user/scripts/files/sbin/mtd_storage.sh").read_text()
 test = (ROOT / "trunk/user/scripts/tests/mtd_storage_save_retry.sh").read_text()
+backup_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_backup_failure.sh").read_text()
 
 match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\s*$", source)
 if match is None:
@@ -26,4 +27,19 @@ assert 'MTD storage save retry regression: PASS' in test
 
 cli = source.split('save)', 1)[1].split(';;', 1)[0]
 assert cli.index('func_tarb') < cli.index('func_save')
-print("MTD storage save status propagation contract: PASS")
+
+backup_match = re.search(r"(?ms)^func_backup\(\)\n\{(.*?)^\}\s*$", source)
+if backup_match is None:
+    backup_match = re.search(r"(?ms)^func_backup\(\)\n\{(.*?)^\}\n", source)
+assert backup_match is not None, "func_backup() definition missing"
+backup = backup_match.group(1)
+assert 'if ! rm -f "$tmp"; then' in backup
+assert 'Cannot remove verified temporary tarball: $tmp' in backup
+assert 'result=1' in backup and 'return "$result"' in backup
+assert backup.rstrip().endswith('return 0'), "successful cleanup must retain the normal success path"
+assert "RM_STORAGE_TAR_FAIL_ON=2" in backup_test
+assert "backup cleanup failure unexpectedly reported success" in backup_test
+assert "backup retry after cleanup failure did not recover" in backup_test
+assert "MTD storage backup cleanup failure and retry regression: PASS" in backup_test
+
+print("MTD storage save/backup status propagation contract: PASS")

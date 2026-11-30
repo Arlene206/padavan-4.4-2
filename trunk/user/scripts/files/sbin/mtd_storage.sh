@@ -593,7 +593,11 @@ func_backup()
 		logger -t "Storage backup" "Created BZ2 archive failed integrity verification"
 		return 1
 	fi
-	rm -f "$tmp"
+	if ! rm -f "$tmp"; then
+		result=1
+		logger -t "Storage backup" "Cannot remove verified temporary tarball: $tmp"
+		return "$result"
+	fi
 	return 0
 }
 

@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Latest main parent for the MTD save-return correction: `b8a84562180d73d5859e275e08ea54700eb5a7b6`; Redsocks exact regression #46343680221 and AI docs #46343680242 PASS on `8c24cdf7`. The first MTD regression #46344059589 failed because the previous edit used a local-only status while the script-level CLI exits via global `result`; the exact log diagnosed `injected MTD failure unexpectedly succeeded`. This correction preserves the global first-error result and also returns it from `func_save()`. TTYD XY-C1 #46343099111 remains IN_PROGRESS at Build XY-C1; the MTD source change's XY-C1 #46344059752 is newly IN_PROGRESS.
+- Latest main parent for the MTD backup cleanup-status slice: `4a195731f7d3417122ab5d8482df85406d9fdb24`; MTD save retry + source contract #46344413835 PASS on this SHA. AI handoff #46344413891, MiniUPnP UDP #46344413922, NFQUEUE #46344413845, 802.1x #46344413858 and select #46344413837 PASS. TTYD XY-C1 #46343099111 PASS including Build/TRX/artifact. MTD product-source XY-C1 #46344246991 on production-source ancestor `e5e3c06f` remains IN_PROGRESS at Build; TRX/artifact pending.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; the root `BACKUP_BRANCH_DO_NOT_TOUCH.md` was read. Do not modify it.
 - Remote branch inventory contains only `main` and the named frozen backup.
 - Legacy PR #1 is closed and unmerged. All 13 changed paths were reviewed against current main: CA-failure propagation, OpenSSL 3 EVP_MAC helper, package integration and associated tests/workflow already exist on main in later or stronger form; no port is required. Do not develop on the legacy PR branch.
@@ -17,6 +17,7 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Verified source milestones
 
+- `4a195731f7d3417122ab5d8482df85406d9fdb24`: MTD save-failure/retry and Python source/CLI status contracts PASS (#46344413835); AI docs #46344413891, MiniUPnP UDP #46344413922, NFQUEUE #46344413845, 802.1x #46344413858 and MiniUPnP select #46344413837 PASS. TTYD XY-C1 #46343099111 finished with Build, TRX and artifact upload PASS. MTD XY-C1 #46344246991 on product-source ancestor `e5e3c06f` remains IN_PROGRESS at Build.
 - `b8a84562180d73d5859e275e08ea54700eb5a7b6`: added the isolated MTD save retry test to a dedicated host workflow and initial helper status contract. First exact run #46344059589 exposed that local-only status did not update the script-level `result` consumed by `exit $result`; its MTD failure injection correctly rejected the false-success exit. The helper is corrected to retain global first-error state and return the same status, with a per-process hash staging suffix enforced by the checker; exact rerun pending.
 - `8c24cdf7309af5199f5a4984ab648b60b2ff6927`: atomic Redsocks country-zone download publication with partial-transfer cleanup/retry and exact runtime/source-contract verification. Redsocks #46343680221, AI docs #46343680242, MiniUPnP UDP #46343680215, select #46343680230, NFQUEUE #46343680231 and 802.1x #46343680323 PASS. The preceding `e8298628` CI failure was a malformed generated shell test line 514; corrected test fixture and checker passed on this exact SHA.
 - `da116f0f86743a45d120bcb10061b1a7b7b4b590`: ttyd rejects zero/zero-padded-zero service ports; exact Process checked-NVRAM regression #46343098960 and AI docs #46343098943 PASS; XY-C1 #46343099111 remains in progress at Build with TRX/artifact pending.
@@ -44,19 +45,20 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Correct and verify the MTD save helper status without bypassing its established CLI result contract:
+Fix MTD backup success-status loss when plaintext archive cleanup fails:
 
-- The existing command path records failures in global `result`, and the script exits with `exit $result`; preserve this first-error channel. The first implementation changed `func_save()` to a local-only accumulator and the exact MTD test caught that it failed to update the CLI global. The follow-up checker also had contradictory assertions that both required and prohibited `result=1`; the contradiction is removed here.
-- `func_save()` now sets `result=1` on staging, compression, MTD write, hash-checkpoint or cleanup failures and returns `"$result"` after cleanup, so both the script CLI and any direct helper caller see the failure. The hash checkpoint temp name retains its PID suffix.
-- The dedicated `.github/workflows/mtd-storage-save-retry.yml` runs shell syntax, existing `mtd_storage_save_retry.sh` (injected failed flash write → nonzero command → retry success → unchanged save suppressed), and Python source/CLI contract.
-- The XY-C1 firmware workflow watches `trunk/user/scripts/files/sbin/mtd_storage.sh`; verify Build/TRX/artifact on the same production source SHA.
+- `func_backup()` validates the compressed archive by decompressing it to `$tmp` and checking its tar structure, then runs `rm -f "$tmp"` and unconditionally returns 0. If removing that plaintext tarball fails, the backup command still reports success and leaves an uncompressed copy of the storage configuration in the private work directory.
+- Make verified-tar cleanup a checked postcondition: set global `result=1`, log the failure and return the nonzero status. Keep the already validated compressed backup in place so a later backup/cleanup retry can recover safely.
+- Extend `trunk/user/scripts/tests/mtd_storage_backup_failure.sh` with an `rm` fault injection that fails only the second `$tmp` removal (the final cleanup after tar creation), requires CLI status 1 while preserving the compressed archive, then retries and verifies the plaintext tar is removed.
+- Extend `scripts/check_mtd_storage_save.py` and `.github/workflows/mtd-storage-save-retry.yml` so both the existing MTD save retry and backup failure/integrity/cleanup fixtures run on each relevant change.
+- `.github/workflows/xy-c1-firmware-validation.yml` already tracks `mtd_storage.sh`; this production source slice needs same-SHA Build, TRX verification and artifact upload.
 ## Verification boundary
 
-- Parent SHA for the corrected MTD helper: `b8a84562180d73d5859e275e08ea54700eb5a7b6`.
-- Initial MTD workflow #46344059589 FAILED at runtime: shell syntax passed, but the injected MTD write failure was reported as success because the first patch only changed a local status while `exit $result` uses the global. This correction restores global status propagation and the function return. The corrected source checker now requires the global flag and helper return while rejecting the local-only variable.
-- Redsocks #46343680221 and AI docs #46343680242 PASS on `8c24cdf7`; MiniUPnP UDP #46343680215, select #46343680230, NFQUEUE #46343680231 and 802.1x #46343680323 PASS.
-- Exact corrected MTD rerun and same-SHA XY-C1 #46344059752 Build/TRX/artifact remain pending. TTYD XY-C1 #46343099111 was still in progress at Build when last checked.
-- No local shell/flash test or physical router storage write is claimed. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; legacy PR #1 remains closed/unmerged and preservation-only.
+- Parent main SHA for this MTD backup cleanup slice: `4a195731f7d3417122ab5d8482df85406d9fdb24`.
+- Exact MTD save-retry workflow #46344413835 PASS on parent: shell syntax, injected flash-write failure/nonzero exit, successful retry, unchanged-save suppression and Python source/CLI contract all passed. AI docs #46344413891, MiniUPnP UDP #46344413922, NFQUEUE #46344413845, 802.1x #46344413858 and MiniUPnP select #46344413837 PASS.
+- TTYD XY-C1 #46343099111 PASS for Build, TRX and artifact upload. MTD XY-C1 #46344246991 on production-source ancestor `e5e3c06f` remains IN_PROGRESS at Build; TRX/artifact pending. The new backup production code needs a fresh exact-SHA XY-C1 run.
+- New backup cleanup fault-injection, syntax and source-contract run plus same-SHA XY-C1 are pending. No local shell execution, BusyBox-target test or physical storage operation is claimed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Legacy PR #1 remains closed/unmerged and preservation-only.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, including the source/test/build baseline, current branch tip, relevant exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
@@ -68,10 +70,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-SHA rerun of MTD save retry after correcting global `result` propagation and the contradictory checker assertion; require injected write failure to return nonzero, retry success, unchanged-save suppression and source contract to pass.
-2. Inspect exact-SHA XY-C1 Build, TRX verification and artifact upload for `mtd_storage.sh`; do not count skipped or pending steps as PASS.
-3. If both gates pass, continue with another independent userland reliability/security defect; if either fails, diagnose from the exact job log and fix atomically.
-4. Do not repeat Redsocks country-zone publication, ttyd port-zero, infosvr transaction-ID, Networkmap, p910nd or LPRng work. Preserve the frozen backup.
+1. Inspect the exact-SHA MTD save/backup regression workflow. Require save failure/retry/unchanged-save checks plus backup syntax, partial-find/compression/size/integrity cases, injected final-tar cleanup failure and recovery, and Python source contracts to pass.
+2. Inspect the same SHA's XY-C1 firmware detector, Build XY-C1, TRX verification and artifact upload for `mtd_storage.sh`; pending or skipped steps are not PASS.
+3. If both gates pass, continue with a different userland reliability/security defect. If either fails, diagnose the exact log and fix atomically without weakening regression expectations.
+4. Do not repeat the completed MTD save retry, Redsocks country-zone, ttyd port-zero, infosvr transaction-ID, Networkmap, p910nd or LPRng changes. Preserve the frozen backup.
 ## Mandatory end-of-session handoff checkpoint
 
 Every session MUST perform a handoff checkpoint before ending. If the current handoff, source baseline and first action remain accurate, leave the handoff untouched; never create a no-op commit merely to synchronize documentation.

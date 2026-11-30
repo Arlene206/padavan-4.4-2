@@ -11,6 +11,7 @@ printf '%s\n' 'hidden backup payload' > "$sandbox/storage/.hidden.conf"
 real_bzip2=$(command -v bzip2)
 real_bzcat=$(command -v bzcat)
 real_find=$(command -v find)
+real_rm=$(command -v rm)
 sed \
   -e "s|^dir_storage=.*|dir_storage=\"$sandbox/storage\"|" \
   -e "s|^slk=.*|slk=\"$sandbox/private/.storage_locked\"|" \
@@ -66,7 +67,25 @@ case "${BZCAT_MODE:-valid}" in
 		;;
 esac
 EOF
-chmod +x "$sandbox/bin/logger" "$sandbox/bin/bzip2" "$sandbox/bin/bzcat" "$sandbox/bin/find"
+cat > "$sandbox/bin/rm" <<'EOF_RM'
+#!/bin/sh
+if [ -n "${RM_STORAGE_TAR_FAIL_ON:-}" ]; then
+  for target do
+    [ "$target" = "$RM_STORAGE_TAR_PATH" ] || continue
+    count=0
+    if [ -f "$RM_STORAGE_TAR_COUNT_FILE" ]; then
+      IFS= read -r count < "$RM_STORAGE_TAR_COUNT_FILE" || count=0
+    fi
+    case "$count" in ''|*[!0-9]*) count=0 ;; esac
+    count=$((count + 1))
+    printf '%s\n' "$count" > "$RM_STORAGE_TAR_COUNT_FILE" || exit 97
+    if [ "$count" -eq "$RM_STORAGE_TAR_FAIL_ON" ]; then exit 23; fi
+  done
+fi
+exec "$REAL_RM" "$@"
+EOF_RM
+chmod +x "$sandbox/bin/logger" "$sandbox/bin/bzip2" "$sandbox/bin/bzcat" "$sandbox/bin/find" "$sandbox/bin/rm"
+export REAL_RM="$real_rm"
 export PATH="$sandbox/bin:$PATH" REAL_BZIP2="$real_bzip2" REAL_BZCAT="$real_bzcat" REAL_FIND="$real_find"
 run_backup()
 {
@@ -131,4 +150,24 @@ bulk_entries=$(printf '%s\n' "$archive_listing" | awk '
 	echo "large backup archive lost entries: expected 1200, got $bulk_entries" >&2
 	exit 1
 }
-echo "MTD storage backup failure and integrity regression: PASS"
+# A verified archive must not hide failure to remove its plaintext tarball.
+export RM_STORAGE_TAR_PATH="$sandbox/private/storage.tar"
+export RM_STORAGE_TAR_COUNT_FILE="$sandbox/private/storage-tar-rm-count"
+export RM_STORAGE_TAR_FAIL_ON=2
+: > "$RM_STORAGE_TAR_COUNT_FILE"
+if run_backup; then
+  echo "backup cleanup failure unexpectedly reported success" >&2
+  exit 1
+else
+  cleanup_status=$?
+fi
+[ "$cleanup_status" -eq 1 ] || { echo "backup cleanup failure returned $cleanup_status, expected 1" >&2; exit 1; }
+[ "$(cat "$RM_STORAGE_TAR_COUNT_FILE")" -eq 2 ] || { echo "did not reach the final verified-tar cleanup call" >&2; exit 1; }
+[ -s "$RM_STORAGE_TAR_PATH" ] || { echo "injected cleanup failure did not leave the plaintext tar fixture" >&2; exit 1; }
+[ -s "$sandbox/private/storage.tar.bz2" ] || { echo "verified backup archive was lost after cleanup failure" >&2; exit 1; }
+unset RM_STORAGE_TAR_FAIL_ON
+if ! run_backup; then echo "backup retry after cleanup failure did not recover" >&2; exit 1; fi
+[ ! -e "$RM_STORAGE_TAR_PATH" ] || { echo "backup retry left the plaintext tarball behind" >&2; exit 1; }
+[ -s "$sandbox/private/storage.tar.bz2" ] || { echo "backup retry lost its compressed archive" >&2; exit 1; }
+echo "MTD storage backup cleanup failure and retry regression: PASS"
+

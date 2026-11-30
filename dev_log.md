@@ -1,3 +1,14 @@
+## 2026-11-30 — Propagate MTD backup plaintext-cleanup failures
+
+- Parent main SHA: `4a195731f7d3417122ab5d8482df85406d9fdb24`; production backup status handling, injected cleanup/retry regression, source contract, existing MTD Actions workflow, module dashboard, handoff and root log form one atomic commit.
+- `func_backup()` validated its compressed archive by decompressing to the plaintext tar path and checking `tar tf`, but ignored the final `rm -f "$tmp"` status and unconditionally returned 0. A filesystem cleanup error therefore left a plaintext copy of `/etc/storage` (inside the private 0700 work directory) while reporting the backup operation as fully successful.
+- The verified-tar cleanup is now a checked postcondition: failure sets the established global `result=1`, logs the failed path and returns nonzero. The already validated `.bz2` backup remains available; the next invocation can remove the old tar and regenerate a clean backup.
+- Extended `mtd_storage_backup_failure.sh` with an `rm` wrapper that allows `func_tarb()`'s initial `$tmp` cleanup and fails only the second `$tmp` removal, after backup integrity verification. The test requires exit status 1, confirms the compressed backup remains valid and the plaintext tar is the only residue, then retries and confirms cleanup succeeds.
+- Extended the existing MTD save workflow to run both save retry and backup failure/integrity/cleanup regressions, and expanded the Python contract to pin the backup helper's nonzero status.
+- Parent exact MTD save-retry + source contract #46344413835 PASS; AI docs #46344413891, MiniUPnP UDP #46344413922, NFQUEUE #46344413845, 802.1x #46344413858 and select #46344413837 PASS. TTYD XY-C1 #46343099111 PASS. MTD XY-C1 #46344246991 on source ancestor `e5e3c06f` remained IN_PROGRESS at Build.
+- New backup regression and same-SHA XY-C1 Build/TRX/artifact pending. No local shell or physical storage test is claimed.
+
+---
 ## 2026-11-30 — Correct MTD save source-contract assertions
 
 - Parent main SHA: `e5e3c06fce191fa817bb0f643e38ab1084e33b80`; this atomic follow-up changes only the MTD checker and handoff, roadmap and root log.
