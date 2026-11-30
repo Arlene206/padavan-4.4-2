@@ -58,7 +58,8 @@ firewall_restore_transaction_path_is_safe(const char *path)
 	 * strncmp stops at the first NUL, so short caller strings are rejected
 	 * without indexing beyond their allocated object.
 	 */
-	if (!path || strncmp(path, "/tmp/", 5) != 0 ||
+	if (!path || strlen(path) >= FIREWALL_RESTORE_TX_PATH_SIZE ||
+	    strncmp(path, "/tmp/", 5) != 0 ||
 	    path[5] == '\0' || strcmp(path + 5, ".") == 0)
 		return 0;
 

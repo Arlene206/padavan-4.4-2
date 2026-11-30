@@ -213,6 +213,8 @@ test_path_validation_rejects_short_and_non_child_paths(void)
 	char tmp_path[] = "/tmp";
 	char tmp_slash_path[] = "/tmp/";
 	char dot_path[] = "/tmp/.";
+	char maximum_path[FIREWALL_RESTORE_TX_PATH_SIZE];
+	char oversized_path[FIREWALL_RESTORE_TX_PATH_SIZE + 8];
 
 	/* ASan catches any attempt to inspect past these short string objects. */
 	assert(!firewall_restore_transaction_path_is_safe(empty_path));
@@ -222,6 +224,19 @@ test_path_validation_rejects_short_and_non_child_paths(void)
 	assert(!firewall_restore_transaction_path_is_safe(dot_path));
 	assert(firewall_restore_transaction_path_is_safe("/tmp/.hidden"));
 	assert(firewall_restore_transaction_path_is_safe("/tmp/snapshot-123"));
+
+	/* Fixed-size transaction storage must never silently truncate a safe path. */
+	memcpy(maximum_path, "/tmp/", 5);
+	memset(maximum_path + 5, 'a', sizeof(maximum_path) - 6);
+	maximum_path[sizeof(maximum_path) - 1] = '\0';
+	assert(strlen(maximum_path) == FIREWALL_RESTORE_TX_PATH_SIZE - 1);
+	assert(firewall_restore_transaction_path_is_safe(maximum_path));
+
+	memcpy(oversized_path, "/tmp/", 5);
+	memset(oversized_path + 5, 'a', sizeof(oversized_path) - 6);
+	oversized_path[sizeof(oversized_path) - 1] = '\0';
+	assert(strlen(oversized_path) >= FIREWALL_RESTORE_TX_PATH_SIZE);
+	assert(!firewall_restore_transaction_path_is_safe(oversized_path));
 }
 
 static void
