@@ -24,8 +24,18 @@ end
 
 
 local function generate_gfwlist()
+	local dnsmasq_dom_status = os.execute("/sbin/dnsmasq_dom_dir.sh")
+	if dnsmasq_dom_status ~= 0 then
+		io.stderr:write("Refusing to write GFWList through an unsafe DNSMasq domain directory\n")
+		os.exit(1)
+	end
+
 	local domains = {}
 	local out = io.open("/tmp/dnsmasq.dom/gfwlist_list.conf", "w")
+	if not out then
+		io.stderr:write("Unable to open GFWList DNSMasq output\n")
+		os.exit(1)
+	end
 	for line in io.lines("/etc/storage/gfwlist/gfwlist_list.conf") do
 		if not (string.find(line, comment_pattern) or string.find(line, ip_pattern) or check_excluded_domain(line)) then
 			local start, finish, match = string.find(line, domain_pattern)

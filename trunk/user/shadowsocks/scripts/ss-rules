@@ -86,7 +86,10 @@ flush_r() {
 }
 
 ipset_r() {
-	mkdir -p /tmp/dnsmasq.dom
+	/sbin/dnsmasq_dom_dir.sh || {
+		loger 3 "Refusing unsafe DNSMasq domain directory"
+		return 1
+	}
 	ipset -N china hash:net 2>/dev/null
 	ipset -N gmlan hash:net 2>/dev/null
 	ipset -N gfwlist hash:net 2>/dev/null

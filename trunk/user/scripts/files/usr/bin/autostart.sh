@@ -4,8 +4,11 @@
 #
 #nvram set ntp_ready=0
 
-mkdir -p /tmp/dnsmasq.dom
-logger -t "防止 DNSmasq 启动失败，创建/tmp/dnsmasq.dom/"
+if /sbin/dnsmasq_dom_dir.sh; then
+	logger -t "防止 DNSmasq 启动失败，已安全创建/tmp/dnsmasq.dom/"
+else
+	logger -t "自动启动" "拒绝不安全的 /tmp/dnsmasq.dom，相关 DNS 规则将保持关闭"
+fi
 
 # Publish packaged defaults without following persistent symlinks. These
 # paths are restored from user-controlled storage archives, so a dangling link

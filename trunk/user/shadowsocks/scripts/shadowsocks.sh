@@ -841,8 +841,8 @@ start_AD() {
 	local ss_adblock_input=""
 	local ss_adblock_output="/tmp/dnsmasq.dom/anti-ad-for-dnsmasq.conf"
 
-	if ! mkdir -p /tmp/dnsmasq.dom; then
-		log "Unable to prepare adblock configuration directory"
+	if ! /sbin/dnsmasq_dom_dir.sh; then
+		log "Refusing unsafe or unavailable DNSMasq domain directory"
 		return 1
 	fi
 	ss_adblock_url=$(nvram get ss_adblock_url)
