@@ -71,4 +71,56 @@ flash_mtd_map_good_erase_block(size_t logical_block_start,
 	}
 }
 
+
+/*
+ * Resolve a logical read segment through the same bad-block relocation used
+ * by flash_mtd_write(). A segment never crosses its logical erase-block
+ * boundary; callers keep bad_block_shift across successive segments.
+ */
+static inline int
+flash_mtd_map_logical_read_chunk(size_t logical_offset,
+                                 size_t remaining,
+                                 size_t erase_size,
+                                 size_t partition_size,
+                                 size_t *bad_block_shift,
+                                 flash_mtd_bad_block_probe_fn probe,
+                                 void *context,
+                                 size_t *physical_offset,
+                                 size_t *chunk_length)
+{
+	size_t logical_block_start, in_block, physical_block, chunk;
+	int status;
+
+	if (!remaining || !erase_size || !bad_block_shift || !probe ||
+	    !physical_offset || !chunk_length) {
+		errno = EINVAL;
+		return FLASH_MTD_BAD_BLOCK_MAP_INVALID;
+	}
+	if (logical_offset > partition_size ||
+	    remaining > partition_size - logical_offset) {
+		errno = ENOSPC;
+		return FLASH_MTD_BAD_BLOCK_MAP_RANGE;
+	}
+
+	logical_block_start = logical_offset - logical_offset % erase_size;
+	in_block = logical_offset - logical_block_start;
+	chunk = erase_size - in_block;
+	if (chunk > remaining)
+		chunk = remaining;
+
+	status = flash_mtd_map_good_erase_block(
+		logical_block_start, erase_size, partition_size, bad_block_shift,
+		probe, context, &physical_block);
+	if (status != FLASH_MTD_BAD_BLOCK_MAP_OK)
+		return status;
+	if (physical_block > (size_t)-1 - in_block) {
+		errno = EOVERFLOW;
+		return FLASH_MTD_BAD_BLOCK_MAP_RANGE;
+	}
+
+	*physical_offset = physical_block + in_block;
+	*chunk_length = chunk;
+	return FLASH_MTD_BAD_BLOCK_MAP_OK;
+}
+
 #endif /* FLASH_MTD_BAD_BLOCK_POLICY_H */

@@ -214,22 +214,16 @@ mtd_verify_mapped_write(int fd, const struct mtd_info *mi, size_t offset,
 	bad_shift = 0;
 
 	while (remaining > 0) {
-		size_t block_start = logical_offset -
-			(logical_offset % (size_t)mi->erasesize);
-		size_t in_block = logical_offset - block_start;
-		size_t chunk = (size_t)mi->erasesize - in_block;
-		size_t physical_block;
+		size_t physical_offset, chunk;
 		ssize_t read_length;
 
-		if (chunk > remaining)
-			chunk = remaining;
-		map_status = flash_mtd_map_good_erase_block(
-			block_start, mi->erasesize, mi->size, &bad_shift,
-			mtd_bad_block_probe, &context, &physical_block);
+		map_status = flash_mtd_map_logical_read_chunk(
+			logical_offset, remaining, mi->erasesize, mi->size,
+			&bad_shift, mtd_bad_block_probe, &context,
+			&physical_offset, &chunk);
 		if (map_status != FLASH_MTD_BAD_BLOCK_MAP_OK)
 			goto failed;
-		if (lseek(fd, (off_t)(physical_block + in_block),
-			  SEEK_SET) < 0)
+		if (lseek(fd, (off_t)physical_offset, SEEK_SET) < 0)
 			goto failed;
 		read_length = read_safe(fd, verify, chunk);
 		if (read_length < 0)
@@ -273,7 +267,6 @@ flash_mtd_read(const char *mtd_part, int offset, unsigned char *buf, size_t coun
 	}
 
 	ret = 0;
-
 	if ((size_t)offset > mi.size || count > (size_t)mi.size - (size_t)offset) {
 		fprintf(stderr, "%s: out of MTD partition (offset: 0x%x, count: 0x%x, %s size: 0x%x)\n",
 			__func__, offset, count, mi.dev, mi.size);
@@ -281,33 +274,97 @@ flash_mtd_read(const char *mtd_part, int offset, unsigned char *buf, size_t coun
 		goto out_err;
 	}
 
-	ret = flash_mtd_read_seek_status((long)lseek(fd, offset, SEEK_SET));
-	if (ret != FLASH_MTD_READ_STATUS_OK) {
-		fprintf(stderr, "%s: failed to seek %s to offset 0x%x (errno: %d)\n",
-			__func__, mi.dev, offset, errno);
-		goto out_err;
-	}
+	if (mi.type == MTD_NANDFLASH || mi.type == MTD_MLCNANDFLASH) {
+		struct mtd_bad_block_context context;
+		size_t remaining = count;
+		size_t logical_offset = (size_t)offset;
+		size_t buffer_offset = 0;
+		size_t bad_shift = 0;
 
-	r_len = read_safe(fd, buf, count);
-	ret = flash_mtd_read_length_status((long)r_len, count);
-	if (ret != FLASH_MTD_READ_STATUS_OK) {
-		if (r_len < 0) {
-			fprintf(stderr, "%s: failed to read %lu bytes from %s (errno: %d)\n",
-				__func__, (unsigned long)count, mi.dev, errno);
-		} else {
-			fprintf(stderr,
-				"%s: short read from %s (expected %lu, got %lu bytes)\n",
-				__func__, mi.dev, (unsigned long)count,
-				(unsigned long)r_len);
+		if (!mi.erasesize) {
+			ret = FLASH_MTD_READ_STATUS_INVALID;
+			goto out_err;
 		}
-		goto out_err;
+		context.fd = fd;
+		context.type = mi.type;
+
+		while (remaining > 0) {
+			size_t physical_offset, chunk;
+			int map_status;
+
+			map_status = flash_mtd_map_logical_read_chunk(
+				logical_offset, remaining, mi.erasesize, mi.size,
+				&bad_shift, mtd_bad_block_probe, &context,
+				&physical_offset, &chunk);
+			if (map_status != FLASH_MTD_BAD_BLOCK_MAP_OK) {
+				if (map_status == FLASH_MTD_BAD_BLOCK_MAP_IO)
+					ret = FLASH_MTD_READ_STATUS_IO;
+				else if (map_status == FLASH_MTD_BAD_BLOCK_MAP_RANGE)
+					ret = FLASH_MTD_READ_STATUS_RANGE;
+				else
+					ret = FLASH_MTD_READ_STATUS_INVALID;
+				fprintf(stderr,
+					"%s: failed to map NAND read at logical offset 0x%lx (errno: %d)\n",
+					__func__, (unsigned long)logical_offset, errno);
+				goto out_err;
+			}
+
+			ret = flash_mtd_read_seek_status(
+				(long)lseek(fd, (off_t)physical_offset, SEEK_SET));
+			if (ret != FLASH_MTD_READ_STATUS_OK) {
+				fprintf(stderr,
+					"%s: failed to seek %s to mapped offset 0x%lx (errno: %d)\n",
+					__func__, mi.dev, (unsigned long)physical_offset, errno);
+				goto out_err;
+			}
+
+			r_len = read_safe(fd, buf + buffer_offset, chunk);
+			ret = flash_mtd_read_length_status((long)r_len, chunk);
+			if (ret != FLASH_MTD_READ_STATUS_OK) {
+				if (r_len < 0) {
+					fprintf(stderr,
+						"%s: failed to read %lu mapped bytes from %s (errno: %d)\n",
+						__func__, (unsigned long)chunk, mi.dev, errno);
+				} else {
+					fprintf(stderr,
+						"%s: short mapped read from %s (expected %lu, got %lu bytes)\n",
+						__func__, mi.dev, (unsigned long)chunk,
+						(unsigned long)r_len);
+				}
+				goto out_err;
+			}
+
+			logical_offset += chunk;
+			buffer_offset += chunk;
+			remaining -= chunk;
+		}
+	} else {
+		ret = flash_mtd_read_seek_status((long)lseek(fd, offset, SEEK_SET));
+		if (ret != FLASH_MTD_READ_STATUS_OK) {
+			fprintf(stderr, "%s: failed to seek %s to offset 0x%x (errno: %d)\n",
+				__func__, mi.dev, offset, errno);
+			goto out_err;
+		}
+
+		r_len = read_safe(fd, buf, count);
+		ret = flash_mtd_read_length_status((long)r_len, count);
+		if (ret != FLASH_MTD_READ_STATUS_OK) {
+			if (r_len < 0) {
+				fprintf(stderr, "%s: failed to read %lu bytes from %s (errno: %d)\n",
+					__func__, (unsigned long)count, mi.dev, errno);
+			} else {
+				fprintf(stderr,
+					"%s: short read from %s (expected %lu, got %lu bytes)\n",
+					__func__, mi.dev, (unsigned long)count,
+					(unsigned long)r_len);
+			}
+			goto out_err;
+		}
 	}
 
 out_err:
 	fflush(stderr);
-
 	close(fd);
-
 	return ret;
 }
 

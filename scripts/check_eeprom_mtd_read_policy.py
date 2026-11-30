@@ -115,6 +115,9 @@ def main() -> None:
     assert '#include "flash_mtd_read_status_policy.h"' in mtd_source
     assert "flash_mtd_read_seek_status((long)lseek(fd, offset, SEEK_SET))" in mtd_read
     assert "flash_mtd_read_length_status((long)r_len, count)" in mtd_read
+    assert "mi.type == MTD_NANDFLASH || mi.type == MTD_MLCNANDFLASH" in mtd_read
+    assert "flash_mtd_map_logical_read_chunk(" in mtd_read
+    assert "lseek(fd, (off_t)physical_offset, SEEK_SET)" in mtd_read
     assert "ret = 3;" not in mtd_read and "ret = 1;" not in mtd_read
     assert "FLASH_MTD_READ_STATUS_SEEK = -5" in mtd_policy
     assert "FLASH_MTD_READ_STATUS_SHORT = -6" in mtd_policy
@@ -124,9 +127,8 @@ def main() -> None:
     assert "flash_mtd_read_length_status(32L, 33)" in mtd_test
     assert "flash_mtd_read_seek_status(-1L)" in mtd_test
 
-    # NAND writes skip bad erase blocks. Readback must apply the exact same
-    # logical-to-physical mapping or a successful relocated write is reported
-    # as corrupt simply because verification reads the original bad-block span.
+    # NAND reads, writes and post-write verification must share one logical-to-physical
+    # mapping or data relocates past a bad block but reads from its old raw offset.
     assert '#include "flash_mtd_bad_block_policy.h"' in mtd_source
     assert "flash_mtd_map_good_erase_block" in mtd_bad_block_policy
     write_body = function_body(mtd_source, "flash_mtd_write(")
@@ -135,7 +137,7 @@ def main() -> None:
     assert "ei.start = (unsigned int)physical_block;" in write_body
     write_body_compact = "".join(write_body.split())
     assert "mtd_verify_mapped_write(fd,&mi,(size_t)offset,buf,count)" in write_body_compact
-    assert "flash_mtd_map_good_erase_block(" in verify_body
+    assert "flash_mtd_map_logical_read_chunk(" in verify_body
     assert "read_safe(fd, verify, chunk)" in verify_body
     assert "memcmp(verify, expected + expected_offset, chunk)" in verify_body
     assert "flash_mtd_read(mtd_part, offset, tmp, count)" not in write_body
@@ -144,6 +146,8 @@ def main() -> None:
         "test_bad_block_mapping_fails_when_no_spare_block_remains",
         "test_bad_block_probe_errors_are_not_treated_as_good",
         "test_bad_block_mapping_rejects_invalid_boundaries",
+        "test_logical_read_chunks_follow_bad_block_mapping",
+        "test_logical_read_chunk_rejects_invalid_ranges_and_no_spare",
     ):
         assert marker in mtd_test, marker
 
@@ -163,7 +167,7 @@ def main() -> None:
                  "trunk/user/rc/src/tests/ralink_config_file.c"):
         assert push_paths.count(path) == 1 and pull_paths.count(path) == 1
 
-    print("shared MTD exact-read and NAND bad-block write/readback mapping contracts: PASS")
+    print("shared MTD exact-read and NAND logical read/write bad-block mapping contracts: PASS")
 
 
 if __name__ == "__main__":

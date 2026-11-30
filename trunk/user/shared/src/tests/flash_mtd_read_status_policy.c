@@ -146,6 +146,84 @@ test_bad_block_mapping_rejects_invalid_boundaries(void)
 	assert(physical == 123);
 }
 
+
+static void
+test_logical_read_chunks_follow_bad_block_mapping(void)
+{
+	static const size_t bad[] = { 0, 4096, 12288 };
+	struct fake_bad_blocks fake = { bad, 3, 0, 0, 0 };
+	size_t shift = 0, physical = (size_t)-1, chunk = (size_t)-1;
+	size_t logical = 4000, remaining = 10000;
+
+	assert(flash_mtd_map_logical_read_chunk(
+		logical, remaining, 4096, 32768, &shift,
+		fake_bad_block_probe, &fake, &physical, &chunk) ==
+		FLASH_MTD_BAD_BLOCK_MAP_OK);
+	assert(physical == 12192);
+	assert(chunk == 96);
+	assert(shift == 8192);
+
+	logical += chunk;
+	remaining -= chunk;
+	assert(flash_mtd_map_logical_read_chunk(
+		logical, remaining, 4096, 32768, &shift,
+		fake_bad_block_probe, &fake, &physical, &chunk) ==
+		FLASH_MTD_BAD_BLOCK_MAP_OK);
+	assert(physical == 16384);
+	assert(chunk == 4096);
+	assert(shift == 12288);
+
+	logical += chunk;
+	remaining -= chunk;
+	assert(flash_mtd_map_logical_read_chunk(
+		logical, remaining, 4096, 32768, &shift,
+		fake_bad_block_probe, &fake, &physical, &chunk) ==
+		FLASH_MTD_BAD_BLOCK_MAP_OK);
+	assert(physical == 20480);
+	assert(chunk == 4096);
+
+	logical += chunk;
+	remaining -= chunk;
+	assert(flash_mtd_map_logical_read_chunk(
+		logical, remaining, 4096, 32768, &shift,
+		fake_bad_block_probe, &fake, &physical, &chunk) ==
+		FLASH_MTD_BAD_BLOCK_MAP_OK);
+	assert(physical == 24576);
+	assert(chunk == 1712);
+}
+
+static void
+test_logical_read_chunk_rejects_invalid_ranges_and_no_spare(void)
+{
+	static const size_t bad[] = { 0, 4096 };
+	struct fake_bad_blocks fake = { bad, 2, 0, 0, 0 };
+	size_t shift = 0, physical = 123, chunk = 456;
+
+	errno = 0;
+	assert(flash_mtd_map_logical_read_chunk(
+		0, 0, 4096, 8192, &shift, fake_bad_block_probe,
+		&fake, &physical, &chunk) == FLASH_MTD_BAD_BLOCK_MAP_INVALID);
+	assert(errno == EINVAL);
+	assert(physical == 123 && chunk == 456);
+
+	shift = 0;
+	errno = 0;
+	assert(flash_mtd_map_logical_read_chunk(
+		8190, 3, 4096, 8192, &shift, fake_bad_block_probe,
+		&fake, &physical, &chunk) == FLASH_MTD_BAD_BLOCK_MAP_RANGE);
+	assert(errno == ENOSPC);
+	assert(physical == 123 && chunk == 456);
+
+	shift = 0;
+	errno = 0;
+	assert(flash_mtd_map_logical_read_chunk(
+		0, 1, 4096, 8192, &shift, fake_bad_block_probe,
+		&fake, &physical, &chunk) == FLASH_MTD_BAD_BLOCK_MAP_RANGE);
+	assert(errno == ENOSPC);
+	assert(physical == 123 && chunk == 456);
+}
+
+
 int
 main(void)
 {
@@ -156,5 +234,7 @@ main(void)
 	test_bad_block_mapping_fails_when_no_spare_block_remains();
 	test_bad_block_probe_errors_are_not_treated_as_good();
 	test_bad_block_mapping_rejects_invalid_boundaries();
+	test_logical_read_chunks_follow_bad_block_mapping();
+	test_logical_read_chunk_rejects_invalid_ranges_and_no_spare();
 	return 0;
 }
