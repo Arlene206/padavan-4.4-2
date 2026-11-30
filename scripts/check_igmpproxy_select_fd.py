@@ -46,7 +46,7 @@ assert "int ExitStatus = EXIT_FAILURE;" in main_source
 assert "return ExitStatus;" in main_source
 init_at = main_source.index("switch ( Err = enableMRouter() )")
 init_fail = main_source.index("if (Err != 0)", init_at)
-vif_setup = main_source.index("addVIF( Dp )", init_at)
+vif_setup = main_source.index("Err = addVIF(Dp);", init_at)
 assert init_at < init_fail < vif_setup
 assert "return 0;" in main_source[init_fail:vif_setup]
 run_at = main_source.index("int igmpProxyRun(void)")
