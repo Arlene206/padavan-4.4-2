@@ -21,13 +21,14 @@
 
 ## Verification boundary
 
-- LPRng Checkread/Checkwrite exact run #46476148660 PASS on `6f32a27ef3d1eb18ce4d6bf1f19c0631dfaf6121`; AI docs #46476148526 PASS. Checkwrite NULL-argument guard, F_GETFL errno preservation and FIFO/symlink/regular-file tests passed under GNU89/Werror/ASan/UBSan.
-- Shared POSIX file-lock/SysV semaphore regression #46475408097 PASS on `c6ca942b1412344d60346cd746b1958d97b3a960`; AI/Process/802.1x/MiniUPnP/NFQUEUE/select checks PASS. XY-C1 #46475408867 remained in Build at last poll.
-- Infosvr workflow #46477370721 on `90c515943df91b7acea6e444354be63c5b04f7bd` FAIL at the first C compile: send-bound assertions were accidentally inserted at file scope instead of inside `main()`. The production guard and checker have not yet been exercised by that run. This commit moves the assertions inside the test entry point; exact rerun pending.
-- XY-C1 #46477370694 on the same source SHA was still in progress at last poll. LPRng/BusyBox prior target Build/TRX/artifact verifications remain as recorded below; do not claim unverified product L3.
-- Physical-router L4 a## Exact first action for the next GPT
+- LPRng Checkread/Checkwrite exact run #46476148660 PASS on `6f32a27ef3d1eb18ce4d6bf1f19c0631dfaf6121`: source contract, GNU89/Werror/ASan/UBSan and FIFO/symlink/regular-file plus Checkwrite NULL-argument/F_GETFL-errno runtime all passed; AI docs #46476148526 PASS.
+- Shared POSIX file-lock/SysV semaphore regression #46475408097 PASS on `c6ca942b1412344d60346cd746b1958d97b3a960`; AI/Process/802.1x/MiniUPnP/NFQUEUE/select jobs PASS.
+- Infosvr exact run #46477370721 first failed at C compilation because send-bound assertions were accidentally at file scope. Correction `65bf4a700251a7ec1c7921c2da449a0511b803ed` moved them inside `main()`; exact run #46477576334 then passed every GNU89/Werror/ASan/UBSan compile and runtime binary, including lifecycle lock, but failed only the Python source checker because it still expected the old PASS message. This commit updates the checker token to match the new output; exact rerun pending.
+- On `65bf4a700251a7ec1c7921c2da449a0511b803ed`, XY-C1 #46477576319 was IN_PROGRESS; its Build/TRX/artifact completion remains un## Exact first action for the next GPT
 
-Check exact-head Infosvr packet/lifecycle run after this C test-scope correction. Require the GNU89/Werror/ASan/UBSan policy/runtime suite, dispatch/PID-file/signal/interface/select/daemon regressions and both Python source contracts to pass. Check exact-head XY-C1 and require Build, TRX and artifact upload on the same production-source SHA. If pending, continue an independent userland stability/security task without repeating startup recovery or touching the frozen backup.
+Inspect the exact-head Infosvr rerun for this checker-token correction. Require all packet/send-bound, dispatch, PID-file, signal, interface, select-FD, daemon-failure, lifecycle-lock tests and both Python source contracts to pass. Check exact-head XY-C1 and require Build, TRX verification and artifact upload to pass on the same production-source SHA. If these are pending, continue another independent userland stability/security task without repeating startup recovery or touching the frozen backup.
+
+regressions and both Python source contracts to pass. Check exact-head XY-C1 and require Build, TRX and artifact upload on the same production-source SHA. If pending, continue an independent userland stability/security task without repeating startup recovery or touching the frozen backup.
 
 out repeating startup recovery or touching the frozen backup.
 

@@ -1,3 +1,10 @@
+## 2026-11-30 — Align Infosvr source checker with send-bounds test output
+
+- After the file-scope test placement was corrected in `65bf4a700251a7ec1c7921c2da449a0511b803ed`, exact Infosvr run #46477576334 compiled and passed all GNU89/Werror/ASan/UBSan packet, dispatch, PID-file, signal, interface, select-FD, daemon-failure and lifecycle-lock tests.
+- The Python integration checker then failed solely because it still required the previous output text `infosvr packet initialization, length and UDP truncation policy: PASS`; the C regression now prints `infosvr packet initialization, receive and send bounds policy: PASS`. Updated the exact message matcher without relaxing behavior assertions. Exact rerun pending.
+
+---
+
 ## 2026-11-30 — Move Infosvr send-bound assertions into the test entry point
 
 - Exact Infosvr run #46477370721 on `90c515943df91b7acea6e444354be63c5b04f7bd` failed at the first GNU89 compile because the new send-argument assertions were placed at file scope. No runtime tests or source contracts ran in that attempt.

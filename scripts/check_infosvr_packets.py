@@ -373,7 +373,7 @@ for token in (
     "truncated base IBOX header is rejected",
     "truncated extended MAC prefix is rejected",
     "NULL receive buffer is rejected",
-    "infosvr packet initialization, length and UDP truncation policy: PASS",
+    "infosvr packet initialization, receive and send bounds policy: PASS",
 ):
     assert token in test, token
 
