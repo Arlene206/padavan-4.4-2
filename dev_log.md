@@ -1,3 +1,24 @@
+## 2026-11-30 — Bound HTTPD legacy NVRAM profile length before signed conversion
+
+- Legacy `HDR1` upload headers carry an unsigned 32-bit profile length, but HTTPD stores the decoded value in signed `long`. On 32-bit router builds, values above `LONG_MAX` could become negative and corrupt upload-length handling. Added a shared length decoder that rejects unrepresentable `HDR1` lengths while retaining `HDR2`'s intentional low-24-bit encoding.
+- Added a simulated 32-bit-boundary regression covering `LONG_MAX`, `0x80000000`, HDR2 masking, invalid format flags and output preservation. Exact HTTPD #46525448176 and AI handoff #46525448215 PASS on `4529f804a9b66a2617013c563cafe4c482a11dd2`; exact-SHA XY-C1 #46525449024 was still building.
+
+---
+
+## 2026-11-30 — Decode HTTPD firmware headers without aligned struct access
+
+- The multipart receive buffer is offset from the allocation base and is not guaranteed to meet `image_header_t` alignment. Casting it to a structure and reading the 32-bit magic/size fields can trigger undefined unaligned accesses or a MIPS alignment exception. Replaced those reads with explicit big-endian byte decoding and checked payload-size addition against `LONG_MAX`.
+- Added a dedicated parser header and a regression that forces a misaligned buffer, checking successful parse, product mismatch, truncated header and invalid magic. HTTPD #46524630680 and AI handoff #46524630873 PASS on checker-fix SHA `ea7d38e3758f2837493c8f7050aa97c6d8481f36`; exact-SHA XY-C1 was not complete in this slice.
+
+---
+
+## 2026-11-30 — Retry interrupted COMGT serial writes
+
+- `writecom()` sent each modem byte with one raw `write()` call and treated `EINTR` as a fatal communication error. A signal arriving before byte transfer could abort an otherwise healthy modem script. Added an EINTR-only retry helper while preserving the existing success return convention and propagating real I/O failures.
+- Added regression cases for a synthetic one-time EINTR followed by success, real pipe byte delivery (`0x80`), preserved `EPIPE`, zero-byte `EIO` and invalid arguments. The isolated GNU89/Werror/ASan/UBSan smoke test passed; exact COMGT #46525067135, Process inventory #46525067261 and NVRAM boundary #46525067124 PASS on `8eb11cabb2ce04bd1955350886da144a5fa5e9f6`. XY-C1 #46525066928 remained at Build XY-C1 when last polled.
+
+---
+
 ## 2026-11-30 — Require MiniUPnP firmware-stop gate in process lifecycle contract
 
 - `flash_firmware()` already stopped MiniUPnPd explicitly, preserved the first failure and aborted before storage persistence/MTD because MiniUPnPd is not part of `stop_services(0)`. The existing source contract did not protect that important call site.

@@ -2,33 +2,31 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Current `main`: `4f68b9ea7d735b1cbe6c15c45367a5561f6bcf89` (`test(rc): enforce firmware MiniUPnP stop gate`). Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; frozen and untouched.
-- Startup recovery and protocol/handoff read were completed once in this conversation. Do not repeat them. Continue from this checkpoint and live SHA.
-- All changes were complete-tree, one-commit-per-logical-slice updates directly to `main`, using `force:false` and `expected_sha`. No branches or force-pushes.
+- Repository: `Arlene206/padavan-4.4-2`. Current `main`: `4529f804a9b66a2617013c563cafe4c482a11dd2` (`fix(httpd): bound NVRAM header length before signed conversion`).
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it read-only.
+- Startup protocol and handoff recovery were completed once. Do not repeat bootstrap, protocol reads, or audits of completed work.
+- Main updates use complete Git trees, one logical commit at a time, `force:false` and `expected_sha`; no partial multi-file commits or force-pushes.
 
-## Active task
+## Current implementation slices
 
-This conversation closed four production/security slices and one regression-contract slice:
+1. **HTTPD firmware image-header alignment safety.** `upload.c::check_header_image()` no longer dereferences the multipart receive buffer through a potentially unaligned `image_header_t *`. The byte-wise parser lives in `trunk/user/httpd/src/httpd_upload_image_header.h`, validates big-endian magic and product ID, and checks payload/header length addition against `LONG_MAX`. Tests force a misaligned buffer and cover valid headers, product mismatch, truncation and invalid magic. Source/refactor commits: `b979929ff3de8b06b01e0ffa5b3ca60521e7e508` and `9ba937438a174eb9f6eea737024651e098562f47`; checker correction: `ea7d38e3758f2837493c8f7050aa97c6d8481f36`.
+2. **HTTPD NVRAM profile length overflow.** Legacy `HDR1` stores a full 32-bit profile length while the HTTPD upload API carries it in signed `long`; values above `LONG_MAX` on 32-bit router builds previously converted to a negative length. Added `httpd_upload_nvram_header.h` to validate legacy `HDR1` before conversion while preserving the `HDR2` 24-bit length format. Regression simulates a 32-bit signed-long limit on a 64-bit host and checks upper-bound acceptance, overflow rejection/output preservation, HDR2 masking and invalid arguments. Commit: `4529f804a9b66a2617013c563cafe4c482a11dd2`.
+3. **COMGT serial-write EINTR safety.** In `writecom()`, each one-byte `write()` previously treated `EINTR` as a fatal modem I/O error. `comgt_write_byte_with()` now retries only interrupted writes, preserves real errors, maps zero-byte writes to `EIO`, and returns 1 on success to preserve the existing caller contract. Tests inject one `EINTR` before success, exercise a real pipe byte (`0x80`), and verify `EPIPE`, zero-write and invalid-argument handling. Commit: `8eb11cabb2ce04bd1955350886da144a5fa5e9f6`.
+4. **Concurrent Process checker correction.** `d220bf858a1ceed6d8eaa239a07311e2d7fe8493` aligned the lifecycle checker with the source declaration layout; exact Process run `#46523689896` passed. The MiniUPnP firmware-stop gate, USB SCSI/MMC identity validation, HW NAT selector range check, USB leading-zero alias rejection and VSFTPD descriptor identity checks remain in main history.
 
-1. `bf9b5b3beba4b8385be0721c50cd6be3ad3eb2d0` and `728b79f80742a64a77359d9aafdb9753260676a6`: VSFTPD upload creation/opening now validates that the opened descriptor still names the authorized regular-file entry, compares device/inode, rejects newly hard-linked files, and retains explicit regular-file/link-count gates. Added hard-link and pathname-replacement regressions. The first exact workflow exposed an old static-contract expectation; the follow-up retained the required gates and exact VSFTPD run `#46519049451` passed.
-2. `32f0b11fdc43aa793e8c071d134741e44d8d701f`: USB SCSI/MMC hotplug validates canonical block-device identifiers before deriving lock names or reaching swapoff. Added traversal, auxiliary MMC node, malformed partition and invalid-name tests; updated source contracts and XY-C1 path filters.
-3. `7d75d150fb4140a0e96d0aee065e29bf50fa2da8`: HW NAT selector parsing accepts only the UI-defined modes `0..2`; negative, unknown and overflowed values return `EINVAL` without publishing partial settings. Added regression cases preserving previous settings.
-4. `721ce2f9f4021f8a26c1e07271f93cd40f58e2b5`: storage name parsing now rejects non-canonical leading-zero aliases such as `sda01`, `mmcblk01` and `mmcblk0p01`.
-5. `4f68b9ea7d735b1cbe6c15c45367a5561f6bcf89`: process-lifecycle source contract now requires the explicit checked `stop_upnp()` call in `flash_firmware()`, verifies first-errno capture and ensures the UPnP/service-stop gate precedes later stop/persistence/MTD operations.
+## Exact-SHA verification boundary
 
-## Verification boundary
-
-- Exact SHA `32f0b11fdc43aa793e8c071d134741e44d8d701f`: USB storage, NVRAM transaction boundary, Process lifecycle, Process fail-closed, HTTPD security and AI handoff runs passed. XY-C1 Build, TRX validation and artifact upload all passed on that exact production SHA. Artifact ID `15426622396`, name `XY-C1-firmware-32f0b11fdc43aa793e8c071d134741e44d8d701f`, size `12,876,809` bytes, SHA-256 `6aaa77308d59ee8ec786ef072707d41d2e62f6af711c9faa8e6ce593e04a126b`.
-- Exact SHA `7d75d150fb4140a0e96d0aee065e29bf50fa2da8`: WAN route regression `#46521884834` and Process inventory `#46521884781` passed. NVRAM run `#46521884595` was cancelled. XY-C1 `#46521884630` was still at `Build XY-C1` when last polled.
-- Exact SHA `721ce2f9f4021f8a26c1e07271f93cd40f58e2b5`: USB storage `#46522107790`, NVRAM transaction boundary `#46522107892` and Process inventory `#46522107826` passed. XY-C1 `#46522108108` was still building; do not claim current L3 until Build, TRX and artifact upload pass for this production source.
-- Exact SHA `4f68b9ea7d735b1cbe6c15c45367a5561f6bcf89`: Process lifecycle fail-closed run `#46522609305` was in progress at last poll, currently executing the MiniUPnP presentation-URL regression. Its checker-only change does not alter firmware production sources.
-- L3 is proven for the older product source SHA `32f0b11fdc43aa793e8c071d134741e44d8d701f` only. Later HW NAT and canonical-storage changes still require same-source XY-C1 verification. MIPS/uClibc runtime on the router, physical flash and physical L4 are NOT VERIFIED. Do not imply local execution of GitHub-hosted sanitizer tests.
+- Exact SHA `4529f804a9b66a2617013c563cafe4c482a11dd2`: HTTPD security `#46525448176`, AI handoff `#46525448215`, Process inventory `#46525448015`, and USB storage `#46525448188` PASS. NVRAM transaction audit `#46525447996` was still in progress, as was XY-C1 `#46525449024` at `Build XY-C1` (TRX and artifact steps pending).
+- Exact source SHA `8eb11cabb2ce04bd1955350886da144a5fa5e9f6`: COMGT regression `#46525067135`, Process inventory `#46525067261`, and NVRAM transaction boundary `#46525067124` PASS. Its XY-C1 run `#46525066928` was still building at the last poll.
+- HTTPD checker-fix run `#46524630680` and AI handoff `#46524630873` passed on `ea7d38e3758f2837493c8f7050aa97c6d8481f36`. The earlier `#46524082033` failure was a stale checker assertion expecting a literal backslash-n; later checker fix passed.
+- Earlier production SHA `b979929ff3de8b06b01e0ffa5b3ca60521e7e508` completed XY-C1 Build, TRX and artifact upload in run `#46523508978`. Artifact `15428452528`, name `XY-C1-firmware-b979929ff3de8b06b01e0ffa5b3ca60521e7e508`, size 12,877,290 bytes. This L3 result applies only to that older SHA, not current main.
+- The isolated COMGT EINTR helper smoke test passed locally under GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. GitHub-hosted host tests pass; no physical-router runtime, flash procedure or hardware L4 claim is made.
 
 ## Exact first action for the next GPT
 
-1. Poll exact Process run `#46522609305` on `4f68b9ea7d735b1cbe6c15c45367a5561f6bcf89` and XY-C1 run `#46522108108` on production source `721ce2f9f4021f8a26c1e07271f93cd40f58e2b5`. If a job fails, fetch its logs and fix the specific cause. If XY-C1 passes, inspect completed Build, TRX and upload steps and record its artifact ID/hash before marking the 721 production source L3.
-2. Older XY-C1 run `#46521884630` is on `7d75d150fb4140a0e96d0aee065e29bf50fa2da8`; it may be observed for completeness, but do not let it block work or mistake it for the newer storage source.
-3. Continue one independent whole-userland stability/security slice from the live roadmap. Do not repeat the VSFTPD, canonical storage-name or HW NAT selector audits unless a new concrete defect appears. Keep the backup branch read-only.
+1. Poll XY-C1 run `#46525449024` and NVRAM run `#46525447996` for exact SHA `4529f804a9b66a2617013c563cafe4c482a11dd2`. On XY-C1 success, verify Build, TRX and artifact upload and record the artifact ID/name/size before marking current main L3. On failure, inspect exact job logs and fix the cause.
+2. Continue one independent stability/security source slice while a workflow is pending; do not wait idly. Do not re-audit VSFTPD uploads, USB SCSI/MMC identity, canonical storage aliases, HW NAT selector bounds, MiniUPnP firmware-stop gating, HTTPD image/NVRAM header length checks or COMGT EINTR writes absent a new concrete defect.
+3. Keep the backup branch frozen. After each material source slice, prepend `dev_log.md` and keep this handoff exact-SHA accurate; preserve the complete historical ledger.
 
 ## Mandatory handoff checkpoint
 
