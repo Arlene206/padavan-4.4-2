@@ -1,3 +1,10 @@
+## 2026-11-30 — Index the preserved LPRng development-log batch
+
+- Exact AI handoff run #46456926709 on `ada72019` passed the root log-window check, then found one archive inventory gap: `docs/dev-log/2026/11/part-046.md` existed and was described in the index narrative but lacked its machine-readable table row.
+- Added the missing row with the verified 105-record count, chronological range, UTF-8 byte size and Git blob SHA. Archived content is unchanged; exact AI rerun pending.
+
+---
+
 ## 2026-11-30 — Restore networkmap's default executable build target
 
 - XY-C1 firmware run #46453678866 on source baseline `e08b22f5` passed all pre-build checks but failed during ROMFS assembly: `networkmap/src/Makefile` declared `networkmap.o: networkmap_lease_file_policy.h` before `all: $(EXEC)`. GNU make therefore selected the dependency-only rule as its implicit default goal, compiled only `networkmap.o`, never linked `networkmap`, and later failed to install the missing executable. This is a package Makefile defect, not a compiler failure.

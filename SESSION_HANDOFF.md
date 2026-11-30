@@ -2,29 +2,31 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current main parent `0e7ef8ba63cffcac39beb8fec7f2404fe2a81b3b`.
+- Repository: `Arlene206/padavan-4.4-2`; main source commit `ada7201903e65ef8c5835cd6d00d6527987468f9` fixes Networkmap's default build target.
 - Startup recovery completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+- Root `dev_log.md` retains 20 prior records plus the latest corrections; 100 older complete records are preserved in part-048.
 
 ## Verified milestones
 
-- HTTPD web_ex VPN lease hardening `e08b22f5`: HTTPD #46453678993, AI #46453678895, HTTPD security #46453679139 and Process inventory #46453679111 PASS. MiniUPnP select/NFQUEUE/UDP, 802.1x, NVRAM, AdGuardHome, AliyunDrive and FRP companion runs PASS. XY-C1 #46453678866 FAILED at ROMFS assembly because the networkmap package's dependency-only rule was GNU make's default target; only `networkmap.o` was built, so `networkmap` could not be installed. This commit repairs the default-goal ordering.
-- Shared POSIX file-lock hardening is in `0e7ef8ba`; its test-header correction is `22039e5a`. Exact shared file-lock run #46455572347 PASS on `22039e5a`; the earlier #46455235400 compile failure was only the missing test `<errno.h>` include.
-- Earlier HTTPD DNSMasq/VPN lease, NAT output pipe and LPRng Checkread FIFO regressions are recorded in the preserved history.
+- Shared POSIX file-lock correction `22039e5a`: exact GNU89 regression #46455572347 PASS; Process, NVRAM, MiniUPnP and 802.1x companion checks PASS.
+- Networkmap default-goal source fix `ada72019`: dedicated networkmap signal/source regression #46456926642 PASS; Process inventory #46456926633 PASS; 802.1x #46456926715, MiniUPnP select #46456926851/NFQUEUE #46456926867/UDP #46456926688 PASS.
+- AI handoff #46456926709 failed only because part-046 existed but was not indexed in the archive table. This docs-only follow-up adds its verified 105-record/117597-byte/Git-blob-SHA row; exact AI rerun pending.
+- XY-C1 Build/TRX/artifact #46456926718 on `ada72019` was IN_PROGRESS at last poll. Do not claim L3 until all target stages PASS on this SHA.
 
 ## Active task
 
-- The current source slice repairs `trunk/user/networkmap/src/Makefile`: the dependency-only `networkmap.o:` rule preceded `all: $(EXEC)`, so plain `make` stopped after compiling one object and ROMFS later failed to install the missing executable. The default goal now points to the link target; `scripts/check_networkmap_signals.py` pins the ordering.
-- Next source issue: `trunk/user/httpd/src/web_ex.c::sys_script()` passes stack-local `path_env` to `putenv()`. Replace the borrowed stack buffer with `setenv("PATH", SYS_EXEC_PATH_OPT, 1)`, fail closed if environment update fails, and add a source-contract regression to the HTTPD security workflow.
+- Implement the HTTPD `sys_script()` environment-lifetime fix in `trunk/user/httpd/src/web_ex.c`: local `char path_env[64]` is passed to `putenv()`, which retains the pointer after return. Replace it with `setenv("PATH", SYS_EXEC_PATH_OPT, 1)`; on failure clear the pending command, log a warning and return without execution. Add a source-contract regression to the HTTPD shared-file workflow.
+- Continue investigating exact-SHA XY-C1 results for `ada72019` while other independent work proceeds.
 
 ## Verification boundary
 
-- Shared file-lock regression #46455572347 PASS on `22039e5a`.
-- The networkmap default-goal correction is the current production source delta; dedicated networkmap source-contract CI and exact-SHA XY-C1 Build/TRX/artifact are pending. L3 is not verified until all three firmware steps pass on the same source SHA.
-- Hardware L4 remains unverified.
+- Networkmap `src/Makefile` now places the dependency-only `networkmap.o:` rule after `all: $(EXEC)`, preventing GNU make from skipping the executable link before ROMFS. Dedicated networkmap regression PASS; firmware L3 awaits exact Build/TRX/artifact.
+- The AI docs failure was an index-only archive inventory mismatch for part-046; this commit repairs the table. Exact rerun pending.
+- Physical router L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-Check the exact networkmap signal-regression and XY-C1 Build/TRX/artifact runs for the default-goal fix. Then implement the HTTPD `sys_script()` PATH environment lifetime fix with a source-contract regression. Continue independent work without repeating startup recovery or touching the backup branch.
+Implement and test the HTTPD `putenv()` stack-lifetime fix, then inspect exact AI and XY-C1 results for the Networkmap build-goal correction. Do not repeat startup recovery or modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 
