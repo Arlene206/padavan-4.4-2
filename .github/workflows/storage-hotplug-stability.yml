@@ -86,6 +86,8 @@ on:
       - "trunk/user/rc/src/usb_hotplug_event_policy.h"
       - "trunk/user/rc/src/storage_nfs_export_policy.h"
       - "trunk/user/rc/src/tests/storage_nfs_export_policy.c"
+      - "trunk/user/rc/src/config_file_sync.h"
+      - "trunk/user/rc/src/tests/config_file_sync_parent_path.c"
       - "trunk/user/rc/src/msd_lite_config_file.h"
       - "trunk/user/rc/src/tests/msd_lite_config_file.c"
       - "trunk/user/transmission/transmission.sh"
@@ -204,6 +206,8 @@ on:
       - "trunk/user/rc/src/usb_hotplug_event_policy.h"
       - "trunk/user/rc/src/storage_nfs_export_policy.h"
       - "trunk/user/rc/src/tests/storage_nfs_export_policy.c"
+      - "trunk/user/rc/src/config_file_sync.h"
+      - "trunk/user/rc/src/tests/config_file_sync_parent_path.c"
       - "trunk/user/rc/src/msd_lite_config_file.h"
       - "trunk/user/rc/src/tests/msd_lite_config_file.c"
       - "trunk/user/transmission/transmission.sh"
@@ -532,6 +536,18 @@ jobs:
             trunk/user/rc/src/tests/storage_deferred_start_policy.c \
             -o /tmp/storage-deferred-start-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/storage-deferred-start-policy
+      - name: Compile and run config-file sync parent path safety regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/config_file_sync_parent_path.c \
+            -o /tmp/config-file-sync-parent-path
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/config-file-sync-parent-path
+
       - name: Compile and run storage mount-link errno policy regression
         run: |
           set -eu

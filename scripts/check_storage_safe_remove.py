@@ -2097,3 +2097,36 @@ for path in (
 require("tests/usb_inventory_policy.c" in storage_workflow and
         "ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-inventory-policy" in storage_workflow,
         "storage workflow must execute the USB inventory sanitizer regression")
+
+# Privileged config-file path walks must reject parent traversal components
+# before calling openat(), while preserving safe "." normalization and
+# O_NOFOLLOW rejection of symbolic-link parents.
+config_sync_header = read("trunk/user/rc/src/config_file_sync.h")
+config_sync_test = read("trunk/user/rc/src/tests/config_file_sync_parent_path.c")
+parent_guard = config_sync_header.index('if (strcmp(component, "..") == 0)')
+parent_openat = config_sync_header.index("next_fd = openat(directory_fd, component,", parent_guard)
+require(parent_guard < parent_openat,
+        "config-file path walker must reject '..' before openat()")
+for token in (
+    "test_normalized_safe_parent_components",
+    "test_intermediate_parent_components_are_rejected",
+    "test_symlink_parents_remain_rejected",
+    'expect_parent_traversal_rejected("../etc/exports")',
+    "assert(errno == EINVAL)",
+    "Config-file sync parent path safety regression: PASS",
+):
+    require(token in config_sync_test,
+            "config-file parent path regression missing " + token)
+for path in (
+    "trunk/user/rc/src/config_file_sync.h",
+    "trunk/user/rc/src/tests/config_file_sync_parent_path.c",
+):
+    require(storage_workflow.count(path) >= 2,
+            "storage workflow must watch config-file path regression in push and PR filters: " + path)
+require(
+    "tests/config_file_sync_parent_path.c" in storage_workflow and
+    "ASAN_OPTIONS=detect_leaks=1:abort_on_error=1" in storage_workflow and
+    "/tmp/config-file-sync-parent-path" in storage_workflow,
+    "storage workflow must execute config-file parent path sanitizer regression",
+)
+

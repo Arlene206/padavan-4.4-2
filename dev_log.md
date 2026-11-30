@@ -1,3 +1,12 @@
+## 2026-11-30 — Reject parent traversal in privileged config-file path walks
+
+- `config_file_open_parent_dir()` rejected a final `..` but opened intermediate `..` with `openat()`. This allowed relative privileged target paths to climb out of the caller's starting directory, weakening the directory-pinning boundary.
+- Added an explicit `EINVAL` rejection before opening every intermediate parent component. Safe `.` normalization and `O_NOFOLLOW` symlink protection remain unchanged.
+- Added GNU89/Werror/ASan/UBSan regression coverage for safe dot normalization, absolute and relative traversal attempts, and symlink parents. The test fails against the pre-fix helper and passes with the guard.
+- Wired the source/test into both storage workflow path filters, added its sanitizer step, and extended the storage source checker. Exact-head Storage and XY-C1 Actions pending.
+
+---
+
 ## 2026-11-30 — Bound comgt hard-string token parsing
 
 - A second fixed-buffer write was present in gethardstring(): it copied an arbitrary non-whitespace script token into the same 1024-byte global string using string[a++] with no capacity check. An oversized COMGT script token (notably OPEN com's unquoted device argument) could overwrite adjacent state.

@@ -192,6 +192,11 @@ config_file_open_parent_dir(const char *target_path, char *target_name,
 			errno = EINVAL;
 			goto failed;
 		}
+		/* Never let a privileged relative path climb above its starting dir. */
+		if (strcmp(component, "..") == 0) {
+			errno = EINVAL;
+			goto failed;
+		}
 		if (strcmp(component, ".") == 0)
 			continue;
 
