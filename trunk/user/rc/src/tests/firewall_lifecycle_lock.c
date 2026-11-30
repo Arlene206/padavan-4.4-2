@@ -8,6 +8,31 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+static unsigned int test_fcntl_eintr_remaining;
+static unsigned int test_fcntl_calls;
+static unsigned int test_lock_close_calls;
+
+static int
+test_firewall_lock_fcntl(int fd, int command, struct flock *lock)
+{
+	++test_fcntl_calls;
+	if (command == F_SETLK && test_fcntl_eintr_remaining != 0) {
+		--test_fcntl_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	return fcntl(fd, command, lock);
+}
+
+static int
+test_firewall_lock_close(int fd)
+{
+	++test_lock_close_calls;
+	return close(fd);
+}
+
+#define FIREWALL_LIFECYCLE_LOCK_FCNTL test_firewall_lock_fcntl
+#define FIREWALL_LIFECYCLE_LOCK_CLOSE test_firewall_lock_close
 #include "../firewall_lifecycle_lock.h"
 
 static void
@@ -69,6 +94,96 @@ test_cross_process_exclusion_and_stable_inode(void)
 }
 
 static void
+test_eintr_retry_budget_is_bounded(void)
+{
+	unsigned int interruptions = 0;
+	unsigned int i;
+
+	for (i = 0; i < FIREWALL_LIFECYCLE_LOCK_MAX_EINTR_RETRIES; ++i)
+		assert(firewall_lifecycle_lock_retry_interrupted(&interruptions) == 1);
+	assert(interruptions == FIREWALL_LIFECYCLE_LOCK_MAX_EINTR_RETRIES);
+	assert(firewall_lifecycle_lock_retry_interrupted(&interruptions) == 0);
+	assert(interruptions == FIREWALL_LIFECYCLE_LOCK_MAX_EINTR_RETRIES);
+
+	errno = 0;
+	assert(firewall_lifecycle_lock_retry_interrupted(NULL) == 0);
+	assert(errno == EINVAL);
+}
+
+static void
+test_acquire_and_release_eintr_are_bounded(void)
+{
+	char directory[] = "/tmp/firewall-lock-eintr.XXXXXX";
+	char path[256];
+	int fd, status;
+	pid_t child;
+
+	assert(mkdtemp(directory) != NULL);
+	assert(snprintf(path, sizeof(path), "%s/lock", directory) > 0);
+
+	/* Eight EINTRs are retried; the subsequent kernel lock succeeds. */
+	test_fcntl_eintr_remaining = FIREWALL_LIFECYCLE_LOCK_MAX_EINTR_RETRIES;
+	test_fcntl_calls = 0;
+	test_lock_close_calls = 0;
+	fd = firewall_lifecycle_lock_acquire_path(path, 0);
+	assert(fd >= 0);
+	assert(test_fcntl_calls == FIREWALL_LIFECYCLE_LOCK_MAX_EINTR_RETRIES + 1U);
+	assert(test_lock_close_calls == 0);
+	assert(firewall_lifecycle_lock_release(fd) == 0);
+
+	/* The ninth consecutive EINTR fails acquire and closes its descriptor. */
+	test_fcntl_eintr_remaining = FIREWALL_LIFECYCLE_LOCK_MAX_EINTR_RETRIES + 1U;
+	test_fcntl_calls = 0;
+	test_lock_close_calls = 0;
+	errno = 0;
+	assert(firewall_lifecycle_lock_acquire_path(path, 0) == -1);
+	assert(errno == EINTR);
+	assert(test_fcntl_calls == FIREWALL_LIFECYCLE_LOCK_MAX_EINTR_RETRIES + 1U);
+	assert(test_lock_close_calls == 1U);
+
+	/* Release also retries eight times and then closes the held descriptor. */
+	test_fcntl_eintr_remaining = 0;
+	fd = firewall_lifecycle_lock_acquire_path(path, 0);
+	assert(fd >= 0);
+	test_fcntl_eintr_remaining = FIREWALL_LIFECYCLE_LOCK_MAX_EINTR_RETRIES;
+	test_fcntl_calls = 0;
+	test_lock_close_calls = 0;
+	assert(firewall_lifecycle_lock_release(fd) == 0);
+	assert(test_fcntl_calls == FIREWALL_LIFECYCLE_LOCK_MAX_EINTR_RETRIES + 1U);
+	assert(test_lock_close_calls == 1U);
+
+	/* Exhausting release retries is reported, but close still drops the lock. */
+	fd = firewall_lifecycle_lock_acquire_path(path, 0);
+	assert(fd >= 0);
+	test_fcntl_eintr_remaining = FIREWALL_LIFECYCLE_LOCK_MAX_EINTR_RETRIES + 1U;
+	test_fcntl_calls = 0;
+	test_lock_close_calls = 0;
+	errno = 0;
+	assert(firewall_lifecycle_lock_release(fd) == -1);
+	assert(errno == EINTR);
+	assert(test_fcntl_calls == FIREWALL_LIFECYCLE_LOCK_MAX_EINTR_RETRIES + 1U);
+	assert(test_lock_close_calls == 1U);
+
+	/* The close on failed unlock released the POSIX lock for other processes. */
+	test_fcntl_eintr_remaining = 0;
+	child = fork();
+	assert(child >= 0);
+	if (child == 0) {
+		int child_fd = firewall_lifecycle_lock_acquire_path(path, 0);
+		if (child_fd < 0)
+			_exit(20);
+		if (firewall_lifecycle_lock_release(child_fd) != 0)
+			_exit(21);
+		_exit(0);
+	}
+	assert(waitpid(child, &status, 0) == child);
+	assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+
+	assert(unlink(path) == 0);
+	assert(rmdir(directory) == 0);
+}
+
+static void
 test_untrusted_lock_files_fail_closed(void)
 {
 	char directory[] = "/tmp/firewall-lock-security.XXXXXX";
@@ -113,6 +228,8 @@ int
 main(void)
 {
 	test_invalid_arguments();
+	test_eintr_retry_budget_is_bounded();
+	test_acquire_and_release_eintr_are_bounded();
 	test_cross_process_exclusion_and_stable_inode();
 	test_untrusted_lock_files_fail_closed();
 	puts("Firewall lifecycle lock policy: PASS");

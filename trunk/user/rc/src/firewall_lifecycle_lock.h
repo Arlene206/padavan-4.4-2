@@ -9,6 +9,31 @@
 
 #define FIREWALL_LIFECYCLE_LOCK_FILE "/tmp/.firewall.lifecycle.lock"
 #define FIREWALL_LIFECYCLE_LOCK_WAIT_SECONDS 10
+#define FIREWALL_LIFECYCLE_LOCK_MAX_EINTR_RETRIES 8U
+
+#ifndef FIREWALL_LIFECYCLE_LOCK_FCNTL
+#define FIREWALL_LIFECYCLE_LOCK_FCNTL fcntl
+#endif
+#ifndef FIREWALL_LIFECYCLE_LOCK_CLOSE
+#define FIREWALL_LIFECYCLE_LOCK_CLOSE close
+#endif
+
+/*
+ * Bound consecutive interrupted lock operations. The caller must retain the
+ * EINTR from the failed fcntl() after this helper exhausts the retry budget.
+ */
+static inline int
+firewall_lifecycle_lock_retry_interrupted(unsigned int *interruptions)
+{
+	if (!interruptions) {
+		errno = EINVAL;
+		return 0;
+	}
+	if (*interruptions >= FIREWALL_LIFECYCLE_LOCK_MAX_EINTR_RETRIES)
+		return 0;
+	++*interruptions;
+	return 1;
+}
 
 /*
  * Keep this inode stable for the router lifetime. Unlinking a POSIX record
@@ -20,6 +45,7 @@ firewall_lifecycle_lock_acquire_path(const char *path,
 {
 	int fd, saved_errno;
 	unsigned int attempt = 0;
+	unsigned int interruptions = 0;
 	struct stat st;
 	struct flock lock;
 
@@ -48,10 +74,13 @@ firewall_lifecycle_lock_acquire_path(const char *path,
 	lock.l_start = 0;
 	lock.l_len = 0;
 	for (;;) {
-		if (fcntl(fd, F_SETLK, &lock) == 0)
+		if (FIREWALL_LIFECYCLE_LOCK_FCNTL(fd, F_SETLK, &lock) == 0)
 			return fd;
-		if (errno == EINTR)
-			continue;
+		if (errno == EINTR) {
+			if (firewall_lifecycle_lock_retry_interrupted(&interruptions))
+				continue;
+			goto failed;
+		}
 		if (errno != EACCES && errno != EAGAIN)
 			goto failed;
 		if (attempt++ >= wait_seconds) {
@@ -60,11 +89,12 @@ firewall_lifecycle_lock_acquire_path(const char *path,
 		}
 		/* Bounded retries keep callers from waiting forever for rc. */
 		(void)sleep(1);
+		interruptions = 0;
 	}
 
 failed:
 	saved_errno = errno ? errno : EIO;
-	(void)close(fd);
+	(void)FIREWALL_LIFECYCLE_LOCK_CLOSE(fd);
 	errno = saved_errno;
 	return -1;
 }
@@ -81,6 +111,7 @@ static inline int
 firewall_lifecycle_lock_release(int fd)
 {
 	int saved_errno = 0;
+	unsigned int interruptions = 0;
 	struct flock lock;
 
 	if (fd < 0) {
@@ -92,13 +123,14 @@ firewall_lifecycle_lock_release(int fd)
 	lock.l_whence = SEEK_SET;
 	lock.l_start = 0;
 	lock.l_len = 0;
-	while (fcntl(fd, F_SETLK, &lock) != 0) {
-		if (errno == EINTR)
+	while (FIREWALL_LIFECYCLE_LOCK_FCNTL(fd, F_SETLK, &lock) != 0) {
+		if (errno == EINTR &&
+		    firewall_lifecycle_lock_retry_interrupted(&interruptions))
 			continue;
 		saved_errno = errno ? errno : EIO;
 		break;
 	}
-	if (close(fd) != 0 && saved_errno == 0)
+	if (FIREWALL_LIFECYCLE_LOCK_CLOSE(fd) != 0 && saved_errno == 0)
 		saved_errno = errno ? errno : EIO;
 	if (saved_errno != 0) {
 		errno = saved_errno;

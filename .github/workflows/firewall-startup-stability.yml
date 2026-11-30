@@ -390,7 +390,14 @@ jobs:
           release_pos = firewall_entry.index("firewall_lifecycle_lock_release(lock_fd)")
           assert "if (lock_fd < 0)" in firewall_entry
           assert acquire_pos < rebuild_pos < release_pos
+          lock_policy = Path("trunk/user/rc/src/firewall_lifecycle_lock.h").read_text()
           lock_test = Path("trunk/user/rc/src/tests/firewall_lifecycle_lock.c").read_text()
+          assert "#define FIREWALL_LIFECYCLE_LOCK_MAX_EINTR_RETRIES 8U" in lock_policy
+          assert "firewall_lifecycle_lock_retry_interrupted" in lock_policy
+          assert "FIREWALL_LIFECYCLE_LOCK_FCNTL(fd, F_SETLK, &lock)" in lock_policy
+          assert "test_eintr_retry_budget_is_bounded" in lock_test
+          assert "test_acquire_and_release_eintr_are_bounded" in lock_test
+          assert "FIREWALL_LIFECYCLE_LOCK_MAX_EINTR_RETRIES + 1U" in lock_test
           assert "test_cross_process_exclusion_and_stable_inode" in lock_test
           assert "test_untrusted_lock_files_fail_closed" in lock_test
           detect_preflight = 'status = firewall_read_enabled_setting("pppoemwan_enable", &is_pppoemwan_enabled);'

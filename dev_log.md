@@ -1,3 +1,12 @@
+## 2026-11-30 — Bound firewall lifecycle lock EINTR retries
+
+- `firewall_lifecycle_lock_acquire_path()` and `firewall_lifecycle_lock_release()` retried `fcntl(F_SETLK)` after every `EINTR` without a consecutive-retry bound. A sustained signal storm could hang firewall startup/rebuild or the cleanup path indefinitely.
+- Add an eight-consecutive-EINTR budget to both lock and unlock operations. Acquisition fails through the existing descriptor-cleanup path with EINTR; release still closes its descriptor after exhausting retries, guaranteeing the process drops its POSIX record lock while reporting the unlock failure. Lock-contention waits remain separately bounded by `wait_seconds`.
+- Extend the GNU89/Werror ASan/UBSan interprocess fixture with scripted fcntl interruptions: eight EINTR then success, ninth EINTR failure on acquire, equivalent release cases, and a child-process check that failed unlock still releases the lock after close. Inline workflow contract pins the bound and cases.
+- Parent `0833f6ad89c7ed6baff4b9434acf13a9d9b72a73`: IAPP lifecycle/deadline regression #46379396584 PASS, optional XY-C1 MIPS IAPP compile PASS, AI handoff docs #46379396393 PASS. XY-C1 full firmware build #46379396709 was still at Build XY-C1; TRX/artifact pending.
+
+---
+
 ## 2026-11-30 — Bound IAPP TCP frame overflow-read EINTR retries
 
 - `IAPP_TCP_ReadFrame()` had an absolute five-second deadline for frame collection, but after filling its receive buffer it used an unbounded `do/while (read() == -1 && errno == EINTR)` to probe for one extra byte. Continuous signal delivery could therefore bypass the deadline and pin the IAPP event loop indefinitely.
