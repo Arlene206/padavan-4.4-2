@@ -32,7 +32,8 @@ assert "O_RDONLY | O_NOCTTY | O_NONBLOCK" in policy
 assert "open(path," in policy
 assert "fcntl(fd, F_GETFL, 0)" in policy
 assert "flags & ~O_NONBLOCK" in policy
-assert "stat(" not in policy
+assert "stat(path" not in policy
+assert "lstat(" not in policy
 
 for marker in (
     "test FIFO",

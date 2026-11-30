@@ -1,3 +1,9 @@
+## 2026-11-30 — Repair LPRng Checkread checker false positive
+
+- Dedicated Checkread workflow #46449783930 on `0158d57458f9a953043a20370e3095b78c363f20` stopped at source-check step 3; compilation and FIFO runtime were skipped. The failing assertion `"stat(" not in policy` also matched the substring inside `fstat()` in a descriptive comment, so it did not actually distinguish pathname stat from descriptor fstat.
+- Narrowed the assertion to reject `stat(path` and `lstat(` rather than rejecting the legitimate `fstat()` substring. Production source, policy implementation and test fixture are unchanged; exact-head workflow rerun pending.
+- On `0158d574`, LPRng SIGCHLD #46449783940, AI docs #46449783985, Process inventory #46449784014, MiniUPnP select #46449784082/UDP #46449784117/NFQUEUE #46449784302 and 802.1x #46449784012 passed. XY-C1 #46449784056 and NVRAM #46449784016 were still in progress.
+
 ## 2026-11-30 — Prevent LPRng Checkread from blocking on FIFO paths
 
 - `Checkread()` used a blocking `open(O_RDONLY|O_NOCTTY)` and ran its regular-file `fstat()` guard afterward. A FIFO substituted at a file path LPD attempts to read could therefore park a privileged process in `open()` before the guard was reached.
