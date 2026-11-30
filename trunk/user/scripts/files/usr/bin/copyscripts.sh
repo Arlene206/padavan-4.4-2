@@ -1,15 +1,65 @@
 #!/bin/sh
+# Validate a single directory component before any privileged writer uses it.
+# The caller must validate each parent component from the trusted root down.
+ensure_trusted_child_directory() {
+	copyscripts_child_path=$1
+	copyscripts_child_parent=${copyscripts_child_path%/*}
+	if [ "$copyscripts_child_parent" = "$copyscripts_child_path" ]; then
+		copyscripts_child_parent=.
+	fi
+
+	if [ -L "$copyscripts_child_parent" ] || [ ! -d "$copyscripts_child_parent" ]; then
+		logger -t "启动脚本" "拒绝不可信目录父路径：$copyscripts_child_parent"
+		return 1
+	fi
+	if [ -L "$copyscripts_child_path" ]; then
+		logger -t "启动脚本" "拒绝符号链接目录：$copyscripts_child_path"
+		return 1
+	fi
+	if [ -e "$copyscripts_child_path" ]; then
+		if [ ! -d "$copyscripts_child_path" ]; then
+			logger -t "启动脚本" "拒绝非目录路径：$copyscripts_child_path"
+			return 1
+		fi
+		return 0
+	fi
+
+	if ! mkdir "$copyscripts_child_path"; then
+		# A concurrently-created real directory is acceptable; links and
+		# non-directories are not. mkdir itself never follows an existing link.
+		if [ -L "$copyscripts_child_path" ] || [ ! -d "$copyscripts_child_path" ]; then
+			logger -t "启动脚本" "目录创建失败或路径发生变化：$copyscripts_child_path"
+			return 1
+		fi
+	fi
+	if [ -L "$copyscripts_child_path" ] || [ ! -d "$copyscripts_child_path" ]; then
+		logger -t "启动脚本" "拒绝目录创建后的路径变化：$copyscripts_child_path"
+		return 1
+	fi
+	return 0
+}
+
 install_ca_trust_store() {
 	copyscripts_cert_archive="${COPYSCRIPTS_CERT_ARCHIVE:-/etc_ro/certs.tgz}"
 	copyscripts_cert_dir="${COPYSCRIPTS_CERT_DIR:-/etc/ssl}"
 	copyscripts_ca_bundle="$copyscripts_cert_dir/certs/ca-certificates.crt"
 
-	if ! mkdir -p "$copyscripts_cert_dir"; then
-		logger -t "启动脚本" "CA 证书目录创建失败：$copyscripts_cert_dir"
+	if ! ensure_trusted_child_directory "$copyscripts_cert_dir"; then
+		logger -t "启动脚本" "CA 证书目录不可信：$copyscripts_cert_dir"
+		return 1
+	fi
+	copyscripts_ca_certs_dir="$copyscripts_cert_dir/certs"
+	if ! ensure_trusted_child_directory "$copyscripts_ca_certs_dir"; then
+		logger -t "启动脚本" "CA 证书子目录不可信：$copyscripts_ca_certs_dir"
 		return 1
 	fi
 	if ! tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_cert_dir"; then
 		logger -t "启动脚本" "CA 证书归档解压失败：$copyscripts_cert_archive"
+		return 1
+	fi
+	if [ -L "$copyscripts_cert_dir" ] || [ ! -d "$copyscripts_cert_dir" ] ||
+	   [ -L "$copyscripts_ca_certs_dir" ] || [ ! -d "$copyscripts_ca_certs_dir" ]; then
+		logger -t "启动脚本" "CA 证书目录在解压后发生变化：$copyscripts_cert_dir"
 		return 1
 	fi
 	if [ -L "$copyscripts_ca_bundle" ] || [ ! -f "$copyscripts_ca_bundle" ] || [ ! -s "$copyscripts_ca_bundle" ] || [ ! -r "$copyscripts_ca_bundle" ]; then
@@ -22,6 +72,33 @@ install_ca_trust_store() {
 # Copy a factory default only into a regular, non-symlink storage path.
 # Stage beside the target and link without replacing a concurrent destination;
 # this prevents a dangling destination symlink from redirecting a root write.
+# Only create direct children of /etc/storage after validating the root and path.
+ensure_storage_subdir() {
+	if [ "$#" -ne 1 ]; then
+		logger -t "启动脚本" "存储子目录参数无效"
+		copyscripts_seed_status=1
+		return 1
+	fi
+	copyscripts_directory_path=$1
+	copyscripts_storage_root=/etc/storage
+	case "$copyscripts_directory_path" in
+		"$copyscripts_storage_root"/*) ;;
+		*)
+			logger -t "启动脚本" "拒绝存储目录之外的子目录：$copyscripts_directory_path"
+			copyscripts_seed_status=1
+			return 1
+			;;
+	esac
+	copyscripts_parent_dir=${copyscripts_directory_path%/*}
+	if [ "$copyscripts_parent_dir" != "$copyscripts_storage_root" ] ||
+	   ! ensure_trusted_child_directory "$copyscripts_directory_path"; then
+		logger -t "启动脚本" "存储子目录创建失败或路径不可信：$copyscripts_directory_path"
+		copyscripts_seed_status=1
+		return 1
+	fi
+	return 0
+}
+
 seed_storage_file() {
 	copyscripts_source_path=$1
 	copyscripts_destination_path=$2
@@ -176,9 +253,9 @@ seed_storage_file "/etc_ro/ss_lan_ip.sh" "/etc/storage/ss_lan_ip.sh" 755
 
 seed_storage_file "/etc_ro/ss_wan_ip.sh" "/etc/storage/ss_wan_ip.sh" 755
 
-mkdir -p /etc/storage/dnsmasq.oversea
+ensure_storage_subdir "/etc/storage/dnsmasq.oversea"
 seed_storage_file "/etc_ro/oversea_list.conf" "/etc/storage/dnsmasq.oversea/oversea_list.conf" 755
-mkdir -p /etc/storage/gfwlist
+ensure_storage_subdir "/etc/storage/gfwlist"
 seed_storage_file "/etc_ro/gfwlist_list.conf" "/etc/storage/gfwlist/gfwlist_list.conf" 755
 
 if [ "$copyscripts_ca_status" -ne 0 ] || [ "$copyscripts_seed_status" -ne 0 ]; then

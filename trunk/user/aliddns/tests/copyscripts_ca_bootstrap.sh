@@ -7,7 +7,8 @@ SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 SOURCE="$SCRIPT_DIR/../../scripts/files/usr/bin/copyscripts.sh"
 FUNCTIONS="$TEST_DIR/functions.sh"
 : > "$FUNCTIONS"
-sed -n '/^install_ca_trust_store() {/,/^}/p' "$SOURCE" > "$FUNCTIONS"
+sed -n -e '/^ensure_trusted_child_directory() {/,/^}/p' \
+	-e '/^install_ca_trust_store() {/,/^}/p' "$SOURCE" > "$FUNCTIONS"
 . "$FUNCTIONS"
 
 COPYSCRIPTS_CERT_ARCHIVE="$TEST_DIR/certs.tgz"
@@ -89,6 +90,25 @@ install_ca_trust_store || fail "valid CA extraction was rejected"
 	[ -s "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] &&
 	[ -r "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] ||
 	fail "successful extraction did not leave a readable, non-empty regular bundle"
+
+# A pre-existing symlink at the CA root must not redirect privileged extraction.
+reset_case
+command mkdir -p "$TEST_DIR/external-ca-root"
+command ln -s "$TEST_DIR/external-ca-root" "$COPYSCRIPTS_CERT_DIR"
+if install_ca_trust_store; then fail "symlinked CA root was accepted"; fi
+[ "$TAR_CALLS" -eq 0 ] || fail "tar ran through a symlinked CA root"
+[ ! -e "$TEST_DIR/external-ca-root/certs/ca-certificates.crt" ] ||
+	fail "CA extraction wrote through a symlinked root"
+rm -f "$COPYSCRIPTS_CERT_DIR"
+
+# A symlinked certs child must also be rejected before the archive is unpacked.
+reset_case
+command mkdir -p "$COPYSCRIPTS_CERT_DIR" "$TEST_DIR/external-certs"
+command ln -s "$TEST_DIR/external-certs" "$COPYSCRIPTS_CERT_DIR/certs"
+if install_ca_trust_store; then fail "symlinked CA certs directory was accepted"; fi
+[ "$TAR_CALLS" -eq 0 ] || fail "tar ran through a symlinked certs directory"
+[ ! -e "$TEST_DIR/external-certs/ca-certificates.crt" ] ||
+	fail "CA extraction wrote through a symlinked certs directory"
 
 # A directory-creation failure must stop before invoking tar.
 reset_case

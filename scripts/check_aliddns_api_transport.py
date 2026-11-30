@@ -614,10 +614,27 @@ require('ddns_script_path="/etc/storage/ddns_script.sh"' in copy_scripts and
         'seed_storage_file "/etc_ro/ddns_script.sh" "$ddns_script_path" 755' in copy_scripts and
         'cp -f /etc_ro/ddns_script.sh "$ddns_script_path"' not in copy_scripts,
         "boot-time DDNS default must use exclusive symlink-safe publication")
+trusted_directory = function_body(copy_scripts, "ensure_trusted_child_directory() {")
+storage_directory = function_body(copy_scripts, "ensure_storage_subdir() {")
 ca_install = function_body(copy_scripts, "install_ca_trust_store() {")
 rc_router = function_body(rc, "init_router(void)")
 rc_router_compact = "".join(rc_router.split())
-require('if ! tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_cert_dir"; then' in ca_install and
+require('if [ -L "$copyscripts_child_parent" ] || [ ! -d "$copyscripts_child_parent" ]; then' in trusted_directory and
+        'if [ -L "$copyscripts_child_path" ]; then' in trusted_directory and
+        'if ! mkdir "$copyscripts_child_path"; then' in trusted_directory and
+        'ensure_trusted_child_directory "$copyscripts_cert_dir"' in ca_install and
+        'ensure_trusted_child_directory "$copyscripts_ca_certs_dir"' in ca_install and
+        ca_install.index('ensure_trusted_child_directory "$copyscripts_cert_dir"') <
+            ca_install.index('ensure_trusted_child_directory "$copyscripts_ca_certs_dir"') <
+            ca_install.index('if ! tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_cert_dir"; then') and
+        '[ -L "$copyscripts_ca_certs_dir" ] || [ ! -d "$copyscripts_ca_certs_dir" ]' in ca_install and
+        'if [ "$copyscripts_parent_dir" != "$copyscripts_storage_root" ]' in storage_directory and
+        'ensure_trusted_child_directory "$copyscripts_directory_path"' in storage_directory and
+        'ensure_storage_subdir "/etc/storage/dnsmasq.oversea"' in copy_scripts and
+        'ensure_storage_subdir "/etc/storage/gfwlist"' in copy_scripts and
+        'mkdir -p /etc/storage/dnsmasq.oversea' not in copy_scripts and
+        'mkdir -p /etc/storage/gfwlist' not in copy_scripts and
+        'if ! tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_cert_dir"; then' in ca_install and
         'if [ -L "$copyscripts_ca_bundle" ] || [ ! -f "$copyscripts_ca_bundle" ] || [ ! -s "$copyscripts_ca_bundle" ] || [ ! -r "$copyscripts_ca_bundle" ]; then' in ca_install and
         "copyscripts_ca_status=1" in copy_scripts and
         "copyscripts_seed_status=0" in copy_scripts and
@@ -627,6 +644,10 @@ require('if ! tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_cert_dir"; t
         'boot_services_status = rc_first_service_start_status(' in rc_router and
         "boot_services_status=rc_first_service_start_status(boot_services_status,copyscripts_status);" in rc_router_compact,
         "CA extraction and default-script preparation failures must reach PID 1 boot readiness")
+require('ensure_trusted_child_directory() {' in copy_scripts and
+        'ensure_storage_subdir "/etc/storage/dnsmasq.oversea"' in copy_scripts and
+        'ensure_storage_subdir "/etc/storage/gfwlist"' in copy_scripts,
+        "all privileged CA/storage directory creation must use the trusted child helper")
 require("curl -k" not in initconfig_body and "--no-check-certificate" not in initconfig_body and
         "http://" not in initconfig_body,
         "new persistent default script must not contain insecure public-IP sources")

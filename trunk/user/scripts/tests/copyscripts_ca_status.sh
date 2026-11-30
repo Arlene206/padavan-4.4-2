@@ -5,7 +5,8 @@ copyscripts=${1:-trunk/user/scripts/files/usr/bin/copyscripts.sh}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' 0 HUP INT TERM
 
-sed -n '/^install_ca_trust_store() {$/,/^}$/p' "$copyscripts" > "$tmp/ca-function.sh"
+sed -n -e '/^ensure_trusted_child_directory() {$/,/^}$/p' \
+	-e '/^install_ca_trust_store() {$/,/^}$/p' "$copyscripts" > "$tmp/ca-function.sh"
 [ -s "$tmp/ca-function.sh" ] || {
 	echo "could not extract install_ca_trust_store" >&2
 	exit 1
@@ -26,6 +27,26 @@ install_ca_trust_store
 [ -f "$tmp/valid-dest/certs/ca-certificates.crt" ]
 [ -s "$tmp/valid-dest/certs/ca-certificates.crt" ]
 [ -r "$tmp/valid-dest/certs/ca-certificates.crt" ]
+
+# A symlinked CA root or certs parent must be rejected before tar extracts.
+mkdir -p "$tmp/external-ca-root" "$tmp/external-certs"
+ln -s "$tmp/external-ca-root" "$tmp/ssl-root-link"
+COPYSCRIPTS_CERT_DIR="$tmp/ssl-root-link"
+export COPYSCRIPTS_CERT_DIR
+if install_ca_trust_store; then
+	echo "symlinked CA root directory was accepted" >&2
+	exit 1
+fi
+[ ! -e "$tmp/external-ca-root/certs/ca-certificates.crt" ]
+COPYSCRIPTS_CERT_DIR="$tmp/ssl-certs-link"
+export COPYSCRIPTS_CERT_DIR
+mkdir -p "$COPYSCRIPTS_CERT_DIR"
+ln -s "$tmp/external-certs" "$COPYSCRIPTS_CERT_DIR/certs"
+if install_ca_trust_store; then
+	echo "symlinked CA certs directory was accepted" >&2
+	exit 1
+fi
+[ ! -e "$tmp/external-certs/ca-certificates.crt" ]
 
 printf 'not a gzip archive\n' > "$tmp/invalid.tgz"
 COPYSCRIPTS_CERT_ARCHIVE="$tmp/invalid.tgz"
@@ -105,8 +126,10 @@ echo "copyscripts CA trust-store result propagation: PASS"
 
 # Exercise the production default-file helper against ordinary files and
 # hostile leaf/parent symlinks without touching /etc/storage.
-sed -e "s|/etc/storage|$tmp/storage|g" \
-	-n -e '/^seed_storage_file() {$/,/^}$/p' "$copyscripts" > "$tmp/seed-function.sh"
+sed -e "s|/etc/storage|$tmp/storage|g" -n \
+	-e '/^ensure_trusted_child_directory() {$/,/^}$/p' \
+	-e '/^ensure_storage_subdir() {$/,/^}$/p' \
+	-e '/^seed_storage_file() {$/,/^}$/p' "$copyscripts" > "$tmp/seed-function.sh"
 [ -s "$tmp/seed-function.sh" ] || {
 	echo "could not extract seed_storage_file" >&2
 	exit 1
@@ -116,6 +139,44 @@ printf 'factory default\n' > "$tmp/source.sh"
 copyscripts_seed_status=0
 logger() { :; }
 . "$tmp/seed-function.sh"
+
+# Direct-child creation succeeds; symlinked roots, children and nested paths fail closed.
+copyscripts_seed_status=0
+ensure_storage_subdir "$tmp/storage/dnsmasq.oversea"
+[ "$copyscripts_seed_status" -eq 0 ]
+[ -d "$tmp/storage/dnsmasq.oversea" ]
+
+mv "$tmp/storage" "$tmp/storage-real"
+ln -s "$tmp/external" "$tmp/storage"
+copyscripts_seed_status=0
+if ensure_storage_subdir "$tmp/storage/gfwlist"; then
+	echo "symlinked storage root was accepted" >&2
+	exit 1
+fi
+[ "$copyscripts_seed_status" -eq 1 ]
+[ ! -e "$tmp/external/gfwlist" ]
+rm "$tmp/storage"
+mv "$tmp/storage-real" "$tmp/storage"
+
+ln -s "$tmp/external" "$tmp/storage/dnsmasq-linked"
+copyscripts_seed_status=0
+if ensure_storage_subdir "$tmp/storage/dnsmasq-linked"; then
+	echo "symlinked storage child was accepted" >&2
+	exit 1
+fi
+[ "$copyscripts_seed_status" -eq 1 ]
+[ ! -e "$tmp/external/oversea_list.conf" ]
+rm "$tmp/storage/dnsmasq-linked"
+
+copyscripts_seed_status=0
+if ensure_storage_subdir "$tmp/storage/nested/child"; then
+	echo "nested storage path was accepted" >&2
+	exit 1
+fi
+[ "$copyscripts_seed_status" -eq 1 ]
+
+ensure_storage_subdir "$tmp/storage/gfwlist"
+[ -d "$tmp/storage/gfwlist" ]
 
 seed_storage_file "$tmp/source.sh" "$tmp/storage/default.sh" 755
 [ "$copyscripts_seed_status" -eq 0 ]
@@ -220,6 +281,13 @@ if seed_storage_file "$tmp/source.sh" "$tmp/outside.sh" 755; then
 fi
 
 grep -Fq 'seed_storage_file "/etc_ro/koolproxy_rules_script.sh" "/etc/storage/koolproxy_rules_script.sh" 755' "$copyscripts"
+grep -Fq 'ensure_storage_subdir "/etc/storage/dnsmasq.oversea"' "$copyscripts"
+grep -Fq 'ensure_storage_subdir "/etc/storage/gfwlist"' "$copyscripts"
+if grep -Fq 'mkdir -p /etc/storage/dnsmasq.oversea' "$copyscripts" ||
+   grep -Fq 'mkdir -p /etc/storage/gfwlist' "$copyscripts"; then
+	echo "storage subdirectories bypass the trusted directory helper" >&2
+	exit 1
+fi
 grep -Fq 'seed_storage_file "/etc_ro/oversea_list.conf" "/etc/storage/dnsmasq.oversea/oversea_list.conf" 755' "$copyscripts"
 grep -Fq 'seed_storage_file "/etc_ro/frp_script.sh" "$frp_script_path" 700 1' "$copyscripts"
 grep -Fq 'seed_storage_file "/etc_ro/ddns_script.sh" "$ddns_script_path" 755' "$copyscripts"

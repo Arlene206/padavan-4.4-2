@@ -1,3 +1,15 @@
+## 2026-11-30 09:52 CST (UTC+8) — Reject symlinked CA and storage directory parents before privileged creation
+
+- Parent main SHA: `bb86f52239de722921652ffc49e711661ee285c1`.
+- `copyscripts.sh` previously created the CA root with recursive `mkdir -p` and unpacked `certs.tgz` before validating directory components. A pre-existing symlink at the CA root or `certs` parent could redirect root extraction; checking only the final CA bundle did not close that path.
+- Two persistent seed paths also used `mkdir -p` before the shared `seed_storage_file()` helper checked the `/etc/storage` root, allowing privileged mkdir effects through a symlinked root.
+- Added a non-recursive trusted-child directory helper, CA root/certs preflight plus post-extraction revalidation, and direct-child-only `ensure_storage_subdir()`. Replaced the two recursive storage mkdir calls.
+- Extended the CA bootstrap and CA/storage result tests for symlinked root and child directories, nested paths, pre-tar rejection and external-target preservation. Extended the AliDDNS source contract to pin directory checks and call ordering.
+- Exact-head regression and XY-C1 Build/TRX/artifact results are PENDING until Actions run on this commit. No local shell run was possible in this environment; no MIPS firmware or physical router L4 is claimed.
+- Next: inspect exact-head AliDDNS and XY-C1 Actions; repair any failed contract/test before another source slice.
+
+---
+
 ## 2026-11-30 — Restore mandatory handoff accuracy checkpoint after p910nd slice
 
 - Parent main SHA: `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc`; this documentation/validation correction is THIS COMMIT.
