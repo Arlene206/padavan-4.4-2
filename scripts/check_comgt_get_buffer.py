@@ -240,6 +240,47 @@ for marker in ("test_diagnostic_append_treats_percent_as_data",
                "device:%n%s%%", "untrusted diagnostic composition regression"):
     require(marker in TEST, f"untrusted diagnostic regression is missing {marker}")
 
+
+printwhere_match = re.search(r"(?m)^void printwhere\(void\)\s*\{", SOURCE)
+require(printwhere_match is not None, "printwhere definition is missing")
+printwhere_end = SOURCE.index("\n/* Write a null-terminated string", printwhere_match.start())
+printwhere = SOURCE[printwhere_match.start():printwhere_end]
+compact_printwhere = re.sub(r"\s+", "", printwhere)
+require("comgt_string_appendf(msg,sizeof(msg),\"@%04d \",pc)" in compact_printwhere and
+        "comgt_string_append_n(msg,sizeof(msg),script+a,line_length)" in compact_printwhere,
+        "long script source lines bypass bounded diagnostic composition")
+require("msg[c++]" not in printwhere and "sprintf(msg" not in printwhere,
+        "unbounded script-context diagnostic writes remain")
+
+dump_match = re.search(r"(?m)^void dodump\(void\)\s*\{", SOURCE)
+require(dump_match is not None, "dodump definition is missing")
+dump_end = SOURCE.index("\n/* Report script errors and quit */", dump_match.start())
+dodump = SOURCE[dump_match.start():dump_end]
+compact_dump = re.sub(r"\s+", "", dodump)
+require('comgt_string_copy(lmsg,sizeof(lmsg),"$  = \\"")' in compact_dump and
+        "comgt_string_append_n(lmsg,sizeof(lmsg),value,copy_length)" in compact_dump and
+        'comgt_string_append(lmsg,sizeof(lmsg),"\\"")' in compact_dump,
+        "string-variable dump can overflow while adding labels/quotes")
+require('sprintf(lmsg,"$  = \\"%s\\""' not in dodump,
+        "unbounded string-variable dump format remains")
+
+error_match = re.search(r"(?m)^void serror\(char \*text, int exitcode\)\s*\{", SOURCE)
+require(error_match is not None, "serror definition is missing")
+error_end = SOURCE.index("\nvoid skipspaces(void)", error_match.start())
+serror = SOURCE[error_match.start():error_end]
+compact_error = re.sub(r"\s+", "", serror)
+require("column>(int)sizeof(lmsg)-9" in compact_error and
+        "caret+1]=0;" in compact_error,
+        "error caret position is not clamped to lmsg capacity")
+require("comgt_string_appendf(lmsg,sizeof(lmsg),\\"Error @%d, line %d, \\",pc,line)" in compact_error and
+        "comgt_string_append_n(lmsg,sizeof(lmsg),text,text_length)" in compact_error,
+        "dynamic error message text bypasses bounded composition")
+require("lmsg[a+8]" in serror and "(size_t)(a+8)<sizeof(lmsg)-1" in compact_error,
+        "tab alignment can index outside error caret buffer")
+for marker in ("test_long_diagnostic_text_is_bounded",
+               "long diagnostic truncation regression", "@123 ab..."):
+    require(marker in TEST, f"long diagnostic regression is missing {marker}")
+
 for marker in ("capacity - used - 1", "memmove(buffer + used, suffix, suffix_length)",
                "(size_t)written >= available", "errno = EOVERFLOW"):
     require(marker in STRING_POLICY, f"string policy is missing {marker}")

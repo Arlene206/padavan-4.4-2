@@ -205,18 +205,41 @@ void skipline(void) {
 }
 
 void printwhere(void) {
-  int a,b,c;
-  sprintf(msg,"@%04d ",pc);
+  int a,b;
+  size_t line_length,available;
+
+  if(comgt_string_appendf(msg,sizeof(msg),"@%04d ",pc)!=0) {
+    vmsg("Script position too long to display");
+    return;
+  }
   a=pc;
   skipline();
-  b=pc-1;
+  b=pc;
+  if(b>a && script[b-1]=='\n') b--;
   pc=a;
-  c=strlen(msg);
-  for(;a<b;a++) msg[c++]=script[a];
-  msg[c]=0;
+
+  line_length=(b>a)?(size_t)(b-a):0;
+  available=sizeof(msg)-strlen(msg)-1;
+  if(line_length>available) {
+    if(available>3) {
+      line_length=available-3;
+      if(comgt_string_append_n(msg,sizeof(msg),script+a,line_length)!=0 ||
+         comgt_string_append(msg,sizeof(msg),"...")!=0) {
+        vmsg("Script line too long to display");
+        return;
+      }
+    }
+    else if(comgt_string_append_n(msg,sizeof(msg),script+a,available)!=0) {
+      vmsg("Script line too long to display");
+      return;
+    }
+  }
+  else if(comgt_string_append_n(msg,sizeof(msg),script+a,line_length)!=0) {
+    vmsg("Script line too long to display");
+    return;
+  }
   vmsg(msg);
 }
-
 /* Write a null-terminated string to communication device */
 void writecom(char *text) {
   int res;
@@ -257,6 +280,8 @@ int getonebyte(void) {
 void dodump(void) {
   char lmsg[STRINGL];
   int a,b,c;
+  size_t value_length,available,copy_length;
+  const char *value;
   c=verbose;
   verbose=1;
   sprintf(lmsg,"-- Integer variables --"); vmsg(lmsg);
@@ -274,21 +299,40 @@ void dodump(void) {
   sprintf(lmsg,"-- String variables --"); vmsg(lmsg);
   for(a=0;a<26;a++) {
     for(b=0;b<11;b++) {
-      if(stringvars[b*26+a]!=NullString) {
-        sprintf(lmsg,"$  = \"%s\"",stringvars[b*26+a]);
+      value=stringvars[b*26+a];
+      if(value!=NullString) {
+        if(comgt_string_copy(lmsg,sizeof(lmsg),"$  = \"")!=0)
+          continue;
         lmsg[1]='a'+a;
         lmsg[2]=' ';
         if(b) lmsg[2]='0'+b-1;
+        value_length=strlen(value);
+        available=sizeof(lmsg)-strlen(lmsg)-1;
+        if(available>4 && value_length>available-1) {
+          copy_length=available-4;
+          if(comgt_string_append_n(lmsg,sizeof(lmsg),value,copy_length)!=0 ||
+             comgt_string_append(lmsg,sizeof(lmsg),"...")!=0)
+            continue;
+        }
+        else if(value_length>available-1) {
+          copy_length=available-1;
+          if(comgt_string_append_n(lmsg,sizeof(lmsg),value,copy_length)!=0)
+            continue;
+        }
+        else if(comgt_string_append(lmsg,sizeof(lmsg),value)!=0)
+          continue;
+        if(comgt_string_append(lmsg,sizeof(lmsg),"\"")!=0)
+          continue;
         vmsg(lmsg);
       }
     }
   }
   verbose=c;
 }
-
 /* Report script errors and quit */
 void serror(char *text, int exitcode) {
-  int a,line;
+  int a,line,column,caret,start;
+  size_t available,text_length,copy_length;
   char lmsg[STRINGL];
   verbose=1;
   //dodump();
@@ -298,26 +342,48 @@ void serror(char *text, int exitcode) {
   //printwhere();
   pc=a;
   while(pc!=0 && (script[pc]==' ' || script[pc]=='\t')) pc--;
-  strcpy(lmsg,"----> ");
-  for(a=6;a<STRINGL;a++) lmsg[a]=' ';
-  for(a=0;a<pc-lastpc;a++) {
-    if(script[a+lastpc]=='\t') lmsg[a+8]='\t';
+
+  memset(lmsg,' ',sizeof(lmsg));
+  memcpy(lmsg,"----> ",6);
+  start=(lastpc<0)?0:lastpc;
+  column=pc-start;
+  if(column<0) column=0;
+  if(column>(int)sizeof(lmsg)-9) column=(int)sizeof(lmsg)-9;
+  for(a=0;a<column && (size_t)(a+8)<sizeof(lmsg)-1;a++) {
+    if(script[start+a]=='\t') lmsg[a+8]='\t';
   }
-  a+=6;
-  lmsg[a++]='^';
-  lmsg[a]=0;
+  caret=column+6;
+  if(caret>(int)sizeof(lmsg)-2) caret=(int)sizeof(lmsg)-2;
+  lmsg[caret]='^';
+  lmsg[caret+1]=0;
   vmsg(lmsg);
+
   a=0; line=1;
   while(a<pc) {
     if(script[a++]=='\n') {
       if(a<pc) line++;
     }
   }
-  sprintf(lmsg,"Error @%d, line %d, %s. (%d)\n",pc,line,text,exitcode);
+  lmsg[0]=0;
+  if(comgt_string_appendf(lmsg,sizeof(lmsg),"Error @%d, line %d, ",pc,line)!=0) {
+    vmsg("Error details are too long to display");
+    ext(exitcode);
+  }
+  if(text==NULL) text="(no error details)";
+  text_length=strlen(text);
+  available=sizeof(lmsg)-strlen(lmsg)-1;
+  if(available<=24 || text_length>available-24) {
+    copy_length=(available>27)?available-27:0;
+    if(copy_length>0)
+      (void)comgt_string_append_n(lmsg,sizeof(lmsg),text,copy_length);
+    (void)comgt_string_append(lmsg,sizeof(lmsg),"..."); 
+  }
+  else
+    (void)comgt_string_append_n(lmsg,sizeof(lmsg),text,text_length);
+  (void)comgt_string_appendf(lmsg,sizeof(lmsg),". (%d)\n",exitcode);
   vmsg(lmsg);
   ext(exitcode);
 }
-
 void skipspaces(void) {
   while(script[pc]==' ' || script[pc]=='\t' ) pc++;
 }

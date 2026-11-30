@@ -410,6 +410,31 @@ static void test_diagnostic_append_treats_percent_as_data(void)
     assert(strcmp(message, "device:%n%s%%") == 0);
 }
 
+
+static void test_long_diagnostic_text_is_bounded(void)
+{
+    struct guarded_buffer guarded;
+    const char long_text[] = "abcdefghijklmnopqrstuvwxyz";
+    size_t used;
+    size_t available;
+    size_t copy_length;
+
+    guarded.before = 0xa5;
+    guarded.after = 0x5a;
+    assert(comgt_string_copy(guarded.data, sizeof(guarded.data), "@123 ") == 0);
+    used = strlen(guarded.data);
+    available = sizeof(guarded.data) - used - 1;
+    copy_length = available - 3;
+    assert(comgt_string_append_n(guarded.data, sizeof(guarded.data),
+                                 long_text, copy_length) == 0);
+    assert(comgt_string_append(guarded.data, sizeof(guarded.data), "...") == 0);
+    assert(strcmp(guarded.data, "@123 ab...") == 0);
+    errno = 0;
+    assert(comgt_string_append_char(guarded.data, sizeof(guarded.data), '!') == -1);
+    assert(errno == EOVERFLOW);
+    assert(guarded.before == 0xa5 && guarded.after == 0x5a);
+}
+
 int main(void)
 {
     test_modem_buffer_boundaries();
@@ -428,6 +453,7 @@ int main(void)
     test_path_buffer_composition_boundaries();
     test_com_speed_token_copy_bounds();
     test_diagnostic_append_treats_percent_as_data();
+    test_long_diagnostic_text_is_bounded();
     puts("comgt bounded modem GET buffer regression: PASS");
     puts("comgt bounded string composition policy regression: PASS");
     puts("comgt nonblocking serial select/read regression: PASS");
@@ -437,5 +463,6 @@ int main(void)
     puts("comgt command-line path bounds regression: PASS");
     puts("comgt COM speed token copy regression: PASS");
     puts("comgt untrusted diagnostic composition regression: PASS");
+    puts("comgt long diagnostic truncation regression: PASS");
     return 0;
 }

@@ -1,3 +1,12 @@
+## 2026-11-30 — Bound comgt source, variable and error diagnostics
+
+- `printwhere()` copied the source line containing the current parser position into the 1024-byte global message buffer with unchecked indexed writes. Long or generated script lines could overflow the buffer during error reporting.
+- `dodump()` interpolated string variables (up to 1023 bytes) with a prefix and quotes into a 1024-byte local buffer using unbounded `sprintf`.
+- `serror()` wrote tab alignment at `lmsg[a+8]` and placed a caret based on the source column without clamping either index. A long input line could corrupt the stack while reporting an unrelated script error. Its dynamic error text was also interpolated into the fixed buffer without a bound.
+- Reworked source context, string-variable dump and error text composition using bounded string helpers; long diagnostic values are visibly shortened and the caret column is clamped. Added a canary-backed long-diagnostic truncation regression and source contracts for all three paths. Exact-head Actions pending.
+
+---
+
 ## 2026-11-30 — Harden comgt device-open and verbose diagnostics
 
 - Device-open failure formatting interpolated the user-controlled COMGTDEVICE/-d path into msg and then passed msg itself to printf as the format string. This allowed percent sequences in a device path to be interpreted as format directives; long paths could also overflow msg first.

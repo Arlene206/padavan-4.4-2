@@ -2,29 +2,30 @@
 
 ## Current repository state
 
-- Repository Arlene206/padavan-4.4-2; parent main f747745d5b35aa961e724a1279ab081d04a25798. Direct-to-main only. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it. PR #1 remains closed/unmerged. Startup recovery is complete; do not repeat it.
-- Multi-file changes use a complete tree, single commit, and non-forced expected-SHA main update.
+- Repository: Arlene206/padavan-4.4-2. Parent main for this slice: a912c56be60d55352c0f394906f1e82beae94d91. Direct-to-main only. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never touch it. PR #1 remains closed/unmerged. Startup recovery is complete; do not repeat it.
+- Multi-file commits use one complete tree and one non-forced expected-SHA main update. No branches or PRs.
 
-## Recent exact-SHA evidence
+## Exact-SHA CI state on parent
 
-- On f747745d5b35aa961e724a1279ab081d04a25798: comgt host #46500884498 completed/success; AI handoff #46500884861 completed/success; XY-C1 #46500885691 in_progress; NVRAM #46500886281 completed/success.
-- The preceding CLI/path change is in f747745d5b35aa961e724a1279ab081d04a25798; prior COM speed token source bound and the corrected path fixture are included.
-- XY-C1 needs production-input detection, Build, TRX and artifact PASS on one exact source SHA before L3.
+- comgt host #46501462712 completed/success; AI handoff #46501462139 completed/success; XY-C1 #46501462596 in_progress; NVRAM #46501462711 completed/success.
+- On the latest XY run #46501462596 the production-input detector passed, Build XY-C1 was in progress, TRX and artifact were pending. Do not claim L3 until all complete on a single source SHA.
+- The earlier diagnostic hardening is in this parent: fixed printf format for COM device errors, bounded open success and argv messages.
 
 ## Active task
 
-- comgt device-open error output used sprintf(msg, "Can't open device %s...", device) followed by printf(msg). Since device is populated from COMGTDEVICE or -d, a path containing percent conversions could control the printf format string; long path values could also overflow msg before printf.
-- The fix prints device-open errors with a fixed format string, bounds the device-open success diagnostic, replaces the unbounded verbose argv formatter with bounded append, and makes all remaining printf(msg) calls use the fixed "%s" format.
-- Added regression coverage proving %n/%s percent sequences are kept as literal diagnostic data, plus source contracts for safe device/argv reporting.
+- `printwhere()` copied an arbitrarily long script source line byte-by-byte into global `msg[1024]` without a capacity check. A long script line followed by a parser error could corrupt adjacent memory while trying to report the location.
+- `dodump()` used `sprintf(lmsg, "$  = \"%s\"", stringvars[...])`; adding the label and quotes to a 1023-byte string could overflow the 1024-byte local buffer.
+- `serror()` wrote tab positions into `lmsg[a+8]` and placed a caret based on `pc-lastpc` without clamping the column; a long input line could write beyond the buffer. It also formatted the dynamic error string into the same fixed array with unbounded sprintf.
+- Reworked all three diagnostic paths to use bounded append/copy operations, clamp caret/tab locations, and visibly truncate overly long source/value/error text instead of risking memory corruption.
 
 ## Verification boundary
 
-- Previous exact-head comgt host and AI statuses are in the list above. This slice extends the source checker and C policy test; exact-head comgt and AI workflows must pass before L2 is claimed.
-- Same-SHA XY-C1 production build, TRX and artifact are required for L3. No MIPS/uClibc runtime or physical router L4 claim.
+- Existing comgt host on parent a912c56be60d55352c0f394906f1e82beae94d91 and AI/docs status are listed above. This new diagnostic slice extends the C ASan/UBSan test and Python source contract; exact-head host and AI must pass before L2.
+- Parent XY-C1 has production input detected but was still building. The new source SHA must pass same-SHA production-input detection, Build, TRX and artifact before L3. No MIPS/uClibc runtime, modem hardware or physical router L4 claim.
 
 ## Exact first action for the next GPT
 
-Fetch live main; inspect exact-head comgt host/source contract and AI documentation. Check same-SHA XY-C1 Build/TRX/artifact and NVRAM audit. Continue an independent userland memory-safety fix while any target CI remains pending. Never repeat startup recovery or touch the frozen backup.
+Fetch live main; inspect exact-head comgt host/AI results. Inspect same-SHA XY-C1 production input, Build, TRX and artifact. If firmware is pending, continue another independent userland stability/security fix; do not wait. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
