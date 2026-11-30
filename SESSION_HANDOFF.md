@@ -2,35 +2,35 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current work is committed directly to `main`. Parent SHA for this WSDD2 signal-safety slice: `5f2392a54d088d0e6f06d21dd46a2c9cc4c12ec4`.
-- The startup protocol and previous handoff were restored once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- PR #1 remains closed/unmerged. Its CA trust-store and secret-safe HMAC work was ported to main in `74b66ff960457379518d13c723c44a3515e6a228`, with follow-up `2e87df72c5905f7aaa8dd54b6f5b17b68554fdbf`; do not reopen or re-port it.
-- No local checkout or MIPS toolchain is available in this execution environment. Use exact-SHA GitHub Actions; physical router L4 remains unverified.
+- Repository: `Arlene206/padavan-4.4-2`; active development continues directly on `main`. Parent SHA for the WSDD2 hostname-boundary slice: `d5747137bf9d4115e8245e473b014f497c8693d3`.
+- The startup protocol and handoff were restored once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- PR #1 remains closed/unmerged; its CA trust-store and secret-safe HMAC work is already on main. Do not reopen or re-port it.
+- No local checkout/MIPS toolchain is available here. Validate with exact-SHA GitHub Actions; physical router L4 remains unverified.
 
 ## Completed milestones
 
-- Firefly legacy import/path-redirection fix: exact SHA `d389a5ee5a27d9fdb0a2322ce8edc433de014514` passed Firefly, Process lifecycle/inventory, AI handoff, NVRAM, MiniUPnP UDP/NFQUEUE/select and 802.1x. XY-C1 Build, TRX and artifact upload also passed.
-- DHCPv4 udhcpc stale-listener fix: exact SHA `906cb91d3016b73e6c73cce15d108d9af646a13a` passed listener refresh, DHCPv6 script retry, Process inventory/lifecycle and AI handoff. XY-C1 Build, TRX and artifact upload passed.
-- Storage media-link compatibility fix: `e45da6bf802f59e8ba5ae2677e0c872b7db2d206` decodes procfs mountpoint escapes only at filesystem-path use while preserving escaped NFS exports syntax. Follow-up `cbbf255a127c289971f9f895bf713ec865f86ae5` corrected its storage checker path alias; the final source-contract step passed on #46433783343.
-- DHCPv6 IA cleanup: `5f2392a54d088d0e6f06d21dd46a2c9cc4c12ec4` replaces fatal interface-index lookup with checked `ioctl()`; removal tolerates ENODEV/ENXIO when the interface has vanished, while add remains fail-closed. Exact DHCPv6 regression #46434234461 and Process inventory #46434234554 passed; AI docs #46434234938 passed.
+- Firefly legacy import/path-redirection fix: exact SHA `d389a5ee5a27d9fdb0a2322ce8edc433de014514` passed Firefly, Process lifecycle/inventory, AI handoff, NVRAM, MiniUPnP UDP/NFQUEUE/select and 802.1x; XY-C1 Build/TRX/artifact all passed.
+- DHCPv4 udhcpc stale-listener fix: exact SHA `906cb91d3016b73e6c73cce15d108d9af646a13a` passed listener refresh, DHCPv6 script retry, Process inventory/lifecycle and AI handoff; XY-C1 Build/TRX/artifact all passed.
+- Storage media-link compatibility fix: `e45da6bf802f59e8ba5ae2677e0c872b7db2d206` decodes procfs mountpoint escapes only at filesystem-path use; follow-up `cbbf255a127c289971f9f895bf713ec865f86ae5` fixed a checker path alias and the corrected storage step passed.
+- DHCPv6 IA cleanup: `5f2392a54d088d0e6f06d21dd46a2c9cc4c12ec4` replaces fatal interface-index lookup with checked `ioctl()`; removal tolerates ENODEV/ENXIO only when the interface vanished; DHCPv6 #46434234461, Process inventory #46434234554 and AI docs #46434234938 passed.
+- WSDD2 asynchronous signal safety: `d5747137bf9d4115e8245e473b014f497c8693d3` removed `strsignal()`/DEBUG logging from the SIGINT/SIGHUP/SIGTERM handler, leaving only `sig_atomic_t` state updates. Dedicated handler #46434971534, existing WSDD2 fd_set #46434971594 and netlink #46434971700 regressions, Process inventory #46434971912 and AI docs #46434971562 all passed.
 
 ## Active task
 
-- WSDD2's `sighandler()` ran `strsignal()` and `DEBUG()` from SIGINT/SIGHUP/SIGTERM context. The DEBUG macro calls `fprintf()`, `putc()` and `syslog()`; these are not async-signal-safe and can reenter libc/logging while interrupted, creating a deadlock or state-corruption risk during stop/restart.
-- The handler now performs only the existing `sig_atomic_t` state updates: SIGHUP sets restart=1; SIGINT/SIGTERM set restart=2. Logging is removed from the asynchronous context; normal event-loop cleanup/restart semantics are preserved.
-- Added `scripts/check_wsdd2_signal_safety.py` to pin the exact minimal handler body and all three signal registrations, plus `.github/workflows/wsdd2-signal-safety.yml` for push/PR validation. The XY-C1 workflow already watches `trunk/user/wsdd2/**`, so this production source change triggers the target-build path.
-- Changed files: `trunk/user/wsdd2/src/wsdd2.c`, `scripts/check_wsdd2_signal_safety.py`, `.github/workflows/wsdd2-signal-safety.yml`, `SESSION_HANDOFF.md`, `dev_log.md`, and `REFACTOR_ROADMAP.md`.
+- WSDD2 `ip2uri()` used a `HOST_NAME_MAX + 1` buffer but passed `sizeof(name) - 1` to `gethostname()`. On Linux targets where `HOST_NAME_MAX` is 64 and the kernel accepts a 64-byte node name plus NUL, that one-byte-short size rejects a valid maximum-length hostname and causes IPv6 Probe/Resolve responses to be dropped. A successful result should also be checked for NUL termination before `strdup()`.
+- This slice passes the full buffer size, zero-initializes the buffer, and rejects any successful but unterminated result before duplication. The isolated header policy regression tests the full 64-byte boundary, unterminated input and invalid arguments with GNU89/Werror/ASan/UBSan.
+- Added `scripts/test_wsdd2_hostname_policy.sh`, `scripts/check_wsdd2_hostname_policy.py` and `.github/workflows/wsdd2-hostname-policy.yml`. Existing XY-C1 path filtering includes `trunk/user/wsdd2/**`.
+- Changed files: `trunk/user/wsdd2/src/wsdd2.c`, `trunk/user/wsdd2/src/wsd_hostname_policy.h`, `trunk/user/wsdd2/src/tests/wsd_hostname_policy_test.c`, two test scripts, the new workflow, `SESSION_HANDOFF.md`, `dev_log.md` and `REFACTOR_ROADMAP.md`.
 
 ## Verification boundary
 
-- Parent SHA `5f2392a54d088d0e6f06d21dd46a2c9cc4c12ec4`: DHCPv6 IA policy/source regression #46434234461 PASS; Process inventory #46434234554 PASS; AI handoff docs #46434234938 PASS; WAN DHCP callback #46434234454 PASS; 802.1x #46434234478 PASS; MiniUPnP UDP #46434234476, NFQUEUE #46434234460 and select #46434234365 PASS.
-- At last poll on parent `5f2392a54d088d0e6f06d21dd46a2c9cc4c12ec4`, NVRAM audit #46434234501 was IN_PROGRESS at raw ioctl/API-caller audit step 18; USB storage #46434234469 was IN_PROGRESS at BusyBox/ash lifecycle build step 17; XY-C1 #46434234465 was IN_PROGRESS at toolchain cache setup step 3. These runs are for the parent SHA only.
-- New WSDD2 signal-safety workflow, Process inventory/lifecycle, AI docs and XY-C1 Build/TRX/artifact checks are pending on the resulting commit SHA. Build, TRX verification and artifact upload must all PASS on that same production-source SHA before claiming firmware L3.
-- No local host execution, MIPS build, or physical router L4 is claimed for this slice.
+- Parent SHA `d5747137bf9d4115e8245e473b014f497c8693d3`: async-signal-safety #46434971534 PASS; WSDD2 fd_set #46434971594 PASS; WSDD2 netlink #46434971700 PASS; Process inventory #46434971912 PASS; NVRAM #46434971816 PASS; AI handoff #46434971562 PASS. MiniUPnP select #46434971813, NFQUEUE #46434971788, UDP #46434971633 and 802.1x #46434971622 PASS.
+- XY-C1 #46434971554 was still IN_PROGRESS at last poll. It must complete Build, TRX verification and artifact upload on its own SHA; the hostname source change triggers a new exact-head build.
+- The WSDD2 hostname host regression/source contract, Process inventory, AI docs, and same-SHA XY-C1 Build/TRX/artifact are pending on the resulting commit. No local execution or physical L4 is claimed.
 
 ## Exact first action for the next GPT
 
-Inspect exact-SHA Actions for the WSDD2 signal-handler commit: run the async-signal-safety source contract, Process inventory/lifecycle and AI handoff docs; then require XY-C1 Build, TRX verification and artifact upload to PASS on the same SHA. Recheck the still-running parent NVRAM/storage/XY jobs only for their own SHA. Continue another independent userland stability/security fix without repeating the completed storage publisher, DHCP listener or DHCPv6 IA cleanup work.
+Inspect exact-SHA Actions for the WSDD2 hostname-boundary commit: confirm GNU89/Werror ASan/UBSan and the source contract pass; then inspect Process inventory, AI handoff and XY-C1 Build/TRX/artifact on that exact SHA. Resolve any failing assertion without weakening the boundary check. Continue another independent userland stability/security fix while any unrelated CI remains PENDING.
 
 ## Mandatory handoff checkpoint
 

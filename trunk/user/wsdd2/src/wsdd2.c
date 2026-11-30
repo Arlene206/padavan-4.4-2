@@ -22,6 +22,7 @@
 
 #include "wsdd.h"
 #include "wsd_select_fd_policy.h"
+#include "wsd_hostname_policy.h"
 #include "wsd_netlink_recv_policy.h"
 
 int debug_L, debug_W, debug_N;
@@ -215,9 +216,10 @@ char *ip2uri(const char *ip)
 #if 0	/* WINDOWS 7 does not honor [xx::xx] notation. */
 	asprintf(&uri, "[%s]", ip);
 #else
-	char name[HOST_NAME_MAX + 1];
+	char name[HOST_NAME_MAX + 1] = {0};
 
-	if (!gethostname(name, sizeof name - 1))
+	if (gethostname(name, sizeof name) == 0 &&
+	    wsd_hostname_is_terminated(name, sizeof name))
 		uri = strdup(name);
 #endif
 	return uri;

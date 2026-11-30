@@ -1,3 +1,13 @@
+## 2026-11-30 — Accept the full Linux hostname boundary in WSDD2
+
+- Found a WSDD discovery edge case in `ip2uri()`: the local array is `HOST_NAME_MAX + 1`, but `gethostname()` was given `sizeof(name) - 1`. On Linux targets with a 64-byte node-name limit, that can reject a legal 64-byte hostname plus its terminator; IPv6 Probe/Resolve reply construction then fails because `ip2uri()` returns NULL.
+- Pass the full array size, initialize the buffer, and verify NUL termination before `strdup()`. An unterminated successful result now fails with `ENAMETOOLONG` rather than being read as an unbounded C string.
+- Added a GNU89/Werror ASan/UBSan policy regression for a full 64-byte hostname, an unterminated span and invalid arguments, plus exact source-order/path contracts and a dedicated Actions workflow. XY-C1 already filters `trunk/user/wsdd2/**`.
+- Parent main SHA `d5747137bf9d4115e8245e473b014f497c8693d3`: WSDD2 async-signal safety #46434971534, WSDD2 fd_set #46434971594, WSDD2 netlink #46434971700, Process inventory #46434971912, NVRAM #46434971816, AI docs #46434971562, MiniUPnP select #46434971813/NFQUEUE #46434971788/UDP #46434971633 and 802.1x #46434971622 all PASS. XY-C1 #46434971554 remained IN_PROGRESS.
+- Exact-head hostname policy, Process/AI checks and XY-C1 Build/TRX/artifact are pending on the new commit; no local or hardware test is claimed.
+
+---
+
 ## 2026-11-30 — Keep WSDD2 signal handling async-signal-safe
 
 - Found a termination/restart stability bug in `trunk/user/wsdd2/src/wsdd2.c`: the SIGINT/SIGHUP/SIGTERM handler called `strsignal()` and `DEBUG()`. The DEBUG macro performs stdio writes (`fprintf()`/`putc()`) and `syslog()` while executing asynchronously; interruption of another libc/logging operation could deadlock or corrupt process state.
