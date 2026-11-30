@@ -280,13 +280,15 @@ require('func_remove_private_stage_file "$stage"' in fill_abort and
         'func_remove_private_stage_file "$fill_stage"' in fill_publish,
         "MTD fill must check staged file and directory cleanup")
 require('while [ "$attempt" -lt 16 ]; do' in mtd_stage_dir and
+        'candidate="${prefix}.stage.$. ${attempt}"'.replace("$. ", "$.") in mtd_stage_dir and
         '(umask 077; mkdir "$candidate")' in mtd_stage_dir and
         '(umask 077; set -C; : > "$path")' in mtd_stage_file and
         'chmod 600 "$path"' in mtd_stage_file and
+        'pid_suffix=".stage.$."' in mtd_stage_cleanup and
+        '*"$pid_suffix"[0-9] | *"$pid_suffix"1[0-5])' in mtd_stage_cleanup and
         'rmdir "$dir"' in mtd_stage_cleanup and
-        '*.stage.$.[0-9] | *.stage.$.1[0-5])' in mtd_stage_cleanup and
         "mktemp" not in mtd_storage,
-        "MTD staging must be bounded, private and independent of disabled CONFIG_MKTEMP")
+        "MTD staging must be bounded, private, process-bound and independent of disabled CONFIG_MKTEMP")
 require("mktemp" not in reset_ss_source and
         'while [ "$script_stage_attempt" -lt 16 ]; do' in reset_ss_source and
         '(umask 077; mkdir "$script_stage_candidate")' in reset_ss_source and
