@@ -1,3 +1,11 @@
+## 2026-11-30 — Fix COMGT diagnostic truncation test capacity
+
+- COMGT run #46503115977 exposed a test-only underflow: `test_long_diagnostic_text_is_bounded` used an 8-byte canary buffer with a 5-byte prefix, then reserved three bytes for ellipsis despite only two bytes being available.
+- Added a dedicated 11-byte guarded diagnostic buffer and an explicit `available > 3` precondition before subtracting the ellipsis width. Production `printwhere()` already handles the insufficient-space case; its bounded append implementation is unchanged.
+- Exact-head COMGT Actions pending; verify the regression and source contract before claiming PASS.
+
+---
+
 ## 2026-11-30 — Fix FRP PID collision fixture and restore full development log
 
 - Exact FRP lifecycle #46503842353 on `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06` exercised the new PID-scoped staging allocator but failed because the config regression expected a literal-dollar path instead of the process ID. Correct the assertion to `${$}`.

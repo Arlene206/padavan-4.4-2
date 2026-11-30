@@ -15,6 +15,13 @@ struct guarded_buffer {
     unsigned char after;
 };
 
+/* A diagnostic needs prefix + truncated text + ellipsis + NUL. */
+struct guarded_diagnostic_buffer {
+    unsigned char before;
+    char data[11];
+    unsigned char after;
+};
+
 static void test_modem_buffer_boundaries(void)
 {
     struct guarded_buffer guarded;
@@ -413,7 +420,7 @@ static void test_diagnostic_append_treats_percent_as_data(void)
 
 static void test_long_diagnostic_text_is_bounded(void)
 {
-    struct guarded_buffer guarded;
+    struct guarded_diagnostic_buffer guarded;
     const char long_text[] = "abcdefghijklmnopqrstuvwxyz";
     size_t used;
     size_t available;
@@ -424,6 +431,7 @@ static void test_long_diagnostic_text_is_bounded(void)
     assert(comgt_string_copy(guarded.data, sizeof(guarded.data), "@123 ") == 0);
     used = strlen(guarded.data);
     available = sizeof(guarded.data) - used - 1;
+    assert(available > 3);
     copy_length = available - 3;
     assert(comgt_string_append_n(guarded.data, sizeof(guarded.data),
                                  long_text, copy_length) == 0);
