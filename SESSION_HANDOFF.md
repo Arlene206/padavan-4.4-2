@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Latest main parent for the ttyd port-validation slice: `3807d16db9ea767a8dda76a14927b74ebe957fd5`; infosvr transaction-ID correlation and its exact host/source-contract suite #46342800168 PASS on `1a9294e6` / docs descendant `3807d16d`; AI handoff #46342800173 PASS. Networkmap signal-stability #46342459519 PASS on source `0bf77ae4`. p910nd lock regression #46341985986 PASS; LPRng zero-ACK regression #46341408412 PASS.
+- Latest main parent for the Redsocks country-zone publication slice: `da116f0f86743a45d120bcb10061b1a7b7b4b590`; ttyd port-zero rejection commit `da116f0f` has exact Process regression #46343098960 PASS and AI docs #46343098943 PASS. XY-C1 #46343099111 is IN_PROGRESS at Build XY-C1 with TRX/artifact pending. Infosvr exact regression #46342800168 and AI docs #46342800173 PASS; Networkmap #46342459519 PASS. p910nd #46341985986 and LPRng #46341408412 regressions PASS.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; the root `BACKUP_BRANCH_DO_NOT_TOUCH.md` was read. Do not modify it.
 - Remote branch inventory contains only `main` and the named frozen backup.
 - Legacy PR #1 is closed and unmerged. All 13 changed paths were reviewed against current main: CA-failure propagation, OpenSSL 3 EVP_MAC helper, package integration and associated tests/workflow already exist on main in later or stronger form; no port is required. Do not develop on the legacy PR branch.
@@ -17,6 +17,8 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Verified source milestones
 
+- `da116f0f86743a45d120bcb10061b1a7b7b4b590`: `ttyd_normalize_port()` now rejects zero and zero-padded zero after decimal normalization. Exact Process lifecycle/ttyd regression #46343098960 PASS; AI docs #46343098943 PASS; Process inventory #46343099026 PASS; MiniUPnP UDP #46343099041, select #46343099017, NFQUEUE #46343099014 and 802.1x #46343098933 PASS. Exact XY-C1 #46343099111 still IN_PROGRESS at Build when last polled; TRX/artifact pending.
+- `3807d16db9ea767a8dda76a14927b74ebe957fd5`: infosvr transaction-ID source contract correction; exact infosvr #46342800168 and AI docs #46342800173 PASS.
 - `3807d16db9ea767a8dda76a14927b74ebe957fd5`: corrected the infosvr checker to expect the updated transaction-ID regression PASS message after #46342670100 exposed that single stale assertion. Exact infosvr #46342800168, AI docs #46342800173, MiniUPnP UDP #46342800220, select #46342800159, NFQUEUE #46342800178 and 802.1x #46342800188 PASS. XY-C1 #46342800162 skipped Build/TRX/artifact because no additional product-source input changed in this checker/docs correction; production infosvr SHA `1a9294e6` XY-C1 #46342670269 remains IN_PROGRESS at Build when last polled.
 - `1a9294e6cab31b57e54ff34d1045bf78096ebdee`: infosvr GETINFO / GETINFO_MANU response headers now echo the request transaction `Info` field; exact GNU89/Werror ASan/UBSan policy binaries PASS, source contract initially failed only on obsolete test output text and was corrected in `3807d16d`.
 - `0bf77ae4503decb7f00a37b53164cf039153f8f4`: Networkmap DHCP lease-file missing-path cleanup uses a bare return matching the helper's void signature; exact Networkmap signal stability #46342459519 PASS.
@@ -39,17 +41,18 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Fix ttyd's port-zero acceptance:
+Fix Redsocks country-zone cache corruption after an interrupted download:
 
-- `ttyd_normalize_port()` strips leading zeroes, checks decimal syntax, length and the upper bound, but omitted the lower bound. Consequently `ttyd_port=0` and `00000` were accepted and passed to `ttyd -p 0`, despite the script's explicit 1–65535 contract.
-- Add the missing lower-bound validation after leading-zero normalization. The existing `trunk/user/ttyd/tests/ttyd_lifecycle.sh` already covers both `0` and `00000` and asserts rejection occurs before daemon launch or NVRAM mutation.
-- `.github/workflows/process-lifecycle-regression.yml` already path-filters and runs the ttyd script test; `.github/workflows/xy-c1-firmware-validation.yml` already watches `trunk/user/ttyd/ttyd.sh`. Require exact-SHA regression and XY-C1 Build/TRX/artifact; no workflow edits are needed.
+- `func_iptables()` currently runs `wget -P "$REDSOCKS_DIR" ...` directly into final `cn.zone`. If the transfer writes a nonempty partial file then exits unsuccessfully, that file remains. On the next invocation `[ ! -s "$CNZONE_FILE" ]` is false, so the partial list is silently treated as a valid cache and no retry occurs.
+- Download to a unique same-directory `mktemp` staging file with `wget -O`; reject empty output, clean staging on every failure, and `mv -f` only after successful nonempty completion. Preserve the original download/publication status and only persist after atomic publication.
+- Extend `scripts/tests/redsocks_lifecycle.sh` with an injected partial-download failure followed by a successful retry; verify no final cache or staging file remains after failure, then ensure complete content is published and used. Extend `scripts/check_redsocks_lifecycle.py` to pin staging, cleanup, nonempty validation and rename-before-save ordering.
+- `.github/workflows/redsocks-lifecycle.yml` already path-filters all four relevant files and runs Bash syntax, runtime regression and source contract. Redsocks has no XY-C1 path filter; L2 Actions are the relevant verification for this focused shell-only change.
 ## Verification boundary
 
-- Parent SHA for this ttyd production slice: `3807d16db9ea767a8dda76a14927b74ebe957fd5`.
-- Latest relevant exact-head host checks on ancestor `3807d16d`: infosvr source/ASan suite #46342800168 PASS; AI handoff #46342800173 PASS; Networkmap #46342459519 PASS on `0bf77ae4`.
-- The earlier infosvr exact product-source XY-C1 #46342670269 was IN_PROGRESS at Build when last inspected; #46342800162 on its checker/docs descendant skipped Build/TRX/artifact because no new product-source inputs changed. The new ttyd source commit must trigger a fresh XY-C1 build.
-- TTYD process-lifecycle regression for this change and its XY-C1 Build/TRX/artifact are pending. No local clone/build was available; no local ttyd test, firmware TRX or physical-router L4 is claimed.
+- Parent SHA for this Redsocks country-zone download/publication change: `da116f0f86743a45d120bcb10061b1a7b7b4b590`.
+- TTYD port-zero source change `da116f0f` exact Process regression #46343098960 PASS; AI docs #46343098943 PASS; Process inventory #46343099026 PASS; MiniUPnP UDP #46343099041, select #46343099017, NFQUEUE #46343099014 and 802.1x #46343098933 PASS.
+- Matching XY-C1 #46343099111 for ttyd is IN_PROGRESS at Build XY-C1; TRX/artifact pending. It is independent of this Redsocks slice; no Redsocks firmware-input trigger exists.
+- New exact Redsocks shell syntax/runtime/source contract checks are pending. No local shell execution or BusyBox-target test is claimed; storage and physical L4 remain unverified.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Legacy PR #1 remains closed/unmerged and preservation-only.
 ## Mandatory handoff checkpoint
 
@@ -62,10 +65,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA `process-lifecycle-regression` and the ttyd checked-NVRAM lifecycle regression; require both `0` and `00000` invalid-port cases to pass without launch or NVRAM mutation.
-2. Inspect the same SHA's XY-C1 production-input detector, Build XY-C1, TRX verification and artifact upload; do not count skipped or pending steps as PASS.
-3. If checks pass, continue with the next independent userland reliability/security defect from the priority queue; if any fail, diagnose from the exact job log and fix atomically.
-4. Do not repeat bootstrap recovery, frozen-backup inspection, Networkmap DHCP or infosvr transaction-ID work. Preserve the frozen backup.
+1. Inspect the exact-SHA Redsocks lifecycle workflow after the atomic country-zone publication commit; require Bash syntax, runtime partial-download/retry regression and Python source contract to pass.
+2. If it passes, continue with an independent userland reliability/security defect; if it fails, inspect the exact job log and repair the failing assertion or code without weakening the test.
+3. Poll the still-independent ttyd XY-C1 run #46343099111 to completion; Build, TRX verification and artifact upload must all PASS before claiming L3.
+4. Do not repeat completed bootstrap recovery, frozen-backup review, infosvr transaction-ID fix or ttyd port-zero fix. Preserve the frozen backup.
 ## Mandatory end-of-session handoff checkpoint
 
 Every session MUST perform a handoff checkpoint before ending. If the current handoff, source baseline and first action remain accurate, leave the handoff untouched; never create a no-op commit merely to synchronize documentation.

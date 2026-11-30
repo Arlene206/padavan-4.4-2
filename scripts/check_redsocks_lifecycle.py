@@ -158,6 +158,18 @@ require('0*) return 1' in ipv4 and ' -le 255 ' in ipv4,
 require('redsocks_ipv4_valid "$REMOTE_IP"' in firewall and
         firewall.index('redsocks_ipv4_valid "$REMOTE_IP"') < firewall.index("func_clean"),
         "invalid REMOTE_IP must fail before the active NAT policy is touched")
+require('mktemp "$REDSOCKS_DIR/.cn.zone.XXXXXX"' in firewall and
+        'wget -O "$zone_tmp"' in firewall and
+        'if [ ! -s "$zone_tmp" ]; then' in firewall and
+        'mv -f "$zone_tmp" "$CNZONE_FILE"' in firewall and
+        firewall.index('wget -O "$zone_tmp"') < firewall.index('mv -f "$zone_tmp" "$CNZONE_FILE"') < firewall.index('func_save'),
+        "country-zone downloads must use same-directory staging, reject empty output and publish atomically only after success")
+require('return "$wget_status"' in firewall and
+        'rm -f "$zone_tmp"' in firewall and
+        'COUNTRY_ZONE_WGET_CALLS' in test and
+        'partial country-zone download suppressed the retry' in test and
+        'country-zone download is staged, atomic and retryable' in test,
+        "failed or partial country-zone downloads must be cleaned and retried on the next firewall invocation")
 require('iptables -t nat -A "$@"' in add_rule and 'redsocks_iptables_rollback "$add_status"' in add_rule and
         'iptables -t nat -C "$@"' in add_once,
         "every firewall append must propagate failure and roll back partial policy")

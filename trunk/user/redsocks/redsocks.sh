@@ -491,7 +491,7 @@ redsocks_iptables_add_rule_once()
 
 func_iptables()
 {
-	local ipset_entry ipset_status
+	local ipset_entry ipset_status zone_tmp wget_status publish_status
 	if [ -n "$ARG2" ]; then
 		REMOTE_IP="$ARG2"
 	else
@@ -508,8 +508,31 @@ func_iptables()
 	func_clean || return $?
 
 	if [ ! -s "$CNZONE_FILE" ]; then
-		wget -P "$REDSOCKS_DIR" http://www.ipdeny.com/ipblocks/data/countries/cn.zone || return $?
-		[ -s "$CNZONE_FILE" ] || return 1
+		# Never let an interrupted download become the cache used by the next run.
+		if zone_tmp=$(mktemp "$REDSOCKS_DIR/.cn.zone.XXXXXX"); then
+			:
+		else
+			wget_status=$?
+			return "$wget_status"
+		fi
+		if wget -O "$zone_tmp" http://www.ipdeny.com/ipblocks/data/countries/cn.zone; then
+			:
+		else
+			wget_status=$?
+			rm -f "$zone_tmp" || logger -t "$BINARY_NAME" "cannot remove incomplete country-zone staging file"
+			return "$wget_status"
+		fi
+		if [ ! -s "$zone_tmp" ]; then
+			rm -f "$zone_tmp" || logger -t "$BINARY_NAME" "cannot remove empty country-zone staging file"
+			return 1
+		fi
+		if mv -f "$zone_tmp" "$CNZONE_FILE"; then
+			:
+		else
+			publish_status=$?
+			rm -f "$zone_tmp" || logger -t "$BINARY_NAME" "cannot remove unpublished country-zone staging file"
+			return "$publish_status"
+		fi
 		func_save || return $?
 	fi
 	if [ ! -f "$LOCK" ]; then

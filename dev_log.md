@@ -1,3 +1,14 @@
+## 2026-11-30 — Publish Redsocks country-zone downloads atomically
+
+- Parent main SHA: `da116f0f86743a45d120bcb10061b1a7b7b4b590`; the country-zone publication fix, injected download-failure/retry regression, source contract, module status, handoff and root development log are one atomic commit.
+- `func_iptables()` used `wget -P` to write straight to the final `cn.zone`. A network failure after writing partial but nonempty content returned failure yet left that file behind; the next invocation treated `[ -s "$CNZONE_FILE" ]` as a cache hit and permanently skipped the retry, leaving an incomplete country bypass set.
+- The download now writes to a unique same-directory `mktemp` file with `wget -O`, removes the stage on download/empty-output/publication failures, and publishes with `mv -f` only after a successful nonempty transfer. The storage save runs only after publication; the primary error status is preserved.
+- Added an injected regression whose first download writes partial content then returns 23; it verifies no final cache or staging file remains. The next call succeeds, proves a second download occurred, and checks the complete cache content and stage cleanup. The Python checker requires the atomic staging/rename ordering and regression markers.
+- Existing `.github/workflows/redsocks-lifecycle.yml` path filters and host Actions cover shell syntax, runtime regression and source contract. There is no Redsocks XY-C1 production path trigger.
+- Parent exact evidence: ttyd Process/checked-NVRAM regression #46343098960 PASS, AI docs #46343098943 PASS, Process inventory #46343099026 PASS, MiniUPnP UDP #46343099041, select #46343099017, NFQUEUE #46343099014 and 802.1x #46343098933 PASS. TTYD XY-C1 #46343099111 remained IN_PROGRESS at Build; TRX/artifact pending.
+- New exact-SHA Redsocks workflow pending. No local shell/BusyBox run or physical L4 is claimed.
+
+---
 ## 2026-11-30 — Reject ttyd port zero after decimal normalization
 
 - Parent main SHA: `3807d16db9ea767a8dda76a14927b74ebe957fd5`; the one-line production range fix, live module dashboard, handoff and root development log are one atomic commit.
