@@ -346,14 +346,35 @@ print("Switch shutdown platform-device validation and reference cleanup: PASS")
 
 UNINIT_SOURCE = RAETHER_SOURCE
 uninit_body = function_body(UNINIT_SOURCE, "static void ei_uninit(")
-assert "unregister_netdev(dev);" not in uninit_body
-assert "free_netdev(dev);" not in uninit_body
-assert "struct net_device *pseudo_dev = ei_local->pseudo_dev;" in uninit_body
-pseudo_check = uninit_body.index("if ((ei_local->features & FE_GE2_SUPPORT) && pseudo_dev)")
-pseudo_unregister = uninit_body.index("unregister_netdev(pseudo_dev);", pseudo_check)
-pseudo_free = uninit_body.index("free_netdev(pseudo_dev);", pseudo_unregister)
-assert pseudo_check < pseudo_unregister < pseudo_free
-assert "ei_local->pseudo_dev = NULL;" in uninit_body[pseudo_check:pseudo_unregister]
+uninit_code = re.sub(r"/\*.*?\*/|//[^\n]*", "", uninit_body, flags=re.S)
+for forbidden_call in ("unregister_netdev", "unregister_netdevice", "free_netdev"):
+    assert re.search(rf"\b{forbidden_call}\s*\(", uninit_code) is None
+assert uninit_body.count("netif_napi_del(") == 9
+assert "struct net_device *pseudo_dev" not in uninit_body
+
+pseudo_teardown = function_body(
+    UNINIT_SOURCE, "static struct net_device *raeth_unregister_devices("
+)
+teardown_order = [
+    pseudo_teardown.index("rtnl_lock();"),
+    pseudo_teardown.index("dev_close(netdev);"),
+    pseudo_teardown.index("pseudo_dev = ei_local->pseudo_dev;"),
+    pseudo_teardown.index("ei_local->pseudo_dev = NULL;"),
+    pseudo_teardown.index("unregister_netdevice(pseudo_dev);"),
+    pseudo_teardown.index("unregister_netdevice(netdev);"),
+    pseudo_teardown.index("rtnl_unlock();"),
+]
+assert teardown_order == sorted(teardown_order)
+assert "unregister_netdev(" not in pseudo_teardown
+
+remove_body = function_body(UNINIT_SOURCE, "static int raether_remove(")
+remove_order = [
+    remove_body.index("pseudo_dev = raeth_unregister_devices(netdev);"),
+    remove_body.index("free_netdev(pseudo_dev);"),
+    remove_body.index("free_netdev(netdev);"),
+]
+assert remove_order == sorted(remove_order)
+assert "unregister_netdev(netdev)" not in remove_body
 
 pseudo_init = function_body(UNINIT_SOURCE, "void raeth_init_pseudo(")
 pseudo_register = pseudo_init.index("err = register_netdev(dev);")
@@ -368,17 +389,13 @@ print("RAETH ndo_uninit no longer recursively frees the primary netdev; failed p
 
 napi_uninit = function_body(RAETHER_SOURCE, "static void ei_uninit(")
 napi_remove = napi_uninit.index("if (ei_local->features & FE_INT_NAPI)")
-napi_remove_end = napi_uninit.index("if ((ei_local->features & FE_GE2_SUPPORT) && pseudo_dev)")
 for napi_name in (
     "napi_rx", "napi_tx", "napi_rx_rss0", "napi_rx_rss1",
     "napi_rx_rss2", "napi_rx_rss3", "napi",
 ):
-    assert f"netif_napi_del(&ei_local->{napi_name});" in napi_uninit[napi_remove:napi_remove_end]
-assert "netif_napi_del(" not in napi_uninit[napi_remove_end:]
-assert "unregister_netdev(dev);" not in napi_uninit
-assert "free_netdev(dev);" not in napi_uninit
-assert napi_remove < napi_remove_end
-print("RAETH ndo_uninit unregisters every configured NAPI instance before its dummy netdev is freed: PASS")
+    assert f"netif_napi_del(&ei_local->{napi_name});" in napi_uninit[napi_remove:]
+assert napi_uninit.count("netif_napi_del(") == 9
+print("RAETH ndo_uninit removes all configured NAPI instances without nested netdev teardown: PASS")
 
 # The MT7622 switch's regulator/pin state is paired with open even when
 # PHY setup or IRQ registration fails after the switch has been initialized.

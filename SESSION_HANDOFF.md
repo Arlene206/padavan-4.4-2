@@ -56,26 +56,26 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 
 ### Wireless guest AP schedule build gate
 
-- The non-MII 2.4 GHz startup path called `wireless_guest_allowed_checked()` although the helper had been scoped under `USE_RT3352_MII`. The helper was moved to file scope in `b7c12c7447ed36f134bc00768f77984485c51caf`, with the source checker correction in `0abfecdd578aef329b88e1dea92c8c8be7146a92`.
-- Host wireless regression #46363853356 and AI docs #46363853412 PASS on `0abfec...`. Production-source XY-C1 run #46363787303 on `b7c12c7` has now completed Build XY-C1, TRX verification and artifact upload: all PASS (cross-build/artifact L3 only; no hardware runtime claim).
+- The non-MII guest schedule helper fix is in `b7c12c7447ed36f134bc00768f77984485c51caf`; checker correction is `0abfecdd578aef329b88e1dea92c8c8be7146a92`. Host wireless and AI docs regressions PASS; production-source XY-C1 run #46363787303 completed Build, TRX and artifact upload successfully. This is cross-build/artifact evidence only.
 
 ### VPN PPP lease append retry bound
 
-- `vpn_server_lease_append_record()` no longer retries consecutive `write()` EINTR indefinitely. Commit `58121a2ed2c16770789bf3334624de46b871f2ca` uses the shared eight-retry bound and resets after partial-write progress; the injected GNU89/ASan/UBSan regression and VPN server workflow #46364509586 PASS.
-- The XY-C1 firmware workflow path-filter fix in `5088d2ef4aaa452e7ef7625d4cee39b8a0f7f07b` adds both production headers. Exact production-source XY-C1 run #46364971608 on `5088d2e` was still IN_PROGRESS at Build when last checked; TRX/artifact pending. Do not substitute the earlier host-only run that skipped firmware steps.
+- `vpn_server_lease_append_record()` uses the shared eight-consecutive-EINTR limit and resets after partial-write progress in `58121a2ed2c16770789bf3334624de46b871f2ca`; exact VPN host regression #46364509586 PASS.
+- XY-C1 path filters include both modified production headers in commit `5088d2ef4aaa452e7ef7625d4cee39b8a0f7f07b`; refresh its production-source target run separately.
 
-### RAETH pseudo-netdev unregister deadlock
+### RAETH pseudo-netdev unregister RTNL deadlock
 
-- Confirmed a real RTNL self-deadlock: Linux 4.4 `rollback_registered_many()` asserts RTNL and calls `ndo_uninit` while RTNL remains held; `unregister_netdev()` itself calls `rtnl_lock()`. RAETH `ei_uninit()` was calling `unregister_netdev(pseudo_dev)` from that callback.
-- THIS COMMIT moves dependent netdev teardown into platform remove: under one RTNL section, close the primary device (quiescing RX/NAPI/TX), detach the pseudo pointer, unregister pseudo then primary with `unregister_netdevice()`, and free pseudo storage after RTNL release. `ei_uninit()` is limited to its NAPI and non-netdev cleanup.
-- A focused source regression checks the kernel contract, lock ordering, and remove/free ordering. Exact-head RAETH and AI handoff checks are pending for THIS COMMIT.
+- Linux 4.4 holds RTNL in `rollback_registered_many()` while invoking `ndo_uninit`; `unregister_netdev()` takes RTNL. RAETH `ei_uninit()` previously nested these operations and could deadlock during primary interface removal.
+- Production fix `20a8025eedd6e5ca2b290ecbefb65b4d1cdf2119` moves teardown into platform remove: close primary, detach pseudo pointer, unregister pseudo then primary with `unregister_netdevice()` under one RTNL lock, and free pseudo storage after unlock.
+- Exact RAETH #46365914606 passed all existing RX sanitizer binaries and the six receive-backend source contract. The added lifecycle check failed due to matching comment text; switch CLI #46365914659 failed because its older checker still required the old `ei_uninit` cleanup. THIS COMMIT fixes both contracts, including all nine NAPI branch deletion occurrences. Exact reruns pending.
+- AI handoff #46365914555 PASS on `20a8025e`; XY-C1 #46365914516 was in progress at Build when last checked.
 
 ## Verification boundary
 
-- VPN bounded EINTR host test and source contract PASS on `58121a2ed2c16770789bf3334624de46b871f2ca`; NVRAM transaction boundary #46364509520 PASS on that SHA.
-- AI handoff docs #46364831943 PASS on `f32403bd23a8dc7f017b0f13105fddd8da01b4e4`. The later XY filter commit is `5088d2ef4aaa452e7ef7625d4cee39b8a0f7f07b`; current RAETH source slice is based on it.
-- XY-C1 production build/TRX/artifact all PASS on wireless source SHA `b7c12c7447ed36f134bc00768f77984485c51caf`. The VPN header-triggered run #46364971608 on `5088d2e` was last seen building; no result yet.
-- RAETH RTNL lifecycle regression, existing six-function RX host regression and AI docs have not yet run on THIS COMMIT. MIPS/uClibc runtime and physical router L4 remain unverified.
+- RAETH production fix is committed; the updated lifecycle/static contracts have not passed an exact-head Action yet. No local kernel compile, MIPS runtime or hardware L4 is claimed.
+- Existing RX host sanitizer tests and six-path receive checker passed on `20a8025e`; only the newly added lifecycle checker and stale switch source contract failed.
+- Wireless production-source XY-C1 Build/TRX/artifact passed on `b7c12c7`; not a validation of later VPN or RAETH changes.
+- Backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Mandatory handoff checkpoint
 
@@ -83,9 +83,9 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head RAETH workflow + AI documentation Actions. Fix any real regression before starting another slice.
-2. Refresh XY-C1 run #46364971608 (or the newer run for the live production source SHA); require Build, TRX and artifact upload all PASS on one exact SHA.
-3. Continue an independent P1/P2 stability/security issue across the Padavan userland. Do not redo completed audits.
+1. Fetch live `main`; inspect exact RAETH, switch CLI and AI documentation reruns from this checker correction.
+2. Refresh XY-C1 #46365914516 (or the newer run matching live production source); require Build, TRX and artifact upload all PASS on one exact SHA.
+3. Continue an independent P1/P2 stability/security source fix across the Padavan userland.
 4. Preserve `backup/pre-plugin-overhaul-2026-11-14` unchanged.
 
 ## Mandatory end-of-session handoff checkpoint

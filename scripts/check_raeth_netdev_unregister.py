@@ -2,6 +2,7 @@
 """Verify RAETH dependent-netdev teardown never recurses into RTNL from ndo_uninit."""
 
 from pathlib import Path
+import re
 
 RAETH = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether.c")
 NET_CORE = Path("trunk/linux-4.4.x/net/core/dev.c")
@@ -32,9 +33,9 @@ def main() -> None:
 
     assert '#include <linux/rtnetlink.h>' in driver
     uninit = function_body(driver, "static void ei_uninit(")
-    assert "unregister_netdev(" not in uninit
-    assert "unregister_netdevice(" not in uninit
-    assert "free_netdev(" not in uninit
+    uninit_code = re.sub(r"/\*.*?\*/|//[^\n]*", "", uninit, flags=re.S)
+    for call in ("unregister_netdev", "unregister_netdevice", "free_netdev"):
+        assert re.search(rf"\b{call}\s*\(", uninit_code) is None
     assert "netif_napi_del(" in uninit
 
     teardown = function_body(driver, "static struct net_device *raeth_unregister_devices(")

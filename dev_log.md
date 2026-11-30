@@ -1,3 +1,11 @@
+## 2026-11-30 14:26 UTC+8 — Correct RAETH teardown checker call detection
+
+- Parent main SHA: `20a8025eedd6e5ca2b290ecbefb65b4d1cdf2119`.
+- The first exact RAETH run #46365914606 passed all three existing RX sanitizer regressions and the six-backend source contract; the new lifecycle check failed because its first substring assertion matched explanatory comment text.
+- Exact switch CLI run #46365914659 failed only at the old `check_raeth_rx_ring_cleanup.py` expectation that pseudo unregister/free must remain inside `ei_uninit()`; that contract is now reversed to the platform-remove ordering.
+- This follow-up strips C comments before checking for actual calls, and updates the existing RX teardown checker to require close → detach → pseudo unregister → primary unregister → pseudo free → primary free. The NAPI checker counts nine static deletion call sites because several are alternate compile-time branches.
+- Exact-head RAETH, switch CLI and AI handoff reruns are pending. This is a checker-only commit; no firmware-source or hardware result is claimed.
+
 ## 2026-11-30 14:22 UTC+8 — Move RAETH pseudo-netdev teardown out of ndo_uninit
 
 - Parent main SHA: `5088d2ef4aaa452e7ef7625d4cee39b8a0f7f07b`.
