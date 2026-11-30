@@ -1,3 +1,9 @@
+## 2026-11-30 — Match exact AP relay staging PID template
+
+- Parent main SHA: `5d8a3b32e112e7c66a6cb29c7f3a04c993fc8ec3`.
+- Process run `#46411091273` executed the AP relay runtime regression successfully but failed the source checker: the production directory uses `stage.$$.$_ap_stage_attempt`, while the checker expected only one `$` before the dot.
+- Replace the assembled fragment with an exact literal comparison of the complete shell template. No production logic changed; exact-head Process Actions must validate the correction.
+
 ## 2026-11-30 — Correct AP relay checker PID-pattern delimiter
 
 - Parent main SHA: `4296fe437a86f3d02eb4d01879d23d5eda0de757`.

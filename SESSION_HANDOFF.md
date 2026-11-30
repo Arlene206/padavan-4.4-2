@@ -3,31 +3,31 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development remains on `main` only.
-- Last completed main SHA before this small checker correction: `ece61c69d87fbc33efa57edd1f1a2cdbb32ef153`; the resulting checkpoint is carried by this atomic main commit. On resume, fetch live `main` before editing rather than creating a SHA-sync commit.
+- Parent main SHA for this checker repair: `5d8a3b32e112e7c66a6cb29c7f3a04c993fc8ec3`. The resulting commit is the single atomic checkpoint; fetch live `main` before another write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and read-only.
-- Startup recovery was completed once. Do not repeat branch inventory or completed audits unless repository state materially changes.
-- No local checkout/test execution, MIPS firmware build, or physical-router L4 validation is claimed.
+- Startup recovery was completed once. Do not repeat branch inventory or completed audits without a material state change.
+- No local checkout, local host test, MIPS build or physical-router L4 result is claimed.
 
 ## Active task
 
-- The first AP relay checker repair was committed as `ece61c69d87fbc33efa57edd1f1a2cdbb32ef153`, but its newly added source assertion encoded the double-dollar shell PID marker with one `$`. This small correction assembles the literal shell `$$` from string fragments, so Python does not collapse or misread it.
-- The production AP relay helper uses a bounded 16-attempt exclusive `mkdir` allocator, `umask 077`, no-clobber staging file and mode 0600. The existing AP relay shell regression has a `mktemp` stub that fails if called; both runtime regression cases had passed on the previous Process job.
-- On parent SHA `ece61c69d87fbc33efa57edd1f1a2cdbb32ef153`, exact Process umbrella run `#46409870338` and AI handoff run `#46409870215` were IN_PROGRESS at the last poll. The preceding Process run `#46408502545` failed only at the stale AP assertion; its Entware private staging and AP relay runtime tests passed, and Process inventory `#46408502508` passed.
-- The next source slice is the USB modem node metadata lookup: `find_modem_node()` currently skips every nonzero `modem_node_file_read_node_info()` result, conflating malformed/unsafe/I/O failures with confirmed `ENOENT` absence. Only ENOENT should permit fallback; other read errors must propagate through RAS/NDIS readiness and WAN startup/stop.
+- Process exact-head run `#46411091273` on `5d8a3b32e112e7c66a6cb29c7f3a04c993fc8ec3` passed all runtime regression steps, including AP relay publication/cleanup, but failed the static assertion at `scripts/check_process_lifecycle_integration.py:2978`. The production candidate is `/tmp/.ap-script-config.stage.$$.$_ap_stage_attempt`; the checker expectation contained only one dollar sign before the separator dot.
+- This repair makes the source checker compare the exact literal shell string (both PID dollars and the separator dot). No production AP relay logic or regression behavior is changed.
+- Process run `#46410033426` on parent `4296fe437a86f3d02eb4d01879d23d5eda0de757` failed for the same preceding dollar/dot assertion; all other exact-429 companion workflows (AI handoff, MiniUPnP NFQUEUE/UDP/select and 802.1x) PASS.
+- The next production source task is P1 USB modem metadata lookup hardening: only ENOENT is confirmed node absence; unsafe, malformed, permission and I/O errors must not trigger fallback to a different tty, NDIS interface or control node.
 
 ## Verification boundary
 
-- This commit is a checker-assertion correction. Its exact-head Process and AI workflows must be checked; no new local test was run.
-- Require same-production-SHA XY-C1 Build, TRX verification and artifact upload before claiming L3. MIPS/uClibc runtime coverage and physical router/device L4 remain NOT VERIFIED.
-- A PENDING Actions run does not block independent work.
+- The exact Process runtime checks passed before the static checker failure on `#46411091273`; this new checker commit needs a new exact-head run.
+- XY-C1 run `#46408502391` passed Build, TRX verification and artifact upload on earlier production-source SHA `b3e5ccb4d0378a619238d273bfcbff1d9eb448f2`. It does not cover later USB modem source changes.
+- No local test is claimed. MIPS/uClibc runtime and physical hardware L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` once. Inspect the exact-head Process lifecycle umbrella and AI handoff results for this correction commit. If Process PASS, continue the USB modem metadata error-propagation fix with focused GNU89 regression and source-contract checks. Also inspect the current exact-head XY-C1 steps before making any firmware validation claim.
+Fetch live `main` once and inspect its exact-head Process and AI runs. Process must pass the corrected AP checker. Then continue the USB modem metadata read-error propagation slice with the GNU89/ASan/UBSan node metadata regression and exact-source contracts; check same-SHA XY-C1 Build/TRX/artifact results.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Keep this record accurate across cross-conversation development and do not create a no-op SHA-synchronization commit.
+The checkpoint is mandatory; a document edit is conditional. Keep cross-conversation task state accurate; do not create no-op SHA-sync commits.
 
 ---
 

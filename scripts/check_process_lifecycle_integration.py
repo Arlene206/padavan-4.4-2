@@ -2975,8 +2975,7 @@ ap_stage_function = ap_script[ap_stage_start:ap_stage_end]
 ap_stage_compact = "".join(ap_stage_function.split())
 assert ap_script.count(ap_stage_signature) == 2
 assert 'while [ "$_ap_stage_attempt" -lt 16 ]; do' in ap_stage_function
-assert ('_ap_stage_candidate="/tmp/.ap-script-config.stage.' + "$" +
-        '.$_ap_stage_attempt"' in ap_stage_function)
+assert '_ap_stage_candidate="/tmp/.ap-script-config.stage.$.$_ap_stage_attempt"' in ap_stage_function
 assert '(umask 077; mkdir "$_ap_stage_candidate")' in ap_stage_function
 assert '(umask 077; set -C; : > "$_ap_stage_file")' in ap_stage_function
 assert '! chmod 600 "$_ap_stage_file"' in ap_stage_function
