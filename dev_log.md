@@ -1,3 +1,11 @@
+## 2026-11-30 — Fix PPP-only VPN regression compile command
+
+- The first exact-head VPN workflow compiled and passed the OpenVPN injected EINTR regression, but the new PPP-only compile step failed before linking its source: its generated multiline shell command contained a doubled backslash, which the linker interpreted as an input filename (`cannot find \\`). This was a workflow quoting defect, not a C compile/test failure.
+- Rewrite the PPP-only compile invocation as a single shell line to remove continuation escaping ambiguity. The PPP fixture remains GNU89/Werror/ASan/UBSan and still tests bounded acquire/release retries and lock release after close.
+- Failed workflow: #46381480870 on commit `51f4e0c07aa76983ac1c70a4309ce2caf1a12530`; OpenVPN shared lease lock policy step passed; PPP-only step failed at linker command construction. Exact rerun pending after this correction.
+
+---
+
 ## 2026-11-30 — Bound OpenVPN and PPP lease-lock EINTR retries
 
 - Both compile-time branches of `vpn_server_lease_lock.h` used blocking `fcntl(F_SETLKW)` and unlock `fcntl(F_SETLK)` loops that retried every EINTR forever. A persistent signal storm could pin OpenVPN or PPP lease callbacks while acquiring/releasing the shared lease lock.

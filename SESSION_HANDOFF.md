@@ -2,14 +2,13 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; source development remains on `main` only.
-- Parent main SHA for this VPN server lease-lock bounded-EINTR slice: `324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd`.
-- HTTPD lifecycle unlock fix `324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd`: HTTPD daemon lifecycle #46380579999 PASS; AI handoff #46380579601 PASS. HTTPD Security #46380584301 and NVRAM audit #46380579682 were in progress at last poll.
-- Firewall lifecycle EINTR fix `cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd`: Firewall Startup Stability #46380118635 PASS; AI docs #46380118680 PASS.
-- IAPP overflow EINTR fix `0833f6ad89c7ed6baff4b9434acf13a9d9b72a73`: IAPP lifecycle/deadline #46379396584 PASS; optional XY-C1 MIPS IAPP compile PASS; AI docs #46379396393 PASS.
-- Networkmap PID-file EINTR bound `f226882b42c999552da384c1d01f5704ece70ee4`, WSDD2 kernel-only netlink sender validation `9fb75cf9aa46386f9f746d92e99a715289d54772`, UDPXY save_buffer contract `8dbacf6076daedc262e9bc6d5bfbbeae7b5241fe`: exact L2 regression and handoff checks PASS.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. Root dev log now has `29` newest-first entries; part-047 archives the prior 100 oldest records verbatim.
-- Startup/protocol/branch recovery completed once; do not repeat absent material live-state changes.
+- Repository: Arlene206/padavan-4.4-2; source work stays on `main`.
+- Parent main SHA for the VPN PPP workflow quoting correction: `51f4e0c07aa76983ac1c70a4309ce2caf1a12530`.
+- VPN lease-lock source/test commit `51f4e0c07aa76983ac1c70a4309ce2caf1a12530`: OpenVPN shared lease-lock regression passed; PPP-only step failed before compilation/linking because the generated shell command passed a literal backslash to the linker. The workflow command is corrected in this commit.
+- HTTPD lifecycle unlock fix `324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd`: HTTPD daemon lifecycle #46380579999 PASS; AI handoff #46380579601 PASS. HTTPD Security #46380584301 and NVRAM audit #46380579682 were pending at last check.
+- Firewall #46380118635 PASS; IAPP #46379396584 PASS (optional MIPS IAPP compile also PASS); Networkmap #46378901179 PASS; WSDD2 #46378462142 PASS; UDPXY #46377858123 PASS, all on their respective exact source commits.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. Root dev log is a `30`-entry rolling window; part-047 preserves the prior oldest 100 records.
+- Bootstrap/protocol/branch recovery was completed once; do not repeat absent material state change.
 
 # Cross-session execution mandate
 
@@ -57,26 +56,23 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-### VPN server lease lock bounded EINTR retries — OpenVPN and PPP variants
+### VPN server lease-lock PPP-only regression rerun
 
-- Parent main SHA: `324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd`.
-- Both APP_OPENVPN and PPP-only branches of `vpn_server_lease_lock.h` retried blocking `F_SETLKW` acquire and `F_SETLK` unlock indefinitely on EINTR.
-- Both now use shared `rc_lifecycle_lock_retry_interrupted()` with an eight-consecutive-interruption cap. Failed acquisition closes its descriptor; failed release closes it to drop the process-associated POSIX lock while preserving EINTR.
-- Existing OpenVPN regression `tests/vpn_server_lease_lock.c` gains injected acquire/release sequences (eight EINTRs then success, ninth fails, close and child reacquisition). New `tests/vpn_server_lease_lock_ppp.c` independently compiles and exercises the #else branch. Existing VPN workflow compiles/runs both GNU89/Werror/ASan/UBSan fixtures.
-- Exact-head VPN Actions pending; no local compile, target firmware, or router result claimed.
+- Source commit: `51f4e0c07aa76983ac1c70a4309ce2caf1a12530` (OpenVPN regression passed; PPP-only C code did not reach compilation because the workflow shell continuation was malformed).
+- Workflow-only fix: compile the PPP fixture on a single shell line, preserving GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
+- Next verify the exact current main SHA runs the updated `vpn-server-stability` workflow and passes both variants. No PPP result is claimed until that rerun passes.
 
 ## Verification boundary
 
-- HTTPD exact parent SHA `324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd`: HTTPD daemon lifecycle #46380579999 PASS; AI handoff #46380579601 PASS.
-- HTTPD Security #46380584301 and NVRAM audit #46380579682 were in progress at the last poll; outcomes are not assumed.
-- VPN lease-lock source and both build-mode regressions are THIS COMMIT; exact workflow result has not yet been produced.
-- No MIPS runtime, full XY-C1 Build/TRX or physical router L4 result is claimed. Frozen backup unchanged.
+- First VPN workflow #46381480870 on source commit `51f4e0c07aa76983ac1c70a4309ce2caf1a12530`: OpenVPN lease-lock test passed; PPP-only step failed due to a literal backslash being passed to the linker. This is a workflow-command failure; the PPP test code has not yet been validated by CI.
+- HTTPD exact source commit `324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd`: daemon lifecycle PASS #46380579999; AI handoff PASS #46380579601.
+- Do not claim PPP, MIPS firmware, XY-C1/TRX, or router results until exact-head Actions prove them.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect exact-SHA VPN stability workflow. Require OpenVPN and PPP-only fixtures to prove eight EINTRs retry, the ninth fails with EINTR, descriptors close, and another process acquires after failed release.
-2. Poll HTTPD Security #46380584301 and NVRAM audit #46380579682 separately; inspect any failures in their own logs.
-3. Continue another independent cross-userland reliability/security fix while Actions are pending; do not touch the frozen backup.
+1. Fetch live main and inspect the rerun of `vpn-server-stability`; require the single-line PPP-only compile, test, and OpenVPN lease regression all to PASS on the same SHA.
+2. Poll HTTPD Security #46380584301 and NVRAM audit #46380579682; inspect terminal result and logs rather than assuming PASS.
+3. Continue independent userland stability/security work while other Actions are pending; preserve frozen backup.
 
 ## Mandatory handoff checkpoint
 
