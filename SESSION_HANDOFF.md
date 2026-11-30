@@ -19,11 +19,11 @@
 - Product source SHA `d389a5ee5a27d9fdb0a2322ce8edc433de014514`: Firefly #46429879018, Process lifecycle #46429878886, Process inventory #46429879053, AI handoff docs #46429878602, NVRAM #46429878582, MiniUPnP UDP #46429878583, MiniUPnP NFQUEUE #46429878539, MiniUPnP select #46429879362 and 802.1x #46429878799 PASS. XY-C1 #46429878889 also PASS: Build XY-C1, TRX verification and artifact upload all completed successfully.
 - Current production source SHA before this NFS path fix: `906cb91d3016b73e6c73cce15d108d9af646a13a`. DHCP listener host regression #46431049141 PASS; Process inventory #46431048754 PASS; AI handoff #46431048797 PASS; Process lifecycle #46431048874 PASS; WAN DHCP callback #46431048832 PASS; udhcpc script status #46431048962 PASS; NVRAM #46431048824 PASS; 802.1x #46431048805 PASS; MiniUPnP NFQUEUE #46431048925, UDP #46431049034, select #46431048838 and USB storage hotplug #46431049123 PASS.
 - XY-C1 #46431048733 on exact `906cb91d3016b73e6c73cce15d108d9af646a13a` was still building at last poll; Build XY-C1 step 41 was in progress, TRX verification step 42 and artifact upload step 43 pending. Do not claim L3 until all three pass on the same production-source SHA.
-- New NFS mountpoint decoder tests and static contracts in THIS commit are pending exact-SHA Actions. No local checkout/host execution available; physical router L4 unverified.
+- New NFS mountpoint decoder C regression compiled and passed in storage-hotplug run #46433346024 (step 31); final static contract step failed only because the workflow referred to undefined `root` instead of its existing `rc_dir` path alias. THIS commit corrects those two path reads; exact-head rerun remains pending. No local checkout/host execution available; physical router L4 unverified.
 
 ## Exact first action for the next GPT
 
-Inspect exact-SHA Actions for the mountpoint escape decoder, especially storage-hotplug regression, Process inventory/lifecycle and AI handoff docs; then resolve XY-C1 #46431048733 for the `906cb91` production-source SHA. Build, TRX verification and artifact upload must all PASS on the same SHA before L3. Continue another independent userland stability/security fix without repeating completed media publishers or DHCP listener work.
+Inspect exact-SHA Actions after the storage workflow path-alias correction, especially storage-hotplug regression, Process inventory/lifecycle and AI handoff docs; then resolve XY-C1 #46431048733 for the `906cb91` production-source SHA. Build, TRX verification and artifact upload must all PASS on the same SHA before L3. Continue another independent userland stability/security fix without repeating completed media publishers or DHCP listener work.
 
 ## Mandatory handoff checkpoint
 

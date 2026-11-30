@@ -6,6 +6,7 @@
 - Parent SHA `906cb91d3016b73e6c73cce15d108d9af646a13a`: DHCPv4 listener-refresh #46431049141 PASS; Process inventory #46431048754 PASS; AI docs #46431048797 PASS; Process lifecycle #46431048874 PASS; WAN DHCP callback #46431048832 PASS; udhcpc script status #46431048962 PASS; NVRAM #46431048824 PASS; 802.1x #46431048805 PASS; MiniUPnP NFQUEUE #46431048925, UDP #46431049034, select #46431048838 and USB hotplug #46431049123 PASS. XY-C1 #46431048733 on that same parent was still building (Build in progress; TRX/artifact pending). THIS new commit's Actions are pending.
 - No local checkout/host execution or physical router L4 was available.
 
+- Exact SHA storage-hotplug run #46433346024: the new NFS mountpoint C regression (step 31) compiled and passed; all prior storage regressions passed. The final source-contract step failed with `NameError: root is not defined` because that workflow script uses `rc_dir`. THIS follow-up changes only the two paths to the existing `rc_dir` alias; the Process checker uses its independently defined `root` correctly.
 ---
 
 ## 2026-11-30 — Reopen udhcpc listener after bridge ifindex changes
