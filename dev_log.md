@@ -1,3 +1,14 @@
+## 2026-11-30 14:56 UTC+8 — Correct firewall staging EINTR regression NUL constants
+
+- Parent main SHA: `092f565cda466e01c2ade2ab7057babba1c10a9a`.
+- Exact Firewall Startup Stability run #46368725791 failed at the shared firewall helper/hook compile step under `-std=gnu89 -Wall -Wextra -Werror`. Both new test assertions used the two-backslash C character constant `'\\0'`, which GCC correctly diagnosed as a multi-character constant.
+- Exact HTTPD Authentication/Security run #46368725920 independently compiles the same shared hook test and failed at the same two source lines; all earlier HTTPD policy and source checks passed. These failures have the same single regression-fixture cause.
+- Fix: use the correct single-backslash NUL character constant `'\0'` in both assertions; keep the read/write EINTR injection and staged-directory cleanup checks unchanged.
+- On `092f565`, AI handoff #46368726144, MiniUPnP UDP #46368725931, select #46368725886, 802.1x #46368725818 and NFQUEUE #46368725807 PASS. Process inventory #46368726037 and #46368725811 remain pending. XY-C1 #46368725984 is at Build with TRX/artifact pending; no L3 claim.
+- No local checkout/compiler is available in this connector-only session; exact-head reruns validate the corrected test.
+
+---
+
 ## 2026-11-30 14:52 UTC+8 — Bound firewall hook staging EINTR retries
 
 - Parent main SHA: `e06456b29a08258e0c8843742284bb99c56b8d92`.

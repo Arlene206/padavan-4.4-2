@@ -84,7 +84,7 @@ test_bounded_io_retries(const char *src, const char *dir,
  errno = 0;
  assert(firewall_hook_file_stage(src,dir,".hook-",staged,staged_size) == -1);
  assert(errno == EINTR && read_eintr_seen == RC_IO_MAX_EINTR_RETRIES + 1U);
- assert(staged[0] == '\\0' && test_directory_entry_count(dir) == 0);
+ assert(staged[0] == '\0' && test_directory_entry_count(dir) == 0);
 
  read_eintr_remaining = 0;
  write_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
@@ -92,7 +92,7 @@ test_bounded_io_retries(const char *src, const char *dir,
  errno = 0;
  assert(firewall_hook_file_stage(src,dir,".hook-",staged,staged_size) == -1);
  assert(errno == EINTR && write_eintr_seen == RC_IO_MAX_EINTR_RETRIES + 1U);
- assert(staged[0] == '\\0' && test_directory_entry_count(dir) == 0);
+ assert(staged[0] == '\0' && test_directory_entry_count(dir) == 0);
 
  read_eintr_remaining = write_eintr_remaining = 0;
  read_eintr_seen = write_eintr_seen = 0;
