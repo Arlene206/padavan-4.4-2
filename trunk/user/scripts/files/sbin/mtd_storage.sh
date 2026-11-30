@@ -122,6 +122,53 @@ func_mdir()
 	fi
 }
 
+# Firmware BusyBox omits CONFIG_MKTEMP. Use bounded exclusive sibling
+# directories for private MTD staging, keeping publication same-filesystem.
+func_mk_private_stage_dir()
+{
+	local prefix parent attempt candidate
+	prefix=$1
+	case "$prefix" in /*) ;; *) return 1 ;; esac
+	parent=${prefix%/*}
+	if [ -L "$parent" ] || [ ! -d "$parent" ]; then return 1; fi
+	attempt=0
+	while [ "$attempt" -lt 16 ]; do
+		candidate="${prefix}.stage.$.$attempt"
+		if (umask 077; mkdir "$candidate") 2>/dev/null; then
+			printf '%s\n' "$candidate"
+			return 0
+		fi
+		attempt=$((attempt + 1))
+	done
+	return 1
+}
+func_remove_private_stage_file()
+{
+	local stage dir name
+	stage=$1
+	case "$stage" in */file) ;; *) return 1 ;; esac
+	dir=${stage%/*}; name=${dir##*/}
+	case "$name" in *.stage.*) ;; *) return 1 ;; esac
+	if [ -L "$dir" ]; then return 1; fi
+	if [ ! -e "$dir" ]; then return 0; fi
+	if [ ! -d "$dir" ] || [ -L "$stage" ] || { [ -e "$stage" ] && [ ! -f "$stage" ]; }; then return 1; fi
+	if { [ -e "$stage" ] || [ -L "$stage" ]; } && ! rm -f "$stage"; then return 1; fi
+	rmdir "$dir"
+}
+func_mk_private_stage_file()
+{
+	local dir path
+	dir=$(func_mk_private_stage_dir "$1") || return 1
+	path="$dir/file"
+	if [ -L "$dir" ] || [ ! -d "$dir" ] || [ -e "$path" ] || [ -L "$path" ] ||
+	   ! (umask 077; set -C; : > "$path") || ! chmod 600 "$path"; then
+		func_remove_private_stage_file "$path" >/dev/null 2>&1 || :
+		return 1
+	fi
+	printf '%s\n' "$path"
+}
+
+
 # Validate one live rstats process. Return 0 for the configured executable,
 # 1 for an unrelated/exited/reused PID, and 2 when identity is incomplete.
 # The proc stat start_time is part of the identity so a recycled PID is never
@@ -359,7 +406,7 @@ func_load()
 	# Extract into a private sibling on the same tmpfs, not into live settings.
 	storage_parent=${dir_storage%/*}
 	storage_name=${dir_storage##*/}
-	load_storage=$(mktemp -d "${storage_parent}/.${storage_name}.load.XXXXXX" 2>/dev/null)
+	load_storage=$(func_mk_private_stage_dir "${storage_parent}/.${storage_name}.load")
 	if [ -z "$load_storage" ] || [ ! -d "$load_storage" ]; then
 		result=1
 		rm -f "$tmp"
@@ -462,20 +509,22 @@ func_tarb()
 	# A shell glob omits dotfiles, and filtering directories drops empty dirs.
 	# Snapshot the NUL-delimited inventory first: without pipefail, a find or
 	# sort error in the old pipelines could be masked by a successful xargs.
-	find_list=$(mktemp "${tmp}.find.XXXXXX" 2>/dev/null)
+	find_list=$(func_mk_private_stage_file "${tmp}.find")
 	if [ -z "$find_list" ] || [ ! -f "$find_list" ]; then
 		cd - >/dev/null
 		logger -t "Storage" "Cannot allocate storage inventory list"
 		exit 1
 	fi
 	if ! find . ! -name . -print0 > "$find_list"; then
-		rm -f "$find_list" "$tmp"
+		func_remove_private_stage_file "$find_list" >/dev/null 2>&1 || :
+		rm -f "$tmp"
 		cd - >/dev/null
 		logger -t "Storage" "Cannot enumerate complete storage tree"
 		exit 1
 	fi
 	if ! xargs -0 touch -c -h -t 201001010000.00 < "$find_list"; then
-		rm -f "$find_list" "$tmp"
+		func_remove_private_stage_file "$find_list" >/dev/null 2>&1 || :
+		rm -f "$tmp"
 		cd - >/dev/null
 		logger -t "Storage" "Cannot normalize storage file timestamps"
 		exit 1
@@ -484,12 +533,18 @@ func_tarb()
 	# xargs. BusyBox xargs caps command size at 32 KiB, so an oversized tree
 	# invokes "tar -c" repeatedly and each invocation truncates the same archive.
 	if ! tar -cf "$tmp" . 2>/dev/null; then
-		rm -f "$find_list" "$tmp"
+		func_remove_private_stage_file "$find_list" >/dev/null 2>&1 || :
+		rm -f "$tmp"
 		cd - >/dev/null
 		logger -t "Storage" "Cannot create complete storage tarball: $tmp"
 		exit 1
 	fi
-	rm -f "$find_list"
+	if ! func_remove_private_stage_file "$find_list"; then
+		rm -f "$tmp"
+		cd - >/dev/null
+		logger -t "Storage" "Cannot clean up storage inventory list"
+		exit 1
+	fi
 	cd - >/dev/null
 	if [ ! -f "$tmp" ] || [ ! -s "$tmp" ]; then
 		logger -t "Storage" "Cannot create tarball file: $tmp"
@@ -658,7 +713,7 @@ func_restore()
 	# Copy the complete restored tree beside /etc/storage. This keeps the
 	# installation rename on the same filesystem and leaves the live tree
 	# untouched if staging or copying fails.
-	stage_storage=`mktemp -d "${dir_storage}.restore.XXXXXX" 2>/dev/null`
+	stage_storage=$(func_mk_private_stage_dir "${dir_storage}.restore")
 	if [ -z "$stage_storage" ] || [ ! -d "$stage_storage" ]; then
 		result=1
 		rm -rf "$tmp_storage"
@@ -949,7 +1004,7 @@ func_fill_begin_file()
 	if ! func_fill_check_file "$target"; then
 		return 1
 	fi
-	fill_stage=$(mktemp "${target}.tmp.XXXXXX") || {
+	fill_stage=$(func_mk_private_stage_file "${target}.tmp") || {
 		logger -t "Storage fill" "Cannot stage default storage file: $target"
 		fill_stage=
 		return 1
@@ -963,7 +1018,7 @@ func_fill_abort_file()
 
 	stage=$fill_stage
 	fill_stage=
-	if [ -n "$stage" ] && ! rm -f "$stage"; then
+	if [ -n "$stage" ] && ! func_remove_private_stage_file "$stage"; then
 		logger -t "Storage fill" "CRITICAL: cannot remove incomplete default stage: $stage"
 		return 1
 	fi
@@ -994,6 +1049,10 @@ func_fill_publish_file()
 	fi
 	if [ -L "$target" ] || [ ! -f "$target" ]; then
 		logger -t "Storage fill" "Published default storage file is not regular: $target"
+		return 1
+	fi
+	if ! func_remove_private_stage_file "$fill_stage"; then
+		logger -t "Storage fill" "CRITICAL: cannot remove published default stage directory: $fill_stage"
 		return 1
 	fi
 	fill_stage=

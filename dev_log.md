@@ -1,3 +1,13 @@
+## 2026-11-30 — Remove MTD storage transactions' dependency on disabled mktemp
+
+- Parent main SHA: `14ca5acd2b3f15063c65aee3f1072a13635d95ee`.
+- Defect: MTD boot load, backup inventory, restore staging and first-boot default-file creation called BusyBox `mktemp`, although firmware config disables `CONFIG_MKTEMP`. This could prevent storage recovery, persistence, restore or default seeding on production firmware.
+- Add bounded (16 attempts) exclusive sibling-directory staging with mode 0700 directories, no-clobber mode-0600 files, same-filesystem placement and checked cleanup. Replace all four production call sites; preserve transaction ordering and rollback.
+- All six MTD transaction regressions disable `mktemp` after sandbox setup. The source checker enforces no production dependency and the allocator/cleanup contract.
+- Exact storage-hotplug and same-SHA XY-C1 Build/TRX/artifact Actions pending. No physical-router L4 result is claimed.
+
+---
+
 ## 2026-11-30 — Remove automount checker dependency on firmware-disabled mktemp
 
 - Parent main SHA: `0dd86abb529473af8fe963aa854c040ad04004e9`.

@@ -3,6 +3,13 @@ set -eu
 script_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 repo_root=$(CDPATH= cd -- "$script_dir/../../../.." && pwd)
 sandbox=$(mktemp -d "${TMPDIR:-/tmp}/mtd-storage-load.XXXXXX")
+# Firmware BusyBox is built without CONFIG_MKTEMP; production paths must not use it.
+mktemp()
+{
+	echo "unexpected mktemp use in MTD storage regression" >&2
+	return 127
+}
+
 real_rm=$(command -v rm)
 trap 'status=$?; "$real_rm" -rf "$sandbox"; exit "$status"' EXIT
 trap 'exit 129' HUP

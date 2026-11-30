@@ -210,6 +210,9 @@ mtd_storage_fill_test = read("trunk/user/scripts/tests/mtd_storage_fill_safe_pat
 mtd_mdir_start = mtd_storage.index("func_mdir()")
 mtd_mdir_end = mtd_storage.index("\nfunc_rstats_presence()", mtd_mdir_start)
 mtd_mdir = mtd_storage[mtd_mdir_start:mtd_mdir_end]
+mtd_stage_dir = body(mtd_storage, "func_mk_private_stage_dir()")
+mtd_stage_file = body(mtd_storage, "func_mk_private_stage_file()")
+mtd_stage_cleanup = body(mtd_storage, "func_remove_private_stage_file()")
 mtd_tarb_start = mtd_storage.index("func_tarb()")
 mtd_tarb_end = mtd_storage.index("\nfunc_save()", mtd_tarb_start)
 mtd_tarb = mtd_storage[mtd_tarb_start:mtd_tarb_end]
@@ -268,11 +271,23 @@ fill_abort = body(mtd_storage, "func_fill_abort_file()")
 fill_publish = body(mtd_storage, "func_fill_publish_file()")
 fill_write = body(mtd_storage, "func_fill_write_file()")
 require('func_fill_check_file "$target"' in fill_begin and
-        'mktemp "${target}.tmp.XXXXXX"' in fill_begin,
-        "MTD defaults must be staged in the checked target directory")
-require('rm -f "$stage"' in fill_abort and
-        'CRITICAL: cannot remove incomplete default stage:' in fill_abort,
-        "MTD fill must remove or diagnose incomplete staged files")
+        'func_mk_private_stage_file "${target}.tmp"' in fill_begin,
+        "MTD defaults must use a checked private sibling stage")
+require('func_remove_private_stage_file "$stage"' in fill_abort and
+        'CRITICAL: cannot remove incomplete default stage:' in fill_abort and
+        'func_remove_private_stage_file "$fill_stage"' in fill_publish,
+        "MTD fill must check staged file and directory cleanup")
+require('while [ "$attempt" -lt 16 ]; do' in mtd_stage_dir and
+        '(umask 077; mkdir "$candidate")' in mtd_stage_dir and
+        '(umask 077; set -C; : > "$path")' in mtd_stage_file and
+        'chmod 600 "$path"' in mtd_stage_file and
+        'rmdir "$dir"' in mtd_stage_cleanup and
+        "mktemp" not in mtd_storage,
+        "MTD staging must be bounded, private and independent of disabled CONFIG_MKTEMP")
+for mtd_test in (mtd_storage_test, mtd_storage_restore_test, mtd_storage_load_test,
+                 mtd_storage_backup_test, mtd_storage_fill_test, mtd_storage_erase_reset_test):
+    require('mktemp()' in mtd_test and 'unexpected mktemp use in MTD storage regression' in mtd_test,
+            "MTD regressions must disable unavailable BusyBox mktemp")
 require('func_fill_set_mode "$fill_stage" "$mode"' in fill_publish and
         'mv -n "$fill_stage" "$target"' in fill_publish and
         '[ -f "$target" ] && [ ! -L "$target" ]' in fill_publish and
@@ -1314,7 +1329,8 @@ require("MTD_WRITE_FAIL=1" in mtd_storage_test and
 mtd_load_start = mtd_storage.index("func_load()")
 mtd_load_end = mtd_storage.index("\nfunc_tarb()", mtd_load_start)
 mtd_load = mtd_storage[mtd_load_start:mtd_load_end]
-for token in ('if ! bzcat "$mtd_part_dev" > "$tmp" 2>/dev/null; then',
+for token in ('load_storage=$(func_mk_private_stage_dir "${storage_parent}/.${storage_name}.load")',
+              'if ! bzcat "$mtd_part_dev" > "$tmp" 2>/dev/null; then',
               'if ! tar xf "$tmp" -C "$load_storage" 2>/dev/null; then',
               'if ! md5sum "$tmp" > "$hash_tmp"; then',
               'mv "$dir_storage" "$backup_storage"',
@@ -1487,7 +1503,7 @@ require('find . ! -name . -print0' in tar_builder and
         'xargs -0 tar -cf' not in tar_builder and
         'find *' not in tar_builder and
         'sort_list' not in tar_builder and
-        tar_builder.count('mktemp ') == 1 and
+        'func_mk_private_stage_file "${tmp}.find"' in tar_builder and
         '! -type d' not in tar_builder,
         "storage backup must include hidden files and empty directories in the complete tree")
 require('storage/.hidden.conf' in mtd_storage_backup_test and
@@ -1646,7 +1662,7 @@ require('ln -sf "$RSTAT_OTHER_EXE" "$RSTAT_PROC_ROOT/322/exe"' in mtd_storage_re
 restore_start = mtd_storage.index("func_restore()")
 restore_end = mtd_storage.index("\nfunc_erase()", restore_start)
 restore = mtd_storage[restore_start:restore_end]
-require("mktemp -d" in restore and 'cp -a "$tmp_storage"/. "$stage_storage"/' in restore and
+require('func_mk_private_stage_dir "${dir_storage}.restore"' in restore and 'cp -a "$tmp_storage"/. "$stage_storage"/' in restore and
         'chmod 755 "$stage_storage"' in restore,
         "storage restore must prepare a complete same-filesystem staging tree")
 require(restore.index("cp -a") < restore.index("func_stop_apps") <
