@@ -850,6 +850,8 @@ jobs:
               dnsmasq_file_helper, "dnsmasq_file_snapshot_set_restore("
           )
           assert "dnsmasq_file_snapshot_set_restore_retry(" in dnsmasq_file_helper
+          assert "dnsmasq_file_snapshot_set_restore_retry(" in snapshot_restore
+          assert "dnsmasq_file_snapshot_set_restore(" not in snapshot_restore
           assert "restore_count = published;" in dnsmasq_file_helper
           assert "DNSMASQ_FILE_SNAPSHOT_SET_RESTORE_ATTEMPTS" in dnsmasq_file_helper
           assert "mock_publish_inject_rollback_fsync_failure" in static_hosts_test
@@ -871,6 +873,7 @@ jobs:
           assert "DNSMASQ_FILE_SNAPSHOT_RESTORE_BACKUP_SYNC_PENDING" in snapshot_restore_policy
           assert "DNSMASQ_FILE_SNAPSHOT_RESTORE_ABSENT_SYNC_PENDING" in snapshot_restore_policy
           assert "test_snapshot_set_restore_retry_preserves_completed_paths" in static_hosts_test
+          assert "test_snapshot_set_restore_retry_recovers_transient_sync_failure" in static_hosts_test
           assert "test_publish_set_second_rename_failure_restores_all_published_paths" in static_hosts_test
           assert '#include "dnsmasq_dhcp_range_policy.h"' in services
           assert '#include "dnsmasq_static_host_policy.h"' in services

@@ -440,6 +440,63 @@ test_snapshot_set_restore_and_commit(const char *directory)
 }
 
 static void
+test_snapshot_set_restore_retry_recovers_transient_sync_failure(const char *directory)
+{
+	char first[256], second[256], third[256];
+	char first_backup[320], second_backup[320], third_backup[320];
+	char *backups[3];
+	const char *destinations[3];
+	unsigned char restore_states[3];
+
+	assert(snprintf(first, sizeof(first), "%s/auto-retry-first", directory) > 0);
+	assert(snprintf(second, sizeof(second), "%s/auto-retry-second", directory) > 0);
+	assert(snprintf(third, sizeof(third), "%s/auto-retry-third", directory) > 0);
+	assert(snprintf(first_backup, sizeof(first_backup),
+			"%s/auto-retry-first.rollback.XXXXXX", directory) > 0);
+	assert(snprintf(second_backup, sizeof(second_backup),
+			"%s/auto-retry-second.rollback.XXXXXX", directory) > 0);
+	assert(snprintf(third_backup, sizeof(third_backup),
+			"%s/auto-retry-third.rollback.XXXXXX", directory) > 0);
+
+	destinations[0] = first;
+	destinations[1] = second;
+	destinations[2] = third;
+	backups[0] = first_backup;
+	backups[1] = second_backup;
+	backups[2] = third_backup;
+
+	{
+		FILE *fp = fopen(first, "w");
+		assert(fp != NULL && fputs("old-first\\n", fp) >= 0 && fclose(fp) == 0);
+		fp = fopen(second, "w");
+		assert(fp != NULL && fputs("old-second\\n", fp) >= 0 && fclose(fp) == 0);
+		fp = fopen(third, "w");
+		assert(fp != NULL && fputs("old-third\\n", fp) >= 0 && fclose(fp) == 0);
+	}
+	assert(dnsmasq_file_snapshot_set_create(
+		destinations, backups, restore_states, 3) == 0);
+	replace_file_contents(first, "new-first\\n");
+	replace_file_contents(second, "new-second\\n");
+	replace_file_contents(third, "new-third\\n");
+
+	/* The first restore's directory sync fails once; the retry must finish it. */
+	fsync_fail_call = fsync_call_count + 1;
+	assert(dnsmasq_file_snapshot_set_restore_retry(
+		destinations, backups, restore_states, 3) == 0);
+	fsync_fail_call = -1;
+	assert(restore_states[0] == DNSMASQ_FILE_SNAPSHOT_RESTORE_COMPLETE);
+	assert(restore_states[1] == DNSMASQ_FILE_SNAPSHOT_RESTORE_COMPLETE);
+	assert(restore_states[2] == DNSMASQ_FILE_SNAPSHOT_RESTORE_COMPLETE);
+	read_exact(first, "old-first\\n");
+	read_exact(second, "old-second\\n");
+	read_exact(third, "old-third\\n");
+
+	assert(unlink(first) == 0);
+	assert(unlink(second) == 0);
+	assert(unlink(third) == 0);
+}
+
+static void
 test_snapshot_set_restore_retry_preserves_completed_paths(const char *directory)
 {
 	char first[256], second[256], third[256];
@@ -829,6 +886,7 @@ main(void)
 	test_dnsmasq_file_directory_sync_helpers(directory);
 	test_snapshot_set_restore_and_commit(directory);
 	test_snapshot_set_restore_retry_preserves_completed_paths(directory);
+	test_snapshot_set_restore_retry_recovers_transient_sync_failure(directory);
 	test_publish_failure_after_rename_restores_destination(directory);
 	test_publish_pair_first_rename_failure_restores_destination(directory);
 	test_publish_set_second_rename_failure_restores_all_published_paths(directory);

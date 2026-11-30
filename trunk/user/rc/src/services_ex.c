@@ -1598,7 +1598,7 @@ dnsmasq_static_host_files_snapshot_restore(
 	backups[0] = snapshot->backups[0];
 	backups[1] = snapshot->backups[1];
 	backups[2] = snapshot->backups[2];
-	status = dnsmasq_file_snapshot_set_restore(
+	status = dnsmasq_file_snapshot_set_restore_retry(
 		destinations, backups, snapshot->restore_states,
 		DNSMASQ_STATIC_HOST_OUTPUT_COUNT);
 	if (status == 0) {
