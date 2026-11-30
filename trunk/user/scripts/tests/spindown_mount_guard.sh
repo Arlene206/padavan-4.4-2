@@ -170,6 +170,7 @@ if SPINDOWN_LOCK_LINKS=2 spindown_lock_owner_regression; then
 fi
 [ ! -e "$tmp/flock-attempted" ]
 [ ! -s "$tmp/hdparm.log" ]
+echo "spindown lock ownership and hard-link rejection: PASS"
 
 # A complete non-empty mount table with only another disk proves sda is unused.
 printf '/dev/sdb1 /mnt/other ext4 rw 0 0\n' > "$tmp/mounts"
@@ -181,6 +182,7 @@ env PATH="$tmp/bin:$PATH" FLOCK_REAL="$real_flock" \
 	FLOCK_ATTEMPT_MARKER="$tmp/flock-attempted" HDPARM_LOG="$tmp/hdparm.log" \
 	sh "$tmp/spindown.sh" sda
 grep -Fqx -- '-y /dev/sda' "$tmp/hdparm.log"
+echo "spindown valid mount inventory allows eligible disk: PASS"
 
 # A malformed row with extra columns is UNKNOWN and must never authorize
 # hdparm, even when the first six fields name another disk.
@@ -193,6 +195,7 @@ if env PATH="$tmp/bin:$PATH" FLOCK_REAL="$real_flock" \
 	exit 1
 fi
 [ ! -s "$tmp/hdparm.log" ]
+echo "spindown extra-column mount inventory fails closed: PASS"
 
 # A failed hdparm operation is reported to the caller, not hidden by the
 # script's final success exit.
@@ -207,6 +210,7 @@ else
 fi
 [ "$hdparm_status" -eq 37 ]
 grep -Fqx -- '-y /dev/sda' "$tmp/hdparm.log"
+echo "spindown hdparm failure status propagation: PASS"
 
 # Removable media is intentionally skipped, but missing/malformed sysfs
 # state is unknown and must fail closed without calling hdparm.
@@ -233,6 +237,7 @@ if env PATH="$tmp/bin:$PATH" FLOCK_REAL="$real_flock" \
 fi
 [ ! -s "$tmp/hdparm.log" ]
 printf '0\n' > "$tmp/sys/block/sda/removable"
+echo "spindown removable-state validation: PASS"
 
 # Hold the same lock automount holds, start spindown while blocked, then add
 # a mount record before releasing the lock. A stale pre-lock snapshot would
