@@ -123,6 +123,23 @@ dhcp_route_ownership_entry_matches(
 }
 
 static inline int
+dhcp_route_ownership_kernel_route_matches(
+	const struct dhcp_route_ownership_entry *left,
+	const struct dhcp_route_ownership_entry *right)
+{
+	/*
+	 * Owner is deliberately excluded: two DHCP services can share one
+	 * kernel route, and neither service may remove it while the other owns it.
+	 */
+	return left && right &&
+	       left->metric == right->metric &&
+	       strcmp(left->ifname, right->ifname) == 0 &&
+	       strcmp(left->destination, right->destination) == 0 &&
+	       strcmp(left->gateway, right->gateway) == 0 &&
+	       strcmp(left->netmask, right->netmask) == 0;
+}
+
+static inline int
 dhcp_route_ownership_lock(const char *lock_path)
 {
 	int fd, saved_errno;
@@ -409,6 +426,7 @@ dhcp_route_ownership_add_ex(
 	char *lock_path;
 	size_t count = 0, i, path_length;
 	int lock_fd = -1, status, saved_errno, delete_status;
+	int shared_route = 0;
 
 	if (rollback_status)
 		*rollback_status = 0;
@@ -435,6 +453,9 @@ dhcp_route_ownership_add_ex(
 	for (i = 0; i < count; ++i) {
 		if (dhcp_route_ownership_entry_matches(&entries[i], entry))
 			break;
+		if (strcmp(entries[i].owner, entry->owner) != 0 &&
+		    dhcp_route_ownership_kernel_route_matches(&entries[i], entry))
+			shared_route = 1;
 	}
 	/*
 	 * Do not install a route that cannot be recorded. This check must happen
@@ -447,9 +468,24 @@ dhcp_route_ownership_add_ex(
 	}
 	status = add_operation(context, entry);
 	if (status == EEXIST) {
-		/* Existing manifest record means the route was ours in an earlier
-		 * callback; an untracked EEXIST belongs to somebody else. */
-		status = 0;
+		if (i < count) {
+			/* The same owner already has this exact manifest record. */
+			status = 0;
+			goto out;
+		}
+		if (!shared_route) {
+			/* An untracked pre-existing route belongs to somebody else. */
+			status = 0;
+			goto out;
+		}
+
+		/*
+		 * A different DHCP owner already tracks this exact kernel route.
+		 * Record this owner too, but never roll back the shared route if
+		 * persisting the additional reference fails.
+		 */
+		entries[count++] = *entry;
+		status = dhcp_route_ownership_save(path, entries, count);
 		goto out;
 	}
 	if (status != 0 || i < count)
@@ -458,10 +494,13 @@ dhcp_route_ownership_add_ex(
 	status = dhcp_route_ownership_save(path, entries, count);
 	if (status != 0) {
 		saved_errno = status;
-		delete_status = delete_operation(context, entry);
-		if (rollback_status && delete_status != 0 &&
-		    delete_status != ESRCH && delete_status != ENOENT)
-			*rollback_status = delete_status;
+		/* A shared route must remain for its existing manifest owner. */
+		if (!shared_route) {
+			delete_status = delete_operation(context, entry);
+			if (rollback_status && delete_status != 0 &&
+			    delete_status != ESRCH && delete_status != ENOENT)
+				*rollback_status = delete_status;
+		}
 		status = saved_errno;
 	}
 
@@ -501,8 +540,9 @@ dhcp_route_ownership_cleanup(
 	struct dhcp_route_ownership_entry entries[DHCP_ROUTE_OWNERSHIP_MAX_RECORDS];
 	struct dhcp_route_ownership_entry remaining[DHCP_ROUTE_OWNERSHIP_MAX_RECORDS];
 	char *lock_path;
-	size_t count = 0, kept = 0, i, path_length;
+	size_t count = 0, kept = 0, i, j, path_length;
 	int lock_fd = -1, status, delete_status, saved_errno;
+	int shared_route;
 
 	if (!path || !path[0] ||
 	    !dhcp_route_ownership_owner_is_valid(owner) || !delete_operation)
@@ -530,6 +570,22 @@ dhcp_route_ownership_cleanup(
 			remaining[kept++] = entries[i];
 			continue;
 		}
+		/*
+		 * Drop this owner's reference without deleting the kernel route
+		 * while any other owner still records the same route tuple.
+		 */
+		shared_route = 0;
+		for (j = 0; j < count; ++j) {
+			if (i != j && strcmp(entries[j].owner, owner) != 0 &&
+			    dhcp_route_ownership_kernel_route_matches(
+				    &entries[i], &entries[j])) {
+				shared_route = 1;
+				break;
+			}
+		}
+		if (shared_route)
+			continue;
+
 		delete_status = delete_operation(context, &entries[i]);
 		if (delete_status == 0 || delete_status == ESRCH ||
 		    delete_status == ENOENT)

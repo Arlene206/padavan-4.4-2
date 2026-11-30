@@ -74,15 +74,19 @@ main(void)
 	char lock_state[320], lock_state_lock[340];
 	char full_path[320], full_lock_path[340];
 	char rollback_path[320], rollback_lock_path[340];
+	char shared_path[320], shared_lock_path[340];
 	struct dhcp_route_ownership_entry route, other, stale_route, malformed;
+	struct dhcp_route_ownership_entry shared_owner_a, shared_owner_b;
+	struct dhcp_route_ownership_entry different_metric;
+	struct dhcp_route_ownership_entry shared_loaded[DHCP_ROUTE_OWNERSHIP_MAX_RECORDS];
 	struct dhcp_route_ownership_entry full_entries[DHCP_ROUTE_OWNERSHIP_MAX_RECORDS];
 	struct dhcp_route_ownership_entry full_new_route;
-	struct fake_routes capacity_fake, rollback_fake;
+	struct fake_routes capacity_fake, rollback_fake, shared_fake;
 	char unterminated_ifname[IFNAMSIZ], unterminated_owner[16];
 	struct fake_routes fake;
 	struct stat st;
 	int fd, rollback_status;
-	size_t i;
+	size_t i, shared_count;
 	unsigned int add_before;
 	unsigned int delete_before;
 
@@ -94,9 +98,15 @@ main(void)
 	assert(snprintf(full_lock_path, sizeof(full_lock_path), "%s.lock", full_path) > 0);
 	assert(snprintf(rollback_path, sizeof(rollback_path), "%s/rollback.routes", directory) > 0);
 	assert(snprintf(rollback_lock_path, sizeof(rollback_lock_path), "%s.lock", rollback_path) > 0);
+	assert(snprintf(shared_path, sizeof(shared_path), "%s/shared.routes", directory) > 0);
+	assert(snprintf(shared_lock_path, sizeof(shared_lock_path), "%s.lock", shared_path) > 0);
 	make_entry(&route, "wan0_", "eth2", 0, "198.51.100.0", "192.0.2.1", "255.255.255.0");
 	make_entry(&other, "manv_", "eth2", 0, "203.0.113.0", "192.0.2.2", "255.255.255.0");
 	make_entry(&stale_route, "wan0_", "ppp0", 7, "198.51.100.0", "192.0.2.3", "255.255.255.0");
+	make_entry(&shared_owner_a, "wan0_", "eth2", 42, "203.0.113.0", "192.0.2.9", "255.255.255.0");
+	make_entry(&shared_owner_b, "manv_", "eth2", 42, "203.0.113.0", "192.0.2.9", "255.255.255.0");
+	different_metric = shared_owner_b;
+	different_metric.metric++;
 
 	/* Fixed-size fields without a terminator must fail validation without over-read. */
 	memset(unterminated_ifname, 'e', sizeof(unterminated_ifname));
@@ -119,7 +129,10 @@ main(void)
 	memset(malformed.netmask, '1', sizeof(malformed.netmask));
 	assert(!dhcp_route_ownership_entry_is_valid(&malformed));
 
-	/* A route that predated DHCP (EEXIST) is never entered in the manifest. */
+	/*
+	 * An untracked pre-existing route (EEXIST) is never claimed: only a
+	 * different owner already present in this manifest proves shared ownership.
+	 */
 	memset(&fake, 0, sizeof(fake));
 	fake.add_status = EEXIST;
 	assert(dhcp_route_ownership_add(path, &route, fake_add, fake_delete, &fake) == 0);
@@ -127,6 +140,65 @@ main(void)
 	assert(dhcp_route_ownership_cleanup(path, "wan0_",
 					    fake_delete, &fake) == 0);
 	assert(fake.delete_count == 0);
+
+	/*
+	 * Two DHCP services can legitimately share one kernel route. EEXIST
+	 * from the second add must create a second owner reference; cleaning up
+	 * either owner first must not remove the route out from under the other.
+	 */
+	memset(&shared_fake, 0, sizeof(shared_fake));
+	assert(dhcp_route_ownership_kernel_route_matches(
+		&shared_owner_a, &shared_owner_b));
+	assert(!dhcp_route_ownership_entry_matches(
+		&shared_owner_a, &shared_owner_b));
+	assert(!dhcp_route_ownership_kernel_route_matches(
+		&shared_owner_a, &different_metric));
+
+	shared_fake.add_status = 0;
+	assert(dhcp_route_ownership_add(
+		shared_path, &shared_owner_a, fake_add, fake_delete, &shared_fake) == 0);
+	shared_fake.add_status = EEXIST;
+	assert(dhcp_route_ownership_add(
+		shared_path, &shared_owner_b, fake_add, fake_delete, &shared_fake) == 0);
+	assert(shared_fake.add_count == 2 && shared_fake.delete_count == 0);
+	assert(dhcp_route_ownership_load(
+		shared_path, shared_loaded, DHCP_ROUTE_OWNERSHIP_MAX_RECORDS,
+		&shared_count) == 0);
+	assert(shared_count == 2);
+	assert(strcmp(shared_loaded[0].owner, "wan0_") == 0);
+	assert(strcmp(shared_loaded[1].owner, "manv_") == 0);
+
+	/* The first owner relinquishes its record without deleting the route. */
+	assert(dhcp_route_ownership_cleanup(
+		shared_path, "wan0_", fake_delete, &shared_fake) == 0);
+	assert(shared_fake.delete_count == 0);
+	assert(dhcp_route_ownership_load(
+		shared_path, shared_loaded, DHCP_ROUTE_OWNERSHIP_MAX_RECORDS,
+		&shared_count) == 0);
+	assert(shared_count == 1);
+	assert(strcmp(shared_loaded[0].owner, "manv_") == 0);
+
+	/* The final owner performs exactly one kernel delete. */
+	assert(dhcp_route_ownership_cleanup(
+		shared_path, "manv_", fake_delete, &shared_fake) == 0);
+	assert(shared_fake.delete_count == 1);
+	assert(dhcp_route_ownership_load(
+		shared_path, shared_loaded, DHCP_ROUTE_OWNERSHIP_MAX_RECORDS,
+		&shared_count) == 0);
+	assert(shared_count == 0);
+
+	/* Also preserve the reference when the second add callback returns success. */
+	shared_fake.add_status = 0;
+	assert(dhcp_route_ownership_add(
+		shared_path, &shared_owner_a, fake_add, fake_delete, &shared_fake) == 0);
+	assert(dhcp_route_ownership_add(
+		shared_path, &shared_owner_b, fake_add, fake_delete, &shared_fake) == 0);
+	assert(dhcp_route_ownership_cleanup(
+		shared_path, "manv_", fake_delete, &shared_fake) == 0);
+	assert(shared_fake.delete_count == 1);
+	assert(dhcp_route_ownership_cleanup(
+		shared_path, "wan0_", fake_delete, &shared_fake) == 0);
+	assert(shared_fake.delete_count == 2);
 
 	/* A successful add survives callback/process boundaries in the manifest. */
 	fake.add_status = 0;
@@ -269,6 +341,8 @@ main(void)
 	unlink(full_path);
 	unlink(full_lock_path);
 	unlink(rollback_lock_path);
+	unlink(shared_path);
+	unlink(shared_lock_path);
 	unlink(victim);
 	unlink(link_path);
 	{

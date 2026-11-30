@@ -48,10 +48,23 @@ add_ex = policy.split("dhcp_route_ownership_add_ex(", 1)[1].split(
 assert add_ex.index("i == count && count >= DHCP_ROUTE_OWNERSHIP_MAX_RECORDS") < add_ex.index("add_operation(context, entry)")
 assert "*rollback_status = delete_status" in add_ex
 assert "rollback_status" in add_ex
+route_match = policy.split(
+    "dhcp_route_ownership_kernel_route_matches(", 1
+)[1].split("\nstatic inline int", 1)[0]
+assert "left->owner" not in route_match and "right->owner" not in route_match
+assert "dhcp_route_ownership_kernel_route_matches(&entries[i], entry)" in add_ex
+cleanup = policy.split("dhcp_route_ownership_cleanup(", 1)[1]
+assert "dhcp_route_ownership_kernel_route_matches(" in cleanup
+assert "if (shared_route)" in cleanup
 assert "dhcp_route_ownership_add_ex(" in policy
 assert "delete_status == 0 || delete_status == ESRCH" in policy
 assert "remaining[kept++] = entries[i];" in policy
-assert "A route that predated DHCP (EEXIST) is never entered in the manifest." in test
+assert "An untracked pre-existing route (EEXIST) is never claimed" in test
+assert "Two DHCP services can legitimately share one kernel route." in test
+assert "shared_fake.add_status = EEXIST;" in test
+assert "assert(shared_fake.delete_count == 0);" in test
+assert "assert(shared_fake.delete_count == 1);" in test
+assert "assert(shared_fake.delete_count == 2);" in test
 assert "full manifest must be detected before the route-add callback" in test
 assert "capacity_fake.add_count == 0 && capacity_fake.delete_count == 0" in test
 assert "rollback_status == EIO" in test
