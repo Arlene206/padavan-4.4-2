@@ -1,3 +1,13 @@
+## 2026-11-30 — Replace firmware-disabled mktemp in privileged default seeding
+
+- Parent main SHA: `f3206bb30b7778d3e15103928462cb25e3ec042b`.
+- Defect: `copyscripts.sh:seed_storage_file()` used the BusyBox `mktemp` applet even though the XY-C1 firmware configuration explicitly disables `CONFIG_MKTEMP`. First-boot/default-file publication therefore failed on the production image and propagated a degraded boot-preparation status.
+- Replace file-level `mktemp` with at most 16 exclusive sibling-directory allocations using BusyBox `mkdir` under `umask 077`. Create the stage file with noclobber, retain same-filesystem hard-link/no-replace publication, and clean the staged file and private directory on copy, chmod, publish and allocation failures.
+- Extend the existing copyscripts host regression to make `mktemp` unavailable, verify mode-0700 stage directories, bounded allocation exhaustion, successful publication and cleanup after source-copy failure. Extend the AliDDNS source checker to pin the disabled BusyBox option and staging contract.
+- The AliDDNS exact-SHA source/test/checker Actions and XY-C1 Build/TRX/artifact are required after commit; no physical-router L4 result is claimed.
+
+---
+
 ## 2026-11-30 — Confirm SmartDNS absence with a complete procfs inventory
 
 - Parent main SHA: `5b0a0c4adc0c5c223b424bacb301c55afb2f22fe`.

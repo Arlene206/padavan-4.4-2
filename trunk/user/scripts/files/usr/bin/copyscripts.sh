@@ -99,6 +99,45 @@ ensure_storage_subdir() {
 	return 0
 }
 
+cleanup_seed_storage_stage() {
+	copyscripts_cleanup_stage_dir=$1
+	copyscripts_cleanup_stage_file=$2
+	copyscripts_cleanup_stage_status=0
+
+	if [ -n "$copyscripts_cleanup_stage_dir" ]; then
+		if [ -L "$copyscripts_cleanup_stage_dir" ] ||
+		   { [ -e "$copyscripts_cleanup_stage_dir" ] &&
+		     [ ! -d "$copyscripts_cleanup_stage_dir" ]; }; then
+			logger -t "启动脚本" "默认文件暂存目录发生变化：$copyscripts_cleanup_stage_dir"
+			return 1
+		fi
+	fi
+	if [ -n "$copyscripts_cleanup_stage_dir" ] &&
+	   [ -d "$copyscripts_cleanup_stage_dir" ] &&
+	   [ ! -L "$copyscripts_cleanup_stage_dir" ] &&
+	   [ -n "$copyscripts_cleanup_stage_file" ]; then
+		if [ -L "$copyscripts_cleanup_stage_file" ] ||
+		   { [ -e "$copyscripts_cleanup_stage_file" ] &&
+		     [ ! -f "$copyscripts_cleanup_stage_file" ]; }; then
+			logger -t "启动脚本" "默认文件暂存目标不是普通文件：$copyscripts_cleanup_stage_file"
+			copyscripts_cleanup_stage_status=1
+		elif { [ -e "$copyscripts_cleanup_stage_file" ] ||
+		       [ -L "$copyscripts_cleanup_stage_file" ]; } &&
+		     ! rm -f "$copyscripts_cleanup_stage_file"; then
+			logger -t "启动脚本" "默认文件暂存清理失败：$copyscripts_cleanup_stage_file"
+			copyscripts_cleanup_stage_status=1
+		fi
+	fi
+	if [ -n "$copyscripts_cleanup_stage_dir" ] &&
+	   [ -d "$copyscripts_cleanup_stage_dir" ] &&
+	   [ ! -L "$copyscripts_cleanup_stage_dir" ] &&
+	   ! rmdir "$copyscripts_cleanup_stage_dir"; then
+		logger -t "启动脚本" "默认文件暂存目录清理失败：$copyscripts_cleanup_stage_dir"
+		copyscripts_cleanup_stage_status=1
+	fi
+	return "$copyscripts_cleanup_stage_status"
+}
+
 seed_storage_file() {
 	copyscripts_source_path=$1
 	copyscripts_destination_path=$2
@@ -154,48 +193,86 @@ seed_storage_file() {
 		return 0
 	fi
 
-	copyscripts_staged_path=$(mktemp "${copyscripts_destination_path}.tmp.XXXXXX") || {
-		logger -t "启动脚本" "无法创建默认文件暂存：$copyscripts_destination_path"
+	# Firmware BusyBox deliberately omits CONFIG_MKTEMP. Allocate a bounded,
+	# private sibling directory with mkdir, then publish from the same filesystem.
+	copyscripts_stage_attempt=0
+	copyscripts_stage_dir=
+	while [ "$copyscripts_stage_attempt" -lt 16 ]; do
+		copyscripts_candidate_dir="${copyscripts_destination_path}.stage.$$.$copyscripts_stage_attempt"
+		if (umask 077; mkdir "$copyscripts_candidate_dir") 2>/dev/null; then
+			copyscripts_stage_dir=$copyscripts_candidate_dir
+			break
+		fi
+		copyscripts_stage_attempt=$((copyscripts_stage_attempt + 1))
+	done
+	if [ -z "$copyscripts_stage_dir" ]; then
+		logger -t "启动脚本" "无法分配默认文件私有暂存目录：$copyscripts_destination_path"
 		copyscripts_seed_status=1
 		return 1
-	}
+	fi
+
+	copyscripts_staged_path="$copyscripts_stage_dir/file"
+	if [ -L "$copyscripts_stage_dir" ] || [ ! -d "$copyscripts_stage_dir" ] ||
+	   [ -e "$copyscripts_staged_path" ] || [ -L "$copyscripts_staged_path" ]; then
+		logger -t "启动脚本" "默认文件暂存路径发生变化：$copyscripts_stage_dir"
+		if ! cleanup_seed_storage_stage "$copyscripts_stage_dir" ""; then
+			logger -t "启动脚本" "无法清理异常暂存目录：$copyscripts_stage_dir"
+		fi
+		copyscripts_seed_status=1
+		return 1
+	fi
+	if ! (umask 077; set -C; : > "$copyscripts_staged_path"); then
+		if ! cleanup_seed_storage_stage "$copyscripts_stage_dir" ""; then
+			logger -t "启动脚本" "无法清理未创建文件的暂存目录：$copyscripts_stage_dir"
+		fi
+		logger -t "启动脚本" "无法创建默认文件私有暂存：$copyscripts_destination_path"
+		copyscripts_seed_status=1
+		return 1
+	fi
 	if ! cat "$copyscripts_source_path" > "$copyscripts_staged_path"; then
-		rm -f "$copyscripts_staged_path"
+		if ! cleanup_seed_storage_stage "$copyscripts_stage_dir" "$copyscripts_staged_path"; then
+			logger -t "启动脚本" "无法清理失败的默认文件暂存：$copyscripts_stage_dir"
+		fi
 		logger -t "启动脚本" "默认文件复制失败：$copyscripts_destination_path"
 		copyscripts_seed_status=1
 		return 1
 	fi
 	if ! chmod "$copyscripts_file_mode" "$copyscripts_staged_path"; then
-		rm -f "$copyscripts_staged_path"
+		if ! cleanup_seed_storage_stage "$copyscripts_stage_dir" "$copyscripts_staged_path"; then
+			logger -t "启动脚本" "无法清理未设置权限的默认文件暂存：$copyscripts_stage_dir"
+		fi
 		logger -t "启动脚本" "默认文件权限设置失败：$copyscripts_destination_path"
 		copyscripts_seed_status=1
 		return 1
 	fi
 	if ! ln "$copyscripts_staged_path" "$copyscripts_destination_path"; then
 		if [ -L "$copyscripts_destination_path" ] || [ ! -f "$copyscripts_destination_path" ]; then
-			rm -f "$copyscripts_staged_path"
+			if ! cleanup_seed_storage_stage "$copyscripts_stage_dir" "$copyscripts_staged_path"; then
+				logger -t "启动脚本" "无法清理拒绝发布的默认文件暂存：$copyscripts_stage_dir"
+			fi
 			logger -t "启动脚本" "默认文件目标在发布时发生变化：$copyscripts_destination_path"
 			copyscripts_seed_status=1
 			return 1
 		fi
-		# A concurrently published regular file wins; preserve its content but
+		# A concurrently published regular file wins; preserve its contents but
 		# still enforce a private mode for credentials when requested.
 		if [ "$copyscripts_enforce_existing_mode" = "1" ] &&
 		   ! chmod "$copyscripts_file_mode" "$copyscripts_destination_path"; then
-			rm -f "$copyscripts_staged_path"
+			if ! cleanup_seed_storage_stage "$copyscripts_stage_dir" "$copyscripts_staged_path"; then
+				logger -t "启动脚本" "无法清理并发发布后的默认文件暂存：$copyscripts_stage_dir"
+			fi
 			logger -t "启动脚本" "默认文件权限修复失败：$copyscripts_destination_path"
 			copyscripts_seed_status=1
 			return 1
 		fi
 	fi
-	if ! rm -f "$copyscripts_staged_path"; then
-		logger -t "启动脚本" "默认文件暂存清理失败：$copyscripts_staged_path"
+	if ! cleanup_seed_storage_stage "$copyscripts_stage_dir" "$copyscripts_staged_path"; then
+		logger -t "启动脚本" "默认文件暂存清理失败：$copyscripts_stage_dir"
 		copyscripts_seed_status=1
 		return 1
 	fi
 	return 0
 }
-
 # Keep unrelated boot-time script seeding intact, but report a broken trust
 # store to rc.c so the failure cannot be mistaken for successful preparation.
 copyscripts_ca_status=0

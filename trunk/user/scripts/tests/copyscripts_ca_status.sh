@@ -129,6 +129,7 @@ echo "copyscripts CA trust-store result propagation: PASS"
 sed -e "s|/etc/storage|$tmp/storage|g" -n \
 	-e '/^ensure_trusted_child_directory() {$/,/^}$/p' \
 	-e '/^ensure_storage_subdir() {$/,/^}$/p' \
+	-e '/^cleanup_seed_storage_stage() {$/,/^}$/p' \
 	-e '/^seed_storage_file() {$/,/^}$/p' "$copyscripts" > "$tmp/seed-function.sh"
 [ -s "$tmp/seed-function.sh" ] || {
 	echo "could not extract seed_storage_file" >&2
@@ -139,6 +140,38 @@ printf 'factory default\n' > "$tmp/source.sh"
 copyscripts_seed_status=0
 logger() { :; }
 . "$tmp/seed-function.sh"
+
+# Match the firmware image: mktemp is not configured in BusyBox.
+mktemp() {
+	echo "unexpected mktemp use in copyscripts test" >&2
+	return 127
+}
+COPYSCRIPTS_TEST_STAGE_ATTEMPTS="$tmp/stage-attempts"
+COPYSCRIPTS_TEST_STAGE_MODES="$tmp/stage-modes"
+COPYSCRIPTS_TEST_FAIL_STAGE=0
+: > "$COPYSCRIPTS_TEST_STAGE_ATTEMPTS"
+: > "$COPYSCRIPTS_TEST_STAGE_MODES"
+mkdir() {
+	for copyscripts_test_arg do
+		case "$copyscripts_test_arg" in
+			*.stage.*)
+				printf '%s\n' "$copyscripts_test_arg" >> "$COPYSCRIPTS_TEST_STAGE_ATTEMPTS" || return 1
+				if [ "$COPYSCRIPTS_TEST_FAIL_STAGE" -ne 0 ]; then
+					return 1
+				fi
+				;;
+		esac
+	done
+	command mkdir "$@" || return $?
+	for copyscripts_test_arg do
+		case "$copyscripts_test_arg" in
+			*.stage.*)
+				stat -c %a "$copyscripts_test_arg" >> "$COPYSCRIPTS_TEST_STAGE_MODES" || return 1
+				;;
+		esac
+	done
+	return 0
+}
 
 # Direct-child creation succeeds; symlinked roots, children and nested paths fail closed.
 copyscripts_seed_status=0
@@ -184,7 +217,33 @@ seed_storage_file "$tmp/source.sh" "$tmp/storage/default.sh" 755
 [ "$copyscripts_seed_status" -eq 0 ]
 [ "$(cat "$tmp/storage/default.sh")" = "factory default" ]
 [ "$(stat -c %a "$tmp/storage/default.sh")" = 755 ]
-[ "$(find "$tmp/storage" -name 'default.sh.tmp.*' | wc -l)" -eq 0 ]
+[ "$(find "$tmp/storage" -type d -name 'default.sh.stage.*' | wc -l)" -eq 0 ]
+grep -Fqx 700 "$COPYSCRIPTS_TEST_STAGE_MODES" || {
+	echo "default-file staging directories are not mode 0700" >&2
+	exit 1
+}
+
+# Exhausting the private-directory allocator must fail closed after 16 tries.
+: > "$COPYSCRIPTS_TEST_STAGE_ATTEMPTS"
+COPYSCRIPTS_TEST_FAIL_STAGE=1
+copyscripts_seed_status=0
+if seed_storage_file "$tmp/source.sh" "$tmp/storage/exhausted.sh" 755; then
+	echo "stage-directory allocation exhaustion was accepted" >&2
+	exit 1
+fi
+COPYSCRIPTS_TEST_FAIL_STAGE=0
+[ "$copyscripts_seed_status" -eq 1 ]
+[ "$(wc -l < "$COPYSCRIPTS_TEST_STAGE_ATTEMPTS")" -eq 16 ]
+[ ! -e "$tmp/storage/exhausted.sh" ]
+
+# A copy failure after staging must remove both the private file and directory.
+copyscripts_seed_status=0
+if seed_storage_file "$tmp/missing-source.sh" "$tmp/storage/missing-source.sh" 755; then
+	echo "missing factory source was accepted" >&2
+	exit 1
+fi
+[ "$copyscripts_seed_status" -eq 1 ]
+[ "$(find "$tmp/storage" -type d -name 'missing-source.sh.stage.*' | wc -l)" -eq 0 ]
 
 # Existing operator-managed regular files are preserved.
 printf 'operator config\n' > "$tmp/storage/existing.sh"
@@ -200,7 +259,7 @@ seed_storage_file "$tmp/source.sh" "$tmp/storage/frp-new.sh" 700 1
 [ "$copyscripts_seed_status" -eq 0 ]
 [ "$(cat "$tmp/storage/frp-new.sh")" = "factory default" ]
 [ "$(stat -c %a "$tmp/storage/frp-new.sh")" = 700 ]
-[ "$(find "$tmp/storage" -name 'frp-new.sh.tmp.*' | wc -l)" -eq 0 ]
+[ "$(find "$tmp/storage" -type d -name 'frp-new.sh.stage.*' | wc -l)" -eq 0 ]
 
 printf 'operator FRP credentials\n' > "$tmp/storage/frp-existing.sh"
 chmod 644 "$tmp/storage/frp-existing.sh"
@@ -302,6 +361,11 @@ if grep -Fq 'cp -f /etc_ro/frp_script.sh "$frp_script_path"' "$copyscripts"; the
 	exit 1
 fi
 echo "copyscripts default-file and private FRP publication: PASS"
+if grep -Fq 'mktemp' "$copyscripts"; then
+	echo "copyscripts still depends on disabled BusyBox mktemp" >&2
+	exit 1
+fi
+echo "copyscripts default-file staging with BusyBox mkdir (mktemp disabled): PASS"
 
 # Exercise the exact final status gate. A failed CA extraction or a failed
 # default-file publication must both be visible to PID 1; clean setup succeeds.

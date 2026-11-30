@@ -617,6 +617,8 @@ require('ddns_script_path="/etc/storage/ddns_script.sh"' in copy_scripts and
 trusted_directory = function_body(copy_scripts, "ensure_trusted_child_directory() {")
 storage_directory = function_body(copy_scripts, "ensure_storage_subdir() {")
 ca_install = function_body(copy_scripts, "install_ca_trust_store() {")
+seed_stage_cleanup = function_body(copy_scripts, "cleanup_seed_storage_stage() {")
+seed_storage = function_body(copy_scripts, "seed_storage_file() {")
 rc_router = function_body(rc, "init_router(void)")
 rc_router_compact = "".join(rc_router.split())
 require('if [ -L "$copyscripts_child_parent" ] || [ ! -d "$copyscripts_child_parent" ]; then' in trusted_directory and
@@ -648,6 +650,18 @@ require('ensure_trusted_child_directory() {' in copy_scripts and
         'ensure_storage_subdir "/etc/storage/dnsmasq.oversea"' in copy_scripts and
         'ensure_storage_subdir "/etc/storage/gfwlist"' in copy_scripts,
         "all privileged CA/storage directory creation must use the trusted child helper")
+require("# CONFIG_MKTEMP is not set" in busybox_config and
+        "CONFIG_MKTEMP=y" not in busybox_config and
+        "mktemp" not in copy_scripts and
+        'while [ "$copyscripts_stage_attempt" -lt 16 ]; do' in seed_storage and
+        '(umask 077; mkdir "$copyscripts_candidate_dir")' in seed_storage and
+        'copyscripts_staged_path="$copyscripts_stage_dir/file"' in seed_storage and
+        'set -C' in seed_storage and
+        'ln "$copyscripts_staged_path" "$copyscripts_destination_path"' in seed_storage and
+        'rm -f "$copyscripts_cleanup_stage_file"' in seed_stage_cleanup and
+        'rmdir "$copyscripts_cleanup_stage_dir"' in seed_stage_cleanup and
+        "copyscripts default-file staging with BusyBox mkdir (mktemp disabled): PASS" in ca_status_test,
+        "privileged default-file seeding must use bounded private same-directory stages without disabled CONFIG_MKTEMP")
 require("curl -k" not in initconfig_body and "--no-check-certificate" not in initconfig_body and
         "http://" not in initconfig_body,
         "new persistent default script must not contain insecure public-IP sources")
