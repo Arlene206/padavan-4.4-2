@@ -1,3 +1,12 @@
+## 2026-11-30 — Require exact six-field mount inventory records
+
+- Production commit `01ea0541dfa6664abf90d21d2b32a44975ce9ba5` changes `automount.sh:mount_from_device()` and `spindown.sh:spindown_mount_status()` from accepting `NF >= 6` to requiring exactly six `/proc/mounts` fields. Extra-field or truncated rows set inventory to UNKNOWN; privileged/destructive callers fail closed.
+- Regressions add malformed extra-column records to both helper tests and an end-to-end spindown case proving no `hdparm` call occurs for UNKNOWN mount state.
+- Test-only fixes: `39534fa7` corrected two double-backslash line continuations; `05fd377f` fixed an existing double-escaped newline in the positive mount fixture; `4ab71264` restores a valid six-field inventory after the new negative case before testing `hdparm` exit-status propagation. `0870a6ed` adds stage progress output.
+- Exact-head USB storage #46357512620 PASS (48 steps) and Process inventory #46357512655 PASS on `4ab712649a5d91e82904b7bad5d4cb1c022d0cd7`. XY-C1 #46356887872 is still building production-source SHA `01ea0541dfa6664abf90d21d2b32a44975ce9ba5`; Build/TRX/artifact completion is not yet verified. No physical-router L4 claim.
+
+---
+
 ## 2026-11-30 — Align SmartDNS startup rollback and handoff contracts
 
 - DNSMasq #46355886091 on parent `d2b5c17849c088001a1a99d79cbc95401dcb17cf` passed the SmartDNS launch, process, firewall, DNSMasq, NVRAM and atomic-config shell regressions, then failed at the final source contract because `Start_smartdns()` now contains 11 rollback call sites (the additional branch handles failure to allocate the private config stage) while the checker still expected 10. The checker now asserts the eleventh call and pins the allocation-failure rollback branch.

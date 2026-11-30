@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; direct development remains on main only.
-- Current `main` head SHA at this checkpoint: `d8cff1b83db62c14cd70a1a4109efb0526119ea3` (SmartDNS staging identity/checker update); production SmartDNS private staging began at `efbde876753cbcc4c9c0c0fb5d41a9242d9fbab8`, and the DHCPv6 DUID fix is in ancestor `9b5412af9300837cb90592c74150cc88bc27e0ba`. Fetch live `main` before every write and use exact parent plus `expected_sha`.
+- Current `main` head SHA at this checkpoint: `4ab712649a5d91e82904b7bad5d4cb1c022d0cd7` (strict mount-inventory parser and regression fixtures). The production parser fix is in `01ea0541dfa6664abf90d21d2b32a44975ce9ba5`; follow-up commits corrected test-only shell continuation, newline and fixture-isolation issues. SmartDNS private staging is in ancestor `efbde876753cbcc4c9c0c0fb5d41a9242d9fbab8`; DHCPv6 DUID validation is in ancestor `9b5412af9300837cb90592c74150cc88bc27e0ba`. Fetch live `main` before every write and use exact parent plus `expected_sha`.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; it is immutable and must not be modified.
 - Legacy PR #1 remains closed/unmerged; valid work was superseded/ported. No PR or development-branch workflow is authorized.
 - Recovery and branch inventory were completed once. Do not repeat completed bootstrap/protocol/branch audits absent a material live-state change.
@@ -54,19 +54,20 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-SmartDNS firmware temporary staging was converted away from the board-disabled BusyBox `mktemp` applet.
+Fail-closed `/proc/mounts` inventory validation is now strict in both automount mount-owner verification and disk spindown. Previously, both AWK parsers accepted any record with at least six fields; extra fields can shift the interpretation of an untrusted/malformed record while allowing the first six fields to look valid.
 
-- Production SHA `efbde876753cbcc4c9c0c0fb5d41a9242d9fbab8` adds `smartdns_temp_file_create()` / `smartdns_temp_file_cleanup()` and routes SmartDNS config, INI-state and Adblock staging through an exclusive same-directory mode-0700 directory with a mode-0600 stage file. Successful publication remains atomic through same-directory rename.
-- The allocator uses shell PID plus a bounded collision-attempt suffix. The rejecting-`mktemp` regression checks unique sibling stages, permissions, cleanup, deduplicated publication and last-good preservation after AWK/rename failures.
-- CI correction sequence: `b8e1cfbd` fixed stale INI/adblock checker expectations; `8036ac53` fixed the DNSMasq checker and YAML heredoc indentation; `d8cff1b8` changed the path to include `$$` and then added a stale checker assertion; `d2b5c178` corrected that assertion. The next fix updates the DNSMasq checker for an eleventh rollback branch added when private staging allocation itself fails, and restores the exact mandatory handoff checkpoint text required by the AI-doc contract.
+- Production commit `01ea0541dfa6664abf90d21d2b32a44975ce9ba5` changes both checks to require exactly six fields. Malformed records return UNKNOWN (not "foreign owner" or "unused disk"), so automount refuses to proceed and spindown cannot reach `hdparm`.
+- Regression coverage adds extra-field mount-table fixtures to the mount-owner helper and spindown helper, plus an end-to-end check proving an extra-field inventory does not invoke `hdparm`.
+- Follow-up test-only commits fixed the added spindown test's double-escaped shell continuation (`39534fa7`), its legacy valid mount fixture's literal `\\n` (`05fd377f`), and restoration of the known-good inventory between negative and hdparm-status test cases (`4ab71264`). Commit `0870a6ed` adds per-stage progress messages to the spindown regression.
 
 ## Verification boundary
 
-- Current main SHA before this correction: `d2b5c17849c088001a1a99d79cbc95401dcb17cf`.
-- On `d2b5c178`, DNSMasq #46355886091 failed only at `scripts/check_smartdns_dnsmasq_config.py:453`: the checker expected ten startup rollback call sites, but the source now has eleven, including rollback on private-stage allocation failure. All preceding SmartDNS shell/config/firewall regression cases passed.
-- AI handoff docs #46355886158 failed because this handoff omitted the exact mandatory-checkpoint sentence/heading required by its contract; the wording is restored below.
-- Process fail-closed #46355886048 was IN_PROGRESS at last observation. On parent `d8cff1b8`, USB storage #46355644588 PASS, Process inventory #46355644641 PASS, and XY-C1 #46355644575 remained IN_PROGRESS. Build/TRX/artifact completion is not claimed.
-- Host regressions do not establish target MIPS/uClibc runtime or hardware L4; router behavior remains NOT VERIFIED.
+- Current `main`: `4ab712649a5d91e82904b7bad5d4cb1c022d0cd7`.
+- Exact-head USB storage hotplug regression `#46357512620`: PASS (48 steps). Exact-head Process lifecycle inventory `#46357512655`: PASS.
+- Earlier storage failures were test-fixture issues, not production parser failures: `01ea0541` initially exposed a double-backslash continuation; `39534fa7` then exposed an existing double-escaped newline that had been silently tolerated by the old permissive parser; `05fd377f` correctly rejected the malformed negative fixture, after which the next hdparm status case needed to restore its valid inventory. Those fixes are now covered by the passing `4ab71264` storage run.
+- XY-C1 validation `#46356887872` remains IN_PROGRESS on production-source SHA `01ea0541dfa6664abf90d21d2b32a44975ce9ba5`; Build XY-C1 is the active step; TRX verification and artifact upload have not yet completed. Do not claim firmware L3 until all three pass on that product-source SHA.
+- Host regressions and source contracts do not establish target MIPS/uClibc behavior or physical router L4. Hardware remains NOT VERIFIED.
+- SmartDNS source staging and its checker fixes have completed their host/CI slice: DNSMasq `#46356086498`, AI handoff `#46356086514`, MiniUPnP NFQUEUE `#46356086464`, UDP `#46356086486`, select bounds `#46356086450`, and 802.1x event loop `#46356086501` all PASS on `49426e7e`. Do not repeat that implementation or its completed checkers.
 
 ## Mandatory handoff checkpoint
 
@@ -74,10 +75,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect only Actions whose `head_sha` exactly matches it. Verify the new DNSMasq, AI handoff and Process fail-closed runs for this correction.
-2. If an exact-head checker fails, inspect the first causal log and correct only that contract or production defect. Continue independent RC/service stability work while other checks are pending; do not wait idly.
-3. Claim firmware L3 only after Build XY-C1, TRX verification and artifact upload all pass on the same production-source SHA. The current XY-C1 run is on `d8cff1b8`, not the docs/checker-only parent.
-4. Keep the frozen backup immutable. Do not repeat the completed DUID, IGMPproxy, FRP TLS, Networkmap NBNS, Dropbear host-key or SmartDNS private-staging implementation audits.
+1. Fetch live `main`; check only exact-head Actions. The current storage and Process inventory checks on `4ab71264` are PASS.
+2. Inspect XY-C1 run `#46356887872` on product SHA `01ea0541`. If Build finishes, verify TRX validation and artifact upload on that same run/SHA; claim L3 only after all three pass. Otherwise continue independent RC/service work while it remains pending.
+3. Continue the P1 RC startup-result propagation queue already recorded below. Preserve first-error semantics, bounded process identity checks and rollback/fail-closed behavior; do not repeat completed init_sysctl, crontab, USB modem-eject, APCLI/WISP or WAN firewall caller slices.
+4. Keep the frozen backup immutable. Do not repeat the completed DUID, IGMPproxy, FRP TLS, Networkmap NBNS, Dropbear host-key, SmartDNS private-staging, or strict storage mount-inventory work.
 
 ## Mandatory end-of-session handoff checkpoint
 
