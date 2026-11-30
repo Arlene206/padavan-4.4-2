@@ -118,7 +118,7 @@ fi
 rt_mode_x=`nvram get rt_mode_x`
 wl_mode_x=`nvram get wl_mode_x`
 if [ "$rt_mode_x" -gt 2 ] || [ "$wl_mode_x" -gt 2 ]; then
-	if ! ap_publish_tmp_config /tmp/ap2g5g grep -v '^#' /tmp/ap2g5g.txt; then
+	if ! ap_publish_tmp_config /tmp/ap2g5g awk '!/^#/ && !/^$/' /tmp/ap2g5g.txt; then
 		logger -t "AP 中继" "无法安全发布 AP 中继配置"
 		exit 1
 	fi
@@ -277,7 +277,7 @@ radio5_apcli=`nvram get radio5_apcli`
     fi
   fi
   sleep 15
-  if ! ap_publish_tmp_config /tmp/ap2g5g grep -v '^#' /tmp/ap2g5g.txt; then
+  if ! ap_publish_tmp_config /tmp/ap2g5g awk '!/^#/ && !/^$/' /tmp/ap2g5g.txt; then
     logger -t "【AP 中继】" "配置更新失败，停止连接守护"
     exit 1
   fi

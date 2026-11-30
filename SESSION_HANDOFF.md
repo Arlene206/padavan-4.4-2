@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Live main parent for this AP config hardening slice: `b79f1d1b41047bd4d25092d9fd14828608ec9690`; DHCPv4 subnet-mask validation is on `f4ec8aab2fd0af1162cfa6eb4f910756d8adad29` and its source-contract whitespace repair is this parent. CA/storage directory hardening source remains `34d071cdf8c2d7a5155399d04ec04f7477a91876`; p910nd accept fix remains `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc`; DHCPv6 IA retry remains `95a3a99a2213b98a4a88f792611ae1fd31f30715`.
+- Live main parent for AP config filtering follow-up: `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00`; DHCPv4 subnet-mask/source-contract repair is `b79f1d1b41047bd4d25092d9fd14828608ec9690`, and the latest fixed-width DHCPv4 IP-list validation is on this parent. CA/storage directory hardening source remains `34d071cdf8c2d7a5155399d04ec04f7477a91876`; p910nd accept fix remains `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc`; DHCPv6 IA retry remains `95a3a99a2213b98a4a88f792611ae1fd31f30715`.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; the root `BACKUP_BRANCH_DO_NOT_TOUCH.md` was read. Do not modify it.
 - Remote branch inventory contains only `main` and the named frozen backup.
 - Legacy PR #1 is closed and unmerged. All 13 changed paths were reviewed against current main: CA-failure propagation, OpenSSL 3 EVP_MAC helper, package integration and associated tests/workflow already exist on main in later or stronger form; no port is required. Do not develop on the legacy PR branch.
@@ -33,20 +33,20 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Reject malformed trailing bytes in fixed-width DHCPv4 IPv4-address list options before exporting lease data:
+Complete AP temporary-config symlink hardening without changing the empty-profile behavior:
 
-- `fill_envp()` previously guarded only Router option 3 (four-byte addresses) and legacy Routes option 33 (eight-byte destination/gateway pairs). Other `OPTION_IP | OPTION_LIST` values—DNS (6), LPR (9), NIS (41), NTP (42), and WINS (44)—went directly to the generic formatter, whose element-count arithmetic can silently discard a partial final IPv4 address.
-- The production guard now derives tuple width from `OPTION_TYPE_MASK`: `OPTION_IP` lists require complete four-byte addresses; `OPTION_IP_PAIR` lists require complete eight-byte pairs. A partial tail is exported as the existing `!invalid!` sentinel so the lease-event validation path rejects the malformed configuration rather than accepting only its valid prefix.
-- The shared policy helper and regression name now describe fixed-width lists generally. The regression includes valid and partial DNS server arrays plus the existing router and legacy-route examples; the Python source contract requires the generic `OPTION_LIST`/type-driven production guard and its fail-closed ordering.
-- Zero-length options remain governed by the existing option lookup semantics; this slice addresses non-empty lists with incomplete trailing tuples. No local checkout/compiler is available; exact-head tests and firmware validation are pending.
+- `ap_script.sh` no longer writes `/tmp/ap2g5g.txt` or its recurring `/tmp/ap2g5g` derivative through direct root-owned truncating redirections. The shared publisher stages under a private random name, enforces mode 0600, rejects symlink/non-regular destinations, and publishes with exclusive hard-link creation.
+- The initial safe-publisher draft used `grep -v` as the producer for a valid empty/comment-only profile. Since grep returns status 1 for zero matches, propagating that status would incorrectly abort AP startup. This follow-up uses `awk '!/^#/ && !/^$/'`, which keeps the same filter behavior but exits successfully for an empty result.
+- The host regression covers both ordinary generated content and comment-only input producing a valid empty mode-0600 file, alongside replacement, command failure, symlink target preservation, directory rejection, allowlist rejection and temp cleanup.
+- The Process source contract checks both helper copies and the awk producer calls. No local checkout/shell execution is available; exact-head Process/XY-C1 Actions must validate this follow-up.
 
 ## Verification boundary
 
-- Current parent main SHA: `098dabb5cf1c59e1c4417afebf133abf350b0518`. On this parent, AI handoff #46337508229, HTTPD auth/disclosure #46337508258, MiniUPnP NFQUEUE #46337508260, MiniUPnP select #46337508237, MiniUPnP UDP #46337508231, 802.1x #46337508224 and process inventory #46337508203 were PASS.
-- The parent process umbrella #46337508232 was still in progress (iperf3 fail-closed check running; remaining checks pending). Parent XY-C1 #46337508287 was still in pre-build checks with ccache running; Build XY-C1, TRX and artifact upload had not started. These results do not validate this new source commit.
-- Previous DHCPv4 source commit `f4ec8aab2fd0af1162cfa6eb4f910756d8adad29` had its host policy binary PASS; exact-head whitespace-normalized DHCP source contract on `b79f1d1b41047bd4d25092d9fd14828608ec9690` passed as run #46337087091. This slice extends the source validation from router/legacy route lists to every fixed-width IP list.
-- p910nd transient TCP accept-error regression: source SHA `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc`, exact run #46336016760 PASS (GNU89/Werror plus ASan/UBSan and source contract).
-- Physical router DHCPv4/DHCPv6 interoperability, printer hardware behavior, WAN L4 and the current XY-C1 build/TRX/artifact boundary remain NOT VERIFIED.
+- Parent main SHA: `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00`. The follow-up is an atomic source/test/checker/handoff/log commit; no local shell execution is claimed.
+- Exact-head results for parent `67f0f26c`: udhcpc fixed-width option regression #46337673322 PASS; DHCPv6 retry #46337673304 PASS; MiniUPnP UDP #46337673301 PASS; NFQUEUE #46337673325 PASS; select #46337673315 PASS; WAN DHCP callback #46337673447 PASS; 802.1x #46337673337 PASS; AI docs #46337673490 PASS. Process inventory #46337673327, Process umbrella #46337673397, XY-C1 #46337673311, NVRAM #46337673599 and USB storage #46337673328 were still IN_PROGRESS at last observation.
+- Previous AP publisher commit `098dabb5` has AI docs #46337508229, HTTPD security #46337508258 and Process inventory #46337508203 PASS; its Process umbrella #46337508232 was still in progress at last observation, having reached the last SmartDNS process check immediately before the AP monitor test. XY-C1 #46337508287 remained in pre-build checks at ccache. The empty-profile fix here supersedes the candidate commit that could not update main because main moved.
+- Prior fixed-width subnet-mask checker follow-up `b79f1d1` passed exact udhcpc source-contract/host tests #46337087091.
+- Physical DHCPv4/DHCPv6 router interoperability, AP hardware behavior, WAN L4 and a completed XY-C1 Build/TRX/artifact result are NOT VERIFIED for this follow-up.
 
 ## Mandatory handoff checkpoint
 
@@ -54,18 +54,9 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head Process lifecycle regression and XY-C1 Build/TRX/artifact Actions for the AP config publication hardening. Fix any runtime fixture or semantic contract failure using the failed job log.
-2. Check whether DHCPv4 checker normalization on `b79f1d1` is PASS and whether predecessor product SHA `f4ec8aab` completed Build/TRX/artifact; do not wait idly on a PENDING run.
-3. Continue a separate P1 reliability/security source fix across Padavan userland after this bounded AP writer slice is green.
-4. Preserve the frozen backup and do not repeat startup recovery or legacy PR #1 review.
-
-
-## Exact first action for the next GPT
-
-1. Inspect the exact-head BusyBox udhcpc event-script regression/source-contract on this commit. Fix any compile, regression or source-contract failure before moving on.
-2. Check the exact-head XY-C1 run for Build XY-C1, TRX validation and artifact upload; also refresh the parent process umbrella result #46337508232.
-3. Continue an independent cross-userland stability/security source fix while any unrelated Actions remain pending.
-4. Preserve the frozen backup branch and do not repeat startup recovery or the closed legacy PR #1 audit.
+1. Inspect exact-head Process lifecycle and XY-C1 Actions for AP temporary-config publication, including shell syntax, new empty-profile regression, Build, TRX and artifact upload.
+2. Inspect completion of parent `67f0f26c` NVRAM #46337673599, Process #46337673397, Process inventory #46337673327, USB #46337673328 and XY-C1 #46337673311; continue independent work while any remain pending.
+3. Continue repository-wide P1 reliability/security fixes, preserve the frozen backup, and do not repeat recovery or legacy PR #1 audit.
 
 ## Mandatory end-of-session handoff checkpoint
 

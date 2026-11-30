@@ -2967,7 +2967,7 @@ assert 'ln "$_ap_publish_tmp" "$_ap_publish_destination"' in ap_publish_function
 assert ap_publish_function.index("chmod 600") < ap_publish_function.index('[ -L "$_ap_publish_destination" ]')
 assert ap_publish_function.index('[ -L "$_ap_publish_destination" ]') < ap_publish_function.index('ln "$_ap_publish_tmp" "$_ap_publish_destination"')
 assert ap_script.count("ap_publish_tmp_config /tmp/ap2g5g.txt <<-") == 1
-assert ap_script.count("ap_publish_tmp_config /tmp/ap2g5g grep -v") == 2
+assert ap_script.count("ap_publish_tmp_config /tmp/ap2g5g awk '!/^#/ && !/^$/'") == 2
 assert "cat >/tmp/ap2g5g.txt" not in ap_script
 assert "> /tmp/ap2g5g" not in ap_script
 assert "AP relay private config publication and symlink rejection" in ap_test

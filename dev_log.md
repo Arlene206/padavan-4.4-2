@@ -1,3 +1,14 @@
+## 2026-11-30 10:31 CST (UTC+8) — Preserve empty AP relay profile semantics while filtering
+
+- Parent main SHA: `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00`.
+- The first safe-publisher draft used `grep -v` as the content producer. A default/comment-only AP template has no matching entries, so grep returns status 1 even though an empty generated profile is valid; propagating that status would incorrectly abort AP startup.
+- Switched both profile-filter producers to `awk '!/^#/ && !/^$/'`, which emits the same non-comment, non-empty lines but exits successfully for an empty profile. Added a host regression proving that comment-only input produces a mode-0600 empty config file.
+- Exact parent checks: udhcpc #46337673322, DHCPv6 #46337673304, UDP #46337673301, NFQUEUE #46337673325, select #46337673315, WAN DHCP #46337673447, 802.1x #46337673337 and AI docs #46337673490 PASS. Parent Process umbrella #46337673397, Process inventory #46337673327, XY-C1 #46337673311, NVRAM #46337673599 and USB #46337673328 were pending at last observation.
+- The initial AP publisher SHA `098dabb5` Actions remain in progress at Process AP monitor check and pre-build XY-C1; this follow-up supersedes it on latest main.
+- No local shell run or physical AP/hardware L4 result is claimed. Exact-head Process and XY-C1 checks are pending.
+
+---
+
 ## 2026-11-30 — Validate all fixed-width DHCPv4 IPv4 address lists
 
 - Parent main SHA: `098dabb5cf1c59e1c4417afebf133abf350b0518`; production `fill_envp()`, shared policy, GNU89 regression, Python source contract, session handoff and development log are committed atomically in THIS COMMIT.

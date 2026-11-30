@@ -21,6 +21,9 @@ printf 'second profile\\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
 ap_publish_tmp_config "$TMP_DIR/ap2g5g" printf 'filtered profile\\n'
 [ "$(cat "$TMP_DIR/ap2g5g")" = "filtered profile" ]
 [ "$(stat -c %a "$TMP_DIR/ap2g5g")" = 600 ]
+printf '# comment only\\n\\n' > "$TMP_DIR/comment-only"
+ap_publish_tmp_config "$TMP_DIR/ap2g5g" awk '!/^#/ && !/^$/' "$TMP_DIR/comment-only"
+[ -f "$TMP_DIR/ap2g5g" ] && [ ! -s "$TMP_DIR/ap2g5g" ]
 if ap_publish_tmp_config "$TMP_DIR/outside" printf 'bad\\n'; then
 	echo "publisher accepted a destination outside its allowlist" >&2
 	exit 1
