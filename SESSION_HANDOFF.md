@@ -33,31 +33,32 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Close the AP relay publication regression exposed by the process umbrella after preserving valid empty-profile generation:
+Complete the AP relay publication regression through its planted-symlink case:
 
-- AP config publisher hardening and its empty-profile semantics are on main at `9960de11b7f0aeabcfd94b9a1ea3df887ec48dc3`. The production publisher uses an `awk` content filter so comment-only/empty AP templates generate a valid empty mode-0600 file; this avoids treating grep's no-match status as a generation failure.
-- Process umbrella #46337673397 on parent `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00` failed at `Verify AP relay monitor lock cleanup waits for both processes`. The fixture's printf formats contained two literal backslashes before `n`, so printf wrote backslash-n characters rather than line terminators; the first equality assertion then exited under `set -e` before the test printed its success message.
-- This follow-up changes only those fixture strings (including the comment-only input and success message) to one backslash newline escapes. The publisher source and all symlink, allowlist, permission, failed-producer, cleanup and lock-presence assertions remain unchanged.
-- The latest process run on parent `67f0f26c` reached this same AP fixture and failed; the corrected fixture is ready for exact-head verification.
+- AP publisher hardening and its empty-profile behavior are on main at `9960de11b7f0aeabcfd94b9a1ea3df887ec48dc3`; comment-only templates generate a valid empty mode-0600 file through an awk filter.
+- The first AP fixture correction `64b567f6a83bb7cf2e442090e5319a554de10285` fixed its double-backslash printf newline strings. Exact Process run #46337998047 on that SHA passed ordinary content, replacement, permissions, empty-profile and allowlist assertions, then failed while creating a planted symlink: the regular `ap2g5g.txt` created earlier in the test still occupied the link path.
+- This follow-up removes that regular fixture output immediately before creating the attack symlink. Production AP code is unchanged; after creating the link, the existing assertions verify that the publisher rejects it, leaves the protected target unchanged and preserves the symlink.
+- The original test-fixture failure due printf escaping is already corrected by `64b567f6`; the remaining failure in #46337998047 is the missing destination cleanup before symlink setup.
 
 ## Verification boundary
 
-- Parent main SHA for this test-only correction: `9960de11b7f0aeabcfd94b9a1ea3df887ec48dc3`.
-- DHCPv4 generic fixed-width IP-list regression #46337673322 PASS on `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00`; AI handoff #46337673490 PASS.
-- Process umbrella #46337673397 on `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00` FAIL at the AP test fixture. XY-C1 #46337854857 on `9960de11b7f0aeabcfd94b9a1ea3df887ec48dc3` was still in progress at last observation; no Build/TRX/artifact success is claimed.
-- Physical DHCP router interoperability, AP hardware behavior and WAN L4 remain NOT VERIFIED.
+- Parent main SHA for this follow-up: `64b567f6a83bb7cf2e442090e5319a554de10285`.
+- AP Process run #46337998047 on `64b567f6a83bb7cf2e442090e5319a554de10285` FAIL at symlink setup with `ln: ... ap2g5g.txt: Already exists`; earlier AP publisher assertions and other Process regression checks passed.
+- On `64b567f6`, AI docs #46337998065, Process inventory #46337998063, MiniUPnP UDP #46337998111, select #46337998091, NFQUEUE #46337998045 and 802.1x #46337998034 PASS. XY-C1 #46337998061 remains IN_PROGRESS; Build XY-C1, TRX and artifact upload were pending at last check.
+- DHCPv4 fixed-width IP-list regression/source contract #46337673322 PASS on `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00`; physical router/AP hardware and WAN L4 remain NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, including the source/test/build baseline, current branch tip, relevant exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
 
 
+
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head Process umbrella after this fixture correction. Confirm AP publication, empty-profile handling and all four lock-presence states reach PASS; diagnose any later failure from its job log.
-2. Check the exact-head XY-C1 Build, TRX verification and artifact upload for the latest product-source SHA.
-3. Continue another independent cross-userland source fix while unrelated Actions are pending.
-4. Preserve the frozen backup and do not repeat startup recovery or the legacy PR #1 audit.
+1. Inspect the exact-head Process umbrella after clearing the previous AP config fixture before symlink creation. Confirm the publisher rejects the link and preserves the target/link, and that lock cleanup tests pass.
+2. Check exact-head XY-C1 Build, TRX output and artifact upload; dependency setup is not a firmware result.
+3. Continue an independent source reliability/security fix while unrelated Actions are pending.
+4. Preserve the frozen backup and do not repeat startup recovery or legacy PR #1 review.
 
 ## Mandatory end-of-session handoff checkpoint
 

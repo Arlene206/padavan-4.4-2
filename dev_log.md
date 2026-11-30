@@ -1,3 +1,14 @@
+## 2026-11-30 — Clear previous AP output before symlink fixture
+
+- Parent main SHA: `64b567f6a83bb7cf2e442090e5319a554de10285`; AP shell regression, handoff and dev log are committed atomically in THIS COMMIT.
+- Exact Process run #46337998047 on prior main `64b567f6a83bb7cf2e442090e5319a554de10285` passed the AP test's content publication, overwrite, mode-0600, empty-profile and allowlist cases, then failed at `ln -s "$TMP_DIR/protected" "$TMP_DIR/ap2g5g.txt"`.
+- The test attempted to plant a symlink over the regular config file produced by its first publication case. The failure was test setup, not the publisher's symlink defense. Removed that test artifact before creating the link; subsequent assertions still require both target-content preservation and link persistence after rejection.
+- The preceding test-only commit fixed double-backslash printf newline formats, which had caused the earlier invocation to abort before reaching symlink setup.
+- No local shell or hardware validation is claimed. The parent XY-C1 run #46337998061 remained in progress with Build/TRX/artifact pending.
+- Next: verify the exact Process umbrella on this test correction, then inspect XY-C1 Build/TRX/artifact and continue another independent source fix.
+
+---
+
 ## 2026-11-30 — Correct AP relay fixture newline escapes
 
 - Parent main SHA: `9960de11b7f0aeabcfd94b9a1ea3df887ec48dc3`; AP host regression fixture, session handoff and development log are committed atomically in THIS COMMIT.

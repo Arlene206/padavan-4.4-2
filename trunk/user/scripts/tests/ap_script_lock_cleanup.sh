@@ -29,6 +29,8 @@ if ap_publish_tmp_config "$TMP_DIR/outside" printf 'bad\n'; then
 	exit 1
 fi
 printf 'protected target\n' > "$TMP_DIR/protected"
+# Remove the previously published regular config before planting the symlink.
+rm -f "$TMP_DIR/ap2g5g.txt"
 ln -s "$TMP_DIR/protected" "$TMP_DIR/ap2g5g.txt"
 if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'overwrite\n'; then
 	echo "publisher followed a planted AP config symlink" >&2
