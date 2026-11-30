@@ -29,7 +29,9 @@ main(void)
 	char actual_path[256], contents[64];
 	char failure_template[] = "/tmp/firewall-rule-file-fail.XXXXXX";
 	char failure_path[256];
-	FILE *fp, *failure_fp;
+	char retry_failure_template[] = "/tmp/firewall-rule-file-close-retry.XXXXXX";
+	char retry_failure_path[256];
+	FILE *fp, *failure_fp, *retry_failure_fp;
 	struct stat st;
 	int finish_result, finish_errno;
 
@@ -85,6 +87,29 @@ main(void)
 	assert(finish_errno != 0);
 	assert(failure_template[0] == '\0');
 	assert(access(failure_path, F_OK) != 0 && errno == ENOENT);
+
+	/*
+	 * If closing an incomplete rule file fails and its first unlink also
+	 * fails, preserve the owned pathname so the firewall transaction can
+	 * queue it and retry cleanup instead of losing the leftover file.
+	 */
+	retry_failure_fp = firewall_rule_file_open(retry_failure_template);
+	assert(retry_failure_fp != NULL);
+	assert(snprintf(retry_failure_path, sizeof(retry_failure_path), "%s",
+		retry_failure_template) > 0);
+	assert(fputs("incomplete retryable rules\n", retry_failure_fp) >= 0);
+	assert(close(fileno(retry_failure_fp)) == 0);
+	unlink_failures = 1;
+	errno = 0;
+	finish_result = firewall_rule_file_finish(
+		retry_failure_fp, retry_failure_template);
+	finish_errno = errno;
+	assert(finish_result == -1 && finish_errno != 0);
+	assert(strcmp(retry_failure_template, retry_failure_path) == 0);
+	assert(access(retry_failure_path, F_OK) == 0);
+	assert(firewall_rule_file_remove(retry_failure_template) == 0);
+	assert(retry_failure_template[0] == '\0');
+	assert(access(retry_failure_path, F_OK) != 0 && errno == ENOENT);
 
 	/* Failed unlink keeps the pathname alive for a subsequent transaction retry. */
 	{
