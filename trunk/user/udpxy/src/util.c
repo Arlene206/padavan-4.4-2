@@ -340,33 +340,22 @@ set_pidfile( const char* appname, int port, char* buf, size_t len )
 {
     int n = -1;
 
-    assert( appname && buf && len );
+    if (!appname || !buf || !len) {
+        errno = EINVAL;
+        return -1;
+    }
 
     if( -1 == access(PIDFILE_DIR, W_OK ) )
         return -1;
 
     n = snprintf( buf, len, "%s/%s%d.pid", PIDFILE_DIR, appname, port );
-    if( n < 0 ) return EXIT_FAILURE;
-
-    buf[ len - 1 ] = '\0';
+    if (!udpxy_pidfile_path_fits(n, len)) {
+        if (n >= 0) errno = ENAMETOOLONG;
+        return -1;
+    }
 
     return 0;
 }
-
-
-int
-would_block(int err)
-{
-    return (EAGAIN == err) || (EWOULDBLOCK == err);
-}
-
-
-int
-no_fault(int err)
-{
-    return (EPIPE == err) || (ECONNRESET == err) || would_block(err);
-}
-
 
 /* write buffer to designated socket/file
  */

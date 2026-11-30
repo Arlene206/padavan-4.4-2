@@ -1,3 +1,11 @@
+## 2026-11-30 — Reject truncated UDPXY pid-file paths
+
+- Defect: `set_pidfile()` returned success after `snprintf()` truncated a path to the caller's buffer, and then forcibly terminated the truncated path. A daemon could consequently lock/write a different unintended path instead of reporting insufficient capacity. A zero capacity could also underflow the final-byte write when assertions are disabled.
+- Validate non-null arguments and nonzero capacity at runtime, then require the formatted length to fit completely before returning success. The destination remains safely terminated by `snprintf()`.
+- Extend the pid-file policy regression and source checker to cover exact-fit, truncation, negative formatting results and zero capacity. Exact PID-file, AI handoff and XY-C1 Actions pending; no runtime result claimed.
+
+---
+
 ## 2026-11-30 — Complete short writes when publishing UDPXY pid files
 
 - Defect: `make_pidfile()` issued one `write()` for the PID string and treated any short positive write or EINTR as a fatal setup error, leaving a truncated pid-file after `ftruncate()`.

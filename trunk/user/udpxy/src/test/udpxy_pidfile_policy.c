@@ -12,6 +12,14 @@ main(void)
     assert(udpxy_pidfile_close_on_error(1, 1));
     assert(!udpxy_pidfile_close_on_error(0, 0));
     assert(!udpxy_pidfile_close_on_error(1, -1));
+
+    assert(udpxy_pidfile_path_fits(0, 1));
+    assert(udpxy_pidfile_path_fits(3, 4));
+    assert(!udpxy_pidfile_path_fits(4, 4));
+    assert(!udpxy_pidfile_path_fits(-1, 4));
+    assert(!udpxy_pidfile_path_fits(0, 0));
+
     puts("UDPXY pid-file fd-zero cleanup policy: PASS");
+    puts("UDPXY pid-file path capacity policy: PASS");
     return 0;
 }
