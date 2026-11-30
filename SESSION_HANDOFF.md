@@ -2,32 +2,32 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Parent `main` before this source slice: `dc65923adcf9c9b7f5d5e71a1a9397397f6e3b59`.
+- Repository: `Arlene206/padavan-4.4-2`. Parent `main` before this CI-trigger follow-up: `aa70d3224e35435e3f272a904c38e6fe9ba03036`; it contains the BusyBox TAR negative-size fix from `aa70d3224e35435e3f272a904c38e6fe9ba03036`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it read-only.
 - Startup protocol and handoff recovery were completed once. Do not repeat bootstrap, protocol reads, or audits of completed work.
-- Changes below are prepared as one complete Git tree and one commit parented to the exact main SHA, with `force:false` and `expected_sha`; no partial multi-file commits or force-pushes.
+- All multi-file edits use one complete Git tree and one parent commit, followed by `force:false` and `expected_sha`; no force-pushes.
 
 ## Active task
 
-1. **BusyBox TAR size parser hardening.** `get_header_tar.c` previously assigned the unsigned `getOctal(tar.size)` result directly to signed `off_t`. The parser accepts negative octal/base-256 representations, while negative copy-helper lengths mean absolute lengths and suppress write errors. The new `tar_size_policy.h` conversion rejects values above `OFF_T_MAX` before storing. GNU89 tests cover conversion boundaries; host extraction fixtures require malformed negative octal and base-256 archives to fail before creating a member. Storage CI compiles BusyBox 1.24.x and runs both tests.
-2. **Roadmap size contract.** AI handoff workflow #46528593920 failed on parent SHA `041c938541f02f239aa06e27265668604c3a6cd1` because `REFACTOR_ROADMAP.md` was 131,793 bytes against the 131,072-byte hard limit. This slice compresses duplicated historical detail while retaining current state/evidence and places per-slice history in `dev_log.md`.
-3. **Recent independent COMGT regression correction.** Parent `dc65923adcf9c9b7f5d5e71a1a9397397f6e3b59` fixes the COMGT source-checker anchor; exact COMGT run #46528970980 is SUCCESS. Parent `a1f7eec` corrected the EINTR remainder expectation; its COMGT run failed on a stale checker anchor, fixed in `dc65923`.
+1. **BusyBox TAR parser hardening.** `get_header_tar.c` now checks the unsigned octal/base-256 size against `OFF_T_MAX` before storing into signed `off_t`. Added GNU89 boundary tests and actual BusyBox extraction cases for negative octal and base-256 fields; wired both into the storage-hotplug host build.
+2. **XY-C1 trigger correction.** The source SHA `aa70d3224e35435e3f272a904c38e6fe9ba03036` did not launch XY-C1 because its explicit workflow path filter omitted libarchive tar production files. This follow-up adds `get_header_tar.c` and `tar_size_policy.h` to the push path filter and asserts both entries in `test_xy_c1_firmware_inputs.py`. Updating the XY-C1 workflow also triggers this commit's own full target build.
+3. **Roadmap size contract is fixed.** AI handoff workflow #46529490835 PASS on source SHA `aa70d3224e35435e3f272a904c38e6fe9ba03036`; roadmap was reduced from 131,793 bytes to 124,453 bytes, below the 131,072-byte hard limit.
 
 ## Verification boundary
 
-- Parent SHA `dc65923adcf9c9b7f5d5e71a1a9397397f6e3b59`: COMGT #46528970980 PASS. XY-C1 validation #46528970919 reports host validation SUCCESS, but Build XY-C1, TRX verification and artifact upload were SKIPPED because that commit changed no production firmware input; this is not L3.
-- Parent SHA `a1f7eec12a6adbd4ae58e79dbe7aec90ddf5ae2c`: Process lifecycle #46528772062 and NVRAM #46528771989 PASS; XY-C1 #46528772517 completed host-only with Build/TRX/artifact skipped. COMGT #46528772132 failed only on the source-checker anchor, corrected on `dc65923`.
-- Parent SHA `041c938541f02f239aa06e27265668604c3a6cd1`: Process lifecycle #46528594026 PASS; COMGT #46528593957 initially failed on the incorrect 300 ms expectation (the correct injected remainder is 400 ms); the expectation was corrected in `a1f7eec`. AI handoff #46528593920 failed due to roadmap byte limit, addressed in this slice.
-- BusyBox tar overwrite symlink/hardlink fix has storage/ash test PASS on SHA `070e6a8fe9bf35e5e4c7f60474a7fea368311c3c`; do not re-audit it without a new failing case.
-- Exact production SHA `4529f804a9b66a2617013c563cafe4c482a11dd2` completed XY-C1 Build/TRX/artifact (#46525449024; artifact `15430750379`, 12,877,441 bytes). This does not verify this new source slice.
+- Exact source SHA `aa70d3224e35435e3f272a904c38e6fe9ba03036`: AI handoff #46529490835 PASS; Process inventory #46529490805 PASS; storage hotplug #46529490827 still in progress; NVRAM audit #46529491035 still in progress at last poll. No XY-C1 run was triggered because of the omitted path filter. Do not claim L3 for this SHA.
+- Parent SHA `dc65923adcf9c9b7f5d5e71a1a9397397f6e3b59`: COMGT #46528970980 PASS. XY-C1 #46528970919 reports host validation PASS, but Build/TRX/artifact were SKIPPED; it is not L3.
+- Parent SHA `a1f7eec12a6adbd4ae58e79dbe7aec90ddf5ae2c`: Process #46528772062 and NVRAM #46528771989 PASS. COMGT #46528772132 failed on a stale source-checker anchor, then passed after correction on `dc65923`.
+- Earlier BusyBox tar overwrite symlink/hardlink fix was storage/ash PASS on `070e6a8fe9bf35e5e4c7f60474a7fea368311c3c`; do not re-audit without new failing evidence.
+- Earlier production SHA `4529f804a9b66a2617013c563cafe4c482a11dd2` completed XY-C1 Build/TRX/artifact (#46525449024; artifact `15430750379`, 12,877,441 bytes). This result does not verify the later TAR-size code.
 - No physical-router, flash-operation or hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch current `main` and identify this TAR-size source commit SHA; inspect its exact-SHA Storage hotplug and AI handoff Actions, then fix any real failures. PENDING results do not block independent work.
-2. Confirm the negative-size regression ran against the host-built firmware BusyBox and inspect the complete workflow logs; do not claim L3 unless the same production SHA completes XY-C1 Build, TRX verification and artifact upload.
-3. Keep the backup branch frozen. Before every write, refresh main and touched-path blobs; create all blobs and one complete tree against the live root tree, commit to that exact parent, then update main with `force:false` and `expected_sha`.
-4. Continue with the next concrete userland stability/security defect. Do not repeat the bootstrap or completed audits.
+1. Inspect this CI-trigger follow-up's exact-SHA XY-C1 run and confirm that `Build XY-C1`, `Verify TRX output` and artifact upload all ran and passed; check the storage-hotplug test result for the parent TAR source SHA too.
+2. Inspect the full Storage job log for the two new TAR tests and the BusyBox 1.24.x build; fix any genuine compile, archive-fixture or runtime failure before claiming L2.
+3. Keep the backup branch frozen. Refresh current main and all touched-path blobs before each write, then use a complete tree and expected-SHA non-force update.
+4. Continue with the next concrete userland stability/security defect; do not repeat startup recovery or completed audits.
 
 ## Mandatory handoff checkpoint
 

@@ -1,3 +1,10 @@
+## 2026-11-30 — Add missing XY-C1 trigger for BusyBox libarchive tar sources
+
+- The TAR-size fix commit aa70d3224e35435e3f272a904c38e6fe9ba03036 triggered storage/host CI but no XY-C1 workflow: the workflow path allowlist named several BusyBox sources but omitted archival/libarchive production files. A successful host check is not firmware L3.
+- Added get_header_tar.c and tar_size_policy.h to the XY-C1 push path filter and regression assertions that both files are firmware inputs. Updating the XY-C1 workflow itself also forces this follow-up commit through the full Build/TRX/artifact path.
+
+---
+
 ## 2026-11-30 — Reject malformed negative BusyBox tar member sizes
 
 - Bound the raw octal/base-256 TAR size against OFF_T_MAX before converting to signed off_t. This closes a parser-to-copy-helper mismatch: a wrapped negative length is otherwise treated as an absolute length by the copy path and can cause malformed archive members to be written.

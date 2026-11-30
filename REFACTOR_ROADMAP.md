@@ -1,3 +1,10 @@
+## 2026-11-30 — Include BusyBox libarchive sources in the XY-C1 firmware trigger
+
+- Source fix SHA aa70d3224e35435e3f272a904c38e6fe9ba03036 launched the storage hotplug regression and AI handoff contract, but the XY-C1 workflow's explicit push path allowlist omitted libarchive tar production files. Therefore no exact-SHA firmware Build/TRX/artifact run was created; L3 is not claimed.
+- Added the TAR parser and policy header to the firmware workflow path allowlist, plus detector tests proving both production paths require a firmware build. The workflow file itself is a build-triggering path, so this follow-up should run the full target build on its exact SHA.
+
+---
+
 ## 2026-11-30 — Reject negative and unrepresentable BusyBox tar member sizes
 
 - get_header_tar.c previously assigned getOctal(tar.size) directly to signed off_t. Its octal/base-256 parser can return unsigned representations of negative values; negative off_t lengths are overloaded by BusyBox copy helpers as absolute byte counts with write-error suppression. Convert only after checking against OFF_T_MAX, failing before extraction.

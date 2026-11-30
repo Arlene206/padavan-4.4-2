@@ -173,6 +173,16 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/busybox/busybox-1.24.x/init/tests/init_reap_queue.c"
         ))
 
+    def test_busybox_libarchive_tar_sources_trigger_xy_c1_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        for path in (
+            "trunk/user/busybox/busybox-1.24.x/archival/libarchive/get_header_tar.c",
+            "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tar_size_policy.h",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(workflow.count('      - "' + path + '"'), 1)
+                self.assertFalse(is_non_firmware_input(path))
+
     def test_dhcp_domain_codec_production_source_triggers_xy_c1_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         path = "trunk/user/busybox/busybox-1.24.x/networking/udhcp/domain_codec.c"
