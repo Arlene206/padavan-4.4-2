@@ -420,18 +420,18 @@ assert 'test_subnet_mask_requires_contiguous_network_bits() != 0' in test
 assert '#define BMASK(i) (udhcpc_option_bitmap_mask((unsigned)(i)))' in dhcpc
 assert '#define BITMAP unsigned' in dhcpc
 fill_envp = function_body(dhcpc, "static char **fill_envp(struct dhcp_packet *packet)")
-fixed_routes_guard = fill_envp.index(
-    "udhcpc_fixed_route_list_option_is_well_formed("
+ip_lists_guard = fill_envp.index(
+    "udhcpc_fixed_width_option_list_is_well_formed("
 )
 static_routes_guard = fill_envp.index(
     "udhcpc_static_routes_option_is_well_formed("
 )
-fixed_routes_invalid = fill_envp.index(
-    'xasprintf("%s=!invalid!", opt_name)', fixed_routes_guard
+ip_lists_invalid = fill_envp.index(
+    'xasprintf("%s=!invalid!", opt_name)', ip_lists_guard
 )
-fixed_routes_convert = fill_envp.index(
+ip_lists_convert = fill_envp.index(
     "xmalloc_optname_optval(temp, &dhcp_optflags[i], opt_name)",
-    fixed_routes_guard
+    ip_lists_guard
 )
 static_routes_invalid = fill_envp.index(
     'xasprintf("%s=!invalid!", opt_name)', static_routes_guard
@@ -440,12 +440,14 @@ static_routes_convert = fill_envp.index(
     "xmalloc_optname_optval(temp, &dhcp_optflags[i], opt_name)",
     static_routes_guard
 )
-assert "code == 0x03 || code == 0x21" in fill_envp
-assert "code == 0x03 ? 4U : 8U" in fill_envp
+assert "dhcp_optflags[i].flags & OPTION_LIST" in fill_envp
+assert "option_type == OPTION_IP" in fill_envp
+assert "option_type == OPTION_IP_PAIR" in fill_envp
+assert "option_type == OPTION_IP ? 4U : 8U" in fill_envp
 assert "temp[-OPT_DATA + OPT_LEN]" in fill_envp
-assert fixed_routes_guard < fixed_routes_invalid < fixed_routes_convert
+assert ip_lists_guard < ip_lists_invalid < ip_lists_convert
 assert static_routes_guard < static_routes_invalid < static_routes_convert
-assert "udhcpc_fixed_route_list_option_is_well_formed" in policy
+assert "udhcpc_fixed_width_option_list_is_well_formed" in policy
 assert "udhcpc_6rd_option_is_well_formed" in policy
 assert "udhcpc_6rd_option_is_well_formed" in fill_envp
 assert "((dhcp_optflags[i].flags & OPTION_TYPE_MASK) == OPTION_STATIC_ROUTES)" in fill_envp
@@ -456,8 +458,8 @@ assert "len -= 1 + 1 + 16;" in dhcpc
 assert "len -= 1 + 1 + 16 + 4;" not in dhcpc
 assert "test_6rd_option_rejects_invalid_prefixes_and_partial_br_addresses" in test
 assert "test_6rd_option_rejects_invalid_prefixes_and_partial_br_addresses() != 0" in test
-assert "test_fixed_route_options_reject_partial_tuples" in test
-assert "test_fixed_route_options_reject_partial_tuples() != 0" in test
+assert "test_fixed_width_option_lists_reject_partial_tuples" in test
+assert "test_fixed_width_option_lists_reject_partial_tuples() != 0" in test
 assert "test_static_routes_reject_malformed_trailing_tuples" in test
 assert "test_static_routes_reject_malformed_trailing_tuples() != 0" in test
 assert 'return 1U << (option_code % (sizeof(unsigned int) * 8U));' in policy

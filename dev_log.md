@@ -1,3 +1,14 @@
+## 2026-11-30 — Validate all fixed-width DHCPv4 IPv4 address lists
+
+- Parent main SHA: `098dabb5cf1c59e1c4417afebf133abf350b0518`; production `fill_envp()`, shared policy, GNU89 regression, Python source contract, session handoff and development log are committed atomically in THIS COMMIT.
+- The previous code rejected partial Router (option 3) and legacy Routes (option 33) tuples but did not apply the same check to `OPTION_IP | OPTION_LIST` options such as DNS (6), LPR (9), NIS (41), NTP (42) and WINS (44). The generic string formatter computes element counts by integer division, so a non-empty option with a trailing partial IPv4 address could be silently truncated and partially accepted.
+- Generalized the helper to `udhcpc_fixed_width_option_list_is_well_formed()` and made the production path validate every `OPTION_LIST` whose encoded type is `OPTION_IP` or `OPTION_IP_PAIR`, requiring respectively 4- or 8-byte tuple alignment. Invalid lists use the existing fail-closed `!invalid!` event value.
+- Renamed the focused regression and extended it with complete and partial DNS server arrays. The source contract now pins the generic option-list/type-driven guard and verifies invalid-sentinel handling precedes generic conversion.
+- No local checkout or local compilation is available. Exact-head BusyBox regression/source-contract, AI handoff and XY-C1 Build/TRX/artifact checks are pending at commit creation. Parent main `098dabb5cf1c59e1c4417afebf133abf350b0518` had AI docs, HTTPD auth, MiniUPnP NFQUEUE/select/UDP, 802.1x and process-inventory PASS; process umbrella and XY-C1 were still pending before this product-source change.
+- Next: inspect exact-head DHCP test and target-build Actions, repair any failures, then continue independent source work without waiting on pending jobs.
+
+---
+
 ## 2026-11-30 10:24 CST (UTC+8) — Publish AP relay temporary configs without following /tmp symlinks
 
 - Parent main SHA: `b79f1d1b41047bd4d25092d9fd14828608ec9690`.

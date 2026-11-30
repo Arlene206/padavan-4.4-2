@@ -160,10 +160,10 @@ udhcpc_subnet_mask_prefix_length(uint32_t mask, unsigned int *prefix_length)
 	return 0;
 }
 
-/* Route lists with fixed-width address tuples must not contain a
- * partial final item; the generic formatter otherwise silently drops it. */
+/* Fixed-width DHCP address lists must not contain a partial final
+ * tuple; the generic formatter otherwise silently drops trailing bytes. */
 static inline int
-udhcpc_fixed_route_list_option_is_well_formed(const uint8_t *option,
+udhcpc_fixed_width_option_list_is_well_formed(const uint8_t *option,
 					      unsigned int length,
 					      unsigned int tuple_length)
 {

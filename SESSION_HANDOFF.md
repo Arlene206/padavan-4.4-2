@@ -33,21 +33,20 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Prevent root AP relay startup from following attacker-planted symlinks in predictable temporary config files:
+Reject malformed trailing bytes in fixed-width DHCPv4 IPv4-address list options before exporting lease data:
 
-- `ap_script.sh` previously used direct shell redirection to write `/tmp/ap2g5g.txt` and `/tmp/ap2g5g`, including a recurring write from the detached AP monitor every 15 seconds. Since the script and monitor run as root and `/tmp` is shared, pre-created symlinks could redirect writes into other files.
-- This slice introduces a strict allowlisted publisher for only those two config paths. It stages in a private `mktemp` file under `/tmp`, uses mode 0600, rejects symlink/non-regular destinations, removes only an existing regular file, and uses exclusive hard-link publication so a path planted after validation is rejected rather than followed.
-- Both the foreground AP script and generated background monitor use the same publication policy. The update path exits the monitor on publication failure instead of truncating a path blindly.
-- The existing AP process-presence lock regression is extended to execute the real helper for initial publication, replacement, producer failure, allowlist rejection, directory rejection, and symlink target preservation. The Python source contract pins both helper copies and removal of direct predictable redirections.
-- No local checkout or local shell run is available; exact Process/XY-C1 Actions will provide GNU shell and target-build validation.
+- `fill_envp()` previously guarded only Router option 3 (four-byte addresses) and legacy Routes option 33 (eight-byte destination/gateway pairs). Other `OPTION_IP | OPTION_LIST` values—DNS (6), LPR (9), NIS (41), NTP (42), and WINS (44)—went directly to the generic formatter, whose element-count arithmetic can silently discard a partial final IPv4 address.
+- The production guard now derives tuple width from `OPTION_TYPE_MASK`: `OPTION_IP` lists require complete four-byte addresses; `OPTION_IP_PAIR` lists require complete eight-byte pairs. A partial tail is exported as the existing `!invalid!` sentinel so the lease-event validation path rejects the malformed configuration rather than accepting only its valid prefix.
+- The shared policy helper and regression name now describe fixed-width lists generally. The regression includes valid and partial DNS server arrays plus the existing router and legacy-route examples; the Python source contract requires the generic `OPTION_LIST`/type-driven production guard and its fail-closed ordering.
+- Zero-length options remain governed by the existing option lookup semantics; this slice addresses non-empty lists with incomplete trailing tuples. No local checkout/compiler is available; exact-head tests and firmware validation are pending.
 
 ## Verification boundary
 
-- Parent main SHA: `b79f1d1b41047bd4d25092d9fd14828608ec9690`. The AP temporary-config publisher source/test/checker slice is included atomically in THIS COMMIT; no local checkout or shell execution was available before push.
-- Exact Process lifecycle and XY-C1 firmware Actions for this slice are pending; no L3 Build/TRX/artifact or physical hardware L4 result is claimed.
-- DHCPv4 subnet-mask host policy passed on product SHA `f4ec8aab2fd0af1162cfa6eb4f910756d8adad29`; DHCPv6 Reply retry #46336930248, WAN DHCP callback #46336930250, AI docs #46336930258, MiniUPnP select #46336930385, NFQUEUE #46336930241, UDP #46336930264 and 802.1x #46336930305 passed on that SHA. Its DHCPv4 source checker #46336930318 failed only on a line-wrap-sensitive assertion, corrected by parent `b79f1d1`; exact rerun pending.
-- On AP source predecessor `34d071c`, AliDDNS #46336724366 and AI docs #46336724352 PASS; Process umbrella #46336724347 completed PASS. CA/storage directory hardening plus its fixture reset are closed.
-- Physical DHCPv4/DHCPv6 router interoperability and WAN L4 remain NOT VERIFIED.
+- Current parent main SHA: `098dabb5cf1c59e1c4417afebf133abf350b0518`. On this parent, AI handoff #46337508229, HTTPD auth/disclosure #46337508258, MiniUPnP NFQUEUE #46337508260, MiniUPnP select #46337508237, MiniUPnP UDP #46337508231, 802.1x #46337508224 and process inventory #46337508203 were PASS.
+- The parent process umbrella #46337508232 was still in progress (iperf3 fail-closed check running; remaining checks pending). Parent XY-C1 #46337508287 was still in pre-build checks with ccache running; Build XY-C1, TRX and artifact upload had not started. These results do not validate this new source commit.
+- Previous DHCPv4 source commit `f4ec8aab2fd0af1162cfa6eb4f910756d8adad29` had its host policy binary PASS; exact-head whitespace-normalized DHCP source contract on `b79f1d1b41047bd4d25092d9fd14828608ec9690` passed as run #46337087091. This slice extends the source validation from router/legacy route lists to every fixed-width IP list.
+- p910nd transient TCP accept-error regression: source SHA `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc`, exact run #46336016760 PASS (GNU89/Werror plus ASan/UBSan and source contract).
+- Physical router DHCPv4/DHCPv6 interoperability, printer hardware behavior, WAN L4 and the current XY-C1 build/TRX/artifact boundary remain NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -59,6 +58,14 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 2. Check whether DHCPv4 checker normalization on `b79f1d1` is PASS and whether predecessor product SHA `f4ec8aab` completed Build/TRX/artifact; do not wait idly on a PENDING run.
 3. Continue a separate P1 reliability/security source fix across Padavan userland after this bounded AP writer slice is green.
 4. Preserve the frozen backup and do not repeat startup recovery or legacy PR #1 review.
+
+
+## Exact first action for the next GPT
+
+1. Inspect the exact-head BusyBox udhcpc event-script regression/source-contract on this commit. Fix any compile, regression or source-contract failure before moving on.
+2. Check the exact-head XY-C1 run for Build XY-C1, TRX validation and artifact upload; also refresh the parent process umbrella result #46337508232.
+3. Continue an independent cross-userland stability/security source fix while any unrelated Actions remain pending.
+4. Preserve the frozen backup branch and do not repeat startup recovery or the closed legacy PR #1 audit.
 
 ## Mandatory end-of-session handoff checkpoint
 

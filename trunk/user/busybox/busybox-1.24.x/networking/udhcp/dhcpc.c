@@ -537,6 +537,7 @@ static char **fill_envp(struct dhcp_packet *packet)
 		uint8_t code = dhcp_optflags[i].code;
 		BITMAP *found_ptr = &FOUND_OPTS(code);
 		BITMAP found_mask = BMASK(code);
+		unsigned int option_type = dhcp_optflags[i].flags & OPTION_TYPE_MASK;
 		unsigned int subnet_prefix_length = 0;
 		if (!(*found_ptr & found_mask))
 			goto next;
@@ -563,14 +564,17 @@ static char **fill_envp(struct dhcp_packet *packet)
 				lease_seconds, lease_option != NULL);
 			*curr = xasprintf("%s=%u", opt_name,
 				(unsigned int)lease_seconds);
-		} else if (code == 0x03 || code == 0x21) {
+		} else if ((dhcp_optflags[i].flags & OPTION_LIST) &&
+			   (option_type == OPTION_IP ||
+			    option_type == OPTION_IP_PAIR)) {
 			unsigned int option_length = temp[-OPT_DATA + OPT_LEN];
-			unsigned int tuple_length = code == 0x03 ? 4U : 8U;
+			unsigned int tuple_length =
+				option_type == OPTION_IP ? 4U : 8U;
 
-			/* Router (option 3) is a list of IPv4 addresses; Routes
-			 * (option 33) is a list of IPv4 destination/gateway pairs.
-			 * Reject partial tails rather than silently dropping them. */
-			if (!udhcpc_fixed_route_list_option_is_well_formed(
+			/* Fixed-width IPv4 lists (DNS, NTP, NIS, WINS, LPR,
+			 * router, and legacy route tuples) must not have a partial
+			 * final address/pair silently discarded by the formatter. */
+			if (!udhcpc_fixed_width_option_list_is_well_formed(
 				    temp, option_length, tuple_length))
 				*curr = xasprintf("%s=!invalid!", opt_name);
 			else
