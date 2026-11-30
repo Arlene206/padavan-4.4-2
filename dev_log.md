@@ -1,3 +1,11 @@
+## 2026-11-30 14:30 UTC+8 — Align remaining RAETH resource-lifetime assertions
+
+- Parent main SHA: `12603214f6bfa0bf630c139fa59c66604fc85384`.
+- The NAPI site-count correction passed its dedicated RAETH workflow #46366406596 and AI handoff #46366406665 on `77ed2987`; the exact switch CLI rerun #46366652484 advanced through earlier checks then exposed another stale contract in `check_raeth_rx_ring_cleanup.py`.
+- That final block still expected `unregister_netdev(pseudo_dev)` inside `ei_uninit()`, and expected `unregister_netdev(netdev)` directly inside `raether_remove()`. Both are intentionally absent after the RTNL fix.
+- The checker now verifies `switch_np` release/reset in `ndo_uninit`, verifies the RTNL helper does not release the node early, and validates platform remove's helper → pseudo free → descriptor/QDMA/clock/MMIO teardown → primary free order.
+- Checker-only change. Exact-head switch CLI, RAETH and AI handoff reruns pending; XY-C1 for production SHA `20a8025e` remains a separate cross-build gate.
+
 ## 2026-11-30 14:28 UTC+8 — Correct RAETH NAPI teardown branch count
 
 - Parent main SHA: `77ed2987ff6e0c82249f860eb62b00786035c55b`.

@@ -595,8 +595,9 @@ assert gsw_remove.index("pinctrl_put(gsw->pins);") < gsw_remove.index("platform_
 assert gsw_remove.index("irq_dispose_mapping(gsw->irq);") < gsw_remove.index("platform_set_drvdata(pdev, NULL);")
 print("MTK GSW probe/remove balances DT phandle, pinctrl handle and IRQ mapping: PASS")
 
-# switch_np is acquired in probe and remains valid through ndo_stop; release
-# it on failed registration and from ndo_uninit after unregister.
+# switch_np is acquired in probe and remains valid through ndo_stop. The primary
+# platform remove path unregisters dependent and primary netdevs first; the
+# core then calls ndo_uninit with RTNL held, where the DT node is released.
 raeth_probe = function_body(RAETHER_SOURCE, "static int rather_probe(")
 switch_node_get = raeth_probe.index("ei_local->switch_np = of_parse_phandle(")
 switch_register = raeth_probe.index("ret = register_netdev(netdev);", switch_node_get)
@@ -610,19 +611,22 @@ assert "ei_local->switch_np = NULL;" in raeth_probe[switch_node_error_put:switch
 assert switch_node_error_put < probe_desc_release < probe_qdma_put
 napi_uninit = function_body(RAETHER_SOURCE, "static void ei_uninit(")
 uninit_node_put = napi_uninit.index("of_node_put(ei_local->switch_np);")
-assert uninit_node_put > napi_uninit.index("unregister_netdev(pseudo_dev);")
 assert "ei_local->switch_np = NULL;" in napi_uninit[uninit_node_put:uninit_node_put + 120]
+assert "of_node_put(ei_local->switch_np);" not in function_body(
+    RAETHER_SOURCE, "static struct net_device *raeth_unregister_devices("
+)
 
 assert "if (debug_proc_initialized)" in raeth_probe[probe_error:]
 remove_body = function_body(RAETHER_SOURCE, "static int raether_remove(")
-remove_unregister = remove_body.index("unregister_netdev(netdev);")
+remove_unregister = remove_body.index("pseudo_dev = raeth_unregister_devices(netdev);")
+remove_pseudo_free = remove_body.index("free_netdev(pseudo_dev);", remove_unregister)
 remove_desc_release = remove_body.index("fe_tx_rx_dec_release(ei_local);")
 remove_qdma_put = remove_body.index("platform_device_put(ei_local->qdma_pdev);")
 remove_clock = remove_body.index("ei_clock_disable(ei_local);")
 remove_mac_unmap = remove_body.index("iounmap(ethdma_mac_base);")
 remove_sys_unmap = remove_body.index("iounmap(ethdma_sysctl_base);")
 remove_free = remove_body.index("free_netdev(netdev);")
-assert remove_unregister < remove_desc_release < remove_qdma_put < remove_clock < remove_mac_unmap < remove_sys_unmap < remove_free
+assert remove_unregister < remove_pseudo_free < remove_desc_release < remove_qdma_put < remove_clock < remove_mac_unmap < remove_sys_unmap < remove_free
 assert "platform_get_drvdata(pdev)" in remove_body
 assert "platform_set_drvdata(pdev, NULL);" in remove_body
 assert "ei_local->qdma_pdev->dev.release" not in remove_body
