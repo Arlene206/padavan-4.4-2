@@ -28,7 +28,7 @@ PROCESS_WORKFLOW = ROOT / ".github/workflows/process-lifecycle-regression.yml"
 def check_autostart_seed_staging_avoids_unavailable_mktemp():
     source = AUTOSTART_SCRIPT.read_text()
     start = source.index("autostart_seed_storage_script()")
-    end = source.index("\\n}\\n", start)
+    end = source.index("\n# ap relay monitor", start)
     helper = source[start:end]
     test = AUTOSTART_TEST.read_text()
     assert "mktemp" not in helper
