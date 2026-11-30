@@ -56,6 +56,7 @@
 #include "httpd_body_timeout_policy.h"
 #include "httpd_select_fd_policy.h"
 #include "httpd_interface_trust_policy.h"
+#include "httpd_pidfile_policy.h"
 
 #define LOGIN_TIMEOUT		30
 #define SERVER_NAME		"httpd"
@@ -1423,7 +1424,6 @@ catch_sig(int sig)
 int
 main(int argc, char **argv)
 {
-	FILE *pid_fp;
 	struct timeval tv, io_timeout, send_timeout;
 	struct sigaction alarm_action;
 	fd_set active_rfds;
@@ -1557,10 +1557,8 @@ main(int argc, char **argv)
 	pid = getpid();
 	snprintf(log_header, sizeof(log_header), "%s[%d]", SYSLOG_ID_HTTPD, pid);
 
-	if ((pid_fp = fopen("/var/run/httpd.pid", "w"))) {
-		fprintf(pid_fp, "%d", pid);
-		fclose(pid_fp);
-	}
+	if (httpd_pidfile_publish("/var/run/httpd.pid", pid, NULL) != 0)
+		httpd_log("Unable to publish HTTPD pid file: %m");
 
 	reset_login_data();
 	load_nvram_auth();

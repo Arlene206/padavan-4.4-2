@@ -44,7 +44,7 @@ endif
 endif
 OBJS += dbapi.o
 
-httpd.o: httpd_select_fd_policy.h
+httpd.o: httpd_select_fd_policy.h httpd_pidfile_policy.h
 all: $(OBJS) Makefile
 	$(CC) -o $(EXEC) $(OBJS) $(LDFLAGS)
 	$(STRIP) $(EXEC)
