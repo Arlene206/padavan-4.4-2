@@ -1,6 +1,7 @@
 # Development log archive index
-| `docs/dev-log/2026/11/part-046.md` | 105 | 2026-11-29 exact-head LPRng checkpoint (0679c71ed31f0e4216f95361872ef66b56b46d01) → 2026-11-29 — Reject truncated WSD discovery datagrams before parsing | 117597 | 5418720c472b8e7b95b3c5fe34783677c38bc1c0 |
+| `docs/dev-log/2026/11/part-048.md` | 100 | 2026-11-30 15:12 UTC+8 — Fix p910nd source-checker assertion ordering → 2026-11-30 — Close WSDD2 signal check-to-block race | 98870 | `7c1bc498dcc662f78a3e393b678faa5563350321` |
 | `docs/dev-log/2026/11/part-047.md` | 100 | 2026-11-29 — Restore cross-session mandate after handoff validator failure → 2026-11-30 15:09 UTC+8 — Fix p910nd bounded-EINTR helper compile failure | 131547 | `f546f1489cb003c9f1d706c8f610572a3c0ab271` |
+| `docs/dev-log/2026/11/part-048.md` | 100 | 2026-11-30 15:12 UTC+8 — Fix p910nd source-checker assertion ordering → 2026-11-30 — Close WSDD2 signal check-to-block race | 98870 | `7c1bc498dcc662f78a3e393b678faa5563350321` |
 
 - Root `dev_log.md` is a rolling window of 20–119 complete records, newest first; when the next entry would make 120, archive the oldest 100 complete records verbatim and retain the newest 20 in the root.
 - Archive parts are chronological oldest-to-newest. For this rolling-window rotation, keep the 18 previous newest records from the root first, then reverse the newly appended archived records.
@@ -195,3 +196,9 @@
 
 - [part-046.md](2026-11/part-046.md) — 105 complete records in chronological order, from **2026-11-29 exact-head LPRng checkpoint (0679c71ed31f0e4216f95361872ef66b56b46d01)** through **2026-11-29 — Reject truncated WSD discovery datagrams before parsing**; 117597 UTF-8 bytes; exact Git blob SHA recorded in the archive table above.
 - The pre-rotation root `dev_log.md` contained 124 dated records (source blob `9e23a7a3a50cb0f5505ab605de3302ddf64ad53e`). The oldest 105 records are preserved verbatim; the root retains the newest 19 existing records plus this rotation milestone (20 total).
+
+
+## 2026-11-30 — Rotate the root development log
+
+- [part-048.md](2026/11/part-048.md) — 100 complete records preserved verbatim in chronological order, from **2026-11-30 15:12 UTC+8 — Fix p910nd source-checker assertion ordering** through **2026-11-30 — Close WSDD2 signal check-to-block race**; 98870 UTF-8 bytes; exact Git blob SHA recorded in the archive table above.
+- The pre-rotation root `dev_log.md` contained 120 dated records (source blob `943d95bb529368c073d230bc251184a58fec0049`). The oldest 100 records are preserved verbatim in part-048; the newest 20 complete records remain at the root, followed by the new networkmap build-fix record.

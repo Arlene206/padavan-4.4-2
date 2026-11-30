@@ -385,6 +385,8 @@ assert "struct timeval arp_timeout = {2, 0};" in source[source.index("nmap_itera
 
 assert "extern unsigned int scan_now;" in shared
 assert "OBJS = function.o networkmap.o" in src_makefile
+assert src_makefile.index("all: $(EXEC)") < src_makefile.index("networkmap.o: networkmap_lease_file_policy.h")
+assert src_makefile.index("all: $(EXEC)") < src_makefile.index("$(EXEC): $(OBJS)")
 assert "$(eval $(call BuildPackage,networkmap))" in package_makefile
 assert "$(INSTALL_BIN) $(PKG_BUILD_DIR)/networkmap $(ROMFSDIR)/usr/sbin/networkmap" in package_makefile
 assert "+= networkmap" in user_makefile

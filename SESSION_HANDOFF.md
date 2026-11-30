@@ -7,24 +7,24 @@
 
 ## Verified milestones
 
-- HTTPD web_ex VPN lease hardening `e08b22f5`: HTTPD #46453678993, AI #46453678895, HTTPD security #46453679139 and Process inventory #46453679111 PASS. MiniUPnP select/NFQUEUE/UDP, 802.1x, NVRAM, AdGuardHome, AliyunDrive and FRP companion runs PASS. XY-C1 #46453678866 was still in progress at last poll.
-- Shared POSIX file-lock source hardening is in parent `0e7ef8ba`. Its exact test run #46455235400 failed at compilation because the test omitted `<errno.h>`; this follow-up adds that header only. The production file-lock implementation did not fail compilation.
+- HTTPD web_ex VPN lease hardening `e08b22f5`: HTTPD #46453678993, AI #46453678895, HTTPD security #46453679139 and Process inventory #46453679111 PASS. MiniUPnP select/NFQUEUE/UDP, 802.1x, NVRAM, AdGuardHome, AliyunDrive and FRP companion runs PASS. XY-C1 #46453678866 FAILED at ROMFS assembly because the networkmap package's dependency-only rule was GNU make's default target; only `networkmap.o` was built, so `networkmap` could not be installed. This commit repairs the default-goal ordering.
+- Shared POSIX file-lock hardening is in `0e7ef8ba`; its test-header correction is `22039e5a`. Exact shared file-lock run #46455572347 PASS on `22039e5a`; the earlier #46455235400 compile failure was only the missing test `<errno.h>` include.
 - Earlier HTTPD DNSMasq/VPN lease, NAT output pipe and LPRng Checkread FIFO regressions are recorded in the preserved history.
 
 ## Active task
 
-- Correct the shared-file-lock regression build failure by adding the missing `<errno.h>` include. Verify exact host Action on this correction.
-- Then resume the HTTPD `sys_script()` dangling environment pointer: local `char path_env[64]` passed to `putenv()` outlives the function only until stack reuse. Proposed fix is `setenv("PATH", SYS_EXEC_PATH_OPT, 1)` with fail-closed handling and a source-contract regression.
+- The current source slice repairs `trunk/user/networkmap/src/Makefile`: the dependency-only `networkmap.o:` rule preceded `all: $(EXEC)`, so plain `make` stopped after compiling one object and ROMFS later failed to install the missing executable. The default goal now points to the link target; `scripts/check_networkmap_signals.py` pins the ordering.
+- Next source issue: `trunk/user/httpd/src/web_ex.c::sys_script()` passes stack-local `path_env` to `putenv()`. Replace the borrowed stack buffer with `setenv("PATH", SYS_EXEC_PATH_OPT, 1)`, fail closed if environment update fails, and add a source-contract regression to the HTTPD security workflow.
 
 ## Verification boundary
 
-- The shared-file-lock follow-up is not yet committed or verified.
-- XY-C1 for `e08b22f5` was still in progress at last poll; the next production-source commit requires its own exact Build/TRX/artifact run.
+- Shared file-lock regression #46455572347 PASS on `22039e5a`.
+- The networkmap default-goal correction is the current production source delta; dedicated networkmap source-contract CI and exact-SHA XY-C1 Build/TRX/artifact are pending. L3 is not verified until all three firmware steps pass on the same source SHA.
 - Hardware L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-Check the exact shared-file-lock rerun and the outstanding XY-C1 result; then implement the HTTPD syscmd PATH lifetime fix. Continue independent tasks without repeating startup recovery or touching the backup branch.
+Check the exact networkmap signal-regression and XY-C1 Build/TRX/artifact runs for the default-goal fix. Then implement the HTTPD `sys_script()` PATH environment lifetime fix with a source-contract regression. Continue independent work without repeating startup recovery or touching the backup branch.
 
 ## Mandatory handoff checkpoint
 

@@ -459,6 +459,7 @@ Current implementation checkpoint (2026-11-23):
 - Uploaded planet transaction cleanup follow-up: found an EXIT-trap registration gap if the pre-read of the previous NVRAM value failed after `.planet-import.*` creation. Cleanup now registers before the first fallible read, and rollback is gated on explicit publish/delete pending state; added NVRAM-get fault injection, preserving old file/NVRAM and upload, and checking no stage directory leaks. Exact-head verification pending.
 
 ## Priority queue
+- P1 — Verify the networkmap default executable link target on exact-SHA XY-C1 Build/TRX/artifact; then fix the HTTPD `sys_script()` PATH lifetime bug.
 - P2 — Harden shared `file_lock()` against symlink/hard-link substitution; verify GNU89 regression and exact-SHA XY-C1 Build/TRX/artifact.
 - VERIFIED L2 — Samba passdb child wait bounded EINTR and fenced exact-child cleanup; regression #46217580750 and AI #46217580689 PASS on 30d502. XY-C1 L3 still pending.
 - VERIFIED L3 — UQMI/libubox reaper: exact source e83e2155 passed USB WDM/NDIS #46218657303, Process #46218657159, NVRAM #46218657172 and XY-C1 Build/TRX/artifact #46218657178; AI docs #46218797319 passed on docs-only descendant bdcb90c.
