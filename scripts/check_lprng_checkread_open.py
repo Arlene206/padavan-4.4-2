@@ -36,8 +36,8 @@ assert "stat(path" not in policy
 assert "lstat(" not in policy
 
 
-checkwrite_start = source.index("\\nint Checkwrite(")
-checkwrite_end = source.index("\\nint Checkwrite_timeout(", checkwrite_start)
+checkwrite_start = source.index(chr(10) + "int Checkwrite(")
+checkwrite_end = source.index(chr(10) + "int Checkwrite_timeout(", checkwrite_start)
 checkwrite = source[checkwrite_start:checkwrite_end]
 assert "lprng_checkwrite_get_flags(fd, &mask, &err)" in checkwrite
 assert "mask = fcntl( fd, F_GETFL, 0 )" not in checkwrite

@@ -1,3 +1,11 @@
+## 2026-12-01 — Correct LPRng Checkwrite source-contract function boundary
+
+- The Checkwrite errno change was committed at `f16f87f673ba8249e3c5f61381778c4cd89fa50d`. Review immediately found its Python checker searched for the two-character sequence `\\n` rather than a newline at the function boundary. The production helper and C regression are unchanged by this follow-up.
+- Replaced the escaped matcher with `chr(10)` boundaries and renamed the workflow step to reflect both Checkread and Checkwrite contracts. Run #46473671355 on the preceding SHA had not yet reached the source-check step when observed; its exact outcome should be recorded after completion. Exact checker rerun pending.
+- XY-C1 #46473671169 on production SHA `f16f87f673ba8249e3c5f61381778c4cd89fa50d` was still in progress before Build at last poll. This is a checker-only follow-up.
+
+---
+
 ## 2026-12-01 — Preserve LPRng Checkwrite F_GETFL errno
 
 - `Checkwrite()` saved `errno` after `open()`, but a later `fcntl(F_GETFL)` failure only set the failure status. Its final cleanup restored the stale open-time errno, hiding the descriptor-flag error.

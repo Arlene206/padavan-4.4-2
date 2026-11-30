@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Verify Checkread source contract
+      - name: Verify Checkread and Checkwrite source contracts
         run: python3 scripts/check_lprng_checkread_open.py
       - name: Compile GNU89 ASan/UBSan Checkread regression
         run: |

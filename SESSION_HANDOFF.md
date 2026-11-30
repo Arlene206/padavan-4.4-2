@@ -22,14 +22,14 @@
 
 - FRP L2 passed on exact source-contract SHA `509c99cfc94f97388ad8b325c3652f74de16e37c`; XY-C1 L3 passed on product SHA `efd37cde924b523317c09f55387f9e5599875d81`.
 - U2EC #46471115998 and AI handoff #46471115827 passed on `cde7ac488a7fcb414ae708ddd1832954b01e22a5`; XY-C1 #46470102747 passed Build/TRX/artifact on U2EC production SHA `4240a11e6d698dbdd809ac95abfc27c65d5f3a2b`.
-- BusyBox IPv6-only and dual-stack actual-source packet-info fixtures passed in XY-C1 #46472408495 on `5f29275f63e1d20136e48df6069e600b2979cf1f`. Build XY-C1 was IN_PROGRESS at last check and TRX/artifact pending; do not claim L3 until those steps pass on the same production-source SHA.
-- AI handoff size correction `c9f28be77130e9772b4fe8961dbdb2a93cf33fa3` reduced the roadmap to 130247 bytes; exact AI handoff #46473082006 PASS.
-- LPRng Checkread FIFO workflow #46450143082 passed on checker-correction SHA `431ab00e4d344466cf7d251dffecf5281c52bde0`. New Checkwrite errno regression, source contract and same-source XY-C1 verification are pending.
-- Physical router L4, all target uClibc runtime variants and live DHCPv6 interoperability remain unverified.
+- BusyBox IPv6-only and dual-stack actual-source packet-info fixtures passed in XY-C1 #46472408495 on `5f29275f63e1d20136e48df6069e600b2979cf1f`; Build was still IN_PROGRESS and TRX/artifact pending at last poll.
+- AI handoff size correction `c9f28be77130e9772b4fe8961dbdb2a93cf33fa3` reduced roadmap to 130247 bytes; exact AI handoff #46473082006 PASS.
+- LPRng Checkread + Checkwrite run #46473671355 was triggered on `f16f87f673ba8249e3c5f61381778c4cd89fa50d`. The Checkwrite source-checker used an escaped literal backslash-n instead of a newline when locating the function; this follow-up corrects the boundary matcher and workflow label. Exact rerun is pending.
+- LPRng Checkwrite errno test and source change are on `f16f87f6`; same-source XY-C1 #464736711## Exact first action for the next GPT
 
-## Exact first action for the next GPT
+Inspect the exact-head LPRng rerun triggered by this checker-only correction. Require source contract, GNU89/Werror/ASan/UBSan compile, and FIFO/regular-file plus Checkwrite errno runtime to pass. Inspect XY-C1 #46473671169 for production SHA `f16f87f673ba8249e3c5f61381778c4cd89fa50d`; require Build, TRX and artifact upload to pass before claiming L3. Diagnose any first causal failure, then continue an independent userland reliability/security slice without repeating startup recovery or touching the frozen backup.
 
-Check this commit's LPRng Checkread/Checkwrite workflow: source contract, GNU89/Werror/ASan/UBSan compile, and FIFO/regular-file plus Checkwrite errno tests must all pass. Check exact-head XY-C1 and require Build, TRX and artifact upload on the same production-source SHA; this rebuild also covers the BusyBox UDP transport fixes. Diagnose the first causal failure without weakening assertions, then continue another independent userland stability/security slice. Do not repeat startup recovery or touch the frozen backup.
+ausal failure without weakening assertions, then continue another independent userland stability/security slice. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
