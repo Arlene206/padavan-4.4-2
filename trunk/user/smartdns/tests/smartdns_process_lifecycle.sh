@@ -359,9 +359,40 @@ ADDBYBY_NVRAM_WRITES=0
 sdns_enable=0
 hosts_type=SmartDNS
 action=start
+
+# BusyBox pidof can miss a live process when procfs enumeration is incomplete.
+# The shared scanner must find Adbyby by its /proc/PID/stat comm before the
+# caller decides whether DNS ownership needs to move.
+write_proc_stat 2450 adbyby 24500
+PIDOF_STATUS=1; PIDOF_OUTPUT=
+Change_adbyby || fail "procfs-discovered Adbyby did not permit its DNS ownership transition"
+[ "$ADDBYBY_NVRAM_READS" -eq 2 ] || fail "procfs-discovered Adbyby did not read both owner settings"
+[ "$ADDBYBY_NVRAM_WRITES" -eq 1 ] || fail "procfs-discovered Adbyby did not persist the DNS owner"
+[ "$hosts_type" = dnsmasq ] || fail "procfs-discovered Adbyby left DNS ownership on SmartDNS"
+pass "procfs discovers live Adbyby omitted by pidof"
+rm -rf "$SMARTDNS_PROC_ROOT/2450"
+
+ADDBYBY_NVRAM_READS=0
+ADDBYBY_NVRAM_WRITES=0
+hosts_type=SmartDNS
 PIDOF_STATUS=1; PIDOF_OUTPUT=
 Change_adbyby || fail "confirmed-absent Adbyby was not a safe no-op"
 [ "$ADDBYBY_NVRAM_READS" -eq 0 ] || fail "absent Adbyby triggered NVRAM reads"
+
+# An incomplete procfs entry makes absence UNKNOWN and must not change DNS.
+mkdir -p "$SMARTDNS_PROC_ROOT/2451"
+: > "$SMARTDNS_PROC_ROOT/2451/stat"
+if Change_adbyby; then
+    fail "incomplete Adbyby procfs inventory was accepted as absent"
+else
+    adbyby_status=$?
+fi
+[ "$adbyby_status" -eq 2 ] || fail "incomplete Adbyby procfs inventory returned $adbyby_status"
+[ "$ADDBYBY_NVRAM_READS" -eq 0 ] || fail "unknown Adbyby procfs state read DNS settings"
+[ "$ADDBYBY_NVRAM_WRITES" -eq 0 ] || fail "unknown Adbyby procfs state wrote NVRAM"
+rm -rf "$SMARTDNS_PROC_ROOT/2451"
+pass "incomplete Adbyby procfs inventory fails closed"
+
 for mode in unknown empty_success inconsistent malformed; do
     case "$mode" in
         unknown) PIDOF_STATUS=2; PIDOF_OUTPUT= ;;

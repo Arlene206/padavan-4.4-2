@@ -1,3 +1,11 @@
+## 2026-11-30 — Confirm Adbyby with shared procfs tri-state when pidof misses it
+
+- Defect: `smartdns_named_process_state()` treated BusyBox `pidof` status 1 with empty output as confirmed ABSENT, despite the shared lifecycle contract documenting that this status can also mean an incomplete procfs scan. `Change_adbyby()` could therefore skip the required DNS-owner transition while an Adbyby process was live but omitted by `pidof`.
+- Route the name-only Adbyby probe through shared `pl_process_state`. Extend the process-lifecycle regression with a synthetic live Adbyby entry omitted by `pidof` (must still perform the ownership transition) and a malformed/incomplete procfs entry (must return UNKNOWN and leave NVRAM untouched).
+- Exact process-lifecycle and XY-C1 validation for this production helper change are pending on the new SHA. No firmware-build or hardware L4 result is claimed.
+
+---
+
 ## 2026-11-30 — Verify same-process SysV semaphore reinitialization
 
 - The existing public-API regression proved that a forked child attaching to a parent-held SysV binary semaphore does not release the parent's lock. Added a same-process repeated `bin_sem_init()` call immediately after `bin_sem_wait()`, asserting `GETVAL` remains zero before and after reinitialization.

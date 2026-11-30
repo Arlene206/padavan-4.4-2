@@ -36,8 +36,12 @@ named_state = body(helper, 'smartdns_named_process_state()\n{', '\n}\n\n# Return
 process_state = body(helper, 'smartdns_process_state()\n{', '\n}\n\n# Return 0 when absent')
 process_identity = body(helper, 'smartdns_process_identity()\n{', '\n}\n\n# pidof supplies')
 stop_state = body(helper, 'smartdns_stop_process()\n{', '\n}')
-assert '_smartdns_name=$1' in named_state
-assert 'pidof "$_smartdns_name"' in named_state
+assert '[ "$#" -eq 1 ] || return 2' in named_state
+assert 'command -v pl_process_state' in named_state
+assert '. "$_smartdns_shared_process_lib" || return 2' in named_state
+assert 'PL_PROC_ROOT="${SMARTDNS_PROC_ROOT:-/proc}" pl_process_state "$_smartdns_name"' in named_state
+assert "procfs discovers live Adbyby omitted by pidof" in test
+assert "incomplete Adbyby procfs inventory fails closed" in test
 change_adbyby = body(script, 'Change_adbyby () {', "\n}\n\nChange_dnsmasq")
 assert 'smartdns_named_process_state adbyby' in change_adbyby
 assert 'Cannot determine Adbyby process state' in change_adbyby

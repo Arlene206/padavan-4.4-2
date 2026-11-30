@@ -2,31 +2,26 @@
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main for this slice: `34323bd2f85d58666d827d4757ce680cee8ed123`. Main-only complete-tree commits, one parent SHA, non-forced expected-SHA ref update. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Startup recovery is complete; do not repeat it.
-- The full chronological `dev_log.md` history is intact; prepend future entries, never replace the history.
+- Repository `Arlene206/padavan-4.4-2`; parent main for the current SmartDNS source slice: `4d7ce9346336a72d319e9cb8740ca61ead727369`. Direct-main complete-tree atomic commits; expected-SHA, non-forced ref update only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Startup recovery already completed; do not repeat it.
+- `dev_log.md` history is preserved (95 newest-first entries after this slice); future entries must be prepended, never replace prior history.
 
 ## Exact-SHA evidence
 
-- COMGT run #46505897312 on `34323bd2f85d58666d827d4757ce680cee8ed123` PASS. The checker now preserves meaningful whitespace inside format strings when inspecting `printwhere()`, `dodump()` and `serror()`; all source-contract checks completed.
-- AI handoff contract #46505897392 on `34323bd2f85d58666d827d4757ce680cee8ed123` PASS. MiniUPnP NFQUEUE #46505897457, UDP #46505897308, select #46505897299 and 802.1x #46505897505 also PASS.
-- FRP lifecycle #46504514173 and AI docs #46504514015 PASS on `1bf8548fc9901b666e8918079a301eb38f0a851b`.
-- XY-C1 L3 is verified on production SHA `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06`, run #46503842297: Build XY-C1, TRX verification and artifact upload all SUCCESS. Artifact ID `15418413774`, 12,877,945 bytes, not expired. This does not claim L3 for later docs/test-only descendants or physical router L4.
-- Shared SysV semaphore P2 is the next focus. Existing test already proves a child process attaching to a held semaphore does not reset it; this slice adds same-process repeated-init coverage before the fork attach. The dedicated workflow watches this test path.
+- Shared POSIX file-lock and SysV binary semaphore regression #46506352955 PASS on `4d7ce9346336a72d319e9cb8740ca61ead727369`; the new same-process reinitialization test plus existing cross-process attach/held-lock tests all passed. AI handoff contract #46506353059 PASS.
+- NVRAM transaction-boundary audit #46506352840 PASS on `4d7ce9346336a72d319e9cb8740ca61ead727369`, including raw userland/ioctl and kernel-caller checks.
+- COMGT source-contract/regression #46505897312 PASS on `34323bd2f85d58666d827d4757ce680cee8ed123`; AI handoff #46505897392 PASS.
+- FRP lifecycle #46504514173 and AI handoff #46504514015 PASS on `1bf8548fc9901b666e8918079a301eb38f0a851b`.
+- XY-C1 Build, TRX verification and artifact upload all PASS on production-input SHA `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06`, run #46503842297; artifact ID `15418413774` (12,877,945 bytes). L3 evidence is tied only to that production SHA; no later-source L3 or physical-router L4 claim.
 
-## Active task
+## Current source slice
 
-- Verify `bin_sem_init()` re-entry semantics under a live lock. After `bin_sem_wait()`, call `bin_sem_init()` again in the same process and assert `GETVAL` remains 0; then preserve the existing child-process attach and GETVAL assertions. This checks both same-process and cross-process EEXIST attach paths without referencing private global `semid_bs`.
-- Run the dedicated GNU89/Werror ASan/UBSan `shared-file-lock-regression` workflow on the exact commit. Only after PASS, update the P2 roadmap item to VERIFIED L2. No firmware-build or hardware L4 claim is needed for this isolated host regression.
-
-## Verification boundary
-
-- Current COMGT source-contract and host regression are exact-SHA PASS on `34323bd2f85d58666d827d4757ce680cee8ed123`.
-- The shared SysV regression change is pending its dedicated exact-head workflow.
-- Existing XY-C1 L3 evidence remains tied to `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06`; no later firmware-input SHA is implied.
+- SmartDNS defect: `smartdns_named_process_state()` used `pidof` status 1 with empty output as authoritative ABSENT, even though the shared lifecycle helper explicitly treats this BusyBox result as ambiguous until procfs has been scanned.
+- The helper now delegates to shared `pl_process_state`. The regression adds two cases: a live synthetic Adbyby process missed by `pidof` must still trigger the correct DNS ownership transition; an incomplete numeric proc entry must return UNKNOWN and make no NVRAM changes.
+- Parent main is `4d7ce9346336a72d319e9cb8740ca61ead727369`; exact process-lifecycle and XY-C1 push Actions for this production-source SHA are pending. Check their exact `head_sha` results before transferring any verification claim.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head shared-file-lock Actions. Fix any sanitizer/test failure without weakening the live-lock assertions. If PASS, mark the SysV P2 as verified L2 and continue with the next concrete stability/security issue. If pending, work an independent issue rather than waiting. Do not repeat startup recovery or touch the frozen backup.
+- Fetch live main, then inspect exact-SHA process-lifecycle and XY-C1 Actions for this SmartDNS helper change. Diagnose any regression/checker failure from the exact job log. If either workflow is pending, continue another independent userland/kernel stability issue rather than waiting. Do not rerun the completed bootstrap, and never modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 
