@@ -1,3 +1,13 @@
+## 2026-11-30 — Keep WSDD2 signal handling async-signal-safe
+
+- Found a termination/restart stability bug in `trunk/user/wsdd2/src/wsdd2.c`: the SIGINT/SIGHUP/SIGTERM handler called `strsignal()` and `DEBUG()`. The DEBUG macro performs stdio writes (`fprintf()`/`putc()`) and `syslog()` while executing asynchronously; interruption of another libc/logging operation could deadlock or corrupt process state.
+- Reduced the handler to the existing `volatile sig_atomic_t` state updates only. SIGHUP still requests a service restart (1); SIGINT/SIGTERM still request termination (2). No signal-time logging or non-async-signal-safe helper remains.
+- Added an exact source-contract regression for the handler body and signal registration plus a dedicated push/PR workflow. XY-C1's existing `trunk/user/wsdd2/**` production-input trigger already covers the changed source.
+- Parent main SHA `5f2392a54d088d0e6f06d21dd46a2c9cc4c12ec4`: DHCPv6 IA regression #46434234461 PASS; Process inventory #46434234554 PASS; AI docs #46434234938 PASS; WAN DHCP #46434234454, 802.1x #46434234478, MiniUPnP UDP #46434234476, NFQUEUE #46434234460 and select #46434234365 PASS. NVRAM #46434234501, USB storage #46434234469 and XY-C1 #46434234465 were still running at last poll.
+- Exact-head WSDD2 signal-safety/Process/AI/XY-C1 runs are pending on the new commit. No local test/build or physical router L4 is claimed.
+
+---
+
 ## 2026-11-30 — Keep DHCPv6 IA cleanup alive when the interface disappears
 
 - Found a fatal cleanup path in BusyBox DHCPv6: `ifaddrconf()` called `xioctl(SIOGIFINDEX)`; its fatal wrapper terminated dhcp6c when an interface disappeared before IA address removal, bypassing the normal cleanup/retry state machine.

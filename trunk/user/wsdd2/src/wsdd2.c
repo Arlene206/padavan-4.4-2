@@ -518,7 +518,7 @@ static int netlink_recv(struct endpoint *ep)
 
 static void sighandler(int sig)
 {
-	DEBUG(0, W, "%s received.", strsignal(sig));
+	(void)sig;
 	switch (sig) {
 	case SIGHUP:
 		restart = 1;
