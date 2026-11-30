@@ -2,31 +2,33 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Current `main`: `4529f804a9b66a2617013c563cafe4c482a11dd2` (`fix(httpd): bound NVRAM header length before signed conversion`).
+- Repository: `Arlene206/padavan-4.4-2`. Current `main`: `070e6a8fe9bf35e5e4c7f60474a7fea368311c3c` (`fix(busybox): prevent tar overwrite symlink truncation`).
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it read-only.
 - Startup protocol and handoff recovery were completed once. Do not repeat bootstrap, protocol reads, or audits of completed work.
-- Main updates use complete Git trees, one logical commit at a time, `force:false` and `expected_sha`; no partial multi-file commits or force-pushes.
+- Source changes use complete Git trees, one logical commit per slice, `force:false` and `expected_sha`; no partial multi-file commits or force-pushes.
 
 ## Active task
 
-1. **HTTPD firmware image-header alignment safety.** `upload.c::check_header_image()` no longer dereferences the multipart receive buffer through a potentially unaligned `image_header_t *`. The byte-wise parser lives in `trunk/user/httpd/src/httpd_upload_image_header.h`, validates big-endian magic and product ID, and checks payload/header length addition against `LONG_MAX`. Tests force a misaligned buffer and cover valid headers, product mismatch, truncation and invalid magic. Source/refactor commits: `b979929ff3de8b06b01e0ffa5b3ca60521e7e508` and `9ba937438a174eb9f6eea737024651e098562f47`; checker correction: `ea7d38e3758f2837493c8f7050aa97c6d8481f36`.
-2. **HTTPD NVRAM profile length overflow.** Legacy `HDR1` stores a full 32-bit profile length while the HTTPD upload API carries it in signed `long`; values above `LONG_MAX` on 32-bit router builds previously converted to a negative length. Added `httpd_upload_nvram_header.h` to validate legacy `HDR1` before conversion while preserving the `HDR2` 24-bit length format. Regression simulates a 32-bit signed-long limit on a 64-bit host and checks upper-bound acceptance, overflow rejection/output preservation, HDR2 masking and invalid arguments. Commit: `4529f804a9b66a2617013c563cafe4c482a11dd2`.
-3. **COMGT serial-write EINTR safety.** In `writecom()`, each one-byte `write()` previously treated `EINTR` as a fatal modem I/O error. `comgt_write_byte_with()` now retries only interrupted writes, preserves real errors, maps zero-byte writes to `EIO`, and returns 1 on success to preserve the existing caller contract. Tests inject one `EINTR` before success, exercise a real pipe byte (`0x80`), and verify `EPIPE`, zero-write and invalid-argument handling. Commit: `8eb11cabb2ce04bd1955350886da144a5fa5e9f6`.
-4. **Concurrent Process checker correction.** `d220bf858a1ceed6d8eaa239a07311e2d7fe8493` aligned the lifecycle checker with the source declaration layout; exact Process run `#46523689896` passed. The MiniUPnP firmware-stop gate, USB SCSI/MMC identity validation, HW NAT selector range check, USB leading-zero alias rejection and VSFTPD descriptor identity checks remain in main history.
+1. **BusyBox tar overwrite symlink/hardlink safety.** `tar --overwrite` sets `ARCHIVE_O_TRUNC`; before this fix, the extraction path skipped leaf unlink and opened regular output with `O_TRUNC`. A preceding archive symlink member could therefore redirect a later same-name regular member outside the extraction tree, and a hardlink leaf could truncate a shared inode. `data_extract_all.c` now routes both `ARCHIVE_UNLINK_OLD` and `ARCHIVE_O_TRUNC` through safe leaf `unlink()`, then retains `O_EXCL` creation. Removing a symlink unlinks the link itself; removing a hardlink only drops that directory entry. Regression covers symlink target preservation, hardlink inode preservation and missing targets. Commit: `070e6a8fe9bf35e5e4c7f60474a7fea368311c3c`.
+2. **HTTPD firmware image-header alignment.** Byte-wise big-endian decoding replaced an unaligned `image_header_t *` dereference; tests force misalignment and cover magic/product/length rejection. Commits: `b979929ff3de8b06b01e0ffa5b3ca60521e7e508`, `9ba937438a174eb9f6eea737024651e098562f47`; checker correction `ea7d38e3758f2837493c8f7050aa97c6d8481f36`.
+3. **HTTPD NVRAM profile length overflow.** The legacy `HDR1` 32-bit length is bounded against signed `long` before conversion; `HDR2` 24-bit masking remains compatible. Commit: `4529f804a9b66a2617013c563cafe4c482a11dd2`.
+4. **COMGT serial-write EINTR safety.** `writecom()` retries interrupted one-byte writes and preserves real errors / caller success semantics. Commit: `8eb11cabb2ce04bd1955350886da144a5fa5e9f6`.
+5. The earlier MiniUPnP firmware-stop gate, USB SCSI/MMC identity/canonical-alias checks, HW NAT selector bounds, VSFTPD descriptor/inode validation and Process checker correction are in main history; do not re-audit without a new failing case.
 
 ## Verification boundary
 
-- Exact SHA `4529f804a9b66a2617013c563cafe4c482a11dd2`: HTTPD security `#46525448176`, AI handoff `#46525448215`, Process inventory `#46525448015`, and USB storage `#46525448188` PASS. NVRAM transaction audit `#46525447996` was still in progress, as was XY-C1 `#46525449024` at `Build XY-C1` (TRX and artifact steps pending).
-- Exact source SHA `8eb11cabb2ce04bd1955350886da144a5fa5e9f6`: COMGT regression `#46525067135`, Process inventory `#46525067261`, and NVRAM transaction boundary `#46525067124` PASS. Its XY-C1 run `#46525066928` was still building at the last poll.
-- HTTPD checker-fix run `#46524630680` and AI handoff `#46524630873` passed on `ea7d38e3758f2837493c8f7050aa97c6d8481f36`. The earlier `#46524082033` failure was a stale checker assertion expecting a literal backslash-n; later checker fix passed.
-- Earlier production SHA `b979929ff3de8b06b01e0ffa5b3ca60521e7e508` completed XY-C1 Build, TRX and artifact upload in run `#46523508978`. Artifact `15428452528`, name `XY-C1-firmware-b979929ff3de8b06b01e0ffa5b3ca60521e7e508`, size 12,877,290 bytes. This L3 result applies only to that older SHA, not current main.
-- The isolated COMGT EINTR helper smoke test passed locally under GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. GitHub-hosted host tests pass; no physical-router runtime, flash procedure or hardware L4 claim is made.
+- Exact current SHA `070e6a8fe9bf35e5e4c7f60474a7fea368311c3c`: HTTPD Authentication/Security `#46527247259` PASS; Process lifecycle inventory `#46527247240` PASS; USB storage hotplug `#46527247227` PASS; NVRAM transaction audit `#46527247281` PASS; AI handoff `#46527247125` PASS.
+- The USB storage run `#46527247227` compiled BusyBox 1.24.x at this exact SHA; log shows `CC archival/libarchive/data_extract_all.o` and the BusyBox/ash lifecycle suite completed successfully. HTTPD security's GNU89/Werror policy suite also compiled and ran `safe_extract_path.c`; isolated GNU89/Werror/ASan/UBSan overwrite-symlink/hardlink smoke test passed locally.
+- Exact production SHA `4529f804a9b66a2617013c563cafe4c482a11dd2` completed XY-C1 `#46525449024`: Build XY-C1 PASS, TRX verification PASS, artifact upload PASS. Artifact `15430750379`, `XY-C1-firmware-4529f804a9b66a2617013c563cafe4c482a11dd2`, 12,877,441 bytes. This L3 result applies to `4529...`, not current main `070e...`; current SHA's BusyBox source was host-built and tested but no exact-SHA XY-C1 run was triggered by these path filters.
+- HTTPD image-header checker-fix run `#46524630680` and AI handoff `#46524630873` PASS on `ea7d38e3758f2837493c8f7050aa97c6d8481f36`.
+- COMGT `#46525067135`, Process inventory `#46525067261`, and NVRAM boundary `#46525067124` PASS on `8eb11cabb2ce04bd1955350886da144a5fa5e9f6`.
+- No physical-router runtime, flash operation, or hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 run `#46525449024` and NVRAM run `#46525447996` for exact SHA `4529f804a9b66a2617013c563cafe4c482a11dd2`. On XY-C1 success, verify Build, TRX and artifact upload and record the artifact ID/name/size before marking current main L3. On failure, inspect exact job logs and fix the cause.
-2. Continue one independent stability/security source slice while a workflow is pending; do not wait idly. Do not re-audit VSFTPD uploads, USB SCSI/MMC identity, canonical storage aliases, HW NAT selector bounds, MiniUPnP firmware-stop gating, HTTPD image/NVRAM header length checks or COMGT EINTR writes absent a new concrete defect.
-3. Keep the backup branch frozen. After each material source slice, prepend `dev_log.md` and keep this handoff exact-SHA accurate; preserve the complete historical ledger.
+1. Continue to the next independent source defect. The archive overwrite fix has exact-SHA regression, full BusyBox host compilation and storage lifecycle CI PASS; do not re-audit it without new evidence.
+2. Keep the backup branch frozen. Before every write, refresh live `main`, inspect touched-path changes, create all blobs and a complete tree on that exact parent, then update the ref with `force:false` and `expected_sha`.
+3. Preserve the exact L3 boundary above: `4529...` is production Build/TRX/artifact verified; current `070e...` is L2 host/build/test verified but not full XY-C1 verified. When a matching production build becomes available, record its exact SHA and all three steps.
 
 ## Mandatory handoff checkpoint
 

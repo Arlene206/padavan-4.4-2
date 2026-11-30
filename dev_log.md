@@ -1,3 +1,10 @@
+## 2026-11-30 — Prevent BusyBox tar --overwrite symlink and hardlink truncation
+
+- `tar --overwrite` sets `ARCHIVE_O_TRUNC`, which previously bypassed old-leaf unlinking and opened archive members with `O_TRUNC`. A symlink member followed by a same-name regular member could write through the symlink; an existing hardlink could truncate its shared inode. Treat `ARCHIVE_O_TRUNC` as an unlink-old policy and keep `O_EXCL` for creation. `unlink()` acts on the directory entry itself and a racing replacement is rejected by exclusive create.
+- Added regressions proving a symlink's target contents and a hardlink's shared inode survive overwrite cleanup. Exact HTTPD security `#46527247259`, BusyBox/storage hotplug `#46527247227` (includes compilation of `archival/libarchive/data_extract_all.o` and ash lifecycle regressions), Process `#46527247240`, NVRAM `#46527247281`, and AI handoff `#46527247125` all PASS on `070e6a8fe9bf35e5e4c7f60474a7fea368311c3c`. Full XY-C1 Build/TRX/artifact PASS remains verified on parent production SHA `4529f804a9b66a2617013c563cafe4c482a11dd2`, not on current main.
+
+---
+
 ## 2026-11-30 — Bound HTTPD legacy NVRAM profile length before signed conversion
 
 - Legacy `HDR1` upload headers carry an unsigned 32-bit profile length, but HTTPD stores the decoded value in signed `long`. On 32-bit router builds, values above `LONG_MAX` could become negative and corrupt upload-length handling. Added a shared length decoder that rejects unrepresentable `HDR1` lengths while retaining `HDR2`'s intentional low-24-bit encoding.

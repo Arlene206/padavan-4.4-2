@@ -1,3 +1,10 @@
+## 2026-11-30 — Prevent BusyBox tar --overwrite from following symlink and hardlink leaves
+
+- `tar --overwrite` used `ARCHIVE_O_TRUNC`, which bypassed `ARCHIVE_UNLINK_OLD` and opened existing leaves with `O_TRUNC`. A crafted archive could place a symlink before a same-name regular member and redirect a root extraction write; an existing hardlink could also share the truncated inode. `data_extract_all.c` now applies the unlink-old path to `ARCHIVE_O_TRUNC` too, then creates output with `O_EXCL`. Symlink/hardlink leaf deletion is non-following; a racing replacement is rejected.
+- Regression covers symlink target contents, hardlink inode link-count/content preservation and missing paths. Exact SHA `070e6a8fe9bf35e5e4c7f60474a7fea368311c3c`: HTTPD security #46527247259, BusyBox/ash storage #46527247227, Process #46527247240, NVRAM #46527247281 and AI handoff #46527247125 all PASS. BusyBox action compiled `data_extract_all.o`.
+
+---
+
 ## 2026-11-30 — Close VSFTPD upload, USB identity and HW NAT selector slices
 
 - `bf9b5b3` / `728b79f`: descriptor-relative VSFTPD upload validation binds the opened regular file to the authorized leaf by device/inode and link count; hard-link and pathname-replacement regression is in the exact VSFTPD workflow. Follow-up retained direct regular-file/link-count gates; exact VSFTPD run #46519049451 PASS.
