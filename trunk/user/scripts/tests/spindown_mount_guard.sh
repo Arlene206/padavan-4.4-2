@@ -172,7 +172,7 @@ fi
 [ ! -s "$tmp/hdparm.log" ]
 
 # A complete non-empty mount table with only another disk proves sda is unused.
-printf '/dev/sdb1 /mnt/other ext4 rw 0 0\\n' > "$tmp/mounts"
+printf '/dev/sdb1 /mnt/other ext4 rw 0 0\n' > "$tmp/mounts"
 cat > "$tmp/swaps" <<'EOF_SWAP'
 Filename Type Size Used Priority
 EOF_SWAP
