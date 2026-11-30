@@ -1,3 +1,11 @@
+## 2026-11-30 — Fail closed when LPD printer-state lock acquisition fails
+
+- Four LPD state paths previously ignored a failed `file_lock("printer")`: periodic busy-state reconciliation, raw-socket admission, accepted-worker reservation and failed-fork rollback. They could read or mutate shared busy/NVRAM state without owning its cross-process lock.
+- All four now require a nonnegative lock descriptor before the protected operation. Descriptor zero remains valid. Failed raw admission is deferred; failed accepted-client reservation closes the socket; failed-fork rollback preserves the busy reservation rather than racing another owner, while still releasing the client descriptor.
+- Added a GNU89/Werror/ASan/UBSan policy regression for negative descriptors and descriptor zero, plus production source-order assertions for every protected call site. Exact-head LPRng and XY-C1 validation pending.
+
+---
+
 ## 2026-11-30 — Normalize WSD Content-Type field handling
 
 - The WSD HTTP parser recognized only the exact case-sensitive prefix `Content-Type: `. HTTP field names are case-insensitive, so lowercase/uppercase or tab-separated valid headers were ignored; an unsupported media type in a differently-cased header could therefore bypass the parser's media-type check. Multiple Content-Type fields were not rejected.

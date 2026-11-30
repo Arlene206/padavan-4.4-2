@@ -2,33 +2,32 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Current parser parent: `3176fd6c407809d1c4c8b0716e345b4fb7277302`; Content-Type field normalization, regression and handoff are committed atomically on `main`.
+- Repository: `Arlene206/padavan-4.4-2`. The active source baseline before this slice is `c905ab64f5f6b42f325e926fae04ecdcdae2c8ff`; the next commit is a direct-to-`main` atomic source/test/checker/handoff update.
 - Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged; current main supersedes its CA-bootstrap/AliDDNS snapshots.
-- Development stays direct-to-main: one complete tree, one commit, non-force expected-SHA update; no development branch or PR.
+- Continue direct-to-main only: one complete tree, one commit, non-force ref update with `expected_sha`; no development branch or PR.
 
 ## Verified milestones
 
-- WSD Content-Length parsing and corrected horizontal-tab literals: exact bounded HTTP framing #46480768508 PASS on `3176fd6c407809d1c4c8b0716e345b4fb7277302`; LLMNR TCP framing #46480768534 PASS; AI handoff #46480768107 PASS; NVRAM transaction boundary audit #46480768787 PASS; MiniUPnP UDP/NFQUEUE/select, 802.1x and Process inventory suites all PASS on that exact SHA.
-- NAND MTD bad-block write/readback mapping code: `74731a8df40efd75a043ef8f230bcb28a084f9c2`; MTD workflow #46479911888 PASS on descendant `185b142a8c91a84f7fe7a83459dd1c803e66292e`, including ASan/UBSan mapping tests and production integration.
-- p910nd zero-result printer-read pacing fix: exact SIGPIPE/resilience workflow #46480123149 PASS on `0e718823964101dbc8b71e13be6c76d618fa608b`.
-- XY-C1 Firmware Validation #46480768062 on `3176fd6c407809d1c4c8b0716e345b4fb7277302` was IN_PROGRESS at last poll. Build, TRX and artifact upload have not been confirmed.
-- Historical LPRng #46476148660 and Infosvr #46478006970 PASS on their recorded exact SHAs.
+- WSD Content-Type normalization: exact bounded HTTP framing #46481893071 PASS on `c905ab64f5f6b42f325e926fae04ecdcdae2c8ff`; WSD XML #46481893264, WSD TCP send #46481892995, LLMNR TCP #46481893213, AI handoff #46481892685, Process inventory #46481892817, NVRAM audit #46481893408, MiniUPnP UDP/NFQUEUE/select and 802.1x all PASS on that exact SHA.
+- XY-C1 Firmware Validation #46481892884 on `c905ab64f5f6b42f325e926fae04ecdcdae2c8ff` remains IN_PROGRESS at the last poll; no same-SHA Build/TRX/artifact completion claim.
+- NAND MTD bad-block write/readback mapping: exact MTD regression #46479911888 PASS on descendant `185b142a8c91a84f7fe7a83459dd1c803e66292e`, including ASan/UBSan mapping and production integration.
+- p910nd zero-result printer-read pacing: exact SIGPIPE/resilience #46480123149 PASS on `0e718823964101dbc8b71e13be6c76d618fa608b`. Historical LPRng and Infosvr results remain tied to their recorded SHAs.
 
 ## Active task
 
-- Following the Content-Length field normalization, review found the adjacent Content-Type check also used an exact case-sensitive `Content-Type: ` prefix. Valid HTTP field-name casing and optional whitespace could bypass the server's unsupported-media-type check. Duplicate Content-Type declarations were not rejected.
-- Added case-insensitive Content-Type extraction with optional SP/HTAB after colon, case-insensitive SOAP media-type matching, and fail-closed handling for malformed field lookalikes, unsupported media types and duplicate declarations. Kept previous compatibility behavior that does not require Content-Type presence.
-- Added GNU99/Werror/ASan/UBSan tests and source integration assertions. The exact bounded HTTP framing workflow for the current commit is the next required validation.
+- LPD used `file_lock("printer")` at four shared-state boundaries without checking for `-1`. A lock-file open/validation/record-lock failure could permit unprotected NVRAM busy-state reconciliation, raw-client admission, worker reservation, or failed-fork rollback.
+- Added a descriptor-validity policy (fd 0 is valid) and fail-closed handling at all four call sites. Failed admission no longer reads or mutates shared busy state; the accepted client is closed; failed-fork rollback leaves the busy reservation intact if it cannot acquire the lock.
+- Added GNU89/Werror/ASan/UBSan policy coverage and production source-order assertions. The LPRng workflow compiles the new regression before its integration checker. Exact-head Actions are pending for the commit containing this slice.
 
 ## Verification boundary
 
-- The new Content-Type source changes/tests are committed but have no exact-head Actions result yet.
-- The prior Content-Length parser exact HTTP framing run #46480768508 PASS on SHA `3176fd6...`. That SHA's LLMNR TCP, AI handoff, NVRAM audit and other listed suites PASS; XY-C1 #46480768062 remained in progress at last poll.
-- MTD mapping test suite and p910nd pacing regression passed on their cited exact descendant SHAs. No physical NAND/router L4 verification; no current L3 claim for the Content-Type commit.
+- Host policy regression passed locally with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
+- Exact-head LPRng SIGCHLD/reliability workflow and same-source XY-C1 Build/TRX/artifact checks must be read from the live main SHA after the atomic commit. No router runtime/L4 claim is made.
+- WSD Content-Type exact HTTP framing and companion host suites are verified on the preceding `c905ab64...` SHA only; its XY-C1 run remains independent and in progress.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the exact-head `wsdd2 bounded HTTP framing regression`. Require GNU99/Werror/ASan/UBSan plus the source checker to PASS. Check the same-SHA XY-C1 run and require Build, TRX verification and artifact upload before claiming L3. If either remains pending, continue another independent userland stability/security task; do not repeat startup recovery or touch the frozen backup.
+Fetch live `main`, then inspect the exact-head `LPRng SIGCHLD reaper regression` for the printer-lock policy binary and all source-contract assertions. Fix any failure before proceeding. Check the same-SHA XY-C1 run for Build, TRX verification and artifact upload; if either remains pending, continue an independent userland stability/security fix. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

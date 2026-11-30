@@ -279,6 +279,43 @@ assert open_check < status_write < status_close
 assert "syslog(LOG_ERR, " in status_fn[open_check:status_write]
 
 
+# A failed file_lock() is not permission to read or mutate shared printer state.
+# Descriptor zero remains a valid lock; every negative return must fail closed.
+_lock_policy = Path("trunk/user/LPRng/src/src/include/lpd_printer_lock_policy.h").read_text()
+_lock_test = Path("trunk/user/LPRng/src/src/tests/lpd_printer_lock_policy.c").read_text()
+assert '#include "lpd_printer_lock_policy.h"' in source
+assert "return lock_fd >= 0;" in _lock_policy
+for _marker in ("test_failed_lock_never_authorizes_shared_state_changes",
+                "test_descriptor_zero_is_a_valid_lock",
+                "LPRng printer-state lock fail-closed policy: PASS"):
+    assert _marker in _lock_test, _marker
+
+_reconcile_start = main_body.index('lock = file_lock("printer")')
+_reconcile_end = main_body.index("#ifdef Raw_Printing_with_ASUS", _reconcile_start)
+_reconcile = main_body[_reconcile_start:_reconcile_end]
+assert "if (lpd_printer_lock_is_held(lock)) {" in _reconcile
+assert _reconcile.index("lpd_printer_lock_is_held(lock)") < _reconcile.index('nvram_set_int_temp("MFP_busy", 0)')
+assert _reconcile.index('nvram_set_temp("u2ec_busyip", "")') < _reconcile.index("file_unlock(lock)")
+
+_raw_start = main_body.index("else if(FD_ISSET(netfd, &rfds))")
+_raw_end = main_body.index("#endif", _raw_start)
+_raw_dispatch = main_body[_raw_start:_raw_end]
+assert _raw_dispatch.index('file_lock("printer")') < _raw_dispatch.index("if (!lpd_printer_lock_is_held(lock))")
+assert _raw_dispatch.index("if (!lpd_printer_lock_is_held(lock))") < _raw_dispatch.index("continue;") < _raw_dispatch.index("nvram_match(")
+assert _raw_dispatch.index("nvram_match(") < _raw_dispatch.index("accept(netfd,")
+
+_reservation_start = main_body.index('lock = file_lock("printer")', _raw_end)
+_reservation_end = main_body.index("childpid = fork()", _reservation_start)
+_reservation = main_body[_reservation_start:_reservation_end]
+assert _reservation.index("if (!lpd_printer_lock_is_held(lock))") < _reservation.index('nvram_invmatch("MFP_busy", "0")')
+assert _reservation.index("(void)close(clisockfd);") < _reservation.index("continue;")
+assert _reservation.index('nvram_set_int_temp("MFP_busy", 1)') < _reservation.index("file_unlock(lock)")
+
+assert _rollback_source.index("if (!lpd_printer_lock_is_held(lock))") < _rollback_source.index("lptstatus.busy = FALSE;")
+assert _rollback_source.index("lptstatus.busy = FALSE;") < _rollback_source.index("file_unlock(lock);")
+assert _rollback_source.index("file_unlock(lock);") < _rollback_source.index("(void)close(*client_fd);")
+assert "cannot lock printer state after failed LPD fork" in _rollback_source
+
 # Printer status and write byte counts must fail closed before any pointer use.
 assert '#include "lpd_printer_io_policy.h"' in source
 assert "lpd_system_printer_status(int fd, int *status" in source
@@ -367,8 +404,18 @@ _parent_publish = _lpd_source.index("lptstatus.pid = childpid", _child_branch)
 assert _fork_call < _fork_result < _fork_continue < _child_branch < _parent_publish
 
 _rollback_start = _lpd_source.index("static void\nlpd_rollback_failed_fork(void *context)")
-_rollback_end = _lpd_source.index("\n}", _rollback_start) + 2
-_rollback_source = _lpd_source[_rollback_start:_rollback_end]
+_rollback_open = _lpd_source.index("{", _rollback_start)
+_rollback_depth = 0
+for _rollback_position in range(_rollback_open, len(_lpd_source)):
+    if _lpd_source[_rollback_position] == "{":
+        _rollback_depth += 1
+    elif _lpd_source[_rollback_position] == "}":
+        _rollback_depth -= 1
+        if _rollback_depth == 0:
+            _rollback_source = _lpd_source[_rollback_open + 1:_rollback_position]
+            break
+else:
+    raise AssertionError("incomplete printer rollback helper")
 for _required in (
     'file_lock("printer")',
     "lptstatus.busy = FALSE;",

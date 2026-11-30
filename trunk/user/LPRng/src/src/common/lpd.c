@@ -44,6 +44,7 @@
 #include "lpd_printer_io_policy.h"
 #include "lpd_printer_fd_policy.h"
 #include "lpd_busy_request_policy.h"
+#include "lpd_printer_lock_policy.h"
 #include "lpd_queue_name_policy.h"
 #include "lpd_status_file_policy.h"
 
@@ -194,13 +195,17 @@ lpd_rollback_failed_fork(void *context)
     int *client_fd = (int *)context;
     int lock = file_lock("printer");
 
-    lptstatus.busy = FALSE;
-    lptstatus.pid = 0;
-    lptstatus.addr[0] = 0;
-    busy = FALSE;
-    nvram_set_int_temp("MFP_busy", 0);
-    nvram_set_temp("u2ec_busyip", "");
-    file_unlock(lock);
+    if (!lpd_printer_lock_is_held(lock)) {
+        syslog(LOG_ERR, "cannot lock printer state after failed LPD fork: %m");
+    } else {
+        lptstatus.busy = FALSE;
+        lptstatus.pid = 0;
+        lptstatus.addr[0] = 0;
+        busy = FALSE;
+        nvram_set_int_temp("MFP_busy", 0);
+        nvram_set_temp("u2ec_busyip", "");
+        file_unlock(lock);
+    }
 
     if (client_fd != NULL && *client_fd >= 0) {
         (void)close(*client_fd);
@@ -601,14 +606,16 @@ int main(int argc, char *argv[])
 	//if (busy) syslog(LOG_NOTICE, "busying %d %d\n", lptstatus.busy, busy);
 
 	lock = file_lock("printer");				// by Jiahao for U2EC. 20080808.
-	if (lptstatus.busy==FALSE && nvram_invmatch("MFP_busy", "2"))
-	{
-		busy=FALSE;
-		nvram_set_int_temp("MFP_busy", 0);
+	if (lpd_printer_lock_is_held(lock)) {
+		if (lptstatus.busy==FALSE && nvram_invmatch("MFP_busy", "2"))
+		{
+			busy=FALSE;
+			nvram_set_int_temp("MFP_busy", 0);
 
-		nvram_set_temp("u2ec_busyip", "");
+			nvram_set_temp("u2ec_busyip", "");
+		}
+		file_unlock(lock);
 	}
-	file_unlock(lock);
 
 #ifdef Raw_Printing_with_ASUS //Lisa
 	FD_SET(netfd, &afds);
@@ -655,6 +662,11 @@ int main(int argc, char *argv[])
 	else if(FD_ISSET(netfd, &rfds))
 	{
 		lock = file_lock("printer");	// by Jiahao for U2EC. 20080808.
+		if (!lpd_printer_lock_is_held(lock)) {
+			syslog(LOG_ERR, "cannot lock printer state for raw client admission: %m");
+			sleep(1);
+			continue;
+		}
 		if (nvram_match("MFP_busy", "0"))
 		{
 			file_unlock(lock);
@@ -685,6 +697,11 @@ int main(int argc, char *argv[])
 	strcpy(clientaddr , inet_ntoa(cli_addr.sin_addr));
 
 	lock = file_lock("printer");
+	if (!lpd_printer_lock_is_held(lock)) {
+		syslog(LOG_ERR, "cannot lock printer state for LPD worker admission: %m");
+		(void)close(clisockfd);
+		continue;
+	}
 //	if (busy!=FALSE)	/* 2004/09/10 by Joey, process nack in parent for LPR and Remote Prot */
 	if (nvram_invmatch("MFP_busy", "0"))		// by Jiahao for U2EC. 20080808.
 	{
