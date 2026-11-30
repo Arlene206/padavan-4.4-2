@@ -380,7 +380,9 @@ require(script_match is not None, "doscript definition is missing")
 script_end = SOURCE.index("\nint main(", script_match.start())
 doscript = SOURCE[script_match.start():script_end]
 compact_script = re.sub(r"\s+", "", doscript)
-require("unsignedlongduration;" in compact_script and "longmicroseconds;" in compact_script,
+require(("unsignedlongduration;" in compact_script or
+         "unsignedlongduration,htime_value;" in compact_script) and
+        "longmicroseconds;" in compact_script,
         "sleep/flash do not retain a wide checked duration")
 require("comgt_duration_to_microseconds(duration,&microseconds)" in compact_script and
         "dormir((unsignedlong)microseconds)" in compact_script,

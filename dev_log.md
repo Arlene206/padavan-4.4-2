@@ -1,3 +1,10 @@
+## 2026-11-30 — Align COMGT source contract with combined monotonic timer declarations
+
+- Exact-head COMGT workflow #46515637064 executed all baud, duration, ASan/UBSan and legacy GET/string/serial/WAITFOR regressions successfully, then the final Python source contract failed because it required `unsigned long duration;` as a standalone declaration. The monotonic-clock slice legitimately declares `unsigned long duration, htime_value;` in `doscript()`; runtime behavior and tests were not the failure.
+- Updated the checker to accept either the standalone declaration or the combined declaration while still requiring `long microseconds`, checked delay conversions, and the rest of the sleep/flash contract. Exact rerun pending. The same SHA's AI handoff, MiniUPnP, 802.1x and process-inventory checks passed; XY-C1 is still independently building.
+
+---
+
 ## 2026-11-30 — Use CLOCK_MONOTONIC for COMGT elapsed-time deadlines
 
 - `htime()` previously subtracted wall-clock `gettimeofday()` samples from a startup `time(0)` anchor. NTP synchronization or an administrator changing the clock could move waits and modem GET timeouts forward or backward even though elapsed time had not changed.

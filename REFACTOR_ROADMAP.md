@@ -466,7 +466,7 @@ Current implementation checkpoint (2026-11-23):
 - Uploaded planet transaction cleanup follow-up: found an EXIT-trap registration gap if the pre-read of the previous NVRAM value failed after `.planet-import.*` creation. Cleanup now registers before the first fallible read, and rollback is gated on explicit publish/delete pending state; added NVRAM-get fault injection, preserving old file/NVRAM and upload, and checking no stage directory leaks. Exact-head verification pending.
 
 ## Priority queue
-- P2 — COMGT timers: bounded finite duration parse; checked delay arithmetic; modular wrap-safe deadlines; CLOCK_MONOTONIC elapsed ticks. GNU89/Werror ASan/UBSan + source contracts, exact COMGT #46514350246 PASS for wrap slice; monotonic slice pending.
+- P2 — COMGT timers: finite duration parse; checked delay arithmetic; modular deadlines; CLOCK_MONOTONIC. Base duration/wrap COMGT #46514350246 PASS; monotonic SHA `6e66a67` regression passed all C tests but source-contract declaration mismatch, corrected in follow-up; XY-C1 pending.
 - VERIFIED L2 — COMGT baud: cap 4,000,000; preserve B0/suffix; bound output. Host ASan/UBSan + COMGT #46512227068 PASS; XY-C1 remains pending on production source.
 - VERIFIED L3 — Networkmap default executable target restored: exact XY-C1 #46456926718 passed Build/TRX/artifact. HTTPD `sys_script()` PATH lifetime fixed: HTTPD #46458077853, security #46458077716, AI docs #46458077779 and XY-C1 #46458077712 all PASS.
 - VERIFIED L2 — SysV `bin_sem_init()` initializes only newly created sets; attaching to an existing held semaphore never resets a live lock. Public-API same-process and fork-attach regression #46506352955 PASS on `4d7ce9346336a72d319e9cb8740ca61ead727369`.
