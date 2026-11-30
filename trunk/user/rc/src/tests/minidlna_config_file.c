@@ -93,6 +93,8 @@ main(void)
 	char path[256];
 	char directory_target[256];
 	char missing_parent[256];
+	char directory_symlink[256];
+	char symlink_parent_path[256];
 	struct minidlna_config_values values;
 	struct stat st;
 	int status;
@@ -101,6 +103,10 @@ main(void)
 	assert(snprintf(path, sizeof(path), "%s/minidlna.conf", directory) > 0);
 	assert(snprintf(directory_target, sizeof(directory_target),
 			"%s/directory-target", directory) > 0);
+	assert(snprintf(directory_symlink, sizeof(directory_symlink),
+			"%s/directory-link", directory) > 0);
+	assert(snprintf(symlink_parent_path, sizeof(symlink_parent_path),
+			"%s/minidlna.conf", directory_symlink) > 0);
 
 	values.interface_name = "br0";
 	values.notify_interval = 300;
@@ -207,6 +213,12 @@ main(void)
 
 	values.database_dir = "/mnt/minidlna";
 	assert(mkdir(directory_target, 0700) == 0);
+	assert(symlink(directory_target, directory_symlink) == 0);
+	errno = 0;
+	status = config_file_sync_parent(symlink_parent_path);
+	assert(status != 0);
+	assert(errno == ELOOP || errno == ENOTDIR);
+	assert(unlink(directory_symlink) == 0);
 	status = minidlna_config_publish(directory_target, &values);
 	assert(status != 0);
 	assert(stat(directory_target, &st) == 0 && S_ISDIR(st.st_mode));

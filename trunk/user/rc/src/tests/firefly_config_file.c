@@ -174,6 +174,8 @@ main(void)
 	char symlink_output[256];
 	char fifo_path[256];
 	char missing_parent[256];
+	char directory_symlink[256];
+	char symlink_parent_path[256];
 	struct stat st;
 	int status;
 
@@ -184,6 +186,8 @@ main(void)
 	assert(snprintf(symlink_source, sizeof(symlink_source), "%s/source-link", directory) > 0);
 	assert(snprintf(symlink_output, sizeof(symlink_output), "%s/symlink-output.conf", directory) > 0);
 	assert(snprintf(fifo_path, sizeof(fifo_path), "%s/fifo.conf", directory) > 0);
+	assert(snprintf(directory_symlink, sizeof(directory_symlink), "%s/directory-link", directory) > 0);
+	assert(snprintf(symlink_parent_path, sizeof(symlink_parent_path), "%s/mt-daapd.conf", directory_symlink) > 0);
 
 	test_embedded_nul_cannot_inject_following_directive(directory, path);
 	test_overlong_key_line_cannot_inject_following_directive(directory, path);
@@ -316,6 +320,12 @@ main(void)
 	assert(unlink(fifo_path) == 0);
 
 	assert(mkdir(directory_target, 0700) == 0);
+	assert(symlink(directory_target, directory_symlink) == 0);
+	errno = 0;
+	status = config_file_sync_parent(symlink_parent_path);
+	assert(status != 0);
+	assert(errno == ELOOP || errno == ENOTDIR);
+	assert(unlink(directory_symlink) == 0);
 	status = firefly_config_publish(directory_target, NULL, "/mnt/firefly",
 					"media-user", "media-pass");
 	assert(status != 0);

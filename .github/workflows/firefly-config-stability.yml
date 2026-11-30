@@ -39,7 +39,12 @@ jobs:
 
           source = Path("trunk/user/rc/src/services_stor.c").read_text()
           config = Path("trunk/user/rc/src/firefly_config_file.h").read_text()
+          sync_helper = Path("trunk/user/rc/src/config_file_sync.h").read_text()
           test = Path("trunk/user/rc/src/tests/firefly_config_file.c").read_text()
+          assert sync_helper.count("O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC") == 2
+          assert "openat(directory_fd, component" in sync_helper
+          assert "config_file_sync_parent(symlink_parent_path)" in test
+          assert "errno == ELOOP || errno == ENOTDIR" in test
 
           def body(text, signature):
               start = text.find(signature)
