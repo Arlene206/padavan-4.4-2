@@ -29,6 +29,7 @@
 
 #include "lp.h"
 #include "fileopen.h"
+#include "lprng_checkread_open_policy.h"
 #include "errorcodes.h"
 #include "child.h"
 /**** ENDINCLUDE ****/
@@ -55,10 +56,15 @@ int Checkread( const char *file, struct stat *statb )
 	int status = 0;
 	int err = 0;
 
-	/* open the file */
+	if( !file || !statb ){
+		errno = EINVAL;
+		return( -1 );
+	}
+
+	/* Open nonblocking first: fstat must reject a FIFO before any read. */
 	DEBUG3("Checkread: file '%s'", file );
 
-	if( (fd = open( file, O_RDONLY|O_NOCTTY, 0 ) )< 0 ){
+	if( (fd = lprng_checkread_open_nonblocking(file)) < 0 ){
 		Max_open(fd);
 		status = -1;
 		err = errno;
@@ -75,18 +81,28 @@ int Checkread( const char *file, struct stat *statb )
         status = -1;
     }
 
-	/* check for a security loophole: not a file */
+	/* Preserve the existing regular-file-only contract before clearing O_NONBLOCK. */
 	if( status >= 0 && !(S_ISREG(statb->st_mode))){
 		/* AHA!  not a regular file! */
 		DEBUG3( "Checkread: '%s' not regular file, mode = 0%o",
 			file, statb->st_mode );
+		err = EINVAL;
+		status = -1;
+	}
+
+	if( status >= 0 && lprng_checkread_restore_blocking(fd) < 0 ){
+		err = errno;
+		LOGERR(LOG_ERR)
+		"Checkread: restoring blocking mode for '%s' failed", file);
 		status = -1;
 	}
 
 	if( status < 0 && fd >= 0 ){
-		close( fd );
+		(void)close( fd );
 		fd = -1;
 	}
+	if( status < 0 )
+		memset( statb, 0, sizeof(*statb) );
 
 	DEBUG3("Checkread: '%s' fd %d, size %0.0f", file, fd, (double)(statb->st_size) );
 	errno = err;

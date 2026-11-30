@@ -1,3 +1,9 @@
+## 2026-11-30 — Prevent LPRng Checkread from blocking on FIFO paths
+
+- `Checkread()` used a blocking `open(O_RDONLY|O_NOCTTY)` and ran its regular-file `fstat()` guard afterward. A FIFO substituted at a file path LPD attempts to read could therefore park a privileged process in `open()` before the guard was reached.
+- The read-open helper now uses `O_NONBLOCK`; `Checkread()` fstats the opened descriptor, keeps its regular-file-only check, then clears `O_NONBLOCK` for regular files so normal reads retain their prior semantics. Existing symlink-following behavior is deliberately preserved. NULL path/stat arguments are rejected safely.
+- Added a GNU89/Werror/ASan/UBSan regression for regular-file contents and restored flags, symlink compatibility, FIFO/directory rejection, missing/empty/NULL paths, 64 repeated FIFO attempts with stable FD count, and a 10-second hard timeout. Local test PASS; exact-head Actions pending. XY-C1 path filters already include all `trunk/user/LPRng/**` production sources.
+
 ## 2026-11-30 — Extend safe lease-file opens to VPN leases
 
 - The HTTPD DNSMasq lease reader was already protected, but ej_vpns_leases() still used fopen("/tmp/vpns.leases") on another file in shared /tmp. A substituted symlink could redirect the reader and a FIFO could stall a web request.

@@ -2,31 +2,35 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; VPN lease follow-up is based on main `5acea045eda5fe73ce3813ba86159f2432bd04aa`.
-- Bootstrap recovery completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- No local MIPS toolchain or router hardware is available; physical L4 is unverified.
+- Repository: `Arlene206/padavan-4.4-2`; this LPRng Checkread fix is based on exact main parent `89dd52060fac14045c5aa6ebeba1a3feaf00d195`.
+- Bootstrap recovery was completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+- No MIPS toolchain or physical router is available; do not claim hardware L4.
 
 ## Verified milestones
 
-- Shared POSIX `file_lock()` reentrancy source SHA `fc8ec40c`: dedicated GNU89/Werror/ASan/UBSan regression #46443620309 PASS; Process inventory, umbrella, NVRAM, MiniUPnP UDP/select/NFQUEUE and 802.1x checks passed. AI byte-cap correction `97420581` passed #46444109747.
-- Networkmap ARP/IBOX/NBNS packet alignment source SHA `73707513a48dca1857f833c783208bc1033db75d`; test fixtures zero-initialized in `16f5e7b3`; static-checker union matcher corrections `2eeb7deb`, `305ec7a7`, `f42ca417`. Exact Networkmap run #46446335329 on `f42ca417` PASS; MiniUPnP UDP #46446335424, select #46446335463, NFQUEUE #46446335398 and 802.1x #46446335319 PASS.
-- AI docs #46446335391 failed because the current handoff omitted the required exact heading `## Active task
+- Shared POSIX `file_lock()` reentrancy/FD leak source `fc8ec40c`: GNU89/Werror/ASan/UBSan regression #46443620309 PASS; Process inventory and umbrella, NVRAM, MiniUPnP UDP/select/NFQUEUE and 802.1x checks passed. AI docs byte-cap fix `97420581` passed #46444109747.
+- Networkmap ARP/IBOX/NBNS alignment source `73707513`, fixture correction `16f5e7b3`, source matcher corrections `2eeb7deb`, `305ec7a7`, `f42ca417`; exact host/source Networkmap #46446335329 PASS.
+- HTTPD DNSMasq lease file safety `6b9fd1ec869075d951744be562d40210604f57e7`: dedicated workflow #46446891281 PASS; AI #46446891102, Process #46446890979, NVRAM #46446891028, MiniUPnP NFQUEUE/select/UDP and 802.1x PASS. XY-C1 #46446891030 completed SUCCESS on this exact SHA, including detector, Build XY-C1, TRX verification and artifact upload.
+- Networkmap's independent `lookup_dhcp_list()` lease reader was subsequently hardened on source `5acea045eda5fe73ce3813ba86159f2432bd04aa`; exact Networkmap workflow #46448234101 PASS. AI, Process, MiniUPnP NFQUEUE/select/UDP and 802.1x checks passed. NVRAM #46448234002 was cancelled; XY-C1 #46448233920 was still running at the latest poll.
+- HTTPD VPN lease reader was then routed through the same descriptor-safe opener in `89dd52060fac14045c5aa6ebeba1a3feaf00d195`. HTTPD lease workflow #46448795670, AI docs #46448795627, Process inventory #46448795946, MiniUPnP select #46448795895, UDP #46448796170, NFQUEUE #46448795830 and 802.1x #46448795739 passed. NVRAM #46448795755 and XY-C1 #46448797161 were in progress at last poll.
 
-- Extend the validated shared-/tmp lease-file opener to `ej_vpns_leases()`, which also read `/tmp/vpns.leases` through unchecked `fopen()`. The generic HTTPD stream wrapper now receives the path; both DNSMasq passes and the VPN lease view use the same no-follow, FIFO-safe, opened-inode regular-file validation.
-- Existing generic GNU89/Werror/ASan/UBSan test already covers readable regular files, symlink, FIFO, directory, missing/empty/NULL paths, FD_CLOEXEC and blocking flags. The Python source contract now pins all three call sites. No new test fixture required.
-- Changed paths: `trunk/user/httpd/src/ralink.c`, `scripts/check_httpd_dnsmasq_lease_file.py`, `dev_log.md`, `SESSION_HANDOFF.md` and `REFACTOR_ROADMAP.md`.
+## Active task
+
+- LPRng `Checkread()` in `trunk/user/LPRng/src/src/common/fileopen.c` previously called blocking `open(O_RDONLY|O_NOCTTY)` and only then used `fstat()` to reject non-regular files. If a FIFO appears at a path LPD tries to read, the privileged daemon can block inside `open()` before its regular-file guard runs.
+- The new open policy adds `O_NONBLOCK` to the initial read open; Checkread still validates the opened descriptor with `fstat()` and `S_ISREG`, then clears `O_NONBLOCK` to preserve historical blocking semantics for regular files. Symlink-following behavior is preserved. The helper also rejects NULL paths, and the caller now guards NULL `statb`.
+- Regression covers normal regular-file reading and restored flags, historical symlink-following behavior, FIFO rejection (64 repeated attempts with stable FD count), directory rejection and missing/empty/NULL paths. Local GNU89/Werror/ASan/UBSan run passed before commit; exact-head Action is pending.
+- XY-C1 already watches `trunk/user/LPRng/**`; its Build/TRX/artifact run on the resulting production SHA is required.
 
 ## Verification boundary
 
-- HTTPD DNSMasq lease source SHA `6b9fd1ec869075d951744be562d40210604f57e7`: dedicated workflow #46446891281 PASS (source checker and GNU89/Werror/ASan/UBSan test); AI docs #46446891102 PASS; Process #46446890979, NVRAM #46446891028, MiniUPnP NFQUEUE #46446890922/select #46446891103/UDP #46446891390 and 802.1x #46446890994 PASS.
-- Networkmap lease source SHA `5acea045eda5fe73ce3813ba86159f2432bd04aa`: dedicated Networkmap #46448234101 PASS; AI #46448233859 PASS; Process #46448233906, MiniUPnP NFQUEUE #46448233942, select #46448233896, UDP #46448234079 and 802.1x #46448233903 PASS. NVRAM #46448234002 remained IN_PROGRESS, XY-C1 #46448233920 remained IN_PROGRESS; Build/TRX/artifact results pending.
-- XY-C1 HTTPD lease SHA `6b9fd1ec` #46446891030 remained IN_PROGRESS at last poll. The new VPN-reader call-site update requires its own exact-head HTTPD workflow and XY-C1 checks. No MIPS/runtime L4 claim.
-- Networkmap ARP/IBOX/NBNS alignment source SHA `73707513`, exact Networkmap host/source workflow #46446335329 on descendant `f42ca417` PASS; original production XY-C1 #46444454946 had not produced a completed build/TRX/artifact result at last inspection.
-- This VPN lease extension is not yet committed or Action-verified at handoff write time.
+- Local host command used GNU89, `-Wall -Wextra -Werror`, ASan/UBSan and a 10-second FIFO timeout; result: `LPRng Checkread rejects FIFOs without blocking and preserves regular-file reads: PASS`.
+- Exact-head dedicated LPRng Checkread workflow and broad LPRng SIGCHLD regression are pending for this source commit.
+- On parent `89dd5206`, HTTPD lease workflow and AI docs passed; Process inventory, MiniUPnP select/UDP/NFQUEUE and 802.1x passed. NVRAM #46448795755 and XY-C1 #46448797161 were still in progress at last poll. Do not transplant those statuses to the new source SHA.
+- No MIPS/uClibc build or printer hardware L4 claim until exact-SHA CI/hardware evidence exists.
 
 ## Exact first action for the next GPT
 
-Inspect the exact-head HTTPD lease workflow for the new VPN lease reader assertion; then check XY-C1 Build/TRX/artifact for the HTTPD and Networkmap source descendants. If green, continue to another independent shared-/tmp security issue; if red, inspect logs and repair the real regression.
+Inspect the new LPRng Checkread workflow and broad LPRng SIGCHLD regression on the exact source SHA. Require the FIFO test, source contract, and all selected LPRng tests to pass. Then verify XY-C1 input detection, Build XY-C1, TRX and artifact upload on the same SHA. Diagnose failures from logs; pending actions do not block another independent userland stability fix.
 
 ## Mandatory handoff checkpoint
 

@@ -1,0 +1,136 @@
+#include <assert.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "lprng_checkread_open_policy.h"
+
+static void
+join_path(char *dst, size_t size, const char *dir, const char *name)
+{
+	int length = snprintf(dst, size, "%s/%s", dir, name);
+	assert(length > 0 && (size_t)length < size);
+}
+
+static unsigned int
+count_open_fds(void)
+{
+	DIR *dir = opendir("/proc/self/fd");
+	struct dirent *entry;
+	unsigned int count = 0;
+
+	assert(dir != NULL);
+	while ((entry = readdir(dir)) != NULL) {
+		if (entry->d_name[0] != '.')
+			++count;
+	}
+	(void)closedir(dir);
+	return count;
+}
+
+/* Mirrors Checkread's fstat -> regular-file check -> restore-blocking order. */
+static int
+open_regular_for_test(const char *path, struct stat *statb)
+{
+	int fd, saved_errno;
+
+	fd = lprng_checkread_open_nonblocking(path);
+	if (fd < 0)
+		return -1;
+	if (fstat(fd, statb) < 0) {
+		saved_errno = errno;
+		(void)close(fd);
+		errno = saved_errno;
+		return -1;
+	}
+	if (!S_ISREG(statb->st_mode)) {
+		(void)close(fd);
+		errno = EINVAL;
+		return -1;
+	}
+	if (lprng_checkread_restore_blocking(fd) < 0) {
+		saved_errno = errno;
+		(void)close(fd);
+		errno = saved_errno;
+		return -1;
+	}
+	return fd;
+}
+
+static void
+expect_error(const char *path, int expected_errno)
+{
+	struct stat st;
+	int fd;
+
+	errno = 0;
+	fd = open_regular_for_test(path, &st);
+	assert(fd == -1);
+	assert(errno == expected_errno);
+}
+
+int
+main(void)
+{
+	char template[] = "/tmp/lprng-checkread-XXXXXX";
+	char regular[256], symlink_path[256], fifo[256], directory[256], missing[256];
+	char content[8] = {0};
+	struct stat st;
+	char *root;
+	unsigned int before, after, i;
+	int fd, flags;
+
+	root = mkdtemp(template);
+	assert(root != NULL);
+	join_path(regular, sizeof(regular), root, "regular");
+	join_path(symlink_path, sizeof(symlink_path), root, "alias");
+	join_path(fifo, sizeof(fifo), root, "fifo");
+	join_path(directory, sizeof(directory), root, "directory");
+	join_path(missing, sizeof(missing), root, "missing");
+
+	fd = open(regular, O_CREAT | O_EXCL | O_WRONLY, 0600);
+	assert(fd >= 0);
+	assert(write(fd, "abc", 3) == 3);
+	assert(close(fd) == 0);
+
+	fd = open_regular_for_test(regular, &st);
+	assert(fd >= 0 && S_ISREG(st.st_mode));
+	flags = fcntl(fd, F_GETFL, 0);
+	assert(flags >= 0 && !(flags & O_NONBLOCK));
+	assert(read(fd, content, sizeof(content)) == 3);
+	assert(memcmp(content, "abc", 3) == 0);
+	assert(close(fd) == 0);
+
+	/* Checkread has historically followed file symlinks; retain that behavior. */
+	assert(symlink(regular, symlink_path) == 0);
+	fd = open_regular_for_test(symlink_path, &st);
+	assert(fd >= 0 && S_ISREG(st.st_mode));
+	assert(close(fd) == 0);
+
+	assert(mkfifo(fifo, 0600) == 0);
+	before = count_open_fds();
+	for (i = 0; i < 64U; ++i)
+		expect_error(fifo, EINVAL);
+	after = count_open_fds();
+	assert(after == before);
+
+	assert(mkdir(directory, 0700) == 0);
+	expect_error(directory, EINVAL);
+	expect_error(missing, ENOENT);
+	expect_error("", ENOENT);
+	expect_error(NULL, EINVAL);
+
+	assert(unlink(symlink_path) == 0);
+	assert(unlink(regular) == 0);
+	assert(unlink(fifo) == 0);
+	assert(rmdir(directory) == 0);
+	assert(rmdir(root) == 0);
+
+	puts("LPRng Checkread rejects FIFOs without blocking and preserves regular-file reads: PASS");
+	return 0;
+}
