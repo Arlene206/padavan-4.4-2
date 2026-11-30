@@ -61,6 +61,19 @@ lprng_checkwrite_get_flags(int fd, int *flags, int *saved_errno)
 	return 0;
 }
 
+/*
+ * Checkwrite() creates spool lock/hold files as a privileged writer. Refuse
+ * a final-component symlink for every O_CREAT open, while preserving legacy
+ * symlink behavior for existing printer/device/log paths that are not created.
+ */
+static int
+lprng_checkwrite_apply_create_flags(int flags)
+{
+	if (flags & O_CREAT)
+		flags |= O_NOFOLLOW;
+	return flags;
+}
+
 /* Checkwrite() logs and dereferences both required arguments. */
 static int
 lprng_checkwrite_validate_args(const char *path, const struct stat *statb)

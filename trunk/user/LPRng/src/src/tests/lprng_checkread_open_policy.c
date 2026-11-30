@@ -120,6 +120,35 @@ test_checkwrite_validates_required_arguments(void)
 	assert(errno == EINVAL);
 }
 
+
+static void
+test_checkwrite_created_files_do_not_follow_symlinks(const char *symlink_path, const char *regular)
+{
+	char content[4] = {0};
+	int fd;
+
+	assert(lprng_checkwrite_apply_create_flags(O_WRONLY | O_CREAT) & O_NOFOLLOW);
+	assert(!(lprng_checkwrite_apply_create_flags(O_WRONLY) & O_NOFOLLOW));
+
+	errno = 0;
+	fd = open(symlink_path,
+		lprng_checkwrite_apply_create_flags(O_WRONLY | O_CREAT | O_APPEND), 0600);
+	assert(fd == -1);
+	assert(errno == ELOOP);
+
+	/* Non-creating device/log opens retain their historical symlink behavior. */
+	fd = open(symlink_path,
+		lprng_checkwrite_apply_create_flags(O_WRONLY | O_APPEND), 0600);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+
+	fd = open(regular, O_RDONLY);
+	assert(fd >= 0);
+	assert(read(fd, content, 3) == 3);
+	assert(memcmp(content, "abc", 3) == 0);
+	assert(close(fd) == 0);
+}
+
 int
 main(void)
 {
@@ -160,6 +189,7 @@ main(void)
 	fd = open_regular_for_test(symlink_path, &st);
 	assert(fd >= 0 && S_ISREG(st.st_mode));
 	assert(close(fd) == 0);
+	test_checkwrite_created_files_do_not_follow_symlinks(symlink_path, regular);
 
 	assert(mkfifo(fifo, 0600) == 0);
 	before = count_open_fds();
@@ -180,6 +210,6 @@ main(void)
 	assert(rmdir(directory) == 0);
 	assert(rmdir(root) == 0);
 
-	puts("LPRng Checkread FIFO and Checkwrite argument/errno safety: PASS");
+	puts("LPRng Checkread FIFO and Checkwrite create-symlink safety: PASS");
 	return 0;
 }

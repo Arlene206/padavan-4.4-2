@@ -42,6 +42,14 @@ checkwrite = source[checkwrite_start:checkwrite_end]
 assert "lprng_checkwrite_get_flags(fd, &mask, &err)" in checkwrite
 assert "mask = fcntl( fd, F_GETFL, 0 )" not in checkwrite
 policy_compact = "".join(policy.split())
+assert "lprng_checkwrite_apply_create_flags(intflags)" in policy_compact
+assert "if(flags&O_CREAT)flags|=O_NOFOLLOW" in policy_compact
+create_policy_pos = checkwrite.index("lprng_checkwrite_apply_create_flags(options)")
+open_pos = checkwrite.index("open( file, options")
+assert create_policy_pos < open_pos
+assert "test_checkwrite_created_files_do_not_follow_symlinks" in test
+assert "errno == ELOOP" in test
+assert "lprng_checkwrite_apply_create_flags(O_WRONLY | O_APPEND)" in test
 assert "lprng_checkwrite_get_flags(intfd,int*flags,int*saved_errno)" in policy_compact
 assert "*saved_errno=errno" in policy_compact
 assert "test_checkwrite_get_flags_preserves_failure_errno" in test

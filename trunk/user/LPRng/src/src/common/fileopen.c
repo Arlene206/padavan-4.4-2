@@ -149,6 +149,8 @@ int Checkwrite( const char *file, struct stat *statb, int rw, int create,
 	if( create ){
 		options |= O_CREAT;
 	}
+	/* Never redirect privileged spool/control-file creation through a symlink. */
+	options = lprng_checkwrite_apply_create_flags(options);
 	/* turn off umask */
 	oldumask = umask( 0 ); 
 	fd = open( file, options, Is_server?Spool_file_perms_DYN:0600 );

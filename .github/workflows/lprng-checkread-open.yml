@@ -1,4 +1,4 @@
-name: LPRng Checkread nonblocking FIFO safety
+name: LPRng Checkread FIFO and Checkwrite symlink-creation safety
 
 on:
   push:
@@ -36,7 +36,7 @@ jobs:
             -I trunk/user/LPRng/src/src/include \
             trunk/user/LPRng/src/src/tests/lprng_checkread_open_policy.c \
             -o "$RUNNER_TEMP/lprng-checkread-open"
-      - name: Run FIFO, symlink, regular-file and Checkwrite argument cases with a hard timeout
+      - name: Run Checkread FIFO and Checkwrite symlink-creation regressions with a hard timeout
         run: |
           set -eu
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
