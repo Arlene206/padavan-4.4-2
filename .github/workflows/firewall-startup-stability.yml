@@ -804,7 +804,7 @@ jobs:
               url_builder = body(firewall_source, signature)
               url_mac_pos = url_builder.index("url_mac_status = firewall_read_url_filter_mac(")
               url_mac_abort = url_builder.index("firewall_abort_core_restore_after_staging_failure();", url_mac_pos)
-              url_mac_cleanup = url_builder.index("firewall_rule_file_remove(ipt_file);", url_mac_abort)
+              url_mac_cleanup = url_builder.index('firewall_remove_rule_file(ipt_file, "Firewall rule file");', url_mac_abort)
               url_mac_return = url_builder.index("return -1;", url_mac_cleanup)
               url_mac_rule = url_builder.index('strcat(timematch, " --mac-source ");', url_mac_pos)
               assert url_mac_pos < url_mac_abort < url_mac_cleanup < url_mac_return < url_mac_rule
@@ -815,7 +815,7 @@ jobs:
               mac_call = "include_mac_filter(fp, i_mac_filter, i_mac_filter_count,"
               assert mac_call in builder, signature
               mac_abort = builder.index("firewall_abort_core_restore_after_staging_failure();", builder.index(mac_call))
-              mac_cleanup = builder.index("firewall_rule_file_remove(ipt_file);", mac_abort)
+              mac_cleanup = builder.index('firewall_remove_rule_file(ipt_file, "Firewall rule file");', mac_abort)
               mac_return = builder.index("return -1;", mac_cleanup)
               assert builder.index(mac_call) < mac_abort < mac_cleanup < mac_return
           for signature in (
@@ -895,7 +895,7 @@ jobs:
               call = compact_builder.index('url_schedule_status = timematch_conv( timematch, "url_date_x", "url_time_x")')
               error = compact_builder.index("if (url_schedule_status < 0)", call)
               abort = compact_builder.index("firewall_abort_core_restore_after_staging_failure();", error)
-              cleanup = compact_builder.index("firewall_rule_file_remove(ipt_file);", abort)
+              cleanup = compact_builder.index('firewall_remove_rule_file(ipt_file, "Firewall rule file");', abort)
               fail_return = compact_builder.index("return -1;", cleanup)
               rule = compact_builder.index('fprintf(fp, "-A %s -i %s%s -j %s\\n"', call)
               assert call < error < abort < cleanup < fail_return < rule
