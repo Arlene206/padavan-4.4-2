@@ -1,7 +1,19 @@
+## 2026-11-30 — Expand the real shell PID in MTD private-stage names
+
+- Exact USB storage hotplug run #46419536972 on source `748fd3cc5bd2039d0388c6e921bbc10f2d104a4c` failed in `mtd_storage_stage_cleanup.sh`: the allocator returned `allocated.stage.$.0`, proving the previous string used a literal `$` rather than the shell PID. Earlier storage tests, including the symlink-path regression, passed before this PID-boundary assertion.
+- Fix both production expressions: allocate with `.stage.$$.${attempt}` and recognize cleanup names with `.stage.$$.'`. This restores per-process namespace separation and makes cleanup's ownership check match the allocator.
+- The existing regression checks the real allocator result, foreign-PID rejection, out-of-range-attempt rejection, and removal of an owned stage. Exact-head USB storage regression, broader inventory and XY-C1 validation are pending; no local checkout or router runtime result is claimed.
+
+---
+
 ## 2026-11-30 — Bind MTD private staging directories to the creating process
 
 - USB storage hotplug run #46418808320 on source `9fcb32ef` failed after all earlier SmartDNS, MTD, and storage tests passed. The failing second command was the private-stage cleanup regression: `func_mk_private_stage_dir` created names ending `.stage.$.<attempt>` (literal dollar) while `func_remove_private_stage_file` only intended cleanup to accept this process's PID and the test expected `.stage.$$.<attempt>`.
-- Corrected allocation and cleanup patterns to expand `$$` to the shell PID. Expanded the regression to source both helpers, validate allocator PID binding, reject a foreign PID and an out-of-range suffix, then remove a stage created by the real allocator.
+- The first source follow-up did not actually expand the shell PID: `.stage.$.${attempt}` and `.stage.$.` both contain a literal dollar because the second `## 2026-11-30 — Bind MTD private staging directories to the creating process
+
+- USB storage hotplug run #46418808320 on source `9fcb32ef` failed after all earlier SmartDNS, MTD, and storage tests passed. The failing second command was the private-stage cleanup regression: `func_mk_private_stage_dir` created names ending `.stage.$.<attempt>` (literal dollar) while `func_remove_private_stage_file` only intended cleanup to accept this process's PID and the test expected `.stage.$$.<attempt>`.
+ is followed by punctuation. The exact USB storage run caught the real allocator returning `.stage.$.0`; the test's PID expectation was correct.
+- This correction changes allocation to `.stage.$.${attempt}` and cleanup's `pid_suffix` to `.stage.$.' so both use the current shell PID. The regression sources the real helpers, rejects a foreign PID and an out-of-range attempt, and verifies cleanup of a directory returned by the real allocator.
 
 ---
 
