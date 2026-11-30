@@ -1,3 +1,12 @@
+## 2026-11-30 — Correct LPRng fallback-copy source checker
+
+- Parent main: `fd44982ee8f3f95714a26be3f3b17f5eb1807e3c`.
+- Exact LPRng workflow #46371713330 passed every GNU89/Werror/ASan/UBSan regression binary, including the new copy-stream suite, but the source checker expected two temporary-file allocations while the new ENOENT recovery branch correctly makes three.
+- Correct the assertion to expect three allocations; retain explicit source-contract checks for the hard-link failure and ENOENT replacement branches.
+- AI docs #46371713403 PASS. MiniUPnP select/UDP/NFQUEUE, 802.1x and Process inventory PASS. Exact LPRng rerun, NVRAM #46371713299 and XY-C1 #46371713291 pending; no firmware/L3 claim.
+
+---
+
 ## 2026-11-30 — Repair LPRng hard-link fallback spool copies
 
 - Parent main: `e9453aede79b7c3eee6801c3710ca2c3b85e232e`.

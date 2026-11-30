@@ -35,7 +35,7 @@ assert "if (unlink(path) == 0)" in copy_function
 assert "if (link(srcfile, path) == 0)" in copy_function
 assert "} else if (errno == ENOENT) {" in copy_function
 assert "create a replacement before copying into it" in copy_function
-assert copy_function.count("Make_temp_fd_in_dir(&path, destdir)") == 2
+assert copy_function.count("Make_temp_fd_in_dir(&path, destdir)") == 3
 assert copy_function.index("Make_temp_fd_in_dir(&path, destdir)") < copy_function.index("if (link(srcfile, path) == 0)")
 assert copy_function.rindex("Make_temp_fd_in_dir(&path, destdir)") > copy_function.index("if (link(srcfile, path) == 0)")
 assert "if (lpd_file_transfer_copy_stream" in copy_function
