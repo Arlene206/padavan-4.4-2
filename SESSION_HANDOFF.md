@@ -1,35 +1,31 @@
-# Current resume checkpoint — 2026-11-30
+# Current resume checkpoint — 2026-12-01
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; main parent immediately before the U2EC hotplug-log slice was `509c99cfc94f97388ad8b325c3652f74de16e37c`. FRP production source baseline `efd37cde924b523317c09f55387f9e5599875d81` is verified by XY-C1 Build/TRX/artifact; checker-only descendants `afd34765` and `509c99c` do not alter firmware source.
-- Startup recovery completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 is closed/unmerged.
+- Repository: `Arlene206/padavan-4.4-2`; current main base for this slice: `4240a11e6d698dbdd809ac95abfc27c65d5f3a2b`.
+- Startup recovery completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not write it. PR #1 remains closed/unmerged.
+- FRP archive extraction production source is on `efd37cde924b523317c09f55387f9e5599875d81`; checker corrections are on descendants `afd347656f829cf234a895151cd38801836e4378` and `509c99cfc94f97388ad8b325c3652f74de16e37c`.
 
 ## Verified milestones
 
-- Shared POSIX file-lock regression #46455572347 PASS on `22039e5a`.
-- Networkmap default-goal fix `ada72019`: exact XY-C1 #46456926718 SUCCESS with Build/TRX/artifact.
-- HTTPD syscmd PATH ownership fix `3fd251c4`: HTTPD #46458077853, security #46458077716 and AI docs #46458077779 PASS; XY-C1 #46458077712 SUCCESS with Build/TRX/artifact.
-- LPRng bounded legacy PID-file EINTR fix plus checker repair: exact LPRng #46460032306 PASS; XY-C1 #46459614970 on production source `28216592` SUCCESS.
-- UDPXY fork failure handling `98cca6b5`: focused regression #46460734594 PASS; exact XY-C1 #46460734820 SUCCESS.
-- UDPXY parser checker correction `1544a013`: exact request-parser #46461044006 and AI docs #46461043931 PASS.
-- UDPXY unregistered-worker cleanup `bb63d88a`: focused signal/fork #46461617337, process inventory #46461617032, AI docs #46461616800, NVRAM #46461617079, multicast #46461617212, WAN route #46461617277, parser #46461616766, status page #46461617440 and MiniUPnP/802.1x companions PASS.
-- Exact XY-C1 #46461617071 on `bb63d88a` remained IN_PROGRESS at Build when last checked; no L3 claim yet.
-- FRP download/cache regression #46463372902 PASS on `65b7f727`. FRP atomic extraction source `efd37cde` passed XY-C1 #46466701169 on that exact source SHA, including `Build XY-C1`, `Verify TRX output` and artifact upload. Checker-only descendants `afd34765` and `509c99c` corrected source-contract syntax; exact FRP lifecycle run #46467615360 on current main `509c99c` PASS, including archive download, atomic extraction fault-injection, and all startup/config/stop/lock regressions.
+- FRP exact workflow #46467615360 on `509c99cfc94f97388ad8b325c3652f74de16e37c`: all 22 job steps SUCCESS, including archive download/cache, extraction shell syntax/fault-injection tests, asynchronous startup, managed crontab, boot/config, exact process stop, lifecycle lock and source-contract checks.
+- XY-C1 run #46466701169 on production source `efd37cde924b523317c09f55387f9e5599875d81`: Build XY-C1, TRX verification and artifact upload SUCCESS. Artifact `XY-C1-firmware-efd37cde924b523317c09f55387f9e5599875d81`, SHA-256 `004d9e6c6e7417f04dcc3562d62f3e47744905ed08207b30b50ed9a8ac84b553`. L3 is verified for that product-source SHA; physical-router L4 remains unverified.
+- Networkmap `ada72019`, HTTPD `3fd251c4`, LPRng `28216592` and UDPXY `bb63d88a` remain previously verified milestones in the historical ledger below.
 
 ## Active task
 
-- U2EC hotplug log writer: `hotplug_print()` appends to the predictable little-endian path `/tmp/hotplug_usb` using `fopen(path, "a")`, which follows symlinks and may block on a FIFO. Replace it with a descriptor-bound no-follow/nonblocking regular-file append, validate effective-UID ownership and single-link metadata, normalize permissions, and add symlink/hard-link/FIFO/directory regressions. Exact U2EC, AI handoff and XY-C1 checks are pending on this source commit.
+- Fix a BusyBox transport feature-guard defect in `libbb/udp_io.c`: the outer `#ifndef IP_PKTINFO` fallback previously disabled `recvmsg`/IPv6 ancillary parsing and `sendmsg`/IPv6 source selection even if `ENABLE_FEATURE_IPV6` and `IPV6_PKTINFO` were available. DHCPv6 then lacks the receive interface index and rejects valid Replies at the `sin6_scope_id` check in an IPv6-capable build whose headers omit the IPv4-only `IP_PKTINFO` extension.
+- The current slice keeps the message-control path whenever either packet-info family exists, allocates/parses only available control records, and adds an ASan/UBSan regression that compiles the actual production `udp_io.c` translation unit with a test `libbb.h` that hides IPv4 `IP_PKTINFO` but retains IPv6 packet info. It exercises receive scope/address, send source selection and IPv6 socket-option setup.
 
 ## Verification boundary
 
-- FRP exact lifecycle run #46467615360 on main `509c99c` PASS, including the atomic extraction regression and the full FRP lifecycle suite. FRP source SHA `efd37cde` passed exact XY-C1 #46466701169 with Build, TRX verification and artifact upload; the later main descendants only changed the Python checker and handoff text.
-- U2EC log path hardening is in the current candidate; its GNU89/ASan/UBSan regression, static source contract, and same-SHA XY-C1 Build/TRX/artifact are pending.
-- Physical-router L4 remains unverified.
+- FRP L2 passed on exact source-contract SHA `509c99cfc94f97388ad8b325c3652f74de16e37c`; XY-C1 L3 passed on product-source SHA `efd37cde924b523317c09f55387f9e5599875d81`. The descendant FRP commits only corrected checker assertions plus handoff/log.
+- The IPv6-only transport fix, host fixture and XY-C1 compile step are committed together; exact-SHA Actions and this source SHA's Build/TRX/artifact are pending until checked. Do not claim local or CI success before results complete.
+- Physical router L4, runtime on all target uClibc variants and live DHCPv6 interoperability remain unverified.
 
 ## Exact first action for the next GPT
 
-Check exact U2EC logger and XY-C1 Actions for this commit. If a check fails, inspect the first failing step and correct the production policy or regression as appropriate; preserve no-follow, nonblocking open, owner/single-link validation, and the existing literal-message behavior. Then continue an independent userland stability/security slice without repeating startup recovery or touching the frozen backup.
+Check the focused XY-C1 job for the current commit SHA. Diagnose the first causal failure if the IPv6-only C fixture fails; preserve its actual-source and interface-index assertions. Then verify Build, TRX and artifact. If it passes, continue with another independent userland stability/security defect without repeating startup recovery or touching the backup branch.
 
 ## Mandatory handoff checkpoint
 

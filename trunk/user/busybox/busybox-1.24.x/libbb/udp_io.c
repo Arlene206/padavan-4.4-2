@@ -36,14 +36,16 @@ send_to_from(int fd, void *buf, size_t len, int flags,
 		const struct sockaddr *from,
 		socklen_t tolen)
 {
-#ifndef IP_PKTINFO
+#if !defined(IP_PKTINFO) && !(ENABLE_FEATURE_IPV6 && defined(IPV6_PKTINFO))
 	(void)from; /* suppress "unused from" warning */
 	return sendto(fd, buf, len, flags, to, tolen);
 #else
 	struct iovec iov[1];
 	struct msghdr msg;
 	union {
-		char cmsg[CMSG_SPACE(sizeof(struct in_pktinfo))];
+# ifdef IP_PKTINFO
+		char cmsg4[CMSG_SPACE(sizeof(struct in_pktinfo))];
+# endif
 # if ENABLE_FEATURE_IPV6 && defined(IPV6_PKTINFO)
 		char cmsg6[CMSG_SPACE(sizeof(struct in6_pktinfo))];
 # endif
@@ -76,12 +78,8 @@ send_to_from(int fd, void *buf, size_t len, int flags,
 	msg.msg_flags = flags;
 
 	cmsgptr = CMSG_FIRSTHDR(&msg);
-# if ENABLE_FEATURE_IPV6
-	if ((to->sa_family == AF_INET || to->sa_family == AF_INET6)
-# else
-	if ((to->sa_family == AF_INET)
-# endif
-	    && from->sa_family == AF_INET) {
+# ifdef IP_PKTINFO
+	if (to->sa_family == AF_INET && from->sa_family == AF_INET) {
 		struct in_pktinfo *pktptr;
 		cmsgptr->cmsg_level = IPPROTO_IP;
 		cmsgptr->cmsg_type = IP_PKTINFO;
@@ -96,8 +94,9 @@ send_to_from(int fd, void *buf, size_t len, int flags,
 		 */
 		pktptr->ipi_spec_dst = ((struct sockaddr_in*)from)->sin_addr;
 	}
+# endif
 # if ENABLE_FEATURE_IPV6 && defined(IPV6_PKTINFO)
-	else if (to->sa_family == AF_INET6 && from->sa_family == AF_INET6) {
+	if (to->sa_family == AF_INET6 && from->sa_family == AF_INET6) {
 		struct in6_pktinfo *pktptr;
 		cmsgptr->cmsg_level = IPPROTO_IPV6;
 		cmsgptr->cmsg_type = IPV6_PKTINFO;
@@ -122,14 +121,16 @@ recv_from_to(int fd, void *buf, size_t len, int flags,
 		struct sockaddr *from, struct sockaddr *to,
 		socklen_t sa_size)
 {
-#ifndef IP_PKTINFO
+#if !defined(IP_PKTINFO) && !(ENABLE_FEATURE_IPV6 && defined(IPV6_PKTINFO))
 	(void)to; /* suppress "unused to" warning */
 	return recvfrom(fd, buf, len, flags, from, &sa_size);
 #else
 	/* man recvmsg and man cmsg is needed to make sense of code below */
 	struct iovec iov[1];
 	union {
-		char cmsg[CMSG_SPACE(sizeof(struct in_pktinfo))];
+# ifdef IP_PKTINFO
+		char cmsg4[CMSG_SPACE(sizeof(struct in_pktinfo))];
+# endif
 # if ENABLE_FEATURE_IPV6 && defined(IPV6_PKTINFO)
 		char cmsg6[CMSG_SPACE(sizeof(struct in6_pktinfo))];
 # endif
@@ -169,6 +170,7 @@ recv_from_to(int fd, void *buf, size_t len, int flags,
 			cmsgptr != NULL;
 			cmsgptr = CMSG_NXTHDR(&msg, cmsgptr)
 	) {
+# ifdef IP_PKTINFO
 		if (cmsgptr->cmsg_level == IPPROTO_IP
 		 && cmsgptr->cmsg_type == IP_PKTINFO
 		) {
@@ -185,6 +187,7 @@ recv_from_to(int fd, void *buf, size_t len, int flags,
 			/*to4->sin_port = 123; - this data is not supplied by kernel */
 			break;
 		}
+# endif
 # if ENABLE_FEATURE_IPV6 && defined(IPV6_PKTINFO)
 		if (cmsgptr->cmsg_level == IPPROTO_IPV6
 		 && (cmsgptr->cmsg_type == IPV6_PKTINFO

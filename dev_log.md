@@ -1,3 +1,12 @@
+## 2026-12-01 — Preserve IPv6 packet-info without IPv4 IP_PKTINFO
+
+- Closed the prior FRP slice: exact FRP workflow #46467615360 on `509c99cfc94f97388ad8b325c3652f74de16e37c` passed all 22 steps. XY-C1 #46466701169 on production source `efd37cde924b523317c09f55387f9e5599875d81` passed Build, TRX verification and artifact upload; artifact SHA-256 `004d9e6c6e7417f04dcc3562d62f3e47744905ed08207b30b50ed9a8ac84b553`.
+- Found a BusyBox transport feature-guard mismatch: `send_to_from()` and `recv_from_to()` selected IPv4-only `sendto()/recvfrom()` whenever `IP_PKTINFO` was absent, even where IPv6 `IPV6_PKTINFO` existed. This discarded IPv6 ancillary interface/scope metadata and source-address selection.
+- Updated both helpers to retain message-control I/O whenever either family is supported, and conditionally allocate/parse only family-specific control records.
+- Added a GNU89/Werror/ASan/UBSan fixture that includes production `udp_io.c` using a test `libbb.h` that hides `IP_PKTINFO` but retains IPv6 packet info. It checks receive scope/address, send source-address control data and IPv6 socket-option setup. The fixture is wired into XY-C1's push path filters and validation job. Exact-SHA Actions and Build/TRX/artifact results are pending.
+
+---
+
 ## 2026-11-30 — Harden the U2EC hotplug log append path
 
 - On little-endian firmware, `hotplug_print()` writes to the predictable `/tmp/hotplug_usb` path through `fopen(path, "a")`. This follows a pre-planted symlink and can block the service on a FIFO before any file-type check; rotation does not protect the subsequent append.
