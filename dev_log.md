@@ -1,3 +1,15 @@
+## 2026-11-30 — Fix remaining whitespace and ownership-aware WAN IPv6 source assertions
+
+- Parent main SHA: 37120b2b3aa307fc804b40f2c547033e78f723ef.
+- Exact Actions for previous checker-only SHA: AI docs #46333180472, MiniUPnP NFQUEUE #46333180372, UDP #46333180360, select #46333180371 and 802.1x #46333180374 PASS. Shared checker consumers failed at a new route-delete exact-text assertion because the actual C source wraps eval() arguments over lines; it was a whitespace-fragile checker, not a product failure. WAN callback #46333180646 failed at its missed first native-op list still expecting direct route-add text. WAN route #46333180450 failed at a missed direct default-route assertion. USB modem #46333180438, Firewall #46333180541, Process regression #46333180387 and XY-C1 #46333180437 were blocked by the shared checker failure.
+- XY-C1 Build, TRX and artifact upload were skipped after host checker failure. No build result is asserted.
+- This slice normalizes whitespace in the checker route-delete argv contract, replaces the missed callback native direct-add operation assertions with ownership-aware route enum/note checks, and replaces WAN route direct-add source assertion with exactly three native ownership-note operations across static gateway, static default and DHCP fallback kinds.
+- Product source unchanged. Candidate DHCPv6 lease/timer refresh on duplicate Reply retries remains unproven; trace first before changing.
+- Resulting commit SHA: PENDING. Exact-SHA checker workflows and XY-C1 validation will be rechecked.
+- Physical router WAN/DHCPv6 L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-11-30 — Align WAN IPv6 source contracts with ownership-aware native rollback
 
 - Parent main SHA: faeeb4f34530545609e781c6150e97bfd5e70ca3.

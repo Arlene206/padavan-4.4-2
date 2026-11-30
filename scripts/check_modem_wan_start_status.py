@@ -842,12 +842,13 @@ assert 'cleanup_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");' 
 assert 'operation_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");' in wan6_down
 assert 'int clear_if_neigh6(char *ifname);' in HEADER
 native_delete = body(NET_WAN6_SOURCE, "wan6_native_route_delete(")
+native_delete_compact = "".join(native_delete.split())
 for marker in (
-    'eval("ip", "-6", "route", "del", context->gateway, "dev", (char *)context->ifname)',
-    'eval("ip", "-6", "route", "del", "default", "via", (char *)context->gateway',
-    'eval("ip", "-6", "route", "del", "default", "dev", (char *)context->ifname',
+    'eval("ip","-6","route","del",context->gateway,"dev",(char*)context->ifname)',
+    'eval("ip","-6","route","del","default","via",(char*)context->gateway,"dev",(char*)context->ifname,"metric","1")',
+    'eval("ip","-6","route","del","default","dev",(char*)context->ifname,"metric","2048")',
 ):
-    assert marker in native_delete
+    assert marker in native_delete_compact
 for marker in (
     "WAN6_NATIVE_ROUTE_STATIC_GATEWAY",
     "WAN6_NATIVE_ROUTE_STATIC_DEFAULT",

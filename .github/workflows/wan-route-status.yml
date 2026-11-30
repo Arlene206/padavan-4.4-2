@@ -1715,7 +1715,13 @@ jobs:
           assert 'inet_ntop(AF_INET6, &addr6, addr6s, INET6_ADDRSTRLEN)' in wan6
           assert 'inet_ntop(AF_INET6, &lan_addr6, lan_addr6s, INET6_ADDRSTRLEN)' in wan6
           assert 'format_ipv6_literal(wan_addr6, addr6_text,' in wan6
-          assert 'eval("ip", "-6", "route", "add", "default", "via", gate6_text, "dev", wan_ifname, "metric", "1")' in wan6
+          native_start = body(wan6, "int wan6_up(char *wan_ifname, int unit)")
+          assert "wan6_native_route_note_add(" in native_start
+          assert "WAN6_NATIVE_ROUTE_STATIC_GATEWAY" in native_start
+          assert "WAN6_NATIVE_ROUTE_STATIC_DEFAULT" in native_start
+          assert "WAN6_NATIVE_ROUTE_DHCP_FALLBACK" in native_start
+          assert native_start.count("wan6_native_route_note_add(") == 3
+          assert native_start.count('eval("ip", "-6", "route", "add"') == 3
           assert 'eval("ip", "-6", "route", "add", "default", "via", gate6_text, "metric", "1")' not in wan6
           
           callback_create = body(wan, "create_cb_links(void)")
