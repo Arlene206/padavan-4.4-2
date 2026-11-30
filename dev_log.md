@@ -1,3 +1,10 @@
+## 2026-11-30 — Correct over-escaped MTD whitespace normalization
+
+- Follow-up checker SHA `cf0cbcc9369e99d48ad667351070956bcc7f9664` used the raw regex `r"\\s+"`, which matches a literal backslash sequence rather than arbitrary C whitespace. Replaced it with `"".join(write_body.split())` so the full mapped-verifier call is checked independent of formatting.
+- Exact MTD workflow #46479345445 for the previous SHA was IN_PROGRESS at last poll. Checker correction and exact rerun pending; no production code changes.
+
+---
+
 ## 2026-11-30 — Make NAND mapped-readback source contract formatting independent
 
 - Exact MTD workflow #46479008063 on `74731a8df40efd75a043ef8f230bcb28a084f9c2` passed the GNU89/Werror/ASan/UBSan bad-block mapping regression, EEPROM factory/read policy and atomic config-file publication tests. Its Python production integration checker failed only because it expected the mapped-verifier call on one line; the valid C invocation spans two lines.
