@@ -630,11 +630,11 @@ TEST_PROCESS_UID_MODE=owner
 TEST_EXE_IDENTITY_MODE=valid
 TEST_TARGETED_SIGNAL_COUNT=0
 TEST_UNEXPECTED_SIGNAL_COUNT=0
-if ! ald_signal_validated_processes TERM; then
-  echo "FAIL: PID reuse reconciliation failed" >&2
+if ald_signal_validated_processes TERM; then
+  echo "FAIL: PID reuse was not rejected after full inventory reconciliation" >&2
   exit 1
 fi
-[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 4 ] &&
+[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 5 ] &&
 [ "$TEST_TARGETED_SIGNAL_COUNT" -eq 0 ] &&
 [ "$TEST_UNEXPECTED_SIGNAL_COUNT" -eq 0 ] || {
   echo "FAIL: PID-reused process received a signal or generation was not rechecked" >&2

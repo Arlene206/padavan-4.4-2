@@ -1,3 +1,12 @@
+## 2026-11-30 — Expect UNKNOWN when post-scan revalidation detects PID reuse
+
+- Parent main SHA: `5147e0bd5b04e5ce1fb9cf6e77756ae443020afc`.
+- Exact AliyunDrive run `#46405713126` passed launcher syntax, QEMU daemon CLI compatibility and pre-provisioned lock tests, then failed at the existing PID-reuse signal regression.
+- The successful-`pidof` path adds a full procfs inventory and a final revalidation pass. The reused-PID fixture therefore detects the changed generation at read 5 (after the original four scan reads), correctly returning UNKNOWN before any signal. Update the test to require that fail-closed result and assert the signal counters remain zero; do not weaken production revalidation.
+- The partial-success inventory case completed before the PID-reuse assertion. This test-only correction requires a new exact-head AliyunDrive run.
+
+---
+
 ## 2026-11-30 — Correct newline escapes in newly added BusyBox stage allocators
 
 - Parent main SHA: `a2ef4a66d6d7e1ba21c87ccaccc19e0b9937903a`.
