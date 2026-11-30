@@ -47,6 +47,7 @@
 #include "comgt_waitfor_policy.h"
 #include "comgt_token_policy.h"
 #include "comgt_baud_policy.h"
+#include "comgt_duration_policy.h"
 
 
 
@@ -928,14 +929,15 @@ void getstring(void) {
   }
 }
 
-/* Get a value, multiply by a hundred (for time values) */
+/* Parse a time value into bounded hundredths of a second. */
 unsigned long getdvalue(void) {
-  float f;
+  unsigned long centiseconds;
+
   gettoken();
   skipspaces();
-  sscanf(token,"%f",&f);
-  f+=0.00001; /* Rounding errors */
-  return(100.0*f);
+  if(comgt_duration_parse(token,&centiseconds)!=0)
+    serror("Invalid time value",5);
+  return(centiseconds);
 }
 
 void dolet(void) {
@@ -1030,6 +1032,7 @@ void doset(void) {
   struct termios console;
   int a;
   size_t b;
+  long microseconds;
   gettoken();
   if(strcmp(token,"echo")==0) {
     a=0;
@@ -1041,7 +1044,9 @@ void doset(void) {
     }
   }
   else if(strcmp(token,"senddelay")==0) {
-    senddelay=10000L*getdvalue();
+    if(comgt_duration_to_microseconds(getdvalue(),&microseconds)!=0)
+      serror("Send delay too long",5);
+    senddelay=microseconds;
   }
   else if(strcmp(token,"clocal")==0) {
     clocal=0;
@@ -1502,6 +1507,8 @@ void doopen(void) {
 int doscript(void) {
   int a,b;
   int exitcode=0;
+  unsigned long duration;
+  long microseconds;
   char line[STRINGL];
   pc=0;
   while(script[pc]) {
@@ -1633,19 +1640,20 @@ int doscript(void) {
       writecom(string);
     }
     else if(strcmp(token,"flash")==0) {
+      duration=getdvalue();
+      if(comgt_duration_to_microseconds(duration,&microseconds)!=0)
+        serror("Flash duration too long",5);
       b=speed;
       speed=0;
       setcom();
-      a=getdvalue();
-      dormir(10000L*a);
+      dormir((unsigned long)microseconds);
       speed=b;
       setcom();
     }
     else if(strcmp(token,"sleep")==0) {
-      a=getdvalue();
-      if(a<10000) dormir(10000L*a);
-      else sleep(a/100); /* I guess it's the same.  Oh well, past 100 secs,
-                            use sleep instead.  */
+      duration=getdvalue();
+      if(duration<10000UL) dormir(10000UL*duration);
+      else sleep((unsigned int)(duration/100UL));
     }
     else {
       /* Humour is the spice of life. */

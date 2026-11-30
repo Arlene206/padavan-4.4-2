@@ -1,8 +1,16 @@
+## 2026-11-30 — Validate COMGT duration values before conversion and delay arithmetic
+
+- `getdvalue()` previously parsed with `sscanf("%f")` into an uninitialized local and never checked conversion success or trailing input. Negative, NaN/Inf and out-of-range values could then reach an undefined float-to-unsigned conversion; `senddelay` and `flash` also multiplied unchecked centiseconds by 10,000 in signed `long`.
+- Added a complete-token `strtod` policy rejecting malformed, negative, NaN/Inf and out-of-range durations, while retaining the historical small rounding epsilon and decimal/exponent syntax. Values are bounded to `INT_MAX` centiseconds for legacy integer consumers. `senddelay` and `flash` now use a checked centiseconds-to-microseconds conversion bounded by `LONG_MAX`; `sleep` uses the wide parsed value and only multiplies the short-delay branch.
+- Added GNU89/Werror/UBSan tests for normal decimals, exponent notation, epsilon behavior, malformed/trailing/negative/non-finite/overflow inputs, output preservation, and microsecond conversion bounds. Local GNU89/UBSan regression PASS; local ASan is blocked by inherited jemalloc preload/shadow-memory reservation. Exact COMGT and XY-C1 Actions are pending for this source SHA.
+
+---
+
 ## 2026-11-30 — Reject COMGT baud-rate integer overflow before formatting
 
 - `doset()` accumulated the decimal baud-rate prefix with signed `int` arithmetic and then formatted it into the fixed 11-byte global `cspeed` buffer. A long script-provided rate could overflow the signed accumulator; the resulting negative boundary value can require more bytes than that destination and corrupt adjacent global state.
 - Added a bounded decimal-prefix parser capped at the highest supported rate (4,000,000), with checked multiply/add, explicit `ERANGE` failure and a suffix offset for the existing parity/data/stop-bit parser. The legacy no-prefix `B0` spelling remains accepted. `cspeed` formatting now uses the existing capacity-aware string helper.
-- Added GNU89/Werror boundary regression for supported limits, preserved suffix offsets, long decimal overflow, unchanged output parameters on failure and invalid arguments. Local GNU89/UBSan compile and run PASS; ASan could not initialize in this container because its inherited jemalloc preload prevents shadow-memory reservation. Exact COMGT Actions and XY-C1 verification are pending for the committed source SHA.
+- Added GNU89/Werror boundary regression for supported limits, preserved suffix offsets, long decimal overflow, unchanged output parameters on failure and invalid arguments. Local GNU89/UBSan compile and run PASS; ASan could not initialize in this container because its inherited jemalloc preload prevents shadow-memory reservation. The first exact COMGT workflow #46511882159 ran both the new ASan/UBSan baud test and all existing regression/source checks successfully, then failed because the checker found the new header path missing from one workflow trigger. The push/PR path filters were corrected; exact COMGT #46512227068 and AI docs #46512226917 PASS on descendant `bfa3485`. That workflow-only descendant's XY-C1 #46512227040 correctly skipped Build/TRX/artifact; production-source XY-C1 #46511882170 remains IN_PROGRESS at Build, with TRX/artifact pending.
 
 ---
 

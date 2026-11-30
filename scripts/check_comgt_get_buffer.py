@@ -11,9 +11,11 @@ STRING_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_string_policy.h").read_text
 IO_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_io_policy.h").read_text()
 WAITFOR_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_waitfor_policy.h").read_text()
 TOKEN_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_token_policy.h").read_text()
+DURATION_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_duration_policy.h").read_text()
 BAUD_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_baud_policy.h").read_text()
 TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy_test.c").read_text()
 BAUD_TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_baud_policy_test.c").read_text()
+DURATION_TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_duration_policy_test.c").read_text()
 RUNNER = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh").read_text()
 WORKFLOW = (ROOT / ".github/workflows/comgt-get-buffer.yml").read_text()
 XY_WORKFLOW = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
@@ -348,5 +350,55 @@ require("Run COMGT baud-rate overflow regression" in WORKFLOW,
         "dedicated baud overflow regression is not run by CI")
 require(WORKFLOW.count('"trunk/user/comgt-0.32/comgt_baud_policy.h"') == 2,
         "baud policy path missing from both workflow triggers")
+
+duration_match = re.search(r"(?m)^unsigned long getdvalue\(void\)\s*\{", SOURCE)
+require(duration_match is not None, "getdvalue definition is missing")
+duration_end = SOURCE.index("\nvoid dolet", duration_match.start())
+getdvalue = SOURCE[duration_match.start():duration_end]
+compact_getdvalue = re.sub(r"\s+", "", getdvalue)
+require('#include "comgt_duration_policy.h"' in SOURCE and
+        "comgt_duration_parse(token,&centiseconds)" in compact_getdvalue,
+        "time values do not use the checked duration parser")
+require('sscanf(token,"%f",&f)' not in getdvalue and "f+=0.00001" not in getdvalue,
+        "uninitialized/unchecked floating-point conversion remains")
+for marker in ("strtod(token, &end)", "*end != '\\0'", "seconds != seconds",
+               "seconds < 0.0", "(double)INT_MAX + 1.0"):
+    require(marker in DURATION_POLICY, f"duration policy is missing {marker}")
+
+senddelay_match = re.search(r"else if\(strcmp\(token,\"senddelay\"\)==0\)\s*\{", SOURCE)
+require(senddelay_match is not None, "senddelay branch is missing")
+senddelay_end = SOURCE.index("\n  }", senddelay_match.start()) + 4
+senddelay = SOURCE[senddelay_match.start():senddelay_end]
+compact_senddelay = re.sub(r"\s+", "", senddelay)
+require("comgt_duration_to_microseconds(getdvalue(),&microseconds)" in compact_senddelay and
+        "senddelay=microseconds" in compact_senddelay and
+        "10000L*getdvalue()" not in compact_senddelay,
+        "senddelay conversion is not overflow-checked")
+
+script_match = re.search(r"(?m)^int doscript\(void\)\s*\{", SOURCE)
+require(script_match is not None, "doscript definition is missing")
+script_end = SOURCE.index("\nint main(", script_match.start())
+doscript = SOURCE[script_match.start():script_end]
+compact_script = re.sub(r"\s+", "", doscript)
+require("unsignedlongduration;" in compact_script and "longmicroseconds;" in compact_script,
+        "sleep/flash do not retain a wide checked duration")
+require("comgt_duration_to_microseconds(duration,&microseconds)" in compact_script and
+        "dormir((unsignedlong)microseconds)" in compact_script,
+        "flash microsecond conversion is not checked")
+require("if(duration<10000UL)dormir(10000UL*duration);" in compact_script and
+        "sleep((unsignedint)(duration/100UL))" in compact_script,
+        "sleep still narrows or multiplies an unchecked duration")
+require("dormir(10000L*a)" not in compact_script and "sleep(a/100)" not in compact_script,
+        "legacy narrowed duration arithmetic remains")
+
+for marker in ("test_decimal_values_and_legacy_precision",
+               "test_bad_values_fail_closed_and_preserve_output",
+               "test_microsecond_conversion_bounds", "0.00999", "1e2",
+               "21474836.48", "LONG_MAX"):
+    require(marker in DURATION_TEST, f"duration regression is missing {marker}")
+require("Run COMGT duration parsing regression" in WORKFLOW,
+        "dedicated duration regression is not run by CI")
+require(WORKFLOW.count('"trunk/user/comgt-0.32/comgt_duration_policy.h"') == 2,
+        "duration policy path missing from both workflow triggers")
 
 print("comgt bounded modem GET buffer source/workflow contract: PASS")
