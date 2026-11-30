@@ -358,7 +358,7 @@ ifup_call = "wif_control_success(ifname_inic, 1)"
 bridge_call = "wireless_bridge_membership_record("
 assert "wireless_inic_radio_context_t radio_context;" in inic_start
 assert "radio_context.ifname = ifname_inic;" in inic_start
-assert "wireless_bridge_membership_record(&all_started, ifname_inic, requires_8021x);" in inic_start_compact
+assert "wireless_bridge_membership_record(&all_started,ifname_inic,requires_8021x);" in "".join(inic_start.split())
 assert "nvram_wlan_get(" not in inic_start
 assert initial_isolate in inic_start
 assert rgmii_enable in inic_start

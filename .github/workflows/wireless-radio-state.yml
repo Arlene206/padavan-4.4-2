@@ -138,6 +138,7 @@ jobs:
               guest_error_pos = start_wifi_ap_rt.index("if (operation_status != 0)", guest_read_pos)
               guest_log_pos = start_wifi_ap_rt.index("cannot verify guest AP schedule", guest_error_pos)
               guest_return_pos = start_wifi_ap_rt.index("return -operation_status;", guest_log_pos)
+              inic_start_call = "operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x);"
               auth_read = 'wireless_nvram_get_text_status("rt_auth_mode", &auth_mode)'
               auth_resolve = "wireless_auth_mode_resolve_status("
               auth_error = "if (auth_mode_status != 0)"
@@ -148,7 +149,6 @@ jobs:
               assert auth_error_pos < auth_return_pos < start_wifi_ap_rt.index(inic_start_call)
               source_compact = "".join(source.split())
               assert "wireless_bridge_membership_record(&all_started,ifname_inic,requires_8021x);" in source_compact
-              inic_start_call = "operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x);"
               inic_start_pos = start_wifi_ap_rt.index(inic_start_call)
               mii_else_pos = start_wifi_ap_rt.index("#else", inic_start_pos)
               mii_guest_branch = start_wifi_ap_rt[inic_start_pos:mii_else_pos]
