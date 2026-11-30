@@ -49,7 +49,7 @@ lua_guard = lua_text.index('os.execute("/sbin/dnsmasq_dom_dir.sh")')
 lua_open = lua_text.index('io.open("/tmp/dnsmasq.dom/gfwlist_list.conf", "w")')
 assert lua_guard < lua_open
 input_loop = lua_text.index("io.lines(")
-input_loop_end = lua_text.index("\\n\\tend", input_loop)
+input_loop_end = lua_text.index("\n\tend", input_loop)
 assert input_loop_end < lua_open, "GFW output must not be truncated before the source list is read"
 assert "if dnsmasq_dom_status ~= 0 then" in lua_text
 assert "os.exit(1)" in lua_text
