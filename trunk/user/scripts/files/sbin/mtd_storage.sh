@@ -144,12 +144,13 @@ func_mk_private_stage_dir()
 }
 func_remove_private_stage_file()
 {
-	local stage dir name
+	local stage dir name pid_suffix
 	stage=$1
 	case "$stage" in */file) ;; *) return 1 ;; esac
 	dir=${stage%/*}; name=${dir##*/}
+	pid_suffix=".stage.$."
 	case "$name" in
-		*.stage.$.[0-9] | *.stage.$.1[0-5]) ;;
+		*"$pid_suffix"[0-9] | *"$pid_suffix"1[0-5]) ;;
 		*) return 1 ;;
 	esac
 	if [ -L "$dir" ]; then return 1; fi
