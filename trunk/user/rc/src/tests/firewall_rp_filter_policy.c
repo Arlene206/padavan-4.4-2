@@ -4,6 +4,36 @@
 #include "../firewall_rp_filter_policy.h"
 
 static void
+test_interface_presence_distinguishes_absence_from_probe_failure(void)
+{
+	int present = -1;
+
+	assert(firewall_rp_filter_interface_presence_status(2, EIO, &present) == 0);
+	assert(present == 1);
+	present = 7;
+	assert(firewall_rp_filter_interface_presence_status(0, 0, &present) == EIO);
+	assert(present == 7);
+	present = 7;
+	assert(firewall_rp_filter_interface_presence_status(-1, ENODEV, &present) == 0);
+	assert(present == 0);
+	present = 7;
+	assert(firewall_rp_filter_interface_presence_status(-1, ENXIO, &present) == 0);
+	assert(present == 0);
+
+	/* A transient/privilege/resource failure cannot masquerade as absence. */
+	present = 7;
+	assert(firewall_rp_filter_interface_presence_status(-1, EMFILE, &present) == EMFILE);
+	assert(present == 7);
+	assert(firewall_rp_filter_interface_presence_status(-1, EACCES, &present) == EACCES);
+	assert(present == 7);
+	assert(firewall_rp_filter_interface_presence_status(-1, EIO, &present) == EIO);
+	assert(present == 7);
+	assert(firewall_rp_filter_interface_presence_status(-1, 0, &present) == EIO);
+	assert(present == 7);
+	assert(firewall_rp_filter_interface_presence_status(-1, EIO, NULL) == EINVAL);
+}
+
+static void
 test_successful_write_is_authoritative(void)
 {
 	assert(firewall_rp_filter_write_status(0, 0, 0, EIO) == 0);
@@ -86,6 +116,7 @@ test_unresolved_rp_filter_restore_fails_closed(void)
 int
 main(void)
 {
+	test_interface_presence_distinguishes_absence_from_probe_failure();
 	test_successful_write_is_authoritative();
 	test_absent_interface_only_tolerates_restrictive_default();
 	test_present_interface_write_failures_propagate();

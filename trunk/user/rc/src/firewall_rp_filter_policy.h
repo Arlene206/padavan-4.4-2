@@ -4,6 +4,33 @@
 #include <errno.h>
 
 /*
+ * Interface-presence probes are tri-state in practice. Only ENODEV/ENXIO
+ * mean the interface is absent; resource, permission and I/O failures must
+ * not silently skip rp_filter snapshot/enforcement on an existing interface.
+ * probe_status is get_interface_index()'s result; positive means present,
+ * negative means failure and zero is not a valid Linux interface index.
+ */
+static int
+firewall_rp_filter_interface_presence_status(int probe_status,
+                                             int probe_errno,
+                                             int *interface_present)
+{
+	if (!interface_present)
+		return EINVAL;
+	if (probe_status > 0) {
+		*interface_present = 1;
+		return 0;
+	}
+	if (probe_status == 0)
+		return EIO;
+	if (probe_errno == ENODEV || probe_errno == ENXIO) {
+		*interface_present = 0;
+		return 0;
+	}
+	return probe_errno > 0 ? probe_errno : EIO;
+}
+
+/*
  * An absent interface is tolerable while retaining the restrictive default
  * mode, but a feature requiring rp_filter=0 must not proceed without it.
  * A successful write wins over a stale interface-presence snapshot.

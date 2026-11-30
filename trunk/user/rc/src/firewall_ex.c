@@ -55,6 +55,20 @@ static firewall_restore_transaction_t firewall_core_restore_transaction;
 static int firewall_core_restore_transaction_active;
 
 static int
+firewall_rp_filter_interface_is_present(const char *ifname, int *present)
+{
+	int ifindex, saved_errno;
+
+	if (!ifname || !ifname[0] || !present)
+		return EINVAL;
+	errno = 0;
+	ifindex = get_interface_index(ifname);
+	saved_errno = errno;
+	return firewall_rp_filter_interface_presence_status(
+		ifindex, saved_errno, present);
+}
+
+static int
 firewall_rp_filter_read_current(const char *ifname, int *value)
 {
 	char path[128], buffer[16];
@@ -4939,7 +4953,18 @@ start_firewall_ex_locked(void)
 	/* Do not silently retain a stale rp_filter mode after a failed write.
 	 * A missing interface is harmless for the restrictive default value (1),
 	 * but multicast features that require value 0 must not proceed without it. */
-	man_interface_present = man_if[0] && is_interface_exist(man_if);
+	man_interface_present = 0;
+	if (man_if[0]) {
+		status = firewall_rp_filter_interface_is_present(
+			man_if, &man_interface_present);
+		if (status != 0) {
+			logmessage(LOGNAME,
+				   "Cannot determine whether management interface '%s' exists (status=%d); aborting firewall rebuild",
+				   man_if, status);
+			errno = status;
+			return status;
+		}
+	}
 	if (man_interface_present) {
 		status = firewall_rp_filter_read_current(man_if, &rp_filter_previous);
 		if (status != 0) {

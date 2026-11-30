@@ -59,6 +59,21 @@ restorer = body("firewall_rp_filter_restore_if_current(")
 assert "firewall_rp_filter_parse_value(buffer, value)" in reader
 assert '"/proc/sys/net/ipv4/conf/%s/rp_filter"' in reader
 assert "firewall_rp_filter_read_current(man_if, &rp_filter_previous)" in startup
+presence = body("firewall_rp_filter_interface_is_present(")
+assert "get_interface_index(ifname)" in presence
+assert "firewall_rp_filter_interface_presence_status(" in presence
+assert "errno = 0;" in presence
+presence_policy = Path("trunk/user/rc/src/firewall_rp_filter_policy.h").read_text()
+presence_test = Path("trunk/user/rc/src/tests/firewall_rp_filter_policy.c").read_text()
+assert "probe_status > 0" in presence_policy
+assert "if (probe_status == 0)" in presence_policy
+assert "probe_errno == ENODEV || probe_errno == ENXIO" in presence_policy
+assert "return probe_errno > 0 ? probe_errno : EIO;" in presence_policy
+assert "test_interface_presence_distinguishes_absence_from_probe_failure();" in presence_test
+presence_probe = startup.index("firewall_rp_filter_interface_is_present(")
+presence_read = startup.index("firewall_rp_filter_read_current(man_if, &rp_filter_previous)")
+assert presence_probe < presence_read
+assert "is_interface_exist(man_if)" not in startup
 assert startup.index("firewall_rp_filter_read_current(man_if, &rp_filter_previous)") < startup.index(
     'set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)'
 )
