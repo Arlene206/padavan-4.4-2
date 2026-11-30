@@ -7,6 +7,8 @@
 #include <string.h>
 #include <sys/select.h>
 #include <sys/types.h>
+#include <sys/ipc.h>
+#include <sys/sem.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -223,6 +225,47 @@ static void test_file_lock_rejects_hardlinks_and_unsafe_tags(void)
 	assert(file_lock("nested/name") == -1 && errno == EINVAL);
 }
 
+static void test_bin_sem_init_preserves_a_live_lock(void)
+{
+	union semun argument;
+	pid_t child;
+	int existing, semid, status;
+
+	argument.val = 0;
+	existing = semget(KEY_ID, 1, 0);
+	if (existing >= 0) {
+		assert(semctl(existing, 0, IPC_RMID, argument) == 0);
+	} else {
+		assert(errno == ENOENT);
+	}
+
+	/* A newly created set starts unlocked. */
+	assert(bin_sem_init() == 0);
+	semid = semget(KEY_ID, 1, 0);
+	assert(semid >= 0);
+	assert(semctl(semid, 0, GETVAL, argument) == 1);
+
+	/* A child attaching while the parent owns the lock must not release it. */
+	assert(bin_sem_wait() == 0);
+	assert(semctl(semid, 0, GETVAL, argument) == 0);
+	child = fork();
+	assert(child >= 0);
+	if (child == 0)
+		_exit(bin_sem_init() == 0 ? 0 : 1);
+	assert(waitpid(child, &status, 0) == child);
+	assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+
+	/* The old implementation's SETALL(1) on EEXIST failed this assertion. */
+	assert(semctl(semid, 0, GETVAL, argument) == 0);
+	assert(bin_sem_post() == 0);
+	assert(semctl(semid, 0, GETVAL, argument) == 1);
+
+	assert(bin_sem_dealloc(semid) == 0);
+	assert(semid_bs == -1);
+	errno = 0;
+	assert(semget(KEY_ID, 1, 0) == -1 && errno == ENOENT);
+}
+
 int main(void)
 {
 	test_reentrant_refusal_does_not_leak_descriptors();
@@ -230,6 +273,7 @@ int main(void)
 	test_forked_process_still_obeys_record_lock();
 	test_file_lock_rejects_unsafe_lock_paths();
 	test_file_lock_rejects_hardlinks_and_unsafe_tags();
-	puts("shared file_lock reentrancy, stale PID metadata and cross-process exclusion: PASS");
+	test_bin_sem_init_preserves_a_live_lock();
+	puts("shared file_lock and SysV binary semaphore exclusion regression: PASS");
 	return 0;
 }

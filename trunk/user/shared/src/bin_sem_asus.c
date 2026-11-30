@@ -41,33 +41,47 @@ int bin_sem_alloc(key_t key, int sem_flags)
 int bin_sem_dealloc(int semid)
 {
 	union semun ignored_argument;
+	int status;
 
-	return semctl (semid, 1, IPC_RMID, ignored_argument);
+	ignored_argument.val = 0;
+	status = semctl (semid, 0, IPC_RMID, ignored_argument);
+	if (status == 0 && semid_bs == semid)
+		semid_bs = -1;
+
+	return status;
 }
 
-/* Initialize a binary semaphore with a value of 1. */
+/* Create a binary semaphore unlocked, or attach without resetting a live set. */
 int bin_sem_init()
 {
 	union semun argument;
 	unsigned short values[1];
+	int saved_errno;
+
 	values[0] = 1;
 	argument.array = values;
 
+	/* Only the process that wins IPC_EXCL owns initialization. */
 	semid_bs = bin_sem_alloc(KEY_ID, IPC_CREAT | IPC_EXCL | 1023);
-
-	if (semid_bs == -1)
-	{
-		if (errno == EEXIST)
-		{
-			semid_bs = bin_sem_alloc(KEY_ID, 0);
-			if (semid_bs == -1)
-				return -1;
-		}
-		else
+	if (semid_bs == -1) {
+		if (errno != EEXIST)
 			return -1;
+
+		/* SETALL on an attached set can release another process's lock. */
+		semid_bs = bin_sem_alloc(KEY_ID, 0);
+		return semid_bs == -1 ? -1 : 0;
 	}
 
-	return semctl (semid_bs, 0, SETALL, argument);
+	if (semctl(semid_bs, 0, SETALL, argument) == -1) {
+		saved_errno = errno ? errno : EIO;
+		(void)bin_sem_dealloc(semid_bs);
+		/* A failed initialization must not publish an unusable global ID. */
+		semid_bs = -1;
+		errno = saved_errno;
+		return -1;
+	}
+
+	return 0;
 }
 
 /* Wait on a binary semaphore. Block until the semaphore value is positive, then

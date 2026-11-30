@@ -1,3 +1,11 @@
+## 2026-11-30 — Preserve an existing SysV binary semaphore lock
+
+- `bin_sem_init()` previously ran `semctl(SETALL, 1)` after both successful creation and the `EEXIST` attach path. A second process initializing an existing semaphore while another process held it at zero could reset it to one and allow concurrent entry into the protected section.
+- Initialization now sets the initial value only for the process that actually created the semaphore set. Attaching to an existing set leaves its live value untouched. A forked regression holds the semaphore in the parent while a child calls `bin_sem_init()`, then asserts the value is still zero before release.
+- `bin_sem_dealloc()` now passes a defined `semun` argument, uses semaphore index zero, and clears `semid_bs` after successful removal. Exact GNU89/Werror/ASan/UBSan regression, AI docs, and XY-C1 Build/TRX/artifact are pending.
+
+---
+
 ## 2026-12-01 — Correct LPRng Checkwrite source-contract function boundary
 
 - The Checkwrite errno change was committed at `f16f87f673ba8249e3c5f61381778c4cd89fa50d`. Review immediately found its Python checker searched for the two-character sequence `\\n` rather than a newline at the function boundary. The production helper and C regression are unchanged by this follow-up.

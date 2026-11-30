@@ -1,8 +1,8 @@
-# Current resume checkpoint — 2026-12-01
+# Current resume checkpoint — 2026-11-30
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current main base for this slice: `c9f28be77130e9772b4fe8961dbdb2a93cf33fa3`.
+- Repository: `Arlene206/padavan-4.4-2`; current main parent for the shared SysV semaphore slice: `597b7a34376eb4cad3693173ad04b604927cfd4b`.
 - Startup recovery completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not write it. PR #1 remains closed/unmerged.
 - FRP archive extraction production source is on `efd37cde924b523317c09f55387f9e5599875d81`; checker corrections are on descendants `afd347656f829cf234a895151cd38801836e4378` and `509c99cfc94f97388ad8b325c3652f74de16e37c`.
 
@@ -14,22 +14,21 @@
 
 ## Active task
 
-- LPRng `Checkwrite()` lost the actual `fcntl(F_GETFL)` failure errno: it marked the operation failed but left its saved `err` at the earlier open-time value, then cleanup restored that stale errno for the caller.
-- This slice routes the flag query through `lprng_checkwrite_get_flags()`, which captures errno immediately on failure without changing the saved value on success. GNU89 host regression covers a valid descriptor, `EBADF`, and invalid arguments; the existing Checkread FIFO/symlink regression remains intact.
-- The earlier BusyBox UDP transport fix remains in main: IPv6-only ancillary support and legacy dual-stack IPv4-source-to-IPv6-destination behavior are covered by actual-production-source fixtures. Exact XY-C1 #46472408495 passed both host fixtures; Build was in progress at last poll, TRX/artifact pending.
+- Shared SysV binary semaphore initialization: `bin_sem_init()` previously issued `SETALL(1)` even after attaching to an existing semaphore set. If process A held the semaphore at zero, process B's initialization reset it to one and broke cross-process exclusion. The fix initializes only the set created by this process; an `EEXIST` attach never mutates the live value. A forked regression keeps the parent lock held while the child attaches and verifies the semaphore remains zero. `bin_sem_dealloc()` also initializes its ignored `semun` argument and clears the global ID after successful removal.
+- Latest main also contains the LPRng Checkwrite F_GETFL errno-preservation fix; Checkread/Checkwrite workflow #46473925832 and AI docs #46473925998 passed on `597b7a34`.
 
 ## Verification boundary
 
 - FRP L2 passed on exact source-contract SHA `509c99cfc94f97388ad8b325c3652f74de16e37c`; XY-C1 L3 passed on product SHA `efd37cde924b523317c09f55387f9e5599875d81`.
-- U2EC #46471115998 and AI handoff #46471115827 passed on `cde7ac488a7fcb414ae708ddd1832954b01e22a5`; XY-C1 #46470102747 passed Build/TRX/artifact on U2EC production SHA `4240a11e6d698dbdd809ac95abfc27c65d5f3a2b`.
-- BusyBox IPv6-only and dual-stack actual-source packet-info fixtures passed in XY-C1 #46472408495 on `5f29275f63e1d20136e48df6069e600b2979cf1f`; Build was still IN_PROGRESS and TRX/artifact pending at last poll.
-- AI handoff size correction `c9f28be77130e9772b4fe8961dbdb2a93cf33fa3` reduced roadmap to 130247 bytes; exact AI handoff #46473082006 PASS.
-- LPRng Checkread + Checkwrite run #46473671355 was triggered on `f16f87f673ba8249e3c5f61381778c4cd89fa50d`. The Checkwrite source-checker used an escaped literal backslash-n instead of a newline when locating the function; this follow-up corrects the boundary matcher and workflow label. Exact rerun is pending.
-- LPRng Checkwrite errno test and source change are on `f16f87f6`; same-source XY-C1 #464736711## Exact first action for the next GPT
+- U2EC hotplug logger regression #46471115998 and AI handoff #46471115827 passed on `cde7ac488a7fcb414ae708ddd1832954b01e22a5`; XY-C1 #46470102747 passed Build/TRX/artifact on its U2EC production SHA `4240a11e`.
+- BusyBox IPv6-only and dual-stack actual-source packet-info fixtures passed in XY-C1 #46472408495 on `5f29275f63e1d20136e48df6069e600b2979cf1f`; that run was still at `Build XY-C1` at last poll, so no L3 claim. Exact XY-C1 #46473671169 on production SHA `f16f87f6` was also still in Build; TRX/artifact pending.
+- AI handoff #46473082006 on `c9f28be` PASS after roadmap size correction; latest exact AI #46473925998 on `597b7a34` PASS. LPRng Checkread/Checkwrite #46473925832 on `597b7a34` PASS; MiniUPnP UDP #46473925581 on the same SHA PASS.
+- Shared POSIX file-lock and SysV semaphore GNU89/Werror/ASan/UBSan regression, exact-head AI handoff, and same-source XY-C1 Build/TRX/artifact are pending on this slice.
+- Physical router L4, MIPS/uClibc runtime variants and live DHCPv6 interoperability remain unverified.
 
-Inspect the exact-head LPRng rerun triggered by this checker-only correction. Require source contract, GNU89/Werror/ASan/UBSan compile, and FIFO/regular-file plus Checkwrite errno runtime to pass. Inspect XY-C1 #46473671169 for production SHA `f16f87f673ba8249e3c5f61381778c4cd89fa50d`; require Build, TRX and artifact upload to pass before claiming L3. Diagnose any first causal failure, then continue an independent userland reliability/security slice without repeating startup recovery or touching the frozen backup.
+## Exact first action for the next GPT
 
-ausal failure without weakening assertions, then continue another independent userland stability/security slice. Do not repeat startup recovery or touch the frozen backup.
+Check the shared POSIX file-lock/SysV semaphore regression and AI docs for the new main SHA. Inspect LPRng #46473925832, MiniUPnP UDP #46473925581, and XY-C1 #46473671169 (production SHA `f16f87f6`) for final TRX/artifact completion; do not infer L3 from host-only passes. Diagnose any first causal failure, preserve semaphore exclusion and transport assertions, and continue an independent userland source fix without repeating startup recovery or touching the frozen backup.
 
 ## Mandatory handoff checkpoint
 
