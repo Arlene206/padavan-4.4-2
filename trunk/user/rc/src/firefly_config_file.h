@@ -332,6 +332,31 @@ firefly_config_select_source_path(const char *path, const char *legacy_path,
 }
 
 /*
+ * Remove the old location only after a successful atomic publication. Pin
+ * its parent without following symlinks, unlink the leaf with bounded EINTR
+ * handling, and sync the directory so a completed migration survives reboot.
+ */
+static int
+firefly_config_remove_legacy_source(const char *legacy_path)
+{
+	char legacy_name[PATH_MAX];
+	int directory_fd, status = 0;
+
+	directory_fd = config_file_open_parent_dir(
+		legacy_path, legacy_name, sizeof(legacy_name));
+	if (directory_fd < 0)
+		return errno ? errno : EIO;
+
+	if (config_file_unlink_staged_at(directory_fd, legacy_name) != 0)
+		status = errno ? errno : EIO;
+	if (status == 0 && config_file_sync_fd(directory_fd) != 0)
+		status = errno ? errno : EIO;
+	if (close(directory_fd) != 0 && status == 0)
+		status = errno ? errno : EIO;
+	return status;
+}
+
+/*
  * Import a legacy config as read-only input. Never rename it into the target
  * pathname: the target parent may be a symlink, which is rejected only when
  * the descriptor-relative publisher pins that parent.
@@ -349,8 +374,14 @@ firefly_config_publish_with_legacy(const char *path, const char *legacy_path,
 	if (status != 0)
 		return status;
 
-	return firefly_config_publish(path, source_path, link_path,
-				      username, password);
+	status = firefly_config_publish(path, source_path, link_path,
+				       username, password);
+	if (status != 0)
+		return status;
+
+	if (strcmp(source_path, legacy_path) == 0)
+		return firefly_config_remove_legacy_source(legacy_path);
+	return 0;
 }
 
 #endif /* FIREFLY_CONFIG_FILE_H */

@@ -10,7 +10,7 @@
 ## Active task
 
 - Found and fixed a Firefly startup path-redirection defect. `run_itunes()` previously accepted `mkdir("/etc/storage/firefly") == EEXIST` without verifying the object type, then moved `/etc/storage/mt-daapd.conf` into the target via pathname-based `rename()` before the publisher's no-follow parent traversal. A symlink at the target parent could redirect that privileged rename outside the intended directory.
-- The code now treats the legacy config as a read-only source: choose the current destination when `lstat()` finds it; use the legacy source only when the destination is confirmed missing; then call the existing publisher, which pins and validates the target parent before source open/staging and publishes with `renameat()`. The legacy file is preserved if publication fails. New tests cover legacy fallback, destination precedence, and symlink-parent fail-closed behavior.
+- The code now treats the legacy config as a read-only source: choose the current destination when `stat()` finds it; use the legacy source only when the destination is confirmed missing; then call the existing publisher, which pins and validates the target parent before source open/staging and publishes with `renameat()`. After a successful fallback import, remove the legacy entry through a pinned no-follow parent descriptor and sync that directory; on publication failure the legacy file remains intact. New tests cover legacy fallback, destination precedence, and symlink-parent fail-closed behavior.
 - Changed source/test/check contracts: `firefly_config_file.h`, `tests/firefly_config_file.c`, `services_stor.c`, `scripts/check_process_lifecycle_integration.py`, and `.github/workflows/firefly-config-stability.yml`.
 
 ## Verification boundary

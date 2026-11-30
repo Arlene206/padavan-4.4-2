@@ -48,6 +48,7 @@ jobs:
           assert "status == ELOOP || status == ENOTDIR" in test
           assert "custom_setting = legacy-survives" in test
           assert "custom_setting = recovered-from-legacy" in test
+          assert "access(legacy_path, F_OK) != 0" in test
           assert "rename(conf_old, conf_new)" not in source
 
           def body(text, signature):
@@ -68,9 +69,15 @@ jobs:
           credentials = body(source, "storage_read_firefly_credentials_status(")
           updater = body(source, "update_firefly_conf(")
           source_selector = body(config, "firefly_config_select_source_path(")
+          legacy_cleanup = body(config, "firefly_config_remove_legacy_source(")
+          legacy_import = body(config, "firefly_config_publish_with_legacy(")
           assert "stat(path, &target_info)" in source_selector
           assert "else if (errno == ENOENT)" in source_selector
           assert "selected_path = legacy_path" in source_selector
+          assert "config_file_open_parent_dir(" in legacy_cleanup
+          assert "config_file_unlink_staged_at(directory_fd, legacy_name)" in legacy_cleanup
+          assert "config_file_sync_fd(directory_fd)" in legacy_cleanup
+          assert legacy_import.index("firefly_config_publish(") < legacy_import.index("firefly_config_remove_legacy_source(")
           ordered = (
               "nvram_transaction_begin(&transaction)",
               '"http_username"',

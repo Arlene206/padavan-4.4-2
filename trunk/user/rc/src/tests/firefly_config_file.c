@@ -225,7 +225,8 @@ main(void)
 		"media-user", "media-pass");
 	assert(status == 0);
 	assert_contains(migrated_path, "custom_setting = from-legacy\\n");
-	assert_contains(legacy_path, "custom_setting = from-legacy\\n");
+	errno = 0;
+	assert(access(legacy_path, F_OK) != 0 && errno == ENOENT);
 
 	/* An existing destination takes precedence over the legacy source. */
 	write_file(migrated_path, "[general]\\ncustom_setting = from-target\\n");
@@ -247,6 +248,8 @@ main(void)
 		"media-user", "media-pass");
 	assert(status == 0);
 	assert_contains(broken_link_path, "custom_setting = recovered-from-legacy\\n");
+	errno = 0;
+	assert(access(legacy_path, F_OK) != 0 && errno == ENOENT);
 	assert(lstat(broken_link_path, &st) == 0 && S_ISREG(st.st_mode));
 	errno = 0;
 	assert(access(missing_target, F_OK) != 0 && errno == ENOENT);

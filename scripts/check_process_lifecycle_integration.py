@@ -289,6 +289,18 @@ assert "conf_file, conf_old);" in itunes_config
 assert "firefly_config_publish_with_legacy(" in firefly_config_header
 assert "custom_setting = from-legacy" in firefly_config_test
 assert "custom_setting = legacy-survives" in firefly_config_test
+assert "access(legacy_path, F_OK) != 0" in firefly_config_test
+legacy_cleanup = c_function_body(
+    firefly_config_header, "firefly_config_remove_legacy_source("
+)
+legacy_import = c_function_body(
+    firefly_config_header, "firefly_config_publish_with_legacy("
+)
+assert "config_file_open_parent_dir(" in legacy_cleanup
+assert "config_file_unlink_staged_at(directory_fd, legacy_name)" in legacy_cleanup
+assert "config_file_sync_fd(directory_fd)" in legacy_cleanup
+assert legacy_import.index("firefly_config_publish(") < legacy_import.index("firefly_config_remove_legacy_source(")
+
 assert "configuration publication failed (status=%d)" in itunes_config
 assert itunes_config.index("if (config_status != 0)") < itunes_config.index('launch_status = eval("/usr/bin/mt-daapd", "-c", conf_new);')
 assert "config_file_open_parent_dir(" in firefly_config_header
