@@ -1,3 +1,13 @@
+## 2026-11-30 — Normalize XUPnD selector checker whitespace
+
+- Parent main SHA: f7fada6ac55537ed4a10db69bc774bc66e8fd0a0; this commit adjusts only the Python/workflow source assertions and refreshes the handoff/log.
+- Exact Process run #46339004573 compiled and executed the XUPnD configuration regression successfully (step 87), including the new strict boolean cases. It then failed at step 104, scripts/check_process_lifecycle_integration.py line 562, because the checker expected the helper call to have no whitespace after the opening parenthesis while the production C call is split over two lines.
+- Correct the integration checker by normalizing the C function-body whitespace before matching the call, and make the embedded workflow assertion match the normalized representation. Production source and regression behavior are unchanged.
+- All other completed exact-SHA checks passed: Process inventory #46339004635, DNSMasq #46339004641, HTTPD #46339004620, WAN route #46339004606, MiniUPnP UDP/NFQUEUE/select #46339004598/#46339004530/#46339004528, 802.1x #46339004579, WAN DHCP #46339004575, AI docs #46339004560 and Firewall startup #46339004541. USB storage #46339004648, NVRAM #46339004623 and XY-C1 #46339004523 remained in progress at last check.
+- No local compilation or physical hardware test is claimed. Next: verify the corrected exact-head Process umbrella, XY-C1 Build/TRX/artifact and the still-running independent checks.
+
+---
+
 ## 2026-11-30 — Reject malformed XUPnD IPTV integration selector
 
 - Parent main SHA: 7cebea5a6bbdf93965526e8bfa1341839400818f; the XUPnD selector parser, production fail-closed gate, GNU89 regression, source contracts, handoff and log are committed atomically in THIS COMMIT.

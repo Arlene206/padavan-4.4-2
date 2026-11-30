@@ -33,21 +33,21 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Reject malformed XUPnD IPTV integration selectors before publishing the generated Lua configuration:
+Complete exact-SHA validation of the XUPnD IPTV integration selector hardening:
 
-- The IPTV UI exposes xupnpd_udpxy as the exact values 0 (No) and 1 (Yes). The startup path previously treated every readable value other than 1 as disabled, so corrupted values such as 2, true or whitespace silently suppressed the generated cfg.udpxy_url integration.
-- Add a strict parser that preserves the legacy absent-key default (empty string means disabled), accepts only empty/0/1, and returns EINVAL for all other values. On invalid input, abort the XUPnD staged configuration before the pair publisher can replace the live files.
-- Extend the existing XUPnD GNU89/Werror ASan/UBSan regression with valid, malformed, NULL and output-pointer cases. Pin production call ordering and helper/test presence in both the Python integration checker and the Process lifecycle workflow's embedded source contract.
-- This is an RC userland change. Do not change the UI, port-range policy, or the frozen backup.
+- Production parsing and the standalone XUPnD config-file regression are already compiled and executed successfully by Process run #46339004573, step 87.
+- The first umbrella failed only in its Python source checker at line 562: the checker expected the helper call without whitespace after the opening parenthesis, while the C call is intentionally split across lines. The failure is a formatting-sensitive test assertion, not a C compilation or regression failure.
+- Normalize whitespace in both the Python checker and embedded workflow contract so they assert the actual token order independent of line wrapping; preserve all source and test behavior.
+- Re-run the exact-head Process umbrella and require the selector regression, source contracts and remaining lifecycle suite to pass. Keep the frozen backup untouched.
 
 ## Verification boundary
 
-- Parent main SHA: 7cebea5a6bbdf93965526e8bfa1341839400818f.
-- BusyBox udhcpc event-script regression #46338562053 PASS on exact parent 7cebea5a6bbdf93965526e8bfa1341839400818f: GNU89 -Wall -Wextra -Werror, ASan/UBSan test prints PASS; scripts/check_udhcpc_script_status.py source contract also PASS, including the new fixed-width scalar guard.
-- Process lifecycle regression #46338562263 on that parent was still IN_PROGRESS at last check; all completed steps were successful, including XUPnD unique-temp file safety and AP relay lock cleanup. Process inventory #46338562291, WAN DHCP callback #46338562154, USB storage #46338562103, 802.1x #46338562092, MiniUPnP UDP/select/NFQUEUE #46338562271/#46338562062/#46338562046, DHCPv6 retry #46338562043 and AI handoff #46338562178 were PASS.
-- XY-C1 firmware validation #46338562148 on the same parent was still building: all setup and pre-build validation steps passed; Build XY-C1 was IN_PROGRESS and TRX verification/artifact upload were pending. The previous parent run #46338253380 skipped those three steps and is not firmware validation.
-- NVRAM transaction audit #46338562161 was still executing its raw ioctl/API caller audit; its preceding host checks passed.
-- No local firmware build, local host compilation or physical router L4 is claimed. Hardware interoperability remains NOT VERIFIED. The new XUPnD selector regression and source contracts are pending on the next exact commit's Actions.
+- Parent main SHA: f7fada6ac55537ed4a10db69bc774bc66e8fd0a0.
+- XUPnD source/helper and GNU89/Werror ASan/UBSan regression compiled and ran PASS in Process run #46339004573, step 87.
+- Process run #46339004573 FAIL at step 104, scripts/check_process_lifecycle_integration.py line 562: exact helper-call assertion was not whitespace-normalized. All earlier steps, including the XUPnD executable regression and AP relay symlink/lock tests, passed.
+- On the same exact SHA, Process inventory #46339004635, DNSMasq #46339004641, HTTPD security #46339004620, WAN route #46339004606, MiniUPnP UDP/NFQUEUE/select #46339004598/#46339004530/#46339004528, 802.1x #46339004579, WAN DHCP #46339004575, AI docs #46339004560 and Firewall startup #46339004541 passed.
+- USB storage #46339004648 and NVRAM transaction audit #46339004623 were still running at last check. XY-C1 #46339004523 was still running; Build XY-C1/TRX/artifact had not yet completed at the last detailed poll.
+- No local compilation or firmware build is claimed. Physical router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -58,10 +58,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-SHA Process lifecycle regression for the strict XUPnD selector helper: run the GNU89/Werror ASan/UBSan host regression and both production source-contract checks; diagnose any failure from its job log.
-2. Check the exact-SHA XY-C1 workflow for an actually executed Build XY-C1, TRX verification and artifact upload; a skipped or pending step is not a pass.
-3. Check completion of the parent Process lifecycle and NVRAM transaction audits, then continue another independent userland reliability/security fix.
-4. Preserve the frozen backup; do not repeat startup recovery or the closed legacy PR #1 audit.
+1. Verify the exact-head Process lifecycle run after this checker correction; require XUPnD GNU89/Werror ASan/UBSan and both whitespace-normalized source contracts to pass.
+2. Check exact-head XY-C1 Build, TRX verification and artifact upload, and record actual step conclusions.
+3. Check completion of USB storage and NVRAM audits, then continue an independent userland source reliability/security fix.
+4. Preserve the frozen backup; do not repeat bootstrap recovery or the closed PR #1 review.
 
 ## Mandatory end-of-session handoff checkpoint
 

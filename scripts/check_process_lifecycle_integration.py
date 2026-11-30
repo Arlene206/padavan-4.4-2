@@ -559,7 +559,8 @@ lua_udpxy = xupnpd_start.split('else if (strstr(line, "cfg.udpxy_url="))', 1)[1]
 assert '"udpxy_enable_x"' in lua_udpxy
 assert "rc_wan_nvram_parse_int_value(udpxy_port_text, &udpxy_port)" in lua_udpxy
 assert '"xupnpd_udpxy"' in lua_udpxy
-assert "xupnpd_config_boolean_status(udpxy_enable_text, &udpxy_enabled)" in lua_udpxy
+lua_udpxy_compact = " ".join(lua_udpxy.split())
+assert "xupnpd_config_boolean_status( udpxy_enable_text, &udpxy_enabled)" in lua_udpxy_compact
 assert 'strcmp(udpxy_enable_text, "1") == 0' not in lua_udpxy
 assert 'nvram_get_int("udpxy_enable_x")' not in lua_udpxy
 assert 'nvram_match("xupnpd_udpxy", "1")' not in lua_udpxy
