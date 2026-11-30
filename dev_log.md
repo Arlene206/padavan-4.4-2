@@ -1,3 +1,11 @@
+## 2026-12-01 — Restore roadmap UTF-8 byte-limit compliance
+
+- AI handoff #46472408429 on `5f29275f63e1d20136e48df6069e600b2979cf1f` failed only because `REFACTOR_ROADMAP.md` was 131229 UTF-8 bytes, 157 above the 131072-byte hard limit.
+- Compressed the LAN DHCP status row while preserving the active transport fix, regression coverage and honest L3/L4 boundary. The roadmap is now 130247 UTF-8 bytes (limit 131072).
+- On that same source SHA, dual-stack and IPv6-only production-source packet-info fixtures, ancillary-bounds, MiniUPnP, 802.1x and Process inventory checks passed. XY-C1 #46472408495 was building; TRX/artifact pending. Exact AI docs rerun is required.
+
+---
+
 ## 2026-12-01 — Regress the dual-stack mixed-family UDP source-selection contract
 
 - The dual-stack compatibility follow-up restored the prior condition that allows an IPv4 source address to accompany an IPv6 destination while carrying IPv4 `IP_PKTINFO`. The existing IPv6-only fixture cannot exercise this mixed-family branch because it deliberately removes the IPv4 macro.

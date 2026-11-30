@@ -19,15 +19,16 @@
 
 ## Verification boundary
 
-- FRP L2 passed on exact source-contract SHA `509c99cfc94f97388ad8b325c3652f74de16e37c`; XY-C1 L3 passed on product-source SHA `efd37cde924b523317c09f55387f9e5599875d81`.
-- U2EC exact run #46471115998 and AI handoff #46471115827 passed on `cde7ac488a7fcb414ae708ddd1832954b01e22a5`.
-- On `efdcfed9e56f33628462789f7a34cf38645e45d0`, exact AI handoff #46471564395, storage/hotplug #46471564533, MiniUPnP UDP #46471564635, DHCPv6 IA #46471564824, MiniUPnP NFQUEUE #46471564751, process inventory #46471564554, 802.1x #46471564644 and MiniUPnP select bounds #46471564945 passed. XY-C1 #46471564832 remains in progress at `Build XY-C1`; the new IPv6-only transport compile/run step passed before the build.
-- The dual-stack send follow-up restores the original IPv4-source-to-IPv6-destination `IP_PKTINFO` behavior. A new actual-source GNU89/Werror/ASan/UBSan fixture now covers that mixed-family case and the IPv6-source path; its exact-head CI is pending.
-- Physical router L4, runtime on all target uClibc variants and live DHCPv6 interoperability remain unverified.
+- FRP L2 passed on exact source-contract SHA `509c99cfc94f97388ad8b325c3652f74de16e37c`; XY-C1 L3 passed on product SHA `efd37cde924b523317c09f55387f9e5599875d81`.
+- U2EC #46471115998 and AI handoff #46471115827 passed on `cde7ac488a7fcb414ae708ddd1832954b01e22a5`.
+- On `efdcfed9e56f33628462789f7a34cf38645e45d0`, AI handoff, storage/hotplug, MiniUPnP UDP/NFQUEUE/select, DHCPv6 IA, process inventory and 802.1x workflows passed. XY-C1 #46471564832 passed the IPv6-only fixture and remained at `Build XY-C1`.
+- On `5f29275f63e1d20136e48df6069e600b2979cf1f`, dual-stack production-source fixture, MiniUPnP select/NFQUEUE/UDP, 802.1x and process inventory passed. AI handoff #46472408429 failed only because `REFACTOR_ROADMAP.md` was 131229 UTF-8 bytes, 157 above its 131072-byte cap; this commit reduces the row. USB storage, process lifecycle, NVRAM and XY-C1 were still running at last poll.
+- XY-C1 #46472408495 passed ancillary bounds, IPv6-only and dual-stack packet-info host tests; firmware Build was in progress, TRX/artifact pending.
+- Physical router L4, MIPS/uClibc runtime variants and live DHCPv6 interoperability remain unverified.
 
 ## Exact first action for the next GPT
 
-Check the exact-head XY-C1 run for the latest main SHA and require the IPv6-only transport regression plus Build/TRX/artifact. Check the dual-stack packet-info test run; it must prove IPv4-source/IPv6-destination and IPv6-source/IPv6-destination ancillary records. Preserve all source-selection assertions. If tests pass, continue with an independent userland stability/security defect without repeating startup recovery or touching the backup branch.
+Check exact-head Actions for the current main SHA. Confirm AI handoff docs pass the roadmap byte cap, and check XY-C1 host regressions, firmware Build, TRX and artifact. Then continue with an independent userland stability/security defect without repeating startup recovery or touching the backup branch.
 
 ## Mandatory handoff checkpoint
 
