@@ -26,6 +26,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify checked-in NFS-utils archive against upstream SHA-256
+        run: |
+          sh trunk/user/nfs-utils/verify_source.sh \
+            trunk/user/nfs-utils/nfs-utils-2.6.1.tar.xz \
+            https://www.kernel.org/pub/linux/utils/nfs-utils/2.6.1/nfs-utils-2.6.1.tar.xz \
+            60dfcd94a9f3d72a12bc7058d811787ec87a6d593d70da2123faf9aad3d7a1df
       - name: Exercise cached, corrupt, symlinked and failed source downloads
         run: sh trunk/user/nfs-utils/tests/verify_nfs_source_download.sh
       - name: Verify NFS-utils package source integrity contract

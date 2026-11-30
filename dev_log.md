@@ -1,3 +1,11 @@
+## 2026-11-30 — Pin and verify the NFS-utils build archive
+
+- The NFS-utils 2.6.1 recipe disabled TLS certificate verification and skipped all archive integrity checks for both preexisting and downloaded tarballs.
+- Removed `--no-check-certificate`, pinned the kernel.org SHA-256 from its signed `sha256sums.asc`, and added a downloader that validates cached archives on every build and verifies a private same-directory temporary download before atomic replacement.
+- Focused shell regression covers valid cache reuse, corrupt cache replacement, failed digest preserving the old archive, symlink-target preservation and special-file rejection. Exact SHA `d2b93f7` NFS integrity workflow #46416365893 PASS; XY-C1 #46416365728 still pending at checkpoint.
+
+---
+
 ## 2026-11-30 — Prevent LPRng root status-file symlink and hard-link clobbering
 
 - lpd.c wrote /var/state/parport/svr_status and /var/state/printstatus.txt through privileged fopen(path, "w"). A pre-created symlink could redirect the root daemon's truncating write; hard links and special files were also not checked.

@@ -1,34 +1,33 @@
 # Current resume checkpoint — 2026-11-30
 
-## Current repository state
+## Repository and branch state
 
-- Repository: Arlene206/padavan-4.4-2; work only on main.
-- Current production source commit: 557845b591af25c0b843f3aa00c1e7059c7e5e6b (LPRng status-file symlink hardening).
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; preserve read-only. Legacy PR #1 remains closed and unmerged.
-- Startup recovery and branch inventory were completed once. Do not repeat completed audits without a material state change.
-- No local checkout or local host build is available. Host policy tests run through GitHub Actions.
-- REFACTOR_ROADMAP.md is close to its 128 KiB hard cap. Do not append without first reducing/rotating it.
+- Repository: `Arlene206/padavan-4.4-2`; work only on `main`.
+- Current source commit: `d2b93f77321e53a54f756444cf4a0415513c2f92` (`fix(nfs-utils): verify pinned source archive before extraction`).
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve read-only. Legacy PR #1 remains closed/unmerged.
+- Startup recovery and branch inventory were completed once; do not repeat without a material state change.
+- No local checkout/host build is available; tests below ran on GitHub Actions.
+- `REFACTOR_ROADMAP.md` remains near its 128 KiB cap; do not append without rotating/reducing.
 
-## Completed work and verified CI
+## Recently completed implementation
 
-- USB modem node metadata fix 15ed6b54adcbe333ccf6c460b985482328a437e4 makes ENOENT the only status that allows tty/NDIS fallback and propagates other node metadata errors. GNU89 C regression binaries passed.
-- Checker corrections: f47edd3652f594c5dc9f41838879e8c9dafdb373 fixed function-definition extraction and ENOENT-only checker expectations; 5750aab707c2b4bfca4d5ec98f94bd5eb7b4e60d fixed NDIS-stop extraction and the exact AI handoff heading.
-- USB exact-source firmware run #46412752775 on f47edd3 ultimately PASS: all host checks, firmware-input detector, Build XY-C1, TRX verification and artifact upload succeeded. This verifies the USB production source baseline at L3. This run predates the latest LPRng source edit.
-- On exact main SHA 5750aab, USB identity #46413164192, AI docs #46413164250, MiniUPnP UDP #46413164333, NFQUEUE #46413164245, select #46413164212 and 802.1x #46413164220 PASS. Process lifecycle #46412752879 PASS on f47edd3; its production sources were unchanged on that checker/docs-only descendant.
-- DHCPv6 packet-info fix: DHCPv6 IA #46294389901 and XY-C1 #46294389881 PASS on 53e853521113cf455b379fdd7e993a278315422f. Shared ancillary-buffer follow-up: DHCPv6 #46303273778 and XY-C1 #46303273746 PASS on 11c20af2244f0f18465de5103f09511352da84d0.
-- Networkmap HTTP probe fix: XY-C1 #46301346243 PASS on d2c620c00c5c1febe6bba5b470b2ada9f6c91960, including Build/TRX/artifact.
-- LPRng privileged status-file source fix is commit 557845b591af25c0b843f3aa00c1e7059c7e5e6b. Exact LPRng workflow #46415376695 PASS, including the GNU89 -Werror ASan/UBSan symlink/hard-link/FIFO/permission regression and source contract. AI docs #46415377108 PASS on this SHA.
-- On 557845b, XY-C1 #46415376371 and Process lifecycle #46415376399 were still running at last poll; NVRAM audit #46415376765 was in progress. Require exact-SHA completion; do not infer results from earlier SHAs.
+- USB modem metadata fix `15ed6b54adcbe333ccf6c460b985482328a437e4`: only ENOENT permits tty/NDIS fallback. Exact USB-source XY run #46412752775 on `f47edd3` passed Build XY-C1, TRX and artifact upload (L3 for that USB source baseline).
+- USB static checker corrections are in `f47edd3652f594c5dc9f41838879e8c9dafdb373` and `5750aab707c2b4bfca4d5ec98f94bd5eb7b4e60d`. USB #46413164192 plus AI docs/MiniUPnP UDP/NFQUEUE/select/802.1x exact-main checks passed on `5750aab`.
+- DHCPv6 mandatory packet-info source `53e853521113cf455b379fdd7e993a278315422f`: DHCPv6 #46294389901 and XY-C1 #46294389881 (Build/TRX/artifact) passed. Follow-up ancillary-buffer validation `11c20af2244f0f18465de5103f09511352da84d0`: DHCPv6 #46303273778 and XY-C1 #46303273746 passed.
+- Networkmap HTTP probe source `d2c620c00c5c1febe6bba5b470b2ada9f6c91960`: XY-C1 #46301346243 passed Build/TRX/artifact.
+- LPRng privileged status-file fix `557845b591af25c0b843f3aa00c1e7059c7e5e6b`: replaces root `fopen(path, "w")` writers with a no-follow, ownership/type/link/mode-validated opener that truncates only after fstat. Exact LPRng SIGCHLD workflow #46415376695 and new GNU89/Werror ASan/UBSan symlink/hardlink/FIFO regression passed. AI docs #46415377108, Process lifecycle #46415376399 and NVRAM audit #46415376765 passed. XY-C1 #46415376371 was still running at last poll; do not claim L3 until Build/TRX/artifact all pass on that exact SHA.
+- NFS-utils package source integrity fix `d2b93f77321e53a54f756444cf4a0415513c2f92`: removes TLS certificate bypass, pins official upstream SHA-256 for nfs-utils 2.6.1, validates checked-in/cached tarballs on every build, downloads to a private temp file and verifies before atomic replacement/extraction. The upstream kernel.org signed checksum list specifies SHA-256 `60dfcd94a9f3d72a12bc7058d811787ec87a6d593d70da2123faf9aad3d7a1df`.
+- Exact NFS-utils integrity workflow #46416365893 PASS, including valid-cache reuse, corrupt-cache redownload, mismatching-download refusal/cache preservation, symlink-target preservation, and special-file rejection. AI docs #46416365753 and Process lifecycle inventory #46416365759 PASS on `d2b93f7`. Process inventory/lifecycle fail-closed #46416365734 and XY-C1 #46416365728 were still in progress at last poll.
 
-## Active task
+## Active verification
 
-- LPRng status updates used privileged fopen(path, "w") for /var/state/parport/svr_status and /var/state/printstatus.txt. A pre-created symlink could redirect root's truncating write; a hard link or special file could also be opened without validation.
-- Commit 557845b adds lpd_status_file_policy.h: no-follow parent/leaf open, validates directory and file ownership/type/link count/modes, uses O_NONBLOCK, and truncates only after validation. All status writers use the guarded stream helper and report write/close failures.
-- Exact focused workflow PASS is L2; Build XY-C1/TRX/artifact on the same 557845b are still required for L3. Hardware-router L4 remains unverified.
+- The NFS-utils integrity workflow is L2 PASS. Same-SHA XY-C1 #46416365728 is pending; require its Build XY-C1, TRX and artifact steps for L3.
+- The earlier LPRng XY-C1 #46415376371 was still in progress at last poll. It validates source SHA `557845b`; it is separate from later NFS source SHA `d2b93f7`.
+- Physical router L4 is unverified for all changes.
 
 ## Exact first action for the next GPT
 
-Poll exact-SHA runs #46415376371 (XY-C1), #46415376399 (Process lifecycle) and #46415376765 (NVRAM audit). Investigate any failures from job logs. Do not declare LPRng firmware verification complete until Build XY-C1, TRX verification and artifact upload all pass on 557845b. Then continue with the next concrete stability/security finding; do not redo USB modem, DHCPv6 packet-info or networkmap audits.
+Poll exact-SHA XY-C1 #46416365728 and Process regression #46416365734 on `d2b93f7`, plus the earlier LPRng XY-C1 #46415376371 on `557845b`. Inspect job logs for any failures. Require Build/TRX/artifact on the corresponding production-source SHA before claiming L3. Then continue with another repository-wide stability/security defect; do not repeat completed USB, DHCPv6 packet-info, networkmap, or LPRng status-file audits.
 
 ## Mandatory handoff checkpoint
 
