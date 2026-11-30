@@ -102,6 +102,21 @@ copy_end = SOURCE.index("void one_job(", copy_start)
 copy = compact(SOURCE[copy_start:copy_end])
 assert "initBuffer(&printerToNetworkBuffer, lp, fd, 0)" in copy
 assert "writeBuffer(&printerToNetworkBuffer)" in copy
+printer_read_start = copy.index("if (FD_ISSET(lp, &readfds))")
+printer_write_start = copy.index(
+    "if (FD_ISSET(lp, &writefds))", printer_read_start
+)
+printer_read = copy[printer_read_start:printer_write_start]
+assert "readBuffer(&printerToNetworkBuffer)" in printer_read
+assert "if (result > 0)" in printer_read
+assert "p910nd_printer_read_needs_pacing(result)" in printer_read
+assert printer_read.index("readBuffer(&printerToNetworkBuffer)") < printer_read.index(
+    "p910nd_printer_read_needs_pacing(result)"
+)
+assert "return result >= 0;" in IO_POLICY
+assert "test_printer_read_zero_progress_is_paced" in (
+    ROOT / "scripts/test_p910nd_sigpipe.c"
+).read_text()
 assert "printerToNetworkBuffer.outfd = -1;" in copy
 assert "printerToNetworkBuffer.err = 0;" in copy
 assert "p910nd_fd_is_selectable(fd, FD_SETSIZE)" in copy

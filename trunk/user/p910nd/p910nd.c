@@ -573,8 +573,15 @@ int copy_stream(int fd, int lp)
 			if (FD_ISSET(lp, &readfds)) {
 				/* Read printer data, but pace it more slowly. */
 				result = readBuffer(&printerToNetworkBuffer);
-				if (result > 0) {
+				if (result > 0)
 					dolog(LOG_DEBUG,"read %d bytes from printer\n",result);
+				/*
+				 * A zero result includes nonblocking EAGAIN and the
+				 * intentionally non-EOF-detecting printer path. Pace
+				 * those readable-but-empty events too, or select() can
+				 * spin continuously on a permanently readable device.
+				 */
+				if (p910nd_printer_read_needs_pacing(result)) {
 					if (clock_gettime(CLOCK_MONOTONIC,
 							  &then) < 0)
 						return -1;

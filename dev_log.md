@@ -1,3 +1,11 @@
+## 2026-11-30 — Pace empty nonblocking reads in p910nd bidirectional mode
+
+- In bidirectional mode, `printerToNetworkBuffer` is initialized with `detectEof=0`, and `readBuffer()` maps `EAGAIN/EWOULDBLOCK` and zero-byte reads to result zero. The printer descriptor can remain readable on zero/EOF; the old pacing timer was entered only for `result > 0`, allowing a persistent zero-result descriptor to cause a tight select/read loop.
+- Added `p910nd_printer_read_needs_pacing()` and now apply the existing 100 ms monotonic delay to every nonnegative printer-read result. Positive-byte logging remains positive-only; hard read errors preserve existing error/stop-polling behavior.
+- Added GNU89/Werror/ASan/UBSan policy coverage for positive, zero and negative read results and an integration source contract requiring the pacing predicate in the actual printer-read branch. Exact p910nd Actions pending.
+
+---
+
 ## 2026-11-30 — Align MTD checker with renamed workflow step
 
 - Exact MTD run #46479547391 on `db204d5d3b59bc236ea2fc08ccba37d2112022b8` passed all three host/policy regression steps and the whitespace-insensitive mapped-verifier source assertion. It then failed because the checker still expected the old workflow label `Compile and run shared MTD read result regression`, while the actual workflow was renamed to `Compile and run shared MTD read and NAND bad-block mapping regressions`.

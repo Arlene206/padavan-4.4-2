@@ -413,6 +413,15 @@ test_eof_completion_waits_for_buffer_drain(void)
 
 
 static void
+test_printer_read_zero_progress_is_paced(void)
+{
+	/* readBuffer maps EAGAIN to zero; the bidirectional reader must pace it. */
+	assert(p910nd_printer_read_needs_pacing(1));
+	assert(p910nd_printer_read_needs_pacing(0));
+	assert(!p910nd_printer_read_needs_pacing(-1));
+}
+
+static void
 test_read_interest_stops_after_stream_error(void)
 {
 	assert(p910nd_buffer_wants_read(3, 0, 0, 0, 8192));
@@ -831,6 +840,7 @@ main(void)
 	test_io_retries_interrupted_calls();
 	test_io_retry_budget_rejects_persistent_eintr();
 	test_io_would_block_is_transient();
+	test_printer_read_zero_progress_is_paced();
 	test_read_interest_stops_after_stream_error();
 	test_zero_length_write_progress_contract();
 	test_eof_completion_waits_for_buffer_drain();

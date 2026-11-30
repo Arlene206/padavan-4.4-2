@@ -15,20 +15,20 @@
 
 ## Active task
 
-- The NAND MTD bad-block writer/readback mapping implementation is in `74731a8df40efd75a043ef8f230bcb28a084f9c2`. The mapped-call checker is now whitespace-insensitive (`"".join(write_body.split())`) and its exact mapped-argument assertion passed in the subsequent run.
-- The latest exact MTD run #46479547391 on `db204d5d3b59bc236ea2fc08ccba37d2112022b8` passed the bad-block ASan/UBSan regression, EEPROM policy test and atomic config publication regression. It failed only because the checker still expected the pre-refactor workflow step name. This commit aligns that assertion with the actual workflow step; no production code changes.
-- Same-SHA AI docs #46479547349 PASS. XY-C1 #46479007973 on product SHA `74731a8df40efd75a043ef8f230bcb28a084f9c2` remains in progress at Build, with TRX/artifact pending at last observation.
+- p910nd's bidirectional printer-to-network path used a 100 ms monotonic pacing timer only when `readBuffer()` returned a positive byte count. In this mode the printer buffer is initialized with `detectEof=0`, so zero-byte reads are deliberately treated as transient rather than terminating the session; nonblocking `EAGAIN` is also normalized to zero. A permanently readable printer descriptor returning zero therefore bypassed pacing and could drive a tight `select()`/read loop.
+- This slice retains the bidirectional no-EOF semantics and restores pacing for every nonnegative printer-read result. Positive reads are still logged only when bytes arrive; hard errors remain unpaced and keep the existing stop-polling behavior.
+- Added a GNU89 policy regression for positive/zero/negative results and a source contract pinning the predicate to the printer-read branch. Exact p910nd Actions pending.
 
 ## Verification boundary
 
-- MTD production source `74731a8df40efd75a043ef8f230bcb28a084f9c2`: three GNU89/Werror/ASan/UBSan or policy test steps all PASS in #46479008063; original checker first failed on a multiline-call match.
-- Checker-only SHA `cf0cbcc9369e99d48ad667351070956bcc7f9664`: same three test steps PASS; run #46479345445 failed at the exact mapped-verifier call assertion because the attempted raw-regex whitespace normalization was over-escaped.
-- Checker-only SHA `db204d5d3b59bc236ea2fc08ccba37d2112022b8`: the whitespace-insensitive mapped-call assertion and all MTD host tests PASS in #46479547391; the only remaining failure was an outdated expected workflow-step label. AI docs #46479547349 PASS.
-- Product XY-C1 #46479007973 was still in Build at last poll; no TRX/artifact or L3 claim. No physical NAND/router L4 result is claimed.
+- MTD NAND bad-block mapping product change `74731a8df40efd75a043ef8f230bcb28a084f9c2`: MTD map ASan/UBSan, EEPROM policy and atomic config publication tests passed; integration checker had successive matcher/step-label issues now corrected on descendants. Exact MTD rerun on `185b142a8c91a84f7fe7a83459dd1c803e66292e` should be checked; no NAND hardware/L4 claim.
+- Exact MTD run #46479547391 on `db204d5d3b59bc236ea2fc08ccba37d2112022b8` passed the three host/policy test steps and whitespace-insensitive mapped-call check, then failed only because the checker expected the old workflow step name. Commit `185b142a8c91a84f7fe7a83459dd1c803e66292e` updates that label assertion; exact run pending.
+- Same-SHA AI docs #46479547349 PASS. XY-C1 #46479007973 on production source `74731a8df40efd75a043ef8f230bcb28a084f9c2` was IN_PROGRESS at Build; TRX/artifact pending.
+- Historical LPRng Checkread/Checkwrite #46476148660, Infosvr #46478006970 and AI #46478007403 PASS on their respective exact SHAs; no current target L3 claim is inferred from those older commits.
 
 ## Exact first action for the next GPT
 
-Check the exact-head MTD rerun for this workflow-label assertion correction; require all MTD mapping, EEPROM, atomic publication and production integration steps to PASS. Inspect XY-C1 #46479007973 on product SHA `74731a8df40efd75a043ef8f230bcb28a084f9c2`; require Build, TRX verification and artifact upload before claiming L3. If either is pending, continue independent userland stability/security work without repeating startup recovery or touching the frozen backup.
+Check the exact-head p910nd SIGPIPE/regression workflow for the idle-printer pacing fix; require GNU89/Werror/ASan/UBSan and all existing port, timeout, PID, lock, EINTR, buffering and signal checks plus the new zero-result pacing and source-order checks to PASS. In parallel, check the exact MTD workflow for commit `185b142a8c91a84f7fe7a83459dd1c803e66292e` and XY-C1 #46479007973 for product SHA `74731a8df40efd75a043ef8f230bcb28a084f9c2`. Do not infer firmware L3 until Build, TRX and artifact are all PASS on the same source SHA. Continue independent work rather than waiting; do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

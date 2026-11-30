@@ -106,6 +106,14 @@ p910nd_io_would_block(int error)
 	return error == EAGAIN || error == EWOULDBLOCK;
 }
 
+/* The bidirectional printer read remains open on zero/EAGAIN; pace it. */
+static inline int
+p910nd_printer_read_needs_pacing(ssize_t result)
+{
+	return result >= 0;
+}
+
+
 /* A positive request followed by a zero-byte write cannot make progress. */
 static inline int
 p910nd_write_no_progress(ssize_t result, size_t requested)
