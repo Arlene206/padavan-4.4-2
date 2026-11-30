@@ -5,7 +5,7 @@
 #include <sys/select.h>
 #include <unistd.h>
 
-#include "pptp_select_fd_policy.h"
+#include "../pptp_select_fd_policy.h"
 
 int main(void)
 {

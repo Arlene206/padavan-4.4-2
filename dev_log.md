@@ -1,3 +1,11 @@
+## 2026-11-30 — Correct PoPToP regression include and handoff contract heading
+
+- Exact-head PoPToP workflow #46489969674 exposed that its test source lives under `tests/` while the policy header is one directory above; the compiler include path did not reach the header. The regression now includes it relative to its source directory.
+- AI handoff contract #46489969721 exposed the current checkpoint heading had drifted from the required `## Active task` label, and the handoff omitted the explicit mandatory-checkpoint/materiality sentence. Restored both exact contract strings without changing the historical ledger.
+- The first commit's other exact-head checks: MiniUPnP UDP #46489969627, select #46489969483 and 802.1x #46489969458 PASS. PoPToP host regression and XY-C1 Build/TRX/artifact require rerun on this correction SHA.
+
+---
+
 ## 2026-11-30 — Monitor PoPToP control-child signal pipe in select()
 
 - `pptpd` passes each accepted TCP control socket to `pptpctrl` as fd 0. After exec, `pptpctrl` creates its own close-on-exec signal pipe (normally fd 3/4), but the event loop initialized `maxfd` only from fd 0 while setting the signal-pipe bit. If SIGTERM arrives while a nonblocking packet read is being handled as retryable EINTR, the handler queues a signal byte but the next `select(maxfd + 1)` still does not watch that pipe, so the shutdown event can be stranded.

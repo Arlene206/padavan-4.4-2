@@ -11,7 +11,7 @@
 - Product source SHA `4db348eb485a75c869c0c8869b280c6196e6bc9d` XY-C1 run #46489344270 was IN_PROGRESS at Build; TRX and artifact steps were pending at last poll. This is the latest product-source validation before the PoPToP change.
 - Original BusyBox shmat-sentinel source SHA `3372f798...` host #46486409242 PASS; its XY-C1 build/TRX/artifact completed on `c24a1e925e83e12ec25e7cc5ca64266ae5867683`. The subsequent logread metadata and compatibility fixes are newer than that older product build.
 
-## Active implementation
+## Active task
 
 - Confirmed shutdown-notification defect in `pptpctrl`: `pptpd` hands the accepted TCP control socket to the exec'd child as fd 0. The child creates a fresh CLOEXEC signal pipe after exec (its read fd is normally 3), but initialized `maxfd` only to `clientSocket` (0). Although the loop set `FD_SET(sig_fd)`, it called `select(maxfd + 1)` with `nfds=1`. If SIGTERM arrives while nonblocking packet handling consumes EINTR as retryable, the queued signal byte is not seen on the next select.
 - `pptpctrl` now checks `sigpipe_create()` before installing its handler. The control loop adds the signal pipe to `maxfd` before entering the loop and adds each PTY/GRE descriptor after allocation. The shared helper rejects negative descriptors and values at/above `FD_SETSIZE`, preventing invalid `FD_SET` access.
@@ -29,6 +29,9 @@
 Fetch live `main`; inspect the exact-head PoPToP control-select workflow and confirm its C policy test plus source contract PASS. Inspect the same-SHA XY-C1 Build, TRX verification and artifact upload. If any are pending, continue an independent userland stability/security slice rather than waiting. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Preserve the historical ledger, and do not create no-op handoff commits.
+
 
 Preserve the verified historical milestone ledger below. Update this single-copy handoff only when the active task or verification state materially changes; do not create no-op documentation commits.
 
