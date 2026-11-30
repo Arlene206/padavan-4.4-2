@@ -15,19 +15,20 @@
 
 ## Active task
 
-- NAND MTD bad-block writer/readback mapping is implemented in `74731a8df40efd75a043ef8f230bcb28a084f9c2`. The first checker follow-up `cf0cbcc9369e99d48ad667351070956bcc7f9664` attempted to normalize whitespace using an over-escaped regular expression; the literal checker line still did not actually collapse C whitespace.
-- This commit replaces the regex with Python's whitespace-token join, then checks the complete mapped-verifier call without depending on line layout. It changes only the source checker and handoff metadata; production MTD code/tests remain unchanged.
-- Exact MTD rerun #46479345445 on `cf0cbcc9` was IN_PROGRESS at last poll and will exercise the previous over-escaped expression. The current commit needs its own exact-head MTD run.
+- The NAND MTD bad-block writer/readback mapping implementation is in `74731a8df40efd75a043ef8f230bcb28a084f9c2`. The mapped-call checker is now whitespace-insensitive (`"".join(write_body.split())`) and its exact mapped-argument assertion passed in the subsequent run.
+- The latest exact MTD run #46479547391 on `db204d5d3b59bc236ea2fc08ccba37d2112022b8` passed the bad-block ASan/UBSan regression, EEPROM policy test and atomic config publication regression. It failed only because the checker still expected the pre-refactor workflow step name. This commit aligns that assertion with the actual workflow step; no production code changes.
+- Same-SHA AI docs #46479547349 PASS. XY-C1 #46479007973 on product SHA `74731a8df40efd75a043ef8f230bcb28a084f9c2` remains in progress at Build, with TRX/artifact pending at last observation.
 
 ## Verification boundary
 
-- Product-source SHA `74731a8df40efd75a043ef8f230bcb28a084f9c2`: MTD bad-block mapping regression, EEPROM factory/read policy, and atomic config-file publication passed in #46479008063; its Python integration assertion failed on multiline formatting. AI docs #46479007841 PASS. XY-C1 #46479007973 remains IN_PROGRESS at Build, TRX/artifact pending.
-- Checker-only SHA `cf0cbcc9369e99d48ad667351070956bcc7f9664`: AI #46479345425, MiniUPnP select #46479345461, UDP #46479345511, NFQUEUE #46479345421, and 802.1x #46479345476 PASS. Exact MTD #46479345445 was IN_PROGRESS at last poll; its checker is expected to expose the over-escaped regex line.
-- No physical NAND/router L4 result is claimed. Do not mark MTD firmware L3 until a same-production-SHA XY-C1 Build, TRX verification and artifact upload all pass.
+- MTD production source `74731a8df40efd75a043ef8f230bcb28a084f9c2`: three GNU89/Werror/ASan/UBSan or policy test steps all PASS in #46479008063; original checker first failed on a multiline-call match.
+- Checker-only SHA `cf0cbcc9369e99d48ad667351070956bcc7f9664`: same three test steps PASS; run #46479345445 failed at the exact mapped-verifier call assertion because the attempted raw-regex whitespace normalization was over-escaped.
+- Checker-only SHA `db204d5d3b59bc236ea2fc08ccba37d2112022b8`: the whitespace-insensitive mapped-call assertion and all MTD host tests PASS in #46479547391; the only remaining failure was an outdated expected workflow-step label. AI docs #46479547349 PASS.
+- Product XY-C1 #46479007973 was still in Build at last poll; no TRX/artifact or L3 claim. No physical NAND/router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-Check exact-head MTD workflow for this `join(split())` source-contract correction. Require the bad-block mapping host tests, EEPROM tests, atomic config test and production-integration checker to pass. Continue to inspect the XY-C1 run for product-source SHA `74731a8df40efd75a043ef8f230bcb28a084f9c2`; require Build, TRX verification and artifact upload on that SHA before claiming L3. If either run is pending, continue independent userland stability/security work without repeating startup recovery or touching the frozen backup.
+Check the exact-head MTD rerun for this workflow-label assertion correction; require all MTD mapping, EEPROM, atomic publication and production integration steps to PASS. Inspect XY-C1 #46479007973 on product SHA `74731a8df40efd75a043ef8f230bcb28a084f9c2`; require Build, TRX verification and artifact upload before claiming L3. If either is pending, continue independent userland stability/security work without repeating startup recovery or touching the frozen backup.
 
 ## Mandatory handoff checkpoint
 

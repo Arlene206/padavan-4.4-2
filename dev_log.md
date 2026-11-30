@@ -1,3 +1,10 @@
+## 2026-11-30 — Align MTD checker with renamed workflow step
+
+- Exact MTD run #46479547391 on `db204d5d3b59bc236ea2fc08ccba37d2112022b8` passed all three host/policy regression steps and the whitespace-insensitive mapped-verifier source assertion. It then failed because the checker still expected the old workflow label `Compile and run shared MTD read result regression`, while the actual workflow was renamed to `Compile and run shared MTD read and NAND bad-block mapping regressions`.
+- Updated the exact step-name contract. This follow-up changes only the integration checker and handoff/log metadata; production source and test behavior are unchanged. Exact rerun pending.
+
+---
+
 ## 2026-11-30 — Correct over-escaped MTD whitespace normalization
 
 - Follow-up checker SHA `cf0cbcc9369e99d48ad667351070956bcc7f9664` used the raw regex `r"\\s+"`, which matches a literal backslash sequence rather than arbitrary C whitespace. Replaced it with `"".join(write_body.split())` so the full mapped-verifier call is checked independent of formatting.
