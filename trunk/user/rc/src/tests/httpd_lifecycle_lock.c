@@ -7,7 +7,82 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+static unsigned int test_fcntl_eintr_remaining;
+static unsigned int test_fcntl_calls;
+static unsigned int test_lock_close_calls;
+
+static int
+test_httpd_lock_fcntl(int fd, int command, struct flock *lock)
+{
+	++test_fcntl_calls;
+	if (command == F_SETLK && test_fcntl_eintr_remaining != 0) {
+		--test_fcntl_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	return fcntl(fd, command, lock);
+}
+
+static int
+test_httpd_lock_close(int fd)
+{
+	++test_lock_close_calls;
+	return close(fd);
+}
+
+#define HTTPD_LIFECYCLE_LOCK_FCNTL test_httpd_lock_fcntl
+#define HTTPD_LIFECYCLE_LOCK_CLOSE test_httpd_lock_close
 #include "httpd_lifecycle_lock.h"
+static void
+test_release_eintr_retries_are_bounded(void)
+{
+	char dir[] = "/tmp/httpd-lock-eintr.XXXXXX";
+	char path[256];
+	int fd, status;
+	pid_t child;
+
+	assert(mkdtemp(dir) != NULL);
+	assert(snprintf(path, sizeof(path), "%s/lock", dir) > 0);
+
+	fd = httpd_lifecycle_lock_acquire_path(path, 0);
+	assert(fd >= 0);
+	test_fcntl_eintr_remaining = RC_LIFECYCLE_LOCK_MAX_INTERRUPTS;
+	test_fcntl_calls = 0;
+	test_lock_close_calls = 0;
+	assert(httpd_lifecycle_lock_release(fd) == 0);
+	assert(test_fcntl_calls == RC_LIFECYCLE_LOCK_MAX_INTERRUPTS + 1U);
+	assert(test_lock_close_calls == 1U);
+
+	fd = httpd_lifecycle_lock_acquire_path(path, 0);
+	assert(fd >= 0);
+	test_fcntl_eintr_remaining = RC_LIFECYCLE_LOCK_MAX_INTERRUPTS + 1U;
+	test_fcntl_calls = 0;
+	test_lock_close_calls = 0;
+	errno = 0;
+	assert(httpd_lifecycle_lock_release(fd) == -1);
+	assert(errno == EINTR);
+	assert(test_fcntl_calls == RC_LIFECYCLE_LOCK_MAX_INTERRUPTS + 1U);
+	assert(test_lock_close_calls == 1U);
+
+	/* Closing after failed unlock must release the process-associated lock. */
+	test_fcntl_eintr_remaining = 0;
+	child = fork();
+	assert(child >= 0);
+	if (child == 0) {
+		int child_fd = httpd_lifecycle_lock_acquire_path(path, 0);
+		if (child_fd < 0)
+			_exit(30);
+		if (httpd_lifecycle_lock_release(child_fd) != 0)
+			_exit(31);
+		_exit(0);
+	}
+	assert(waitpid(child, &status, 0) == child);
+	assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+	assert(unlink(path) == 0);
+	assert(rmdir(dir) == 0);
+}
+
 static void put_byte(int fd,char c){ssize_t n;do{n=write(fd,&c,1);}while(n<0&&errno==EINTR);assert(n==1);}
 static char get_byte(int fd){char c;ssize_t n;do{n=read(fd,&c,1);}while(n<0&&errno==EINTR);assert(n==1);return c;}
 int main(void)
@@ -20,6 +95,7 @@ int main(void)
 	assert(httpd_lifecycle_lock_acquire_path(NULL,0)==-1&&errno==EINVAL);
 	assert(httpd_lifecycle_lock_acquire_path("",0)==-1&&errno==EINVAL);
 	assert(httpd_lifecycle_lock_release(-1)==-1&&errno==EBADF);
+	test_release_eintr_retries_are_bounded();
 	assert(mkdtemp(dir)!=NULL);
 	assert(snprintf(path,sizeof(path),"%s/lock",dir)>0);
 	assert(snprintf(hard,sizeof(hard),"%s/hard",dir)>0);

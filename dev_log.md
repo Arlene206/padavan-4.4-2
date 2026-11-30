@@ -1,3 +1,12 @@
+## 2026-11-30 — Bound HTTPD lifecycle unlock EINTR retries
+
+- httpd_lifecycle_lock_release() retried fcntl(F_SETLK, F_UNLCK) forever on EINTR. Under repeated signal delivery, HTTPD stop/restart cleanup could spin indefinitely.
+- Reuse the shared rc_lifecycle_lock_retry_interrupted() policy (eight consecutive retries). After exhaustion, preserve EINTR and still close the descriptor so the process drops its POSIX record lock. The acquire path already has a separate wait_seconds bound and is unchanged.
+- Extend the existing GNU89/Werror ASan/UBSan HTTPD interprocess fixture: eight unlock interruptions then success; ninth interruption returns EINTR and closes; a forked process verifies that close released the lock.
+- Parent cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd: Firewall Startup Stability Regression #46380118635 PASS, including the lifecycle lock test; AI handoff validation #46380118680 PASS.
+
+---
+
 ## 2026-11-30 — Bound firewall lifecycle lock EINTR retries
 
 - `firewall_lifecycle_lock_acquire_path()` and `firewall_lifecycle_lock_release()` retried `fcntl(F_SETLK)` after every `EINTR` without a consecutive-retry bound. A sustained signal storm could hang firewall startup/rebuild or the cleanup path indefinitely.

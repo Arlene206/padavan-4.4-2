@@ -7,6 +7,15 @@
 #include <unistd.h>
 #define HTTPD_LIFECYCLE_LOCK_FILE "/tmp/.httpd.lifecycle.lock"
 #define HTTPD_LIFECYCLE_LOCK_WAIT_SECONDS 10
+
+#ifndef HTTPD_LIFECYCLE_LOCK_FCNTL
+#define HTTPD_LIFECYCLE_LOCK_FCNTL fcntl
+#endif
+#ifndef HTTPD_LIFECYCLE_LOCK_CLOSE
+#define HTTPD_LIFECYCLE_LOCK_CLOSE close
+#endif
+
+#include "lifecycle_lock_retry_policy.h"
 /* Never unlink this stable inode while the router is running. */
 static inline int
 httpd_lifecycle_lock_acquire_path(const char *path, unsigned int wait_seconds)
@@ -62,6 +71,7 @@ static inline int
 httpd_lifecycle_lock_release(int fd)
 {
 	int saved_errno = 0;
+	unsigned int interruptions = 0;
 	struct flock lock;
 	if (fd < 0) {
 		errno = EBADF;
@@ -71,13 +81,14 @@ httpd_lifecycle_lock_release(int fd)
 	lock.l_whence = SEEK_SET;
 	lock.l_start = 0;
 	lock.l_len = 0;
-	while (fcntl(fd, F_SETLK, &lock) != 0) {
-		if (errno == EINTR)
+	while (HTTPD_LIFECYCLE_LOCK_FCNTL(fd, F_SETLK, &lock) != 0) {
+		if (errno == EINTR &&
+		    rc_lifecycle_lock_retry_interrupted(&interruptions) == 0)
 			continue;
 		saved_errno = errno ? errno : EIO;
 		break;
 	}
-	if (close(fd) != 0 && saved_errno == 0)
+	if (HTTPD_LIFECYCLE_LOCK_CLOSE(fd) != 0 && saved_errno == 0)
 		saved_errno = errno ? errno : EIO;
 	if (saved_errno != 0) {
 		errno = saved_errno;

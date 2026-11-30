@@ -2,15 +2,13 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; direct development remains on `main` only.
-- Parent main SHA for this firewall lifecycle lock EINTR slice: `0833f6ad89c7ed6baff4b9434acf13a9d9b72a73`.
-- IAPP TCP overflow-probe EINTR fix `0833f6ad89c7ed6baff4b9434acf13a9d9b72a73`: lifecycle/deadline host regression #46379396584 PASS; optional XY-C1 MIPS compile PASS; AI handoff validation #46379396393 PASS.
-- XY-C1 full firmware run #46379396709 on `0833f6ad` was still executing Build XY-C1 at the last poll; Verify TRX and artifact upload pending. The current firewall lock source change will need its own same-SHA XY-C1 build before L3 is recorded.
-- Networkmap PID-file bounded write `f226882b42c999552da384c1d01f5704ece70ee4`: lifecycle regression #46378901179 PASS and AI handoff docs #46378900729 PASS.
-- WSDD2 kernel-only NETLINK_ROUTE sender gate `9fb75cf9aa46386f9f746d92e99a715289d54772`: source regression #46378462142 PASS and AI docs #46378460026 PASS.
-- UDPXY save_buffer create/write/close contract `8dbacf6076daedc262e9bc6d5bfbbeae7b5241fe`: production-linked regression #46377858123 PASS and AI docs #46377858231 PASS.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. PR #1 closed/unmerged. Root dev log is a `27`-record newest-first window; part-047 holds the prior 100 oldest records verbatim and is indexed.
-- Startup/protocol/branch recovery was completed once; do not repeat those audits absent a material live-state change.
+- Repository: Arlene206/padavan-4.4-2; direct source development remains on main only.
+- Parent main SHA for the HTTPD lifecycle unlock change: cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd.
+- Firewall lifecycle lock bounded-EINTR fix cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd: exact firewall startup/lifecycle regression #46380118635 PASS; AI handoff contract #46380118680 PASS.
+- IAPP TCP overflow-read EINTR fix 0833f6ad89c7ed6baff4b9434acf13a9d9b72a73: IAPP lifecycle/deadline regression #46379396584 PASS; optional XY-C1 MIPS IAPP event-log compile PASS; AI docs #46379396393 PASS. XY-C1 full build #46379396709 was still in Build at last poll.
+- Networkmap PID-file bounded write f226882b42c999552da384c1d01f5704ece70ee4, WSDD2 kernel-only NETLINK_ROUTE sender check 9fb75cf9aa46386f9f746d92e99a715289d54772, and UDPXY save_buffer create/write/close contract 8dbacf6076daedc262e9bc6d5bfbbeae7b5241fe have exact L2 regression and handoff checks PASS.
+- Frozen backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable. Root dev log is a 28-entry newest-first window; part-047 archives the prior 100 oldest entries.
+- Startup/protocol/branch recovery completed once; do not repeat unless live state materially changes.
 
 # Cross-session execution mandate
 
@@ -58,25 +56,24 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-### Firewall lifecycle lock bounded EINTR retries — exact-SHA validation
+### HTTPD lifecycle lock bounded unlock EINTR retries — exact-SHA validation
 
-- Parent main SHA: `0833f6ad89c7ed6baff4b9434acf13a9d9b72a73`.
-- Defect: both `firewall_lifecycle_lock_acquire_path()` and `firewall_lifecycle_lock_release()` retried `fcntl(F_SETLK)` on every EINTR forever. A signal storm could hang firewall startup/rebuild or release.
-- New helper allows at most eight consecutive EINTR retries for each lock/unlock operation. Exhausted acquisition closes its fd and returns EINTR; exhausted release still closes its descriptor (which drops the process's POSIX lock) and reports EINTR.
-- Deterministic regression injects fcntl EINTR sequences into both public functions, verifies the eighth retry can proceed, the ninth fails boundedly, verifies close on both error paths, and uses another process to prove a failed unlock released the lock.
-- Files: `trunk/user/rc/src/firewall_lifecycle_lock.h`, `trunk/user/rc/src/tests/firewall_lifecycle_lock.c`, and existing `.github/workflows/firewall-startup-stability.yml`. Exact-head workflow pending; no local compile or target/router result claimed.
+- Parent main SHA: cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd.
+- Defect: httpd_lifecycle_lock_release() retried unlock fcntl(F_SETLK) on EINTR without a limit. It now uses the existing shared rc_lifecycle_lock_retry_interrupted() policy, which allows eight consecutive retries.
+- After the retry budget is exhausted, it preserves EINTR and closes the descriptor so the process releases its POSIX record lock.
+- The existing test file trunk/user/rc/src/tests/httpd_lifecycle_lock.c now injects eight EINTRs followed by a successful unlock, then nine consecutive EINTRs, checks return/errno/close, and proves a child process can acquire the lock after the failed unlock path closes.
+- Existing workflow .github/workflows/httpd-daemon-lifecycle.yml already filters on the production header and test path. Exact-head Actions pending; no local compilation or target/router result claimed.
 
 ## Verification boundary
 
-- IAPP exact parent `0833f6ad89c7ed6baff4b9434acf13a9d9b72a73`: lifecycle/deadline regression #46379396584 PASS; optional XY-C1 MIPS IAPP compile PASS; AI docs #46379396393 PASS.
-- XY-C1 full firmware run #46379396709 on `0833f6ad` was in progress at Build XY-C1; TRX and artifact steps had not started. The firewall source change in THIS COMMIT requires a fresh exact-source Build, TRX verification and artifact upload.
-- Firewall lifecycle lock's previous host fixture passed before the new injected EINTR coverage; the new host regression, static workflow contract and AI docs need to be checked against THIS COMMIT SHA.
-- No MIPS firewall-specific validation or physical router L4 result is claimed. Preserve the frozen backup.
+- Firewall exact parent cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd: Firewall Startup Stability Regression #46380118635 PASS, including the prior injected acquire/release EINTR tests; AI handoff docs #46380118680 PASS.
+- The current HTTPD unlock change has not yet been tested on its own commit SHA. Its existing host fixture previously covered cross-process exclusion and path integrity; the newly added injected EINTR tests need exact-head httpd-daemon-lifecycle Actions.
+- No full XY-C1 firmware or physical router result is claimed for this HTTPD lifecycle lock slice. Frozen backup remains unchanged.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect exact-SHA firewall startup workflow. Require both acquire and release fcntl EINTR tests to prove eight retries then success, ninth retry fails, descriptor close occurs, and failed unlock releases the lock for another process.
-2. Inspect same-SHA XY-C1 Build, Verify TRX output and artifact upload. Do not infer L3 from the host lifecycle test.
+1. Fetch live main and inspect the HTTPD daemon lifecycle workflow for the exact current SHA. Require eight unlock EINTRs then success; the ninth returns EINTR; descriptor close occurs; and a child process reacquires the lock.
+2. Inspect any pending parent Actions separately; do not transfer results from the older firewall SHA to the new HTTPD SHA.
 3. Continue another independent reliability/security fix while unrelated Actions are pending; never modify the frozen backup.
 
 ## Mandatory handoff checkpoint
