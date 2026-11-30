@@ -4381,6 +4381,11 @@ start_ddns_locked(int clear_cache)
 		DDNS_CONF_FILE, &config_snapshot);
 	if (snapshot_status != 0) {
 		saved_status = errno ? errno : EIO;
+		if (config_snapshot.backup_path[0] &&
+		    inadyn_config_file_snapshot_discard_failed_begin(&config_snapshot) != 0)
+			logmessage(LOGNAME,
+				   "Inadyn snapshot cleanup remains pending: %s (errno=%d)",
+				   config_snapshot.backup_path, errno ? errno : EIO);
 		if (previous_running) {
 			restore_status = inadyn_restore_previous_instance(previous_running);
 			if (restore_status != 0)
@@ -4637,6 +4642,11 @@ notify_ddns_update_locked(void)
 		DDNS_CONF_FILE, &config_snapshot);
 	if (snapshot_status != 0) {
 		saved_errno = errno ? errno : EIO;
+		if (config_snapshot.backup_path[0] &&
+		    inadyn_config_file_snapshot_discard_failed_begin(&config_snapshot) != 0)
+			logmessage(LOGNAME,
+				   "DDNS update snapshot cleanup remains pending: %s (errno=%d)",
+				   config_snapshot.backup_path, errno ? errno : EIO);
 		process_snapshot_release(&snapshot);
 		errno = saved_errno;
 		logmessage(LOGNAME,

@@ -12,8 +12,22 @@ static unsigned int inadyn_test_fsync_eintr_remaining;
 static int inadyn_test_fsync_always_interrupt;
 
 static int inadyn_test_fsync(int fd);
+static int inadyn_test_unlink(const char *path);
+static unsigned int inadyn_test_unlink_failures;
 #define CONFIG_FILE_SYNC_FSYNC(fd) inadyn_test_fsync(fd)
+#define INADYN_CONFIG_FILE_UNLINK inadyn_test_unlink
 #include "inadyn_config_file.h"
+
+static int
+inadyn_test_unlink(const char *path)
+{
+	if (inadyn_test_unlink_failures > 0U) {
+		--inadyn_test_unlink_failures;
+		errno = EACCES;
+		return -1;
+	}
+	return unlink(path);
+}
 
 static int
 inadyn_test_fsync(int fd)
@@ -357,6 +371,46 @@ test_reload_failure_keeps_last_known_good_snapshot(
 }
 
 static void
+test_failed_snapshot_begin_retains_unlinked_backup(
+	const char *config, const char *directory)
+{
+	struct inadyn_config_file_snapshot snapshot;
+	struct stat original, backup;
+	char retained_path[PATH_MAX];
+
+	assert(lstat(config, &original) == 0);
+	inadyn_test_fsync_always_interrupt = 1;
+	inadyn_test_unlink_failures = 1U;
+	errno = 0;
+	assert(inadyn_config_file_snapshot_begin(config, &snapshot) == -1);
+	inadyn_test_fsync_always_interrupt = 0;
+	assert(errno == EINTR);
+	assert(!snapshot.active && !snapshot.had_original);
+	assert(snapshot.backup_path[0] != '\0');
+	assert(snprintf(retained_path, sizeof(retained_path), "%s",
+			snapshot.backup_path) > 0);
+	assert(lstat(retained_path, &backup) == 0);
+	assert(backup.st_dev == original.st_dev && backup.st_ino == original.st_ino);
+	assert(backup.st_nlink == 2);
+
+	/* A second failed unlink must still preserve the only recovery pathname. */
+	inadyn_test_unlink_failures = 1U;
+	errno = 0;
+	assert(inadyn_config_file_snapshot_discard_failed_begin(&snapshot) == -1);
+	assert(errno == EACCES);
+	assert(strcmp(snapshot.backup_path, retained_path) == 0);
+	assert(lstat(retained_path, &backup) == 0 && backup.st_nlink == 2);
+
+	/* Retry removes the orphaned hard link and syncs its directory. */
+	assert(inadyn_config_file_snapshot_discard_failed_begin(&snapshot) == 0);
+	assert(snapshot.backup_path[0] == '\0');
+	assert(stat(config, &backup) == 0 && backup.st_nlink == 1);
+	errno = 0;
+	assert(lstat(retained_path, &backup) == -1 && errno == ENOENT);
+	assert(count_staged_files(directory, "inadyn.conf.rollback.") == 0);
+}
+
+static void
 test_config_snapshot_rejects_symlink(const char *link_path)
 {
 	struct inadyn_config_file_snapshot snapshot;
@@ -487,6 +541,7 @@ main(void)
 	read_exact(config, "new-user\nnew-password\n");
 	test_config_sync_eintr_is_bounded(config, directory);
 	test_config_directory_sync_rejects_symlink(directory);
+	test_failed_snapshot_begin_retains_unlinked_backup(config, directory);
 	test_config_snapshot_restore_and_commit(config, directory, new_config);
 	test_reload_failure_keeps_last_known_good_snapshot(config, directory);
 

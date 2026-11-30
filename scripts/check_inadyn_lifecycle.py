@@ -99,8 +99,12 @@ assert start.index("inadyn_confirm_started(launch_status)") < start.index(
 assert start.index("inadyn_rollback_failed_start(") < start.index(
     "inadyn_config_file_snapshot_commit(")
 assert "previous_running, &config_snapshot" in start
+assert "inadyn_config_file_snapshot_discard_failed_begin(&config_snapshot)" in start
+assert "Inadyn snapshot cleanup remains pending" in start
 
 assert "link(destination, snapshot->backup_path)" in config_snapshot_header
+assert "INADYN_CONFIG_FILE_UNLINK(snapshot->backup_path)" in config_snapshot_header
+assert "inadyn_config_file_snapshot_discard_failed_begin(snapshot)" in config_snapshot_header
 assert "backup.st_dev != original.st_dev" in config_snapshot_header
 assert "backup.st_ino != original.st_ino" in config_snapshot_header
 assert "O_DIRECTORY | O_NOFOLLOW" in config_snapshot_header
@@ -111,6 +115,7 @@ assert "unlink(snapshot->backup_path)" in config_snapshot_header
 
 assert "inadyn_config_file_snapshot_commit" in config_snapshot_test
 assert "test_config_snapshot_rejects_symlink" in config_snapshot_test
+assert "test_failed_snapshot_begin_retains_unlinked_backup" in config_snapshot_test
 
 notify = body("notify_ddns_update_locked(void)")
 assert "inadyn_process_inventory_scan(&snapshot)" in notify
@@ -126,6 +131,8 @@ signal_commit = notify.index(
     "inadyn_config_file_snapshot_commit(", signal_reload)
 assert snapshot_begin < write_failure < write_restore < signal_reload < signal_commit
 assert "last-known-good config snapshot retained" in notify[signal_reload:signal_commit]
+assert "inadyn_config_file_snapshot_discard_failed_begin(&config_snapshot)" in notify
+assert "DDNS update snapshot cleanup remains pending" in notify
 assert notify.index("inadyn_validate_snapshot(") < snapshot_begin
 assert "process_snapshot_release(&snapshot)" in notify
 assert 'doSystem("killall %s %s", "-SIGHUP", "inadyn")' not in notify

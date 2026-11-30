@@ -14,6 +14,12 @@
 
 #include "config_file_sync.h"
 
+#ifndef INADYN_CONFIG_FILE_UNLINK
+#define INADYN_CONFIG_FILE_UNLINK unlink
+#endif
+
+typedef int (*inadyn_config_file_unlink_fn)(const char *);
+
 #ifndef PATH_MAX
 #define PATH_MAX 4096
 #endif
@@ -211,6 +217,36 @@ inadyn_config_file_snapshot_matches(
 	return 0;
 }
 
+/* snapshot_begin may fail after creating its hard-link backup. Keep the
+ * name until unlink and its parent-directory durability barrier both succeed. */
+static inline int
+inadyn_config_file_snapshot_discard_failed_begin(
+	struct inadyn_config_file_snapshot *snapshot)
+{
+	int saved_errno;
+
+	if (!snapshot || snapshot->active) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (!snapshot->backup_path[0])
+		return 0;
+
+	if (INADYN_CONFIG_FILE_UNLINK(snapshot->backup_path) != 0 &&
+	    errno != ENOENT)
+		return -1;
+	if (inadyn_config_file_sync_parent(snapshot->backup_path) != 0) {
+		saved_errno = errno ? errno : EIO;
+		errno = saved_errno;
+		return -1;
+	}
+
+	snapshot->backup_path[0] = '\0';
+	snapshot->had_original = 0;
+	errno = 0;
+	return 0;
+}
+
 static inline int
 inadyn_config_file_snapshot_begin(
 	const char *destination, struct inadyn_config_file_snapshot *snapshot)
@@ -258,10 +294,7 @@ inadyn_config_file_snapshot_begin(
 	snapshot->active = 1;
 	return 0;
 failed:
-	if (unlink(snapshot->backup_path) == 0 || errno == ENOENT) {
-		(void)inadyn_config_file_sync_parent(snapshot->backup_path);
-		snapshot->backup_path[0] = '\0';
-	}
+	(void)inadyn_config_file_snapshot_discard_failed_begin(snapshot);
 	errno = saved_errno ? saved_errno : EIO;
 	return -1;
 }
