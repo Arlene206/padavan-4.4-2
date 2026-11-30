@@ -55,34 +55,39 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-### LPRng Make_temp_copy fallback: complete named spool copy — checker correction
+### RAETH PDMA/HW-LRO/RSS NAPI return contract — remove budget overrun
 
-- Defect in `trunk/user/LPRng/src/src/common/lpd_jobs.c`: `Make_temp_copy()` unlinks its first `mkstemp` path before trying `link(srcfile,path)`. If linking fails (such as EXDEV), fallback I/O previously wrote to the open but unlinked inode and returned a pathname that did not exist. Source read errors and zero-progress writes could also be mistaken for success, yielding partial data.
-- Production fix is in `fd44982`: create a fresh named destination after a failed link and also recover if the original temporary path disappeared with ENOENT; copy through bounded-EINTR read/write-all helpers; fail closed and remove partial output on source, destination or close errors.
-- The exact LPRng workflow #46371713330 on `fd44982` successfully compiled and ran all GNU89/Werror/ASan/UBSan regressions, including the new short-read/write, EINTR, source-EIO and zero-progress test cases. Its Python source checker then failed because it asserted exactly two `Make_temp_fd_in_dir()` calls, overlooking the third legitimate allocation in the explicit ENOENT recovery branch. THIS COMMIT corrects that expected count from two to three; the checker also pins the ENOENT branch.
-- AI handoff #46371713403 PASS on `fd44982`. MiniUPnP select #46371713307, 802.1x #46371713302, MiniUPnP UDP #46371713287, MiniUPnP NFQUEUE #46371713275 and Process inventory #46371713204 PASS. Exact LPRng rerun, NVRAM #46371713299 and XY-C1 #46371713291 were in progress at last poll; XY-C1 Build/TRX/artifact had not completed. No L3 or hardware printer claim.
+- Production source commit: `da025189135b3b2682592dd20b5e693f414473fa`; current main checkpoint: `da025189135b3b2682592dd20b5e693f414473fa` (`fix(udpxy): bound select EINTR retry loops`).
+- Linux 4.4 `net/core/dev.c:napi_poll()` passes `n->weight` to the callback, diagnoses `work > weight`, and only completes NAPI when work is below the assigned weight.
+- Six RAETH RX `skb_err` paths previously returned `budget + 1` after dropping/recycling a descriptor. The production fix uses `raeth_rx_budget_retry_result(budget)`, returning the positive budget (or zero for nonpositive input), preserving rescheduling without over-reporting.
+- The shared budget regression covers positive, zero and negative inputs. The standalone source checker verifies all six backend sites and the real Linux 4.4 core contract. Workflow exact-SHA status: RAETH not scheduled/not found; AI handoff completed/success (#46373579745, da025189); XY-C1 in_progress (#46373579772, da025189).
+
+- XY-C1 Build/TRX/artifact steps: Build XY-C1=in_progress; Verify TRX output=pending; Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9=pending.
+- Require Build XY-C1, TRX verification and artifact upload PASS on the same production SHA before claiming firmware L3; no MIPS runtime or physical GE2 L4 claim.
 
 ### Completed in this session
 
-- p910nd source-checker order fix `e9453ae`: exact p910nd SIGPIPE workflow #46370251590 and AI docs #46370251651 PASS. p910nd production SHA `e6dd9cf` XY-C1 #46370062102 Build/TRX/artifact PASS and NVRAM audit #46370062004 PASS.
-- Firewall hook staging bounded EINTR production SHA `092f565`: exact Firewall/HTTPD regressions PASS on test-only descendant `a5a2c76`; production-source XY-C1 #46368725984 Build/TRX/artifact PASS.
+- LPRng named fallback-copy fix `fd44982` plus source-checker correction `b7b81b7`: exact LPRng #46371921093 PASS and AI handoff #46371921032 PASS; NVRAM #46371713299 PASS on `fd44982`. Same-source XY-C1 #46371713291 is currently `completed/success` on production SHA `fd44982ee8f3f95714a26be3f3b17f5eb1807e3c`; check its Build/TRX/artifact steps before L3.
+- p910nd bounded EINTR read/write/select/accept: production `36de688`, helper correction `e6dd9cf`, checker correction `e9453ae`. p910nd #46370251590 and AI docs #46370251651 PASS; production XY-C1 #46370062102 and NVRAM #46370062004 PASS on `e6dd9cf`.
+- Firewall hook staging bounded EINTR production SHA `092f565`: Firewall/HTTPD host regressions PASS on test-only descendant `a5a2c76`; same-source XY-C1 #46368725984 Build/TRX/artifact PASS.
 - USB modem selector hardening `e80dd0f` plus checker correction `a830a0f`: USB workflow #46368408370 and AI docs #46368408264 PASS; same-source XY-C1 #46368152659 Build/TRX/artifact PASS.
-- RAETH RTNL fix `20a8025e`: dedicated host/source, switch CLI and same-source XY-C1 Build/TRX/artifact PASS; no hardware L4 claim.
+- RAETH pseudo-netdev unregister RTNL fix `20a8025e`: dedicated host/source and switch CLI checks PASS; same-source XY-C1 Build/TRX/artifact PASS. No physical router L4 claim.
+- Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve it unchanged.
 
 ## Verification boundary
 
-- LPRng source/test commit `fd44982`: all GNU89/Werror/ASan/UBSan regression binaries passed in #46371713330; its source checker failed only on the expected-allocation count (actual three, checker expected two). THIS COMMIT is a checker-only correction; exact LPRng rerun required. AI docs #46371713403 PASS. XY-C1 #46371713291 and NVRAM #46371713299 were pending at last poll.
-- p910nd production SHA `e6dd9cf`: exact p910nd host #46370251590 and AI docs #46370251651 PASS on checker-only descendant `e9453ae`; production XY-C1 #46370062102 and NVRAM #46370062004 PASS on `e6dd9cf`.
-- Firewall hook staging production SHA `092f565`: Firewall/HTTPD host checks PASS on `a5a2c76`; production-source XY-C1 Build/TRX/artifact PASS on `092f565`.
-- USB modem production SHA `e80dd0f` plus checker `a830a0f`: host/source checks and same-source XY-C1 Build/TRX/artifact PASS.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- RAETH production `da025189135b3b2682592dd20b5e693f414473fa`: source policy, all six NAPI error return paths and Linux 4.4 kernel-contract checker are committed. Exact Actions are recorded above; no L3 claim unless same-SHA XY-C1 Build/TRX/artifact PASS.
+- LPRng production `fd44982` plus checker `b7b81b7`: host regression/checker #46371921093 PASS, AI handoff #46371921032 PASS, NVRAM #46371713299 PASS; same-source XY-C1 #46371713291 currently `completed/success`.
+- p910nd production `e6dd9cf`: exact host #46370251590, AI #46370251651, XY-C1 #46370062102 Build/TRX/artifact and NVRAM #46370062004 PASS.
+- Firewall production `092f565`: exact host checks PASS on `a5a2c76`; same-source XY-C1 Build/TRX/artifact PASS.
+- USB modem production `e80dd0f` plus checker `a830a0f`: host/source and same-source XY-C1 Build/TRX/artifact PASS.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact LPRng regression/checker rerun after correcting its expected allocation count, then refresh AI, NVRAM and XY-C1 statuses for `fd44982`.
-2. Require XY-C1 Build, TRX verification and artifact upload PASS on the same LPRng production-source SHA `fd44982`; this checker-only descendant does not alter firmware bytes.
-3. Fix any failed step and continue another independent cross-userland stability/security defect without waiting on PENDING.
-4. Keep the frozen backup branch immutable.
+1. Fetch live main; inspect exact RAETH run(s) #not-yet-listed, AI handoff #46373579745 and XY-C1 #46373579772; fix the first failing compile/test/contract step.
+2. Require same-source XY-C1 Build, TRX verification and artifact upload PASS for `da025189135b3b2682592dd20b5e693f414473fa`; no hardware L4 claim.
+3. Refresh LPRng XY-C1 #46371713291 on `fd44982`; keep the result tied to that exact production SHA.
+4. Continue a separate cross-userland stability/security task without waiting on PENDING; preserve the frozen backup branch.
 
 ## Mandatory handoff checkpoint
 

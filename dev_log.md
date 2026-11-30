@@ -1,3 +1,14 @@
+## 2026-11-30 UTC+8 — Record RAETH NAPI exact-SHA validation checkpoint
+
+- Production source SHA: `da025189135b3b2682592dd20b5e693f414473fa`; main checkpoint: `da025189135b3b2682592dd20b5e693f414473fa`.
+- RAETH workflow: not scheduled/not found.
+- AI handoff workflow: completed/success (#46373579745, da025189).
+- Production-source XY-C1: in_progress (#46373579772, da025189).
+- LPRng production XY-C1 #46371713291: `completed/success` on `fd44982ee8f3f95714a26be3f3b17f5eb1807e3c`.
+- No pending result is described as PASS. Backup branch remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
+---
+
 ## 2026-11-30 — Bound UDPXY select/pselect interruption retries
 
 - Both UDPXY server-loop variants retried every `EINTR` from `select()`/`pselect()` indefinitely. A sustained signal storm could starve timeout and request processing and keep the server loop alive without a bounded recovery path.
