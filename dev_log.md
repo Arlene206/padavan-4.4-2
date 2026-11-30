@@ -1,3 +1,12 @@
+## 2026-11-30 — Bound U2EC FIFO, TCP receive and wait EINTR retry loops
+
+- Defect: U2EC's scheduler FIFO read/write, untimed `select`/`pselect` wrappers and legacy complete-frame `recv` helper retried EINTR indefinitely. Repeated signal interruptions could keep FIFO event handling or remote-discovery wait paths spinning without returning control to the caller.
+- Introduce one shared eight-consecutive-interruption budget for these untimed retry loops; a ninth consecutive EINTR returns failure with EINTR preserved. Positive receive progress resets the retry counter. Preserve the pselect signal-pending fast return and descriptor-set restoration between retries.
+- Add deterministic syscall injection regressions for FIFO event delivery/read preservation, recv stream preservation, select/pselect retry exhaustion, while retaining existing one-EINTR retry and pending-alarm behavior. The existing U2EC GNU89/Werror ASan/UBSan stability workflow covers the changed policy, tests and source checker.
+- Verified predecessor: Samba transaction journal fix `90f19afd80a7efe684630eff4ea0dcf4cfaa6544` passed Samba stability #46382244198, NVRAM audit #46382244171 and XY-C1 build/TRX/artifact workflow #46382244139. Corrected handoff contract passed AI docs #46382634072 on `31c0636f19dc04d3555c068855f2705629f60009`. These are predecessor results, not U2EC results.
+
+---
+
 ## 2026-11-30 — Restore mandatory handoff checkpoint after exact-source validation
 
 - Exact Samba share stability workflow #46382244198 on source SHA 90f19afd80a7efe684630eff4ea0dcf4cfaa6544 PASS, including the GNU89/Werror production-linked transaction fixture and durability/source checker.

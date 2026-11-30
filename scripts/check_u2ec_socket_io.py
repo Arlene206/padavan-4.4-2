@@ -120,10 +120,11 @@ assert "U2EC_CLIENT_FRAME_TIMEOUT_SECONDS" in usb_connection
 assert "test_timed_recv_completes_a_ready_field" in test
 assert "test_timed_recv_expires_after_a_partial_field" in test
 assert "errno = ECONNRESET;" in recv_policy
-assert "errno == EINTR" in recv_policy
+assert "u2ec_io_retry_on_eintr(&interruptions)" in recv_all_policy
 assert "nfds > FD_SETSIZE" in select_policy
 assert "*readfds = *master;" in select_policy
 assert "result < 0 && errno == EINTR" in select_policy
+assert "u2ec_io_retry_on_eintr(&interruptions)" in select_policy
 assert "u2ec_select_readable_retry_with(nfds, master, readfds, select)" in policy
 assert "u2ec_select_readable_retry(fdmax + 1, &master_fds" in add_remote
 select_error = add_remote[add_remote.index("if (ret < 0)"):add_remote.index("/* handle GETIP", add_remote.index("if (ret < 0)"))]
@@ -341,12 +342,24 @@ while free_at >= 0:
     assert handle_fifo.rfind(forget_pos, 0, free_at) > handle_fifo.rfind("free(pos);", 0, free_at)
     free_at = handle_fifo.find("free(pos);", free_at + 1)
 assert "last_busy_live->time" in alarm_tick
-fifo_writer = body(policy, "u2ec_write_fifo_event(const char *path, char event)")
+fifo_writer = body(policy, "u2ec_write_fifo_event_with(const char *path, char event,")
+fifo_reader_policy = body(policy, "u2ec_read_fifo_event_with(")
+recv_all_policy = body(policy, "u2ec_recv_all_with(")
 fifo_writer_compact = "".join(fifo_writer.split())
 assert "O_WRONLY|O_NONBLOCK|O_NOFOLLOW" in fifo_writer_compact
 assert "fstat(fd,&status)" in fifo_writer_compact
 assert "S_ISFIFO(status.st_mode)" in fifo_writer_compact
-assert "write(fd,&event,1U)" in fifo_writer_compact
+assert "write_call(fd,&event,1U)" in fifo_writer_compact
+assert "u2ec_io_retry_on_eintr(&interruptions)" in fifo_writer_compact
+assert "u2ec_io_retry_on_eintr(&interruptions)" in "".join(fifo_reader_policy.split())
+assert "u2ec_io_retry_on_eintr(&interruptions)" in "".join(recv_all_policy.split())
+assert "u2ec_io_retry_on_eintr(&interruptions)" in select_policy
+assert "u2ec_io_retry_on_eintr(&interruptions)" in "".join(body(policy, "u2ec_pselect_readable_retry_with(").split())
+assert "#define U2EC_IO_MAX_EINTR_RETRIES 8U" in policy
+assert "test_fifo_event_writer_bounds_eintr_retries" in test
+assert "test_fifo_event_reader_bounds_eintr_retries" in test
+assert "test_recv_all_bounds_eintr_retries" in test
+assert "test_select_and_pselect_bound_eintr_retries" in test
 assert "close(fd)" in fifo_writer_compact
 assert "test_fifo_event_writer_delivers_one_scheduler_event" in test
 assert "test_fifo_event_writer_rejects_regular_and_symlink_paths" in test
@@ -374,6 +387,7 @@ assert "multi_client_alarm_pending = 0" in daemon_main
 assert "multi_client_tick();" in daemon_main
 assert "u2ec_pselect_readable_retry_with" in policy
 assert "result < 0 && errno == EINTR && !*interrupt_pending" in policy
+assert "u2ec_io_retry_on_eintr(&interruptions)" in body(policy, "u2ec_pselect_readable_retry_with(")
 assert "test_pselect_alarm_interrupt_is_not_swallowed" in test
 assert "u2ec_pselect_readable_retry_with" in test
 assert "pthread_sigmask(SIG_BLOCK" in daemon_main

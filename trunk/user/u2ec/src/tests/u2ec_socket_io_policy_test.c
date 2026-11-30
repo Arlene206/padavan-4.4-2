@@ -14,6 +14,50 @@
 #include "u2ec_pidfile_policy.h"
 
 
+static unsigned int u2ec_test_fifo_write_eintr;
+static unsigned int u2ec_test_fifo_write_calls;
+static unsigned int u2ec_test_fifo_read_eintr;
+static unsigned int u2ec_test_fifo_read_calls;
+static unsigned int u2ec_test_recv_eintr;
+static unsigned int u2ec_test_recv_calls;
+
+static ssize_t
+u2ec_test_fifo_write(int fd, const void *buffer, size_t length)
+{
+    ++u2ec_test_fifo_write_calls;
+    if (u2ec_test_fifo_write_eintr != 0U) {
+        --u2ec_test_fifo_write_eintr;
+        errno = EINTR;
+        return -1;
+    }
+    return write(fd, buffer, length);
+}
+
+static ssize_t
+u2ec_test_fifo_read(int fd, void *buffer, size_t length)
+{
+    ++u2ec_test_fifo_read_calls;
+    if (u2ec_test_fifo_read_eintr != 0U) {
+        --u2ec_test_fifo_read_eintr;
+        errno = EINTR;
+        return -1;
+    }
+    return read(fd, buffer, length);
+}
+
+static ssize_t
+u2ec_test_recv(int fd, void *buffer, size_t length, int flags)
+{
+    ++u2ec_test_recv_calls;
+    if (u2ec_test_recv_eintr != 0U) {
+        --u2ec_test_recv_eintr;
+        errno = EINTR;
+        return -1;
+    }
+    return recv(fd, buffer, length, flags);
+}
+
+
 static void
 test_discovery_product_snapshot_copy_is_bounded(void)
 {
@@ -105,6 +149,34 @@ test_send_completes_a_tcp_stream_write(void)
     assert(u2ec_recv_all(sockets[1], received, sizeof(payload) - 1U) ==
            (ssize_t)(sizeof(payload) - 1U));
     assert(memcmp(received, payload, sizeof(payload) - 1U) == 0);
+    close(sockets[0]);
+    close(sockets[1]);
+}
+
+
+static void
+test_recv_all_bounds_eintr_retries(void)
+{
+    int sockets[2];
+    char buffer[8] = {0};
+    const char payload[] = "frame";
+
+    assert(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
+    assert(write(sockets[0], payload, sizeof(payload) - 1U) ==
+           (ssize_t)(sizeof(payload) - 1U));
+
+    u2ec_test_recv_eintr = U2EC_IO_MAX_EINTR_RETRIES + 1U;
+    u2ec_test_recv_calls = 0;
+    errno = 0;
+    assert(u2ec_recv_all_with(sockets[1], buffer, sizeof(payload) - 1U,
+                              u2ec_test_recv) == -1);
+    assert(errno == EINTR);
+    assert(u2ec_test_recv_calls == U2EC_IO_MAX_EINTR_RETRIES + 1U);
+
+    memset(buffer, 0, sizeof(buffer));
+    assert(u2ec_recv_all(sockets[1], buffer, sizeof(payload) - 1U) ==
+           (ssize_t)(sizeof(payload) - 1U));
+    assert(memcmp(buffer, payload, sizeof(payload) - 1U) == 0);
     close(sockets[0]);
     close(sockets[1]);
 }
@@ -404,6 +476,41 @@ u2ec_test_pselect_alarm_interrupt(int nfds, fd_set *readfds,
     return -1;
 }
 
+
+static int
+u2ec_test_select_interrupt_forever(int nfds, fd_set *readfds,
+                                   fd_set *writefds, fd_set *exceptfds,
+                                   struct timeval *timeout)
+{
+    (void)writefds;
+    (void)exceptfds;
+    (void)timeout;
+    assert(nfds == 8);
+    assert(FD_ISSET(3, readfds));
+    ++u2ec_test_select_calls;
+    FD_ZERO(readfds);
+    errno = EINTR;
+    return -1;
+}
+
+static int
+u2ec_test_pselect_interrupt_forever(int nfds, fd_set *readfds,
+                                    fd_set *writefds, fd_set *exceptfds,
+                                    const struct timespec *timeout,
+                                    const sigset_t *wait_mask)
+{
+    (void)writefds;
+    (void)exceptfds;
+    (void)timeout;
+    assert(nfds == 8);
+    assert(wait_mask != NULL);
+    assert(FD_ISSET(3, readfds));
+    ++u2ec_test_pselect_calls;
+    FD_ZERO(readfds);
+    errno = EINTR;
+    return -1;
+}
+
 static void
 test_pselect_alarm_interrupt_is_not_swallowed(void)
 {
@@ -473,6 +580,39 @@ test_select_retries_restore_fdsets_and_preserve_errors(void)
     assert(result == -1);
     assert(errno == EINVAL);
     assert(u2ec_test_select_calls == 0);
+}
+
+
+static void
+test_select_and_pselect_bound_eintr_retries(void)
+{
+    fd_set master, readfds;
+    sigset_t wait_mask;
+    volatile sig_atomic_t alarm_pending = 0;
+    int result;
+
+    sigemptyset(&wait_mask);
+    FD_ZERO(&master);
+    FD_SET(3, &master);
+    FD_ZERO(&readfds);
+
+    u2ec_test_select_calls = 0;
+    errno = 0;
+    result = u2ec_select_readable_retry_with(
+        8, &master, &readfds, u2ec_test_select_interrupt_forever);
+    assert(result == -1);
+    assert(errno == EINTR);
+    assert(u2ec_test_select_calls == U2EC_IO_MAX_EINTR_RETRIES + 1U);
+
+    u2ec_test_pselect_calls = 0;
+    errno = 0;
+    result = u2ec_pselect_readable_retry_with(
+        8, &master, &readfds, &wait_mask, &alarm_pending,
+        u2ec_test_pselect_interrupt_forever);
+    assert(result == -1);
+    assert(errno == EINTR);
+    assert(alarm_pending == 0);
+    assert(u2ec_test_pselect_calls == U2EC_IO_MAX_EINTR_RETRIES + 1U);
 }
 
 static void
@@ -804,6 +944,78 @@ test_fifo_event_writer_delivers_one_scheduler_event(void)
     assert(unlink(path) == 0);
 }
 
+
+static void
+test_fifo_event_writer_bounds_eintr_retries(void)
+{
+    char path[128];
+    char event = '\0';
+    int reader;
+
+    assert(snprintf(path, sizeof(path), "/tmp/u2ec-event-retry.%ld",
+                    (long)getpid()) > 0);
+    (void)unlink(path);
+    assert(mkfifo(path, 0600) == 0);
+    reader = open(path, O_RDWR | O_NONBLOCK);
+    assert(reader >= 0);
+
+    u2ec_test_fifo_write_eintr = U2EC_IO_MAX_EINTR_RETRIES;
+    u2ec_test_fifo_write_calls = 0;
+    assert(u2ec_write_fifo_event_with(path, 'a', u2ec_test_fifo_write) == 0);
+    assert(u2ec_test_fifo_write_calls == U2EC_IO_MAX_EINTR_RETRIES + 1U);
+    assert(read(reader, &event, 1U) == 1);
+    assert(event == 'a');
+
+    u2ec_test_fifo_write_eintr = U2EC_IO_MAX_EINTR_RETRIES + 1U;
+    u2ec_test_fifo_write_calls = 0;
+    errno = 0;
+    assert(u2ec_write_fifo_event_with(path, 'b', u2ec_test_fifo_write) == -1);
+    assert(errno == EINTR);
+    assert(u2ec_test_fifo_write_calls == U2EC_IO_MAX_EINTR_RETRIES + 1U);
+    errno = 0;
+    assert(read(reader, &event, 1U) == -1);
+    assert(errno == EAGAIN || errno == EWOULDBLOCK);
+
+    assert(close(reader) == 0);
+    assert(unlink(path) == 0);
+}
+
+static void
+test_fifo_event_reader_bounds_eintr_retries(void)
+{
+    char path[128];
+    char event = '?';
+    int fd;
+
+    assert(snprintf(path, sizeof(path), "/tmp/u2ec-event-read-retry.%ld",
+                    (long)getpid()) > 0);
+    (void)unlink(path);
+    assert(mkfifo(path, 0600) == 0);
+    fd = open(path, O_RDWR | O_NONBLOCK);
+    assert(fd >= 0);
+    assert(write(fd, "rs", 2U) == 2);
+
+    u2ec_test_fifo_read_eintr = U2EC_IO_MAX_EINTR_RETRIES;
+    u2ec_test_fifo_read_calls = 0;
+    assert(u2ec_read_fifo_event_with(fd, &event, u2ec_test_fifo_read) == 1);
+    assert(event == 'r');
+    assert(u2ec_test_fifo_read_calls == U2EC_IO_MAX_EINTR_RETRIES + 1U);
+
+    event = '?';
+    u2ec_test_fifo_read_eintr = U2EC_IO_MAX_EINTR_RETRIES + 1U;
+    u2ec_test_fifo_read_calls = 0;
+    errno = 0;
+    assert(u2ec_read_fifo_event_with(fd, &event, u2ec_test_fifo_read) == -1);
+    assert(errno == EINTR);
+    assert(event == '?');
+    assert(u2ec_test_fifo_read_calls == U2EC_IO_MAX_EINTR_RETRIES + 1U);
+    assert(u2ec_read_fifo_event(fd, &event) == 1);
+    assert(event == 's');
+
+    assert(close(fd) == 0);
+    assert(unlink(path) == 0);
+}
+
 static void
 test_fifo_event_writer_rejects_regular_and_symlink_paths(void)
 {
@@ -957,11 +1169,14 @@ main(void)
     test_pidfile_publishes_complete_pid_to_private_regular_file();
     test_pidfile_rejects_invalid_arguments();
     test_fifo_event_writer_delivers_one_scheduler_event();
+    test_fifo_event_writer_bounds_eintr_retries();
+    test_fifo_event_reader_bounds_eintr_retries();
     test_fifo_event_writer_rejects_regular_and_symlink_paths();
     test_fifo_open_rejects_non_fifo_and_symlink_paths();
     test_fifo_idle_readiness_and_event_bytes_are_safe();
     test_socket_initialization_failure_closes_descriptor_and_preserves_errno();
     test_send_completes_a_tcp_stream_write();
+    test_recv_all_bounds_eintr_retries();
     test_disconnected_peer_returns_epipe_without_sigpipe();
     test_monotonic_timeout_arithmetic();
     test_timed_send_completes_a_ready_field();
@@ -975,9 +1190,10 @@ main(void)
     test_usb_selection_indices_and_variable_interface_records_are_bounded();
     test_discovery_commands_are_read_as_complete_stream_tokens();
     test_select_retries_restore_fdsets_and_preserve_errors();
+    test_select_and_pselect_bound_eintr_retries();
     test_pselect_alarm_interrupt_is_not_swallowed();
     test_fd_set_descriptors_must_fit_both_capacities();
     test_invalid_buffers_are_rejected();
-    puts("U2EC TCP framing, fd_set bounds, discovery commands, select retry and SIGPIPE-safe I/O policy: PASS");
+    puts("U2EC bounded EINTR policy, TCP framing, FIFO events, select retry and SIGPIPE-safe I/O: PASS");
     return 0;
 }

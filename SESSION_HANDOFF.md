@@ -2,13 +2,11 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; direct source work remains on main.
-- Current Samba transaction-journal fix: 90f19afd80a7efe684630eff4ea0dcf4cfaa6544. Exact Samba share stability regression #46382244198 PASS (GNU89/Werror production-linked test and durability/source checker).
-- The exact-head AI handoff validation #46382244082 failed because the handoff text splice accidentally truncated the mandatory checkpoint heading and its instruction. This correction restores the required checkpoint contract; rerun the AI handoff workflow on the resulting exact SHA.
-- On 90f19afd80a7efe684630eff4ea0dcf4cfaa6544, MiniUPnP select #46382244107, UDP #46382244064, NFQUEUE #46382244053, 802.1x #46382244325 and Process inventory #46382244045 PASS. NVRAM transaction audit #46382244171 remained in progress.
-- XY-C1 firmware validation #46382244139 remained in progress: Build XY-C1 had not started at the last poll; TRX verification and artifact upload were pending. Do not claim L3 until those exact-source steps pass.
-- Prior HTTPD lifecycle/security/NVRAM checks on 324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd passed; Firewall lifecycle lock and AI handoff checks on cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd passed.
-- Frozen backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable. Bootstrap/protocol/branch recovery completed once; do not repeat absent material state change.
+- Repository: Arlene206/padavan-4.4-2; source work remains on main.
+- Current main parent for the U2EC bounded-EINTR slice: 31c0636f19dc04d3555c068855f2705629f60009.
+- Samba transaction journal fix 90f19afd80a7efe684630eff4ea0dcf4cfaa6544: Samba regression #46382244198 PASS; NVRAM audit #46382244171 PASS; XY-C1 workflow #46382244139 PASS including Build XY-C1, Verify TRX output and artifact upload. AI handoff documentation contract #46382634072 PASS on descendant 31c0636f19dc04d3555c068855f2705629f60009.
+- Frozen backup branch backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify.
+- Bootstrap/protocol and branch recovery were completed once; do not repeat absent material state change. No physical-router runtime result is claimed.
 
 # Cross-session execution mandate
 
@@ -53,29 +51,29 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - 78d1443ccf49716fa617225f9ed412592e002503: manual LAN startup refuses to publish new resolver contents if adding the configured gateway route fails; route failure preserves the previous resolver and propagates errno. First exact XY-C1 #46325853424 and WAN callback #46325853435 failed only because net_lan.c appeared twice in XY path registration; the duplicate was removed in the following path-filter correction.
 - 9ecc97824c72e0e6bcf940568ef8a3194ae20aac: LAN DHCP deconfig defers static resolver publication until DHCP route removal, static interface restoration and configured static gateway route setup all succeed; the regression covers success and each fail-closed condition. Exact-head checks were still running at checkpoint.
 - dbe054d231bc5eeb094b12625759d3e16b242149: corrected the XY-C1 path detector registration for manual LAN resolver inputs. Exact WAN DHCP callback #46325986520 PASS, Process inventory #46325986532 PASS, AI handoff docs #46325986551 PASS. Matching-source XY-C1 #46325986518 was IN_PROGRESS at last check. The following 078ad763... commit has the same tree but no file changes; do not claim an exact-SHA run for that no-op commit.
-- a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
-## Active task
+- a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.## Active task
 
-### Re-run AI handoff validation after restoring its checkpoint contract
+### U2EC untimed FIFO/TCP/select EINTR retries — exact-SHA validation
 
-- Samba production/test fix commit: 90f19afd80a7efe684630eff4ea0dcf4cfaa6544. Exact Samba share stability regression #46382244198 PASS, including the GNU89/Werror transaction test and durability checker.
-- The exact-SHA AI handoff check #46382244082 FAILED because this handoff had been incorrectly spliced: it contained a truncated VPN heading and had lost the required 'Mandatory handoff checkpoint' heading and conditional-edit rule. Restore the complete mandatory section from the prior valid handoff; do not hide or suppress the checker.
-- Re-read and verify the active task, verification boundary, exact first action and mandatory checkpoint wording in this corrected file. The next exact-head AI handoff run must PASS before recording the documentation contract as green.
-- On source SHA 90f19afd80a7efe684630eff4ea0dcf4cfaa6544, MiniUPnP select #46382244107, UDP #46382244064, NFQUEUE #46382244053, 802.1x #46382244325, Samba #46382244198 and Process inventory #46382244045 PASS. NVRAM audit #46382244171 and XY-C1 #46382244139 were still in progress at the last poll.
+- Parent main SHA: 31c0636f19dc04d3555c068855f2705629f60009.
+- Defect: scheduler FIFO read/write, untimed select/pselect waits and the legacy complete-frame recv helper used unbounded EINTR loops. A sustained signal stream could keep daemon notification or remote-discovery wait paths from returning to caller error handling.
+- Current source slice centralizes an eight-consecutive-EINTR budget in u2ec_socket_io_policy.h. The ninth consecutive interruption returns failure with EINTR intact; positive recv progress resets the count; pselect still immediately returns when the managed signal-pending flag is set.
+- Regressions add deterministic EINTR fakes for FIFO read/write and recv, and for select/pselect exhaustion, asserting exact syscall bounds and that unread FIFO/socket data is not consumed on retry exhaustion. Existing one-interruption retry and alarm-pending tests remain.
+- Files: trunk/user/u2ec/src/u2ec_socket_io_policy.h, trunk/user/u2ec/src/tests/u2ec_socket_io_policy_test.c, scripts/check_u2ec_socket_io.py. Exact U2EC test/checker and AI handoff results are pending; no local compile or router-runtime result claimed.
 
 ## Verification boundary
 
-- Samba transaction journal V1/V2 lock/read/write bounded-EINTR regression and static durability checker: exact SHA 90f19afd80a7efe684630eff4ea0dcf4cfaa6544, workflow #46382244198 PASS.
-- AI handoff docs exact SHA 90f19afd80a7efe684630eff4ea0dcf4cfaa6544: #46382244082 FAIL due to this handoff text being truncated; current commit restores the mandatory checkpoint section and wording. Do not record AI docs PASS until the new exact-SHA rerun succeeds.
-- XY-C1 #46382244139 on source SHA 90f19afd80a7efe684630eff4ea0dcf4cfaa6544: Build XY-C1, TRX verification and artifact upload were pending at last poll; no L3 or physical-router L4 claim.
-- NVRAM audit #46382244171 was still executing its raw userland ioctl/kernel API inventory step. Other listed L2 workflows are PASS on 90f19afd80a7efe684630eff4ea0dcf4cfaa6544.
-- Frozen backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- Predecessor Samba commit 90f19afd80a7efe684630eff4ea0dcf4cfaa6544: Samba share stability #46382244198 PASS; NVRAM transaction boundary audit #46382244171 PASS; XY-C1 firmware validation #46382244139 PASS including Build XY-C1, Verify TRX output and artifact upload.
+- Corrected AI handoff contract on 31c0636f19dc04d3555c068855f2705629f60009: #46382634072 PASS.
+- The new U2EC bounded-EINTR slice has not yet run; require exact-SHA GNU89/Werror ASan/UBSan regression and static checker to PASS before claiming L2.
+- Frozen backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify. No physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-SHA AI handoff validation for this correction commit; require PASS and inspect logs if it fails.
-2. Inspect the terminal state of NVRAM audit #46382244171 and the XY-C1 run #46382244139. Require Build XY-C1, Verify TRX output and artifact upload to PASS before recording L3.
-3. Continue another independent userland reliability/security fix while any checks remain pending; preserve the frozen backup.
+1. Fetch live main and inspect U2EC socket-I/O stability and AI handoff Actions for the exact source SHA. If either fails, inspect the failing job log and repair the cause.
+2. Confirm the U2EC compile/run step and source checker both PASS; do not transfer Samba or prior U2EC results to this SHA.
+3. Continue another independent userland reliability/security defect while unrelated Actions are pending; keep the backup frozen.
+
 
 ## Mandatory handoff checkpoint
 

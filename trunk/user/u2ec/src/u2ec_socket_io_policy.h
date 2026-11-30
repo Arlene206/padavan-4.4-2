@@ -15,6 +15,28 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#define U2EC_IO_MAX_EINTR_RETRIES 8U
+
+static inline int
+u2ec_io_retry_on_eintr(unsigned int *interruptions)
+{
+    if (!interruptions) {
+        errno = EINVAL;
+        return 0;
+    }
+    if (*interruptions >= U2EC_IO_MAX_EINTR_RETRIES)
+        return 0;
+    ++*interruptions;
+    return 1;
+}
+
+static inline void
+u2ec_io_retry_progress(unsigned int *interruptions)
+{
+    if (interruptions)
+        *interruptions = 0;
+}
+
 /*
  * Open only the daemon's intended FIFO. O_NOFOLLOW prevents a symlink swap
  * from redirecting the descriptor; fstat verifies the object actually opened
@@ -55,14 +77,18 @@ fail:
  * Send one scheduler event through the service-owned FIFO. O_NOFOLLOW and
  * fstat bind the notification to a real FIFO rather than a replaced path.
  */
+typedef ssize_t (*u2ec_fifo_write_call_fn)(int, const void *, size_t);
+
 static inline int
-u2ec_write_fifo_event(const char *path, char event)
+u2ec_write_fifo_event_with(const char *path, char event,
+                           u2ec_fifo_write_call_fn write_call)
 {
     struct stat status;
+    unsigned int interruptions = 0;
     int fd, saved_errno;
     ssize_t result;
 
-    if (!path || path[0] == '\0' || event == '\0') {
+    if (!path || path[0] == '\0' || event == '\0' || !write_call) {
         errno = EINVAL;
         return -1;
     }
@@ -76,8 +102,9 @@ u2ec_write_fifo_event(const char *path, char event)
         goto fail;
     }
     do {
-        result = write(fd, &event, 1U);
-    } while (result < 0 && errno == EINTR);
+        result = write_call(fd, &event, 1U);
+    } while (result < 0 && errno == EINTR &&
+             u2ec_io_retry_on_eintr(&interruptions));
     if (result != 1) {
         if (result >= 0)
             errno = EIO;
@@ -92,6 +119,12 @@ fail:
     (void)close(fd);
     errno = saved_errno;
     return -1;
+}
+
+static inline int
+u2ec_write_fifo_event(const char *path, char event)
+{
+    return u2ec_write_fifo_event_with(path, event, write);
 }
 
 #define U2EC_CONFIG_COMMAND_UNKNOWN    0
@@ -153,6 +186,7 @@ u2ec_select_readable_retry_with(int nfds, const fd_set *master,
                                 fd_set *readfds,
                                 u2ec_select_call_fn select_call)
 {
+    unsigned int interruptions = 0;
     int result;
 
     if (nfds < 0 || nfds > FD_SETSIZE || !master || !readfds ||
@@ -164,7 +198,8 @@ u2ec_select_readable_retry_with(int nfds, const fd_set *master,
     do {
         *readfds = *master;
         result = select_call(nfds, readfds, NULL, NULL, NULL);
-    } while (result < 0 && errno == EINTR);
+    } while (result < 0 && errno == EINTR &&
+             u2ec_io_retry_on_eintr(&interruptions));
 
     return result;
 }
@@ -189,6 +224,7 @@ u2ec_pselect_readable_retry_with(int nfds, const fd_set *master,
                                  const volatile sig_atomic_t *interrupt_pending,
                                  u2ec_pselect_call_fn pselect_call)
 {
+    unsigned int interruptions = 0;
     int result;
 
     if (nfds < 0 || nfds > FD_SETSIZE || !master || !readfds ||
@@ -200,7 +236,8 @@ u2ec_pselect_readable_retry_with(int nfds, const fd_set *master,
     do {
         *readfds = *master;
         result = pselect_call(nfds, readfds, NULL, NULL, NULL, wait_mask);
-    } while (result < 0 && errno == EINTR && !*interrupt_pending);
+    } while (result < 0 && errno == EINTR && !*interrupt_pending &&
+             u2ec_io_retry_on_eintr(&interruptions));
 
     return result;
 }
@@ -365,27 +402,35 @@ u2ec_send_all_no_sigpipe(int fd, const void *buffer, size_t length)
 }
 
 /* Read one complete TCP frame field; EOF in the middle is a broken frame. */
+typedef ssize_t (*u2ec_recv_call_fn)(int, void *, size_t, int);
+
 static inline ssize_t
-u2ec_recv_all(int fd, void *buffer, size_t length)
+u2ec_recv_all_with(int fd, void *buffer, size_t length,
+                   u2ec_recv_call_fn recv_call)
 {
     unsigned char *bytes = (unsigned char *)buffer;
+    unsigned int interruptions = 0;
     size_t received = 0;
 
-    if (!buffer && length != 0U) {
+    if (length == 0U)
+        return 0;
+    if (fd < 0 || !buffer || !recv_call) {
         errno = EINVAL;
         return -1;
     }
 
     while (received < length) {
-        ssize_t result = recv(fd, bytes + received,
-                              length - received, 0);
+        ssize_t result = recv_call(fd, bytes + received,
+                                   length - received, 0);
 
         if (result > 0) {
             received += (size_t)result;
+            u2ec_io_retry_progress(&interruptions);
         } else if (result == 0) {
             errno = ECONNRESET;
             return -1;
-        } else if (errno == EINTR) {
+        } else if (errno == EINTR &&
+                   u2ec_io_retry_on_eintr(&interruptions)) {
             continue;
         } else {
             return -1;
@@ -393,6 +438,12 @@ u2ec_recv_all(int fd, void *buffer, size_t length)
     }
 
     return (ssize_t)received;
+}
+
+static inline ssize_t
+u2ec_recv_all(int fd, void *buffer, size_t length)
+{
+    return u2ec_recv_all_with(fd, buffer, length, recv);
 }
 
 /*
@@ -468,25 +519,36 @@ u2ec_recv_all_timeout(int fd, void *buffer, size_t length,
  * keeps an RDWR descriptor to suppress that idle wakeup; still treat EOF and
  * nonblocking races as "no event", never as an initialized control byte.
  */
+typedef ssize_t (*u2ec_fifo_read_call_fn)(int, void *, size_t);
+
 static inline int
-u2ec_read_fifo_event(int fd, char *event)
+u2ec_read_fifo_event_with(int fd, char *event,
+                          u2ec_fifo_read_call_fn read_call)
 {
+    unsigned int interruptions = 0;
     ssize_t result;
 
-    if (fd < 0 || !event) {
+    if (fd < 0 || !event || !read_call) {
         errno = EINVAL;
         return -1;
     }
 
     do {
-        result = read(fd, event, 1U);
-    } while (result < 0 && errno == EINTR);
+        result = read_call(fd, event, 1U);
+    } while (result < 0 && errno == EINTR &&
+             u2ec_io_retry_on_eintr(&interruptions));
 
     if (result == 1)
         return 1;
     if (result == 0 || errno == EAGAIN || errno == EWOULDBLOCK)
         return 0;
     return -1;
+}
+
+static inline int
+u2ec_read_fifo_event(int fd, char *event)
+{
+    return u2ec_read_fifo_event_with(fd, event, read);
 }
 
 /*
