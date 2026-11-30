@@ -5,6 +5,9 @@ on:
     paths:
       - ".github/workflows/frp-lifecycle.yml"
       - "trunk/user/frp/frp.sh"
+      - "trunk/user/frp/Makefile"
+      - "trunk/user/frp/frp_download.sh"
+      - "trunk/user/frp/tests/frp_download.sh"
       - "trunk/configs/boards/busybox.config"
       - "trunk/user/frp/tests/frp_lifecycle.sh"
       - "trunk/user/frp/tests/frp_crontab.sh"
@@ -28,6 +31,9 @@ on:
     paths:
       - ".github/workflows/frp-lifecycle.yml"
       - "trunk/user/frp/frp.sh"
+      - "trunk/user/frp/Makefile"
+      - "trunk/user/frp/frp_download.sh"
+      - "trunk/user/frp/tests/frp_download.sh"
       - "trunk/configs/boards/busybox.config"
       - "trunk/user/frp/tests/frp_lifecycle.sh"
       - "trunk/user/frp/tests/frp_crontab.sh"
@@ -55,6 +61,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check FRP launcher shell syntax
         run: sh -n trunk/user/frp/frp.sh
+      - name: Check FRP archive download helper shell syntax
+        run: sh -n trunk/user/frp/frp_download.sh
+      - name: Check FRP archive download regression shell syntax
+        run: sh -n trunk/user/frp/tests/frp_download.sh
+      - name: Run FRP archive download failure/retry regression
+        run: sh trunk/user/frp/tests/frp_download.sh
       - name: Run asynchronous startup regression
         run: sh trunk/user/frp/tests/frp_lifecycle.sh
       - name: Check FRP crontab regression shell syntax

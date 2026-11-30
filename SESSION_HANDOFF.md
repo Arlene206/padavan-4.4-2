@@ -2,30 +2,25 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Current main before this effective-UID correction: `62fff5cc31aedfde25c9cf619800bd421d268601`; Dropbear daemon-argument/storage hardening is the active source slice.
-- Parent d69 exact-SHA MTD save/backup #46345458919, USB storage hotplug #46345458917 (including BusyBox ash lifecycle and full storage caller graph), AI docs #46345458935, Process inventory #46345458955, MiniUPnP UDP #46345458923, NFQUEUE #46345458941, select #46345458970 and 802.1x #46345458910 all PASS.
-- MTD production-source XY-C1 run #46344952721 completed SUCCESS on product SHA `0bcf948bd9299e1849e0e60a554f2e53da67ad56`; Build XY-C1, TRX verification and artifact upload all PASS. This verifies the MTD source ancestor, not the later Dropbear source slice.
-- On exact main SHA `5084ec0a672c601ae8bc2fedbd38fc13dc698362`, Process inventory #46346423345 and MiniUPnP/802.1x regressions PASS; Process lifecycle #46346423448 FAILED in the Dropbear default-args fixture because the generated source contained literal `/proc/# Current continuation checkpoint — 2026-11-30
-
-## Current repository state
-
-- Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Current main before this effective-UID correction: `62fff5cc31aedfde25c9cf619800bd421d268601`; Dropbear daemon-argument/storage hardening is the active source slice.
-- Parent d69 exact-SHA MTD save/backup #46345458919, USB storage hotplug #46345458917 (including BusyBox ash lifecycle and full storage caller graph), AI docs #46345458935, Process inventory #46345458955, MiniUPnP UDP #46345458923, NFQUEUE #46345458941, select #46345458970 and 802.1x #46345458910 all PASS.
-- MTD production-source XY-C1 run #46344952721 completed SUCCESS on product SHA `0bcf948bd9299e1849e0e60a554f2e53da67ad56`; Build XY-C1, TRX verification and artifact upload all PASS. This verifies the MTD source ancestor, not the later Dropbear source slice.
-. AI docs #46346423367 initially caught the omitted checkpoint; #62fff5cc31aedfde25c9cf619800bd421d268601 restored it and AI docs #46346574770 PASSed.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Remote branch inventory remains `main` plus the named frozen backup. Legacy PR #1 remains closed/unmerged and requires no port.
-- Recovery was completed once. Do not repeat completed audits or modify the immutable archive.
+- Repository: Arlene206/padavan-4.4-2; direct development remains on main only.
+- Parent main SHA for the active FRP archive security slice: 079fefaa8632fda702853db36f2dd490f633c27c. The next takeover must fetch the live main ref and exact-head Actions; this handoff cannot encode its own resulting commit SHA.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; it is immutable and must not be modified.
+- Legacy PR #1 remains closed/unmerged; valid work was superseded/ported. No PR or development-branch workflow is authorized.
+- Recovery and branch inventory were completed once. Do not repeat completed bootstrap/protocol/branch audits absent a material live-state change.
+- Current source includes Dropbear crash-recoverable host-key rotation plus BusyBox mktemp compatibility correction, and Networkmap NBNS transaction-ID/opcode correlation. Exact Process/Networkmap results and previous XY-C1 pending states are in verified milestones; revalidate only current-head Actions.
 
 # Cross-session execution mandate
 
-Continue one implementation stream. The loop is source fix, focused regression, one atomic main commit, non-forced expected-SHA update, then exact-SHA Actions. PASS continues; FAIL is diagnosed and fixed; PENDING permits other independent work. Do not wait idly, repeat completed audits, weaken tests, or manufacture no-op commits.
+Continue the same implementation stream: inspect the active defect, change production source, add a focused regression, create all blobs and one complete Git tree, create one atomic commit parented to the exact current main SHA, then update main with force:false and expected_sha. Never publish file-by-file commits, force-push, create development branches or use PRs.
 
-Every multi-file task creates all blobs, one complete tree, one commit with latest main as parent, then updates main with force:false and expected_sha. Never publish per-file intermediate commits. Keep product-source changes in the XY-C1 firmware-input gate. Before context exhaustion, finish a safe slice and update this handoff with exact SHA, tests, Actions and next action.
+Check push Actions for the exact resulting SHA only. PASS continues, FAIL is diagnosed and corrected, and PENDING does not block independent work. Before context exhaustion, finish a safe slice, inspect its committed diff and leave an accurate checkpoint. Do not manufacture no-op commits or repeat completed audits.
 
 ## Verified source milestones
+
+- `079fefaa8632fda702853db36f2dd490f633c27c`: NBNS checker assertion corrected to follow the new transaction-ID/opcode predicate instead of the removed direct flag expression. The initial exact source run #46350776854 failed only in this obsolete checker assertion (`ValueError: substring not found`); exact rerun #46351092763 PASS.
+- `bb7a04e26bd98360f61349c55f24e873c0f03b60`: Dropbear host-key transaction staging no longer relies on BusyBox mktemp, which is disabled in this firmware. Private staging allocation uses bounded exclusive mkdir attempts. Exact Process lifecycle regression #46350972560 and Process lifecycle inventory #46350972512 PASS; same-SHA XY-C1 #46350972529 was still building at the last check.
+- `63736e7c264e18996d374a7b31c000fec9db2f6c`: Networkmap NBNS discovery now rejects responses unless transaction ID matches outbound query 0x8796 and opcode is a response, in addition to peer address/port and complete-name bounds. Process inventory #46350776803 PASS; initial exact Networkmap run #46350776854 hit a stale source-check assertion, then checker was corrected in 079fefaa and its exact rerun PASS.
+- `fb6ea6100b1ec110d33c55f396d39fa0720dcbf9`: Dropbear host-key rotation now stages and validates the complete replacement set before publication and records state to roll back or recover an interrupted rename transaction. Exact Process lifecycle regression #46350577837 and inventory #46350577799 PASS; same-SHA XY-C1 #46350577844 was still building at the last observation.
 
 - `4a195731f7d3417122ab5d8482df85406d9fdb24`: MTD save-failure/retry and Python source/CLI status contracts PASS (#46344413835); AI docs #46344413891, MiniUPnP UDP #46344413922, NFQUEUE #46344413845, 802.1x #46344413858 and MiniUPnP select #46344413837 PASS. TTYD XY-C1 #46343099111 finished with Build, TRX and artifact upload PASS. MTD XY-C1 #46344246991 on product-source ancestor `e5e3c06f` remains IN_PROGRESS at Build.
 - `b8a84562180d73d5859e275e08ea54700eb5a7b6`: added the isolated MTD save retry test to a dedicated host workflow and initial helper status contract. First exact run #46344059589 exposed that local-only status did not update the script-level `result` consumed by `exit $result`; its MTD failure injection correctly rejected the false-success exit. The helper is corrected to retain global first-error state and return the same status, with a per-process hash staging suffix enforced by the checker; exact rerun pending.
@@ -52,26 +47,24 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 - 9ecc97824c72e0e6bcf940568ef8a3194ae20aac: LAN DHCP deconfig defers static resolver publication until DHCP route removal, static interface restoration and configured static gateway route setup all succeed; the regression covers success and each fail-closed condition. Exact-head checks were still running at checkpoint.
 - dbe054d231bc5eeb094b12625759d3e16b242149: corrected the XY-C1 path detector registration for manual LAN resolver inputs. Exact WAN DHCP callback #46325986520 PASS, Process inventory #46325986532 PASS, AI handoff docs #46325986551 PASS. Matching-source XY-C1 #46325986518 was IN_PROGRESS at last check. The following 078ad763... commit has the same tree but no file changes; do not claim an exact-SHA run for that no-op commit.
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
-
 ## Active task
 
-Complete Dropbear persistent SSH host-key and daemon-argument storage hardening:
+Fix FRP release archive transport and cache publication in trunk/user/frp/Makefile.
 
-- `sshd.sh` creates the key directory as mode 0700 and checks its owner against the launcher's effective UID. Daemon args use umask 077 + shell noclobber/O_EXCL creation, then same-owner, singly-linked regular non-symlink validation and mode 0600 before reading.
-- Exact Process run #46346423448 exposed a generation defect: JavaScript template-string interpolation transformed the intended `/proc/$$` owner path into literal `/proc/$` in both checks, so valid default-argument creation failed. This correction replaces both with `id -u` and rejects empty/nonnumeric output.
-- The lifecycle regression reports the failing status and covers default/regular config plus symlink, dangling symlink, FIFO and hard-link rejection with external-target preservation.
-- AI handoff checkpoint correction #62fff5cc exact run #46346574770 PASS. Parent d69 MTD/USB regressions and MTD-source XY-C1 #46344952721 Build/TRX/artifact PASS; that older product SHA does not validate Dropbear.
-- Existing Process filters include the script, fixture and checker; XY-C1 filters include `sshd.sh`. Exact corrected Process and XY-C1 runs are pending.
-
+- The prior FRP 0.60.0 MIPSel archive download explicitly used Wget --no-check-certificate, disabling TLS certificate-chain verification. It also wrote directly to the final archive: a failed transfer could leave a partial file that the next -f check would accept as cached.
+- trunk/user/frp/frp_download.sh is a build-host helper: validates archive name and HTTPS scheme before cache inspection, keeps Wget default CA verification, uses --https-only, stages into a mode-0600 same-directory mktemp path, validates a non-empty gzip/tar listing, then atomically renames only a complete archive. Cleanup traps remove partial stage files.
+- The Makefile delegates download_test to the helper while preserving pinned FRP version/URL, Wget five-attempt setting and 20-second timeout. The helper is not installed into the router image; it runs only during the host build.
+- New trunk/user/frp/tests/frp_download.sh uses fake Wget plus a local tar fixture to check partial-transfer cleanup/retry, valid-cache reuse, corrupt-cache replacement, successful-but-invalid transfer rejection, symlink cache replacement without touching its referent, HTTP downgrade rejection, and archive-name path-traversal rejection.
+- scripts/check_frp_lifecycle.py enforces helper/Makefile/test source contracts and path-filter registration. .github/workflows/frp-lifecycle.yml runs the new regression on push and PR. .github/workflows/xy-c1-firmware-validation.yml tracks both Makefile and helper as production inputs; its pull_request event remains unfiltered.
 
 ## Verification boundary
 
-- Parent SHA for this Dropbear effective-UID correction: `62fff5cc31aedfde25c9cf619800bd421d268601`. No local shell execution is claimed.
-- Exact parent d69 MTD save/backup #46345458919, USB storage/hotplug #46345458917, AI docs #46345458935, Process inventory #46345458955, MiniUPnP UDP #46345458923, NFQUEUE #46345458941, select #46345458970 and 802.1x #46345458910 all PASS.
-- MTD-source XY-C1 #46344952721 completed Build XY-C1, TRX verification and artifact upload on SHA `0bcf948bd9299e1849e0e60a554f2e53da67ad56`; this validates the MTD slice only.
-- On 5084ec0, AI docs #46346574770 after the checkpoint correction PASS. Process lifecycle #46346423448 FAILED only in the Dropbear default-args fixture because the generated owner path was literal `/proc/$`; preceding lifecycle/ASan/UBSan tests passed. Corrected exact-head Process and XY-C1 runs are pending.
-- BusyBox ash/MIPS behavior, live SSH interoperability and router hardware L4 remain NOT VERIFIED. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-
+- Parent main / last pre-slice production-source SHA: 079fefaa8632fda702853db36f2dd490f633c27c. Dropbear Process tests #46350972560/#46350972512 PASS; Networkmap exact checker/run #46351092763 PASS after correcting stale assertion. Previous XY-C1 runs for Dropbear/Networkmap were still building and are not claimed as passing.
+- The FRP host fixture was executed against a disposable copy of the Makefile/helper/test: shell syntax and fault-injected partial, invalid archive, retry, cache, symlink and downgrade cases PASS. No live FRP download was performed.
+- FRP workflow, AI documentation contract and same-SHA XY-C1 Build/TRX/artifact remain pending for the atomic commit containing this handoff. Fetch live main after the commit and require exact head_sha matches.
+- This change does not pin an independent SHA-256 release digest and does not make extraction-directory publication transactional. These remain explicit residual areas, not verified properties.
+- No full local repository build was performed in this session. MIPS/uClibc runtime, actual FRP connectivity and router hardware L4 remain NOT VERIFIED. Linux 4.4 PID-reuse limitations documented in FRP module remain a separate residual risk.
+- Keep frozen backup unchanged. Root dev log remains within 20–119 entries and 384-KiB target; roadmap remains below 128 KiB.
 
 ## Mandatory handoff checkpoint
 
@@ -79,11 +72,11 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head Process lifecycle for the current Dropbear UID correction. Require the Dropbear adversarial fixture and source contract to pass.
-2. Verify exact same-SHA XY-C1 Build XY-C1, TRX output and artifact upload for the `sshd.sh` source change.
-3. Require AI handoff docs to PASS on the live main SHA; the 62fff5 correction itself passed #46346574770.
-4. On PASS, continue with the next independent userland stability/security defect. On failure, inspect causal job logs and repair atomically. Preserve the frozen backup.
-
+1. Fetch current main and inspect actions/runs?head_sha=<exact-main-sha>; ignore runs whose head_sha differs.
+2. Require FRP asynchronous startup lifecycle regression PASS, including shell syntax, new frp_download.sh failure/retry/cache/symlink/HTTPS/path-traversal tests and scripts/check_frp_lifecycle.py.
+3. Require AI handoff documentation contract PASS on the same SHA.
+4. Require XY-C1 Firmware Validation on the same SHA to pass Build XY-C1, Verify TRX output and artifact upload. Both FRP Makefile and helper are registered as production-input paths.
+5. If any relevant check fails, inspect its job log and repair the smallest cause in one atomic main commit. If pending, continue independent userland security/stability work rather than waiting. Once green, resume the highest-priority unresolved module in roadmap; do not redo completed Dropbear storage/rotation or FRP lifecycle audits.
 
 ## Mandatory end-of-session handoff checkpoint
 

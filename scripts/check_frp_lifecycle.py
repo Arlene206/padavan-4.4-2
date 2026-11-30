@@ -37,6 +37,39 @@ script_policy_test = (ROOT / "trunk/user/httpd/src/tests/httpd_script_policy.c")
 copy_scripts = (ROOT / "trunk/user/scripts/files/usr/bin/copyscripts.sh").read_text()
 frp_ui = (ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_frp.asp").read_text()
 workflow = (ROOT / ".github/workflows/frp-lifecycle.yml").read_text()
+frp_makefile = (ROOT / "trunk/user/frp/Makefile").read_text()
+frp_download_helper = (ROOT / "trunk/user/frp/frp_download.sh").read_text()
+frp_download_test = (ROOT / "trunk/user/frp/tests/frp_download.sh").read_text()
+
+require("FRP_VER := 0.60.0" in frp_makefile and
+        "FRP_URL_BASE := https://github.com/fatedier/frp/releases/download" in frp_makefile and
+        "FRP_URL := $(FRP_URL_BASE)/v$(FRP_VER)/$(FRP_NAME).tar.gz" in frp_makefile,
+        "FRP package source must remain pinned to its release version and HTTPS URL")
+require('FRP_NAME="$(FRP_NAME)" FRP_URL="$(FRP_URL)" /bin/sh "$(THISDIR)/frp_download.sh"' in frp_makefile,
+        "FRP Makefile must delegate download/cache handling to the checked helper")
+require("--no-check-certificate" not in frp_makefile + frp_download_helper,
+        "FRP release download must not disable TLS certificate verification")
+for marker in ('case "$FRP_NAME" in', 'case "$FRP_URL" in', "https://?*",
+               "umask 077", 'mktemp "./.$FRP_NAME.tar.gz.XXXXXX"',
+               'wget -t5 --timeout=20 --https-only -O "$frp_stage" "$FRP_URL"',
+               'tar -tzf "$frp_stage"', 'mv -f "$frp_stage" "$archive"', "frp_cleanup_stage"):
+    require(marker in frp_download_helper, f"FRP archive helper omits {marker}")
+require("frp_cleanup_stage" in frp_download_helper and "trap" in frp_download_helper and
+        frp_download_helper.index('case "$FRP_URL" in') <
+        frp_download_helper.index('if [ ! -L "$archive" ]'),
+        "FRP URL downgrade must be rejected before cache lookup and staging must be cleaned")
+for marker in ("partial-transfer", "corrupt-download", "protected referent", "../escape",
+               "FRP successful but invalid downloads are rejected before cache publication: PASS",
+               "FRP archive name traversal is rejected: PASS",
+               "FRP partial downloads are not published and retry succeeds: PASS",
+               "FRP archive cache is validated, reused and corrupt cache replaced: PASS",
+               "FRP symlinked cache is replaced without touching referent: PASS",
+               "FRP download requires HTTPS and Wget certificate verification: PASS"):
+    require(marker in frp_download_test, f"FRP archive download regression omits {marker}")
+require("run: sh trunk/user/frp/tests/frp_download.sh" in workflow and
+        "run: sh -n trunk/user/frp/tests/frp_download.sh" in workflow and
+        "run: sh -n trunk/user/frp/frp_download.sh" in workflow,
+        "FRP workflow must syntax-check and execute the archive download regression")
 
 check = function_body(source, "check_frp ()")
 require(check.count("frp_start") == 1,
@@ -228,6 +261,9 @@ for marker in (
 paths = (
     ".github/workflows/frp-lifecycle.yml",
     "trunk/user/frp/frp.sh",
+    "trunk/user/frp/Makefile",
+    "trunk/user/frp/frp_download.sh",
+    "trunk/user/frp/tests/frp_download.sh",
     "trunk/user/frp/tests/frp_lifecycle.sh",
     "trunk/user/frp/tests/frp_crontab.sh",
     "trunk/user/frp/tests/frp_stop.sh",

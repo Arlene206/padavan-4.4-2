@@ -1,3 +1,44 @@
+## 2026-11-30 — Restore TLS verification and atomic cache publication for FRP release archive
+
+- Parent main SHA: 079fefaa8632fda702853db36f2dd490f633c27c; FRP Makefile/helper/regression, source checker/workflow, XY-C1 build-input paths, module roadmap and handoff repair are one atomic main commit.
+- FRP 0.60.0 MIPSel archive download previously used --no-check-certificate, disabling TLS certificate-chain verification, and wrote directly to the final cache. A failed partial transfer could leave a file accepted by the next run's existence check.
+- The Makefile delegates to a host-side helper that requires HTTPS before cache use, retains Wget default CA verification and --https-only, preserves -t5 and the 20-second timeout, validates cached/new tar archives, downloads into a mode-0600 same-directory stage, and atomically renames only a complete archive. Cleanup traps remove failed partial stages.
+- Fake-Wget regression covers partial-transfer cleanup/retry, valid-cache reuse, corrupt-cache replacement, successful-but-invalid archive rejection, symlink cache replacement without modifying its referent, HTTP downgrade and path-traversal rejection. Local disposable-copy shell syntax/fault injection PASS; no live network fetch or full firmware build is claimed.
+- FRP workflow/source checker include helper and test; XY-C1 push filters track package Makefile and build helper. Exact FRP workflow, AI docs and same-SHA XY-C1 Build/TRX/artifact remain pending. No independent SHA-256 digest pin, transactional extraction directory, target runtime or hardware L4 result is claimed.
+
+---
+
+## 2026-11-30 — Correct Networkmap NBNS source-contract check after response correlation change
+
+- Parent main SHA: 63736e7c264e18996d374a7b31c000fec9db2f6c; checker correction commit: 079fefaa8632fda702853db36f2dd490f633c27c.
+- Networkmap policy binaries compiled under GNU89, -Wall/-Wextra/-Werror and ASan/UBSan and emitted UDP peer/header/name-bounds PASS markers, but exact run #46350776854 failed in the Python source checker with ValueError: substring not found. The implementation correctly replaced direct flags[0] inspection with networkmap_nbns_response_header_matches(); only the checker still searched for the removed expression.
+- The source-order assertion now pins the new response-header predicate after peer matching. Exact Networkmap run #46351092763 PASS; Process inventory #46350776803 also PASS. XY-C1 #46350776889 remained IN_PROGRESS at Build XY-C1 when last checked.
+
+---
+
+## 2026-11-30 — Avoid disabled BusyBox mktemp applet for Dropbear key rotation
+
+- Parent main SHA: fb6ea6100b1ec110d33c55f396d39fa0720dcbf9; correction commit: bb7a04e26bd98360f61349c55f24e873c0f03b60.
+- Board BusyBox configuration disables CONFIG_MKTEMP. Replaced the Dropbear rotation staging mktemp -d call with a private parent plus bounded exclusive mkdir allocation attempts; Process checker pins both the disabled applet and implementation.
+- Exact Process lifecycle regression #46350972560 and inventory #46350972512 PASS. Exact XY-C1 #46350972529 was IN_PROGRESS at Build XY-C1 when checked; hardware SSH L4 remains unverified.
+
+---
+
+## 2026-11-30 — Make Dropbear host-key rotation crash-recoverable
+
+- Parent main SHA: e5cfd03202c61ff1b5b22bf418399dfac404b964; commit fb6ea6100b1ec110d33c55f396d39fa0720dcbf9 changed the Dropbear launcher, adversarial fixture and Process integration source contract.
+- func_createkeys() generates and validates a full replacement set in a private staging directory before moving prior host keys. Manifest plus rotation_started / rotation_committed markers permit rollback after partial backup/publication and startup recovery of interrupted or committed transactions.
+- Exact Process lifecycle regression #46350577837 and inventory #46350577799 PASS; same-SHA XY-C1 #46350577844 was in Build XY-C1 at last check. Live SSH and hardware L4 are not claimed.
+
+---
+
+## 2026-11-30 — Add NBNS query transaction-ID and response-opcode correlation
+
+- Parent main SHA: bb7a04e26bd98360f61349c55f24e873c0f03b60; implementation commit: 63736e7c264e18996d374a7b31c000fec9db2f6c.
+- Networkmap rejects NBNS responses whose transaction ID is not outbound query ID 0x8796 or whose opcode is not a response, even when source IP/port match. Datagram truncation and complete-name-record bounds remain enforced; policy regressions cover matching and mismatched headers.
+- Process inventory #46350776803 PASS. The first exact Networkmap regression #46350776854 failed only in a stale checker substring lookup after policy binaries passed; checker correction and successful exact rerun are recorded above. Matching XY-C1 #46350776889 was IN_PROGRESS at Build XY-C1.
+
+---
 ## 2026-11-30 — Correct Dropbear effective-UID lookup in storage regression
 
 - Parent main SHA: `62fff5cc31aedfde25c9cf619800bd421d268601`; this correction changes Dropbear implementation, its adversarial regression and source contract, the module row, session handoff and root log atomically.

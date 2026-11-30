@@ -9,9 +9,7 @@ all: download_test extra_test
 	@echo "frp build done!"
 
 download_test:
-	( if [ ! -f $(FRP_NAME).tar.gz ]; then \
-		wget -t5 --timeout=20 --no-check-certificate -O $(FRP_NAME).tar.gz $(FRP_URL); \
-	fi )
+	FRP_NAME="$(FRP_NAME)" FRP_URL="$(FRP_URL)" /bin/sh "$(THISDIR)/frp_download.sh"
 
 extra_test:
 	( if [ ! -d $(FRP_NAME) ]; then \
