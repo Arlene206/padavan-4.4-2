@@ -1,3 +1,15 @@
+## 2026-11-30 12:04 CST (UTC+8) — Update final DNSMasq publisher rollback contract
+
+- Parent main SHA: 51f48f84676f04c4747cea49a80083e5bac37e07.
+- Exact DNSMasq run #46331753294 compiled and passed the staged-file regression, including the +18 injected rollback-fsync retry test; XUPnP contract, DHCP range conflict, static-host MAC/NVRAM, cross-process lock and private Inadyn publication tests also passed.
+- The job then failed at embedded Python line 526: the final DNSMasq workflow contract still required the removed manual call dnsmasq_file_backup_restore(destinations[published]...). The production helper now captures each output's original present/absent state and restores the published prefix through dnsmasq_file_snapshot_set_restore_retry(), preserving snapshots when rollback remains incomplete.
+- Updated the workflow contract to assert state initialization, retry helper use, published-prefix accounting and rollback snapshot preservation. No production source or host test changed.
+- AI handoff #46331753192, MiniUPnP select #46331753256, UDP #46331753440, NFQUEUE #46331753253 and 802.1x #46331753237 PASS on parent SHA.
+- Resulting commit: THIS COMMIT.
+- Next: verify full DNSMasq workflow; then return to the cross-userland WAN IPv6 route/BusyBox callback issue.
+
+---
+
 ## 2026-11-30 11:21 CST (UTC+8) — Stabilize DNSMasq publisher source contract
 
 - Parent main SHA: f900669852375b8f9165791cb82d74154633a29f.

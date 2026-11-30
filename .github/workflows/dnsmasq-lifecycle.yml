@@ -1031,7 +1031,10 @@ jobs:
           assert "dnsmasq_file_publish_set_with_ops(" in dnsmasq_file_helper
           assert "dnsmasq_file_publish_pair_with_ops" in dnsmasq_file_helper
           assert "if (rename_completed)\n                published++;" in dnsmasq_file_helper
-          assert "dnsmasq_file_backup_restore(destinations[published]" in dnsmasq_file_helper
+          assert "dnsmasq_file_snapshot_set_restore_retry(" in dnsmasq_file_helper
+          assert "restore_count = published;" in dnsmasq_file_helper
+          assert "restore_states[i] = backup_paths[i][0] ?" in dnsmasq_file_helper
+          assert "if (!rollback_failed || i >= restore_count)" in dnsmasq_file_helper
           assert "dnsmasq_file_publish(staged_fp, staged_paths[i]," not in static_hosts_writer
           assert 'fopen(dh_fn, "w+")' not in static_hosts_writer
           assert 'fopen("/etc/ethers", "w+")' not in static_hosts_writer

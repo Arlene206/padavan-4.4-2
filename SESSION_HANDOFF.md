@@ -32,24 +32,22 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-The exact-head DNSMasq workflow passed the earlier checks, including the compiled +18 publisher rollback-fsync regression, but then failed its daemon-start postcondition contract at embedded Python line 351. The recent checker update tried to parse the publisher function body by taking the last occurrence of `dnsmasq_file_publish_set_with_ops(`; that last occurrence is the public wrapper's call site, not the function definition, so the brace-aware parser returned the wrong body and its assertion failed.
+The exact-head DNSMasq job for `51f48f84676f04c4747cea49a80083e5bac37e07` compiled and ran the staged-file regression successfully, passed XUPnP config-pair checks, DHCP range conflict regression, static-host MAC and NVRAM snapshots, cross-process lock regression, and private Inadyn publication tests. It then failed in the daemon-start integration checker at Python line 526 because the workflow still asserted the removed manual rollback call `dnsmasq_file_backup_restore(destinations[published]...)`. The production publisher now initializes per-member original-present/absent state and calls `dnsmasq_file_snapshot_set_restore_retry()`; the checker was stale.
 
-This slice makes the contract check structural but location-independent: it verifies the retry helper and published-prefix state tracking exist in the helper header, without assuming the last textual occurrence is the function definition. Production C code and tests remain unchanged.
+This slice updates the remaining DNSMasq workflow contract to assert state initialization, retry-wrapper usage, published-prefix accounting, and snapshot preservation on unresolved rollback. No production source or regression code changes.
 
 ## Verification boundary
 
-- Previous exact SHA `a9a04c065b38d645385bc13e67443772d5cf2666`: DNSMasq lifecycle #46327219237 PASS, AI handoff #46327219268 PASS, Process inventory #46327219378 PASS, Process lifecycle #46327219352 PASS and XY-C1 #46327219359 PASS including build/TRX/artifact. This evidence belongs only to that earlier source SHA; physical L4 remains NOT VERIFIED.
-- Exact SHA `be69beb9607aad382a0efad3e386ca56220c7842`: compiled DNSMasq staged-file regression including the +18 rollback-fsync retry test PASS; DNSMasq later failed its stale XUPnP checker. HTTPD failed its matching stale source contract. AI handoff #46331056751, Process inventory #46331056784, Process lifecycle #46331056758, 802.1x #46331056676 and MiniUPnP UDP/select/NFQUEUE #46331056685/#46331056693/#46331056699 PASS. XY-C1 #46331056630 and NVRAM #46331056647 still require exact completion check.
-- Exact SHA `2686dc144227286a807658c38ed6abb404c0fd3b`: AI handoff #46331306074, HTTPD #46331306017, 802.1x #46331306082, MiniUPnP select/NFQUEUE/UDP #46331305958/#46331306156/#46331306079 PASS. DNSMasq #46331305980 failed because the embedded source lookup used a literal backslash-n instead of a newline.
-- Exact SHA `f900669852375b8f9165791cb82d74154633a29f`: AI handoff #46331516486, 802.1x #46331516427, MiniUPnP NFQUEUE #46331516385, UDP #46331516487 and bounds #46331516380 PASS. DNSMasq #46331516428 failed at embedded Python line 351 because the function-body lookup selected the wrapper call site instead of the function definition. Its compiled host test and publisher rollback-fsync regression had passed earlier in the job.
-- This slice only changes the workflow checker and handoff/log. No local toolchain is available. Exact-head DNSMasq lifecycle must complete successfully after the contract correction; no firmware or router result is inferred.
-- No physical XY-C1 router/runtime validation is available; L4 remains NOT VERIFIED.
+- Prior exact SHA `a9a04c065b38d645385bc13e67443772d5cf2666`: DNSMasq lifecycle #46327219237 PASS, AI handoff #46327219268 PASS, Process inventory #46327219378 PASS, Process lifecycle #46327219352 PASS and XY-C1 #46327219359 PASS including build/TRX/artifact. This evidence is tied to that source SHA only; physical L4 remains NOT VERIFIED.
+- Exact SHA `51f48f84676f04c4747cea49a80083e5bac37e07`: DNSMasq #46331753294 FAIL only in the later daemon-start source contract, at line 526 asserting the removed `dnsmasq_file_backup_restore(destinations[published]...)` implementation. Its staged-file compile/regression (including the +18 injected rollback-fsync test) and preceding XUPnP/DHCP/static-host/NVRAM/lock/Inadyn checks all PASS. AI handoff #46331753192, MiniUPnP select #46331753256, UDP #46331753440, NFQUEUE #46331753253, and 802.1x #46331753237 PASS.
+- This slice changes only the remaining stale workflow assertion and handoff/log. No local checkout/toolchain exists; exact-head DNSMasq workflow must complete after the checker update. No new firmware or router validation is claimed.
+- The two-pass rollback retry state is stack-local. Persistent repeated fsync errors remain fail-closed and preserve available rollback links; there is no persistent cross-invocation rollback queue. Physical XY-C1 L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact-head DNSMasq run for the location-independent source-contract fix. Confirm the whole workflow passes beyond the XUPnP and daemon-start checks; diagnose any further failure from the exact log.
-2. Fetch the final exact-SHA results for XY-C1 and NVRAM on `be69beb9607aad382a0efad3e386ca56220c7842`; don't transfer outcomes to later commits.
-3. After DNSMasq is green, resume the open WAN IPv6 route / BusyBox DHCP callback transition work or another P1 cross-userland issue. Do not repeat already covered DNSMasq snapshot rollback, cleanup retry, static-ARP, manual resolver, or XUPnP source-contract work.
+1. Fetch live main and inspect the exact-head DNSMasq workflow after the rollback checker update. Require the complete daemon-start and RC status contract to pass, not merely the compiled staged-file test.
+2. Once green, continue the open WAN IPv6 route / BusyBox callback transition P1 investigation, first resolving whether the calls to `wan6_up()` are preceded by old-route cleanup and whether native failure rollback deletes only routes created by the current attempt.
+3. Do not repeat the completed DNSMasq snapshot restore, snapshot discard, inner publisher retry, +18 regression, XUPnP checker, or earlier DHCP lease symlink/FIFO/hardlink/owner/mode checks. Keep exact-SHA firmware results separate and leave L4 unverified without hardware.
 
 ## Mandatory handoff checkpoint
 
