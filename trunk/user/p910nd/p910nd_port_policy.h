@@ -19,7 +19,7 @@ p910nd_parse_port_argument(int argc, char **argv, int *lpnumber)
 		return 0;
 	}
 	if (argc != 1 || argv == NULL || argv[0] == NULL ||
-	    argv[0][0] < '0' || argv[0][0] > '2' || argv[0][1] != '\\0') {
+	    argv[0][0] < '0' || argv[0][0] > '2' || argv[0][1] != '\0') {
 		errno = EINVAL;
 		return -1;
 	}

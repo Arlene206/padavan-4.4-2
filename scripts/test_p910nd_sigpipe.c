@@ -775,7 +775,7 @@ test_port_parser_rejects_malformed_or_ambiguous_arguments(void)
 	char invalid_suffix[] = "1x";
 	char invalid_negative[] = "-1";
 	char invalid_name[] = "printer";
-	char high_bit[] = {(char)0xff, '\\0'};
+	char high_bit[] = {(char)0xff, '\0'};
 	char zero[] = "0";
 	char *invalid_values[] = {
 		empty, invalid_three, invalid_nine, invalid_multi,

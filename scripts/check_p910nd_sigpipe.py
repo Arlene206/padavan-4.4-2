@@ -60,7 +60,7 @@ port_policy = compact(PORT_POLICY)
 assert "argc != 1" in port_policy
 assert "argv[0][0] < '0'" in port_policy
 assert "argv[0][0] > '2'" in port_policy
-assert "argv[0][1] != '\\\\0'" in port_policy
+assert "argv[0][1] != '\\\0'" in port_policy
 assert "errno = EINVAL;" in port_policy
 
 port_parse_at = main.index("p910nd_parse_port_argument(argc, argv, &lpnumber)")
@@ -73,7 +73,7 @@ assert "end == text" in timeout_policy
 assert "errno == ERANGE || value > (long)INT_MAX" in timeout_policy
 assert "value <= 0" in timeout_policy
 assert "isspace((unsigned char)*end)" in timeout_policy
-assert "if (*end != '\\0')" in timeout_policy
+assert "if (*end != '\0')" in timeout_policy
 assert "*seconds = (int)value" in timeout_policy
 
 timeout_case_at = main.index("case 't':")
