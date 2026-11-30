@@ -13,6 +13,11 @@
 - FRP lifecycle #46504514173 and AI handoff #46504514015 PASS on `1bf8548fc9901b666e8918079a301eb38f0a851b`.
 - XY-C1 Build, TRX verification and artifact upload all PASS on production-input SHA `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06`, run #46503842297; artifact ID `15418413774` (12,877,945 bytes). L3 evidence is tied only to that production SHA; no later-source L3 or physical-router L4 claim.
 
+## Active task
+
+- Verify the exact-SHA SmartDNS process-lifecycle workflow and XY-C1 firmware validation for the Adbyby procfs tri-state fix. Diagnose failures from the corresponding job logs; do not report firmware L3 unless Build, TRX verification and artifact upload all pass on the same production SHA.
+- Once exact validation completes, continue with an independent concrete stability/security defect. No bootstrap repeat or frozen-backup mutation.
+
 ## Current source slice
 
 - SmartDNS defect: `smartdns_named_process_state()` used `pidof` status 1 with empty output as authoritative ABSENT, even though the shared lifecycle helper explicitly treats this BusyBox result as ambiguous until procfs has been scanned.

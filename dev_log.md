@@ -3,6 +3,7 @@
 - Defect: `smartdns_named_process_state()` treated BusyBox `pidof` status 1 with empty output as confirmed ABSENT, despite the shared lifecycle contract documenting that this status can also mean an incomplete procfs scan. `Change_adbyby()` could therefore skip the required DNS-owner transition while an Adbyby process was live but omitted by `pidof`.
 - Route the name-only Adbyby probe through shared `pl_process_state`. Extend the process-lifecycle regression with a synthetic live Adbyby entry omitted by `pidof` (must still perform the ownership transition) and a malformed/incomplete procfs entry (must return UNKNOWN and leave NVRAM untouched).
 - Exact process-lifecycle and XY-C1 validation for this production helper change are pending on the new SHA. No firmware-build or hardware L4 result is claimed.
+- The first exact AI handoff run #46508228293 exposed a missing required `## Active task` heading in the new checkpoint; this schema issue is corrected in this commit and its exact rerun is pending.
 
 ---
 
