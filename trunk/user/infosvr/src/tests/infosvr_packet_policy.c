@@ -71,6 +71,14 @@ cleanup:
 }
 
 
+
+int
+main(void)
+{
+	unsigned char packet[512];
+	size_t i;
+	int failures = 0;
+
 	/* sendto() must never see a signed negative size converted to size_t. */
 	errno = 0;
 	failures += check(infosvr_packet_send_args_valid(NULL, 1) == -1 &&
@@ -88,13 +96,6 @@ cleanup:
 	failures += check(infosvr_packet_send_args_valid(packet, (int)sizeof(packet)) == 0 &&
 			  errno == EACCES, "valid full-size send preserves incoming errno");
 
-
-int
-main(void)
-{
-	unsigned char packet[512];
-	size_t i;
-	int failures = 0;
 
 	memset(packet, 0xa5, sizeof(packet));
 	failures += check(infosvr_packet_buffer_prepare(packet, sizeof(packet)) == 0,

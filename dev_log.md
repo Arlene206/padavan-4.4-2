@@ -1,3 +1,10 @@
+## 2026-11-30 — Move Infosvr send-bound assertions into the test entry point
+
+- Exact Infosvr run #46477370721 on `90c515943df91b7acea6e444354be63c5b04f7bd` failed at the first GNU89 compile because the new send-argument assertions were placed at file scope. No runtime tests or source contracts ran in that attempt.
+- Moved the assertions into `main()` after the local declarations. Production `send_packet()` guard is unchanged; exact rerun pending.
+
+---
+
 ## 2026-11-30 — Bound Infosvr sendto buffer and length arguments
 
 - `send_packet()` accepted an unvalidated signed `int size` and passed `(size_t)size` to `sendto()`. Negative values can become huge unsigned lengths, and a NULL buffer was left to the syscall to diagnose.

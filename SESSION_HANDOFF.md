@@ -21,15 +21,15 @@
 
 ## Verification boundary
 
-- LPRng Checkread/Checkwrite exact run #46476148660 PASS on source/checker SHA `6f32a27ef3d1eb18ce4d6bf1f19c0631dfaf6121`: source contracts, GNU89/Werror/ASan/UBSan compile and FIFO/symlink/regular-file plus Checkwrite NULL-argument/F_GETFL-errno runtime all passed. AI docs #46476148526 PASS.
-- XY-C1 #46476148548 on the same production-source SHA: production-input detector PASS; Build XY-C1 IN_PROGRESS, TRX/artifact PENDING at last poll.
-- Shared POSIX file-lock/SysV semaphore regression #46475408097 PASS on `c6ca942b1412344d60346cd746b1958d97b3a960`; AI #46475408148 and related Process/802.1x/MiniUPnP/NFQUEUE/select jobs PASS. XY-C1 #46475408867 was still in Build at last check.
-- BusyBox IPv6-only and dual-stack actual-source packet-info fixtures pass in host validation on `5f29275f63e1d20136e48df6069e600b2979cf1f`; exact product Build/TRX/artifact still unverified.
-- Infosvr exact packet/lifecycle workflow, AI docs and same-source XY-C1 are pending on this commit. Physical-router L4 and all target MIPS/uClibc runtime variants remain unverified.
+- LPRng Checkread/Checkwrite exact run #46476148660 PASS on `6f32a27ef3d1eb18ce4d6bf1f19c0631dfaf6121`; AI docs #46476148526 PASS. Checkwrite NULL-argument guard, F_GETFL errno preservation and FIFO/symlink/regular-file tests passed under GNU89/Werror/ASan/UBSan.
+- Shared POSIX file-lock/SysV semaphore regression #46475408097 PASS on `c6ca942b1412344d60346cd746b1958d97b3a960`; AI/Process/802.1x/MiniUPnP/NFQUEUE/select checks PASS. XY-C1 #46475408867 remained in Build at last poll.
+- Infosvr workflow #46477370721 on `90c515943df91b7acea6e444354be63c5b04f7bd` FAIL at the first C compile: send-bound assertions were accidentally inserted at file scope instead of inside `main()`. The production guard and checker have not yet been exercised by that run. This commit moves the assertions inside the test entry point; exact rerun pending.
+- XY-C1 #46477370694 on the same source SHA was still in progress at last poll. LPRng/BusyBox prior target Build/TRX/artifact verifications remain as recorded below; do not claim unverified product L3.
+- Physical-router L4 a## Exact first action for the next GPT
 
-## Exact first action for the next GPT
+Check exact-head Infosvr packet/lifecycle run after this C test-scope correction. Require the GNU89/Werror/ASan/UBSan policy/runtime suite, dispatch/PID-file/signal/interface/select/daemon regressions and both Python source contracts to pass. Check exact-head XY-C1 and require Build, TRX and artifact upload on the same production-source SHA. If pending, continue an independent userland stability/security task without repeating startup recovery or touching the frozen backup.
 
-Check the exact-head infosvr packet/lifecycle workflow: receive-buffer and send-argument tests, dispatch, PID-file, signal, interface, select-FD and daemon failure regressions plus both Python source contracts must pass. Check exact-head XY-C1 for this production change; require Build, TRX verification and artifact upload to pass on the same SHA. If pending, continue another independent stability/security task without repeating startup recovery or touching the frozen backup.
+out repeating startup recovery or touching the frozen backup.
 
 ## Mandatory handoff checkpoint
 
