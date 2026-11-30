@@ -314,7 +314,7 @@ for marker in (
     assert marker in arp_test, marker
 
 short_continue = receive.index("continue;", short_frame)
-packet_access = receive.index("arp_ptr = (ARP_HEADER*)buffer;", short_continue)
+packet_access = receive.index("arp_ptr = (ARP_HEADER*)packet_buffer.data;", short_continue)
 header_check = receive.index("networkmap_arp_frame_is_supported(", packet_access)
 header_reject = receive.index("continue;", header_check)
 mac_check = receive.index("networkmap_arp_sender_mac_is_valid(", header_reject)
