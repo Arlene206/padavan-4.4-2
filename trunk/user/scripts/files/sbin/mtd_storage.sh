@@ -133,7 +133,7 @@ func_mk_private_stage_dir()
 	if [ -L "$parent" ] || [ ! -d "$parent" ]; then return 1; fi
 	attempt=0
 	while [ "$attempt" -lt 16 ]; do
-		candidate="${prefix}.stage.$.$attempt"
+		candidate="${prefix}.stage.$.${attempt}"
 		if (umask 077; mkdir "$candidate") 2>/dev/null; then
 			printf '%s\n' "$candidate"
 			return 0

@@ -3,30 +3,33 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; work only on `main`.
-- Current source stack: NFS integrity fix `d2b93f77321e53a54f756444cf4a0415513c2f92`, LPRng status-file fix `557845b591af25c0b843f3aa00c1e7059c7e5e6b`, p910nd version-exit fix `2e199954c5ce8b8f0197793120a8933451f4df80`; latest test-only main commit `b7252a6cba0f6a47f6e506f39d85e658490c69be`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserve read-only. PR #1 remains closed and unmerged.
+- Main parent for the active MTD stage repair: `c597ba515d5749a3fb17711cc53f903acb9caf35`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. PR #1 remains closed/unmerged.
 - Startup recovery and branch inventory were completed once; do not repeat without a material state change.
-- No local checkout/host build is available. Do not claim local test results.
-- `REFACTOR_ROADMAP.md` remains close to its 128 KiB hard limit; do not append without rotating/reducing.
+- No local checkout/host build is available.
+- `REFACTOR_ROADMAP.md` remains near the 128 KiB limit; do not append without rotation/reduction.
 
 ## Active task
 
-- NFS-utils 2.6.1 download hardening (`d2b93f7`) removes TLS certificate bypass and pins the official kernel.org SHA-256 `60dfcd94a9f3d72a12bc7058d811787ec87a6d593d70da2123faf9aad3d7a1df`. Cached/checked-in archives are revalidated each build; new downloads are staged privately and verified before atomic replacement. NFS integrity workflows #46416365893 and #46416691301 PASS, including the committed tarball verification.
-- LPRng status-file symlink/hard-link clobber fix (`557845b`) uses no-follow opens and validates owner/type/link count/mode before truncation. LPRng GNU89/Werror ASan/UBSan workflow #46415376695 PASS. Same-source XY-C1 #46415376371 PASS, including Build, TRX verification and artifact upload: L3 verified for the LPRng source SHA. Hardware L4 unverified.
-- p910nd `-v` previously printed its version and then fell through into listener startup. Source fix `2e19995` returns immediately; its regression checks terminal exit. First exact run #46416850445 failed only because the test binary basename differed from the expected output; test was corrected in `b7252a6`, and exact rerun #46417107951 PASS.
-- USB modem node metadata fix `15ed6b5` has exact XY-C1 Build/TRX/artifact PASS on source-containing descendant `f47edd3` (#46412752775). DHCPv6 packet-info/ancillary changes `53e8535` and `11c20af` have exact workflow and XY-C1 Build/TRX/artifact PASS. Networkmap HTTP probe fix `d2c620c` has XY-C1 Build/TRX/artifact PASS.
+- SmartDNS source commit `9fcb32ef5c1ef79f2de9c8e3a74544c558f48b15` fixes incomplete daemon inventory: `pidof` can omit the real daemon while returning an impostor, so the lifecycle helper now scans procfs and validates executable, full argv and start-time identity before classifying process state. New omitted-by-pidof regression passes.
+- Its process inventory workflow #46418808252 and full lifecycle regression #46418808401 PASS. DNSMasq regression initially failed on stale assertions, corrected by test-only commit `c597ba515d5749a3fb17711cc53f903acb9caf35`; rerun #46419098585 PASS.
+- XY-C1 for SmartDNS source `9fcb32e` is #46418808188, still in progress at last poll with Build XY-C1 active and TRX/artifact pending; USB storage hotplug #46418808320 failed at the MTD private-stage cleanup test, now being fixed. No L3 claim yet.
+- NFS-utils source-integrity fix `d2b93f77321e53a54f756444cf4a0415513c2f92` passed exact host checks and actual archive digest verification (#46416365893 and #46416691301); same-source XY-C1 #46416365728 subsequently PASS including Build, TRX, artifact.
+- LPRng source SHA `557845b591af25c0b843f3aa00c1e7059c7e5e6b`: LPRng ASan/UBSan workflow #46415376695 and XY-C1 #46415376371 PASS including Build/TRX/artifact.
+- p910nd source fix `2e199954c5ce8b8f0197793120a8933451f4df80` and test correction `b7252a6cba0f6a47f6e506f39d85e658490c69be`; test #46417107951 PASS and same-source XY #46416850494 PASS including Build/TRX/artifact. A subsequent p910nd port policy change in `e00d98c` had a failing checker due to a Python NUL escape; that checker has been fixed on current main; exact new p910nd test is pending.
+- USB modem `15ed6b5` L3 PASS (#46412752775); DHCPv6 `53e8535` / `11c20af` L3 PASS; networkmap `d2c620c` L3 PASS.
+- Physical router L4 remains unverified.
 
 ## Verification boundary
 
-- On source SHA `d2b93f7`, NFS workflow #46416365893 PASS, expanded actual-archive workflow #46416691301 PASS, and Process lifecycle #46416365734 PASS. XY-C1 #46416365728 remained in progress at last poll with Build active and TRX/artifact pending; do not claim L3 yet.
-- On source SHA `557845b`, LPRng XY-C1 #46415376371 PASS with Build/TRX/artifact; L3 verified. Physical-router L4 unverified.
-- On p910nd source SHA `2e19995`, exact p910nd test #46417107951 PASS, Process lifecycle #46416850378 PASS, Process inventory #46416850377 PASS, and NVRAM audit #46416850410 PASS. Same-SHA XY-C1 #46416850494 remained in progress at last poll with Build active.
-- AI handoff workflow #46416691381 on `2692381` failed because this handoff had alternate heading names. The exact required headings are restored in this checkpoint; verify a new AI docs run before treating the docs contract as green.
-- A physical router test has not been run; L4 remains unverified.
+- Current main source is SmartDNS procfs scan commit `9fcb32e` plus checker fixes and pending MTD stage PID-name correction. The exact MTD-focused repair workflow should rerun the USB storage hotplug job; confirm PID-bound stage cleanup, and investigate any new failures.
+- On `9fcb32e`, XY-C1 #46418808188 was in progress at last poll; require Build XY-C1, TRX and artifact steps for L3. Process inventory and lifecycle pass; DNSMasq exact rerun pass.
+- The p910nd port policy regression run #46417922973 failed on an invalid static-checker escape; a correction was committed after that run. Verify a fresh p910nd run for the current tree.
+- NFS XY #46416365728, LPRng XY #46415376371 and p910nd XY #46416850494 completed Build/TRX/artifact successfully on their source SHAs.
+- Hardware-router L4 has not been performed.
 
 ## Exact first action for the next GPT
 
-Poll same-source XY-C1 #46416365728 (`d2b93f7`) and #46416850494 (`2e19995`) for Build/TRX/artifact completion. Inspect the new AI handoff docs check triggered by this checkpoint. Diagnose any genuine failure from its job log. Then move to the next independent repository-wide stability/security defect without repeating USB, DHCPv6, networkmap, NFS source-integrity or LPRng status-file audits.
+Poll exact-current-SHA USB storage hotplug, p910nd SIGPIPE, process inventory/lifecycle and XY-C1 workflows. Confirm the MTD stage PID-bound regression passes. For SmartDNS `9fcb32e`, verify XY-C1 Build/TRX/artifact on #46418808188; do not infer from unrelated SHA. Then continue with the next independent userland stability/security defect.
 
 ## Mandatory handoff checkpoint
 

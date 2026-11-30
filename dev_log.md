@@ -1,3 +1,10 @@
+## 2026-11-30 — Bind MTD private staging directories to the creating process
+
+- USB storage hotplug run #46418808320 on source `9fcb32ef` failed after all earlier SmartDNS, MTD, and storage tests passed. The failing second command was the private-stage cleanup regression: `func_mk_private_stage_dir` created names ending `.stage.$.<attempt>` (literal dollar) while `func_remove_private_stage_file` only intended cleanup to accept this process's PID and the test expected `.stage.$$.<attempt>`.
+- Corrected allocation and cleanup patterns to expand `$$` to the shell PID. Expanded the regression to source both helpers, validate allocator PID binding, reject a foreign PID and an out-of-range suffix, then remove a stage created by the real allocator.
+
+---
+
 ## 2026-11-30 — Finalize p910nd test correction and refresh exact CI checkpoint
 
 - The p910nd source change `2e19995` returns immediately after `show_version()`; exact regression #46416850445 initially failed only because the test program was named `p910nd-version` while the daemon reports argv[0]. The test-only correction landed as `b7252a6`; exact rerun #46417107951 PASS.
