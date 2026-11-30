@@ -2,6 +2,7 @@
 set -eu
 
 test_dir=$(mktemp -d /tmp/optware-bootstrap-test.XXXXXX)
+stage_prefix=/tmp/entware-bootstrap
 # Host sandbox creation is complete. Production firmware has no mktemp applet.
 mktemp()
 {
@@ -16,7 +17,7 @@ mkdir()
 {
     for optware_test_arg do
         case "$optware_test_arg" in
-            "$test_dir"/entware-bootstrap.stage.*)
+            "$stage_prefix".stage.*)
                 printf '%s\n' "$optware_test_arg" >> "$OPTWARE_TEST_STAGE_ATTEMPTS" || return 1
                 if [ "$OPTWARE_TEST_FAIL_ALL_STAGES" -ne 0 ] ||
                    { [ "$OPTWARE_TEST_FAIL_FIRST_STAGE" -ne 0 ] &&
@@ -29,14 +30,26 @@ mkdir()
     command mkdir "$@"
 }
 
-trap 'rm -rf "$test_dir"' 0
+cleanup_test()
+{
+    if [ -n "${stage_dir:-}" ]; then rm -rf "$stage_dir"; fi
+    if [ -f "$OPTWARE_TEST_STAGE_ATTEMPTS" ]; then
+        while IFS= read -r attempted_stage; do
+            case "$attempted_stage" in
+                "$stage_prefix".stage.*) rm -rf "$attempted_stage" ;;
+            esac
+        done < "$OPTWARE_TEST_STAGE_ATTEMPTS"
+    fi
+    rm -rf "$test_dir"
+}
+trap cleanup_test 0
 trap 'exit 1' HUP INT TERM
 . "$(dirname "$0")/../optware_bootstrap_policy.sh"
 
 # The private stage allocator retries collisions, keeps mode 0700 and cleans up.
 : > "$OPTWARE_TEST_STAGE_ATTEMPTS"
 OPTWARE_TEST_FAIL_FIRST_STAGE=1
-stage_dir=$(optware_bootstrap_create_stage_dir "$test_dir/entware-bootstrap")
+stage_dir=$(optware_bootstrap_create_stage_dir "$stage_prefix")
 OPTWARE_TEST_FAIL_FIRST_STAGE=0
 [ "$(wc -l < "$OPTWARE_TEST_STAGE_ATTEMPTS")" -eq 2 ]
 [ -d "$stage_dir" ] && [ ! -L "$stage_dir" ]
@@ -47,7 +60,7 @@ optware_bootstrap_cleanup_stage_dir "$stage_dir"
 # Exhaustion must stop after sixteen mkdir attempts without leaving a stage.
 : > "$OPTWARE_TEST_STAGE_ATTEMPTS"
 OPTWARE_TEST_FAIL_ALL_STAGES=1
-if optware_bootstrap_create_stage_dir "$test_dir/entware-bootstrap"; then
+if optware_bootstrap_create_stage_dir "$stage_prefix"; then
     echo "Entware bootstrap accepted exhausted private staging allocation" >&2
     exit 1
 fi
@@ -60,6 +73,14 @@ if optware_bootstrap_create_stage_dir "$test_dir/entware-bootstrap"; then
     echo "Entware bootstrap accepted a staging parent outside /tmp" >&2
     exit 1
 fi
+untrusted_stage="$test_dir/entware-bootstrap.stage.untrusted"
+command mkdir "$untrusted_stage"
+if optware_bootstrap_cleanup_stage_dir "$untrusted_stage"; then
+    echo "Entware bootstrap cleanup accepted a stage outside /tmp" >&2
+    exit 1
+fi
+[ -d "$untrusted_stage" ]
+rm -rf "$untrusted_stage"
 if optware_bootstrap_cleanup_stage_dir "$test_dir/untrusted"; then
     echo "Entware bootstrap cleanup accepted an untrusted stage name" >&2
     exit 1

@@ -1,56 +1,36 @@
 # Current resume checkpoint — 2026-11-30
 
-> This active checkpoint supersedes all older task/status notes below. Startup protocol recovery and frozen-branch inventory were completed once; do not repeat them without a material state change.
+> Startup recovery and frozen-branch inventory were completed once. Do not repeat them unless a material state change requires it.
 
 ## Branch state
 
-- Repository: `Arlene206/padavan-4.4-2`; direct development on `main`.
-- Current main SHA: `b3ef8626a4edd138ec6cfbf462b43e0f51d00ea2`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- No local source build was run in this session. All status statements below refer to GitHub Actions on the exact listed SHA.
-- No physical router/device L4 result is claimed.
+- Repository: `Arlene206/padavan-4.4-2`; all development and validation remain on `main`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only and unchanged.
+- Parent main SHA before this atomic source/test checkpoint: `6f0e3152e9b9ab8f2c7782b97597ab3bda94d1a3`. Fetch live `main` to resolve the resulting commit SHA; do not create a follow-up commit merely to put that resulting SHA into this file.
+- No local checkout was available. No local regression execution, MIPS firmware build, or physical router L4 validation is claimed.
 
-## Current repository state
+## Active defect and fix
 
-- Repository: `Arlene206/padavan-4.4-2`; default branch `main`.
-- Snapshot parent before this handoff-only update: `47deca19f4e7f2afb2957cb175759be9cce8d037`.
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; do not move it).
-- Snapshot commit message: `unknown`.
-- Relevant earlier implementation checkpoints: storage seed `0dd86abb529473af8fe963aa854c040ad04004e9`; automount fsck staging `14ca5acd2b3f15063c65aee3f1072a13635d95ee`; MTD staging `887ca0234df89235169b30fa7f1f7c58981cd2c9`; reset_ss staging `f1a016c4269029be6c2c83e04092f889207d3f88`.
-- Subsequent AP/Entware and CI corrections are present in the snapshot parent; always use live refs rather than assuming any SHA remains HEAD.
+- Exact Process lifecycle regression run `#46407940740` on `74bbc8a8ae64769e93fe12212b7c4b2090621f19` failed in the Entware bootstrap policy regression. The test supplied a nested parent below `/tmp/optware-bootstrap-test.*`; the privileged allocator accepted it because it checked only directory existence and symlink status, not the fixed `/tmp` parent.
+- The cleanup helper had the same missing parent constraint before privileged `rm -rf`, so a caller could nominate a correctly named `entware-bootstrap.stage.*` directory beneath another writable parent.
+- The source/test correction restricts allocation and cleanup to the exact `/tmp` parent. Successful allocation, retry and exhaustion cases now use `/tmp/entware-bootstrap`; negative tests reject nested allocation and refuse cleanup of a valid-looking nested stage while proving its sentinel content remains.
+- `scripts/check_optware_installer_security.py` already requires both exact-parent source guards. No workflow filter changes or disabled checks are needed.
 
-## Active task
+## Parent-SHA Actions evidence
 
-- Immediate focus: finish exact-SHA verification of the AP relay and Entware bootstrap staging changes, diagnose any concrete failed job, and continue to the next independent stability/security defect after PASS.
-- Recently addressed production dependencies on firmware-disabled BusyBox `mktemp`: storage file seeding, FAT/NTFS/ext checker logs, MTD load/backup/restore/default-file staging, reset_ss startup template, AP relay config publication and Entware bootstrap staging.
-- AP config publisher retains no-replace hard-link semantics; private staging uses bounded exclusive directory creation, restrictive umask, mode-0600 files, and cleanup. Entware stage creation/cleanup is confined to non-symlink `/tmp`.
-- Keep commits atomic and do not force-push; if main moves, re-fetch and reapply against the new expected SHA.
-
-## Source and regression changes in the latest work stream
-
-- `14ca5acd2b3f15063c65aee3f1072a13635d95ee`: replaced MTD backup/load/restore/default-seeding `mktemp` use with bounded private sibling-directory staging because firmware BusyBox disables `CONFIG_MKTEMP`. XY-C1 run `#46401627585` completed Build, TRX verification and artifact upload successfully on that production SHA; this does not validate later production changes.
-- `df683cca4fd2cf7f2a7edd51c170816293a41b39`: removed stale storage checker assertions that still demanded deleted automount `mktemp` calls. Exact-head AI docs, MiniUPnP UDP/NFQUEUE/select and 802.1x checks passed; Storage `#46402885704` failed later at the MTD safe-path regression, before the checker.
-- `f1a016c4269029be6c2c83e04092f889207d3f88`: removed disabled-BusyBox-`mktemp` dependency from `reset_ss.sh` by using an exclusive private sibling stage and same-filesystem publication. Its exact XY-C1 run `#46403164964` was still at Build on last inspection; exact Storage `#46403165011` failed in the MTD fill test.
-- `235bdfc720e9f61b49876feebc7761f05b877ec6`: added failure-case and captured-logger diagnostics to `mtd_storage_fill_safe_paths.sh`. Exact Process inventory, MiniUPnP UDP/select, 802.1x and AI-doc checks passed; Storage `#46403747199` isolated the failure to the “default-file chmod failure” fixture.
-- `b3ef8626a4edd138ec6cfbf462b43e0f51d00ea2` (current): corrected the fixture to inject failure only on the later mode-0755 publication call, not on the required mode-0600 private-stage creation. This is test-only; production source is unchanged from `f1a016c`.
-
-## Current exact-SHA Actions
-
-- Current SHA `b3ef8626a4edd138ec6cfbf462b43e0f51d00ea2`: Storage `#46404113588`, AI handoff `#46404113783`, and MiniUPnP UDP `#46404113730` were QUEUED at last poll. Inspect the Storage job first.
-- Previous SHA `235bdfc`: Storage failure was specifically `mtd_storage_fill_safe_paths.sh` case “default-file chmod failure”; its captured logger said “Cannot stage default storage file: .../started_script.sh”. Cause: the fixture's chmod wrapper also rejected the initial secure mode-0600 stage creation. The current commit scopes injection to `chmod 755`; exact rerun is the required proof.
-- Product-source SHA `f1a016c`: XY-C1 `#46403164964` had completed all host steps and was still executing “Build XY-C1”; TRX and artifact upload were pending. Poll the exact run and require all three steps to pass before claiming L3 for this production SHA.
-- The earlier `14ca...` XY-C1 pass is valid only for that earlier source SHA, not for `f1a016c`.
+- Parent SHA `6f0e3152e9b9ab8f2c7782b97597ab3bda94d1a3`: Storage regression `#46408176571`, AI handoff `#46408176553`, HTTPD security `#46408176492`, Process inventory `#46408176638`, MiniUPnP UDP/select/NFQUEUE, and 802.1x checks PASS.
+- Parent XY-C1 firmware validation `#46408176594` and USB storage regression `#46408176397` were IN_PROGRESS at the last inspection.
+- Process lifecycle regression `#46407940740` FAILED on its exact parent SHA `74bbc8a8ae64769e93fe12212b7c4b2090621f19`; log evidence isolated the Entware nested-parent acceptance. The new source/test commit requires its own exact-head push validation.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and check exact push Actions for `b3ef8626a4edd138ec6cfbf462b43e0f51d00ea2`. Confirm the MTD fill regression now reaches and passes its intended chmod-failure assertion in both host shell and BusyBox ash. If it fails, use its emitted case name and captured storage log to correct the first causal failure. Also inspect the pending XY-C1 `#46403164964` for production SHA `f1a016c`; do not wait idly on PENDING checks—continue an independent P1 RC startup-result propagation or userland lifecycle repair.
+Fetch live `main` and inspect the exact-head push run for **Process lifecycle regression** on the resulting SHA. Confirm both `optware_bootstrap_policy.sh` runtime regression and `scripts/check_optware_installer_security.py` source contract pass. Then inspect the same SHA's XY-C1 workflow and require Build, TRX verification and artifact upload all PASS before claiming L3. PENDING does not block an independent P1 RC startup-result propagation or userland lifecycle slice.
 
 ## Verification boundary
 
-- Host shell/BusyBox regression success is L2 evidence only.
-- XY-C1 L3 requires Build, TRX verification and artifact upload all PASS for the same production-source SHA.
-- MIPS/uClibc runtime details not covered by QEMU/CI and all physical router/device behavior remain NOT VERIFIED.
-- Preserve source fix → regression → atomic commit → exact-SHA Actions. Use one complete Git tree, parent exact current main, update with force=false and expected_sha. Never force-push, create development branches/PRs, or modify the frozen backup.
+- This session had no local checkout; local tests were not run. The exact-head Actions on the resulting main SHA are the required L2 proof.
+- Host/Actions PASS is L2 only. L3 requires same-production-SHA XY-C1 Build, TRX verification and artifact upload. MIPS/uClibc runtime not covered by CI and all physical router/device behavior remain NOT VERIFIED.
+- Keep the one-tree, one-commit, non-forced `expected_sha` workflow. No development branches or PRs; never modify the frozen backup.
 
 ---
 

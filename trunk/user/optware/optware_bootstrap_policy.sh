@@ -9,7 +9,7 @@ optware_bootstrap_create_stage_dir()
     case "$ob_stage_prefix" in /*) ;; *) return 1 ;; esac
     [ "${ob_stage_prefix##*/}" = "entware-bootstrap" ] || return 1
     ob_stage_parent=${ob_stage_prefix%/*}
-    if [ -L "$ob_stage_parent" ] || [ ! -d "$ob_stage_parent" ]; then return 1; fi
+    if [ "$ob_stage_parent" != "/tmp" ] || [ -L "$ob_stage_parent" ] || [ ! -d "$ob_stage_parent" ]; then return 1; fi
     ob_stage_attempt=0
     while [ "$ob_stage_attempt" -lt 16 ]; do
         ob_stage_candidate="${ob_stage_prefix}.stage.$.$ob_stage_attempt"
@@ -30,8 +30,8 @@ optware_bootstrap_cleanup_stage_dir()
     ob_cleanup_parent=${ob_cleanup_dir%/*}
     ob_cleanup_name=${ob_cleanup_dir##*/}
     case "$ob_cleanup_name" in entware-bootstrap.stage.*) ;; *) return 1 ;; esac
-    if [ -L "$ob_cleanup_parent" ] || [ ! -d "$ob_cleanup_parent" ] ||
-       [ -L "$ob_cleanup_dir" ]; then return 1; fi
+    if [ "$ob_cleanup_parent" != "/tmp" ] || [ -L "$ob_cleanup_parent" ] ||
+       [ ! -d "$ob_cleanup_parent" ] || [ -L "$ob_cleanup_dir" ]; then return 1; fi
     if [ ! -e "$ob_cleanup_dir" ]; then return 0; fi
     [ -d "$ob_cleanup_dir" ] || return 1
     rm -rf "$ob_cleanup_dir"

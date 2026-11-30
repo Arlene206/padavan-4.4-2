@@ -1,3 +1,10 @@
+## 2026-11-30 — Confine Entware bootstrap staging and cleanup to /tmp
+
+- Parent main SHA: `6f0e3152e9b9ab8f2c7782b97597ab3bda94d1a3`.
+- Exact Process lifecycle run `#46407940740` failed in `optware_bootstrap_policy.sh`: the allocator accepted a nested directory below `/tmp/optware-bootstrap-test.*`, and cleanup lacked the corresponding fixed-parent boundary before privileged recursive removal.
+- Restrict both creation and cleanup to the exact `/tmp` parent. Move positive retry/exhaustion tests to `/tmp/entware-bootstrap`; verify that nested allocation and cleanup are rejected without removing the nested sentinel.
+- No local checkout was available. The new exact-head Process regression/source contract and XY-C1 validation must be checked on the resulting main SHA; no L3/L4 result is claimed.
+
 ## 2026-11-30 — Restrict MTD private-stage cleanup to owned attempts
 
 - Parent main SHA: `74bbc8a8ae64769e93fe12212b7c4b2090621f19`.
