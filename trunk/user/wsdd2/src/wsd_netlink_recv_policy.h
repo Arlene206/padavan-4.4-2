@@ -15,6 +15,24 @@ wsd_netlink_datagram_truncated(int message_flags)
 }
 
 /*
+ * Route address notifications are kernel-originated. Return 1 for the
+ * reserved kernel port ID, 0 for userspace senders to ignore, and -1 for
+ * malformed source metadata.
+ */
+static inline int
+wsd_netlink_sender_is_kernel(const struct sockaddr_nl *sender,
+                             size_t address_length)
+{
+	if (!sender || address_length < sizeof(*sender) ||
+	    sender->nl_family != AF_NETLINK) {
+		errno = EPROTO;
+		return -1;
+	}
+
+	return sender->nl_pid == 0;
+}
+
+/*
  * Return 1 for an address change, 0 for an irrelevant/old address message,
  * and -1 for malformed input. Parse headers via memcpy so callers do not
  * depend on the alignment of recvmsg()'s byte buffer.

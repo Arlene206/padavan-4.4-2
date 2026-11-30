@@ -34,11 +34,15 @@ def function_body(source, signature):
 assert '#include "wsd_netlink_recv_policy.h"' in SOURCE
 receiver = function_body(SOURCE, "static int netlink_recv(struct endpoint *ep)\n{")
 assert "recvmsg(ep->sock, &msg, 0)" in receiver
+assert "wsd_netlink_sender_is_kernel(&sa, msg.msg_namelen)" in compact(receiver)
+assert "sender_is_kernel < 0" in receiver
+assert "sender_is_kernel == 0" in receiver
+assert "ignored userspace netlink sender" in receiver
 assert "wsd_netlink_datagram_truncated(msg.msg_flags)" in receiver
 assert "wsd_netlink_datagram_has_address_change(buf, (size_t)msglen)" in compact(receiver)
-assert receiver.index("wsd_netlink_datagram_truncated(msg.msg_flags)") < receiver.index(
-    "wsd_netlink_datagram_has_address_change"
-)
+assert receiver.index("wsd_netlink_sender_is_kernel(&sa, msg.msg_namelen)") < receiver.index(
+    "wsd_netlink_datagram_truncated(msg.msg_flags)"
+) < receiver.index("wsd_netlink_datagram_has_address_change")
 assert "is_new_addr(" not in SOURCE
 assert "address_change < 0" in receiver
 assert "malformed datagram" in receiver
@@ -46,6 +50,9 @@ assert "address_change > 0" in receiver and "restart_service();" in receiver
 
 policy = compact(POLICY)
 for token in (
+    "address_length < sizeof(*sender)",
+    "sender->nl_family != AF_NETLINK",
+    "sender->nl_pid == 0",
     "header.nlmsg_len < sizeof(header)",
     "(size_t)header.nlmsg_len > remaining",
     "attribute.rta_len < sizeof(attribute)",
@@ -64,6 +71,9 @@ assert "message_flags & MSG_TRUNC" in policy
 for token in (
     "MSG_TRUNC",
     "MSG_DONTWAIT",
+    "test_kernel_netlink_sender_is_accepted",
+    "test_userspace_netlink_sender_is_ignored",
+    "test_invalid_netlink_sender_metadata_is_rejected",
     "test_new_address_without_cacheinfo_triggers_refresh",
     "test_old_address_cacheinfo_is_ignored",
     "test_short_ifaddr_payload_is_rejected",

@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; direct source development stays on `main` only.
-- Parent main SHA for this UDPXY `save_buffer()` create-error slice: `84726d84d51c9c90cbc99d44027c9473d9c2dd21`; this commit contains the source, regression, workflow, checker, dev-log milestone and resumable checkpoint.
+- Repository: Arlene206/padavan-4.4-2; direct source development remains on `main` only.
+- Parent main SHA for the active WSDD2 netlink sender-validation slice: `0bd36db941bc7971ca28d31fde704e85101e5163`.
+- Previous atomic UDPXY commit `8dbacf6076daedc262e9bc6d5bfbbeae7b5241fe`: the injected production-linked create/write/close regression #46377858123 PASS; AI handoff contract #46377858231 PASS. New exact-head XY-C1 #46377858207 was in progress with Build/TRX/artifact pending at the last poll.
+- The UDPXY `save_buffer()` create failure now returns -1 and preserves EACCES; that slice is complete at L2. No local MIPS or physical router result was claimed.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. PR #1 remains closed/unmerged.
-- UDPXY close-error/errno production-linked regression #46376784604 PASS on source SHA `de942ad4c1e986f1ab1ec66d094596b33bc7a988`; the `save_buffer()` implementation through write/close paths is unchanged in parent `84726d84d51c9c90cbc99d44027c9473d9c2dd21`.
-- Root development log is now a 21-entry newest-first window. The prior 100 oldest records were preserved verbatim in `docs/dev-log/2026/11/part-047.md`; the archive index records its byte count and Git blob SHA. The exact-parent AI handoff contract #46377626610 PASS.
-- XY-C1 run #46377008308 is still building source SHA `1b2081b1a3e526160c0fffdf8314c29f4fd0a66b`: Build XY-C1 in progress; TRX and artifact steps pending. This product-source change requires a new matching-source Build/TRX/artifact run.
-- Startup recovery and branch inventory were completed once. Do not repeat completed audits without a material live-state change.
+- Root `dev_log.md` is a 22-entry newest-first rolling window; part-047 archives the oldest 100 prior records verbatim and is indexed. The AI handoff validator passed on parent `0bd36db941bc7971ca28d31fde704e85101e5163`.
+- Bootstrap/protocol/branch recovery was completed once. Do not repeat those audits absent material live-state change.
 
 # Cross-session execution mandate
 
@@ -56,25 +56,24 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-### UDPXY save_buffer() create-failure return semantics — exact-SHA validation
+### WSDD2 NETLINK_ROUTE sender authenticity — exact-SHA validation
 
-- Parent main SHA: `84726d84d51c9c90cbc99d44027c9473d9c2dd21`.
-- Defect: `save_buffer()` returned positive 1 when `creat()` failed, despite using `ssize_t` as a byte count and `-1` for write/close errors. It now returns `-1` and restores the original create errno after `perror()`.
-- The production-linked fixture injects `creat(EACCES)` and asserts a negative return plus `errno == EACCES`; existing cases exercise delayed close EIO, original write EACCES preservation, and the normal success path.
-- Dedicated workflow: `.github/workflows/udpxy-save-buffer-close.yml`; source contract: `scripts/check_udpxy_save_buffer_close.py`. Exact-head regression and source checker pending; no local compile, target firmware, or hardware result claimed.
+- Parent main SHA: `0bd36db941bc7971ca28d31fde704e85101e5163`.
+- Defect: `netlink_recv()` accepted route-notification datagrams without checking the sender's netlink port ID, even though this socket is used only for kernel-originated link/address notifications. A valid-looking userspace message could spuriously restart the WSDD2 service.
+- New policy validates `sockaddr_nl` length/family, accepts PID 0 as the kernel, and ignores nonzero userspace port IDs before parsing payload bytes. A GNU89/Werror ASan/UBSan test covers kernel, userspace and malformed sender metadata.
+- Files: `trunk/user/wsdd2/src/wsdd2.c`, `wsd_netlink_recv_policy.h`, `tests/wsd_netlink_recv_policy_test.c`, and `scripts/check_wsdd2_netlink_recv.py`; runner/workflow already cover those paths. Exact-head WSDD2 and XY-C1 checks pending; no target-kernel runtime result claimed.
 
 ## Verification boundary
 
-- UDPXY close-error/errno regression #46376784604 PASS on source SHA `de942ad4c1e986f1ab1ec66d094596b33bc7a988`; current parent retains that tested source blob. The new create-failure behavior and injected EACCES case are not covered by that older run.
-- AI handoff documentation contract #46377626610 PASS on parent `84726d84d51c9c90cbc99d44027c9473d9c2dd21` after part-047 rotation; this commit adds one root entry, keeping the log at 22 complete records.
-- XY-C1 run #46377008308 remains in progress at Build on earlier source SHA `1b2081b1a3e526160c0fffdf8314c29f4fd0a66b`; TRX and artifact steps are pending. Require a new exact-current-SHA Build, TRX verification, and artifact upload before claiming L3.
-- No MIPS/uClibc runtime or physical router L4 result is claimed. Preserve the frozen backup.
+- Previous UDPXY `save_buffer()` create/write/close production-linked GNU89/Werror ASan/UBSan regression #46377858123 PASS and AI handoff check #46377858231 PASS on exact parent SHA `8dbacf6076daedc262e9bc6d5bfbbeae7b5241fe`.
+- Parent XY-C1 #46377858207 was IN_PROGRESS before Build XY-C1; TRX and artifact steps pending. This new WSDD2 source change requires its own exact-SHA host test/source checker and firmware Build/TRX/artifact check.
+- No WSDD2 MIPS/uClibc or physical LAN router L4 result is claimed. Preserve the frozen backup.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect the UDPXY save_buffer regression and source checker for the exact SHA. Require injected `creat(EACCES)` to return -1 with EACCES preserved, with close/write/success cases still passing.
-2. Inspect same-SHA XY-C1 Actions; require Build XY-C1, Verify TRX output and artifact upload to PASS before recording L3.
-3. Continue an independent userland reliability/security fix while unrelated Actions are pending; never modify the frozen backup.
+1. Fetch live `main`; inspect exact-SHA WSDD2 netlink sender regression. Require PID 0 kernel acceptance, nonzero userspace ignore, malformed metadata rejection, and the existing complete-datagram tests to pass.
+2. Inspect same-SHA XY-C1 Build, TRX verification and artifact upload before recording L3.
+3. Continue an independent reliability/security issue elsewhere in the userland while Actions remain pending; never modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 

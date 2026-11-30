@@ -90,6 +90,50 @@ make_other_attribute_message(unsigned char *buffer, size_t capacity,
 }
 
 static void
+test_kernel_netlink_sender_is_accepted(void)
+{
+	struct sockaddr_nl sender;
+
+	memset(&sender, 0, sizeof(sender));
+	sender.nl_family = AF_NETLINK;
+	sender.nl_pid = 0;
+	assert(wsd_netlink_sender_is_kernel(&sender, sizeof(sender)) == 1);
+}
+
+static void
+test_userspace_netlink_sender_is_ignored(void)
+{
+	struct sockaddr_nl sender;
+
+	memset(&sender, 0, sizeof(sender));
+	sender.nl_family = AF_NETLINK;
+	sender.nl_pid = 12345;
+	assert(wsd_netlink_sender_is_kernel(&sender, sizeof(sender)) == 0);
+}
+
+static void
+test_invalid_netlink_sender_metadata_is_rejected(void)
+{
+	struct sockaddr_nl sender;
+
+	memset(&sender, 0, sizeof(sender));
+	sender.nl_family = AF_NETLINK;
+	sender.nl_pid = 0;
+	errno = 0;
+	assert(wsd_netlink_sender_is_kernel(&sender, sizeof(sender) - 1) == -1);
+	assert(errno == EPROTO);
+
+	sender.nl_family = AF_INET;
+	errno = 0;
+	assert(wsd_netlink_sender_is_kernel(&sender, sizeof(sender)) == -1);
+	assert(errno == EPROTO);
+
+	errno = 0;
+	assert(wsd_netlink_sender_is_kernel(NULL, sizeof(sender)) == -1);
+	assert(errno == EPROTO);
+}
+
+static void
 test_truncation_flag(void)
 {
 	assert(!wsd_netlink_datagram_truncated(0));
@@ -293,6 +337,9 @@ test_short_datagram_is_rejected(void)
 int
 main(void)
 {
+	test_kernel_netlink_sender_is_accepted();
+	test_userspace_netlink_sender_is_ignored();
+	test_invalid_netlink_sender_metadata_is_rejected();
 	test_truncation_flag();
 	test_new_address_without_cacheinfo_triggers_refresh();
 	test_old_address_cacheinfo_is_ignored();

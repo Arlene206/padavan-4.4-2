@@ -469,6 +469,7 @@ static int netlink_recv(struct endpoint *ep)
 	struct sockaddr_nl sa;
 	struct msghdr msg = { &sa, sizeof sa, &iov, 1, NULL, 0, 0 };
 	int address_change;
+	int sender_is_kernel;
 	ssize_t msglen = recvmsg(ep->sock, &msg, 0);
 
 	DEBUG(2, W, "%s: %zd bytes", __func__, msglen);
@@ -477,6 +478,18 @@ static int netlink_recv(struct endpoint *ep)
 		ep->errstr = __FUNCTION__ ": netlink_recv: recv";
 		return -1;
 	}
+
+	sender_is_kernel = wsd_netlink_sender_is_kernel(&sa, msg.msg_namelen);
+	if (sender_is_kernel < 0) {
+		ep->_errno = errno ? errno : EPROTO;
+		ep->errstr = __FUNCTION__ ": netlink_recv: invalid sender address";
+		return -1;
+	}
+	if (sender_is_kernel == 0) {
+		DEBUG(2, W, "ignored userspace netlink sender portid %u", sa.nl_pid);
+		return 0;
+	}
+
 	/*
 	 * A truncated route-notification datagram may omit an address change at
 	 * its tail. Restart so the daemon re-enumerates the current interface set.

@@ -1,3 +1,12 @@
+## 2026-11-30 — Ignore userspace-spoofed WSDD2 route notifications
+
+- The WSDD2 route-monitor socket consumes kernel-generated `NETLINK_ROUTE` address notifications, but `netlink_recv()` trusted every datagram without checking the sender's `sockaddr_nl.nl_pid`. A local userspace sender able to reach the multicast socket could trigger unnecessary WSDD2 service restarts with forged RTM_NEWADDR/RTM_DELADDR messages.
+- Validate returned sender metadata and require the reserved kernel port ID 0 before parsing route attributes. Ignore valid userspace sender IDs; reject a short or non-AF_NETLINK source address as a protocol error.
+- Add GNU89/Werror ASan/UBSan policy tests for kernel PID 0, nonzero userspace PID, short sockaddr and wrong family; extend the exact-source checker to pin sender validation before datagram parsing. Exact-head WSDD2 and XY-C1 results pending; no target-kernel runtime claim.
+- Parent source SHA `8dbacf6076daedc262e9bc6d5bfbbeae7b5241fe`: UDPXY create/write/close regression #46377858123 PASS and AI handoff #46377858231 PASS. XY-C1 #46377858207 still pending Build/TRX/artifact at last poll.
+
+---
+
 ## 2026-11-30 — Retry interrupted UDPXY HTTP request receives safely
 
 - Defect: `read_command()` used one `recv()` on an accepted nonblocking TCP socket and treated every negative result as a terminal client error. With UDPXY's non-restarting signal handlers, an unrelated SIGCHLD/SIGTERM interruption could discard a valid request.
