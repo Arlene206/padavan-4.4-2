@@ -45,6 +45,30 @@ scripted_lock_apply(int fd, int operation, void *context)
 }
 
 static void
+test_lock_device_fallback_errno_replaces_tioc_excl_error(void)
+{
+	int saved_errno = ENOTTY;
+
+	assert(lpd_lock_device_result_with_errno(-1, EWOULDBLOCK,
+						 &saved_errno) == -1);
+	assert(saved_errno == EWOULDBLOCK);
+
+	saved_errno = ENOTTY;
+	assert(lpd_lock_device_result_with_errno(0, EWOULDBLOCK,
+						 &saved_errno) == 0);
+	assert(saved_errno == 0);
+
+	saved_errno = ENOTTY;
+	assert(lpd_lock_device_result_with_errno(-1, 0,
+						 &saved_errno) == -1);
+	assert(saved_errno == EIO);
+
+	errno = 0;
+	assert(lpd_lock_device_result_with_errno(-1, EACCES, NULL) == -1);
+	assert(errno == EINVAL);
+}
+
+static void
 test_flock_unlock_releases_the_exclusive_lock(void)
 {
 	char path[] = "/tmp/lpd-flock-unlock-XXXXXX";
@@ -149,12 +173,14 @@ test_invalid_arguments_fail_before_calling_lock(void)
 int
 main(void)
 {
+	test_lock_device_fallback_errno_replaces_tioc_excl_error();
 	test_flock_unlock_releases_the_exclusive_lock();
 	test_lock_acquisition_succeeds_after_eight_eintr();
 	test_persistent_eintr_is_bounded_and_preserved();
 	test_non_eintr_lock_error_is_not_retried();
 	test_missing_errno_is_normalized_to_eio();
 	test_invalid_arguments_fail_before_calling_lock();
+	puts("LPRng LockDevice fallback errno regression: PASS");
 	puts("LPRng flock unlock operation regression: PASS");
 	puts("LPRng bounded lock acquisition EINTR regression: PASS");
 	return 0;

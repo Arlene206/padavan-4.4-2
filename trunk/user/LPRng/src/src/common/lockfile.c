@@ -308,6 +308,7 @@ int LockDevice(int fd, int block )
 #endif
 	if( lock < 0 ){
 		lock = Do_lock( fd, block );
+		lock = lpd_lock_device_result_with_errno(lock, errno, &err);
 	}
 
 	errno = err;

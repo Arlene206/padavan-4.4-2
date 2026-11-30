@@ -1,3 +1,12 @@
+## 2026-11-30 — Preserve the actual LPRng device-lock fallback errno
+
+- Parent main SHA: 8e9154eaff3ffdaf3f75dd2d08c61119d63f456e.
+- Defect: LockDevice() saves the errno from the optional tty TIOCEXCL attempt, then falls back to Do_lock() but never refreshes the saved errno. When fallback lock fails, callers receive the stale ioctl error instead of the actual flock/lockf/fcntl failure (for example EWOULDBLOCK), obscuring lock contention and error handling.
+- Add a result/errno policy used immediately after Do_lock(): failures preserve the fallback errno (normalizing a missing errno to EIO); success clears the saved error; a missing output pointer reports EINVAL. Tests cover stale TIOCEXCL-to-EWOULDBLOCK replacement, successful fallback, errno normalization and invalid output.
+- Exact parent LPRng #46390724614 PASS (includes lock EINTR acquisition, LOCK_UN unlock and printer descriptor-zero regressions); AI handoff #46390724648 PASS; same-source XY-C1 #46390725009 is in progress. This new fallback-errno slice needs exact-head verification.
+
+---
+
 ## 2026-11-30 — Accept printer descriptor zero as a valid LPR device handle
 
 - Parent main SHA: `3d4927776d0b2038396479df46d74d44316572e1`.

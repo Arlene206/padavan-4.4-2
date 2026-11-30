@@ -44,6 +44,11 @@ for name, syscall in (
 ):
     assert syscall in compact(function_body(SOURCE, name)), name
 
+lock_device = compact(function_body(SOURCE, "LockDevice"))
+assert "lock=Do_lock(fd,block);" in lock_device
+assert "lock=lpd_lock_device_result_with_errno(lock,errno,&err);" in lock_device
+assert "lpd_lock_device_result_with_errno" in compact(function_body(POLICY, "lpd_lock_device_result_with_errno"))
+
 do_lock = compact(function_body(SOURCE, "Do_lock"))
 for call in (
     "lpd_lock_apply_with_retry(fd,how,lpd_lock_flock_apply,NULL)",
@@ -58,6 +63,8 @@ assert "how=LOCK_UN;" in unlock
 assert "how=LOCK_EX|LOCK_UN;" not in unlock
 assert "lpd_lock_apply_with_retry" not in unlock
 assert "test_flock_unlock_releases_the_exclusive_lock" in TEST
+assert "test_lock_device_fallback_errno_replaces_tioc_excl_error" in TEST
+assert "LPRng LockDevice fallback errno regression: PASS" in TEST
 
 for token in (
     "test_lock_acquisition_succeeds_after_eight_eintr",

@@ -13,6 +13,27 @@ typedef int (*lpd_lock_apply_fn)(int fd, int operation, void *context);
  * bound consecutive interruptions so signal storms cannot keep a worker
  * blocked forever. Nonblocking lock contention and other errors propagate.
  */
+/*
+ * LockDevice() first tries TIOCEXCL on tty devices, then falls back to the
+ * file-lock backend. When fallback fails, report that failure's errno rather
+ * than the earlier ioctl errno. On success errno is unspecified, so clear the
+ * saved error for the caller.
+ */
+static inline int
+lpd_lock_device_result_with_errno(int lock_result, int fallback_errno,
+                                  int *saved_errno)
+{
+	if (!saved_errno) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (lock_result < 0)
+		*saved_errno = fallback_errno > 0 ? fallback_errno : EIO;
+	else
+		*saved_errno = 0;
+	return lock_result;
+}
+
 static inline int
 lpd_lock_apply_with_retry(int fd, int operation, lpd_lock_apply_fn apply_fn,
                           void *context)
