@@ -1,3 +1,10 @@
+## 2026-11-29 — Correct resolver checker and restore mandatory handoff checkpoint
+
+- Parent main SHA: 9ecc97824c72e0e6bcf940568ef8a3194ae20aac. Exact route #46326373549 failed because the checker removed all whitespace from the C function but still searched for spaced call arguments and diagnostic messages. The rollback-call token now uses the whitespace-free form, while message-order assertions inspect the original source body.
+- AI handoff #46326373589 failed because SESSION_HANDOFF.md omitted the literal 'Mandatory handoff checkpoint' and '## Active task' section. Restored both required headings and the mandatory live-repository accuracy checkpoint. The AI validator remains unchanged.
+- Recorded the newly landed 9ecc978 LAN DHCP deconfig fail-closed resolver gate; exact-head runs on that source commit were in progress at checkpoint.
+
+---
 ## 2026-11-29 — Align manual LAN resolver checker with rollback publication
 
 - Parent main SHA: cf480ad55f5a67a4c248d66342ed2f82bc91286e. The new rollback integration replaced the old dnsmasq_file_publish() call, but the route checker retained its earlier publish_resolver lookup for that removed call and would fail before reaching the new rollback assertions.

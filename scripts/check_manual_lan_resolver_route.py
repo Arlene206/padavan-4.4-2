@@ -50,18 +50,20 @@ def main() -> None:
     assert 'char resolv_backup[] = "/etc/resolv.conf.rollback.XXXXXX";' in manual
     assert "int recovery_status = 0;" in manual
     rollback_publish = compact.index(
-        "dnsmasq_file_publish_with_rollback(fp, resolv_temp, DNS_RESOLV_CONF, resolv_backup, 0644, &recovery_status)"
+        "dnsmasq_file_publish_with_rollback(fp,resolv_temp,DNS_RESOLV_CONF,resolv_backup,0644,&recovery_status)"
     )
-    assert "dnsmasq_file_publish(fp, resolv_temp, DNS_RESOLV_CONF, 0644)" not in compact
-    rollback_failure_log = compact.index(
+    assert "dnsmasq_file_publish(fp,resolv_temp,DNS_RESOLV_CONF,0644)" not in compact
+    rollback_failure_log = manual.index(
         '"manual LAN resolver rollback/durability confirmation incomplete"'
     )
-    committed_cleanup_log = compact.index(
+    committed_cleanup_log = manual.index(
         '"manual LAN resolver committed but rollback snapshot cleanup failed"'
     )
-    assert rollback_publish < rollback_failure_log < committed_cleanup_log
+    rollback_publish_source = manual.index("dnsmasq_file_publish_with_rollback(")
+    assert rollback_publish == publish_resolver
+    assert rollback_publish_source < rollback_failure_log < committed_cleanup_log
     assert compact.count("if(recovery_status!=0)") == 2
-    assert compact.rindex("file_unlock(lock);") > committed_cleanup_log
+    assert manual.rindex("file_unlock(lock);") > committed_cleanup_log
 
     file_test = (ROOT / "trunk/user/rc/src/tests/dnsmasq_file.c").read_text()
     file_workflow = (ROOT / ".github/workflows/dnsmasq-lifecycle.yml").read_text()

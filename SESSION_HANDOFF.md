@@ -26,9 +26,10 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 - 69c19bb204c4ec8094817bcd8b5f3ac7bf7f8ae8: Process inventory checker aligned with sticky wireless restart status; exact #46324959835 PASS.
 - 883d91a44222bdd00cc05a1516fd145f994a6755: NTP client and server receive paths pass input MSG_TRUNC, allowing exact 48-/68-byte checks to reject oversized truncated datagrams. Exact NTP regression #46325720777 PASS; AI docs #46325720775 PASS; Process inventory #46325720792 and lifecycle inventory #46325720819 PASS; MiniUPnP UDP #46325721053 PASS. Matching-SHA XY-C1 #46325720763 remained IN_PROGRESS at last check.
 - 78d1443ccf49716fa617225f9ed412592e002503: manual LAN startup refuses to publish new resolver contents if adding the configured gateway route fails; route failure preserves the previous resolver and propagates errno. First exact XY-C1 #46325853424 and WAN callback #46325853435 failed only because net_lan.c appeared twice in XY path registration; the duplicate was removed in the following path-filter correction.
+- 9ecc97824c72e0e6bcf940568ef8a3194ae20aac: LAN DHCP deconfig defers static resolver publication until DHCP route removal, static interface restoration and configured static gateway route setup all succeed; the regression covers success and each fail-closed condition. Exact-head checks were still running at checkpoint.
 - dbe054d231bc5eeb094b12625759d3e16b242149: corrected the XY-C1 path detector registration for manual LAN resolver inputs. Exact WAN DHCP callback #46325986520 PASS, Process inventory #46325986532 PASS, AI handoff docs #46325986551 PASS. Matching-source XY-C1 #46325986518 was IN_PROGRESS at last check. The following 078ad763... commit has the same tree but no file changes; do not claim an exact-SHA run for that no-op commit.
 
-## Active fix in this atomic slice
+## Active task
 
 lan_up_manual() used plain dnsmasq_file_publish() for /etc/resolv.conf. The helper atomically renames the staged file, then fsyncs the parent directory. If that directory fsync fails, it returns an error after the new resolver is already visible; the caller reported failure without restoring the previous resolver. The code now uses dnsmasq_file_publish_with_rollback(), retaining a hard-link snapshot and restoring the previous destination (or removing a previously absent destination) if a post-rename durability failure is reported. Both rollback-incomplete and committed-but-backup-cleanup-incomplete conditions retain and log the recovery path.
 
@@ -36,7 +37,7 @@ The source contract extends scripts/check_manual_lan_resolver_route.py. The exis
 
 ## Verification boundary
 
-- The shared late-rename rollback fixture exists and is wired into dnsmasq-lifecycle.yml; the manual-call-site source contract runs in manual-lan-resolver-route.yml. The route checker needed a follow-up assertion update because its original publish_resolver anchor still named the removed plain publish call; this atomic checker correction now expects dnsmasq_file_publish_with_rollback(). Exact-head workflow #46326305289 was IN_PROGRESS at the time of this correction.
+- The shared late-rename rollback fixture exists and is wired into dnsmasq-lifecycle.yml; the manual-call-site source contract runs in manual-lan-resolver-route.yml. Exact route #46326305289 (cf480ad) failed because the checker still searched for the removed plain publish call. Follow-up #46326373549 (cafde) failed because the checker removed whitespace from the C function but searched for spaced call arguments and diagnostics. This commit normalizes call-token assertions and checks diagnostic strings in the original function body. AI handoff #46326373589 (cafde) failed because the handoff omitted the literal 'Mandatory handoff checkpoint' heading; this commit restores the required heading and live-repository accuracy checkpoint wording. The LAN DHCP deconfig gate in 9ecc978 defers resolver publication until static gateway restoration succeeds; its exact-head Actions were IN_PROGRESS at this checkpoint.
 - On the tree-equivalent preceding SHA dbe054d, WAN DHCP callback #46325986520, Process inventory #46325986532 and AI handoff #46325986551 PASS; XY-C1 #46325986518 was still running. Exact SHA 78d1443 had path-detector failures (#46325853424, #46325853435) caused by duplicate net_lan.c registration; the following dbe054d correction removes the duplicate and the WAN callback rerun passes.
 - Matching-source XY-C1 MIPS Build/TRX/artifact is mandatory for net_lan.c changes. No result from an older SHA is transferable; no L4 hardware test is claimed.
 - Full product firmware and physical router state are not validated by host-only regression results.
@@ -48,6 +49,10 @@ The source contract extends scripts/check_manual_lan_resolver_route.py. The exis
 3. Remaining roadmap work includes three-file DHCP rollback, strict lease validation, static-ARP reverse rollback and retryable stage/backup cleanup. Do not repeat the manual LAN resolver fix, route failure gate, completed NVRAM boundary audit, DDNS fix or wireless restart marker recovery.
 4. Tie every firmware result to the exact source SHA and leave L4 unverified absent physical device validation.
 
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional.
+
 ## Mandatory end-of-session handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live source/test/build baseline, current branch tip, exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all facts are current, make no no-op documentation commit.
+Every session MUST inspect the live repository state, including the source/test/build baseline, current branch tip, relevant exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
