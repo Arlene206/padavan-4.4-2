@@ -2,35 +2,33 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; implementation parent `bb63d88a4fcf5bfba53d03867f38fa10ae485dca`.
+- Repository: `Arlene206/padavan-4.4-2`; current main parent `e5c8a05d652bc2955d0587071a41b1df74688473`.
 - Startup recovery completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 is closed/unmerged.
-- The FRP checksum-enforcement source/test slice in this commit is based on the exact parent above; its focused workflow and XY-C1 run will be checked by the next handoff update.
 
 ## Verified milestones
 
 - Shared POSIX file-lock regression #46455572347 PASS on `22039e5a`.
 - Networkmap default-goal fix `ada72019`: exact XY-C1 #46456926718 SUCCESS with Build/TRX/artifact.
 - HTTPD syscmd PATH ownership fix `3fd251c4`: HTTPD #46458077853, security #46458077716 and AI docs #46458077779 PASS; XY-C1 #46458077712 SUCCESS with Build/TRX/artifact.
-- LPRng bounded legacy PID-file EINTR fix plus checker repair: exact LPRng #46460032306 PASS; XY-C1 #46459614970 on production source `28216592` completed SUCCESS.
-- UDPXY fork failure handling `98cca6b5`: focused signal/fork regression #46460734594 PASS; its exact XY-C1 #46460734820 completed SUCCESS.
-- UDPXY request-parser source contract #46461044006 PASS; exact AI handoff #46461043931 PASS.
-- UDPXY unregistered-worker cleanup `bb63d88a`: signal/fork host workflow #46461617337 PASS; process inventory #46461617032, AI handoff #46461616800, NVRAM #46461617079, UDPXY multicast #46461617212, WAN route #46461617277, parser #46461616766, status page #46461617440, MiniUPnP UDP/NFQUEUE/select and 802.1x companion regressions all PASS.
-- Exact XY-C1 #46461617071 on `bb63d88a` was still in Build at last poll; do not infer L3 until Build, TRX validation and artifact upload complete.
+- LPRng bounded legacy PID-file EINTR fix plus checker repair: exact LPRng #46460032306 PASS; XY-C1 #46459614970 on production source `28216592` SUCCESS.
+- UDPXY fork failure handling `98cca6b5`: focused regression #46460734594 PASS; exact XY-C1 #46460734820 SUCCESS.
+- UDPXY parser checker correction `1544a013`: exact request-parser #46461044006 and AI docs #46461043931 PASS.
+- UDPXY unregistered-worker cleanup `bb63d88a`: focused signal/fork #46461617337, process inventory #46461617032, AI docs #46461616800, NVRAM #46461617079, multicast #46461617212, WAN route #46461617277, parser #46461616766, status page #46461617440 and MiniUPnP/802.1x companions PASS.
+- Exact XY-C1 #46461617071 on `bb63d88a` remained IN_PROGRESS at Build when last checked; no L3 claim yet.
 
 ## Active task
 
-- FRP release archive validation previously relied on TLS and tar readability only; a substituted but valid archive/cache could pass. This commit pins the v0.60.0 MIPSLE artifact SHA-256, validates the pin format, rejects missing `sha256sum`, verifies cached and staged archives before reuse/publication, and adds fault-injection for malformed pins and valid-but-mismatched archives.
-- Digest source is a version-indexed checksum listing for the exact upstream FRP asset; the focused workflow must validate the pinned hash against the downloaded package before treating the slice as complete.
+- FRP release archive download/cache is now SHA-256 pinned for the v0.60.0 MIPSLE artifact in `e5c8a05d`. The first exact FRP run #46463005184 verified the new checksum/mismatch cases, then failed in the final HTTP downgrade assertion because the test still expected five Wget calls (the new cases increased the count to eight); the HTTP/path test invocations also omitted the required valid fixture checksum and exited before the intended guards. This commit fixes both test-only issues.
 
 ## Verification boundary
 
-- FRP fault-injection and source-contract Actions for the resulting commit are pending.
-- XY-C1 Build/TRX/artifact on the FRP commit is pending; bb63 production-source XY-C1 #46461617071 was still at Build on the last poll.
+- FRP syntax checks and all checksum/cache regression cases before the final HTTP/path guards passed on `e5c8a05d`; exact rerun after this correction is pending.
+- XY-C1 #46463004990 on `e5c8a05d` was still in progress at Build; the new main commit will trigger a fresh exact-SHA build.
 - Physical-router L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-Check the FRP workflow and same-SHA XY-C1 Build/TRX/artifact for this commit. Diagnose any mismatch using the exact build logs; do not relax the checksum or bypass TLS. Continue another independent userland defect while builds are pending. Do not repeat startup recovery or modify the frozen backup.
+Check the FRP rerun and same-SHA XY-C1 Build/TRX/artifact for this commit. If FRP still fails, diagnose the new failure from the exact job log. Do not weaken checksum/TLS validation. Continue independent userland fixes while target build is pending. Do not repeat startup recovery or modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 

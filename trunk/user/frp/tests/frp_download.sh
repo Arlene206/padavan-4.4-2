@@ -206,12 +206,12 @@ echo "FRP cached and staged archives require the pinned SHA-256: PASS"
 if (
 	cd "$work"
 	PATH="$mockbin:$PATH" make --no-print-directory \
-		FRP_NAME=frp-fixture FRP_URL=http://downloads.example.invalid/frp.tar.gz download_test
+		FRP_NAME=frp-fixture FRP_URL=http://downloads.example.invalid/frp.tar.gz FRP_SHA256="$FRP_TEST_SHA256" download_test
 ) >/dev/null 2>&1; then
 	echo "FAIL: HTTP downgrade was accepted" >&2
 	exit 1
 fi
-[ "$(cat "$FRP_WGET_COUNT")" = 5 ] || {
+[ "$(cat "$FRP_WGET_COUNT")" = 8 ] || {
 	echo "FAIL: HTTP downgrade reached wget" >&2
 	exit 1
 }
@@ -219,12 +219,12 @@ fi
 if (
 	cd "$work"
 	PATH="$mockbin:$PATH" make --no-print-directory \
-		FRP_NAME=../escape FRP_URL="$FRP_TEST_URL" download_test
+		FRP_NAME=../escape FRP_URL="$FRP_TEST_URL" FRP_SHA256="$FRP_TEST_SHA256" download_test
 ) >/dev/null 2>&1; then
 	echo "FAIL: path-traversing archive name was accepted" >&2
 	exit 1
 fi
-[ "$(cat "$FRP_WGET_COUNT")" = 5 ] && [ ! -e "$test_root/escape.tar.gz" ] || {
+[ "$(cat "$FRP_WGET_COUNT")" = 8 ] && [ ! -e "$test_root/escape.tar.gz" ] || {
 	echo "FAIL: invalid archive name reached the downloader or wrote outside workdir" >&2
 	exit 1
 }

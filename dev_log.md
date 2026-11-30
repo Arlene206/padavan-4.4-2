@@ -1,3 +1,11 @@
+## 2026-11-30 — Exercise FRP downgrade and path guards with a valid checksum
+
+- Exact FRP run #46463005184 passed all new checksum/cache cases, then exposed a stale fixture counter: the added cases perform three more successful Wget invocations, so the HTTP/path rejection checks must expect eight rather than five.
+- Those two negative-test invocations also omitted `FRP_SHA256`; the helper therefore rejected the missing required pin before reaching the HTTP-scheme or archive-name validation branches. They now pass the valid fixture pin and assert the unchanged count of eight.
+- No production behavior changed. Exact-head FRP rerun and XY-C1 Build/TRX/artifact remain pending.
+
+---
+
 ## 2026-11-30 — Pin FRP v0.60.0 MIPSLE archive to its SHA-256
 
 - The FRP package previously accepted any nonempty tar-valid cache or HTTPS download. TLS authenticated the connection but did not pin the requested release bytes, allowing a substituted valid archive to be reused or published.
