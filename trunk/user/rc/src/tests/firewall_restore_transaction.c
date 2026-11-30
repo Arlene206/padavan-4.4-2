@@ -206,6 +206,25 @@ test_rollback_failure_retains_snapshots(void)
 }
 
 static void
+test_path_validation_rejects_short_and_non_child_paths(void)
+{
+	char empty_path[] = "";
+	char slash_path[] = "/";
+	char tmp_path[] = "/tmp";
+	char tmp_slash_path[] = "/tmp/";
+	char dot_path[] = "/tmp/.";
+
+	/* ASan catches any attempt to inspect past these short string objects. */
+	assert(!firewall_restore_transaction_path_is_safe(empty_path));
+	assert(!firewall_restore_transaction_path_is_safe(slash_path));
+	assert(!firewall_restore_transaction_path_is_safe(tmp_path));
+	assert(!firewall_restore_transaction_path_is_safe(tmp_slash_path));
+	assert(!firewall_restore_transaction_path_is_safe(dot_path));
+	assert(firewall_restore_transaction_path_is_safe("/tmp/.hidden"));
+	assert(firewall_restore_transaction_path_is_safe("/tmp/snapshot-123"));
+}
+
+static void
 test_abort_and_invalid_tokens(void)
 {
 	firewall_restore_transaction_t tx;
@@ -334,5 +353,6 @@ main(void)
 	test_snapshot_failure_rolls_back_prior_tables();
 	test_rollback_failure_retains_snapshots();
 	test_abort_and_invalid_tokens();
+	test_path_validation_rejects_short_and_non_child_paths();
 	return 0;
 }
