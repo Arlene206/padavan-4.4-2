@@ -2,35 +2,36 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; production changes continue directly on `main`. This follow-up is based on main `8941c7f66848bb28f4f06f7ba89ac8f995941d35`; its parent source checkpoint is `53d9a36f551073c7a8d6bb9b216284c430b4ccac`.
-- Startup protocol and handoff were restored once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify, delete, rename or use it for development.
+- Repository: `Arlene206/padavan-4.4-2`; production changes continue directly on `main`. Source fix commit: `fc8ec40c4bf600b122ad40a61798d12ee2f7e9ec`; this documentation follow-up is based on that exact SHA.
+- Startup protocol and handoff were restored once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 - PR #1 remains closed/unmerged; its CA trust-store and secret-safe HMAC changes are already on main. Do not reopen or re-port it.
-- No local firmware checkout/MIPS toolchain is available in this session. Host regressions run through Actions; exact-SHA XY-C1 Build/TRX/artifact is the firmware gate. Physical router L4 remains unverified.
+- No local firmware checkout/MIPS toolchain is available. Exact-SHA Actions are authoritative for host/firmware verification; physical router L4 remains unverified.
 
 ## Completed milestones
 
-- WSDD2 bounded signal wakeup: production SHA `b94f924a584ce81f217b5680d8ce9c03e9073ba6`; fixture follow-up `05818813abab1246f2f3c5c876f8feda9c05448d` added missing `<stddef.h>`. Corrected wakeup #46437431373, Process #46437431507, NVRAM #46437431554 and AI docs #46437431622 passed. XY-C1 #46437431751 on the fixture/docs-only correction correctly skipped Build/TRX/artifact because no firmware production input changed.
-- Ralink IAPP signal-safe termination production SHA `53d9a36f551073c7a8d6bb9b216284c430b4ccac`: signal regression #46442304858, Process inventory #46442304802, IAPP lifecycle #46442304951, 802.1x #46442305105, MiniUPnP UDP #46442305071 and select #46442304818 passed. AI handoff heading correction `8941c7f66848bb28f4f06f7ba89ac8f995941d35` passed AI docs #46442644837 and related MiniUPnP/802.1x workflows #46442644510, #46442644615, #46442644716 and #46442644665.
-- XY-C1 #46442304960 on the Ralink source SHA `53d9a36f` and NVRAM #46442304910 were still in progress at last poll; these are source-SHA statuses, not evidence for the docs-only main head. Inspect before using them as L3 evidence.
-- Prior completed milestones and historical evidence remain in the ledger below. Do not repeat their audits.
+- WSDD2 bounded signal wakeup: production SHA `b94f924a584ce81f217b5680d8ce9c03e9073ba6`; fixture follow-up `05818813abab1246f2f3c5c876f8feda9c05448d` added missing `<stddef.h>`. Corrected wakeup #46437431373, Process #46437431507, NVRAM #46437431554 and AI docs #46437431622 passed. XY-C1 #46437431751 on the fixture/docs-only correction correctly skipped Build/TRX/artifact because no firmware source changed.
+- Ralink IAPP signal-safe termination source SHA `53d9a36f551073c7a8d6bb9b216284c430b4ccac`: signal regression #46442304858, Process inventory #46442304802, IAPP lifecycle #46442304951, 802.1x #46442305105, MiniUPnP UDP #46442305071 and select #46442304818 passed. AI handoff heading correction `8941c7f66848bb28f4f06f7ba89ac8f995941d35` passed AI docs #46442644837 and related MiniUPnP/802.1x workflows #46442644510, #46442644615, #46442644716 and #46442644665.
+- Shared POSIX file-lock source SHA `fc8ec40c4bf600b122ad40a61798d12ee2f7e9ec`: dedicated GNU89/Werror/ASan/UBSan regression #46443620309 PASS; Process inventory #46443620379, MiniUPnP UDP #46443620246, select #46443620134, NFQUEUE #46443620399 and 802.1x #46443620376 PASS.
+- The source regression verifies 128 same-process reentries do not grow FD count, stale same-PID marker text does not block a free lock, and a forked child waits for the parent's kernel record lock. PID file content is now diagnostic, while `F_SETLKW` remains the interprocess authority.
+- AI docs #46443620270 initially failed because roadmap size was 131,326 bytes against a 131,072-byte hard limit. The new row and priority bullet were shortened to restore margin; this follow-up is a documentation-size correction, not a production-source change.
+- XY-C1 #46443620321 was still in progress at the last poll before Build/TRX/artifact; NVRAM #46443620364 and Process umbrella #46443620237 were also still running. These are exact source SHA statuses only. Re-check before claiming L3.
 
 ## Active task
 
-- Fix the shared POSIX lock helper `trunk/user/shared/src/bin_sem_asus.c:file_lock()`. Before this slice, same-process reentry opened the lock inode, detected its PID marker and returned `-1` without closing the descriptor. Closing that second descriptor would release all POSIX record locks held by the process for the inode, so the descriptor was intentionally retained; repeated rejected reentries leaked descriptors. Stale PID text could also falsely reject an actually free lock after a crash and PID reuse.
-- A process-local active-path registry now rejects reentry before `open()`, preserving the legacy `-1` result without descriptor growth. The PID marker remains diagnostic only; kernel `F_SETLKW` is the cross-process authority. After `fork()`, the child discards inherited registry descriptor copies because POSIX record locks are not inherited.
-- Regression covers 128 duplicate attempts with stable FD count, stale same-PID metadata on a free lock, and parent/child lock exclusion. The test overrides the lock directory to `/tmp`; production default remains `/var/lock`.
-- The XY-C1 workflow is push/workflow_dispatch only (no pull_request trigger); this change adds the shared production object to its push path filter and adds the detector unit contract.
+- Source fix for `trunk/user/shared/src/bin_sem_asus.c:file_lock()` is committed. The prior implementation opened the lock inode, read a PID marker and returned `-1` on same-PID reentry without closing the descriptor; closing it would release the process's POSIX record locks for that inode. Repeated rejected reentries therefore leaked file descriptors. Stale PID text could also block a free lock after PID reuse.
+- A process-local active-path registry now refuses a duplicate before opening another descriptor. The marker is diagnostic only; kernel record locking still serializes processes. The registry drops inherited descriptors on first use after fork because POSIX record locks are not inherited.
+- Exact shared host workflow #46443620309 PASS. Remaining gate is same-source XY-C1 Build, TRX and artifact verification on `fc8ec40c`, plus correction of the AI docs size limit check.
 
 ## Verification boundary
 
-- Parent main SHA `8941c7f66848bb28f4f06f7ba89ac8f995941d35`: AI docs #46442644837 PASS; MiniUPnP UDP #46442644510, select #46442644615, NFQUEUE #46442644716 and 802.1x #46442644665 PASS.
-- Ralink source parent SHA `53d9a36f551073c7a8d6bb9b216284c430b4ccac`: its host regression and selected suites passed as listed above. XY-C1 #46442304960 was still in progress; NVRAM #46442304910 was still running. Do not copy these results onto a later exact SHA.
-- Shared file-lock GNU89/Werror/ASan/UBSan regression passed in a local temporary host harness before commit. The exact-head dedicated workflow and same-SHA XY-C1 Build/TRX/artifact remain pending for the commit containing this source change.
-- No MIPS/uClibc object, XY-C1 image, TRX artifact or physical-router behavior is claimed until the corresponding exact-SHA Actions steps complete.
+- Exact SHA `fc8ec40c4bf600b122ad40a61798d12ee2f7e9ec`: shared file-lock regression #46443620309 PASS; Process inventory #46443620379 PASS; MiniUPnP UDP #46443620246, select #46443620134, NFQUEUE #46443620399 and 802.1x #46443620376 PASS.
+- AI docs #46443620270 failed solely on `REFACTOR_ROADMAP.md` exceeding the 131,072-byte hard limit (131,326 bytes). The correction shortens only the newly added row and priority item. The exact-head AI docs rerun is pending.
+- XY-C1 #46443620321 was at toolchain setup, before the input detector, Build XY-C1, TRX verification and artifact upload. NVRAM #46443620364 was in the raw ioctl/caller audit; Process umbrella #46443620237 was still executing. No same-SHA firmware L3 pass is claimed yet.
+- No MIPS/uClibc artifact or physical-router L4 behavior is claimed until the exact corresponding steps pass.
 
 ## Exact first action for the next GPT
 
-Inspect the current `main` SHA and exact-SHA Actions. Confirm the shared-file-lock regression passes (FD count, stale marker, fork-child blocking), the XY-C1 detector test passes, and XY-C1 `Build XY-C1`, `Verify TRX output` and artifact upload all PASS on that same SHA. If anything fails, inspect its log and fix the actual cause. If Actions are pending, continue another independent userland stability task instead of waiting. Do not repeat bootstrap recovery, the WSDD2 audit or the Ralink IAPP audit.
+Inspect the docs-correction SHA Actions. Require AI handoff docs to PASS; then inspect the completed XY-C1 run #46443620321 tied to source SHA `fc8ec40c` and require Build, TRX and artifact upload all PASS on that exact SHA. Resolve any failed step from its logs. Continue independent source work while still-pending Actions run; do not repeat bootstrap, WSDD2 or Ralink audits.
 
 ## Mandatory handoff checkpoint
 

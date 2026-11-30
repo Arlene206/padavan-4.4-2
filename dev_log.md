@@ -1,3 +1,9 @@
+## 2026-11-30 — Restore roadmap size margin after shared lock slice
+
+- Exact SHA `fc8ec40c4bf600b122ad40a61798d12ee2f7e9ec` passed the dedicated shared POSIX file-lock GNU89/Werror/ASan/UBSan regression (#46443620309), Process inventory (#46443620379), MiniUPnP UDP/select/NFQUEUE (#46443620246, #46443620134, #46443620399) and 802.1x (#46443620376).
+- AI handoff check #46443620270 failed because the roadmap reached 131,326 bytes, exceeding its 131,072-byte hard limit. This docs-only follow-up compresses the just-added shared-lock row/priority entry to restore margin and records the exact validation boundary. No production source is changed.
+- XY-C1 #46443620321 was still before the detector/build steps; NVRAM #46443620364 and Process lifecycle umbrella #46443620237 were still running. Target Build/TRX/artifact is not yet claimed.
+
 ## 2026-11-30 — Shared POSIX file-lock reentrancy and stale PID metadata
 
 - Confirmed a process-wide descriptor leak in `trunk/user/shared/src/bin_sem_asus.c:file_lock()`: each same-process reentry opened the lock inode, detected its PID marker, and returned `-1` without closing the descriptor. Closing that second descriptor would release all POSIX record locks held by the process for the inode, so the old code intentionally retained it; repeated reentry could exhaust the daemon's descriptor table. The PID marker could also falsely reject a free lock after an interrupted process exit and PID reuse.
