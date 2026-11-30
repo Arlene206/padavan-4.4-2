@@ -30,6 +30,14 @@ void FAST_FUNC data_extract_all(archive_handle_t *archive_handle)
 		bb_error_msg_and_die("refusing to extract through unsafe path component: %s",
 				     file_header->name);
 
+	/* A damaged archive may omit the symlink target entirely. Reject it
+	 * before symlink(2) and before diagnostics can format a NULL pointer.
+	 */
+	if (S_ISLNK(file_header->mode)
+	 && !bb_archive_symlink_target_is_valid(file_header->link_target))
+		bb_error_msg_and_die("refusing to extract symlink with empty target: %s",
+				     file_header->name);
+
 	/* Hardlink targets are archive-root-relative too; don't let link()
 	 * resolve a source outside the extraction tree or through a symlink parent.
 	 */

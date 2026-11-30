@@ -72,6 +72,14 @@ bb_archive_path_has_unsafe_component(const char *path, int check_leaf)
 }
 
 
+/* A symlink target must exist and contain at least one byte. */
+static int
+bb_archive_symlink_target_is_valid(const char *target)
+{
+	return target != NULL && target[0] != '\0';
+}
+
+
 /*
  * ARCHIVE_O_TRUNC is used by tar --overwrite. Unlinking a leaf is safe for
  * both symlinks and hardlinks; opening it with O_TRUNC is not, because that

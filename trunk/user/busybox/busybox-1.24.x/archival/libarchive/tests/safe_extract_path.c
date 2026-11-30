@@ -58,6 +58,15 @@ test_overwrite_unlinks_hardlink_not_shared_inode(void)
 	assert(unlink("overwrite-original") == 0);
 }
 
+static void
+test_symlink_target_validation_rejects_null_and_empty_values(void)
+{
+	assert(bb_archive_symlink_target_is_valid("relative-target"));
+	assert(!bb_archive_symlink_target_is_valid(""));
+	assert(!bb_archive_symlink_target_is_valid(NULL));
+}
+
+
 
 int
 main(void)
@@ -92,6 +101,7 @@ main(void)
 
 	test_overwrite_unlinks_symlink_without_following_target();
 	test_overwrite_unlinks_hardlink_not_shared_inode();
+	test_symlink_target_validation_rejects_null_and_empty_values();
 	assert(unlink("escape") == 0);
 	assert(unlink("plain") == 0);
 	assert(rmdir("safe") == 0);

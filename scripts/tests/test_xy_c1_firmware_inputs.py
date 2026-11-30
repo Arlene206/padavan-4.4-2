@@ -173,11 +173,13 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/busybox/busybox-1.24.x/init/tests/init_reap_queue.c"
         ))
 
-    def test_busybox_libarchive_tar_sources_trigger_xy_c1_build(self):
+    def test_busybox_libarchive_tar_and_extraction_sources_trigger_xy_c1_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         for path in (
             "trunk/user/busybox/busybox-1.24.x/archival/libarchive/get_header_tar.c",
             "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tar_size_policy.h",
+            "trunk/user/busybox/busybox-1.24.x/archival/libarchive/data_extract_all.c",
+            "trunk/user/busybox/busybox-1.24.x/archival/libarchive/safe_extract_path.h",
         ):
             with self.subTest(path=path):
                 self.assertEqual(workflow.count('      - "' + path + '"'), 1)

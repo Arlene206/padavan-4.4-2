@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise BusyBox tar with malformed numeric and PAX header fields."""
+"""Exercise BusyBox tar with malformed numeric, PAX, and symlink fields."""
 
 import pathlib
 import subprocess
@@ -11,9 +11,11 @@ def octal_field(value, width):
     return ("%0*o" % (width - 1, value)).encode("ascii") + b"\0"
 
 
-def make_header(name, typeflag, size_field):
+def make_header(name, typeflag, size_field, linkname=b""):
     if len(size_field) != 12:
         raise ValueError("TAR size field must be exactly 12 bytes")
+    if len(linkname) > 100:
+        raise ValueError("TAR linkname must fit its 100-byte header field")
     header = bytearray(512)
     header[0:100] = name.encode("ascii").ljust(100, b"\0")
     header[100:108] = b"0000644\0"
@@ -23,6 +25,7 @@ def make_header(name, typeflag, size_field):
     header[136:148] = b"00000000000\0"
     header[148:156] = b"        "
     header[156:157] = typeflag
+    header[157:257] = linkname.ljust(100, b"\0")
     header[257:263] = b"ustar\0"
     header[263:265] = b"00"
     checksum = sum(header)
@@ -65,9 +68,6 @@ def assert_malformed_pax_length_does_not_skip_following_member(busybox):
         output = root / "output"
         output.mkdir()
 
-        # The PAX header contains only 24 bytes, but its first record claims a
-        # 4 GiB span. A valid next member verifies the malformed extension is
-        # skipped without advancing a pointer outside the allocated PAX data.
         pax_record = b"4294967295 path=ignored\n"
         pax_header = make_header(
             "PaxHeaders/test", b"x", octal_field(len(pax_record), 12)
@@ -100,6 +100,36 @@ def assert_malformed_pax_length_does_not_skip_following_member(busybox):
             raise AssertionError("valid member after malformed PAX record was lost")
 
 
+def assert_empty_symlink_target_is_rejected(busybox):
+    with tempfile.TemporaryDirectory(prefix="busybox-tar-symlink-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "empty-linkname.tar"
+        output = root / "output"
+        output.mkdir()
+
+        link_header = make_header(
+            "empty-target-link", b"2", octal_field(0, 12), linkname=b""
+        )
+        archive.write_bytes(link_header + bytes(1024))
+
+        result = subprocess.run(
+            [str(busybox), "tar", "-xf", str(archive)],
+            cwd=str(output),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        member = output / "empty-target-link"
+        if result.returncode == 0 or "empty target" not in result.stderr:
+            raise AssertionError(
+                "empty tar symlink target was not rejected clearly: %s"
+                % result.stderr
+            )
+        if member.exists() or member.is_symlink():
+            raise AssertionError("extractor created a symlink with an empty target")
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: tar_size_bounds.py BUSYBOX", file=sys.stderr)
@@ -113,7 +143,8 @@ def main():
     assert_rejected(busybox, b"-1".ljust(12, b" "), "negative octal size")
     assert_rejected(busybox, b"\xff" * 12, "negative base-256 size")
     assert_malformed_pax_length_does_not_skip_following_member(busybox)
-    print("BusyBox tar rejects negative sizes and bounds malformed PAX records: PASS")
+    assert_empty_symlink_target_is_rejected(busybox)
+    print("BusyBox tar size, PAX-span, and symlink-target regressions: PASS")
     return 0
 
 

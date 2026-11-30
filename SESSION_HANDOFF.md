@@ -2,32 +2,33 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Parent main before this PAX hardening slice: `9bc43058ca5ced037facf6f8545bde258d9ac5ad`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it read-only.
-- Startup protocol and handoff recovery were completed once. Do not repeat bootstrap or completed audits.
-- Multi-file edits are staged as one complete Git tree and commit, parented to the refreshed main SHA and published with `force:false` plus `expected_sha`.
+- Repository: `Arlene206/padavan-4.4-2`. Parent main before this source slice: `cc2073a68a71d06fc8dbb7d038a8e6a99e4602c3`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; keep it read-only.
+- Startup protocol and handoff recovery were completed once. Do not repeat bootstrap or audits already marked PASS.
+- Multi-file source changes use one complete Git tree/commit parented to refreshed main, then a non-force update with `expected_sha`.
 
 ## Active task
 
-1. **BusyBox TAR size parser.** Commit `aa70d3224e35435e3f272a904c38e6fe9ba03036` rejects negative/unrepresentable TAR member sizes before conversion to signed `off_t`, with GNU89 boundary regression and real negative-octal/base-256 archive fixtures. Storage hotplug exact run #46529490827 PASS, and its log confirms both the C policy binary and real BusyBox extraction tests PASS.
-2. **BusyBox PAX record span.** In `process_pax_hdr()`, the decimal record length was added to the data pointer and subtracted from remaining bytes before checking bounds. The later unsigned-underflow guard rejected the value, but pointer arithmetic had already gone outside the allocated PAX buffer. This slice checks nonzero `len <= sz` before changing either cursor or remaining size. It adds boundary tests and an end-to-end malformed 4 GiB PAX header followed by a valid file.
-3. **XY-C1 path trigger.** Commit `9bc43058ca5ced037facf6f8545bde258d9ac5ad` added the BusyBox libarchive source paths to XY-C1's push allowlist and detector tests. Its exact XY-C1 run #46529788102 was in progress at last poll; the firmware Build step had started, with TRX and artifact pending. Commit2 exact AI handoff #46529787909 PASS.
-4. **Roadmap size.** `REFACTOR_ROADMAP.md` is 125,128 bytes, below the 131,072-byte AI documentation limit. Keep it below that hard ceiling.
+1. **BusyBox TAR size bounds.** Commit `aa70d3224e35435e3f272a904c38e6fe9ba03036` checks octal/base-256 sizes against `OFF_T_MAX` before signed `off_t` conversion. Storage hotplug #46529490827 PASS. XY-C1 #46529788102 completed detector, Build, TRX and artifact upload; artifact `15432201817`, 12,877,368 bytes. L3 is verified for the TAR-size fix.
+2. **BusyBox PAX record bounds.** Commit `d3c0ba7d66172e83eff8c6c7d30a97138566b464` validates nonzero PAX record length against remaining data before pointer arithmetic. Storage hotplug #46530587423 PASS. Exact XY-C1 #46530587338 completed Build/TRX/artifact successfully; artifact `15432975651`, 12,877,567 bytes. L3 is verified for this source.
+3. **BusyBox empty symlink target.** This slice rejects NULL/empty tar symlink targets before filesystem writes or invalid `%s` diagnostics. GNU89 cases cover NULL, empty and nonempty targets; a host BusyBox USTAR fixture checks a type-2 entry with empty linkname is rejected without creating a symlink. Storage workflow compiles the safe-extract C policy under ASan/UBSan and runs the expanded archive fixture. XY-C1 allowlist and detector assertions are extended for both production paths.
+4. **NAND MTD logical mapping.** Commit `2292f137b361b126a74818ac5d16ff173ab57090` adds logical read mapping around bad erase blocks; follow-up `cc2073a68a71d06fc8dbb7d038a8e6a99e4602c3` has MTD policy #46531024831 PASS and XY-C1 #46530757464 Build/TRX/artifact PASS (artifact `15431282825`, 12,877,987 bytes). No physical flash L4 is claimed.
+5. **Handoff contract.** The PAX handoff heading repair `8ffab1d173f5e3aeaa74cb0c795df750b2043bdf` passed AI documentation #46530885046.
 
 ## Verification boundary
 
-- TAR negative-size source commit `aa70d3224e35435e3f272a904c38e6fe9ba03036`: storage hotplug #46529490827 PASS; log contains `CC archival/libarchive/get_header_tar.o`, “BusyBox tar size conversion regression: PASS” and “BusyBox tar rejects negative member sizes before extraction: PASS”. Process inventory #46529490805 PASS; NVRAM audit #46529491035 PASS; AI handoff #46529490835 PASS.
-- PAX-span commit d3c0ba7d66172e83eff8c6c7d30a97138566b464: AI handoff #46530587427 failed solely because the active checkpoint heading used “Active source work” instead of the required “## Active task”. This docs-only follow-up restores the required heading; its exact AI check is pending. On d3, Storage #46530587423 and XY-C1 #46530587338 were still in progress at last poll.
-- XY-C1 filter follow-up `9bc43058ca5ced037facf6f8545bde258d9ac5ad`: AI handoff #46529787909, Process inventory #46529787828, MiniUPnP select #46529788032, UDP receive #46529787891, NFQUEUE #46529787960 and 802.1x #46529788006 all PASS. Exact XY-C1 #46529788102 detector PASS and Build XY-C1 in progress at last poll; TRX/artifact not yet verified.
-- Prior BusyBox tar overwrite symlink/hardlink fix has storage/ash PASS on `070e6a8fe9bf35e5e4c7f60474a7fea368311c3c`; do not re-audit absent a new case.
-- No physical-router, flash-operation or hardware L4 result is claimed.
+- TAR-size SHA `aa70d3224e35435e3f272a904c38e6fe9ba03036`: Storage #46529490827, Process #46529490805, NVRAM #46529491035 and AI #46529490835 PASS. Descendant XY-C1 #46529788102 Build/TRX/artifact PASS; artifact `15432201817`.
+- PAX SHA `d3c0ba7d66172e83eff8c6c7d30a97138566b464`: Storage #46530587423 PASS; Process #46530587337 PASS; XY-C1 #46530587338 Build/TRX/artifact PASS; artifact `15432975651`. Its AI check #46530587427 failed only on the stale active-heading name; subsequent docs repair #46530885046 PASS.
+- MTD SHA `2292f137b361b126a74818ac5d16ff173ab57090` with checker follow-up `cc2073a68a71d06fc8dbb7d038a8e6a99e4602c3`: MTD policy #46531024831 PASS; XY-C1 #46530757464 Build/TRX/artifact PASS; artifact `15431282825`.
+- Prior BusyBox archive overwrite symlink/hardlink fix had storage/ash PASS on `070e6a8fe9bf35e5e4c7f60474a7fea368311c3c`; do not re-audit without a new case.
+- No physical-router, flash-operation hardware or other L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Inspect this docs-repair commit's AI handoff check; verify PASS, then inspect the PAX-span commit d3c0ba7 exact Storage hotplug and XY-C1 runs. Check the BusyBox build/test log and require Build/TRX/artifact PASS for a same-SHA L3 claim.
-2. Check whether the earlier XY-C1 run #46529788102 completed; if so record exact Build, TRX and artifact evidence, not just host-check success.
-3. Keep backup frozen. Continue another concrete userland stability/security issue while independent Actions are pending; refresh main and touched blobs before every atomic write.
-4. Do not repeat startup protocol or audits already marked PASS.
+1. Inspect this empty-symlink slice's exact Storage hotplug, XY-C1 and AI handoff runs. Confirm the safe-extract helper test and empty-linkname archive fixture executed; require same-SHA Build/TRX/artifact PASS before claiming L3.
+2. Inspect full Storage job logs if any new source/fixture step fails; fix real compile or runtime failures before changing unrelated code.
+3. Keep the backup frozen. Refresh main and every touched path before each write; stage multi-file edits in one complete tree and use expected-SHA non-force update.
+4. Continue a concrete userland stability/security defect while independent Actions are pending. Do not repeat bootstrap, protocol reads or completed audits.
 
 ## Mandatory handoff checkpoint
 

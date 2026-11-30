@@ -377,6 +377,13 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
             UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/busybox-tar-size-policy"
           python3 "$busybox_dir/archival/libarchive/tests/tar_size_bounds.py" "$busybox_bin"
+
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            "$busybox_dir/archival/libarchive/tests/safe_extract_path.c" \
+            -o "$RUNNER_TEMP/busybox-safe-extract-path"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/busybox-safe-extract-path"
           # Exercise required applets directly. Do not infer functionality
           # from the human-readable --list output.
           "$busybox_bin" ash -c 'test "$((2 + 2))" -eq 4'
