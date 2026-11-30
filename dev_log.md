@@ -1,3 +1,12 @@
+## 2026-11-30 — Correct networkmap alignment source matcher
+
+- Exact networkmap run #46444921197 for `16f5e7b371703f67bd9f6b3f02d78be2b89e07b5` compiled and ran all host C regressions successfully, including the zero-initialized ARP/IBOX/NBNS alignment test. Its Python source contract failed at the ARP truncation assertion: it still expected the previous `sizeof(buffer)` spelling, while the aligned production code correctly uses `sizeof(packet_buffer.data)`.
+- Updated the checker to match the union-backed buffer and explicitly require the production packet-buffer declaration/data member. No production source or test logic changed in this follow-up.
+- Process inventory #46444921299 and AI docs #46444923923 PASS; MiniUPnP UDP #46444921209, select #46444921151, NFQUEUE #46444921138 and 802.1x #46444921120 PASS. Correction-only XY-C1 #46444921177 skipped Build/TRX/artifact. NVRAM #46444921067 was still in progress.
+- Exact-head networkmap rerun pending; XY-C1 production-source validation remains tied to #46444454946 on SHA `73707513`.
+
+---
+
 ## 2026-11-30 — Initialize networkmap alignment-test fixtures under Werror
 
 - Exact networkmap Actions #46444454911 for source SHA `73707513a48dca1857f833c783208bc1033db75d` passed the signal, daemon identity, lifecycle lock, ARP, fixed-width packet strings, snapshot output, PID file and peer/NBNS tests. The new aligned-wire-buffer fixture failed to compile because GCC's `-Werror=maybe-uninitialized` flagged each uninitialized union local when its `.data` member was passed to the alignment helper.

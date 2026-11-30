@@ -270,6 +270,9 @@ for fatal in ("EIO", "EBADF", "ENODEV", "ENETDOWN"):
     assert "!networkmap_arp_receive_error_is_retryable(" + fatal + ")" in arp_test
 
 receive = function_body(source, "nmap_receive_arp(void)")
+assert "NETWORKMAP_ARP_PACKET_BUFFER packet_buffer;" in receive
+assert "sizeof(packet_buffer.data)" in receive
+assert "sizeof(buffer)" not in receive
 assert "int receive_error = 0;" in receive
 recv_call = receive.index("recvsize = recvfrom(arp_sockfd")
 recv_statement_end = receive.index(";", recv_call)
@@ -280,7 +283,7 @@ save_fatal = receive.index("receive_error = saved_errno;", retry_gate)
 error_break = receive.index("break;", save_fatal)
 storm_count = receive.index("arp_count++;", error_break)
 truncated_frame = receive.index(
-    "if (!networkmap_arp_datagram_fits((size_t)recvsize, sizeof(buffer)))",
+    "if (!networkmap_arp_datagram_fits((size_t)recvsize, sizeof(packet_buffer.data)))",
     storm_count)
 short_frame = receive.index("if (recvsize < (int)sizeof(ARP_HEADER))", truncated_frame)
 arp_policy = (ROOT / "trunk/user/networkmap/src/networkmap_arp_policy.h").read_text(encoding="utf-8")
