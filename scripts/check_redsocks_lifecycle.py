@@ -167,7 +167,8 @@ require('mktemp "$REDSOCKS_DIR/.cn.zone.XXXXXX"' in firewall and
 require('return "$wget_status"' in firewall and
         'rm -f "$zone_tmp"' in firewall and
         'COUNTRY_ZONE_WGET_CALLS' in test and
-        'partial country-zone download suppressed the retry' in test and
+        'cmp -s "$CNZONE_FILE" "$TEST_TMP/expected-zone"' in test and
+        'partial country-zone cache suppressed the retry' in test and
         'country-zone download is staged, atomic and retryable' in test,
         "failed or partial country-zone downloads must be cleaned and retried on the next firewall invocation")
 require('iptables -t nat -A "$@"' in add_rule and 'redsocks_iptables_rollback "$add_status"' in add_rule and

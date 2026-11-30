@@ -46,13 +46,14 @@ Fix Redsocks country-zone cache corruption after an interrupted download:
 - `func_iptables()` currently runs `wget -P "$REDSOCKS_DIR" ...` directly into final `cn.zone`. If the transfer writes a nonempty partial file then exits unsuccessfully, that file remains. On the next invocation `[ ! -s "$CNZONE_FILE" ]` is false, so the partial list is silently treated as a valid cache and no retry occurs.
 - Download to a unique same-directory `mktemp` staging file with `wget -O`; reject empty output, clean staging on every failure, and `mv -f` only after successful nonempty completion. Preserve the original download/publication status and only persist after atomic publication.
 - Extend `scripts/tests/redsocks_lifecycle.sh` with an injected partial-download failure followed by a successful retry; verify no final cache or staging file remains after failure, then ensure complete content is published and used. Extend `scripts/check_redsocks_lifecycle.py` to pin staging, cleanup, nonempty validation and rename-before-save ordering.
+- The first exact Redsocks run #46343548517 failed at `bash -n` on test line 514: the generated expected-content conditional was truncated by the fixture insertion. The production helper was not executed in that run. The fixture is corrected to write a separate expected file and compare it with `cmp -s`; the checker marker is also aligned to the regression's exact diagnostic. Re-run the exact workflow and require syntax, runtime and source contract to pass.
 - `.github/workflows/redsocks-lifecycle.yml` already path-filters all four relevant files and runs Bash syntax, runtime regression and source contract. Redsocks has no XY-C1 path filter; L2 Actions are the relevant verification for this focused shell-only change.
 ## Verification boundary
 
 - Parent SHA for this Redsocks country-zone download/publication change: `da116f0f86743a45d120bcb10061b1a7b7b4b590`.
 - TTYD port-zero source change `da116f0f` exact Process regression #46343098960 PASS; AI docs #46343098943 PASS; Process inventory #46343099026 PASS; MiniUPnP UDP #46343099041, select #46343099017, NFQUEUE #46343099014 and 802.1x #46343098933 PASS.
 - Matching XY-C1 #46343099111 for ttyd is IN_PROGRESS at Build XY-C1; TRX/artifact pending. It is independent of this Redsocks slice; no Redsocks firmware-input trigger exists.
-- New exact Redsocks shell syntax/runtime/source contract checks are pending. No local shell execution or BusyBox-target test is claimed; storage and physical L4 remain unverified.
+- Exact Redsocks run #46343548517 FAILED before executing the test because `scripts/tests/redsocks_lifecycle.sh` had a malformed generated `[[ ... ==` condition at line 514; the job log confirms this was a syntax error in the new fixture. The fix in this commit replaces the fragile inline multiline comparison with a separate expected file plus `cmp -s`, and aligns the source-checker marker. Exact rerun is pending. No local shell execution or BusyBox-target test is claimed; storage and physical L4 remain unverified.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Legacy PR #1 remains closed/unmerged and preservation-only.
 ## Mandatory handoff checkpoint
 
@@ -65,7 +66,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-SHA Redsocks lifecycle workflow after the atomic country-zone publication commit; require Bash syntax, runtime partial-download/retry regression and Python source contract to pass.
+1. Inspect the exact-SHA rerun of Redsocks lifecycle after the test-fixture syntax correction; require Bash syntax, partial-download/retry runtime regression and Python source contract to pass.
 2. If it passes, continue with an independent userland reliability/security defect; if it fails, inspect the exact job log and repair the failing assertion or code without weakening the test.
 3. Poll the still-independent ttyd XY-C1 run #46343099111 to completion; Build, TRX verification and artifact upload must all PASS before claiming L3.
 4. Do not repeat completed bootstrap recovery, frozen-backup review, infosvr transaction-ID fix or ttyd port-zero fix. Preserve the frozen backup.

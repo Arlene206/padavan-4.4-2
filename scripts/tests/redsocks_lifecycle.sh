@@ -496,10 +496,10 @@ wget() {
   local output="$2"
   COUNTRY_ZONE_WGET_CALLS=$((COUNTRY_ZONE_WGET_CALLS + 1))
   if [[ "$COUNTRY_ZONE_WGET_CALLS" == 1 ]]; then
-    printf '203.0.113.0/24\\n' > "$output"
+    printf '203.0.113.0/24\n' > "$output"
     return 23
   fi
-  printf '198.51.100.0/24\\n203.0.113.0/24\\n' > "$output"
+  printf '198.51.100.0/24\n203.0.113.0/24\n' > "$output"
   return 0
 }
 if func_iptables; then fail "partial country-zone download was accepted"; else zone_status=$?; fi
@@ -511,70 +511,14 @@ country_zone_stages=( "$REDSOCKS_DIR"/.cn.zone.* )
 shopt -u nullglob
 func_iptables || fail "country-zone retry after failed download did not recover"
 [[ "$COUNTRY_ZONE_WGET_CALLS" == 2 ]] || fail "partial country-zone cache suppressed the retry"
-[[ "$(cat "$CNZONE_FILE")" == 
-printf '%s\n' 'nat|PREROUTING -p tcp -j REDSOCKS' >> "$TEST_IPTABLES_RULES"
-ARG2=010.0.0.7
-before_log=$(wc -l < "$TEST_IPTABLES_LOG" | tr -d ' ')
-if func_iptables; then fail "octal-ambiguous Redsocks REMOTE_IP was accepted"; else firewall_status=$?; fi
-[[ "$firewall_status" == 2 ]] || fail "invalid Redsocks REMOTE_IP status was $firewall_status"
-[[ "$(wc -l < "$TEST_IPTABLES_LOG" | tr -d ' ')" == "$before_log" ]] || fail "invalid REMOTE_IP changed firewall rules"
-[[ "$(firewall_rule_count 'PREROUTING -p tcp -j REDSOCKS')" == 1 ]] || fail "invalid REMOTE_IP removed existing jump"
-echo "Redsocks rejects ambiguous REMOTE_IP before cleanup: PASS"
-
-firewall_reset
-ARG2=192.0.2.77
-if func_iptables; then
-  :
-else
-  firewall_status=$?
-  echo "Redsocks firewall command trace after initial setup failure:" >&2
-  cat "$TEST_IPTABLES_LOG" >&2
-  fail "initial Redsocks firewall setup failed (status=$firewall_status)"
-fi
-[[ "$(firewall_rule_count 'PREROUTING -p tcp -j REDSOCKS')" == 1 ]] || fail "PREROUTING jump was not installed exactly once"
-[[ "$(firewall_rule_count 'OUTPUT -p tcp -j REDSOCKS')" == 1 ]] || fail "OUTPUT jump was not installed exactly once"
-[[ "$(firewall_rule_count 'REDSOCKS -p tcp -j REDIRECT --to-ports 12345')" == 1 ]] || fail "redirect rule was not installed exactly once"
-printf '%s\n' 'nat|PREROUTING -p tcp -j REDSOCKS' 'nat|PREROUTING -p tcp -j REDSOCKS' 'nat|OUTPUT -p tcp -j REDSOCKS' >> "$TEST_IPTABLES_RULES"
-func_iptables || fail "reapplying Redsocks firewall policy failed"
-[[ "$(firewall_rule_count 'PREROUTING -p tcp -j REDSOCKS')" == 1 ]] || fail "duplicate PREROUTING jumps survived cleanup"
-[[ "$(firewall_rule_count 'OUTPUT -p tcp -j REDSOCKS')" == 1 ]] || fail "duplicate OUTPUT jumps survived cleanup"
-[[ "$(firewall_rule_count 'REDSOCKS -p tcp -j REDIRECT --to-ports 12345')" == 1 ]] || fail "duplicate chain rules survived rebuild"
-echo "Redsocks firewall reapply drains legacy duplicates and remains idempotent: PASS"
-
-TEST_IPTABLES_FAIL_CHECK=1
-if func_iptables; then fail "iptables -C error was treated as an absent rule"; else firewall_status=$?; fi
-[[ "$firewall_status" == 4 ]] || fail "iptables -C error status was $firewall_status"
-[[ -s "$TEST_IPTABLES_RULES" ]] || fail "check error unexpectedly removed existing firewall state"
-unset TEST_IPTABLES_FAIL_CHECK
-echo "Redsocks firewall check errors fail closed: PASS"
-
-# Isolate the trace so old successful -N calls cannot mask this failure assertion.
-: > "$TEST_IPTABLES_LOG"
-TEST_IPTABLES_FAIL_DELETE=1
-if func_iptables; then fail "iptables -D error was ignored"; else firewall_status=$?; fi
-[[ "$firewall_status" == 7 ]] || fail "iptables -D error status was $firewall_status"
-[[ -s "$TEST_IPTABLES_RULES" ]] || fail "delete failure removed prior rules"
-if grep -Fq 'nat -N REDSOCKS' "$TEST_IPTABLES_LOG"; then fail "chain was recreated after cleanup failure"; fi
-unset TEST_IPTABLES_FAIL_DELETE
-echo "Redsocks firewall delete failures block replacement policy: PASS"
-
-firewall_reset
-TEST_IPTABLES_FAIL_APPEND='OUTPUT -p tcp -j REDSOCKS'
-if func_iptables; then fail "partial jump installation was accepted"; else firewall_status=$?; fi
-[[ "$firewall_status" == 23 ]] || fail "iptables append failure status was $firewall_status"
-firewall_expect_clean
-echo "Redsocks partial firewall setup rolls back before returning failure: PASS"
-
-echo "Redsocks tri-state inventory, bounded stop and fail-closed restart regression: PASS"
-198.51.100.0/24\\n203.0.113.0/24' ]] || fail "completed country-zone cache content mismatch"
+printf '%s\n' '198.51.100.0/24' '203.0.113.0/24' > "$TEST_TMP/expected-zone"
+cmp -s "$CNZONE_FILE" "$TEST_TMP/expected-zone" || fail "completed country-zone cache content mismatch"
 shopt -s nullglob
 country_zone_stages=( "$REDSOCKS_DIR"/.cn.zone.* )
 [[ "${#country_zone_stages[@]}" == 0 ]] || fail "successful country-zone publication left a staging file"
 shopt -u nullglob
-wget() { printf 'unexpected wget call: %s\\n' "$*" >&2; return 98; }
-firewall_reset
+wget() { printf 'unexpected wget call: %s\n' "$*" >&2; return 98; }
 echo "Redsocks country-zone download is staged, atomic and retryable after partial failure: PASS"
-
 firewall_reset
 printf '%s\n' 'nat|PREROUTING -p tcp -j REDSOCKS' >> "$TEST_IPTABLES_RULES"
 ARG2=010.0.0.7

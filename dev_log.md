@@ -1,3 +1,11 @@
+## 2026-11-30 — Repair Redsocks atomic-download regression fixture
+
+- Parent main SHA: `e82986289e592fa255d77e9aad83e0ea3f6d7e38`; only the Redsocks download fault-injection test, source contract, module dashboard, handoff and root development log are changed in this atomic correction.
+- Exact first run #46343548517 failed at `bash -n` before executing the tests. Its log identifies `scripts/tests/redsocks_lifecycle.sh:514`: an inline multiline `[[ ... ==` comparison was truncated when the fixture was assembled, leaving an invalid conditional. This was a regression-test construction error, not a production helper failure; the production download code was not exercised in that run.
+- Replaced the malformed inline comparison with a separate expected-content file and `cmp -s`, fixed the shell fixture's `printf` newline escaping, and aligned the Python checker with the test's exact `partial country-zone cache suppressed the retry` diagnostic. The regression still requires first download partial-write + status 23, no published cache/staging residue, a second successful download, exact full content and no stage residue.
+- Exact corrected-SHA Redsocks syntax/runtime/source-contract result is pending. No local shell test is claimed.
+
+---
 ## 2026-11-30 — Publish Redsocks country-zone downloads atomically
 
 - Parent main SHA: `da116f0f86743a45d120bcb10061b1a7b7b4b590`; the country-zone publication fix, injected download-failure/retry regression, source contract, module status, handoff and root development log are one atomic commit.
