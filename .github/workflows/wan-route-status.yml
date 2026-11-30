@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "scripts/check_dhcp_route_ownership.py"
+      - "scripts/check_modem_wan_start_status.py"
       - "trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/utils.c"
       - "trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/tests/l2tp_error_message_va_list.c"
 
@@ -91,6 +92,8 @@ on:
       - "trunk/user/rc/src/wan6_address_policy.h"
       - "trunk/user/rc/src/tests/wan6_address_policy.c"
       - "trunk/user/rc/src/net_wan6.c"
+      - "trunk/user/rc/src/wan6_native_route_policy.h"
+      - "trunk/user/rc/src/tests/wan6_native_route_policy.c"
       - "trunk/user/rc/src/wan_ipv6_service_policy.h"
       - "trunk/user/rc/src/tests/wan_ipv6_service_policy.c"
       - "trunk/user/rc/src/wan6_identity_policy.h"
@@ -145,6 +148,7 @@ on:
   pull_request:
     paths:
       - "scripts/check_dhcp_route_ownership.py"
+      - "scripts/check_modem_wan_start_status.py"
       - "trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/utils.c"
       - "trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/tests/l2tp_error_message_va_list.c"
 
@@ -231,6 +235,8 @@ on:
       - "trunk/user/rc/src/wan6_address_policy.h"
       - "trunk/user/rc/src/tests/wan6_address_policy.c"
       - "trunk/user/rc/src/net_wan6.c"
+      - "trunk/user/rc/src/wan6_native_route_policy.h"
+      - "trunk/user/rc/src/tests/wan6_native_route_policy.c"
       - "trunk/user/rc/src/wan_ipv6_service_policy.h"
       - "trunk/user/rc/src/tests/wan_ipv6_service_policy.c"
       - "trunk/user/rc/src/wan6_identity_policy.h"
@@ -1513,6 +1519,7 @@ jobs:
           
           paths = (
               ".github/workflows/wan-route-status.yml",
+              "scripts/check_modem_wan_start_status.py",
               "trunk/user/rc/src/net.c",
               "trunk/user/rc/src/net_lan.c",
               "trunk/user/rc/src/conntrack_flush_policy.h",
@@ -1529,6 +1536,8 @@ jobs:
               "trunk/user/rc/src/tests/ipv6_restart_policy.c",
               "trunk/user/rc/src/service_start_status.h",
               "trunk/user/rc/src/net_wan6.c",
+              "trunk/user/rc/src/wan6_native_route_policy.h",
+              "trunk/user/rc/src/tests/wan6_native_route_policy.c",
               "trunk/user/rc/src/wan6_identity_policy.h",
               "trunk/user/rc/src/tests/wan6_identity_policy.c",
               "trunk/user/rc/src/service_wait_policy.h",

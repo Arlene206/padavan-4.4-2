@@ -1,3 +1,15 @@
+## 2026-11-30 — Align WAN IPv6 source contracts with ownership-aware native rollback
+
+- Parent main SHA: faeeb4f34530545609e781c6150e97bfd5e70ca3.
+- Exact parent Actions: native WAN IPv6 route rollback #46332657407 PASS; DHCPv6 IA publication #46332657295, DHCPv6 durability #46332657403, WAN IPv6 static DNS #46332657416, WAN 6rd #46332657293, IPv6 service type #46332657296, HTTPD auth/security #46332657350, MiniUPnP select #46332657291, UDP framing #46332657303, NFQUEUE #46332657277, 802.1x #46332657316, AI handoff #46332657448 and process lifecycle inventory #46332657691 PASS.
+- Exact parent FAILs: WAN route status #46332657396, WAN DHCP callback #46332657325, Process inventory/lifecycle regression #46332657438 and XY-C1 validation #46332657455. Job logs show stale assertions in scripts/check_modem_wan_start_status.py and embedded WAN DHCP callback checks still required broad clear_if_route6/clear_if_neigh6/clear_if_addr6 rollback and direct WAN6_NATIVE_CHECK(eval route-add) wrappers. The production implementation intentionally replaced those with per-route success ownership plus exact cleanup. Thus these failures are stale source-contract tests, not a demonstrated firmware compile defect. XY-C1 Build/TRX/artifact steps did not run because host checks failed.
+- Updated shared checker to require all three typed route-ownership adds and exact route-delete callback, assert no broad route/neighbor/address flush in native failure cleanup, and preserve rollback ordering before identity rollback. Updated WAN callback workflow's duplicate embedded assertions and added new policy header/test to WAN callback and WAN route push/PR filters and path-integrity tuple checks.
+- Reviewed BusyBox DHCPv6 IA retry paths: IA_NA ownership prevents adopting a pre-existing address after EEXIST; IA_PD retry applies only to downstream targets lacking a published entry; failed IA prefix deletes remain tracked and have independent retry timers. No new defect was confirmed in that slice; do not duplicate the fixes.
+- Checker-repair commit SHA: PENDING. Parent exact-SHA WAN callback/route/Process/XY-C1 failures remain historical FAILs; reruns at the new SHA are pending. NVRAM transaction boundary #46332657411 was in progress at the last poll.
+- Physical WAN/DHCPv6 L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-11-30 08:56 CST (UTC+8) — Restrict native WAN IPv6 startup rollback to attempt-owned routes
 
 - Parent main SHA: 610d17c4badcddff889dcdf338f03815eddc841a.

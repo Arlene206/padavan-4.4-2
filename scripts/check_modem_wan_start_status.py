@@ -22,6 +22,7 @@ NET_LAN_SOURCE = (RC / "net_lan.c").read_text()
 NET_LAN6_SOURCE = (RC / "net_lan6.c").read_text()
 NET_WAN6_SOURCE = (RC / "net_wan6.c").read_text()
 NET_WAN6_IDENTITY_POLICY_SOURCE = (RC / "wan6_identity_policy.h").read_text()
+NET_WAN6_NATIVE_ROUTE_POLICY_SOURCE = (RC / "wan6_native_route_policy.h").read_text()
 NET_WAN6_IDENTITY_POLICY_TEST = (RC / "tests/wan6_identity_policy.c").read_text()
 LAN_ADDR6_RELOAD_POLICY_SOURCE = (RC / "lan_addr6_reload_policy.h").read_text()
 LAN_ADDR6_RELOAD_POLICY_TEST = (RC / "tests/lan_addr6_reload_policy.c").read_text()
@@ -823,11 +824,15 @@ for marker in (
 ):
     assert marker in sit_start, f"missing status-gated SIT argv command: {marker}"
 for marker in (
-    'WAN6_NATIVE_CHECK(eval("ip", "-6", "route", "add", gate6_text, "dev", wan_ifname)',
-    'WAN6_NATIVE_CHECK(eval("ip", "-6", "route", "add", "default", "via", gate6_text, "dev", wan_ifname, "metric", "1")',
-    'WAN6_NATIVE_CHECK(eval("ip", "-6", "route", "add", "default", "dev", wan_ifname, "metric", "2048")',
+    "WAN6_NATIVE_CHECK(wan6_native_route_note_add(",
+    "WAN6_NATIVE_ROUTE_STATIC_GATEWAY",
+    "WAN6_NATIVE_ROUTE_STATIC_DEFAULT",
+    "WAN6_NATIVE_ROUTE_DHCP_FALLBACK",
+    'eval("ip", "-6", "route", "add"',
 ):
-    assert marker in native_start, f"missing status-gated native argv command: {marker}"
+    assert marker in native_start, f"missing ownership-gated native route operation: {marker}"
+assert native_start.count("wan6_native_route_note_add(") == 3
+assert native_start.count('eval("ip", "-6", "route", "add"') == 3
 assert 'char sit_mtu_text[12], sit_ttl_text[4];' in NET_WAN6_SOURCE
 assert 'snprintf(sit_mtu_text, sizeof(sit_mtu_text), "%d", sit_mtu)' in sit_start
 assert 'snprintf(sit_ttl_text, sizeof(sit_ttl_text), "%d", sit_ttl)' in sit_start
@@ -836,26 +841,41 @@ assert sit_start.index("snprintf(sit_ttl_text") < sit_start.index("WAN6_SIT_CHEC
 assert 'cleanup_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");' in sit_start
 assert 'operation_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");' in wan6_down
 assert 'int clear_if_neigh6(char *ifname);' in HEADER
+native_delete = body(NET_WAN6_SOURCE, "wan6_native_route_delete(")
+for marker in (
+    'eval("ip", "-6", "route", "del", context->gateway, "dev", (char *)context->ifname)',
+    'eval("ip", "-6", "route", "del", "default", "via", (char *)context->gateway',
+    'eval("ip", "-6", "route", "del", "default", "dev", (char *)context->ifname',
+):
+    assert marker in native_delete
+for marker in (
+    "WAN6_NATIVE_ROUTE_STATIC_GATEWAY",
+    "WAN6_NATIVE_ROUTE_STATIC_DEFAULT",
+    "WAN6_NATIVE_ROUTE_DHCP_FALLBACK",
+    "if (add_status == 0)",
+    "else if (first_status == 0)",
+):
+    assert marker in NET_WAN6_NATIVE_ROUTE_POLICY_SOURCE
 native_failed = native_start[native_start.index("native_failed:"):]
-assert "if (routes_touched || addresses_touched)" in native_failed
-assert "operation_status = clear_if_neigh6(wan_ifname);" in native_failed
-native_route_cleanup = native_failed.index("operation_status = clear_if_route6(wan_ifname);")
-native_neigh_cleanup = native_failed.index("operation_status = clear_if_neigh6(wan_ifname);")
-native_addr_cleanup = native_failed.index("operation_status = clear_if_addr6(wan_ifname);")
-assert native_route_cleanup < native_neigh_cleanup < native_addr_cleanup
+assert "wan6_native_route_rollback(" in native_failed
+assert "if (address_added)" in native_failed
+assert "clear_if_route6(wan_ifname)" not in native_failed
+assert "clear_if_neigh6(wan_ifname)" not in native_failed
+assert "clear_if_addr6(wan_ifname)" not in native_failed
+native_route_rollback = native_failed.index("wan6_native_route_rollback(")
+native_address_rollback = native_failed.index("if (address_added)")
+native_identity_gate = native_failed.index("if (identity_publish_failed)")
+native_identity_clear = native_failed.index("wan6_clear_native_identity_after_rollback(", native_identity_gate)
 rollback_steps = (
     "if (radv_touched)",
     "if (autoconf_touched)",
     "if (privacy_touched)",
-    "if (routes_touched)",
-    "if (routes_touched || addresses_touched)",
-    "if (addresses_touched)",
+    "wan6_native_route_rollback(",
+    "if (address_added)",
 )
 native_rollback_positions = [native_failed.index(step) for step in rollback_steps]
-native_identity_gate = native_failed.index("if (identity_publish_failed)")
-native_identity_clear = native_failed.index("wan6_clear_native_identity_after_rollback(", native_identity_gate)
 assert native_rollback_positions == sorted(native_rollback_positions)
-assert native_rollback_positions[-1] < native_identity_gate < native_identity_clear
+assert native_route_rollback < native_address_rollback < native_identity_gate < native_identity_clear
 assert "operation_status = clear_if_neigh6(wan6_ifname);" in wan6_down
 wan_route_cleanup = wan6_down.index("operation_status = clear_if_route6(wan6_ifname);")
 wan_neigh_cleanup = wan6_down.index("operation_status = clear_if_neigh6(wan6_ifname);")

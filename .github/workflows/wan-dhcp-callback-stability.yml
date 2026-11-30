@@ -26,6 +26,8 @@ on:
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/wan_mtu_setup_policy.h"
       - "trunk/user/rc/src/net_wan6.c"
+      - "trunk/user/rc/src/wan6_native_route_policy.h"
+      - "trunk/user/rc/src/tests/wan6_native_route_policy.c"
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
       - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
       - "trunk/user/rc/src/wan6_identity_policy.h"
@@ -114,6 +116,8 @@ on:
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/wan_mtu_setup_policy.h"
       - "trunk/user/rc/src/net_wan6.c"
+      - "trunk/user/rc/src/wan6_native_route_policy.h"
+      - "trunk/user/rc/src/tests/wan6_native_route_policy.c"
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
       - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
       - "trunk/user/rc/src/wan6_identity_policy.h"
@@ -1179,11 +1183,12 @@ jobs:
           native_failure = wan6_up[wan6_up.index("native_failed:"):]
           assert "return operation_status;" in native_failure
           assert native_failure.index("return operation_status;") < native_failure.index("if (radv_touched)")
-          assert "if (routes_touched || addresses_touched)" in native_failure
-          native_route_cleanup = native_failure.index("operation_status = clear_if_route6(wan_ifname);")
-          native_neigh_cleanup = native_failure.index("operation_status = clear_if_neigh6(wan_ifname);")
-          native_addr_cleanup = native_failure.index("operation_status = clear_if_addr6(wan_ifname);")
-          assert native_route_cleanup < native_neigh_cleanup < native_addr_cleanup
+          assert "wan6_native_route_rollback(" in native_failure
+          assert "if (address_added)" in native_failure
+          assert "clear_if_route6(wan_ifname)" not in native_failure
+          assert "clear_if_neigh6(wan_ifname)" not in native_failure
+          assert "clear_if_addr6(wan_ifname)" not in native_failure
+          assert native_failure.index("wan6_native_route_rollback(") < native_failure.index("if (address_added)")
           wan6_down = body(wan6_source, "int wan6_down(char *wan_ifname, int unit)")
           identity_read = wan6_down.index('get_wan_unit_value_copy_status(\n\t\tunit, "ifname6", previous_ifname_buffer')
           identity_read_error = wan6_down.index("if (status != 0)", identity_read)
@@ -1574,6 +1579,8 @@ jobs:
               "trunk/user/shared/src/shutils.c",
               "trunk/user/shared/src/file_write_status.h",
               "trunk/user/rc/src/net_wan6.c",
+              "trunk/user/rc/src/wan6_native_route_policy.h",
+              "trunk/user/rc/src/tests/wan6_native_route_policy.c",
               "trunk/user/rc/src/dhcp6c_callback_generation_policy.h",
               "trunk/user/rc/src/tests/dhcp6c_callback_generation.c",
               "trunk/user/rc/src/common_ex.c",
@@ -1694,7 +1701,8 @@ jobs:
               assert operation in native_start, f"unchecked/missing native IPv6 operation: {operation}"
           assert "native_failed:" in native_start
           assert "failed to stop partially started DHCPv6 client" in native_start
-          assert "clear_if_route6(wan_ifname)" in native_start
+          assert "wan6_native_route_rollback(" in native_start
+          assert "clear_if_route6(wan_ifname)" not in native_start
           assert "clear_if_addr6(wan_ifname)" in native_start
           assert 'status = set_wan_unit_value_status(unit, "ifname6", wan_ifname);' in native_start
           assert native_start.index("WAN6_NATIVE_CHECK(start_dhcp6c(wan_ifname)") < native_start.index('status = set_wan_unit_value_status(unit, "ifname6", wan_ifname);')
@@ -1703,9 +1711,8 @@ jobs:
               "if (radv_touched)",
               "if (autoconf_touched)",
               "if (privacy_touched)",
-              "if (routes_touched)",
-              "if (routes_touched || addresses_touched)",
-              "if (addresses_touched)",
+              "wan6_native_route_rollback(",
+              "if (address_added)",
           )
           rollback_positions = [native_failed_body.index(step) for step in rollback_steps]
           identity_gate = native_failed_body.index("if (identity_publish_failed)")
@@ -1742,15 +1749,18 @@ jobs:
               "WAN6_NATIVE_CHECK(control_if_ipv6_radv(wan_ifname, 0)",
               "WAN6_NATIVE_CHECK(clear_if_addr6(wan_ifname)",
               'WAN6_NATIVE_CHECK(eval("ip", "-6", "addr", "add", addr6_text',
-              'WAN6_NATIVE_CHECK(eval("ip", "-6", "route", "add", gate6_text, "dev", wan_ifname)',
-              'WAN6_NATIVE_CHECK(eval("ip", "-6", "route", "add", "default", "via", gate6_text, "dev", wan_ifname, "metric", "1")',
-              'WAN6_NATIVE_CHECK(eval("ip", "-6", "route", "add", "default", "dev", wan_ifname, "metric", "2048")',
+              "WAN6_NATIVE_CHECK(wan6_native_route_note_add(",
+              "WAN6_NATIVE_ROUTE_STATIC_GATEWAY",
+              "WAN6_NATIVE_ROUTE_STATIC_DEFAULT",
+              "WAN6_NATIVE_ROUTE_DHCP_FALLBACK",
+              'eval("ip", "-6", "route", "add"',
               "WAN6_NATIVE_CHECK(control_if_ipv6_privacy(wan_ifname,",
               "WAN6_NATIVE_CHECK(control_if_ipv6_autoconf(wan_ifname, allow_ra)",
               "WAN6_NATIVE_CHECK(control_if_ipv6_radv(wan_ifname, 1)",
               "WAN6_NATIVE_CHECK(start_dhcp6c(wan_ifname)",
           ):
               assert marker in native_start, f"native IPv6 operation not status-gated: {marker}"
+          assert native_start.count("wan6_native_route_note_add(") == 3
 
           # Dynamic IPTV callbacks return status to the compensated launcher.
           viptv_start = body(source, "launch_viptv_wan(void)")
