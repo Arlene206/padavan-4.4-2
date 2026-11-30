@@ -1,3 +1,11 @@
+## 2026-11-30 — Restore required handoff validator headings
+
+- Parent main SHA: `d9ed7d9b64badb30d7712a6c83c55ee601fdd272`.
+- Exact AI handoff workflow `#46404324298` failed because the checkpoint refresh replaced the validator's required literal section headings (`## Current repository state`, `## Active task`, `## Verification boundary`, `## Exact first action for the next GPT`) with equivalent but non-matching headings.
+- Restore those required headings while keeping the new active SHA and exact test status. This corrects the documentation contract only; no production source changes are included.
+
+---
+
 ## 2026-11-30 — Target MTD default-mode failure injection after secure staging
 
 - Parent main SHA: `235bdfc720e9f61b49876feebc7761f05b877ec6`.

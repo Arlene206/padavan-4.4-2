@@ -2,13 +2,22 @@
 
 > This active checkpoint supersedes all older task/status notes below. Startup protocol recovery and frozen-branch inventory were completed once; do not repeat them without a material state change.
 
-## Branch state and exact head
+## Branch state
 
 - Repository: `Arlene206/padavan-4.4-2`; direct development on `main`.
 - Current main SHA: `b3ef8626a4edd138ec6cfbf462b43e0f51d00ea2`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - No local source build was run in this session. All status statements below refer to GitHub Actions on the exact listed SHA.
 - No physical router/device L4 result is claimed.
+
+## Current repository state
+
+- Live `main` was `d9ed7d9b64badb30d7712a6c83c55ee601fdd272` when the handoff validator ran; the latest storage regression result for `b3ef8626` was PASS (`#46404113588`). This confirms the corrected host/BusyBox chmod-fixture test path, but does not change the production-source verification boundary.
+- The exact current handoff run `#46404324298` failed only because this refreshed document omitted the validator's required literal section headings. Restore those headings without changing the execution policy, and re-run the exact-SHA AI docs check.
+
+## Active task
+
+Fix the handoff contract failure by restoring the required headings `## Current repository state`, `## Active task`, `## Verification boundary` and `## Exact first action for the next GPT`. Keep the latest main/CI state above accurate; this is a documentation-only repair, not a source change.
 
 ## Source and regression changes in the latest work stream
 
@@ -25,11 +34,11 @@
 - Product-source SHA `f1a016c`: XY-C1 `#46403164964` had completed all host steps and was still executing “Build XY-C1”; TRX and artifact upload were pending. Poll the exact run and require all three steps to pass before claiming L3 for this production SHA.
 - The earlier `14ca...` XY-C1 pass is valid only for that earlier source SHA, not for `f1a016c`.
 
-## First action for the next conversation
+## Exact first action for the next GPT
 
 Fetch live `main` and check exact push Actions for `b3ef8626a4edd138ec6cfbf462b43e0f51d00ea2`. Confirm the MTD fill regression now reaches and passes its intended chmod-failure assertion in both host shell and BusyBox ash. If it fails, use its emitted case name and captured storage log to correct the first causal failure. Also inspect the pending XY-C1 `#46403164964` for production SHA `f1a016c`; do not wait idly on PENDING checks—continue an independent P1 RC startup-result propagation or userland lifecycle repair.
 
-## Verification boundaries
+## Verification boundary
 
 - Host shell/BusyBox regression success is L2 evidence only.
 - XY-C1 L3 requires Build, TRX verification and artifact upload all PASS for the same production-source SHA.
