@@ -26,7 +26,7 @@ assert '$(INSTALL_BIN) ./smartdns_process_lifecycle.sh $(ROMFSDIR)/usr/bin/smart
 assert 'smartdns_process_state()' in helper and 'smartdns_stop_process()' in helper
 assert '$(mktemp' not in script and '$(mktemp' not in config_file
 assert 'smartdns_temp_file_create()' in config_file and 'smartdns_temp_file_cleanup()' in config_file
-assert 'tmp.$.' in config_file
+assert '$_smartdns_temp_name.tmp.$$.$_smartdns_temp_attempt' in config_file
 assert 'mkdir -m 0700' in config_file
 assert script.count('smartdns_temp_file_create') >= 5
 assert script.count('smartdns_temp_file_cleanup') >= 10

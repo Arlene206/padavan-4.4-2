@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; direct development remains on main only.
-- Current `main` source SHA: `9b5412af9300837cb90592c74150cc88bc27e0ba` (DHCPv6 DUID hardware-identity slice); previous IGMPproxy zero-upstream fix is in ancestor `4505bfc4fd97e7b7179d8d5bede228018e99f851`. Fetch live `main` before every write and use exact parent plus `expected_sha`.
+- Current `main` head SHA at this checkpoint: `d8cff1b83db62c14cd70a1a4109efb0526119ea3` (SmartDNS staging identity/checker update); production SmartDNS private staging began at `efbde876753cbcc4c9c0c0fb5d41a9242d9fbab8`, and the DHCPv6 DUID fix is in ancestor `9b5412af9300837cb90592c74150cc88bc27e0ba`. Fetch live `main` before every write and use exact parent plus `expected_sha`.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; it is immutable and must not be modified.
 - Legacy PR #1 remains closed/unmerged; valid work was superseded/ported. No PR or development-branch workflow is authorized.
 - Recovery and branch inventory were completed once. Do not repeat completed bootstrap/protocol/branch audits absent a material live-state change.
@@ -54,35 +54,27 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-The latest production slice fixes DHCPv6 DUID generation when the WAN host has no usable link-layer identity.
+SmartDNS firmware temporary staging was converted away from the board-disabled BusyBox `mktemp` applet.
 
-- Before the fix, `gethwid()` returned zero both when interface enumeration failed and when no supported Ethernet/IEEE802 interface was found. `get_duid()` rejected only negative lengths, so zero-length hardware identity could still produce and persist an invalid DUID-LL/LLT.
-- The fix preserves `SIOCGIFCONF` errors, reports `ENODEV` for an empty supported-interface inventory, and calls `dhcp6c_duid_hwid_status()` before constructing or writing the DUID.
-- A GNU89/Werror ASan/UBSan regression covers positive, empty and failed hardware-identity results. The DUID header is also compiled through both the staged RC shared-header path and BusyBox's source include path.
+- Production SHA `efbde876753cbcc4c9c0c0fb5d41a9242d9fbab8` adds `smartdns_temp_file_create()` / `smartdns_temp_file_cleanup()` and routes SmartDNS configuration, INI-state and Adblock staging through a same-directory exclusive mode-0700 temporary directory containing a mode-0600 stage file. Successful publication remains atomic through same-directory rename.
+- The allocator names private directories with both the current shell PID and a bounded collision-attempt suffix. The rejecting-`mktemp` regression exercises unique sibling stages, permissions, cleanup, successful deduplicated publication and last-good preservation after injected AWK/rename failures.
+- CI contract corrections are in `b8e1cfbd1d46f55728e50ff777ef529a0aaa5fa5` and `8036ac53b6000df3847b6337556b8c763ab0a0e8`; the latter also corrected the YAML heredoc indentation. Source commit `d8cff1b83db62c14cd70a1a4109efb0526119ea3` changed the allocator suffix from a literal-dot form to PID-based `$$` and added a checker assertion, but that assertion itself incorrectly expected `tmp.$.`. The current commit corrects it to match the production PID-plus-attempt suffix.
 
 ## Verification boundary
 
-- Previous IGMPproxy exact## Verification boundary
-
-- Exact main source SHA: `9b5412af9300837cb90592c74150cc88bc27e0ba`.
-- DHCPv6 IA publication/delegated-prefix workflow #46353404347 PASS on this exact SHA, including the new DUID hardware-identity sanitizer test, existing packet-info socket test, libbb ancillary-bound test and IA publication retry suite.
-- BusyBox DHCPv6 script retry workflow #46353404062 PASS; AI handoff documentation contract #46353404400 PASS; Process lifecycle inventory #46353404161 PASS; HTTPD authentication/security regression #46353404121 PASS.
-- XY-C1 Firmware Validation #46353404129 is IN_PROGRESS on this exact SHA. At last observation it was still executing host regression steps before the DUID staged-header check and target build; Build, TRX and artifact upload are NOT VERIFIED.
-- USB storage hotplug #46353404109, Process fail-closed lifecycle #46353404094 and NVRAM transaction-boundary audit #46353404134 were IN_PROGRESS at last observation; fetch current exact-SHA state before interpreting them.
-- IGMPproxy zero-upstream guard remains covered by exact workflow #46353316448 PASS on ancestor `4505bfc4fd97e7b7179d8d5bede228018e99f851`; the subsequent DUID-only source commit did not alter IGMPproxy files.
-- Host policy tests do not establish MIPS/uClibc runtime, real DHCPv6 server interoperability, router hardware L3 or physical L4. These remain NOT VERIFIED.
-
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, including the source/test/build baseline, current branch tip, relevant exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit merely to synchronize documentation.
+- Current main SHA before this checker repair: `d8cff1b83db62c14cd70a1a4109efb0526119ea3`.
+- Exact-head Process lifecycle inventory #46355644641 PASS.
+- DNSMasq #46355644628 and Process fail-closed #46355644609 FAIL only at the same stale `scripts/check_smartdns_lifecycle.py:29` assertion (`tmp.$.`); all preceding SmartDNS shell lifecycle/config regressions in those jobs passed.
+- USB storage workflow #46355644588 and XY-C1 #46355644575 are IN_PROGRESS on this exact SHA. No target Build/TRX/artifact completion is claimed yet.
+- Host shell tests do not establish target MIPS/uClibc runtime or hardware L4. Physical router behavior remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect only Actions whose `head_sha` equals it; do not repeat the completed bootstrap or branch inventory.
-2. Inspect exact XY-C1 run #46353404129 for source SHA `9b5412af9300837cb90592c74150cc88bc27e0ba`. Claim L3 only after Build XY-C1, TRX verification and artifact upload all pass on that exact SHA.
-3. If the firmware run is still pending, continue an independent userland security/stability slice rather than waiting. If it fails, inspect the failing step/log and fix the smallest source or checker defect in one atomic main commit.
-4. Keep the frozen backup immutable and do not revisit the IGMPproxy checker/handoff failures already repaired and verified on `4505bfc4fd97e7b7179d8d5bede228018e99f851`.
+1. Fetch live `main` and inspect only Actions whose `head_sha` matches it. Check the new exact-head DNSMasq, Process fail-closed, USB storage, Process inventory and XY-C1 runs after this checker repair.
+2. If the same checker or a newly exposed contract fails, inspect its first causal log and make the smallest atomic correction. If checks are pending, continue an independent high-priority RC/service stability slice rather than waiting.
+3. Claim firmware L3 only after Build XY-C1, TRX verification and artifact upload have all passed on the same production-source SHA. Do not equate a checker-only SHA with a product-source L3 result.
+4. Keep the frozen backup immutable; do not repeat the completed DUID, IGMPproxy, FRP TLS, Networkmap NBNS or Dropbear host-key audits.
 
 ## Mandatory end-of-session handoff checkpoint
 
-Every session MUST perform a handoff checkpoint before ending. If the current handoff, source baseline and first action remain accurate, leave the handoff untouched; never create a no-op commit merely to synchronize documentation.
+Every session MUST inspect current main, exact-head Actions, first failing steps, source/test baseline and validation boundary. Update this handoff only when material state changes; never create no-op commits to synchronize documentation.

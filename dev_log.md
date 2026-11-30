@@ -1,3 +1,11 @@
+## 2026-11-30 — Correct SmartDNS private-stage PID identity contract
+
+- Production SHA `efbde876753cbcc4c9c0c0fb5d41a9242d9fbab8` removes the firmware-disabled BusyBox `mktemp` dependency from SmartDNS config, INI-state and Adblock staging using exclusive sibling directories (0700) and private stage files (0600); same-directory atomic rename and failure cleanup are retained.
+- The allocator now uses shell PID plus a bounded attempt suffix to avoid concurrent name collisions (`d8cff1b83db62c14cd70a1a4109efb0526119ea3`). Its new source checker mistakenly asserted the old `tmp.$.` spelling rather than `tmp.$$.`; exact DNSMasq #46355644628 and Process fail-closed #46355644609 both reached and passed the preceding shell regressions before failing on that single assertion. Process inventory #46355644641 PASS.
+- The checker assertion is corrected in this commit. Storage #46355644588 and XY-C1 #46355644575 were IN_PROGRESS on the failing parent SHA; no Build/TRX/artifact or physical-router L4 claim is made. Await exact-head reruns before closing L2/L3.
+
+---
+
 ## 2026-11-30 — Reject DHCPv6 DUID generation without a usable hardware identity
 
 - Parent main: `4505bfc4fd97e7b7179d8d5bede228018e99f851`; source/test/workflow changes are committed atomically as `9b5412af9300837cb90592c74150cc88bc27e0ba`.
