@@ -148,6 +148,7 @@ assert "test_unknown_notification_inventory_sends_zero_signals" in lifecycle_tes
 net_source = (root / "trunk/user/rc/src/net.c").read_text()
 storage_services = (root / "trunk/user/rc/src/services_stor.c").read_text()
 rc_header = (root / "trunk/user/rc/src/rc.h").read_text()
+config_file_sync_header = (root / "trunk/user/rc/src/config_file_sync.h").read_text()
 firefly_config_header = (root / "trunk/user/rc/src/firefly_config_file.h").read_text()
 firefly_config_test = (root / "trunk/user/rc/src/tests/firefly_config_file.c").read_text()
 minidlna_config_header = (root / "trunk/user/rc/src/minidlna_config_file.h").read_text()
@@ -279,7 +280,7 @@ assert "configuration publication failed (status=%d)" in itunes_config
 assert itunes_config.index("if (config_status != 0)") < itunes_config.index('launch_status = eval("/usr/bin/mt-daapd", "-c", conf_new);')
 assert "config_file_open_parent_dir(" in firefly_config_header
 assert "config_file_create_staged_at(" in firefly_config_header
-assert "O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC" in firefly_config_header
+assert "O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC" in config_file_sync_header
 assert "fflush(output)" in firefly_config_header
 assert "config_file_sync_fd(fileno(output))" in firefly_config_header
 assert "config_file_sync_fd(directory_fd)" in firefly_config_header
@@ -329,10 +330,11 @@ assert '"minidlnad"' in dms_start
 assert "process_error == ETIMEDOUT" in normalized_minidlna_post_launch
 assert normalized_minidlna_post_launch.index("process_state = is_dms_run();") < normalized_minidlna_post_launch.index(minidlna_logger)
 assert dms_start.index("if (config_status != 0)") < dms_start.index("_eval(minidlna_argv, NULL, 0, NULL);")
+assert '#include "config_file_sync.h"' in firefly_config_header
 assert '#include "config_file_sync.h"' in minidlna_config_header
 assert "config_file_open_parent_dir(" in minidlna_config_header
 assert "config_file_create_staged_at(" in minidlna_config_header
-assert "O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC" in minidlna_config_header
+assert "O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC" in config_file_sync_header
 assert "fflush(output)" in minidlna_config_header
 assert "config_file_sync_fd(fileno(output))" in minidlna_config_header
 assert "config_file_sync_fd(directory_fd)" in minidlna_config_header
