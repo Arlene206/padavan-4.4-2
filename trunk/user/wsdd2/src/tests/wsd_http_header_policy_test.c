@@ -103,6 +103,50 @@ test_content_length_header_field_variants(void)
 }
 
 static void
+test_content_type_header_field_variants(void)
+{
+	const char *value = NULL;
+
+	assert(wsd_http_content_type_header_value(
+		"Content-Type: application/soap+xml", &value) == 1);
+	assert(wsd_http_content_type_is_soap(value));
+
+	assert(wsd_http_content_type_header_value(
+		"content-type:\t application/soap+xml", &value) == 1);
+	assert(wsd_http_content_type_is_soap(value));
+
+	assert(wsd_http_content_type_header_value(
+		"CONTENT-TYPE:application/soap+xml", &value) == 1);
+	assert(wsd_http_content_type_is_soap(value));
+
+	assert(wsd_http_content_type_is_soap("APPLICATION/SOAP+XML"));
+	assert(wsd_http_content_type_is_soap("application/soap+xml \t"));
+	assert(!wsd_http_content_type_is_soap("text/xml"));
+	assert(!wsd_http_content_type_is_soap("application/json"));
+	assert(!wsd_http_content_type_is_soap("application/soap+xmlx"));
+	assert(!wsd_http_content_type_is_soap(NULL));
+
+	assert(wsd_http_content_type_header_value(
+		"X-Content-Type: application/soap+xml", &value) == 0);
+	assert(wsd_http_content_type_header_value(
+		"Content-TypeX: application/soap+xml", &value) == 0);
+
+	errno = 0;
+	assert(wsd_http_content_type_header_value(
+		"Content-Type : application/soap+xml", &value) == -1);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(wsd_http_content_type_header_value(
+		"Content-Type", &value) == -1);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(wsd_http_content_type_header_value(NULL, &value) == -1);
+	assert(errno == EINVAL);
+}
+
+static void
 test_transfer_encoding_is_rejected(void)
 {
 	assert(wsd_http_is_transfer_encoding_header("Transfer-Encoding: chunked"));
@@ -256,6 +300,7 @@ main(void)
 	test_http_lines_reject_embedded_nul();
 	test_content_length();
 	test_content_length_header_field_variants();
+	test_content_type_header_field_variants();
 	test_transfer_encoding_is_rejected();
 	test_fragmented_line_and_body();
 	test_unterminated_line_is_bounded();

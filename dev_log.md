@@ -1,3 +1,11 @@
+## 2026-11-30 — Normalize WSD Content-Type field handling
+
+- The WSD HTTP parser recognized only the exact case-sensitive prefix `Content-Type: `. HTTP field names are case-insensitive, so lowercase/uppercase or tab-separated valid headers were ignored; an unsupported media type in a differently-cased header could therefore bypass the parser's media-type check. Multiple Content-Type fields were not rejected.
+- Added case-insensitive field extraction with optional SP/HTAB after the colon, validates the SOAP 1.2 media type case-insensitively (with trailing optional whitespace), rejects malformed lookalikes, unsupported types and duplicates. Existing behavior that does not require Content-Type to be present is retained.
+- Added GNU99/Werror/ASan/UBSan regression cases for casing, whitespace, mismatched media types, malformed field names and duplicates at the parser source-contract level. Exact bounded HTTP framing Actions pending.
+
+---
+
 ## 2026-11-30 — Correct WSD horizontal-tab test literals
 
 - Post-commit source review caught that the new C helper and regression fixture encoded a backslash-plus-`t` sequence rather than the intended horizontal-tab character. Corrected both character constants and the fixture string before accepting the WSD HTTP framing CI result.

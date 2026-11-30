@@ -332,6 +332,58 @@ wsd_http_content_length_header_value(const char *line, const char **value)
 	return 1;
 }
 
+/*
+ * Recognize Content-Type independently of field-name case and optional
+ * whitespace after the colon. A malformed lookalike is not an unrelated
+ * extension header and must fail closed.
+ */
+static inline int
+wsd_http_content_type_header_value(const char *line, const char **value)
+{
+	static const char field[] = "Content-Type";
+	const char *cursor;
+
+	if (!line || !value) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (strncasecmp(line, field, sizeof(field) - 1) != 0)
+		return 0;
+
+	cursor = line + sizeof(field) - 1;
+	if (*cursor != ':') {
+		if (*cursor == '\0' || *cursor == ' ' || *cursor == '\t') {
+			errno = EINVAL;
+			return -1;
+		}
+		return 0;
+	}
+
+	++cursor;
+	while (*cursor == ' ' || *cursor == '\t')
+		++cursor;
+	*value = cursor;
+	return 1;
+}
+
+/* Media type tokens are case-insensitive; tolerate trailing optional WS. */
+static inline int
+wsd_http_content_type_is_soap(const char *value)
+{
+	static const char media_type[] = "application/soap+xml";
+	size_t length;
+
+	if (!value)
+		return 0;
+	length = sizeof(media_type) - 1;
+	if (strncasecmp(value, media_type, length) != 0)
+		return 0;
+	value += length;
+	while (*value == ' ' || *value == '\t')
+		++value;
+	return *value == '\0';
+}
+
 /* This endpoint accepts bounded Content-Length bodies, not transfer coding. */
 static inline int
 wsd_http_is_transfer_encoding_header(const char *line)

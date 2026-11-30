@@ -47,6 +47,15 @@ assert "wsd_http_content_length_header_value" in POLICY
 assert "Content-Length" in POLICY
 assert "Invalid or duplicate Content-Length" in parser
 assert "test_content_length_header_field_variants" in TEST
+assert "wsd_http_content_type_header_value(p, &val)" in parser
+assert "int contenttype_seen = 0;" in parser
+assert "contenttype_seen || !wsd_http_content_type_is_soap(val)" in parser
+assert "contenttype_seen = 1;" in parser
+assert "Malformed Content-Type header" in parser
+assert "Unsupported or duplicate Content-Type" in parser
+assert "wsd_http_content_type_header_value" in POLICY
+assert "wsd_http_content_type_is_soap" in POLICY
+assert "test_content_type_header_field_variants" in TEST
 assert "atoi(val)" not in parser
 assert "wsd_http_read_exact(fd, buf, &len, contentlength)" not in parser
 assert re.search(r"memmove\(buf, p, len\); p = buf;", parser), parser

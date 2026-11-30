@@ -2,31 +2,33 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. The current WSD parser parent is `db2321fa015d1012179c185fad8f4ec545857f85`; the tab-literal correction is committed atomically on `main`.
+- Repository: `Arlene206/padavan-4.4-2`. Current parser parent: `3176fd6c407809d1c4c8b0716e345b4fb7277302`; Content-Type field normalization, regression and handoff are committed atomically on `main`.
 - Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged; current main supersedes its CA-bootstrap/AliDDNS snapshots.
-- Development remains direct-to-main only: one complete tree, one commit, non-force expected-SHA ref advance; no development branch or PR.
+- Development stays direct-to-main: one complete tree, one commit, non-force expected-SHA update; no development branch or PR.
 
 ## Verified milestones
 
-- NAND MTD bad-block write/readback mapping code: `74731a8df40efd75a043ef8f230bcb28a084f9c2`; exact MTD workflow #46479911888 PASS on descendant `185b142a8c91a84f7fe7a83459dd1c803e66292e`, including ASan/UBSan mapping tests and production integration.
+- WSD Content-Length parsing and corrected horizontal-tab literals: exact bounded HTTP framing #46480768508 PASS on `3176fd6c407809d1c4c8b0716e345b4fb7277302`; LLMNR TCP framing #46480768534 PASS; AI handoff #46480768107 PASS; NVRAM transaction boundary audit #46480768787 PASS; MiniUPnP UDP/NFQUEUE/select, 802.1x and Process inventory suites all PASS on that exact SHA.
+- NAND MTD bad-block write/readback mapping code: `74731a8df40efd75a043ef8f230bcb28a084f9c2`; MTD workflow #46479911888 PASS on descendant `185b142a8c91a84f7fe7a83459dd1c803e66292e`, including ASan/UBSan mapping tests and production integration.
 - p910nd zero-result printer-read pacing fix: exact SIGPIPE/resilience workflow #46480123149 PASS on `0e718823964101dbc8b71e13be6c76d618fa608b`.
-- XY-C1 Firmware Validation #46480550132 on the initial WSD parser SHA `db2321fa015d1012179c185fad8f4ec545857f85` was IN_PROGRESS at last poll; Build, TRX and artifact upload are not confirmed.
-- Historical LPRng #46476148660, Infosvr #46478006970 and AI #46478007403 PASS on their recorded exact SHAs.
+- XY-C1 Firmware Validation #46480768062 on `3176fd6c407809d1c4c8b0716e345b4fb7277302` was IN_PROGRESS at last poll. Build, TRX and artifact upload have not been confirmed.
+- Historical LPRng #46476148660 and Infosvr #46478006970 PASS on their recorded exact SHAs.
 
 ## Active task
 
-- WSD HTTP parser now recognizes Content-Length field names case-insensitively, accepts optional whitespace after the colon, rejects malformed lookalikes and tracks duplicate declarations separately from the numeric value.
-- Immediate review of the first parser commit found that the new C tab literals in the helper/test had one extra escaping layer. This correction changes the policy header, test fixture and checkpoint/log only. The WSD framing CI for the corrected exact SHA must compile and run before the slice is considered verified.
+- Following the Content-Length field normalization, review found the adjacent Content-Type check also used an exact case-sensitive `Content-Type: ` prefix. Valid HTTP field-name casing and optional whitespace could bypass the server's unsupported-media-type check. Duplicate Content-Type declarations were not rejected.
+- Added case-insensitive Content-Type extraction with optional SP/HTAB after colon, case-insensitive SOAP media-type matching, and fail-closed handling for malformed field lookalikes, unsupported media types and duplicate declarations. Kept previous compatibility behavior that does not require Content-Type presence.
+- Added GNU99/Werror/ASan/UBSan tests and source integration assertions. The exact bounded HTTP framing workflow for the current commit is the next required validation.
 
 ## Verification boundary
 
-- WSD source/test commit `db2321fa015d1012179c185fad8f4ec545857f85` has not yet been accepted as verified; its exact WSD HTTP-framing test workflow was still pending at last poll and the initial tab fixture was malformed. The correction commit triggers fresh exact-head checks.
-- MTD workflow #46479911888 PASS and p910nd workflow #46480123149 PASS on the exact descendant SHAs above. No physical NAND/router L4 result.
-- XY-C1 run #46480550132 was in progress on `db2321fa...`; no same-SHA Build/TRX/artifact claim, and the corrected parser commit will trigger its own target run.
+- The new Content-Type source changes/tests are committed but have no exact-head Actions result yet.
+- The prior Content-Length parser exact HTTP framing run #46480768508 PASS on SHA `3176fd6...`. That SHA's LLMNR TCP, AI handoff, NVRAM audit and other listed suites PASS; XY-C1 #46480768062 remained in progress at last poll.
+- MTD mapping test suite and p910nd pacing regression passed on their cited exact descendant SHAs. No physical NAND/router L4 verification; no current L3 claim for the Content-Type commit.
 
 ## Exact first action for the next GPT
 
-Fetch the live main SHA and inspect its exact `wsdd2 bounded HTTP framing regression` run. Require GNU99/Werror/ASan/UBSan plus the production source checker to PASS. Check XY-C1 for corrected product SHA and require Build, TRX and artifact upload on that same SHA before claiming L3. If pending, continue an independent userland fix. Do not repeat startup recovery or touch the frozen backup.
+Fetch live `main` and inspect the exact-head `wsdd2 bounded HTTP framing regression`. Require GNU99/Werror/ASan/UBSan plus the source checker to PASS. Check the same-SHA XY-C1 run and require Build, TRX verification and artifact upload before claiming L3. If either remains pending, continue another independent userland stability/security task; do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

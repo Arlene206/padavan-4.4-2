@@ -902,6 +902,7 @@ static int wsd_parse_http_header(int fd, struct endpoint *ep,
 #define __FUNCTION__	"wsd_pars_http_header"
 	size_t contentlength = 0;
 	int contentlength_seen = 0;
+	int contenttype_seen = 0;
 	char *p = buf;
 	/* The first recv may end exactly after the request-line CRLF. */
 	char *eol = NULL;
@@ -956,35 +957,47 @@ again:
 			return 400;
 		}
 		*eol = '\0';
-		if ((val = HEADER_IS(p, "Content-Type: "))) {
-			if (strcmp(val, "application/soap+xml")) {
-				ep->errstr = __FUNCTION__
-						": Unsupported Content-Type";
-				return 400;
-			}
-		} else if (wsd_http_is_transfer_encoding_header(p)) {
-			ep->errstr = __FUNCTION__ ": Transfer-Encoding is unsupported";
-			return 400;
-		} else {
-			int content_length_status =
-				wsd_http_content_length_header_value(p, &val);
+		{
+			int content_type_status =
+				wsd_http_content_type_header_value(p, &val);
 
-			if (content_length_status < 0) {
+			if (content_type_status < 0) {
 				ep->errstr = __FUNCTION__
-						": Malformed Content-Length header";
+						": Malformed Content-Type header";
 				return 400;
 			}
-			if (content_length_status > 0) {
-				if (contentlength_seen ||
-				    wsd_http_parse_content_length(val, &contentlength) != 0) {
+			if (content_type_status > 0) {
+				if (contenttype_seen || !wsd_http_content_type_is_soap(val)) {
 					ep->errstr = __FUNCTION__
-							": Invalid or duplicate Content-Length";
+							": Unsupported or duplicate Content-Type";
 					return 400;
 				}
-				contentlength_seen = 1;
-				if (contentlength >= bsize) {
-					ep->errstr = __FUNCTION__ ": Content-Length too large";
-					return 413;
+				contenttype_seen = 1;
+			} else if (wsd_http_is_transfer_encoding_header(p)) {
+				ep->errstr = __FUNCTION__
+						": Transfer-Encoding is unsupported";
+				return 400;
+			} else {
+				int content_length_status =
+					wsd_http_content_length_header_value(p, &val);
+
+				if (content_length_status < 0) {
+					ep->errstr = __FUNCTION__
+							": Malformed Content-Length header";
+					return 400;
+				}
+				if (content_length_status > 0) {
+					if (contentlength_seen ||
+					    wsd_http_parse_content_length(val, &contentlength) != 0) {
+						ep->errstr = __FUNCTION__
+								": Invalid or duplicate Content-Length";
+						return 400;
+					}
+					contentlength_seen = 1;
+					if (contentlength >= bsize) {
+						ep->errstr = __FUNCTION__ ": Content-Length too large";
+						return 413;
+					}
 				}
 			}
 		}
