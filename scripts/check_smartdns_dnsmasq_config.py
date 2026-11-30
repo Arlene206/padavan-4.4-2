@@ -56,7 +56,7 @@ saved = body(helper, "smartdns_dnsmasq_remove_saved_directives")
 assert '[ "${#smartdns_port_value}" -le 5 ]' in normal
 assert '[ "$smartdns_port_value" -le 65535 ]' in normal
 for token in ('[ ! -L "$smartdns_config_file" ]',
-              'mktemp "${smartdns_config_file}.tmp.XXXXXX"',
+              'smartdns_temp_file_create "$smartdns_config_file"',
               'cp -p "$smartdns_config_file"', "cmp -s",
               'mv -f "$smartdns_tmp_file" "$smartdns_config_file"'):
     assert token in remove, token
@@ -71,7 +71,7 @@ assert 'smartdns_scan_result=$(awk' in publish
 assert 'smartdns_block_status=$(awk' in block
 assert 'else if (!seen_begin) print "absent"' in block
 assert 'exit 2' not in block
-for token in ('mktemp "${smartdns_config_file}.tmp.XXXXXX"',
+for token in ('smartdns_temp_file_create "$smartdns_config_file"',
               'cp -p "$smartdns_config_file"',
               "smartdns-managed-dnsmasq-begin",
               "smartdns-managed-dnsmasq-end",
@@ -89,6 +89,10 @@ assert '# smartdns-managed-dnsmasq-end' in block
 assert 'if (bad || inside || (seen_begin != seen_end)) print "invalid"' in block
 assert 'exit 2' not in block
 assert "managed-v1" in saved and "legacy" in saved and "smartdns_dnsmasq_remove_managed_block" in saved
+assert "mktemp" not in helper, "DNSMasq stage paths must support firmware without the mktemp applet"
+for function in (remove, publish, block):
+    assert 'smartdns_temp_file_create "$smartdns_config_file"' in function
+    assert 'smartdns_temp_file_cleanup "$smartdns_tmp_file"' in function
 assert "sed " not in helper and "eval " not in helper
 
 enable_validator = body(smartdns, "smartdns_validate_enable_selector")
@@ -160,6 +164,7 @@ assert 'start|restart|reset)' in read
 assert read.index('case "$action" in') < read.index('smartdns_dnsmasq_normalize_port "$sdns_port"')
 assert 'if Read_ini; then' in smartdns and "preserving DNSMasq configuration" in smartdns
 assert '. "$smartdns_dnsmasq_config_lib"' in smartdns
+assert smartdns.index('. "$smartdns_config_file_lib"') < smartdns.index('. "$smartdns_dnsmasq_config_lib"'), "private temp allocator must load before DNSMasq helper"
 assert 'smartdns_dnsmasq_config_lib="/usr/bin/smartdns_dnsmasq_config.sh"' in smartdns
 assert '"$smartdns_state_version"' in smartdns
 
@@ -298,6 +303,7 @@ for token in ("managed-block publication is atomic and preserves same-valued use
               "Adbyby NVRAM read failures preserve both DNS ownership targets and propagate status",
               "Adbyby NVRAM write failures preserve the active DNS target and propagate status",
               "SmartDNS does not dispatch unsupported Adbyby switch action",
+              "all DNSMasq stage operations work with mktemp disabled",
               "SmartDNS DNSMasq configuration preservation regression: PASS"):
     assert token in test, token
 

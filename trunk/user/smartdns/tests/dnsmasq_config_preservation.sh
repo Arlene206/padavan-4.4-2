@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-. "$HERE/../smartdns_dnsmasq_config.sh"
 . "$HERE/../smartdns_config_file.sh"
+. "$HERE/../smartdns_dnsmasq_config.sh"
 T=$(mktemp -d "${TMPDIR:-/tmp}/smartdns-dnsmasq.XXXXXX")
 trap 'rm -rf "$T"' 0
 trap 'exit 1' HUP INT TERM
@@ -791,5 +791,59 @@ Change_iptable stop || fail "explicit stop action failed during start rollback"
 [ "$(grep -c -- '-D PREROUTING' "$T/firewall.log" || :)" -eq 4 ] ||
     fail "start rollback did not attempt all four mode-2 firewall deletions"
 pass "SmartDNS stop explicitly removes firewall redirects during start rollback"
+
+
+# The firmware BusyBox omits its mktemp applet. DNSMasq resolver publication
+# and both cleanup paths must use the same private, same-directory allocator.
+NO_MKTEMP_CONFIG="$T/no-mktemp-dnsmasq.conf"
+cat > "$NO_MKTEMP_CONFIG" <<'CONFIG'
+# user-before
+no-resolv
+server=127.0.0.1#6053
+port=0
+# user-after
+CONFIG
+dnsmasq_mktemp_calls=0
+mktemp()
+{
+	dnsmasq_mktemp_calls=$((dnsmasq_mktemp_calls + 1))
+	return 127
+}
+smartdns_dnsmasq_publish_managed_block "$NO_MKTEMP_CONFIG" \
+	no-resolv 'server=127.0.0.1#6053' port=0 ||
+	fail "managed publication still requires the disabled mktemp applet"
+grep -Fxq '# smartdns-managed-dnsmasq-begin' "$NO_MKTEMP_CONFIG" ||
+	fail "managed begin marker missing after mktemp-free publication"
+smartdns_dnsmasq_remove_managed_block "$NO_MKTEMP_CONFIG" ||
+	fail "managed cleanup still requires the disabled mktemp applet"
+grep -Fxq '# user-before' "$NO_MKTEMP_CONFIG" ||
+	fail "mktemp-free managed cleanup removed user prefix"
+grep -Fxq '# user-after' "$NO_MKTEMP_CONFIG" ||
+	fail "mktemp-free managed cleanup removed user suffix"
+! grep -Fq 'smartdns-managed-dnsmasq-' "$NO_MKTEMP_CONFIG" ||
+	fail "mktemp-free managed cleanup left its markers"
+
+cat > "$NO_MKTEMP_CONFIG" <<'CONFIG'
+no-resolv
+server=127.0.0.1#6053
+user-owned-tail
+CONFIG
+smartdns_dnsmasq_remove_exact_directives "$NO_MKTEMP_CONFIG" \
+	no-resolv 'server=127.0.0.1#6053' ||
+	fail "legacy exact cleanup still requires the disabled mktemp applet"
+! grep -Fxq no-resolv "$NO_MKTEMP_CONFIG" ||
+	fail "mktemp-free legacy cleanup retained no-resolv"
+! grep -Fxq 'server=127.0.0.1#6053' "$NO_MKTEMP_CONFIG" ||
+	fail "mktemp-free legacy cleanup retained the old upstream"
+grep -Fxq user-owned-tail "$NO_MKTEMP_CONFIG" ||
+	fail "mktemp-free legacy cleanup removed user data"
+for no_mktemp_stage in "$T"/.no-mktemp-dnsmasq.conf.tmp.*; do
+	[ ! -e "$no_mktemp_stage" ] && [ ! -L "$no_mktemp_stage" ] ||
+		fail "mktemp-free DNSMasq operation leaked a staging directory"
+done
+unset -f mktemp
+[ "$dnsmasq_mktemp_calls" -eq 0 ] ||
+	fail "DNSMasq staging invoked mktemp $dnsmasq_mktemp_calls times"
+pass "all DNSMasq stage operations work with mktemp disabled"
 
 echo "SmartDNS DNSMasq configuration preservation regression: PASS"

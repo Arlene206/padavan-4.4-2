@@ -1,3 +1,11 @@
+## 2026-11-30 — Remove disabled BusyBox mktemp dependency from SmartDNS DNSMasq updates
+
+- Defect: all three atomic DNSMasq publication/removal paths in `smartdns_dnsmasq_config.sh` invoked the external `mktemp` applet. This firmware intentionally disables BusyBox `mktemp`, so SmartDNS could fail while applying or restoring its resolver block even though its own config and INI staging already used the private mkdir allocator.
+- Reuse `smartdns_temp_file_create()` / `smartdns_temp_file_cleanup()` for managed-block publication, managed-block removal and legacy exact-directive removal. The stage remains in a private 0700 sibling directory with a 0600 initial file; `cp -p` preserves the live DNSMasq mode, and final rename remains same-directory/atomic. Load the allocator before the dependent DNSMasq helper.
+- Extend the real DNSMasq preservation test to replace `mktemp` with a failing shim and exercise all three operations, including user-directive preservation and staging cleanup. The source checker rejects any `mktemp` dependency in the helper. Exact DNSMasq workflow and any applicable XY-C1 checks are pending at commit creation; no local firmware or target result claimed.
+
+---
+
 ## 2026-11-30 — Correct LPRng fallback-copy source checker
 
 - Parent main: `fd44982ee8f3f95714a26be3f3b17f5eb1807e3c`.

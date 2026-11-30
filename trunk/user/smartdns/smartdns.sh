@@ -11,18 +11,18 @@ if [ ! -r "$smartdns_process_lifecycle_lib" ]; then
     exit 1
 fi
 . "$smartdns_process_lifecycle_lib"
-smartdns_dnsmasq_config_lib="/usr/bin/smartdns_dnsmasq_config.sh"
-if [ ! -r "$smartdns_dnsmasq_config_lib" ]; then
-    echo "SmartDNS DNSMasq configuration helper is missing: $smartdns_dnsmasq_config_lib" >&2
-    exit 1
-fi
-. "$smartdns_dnsmasq_config_lib"
 smartdns_config_file_lib="/usr/bin/smartdns_config_file.sh"
 if [ ! -r "$smartdns_config_file_lib" ]; then
     echo "SmartDNS atomic config helper is missing: $smartdns_config_file_lib" >&2
     exit 1
 fi
 . "$smartdns_config_file_lib"
+smartdns_dnsmasq_config_lib="/usr/bin/smartdns_dnsmasq_config.sh"
+if [ ! -r "$smartdns_dnsmasq_config_lib" ]; then
+    echo "SmartDNS DNSMasq configuration helper is missing: $smartdns_dnsmasq_config_lib" >&2
+    exit 1
+fi
+. "$smartdns_dnsmasq_config_lib"
 smartdns_lifecycle_lock_lib="/usr/bin/smartdns_lifecycle_lock.sh"
 if [ ! -r "$smartdns_lifecycle_lock_lib" ]; then
     echo "SmartDNS lifecycle lock helper is missing: $smartdns_lifecycle_lock_lib" >&2

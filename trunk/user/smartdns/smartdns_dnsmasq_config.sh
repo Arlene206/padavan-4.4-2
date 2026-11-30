@@ -58,45 +58,46 @@ smartdns_dnsmasq_publish_managed_block()
 		*) return 1 ;;
 	esac
 
-	smartdns_tmp_file=$(mktemp "${smartdns_config_file}.tmp.XXXXXX") || return 1
+	smartdns_temp_file_create "$smartdns_config_file" || return $?
+	smartdns_tmp_file=$SMARTDNS_TEMP_FILE
 	if cp -p "$smartdns_config_file" "$smartdns_tmp_file"; then :; else
 		smartdns_status=$?
-		rm -f "$smartdns_tmp_file"
+		smartdns_temp_file_cleanup "$smartdns_tmp_file" || :
 		return "$smartdns_status"
 	fi
 	if smartdns_dnsmasq_ensure_stage_separator "$smartdns_tmp_file"; then
 		:
 	else
 		smartdns_status=$?
-		rm -f "$smartdns_tmp_file"
+		smartdns_temp_file_cleanup "$smartdns_tmp_file" || :
 		return "$smartdns_status"
 	fi
 	if printf '%s\n' '# smartdns-managed-dnsmasq-begin' >> "$smartdns_tmp_file"; then :; else
 		smartdns_status=$?
-		rm -f "$smartdns_tmp_file"
+		smartdns_temp_file_cleanup "$smartdns_tmp_file" || :
 		return "$smartdns_status"
 	fi
 	for smartdns_directive do
 		case "$smartdns_directive" in
 			''|*'
-'*) rm -f "$smartdns_tmp_file"; return 2 ;;
+'*) smartdns_temp_file_cleanup "$smartdns_tmp_file" || :; return 2 ;;
 		esac
 		if printf '%s\n' "$smartdns_directive" >> "$smartdns_tmp_file"; then :; else
 			smartdns_status=$?
-			rm -f "$smartdns_tmp_file"
+			smartdns_temp_file_cleanup "$smartdns_tmp_file" || :
 			return "$smartdns_status"
 		fi
 	done
 	if printf '%s\n' '# smartdns-managed-dnsmasq-end' >> "$smartdns_tmp_file"; then :; else
 		smartdns_status=$?
-		rm -f "$smartdns_tmp_file"
+		smartdns_temp_file_cleanup "$smartdns_tmp_file" || :
 		return "$smartdns_status"
 	fi
 	if mv -f "$smartdns_tmp_file" "$smartdns_config_file"; then
-		return 0
+		smartdns_temp_file_cleanup "$smartdns_tmp_file"
 	else
 		smartdns_status=$?
-		rm -f "$smartdns_tmp_file"
+		smartdns_temp_file_cleanup "$smartdns_tmp_file" || :
 		return "$smartdns_status"
 	fi
 }
@@ -125,24 +126,30 @@ smartdns_dnsmasq_remove_exact_directives()
 		1) ;;
 		*) return 1 ;;
 	esac
-	smartdns_tmp_file=$(mktemp "${smartdns_config_file}.tmp.XXXXXX") || return 1
+	smartdns_temp_file_create "$smartdns_config_file" || return $?
+	smartdns_tmp_file=$SMARTDNS_TEMP_FILE
 	if cp -p "$smartdns_config_file" "$smartdns_tmp_file"; then :; else
-		smartdns_status=$?; rm -f "$smartdns_tmp_file"; return "$smartdns_status"
+		smartdns_status=$?; smartdns_temp_file_cleanup "$smartdns_tmp_file" || :; return "$smartdns_status"
 	fi
 	if awk -v one="$smartdns_expected_one" -v two="$smartdns_expected_two" -v three="$smartdns_expected_three" '
 		{ line=$0; sub(/^[[:space:]]*/, "", line); sub(/[[:space:]]*$/, "", line)
 		  if (line!=one && (two=="" || line!=two) && (three=="" || line!=three)) print $0 }
 	' "$smartdns_config_file" > "$smartdns_tmp_file"; then :; else
-		smartdns_status=$?; rm -f "$smartdns_tmp_file"; return "$smartdns_status"
+		smartdns_status=$?; smartdns_temp_file_cleanup "$smartdns_tmp_file" || :; return "$smartdns_status"
 	fi
 	if cmp -s "$smartdns_config_file" "$smartdns_tmp_file"; then
-		rm -f "$smartdns_tmp_file"; return 0
+smartdns_temp_file_cleanup "$smartdns_tmp_file" || return $?
+		return 0
 	else
 		smartdns_status=$?
-		if [ "$smartdns_status" -ne 1 ]; then rm -f "$smartdns_tmp_file"; return "$smartdns_status"; fi
+		if [ "$smartdns_status" -ne 1 ]; then smartdns_temp_file_cleanup "$smartdns_tmp_file" || :; return "$smartdns_status"; fi
 	fi
-	if mv -f "$smartdns_tmp_file" "$smartdns_config_file"; then return 0; else
-		smartdns_status=$?; rm -f "$smartdns_tmp_file"; return "$smartdns_status"
+	if mv -f "$smartdns_tmp_file" "$smartdns_config_file"; then
+		smartdns_temp_file_cleanup "$smartdns_tmp_file"
+	else
+		smartdns_status=$?
+		smartdns_temp_file_cleanup "$smartdns_tmp_file" || :
+		return "$smartdns_status"
 	fi
 }
 
@@ -179,25 +186,31 @@ smartdns_dnsmasq_remove_managed_block()
 		invalid) return 2 ;;
 		*) return 1 ;;
 	esac
-	smartdns_tmp_file=$(mktemp "${smartdns_config_file}.tmp.XXXXXX") || return 1
+	smartdns_temp_file_create "$smartdns_config_file" || return $?
+	smartdns_tmp_file=$SMARTDNS_TEMP_FILE
 	if cp -p "$smartdns_config_file" "$smartdns_tmp_file"; then :; else
-		smartdns_status=$?; rm -f "$smartdns_tmp_file"; return "$smartdns_status"
+		smartdns_status=$?; smartdns_temp_file_cleanup "$smartdns_tmp_file" || :; return "$smartdns_status"
 	fi
 	if awk '
 		$0=="# smartdns-managed-dnsmasq-begin" { inside=1; next }
 		$0=="# smartdns-managed-dnsmasq-end" { inside=0; next }
 		!inside { print $0 }
 	' "$smartdns_config_file" > "$smartdns_tmp_file"; then :; else
-		smartdns_status=$?; rm -f "$smartdns_tmp_file"; return "$smartdns_status"
+		smartdns_status=$?; smartdns_temp_file_cleanup "$smartdns_tmp_file" || :; return "$smartdns_status"
 	fi
 	if cmp -s "$smartdns_config_file" "$smartdns_tmp_file"; then
-		rm -f "$smartdns_tmp_file"; return 0
+smartdns_temp_file_cleanup "$smartdns_tmp_file" || return $?
+		return 0
 	else
 		smartdns_status=$?
-		if [ "$smartdns_status" -ne 1 ]; then rm -f "$smartdns_tmp_file"; return "$smartdns_status"; fi
+		if [ "$smartdns_status" -ne 1 ]; then smartdns_temp_file_cleanup "$smartdns_tmp_file" || :; return "$smartdns_status"; fi
 	fi
-	if mv -f "$smartdns_tmp_file" "$smartdns_config_file"; then return 0; else
-		smartdns_status=$?; rm -f "$smartdns_tmp_file"; return "$smartdns_status"
+	if mv -f "$smartdns_tmp_file" "$smartdns_config_file"; then
+		smartdns_temp_file_cleanup "$smartdns_tmp_file"
+	else
+		smartdns_status=$?
+		smartdns_temp_file_cleanup "$smartdns_tmp_file" || :
+		return "$smartdns_status"
 	fi
 }
 
