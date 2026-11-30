@@ -47,7 +47,12 @@ for name, syscall in (
 lock_device = compact(function_body(SOURCE, "LockDevice"))
 assert "lock=Do_lock(fd,block);" in lock_device
 assert "lock=lpd_lock_device_result_with_errno(lock,errno,&err);" in lock_device
-assert "lpd_lock_device_result_with_errno" in compact(function_body(POLICY, "lpd_lock_device_result_with_errno"))
+device_errno = compact(function_body(POLICY, "lpd_lock_device_result_with_errno"))
+assert "if(!saved_errno)" in device_errno
+assert "errno=EINVAL;" in device_errno
+assert "if(lock_result<0)*saved_errno=fallback_errno>0?fallback_errno:EIO;" in device_errno
+assert "else*saved_errno=0;" in device_errno
+assert "returnlock_result;" in device_errno
 
 do_lock = compact(function_body(SOURCE, "Do_lock"))
 for call in (

@@ -1,3 +1,12 @@
+## 2026-11-30 — Correct LPRng device-lock errno checker contract
+
+- Parent main SHA: ff59d55a167f173b709320d2fff4cf84a2b22ad6.
+- Exact LPRng run #46391213286 compiled and executed every C fixture through the new LockDevice errno case successfully, including ASan/UBSan. The static checker then failed on one tautological assertion that searched a function body for the function's own name; C function bodies do not contain their declarator.
+- Replace that assertion with checks for the helper's actual body semantics: null output rejection/EINVAL, failure errno preservation with EIO normalization, success clearing the saved errno, and return-value preservation. No production source or C fixture changes.
+- Exact-head retry is required for LPRng; XY-C1 #46391213410 is still building on production SHA ff59d55a, with TRX/artifact pending at last poll.
+
+---
+
 ## 2026-11-30 — Preserve the actual LPRng device-lock fallback errno
 
 - Parent main SHA: 8e9154eaff3ffdaf3f75dd2d08c61119d63f456e.
