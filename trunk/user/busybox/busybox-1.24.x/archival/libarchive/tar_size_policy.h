@@ -25,4 +25,15 @@ bb_tar_size_to_off_t(unsigned long long value, off_t maximum, off_t *result)
 	return 0;
 }
 
+/*
+ * A PAX record's declared length is untrusted. Check it against the remaining
+ * bytes before using it to advance a pointer into the allocated header.
+ */
+static inline int
+bb_tar_pax_record_length_is_bounded(unsigned int record_length,
+                                    unsigned int remaining)
+{
+	return record_length != 0U && record_length <= remaining;
+}
+
 #endif /* BB_TAR_SIZE_POLICY_H */

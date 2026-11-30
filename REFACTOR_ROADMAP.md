@@ -1,3 +1,10 @@
+## 2026-11-30 — Bound BusyBox PAX record spans before advancing parser cursor
+
+- process_pax_hdr() previously advanced its data pointer and subtracted the untrusted decimal record length before checking whether the record fit the remaining PAX buffer. The later unsigned-underflow check rejected the record, but the out-of-object pointer arithmetic was already undefined behavior.
+- Length is now checked as nonzero and no greater than the remaining header bytes before either pointer or size changes. GNU89 boundary regression and an end-to-end malformed 4 GiB PAX-length archive followed by a valid member are added to the existing BusyBox storage workflow.
+
+---
+
 ## 2026-11-30 — Include BusyBox libarchive sources in the XY-C1 firmware trigger
 
 - Source fix SHA aa70d3224e35435e3f272a904c38e6fe9ba03036 launched the storage hotplug regression and AI handoff contract, but the XY-C1 workflow's explicit push path allowlist omitted libarchive tar production files. Therefore no exact-SHA firmware Build/TRX/artifact run was created; L3 is not claimed.

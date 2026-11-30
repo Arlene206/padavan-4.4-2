@@ -1,3 +1,10 @@
+## 2026-11-30 — Bound BusyBox PAX record spans before advancing parser cursor
+
+- process_pax_hdr() previously did p += len and sz -= len before validating an untrusted PAX record length. The later wrap check rejected oversized records, but the pointer had already been advanced outside the allocated header buffer, which is undefined C pointer arithmetic.
+- Added a bounded-span policy checked before cursor movement, GNU89 boundary cases, and an archive-level fixture with a 4 GiB declared PAX record followed by a normal member. The storage hotplug workflow already compiles and runs the shared TAR-policy tests and host BusyBox archive fixtures.
+
+---
+
 ## 2026-11-30 — Add missing XY-C1 trigger for BusyBox libarchive tar sources
 
 - The TAR-size fix commit aa70d3224e35435e3f272a904c38e6fe9ba03036 triggered storage/host CI but no XY-C1 workflow: the workflow path allowlist named several BusyBox sources but omitted archival/libarchive production files. A successful host check is not firmware L3.

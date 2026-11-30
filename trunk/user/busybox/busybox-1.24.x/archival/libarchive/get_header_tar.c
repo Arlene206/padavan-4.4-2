@@ -83,13 +83,11 @@ static void process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int g
 		len = bb_strtou(p, &end, 10);
 		/* expect errno to be EINVAL, because the character
 		 * following the digits should be a space
+		 * Validate the untrusted record length before advancing p: pointer
+		 * arithmetic beyond this bounded header buffer is undefined even if
+		 * the following unsigned-underflow check would reject the record.
 		 */
-		p += len;
-		sz -= len;
-		if (
-		/** (int)sz < 0 - not good enough for huge malicious VALUE of 2^32-1 */
-		    (int)(sz|len) < 0 /* this works */
-		 || len == 0
+		if (!bb_tar_pax_record_length_is_bounded(len, sz)
 		 || errno != EINVAL
 		 || *end != ' '
 		) {
@@ -99,6 +97,8 @@ static void process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int g
 			//		archive_handle->offset - (sz + len));
 			break;
 		}
+		p += len;
+		sz -= len;
 		/* overwrite the terminating newline with NUL
 		 * (we do not bother to check that it *was* a newline)
 		 */

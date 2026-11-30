@@ -49,12 +49,24 @@ test_rejects_invalid_output_and_limit(void)
 	assert(size == 23);
 }
 
+static void
+test_pax_record_length_is_bounded_before_cursor_advance(void)
+{
+	assert(!bb_tar_pax_record_length_is_bounded(0U, 512U));
+	assert(bb_tar_pax_record_length_is_bounded(1U, 512U));
+	assert(bb_tar_pax_record_length_is_bounded(24U, 24U));
+	assert(!bb_tar_pax_record_length_is_bounded(25U, 24U));
+	assert(!bb_tar_pax_record_length_is_bounded(UINT_MAX, 24U));
+	assert(!bb_tar_pax_record_length_is_bounded(1U, 0U));
+}
+
 int
 main(void)
 {
 	test_accepts_zero_and_representable_sizes();
 	test_rejects_values_outside_a_32_bit_off_t();
 	test_rejects_invalid_output_and_limit();
+	test_pax_record_length_is_bounded_before_cursor_advance();
 	puts("BusyBox tar size conversion regression: PASS");
 	return 0;
 }
