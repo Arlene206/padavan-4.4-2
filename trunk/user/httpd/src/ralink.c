@@ -48,6 +48,27 @@
 #include "httpd.h"
 #include "httpd_html_output_policy.h"
 #include "httpd_json_output_policy.h"
+#include "httpd_dnsmasq_lease_file_policy.h"
+
+static FILE *
+open_dnsmasq_lease_stream(void)
+{
+	int fd, saved_errno;
+	FILE *fp;
+
+	fd = httpd_open_regular_file_nofollow("/tmp/dnsmasq.leases");
+	if (fd < 0)
+		return NULL;
+
+	fp = fdopen(fd, "r");
+	if (!fp) {
+		saved_errno = errno;
+		(void)close(fd);
+		errno = saved_errno;
+	}
+	return fp;
+}
+
 
 static size_t
 mac_table_entry_limit(size_t buffer_size, size_t response_size,
@@ -228,7 +249,7 @@ ej_lan_leases(int eid, webs_t wp, int argc, char **argv)
 	//                    192.168.100.100    00:90:F5:XX:XX:XX    Padavan
 	//                    ffff:ffff:ffff:0001:0000:0000:0000:0001 Padavan
 
-	if (!(fp = fopen("/tmp/dnsmasq.leases", "r")))
+	if (!(fp = open_dnsmasq_lease_stream()))
 		return ret;
 
 	while (fgets(buff, sizeof(buff), fp)) {
@@ -267,7 +288,7 @@ ej_lan_leases(int eid, webs_t wp, int argc, char **argv)
 	ret += websWrite(wp, "\nIPv6 Address                            Host Name\n");
 	//                      ffff:ffff:ffff:0001:0000:0000:0000:0001 Padavan
 
-	fp = fopen("/tmp/dnsmasq.leases", "r");
+	fp = open_dnsmasq_lease_stream();
 	if (fp) {
 		while (fgets(buff, sizeof(buff), fp)) {
 			if (sscanf(buff, "%31s %63s %63s %63s %*s", dh_lease, dh_mac, dh_ip, dh_host) != 4)

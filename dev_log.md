@@ -1,3 +1,10 @@
+## 2026-11-30 — Harden HTTPD dnsmasq lease-file opening
+
+- The LAN lease display in `trunk/user/httpd/src/ralink.c:ej_lan_leases()` opened `/tmp/dnsmasq.leases` twice with plain `fopen()`. Because the path is in shared `/tmp`, a substituted symlink could be followed and an attacker-created FIFO could block the HTTPD request thread indefinitely.
+- Added a descriptor-based opener using `O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC`, then `fstat()` and require `S_ISREG` before returning. It clears nonblocking mode only after verifying a regular file. The HTTPD wrapper then uses `fdopen()` and closes on failure while preserving the original errno. Both IPv4 and IPv6 lease scans use this wrapper.
+- Added host regression for a readable regular file, symlink rejection, nonblocking FIFO rejection, directory rejection, missing/empty/null paths, and FD_CLOEXEC/normal read flags. Local GNU89/Werror/ASan/UBSan run PASS. Dedicated exact-head Actions and XY-C1 target Build/TRX/artifact are pending.
+- Networkmap exact host/source workflow #46446335329 PASS on parent `f42ca417`; AI docs #46446335391 failed only because prior handoff omitted `## Active task`, which this checkpoint restores. No hardware L4 claim.
+
 ## 2026-11-30 — Finish Networkmap IBOX/NBNS source matcher migration
 
 - The follow-up source checker run on `2eeb7deb` failed at the obsolete ARP cast; correction `305ec7a7` updated that token to `packet_buffer.data`.

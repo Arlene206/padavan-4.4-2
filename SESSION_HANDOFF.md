@@ -2,33 +2,33 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; main SHA at this checker follow-up parent: `305ec7a797b9b288aa291491a524e89a06dfe67d`. The correction updates remaining IBOX/NBNS source matcher strings; no product C source changed.
+- Repository: `Arlene206/padavan-4.4-2`; source baseline for this lease-file fix is main `f42ca417973511115fac20cfdf4e5c5a618a1719`.
 - Bootstrap recovery completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- No local MIPS toolchain or physical router is available.
+- No local MIPS toolchain or router hardware is available; physical L4 is unverified.
 
 ## Verified milestones
 
-- Shared POSIX `file_lock()` source SHA `fc8ec40c`: dedicated GNU89/Werror/ASan/UBSan regression #46443620309 PASS; Process inventory #46443620379, Process umbrella #46443620237, NVRAM #46443620364, MiniUPnP UDP/select/NFQUEUE and 802.1x checks passed. AI docs correction `97420581` passed #46444109747.
-- Networkmap receive alignment source SHA `73707513a48dca1857f833c783208bc1033db75d`: ARP, IBOX and NBNS buffers changed to union-aligned storage with existing 64-/512-byte capacities preserved. Test fixtures zero-initialized in `16f5e7b3`; all GNU89 host binaries passed on that SHA.
-- The Networkmap source checker had stale pre-union expectations at ARP truncation, ARP cast, IBOX recvfrom/capacity and NBNS recvfrom/capacity. Corrections landed in `2eeb7deb` and `305ec7a7`; this commit finishes the IBOX/NBNS matcher migration.
-- On `2eeb7deb`, Networkmap host binaries passed but checker failed at the old ARP cast. On `305ec7a7`, ARP cast is corrected; exact Networkmap run #46446128071 is pending at last poll. AI, MiniUPnP UDP/select/NFQUEUE and 802.1x on prior exact SHA passed.
-- XY-C1 production run #46444454946 is still associated with source SHA `73707513`; detector passed, Build was in progress at last poll, TRX/artifact pending. Do not confuse fixture-only correction workflows with L3.
+- Shared POSIX `file_lock()` reentrancy source SHA `fc8ec40c`: dedicated GNU89/Werror/ASan/UBSan regression #46443620309 PASS; Process inventory, umbrella, NVRAM, MiniUPnP UDP/select/NFQUEUE and 802.1x checks passed. AI byte-cap correction `97420581` passed #46444109747.
+- Networkmap ARP/IBOX/NBNS packet alignment source SHA `73707513a48dca1857f833c783208bc1033db75d`; test fixtures zero-initialized in `16f5e7b3`; static-checker union matcher corrections `2eeb7deb`, `305ec7a7`, `f42ca417`. Exact Networkmap run #46446335329 on `f42ca417` PASS; MiniUPnP UDP #46446335424, select #46446335463, NFQUEUE #46446335398 and 802.1x #46446335319 PASS.
+- AI docs #46446335391 failed because the current handoff omitted the required exact heading `## Active task`. This checkpoint restores the required heading and records the active lease-file task; AI docs rerun is pending.
+- XY-C1 production source run #46444454946 is tied to `73707513`: detector PASS, Build XY-C1 was in progress at last poll; TRX/artifact pending. No L3 claim yet.
 
-## Active work
+## Active task
 
-- Verify current Networkmap checker correction covers ARP, IBOX and NBNS `packet_buffer.data` use and all GNU89/Werror/ASan/UBSan tests pass.
-- Next source task: harden HTTPD LAN lease display `ej_lan_leases()` in `trunk/user/httpd/src/ralink.c` when it reads `/tmp/dnsmasq.leases`. A prior handoff called the function `lookup_dhcp_list()`; current symbol is `ej_lan_leases()`. Use `O_NOFOLLOW|O_NONBLOCK`, `fstat()`, require a regular file, and only then `fdopen()`. Test regular, symlink, FIFO, directory and missing path.
-- Do not repeat completed WSDD2, IAPP or shared file_lock audits.
+- Harden HTTPD LAN lease display `ej_lan_leases()` in `trunk/user/httpd/src/ralink.c`. The previous handoff referred to `lookup_dhcp_list()`; current source symbol is `ej_lan_leases()`. It reads `/tmp/dnsmasq.leases`, a shared-`/tmp` path that must not follow a substituted symlink or block on an attacker-created FIFO.
+- Added `httpd_open_regular_file_nofollow()`: `O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC` open; `fstat()` the opened descriptor; reject anything except a regular file; clear `O_NONBLOCK` once the file type is known. The caller wraps the validated descriptor using `fdopen()` and closes it on `fdopen()` failure without masking errno.
+- The regression creates regular, symlink, FIFO, directory and missing paths, verifies regular file reading plus close-on-exec/blocking flags, and checks empty/null paths. It ran locally with GNU89/Werror/ASan/UBSan and passed.
 
 ## Verification boundary
 
-- Parent SHA `305ec7a7`: Networkmap host suite #46446128071 still running when last checked. The previous Networkmap run #46445560919 failed only in Python source contract after every C fixture passed; its ARP cast matcher was corrected in `305ec7a7`.
-- The remaining IBOX/NBNS checker matcher corrections are in this follow-up; host re-run pending.
-- XY-C1 Build/TRX/artifact on production source SHA `73707513` remains unverified; no firmware image or hardware L4 is claimed.
+- Local host command: `cc -D_GNU_SOURCE -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer ...`; the test passed, including FIFO rejection without blocking. The exact dedicated Actions run and exact-head Python source contract are pending.
+- Exact Networkmap run #46446335329 on `f42ca417` PASS; AI docs #46446335391 failed only on missing `## Active task` heading, now restored here.
+- XY-C1 #46444454946 on production SHA `73707513` detector PASS, Build in progress at last poll, TRX/artifact pending. This lease-file source change is covered by the existing XY-C1 HTTPD wildcard path filter; its exact SHA target build remains pending after this new production-source change.
+- No MIPS/uClibc binary, XY-C1 TRX artifact or hardware behavior is claimed until Actions verifies it.
 
 ## Exact first action for the next GPT
 
-Inspect exact-head Networkmap Actions and require all C fixtures and source checker PASS. Then implement the safe regular-file open for `ej_lan_leases()` and continue another independent userland security/stability fix while remaining Actions are pending.
+Inspect the exact-head HTTPD lease-file workflow: source checker and GNU89/Werror/ASan/UBSan test must PASS. Verify AI docs and inspect exact-SHA XY-C1 Build/TRX/artifact for the lease source commit. If any step fails, inspect its logs and fix the real issue. Continue other independent userland work while Actions are pending.
 
 ## Mandatory handoff checkpoint
 
