@@ -1,3 +1,12 @@
+## 2026-11-30 — Correct BusyBox logread shared-memory attach failure check
+
+- BusyBox `logread_main()` treated `shmat()` failure as `NULL`. System V `shmat()` reports failure as `(void *)-1`; the code could therefore continue with the invalid pointer and dereference it at `shbuf->tail`, crashing the log reader instead of reporting the attach error.
+- Added a tiny shared result policy and changed logread to reject exactly the `(void *)-1` sentinel before semaphore lookup or shared-buffer access. NULL remains classified as a possible successful mapping, matching the API contract.
+- Added GNU89/Werror/ASan/UBSan tests for the failure sentinel, NULL and ordinary mapping values, plus a source-order checker and a dedicated path-filtered workflow.
+- The prior LPD printer-lock and transactional reservation suite passed exact-head LPRng #46485620902 on `a50f30540f5efd9d7910661776b83fc1ef92bc83`; XY-C1 #46485620695 was building on that predecessor at last poll. New BusyBox and firmware validation are pending on this commit.
+
+---
+
 ## 2026-11-30 — Require successful LPD busy-state publication before worker fork
 
 - After acquiring the printer lock, LPD previously ignored both `nvram_set_int_temp("MFP_busy", 1)` and `nvram_set_temp("u2ec_busyip", ...)` results, then unlocked and forked anyway. A backend failure could let another printer service observe an idle device and start a competing job.

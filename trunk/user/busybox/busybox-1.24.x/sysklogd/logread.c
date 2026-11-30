@@ -20,6 +20,7 @@
 #include <sys/ipc.h>
 #include <sys/sem.h>
 #include <sys/shm.h>
+#include "logread_shmat_policy.h"
 
 #define DEBUG 0
 
@@ -94,7 +95,7 @@ int logread_main(int argc UNUSED_PARAM, char **argv)
 
 	/* Attach shared memory to our char* */
 	shbuf = shmat(log_shmid, NULL, SHM_RDONLY);
-	if (shbuf == NULL)
+	if (!logread_shmat_result_is_valid(shbuf))
 		bb_perror_msg_and_die("can't %s syslogd buffer", "access");
 
 	log_semid = semget(KEY_ID, 0, 0);

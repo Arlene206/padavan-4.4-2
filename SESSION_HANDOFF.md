@@ -2,31 +2,32 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Main before the current source slice: `be700708511f73d81b6ed7fd4899f9ac150c8aa5`. The previous printer-state lock fix and checker now pass exact LPRng run #46485003710; current slice adds transactional reservation publication.
-- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Direct-to-main only; no branches or PRs.
+- Repository: `Arlene206/padavan-4.4-2`. Main before this BusyBox slice: `a50f30540f5efd9d7910661776b83fc1ef92bc83`; the preceding LPD printer-lock and transactional printer-reservation changes are committed and their exact LPRng workflow passed.
+- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Direct-to-main only, no branches or PRs.
 
-## Verified milestones
+## Verified milestones and exact-SHA evidence
 
-- LPD printer-state lock source fix `cafdd069beb45ba81982e0a629b1e5136327a905`, with checker correction `be700708511f73d81b6ed7fd4899f9ac150c8aa5`: exact LPRng #46485003710 PASS, including printer-lock regression and full source checker. This resolves the earlier checker failure.
-- U2EC PipeHandle index fix `8336a78ebfeab6d4be6983b0a7f8c442d0e01d8a`: exact U2EC #46484238430 PASS. Same SHA AI docs #46484238399, MiniUPnP UDP/NFQUEUE/select #46484238519/#46484238504/#46484238511, Process inventory #46484238490 and 802.1x #46484238413 PASS; NVRAM audit #46484238383 and XY-C1 #46484238553 remained in progress at last observation.
-- WSD Content-Type exact HTTP framing #46481893071, XML #46481893264, TCP #46481892995, LLMNR #46481893213, AI docs #46481892685, Process #46481892817, NVRAM #46481893408, MiniUPnP UDP/NFQUEUE/select and 802.1x passed on `c905ab64f5f6b42f325e926fae04ecdcdae2c8ff`.
+- LPD printer-state lock fix and transactional NVRAM busy-state reservation were both covered by exact LPRng SIGCHLD regression #46485620902 on `a50f30540f5efd9d7910661776b83fc1ef92bc83`; both the lock and transactional reservation GNU89/Werror/ASan/UBSan test steps passed, and the complete Python source checker passed.
+- XY-C1 #46485620695 on `a50f305...` was in the Build XY-C1 step at last poll; TRX verification and artifact upload were pending. NVRAM transaction boundary audit #46485620556 was still running its raw ioctl/caller audit.
+- U2EC PipeHandle index fix `8336a78ebfeab6d4be6983b0a7f8c442d0e01d8a`: exact U2EC #46484238430 PASS. Same SHA AI docs #46484238399, MiniUPnP UDP/NFQUEUE/select #46484238519/#46484238504/#46484238511, Process inventory #46484238490 and 802.1x #46484238413 PASS.
+- WSD Content-Type exact HTTP framing #46481893071, XML #46481893264, TCP #46481892995, LLMNR #46481893213, AI docs #46481892685, Process #46481892817, NVRAM #46481893408 and MiniUPnP/802.1x suites passed on `c905ab64f5f6b42f325e926fae04ecdcdae2c8ff`.
 - WSD Content-Length framing #46480768508 passed on `3176fd6c407809d1c4c8b0716e345b4fb7277302`; MTD bad-block mapping #46479911888 passed on `185b142a8c91a84f7fe7a83459dd1c803e66292e`; p910nd pacing #46480123149 passed on `0e718823964101dbc8b71e13be6c76d618fa608b`.
 
 ## Active task
 
-- LPD's worker admission still ignored return values from `nvram_set_int_temp("MFP_busy", 1)` and `nvram_set_temp("u2ec_busyip", ...)`, then released its cross-process printer lock and forked. Backend failure could let another printer service observe an idle device and run a competing job.
-- Added a two-step transactional publisher (busy marker, then owner metadata). If either write fails, it compensates while the printer lock remains held; no worker is forked, the accepted client is closed and the original error is preserved. Failed compensation is separately logged and does not permit another worker.
-- Added a GNU89/Werror/ASan/UBSan failure-injection regression for success, both write failures, failed busy rollback and invalid callbacks. The source checker verifies failure close/continue and success unlock ordering. Exact-head LPRng and XY-C1 checks pending for this source SHA.
+- BusyBox `logread_main()` compared the result of `shmat()` with NULL. System V `shmat()` reports failure using `(void *)-1`, so a failed mapping was not detected and the next `shbuf->tail` dereference could crash.
+- Corrected the test to reject the API's actual failure sentinel using a standalone policy helper. NULL is not rejected because it is not the documented failure return.
+- Added GNU89/Werror/ASan/UBSan policy tests, an integration checker pinning validation before semaphore lookup, and a dedicated path-filtered Actions workflow. This commit's BusyBox and XY-C1 exact-SHA Actions are pending.
 
 ## Verification boundary
 
-- New reservation policy binary passed locally with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
-- Prior exact LPRng run #46485003710 PASS covers printer lock fix and the corrected checker, but not this new transactional reservation code.
-- Current production source must pass exact-head LPRng and same-SHA XY-C1 Build/TRX/artifact; no hardware/router/printer L4 claim.
+- The standalone logread shmat policy test passed locally with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
+- The helper's contract test is host evidence only; target BusyBox/MIPS build and same-SHA XY-C1 Build/TRX/artifact remain required.
+- LPD source changes and checker passed exact LPRng #46485620902 on predecessor `a50f305...`; no physical printer/router L4 claim.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-head LPRng SIGCHLD/reliability regression, including both printer lock and reservation binaries and all source contracts. Then inspect XY-C1 Build, TRX and artifact upload for the exact production SHA. If pending, continue another independent userland security/stability slice. Do not repeat startup recovery or touch the frozen backup.
+Fetch live `main` and inspect the exact-head BusyBox logread sentinel workflow and full source checker. Then inspect XY-C1 for Build, TRX verification and artifact upload on the exact current SHA; follow the LPD/NVRAM results if still relevant. If any jobs are pending, continue another independent userland stability/security fix. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
