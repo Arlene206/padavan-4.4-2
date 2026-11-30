@@ -1309,8 +1309,7 @@ void opengt(void) {
   }
   else {
     if ((comfd = open(device, O_RDWR|O_EXCL|O_NONBLOCK|O_NOCTTY)) <0) {
-      sprintf(msg,"Can't open device %s.\n",device);
-      printf(msg);
+      fprintf(stdout,"Can't open device %s.\n",device);
       ext(1);
     }
   }
@@ -1339,16 +1338,17 @@ void opengt(void) {
     dormir(200000); /* Wait a bit (DTR raise) */
   }
 
-  sprintf(msg,"Opened %s as FD %d",device,comfd);
-  vmsg(msg);
+  if(comgt_string_appendf(msg,sizeof(msg),"Opened %s as FD %d",device,comfd)==0)
+      vmsg(msg);
+    else
+      vmsg("Opened COM device (name omitted)");
 }
 
 void opendevice(void) {
 
   if(strcmp(device,"-")!=0) {
     if ((comfd = open(device, O_RDWR|O_EXCL|O_NONBLOCK|O_NOCTTY)) < 0) {
-      sprintf(msg,"Can't open device %s.\n",device);
-      printf(msg);
+      fprintf(stdout,"Can't open device %s.\n",device);
       ext(1);
     }
   }
@@ -1406,8 +1406,10 @@ void opendevice(void) {
     dormir(200000); /* Wait a bit (DTR raise) */
   }
 
-  sprintf(msg,"Opened %s as FD %d",device,comfd);
-  vmsg(msg);
+  if(comgt_string_appendf(msg,sizeof(msg),"Opened %s as FD %d",device,comfd)==0)
+      vmsg(msg);
+    else
+      vmsg("Opened COM device (name omitted)");
 }
 
 void doopen(void) {
@@ -1791,8 +1793,12 @@ int main(int argc,char **argv) {
     sprintf(msg,"argc:%d",argc);
     vmsg(msg);
     for(aa=0;aa<argc;aa++) {
-      sprintf(msg,"argv[%d]=%s",aa,argv[aa]);
-      vmsg(msg);
+      msg[0]=0;
+      if(comgt_string_appendf(msg,sizeof(msg),"argv[%d]=",aa)==0 &&
+         comgt_string_append(msg,sizeof(msg),argv[aa])==0)
+        vmsg(msg);
+      else
+        vmsg("argv entry too long to display");
     }
     vmsg(" ---Script---");
     aa=0; b=0; ch='\n';

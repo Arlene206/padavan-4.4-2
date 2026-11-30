@@ -2,29 +2,29 @@
 
 ## Current repository state
 
-- Repository Arlene206/padavan-4.4-2. Parent main: e26318ee766a921835fbe405664ada5a3f3a8c2b. Direct-to-main only. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it. PR #1 closed/unmerged. Startup recovery is complete; do not repeat it.
-- Complete tree + single commit + non-force expected-SHA update for multi-file changes; no branches or PRs.
+- Repository Arlene206/padavan-4.4-2; parent main f747745d5b35aa961e724a1279ab081d04a25798. Direct-to-main only. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it. PR #1 remains closed/unmerged. Startup recovery is complete; do not repeat it.
+- Multi-file changes use a complete tree, single commit, and non-forced expected-SHA main update.
 
 ## Recent exact-SHA evidence
 
-- On e26318ee766a921835fbe405664ada5a3f3a8c2b: AI handoff docs #46500513566 PASS; Process inventory #46500513189 PASS; MiniUPnP select #46500513697 PASS; 802.1x #46500513450 PASS; UDP #46500513235 PASS; NFQUEUE #46500513173 PASS.
-- Comgt host #46500513279 FAIL only in Python source contract after all seven C suites passed. Failure: checker still expected the stale /etc/abc fixture even though the corrected exact-fit regression uses /etc/ab. This commit corrects that marker.
-- Same-SHA XY-C1 #46500513443 remains in progress; NVRAM audit #46500513425 remains in progress. Inspect Build/TRX/artifact before claiming firmware validation.
+- On f747745d5b35aa961e724a1279ab081d04a25798: comgt host #46500884498 completed/success; AI handoff #46500884861 completed/success; XY-C1 #46500885691 in_progress; NVRAM #46500886281 completed/success.
+- The preceding CLI/path change is in f747745d5b35aa961e724a1279ab081d04a25798; prior COM speed token source bound and the corrected path fixture are included.
+- XY-C1 needs production-input detection, Build, TRX and artifact PASS on one exact source SHA before L3.
 
 ## Active task
 
-- CLI/environment path source fix in e26318ee766a921835fbe405664ada5a3f3a8c2b: bounded COMGTDEVICE, -d, positional scriptfile, and fallback /etc/comgt path assembly.
-- Additional source audit found a separate stack overflow in the COM speed parser: it copied the bounded global 1023-byte string value into token[MAXTOKEN] (20 bytes) using strcpy. This task replaces that copy with bounded string copy and fails closed for values that cannot fit.
-- The C regression adds a canary-protected 19-byte exact-fit and 20-byte overflow test. The host source contract also fixes its stale path fixture marker and asserts the COM token copy remains bounded.
+- comgt device-open error output used sprintf(msg, "Can't open device %s...", device) followed by printf(msg). Since device is populated from COMGTDEVICE or -d, a path containing percent conversions could control the printf format string; long path values could also overflow msg before printf.
+- The fix prints device-open errors with a fixed format string, bounds the device-open success diagnostic, replaces the unbounded verbose argv formatter with bounded append, and makes all remaining printf(msg) calls use the fixed "%s" format.
+- Added regression coverage proving %n/%s percent sequences are kept as literal diagnostic data, plus source contracts for safe device/argv reporting.
 
 ## Verification boundary
 
-- The host C test suite passed all seven suites on e26318ee766a921835fbe405664ada5a3f3a8c2b; only the stale Python checker marker caused the host job failure. This commit must pass both C suite and source contract on its exact SHA before L2.
-- XY-C1 #46500513443 on the product code SHA e26318ee766a921835fbe405664ada5a3f3a8c2b is still in progress; require production input detection, Build, TRX and artifact all PASS on a single SHA for firmware L3. No MIPS/uClibc runtime or physical modem/router claim.
+- Previous exact-head comgt host and AI statuses are in the list above. This slice extends the source checker and C policy test; exact-head comgt and AI workflows must pass before L2 is claimed.
+- Same-SHA XY-C1 production build, TRX and artifact are required for L3. No MIPS/uClibc runtime or physical router L4 claim.
 
 ## Exact first action for the next GPT
 
-Fetch live main; inspect exact-head comgt host, AI docs, XY-C1 Build/TRX/artifact and NVRAM. Continue the next clear userland memory-safety fix while target CI is pending. Do not repeat startup recovery or touch the frozen backup.
+Fetch live main; inspect exact-head comgt host/source contract and AI documentation. Check same-SHA XY-C1 Build/TRX/artifact and NVRAM audit. Continue an independent userland memory-safety fix while any target CI remains pending. Never repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

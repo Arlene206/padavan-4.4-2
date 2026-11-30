@@ -401,6 +401,15 @@ static void test_com_speed_token_copy_bounds(void)
     assert(guarded.before == 0xa5 && guarded.after == 0x5a);
 }
 
+
+static void test_diagnostic_append_treats_percent_as_data(void)
+{
+    char message[16] = "device:";
+
+    assert(comgt_string_append(message, sizeof(message), "%n%s%%") == 0);
+    assert(strcmp(message, "device:%n%s%%") == 0);
+}
+
 int main(void)
 {
     test_modem_buffer_boundaries();
@@ -418,6 +427,7 @@ int main(void)
     test_command_output_composition_boundaries();
     test_path_buffer_composition_boundaries();
     test_com_speed_token_copy_bounds();
+    test_diagnostic_append_treats_percent_as_data();
     puts("comgt bounded modem GET buffer regression: PASS");
     puts("comgt bounded string composition policy regression: PASS");
     puts("comgt nonblocking serial select/read regression: PASS");
@@ -426,5 +436,6 @@ int main(void)
     puts("comgt command/output composition bounds regression: PASS");
     puts("comgt command-line path bounds regression: PASS");
     puts("comgt COM speed token copy regression: PASS");
+    puts("comgt untrusted diagnostic composition regression: PASS");
     return 0;
 }

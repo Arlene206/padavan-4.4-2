@@ -227,6 +227,19 @@ for marker in ("test_com_speed_token_copy_bounds",
                "errno == EOVERFLOW", "COM speed token copy regression"):
     require(marker in TEST, f"COM speed token regression is missing {marker}")
 
+
+require('fprintf(stdout,"Can\'t open device %s' in SOURCE,
+        "device-open error must use a fixed printf format")
+require("printf(msg)" not in SOURCE,
+        "user-controlled diagnostic text is still used as a printf format")
+require("comgt_string_append(msg,sizeof(msg),argv[aa])" in re.sub(r"\s+", "", SOURCE),
+        "verbose argv values are appended without a length check")
+require("comgt_string_appendf(msg,sizeof(msg),\"Opened %s as FD %d\"" in SOURCE,
+        "device-open success message is not formatted with bounds")
+for marker in ("test_diagnostic_append_treats_percent_as_data",
+               "device:%n%s%%", "untrusted diagnostic composition regression"):
+    require(marker in TEST, f"untrusted diagnostic regression is missing {marker}")
+
 for marker in ("capacity - used - 1", "memmove(buffer + used, suffix, suffix_length)",
                "(size_t)written >= available", "errno = EOVERFLOW"):
     require(marker in STRING_POLICY, f"string policy is missing {marker}")

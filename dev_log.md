@@ -1,3 +1,11 @@
+## 2026-11-30 — Harden comgt device-open and verbose diagnostics
+
+- Device-open failure formatting interpolated the user-controlled COMGTDEVICE/-d path into msg and then passed msg itself to printf as the format string. This allowed percent sequences in a device path to be interpreted as format directives; long paths could also overflow msg first.
+- Replaced the failure output with fprintf using a constant format, bounded the success message, changed verbose argv output to checked append, and converted remaining printf(msg) calls to printf("%s", msg).
+- Added a test proving percent conversion sequences such as %n and %s remain literal data, plus source contracts for fixed-format output and bounded argv/device diagnostics. Exact-head Actions pending.
+
+---
+
 ## 2026-11-30 — Bound COM speed token copy and correct stale checker marker
 
 - Further source review found COM speed parsing copied the global string buffer (up to 1023 characters) into token[MAXTOKEN] (20 bytes) with unchecked strcpy. A script-controlled long COM specification could overwrite adjacent parser state.
