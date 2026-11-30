@@ -16,13 +16,20 @@
 #include <sys/stat.h>
 
 static void
-test_lock_metadata_requires_one_regular_inode(void)
+test_lock_metadata_requires_owned_private_regular_inode(void)
 {
-	assert(p910nd_lock_file_metadata_valid(S_IFREG | 0600, 1));
-	assert(!p910nd_lock_file_metadata_valid(S_IFREG | 0600, 2));
-	assert(!p910nd_lock_file_metadata_valid(S_IFDIR | 0700, 1));
-	assert(!p910nd_lock_file_metadata_valid(S_IFIFO | 0600, 1));
-	assert(!p910nd_lock_file_metadata_valid(S_IFCHR | 0600, 1));
+	uid_t owner = geteuid();
+	uid_t other_owner = (owner == (uid_t)0) ? (uid_t)1 : (uid_t)0;
+
+	assert(p910nd_lock_file_metadata_valid(S_IFREG | 0600, owner, owner, 1));
+	assert(p910nd_lock_file_metadata_valid(S_IFREG | 0644, owner, owner, 1));
+	assert(!p910nd_lock_file_metadata_valid(S_IFREG | 0600, other_owner, owner, 1));
+	assert(!p910nd_lock_file_metadata_valid(S_IFREG | 0660, owner, owner, 1));
+	assert(!p910nd_lock_file_metadata_valid(S_IFREG | 0602, owner, owner, 1));
+	assert(!p910nd_lock_file_metadata_valid(S_IFREG | 0600, owner, owner, 2));
+	assert(!p910nd_lock_file_metadata_valid(S_IFDIR | 0700, owner, owner, 1));
+	assert(!p910nd_lock_file_metadata_valid(S_IFIFO | 0600, owner, owner, 1));
+	assert(!p910nd_lock_file_metadata_valid(S_IFCHR | 0600, owner, owner, 1));
 }
 
 static void
@@ -36,7 +43,8 @@ test_lock_open_rejects_symbolic_links(void)
 	target_fd = mkstemp(target);
 	assert(target_fd >= 0);
 	assert(fstat(target_fd, &status) == 0);
-	assert(p910nd_lock_file_metadata_valid(status.st_mode, status.st_nlink));
+	assert(p910nd_lock_file_metadata_valid(status.st_mode, geteuid(),
+						status.st_uid, status.st_nlink));
 	assert(close(target_fd) == 0);
 
 	/* Reserve a unique path, then replace it with a symlink. */
@@ -74,7 +82,8 @@ test_lock_metadata_detects_hard_link_aliases(void)
 	assert(link(first, second) == 0);
 	assert(stat(first, &status) == 0);
 	assert(status.st_nlink == 2);
-	assert(!p910nd_lock_file_metadata_valid(status.st_mode, status.st_nlink));
+	assert(!p910nd_lock_file_metadata_valid(status.st_mode, geteuid(),
+						status.st_uid, status.st_nlink));
 
 	assert(unlink(second) == 0);
 	assert(unlink(first) == 0);
@@ -560,7 +569,7 @@ main(void)
 	test_pidfile_open_rejects_symlink_without_truncating_target();
 	test_pidfile_open_rejects_hard_link_before_truncation();
 	test_pidfile_open_truncates_only_validated_owned_regular_file();
-	test_lock_metadata_requires_one_regular_inode();
+	test_lock_metadata_requires_owned_private_regular_inode();
 	test_lock_open_rejects_symbolic_links();
 	test_lock_metadata_detects_hard_link_aliases();
 	test_accept_retries_transient_connection_errors();

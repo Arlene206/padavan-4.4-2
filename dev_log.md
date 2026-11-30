@@ -1,3 +1,13 @@
+## 2026-11-30 — Require p910nd lock files to be owned and private
+
+- Parent main SHA: `14a27188866996859a58273240ac6102f1c76e6f`; lock policy, production open/metadata checks, GNU89 sanitizer regression, Python source contract, PR path filter, handoff and log are committed atomically in THIS commit.
+- `get_lock()` previously accepted any regular, single-link inode before taking a blocking `F_SETLKW` lock. It did not verify that the inode belonged to the daemon's effective UID or that it was not writable by group/other; an unrelated pre-created lock file could therefore be used to obstruct startup.
+- The validator now requires regular-file type, one hard link, matching effective owner and no group/other write bits. Newly created files use 0600 regardless of process umask. Regression covers owner mismatch, group/other write permission, valid private files, hard links, directories, FIFOs and character devices.
+- Exact-parent Actions PASS: LPRng #46341408412; AI docs #46341408498; Process inventory #46341408339; NVRAM audit #46341408391; MiniUPnP NFQUEUE #46341408411, select #46341408441, UDP #46341408457; 802.1x #46341408494. XY-C1 #46341408358 was still at Build XY-C1, with TRX/artifact pending at last poll.
+- No local host build, firmware TRX or physical router test is claimed. Exact-SHA p910nd regression and source contract are pending.
+
+---
+
 ## 2026-11-30 — Send LPRng ACKs as one binary byte without SIGPIPE
 
 - Parent main SHA: `74748a68290a9ecada666b6607616eda5c8d2482`; production source, socket-send regression, source integration checker, handoff and log are committed atomically in THIS commit.

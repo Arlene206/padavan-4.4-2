@@ -109,17 +109,20 @@ assert "unlink_fn(path,context)" in pid_policy
 LOCK_POLICY = (ROOT / "trunk/user/p910nd/p910nd_lock_policy.h").read_text()
 assert '#include "p910nd_lock_policy.h"' in SOURCE
 lock_policy = compact_c(LOCK_POLICY)
-assert "S_ISREG(mode)&&link_count==1;" in lock_policy
-assert "test_lock_metadata_requires_one_regular_inode" in lock_tests
+assert "S_ISREG(mode)" in lock_policy
+assert "actual_owner==owner" in lock_policy
+assert "link_count==1" in lock_policy
+assert "(mode&(S_IWGRP|S_IWOTH))==0" in lock_policy
+assert "test_lock_metadata_requires_owned_private_regular_inode" in lock_tests
 assert "test_lock_open_rejects_symbolic_links" in lock_tests
 assert "test_lock_metadata_detects_hard_link_aliases" in lock_tests
 
 lock_start = SOURCE.index("int get_lock(")
 lock_end = SOURCE.index("/* Initializes the buffer", lock_start)
 lock_source = compact_c(SOURCE[lock_start:lock_end])
-assert "open(lockname,O_CREAT|O_RDWR|O_NOFOLLOW,0666)" in lock_source
+assert "open(lockname,O_CREAT|O_RDWR|O_NOFOLLOW,0600)" in lock_source
 assert "fstat(fd,&status)" in lock_source
-assert "p910nd_lock_file_metadata_valid(status.st_mode,status.st_nlink)" in lock_source
+assert "p910nd_lock_file_metadata_valid(status.st_mode,geteuid(),status.st_uid,status.st_nlink)" in lock_source
 assert "fcntl(fd,F_SETLKW,&lplock)" in lock_source
 assert "lockfd=fd;" in lock_source
 assert "close(fd);" in lock_source

@@ -33,20 +33,21 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Fix the LPRng socket ACK path so it sends an exact binary byte and is safe when the peer disconnects:
+Harden p910nd printer lock metadata so a pre-created foreign or shared-writable inode cannot indefinitely block the daemon:
 
-- `send_ack_packet()` currently derives the length with `strlen()`; the valid zero ACK is therefore sent as a zero-length write instead of the required single NUL byte.
-- It also passes `lpd_system_write` to the socket-send retry helper. That adapter calls `write()`, which can deliver SIGPIPE and terminate the worker if a client closes while the ACK is being sent. LPRng already has `lpd_system_send`, which uses `MSG_NOSIGNAL` and returns EPIPE for normal cleanup.
-- Send one `unsigned char` using `sizeof(ack_byte)` via `lpd_system_send`; reject a null or negative socket handle before dereferencing it. Add a GNU89/Werror regression proving a zero-valued ACK remains a one-byte payload and extend the existing SIGCHLD/send integration contract to pin the production adapter and byte length.
-- Existing LPRng SIGCHLD workflow already path-filters `lpd.c`, the socket-send regression, and `scripts/check_lprng_sigchld.py`; no workflow edits are needed.
+- `get_lock()` opened `/var/lock/p910%d` with mode 0666 and only checked regular-file type plus single link. It did not verify inode ownership or disallow group/other write bits before calling blocking `F_SETLKW`.
+- A pre-created regular inode owned by another identity could therefore be accepted as the daemon's singleton lock; a process holding a write lock on that inode could prevent p910nd from starting. Shared-writable lock files also expose the lock inode to unrelated writers.
+- Require the lock inode to be regular, single-link, owned by `geteuid()`, and not group/other writable. Create new lock files with mode 0600 so a permissive umask cannot expose them.
+- Extend the GNU89/Werror ASan/UBSan policy regression to cover foreign ownership, group/other writable modes, valid owner/private files, hard links and non-regular objects. The existing workflow had the lock-header path in push filters; add it to PR filters too.
 
 ## Verification boundary
 
-- Latest completed source-head checks on `5b6d77b9a787ec7856eeabd9e81704ffea410cdd`: UDPXY workflow #46340655868 PASS (request parser, RTP bounds/padding sanitizer test, HTTP complete-send test and source contract); Process inventory #46340655849 PASS; MiniUPnP select #46340655845 PASS; 802.1x #46340655843 PASS; MiniUPnP NFQUEUE #46340655808 PASS; MiniUPnP UDP #46340655917 PASS.
-- Restoring the full root `dev_log.md` window plus the RTP implementation/fixture records committed at `74748a68290a9ecada666b6607616eda5c8d2482`; AI handoff workflow #46340920303 PASS on this exact parent.
-- NVRAM transaction audit #46340655831 PASS, including the raw userland ioctl/kernel API caller audit.
-- XY-C1 firmware validation #46340655819 remains IN_PROGRESS at `Build XY-C1` on exact source SHA `5b6d77b`; setup/input detector/musl sys-queue checks pass, TRX verification and artifact upload are pending. The next source commit may cause the firmware workflow to rerun.
-- No local cross-compile, firmware TRX or physical router L4 is claimed. The frozen backup remains untouched.
+- Parent main SHA: `14a27188866996859a58273240ac6102f1c76e6f`.
+- LPRng SIGCHLD/socket-send regression #46341408412 PASS, including fork/reaper policy, SIGPIPE handling, and the binary zero-ACK production-source contract.
+- AI handoff documentation #46341408498 PASS; root `dev_log.md` window remains complete (60 dated records) with archive shards unchanged.
+- Process inventory/fail-closed regression #46341408339 PASS; NVRAM transaction audit #46341408391 PASS; MiniUPnP NFQUEUE #46341408411 PASS; select #46341408441 PASS; UDP receive #46341408457 PASS; 802.1x #46341408494 PASS.
+- XY-C1 firmware validation #46341408358 is IN_PROGRESS on the parent. At last poll, all setup and source-input checks passed and `Build XY-C1` remained in progress; TRX verification and artifact upload were pending. Do not report firmware success before Build, TRX and artifact steps complete.
+- No local cross-build, TRX validation or physical-router L4 is claimed. Frozen backup remains untouched.
 
 ## Mandatory handoff checkpoint
 
@@ -59,10 +60,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Verify the exact-SHA LPRng SIGCHLD/socket-send workflow: require the existing disconnect/SIGPIPE test, new zero-ACK byte regression, and Python production-source contract to pass.
-2. Inspect XY-C1 #46340655819 final Build/TRX/artifact status; pending or skipped steps are not success.
-3. Continue another independent userland reliability/security source fix while unrelated Actions run; repair exact-SHA failures rather than waiting.
-4. Preserve the frozen backup; do not repeat bootstrap recovery or PR #1 review.
+1. Inspect exact-SHA p910nd SIGPIPE workflow after the lock-policy change; require GNU89/-Werror ASan/UBSan tests and the production lock-source contract to pass.
+2. Check XY-C1 #46341408358 final Build, TRX verification, artifact upload and run conclusion.
+3. Continue another independent cross-userland reliability/security fix while unrelated Actions are pending; repair exact-SHA failures instead of waiting.
+4. Preserve the frozen backup; do not repeat bootstrap recovery or closed PR #1 review.
 
 ## Mandatory end-of-session handoff checkpoint
 

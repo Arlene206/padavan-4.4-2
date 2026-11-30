@@ -5,14 +5,18 @@
 #include <sys/types.h>
 
 /*
- * The lock must refer to one regular inode with one directory entry. O_NOFOLLOW
- * rejects a symbolic link at open time; this metadata check rejects devices,
- * directories, FIFOs and hard-linked aliases after the descriptor is opened.
+ * A printer lock must be one regular, single-link inode owned by the daemon
+ * identity and not writable by group/other. O_NOFOLLOW rejects symlinks
+ * before this descriptor metadata check.
  */
 static inline int
-p910nd_lock_file_metadata_valid(mode_t mode, nlink_t link_count)
+p910nd_lock_file_metadata_valid(mode_t mode, uid_t owner,
+				uid_t actual_owner, nlink_t link_count)
 {
-	return S_ISREG(mode) && link_count == 1;
+	return S_ISREG(mode) &&
+	       actual_owner == owner &&
+	       link_count == 1 &&
+	       (mode & (S_IWGRP | S_IWOTH)) == 0;
 }
 
 #endif

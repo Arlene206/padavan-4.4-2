@@ -300,17 +300,19 @@ int get_lock(int lpnumber)
 	}
 
 	/*
-	 * Do not follow a planted lock-file symlink or lock a special file.
-	 * Reject multiply-linked files so the lock inode has one private name.
+	 * Do not follow a planted symlink, lock an unrelated user's inode, or
+	 * permit group/other writers to hold the singleton lock indefinitely.
+	 * Newly created lock files are private even when the process umask is 0.
 	 */
-	fd = open(lockname, O_CREAT | O_RDWR | O_NOFOLLOW, 0666);
+	fd = open(lockname, O_CREAT | O_RDWR | O_NOFOLLOW, 0600);
 	if (fd < 0) {
 		dolog(LOGOPTS, "%s: %m\n", lockname);
 		return 0;
 	}
 	if (fstat(fd, &status) < 0)
 		goto fail;
-	if (!p910nd_lock_file_metadata_valid(status.st_mode, status.st_nlink)) {
+	if (!p910nd_lock_file_metadata_valid(status.st_mode, geteuid(),
+					     status.st_uid, status.st_nlink)) {
 		errno = EINVAL;
 		goto fail;
 	}
