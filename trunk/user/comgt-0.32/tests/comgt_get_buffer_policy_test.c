@@ -192,6 +192,90 @@ static void test_comgt_select_read_byte_rejects_bad_descriptors(void)
 }
 
 
+struct injected_write_state {
+    int calls;
+    unsigned char value;
+};
+
+static struct injected_write_state injected_write;
+
+static ssize_t
+retry_once_writer(int fd, const void *buffer, size_t count)
+{
+    const unsigned char *value = (const unsigned char *)buffer;
+
+    (void)fd;
+    assert(count == 1);
+    ++injected_write.calls;
+    if (injected_write.calls == 1) {
+        errno = EINTR;
+        return -1;
+    }
+    injected_write.value = value[0];
+    return 1;
+}
+
+static ssize_t
+fail_write_writer(int fd, const void *buffer, size_t count)
+{
+    (void)fd;
+    (void)buffer;
+    (void)count;
+    errno = EPIPE;
+    return -1;
+}
+
+static ssize_t
+zero_write_writer(int fd, const void *buffer, size_t count)
+{
+    (void)fd;
+    (void)buffer;
+    (void)count;
+    return 0;
+}
+
+static void
+test_comgt_write_byte_retries_interruption(void)
+{
+    int pipe_fds[2];
+    unsigned char received = 0;
+
+    injected_write.calls = 0;
+    injected_write.value = 0;
+    assert(comgt_write_byte_with(7, 0xa5, retry_once_writer) == 1);
+    assert(injected_write.calls == 2);
+    assert(injected_write.value == 0xa5);
+
+    assert(pipe(pipe_fds) == 0);
+    assert(comgt_write_byte(pipe_fds[1], 0x80) == 1);
+    assert(read(pipe_fds[0], &received, 1) == 1);
+    assert(received == 0x80);
+    assert(close(pipe_fds[0]) == 0);
+    assert(close(pipe_fds[1]) == 0);
+}
+
+static void
+test_comgt_write_byte_reports_real_errors(void)
+{
+    errno = 0;
+    assert(comgt_write_byte_with(7, 'x', fail_write_writer) == -1);
+    assert(errno == EPIPE);
+
+    errno = 0;
+    assert(comgt_write_byte_with(7, 'x', zero_write_writer) == -1);
+    assert(errno == EIO);
+
+    errno = 0;
+    assert(comgt_write_byte_with(-1, 'x', retry_once_writer) == -1);
+    assert(errno == EINVAL);
+
+    errno = 0;
+    assert(comgt_write_byte_with(7, 'x', NULL) == -1);
+    assert(errno == EINVAL);
+}
+
+
+
 struct guarded_waitfor_state {
     unsigned char before;
     struct comgt_waitfor_state state;
@@ -452,6 +536,8 @@ int main(void)
     test_string_policy_rejects_invalid_inputs();
     test_comgt_select_read_byte_policy();
     test_comgt_select_read_byte_rejects_bad_descriptors();
+    test_comgt_write_byte_retries_interruption();
+    test_comgt_write_byte_reports_real_errors();
     test_waitfor_pattern_boundaries();
     test_waitfor_incremental_and_case_insensitive_match();
     test_waitfor_sliding_window_and_partial_prefix();

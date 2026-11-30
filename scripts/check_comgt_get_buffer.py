@@ -111,6 +111,19 @@ for marker in ("test_comgt_select_read_byte_policy",
     require(marker in TEST, f"COM select/read regression is missing {marker}")
 
 
+for marker in ("comgt_write_byte_with", "written < 0 && errno == EINTR",
+                "written == 1", "errno = EIO"):
+    require(marker in IO_POLICY, f"COM serial write policy is missing {marker}")
+require("comgt_write_byte(comfd,(unsignedchar)ch)" in
+        re.sub(r"\s+", "", SOURCE),
+        "writecom bypasses the EINTR-safe serial write helper")
+for marker in ("test_comgt_write_byte_retries_interruption",
+               "test_comgt_write_byte_reports_real_errors",
+               "retry_once_writer", "errno == EPIPE",
+               "errno == EIO"):
+    require(marker in TEST, f"COM serial write regression is missing {marker}")
+
+
 waitfor_match = re.search(r"(?m)^int dowaitfor\(void\)\s*\{", SOURCE)
 require(waitfor_match is not None, "dowaitfor definition is missing")
 waitfor_end = SOURCE.index("\n/* Parse script for", waitfor_match.start())

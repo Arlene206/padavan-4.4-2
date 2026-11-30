@@ -255,7 +255,7 @@ void writecom(char *text) {
   char ch;
   for(a=0;a<strlen(text);a++) {
     ch=text[a];
-    res=write(comfd,&ch,1);
+    res=comgt_write_byte(comfd,(unsigned char)ch);
     if(senddelay) dormir(senddelay);
     if(res!=1) {
       serror("Could not write to COM device",1);
