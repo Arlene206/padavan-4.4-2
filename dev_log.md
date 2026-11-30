@@ -1,3 +1,11 @@
+## 2026-11-30 — Correct MTD save source-contract assertions
+
+- Parent main SHA: `e5e3c06fce191fa817bb0f643e38ab1084e33b80`; this atomic follow-up changes only the MTD checker and handoff, roadmap and root log.
+- The first MTD checker follow-up contained contradictory assertions: it required `result=1` in `func_save()` and later prohibited `result=1` in the same function. Removed the stale prohibition. The contract now requires the global first-error state, final `return "$result"`, absence of a local-only `save_status`, and a unique per-process hash-temp suffix.
+- The exact MTD shell/runtime rerun is pending on the corrected SHA. The previous exact runtime attempt #46344059589 established that the local-only status version failed the injected MTD-write regression; the production code now retains the established CLI global result.
+- No local shell or physical flash test is claimed.
+
+---
 ## 2026-11-30 — Preserve MTD CLI result while returning helper status
 
 - Parent main SHA: `b8a84562180d73d5859e275e08ea54700eb5a7b6`; MTD helper correction, source contract, module status, handoff and root log are one atomic commit.

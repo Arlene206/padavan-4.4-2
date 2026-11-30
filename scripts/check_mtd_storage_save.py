@@ -19,7 +19,7 @@ assert 'return "$result"' in save
 assert save.rstrip().endswith('return "$result"'), "cleanup must not overwrite the MTD save result"
 assert 'hash_tmp="${hsh}.tmp.' + chr(36) * 2 + '"' in save, "hash staging name must be unique per process"
 assert "local fsz hash_tmp save_status=0" not in save
-assert "result=1" not in save, "func_save must use its own status accumulator"
+assert "save_status" not in save, "helper and CLI must share the global result contract"
 assert 'MTD_WRITE_FAIL=1 run_mtd save' in test
 assert 'MTD failure unexpectedly succeeded' in test
 assert 'MTD storage save retry regression: PASS' in test

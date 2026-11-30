@@ -46,14 +46,14 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 Correct and verify the MTD save helper status without bypassing its established CLI result contract:
 
-- The existing command path records failures in global `result`, and the script exits with `exit $result`; preserve this first-error channel. The first implementation changed `func_save()` to a local-only accumulator and the exact MTD test caught that it failed to update the CLI global.
+- The existing command path records failures in global `result`, and the script exits with `exit $result`; preserve this first-error channel. The first implementation changed `func_save()` to a local-only accumulator and the exact MTD test caught that it failed to update the CLI global. The follow-up checker also had contradictory assertions that both required and prohibited `result=1`; the contradiction is removed here.
 - `func_save()` now sets `result=1` on staging, compression, MTD write, hash-checkpoint or cleanup failures and returns `"$result"` after cleanup, so both the script CLI and any direct helper caller see the failure. The hash checkpoint temp name retains its PID suffix.
 - The dedicated `.github/workflows/mtd-storage-save-retry.yml` runs shell syntax, existing `mtd_storage_save_retry.sh` (injected failed flash write → nonzero command → retry success → unchanged save suppressed), and Python source/CLI contract.
 - The XY-C1 firmware workflow watches `trunk/user/scripts/files/sbin/mtd_storage.sh`; verify Build/TRX/artifact on the same production source SHA.
 ## Verification boundary
 
 - Parent SHA for the corrected MTD helper: `b8a84562180d73d5859e275e08ea54700eb5a7b6`.
-- Initial MTD workflow #46344059589 FAILED at runtime: shell syntax passed, but the injected MTD write failure was reported as success because the first patch only changed a local status while `exit $result` uses the global. This correction restores global status propagation and the function return.
+- Initial MTD workflow #46344059589 FAILED at runtime: shell syntax passed, but the injected MTD write failure was reported as success because the first patch only changed a local status while `exit $result` uses the global. This correction restores global status propagation and the function return. The corrected source checker now requires the global flag and helper return while rejecting the local-only variable.
 - Redsocks #46343680221 and AI docs #46343680242 PASS on `8c24cdf7`; MiniUPnP UDP #46343680215, select #46343680230, NFQUEUE #46343680231 and 802.1x #46343680323 PASS.
 - Exact corrected MTD rerun and same-SHA XY-C1 #46344059752 Build/TRX/artifact remain pending. TTYD XY-C1 #46343099111 was still in progress at Build when last checked.
 - No local shell/flash test or physical router storage write is claimed. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; legacy PR #1 remains closed/unmerged and preservation-only.
@@ -68,7 +68,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-SHA MTD save retry workflow after restoring global `result` propagation: require injected MTD write failure to return nonzero, successful retry, unchanged-save suppression and Python source contract to pass.
+1. Inspect the exact-SHA rerun of MTD save retry after correcting global `result` propagation and the contradictory checker assertion; require injected write failure to return nonzero, retry success, unchanged-save suppression and source contract to pass.
 2. Inspect exact-SHA XY-C1 Build, TRX verification and artifact upload for `mtd_storage.sh`; do not count skipped or pending steps as PASS.
 3. If both gates pass, continue with another independent userland reliability/security defect; if either fails, diagnose from the exact job log and fix atomically.
 4. Do not repeat Redsocks country-zone publication, ttyd port-zero, infosvr transaction-ID, Networkmap, p910nd or LPRng work. Preserve the frozen backup.
