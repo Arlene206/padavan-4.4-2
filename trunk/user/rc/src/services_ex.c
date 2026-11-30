@@ -289,6 +289,19 @@ arpbind_apply_ethers_snapshot(
 		snapshot, dnsmasq_static_arp_command, NULL);
 }
 
+/*
+ * Restoring the last known-good set is compensating recovery, not a new
+ * generation transaction: keep successful entries and continue attempting
+ * all remaining entries if one kernel ARP add fails.
+ */
+static int
+arpbind_restore_ethers_snapshot(
+	const struct dnsmasq_static_arp_snapshot *snapshot)
+{
+	return dnsmasq_static_arp_snapshot_restore(
+		snapshot, dnsmasq_static_arp_command, NULL);
+}
+
 struct ip4_items_t {
 	in_addr_t ip4;
 	int count;
@@ -1651,7 +1664,7 @@ dnsmasq_static_host_restore_previous(
 			logmessage(LOGNAME, "cannot remove partially applied new static ARP ownership (status=%d)", clear_status);
 		}
 	}
-	arp_status = arpbind_apply_ethers_snapshot(previous);
+	arp_status = arpbind_restore_ethers_snapshot(previous);
 	if (arp_status != 0) {
 		if (!result)
 			result = arp_status;

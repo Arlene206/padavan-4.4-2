@@ -1,3 +1,11 @@
+## 2026-11-29 — Preserve partial progress while restoring previous static ARP bindings
+
+- Parent main SHA: 5153a741b5c3fb7a649fd7fad899c1b7b22e78db. dnsmasq_static_host_restore_previous() used arpbind_apply_ethers_snapshot(previous), whose all-or-nothing transaction deleted earlier successful restore additions and stopped issuing commands when a later old binding failed. That made rollback itself less complete.
+- Added dnsmasq_static_arp_snapshot_restore(): prevalidates the entire saved snapshot, then tries every previous binding without deleting successful earlier restorations, returning the first error. New-generation ARP publication remains on the existing transactional apply/undo path.
+- Added a fake-command regression where the middle restore fails: all three adds are attempted, the first and third successful additions are retained (no rollback deletes), and invalid snapshots still fail before side effects. Wired source-call-path assertions into dnsmasq-lifecycle.yml.
+- On parent SHA 5153a74, manual resolver route #46326847319 and DNSMasq lifecycle #46326847317 PASS; AI docs #46326847391 failed only on the exact '## Current repository state' heading and this slice corrects it. Matching XY-C1 #46326847312 remained in progress at write time.
+
+---
 ## 2026-11-29 — Repair manual LAN resolver rollback CI contracts
 
 - Parent main SHA: daabe8d786bb6f46a1f23308c694f1332b2f982c. Exact route #46326593590 failed because the checker searched for a quote-terminated diagnostic phrase, but the C log string continues with status/path formatting. The assertions now search stable phrase prefixes in original source text.

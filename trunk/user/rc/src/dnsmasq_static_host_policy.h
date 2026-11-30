@@ -486,4 +486,61 @@ dnsmasq_static_arp_snapshot_apply(
 }
 
 
+/*
+ * Restore a previous ownership snapshot on a best-effort basis.
+ *
+ * This is intentionally different from applying a new generation: rollback
+ * must keep every successful restoration and continue after an individual
+ * failed arp -s command. Undoing earlier successful restores after one later
+ * failure would leave even fewer of the previous bindings available.
+ */
+static inline int
+dnsmasq_static_arp_snapshot_restore(
+	const struct dnsmasq_static_arp_snapshot *snapshot,
+	dnsmasq_static_arp_command_fn command, void *context)
+{
+	char compact_macs[DNSMASQ_STATIC_ARP_MAX][13];
+	const char *ips[DNSMASQ_STATIC_ARP_MAX];
+	const char *macs[DNSMASQ_STATIC_ARP_MAX];
+	size_t i, j, out;
+	int result = 0, status;
+
+	if (!snapshot || snapshot->count > DNSMASQ_STATIC_ARP_MAX)
+		return EINVAL;
+	if (snapshot->count == 0)
+		return 0;
+	if (!command)
+		return EINVAL;
+
+	/* Validate and convert the whole snapshot before touching kernel state. */
+	for (i = 0; i < snapshot->count; i++) {
+		const char *saved_mac = snapshot->entries[i].mac;
+
+		if (!dnsmasq_static_arp_ipv4_is_valid(snapshot->entries[i].ip) ||
+		    !dnsmasq_static_arp_mac_is_valid(saved_mac))
+			return EINVAL;
+		out = 0;
+		for (j = 0; j < 17; j++) {
+			if (saved_mac[j] == ':')
+				continue;
+			if (out >= sizeof(compact_macs[i]) - 1)
+				return EINVAL;
+			compact_macs[i][out++] = saved_mac[j];
+		}
+		compact_macs[i][out] = '\0';
+		if (!dnsmasq_static_mac_is_valid(compact_macs[i]))
+			return EINVAL;
+		ips[i] = snapshot->entries[i].ip;
+		macs[i] = compact_macs[i];
+	}
+
+	for (i = 0; i < snapshot->count; i++) {
+		status = command(ips[i], macs[i], 1, context);
+		if (status != 0 && result == 0)
+			result = status < 0 ? EIO : status;
+	}
+	return result;
+}
+
+
 #endif /* PADAVAN_DNSMASQ_STATIC_HOST_POLICY_H */

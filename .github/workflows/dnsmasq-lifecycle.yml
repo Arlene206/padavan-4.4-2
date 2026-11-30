@@ -846,6 +846,12 @@ jobs:
           dnsmasq_safe_read_helper = Path("trunk/user/rc/src/dnsmasq_safe_read.h").read_text()
           assert '#include "dnsmasq_dhcp_range_policy.h"' in services
           assert '#include "dnsmasq_static_host_policy.h"' in services
+          arp_restore = function_body(services, "arpbind_restore_ethers_snapshot(")
+          static_host_restore = function_body(services, "dnsmasq_static_host_restore_previous(")
+          assert "dnsmasq_static_arp_snapshot_restore(" in arp_restore
+          assert "arpbind_restore_ethers_snapshot(previous)" in static_host_restore
+          assert "arpbind_apply_ethers_snapshot(previous)" not in static_host_restore
+          assert "test_static_arp_snapshot_restore_continues_after_failure" in static_mac_test
           arp_clear = function_body(
               services, "arpbind_clear(const struct dnsmasq_static_arp_snapshot *owned)")
           assert "dnsmasq_static_arp_header_is_valid(buffer)" in arp_clear
