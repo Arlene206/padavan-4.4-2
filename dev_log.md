@@ -1,3 +1,11 @@
+## 2026-11-30 — Preserve AP relay publisher no-replace semantics
+
+- Parent main SHA: `31e4efec328ebef2711a9c8b24a313a47223b234`.
+- Review of the original AP helper showed publication was intentionally no-replace: its final `ln` failed if the destination already existed. The mktemp migration had introduced an unnecessary pre-publication `rm` of an existing regular target, changing that contract and creating a data-loss window.
+- Restore fail-closed no-replace behavior: reject any pre-existing target and retain hard-link creation as the race-safe final publication operation. Add a regression that proves an existing configuration remains unchanged.
+
+---
+
 ## 2026-11-30 — Run PID-reuse regression against the synthetic procfs inventory
 
 - Parent main SHA: `ce6f2edf1888a533a50d68dec3d99c7869e6ce0d`.

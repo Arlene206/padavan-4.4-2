@@ -92,16 +92,9 @@ ap_publish_tmp_config()
 		logger -t "AP 中继" "无法限制配置文件权限：$_ap_publish_destination"
 		return 1
 	fi
-	if [ -L "$_ap_publish_destination" ] ||
-	   { [ -e "$_ap_publish_destination" ] && [ ! -f "$_ap_publish_destination" ]; }; then
+	if [ -L "$_ap_publish_destination" ] || [ -e "$_ap_publish_destination" ]; then
 		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
-		logger -t "AP 中继" "拒绝替换符号链接或非普通配置文件：$_ap_publish_destination"
-		return 1
-	fi
-	if [ -e "$_ap_publish_destination" ] &&
-	   ! rm -f "$_ap_publish_destination"; then
-		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
-		logger -t "AP 中继" "无法移除旧配置文件：$_ap_publish_destination"
+		logger -t "AP 中继" "拒绝覆盖已存在的配置路径：$_ap_publish_destination"
 		return 1
 	fi
 	# Exclusive link publication rejects a path planted after the no-follow check.
@@ -280,16 +273,9 @@ ap_publish_tmp_config()
 		logger -t "AP 中继" "无法限制配置文件权限：$_ap_publish_destination"
 		return 1
 	fi
-	if [ -L "$_ap_publish_destination" ] ||
-	   { [ -e "$_ap_publish_destination" ] && [ ! -f "$_ap_publish_destination" ]; }; then
+	if [ -L "$_ap_publish_destination" ] || [ -e "$_ap_publish_destination" ]; then
 		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
-		logger -t "AP 中继" "拒绝替换符号链接或非普通配置文件：$_ap_publish_destination"
-		return 1
-	fi
-	if [ -e "$_ap_publish_destination" ] &&
-	   ! rm -f "$_ap_publish_destination"; then
-		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
-		logger -t "AP 中继" "无法移除旧配置文件：$_ap_publish_destination"
+		logger -t "AP 中继" "拒绝覆盖已存在的配置路径：$_ap_publish_destination"
 		return 1
 	fi
 	# Exclusive link publication rejects a path planted after the no-follow check.

@@ -67,6 +67,11 @@ AP_TEST_FAIL_ALL_STAGES=0
 
 printf 'first profile\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
 [ "$(cat "$TMP_DIR/ap2g5g.txt")" = "first profile" ]
+if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'overwrite attempt\n'; then
+	echo "AP publisher overwrote an existing configuration path" >&2
+	exit 1
+fi
+[ "$(cat "$TMP_DIR/ap2g5g.txt")" = "first profile" ]
 [ "$(stat -c %a "$TMP_DIR/ap2g5g.txt")" = 600 ]
 printf 'second profile\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
 [ "$(cat "$TMP_DIR/ap2g5g.txt")" = "second profile" ]
