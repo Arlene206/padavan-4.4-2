@@ -1,11 +1,42 @@
 #include <assert.h>
 #include <errno.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+static unsigned int read_eintr_remaining, read_eintr_seen;
+static unsigned int write_eintr_remaining, write_eintr_seen;
+
+static ssize_t
+test_hook_read(int fd, void *buffer, size_t size)
+{
+    if (read_eintr_remaining) {
+        --read_eintr_remaining;
+        ++read_eintr_seen;
+        errno = EINTR;
+        return -1;
+    }
+    return read(fd, buffer, size);
+}
+
+static ssize_t
+test_hook_write(int fd, const void *buffer, size_t size)
+{
+    if (write_eintr_remaining) {
+        --write_eintr_remaining;
+        ++write_eintr_seen;
+        errno = EINTR;
+        return -1;
+    }
+    return write(fd, buffer, size);
+}
+
+#define FIREWALL_HOOK_FILE_READ test_hook_read
+#define FIREWALL_HOOK_FILE_WRITE test_hook_write
 #include "../firewall_hook_file.h"
 static void write_text(const char *p,const char *v){FILE *f=fopen(p,"w");assert(f);assert(fputs(v,f)>=0);assert(fclose(f)==0);}
 
@@ -21,6 +52,52 @@ test_unlink_once(const char *path)
 	}
 	return unlink(path);
 }
+static unsigned int
+test_directory_entry_count(const char *path)
+{
+ DIR *dir = opendir(path);
+ struct dirent *entry;
+ unsigned int count = 0;
+ assert(dir);
+ while ((entry = readdir(dir)) != NULL)
+  if (strcmp(entry->d_name, ".") && strcmp(entry->d_name, ".."))
+   ++count;
+ assert(closedir(dir) == 0);
+ return count;
+}
+
+static void
+test_bounded_io_retries(const char *src, const char *dir,
+                        char *staged, size_t staged_size)
+{
+ read_eintr_remaining = RC_IO_MAX_EINTR_RETRIES;
+ write_eintr_remaining = RC_IO_MAX_EINTR_RETRIES;
+ read_eintr_seen = write_eintr_seen = 0;
+ assert(firewall_hook_file_stage(src,dir,".hook-",staged,staged_size) == 0);
+ assert(read_eintr_seen == RC_IO_MAX_EINTR_RETRIES);
+ assert(write_eintr_seen == RC_IO_MAX_EINTR_RETRIES);
+ assert(firewall_hook_file_remove(staged) == 0);
+
+ read_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+ write_eintr_remaining = 0;
+ read_eintr_seen = write_eintr_seen = 0;
+ errno = 0;
+ assert(firewall_hook_file_stage(src,dir,".hook-",staged,staged_size) == -1);
+ assert(errno == EINTR && read_eintr_seen == RC_IO_MAX_EINTR_RETRIES + 1U);
+ assert(staged[0] == '\\0' && test_directory_entry_count(dir) == 0);
+
+ read_eintr_remaining = 0;
+ write_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+ read_eintr_seen = write_eintr_seen = 0;
+ errno = 0;
+ assert(firewall_hook_file_stage(src,dir,".hook-",staged,staged_size) == -1);
+ assert(errno == EINTR && write_eintr_seen == RC_IO_MAX_EINTR_RETRIES + 1U);
+ assert(staged[0] == '\\0' && test_directory_entry_count(dir) == 0);
+
+ read_eintr_remaining = write_eintr_remaining = 0;
+ read_eintr_seen = write_eintr_seen = 0;
+}
+
 int main(void){
  char root[]="/tmp/firewall-hook-file-test.XXXXXX",dir[256],src[256],linkp[256],hard[256],fifo[256],sentinel[256],staged[512],buf[128];
  FILE *fp;struct stat st;int fd;
@@ -32,6 +109,7 @@ int main(void){
  assert(snprintf(fifo,sizeof(fifo),"%s/source.fifo",root)>0);
  assert(snprintf(sentinel,sizeof(sentinel),"%s/sentinel",root)>0);
  write_text(src,"#!/bin/sh\nprintf 'trusted hook\\n'\n");write_text(sentinel,"preserve-me\n");assert(chmod(src,0644)==0);
+ test_bounded_io_retries(src,dir,staged,sizeof(staged));
  assert(firewall_hook_file_stage(src,dir,".hook-",staged,sizeof(staged))==0);
  assert(stat(staged,&st)==0&&S_ISREG(st.st_mode));assert(st.st_uid==geteuid()&&(st.st_mode&0777)==0600);assert(strcmp(staged,src));
  fp=fopen(staged,"r");assert(fp&&fgets(buf,sizeof(buf),fp));assert(strcmp(buf,"#!/bin/sh\n")==0);assert(fclose(fp)==0);

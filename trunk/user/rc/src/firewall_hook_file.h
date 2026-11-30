@@ -7,6 +7,14 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "rc_io_retry_policy.h"
+
+#ifndef FIREWALL_HOOK_FILE_READ
+#define FIREWALL_HOOK_FILE_READ read
+#endif
+#ifndef FIREWALL_HOOK_FILE_WRITE
+#define FIREWALL_HOOK_FILE_WRITE write
+#endif
 #define FIREWALL_HOOK_FILE_MAX_BYTES (1024U * 1024U)
 
 static int
@@ -36,6 +44,7 @@ firewall_hook_file_stage(const char *source_path, const char *private_dir,
     int saved_errno = EINVAL;
     size_t needed, total = 0;
     ssize_t amount;
+    unsigned int read_interruptions = 0, write_interruptions = 0;
 
     if (staged_path && staged_path_size)
         staged_path[0] = '\0';
@@ -83,12 +92,13 @@ firewall_hook_file_stage(const char *source_path, const char *private_dir,
                ((source_stat.st_mode & S_IXUSR) ? S_IXUSR : 0)) != 0)
         goto fail;
     for (;;) {
-        amount = read(source_fd, buffer, sizeof(buffer));
+        amount = FIREWALL_HOOK_FILE_READ(source_fd, buffer, sizeof(buffer));
         if (amount < 0) {
-            if (errno == EINTR)
+            if (rc_io_retry_on_eintr(errno, &read_interruptions))
                 continue;
             goto fail;
         }
+        rc_io_retry_progress(&read_interruptions);
         if (amount == 0)
             break;
         total += (size_t)amount;
@@ -99,13 +109,14 @@ firewall_hook_file_stage(const char *source_path, const char *private_dir,
         {
             ssize_t offset = 0;
             while (offset < amount) {
-                ssize_t written = write(staged_fd, buffer + offset,
-                                        (size_t)(amount - offset));
+                ssize_t written = FIREWALL_HOOK_FILE_WRITE(
+                    staged_fd, buffer + offset, (size_t)(amount - offset));
                 if (written < 0) {
-                    if (errno == EINTR)
+                    if (rc_io_retry_on_eintr(errno, &write_interruptions))
                         continue;
                     goto fail;
                 }
+                rc_io_retry_progress(&write_interruptions);
                 if (written == 0) {
                     errno = EIO;
                     goto fail;

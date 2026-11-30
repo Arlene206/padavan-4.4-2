@@ -1,3 +1,14 @@
+## 2026-11-30 14:52 UTC+8 — Bound firewall hook staging EINTR retries
+
+- Parent main SHA: `e06456b29a08258e0c8843742284bb99c56b8d92`.
+- `firewall_hook_file_stage()` previously retried `read()` and private-stage `write()` indefinitely on consecutive EINTR results. A signal storm could keep firewall hook preparation running without a bound and delay firewall policy publication.
+- The source helper now uses the shared RC eight-consecutive-EINTR retry policy independently for reads and writes; successful I/O progress resets the corresponding counter. Exhaustion keeps the syscall errno and removes the incomplete staged file.
+- Expanded the existing injected-syscall regression: eight consecutive EINTR results recover on both paths; the ninth fails closed on read and write, preserves EINTR, and leaves the private stage directory empty.
+- Firewall Startup Stability #46368152623 PASS on parent `e80dd0f`; its workflow already compiles/runs this regression with GNU89, Werror, ASan and UBSan. Added `firewall_hook_file.h` to the XY-C1 push path filter, which previously omitted this production dependency.
+- USB metadata exact rerun #46368408370 and AI handoff #46368408264 PASS on checker descendant `a830a0f`. Parent XY-C1 #46368152659 for production SHA `e80dd0f` was still building. This slice's exact-head Firewall/AI/XY-C1 Actions remain pending; no local checkout/compiler, MIPS build, firmware/TRX or hardware result is claimed.
+
+---
+
 ## 2026-11-30 14:43 UTC+8 — Update USB modem metadata source contract for extended reader
 
 - Parent main SHA: `e80dd0fcf01133f81a914dfee60b9b3b0bd48c91`.

@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; direct development remains on main only.
-- Parent `main` SHA for the active RAETH RTNL teardown fix: `5088d2ef4aaa452e7ef7625d4cee39b8a0f7f07b`; this slice is its single atomic child. Prior production milestones include the VPN bounded-EINTR fix (`58121a2`), roadmap size correction (`f32403b`) and XY-C1 header path coverage (`5088d2e`). Fetch live `main` on takeover.
+- Parent `main` SHA for the active firewall hook staging EINTR fix: `e06456b29a08258e0c8843742284bb99c56b8d92`. RAETH RTNL teardown is source/L2/L3 verified; USB modem metadata and its follow-up checker now pass exact host validation. Fetch live `main` before any write.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; it is immutable and must not be modified.
 - Legacy PR #1 remains closed/unmerged; valid work was superseded/ported. No PR or development-branch workflow is authorized.
 - Recovery and branch inventory were completed once. Do not repeat completed bootstrap/protocol/branch audits absent a material live-state change.
@@ -17,6 +17,7 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 
 ## Verified source milestones
 
+- `20a8025eedd6e5ca2b290ecbefb65b4d1cdf2119`: RAETH pseudo-netdev unregister was moved out of `ndo_uninit` to avoid recursive RTNL locking. Dedicated RAETH workflow #46366406596 and AI docs #46366406665 PASS on `77ed2987`; exact-main switch CLI #46366854796 PASS on `2f17f8c`. XY-C1 #46365914516 completed `Build XY-C1`, `Verify TRX output` and artifact upload successfully on this exact production SHA. L3 is verified; physical-router L4 remains unverified.
 - `9b5412af9300837cb90592c74150cc88bc27e0ba`: DHCPv6 DUID generation now fails closed when no usable hardware identity is discovered. `gethwid()` preserves SIOCGIFCONF errors and returns ENODEV for an empty Ethernet/IEEE802 inventory; `get_duid()` refuses to publish a zero-length DUID. The GNU89/ASan/UBSan DUID policy regression and complete DHCPv6 IA publication workflow #46353404347 PASS; DHCPv6 callback retry #46353404062 and AI handoff #46353404400 PASS. XY-C1 #46353404129 is IN_PROGRESS; no Build/TRX/artifact or target-runtime claim yet.
 - `4505bfc4fd97e7b7179d8d5bede228018e99f851`: corrected the IGMPproxy source checker so the zero-upstream VIF assertions are defined before use, and restored the exact handoff phrase expected by the documentation contract. IGMPproxy workflow #46353316448 and AI handoff #46353316402 PASS. Target multicast/hardware L4 remains unverified.
 
@@ -54,29 +55,34 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-### RAETH pseudo-netdev unregister RTNL deadlock
+### USB modem metadata selection — validation follow-up
 
-- Confirmed Linux 4.4 invokes `ndo_uninit` under RTNL; RAETH previously called RTNL-acquiring `unregister_netdev()` from that callback. Production fix `20a8025eedd6e5ca2b290ecbefb65b4d1cdf2119` moves pseudo teardown into platform remove: close primary, detach GE2, unregister pseudo then primary with `unregister_netdevice()` inside one RTNL section, then free pseudo storage after unlock.
-- Exact RAETH host/source workflow #46366406596 PASS and AI documentation #46366406665 PASS on `77ed2987`. Switch CLI umbrella #46366854796 PASS on exact SHA `2f17f8c2b5fb7610234179aba35cae8bcaf49575`; stale NAPI/resource-lifetime checker assertions are resolved.
-- Same-production-source XY-C1 run #46365914516 for `20a8025e` completed Build XY-C1, TRX verification and artifact upload successfully. Cross-build/artifact verification only; no physical hardware runtime.
+- Production selector hardening is in `e80dd0fcf01133f81a914dfee60b9b3b0bd48c91`; its GNU89/Werror/ASan/UBSan identity binary and source contract now PASS together on exact rerun #46368408370. AI docs #46368408264 PASS on exact checker SHA `a830a0f`.
+- The prior failure on #46368152823 was the inline source checker looking under the compatibility wrapper name rather than `modem_node_file_read_identity_ex()`; `a830a0f` corrected that assertion. Manual index remains a valid-record hard pin; no multi-modem hardware claim.
 
-### VPN PPP lease append retry bound
+### Firewall hook staging: bound source-copy EINTR retries
 
-- `vpn_server_lease_append_record()` uses the shared eight-consecutive-EINTR retry ceiling and resets after partial-write progress in `58121a2ed2c16770789bf3334624de46b871f2ca`; exact VPN host workflow #46364509586 PASS.
-- XY-C1 trigger paths include both changed production headers since `5088d2ef4aaa452e7ef7625d4cee39b8a0f7f07b`.
-
-### USB modem node metadata selection
-
-- THIS COMMIT replaces legacy `find_modem_node()` partial `fopen/fgets` parsing with the root-owned, no-follow full identity reader. It validates the entire `pref/devnum/portid` record and publishes devnum/preference only for a selected valid candidate; manual index remains a hard pin.
-- The strict reader exposes validated `pref=0|1` through `modem_node_file_read_node_info()`; tests cover preferred, non-preferred and invalid-record output reset. Exact USB workflow and source-contract Actions are pending.
+- Parent main SHA: `e06456b29a08258e0c8843742284bb99c56b8d92`.
+- `firewall_hook_file_stage()` copies a privileged firewall hook into a private directory. Its source `read()` and staged `write()` loops previously retried consecutive `EINTR` indefinitely; repeated signals could pin firewall startup/rebuild and delay policy publication.
+- Use the shared `rc_io_retry_policy.h` budget (eight consecutive interruptions independently for read and write); successful I/O progress resets the relevant budget. Preserve terminal errno and remove the incomplete stage on exhaustion.
+- Regression injects eight EINTR results (must recover) and a ninth consecutive EINTR separately on read and write (must fail with EINTR and leave no staged file). The existing Firewall Startup Stability workflow already compiles `firewall_hook_file.c` under GNU89, Werror, ASan and UBSan.
+- XY-C1 push filters previously omitted `firewall_hook_file.h`; this slice adds the production header to the firmware input trigger so Build/TRX/artifact verification is scheduled.
+- Parent Firewall Startup Stability #46368152623 PASS; same-parent XY-C1 #46368152659 was still building at Build (TRX/artifact pending). Exact-head Firewall/AI/XY-C1 runs must be checked after this commit. Do not wait on pending runs.
+- No local MIPS build, full firmware result or router L4 claim is made.
 
 ## Verification boundary
 
 - RAETH production SHA `20a8025e` has dedicated host/source PASS, broad switch CLI PASS on `2f17f8c`, and same-source XY-C1 Build/TRX/artifact PASS. No MIPS runtime or physical router L4 result is claimed.
-- VPN lease write EINTR test/source contract PASS on exact `58121a2`.
-- USB metadata strict-reader production/test changes are committed at `e80dd0fc`. The GNU89/Werror/ASan/UBSan identity test binary PASSED on exact SHA; its following inline workflow source-contract step failed because it still inspected the old `modem_node_file_read_identity()` body instead of the new `_ex` reader. THIS COMMIT updates that contract; exact rerun pending.
-- AI handoff docs #46368152594 PASS on `e80dd0fc`. XY-C1 #46368152659 was still building on that exact SHA, including the rc source change; refresh before claiming Build/TRX/artifact.
-- Backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- USB metadata source/checker rerun #46368408370 PASS, including the strict WDM/NDIS source contract and all identity regression binaries; AI handoff #46368408264 PASS. XY-C1 #46368152659 for `e80dd0f` was still building at last poll; refresh before claiming Build/TRX/artifact.
+- Firewall hook staging EINTR source/test/XY trigger changes are this session's active slice. Host Actions and production-source XY-C1 Build/TRX/artifact must be checked on one resulting exact SHA; no result is claimed before those runs complete.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
+## Exact first action for the next GPT
+
+1. Fetch live main and inspect exact-head Firewall Startup Stability, AI handoff and XY-C1 push runs for this commit; refresh parent XY-C1 #46368152659 and resolve any failure before making L3 claims.
+2. Require the new firewall header's production-source XY-C1 Build, TRX verification and artifact upload to PASS on the same SHA; pending work does not block independent fixes.
+3. Continue cross-userland stability/security work beyond RAETH, VPN, USB modem metadata and firewall hook staging; do not repeat closed source audits.
+4. Keep the frozen backup branch immutable.
 
 ## Mandatory handoff checkpoint
 
