@@ -1,3 +1,11 @@
+## 2026-11-30 — Correct handoff heading rejected by exact-SHA documentation contract
+
+- The Ralink IAPP signal-safety source commit `53d9a36f551073c7a8d6bb9b216284c430b4ccac` passed its dedicated GNU89/Werror ASan/UBSan regression (#46442304858), Process inventory (#46442304802), Ralink lifecycle host job (#46442304951), 802.1x signal/FD_SET (#46442305105), MiniUPnP UDP (#46442305071) and MiniUPnP select (#46442304818).
+- Exact AI handoff workflow #46442304876 failed because the new checkpoint labelled the active section `## Active source fix` rather than the contract's exact `## Active task`. This follow-up restores the required heading and records exact-SHA statuses; no production-source code was changed.
+- At correction time XY-C1 #46442304960 was in ccache setup before Build/TRX/artifact; optional IAPP event-log MIPS compile under #46442304951 and NVRAM #46442304910 and NFQUEUE #46442304853 were still running. Target L3 is not claimed until the same source SHA has Build, TRX and artifact all PASS.
+
+---
+
 ## 2026-11-30 — Defer Ralink IAPP termination cleanup out of signal context
 
 - Found a signal-safety defect in `trunk/user/ralinkiappd/src/rtmpiapp.c`: SIGINT/SIGTERM invoked `IAPP_SocketClose()` from the handler. That routine walks global descriptor state, closes multiple sockets/pipes and can call `DBGPRINT`/syslog; it also updates ordinary struct state. This can interrupt the event loop during socket processing or re-enter logging.
