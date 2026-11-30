@@ -996,7 +996,8 @@ void doset(void) {
     skipspaces();
     if(script[pc]=='$' || script[pc]=='\'' || script[pc]=='"') {
       getstring();
-      strcpy(token,string);
+      if(comgt_string_copy(token,sizeof(token),string)!=0)
+      serror("COM speed specification too long",5);
     }
     else gettoken();
     a=0;

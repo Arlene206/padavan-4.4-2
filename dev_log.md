@@ -1,3 +1,12 @@
+## 2026-11-30 — Bound COM speed token copy and correct stale checker marker
+
+- Further source review found COM speed parsing copied the global string buffer (up to 1023 characters) into token[MAXTOKEN] (20 bytes) with unchecked strcpy. A script-controlled long COM specification could overwrite adjacent parser state.
+- Replaced the copy with comgt_string_copy and fail closed when the specification exceeds token capacity. Added a canary-protected 19-byte exact-fit / 20-byte overflow regression.
+- Host run #46500513279 on e26318ee766a921835fbe405664ada5a3f3a8c2b passed all seven C regression suites but failed the Python source contract because it still expected the obsolete /etc/abc path fixture; the actual corrected fixture is /etc/ab. Updated the contract to the new exact-fit fixture and added a production source assertion for COM token bounds.
+- AI docs #46500513566 PASS; XY-C1 #46500513443 and NVRAM #46500513425 were still pending at last poll.
+
+---
+
 ## 2026-11-30 — Correct comgt path regression fixture boundary
 
 - Exact host run #46500144586 failed at test_path_buffer_composition_boundaries before the source contract. The test used an 8-byte char array and expected the 8-byte payload "/etc/abc" to fit; it did not leave room for the required NUL terminator.

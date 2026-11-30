@@ -373,6 +373,34 @@ static void test_path_buffer_composition_boundaries(void)
     assert(strcmp(guarded.data, "1234567") == 0);
 }
 
+
+struct guarded_com_token {
+    unsigned char before;
+    char token[20];
+    unsigned char after;
+};
+
+static void test_com_speed_token_copy_bounds(void)
+{
+    struct guarded_com_token guarded;
+    char maximum[20];
+    char overlong[21];
+
+    guarded.before = 0xa5;
+    guarded.after = 0x5a;
+    memset(maximum, '1', sizeof(maximum) - 1);
+    maximum[sizeof(maximum) - 1] = '\0';
+    assert(comgt_string_copy(guarded.token, sizeof(guarded.token), maximum) == 0);
+    assert(strlen(guarded.token) == sizeof(guarded.token) - 1);
+
+    memset(overlong, '2', sizeof(overlong) - 1);
+    overlong[sizeof(overlong) - 1] = '\0';
+    errno = 0;
+    assert(comgt_string_copy(guarded.token, sizeof(guarded.token), overlong) == -1);
+    assert(errno == EOVERFLOW && guarded.token[0] == '\0');
+    assert(guarded.before == 0xa5 && guarded.after == 0x5a);
+}
+
 int main(void)
 {
     test_modem_buffer_boundaries();
@@ -389,6 +417,7 @@ int main(void)
     test_token_append_rejects_invalid_destinations();
     test_command_output_composition_boundaries();
     test_path_buffer_composition_boundaries();
+    test_com_speed_token_copy_bounds();
     puts("comgt bounded modem GET buffer regression: PASS");
     puts("comgt bounded string composition policy regression: PASS");
     puts("comgt nonblocking serial select/read regression: PASS");
@@ -396,5 +425,6 @@ int main(void)
     puts("comgt bounded token parser regression: PASS");
     puts("comgt command/output composition bounds regression: PASS");
     puts("comgt command-line path bounds regression: PASS");
+    puts("comgt COM speed token copy regression: PASS");
     return 0;
 }

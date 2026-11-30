@@ -2,28 +2,29 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Current main parent: df4cd7707c1a7e3828d9acb67d5e65401212475d. Direct-to-main only. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it. PR #1 remains closed/unmerged. Startup recovery is complete; do not repeat it.
-- Multi-file work uses one complete tree and one non-forced expected-SHA update to main.
+- Repository Arlene206/padavan-4.4-2. Parent main: e26318ee766a921835fbe405664ada5a3f3a8c2b. Direct-to-main only. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it. PR #1 closed/unmerged. Startup recovery is complete; do not repeat it.
+- Complete tree + single commit + non-force expected-SHA update for multi-file changes; no branches or PRs.
 
 ## Recent exact-SHA evidence
 
-- df4cd7707c1a7e3828d9acb67d5e65401212475d: AI handoff documentation contract #46500144519 PASS. Comgt host #46500144586 FAIL at the new path helper test before the Python source contract; the canary buffer is 8 bytes, so "/etc/" + "abc" is 8 payload bytes and cannot fit with its NUL. This is a test-fixture error, not a production-source failure. The test now uses "/etc/" + "ab" (7 payload bytes), then verifies the next byte is rejected.
-- Same-SHA XY-C1 run #46500144603 was at Cross-build XY-C1 firmware (job #142135617963) when last checked; TRX and artifact were pending. Its result validates the new CLI/env product source if build, TRX and artifact all pass on this same SHA.
-- Earlier comgt parser/serial/WAITFOR/token host passes: #46499043930, #46498614635. Do not conflate their status with this source commit.
+- On e26318ee766a921835fbe405664ada5a3f3a8c2b: AI handoff docs #46500513566 PASS; Process inventory #46500513189 PASS; MiniUPnP select #46500513697 PASS; 802.1x #46500513450 PASS; UDP #46500513235 PASS; NFQUEUE #46500513173 PASS.
+- Comgt host #46500513279 FAIL only in Python source contract after all seven C suites passed. Failure: checker still expected the stale /etc/abc fixture even though the corrected exact-fit regression uses /etc/ab. This commit corrects that marker.
+- Same-SHA XY-C1 #46500513443 remains in progress; NVRAM audit #46500513425 remains in progress. Inspect Build/TRX/artifact before claiming firmware validation.
 
 ## Active task
 
-- The CLI/environment path fix is committed in df4cd7707c1a7e3828d9acb67d5e65401212475d: bounded COMGTDEVICE, -d, argv scriptfile, and /etc/comgt fallback concatenation; bounded verbose status.
-- Corrected only the new test's boundary fixture: a path payload equal to the entire 8-byte test buffer had been mistakenly marked as a fitting case, despite needing a terminating NUL. Production code is unchanged in this correction.
+- CLI/environment path source fix in e26318ee766a921835fbe405664ada5a3f3a8c2b: bounded COMGTDEVICE, -d, positional scriptfile, and fallback /etc/comgt path assembly.
+- Additional source audit found a separate stack overflow in the COM speed parser: it copied the bounded global 1023-byte string value into token[MAXTOKEN] (20 bytes) using strcpy. This task replaces that copy with bounded string copy and fails closed for values that cannot fit.
+- The C regression adds a canary-protected 19-byte exact-fit and 20-byte overflow test. The host source contract also fixes its stale path fixture marker and asserts the COM token copy remains bounded.
 
 ## Verification boundary
 
-- The production source change is in df4cd7707c1a7e3828d9acb67d5e65401212475d; its own XY-C1 run #46500144603 must finish Build/TRX/artifact before claiming firmware L3.
-- The corrected helper C test rerun and source contract must pass on this correction SHA before host L2. No MIPS/uClibc runtime or physical modem/router claim.
+- The host C test suite passed all seven suites on e26318ee766a921835fbe405664ada5a3f3a8c2b; only the stale Python checker marker caused the host job failure. This commit must pass both C suite and source contract on its exact SHA before L2.
+- XY-C1 #46500513443 on the product code SHA e26318ee766a921835fbe405664ada5a3f3a8c2b is still in progress; require production input detection, Build, TRX and artifact all PASS on a single SHA for firmware L3. No MIPS/uClibc runtime or physical modem/router claim.
 
 ## Exact first action for the next GPT
 
-Fetch live main; inspect exact-head comgt host and AI runs. Check the df4cd7707c1a7e3828d9acb67d5e65401212475d XY-C1 Build/TRX/artifact and do not infer completion from Build alone. Then continue the next clear comgt/Padavan userland memory-safety slice. Do not repeat startup recovery or touch backup.
+Fetch live main; inspect exact-head comgt host, AI docs, XY-C1 Build/TRX/artifact and NVRAM. Continue the next clear userland memory-safety fix while target CI is pending. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

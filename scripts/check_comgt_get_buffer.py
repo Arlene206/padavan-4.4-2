@@ -212,8 +212,20 @@ for unsafe in ("strcpy(device,devenv)", "strcpy(device,optarg)",
                "strcat(scriptfilepath,scriptfile)"):
     require(unsafe not in compact_main, f"unbounded command-line path operation remains: {unsafe}")
 for marker in ("test_path_buffer_composition_boundaries",
-               "/etc/abc", "command-line path bounds regression"):
+               "/etc/ab", "command-line path bounds regression"):
     require(marker in TEST, f"path composition regression is missing {marker}")
+
+
+require("comgt_string_copy(token,sizeof(token),string)" in re.sub(r"\s+", "", SOURCE),
+        "COM speed string is copied into token without a size check")
+require("strcpy(token,string)" not in re.sub(r"\s+", "", SOURCE),
+        "unbounded COM speed token copy remains")
+require("COM speed specification too long" in SOURCE,
+        "overlong COM speed token does not fail closed")
+for marker in ("test_com_speed_token_copy_bounds",
+               "guarded_com_token", "sizeof(guarded.token) - 1",
+               "errno == EOVERFLOW", "COM speed token copy regression"):
+    require(marker in TEST, f"COM speed token regression is missing {marker}")
 
 for marker in ("capacity - used - 1", "memmove(buffer + used, suffix, suffix_length)",
                "(size_t)written >= available", "errno = EOVERFLOW"):
