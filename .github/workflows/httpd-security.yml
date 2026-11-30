@@ -5408,7 +5408,8 @@ jobs:
           assert 'stage_storage=$(func_mk_private_stage_dir "${dir_storage}.restore")' in restore
           assert 'if [ -z "$stage_storage" ] || [ ! -d "$stage_storage" ]; then' in restore
           assert 'while [ "$attempt" -lt 16 ]; do' in private_stage_dir
-          assert 'candidate="${prefix}.stage.$.$attempt"' in private_stage_dir
+          assert ('candidate="${prefix}.stage.$.$attempt"' in private_stage_dir or
+                  'candidate="${prefix}.stage.$.${attempt}"' in private_stage_dir)
           assert 'if (umask 077; mkdir "$candidate") 2>/dev/null; then' in private_stage_dir
           assert 'if [ -L "$parent" ] || [ ! -d "$parent" ]; then return 1; fi' in private_stage_dir
           assert 'cp -a "$tmp_storage"/. "$stage_storage"/' in restore
