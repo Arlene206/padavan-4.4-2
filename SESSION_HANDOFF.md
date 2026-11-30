@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; direct development remains on main only.
-- Current `main` head SHA at this checkpoint: `4ab712649a5d91e82904b7bad5d4cb1c022d0cd7` (strict mount-inventory parser and regression fixtures). The production parser fix is in `01ea0541dfa6664abf90d21d2b32a44975ce9ba5`; follow-up commits corrected test-only shell continuation, newline and fixture-isolation issues. SmartDNS private staging is in ancestor `efbde876753cbcc4c9c0c0fb5d41a9242d9fbab8`; DHCPv6 DUID validation is in ancestor `9b5412af9300837cb90592c74150cc88bc27e0ba`. Fetch live `main` before every write and use exact parent plus `expected_sha`.
+- Current `main` head SHA at this checkpoint: `46c34e7a06d7569b72992c571ab3769d745a75d8` (GFWList generation now preserves last-good output on unreadable or empty input and publishes a fully written sibling file atomically).
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; it is immutable and must not be modified.
 - Legacy PR #1 remains closed/unmerged; valid work was superseded/ported. No PR or development-branch workflow is authorized.
 - Recovery and branch inventory were completed once. Do not repeat completed bootstrap/protocol/branch audits absent a material live-state change.
@@ -54,20 +54,21 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-Fail-closed `/proc/mounts` inventory validation is now strict in both automount mount-owner verification and disk spindown. Previously, both AWK parsers accepted any record with at least six fields; extra fields can shift the interpretation of an untrusted/malformed record while allowing the first six fields to look valid.
+Shadowsocks GFWList generation now preserves the last-known-good DNSMasq list across source-read and output failures.
 
-- Production commit `01ea0541dfa6664abf90d21d2b32a44975ce9ba5` changes both checks to require exactly six fields. Malformed records return UNKNOWN (not "foreign owner" or "unused disk"), so automount refuses to proceed and spindown cannot reach `hdparm`.
-- Regression coverage adds extra-field mount-table fixtures to the mount-owner helper and spindown helper, plus an end-to-end check proving an extra-field inventory does not invoke `hdparm`.
-- Follow-up test-only commits fixed the added spindown test's double-escaped shell continuation (`39534fa7`), its legacy valid mount fixture's literal `\\n` (`05fd377f`), and restoration of the known-good inventory between negative and hdparm-status test cases (`4ab71264`). Commit `0870a6ed` adds per-stage progress messages to the spindown regression.
+- The complete GFW input is consumed before output staging begins; a missing or unreadable source exits before touching the published list.
+- An empty/no-valid-domain source is rejected before staging, preventing an accidental zero-line list from wiping the previous generated DNSMasq entries.
+- `dnsmasq_dom_dir.sh --stage` uses bounded exclusive `mkdir` attempts to allocate a unique sibling staging directory, owner-verified mode 0700, without BusyBox `mktemp`.
+- Lua checks stage-file open/write/close results, sets mode 0644, and atomically publishes with same-directory `os.rename()`. Failure paths remove the stage and retain the prior published file.
+- The adversarial shell test checks stage locality, unique allocation, ownership and mode. Static contracts enforce read-before-stage, nonempty-source, private staging and atomic publication.
 
 ## Verification boundary
 
-- Current `main`: `4ab712649a5d91e82904b7bad5d4cb1c022d0cd7`.
-- Exact-head USB storage hotplug regression `#46357512620`: PASS (48 steps). Exact-head Process lifecycle inventory `#46357512655`: PASS.
-- Earlier storage failures were test-fixture issues, not production parser failures: `01ea0541` initially exposed a double-backslash continuation; `39534fa7` then exposed an existing double-escaped newline that had been silently tolerated by the old permissive parser; `05fd377f` correctly rejected the malformed negative fixture, after which the next hdparm status case needed to restore its valid inventory. Those fixes are now covered by the passing `4ab71264` storage run.
-- XY-C1 validation `#46356887872` remains IN_PROGRESS on production-source SHA `01ea0541dfa6664abf90d21d2b32a44975ce9ba5`; Build XY-C1 is the active step; TRX verification and artifact upload have not yet completed. Do not claim firmware L3 until all three pass on that product-source SHA.
-- Host regressions and source contracts do not establish target MIPS/uClibc behavior or physical router L4. Hardware remains NOT VERIFIED.
-- SmartDNS source staging and its checker fixes have completed their host/CI slice: DNSMasq `#46356086498`, AI handoff `#46356086514`, MiniUPnP NFQUEUE `#46356086464`, UDP `#46356086486`, select bounds `#46356086450`, and 802.1x event loop `#46356086501` all PASS on `49426e7e`. Do not repeat that implementation or its completed checkers.
+- Source baseline at this documentation checkpoint: `46c34e7a06d7569b72992c571ab3769d745a75d8`.
+- The dedicated DNSMasq-domain-directory workflow covers shell syntax, adversarial staging/directory tests and static privileged-writer contracts. Do not report PASS for the new GFWList staging/empty-input behavior until exact-head Actions are terminal and successful.
+- Earlier directory-hardening checks `#46359378879` (DNSMasq domain directory) and `#46359378936` (Shadowsocks lifecycle) passed on `05c09d4c`; those do not by themselves verify this newer stage/rename behavior.
+- XY-C1 validation `#46356887872` was last observed IN_PROGRESS on product SHA `01ea0541dfa6664abf90d21d2b32a44975ce9ba5`; refresh current status. Firmware L3 requires Build, TRX verification and artifact upload all passing on the same product-source SHA.
+- Host CI does not establish target MIPS/uClibc runtime or physical router L4. Hardware remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -75,10 +76,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; check only exact-head Actions. The current storage and Process inventory checks on `4ab71264` are PASS.
-2. Inspect XY-C1 run `#46356887872` on product SHA `01ea0541`. If Build finishes, verify TRX validation and artifact upload on that same run/SHA; claim L3 only after all three pass. Otherwise continue independent RC/service work while it remains pending.
-3. Continue the P1 RC startup-result propagation queue already recorded below. Preserve first-error semantics, bounded process identity checks and rollback/fail-closed behavior; do not repeat completed init_sysctl, crontab, USB modem-eject, APCLI/WISP or WAN firewall caller slices.
-4. Keep the frozen backup immutable. Do not repeat the completed DUID, IGMPproxy, FRP TLS, Networkmap NBNS, Dropbear host-key, SmartDNS private-staging, or strict storage mount-inventory work.
+1. Fetch live `main` and inspect exact-head Actions for the atomic GFWList publication and nonempty-source guard. Fix any first causal failure; do not wait on unrelated pending jobs.
+2. Refresh XY-C1 run `#46356887872` on product SHA `01ea0541dfa6664abf90d21d2b32a44975ce9ba5`. Claim L3 only if Build, TRX verification and artifact upload all pass on that same SHA.
+3. Continue independent cross-userland stability/security work. Do not repeat completed SmartDNS private staging, strict six-field storage inventory, DNSMasq directory hardening or GFWList publication work.
+4. Keep `backup/pre-plugin-overhaul-2026-11-14` immutable; never force-push.
 
 ## Mandatory end-of-session handoff checkpoint
 

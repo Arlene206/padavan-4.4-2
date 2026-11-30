@@ -1,3 +1,12 @@
+## 2026-11-29 — Preserve last-good GFWList on empty input
+
+- Added an explicit nonempty-domain check after reading the complete GFWList source and before allocating a stage. An empty or entirely-invalid list now exits without replacing the previous DNSMasq domain list.
+- The prior atomic publication path remains: exclusive private sibling stage directory, checked write/close/chmod, and same-directory rename. Error paths remove stage files and keep the last-good output.
+- Static regression contracts assert the nonempty-input guard, input-before-stage ordering and atomic rename. Exact-head CI for the current SHA must complete before this slice is marked PASS.
+- XY-C1 build/TRX/artifact status is tracked independently; no hardware L4 claim.
+
+---
+
 ## 2026-11-30 — Require exact six-field mount inventory records
 
 - Production commit `01ea0541dfa6664abf90d21d2b32a44975ce9ba5` changes `automount.sh:mount_from_device()` and `spindown.sh:spindown_mount_status()` from accepting `NF >= 6` to requiring exactly six `/proc/mounts` fields. Extra-field or truncated rows set inventory to UNKNOWN; privileged/destructive callers fail closed.
