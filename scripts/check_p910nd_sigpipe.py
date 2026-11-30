@@ -60,7 +60,7 @@ port_policy = compact(PORT_POLICY)
 assert "argc != 1" in port_policy
 assert "argv[0][0] < '0'" in port_policy
 assert "argv[0][0] > '2'" in port_policy
-assert "argv[0][1] != '\\\0'" in port_policy
+assert "argv[0][1] != '\\0'" in port_policy
 assert "errno = EINVAL;" in port_policy
 
 port_parse_at = main.index("p910nd_parse_port_argument(argc, argv, &lpnumber)")
