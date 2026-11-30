@@ -14,22 +14,21 @@
 
 ## Active task
 
-- Shared SysV binary semaphore initialization: `bin_sem_init()` previously issued `SETALL(1)` even after attaching to an existing semaphore set. If process A held the semaphore at zero, process B's initialization reset it to one and broke cross-process exclusion. Production now initializes only the set created by this process; an `EEXIST` attach never mutates the live value. The forked regression holds the parent lock while the child attaches and checks that it remains zero. The first exact run #46474518129 exposed a test compile error because it tried to inspect the implementation-private `semid_bs`; the test now verifies teardown through public `semget()`/IPC_RMID behavior instead.
-- `bin_sem_dealloc()` now supplies a defined `semun` argument and clears the private global ID after successful removal. Latest main also contains the LPRng Checkwrite F_GETFL errno fix; exact LPRng/AI workflows passed on `597b7a34`.
+- SysV `bin_sem_init()` no longer reinitializes an existing semaphore set: only the process that creates the set with `IPC_EXCL` sets its initial value to 1. A child attaching while the parent owns the lock must observe zero until the parent posts. `bin_sem_dealloc()` also removes the set cleanly and clears the private ID after success.
+- Follow-up safety: the regression now requires `BIN_SEM_TEST_KEY` at compile time and the workflow passes a dedicated non-production key. This prevents the host test from deleting or resetting the firmware's fixed `KEY_ID` semaphore if someone runs the regression on a machine with a live service.
+- Exact shared regression #46474889827 and AI docs #46474889907 passed on `ab25db05`; this test-isolation follow-up is pending. XY-C1 #46474518116 on production source `c20c8b2c` was still building, TRX/artifact pending.
 
 ## Verification boundary
 
-- Exact shared regression #46474518129 on `c20c8b2c` failed at GNU89 compilation because the test referenced private `semid_bs`. Production code compiled far enough for the compiler to identify only that test access; removed the private-symbol assertion and retained the public teardown check. Exact shared regression rerun pending.
-- AI handoff #46474518059 on `c20c8b2c` PASS. XY-C1 #46474518116 was queued at last poll; Build/TRX/artifact not yet confirmed. Process inventory #46474517891, 802.1x #46474517885 and MiniUPnP NFQUEUE #46474518229 were in progress; MiniUPnP UDP #46474518144 and select #46474518145 PASS.
-- FRP L2 passed exact workflow #46467615360 on source-contract SHA `509c99c`; XY-C1 L3 passed product SHA `efd37cde` with Build/TRX/artifact.
-- U2EC hotplug logger regression #46471115998 and AI #46471115827 PASS on `cde7ac48`; XY-C1 #46470102747 passed Build/TRX/artifact on U2EC product SHA `4240a11e`.
-- BusyBox IPv6-only and dual-stack actual-source packet-info fixtures passed XY-C1 #46472408495 on `5f29275f`; Build remained in progress at last check and TRX/artifact pending.
-- LPRng Checkread/Checkwrite #46473925832 and AI #46473925998 PASS on `597b7a34`; MiniUPnP UDP #46473925581 PASS on the same SHA. Its Checkwrite fix is inherited by current main.
-- Physical router L4, MIPS/uClibc runtime variants and live DHCPv6 interoperability remain unverified.
+- Shared POSIX file-lock and SysV semaphore regression #46474889827 PASS on `ab25db0524ef1cd1c5a503b67f367c5ce1445efd`; AI handoff #46474889907 PASS on the same SHA. First shared run #46474518129 failed only because the test referenced private `semid_bs`; the follow-up removed that assertion while retaining the public removal/ENOENT check.
+- XY-C1 #46474518116 on production source `c20c8b2c373379fb734f4b371da9b50043642b7d` was IN_PROGRESS at Build with TRX/artifact pending. The current test-isolation change alters the shared production source's test-only key selector; a new exact-source build is needed for L3.
+- LPRng Checkread/Checkwrite #46473925832 and AI #46473925998 PASS on `597b7a34`; the Checkwrite errno fix remains in main. Its XY-C1 #46473671169 was still building at last poll.
+- BusyBox IPv6-only and dual-stack fixtures passed in XY-C1 #46472408495 on `5f29275f`; Build/TRX/artifact were pending at last poll.
+- Physical router L4, all target uClibc runtime variants and live DHCPv6 interoperability remain unverified.
 
 ## Exact first action for the next GPT
 
-Check exact shared regression for the test-only private-symbol correction and exact-head AI docs. Poll XY-C1 #46474518116, Process inventory #46474517891, and 802.1x/NFQUEUE runs; require Build, TRX and artifact upload before any L3 claim. Diagnose the first causal failure, preserve the live SysV semaphore value on EEXIST, and continue an independent userland fix without repeating startup recovery or touching the frozen backup.
+Check the exact shared lock/semaphore workflow for this isolated-key correction; require the GNU89/Werror/ASan/UBSan run and parent-held/child-reattach exclusion test to pass. Check exact-head XY-C1 for the shared source and require Build, TRX verification and artifact upload on the same production SHA. Then continue an independent userland reliability/security slice; do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

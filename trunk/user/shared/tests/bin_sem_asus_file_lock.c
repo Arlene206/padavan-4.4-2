@@ -15,6 +15,10 @@
 
 #include "bin_sem_asus.h"
 
+#ifndef BIN_SEM_TEST_KEY
+#error "BIN_SEM_TEST_KEY must isolate the SysV semaphore regression from the firmware key"
+#endif
+
 static unsigned int count_open_fds(void)
 {
 	DIR *dir = opendir("/proc/self/fd");
@@ -232,7 +236,7 @@ static void test_bin_sem_init_preserves_a_live_lock(void)
 	int existing, semid, status;
 
 	argument.val = 0;
-	existing = semget(KEY_ID, 1, 0);
+	existing = semget((key_t)BIN_SEM_TEST_KEY, 1, 0);
 	if (existing >= 0) {
 		assert(semctl(existing, 0, IPC_RMID, argument) == 0);
 	} else {
@@ -241,7 +245,7 @@ static void test_bin_sem_init_preserves_a_live_lock(void)
 
 	/* A newly created set starts unlocked. */
 	assert(bin_sem_init() == 0);
-	semid = semget(KEY_ID, 1, 0);
+	semid = semget((key_t)BIN_SEM_TEST_KEY, 1, 0);
 	assert(semid >= 0);
 	assert(semctl(semid, 0, GETVAL, argument) == 1);
 
@@ -262,7 +266,7 @@ static void test_bin_sem_init_preserves_a_live_lock(void)
 
 	assert(bin_sem_dealloc(semid) == 0);
 	errno = 0;
-	assert(semget(KEY_ID, 1, 0) == -1 && errno == ENOENT);
+	assert(semget((key_t)BIN_SEM_TEST_KEY, 1, 0) == -1 && errno == ENOENT);
 }
 
 int main(void)

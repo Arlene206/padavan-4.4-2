@@ -20,10 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Compile and run GNU89 shared file-lock and SysV semaphore regression
+      - name: Compile and run GNU89 isolated-key shared file-lock and SysV semaphore regression
         run: |
           set -eu
-          cc -D_GNU_SOURCE -DBIN_SEM_LOCK_DIR='"/tmp"' -std=gnu89 -Wall -Wextra -Werror \
+          cc -D_GNU_SOURCE -DBIN_SEM_LOCK_DIR='"/tmp"' -DBIN_SEM_TEST_KEY=0x52454752 -std=gnu89 -Wall -Wextra -Werror \
             -fsanitize=address,undefined -fno-omit-frame-pointer \
             -I trunk/user/shared/src \
             trunk/user/shared/tests/bin_sem_asus_file_lock.c \

@@ -1,3 +1,11 @@
+## 2026-11-30 — Isolate the SysV semaphore host regression key
+
+- The first shared workflow #46474518129 exposed a compile-only test bug (private `semid_bs` access), corrected in #46474889827; the corrected GNU89/Werror/ASan/UBSan file-lock + semaphore regression and AI handoff #46474889907 now PASS on `ab25db0524ef1cd1c5a503b67f367c5ce1445efd`.
+- The test previously removed the fixed firmware `KEY_ID` semaphore before exercising the initializer. Added a compile-time-required `BIN_SEM_TEST_KEY` and configured the workflow with a dedicated host-only key, so running the regression cannot interfere with a live firmware semaphore.
+- Production still defaults to `KEY_ID`; exact shared and XY-C1 reruns pending on this commit.
+
+---
+
 ## 2026-11-30 — Keep SysV semaphore regression within the public API
 
 - Exact shared regression #46474518129 compiled the production and test translation units until the test's private-state assertion failed: `semid_bs` is intentionally file-local to `bin_sem_asus.c`. The semaphore lifecycle test already verifies teardown by checking that `semget(KEY_ID, 1, 0)` returns `ENOENT` after `IPC_RMID`; removed the unnecessary private-global assertion.

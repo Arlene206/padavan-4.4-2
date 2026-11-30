@@ -30,6 +30,12 @@
 /* ipc semaphore id */
 int semid_bs = -1;
 
+#ifdef BIN_SEM_TEST_KEY
+#define BIN_SEM_KEY ((key_t)BIN_SEM_TEST_KEY)
+#else
+#define BIN_SEM_KEY KEY_ID
+#endif
+
 /* Obtain a binary semaphore's ID, allocating if necessary. */
 int bin_sem_alloc(key_t key, int sem_flags)
 {
@@ -62,13 +68,13 @@ int bin_sem_init()
 	argument.array = values;
 
 	/* Only the process that wins IPC_EXCL owns initialization. */
-	semid_bs = bin_sem_alloc(KEY_ID, IPC_CREAT | IPC_EXCL | 1023);
+	semid_bs = bin_sem_alloc(BIN_SEM_KEY, IPC_CREAT | IPC_EXCL | 1023);
 	if (semid_bs == -1) {
 		if (errno != EEXIST)
 			return -1;
 
 		/* SETALL on an attached set can release another process's lock. */
-		semid_bs = bin_sem_alloc(KEY_ID, 0);
+		semid_bs = bin_sem_alloc(BIN_SEM_KEY, 0);
 		return semid_bs == -1 ? -1 : 0;
 	}
 
