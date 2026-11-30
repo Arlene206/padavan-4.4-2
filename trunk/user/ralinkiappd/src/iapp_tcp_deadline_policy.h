@@ -1,8 +1,11 @@
 #ifndef IAPP_TCP_DEADLINE_POLICY_H
 #define IAPP_TCP_DEADLINE_POLICY_H
 
+#include <errno.h>
 #include <sys/time.h>
 #include <time.h>
+
+#define IAPP_TCP_MAX_READ_EINTR_RETRIES 8U
 
 /*
  * Convert one absolute monotonic deadline into select()'s relative timeout.
@@ -44,6 +47,17 @@ iapp_tcp_deadline_remaining(const struct timespec *now,
 		remaining->tv_sec++;
 		remaining->tv_usec -= 1000000L;
 	}
+	return 1;
+}
+
+/* Bound consecutive EINTR results from the final one-byte overflow probe. */
+static inline int
+iapp_tcp_read_retry_eintr(unsigned int *interruptions, int error)
+{
+	if (!interruptions || error != EINTR ||
+	    *interruptions >= IAPP_TCP_MAX_READ_EINTR_RETRIES)
+		return 0;
+	++*interruptions;
 	return 1;
 }
 

@@ -3,12 +3,13 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; direct development remains on `main` only.
-- Parent main SHA for this Networkmap PID-file bounded-write slice: `9fb75cf9aa46386f9f746d92e99a715289d54772`.
-- WSDD2 NETLINK_ROUTE sender validation committed at `9fb75cf9aa46386f9f746d92e99a715289d54772`; exact SHA regression #46378462142 PASS and AI handoff contract #46378460026 PASS.
-- XY-C1 on the WSDD2 commit #46378460056 was still in Build XY-C1, with TRX and artifact upload pending at last poll. The current Networkmap change also touches a target-source path and requires its own exact-SHA firmware verification.
-- UDPXY `save_buffer()` create/write/close L2 regression is complete (exact SHA run #46377858123 PASS).
+- Parent main SHA for the IAPP TCP overflow-read EINTR fix: `f226882b42c999552da384c1d01f5704ece70ee4`.
+- Networkmap PID-file bounded-write fix `f226882b42c999552da384c1d01f5704ece70ee4`: exact Networkmap signal/lifecycle workflow #46378901179 PASS and AI handoff docs #46378900729 PASS.
+- WSDD2 netlink kernel-sender validation `9fb75cf9aa46386f9f746d92e99a715289d54772`: exact source regression #46378462142 PASS and AI handoff docs #46378460026 PASS.
+- UDPXY `save_buffer()` create/write/close regression `8dbacf6076daedc262e9bc6d5bfbbeae7b5241fe`: exact regression #46377858123 PASS and AI handoff docs #46377858231 PASS.
+- XY-C1 run #46378900908 for parent `f226882b42c999552da384c1d01f5704ece70ee4` was still in progress before Build XY-C1; the current source update needs its own same-SHA Build/TRX/artifact run.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. PR #1 remains closed/unmerged.
-- Root `dev_log.md` is a 25-entry newest-first window; part-047 contains the prior 100 oldest records verbatim and is indexed. Do not repeat bootstrap/branch recovery absent a material live-state change.
+- Root `dev_log.md` is a `26`-entry newest-first rolling window. The oldest 100 previous entries are preserved verbatim in indexed `part-047.md`. Startup/branch recovery was completed once; do not repeat absent a material state change.
 
 # Cross-session execution mandate
 
@@ -56,26 +57,26 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-### Networkmap PID-file write EINTR bound — exact-SHA validation
+### Ralink IAPP TCP overflow-probe EINTR bound — exact-SHA validation
 
-- Parent main SHA: `9fb75cf9aa46386f9f746d92e99a715289d54772`.
-- Defect: `networkmap_pid_file_publish()` retried `write(EINTR)` forever while publishing its temporary PID record. Sustained signal delivery could pin startup/restart indefinitely.
-- New eight-consecutive-EINTR budget is reset after positive write progress. The injectable test checks nine consecutive interruptions fail with EINTR and remove temporary staging state, and that a partial write resets the budget before another full eight EINTRs.
-- Files: `trunk/user/networkmap/src/networkmap_pid_file_policy.h`, `trunk/user/networkmap/src/tests/networkmap_pid_file_policy.c`, `scripts/check_networkmap_signals.py`; existing workflow `.github/workflows/networkmap-signal-stability.yml` already covers these paths.
-- New exact-head Networkmap and AI handoff tests pending; no local compiler, MIPS firmware, or router runtime result claimed.
+- Parent main SHA: `f226882b42c999552da384c1d01f5704ece70ee4`.
+- Defect: after a TCP frame filled the fixed receive buffer, `IAPP_TCP_ReadFrame()` probed for a trailing byte using an unbounded EINTR loop. The established five-second absolute deadline did not get rechecked inside that loop, so repeated signals could pin the IAPP event loop.
+- A finite eight-consecutive-EINTR policy now bounds the overflow probe and re-enters `IAPP_TCP_Wait()` against the same absolute deadline before each retry. The production receive path still rejects any trailing byte.
+- Regressions extend `trunk/user/ralinkiappd/tests/iapp_select_fd_policy.c`; source policy is `iapp_tcp_deadline_policy.h`; checker `scripts/check_iappd_select_fd.py`; existing workflow `.github/workflows/iappd-lifecycle.yml` already compiles/runs/checks these exact files and also MIPS-compiles optional IAPP branch.
+- Exact-head IAPP regression/source checker and XY-C1 firmware validation pending. No local compiler or router-runtime result claimed.
 
 ## Verification boundary
 
-- On parent `9fb75cf9aa46386f9f746d92e99a715289d54772`, WSDD2 kernel-sender regression #46378462142 PASS and AI handoff #46378460026 PASS, both exact-head. XY-C1 #46378460056 remained in progress at Build XY-C1; TRX and artifact steps pending.
-- Networkmap source policy change and its new injected EINTR tests are THIS COMMIT and require a matching exact-SHA Networkmap lifecycle workflow pass.
-- Require a same-SHA XY-C1 Build, TRX verification and artifact upload before recording L3. No router/runtime L4 is claimed.
-- Preserve the frozen backup ref.
+- Networkmap exact-source regression #46378901179 PASS on parent `f226882b42c999552da384c1d01f5704ece70ee4`; AI handoff docs #46378900729 PASS on same SHA.
+- XY-C1 run #46378900908 for parent `f226882b42c999552da384c1d01f5704ece70ee4` was IN_PROGRESS before its firmware Build step; TRX and artifact steps had not started. Require a fresh same-SHA XY-C1 Build, TRX verification and artifact upload before claiming L3.
+- Current IAPP fix changes production `rtmpiapp.c` and its policy/test/checker; exact-source IAPP workflow is pending for THIS COMMIT. No MIPS runtime or physical LAN router L4 result is claimed.
+- Preserve frozen backup unchanged.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect Networkmap PID-file policy Actions for the exact current SHA. Confirm nine consecutive EINTRs fail boundedly with EINTR and remove the staging file, and a positive partial write resets the budget for a fresh eight-interruption allowance.
-2. Inspect exact-SHA XY-C1 Build, TRX verification and artifact upload; do not infer firmware PASS from a host-only result.
-3. Continue another independent cross-userland reliability/security fix while unrelated Actions are pending; never modify the frozen backup.
+1. Fetch live `main`; inspect exact-SHA IAPP lifecycle Actions. Confirm the trailing-byte overflow read rejects non-EINTR, allows at most eight consecutive EINTR retries, rechecks the same absolute deadline, and fails on timeout.
+2. Inspect the matching-source XY-C1 build: require Build XY-C1, Verify TRX output and artifact upload to PASS before recording L3.
+3. Continue an independent userland stability/security slice while unrelated Actions are pending; do not modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 

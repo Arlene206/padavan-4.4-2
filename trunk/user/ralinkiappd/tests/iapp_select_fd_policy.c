@@ -139,6 +139,29 @@ test_tcp_deadline_invalid_inputs(void)
 	assert(iapp_tcp_deadline_remaining(&now, &deadline, NULL) == -1);
 }
 
+static void
+test_tcp_read_retry_eintr_is_bounded(void)
+{
+	unsigned int interruptions = 0;
+	unsigned int i;
+
+	for (i = 0; i < IAPP_TCP_MAX_READ_EINTR_RETRIES; ++i)
+		assert(iapp_tcp_read_retry_eintr(&interruptions, EINTR) == 1);
+	assert(interruptions == IAPP_TCP_MAX_READ_EINTR_RETRIES);
+	assert(iapp_tcp_read_retry_eintr(&interruptions, EINTR) == 0);
+	assert(interruptions == IAPP_TCP_MAX_READ_EINTR_RETRIES);
+}
+
+static void
+test_tcp_read_retry_eintr_rejects_other_errors_and_null_counter(void)
+{
+	unsigned int interruptions = 3;
+
+	assert(iapp_tcp_read_retry_eintr(&interruptions, EAGAIN) == 0);
+	assert(interruptions == 3);
+	assert(iapp_tcp_read_retry_eintr(NULL, EINTR) == 0);
+}
+
 int main(void)
 {
 	test_valid_descriptors();
@@ -148,7 +171,10 @@ int main(void)
 	test_tcp_deadline_rounds_sub_microsecond_up();
 	test_tcp_deadline_expiry_and_second_borrow();
 	test_tcp_deadline_invalid_inputs();
+	test_tcp_read_retry_eintr_is_bounded();
+	test_tcp_read_retry_eintr_rejects_other_errors_and_null_counter();
 	puts("Ralink IAPP select FD_SETSIZE policy: PASS");
 	puts("Ralink IAPP monotonic TCP deadline policy: PASS");
+	puts("Ralink IAPP TCP overflow-read EINTR bound: PASS");
 	return 0;
 }

@@ -2342,6 +2342,7 @@ static INT32 IAPP_TCP_ReadFrame(INT32 Socket, UCHAR *Buffer, UINT32 Capacity)
 	INT32 BytesRead;
 	INT32 WaitStatus;
 	UCHAR OverflowByte;
+	unsigned int OverflowReadInterruptions = 0;
 #ifdef IAPP_OS_LINUX
 	struct timespec Deadline;
 
@@ -2382,9 +2383,20 @@ static INT32 IAPP_TCP_ReadFrame(INT32 Socket, UCHAR *Buffer, UINT32 Capacity)
 #endif
 	if (WaitStatus <= 0)
 		return -1;
-	do {
+	for (;;) {
 		BytesRead = read(Socket, &OverflowByte, sizeof(OverflowByte));
-	} while (BytesRead < 0 && errno == EINTR);
+		if (BytesRead >= 0)
+			break;
+		if (!iapp_tcp_read_retry_eintr(&OverflowReadInterruptions, errno))
+			return -1;
+#ifdef IAPP_OS_LINUX
+		WaitStatus = IAPP_TCP_Wait(Socket, &Deadline, FALSE);
+#else
+		WaitStatus = IAPP_TCP_Wait(Socket, Deadline, FALSE);
+#endif
+		if (WaitStatus <= 0)
+			return -1;
+	}
 
 	if (BytesRead != 0)
 		return -1;

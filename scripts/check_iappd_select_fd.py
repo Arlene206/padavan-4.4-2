@@ -314,13 +314,27 @@ def main() -> None:
     require("clock_gettime(CLOCK_MONOTONIC, &Deadline)" in read_body and
             "Deadline.tv_sec += IAPP_TCP_FRAME_TIMEOUT_SEC" in read_body,
             "Linux TCP frame reader must establish one absolute monotonic deadline")
-    require(read_body.count("IAPP_TCP_Wait(Socket, &Deadline, FALSE)") == 2,
-            "all TCP frame reads and overflow checks must share the same deadline")
+    require(read_body.count("IAPP_TCP_Wait(Socket, &Deadline, FALSE)") >= 3,
+            "all TCP frame reads and overflow retries must share the same absolute deadline")
+    overflow_start = read_body.find("/* The peer must close after this single frame")
+    overflow_body = read_body[overflow_start:]
+    require(overflow_start >= 0 and
+            "iapp_tcp_read_retry_eintr(&OverflowReadInterruptions, errno)" in overflow_body and
+            "IAPP_TCP_Wait(Socket, &Deadline, FALSE)" in overflow_body and
+            "for (;;)" in overflow_body and "do {" not in overflow_body and
+            "while (BytesRead < 0 && errno == EINTR)" not in overflow_body,
+            "overflow-byte EINTR retries must be bounded and recheck the frame deadline")
+    require("#define IAPP_TCP_MAX_READ_EINTR_RETRIES 8U" in deadline_policy and
+            "interruptions >= IAPP_TCP_MAX_READ_EINTR_RETRIES" in deadline_policy,
+            "TCP overflow probe must have a finite consecutive-EINTR budget")
     require("time_t Deadline = time(NULL) + IAPP_TCP_FRAME_TIMEOUT_SEC" in read_body and
             "#else" in read_body,
             "non-Linux TCP frame reader fallback must remain available")
     for token in (
         "iapp_tcp_deadline_remaining",
+        "iapp_tcp_read_retry_eintr(unsigned int *interruptions, int error)",
+        "IAPP_TCP_MAX_READ_EINTR_RETRIES",
+        "error != EINTR",
         "now->tv_nsec >= 1000000000L",
         "deadline->tv_nsec >= 1000000000L",
         "(nanoseconds + 999L) / 1000L",
@@ -333,7 +347,10 @@ def main() -> None:
         "test_tcp_deadline_rounds_sub_microsecond_up",
         "test_tcp_deadline_expiry_and_second_borrow",
         "test_tcp_deadline_invalid_inputs",
+        "test_tcp_read_retry_eintr_is_bounded",
+        "test_tcp_read_retry_eintr_rejects_other_errors_and_null_counter",
         "Ralink IAPP monotonic TCP deadline policy: PASS",
+        "Ralink IAPP TCP overflow-read EINTR bound: PASS",
     ):
         require(token in deadline_test,
                 "missing IAPP monotonic deadline regression: " + token)

@@ -1,3 +1,12 @@
+## 2026-11-30 — Bound IAPP TCP frame overflow-read EINTR retries
+
+- `IAPP_TCP_ReadFrame()` had an absolute five-second deadline for frame collection, but after filling its receive buffer it used an unbounded `do/while (read() == -1 && errno == EINTR)` to probe for one extra byte. Continuous signal delivery could therefore bypass the deadline and pin the IAPP event loop indefinitely.
+- Bound consecutive interruptions at eight and re-enter `IAPP_TCP_Wait()` against the same absolute frame deadline before each retry. Non-EINTR failures and deadline expiry fail closed; trailing bytes remain rejected.
+- Extend the existing GNU89/Werror ASan/UBSan deadline policy regression and source contract to test the retry budget, non-EINTR handling, NULL argument, and that overflow retries recheck the original deadline. Exact-head Actions pending; no local/target result claimed.
+- Parent `f226882b42c999552da384c1d01f5704ece70ee4`: Networkmap signal/lifecycle regression #46378901179 PASS; AI handoff validation #46378900729 PASS. XY-C1 #46378900908 remains IN_PROGRESS before Build/TRX/artifact; no L3 claim.
+
+---
+
 ## 2026-11-30 — Bound Networkmap PID-file writes under signal storms
 
 - `networkmap_pid_file_publish()` retried every `write(EINTR)` forever while writing the staged PID record. A continuous signal storm could pin daemon startup/restart before the scanner initializes.
