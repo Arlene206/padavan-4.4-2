@@ -905,8 +905,23 @@ ftp_acl_path_open_upload_entry(int dir_fd, const char *leaf, int exclusive,
   file_fd = openat(dir_fd, leaf, flags, mode);
   if (file_fd < 0)
     return -1;
-  if (fstat(file_fd, &opened) != 0 ||
-      ftp_acl_path_verify_upload_file_entry_at(dir_fd, leaf, &opened) != 0) {
+  if (fstat(file_fd, &opened) != 0) {
+    saved_errno = errno ? errno : EIO;
+    close(file_fd);
+    errno = saved_errno;
+    return -1;
+  }
+  if (!S_ISREG(opened.st_mode)) {
+    close(file_fd);
+    errno = EINVAL;
+    return -1;
+  }
+  if (opened.st_nlink != 1) {
+    close(file_fd);
+    errno = EACCES;
+    return -1;
+  }
+  if (ftp_acl_path_verify_upload_file_entry_at(dir_fd, leaf, &opened) != 0) {
     saved_errno = errno ? errno : EIO;
     close(file_fd);
     errno = saved_errno;
