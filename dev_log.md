@@ -1,3 +1,10 @@
+## 2026-11-30 — Fix shared-file-lock regression header
+
+- Exact shared POSIX file-lock run #46455235400 on `0e7ef8ba` failed before executing the regression because the newly added assertions referenced `errno` and `EINVAL` without including `<errno.h>`.
+- Added the missing standard header to the test translation unit. Production code is unchanged; exact-host rerun pending.
+
+---
+
 ## 2026-11-30 — Harden shared POSIX file-lock paths
 
 - `file_lock()` opened privileged `/var/lock/<tag>.lock` paths without no-follow or inode validation, then wrote PID metadata through the opened file. A planted symlink could redirect that write; hard links and special files were not rejected, and slash-containing tags could escape the intended lock directory.

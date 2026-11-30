@@ -2,32 +2,29 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; the shared HTTPD lease reader and web_ex VPN JSON integration are committed at product baseline `e08b22f5e8d7c3765e68b3788a94fd2eb7b3ce5f`.
+- Repository: `Arlene206/padavan-4.4-2`; current main parent `0e7ef8ba63cffcac39beb8fec7f2404fe2a81b3b`.
 - Startup recovery completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
 
 ## Verified milestones
 
-- HTTPD DNSMasq lease source `6b9fd1ec`: dedicated #46446891281, AI #46446891102 and companion checks PASS; exact XY-C1 Build/TRX/artifact PASS.
-- HTTPD VPN ralink lease source `89dd5206`: HTTPD #46448795670 and AI #46448795627 PASS; Process/MiniUPnP/802.1x companions PASS; NVRAM #46448795755 PASS.
-- HTTPD NAT output pipe source `33ddb0a1`: host command-stream regression PASS. The first XY-C1 run #46450673115 FAILED at compile because `LOGNAME` was undeclared; main descendant `c5935b82` corrected this to `SYSLOG_ID_HTTPD`, pinned it in the source checker and added the ralink source path to the firmware detector regression. Exact XY-C1 run #46452824236 on `c5935b82` was IN_PROGRESS at last poll.
-- HTTPD exact workflow #46453678993 and AI docs #46453678895 on `e08b22f5` PASS; Process inventory #46453679111 and Process lifecycle #46453679162 PASS; NVRAM #46453679008 PASS; HTTPD security #46453679139, FRP #46453679153, Storage #46453679226, MiniUPnP UDP #46453678969/NFQUEUE #46453679005/select #46453678999, 802.1x #46453679231 and AliyunDrive #46453678944 PASS. Exact XY-C1 #46453678866 is still IN_PROGRESS at Build; TRX/artifact are not yet verified.
-- LPRng Checkread FIFO source `0158d574` plus checker correction `431ab00e`: dedicated #46450143082 PASS; AI #46450142802 and Process/MiniUPnP/802.1x companions PASS; NVRAM #46449784016 PASS.
+- HTTPD web_ex VPN lease hardening `e08b22f5`: HTTPD #46453678993, AI #46453678895, HTTPD security #46453679139 and Process inventory #46453679111 PASS. MiniUPnP select/NFQUEUE/UDP, 802.1x, NVRAM, AdGuardHome, AliyunDrive and FRP companion runs PASS. XY-C1 #46453678866 was still in progress at last poll.
+- Shared POSIX file-lock source hardening is in parent `0e7ef8ba`. Its exact test run #46455235400 failed at compilation because the test omitted `<errno.h>`; this follow-up adds that header only. The production file-lock implementation did not fail compilation.
+- Earlier HTTPD DNSMasq/VPN lease, NAT output pipe and LPRng Checkread FIFO regressions are recorded in the preserved history.
 
 ## Active task
 
-- The shared `file_lock()` in `trunk/user/shared/src/bin_sem_asus.c` opens privileged `/var/lock/<tag>.lock` paths without no-follow or inode validation, then writes PID metadata into the opened file. A planted symlink could redirect that privileged write; hard links and special files are also not rejected, and path separators in tags can escape the intended lock directory.
-- Harden acquisition with `O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK`, 0600 creation mode, effective-UID ownership + single-link regular-file + no group/world write validation, and strict tag component validation. Extend `trunk/user/shared/tests/bin_sem_asus_file_lock.c` for symlink target preservation, FIFO/directory/hard-link rejection, tag validation and descriptor flags.
-- Dedicated workflow `.github/workflows/shared-file-lock-regression.yml` compiles/runs the GNU89/Werror/ASan/UBSan test; its exact-head run and XY-C1 verification for this follow-up will be checked after the next commit.
+- Correct the shared-file-lock regression build failure by adding the missing `<errno.h>` include. Verify exact host Action on this correction.
+- Then resume the HTTPD `sys_script()` dangling environment pointer: local `char path_env[64]` passed to `putenv()` outlives the function only until stack reuse. Proposed fix is `setenv("PATH", SYS_EXEC_PATH_OPT, 1)` with fail-closed handling and a source-contract regression.
 
 ## Verification boundary
 
-- Shared HTTPD lease wrapper + `web_ex.c` VPN JSON reader integration is committed on exact product SHA `e08b22f5e8d7c3765e68b3788a94fd2eb7b3ce5f`; HTTPD #46453678993, AI docs #46453678895, Process inventory #46453679111, Process lifecycle #46453679162 and NVRAM #46453679008 PASS.
-- XY-C1 #46453678866 remains IN_PROGRESS at `Build XY-C1`; TRX verification and artifact upload have not completed. Do not claim L3 until all three pass on the same source SHA.
-- Physical router L4 remains unverified. The next independent source slice is shared file-lock path hardening described above.
+- The shared-file-lock follow-up is not yet committed or verified.
+- XY-C1 for `e08b22f5` was still in progress at last poll; the next production-source commit requires its own exact Build/TRX/artifact run.
+- Hardware L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-Inspect the exact-SHA shared HTTPD lease workflow, Process/NVRAM companion actions and XY-C1 Build/TRX/artifact. Fix any failure, then continue independent userland stability/security work. Do not repeat bootstrap recovery or touch the frozen backup.
+Check the exact shared-file-lock rerun and the outstanding XY-C1 result; then implement the HTTPD syscmd PATH lifetime fix. Continue independent tasks without repeating startup recovery or touching the backup branch.
 
 ## Mandatory handoff checkpoint
 
