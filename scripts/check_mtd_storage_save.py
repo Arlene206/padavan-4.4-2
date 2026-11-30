@@ -12,11 +12,13 @@ if match is None:
     match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\n", source)
 assert match is not None, "func_save() definition missing"
 save = match.group(1)
-assert "local fsz hash_tmp save_status=0" in save
+assert "local fsz hash_tmp" in save
 assert 'if ! rm -f "$tbz" "$hash_tmp"; then' in save
-assert 'save_status=1' in save
-assert 'return "$save_status"' in save
-assert save.rstrip().endswith('return "$save_status"'), "cleanup must not overwrite the MTD save result"
+assert 'result=1' in save
+assert 'return "$result"' in save
+assert save.rstrip().endswith('return "$result"'), "cleanup must not overwrite the MTD save result"
+assert 'hash_tmp="${hsh}.tmp.' + chr(36) * 2 + '"' in save, "hash staging name must be unique per process"
+assert "local fsz hash_tmp save_status=0" not in save
 assert "result=1" not in save, "func_save must use its own status accumulator"
 assert 'MTD_WRITE_FAIL=1 run_mtd save' in test
 assert 'MTD failure unexpectedly succeeded' in test

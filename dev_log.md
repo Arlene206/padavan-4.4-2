@@ -1,3 +1,12 @@
+## 2026-11-30 — Preserve MTD CLI result while returning helper status
+
+- Parent main SHA: `b8a84562180d73d5859e275e08ea54700eb5a7b6`; MTD helper correction, source contract, module status, handoff and root log are one atomic commit.
+- Exact MTD workflow #46344059589 passed shell syntax but failed the existing injected write-failure regression: the first patch used only local `save_status`, while the command-line script exits through its existing global `result`. The exact job log reported `injected MTD failure unexpectedly succeeded`; this was a regression introduced by that patch, not proof that the pre-existing CLI path had lost its global result.
+- Corrected `func_save()` to retain the established global first-error channel and explicitly `return "$result"` after cleanup, making the function's return status consistent with the CLI. Initial stale-file cleanup and unchanged-archive cleanup failures now also set the global status. Restored the PID suffix in the storage-hash staging pathname and pinned it in the checker.
+- The dedicated MTD workflow reruns the existing flash-failure/next-save-retry/unchanged-save fixture and static contract on this exact commit; XY-C1 also watches the production script.
+- Corrected exact MTD host workflow and XY-C1 Build/TRX/artifact are pending. No local shell or physical flash test is claimed.
+
+---
 ## 2026-11-30 — Propagate MTD storage save failures through the CLI
 
 - Parent main SHA: `8c24cdf7309af5199f5a4984ab648b60b2ff6927`; `func_save()` status handling, dedicated host workflow, source contract, persistence module row, handoff and root development log are one atomic commit.
