@@ -6,6 +6,7 @@
 #include "../comgt_get_buffer_policy.h"
 #include "../comgt_string_policy.h"
 #include "../comgt_io_policy.h"
+#include "../comgt_waitfor_policy.h"
 
 struct guarded_buffer {
     unsigned char before;
@@ -182,6 +183,95 @@ static void test_comgt_select_read_byte_rejects_bad_descriptors(void)
     assert(close(pipe_fds[1]) == 0);
 }
 
+
+struct guarded_waitfor_state {
+    unsigned char before;
+    struct comgt_waitfor_state state;
+    unsigned char after;
+};
+
+static void test_waitfor_pattern_boundaries(void)
+{
+    struct guarded_waitfor_state guarded;
+    char pattern[COMGT_WAITFOR_PATTERN_SIZE];
+    char overlong[COMGT_WAITFOR_PATTERN_SIZE + 1];
+    int i;
+
+    guarded.before = 0xa5;
+    guarded.after = 0x5a;
+    comgt_waitfor_init(&guarded.state, 0);
+    for (i = 0; i < COMGT_WAITFOR_MAX_PATTERNS; ++i) {
+        snprintf(pattern, sizeof(pattern), "pattern-%02d", i);
+        assert(comgt_waitfor_add_pattern(&guarded.state, pattern) == 0);
+    }
+    assert(guarded.state.pattern_count == COMGT_WAITFOR_MAX_PATTERNS);
+    errno = 0;
+    assert(comgt_waitfor_add_pattern(&guarded.state, "overflow") == -1);
+    assert(errno == E2BIG);
+    assert(guarded.state.pattern_count == COMGT_WAITFOR_MAX_PATTERNS);
+    assert(guarded.before == 0xa5 && guarded.after == 0x5a);
+
+    comgt_waitfor_init(&guarded.state, 0);
+    memset(pattern, 'x', sizeof(pattern) - 1);
+    pattern[sizeof(pattern) - 1] = '\0';
+    assert(comgt_waitfor_add_pattern(&guarded.state, pattern) == 0);
+    assert(guarded.state.pattern_lengths[0] == COMGT_WAITFOR_PATTERN_SIZE - 1);
+
+    memset(overlong, 'y', sizeof(overlong) - 1);
+    overlong[sizeof(overlong) - 1] = '\0';
+    comgt_waitfor_init(&guarded.state, 0);
+    errno = 0;
+    assert(comgt_waitfor_add_pattern(&guarded.state, overlong) == -1);
+    assert(errno == EOVERFLOW && guarded.state.pattern_count == 0);
+    errno = 0;
+    assert(comgt_waitfor_add_pattern(&guarded.state, "") == -1);
+    assert(errno == EINVAL && guarded.state.pattern_count == 0);
+}
+
+static void test_waitfor_incremental_and_case_insensitive_match(void)
+{
+    struct comgt_waitfor_state state;
+    const char *stream = "xxCONNECT";
+    size_t i;
+    int matched = -1;
+
+    comgt_waitfor_init(&state, 0);
+    assert(comgt_waitfor_add_pattern(&state, "CONNECT") == 0);
+    assert(comgt_waitfor_add_pattern(&state, "NO CARRIER") == 0);
+    for (i = 0; stream[i] != '\0'; ++i)
+        matched = comgt_waitfor_feed_byte(&state, (unsigned char)stream[i]);
+    assert(matched == 0);
+
+    comgt_waitfor_init(&state, 1);
+    assert(comgt_waitfor_add_pattern(&state, "OK") == 0);
+    assert(comgt_waitfor_feed_byte(&state, 'o') == -1);
+    assert(comgt_waitfor_feed_byte(&state, 'K') == 0);
+}
+
+static void test_waitfor_sliding_window_and_partial_prefix(void)
+{
+    struct comgt_waitfor_state state;
+    size_t i;
+    int matched = -1;
+
+    comgt_waitfor_init(&state, 0);
+    assert(comgt_waitfor_add_pattern(&state, "CONNECT") == 0);
+    for (i = 0; i < COMGT_WAITFOR_WINDOW_SIZE; ++i)
+        assert(comgt_waitfor_feed_byte(&state, 'x') == -1);
+    assert(comgt_waitfor_feed_byte(&state, 'C') == -1);
+    assert(comgt_waitfor_feed_byte(&state, 'O') == -1);
+    assert(comgt_waitfor_feed_byte(&state, 'N') == -1);
+    assert(comgt_waitfor_feed_byte(&state, 'N') == -1);
+    assert(comgt_waitfor_feed_byte(&state, 'E') == -1);
+    assert(comgt_waitfor_feed_byte(&state, 'C') == -1);
+    matched = comgt_waitfor_feed_byte(&state, 'T');
+    assert(matched == 0);
+
+    errno = 0;
+    assert(comgt_waitfor_feed_byte(NULL, 'x') == -2);
+    assert(errno == EINVAL);
+}
+
 int main(void)
 {
     test_modem_buffer_boundaries();
@@ -191,8 +281,12 @@ int main(void)
     test_string_policy_rejects_invalid_inputs();
     test_comgt_select_read_byte_policy();
     test_comgt_select_read_byte_rejects_bad_descriptors();
+    test_waitfor_pattern_boundaries();
+    test_waitfor_incremental_and_case_insensitive_match();
+    test_waitfor_sliding_window_and_partial_prefix();
     puts("comgt bounded modem GET buffer regression: PASS");
     puts("comgt bounded string composition policy regression: PASS");
     puts("comgt nonblocking serial select/read regression: PASS");
+    puts("comgt WAITFOR pattern bounds and matcher regression: PASS");
     return 0;
 }

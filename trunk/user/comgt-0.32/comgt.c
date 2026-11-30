@@ -44,6 +44,7 @@
 #include "comgt_get_buffer_policy.h"
 #include "comgt_string_policy.h"
 #include "comgt_io_policy.h"
+#include "comgt_waitfor_policy.h"
 
 
 
@@ -906,13 +907,11 @@ int dowaitquiet(void) {
 }
 
 int dowaitfor(void) {
-  char strings[20][80];
-  char buffer[128];
+  struct comgt_waitfor_state wait_state;
   unsigned long timeout;
-  unsigned int a;
-  int b,c;
-  b=0;
-  buffer[127]=0;
+  int c,match;
+
+  comgt_waitfor_init(&wait_state,ignorecase);
   skipspaces();
   timeout=htime()+getdvalue();
   while(script[pc]==',' || script[pc]=='$' || script[pc]=='"' ||
@@ -920,34 +919,15 @@ int dowaitfor(void) {
     if(script[pc]==',') pc++;
     getstring();
     skipspaces();
-    strcpy(strings[b],string);
-    if(ignorecase) {
-      for(a=0;a<strlen(strings[b]);a++) {
-        if(strings[b][a]>='A' && strings[b][a]<='Z') {
-          strings[b][a]=strings[b][a]-'A'+'a';
-        }
-      }
-    }
-    b++;
+    if(comgt_waitfor_add_pattern(&wait_state,string)!=0)
+      serror("Invalid WAITFOR match pattern",7);
   }
-  strings[b][0]=0;
   while(htime()<timeout) {
     c=getonebyte();
-    //printf("Byte \"%c\" ",c);
     if(c!= -1) {
-      if(ignorecase) {
-        if(c>='A' && c<='Z') c=c-'A'+'a';
-      }
-      for(a=0;a<127;a++) buffer[a]=buffer[a+1]; //shuffle down
-      buffer[126]=c;
-      b=0;
-      while(strings[b][0]) {
-        c=strlen(strings[b]);
-        if (strcmp(strings[b],&buffer[127-c]) == 0){
-          return(b);
-        }
-        b++;
-      }
+      match=comgt_waitfor_feed_byte(&wait_state,(unsigned char)c);
+      if(match==-2) serror("Invalid WAITFOR matcher state",1);
+      if(match>=0) return(match);
     }
   }
   return(-1);

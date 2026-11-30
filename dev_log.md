@@ -1,3 +1,12 @@
+## 2026-11-30 — Bound comgt WAITFOR patterns and rolling matcher
+
+- `dowaitfor()` copied script-provided match strings (up to the global 1023-byte limit) into 80-byte rows with unchecked `strcpy`, and incremented an index into a fixed 20-row array without a count guard. Excess patterns/lengths could overwrite the stack.
+- The 127-byte rolling window initialized only its final NUL. It compared patterns immediately, before enough serial bytes had arrived, so early comparisons read uninitialized stack bytes and could spuriously match.
+- Added a bounded matcher state with an explicit pattern count/length, 20-pattern and 79-byte limits, initialized sliding window, and explicit prefix-length checks. ASCII case-insensitive behavior is preserved; empty patterns now fail explicitly instead of silently truncating the pattern list.
+- Added GNU89/Werror/ASan/UBSan tests for pattern/count boundaries, overflow, canaries, empty patterns, incremental and case-insensitive matching, and rolling-window behavior, plus source/workflow contracts. Exact-head Actions pending.
+
+---
+
 ## 2026-11-30 — Correct comgt unsigned-byte source assertion
 
 - Exact C regression on `3725e377` compiled and passed all three suites under GNU89/Werror/ASan/UBSan, including pipe-backed timeout/NUL/high-bit/EOF/descriptor tests.

@@ -9,6 +9,7 @@ SOURCE = (ROOT / "trunk/user/comgt-0.32/comgt.c").read_text()
 POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_get_buffer_policy.h").read_text()
 STRING_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_string_policy.h").read_text()
 IO_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_io_policy.h").read_text()
+WAITFOR_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_waitfor_policy.h").read_text()
 TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy_test.c").read_text()
 RUNNER = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh").read_text()
 WORKFLOW = (ROOT / ".github/workflows/comgt-get-buffer.yml").read_text()
@@ -101,6 +102,38 @@ for marker in ("test_comgt_select_read_byte_policy",
                "FD_SETSIZE", "0x80", "0xff", "errno == EBADF",
                "errno == EIO", "nonblocking serial select/read regression"):
     require(marker in TEST, f"COM select/read regression is missing {marker}")
+
+
+waitfor_match = re.search(r"(?m)^int dowaitfor\(void\)\s*\{", SOURCE)
+require(waitfor_match is not None, "dowaitfor definition is missing")
+waitfor_end = SOURCE.index("\n/* Parse script for", waitfor_match.start())
+dowaitfor = SOURCE[waitfor_match.start():waitfor_end]
+compact_waitfor = re.sub(r"\s+", "", dowaitfor)
+require('#include "comgt_waitfor_policy.h"' in SOURCE,
+        "production source does not include the bounded WAITFOR policy")
+for marker in ("comgt_waitfor_init(&wait_state,ignorecase)",
+               "comgt_waitfor_add_pattern(&wait_state,string)",
+               "comgt_waitfor_feed_byte(&wait_state,(unsignedchar)c)",
+               "if(match>=0)return(match)"):
+    require(marker in compact_waitfor, f"dowaitfor bypasses {marker}")
+for unsafe in ("strings[20][80]", "strcpy(strings[b],string)",
+               "buffer[128]", "buffer[a]=buffer[a+1]"):
+    require(unsafe not in dowaitfor, f"unsafe WAITFOR state remains: {unsafe}")
+for marker in ("COMGT_WAITFOR_MAX_PATTERNS 20",
+               "COMGT_WAITFOR_PATTERN_SIZE 80",
+               "COMGT_WAITFOR_WINDOW_SIZE 127",
+               "state->pattern_count >= COMGT_WAITFOR_MAX_PATTERNS",
+               "length >= COMGT_WAITFOR_PATTERN_SIZE",
+               "state->window_length < COMGT_WAITFOR_WINDOW_SIZE",
+               "memmove(state->window, state->window + 1",
+               "memcmp(state->window + state->window_length - length"):
+    require(marker in WAITFOR_POLICY, f"WAITFOR policy is missing {marker}")
+for marker in ("test_waitfor_pattern_boundaries",
+               "test_waitfor_incremental_and_case_insensitive_match",
+               "test_waitfor_sliding_window_and_partial_prefix",
+               "errno == E2BIG", "errno == EOVERFLOW",
+               "WAITFOR pattern bounds and matcher regression"):
+    require(marker in TEST, f"WAITFOR regression is missing {marker}")
 
 for marker in ("capacity - used - 1", "memmove(buffer + used, suffix, suffix_length)",
                "(size_t)written >= available", "errno = EOVERFLOW"):
