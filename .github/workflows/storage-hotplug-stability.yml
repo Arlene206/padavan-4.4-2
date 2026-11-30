@@ -1344,6 +1344,14 @@ jobs:
           assert "storage_media_link_destination_status(" in storage_media_destination
           media_inventory = function_body(storage, "int create_mp_link(")
           assert "lstat(target_path, &target_stat)" in media_inventory
+          nfs_export_policy = (root / "trunk/user/rc/src/storage_nfs_export_policy.h").read_text()
+          nfs_export_test = (root / "trunk/user/rc/src/tests/storage_nfs_export_policy.c").read_text()
+          decode_mountpoint = function_body(nfs_export_policy, "storage_nfs_export_decode_mountpoint(")
+          assert "value != 040U && value != 011U" in decode_mountpoint
+          assert "value != 012U && value != 0134U" in decode_mountpoint
+          assert "storage_nfs_export_decode_mountpoint(" in media_inventory
+          assert "decoded_mpname, search_dir" in media_inventory
+          assert "test_proc_mountpoint_escapes_are_decoded_for_filesystem_paths" in nfs_export_test
           assert "storage_media_link_target_status(" in media_inventory
           assert "S_ISLNK(target_stat.st_mode)" in media_inventory
           assert "check_if_dir_exist(target_path)" not in media_inventory

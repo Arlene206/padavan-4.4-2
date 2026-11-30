@@ -147,6 +147,8 @@ assert "test_identity_bound_notification_preflights_all_targets" in lifecycle_te
 assert "test_unknown_notification_inventory_sends_zero_signals" in lifecycle_test
 net_source = (root / "trunk/user/rc/src/net.c").read_text()
 storage_services = (root / "trunk/user/rc/src/services_stor.c").read_text()
+nfs_export_policy = (root / "trunk/user/rc/src/storage_nfs_export_policy.h").read_text()
+nfs_export_test = (root / "trunk/user/rc/src/tests/storage_nfs_export_policy.c").read_text()
 rc_header = (root / "trunk/user/rc/src/rc.h").read_text()
 config_file_sync_header = (root / "trunk/user/rc/src/config_file_sync.h").read_text()
 firefly_config_header = (root / "trunk/user/rc/src/firefly_config_file.h").read_text()
@@ -385,6 +387,15 @@ print("MiniDLNA configuration publication and fail-closed startup contracts: PAS
 
 mount_link = c_function_body(storage_services, "int create_mp_link(")
 assert "storage_nfs_export_parse_mount_line(" in mount_link
+assert "storage_nfs_export_decode_mountpoint(" in mount_link
+assert '"%s/%s",\n\t\t\t\t\t    decoded_mpname, search_dir' in mount_link
+decode_body= c_function_body(
+    nfs_export_policy, "storage_nfs_export_decode_mountpoint("
+)
+assert "value != 040U && value != 011U" in decode_body
+assert "value != 012U && value != 0134U" in decode_body
+assert "ENAMETOOLONG" in decode_body
+assert "test_proc_mountpoint_escapes_are_decoded_for_filesystem_paths" in nfs_export_test
 assert "read_error = ferror(procpt) ? 1 : 0;" in mount_link
 assert "close_status = fclose(procpt);" in mount_link
 assert "close_error = close_status != 0;" in mount_link

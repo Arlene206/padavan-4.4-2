@@ -9,21 +9,22 @@
 
 ## Active task
 
-- Previous Firefly migration fix: removed the unsafe pathname-based rename before no-follow target-parent validation; legacy import now reads through a selected source, publishes via the pinned-directory publisher, and only then removes the old entry with descriptor-relative unlink plus directory fsync. stat() preserves old dangling-leaf existence behavior while parent components remain no-follow.
-- Firefly, Process lifecycle, Process inventory, AI handoff, NVRAM, MiniUPnP UDP/NFQUEUE/select and 802.1x regression runs all PASS on exact SHA d389a5ee5a27d9fdb0a2322ce8edc433de014514.
-- New active DHCPv4 fix: dhcpc.c refreshes client_config.ifindex after select timeouts on bridge interfaces, but the existing raw AF_PACKET listener remains bound to the old ifindex; discover/rebind packets then go out on the new index while incoming offers/replies are still listened for on the old one. The current slice records the old index, applies a small listener-refresh policy, and calls change_listen_mode(listen_mode) after an ifindex change, reopening the existing RAW or KERNEL listener before the next state transition/wait. Added GNU89 policy regression and exact source-order workflow contract.
-- Changed files for this slice: udhcp/dhcpc.c, udhcp/udhcpc_listener_refresh_policy.h, udhcp/tests/udhcpc_listener_refresh_policy.c, and .github/workflows/udhcpc-listener-refresh-stability.yml.
+- Completed Firefly path-redirection and legacy migration fix: no pathname rename before no-follow target validation; fallback import publishes through pinned directory, removes legacy source only after success via descriptor-relative unlink and directory fsync. stat() keeps old dangling-leaf behavior.
+- Completed DHCPv4 stale-listener fix: after bridge interface index refresh, active RAW/KERNEL listener is reopened on the new ifindex; LISTEN_NONE remains closed. Focused GNU89/Werror ASan/UBSan regression added.
+- New storage-path compatibility fix: Linux `/proc/mounts` escapes mountpoint bytes such as spaces as `\\040`, tabs/newlines as `\\011/\\012`, and backslashes as `\\134`. The mount parser intentionally retains the escaped token because `/etc/exports` needs its textual form, but `create_mp_link()` was also using that token as an actual filesystem path. A USB volume mounted below `/media` with a space in its mountpoint therefore got a broken app media link. THIS commit adds a strict decoder for filesystem-path use only; the NFS exports generator retains the original escaped representation.
+- Regression covers all four kernel escapes, malformed/unsupported sequences, truncated escape and output bounds; storage-hotplug and Process source contracts require decoded path construction. Changed files: `storage_nfs_export_policy.h`, `tests/storage_nfs_export_policy.c`, `services_stor.c`, `check_process_lifecycle_integration.py`, and storage-hotplug workflow.
+
 ## Verification boundary
 
-- Exact SHA d389a5ee5a27d9fdb0a2322ce8edc433de014514: Firefly #46429879018 PASS; Process lifecycle #46429878886 PASS; Process inventory #46429879053 PASS; AI handoff docs #46429878602 PASS; NVRAM #46429878582 PASS; MiniUPnP UDP #46429878583 PASS; MiniUPnP NFQUEUE #46429878539 PASS; MiniUPnP select #46429879362 PASS; 802.1x #46429878799 PASS.
-- XY-C1 firmware run #46429878889 is for exact source SHA d389a5ee5a27d9fdb0a2322ce8edc433de014514; at last poll Build XY-C1 was queued/pending and TRX/artifact steps had not run. No L3 claim for d389.
-- Prior source baseline d0d0672f662c0fd8aee1d45d04a00d0ce02fab17 had XY-C1 Build, TRX verification and artifact upload PASS (#46425036839), but this older build does not verify later Firefly production changes.
-- No local checkout/host execution or physical router L4 was available. The new DHCP listener regression and same-source firmware build must be verified on its resulting SHA.
+- Product source SHA `d389a5ee5a27d9fdb0a2322ce8edc433de014514`: Firefly #46429879018, Process lifecycle #46429878886, Process inventory #46429879053, AI handoff docs #46429878602, NVRAM #46429878582, MiniUPnP UDP #46429878583, MiniUPnP NFQUEUE #46429878539, MiniUPnP select #46429879362 and 802.1x #46429878799 PASS. XY-C1 #46429878889 also PASS: Build XY-C1, TRX verification and artifact upload all completed successfully.
+- Current production source SHA before this NFS path fix: `906cb91d3016b73e6c73cce15d108d9af646a13a`. DHCP listener host regression #46431049141 PASS; Process inventory #46431048754 PASS; AI handoff #46431048797 PASS; Process lifecycle #46431048874 PASS; WAN DHCP callback #46431048832 PASS; udhcpc script status #46431048962 PASS; NVRAM #46431048824 PASS; 802.1x #46431048805 PASS; MiniUPnP NFQUEUE #46431048925, UDP #46431049034, select #46431048838 and USB storage hotplug #46431049123 PASS.
+- XY-C1 #46431048733 on exact `906cb91d3016b73e6c73cce15d108d9af646a13a` was still building at last poll; Build XY-C1 step 41 was in progress, TRX verification step 42 and artifact upload step 43 pending. Do not claim L3 until all three pass on the same production-source SHA.
+- New NFS mountpoint decoder tests and static contracts in THIS commit are pending exact-SHA Actions. No local checkout/host execution available; physical router L4 unverified.
+
 ## Exact first action for the next GPT
 
-Inspect push Actions for t## Exact first action for the next GPT
+Inspect exact-SHA Actions for the mountpoint escape decoder, especially storage-hotplug regression, Process inventory/lifecycle and AI handoff docs; then resolve XY-C1 #46431048733 for the `906cb91` production-source SHA. Build, TRX verification and artifact upload must all PASS on the same SHA before L3. Continue another independent userland stability/security fix without repeating completed media publishers or DHCP listener work.
 
-Inspect exact-SHA Actions for the DHCP listener-refresh commit, especially the new GNU89/Werror ASan/UBSan workflow, Process inventory, AI handoff and XY-C1 Build/TRX/artifact. If any checker fails, fix the actual source contract; do not weaken the interface rebind. After checks pass, continue the next independently verified userland stability/security issue.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; preserve the verified historical milestone ledger below and do not create no-op documentation commits.

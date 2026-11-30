@@ -1,3 +1,13 @@
+## 2026-11-30 — Decode /proc/mounts escapes before building storage symlink targets
+
+- Found a user-visible storage-path defect: Linux emits whitespace and backslashes in `/proc/mounts` as octal escapes (`\\040`, `\\011`, `\\012`, `\\134`). The shared mount parser correctly preserved the encoded token for the generated NFS exports file, but `create_mp_link()` reused it as a literal filesystem path. A USB volume mounted under `/media` with a space (for example `/media/USB Disk`) was therefore tested/linked using the nonexistent literal pathname `/media/USB\\040Disk`, so storage-backed app links could fail despite a healthy mount.
+- Added strict decoding for the four procfs-defined mountpoint escapes and apply it only at the filesystem-path boundary. The NFS exports writer continues using the escaped textual mountpoint, preserving its record syntax. Invalid/truncated/unsupported escape sequences and output truncation fail closed.
+- Added GNU89 ASan/UBSan coverage for spaces, tabs, newlines, backslashes, normal paths, malformed/unsupported escapes and bounds; the storage-hotplug and Process static contracts require decode-before-`snprintf` for media link targets.
+- Parent SHA `906cb91d3016b73e6c73cce15d108d9af646a13a`: DHCPv4 listener-refresh #46431049141 PASS; Process inventory #46431048754 PASS; AI docs #46431048797 PASS; Process lifecycle #46431048874 PASS; WAN DHCP callback #46431048832 PASS; udhcpc script status #46431048962 PASS; NVRAM #46431048824 PASS; 802.1x #46431048805 PASS; MiniUPnP NFQUEUE #46431048925, UDP #46431049034, select #46431048838 and USB hotplug #46431049123 PASS. XY-C1 #46431048733 on that same parent was still building (Build in progress; TRX/artifact pending). THIS new commit's Actions are pending.
+- No local checkout/host execution or physical router L4 was available.
+
+---
+
 ## 2026-11-30 — Reopen udhcpc listener after bridge ifindex changes
 
 - Found a DHCPv4 receive-path consistency bug in BusyBox udhcpc: after a select timeout, the client re-reads the configured interface and updates client_config.ifindex, then sends raw discover/rebind traffic using that new index. The existing AF_PACKET listener was not recreated, however, and remained bound to the old ifindex; a bridge/device recreation or membership transition could therefore make offers/replies invisible while outbound frames use the new device identity.

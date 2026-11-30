@@ -387,10 +387,31 @@ test_vpn_export_selectors_are_strict_enumerations(void)
 	assert(storage_nfs_export_parse_selector("1", 1U, NULL) == EINVAL);
 }
 
+static void
+test_proc_mountpoint_escapes_are_decoded_for_filesystem_paths(void)
+{
+	char decoded[64];
+
+	assert(storage_nfs_export_decode_mountpoint(
+		"/media/a\\011b\\012c\\134d", decoded, sizeof(decoded)) == 0);
+	assert(strcmp(decoded, "/media/a\tb\nc\\d") == 0);
+	assert(storage_nfs_export_decode_mountpoint(
+		"/media/normal", decoded, sizeof(decoded)) == 0);
+	assert(strcmp(decoded, "/media/normal") == 0);
+	assert(storage_nfs_export_decode_mountpoint(
+		"/media/bad\\057escape", decoded, sizeof(decoded)) != 0);
+	assert(storage_nfs_export_decode_mountpoint(
+		"/media/truncated\\04", decoded, sizeof(decoded)) != 0);
+	assert(storage_nfs_export_decode_mountpoint(
+		"/media/disk\\040one", decoded, 8) != 0);
+}
+
 int
 main(void)
 {
-	char device[32], mountpoint[256], fstype[32], options[256];
+	test_proc_mountpoint_escapes_are_decoded_for_filesystem_paths();
+	char device[32], mountpoint[256], decoded_mountpoint[256];
+	char fstype[32], options[256];
 	char ipv4_acl[32], ipv4_small[8];
 	char long_line[700];
 #if defined (USE_IPV6)
@@ -478,6 +499,10 @@ main(void)
 		device, sizeof(device), mountpoint, sizeof(mountpoint),
 		fstype, sizeof(fstype), options, sizeof(options)) == 0);
 	assert(strcmp(mountpoint, "/media/disk\\040one") == 0);
+	assert(storage_nfs_export_decode_mountpoint(
+		mountpoint, decoded_mountpoint, sizeof(decoded_mountpoint)) == 0);
+	assert(strcmp(decoded_mountpoint, "/media/disk one") == 0);
+
 	assert(storage_nfs_export_parse_mount_line(
 		"/dev/sda1 /media/usb ext4\n", device, sizeof(device),
 		mountpoint, sizeof(mountpoint), fstype, sizeof(fstype),

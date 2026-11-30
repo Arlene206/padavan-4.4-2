@@ -382,6 +382,66 @@ storage_nfs_export_parse_mount_line(const char *line,
 					    sizeof(trailing)) == 0 ? 0 : -1;
 }
 
+
+/*
+ * /proc/mounts encodes path bytes which cannot appear literally in its
+ * whitespace-delimited fields. Decode the four kernel procfs escapes only
+ * when converting a mountpoint back to a filesystem pathname. The NFS
+ * exports writer deliberately keeps the escaped representation.
+ */
+static inline int
+storage_nfs_export_decode_mountpoint(const char *encoded,
+                                     char *decoded, size_t decoded_size)
+{
+	const unsigned char *input;
+	size_t output_length = 0;
+
+	if (!encoded || !decoded || decoded_size == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	input = (const unsigned char *)encoded;
+	while (*input) {
+		unsigned int value = *input++;
+
+		if (value == '\\') {
+			unsigned int digit;
+			unsigned int index;
+
+			if (!input[0] || !input[1] || !input[2]) {
+				errno = EINVAL;
+				return -1;
+			}
+			value = 0;
+			for (index = 0; index < 3U; ++index) {
+				if (input[index] < '0' || input[index] > '7') {
+					errno = EINVAL;
+					return -1;
+				}
+				digit = (unsigned int)(input[index] - '0');
+				value = value * 8U + digit;
+			}
+			input += 3;
+
+			if (value != 040U && value != 011U &&
+			    value != 012U && value != 0134U) {
+				errno = EINVAL;
+				return -1;
+			}
+		}
+
+		if (output_length + 1U >= decoded_size) {
+			errno = ENAMETOOLONG;
+			return -1;
+		}
+		decoded[output_length++] = (char)value;
+	}
+
+	decoded[output_length] = '\0';
+	return 0;
+}
+
 static int
 storage_nfs_export_inventory_complete(int read_error, int close_error,
 				      int parse_error)

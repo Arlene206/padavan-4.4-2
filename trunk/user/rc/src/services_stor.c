@@ -2905,7 +2905,7 @@ int create_mp_link(char *search_dir, char *link_path, int force_first_valid)
 {
 	FILE *procpt;
 	char line[512], devname[32], mpname[256], fstype[32];
-	char mount_options[256], target_path[512];
+	char decoded_mpname[256], mount_options[256], target_path[512];
 	int link_created, path_len;
 	int read_error, close_error, parse_error;
 	int first_error, operation_error, close_status;
@@ -2958,7 +2958,15 @@ int create_mp_link(char *search_dir, char *link_path, int force_first_valid)
 			continue;
 
 		if (strncmp(mpname, "/media/", 7) == 0) {
-			path_len = snprintf(target_path, sizeof(target_path), "%s/%s", mpname, search_dir);
+			if (storage_nfs_export_decode_mountpoint(
+				    mpname, decoded_mpname, sizeof(decoded_mpname)) != 0) {
+				first_error = storage_nfs_export_first_error(
+					first_error,
+					storage_nfs_export_errno_or_eio(errno));
+				continue;
+			}
+			path_len = snprintf(target_path, sizeof(target_path), "%s/%s",
+					    decoded_mpname, search_dir);
 			if (path_len < 0) {
 				first_error = storage_nfs_export_first_error(
 					first_error, storage_nfs_export_errno_or_eio(errno));
