@@ -1,3 +1,10 @@
+## 2026-11-30 — Restore required AI handoff section heading
+
+- The PAX-span source commit d3c0ba7 was correct, but its documentation-contract run #46530587427 rejected SESSION_HANDOFF.md because the active heading read “Active source work” instead of the required “Active task”.
+- Restored the canonical required heading, documented the exact failed SHA/run, and kept the current Storage/XY-C1 pending state explicit. No firmware source changed in this follow-up.
+
+---
+
 ## 2026-11-30 — Bound BusyBox PAX record spans before advancing parser cursor
 
 - process_pax_hdr() previously did p += len and sz -= len before validating an untrusted PAX record length. The later wrap check rejected oversized records, but the pointer had already been advanced outside the allocated header buffer, which is undefined C pointer arithmetic.
