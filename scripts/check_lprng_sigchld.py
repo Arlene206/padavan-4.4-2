@@ -311,10 +311,30 @@ _reservation_end = main_body.index("childpid = fork()", _reservation_start)
 _reservation = main_body[_reservation_start:_reservation_end]
 assert _reservation.index("if (!lpd_printer_lock_is_held(lock))") < _reservation.index('nvram_invmatch("MFP_busy", "0")')
 assert _reservation.index("(void)close(clisockfd);") < _reservation.index("continue;")
-_reservation_busy_set = _reservation.index('nvram_set_int_temp("MFP_busy", 1)')
-_reservation_busyip_set = _reservation.index('nvram_set_temp("u2ec_busyip",')
-_reservation_unlock = _reservation.index("file_unlock(lock)", _reservation_busy_set)
-assert _reservation_busy_set < _reservation_busyip_set < _reservation_unlock
+_publication_pos = _reservation.index("if (lpd_printer_reservation_publish(")
+_publication_path = _reservation[_publication_pos:]
+_first_publication_unlock = _publication_path.index("file_unlock(lock)")
+_publication_close = _publication_path.index("close(clisockfd);")
+_publication_continue = _publication_path.index("continue;")
+_success_publication_unlock = _publication_path.rindex("file_unlock(lock)")
+assert _first_publication_unlock < _publication_close < _publication_continue
+assert _publication_continue < _success_publication_unlock
+assert "nvram_set_int_temp(\"MFP_busy\", 1)" not in source
+
+_reservation_policy = Path("trunk/user/LPRng/src/src/include/lpd_printer_reservation_policy.h").read_text()
+_reservation_test = Path("trunk/user/LPRng/src/src/tests/lpd_printer_reservation_policy.c").read_text()
+assert '#include "lpd_printer_reservation_policy.h"' in source
+assert "lpd_printer_reservation_publish(" in _reservation_policy
+assert "lpd_printer_reservation_rollback(" in _reservation_policy
+assert "return nvram_set_int_temp(\"MFP_busy\", busy_value);" in source
+assert "return nvram_set_temp(\"u2ec_busyip\", owner);" in source
+for _marker in ("test_complete_reservation_publishes_busy_then_owner",
+                "test_busy_publication_failure_rolls_back_uncertain_marker",
+                "test_owner_publication_failure_rolls_back_busy_marker",
+                "test_failed_busy_rollback_retains_fail_closed_marker",
+                "test_invalid_callbacks_fail_without_side_effects",
+                "LPRng printer reservation publication policy: PASS"):
+    assert _marker in _reservation_test, _marker
 
 _rollback_check_start = source.index("static void\nlpd_rollback_failed_fork(void *context)")
 _rollback_check_open = source.index("{", _rollback_check_start)

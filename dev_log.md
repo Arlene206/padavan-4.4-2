@@ -1,3 +1,12 @@
+## 2026-11-30 — Require successful LPD busy-state publication before worker fork
+
+- After acquiring the printer lock, LPD previously ignored both `nvram_set_int_temp("MFP_busy", 1)` and `nvram_set_temp("u2ec_busyip", ...)` results, then unlocked and forked anyway. A backend failure could let another printer service observe an idle device and start a competing job.
+- Added an injectable reservation transaction: publish busy first, then owner metadata; if either write fails, compensate under the still-held printer lock, do not fork, close the accepted client, and preserve the original error. A failed busy-marker rollback is reported and leaves the possibly-published marker intact (fail closed).
+- Added GNU89/Werror/ASan/UBSan failure-injection coverage and production source-order assertions. The exact LPRng SIGCHLD workflow #46485003710 also confirms the prior printer-lock fix and corrected source checker PASS before this slice.
+- Current reservation source SHA requires exact-head LPRng and XY-C1 verification.
+
+---
+
 ## 2026-11-30 — Fix LPD lock-order checker to inspect the successful reservation path
 
 - Exact LPRng workflow #46483712507 on `df6515d38fbf0e0ea0ccf9704d6485ce59f4eb93` compiled and passed all host policy binaries, including the new fail-closed printer-lock test. Its source checker then failed because the reservation slice contains an intentional early `file_unlock(lock)` in the already-busy rejection branch before the successful `MFP_busy=1` update.

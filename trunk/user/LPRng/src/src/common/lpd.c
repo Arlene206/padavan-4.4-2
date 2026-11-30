@@ -45,6 +45,7 @@
 #include "lpd_printer_fd_policy.h"
 #include "lpd_busy_request_policy.h"
 #include "lpd_printer_lock_policy.h"
+#include "lpd_printer_reservation_policy.h"
 #include "lpd_queue_name_policy.h"
 #include "lpd_status_file_policy.h"
 
@@ -71,6 +72,20 @@ lpd_system_printer_status(int fd, int *status, void *context)
 {
     (void)context;
     return ioctl(fd, LPGETSTATUS, status);
+}
+
+static int
+lpd_nvram_set_printer_busy(int busy_value, void *context)
+{
+    (void)context;
+    return nvram_set_int_temp("MFP_busy", busy_value);
+}
+
+static int
+lpd_nvram_set_printer_owner(const char *owner, void *context)
+{
+    (void)context;
+    return nvram_set_temp("u2ec_busyip", owner);
 }
 
 /*Lisa*/
@@ -436,6 +451,9 @@ int main(int argc, char *argv[])
 	pid_t pid;
 	int pidfile_state;
 	int existing_state;
+	int reservation_rollback_error;
+	int reservation_errno;
+	const char *busy_ip;
     struct timeval select_timeout;
 
 	/* Descriptor zero is valid; keep -1 as the unopened sentinel. */
@@ -716,12 +734,27 @@ int main(int argc, char *argv[])
 		continue;
 	}
 
-	nvram_set_int_temp("MFP_busy", 1);
-
 	if (nvram_match("lan_ipaddr_t", ""))
-		nvram_set_temp("u2ec_busyip", nvram_safe_get("lan_ipaddr"));
+		busy_ip = nvram_safe_get("lan_ipaddr");
 	else
-		nvram_set_temp("u2ec_busyip", nvram_safe_get("lan_ipaddr_t"));
+		busy_ip = nvram_safe_get("lan_ipaddr_t");
+
+	reservation_rollback_error = 0;
+	if (lpd_printer_reservation_publish(lpd_nvram_set_printer_busy,
+	                                    lpd_nvram_set_printer_owner,
+	                                    busy_ip, NULL,
+	                                    &reservation_rollback_error) < 0) {
+		reservation_errno = errno != 0 ? errno : EIO;
+		if (reservation_rollback_error != 0)
+			syslog(LOG_ERR,
+			       "cannot fully roll back failed LPD printer reservation: %s",
+			       strerror(reservation_rollback_error));
+		errno = reservation_errno;
+		syslog(LOG_ERR, "cannot publish LPD printer busy state: %m");
+		file_unlock(lock);
+		(void)close(clisockfd);
+		continue;
+	}
 
 	file_unlock(lock);
 

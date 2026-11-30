@@ -2,33 +2,31 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Current parent for this LPD checker correction: `8336a78ebfeab6d4be6983b0a7f8c442d0e01d8a`; checker, dev log and handoff are committed together on `main`.
-- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Direct-to-main only.
+- Repository: `Arlene206/padavan-4.4-2`. Main before the current source slice: `be700708511f73d81b6ed7fd4899f9ac150c8aa5`. The previous printer-state lock fix and checker now pass exact LPRng run #46485003710; current slice adds transactional reservation publication.
+- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Direct-to-main only; no branches or PRs.
 
 ## Verified milestones
 
-- U2EC PipeHandle index fix: source/test/checker commit `8336a78ebfeab6d4be6983b0a7f8c442d0e01d8a`; exact U2EC workflow #46484238430 PASS. Job log confirms GNU89 `-Wall -Wextra -Werror` plus ASan/UBSan test binary PASS and production checker PASS, including both 32-/64-bit abort/reset resolver contracts.
-- On the same `8336a78...` SHA: AI handoff #46484238399, MiniUPnP UDP #46484238519, NFQUEUE #46484238504, select #46484238511, 802.1x #46484238413 and Process inventory #46484238490 PASS. NVRAM audit #46484238383 and XY-C1 #46484238553 remained IN_PROGRESS at last poll.
-- LPD printer-state lock fix: production commit `cafdd069beb45ba81982e0a629b1e5136327a905`; checker-only follow-up `df6515d38fbf0e0ea0ccf9704d6485ce59f4eb93`. Exact LPRng rerun #46483712507 FAILED only in the source checker: all GNU89/Werror/ASan/UBSan host tests, including printer lock policy, had passed. The checker compared the first unlock in a slice (busy rejection path) with the later success-path state write; this follow-up corrects that assertion. No production-code failure established.
-- WSD Content-Type exact HTTP framing #46481893071, XML reflection #46481893264, TCP send #46481892995, LLMNR TCP #46481893213, AI docs #46481892685, Process #46481892817, NVRAM #46481893408, MiniUPnP UDP/NFQUEUE/select and 802.1x passed on `c905ab64f5f6b42f325e926fae04ecdcdae2c8ff`. XY-C1 #46481892884 on that SHA remained IN_PROGRESS.
-- WSD Content-Length parser exact HTTP framing #46480768508 and companion LLMNR/AI/NVRAM suites passed on `3176fd6c407809d1c4c8b0716e345b4fb7277302`.
-- MTD bad-block mapping source commit `74731a8df40efd75a043ef8f230bcb28a084f9c2`; MTD regression #46479911888 passed on descendant `185b142a8c91a84f7fe7a83459dd1c803e66292e`. p910nd pacing #46480123149 passed on `0e718823964101dbc8b71e13be6c76d618fa608b`.
+- LPD printer-state lock source fix `cafdd069beb45ba81982e0a629b1e5136327a905`, with checker correction `be700708511f73d81b6ed7fd4899f9ac150c8aa5`: exact LPRng #46485003710 PASS, including printer-lock regression and full source checker. This resolves the earlier checker failure.
+- U2EC PipeHandle index fix `8336a78ebfeab6d4be6983b0a7f8c442d0e01d8a`: exact U2EC #46484238430 PASS. Same SHA AI docs #46484238399, MiniUPnP UDP/NFQUEUE/select #46484238519/#46484238504/#46484238511, Process inventory #46484238490 and 802.1x #46484238413 PASS; NVRAM audit #46484238383 and XY-C1 #46484238553 remained in progress at last observation.
+- WSD Content-Type exact HTTP framing #46481893071, XML #46481893264, TCP #46481892995, LLMNR #46481893213, AI docs #46481892685, Process #46481892817, NVRAM #46481893408, MiniUPnP UDP/NFQUEUE/select and 802.1x passed on `c905ab64f5f6b42f325e926fae04ecdcdae2c8ff`.
+- WSD Content-Length framing #46480768508 passed on `3176fd6c407809d1c4c8b0716e345b4fb7277302`; MTD bad-block mapping #46479911888 passed on `185b142a8c91a84f7fe7a83459dd1c803e66292e`; p910nd pacing #46480123149 passed on `0e718823964101dbc8b71e13be6c76d618fa608b`.
 
 ## Active task
 
-- LPD checker failure was caused by assertion ordering, not the C source change: busy rejection unlocks before continuing, while the successful path updates `MFP_busy` and `u2ec_busyip` under the lock before its later unlock.
-- Checker now finds the successful-path state update first and then checks the following unlock. This correction needs its exact-head LPRng workflow rerun.
-- The U2EC PipeHandle fix is complete and exact U2EC suite PASS on `8336a78...`.
+- LPD's worker admission still ignored return values from `nvram_set_int_temp("MFP_busy", 1)` and `nvram_set_temp("u2ec_busyip", ...)`, then released its cross-process printer lock and forked. Backend failure could let another printer service observe an idle device and run a competing job.
+- Added a two-step transactional publisher (busy marker, then owner metadata). If either write fails, it compensates while the printer lock remains held; no worker is forked, the accepted client is closed and the original error is preserved. Failed compensation is separately logged and does not permit another worker.
+- Added a GNU89/Werror/ASan/UBSan failure-injection regression for success, both write failures, failed busy rollback and invalid callbacks. The source checker verifies failure close/continue and success unlock ordering. Exact-head LPRng and XY-C1 checks pending for this source SHA.
 
 ## Verification boundary
 
-- No same-SHA firmware L3 claim. XY-C1 #46484238553 on U2EC SHA `8336a78...` and NVRAM audit #46484238383 were still running at last poll.
-- U2EC's ASan/UBSan host regression PASS does not replace physical USB hardware/L4 testing.
-- LPD correction is a checker-only commit; the actual printer lock fix remains production SHA cafdd. Do not imply this checker update changes firmware source.
+- New reservation policy binary passed locally with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
+- Prior exact LPRng run #46485003710 PASS covers printer lock fix and the corrected checker, but not this new transactional reservation code.
+- Current production source must pass exact-head LPRng and same-SHA XY-C1 Build/TRX/artifact; no hardware/router/printer L4 claim.
 
 ## Exact first action for the next GPT
 
-Inspect the exact-head LPRng SIGCHLD workflow after this checker correction. Require all host binaries and the complete source contract to PASS; diagnose any remaining failure. Then inspect NVRAM and XY-C1 for the current main SHA. Claim L3 only if Build, TRX verification and artifact upload all pass on that same production SHA. If pending, continue an independent userland security/stability task. Do not repeat startup recovery or touch the frozen backup.
+Fetch live `main` and inspect exact-head LPRng SIGCHLD/reliability regression, including both printer lock and reservation binaries and all source contracts. Then inspect XY-C1 Build, TRX and artifact upload for the exact production SHA. If pending, continue another independent userland security/stability slice. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
