@@ -1,8 +1,17 @@
+## 2026-11-30 — Reject DHCPv6 DUID generation without a usable hardware identity
+
+- Parent main: `4505bfc4fd97e7b7179d8d5bede228018e99f851`; source/test/workflow changes are committed atomically as `9b5412af9300837cb90592c74150cc88bc27e0ba`.
+- `gethwid()` previously returned zero both when `SIOCGIFCONF` failed and when no supported Ethernet/IEEE802 interface existed; `get_duid()` treated only negative lengths as failure, allowing a zero-length hardware identity to be wrapped in a persisted DUID. Enumeration errors are now preserved, empty inventories map to `ENODEV`, and DUID creation is rejected before construction/publication.
+- Added a GNU89/Werror ASan/UBSan policy regression for positive, empty and failed hardware-identity results. Updated the staged shared-header compiler contract and DHCPv6/XY-C1 path filters.
+- Exact DHCPv6 IA publication workflow #46353404347 and DHCPv6 script retry #46353404062 PASS; AI handoff #46353404400 PASS. XY-C1 #46353404129 is IN_PROGRESS on this exact SHA; Build/TRX/artifact and MIPS/router L3/L4 are not claimed.
+
+---
+
 ## 2026-11-30 — Reject IGMPproxy startup without an upstream VIF
 
 - Parent main: `acef1caec22e5a865b30e529e08a9107f9af6005`; the patch/apply and source-contract baseline passed exact IGMPproxy workflow #46352425112.
 - `igmpProxyInit()` previously emitted an error if `upsvifcount` was zero but still initialized IGMP, routing state and timers, leaving a daemon that cannot forward multicast. It now checks `igmpproxy_has_upstream_vif()`, calls `disableMRouter()` and returns initialization failure before those stages.
-- Added zero/positive upstream-count policy assertions and Python source-contract ordering checks. The new exact-head workflow is pending; no target multicast routing or hardware validation is claimed.
+- Added zero/positive upstream-count policy assertions and Python source-contract ordering checks. Exact IGMPproxy workflow #46353316448 and AI handoff workflow #46353316402 PASS on the repair commit; no target multicast routing or hardware validation is claimed.
 
 ---
 ## 2026-11-30 — Restore TLS verification and atomic cache publication for FRP release archive

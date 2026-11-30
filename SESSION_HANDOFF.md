@@ -3,11 +3,11 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; direct development remains on main only.
-- Parent main SHA for the IGMPproxy upstream-VIF slice: `acef1caec22e5a865b30e529e08a9107f9af6005`. Fetch live `main` before writes and use exact parent plus `expected_sha`.
+- Current `main` source SHA: `9b5412af9300837cb90592c74150cc88bc27e0ba` (DHCPv6 DUID hardware-identity slice); previous IGMPproxy zero-upstream fix is in ancestor `4505bfc4fd97e7b7179d8d5bede228018e99f851`. Fetch live `main` before every write and use exact parent plus `expected_sha`.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; it is immutable and must not be modified.
 - Legacy PR #1 remains closed/unmerged; valid work was superseded/ported. No PR or development-branch workflow is authorized.
 - Recovery and branch inventory were completed once. Do not repeat completed bootstrap/protocol/branch audits absent a material live-state change.
-- Current source also includes Dropbear crash-recoverable host-key rotation with BusyBox-compatible staging, Networkmap NBNS transaction-ID/opcode correlation, and FRP CA-verified staged archive publication. See verified milestones; do not repeat those audits.
+- Current source also includes Dropbear crash-recoverable host-key rotation with BusyBox-compatible staging, Networkmap NBNS transaction-ID/opcode correlation, FRP CA-verified staged archive publication, and DHCPv6 DUID hardware-identity fail-closed validation. See verified milestones; do not repeat those audits.
 
 # Cross-session execution mandate
 
@@ -16,6 +16,9 @@ Continue the same implementation stream: inspect the active defect, change produ
 Check push Actions for the exact resulting SHA only. PASS continues, FAIL is diagnosed and corrected, and PENDING does not block independent work. Before context exhaustion, finish a safe slice, inspect its committed diff and leave an accurate checkpoint. Do not manufacture no-op commits or repeat completed audits.
 
 ## Verified source milestones
+
+- `9b5412af9300837cb90592c74150cc88bc27e0ba`: DHCPv6 DUID generation now fails closed when no usable hardware identity is discovered. `gethwid()` preserves SIOCGIFCONF errors and returns ENODEV for an empty Ethernet/IEEE802 inventory; `get_duid()` refuses to publish a zero-length DUID. The GNU89/ASan/UBSan DUID policy regression and complete DHCPv6 IA publication workflow #46353404347 PASS; DHCPv6 callback retry #46353404062 and AI handoff #46353404400 PASS. XY-C1 #46353404129 is IN_PROGRESS; no Build/TRX/artifact or target-runtime claim yet.
+- `4505bfc4fd97e7b7179d8d5bede228018e99f851`: corrected the IGMPproxy source checker so the zero-upstream VIF assertions are defined before use, and restored the exact handoff phrase expected by the documentation contract. IGMPproxy workflow #46353316448 and AI handoff #46353316402 PASS. Target multicast/hardware L4 remains unverified.
 
 - `acef1caec22e5a865b30e529e08a9107f9af6005`: repaired IGMPproxy patch/apply source alignment and VIF call-site source contract; exact IGMPproxy workflow #46352425112 PASS. This commit adds explicit fail-closed zero-upstream behavior.
 
@@ -51,19 +54,23 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-Fail closed when IGMPproxy has no configured upstream VIF.
+The latest production slice fixes DHCPv6 DUID generation when the WAN host has no usable link-layer identity.
 
-- The source previously logged `There must be at least 1 Vif as upstream.` but continued to initialize IGMP, routing tables and timers with `upsvifcount == 0`; this leaves a nominally started but unusable proxy.
-- This commit adds `igmpproxy_has_upstream_vif()` to the policy header and makes `igmpProxyInit()` call `disableMRouter()` and return `0` before IGMP/route/timer initialization when the count is zero.
-- The policy C regression now checks zero and positive upstream counts; the Python source contract enforces cleanup-before-failure-before-IGMP-init ordering.
-- The earlier patch-application failure on #46351918738 was resolved by changes on main; the latest exact IGMPproxy run #46352425112 passed after aligning the VIF source contract with `Err = addVIF(Dp);`.
+- Before the fix, `gethwid()` returned zero both when interface enumeration failed and when no supported Ethernet/IEEE802 interface was found. `get_duid()` rejected only negative lengths, so zero-length hardware identity could still produce and persist an invalid DUID-LL/LLT.
+- The fix preserves `SIOCGIFCONF` errors, reports `ENODEV` for an empty supported-interface inventory, and calls `dhcp6c_duid_hwid_status()` before constructing or writing the DUID.
+- A GNU89/Werror ASan/UBSan regression covers positive, empty and failed hardware-identity results. The DUID header is also compiled through both the staged RC shared-header path and BusyBox's source include path.
 
 ## Verification boundary
 
-- Previous IGMPproxy exact Actions: `IGMPproxy select descriptor bounds regression` #46352425112 PASS on `acef1caec22e5a865b30e529e08a9107f9af6005`; its patch application and GNU89/ASan/UBSan policy check succeeded.
-- New zero-upstream production guard, policy assertions and source-order contract are pending exact-head Actions for this commit. No pass is claimed for the new SHA until its workflow run is observed.
-- Host policy test must compile with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. The CI workflow runs the C test and Python source contract.
-- No target-router test has been performed: actual multicast socket setup, upstream/downstream interface behavior, MIPS/uClibc runtime and hardware L4 remain NOT VERIFIED.
+- Previous IGMPproxy exact## Verification boundary
+
+- Exact main source SHA: `9b5412af9300837cb90592c74150cc88bc27e0ba`.
+- DHCPv6 IA publication/delegated-prefix workflow #46353404347 PASS on this exact SHA, including the new DUID hardware-identity sanitizer test, existing packet-info socket test, libbb ancillary-bound test and IA publication retry suite.
+- BusyBox DHCPv6 script retry workflow #46353404062 PASS; AI handoff documentation contract #46353404400 PASS; Process lifecycle inventory #46353404161 PASS; HTTPD authentication/security regression #46353404121 PASS.
+- XY-C1 Firmware Validation #46353404129 is IN_PROGRESS on this exact SHA. At last observation it was still executing host regression steps before the DUID staged-header check and target build; Build, TRX and artifact upload are NOT VERIFIED.
+- USB storage hotplug #46353404109, Process fail-closed lifecycle #46353404094 and NVRAM transaction-boundary audit #46353404134 were IN_PROGRESS at last observation; fetch current exact-SHA state before interpreting them.
+- IGMPproxy zero-upstream guard remains covered by exact workflow #46353316448 PASS on ancestor `4505bfc4fd97e7b7179d8d5bede228018e99f851`; the subsequent DUID-only source commit did not alter IGMPproxy files.
+- Host policy tests do not establish MIPS/uClibc runtime, real DHCPv6 server interoperability, router hardware L3 or physical L4. These remain NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -71,10 +78,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect only Actions whose `head_sha` equals it.
-2. Require `IGMPproxy select descriptor bounds regression` to pass patch application, GNU89/ASan/UBSan policy tests and Python source contract on the exact SHA.
-3. Check the matching XY-C1 firmware run if that production source path triggered it; claim Build/TRX/artifact success only when all three exact-SHA steps pass.
-4. If a check fails, inspect its job log and make the smallest atomic source/test correction. If pending, continue another independent userland stability/security issue rather than waiting.
+1. Fetch live `main` and inspect only Actions whose `head_sha` equals it; do not repeat the completed bootstrap or branch inventory.
+2. Inspect exact XY-C1 run #46353404129 for source SHA `9b5412af9300837cb90592c74150cc88bc27e0ba`. Claim L3 only after Build XY-C1, TRX verification and artifact upload all pass on that exact SHA.
+3. If the firmware run is still pending, continue an independent userland security/stability slice rather than waiting. If it fails, inspect the failing step/log and fix the smallest source or checker defect in one atomic main commit.
+4. Keep the frozen backup immutable and do not revisit the IGMPproxy checker/handoff failures already repaired and verified on `4505bfc4fd97e7b7179d8d5bede228018e99f851`.
 
 ## Mandatory end-of-session handoff checkpoint
 
