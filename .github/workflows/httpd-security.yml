@@ -5899,7 +5899,7 @@ jobs:
           assert "test_image_header_parser_accepts_unaligned_buffer" in image_header_test
           assert '#include "httpd_upload_image_header.h"' in image_header_test
           assert "httpd_upload_image_header_check(" in image_header_test
-          assert "static inline int\\nhttpd_upload_image_header_check(" in image_header_policy
+          assert re.search(r"static inline int\s+httpd_upload_image_header_check\(", image_header_policy)
           assert "httpd_upload_read_be32(bytes)" in image_header_policy
           assert "((uintptr_t)header & 3U) != 0U" in image_header_test
           assert "size_t expected_size = 8195U, actual_size;" in upload_policy_test
