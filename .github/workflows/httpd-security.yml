@@ -4538,7 +4538,7 @@ jobs:
           vpn_clients_finish = filter.index("firewall_finish_rule_file", vpn_clients_abort)
           assert vpn_clients_call < vpn_clients_abort < vpn_clients_finish
           restore_apply = filter.index("firewall_apply_core_restore(")
-          restore_remove = filter.index("firewall_remove_rule_file(ipt_file, "Firewall rule file")", restore_apply)
+          restore_remove = filter.index('firewall_remove_rule_file(ipt_file, "Firewall rule file")', restore_apply)
           lock_release = filter.index("vpn_server_lease_lock_release(vpn_lease_lock_fd)", restore_remove)
           assert restore_apply < restore_remove < lock_release
 
