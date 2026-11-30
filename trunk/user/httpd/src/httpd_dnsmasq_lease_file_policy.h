@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <stdio.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -50,6 +51,26 @@ httpd_open_regular_file_nofollow(const char *path)
 	}
 
 	return fd;
+}
+
+/* Wrap the already-verified descriptor; never reopen the shared pathname. */
+static FILE *
+httpd_open_regular_file_stream(const char *path)
+{
+	int fd, saved_errno;
+	FILE *fp;
+
+	fd = httpd_open_regular_file_nofollow(path);
+	if (fd < 0)
+		return NULL;
+
+	fp = fdopen(fd, "r");
+	if (!fp) {
+		saved_errno = errno;
+		(void)close(fd);
+		errno = saved_errno;
+	}
+	return fp;
 }
 
 #endif /* HTTPD_DNSMASQ_LEASE_FILE_POLICY_H */

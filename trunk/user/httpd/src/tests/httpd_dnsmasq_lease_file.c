@@ -27,6 +27,17 @@ expect_rejected(const char *path, int expected_errno)
 	assert(errno == expected_errno);
 }
 
+static void
+expect_stream_rejected(const char *path, int expected_errno)
+{
+	FILE *fp;
+
+	errno = 0;
+	fp = httpd_open_regular_file_stream(path);
+	assert(fp == NULL);
+	assert(errno == expected_errno);
+}
+
 int
 main(void)
 {
@@ -35,6 +46,7 @@ main(void)
 	char missing_path[256], content[32];
 	char *directory;
 	int fd, flags;
+	FILE *fp;
 	ssize_t count;
 
 	directory = mkdtemp(template);
@@ -61,15 +73,28 @@ main(void)
 	assert(count == 10 && memcmp(content, "lease-row\n", 10) == 0);
 	assert(close(fd) == 0);
 
+	/* The shared stream adapter preserves regular-file reads. */
+	fp = httpd_open_regular_file_stream(regular);
+	assert(fp != NULL);
+	assert(fgets(content, sizeof(content), fp) != NULL);
+	assert(strcmp(content, "lease-row\n") == 0);
+	assert(fclose(fp) == 0);
+
 	assert(symlink(regular, link_path) == 0);
 	expect_rejected(link_path, ELOOP);
+	expect_stream_rejected(link_path, ELOOP);
 	assert(mkfifo(fifo_path, 0600) == 0);
 	expect_rejected(fifo_path, EINVAL);
+	expect_stream_rejected(fifo_path, EINVAL);
 	assert(mkdir(dir_path, 0700) == 0);
 	expect_rejected(dir_path, EINVAL);
+	expect_stream_rejected(dir_path, EINVAL);
 	expect_rejected(missing_path, ENOENT);
+	expect_stream_rejected(missing_path, ENOENT);
 	expect_rejected("", EINVAL);
+	expect_stream_rejected("", EINVAL);
 	expect_rejected(NULL, EINVAL);
+	expect_stream_rejected(NULL, EINVAL);
 
 	assert(unlink(regular) == 0);
 	assert(unlink(link_path) == 0);
@@ -77,6 +102,6 @@ main(void)
 	assert(rmdir(dir_path) == 0);
 	assert(rmdir(directory) == 0);
 
-	puts("HTTPD dnsmasq lease open rejects symlinks, FIFOs, directories and invalid paths: PASS");
+	puts("HTTPD shared lease fd/stream opens reject symlinks, FIFOs, directories and invalid paths: PASS");
 	return 0;
 }

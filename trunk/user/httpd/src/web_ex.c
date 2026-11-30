@@ -60,6 +60,7 @@
 #include "netutils.h"
 #include "nvram_x.h"
 #include "httpd.h"
+#include "httpd_dnsmasq_lease_file_policy.h"
 #include "httpd_netdev_policy.h"
 #include "httpd_script_policy.h"
 #include "httpd_upload_file.h"
@@ -3740,7 +3741,7 @@ static int ej_get_vpns_client(int eid, webs_t wp, int argc, char **argv)
 	int first_client;
 	char ifname[16], addr_l[64], addr_r[64], peer_name[64];
 
-	fp = fopen("/tmp/vpns.leases", "r");
+	fp = httpd_open_regular_file_stream("/tmp/vpns.leases");
 	if (!fp) {
 		return 0;
 	}

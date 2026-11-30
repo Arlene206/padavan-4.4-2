@@ -1,10 +1,11 @@
-name: HTTPD dnsmasq lease file safety
+name: HTTPD shared lease file safety
 
 on:
   push:
     paths:
       - ".github/workflows/httpd-dnsmasq-lease-file.yml"
       - "trunk/user/httpd/src/ralink.c"
+      - "trunk/user/httpd/src/web_ex.c"
       - "trunk/user/httpd/src/httpd_dnsmasq_lease_file_policy.h"
       - "trunk/user/httpd/src/tests/httpd_dnsmasq_lease_file.c"
       - "scripts/check_httpd_dnsmasq_lease_file.py"
@@ -15,6 +16,7 @@ on:
     paths:
       - ".github/workflows/httpd-dnsmasq-lease-file.yml"
       - "trunk/user/httpd/src/ralink.c"
+      - "trunk/user/httpd/src/web_ex.c"
       - "trunk/user/httpd/src/httpd_dnsmasq_lease_file_policy.h"
       - "trunk/user/httpd/src/tests/httpd_dnsmasq_lease_file.c"
       - "scripts/check_httpd_dnsmasq_lease_file.py"

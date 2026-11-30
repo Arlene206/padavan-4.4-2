@@ -1,3 +1,11 @@
+## 2026-11-30 — Harden the web_ex VPN lease JSON reader
+
+- A source-wide HTTPD scan found `ej_get_vpns_client()` in `web_ex.c` still used plain `fopen("/tmp/vpns.leases")`. The earlier ralink.c lease fix did not cover this separate JSON status callback; a planted symlink could be followed and a FIFO could block the privileged HTTPD worker.
+- Moved the descriptor-to-`FILE *` adapter into the common HTTPD lease policy header and routed the web_ex callback through it. The same helper is used by both DNSMasq readers and the ralink VPN table. Extended the GNU89/Werror/ASan/UBSan regression to test regular-file reads and reject symlink/FIFO/directory/missing/invalid paths through the stream API.
+- Exact-head HTTPD source contract, host regression and XY-C1 Build/TRX/artifact pending.
+
+---
+
 ## 2026-11-30 — Use the HTTPD syslog identifier in NAT capture error reporting
 
 - Parent main SHA: `9bdf93d7b28b268abe6005bf7beed1ef2614b596`.

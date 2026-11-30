@@ -226,6 +226,7 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/httpd/src/httpd.c",
             "trunk/user/httpd/src/httpd_select_fd_policy.h",
             "trunk/user/httpd/src/ralink.c",
+            "trunk/user/httpd/src/web_ex.c",
             "trunk/user/httpd/src/Makefile",
         ):
             with self.subTest(path=path):
