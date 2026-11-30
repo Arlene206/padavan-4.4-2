@@ -1,3 +1,14 @@
+## 2026-11-30 10:12 CST (UTC+8) — Normalize whitespace in DHCPv4 subnet-mask source contract
+
+- Parent main SHA: `f4ec8aab2fd0af1162cfa6eb4f910756d8adad29`.
+- DHCPv4 subnet-mask policy regression on `f4ec8aab` compiled and passed GNU89/Werror with ASan/UBSan. Exact event-script workflow #46336930318 failed in `scripts/check_udhcpc_script_status.py:491` because the Python contract expected the function call on one line while the production C code wrapped the second argument onto the next line.
+- Updated the checker to remove whitespace from the extracted validator before checking the length-aware lookup and explicit status-policy call. This keeps the contract semantic across harmless C formatting.
+- Same product SHA: DHCPv6 Reply retry #46336930248, WAN DHCP callback #46336930250, AI docs #46336930258, MiniUPnP select #46336930385, NFQUEUE #46336930241, UDP #46336930264 and 802.1x #46336930305 PASS. NVRAM #46336930394, Process #46336930434, USB storage #46336930398 and XY-C1 #46336930259 were in progress at last poll; firmware Build/TRX/artifact not yet verified.
+- The checker-only follow-up requires a fresh exact-head DHCP regression and AI docs result. No MIPS/hardware L4 result is claimed.
+- Next: verify exact-head checker and continue another independent stability/security slice while unrelated Actions remain pending.
+
+---
+
 ## 2026-11-30 — Reject zero-length DHCPv4 subnet-mask option
 
 - Parent main SHA: `444d61ae5db6e06fc7f4fa74e4a5d85353118138`; DHCP client source, shared status policy, GNU89 regression, Python production-source contract, handoff and dev log are included atomically in THIS COMMIT.

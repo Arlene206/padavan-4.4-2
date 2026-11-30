@@ -487,9 +487,10 @@ assert "test_failed_renewal_expiry_forces_deconfiguration" in test
 assert "test_failed_renewal_expiry_forces_deconfiguration() != 0" in test
 
 subnet_validation = function_body(dhcpc, "static int udhcpc_subnet_mask_option_valid")
-assert "udhcp_get_option_with_length(packet, DHCP_SUBNET" in subnet_validation
-assert "udhcpc_subnet_mask_option_status_valid(lookup_status, option_length)" in subnet_validation
-assert "lookup_status == 0" in subnet_validation
+subnet_validation_compact = "".join(subnet_validation.split())
+assert "udhcp_get_option_with_length(packet,DHCP_SUBNET," in subnet_validation_compact
+assert "udhcpc_subnet_mask_option_status_valid(lookup_status,option_length)" in subnet_validation_compact
+assert "lookup_status==0" in subnet_validation_compact
 assert "if (option == NULL)" in subnet_validation
 assert "udhcpc_subnet_mask_prefix_length(ntohl(subnet)" in subnet_validation
 subnet_status_policy = function_body(
