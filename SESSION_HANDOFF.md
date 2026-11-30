@@ -2,35 +2,32 @@
 
 > Startup recovery and frozen-branch inventory were completed once. Do not repeat them unless a material state change requires it.
 
-## Branch state
+## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; all development and validation remain on `main`.
+- Repository: `Arlene206/padavan-4.4-2`; current development remains on `main`.
+- Current main SHA: `9a124256b857bd6a225eef0d1885e3f92835e7e7`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only and unchanged.
-- Parent main SHA before this atomic source/test checkpoint: `6f0e3152e9b9ab8f2c7782b97597ab3bda94d1a3`. Fetch live `main` to resolve the resulting commit SHA; do not create a follow-up commit merely to put that resulting SHA into this file.
-- No local checkout was available. No local regression execution, MIPS firmware build, or physical router L4 validation is claimed.
+- Root `dev_log.md` currently retains 79 complete dated entries; the 120-entry rotation trigger has not been reached.
+- No local checkout/test execution or physical-router L4 validation is claimed.
 
-## Active defect and fix
+## Active task
 
-- Exact Process lifecycle regression run `#46407940740` on `74bbc8a8ae64769e93fe12212b7c4b2090621f19` failed in the Entware bootstrap policy regression. The test supplied a nested parent below `/tmp/optware-bootstrap-test.*`; the privileged allocator accepted it because it checked only directory existence and symlink status, not the fixed `/tmp` parent.
-- The cleanup helper had the same missing parent constraint before privileged `rm -rf`, so a caller could nominate a correctly named `entware-bootstrap.stage.*` directory beneath another writable parent.
-- The source/test correction restricts allocation and cleanup to the exact `/tmp` parent. Successful allocation, retry and exhaustion cases now use `/tmp/entware-bootstrap`; negative tests reject nested allocation and refuse cleanup of a valid-looking nested stage while proving its sentinel content remains.
-- `scripts/check_optware_installer_security.py` already requires both exact-parent source guards. No workflow filter changes or disabled checks are needed.
-
-## Parent-SHA Actions evidence
-
-- Parent SHA `6f0e3152e9b9ab8f2c7782b97597ab3bda94d1a3`: Storage regression `#46408176571`, AI handoff `#46408176553`, HTTPD security `#46408176492`, Process inventory `#46408176638`, MiniUPnP UDP/select/NFQUEUE, and 802.1x checks PASS.
-- Parent XY-C1 firmware validation `#46408176594` and USB storage regression `#46408176397` were IN_PROGRESS at the last inspection.
-- Process lifecycle regression `#46407940740` FAILED on its exact parent SHA `74bbc8a8ae64769e93fe12212b7c4b2090621f19`; log evidence isolated the Entware nested-parent acceptance. The new source/test commit requires its own exact-head push validation.
-
-## Exact first action for the next GPT
-
-Fetch live `main` and inspect the exact-head push run for **Process lifecycle regression** on the resulting SHA. Confirm both `optware_bootstrap_policy.sh` runtime regression and `scripts/check_optware_installer_security.py` source contract pass. Then inspect the same SHA's XY-C1 workflow and require Build, TRX verification and artifact upload all PASS before claiming L3. PENDING does not block an independent P1 RC startup-result propagation or userland lifecycle slice.
+- The current source slice is `9a124256b857bd6a225eef0d1885e3f92835e7e7`: remove the Redsocks country-zone download's dependency on BusyBox `mktemp`, which is disabled by `trunk/configs/boards/busybox.config`.
+- The replacement uses a 16-attempt exclusive sibling-directory reservation, `umask 077`, a mode-0600 staging file, validated cache paths, and cleanup. Firewall cleanup now occurs only after a complete cache is downloaded and atomically published, preserving the active jump/chain after a failed partial transfer.
+- Exact Redsocks lifecycle run `#46408886617`: PASS.
+- Exact Process lifecycle inventory `#46408886983`: IN_PROGRESS at last poll.
+- Exact AI handoff run `#46408886622`: failed because this file lacked the required literal heading `## Current repository state`; this checkpoint restores it. A new exact-head AI check is required.
+- XY-C1 did not trigger on `9a124256`; the XY-C1 path filter omitted `trunk/user/redsocks/**`. Add that firmware source path to both push and pull-request path filters so this package's future source changes receive same-SHA firmware build/TRX/artifact validation.
 
 ## Verification boundary
 
-- This session had no local checkout; local tests were not run. The exact-head Actions on the resulting main SHA are the required L2 proof.
-- Host/Actions PASS is L2 only. L3 requires same-production-SHA XY-C1 Build, TRX verification and artifact upload. MIPS/uClibc runtime not covered by CI and all physical router/device behavior remain NOT VERIFIED.
-- Keep the one-tree, one-commit, non-forced `expected_sha` workflow. No development branches or PRs; never modify the frozen backup.
+- Redsocks host lifecycle/source-contract workflow PASS is L2 evidence only. No XY-C1 Build/TRX/artifact result exists for the Redsocks source change at `9a124256`; do not claim L3.
+- The Process lifecycle inventory and AI handoff checks were still pending/failing at the last poll. Diagnose their exact-SHA outcomes after this checkpoint.
+- No MIPS/uClibc runtime or physical router/device behavior was verified.
+
+## Exact first action for the next GPT
+
+Fetch live `main` and inspect exact-SHA Process inventory and AI handoff Actions after this checkpoint. Confirm the process workflow's AP relay regression and the repaired AI handoff contract. Then add `trunk/user/redsocks/**` to both XY-C1 push and pull-request path filters, inspect the resulting same-SHA Build, TRX verification and artifact upload, and continue an independent P1 source slice while any checks remain pending.
 
 ---
 
