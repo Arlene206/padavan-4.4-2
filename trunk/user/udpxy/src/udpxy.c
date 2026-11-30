@@ -60,6 +60,7 @@
 
 #include "udpxy_multicast_refresh_policy.h"
 #include "udpxy_http_send_policy.h"
+#include "udpxy_client_fork_policy.h"
 #include "udpxy_recv_retry_policy.h"
 
 /* external globals */
@@ -688,6 +689,7 @@ udp_relay( int sockfd, struct server_ctx* ctx )
 
     uint16_t    port;
     pid_t       new_pid;
+    int         fork_action, fork_errno;
     int         rc = 0, flags;
     int         msockfd = -1, sfilefd = -1,
                 dfilefd = -1, srcfd = -1;
@@ -736,7 +738,16 @@ udp_relay( int sockfd, struct server_ctx* ctx )
 
     /* start the (new) process to relay traffic */
 
-    if( 0 != (new_pid = fork()) ) {
+    new_pid = fork();
+    fork_action = udpxy_client_fork_classify(new_pid, errno);
+    if (UDPXY_CLIENT_FORK_FAILED == fork_action) {
+        fork_errno = errno;
+        mperror(g_flog, fork_errno, "%s: fork", __func__);
+        (void)send_http_response(sockfd, 503, "Service Unavailable");
+        errno = fork_errno;
+        return ERR_INTERNAL;
+    }
+    if (UDPXY_CLIENT_FORK_PARENT == fork_action) {
         rc = add_client( ctx, new_pid, mcast_addr, port, sockfd );
         return rc; /* parent returns */
     }

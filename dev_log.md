@@ -1,3 +1,11 @@
+## 2026-11-30 — Fail closed when UDPXY cannot fork a relay worker
+
+- `udp_relay()` tested only whether `fork()` returned nonzero. The error result `-1` therefore entered the parent path and was registered through `add_client()` as if it were a worker PID. This could consume a client slot permanently, report a phantom client and leave the accepted socket without a relay process.
+- Added explicit fork-result classification. Fork failure now logs the saved errno, returns HTTP 503 and `ERR_INTERNAL` without registering a client; child and positive-parent results remain distinct, and the original fork errno is restored after response handling.
+- Added a GNU89/Werror ASan/UBSan regression for failed/child/parent classification and a source-order checker; the focused UDPXY workflow now runs both. Exact-head CI and XY-C1 verification pending.
+
+---
+
 ## 2026-11-30 — Correct LPRng bounded PID-reader source assertion
 
 - Exact LPRng workflow #46459615020 on `282165921bc126e7a1f128d6b123092e3d8110ff` compiled and ran the GNU89/ASan/UBSan regression binaries, then failed in the integration checker because it searched for the single-line literal `process_io_system_read, NULL`; the actual call wraps the arguments across lines.

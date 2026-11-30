@@ -2,31 +2,30 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; main source checkpoint `282165921bc126e7a1f128d6b123092e3d8110ff`.
-- Startup recovery completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+- Repository: `Arlene206/padavan-4.4-2`; current main parent `eda72595d1d490140765776610730da9bbdf4e49`.
+- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 is closed/unmerged.
 
 ## Verified milestones
 
-- Shared POSIX file-lock regression #46455572347 PASS on `22039e5a`.
-- Networkmap default-goal fix `ada72019`: source regression #46456926642 PASS; exact XY-C1 workflow #46456926718 completed SUCCESS, including target build/TRX/artifact validation.
-- AI archive-index correction `5d7eeaae`: exact AI workflow #46457686958 PASS.
-- HTTPD syscmd PATH fix `3fd251c4`: focused HTTPD #46458077853, HTTPD security #46458077716 and AI docs #46458077779 PASS. Exact XY-C1 #46458077712 was still IN_PROGRESS at the last poll; do not infer L3 from the independent networkmap SHA.
-- LPRng legacy PID-file bounded-read source/test commit `28216592`: all GNU89/ASan/UBSan binaries compiled and their tests passed, but the source integration checker failed on a whitespace-sensitive assertion; see active task.
+- Shared file-lock regression #46455572347 PASS on `22039e5a`.
+- Networkmap default-goal correction `ada72019`: focused regression PASS; XY-C1 #46456926718 completed SUCCESS with Build/TRX/artifact.
+- HTTPD syscmd PATH ownership correction `3fd251c4`: HTTPD #46458077853, HTTPD security #46458077716 and AI docs #46458077779 PASS; XY-C1 #46458077712 completed SUCCESS with Build/TRX/artifact.
+- LPRng legacy PID reader bounded-EINTR fix #2821659 plus checker whitespace correction #eda7259: exact LPRng SIGCHLD run #46460032306 PASS. Exact run #46459615020 failed only on the original whitespace-sensitive checker assertion; no C test failure. Process/1x/MiniUPnP companion checks were PASS on #2821659.
+- XY-C1 run #46459614970 on production source #2821659 remained IN_PROGRESS at its Build step at last poll; no L3 claim yet for the LPRng source delta.
 
 ## Active task
 
-- The exact LPRng run #46459615020 failed only at `scripts/check_lprng_sigchld.py:47`: it expected the literal contiguous text `process_io_system_read, NULL`, while the valid call is wrapped across source lines. Correct the checker to test the two tokens independently; this does not change production C.
-- Production change adds `lpd_pidfile_read_legacy_bounded()`, eliminating the second outer EINTR loop that could reset the shared eight-interruption budget indefinitely. Regression coverage includes successful retry, retry exhaustion, non-EINTR failure and oversized records.
+- `udp_relay()` treated every nonzero `fork()` result as the parent branch. On `fork() == -1`, it called `add_client()` with PID -1, consumed a client slot, and returned without a worker or SIGCHLD cleanup. The new branch classifies failure/child/parent separately, returns HTTP 503 and ERR_INTERNAL on failure, and preserves the fork errno. A GNU89/ASan/UBSan unit test and source-order contract are included.
 
 ## Verification boundary
 
-- LPRng focused workflow #46459615020: FAILED at checker-only whitespace assertion after the GNU89/ASan/UBSan test steps; correction is the current next commit and requires an exact rerun.
-- XY-C1 #46459614970 and companion workflows launched on `28216592` were IN_PROGRESS at the last poll. L3 requires Build, TRX and artifact upload on one exact production SHA.
+- UDPXY fork-failure source/test/workflow slice is committed in this checkpoint; exact focused host workflow and XY-C1 Build/TRX/artifact pending.
+- LPRng exact checker rerun #46460032306 PASS. XY-C1 #46459614970 on #2821659 was still IN_PROGRESS; verify its completion before recording L3.
 - Physical-router L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-Check the LPRng exact-SHA rerun and XY-C1 Build/TRX/artifact for the latest main SHA. Diagnose failures from their job logs; do not wait on pending builds before continuing independent userland fixes. Do not repeat startup recovery or modify the frozen backup.
+Check the exact UDPXY fork-failure workflow and XY-C1 Build/TRX/artifact for this commit. Diagnose any failed job; pending runs do not block independent source fixes. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
