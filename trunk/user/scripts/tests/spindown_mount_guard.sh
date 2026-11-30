@@ -197,6 +197,9 @@ fi
 [ ! -s "$tmp/hdparm.log" ]
 echo "spindown extra-column mount inventory fails closed: PASS"
 
+# Restore a valid complete inventory before testing the hdparm exit path.
+printf '/dev/sdb1 /mnt/other ext4 rw 0 0\n' > "$tmp/mounts"
+
 # A failed hdparm operation is reported to the caller, not hidden by the
 # script's final success exit.
 : > "$tmp/hdparm.log"
