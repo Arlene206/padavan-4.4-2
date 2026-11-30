@@ -1,3 +1,12 @@
+## 2026-11-30 — Correct LPRng flock unlock operation
+
+- Parent main SHA: `53a75190bec151a5cdb7f21d558ab80444c3f79a`.
+- Defect: the `HAVE_FLOCK` branch of `Do_unlock()` passed `LOCK_EX | LOCK_UN`. Linux `flock(2)` documents `LOCK_UN` as the unlock operation; it is not combined with `LOCK_EX`. A host-kernel probe reproduced `flock(fd, LOCK_EX | LOCK_UN) = -1/EINVAL`, while plain `LOCK_UN` succeeds. Thus the flock backend could fail to release its advisory lock and retain the server/device lock until descriptor close.
+- Change the operation to the documented `LOCK_UN` value. Extend the GNU89/Werror ASan/UBSan lock fixture with two independently opened descriptors: acquire exclusive lock on one, unlock it, then prove the observer descriptor can acquire and release the exclusive lock. The source checker pins the production `Do_unlock()` operation and regression invocation.
+- Exact parent LPRng run #46389936035 PASS (all 19 steps, including the bounded lock-acquisition EINTR fixture and source checker). Parent AI handoff #46389936054 and process inventory #46389936209 PASS. XY-C1 #46389936085 is still building on parent SHA `53a75190`; this unlock correction requires a fresh exact-SHA build/TRX/artifact run. Physical printer L4 not verified.
+
+---
+
 ## 2026-11-30 — Bound LPRng blocking printer-lock EINTR retries
 
 - Parent main SHA: `dd2626a501ae12cb763d37d9e87692adebf25c4d`.

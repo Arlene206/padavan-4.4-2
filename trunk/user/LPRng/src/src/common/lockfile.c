@@ -209,7 +209,7 @@ int Do_unlock( int fd )
 		int err;
 		int how;
 
-		how = LOCK_EX|LOCK_UN;
+		how = LOCK_UN;
 		DEBUG3 ("Do_unlock: using flock" );
 		code = flock( fd, how );
 		err = errno;

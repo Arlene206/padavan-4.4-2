@@ -53,7 +53,11 @@ for call in (
     assert call in do_lock, call
 assert "file_lock.l_type=F_WRLCK;" in do_lock
 assert "file_lock.l_whence=SEEK_SET;" in do_lock
-assert "lpd_lock_apply_with_retry" not in compact(function_body(SOURCE, "Do_unlock"))
+unlock = compact(function_body(SOURCE, "Do_unlock"))
+assert "how=LOCK_UN;" in unlock
+assert "how=LOCK_EX|LOCK_UN;" not in unlock
+assert "lpd_lock_apply_with_retry" not in unlock
+assert "test_flock_unlock_releases_the_exclusive_lock" in TEST
 
 for token in (
     "test_lock_acquisition_succeeds_after_eight_eintr",

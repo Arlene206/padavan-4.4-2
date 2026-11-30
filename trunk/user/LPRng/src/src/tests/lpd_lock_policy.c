@@ -1,8 +1,11 @@
 #include <assert.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <unistd.h>
 
 #include "lpd_lock_policy.h"
 
@@ -39,6 +42,27 @@ scripted_lock_apply(int fd, int operation, void *context)
 		return -1;
 	}
 	return 0;
+}
+
+static void
+test_flock_unlock_releases_the_exclusive_lock(void)
+{
+	char path[] = "/tmp/lpd-flock-unlock-XXXXXX";
+	int fd, observer;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	observer = open(path, O_RDWR);
+	assert(observer >= 0);
+	assert(unlink(path) == 0);
+
+	assert(flock(fd, LOCK_EX) == 0);
+	assert(flock(fd, LOCK_UN) == 0);
+	assert(flock(observer, LOCK_EX | LOCK_NB) == 0);
+	assert(flock(observer, LOCK_UN) == 0);
+
+	assert(close(observer) == 0);
+	assert(close(fd) == 0);
 }
 
 static void
@@ -125,11 +149,13 @@ test_invalid_arguments_fail_before_calling_lock(void)
 int
 main(void)
 {
+	test_flock_unlock_releases_the_exclusive_lock();
 	test_lock_acquisition_succeeds_after_eight_eintr();
 	test_persistent_eintr_is_bounded_and_preserved();
 	test_non_eintr_lock_error_is_not_retried();
 	test_missing_errno_is_normalized_to_eio();
 	test_invalid_arguments_fail_before_calling_lock();
+	puts("LPRng flock unlock operation regression: PASS");
 	puts("LPRng bounded lock acquisition EINTR regression: PASS");
 	return 0;
 }
