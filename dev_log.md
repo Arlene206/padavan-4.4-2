@@ -1,3 +1,11 @@
+## 2026-11-30 — Match FRP extraction contract to the validated role loop
+
+- Exact FRP run #46467063669 on descendant `afd347656f829cf234a895151cd38801836e4378` passed archive download/cache, extraction helper/test syntax, atomic extraction fault-injection and all FRP lifecycle shell regressions. The final checker then rejected a hard-coded `frpc` path assertion even though production validates both roles inside `for frp_binary in frpc frps` using the dynamic `$frp_binary` path.
+- The preceding checker-only correction also established the actual symlink-refusal syntax. This update checks the role loop and its regular/non-symlink/nonempty postconditions directly; no production behavior or regression expectation is weakened.
+- Exact FRP source-contract rerun pending. XY-C1 exact source run #46466701169 on `in_progress`.
+
+---
+
 ## 2026-11-30 — Correct FRP atomic-extraction source contract
 
 - Exact FRP run #46466701241 on source SHA `efd37cde924b523317c09f55387f9e5599875d81` passed the download/cache regression, extraction helper/test syntax, atomic extraction regression and all FRP lifecycle shell regressions. The final Python source checker alone failed because it expected the symlink guard as `[ ! -L "$frp_target" ]`; the correct production implementation rejects the link with `if [ -L "$frp_target" ]; then`.

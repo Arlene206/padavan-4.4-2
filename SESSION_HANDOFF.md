@@ -15,21 +15,21 @@
 - UDPXY parser checker correction `1544a013`: exact request-parser #46461044006 and AI docs #46461043931 PASS.
 - UDPXY unregistered-worker cleanup `bb63d88a`: focused signal/fork #46461617337, process inventory #46461617032, AI docs #46461616800, NVRAM #46461617079, multicast #46461617212, WAN route #46461617277, parser #46461616766, status page #46461617440 and MiniUPnP/802.1x companions PASS.
 - Exact XY-C1 #46461617071 on `bb63d88a` remained IN_PROGRESS at Build when last checked; no L3 claim yet.
-- FRP download/cache regression #46463372902 PASS on exact SHA `65b7f727`. FRP extraction job #46466701241 on source SHA `efd37cde` passed helper/test shell syntax, archive-download regression, atomic extraction regression, and all lifecycle regressions; the final Python source contract failed only because its symlink assertion expected `[ ! -L "$frp_target" ]` while production correctly implements `if [ -L "$frp_target" ]; then`. Checker correction is this commit. XY-C1 #46466701169 on `efd37cde` was still in progress at the last check; prior XY-C1 #46463004990 on `e5c8a05d` passed Build/TRX/artifact but predates this Makefile change.
+- FRP download/cache regression #46463372902 PASS on exact SHA `65b7f727`. FRP extraction jobs #46466701241 and #46467063669 on source `efd37cde` passed helper/test syntax, archive-download regression, atomic extraction regression and every lifecycle shell test; the final Python source contract exposed two checker-only mismatches (the symlink branch syntax and the variable-driven `frpc`/`frps` validation loop). Production code and tests passed; the contract is being corrected to check the actual loop and dynamic path. XY-C1 #46466701169 on `efd37cde` is in_progress. Exact Build/TRX/artifact evidence will be recorded when finished.
 
 ## Active task
 
-- FRP archive extraction production change is on `efd37cde`: the Makefile now delegates to private same-filesystem staging, validates member root/path components and nonempty `frpc`/`frps`, then atomically renames the completed directory. All shell extraction tests passed on #46466701241; only the static source contract had one incorrect symlink-condition marker, corrected here.
+- FRP archive extraction production change is on `efd37cde`: the Makefile delegates to private same-filesystem staging, validates member root/path components and nonempty `frpc`/`frps`, then atomically renames the completed directory. All shell extraction tests passed in exact runs #46466701241 and #46467063669; the static checker was still rejecting source-equivalent symlink/binary-loop syntax and is corrected in this commit.
 
 ## Verification boundary
 
-- Exact FRP run #46466701241 on `efd37cde` passed archive download, extraction syntax, atomic extraction regression and all FRP lifecycle shell regressions; the Python source-contract step failed on one false expectation for the existing symlink-refusal branch. Checker-only correction is committed in this descendant; exact FRP rerun is pending.
-- Exact XY-C1 #46466701169 on `efd37cde` was in progress at ccache setup when last checked; require Build, TRX verification and artifact upload on this source SHA. The older successful XY-C1 #46463004990 on `e5c8a05d` is not a substitute for the extraction Makefile change.
+- Exact FRP run #46467063669 on `afd34765` passed the download/cache regression, both extraction syntax checks, atomic extraction regression and all FRP lifecycle shell regressions; Python source contract failed only on the checker’s hard-coded `frpc`/`frps` symlink markers, while production correctly validates the role names through a `for frp_binary in frpc frps` loop. Correcting the contract to test the dynamic path inside that loop; exact rerun pending.
+- Exact XY-C1 #46466701169 on `efd37cde` is in_progress; require Build, TRX verification and artifact upload on this Makefile/source SHA. The older successful XY-C1 #46463004990 on `e5c8a05d` is not a substitute for the extraction Makefile change.
 - Physical-router L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-Check the exact-head FRP rerun for the checker-only correction and the still-running XY-C1 `efd37cde` Build/TRX/artifact. If FRP fails, use its exact job log and fix only the incorrect contract or a demonstrated implementation issue; do not weaken archive SHA-256/TLS checks. Continue independent userland stability/security work once these gates are resolved; never repeat startup recovery or modify the frozen backup.
+Check the exact-head FRP rerun for the corrected variable-driven symlink/binary contract, and check the XY-C1 `efd37cde` Build/TRX/artifact status. If a new failure occurs, inspect the precise first causal step; do not weaken archive SHA-256/TLS or the fail-closed path checks. Then continue an independent userland stability/security fix without repeating startup recovery or touching the frozen backup.
 
 ## Mandatory handoff checkpoint
 

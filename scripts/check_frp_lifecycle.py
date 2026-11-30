@@ -88,8 +88,10 @@ for marker in ('mktemp -d "./.$FRP_NAME.extract.XXXXXX"',
                'tar -xzf "$frp_archive" -C "$frp_stage"',
                'mv "$frp_staged_package" "$frp_target"',
                '*"/../"*', '*"/./"*', 'if [ -L "$frp_target" ]; then',
-               '[ ! -L "$frp_staged_package/frpc" ]',
-               '[ ! -L "$frp_staged_package/frps" ]',
+               'for frp_binary in frpc frps; do',
+               '[ -f "$frp_staged_package/$frp_binary" ]',
+               '[ ! -L "$frp_staged_package/$frp_binary" ]',
+               '[ -s "$frp_staged_package/$frp_binary" ]',
                "trap 'frp_cleanup_stage' 0"):
     require(marker in frp_extract_helper, f"FRP extraction helper omits {marker}")
 for marker in ("FRP extraction publishes a complete package: PASS",
