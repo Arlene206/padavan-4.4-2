@@ -17,9 +17,9 @@ UBSAN_OPTIONS=halt_on_error=1 \
 # standalone listener startup. TESTING disables daemonization so a regression
 # would remain in accept() until the bounded timeout below expires.
 "${CC:-cc}" -std=gnu89 -DTESTING \
-	-o "$tmp_dir/p910nd-version" \
+	-o "$tmp_dir/p910nd" \
 	"$repo_root/trunk/user/p910nd/p910nd.c"
-if ! timeout 5 "$tmp_dir/p910nd-version" -v >"$tmp_dir/version.out" 2>&1; then
+if ! timeout 5 "$tmp_dir/p910nd" -v >"$tmp_dir/version.out" 2>&1; then
 	cat "$tmp_dir/version.out" >&2
 	echo "p910nd -v did not exit successfully" >&2
 	exit 1
