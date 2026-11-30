@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 /*
@@ -57,6 +58,17 @@ lprng_checkwrite_get_flags(int fd, int *flags, int *saved_errno)
 	}
 
 	*flags = result;
+	return 0;
+}
+
+/* Checkwrite() logs and dereferences both required arguments. */
+static int
+lprng_checkwrite_validate_args(const char *path, const struct stat *statb)
+{
+	if (!path || !statb) {
+		errno = EINVAL;
+		return -1;
+	}
 	return 0;
 }
 

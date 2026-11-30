@@ -15,19 +15,21 @@
 
 ## Active task
 
-- Shared `file_lock()` already rejects unsafe paths/inodes and prevents same-process reentry leaks. A caller in `services_ex.c` records `errno` when lock acquisition fails, but the recursive-reentry branch returned `-1` without setting it; a previous unrelated errno could therefore be reported as the lock failure. This slice sets `errno = EDEADLK` and changes the 128-iteration reentry regression to seed stale `EACCES` before each call and require `EDEADLK`.
+- LPRng `Checkwrite()` dereferenced its required `file` and `statb` pointers before validation: `DEBUG3("%s", file)`, `memset(statb, ...)`, `open(file, ...)` and `fstat()` all assume non-NULL arguments. Unlike the already-hardened `Checkread()`, invalid arguments could crash the printing daemon instead of returning a bounded error.
+- Added `lprng_checkwrite_validate_args()`; `Checkwrite()` now returns `-1/EINVAL` before logging, clearing the caller's structure or opening a file. Successful validation preserves the incoming errno.
+- Existing Checkwrite F_GETFL errno fix and Checkread FIFO/symlink/regular-file tests remain in the same GNU89/Werror/ASan/UBSan harness. This slice adds NULL path/stat regression and source-order assertions.
 
 ## Verification boundary
 
-- Exact shared/POSIX/SysV workflow #46474889827 and AI docs #46474889907 PASS on predecessor `ab25db0524ef1cd1c5a503b67f367c5ce1445efd`; this errno-specific follow-up needs exact-head shared and AI reruns.
-- Process inventory #46474889802, 802.1x #46474889890 and MiniUPnP NFQUEUE #46474889839 PASS on `ab25db`; NVRAM #46474889919 was still in progress at last poll.
-- XY-C1 #46474518116 on parent production SHA `c20c8b2c373379fb734f4b371da9b50043642b7d` was still building; TRX/artifact pending. This source follow-up should trigger a new product build. Do not claim L3 until Build/TRX/artifact complete.
-- IPv6-only and dual-stack UDP packet-info actual-source host fixtures passed on `5f29275f63e1d20136e48df6069e600b2979cf1f`; target build for that later production source remains unverified.
+- Shared POSIX file-lock/SysV semaphore regression #46475408097 PASS on `c6ca942b1412344d60346cd746b1958d97b3a960`; exact AI handoff #46475408148, Process inventory #46475408069, 802.1x #46475408119 and MiniUPnP UDP/NFQUEUE/select #46475408220/#46475408128/#46475408288 PASS on that SHA.
+- XY-C1 #46475408867 on `c6ca942b1412344d60346cd746b1958d97b3a960`: production-input detector PASS; Build XY-C1 IN_PROGRESS, TRX/artifact PENDING at last poll. No L3 claim.
+- LPRng Checkread/Checkwrite workflow #46473925832 and AI #46473925998 PASS on `597b7a34376eb4cad3693173ad04b604927cfd4b`; that SHA contains the earlier Checkwrite F_GETFL errno repair. The current NULL-argument guard is new and exact-head LPRng/AI/XY-C1 verification is pending.
+- BusyBox IPv6-only and dual-stack actual-source packet-info fixtures passed on `5f29275f63e1d20136e48df6069e600b2979cf1f`; same-source target Build/TRX/artifact remains unverified in the last recorded run.
 - Physical router L4, MIPS/uClibc runtime variants and live DHCPv6 interoperability remain unverified.
 
 ## Exact first action for the next GPT
 
-Check exact-head shared/POSIX/SysV and AI handoff Actions for this commit; then check XY-C1 Build/TRX/artifact for the same production SHA. Preserve the seeded-stale-errno assertion and the semaphore live-value assertions. Diagnose the first causal failure and continue another independent userland stability/security fix without repeating startup recovery or touching the frozen backup.
+Check this commit's LPRng Checkread/Checkwrite workflow: source checker, GNU89/Werror/ASan/UBSan compile, and FIFO/symlink/regular-file plus NULL argument and F_GETFL errno runtime must all pass. Check exact-head AI docs and XY-C1; require Build, TRX and artifact upload on the same production SHA before L3. Diagnose any first causal failure without weakening source-order assertions, then continue an independent stability/security fix. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

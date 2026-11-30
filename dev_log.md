@@ -1,3 +1,11 @@
+## 2026-11-30 — Reject invalid LPRng Checkwrite pointers before use
+
+- `Checkwrite()` assumed both caller pointers were valid and used `file` in a debug `%s`, then dereferenced `statb` with `memset()`, before any guard. A NULL path or status pointer could crash the printing daemon.
+- Added `lprng_checkwrite_validate_args()` and call it at function entry, before logging, memory access or open. Invalid pointers return `-1/EINVAL`; successful validation leaves incoming errno untouched.
+- Extended the existing GNU89/Werror/ASan/UBSan regression and Python source contract for NULL path/stat cases and required validation ordering. Exact LPRng, AI handoff and XY-C1 verification pending.
+
+---
+
 ## 2026-11-30 — Report recursive shared file-lock refusal as EDEADLK
 
 - `file_lock()` intentionally rejects same-process reentry before opening the lock path, preventing a second descriptor from bypassing process-associated POSIX record-lock semantics and avoiding fd leakage. The rejection previously returned `-1` without setting `errno`; callers that preserve and log the error could surface an unrelated stale errno.

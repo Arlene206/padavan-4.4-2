@@ -100,6 +100,26 @@ test_checkwrite_get_flags_preserves_failure_errno(void)
 	assert(saved_error == EDOM);
 }
 
+
+static void
+test_checkwrite_validates_required_arguments(void)
+{
+	char path[] = "/tmp/lprng-checkwrite-argument-test";
+	struct stat status;
+
+	errno = EACCES;
+	assert(lprng_checkwrite_validate_args(path, &status) == 0);
+	assert(errno == EACCES);
+
+	errno = 0;
+	assert(lprng_checkwrite_validate_args(NULL, &status) == -1);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(lprng_checkwrite_validate_args(path, NULL) == -1);
+	assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
@@ -112,6 +132,7 @@ main(void)
 	int fd, flags;
 
 	test_checkwrite_get_flags_preserves_failure_errno();
+	test_checkwrite_validates_required_arguments();
 
 	root = mkdtemp(template);
 	assert(root != NULL);
@@ -159,6 +180,6 @@ main(void)
 	assert(rmdir(directory) == 0);
 	assert(rmdir(root) == 0);
 
-	puts("LPRng Checkread FIFO safety and Checkwrite errno preservation: PASS");
+	puts("LPRng Checkread FIFO and Checkwrite argument/errno safety: PASS");
 	return 0;
 }

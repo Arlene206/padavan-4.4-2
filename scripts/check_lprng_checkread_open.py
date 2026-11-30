@@ -48,6 +48,19 @@ assert "test_checkwrite_get_flags_preserves_failure_errno" in test
 assert "saved_error == EBADF" in test
 assert "errno == EBADF" in test
 
+assert "lprng_checkwrite_validate_args(file, statb)" in checkwrite
+validation_pos = checkwrite.index("lprng_checkwrite_validate_args(file, statb)")
+first_use_pos = min(
+    checkwrite.index("DEBUG3("),
+    checkwrite.index("memset( statb"),
+    checkwrite.index("open( file"),
+)
+assert validation_pos < first_use_pos
+assert "lprng_checkwrite_validate_args(constchar*path,conststructstat*statb)" in policy_compact
+assert "test_checkwrite_validates_required_arguments" in test
+assert "validate_args(NULL, &status) == -1" in test
+assert "validate_args(path, NULL) == -1" in test
+
 for marker in (
     "test FIFO",
     "mkfifo(fifo",

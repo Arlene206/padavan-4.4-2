@@ -127,7 +127,11 @@ int Checkwrite( const char *file, struct stat *statb, int rw, int create,
 	int status = 0;
 	int options = O_NOCTTY|O_APPEND;
 	int mask, oldumask;
-	int err = errno;
+	int err;
+
+	if (lprng_checkwrite_validate_args(file, statb) < 0)
+		return -1;
+	err = errno;
 
 	/* open the file */
 	DEBUG3("Checkwrite: file '%s', rw %d, create %d, nodelay %d",
