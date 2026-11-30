@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main for this SmartDNS syntax correction: `b229f64f929570af092ddb317af339f3fbcdc556`. Direct-main complete-tree atomic commits; expected-SHA, non-forced ref update only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Startup recovery already completed; do not repeat it.
+- Repository `Arlene206/padavan-4.4-2`; base main for this handoff refresh: `95c4ff4e2294c6c52e93dcc96c25fdb1b416f291`. Direct-main complete-tree atomic commits; expected-SHA, non-forced ref update only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Startup recovery already completed; do not repeat it.
 - `dev_log.md` history is preserved (95 newest-first entries after this slice); future entries must be prepended, never replace prior history.
 
 ## Exact-SHA evidence
@@ -23,11 +23,11 @@
 
 - SmartDNS defect: `smartdns_named_process_state()` used `pidof` status 1 with empty output as authoritative ABSENT, even though the shared lifecycle helper explicitly treats this BusyBox result as ambiguous until procfs has been scanned.
 - The helper retains strict canonical-space PID validation when `pidof` succeeds and uses shared `pl_process_state` only to disambiguate status 1. Regressions cover a live synthetic Adbyby process omitted by `pidof` (must still trigger DNS ownership transition) and an incomplete proc entry (must return UNKNOWN without NVRAM writes). The initial exact iterations exposed and corrected a tab-delimiter regression, two missing `esac` closures, and an overly brittle checker indentation assertion. Process workflow #46509647242 and DNSMasq lifecycle #46509646986 then PASS on `cb0fd2f1fea9b9608cfd784441767263838ffde0`; AI handoff #46509647154 PASS. XY-C1 production run #46509315446 remains in progress at Build; TRX/artifact pending.
-- Latest main at this checkpoint: `cb0fd2f1fea9b9608cfd784441767263838ffde0`. Production source SHA for this SmartDNS fix: `aa3b13363e1568d80d53f62a1c9cab274e69e78e`. Host Process/DNSMasq/AI checks PASS on the descendant checker/docs SHA; XY-C1 remains IN_PROGRESS on the production SHA.
+- Base main for this handoff refresh: `95c4ff4e2294c6c52e93dcc96c25fdb1b416f291`; preceding exact checker/docs SHA `cb0fd2f1fea9b9608cfd784441767263838ffde0`. Production source SHA for this SmartDNS fix: `aa3b13363e1568d80d53f62a1c9cab274e69e78e`. Process #46509647242 and DNSMasq #46509646986 PASS on cb0; AI handoff #46511014335 PASS on `95c4ff4e2294c6c52e93dcc96c25fdb1b416f291`. XY-C1 remains IN_PROGRESS on the production SHA.
 
 ## Exact first action for the next GPT
 
-- First fetch exact run #46509315446 and its latest job steps. Confirm `Build XY-C1`, `Verify TRX output`, and artifact upload on production SHA `aa3b13363e1568d80d53f62a1c9cab274e69e`; if still pending, keep implementing another independent P1/P2 defect. Process #46509647242, DNSMasq #46509646986 and AI docs #46509647154 already PASS on `cb0fd2f1fea9b9608cfd784441767263838ffde0`. Do not repeat bootstrap or modify the frozen backup.
+- First fetch exact run #46509315446 and its latest job steps. Confirm `Build XY-C1`, `Verify TRX output`, and artifact upload on production SHA `aa3b13363e1568d80d53f62a1c9cab274e69e78e`; if still pending, keep implementing another independent P1/P2 defect. Process #46509647242 and DNSMasq #46509646986 PASS on `cb0fd2f1fea9b9608cfd784441767263838ffde0`; AI docs #46511014335 PASS on base SHA `95c4ff4e2294c6c52e93dcc96c25fdb1b416f291`. This handoff refresh needs its own exact AI docs result. Do not repeat bootstrap or modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 
