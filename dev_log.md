@@ -1,3 +1,13 @@
+## 2026-11-30 — Restore the mandatory session handoff checkpoint
+
+- Parent main SHA: `5084ec0a672c601ae8bc2fedbd38fc13dc698362`; this correction restores the required handoff checkpoint section and refreshes the exact validation facts in the handoff and root log.
+- Exact AI handoff documentation run #46346423367 failed because the previous checkpoint rewrite removed the mandatory `## Mandatory handoff checkpoint` section and the required sentence `The checkpoint is mandatory; a document edit is conditional.`. The AI documentation validator explicitly enforces both.
+- Restored the mandatory section verbatim with the required current-state, exact-head Actions, unresolved-blocker, validation-boundary and first-action inspection rule. This is a documentation-contract repair; no firmware or Dropbear source changed.
+- Validation facts refreshed: d69 MTD/USB tests PASS; MTD product-source XY-C1 #46344952721 PASSed Build, TRX and artifact upload on SHA `0bcf948bd9299e1849e0e60a554f2e53da67ad56`. On 5084ec0, Process inventory and MiniUPnP/802.1x regressions PASS; Process lifecycle and XY-C1 remain IN_PROGRESS. AI handoff exact-head correction rerun is pending.
+- No local test or physical-router L4 is claimed.
+
+---
+
 ## 2026-11-30 — Harden Dropbear persistent SSH argument storage
 
 - Parent main SHA: `d69fb8df8dc4522ac41ce34d7ecedd9fdba19045`; Dropbear script, lifecycle regression, Process source contract, module dashboard, session handoff and root log are one atomic slice in THIS COMMIT.

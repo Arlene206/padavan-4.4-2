@@ -3,8 +3,10 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Parent main SHA for the Dropbear private-storage hardening slice: `d69fb8df8dc4522ac41ce34d7ecedd9fdba19045`. Exact d69 SHA MTD save/backup #46345458919 PASS, AI handoff #46345458935 PASS and Process inventory #46345458955 PASS. USB storage hotplug #46345458917 remained IN_PROGRESS in the RWFS-to-UBI regression; prior failure #46344952958 was fixed by restoring both legacy and cleanup-specific MTD test success markers.
-- MTD production-source XY-C1 run #46344952721 is still IN_PROGRESS on product SHA `0bcf948bd9299e1849e0e60a554f2e53da67ad56`, at Build XY-C1; TRX verification/artifact upload pending. This is not exact validation of the later Dropbear source slice.
+- Current main before this handoff correction: `5084ec0a672c601ae8bc2fedbd38fc13dc698362`; Dropbear daemon-argument/storage hardening is the active source slice.
+- Parent d69 exact-SHA MTD save/backup #46345458919, USB storage hotplug #46345458917 (including BusyBox ash lifecycle and full storage caller graph), AI docs #46345458935, Process inventory #46345458955, MiniUPnP UDP #46345458923, NFQUEUE #46345458941, select #46345458970 and 802.1x #46345458910 all PASS.
+- MTD production-source XY-C1 run #46344952721 completed SUCCESS on product SHA `0bcf948bd9299e1849e0e60a554f2e53da67ad56`; Build XY-C1, TRX verification and artifact upload all PASS. This verifies the MTD source ancestor, not the later Dropbear source slice.
+- On exact main SHA `5084ec0a672c601ae8bc2fedbd38fc13dc698362`, Process inventory #46346423345 and MiniUPnP/802.1x regressions PASS; Process lifecycle #46346423448 and XY-C1 #46346423437 remain IN_PROGRESS. AI handoff docs #46346423367 FAILED only because this handoff lost its mandatory checkpoint section; this correction restores the required contract.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 - Remote branch inventory remains `main` plus the named frozen backup. Legacy PR #1 remains closed/unmerged and requires no port.
 - Recovery was completed once. Do not repeat completed audits or modify the immutable archive.
@@ -51,15 +53,20 @@ Harden Dropbear's persistent SSH host-key and daemon-argument storage:
 - This slice binds the storage directory to the launching effective UID and mode 0700. The extra-argument file is created using umask 077 plus shell noclobber (exclusive creation), then required to be a same-owner, singly-linked regular non-symlink file and restricted to mode 0600 before reading.
 - `trunk/user/dropbear/tests/dropbear_daemon_lifecycle.sh` adds default/regular-file compatibility and hostile symlink, dangling symlink, FIFO and hard-link cases, including assertions that external targets remain untouched.
 - `scripts/check_process_lifecycle_integration.py` pins the new source and fixture contracts. The Process workflow already watches the production script, fixture and checker on both push and pull_request; the XY-C1 workflow already watches `sshd.sh`, so no workflow-filter edits are needed.
-- The prior MTD backup cleanup fix remains committed and its d69 MTD regression passed; the d69 USB hotplug run was still pending. MTD-source XY-C1 #46344952721 remains pending on source SHA `0bcf948`.
+- The prior MTD backup cleanup fix remains committed; its d69 MTD/USB regressions and the MTD-source XY-C1 Build/TRX/artifact run #46344952721 all PASS. The exact Dropbear Process and XY-C1 checks remain pending on current source SHA `5084ec0`.
 
 ## Verification boundary
 
 - Parent main SHA for this Dropbear slice: `d69fb8df8dc4522ac41ce34d7ecedd9fdba19045`. No local shell execution is available in this session; no local test pass is claimed.
-- On exact parent SHA `d69fb8df8dc4522ac41ce34d7ecedd9fdba19045`, MTD save/backup #46345458919 PASS, AI handoff docs #46345458935 PASS, Process inventory #46345458955 PASS, MiniUPnP UDP #46345458923 PASS, NFQUEUE #46345458941 PASS, select #46345458970 PASS and 802.1x #46345458910 PASS. USB storage #46345458917 was IN_PROGRESS in RWFS-to-UBI validation at last check.
-- The previous MTD production-source XY-C1 run #46344952721 is IN_PROGRESS on `0bcf948bd9299e1849e0e60a554f2e53da67ad56` at Build XY-C1, with TRX/artifact pending; it does not validate Dropbear changes.
-- Exact-head Process lifecycle shell regression/source-contract run and exact-head XY-C1 Build/TRX/artifact for the Dropbear `sshd.sh` source change are pending for THIS COMMIT. BusyBox ash/MIPS behavior, live SSH interoperability and hardware L4 are NOT VERIFIED.
+- On exact parent SHA `d69fb8df8dc4522ac41ce34d7ecedd9fdba19045`, MTD save/backup #46345458919, USB hotplug #46345458917, AI docs #46345458935, Process inventory #46345458955, MiniUPnP UDP #46345458923, NFQUEUE #46345458941, select #46345458970 and 802.1x #46345458910 all PASS.
+- MTD production-source XY-C1 #46344952721 completed Build XY-C1, TRX verification and artifact upload successfully on exact product SHA `0bcf948bd9299e1849e0e60a554f2e53da67ad56`; this does not validate Dropbear.
+- On exact SHA `5084ec0a672c601ae8bc2fedbd38fc13dc698362`, Process inventory #46346423345, MiniUPnP NFQUEUE #46346423417, UDP #46346423426, select #46346423373 and 802.1x #46346423456 PASS. Process lifecycle #46346423448 and XY-C1 #46346423437 remain IN_PROGRESS. AI docs #46346423367 FAILED because the handoff checkpoint section was omitted; this commit restores the required heading and rule.
+- Exact-head Dropbear shell regression/source contract remains pending in Process #46346423448; exact-head XY-C1 Build/TRX/artifact remains pending in #46346423437. BusyBox ash/MIPS behavior, live SSH interoperability and hardware L4 are NOT VERIFIED.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, including the source/test/build baseline, current branch tip, relevant exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit merely to synchronize documentation.
 
 ## Exact first action for the next GPT
 
