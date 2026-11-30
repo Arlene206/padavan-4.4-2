@@ -1,3 +1,46 @@
+## 2026-11-30 — Require MiniUPnP firmware-stop gate in process lifecycle contract
+
+- `flash_firmware()` already stopped MiniUPnPd explicitly, preserved the first failure and aborted before storage persistence/MTD because MiniUPnPd is not part of `stop_services(0)`. The existing source contract did not protect that important call site.
+- Added source-order checks for `stop_upnp()`, first-errno capture, `stop_services(0)` and the combined abort gate before later stop/persistence/flash operations. Exact process-lifecycle run #46522609305 was pending at last poll.
+
+---
+
+## 2026-11-30 — Reject non-canonical USB storage device aliases
+
+- Tightened `storage_hotplug_device_name_is_valid()` to reject leading-zero aliases for SCSI partition numbers and MMC disk/partition numbers. This closes ambiguous path/lock/swap identities such as `sda01`, `mmcblk01` and `mmcblk0p01`.
+- Added regression cases. On parent production SHA `721ce2f`, USB storage #46522107790, NVRAM #46522107892 and Process inventory #46522107826 PASS; XY-C1 #46522108108 was still building.
+
+---
+
+## 2026-11-30 — Reject undefined hardware NAT selector values
+
+- WAN UI exposes only `hw_nat_mode=0,1,2`, but the transactional NVRAM snapshot accepted any signed integer. An out-of-range nonzero value could incorrectly enable HW NAT with undefined mode semantics.
+- The snapshot now rejects values outside 0..2 before publishing its settings structure. GNU89/ASan/UBSan regression cases cover negative, unknown and extreme values and assert that prior settings remain unchanged on error.
+- WAN route #46521884834 and Process inventory #46521884781 PASS; NVRAM #46521884595 was cancelled; XY-C1 #46521884630 was building. NVRAM #46522107892 later PASS on descendant `721ce2f`.
+
+---
+
+## 2026-11-30 — Validate USB SCSI/MMC identity before hotplug side effects
+
+- `mdev_sd_main()` and `mdev_mmc_main()` now reject non-canonical block-device names before creating a lock path or attempting swapoff. The parser accepts whole disks and positive partition indices, rejects traversal/malformed suffixes, and excludes MMC boot/RPMB/GP nodes.
+- Added host regression cases and source-order assertions; updated storage and XY-C1 path filters. Exact USB storage, NVRAM, Process inventory and fail-closed Process workflows on `32f0b11` passed.
+
+---
+
+## 2026-11-30 — Revalidate VSFTPD upload descriptor against authorized path
+
+- After opening an upload target, VSFTPD checks regular-file type, single-link count and the no-follow directory entry; the opened descriptor's device/inode must still match the authorized leaf. Newly hard-linked files and renamed/replaced leaves are rejected.
+- Added hard-link and pathname-replacement regression cases. A first workflow attempt exposed an older static-contract expectation; the follow-up retained direct regular-file/link-count checks and exact VSFTPD run #46519049451 PASS.
+
+---
+
+## 2026-11-30 — Verify XY-C1 production artifact for complete source SHA
+
+- Exact XY-C1 workflow #46519772726 PASS on production SHA `32f0b11fdc43aa793e8c071d134741e44d8d701f`: Build XY-C1, TRX verification and artifact upload all completed successfully.
+- Artifact #15426622396: 12,876,809 bytes, SHA-256 `6aaa77308d59ee8ec786ef072707d41d2e62f6af711c9faa8e6ce593e04a126b`. Subsequent HW NAT and canonical storage-name production commits require later exact-SHA XY-C1 validation; the earlier L3 claim does not extend to them.
+
+---
+
 ## 2026-11-30 — Correct RC integer source-contract helper name
 
 - Exact NVRAM workflow #46518194482: the new checked-integer C regression passed under ASan/UBSan; all previous NVRAM transaction, lock, compaction, rehash and snapshot tests also passed. The only failure was a Python source-contract typo that expected `rc_nvram_legacy_publish_and_unset()` instead of the actual existing helper `nvram_legacy_publish_and_unset()`.

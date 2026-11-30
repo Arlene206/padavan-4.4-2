@@ -2,36 +2,33 @@
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main for this LPRng lock-policy CI slice: `538f777fa09329d0c72be005a3933f7f500dc252`. Direct-main complete-tree atomic commits; expected-SHA, non-forced ref update only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Startup recovery already completed; do not repeat it.
-- `dev_log.md` full history is preserved; 100 newest-first records after this update. Prepend future entries, never replace prior history.
-
-## Exact-SHA evidence
-
-- Current base `538f777fa09329d0c72be005a3933f7f500dc252`: COMGT regression #46514350246 PASS; AI handoff #46514350146 PASS; 802.1x event-loop safety #46514350088 PASS; MiniUPnP UDP, select-FD and NFQUEUE regressions #46514350180, #46514350271 and #46514350404 PASS; process lifecycle inventory #46514350593 PASS.
-- XY-C1 run #46514350156 and NVRAM transaction-boundary run #46514350256 were IN_PROGRESS at last poll on the current base. Do not claim target L3 until Build XY-C1, TRX verification and artifact upload all pass for one exact production SHA.
-- LPRng Checkread/Checkwrite source-contract and GNU89 ASan/UBSan regression #46512830763 PASS on `b50d3d5b91ff6d0b47540f9bc09db5d552f4b548`; LPRng SIGCHLD reaper #46512830827 PASS on the same SHA. Current XY-C1 #46514350156 is a later descendant containing that production source change, but remains in progress.
-- SmartDNS Adbyby false-negative fix L3 PASS on production source `aa3b13363e1568d80d53f62a1c9cab274e69e78e`: XY-C1 #46509315446 Build/TRX/artifact all SUCCESS; artifact `15421639088` (12,876,727 bytes). Process lifecycle #46509647242 and DNSMasq lifecycle #46509646986 PASS on descendant `cb0fd2f1fea9b9608cfd784441767263838ffde0`; AI docs #46511014335 PASS on `95c4ff4e2294c6c52e93dcc96c25fdb1b416f291`. Physical router L4 NOT VERIFIED.
-- Shared POSIX file-lock/SysV semaphore regression #46506352955 and NVRAM boundary audit #46506352840 PASS on `4d7ce9346336a72d319e9cb8740ca61ead727369`; AI docs #46506353059 PASS.
-- COMGT duration/baud/time-wrap regressions pass on their respective exact SHAs: #46512227068 on `bfa348550107e30f91652fff7cda8d9319f06a05`, and current clock-wrap COMGT #46514350246 on `538f777fa09329d0c72be005a3933f7f500dc252`.
-- FRP lifecycle #46504514173 and AI docs #46504514173 PASS on `1bf8548fc9901b666e8918079a301eb38f0a851b`.
+- Repository: `Arlene206/padavan-4.4-2`. Current `main`: `4f68b9ea7d735b1cbe6c15c45367a5561f6bcf89` (`test(rc): enforce firmware MiniUPnP stop gate`). Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; frozen and untouched.
+- Startup recovery and protocol/handoff read were completed once in this conversation. Do not repeat them. Continue from this checkpoint and live SHA.
+- All changes were complete-tree, one-commit-per-logical-slice updates directly to `main`, using `force:false` and `expected_sha`. No branches or force-pushes.
 
 ## Active task
 
-- LPRng already has regression coverage for `LockDevice()` fallback errno, eight bounded EINTR retries for flock/lockf/fcntl, non-EINTR error propagation, missing-errno normalization and flock unlock. Those tests were not wired into any existing LPRng workflow. This slice adds a dedicated checker and GNU89/Werror/ASan/UBSan workflow; exact Actions are pending.
-- The Checkwrite final-component symlink protection is separately host-verified by #46512830763 on b50. Its target-build verification is pending the current descendant XY-C1 run #46514350156.
-- Continue another independent stability/security issue while XY-C1 and NVRAM Actions run. Do not repeat startup recovery or modify the frozen backup.
+This conversation closed four production/security slices and one regression-contract slice:
 
-## Current source slice
+1. `bf9b5b3beba4b8385be0721c50cd6be3ad3eb2d0` and `728b79f80742a64a77359d9aafdb9753260676a6`: VSFTPD upload creation/opening now validates that the opened descriptor still names the authorized regular-file entry, compares device/inode, rejects newly hard-linked files, and retains explicit regular-file/link-count gates. Added hard-link and pathname-replacement regressions. The first exact workflow exposed an old static-contract expectation; the follow-up retained the required gates and exact VSFTPD run `#46519049451` passed.
+2. `32f0b11fdc43aa793e8c071d134741e44d8d701f`: USB SCSI/MMC hotplug validates canonical block-device identifiers before deriving lock names or reaching swapoff. Added traversal, auxiliary MMC node, malformed partition and invalid-name tests; updated source contracts and XY-C1 path filters.
+3. `7d75d150fb4140a0e96d0aee065e29bf50fa2da8`: HW NAT selector parsing accepts only the UI-defined modes `0..2`; negative, unknown and overflowed values return `EINVAL` without publishing partial settings. Added regression cases preserving previous settings.
+4. `721ce2f9f4021f8a26c1e07271f93cd40f58e2b5`: storage name parsing now rejects non-canonical leading-zero aliases such as `sda01`, `mmcblk01` and `mmcblk0p01`.
+5. `4f68b9ea7d735b1cbe6c15c45367a5561f6bcf89`: process-lifecycle source contract now requires the explicit checked `stop_upnp()` call in `flash_firmware()`, verifies first-errno capture and ensures the UPnP/service-stop gate precedes later stop/persistence/MTD operations.
 
-- New workflow `.github/workflows/lprng-lock-policy.yml` compiles and executes `trunk/user/LPRng/src/src/tests/lpd_lock_policy.c`. Static contracts check the three `Do_lock()` backend wrappers, three matching `Do_unlock()` operations, `LockDevice()` fallback-errno ordering, retry cap and each test case.
-- Production behavior under test: retry only EINTR and stop after eight interruptions; propagate contention/other errors; normalize missing errno to EIO; report fallback lock errno rather than stale TIOCEXCL errno; release flock with LOCK_UN.
-- No production LPRng C code changed in this coverage slice. Checkwrite's separate O_NOFOLLOW change is in b50 and passed host CI there.
+## Verification boundary
+
+- Exact SHA `32f0b11fdc43aa793e8c071d134741e44d8d701f`: USB storage, NVRAM transaction boundary, Process lifecycle, Process fail-closed, HTTPD security and AI handoff runs passed. XY-C1 Build, TRX validation and artifact upload all passed on that exact production SHA. Artifact ID `15426622396`, name `XY-C1-firmware-32f0b11fdc43aa793e8c071d134741e44d8d701f`, size `12,876,809` bytes, SHA-256 `6aaa77308d59ee8ec786ef072707d41d2e62f6af711c9faa8e6ce593e04a126b`.
+- Exact SHA `7d75d150fb4140a0e96d0aee065e29bf50fa2da8`: WAN route regression `#46521884834` and Process inventory `#46521884781` passed. NVRAM run `#46521884595` was cancelled. XY-C1 `#46521884630` was still at `Build XY-C1` when last polled.
+- Exact SHA `721ce2f9f4021f8a26c1e07271f93cd40f58e2b5`: USB storage `#46522107790`, NVRAM transaction boundary `#46522107892` and Process inventory `#46522107826` passed. XY-C1 `#46522108108` was still building; do not claim current L3 until Build, TRX and artifact upload pass for this production source.
+- Exact SHA `4f68b9ea7d735b1cbe6c15c45367a5561f6bcf89`: Process lifecycle fail-closed run `#46522609305` was in progress at last poll, currently executing the MiniUPnP presentation-URL regression. Its checker-only change does not alter firmware production sources.
+- L3 is proven for the older product source SHA `32f0b11fdc43aa793e8c071d134741e44d8d701f` only. Later HW NAT and canonical-storage changes still require same-source XY-C1 verification. MIPS/uClibc runtime on the router, physical flash and physical L4 are NOT VERIFIED. Do not imply local execution of GitHub-hosted sanitizer tests.
 
 ## Exact first action for the next GPT
 
-- Fetch live main and the new `LPRng device lock fallback errno and bounded EINTR regression` run created by this commit. Diagnose source-checker, GNU89 ASan/UBSan compile or timeout-bounded runtime failures from its exact job log and fix atomically.
-- Also poll XY-C1 #46514350156 and NVRAM audit #46514350256 on source SHA `538f777fa09329d0c72be005a3933f7f500dc252`; do not wait idly if pending. Confirm `Build XY-C1`, `Verify TRX output` and artifact upload before recording L3 for the LPRng source.
-- Keep expected-SHA/non-forced direct-main commits; do not repeat startup recovery or modify the frozen backup.
+1. Poll exact Process run `#46522609305` on `4f68b9ea7d735b1cbe6c15c45367a5561f6bcf89` and XY-C1 run `#46522108108` on production source `721ce2f9f4021f8a26c1e07271f93cd40f58e2b5`. If a job fails, fetch its logs and fix the specific cause. If XY-C1 passes, inspect completed Build, TRX and upload steps and record its artifact ID/hash before marking the 721 production source L3.
+2. Older XY-C1 run `#46521884630` is on `7d75d150fb4140a0e96d0aee065e29bf50fa2da8`; it may be observed for completeness, but do not let it block work or mistake it for the newer storage source.
+3. Continue one independent whole-userland stability/security slice from the live roadmap. Do not repeat the VSFTPD, canonical storage-name or HW NAT selector audits unless a new concrete defect appears. Keep the backup branch read-only.
 
 ## Mandatory handoff checkpoint
 
