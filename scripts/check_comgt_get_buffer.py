@@ -70,7 +70,7 @@ require("comgt_get_buffer_append(string,sizeof(string),&used,&truncated," in com
         "rpipe output does not use bounded storage")
 require("line_complete" in getstring and "fgetc(fp)" in getstring,
         "rpipe must preserve the first-line result while draining trailing output")
-require("if(truncated)serror(\"String too long\",7);" in compact_getstring,
+require("if(truncated)" in compact_getstring and 'serror("String too long",7);' in getstring,
         "rpipe truncation is not reported after draining")
 require("getcwd(string,sizeof(string))==NULL" in compact_getstring,
         "cwd expansion does not check bounded getcwd failure")
@@ -98,6 +98,7 @@ for path in (
     "scripts/check_comgt_get_buffer.py",
     "trunk/user/comgt-0.32/comgt.c",
     "trunk/user/comgt-0.32/comgt_get_buffer_policy.h",
+    "trunk/user/comgt-0.32/comgt_string_policy.h",
     "trunk/user/comgt-0.32/tests/**",
 ):
     require(WORKFLOW.count(f'"{path}"') == 2,

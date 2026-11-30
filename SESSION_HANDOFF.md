@@ -2,30 +2,30 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Live main baseline for this follow-up: `8014a47fd4859241d10d883c2d278d9dc7bfcf25`. The bounded comgt `getstring()` parser change is committed; this follow-up preserves the old `$rpipe()` first-line behavior while draining the remaining output. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged.
+- Repository: `Arlene206/padavan-4.4-2`. Live main baseline for this source-contract correction: `0dfee933d003f3cec3f28d5b3535bdf25cb05e30`; the comgt string parser and rpipe changes are committed. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged.
 - Main-only development; no branches or PRs. Startup recovery is complete; do not repeat it.
 
 ## Recent exact-SHA evidence
 
-- On parent `8014a47fd4859241d10d883c2d278d9dc7bfcf25`, comgt bounded buffer/string-composition workflow #46495464881 and AI handoff #46495464718 were queued at the last poll; exact results must be checked on their respective SHAs.
-- The previous source SHA `b3dac75b1fa49e807a54bced3d956cb689dec9ad` had USB storage hotplug #46494542027 PASS, including config-file sync parent-path regression, and AI docs #46494541502 PASS. Its XY-C1 Build was still in progress; parent-SHA firmware status cannot validate the comgt change.
-- Current production commit series: `8014a47fd4859241d10d883c2d278d9dc7bfcf25` bounds all `getstring()` string compositions; this commit corrects `rpipe()` output compatibility without changing the bound policy or other parser branches.
+- Host workflow #46495464881 on `8014a47fd4859241d10d883c2d278d9dc7bfcf25`: the GNU89/Werror/ASan/UBSan C regression completed PASS; the Python source contract failed because its whitespace-compacted C function assertion also removed spaces inside a C string literal. The assertion is being repaired against the raw function as appropriate.
+- AI handoff contract #46495464718 PASS on the same SHA. XY-C1 #46495465007 was still at Build XY-C1 at last poll; its TRX and artifact steps were pending. That build SHA includes the new product source and is the relevant target validation.
+- This slice also adds an explicit check that the new string policy header is included in the host workflow's push and pull-request filters. Exact rerun is pending on this correction SHA.
 
 ## Active task
 
-- comgt-0.32 `getstring()` now routes string literals, variables and function expansions through bounded append/copy/format helpers; overflow fails closed.
-- `$rpipe()` originally used `fgets()`, so only the first output line was part of the string result. The initial bounded implementation drained the pipe but accidentally accumulated all lines. This follow-up retains only the first line, discards only its newline, drains all remaining child output to avoid a full-pipe deadlock, checks read/close errors, and rejects a first line exceeding 1023 bytes.
-- The C boundary/canary/copy/overlap/format regression, Python source contract and dedicated host workflow path filters are already included in the parent commit.
+- comgt-0.32 `getstring()` now routes string literals, variables and function expansions through bounded append/copy/format helpers; excess data fails closed.
+- `$rpipe()` preserves its legacy first-line result, drains all remaining child output to avoid pipe deadlocks, checks read/close errors and rejects a first line longer than 1023 bytes.
+- The exact-head regression exposed a false-negative in the Python checker, not in its compiled C regression: whitespace removal for source inspection also removed spaces inside the C error string. The checker now compares the status condition in compact code and the error literal in the original source, and validates the new header's workflow path.
 
 ## Verification boundary
 
-- Isolated bounded string helper prototype: GNU89/`-Wall -Wextra -Werror`/ASan/UBSan PASS locally.
-- Parent commit exact-head comgt workflow and AI docs were queued at last poll; this follow-up creates new exact-SHA runs. No host/target result is claimed until those complete.
-- Same-SHA XY-C1 Build/TRX/artifact must all complete for firmware L3. MIPS/uClibc runtime, router and actual modem behavior remain NOT VERIFIED.
+- The compiled C boundary/canary/copy/overlap/format regression passed on `8014a47fd4859241d10d883c2d278d9dc7bfcf25`.
+- The complete host workflow remains FAIL on that SHA solely because of the checker assertion; exact-head re-run after this checker correction is required before declaring host validation PASS.
+- XY-C1 #46495465007 was at Build on the product-source SHA; TRX and artifact must also complete. No MIPS/uClibc runtime, router or actual modem behavior claim.
 
 ## Exact first action for the next GPT
 
-Fetch live main; inspect exact-head comgt bounded buffer/string-composition and AI handoff runs. Inspect XY-C1 Build, TRX and artifact on the same production-source SHA. If any are pending, continue an independent userland stability/security slice. Do not repeat startup recovery or touch the frozen backup.
+Fetch live main; inspect exact-head comgt host regression and AI handoff runs. Inspect XY-C1 Build, TRX and artifact for the product-source commit. If any checks are pending, continue another independent userland stability/security slice. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

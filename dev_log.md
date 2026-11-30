@@ -1,3 +1,11 @@
+## 2026-11-30 — Repair comgt string-parser source contract
+
+- Exact host run #46495464881 compiled and passed the expanded GNU89/Werror/ASan/UBSan C regression, then failed in the Python source contract. The checker removed all whitespace from `getstring()` before searching for the literal `"String too long"`, so the checker itself removed the space inside that C string and created a false failure.
+- The assertion now checks the `if(truncated)` control flow on the compact source and the error literal in the original function. Added an explicit push/PR path assertion for the new bounded string policy header.
+- Exact-head host rerun pending. AI docs #46495464718 PASS; XY-C1 #46495465007 was still at Build XY-C1 with TRX/artifact pending on product-source SHA `8014a47fd4859241d10d883c2d278d9dc7bfcf25`.
+
+---
+
 ## 2026-11-30 — Bound comgt string-literal and expansion composition
 
 - Found additional memory-corruption paths in `comgt-0.32:getstring()`: quoted/unquoted script characters, string variables, device/script/baud/time expansions, formatting functions and recursive transformations used unchecked append/copy/format operations against the fixed 1024-byte `string` and 1024-byte temporary `toto`. The previous GET/hard-string guards did not cover this general parser.
