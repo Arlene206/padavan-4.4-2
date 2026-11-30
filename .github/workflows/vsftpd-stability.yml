@@ -1204,7 +1204,7 @@ jobs:
               assert token in publish_fn, "missing FTP publication token: %s" % token
           remove_fn = function_body(helper, "ftp_config_file_remove_with(")
           assert "unlink_fn(staged_path)" in remove_fn
-          assert "staged_path[0] = '\\\\0'" in remove_fn
+          assert "staged_path[0] = '\\0'" in remove_fn
           assert "FTP_CONFIG_FILE_UNLINK unlink" in helper
           assert "#define FTP_CONFIG_FILE_UNLINK ftp_config_test_unlink" in test
           sync_helper = Path("trunk/user/rc/src/config_file_sync.h").read_text()
