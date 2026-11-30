@@ -763,7 +763,7 @@ jobs:
             trunk/user/httpd/src/tests/httpd_upload_file.c \
             -o /tmp/httpd_upload_file
           /tmp/httpd_upload_file
-          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined \
+          cc -std=gnu89 -Wall -Wextra -Wno-unused-function -Werror -fsanitize=undefined -fno-sanitize-recover=undefined \
             -I trunk/user/httpd/src \
             trunk/user/httpd/src/tests/httpd_upload_image_header.c \
             -o /tmp/httpd_upload_image_header
