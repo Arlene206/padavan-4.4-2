@@ -107,6 +107,23 @@ expect_failure "$writable_parent"
 [ "$(stat -c %a "$writable_parent/dnsmasq.dom")" = 777 ] || fail "modified unsafe target directory"
 echo "non-directory and attacker-writable target rejection: PASS"
 
+stage_file_one=$(sh "$helper" --stage "$private_parent")
+stage_file_two=$(sh "$helper" --stage "$private_parent")
+case "$stage_file_one" in
+	"$private_parent/dnsmasq.dom"/.gfwlist-stage.*/gfwlist_list.conf) ;;
+	*) fail "stage allocator returned an unexpected path: $stage_file_one" ;;
+esac
+[ "$stage_file_one" != "$stage_file_two" ] || fail "stage allocator reused a live path"
+stage_dir_one=${stage_file_one%/*}
+stage_dir_two=${stage_file_two%/*}
+assert_owner_and_mode "$stage_dir_one" 700
+assert_owner_and_mode "$stage_dir_two" 700
+printf 'stage-one\n' > "$stage_file_one"
+printf 'stage-two\n' > "$stage_file_two"
+rm -f "$stage_file_one" "$stage_file_two"
+rmdir "$stage_dir_one" "$stage_dir_two"
+echo "exclusive private GFWList stage allocation: PASS"
+
 if sh "$helper" "$private_parent" "$private_parent" >/dev/null 2>&1; then
 	fail "accepted multiple parent arguments"
 fi

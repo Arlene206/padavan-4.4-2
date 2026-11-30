@@ -46,11 +46,16 @@ assert "mkdir -p /tmp/dnsmasq.dom" not in ad_body
 
 lua_text = gfwcreate.replace("\r\n", "\n")
 lua_guard = lua_text.index('os.execute("/sbin/dnsmasq_dom_dir.sh")')
-lua_open = lua_text.index('io.open("/tmp/dnsmasq.dom/gfwlist_list.conf", "w")')
-assert lua_guard < lua_open
+lua_stage = lua_text.index('io.popen("/sbin/dnsmasq_dom_dir.sh --stage", "r")')
+lua_open = lua_text.index('io.open(stage_file, "w")')
 input_loop = lua_text.index("io.lines(")
 input_loop_end = lua_text.index("\n\tend", input_loop)
-assert input_loop_end < lua_open, "GFW output must not be truncated before the source list is read"
+assert lua_guard < input_loop < input_loop_end < lua_stage < lua_open
+assert 'mkdir -m 700 "$dnsmasq_dom_stage_dir"' in helper
+assert "--stage" in helper and "dnsmasq_dom_attempt" in helper
+assert 'os.rename(stage_file, "/tmp/dnsmasq.dom/gfwlist_list.conf")' in lua_text
+assert 'os.execute("chmod 644 " .. stage_file)' in lua_text
+assert "out:close()" in lua_text and "discard_stage()" in lua_text
 assert "if dnsmasq_dom_status ~= 0 then" in lua_text
 assert "os.exit(1)" in lua_text
 assert 'lua /etc_ro/ss/gfwcreate.lua' in rules

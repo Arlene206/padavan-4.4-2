@@ -25,7 +25,24 @@ dnsmasq_dom_mode_parts()
 
 dnsmasq_dom_prepare()
 {
-	case "$#" in 0) dnsmasq_dom_parent=/tmp ;; 1) dnsmasq_dom_parent=$1 ;; *) return 2 ;; esac
+	dnsmasq_dom_stage=0
+	case "$#" in
+		0) dnsmasq_dom_parent=/tmp ;;
+		1)
+			if [ "$1" = "--stage" ]; then
+				dnsmasq_dom_parent=/tmp
+				dnsmasq_dom_stage=1
+			else
+				dnsmasq_dom_parent=$1
+			fi
+			;;
+		2)
+			[ "$1" = "--stage" ] || return 2
+			dnsmasq_dom_parent=$2
+			dnsmasq_dom_stage=1
+			;;
+		*) return 2 ;;
+	esac
 	case "$dnsmasq_dom_parent" in /*) ;; *) return 1 ;; esac
 	[ -n "$dnsmasq_dom_parent" ] || return 1
 	[ ! -L "$dnsmasq_dom_parent" ] && [ -d "$dnsmasq_dom_parent" ] || return 1
@@ -81,6 +98,32 @@ dnsmasq_dom_prepare()
 	[ ! -L "$dnsmasq_dom_directory" ] && [ -d "$dnsmasq_dom_directory" ] || return 1
 	[ "$(stat -c %u "$dnsmasq_dom_directory" 2>/dev/null)" = "$dnsmasq_dom_uid" ] || return 1
 	[ "$(stat -c %a "$dnsmasq_dom_directory" 2>/dev/null)" = 755 ] || return 1
+	if [ "$dnsmasq_dom_stage" -eq 1 ]; then
+		# Allocate a private sibling directory atomically, without relying on mktemp.
+		umask 077 || return 1
+		dnsmasq_dom_attempt=0
+		while [ "$dnsmasq_dom_attempt" -lt 16 ]; do
+			dnsmasq_dom_stage_dir="$dnsmasq_dom_directory/.gfwlist-stage.$.$dnsmasq_dom_attempt"
+			if mkdir -m 700 "$dnsmasq_dom_stage_dir" 2>/dev/null; then
+				[ ! -L "$dnsmasq_dom_stage_dir" ] && [ -d "$dnsmasq_dom_stage_dir" ] || {
+					rmdir "$dnsmasq_dom_stage_dir" 2>/dev/null
+					return 1
+				}
+				[ "$(stat -c %u "$dnsmasq_dom_stage_dir" 2>/dev/null)" = "$dnsmasq_dom_uid" ] || {
+					rmdir "$dnsmasq_dom_stage_dir" 2>/dev/null
+					return 1
+				}
+				[ "$(stat -c %a "$dnsmasq_dom_stage_dir" 2>/dev/null)" = 700 ] || {
+					rmdir "$dnsmasq_dom_stage_dir" 2>/dev/null
+					return 1
+				}
+				printf '%s\n' "$dnsmasq_dom_stage_dir/gfwlist_list.conf"
+				return 0
+			fi
+			dnsmasq_dom_attempt=$((dnsmasq_dom_attempt + 1))
+		done
+		return 1
+	fi
 	return 0
 }
 dnsmasq_dom_prepare "$@"

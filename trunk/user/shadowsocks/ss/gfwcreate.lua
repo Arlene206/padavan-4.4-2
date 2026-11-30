@@ -39,16 +39,65 @@ local function generate_gfwlist()
 			end
 		end
 	end
-	local out = io.open("/tmp/dnsmasq.dom/gfwlist_list.conf", "w")
-	if not out then
-		io.stderr:write("Unable to open GFWList DNSMasq output\n")
+	-- Allocate a private sibling stage only after the complete source list was read.
+	local stage_pipe = io.popen("/sbin/dnsmasq_dom_dir.sh --stage", "r")
+	if not stage_pipe then
+		io.stderr:write("Unable to allocate GFWList staging directory\n")
 		os.exit(1)
 	end
-	for k, v in pairs(domains) do
-		out:write(string.format("server=/%s/%s#%s\n", k, mydnsip, mydnsport))
-		out:write(string.format("ipset=/%s/%s\n", k, ipsetname))
+	local stage_file = stage_pipe:read("*l")
+	stage_pipe:close()
+	local stage_dir = nil
+	if stage_file then
+		stage_dir = string.match(stage_file, "^(/tmp/dnsmasq%.dom/%.gfwlist%-stage%.%d+%.%d+)/gfwlist_list%.conf$")
 	end
-	out:close()
+	if not stage_dir then
+		io.stderr:write("Refusing invalid GFWList staging path\n")
+		os.exit(1)
+	end
+
+	local out, open_error = io.open(stage_file, "w")
+	if not out then
+		os.execute("rmdir " .. stage_dir)
+		io.stderr:write("Unable to open GFWList staging file: " .. tostring(open_error) .. "\n")
+		os.exit(1)
+	end
+	local function discard_stage()
+		os.remove(stage_file)
+		os.execute("rmdir " .. stage_dir)
+	end
+
+	for k, v in pairs(domains) do
+		local write_ok, write_error = out:write(
+			string.format("server=/%s/%s#%s\n", k, mydnsip, mydnsport),
+			string.format("ipset=/%s/%s\n", k, ipsetname)
+		)
+		if not write_ok then
+			out:close()
+			discard_stage()
+			io.stderr:write("Unable to write GFWList staging file: " .. tostring(write_error) .. "\n")
+			os.exit(1)
+		end
+	end
+
+	local close_ok, close_error = out:close()
+	if not close_ok then
+		discard_stage()
+		io.stderr:write("Unable to close GFWList staging file: " .. tostring(close_error) .. "\n")
+		os.exit(1)
+	end
+	if os.execute("chmod 644 " .. stage_file) ~= 0 then
+		discard_stage()
+		io.stderr:write("Unable to set GFWList output permissions\n")
+		os.exit(1)
+	end
+	local rename_ok, rename_error = os.rename(stage_file, "/tmp/dnsmasq.dom/gfwlist_list.conf")
+	if not rename_ok then
+		discard_stage()
+		io.stderr:write("Unable to publish GFWList output: " .. tostring(rename_error) .. "\n")
+		os.exit(1)
+	end
+	os.execute("rmdir " .. stage_dir)
 end
 
 generate_gfwlist()
