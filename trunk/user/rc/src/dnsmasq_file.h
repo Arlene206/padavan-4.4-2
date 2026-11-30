@@ -623,6 +623,34 @@ member_failed:
 	return result;
 }
 
+#define DNSMASQ_FILE_SNAPSHOT_SET_RESTORE_ATTEMPTS 2
+
+/*
+ * Retry while per-member state remains available. If rename/unlink has
+ * succeeded but its directory fsync failed, the next pass retries only the
+ * durability barrier and skips members already restored.
+ */
+static inline int
+dnsmasq_file_snapshot_set_restore_retry(
+	const char **destinations, char **backup_paths,
+	unsigned char *restore_states, size_t count)
+{
+	unsigned int attempt;
+	int status, saved_errno = 0;
+
+	for (attempt = 0;
+	     attempt < DNSMASQ_FILE_SNAPSHOT_SET_RESTORE_ATTEMPTS; ++attempt) {
+		status = dnsmasq_file_snapshot_set_restore(
+			destinations, backup_paths, restore_states, count);
+		if (status == 0)
+			return 0;
+		if (saved_errno == 0)
+			saved_errno = errno ? errno : EIO;
+	}
+	errno = saved_errno ? saved_errno : EIO;
+	return -1;
+}
+
 static inline int
 dnsmasq_file_snapshot_set_discard_with_unlink(
 	const char **destinations, char **backup_paths, size_t count,
@@ -757,13 +785,14 @@ dnsmasq_file_publish_set_with_ops(FILE **staged_files, char **staged_paths,
                                   mode_t mode,
                                   dnsmasq_file_publish_status_fn publish_fn)
 {
-    size_t i, published = 0;
+    size_t i, published = 0, restore_count = 0;
+    unsigned char restore_states[DNSMASQ_FILE_SNAPSHOT_SET_MAX];
     int saved_errno = 0;
     int rollback_errno = 0;
     int rollback_failed = 0;
 
     if (!staged_files || !staged_paths || !destinations || !backup_paths ||
-        !publish_fn || count == 0 || count > 3) {
+        !publish_fn || count == 0 || count > DNSMASQ_FILE_SNAPSHOT_SET_MAX) {
         errno = EINVAL;
         return -1;
     }
@@ -788,6 +817,9 @@ dnsmasq_file_publish_set_with_ops(FILE **staged_files, char **staged_paths,
     for (i = 0; i < count; i++) {
         if (dnsmasq_file_backup_create(destinations[i], backup_paths[i]) < 0)
             goto failed;
+        restore_states[i] = backup_paths[i][0] ?
+            DNSMASQ_FILE_SNAPSHOT_RESTORE_BACKUP_PENDING :
+            DNSMASQ_FILE_SNAPSHOT_RESTORE_ABSENT_PENDING;
     }
 
     for (i = 0; i < count; i++) {
@@ -815,14 +847,17 @@ dnsmasq_file_publish_set_with_ops(FILE **staged_files, char **staged_paths,
     return 0;
 
 rollback:
-    while (published > 0) {
-        published--;
-        if (dnsmasq_file_backup_restore(destinations[published],
-                                        backup_paths[published]) != 0) {
-            rollback_failed = 1;
-            if (!rollback_errno)
-                rollback_errno = errno ? errno : EIO;
-        }
+    /*
+     * Retain original-present/originally-absent state for every member whose
+     * publication crossed rename(). A failed rollback fsync must not consume
+     * that state before the publisher can retry pending durability work.
+     */
+    restore_count = published;
+    if (restore_count > 0 &&
+        dnsmasq_file_snapshot_set_restore_retry(
+            destinations, backup_paths, restore_states, restore_count) != 0) {
+        rollback_failed = 1;
+        rollback_errno = errno ? errno : EIO;
     }
     if (rollback_errno)
         saved_errno = rollback_errno;
@@ -836,7 +871,12 @@ failed:
             staged_files[i] = NULL;
         }
         dnsmasq_file_discard(staged_paths[i]);
-        if (!rollback_failed)
+        /*
+         * If a published member could not be fully restored, preserve its
+         * remaining snapshot. Unpublished members were never replaced and can
+         * be cleaned independently even when another rollback member failed.
+         */
+        if (!rollback_failed || i >= restore_count)
             dnsmasq_file_backup_discard(backup_paths[i]);
     }
     errno = saved_errno;

@@ -282,6 +282,7 @@ mock_publish_after_rename_failure(FILE *fp, char *path,
 
 static int mock_publish_call_count;
 static int mock_publish_fail_call;
+static int mock_publish_inject_rollback_fsync_failure;
 
 static int
 mock_publish_failure_after_selected_rename(FILE *fp, char *path,
@@ -296,6 +297,10 @@ mock_publish_failure_after_selected_rename(FILE *fp, char *path,
     if (status != 0)
         return status;
     if (mock_publish_call_count == mock_publish_fail_call) {
+        if (mock_publish_inject_rollback_fsync_failure) {
+            mock_publish_inject_rollback_fsync_failure = 0;
+            fsync_fail_call = fsync_call_count + 1;
+        }
         errno = EIO;
         return -1;
     }
@@ -700,6 +705,7 @@ test_publish_set_second_rename_failure_restores_all_published_paths(
     const char *destinations[3];
     char *backup_paths[3];
     FILE *fp;
+    int fsync_calls_before;
 
     assert(snprintf(first, sizeof(first), "%s/set-first-fsync", directory) > 0);
     assert(snprintf(second, sizeof(second), "%s/set-second-fsync", directory) > 0);
@@ -745,10 +751,15 @@ test_publish_set_second_rename_failure_restores_all_published_paths(
 
     mock_publish_call_count = 0;
     mock_publish_fail_call = 2;
+    mock_publish_inject_rollback_fsync_failure = 1;
+    fsync_calls_before = fsync_call_count;
     errno = 0;
     assert(dnsmasq_file_publish_set_with_ops(
         staged_files, staged_paths, destinations, backup_paths, 3, 0644,
         mock_publish_failure_after_selected_rename) == -1);
+    fsync_fail_call = -1;
+    assert(mock_publish_inject_rollback_fsync_failure == 0);
+    assert(fsync_call_count == fsync_calls_before + 14);
     assert(errno == EIO);
     read_exact(first, "old-first\n");
     read_exact(second, "old-second\n");

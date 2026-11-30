@@ -1,3 +1,16 @@
+## 2026-11-30 09:12 CST (UTC+8) — Retry generated-file publisher rollback sync failures
+
+- Parent main SHA: 0ac4cbc0ae3e533587ef761a508b948154ffd7bc.
+- Found that dnsmasq_file_publish_set_with_ops() still used dnsmasq_file_backup_restore() in its failure rollback path. That one-shot helper clears a consumed backup pathname even when the following directory fsync fails; the retry-state helper from the prior slice was only wired into the outer lifecycle snapshot, not this inner publisher.
+- Added DNSMASQ_FILE_SNAPSHOT_SET_RESTORE_ATTEMPTS and dnsmasq_file_snapshot_set_restore_retry(). The publisher initializes each member's original-present/originally-absent state when taking backups, restores the published prefix with stateful retry, and cleans snapshots of unpublished members independently. On persistent rollback failure it preserves remaining backup paths and returns an error.
+- Extended the existing three-output publication regression: after two successful renames, the injected second publish failure schedules EIO on the first rollback parent-directory fsync. The regression asserts the retry-only pass restores old contents and that fsync call count includes the extra pending-state sync. Added the workflow source contract for the integration.
+- Parent exact SHA 0ac4cbc: DNSMasq #46329972786, AI handoff #46329972750, Process lifecycle #46329972613, Process inventory #46329972777 and NVRAM audit #46329972669 PASS. XY-C1 #46329972883 had production-input detection PASS but Build XY-C1 was still IN_PROGRESS at last poll. Other exact-head push workflows passed.
+- No local checkout/MIPS toolchain; host regression and XY-C1 firmware verification will be established only by this commit's Actions.
+- Resulting commit: THIS COMMIT.
+- Next: inspect exact-head Actions; on pass, continue the next open P1 userland reliability/security task from REFACTOR_ROADMAP.md.
+
+---
+
 ## 2026-11-30 08:51 CST (UTC+8) — Retry transient DNSMasq snapshot cleanup failures
 
 - Parent main SHA: 7ce4693026d1ce365e77d0951b40bf4492f2aac9.
