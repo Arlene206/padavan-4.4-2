@@ -1,3 +1,10 @@
+## 2026-11-30 — Correct FRP atomic-extraction source contract
+
+- Exact FRP run #46466701241 on source SHA `efd37cde924b523317c09f55387f9e5599875d81` passed the download/cache regression, extraction helper/test syntax, atomic extraction regression and all FRP lifecycle shell regressions. The final Python source checker alone failed because it expected the symlink guard as `[ ! -L "$frp_target" ]`; the correct production implementation rejects the link with `if [ -L "$frp_target" ]; then`.
+- Corrected the static contract to match that actual fail-closed branch. No product source or test behavior changed. Exact FRP checker rerun pending; same-source XY-C1 #46466701169 remained in progress at Build setup when last checked.
+
+---
+
 ## 2026-11-30 — Publish FRP archive extraction atomically
 
 - The package Makefile extracted the checksum-verified archive directly into the source tree. If `tar` failed after creating the package directory, the next build saw that directory and skipped extraction, leaving a partial package to fail later during ROMFS installation.

@@ -87,7 +87,7 @@ for marker in ('mktemp -d "./.$FRP_NAME.extract.XXXXXX"',
                'tar -tzf "$frp_archive"',
                'tar -xzf "$frp_archive" -C "$frp_stage"',
                'mv "$frp_staged_package" "$frp_target"',
-               '*"/../"*', '*"/./"*', '[ ! -L "$frp_target" ]',
+               '*"/../"*', '*"/./"*', 'if [ -L "$frp_target" ]; then',
                '[ ! -L "$frp_staged_package/frpc" ]',
                '[ ! -L "$frp_staged_package/frps" ]',
                "trap 'frp_cleanup_stage' 0"):

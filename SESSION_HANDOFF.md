@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current main parent `65b7f727bed1df0476b83c4728feb1943ba82c59`. The prior FRP production-source baseline is `e5c8a05d652bc2955d0587071a41b1df74688473`; `65b7f727` only corrected the FRP download regression fixture plus its handoff/log.
+- Repository: `Arlene206/padavan-4.4-2`; last meaningful FRP source baseline `efd37cde924b523317c09f55387f9e5599875d81` (parent `65b7f727bed1df0476b83c4728feb1943ba82c59`). The checksum-pinned download/cache fix predates this source baseline.
 - Startup recovery completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 is closed/unmerged.
 
 ## Verified milestones
@@ -15,21 +15,21 @@
 - UDPXY parser checker correction `1544a013`: exact request-parser #46461044006 and AI docs #46461043931 PASS.
 - UDPXY unregistered-worker cleanup `bb63d88a`: focused signal/fork #46461617337, process inventory #46461617032, AI docs #46461616800, NVRAM #46461617079, multicast #46461617212, WAN route #46461617277, parser #46461616766, status page #46461617440 and MiniUPnP/802.1x companions PASS.
 - Exact XY-C1 #46461617071 on `bb63d88a` remained IN_PROGRESS at Build when last checked; no L3 claim yet.
-- FRP download/cache regression #46463372902 PASS on exact main SHA `65b7f727`; all archive checksum/cache and FRP lifecycle steps passed. XY-C1 #46463004990 on production source `e5c8a05d` completed Build, TRX verification and artifact upload successfully (L3 for that parent source baseline).
+- FRP download/cache regression #46463372902 PASS on exact SHA `65b7f727`. FRP extraction job #46466701241 on source SHA `efd37cde` passed helper/test shell syntax, archive-download regression, atomic extraction regression, and all lifecycle regressions; the final Python source contract failed only because its symlink assertion expected `[ ! -L "$frp_target" ]` while production correctly implements `if [ -L "$frp_target" ]; then`. Checker correction is this commit. XY-C1 #46466701169 on `efd37cde` was still in progress at the last check; prior XY-C1 #46463004990 on `e5c8a05d` passed Build/TRX/artifact but predates this Makefile change.
 
 ## Active task
 
-- FRP v0.60.0 MIPSLE archive SHA-256 pinning and cache validation are verified. This slice closes the remaining direct-extraction gap: replace Makefile `tar xf` into the source tree with a private staging directory, member-root/traversal checks, complete-binary postconditions and atomic directory rename. Add a failure/retry regression and wire it into FRP CI.
+- FRP archive extraction production change is on `efd37cde`: the Makefile now delegates to private same-filesystem staging, validates member root/path components and nonempty `frpc`/`frps`, then atomically renames the completed directory. All shell extraction tests passed on #46466701241; only the static source contract had one incorrect symlink-condition marker, corrected here.
 
 ## Verification boundary
 
-- Exact FRP run #46463372902 on `65b7f727` passed all archive download/cache and lifecycle steps. Exact XY-C1 #46463004990 on production parent `e5c8a05d` passed Build, TRX verification and artifact upload; this does not validate the new extraction Makefile/helper change.
-- Local `sh -n` and `sh trunk/user/frp/tests/frp_extract.sh` passed for the new extraction slice. Its exact-head FRP and XY-C1 Build/TRX/artifact Actions are pending after publication.
+- Exact FRP run #46466701241 on `efd37cde` passed archive download, extraction syntax, atomic extraction regression and all FRP lifecycle shell regressions; the Python source-contract step failed on one false expectation for the existing symlink-refusal branch. Checker-only correction is committed in this descendant; exact FRP rerun is pending.
+- Exact XY-C1 #46466701169 on `efd37cde` was in progress at ccache setup when last checked; require Build, TRX verification and artifact upload on this source SHA. The older successful XY-C1 #46463004990 on `e5c8a05d` is not a substitute for the extraction Makefile change.
 - Physical-router L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-Check the exact-head FRP lifecycle workflow and XY-C1 Build/TRX/artifact for the atomic extraction commit. If either fails, inspect the first causal job step/log and repair without weakening archive SHA-256 or TLS validation. Then continue an independent userland stability/security slice; do not repeat startup recovery or modify the frozen backup.
+Check the exact-head FRP rerun for the checker-only correction and the still-running XY-C1 `efd37cde` Build/TRX/artifact. If FRP fails, use its exact job log and fix only the incorrect contract or a demonstrated implementation issue; do not weaken archive SHA-256/TLS checks. Continue independent userland stability/security work once these gates are resolved; never repeat startup recovery or modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 
