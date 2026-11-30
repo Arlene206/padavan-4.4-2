@@ -2,32 +2,34 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Main before this BusyBox slice: `a50f30540f5efd9d7910661776b83fc1ef92bc83`; the preceding LPD printer-lock and transactional printer-reservation changes are committed and their exact LPRng workflow passed.
-- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Direct-to-main only, no branches or PRs.
+- Repository: `Arlene206/padavan-4.4-2`. UDPXY RTP packet-registry fix parent: `3372f798ba74309d47ab3889ba3a5958e565b148`; production source, policy, regression, workflow and checker are committed atomically on `main`.
+- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Direct-to-main only; no development branch or PR.
 
-## Verified milestones and exact-SHA evidence
+## Verified milestones
 
-- LPD printer-state lock fix and transactional NVRAM busy-state reservation were both covered by exact LPRng SIGCHLD regression #46485620902 on `a50f30540f5efd9d7910661776b83fc1ef92bc83`; both the lock and transactional reservation GNU89/Werror/ASan/UBSan test steps passed, and the complete Python source checker passed.
-- XY-C1 #46485620695 on `a50f305...` was in the Build XY-C1 step at last poll; TRX verification and artifact upload were pending. NVRAM transaction boundary audit #46485620556 was still running its raw ioctl/caller audit.
-- U2EC PipeHandle index fix `8336a78ebfeab6d4be6983b0a7f8c442d0e01d8a`: exact U2EC #46484238430 PASS. Same SHA AI docs #46484238399, MiniUPnP UDP/NFQUEUE/select #46484238519/#46484238504/#46484238511, Process inventory #46484238490 and 802.1x #46484238413 PASS.
-- WSD Content-Type exact HTTP framing #46481893071, XML #46481893264, TCP #46481892995, LLMNR #46481893213, AI docs #46481892685, Process #46481892817, NVRAM #46481893408 and MiniUPnP/802.1x suites passed on `c905ab64f5f6b42f325e926fae04ecdcdae2c8ff`.
-- WSD Content-Length framing #46480768508 passed on `3176fd6c407809d1c4c8b0716e345b4fb7277302`; MTD bad-block mapping #46479911888 passed on `185b142a8c91a84f7fe7a83459dd1c803e66292e`; p910nd pacing #46480123149 passed on `0e718823964101dbc8b71e13be6c76d618fa608b`.
+- UDPXY packet-registry growth fix: current commit SHA must be checked against exact-head `UDPXY HTTP request parser bounds regression`, including its new GNU89/Werror/ASan/UBSan packet-growth test.
+- U2EC PipeHandle index fix: `8336a78ebfeab6d4be6983b0a7f8c442d0e01d8a`; exact U2EC workflow #46484238430 PASS with GNU89/Werror/ASan/UBSan and production-source contracts for 32-/64-bit abort/reset handlers.
+- LPD shared printer-state lock production fix `cafdd069beb45ba81982e0a629b1e5136327a905`; checker fixes `df6515d38fbf0e0ea0ccf9704d6485ce59f4eb93` and `be700708511f73d81b6ed7fd4899f9ac150c8aa5`. Exact LPRng #46485003710 PASS on be700; #46485620902 PASS on descendant `a50f30540f5efd9d7910661776b83fc1ef92bc83`.
+- On a50f: MiniUPnP UDP #46485620694, NFQUEUE #46485620810, select #46485620583, 802.1x #46485620611, AI handoff #46485620776 and Process lifecycle inventory #46485620758 PASS. NVRAM audit #46485620556 and XY-C1 Firmware Validation #46485620695 were IN_PROGRESS at last poll.
+- Latest ancestor `3372f798ba74309d47ab3889ba3a5958e565b148` adds BusyBox logread shared-memory attach failure detection; exact logread #46486409242, USB storage hotplug #46486409185, NVRAM #46486409126, Process #46486409106, 802.1x #46486408980, MiniUPnP UDP #46486409168, select #46486408947, NFQUEUE #46486408731 and AI docs #46486408723 were IN_PROGRESS at last poll.
+- WSD Content-Type exact parser suites passed on `c905ab64f5f6b42f325e926fae04ecdcdae2c8ff`; Content-Length exact framing passed on `3176fd6c407809d1c4c8b0716e345b4fb7277302`.
+- NAND MTD mapping #46479911888 passed on descendant `185b142a8c91a84f7fe7a83459dd1c803e66292e`; p910nd pacing #46480123149 passed on `0e718823964101dbc8b71e13be6c76d618fa608b`.
 
 ## Active task
 
-- BusyBox `logread_main()` compared the result of `shmat()` with NULL. System V `shmat()` reports failure using `(void *)-1`, so a failed mapping was not detected and the next `shbuf->tail` dereference could crash.
-- Corrected the test to reject the API's actual failure sentinel using a standalone policy helper. NULL is not rejected because it is not the documented failure return.
-- Added GNU89/Werror/ASan/UBSan policy tests, an integration checker pinning validation before semaphore lookup, and a dedicated path-filtered Actions workflow. This commit's BusyBox and XY-C1 exact-SHA Actions are pending.
+- UDPXY `dpkt.c:register_packet()` grew the scattered RTP `iovec` registry by signed left-shifting `max_pkt`, then assigned `realloc()` directly to its only live pointer. Allocation failure lost the old allocation and left an invalid NULL pointer/capacity state; signed growth and allocation product were unchecked.
+- Added checked capacity arithmetic bounded by the signed `int32_t` field and `size_t` allocation limit. The old pointer/capacity are published only after temporary `realloc()` succeeds. Initialization validates positive, representable counts and allocation size.
+- Added GNU89/Werror/ASan/UBSan policy tests and Python source integration assertions. Inspect the exact-head UDPXY workflow next.
 
 ## Verification boundary
 
-- The standalone logread shmat policy test passed locally with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
-- The helper's contract test is host evidence only; target BusyBox/MIPS build and same-SHA XY-C1 Build/TRX/artifact remain required.
-- LPD source changes and checker passed exact LPRng #46485620902 on predecessor `a50f305...`; no physical printer/router L4 claim.
+- UDPXY source/tests are committed; exact-head Actions have not yet been inspected. No local compiler execution in this GitHub-only workspace, firmware Build/TRX/artifact claim, IPTV runtime or physical router L4 claim.
+- The a50f XY-C1 #46485620695 and NVRAM #46485620556 were pending at last poll. The 3372f ancestor's other suites were still in progress. Recheck exact current SHA workflows.
+- U2EC policy regression PASS on 8336a78. LPRng regression PASS on a50f.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the exact-head BusyBox logread sentinel workflow and full source checker. Then inspect XY-C1 for Build, TRX verification and artifact upload on the exact current SHA; follow the LPD/NVRAM results if still relevant. If any jobs are pending, continue another independent userland stability/security fix. Do not repeat startup recovery or touch the frozen backup.
+Fetch live `main` and inspect the exact-head `UDPXY HTTP request parser bounds regression`. Require the packet-growth GNU89/Werror/ASan/UBSan test and Python source checker to PASS. Check exact-SHA BusyBox logread, USB hotplug, NVRAM and XY-C1 workflows; claim L3 only if Build, TRX verification and artifact upload all pass on that same SHA. If pending, continue another independent userland stability/security task. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

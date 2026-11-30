@@ -11,6 +11,8 @@ rtp_parser = (BASE / "rtp.c").read_text()
 rtp_header = (BASE / "rtp.h").read_text()
 rtp_test = (BASE / "test/rtp_header_bounds.c").read_text()
 dpkt = (BASE / "dpkt.c").read_text()
+packet_policy = (BASE / "udpxy_packet_registry_policy.h").read_text()
+packet_test = (BASE / "test/udpxy_packet_registry_growth.c").read_text()
 workflow = (ROOT / ".github/workflows/udpxy-request-parser-stability.yml").read_text()
 xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
 
@@ -39,6 +41,8 @@ read_command = body(caller, "read_command( int sockfd")
 rtp_hdrlen = body(rtp_parser, "RTP_hdrlen( const char* buf")
 rtp_process = body(rtp_parser, "RTP_process( void** pbuf")
 read_rtp_file = body(dpkt, "read_rtp_file( int fd")
+register_packet = body(dpkt, "register_packet( struct dstream_ctx* spc")
+init_dstream_ctx = body(dpkt, "init_dstream_ctx( struct dstream_ctx* ds")
 get_mstream_type = body(dpkt, "get_mstream_type( const char* data")
 
 assert "memchr(src, '\\0', srclen)" in get_request
@@ -143,6 +147,29 @@ for token in (
     assert token in rtp_test, token
 
 print("UDPXY RTP variable-header and padding source contract: PASS")
+
+# Scattered RTP packet-registry growth must be arithmetic-safe and transactional:
+# a failed realloc must leave the old allocation and capacity available.
+assert "udpxy_packet_registry_next_capacity" in packet_policy
+assert "udpxy_packet_registry_next_capacity(" in register_packet
+assert "struct iovec* new_registry = NULL;" in register_packet
+assert "new_registry = realloc(" in register_packet
+assert "if( NULL == new_registry )" in register_packet
+assert register_packet.index("new_registry = realloc(") < register_packet.index("if( NULL == new_registry )")
+assert register_packet.index("if( NULL == new_registry )") < register_packet.index("spc->pkt = new_registry;")
+assert register_packet.index("spc->pkt = new_registry;") < register_packet.index("spc->max_pkt = (int32_t)next_capacity;")
+assert "spc->pkt = realloc(" not in register_packet
+assert "spc->max_pkt <<= 1" not in register_packet
+assert "nmsgs > (ssize_t)INT32_MAX" in init_dstream_ctx
+assert "(size_t)nmsgs > ((size_t)-1) / sizeof(ds->pkt[0])" in init_dstream_ctx
+for token in (
+    "test_registry_growth_doubles_available_capacity",
+    "test_registry_growth_saturates_at_signed_capacity_limit",
+    "test_registry_growth_rejects_invalid_state",
+    "test_registry_growth_rejects_capacity_and_allocation_overflow",
+    "UDPXY packet registry growth regression: PASS",
+):
+    assert token in packet_test, token
 
 # send() on a TCP stream may be interrupted or accept only a prefix. A
 # successful response requires every formatted header byte to be transmitted.

@@ -1,3 +1,11 @@
+## 2026-11-30 — Make UDPXY packet registry growth allocation-safe
+
+- `dpkt.c:register_packet()` doubled a signed 32-bit capacity with `<<= 1` and assigned `realloc()` directly to its only live pointer. On allocation failure, the old registry allocation was leaked and `spc->pkt` became NULL while its capacity had already changed; allocation-size multiplication was also unchecked.
+- Added capacity arithmetic bounded by the actual `int32_t max_pkt` field and `SIZE_MAX / sizeof(iovec)`. Reallocation now uses a temporary pointer and publishes pointer/capacity only after success. Initialization validates positive, representable message counts and the initial allocation product.
+- Added GNU89/Werror/ASan/UBSan tests for normal growth, limit saturation, invalid states, signed-capacity exhaustion and allocation multiplication overflow. Extended the existing UDPXY workflow and production-source checker. Exact-head Actions are pending; no firmware or IPTV runtime claim.
+
+---
+
 ## 2026-11-30 — Correct BusyBox logread shared-memory attach failure check
 
 - BusyBox `logread_main()` treated `shmat()` failure as `NULL`. System V `shmat()` reports failure as `(void *)-1`; the code could therefore continue with the invalid pointer and dereference it at `shbuf->tail`, crashing the log reader instead of reporting the attach error.

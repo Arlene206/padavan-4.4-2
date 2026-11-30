@@ -27,11 +27,13 @@
 #include <sys/uio.h>
 #include <string.h>
 #include <strings.h>
+#include <stdint.h>
 #include <time.h>
 
 #include "udpxy.h"
 #include "dpkt.h"
 #include "rtp.h"
+#include "udpxy_packet_registry_policy.h"
 #include "util.h"
 #include "mtrace.h"
 
@@ -483,21 +485,39 @@ static int
 register_packet( struct dstream_ctx* spc, char* buf, size_t len )
 {
     struct iovec* new_pkt = NULL;
+    struct iovec* new_registry = NULL;
     static const int DO_VERIFY = 1;
 
     void* new_buf = buf;
     size_t new_len = len;
+    size_t next_capacity = 0U;
 
-    assert( spc->max_pkt > 0 );
+    if( !spc || spc->max_pkt <= 0 || spc->pkt_count < 0 ||
+        spc->pkt_count > spc->max_pkt || !spc->pkt ) {
+        errno = EINVAL;
+        return -1;
+    }
 
-    /* enlarge packet registry if needed */
+    /* Grow transactionally: a failed realloc must preserve the old registry
+     * pointer and capacity so cleanup/retry never loses the allocation. */
     if( spc->pkt_count >= spc->max_pkt ) {
-        spc->max_pkt <<= 1;
-        spc->pkt = realloc( spc->pkt, spc->max_pkt * sizeof(spc->pkt[0]) );
-        if( NULL == spc->pkt ) {
+        if( !udpxy_packet_registry_next_capacity(
+                (size_t)spc->max_pkt, (size_t)spc->pkt_count,
+                sizeof(spc->pkt[0]), (size_t)INT32_MAX,
+                &next_capacity) ) {
+            mperror( g_flog, errno, "%s: packet registry capacity", __func__ );
+            return -1;
+        }
+
+        new_registry = realloc( spc->pkt,
+                                next_capacity * sizeof(spc->pkt[0]) );
+        if( NULL == new_registry ) {
             mperror( g_flog, errno, "%s: realloc", __func__ );
             return -1;
         }
+
+        spc->pkt = new_registry;
+        spc->max_pkt = (int32_t)next_capacity;
 
         TRACE( (void)tmfprintf( g_flog, "RTP packet registry "
                 "expanded to [%lu] records\n", (u_long)spc->max_pkt ) );
@@ -716,7 +736,15 @@ init_dstream_ctx( struct dstream_ctx* ds, const char* cmd, const char* fname,
     extern const char       CMD_RTP[];
     extern const size_t     CMD_RTP_LEN;
 
-    assert( ds && cmd && (nmsgs > 0) );
+    if( !ds || !cmd || nmsgs <= 0 ) {
+        errno = EINVAL;
+        return -1;
+    }
+    if( nmsgs > (ssize_t)INT32_MAX ||
+        (size_t)nmsgs > ((size_t)-1) / sizeof(ds->pkt[0]) ) {
+        errno = EOVERFLOW;
+        return -1;
+    }
 
     ds->flags = 0;
     ds->pkt = NULL;
@@ -745,13 +773,13 @@ init_dstream_ctx( struct dstream_ctx* ds, const char* cmd, const char* fname,
         return -1;
     }
 
-    ds->pkt = calloc( nmsgs, sizeof(ds->pkt[0]) );
+    ds->pkt = calloc( (size_t)nmsgs, sizeof(ds->pkt[0]) );
     if( NULL == ds->pkt ) {
         mperror( g_flog, errno, "%s: calloc", __func__ );
         return -1;
     }
 
-    ds->max_pkt = nmsgs;
+    ds->max_pkt = (int32_t)nmsgs;
     return 0;
 }
 
