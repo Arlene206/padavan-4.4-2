@@ -6,6 +6,58 @@
 
 # AP中继连接守护功能。【0】 Internet互联网断线后自动搜寻；【1】 当中继信号断开时启动自动搜寻。
 # Publish root-generated AP relay configs without following predictable /tmp links.
+ap_cleanup_private_config_stage_file()
+{
+	_ap_cleanup_file=$1
+	case "$_ap_cleanup_file" in
+		/tmp/.ap-script-config.stage.*/file) ;;
+		*) return 1 ;;
+	esac
+	_ap_cleanup_dir=${_ap_cleanup_file%/*}
+	if [ -L /tmp ] || [ ! -d /tmp ] || [ -L "$_ap_cleanup_dir" ]; then
+		return 1
+	fi
+	if [ ! -e "$_ap_cleanup_dir" ]; then
+		return 0
+	fi
+	[ -d "$_ap_cleanup_dir" ] || return 1
+	if [ -L "$_ap_cleanup_file" ] ||
+	   { [ -e "$_ap_cleanup_file" ] && [ ! -f "$_ap_cleanup_file" ]; }; then
+		return 1
+	fi
+	if [ -e "$_ap_cleanup_file" ] && ! rm -f "$_ap_cleanup_file"; then
+		return 1
+	fi
+	rmdir "$_ap_cleanup_dir"
+}
+
+ap_create_private_config_stage_file()
+{
+	_ap_stage_attempt=0
+	_ap_stage_dir=
+	if [ -L /tmp ] || [ ! -d /tmp ]; then
+		return 1
+	fi
+	while [ "$_ap_stage_attempt" -lt 16 ]; do
+		_ap_stage_candidate="/tmp/.ap-script-config.stage.$$.$_ap_stage_attempt"
+		if (umask 077; mkdir "$_ap_stage_candidate") 2>/dev/null; then
+			_ap_stage_dir=$_ap_stage_candidate
+			break
+		fi
+		_ap_stage_attempt=$((_ap_stage_attempt + 1))
+	done
+	[ -n "$_ap_stage_dir" ] || return 1
+	_ap_stage_file="$_ap_stage_dir/file"
+	if [ -L "$_ap_stage_dir" ] || [ ! -d "$_ap_stage_dir" ] ||
+	   [ -e "$_ap_stage_file" ] || [ -L "$_ap_stage_file" ] ||
+	   ! (umask 077; set -C; : > "$_ap_stage_file") ||
+	   ! chmod 600 "$_ap_stage_file"; then
+		ap_cleanup_private_config_stage_file "$_ap_stage_file" >/dev/null 2>&1 || :
+		return 1
+	fi
+	printf '%s\\n' "$_ap_stage_file"
+}
+
 ap_publish_tmp_config()
 (
 	[ "$#" -ge 1 ] || return 1
@@ -18,53 +70,53 @@ ap_publish_tmp_config()
 			return 1
 			;;
 	esac
-	_ap_publish_tmp=$(umask 077; mktemp /tmp/.ap-script-config.XXXXXX) || {
+	_ap_publish_tmp=$(ap_create_private_config_stage_file) || {
 		logger -t "AP 中继" "无法创建私有配置暂存文件"
 		return 1
 	}
 	if [ "$#" -gt 0 ]; then
 		if ! "$@" > "$_ap_publish_tmp"; then
-			rm -f "$_ap_publish_tmp"
+			ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 			logger -t "AP 中继" "无法生成配置内容：$_ap_publish_destination"
 			return 1
 		fi
 	else
 		if ! cat > "$_ap_publish_tmp"; then
-			rm -f "$_ap_publish_tmp"
+			ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 			logger -t "AP 中继" "无法接收配置内容：$_ap_publish_destination"
 			return 1
 		fi
 	fi
 	if ! chmod 600 "$_ap_publish_tmp"; then
-		rm -f "$_ap_publish_tmp"
+		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 		logger -t "AP 中继" "无法限制配置文件权限：$_ap_publish_destination"
 		return 1
 	fi
 	if [ -L "$_ap_publish_destination" ] ||
 	   { [ -e "$_ap_publish_destination" ] && [ ! -f "$_ap_publish_destination" ]; }; then
-		rm -f "$_ap_publish_tmp"
+		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 		logger -t "AP 中继" "拒绝替换符号链接或非普通配置文件：$_ap_publish_destination"
 		return 1
 	fi
 	if [ -e "$_ap_publish_destination" ] &&
 	   ! rm -f "$_ap_publish_destination"; then
-		rm -f "$_ap_publish_tmp"
+		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 		logger -t "AP 中继" "无法移除旧配置文件：$_ap_publish_destination"
 		return 1
 	fi
 	# Exclusive link publication rejects a path planted after the no-follow check.
 	if ! ln "$_ap_publish_tmp" "$_ap_publish_destination"; then
-		rm -f "$_ap_publish_tmp"
+		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 		logger -t "AP 中继" "无法安全发布配置文件：$_ap_publish_destination"
 		return 1
 	fi
 	if [ -L "$_ap_publish_destination" ] || [ ! -f "$_ap_publish_destination" ]; then
-		rm -f "$_ap_publish_tmp"
+		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 		logger -t "AP 中继" "配置发布后路径类型发生变化：$_ap_publish_destination"
 		return 1
 	fi
-	if ! rm -f "$_ap_publish_tmp"; then
-		logger -t "AP 中继" "无法清理配置暂存文件：$_ap_publish_tmp"
+	if ! ap_cleanup_private_config_stage_file "$_ap_publish_tmp"; then
+		logger -t "AP 中继" "无法清理配置私有暂存目录：$_ap_publish_tmp"
 		return 1
 	fi
 	return 0
@@ -142,6 +194,58 @@ ap_auto_script="$ap_auto_dir/sh_apauto.sh"
 cat > "$ap_auto_script" <<-\EOF
 #!/bin/sh
 # Publish root-generated AP relay configs without following predictable /tmp links.
+ap_cleanup_private_config_stage_file()
+{
+	_ap_cleanup_file=$1
+	case "$_ap_cleanup_file" in
+		/tmp/.ap-script-config.stage.*/file) ;;
+		*) return 1 ;;
+	esac
+	_ap_cleanup_dir=${_ap_cleanup_file%/*}
+	if [ -L /tmp ] || [ ! -d /tmp ] || [ -L "$_ap_cleanup_dir" ]; then
+		return 1
+	fi
+	if [ ! -e "$_ap_cleanup_dir" ]; then
+		return 0
+	fi
+	[ -d "$_ap_cleanup_dir" ] || return 1
+	if [ -L "$_ap_cleanup_file" ] ||
+	   { [ -e "$_ap_cleanup_file" ] && [ ! -f "$_ap_cleanup_file" ]; }; then
+		return 1
+	fi
+	if [ -e "$_ap_cleanup_file" ] && ! rm -f "$_ap_cleanup_file"; then
+		return 1
+	fi
+	rmdir "$_ap_cleanup_dir"
+}
+
+ap_create_private_config_stage_file()
+{
+	_ap_stage_attempt=0
+	_ap_stage_dir=
+	if [ -L /tmp ] || [ ! -d /tmp ]; then
+		return 1
+	fi
+	while [ "$_ap_stage_attempt" -lt 16 ]; do
+		_ap_stage_candidate="/tmp/.ap-script-config.stage.$$.$_ap_stage_attempt"
+		if (umask 077; mkdir "$_ap_stage_candidate") 2>/dev/null; then
+			_ap_stage_dir=$_ap_stage_candidate
+			break
+		fi
+		_ap_stage_attempt=$((_ap_stage_attempt + 1))
+	done
+	[ -n "$_ap_stage_dir" ] || return 1
+	_ap_stage_file="$_ap_stage_dir/file"
+	if [ -L "$_ap_stage_dir" ] || [ ! -d "$_ap_stage_dir" ] ||
+	   [ -e "$_ap_stage_file" ] || [ -L "$_ap_stage_file" ] ||
+	   ! (umask 077; set -C; : > "$_ap_stage_file") ||
+	   ! chmod 600 "$_ap_stage_file"; then
+		ap_cleanup_private_config_stage_file "$_ap_stage_file" >/dev/null 2>&1 || :
+		return 1
+	fi
+	printf '%s\\n' "$_ap_stage_file"
+}
+
 ap_publish_tmp_config()
 (
 	[ "$#" -ge 1 ] || return 1
@@ -154,53 +258,53 @@ ap_publish_tmp_config()
 			return 1
 			;;
 	esac
-	_ap_publish_tmp=$(umask 077; mktemp /tmp/.ap-script-config.XXXXXX) || {
+	_ap_publish_tmp=$(ap_create_private_config_stage_file) || {
 		logger -t "AP 中继" "无法创建私有配置暂存文件"
 		return 1
 	}
 	if [ "$#" -gt 0 ]; then
 		if ! "$@" > "$_ap_publish_tmp"; then
-			rm -f "$_ap_publish_tmp"
+			ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 			logger -t "AP 中继" "无法生成配置内容：$_ap_publish_destination"
 			return 1
 		fi
 	else
 		if ! cat > "$_ap_publish_tmp"; then
-			rm -f "$_ap_publish_tmp"
+			ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 			logger -t "AP 中继" "无法接收配置内容：$_ap_publish_destination"
 			return 1
 		fi
 	fi
 	if ! chmod 600 "$_ap_publish_tmp"; then
-		rm -f "$_ap_publish_tmp"
+		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 		logger -t "AP 中继" "无法限制配置文件权限：$_ap_publish_destination"
 		return 1
 	fi
 	if [ -L "$_ap_publish_destination" ] ||
 	   { [ -e "$_ap_publish_destination" ] && [ ! -f "$_ap_publish_destination" ]; }; then
-		rm -f "$_ap_publish_tmp"
+		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 		logger -t "AP 中继" "拒绝替换符号链接或非普通配置文件：$_ap_publish_destination"
 		return 1
 	fi
 	if [ -e "$_ap_publish_destination" ] &&
 	   ! rm -f "$_ap_publish_destination"; then
-		rm -f "$_ap_publish_tmp"
+		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 		logger -t "AP 中继" "无法移除旧配置文件：$_ap_publish_destination"
 		return 1
 	fi
 	# Exclusive link publication rejects a path planted after the no-follow check.
 	if ! ln "$_ap_publish_tmp" "$_ap_publish_destination"; then
-		rm -f "$_ap_publish_tmp"
+		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 		logger -t "AP 中继" "无法安全发布配置文件：$_ap_publish_destination"
 		return 1
 	fi
 	if [ -L "$_ap_publish_destination" ] || [ ! -f "$_ap_publish_destination" ]; then
-		rm -f "$_ap_publish_tmp"
+		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 		logger -t "AP 中继" "配置发布后路径类型发生变化：$_ap_publish_destination"
 		return 1
 	fi
-	if ! rm -f "$_ap_publish_tmp"; then
-		logger -t "AP 中继" "无法清理配置暂存文件：$_ap_publish_tmp"
+	if ! ap_cleanup_private_config_stage_file "$_ap_publish_tmp"; then
+		logger -t "AP 中继" "无法清理配置私有暂存目录：$_ap_publish_tmp"
 		return 1
 	fi
 	return 0

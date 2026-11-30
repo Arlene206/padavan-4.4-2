@@ -1,3 +1,13 @@
+## 2026-11-30 — Remove AP relay config writer dependency on disabled BusyBox mktemp
+
+- Parent main SHA: `e7a2d0bc8cc49b88bfbc44cb9a924938aaff11f7`.
+- Defect: both embedded copies of `ap_publish_tmp_config()` called BusyBox `mktemp` for privileged AP relay config publication. The firmware BusyBox config disables `CONFIG_MKTEMP`, so AP profile refresh would fail on the production image.
+- Replace mktemp with bounded (16 attempts) exclusive sibling-directory allocation under `/tmp`, umask 077, a no-clobber mode-0600 file and checked file/directory cleanup. Preserve destination allowlisting and hard-link no-replace publication.
+- Extend `ap_script_lock_cleanup.sh` to make mktemp unavailable after test sandbox creation, inject one transient mkdir collision and verify retry, test 16-attempt exhaustion, and assert no stage directory/file leaks.
+- Exact XY-C1 build/TRX/artifact and AP regression status are pending on the new commit; no physical-router L4 result is claimed.
+
+---
+
 ## 2026-11-30 — Restore required handoff validator headings
 
 - Parent main SHA: `d9ed7d9b64badb30d7712a6c83c55ee601fdd272`.
