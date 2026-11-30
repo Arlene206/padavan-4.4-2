@@ -136,6 +136,11 @@ expect_status 3 /media/usb "$tmpdir/not-a-mount-table"
 printf '/dev/sda1 /media/usb ext4 rw\n' > "$mounts"
 expect_status 3 /media/usb "$mounts"
 
+# Extra columns are malformed too; accepting a prefix can authorize an
+# unmount based on an incomplete or shifted mount-table record.
+printf '/dev/sda1 /media/usb ext4 rw 0 0 unexpected\n' > "$mounts"
+expect_status 3 /media/usb "$mounts"
+
 # Swap activation must distinguish an active device, a fully inventoried
 # inactive device, and an unreadable or malformed /proc/swaps snapshot.
 sed -n '/^automount_swap_status()$/,/^}/p' "$automount" > "$tmpdir/swap-function.sh"

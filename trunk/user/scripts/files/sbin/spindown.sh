@@ -63,7 +63,7 @@ spindown_mount_status() {
 	spindown_mount_snapshot=$(cat "$spindown_mounts_file") || return 2
 	printf '%s\n' "$spindown_mount_snapshot" | awk -v dev="/dev/$spindown_device" '
 NF == 0 { next }
-NF < 6 {
+NF != 6 {
 	invalid = 1
 	next
 }

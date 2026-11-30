@@ -380,7 +380,7 @@ mount_from_device()
 
 	if mount_state=$(printf '%s\n' "$mount_inventory" | awk -v mount="$1" -v device="$dev_full" '
 		NF == 0 { next }
-		NF < 6 { invalid = 1; next }
+		NF != 6 { invalid = 1; next }
 		$2 == mount {
 			if ($1 == device)
 				found = 1

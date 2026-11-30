@@ -39,6 +39,14 @@ EOF
 spindown_mount_status sda "$tmp/mounts" && status=0 || status=$?
 [ "$status" -eq 2 ]
 
+# Extra fields are not a complete /proc/mounts record. Do not accept the
+# first six columns and spin a disk from a malformed inventory.
+cat > "$tmp/mounts" <<'EOF'
+/dev/sdb1 /mnt/other ext4 rw 0 0 /dev/sda
+EOF
+spindown_mount_status sda "$tmp/mounts" && status=0 || status=$?
+[ "$status" -eq 2 ]
+
 # A successfully read but empty mount inventory is incomplete, not proof
 # that no filesystems are mounted.
 : > "$tmp/empty"
@@ -173,6 +181,18 @@ env PATH="$tmp/bin:$PATH" FLOCK_REAL="$real_flock" \
 	FLOCK_ATTEMPT_MARKER="$tmp/flock-attempted" HDPARM_LOG="$tmp/hdparm.log" \
 	sh "$tmp/spindown.sh" sda
 grep -Fqx -- '-y /dev/sda' "$tmp/hdparm.log"
+
+# A malformed row with extra columns is UNKNOWN and must never authorize
+# hdparm, even when the first six fields name another disk.
+printf '/dev/sdb1 /mnt/other ext4 rw 0 0 /dev/sda\n' > "$tmp/mounts"
+: > "$tmp/hdparm.log"
+if env PATH="$tmp/bin:$PATH" FLOCK_REAL="$real_flock" \\
+	FLOCK_ATTEMPT_MARKER="$tmp/flock-attempted" HDPARM_LOG="$tmp/hdparm.log" \\
+	sh "$tmp/spindown.sh" sda; then
+	echo "spindown accepted an extra-column mount record" >&2
+	exit 1
+fi
+[ ! -s "$tmp/hdparm.log" ]
 
 # A failed hdparm operation is reported to the caller, not hidden by the
 # script's final success exit.
