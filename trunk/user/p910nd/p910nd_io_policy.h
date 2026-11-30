@@ -42,31 +42,55 @@ p910nd_byte_count_add(p910nd_byte_count_t total, size_t amount)
 }
 
 
-/* Retry interrupted stream operations; leave EAGAIN/EWOULDBLOCK to select(). */
+/* Cap consecutive signal interruptions; the caller decides whether to close. */
+#define P910ND_IO_MAX_EINTR_RETRIES 8U
+
+static inline int
+p910nd_io_retry_on_eintr(int error_code, unsigned int *retry_count)
+{
+	if (!retry_count)
+		return 0;
+	if (error_code != EINTR) {
+		*retry_count = 0;
+		return 0;
+	}
+	if (*retry_count >= P910ND_IO_MAX_EINTR_RETRIES)
+		return 0;
+	(*retry_count)++;
+	return 1;
+}
+
+/* Retry interrupted stream operations at most eight consecutive times. */
 static inline ssize_t
 p910nd_read_retry_eintr(int fd, void *buffer, size_t length,
                         ssize_t (*read_fn)(int, void *, size_t))
 {
+	unsigned int retry_count = 0;
 	ssize_t result;
 
-	do {
+	for (;;) {
 		result = read_fn(fd, buffer, length);
-	} while (result < 0 && errno == EINTR);
-
-	return result;
+		if (result >= 0)
+			return result;
+		if (!p910nd_io_retry_on_eintr(errno, &retry_count))
+			return result;
+	}
 }
 
 static inline ssize_t
 p910nd_write_retry_eintr(int fd, const void *buffer, size_t length,
                          ssize_t (*write_fn)(int, const void *, size_t))
 {
+	unsigned int retry_count = 0;
 	ssize_t result;
 
-	do {
+	for (;;) {
 		result = write_fn(fd, buffer, length);
-	} while (result < 0 && errno == EINTR);
-
-	return result;
+		if (result >= 0)
+			return result;
+		if (!p910nd_io_retry_on_eintr(errno, &retry_count))
+			return result;
+	}
 }
 
 static inline int

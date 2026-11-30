@@ -1,3 +1,12 @@
+## 2026-11-30 15:05 UTC+8 — Bound p910nd EINTR retries
+
+- Parent main: a5a2c76aedc812c01d9c95e77e61da1a5671ded8.
+- Cap consecutive EINTR at eight for read/write, bidirectional select and listener accept; retain non-EINTR network accept retries and reset after successful select/transient accept.
+- Regression injects 8/9 read/write EINTR and checks recovery, errno, untouched buffers and retry reset; source contract pins select/accept. Exact p910nd GNU89/Werror/ASan/UBSan and XY-C1 checks pending.
+- Firewall test correction a5a2c76: Firewall #46368984785 and HTTPD #46368984720 PASS; AI docs #46368984699 and Process #46368984725 PASS. NVRAM #46368984678 was pending; firewall-source XY-C1 #46368725984 remained at Build.
+
+---
+
 ## 2026-11-30 14:56 UTC+8 — Correct firewall staging EINTR regression NUL constants
 
 - Parent main SHA: `092f565cda466e01c2ade2ab7057babba1c10a9a`.

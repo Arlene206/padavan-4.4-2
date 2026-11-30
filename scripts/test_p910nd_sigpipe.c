@@ -118,6 +118,8 @@ test_accept_retries_transient_connection_errors(void)
 
 static int read_attempts;
 static int write_attempts;
+static unsigned int read_eintr_remaining;
+static unsigned int write_eintr_remaining;
 static char written_bytes[8];
 
 static ssize_t
@@ -125,7 +127,8 @@ scripted_read(int fd, void *buffer, size_t length)
 {
 	(void)fd;
 	++read_attempts;
-	if (read_attempts == 1) {
+	if (read_eintr_remaining != 0) {
+		--read_eintr_remaining;
 		errno = EINTR;
 		return -1;
 	}
@@ -139,7 +142,8 @@ scripted_write(int fd, const void *buffer, size_t length)
 {
 	(void)fd;
 	++write_attempts;
-	if (write_attempts == 1) {
+	if (write_eintr_remaining != 0) {
+		--write_eintr_remaining;
 		errno = EINTR;
 		return -1;
 	}
@@ -174,17 +178,76 @@ test_io_retries_interrupted_calls(void)
 	char input[4] = {0};
 	const char output[] = "print";
 
+	read_eintr_remaining = 1;
 	read_attempts = 0;
 	assert(p910nd_read_retry_eintr(1, input, sizeof(input),
 			scripted_read) == 2);
 	assert(read_attempts == 2);
 	assert(memcmp(input, "ok", 2) == 0);
 
+	write_eintr_remaining = 1;
 	write_attempts = 0;
 	assert(p910nd_write_retry_eintr(1, output, sizeof(output) - 1,
 			scripted_write) == (ssize_t)(sizeof(output) - 1));
 	assert(write_attempts == 2);
 	assert(memcmp(written_bytes, output, sizeof(output) - 1) == 0);
+}
+
+static void
+test_io_retry_budget_rejects_persistent_eintr(void)
+{
+	char input[4];
+	const char output[] = "print";
+	unsigned int retries = 0;
+
+	while (retries < P910ND_IO_MAX_EINTR_RETRIES)
+		assert(p910nd_io_retry_on_eintr(EINTR, &retries));
+	assert(retries == P910ND_IO_MAX_EINTR_RETRIES);
+	assert(!p910nd_io_retry_on_eintr(EINTR, &retries));
+	p910nd_io_retry_progress(&retries);
+	assert(retries == 0);
+	assert(p910nd_io_retry_on_eintr(EINTR, &retries));
+	assert(!p910nd_io_retry_on_eintr(EIO, &retries));
+	assert(retries == 0);
+
+	memset(input, 'x', sizeof(input));
+	read_eintr_remaining = P910ND_IO_MAX_EINTR_RETRIES;
+	read_attempts = 0;
+	assert(p910nd_read_retry_eintr(1, input, sizeof(input),
+			scripted_read) == 2);
+	assert(read_attempts == P910ND_IO_MAX_EINTR_RETRIES + 1U);
+	assert(memcmp(input, "ok", 2) == 0);
+
+	memset(input, 'x', sizeof(input));
+	read_eintr_remaining = P910ND_IO_MAX_EINTR_RETRIES + 1U;
+	read_attempts = 0;
+	errno = 0;
+	assert(p910nd_read_retry_eintr(1, input, sizeof(input),
+			scripted_read) == -1);
+	assert(errno == EINTR);
+	assert(read_attempts == P910ND_IO_MAX_EINTR_RETRIES + 1U);
+	assert(input[0] == 'x');
+
+	write_eintr_remaining = P910ND_IO_MAX_EINTR_RETRIES;
+	write_attempts = 0;
+	memset(written_bytes, 0, sizeof(written_bytes));
+	assert(p910nd_write_retry_eintr(1, output, sizeof(output) - 1,
+			scripted_write) == (ssize_t)(sizeof(output) - 1));
+	assert(write_attempts == P910ND_IO_MAX_EINTR_RETRIES + 1U);
+	assert(memcmp(written_bytes, output, sizeof(output) - 1) == 0);
+
+	write_eintr_remaining = P910ND_IO_MAX_EINTR_RETRIES + 1U;
+	write_attempts = 0;
+	memset(written_bytes, 'z', sizeof(written_bytes));
+	errno = 0;
+	assert(p910nd_write_retry_eintr(1, output, sizeof(output) - 1,
+			scripted_write) == -1);
+	assert(errno == EINTR);
+	assert(write_attempts == P910ND_IO_MAX_EINTR_RETRIES + 1U);
+	assert(written_bytes[0] == 'z');
+
+	read_eintr_remaining = 0;
+	write_eintr_remaining = 0;
 }
 
 static void
@@ -574,6 +637,7 @@ main(void)
 	test_lock_metadata_detects_hard_link_aliases();
 	test_accept_retries_transient_connection_errors();
 	test_io_retries_interrupted_calls();
+	test_io_retry_budget_rejects_persistent_eintr();
 	test_io_would_block_is_transient();
 	test_read_interest_stops_after_stream_error();
 	test_zero_length_write_progress_contract();

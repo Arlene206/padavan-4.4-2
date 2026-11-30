@@ -507,6 +507,7 @@ int copy_stream(int fd, int lp)
 		int timer = 0;
 		int time_status;
 		int timeout_expired = 0;
+		unsigned int select_interruptions = 0;
 		Buffer_t printerToNetworkBuffer;
 		initBuffer(&printerToNetworkBuffer, lp, fd, 0);
 		fd_set readfds;
@@ -543,10 +544,13 @@ int copy_stream(int fd, int lp)
 			timeout.tv_usec = 100000;
 			result = select(maxfd + 1, &readfds, &writefds, 0, &timeout);
 			if (result < 0) {
-				if (errno == EINTR)
+				if (errno == EINTR &&
+				    p910nd_io_retry_on_eintr(errno,
+							     &select_interruptions))
 					continue;
 				return (result);
 			}
+			p910nd_io_retry_progress(&select_interruptions);
 			if (FD_ISSET(fd, &readfds)) {
 				/* Read network data. */
 				result = readBuffer(&networkToPrinterBuffer);
@@ -675,6 +679,7 @@ void server(int lpnumber)
 	int pidfd, saved_pid_errno;
 #endif
 	int open_sleep = 10;
+	unsigned int accept_interruptions = 0;
 	socklen_t clientlen;
 	struct sockaddr_storage client;
 	struct addrinfo hints, *res, *ressave;
@@ -837,9 +842,20 @@ exit(1);
 		 */
 		clientlen = sizeof(client);
 		memset(&client, 0, sizeof(client));
-		do {
+		for (;;) {
 			fd = accept(netfd, (struct sockaddr *)&client, &clientlen);
-		} while (fd < 0 && p910nd_accept_error_should_retry(errno));
+			if (fd >= 0)
+				break;
+			if (errno == EINTR) {
+				if (p910nd_io_retry_on_eintr(errno,
+							     &accept_interruptions))
+					continue;
+				break;
+			}
+			p910nd_io_retry_progress(&accept_interruptions);
+			if (!p910nd_accept_error_should_retry(errno))
+				break;
+		}
 		if (fd < 0)
 			break;
 		char host[INET6_ADDRSTRLEN];

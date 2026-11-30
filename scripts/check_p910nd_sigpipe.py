@@ -74,7 +74,10 @@ assert prep.index("p910nd_buffer_wants_read") < prep.index("FD_SET(b->infd, read
 
 assert '#include "p910nd_io_policy.h"' in SOURCE
 io_policy = compact(IO_POLICY)
-assert "while (result < 0 && errno == EINTR)" in io_policy
+assert "#define P910ND_IO_MAX_EINTR_RETRIES 8U" in io_policy
+assert "if (*retry_count >= P910ND_IO_MAX_EINTR_RETRIES)" in io_policy
+assert "p910nd_io_retry_on_eintr(errno, &retry_count)" in io_policy
+assert "test_io_retry_budget_rejects_persistent_eintr" in lock_tests
 assert "return error == EAGAIN || error == EWOULDBLOCK;" in io_policy
 assert "return requested > 0 && result == 0;" in io_policy
 assert "return fd >= 0 && fd_setsize > 0 && fd < fd_setsize;" in io_policy
@@ -158,7 +161,8 @@ assert "if (p910nd_io_would_block(errno))" in read_body
 copy_start = SOURCE.index("int copy_stream(")
 copy_end = SOURCE.index("void one_job(", copy_start)
 copy = compact(SOURCE[copy_start:copy_end])
-assert "if (errno == EINTR) continue;" in copy
+assert "errno == EINTR && p910nd_io_retry_on_eintr(errno, &select_interruptions)" in copy
+assert "p910nd_io_retry_progress(&select_interruptions)" in copy
 assert "clock_gettime(CLOCK_MONOTONIC" in copy
 assert "gettimeofday(" not in copy
 assert "p910nd_timespec_deadline_reached" in copy
@@ -215,8 +219,16 @@ accept_loop = (
     "for(;;){"
     "clientlen=sizeof(client);"
     "memset(&client,0,sizeof(client));"
-    "do{fd=accept(netfd,(structsockaddr*)&client,&clientlen);}"
-    "while(fd<0&&p910nd_accept_error_should_retry(errno));"
+    "for(;;){"
+    "fd=accept(netfd,(structsockaddr*)&client,&clientlen);"
+    "if(fd>=0)break;"
+    "if(errno==EINTR){"
+    "if(p910nd_io_retry_on_eintr(errno,&accept_interruptions))continue;"
+    "break;"
+    "}"
+    "p910nd_io_retry_progress(&accept_interruptions);"
+    "if(!p910nd_accept_error_should_retry(errno))break;"
+    "}"
     "if(fd<0)break;"
 )
 assert accept_loop in server, (

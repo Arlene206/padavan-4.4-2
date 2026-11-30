@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; direct development remains on main only.
-- Parent `main` SHA for the active firewall hook staging EINTR retry regression correction: `092f565cda466e01c2ade2ab7057babba1c10a9a`. The production retry-policy implementation is present; this slice corrects the regression test's NUL character constant after exact-head Werror failures. Fetch live `main` before any write.
+- Parent `main` SHA for the active p910nd bounded I/O interruption fix: `a5a2c76aedc812c01d9c95e77e61da1a5671ded8`. Firewall hook staging's production retry implementation and regression are complete; exact-head Firewall/HTTPD/AI/Process checks now pass on `a5a2c76`. Fetch live `main` before any write.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; it is immutable and must not be modified.
 - Legacy PR #1 remains closed/unmerged; valid work was superseded/ported. No PR or development-branch workflow is authorized.
 - Recovery and branch inventory were completed once. Do not repeat completed bootstrap/protocol/branch audits absent a material live-state change.
@@ -55,28 +55,34 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-### Firewall hook staging: bound source-copy EINTR retries — regression correction
+### p910nd bidirectional stream reliability — bound EINTR retry loops
 
-- Production fix `092f565cda466e01c2ade2ab7057babba1c10a9a` changes `firewall_hook_file_stage()` to use the shared eight-consecutive-EINTR budget independently for source reads and private-stage writes. Successful progress resets each counter; exhaustion preserves syscall errno and removes the incomplete stage.
-- Exact-head Firewall Startup Stability #46368725791 and HTTPD Authentication/Security #46368725920 both reached the same shared `firewall_hook_file.c` GNU89/Werror compilation and failed at the two new assertions: the generated C used the multi-character constant `'\\0'` (two backslashes) instead of NUL `'\0'`. All preceding firewall and HTTPD tests passed; these were one regression-fixture typo, not two unrelated defects.
-- THIS COMMIT changes only the two assertions to the proper C NUL character constant. Re-run both exact-head workflows and inspect all job steps.
-- On `092f565`, AI docs #46368726144 PASS, MiniUPnP UDP #46368725931 PASS, MiniUPnP select #46368725886 PASS, 802.1x #46368725818 PASS, MiniUPnP NFQUEUE #46368725807 PASS. Process inventory #46368726037 and its named lifecycle run #46368725811 were still in progress.
-- XY-C1 #46368725984 was in progress at Build XY-C1; TRX verification and artifact upload pending. Parent USB source XY-C1 #46368152659 for `e80dd0f` also remained in progress at Build. Neither has an L3 claim yet.
+- p910nd_io_policy.h previously retried source read and destination write indefinitely on consecutive EINTR. The bidirectional select loop also restarted indefinitely after EINTR (and restarted its 100 ms wait each time), while the listener accepted EINTR through the broad transient-network predicate with no signal-specific bound. A sustained signal stream could pin a print session or listener without forward progress.
+- This slice adds an eight-consecutive-EINTR budget, resetting after successful select or a non-EINTR transient accept error. Stream helpers return the original -1/EINTR after the ninth interruption; select/accept stop the current operation and preserve errno. Network transient accept errors retain their existing retry behavior.
+- Regression injects read/write functions to prove 8 interruptions recover, 9 return EINTR without modifying caller buffers, and retry-state resets correctly. Source contract pins bounded select and accept call sites.
+- Exact p910nd Actions and XY-C1 Build/TRX/artifact are pending at commit creation; no physical printer or hardware L4 claim.
+
+### Completed in this session
+
+- Firewall hook staging source-copy read and private-stage write now use the shared eight-consecutive-EINTR budget in 092f565. Exact Firewall Startup Stability #46368984785 and HTTPD Authentication/Security #46368984720 PASS on a5a2c76 after fixing the test fixture's two-backslash NUL literal. AI handoff #46368984699 and Process lifecycle #46368984725 PASS. MiniUPnP UDP #46368984697, select #46368984739, NFQUEUE #46368984674 and 802.1x #46368984907 PASS. NVRAM transaction audit #46368984678 remained IN_PROGRESS.
+- XY-C1 for firewall production SHA 092f565, run #46368725984, was still at Build XY-C1 with TRX/artifact pending at last poll; correction commit a5a2c76 changed only test/docs. Do not claim L3 until the production-source run completes Build, TRX and artifact upload.
+- USB modem selector hardening e80dd0f plus checker correction a830a0f: exact USB workflow #46368408370 and AI docs #46368408264 PASS. Parent XY-C1 #46368152659 for e80dd0f remained in progress at Build.
 
 ## Verification boundary
 
-- RAETH production SHA `20a8025e` has dedicated host/source PASS, broad switch CLI PASS on `2f17f8c`, and same-source XY-C1 Build/TRX/artifact PASS. No MIPS runtime or physical router L4 result is claimed.
-- USB metadata source/checker: production `e80dd0f`, exact USB workflow #46368408370 PASS including strict WDM/NDIS source contract and all identity regression binaries; AI handoff #46368408264 PASS. Same-source XY-C1 #46368152659 was still in progress at Build on last poll.
-- Firewall hook production retry fix and corrected regression are now in `092f565` plus THIS COMMIT. Exact-head Firewall and HTTPD runs failed only at the Werror multi-character literal in the shared regression; require both reruns PASS before closing this slice.
-- Exact production-source XY-C1 for the firewall header is #46368725984 on `092f565`; Build still active, TRX/artifact pending at last poll. A correction-only descendant does not change product inputs but can be expected to schedule the path-matched firmware workflow via workflow changes only if triggered; record exact SHA/results accurately.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- RAETH production SHA 20a8025e: dedicated host/source PASS, broad switch CLI PASS on 2f17f8c, and same-source XY-C1 Build/TRX/artifact PASS. No MIPS runtime or physical router L4 result is claimed.
+- USB modem exact host/source tests PASS on a830a0f; XY-C1 production-source run #46368152659 still requires final Build/TRX/artifact result.
+- Firewall hook bounded EINTR production fix 092f565; exact Firewall and HTTPD shared-fixture regressions PASS on test correction descendant a5a2c76; no new product firmware build from the correction-only commit.
+- p910nd bounded read/write/select/accept retry changes are THIS COMMIT. Require exact p910nd regression + source contract PASS and XY-C1 Build/TRX/artifact PASS for the production header/source before L3; no physical printer behavior claim.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main; inspect exact-head Firewall Startup Stability and HTTPD Authentication/Security reruns after this NUL literal correction. Both used the same shared test; resolve any further failure at its first causal step.
-2. Refresh XY-C1 #46368725984 on production SHA `092f565`; require Build, TRX and artifact upload PASS on that same source SHA before claiming L3. Refresh USB XY-C1 #46368152659 separately.
-3. Inspect remaining exact-head Process/NVRAM and other pending independent Actions; continue another independent P1/P2 production source stability/security fix without waiting on PENDING.
-4. Preserve the frozen backup branch unchanged.
+1. Fetch live main and inspect exact-head p910nd SIGPIPE/resilience workflow and AI handoff documentation; diagnose any first failing compile, test or source-contract step.
+2. Require same-source XY-C1 Build, TRX verification and artifact upload for the p910nd production change; pending work does not block independent fixes.
+3. Refresh XY-C1 runs #46368725984 (firewall production SHA 092f565) and #46368152659 (USB metadata production SHA e80dd0f); only claim L3 for the exact source SHA whose Build/TRX/artifact all passed.
+4. Inspect pending NVRAM transaction audit and other exact-head Actions; continue another independent userland stability/security fix.
+5. Keep the frozen backup branch unchanged.
 
 ## Mandatory handoff checkpoint
 
