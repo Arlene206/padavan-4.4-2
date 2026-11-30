@@ -1,9 +1,9 @@
-# Current continuation checkpoint — 2026-11-29
+# Current continuation checkpoint — 2026-11-30
 
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Live main parent for AP config filtering follow-up: `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00`; DHCPv4 subnet-mask/source-contract repair is `b79f1d1b41047bd4d25092d9fd14828608ec9690`, and the latest fixed-width DHCPv4 IP-list validation is on this parent. CA/storage directory hardening source remains `34d071cdf8c2d7a5155399d04ec04f7477a91876`; p910nd accept fix remains `c570e9711f2d7a11cfb8f3bf3e7153621d3e39cc`; DHCPv6 IA retry remains `95a3a99a2213b98a4a88f792611ae1fd31f30715`.
+- Latest source main before this checkpoint: `5b6d77b9a787ec7856eeabd9e81704ffea410cdd`; recent fixes include strict XUPnD IPTV selector validation (`f7fada6` plus checker correction `1d044199`), UDPXY HTTP request-line framing (`347b5ece`) and UDPXY RTP variable-header/padding bounds (`58166de` plus RTP fixture correction `5b6d77b`). Earlier DHCPv4, CA/storage, p910nd and DHCPv6 milestones remain in the verified source history below.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; the root `BACKUP_BRANCH_DO_NOT_TOUCH.md` was read. Do not modify it.
 - Remote branch inventory contains only `main` and the named frozen backup.
 - Legacy PR #1 is closed and unmerged. All 13 changed paths were reviewed against current main: CA-failure propagation, OpenSSL 3 EVP_MAC helper, package integration and associated tests/workflow already exist on main in later or stronger form; no port is required. Do not develop on the legacy PR branch.
@@ -33,19 +33,20 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Correct the RTP regression's extension-header wire fixture and rerun the exact-SHA suite:
+The UDPXY RTP variable-header/padding fix is implemented and its corrected exact-SHA regression now passes. The immediate outstanding work is to restore the lossless development-log root window after an accidental overwrite, then verify the newly triggered AI handoff contract and finish the still-running firmware/NVRAM jobs.
 
-- Exact-head workflow #46340387317 compiled the original UDPXY request parser regression successfully. The new RTP test also compiled with GNU89, -Wall/-Wextra/-Werror, ASan and UBSan, but failed at test line 69 because the no-CSRC fixture placed the 16-bit profile identifier at bytes 14-15 (the extension length field) instead of bytes 12-13.
-- Correct the fixture to put profile bytes at 12-13 and the one-word length at 14-15. Production parsing changes did not trigger a sanitizer or compiler failure; the fixture itself encoded an invalid header layout.
-- Rerun the exact-head UDPXY RTP regression and source contract after the fixture correction; keep the CSRC+extension case unchanged because its offsets are already correct.
+- Production fix commit: `58166de6e56de6ac0fa9ff3e8427e215625556be`. It corrects RTP extension offsets after the full CSRC list, unsigned extension word decoding, structural bounds even when payload verification is disabled, nonzero/in-range padding, incremental file-reader header reads and one-byte-short stream probing.
+- Follow-up fixture commit: `5b6d77b9a787ec7856eeabd9e81704ffea410cdd`. The first RTP Actions run failed only because the no-CSRC fixture placed the extension profile at bytes 14–15; this was corrected to bytes 12–13, with the word count at 14–15.
+- The root `dev_log.md` was accidentally replaced by only the newest record in the RTP implementation/follow-up commits. Restore the complete prior 57-record root window from the 35bb8ef parent and prepend the RTP implementation + fixture-verification records. Keep it within the existing 20–119 root-record policy; do not rotate or modify archives for this repair.
 
 ## Verification boundary
 
-- RTP production parser, header constants, incremental file-reader integration, test/workflow wiring commit: 58166de6e56de6ac0fa9ff3e8427e215625556be.
-- Exact-head UDPXY workflow #46340387317: request-parser regression PASS; RTP regression compiled successfully but failed at test fixture assertion line 69; later HTTP-send and source-contract steps skipped. Failure cause is test data layout, not a compiler/sanitizer report.
-- Exact-head NVRAM audit #46340387326 PASS; Process inventory #46340387270 PASS; AI handoff #46340387277 PASS; 802.1x #46340387264 PASS; MiniUPnP select #46340387396 PASS; UDP receive #46340387333 PASS; NFQUEUE #46340387274 PASS.
-- Exact-head XY-C1 #46340387342 was still running Build XY-C1; TRX verification and artifact upload were pending at last poll.
-- No local compile, firmware/TRX or physical router L4 is claimed. The corrected regression and source contract need new exact-head Actions.
+- Exact source/head `5b6d77b9a787ec7856eeabd9e81704ffea410cdd`: UDPXY workflow #46340655868 PASS, including the GNU89/-Werror ASan/UBSan request parser, corrected RTP variable-header/padding regression, HTTP complete-send regression and Python source/workflow contract.
+- Same exact SHA: Process lifecycle inventory #46340655849 PASS; MiniUPnP select #46340655845 PASS; 802.1x #46340655843 PASS; MiniUPnP NFQUEUE #46340655808 PASS; MiniUPnP UDP datagram #46340655917 PASS.
+- AI handoff documentation #46340655832 FAIL only because the prior RTP commits accidentally truncated root `dev_log.md` to one entry. The present commit restores the full prior log window plus the two missing RTP records; AI verification will be rerun on this new exact SHA.
+- NVRAM audit #46340655831 remains IN_PROGRESS in its raw userland ioctl/kernel API caller audit; preceding compile, permission-policy and lock tests passed.
+- XY-C1 firmware validation #46340655819 remains IN_PROGRESS at `Build XY-C1`. Firmware input detection and atomic musl sys/queue installation passed; TRX verification and artifact upload are still pending. Do not claim firmware success until both execute and pass.
+- No local cross-compile, firmware TRX or physical router L4 is claimed. The frozen backup remains untouched.
 
 ## Mandatory handoff checkpoint
 
@@ -58,10 +59,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head UDPXY parser workflow after the fixture correction; require RTP ASan/UBSan regression, existing HTTP-send regression and the Python source contract all to pass.
-2. Inspect exact-head XY-C1 Build, TRX and artifact-upload steps; pending or skipped does not count as firmware validation.
-3. Continue another independent userland reliability/security fix while unrelated CI is pending.
-4. Preserve the frozen backup; do not repeat bootstrap recovery or PR #1 review.
+1. Verify the AI handoff documentation contract triggered by the root-log restoration commit; it must validate the restored root window and existing archive indexes without altering the archives.
+2. Check NVRAM audit #46340655831 and XY-C1 #46340655819 to final conclusions. Firmware success requires Build XY-C1, TRX verification and artifact upload all PASS.
+3. Continue another independent cross-userland reliability/security source fix; do not wait for unrelated pending Actions.
+4. Preserve the frozen backup; do not repeat startup recovery or the closed PR #1 review.
 
 ## Mandatory end-of-session handoff checkpoint
 
