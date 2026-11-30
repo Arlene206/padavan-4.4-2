@@ -2837,6 +2837,16 @@ lan_down_auto(char *lan_ifname)
 				   lan_ifname, static_gateway_status);
 	}
 
+	if (!dhcp_lease_deconfig_resolver_ready(
+		    route_status, ifconfig_status, static_gateway_status)) {
+		status = dhcp_lease_deconfig_status(
+			route_status, ifconfig_status, static_gateway_status, 0);
+		logmessage("DHCP LAN Client",
+			   "deferring static resolver publication on %s until the gateway route is restored (status=%d)",
+			   lan_ifname, status);
+		return status;
+	}
+
 	/* Stage the configured static resolver tuple and atomically publish it
 	 * under the same lock used by other resolver writers. */
 	errno = 0;

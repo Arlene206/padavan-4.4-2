@@ -233,6 +233,17 @@ dhcp_lease_deconfig_address_ready(int route_status, int ifconfig_status)
 	return dhcp_lease_route_delete_is_ok(route_status) && ifconfig_status == 0;
 }
 
+/* The resolver represents the restored static LAN state. Do not publish it
+ * until both the old DHCP route is absent and the configured static gateway
+ * route is installed; otherwise DECONFIG must retry without replacing DNS. */
+static inline int
+dhcp_lease_deconfig_resolver_ready(int route_status, int ifconfig_status,
+				   int static_gateway_status)
+{
+	return dhcp_lease_deconfig_address_ready(route_status, ifconfig_status) &&
+	       static_gateway_status == 0;
+}
+
 /* Deconfig may publish static LAN state only after the old DHCP route is
  * absent, the static interface and gateway are restored, and resolver
  * cleanup has completed. */

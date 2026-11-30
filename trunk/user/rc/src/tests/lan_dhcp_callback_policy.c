@@ -202,10 +202,21 @@ test_ap_lan_protocol_mode_read_failure_fails_closed(void)
 	assert(lan_dhcp_ap_mode_resolve(0, 1, NULL) == EINVAL);
 }
 
+static void
+test_deconfig_resolver_waits_for_static_gateway_route(void)
+{
+	assert(dhcp_lease_deconfig_resolver_ready(0, 0, 0));
+	assert(dhcp_lease_deconfig_resolver_ready(ESRCH, 0, 0));
+	assert(!dhcp_lease_deconfig_resolver_ready(0, 0, EHOSTUNREACH));
+	assert(!dhcp_lease_deconfig_resolver_ready(0, EADDRNOTAVAIL, 0));
+	assert(!dhcp_lease_deconfig_resolver_ready(ENETUNREACH, 0, 0));
+}
+
 int
 main(void)
 {
 	test_deconfig_metadata_restores_static_values_and_clears_dhcp_options();
+	test_deconfig_resolver_waits_for_static_gateway_route();
 	test_lan_lease_duration_requires_canonical_client_value();
 	test_ap_lan_protocol_mode_read_failure_fails_closed();
 	test_host_refresh_treats_unknown_mode_as_ap();

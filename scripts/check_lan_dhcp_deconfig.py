@@ -116,14 +116,29 @@ static_gateway_add = cleanup.index(
     static_gateway_restore,
 )
 static_gateway_arg = cleanup.index("snapshot.static_gateway", static_gateway_add)
-resolver_stage = cleanup.index('lock = file_lock("resolv");', static_gateway_arg)
-assert static_gateway_add < static_gateway_arg < resolver_stage
+resolver_gate = cleanup.index(
+    "if (!dhcp_lease_deconfig_resolver_ready(",
+    static_gateway_arg,
+)
+resolver_gate_status = cleanup.index(
+    "status = dhcp_lease_deconfig_status(",
+    resolver_gate,
+)
+resolver_gate_return = cleanup.index("return status;", resolver_gate_status)
+resolver_stage = cleanup.index('lock = file_lock("resolv");', resolver_gate_return)
 final_status_update = cleanup.index(
     "status = dhcp_lease_deconfig_status(route_status, ifconfig_status,",
     resolver_stage,
 )
 failure = cleanup.index("if (status != 0)", final_status_update)
-assert snapshot_call < snapshot_failure < route_delete < static_restore < status_update < static_gateway_restore < static_gateway_add < resolver_stage < final_status_update < failure
+assert (
+    snapshot_call < snapshot_failure < route_delete < static_restore <
+    status_update < static_gateway_restore < static_gateway_add <
+    resolver_gate < resolver_gate_status < resolver_gate_return <
+    resolver_stage < final_status_update < failure
+)
+assert "deferring static resolver publication" in cleanup[resolver_gate:resolver_gate_return]
+assert "return status;" in cleanup[resolver_gate_status:resolver_stage]
 assert "route_del(lan_ifname, 0, \"0.0.0.0\"," in cleanup[route_delete:static_restore]
 assert "route_status_idempotent_delete(" in cleanup[route_delete:static_restore]
 
