@@ -1,3 +1,13 @@
+## 2026-11-30 — Defer Ralink IAPP termination cleanup out of signal context
+
+- Found a signal-safety defect in `trunk/user/ralinkiappd/src/rtmpiapp.c`: SIGINT/SIGTERM invoked `IAPP_SocketClose()` from the handler. That routine walks global descriptor state, closes multiple sockets/pipes and can call `DBGPRINT`/syslog; it also updates ordinary struct state. This can interrupt the event loop during socket processing or re-enter logging.
+- The `FlgIsTerminated` field was a plain `BOOLEAN`. It is now represented by `iapp_signal_flag_t` (`volatile sig_atomic_t`); the handler only sets this flag. `IAPP_SocketClose()` now runs after `IAPP_Start()` exits in ordinary task context.
+- Moved flag initialization to the beginning of `IAPP_Task()`, before installing SIGINT/SIGTERM handlers. The old initialization at `IAPP_Start()` entry could erase a shutdown request delivered during setup.
+- Added GNU89/Werror ASan/UBSan signal-delivery coverage and a static contract enforcing the minimal handler, early initialization and deferred cleanup. Existing XY-C1 path filtering includes `trunk/user/ralinkiappd/src/**`.
+- Parent SHA `05818813abab1246f2f3c5c876f8feda9c05448d`: corrected WSDD2 wakeup #46437431373, Process #46437431507, NVRAM #46437431554, AI docs #46437431622 and other host checks passed; production-source XY-C1 Build/TRX/artifact had passed on WSDD2 parent #46436662119. New Ralink regression and same-SHA XY-C1 target validation are pending.
+
+---
+
 ## 2026-11-30 — Fix WSDD2 signal-wakeup test fixture include
 
 - Exact run #46436662408 for `b94f924a584ce81f217b5680d8ce9c03e9073ba6` failed before running the policy or source contract: the GNU89 test fixture passed `NULL` but omitted `<stddef.h>`. The production finite-select change was not implicated.

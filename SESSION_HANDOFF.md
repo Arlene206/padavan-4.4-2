@@ -2,36 +2,31 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; production work continues directly on `main`. Parent for this follow-up is `b94f924a584ce81f217b5680d8ce9c03e9073ba6`.
-- Startup protocol and handoff were restored once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- PR #1 remains closed/unmerged; its CA trust-store and secret-safe HMAC work is already on main. Do not reopen or re-port it.
-- No local checkout/MIPS toolchain is available here. Exact-SHA Actions are authoritative for host/firmware validation; physical router L4 remains unverified.
+- Repository: `Arlene206/padavan-4.4-2`; development continues directly on `main`. Parent SHA for the Ralink IAPP signal-safety slice: `05818813abab1246f2f3c5c876f8feda9c05448d`.
+- Startup protocol and prior handoff were restored once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- PR #1 remains closed/unmerged; its CA trust-store and secret-safe HMAC changes are already on main. Do not reopen or re-port it.
+- No local MIPS toolchain or physical router is available; L4 remains unverified.
 
-## Completed milestones
+## Completed recent host and target milestones
 
-- Firefly legacy import/path-redirection fix: `d389a5ee5a27d9fdb0a2322ce8edc433de014514` passed Firefly, Process lifecycle/inventory, AI handoff, NVRAM and selected MiniUPnP/802.1x suites; XY-C1 Build/TRX/artifact passed.
-- DHCPv4 udhcpc stale-listener fix: `906cb91d3016b73e6c73cce15d108d9af646a13a` passed listener refresh, DHCPv6 script retry, Process inventory/lifecycle and AI handoff; XY-C1 Build/TRX/artifact passed.
-- Storage media-link compatibility fix: `e45da6bf802f59e8ba5ae2677e0c872b7db2d206` decodes procfs mountpoint escapes only at filesystem-path use; `cbbf255a127c289971f9f895bf713ec865f86ae5` fixed its checker path alias and the corrected storage step passed.
-- DHCPv6 IA cleanup: `5f2392a54d088d0e6f06d21dd46a2c9cc4c12ec4` replaces fatal interface-index lookup with checked `ioctl()`; removal tolerates ENODEV/ENXIO only when the interface vanished; DHCPv6 #46434234461, Process inventory #46434234554 and AI docs #46434234938 passed.
-- WSDD2 async-signal safety: `d5747137bf9d4115e8245e473b014f497c8693d3` removed logging/strsignal from SIGINT/SIGHUP/SIGTERM context; dedicated handler #46434971534, WSDD2 fd_set #46434971594, netlink #46434971700, Process inventory #46434971912 and AI docs #46434971562 passed.
-- WSDD2 hostname boundary: `c60401191a607aa40bfbb39baf4b95e940c02f21` passes the full hostname buffer to `gethostname()` and checks NUL termination before `strdup()`; hostname #46435759380, async-signal #46435759377, netlink #46435759630, fd_set #46435759286, Process #46435759287 and AI #46435759354 passed.
-- WSDD2 bounded signal wakeup: `b94f924a584ce81f217b5680d8ce9c03e9073ba6` replaces indefinite `select(..., NULL)` with a per-iteration one-second timeout, closing the signal check-to-block lost-wakeup race. Process inventory #46436662410, netlink #46436662310, fd_set #46436662158, AI docs #46436662140, hostname #46436662100, async signal #46436662088, MiniUPnP suites and 802.1x passed. Its dedicated signal-wakeup test failed only because its C fixture omitted `<stddef.h>` for `NULL`.
+- Storage media-link escape fix: `e45da6bf802f59e8ba5ae2677e0c872b7db2d206`; checker path follow-up `cbbf255a127c289971f9f895bf713ec865f86ae5`; corrected storage contract #46433783343 passed.
+- DHCPv6 IA cleanup: `5f2392a54d088d0e6f06d21dd46a2c9cc4c12ec4`; DHCPv6 #46434234461, Process #46434234554 and AI docs #46434234938 passed.
+- WSDD2 signal handler safety: `d5747137bf9d4115e8245e473b014f497c8693d3`; handler #46434971534, fd_set #46434971594, netlink #46434971700, Process #46434971912, AI #46434971562 passed; XY-C1 #46434971554 Build/TRX/artifact all passed.
+- WSDD2 hostname boundary: `c60401191a607aa40bfbb39baf4b95e940c02f21`; hostname #46435759380, async signal #46435759377, netlink #46435759630, fd_set #46435759286, Process #46435759287, AI #46435759354 passed; XY-C1 #46435759629 Build/TRX/artifact all passed.
+- WSDD2 bounded signal wakeup: `b94f924a584ce81f217b5680d8ce9c03e9073ba6`; corrected fixture commit `05818813abab1246f2f3c5c876f8feda9c05448d` fixed missing `<stddef.h>`. Corrected wakeup #46437431373, Process #46437431507, NVRAM #46437431554, AI #46437431622 and other host suites passed. XY-C1 #46436662119 on the production-source parent #b94 completed Build, TRX and artifact successfully. XY-C1 #46437431751 on the fixture/docs-only correction skipped its target build as expected.
+- Previous WSDD2 production revisions were target-validated: #46434971554, #46435759629 and #46436662119 all completed `Build XY-C1`, `Verify TRX output` and artifact upload successfully.
 
-## Active task
+## Active source fix
 
-- Correct the WSDD2 signal-wakeup test fixture's missing `<stddef.h>` include; enforce the include in its source checker. The production event-loop timeout change remains intact.
-- The parent run #46436662408 compiled the regression and failed at the fixture's `NULL` token, before executing the C test or Python contract. This is a test harness compile defect, not evidence against the production change.
-- Corrected files in this follow-up: `trunk/user/wsdd2/src/tests/wsd_signal_wait_policy_test.c`, `scripts/check_wsdd2_signal_wait.py`, plus this handoff, `dev_log.md` and `REFACTOR_ROADMAP.md`.
-
-## Verification boundary
-
-- Parent SHA `b94f924a584ce81f217b5680d8ce9c03e9073ba6`: Process inventory #46436662410 PASS; WSDD2 netlink #46436662310 PASS; fd_set #46436662158 PASS; AI docs #46436662140 PASS; hostname #46436662100 PASS; async handler #46436662088 PASS; MiniUPnP NFQUEUE #46436662137, select #46436662112, UDP #46436662091 and 802.1x #46436662075 PASS.
-- WSDD2 signal-wakeup #46436662408 FAIL at compile because the fixture lacked `<stddef.h>`; the production source was not reverted. XY-C1 #46436662119 was still building with TRX/artifact pending; NVRAM #46436662178 was still in progress at the raw ioctl/API-caller audit. These are parent-SHA statuses only.
-- Corrected signal-wakeup test, Process inventory, AI docs and same-SHA XY-C1 Build/TRX/artifact checks are pending on the resulting commit. No local execution or physical router L4 is claimed.
+- `ralinkiappd`'s SIGINT/SIGTERM handler called `IAPP_SocketClose()` before setting the termination flag. That cleanup routine traverses/closes multiple global descriptors and can emit `DBGPRINT`/syslog output; it also mutates ordinary struct state. Running it from signal context can interrupt normal socket/event handling and invoke non-async-signal-safe logging.
+- The termination flag was a plain `BOOLEAN`, not `volatile sig_atomic_t`. Additionally, `IAPP_Start()` reset the flag to zero after the handlers had already been installed, so a termination delivered during setup could be erased and the daemon would continue.
+- The fix changes the shared flag to `volatile sig_atomic_t`, initializes it in `IAPP_Task()` before signal registration, makes the handler perform only the single flag assignment, and defers `IAPP_SocketClose()` until `IAPP_Start()` returns in normal context.
+- Added a GNU89/Werror ASan/UBSan signal-delivery test, exact source contract, runner and dedicated push/PR workflow. Existing XY-C1 workflow watches `trunk/user/ralinkiappd/src/**`, so this source change triggers target Build/TRX/artifact validation.
+- Changed files: `trunk/user/ralinkiappd/src/rtmpiapp.c`, `rtmpiapp.h`, new `iapp_signal_policy.h`, host test, two scripts, dedicated workflow, and the three handoff ledgers.
 
 ## Exact first action for the next GPT
 
-Inspect Actions for the corrective commit SHA: confirm the signal-wakeup GNU89/Werror ASan/UBSan regression and static source contract pass; inspect Process inventory and AI docs; then require XY-C1 Build, TRX verification and artifact upload to PASS on that exact SHA. Continue another independent userland fix while unrelated Actions are pending.
+Inspect Actions for the resulting commit SHA. Require the Ralink IAPP signal regression/source contract and XY-C1 `Build XY-C1`, `Verify TRX output` and artifact upload all to pass on that exact SHA; inspect Process inventory and AI handoff checks as well. If target build exposes a compile/configuration issue, diagnose and fix it rather than weakening the signal-safety contract. Then continue another independent userland stability/security fix.
 
 ## Mandatory handoff checkpoint
 

@@ -1887,8 +1887,6 @@ static VOID IAPP_Start(
 
 
 	/* init */
-	pCtrlBK->FlgIsTerminated = 0;
-
 #ifdef IAPP_EVENT_LOG
 	event_log_clock_ready =
 		(clock_gettime(CLOCK_MONOTONIC, &backuptime) == 0);
@@ -3667,8 +3665,8 @@ Note:
 static VOID IAPP_TerminateHandle(
 	IAPP_IN		INT32	Sig)
 {
-	/* close all used sockets */
-	IAPP_SocketClose(&IAPP_Ctrl_Block);
+	(void)Sig;
+	/* Only write the signal-safe flag; the main loop performs cleanup. */
 	IAPP_Ctrl_Block.FlgIsTerminated = 1;
 } /* End of IAPP_TerminateHandle */
 
@@ -3692,6 +3690,9 @@ VOID IAPP_Task(
 {
 	RTMP_IAPP *pCtrlBK = (RTMP_IAPP *)pContext;
 	pid_t PidAuth;
+
+	/* Initialize before installing the termination signal handlers. */
+	pCtrlBK->FlgIsTerminated = 0;
 
 	DBGPRINT(RT_DEBUG_TRACE, "iapp> (ver.%s) task start...\n", IAPP_DAEMON_VERSION);
 
@@ -3759,6 +3760,9 @@ VOID IAPP_Task(
 
 	/* start IAPP function (while FlgIsLoop in the function) */
 	IAPP_Start(pCtrlBK);
+
+	/* Signal handlers only request shutdown; close descriptors in normal context. */
+	IAPP_SocketClose(pCtrlBK);
 
 	/* will not be here except terminate signal */
 

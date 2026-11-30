@@ -24,6 +24,7 @@
 #define __RTMP_IAPP_H__
 
 #include "rt_config.h"
+#include "iapp_signal_policy.h"
 #ifndef IAPP_OS_LINUX
 #define IAPP_OS_LINUX
 #endif /* IAPP_OS_LINUX */
@@ -434,7 +435,7 @@ typedef struct _RTMP_IAPP {
 	UCHAR			IfNameWlanMAC[MAX_WIFI_COUNT][ETH_ALEN]; /* wireless interface mac */
 	INT32			IfNameWlanCount;
 
-	BOOLEAN			FlgIsTerminated; /* if terminate IAPP daemon */
+	iapp_signal_flag_t	FlgIsTerminated; /* signal-safe termination request */
 
 	struct in_addr	AddrOwn; /* IP address of ethernet interface */
 	struct in_addr	AddrNetmask; /* netmask of ethernet interface */
