@@ -74,6 +74,8 @@ socket_timeout_policy = read("trunk/user/networkmap/src/networkmap_socket_timeou
 socket_timeout_test = read("trunk/user/networkmap/src/tests/networkmap_socket_timeout_policy.c")
 packet_buffer_policy = read("trunk/user/networkmap/src/networkmap_packet_buffer_policy.h")
 packet_buffer_test = read("trunk/user/networkmap/src/tests/networkmap_packet_buffer_policy.c")
+lease_file_policy = read("trunk/user/networkmap/src/networkmap_lease_file_policy.h")
+lease_file_test = read("trunk/user/networkmap/src/tests/networkmap_lease_file_policy.c")
 peer_policy = read("trunk/user/networkmap/src/networkmap_peer_policy.h")
 peer_test = read("trunk/user/networkmap/src/tests/networkmap_peer_policy.c")
 http_status_policy = read("trunk/user/networkmap/src/networkmap_http_status_policy.h")
@@ -642,15 +644,34 @@ assert "rename(temp_path, destination)" in output_publish
 assert "unlink(temp_path)" in output_publish
 assert "networkmap_output_file_open(" in function_body(source, "networkmap_write_text_file(")
 assert "networkmap_output_file_publish(" in function_body(source, "networkmap_write_text_file(")
-# DHCP lease-name lookup is a void helper; keep the missing-file path as a
-# bare return and reject stale int-returning implementation remnants.
+# DHCP lease-name lookup must reject symlinks and non-regular /tmp objects.
 dhcp_lease_lookup = function_body(source, "lookup_dhcp_list(struct in_addr *dst_ip")
 dhcp_lease_lookup_compact = " ".join(dhcp_lease_lookup.split())
-assert 'if (!(fp = fopen("/tmp/dnsmasq.leases", "r"))) return;' in dhcp_lease_lookup_compact
+assert 'networkmap_open_regular_file_nofollow("/tmp/dnsmasq.leases")' in dhcp_lease_lookup_compact
+assert 'fopen("/tmp/dnsmasq.leases"' not in dhcp_lease_lookup
 assert not re.search(r"^\s*return\s+[^;]+;", dhcp_lease_lookup, re.MULTILINE)
 assert "int ret = 0;" not in dhcp_lease_lookup
 assert "int i;" not in dhcp_lease_lookup
 assert "ip6_count" not in dhcp_lease_lookup
+for token in (
+    "O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC",
+    "fstat(fd, &st)",
+    "S_ISREG(st.st_mode)",
+    "fcntl(fd, F_SETFL, flags & ~O_NONBLOCK)",
+    'fdopen(fd, "r")',
+    "errno = EINVAL;",
+):
+    assert token in lease_file_policy, token
+for token in (
+    'expect_rejected(link_path, ELOOP)',
+    'expect_rejected(fifo_path, EINVAL)',
+    'expect_rejected(dir_path, EINVAL)',
+    'expect_rejected(missing_path, ENOENT)',
+    "FD_CLOEXEC",
+    "O_NONBLOCK",
+    "networkmap dnsmasq lease open rejects symlinks, FIFOs, directories and invalid paths: PASS",
+):
+    assert token in lease_file_test, token
 
 table_writer = function_body(source, "networkmap_write_client_table(")
 assert 'networkmap_output_file_open("/tmp/static_ip.inf"' in table_writer

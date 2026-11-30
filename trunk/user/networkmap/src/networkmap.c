@@ -25,6 +25,7 @@
 
 #include "networkmap.h"
 #include "networkmap_packet_buffer_policy.h"
+#include "networkmap_lease_file_policy.h"
 #include "networkmap_signal_policy.h"
 #include "networkmap_arp_policy.h"
 #include "networkmap_output_file_policy.h"
@@ -418,7 +419,7 @@ lookup_dhcp_list(struct in_addr *dst_ip, NET_CLIENT* pnet_client){
 #endif
 	struct in_addr src_ip;
 
-	if (!(fp = fopen("/tmp/dnsmasq.leases", "r")))
+	if (!(fp = networkmap_open_regular_file_nofollow("/tmp/dnsmasq.leases")))
 		return;
 
 	while (fgets(buff, sizeof(buff), fp)) {

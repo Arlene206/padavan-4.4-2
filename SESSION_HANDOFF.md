@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; source baseline for this lease-file fix is main `f42ca417973511115fac20cfdf4e5c5a618a1719`.
+- Repository: `Arlene206/padavan-4.4-2`; new Networkmap lease-reader source slice is based on main `6b9fd1ec869075d951744be562d40210604f57e7`.
 - Bootstrap recovery completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
 - No local MIPS toolchain or router hardware is available; physical L4 is unverified.
 
@@ -10,25 +10,22 @@
 
 - Shared POSIX `file_lock()` reentrancy source SHA `fc8ec40c`: dedicated GNU89/Werror/ASan/UBSan regression #46443620309 PASS; Process inventory, umbrella, NVRAM, MiniUPnP UDP/select/NFQUEUE and 802.1x checks passed. AI byte-cap correction `97420581` passed #46444109747.
 - Networkmap ARP/IBOX/NBNS packet alignment source SHA `73707513a48dca1857f833c783208bc1033db75d`; test fixtures zero-initialized in `16f5e7b3`; static-checker union matcher corrections `2eeb7deb`, `305ec7a7`, `f42ca417`. Exact Networkmap run #46446335329 on `f42ca417` PASS; MiniUPnP UDP #46446335424, select #46446335463, NFQUEUE #46446335398 and 802.1x #46446335319 PASS.
-- AI docs #46446335391 failed because the current handoff omitted the required exact heading `## Active task`. This checkpoint restores the required heading and records the active lease-file task; AI docs rerun is pending.
-- XY-C1 production source run #46444454946 is tied to `73707513`: detector PASS, Build XY-C1 was in progress at last poll; TRX/artifact pending. No L3 claim yet.
+- AI docs #46446335391 failed because the current handoff omitted the required exact heading `## Active task
 
-## Active task
-
-- Harden HTTPD LAN lease display `ej_lan_leases()` in `trunk/user/httpd/src/ralink.c`. The previous handoff referred to `lookup_dhcp_list()`; current source symbol is `ej_lan_leases()`. It reads `/tmp/dnsmasq.leases`, a shared-`/tmp` path that must not follow a substituted symlink or block on an attacker-created FIFO.
-- Added `httpd_open_regular_file_nofollow()`: `O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC` open; `fstat()` the opened descriptor; reject anything except a regular file; clear `O_NONBLOCK` once the file type is known. The caller wraps the validated descriptor using `fdopen()` and closes it on `fdopen()` failure without masking errno.
-- The regression creates regular, symlink, FIFO, directory and missing paths, verifies regular file reading plus close-on-exec/blocking flags, and checks empty/null paths. It ran locally with GNU89/Werror/ASan/UBSan and passed.
+- Networkmap's `lookup_dhcp_list()` also reads shared `/tmp/dnsmasq.leases`; it still used plain `fopen()` after the HTTPD reader had been hardened. This source slice opens with `O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC`, validates the opened inode using `fstat/S_ISREG`, clears nonblocking mode and wraps the descriptor with `fdopen()`. Missing files remain a quiet return.
+- Added GNU89/Werror/ASan/UBSan regression for regular/symlink/FIFO/directory/missing/empty/null inputs plus FD_CLOEXEC and normal blocking semantics; the source checker and Networkmap push/PR workflow enforce integration.
+- Changed paths: networkmap.c, networkmap_lease_file_policy.h, tests/networkmap_lease_file_policy.c, src/Makefile, check_networkmap_signals.py, networkmap-signal-stability.yml, dev_log.md, SESSION_HANDOFF.md and REFACTOR_ROADMAP.md.
 
 ## Verification boundary
 
-- Local host command: `cc -D_GNU_SOURCE -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer ...`; the test passed, including FIFO rejection without blocking. The exact dedicated Actions run and exact-head Python source contract are pending.
-- Exact Networkmap run #46446335329 on `f42ca417` PASS; AI docs #46446335391 failed only on missing `## Active task` heading, now restored here.
-- XY-C1 #46444454946 on production SHA `73707513` detector PASS, Build in progress at last poll, TRX/artifact pending. This lease-file source change is covered by the existing XY-C1 HTTPD wildcard path filter; its exact SHA target build remains pending after this new production-source change.
-- No MIPS/uClibc binary, XY-C1 TRX artifact or hardware behavior is claimed until Actions verifies it.
+- HTTPD dnsmasq lease safety source SHA `6b9fd1ec869075d951744be562d40210604f57e7`: dedicated workflow #46446891281 PASS (source contract + GNU89/Werror/ASan/UBSan test); AI docs #46446891102 PASS; Process #46446890979, NVRAM #46446891028, MiniUPnP NFQUEUE #46446890922, select #46446891103, UDP #46446891390 and 802.1x #46446890994 PASS.
+- XY-C1 workflow #46446891030 on `6b9fd1ec` was IN_PROGRESS at ccache/build dependency checks; Build XY-C1, TRX and artifact steps had not concluded at last poll. The new Networkmap change below requires its own exact-SHA firmware validation.
+- Networkmap ARP/IBOX/NBNS alignment production SHA `73707513a48dca1857f833c783208bc1033db75d` has exact Networkmap workflow #46446335329 PASS on source-checker descendant `f42ca417`; AI handoff and host regressions also pass. The original production-source XY-C1 run #46444454946 remains a separate pending firmware gate; no L3 or hardware L4 claim.
+- This Networkmap lease-reader slice has not yet been committed or tested by Actions at handoff write time. Require exact-head Networkmap source contract, GNU89/Werror/ASan/UBSan test and XY-C1 Build/TRX/artifact before claiming validation. No MIPS toolchain or physical router available here.
 
 ## Exact first action for the next GPT
 
-Inspect the exact-head HTTPD lease-file workflow: source checker and GNU89/Werror/ASan/UBSan test must PASS. Verify AI docs and inspect exact-SHA XY-C1 Build/TRX/artifact for the lease source commit. If any step fails, inspect its logs and fix the real issue. Continue other independent userland work while Actions are pending.
+Inspect the Networkmap lease-file workflow and the exact-SHA XY-C1 Build/TRX/artifact result. Fix any real failure; if PASS, continue with the next independent security/stability issue. Keep backup branch frozen, and do not repeat the bootstrap audit.
 
 ## Mandatory handoff checkpoint
 

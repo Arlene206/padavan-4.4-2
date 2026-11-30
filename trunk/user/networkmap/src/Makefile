@@ -1,3 +1,5 @@
+networkmap.o: networkmap_lease_file_policy.h
+
 EXEC = networkmap
 OBJS = function.o networkmap.o
 

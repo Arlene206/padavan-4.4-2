@@ -1,3 +1,12 @@
+## 2026-11-30 — Harden Networkmap dnsmasq lease-file lookup
+
+- Follow-up to the HTTPD reader fix: networkmap's independent lookup_dhcp_list() still opened the same shared /tmp/dnsmasq.leases path with plain fopen(), so a substituted symlink could be followed and an attacker-created FIFO could stall the scanner.
+- Added a descriptor-based stream opener that uses O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC, fstats the opened inode, accepts only regular files, clears O_NONBLOCK after validation and then fdopens it. The original missing-file behavior remains a quiet return.
+- Added GNU89/Werror/ASan/UBSan coverage for readable regular files, symlinks, FIFOs, directories, missing/empty/null paths, normal blocking flags and FD_CLOEXEC. The existing Networkmap workflow now compiles/runs it and pins both new paths in push/PR triggers.
+- HTTPD dnsmasq lease safety SHA 6b9fd1ec: dedicated workflow #46446891281, AI docs #46446891102, Process inventory #46446890979, MiniUPnP NFQUEUE #46446890922/select #46446891103/UDP #46446891390 and 802.1x #46446890994 PASS. NVRAM #46446891028 PASS; XY-C1 #46446891030 was still building. Local MIPS/runtime L4 not claimed.
+
+---
+
 ## 2026-11-30 — Harden HTTPD dnsmasq lease-file opening
 
 - The LAN lease display in `trunk/user/httpd/src/ralink.c:ej_lan_leases()` opened `/tmp/dnsmasq.leases` twice with plain `fopen()`. Because the path is in shared `/tmp`, a substituted symlink could be followed and an attacker-created FIFO could block the HTTPD request thread indefinitely.
