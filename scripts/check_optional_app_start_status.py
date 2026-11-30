@@ -33,7 +33,7 @@ def check_autostart_seed_staging_avoids_unavailable_mktemp():
     test = AUTOSTART_TEST.read_text()
     assert "mktemp" not in helper
     assert 'mkdir -m 700 "$_autostart_stage_dir"' in helper
-    assert '"${_autostart_destination}.stage.$.${_autostart_attempt}"' in helper
+    assert '"${_autostart_destination}.stage.$$.${_autostart_attempt}"' in helper
     assert "autostart_seed_cleanup_stage" in helper
     assert 'cat > "$TMP_DIR/bin/mktemp"' in test
     assert "exit 127" in test
