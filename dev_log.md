@@ -1,3 +1,12 @@
+## 2026-11-30 — Bound Samba configuration journal and transaction-lock EINTR retries
+
+- Defect: the V1/V2 Samba crash-recovery journal used unbounded EINTR loops for read/write; V2 also retried the one-byte oversized-journal probe indefinitely, while samba_config_transaction_lock_acquire() retried blocking F_SETLKW without a retry ceiling. A sustained signal stream could pin account/passdb/config publication or recovery.
+- Reuse the shared eight-consecutive-interruption policy for journal lock/read/write operations. Positive short reads/writes reset the retry budget; exhausted retries preserve EINTR, discard an unpublished state file and fail closed. Both journal generations' overflow probes are bounded and retain their actual read error.
+- Extend the GNU89/Werror transaction regression with injected EINTR and short-progress sequences across V1/V2 writers/readers, bounded EOF probes and blocking lock acquisition. The existing Samba share stability workflow already covers these files.
+- Parent main 0202b3e17a4b768983e4660aaaa51d13ef3adf4a: VPN-server lifecycle #46381675424 and AI handoff #46381675549 were in progress at last poll; 802.1x and MiniUPnP select regression steps had completed successfully but their runs had not finalized. No full XY-C1 or router-runtime claim for this Samba slice.
+
+---
+
 ## 2026-11-30 — Fix PPP-only VPN regression compile command
 
 - The first exact-head VPN workflow compiled and passed the OpenVPN injected EINTR regression, but the new PPP-only compile step failed before linking its source: its generated multiline shell command contained a doubled backslash, which the linker interpreted as an input filename (`cannot find \\`). This was a workflow quoting defect, not a C compile/test failure.

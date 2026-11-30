@@ -2,6 +2,7 @@
 
 #include <assert.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -37,6 +38,115 @@ samba_transaction_test_fsync(int fd)
 	}
 	return fsync(fd);
 }
+
+
+#define TRANSACTION_TEST_IO_SCRIPT_MAX 64
+#define TRANSACTION_TEST_IO_PASS 0
+#define TRANSACTION_TEST_IO_EINTR 1
+#define TRANSACTION_TEST_IO_SHORT 2
+
+struct transaction_test_io_step {
+	int action;
+	size_t amount;
+};
+
+static struct transaction_test_io_step transaction_read_script[TRANSACTION_TEST_IO_SCRIPT_MAX];
+static struct transaction_test_io_step transaction_write_script[TRANSACTION_TEST_IO_SCRIPT_MAX];
+static size_t transaction_read_script_length;
+static size_t transaction_read_script_position;
+static size_t transaction_write_script_length;
+static size_t transaction_write_script_position;
+static unsigned int transaction_read_call_count;
+static unsigned int transaction_write_call_count;
+static unsigned int transaction_lock_eintr_remaining;
+static unsigned int transaction_lock_call_count;
+
+static void
+transaction_script_reset(struct transaction_test_io_step *script,
+                         size_t *length, size_t *position)
+{
+	(void)script;
+	*length = 0;
+	*position = 0;
+}
+
+static void
+transaction_script_add(struct transaction_test_io_step *script,
+                       size_t *length, int action, size_t amount)
+{
+	assert(*length < TRANSACTION_TEST_IO_SCRIPT_MAX);
+	script[*length].action = action;
+	script[*length].amount = amount;
+	++*length;
+}
+
+static void
+transaction_script_add_eintr(struct transaction_test_io_step *script,
+                             size_t *length, unsigned int count)
+{
+	unsigned int i;
+	for (i = 0; i < count; ++i)
+		transaction_script_add(script, length, TRANSACTION_TEST_IO_EINTR, 0);
+}
+
+static ssize_t
+samba_transaction_test_read(int fd, void *buffer, size_t size)
+{
+	++transaction_read_call_count;
+	if (transaction_read_script_position < transaction_read_script_length) {
+		struct transaction_test_io_step step =
+			transaction_read_script[transaction_read_script_position++];
+		if (step.action == TRANSACTION_TEST_IO_EINTR) {
+			errno = EINTR;
+			return -1;
+		}
+		if (step.action == TRANSACTION_TEST_IO_SHORT) {
+			size_t amount = step.amount < size ? step.amount : size;
+			return read(fd, buffer, amount);
+		}
+	}
+	return read(fd, buffer, size);
+}
+
+static ssize_t
+samba_transaction_test_write(int fd, const void *buffer, size_t size)
+{
+	++transaction_write_call_count;
+	if (transaction_write_script_position < transaction_write_script_length) {
+		struct transaction_test_io_step step =
+			transaction_write_script[transaction_write_script_position++];
+		if (step.action == TRANSACTION_TEST_IO_EINTR) {
+			errno = EINTR;
+			return -1;
+		}
+		if (step.action == TRANSACTION_TEST_IO_SHORT) {
+			size_t amount = step.amount < size ? step.amount : size;
+			return write(fd, buffer, amount);
+		}
+	}
+	return write(fd, buffer, size);
+}
+
+static int
+samba_transaction_test_fcntl(int fd, int command, struct flock *lock)
+{
+	if (command == F_SETLKW) {
+		++transaction_lock_call_count;
+		if (transaction_lock_eintr_remaining != 0U) {
+			--transaction_lock_eintr_remaining;
+			errno = EINTR;
+			return -1;
+		}
+	}
+	return fcntl(fd, command, lock);
+}
+
+#define SAMBA_CONFIG_TRANSACTION_READ(fd, buffer, size) \
+	samba_transaction_test_read((fd), (buffer), (size))
+#define SAMBA_CONFIG_TRANSACTION_WRITE(fd, buffer, size) \
+	samba_transaction_test_write((fd), (buffer), (size))
+#define SAMBA_CONFIG_TRANSACTION_FCNTL(fd, command, argument) \
+	samba_transaction_test_fcntl((fd), (command), (argument))
 
 #define CONFIG_FILE_SYNC_FSYNC(fd) samba_transaction_test_fsync(fd)
 #define CONFIG_FILE_SYNC_UNLINK(path) samba_transaction_test_unlink(path)
@@ -156,6 +266,208 @@ test_transaction_sync_retries_eintr(void)
 	assert(unlink(state) == 0);
 	assert(unlink(passdb) == 0);
 	assert(rmdir(directory) == 0);
+	assert(rmdir(root) == 0);
+}
+
+
+static void
+test_transaction_journal_write_eintr_is_bounded(void)
+{
+	char root[] = "/tmp/samba-config-write-eintr.XXXXXX";
+	char directory[256], state_path[256], next_path[256];
+	unsigned int budget = RC_IO_MAX_EINTR_RETRIES;
+
+	assert(mkdtemp(root) != NULL);
+	make_path(directory, sizeof(directory), root, "transaction");
+	make_path(state_path, sizeof(state_path), directory, "state");
+	make_path(next_path, sizeof(next_path), directory, "state.new");
+	assert(mkdir(directory, 0700) == 0);
+
+	transaction_script_reset(transaction_write_script,
+		&transaction_write_script_length, &transaction_write_script_position);
+	transaction_write_call_count = 0;
+	transaction_script_add_eintr(transaction_write_script,
+		&transaction_write_script_length, budget + 1U);
+	errno = 0;
+	assert(samba_config_transaction_write_state(directory, 1, 1, "PREPARED") == -1);
+	assert(errno == EINTR);
+	assert(transaction_write_call_count == budget + 1U);
+	assert(access(next_path, F_OK) != 0 && errno == ENOENT);
+
+	transaction_script_reset(transaction_write_script,
+		&transaction_write_script_length, &transaction_write_script_position);
+	transaction_write_call_count = 0;
+	transaction_script_add_eintr(transaction_write_script,
+		&transaction_write_script_length, budget + 1U);
+	errno = 0;
+	assert(samba_config_transaction_write_state_with_accounts(
+		directory, 1, 1, 1, 1, "PREPARED") == -1);
+	assert(errno == EINTR);
+	assert(transaction_write_call_count == budget + 1U);
+	assert(access(next_path, F_OK) != 0 && errno == ENOENT);
+
+	transaction_script_reset(transaction_write_script,
+		&transaction_write_script_length, &transaction_write_script_position);
+	transaction_write_call_count = 0;
+	transaction_script_add_eintr(transaction_write_script,
+		&transaction_write_script_length, budget);
+	transaction_script_add(transaction_write_script, &transaction_write_script_length,
+		TRANSACTION_TEST_IO_SHORT, 1);
+	transaction_script_add_eintr(transaction_write_script,
+		&transaction_write_script_length, budget);
+	assert(samba_config_transaction_write_state(directory, 1, 1, "PREPARED") == 0);
+	assert(transaction_write_call_count == (budget * 2U) + 2U);
+	assert(unlink(state_path) == 0);
+
+	transaction_script_reset(transaction_write_script,
+		&transaction_write_script_length, &transaction_write_script_position);
+	transaction_write_call_count = 0;
+	transaction_script_add_eintr(transaction_write_script,
+		&transaction_write_script_length, budget);
+	transaction_script_add(transaction_write_script, &transaction_write_script_length,
+		TRANSACTION_TEST_IO_SHORT, 1);
+	transaction_script_add_eintr(transaction_write_script,
+		&transaction_write_script_length, budget);
+	assert(samba_config_transaction_write_state_with_accounts(
+		directory, 1, 1, 1, 1, "PREPARED") == 0);
+	assert(transaction_write_call_count == (budget * 2U) + 2U);
+	assert(unlink(state_path) == 0);
+
+	assert(rmdir(directory) == 0);
+	assert(rmdir(root) == 0);
+}
+
+static void
+test_transaction_journal_read_eintr_is_bounded(void)
+{
+	char root[] = "/tmp/samba-config-read-eintr.XXXXXX";
+	char directory[256], state_path[256];
+	char oversized_v1[128], oversized_v2[160];
+	int fd, passdb, config, passwd, group, tracks_accounts, committed;
+	unsigned int budget = RC_IO_MAX_EINTR_RETRIES;
+
+	assert(mkdtemp(root) != NULL);
+	make_path(directory, sizeof(directory), root, "transaction");
+	make_path(state_path, sizeof(state_path), directory, "state");
+	assert(mkdir(directory, 0700) == 0);
+
+	assert(samba_config_transaction_write_state(directory, 1, 1, "PREPARED") == 0);
+	transaction_script_reset(transaction_read_script,
+		&transaction_read_script_length, &transaction_read_script_position);
+	transaction_read_call_count = 0;
+	transaction_script_add_eintr(transaction_read_script,
+		&transaction_read_script_length, budget + 1U);
+	errno = 0;
+	assert(samba_config_transaction_read_state(directory, &passdb, &config, &committed) == -1);
+	assert(errno == EINTR);
+	assert(transaction_read_call_count == budget + 1U);
+
+	transaction_script_reset(transaction_read_script,
+		&transaction_read_script_length, &transaction_read_script_position);
+	transaction_read_call_count = 0;
+	transaction_script_add_eintr(transaction_read_script,
+		&transaction_read_script_length, budget);
+	transaction_script_add(transaction_read_script, &transaction_read_script_length,
+		TRANSACTION_TEST_IO_SHORT, 1);
+	transaction_script_add_eintr(transaction_read_script,
+		&transaction_read_script_length, budget);
+	assert(samba_config_transaction_read_state(directory, &passdb, &config, &committed) == 1);
+	assert(transaction_read_call_count >= (budget * 2U) + 2U);
+	assert(unlink(state_path) == 0);
+
+	assert(samba_config_transaction_write_state_with_accounts(
+		directory, 1, 1, 1, 1, "PREPARED") == 0);
+	transaction_script_reset(transaction_read_script,
+		&transaction_read_script_length, &transaction_read_script_position);
+	transaction_read_call_count = 0;
+	transaction_script_add_eintr(transaction_read_script,
+		&transaction_read_script_length, budget + 1U);
+	errno = 0;
+	assert(samba_config_transaction_read_state_with_accounts(
+		directory, &passdb, &config, &passwd, &group,
+		&tracks_accounts, &committed) == -1);
+	assert(errno == EINTR);
+	assert(transaction_read_call_count == budget + 1U);
+
+	transaction_script_reset(transaction_read_script,
+		&transaction_read_script_length, &transaction_read_script_position);
+	transaction_read_call_count = 0;
+	transaction_script_add_eintr(transaction_read_script,
+		&transaction_read_script_length, budget);
+	transaction_script_add(transaction_read_script, &transaction_read_script_length,
+		TRANSACTION_TEST_IO_SHORT, 1);
+	transaction_script_add_eintr(transaction_read_script,
+		&transaction_read_script_length, budget);
+	assert(samba_config_transaction_read_state_with_accounts(
+		directory, &passdb, &config, &passwd, &group,
+		&tracks_accounts, &committed) == 1);
+	assert(transaction_read_call_count >= (budget * 2U) + 2U);
+	assert(unlink(state_path) == 0);
+
+	memset(oversized_v1, 'x', sizeof(oversized_v1));
+	fd = open(state_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	assert(fd >= 0);
+	assert(write(fd, oversized_v1, sizeof(oversized_v1)) == (ssize_t)sizeof(oversized_v1));
+	assert(close(fd) == 0);
+	transaction_script_reset(transaction_read_script,
+		&transaction_read_script_length, &transaction_read_script_position);
+	transaction_read_call_count = 0;
+	transaction_script_add(transaction_read_script, &transaction_read_script_length,
+		TRANSACTION_TEST_IO_PASS, 0);
+	transaction_script_add_eintr(transaction_read_script,
+		&transaction_read_script_length, budget + 1U);
+	errno = 0;
+	assert(samba_config_transaction_read_state(directory, &passdb, &config, &committed) == -1);
+	assert(errno == EINTR);
+
+	memset(oversized_v2, 'x', sizeof(oversized_v2));
+	assert(unlink(state_path) == 0);
+	fd = open(state_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	assert(fd >= 0);
+	assert(write(fd, oversized_v2, sizeof(oversized_v2)) == (ssize_t)sizeof(oversized_v2));
+	assert(close(fd) == 0);
+	transaction_script_reset(transaction_read_script,
+		&transaction_read_script_length, &transaction_read_script_position);
+	transaction_read_call_count = 0;
+	transaction_script_add(transaction_read_script, &transaction_read_script_length,
+		TRANSACTION_TEST_IO_PASS, 0);
+	transaction_script_add_eintr(transaction_read_script,
+		&transaction_read_script_length, budget + 1U);
+	errno = 0;
+	assert(samba_config_transaction_read_state_with_accounts(
+		directory, &passdb, &config, &passwd, &group,
+		&tracks_accounts, &committed) == -1);
+	assert(errno == EINTR);
+
+	assert(unlink(state_path) == 0);
+	assert(rmdir(directory) == 0);
+	assert(rmdir(root) == 0);
+}
+
+static void
+test_transaction_lock_acquire_eintr_is_bounded(void)
+{
+	char root[] = "/tmp/samba-config-lock-eintr.XXXXXX";
+	char lock_path[256];
+	int fd;
+	unsigned int budget = RC_IO_MAX_EINTR_RETRIES;
+
+	assert(mkdtemp(root) != NULL);
+	make_path(lock_path, sizeof(lock_path), root, "lock");
+	transaction_lock_eintr_remaining = budget;
+	transaction_lock_call_count = 0;
+	fd = samba_config_transaction_lock_acquire(lock_path);
+	assert(fd >= 0);
+	assert(transaction_lock_call_count == budget + 1U);
+	assert(samba_config_transaction_lock_release(fd) == 0);
+
+	transaction_lock_eintr_remaining = budget + 1U;
+	transaction_lock_call_count = 0;
+	errno = 0;
+	assert(samba_config_transaction_lock_acquire(lock_path) == -1);
+	assert(errno == EINTR);
+	assert(transaction_lock_call_count == budget + 1U);
+	assert(unlink(lock_path) == 0);
 	assert(rmdir(root) == 0);
 }
 
@@ -402,6 +714,9 @@ main(void)
 {
 	test_config_file_unlink_retries_and_preserves_failed_path();
 	test_transaction_sync_retries_eintr();
+	test_transaction_journal_write_eintr_is_bounded();
+	test_transaction_journal_read_eintr_is_bounded();
+	test_transaction_lock_acquire_eintr_is_bounded();
 	test_private_file_sync_helpers();
 	test_directory_sync_helpers();
 	test_parent_directory_permissions();

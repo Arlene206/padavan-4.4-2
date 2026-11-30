@@ -5,6 +5,8 @@ from pathlib import Path
 
 HEADER = Path("trunk/user/rc/src/samba_config_transaction.h").read_text()
 SYNC_HEADER = Path("trunk/user/rc/src/config_file_sync.h").read_text()
+RETRY_POLICY = Path("trunk/user/rc/src/rc_io_retry_policy.h").read_text()
+TRANSACTION_TEST = Path("trunk/user/rc/src/tests/samba_config_transaction.c").read_text()
 CONFIG_FILE_HEADER = Path("trunk/user/rc/src/samba_config_file.h").read_text()
 CONFIG_FILE_TEST = Path("trunk/user/rc/src/tests/samba_config_file.c").read_text()
 STORAGE_SERVICES = Path("trunk/user/rc/src/services_stor.c").read_text()
@@ -37,6 +39,42 @@ def body(signature: str) -> str:
 
 def compact(source: str) -> str:
     return "".join(source.split())
+
+
+assert '#include "rc_io_retry_policy.h"' in HEADER
+assert "#define RC_IO_MAX_EINTR_RETRIES 8U" in RETRY_POLICY
+assert "#define SAMBA_CONFIG_TRANSACTION_READ" in HEADER
+assert "#define SAMBA_CONFIG_TRANSACTION_WRITE" in HEADER
+assert "test_transaction_journal_write_eintr_is_bounded" in TRANSACTION_TEST
+assert "test_transaction_journal_read_eintr_is_bounded" in TRANSACTION_TEST
+assert "test_transaction_lock_acquire_eintr_is_bounded" in TRANSACTION_TEST
+assert "transaction_script_add_eintr" in TRANSACTION_TEST
+assert "TRANSACTION_TEST_IO_SHORT" in TRANSACTION_TEST
+
+lock = compact(body("samba_config_transaction_lock_acquire("))
+assert "SAMBA_CONFIG_TRANSACTION_FCNTL(fd,F_SETLKW,&lock)" in lock
+assert "rc_io_retry_on_eintr(errno,&interruptions)" in lock
+
+for signature, syscall in (
+    ("samba_config_transaction_write_state(", "SAMBA_CONFIG_TRANSACTION_WRITE"),
+    ("samba_config_transaction_read_state(", "SAMBA_CONFIG_TRANSACTION_READ"),
+    ("samba_config_transaction_write_state_with_accounts(", "SAMBA_CONFIG_TRANSACTION_WRITE"),
+    ("samba_config_transaction_read_state_with_accounts(", "SAMBA_CONFIG_TRANSACTION_READ"),
+):
+    journal_io = compact(body(signature))
+    assert syscall in journal_io, signature
+    assert "rc_io_retry_on_eintr(errno,&interruptions)" in journal_io, signature
+    assert "rc_io_retry_progress(&interruptions)" in journal_io, signature
+
+for signature in (
+    "samba_config_transaction_read_state(",
+    "samba_config_transaction_read_state_with_accounts(",
+):
+    journal_reader = compact(body(signature))
+    assert "SAMBA_CONFIG_TRANSACTION_READ(fd,&extra,1)" in journal_reader
+    assert "count<0&&rc_io_retry_on_eintr(errno,&interruptions)" in journal_reader
+    assert "count<0?(errno?errno:EIO):EINVAL" in journal_reader
+
 
 
 def config_file_body(signature: str) -> str:

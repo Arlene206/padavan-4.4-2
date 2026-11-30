@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; source work stays on `main`.
-- Parent main SHA for the VPN PPP workflow quoting correction: `51f4e0c07aa76983ac1c70a4309ce2caf1a12530`.
-- VPN lease-lock source/test commit `51f4e0c07aa76983ac1c70a4309ce2caf1a12530`: OpenVPN shared lease-lock regression passed; PPP-only step failed before compilation/linking because the generated shell command passed a literal backslash to the linker. The workflow command is corrected in this commit.
-- HTTPD lifecycle unlock fix `324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd`: HTTPD daemon lifecycle #46380579999 PASS; AI handoff #46380579601 PASS. HTTPD Security #46380584301 and NVRAM audit #46380579682 were pending at last check.
-- Firewall #46380118635 PASS; IAPP #46379396584 PASS (optional MIPS IAPP compile also PASS); Networkmap #46378901179 PASS; WSDD2 #46378462142 PASS; UDPXY #46377858123 PASS, all on their respective exact source commits.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. Root dev log is a `30`-entry rolling window; part-047 preserves the prior oldest 100 records.
-- Bootstrap/protocol/branch recovery was completed once; do not repeat absent material state change.
+- Repository: Arlene206/padavan-4.4-2; source development remains on main.
+- Parent main SHA for this Samba transaction-journal slice: 0202b3e17a4b768983e4660aaaa51d13ef3adf4a.
+- Immediately preceding VPN workflow correction on 0202b3e17a4b768983e4660aaaa51d13ef3adf4a: VPN lifecycle #46381675424 and AI handoff #46381675549 were IN_PROGRESS. 802.1x #46381675357 and MiniUPnP select #46381675421 had their regression steps PASS but workflows had not finalized; NFQUEUE #46381675485 and UDP #46381675374 were also in progress.
+- HTTPD lifecycle/security and NVRAM checks on 324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd eventually all PASS: HTTPD lifecycle #46380579999, HTTPD auth/security #46380584301, NVRAM audit #46380579682, and the remaining exact-SHA push Actions.
+- Firewall lifecycle lock commit cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd: Firewall Startup Stability #46380118635 and AI handoff #46380118680 PASS.
+- Frozen backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable. part-047 retains the previous 100-record development-log archive.
+- Bootstrap/protocol/branch recovery completed once; do not repeat absent a material live-state change.
 
 # Cross-session execution mandate
 
@@ -56,27 +56,31 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-### VPN server lease-lock PPP-only regression rerun
+### VPN server lease-lock PPP## Active task
 
-- Source commit: `51f4e0c07aa76983ac1c70a4309ce2caf1a12530` (OpenVPN regression passed; PPP-only C code did not reach compilation because the workflow shell continuation was malformed).
-- Workflow-only fix: compile the PPP fixture on a single shell line, preserving GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
-- Next verify the exact current main SHA runs the updated `vpn-server-stability` workflow and passes both variants. No PPP result is claimed until that rerun passes.
+### Samba V1/V2 configuration journal EINTR bounds — exact-SHA validation
+
+- Parent main SHA: 0202b3e17a4b768983e4660aaaa51d13ef3adf4a.
+- Defect: the four-file Samba recovery journal retried EINTR without a limit in blocking lock acquisition, V1/V2 journal writes and reads; V2 also had an unbounded one-byte overflow probe. Signal storms could pin credential/config refresh or crash recovery.
+- Production now uses the shared eight-consecutive-EINTR policy for those syscalls. Positive short reads/writes reset the budget; exhausted I/O preserves EINTR, removes unpublished state.new and fails closed. V1 and V2 readers both bound their overflow probes and preserve the actual read error.
+- Regressions inject nine consecutive EINTRs and verify bounded failure/cleanup; verify eight EINTRs, one byte of progress, another eight EINTRs, and successful completion for both journal generations; exercise oversized-journal probes and lock acquire.
+- Files: trunk/user/rc/src/samba_config_transaction.h, trunk/user/rc/src/tests/samba_config_transaction.c, scripts/check_samba_transaction_durability.py. Existing .github/workflows/samba-share-stability.yml compiles/runs the GNU89/Werror fixture and static checker. Exact-head result pending; no local compile, XY-C1, or router-runtime result claimed.
 
 ## Verification boundary
 
-- First VPN workflow #46381480870 on source commit `51f4e0c07aa76983ac1c70a4309ce2caf1a12530`: OpenVPN lease-lock test passed; PPP-only step failed due to a literal backslash being passed to the linker. This is a workflow-command failure; the PPP test code has not yet been validated by CI.
-- HTTPD exact source commit `324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd`: daemon lifecycle PASS #46380579999; AI handoff PASS #46380579601.
-- Do not claim PPP, MIPS firmware, XY-C1/TRX, or router results until exact-head Actions prove them.
+- Parent-main Actions from 0202b3e17a4b768983e4660aaaa51d13ef3adf4a: VPN lifecycle #46381675424 and AI handoff #46381675549 were IN_PROGRESS; 802.1x #46381675357 and MiniUPnP select #46381675421 had regression steps PASS but had not finalized; NFQUEUE #46381675485 and UDP #46381675374 were still in progress.
+- HTTPD exact commit 324c94e9a428fa4699d4c7cdced2e3aa39f5c1bd: all nine push Actions PASS, including HTTPD daemon lifecycle, HTTPD authentication/security and NVRAM audit.
+- Firewall exact commit cd0e9d2c47ad8b6c88b75bf991204e09ccfc18dd: Firewall Startup Stability #46380118635 and AI handoff #46380118680 PASS.
+- Current Samba changes require their own exact-SHA Samba share workflow and AI handoff validation. XY-C1 run #46379396709 belongs to 0833f6ad; do not transfer it to this source SHA.
+- Frozen backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it. No physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the rerun of `vpn-server-stability`; require the single-line PPP-only compile, test, and OpenVPN lease regression all to PASS on the same SHA.
-2. Poll HTTPD Security #46380584301 and NVRAM audit #46380579682; inspect terminal result and logs rather than assuming PASS.
-3. Continue independent userland stability/security work while other Actions are pending; preserve frozen backup.
+1. Fetch live main and inspect current exact-SHA Samba share stability Actions. Require the GNU89/Werror transaction binary and check_samba_transaction_durability.py to PASS on the same SHA; inspect job logs if either fails.
+2. Inspect the same SHA's AI handoff validation and any triggered XY-C1 run independently. Do not transfer older commit results.
+3. Continue another independent userland reliability/security fix while unrelated Actions are pending; keep the backup frozen.
 
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. Every session MUST perform a handoff checkpoint before ending. Inspect the live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
+nt is mandatory; a document edit is conditional. Every session MUST perform a handoff checkpoint before ending. Inspect the live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
 
 ## Mandatory end-of-session handoff checkpoint
 

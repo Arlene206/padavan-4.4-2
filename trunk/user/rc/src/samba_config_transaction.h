@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "config_file_sync.h"
+#include "rc_io_retry_policy.h"
 
 #define SAMBA_CONFIG_BASE_DIRECTORY "/etc/samba"
 #define SAMBA_CONFIG_TRANSACTION_DIRECTORY SAMBA_CONFIG_BASE_DIRECTORY "/.config-transaction"
@@ -17,6 +18,16 @@
 #define SAMBA_CONFIG_TRANSACTION_PASSDB SAMBA_CONFIG_BASE_DIRECTORY "/smbpasswd"
 #define SAMBA_CONFIG_TRANSACTION_CONFIG "/etc/smb.conf"
 #define SAMBA_CONFIG_TRANSACTION_PATH_MAX 512
+
+#ifndef SAMBA_CONFIG_TRANSACTION_READ
+#define SAMBA_CONFIG_TRANSACTION_READ(fd, buffer, size) read((fd), (buffer), (size))
+#endif
+#ifndef SAMBA_CONFIG_TRANSACTION_WRITE
+#define SAMBA_CONFIG_TRANSACTION_WRITE(fd, buffer, size) write((fd), (buffer), (size))
+#endif
+#ifndef SAMBA_CONFIG_TRANSACTION_FCNTL
+#define SAMBA_CONFIG_TRANSACTION_FCNTL(fd, command, argument) fcntl((fd), (command), (argument))
+#endif
 
 /*
  * The journal is useful only when its contents and directory entries are
@@ -200,6 +211,7 @@ samba_config_transaction_lock_acquire(const char *lock_path)
 {
 	struct flock lock;
 	struct stat st;
+	unsigned int interruptions = 0;
 	int fd, result, flags = O_RDWR | O_CREAT;
 
 	if (!lock_path || !*lock_path) {
@@ -231,8 +243,8 @@ samba_config_transaction_lock_acquire(const char *lock_path)
 	lock.l_type = F_WRLCK;
 	lock.l_whence = SEEK_SET;
 	do {
-		result = fcntl(fd, F_SETLKW, &lock);
-	} while (result != 0 && errno == EINTR);
+		result = SAMBA_CONFIG_TRANSACTION_FCNTL(fd, F_SETLKW, &lock);
+	} while (result != 0 && rc_io_retry_on_eintr(errno, &interruptions));
 	if (result != 0) {
 		int saved_errno = errno ? errno : EIO;
 		close(fd);
@@ -308,6 +320,7 @@ samba_config_transaction_write_state(const char *directory,
 	char next_path[SAMBA_CONFIG_TRANSACTION_PATH_MAX];
 	char content[128];
 	size_t offset;
+	unsigned int interruptions = 0;
 	int fd, length, saved_errno;
 	ssize_t written;
 
@@ -342,10 +355,13 @@ samba_config_transaction_write_state(const char *directory,
 
 	offset = 0;
 	while (offset < (size_t)length) {
-		written = write(fd, content + offset, (size_t)length - offset);
-		if (written < 0 && errno == EINTR)
+		written = SAMBA_CONFIG_TRANSACTION_WRITE(fd, content + offset,
+						 (size_t)length - offset);
+		if (written < 0 && rc_io_retry_on_eintr(errno, &interruptions))
 			continue;
 		if (written <= 0) {
+			if (written == 0)
+				errno = EIO;
 			saved_errno = errno ? errno : EIO;
 			close(fd);
 			unlink(next_path);
@@ -353,6 +369,7 @@ samba_config_transaction_write_state(const char *directory,
 			return -1;
 		}
 		offset += (size_t)written;
+		rc_io_retry_progress(&interruptions);
 	}
 	if (config_file_sync_fd(fd) != 0) {
 		saved_errno = errno ? errno : EIO;
@@ -393,6 +410,7 @@ samba_config_transaction_read_state(const char *directory,
 	char content[128], expected[128];
 	struct stat st;
 	size_t offset;
+	unsigned int interruptions = 0;
 	int fd, passdb, config, phase, length, flags = O_RDONLY;
 	ssize_t count;
 
@@ -419,8 +437,9 @@ samba_config_transaction_read_state(const char *directory,
 
 	offset = 0;
 	while (offset < sizeof(content) - 1) {
-		count = read(fd, content + offset, sizeof(content) - 1 - offset);
-		if (count < 0 && errno == EINTR)
+		count = SAMBA_CONFIG_TRANSACTION_READ(fd, content + offset,
+					      sizeof(content) - 1 - offset);
+		if (count < 0 && rc_io_retry_on_eintr(errno, &interruptions))
 			continue;
 		if (count < 0) {
 			int saved_errno = errno ? errno : EIO;
@@ -431,13 +450,18 @@ samba_config_transaction_read_state(const char *directory,
 		if (count == 0)
 			break;
 		offset += (size_t)count;
+		rc_io_retry_progress(&interruptions);
 	}
 	if (offset == sizeof(content) - 1) {
 		char extra;
-		count = read(fd, &extra, 1);
+		interruptions = 0;
+		do {
+			count = SAMBA_CONFIG_TRANSACTION_READ(fd, &extra, 1);
+		} while (count < 0 && rc_io_retry_on_eintr(errno, &interruptions));
 		if (count != 0) {
+			int saved_errno = count < 0 ? (errno ? errno : EIO) : EINVAL;
 			close(fd);
-			errno = EINVAL;
+			errno = saved_errno;
 			return -1;
 		}
 	}
@@ -700,6 +724,7 @@ samba_config_transaction_write_state_with_accounts(
 	char next_path[SAMBA_CONFIG_TRANSACTION_PATH_MAX];
 	char content[160];
 	size_t offset;
+	unsigned int interruptions = 0;
 	int fd, length, saved_errno;
 	ssize_t written;
 
@@ -730,8 +755,9 @@ samba_config_transaction_write_state_with_accounts(
 		goto failed;
 	offset = 0;
 	while (offset < (size_t)length) {
-		written = write(fd, content + offset, (size_t)length - offset);
-		if (written < 0 && errno == EINTR)
+		written = SAMBA_CONFIG_TRANSACTION_WRITE(fd, content + offset,
+						 (size_t)length - offset);
+		if (written < 0 && rc_io_retry_on_eintr(errno, &interruptions))
 			continue;
 		if (written <= 0) {
 			if (written == 0)
@@ -739,6 +765,7 @@ samba_config_transaction_write_state_with_accounts(
 			goto failed;
 		}
 		offset += (size_t)written;
+		rc_io_retry_progress(&interruptions);
 	}
 	if (config_file_sync_fd(fd) != 0)
 		goto failed;
@@ -778,6 +805,7 @@ samba_config_transaction_read_state_with_accounts(
 	char content[160], expected[160];
 	struct stat st;
 	size_t offset;
+	unsigned int interruptions = 0;
 	int fd, flags = O_RDONLY;
 	int passdb, config, passwd, group, phase, length;
 	ssize_t count;
@@ -811,8 +839,9 @@ samba_config_transaction_read_state_with_accounts(
 	}
 	offset = 0;
 	while (offset < sizeof(content) - 1) {
-		count = read(fd, content + offset, sizeof(content) - 1 - offset);
-		if (count < 0 && errno == EINTR)
+		count = SAMBA_CONFIG_TRANSACTION_READ(fd, content + offset,
+					      sizeof(content) - 1 - offset);
+		if (count < 0 && rc_io_retry_on_eintr(errno, &interruptions))
 			continue;
 		if (count < 0) {
 			int saved_errno = errno ? errno : EIO;
@@ -823,12 +852,14 @@ samba_config_transaction_read_state_with_accounts(
 		if (count == 0)
 			break;
 		offset += (size_t)count;
+		rc_io_retry_progress(&interruptions);
 	}
 	if (offset == sizeof(content) - 1) {
 		char extra;
+		interruptions = 0;
 		do {
-			count = read(fd, &extra, 1);
-		} while (count < 0 && errno == EINTR);
+			count = SAMBA_CONFIG_TRANSACTION_READ(fd, &extra, 1);
+		} while (count < 0 && rc_io_retry_on_eintr(errno, &interruptions));
 		if (count != 0) {
 			int saved_errno = count < 0 ? (errno ? errno : EIO) : EINVAL;
 			close(fd);
