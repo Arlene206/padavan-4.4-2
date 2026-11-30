@@ -683,7 +683,7 @@ nbns_discovery = re.sub(r"\s+", "", function_body(shared, "nbns_query("))
 assert "recvfrom(sock_nbns,recvbuf,sizeof(recvbuf),MSG_TRUNC,(structsockaddr*)&other_addr2,&other_addr_len2)" in nbns_discovery
 assert "networkmap_discovery_datagram_fits((size_t)recvlen,sizeof(recvbuf))" in nbns_discovery
 assert "networkmap_discovery_peer_matches(&other_addr2,other_addr_len2,&dst_saddr)" in nbns_discovery
-assert nbns_discovery.index("networkmap_discovery_peer_matches(") < nbns_discovery.index("nbns_rsp->flags[0]")
+assert nbns_discovery.index("networkmap_discovery_peer_matches(") < nbns_discovery.index("networkmap_nbns_response_header_matches(")
 
 for expected in (
     "networkmap_discovery_peer_matches(",
