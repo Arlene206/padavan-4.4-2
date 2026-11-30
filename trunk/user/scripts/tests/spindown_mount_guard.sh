@@ -186,8 +186,8 @@ grep -Fqx -- '-y /dev/sda' "$tmp/hdparm.log"
 # hdparm, even when the first six fields name another disk.
 printf '/dev/sdb1 /mnt/other ext4 rw 0 0 /dev/sda\n' > "$tmp/mounts"
 : > "$tmp/hdparm.log"
-if env PATH="$tmp/bin:$PATH" FLOCK_REAL="$real_flock" \\
-	FLOCK_ATTEMPT_MARKER="$tmp/flock-attempted" HDPARM_LOG="$tmp/hdparm.log" \\
+if env PATH="$tmp/bin:$PATH" FLOCK_REAL="$real_flock" \
+	FLOCK_ATTEMPT_MARKER="$tmp/flock-attempted" HDPARM_LOG="$tmp/hdparm.log" \
 	sh "$tmp/spindown.sh" sda; then
 	echo "spindown accepted an extra-column mount record" >&2
 	exit 1
