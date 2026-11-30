@@ -139,6 +139,18 @@ modem_node_test_read(int fd, void *buffer, size_t length)
 #include "../modem_wan_start_policy.h"
 #include "../modem_qmi_status_file.h"
 
+static void
+test_modem_node_file_read_status_error(void)
+{
+	assert(modem_node_file_read_status_error(0) == 0);
+	assert(modem_node_file_read_status_error(ENOENT) == 0);
+	assert(modem_node_file_read_status_error(EINVAL) == EINVAL);
+	assert(modem_node_file_read_status_error(EPERM) == EPERM);
+	assert(modem_node_file_read_status_error(ELOOP) == ELOOP);
+	assert(modem_node_file_read_status_error(EIO) == EIO);
+	assert(modem_node_file_read_status_error(-1) == EIO);
+}
+
 static int test_metadata_write_calls;
 static int test_metadata_remove_calls;
 static int test_metadata_write_result;
@@ -841,6 +853,7 @@ main(void)
 	char line[64], read_port_id[64], short_port_id[5];
 	int n, read_devnum, read_status, read_preferred;
 
+	test_modem_node_file_read_status_error();
 	test_metadata_publication_cleanup();
 	test_qmi_flock_retry_policy();
 	test_manual_node_index_status_is_fail_closed();

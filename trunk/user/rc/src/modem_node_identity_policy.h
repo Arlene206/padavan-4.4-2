@@ -23,6 +23,18 @@ modem_node_manual_index_status(int read_status, int configured_index,
     return 0;
 }
 
+/*
+ * Metadata ENOENT is the only status that allows automatic node-selection
+ * fallback. Malformed, unsafe and unreadable metadata must remain distinct.
+ */
+static inline int
+modem_node_file_read_status_error(int status)
+{
+	if (status == 0 || status == ENOENT)
+		return 0;
+	return status > 0 ? status : EIO;
+}
+
 /* A configured manual node is exact; never substitute another index. */
 static inline int
 modem_node_manual_index_matches(int manual_index, int candidate_index)

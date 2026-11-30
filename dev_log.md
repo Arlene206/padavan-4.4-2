@@ -1,3 +1,13 @@
+## 2026-11-30 — Propagate unreadable USB modem node metadata
+
+- Parent main SHA: `e7651571b375c7aceab7202375910acc69fb0b93`.
+- Defect: `find_modem_node()` treated every nonzero metadata status as a missing node. Corrupt, symlinked, permission-denied or I/O-failed records could therefore be silently bypassed by preferred-node, RAS tty-family and NDIS wwan/weth fallbacks; NDIS readiness/start and stop also collapsed uncertain state into ordinary absence.
+- Added an explicit status classifier: only `ENOENT` authorizes fallback; other positive errno statuses propagate and negative helper results normalize to `EIO`. Preferred-node retry, RAS ttyUSB fallback and NDIS weth fallback now occur only on confirmed ENOENT.
+- Propagate non-ENOENT NDIS metadata errors through WAN start configuration, NDIS launch and stop. A missing kernel interface remains ordinary `ENOENT`; an uninspectable metadata set no longer reports a successful no-op stop. RAS startup log wording now covers all metadata errors.
+- Added GNU89 policy regression coverage for ENOENT, EINVAL, EPERM, ELOOP, EIO and negative statuses, plus source-contract assertions for fallback/propagation boundaries. Existing USB modem identity workflow watches the changed files. Exact-head Actions pending; no hardware verification claimed.
+
+---
+
 ## 2026-11-30 — Compare the exact AP relay PID path without string ambiguity
 
 - Parent main SHA: `67e4af361b35d542dcbaf1cbae6d5f120fd48996`.

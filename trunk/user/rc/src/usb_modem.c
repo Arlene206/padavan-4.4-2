@@ -377,7 +377,7 @@ static int
 find_modem_node(const char *pattern, int fetch_pref, int fetch_devnum,
 		int fetch_index, int *devnum_out)
 {
-	int i, node_pref, node_devnum, status, name_length;
+	int i, node_pref, node_devnum, status, read_error, name_length;
 	char node_name[64];
 
 	if (devnum_out)
@@ -400,8 +400,14 @@ find_modem_node(const char *pattern, int fetch_pref, int fetch_devnum,
 
 		status = modem_node_file_read_node_info(
 			MODEM_NODE_DIR, node_name, &node_devnum, &node_pref);
-		if (status != 0)
+		if (status != 0) {
+			read_error = modem_node_file_read_status_error(status);
+			if (read_error != 0) {
+				errno = read_error;
+				return -1;
+			}
 			continue;
+		}
 
 		/* A manual index remains a hard pin, but requires valid metadata. */
 		if (fetch_index >= 0) {
@@ -420,6 +426,7 @@ find_modem_node(const char *pattern, int fetch_pref, int fetch_devnum,
 		return i;
 	}
 
+	errno = ENOENT;
 	return -1;
 }
 
@@ -567,7 +574,7 @@ get_modem_node(const char *pattern, int devnum, int manual_index,
 		valid_node = find_modem_node(pattern, 0, 0, manual_index, devnum_out);
 	} else {
 		valid_node = find_modem_node(pattern, 1, devnum, -1, devnum_out);
-		if (valid_node < 0)
+		if (valid_node < 0 && errno == ENOENT)
 			valid_node = find_modem_node(pattern, 0, devnum, -1, devnum_out);
 	}
 	return valid_node;
@@ -594,11 +601,17 @@ get_modem_node_ras(char node_name[16], int *devnum_out,
 		sprintf(node_name, "ttyACM%d", valid_node);
 		return 1;
 	}
+	if (errno != ENOENT) {
+		*selection_status_out = errno > 0 ? errno : EIO;
+		return 0;
+	}
 	valid_node = get_modem_node("ttyUSB", 0, manual_index, devnum_out);
 	if (valid_node >= 0) {
 		sprintf(node_name, "ttyUSB%d", valid_node);
 		return 1;
 	}
+	if (errno != ENOENT)
+		*selection_status_out = errno > 0 ? errno : EIO;
 	return 0;
 }
 
@@ -637,9 +650,12 @@ is_ready_modem_ndis(int *devnum_out)
 {
 	char ndis_ifname[16];
 
-	if (get_modem_ndis_ifname(ndis_ifname, devnum_out) && is_interface_exist(ndis_ifname))
+	if (!get_modem_ndis_ifname(ndis_ifname, devnum_out))
+		return 0;
+	if (is_interface_exist(ndis_ifname))
 		return 1;
 
+	errno = ENOENT;
 	return 0;
 }
 
@@ -669,8 +685,11 @@ get_modem_wan_start_config_status(int *modem_priority_out,
 		return status;
 	if (modem_rule > 0) {
 		if (modem_type == 3) {
-			if (!is_ready_modem_ndis(&modem_devnum))
+			if (!is_ready_modem_ndis(&modem_devnum)) {
+				if (errno != ENOENT)
+					return errno > 0 ? errno : EIO;
 				modem_devnum = 0;
+			}
 		} else {
 			if (!is_ready_modem_ras(&modem_devnum, &node_selection_status)) {
 				if (node_selection_status != 0)
@@ -722,20 +741,30 @@ get_modem_devnum(void)
 int
 get_modem_ndis_ifname(char ndis_ifname[16], int *devnum_out)
 {
-	int valid_node = 0;
+	int valid_node;
 
-	valid_node = find_modem_node("wwan", 0, 0, -1, devnum_out); // first exist node
-	if (valid_node >= 0) {
-		sprintf(ndis_ifname, "wwan%d", valid_node);
-		return 1;
-	} else {
-		valid_node = find_modem_node("weth", 0, 0, -1, devnum_out); // first exist node
-		if (valid_node >= 0) {
-			sprintf(ndis_ifname, "weth%d", valid_node);
-			return 1;
-		}
+	if (!ndis_ifname) {
+		errno = EINVAL;
+		return 0;
 	}
 
+	valid_node = find_modem_node("wwan", 0, 0, -1, devnum_out);
+	if (valid_node >= 0) {
+		sprintf(ndis_ifname, "wwan%d", valid_node);
+		errno = 0;
+		return 1;
+	}
+	if (errno != ENOENT)
+		return 0;
+
+	valid_node = find_modem_node("weth", 0, 0, -1, devnum_out);
+	if (valid_node >= 0) {
+		sprintf(ndis_ifname, "weth%d", valid_node);
+		errno = 0;
+		return 1;
+	}
+	if (errno == 0)
+		errno = ENOENT;
 	return 0;
 }
 
@@ -1913,7 +1942,7 @@ launch_wan_modem_ras(int unit)
 	if (node_selection_status != 0) {
 		saved_errno = node_selection_status;
 		logmessage(LOGNAME,
-			   "cannot read manual USB modem RAS node selection (status=%d)",
+			   "cannot read USB modem RAS node metadata (status=%d)",
 			   saved_errno);
 		if (unlink(call_path) != 0 && errno != ENOENT)
 			logmessage(LOGNAME,
@@ -1949,6 +1978,7 @@ launch_wan_usbnet(int unit)
 	int migration_status, interface_status, firewall_status, control_status;
 	int control_required = 0, dhcp_status, startup_status;
 	int identity_status, identity_rollback_status, error_status, result_status;
+	int node_selection_status;
 	char ndis_ifname[16] = {0};
 
 	if (get_modem_ndis_ifname(ndis_ifname, &modem_devnum) &&
@@ -2025,12 +2055,22 @@ launch_wan_usbnet(int unit)
 		return modem_wan_start_status(result_status, error_status);
 	}
 
+	if (errno == 0)
+		errno = ENOENT;
+	node_selection_status = errno > 0 ? errno : EIO;
 	identity_status = set_wan_unit_value_status(unit, "ifname_t", "");
 	error_status = set_wan_unit_error_status(unit, 1);
 	if (identity_status != 0)
 		logmessage(LOGNAME,
 			   "cannot clear unavailable USB modem WAN interface identity for unit %d (status=%d)",
 			   unit, identity_status);
+	if (node_selection_status != ENOENT) {
+		logmessage(LOGNAME,
+			   "USB modem WAN startup failed: NDIS node metadata is unreadable (status=%d)",
+			   node_selection_status);
+		result_status = modem_wan_start_status(node_selection_status, identity_status);
+		return modem_wan_start_status(result_status, error_status);
+	}
 	logmessage(LOGNAME, "USB modem WAN startup failed: selected NDIS interface is unavailable");
 	return -1;
 }
@@ -2044,8 +2084,16 @@ stop_wan_usbnet(void)
 	int result = 0;
 	char ndis_ifname[16] = {0};
 
-	if (!get_modem_ndis_ifname(ndis_ifname, &modem_devnum))
-		return 0;
+	if (!get_modem_ndis_ifname(ndis_ifname, &modem_devnum)) {
+		if (errno == ENOENT)
+			return 0;
+		if (errno <= 0)
+			errno = EIO;
+		logmessage(LOGNAME,
+			   "cannot read USB modem NDIS node metadata during stop (status=%d)",
+			   errno);
+		return errno;
+	}
 
 	interface_present = is_interface_exist(ndis_ifname);
 	if (interface_present && !is_usbnet_has_module(ndis_ifname, "cdc_mbim")) {

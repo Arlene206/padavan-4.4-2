@@ -12,6 +12,8 @@ POLICY = (RC / "modem_module_reload_policy.h").read_text()
 TEST = (RC / "tests/modem_module_reload_policy.c").read_text()
 WAIT_POLICY = (RC / "modem_wan_start_policy.h").read_text()
 WAIT_TEST = (RC / "tests/modem_wan_start_policy.c").read_text()
+NODE_POLICY = (RC / "modem_node_identity_policy.h").read_text()
+NODE_TEST = (RC / "tests/modem_node_file.c").read_text()
 WORKFLOW = (ROOT / ".github/workflows/usb-modem-identity-stability.yml").read_text()
 
 
@@ -241,3 +243,51 @@ for path in (
 assert "python3 scripts/check_modem_module_reload.py" in WORKFLOW
 
 print("USB modem module alternatives and readiness propagation contract: PASS")
+
+# Metadata ENOENT is the sole automatic-fallback condition. Corrupt, unsafe or
+# unreadable files must be propagated through both RAS and NDIS WAN paths.
+node_read_status = body(NODE_POLICY, "modem_node_file_read_status_error(")
+assert "status == 0 || status == ENOENT" in node_read_status
+assert "return status > 0 ? status : EIO;" in node_read_status
+find_node = body(USB, "find_modem_node(")
+assert "modem_node_file_read_status_error(status)" in find_node
+assert "errno = read_error;" in find_node
+assert "errno = ENOENT;" in find_node
+get_node = body(USB, "get_modem_node(")
+assert "valid_node < 0 && errno == ENOENT" in get_node
+ras_node = body(USB, "get_modem_node_ras(")
+assert "if (errno != ENOENT)" in ras_node
+assert "*selection_status_out = errno > 0 ? errno : EIO;" in ras_node
+ndis_name = body(USB, "get_modem_ndis_ifname(")
+assert "if (errno != ENOENT)" in ndis_name
+assert "errno = 0;" in ndis_name
+ndis_ready = body(USB, "is_ready_modem_ndis(")
+assert "errno = ENOENT;" in ndis_ready
+wan_config = body(USB, "get_modem_wan_start_config_status(")
+assert "if (errno != ENOENT)" in wan_config
+assert "return errno > 0 ? errno : EIO;" in wan_config
+ndis_start = body(USB, "launch_wan_usbnet(")
+assert "NDIS node metadata is unreadable" in ndis_start
+assert "modem_wan_start_status(node_selection_status, identity_status)" in ndis_start
+ndis_stop = body(USB, "stop_wan_usbnet(")
+assert "if (errno == ENOENT)" in ndis_stop
+assert "cannot read USB modem NDIS node metadata during stop" in ndis_stop
+assert "return errno;" in ndis_stop
+ras_start = body(USB, "launch_wan_modem_ras(")
+assert "cannot read USB modem RAS node metadata" in ras_start
+for marker in (
+    "test_modem_node_file_read_status_error",
+    "modem_node_file_read_status_error(ENOENT) == 0",
+    "modem_node_file_read_status_error(EINVAL) == EINVAL",
+    "modem_node_file_read_status_error(EPERM) == EPERM",
+    "modem_node_file_read_status_error(ELOOP) == ELOOP",
+    "modem_node_file_read_status_error(-1) == EIO",
+):
+    assert marker in NODE_TEST
+for path in (
+    "trunk/user/rc/src/modem_node_identity_policy.h",
+    "trunk/user/rc/src/usb_modem.c",
+    "trunk/user/rc/src/tests/modem_node_file.c",
+):
+    assert WORKFLOW.split("permissions:", 1)[0].count(path) == 2
+
