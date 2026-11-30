@@ -410,7 +410,7 @@ require("if(duration<10000UL)dormir(10000UL*duration);" in compact_script and
 require("dormir(10000L*a)" not in compact_script and "sleep(a/100)" not in compact_script,
         "legacy narrowed duration arithmetic remains")
 
-dormir_start = SOURCE.index("void dormir(unsigned long microsecs)")
+dormir_start = SOURCE.index("void dormir(unsigned long microsecs) {")
 dormir_end = SOURCE.index("\n}", dormir_start) + 2
 dormir_body = SOURCE[dormir_start:dormir_end]
 require("comgt_sleep_microseconds(microsecs)" in re.sub(r"\s+", "", dormir_body) and
