@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+import re
+from pathlib import Path
+
+ROOT = Path(".")
+BASE = ROOT / "trunk/user/udpxy/src"
+parser = (BASE / "rparse.c").read_text()
+caller = (BASE / "udpxy.c").read_text()
+test = (BASE / "test/rparse_request_bounds.c").read_text()
+rtp_parser = (BASE / "rtp.c").read_text()
+rtp_header = (BASE / "rtp.h").read_text()
+rtp_test = (BASE / "test/rtp_header_bounds.c").read_text()
+dpkt = (BASE / "dpkt.c").read_text()
+workflow = (ROOT / ".github/workflows/udpxy-request-parser-stability.yml").read_text()
+xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+
+
+def body(source, signature):
+    start = source.index(signature)
+    brace = source.index("{", start)
+    depth = 0
+    for index in range(brace, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[brace + 1:index]
+    raise AssertionError("unterminated function: " + signature)
+
+
+get_request = body(parser, "get_request( const char* src")
+parse_param = body(parser, "parse_param( const char* s")
+parse_udprelay = body(parser, "parse_udprelay( const char* opt")
+# Inspect code, not comments: the parser deliberately documents why strchr()
+# is unsafe for signed high-bit bytes, and that comment must not trip the gate.
+parse_udprelay_code = re.sub(r"/\*.*?\*/|//[^\n]*", "", parse_udprelay, flags=re.S)
+read_command = body(caller, "read_command( int sockfd")
+rtp_hdrlen = body(rtp_parser, "RTP_hdrlen( const char* buf")
+rtp_process = body(rtp_parser, "RTP_process( void** pbuf")
+read_rtp_file = body(dpkt, "read_rtp_file( int fd")
+get_mstream_type = body(dpkt, "get_mstream_type( const char* data")
+
+assert "memchr(src, '\\0', srclen)" in get_request
+assert "memcmp(src, HEAD, head_len) != 0" in get_request
+assert "p = src + head_len;" in get_request
+assert "memcmp(src + i, HEAD, head_len)" not in get_request
+assert "memchr(p, ' ', remaining)" in get_request
+for token in ("strstr(", "strcspn(", "strlen(", "strncpy("):
+    assert token not in get_request, token
+
+assert "memchr(s, '\\0', slen)" in parse_param
+assert "memchr(s + i, '?', len - i)" in parse_param
+assert "(i < len) && (s[i] == DLM)" in parse_param
+assert "memcpy(tail, query, copy_len)" in parse_param
+for token in ("strcspn(", "strncpy(", "strlen("):
+    assert token not in parse_param, token
+
+assert "memchr(opt, '\\0', optlen)" in parse_udprelay
+assert "at >= s_addrlen" in parse_udprelay
+assert "host_len >= addrlen" in parse_udprelay
+assert "host[i] < '0' || host[i] > '9'" in parse_udprelay
+assert "host[i] == ':' || host[i] == '%' || host[i] == '~'" in parse_udprelay
+assert "strchr(" not in parse_udprelay_code
+assert "s_addr[0] = '\\0'" in parse_udprelay
+for token in ("strchr(", "strncpy(", "strcspn(", "atoi(", "strlen("):
+    assert token not in parse_udprelay_code, token
+
+assert "recv( sockfd, httpbuf, sizeof(httpbuf), 0 )" in read_command
+assert "get_request( httpbuf, (size_t)hlen, request, &rlen )" in read_command
+
+for token in (
+    "test_unterminated_request_buffer",
+    "test_http_request_line_must_start_with_get",
+    "prefixed",
+    "leading_space",
+    "unsupported_method",
+    "test_length_delimited_parameters",
+    "test_source_address_bounds_and_port",
+    "high_byte_group",
+    "5000junk",
+    "source_len",
+):
+    assert token in test, token
+
+paths = (
+    ".github/workflows/udpxy-request-parser-stability.yml",
+    "trunk/user/udpxy/src/rparse.c",
+    "trunk/user/udpxy/src/rparse.h",
+    "trunk/user/udpxy/src/udpxy.c",
+    "trunk/user/udpxy/src/test/rparse_request_bounds.c",
+    "scripts/check_udpxy_request_parser.py",
+)
+push, pr = workflow.split("  pull_request:", 1)[0], workflow.split("  pull_request:", 1)[1].split("permissions:", 1)[0]
+for path in paths:
+    quoted = '"' + path + '"'
+    assert push.count(quoted) == 1, ("push path missing/duplicated", path)
+    assert pr.count(quoted) == 1, ("pull_request path missing/duplicated", path)
+
+assert xy_workflow.count('"trunk/user/udpxy/**"') == 1
+
+print("UDPXY request parsing source and workflow contract: PASS")
+
+# RTP extension length fields follow the complete CSRC list and are decoded as
+# unsigned network-order bytes. ENOMEM reports the next minimum header size.
+assert "header_len = RTP_HDR_SIZE + ((size_t)csrc_count * CSRC_SIZE)" in rtp_hdrlen
+assert "(unsigned char)buf[header_len + 2U]" in rtp_hdrlen
+assert "(unsigned char)buf[header_len + 3U]" in rtp_hdrlen
+assert "extension_words * 4U" in rtp_hdrlen
+assert "if (len < header_len)" in rtp_hdrlen
+assert "XTLEN_OFFSET" not in rtp_header
+assert "RTP_hdrlen(buf, pkt_len, &front_skip, log) != 0" in rtp_process
+assert "(unsigned char)buf[pkt_len - 1U]" in rtp_process
+assert "pad_len == 0U || pad_len > pkt_len - front_skip" in rtp_process
+assert "*len = pkt_len - front_skip - pad_len" in rtp_process
+assert "if (verify && pkt_len <" not in rtp_process
+assert "while (ENOMEM == rc)" in read_rtp_file
+assert "hdrlen > len" in read_rtp_file
+assert "RTP_hdrlen(data, (size_t)offset, &hdrlen, log)" in read_rtp_file
+assert "(len <= hdrlen)" in get_mstream_type
+for token in (
+    "test_extension_follows_complete_csrc_list",
+    "test_extension_word_is_unsigned",
+    "test_valid_padding_is_removed",
+    "test_padding_is_validated_without_payload_verification",
+    "check_invalid_padding(0x80U",
+):
+    assert token in rtp_test, token
+
+print("UDPXY RTP variable-header and padding source contract: PASS")
+
+# send() on a TCP stream may be interrupted or accept only a prefix. A
+# successful response requires every formatted header byte to be transmitted.
+http_send_policy = Path("trunk/user/udpxy/src/udpxy_http_send_policy.h").read_text()
+http_send_test = Path("trunk/user/udpxy/src/test/udpxy_http_send_policy.c").read_text()
+response = body(caller, "send_http_response( int sockfd")
+socket_sender = body(caller, "udpxy_http_socket_send(int fd")
+assert '#include "udpxy_http_send_policy.h"' in caller
+assert "return send(fd, buffer, length, 0);" in socket_sender
+assert "udpxy_http_send_all_with(sockfd, msg, (size_t)msglen" in response
+assert "nsent = send(" not in response
+assert "(size_t)msglen >= sizeof(msg)" in response
+assert "if (errno == EINTR)" in http_send_policy
+assert "offset += (size_t)sent" in http_send_policy
+assert "test_short_writes_and_eintr_complete_the_response" in http_send_test
+assert "test_zero_write_fails_with_epipe" in http_send_test

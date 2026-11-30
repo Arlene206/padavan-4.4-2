@@ -1,0 +1,179 @@
+#ifndef NETWORKMAP_ARP_POLICY_H
+#define NETWORKMAP_ARP_POLICY_H
+
+#include <errno.h>
+#include <stdint.h>
+#include <stddef.h>
+
+#include <errno.h>
+#include <arpa/inet.h>
+#include <net/if_arp.h>
+#include <netinet/if_ether.h>
+
+/*
+ * The bridge scanner only consumes Ethernet/IPv4 ARP. Reject other protocol
+ * shapes and operations before interpreting sender/target fields.
+ * Header fields are passed in their on-wire byte order.
+ */
+static inline int
+networkmap_arp_frame_is_supported(unsigned short hardware_type,
+				  unsigned short protocol_type,
+				  unsigned int hardware_address_length,
+				  unsigned int protocol_address_length,
+				  unsigned short operation)
+{
+	unsigned short host_operation = ntohs(operation);
+
+	return ntohs(hardware_type) == ARPHRD_ETHER &&
+	       ntohs(protocol_type) == ETH_P_IP &&
+	       hardware_address_length == 6U &&
+	       protocol_address_length == 4U &&
+	       (host_operation == ARPOP_REQUEST ||
+		host_operation == ARPOP_REPLY);
+}
+
+/*
+ * ifreq.ifr_name is fixed-width. Require a nonempty name terminated inside
+ * the field before copying it to the interface-index ioctl request.
+ */
+static inline int
+networkmap_arp_interface_name_is_valid(const char *device, size_t capacity)
+{
+	size_t length = 0;
+
+	if (!device || capacity == 0U)
+		return 0;
+	while (length < capacity && device[length] != '\0')
+		++length;
+	return length > 0U && length < capacity;
+}
+
+/* Linux interface indices are positive; zero and negative values are invalid. */
+static inline int
+networkmap_arp_interface_index_is_valid(int ifindex)
+{
+	return ifindex > 0;
+}
+
+/* ARP sender addresses must be nonzero, individual (not multicast) MACs. */
+static inline int
+networkmap_arp_sender_mac_is_valid(const unsigned char *sender_mac)
+{
+	unsigned int i;
+	unsigned char nonzero = 0;
+
+	if (!sender_mac || (sender_mac[0] & 0x01U))
+		return 0;
+
+	for (i = 0; i < 6U; i++)
+		nonzero |= sender_mac[i];
+
+	return nonzero != 0;
+}
+
+/*
+ * inet_aton() accepts non-contiguous masks such as 255.0.255.0. The scanner
+ * derives a host range from the inverse mask, so only contiguous CIDR masks
+ * are safe to use for subnet and broadcast calculations.
+ */
+static inline int
+networkmap_arp_netmask_is_contiguous(uint32_t host_mask)
+{
+	uint32_t inverted = ~host_mask;
+
+	return (inverted & (inverted + 1U)) == 0U;
+}
+
+/*
+ * Do not start a LAN scan until all address inputs are parsed. A malformed or
+ * missing NVRAM value must not be mistaken for successful receive-timeout setup.
+ */
+static inline int
+networkmap_arp_init_config_status(int hardware_address_valid,
+				  int ipv4_address_valid,
+				  int netmask_valid)
+{
+	if (hardware_address_valid != 1 ||
+	    ipv4_address_valid != 1 ||
+	    netmask_valid != 1)
+		return EINVAL;
+	return 0;
+}
+
+/*
+ * recvfrom() may be interrupted by the daemon's flag-only signal handlers or
+ * time out after the full scan. Those conditions end this drain pass; other
+ * errors are propagated so main can clean up and let the supervisor restart.
+ */
+static inline int
+networkmap_arp_receive_error_is_retryable(int error)
+{
+	return error == EINTR || error == EAGAIN || error == EWOULDBLOCK;
+}
+
+/* SO_RCVTIMEO is required to keep the ARP receive loop bounded. */
+static inline int
+networkmap_arp_receive_timeout_error(int option_status, int saved_errno)
+{
+	if (option_status == 0)
+		return 0;
+	return saved_errno > 0 ? saved_errno : EIO;
+}
+
+/* Descriptors 0-2 are redirected by daemon(0, 0); keep the socket above them. */
+static inline int
+networkmap_arp_socket_fd_is_valid(int fd)
+{
+	return fd >= 0;
+}
+
+static inline int
+networkmap_arp_socket_fd_needs_duplication(int fd)
+{
+	return fd >= 0 && fd <= 2;
+}
+
+/*
+ * With MSG_TRUNC, Linux reports the original datagram length. Reject any
+ * frame whose tail did not fit in the fixed receive buffer.
+ */
+static inline int
+networkmap_arp_datagram_fits(size_t received_length, size_t buffer_capacity)
+{
+	return buffer_capacity != 0U && received_length <= buffer_capacity;
+}
+
+#define NETWORKMAP_PROBE_PENDING_MAX 15U
+#define NETWORKMAP_PROBE_SUCCESS_DELAY 224U
+#define NETWORKMAP_PROBE_RETRY_DELAY 240U
+
+/*
+ * Keep local transmit failures separate from missing peer responses. Only a
+ * successfully sent ARP request is eligible to increment the 4-bit pending
+ * counter; failed sends get a shorter retry delay without aging the client.
+ */
+static inline int
+networkmap_probe_record_send_result(int send_status,
+				    unsigned int current_pending,
+				    unsigned char *next_pending,
+				    unsigned char *next_skip_ping)
+{
+	if (!next_pending || !next_skip_ping ||
+	    current_pending > NETWORKMAP_PROBE_PENDING_MAX) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	*next_pending = (unsigned char)current_pending;
+	if (send_status == 0) {
+		if (current_pending < NETWORKMAP_PROBE_PENDING_MAX)
+			++*next_pending;
+		*next_skip_ping = NETWORKMAP_PROBE_SUCCESS_DELAY;
+		return 1;
+	}
+
+	*next_skip_ping = NETWORKMAP_PROBE_RETRY_DELAY;
+	return 0;
+}
+
+#endif

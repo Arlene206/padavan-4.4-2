@@ -1,0 +1,143 @@
+#ifndef PADAVAN_PROCESS_IO_RETRY_POLICY_H
+#define PADAVAN_PROCESS_IO_RETRY_POLICY_H
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stddef.h>
+#include <sys/types.h>
+#include <unistd.h>
+
+/* Bound repeated signal interruptions while reading procfs snapshots. */
+#define PROCESS_IO_MAX_INTERRUPTS 8U
+
+static inline int
+process_io_retry_interrupted(unsigned int *interruptions)
+{
+	if (!interruptions) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (*interruptions >= PROCESS_IO_MAX_INTERRUPTS) {
+		errno = EINTR;
+		return -1;
+	}
+	++*interruptions;
+	return 0;
+}
+
+typedef int (*process_io_open_callback)(const char *path, int flags,
+                                                void *context);
+
+static inline int
+process_io_open_with_retry(const char *path, int flags,
+                           process_io_open_callback callback, void *context)
+{
+	unsigned int interruptions = 0;
+
+	if (!path || !*path || !callback) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (;;) {
+		int fd = callback(path, flags, context);
+
+		if (fd >= 0)
+			return fd;
+		if (errno != EINTR ||
+		    process_io_retry_interrupted(&interruptions) != 0)
+			return -1;
+	}
+}
+
+static inline int
+process_io_system_open(const char *path, int flags, void *context)
+{
+	(void)context;
+	return open(path, flags);
+}
+
+typedef ssize_t (*process_io_read_callback)(int fd, void *buffer,
+                                                size_t length, void *context);
+typedef ssize_t (*process_io_write_callback)(int fd, const void *buffer,
+                                             size_t length, void *context);
+
+static inline ssize_t
+process_io_read_with_retry(int fd, void *buffer, size_t length,
+                           process_io_read_callback callback, void *context)
+{
+	unsigned int interruptions = 0;
+
+	if (!callback || (!buffer && length != 0)) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (;;) {
+		ssize_t count = callback(fd, buffer, length, context);
+
+		if (count >= 0)
+			return count;
+		if (errno != EINTR ||
+		    process_io_retry_interrupted(&interruptions) != 0)
+			return -1;
+	}
+}
+
+static inline ssize_t
+process_io_write_with_retry(int fd, const void *buffer, size_t length,
+                            process_io_write_callback callback, void *context)
+{
+	unsigned int interruptions = 0;
+
+	if (!callback || (!buffer && length != 0)) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (;;) {
+		ssize_t count = callback(fd, buffer, length, context);
+
+		if (count >= 0)
+			return count;
+		if (errno != EINTR ||
+		    process_io_retry_interrupted(&interruptions) != 0)
+			return -1;
+	}
+}
+
+static inline ssize_t
+process_io_system_read(int fd, void *buffer, size_t length, void *context)
+{
+	(void)context;
+	return read(fd, buffer, length);
+}
+
+static inline ssize_t
+process_io_system_write(int fd, const void *buffer, size_t length,
+                        void *context)
+{
+	(void)context;
+	return write(fd, buffer, length);
+}
+
+static inline ssize_t
+process_io_read(int fd, void *buffer, size_t length)
+{
+	return process_io_read_with_retry(fd, buffer, length,
+					  process_io_system_read, NULL);
+}
+
+static inline ssize_t
+process_io_write(int fd, const void *buffer, size_t length)
+{
+	return process_io_write_with_retry(fd, buffer, length,
+					   process_io_system_write, NULL);
+}
+
+/* Reset the consecutive EINTR budget after observable I/O progress. */
+static inline void
+process_io_retry_progress(unsigned int *interruptions)
+{
+    if (interruptions)
+        *interruptions = 0;
+}
+
+#endif /* PADAVAN_PROCESS_IO_RETRY_POLICY_H */

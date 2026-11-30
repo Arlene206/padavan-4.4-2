@@ -1,0 +1,166 @@
+#include <assert.h>
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+
+#include "lpd_child_reap_policy.h"
+
+struct fake_wait_state {
+    pid_t results[16];
+    int statuses[16];
+    int errors[16];
+    unsigned int length;
+    unsigned int calls;
+    unsigned int callback_count;
+    pid_t last_child;
+    int last_status;
+};
+
+static pid_t fake_waitpid(pid_t child, int *status, int options, void *context)
+{
+    struct fake_wait_state *fake = (struct fake_wait_state *)context;
+    unsigned int index = fake->calls++;
+
+    assert(child == -1);
+    assert(options == WNOHANG);
+    assert(index < fake->length);
+    if (fake->results[index] < 0) {
+        errno = fake->errors[index];
+        return -1;
+    }
+    if (status)
+        *status = fake->statuses[index];
+    return fake->results[index];
+}
+
+static void fake_reaped(pid_t child, int status, void *context)
+{
+    struct fake_wait_state *fake = (struct fake_wait_state *)context;
+    ++fake->callback_count;
+    fake->last_child = child;
+    fake->last_status = status;
+}
+
+static void test_reaps_all_ready_children_in_process_context(void)
+{
+    struct fake_wait_state fake;
+    unsigned int reaped = 0;
+
+    memset(&fake, 0, sizeof(fake));
+    fake.length = 3;
+    fake.results[0] = 101;
+    fake.statuses[0] = 0x2100;
+    fake.results[1] = 202;
+    fake.statuses[1] = 0x4300;
+    fake.results[2] = 0;
+
+    assert(lpd_reap_children_with_retry(fake_waitpid, fake_reaped,
+                                        &fake, &reaped) == 0);
+    assert(fake.calls == 3);
+    assert(fake.callback_count == 2);
+    assert(fake.last_child == 202);
+    assert(fake.last_status == 0x4300);
+    assert(reaped == 2);
+}
+
+static void test_eintr_retries_are_bounded_then_child_is_reaped(void)
+{
+    struct fake_wait_state fake;
+    unsigned int i;
+    unsigned int reaped = 0;
+
+    memset(&fake, 0, sizeof(fake));
+    fake.length = LPD_CHILD_REAP_MAX_EINTR_RETRIES + 2U;
+    for (i = 0; i < LPD_CHILD_REAP_MAX_EINTR_RETRIES; ++i) {
+        fake.results[i] = -1;
+        fake.errors[i] = EINTR;
+    }
+    fake.results[i] = 303;
+    fake.statuses[i] = 0x5500;
+    fake.results[i + 1] = 0;
+
+    assert(lpd_reap_children_with_retry(fake_waitpid, fake_reaped,
+                                        &fake, &reaped) == 0);
+    assert(fake.calls == LPD_CHILD_REAP_MAX_EINTR_RETRIES + 2U);
+    assert(fake.callback_count == 1);
+    assert(fake.last_child == 303);
+    assert(fake.last_status == 0x5500);
+    assert(reaped == 1);
+}
+
+static void test_eintr_exhaustion_returns_with_bounded_work(void)
+{
+    struct fake_wait_state fake;
+    unsigned int i;
+    unsigned int reaped = 99;
+
+    memset(&fake, 0, sizeof(fake));
+    fake.length = LPD_CHILD_REAP_MAX_EINTR_RETRIES + 1U;
+    for (i = 0; i < fake.length; ++i) {
+        fake.results[i] = -1;
+        fake.errors[i] = EINTR;
+    }
+    errno = 0;
+    assert(lpd_reap_children_with_retry(fake_waitpid, fake_reaped,
+                                        &fake, &reaped) == -1);
+    assert(errno == EINTR);
+    assert(fake.calls == LPD_CHILD_REAP_MAX_EINTR_RETRIES + 1U);
+    assert(fake.callback_count == 0);
+    assert(reaped == 0);
+}
+
+static void test_echild_means_no_children_without_error(void)
+{
+    struct fake_wait_state fake;
+    unsigned int reaped = 99;
+
+    memset(&fake, 0, sizeof(fake));
+    fake.length = 1;
+    fake.results[0] = -1;
+    fake.errors[0] = ECHILD;
+    assert(lpd_reap_children_with_retry(fake_waitpid, fake_reaped,
+                                        &fake, &reaped) == 0);
+    assert(fake.calls == 1);
+    assert(reaped == 0);
+}
+
+static void test_non_eintr_error_is_not_retried(void)
+{
+    struct fake_wait_state fake;
+    unsigned int reaped = 99;
+
+    memset(&fake, 0, sizeof(fake));
+    fake.length = 1;
+    fake.results[0] = -1;
+    fake.errors[0] = EIO;
+    errno = 0;
+    assert(lpd_reap_children_with_retry(fake_waitpid, fake_reaped,
+                                        &fake, &reaped) == -1);
+    assert(errno == EIO);
+    assert(fake.calls == 1);
+    assert(reaped == 0);
+}
+
+static void test_missing_callbacks_fail_closed(void)
+{
+    errno = 0;
+    assert(lpd_reap_children_with_retry(NULL, fake_reaped, NULL, NULL) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(lpd_reap_children_with_retry(fake_waitpid, NULL, NULL, NULL) == -1);
+    assert(errno == EINVAL);
+}
+
+int main(void)
+{
+    test_reaps_all_ready_children_in_process_context();
+    test_eintr_retries_are_bounded_then_child_is_reaped();
+    test_eintr_exhaustion_returns_with_bounded_work();
+    test_echild_means_no_children_without_error();
+    test_non_eintr_error_is_not_retried();
+    test_missing_callbacks_fail_closed();
+    puts("LPRng process-context bounded SIGCHLD reaper policy: PASS");
+    return 0;
+}

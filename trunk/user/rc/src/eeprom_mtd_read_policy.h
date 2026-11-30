@@ -1,0 +1,70 @@
+#ifndef EEPROM_MTD_READ_POLICY_H
+#define EEPROM_MTD_READ_POLICY_H
+
+/* flash_mtd_read returns 0 only for a complete read. Positive values include
+ * short reads and seek failures; negative values report other failures. */
+static inline int
+eeprom_mtd_read_complete(int read_status)
+{
+	return read_status == 0;
+}
+
+/* Preserve the first failed NVRAM publication result while attempting all
+ * required writes; callers must not continue with partial factory state. */
+static inline int
+eeprom_record_first_status(int first_status, int operation_status)
+{
+	return first_status != 0 ? first_status : operation_status;
+}
+
+/* Reject multicast and all-zero factory MACs; locally administered unicast is valid. */
+static inline int
+eeprom_factory_mac_valid(const unsigned char *mac)
+{
+	unsigned char any_nonzero = 0;
+	int i;
+
+	if (!mac || (mac[0] & 0x01))
+		return 0;
+	for (i = 0; i < 6; ++i)
+		any_nonzero |= mac[i];
+	return any_nonzero != 0;
+}
+
+/* Factory country values must be exactly two ASCII letters. */
+static inline int
+eeprom_factory_country_code_valid(const char *country_code)
+{
+	int i;
+
+	if (!country_code || !country_code[0] || !country_code[1] ||
+	    country_code[2] != '\0')
+		return 0;
+	for (i = 0; i < 2; ++i) {
+		unsigned char value = (unsigned char)country_code[i];
+
+		if (!((value >= 'A' && value <= 'Z') ||
+		      (value >= 'a' && value <= 'z')))
+			return 0;
+	}
+	return 1;
+}
+
+/* Accept a factory WPS PIN only when all eight bytes are decimal digits. */
+static inline int
+eeprom_factory_wps_pin_valid(const char *wps_pin)
+{
+	int i;
+
+	if (!wps_pin)
+		return 0;
+	for (i = 0; i < 8; ++i) {
+		unsigned char value = (unsigned char)wps_pin[i];
+
+		if (value < '0' || value > '9')
+			return 0;
+	}
+	return wps_pin[8] == '\0';
+}
+
+#endif

@@ -1,0 +1,608 @@
+#include <assert.h>
+#include <errno.h>
+#include <signal.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/select.h>
+#include <unistd.h>
+
+#include "../trunk/user/p910nd/p910nd_sigpipe_policy.h"
+#include "../trunk/user/p910nd/p910nd_accept_policy.h"
+#include "../trunk/user/p910nd/p910nd_io_policy.h"
+#include "../trunk/user/p910nd/p910nd_pidfile_policy.h"
+#include "../trunk/user/p910nd/p910nd_lock_policy.h"
+#include <fcntl.h>
+#include <sys/stat.h>
+
+static void
+test_lock_metadata_requires_owned_private_regular_inode(void)
+{
+	uid_t owner = geteuid();
+	uid_t other_owner = (owner == (uid_t)0) ? (uid_t)1 : (uid_t)0;
+
+	assert(p910nd_lock_file_metadata_valid(S_IFREG | 0600, owner, owner, 1));
+	assert(p910nd_lock_file_metadata_valid(S_IFREG | 0644, owner, owner, 1));
+	assert(!p910nd_lock_file_metadata_valid(S_IFREG | 0600, other_owner, owner, 1));
+	assert(!p910nd_lock_file_metadata_valid(S_IFREG | 0660, owner, owner, 1));
+	assert(!p910nd_lock_file_metadata_valid(S_IFREG | 0602, owner, owner, 1));
+	assert(!p910nd_lock_file_metadata_valid(S_IFREG | 0600, owner, owner, 2));
+	assert(!p910nd_lock_file_metadata_valid(S_IFDIR | 0700, owner, owner, 1));
+	assert(!p910nd_lock_file_metadata_valid(S_IFIFO | 0600, owner, owner, 1));
+	assert(!p910nd_lock_file_metadata_valid(S_IFCHR | 0600, owner, owner, 1));
+}
+
+static void
+test_lock_open_rejects_symbolic_links(void)
+{
+	char target[] = "/tmp/p910nd-lock-target.XXXXXX";
+	char link_path[] = "/tmp/p910nd-lock-link.XXXXXX";
+	struct stat status;
+	int target_fd, link_fd;
+
+	target_fd = mkstemp(target);
+	assert(target_fd >= 0);
+	assert(fstat(target_fd, &status) == 0);
+	assert(p910nd_lock_file_metadata_valid(status.st_mode, geteuid(),
+						status.st_uid, status.st_nlink));
+	assert(close(target_fd) == 0);
+
+	/* Reserve a unique path, then replace it with a symlink. */
+	link_fd = mkstemp(link_path);
+	assert(link_fd >= 0);
+	assert(close(link_fd) == 0);
+	assert(unlink(link_path) == 0);
+	assert(symlink(target, link_path) == 0);
+
+	errno = 0;
+	link_fd = open(link_path, O_RDONLY | O_NOFOLLOW);
+	assert(link_fd == -1);
+	assert(errno == ELOOP);
+
+	assert(unlink(link_path) == 0);
+	assert(unlink(target) == 0);
+}
+
+static void
+test_lock_metadata_detects_hard_link_aliases(void)
+{
+	char first[] = "/tmp/p910nd-lock-first.XXXXXX";
+	char second[] = "/tmp/p910nd-lock-second.XXXXXX";
+	struct stat status;
+	int fd;
+
+	fd = mkstemp(first);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+
+	fd = mkstemp(second);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	assert(unlink(second) == 0);
+	assert(link(first, second) == 0);
+	assert(stat(first, &status) == 0);
+	assert(status.st_nlink == 2);
+	assert(!p910nd_lock_file_metadata_valid(status.st_mode, geteuid(),
+						status.st_uid, status.st_nlink));
+
+	assert(unlink(second) == 0);
+	assert(unlink(first) == 0);
+}
+
+static void
+test_accept_retries_transient_connection_errors(void)
+{
+	assert(p910nd_accept_error_should_retry(EINTR));
+	assert(p910nd_accept_error_should_retry(ECONNABORTED));
+	assert(p910nd_accept_error_should_retry(EAGAIN));
+	assert(p910nd_accept_error_should_retry(EWOULDBLOCK));
+	assert(p910nd_accept_error_should_retry(ENETDOWN));
+	assert(p910nd_accept_error_should_retry(EPROTO));
+	assert(p910nd_accept_error_should_retry(ENOPROTOOPT));
+	assert(p910nd_accept_error_should_retry(EHOSTDOWN));
+	assert(p910nd_accept_error_should_retry(ENONET));
+	assert(p910nd_accept_error_should_retry(EHOSTUNREACH));
+	assert(p910nd_accept_error_should_retry(EOPNOTSUPP));
+	assert(p910nd_accept_error_should_retry(ENETUNREACH));
+
+	/* Listener/resource and programming errors must still terminate accept. */
+	assert(!p910nd_accept_error_should_retry(EBADF));
+	assert(!p910nd_accept_error_should_retry(EINVAL));
+	assert(!p910nd_accept_error_should_retry(EFAULT));
+	assert(!p910nd_accept_error_should_retry(EMFILE));
+	assert(!p910nd_accept_error_should_retry(ENFILE));
+	assert(!p910nd_accept_error_should_retry(ENOMEM));
+	assert(!p910nd_accept_error_should_retry(ENOBUFS));
+	assert(!p910nd_accept_error_should_retry(EIO));
+}
+
+static int read_attempts;
+static int write_attempts;
+static char written_bytes[8];
+
+static ssize_t
+scripted_read(int fd, void *buffer, size_t length)
+{
+	(void)fd;
+	++read_attempts;
+	if (read_attempts == 1) {
+		errno = EINTR;
+		return -1;
+	}
+	assert(length >= 2);
+	memcpy(buffer, "ok", 2);
+	return 2;
+}
+
+static ssize_t
+scripted_write(int fd, const void *buffer, size_t length)
+{
+	(void)fd;
+	++write_attempts;
+	if (write_attempts == 1) {
+		errno = EINTR;
+		return -1;
+	}
+	assert(length <= sizeof(written_bytes));
+	memcpy(written_bytes, buffer, length);
+	return (ssize_t)length;
+}
+
+static ssize_t
+would_block_read(int fd, void *buffer, size_t length)
+{
+	(void)fd;
+	(void)buffer;
+	(void)length;
+	errno = EAGAIN;
+	return -1;
+}
+
+static ssize_t
+would_block_write(int fd, const void *buffer, size_t length)
+{
+	(void)fd;
+	(void)buffer;
+	(void)length;
+	errno = EWOULDBLOCK;
+	return -1;
+}
+
+static void
+test_io_retries_interrupted_calls(void)
+{
+	char input[4] = {0};
+	const char output[] = "print";
+
+	read_attempts = 0;
+	assert(p910nd_read_retry_eintr(1, input, sizeof(input),
+			scripted_read) == 2);
+	assert(read_attempts == 2);
+	assert(memcmp(input, "ok", 2) == 0);
+
+	write_attempts = 0;
+	assert(p910nd_write_retry_eintr(1, output, sizeof(output) - 1,
+			scripted_write) == (ssize_t)(sizeof(output) - 1));
+	assert(write_attempts == 2);
+	assert(memcmp(written_bytes, output, sizeof(output) - 1) == 0);
+}
+
+static void
+test_io_would_block_is_transient(void)
+{
+	assert(p910nd_read_retry_eintr(1, written_bytes, sizeof(written_bytes),
+			would_block_read) == -1);
+	assert(p910nd_io_would_block(errno));
+	assert(p910nd_write_retry_eintr(1, written_bytes,
+			sizeof(written_bytes), would_block_write) == -1);
+	assert(p910nd_io_would_block(errno));
+	assert(p910nd_io_would_block(EAGAIN));
+	assert(p910nd_io_would_block(EWOULDBLOCK));
+	assert(!p910nd_io_would_block(EIO));
+}
+
+static void
+test_select_fd_bounds_are_checked_before_fd_set(void)
+{
+	assert(p910nd_fd_is_selectable(0, FD_SETSIZE));
+	assert(p910nd_fd_is_selectable(FD_SETSIZE - 1, FD_SETSIZE));
+	assert(!p910nd_fd_is_selectable(-1, FD_SETSIZE));
+	assert(!p910nd_fd_is_selectable(FD_SETSIZE, FD_SETSIZE));
+	assert(!p910nd_fd_is_selectable(FD_SETSIZE + 1, FD_SETSIZE));
+	assert(!p910nd_fd_is_selectable(0, 0));
+	assert(!p910nd_fd_is_selectable(0, -1));
+}
+
+static void
+test_monotonic_timespec_policy(void)
+{
+	struct timespec started, now, deadline;
+
+	started.tv_sec = 100;
+	started.tv_nsec = 900000000L;
+	now.tv_sec = 101;
+	now.tv_nsec = 899999999L;
+	assert(p910nd_timespec_elapsed(&now, &started, 1UL) == 0);
+	now.tv_nsec = 900000000L;
+	assert(p910nd_timespec_elapsed(&now, &started, 1UL) == 1);
+	now.tv_sec = 99;
+	assert(p910nd_timespec_elapsed(&now, &started, 1UL) == 0);
+
+	started.tv_sec = 200;
+	started.tv_nsec = 950000000L;
+	assert(p910nd_timespec_add_milliseconds(&started, 100UL,
+						&deadline) == 0);
+	assert(deadline.tv_sec == 201 && deadline.tv_nsec == 50000000L);
+	now.tv_sec = 201;
+	now.tv_nsec = 49999999L;
+	assert(p910nd_timespec_deadline_reached(&now, &deadline) == 0);
+	now.tv_nsec = 50000000L;
+	assert(p910nd_timespec_deadline_reached(&now, &deadline) == 1);
+	assert(p910nd_timespec_deadline_reached(&deadline, &deadline) == 1);
+
+	errno = 0;
+	assert(p910nd_timespec_elapsed(NULL, &started, 1UL) == -1);
+	assert(errno == EINVAL);
+	now.tv_sec = 1;
+	now.tv_nsec = 1000000000L;
+	errno = 0;
+	assert(p910nd_timespec_deadline_reached(&now, &deadline) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(p910nd_timespec_add_milliseconds(&started, 1UL, NULL) == -1);
+	assert(errno == EINVAL);
+}
+
+
+static void
+test_byte_counters_do_not_overflow_signed_int(void)
+{
+	p910nd_byte_count_t count = (p910nd_byte_count_t)INT_MAX;
+
+	count = p910nd_byte_count_add(count, 1U);
+	assert(count == (p910nd_byte_count_t)INT_MAX + 1ULL);
+	assert(p910nd_byte_count_add(ULLONG_MAX - 1ULL, 2U) == ULLONG_MAX);
+	assert(p910nd_byte_count_add(ULLONG_MAX, 0U) == ULLONG_MAX);
+}
+
+static void
+test_eof_completion_waits_for_buffer_drain(void)
+{
+	assert(!p910nd_buffer_finish_after_eof(0, 0, 0));
+	assert(!p910nd_buffer_finish_after_eof(1, 5, 0));
+	assert(p910nd_buffer_finish_after_eof(1, 0, 0));
+	assert(p910nd_buffer_finish_after_eof(1, 5, 1));
+	assert(!p910nd_buffer_finish_after_eof(0, 5, 1));
+}
+
+
+static void
+test_read_interest_stops_after_stream_error(void)
+{
+	assert(p910nd_buffer_wants_read(3, 0, 0, 0, 8192));
+	assert(p910nd_buffer_wants_read(3, 0, 0, 8191, 8192));
+	assert(!p910nd_buffer_wants_read(-1, 0, 0, 0, 8192));
+	assert(!p910nd_buffer_wants_read(3, 1, 0, 0, 8192));
+	assert(!p910nd_buffer_wants_read(3, 0, 1, 0, 8192));
+	assert(!p910nd_buffer_wants_read(3, 0, 0, 8192, 8192));
+	assert(!p910nd_buffer_wants_read(3, 0, 0, 8193, 8192));
+	assert(!p910nd_buffer_wants_read(3, 0, 0, 0, 0));
+}
+
+static void
+test_zero_length_write_progress_contract(void)
+{
+	assert(p910nd_write_no_progress(0, 1));
+	assert(p910nd_write_no_progress(0, 8192));
+	assert(!p910nd_write_no_progress(0, 0));
+	assert(!p910nd_write_no_progress(1, 1));
+	assert(!p910nd_write_no_progress(-1, 1));
+}
+
+
+struct pidfile_test_script {
+	int write_result;
+	int write_errno;
+	int close_result;
+	int close_errno;
+	int unlink_result;
+	int unlink_errno;
+	int write_calls;
+	int close_calls;
+	int unlink_calls;
+	pid_t written_pid;
+	const char *unlinked_path;
+};
+
+static FILE pidfile_test_stream;
+
+static int
+scripted_pidfile_write(FILE *stream, pid_t pid, void *context)
+{
+	struct pidfile_test_script *script =
+		(struct pidfile_test_script *)context;
+
+	assert(stream == &pidfile_test_stream);
+	script->write_calls++;
+	script->written_pid = pid;
+	if (script->write_result < 0)
+		errno = script->write_errno;
+	return script->write_result;
+}
+
+static int
+scripted_pidfile_close(FILE *stream, void *context)
+{
+	struct pidfile_test_script *script =
+		(struct pidfile_test_script *)context;
+
+	assert(stream == &pidfile_test_stream);
+	script->close_calls++;
+	if (script->close_result < 0)
+		errno = script->close_errno;
+	return script->close_result;
+}
+
+static int
+scripted_pidfile_unlink(const char *path, void *context)
+{
+	struct pidfile_test_script *script =
+		(struct pidfile_test_script *)context;
+
+	script->unlink_calls++;
+	script->unlinked_path = path;
+	if (script->unlink_result < 0)
+		errno = script->unlink_errno;
+	return script->unlink_result;
+}
+
+static void
+reset_pidfile_script(struct pidfile_test_script *script)
+{
+	memset(script, 0, sizeof(*script));
+	script->write_result = 1;
+	script->close_result = 0;
+	script->unlink_result = 0;
+}
+
+static int
+finish_test_pidfile(struct pidfile_test_script *script)
+{
+	return p910nd_finish_pidfile(&pidfile_test_stream,
+		"/tmp/p910nd-test.pid", (pid_t)1234,
+		scripted_pidfile_write, scripted_pidfile_close,
+		scripted_pidfile_unlink, script);
+}
+
+static void
+test_pidfile_metadata_requires_private_single_link_regular_file(void)
+{
+	uid_t owner = geteuid();
+	uid_t other = owner == (uid_t)0 ? (uid_t)1 : (uid_t)0;
+
+	assert(p910nd_pidfile_metadata_valid(S_IFREG | 0600, owner, owner, 1));
+	assert(p910nd_pidfile_metadata_valid(S_IFREG | 0644, owner, owner, 1));
+	assert(!p910nd_pidfile_metadata_valid(S_IFREG | 0600, owner, owner, 2));
+	assert(!p910nd_pidfile_metadata_valid(S_IFREG | 0600, owner, other, 1));
+	assert(!p910nd_pidfile_metadata_valid(S_IFREG | 0620, owner, owner, 1));
+	assert(!p910nd_pidfile_metadata_valid(S_IFDIR | 0700, owner, owner, 1));
+}
+
+static void
+test_pidfile_open_rejects_symlink_without_truncating_target(void)
+{
+	char target[] = "/tmp/p910nd-pid-target.XXXXXX";
+	char link_path[] = "/tmp/p910nd-pid-link.XXXXXX";
+	char contents[8] = {0};
+	int target_fd, link_fd;
+
+	target_fd = mkstemp(target);
+	assert(target_fd >= 0);
+	assert(write(target_fd, "keep", 4) == 4);
+	assert(close(target_fd) == 0);
+
+	link_fd = mkstemp(link_path);
+	assert(link_fd >= 0);
+	assert(close(link_fd) == 0);
+	assert(unlink(link_path) == 0);
+	assert(symlink(target, link_path) == 0);
+
+	errno = 0;
+	assert(p910nd_open_pidfile(link_path, geteuid()) == -1);
+	assert(errno == ELOOP);
+
+	target_fd = open(target, O_RDONLY);
+	assert(target_fd >= 0);
+	assert(read(target_fd, contents, 4) == 4);
+	assert(memcmp(contents, "keep", 4) == 0);
+	assert(close(target_fd) == 0);
+
+	assert(unlink(link_path) == 0);
+	assert(unlink(target) == 0);
+}
+
+static void
+test_pidfile_open_rejects_hard_link_before_truncation(void)
+{
+	char original[] = "/tmp/p910nd-pid-original.XXXXXX";
+	char alias[] = "/tmp/p910nd-pid-alias.XXXXXX";
+	char contents[8] = {0};
+	int fd;
+
+	fd = mkstemp(original);
+	assert(fd >= 0);
+	assert(write(fd, "keep", 4) == 4);
+	assert(close(fd) == 0);
+
+	fd = mkstemp(alias);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	assert(unlink(alias) == 0);
+	assert(link(original, alias) == 0);
+
+	errno = 0;
+	assert(p910nd_open_pidfile(alias, geteuid()) == -1);
+	assert(errno == EINVAL);
+
+	fd = open(original, O_RDONLY);
+	assert(fd >= 0);
+	assert(read(fd, contents, 4) == 4);
+	assert(memcmp(contents, "keep", 4) == 0);
+	assert(close(fd) == 0);
+
+	assert(unlink(alias) == 0);
+	assert(unlink(original) == 0);
+}
+
+static void
+test_pidfile_open_truncates_only_validated_owned_regular_file(void)
+{
+	char path[] = "/tmp/p910nd-pid-safe.XXXXXX";
+	struct stat status;
+	int fd;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	assert(write(fd, "stale", 5) == 5);
+	assert(close(fd) == 0);
+
+	fd = p910nd_open_pidfile(path, geteuid());
+	assert(fd >= 0);
+	assert(fstat(fd, &status) == 0);
+	assert(S_ISREG(status.st_mode));
+	assert(status.st_uid == geteuid());
+	assert(status.st_nlink == 1);
+	assert((status.st_mode & 0777) == 0600);
+	assert(status.st_size == 0);
+	assert(close(fd) == 0);
+
+	assert(unlink(path) == 0);
+}
+
+static void
+test_pidfile_publish_requires_write_and_close_success(void)
+{
+	struct pidfile_test_script script;
+
+	reset_pidfile_script(&script);
+	errno = 0;
+	assert(finish_test_pidfile(&script) == 0);
+	assert(script.write_calls == 1 && script.close_calls == 1);
+	assert(script.unlink_calls == 0);
+	assert(script.written_pid == (pid_t)1234);
+}
+
+static void
+test_pidfile_write_failure_closes_and_unlinks_partial_marker(void)
+{
+	struct pidfile_test_script script;
+
+	reset_pidfile_script(&script);
+	script.write_result = -1;
+	script.write_errno = ENOSPC;
+	script.unlink_result = -1;
+	script.unlink_errno = EACCES;
+	errno = 0;
+	assert(finish_test_pidfile(&script) == -1);
+	assert(errno == ENOSPC);
+	assert(script.write_calls == 1 && script.close_calls == 1);
+	assert(script.unlink_calls == 1);
+	assert(strcmp(script.unlinked_path, "/tmp/p910nd-test.pid") == 0);
+}
+
+static void
+test_pidfile_close_failure_unlinks_marker(void)
+{
+	struct pidfile_test_script script;
+
+	reset_pidfile_script(&script);
+	script.close_result = -1;
+	script.close_errno = EIO;
+	errno = 0;
+	assert(finish_test_pidfile(&script) == -1);
+	assert(errno == EIO);
+	assert(script.write_calls == 1 && script.close_calls == 1);
+	assert(script.unlink_calls == 1);
+}
+
+static void
+test_pidfile_write_error_remains_primary_when_close_also_fails(void)
+{
+	struct pidfile_test_script script;
+
+	reset_pidfile_script(&script);
+	script.write_result = -1;
+	script.write_errno = ENOSPC;
+	script.close_result = -1;
+	script.close_errno = EROFS;
+	errno = 0;
+	assert(finish_test_pidfile(&script) == -1);
+	assert(errno == ENOSPC);
+	assert(script.close_calls == 1 && script.unlink_calls == 1);
+}
+
+static void
+test_pidfile_invalid_arguments_fail_before_consuming_stream(void)
+{
+	struct pidfile_test_script script;
+
+	reset_pidfile_script(&script);
+	errno = 0;
+	assert(p910nd_finish_pidfile(NULL, "/tmp/p910nd-test.pid", 1234,
+		scripted_pidfile_write, scripted_pidfile_close,
+		scripted_pidfile_unlink, &script) == -1);
+	assert(errno == EINVAL);
+	assert(script.write_calls == 0 && script.close_calls == 0);
+	assert(script.unlink_calls == 0);
+}
+
+int
+main(void)
+{
+	int sockets[2];
+	char received[2];
+	const char payload[2] = {'o', 'k'};
+	const char byte = 'x';
+	struct sigaction action;
+
+	test_pidfile_metadata_requires_private_single_link_regular_file();
+	test_pidfile_open_rejects_symlink_without_truncating_target();
+	test_pidfile_open_rejects_hard_link_before_truncation();
+	test_pidfile_open_truncates_only_validated_owned_regular_file();
+	test_lock_metadata_requires_owned_private_regular_inode();
+	test_lock_open_rejects_symbolic_links();
+	test_lock_metadata_detects_hard_link_aliases();
+	test_accept_retries_transient_connection_errors();
+	test_io_retries_interrupted_calls();
+	test_io_would_block_is_transient();
+	test_read_interest_stops_after_stream_error();
+	test_zero_length_write_progress_contract();
+	test_eof_completion_waits_for_buffer_drain();
+	test_byte_counters_do_not_overflow_signed_int();
+	test_monotonic_timespec_policy();
+	test_select_fd_bounds_are_checked_before_fd_set();
+
+	test_pidfile_publish_requires_write_and_close_success();
+	test_pidfile_write_failure_closes_and_unlinks_partial_marker();
+	test_pidfile_close_failure_unlinks_marker();
+	test_pidfile_write_error_remains_primary_when_close_also_fails();
+	test_pidfile_invalid_arguments_fail_before_consuming_stream();
+
+	assert(signal(SIGPIPE, SIG_DFL) != SIG_ERR);
+	assert(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
+	assert(write(sockets[0], payload, sizeof(payload)) == (ssize_t)sizeof(payload));
+	assert(read(sockets[1], received, sizeof(received)) == (ssize_t)sizeof(received));
+	assert(memcmp(payload, received, sizeof(payload)) == 0);
+
+	assert(p910nd_install_sigpipe_policy() == 0);
+	assert(sigaction(SIGPIPE, NULL, &action) == 0);
+	assert(action.sa_handler == SIG_IGN);
+
+	assert(close(sockets[1]) == 0);
+	errno = 0;
+	assert(write(sockets[0], &byte, sizeof(byte)) == -1);
+	assert(errno == EPIPE);
+	assert(close(sockets[0]) == 0);
+	puts("p910nd lock-file and PID-file safety policies: PASS");
+	return 0;
+}
