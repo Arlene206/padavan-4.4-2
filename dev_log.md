@@ -1,3 +1,12 @@
+## 2026-11-30 — Bound comgt command-line and environment paths
+
+- Fixed-buffer device and script paths accepted external COMGTDEVICE, -d and positional argv values with unchecked strcpy. The fallback loader also concatenated /etc/comgt/ plus the filename without checking combined capacity.
+- A 1023-byte script filename fits scriptfile but cannot fit beside the fallback prefix; unchecked concatenation could overflow scriptfilepath. The old sprintf("Script file: %s", scriptfile) could overflow msg even when the filename itself fit.
+- Switched these copies/joins to bounded string policy calls. Overlong device/script paths now produce a clear error and return before being used; status logging is bounded with a safe fallback.
+- Added GNU89/Werror/ASan/UBSan exact-fit/overflow/canary path composition tests and source contracts. Exact-head Actions pending.
+
+---
+
 ## 2026-11-30 — Bound comgt PRINT and EXEC output composition
 
 - `doprint()` appended arbitrary repeated script string expansions to global `msg[1024]` via unchecked `strcat`; enough fragments could overwrite adjacent globals. Numeric output used `sprintf(string,...)` then the same unsafe append.

@@ -349,6 +349,30 @@ static void test_command_output_composition_boundaries(void)
     assert(errno == EOVERFLOW && strcmp(guarded.data, "1234567") == 0);
 }
 
+
+static void test_path_buffer_composition_boundaries(void)
+{
+    struct guarded_buffer guarded;
+
+    guarded.before = 0xa5;
+    guarded.after = 0x5a;
+    assert(comgt_string_copy(guarded.data, sizeof(guarded.data), "/etc/") == 0);
+    assert(comgt_string_append(guarded.data, sizeof(guarded.data), "abc") == 0);
+    assert(strcmp(guarded.data, "/etc/abc") == 0);
+    errno = 0;
+    assert(comgt_string_append(guarded.data, sizeof(guarded.data), "123") == -1);
+    assert(errno == EOVERFLOW);
+    assert(strcmp(guarded.data, "/etc/abc") == 0);
+    assert(guarded.before == 0xa5 && guarded.after == 0x5a);
+
+    guarded.data[0] = '\0';
+    assert(comgt_string_copy(guarded.data, sizeof(guarded.data), "1234567") == 0);
+    errno = 0;
+    assert(comgt_string_append(guarded.data, sizeof(guarded.data), "8") == -1);
+    assert(errno == EOVERFLOW);
+    assert(strcmp(guarded.data, "1234567") == 0);
+}
+
 int main(void)
 {
     test_modem_buffer_boundaries();
@@ -364,11 +388,13 @@ int main(void)
     test_token_append_preserves_capacity_and_terminator();
     test_token_append_rejects_invalid_destinations();
     test_command_output_composition_boundaries();
+    test_path_buffer_composition_boundaries();
     puts("comgt bounded modem GET buffer regression: PASS");
     puts("comgt bounded string composition policy regression: PASS");
     puts("comgt nonblocking serial select/read regression: PASS");
     puts("comgt WAITFOR pattern bounds and matcher regression: PASS");
     puts("comgt bounded token parser regression: PASS");
     puts("comgt command/output composition bounds regression: PASS");
+    puts("comgt command-line path bounds regression: PASS");
     return 0;
 }

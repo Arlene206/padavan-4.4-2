@@ -1604,8 +1604,12 @@ int main(int argc,char **argv) {
 
   //Load up the COMGT device env variable if it exists
   devenv = getenv("COMGTDEVICE");
-  if (devenv != NULL && strlen(devenv))
-    strcpy(device,devenv);
+  if (devenv != NULL && strlen(devenv)) {
+    if(comgt_string_copy(device,sizeof(device),devenv)!=0) {
+      fprintf(stderr,"COMGTDEVICE path is too long\n");
+      return(1);
+    }
+  }
   else
     strcpy(device,"-");
 
@@ -1642,7 +1646,10 @@ int main(int argc,char **argv) {
         vmsg(msg);
         break;
       case 'd':
-        strcpy(device,optarg);
+        if(comgt_string_copy(device,sizeof(device),optarg)!=0) {
+          fprintf(stderr,"COM device path is too long\n");
+          return(1);
+        }
         //opendevice();
         break;
       case 'e':
@@ -1674,9 +1681,14 @@ int main(int argc,char **argv) {
     }
   }
   if(optind<argc) {
-    strcpy(scriptfile,argv[optind++]);
-    sprintf(msg,"Script file: %s",scriptfile);
-    vmsg(msg);
+    if(comgt_string_copy(scriptfile,sizeof(scriptfile),argv[optind++])!=0) {
+      fprintf(stderr,"Script file path is too long\n");
+      return(1);
+    }
+    if(comgt_string_appendf(msg,sizeof(msg),"Script file: %s",scriptfile)==0)
+      vmsg(msg);
+    else
+      vmsg("Script path is too long to display");
   }
 
   char * code;
@@ -1706,12 +1718,15 @@ int main(int argc,char **argv) {
       //scriptfile[0] = '\0';
     }
     if((fp=fopen(scriptfile,"r"))==NULL) {
-		strcpy(scriptfilepath,"/etc/comgt/");
-		strcat(scriptfilepath,scriptfile);
-		if((fp=fopen(scriptfilepath,"r"))==NULL) {
-      		sprintf(msg,"Could not open scriptfile \"%s\".\n",scriptfile);
-      		serror(msg,1);
-		}
+      if(comgt_string_copy(scriptfilepath,sizeof(scriptfilepath),"/etc/comgt/")!=0 ||
+         comgt_string_append(scriptfilepath,sizeof(scriptfilepath),scriptfile)!=0) {
+        fprintf(stderr,"Script file path is too long\n");
+        return(1);
+      }
+      if((fp=fopen(scriptfilepath,"r"))==NULL) {
+        fprintf(stderr,"Could not open scriptfile \"%s\".\n",scriptfile);
+        return(1);
+      }
     }
     i=strlen(script);
     if(i) {

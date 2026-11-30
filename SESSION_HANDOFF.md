@@ -2,31 +2,30 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Parent main for this slice: `08d0fa8578114a57634f575ce684f35142c03f39`; direct-to-main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Startup recovery is complete; do not repeat it.
-- Complete-tree commits with one parent and one non-forced expected-SHA main ref update; no branches/PRs.
+- Repository: Arlene206/padavan-4.4-2. Parent main for this slice: 4ce38b6e7a1777ace0b9dd612f9f45a4f1179145. Direct-to-main only. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never write to it. PR #1 remains closed/unmerged. Startup recovery is complete; do not repeat it.
+- Multi-file commits use one complete tree and one non-forced expected-SHA main update. No branches/PRs.
 
 ## Recent exact-SHA evidence
 
-- On `08d0fa8578114a57634f575ce684f35142c03f39`: comgt host regression #46499043930 PASS; AI handoff contract #46499043671 PASS; MiniUPnP UDP #46499043970, NFQUEUE #46499043902, select #46499043810, and 802.1x #46499043594 PASS; Process inventory #46499043922 PASS.
-- Same-SHA XY-C1 #46499043593 was at Build (job #142131676653) at last poll; TRX and artifact steps remained pending. Same-SHA NVRAM transaction boundary audit #46499043945 (job #142131682567) was still in progress.
-- Earlier WAITFOR/matcher exact host PASS #46498614635 and AI docs PASS #46498614629 on `8c12727870a78cfa3fd5fd2e3a9d6b65ff6a200d`.
+- On 4ce38b6e7a1777ace0b9dd612f9f45a4f1179145: comgt host #46499605999 completed/success; AI handoff #46499606060 completed/success; XY-C1 #46499606028 in_progress; Process inventory #46499606244 completed/success; NVRAM audit #46499627974 in_progress.
+- Prior 08d0fa8578114a57634f575ce684f35142c03f39 comgt host #46499043930 PASS and AI docs #46499043671 PASS. Earlier WAITFOR host #46498614635 PASS.
+- XY-C1 must pass production-input detection, Build, TRX and artifact on one exact SHA before claiming firmware L3.
 
 ## Active task
 
-- Fixed two more externally controlled concatenation paths in comgt: `doprint()` previously concatenated arbitrary script string expansions into global `msg[1024]` with unchecked `strcat`; `doscript()` prepended `"exec "` to a script-provided command using unchecked copy/append, allowing a 1023-byte command to overflow `msg` by five bytes.
-- Route PRINT string and numeric fragments through bounded string append/format helpers. Route EXEC prefix plus command through bounded copy/append; overlong combined commands fail closed before calling the shell.
-- Fix a separate empty-LOG bug: `msg[strlen(msg)-1]` indexed before the array when the formatted message was empty. Guard the newline test with `msg[0]`.
-- Add host regression for exact-fit and over-limit command/output composition, canaries, and source contracts. Exact-head Actions pending.
+- Fixed unchecked PRINT and EXEC command composition: repeated PRINT fragments and EXEC's "exec " prefix plus a full-length script command could overflow global msg[1024]. PRINT now uses bounded append/format; EXEC uses bounded copy/append. Empty LOG no longer indexes msg[-1].
+- Now bounding external CLI/environment paths: COMGTDEVICE, -d, positional script filename, and fallback /etc/comgt/<script> path used unchecked fixed-buffer copies/appends. The fallback prefix also makes near-capacity script filenames overflow. The script filename status message is now bounded as well.
+- Overlong device/script paths fail closed before path use; a long but valid script filename can still run even if its verbose status string must use a generic fallback.
 
 ## Verification boundary
 
-- Prior comgt parser/serial/WAITFOR/token C regression and source contract PASS on `08d0fa8578114a57634f575ce684f35142c03f39` (host run #46499043930).
-- This commit adds bounded PRINT/EXEC composition and empty-LOG safety; its own exact-head host run must PASS before L2.
-- XY-C1 on `08d0fa8578114a57634f575ce684f35142c03f39` was at Build at last poll; the new source commit needs its own production input detection, Build, TRX and artifact on one SHA before L3. No MIPS/uClibc runtime, actual modem or physical router L4 claim.
+- Parent 4ce38b6e7a1777ace0b9dd612f9f45a4f1179145 exact-head comgt and AI workflow statuses above should be refreshed; its XY Build is not a validation of this new source commit.
+- New command-line path tests and source contract are included in the same GNU89/Werror/ASan/UBSan host runner. Exact-head host/AI must PASS before L2.
+- New source commit requires same-SHA XY production-input detection, Build, TRX and artifact before L3. No MIPS/uClibc runtime, modem hardware or physical router L4 claim.
 
 ## Exact first action for the next GPT
 
-Fetch live main; inspect this exact SHA's comgt host/source contract and AI docs, then inspect XY-C1 Build/TRX/artifact. If target CI remains pending, continue another independent userland security/stability slice. Do not repeat startup recovery or touch the frozen backup.
+Fetch live main; inspect exact-head comgt host/source contract and AI docs, then XY-C1 Build/TRX/artifact. If target CI remains pending, continue another independent userland security/stability slice. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

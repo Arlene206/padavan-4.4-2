@@ -190,6 +190,31 @@ for marker in ("test_command_output_composition_boundaries",
                "comgt command/output composition bounds regression"):
     require(marker in TEST, f"command/output regression is missing {marker}")
 
+
+main_match = re.search(r"(?m)^int main\(int argc,char \*\*argv\)\s*\{", SOURCE)
+require(main_match is not None, "main definition is missing")
+main_body = SOURCE[main_match.start():]
+compact_main = re.sub(r"\s+", "", main_body)
+require("comgt_string_copy(device,sizeof(device),devenv)" in compact_main,
+        "COMGTDEVICE is copied without a destination bound")
+require("comgt_string_copy(device,sizeof(device),optarg)" in compact_main,
+        "-d device argument is copied without a destination bound")
+require("comgt_string_copy(scriptfile,sizeof(scriptfile),argv[optind++])" in compact_main,
+        "script filename argument is copied without a destination bound")
+require('comgt_string_appendf(msg,sizeof(msg),"Script file: %s",scriptfile)' in main_body,
+        "script filename status message is not formatted with a bound")
+require('comgt_string_copy(scriptfilepath,sizeof(scriptfilepath),"/etc/comgt/")' in main_body and
+        "comgt_string_append(scriptfilepath,sizeof(scriptfilepath),scriptfile)" in compact_main,
+        "fallback /etc/comgt path is assembled without bounds")
+for unsafe in ("strcpy(device,devenv)", "strcpy(device,optarg)",
+               "strcpy(scriptfile,argv[optind++])",
+               'strcpy(scriptfilepath,"/etc/comgt/")',
+               "strcat(scriptfilepath,scriptfile)"):
+    require(unsafe not in compact_main, f"unbounded command-line path operation remains: {unsafe}")
+for marker in ("test_path_buffer_composition_boundaries",
+               "/etc/abc", "command-line path bounds regression"):
+    require(marker in TEST, f"path composition regression is missing {marker}")
+
 for marker in ("capacity - used - 1", "memmove(buffer + used, suffix, suffix_length)",
                "(size_t)written >= available", "errno = EOVERFLOW"):
     require(marker in STRING_POLICY, f"string policy is missing {marker}")
