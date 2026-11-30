@@ -1,3 +1,11 @@
+## 2026-12-01 — Preserve COMGT format-string whitespace in source contracts
+
+- Exact COMGT run #46505352279 on `41bb8afec119c4be85e781dc8e3b1d4c64f8843d` passed the shell/C regressions, including the bounded GET, string, serial I/O, WAITFOR, token, command/path, COM-device and long-diagnostic tests. The checker then falsely rejected `printwhere()`: its whitespace compaction also removed the significant space inside the C format string `"@%04d "`.
+- The same whole-function compaction would also corrupt the space-bearing diagnostic labels in `dodump()` and `serror()`. Keep whitespace-insensitive matching for non-literal call structure, but verify those format-bearing calls against the original function text.
+- No production source changed. Exact-head COMGT source-contract rerun is pending. XY-C1 Build, TRX verification and artifact upload completed successfully on production-input SHA `f59ed04bff8a1653d3a6cb9ddeb70ff779c9dd06` (run #46503842297; artifact 15418413774). Physical hardware L4 is not verified.
+
+---
+
 ## 2026-11-30 — Repair COMGT source-checker quoting
 
 - Exact COMGT run #46504707520 on `9bf6f72fc30697a8f78316b4e70f0a8a9dce2917` passed all shell/C regressions, including bounded modem GET, string composition, serial I/O, WAITFOR, token parsing, command/output and path bounds, script-COM handling, and long diagnostic truncation. The checker then stopped at a Python `SyntaxError` in `scripts/check_comgt_get_buffer.py:275` caused by over-escaped quotes in an expected C source fragment.
