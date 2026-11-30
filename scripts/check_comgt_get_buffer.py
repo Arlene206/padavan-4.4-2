@@ -10,6 +10,7 @@ POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_get_buffer_policy.h").read_text()
 STRING_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_string_policy.h").read_text()
 IO_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_io_policy.h").read_text()
 WAITFOR_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_waitfor_policy.h").read_text()
+TOKEN_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_token_policy.h").read_text()
 TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy_test.c").read_text()
 RUNNER = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh").read_text()
 WORKFLOW = (ROOT / ".github/workflows/comgt-get-buffer.yml").read_text()
@@ -134,6 +135,28 @@ for marker in ("test_waitfor_pattern_boundaries",
                "errno == E2BIG", "errno == EOVERFLOW",
                "WAITFOR pattern bounds and matcher regression"):
     require(marker in TEST, f"WAITFOR regression is missing {marker}")
+
+
+token_match = re.search(r"(?m)^int gettoken\(void\)\s*\{", SOURCE)
+require(token_match is not None, "gettoken definition is missing")
+token_end = SOURCE.index("\n/* shitfaced recursive value parser", token_match.start())
+gettoken = SOURCE[token_match.start():token_end]
+compact_gettoken = re.sub(r"\s+", "", gettoken)
+require('#include "comgt_token_policy.h"' in SOURCE,
+        "production source does not include the bounded token policy")
+require(compact_gettoken.count("comgt_token_append(token,sizeof(token),&tokenp,") == 2,
+        "both operator and ordinary tokens must use bounded append")
+require("script[pc]!='\\0'" in compact_gettoken,
+        "ordinary token parsing must stop at the script terminator")
+require("token[tokenp++]" not in gettoken and "token[tokenp]" not in gettoken,
+        "unbounded direct token writes remain")
+for marker in ("*used >= capacity - 1", "token[*used] = '\\0'",
+               "errno = EOVERFLOW", "errno = EINVAL"):
+    require(marker in TOKEN_POLICY, f"token policy is missing {marker}")
+for marker in ("test_token_append_preserves_capacity_and_terminator",
+               "test_token_append_rejects_invalid_destinations",
+               "errno == EOVERFLOW", "bounded token parser regression"):
+    require(marker in TEST, f"token parser regression is missing {marker}")
 
 for marker in ("capacity - used - 1", "memmove(buffer + used, suffix, suffix_length)",
                "(size_t)written >= available", "errno = EOVERFLOW"):

@@ -45,6 +45,7 @@
 #include "comgt_string_policy.h"
 #include "comgt_io_policy.h"
 #include "comgt_waitfor_policy.h"
+#include "comgt_token_policy.h"
 
 
 
@@ -349,14 +350,18 @@ void skiptoken(void) {
 
 /* Parse script[pc] to get next statement.  Resolve comments and labels... */
 int gettoken(void) {
-  int tokenp=0;
+  size_t tokenp=0;
+  unsigned char ch;
+
   skipspaces();
+  token[0]=0;
   if(script[pc]=='=' || script[pc]=='<' || script[pc]=='>' || script[pc]=='!') {
-    token[0]=0;
     while(script[pc]=='=' || script[pc]=='<' || script[pc]=='>' || script[pc]=='!') {
-      token[tokenp++]=script[pc++];
+      if(comgt_token_append(token,sizeof(token),&tokenp,
+                            (unsigned char)script[pc])!=0)
+        serror("Token too long",5);
+      pc++;
     }
-    token[tokenp]=0;
     return(0);
   }
   if(script[pc]=='#') {
@@ -374,15 +379,15 @@ int gettoken(void) {
     pc++;
     return(0);
   }
-  while(script[pc]!=' ' && script[pc]!='\n' &&
+  while(script[pc]!='\0' && script[pc]!=' ' && script[pc]!='\n' &&
         script[pc]!='\t' && script[pc]!='(') {
-    token[tokenp]=script[pc++];
-    if(token[tokenp]>='A' && token[tokenp]<='Z') {
-      token[tokenp]=token[tokenp]-'A'+'a';
-    }
-    if(tokenp++==MAXTOKEN-1) serror("Token too long",5);
+    ch=(unsigned char)script[pc];
+    if(ch>='A' && ch<='Z')
+      ch=(unsigned char)(ch-'A'+'a');
+    if(comgt_token_append(token,sizeof(token),&tokenp,ch)!=0)
+      serror("Token too long",5);
+    pc++;
   }
-  token[tokenp]=0;
   if(strcmp(token,"then")==0) return(gettoken()); /* Ignore then for if */
   return(0);
 }

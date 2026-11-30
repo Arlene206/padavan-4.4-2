@@ -7,6 +7,7 @@
 #include "../comgt_string_policy.h"
 #include "../comgt_io_policy.h"
 #include "../comgt_waitfor_policy.h"
+#include "../comgt_token_policy.h"
 
 struct guarded_buffer {
     unsigned char before;
@@ -272,6 +273,57 @@ static void test_waitfor_sliding_window_and_partial_prefix(void)
     assert(errno == EINVAL);
 }
 
+
+struct guarded_token_buffer {
+    unsigned char before;
+    char value[5];
+    unsigned char after;
+};
+
+static void test_token_append_preserves_capacity_and_terminator(void)
+{
+    struct guarded_token_buffer guarded;
+    size_t used = 0;
+    const char *word = "ABCDE";
+    size_t i;
+
+    guarded.before = 0xa5;
+    guarded.after = 0x5a;
+    guarded.value[0] = '\0';
+    for (i = 0; i < sizeof(guarded.value) - 1; ++i)
+        assert(comgt_token_append(guarded.value, sizeof(guarded.value),
+                                  &used, (unsigned char)word[i]) == 0);
+    assert(used == sizeof(guarded.value) - 1);
+    assert(strcmp(guarded.value, "ABCD") == 0);
+    errno = 0;
+    assert(comgt_token_append(guarded.value, sizeof(guarded.value),
+                              &used, (unsigned char)word[4]) == -1);
+    assert(errno == EOVERFLOW);
+    assert(used == sizeof(guarded.value) - 1);
+    assert(strcmp(guarded.value, "ABCD") == 0);
+    assert(guarded.before == 0xa5 && guarded.after == 0x5a);
+}
+
+static void test_token_append_rejects_invalid_destinations(void)
+{
+    char token[2] = "";
+    size_t used = 0;
+
+    errno = 0;
+    assert(comgt_token_append(NULL, sizeof(token), &used, 'x') == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(comgt_token_append(token, 0, &used, 'x') == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(comgt_token_append(token, sizeof(token), NULL, 'x') == -1);
+    assert(errno == EINVAL);
+    assert(comgt_token_append(token, sizeof(token), &used, 'x') == 0);
+    errno = 0;
+    assert(comgt_token_append(token, sizeof(token), &used, 'y') == -1);
+    assert(errno == EOVERFLOW && strcmp(token, "x") == 0);
+}
+
 int main(void)
 {
     test_modem_buffer_boundaries();
@@ -284,9 +336,12 @@ int main(void)
     test_waitfor_pattern_boundaries();
     test_waitfor_incremental_and_case_insensitive_match();
     test_waitfor_sliding_window_and_partial_prefix();
+    test_token_append_preserves_capacity_and_terminator();
+    test_token_append_rejects_invalid_destinations();
     puts("comgt bounded modem GET buffer regression: PASS");
     puts("comgt bounded string composition policy regression: PASS");
     puts("comgt nonblocking serial select/read regression: PASS");
     puts("comgt WAITFOR pattern bounds and matcher regression: PASS");
+    puts("comgt bounded token parser regression: PASS");
     return 0;
 }

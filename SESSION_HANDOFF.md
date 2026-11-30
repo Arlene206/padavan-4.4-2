@@ -2,30 +2,29 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Parent main for this slice: `8b0279ab414cf91ab4910d52388cabcde5f77245`; direct-to-main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Startup recovery is complete; do not repeat it.
-- Multi-file commits use a complete tree and one non-forced expected-SHA main update. No branches or PRs.
+- Repository: `Arlene206/padavan-4.4-2`. Parent main for this slice: `8c12727870a78cfa3fd5fd2e3a9d6b65ff6a200d`; direct-to-main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged. Startup recovery is complete; do not repeat it.
+- One complete Git tree and one non-forced expected-SHA main update per multi-file commit; no branches or PRs.
 
 ## Recent exact-SHA evidence
 
-- Comgt nonblocking serial select/read C regression plus prior GET/string/rpipe tests compiled and passed GNU89/`-Wall -Wextra -Werror`/ASan/UBSan on `8b0279ab414cf91ab4910d52388cabcde5f77245`; exact host workflow #46497664872 PASS.
-- AI handoff contract #46497359664 PASS on the ancestor product SHA `3725e377299151b6379646ec674c0d6d5b5b6787`.
-- Same production-source XY-C1 #46497664863 on `8b0279ab414cf91ab4910d52388cabcde5f77245` was queued at the last poll; ancestor product run #46497359787 was still in Build with TRX/artifact pending. No L3 claim.
-- Earlier host checker false-negative was corrected in `8b0279ab414cf91ab4910d52388cabcde5f77245`; exact host run #46497664872 is SUCCESS.
+- WAITFOR/matcher commit `8c12727870a78cfa3fd5fd2e3a9d6b65ff6a200d`: comgt host regression #46498614635 PASS, including the C policy regression under GNU89/Werror/ASan/UBSan and the source contract. AI handoff docs #46498614629 PASS; MiniUPnP UDP #46498614606, NFQUEUE #46498614595, select #46498614694 and 802.1x #46498615613 PASS.
+- Same-SHA XY-C1 #46498615004 and Process inventory #46498614764 were still in progress; Build/TRX/artifact and final inventory results pending. Same-SHA NVRAM audit #46498614615 was also in progress.
+- The previous source-level I/O fix (#3725e377) had a host false-negative only in the checker; correction commit `8b0279ab414cf91ab4910d52388cabcde5f77245` resulted in comgt host run #46497664872 PASS.
 
 ## Active task
 
-- comgt `dowaitfor()` copied script-provided match strings (up to 1023 bytes) into 80-byte rows with unchecked `strcpy`, and incremented an index into a fixed 20-row array without a count guard. Both pattern length and count could corrupt the stack. Its sliding receive window was also compared before enough bytes arrived, reading uninitialized stack bytes.
-- Added a bounded matcher state: at most 20 non-empty patterns of up to 79 bytes, explicit count/length metadata, a fully initialized 127-byte rolling window, and length-checked comparisons. ASCII case-insensitive matching remains available.
-- Added GNU89/Werror/ASan/UBSan regressions for max pattern/count, overflow, empty values, canaries, incremental matching, case folding and sliding-window behavior. Exact-head host and XY-C1 verification pending.
+- comgt `gettoken()` had a bounded operator-token path defect: runs of `=`, `<`, `>` or `!` were appended to the fixed `token[MAXTOKEN]` array with no length check, then terminated at `token[tokenp]`. Normal identifiers had a guard, but the operator branch could write past the array.
+- Added one shared bounded token append helper and routed both operator and ordinary token parsing through it. Ordinary token parsing now also terminates safely at the script NUL byte. Overflow rejects the token before writing outside the destination.
+- Added GNU89/Werror/ASan/UBSan token boundary/canary/invalid-argument regressions and source/workflow contracts. Exact-head host and target verification pending.
 
 ## Verification boundary
 
-- The previous nonblocking serial I/O helper regression compiled and passed all C suites on `8b0279ab414cf91ab4910d52388cabcde5f77245`; corrected exact-head host run #46497664872 PASS. This commit's WAITFOR regression must pass on its own exact SHA before L2 is claimed.
-- Same-SHA XY-C1 must complete production-input detection, Build, TRX validation and artifact upload before L3. No MIPS/uClibc runtime, real modem or physical router L4 claim.
+- WAITFOR pattern/count/rolling-window regression passed on `8c127278...`; this token slice must pass on its exact SHA before L2 is claimed.
+- XY-C1 #46498615004 is the same production-source SHA and must pass source-change detection, Build, TRX and artifact upload before firmware L3. No MIPS/uClibc runtime, modem hardware or physical router L4 claim.
 
 ## Exact first action for the next GPT
 
-Fetch live main; inspect exact-head comgt host/source contract, AI docs and XY-C1 production Build/TRX/artifact. If target CI remains pending, continue another independent userland security/stability slice. Do not repeat startup recovery or touch the frozen backup.
+Fetch live main; inspect exact-head comgt test/source contract, AI docs, XY-C1 Build/TRX/artifact and the pending process/NVRAM checks. If target jobs remain pending, continue another independent userland stability/security fix. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

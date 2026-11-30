@@ -10,6 +10,7 @@ on:
       - "trunk/user/comgt-0.32/comgt_string_policy.h"
       - "trunk/user/comgt-0.32/comgt_io_policy.h"
       - "trunk/user/comgt-0.32/comgt_waitfor_policy.h"
+      - "trunk/user/comgt-0.32/comgt_token_policy.h"
       - "trunk/user/comgt-0.32/tests/**"
   pull_request:
     paths:
@@ -20,6 +21,7 @@ on:
       - "trunk/user/comgt-0.32/comgt_string_policy.h"
       - "trunk/user/comgt-0.32/comgt_io_policy.h"
       - "trunk/user/comgt-0.32/comgt_waitfor_policy.h"
+      - "trunk/user/comgt-0.32/comgt_token_policy.h"
       - "trunk/user/comgt-0.32/tests/**"
 
 permissions:

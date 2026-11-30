@@ -1,3 +1,11 @@
+## 2026-11-30 — Bound comgt operator and ordinary token parsing
+
+- `gettoken()` already bounded ordinary identifiers, but its special operator path appended arbitrarily long runs of `=`, `<`, `>` and `!` directly into fixed `token[MAXTOKEN]`, then wrote a terminator at the unbounded index. A crafted script operator sequence could overflow the parser token buffer.
+- Added a shared token append helper that checks room for both the byte and terminating NUL before writing; both operator and ordinary token branches now use it. Ordinary parsing stops at script NUL rather than reading beyond the logical input.
+- Added GNU89/Werror/ASan/UBSan capacity/canary/invalid-input tests and exact source/workflow contracts. Exact-head Actions pending.
+
+---
+
 ## 2026-11-30 — Bound comgt WAITFOR patterns and rolling matcher
 
 - `dowaitfor()` copied script-provided match strings (up to the global 1023-byte limit) into 80-byte rows with unchecked `strcpy`, and incremented an index into a fixed 20-row array without a count guard. Excess patterns/lengths could overwrite the stack.
