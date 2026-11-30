@@ -1,3 +1,11 @@
+## 2026-12-01 — Regress the dual-stack mixed-family UDP source-selection contract
+
+- The dual-stack compatibility follow-up restored the prior condition that allows an IPv4 source address to accompany an IPv6 destination while carrying IPv4 `IP_PKTINFO`. The existing IPv6-only fixture cannot exercise this mixed-family branch because it deliberately removes the IPv4 macro.
+- Added a second fixture that includes the production `libbb/udp_io.c` translation unit with both packet-info families enabled and checks the exact ancillary level/type/source address for IPv4-source→IPv6-destination, plus the IPv6-source→IPv6-destination path. It is wired into the XY-C1 push trigger and GNU89/Werror/ASan/UBSan job.
+- On the preceding production SHA `efdcfed9e56f33628462789f7a34cf38645e45d0`, the IPv6-only source regression passed; XY-C1 was still building at `Build XY-C1` and TRX/artifact were pending. The dual-stack fixture's exact-head run remains pending.
+
+---
+
 ## 2026-12-01 — Preserve existing dual-stack IPv4-source send semantics
 
 - Review of the IPv6-only packet-info fix found that its new IPv4 send branch had become narrower than the original dual-stack condition: an IPv4 source paired with an IPv6 destination had previously received the IPv4 `IP_PKTINFO` ancillary record. Restored the original family-selection condition when `IP_PKTINFO` is defined, and kept the IPv6 branch as an `else if` in dual-stack builds; when the IPv4 macro is absent, the IPv6-only branch remains a standalone `if`.
