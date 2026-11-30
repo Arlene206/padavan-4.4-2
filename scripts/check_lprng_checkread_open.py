@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pin LPRng Checkread to nonblocking open, descriptor validation and blocking restore."""
+"""Pin LPRng Checkread FIFO safety and Checkwrite errno preservation."""
 
 from pathlib import Path
 
@@ -35,6 +35,19 @@ assert "flags & ~O_NONBLOCK" in policy
 assert "stat(path" not in policy
 assert "lstat(" not in policy
 
+
+checkwrite_start = source.index("\\nint Checkwrite(")
+checkwrite_end = source.index("\\nint Checkwrite_timeout(", checkwrite_start)
+checkwrite = source[checkwrite_start:checkwrite_end]
+assert "lprng_checkwrite_get_flags(fd, &mask, &err)" in checkwrite
+assert "mask = fcntl( fd, F_GETFL, 0 )" not in checkwrite
+policy_compact = "".join(policy.split())
+assert "lprng_checkwrite_get_flags(intfd,int*flags,int*saved_errno)" in policy_compact
+assert "*saved_errno=errno" in policy_compact
+assert "test_checkwrite_get_flags_preserves_failure_errno" in test
+assert "saved_error == EBADF" in test
+assert "errno == EBADF" in test
+
 for marker in (
     "test FIFO",
     "mkfifo(fifo",
@@ -50,4 +63,4 @@ for marker in (
     else:
         assert marker in test, marker
 
-print("LPRng Checkread nonblocking regular-file source contract: PASS")
+print("LPRng Checkread and Checkwrite source contracts: PASS")

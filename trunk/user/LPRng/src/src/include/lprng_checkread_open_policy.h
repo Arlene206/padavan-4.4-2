@@ -36,4 +36,28 @@ lprng_checkread_restore_blocking(int fd)
 	return fcntl(fd, F_SETFL, flags & ~O_NONBLOCK);
 }
 
+/*
+ * Capture F_GETFL failures before Checkwrite() logging and descriptor cleanup
+ * can replace errno. On success, leave the caller's saved error untouched.
+ */
+static int
+lprng_checkwrite_get_flags(int fd, int *flags, int *saved_errno)
+{
+	int result;
+
+	if (!flags || !saved_errno) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	result = fcntl(fd, F_GETFL, 0);
+	if (result < 0) {
+		*saved_errno = errno;
+		return -1;
+	}
+
+	*flags = result;
+	return 0;
+}
+
 #endif /* LPRNG_CHECKREAD_OPEN_POLICY_H */

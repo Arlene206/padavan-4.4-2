@@ -74,6 +74,32 @@ expect_error(const char *path, int expected_errno)
 	assert(errno == expected_errno);
 }
 
+
+static void
+test_checkwrite_get_flags_preserves_failure_errno(void)
+{
+	int fd, flags = -1, saved_error = EDOM;
+
+	fd = open("/dev/null", O_WRONLY);
+	assert(fd >= 0);
+	assert(lprng_checkwrite_get_flags(fd, &flags, &saved_error) == 0);
+	assert((flags & O_ACCMODE) == O_WRONLY);
+	assert(saved_error == EDOM);
+	assert(close(fd) == 0);
+
+	saved_error = 0;
+	errno = 0;
+	assert(lprng_checkwrite_get_flags(-1, &flags, &saved_error) == -1);
+	assert(errno == EBADF);
+	assert(saved_error == EBADF);
+
+	saved_error = EDOM;
+	errno = 0;
+	assert(lprng_checkwrite_get_flags(-1, NULL, &saved_error) == -1);
+	assert(errno == EINVAL);
+	assert(saved_error == EDOM);
+}
+
 int
 main(void)
 {
@@ -84,6 +110,8 @@ main(void)
 	char *root;
 	unsigned int before, after, i;
 	int fd, flags;
+
+	test_checkwrite_get_flags_preserves_failure_errno();
 
 	root = mkdtemp(template);
 	assert(root != NULL);
@@ -131,6 +159,6 @@ main(void)
 	assert(rmdir(directory) == 0);
 	assert(rmdir(root) == 0);
 
-	puts("LPRng Checkread rejects FIFOs without blocking and preserves regular-file reads: PASS");
+	puts("LPRng Checkread FIFO safety and Checkwrite errno preservation: PASS");
 	return 0;
 }

@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current main base for this slice: `4240a11e6d698dbdd809ac95abfc27c65d5f3a2b`.
+- Repository: `Arlene206/padavan-4.4-2`; current main base for this slice: `c9f28be77130e9772b4fe8961dbdb2a93cf33fa3`.
 - Startup recovery completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not write it. PR #1 remains closed/unmerged.
 - FRP archive extraction production source is on `efd37cde924b523317c09f55387f9e5599875d81`; checker corrections are on descendants `afd347656f829cf234a895151cd38801836e4378` and `509c99cfc94f97388ad8b325c3652f74de16e37c`.
 
@@ -14,21 +14,22 @@
 
 ## Active task
 
-- Fix a BusyBox transport feature-guard defect in `libbb/udp_io.c`: the outer `#ifndef IP_PKTINFO` fallback previously disabled `recvmsg`/IPv6 ancillary parsing and `sendmsg`/IPv6 source selection even if `ENABLE_FEATURE_IPV6` and `IPV6_PKTINFO` were available. DHCPv6 then lacks the receive interface index and rejects valid Replies at the `sin6_scope_id` check in an IPv6-capable build whose headers omit the IPv4-only `IP_PKTINFO` extension.
-- The current slice keeps the message-control path whenever either packet-info family exists, allocates/parses only available control records, and adds an ASan/UBSan regression that compiles the actual production `udp_io.c` translation unit with a test `libbb.h` that hides IPv4 `IP_PKTINFO` but retains IPv6 packet info. It exercises receive scope/address, send source selection and IPv6 socket-option setup.
+- LPRng `Checkwrite()` lost the actual `fcntl(F_GETFL)` failure errno: it marked the operation failed but left its saved `err` at the earlier open-time value, then cleanup restored that stale errno for the caller.
+- This slice routes the flag query through `lprng_checkwrite_get_flags()`, which captures errno immediately on failure without changing the saved value on success. GNU89 host regression covers a valid descriptor, `EBADF`, and invalid arguments; the existing Checkread FIFO/symlink regression remains intact.
+- The earlier BusyBox UDP transport fix remains in main: IPv6-only ancillary support and legacy dual-stack IPv4-source-to-IPv6-destination behavior are covered by actual-production-source fixtures. Exact XY-C1 #46472408495 passed both host fixtures; Build was in progress at last poll, TRX/artifact pending.
 
 ## Verification boundary
 
 - FRP L2 passed on exact source-contract SHA `509c99cfc94f97388ad8b325c3652f74de16e37c`; XY-C1 L3 passed on product SHA `efd37cde924b523317c09f55387f9e5599875d81`.
-- U2EC #46471115998 and AI handoff #46471115827 passed on `cde7ac488a7fcb414ae708ddd1832954b01e22a5`.
-- On `efdcfed9e56f33628462789f7a34cf38645e45d0`, AI handoff, storage/hotplug, MiniUPnP UDP/NFQUEUE/select, DHCPv6 IA, process inventory and 802.1x workflows passed. XY-C1 #46471564832 passed the IPv6-only fixture and remained at `Build XY-C1`.
-- On `5f29275f63e1d20136e48df6069e600b2979cf1f`, dual-stack production-source fixture, MiniUPnP select/NFQUEUE/UDP, 802.1x and process inventory passed. AI handoff #46472408429 failed only because `REFACTOR_ROADMAP.md` was 131229 UTF-8 bytes, 157 above its 131072-byte cap; this commit reduces the row. USB storage, process lifecycle, NVRAM and XY-C1 were still running at last poll.
-- XY-C1 #46472408495 passed ancillary bounds, IPv6-only and dual-stack packet-info host tests; firmware Build was in progress, TRX/artifact pending.
-- Physical router L4, MIPS/uClibc runtime variants and live DHCPv6 interoperability remain unverified.
+- U2EC #46471115998 and AI handoff #46471115827 passed on `cde7ac488a7fcb414ae708ddd1832954b01e22a5`; XY-C1 #46470102747 passed Build/TRX/artifact on U2EC production SHA `4240a11e6d698dbdd809ac95abfc27c65d5f3a2b`.
+- BusyBox IPv6-only and dual-stack actual-source packet-info fixtures passed in XY-C1 #46472408495 on `5f29275f63e1d20136e48df6069e600b2979cf1f`. Build XY-C1 was IN_PROGRESS at last check and TRX/artifact pending; do not claim L3 until those steps pass on the same production-source SHA.
+- AI handoff size correction `c9f28be77130e9772b4fe8961dbdb2a93cf33fa3` reduced the roadmap to 130247 bytes; exact AI handoff #46473082006 PASS.
+- LPRng Checkread FIFO workflow #46450143082 passed on checker-correction SHA `431ab00e4d344466cf7d251dffecf5281c52bde0`. New Checkwrite errno regression, source contract and same-source XY-C1 verification are pending.
+- Physical router L4, all target uClibc runtime variants and live DHCPv6 interoperability remain unverified.
 
 ## Exact first action for the next GPT
 
-Check exact-head Actions for the current main SHA. Confirm AI handoff docs pass the roadmap byte cap, and check XY-C1 host regressions, firmware Build, TRX and artifact. Then continue with an independent userland stability/security defect without repeating startup recovery or touching the backup branch.
+Check this commit's LPRng Checkread/Checkwrite workflow: source contract, GNU89/Werror/ASan/UBSan compile, and FIFO/regular-file plus Checkwrite errno tests must all pass. Check exact-head XY-C1 and require Build, TRX and artifact upload on the same production-source SHA; this rebuild also covers the BusyBox UDP transport fixes. Diagnose the first causal failure without weakening assertions, then continue another independent userland stability/security slice. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

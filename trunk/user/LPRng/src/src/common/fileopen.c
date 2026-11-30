@@ -158,8 +158,7 @@ int Checkwrite( const char *file, struct stat *statb, int rw, int create,
 #endif
 	} else if( nodelay ){
 		/* turn off nonblocking */
-		mask = fcntl( fd, F_GETFL, 0 );
-		if( mask == -1 ){
+		if( lprng_checkwrite_get_flags(fd, &mask, &err) < 0 ){
 			LOGERR(LOG_ERR) "Checkwrite: fcntl F_GETFL of '%s' failed", file);
 			status = -1;
 		} else if( mask & NONBLOCK ){

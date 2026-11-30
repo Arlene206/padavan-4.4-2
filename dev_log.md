@@ -1,3 +1,11 @@
+## 2026-12-01 — Preserve LPRng Checkwrite F_GETFL errno
+
+- `Checkwrite()` saved `errno` after `open()`, but a later `fcntl(F_GETFL)` failure only set the failure status. Its final cleanup restored the stale open-time errno, hiding the descriptor-flag error.
+- Added `lprng_checkwrite_get_flags()` to capture the F_GETFL failure errno before logging/cleanup. Production Checkwrite uses it; GNU89 regression covers a valid descriptor, invalid-descriptor `EBADF`, and invalid arguments. Existing Checkread FIFO/symlink behavior is retained.
+- Checkread FIFO regression #46450143082 PASS on checker-correction SHA `431ab00e`. BusyBox IPv6-only and dual-stack fixtures PASS on `5f29275f`; XY-C1 Build/TRX/artifact were pending at last poll. New exact LPRng and XY-C1 checks pending on this commit.
+
+---
+
 ## 2026-12-01 — Restore roadmap UTF-8 byte-limit compliance
 
 - AI handoff #46472408429 on `5f29275f63e1d20136e48df6069e600b2979cf1f` failed only because `REFACTOR_ROADMAP.md` was 131229 UTF-8 bytes, 157 above the 131072-byte hard limit.
