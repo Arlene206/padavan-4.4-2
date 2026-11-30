@@ -169,5 +169,6 @@ unset RM_STORAGE_TAR_FAIL_ON
 if ! run_backup; then echo "backup retry after cleanup failure did not recover" >&2; exit 1; fi
 [ ! -e "$RM_STORAGE_TAR_PATH" ] || { echo "backup retry left the plaintext tarball behind" >&2; exit 1; }
 [ -s "$sandbox/private/storage.tar.bz2" ] || { echo "backup retry lost its compressed archive" >&2; exit 1; }
+echo "MTD storage backup failure and integrity regression: PASS"
 echo "MTD storage backup cleanup failure and retry regression: PASS"
 

@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Latest main parent for the MTD backup cleanup-status slice: `4a195731f7d3417122ab5d8482df85406d9fdb24`; MTD save retry + source contract #46344413835 PASS on this SHA. AI handoff #46344413891, MiniUPnP UDP #46344413922, NFQUEUE #46344413845, 802.1x #46344413858 and select #46344413837 PASS. TTYD XY-C1 #46343099111 PASS including Build/TRX/artifact. MTD product-source XY-C1 #46344246991 on production-source ancestor `e5e3c06f` remains IN_PROGRESS at Build; TRX/artifact pending.
+- Latest main parent for the MTD test-output compatibility correction: `54d95861986278f7af998ec0813b995708ec70f1`; exact MTD save+backup workflow #46345174714 PASS, AI docs #46345174681 PASS, MiniUPnP select #46345174732 PASS, 802.1x #46345174690 PASS, MiniUPnP UDP #46345174743 PASS and NFQUEUE #46345174762 PASS. USB hotplug #46344952958 failed only in its final independent source contract because the new MTD backup fixture had replaced the legacy `MTD storage backup failure and integrity regression` PASS marker; all preceding USB/storage runtime and caller-graph steps passed. The marker is restored below. XY-C1 #46344952721 is IN_PROGRESS at Build XY-C1; TRX/artifact pending.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; the root `BACKUP_BRANCH_DO_NOT_TOUCH.md` was read. Do not modify it.
 - Remote branch inventory contains only `main` and the named frozen backup.
 - Legacy PR #1 is closed and unmerged. All 13 changed paths were reviewed against current main: CA-failure propagation, OpenSSL 3 EVP_MAC helper, package integration and associated tests/workflow already exist on main in later or stronger form; no port is required. Do not develop on the legacy PR branch.
@@ -52,13 +52,13 @@ Fix MTD backup success-status loss when plaintext archive cleanup fails:
 - Extend `trunk/user/scripts/tests/mtd_storage_backup_failure.sh` with an `rm` fault injection that fails only the second `$tmp` removal (the final cleanup after tar creation), requires CLI status 1 while preserving the compressed archive, then retries and verifies the plaintext tar is removed.
 - Extend `scripts/check_mtd_storage_save.py` and `.github/workflows/mtd-storage-save-retry.yml` so both the existing MTD save retry and backup failure/integrity/cleanup fixtures run on each relevant change. The workflow now includes the backup test in both push and pull_request path filters, so test-only PR changes cannot silently skip the regression.
 - `.github/workflows/xy-c1-firmware-validation.yml` already tracks `mtd_storage.sh`; this production source slice needs same-SHA Build, TRX verification and artifact upload.
+- A separate USB hotplug caller-graph run #46344952958 reached its last static checker and failed solely because that checker still expects the earlier backup-fixture success marker; restoring the old marker at the end of the same fixture preserves the newer cleanup-specific marker and makes both test contracts coexist.
 ## Verification boundary
 
-- Parent main SHA for this MTD backup cleanup slice: `4a195731f7d3417122ab5d8482df85406d9fdb24`.
-- Exact MTD save-retry workflow #46344413835 PASS on parent: shell syntax, injected flash-write failure/nonzero exit, successful retry, unchanged-save suppression and Python source/CLI contract all passed. AI docs #46344413891, MiniUPnP UDP #46344413922, NFQUEUE #46344413845, 802.1x #46344413858 and MiniUPnP select #46344413837 PASS.
-- TTYD XY-C1 #46343099111 PASS for Build, TRX and artifact upload. MTD XY-C1 #46344246991 on production-source ancestor `e5e3c06f` remains IN_PROGRESS at Build; TRX/artifact pending. The new backup production code needs a fresh exact-SHA XY-C1 run.
-- Exact MTD host workflow #46344952681 on parent `0bcf948b` PASS: script/save/backup syntax, save-failure/retry/unchanged-save, backup partial-find/compression/size/integrity checks, injected final-tar cleanup failure/recovery and Python contract all succeeded. AI docs #46344952875, MiniUPnP select #46344952697, UDP #46344952773, NFQUEUE #46344952667, 802.1x #46344952712, GPIO #46344952819, HTTPD #46344952718 and Process inventory #46344952693 PASS. USB hotplug #46344952958 is IN_PROGRESS. Same-SHA XY-C1 #46344952721 is IN_PROGRESS in the pre-build router regression sequence; Build/TRX/artifact are pending. No local shell execution, BusyBox-target test or physical storage operation is claimed.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Legacy PR #1 remains closed/unmerged and preservation-only.
+- Exact MTD save+backup workflow #46345174714 on parent `54d95861` PASS; AI docs #46345174681, MiniUPnP select #46345174732, UDP #46345174743, NFQUEUE #46345174762 and 802.1x #46345174690 PASS.
+- USB hotplug #46344952958 FAILED only at `scripts/check_storage_safe_remove.py`: its established contract still requires the literal `MTD storage backup failure and integrity regression` in the backup test; the new cleanup regression replaced that one marker. All preceding USB tests, including MTD backup integrity/runtime and cleanup-failure/retry, passed. This commit restores both success messages; rerun the exact USB workflow.
+- Same-SHA product-source XY-C1 #46344952721 is IN_PROGRESS at Build XY-C1; TRX verification and artifact upload remain pending. The firmware source SHA includes the MTD backup cleanup change.
+- No local shell/BusyBox-target test, physical storage write or router L4 is claimed. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Legacy PR #1 remains closed/unmerged and preservation-only.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, including the source/test/build baseline, current branch tip, relevant exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
@@ -70,10 +70,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Confirm the new exact-SHA MTD workflow rerun after this PR path-filter correction still passes both save and backup regressions; the parent test run #46344952681 already passed all shell, runtime and Python-contract steps.
-2. Inspect the same SHA's XY-C1 firmware detector, Build XY-C1, TRX verification and artifact upload for `mtd_storage.sh`; pending or skipped steps are not PASS.
-3. If both gates pass, continue with a different userland reliability/security defect. If either fails, diagnose the exact log and fix atomically without weakening regression expectations.
-4. Do not repeat the completed MTD save retry, Redsocks country-zone, ttyd port-zero, infosvr transaction-ID, Networkmap, p910nd or LPRng changes. Preserve the frozen backup.
+1. Verify the MTD and USB hotplug workflows triggered by the restored legacy backup PASS marker; require the MTD save/backup tests and USB's full storage caller-graph contract to pass.
+2. Poll XY-C1 #46344952721 until Build, TRX verification and artifact upload complete; all three must PASS before claiming product-build verification.
+3. If both gates pass, continue with another userland reliability/security defect. If either fails, diagnose the exact job log and fix atomically without weakening tests.
+4. Do not repeat the completed MTD save/backup fixes, Redsocks country-zone, ttyd port-zero, infosvr transaction-ID, Networkmap, p910nd or LPRng work. Preserve the frozen backup.
 ## Mandatory end-of-session handoff checkpoint
 
 Every session MUST perform a handoff checkpoint before ending. If the current handoff, source baseline and first action remain accurate, leave the handoff untouched; never create a no-op commit merely to synchronize documentation.

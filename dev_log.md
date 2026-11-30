@@ -1,3 +1,12 @@
+## 2026-11-30 — Preserve the legacy MTD backup regression marker
+
+- Parent main SHA: `54d95861986278f7af998ec0813b995708ec70f1`; this is a test-fixture compatibility correction plus handoff, roadmap and log updates in one atomic commit.
+- The MTD backup test was extended with a final-tar cleanup-failure/recovery scenario and renamed its terminal success message to `MTD storage backup cleanup failure and retry regression: PASS`. A separate USB hotplug workflow contains an established source contract that checks for the original literal `MTD storage backup failure and integrity regression`; its #46344952958 run passed all preceding hotplug/storage tests and failed only at this final source-contract assertion.
+- Restored the original success marker at the end of the same fully completed test, immediately before the new cleanup-specific marker. Both messages are emitted only after the entire fixture passes, so neither falsely advertises partial success.
+- On parent `54d95861`, MTD save+backup workflow #46345174714 PASS; AI docs #46345174681, MiniUPnP select #46345174732, UDP #46345174743, NFQUEUE #46345174762 and 802.1x #46345174690 PASS. The prior USB failure #46344952958 was solely a stale cross-workflow message assertion, not a product/runtime test failure.
+- This test-only commit triggers new MTD and USB workflows; exact-SHA results are pending. XY-C1 #46344952721 remains IN_PROGRESS at Build XY-C1 with TRX/artifact pending for the MTD product-source ancestor.
+
+---
 ## 2026-11-30 — Include MTD backup regression in pull-request path filters
 
 - Parent main SHA: `0bcf948bd9299e1849e0e60a554f2e53da67ad56`; this one-file CI trigger correction and its handoff/roadmap/log status form one atomic documentation/CI commit.
