@@ -64,6 +64,16 @@ if required_dir 700 /tmp/.httpd-private; then
 fi
 [ "$mkdir_calls" -eq 3 ] && [ "$chmod_calls" -eq 2 ] || exit 9
 
+# /var/run is a required PID/lock namespace after mounting the empty tmpfs.
+mkdir_status=1
+chmod_status=0
+if required_dir 777 /var/run; then
+	echo "required /var/run accepted failed directory creation" >&2
+	exit 10
+fi
+[ "$mkdir_calls" -eq 4 ] && [ "$chmod_calls" -eq 2 ] || exit 11
+mkdir_status=0
+
 # Lock creation is exclusive, private and umask-preserving. Existing files
 # and symlinks are rejected rather than truncated or followed.
 saved_umask=$(umask)

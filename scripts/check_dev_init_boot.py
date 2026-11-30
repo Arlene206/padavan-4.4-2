@@ -82,6 +82,13 @@ required_mounts = (
 for command in required_mounts:
     assert command in normalized, "missing required mount guard: " + command
 
+var_run_guard = normalized.index("required_dir 777 /var/run || exit 1")
+var_mount = normalized.index("required_mount -t tmpfs tmpfs /var -o size=$size_var || exit 1")
+mdev_scan = normalized.index("mdev -s || exit 1")
+assert var_mount < var_run_guard < mdev_scan, (
+    "the mandatory PID/lock directory must be provisioned before device coldplug")
+assert "mkdir -p -m 777 /var/run" not in normalized
+
 for path in ("/tmp/rc_notification", "/tmp/rc_action_incomplete",
              "/tmp/.httpd-private"):
     assert any(line.endswith(path + " || exit 1") and

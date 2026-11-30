@@ -86,6 +86,7 @@ required_dir 700 /tmp/rc_notification || exit 1
 required_dir 700 /tmp/rc_action_incomplete || exit 1
 
 required_mount -t tmpfs tmpfs /var   -o size=$size_var || exit 1
+required_dir 777 /var/run || exit 1
 
 required_dir 755 /dev/pts || exit 1
 required_mount -t devpts devpts /dev/pts || exit 1
@@ -102,7 +103,6 @@ mkdir -p -m 777 /var/private
 mkdir -p -m 700 /var/empty
 mkdir -p -m 777 /var/lib
 mkdir -p -m 777 /var/log
-mkdir -p -m 777 /var/run
 mkdir -p -m 777 /var/tmp
 mkdir -p -m 777 /var/spool
 mkdir -p -m 777 /var/lib/misc
