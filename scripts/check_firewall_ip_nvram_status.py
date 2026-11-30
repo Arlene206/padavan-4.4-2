@@ -182,7 +182,7 @@ for gate in (position for position in range(len(filter_builder))
     cleanup = filter_builder[gate:gate + 650]
     assert "(void)fclose(fp);" in cleanup
     assert "firewall_abort_core_restore_after_staging_failure();" in cleanup
-    assert "firewall_rule_file_remove(ipt_file);" in cleanup
+    assert "(void)firewall_remove_rule_file(ipt_file, \"Firewall rule file\");" in cleanup
     assert "return -1;" in cleanup
 nat_builder = body(SOURCE, "ipt_nat_rules(char *man_if")
 assert "int vts_status, saved_errno;" in nat_builder
@@ -192,7 +192,7 @@ nat_gate = nat_builder.index("if (vts_status != 0)")
 nat_cleanup = nat_builder[nat_gate:nat_gate + 650]
 assert "(void)fclose(fp);" in nat_cleanup
 assert "firewall_abort_core_restore_after_staging_failure();" in nat_cleanup
-assert "firewall_rule_file_remove(ipt_file);" in nat_cleanup
+assert "(void)firewall_remove_rule_file(ipt_file, \"Firewall rule file\");" in nat_cleanup
 assert "return -1;" in nat_cleanup
 assert "firewall_nvram_string_value_status" in POLICY
 for marker in (
