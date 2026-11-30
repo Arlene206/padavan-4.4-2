@@ -1,3 +1,10 @@
+## 2026-11-30 — Correct WSD horizontal-tab test literals
+
+- Post-commit source review caught that the new C helper and regression fixture encoded a backslash-plus-`t` sequence rather than the intended horizontal-tab character. Corrected both character constants and the fixture string before accepting the WSD HTTP framing CI result.
+- No behavior is claimed verified from the initial parser commit; the current exact-head WSD framing workflow is the required compile, sanitizer and source-contract check.
+
+---
+
 ## 2026-11-30 — Parse WSD Content-Length field syntax consistently
 
 - The WSD HTTP parser only recognized the exact spelling `Content-Length: ` (one literal space after the colon). Valid HTTP field values using no optional whitespace or horizontal tab were ignored; in a request containing both a recognized Content-Length and an alternate valid duplicate, that duplicate escaped the parser's duplicate-field rejection.

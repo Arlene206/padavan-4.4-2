@@ -2,32 +2,31 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Current parent for this WSD parser slice: `0e718823964101dbc8b71e13be6c76d618fa608b`; source change, tests, checker and handoff are committed atomically on `main`.
-- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged; the CA-bootstrap/AliDDNS changes on main supersede it.
-- Development remains direct-to-main. Do not create a development branch or PR; use one complete tree, one commit, and non-force expected-SHA ref updates.
+- Repository: `Arlene206/padavan-4.4-2`. The current WSD parser parent is `db2321fa015d1012179c185fad8f4ec545857f85`; the tab-literal correction is committed atomically on `main`.
+- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged; current main supersedes its CA-bootstrap/AliDDNS snapshots.
+- Development remains direct-to-main only: one complete tree, one commit, non-force expected-SHA ref advance; no development branch or PR.
 
 ## Verified milestones
 
-- NAND MTD bad-block write/readback mapping code: `74731a8df40efd75a043ef8f230bcb28a084f9c2`. Exact mapping-policy workflow #46479911888 PASS on descendant `185b142a8c91a84f7fe7a83459dd1c803e66292e`, including GNU89/Werror/ASan/UBSan mapping tests, EEPROM policy, atomic config publication and production integration contract. No physical NAND or L4 claim.
-- p910nd zero-result printer-read pacing fix: exact SIGPIPE/resilience workflow #46480123149 PASS on `0e718823964101dbc8b71e13be6c76d618fa608b`; other same-SHA suites listed in Actions are verified individually.
-- XY-C1 Firmware Validation #46480123156 on `0e718823964101dbc8b71e13be6c76d618fa608b` was IN_PROGRESS at last poll. Build, TRX verification and artifact upload have not been confirmed.
-- Historical LPRng Checkread/Checkwrite #46476148660, Infosvr send-bounds/lifecycle #46478006970 and AI contract #46478007403 passed on their recorded exact SHAs.
+- NAND MTD bad-block write/readback mapping code: `74731a8df40efd75a043ef8f230bcb28a084f9c2`; exact MTD workflow #46479911888 PASS on descendant `185b142a8c91a84f7fe7a83459dd1c803e66292e`, including ASan/UBSan mapping tests and production integration.
+- p910nd zero-result printer-read pacing fix: exact SIGPIPE/resilience workflow #46480123149 PASS on `0e718823964101dbc8b71e13be6c76d618fa608b`.
+- XY-C1 Firmware Validation #46480550132 on the initial WSD parser SHA `db2321fa015d1012179c185fad8f4ec545857f85` was IN_PROGRESS at last poll; Build, TRX and artifact upload are not confirmed.
+- Historical LPRng #46476148660, Infosvr #46478006970 and AI #46478007403 PASS on their recorded exact SHAs.
 
 ## Active task
 
-- WSD HTTP request parsing recognized only the literal header prefix `Content-Length: ` (one space). It ignored standards-valid `Content-Length:12` and `Content-Length:\t12` variants. This could reject valid clients and allowed an alternate-whitespace duplicate to evade the server's duplicate-length check when another canonical Content-Length was present.
-- Added a case-insensitive field recognizer that accepts optional space/tab after the colon, reports malformed Content-Length lookalikes distinctly and leaves unrelated header names untouched. The parser tracks whether the header was already seen separately from the parsed size, then rejects duplicate declarations before consuming body bytes.
-- Added GNU99 host tests for case variants, no-space, horizontal-tab/space, unrelated headers and malformed lookalikes, plus production-source contract assertions. Exact WSD framing CI for this commit is the next required validation.
+- WSD HTTP parser now recognizes Content-Length field names case-insensitively, accepts optional whitespace after the colon, rejects malformed lookalikes and tracks duplicate declarations separately from the numeric value.
+- Immediate review of the first parser commit found that the new C tab literals in the helper/test had one extra escaping layer. This correction changes the policy header, test fixture and checkpoint/log only. The WSD framing CI for the corrected exact SHA must compile and run before the slice is considered verified.
 
 ## Verification boundary
 
-- The current WSD parser change has source-level review and regression code committed. No exact-head Actions result exists yet for this commit; the WSD HTTP-framing workflow must compile/run the ASan/UBSan test and integration checker.
-- Previous p910nd workflow #46480123149 PASS and MTD workflow #46479911888 PASS on the exact descendant SHAs above. The current product firmware run #46480123156 was still in progress at last poll; do not claim L3 without same-SHA Build, TRX and artifact PASS.
-- No physical router or NAND L4 verification was performed.
+- WSD source/test commit `db2321fa015d1012179c185fad8f4ec545857f85` has not yet been accepted as verified; its exact WSD HTTP-framing test workflow was still pending at last poll and the initial tab fixture was malformed. The correction commit triggers fresh exact-head checks.
+- MTD workflow #46479911888 PASS and p910nd workflow #46480123149 PASS on the exact descendant SHAs above. No physical NAND/router L4 result.
+- XY-C1 run #46480550132 was in progress on `db2321fa...`; no same-SHA Build/TRX/artifact claim, and the corrected parser commit will trigger its own target run.
 
 ## Exact first action for the next GPT
 
-Check the `wsdd2 bounded HTTP framing regression` run whose `head_sha` exactly matches current `main`; diagnose any compiler, sanitizer or source-checker failure before proceeding. Check XY-C1 #46480123156 for `0e718823964101dbc8b71e13be6c76d618fa608b`, and require Build, TRX verification and artifact upload on that same product SHA for L3. If either is pending, continue another independent userland stability/security slice. Do not repeat startup recovery or touch the frozen backup.
+Fetch the live main SHA and inspect its exact `wsdd2 bounded HTTP framing regression` run. Require GNU99/Werror/ASan/UBSan plus the production source checker to PASS. Check XY-C1 for corrected product SHA and require Build, TRX and artifact upload on that same SHA before claiming L3. If pending, continue an independent userland fix. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

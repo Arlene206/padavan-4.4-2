@@ -318,7 +318,7 @@ wsd_http_content_length_header_value(const char *line, const char **value)
 
 	cursor = line + sizeof(field) - 1;
 	if (*cursor != ':') {
-		if (*cursor == '\0' || *cursor == ' ' || *cursor == '\\t') {
+		if (*cursor == '\0' || *cursor == ' ' || *cursor == '\t') {
 			errno = EINVAL;
 			return -1;
 		}
@@ -326,7 +326,7 @@ wsd_http_content_length_header_value(const char *line, const char **value)
 	}
 
 	++cursor;
-	while (*cursor == ' ' || *cursor == '\\t')
+	while (*cursor == ' ' || *cursor == '\t')
 		++cursor;
 	*value = cursor;
 	return 1;

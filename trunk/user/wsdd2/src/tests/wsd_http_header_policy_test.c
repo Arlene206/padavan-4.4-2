@@ -75,7 +75,7 @@ test_content_length_header_field_variants(void)
 	assert(strcmp(value, "12") == 0);
 
 	assert(wsd_http_content_length_header_value(
-		"content-length:\\t 12", &value) == 1);
+		"content-length:\t 12", &value) == 1);
 	assert(strcmp(value, "12") == 0);
 
 	assert(wsd_http_content_length_header_value(
