@@ -34,6 +34,7 @@
 #include "wan6_teardown_policy.h"
 #include "wan_ipv6_service_policy.h"
 #include "wan6_identity_policy.h"
+#include "wan6_native_route_policy.h"
 #include "wan_nvram_status_policy.h"
 #include "dhcp_lease_policy.h"
 #include <dhcp6c_duid_file_policy.h>
@@ -1486,6 +1487,62 @@ wan6_identity_stop_sit(void *context)
 	return stop_sit_tunnel();
 }
 
+struct wan6_native_route_delete_context {
+	const char *ifname;
+	const char *gateway;
+};
+
+/*
+ * Delete only the exact route that this startup attempt installed. A broad
+ * per-interface flush would also remove routes learned from RA or owned by
+ * another network component when a later startup step fails.
+ */
+static int
+wan6_native_route_delete(void *opaque, enum wan6_native_route_kind kind)
+{
+	struct wan6_native_route_delete_context *context =
+		(struct wan6_native_route_delete_context *)opaque;
+	int status;
+
+	if (!context || !context->ifname || !context->ifname[0]) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	switch (kind) {
+	case WAN6_NATIVE_ROUTE_STATIC_GATEWAY:
+		if (!context->gateway || !context->gateway[0]) {
+			errno = EINVAL;
+			return EINVAL;
+		}
+		status = eval("ip", "-6", "route", "del",
+			      context->gateway, "dev", (char *)context->ifname);
+		break;
+	case WAN6_NATIVE_ROUTE_STATIC_DEFAULT:
+		if (!context->gateway || !context->gateway[0]) {
+			errno = EINVAL;
+			return EINVAL;
+		}
+		status = eval("ip", "-6", "route", "del", "default",
+			      "via", (char *)context->gateway, "dev",
+			      (char *)context->ifname, "metric", "1");
+		break;
+	case WAN6_NATIVE_ROUTE_DHCP_FALLBACK:
+		status = eval("ip", "-6", "route", "del", "default",
+			      "dev", (char *)context->ifname, "metric", "2048");
+		break;
+	default:
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	if (status != 0)
+		logmessage("WAN IPv6",
+			   "failed to remove newly installed native route kind %d on %s (status=%d)",
+			   (int)kind, context->ifname, status);
+	return status;
+}
+
 #define WAN6_NATIVE_CHECK(operation, description) do { \
 	status = (operation); \
 	if (status != 0) { \
@@ -1498,9 +1555,11 @@ int wan6_up(char *wan_ifname, int unit)
 {
 	int ipv6_type, allow_ra, status, operation_status;
 	int wan_dhcp_enabled = 0, wan_priv_enabled = 0, privacy_enabled = 0;
-	int routes_touched, addresses_touched, radv_touched;
+	int address_added, radv_touched;
 	int autoconf_touched, privacy_touched, dhcp6_start_attempted;
 	int identity_publish_failed, rollback_status;
+	struct wan6_native_route_state native_routes;
+	struct wan6_native_route_delete_context route_delete_context;
 	char wan_addr4_value[INET_ADDRSTRLEN] = {0};
 	char wan_gate4_value[INET_ADDRSTRLEN] = {0};
 	char wan_addr6_value[INET6_ADDRSTRLEN + 5] = {0};
@@ -1512,7 +1571,7 @@ int wan6_up(char *wan_ifname, int unit)
 	char *wan_addr6 = wan_addr6_value, *wan_gate6 = wan_gate6_value;
 	char *wan_addr4 = wan_addr4_value, *wan_gate4 = wan_gate4_value;
 	char addr6_text[INET6_ADDRSTRLEN + 5];
-	char gate6_text[INET6_ADDRSTRLEN];
+	char gate6_text[INET6_ADDRSTRLEN] = {0};
 	const char *failure = "invalid parameters";
 
 	if (!wan_ifname || !*wan_ifname || unit < 0) {
@@ -1667,8 +1726,10 @@ int wan6_up(char *wan_ifname, int unit)
 		return status;
 	}
 
-	routes_touched = 0;
-	addresses_touched = 0;
+	memset(&native_routes, 0, sizeof(native_routes));
+	route_delete_context.ifname = wan_ifname;
+	route_delete_context.gateway = gate6_text;
+	address_added = 0;
 	radv_touched = 0;
 	autoconf_touched = 0;
 	privacy_touched = 0;
@@ -1684,22 +1745,34 @@ int wan6_up(char *wan_ifname, int unit)
 		WAN6_NATIVE_CHECK(control_if_ipv6_radv(wan_ifname, 0),
 				  "disable native static router advertisements");
 
-		addresses_touched = 1;
 		WAN6_NATIVE_CHECK(clear_if_addr6(wan_ifname),
 				  "clear previous native static IPv6 addresses");
-		WAN6_NATIVE_CHECK(eval("ip", "-6", "addr", "add", addr6_text, "dev", wan_ifname),
-				  "add native static IPv6 address");
+		status = eval("ip", "-6", "addr", "add", addr6_text, "dev", wan_ifname);
+		if (status == 0)
+			address_added = 1;
+		WAN6_NATIVE_CHECK(status, "add native static IPv6 address");
 
 		if (*wan_gate6) {
-			routes_touched = 1;
-			WAN6_NATIVE_CHECK(eval("ip", "-6", "route", "add", gate6_text, "dev", wan_ifname),
+			WAN6_NATIVE_CHECK(wan6_native_route_note_add(
+					  &native_routes,
+					  WAN6_NATIVE_ROUTE_STATIC_GATEWAY,
+					  eval("ip", "-6", "route", "add",
+					       gate6_text, "dev", wan_ifname)),
 					  "add native static on-link gateway route");
-			WAN6_NATIVE_CHECK(eval("ip", "-6", "route", "add", "default", "via", gate6_text, "dev", wan_ifname, "metric", "1"),
+			WAN6_NATIVE_CHECK(wan6_native_route_note_add(
+					  &native_routes,
+					  WAN6_NATIVE_ROUTE_STATIC_DEFAULT,
+					  eval("ip", "-6", "route", "add", "default",
+					       "via", gate6_text, "dev", wan_ifname,
+					       "metric", "1")),
 					  "add native static default route");
 		}
 	} else if (ipv6_type == IPV6_NATIVE_DHCP6) {
-		routes_touched = 1;
-		WAN6_NATIVE_CHECK(eval("ip", "-6", "route", "add", "default", "dev", wan_ifname, "metric", "2048"),
+		WAN6_NATIVE_CHECK(wan6_native_route_note_add(
+				  &native_routes,
+				  WAN6_NATIVE_ROUTE_DHCP_FALLBACK,
+				  eval("ip", "-6", "route", "add", "default",
+				       "dev", wan_ifname, "metric", "2048")),
 				  "add native DHCPv6 fallback default route");
 		privacy_touched = 1;
 		WAN6_NATIVE_CHECK(control_if_ipv6_privacy(wan_ifname, privacy_enabled),
@@ -1766,26 +1839,22 @@ native_failed:
 			logmessage("WAN IPv6", "failed to roll back privacy setting (status=%d)",
 				   operation_status);
 	}
-	if (routes_touched) {
-		operation_status = clear_if_route6(wan_ifname);
+	operation_status = wan6_native_route_rollback(
+		&native_routes, wan6_native_route_delete, &route_delete_context,
+		NULL);
+	rollback_status = route_status_accumulate(rollback_status, operation_status);
+	if (operation_status != 0)
+		logmessage("WAN IPv6",
+			   "native route rollback incomplete on %s (status=%d)",
+			   wan_ifname, operation_status);
+	if (address_added) {
+		operation_status = eval("ip", "-6", "addr", "del",
+					addr6_text, "dev", wan_ifname);
 		rollback_status = route_status_accumulate(rollback_status, operation_status);
 		if (operation_status != 0)
-			logmessage("WAN IPv6", "failed to clear partially configured routes (status=%d)",
-				   operation_status);
-	}
-	if (routes_touched || addresses_touched) {
-		operation_status = clear_if_neigh6(wan_ifname);
-		rollback_status = route_status_accumulate(rollback_status, operation_status);
-		if (operation_status != 0)
-			logmessage("WAN IPv6", "failed to clear partially configured neighbours (status=%d)",
-				   operation_status);
-	}
-	if (addresses_touched) {
-		operation_status = clear_if_addr6(wan_ifname);
-		rollback_status = route_status_accumulate(rollback_status, operation_status);
-		if (operation_status != 0)
-			logmessage("WAN IPv6", "failed to clear partially configured addresses (status=%d)",
-				   operation_status);
+			logmessage("WAN IPv6",
+				   "failed to remove native address installed by this startup attempt on %s (status=%d)",
+				   wan_ifname, operation_status);
 	}
 	if (identity_publish_failed) {
 		operation_status = wan6_clear_native_identity_after_rollback(

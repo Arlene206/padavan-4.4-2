@@ -1,3 +1,15 @@
+## 2026-11-30 08:56 CST (UTC+8) — Restrict native WAN IPv6 startup rollback to attempt-owned routes
+
+- Parent main SHA: 610d17c4badcddff889dcdf338f03815eddc841a.
+- Confirmed prior exact-SHA Actions: DNSMasq lifecycle #46332026744 PASS; AI handoff #46332026740, MiniUPnP select #46332026818, NFQUEUE #46332026741, UDP framing #46332026843 and 802.1x #46332026762 PASS. The last product-source XY-C1 build/TRX/artifact passed on 4e6e804709a59ab222909a11b0b862efcff1087e (#46330544680); later commits were test/checker/docs only.
+- Call-path review: full_restart_wan() stops WAN before start_wan(); native stop calls wan6_down() after callback fencing. Boot-time start_wan() is the clean initial path. Inside wan6_up(), however, native failure handling used clear_if_route6() whenever the first route-add was attempted. That broad interface flush could delete routes not installed by this attempt (including RA/default routes) when a route add failed with EEXIST or a later setup step failed.
+- Added typed ownership for native static gateway/default and DHCP fallback routes. A route is marked owned only after successful add; failure cleanup deletes only those exact routes, in reverse order, continues after independent delete errors, and retains failed state for retry. Static address rollback now deletes only the address added by this attempt; broad route/neighbor/address flushes were removed from native failure cleanup.
+- Added GNU89 ASan/UBSan policy tests and a production integration checker; added a dedicated workflow and XY-C1 input path for the new production header.
+- Resulting commit: THIS COMMIT. Exact-SHA WAN native route, WAN DHCP callback, AI handoff, related IPv6 and XY-C1 Build/TRX/artifact outcomes: pending.
+- Physical router/DHCPv6 L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-11-30 12:04 CST (UTC+8) — Update final DNSMasq publisher rollback contract
 
 - Parent main SHA: 51f48f84676f04c4747cea49a80083e5bac37e07.
