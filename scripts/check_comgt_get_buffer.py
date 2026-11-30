@@ -158,6 +158,38 @@ for marker in ("test_token_append_preserves_capacity_and_terminator",
                "errno == EOVERFLOW", "bounded token parser regression"):
     require(marker in TEST, f"token parser regression is missing {marker}")
 
+
+print_match = re.search(r"(?m)^void doprint\(int channel\)\s*\{", SOURCE)
+require(print_match is not None, "doprint definition is missing")
+print_end = SOURCE.index("\nvoid doclose(void)", print_match.start())
+doprint = SOURCE[print_match.start():print_end]
+compact_print = re.sub(r"\s+", "", doprint)
+require("comgt_string_append(msg,sizeof(msg),string)" in compact_print,
+        "PRINT string fragments bypass bounded composition")
+require('comgt_string_appendf(msg,sizeof(msg),"%ld",getvalue())' in compact_print,
+        "PRINT numeric fragments bypass bounded formatting")
+require("strcat(msg,string)" not in compact_print and
+        'sprintf(string,"%ld",getvalue())' not in compact_print,
+        "unbounded PRINT message composition remains")
+require("if(msg[0]&&msg[strlen(msg)-1]=='\\n')" in compact_print,
+        "empty LOG messages can index before the output buffer")
+
+exec_match = re.search(r'(?m)^int doscript\(void\)\s*\{', SOURCE)
+require(exec_match is not None, "doscript definition is missing")
+exec_start = SOURCE.index('else if(strcmp(token,"exec")==0)', exec_match.start())
+exec_end = SOURCE.index('\n    else if(strcmp(token,"exit")==0)', exec_start)
+exec_branch = SOURCE[exec_start:exec_end]
+compact_exec = re.sub(r"\s+", "", exec_branch)
+require('comgt_string_copy(msg,sizeof(msg),"exec ")' in exec_branch and
+        'comgt_string_append(msg,sizeof(msg),string)' in compact_exec,
+        "EXEC prefix/command must use bounded composition")
+require("strcat(msg,string)" not in compact_exec,
+        "unbounded EXEC command composition remains")
+for marker in ("test_command_output_composition_boundaries",
+               "exec ab", "1234567",
+               "comgt command/output composition bounds regression"):
+    require(marker in TEST, f"command/output regression is missing {marker}")
+
 for marker in ("capacity - used - 1", "memmove(buffer + used, suffix, suffix_length)",
                "(size_t)written >= available", "errno = EOVERFLOW"):
     require(marker in STRING_POLICY, f"string policy is missing {marker}")

@@ -1,3 +1,13 @@
+## 2026-11-30 — Bound comgt PRINT and EXEC output composition
+
+- `doprint()` appended arbitrary repeated script string expansions to global `msg[1024]` via unchecked `strcat`; enough fragments could overwrite adjacent globals. Numeric output used `sprintf(string,...)` then the same unsafe append.
+- `doscript()` prepended `"exec "` to a full 1023-byte script command with unchecked `strcpy` + `strcat`, allowing a deterministic five-byte overflow before passing the buffer to `/bin/sh -c`.
+- Switched PRINT string fragments to bounded append and numeric fragments to bounded formatted append. EXEC now uses bounded copy and append, rejecting an overlong combined command before calling the shell.
+- Fixed empty LOG handling: the old `msg[strlen(msg)-1]` accessed before the array when there were no output fragments. It now strips a trailing newline only when the buffer is non-empty.
+- Added GNU89/Werror/ASan/UBSan exact-fit/overflow/canary command composition tests and source contracts. Exact-head Actions pending.
+
+---
+
 ## 2026-11-30 — Bound comgt operator and ordinary token parsing
 
 - `gettoken()` already bounded ordinary identifiers, but its special operator path appended arbitrarily long runs of `=`, `<`, `>` and `!` directly into fixed `token[MAXTOKEN]`, then wrote a terminator at the unbounded index. A crafted script operator sequence could overflow the parser token buffer.

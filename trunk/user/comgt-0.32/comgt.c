@@ -1244,11 +1244,12 @@ void doprint(int channel) {
     else {
       if(script[pc]=='"' || script[pc]=='\'' || script[pc]=='$' ) {
         getstring();
-        strcat(msg,string);
+        if(comgt_string_append(msg,sizeof(msg),string)!=0)
+          serror("Print statement too long",7);
       }
       else {
-        sprintf(string,"%ld",getvalue());
-        strcat(msg,string);
+        if(comgt_string_appendf(msg,sizeof(msg),"%ld",getvalue())!=0)
+          serror("Print statement too long",7);
       }
     }
   }
@@ -1256,7 +1257,7 @@ void doprint(int channel) {
     case 1: printf("%s",msg); fflush(stdout); break;
     case 2: fputs(msg,stderr); break;
     case 3:
-      if(msg[strlen(msg)-1]=='\n') msg[strlen(msg)-1]=0;
+      if(msg[0] && msg[strlen(msg)-1]=='\n') msg[strlen(msg)-1]=0;
       vmsg(msg);
       break;
     case 4:
@@ -1455,8 +1456,9 @@ int doscript(void) {
     }
     else if(strcmp(token,"exec")==0) {
       getstring();
-      strcpy(msg,"exec ");
-      strcat(msg,string); /* Let sh do all the command line work! */
+      if(comgt_string_copy(msg,sizeof(msg),"exec ")!=0 ||
+         comgt_string_append(msg,sizeof(msg),string)!=0)
+        serror("EXEC command too long",7);
       execl("/bin/sh","sh","-c",msg,(char *)0);
       serror("Could not execl /bin/sh!",8);
     }
