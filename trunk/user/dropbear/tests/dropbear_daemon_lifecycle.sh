@@ -273,3 +273,11 @@ if func_ensurekeys; then fail "regular file was accepted as storage directory"; 
 [ "$(cat "$DROPBEAR_STORAGE_DIR")" = "not-a-directory" ] ||
   fail "non-directory storage path was modified"
 echo "Dropbear dangling and non-directory storage path rejection: PASS"
+# Dropbear 2025.87 enables available hardening features by default; do not
+# explicitly disable its configure-time PIE/stack-protector/RELRO probes.
+DROPBEAR_MAKEFILE="$SCRIPT_DIR/../Makefile"
+[ -f "$DROPBEAR_MAKEFILE" ] || fail "Dropbear package Makefile is missing"
+if grep -Fq -- '--disable-harden' "$DROPBEAR_MAKEFILE"; then
+  fail "Dropbear package explicitly disables upstream compiler hardening"
+fi
+echo "Dropbear compiler hardening remains enabled by upstream configure default: PASS"

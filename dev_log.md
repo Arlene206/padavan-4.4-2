@@ -1,3 +1,14 @@
+## 2026-11-29 — Re-enable Dropbear upstream hardening probes
+
+- Parent main SHA: `347b5ecefdc73902962a9b24ea372dd9f5e70e4e`; Dropbear package Makefile, lifecycle regression, process source contract, session handoff and dev log are committed atomically in THIS COMMIT.
+- Dropbear 2025.87's firmware package explicitly passed `--disable-harden`, opting out of upstream configure-time compiler/linker hardening even though the upstream release defaults those feature probes on and detects what the build toolchain supports.
+- Removed the single opt-out and documented why the default probes should remain enabled. All unrelated package configuration flags are unchanged; no target compiler flags were hardcoded, preserving upstream's cross-toolchain feature detection.
+- Added a check to `dropbear_daemon_lifecycle.sh` and `scripts/check_process_lifecycle_integration.py` so either a future package opt-out or a missing regression guard fails the Process workflow.
+- Parent #46339446604 UDPXY parser, #46339446647 AI docs, #46339446613 MiniUPnP select, #46339446653 UDP, #46339446542 NFQUEUE and #46339466611 802.1x passed. Parent Process inventory #46339446559 and NVRAM audit #46339446556 were in progress; XY-C1 #46339446577 was building with TRX/artifact pending. These are not results for this commit.
+- No local cross-build or router L4 is claimed. Next: inspect exact-head Process and XY-C1 runs; require the full Build → TRX → artifact sequence before claiming firmware validation.
+
+---
+
 ## 2026-11-30 — Anchor UDPXY GET parsing to the request-line start
 
 - Parent main SHA: 1d044199f3eb537ed5d97843d7c717ba60e3ab6e; the production parser, GNU89 regression, Python source contract, handoff and development log are committed atomically in THIS COMMIT.

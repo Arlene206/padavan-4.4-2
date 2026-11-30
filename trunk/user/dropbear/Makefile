@@ -22,6 +22,7 @@ ifneq ($(CONFIG_FIRMWARE_INCLUDE_DROPBEAR_FAST_CODE),y)
 TARGET_CFLAGS += -DDROPBEAR_SMALL_CODE
 endif
 
+# Keep Dropbear's configure-time compiler/linker hardening probes enabled.
 CONFIGURE_ARGS += \
 	--disable-lastlog \
 	--disable-utmp \
@@ -31,7 +32,6 @@ CONFIGURE_ARGS += \
 	--disable-loginfunc \
 	--disable-pututline \
 	--disable-pututxline \
-	--disable-harden \
 	--enable-zlib \
 	--enable-bundled-libtom
 

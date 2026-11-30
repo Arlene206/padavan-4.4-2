@@ -3081,3 +3081,16 @@ assert "trunk/user/shared/src/tests/shutils_sync_wait_policy.c" in process_workf
 assert 'ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/shutils-sync-wait-policy"' in process_workflow
 assert "trunk/user/shared/src/shutils_sync_wait_policy.h" in xy_workflow
 print("Synchronous _eval child ownership against PID 1 SIGCHLD reaper: PASS")
+
+# Dropbear's configure-time hardening checks are enabled by default. Keep the
+# firmware package from opting out, and bind the host lifecycle regression to
+# the same packaging contract.
+dropbear_makefile = (root / "trunk/user/dropbear/Makefile").read_text()
+dropbear_lifecycle_test = (
+    root / "trunk/user/dropbear/tests/dropbear_daemon_lifecycle.sh"
+).read_text()
+assert "PKG_VERSION:=2025.87" in dropbear_makefile
+assert "--disable-harden" not in dropbear_makefile
+assert "grep -Fq -- '--disable-harden' \"$DROPBEAR_MAKEFILE\"" in dropbear_lifecycle_test
+assert "Dropbear compiler hardening remains enabled by upstream configure default: PASS" in dropbear_lifecycle_test
+print("Dropbear configure-time hardening remains enabled: PASS")
