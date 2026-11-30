@@ -22,6 +22,7 @@
 
 #include "wsdd.h"
 #include "wsd_select_fd_policy.h"
+#include "wsd_signal_wait_policy.h"
 #include "wsd_hostname_policy.h"
 #include "wsd_netlink_recv_policy.h"
 
@@ -747,6 +748,7 @@ again:
 
 	if (!badep) {
 		int n = 0;
+		struct timeval select_timeout;
 
 		if (setjmp(sigenv))
 			goto end;
@@ -754,7 +756,16 @@ again:
 		do {
 			fd_set rfds = fds;
 
-			n = select(nfds + 1, &rfds, NULL, NULL, NULL);
+			/*
+			 * Bound the signal check-to-select race: a signal delivered
+			 * just before select() must not leave the daemon blocked forever.
+			 * select() mutates timeval, so reset it on every loop pass.
+			 */
+			if (wsd_signal_wait_timeout_reset(&select_timeout) != 0) {
+				n = -1;
+				break;
+			}
+			n = select(nfds + 1, &rfds, NULL, NULL, &select_timeout);
 			DEBUG(3, W, "select: n=%d", n);
 			for (ep = endpoints; n > 0 && ep; ep = ep->next) {
 				if (!FD_ISSET(ep->sock, &rfds))

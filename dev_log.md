@@ -1,3 +1,13 @@
+## 2026-11-30 — Close WSDD2 signal check-to-block race
+
+- Found a lost-wakeup race in WSDD2's main loop: `restart` was checked in the `do/while` condition, then the daemon called `select(..., NULL)`. A stop/restart signal in the gap before the syscall set the flag but could not interrupt the subsequent indefinite wait.
+- Added a one-second per-iteration select timeout and reset its mutable `timeval` before every wait. The loop now rechecks the signal flag after a bounded wakeup; stop/restart may be delayed by at most one second in this race window.
+- Added a GNU89/Werror ASan/UBSan policy test for timeout initialization and reinitialization, plus a source-order contract requiring reset-before-select and a finite timeout. The existing async-signal-safe flag-only handler remains unchanged.
+- Parent SHA `c60401191a607aa40bfbb39baf4b95e940c02f21`: WSDD2 hostname #46435759380, async-signal #46435759377, netlink #46435759630, fd_set #46435759286, Process inventory #46435759287 and AI docs #46435759354 PASS; MiniUPnP UDP #46435759408, NFQUEUE #46435759125, select #46435759375 and 802.1x #46435759372 PASS. NVRAM #46435759703 and XY-C1 #46435759629 were still running.
+- Exact-head signal-wakeup, Process/AI and XY-C1 Build/TRX/artifact remain pending on the new commit. No local compile or hardware L4 is claimed.
+
+---
+
 ## 2026-11-30 — Accept the full Linux hostname boundary in WSDD2
 
 - Found a WSDD discovery edge case in `ip2uri()`: the local array is `HOST_NAME_MAX + 1`, but `gethostname()` was given `sizeof(name) - 1`. On Linux targets with a 64-byte node-name limit, that can reject a legal 64-byte hostname plus its terminator; IPv6 Probe/Resolve reply construction then fails because `ip2uri()` returns NULL.
