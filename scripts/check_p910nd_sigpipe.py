@@ -113,7 +113,7 @@ assert "unlink_fn(path,context)" in pid_policy
 LOCK_POLICY = (ROOT / "trunk/user/p910nd/p910nd_lock_policy.h").read_text()
 assert '#include "p910nd_lock_policy.h"' in SOURCE
 lock_policy = compact_c(LOCK_POLICY)
-assert "#define P910ND_LOCK_MAX_EINTR_RETRIES 8U" in lock_policy
+assert "#defineP910ND_LOCK_MAX_EINTR_RETRIES8U" in lock_policy
 assert "p910nd_lock_apply_with_retry" in lock_policy
 assert "if(saved_errno!=EINTR||retries>=P910ND_LOCK_MAX_EINTR_RETRIES)" in lock_policy
 assert "S_ISREG(mode)" in lock_policy
@@ -130,7 +130,7 @@ lock_source = compact_c(SOURCE[lock_start:lock_end])
 assert "open(lockname,O_CREAT|O_RDWR|O_NOFOLLOW,0600)" in lock_source
 assert "fstat(fd,&status)" in lock_source
 assert "p910nd_lock_file_metadata_valid(status.st_mode,geteuid(),status.st_uid,status.st_nlink)" in lock_source
-lock_apply_start = SOURCE.index("static int p910nd_lock_set_blocking(")
+lock_apply_start = SOURCE.index("static int\\np910nd_lock_set_blocking(")
 lock_apply_end = SOURCE.index("int get_lock(", lock_apply_start)
 lock_apply_source = compact_c(SOURCE[lock_apply_start:lock_apply_end])
 assert "fcntl(fd,F_SETLKW,lock)" in lock_apply_source

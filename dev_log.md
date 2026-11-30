@@ -1,3 +1,11 @@
+## 2026-11-30 — Correct p910nd source-checker whitespace matching
+
+- Parent main SHA: `5acca7aa557987670b06f40116069715b27f0292`.
+- Checker-only follow-up: `compact_c()` removes all whitespace, so the new lock-retry macro contract must compare the compacted token form; the source function-boundary lookup must retain the newline between `static int` and `p910nd_lock_set_blocking()`. Correct both matcher assumptions without changing production code or regression behavior.
+- p910nd workflow #46387045476 and process-lifecycle regression #46387045472 were queued for the parent SHA at last poll; this checker-only repair triggers fresh exact-head checks. Parent timezone, DNSMasq and NVRAM results already recorded above remain bound to their own SHAs.
+
+---
+
 ## 2026-11-30 — Bound p910nd blocking singleton-lock EINTR retries
 
 - Parent main SHA: `5ff7da9e98a2c30c16aac90a98ccd61052cbde84`.
