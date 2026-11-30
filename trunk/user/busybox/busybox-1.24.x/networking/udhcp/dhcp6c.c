@@ -92,7 +92,7 @@ static void client6_recv(void);
 static int client6_recvadvert(const struct dhcp6_if *, struct dhcp6_event *,
 				   struct dhcp6_optinfo *);
 static int client6_recvreply(struct dhcp6_if *, struct dhcp6_event *,
-				  struct dhcp6_optinfo *);
+				  struct dhcp6_optinfo *, uint32_t);
 static struct dhcp6_event *find_event_withid(unsigned int ifid, uint32_t xid);
 static int construct_confdata(const struct dhcp6_if *, struct dhcp6_event *);
 static int construct_reqdata(const struct dhcp6_if *, struct dhcp6_optinfo *,
@@ -1017,7 +1017,8 @@ static void client6_recv(void)
 		client6_recvadvert(ifp, ev, &optinfo);
 		break;
 	case DH6_REPLY:
-		client6_recvreply(ifp, ev, &optinfo);
+		client6_recvreply(ifp, ev, &optinfo,
+				  ntohl(dh6->dh6_xid) & DH6_XIDMASK);
 		break;
 	}
 
@@ -1186,7 +1187,7 @@ static int client6_recvadvert(const struct dhcp6_if *ifp, struct dhcp6_event *ev
 }
 
 static int client6_recvreply(struct dhcp6_if *ifp, struct dhcp6_event *ev,
-				struct dhcp6_optinfo *optinfo)
+				struct dhcp6_optinfo *optinfo, uint32_t xid)
 {
 	struct dhcp6_listval *lv;
 	int state, script_status = 0;
@@ -1231,7 +1232,7 @@ static int client6_recvreply(struct dhcp6_if *ifp, struct dhcp6_event *ev,
 	 * If a kernel operation fails, keep the exchange alive and retry the same
 	 * Reply before running the configuration callback. */
 	if (state != DHCP6S_RELEASE) {
-		ia_status = update_ia(&optinfo->ia_list, ifp, &optinfo->serverID IF_FEATURE_DHCP6_AUTH(, ev->authparam));
+		ia_status = update_ia(&optinfo->ia_list, ifp, &optinfo->serverID, xid IF_FEATURE_DHCP6_AUTH(, ev->authparam));
 		if (dhcp6c_ia_retry_required(ia_status)) {
 			bb_error_msg("DHCPv6 address/prefix application failed (status=%d); retrying event",
 				     ia_status);

@@ -3,6 +3,7 @@
 #define DHCP6C_IA_POLICY_H
 
 #include <errno.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define DHCP6C_IA_CLEANUP_RETRY_DELAY_MS 5000ULL
@@ -163,6 +164,97 @@ static inline int dhcp6c_ia_client_start_allowed(int shutting_down,
 static inline int dhcp6c_ia_restart_ready(int pending_ias, int pending_events)
 {
 	return pending_ias == 0 && pending_events == 0;
+}
+
+/*
+ * Keep server lease deadlines tied to the first accepted processing of a
+ * Reply. The same event/XID can be replayed while IA publication or the
+ * configuration callback is being retried.
+ */
+struct dhcp6c_ia_reply_state {
+	uint32_t xid;
+	uint32_t t1;
+	uint32_t t2;
+	unsigned int xid_valid;
+	unsigned int applied;
+	unsigned int t1_relative;
+	unsigned int t2_relative;
+	unsigned long long received_ms;
+	unsigned long long applied_ms;
+};
+
+static inline int
+dhcp6c_ia_reply_begin(struct dhcp6c_ia_reply_state *state, uint32_t xid,
+		      unsigned long long now_ms)
+{
+	if (state == NULL)
+		return 0;
+	if (state->xid_valid && state->xid == xid)
+		return 0;
+	state->xid = xid;
+	state->t1 = 0U;
+	state->t2 = 0U;
+	state->xid_valid = 1;
+	state->applied = 0;
+	state->t1_relative = 0;
+	state->t2_relative = 0;
+	state->received_ms = now_ms;
+	state->applied_ms = 0ULL;
+	return 1;
+}
+
+static inline int
+dhcp6c_ia_reply_should_skip(const struct dhcp6c_ia_reply_state *state,
+			    uint32_t xid)
+{
+	return state != NULL && state->xid_valid &&
+		state->xid == xid && state->applied;
+}
+
+static inline void
+dhcp6c_ia_reply_mark_applied(struct dhcp6c_ia_reply_state *state,
+			     uint32_t t1, uint32_t t2,
+			     unsigned long long now_ms)
+{
+	if (state != NULL && !state->applied) {
+		state->t1 = t1;
+		state->t2 = t2;
+		state->applied = 1;
+		state->applied_ms = now_ms;
+	}
+}
+
+static inline unsigned long long
+dhcp6c_ia_reply_elapsed_ms(const struct dhcp6c_ia_reply_state *state,
+			   unsigned long long now_ms)
+{
+	if (state == NULL || now_ms <= state->received_ms)
+		return 0ULL;
+	return now_ms - state->received_ms;
+}
+
+static inline unsigned long long
+dhcp6c_ia_reply_elapsed_since_apply_ms(
+	const struct dhcp6c_ia_reply_state *state, unsigned long long now_ms)
+{
+	if (state == NULL || !state->applied || now_ms <= state->applied_ms)
+		return 0ULL;
+	return now_ms - state->applied_ms;
+}
+
+static inline uint32_t
+dhcp6c_ia_lifetime_remaining(uint32_t lifetime,
+			     unsigned long long elapsed_ms,
+			     uint32_t infinite_lifetime)
+{
+	unsigned long long elapsed_seconds;
+
+	if (lifetime == infinite_lifetime)
+		return infinite_lifetime;
+	elapsed_seconds = elapsed_ms / 1000ULL;
+	if (elapsed_seconds >= (unsigned long long)lifetime)
+		return 0U;
+	return lifetime - (uint32_t)elapsed_seconds;
 }
 
 #endif /* DHCP6C_IA_POLICY_H */

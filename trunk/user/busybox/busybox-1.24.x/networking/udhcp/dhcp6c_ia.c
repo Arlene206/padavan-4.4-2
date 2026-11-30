@@ -63,6 +63,7 @@ struct ia {
 	/* common parameters of IA */
 	uint32_t t1;				/* duration for renewal */
 	uint32_t t2;				/* duration for rebind  */
+	struct dhcp6c_ia_reply_state reply; /* lease clock for current Reply */
 
 	/* internal parameters for renewal/rebinding */
 	iastate_t state;
@@ -118,7 +119,7 @@ static const char *iastatestr(iastate_t);
 #endif
 
 static int update_prefix6(struct ia *, struct dhcp6_listval *,
-        struct pifc_list *, const struct dhcp6_if *, struct iactl **);
+        struct pifc_list *, const struct dhcp6_if *, struct iactl **, int);
 static struct iaprefix *find_iaprefix(struct iaprefix_list *,
     struct dhcp6_prefix *, int);
 static int remove_iaprefix(struct iaprefix *, int);
@@ -171,7 +172,7 @@ static int update_authparam(struct ia *ia, struct authparam *authparam)
 #endif /* ENABLE_FEATURE_DHCP6_AUTH */
 
 int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
-	  struct dhcp6_vbuf *serverid
+	  struct dhcp6_vbuf *serverid, uint32_t xid
 	  IF_FEATURE_DHCP6_AUTH(,struct authparam *authparam))
 {
 	int first_error = 0;
@@ -182,6 +183,9 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 	TAILQ_FOREACH(iav, iahead, link) {
 		int ia_error = 0, update_status;
 		int is_renew_or_rebind, is_request, no_binding_found = 0;
+		int new_reply;
+		unsigned long long elapsed_ms;
+		uint32_t t1_delay_seconds;
 
 		/* if we're not interested in this IA, ignore it. */
 		iac = find_iaconf(&ifp->iaconf_list, iav->dh6optype, iav->val_ia.iaid);
@@ -207,6 +211,15 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 		ia = get_ia(ifp, iac, iav, serverid);
 		if (ia == NULL)
 			continue;
+
+		new_reply = dhcp6c_ia_reply_begin(&ia->reply, xid, monotonic_ms());
+		if (!new_reply && dhcp6c_ia_reply_should_skip(&ia->reply, xid)) {
+			/* get_ia() copies zero T1/T2 fields from the Reply. Restore
+			 * locally-derived values cached when this IA was applied. */
+			ia->t1 = ia->reply.t1;
+			ia->t2 = ia->reply.t2;
+			goto nextia;
+		}
 
 #if ENABLE_FEATURE_DHCP6_AUTH
 		/* update authentication parameters */
@@ -270,7 +283,8 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 			switch (siav->lvtype) {
 			case DHCP6_LISTVAL_PREFIX6:
 				/* add or update the prefix */
-				update_status = update_prefix6(ia, siav, &iac->iapd_pif_list, ifp, &ia->ctl);
+				update_status = update_prefix6(ia, siav, &iac->iapd_pif_list,
+						      ifp, &ia->ctl, new_reply);
 				if (update_status != 0) {
 					ia_error = dhcp6c_ia_first_error(ia_error,
 					    errno > 0 ? errno : EIO);
@@ -281,7 +295,8 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 				}
 				break;
 			case DHCP6_LISTVAL_STATEFULADDR6:
-				update_status = update_prefix6(ia, siav, NULL, ifp, &ia->ctl);
+				update_status = update_prefix6(ia, siav, NULL, ifp,
+							      &ia->ctl, new_reply);
 				if (update_status != 0) {
 					ia_error = dhcp6c_ia_first_error(ia_error,
 					    errno > 0 ? errno : EIO);
@@ -335,17 +350,21 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 					ia->t1 = DHCP6_DURATION_INFINITE;
 				else
 					ia->t1 = duration / 2;
+				ia->reply.t1_relative = 1;
 			}
 			if (ia->t2 == 0) {
 				if (duration == DHCP6_DURATION_INFINITE)
 					ia->t2 = DHCP6_DURATION_INFINITE;
 				else
 					ia->t2 = dhcp6c_ia_t2_from_duration(duration);
+				ia->reply.t2_relative = 1;
 			}
 
 			/* make sure T1 <= T2 */
-			if (ia->t1 > ia->t2)
+			if (ia->t1 > ia->t2) {
 				ia->t1 = dhcp6c_ia_t1_from_t2(ia->t2);
+				ia->reply.t1_relative = ia->reply.t2_relative;
+			}
 
 			bb_info_msg("T1(%u) and/or T2(%u) is locally determined",
 						ia->t1, ia->t2);
@@ -360,8 +379,20 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 			bb_info_msg("T1 (%u) or T2 (%u) is too small", ia->t1, ia->t2);
 			ia->t2 = DHCP6_DURATION_MIN;
 			ia->t1 = dhcp6c_ia_t1_from_t2(ia->t2);
+			ia->reply.t1_relative = 1;
+			ia->reply.t2_relative = 1;
 			bb_info_msg(" adjusted to %u and %u", ia->t1, ia->t2);
 		}
+
+		/*
+		 * Server T1 is measured from the first receipt of this Reply.
+		 * Locally-derived T1 is based on remaining preferred lifetime and
+		 * starts only when publication completes.
+		 */
+		elapsed_ms = dhcp6c_ia_reply_elapsed_ms(&ia->reply, monotonic_ms());
+		t1_delay_seconds = ia->reply.t1_relative ? ia->t1 :
+			dhcp6c_ia_lifetime_remaining(ia->t1, elapsed_ms,
+						      DHCP6_DURATION_INFINITE);
 
 		/* set up a timer for this IA. */
 		if (ia->t1 == DHCP6_DURATION_INFINITE) {
@@ -372,10 +403,13 @@ int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
 			if (ia->timer == NULL) {
 				ia->timer = dhcp6_timer_add(ia_timo, ia);
 			}
-			dhcp6_timer_set(ia->t1 * 1000ULL, ia->timer);
+			dhcp6_timer_set((unsigned long long)t1_delay_seconds * 1000ULL,
+					ia->timer);
 		}
 
 		ia->state = IAS_ACTIVE;
+		dhcp6c_ia_reply_mark_applied(&ia->reply, ia->t1, ia->t2,
+					     monotonic_ms());
 
 	  nextia:
 		;
@@ -522,6 +556,8 @@ static int remove_ia(struct ia *ia)
 static struct dhcp6_timer *ia_timo(void *arg)
 {
 	struct ia *ia = (struct ia *)arg;
+	unsigned long long elapsed_ms;
+	uint32_t t2_delay_seconds;
 	int dhcpstate;
 	int event_prepared;
 	unsigned long long request_delay;
@@ -550,8 +586,18 @@ static struct dhcp6_timer *ia_timo(void *arg)
 	case IAS_ACTIVE:
 		ia->state = IAS_RENEW;
 		dhcpstate = DHCP6S_RENEW;
-		/* Preserve the T2 deadline while preparing the Renew exchange. */
-		dhcp6_timer_set((ia->t1 < ia->t2) ? (ia->t2 - ia->t1) * 1000ULL : 0,
+		if (ia->reply.t2_relative) {
+			elapsed_ms = dhcp6c_ia_reply_elapsed_since_apply_ms(
+				&ia->reply, monotonic_ms());
+			t2_delay_seconds = dhcp6c_ia_lifetime_remaining(
+				ia->t2, elapsed_ms, DHCP6_DURATION_INFINITE);
+		} else {
+			elapsed_ms = dhcp6c_ia_reply_elapsed_ms(
+				&ia->reply, monotonic_ms());
+			t2_delay_seconds = dhcp6c_ia_lifetime_remaining(
+				ia->t2, elapsed_ms, DHCP6_DURATION_INFINITE);
+		}
+		dhcp6_timer_set((unsigned long long)t2_delay_seconds * 1000ULL,
 				ia->timer);
 		break;
 	case IAS_RENEW:
@@ -664,14 +710,17 @@ static const char *iastatestr(iastate_t state)
 
 
 static int update_prefix6(struct ia *ia, struct dhcp6_listval *lv,
-		struct pifc_list *pifc,	const struct dhcp6_if * dhcpifp,
-		struct iactl **ctlp)
+		struct pifc_list *pifc, const struct dhcp6_if *dhcpifp,
+		struct iactl **ctlp, int refresh_lease)
 {
 	struct iactl *iac = (struct iactl *)(*ctlp);
 	struct iaprefix *sp;
 	struct dhcp6_prefix pinfo;
 	struct prefix_ifconf *pif;
+	struct dhcp6_prefix install_info;
 	int spcreate = 0;
+	unsigned long long now_ms, elapsed_ms;
+	uint32_t remaining_pltime, remaining_vltime;
 	char p[INET6_ADDRSTRLEN];
 
 	switch (lv->lvtype) {
@@ -730,12 +779,16 @@ static int update_prefix6(struct ia *ia, struct dhcp6_listval *lv,
 		spcreate = 1;
 	}
 
-	/* update the timestamp of update */
-	sp->updatetime_ms = monotonic_ms();
-
-	/* update the prefix according to pinfo */
-	sp->pa.pltime = pinfo.pltime;
-	sp->pa.vltime = pinfo.vltime;
+	/*
+	 * Replaying one Reply is not a new lease grant. Preserve the original
+	 * monotonic origin and lease values for known prefixes; a prefix first
+	 * seen during a retry inherits the original IA Reply timestamp.
+	 */
+	if (refresh_lease || spcreate) {
+		sp->updatetime_ms = ia->reply.received_ms;
+		sp->pa.pltime = pinfo.pltime;
+		sp->pa.vltime = pinfo.vltime;
+	}
 	if (lv->lvtype == DHCP6_LISTVAL_STATEFULADDR6)
 		sp->u.dhcpif = dhcpifp;
 
@@ -748,17 +801,26 @@ static int update_prefix6(struct ia *ia, struct dhcp6_listval *lv,
 	 * interface update fails, update_ia() retries the Reply but any address
 	 * already installed by this partial attempt must still expire on time.
 	 */
-	if (sp->pa.vltime == 0) {
+
+	now_ms = monotonic_ms();
+	elapsed_ms = now_ms > sp->updatetime_ms ?
+		now_ms - sp->updatetime_ms : 0ULL;
+	remaining_pltime = dhcp6c_ia_lifetime_remaining(
+		sp->pa.pltime, elapsed_ms, DHCP6_DURATION_INFINITE);
+	remaining_vltime = dhcp6c_ia_lifetime_remaining(
+		sp->pa.vltime, elapsed_ms, DHCP6_DURATION_INFINITE);
+	if (remaining_vltime == 0) {
 		if (remove_iaprefix(sp, (lv->lvtype == DHCP6_LISTVAL_PREFIX6) ?
 				    D6_OPT_IA_PD : D6_OPT_IA_NA) != 0)
 			return -1;
 		return 0;
 	}
-	if (dhcp6c_ia_prefix_expiry_timer_required(sp->pa.vltime,
+	if (dhcp6c_ia_prefix_expiry_timer_required(remaining_vltime,
 						 DHCP6_DURATION_INFINITE)) {
 		if (sp->timer == NULL)
 			sp->timer = dhcp6_timer_add(iapref_timo, sp);
-		dhcp6_timer_set(sp->pa.vltime * 1000ULL, sp->timer);
+		dhcp6_timer_set((unsigned long long)remaining_vltime * 1000ULL,
+				sp->timer);
 	} else if (sp->timer) {
 		dhcp6_timer_remove(&sp->timer);
 	}
@@ -784,7 +846,10 @@ static int update_prefix6(struct ia *ia, struct dhcp6_listval *lv,
 				if (!dhcp6c_ia_pd_target_needs_apply(
 				    is_dhcp_interface, ifprefix_is_installed(sp, pif)))
 					continue;
-				if (add_ifprefix(sp, &pinfo, pif) != 0)
+				install_info = sp->pa;
+				install_info.pltime = remaining_pltime;
+				install_info.vltime = remaining_vltime;
+				if (add_ifprefix(sp, &install_info, pif) != 0)
 					return -1;
 			}
 		}
@@ -794,7 +859,8 @@ static int update_prefix6(struct ia *ia, struct dhcp6_listval *lv,
 			 * adopt a pre-existing address after an unowned EEXIST.
 			 */
 			if (ifaddrconf(IFADDRCONF_ADD, sp->u.dhcpif->ifname, &sp->pa.addr,
-				 128, sp->pa.pltime, sp->pa.vltime, sp->addr_owned) < 0)
+				 128, remaining_pltime, remaining_vltime,
+				 sp->addr_owned) < 0)
 				return -1;
 			sp->addr_owned = 1;
 		}

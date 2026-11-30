@@ -90,7 +90,15 @@ assert "dhcp6c_ia_retry_required" in policy
 assert "dhcp6c_ia_ifaddr_change_complete" in policy
 assert "dhcp6c_ia_prefix_expiry_timer_required" in policy
 assert "dhcp6c_ia_preferred_lifetime_remaining" in policy
+assert "dhcp6c_ia_reply_begin" in policy
+assert "dhcp6c_ia_reply_should_skip" in policy
+assert "dhcp6c_ia_reply_elapsed_since_apply_ms" in policy
+assert "dhcp6c_ia_lifetime_remaining" in policy
 assert "test_preferred_lifetime_uses_monotonic_elapsed_time" in test
+assert "test_same_reply_retry_preserves_first_monotonic_receipt_time" in test
+assert "test_fully_applied_reply_is_skipped_until_a_new_xid" in test
+assert "test_server_and_local_t2_deadlines_do_not_restart_after_delayed_apply" in test
+assert "struct dhcp6c_ia_reply_state reply;" in ia
 assert "unsigned long long updatetime_ms;" in ia
 assert "time_t updatetime;" not in ia
 pref_duration = function_body(ia, "static uint32_t pref_duration(struct iactl *iac)")
@@ -98,7 +106,7 @@ assert "monotonic_ms()" in pref_duration
 assert "sp->updatetime_ms" in pref_duration
 assert "dhcp6c_ia_preferred_lifetime_remaining(" in pref_duration
 assert "time(NULL)" not in pref_duration
-assert "sp->updatetime_ms = monotonic_ms();" in ia
+assert "sp->updatetime_ms = ia->reply.received_ms;" in ia
 
 assert '#include "dhcp6c_iaid_policy.h"' in config
 assert "dhcp6c_iaid_parse" in iaid_policy
@@ -164,15 +172,19 @@ add_ifprefix = function_body(ia, "static int add_ifprefix(struct iaprefix *iapre
 assert "if (lv->lvtype == DHCP6_LISTVAL_PREFIX6)" in update_prefix
 assert "ifprefix_is_installed(sp, pif)" in update_prefix
 assert "dhcp6c_ia_pd_target_needs_apply(" in update_prefix
-assert "if (add_ifprefix(sp, &pinfo, pif) != 0)" in update_prefix
+assert "if (add_ifprefix(sp, &install_info, pif) != 0)" in update_prefix
 assert "&& spcreate" not in update_prefix
 assert "errno = EINVAL;" in update_prefix
-expiry_policy = update_prefix.index("dhcp6c_ia_prefix_expiry_timer_required(")
+elapsed_timer = update_prefix.index("remaining_vltime = dhcp6c_ia_lifetime_remaining(")
+expiry_policy = update_prefix.index("dhcp6c_ia_prefix_expiry_timer_required(remaining_vltime")
 expiry_timer_add = update_prefix.index("dhcp6_timer_add(iapref_timo, sp)", expiry_policy)
-expiry_timer_set = update_prefix.index("dhcp6_timer_set(sp->pa.vltime * 1000ULL, sp->timer)", expiry_timer_add)
-assert expiry_policy < expiry_timer_add < expiry_timer_set
-assert expiry_timer_set < update_prefix.index("add_ifprefix(sp, &pinfo, pif)")
+expiry_timer_set = update_prefix.index("dhcp6_timer_set((unsigned long long)remaining_vltime * 1000ULL", expiry_timer_add)
+assert elapsed_timer < expiry_policy < expiry_timer_add < expiry_timer_set
+assert expiry_timer_set < update_prefix.index("add_ifprefix(sp, &install_info, pif)")
 assert expiry_timer_set < update_prefix.index("ifaddrconf(IFADDRCONF_ADD,")
+assert "if (refresh_lease || spcreate)" in update_prefix
+assert "sp->updatetime_ms = ia->reply.received_ms;" in update_prefix
+assert "remaining_pltime" in update_prefix and "remaining_vltime" in update_prefix
 zero_lifetime = update_prefix.index("if (sp->pa.vltime == 0)")
 zero_cleanup = update_prefix.index("remove_iaprefix(sp,", zero_lifetime)
 zero_return = update_prefix.index("return 0;", zero_cleanup)
@@ -187,12 +199,19 @@ assert "test_default_ia_timer_ratios_do_not_overflow" in test
 assert "0xfffffffeU" in test and "2000000000U" in test
 
 update_ia = function_body(ia, "int update_ia(struct dhcp6_list *iahead")
+assert "dhcp6c_ia_reply_begin(&ia->reply, xid, monotonic_ms())" in update_ia
+assert "dhcp6c_ia_reply_should_skip(&ia->reply, xid)" in update_ia
+assert "ia->t1 = ia->reply.t1;" in update_ia
+assert "ia->t2 = ia->reply.t2;" in update_ia
+assert "dhcp6c_ia_reply_mark_applied(&ia->reply, ia->t1, ia->t2," in update_ia
+assert "ia->reply.t1_relative" in update_ia
+assert "dhcp6c_ia_lifetime_remaining(ia->t1, elapsed_ms" in update_ia
 assert "int ia_error = 0, update_status;" in update_ia
 assert "dhcp6c_ia_first_error(ia_error" in update_ia
 assert "first_error = dhcp6c_ia_first_error(first_error, ia_error);" in update_ia
 assert "if (ia_error != 0)" in update_ia
 assert update_ia.index("if (ia_error != 0)") < update_ia.index("if (ia->ctl == NULL || !pref_isvalid(ia->ctl))")
-assert update_ia.index("if (ia_error != 0)") < update_ia.index("dhcp6_timer_set(ia->t1 * 1000ULL, ia->timer)")
+assert update_ia.index("if (ia_error != 0)") < update_ia.index("dhcp6_timer_set((unsigned long long)t1_delay_seconds * 1000ULL")
 assert "return first_error;" in update_ia
 
 # Both DHCPv6 option decoders validate lengths before forming the option-end
@@ -304,6 +323,10 @@ assert "dhcp6c_ia_retry_required(ia_status)" in apply_block
 assert "DHCP6C_SCRIPT_RETRY_DELAY_MS" in apply_block
 assert "return -1;" in apply_block
 assert "script_status = dhcp6_script(" in reply
+assert "uint32_t xid" in client
+assert "ntohl(dh6->dh6_xid) & DH6_XIDMASK" in client
+assert "client6_recvreply(ifp, ev, &optinfo," in client
+assert "serverID, xid" in reply
 
 remove_prefix = function_body(ia, "static int remove_iaprefix(struct iaprefix *sp, int type)")
 assert "TAILQ_NEXT(ip, plink)" in remove_prefix
@@ -481,6 +504,9 @@ assert "DHCPv6 timer generation and callback invalidation policy: PASS" in timer
 
 # Keep the IA timer as the owner of T2/Rebind until the exchange is ready.
 ia_timeout = function_body(ia, "static struct dhcp6_timer *ia_timo(void *arg)")
+assert "ia->reply.t2_relative" in ia_timeout
+assert "dhcp6c_ia_reply_elapsed_since_apply_ms(" in ia_timeout
+assert "dhcp6c_ia_lifetime_remaining(" in ia_timeout
 assert "DHCP6C_IA_EVENT_RETRY_DELAY_MS 5000ULL" in policy
 assert "dhcp6c_ia_event_timer_action" in policy
 assert "case IAS_REBIND:" in ia_timeout

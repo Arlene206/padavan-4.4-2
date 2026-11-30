@@ -298,6 +298,60 @@ test_ia_event_timer_is_retained_until_rebind_is_ready(void)
 	assert(dhcp6c_ia_event_timer_action(0, 0, 0) == DHCP6C_IA_EVENT_TIMER_NONE);
 }
 
+static void
+test_same_reply_retry_preserves_first_monotonic_receipt_time(void)
+{
+	struct dhcp6c_ia_reply_state reply = {0};
+
+	assert(dhcp6c_ia_reply_begin(&reply, 0x123456U, 1000ULL));
+	assert(reply.received_ms == 1000ULL);
+	assert(!dhcp6c_ia_reply_begin(&reply, 0x123456U, 7000ULL));
+	assert(reply.received_ms == 1000ULL);
+	assert(dhcp6c_ia_reply_elapsed_ms(&reply, 7000ULL) == 6000ULL);
+	assert(dhcp6c_ia_lifetime_remaining(1800U, 6000ULL, 0xffffffffU) == 1794U);
+	assert(dhcp6c_ia_lifetime_remaining(30U, 29999ULL, 0xffffffffU) == 1U);
+	assert(dhcp6c_ia_lifetime_remaining(30U, 30000ULL, 0xffffffffU) == 0U);
+	assert(dhcp6c_ia_lifetime_remaining(0xffffffffU, ~0ULL, 0xffffffffU) ==
+	       0xffffffffU);
+}
+
+static void
+test_fully_applied_reply_is_skipped_until_a_new_xid(void)
+{
+	struct dhcp6c_ia_reply_state reply = {0};
+
+	assert(dhcp6c_ia_reply_begin(&reply, 0x00abcdefU, 500ULL));
+	assert(!dhcp6c_ia_reply_should_skip(&reply, 0x00abcdefU));
+	dhcp6c_ia_reply_mark_applied(&reply, 360U, 720U, 1500ULL);
+	assert(dhcp6c_ia_reply_should_skip(&reply, 0x00abcdefU));
+	assert(dhcp6c_ia_reply_elapsed_since_apply_ms(&reply, 7500ULL) == 6000ULL);
+	assert(reply.t1 == 360U && reply.t2 == 720U);
+	assert(dhcp6c_ia_reply_begin(&reply, 0x000001U, 9000ULL));
+	assert(!dhcp6c_ia_reply_should_skip(&reply, 0x000001U));
+	assert(reply.received_ms == 9000ULL && reply.applied_ms == 0ULL);
+	assert(reply.t1 == 0U && reply.t2 == 0U);
+	assert(reply.t1_relative == 0U && reply.t2_relative == 0U);
+}
+
+static void
+test_server_and_local_t2_deadlines_do_not_restart_after_delayed_apply(void)
+{
+	struct dhcp6c_ia_reply_state reply = {0};
+	unsigned long long elapsed_reply, elapsed_apply;
+	uint32_t t1_remaining, server_t2_remaining, local_t2_remaining;
+
+	assert(dhcp6c_ia_reply_begin(&reply, 77U, 10000ULL));
+	dhcp6c_ia_reply_mark_applied(&reply, 0U, 2700U, 610000ULL);
+	elapsed_reply = dhcp6c_ia_reply_elapsed_ms(&reply, 1210000ULL);
+	elapsed_apply = dhcp6c_ia_reply_elapsed_since_apply_ms(&reply, 1210000ULL);
+	t1_remaining = dhcp6c_ia_lifetime_remaining(1800U, elapsed_reply, 0xffffffffU);
+	server_t2_remaining = dhcp6c_ia_lifetime_remaining(2700U, elapsed_reply, 0xffffffffU);
+	local_t2_remaining = dhcp6c_ia_lifetime_remaining(2700U, elapsed_apply, 0xffffffffU);
+	assert(t1_remaining == 600U);
+	assert(server_t2_remaining == 1500U);
+	assert(local_t2_remaining == 2100U);
+}
+
 int
 main(void)
 {
@@ -317,6 +371,9 @@ main(void)
 	test_owned_ia_na_address_can_be_reconciled_and_removed();
 	test_ia_event_timer_is_retained_until_rebind_is_ready();
 	test_nobinding_request_has_a_bounded_retry_watchdog();
+	test_same_reply_retry_preserves_first_monotonic_receipt_time();
+	test_fully_applied_reply_is_skipped_until_a_new_xid();
+	test_server_and_local_t2_deadlines_do_not_restart_after_delayed_apply();
 	puts("DHCPv6 IA delegated-prefix retry and removal policy: PASS");
 	return 0;
 }

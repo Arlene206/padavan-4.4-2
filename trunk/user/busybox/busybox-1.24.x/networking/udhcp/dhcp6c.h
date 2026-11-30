@@ -170,7 +170,7 @@ int dhcp6_script(const char *scriptpath, char **envp);
 
 /* dhcp6c_ia.c */
 int update_ia(struct dhcp6_list *iahead, struct dhcp6_if *ifp,
-		struct dhcp6_vbuf *serverid
+		struct dhcp6_vbuf *serverid, uint32_t xid
 		IF_FEATURE_DHCP6_AUTH(, struct authparam *));
 void release_all_ia(struct dhcp6_if *);
 
