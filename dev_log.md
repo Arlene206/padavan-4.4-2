@@ -1,3 +1,10 @@
+## 2026-11-30 — Repair stale AP relay Process checker and handoff contract
+
+- Parent main SHA: `280ae9513ff1e3a2a995237220bae51616b78e41`.
+- Exact Process regression `#46408502545` failed only after the AP relay runtime tests passed: `check_process_lifecycle_integration.py` still asserted the old `mktemp` template although `ap_create_private_config_stage_file()` now reserves one of 16 private directories with exclusive `mkdir`, `umask 077`, no-clobber file creation and mode 0600.
+- Replace that stale assertion with checks for the live allocator invariants and its test's deliberate `mktemp` failure stub. Entware private staging also passed in that same failed umbrella job; Process inventory `#46408502508` passed.
+- Restore the literal `## Current repository state` handoff heading required by `check_ai_handoff_docs.py`, and record exact parent-SHA Actions still in progress. No local test, XY-C1 completion or hardware L4 claim.
+
 ## 2026-11-30 — Include Redsocks firmware sources in XY-C1 validation trigger
 
 - Parent main SHA: `7dd858da2b72b92f0c297fa1ef14e8c807fb4217`.

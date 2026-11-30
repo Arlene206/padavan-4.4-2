@@ -2968,7 +2968,19 @@ ap_publish_compact = "".join(ap_publish_function.split())
 assert ap_script.count(ap_publish_signature) == 2
 assert 'case "$_ap_publish_destination" in' in ap_publish_function
 assert "/tmp/ap2g5g.txt|/tmp/ap2g5g" in ap_publish_function
-assert "mktemp/tmp/.ap-script-config.XXXXXX" in ap_publish_compact
+ap_stage_signature = "ap_create_private_config_stage_file()" + chr(10) + "{"
+ap_stage_start = ap_script.index(ap_stage_signature)
+ap_stage_end = ap_script.index(chr(10) + "}" + chr(10), ap_stage_start) + 2
+ap_stage_function = ap_script[ap_stage_start:ap_stage_end]
+ap_stage_compact = "".join(ap_stage_function.split())
+assert ap_script.count(ap_stage_signature) == 2
+assert 'while [ "$_ap_stage_attempt" -lt 16 ]; do' in ap_stage_function
+assert '_ap_stage_candidate="/tmp/.ap-script-config.stage.$.$_ap_stage_attempt"' in ap_stage_function
+assert '(umask 077; mkdir "$_ap_stage_candidate")' in ap_stage_function
+assert '(umask 077; set -C; : > "$_ap_stage_file")' in ap_stage_function
+assert '! chmod 600 "$_ap_stage_file"' in ap_stage_function
+assert "mktemp" not in ap_stage_function
+assert "unexpected mktemp use in AP relay regression" in ap_test
 assert 'chmod600"$_ap_publish_tmp"' in ap_publish_compact
 assert '[ -L "$_ap_publish_destination" ]' in ap_publish_function
 assert 'ln "$_ap_publish_tmp" "$_ap_publish_destination"' in ap_publish_function

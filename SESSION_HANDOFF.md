@@ -1,33 +1,34 @@
 # Current resume checkpoint — 2026-11-30
 
-> Startup recovery and frozen-branch inventory were completed once. Do not repeat them unless a material state change requires it.
-
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current development remains on `main`.
-- Current main SHA: `9a124256b857bd6a225eef0d1885e3f92835e7e7`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only and unchanged.
-- Root `dev_log.md` currently retains 79 complete dated entries; the 120-entry rotation trigger has not been reached.
-- No local checkout/test execution or physical-router L4 validation is claimed.
+- Repository: `Arlene206/padavan-4.4-2`; active development and CI fixes are on `main` only.
+- Exact parent main SHA for this checkpoint: `280ae9513ff1e3a2a995237220bae51616b78e41`. The next atomic commit must use this SHA as its sole parent and update `main` non-forced with `expected_sha`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, and unchanged.
+- Startup protocol, continuation record, roadmap, development log, current main and backup state were recovered once in this session. Do not repeat completed inventory/audits without a material state change.
+- No local checkout was available; no local host test, MIPS firmware build or physical-router L4 result is claimed.
 
 ## Active task
 
-- The current source slice is `9a124256b857bd6a225eef0d1885e3f92835e7e7`: remove the Redsocks country-zone download's dependency on BusyBox `mktemp`, which is disabled by `trunk/configs/boards/busybox.config`.
-- The replacement uses a 16-attempt exclusive sibling-directory reservation, `umask 077`, a mode-0600 staging file, validated cache paths, and cleanup. Firewall cleanup now occurs only after a complete cache is downloaded and atomically published, preserving the active jump/chain after a failed partial transfer.
-- Exact Redsocks lifecycle run `#46408886617`: PASS.
-- Exact Process lifecycle inventory `#46408886983`: IN_PROGRESS at last poll.
-- Exact AI handoff run `#46408886622`: failed because this file lacked the required literal heading `## Current repository state`; this checkpoint restores it. A new exact-head AI check is required.
-- XY-C1 did not trigger on `9a124256`; the XY-C1 path filter omitted `trunk/user/redsocks/**`. Add that firmware source path to both push and pull-request path filters so this package's future source changes receive same-SHA firmware build/TRX/artifact validation.
+- Entware bootstrap staging confinement commit `b3e5ccb4d0378a619238d273bfcbff1d9eb448f2` fixed the `/tmp` parent boundary in allocation and privileged cleanup, with a regression for nested-parent rejection.
+- Exact Process run `#46408502545` on `b3e5ccb4d0378a619238d273bfcbff1d9eb448f2` failed later in `scripts/check_process_lifecycle_integration.py`, not in the Entware regression: its AP relay assertion still expected a removed `mktemp` template. The same job log confirms both `Entware private staging uses bounded BusyBox mkdir with mktemp unavailable: PASS` and `AP relay private config publication and symlink rejection: PASS`; the process inventory run `#46408502508` passed.
+- The AP relay production helper `ap_create_private_config_stage_file()` now uses a 16-attempt exclusive `mkdir` loop, `umask 077`, a no-clobber mode-0600 file, and bounded cleanup. The checker must assert those actual invariants and that the regression makes `mktemp` unusable, rather than expect the old template.
+- The same `b3e5` AI handoff run `#46408502359` failed because a preceding checkpoint renamed the required heading `## Current repository state`; this checkpoint restores the validator's literal heading and preserves the anti-churn/continuation material below.
+- At parent SHA `280ae9513ff1e3a2a995237220bae51616b78e41`, exact push runs were: Process lifecycle umbrella `#46409640833` IN_PROGRESS, AI handoff `#46409640823` IN_PROGRESS, and XY-C1 firmware validation `#46409641037` IN_PROGRESS. MiniUPnP NFQUEUE/UDP and 802.1x checks were respectively IN_PROGRESS/IN_PROGRESS/PASS at the last query.
 
 ## Verification boundary
 
-- Redsocks host lifecycle/source-contract workflow PASS is L2 evidence only. No XY-C1 Build/TRX/artifact result exists for the Redsocks source change at `9a124256`; do not claim L3.
-- The Process lifecycle inventory and AI handoff checks were still pending/failing at the last poll. Diagnose their exact-SHA outcomes after this checkpoint.
-- No MIPS/uClibc runtime or physical router/device behavior was verified.
+- The Entware source/test pair passed its shell regression inside the Process job log at `b3e5ccb4`; the umbrella job is FAIL only because of the unrelated stale AP source assertion. It must be rerun on the new checker commit's exact SHA.
+- No same-SHA XY-C1 completion is available yet. Require Build, TRX verification and artifact upload all PASS on the production SHA before claiming firmware L3. MIPS/uClibc runtime coverage outside CI and physical router/device L4 remain NOT VERIFIED.
+- An Actions run is evidence only for its recorded head SHA. PENDING does not block independent work; do not wait idly.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-SHA Process inventory and AI handoff Actions after this checkpoint. Confirm the process workflow's AP relay regression and the repaired AI handoff contract. Then add `trunk/user/redsocks/**` to both XY-C1 push and pull-request path filters, inspect the resulting same-SHA Build, TRX verification and artifact upload, and continue an independent P1 source slice while any checks remain pending.
+Fetch the exact-head Actions launched by the checker/handoff repair commit. Confirm the Process lifecycle umbrella reaches PASS past the AP relay contract, and AI handoff docs PASS. Check the XY-C1 Build, TRX and artifact-upload steps on that same production SHA. Then continue the active USB modem metadata lookup hardening: `find_modem_node()` currently treats every nonzero metadata read status as “node absent,” allowing corrupt/unsafe/I/O-failed records to be silently skipped; distinguish only `ENOENT` as confirmed absence and propagate other errors through RAS/NDIS readiness and WAN start/stop.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Keep this record accurate across cross-conversation work, use small source/test/atomic-commit slices, and do not create a no-op commit merely to synchronize a documented SHA.
 
 ---
 
