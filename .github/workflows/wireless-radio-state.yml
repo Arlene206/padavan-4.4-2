@@ -745,7 +745,7 @@ jobs:
 
           # RT3352 iNIC startup must verify every state-changing dependency:
           # RGMII enable, rai0 up, isolation/MLME configuration and RADIUS bridge.
-          inic = function_body(source, "start_inic_mii(int inic_enabled, int radio_on)")
+          inic = function_body(source, "start_inic_mii(int inic_enabled, int radio_on, int requires_8021x)")
           assert "if (radio_on)" in inic
           assert "get_mlme_radio_rt()" not in inic
           assert "wireless_nvram_get_int_status(" not in inic
