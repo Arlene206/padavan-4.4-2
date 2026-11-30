@@ -1,3 +1,12 @@
+## 2026-11-30 — Keep DHCPv6 IA cleanup alive when the interface disappears
+
+- Found a fatal cleanup path in BusyBox DHCPv6: `ifaddrconf()` called `xioctl(SIOGIFINDEX)`; its fatal wrapper terminated dhcp6c when an interface disappeared before IA address removal, bypassing the normal cleanup/retry state machine.
+- Replaced the fatal lookup with checked `ioctl()`. ENODEV/ENXIO counts as completed only for address removal, because deleting the network device removes its associated addresses; address addition and other failures still return an error. The same rule handles disappearance between the index lookup and address-delete ioctl.
+- Added GNU89 regression coverage for pending removal after device disappearance, for rejected add operations, and for retaining genuine failures. Strengthened the static source checker to reject the fatal lookup and require checked error handling before the interface index is consumed.
+- Parent SHA: `cbbf255a127c289971f9f895bf713ec865f86ae5`. This slice requires exact-SHA DHCPv6 policy/source workflow plus Process inventory/lifecycle, AI handoff and XY-C1 Build/TRX/artifact checks. No local checkout or physical router test was available.
+
+---
+
 ## 2026-11-30 — Decode /proc/mounts escapes before building storage symlink targets
 
 - Found a user-visible storage-path defect: Linux emits whitespace and backslashes in `/proc/mounts` as octal escapes (`\\040`, `\\011`, `\\012`, `\\134`). The shared mount parser correctly preserved the encoded token for the generated NFS exports file, but `create_mp_link()` reused it as a literal filesystem path. A USB volume mounted under `/media` with a space (for example `/media/USB Disk`) was therefore tested/linked using the nonexistent literal pathname `/media/USB\\040Disk`, so storage-backed app links could fail despite a healthy mount.

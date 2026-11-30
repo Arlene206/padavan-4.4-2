@@ -171,6 +171,31 @@ test_address_change_absent_and_duplicate_errors(void)
 	assert(dhcp6c_ia_ifaddr_change_complete(0, EADDRNOTAVAIL, 0));
 	assert(!dhcp6c_ia_ifaddr_change_complete(0, EEXIST, 1));
 	assert(!dhcp6c_ia_ifaddr_change_complete(0, EIO, 1));
+	assert(dhcp6c_ia_ifaddr_change_complete(0, ENODEV, 1));
+	assert(dhcp6c_ia_ifaddr_change_complete(0, ENXIO, 1));
+	assert(!dhcp6c_ia_ifaddr_change_complete(1, ENODEV, 1));
+	assert(!dhcp6c_ia_ifaddr_change_complete(1, ENXIO, 1));
+}
+
+static void
+test_missing_interface_completes_pending_address_removal(void)
+{
+	struct fake_remove_target target = { 1, ENODEV, 0 };
+
+	assert(remove_targets(&target, 1) == 0);
+	assert(!target.pending && target.attempts == 1);
+
+	target.pending = 1;
+	target.error = ENXIO;
+	target.attempts = 0;
+	assert(remove_targets(&target, 1) == 0);
+	assert(!target.pending && target.attempts == 1);
+
+	target.pending = 1;
+	target.error = EIO;
+	target.attempts = 0;
+	assert(remove_targets(&target, 1) == EIO);
+	assert(target.pending && target.attempts == 1);
 }
 
 static void
@@ -367,6 +392,7 @@ main(void)
 	test_shutdown_waits_for_ia_cleanup_and_release_events();
 	test_config_reload_waits_for_pending_ia_and_release_cleanup();
 	test_address_change_absent_and_duplicate_errors();
+	test_missing_interface_completes_pending_address_removal();
 	test_unowned_ia_na_collision_is_never_claimed_or_removed();
 	test_owned_ia_na_address_can_be_reconciled_and_removed();
 	test_ia_event_timer_is_retained_until_rebind_is_ready();

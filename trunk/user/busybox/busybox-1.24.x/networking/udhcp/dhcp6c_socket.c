@@ -136,7 +136,7 @@ int ifaddrconf(ifaddrconf_cmd_t cmd, const char *ifname, struct in6_addr *addr,
 	};
 	unsigned long ioctl_cmd;
 	struct sockaddr_in6 sin6;
-	int sk;
+	int sk, ifindex_errno;
 	char *a;
 
 	switch (cmd) {
@@ -161,7 +161,16 @@ int ifaddrconf(ifaddrconf_cmd_t cmd, const char *ifname, struct in6_addr *addr,
 
 	memset(&ifr, 0, sizeof(ifr));
 	strncpy_IFNAMSIZ(ifr.ifr_name, ifname);
-	xioctl(sk, SIOGIFINDEX, &ifr);
+	if (ioctl(sk, SIOGIFINDEX, &ifr) != 0) {
+		ifindex_errno = errno ? errno : EIO;
+		close(sk);
+		if (dhcp6c_ia_ifaddr_change_complete(cmd == IFADDRCONF_ADD,
+						      ifindex_errno, already_owned))
+			return 0;
+		errno = ifindex_errno;
+		bb_perror_msg("can't get interface index for %s", ifname);
+		return -1;
+	}
 	memcpy(&req.ifr6_addr, addr, sizeof(struct in6_addr));
 	req.ifr6_prefixlen = plen;
 	req.ifr6_ifindex = ifr.ifr_ifindex;

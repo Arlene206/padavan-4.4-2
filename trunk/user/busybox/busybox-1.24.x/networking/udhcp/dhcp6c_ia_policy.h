@@ -124,7 +124,9 @@ dhcp6c_ia_ifaddr_change_complete(int is_add, int error, int already_owned)
 		return 1;
 	if (is_add)
 		return error == EEXIST && already_owned;
-	return error == ENOENT || error == EADDRNOTAVAIL;
+	/* A deleted interface cannot retain an address; cleanup is complete. */
+	return error == ENOENT || error == EADDRNOTAVAIL ||
+	       error == ENODEV || error == ENXIO;
 }
 
 static inline int

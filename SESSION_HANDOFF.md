@@ -2,28 +2,32 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; work on `main` only. Parent SHA for this DHCP listener slice: `d389a5ee5a27d9fdb0a2322ce8edc433de014514`.
-- Startup protocol, prior handoff and frozen branch inventory were restored once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- PR #1 remains closed/unmerged. Its valid CA trust-store and secret-safe HMAC work was ported to main in `74b66ff960457379518d13c723c44a3515e6a228`, with follow-up `2e87df72c5905f7aaa8dd54b6f5b17b68554fdbf`; do not reopen or re-port it.
-- No local checkout/host build is available. Use exact-SHA GitHub Actions; router hardware L4 remains unverified.
+- Repository: `Arlene206/padavan-4.4-2`; production changes go directly to `main` in small atomic commits. Parent SHA for this DHCPv6 IA-cleanup slice: `cbbf255a127c289971f9f895bf713ec865f86ae5`.
+- The startup protocol and previous handoff were restored once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- PR #1 remains closed/unmerged. Its CA trust-store and secret-safe HMAC work was ported to main in `74b66ff960457379518d13c723c44a3515e6a228`, with follow-up `2e87df72c5905f7aaa8dd54b6f5b17b68554fdbf`; do not reopen or re-port it.
+- No local checkout or MIPS toolchain is available in this execution environment. Use exact-SHA GitHub Actions; physical router L4 remains unverified.
+
+## Completed milestones
+
+- Firefly legacy import/path-redirection fix: exact SHA `d389a5ee5a27d9fdb0a2322ce8edc433de014514` passed Firefly, Process lifecycle/inventory, AI handoff, NVRAM, MiniUPnP UDP/NFQUEUE/select and 802.1x. XY-C1 Build, TRX and artifact upload also passed.
+- DHCPv4 udhcpc stale-listener fix: exact SHA `906cb91d3016b73e6c73cce15d108d9af646a13a` passed listener refresh, DHCPv6 script retry, Process inventory/lifecycle and AI handoff. XY-C1 Build, TRX and artifact upload passed.
+- Storage media-link compatibility fix: `e45da6bf802f59e8ba5ae2677e0c872b7db2d206` decodes procfs mountpoint escapes only at filesystem-path use while preserving escaped NFS exports syntax. The first exact-SHA storage workflow failed because two inline checker reads referenced undefined `root`; follow-up `cbbf255a127c289971f9f895bf713ec865f86ae5` corrected them to the existing `rc_dir`. On cbbf, the formerly failing final “Verify whole storage caller graph, operation locks and failure propagation” step completed successfully; overall storage-hotplug run #46433783343 was still in progress at last poll. Process inventory/lifecycle and AI handoff checks on e45da passed; NVRAM #46433346034 passed; XY-C1 #46433345726 remained in progress with TRX/artifact pending at last poll.
 
 ## Active task
 
-- Completed Firefly path-redirection and legacy migration fix: no pathname rename before no-follow target validation; fallback import publishes through pinned directory, removes legacy source only after success via descriptor-relative unlink and directory fsync. stat() keeps old dangling-leaf behavior.
-- Completed DHCPv4 stale-listener fix: after bridge interface index refresh, active RAW/KERNEL listener is reopened on the new ifindex; LISTEN_NONE remains closed. Focused GNU89/Werror ASan/UBSan regression added.
-- New storage-path compatibility fix: Linux `/proc/mounts` escapes mountpoint bytes such as spaces as `\\040`, tabs/newlines as `\\011/\\012`, and backslashes as `\\134`. The mount parser intentionally retains the escaped token because `/etc/exports` needs its textual form, but `create_mp_link()` was also using that token as an actual filesystem path. A USB volume mounted below `/media` with a space in its mountpoint therefore got a broken app media link. THIS commit adds a strict decoder for filesystem-path use only; the NFS exports generator retains the original escaped representation.
-- Regression covers all four kernel escapes, malformed/unsupported sequences, truncated escape and output bounds; storage-hotplug and Process source contracts require decoded path construction. Changed files: `storage_nfs_export_policy.h`, `tests/storage_nfs_export_policy.c`, `services_stor.c`, `check_process_lifecycle_integration.py`, and storage-hotplug workflow.
+- Found a DHCPv6 IA cleanup failure path in `trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_socket.c`: `ifaddrconf()` called fatal `xioctl(SIOGIFINDEX)`. If the configured interface disappeared before IPv6 IA address teardown, ENODEV/ENXIO could terminate dhcp6c rather than return through its cleanup/retry state machine.
+- Replaced the fatal index lookup with checked `ioctl()` and preserved/normalized errno. The existing IA completion policy now treats ENODEV/ENXIO as completed only for removal: after device deletion the kernel cannot retain that interface's address. Add remains fail-closed. This also handles the race where the interface disappears between index lookup and `SIOCDIFADDR`.
+- Added GNU89 regression coverage for missing-interface removal, add rejection and genuine error retention; strengthened `scripts/check_dhcp6c_ia_publication.py` to prohibit the fatal lookup and enforce error handling before use of the index.
+- Changed production/test files: `dhcp6c_socket.c`, `dhcp6c_ia_policy.h`, `tests/dhcp6c_ia_publication_policy.c`, `scripts/check_dhcp6c_ia_publication.py`, plus this handoff and `dev_log.md`. The existing workflow already watches these paths.
 
 ## Verification boundary
 
-- Product source SHA `d389a5ee5a27d9fdb0a2322ce8edc433de014514`: Firefly #46429879018, Process lifecycle #46429878886, Process inventory #46429879053, AI handoff docs #46429878602, NVRAM #46429878582, MiniUPnP UDP #46429878583, MiniUPnP NFQUEUE #46429878539, MiniUPnP select #46429879362 and 802.1x #46429878799 PASS. XY-C1 #46429878889 also PASS: Build XY-C1, TRX verification and artifact upload all completed successfully.
-- Current production source SHA before this NFS path fix: `906cb91d3016b73e6c73cce15d108d9af646a13a`. DHCP listener host regression #46431049141 PASS; Process inventory #46431048754 PASS; AI handoff #46431048797 PASS; Process lifecycle #46431048874 PASS; WAN DHCP callback #46431048832 PASS; udhcpc script status #46431048962 PASS; NVRAM #46431048824 PASS; 802.1x #46431048805 PASS; MiniUPnP NFQUEUE #46431048925, UDP #46431049034, select #46431048838 and USB storage hotplug #46431049123 PASS.
-- XY-C1 #46431048733 on exact `906cb91d3016b73e6c73cce15d108d9af646a13a` was still building at last poll; Build XY-C1 step 41 was in progress, TRX verification step 42 and artifact upload step 43 pending. Do not claim L3 until all three pass on the same production-source SHA.
-- New NFS mountpoint decoder C regression compiled and passed in storage-hotplug run #46433346024 (step 31); final static contract step failed only because the workflow referred to undefined `root` instead of its existing `rc_dir` path alias. THIS commit corrects those two path reads; exact-head rerun remains pending. No local checkout/host execution available; physical router L4 unverified.
+- Parent SHA `cbbf255a127c289971f9f895bf713ec865f86ae5`: storage-hotplug's formerly failing source-contract step passed on #46433783343 at last poll, but the entire run had not yet completed. On the preceding e45da SHA, Process inventory/lifecycle #46433346290, AI handoff #46433345798 and NVRAM #46433346034 passed; XY-C1 #46433345726 was still building, with TRX/artifact pending.
+- DHCPv6 GNU89/Werror ASan/UBSan policy suite and source checker, Process inventory/lifecycle, AI handoff and same-SHA XY-C1 Build/TRX/artifact must be checked on the resulting commit. No local test execution is claimed for this slice.
 
 ## Exact first action for the next GPT
 
-Inspect exact-SHA Actions after the storage workflow path-alias correction, especially storage-hotplug regression, Process inventory/lifecycle and AI handoff docs; then resolve XY-C1 #46431048733 for the `906cb91` production-source SHA. Build, TRX verification and artifact upload must all PASS on the same SHA before L3. Continue another independent userland stability/security fix without repeating completed media publishers or DHCP listener work.
+Fetch live `main` and inspect exact-SHA Actions for the DHCPv6 IA-cleanup commit. Confirm `dhcp6c-ia-publication-stability.yml` passes its C policy suite and source contract, then verify Process inventory/lifecycle, AI handoff and XY-C1 Build/TRX/artifact for that same SHA. If any assertion or compile step fails, fix the production contract. In parallel, finish polling older XY-C1 #46433345726 only for its own SHA. Continue with another independent userland stability/security issue after this slice is verified.
 
 ## Mandatory handoff checkpoint
 

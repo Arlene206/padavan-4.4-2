@@ -358,9 +358,20 @@ assert "dhcp6c_ia_na_address_needs_remove(sp->addr_owned)" in remove_prefix
 assert "DHCP6_DURATION_INFINITE, DHCP6_DURATION_INFINITE, 0)" in add_ifprefix
 assert "DHCP6_DURATION_INFINITE, DHCP6_DURATION_INFINITE, 1)" in remove_prefix
 socket_body = function_body(socket, "int ifaddrconf(ifaddrconf_cmd_t cmd, const char *ifname, struct in6_addr *addr,")
+assert "xioctl(sk, SIOGIFINDEX, &ifr)" not in socket_body
+ifindex_lookup = socket_body.index("if (ioctl(sk, SIOGIFINDEX, &ifr) != 0)")
+ifindex_complete = socket_body.index(
+    "dhcp6c_ia_ifaddr_change_complete(cmd == IFADDRCONF_ADD,",
+    ifindex_lookup,
+)
+index_use = socket_body.index("req.ifr6_ifindex = ifr.ifr_ifindex;")
+assert ifindex_lookup < ifindex_complete < index_use
+assert "ifindex_errno = errno ? errno : EIO;" in socket_body
 assert "dhcp6c_ia_ifaddr_change_complete(cmd == IFADDRCONF_ADD, errno," in socket_body
 assert "already_owned" in socket_body
 assert "return error == EEXIST && already_owned;" in policy
+assert "error == ENODEV || error == ENXIO;" in policy
+assert "test_missing_interface_completes_pending_address_removal" in test
 assert "test_unowned_ia_na_collision_is_never_claimed_or_removed" in test
 assert "if (errno == EEXIST)" not in socket_body
 
