@@ -3,31 +3,34 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2. Live main before this checker-only repair: f0ea9041f52eb2eebf086a58afc93549d287dfa2. PoPToP production fix was introduced in 419ae068d200d2d944210a76151bab986564848a; the current task repairs its Python source-contract checker.
+- Main parent for this comgt source slice: a1f9aaa25600606d93429c344de5e7eb4ea6de38. The atomic implementation commit adds bounded serial GET capture, its regression, dedicated CI, and XY-C1 production-input coverage.
 - Startup recovery was completed once. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; never write to it. PR #1 remains closed/unmerged. Direct-to-main only; no branches or PRs.
 
 ## Recent exact-SHA evidence
 
-- PoPToP source change 419ae068d200d2d944210a76151bab986564848a: C signal-pipe/select regression PASS in #46489969674 and #46490261872. Python source checker failed because it expected a single-line comment delimiter instead of the source's multi-line comment. First attempted correction 7e19b9f3e33ee463e78aa7caeb94f93bd89614ee incorrectly used the Python literal \\n; exact run #46490261872 still failed. Second correction f0ea9041f52eb2eebf086a58afc93549d287dfa2 repeated the literal backslash-n mistake; exact run #46490961449 failed for the same reason. The checker now uses the stable text token "Local functions only below".
-- XY-C1 #46489969545 targeted production source SHA 419ae068... and was still IN_PROGRESS at Build XY-C1 at the last poll; TRX and artifact steps pending. XY-C1 #46490261799 on 7e19b9f... was marked successful but Build/TRX/artifact were SKIPPED, so it is not firmware validation for the PoPToP change.
-- On f0ea904..., 802.1x #46490961522, MiniUPnP NFQUEUE #46490961479, select #46490961549, UDP #46490961552 and AI handoff #46490961581 PASS. PoPToP #46490961449 failed only at the source-checker comment delimiter; the C regression passed.
-- BusyBox shared-memory exact source SHA dcfb5f53...: dedicated tests + checker #46488808247 PASS; compatibility change 4db348e... local policy test PASS, with a dedicated workflow-path correction committed later at dacb1e.... Exact XY build for the compatibility change was still pending at the earlier poll.
-- LPD printer lock and NVRAM reservation exact LPRng regression #46485620902 PASS on a50f30540f5efd9d7910661776b83fc1ef92bc83.
+- PoPToP source change 419ae068d200d2d944210a76151bab986564848a host C regression PASS; checker fix a1f9aaa25600606d93429c344de5e7eb4ea6de38 PoPToP host #46491353084 PASS and AI handoff contract #46491352766 PASS.
+- On a1f9aaa25600606d93429c344de5e7eb4ea6de38, MiniUPnP NFQUEUE #46491353086, select #46491352809, UDP #46491352707 and 802.1x #46491352710 PASS.
+- Same-SHA XY-C1 #46491353322 completed successfully, but Build XY-C1, TRX verification and artifact upload were all SKIPPED because this checker/docs-only SHA did not change production inputs. It is not firmware validation for PoPToP.
+- Previous source-input XY-C1 run #46489969545 for PoPToP production SHA 419ae068... was still building at last observation; no completed Build/TRX/artifact evidence was available then.
+- Earlier PoPToP checker attempts 7e19b9f... and f0ea904... failed only at the brittle source-boundary marker; the corrected checker on a1f9aaa... passed. Preserve that history for traceability.
 
 ## Active task
 
-- PoPToP pptpctrl now counts the post-exec SIGTERM signal-pipe descriptor in select()'s nfds, and bounds the signal, PTY and GRE descriptors before FD_SET. Its host C regression confirms a ready pipe is not serviced when nfds excludes it, then is serviced once the descriptor is included, and rejects invalid/FD_SETSIZE values.
-- C regression passes under GNU89/Werror/ASan/UBSan. Python source checker now locates the end of main() using the stable comment phrase, not a brittle escaped multi-line literal. Exact-head host rerun pending.
-- Product target validation remains outstanding: the last run that reached Build XY-C1 for the PoPToP source SHA was #46489969545 on 419ae068..., still building at the last poll.
+- Current production task: comgt-0.32 serial modem get. The old doget() appended unbounded input bytes to its fixed 1024-byte global response buffer. The new bounded helper stores at most 1023 data bytes plus NUL, drains excess bytes until the requested terminator/timeout, and reports truncation via resultcode=-1.
+- The C policy test compiles and passes locally with GNU89/Werror. ASan/UBSan cannot initialize in this container because its shadow-memory reservation fails; dedicated GitHub CI is configured to run the sanitizer version and exact-head result is pending.
+- The XY-C1 workflow now watches the entire comgt production directory and its dedicated host validation, so the source SHA should invoke Build/TRX/artifact rather than skip.
+
 
 ## Verification boundary
 
-- Host test binary PASS; prior checker runs FAIL on a source-anchor bug, not on the code regression. New exact-head rerun must pass before host-integration PASS can be claimed.
-- XY-C1 Build/TRX/artifact for production source SHA 419ae068... has not been confirmed complete. A skipped Build step is not a pass.
-- MIPS/uClibc runtime, active PPTP session shutdown and physical router L4 remain unverified.
+- comgt bounded-buffer helper regression: local GNU89/Werror compile/run PASS; ASan/UBSan local execution unavailable because the container runtime cannot reserve shadow memory; exact-head GitHub sanitizer/source-contract workflow pending.
+- PoPToP host regression and checker: PASS on a1f9aaa...; latest XY-C1 on that SHA skipped Build/TRX/artifact because it was checker/docs-only, not a production firmware validation.
+- The next comgt source SHA must complete XY-C1 Build, TRX verification and artifact upload to establish L3. MIPS/uClibc runtime and real modem behavior remain NOT VERIFIED.
+
 
 ## Exact first action for the next GPT
 
-Fetch live main; inspect the exact-head PoPToP control-select workflow and require both the C regression and Python source contract to PASS. Inspect XY-C1 #46489969545 and current same-source build for Build, TRX and artifact. If product validation remains pending, keep working on a separate userland stability/security slice. Do not repeat startup recovery or touch the frozen backup.
+Fetch live main; verify the exact-head comgt bounded-buffer host regression/source contract, PoPToP regression and AI handoff contract. Inspect the same-SHA XY-C1 Build, TRX verification and artifact upload; all three must complete for target validation. If checks remain pending, continue a separate userland stability/security slice. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

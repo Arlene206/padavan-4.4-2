@@ -41,6 +41,7 @@
 #include <sys/wait.h>
 #include <sys/stat.h>
 #include "comgt.h"
+#include "comgt_get_buffer_policy.h"
 
 
 
@@ -1173,15 +1174,16 @@ int getstringindex(void) {
 void doget(void) {
   char terminators[STRINGL];
   unsigned int a;
-  int b,c,index;
+  size_t used = 0;
+  int c,index;
   int goahead=1;
+  int truncated=0;
   unsigned long timeout;
   timeout=htime()+getdvalue();
   getstring();
   strcpy(terminators,string);
   index=getstringindex();
   string[0]=0;
-  b=0;
   resultcode=0;
   while(goahead && htime()<timeout) {
     c=getonebyte();
@@ -1189,14 +1191,15 @@ void doget(void) {
       for(a=0;a<strlen(terminators);a++) {
         if(c==terminators[a]) goahead=0;
       }
-      if(goahead==0 && b==0) goahead=1; /* Ignore terminators if nothing yet */
+      if(goahead==0 && used==0) goahead=1; /* Ignore terminators if nothing yet */
       else if(goahead) {
-        string[b++]=c;
-        string[b]=0;
+        if (comgt_get_buffer_append(string, sizeof(string), &used,
+                                    &truncated, (unsigned char)c) < 0)
+          serror("Invalid GET response buffer state",3);
       }
     }
   }
-  if(goahead) resultcode= -1;
+  if(goahead || truncated) resultcode= -1;
   strcpy(stringvars[index],string);
 }
 

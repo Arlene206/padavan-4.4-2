@@ -1,3 +1,12 @@
+## 2026-11-30 — Bound comgt modem GET response accumulation
+
+- doget() read serial-modem bytes into the fixed 1024-byte global string with string[b++] = c and no bound check. An unterminated or oversized modem response could write beyond the buffer and corrupt adjacent process state.
+- Added a bounded append policy that always preserves a NUL terminator, stops storing bytes at the maximum payload, drains remaining input until the configured terminator/timeout, and sets resultcode=-1 when the response is truncated or times out.
+- Added a GNU89/Werror regression for exact-capacity writes, repeated overflow, one-byte buffers, invalid state, and adjacent canaries; the same test is configured for ASan/UBSan in CI. Added source/workflow contracts and an XY-C1 production path trigger.
+- Local helper compile/run with GNU89, -Wall -Wextra -Werror: PASS. ASan/UBSan could not initialize in this container (shadow memory allocation failed); GitHub sanitizer result pending. Target firmware and modem hardware behavior remain unverified.
+
+---
+
 ## 2026-11-30 — Repair PoPToP checker comment anchor
 
 - Exact PoPToP runs #46490261872 (7e19b9f...) and #46490961449 (f0ea904...) both compiled and ran the C signal-pipe/select regression successfully, then failed in the Python checker at its main-function boundary.

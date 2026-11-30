@@ -1,0 +1,34 @@
+name: comgt modem GET buffer regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/comgt-get-buffer.yml"
+      - "scripts/check_comgt_get_buffer.py"
+      - "trunk/user/comgt-0.32/comgt.c"
+      - "trunk/user/comgt-0.32/comgt_get_buffer_policy.h"
+      - "trunk/user/comgt-0.32/tests/**"
+  pull_request:
+    paths:
+      - ".github/workflows/comgt-get-buffer.yml"
+      - "scripts/check_comgt_get_buffer.py"
+      - "trunk/user/comgt-0.32/comgt.c"
+      - "trunk/user/comgt-0.32/comgt_get_buffer_policy.h"
+      - "trunk/user/comgt-0.32/tests/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: comgt-get-buffer
+  cancel-in-progress: true
+
+jobs:
+  comgt-get-buffer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check comgt regression script syntax
+        run: sh -n trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh
+      - name: Run bounded modem GET response regression
+        run: sh trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh
