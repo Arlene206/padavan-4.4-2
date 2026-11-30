@@ -1,3 +1,11 @@
+## 2026-11-30 — Include errno definitions in UDPXY pid-file write fixture
+
+- The rerun `#46375995443` progressed past the missing-link-symbol issue after test-only classifiers were added, then failed compilation because the fixture did not include `<errno.h>` for EAGAIN/EWOULDBLOCK/EPIPE/ECONNRESET. The test itself did not execute.
+- Include the required system header and simplify the checker tokens to the function declarations actually present. Production code is unchanged in this test-only correction.
+- A further exact-head workflow run is required before marking pid-file short-write completion verified.
+
+---
+
 ## 2026-11-30 — Link UDPXY pid-file short-write test's utility error classifiers
 
 - Exact workflow `#46375662449` on `16d03432341423d7ef1ddc52fa16b89e269bd243` failed before executing the test: `util.c:write_buf()` references the separately implemented `would_block()` and `no_fault()` predicates, which are not included in the focused translation-unit link.

@@ -1,5 +1,6 @@
 /* Exercise make_pidfile against short writes through the production write_buf(). */
 #include <assert.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
