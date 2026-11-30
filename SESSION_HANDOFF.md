@@ -2,12 +2,12 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; the only development ref is `main`.
-- Parent main SHA for this UDPXY `save_buffer()` close-error slice: `3f94bcb2a89820c8574e943d7e2d57136eff0ac1`. The production source, GNU89 regression, dedicated workflow, source checker, dev-log milestone and this checkpoint are committed atomically in THIS COMMIT.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 remains closed/unmerged and is not a development target.
-- The exact-main UDPXY pid-file write-all regression passed on parent `53a20e56fedad4bcb19426145136d813f244592b` (run #46376148061); AI handoff documentation also passed there (#46376148193).
-- XY-C1 validation on the parent SHA was still running at the last observation (run #46376147938); this source commit introduces a product-source input and requires its own same-SHA Build/TRX/artifact result.
-- Bootstrap/protocol/branch recovery was completed once. Do not repeat completed recovery or audits without a material live-state change.
+- Repository: Arlene206/padavan-4.4-2; direct source development stays on `main` only.
+- Parent main SHA for the active UDPXY errno-preservation correction: `3c5291792d3d4832fe4b534d70d46134d93346bc`. The prior close-error implementation, focused regression, dedicated workflow and checker are present on this parent; the next commit restores errno around diagnostics and tightens the checker.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. PR #1 remains closed/unmerged.
+- The UDPXY save_buffer close-error run #46376595565 failed after compilation at runtime: the close-error assertion found that `perror()` changed errno. This is a production error-reporting defect exposed by the new regression, not an infrastructure failure.
+- AI handoff documentation contract #46376595596 passed on parent SHA `3c5291792d3d4832fe4b534d70d46134d93346bc`. XY-C1 run #46376595601 was still in progress before Build/TRX/artifact.
+- Recovery/protocol/branch inventory was completed once; do not repeat unless live state materially changes.
 
 # Cross-session execution mandate
 
@@ -55,27 +55,26 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-### UDPXY save_buffer() close-error propagation — exact-SHA validation
+### UDPXY save_buffer() close-error errno preservation — exact-SHA rerun
 
-- Parent main SHA: `3f94bcb2a89820c8574e943d7e2d57136eff0ac1`; production `trunk/user/udpxy/src/util.c` change, GNU89 regression, workflow and checker are THIS COMMIT.
-- `save_buffer()` previously ignored `close(fd)`; a delayed writeback error could be lost and the helper could report success after an unsuccessful file writeback. The change makes close failure fatal when writes otherwise succeeded and preserves a prior write errno when both operations fail.
-- Regression `trunk/user/udpxy/src/test/udpxy_save_buffer_close.c` injects close EIO after actually releasing the descriptor, injects write EACCES followed by close EIO, and verifies the normal success result. Workflow: `.github/workflows/udpxy-save-buffer-close.yml`; source contract: `scripts/check_udpxy_save_buffer_close.py`.
-- New exact-head regression, checker and XY-C1 Build/TRX/artifact are pending until Actions for THIS COMMIT complete. No local compile, MIPS runtime or hardware L4 result is claimed.
-- Last completed adjacent regression: UDPXY pid-file short-write test #46376148061 PASS on `53a20e56fedad4bcb19426145136d813f244592b`; it does not substitute for this source SHA.
+- Parent main SHA: `3c5291792d3d4832fe4b534d70d46134d93346bc`; this follow-up restores the captured errno after `perror("write")` and `perror("close")` and strengthens `scripts/check_udpxy_save_buffer_close.py`.
+- Exact run #46376595565 compiled and linked production `util.c` with the injected GNU89/ASan/UBSan fixture, then failed at runtime because `perror("close")` changed errno before return. The same issue could overwrite the original write EACCES after `perror("write")`.
+- The fixture covers delayed close EIO after successful data writes, primary write EACCES despite subsequent close EIO, and normal success. Exact rerun on THIS COMMIT is pending; prior runtime run remains FAIL until a new exact-head PASS.
+- No local compile, MIPS build/runtime or physical router L4 result is claimed.
 
 ## Verification boundary
 
-- The UDPXY pid-file write-all test passed on exact parent SHA `53a20e56fedad4bcb19426145136d813f244592b` (#46376148061); AI handoff contract passed on the same SHA (#46376148193).
-- The current `save_buffer()` source/regression slice is THIS COMMIT. Its dedicated host workflow and source checker must be matched to the exact resulting main `head_sha`; no result is assumed.
-- XY-C1 on parent SHA `53a20e56fedad4bcb19426145136d813f244592b` was in progress (#46376147938). This product-source change requires a new same-SHA XY-C1 workflow with Build, TRX verification and artifact upload all successful before claiming L3.
-- No MIPS runtime or physical router L4 result is claimed. Preserve the frozen backup.
+- UDPXY save_buffer close-error regression #46376595565: exact parent SHA `3c5291792d3d4832fe4b534d70d46134d93346bc`, compiled successfully but runtime assertion FAILED on errno preservation after perror; correction is THIS COMMIT and exact rerun is required.
+- AI handoff documentation contract #46376595596 PASS on the parent SHA. The new checker/workflow result must match THIS COMMIT's head SHA.
+- XY-C1 run #46376595601 on parent SHA `3c5291792d3d4832fe4b534d70d46134d93346bc` was IN_PROGRESS before Build/TRX/artifact. Since this line of work changes product source, require a new exact-source XY-C1 Build, TRX validation and artifact upload before recording L3.
+- No MIPS runtime or physical router L4 result is claimed. Preserve the backup ref.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect the dedicated UDPXY save_buffer close-error regression and source-checker Actions for the exact current SHA. Diagnose any failed step before considering L2 verified.
-2. Inspect the matching-source XY-C1 run; require Build XY-C1, Verify TRX output and artifact upload to PASS on the same production-source SHA before recording L3.
-3. Continue another independent cross-userland reliability/security fix while unrelated checks are pending; do not wait idly.
-4. Keep `backup/pre-plugin-overhaul-2026-11-14` unchanged.
+1. Fetch live `main`; inspect the UDPXY save_buffer close-error workflow and checker for the exact current SHA. Confirm the regression now passes its close EIO, write EACCES preservation and normal-success cases.
+2. Inspect the same-SHA XY-C1 workflow and require Build XY-C1, Verify TRX output and artifact upload to PASS before recording L3.
+3. Continue another independent userland stability/security fix while unrelated checks are pending.
+4. Keep `backup/pre-plugin-overhaul-2026-11-14` immutable.
 
 ## Mandatory handoff checkpoint
 

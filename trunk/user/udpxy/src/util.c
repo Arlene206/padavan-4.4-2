@@ -95,12 +95,14 @@ save_buffer( const void* buf, size_t len, const char* filename )
             if (!err) err = EIO;
             errno = err;
             perror("write");
+            errno = err;
             rc = -1;
             break;
         }
         if( 0 == nw ) {
             errno = EIO;
             perror("write");
+            errno = EIO;
             rc = -1;
             break;
         }
@@ -123,6 +125,7 @@ save_buffer( const void* buf, size_t len, const char* filename )
                 /* A delayed writeback error is reported by close(). */
                 errno = close_errno;
                 perror("close");
+                errno = close_errno;
                 rc = -1;
             }
         } else if (rc) {

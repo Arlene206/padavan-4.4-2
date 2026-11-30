@@ -19,7 +19,8 @@ for token in (
     "int saved_errno = errno;",
     "if (close(fd) != 0)",
     "int close_errno = errno ? errno : EIO;",
-    "errno = close_errno;",
+    'perror("write");\n            errno = err;',
+    'perror("close");\n                errno = close_errno;',
     "errno = saved_errno ? saved_errno : EIO;",
     "rc = -1;",
 ):

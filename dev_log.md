@@ -1,3 +1,11 @@
+## 2026-11-30 — Restore UDPXY errno after perror diagnostics
+
+- Exact regression #46376595565 compiled the production utility and ran the injected close-error case, then failed its errno assertion: `perror("close")` changed the thread's `errno` before `save_buffer()` returned. The write-error diagnostic had the same preservation hazard.
+- Restore the captured write/close errno immediately after each `perror()`, so callers receive the failure that determined the return value. Strengthen the source checker to pin both restoration points; the test already covers close EIO and write EACCES with a subsequent close EIO.
+- Rerun the production-linked GNU89/Werror ASan/UBSan regression on the new exact SHA. Previous run failed at runtime; no PASS is carried forward.
+
+---
+
 ## 2026-11-30 — Propagate UDPXY save_buffer close failures
 
 - Defect: `save_buffer()` ignored the final `close()` result and returned the full byte count after a delayed writeback/storage error, reporting success even though file writeback failed.
