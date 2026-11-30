@@ -206,25 +206,314 @@ func_keygen()
 	fi
 }
 
+# Refuse unsafe destinations before touching any persistent host key.
+func_key_rotation_preflight()
+{
+	key_rotation_name="$1"
+	key_rotation_target="$dir_storage/$key_rotation_name"
+	if [ -L "$key_rotation_target" ] ||
+	   { [ -e "$key_rotation_target" ] && [ ! -f "$key_rotation_target" ]; }; then
+		func_log "Refusing unsafe host-key path during rotation: $key_rotation_name"
+		return 1
+	fi
+	if [ -f "$key_rotation_target" ]; then
+		key_rotation_metadata=$(stat -c '%u:%h' "$key_rotation_target" 2>/dev/null) || {
+			func_log "Cannot inspect host-key metadata during rotation: $key_rotation_name"
+			return 1
+		}
+		case "$key_rotation_metadata" in
+			"$key_rotation_owner:1") ;;
+			*)
+				func_log "Refusing unowned or multiply-linked host key during rotation: $key_rotation_name"
+				return 1
+				;;
+		esac
+	fi
+	return 0
+}
+
+# Roll back each published name. A manifest marker distinguishes original
+# keys from destinations that were absent before rotation began.
+func_restore_key_rotation()
+{
+	key_rotation_restore_failed=0
+	for key_rotation_name in rsa_host_key dss_host_key ecdsa_host_key ed25519_host_key; do
+		key_rotation_target="$dir_storage/$key_rotation_name"
+		key_rotation_backup="$key_stage_dir/old_$key_rotation_name"
+		key_rotation_marker="$key_stage_dir/had_$key_rotation_name"
+		if [ -f "$key_rotation_backup" ]; then
+			if [ -e "$key_rotation_target" ] || [ -L "$key_rotation_target" ]; then
+				if rm -f "$key_rotation_target"; then :; else
+					key_rotation_rollback_status=$?
+					func_log "Cannot remove failed new host key $key_rotation_name during rollback (status=$key_rotation_rollback_status)"
+					key_rotation_restore_failed=1
+					continue
+				fi
+			fi
+			if mv "$key_rotation_backup" "$key_rotation_target"; then :; else
+				key_rotation_rollback_status=$?
+				func_log "Cannot restore previous host key $key_rotation_name (status=$key_rotation_rollback_status)"
+				key_rotation_restore_failed=1
+			fi
+		elif [ -f "$key_rotation_marker" ]; then
+			if [ ! -f "$key_rotation_target" ] || [ -L "$key_rotation_target" ]; then
+				func_log "Previous host key $key_rotation_name is missing from target and rollback storage"
+				key_rotation_restore_failed=1
+			fi
+		else
+			if [ -e "$key_rotation_target" ] || [ -L "$key_rotation_target" ]; then
+				if rm -f "$key_rotation_target"; then :; else
+					key_rotation_rollback_status=$?
+					func_log "Cannot remove new host key $key_rotation_name during rollback (status=$key_rotation_rollback_status)"
+					key_rotation_restore_failed=1
+				fi
+			fi
+		fi
+	done
+	[ "$key_rotation_restore_failed" -eq 0 ]
+}
+
+func_key_rotation_cleanup()
+{
+	if rm -rf "$key_stage_dir"; then
+		return 0
+	else
+		key_rotation_cleanup_status=$?
+		func_log "Cannot remove host-key rotation staging directory $key_stage_dir (status=$key_rotation_cleanup_status)"
+		return "$key_rotation_cleanup_status"
+	fi
+}
+
+func_recover_key_rotation()
+{
+	key_rotation_owner=$(id -u 2>/dev/null) || {
+		func_log "Cannot inspect host-key recovery owner"
+		return 1
+	}
+	case "$key_rotation_owner" in
+		''|*[!0-9]*) func_log "Invalid host-key recovery owner identity"; return 1 ;;
+	esac
+
+	for key_recovery_dir in "$dir_storage"/.newkeys.*; do
+		[ -e "$key_recovery_dir" ] || [ -L "$key_recovery_dir" ] || continue
+		if [ -L "$key_recovery_dir" ] || [ ! -d "$key_recovery_dir" ]; then
+			func_log "Refusing unsafe abandoned host-key staging path: $key_recovery_dir"
+			return 1
+		fi
+		key_recovery_owner=$(stat -c '%u' "$key_recovery_dir" 2>/dev/null) || {
+			func_log "Cannot inspect abandoned host-key staging owner: $key_recovery_dir"
+			return 1
+		}
+		if [ "$key_recovery_owner" != "$key_rotation_owner" ]; then
+			func_log "Refusing abandoned host-key staging directory owned by another user"
+			return 1
+		fi
+		if chmod 700 "$key_recovery_dir"; then :; else
+			key_recovery_status=$?
+			func_log "Cannot restrict abandoned host-key staging directory (status=$key_recovery_status)"
+			return "$key_recovery_status"
+		fi
+
+		key_rotation_committed="$key_recovery_dir/rotation_committed"
+		key_rotation_started="$key_recovery_dir/rotation_started"
+		for key_recovery_marker in "$key_rotation_committed" "$key_rotation_started"; do
+			if [ -L "$key_recovery_marker" ] ||
+			   { [ -e "$key_recovery_marker" ] && [ ! -f "$key_recovery_marker" ]; }; then
+				func_log "Refusing unsafe host-key recovery marker: $key_recovery_marker"
+				return 1
+			fi
+		done
+
+		key_stage_dir="$key_recovery_dir"
+		if [ -f "$key_rotation_committed" ]; then
+			# Publication completed; only obsolete backups remain to clean.
+			func_key_rotation_cleanup || return $?
+			continue
+		fi
+
+		key_recovery_has_backup=0
+		for key_rotation_name in rsa_host_key dss_host_key ecdsa_host_key ed25519_host_key; do
+			key_recovery_backup="$key_recovery_dir/old_$key_rotation_name"
+			key_recovery_had="$key_recovery_dir/had_$key_rotation_name"
+			for key_recovery_file in "$key_recovery_backup" "$key_recovery_had"; do
+				if [ -L "$key_recovery_file" ] ||
+				   { [ -e "$key_recovery_file" ] && [ ! -f "$key_recovery_file" ]; }; then
+					func_log "Refusing unsafe host-key recovery file: $key_recovery_file"
+					return 1
+				fi
+			done
+			if [ -f "$key_recovery_backup" ]; then
+				key_recovery_metadata=$(stat -c '%u:%h' "$key_recovery_backup" 2>/dev/null) || {
+					func_log "Cannot inspect abandoned host-key backup: $key_recovery_backup"
+					return 1
+				}
+				case "$key_recovery_metadata" in
+					"$key_rotation_owner:1") ;;
+					*) func_log "Refusing unowned or multiply-linked host-key backup: $key_recovery_backup"; return 1 ;;
+				esac
+				key_recovery_has_backup=1
+			fi
+		done
+
+		if [ -f "$key_rotation_started" ] || [ "$key_recovery_has_backup" -eq 1 ]; then
+			if func_restore_key_rotation; then
+				func_key_rotation_cleanup || return $?
+			else
+				func_log "Interrupted host-key rotation could not be rolled back; recovery data retained in $key_recovery_dir"
+				return 1
+			fi
+		else
+			# No destination was moved: this is an interrupted generation-only stage.
+			func_key_rotation_cleanup || return $?
+		fi
+	done
+	return 0
+}
+
 func_createkeys()
 {
 	func_storage_dir_prepare || return $?
-	if rm -f "$rsa_key" "$dss_key" "$ecdsa_key" "$ed25519_key"; then :; else
-		remove_status=$?
-		func_log "cannot remove previous host keys (status=$remove_status)"
-		return "$remove_status"
+
+	key_rotation_owner=$(id -u 2>/dev/null) || {
+		func_log "Cannot inspect host-key rotation owner"
+		return 1
+	}
+	case "$key_rotation_owner" in
+		''|*[!0-9]*)
+			func_log "Invalid host-key rotation owner identity"
+			return 1
+			;;
+	esac
+	func_recover_key_rotation || return $?
+
+	for key_rotation_name in rsa_host_key dss_host_key ecdsa_host_key ed25519_host_key; do
+		func_key_rotation_preflight "$key_rotation_name" || return $?
+	done
+
+	if key_stage_dir=$(umask 077; mktemp -d "$dir_storage/.newkeys.XXXXXX"); then :; else
+		key_rotation_stage_status=$?
+		func_log "Cannot create private host-key rotation staging directory (status=$key_rotation_stage_status)"
+		return "$key_rotation_stage_status"
 	fi
-	func_keygen rsa "$rsa_key"
-	key_status=$?
-	[ "$key_status" -eq 0 ] || return "$key_status"
-	func_keygen dss "$dss_key"
-	key_status=$?
-	[ "$key_status" -eq 0 ] || return "$key_status"
-	func_keygen ecdsa "$ecdsa_key"
-	key_status=$?
-	[ "$key_status" -eq 0 ] || return "$key_status"
-	func_keygen ed25519 "$ed25519_key"
-	return $?
+	if [ -z "$key_stage_dir" ] || [ -L "$key_stage_dir" ] || [ ! -d "$key_stage_dir" ]; then
+		func_log "Refusing invalid host-key rotation staging directory"
+		return 1
+	fi
+	if chmod 700 "$key_stage_dir"; then :; else
+		key_rotation_stage_status=$?
+		func_log "Cannot restrict host-key rotation staging directory (status=$key_rotation_stage_status)"
+		func_key_rotation_cleanup || :
+		return "$key_rotation_stage_status"
+	fi
+
+	# Generate and validate the complete replacement set before moving originals.
+	func_keygen rsa "$key_stage_dir/new_rsa_host_key"
+	key_rotation_status=$?
+	[ "$key_rotation_status" -eq 0 ] || {
+		func_key_rotation_cleanup || :
+		return "$key_rotation_status"
+	}
+	func_keygen dss "$key_stage_dir/new_dss_host_key"
+	key_rotation_status=$?
+	[ "$key_rotation_status" -eq 0 ] || {
+		func_key_rotation_cleanup || :
+		return "$key_rotation_status"
+	}
+	func_keygen ecdsa "$key_stage_dir/new_ecdsa_host_key"
+	key_rotation_status=$?
+	[ "$key_rotation_status" -eq 0 ] || {
+		func_key_rotation_cleanup || :
+		return "$key_rotation_status"
+	}
+	func_keygen ed25519 "$key_stage_dir/new_ed25519_host_key"
+	key_rotation_status=$?
+	[ "$key_rotation_status" -eq 0 ] || {
+		func_key_rotation_cleanup || :
+		return "$key_rotation_status"
+	}
+
+	# A key generator must leave an owned, singly-linked regular file behind.
+	for key_rotation_name in rsa_host_key dss_host_key ecdsa_host_key ed25519_host_key; do
+		key_rotation_generated="$key_stage_dir/new_$key_rotation_name"
+		if [ -L "$key_rotation_generated" ] || [ ! -f "$key_rotation_generated" ]; then
+			func_log "Dropbear generated an unsafe staged host key: $key_rotation_name"
+			func_key_rotation_cleanup || :
+			return 1
+		fi
+		key_rotation_metadata=$(stat -c '%u:%h' "$key_rotation_generated" 2>/dev/null) || {
+			key_rotation_status=1
+			func_log "Cannot inspect staged host-key metadata: $key_rotation_name"
+			func_key_rotation_cleanup || :
+			return "$key_rotation_status"
+		}
+		case "$key_rotation_metadata" in
+			"$key_rotation_owner:1") ;;
+			*)
+				func_log "Refusing unowned or multiply-linked staged host key: $key_rotation_name"
+				func_key_rotation_cleanup || :
+				return 1
+				;;
+		esac
+	done
+
+	# Record the old set before the first backup move, including absent names.
+	for key_rotation_name in rsa_host_key dss_host_key ecdsa_host_key ed25519_host_key; do
+		if [ -f "$dir_storage/$key_rotation_name" ]; then
+			if : > "$key_stage_dir/had_$key_rotation_name"; then :; else
+				key_rotation_status=$?
+				func_log "Cannot record host-key rotation manifest (status=$key_rotation_status)"
+				func_key_rotation_cleanup || :
+				return "$key_rotation_status"
+			fi
+		fi
+	done
+	if : > "$key_stage_dir/rotation_started"; then :; else
+		key_rotation_status=$?
+		func_log "Cannot mark host-key rotation start (status=$key_rotation_status)"
+		func_key_rotation_cleanup || :
+		return "$key_rotation_status"
+	fi
+
+	# Back up the complete previous set. On any failed move restore moved keys.
+	for key_rotation_name in rsa_host_key dss_host_key ecdsa_host_key ed25519_host_key; do
+		if [ -f "$dir_storage/$key_rotation_name" ]; then
+			if mv "$dir_storage/$key_rotation_name" "$key_stage_dir/old_$key_rotation_name"; then :; else
+				key_rotation_status=$?
+				if func_restore_key_rotation; then
+					func_key_rotation_cleanup || :
+				else
+					func_log "Host-key backup rollback incomplete; recovery files retained in $key_stage_dir"
+				fi
+				return "$key_rotation_status"
+			fi
+		fi
+	done
+
+	# Same-filesystem renames publish each validated key. Roll back every name if
+	# one publish fails; retain staging/backups if rollback itself is incomplete.
+	for key_rotation_name in rsa_host_key dss_host_key ecdsa_host_key ed25519_host_key; do
+		if mv "$key_stage_dir/new_$key_rotation_name" "$dir_storage/$key_rotation_name"; then :; else
+			key_rotation_status=$?
+			if func_restore_key_rotation; then
+				func_key_rotation_cleanup || :
+			else
+				func_log "Host-key publication rollback incomplete; recovery files retained in $key_stage_dir"
+			fi
+			return "$key_rotation_status"
+		fi
+	done
+
+	if : > "$key_stage_dir/rotation_committed"; then :; else
+		key_rotation_status=$?
+		func_log "Cannot record completed host-key rotation (status=$key_rotation_status)"
+		if func_restore_key_rotation; then
+			func_key_rotation_cleanup || :
+		else
+			func_log "Host-key completion rollback incomplete; recovery files retained in $key_stage_dir"
+		fi
+		return "$key_rotation_status"
+	fi
+	func_key_rotation_cleanup
 }
 
 func_get_extra_args()
@@ -327,7 +616,8 @@ func_ensure_key()
 
 func_ensurekeys()
 {
-	func_storage_dir_check || return $?
+	func_storage_dir_prepare || return $?
+	func_recover_key_rotation || return $?
 	func_ensure_key rsa "$rsa_key" || return $?
 	func_ensure_key dss "$dss_key" || return $?
 	func_ensure_key ecdsa "$ecdsa_key" || return $?

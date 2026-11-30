@@ -13,13 +13,18 @@ DROPBEAR_BIN="$TEST_BIN"
 DROPBEAR_STORAGE_DIR="$TEST_ROOT/storage"
 DROPBEAR_KEYGEN_BIN="$TEST_ROOT/dropbearkey"
 TEST_KEYGEN_LOG="$TEST_ROOT/keygen.log"
-export DROPBEAR_PROC_ROOT DROPBEAR_BIN DROPBEAR_STORAGE_DIR DROPBEAR_KEYGEN_BIN TEST_KEYGEN_LOG
+TEST_KEYGEN_FAIL_TYPE=""
+export DROPBEAR_PROC_ROOT DROPBEAR_BIN DROPBEAR_STORAGE_DIR DROPBEAR_KEYGEN_BIN TEST_KEYGEN_LOG TEST_KEYGEN_FAIL_TYPE
 cat > "$DROPBEAR_KEYGEN_BIN" <<'EOF'
 #!/bin/sh
 case "$1" in
 	-t)
 		[ "$#" -eq 4 ] && [ "$3" = "-f" ] || exit 64
 		printf '%s %s\n' "$2" "$4" >> "$TEST_KEYGEN_LOG" || exit 1
+		if [ "${TEST_KEYGEN_FAIL_TYPE:-}" = "$2" ]; then
+			printf 'partial:%s\n' "$2" > "$4" || exit 1
+			exit 73
+		fi
 		printf 'generated:%s\n' "$2" > "$4" || exit 1
 		;;
 	-y)
@@ -56,6 +61,25 @@ kill() {
   return 0
 }
 fail() { echo "FAIL: $*" >&2; exit 1; }
+
+TEST_MV_FAIL_TARGET=""
+mv() {
+  case "$1" in
+    "$DROPBEAR_STORAGE_DIR"/.newkeys.*/new_dss_host_key)
+      if [ "${TEST_MV_FAIL_TARGET:-}" = dss ] && [ "$2" = "$dss_key" ]; then
+        return 79
+      fi
+      ;;
+  esac
+  command mv "$@"
+}
+
+assert_no_key_rotation_stage() {
+  for key_stage_path in "$DROPBEAR_STORAGE_DIR"/.newkeys.*; do
+    [ ! -e "$key_stage_path" ] && [ ! -L "$key_stage_path" ] ||
+      fail "host-key rotation staging data was not cleaned: $key_stage_path"
+  done
+}
 
 # Persistent SSH state is private, and the argument file must be a private,
 # singly-linked regular file owned by the daemon launcher.
@@ -281,6 +305,97 @@ for key_file in "$rsa_key" "$dss_key" "$ecdsa_key" "$ed25519_key"; do
   [ -f "$key_file" ] && [ ! -L "$key_file" ] || fail "fresh host-key file missing or unsafe: $key_file"
 done
 echo "Dropbear empty host-key store initialization: PASS"
+
+# Replacement keys are staged and validated before existing identities move.
+reset_keys
+printf 'original-rsa\n' > "$rsa_key"
+printf 'original-dss\n' > "$dss_key"
+printf 'original-ecdsa\n' > "$ecdsa_key"
+printf 'original-ed25519\n' > "$ed25519_key"
+chmod 600 "$rsa_key" "$dss_key" "$ecdsa_key" "$ed25519_key"
+TEST_KEYGEN_FAIL_TYPE=dss
+if func_createkeys; then fail "injected key-generation failure was reported as success"; else key_rotation_status=$?; fi
+[ "$key_rotation_status" -eq 73 ] || fail "key-generation failure status was not preserved ($key_rotation_status)"
+[ "$(cat "$rsa_key")" = "original-rsa" ] || fail "RSA key changed after staged generation failed"
+[ "$(cat "$dss_key")" = "original-dss" ] || fail "DSS key changed after staged generation failed"
+[ "$(cat "$ecdsa_key")" = "original-ecdsa" ] || fail "ECDSA key changed after staged generation failed"
+[ "$(cat "$ed25519_key")" = "original-ed25519" ] || fail "Ed25519 key changed after staged generation failed"
+assert_no_key_rotation_stage
+TEST_KEYGEN_FAIL_TYPE=""
+echo "Dropbear failed host-key rotation preserves previous identities: PASS"
+
+# Fail the second publish after RSA moved; rollback restores old keys and
+# removes the new keys whose destination names were originally absent.
+reset_keys
+printf 'original-rsa\n' > "$rsa_key"
+printf 'original-dss\n' > "$dss_key"
+chmod 600 "$rsa_key" "$dss_key"
+TEST_MV_FAIL_TARGET=dss
+if func_createkeys; then fail "injected key publication failure was reported as success"; else key_rotation_status=$?; fi
+[ "$key_rotation_status" -eq 79 ] || fail "key publication failure status was not preserved ($key_rotation_status)"
+[ "$(cat "$rsa_key")" = "original-rsa" ] || fail "published RSA key was not rolled back"
+[ "$(cat "$dss_key")" = "original-dss" ] || fail "DSS backup was not restored"
+[ ! -e "$ecdsa_key" ] || fail "new ECDSA key survived failed rotation"
+[ ! -e "$ed25519_key" ] || fail "new Ed25519 key survived failed rotation"
+assert_no_key_rotation_stage
+TEST_MV_FAIL_TARGET=""
+echo "Dropbear partial host-key publication rolls back: PASS"
+
+# Successful rotation publishes all four validated private keys.
+reset_keys
+printf 'original-rsa\n' > "$rsa_key"
+printf 'original-dss\n' > "$dss_key"
+printf 'original-ecdsa\n' > "$ecdsa_key"
+printf 'original-ed25519\n' > "$ed25519_key"
+chmod 600 "$rsa_key" "$dss_key" "$ecdsa_key" "$ed25519_key"
+func_createkeys || fail "complete host-key rotation failed"
+[ "$(cat "$rsa_key")" = "generated:rsa" ] || fail "RSA key was not rotated"
+[ "$(cat "$dss_key")" = "generated:dss" ] || fail "DSS key was not rotated"
+[ "$(cat "$ecdsa_key")" = "generated:ecdsa" ] || fail "ECDSA key was not rotated"
+[ "$(cat "$ed25519_key")" = "generated:ed25519" ] || fail "Ed25519 key was not rotated"
+for key_file in "$rsa_key" "$dss_key" "$ecdsa_key" "$ed25519_key"; do
+  [ "$(stat -c '%a' "$key_file")" = 600 ] || fail "rotated host key is not mode 0600: $key_file"
+done
+assert_no_key_rotation_stage
+echo "Dropbear complete host-key rotation publishes all validated keys: PASS"
+
+# Startup recovers an interrupted rename transaction before validating keys.
+reset_keys
+printf 'original-rsa\n' > "$rsa_key"
+printf 'original-dss\n' > "$dss_key"
+chmod 600 "$rsa_key" "$dss_key"
+recovery_stage="$DROPBEAR_STORAGE_DIR/.newkeys.interrupted"
+mkdir -m 700 "$recovery_stage"
+command mv "$rsa_key" "$recovery_stage/old_rsa_host_key"
+command mv "$dss_key" "$recovery_stage/old_dss_host_key"
+: > "$recovery_stage/had_rsa_host_key"
+: > "$recovery_stage/had_dss_host_key"
+: > "$recovery_stage/rotation_started"
+printf 'generated:rsa\n' > "$rsa_key"
+func_ensurekeys || fail "startup did not recover interrupted host-key rotation"
+[ "$(cat "$rsa_key")" = "original-rsa" ] || fail "startup kept partially-published RSA key"
+[ "$(cat "$dss_key")" = "original-dss" ] || fail "startup did not restore DSS backup"
+[ "$(cat "$ecdsa_key")" = "generated:ecdsa" ] || fail "startup did not complete missing ECDSA key"
+[ "$(cat "$ed25519_key")" = "generated:ed25519" ] || fail "startup did not complete missing Ed25519 key"
+assert_no_key_rotation_stage
+echo "Dropbear startup restores interrupted host-key rotation: PASS"
+
+# A completed transaction marker means new keys won; only stale backups are
+# discarded during startup recovery.
+reset_keys
+printf 'generated:rsa\n' > "$rsa_key"
+printf 'generated:dss\n' > "$dss_key"
+printf 'generated:ecdsa\n' > "$ecdsa_key"
+printf 'generated:ed25519\n' > "$ed25519_key"
+recovery_stage="$DROPBEAR_STORAGE_DIR/.newkeys.committed"
+mkdir -m 700 "$recovery_stage"
+printf 'old-rsa\n' > "$recovery_stage/old_rsa_host_key"
+: > "$recovery_stage/had_rsa_host_key"
+: > "$recovery_stage/rotation_committed"
+func_ensurekeys || fail "startup could not finalize committed host-key rotation"
+[ "$(cat "$rsa_key")" = "generated:rsa" ] || fail "committed RSA key was rolled back"
+assert_no_key_rotation_stage
+echo "Dropbear startup finalizes committed host-key rotation: PASS"
 
 # A symlinked key-storage directory redirects privileged key operations.
 reset_keys

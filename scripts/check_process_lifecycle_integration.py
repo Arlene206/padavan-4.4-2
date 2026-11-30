@@ -3103,5 +3103,21 @@ assert dropbear_script.count("process_owner=$(id -u 2>/dev/null)") == 2
 assert '"/proc/$"' not in dropbear_script
 assert "Dropbear private storage and daemon-argument permissions: PASS" in dropbear_lifecycle_test
 assert "Dropbear daemon-argument symlink/special/hard-link rejection: PASS" in dropbear_lifecycle_test
-print("Dropbear private persistent storage and daemon-argument validation: PASS")
+assert "func_restore_key_rotation()" in dropbear_script
+assert "func_recover_key_rotation()" in dropbear_script
+assert 'mktemp -d "$dir_storage/.newkeys.XXXXXX"' in dropbear_script
+assert 'func_keygen rsa "$key_stage_dir/new_rsa_host_key"' in dropbear_script
+assert 'mv "$key_stage_dir/new_$key_rotation_name" "$dir_storage/$key_rotation_name"' in dropbear_script
+assert '"$key_stage_dir/rotation_started"' in dropbear_script
+assert '"$key_stage_dir/rotation_committed"' in dropbear_script
+assert 'rm -f "$rsa_key" "$dss_key" "$ecdsa_key" "$ed25519_key"' not in dropbear_script
+for marker in (
+    "Dropbear failed host-key rotation preserves previous identities: PASS",
+    "Dropbear partial host-key publication rolls back: PASS",
+    "Dropbear complete host-key rotation publishes all validated keys: PASS",
+    "Dropbear startup restores interrupted host-key rotation: PASS",
+    "Dropbear startup finalizes committed host-key rotation: PASS",
+):
+    assert marker in dropbear_lifecycle_test
+print("Dropbear private storage, daemon arguments and crash-recoverable host-key rotation: PASS")
 print("Dropbear configure-time hardening remains enabled: PASS")
