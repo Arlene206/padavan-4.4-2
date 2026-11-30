@@ -84,29 +84,20 @@ check_header_nvram(const char *buf, long *file_len)
 static int
 check_header_image(const char *buf, long *file_len)
 {
-	int pid_asus_len;
-	char pid_asus[16];
-	image_header_t *hdr = (image_header_t *)buf;
+	int status;
 
-	/* check header magic */
-	if (ntohl(hdr->ih_magic) != IH_MAGIC) {
-		httpd_log("%s: Incorrect %s header!", "Firmware update", "image");
-		return -1;
-	}
-
-	pid_asus_len = strlen(BOARD_PID);
-	if (pid_asus_len > 12)
-		pid_asus_len = 12;
-
-	strncpy(pid_asus, buf+36, pid_asus_len);
-	pid_asus[pid_asus_len] = 0;
-
-	if (strcmp(pid_asus, BOARD_PID) != 0) {
-		httpd_log("%s: Incorrect image ProductID: %s! Expected is %s.", "Firmware update", pid_asus, BOARD_PID);
+	status = httpd_upload_image_header_check(
+		buf, sizeof(image_header_t), IH_MAGIC, BOARD_PID, file_len);
+	if (status == HTTPD_UPLOAD_IMAGE_PRODUCT_MISMATCH) {
+		httpd_log("%s: Incorrect image ProductID; expected %s.",
+			  "Firmware update", BOARD_PID);
 		return -2;
 	}
-
-	*file_len = (long)(ntohl(hdr->ih_size) + sizeof(image_header_t));
+	if (status != 0) {
+		httpd_log("%s: Incorrect or out-of-range %s header!",
+			  "Firmware update", "image");
+		return -1;
+	}
 
 	return 0;
 }

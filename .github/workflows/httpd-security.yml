@@ -127,6 +127,7 @@ on:
       - "trunk/user/httpd/src/upload.c"
       - "trunk/user/httpd/src/httpd_upload_file.h"
       - "trunk/user/httpd/src/tests/httpd_upload_file.c"
+      - "trunk/user/httpd/src/tests/httpd_upload_image_header.c"
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/data_extract_all.c"
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/safe_extract_path.h"
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/safe_extract_path.c"
@@ -467,6 +468,7 @@ on:
       - "trunk/user/httpd/src/upload.c"
       - "trunk/user/httpd/src/httpd_upload_file.h"
       - "trunk/user/httpd/src/tests/httpd_upload_file.c"
+      - "trunk/user/httpd/src/tests/httpd_upload_image_header.c"
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/data_extract_all.c"
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/safe_extract_path.h"
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/safe_extract_path.c"
@@ -761,6 +763,11 @@ jobs:
             trunk/user/httpd/src/tests/httpd_upload_file.c \
             -o /tmp/httpd_upload_file
           /tmp/httpd_upload_file
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=undefined -fno-sanitize-recover=undefined \
+            -I trunk/user/httpd/src \
+            trunk/user/httpd/src/tests/httpd_upload_image_header.c \
+            -o /tmp/httpd_upload_image_header
+          /tmp/httpd_upload_image_header
           cc -std=gnu89 -Wall -Wextra -Werror \
             trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/safe_extract_path.c \
             -o /tmp/busybox_safe_extract_path
@@ -4650,6 +4657,7 @@ jobs:
           storage_script = Path("trunk/user/scripts/files/sbin/mtd_storage.sh").read_text()
           upload_policy = (root / "httpd_upload_file.h").read_text()
           upload_policy_test = (root / "tests/httpd_upload_file.c").read_text()
+          image_header_test = (root / "tests/httpd_upload_image_header.c").read_text()
           httpd_header = (root / "httpd.h").read_text()
           board_header = Path("trunk/user/shared/src/include/ralink_boards.h").read_text()
           dev_init = Path("trunk/user/scripts/files/sbin/dev_init.sh").read_text()
@@ -5880,6 +5888,14 @@ jobs:
           crc_check = upload[crc_start:crc_end]
           assert "httpd_upload_open_regular_readonly(fw_image)" in crc_check
           assert "open(fw_image, O_RDONLY|O_BINARY)" not in crc_check
+          image_check_start = upload.index("static int" + chr(10) + "check_header_image(")
+          image_check_end = upload.index(chr(10) + "static int" + chr(10) + "check_crc_image", image_check_start)
+          image_check = upload[image_check_start:image_check_end]
+          assert "httpd_upload_image_header_check(" in image_check
+          assert "IH_MAGIC, BOARD_PID, file_len" in image_check
+          assert "image_header_t *hdr = (image_header_t *)buf" not in image_check
+          assert "test_image_header_parser_accepts_unaligned_buffer" in image_header_test
+          assert "((uintptr_t)header & 3U) != 0U" in image_header_test
           assert "size_t expected_size = 8195U, actual_size;" in upload_policy_test
           assert "httpd_upload_target_is_regular_or_missing(real_path)" in write_helper
           assert 'char temp_path[320] = "";' in write_helper
