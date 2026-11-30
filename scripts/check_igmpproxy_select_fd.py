@@ -9,6 +9,7 @@ MAKEFILE = PACKAGE / "Makefile"
 patch_text = PATCH.read_text(encoding="utf-8")
 header_text = HEADER.read_text(encoding="utf-8")
 makefile_text = MAKEFILE.read_text(encoding="utf-8")
+policy_test = (PACKAGE / "tests/igmpproxy_select_fd_policy.c").read_text()
 assert "PKG_VERSION:=0.3" in makefile_text
 assert "PKG_HASH:=d1fc244cb2fbbf99f720bda3e841fe59ece9b6919073790b4b892739b1b844eb" in makefile_text
 assert "fd >= 0 && fd < FD_SETSIZE" in header_text
@@ -77,7 +78,6 @@ mrt_log = mroute_source.index("IGMP socket close after MRT_INIT failure", mrt_in
 mrt_reset = mroute_source.index("MRouterFD = -1;", mrt_log)
 assert mrt_init < mrt_log < mrt_reset
 assert "void disableMRouter(void)\n{\n    if (MRouterFD < 0)" in mroute_source
-policy_test = (PACKAGE / "tests/igmpproxy_select_fd_policy.c").read_text()
 header_source = patched_file("src/igmpproxy.h")
 ifvc_source = patched_file("src/ifvc.c")
 assert "int addVIF( struct IfDesc *Dp );" in header_source
