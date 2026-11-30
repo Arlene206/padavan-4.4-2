@@ -526,8 +526,15 @@ write_vsftpd_conf(void)
 #endif
 
 	if (ftp_config_file_open("/etc/vsftpd.conf", staged_path,
-				 sizeof(staged_path), &fp) != 0)
+				 sizeof(staged_path), &fp) != 0) {
+		saved_errno = errno ? errno : EIO;
+		if (staged_path[0] && ftp_config_file_remove(staged_path) != 0)
+			logmessage("FTP server",
+				   "cannot remove failed staging file '%s' (errno=%d)",
+				   staged_path, errno ? errno : EIO);
+		errno = saved_errno;
 		return -1;
+	}
 
 	banner_product = nvram_safe_get("productid");
 	if (!samba_conf_text_is_safe(banner_product) || !*banner_product)
@@ -587,8 +594,15 @@ write_vsftpd_conf(void)
 	fprintf(fp, "max_per_ip=%d\n", i_maxuser);
 	fprintf(fp, "ftpd_banner=Welcome to %s FTP service.\n", banner_product);
 	
-	if (ftp_config_file_publish(&fp, staged_path, "/etc/vsftpd.conf") != 0)
+	if (ftp_config_file_publish(&fp, staged_path, "/etc/vsftpd.conf") != 0) {
+		saved_errno = errno ? errno : EIO;
+		if (staged_path[0] && ftp_config_file_remove(staged_path) != 0)
+			logmessage("FTP server",
+				   "cannot remove failed staging file '%s' (errno=%d)",
+				   staged_path, errno ? errno : EIO);
+		errno = saved_errno;
 		return -1;
+	}
 
 	return 0;
 }

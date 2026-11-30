@@ -7,12 +7,26 @@
 #include <unistd.h>
 
 static int ftp_config_test_fsync(int fd);
+static int ftp_config_test_unlink(const char *path);
+static unsigned int ftp_config_test_unlink_failures;
 static unsigned int ftp_config_test_fsync_calls;
 static unsigned int ftp_config_test_fsync_eintr_remaining;
 static int ftp_config_test_fsync_always_eintr;
 
 #define CONFIG_FILE_SYNC_FSYNC(fd) ftp_config_test_fsync(fd)
+#define FTP_CONFIG_FILE_UNLINK(path) ftp_config_test_unlink(path)
 #include "../ftp_config_file.h"
+
+static int
+ftp_config_test_unlink(const char *path)
+{
+	if (ftp_config_test_unlink_failures > 0U) {
+		--ftp_config_test_unlink_failures;
+		errno = EACCES;
+		return -1;
+	}
+	return unlink(path);
+}
 
 static int
 ftp_config_test_fsync(int fd)
@@ -101,6 +115,22 @@ main(void)
 	assert(staged[0] == '\0');
 	read_text_file(target, contents, sizeof(contents));
 	assert(strcmp(contents, "listen=YES\n") == 0);
+
+	/* A failed stage unlink retains the name for a caller-owned retry. */
+	assert(ftp_config_file_open(target, staged, sizeof(staged), &fp) == 0);
+	assert(fputs("candidate that must not publish\\n", fp) >= 0);
+	fp = fopen("/dev/full", "w");
+	assert(fp != NULL);
+	(void)fputs("injected write failure\\n", fp);
+	ftp_config_test_unlink_failures = 1U;
+	errno = 0;
+	assert(ftp_config_file_publish(&fp, staged, target) != 0);
+	assert(fp == NULL);
+	assert(staged[0] != '\\0');
+	assert(access(staged, F_OK) == 0);
+	assert(ftp_config_file_remove(staged) == 0);
+	assert(staged[0] == '\\0');
+	assert(access(staged, F_OK) != 0 || errno == ENOENT);
 
 	/* A buffered write error must not replace the last-known-good file. */
 	assert(ftp_config_file_open(target, staged, sizeof(staged), &fp) == 0);

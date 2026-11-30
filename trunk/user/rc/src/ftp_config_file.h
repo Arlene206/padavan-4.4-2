@@ -13,6 +13,46 @@
 
 #include "config_file_sync.h"
 
+#ifndef FTP_CONFIG_FILE_UNLINK
+#define FTP_CONFIG_FILE_UNLINK(path) unlink(path)
+#endif
+
+typedef int (*ftp_config_file_unlink_fn)(const char *path);
+
+/* Preserve the stage pathname when unlink fails so the owner can retry. */
+static int
+ftp_config_file_remove_with(char *staged_path,
+                             ftp_config_file_unlink_fn unlink_fn)
+{
+	int saved_errno;
+
+	if (!staged_path || !unlink_fn) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (!staged_path[0])
+		return 0;
+
+	errno = 0;
+	if (unlink_fn(staged_path) == 0) {
+		staged_path[0] = '\\0';
+		return 0;
+	}
+	saved_errno = errno;
+	if (saved_errno == ENOENT) {
+		staged_path[0] = '\\0';
+		return 0;
+	}
+	errno = saved_errno ? saved_errno : EIO;
+	return -1;
+}
+
+static int
+ftp_config_file_remove(char *staged_path)
+{
+	return ftp_config_file_remove_with(staged_path, FTP_CONFIG_FILE_UNLINK);
+}
+
 /*
  * Build generated FTP configuration beside its destination. Keeping the
  * temporary file in the same directory makes the final rename atomic.
@@ -68,7 +108,7 @@ ftp_config_file_open(const char *target_path, char *staged_path,
 failed:
 	saved_errno = errno ? errno : EIO;
 	close(fd);
-	unlink(staged_path);
+	(void)ftp_config_file_remove(staged_path);
 	staged_path[0] = '\0';
 	errno = saved_errno;
 	return -1;
@@ -98,7 +138,7 @@ ftp_config_file_publish(FILE **stream, char *staged_path,
 	if (ferror(fp) || fflush(fp) != 0) {
 		saved_errno = errno ? errno : EIO;
 		fclose(fp);
-		unlink(staged_path);
+		(void)ftp_config_file_remove(staged_path);
 		staged_path[0] = '\0';
 		errno = saved_errno;
 		return -1;
@@ -108,7 +148,7 @@ ftp_config_file_publish(FILE **stream, char *staged_path,
 	if (ftp_config_file_sync_fd(fileno(fp)) != 0) {
 		saved_errno = errno ? errno : EIO;
 		fclose(fp);
-		unlink(staged_path);
+		(void)ftp_config_file_remove(staged_path);
 		staged_path[0] = '\0';
 		errno = saved_errno;
 		return -1;
@@ -116,7 +156,7 @@ ftp_config_file_publish(FILE **stream, char *staged_path,
 
 	if (fclose(fp) != 0) {
 		saved_errno = errno ? errno : EIO;
-		unlink(staged_path);
+		(void)ftp_config_file_remove(staged_path);
 		staged_path[0] = '\0';
 		errno = saved_errno;
 		return -1;
@@ -124,7 +164,7 @@ ftp_config_file_publish(FILE **stream, char *staged_path,
 
 	if (rename(staged_path, target_path) != 0) {
 		saved_errno = errno ? errno : EIO;
-		unlink(staged_path);
+		(void)ftp_config_file_remove(staged_path);
 		staged_path[0] = '\0';
 		errno = saved_errno;
 		return -1;

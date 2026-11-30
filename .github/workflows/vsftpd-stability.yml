@@ -391,6 +391,8 @@ jobs:
           assert "rc_wan_nvram_read_int_status(api_result, saved_errno" in storage_reader
           assert "ftp_config_file_open(" in config
           assert "ftp_config_file_publish(" in config
+          assert config.count("ftp_config_file_remove(staged_path)") == 2
+          assert "cannot remove failed staging file" in config
           assert config.index("ftp_config_file_open(") < config.index("fprintf(")
           assert config.index("fprintf(") < config.index("ftp_config_file_publish(")
           assert 'fopen("/etc/vsftpd.conf", "w")' not in config
@@ -1198,8 +1200,12 @@ jobs:
           for token in ("mkstemp(", "fchmod(", "fdopen("):
               assert token in open_fn
           for token in ("ferror(fp)", "fflush(fp)", "fclose(fp)",
-                        "rename(staged_path, target_path)", "unlink(staged_path)"):
+                        "rename(staged_path, target_path)", "ftp_config_file_remove(staged_path)"):
               assert token in publish_fn, "missing FTP publication token: %s" % token
+          remove_fn = function_body(helper, "ftp_config_file_remove_with(")
+          assert "unlink_fn(staged_path)" in remove_fn
+          assert "staged_path[0] = '\\\\0'" in remove_fn
+          assert "FTP_CONFIG_FILE_UNLINK(path)" in helper
           sync_helper = Path("trunk/user/rc/src/config_file_sync.h").read_text()
           assert "return config_file_sync_fd(fd);" in sync_fd
           assert "fsync(fd)" not in sync_fd
