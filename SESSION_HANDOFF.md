@@ -1,10 +1,12 @@
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; source development remains directly on `main`.
-- Takeover main SHA: `3d4927776d0b2038396479df46d74d44316572e1`. It includes LPRng bounded printer-lock EINTR retries and the documented `LOCK_UN` flock-unlock correction. Lock acquisition regression/source checks #46389936035 PASS on parent `53a75190`; AI handoff #46389936054 and Process inventory #46389936209 PASS on that same parent. The unlock correction was just committed on `3d49277`; its exact-host and same-source XY-C1 checks are pending.
-- Prior exact-main SHA `dd2626a501ae12cb763d37d9e87692adebf25c4d`: Networkmap PID lifecycle #46388827865, AI handoff #46388827887, 802.1x #46388827845, MiniUPnP NFQUEUE #46388827818, select #46388827834 and UDP #46388827951 all PASS.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is read-only and must never be modified.
-- Bootstrap/protocol/handoff/roadmap recovery and branch inventory were completed once for this takeover. Do not repeat them absent material state change.
+- Repository: Arlene206/padavan-4.4-2; development remains directly on main.
+- Current parent main SHA: 132e3da6c9208cc4c5de97f0debefc0001cf29f6.
+- Exact parent LPRng workflow #46391682563 PASS, including bounded lock EINTR, LOCK_UN release, fallback errno, descriptor-zero and SIGCHLD/fork rollback tests; AI handoff #46391682520 PASS. 802.1x #46391682636 and MiniUPnP UDP #46391682631, select #46391682555 and NFQUEUE #46391682551 PASS on the same SHA.
+- Networkmap's previous exact source validation #46388827865 and associated AI/docs #46388827887, 802.1x #46388827845, MiniUPnP UDP/select/NFQUEUE #46388827951/#46388827834/#46388827818 PASS on ancestor dd2626a501ae12cb763d37d9e87692adebf25c4d; Networkmap source was unchanged between that validation and this parent. This commit adds AF_PACKET bind errno regression coverage, which still needs exact-head Actions.
+- XY-C1 run #46391213410 was last observed in progress at its Build job on product-source SHA ff59d55a167f173b709320d2fff4cf84a2b22ad6. It does not validate the current full SHA; do not claim L3 until Build, TRX and artifact upload are all confirmed for a single production-source SHA.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only.
+- Bootstrap/protocol/handoff/roadmap recovery and branch inventory were completed once for this takeover. Do not repeat them absent a material state change.
 # Cross-session execution mandate
 
 Continue the same implementation stream: inspect the active defect, change production source, add a focused regression, create all blobs and one complete Git tree, create one atomic main commit per logical slice parented to the exact current main SHA, then update main with force:false and expected_sha. Never publish file-by-file commits, force-push, create development branches or use PRs.
@@ -50,27 +52,27 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - dbe054d231bc5eeb094b12625759d3e16b242149: corrected the XY-C1 path detector registration for manual LAN resolver inputs. Exact WAN DHCP callback #46325986520 PASS, Process inventory #46325986532 PASS, AI handoff docs #46325986551 PASS. Matching-source XY-C1 #46325986518 was IN_PROGRESS at last check. The following 078ad763... commit has the same tree but no file changes; do not claim an exact-SHA run for that no-op commit.
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.## Active task
 
-### LPRng printer descriptor-zero handling — valid descriptor policy
+### Networkmap AF_PACKET bind errno propagation
 
-- Parent main SHA: `3d4927776d0b2038396479df46d74d44316572e1`.
-- Defect: `lpd_dispatch.c` rejected `fd_print <= 0` after `open()`, while `lpd.c:checkstatus_usb_par()` classified descriptor zero as offline. With stdin closed, `open()` may validly return 0.
-- Establish `fd_print = -1` before daemon setup as the unopened sentinel; a shared `lpd_printer_fd_is_valid(fd)` returns true for every nonnegative descriptor. Both request dispatch and status reporting use the same policy.
-- Regression: `lpd_printer_fd_policy.c` covers -1/-2 as invalid and 0/1/17 as valid. The LPRng workflow compiles/runs it with GNU89/Werror/ASan/UBSan; `check_lprng_sigchld.py` pins startup initialization and both production call sites.
-- The parent also contains the LPRng lock acquisition EINTR and flock-unlock fixes. This descendant reruns the LPRng lock fixture/checker plus descriptor-zero fixture/checker on one exact SHA. XY-C1 remains a separate Build/TRX/artifact gate.
+- Parent main SHA: 132e3da6c9208cc4c5de97f0debefc0001cf29f6.
+- iface_bind() queried SO_ERROR correctly but discarded a positive optval error and returned -2 without setting errno. Its caller create_socket() then captured stale errno instead of the kernel's actual socket failure.
+- The new networkmap_arp_socket_error_status() validates the getsockopt output length, maps positive SO_ERROR values directly to errno, and maps malformed/negative values to EPROTO/EIO. The link-address rejection also reports EAFNOSUPPORT.
+- Regression coverage is in networkmap_arp_policy.c and runs through the existing GNU89/Werror/ASan/UBSan Networkmap workflow. check_networkmap_signals.py pins both production call sites and policy semantics.
+- Exact current-SHA Networkmap, AI handoff and same-source XY-C1 Build/TRX/artifact results remain pending at commit creation.
 
 ## Verification boundary
 
-- Parent `53a75190bec151a5cdb7f21d558ab80444c3f79a`: LPRng bounded lock acquisition regression/source checker #46389936035 PASS; AI handoff #46389936054 and Process inventory #46389936209 PASS. The flock unlock correction and current descriptor-zero changes are descendants and require their own exact-head validation.
-- The current main's flock unlock fix `3d4927776d0b2038396479df46d74d44316572e1` changed `Do_unlock()` to pass `LOCK_UN` alone. Its exact LPRng and XY-C1 runs are not yet confirmed in this checkpoint.
-- THIS COMMIT's descriptor-zero regression and production-source contract are pending exact-head Actions at commit creation.
-- Require XY-C1 Build, TRX verification and artifact upload all to PASS on the same production-source SHA before claiming firmware L3. No physical printer/router L4 result is claimed.
-- Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact parent main SHA 132e3da6c9208cc4c5de97f0debefc0001cf29f6: LPRng #46391682563, AI handoff #46391682520, 802.1x #46391682636, MiniUPnP UDP #46391682631, select #46391682555 and NFQUEUE #46391682551 PASS.
+- Networkmap predecessor source validation #46388827865 and AI handoff #46388827887 passed on dd2626a501ae12cb763d37d9e87692adebf25c4d; this source slice adds a new bind-error policy and is not verified until its own exact-head workflow passes.
+- XY-C1 run #46391213410 was last observed at Cross-build in progress for product-source SHA ff59d55a167f173b709320d2fff4cf84a2b22ad6; TRX/artifact were not confirmed. It is not a current full-SHA verification result.
+- Require Build, TRX verification and artifact upload all to PASS on the same production-source SHA before claiming firmware L3. No router/USB printer hardware L4 result is claimed.
+- Frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect the exact resulting SHA's LPRng workflow, including lock acquisition/unlock and descriptor-zero GNU89/Werror ASan/UBSan regressions plus source contracts. Diagnose the first failure from its log.
-2. Inspect the XY-C1 run tied to the same production-source SHA; require Build, TRX verification and artifact upload all PASS before claiming L3.
-3. Continue an independent userland stability/security slice without waiting on PENDING checks.
+1. Fetch live main; inspect this commit's exact-SHA Networkmap workflow and AI handoff documentation check. Diagnose any failed step from its job log.
+2. Poll the XY-C1 run on the matching production-source SHA; require Build, TRX verification and artifact upload all PASS before claiming L3.
+3. Continue an independent userland stability/security source slice without waiting on PENDING checks.
 4. Keep the frozen backup branch unchanged.
 
 ## Mandatory handoff checkpoint

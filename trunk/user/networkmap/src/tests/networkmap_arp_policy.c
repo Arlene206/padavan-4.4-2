@@ -94,6 +94,61 @@ test_probe_result_rejects_invalid_output_or_pending_state(void)
 	assert(errno == EINVAL);
 }
 
+static void
+test_socket_so_error_is_propagated_through_errno(void)
+{
+	errno = EINTR;
+	assert(networkmap_arp_socket_error_status(
+		0, sizeof(int), sizeof(int)) == 0);
+	/* A successful query must not invent or clear an unrelated errno. */
+	assert(errno == EINTR);
+
+	errno = 0;
+	assert(networkmap_arp_socket_error_status(
+		ENETDOWN, sizeof(int), sizeof(int)) == -1);
+	assert(errno == ENETDOWN);
+
+	errno = 0;
+	assert(networkmap_arp_socket_error_status(
+		ENODEV, sizeof(int), sizeof(int)) == -1);
+	assert(errno == ENODEV);
+
+	errno = 0;
+	assert(networkmap_arp_socket_error_status(
+		-1, sizeof(int), sizeof(int)) == -1);
+	assert(errno == EIO);
+}
+
+static void
+test_socket_so_error_rejects_malformed_option_lengths(void)
+{
+	errno = 0;
+	assert(networkmap_arp_socket_error_status(
+		0, sizeof(int) - 1U, sizeof(int)) == -1);
+	assert(errno == EPROTO);
+
+	errno = 0;
+	assert(networkmap_arp_socket_error_status(
+		0, sizeof(int) + 1U, sizeof(int)) == -1);
+	assert(errno == EPROTO);
+
+	errno = 0;
+	assert(networkmap_arp_socket_error_status(0, 0U, 0U) == -1);
+	assert(errno == EPROTO);
+}
+
+static void
+test_non_arpable_interface_reports_address_family_error(void)
+{
+	errno = 0;
+	assert(networkmap_arp_socket_link_address_status(0U) == -1);
+	assert(errno == EAFNOSUPPORT);
+
+	errno = 0;
+	assert(networkmap_arp_socket_link_address_status(6U) == 0);
+	assert(errno == 0);
+}
+
 int
 main(void)
 {
@@ -187,6 +242,9 @@ main(void)
 	assert(networkmap_arp_socket_fd_needs_duplication(2));
 	assert(!networkmap_arp_socket_fd_needs_duplication(3));
 
-	puts("networkmap ARP frame validation and receive error policy: PASS");
+	test_socket_so_error_is_propagated_through_errno();
+	test_socket_so_error_rejects_malformed_option_lengths();
+	test_non_arpable_interface_reports_address_family_error();
+	puts("networkmap ARP frame, receive and socket error policy: PASS");
 	return 0;
 }

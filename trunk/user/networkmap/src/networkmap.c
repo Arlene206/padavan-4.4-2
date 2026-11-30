@@ -86,7 +86,7 @@ iface_get_id(int fd, const char *device)
 static int
 iface_bind(int fd, int ifindex)
 {
-	int err, flags, alen;
+	int err = -1, flags, alen;
 	socklen_t errlen = sizeof(err);
 
 	memset(&src_sockll, 0, sizeof(src_sockll));
@@ -108,7 +108,8 @@ iface_bind(int fd, int ifindex)
 		return -2;
 	}
 
-	if (err > 0)
+	if (networkmap_arp_socket_error_status(
+		    err, (size_t)errlen, sizeof(err)) < 0)
 		return -2;
 
 	alen = sizeof(src_sockll);
@@ -117,7 +118,8 @@ iface_bind(int fd, int ifindex)
 		return -2;
 	}
 
-	if (src_sockll.sll_halen == 0) {
+	if (networkmap_arp_socket_link_address_status(
+		    src_sockll.sll_halen) < 0) {
 		printf("Interface is not ARPable (no ll address)\n");
 		return -2;
 	}

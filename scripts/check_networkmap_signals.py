@@ -57,6 +57,10 @@ source = read("trunk/user/networkmap/src/networkmap.c")
 policy = read("trunk/user/networkmap/src/networkmap_signal_policy.h")
 arp_policy = read("trunk/user/networkmap/src/networkmap_arp_policy.h")
 arp_test = read("trunk/user/networkmap/src/tests/networkmap_arp_policy.c")
+socket_error_policy = function_body(
+    arp_policy, "networkmap_arp_socket_error_status(")
+link_address_policy = function_body(
+    arp_policy, "networkmap_arp_socket_link_address_status(")
 packet_string_policy = read("trunk/user/networkmap/src/networkmap_packet_string_policy.h")
 packet_string_test = read("trunk/user/networkmap/src/tests/networkmap_packet_string_policy.c")
 output_policy = read("trunk/user/networkmap/src/networkmap_output_file_policy.h")
@@ -181,6 +185,29 @@ assert create_socket.index("device_id = iface_get_id(sock_fd, device)") < index_
 assert create_socket.index("close(sock_fd);", index_check) < bind_call
 assert create_socket.index("errno = saved_errno;", index_check) < bind_call
 assert "networkmap_arp_socket_fd_needs_duplication(sock_fd)" in create_socket
+
+# getsockopt(SO_ERROR) returns the pending socket error in optval. A positive
+# value must become errno before create_socket() captures the bind failure.
+arp_bind = function_body(source, "iface_bind(int fd, int ifindex)")
+so_error_call = arp_bind.index("getsockopt(fd, SOL_SOCKET, SO_ERROR")
+so_error_check = arp_bind.index("networkmap_arp_socket_error_status(")
+assert so_error_call < so_error_check
+assert "returned_length != expected_length" in socket_error_policy
+assert "errno = EPROTO;" in socket_error_policy
+assert "errno = EIO;" in socket_error_policy
+assert "errno = socket_error;" in socket_error_policy
+assert "networkmap_arp_socket_link_address_status(src_sockll.sll_halen)" in arp_bind
+assert "errno = EAFNOSUPPORT;" in link_address_policy
+for expected in (
+    "test_socket_so_error_is_propagated_through_errno",
+    "test_socket_so_error_rejects_malformed_option_lengths",
+    "test_non_arpable_interface_reports_address_family_error",
+    "ENETDOWN, sizeof(int), sizeof(int)",
+    "ENODEV, sizeof(int), sizeof(int)",
+    "networkmap ARP frame, receive and socket error policy: PASS",
+):
+    assert expected in arp_test, expected
+
 assert "errno = saved_errno;" in create_socket
 assert create_socket.index("iface_bind(sock_fd, device_id)") < create_socket.index("F_DUPFD, 3")
 for token in (
@@ -213,7 +240,7 @@ assert "return nonzero != 0;" in arp_mac
 for required in ("ARPHRD_IEEE802", "ETH_P_IPV6", "htons(3)",
                  "zero_mac", "multicast_mac", "broadcast_mac"):
     assert required in arp_test
-assert "networkmap ARP frame validation and receive error policy: PASS" in arp_test
+assert "networkmap ARP frame, receive and socket error policy: PASS" in arp_test
 for retryable in ("EINTR", "EAGAIN", "EWOULDBLOCK"):
     assert "networkmap_arp_receive_error_is_retryable(" + retryable + ")" in arp_test
 for fatal in ("EIO", "EBADF", "ENODEV", "ENETDOWN"):

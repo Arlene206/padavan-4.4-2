@@ -1,3 +1,13 @@
+## 2026-11-30 — Preserve AF_PACKET SO_ERROR through networkmap bind failures
+
+- Parent main SHA: 132e3da6c9208cc4c5de97f0debefc0001cf29f6.
+- Defect: after a successful getsockopt(SO_ERROR), iface_bind() returned failure when the output error was positive but did not assign that error to errno. create_socket() then captured an unrelated stale errno (or substituted EIO), obscuring the kernel's actual interface/socket failure. The no-link-address rejection similarly returned without setting errno.
+- Route the returned SO_ERROR through a tested policy that validates the output length, maps a positive kernel error to errno, and maps malformed/negative results to EPROTO/EIO. Report non-ARPable interfaces as EAFNOSUPPORT.
+- Add GNU89 regression coverage for success errno preservation, ENETDOWN/ENODEV propagation, malformed option lengths, negative values and absent link-layer addresses. Extend the production-source contract checker; existing Networkmap workflow already compiles this ARP policy test with ASan/UBSan.
+- Exact-head Networkmap, AI handoff and same-source XY-C1 Build/TRX/artifact checks are pending at commit creation. No router hardware result is claimed.
+
+---
+
 ## 2026-11-30 — Trigger LPRng workflow when the lock source checker changes
 
 - Parent main SHA: c47997031a0b54d08a91b13c50cfc139445211c6.

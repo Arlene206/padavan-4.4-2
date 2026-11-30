@@ -120,6 +120,41 @@ networkmap_arp_receive_timeout_error(int option_status, int saved_errno)
 	return saved_errno > 0 ? saved_errno : EIO;
 }
 
+/*
+ * SO_ERROR is returned through optval; getsockopt() itself can succeed while
+ * the socket reports a pending network error. Propagate that value through
+ * errno so create_socket() does not retain an unrelated earlier errno.
+ */
+static inline int
+networkmap_arp_socket_error_status(int socket_error, size_t returned_length,
+                                   size_t expected_length)
+{
+	if (expected_length == 0U || returned_length != expected_length) {
+		errno = EPROTO;
+		return -1;
+	}
+	if (socket_error < 0) {
+		errno = EIO;
+		return -1;
+	}
+	if (socket_error > 0) {
+		errno = socket_error;
+		return -1;
+	}
+	return 0;
+}
+
+/* A packet socket without a link-layer address cannot send Ethernet ARP. */
+static inline int
+networkmap_arp_socket_link_address_status(unsigned int address_length)
+{
+	if (address_length == 0U) {
+		errno = EAFNOSUPPORT;
+		return -1;
+	}
+	return 0;
+}
+
 /* Descriptors 0-2 are redirected by daemon(0, 0); keep the socket above them. */
 static inline int
 networkmap_arp_socket_fd_is_valid(int fd)
