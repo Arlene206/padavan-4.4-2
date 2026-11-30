@@ -8,9 +8,11 @@ test_root=$(mktemp -d /tmp/frp-download-test.XXXXXX)
 trap 'rm -rf "$test_root"' 0 HUP INT TERM
 work="$test_root/work"
 mockbin="$test_root/bin"
-mkdir -p "$work" "$mockbin" "$test_root/payload"
+mkdir -p "$work" "$mockbin" "$test_root/payload" "$test_root/alternate-payload"
 printf 'fixture payload\n' > "$test_root/payload/README"
 tar -czf "$test_root/frp-fixture.tar.gz" -C "$test_root/payload" .
+printf 'alternate but valid payload\n' > "$test_root/alternate-payload/README"
+tar -czf "$test_root/frp-alternate.tar.gz" -C "$test_root/alternate-payload" .
 
 cat > "$mockbin/wget" <<'MOCK_WGET'
 #!/bin/sh
@@ -55,14 +57,21 @@ export FRP_TEST_URL=https://downloads.example.invalid/frp.tar.gz
 export FRP_WGET_COUNT="$test_root/wget-count"
 export FRP_WGET_LOG="$test_root/wget-args"
 export FRP_ARCHIVE_FIXTURE="$test_root/frp-fixture.tar.gz"
+checksum_line=$(sha256sum "$FRP_ARCHIVE_FIXTURE")
+FRP_TEST_SHA256=${checksum_line%% *}
+FRP_WRONG_SHA256=0000000000000000000000000000000000000000000000000000000000000000
+[ "$FRP_TEST_SHA256" != "$FRP_WRONG_SHA256" ]
 printf '0\n' > "$FRP_WGET_COUNT"
 : > "$FRP_WGET_LOG"
 
-run_download() (
+run_download_with_sha() (
 	cd "$work"
 	PATH="$mockbin:$PATH" make --no-print-directory \
-		FRP_NAME=frp-fixture FRP_URL="$FRP_TEST_URL" download_test
+		FRP_NAME=frp-fixture FRP_URL="$FRP_TEST_URL" FRP_SHA256="$1" download_test
 )
+run_download() {
+	run_download_with_sha "$FRP_TEST_SHA256"
+}
 assert_no_stages() {
 	for stage in "$work"/.frp-fixture.tar.gz.*; do
 		[ ! -e "$stage" ] || {
@@ -142,6 +151,56 @@ cmp "$FRP_ARCHIVE_FIXTURE" "$work/frp-fixture.tar.gz"
 	echo "FAIL: symlinked cache was not re-downloaded" >&2
 	exit 1
 }
+
+# A valid tar archive is not a valid cache unless its digest matches.
+cp "$test_root/frp-alternate.tar.gz" "$work/frp-fixture.tar.gz"
+run_download
+cmp "$FRP_ARCHIVE_FIXTURE" "$work/frp-fixture.tar.gz"
+[ "$(cat "$FRP_WGET_COUNT")" = 6 ] || {
+	echo "FAIL: valid archive with a mismatched checksum was reused" >&2
+	exit 1
+}
+echo "FRP cached archive with the wrong checksum is redownloaded: PASS"
+
+# Malformed checksum input is rejected before cache mutation or network access.
+if run_download_with_sha "not-a-sha256"; then
+	echo "FAIL: invalid checksum format was accepted" >&2
+	exit 1
+fi
+[ "$(cat "$FRP_WGET_COUNT")" = 6 ] && cmp "$FRP_ARCHIVE_FIXTURE" "$work/frp-fixture.tar.gz" || {
+	echo "FAIL: invalid checksum format accessed or changed the cache" >&2
+	exit 1
+}
+echo "FRP malformed checksum is rejected before cache access: PASS"
+
+# A syntactically valid but wrong pin must reject both cache and fresh download.
+if run_download_with_sha "$FRP_WRONG_SHA256"; then
+	echo "FAIL: mismatched downloaded release archive was accepted" >&2
+	exit 1
+fi
+[ ! -e "$work/frp-fixture.tar.gz" ] || {
+	echo "FAIL: archive with a mismatched digest was published" >&2
+	exit 1
+}
+[ "$(cat "$FRP_WGET_COUNT")" = 7 ] || {
+	echo "FAIL: mismatched download was not tested" >&2
+	exit 1
+}
+assert_no_stages
+run_download
+cmp "$FRP_ARCHIVE_FIXTURE" "$work/frp-fixture.tar.gz"
+[ "$(cat "$FRP_WGET_COUNT")" = 8 ] || {
+	echo "FAIL: valid retry after a digest mismatch failed" >&2
+	exit 1
+}
+assert_no_stages
+run_download
+[ "$(cat "$FRP_WGET_COUNT")" = 8 ] || {
+	echo "FAIL: checksum-verified cache was not reused" >&2
+	exit 1
+}
+echo "FRP downloaded archive with the wrong checksum is rejected: PASS"
+echo "FRP cached and staged archives require the pinned SHA-256: PASS"
 
 # Explicitly reject a caller-supplied URL downgrade, even with a valid cache.
 if (

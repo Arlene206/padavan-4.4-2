@@ -1,3 +1,11 @@
+## 2026-11-30 — Pin FRP v0.60.0 MIPSLE archive to its SHA-256
+
+- The FRP package previously accepted any nonempty tar-valid cache or HTTPS download. TLS authenticated the connection but did not pin the requested release bytes, allowing a substituted valid archive to be reused or published.
+- Added a version-specific SHA-256 pin for `frp_0.60.0_linux_mipsle.tar.gz`. The helper now fails closed for missing/malformed pins or missing `sha256sum`, verifies cache bytes before reuse, and verifies the private staged download before tar validation and atomic publication.
+- Expanded the fake-Wget regression for valid-but-mismatched cache replacement, malformed pin rejection without cache/network access, mismatched download rejection, retry success and verified-cache reuse. Exact FRP and XY-C1 Actions pending.
+
+---
+
 ## 2026-11-30 — Reap workers that fail UDPXY client registration
 
 - After a successful `fork()`, `udp_relay()` returned an `add_client()` error without terminating the newly created child. If source metadata lookup or client registration failed, the relay remained alive but was absent from the parent client table, so restart/shutdown could not target it through `terminate_all_clients()`.

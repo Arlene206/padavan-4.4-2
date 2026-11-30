@@ -43,13 +43,17 @@ frp_download_test = (ROOT / "trunk/user/frp/tests/frp_download.sh").read_text()
 
 require("FRP_VER := 0.60.0" in frp_makefile and
         "FRP_URL_BASE := https://github.com/fatedier/frp/releases/download" in frp_makefile and
-        "FRP_URL := $(FRP_URL_BASE)/v$(FRP_VER)/$(FRP_NAME).tar.gz" in frp_makefile,
+        "FRP_URL := $(FRP_URL_BASE)/v$(FRP_VER)/$(FRP_NAME).tar.gz" in frp_makefile and
+        "FRP_SHA256 := ad7fc34df2e951a8de187ed7ae667dcb85bae68009f33a2a607da1b8a4caea1e" in frp_makefile,
         "FRP package source must remain pinned to its release version and HTTPS URL")
-require('FRP_NAME="$(FRP_NAME)" FRP_URL="$(FRP_URL)" /bin/sh "$(THISDIR)/frp_download.sh"' in frp_makefile,
+require('FRP_NAME="$(FRP_NAME)" FRP_URL="$(FRP_URL)" FRP_SHA256="$(FRP_SHA256)" /bin/sh "$(THISDIR)/frp_download.sh"' in frp_makefile,
         "FRP Makefile must delegate download/cache handling to the checked helper")
 require("--no-check-certificate" not in frp_makefile + frp_download_helper,
         "FRP release download must not disable TLS certificate verification")
-for marker in ('case "$FRP_NAME" in', 'case "$FRP_URL" in', "https://?*",
+for marker in ('case "$FRP_NAME" in', 'case "$FRP_URL" in', 'case "$FRP_SHA256" in',
+               "*[!0123456789abcdef]*", '[ "${#FRP_SHA256}" -ne 64 ]', "command -v sha256sum",
+               'sha256sum "$1"', 'frp_archive_digest_matches "$archive"',
+               'frp_archive_digest_matches "$frp_stage"', "https://?*",
                "umask 077", 'mktemp "./.$FRP_NAME.tar.gz.XXXXXX"',
                'wget -t5 --timeout=20 --https-only -O "$frp_stage" "$FRP_URL"',
                'tar -tzf "$frp_stage"', 'mv -f "$frp_stage" "$archive"', "frp_cleanup_stage"):
@@ -59,6 +63,11 @@ require("frp_cleanup_stage" in frp_download_helper and "trap" in frp_download_he
         frp_download_helper.index('if [ ! -L "$archive" ]'),
         "FRP URL downgrade must be rejected before cache lookup and staging must be cleaned")
 for marker in ("partial-transfer", "corrupt-download", "protected referent", "../escape",
+               "FRP_TEST_SHA256", "FRP_WRONG_SHA256",
+               "FRP cached archive with the wrong checksum is redownloaded: PASS",
+               "FRP malformed checksum is rejected before cache access: PASS",
+               "FRP downloaded archive with the wrong checksum is rejected: PASS",
+               "FRP cached and staged archives require the pinned SHA-256: PASS",
                "FRP successful but invalid downloads are rejected before cache publication: PASS",
                "FRP archive name traversal is rejected: PASS",
                "FRP partial downloads are not published and retry succeeds: PASS",

@@ -2,34 +2,35 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current main parent `1544a013311703cdc126cf879677bdceb058042b`.
+- Repository: `Arlene206/padavan-4.4-2`; implementation parent `bb63d88a4fcf5bfba53d03867f38fa10ae485dca`.
 - Startup recovery completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 is closed/unmerged.
+- The FRP checksum-enforcement source/test slice in this commit is based on the exact parent above; its focused workflow and XY-C1 run will be checked by the next handoff update.
 
 ## Verified milestones
 
 - Shared POSIX file-lock regression #46455572347 PASS on `22039e5a`.
 - Networkmap default-goal fix `ada72019`: exact XY-C1 #46456926718 SUCCESS with Build/TRX/artifact.
 - HTTPD syscmd PATH ownership fix `3fd251c4`: HTTPD #46458077853, security #46458077716 and AI docs #46458077779 PASS; XY-C1 #46458077712 SUCCESS with Build/TRX/artifact.
-- LPRng legacy PID-file bounded-EINTR fix plus checker repair: exact LPRng #46460032306 PASS.
-- UDPXY fork failure handling `98cca6b5`: focused signal/fork regression #46460734594 PASS; UDPXY multicast refresh #46460735411 and UDP receive #46460735147 PASS; request-parser checker repair exact #46461044006 PASS; AI docs #46460735541 PASS.
-- XY-C1 #46460734820 on production source `98cca6b5` was IN_PROGRESS at the latest poll; current documentation/checker-only descendant does not alter firmware inputs. Verify completion before recording L3.
+- LPRng bounded legacy PID-file EINTR fix plus checker repair: exact LPRng #46460032306 PASS; XY-C1 #46459614970 on production source `28216592` completed SUCCESS.
+- UDPXY fork failure handling `98cca6b5`: focused signal/fork regression #46460734594 PASS; its exact XY-C1 #46460734820 completed SUCCESS.
+- UDPXY request-parser source contract #46461044006 PASS; exact AI handoff #46461043931 PASS.
+- UDPXY unregistered-worker cleanup `bb63d88a`: signal/fork host workflow #46461617337 PASS; process inventory #46461617032, AI handoff #46461616800, NVRAM #46461617079, UDPXY multicast #46461617212, WAN route #46461617277, parser #46461616766, status page #46461617440, MiniUPnP UDP/NFQUEUE/select and 802.1x companion regressions all PASS.
+- Exact XY-C1 #46461617071 on `bb63d88a` was still in Build at last poll; do not infer L3 until Build, TRX validation and artifact upload complete.
 
 ## Active task
 
-- `udp_relay()` treated every nonzero `fork()` return as parent; `fork() == -1` was incorrectly registered as a worker. This was corrected in `98cca6b5`.
-- Follow-up: if `fork()` succeeds but `add_client()` fails (for example, `get_src_info()` fails), the child had already started but its PID was never stored. It would be invisible to `terminate_all_clients()` on restart/shutdown. This commit sends SIGTERM to that unregistered worker, logs cleanup failure except ESRCH, and restores the original registration error. GNU89/ASan/UBSan tests cover success/failure/invalid pid of the cleanup policy; source contract pins call ordering.
+- FRP release archive validation previously relied on TLS and tar readability only; a substituted but valid archive/cache could pass. This commit pins the v0.60.0 MIPSLE artifact SHA-256, validates the pin format, rejects missing `sha256sum`, verifies cached and staged archives before reuse/publication, and adds fault-injection for malformed pins and valid-but-mismatched archives.
+- Digest source is a version-indexed checksum listing for the exact upstream FRP asset; the focused workflow must validate the pinned hash against the downloaded package before treating the slice as complete.
 
 ## Verification boundary
 
-- Focused UDPXY signal/fork run #46460734594 PASS on `98cca6b5`.
-- UDPXY request-parser source contract #46461044006 PASS on `1544a013`; initial #46460734716 failed only because the checker looked for a shared retry-limit constant in the wrong header.
-- Exact XY-C1 #46460734820 on `98cca6b5` remained IN_PROGRESS at last poll; no L3 claim until Build/TRX/artifact all complete.
-- Current unregistered-worker cleanup follow-up requires exact focused workflow and XY-C1 verification.
+- FRP fault-injection and source-contract Actions for the resulting commit are pending.
+- XY-C1 Build/TRX/artifact on the FRP commit is pending; bb63 production-source XY-C1 #46461617071 was still at Build on the last poll.
 - Physical-router L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-Check the focused UDPXY fork-lifecycle workflow and exact XY-C1 Build/TRX/artifact after this commit. Diagnose any failed job; pending target builds do not block independent userland fixes. Do not repeat startup recovery or touch the frozen backup.
+Check the FRP workflow and same-SHA XY-C1 Build/TRX/artifact for this commit. Diagnose any mismatch using the exact build logs; do not relax the checksum or bypass TLS. Continue another independent userland defect while builds are pending. Do not repeat startup recovery or modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 
