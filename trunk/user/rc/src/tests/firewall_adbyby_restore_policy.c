@@ -220,10 +220,37 @@ test_successful_restore(void)
 		tx.snapshot_count == 0 ? 0 : 1;
 }
 
+static int
+test_snapshot_path_validation_requires_a_direct_child_file(void)
+{
+	char empty_path[] = "";
+	char slash_path[] = "/";
+	char tmp_path[] = "/tmp";
+	char tmp_slash_path[] = "/tmp/";
+	char dot_path[] = "/tmp/.";
+	char parent_path[] = "/tmp/../outside";
+	char nested_path[] = "/tmp/subdir/snapshot";
+
+	if (firewall_adbyby_restore_policy_path_is_safe(NULL) ||
+	    firewall_adbyby_restore_policy_path_is_safe(empty_path) ||
+	    firewall_adbyby_restore_policy_path_is_safe(slash_path) ||
+	    firewall_adbyby_restore_policy_path_is_safe(tmp_path) ||
+	    firewall_adbyby_restore_policy_path_is_safe(tmp_slash_path) ||
+	    firewall_adbyby_restore_policy_path_is_safe(dot_path) ||
+	    firewall_adbyby_restore_policy_path_is_safe(parent_path) ||
+	    firewall_adbyby_restore_policy_path_is_safe(nested_path))
+		return 1;
+	if (!firewall_adbyby_restore_policy_path_is_safe("/tmp/.hidden") ||
+	    !firewall_adbyby_restore_policy_path_is_safe("/tmp/adbyby-filter.snapshot"))
+		return 1;
+	return 0;
+}
+
 int
 main(void)
 {
-	if (test_missing_snapshot_is_noop() != 0 ||
+	if (test_snapshot_path_validation_requires_a_direct_child_file() != 0 ||
+	    test_missing_snapshot_is_noop() != 0 ||
 	    test_missing_ipset_skips_restore() != 0 ||
 	    test_snapshot_failure_cleans_staged_snapshot() != 0 ||
 	    test_partial_extension_restore_rolls_back_tables() != 0 ||

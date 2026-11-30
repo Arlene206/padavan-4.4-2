@@ -44,7 +44,8 @@ firewall_adbyby_restore_policy_path_is_safe(const char *path)
 {
 	size_t i;
 
-	if (!path || strncmp(path, "/tmp/", 5) != 0 || path[5] == '\0')
+	if (!path || strncmp(path, "/tmp/", 5) != 0 || path[5] == '\0' ||
+	    strcmp(path + 5, ".") == 0)
 		return 0;
 
 	for (i = 5; path[i]; ++i) {
