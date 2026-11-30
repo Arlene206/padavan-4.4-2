@@ -281,6 +281,11 @@ for marker in ("test_long_diagnostic_text_is_bounded",
                "long diagnostic truncation regression", "@123 ab..."):
     require(marker in TEST, f"long diagnostic regression is missing {marker}")
 
+
+require("comgt_string_copy(device,sizeof(device),string)" in re.sub(r"\s+", "", SOURCE),
+        "script-provided COM device name bypasses bounded path copy")
+require("strcpy(device,string)" not in re.sub(r"\s+", "", SOURCE),
+        "script-controlled COM device path still uses strcpy")
 for marker in ("capacity - used - 1", "memmove(buffer + used, suffix, suffix_length)",
                "(size_t)written >= available", "errno = EOVERFLOW"):
     require(marker in STRING_POLICY, f"string policy is missing {marker}")

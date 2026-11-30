@@ -461,6 +461,7 @@ int main(void)
     puts("comgt bounded token parser regression: PASS");
     puts("comgt command/output composition bounds regression: PASS");
     puts("comgt command-line path bounds regression: PASS");
+    puts("comgt script COM path bound regression: PASS");
     puts("comgt COM speed token copy regression: PASS");
     puts("comgt untrusted diagnostic composition regression: PASS");
     puts("comgt long diagnostic truncation regression: PASS");

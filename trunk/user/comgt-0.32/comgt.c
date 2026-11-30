@@ -1486,7 +1486,8 @@ void doopen(void) {
       getstring();
     }
     else gethardstring();
-    strcpy(device,string);
+    if(comgt_string_copy(device,sizeof(device),string)!=0)
+      serror("COM device path is too long",5);
     opendevice();
   }
   else if (strcmp(token,"file")==0) {

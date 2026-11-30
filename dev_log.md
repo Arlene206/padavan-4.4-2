@@ -1,3 +1,11 @@
+## 2026-11-30 — Bound script-provided COM device paths
+
+- A source scan found one remaining unchecked copy in comgt `doopen()`: script-controlled `string` was copied into fixed `device` storage with `strcpy(device,string)`. The interpreter string buffer and COM path buffer have separate capacities.
+- Replaced the assignment with `comgt_string_copy(device,sizeof(device),string)` and fail closed before device open if it does not fit. Added source-contract checks requiring the bounded call and rejecting the old copy.
+- Existing C path capacity/canary tests cover the shared bounded-copy policy. Exact-head host/AI and same-SHA XY-C1 checks pending.
+
+---
+
 ## 2026-11-30 — Replace FRP runtime mktemp calls unavailable in target BusyBox
 
 - XY-C1 BusyBox configuration has `# CONFIG_MKTEMP is not set`, yet FRP runtime watchdog crontab, client/server config and paired-backup staging depended on `mktemp`. Host regression coverage did not catch the missing target applet.
