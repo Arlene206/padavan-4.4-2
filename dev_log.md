@@ -1,3 +1,13 @@
+## 2026-11-30 — Bound LPRng blocking printer-lock EINTR retries
+
+- Parent main SHA: `dd2626a501ae12cb763d37d9e87692adebf25c4d`.
+- Defect: LPRng `Do_lock()` called the selected `flock()`, `lockf()` or `fcntl(F_SETLKW)` backend once. A signal during a blocking printer/server lock wait was treated as a permanent lock failure, interrupting queue processing or daemon startup.
+- Add a shared GNU89-compatible lock policy used by all three configured acquisition backends. It retries only EINTR, allows eight consecutive retries (the ninth interrupted syscall fails with EINTR preserved), propagates nonblocking contention and other errors immediately, maps an unset error to EIO and rejects invalid callback/fd inputs. Unlock paths are intentionally unchanged.
+- Add a deterministic regression for all retry boundary semantics and a production source checker that pins the three backend adapters and Do_lock call sites. The LPRng workflow compiles the fixture with GNU89/Werror/ASan/UBSan and runs the new static checker.
+- Predecessor exact evidence: networkmap PID-lock regression #46388827865 PASS and AI handoff #46388827887 PASS on `dd2626a`; p910nd lock retry #46387338225 PASS and process lifecycle #46387473639 PASS on their recorded exact SHAs. XY-C1 run #46388595347 remains IN_PROGRESS on production SHA `cd093b0`; Build is in progress, TRX and artifact upload pending. This LPRng lock slice is pending exact-head Actions; physical printer/USB L4 not verified.
+
+---
+
 ## 2026-11-30 — Fix networkmap PID-lock test-token source in static checker
 
 - Parent main SHA: `cd093b056e7a38de11c8428447b75484f2b071c8`.

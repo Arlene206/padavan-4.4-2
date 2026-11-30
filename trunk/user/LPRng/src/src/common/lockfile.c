@@ -56,6 +56,7 @@
 #include "lp.h"
 #include "lockfile.h"
 #include "fileopen.h"
+#include "lpd_lock_policy.h"
 /**** ENDINCLUDE ****/
 
 #if defined(HAVE_SYS_TTYCOM_H)
@@ -68,6 +69,33 @@
 #include <sys/ioctl.h>
 #endif
 
+
+
+#if defined(HAVE_FLOCK)
+static int
+lpd_lock_flock_apply(int fd, int operation, void *context)
+{
+	(void)context;
+	return flock(fd, operation);
+}
+#endif
+
+#if defined(HAVE_LOCKF)
+static int
+lpd_lock_lockf_apply(int fd, int operation, void *context)
+{
+	(void)context;
+	return lockf(fd, operation, 0);
+}
+#endif
+
+#if defined(HAVE_FCNTL)
+static int
+lpd_lock_fcntl_apply(int fd, int operation, void *context)
+{
+	return fcntl(fd, operation, (struct flock *)context);
+}
+#endif
 
 /***************************************************************************
  * Do_lock( fd , int block )
@@ -95,7 +123,8 @@ int Do_lock( int fd, int block )
 		}
 
 		DEBUG3 ("Do_lock: using flock" );
-		code = flock( fd, how );
+		code = lpd_lock_apply_with_retry(
+		    fd, how, lpd_lock_flock_apply, NULL );
 		err = errno;
 		if( code < 0 ){
 			DEBUG1( "Do_lock: flock failed '%s'", Errormsg( err ));
@@ -118,7 +147,8 @@ int Do_lock( int fd, int block )
 		}
 
 		DEBUG3 ("Do_lock: using lockf" );
-		code = lockf( fd, how, 0);
+		code = lpd_lock_apply_with_retry(
+		    fd, how, lpd_lock_lockf_apply, NULL );
 		err = errno;
 		if( code < 0 ){
 			DEBUG1( "Do_lock: lockf failed '%s'", Errormsg( err));
@@ -142,7 +172,8 @@ int Do_lock( int fd, int block )
 		memset( &file_lock, 0, sizeof( file_lock ) );
 		file_lock.l_type = F_WRLCK;
 		file_lock.l_whence = SEEK_SET;
-		code = fcntl( fd, how, &file_lock);
+		code = lpd_lock_apply_with_retry(
+		    fd, how, lpd_lock_fcntl_apply, &file_lock );
 		err = errno;
 		if( code < 0 ){
 			code = -1;
