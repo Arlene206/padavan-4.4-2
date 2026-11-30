@@ -13,24 +13,24 @@ sed -n '/^ap_publish_tmp_config()$/,/^)$/{p;}' "$SOURCE" |
 }
 logger() { :; }
 . "$TMP_DIR/publish-function.sh"
-printf 'first profile\\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
+printf 'first profile\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
 [ "$(cat "$TMP_DIR/ap2g5g.txt")" = "first profile" ]
 [ "$(stat -c %a "$TMP_DIR/ap2g5g.txt")" = 600 ]
-printf 'second profile\\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
+printf 'second profile\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
 [ "$(cat "$TMP_DIR/ap2g5g.txt")" = "second profile" ]
-ap_publish_tmp_config "$TMP_DIR/ap2g5g" printf 'filtered profile\\n'
+ap_publish_tmp_config "$TMP_DIR/ap2g5g" printf 'filtered profile\n'
 [ "$(cat "$TMP_DIR/ap2g5g")" = "filtered profile" ]
 [ "$(stat -c %a "$TMP_DIR/ap2g5g")" = 600 ]
-printf '# comment only\\n\\n' > "$TMP_DIR/comment-only"
+printf '# comment only\n\n' > "$TMP_DIR/comment-only"
 ap_publish_tmp_config "$TMP_DIR/ap2g5g" awk '!/^#/ && !/^$/' "$TMP_DIR/comment-only"
 [ -f "$TMP_DIR/ap2g5g" ] && [ ! -s "$TMP_DIR/ap2g5g" ]
-if ap_publish_tmp_config "$TMP_DIR/outside" printf 'bad\\n'; then
+if ap_publish_tmp_config "$TMP_DIR/outside" printf 'bad\n'; then
 	echo "publisher accepted a destination outside its allowlist" >&2
 	exit 1
 fi
-printf 'protected target\\n' > "$TMP_DIR/protected"
+printf 'protected target\n' > "$TMP_DIR/protected"
 ln -s "$TMP_DIR/protected" "$TMP_DIR/ap2g5g.txt"
-if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'overwrite\\n'; then
+if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'overwrite\n'; then
 	echo "publisher followed a planted AP config symlink" >&2
 	exit 1
 fi
@@ -38,7 +38,7 @@ fi
 [ -L "$TMP_DIR/ap2g5g.txt" ]
 rm -f "$TMP_DIR/ap2g5g.txt"
 mkdir "$TMP_DIR/ap2g5g.txt"
-if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'overwrite\\n'; then
+if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'overwrite\n'; then
 	echo "publisher accepted a directory config destination" >&2
 	exit 1
 fi
@@ -49,7 +49,7 @@ if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" false; then
 fi
 [ ! -e "$TMP_DIR/ap2g5g.txt" ]
 [ "$(find "$TMP_DIR" -name '.ap-script-config.*' | wc -l)" -eq 0 ]
-printf '%s\\n' "AP relay private config publication and symlink rejection: PASS"
+printf '%s\n' "AP relay private config publication and symlink rejection: PASS"
 
 SNIPPET=$(awk '
  /^ap_script_num=/ { if (found != 0) exit 1; found=1; capture=1 }

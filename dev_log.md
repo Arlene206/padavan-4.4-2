@@ -1,3 +1,13 @@
+## 2026-11-30 — Correct AP relay fixture newline escapes
+
+- Parent main SHA: `9960de11b7f0aeabcfd94b9a1ea3df887ec48dc3`; AP host regression fixture, session handoff and development log are committed atomically in THIS COMMIT.
+- Process umbrella #46337673397 on `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00` failed at `ap_script_lock_cleanup.sh`. Its printf formats had two backslashes before `n`, which emits a literal backslash-n instead of a line terminator; the first content comparison then aborted under `set -e`.
+- The production AP publisher and empty-profile fix are already on main at `9960de11b7f0aeabcfd94b9a1ea3df887ec48dc3`. This commit changes only the faulty test fixture's printf formats to single-backslash newline escapes; all publisher security and process-presence assertions remain intact.
+- DHCPv4 fixed-width IP-list regression #46337673322 and AI handoff contract #46337673490 PASS on predecessor `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00`. Parent XY-C1 #46337854857 for source SHA `9960de11b7f0aeabcfd94b9a1ea3df887ec48dc3` remained in progress; Build/TRX/artifact not yet validated.
+- No local shell execution or hardware L4 result is claimed. Next: verify the exact-head process umbrella and XY-C1 Build/TRX/artifact, then continue independent source work.
+
+---
+
 ## 2026-11-30 10:31 CST (UTC+8) — Preserve empty AP relay profile semantics while filtering
 
 - Parent main SHA: `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00`.

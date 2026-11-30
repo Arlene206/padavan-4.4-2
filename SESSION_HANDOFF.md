@@ -33,30 +33,31 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Complete AP temporary-config symlink hardening without changing the empty-profile behavior:
+Close the AP relay publication regression exposed by the process umbrella after preserving valid empty-profile generation:
 
-- `ap_script.sh` no longer writes `/tmp/ap2g5g.txt` or its recurring `/tmp/ap2g5g` derivative through direct root-owned truncating redirections. The shared publisher stages under a private random name, enforces mode 0600, rejects symlink/non-regular destinations, and publishes with exclusive hard-link creation.
-- The initial safe-publisher draft used `grep -v` as the producer for a valid empty/comment-only profile. Since grep returns status 1 for zero matches, propagating that status would incorrectly abort AP startup. This follow-up uses `awk '!/^#/ && !/^$/'`, which keeps the same filter behavior but exits successfully for an empty result.
-- The host regression covers both ordinary generated content and comment-only input producing a valid empty mode-0600 file, alongside replacement, command failure, symlink target preservation, directory rejection, allowlist rejection and temp cleanup.
-- The Process source contract checks both helper copies and the awk producer calls. No local checkout/shell execution is available; exact-head Process/XY-C1 Actions must validate this follow-up.
+- AP config publisher hardening and its empty-profile semantics are on main at `9960de11b7f0aeabcfd94b9a1ea3df887ec48dc3`. The production publisher uses an `awk` content filter so comment-only/empty AP templates generate a valid empty mode-0600 file; this avoids treating grep's no-match status as a generation failure.
+- Process umbrella #46337673397 on parent `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00` failed at `Verify AP relay monitor lock cleanup waits for both processes`. The fixture's printf formats contained two literal backslashes before `n`, so printf wrote backslash-n characters rather than line terminators; the first equality assertion then exited under `set -e` before the test printed its success message.
+- This follow-up changes only those fixture strings (including the comment-only input and success message) to one backslash newline escapes. The publisher source and all symlink, allowlist, permission, failed-producer, cleanup and lock-presence assertions remain unchanged.
+- The latest process run on parent `67f0f26c` reached this same AP fixture and failed; the corrected fixture is ready for exact-head verification.
 
 ## Verification boundary
 
-- Parent main SHA: `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00`. The follow-up is an atomic source/test/checker/handoff/log commit; no local shell execution is claimed.
-- Exact-head results for parent `67f0f26c`: udhcpc fixed-width option regression #46337673322 PASS; DHCPv6 retry #46337673304 PASS; MiniUPnP UDP #46337673301 PASS; NFQUEUE #46337673325 PASS; select #46337673315 PASS; WAN DHCP callback #46337673447 PASS; 802.1x #46337673337 PASS; AI docs #46337673490 PASS. Process inventory #46337673327, Process umbrella #46337673397, XY-C1 #46337673311, NVRAM #46337673599 and USB storage #46337673328 were still IN_PROGRESS at last observation.
-- Previous AP publisher commit `098dabb5` has AI docs #46337508229, HTTPD security #46337508258 and Process inventory #46337508203 PASS; its Process umbrella #46337508232 was still in progress at last observation, having reached the last SmartDNS process check immediately before the AP monitor test. XY-C1 #46337508287 remained in pre-build checks at ccache. The empty-profile fix here supersedes the candidate commit that could not update main because main moved.
-- Prior fixed-width subnet-mask checker follow-up `b79f1d1` passed exact udhcpc source-contract/host tests #46337087091.
-- Physical DHCPv4/DHCPv6 router interoperability, AP hardware behavior, WAN L4 and a completed XY-C1 Build/TRX/artifact result are NOT VERIFIED for this follow-up.
+- Parent main SHA for this test-only correction: `9960de11b7f0aeabcfd94b9a1ea3df887ec48dc3`.
+- DHCPv4 generic fixed-width IP-list regression #46337673322 PASS on `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00`; AI handoff #46337673490 PASS.
+- Process umbrella #46337673397 on `67f0f26c39eb8aef234d5a571ae80e9c26a0fc00` FAIL at the AP test fixture. XY-C1 #46337854857 on `9960de11b7f0aeabcfd94b9a1ea3df887ec48dc3` was still in progress at last observation; no Build/TRX/artifact success is claimed.
+- Physical DHCP router interoperability, AP hardware behavior and WAN L4 remain NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, including the source/test/build baseline, current branch tip, relevant exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
 
+
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process lifecycle and XY-C1 Actions for AP temporary-config publication, including shell syntax, new empty-profile regression, Build, TRX and artifact upload.
-2. Inspect completion of parent `67f0f26c` NVRAM #46337673599, Process #46337673397, Process inventory #46337673327, USB #46337673328 and XY-C1 #46337673311; continue independent work while any remain pending.
-3. Continue repository-wide P1 reliability/security fixes, preserve the frozen backup, and do not repeat recovery or legacy PR #1 audit.
+1. Inspect the exact-head Process umbrella after this fixture correction. Confirm AP publication, empty-profile handling and all four lock-presence states reach PASS; diagnose any later failure from its job log.
+2. Check the exact-head XY-C1 Build, TRX verification and artifact upload for the latest product-source SHA.
+3. Continue another independent cross-userland source fix while unrelated Actions are pending.
+4. Preserve the frozen backup and do not repeat startup recovery or the legacy PR #1 audit.
 
 ## Mandatory end-of-session handoff checkpoint
 
