@@ -11,6 +11,22 @@
 
 struct udpxy_opt g_uopt;
 
+/* util.c's focused link keeps write_buf() but not the production udpxy.c
+ * error classifiers. These equivalents satisfy the error-only paths; the
+ * regression exercises the successful partial-write path. */
+int
+would_block(int err)
+{
+    return err == EAGAIN || err == EWOULDBLOCK;
+}
+
+int
+no_fault(int err)
+{
+    return err == EPIPE || err == ECONNRESET ||
+           err == EAGAIN || err == EWOULDBLOCK;
+}
+
 static unsigned int write_calls;
 static off_t write_offset;
 

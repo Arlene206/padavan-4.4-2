@@ -1,3 +1,11 @@
+## 2026-11-30 — Link UDPXY pid-file short-write test's utility error classifiers
+
+- Exact workflow `#46375662449` on `16d03432341423d7ef1ddc52fa16b89e269bd243` failed before executing the test: `util.c:write_buf()` references the separately implemented `would_block()` and `no_fault()` predicates, which are not included in the focused translation-unit link.
+- Add test-only implementations with the production error classifications (EAGAIN/EWOULDBLOCK and EPIPE/ECONNRESET) and pin their presence in the source checker. The actual `write_buf()` and `make_pidfile()` remain production code; the short-write fixture still drives the real filesystem through its syscall wrapper.
+- Rerun the exact PID-file test after this correction; no pass is claimed for the earlier failed run.
+
+---
+
 ## 2026-11-30 — Reject truncated UDPXY pid-file paths
 
 - Defect: `set_pidfile()` returned success after `snprintf()` truncated a path to the caller's buffer, and then forcibly terminated the truncated path. A daemon could consequently lock/write a different unintended path instead of reporting insufficient capacity. A zero capacity could also underflow the final-byte write when assertions are disabled.

@@ -20,6 +20,8 @@ for token in (
     "pwrite(fd, buffer, chunk, write_offset)",
     "write_calls == 2",
     "make_pidfile(path, (pid_t)123456, NULL)",
+    "int\\nwould_block(int err)",
+    "int\\nno_fault(int err)",
     "UDPXY pid-file short-write completion regression: PASS",
 ):
     assert token in test, token
