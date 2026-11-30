@@ -2,31 +2,30 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current parent `5d7eeaaef7d4321c87330c5d887151c7a6219488`.
+- Repository: `Arlene206/padavan-4.4-2`; current main parent `3fd251c4f2f3f4e52e14bdfd32a3e002e7400a4a`.
 - Startup recovery completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- The part-046 archive inventory row was restored in the preceding documentation-only commit; AI exact run #46457686958 is in progress.
 
 ## Verified milestones
 
 - Shared POSIX file-lock regression #46455572347 PASS on `22039e5a`.
-- Networkmap executable default-goal source fix `ada72019`: networkmap signal/source regression #46456926642, Process #46456926633 and MiniUPnP/802.1x companions PASS. XY-C1 #46456926718 was still IN_PROGRESS at last poll; exact Build/TRX/artifact not yet confirmed.
-- AI handoff #46456926709 on `ada72019` failed only because the extant part-046 archive lacked a table row. Commit `5d7eeaae` adds the verified index row; exact AI check #46457686958 is IN_PROGRESS.
+- Networkmap default-goal fix `ada72019`: source regression #46456926642 and Process #46456926633 PASS. Exact XY-C1 #46456926718 on `ada72019` was still in progress at the last poll.
+- AI archive-index correction `5d7eeaae`: exact AI workflow #46457686958 PASS.
+- HTTPD syscmd PATH fix `3fd251c4`: focused HTTPD #46458077853, HTTPD security #46458077716 and AI docs #46458077779 PASS. XY-C1 #46458077712 was still in progress at ccache setup; Build/TRX/artifact not yet confirmed.
 
 ## Active task
 
-- Fixed HTTPD `sys_script()` dangling PATH pointer: the callback previously passed stack-local `path_env[64]` to `putenv()`, which retains the pointer beyond function return. It now calls `setenv("PATH", SYS_EXEC_PATH_OPT, 1)`; if that fails, it clears the pending command, logs a warning and returns without executing it.
-- Added `scripts/check_httpd_sys_script_environment.py` and wired the checker into both push and PR triggers of the focused HTTPD shared-file workflow.
-- This source slice is not yet committed or Action-verified.
+- LPRng legacy PID-file fallback wrapped the shared `process_io_read()` (already bounded to eight EINTR retries) in an outer `while(errno == EINTR)`/do-while loop. Continuous signal interruption could therefore reset the retry budget forever while reading old PID-only pidfiles.
+- Added `lpd_pidfile_read_legacy_bounded()` to read the bounded record and overflow probe under one explicit policy; the caller propagates retry-budget exhaustion without a second EINTR loop. Regression covers retry success, exhaustion, non-EINTR errors and oversized records; the SIGCHLD source checker forbids an outer retry loop.
 
 ## Verification boundary
 
-- Networkmap default-goal change on `ada72019` passes its dedicated host/source regression; exact XY-C1 #46456926718 remained in progress at last poll.
-- AI docs archive inventory correction is committed as `5d7eeaae`; exact AI #46457686958 still pending.
-- HTTPD syscmd source checker and firmware Build/TRX/artifact must run on the new source commit's exact SHA. Physical router L4 remains unverified.
+- LPRng legacy PID-file reader correction is the current source delta; exact GNU89/ASan/UBSan workflow and XY-C1 Build/TRX/artifact are pending.
+- Networkmap #46456926718 and HTTPD PATH #46458077712 XY-C1 runs were still in progress at their last polls. L3 requires Build, TRX and artifact upload to pass on one exact production SHA.
+- Physical-router L4 remains unverified.
 
 ## Exact first action for the next GPT
 
-Check HTTPD, AI and XY-C1 exact-SHA runs for the syscmd PATH fix, diagnose any failure, and continue the next independent userland reliability issue. Do not repeat bootstrap recovery or modify the frozen backup.
+Check the exact LPRng SIGCHLD regression and XY-C1 Build/TRX/artifact runs for the current main SHA. Diagnose failures from logs; pending target builds do not block independent userland work. Do not repeat startup recovery or modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 

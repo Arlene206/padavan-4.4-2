@@ -41,8 +41,17 @@ assert '#include <process_io_retry_policy.h>' in source
 legacy_start = source.index("static int read_lpd_pidfile_legacy(pid_t *pid)")
 legacy_end = source.index("static int read_lpd_pidfile(pid_t *pid)", legacy_start)
 legacy_reader = source[legacy_start:legacy_end]
-assert legacy_reader.count("process_io_read(") == 2
-assert "count = read(" not in legacy_reader
+legacy_policy = Path("trunk/user/LPRng/src/src/include/lpd_pidfile_policy.h").read_text()
+legacy_test = Path("trunk/user/LPRng/src/src/tests/lpd_pidfile_policy.c").read_text()
+assert "lpd_pidfile_read_legacy_bounded(" in legacy_reader
+assert "process_io_system_read, NULL" in legacy_reader
+assert "process_io_read(" not in legacy_reader
+assert "if (errno == EINTR)" not in legacy_reader
+assert "while (used <" not in legacy_reader
+assert "do {" not in legacy_reader
+assert "process_io_read_with_retry(" in legacy_policy
+assert "test_legacy_pid_read_stops_after_retry_budget" in legacy_test
+assert "test_legacy_pid_read_rejects_oversized_records" in legacy_test
 
 def handler_body(signature):
     start = source.rindex(signature)

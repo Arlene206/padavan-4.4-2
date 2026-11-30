@@ -28,6 +28,7 @@ struct fake_read_state {
     int failure_errno;
     const char *data;
     size_t data_length;
+    size_t data_offset;
 };
 
 static ssize_t fake_process_read(int fd, void *buffer, size_t length,
@@ -46,8 +47,13 @@ static ssize_t fake_process_read(int fd, void *buffer, size_t length,
         errno = state->failure_errno;
         return -1;
     }
-    copy_length = state->data_length < length ? state->data_length : length;
-    memcpy(buffer, state->data, copy_length);
+    if (state->data_offset >= state->data_length)
+        return 0;
+    copy_length = state->data_length - state->data_offset;
+    if (copy_length > length)
+        copy_length = length;
+    memcpy(buffer, state->data + state->data_offset, copy_length);
+    state->data_offset += copy_length;
     return (ssize_t)copy_length;
 }
 
@@ -55,43 +61,66 @@ static void test_legacy_pid_read_succeeds_after_eight_interruptions(void)
 {
     struct fake_read_state state;
     char buffer[4] = { 0, 0, 0, 0 };
+    size_t used = 0;
 
     memset(&state, 0, sizeof(state));
     state.interruptions = PROCESS_IO_MAX_INTERRUPTS;
     state.data = "123";
     state.data_length = 3;
-    assert(process_io_read_with_retry(7, buffer, 3, fake_process_read,
-                                      &state) == 3);
-    assert(state.calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
+    assert(lpd_pidfile_read_legacy_bounded(7, buffer, sizeof(buffer) - 1,
+                                           &used, fake_process_read, &state) == 0);
+    assert(used == 3);
+    assert(state.calls == PROCESS_IO_MAX_INTERRUPTS + 2U);
     assert(strcmp(buffer, "123") == 0);
 }
 
 static void test_legacy_pid_read_stops_after_retry_budget(void)
 {
     struct fake_read_state state;
-    char buffer[1];
+    char buffer[4];
+    size_t used = 0;
 
     memset(&state, 0, sizeof(state));
     state.interruptions = PROCESS_IO_MAX_INTERRUPTS + 1U;
     errno = 0;
-    assert(process_io_read_with_retry(7, buffer, sizeof(buffer),
-                                      fake_process_read, &state) == -1);
+    assert(lpd_pidfile_read_legacy_bounded(7, buffer, sizeof(buffer) - 1,
+                                           &used, fake_process_read, &state) == -1);
     assert(errno == EINTR);
+    assert(used == 0);
     assert(state.calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
 }
 
 static void test_legacy_pid_read_propagates_non_eintr_error(void)
 {
     struct fake_read_state state;
-    char buffer[1];
+    char buffer[4];
+    size_t used = 0;
 
     memset(&state, 0, sizeof(state));
     state.failure_errno = EIO;
     errno = 0;
-    assert(process_io_read_with_retry(7, buffer, sizeof(buffer),
-                                      fake_process_read, &state) == -1);
+    assert(lpd_pidfile_read_legacy_bounded(7, buffer, sizeof(buffer) - 1,
+                                           &used, fake_process_read, &state) == -1);
     assert(errno == EIO);
     assert(state.calls == 1U);
+}
+
+static void test_legacy_pid_read_rejects_oversized_records(void)
+{
+    struct fake_read_state state;
+    char buffer[4];
+    size_t used = 0;
+
+    memset(&state, 0, sizeof(state));
+    state.data = "1234";
+    state.data_length = 4;
+    errno = 0;
+    assert(lpd_pidfile_read_legacy_bounded(7, buffer, sizeof(buffer) - 1,
+                                           &used, fake_process_read, &state) == -1);
+    assert(errno == EOVERFLOW);
+    assert(used == 3);
+    assert(memcmp(buffer, "123", 3) == 0);
+    assert(state.calls == 2U);
 }
 
 
@@ -186,6 +215,7 @@ int main(void)
 	test_legacy_pid_read_succeeds_after_eight_interruptions();
 	test_legacy_pid_read_stops_after_retry_budget();
 	test_legacy_pid_read_propagates_non_eintr_error();
+	test_legacy_pid_read_rejects_oversized_records();
 	test_stream_write_succeeds_after_eight_interruptions();
 	test_stream_write_stops_after_retry_budget();
 	test_stream_write_propagates_non_eintr_error();

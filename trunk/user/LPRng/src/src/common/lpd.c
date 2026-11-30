@@ -301,7 +301,6 @@ static int read_lpd_pidfile_legacy(pid_t *pid)
 	size_t used = 0;
 	int fd;
 	int saved_errno;
-	ssize_t count;
 
 	fd = open("/var/run/lpdparent.pid", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
 	if (fd < 0)
@@ -314,34 +313,15 @@ static int read_lpd_pidfile_legacy(pid_t *pid)
 		goto failed;
 	}
 
-	while (used < sizeof(buffer) - 1) {
-		count = process_io_read(fd, buffer + used, sizeof(buffer) - 1 - used);
-		if (count < 0) {
-			if (errno == EINTR)
-				continue;
-			saved_errno = errno;
-			close(fd);
-			errno = saved_errno;
-			return -1;
-		}
-		if (count == 0)
-			break;
-		used += count;
+	/* Propagate the shared EINTR budget; never restart it in an outer loop. */
+	if (lpd_pidfile_read_legacy_bounded(fd, buffer, sizeof(buffer) - 1,
+	                                    &used, process_io_system_read,
+	                                    NULL) < 0) {
+		saved_errno = errno;
+		(void)close(fd);
+		errno = saved_errno;
+		return -1;
 	}
-
-	if (used == sizeof(buffer) - 1) {
-		char extra;
-		do {
-			count = process_io_read(fd, &extra, 1);
-		} while (count < 0 && errno == EINTR);
-		if (count != 0) {
-			saved_errno = count < 0 ? errno : EOVERFLOW;
-			close(fd);
-			errno = saved_errno;
-			return -1;
-		}
-	}
-
 	if (close(fd) < 0)
 		return -1;
 	if (lpd_pidfile_parse(buffer, used, pid) != 0)
@@ -354,6 +334,7 @@ failed:
 	errno = saved_errno;
 	return -1;
 }
+
 
 static int read_lpd_pidfile(pid_t *pid)
 {

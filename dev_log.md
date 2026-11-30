@@ -1,3 +1,11 @@
+## 2026-11-30 — Keep LPRng legacy PID-file reads within the EINTR budget
+
+- `read_lpd_pidfile_legacy()` wrapped the shared `process_io_read()` helper in its own EINTR retry loops. The shared helper already retries eight interruptions before returning EINTR; the outer loop reset that budget indefinitely under a continuous signal stream.
+- Added `lpd_pidfile_read_legacy_bounded()` to read the bounded PID record and one-byte overflow probe through `process_io_read_with_retry()`. Retry exhaustion now propagates to the caller, which closes the descriptor and returns the error without restarting the budget.
+- Extended the GNU89 regression for successful retry, bounded exhaustion, non-EINTR error propagation and oversized records. The SIGCHLD source checker now rejects a second outer retry loop. Exact host and XY-C1 verification pending.
+
+---
+
 ## 2026-11-30 — Fix HTTPD syscmd PATH environment lifetime
 
 - `sys_script()` passed a stack-local `char path_env[64]` to `putenv()`. POSIX `putenv` retains the caller's pointer, so the process environment could keep a PATH pointer into expired stack storage and later calls could overwrite it.
