@@ -1,3 +1,10 @@
+## 2026-11-30 — Keep SysV semaphore regression within the public API
+
+- Exact shared regression #46474518129 compiled the production and test translation units until the test's private-state assertion failed: `semid_bs` is intentionally file-local to `bin_sem_asus.c`. The semaphore lifecycle test already verifies teardown by checking that `semget(KEY_ID, 1, 0)` returns `ENOENT` after `IPC_RMID`; removed the unnecessary private-global assertion.
+- No production code or exclusion assertion changed. The forked child still attaches while the parent owns the semaphore and the test verifies its value remains zero. Exact rerun pending.
+
+---
+
 ## 2026-11-30 — Preserve an existing SysV binary semaphore lock
 
 - `bin_sem_init()` previously ran `semctl(SETALL, 1)` after both successful creation and the `EEXIST` attach path. A second process initializing an existing semaphore while another process held it at zero could reset it to one and allow concurrent entry into the protected section.

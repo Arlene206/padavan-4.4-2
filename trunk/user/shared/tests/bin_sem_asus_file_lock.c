@@ -261,7 +261,6 @@ static void test_bin_sem_init_preserves_a_live_lock(void)
 	assert(semctl(semid, 0, GETVAL, argument) == 1);
 
 	assert(bin_sem_dealloc(semid) == 0);
-	assert(semid_bs == -1);
 	errno = 0;
 	assert(semget(KEY_ID, 1, 0) == -1 && errno == ENOENT);
 }

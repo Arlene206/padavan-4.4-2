@@ -14,21 +14,22 @@
 
 ## Active task
 
-- Shared SysV binary semaphore initialization: `bin_sem_init()` previously issued `SETALL(1)` even after attaching to an existing semaphore set. If process A held the semaphore at zero, process B's initialization reset it to one and broke cross-process exclusion. The fix initializes only the set created by this process; an `EEXIST` attach never mutates the live value. A forked regression keeps the parent lock held while the child attaches and verifies the semaphore remains zero. `bin_sem_dealloc()` also initializes its ignored `semun` argument and clears the global ID after successful removal.
-- Latest main also contains the LPRng Checkwrite F_GETFL errno-preservation fix; Checkread/Checkwrite workflow #46473925832 and AI docs #46473925998 passed on `597b7a34`.
+- Shared SysV binary semaphore initialization: `bin_sem_init()` previously issued `SETALL(1)` even after attaching to an existing semaphore set. If process A held the semaphore at zero, process B's initialization reset it to one and broke cross-process exclusion. Production now initializes only the set created by this process; an `EEXIST` attach never mutates the live value. The forked regression holds the parent lock while the child attaches and checks that it remains zero. The first exact run #46474518129 exposed a test compile error because it tried to inspect the implementation-private `semid_bs`; the test now verifies teardown through public `semget()`/IPC_RMID behavior instead.
+- `bin_sem_dealloc()` now supplies a defined `semun` argument and clears the private global ID after successful removal. Latest main also contains the LPRng Checkwrite F_GETFL errno fix; exact LPRng/AI workflows passed on `597b7a34`.
 
 ## Verification boundary
 
-- FRP L2 passed on exact source-contract SHA `509c99cfc94f97388ad8b325c3652f74de16e37c`; XY-C1 L3 passed on product SHA `efd37cde924b523317c09f55387f9e5599875d81`.
-- U2EC hotplug logger regression #46471115998 and AI handoff #46471115827 passed on `cde7ac488a7fcb414ae708ddd1832954b01e22a5`; XY-C1 #46470102747 passed Build/TRX/artifact on its U2EC production SHA `4240a11e`.
-- BusyBox IPv6-only and dual-stack actual-source packet-info fixtures passed in XY-C1 #46472408495 on `5f29275f63e1d20136e48df6069e600b2979cf1f`; that run was still at `Build XY-C1` at last poll, so no L3 claim. Exact XY-C1 #46473671169 on production SHA `f16f87f6` was also still in Build; TRX/artifact pending.
-- AI handoff #46473082006 on `c9f28be` PASS after roadmap size correction; latest exact AI #46473925998 on `597b7a34` PASS. LPRng Checkread/Checkwrite #46473925832 on `597b7a34` PASS; MiniUPnP UDP #46473925581 on the same SHA PASS.
-- Shared POSIX file-lock and SysV semaphore GNU89/Werror/ASan/UBSan regression, exact-head AI handoff, and same-source XY-C1 Build/TRX/artifact are pending on this slice.
+- Exact shared regression #46474518129 on `c20c8b2c` failed at GNU89 compilation because the test referenced private `semid_bs`. Production code compiled far enough for the compiler to identify only that test access; removed the private-symbol assertion and retained the public teardown check. Exact shared regression rerun pending.
+- AI handoff #46474518059 on `c20c8b2c` PASS. XY-C1 #46474518116 was queued at last poll; Build/TRX/artifact not yet confirmed. Process inventory #46474517891, 802.1x #46474517885 and MiniUPnP NFQUEUE #46474518229 were in progress; MiniUPnP UDP #46474518144 and select #46474518145 PASS.
+- FRP L2 passed exact workflow #46467615360 on source-contract SHA `509c99c`; XY-C1 L3 passed product SHA `efd37cde` with Build/TRX/artifact.
+- U2EC hotplug logger regression #46471115998 and AI #46471115827 PASS on `cde7ac48`; XY-C1 #46470102747 passed Build/TRX/artifact on U2EC product SHA `4240a11e`.
+- BusyBox IPv6-only and dual-stack actual-source packet-info fixtures passed XY-C1 #46472408495 on `5f29275f`; Build remained in progress at last check and TRX/artifact pending.
+- LPRng Checkread/Checkwrite #46473925832 and AI #46473925998 PASS on `597b7a34`; MiniUPnP UDP #46473925581 PASS on the same SHA. Its Checkwrite fix is inherited by current main.
 - Physical router L4, MIPS/uClibc runtime variants and live DHCPv6 interoperability remain unverified.
 
 ## Exact first action for the next GPT
 
-Check the shared POSIX file-lock/SysV semaphore regression and AI docs for the new main SHA. Inspect LPRng #46473925832, MiniUPnP UDP #46473925581, and XY-C1 #46473671169 (production SHA `f16f87f6`) for final TRX/artifact completion; do not infer L3 from host-only passes. Diagnose any first causal failure, preserve semaphore exclusion and transport assertions, and continue an independent userland source fix without repeating startup recovery or touching the frozen backup.
+Check exact shared regression for the test-only private-symbol correction and exact-head AI docs. Poll XY-C1 #46474518116, Process inventory #46474517891, and 802.1x/NFQUEUE runs; require Build, TRX and artifact upload before any L3 claim. Diagnose the first causal failure, preserve the live SysV semaphore value on EEXIST, and continue an independent userland fix without repeating startup recovery or touching the frozen backup.
 
 ## Mandatory handoff checkpoint
 
