@@ -1,3 +1,10 @@
+## 2026-11-30 — Wire NAT command-pipe regression into pull-request triggers
+
+- Exact HTTPD run #46450672921 on `33ddb0a1`: DNSMasq lease contract and both GNU89/Werror/ASan/UBSan binaries passed; NAT source checker failed because new policy/test/checker paths were added to push but omitted from pull_request.
+- Added the same trigger paths to pull_request. Production source and test behavior are unchanged; exact rerun pending.
+
+---
+
 ## 2026-11-30 — Remove privileged HTTPD NAT output redirection through shared /tmp
 
 - `ej_nat_table()` redirected privileged `iptables` output to predictable `/tmp/nat.log`. A local user able to plant that path could make a root HTTPD request truncate an arbitrary file through a symlink; a FIFO could block the request during shell redirection.

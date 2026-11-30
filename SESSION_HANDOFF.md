@@ -2,32 +2,31 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; HTTPD NAT pipe slice based on main `431ab00e4d344466cf7d251dffecf5281c52bde0`.
+- Repository: `Arlene206/padavan-4.4-2`; NAT output pipe production source is committed as `33ddb0a1a464ff13135e172a89ce53ab1d88ec72`. This follow-up fixes only the focused workflow PR trigger.
 - Startup recovery completed once. Backup `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
-- No local MIPS toolchain or physical router is available; hardware L4 is unverified.
 
 ## Verified milestones
 
-- HTTPD DNSMasq lease source `6b9fd1ec869075d951744be562d40210604f57e7`: dedicated #46446891281, AI #46446891102, Process #46446890979, NVRAM #46446891028, MiniUPnP NFQUEUE/select/UDP and 802.1x PASS; XY-C1 Build/TRX/artifact PASS on the exact SHA.
-- Networkmap DNSMasq lease source `5acea045eda5fe73ce3813ba86159f2432bd04aa`: dedicated #46448234101 PASS, AI #46448233859 and companion host checks PASS. NVRAM #46448234002 was cancelled; XY-C1 #46448233920 had no completed result at last checkpoint.
-- HTTPD VPN lease source `89dd52060fac14045c5aa6ebeba1a3feaf00d195`: HTTPD #46448795670 and AI #46448795627 PASS; Process, MiniUPnP NFQUEUE/select/UDP and 802.1x PASS. NVRAM #46448795755 later PASS; XY-C1 #46448797161 remained in progress.
-- LPRng Checkread FIFO hardening source `0158d57458f9a953043a20370e3095b78c363f20` plus source-checker correction at `431ab00e4d344466cf7d251dffecf5281c52bde0`: LPRng #46450143082 PASS, AI #46450142802, Process and MiniUPnP/802.1x companions PASS. NVRAM #46449784016 PASS; XY-C1 #46449784056 was still running on the production-source SHA at last poll.
+- HTTPD DNSMasq lease source `6b9fd1ec`: dedicated #46446891281, AI #46446891102 and companion checks PASS; exact XY-C1 Build/TRX/artifact PASS.
+- HTTPD VPN lease source `89dd5206`: HTTPD #46448795670 and AI #46448795627 PASS; Process and MiniUPnP/802.1x companions PASS. NVRAM #46448795755 later PASS; XY-C1 #46448797161 was still building.
+- LPRng Checkread FIFO source `0158d574` plus checker correction `431ab00e`: exact Checkread #46450143082 PASS; AI #46450142802 and Process/MiniUPnP/802.1x companions PASS; NVRAM #46449784016 PASS.
+- NAT pipe C regression on `33ddb0a1`: GNU89/Werror/ASan/UBSan test passed locally and in Actions. HTTPD #46450672921 failed only because the NAT source checker found missing PR trigger entries.
+- On `33ddb0a1`, AI #46450672760, Process #46450672905, MiniUPnP NFQUEUE #46450673068/select #46450673377/UDP #46450673023 and 802.1x #46450672871 PASS. NVRAM #46450673022 and XY-C1 #46450673115 remained in progress at last poll.
 
 ## Active task
 
-- `ej_nat_table()` in HTTPD `ralink.c` executed privileged `iptables` with stdout redirected to predictable shared-`/tmp` path `/tmp/nat.log`, then reopened it. A planted symlink could redirect root output into an arbitrary file; a FIFO could block the request.
-- Replace this file round-trip with a fixed-command `popen()` read pipe and `pclose()` wait-status handling. Add GNU89/Werror/ASan/UBSan host coverage and an exact-source contract, wired into the focused HTTPD lease workflow.
-- Intended changed paths: HTTPD `ralink.c`, new command-stream policy header/test/source checker, focused HTTPD workflow, `dev_log.md`, `SESSION_HANDOFF.md`, and one compact HTTPD roadmap row.
+- Re-run the focused HTTPD workflow after adding the NAT policy/test/checker paths to the pull_request filter. Production source now replaces privileged `/tmp/nat.log` shell redirection with a fixed-command `popen()` output pipe and checks `pclose()`.
+- After HTTPD PASS, inspect XY-C1 Build/TRX/artifact on source SHA `33ddb0a1` and continue independent stability/security work.
 
 ## Verification boundary
 
-- NAT pipe change not yet committed or Action-verified. Require the new focused HTTPD workflow to pass the host regression and static contract on the exact SHA.
-- The production-source edit also requires XY-C1 input detector, Build, TRX and artifact upload on that exact SHA before L3 is claimed. Physical router L4 remains unverified.
-- No pending action is a reason to wait before pursuing independent work.
+- Initial exact HTTPD run #46450672921: DNSMasq lease source contract PASS; DNSMasq and command-stream GNU89 sanitizer tests PASS; only the final NAT source checker failed because PR-trigger paths were missing. No C test failure.
+- Workflow-only correction in this commit changes no production code; exact-head rerun is pending. NVRAM #46450673022 and XY-C1 #46450673115 on the production SHA were in progress at last poll.
+- No MIPS/uClibc firmware Build/TRX/artifact or physical-router L4 claim for the NAT pipe yet.
 
 ## Exact first action for the next GPT
 
-Inspect the exact-SHA HTTPD command-pipe regression and XY-C1 Build/TRX/artifact. Fix real failures; otherwise continue with the next independent userland security/stability issue. Do not repeat bootstrap recovery or touch the frozen backup.
+Inspect exact HTTPD rerun, NVRAM and XY-C1 results for the latest main SHA. Fix genuine failures; otherwise continue the next independent stability/security issue. Do not repeat bootstrap recovery or modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 

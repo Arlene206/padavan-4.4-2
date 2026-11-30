@@ -18,6 +18,9 @@ on:
       - "trunk/user/httpd/src/httpd_dnsmasq_lease_file_policy.h"
       - "trunk/user/httpd/src/tests/httpd_dnsmasq_lease_file.c"
       - "scripts/check_httpd_dnsmasq_lease_file.py"
+      - "trunk/user/httpd/src/httpd_command_stream_policy.h"
+      - "trunk/user/httpd/src/tests/httpd_command_stream_policy.c"
+      - "scripts/check_httpd_nat_table_capture.py"
 
 permissions:
   contents: read
