@@ -8,6 +8,7 @@
 #include <unistd.h>
 
 #include "../trunk/user/p910nd/p910nd_sigpipe_policy.h"
+#include "../trunk/user/p910nd/p910nd_accept_policy.h"
 #include "../trunk/user/p910nd/p910nd_io_policy.h"
 #include "../trunk/user/p910nd/p910nd_pidfile_policy.h"
 #include "../trunk/user/p910nd/p910nd_lock_policy.h"
@@ -77,6 +78,33 @@ test_lock_metadata_detects_hard_link_aliases(void)
 
 	assert(unlink(second) == 0);
 	assert(unlink(first) == 0);
+}
+
+static void
+test_accept_retries_transient_connection_errors(void)
+{
+	assert(p910nd_accept_error_should_retry(EINTR));
+	assert(p910nd_accept_error_should_retry(ECONNABORTED));
+	assert(p910nd_accept_error_should_retry(EAGAIN));
+	assert(p910nd_accept_error_should_retry(EWOULDBLOCK));
+	assert(p910nd_accept_error_should_retry(ENETDOWN));
+	assert(p910nd_accept_error_should_retry(EPROTO));
+	assert(p910nd_accept_error_should_retry(ENOPROTOOPT));
+	assert(p910nd_accept_error_should_retry(EHOSTDOWN));
+	assert(p910nd_accept_error_should_retry(ENONET));
+	assert(p910nd_accept_error_should_retry(EHOSTUNREACH));
+	assert(p910nd_accept_error_should_retry(EOPNOTSUPP));
+	assert(p910nd_accept_error_should_retry(ENETUNREACH));
+
+	/* Listener/resource and programming errors must still terminate accept. */
+	assert(!p910nd_accept_error_should_retry(EBADF));
+	assert(!p910nd_accept_error_should_retry(EINVAL));
+	assert(!p910nd_accept_error_should_retry(EFAULT));
+	assert(!p910nd_accept_error_should_retry(EMFILE));
+	assert(!p910nd_accept_error_should_retry(ENFILE));
+	assert(!p910nd_accept_error_should_retry(ENOMEM));
+	assert(!p910nd_accept_error_should_retry(ENOBUFS));
+	assert(!p910nd_accept_error_should_retry(EIO));
 }
 
 static int read_attempts;
@@ -535,6 +563,7 @@ main(void)
 	test_lock_metadata_requires_one_regular_inode();
 	test_lock_open_rejects_symbolic_links();
 	test_lock_metadata_detects_hard_link_aliases();
+	test_accept_retries_transient_connection_errors();
 	test_io_retries_interrupted_calls();
 	test_io_would_block_is_transient();
 	test_read_interest_stops_after_stream_error();

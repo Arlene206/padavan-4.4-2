@@ -1,3 +1,14 @@
+## 2026-11-30 — Keep p910nd alive after transient TCP accept errors
+
+- Parent main SHA: `66ba69eebd88c65a1fb8bf17c846011709cc01d9`; source, focused GNU89/Werror ASan/UBSan tests, source contract, build dependency, workflow path filter and handoff are committed atomically in THIS COMMIT.
+- Linux `accept(2)` documents that already-pending TCP peer/network errors can be returned by `accept()` itself and should be treated like a retryable no-connection result. p910nd previously retried only `EINTR`; any listed peer/network error fell through the fatal listener cleanup path and terminated the long-running print daemon.
+- Added `p910nd_accept_error_should_retry()` for `EINTR`, `ECONNABORTED`, `EAGAIN`/`EWOULDBLOCK` and the Linux TCP network-error set. Invalid listener/argument errors and descriptor/system resource exhaustion remain fatal instead of being retried.
+- The production accept loop now retries only this explicit transient set. GNU89/Werror ASan/UBSan regression covers all retryable errors and representative fatal errors; the Python source contract requires the policy in the real accept loop. Firmware Makefile dependency and both push/PR workflow filters include the new header.
+- No local checkout/local compile is available. Exact-head p910nd regression/source-contract and XY-C1 Build/TRX/artifact checks are pending; live printer/hardware L4 is NOT VERIFIED.
+- Next: verify the p910nd workflow on this exact SHA, then continue another independent userland stability slice while any product build remains pending.
+
+---
+
 ## 2026-11-30 09:29 CST (UTC+8) — Align DHCPv6 IA zero-lifetime source contract with remaining lease logic
 
 - Parent main SHA: `95a3a99a2213b98a4a88f792611ae1fd31f30715`.

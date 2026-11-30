@@ -7,6 +7,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/p910nd/p910nd.c").read_text()
 POLICY = (ROOT / "trunk/user/p910nd/p910nd_sigpipe_policy.h").read_text()
+ACCEPT_POLICY = (ROOT / "trunk/user/p910nd/p910nd_accept_policy.h").read_text()
 IO_POLICY = (ROOT / "trunk/user/p910nd/p910nd_io_policy.h").read_text()
 PID_POLICY = (ROOT / "trunk/user/p910nd/p910nd_pidfile_policy.h").read_text()
 MAKEFILE = (ROOT / "trunk/user/p910nd/Makefile").read_text()
@@ -23,6 +24,7 @@ def compact_c(text):
     )
     return re.sub(r"\s+", "", without_comments)
 assert '#include "p910nd_sigpipe_policy.h"' in SOURCE
+assert '#include "p910nd_accept_policy.h"' in SOURCE
 assert '#include "p910nd_pidfile_policy.h"' in SOURCE
 assert "p910nd_open_pidfile" in PID_POLICY
 
@@ -36,6 +38,16 @@ assert re.search(
 install_at = main_compact.index("p910nd_install_sigpipe_policy()")
 assert install_at < main_compact.index("server(lpnumber)")
 assert install_at < main_compact.index("one_job(lpnumber)")
+
+accept_policy = compact(ACCEPT_POLICY)
+for error_name in (
+    "EINTR", "ECONNABORTED", "EAGAIN", "EWOULDBLOCK", "ENETDOWN",
+    "EPROTO", "ENOPROTOOPT", "EHOSTDOWN", "ENONET", "EHOSTUNREACH",
+    "EOPNOTSUPP", "ENETUNREACH",
+):
+    assert f"error == {error_name}" in accept_policy, (
+        f"Linux accept transient error {error_name} is not retryable"
+    )
 
 policy = compact(POLICY)
 assert "action.sa_handler = SIG_IGN;" in policy
@@ -128,9 +140,10 @@ for marker in (
 assert "test_monotonic_timespec_policy" in (ROOT / "scripts/test_p910nd_sigpipe.c").read_text()
 assert "test_eof_completion_waits_for_buffer_drain" in pid_tests
 assert "test_read_interest_stops_after_stream_error" in pid_tests
+assert "test_accept_retries_transient_connection_errors" in pid_tests
 
 assert "test_byte_counters_do_not_overflow_signed_int" in pid_tests
-assert "$(PROG): p910nd.c p910nd_io_policy.h p910nd_sigpipe_policy.h p910nd_pidfile_policy.h p910nd_lock_policy.h" in MAKEFILE
+assert "$(PROG): p910nd.c p910nd_io_policy.h p910nd_sigpipe_policy.h p910nd_accept_policy.h p910nd_pidfile_policy.h p910nd_lock_policy.h" in MAKEFILE
 assert "$(CC) -o $@ p910nd.c $(CFLAGS) $(DEFINES) $(LIBS)" in MAKEFILE
 
 read_start = SOURCE.index("ssize_t readBuffer(")
@@ -200,12 +213,12 @@ accept_loop = (
     "clientlen=sizeof(client);"
     "memset(&client,0,sizeof(client));"
     "do{fd=accept(netfd,(structsockaddr*)&client,&clientlen);}"
-    "while(fd<0&&errno==EINTR);"
+    "while(fd<0&&p910nd_accept_error_should_retry(errno));"
     "if(fd<0)break;"
 )
 assert accept_loop in server, (
     "server must reset accept address storage/length on every iteration "
-    "and retry interrupted accept calls"
+    "and retry interrupted or transient network accept errors"
 )
 accept_loop_at = server.index(accept_loop)
 assert accept_loop_at < server.index("get_ip_str((structsockaddr*)&client", accept_loop_at)

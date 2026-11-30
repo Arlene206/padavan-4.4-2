@@ -3,10 +3,10 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Live engineering/source baseline before this checker correction: `95a3a99a2213b98a4a88f792611ae1fd31f30715` — `fix(dhcp6c): preserve IA lease deadlines across reply retries`.
+- Live main/source baseline at the start of this slice: `66ba69eebd88c65a1fb8bf17c846011709cc01d9`; the DHCPv6 IA retry fix remains the product baseline at `95a3a99a2213b98a4a88f792611ae1fd31f30715`.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; the root `BACKUP_BRANCH_DO_NOT_TOUCH.md` was read. Do not modify it.
 - Remote branch inventory contains only `main` and the named frozen backup.
-- Legacy PR #1 is closed and unmerged. Its head `ba48e22609e0c81ad757b06756fe91d05f39cbf6` is 17 commits ahead / 6,361 behind current main (merge base `9d5a5cb4ab574c0e610ed7a0815c0b1ad749da74`); compare reports 13 changed paths, primarily AliDDNS/HMAC/CA bootstrap plus three canonical docs. Valid unmerged work still needs source-level review and safe porting directly to main; do not develop on its former branch or reopen the PR.
+- Legacy PR #1 is closed and unmerged. Its discussion confirms the valid AliDDNS CA-failure propagation, OpenSSL 3 EVP_MAC helper and package integration were already ported to main in `74b66ff960457379518d13c723c44a3515e6a228`; do not re-port these changes or develop on the legacy PR branch.
 - Recovery has been completed once. Do not repeat completed audits.
 
 # Cross-session execution mandate
@@ -33,36 +33,21 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Repair the exact-main-SHA DHCPv6 IA publication workflow failure. This is a checker-only defect, not a demonstrated production regression:
+Harden p910nd's long-running TCP listener against transient per-connection accept errors:
 
-- Source commit `95a3a99a2213b98a4a88f792611ae1fd31f30715` introduced Reply-XID deduplication and original monotonic receive-time retention, so retries no longer refresh existing IA prefix lifetimes or restart server T1/T2 deadlines. It also tracks local timer origin separately and skips a fully applied Reply until a new XID.
-- Exact push run #46335183715 failed only in `scripts/check_dhcp6c_ia_publication.py:188`: the checker still searched for the removed pre-change expression `if (sp->pa.vltime == 0)`. Production now correctly computes `remaining_vltime` from the retained monotonic origin and checks `if (remaining_vltime == 0)` before expiry cleanup and downstream reconciliation.
-- Its GNU89/Werror ASan/UBSan policy binaries all passed before the source checker ran: IA publication/retry, IAID parsing, PD SLA, config cleanup, DHCPv6 option bounds, callback generation, timer traversal, packet-info, libbb ancillary bounds and WAN interface-name tests.
-- This slice changes only the stale source assertion to the actual remaining-lifetime guard. No production source behavior is modified.
+- Linux `accept(2)` can surface pending TCP network errors (including `ENETDOWN`, `EPROTO`, `ENOPROTOOPT`, `EHOSTDOWN`, `ENONET`, `EHOSTUNREACH`, `EOPNOTSUPP` and `ENETUNREACH`) as `accept()` failures. These describe the queued peer, not a broken listening socket; exiting the server loop drops the printer daemon after one such connection.
+- The new `p910nd_accept_error_should_retry()` policy also recognizes `ECONNABORTED`, `EINTR` and nonblocking no-pending results, while preserving fatal treatment for invalid descriptors, resource exhaustion and programming errors.
+- GNU89/Werror ASan/UBSan policy tests cover the retryable and fatal error sets. The source contract binds the policy to the production accept loop; the workflow path filter and firmware Makefile dependency include the new header.
+- No local checkout or local compile is available. Exact-head p910nd Actions are pending at commit creation; no firmware or router L4 result is claimed.
 
 ## Verification boundary
 
-- Parent source SHA `95a3a99a2213b98a4a88f792611ae1fd31f30715`: AI handoff #46335183700 PASS; BusyBox DHCPv6 Reply script retry #46335183687 PASS; WAN DHCP callback #46335183673 PASS; udhcpc event script status #46335183620 PASS; Process inventory #46335183707 PASS.
-- Parent DHCPv6 IA publication #46335183715 FAIL is isolated to the stale source assertion described above. The host C regression binaries passed in that run; the Python source contract did not.
-- Still PENDING at last observation on that exact parent SHA: XY-C1 firmware #46335183686 (install dependencies stage), NVRAM audit #46335183658, USB storage #46335183649 and Process lifecycle regression #46335183690. No L3 result is claimed yet.
-- Physical DHCPv6 router interoperability / WAN L4 remains NOT VERIFIED.
+- DHCPv6 Reply retry product source `95a3a99a2213b98a4a88f792611ae1fd31f30715` is validated by the exact-head correction commit `66ba69eebd88c65a1fb8bf17c846011709cc01d9`: DHCPv6 IA publication #46335411283, AI docs #46335411258, MiniUPnP NFQUEUE #46335411330, MiniUPnP UDP #46335411205, MiniUPnP select #46335411190 and 802.1x #46335411184 all PASS.
+- The matching product-source XY-C1 run #46335183686 remained at Build XY-C1 when last inspected; TRX and artifact upload were still pending. Do not claim L3 until that exact `95a3` product SHA finishes Build, TRX and artifact upload.
+- Physical DHCPv6 router interoperability / WAN L4 and p910nd live-printer behavior remain NOT VERIFIED.
 
-## Mandatory handoff checkpoint
+## Exact first action for the next GPT
 
-The checkpoint is mandatory; a document edit is conditional.
-
-## Mandatory end-of-session handoff checkpoint
-
-Every session MUST inspect the live repository state, including the source/test/build baseline, current branch tip, relevant exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.## Exact first action for the next GPT
-
-1. Fetch the live `main` head and inspect exact push Actions for this checker correction. On its SHA, require DHCPv6 IA publication to PASS; inspect XY-C1 #46335183686 on parent SHA `95a3a99a...` for Build, TRX and artifact outcomes; check the still-pending NVRAM, USB storage and Process lifecycle runs without idly waiting.
-2. Continue the required read-only inventory of closed, unmerged PR #1: review each of its 13 changed paths against current main, distinguish genuinely required AliDDNS/CA/HMAC changes from stale or incompatible work, and port only valid work directly to latest main in bounded atomic commits. The PR head is evidence only, never a development/validation target.
-3. After the blocking failure is green, resume repository-wide P1 stability/security work on main. Preserve the backup branch. Physical router L4 remains NOT VERIFIED.
-
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional.
-
-## Mandatory end-of-session handoff checkpoint
-
-Every session MUST inspect the live repository state, including the source/test/build baseline, current branch tip, relevant exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit; do not create a no-op commit.
+1. Inspect the p910nd regression/source-contract Actions triggered by this commit on its exact main SHA. Diagnose and repair any failure; do not wait idly if it is pending.
+2. Check whether XY-C1 run #46335183686 on product source SHA `95a3a99a...` completed Build, TRX and artifact upload.
+3. Continue cross-userland stability/security work on latest main; preserve the frozen backup branch and do not repeat the completed PR #1 port audit.

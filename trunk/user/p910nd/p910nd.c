@@ -129,6 +129,7 @@
 #include	<arpa/inet.h>
 
 #include "p910nd_sigpipe_policy.h"
+#include "p910nd_accept_policy.h"
 #include "p910nd_io_policy.h"
 #include "p910nd_pidfile_policy.h"
 #include "p910nd_lock_policy.h"
@@ -836,7 +837,7 @@ exit(1);
 		memset(&client, 0, sizeof(client));
 		do {
 			fd = accept(netfd, (struct sockaddr *)&client, &clientlen);
-		} while (fd < 0 && errno == EINTR);
+		} while (fd < 0 && p910nd_accept_error_should_retry(errno));
 		if (fd < 0)
 			break;
 		char host[INET6_ADDRSTRLEN];
