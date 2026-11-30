@@ -901,6 +901,7 @@ static int wsd_parse_http_header(int fd, struct endpoint *ep,
 {
 #define __FUNCTION__	"wsd_pars_http_header"
 	size_t contentlength = 0;
+	int contentlength_seen = 0;
 	char *p = buf;
 	/* The first recv may end exactly after the request-line CRLF. */
 	char *eol = NULL;
@@ -964,16 +965,27 @@ again:
 		} else if (wsd_http_is_transfer_encoding_header(p)) {
 			ep->errstr = __FUNCTION__ ": Transfer-Encoding is unsupported";
 			return 400;
-		} else if ((val = HEADER_IS(p, "Content-Length: "))) {
-			if (contentlength ||
-			    wsd_http_parse_content_length(val, &contentlength) != 0) {
+		} else {
+			int content_length_status =
+				wsd_http_content_length_header_value(p, &val);
+
+			if (content_length_status < 0) {
 				ep->errstr = __FUNCTION__
-						": Invalid or duplicate Content-Length";
+						": Malformed Content-Length header";
 				return 400;
 			}
-			if (contentlength >= bsize) {
-				ep->errstr = __FUNCTION__ ": Content-Length too large";
-				return 413;
+			if (content_length_status > 0) {
+				if (contentlength_seen ||
+				    wsd_http_parse_content_length(val, &contentlength) != 0) {
+					ep->errstr = __FUNCTION__
+							": Invalid or duplicate Content-Length";
+					return 400;
+				}
+				contentlength_seen = 1;
+				if (contentlength >= bsize) {
+					ep->errstr = __FUNCTION__ ": Content-Length too large";
+					return 413;
+				}
 			}
 		}
 		p = eol + 2;
@@ -1002,7 +1014,7 @@ again:
 		goto again;
 	}
 
-	if (!contentlength) {
+	if (!contentlength_seen || !contentlength) {
 		ep->errstr = __FUNCTION__ ": Invalid Content-Length";
 		return 400;
 	}

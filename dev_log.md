@@ -1,3 +1,11 @@
+## 2026-11-30 — Parse WSD Content-Length field syntax consistently
+
+- The WSD HTTP parser only recognized the exact spelling `Content-Length: ` (one literal space after the colon). Valid HTTP field values using no optional whitespace or horizontal tab were ignored; in a request containing both a recognized Content-Length and an alternate valid duplicate, that duplicate escaped the parser's duplicate-field rejection.
+- Added a case-insensitive field recognizer that accepts the HTTP optional whitespace after the colon, distinguishes unrelated fields, and rejects malformed Content-Length lookalikes. The parser now tracks field presence separately from its numeric value and rejects every duplicate before reading the body.
+- Added host regression coverage for standard, lowercase, uppercase, no-space, tab/space, unrelated and malformed field variants, plus source-contract assertions for duplicate rejection. Exact WSD HTTP framing Actions pending; this parser test does not claim target-firmware or router runtime validation.
+
+---
+
 ## 2026-11-30 — Pace empty nonblocking reads in p910nd bidirectional mode
 
 - In bidirectional mode, `printerToNetworkBuffer` is initialized with `detectEof=0`, and `readBuffer()` maps `EAGAIN/EWOULDBLOCK` and zero-byte reads to result zero. The printer descriptor can remain readable on zero/EOF; the old pacing timer was entered only for `result > 0`, allowing a persistent zero-result descriptor to cause a tight select/read loop.

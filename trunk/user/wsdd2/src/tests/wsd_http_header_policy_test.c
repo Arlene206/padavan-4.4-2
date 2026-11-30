@@ -66,6 +66,43 @@ test_content_length(void)
 }
 
 static void
+test_content_length_header_field_variants(void)
+{
+	const char *value = NULL;
+
+	assert(wsd_http_content_length_header_value(
+		"Content-Length: 12", &value) == 1);
+	assert(strcmp(value, "12") == 0);
+
+	assert(wsd_http_content_length_header_value(
+		"content-length:\\t 12", &value) == 1);
+	assert(strcmp(value, "12") == 0);
+
+	assert(wsd_http_content_length_header_value(
+		"CONTENT-LENGTH:12", &value) == 1);
+	assert(strcmp(value, "12") == 0);
+
+	assert(wsd_http_content_length_header_value(
+		"X-Content-Length: 12", &value) == 0);
+	assert(wsd_http_content_length_header_value(
+		"Content-LengthX: 12", &value) == 0);
+
+	errno = 0;
+	assert(wsd_http_content_length_header_value(
+		"Content-Length : 12", &value) == -1);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(wsd_http_content_length_header_value(
+		"Content-Length", &value) == -1);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(wsd_http_content_length_header_value(NULL, &value) == -1);
+	assert(errno == EINVAL);
+}
+
+static void
 test_transfer_encoding_is_rejected(void)
 {
 	assert(wsd_http_is_transfer_encoding_header("Transfer-Encoding: chunked"));
@@ -218,6 +255,7 @@ main(void)
 	test_find_crlf_bounds();
 	test_http_lines_reject_embedded_nul();
 	test_content_length();
+	test_content_length_header_field_variants();
 	test_transfer_encoding_is_rejected();
 	test_fragmented_line_and_body();
 	test_unterminated_line_is_bounded();

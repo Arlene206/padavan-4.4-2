@@ -2,33 +2,32 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. The parent of the current MTD source/test slice is `0014f12e55bc6fc1986e46c6b3965f87c4741207`; this checkpoint and its source regression are committed together on `main`.
-- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 is closed/unmerged. Its CA-bootstrap/AliDDNS source and test paths were compared with `main`; current main versions are later and include stronger path validation, broader regressions and additional helper I/O hardening. Do not port older PR snapshots or use its legacy branch.
-- Development is direct-to-main only. No development branch or PR is to be created.
+- Repository: `Arlene206/padavan-4.4-2`. Current parent for this WSD parser slice: `0e718823964101dbc8b71e13be6c76d618fa608b`; source change, tests, checker and handoff are committed atomically on `main`.
+- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged; the CA-bootstrap/AliDDNS changes on main supersede it.
+- Development remains direct-to-main. Do not create a development branch or PR; use one complete tree, one commit, and non-force expected-SHA ref updates.
 
 ## Verified milestones
 
-- LPRng Checkread/Checkwrite exact workflow #46476148660 PASS on `6f32a27ef3d1eb18ce4d6bf1f19c0631dfaf6121`, including Checkwrite invalid-pointer and source-order regressions.
-- Infosvr packet/send-bound and lifecycle workflow #46478006970 PASS on `0014f12e55bc6fc1986e46c6b3965f87c4741207`; AI handoff contract #46478007403 PASS on the same SHA.
-- Shared POSIX file-lock regression #46475408097 PASS on `c6ca942b1412344d60346cd746b1958d97b3a960`; related Process inventory, 802.1x and MiniUPnP exact-head suites passed on their own recorded SHAs.
-- XY-C1 firmware run #46478006897 was IN_PROGRESS on parent SHA `0014f12e55bc6fc1986e46c6b3965f87c4741207` at the last observation. No Build/TRX/artifact or L3 claim is made for that run.
+- NAND MTD bad-block write/readback mapping code: `74731a8df40efd75a043ef8f230bcb28a084f9c2`. Exact mapping-policy workflow #46479911888 PASS on descendant `185b142a8c91a84f7fe7a83459dd1c803e66292e`, including GNU89/Werror/ASan/UBSan mapping tests, EEPROM policy, atomic config publication and production integration contract. No physical NAND or L4 claim.
+- p910nd zero-result printer-read pacing fix: exact SIGPIPE/resilience workflow #46480123149 PASS on `0e718823964101dbc8b71e13be6c76d618fa608b`; other same-SHA suites listed in Actions are verified individually.
+- XY-C1 Firmware Validation #46480123156 on `0e718823964101dbc8b71e13be6c76d618fa608b` was IN_PROGRESS at last poll. Build, TRX verification and artifact upload have not been confirmed.
+- Historical LPRng Checkread/Checkwrite #46476148660, Infosvr send-bounds/lifecycle #46478006970 and AI contract #46478007403 passed on their recorded exact SHAs.
 
 ## Active task
 
-- p910nd's bidirectional printer-to-network path used a 100 ms monotonic pacing timer only when `readBuffer()` returned a positive byte count. In this mode the printer buffer is initialized with `detectEof=0`, so zero-byte reads are deliberately treated as transient rather than terminating the session; nonblocking `EAGAIN` is also normalized to zero. A permanently readable printer descriptor returning zero therefore bypassed pacing and could drive a tight `select()`/read loop.
-- This slice retains the bidirectional no-EOF semantics and restores pacing for every nonnegative printer-read result. Positive reads are still logged only when bytes arrive; hard errors remain unpaced and keep the existing stop-polling behavior.
-- Added a GNU89 policy regression for positive/zero/negative results and a source contract pinning the predicate to the printer-read branch. Exact p910nd Actions pending.
+- WSD HTTP request parsing recognized only the literal header prefix `Content-Length: ` (one space). It ignored standards-valid `Content-Length:12` and `Content-Length:\t12` variants. This could reject valid clients and allowed an alternate-whitespace duplicate to evade the server's duplicate-length check when another canonical Content-Length was present.
+- Added a case-insensitive field recognizer that accepts optional space/tab after the colon, reports malformed Content-Length lookalikes distinctly and leaves unrelated header names untouched. The parser tracks whether the header was already seen separately from the parsed size, then rejects duplicate declarations before consuming body bytes.
+- Added GNU99 host tests for case variants, no-space, horizontal-tab/space, unrelated headers and malformed lookalikes, plus production-source contract assertions. Exact WSD framing CI for this commit is the next required validation.
 
 ## Verification boundary
 
-- MTD NAND bad-block mapping product change `74731a8df40efd75a043ef8f230bcb28a084f9c2`: MTD map ASan/UBSan, EEPROM policy and atomic config publication tests passed; integration checker had successive matcher/step-label issues now corrected on descendants. Exact MTD rerun on `185b142a8c91a84f7fe7a83459dd1c803e66292e` should be checked; no NAND hardware/L4 claim.
-- Exact MTD run #46479547391 on `db204d5d3b59bc236ea2fc08ccba37d2112022b8` passed the three host/policy test steps and whitespace-insensitive mapped-call check, then failed only because the checker expected the old workflow step name. Commit `185b142a8c91a84f7fe7a83459dd1c803e66292e` updates that label assertion; exact run pending.
-- Same-SHA AI docs #46479547349 PASS. XY-C1 #46479007973 on production source `74731a8df40efd75a043ef8f230bcb28a084f9c2` was IN_PROGRESS at Build; TRX/artifact pending.
-- Historical LPRng Checkread/Checkwrite #46476148660, Infosvr #46478006970 and AI #46478007403 PASS on their respective exact SHAs; no current target L3 claim is inferred from those older commits.
+- The current WSD parser change has source-level review and regression code committed. No exact-head Actions result exists yet for this commit; the WSD HTTP-framing workflow must compile/run the ASan/UBSan test and integration checker.
+- Previous p910nd workflow #46480123149 PASS and MTD workflow #46479911888 PASS on the exact descendant SHAs above. The current product firmware run #46480123156 was still in progress at last poll; do not claim L3 without same-SHA Build, TRX and artifact PASS.
+- No physical router or NAND L4 verification was performed.
 
 ## Exact first action for the next GPT
 
-Check the exact-head p910nd SIGPIPE/regression workflow for the idle-printer pacing fix; require GNU89/Werror/ASan/UBSan and all existing port, timeout, PID, lock, EINTR, buffering and signal checks plus the new zero-result pacing and source-order checks to PASS. In parallel, check the exact MTD workflow for commit `185b142a8c91a84f7fe7a83459dd1c803e66292e` and XY-C1 #46479007973 for product SHA `74731a8df40efd75a043ef8f230bcb28a084f9c2`. Do not infer firmware L3 until Build, TRX and artifact are all PASS on the same source SHA. Continue independent work rather than waiting; do not repeat startup recovery or touch the frozen backup.
+Check the `wsdd2 bounded HTTP framing regression` run whose `head_sha` exactly matches current `main`; diagnose any compiler, sanitizer or source-checker failure before proceeding. Check XY-C1 #46480123156 for `0e718823964101dbc8b71e13be6c76d618fa608b`, and require Build, TRX verification and artifact upload on that same product SHA for L3. If either is pending, continue another independent userland stability/security slice. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

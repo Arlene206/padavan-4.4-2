@@ -298,6 +298,40 @@ wsd_http_parse_content_length(const char *value, size_t *length)
 	*length = parsed;
 	return 0;
 }
+/*
+ * Recognize the Content-Length field independent of case and the optional
+ * whitespace allowed after its colon. Return 1 for the field, 0 for another
+ * field, and -1 for a malformed Content-Length lookalike.
+ */
+static inline int
+wsd_http_content_length_header_value(const char *line, const char **value)
+{
+	static const char field[] = "Content-Length";
+	const char *cursor;
+
+	if (!line || !value) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (strncasecmp(line, field, sizeof(field) - 1) != 0)
+		return 0;
+
+	cursor = line + sizeof(field) - 1;
+	if (*cursor != ':') {
+		if (*cursor == '\0' || *cursor == ' ' || *cursor == '\\t') {
+			errno = EINVAL;
+			return -1;
+		}
+		return 0;
+	}
+
+	++cursor;
+	while (*cursor == ' ' || *cursor == '\\t')
+		++cursor;
+	*value = cursor;
+	return 1;
+}
+
 /* This endpoint accepts bounded Content-Length bodies, not transfer coding. */
 static inline int
 wsd_http_is_transfer_encoding_header(const char *line)

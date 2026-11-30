@@ -33,12 +33,20 @@ assert "char *eol = strstr(p" not in parser
 assert parser.count("wsd_http_line_contains_nul(p, (size_t)(eol - p))") == 2
 assert "Embedded NUL in HTTP request line" in parser
 assert "Embedded NUL in HTTP header" in parser
+assert "wsd_http_content_length_header_value(p, &val)" in parser
+assert "int contentlength_seen = 0;" in parser
+assert "if (contentlength_seen ||" in parser
+assert "contentlength_seen = 1;" in parser
 assert "wsd_http_parse_content_length(val, &contentlength)" in parser
 assert "wsd_http_is_transfer_encoding_header(p)" in parser
+assert "Malformed Content-Length header" in parser
 assert "Transfer-Encoding is unsupported" in parser
 assert parser.index("wsd_http_is_transfer_encoding_header(p)") < parser.index("wsd_http_parse_content_length(val, &contentlength)")
 assert "wsd_http_is_transfer_encoding_header" in POLICY
+assert "wsd_http_content_length_header_value" in POLICY
+assert "Content-Length" in POLICY
 assert "Invalid or duplicate Content-Length" in parser
+assert "test_content_length_header_field_variants" in TEST
 assert "atoi(val)" not in parser
 assert "wsd_http_read_exact(fd, buf, &len, contentlength)" not in parser
 assert re.search(r"memmove\(buf, p, len\); p = buf;", parser), parser
@@ -81,6 +89,8 @@ for token in (
     "received < 0 && errno == EINTR",
     "ECONNRESET",
     "parsed > ((size_t)-1 - digit) / 10",
+    "cursor = line + sizeof(field) - 1",
+    "while (*cursor == ' ' || *cursor == '\\t')",
 ):
     assert token in policy, token
 
