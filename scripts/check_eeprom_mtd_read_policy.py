@@ -133,7 +133,8 @@ def main() -> None:
     verify_body = function_body(mtd_source, "mtd_verify_mapped_write(")
     assert "flash_mtd_map_good_erase_block(" in write_body
     assert "ei.start = (unsigned int)physical_block;" in write_body
-    assert "mtd_verify_mapped_write(fd, &mi, (size_t)offset, buf, count)" in write_body
+    write_body_compact = re.sub(r"\\s+", "", write_body)
+    assert "mtd_verify_mapped_write(fd,&mi,(size_t)offset,buf,count)" in write_body_compact
     assert "flash_mtd_map_good_erase_block(" in verify_body
     assert "read_safe(fd, verify, chunk)" in verify_body
     assert "memcmp(verify, expected + expected_offset, chunk)" in verify_body

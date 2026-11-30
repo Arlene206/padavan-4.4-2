@@ -1,3 +1,11 @@
+## 2026-11-30 — Make NAND mapped-readback source contract formatting independent
+
+- Exact MTD workflow #46479008063 on `74731a8df40efd75a043ef8f230bcb28a084f9c2` passed the GNU89/Werror/ASan/UBSan bad-block mapping regression, EEPROM factory/read policy and atomic config-file publication tests. Its Python production integration checker failed only because it expected the mapped-verifier call on one line; the valid C invocation spans two lines.
+- Normalize whitespace in the extracted `flash_mtd_write()` body before matching the full argument sequence. No production source or test behavior changed. Exact MTD rerun pending.
+- Same-SHA AI handoff #46479007841 PASS; XY-C1 #46479007973 remains in progress with Build/TRX/artifact not yet confirmed.
+
+---
+
 ## 2026-11-30 — Verify NAND MTD writes through the bad-block relocation map
 
 - `flash_mtd_write()` already relocated logical erase blocks around NAND bad blocks by accumulating `bad_shift`, but its non-UBI verification called `flash_mtd_read()` over the original offset/count. When an erase block was skipped, valid relocated output was read from the wrong raw offsets and reported as a verification failure after the write had completed.

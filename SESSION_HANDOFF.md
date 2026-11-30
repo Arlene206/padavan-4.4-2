@@ -15,19 +15,20 @@
 
 ## Active task
 
-- In `flash_mtd_write()`, NAND bad erase blocks were skipped by accumulating `bad_shift`; however, the non-UBI post-write verifier called `flash_mtd_read()` at the original unshifted offsets. A successful write relocated past a bad block could therefore be falsely reported as a readback mismatch.
-- Added `flash_mtd_bad_block_policy.h` with one bounds-checked logical-to-physical erase-block resolver. The writer and post-write verifier both use it, preserving the same bad-block shift across sequential logical blocks. Verification now reads mapped physical chunks and compares them with the corresponding source bytes.
-- Extended the existing MTD policy regression and Python integration checker, and added the helper to both push and pull_request path filters of `eeprom-mtd-read-policy.yml`.
+- MTD NAND bad-block write mapping is implemented in `74731a8df40efd75a043ef8f230bcb28a084f9c2`: writer and post-write verifier share a bounds-checked logical-to-physical erase-block resolver, so readback follows the same relocated blocks. Host MTD mapping tests and production-integration checks have passed up to the Python source contract.
+- Exact MTD run #46479008063 reached the integration checker after the MTD ASan/UBSan mapping test, EEPROM policy test and atomic config-file regression all passed. It failed only because the checker required a one-line function call, while the valid C call is split across two lines. This commit makes that formatting-insensitive without relaxing the function/argument contract.
+- Same-SHA AI handoff #46479007841 PASS. XY-C1 #46479007973 is still in progress; Build/TRX/artifact were pending at last poll.
 
 ## Verification boundary
 
-- L1 source review and the L2 host mapping-policy regression were completed. The policy test passed locally with GNU89, `-Wall -Wextra -Werror`, AddressSanitizer and UndefinedBehaviorSanitizer.
-- The exact MTD workflow, AI handoff workflow and XY-C1 run triggered by this checkpoint's commit must be checked by its exact `head_sha`. A pending XY-C1 job is not evidence of a firmware build.
-- No physical-router L4 verification was performed. The MTD mapping test does not substitute for a board-level NAND flash test.
+- Exact main SHA `74731a8df40efd75a043ef8f230bcb28a084f9c2`: MTD map unit regression, EEPROM factory/read regression and Ralink atomic config-file publication regression PASS in workflow #46479008063; Python production integration contract FAILS only at the formatting-sensitive mapped-verifier call assertion.
+- Same-SHA AI handoff #46479007841 PASS; Process inventory #46479007830 and XY-C1 #46479007973 were IN_PROGRESS at last observation. XY-C1 Build, TRX verification and artifact upload are not yet confirmed.
+- The MTD correction's host tests do not replace a physical NAND bad-block test. No router L4 claim is made.
+- Previously recorded LPRng, Infosvr and shared-lock milestones remain verified only on their exact SHAs as documented in the historical ledger below.
 
 ## Exact first action for the next GPT
 
-Fetch the live `main` SHA, then inspect the `EEPROM MTD exact-read and NAND bad-block write mapping policy` workflow run whose `head_sha` exactly matches that SHA. Diagnose any failure before changing the source. Check the same-SHA AI handoff and XY-C1 Actions; require successful Build, TRX verification and artifact upload before claiming L3. If MTD CI is still pending, continue an independent userland stability/security task rather than waiting.
+Check exact-head MTD workflow rerun for this whitespace-insensitive checker correction; require all unit, EEPROM, config-file and production-integration checks to PASS. Inspect XY-C1 #46479007973 on product SHA `74731a8df40efd75a043ef8f230bcb28a084f9c2`; require Build, TRX verification and artifact upload to pass on the same SHA before claiming L3. If either is still pending, continue an independent userland reliability/security fix rather than waiting. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
