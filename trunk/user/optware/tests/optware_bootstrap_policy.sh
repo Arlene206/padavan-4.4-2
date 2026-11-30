@@ -2,9 +2,64 @@
 set -eu
 
 test_dir=$(mktemp -d /tmp/optware-bootstrap-test.XXXXXX)
+# Host sandbox creation is complete. Production firmware has no mktemp applet.
+mktemp()
+{
+    echo "unexpected mktemp use in Entware bootstrap regression" >&2
+    return 127
+}
+OPTWARE_TEST_STAGE_ATTEMPTS="$test_dir/stage-attempts"
+OPTWARE_TEST_FAIL_FIRST_STAGE=0
+OPTWARE_TEST_FAIL_ALL_STAGES=0
+: > "$OPTWARE_TEST_STAGE_ATTEMPTS"
+mkdir()
+{
+    for optware_test_arg do
+        case "$optware_test_arg" in
+            "$test_dir"/entware-bootstrap.stage.*)
+                printf '%s\\n' "$optware_test_arg" >> "$OPTWARE_TEST_STAGE_ATTEMPTS" || return 1
+                if [ "$OPTWARE_TEST_FAIL_ALL_STAGES" -ne 0 ] ||
+                   { [ "$OPTWARE_TEST_FAIL_FIRST_STAGE" -ne 0 ] &&
+                     [ "$(wc -l < "$OPTWARE_TEST_STAGE_ATTEMPTS")" -eq 1 ]; }; then
+                    return 1
+                fi
+                ;;
+        esac
+    done
+    command mkdir "$@"
+}
+
 trap 'rm -rf "$test_dir"' 0
 trap 'exit 1' HUP INT TERM
 . "$(dirname "$0")/../optware_bootstrap_policy.sh"
+
+# The private stage allocator retries collisions, keeps mode 0700 and cleans up.
+: > "$OPTWARE_TEST_STAGE_ATTEMPTS"
+OPTWARE_TEST_FAIL_FIRST_STAGE=1
+stage_dir=$(optware_bootstrap_create_stage_dir "$test_dir/entware-bootstrap")
+OPTWARE_TEST_FAIL_FIRST_STAGE=0
+[ "$(wc -l < "$OPTWARE_TEST_STAGE_ATTEMPTS")" -eq 2 ]
+[ -d "$stage_dir" ] && [ ! -L "$stage_dir" ]
+[ "$(stat -c %a "$stage_dir")" = 700 ]
+optware_bootstrap_cleanup_stage_dir "$stage_dir"
+[ ! -e "$stage_dir" ]
+
+# Exhaustion must stop after sixteen mkdir attempts without leaving a stage.
+: > "$OPTWARE_TEST_STAGE_ATTEMPTS"
+OPTWARE_TEST_FAIL_ALL_STAGES=1
+if optware_bootstrap_create_stage_dir "$test_dir/entware-bootstrap"; then
+    echo "Entware bootstrap accepted exhausted private staging allocation" >&2
+    exit 1
+fi
+OPTWARE_TEST_FAIL_ALL_STAGES=0
+[ "$(wc -l < "$OPTWARE_TEST_STAGE_ATTEMPTS")" -eq 16 ]
+[ "$(find "$test_dir" -type d -name 'entware-bootstrap.stage.*' | wc -l)" -eq 0 ]
+if optware_bootstrap_cleanup_stage_dir "$test_dir/untrusted"; then
+    echo "Entware bootstrap cleanup accepted an untrusted stage name" >&2
+    exit 1
+fi
+echo "Entware private staging uses bounded BusyBox mkdir with mktemp unavailable: PASS"
+
 
 source_installer="$test_dir/generic.raw"
 patched_installer="$test_dir/generic.sh"

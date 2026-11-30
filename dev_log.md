@@ -1,3 +1,13 @@
+## 2026-11-30 — Remove Entware bootstrap dependency on disabled BusyBox mktemp
+
+- Parent main SHA: `912e2513772bb5ede90525ac9224ae2677f9af15`.
+- Defect: the privileged Entware bootstrap required and invoked BusyBox `mktemp -d`, but this firmware configuration disables `CONFIG_MKTEMP`. A fresh `/opt` install would stop before downloading the pinned HTTPS installer.
+- Move private bootstrap staging into the installed policy helper: exclusive sibling-directory `mkdir`, umask 077, 16 bounded attempts and strict stage-name cleanup. The updater now requires `mkdir`/`rm`, not `mktemp`, and uses the checked cleanup helper in its exit trap.
+- Extend the policy regression to make `mktemp` unavailable after sandbox setup, verify 0700 mode and cleanup, inject one retry, test exhaustion and reject an untrusted cleanup name. Update the source-contract checker.
+- Process/XY-C1 exact-SHA Actions pending; no live Entware installation or router L4 test is claimed.
+
+---
+
 ## 2026-11-30 — Remove AP relay config writer dependency on disabled BusyBox mktemp
 
 - Parent main SHA: `e7a2d0bc8cc49b88bfbc44cb9a924938aaff11f7`.

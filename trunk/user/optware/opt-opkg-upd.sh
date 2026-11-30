@@ -33,7 +33,7 @@ done
 
 [ -f "$ca_bundle" ] && [ ! -L "$ca_bundle" ] && [ -s "$ca_bundle" ] && [ -r "$ca_bundle" ] ||
     optware_bootstrap_fail "CA trust bundle is missing, empty, unreadable or unsafe: $ca_bundle"
-for bootstrap_command in wget openssl awk sed grep mktemp wc mountpoint; do
+for bootstrap_command in wget openssl awk sed grep wc mountpoint mkdir rm; do
     command -v "$bootstrap_command" >/dev/null 2>&1 ||
         optware_bootstrap_fail "Required verified-download command is unavailable: $bootstrap_command"
 done
@@ -44,11 +44,11 @@ done
 SSL_CERT_FILE=$ca_bundle
 export SSL_CERT_FILE
 umask 077
-bootstrap_tmp_dir=$(mktemp -d /tmp/entware-bootstrap.XXXXXX) ||
+bootstrap_tmp_dir=$(optware_bootstrap_create_stage_dir /tmp/entware-bootstrap) ||
     optware_bootstrap_fail "Cannot create private Entware bootstrap staging directory"
 [ -d "$bootstrap_tmp_dir" ] && [ ! -L "$bootstrap_tmp_dir" ] ||
     optware_bootstrap_fail "Unsafe Entware bootstrap staging directory"
-trap 'rm -rf "$bootstrap_tmp_dir"' 0
+trap 'if ! optware_bootstrap_cleanup_stage_dir "$bootstrap_tmp_dir"; then logger -t "$self_name" "Cannot safely remove private bootstrap stage: $bootstrap_tmp_dir"; fi' 0
 trap 'exit 1' HUP INT TERM
 
 bootstrap_raw="$bootstrap_tmp_dir/generic.raw"

@@ -1,6 +1,43 @@
 #!/bin/sh
 # Harden the upstream Entware installer before executing it as root.
 
+# Use bounded exclusive mkdir staging: firmware BusyBox omits CONFIG_MKTEMP.
+optware_bootstrap_create_stage_dir()
+{
+    [ "$#" -eq 1 ] || return 2
+    ob_stage_prefix=$1
+    case "$ob_stage_prefix" in /*) ;; *) return 1 ;; esac
+    [ "${ob_stage_prefix##*/}" = "entware-bootstrap" ] || return 1
+    ob_stage_parent=${ob_stage_prefix%/*}
+    if [ -L "$ob_stage_parent" ] || [ ! -d "$ob_stage_parent" ]; then return 1; fi
+    ob_stage_attempt=0
+    while [ "$ob_stage_attempt" -lt 16 ]; do
+        ob_stage_candidate="${ob_stage_prefix}.stage.$.$ob_stage_attempt"
+        if (umask 077; mkdir "$ob_stage_candidate") 2>/dev/null; then
+            if [ -L "$ob_stage_candidate" ] || [ ! -d "$ob_stage_candidate" ]; then return 1; fi
+            printf '%s\\n' "$ob_stage_candidate"
+            return 0
+        fi
+        ob_stage_attempt=$((ob_stage_attempt + 1))
+    done
+    return 1
+}
+
+optware_bootstrap_cleanup_stage_dir()
+{
+    [ "$#" -eq 1 ] || return 2
+    ob_cleanup_dir=$1
+    ob_cleanup_parent=${ob_cleanup_dir%/*}
+    ob_cleanup_name=${ob_cleanup_dir##*/}
+    case "$ob_cleanup_name" in entware-bootstrap.stage.*) ;; *) return 1 ;; esac
+    if [ -L "$ob_cleanup_parent" ] || [ ! -d "$ob_cleanup_parent" ] ||
+       [ -L "$ob_cleanup_dir" ]; then return 1; fi
+    if [ ! -e "$ob_cleanup_dir" ]; then return 0; fi
+    [ -d "$ob_cleanup_dir" ] || return 1
+    rm -rf "$ob_cleanup_dir"
+}
+
+
 optware_bootstrap_patch_installer()
 {
     [ "$#" -eq 2 ] || return 2

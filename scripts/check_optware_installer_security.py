@@ -24,10 +24,10 @@ for token in (
     "mountpoint -q /opt",
     "/etc/ssl/certs/ca-certificates.crt",
     "SSL_CERT_FILE=$ca_bundle",
-    "for bootstrap_command in wget openssl awk sed grep mktemp wc mountpoint",
+    "for bootstrap_command in wget openssl awk sed grep wc mountpoint mkdir rm",
     'command -v "$bootstrap_command"',
     "umask 077",
-    "mktemp -d /tmp/entware-bootstrap.XXXXXX",
+    "optware_bootstrap_create_stage_dir /tmp/entware-bootstrap",
     "https://bin.entware.net/mipselsf-k3.4/installer/generic.sh",
     "wget -q -T 60",
     "optware_bootstrap_patch_installer",
@@ -37,6 +37,15 @@ for token in (
     "Entware bootstrap completed using verified HTTPS feeds",
 ):
     require(token in updater, "missing secure Entware bootstrap control: " + token)
+require("mktemp" not in updater and
+        'while [ "$ob_stage_attempt" -lt 16 ]; do' in policy and
+        '(umask 077; mkdir "$ob_stage_candidate")' in policy and
+        'optware_bootstrap_cleanup_stage_dir "$bootstrap_tmp_dir"' in updater and
+        'rm -rf "$ob_cleanup_dir"' in policy and
+        'mktemp()' in regression and
+        'unexpected mktemp use in Entware bootstrap regression' in regression and
+        "Entware private staging uses bounded BusyBox mkdir with mktemp unavailable: PASS" in regression,
+        "Entware bootstrap staging must work without disabled BusyBox CONFIG_MKTEMP")
 require(updater.count("http://") == 1 and "grep -q 'http://' /opt/etc/opkg.conf" in updater,
         "the only HTTP literal in the updater must be the residual-feed rejection guard")
 require("grep -q 'http://' /opt/etc/opkg.conf" in updater,
