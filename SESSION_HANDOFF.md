@@ -36,7 +36,7 @@ The source contract extends scripts/check_manual_lan_resolver_route.py. The exis
 
 ## Verification boundary
 
-- The shared late-rename rollback fixture exists and is wired into dnsmasq-lifecycle.yml; this new manual-call-site source contract runs in manual-lan-resolver-route.yml. Both actions are expected on this source commit.
+- The shared late-rename rollback fixture exists and is wired into dnsmasq-lifecycle.yml; the manual-call-site source contract runs in manual-lan-resolver-route.yml. The route checker needed a follow-up assertion update because its original publish_resolver anchor still named the removed plain publish call; this atomic checker correction now expects dnsmasq_file_publish_with_rollback(). Exact-head workflow #46326305289 was IN_PROGRESS at the time of this correction.
 - On the tree-equivalent preceding SHA dbe054d, WAN DHCP callback #46325986520, Process inventory #46325986532 and AI handoff #46325986551 PASS; XY-C1 #46325986518 was still running. Exact SHA 78d1443 had path-detector failures (#46325853424, #46325853435) caused by duplicate net_lan.c registration; the following dbe054d correction removes the duplicate and the WAN callback rerun passes.
 - Matching-source XY-C1 MIPS Build/TRX/artifact is mandatory for net_lan.c changes. No result from an older SHA is transferable; no L4 hardware test is claimed.
 - Full product firmware and physical router state are not validated by host-only regression results.

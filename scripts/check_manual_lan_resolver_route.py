@@ -37,7 +37,7 @@ def main() -> None:
     )
     stage_resolver = compact.index("dnsmasq_file_open(resolv_temp)")
     publish_resolver = compact.index(
-        "dnsmasq_file_publish(fp,resolv_temp,DNS_RESOLV_CONF,0644)"
+        "dnsmasq_file_publish_with_rollback(fp,resolv_temp,DNS_RESOLV_CONF,resolv_backup,0644,&recovery_status)"
     )
     assert route_add < route_idempotent < route_gate < normalize < unlock
     assert unlock < return_route_failure < stage_resolver < publish_resolver

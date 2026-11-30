@@ -1,3 +1,10 @@
+## 2026-11-29 — Align manual LAN resolver checker with rollback publication
+
+- Parent main SHA: cf480ad55f5a67a4c248d66342ed2f82bc91286e. The new rollback integration replaced the old dnsmasq_file_publish() call, but the route checker retained its earlier publish_resolver lookup for that removed call and would fail before reaching the new rollback assertions.
+- Updated the checker anchor to require the exact dnsmasq_file_publish_with_rollback() invocation and its recovery-status arguments. This does not relax the source contract; it aligns the expected call with the new implementation.
+- Exact-head manual resolver route workflow #46326305289 was IN_PROGRESS at this correction; recheck the result and require the corrected SHA's workflow to PASS.
+
+---
 ## 2026-11-29 — Roll back manual LAN resolver after late publication failure
 
 - Parent main SHA: 078ad763edcc5b21735c09b993e79c1e4e94dd14. lan_up_manual() previously used plain dnsmasq_file_publish(); a parent-directory fsync failure can be reported after rename has made the new resolver visible, so the caller returned an error without restoring the old /etc/resolv.conf.
