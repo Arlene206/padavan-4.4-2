@@ -14,7 +14,7 @@ static unsigned int ftp_config_test_fsync_eintr_remaining;
 static int ftp_config_test_fsync_always_eintr;
 
 #define CONFIG_FILE_SYNC_FSYNC(fd) ftp_config_test_fsync(fd)
-#define FTP_CONFIG_FILE_UNLINK(path) ftp_config_test_unlink(path)
+#define FTP_CONFIG_FILE_UNLINK ftp_config_test_unlink
 #include "../ftp_config_file.h"
 
 static int

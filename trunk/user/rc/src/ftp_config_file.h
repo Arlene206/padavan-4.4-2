@@ -14,7 +14,7 @@
 #include "config_file_sync.h"
 
 #ifndef FTP_CONFIG_FILE_UNLINK
-#define FTP_CONFIG_FILE_UNLINK(path) unlink(path)
+#define FTP_CONFIG_FILE_UNLINK unlink
 #endif
 
 typedef int (*ftp_config_file_unlink_fn)(const char *path);
