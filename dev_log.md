@@ -1,3 +1,13 @@
+## 2026-11-30 — Fix Networkmap DHCP lease helper's invalid void return
+
+- Parent main SHA: 06d866fb4e6e2b1933cabfde961d552e4130d73d; production source, Networkmap checker, handoff and root log are committed atomically in THIS commit.
+- lookup_dhcp_list() has a static void signature but returned an int ret when /tmp/dnsmasq.leases could not be opened. This is a C constraint violation and emits a compiler diagnostic; the value was never assigned and had no useful semantics.
+- Replaced the expression return with a bare return, removed unused ret and i, and removed the unused IPv6 lease counter. Added a source contract verifying the missing-file early exit and rejecting value-return/dead-local regressions.
+- Exact parent p910nd regression #46341985986 PASS; AI handoff docs #46341985978 PASS; NVRAM audit #46341985972 PASS. XY-C1 #46341985998 was still running Build XY-C1; TRX and artifact upload remained pending at last poll.
+- No local compile or firmware validation is claimed; exact-head Networkmap CI is pending.
+
+---
+
 ## 2026-11-30 — Require p910nd lock files to be owned and private
 
 - Parent main SHA: `14a27188866996859a58273240ac6102f1c76e6f`; lock policy, production open/metadata checks, GNU89 sanitizer regression, Python source contract, PR path filter, handoff and log are committed atomically in THIS commit.

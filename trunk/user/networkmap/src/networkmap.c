@@ -407,17 +407,14 @@ lookup_client(unsigned int ip_addr)
 static void
 lookup_dhcp_list(struct in_addr *dst_ip, NET_CLIENT* pnet_client){
 	FILE *fp = NULL;
-	int ret = 0;
-	int i;
 	char buff[256], dh_lease[32], dh_mac[64], dh_ip[64], dh_host[64];
 #if defined (USE_IPV6)
-	int ip6_count = 0;
 	struct in6_addr addr6;
 #endif
 	struct in_addr src_ip;
 
 	if (!(fp = fopen("/tmp/dnsmasq.leases", "r")))
-		return ret;
+		return;
 
 	while (fgets(buff, sizeof(buff), fp)) {
 		if (sscanf(buff, "%31s %63s %63s %63s %*s", dh_lease, dh_mac, dh_ip, dh_host) != 4)
@@ -427,10 +424,8 @@ lookup_dhcp_list(struct in_addr *dst_ip, NET_CLIENT* pnet_client){
 			continue;
 		
 #if defined (USE_IPV6)
-		if (inet_pton(AF_INET6, dh_ip, &addr6) != 0) {
-			ip6_count++;
+		if (inet_pton(AF_INET6, dh_ip, &addr6) != 0)
 			continue;
-		}
 #endif
 		if (!inet_aton(dh_ip, &src_ip))
                         continue;

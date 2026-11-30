@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Latest main parent for this atomic LPRng ACK fix: `74748a68290a9ecada666b6607616eda5c8d2482`; recent source milestones include strict XUPnD selector validation, UDPXY request-line/RTP bounds, Dropbear hardening and OpenVPN TLS certificate verification. The complete prior root development-log window has been restored and its AI documentation check passes on this parent.
+- Latest main parent for this Networkmap DHCP lease-helper cleanup: `06d866fb4e6e2b1933cabfde961d552e4130d73d`; p910nd printer-lock ownership hardening and its exact-SHA regression passed on this parent. UDPXY RTP and XUPnD fixes remain in verified history.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; the root `BACKUP_BRANCH_DO_NOT_TOUCH.md` was read. Do not modify it.
 - Remote branch inventory contains only `main` and the named frozen backup.
 - Legacy PR #1 is closed and unmerged. All 13 changed paths were reviewed against current main: CA-failure propagation, OpenSSL 3 EVP_MAC helper, package integration and associated tests/workflow already exist on main in later or stronger form; no port is required. Do not develop on the legacy PR branch.
@@ -33,21 +33,19 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-Harden p910nd printer lock metadata so a pre-created foreign or shared-writable inode cannot indefinitely block the daemon:
+Remove a stale return-value implementation from Networkmap's DHCP lease hostname lookup:
 
-- `get_lock()` opened `/var/lock/p910%d` with mode 0666 and only checked regular-file type plus single link. It did not verify inode ownership or disallow group/other write bits before calling blocking `F_SETLKW`.
-- A pre-created regular inode owned by another identity could therefore be accepted as the daemon's singleton lock; a process holding a write lock on that inode could prevent p910nd from starting. Shared-writable lock files also expose the lock inode to unrelated writers.
-- Require the lock inode to be regular, single-link, owned by `geteuid()`, and not group/other writable. Create new lock files with mode 0600 so a permissive umask cannot expose them.
-- Extend the GNU89/Werror ASan/UBSan policy regression to cover foreign ownership, group/other writable modes, valid owner/private files, hard links and non-regular objects. The existing workflow had the lock-header path in push filters; add it to PR filters too.
+- lookup_dhcp_list() is declared static void, but its missing-lease-file branch returns the local integer ret. This is a C constraint violation (compiler diagnostic: return with a value in a void function); ret is never assigned and does not represent a meaningful status.
+- The helper also declares an unused i and a conditional IPv6 ip6_count that is only incremented and never read. Remove the stale variables and use a bare return when /tmp/dnsmasq.leases cannot be opened.
+- Extend the existing Networkmap source contract to pin the void return semantics and missing-file early exit. The current networkmap-signal-stability workflow already triggers on networkmap.c and scripts/check_networkmap_signals.py; no workflow edits are needed.
 
 ## Verification boundary
 
-- Parent main SHA: `14a27188866996859a58273240ac6102f1c76e6f`.
-- LPRng SIGCHLD/socket-send regression #46341408412 PASS, including fork/reaper policy, SIGPIPE handling, and the binary zero-ACK production-source contract.
-- AI handoff documentation #46341408498 PASS; root `dev_log.md` window remains complete (60 dated records) with archive shards unchanged.
-- Process inventory/fail-closed regression #46341408339 PASS; NVRAM transaction audit #46341408391 PASS; MiniUPnP NFQUEUE #46341408411 PASS; select #46341408441 PASS; UDP receive #46341408457 PASS; 802.1x #46341408494 PASS.
-- XY-C1 firmware validation #46341408358 is IN_PROGRESS on the parent. At last poll, all setup and source-input checks passed and `Build XY-C1` remained in progress; TRX verification and artifact upload were pending. Do not report firmware success before Build, TRX and artifact steps complete.
-- No local cross-build, TRX validation or physical-router L4 is claimed. Frozen backup remains untouched.
+- Parent main SHA: 06d866fb4e6e2b1933cabfde961d552e4130d73d.
+- p910nd lock ownership regression #46341985986 PASS on that exact SHA (GNU89/-Werror, ASan/UBSan and production-source contract).
+- AI handoff documentation #46341985978 PASS; NVRAM transaction audit #46341985972 PASS, including raw userland ioctl/kernel API caller audit.
+- XY-C1 firmware validation #46341985998 remains IN_PROGRESS at Build XY-C1; firmware-input detection and atomic musl sys/queue installation passed, while TRX verification and artifact upload remained pending at last poll.
+- No local host compile, cross-build, TRX validation or physical-router L4 is claimed. Frozen backup remains untouched.
 
 ## Mandatory handoff checkpoint
 
@@ -60,9 +58,9 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA p910nd SIGPIPE workflow after the lock-policy change; require GNU89/-Werror ASan/UBSan tests and the production lock-source contract to pass.
-2. Check XY-C1 #46341408358 final Build, TRX verification, artifact upload and run conclusion.
-3. Continue another independent cross-userland reliability/security fix while unrelated Actions are pending; repair exact-SHA failures instead of waiting.
+1. Verify exact-SHA Networkmap signal-stability workflow after the DHCP lease-helper correction; require all GNU89/-Werror ASan/UBSan unit regressions and the updated production-source contract to pass.
+2. Check XY-C1 #46341985998 for final Build XY-C1, TRX verification and artifact-upload conclusions; pending is not PASS.
+3. Continue another independent userland reliability/security source fix while unrelated Actions remain pending; diagnose exact-SHA failures instead of waiting.
 4. Preserve the frozen backup; do not repeat bootstrap recovery or closed PR #1 review.
 
 ## Mandatory end-of-session handoff checkpoint

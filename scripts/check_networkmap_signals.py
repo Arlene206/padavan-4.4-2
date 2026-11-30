@@ -574,6 +574,16 @@ assert "rename(temp_path, destination)" in output_publish
 assert "unlink(temp_path)" in output_publish
 assert "networkmap_output_file_open(" in function_body(source, "networkmap_write_text_file(")
 assert "networkmap_output_file_publish(" in function_body(source, "networkmap_write_text_file(")
+# DHCP lease-name lookup is a void helper; keep the missing-file path as a
+# bare return and reject stale int-returning implementation remnants.
+dhcp_lease_lookup = function_body(source, "lookup_dhcp_list(struct in_addr *dst_ip")
+dhcp_lease_lookup_compact = " ".join(dhcp_lease_lookup.split())
+assert 'if (!(fp = fopen("/tmp/dnsmasq.leases", "r"))) return;' in dhcp_lease_lookup_compact
+assert not re.search(r"^\s*return\s+[^;]+;", dhcp_lease_lookup, re.MULTILINE)
+assert "int ret = 0;" not in dhcp_lease_lookup
+assert "int i;" not in dhcp_lease_lookup
+assert "ip6_count" not in dhcp_lease_lookup
+
 table_writer = function_body(source, "networkmap_write_client_table(")
 assert 'networkmap_output_file_open("/tmp/static_ip.inf"' in table_writer
 assert 'networkmap_output_file_publish(fp, temp_path,' in table_writer
