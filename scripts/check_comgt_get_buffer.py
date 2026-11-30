@@ -12,10 +12,12 @@ IO_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_io_policy.h").read_text()
 WAITFOR_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_waitfor_policy.h").read_text()
 TOKEN_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_token_policy.h").read_text()
 DURATION_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_duration_policy.h").read_text()
+INTEGER_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_integer_policy.h").read_text()
 BAUD_POLICY = (ROOT / "trunk/user/comgt-0.32/comgt_baud_policy.h").read_text()
 TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy_test.c").read_text()
 BAUD_TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_baud_policy_test.c").read_text()
 DURATION_TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_duration_policy_test.c").read_text()
+INTEGER_TEST = (ROOT / "trunk/user/comgt-0.32/tests/comgt_integer_policy_test.c").read_text()
 RUNNER = (ROOT / "trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh").read_text()
 WORKFLOW = (ROOT / ".github/workflows/comgt-get-buffer.yml").read_text()
 XY_WORKFLOW = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
@@ -437,5 +439,28 @@ require("Run COMGT duration parsing regression" in WORKFLOW,
         "dedicated duration regression is not run by CI")
 require(WORKFLOW.count('"trunk/user/comgt-0.32/comgt_duration_policy.h"') == 2,
         "duration policy path missing from both workflow triggers")
+
+integer_match = re.search(
+    r'else if\(strcmp\(token,"val"\)==0 \|\| strcmp\(token,"atol"\)==0\)\s*\{',
+    SOURCE)
+require(integer_match is not None, "val/atol integer function is missing")
+integer_end = SOURCE.index("\n    else serror", integer_match.start())
+integer_branch = SOURCE[integer_match.start():integer_end]
+compact_integer_branch = re.sub(r"\s+", "", integer_branch)
+require('#include "comgt_integer_policy.h"' in SOURCE and
+        "comgt_atol_parse(string,&p)" in compact_integer_branch and
+        "atol(string)" not in compact_integer_branch,
+        "val/atol still uses unchecked atol()")
+for marker in ("strtol(text, NULL, 10)", "errno == ERANGE",
+               "*value = (unsigned long)parsed"):
+    require(marker in INTEGER_POLICY, f"checked integer policy is missing {marker}")
+for marker in ("test_atol_compatible_decimal_prefixes", "test_long_boundaries",
+               "test_overflow_fails_without_changing_output",
+               "test_invalid_arguments", "LONG_MAX", "LONG_MIN"):
+    require(marker in INTEGER_TEST, f"string integer regression is missing {marker}")
+require("Run COMGT checked string-to-integer regression" in WORKFLOW,
+        "integer regression is not run by CI")
+require(WORKFLOW.count('"trunk/user/comgt-0.32/comgt_integer_policy.h"') == 2,
+        "integer policy path missing from both workflow triggers")
 
 print("comgt bounded modem GET buffer source/workflow contract: PASS")

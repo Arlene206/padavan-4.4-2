@@ -47,6 +47,7 @@
 #include "comgt_waitfor_policy.h"
 #include "comgt_token_policy.h"
 #include "comgt_baud_policy.h"
+#include "comgt_integer_policy.h"
 #include "comgt_duration_policy.h"
 
 
@@ -547,7 +548,8 @@ long getvalue(void) {
       char toto[STRINGL];
       strcpy(toto,string);
       getstring();
-      p=atol(string);
+      if(comgt_atol_parse(string,&p)!=0)
+        serror("String integer out of range",5);
       strcpy(string,toto);
     }
     else serror("Unknown Integer function",5);

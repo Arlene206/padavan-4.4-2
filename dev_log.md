@@ -1,3 +1,11 @@
+## 2026-11-30 — Detect overflow in COMGT val()/atol() conversion
+
+- COMGT's `val($s)` and `atol($s)` expression functions called C `atol()` on script-provided strings. On 32-bit router targets, a modem response or script value outside signed-long range invokes undefined behavior in the C library conversion; the result is then assigned to an unsigned-long expression value.
+- Replaced the conversion with a small `strtol()` policy that preserves the legacy decimal-prefix behavior (leading whitespace/sign, ignored trailing characters, and zero when no digits are present) while detecting `ERANGE` before unsigned conversion. Valid negative values retain the prior unsigned conversion; out-of-range values fail the script explicitly.
+- Added GNU89/Werror/ASan/UBSan tests for legacy prefix semantics, LONG_MIN/LONG_MAX, both overflow directions, output preservation, and invalid arguments. Exact COMGT and XY-C1 Actions are pending.
+
+---
+
 ## 2026-11-30 — Align COMGT source contract with combined monotonic timer declarations
 
 - Exact-head COMGT workflow #46515637064 executed all baud, duration, ASan/UBSan and legacy GET/string/serial/WAITFOR regressions successfully, then the final Python source contract failed because it required `unsigned long duration;` as a standalone declaration. The monotonic-clock slice legitimately declares `unsigned long duration, htime_value;` in `doscript()`; runtime behavior and tests were not the failure.
