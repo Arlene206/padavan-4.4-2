@@ -1,3 +1,11 @@
+## 2026-11-30 — Correct U2EC recv static-checker binding after implementation refactor
+
+- Exact U2EC job #46384353857 on 15d653d11a198dbd4203f85ce43095afa265f3e6: GNU89/Werror ASan/UBSan compile and runtime regression PASS, including all newly injected EINTR-limit tests. Static checker FAIL was solely a stale assertion reading `errno = ECONNRESET;` from the thin `u2ec_recv_all()` wrapper after the implementation moved into `u2ec_recv_all_with()`.
+- Move the full implementation-body lookup ahead of its assertions and bind the ECONNRESET/retry checks to it. This is a checker repair, not a production-code failure; rerun the exact U2EC workflow and AI handoff on the new source SHA.
+- On parent SHA 15d653d11a198dbd4203f85ce43095afa265f3e6, AI handoff #46384353870 PASS; 802.1x #46384353648, NFQUEUE #46384353726 and MiniUPnP select #46384353677 PASS; process inventory #46384353697 completed successfully. XY-C1 #46384353707, MiniUPnP UDP #46384353834 and NVRAM audit #46384353817 were pending at last poll.
+
+---
+
 ## 2026-11-30 — Bound U2EC FIFO, TCP receive and wait EINTR retry loops
 
 - Defect: U2EC's scheduler FIFO read/write, untimed `select`/`pselect` wrappers and legacy complete-frame `recv` helper retried EINTR indefinitely. Repeated signal interruptions could keep FIFO event handling or remote-discovery wait paths spinning without returning control to the caller.

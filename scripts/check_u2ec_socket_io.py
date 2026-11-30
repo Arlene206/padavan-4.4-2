@@ -52,6 +52,7 @@ exchange = body(source, "int exchangeIRP(")
 establish = body(source, "int establish_connection(int sockfd)")
 send_policy = body(policy, "u2ec_send_all_no_sigpipe(")
 recv_policy = body(policy, "u2ec_recv_all(")
+recv_all_policy = body(policy, "u2ec_recv_all_with(")
 send_timeout_policy = body(policy, "u2ec_send_all_no_sigpipe_timeout(")
 send_policy = body(policy, "u2ec_send_all_no_sigpipe(")
 recv_timeout_policy = body(policy, "u2ec_recv_all_timeout(")
@@ -119,7 +120,7 @@ assert "u2ec_recv_all_timeout(sockfd, (char *)pirp_save" in usb_connection
 assert "U2EC_CLIENT_FRAME_TIMEOUT_SECONDS" in usb_connection
 assert "test_timed_recv_completes_a_ready_field" in test
 assert "test_timed_recv_expires_after_a_partial_field" in test
-assert "errno = ECONNRESET;" in recv_policy
+assert "errno = ECONNRESET;" in recv_all_policy
 assert "u2ec_io_retry_on_eintr(&interruptions)" in recv_all_policy
 assert "nfds > FD_SETSIZE" in select_policy
 assert "*readfds = *master;" in select_policy
@@ -344,7 +345,6 @@ while free_at >= 0:
 assert "last_busy_live->time" in alarm_tick
 fifo_writer = body(policy, "u2ec_write_fifo_event_with(const char *path, char event,")
 fifo_reader_policy = body(policy, "u2ec_read_fifo_event_with(")
-recv_all_policy = body(policy, "u2ec_recv_all_with(")
 fifo_writer_compact = "".join(fifo_writer.split())
 assert "O_WRONLY|O_NONBLOCK|O_NOFOLLOW" in fifo_writer_compact
 assert "fstat(fd,&status)" in fifo_writer_compact

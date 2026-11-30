@@ -2,11 +2,12 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; source work remains on main.
-- Current main parent for the U2EC bounded-EINTR slice: 31c0636f19dc04d3555c068855f2705629f60009.
-- Samba transaction journal fix 90f19afd80a7efe684630eff4ea0dcf4cfaa6544: Samba regression #46382244198 PASS; NVRAM audit #46382244171 PASS; XY-C1 workflow #46382244139 PASS including Build XY-C1, Verify TRX output and artifact upload. AI handoff documentation contract #46382634072 PASS on descendant 31c0636f19dc04d3555c068855f2705629f60009.
-- Frozen backup branch backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify.
-- Bootstrap/protocol and branch recovery were completed once; do not repeat absent material state change. No physical-router runtime result is claimed.
+- Repository: Arlene206/padavan-4.4-2; changes remain on main.
+- Current main parent for U2EC checker repair: 15d653d11a198dbd4203f85ce43095afa265f3e6.
+- U2EC production/test implementation on 15d653d11a198dbd4203f85ce43095afa265f3e6: GNU89/Werror ASan/UBSan compile and runtime regression PASS. Static checker failed only because it searched for ECONNRESET inside the public recv wrapper rather than `u2ec_recv_all_with()`; checker correction is the current slice.
+- Parent exact-SHA checks: AI handoff #46384353870 PASS; 802.1x #46384353648, NFQUEUE #46384353726 and MiniUPnP select #46384353677 PASS; inventory #46384353697 completed successfully. XY-C1 #46384353707, MiniUPnP UDP #46384353834 and NVRAM audit #46384353817 were pending/running at last poll.
+- Samba predecessor 90f19afd80a7efe684630eff4ea0dcf4cfaa6544: Samba #46382244198, NVRAM #46382244171 and XY-C1 build/TRX/artifact #46382244139 PASS. Corrected AI handoff #46382634072 PASS on 31c0636f19dc04d3555c068855f2705629f60009.
+- Frozen backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify. Bootstrap/protocol/branch recovery completed once. No physical-router runtime result is claimed.
 
 # Cross-session execution mandate
 
@@ -53,13 +54,15 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - dbe054d231bc5eeb094b12625759d3e16b242149: corrected the XY-C1 path detector registration for manual LAN resolver inputs. Exact WAN DHCP callback #46325986520 PASS, Process inventory #46325986532 PASS, AI handoff docs #46325986551 PASS. Matching-source XY-C1 #46325986518 was IN_PROGRESS at last check. The following 078ad763... commit has the same tree but no file changes; do not claim an exact-SHA run for that no-op commit.
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.## Active task
 
-### U2EC untimed FIFO/TCP/select EINTR retries — exact-SHA validation
+## Active task
 
-- Parent main SHA: 31c0636f19dc04d3555c068855f2705629f60009.
-- Defect: scheduler FIFO read/write, untimed select/pselect waits and the legacy complete-frame recv helper used unbounded EINTR loops. A sustained signal stream could keep daemon notification or remote-discovery wait paths from returning to caller error handling.
-- Current source slice centralizes an eight-consecutive-EINTR budget in u2ec_socket_io_policy.h. The ninth consecutive interruption returns failure with EINTR intact; positive recv progress resets the count; pselect still immediately returns when the managed signal-pending flag is set.
-- Regressions add deterministic EINTR fakes for FIFO read/write and recv, and for select/pselect exhaustion, asserting exact syscall bounds and that unread FIFO/socket data is not consumed on retry exhaustion. Existing one-interruption retry and alarm-pending tests remain.
-- Files: trunk/user/u2ec/src/u2ec_socket_io_policy.h, trunk/user/u2ec/src/tests/u2ec_socket_io_policy_test.c, scripts/check_u2ec_socket_io.py. Exact U2EC test/checker and AI handoff results are pending; no local compile or router-runtime result claimed.
+### Re-run U2EC source checker after binding it to recv-all implementation
+
+- Production/test source SHA: 15d653d11a198dbd4203f85ce43095afa265f3e6.
+- Exact U2EC job #46384353857: GNU89/Werror ASan/UBSan compile and runtime regression PASS; static checker FAILED at line 122 because it searched for `errno = ECONNRESET;` in the thin `u2ec_recv_all()` wrapper. The new production code and injected EINTR regressions compiled and passed.
+- Current checker correction binds `recv_all_policy` to `u2ec_recv_all_with()` before assertions execute and checks ECONNRESET plus the bounded retry helper in that full implementation. Require a new exact-SHA run to pass both compile/run and static checker.
+- Other checks on parent 15d653d11a198dbd4203f85ce43095afa265f3e6: AI handoff #46384353870 PASS; 802.1x #46384353648, NFQUEUE #46384353726 and MiniUPnP select #46384353677 PASS; process inventory #46384353697 complete. XY-C1 #46384353707, MiniUPnP UDP #46384353834 and NVRAM audit #46384353817 were pending at last poll.
+
 
 ## Verification boundary
 
