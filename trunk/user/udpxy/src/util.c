@@ -42,6 +42,7 @@
 #include "mtrace.h"
 #include "osdef.h"
 #include "udpxy_io_retry_policy.h"
+#include "udpxy_pidfile_policy.h"
 
 extern const char  COMPILE_MODE[];
 extern const char  VERSION[];
@@ -322,7 +323,7 @@ make_pidfile( const char* fpath, pid_t pid, FILE* log )
 
     } while(0);
 
-    if( (0 != rc) && (fd > 0) ) {
+    if( udpxy_pidfile_close_on_error(rc, fd) ) {
         (void)close( fd );
     }
 

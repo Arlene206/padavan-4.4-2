@@ -1,3 +1,11 @@
+## 2026-11-30 — Close UDPXY pid-file descriptor zero on setup failure
+
+- Defect: `make_pidfile()` closed its acquired lock descriptor on failure only when `fd > 0`. When the daemon starts with standard input already closed, `open()` can legitimately return descriptor 0; a later lock/truncate/write failure then leaves the pid-file descriptor and lock open while the caller handles the failure.
+- Route the cleanup decision through a small policy that closes any acquired descriptor `fd >= 0` on error while retaining the descriptor on success to preserve the advisory lock.
+- Add a GNU89/ASan/UBSan fd-zero boundary regression and a source checker tying the policy to `make_pidfile()`. Exact PID-file, AI handoff and XY-C1 Actions pending; no runtime result claimed.
+
+---
+
 ## 2026-11-30 — Bound repeated EINTR retries in UDPXY utility I/O
 
 - Four utility helpers (`save_buffer`, `txtf_read`, `write_buf` and `read_buf`) retried consecutive `EINTR` indefinitely. Repeated signals could pin these callers in a non-progress loop.
