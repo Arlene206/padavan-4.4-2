@@ -8,6 +8,8 @@ static void test_valid_layout(void)
     assert(logread_shm_segment_size_valid(4096, 8));
     assert(logread_shm_header_valid(4096, 8, 4087, 0));
     assert(logread_shm_header_valid(4096, 8, 4087, 4086));
+    /* A stale SysV segment can exceed the current logical ring capacity. */
+    assert(logread_shm_header_valid(8192, 8, 4087, 4086));
     assert(logread_shm_cursor_valid(0, 4087));
     assert(logread_shm_cursor_valid(4086, 4087));
 }
@@ -23,7 +25,7 @@ static void test_corrupt_header(void)
 {
     assert(!logread_shm_header_valid(4096, 8, 0, 0));
     assert(!logread_shm_header_valid(4096, 8, -1, 0));
-    assert(!logread_shm_header_valid(4096, 8, 4086, 0));
+    assert(logread_shm_header_valid(4096, 8, 4086, 0));
     assert(!logread_shm_header_valid(4096, 8, 4088, 0));
     assert(!logread_shm_header_valid(4096, 8, 4087, -1));
     assert(!logread_shm_header_valid(4096, 8, 4087, 4087));

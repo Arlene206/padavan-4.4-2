@@ -18,7 +18,7 @@ static inline int logread_shm_header_valid(size_t segment_size, size_t data_offs
     if (!logread_shm_segment_size_valid(segment_size, data_offset))
         return 0;
     expected_data_size = segment_size - data_offset - 1;
-    if (data_size <= 0 || (size_t)data_size != expected_data_size)
+    if (data_size <= 0 || (size_t)data_size > expected_data_size)
         return 0;
     return tail >= 0 && tail < data_size;
 }

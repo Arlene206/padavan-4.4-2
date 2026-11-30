@@ -1,3 +1,11 @@
+## 2026-11-30 — Preserve larger stale SysV segments in logread layout validation
+
+- Compatibility review found a pre-existing shared-memory segment can be larger than the current syslogd logical ring after a configuration change or unclean restart. shmget(KEY_ID, 0, 0) returns the existing segment; syslogd writes its configured ring size into the header while the kernel segment may remain larger.
+- Relaxed the metadata helper from exact size equality to 0 < logical_size <= actual_segment_capacity, while preserving tail bounds and safe indexing of the reserved NUL byte. Added a regression for a larger segment with a smaller valid logical ring.
+- Revised GNU89/Werror/ASan/UBSan policy test passes locally. Exact-head Actions pending for this follow-up.
+
+---
+
 ## 2026-11-30 — Validate BusyBox logread shared-memory ring metadata
 
 - Follow-up review found `logread` trusted the mapped segment's in-band `size` and `tail`. `shmget(KEY_ID, 0, 0)` does not enforce the expected capacity; stale or malformed SysV IPC state could advertise offsets outside the mapped segment before string/copy operations.
