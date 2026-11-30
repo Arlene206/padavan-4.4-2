@@ -952,7 +952,7 @@ int main(int argc, char *argv[])
 			break;
 		case 'v':
 			show_version();
-			break;
+			return 0;
 		case 't':
 			if (p910nd_parse_timeout_seconds(optarg, &timeoutparam) < 0) {
 				fprintf(stderr, "invalid timeout value\n");

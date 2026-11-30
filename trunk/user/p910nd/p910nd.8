@@ -6,6 +6,7 @@ p910nd \- port 9100+n printer daemon
 [\fB-f device\fR]
 [\fB-i bindaddr\fR]
 [\fB-bvd\fR]
+[\fB-t timeout\fR]
 [\fB0|1|2\fR]
 .SH DESCRIPTION
 .I p910nd
@@ -24,7 +25,11 @@ of all interfaces which is the default.
 .LP
 The \fB-b\fR option turns on bidirectional copying.
 .LP
-The \fB-v\fR option shows the version number.
+The \fB-v\fR option prints the version number and exits.
+.LP
+The \fB-t\fR option sets an idle timeout in seconds for bidirectional jobs
+started with \fB-b\fR. When the client sends no data for this period,
+p910nd stops accepting new input and drains data already queued for the printer.
 .LP
 The \fB-d\fR option causes the daemon to run in the foreground in
 standalone mode and prints log messages to stdout for debugging.

@@ -41,6 +41,17 @@ install_at = main_compact.index("p910nd_install_sigpipe_policy()")
 assert install_at < main_compact.index("server(lpnumber)")
 assert install_at < main_compact.index("one_job(lpnumber)")
 
+
+# -v is a terminal informational option: printing the version must return
+# before either inetd job handling or standalone listener startup.
+version_case_at = main.index("case 'v':")
+version_case_end = main.index("case 't':", version_case_at)
+version_case = compact_c(main[version_case_at:version_case_end])
+assert "show_version();" in version_case
+assert "return0;" in version_case
+assert "break;" not in version_case
+
+
 timeout_policy = compact(TIMEOUT_POLICY)
 assert "strtol(text, &end, 10)" in timeout_policy
 assert "end == text" in timeout_policy
@@ -347,4 +358,4 @@ assert "(void)close(netfd);" in accept_failure
 assert "(void)unlink(pidfilename);" in accept_failure
 assert accept_failure.index("(void)close(netfd);") < accept_failure.index("(void)unlink(pidfilename);") < accept_failure.index("free_lock();")
 
-print("p910nd bidirectional SIGPIPE, stream-I/O and PID publication source contract: PASS")
+print("p910nd version exit, bidirectional SIGPIPE, stream-I/O and PID publication source contract: PASS")
