@@ -173,6 +173,23 @@ test_non_eintr_and_zero_progress_fail_without_retry(void)
 }
 
 static void
+test_zero_byte_ack_is_sent_as_one_binary_byte(void)
+{
+    struct fake_send_state state;
+    const unsigned char success_ack = 0;
+
+    memset(&state, 0, sizeof(state));
+    state.length = 1;
+    state.steps[0].result = 1;
+
+    assert(lpd_send_all_with_retry(17, &success_ack, sizeof(success_ack),
+                                   fake_send, &state) == 0);
+    assert(state.calls == 1);
+    assert(state.output_length == 1);
+    assert((unsigned char)state.output[0] == 0U);
+}
+
+static void
 test_invalid_arguments_and_empty_payload(void)
 {
     struct fake_send_state state;
@@ -202,6 +219,7 @@ main(void)
     test_retry_budget_resets_after_progress();
     test_eintr_exhaustion_is_bounded();
     test_non_eintr_and_zero_progress_fail_without_retry();
+    test_zero_byte_ack_is_sent_as_one_binary_byte();
     test_invalid_arguments_and_empty_payload();
     test_disconnected_peer_returns_epipe_without_sigpipe();
     puts("LPRng TCP response short-write/EINTR policy: PASS");

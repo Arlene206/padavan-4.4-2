@@ -89,6 +89,13 @@ assert "return lpd_socket_send_no_sigpipe(fd, buffer, length);" in send_adapter
 assert "send(fd, buffer, length, MSG_NOSIGNAL)" in send_policy
 assert "test_disconnected_peer_returns_epipe_without_sigpipe" in send_test
 assert "return write(fd, buffer, length);" in write_adapter
+ack_helper = handler_body("void send_ack_packet(int *talk, int ack)")
+assert "unsigned char ack_byte = (unsigned char)ack;" in ack_helper
+assert "lpd_send_all_with_retry(*talk, &ack_byte, sizeof(ack_byte)," in ack_helper
+assert "lpd_system_send, NULL" in ack_helper
+assert "lpd_system_write" not in ack_helper
+assert "strlen(" not in ack_helper
+assert "talk == NULL || *talk < 0" in ack_helper
 assert source.count("lpd_send_all_with_retry(") == 2
 response_helper = handler_body("lpd_send_client_response(int sockfd")
 assert "if (lpd_send_all_with_retry(" in response_helper
@@ -102,7 +109,8 @@ assert "process_io_retry_interrupted(&interruptions)" in send_policy
 for marker in ("test_partial_sends_and_eintr_deliver_complete_payload",
                "test_retry_budget_resets_after_progress",
                "test_eintr_exhaustion_is_bounded",
-               "test_non_eintr_and_zero_progress_fail_without_retry"):
+               "test_non_eintr_and_zero_progress_fail_without_retry",
+               "test_zero_byte_ack_is_sent_as_one_binary_byte"):
     assert marker in send_test
 
 recv_start = source.index("DWORD RECV(int sockfd , PBYTE pRcvbuf , DWORD dwlen , DWORD timeout)")

@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; all development and commits remain on `main`.
-- Latest source main before this checkpoint: `5b6d77b9a787ec7856eeabd9e81704ffea410cdd`; recent fixes include strict XUPnD IPTV selector validation (`f7fada6` plus checker correction `1d044199`), UDPXY HTTP request-line framing (`347b5ece`) and UDPXY RTP variable-header/padding bounds (`58166de` plus RTP fixture correction `5b6d77b`). Earlier DHCPv4, CA/storage, p910nd and DHCPv6 milestones remain in the verified source history below.
+- Latest main parent for this atomic LPRng ACK fix: `74748a68290a9ecada666b6607616eda5c8d2482`; recent source milestones include strict XUPnD selector validation, UDPXY request-line/RTP bounds, Dropbear hardening and OpenVPN TLS certificate verification. The complete prior root development-log window has been restored and its AI documentation check passes on this parent.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; the root `BACKUP_BRANCH_DO_NOT_TOUCH.md` was read. Do not modify it.
 - Remote branch inventory contains only `main` and the named frozen backup.
 - Legacy PR #1 is closed and unmerged. All 13 changed paths were reviewed against current main: CA-failure propagation, OpenSSL 3 EVP_MAC helper, package integration and associated tests/workflow already exist on main in later or stronger form; no port is required. Do not develop on the legacy PR branch.
@@ -33,19 +33,19 @@ Every multi-file task creates all blobs, one complete tree, one commit with late
 
 ## Active task
 
-The UDPXY RTP variable-header/padding fix is implemented and its corrected exact-SHA regression now passes. The immediate outstanding work is to restore the lossless development-log root window after an accidental overwrite, then verify the newly triggered AI handoff contract and finish the still-running firmware/NVRAM jobs.
+Fix the LPRng socket ACK path so it sends an exact binary byte and is safe when the peer disconnects:
 
-- Production fix commit: `58166de6e56de6ac0fa9ff3e8427e215625556be`. It corrects RTP extension offsets after the full CSRC list, unsigned extension word decoding, structural bounds even when payload verification is disabled, nonzero/in-range padding, incremental file-reader header reads and one-byte-short stream probing.
-- Follow-up fixture commit: `5b6d77b9a787ec7856eeabd9e81704ffea410cdd`. The first RTP Actions run failed only because the no-CSRC fixture placed the extension profile at bytes 14–15; this was corrected to bytes 12–13, with the word count at 14–15.
-- The root `dev_log.md` was accidentally replaced by only the newest record in the RTP implementation/follow-up commits. Restore the complete prior 57-record root window from the 35bb8ef parent and prepend the RTP implementation + fixture-verification records. Keep it within the existing 20–119 root-record policy; do not rotate or modify archives for this repair.
+- `send_ack_packet()` currently derives the length with `strlen()`; the valid zero ACK is therefore sent as a zero-length write instead of the required single NUL byte.
+- It also passes `lpd_system_write` to the socket-send retry helper. That adapter calls `write()`, which can deliver SIGPIPE and terminate the worker if a client closes while the ACK is being sent. LPRng already has `lpd_system_send`, which uses `MSG_NOSIGNAL` and returns EPIPE for normal cleanup.
+- Send one `unsigned char` using `sizeof(ack_byte)` via `lpd_system_send`; reject a null or negative socket handle before dereferencing it. Add a GNU89/Werror regression proving a zero-valued ACK remains a one-byte payload and extend the existing SIGCHLD/send integration contract to pin the production adapter and byte length.
+- Existing LPRng SIGCHLD workflow already path-filters `lpd.c`, the socket-send regression, and `scripts/check_lprng_sigchld.py`; no workflow edits are needed.
 
 ## Verification boundary
 
-- Exact source/head `5b6d77b9a787ec7856eeabd9e81704ffea410cdd`: UDPXY workflow #46340655868 PASS, including the GNU89/-Werror ASan/UBSan request parser, corrected RTP variable-header/padding regression, HTTP complete-send regression and Python source/workflow contract.
-- Same exact SHA: Process lifecycle inventory #46340655849 PASS; MiniUPnP select #46340655845 PASS; 802.1x #46340655843 PASS; MiniUPnP NFQUEUE #46340655808 PASS; MiniUPnP UDP datagram #46340655917 PASS.
-- AI handoff documentation #46340655832 FAIL only because the prior RTP commits accidentally truncated root `dev_log.md` to one entry. The present commit restores the full prior log window plus the two missing RTP records; AI verification will be rerun on this new exact SHA.
-- NVRAM audit #46340655831 remains IN_PROGRESS in its raw userland ioctl/kernel API caller audit; preceding compile, permission-policy and lock tests passed.
-- XY-C1 firmware validation #46340655819 remains IN_PROGRESS at `Build XY-C1`. Firmware input detection and atomic musl sys/queue installation passed; TRX verification and artifact upload are still pending. Do not claim firmware success until both execute and pass.
+- Latest completed source-head checks on `5b6d77b9a787ec7856eeabd9e81704ffea410cdd`: UDPXY workflow #46340655868 PASS (request parser, RTP bounds/padding sanitizer test, HTTP complete-send test and source contract); Process inventory #46340655849 PASS; MiniUPnP select #46340655845 PASS; 802.1x #46340655843 PASS; MiniUPnP NFQUEUE #46340655808 PASS; MiniUPnP UDP #46340655917 PASS.
+- Restoring the full root `dev_log.md` window plus the RTP implementation/fixture records committed at `74748a68290a9ecada666b6607616eda5c8d2482`; AI handoff workflow #46340920303 PASS on this exact parent.
+- NVRAM transaction audit #46340655831 PASS, including the raw userland ioctl/kernel API caller audit.
+- XY-C1 firmware validation #46340655819 remains IN_PROGRESS at `Build XY-C1` on exact source SHA `5b6d77b`; setup/input detector/musl sys-queue checks pass, TRX verification and artifact upload are pending. The next source commit may cause the firmware workflow to rerun.
 - No local cross-compile, firmware TRX or physical router L4 is claimed. The frozen backup remains untouched.
 
 ## Mandatory handoff checkpoint
@@ -59,10 +59,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Verify the AI handoff documentation contract triggered by the root-log restoration commit; it must validate the restored root window and existing archive indexes without altering the archives.
-2. Check NVRAM audit #46340655831 and XY-C1 #46340655819 to final conclusions. Firmware success requires Build XY-C1, TRX verification and artifact upload all PASS.
-3. Continue another independent cross-userland reliability/security source fix; do not wait for unrelated pending Actions.
-4. Preserve the frozen backup; do not repeat startup recovery or the closed PR #1 review.
+1. Verify the exact-SHA LPRng SIGCHLD/socket-send workflow: require the existing disconnect/SIGPIPE test, new zero-ACK byte regression, and Python production-source contract to pass.
+2. Inspect XY-C1 #46340655819 final Build/TRX/artifact status; pending or skipped steps are not success.
+3. Continue another independent userland reliability/security source fix while unrelated Actions run; repair exact-SHA failures rather than waiting.
+4. Preserve the frozen backup; do not repeat bootstrap recovery or PR #1 review.
 
 ## Mandatory end-of-session handoff checkpoint
 

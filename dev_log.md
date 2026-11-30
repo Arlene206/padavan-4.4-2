@@ -1,3 +1,13 @@
+## 2026-11-30 — Send LPRng ACKs as one binary byte without SIGPIPE
+
+- Parent main SHA: `74748a68290a9ecada666b6607616eda5c8d2482`; production source, socket-send regression, source integration checker, handoff and log are committed atomically in THIS commit.
+- `send_ack_packet()` used `strlen(buffertosend)` to size a protocol ACK. A valid zero/success byte is NUL, so that case silently emitted no bytes. The function also used `lpd_system_write` on a TCP socket, which can raise SIGPIPE and terminate the worker when the client has disconnected; the existing safe adapter `lpd_system_send` uses `MSG_NOSIGNAL`.
+- Changed ACK delivery to one explicit `unsigned char` with `sizeof(ack_byte)` through `lpd_system_send`, rejecting null/negative socket handles. Added a regression asserting a zero ACK is transmitted as exactly one NUL byte, and pinned the production helper's byte length and no-SIGPIPE adapter in `check_lprng_sigchld.py`.
+- Previous exact-head checks: UDPXY #46340655868 PASS; Process inventory #46340655849 PASS; MiniUPnP select #46340655845 PASS; 802.1x #46340655843 PASS; MiniUPnP NFQUEUE #46340655808 PASS; MiniUPnP UDP #46340655917 PASS; NVRAM transaction audit #46340655831 PASS; AI documentation #46340920303 PASS after restoring the full root development-log window. XY-C1 #46340655819 remained at Build XY-C1, with TRX/artifact pending at last poll.
+- No local compile, firmware TRX or physical router test is claimed. Exact-SHA LPRng regression and XY-C1 final output checks are pending.
+
+---
+
 ## 2026-11-30 — Restore the root development-log window and verify UDPXY RTP parsing
 
 - Parent main SHA: `5b6d77b9a787ec7856eeabd9e81704ffea410cdd`. Restore the complete 57-record root log window from the immediately preceding history and prepend these two RTP records; no archive shard or index is changed.

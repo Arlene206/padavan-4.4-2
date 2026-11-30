@@ -1574,14 +1574,16 @@ int get_queue_name(char *input)
 /*JY1120: send ack*/
 void send_ack_packet(int *talk, int ack)
 {
-	char buffertosend[SMALLBUFFER];
-	buffertosend[0] = ack;
-	buffertosend[1] = 0;
-	//printf("send_ack_packet...\n");//JY1120: delete
-	if( lpd_send_all_with_retry(*talk, buffertosend, strlen(buffertosend),
-                                lpd_system_write, NULL) < 0 ) 
-	{		
-		//printf("send_ack_packet: can not write socket...\n");
+	unsigned char ack_byte = (unsigned char)ack;
+
+	if (talk == NULL || *talk < 0) {
+		errno = EINVAL;
+		return;
+	}
+	/* ACK is exactly one byte, including the valid zero/success value. */
+	if (lpd_send_all_with_retry(*talk, &ack_byte, sizeof(ack_byte),
+				    lpd_system_send, NULL) < 0) {
+		/* A disconnected peer must not terminate the LPRng worker via SIGPIPE. */
 	}
 }
 
