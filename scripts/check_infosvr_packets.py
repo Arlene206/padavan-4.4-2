@@ -76,7 +76,9 @@ workflow = read(".github/workflows/infosvr-packet-stability.yml")
 
 for token in ("memset(packet, 0, size)", "errno = EINVAL",
               "received >= required", "required != 0",
-              "received <= capacity", "capacity != 0"):
+              "received <= capacity", "capacity != 0",
+              "INFOSVR_PACKET_MAX_SIZE 512U",
+              "size <= 0", "errno = EINVAL"):
     assert token in policy, token
 assert "recvfrom(receiver, receive_buffer, sizeof(receive_buffer)" in test
 assert "MSG_TRUNC" in test
@@ -188,7 +190,18 @@ assert "errno = EIO;" in reader
 assert "INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested)" in reader
 assert "errno != EINTR ||" in reader
 
+
 sender = function_body(source, "send_packet(int fd, void *packet, int size)")
+send_validation = sender.index("infosvr_packet_send_args_valid(packet, size)")
+send_syscall = sender.index("sendto(fd, packet, (size_t)size")
+assert send_validation < send_syscall
+for token in (
+    "infosvr_packet_send_args_valid(NULL, 1) == -1",
+    "infosvr_packet_send_args_valid(packet, -1) == -1",
+    "infosvr_packet_send_args_valid(packet, 513) == -1",
+    "infosvr packet initialization, receive and send bounds policy: PASS",
+):
+    assert token in test, token
 assert "infosvr_io_retry_interrupted(&interruptions)" in sender
 assert "errno = EIO;" in sender
 assert "INFOSVR_SIGNAL_STOP_PENDING(g_stop_requested)" in sender

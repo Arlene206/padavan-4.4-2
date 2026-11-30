@@ -70,6 +70,25 @@ cleanup:
 	return failures;
 }
 
+
+	/* sendto() must never see a signed negative size converted to size_t. */
+	errno = 0;
+	failures += check(infosvr_packet_send_args_valid(NULL, 1) == -1 &&
+			  errno == EINVAL, "NULL send buffer is rejected");
+	errno = 0;
+	failures += check(infosvr_packet_send_args_valid(packet, 0) == -1 &&
+			  errno == EINVAL, "zero send size is rejected");
+	errno = 0;
+	failures += check(infosvr_packet_send_args_valid(packet, -1) == -1 &&
+			  errno == EINVAL, "negative send size is rejected before size_t conversion");
+	errno = 0;
+	failures += check(infosvr_packet_send_args_valid(packet, 513) == -1 &&
+			  errno == EINVAL, "send size above the discovery frame is rejected");
+	errno = EACCES;
+	failures += check(infosvr_packet_send_args_valid(packet, (int)sizeof(packet)) == 0 &&
+			  errno == EACCES, "valid full-size send preserves incoming errno");
+
+
 int
 main(void)
 {
@@ -120,6 +139,6 @@ main(void)
 	if (failures)
 		return 1;
 
-	puts("infosvr packet initialization, length and UDP truncation policy: PASS");
+	puts("infosvr packet initialization, receive and send bounds policy: PASS");
 	return 0;
 }

@@ -1,3 +1,11 @@
+## 2026-11-30 — Bound Infosvr sendto buffer and length arguments
+
+- `send_packet()` accepted an unvalidated signed `int size` and passed `(size_t)size` to `sendto()`. Negative values can become huge unsigned lengths, and a NULL buffer was left to the syscall to diagnose.
+- Added a shared policy gate requiring a non-NULL packet and a frame length from 1 through the existing 512-byte discovery buffer before any address setup or `sendto()`. The only current production caller sends the existing 512-byte response, so valid behavior is unchanged.
+- Extended the GNU89/Werror/ASan/UBSan packet policy tests and the integration checker to cover NULL, zero, negative, over-limit and valid full-frame sizes. Exact Infosvr, AI handoff and XY-C1 verification pending.
+
+---
+
 ## 2026-11-30 — Reject invalid LPRng Checkwrite pointers before use
 
 - `Checkwrite()` assumed both caller pointers were valid and used `file` in a debug `%s`, then dereferenced `statb` with `memset()`, before any guard. A NULL path or status pointer could crash the printing daemon.

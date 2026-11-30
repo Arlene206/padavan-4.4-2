@@ -32,4 +32,19 @@ infosvr_packet_length_valid(size_t received, size_t required)
 	return required != 0 && received >= required;
 }
 
+/*
+ * Discovery replies use the same fixed 512-byte frame as the receive path.
+ * Validate signed sizes before conversion to size_t in sendto().
+ */
+#define INFOSVR_PACKET_MAX_SIZE 512U
+static inline int
+infosvr_packet_send_args_valid(const void *packet, int size)
+{
+	if (!packet || size <= 0 || (unsigned int)size > INFOSVR_PACKET_MAX_SIZE) {
+		errno = EINVAL;
+		return -1;
+	}
+	return 0;
+}
+
 #endif

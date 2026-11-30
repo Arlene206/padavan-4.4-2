@@ -15,21 +15,21 @@
 
 ## Active task
 
-- LPRng `Checkwrite()` dereferenced its required `file` and `statb` pointers before validation: `DEBUG3("%s", file)`, `memset(statb, ...)`, `open(file, ...)` and `fstat()` all assume non-NULL arguments. Unlike the already-hardened `Checkread()`, invalid arguments could crash the printing daemon instead of returning a bounded error.
-- Added `lprng_checkwrite_validate_args()`; `Checkwrite()` now returns `-1/EINVAL` before logging, clearing the caller's structure or opening a file. Successful validation preserves the incoming errno.
-- Existing Checkwrite F_GETFL errno fix and Checkread FIFO/symlink/regular-file tests remain in the same GNU89/Werror/ASan/UBSan harness. This slice adds NULL path/stat regression and source-order assertions.
+- Infosvr `send_packet(fd, packet, size)` accepted a signed `int size` without validation, then cast it to `size_t` for `sendto()`. A negative or oversized value could turn into an invalid, potentially enormous read length; unlike `read_packet()`, the send path had no pointer/size guard.
+- Added a packet-policy gate that requires a non-NULL buffer and a size in `1..512` before any `sendto()` call. Current production caller sends the fixed 512-byte response, so valid wire behavior is unchanged.
+- GNU89/Werror/ASan/UBSan policy tests and source-order checks cover NULL, zero, negative, >512 and valid full-frame inputs.
 
 ## Verification boundary
 
-- Shared POSIX file-lock/SysV semaphore regression #46475408097 PASS on `c6ca942b1412344d60346cd746b1958d97b3a960`; exact AI handoff #46475408148, Process inventory #46475408069, 802.1x #46475408119 and MiniUPnP UDP/NFQUEUE/select #46475408220/#46475408128/#46475408288 PASS on that SHA.
-- XY-C1 #46475408867 on `c6ca942b1412344d60346cd746b1958d97b3a960`: production-input detector PASS; Build XY-C1 IN_PROGRESS, TRX/artifact PENDING at last poll. No L3 claim.
-- LPRng Checkread/Checkwrite workflow #46473925832 and AI #46473925998 PASS on `597b7a34376eb4cad3693173ad04b604927cfd4b`; that SHA contains the earlier Checkwrite F_GETFL errno repair. The current NULL-argument guard is new and exact-head LPRng/AI/XY-C1 verification is pending.
-- BusyBox IPv6-only and dual-stack actual-source packet-info fixtures passed on `5f29275f63e1d20136e48df6069e600b2979cf1f`; same-source target Build/TRX/artifact remains unverified in the last recorded run.
-- Physical router L4, MIPS/uClibc runtime variants and live DHCPv6 interoperability remain unverified.
+- LPRng Checkread/Checkwrite exact run #46476148660 PASS on source/checker SHA `6f32a27ef3d1eb18ce4d6bf1f19c0631dfaf6121`: source contracts, GNU89/Werror/ASan/UBSan compile and FIFO/symlink/regular-file plus Checkwrite NULL-argument/F_GETFL-errno runtime all passed. AI docs #46476148526 PASS.
+- XY-C1 #46476148548 on the same production-source SHA: production-input detector PASS; Build XY-C1 IN_PROGRESS, TRX/artifact PENDING at last poll.
+- Shared POSIX file-lock/SysV semaphore regression #46475408097 PASS on `c6ca942b1412344d60346cd746b1958d97b3a960`; AI #46475408148 and related Process/802.1x/MiniUPnP/NFQUEUE/select jobs PASS. XY-C1 #46475408867 was still in Build at last check.
+- BusyBox IPv6-only and dual-stack actual-source packet-info fixtures pass in host validation on `5f29275f63e1d20136e48df6069e600b2979cf1f`; exact product Build/TRX/artifact still unverified.
+- Infosvr exact packet/lifecycle workflow, AI docs and same-source XY-C1 are pending on this commit. Physical-router L4 and all target MIPS/uClibc runtime variants remain unverified.
 
 ## Exact first action for the next GPT
 
-Check this commit's LPRng Checkread/Checkwrite workflow: source checker, GNU89/Werror/ASan/UBSan compile, and FIFO/symlink/regular-file plus NULL argument and F_GETFL errno runtime must all pass. Check exact-head AI docs and XY-C1; require Build, TRX and artifact upload on the same production SHA before L3. Diagnose any first causal failure without weakening source-order assertions, then continue an independent stability/security fix. Do not repeat startup recovery or touch the frozen backup.
+Check the exact-head infosvr packet/lifecycle workflow: receive-buffer and send-argument tests, dispatch, PID-file, signal, interface, select-FD and daemon failure regressions plus both Python source contracts must pass. Check exact-head XY-C1 for this production change; require Build, TRX verification and artifact upload to pass on the same SHA. If pending, continue another independent stability/security task without repeating startup recovery or touching the frozen backup.
 
 ## Mandatory handoff checkpoint
 

@@ -143,6 +143,9 @@ int send_packet(int fd, void *packet, int size)
 	int res;
 	unsigned int interruptions = 0;
 
+	if (infosvr_packet_send_args_valid(packet, size) < 0)
+		return -1;
+
 	addr.sin_family = AF_INET;
 	addr.sin_addr.s_addr = htonl(CLN_ADDR);
 	addr.sin_port = htons(IBOX_CLI_PORT);
