@@ -1,3 +1,11 @@
+## 2026-12-01 — Make U2EC descriptor assertions independently auditable
+
+- The U2EC host regression on ancestor `4240a11e6d698dbdd809ac95abfc27c65d5f3a2b` compiled under GNU89/Werror/ASan/UBSan and all runtime assertions passed. Its exact workflow #46470102786 then failed only in the Python source checker because the fixture combined `status.st_nlink == 2` with the preceding `stat()` assertion and combined `FD_CLOEXEC` with the `fcntl()` success check.
+- Split those two checks into sequential assertions. This preserves the same runtime conditions, makes the security invariants individually visible to the existing checker, and avoids weakening the contract.
+- Exact U2EC and AI handoff reruns are pending on this commit. XY-C1 #46470636536 on preceding transport source SHA `b437017001df6e032c5acfd8c1110d85e6df5724` has passed the existing UDP packet-info regression and the new actual-source IPv6-only fixture; Build XY-C1 was still running, with TRX/artifact pending.
+
+---
+
 ## 2026-12-01 — Preserve IPv6 packet-info without IPv4 IP_PKTINFO
 
 - Closed the prior FRP slice: exact FRP workflow #46467615360 on `509c99cfc94f97388ad8b325c3652f74de16e37c` passed all 22 steps. XY-C1 #46466701169 on production source `efd37cde924b523317c09f55387f9e5599875d81` passed Build, TRX verification and artifact upload; artifact SHA-256 `004d9e6c6e7417f04dcc3562d62f3e47744905ed08207b30b50ed9a8ac84b553`.

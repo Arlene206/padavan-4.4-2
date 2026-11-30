@@ -19,13 +19,14 @@
 
 ## Verification boundary
 
-- FRP L2 passed on exact source-contract SHA `509c99cfc94f97388ad8b325c3652f74de16e37c`; XY-C1 L3 passed on product-source SHA `efd37cde924b523317c09f55387f9e5599875d81`. The descendant FRP commits only corrected checker assertions plus handoff/log.
-- The IPv6-only transport fix, host fixture and XY-C1 compile step are committed together; exact-SHA Actions and this source SHA's Build/TRX/artifact are pending until checked. Do not claim local or CI success before results complete.
+- FRP L2 passed on exact source-contract SHA `509c99cfc94f97388ad8b325c3652f74de16e37c`; XY-C1 L3 passed on product-source SHA `efd37cde924b523317c09f55387f9e5599875d81`.
+- On the current code line, exact XY-C1 run #46470636536 for `b437017001df6e032c5acfd8c1110d85e6df5724` passed the existing UDP ancillary-bounds regression and the new actual-source IPv6-only send/receive/socket-option regression. `Build XY-C1` was still IN_PROGRESS when last checked; TRX/artifact pending.
+- U2EC parent run #46470102786 on ancestor `4240a11e6d698dbdd809ac95abfc27c65d5f3a2b` passed GNU89/ASan/UBSan behavior tests, then failed only because its static checker required two standalone assert-text markers while the test combined each marker with a preceding condition. The test is now split into logically equivalent sequential assertions; exact U2EC/AI reruns remain pending.
 - Physical router L4, runtime on all target uClibc variants and live DHCPv6 interoperability remain unverified.
 
 ## Exact first action for the next GPT
 
-Check the focused XY-C1 job for the current commit SHA. Diagnose the first causal failure if the IPv6-only C fixture fails; preserve its actual-source and interface-index assertions. Then verify Build, TRX and artifact. If it passes, continue with another independent userland stability/security defect without repeating startup recovery or touching the backup branch.
+Check exact U2EC/AI and XY-C1 Actions for the current main SHA. Confirm the U2EC source checker passes after the assertion-only fixture correction; on XY-C1, require the new IPv6-only transport regression, firmware Build, TRX and artifact to pass. Diagnose the first causal failure without weakening source or behavioral assertions. If both pass, continue with another independent userland stability/security defect without repeating startup recovery or touching the backup branch.
 
 ## Mandatory handoff checkpoint
 

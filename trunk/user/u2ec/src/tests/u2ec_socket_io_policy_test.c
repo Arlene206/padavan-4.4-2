@@ -211,7 +211,8 @@ test_log_append_rejects_unsafe_paths_and_appends_safely(void)
     stream = u2ec_log_open_append(path);
     assert(stream != NULL);
     flags = fcntl(fileno(stream), F_GETFD);
-    assert(flags >= 0 && (flags & FD_CLOEXEC) != 0);
+    assert(flags >= 0);
+    assert((flags & FD_CLOEXEC) != 0);
     assert(u2ec_log_write_message(stream, "first\n") == 0);
     assert(fclose(stream) == 0);
     assert(stat(path, &status) == 0);
@@ -265,7 +266,8 @@ test_log_append_rejects_unsafe_paths_and_appends_safely(void)
     errno = 0;
     assert(u2ec_log_open_append(path) == NULL);
     assert(errno == EINVAL);
-    assert(stat(path, &status) == 0 && status.st_nlink == 2);
+    assert(stat(path, &status) == 0);
+    assert(status.st_nlink == 2);
     fd = open(target, O_RDONLY);
     assert(fd >= 0);
     memset(output, 0, sizeof(output));
