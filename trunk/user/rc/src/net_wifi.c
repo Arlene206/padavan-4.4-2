@@ -30,6 +30,7 @@
 #include "rc.h"
 #include "wireless_restart_policy.h"
 #include "wireless_radio_policy.h"
+#include "wireless_auth_mode_policy.h"
 #include "wan_nvram_status_policy.h"
 #include "wan_ifname_policy.h"
 #include "service_wait_policy.h"
@@ -950,7 +951,7 @@ update_inic_mii(void)
 }
 
 static int
-start_inic_mii(int inic_enabled, int radio_on)
+start_inic_mii(int inic_enabled, int radio_on, int requires_8021x)
 {
 	const char *ifname_inic = IFNAME_INIC_MAIN;
 	wireless_inic_radio_context_t radio_context;
@@ -1033,8 +1034,7 @@ start_inic_mii(int inic_enabled, int radio_on)
 
 		/* Add rai0 to bridge when 802.1X requires it. */
 		wireless_bridge_membership_record(
-			&all_started, ifname_inic,
-			is_need_8021x(nvram_wlan_get(0, "auth_mode")));
+			&all_started, ifname_inic, requires_8021x);
 		if (!all_started) {
 			operation_status = -EIO;
 			goto fail_start;
@@ -1519,6 +1519,8 @@ start_wifi_ap_rt(int radio_on)
 	int i_mode_x = 0, mode_status;
 #if defined(USE_RT3352_MII)
 	int operation_status;
+	int auth_mode_status, requires_8021x = 0;
+	const char *auth_mode = "";
 	char *inic_disable_value = NULL;
 	int nvram_api_result, nvram_saved_errno, nvram_read_status;
 	int inic_disabled = 0, inic_enabled = 0, policy_status;
@@ -1581,6 +1583,22 @@ start_wifi_ap_rt(int radio_on)
 			return -operation_status;
 		}
 	}
+
+	/*
+	 * The auth selector controls iNIC bridge membership. Read it before the
+	 * reset GPIO, PHY or radio state can be changed; UNKNOWN must not silently
+	 * publish a bridge configuration without the required 802.1X path.
+	 */
+	auth_mode_status = wireless_nvram_get_text_status("rt_auth_mode", &auth_mode);
+	auth_mode_status = wireless_auth_mode_resolve_status(
+		auth_mode_status, auth_mode, &requires_8021x);
+	if (auth_mode_status != 0) {
+		errno = auth_mode_status;
+		logmessage(LOGNAME,
+			   "iNIC startup aborted: cannot read authentication mode (status=%d)",
+			   auth_mode_status);
+		return -auth_mode_status;
+	}
 #endif
 
 #if !defined(USE_RT3352_MII)
@@ -1601,7 +1619,7 @@ start_wifi_ap_rt(int radio_on)
 
 #if defined(USE_RT3352_MII)
 	// iNIC_mii driver always needed rai0 first before use other interfaces (boot firmware)
-	operation_status = start_inic_mii(inic_enabled, radio_on);
+	operation_status = start_inic_mii(inic_enabled, radio_on, requires_8021x);
 	if (operation_status < 0) {
 		logmessage(LOGNAME, "2.4GHz iNIC startup failed (status=%d)",
 			   operation_status);
@@ -2429,6 +2447,8 @@ ssid_status = wireless_nvram_get_text_status(ssid_key, &ssid);
 
 int is_need_8021x(char *auth_mode)
 {
+	if (!auth_mode)
+		return 0;
 	if (!strcmp(auth_mode, "wpa") ||
 	    !strcmp(auth_mode, "wpa2") ||
 	    !strcmp(auth_mode, "radius"))
@@ -2443,6 +2463,10 @@ start_8021x_wl(void)
 	int start_status = 0;
 	int wl_KickStaRssiLow = 0, wl_AssocReqRssiThres = 0;
 	int status, read_status = 0;
+#if BOARD_HAS_5G_RADIO
+	int auth_mode_status, requires_8021x = 0;
+	const char *auth_mode = "";
+#endif
 	const char *wifname;
 
 #if BOARD_HAS_5G_RADIO
@@ -2477,7 +2501,18 @@ start_8021x_wl(void)
 	}
 
 #if BOARD_HAS_5G_RADIO
-	if (is_need_8021x(nvram_wlan_get(1, "auth_mode"))) {
+	/* Defer radio startup if the checked auth selector is unknown. */
+	auth_mode_status = wireless_nvram_get_text_status("wl_auth_mode", &auth_mode);
+	auth_mode_status = wireless_auth_mode_resolve_status(
+		auth_mode_status, auth_mode, &requires_8021x);
+	if (auth_mode_status != 0) {
+		errno = auth_mode_status;
+		logmessage(LOGNAME,
+			   "5GHz 802.1X startup deferred: cannot read authentication mode (status=%d)",
+			   auth_mode_status);
+		return auth_mode_status;
+	}
+	if (requires_8021x) {
 		start_status = eval("rt2860apd", "-i", IFNAME_5G_MAIN);
 		if (start_status != 0)
 			logmessage(LOGNAME, "802.1X 5GHz authenticator launch failed (status=%d)", start_status);
@@ -2510,6 +2545,8 @@ start_8021x_rt(void)
 	int start_status = 0;
 	int rt_KickStaRssiLow = 0, rt_AssocReqRssiThres = 0;
 	int status, read_status = 0;
+	int auth_mode_status, requires_8021x = 0;
+	const char *auth_mode = "";
 	const char *wifname;
 
 #if !defined(USE_RT3352_MII)
@@ -2543,7 +2580,18 @@ start_8021x_rt(void)
 		}
 	}
 
-	if (is_need_8021x(nvram_wlan_get(0, "auth_mode"))) {
+	/* Do not silently disable 802.1X when the authentication selector is unknown. */
+	auth_mode_status = wireless_nvram_get_text_status("rt_auth_mode", &auth_mode);
+	auth_mode_status = wireless_auth_mode_resolve_status(
+		auth_mode_status, auth_mode, &requires_8021x);
+	if (auth_mode_status != 0) {
+		errno = auth_mode_status;
+		logmessage(LOGNAME,
+			   "2.4GHz 802.1X startup deferred: cannot read authentication mode (status=%d)",
+			   auth_mode_status);
+		return auth_mode_status;
+	}
+	if (requires_8021x) {
 		start_status = eval("rtinicapd", "-i", IFNAME_2G_MAIN);
 		if (start_status != 0)
 			logmessage(LOGNAME, "802.1X 2.4GHz authenticator launch failed (status=%d)", start_status);

@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/wireless-radio-state.yml"
       - "trunk/user/rc/src/net_wifi.c"
+      - "trunk/user/rc/src/wireless_auth_mode_policy.h"
+      - "trunk/user/rc/src/tests/wireless_auth_mode_policy.c"
       - "trunk/user/rc/src/ralink.c"
       - "trunk/user/rc/src/tests/ralink_config_file.c"
       - "trunk/user/rc/src/ralink_config_file.h"
@@ -29,6 +31,8 @@ on:
     paths:
       - ".github/workflows/wireless-radio-state.yml"
       - "trunk/user/rc/src/net_wifi.c"
+      - "trunk/user/rc/src/wireless_auth_mode_policy.h"
+      - "trunk/user/rc/src/tests/wireless_auth_mode_policy.c"
       - "trunk/user/rc/src/ralink.c"
       - "trunk/user/rc/src/tests/ralink_config_file.c"
       - "trunk/user/rc/src/ralink_config_file.h"
@@ -1200,6 +1204,8 @@ jobs:
           paths = (
               ".github/workflows/wireless-radio-state.yml",
               "trunk/user/rc/src/net_wifi.c",
+              "trunk/user/rc/src/wireless_auth_mode_policy.h",
+              "trunk/user/rc/src/tests/wireless_auth_mode_policy.c",
               "trunk/user/rc/src/ralink.c",
               "trunk/user/rc/src/ralink_config_file.h",
               "trunk/user/rc/src/ralink_country_region_policy.h",
@@ -1303,4 +1309,92 @@ jobs:
           assert "test_checked_nvram_read_status" in sku_policy_test
           assert "ralink_config_file.c" in workflow
           print("Wireless driver/restart failure state-publication contracts: PASS")
+          PY
+
+      - name: Compile and run checked 802.1X authentication-mode regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/wireless_auth_mode_policy.c \
+            -o /tmp/wireless-auth-mode-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/wireless-auth-mode-policy
+
+      - name: Verify 802.1X startup fails closed on authentication-mode read errors
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("trunk/user/rc/src")
+          source = (root / "net_wifi.c").read_text()
+          policy = (root / "wireless_auth_mode_policy.h").read_text()
+          test = (root / "tests/wireless_auth_mode_policy.c").read_text()
+          workflow = Path(".github/workflows/wireless-radio-state.yml").read_text()
+
+          def function_body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          cases = (
+              ("start_8021x_wl(void)", "wl_auth_mode", "rt2860apd"),
+              ("start_8021x_rt(void)", "rt_auth_mode", "rtinicapd"),
+          )
+          for signature, key, daemon in cases:
+              body = function_body(source, signature)
+              compact = "".join(body.split())
+              read = f'wireless_nvram_get_text_status("{key}",&auth_mode)'
+              resolve = (
+                  "wireless_auth_mode_resolve_status(auth_mode_status,auth_mode,"
+                  "&requires_8021x)"
+              )
+              assert read in compact, signature + ": auth mode must use checked NVRAM"
+              assert resolve in compact, signature + ": checked read result must be resolved"
+              assert "if(auth_mode_status!=0)" in compact
+              failure = compact.index("if(auth_mode_status!=0)")
+              return_at = compact.index("returnauth_mode_status;", failure)
+              daemon_at = compact.index(f'eval("{daemon}"')
+              assert failure < return_at < daemon_at, signature + ": read failure must gate daemon launch"
+              assert "nvram_wlan_get(" not in body
+              assert "is_need_8021x(" not in body
+              assert "if(requires_8021x)" in compact
+              assert "cannot read authentication mode" in body
+
+          inic = function_body(source, "start_inic_mii(int inic_enabled, int radio_on, int requires_8021x)")
+          inic_compact = "".join(inic.split())
+          assert "wireless_bridge_membership_record(&all_started,ifname_inic,requires_8021x)" in inic_compact
+          assert "nvram_wlan_get(" not in inic
+          ap_rt = function_body(source, "start_wifi_ap_rt(int radio_on)")
+          ap_compact = "".join(ap_rt.split())
+          ap_read = 'wireless_nvram_get_text_status("rt_auth_mode",&auth_mode)'
+          ap_resolve = "wireless_auth_mode_resolve_status(auth_mode_status,auth_mode,&requires_8021x)"
+          inic_start = "start_inic_mii(inic_enabled,radio_on,requires_8021x)"
+          assert ap_read in ap_compact and ap_resolve in ap_compact
+          assert "cannot read authentication mode" in ap_rt
+          assert ap_compact.index(ap_read) < ap_compact.index(inic_start)
+          assert ap_compact.index("return-auth_mode_status;") < ap_compact.index(inic_start)
+          assert "is_need_8021x(nvram_wlan_get" not in ap_rt
+          assert "if (!auth_mode)" in function_body(source, "int is_need_8021x(char *auth_mode)")
+          assert "if (!auth_mode)" in policy
+          for marker in (
+              "test_supported_enterprise_modes_require_authenticator",
+              "test_non_enterprise_and_missing_modes_keep_legacy_behavior",
+              "test_nvram_errors_and_null_snapshots_fail_closed",
+          ):
+              assert marker in test
+          for path in (
+              "trunk/user/rc/src/wireless_auth_mode_policy.h",
+              "trunk/user/rc/src/tests/wireless_auth_mode_policy.c",
+          ):
+              assert workflow.count(path) >= 3, "missing workflow path/test registration: " + path
+
+          print("Wireless 802.1X checked authentication-selector source contract: PASS")
           PY
