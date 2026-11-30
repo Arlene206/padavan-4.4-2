@@ -1504,6 +1504,7 @@ dnsmasq_lifecycle_lock_finish(int lock_fd, int operation_status, const char *ope
 struct dnsmasq_static_host_files_snapshot {
 	char destinations[DNSMASQ_STATIC_HOST_OUTPUT_COUNT][256];
 	char backups[DNSMASQ_STATIC_HOST_OUTPUT_COUNT][320];
+	unsigned char restore_states[DNSMASQ_STATIC_HOST_OUTPUT_COUNT];
 	int active;
 };
 
@@ -1559,6 +1560,7 @@ dnsmasq_static_host_files_snapshot_begin(
 	backups[1] = snapshot->backups[1];
 	backups[2] = snapshot->backups[2];
 	if (dnsmasq_file_snapshot_set_create(destinations, backups,
+					     snapshot->restore_states,
 					     DNSMASQ_STATIC_HOST_OUTPUT_COUNT) != 0) {
 		int saved_errno = errno ? errno : EIO;
 		logmessage(LOGNAME,
@@ -1597,7 +1599,8 @@ dnsmasq_static_host_files_snapshot_restore(
 	backups[1] = snapshot->backups[1];
 	backups[2] = snapshot->backups[2];
 	status = dnsmasq_file_snapshot_set_restore(
-		destinations, backups, DNSMASQ_STATIC_HOST_OUTPUT_COUNT);
+		destinations, backups, snapshot->restore_states,
+		DNSMASQ_STATIC_HOST_OUTPUT_COUNT);
 	if (status == 0) {
 		snapshot->active = 0;
 	} else {

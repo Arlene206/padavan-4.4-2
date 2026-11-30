@@ -844,6 +844,16 @@ jobs:
           static_hosts_test = Path("trunk/user/rc/src/tests/dnsmasq_file.c").read_text()
           dnsmasq_file_helper = Path("trunk/user/rc/src/dnsmasq_file.h").read_text()
           dnsmasq_safe_read_helper = Path("trunk/user/rc/src/dnsmasq_safe_read.h").read_text()
+          snapshot_begin = function_body(services, "dnsmasq_static_host_files_snapshot_begin(")
+          snapshot_restore = function_body(services, "dnsmasq_static_host_files_snapshot_restore(")
+          snapshot_restore_policy = function_body(
+              dnsmasq_file_helper, "dnsmasq_file_snapshot_set_restore("
+          )
+          assert "snapshot->restore_states" in snapshot_begin
+          assert "snapshot->restore_states" in snapshot_restore
+          assert "DNSMASQ_FILE_SNAPSHOT_RESTORE_BACKUP_SYNC_PENDING" in snapshot_restore_policy
+          assert "DNSMASQ_FILE_SNAPSHOT_RESTORE_ABSENT_SYNC_PENDING" in snapshot_restore_policy
+          assert "test_snapshot_set_restore_retry_preserves_completed_paths" in static_hosts_test
           assert '#include "dnsmasq_dhcp_range_policy.h"' in services
           assert '#include "dnsmasq_static_host_policy.h"' in services
           arp_restore = function_body(services, "arpbind_restore_ethers_snapshot(")

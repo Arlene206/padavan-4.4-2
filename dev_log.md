@@ -1,3 +1,15 @@
+## 2026-11-30 08:23 CST (UTC+8) — Make three-file DNSMasq snapshot rollback retry-safe
+
+- Parent main SHA: a9a04c065b38d645385bc13e67443772d5cf2666.
+- Confirmed retry defect: dnsmasq_file_backup_restore() cleared a backup pathname after a successful rename even when the following directory fsync failed. A repeated three-output snapshot restore then treated that cleared path as an originally absent destination and unlinked already-restored output. The same repeated-unlink hazard applied to an originally absent destination whose first unlink had already succeeded.
+- Added an explicit per-output restore state machine to dnsmasq_file_snapshot_set_create/restore(). It records original backup-vs-absent state and separates rename/unlink from pending directory-sync work; completed members are skipped on retry, and a post-rename error retains the path/state needed to retry only fsync.
+- Wired the state array through the DNSMasq static-host lifecycle snapshot. Added a GNU89/Werror ASan/UBSan regression that injects a post-rename EIO, retries, and verifies both restored original files and a newly created formerly-absent path survive. Added source integration assertions to the existing DNSMasq workflow.
+- No local checkout or MIPS toolchain is available in this session. Exact-head DNSMasq/AI handoff/Process/XY-C1 Actions are pending on THIS COMMIT; firmware L3 and router L4 are not inferred from earlier SHAs.
+- Resulting commit: THIS COMMIT.
+- Next: inspect exact-head Actions; after PASS, audit strict /tmp/dnsmasq.leases validation and DHCP lease/host output rollback. Roadmap global priority/status unchanged.
+
+---
+
 ## 2026-11-29 — Preserve partial progress while restoring previous static ARP bindings
 
 - Parent main SHA: 5153a741b5c3fb7a649fd7fad899c1b7b22e78db. dnsmasq_static_host_restore_previous() used arpbind_apply_ethers_snapshot(previous), whose all-or-nothing transaction deleted earlier successful restore additions and stopped issuing commands when a later old binding failed. That made rollback itself less complete.

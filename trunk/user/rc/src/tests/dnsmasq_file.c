@@ -8,6 +8,7 @@
 
 /* Inject EINTR through the helper's narrow fsync seam, without linker wrapping. */
 static int fsync_interrupt_call = -1;
+static int fsync_fail_call = -1;
 static int fsync_call_count;
 
 static int
@@ -16,6 +17,10 @@ dnsmasq_test_fsync(int fd)
 	fsync_call_count++;
 	if (fsync_call_count == fsync_interrupt_call) {
 		errno = EINTR;
+		return -1;
+	}
+	if (fsync_call_count == fsync_fail_call) {
+		errno = EIO;
 		return -1;
 	}
 	return fsync(fd);
@@ -286,6 +291,7 @@ test_snapshot_set_restore_and_commit(const char *directory)
 	char first_backup[320], second_backup[320], third_backup[320];
 	char *backups[3];
 	const char *destinations[3];
+	unsigned char restore_states[3];
 	FILE *fp;
 
 	assert(snprintf(first, sizeof(first), "%s/snapshot-first", directory) > 0);
@@ -310,13 +316,15 @@ test_snapshot_set_restore_and_commit(const char *directory)
 	assert(fp != NULL && fputs("old-third\n", fp) >= 0 && fclose(fp) == 0);
 
 	/* Rollback restores both old files and removes a formerly absent output. */
-	assert(dnsmasq_file_snapshot_set_create(destinations, backups, 3) == 0);
+	assert(dnsmasq_file_snapshot_set_create(destinations, backups,
+					       restore_states, 3) == 0);
 	assert(first_backup[0] != '\0' && second_backup[0] == '\0' &&
 	       third_backup[0] != '\0');
 	replace_file_contents(first, "new-first\n");
 	replace_file_contents(second, "new-second\n");
 	replace_file_contents(third, "new-third\n");
-	assert(dnsmasq_file_snapshot_set_restore(destinations, backups, 3) == 0);
+	assert(dnsmasq_file_snapshot_set_restore(destinations, backups,
+					      restore_states, 3) == 0);
 	read_exact(first, "old-first\n");
 	read_exact(third, "old-third\n");
 	assert(access(second, F_OK) != 0 && errno == ENOENT);
@@ -332,7 +340,8 @@ test_snapshot_set_restore_and_commit(const char *directory)
 			"%s/snapshot-third.rollback.XXXXXX", directory) > 0);
 
 	/* Commit discards rollback links but retains every replacement file. */
-	assert(dnsmasq_file_snapshot_set_create(destinations, backups, 3) == 0);
+	assert(dnsmasq_file_snapshot_set_create(destinations, backups,
+					       restore_states, 3) == 0);
 	replace_file_contents(first, "committed-first\n");
 	replace_file_contents(second, "committed-second\n");
 	replace_file_contents(third, "committed-third\n");
@@ -344,6 +353,89 @@ test_snapshot_set_restore_and_commit(const char *directory)
 	read_exact(third, "committed-third\n");
 
 	assert(unlink(first) == 0 && unlink(second) == 0 && unlink(third) == 0);
+}
+
+static void
+test_snapshot_set_restore_retry_preserves_completed_paths(const char *directory)
+{
+	char first[256], second[256], third[256];
+	char first_backup[320], second_backup[320], third_backup[320];
+	char *backups[3];
+	const char *destinations[3];
+	unsigned char restore_states[3];
+	FILE *fp;
+	int status;
+
+	assert(snprintf(first, sizeof(first), "%s/retry-first", directory) > 0);
+	assert(snprintf(second, sizeof(second), "%s/retry-absent", directory) > 0);
+	assert(snprintf(third, sizeof(third), "%s/retry-third", directory) > 0);
+	assert(snprintf(first_backup, sizeof(first_backup),
+			"%s/retry-first.rollback.XXXXXX", directory) > 0);
+	assert(snprintf(second_backup, sizeof(second_backup),
+			"%s/retry-absent.rollback.XXXXXX", directory) > 0);
+	assert(snprintf(third_backup, sizeof(third_backup),
+			"%s/retry-third.rollback.XXXXXX", directory) > 0);
+
+	destinations[0] = first;
+	destinations[1] = second;
+	destinations[2] = third;
+	backups[0] = first_backup;
+	backups[1] = second_backup;
+	backups[2] = third_backup;
+
+	fp = fopen(first, "w");
+	assert(fp != NULL && fputs("old-first\n", fp) >= 0 && fclose(fp) == 0);
+	fp = fopen(third, "w");
+	assert(fp != NULL && fputs("old-third\n", fp) >= 0 && fclose(fp) == 0);
+
+	/* The middle destination did not exist when the rollback set was taken. */
+	assert(dnsmasq_file_snapshot_set_create(
+		destinations, backups, restore_states, 3) == 0);
+	assert(restore_states[0] == DNSMASQ_FILE_SNAPSHOT_RESTORE_BACKUP_PENDING);
+	assert(restore_states[1] == DNSMASQ_FILE_SNAPSHOT_RESTORE_ABSENT_PENDING);
+	assert(restore_states[2] == DNSMASQ_FILE_SNAPSHOT_RESTORE_BACKUP_PENDING);
+
+	replace_file_contents(first, "new-first\n");
+	replace_file_contents(second, "new-absent\n");
+	replace_file_contents(third, "new-third\n");
+
+	/*
+	 * Reverse-order restore renames the third file, then its directory fsync
+	 * fails. The helper must still restore the absent middle path and first file.
+	 */
+	fsync_fail_call = fsync_call_count + 1;
+	errno = 0;
+	status = dnsmasq_file_snapshot_set_restore(
+		destinations, backups, restore_states, 3);
+	fsync_fail_call = -1;
+	assert(status == -1 && errno == EIO);
+	assert(restore_states[2] ==
+	       DNSMASQ_FILE_SNAPSHOT_RESTORE_BACKUP_SYNC_PENDING);
+	assert(restore_states[1] == DNSMASQ_FILE_SNAPSHOT_RESTORE_COMPLETE);
+	assert(restore_states[0] == DNSMASQ_FILE_SNAPSHOT_RESTORE_COMPLETE);
+	read_exact(first, "old-first\n");
+	read_exact(third, "old-third\n");
+	assert(access(second, F_OK) != 0 && errno == ENOENT);
+
+	/*
+	 * A later retry must only repeat the pending sync, not unlink the files
+	 * already restored or a path that was originally absent.
+	 */
+	fp = fopen(second, "w");
+	assert(fp != NULL && fputs("created-after-restore\n", fp) >= 0);
+	assert(fclose(fp) == 0);
+	assert(dnsmasq_file_snapshot_set_restore(
+		destinations, backups, restore_states, 3) == 0);
+	assert(restore_states[0] == DNSMASQ_FILE_SNAPSHOT_RESTORE_COMPLETE);
+	assert(restore_states[1] == DNSMASQ_FILE_SNAPSHOT_RESTORE_COMPLETE);
+	assert(restore_states[2] == DNSMASQ_FILE_SNAPSHOT_RESTORE_COMPLETE);
+	read_exact(first, "old-first\n");
+	read_exact(third, "old-third\n");
+	read_exact(second, "created-after-restore\n");
+
+	assert(unlink(first) == 0);
+	assert(unlink(second) == 0);
+	assert(unlink(third) == 0);
 }
 
 static int
@@ -645,6 +737,7 @@ main(void)
 	assert(mkdtemp(directory) != NULL);
 	test_dnsmasq_file_directory_sync_helpers(directory);
 	test_snapshot_set_restore_and_commit(directory);
+	test_snapshot_set_restore_retry_preserves_completed_paths(directory);
 	test_publish_failure_after_rename_restores_destination(directory);
 	test_publish_pair_first_rename_failure_restores_destination(directory);
 	test_publish_set_second_rename_failure_restores_all_published_paths(directory);

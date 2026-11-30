@@ -463,18 +463,34 @@ dnsmasq_file_publish_with_rollback(FILE *fp, char *path,
 #define DNSMASQ_FILE_SNAPSHOT_SET_MAX 3
 
 /*
+ * A restore may cross rename()/unlink() before its directory fsync fails.
+ * Persist per-member progress so a retry never mistakes a consumed rollback
+ * link for an originally absent destination and deletes already-restored data.
+ */
+enum dnsmasq_file_snapshot_restore_state {
+	DNSMASQ_FILE_SNAPSHOT_RESTORE_BACKUP_PENDING = 1,
+	DNSMASQ_FILE_SNAPSHOT_RESTORE_ABSENT_PENDING,
+	DNSMASQ_FILE_SNAPSHOT_RESTORE_BACKUP_SYNC_PENDING,
+	DNSMASQ_FILE_SNAPSHOT_RESTORE_ABSENT_SYNC_PENDING,
+	DNSMASQ_FILE_SNAPSHOT_RESTORE_COMPLETE
+};
+
+/*
  * Keep a hard-link snapshot of a small set of published outputs while a
  * higher-level service transition is in progress. Empty backup names record
  * destinations that did not exist and must therefore be removed on rollback.
+ * restore_states is initialized together with each backup to preserve that
+ * distinction after a successful rename consumes an existing backup pathname.
  */
 static inline int
 dnsmasq_file_snapshot_set_create(const char **destinations,
-				 char **backup_paths, size_t count)
+				 char **backup_paths,
+				 unsigned char *restore_states, size_t count)
 {
 	size_t i, j;
 	int saved_errno;
 
-	if (!destinations || !backup_paths || count == 0 ||
+	if (!destinations || !backup_paths || !restore_states || count == 0 ||
 	    count > DNSMASQ_FILE_SNAPSHOT_SET_MAX) {
 		errno = EINVAL;
 		return -1;
@@ -502,18 +518,28 @@ dnsmasq_file_snapshot_set_create(const char **destinations,
 			errno = saved_errno;
 			return -1;
 		}
+		restore_states[i] = backup_paths[i][0] ?
+			DNSMASQ_FILE_SNAPSHOT_RESTORE_BACKUP_PENDING :
+			DNSMASQ_FILE_SNAPSHOT_RESTORE_ABSENT_PENDING;
 	}
 	return 0;
 }
 
+/*
+ * Restore every member in reverse order, continuing after independent errors.
+ * Rename/unlink and durability barriers are separate states: if a barrier
+ * fails after the namespace change, retry only the pending sync, never repeat
+ * the destructive operation.
+ */
 static inline int
 dnsmasq_file_snapshot_set_restore(const char **destinations,
-				  char **backup_paths, size_t count)
+				  char **backup_paths,
+				  unsigned char *restore_states, size_t count)
 {
-	size_t i;
-	int result = 0, saved_errno = 0;
+	size_t i, index;
+	int result = 0, saved_errno = 0, member_errno;
 
-	if (!destinations || !backup_paths || count == 0 ||
+	if (!destinations || !backup_paths || !restore_states || count == 0 ||
 	    count > DNSMASQ_FILE_SNAPSHOT_SET_MAX) {
 		errno = EINVAL;
 		return -1;
@@ -523,14 +549,74 @@ dnsmasq_file_snapshot_set_restore(const char **destinations,
 			errno = EINVAL;
 			return -1;
 		}
+		switch (restore_states[i]) {
+		case DNSMASQ_FILE_SNAPSHOT_RESTORE_BACKUP_PENDING:
+		case DNSMASQ_FILE_SNAPSHOT_RESTORE_BACKUP_SYNC_PENDING:
+			if (!backup_paths[i][0]) {
+				errno = EINVAL;
+				return -1;
+			}
+			break;
+		case DNSMASQ_FILE_SNAPSHOT_RESTORE_ABSENT_PENDING:
+		case DNSMASQ_FILE_SNAPSHOT_RESTORE_ABSENT_SYNC_PENDING:
+		case DNSMASQ_FILE_SNAPSHOT_RESTORE_COMPLETE:
+			if (backup_paths[i][0]) {
+				errno = EINVAL;
+				return -1;
+			}
+			break;
+		default:
+			errno = EINVAL;
+			return -1;
+		}
 	}
 	for (i = count; i > 0; --i) {
-		if (dnsmasq_file_backup_restore(destinations[i - 1],
-						backup_paths[i - 1]) != 0) {
-			if (result == 0)
-				saved_errno = errno ? errno : EIO;
-			result = -1;
+		index = i - 1;
+		member_errno = 0;
+		if (restore_states[index] ==
+		    DNSMASQ_FILE_SNAPSHOT_RESTORE_COMPLETE)
+			continue;
+		if (restore_states[index] ==
+		    DNSMASQ_FILE_SNAPSHOT_RESTORE_BACKUP_PENDING) {
+			if (rename(backup_paths[index], destinations[index]) != 0) {
+				member_errno = errno ? errno : EIO;
+				goto member_failed;
+			}
+			restore_states[index] =
+				DNSMASQ_FILE_SNAPSHOT_RESTORE_BACKUP_SYNC_PENDING;
+		} else if (restore_states[index] ==
+			   DNSMASQ_FILE_SNAPSHOT_RESTORE_ABSENT_PENDING) {
+			if (unlink(destinations[index]) != 0 && errno != ENOENT) {
+				member_errno = errno ? errno : EIO;
+				goto member_failed;
+			}
+			restore_states[index] =
+				DNSMASQ_FILE_SNAPSHOT_RESTORE_ABSENT_SYNC_PENDING;
 		}
+
+		if (restore_states[index] ==
+		    DNSMASQ_FILE_SNAPSHOT_RESTORE_BACKUP_SYNC_PENDING) {
+			if (dnsmasq_file_sync_parent(destinations[index]) != 0)
+				member_errno = errno ? errno : EIO;
+			if (dnsmasq_file_sync_parent(backup_paths[index]) != 0 &&
+			    !member_errno)
+				member_errno = errno ? errno : EIO;
+			if (!member_errno)
+				backup_paths[index][0] = '\0';
+		} else if (restore_states[index] ==
+			   DNSMASQ_FILE_SNAPSHOT_RESTORE_ABSENT_SYNC_PENDING) {
+			if (dnsmasq_file_sync_parent(destinations[index]) != 0)
+				member_errno = errno ? errno : EIO;
+		}
+		if (member_errno)
+			goto member_failed;
+		restore_states[index] = DNSMASQ_FILE_SNAPSHOT_RESTORE_COMPLETE;
+		continue;
+
+member_failed:
+		if (result == 0)
+			saved_errno = member_errno ? member_errno : EIO;
+		result = -1;
 	}
 	if (result != 0)
 		errno = saved_errno ? saved_errno : EIO;
