@@ -56,6 +56,7 @@ extern int mtk_esw_node_status(void);
 #include "ddns_enabled_policy.h"
 #include "router_mode_nvram_policy.h"
 #include "rc_nvram_legacy_migration_policy.h"
+#include "rc_integer_parse_policy.h"
 #include "storage_persistence_policy.h"
 #include "rc_io_retry_policy.h"
 #include "service_start_status.h"
@@ -686,13 +687,18 @@ nvram_migrate_legacy_setting(const char *source_key, const char *target_key,
 	char *source_value = NULL, *target_value = NULL;
 	const char *publish_value;
 	unsigned int write_count = 0;
-	int result, status;
+	int result, status, parsed_source = 0;
 
 	result = nvram_legacy_get_copy(source_key, &source_value);
 	if (result <= 0)
 		return result < 0 ? -result : 0;
 	publish_value = fixed_value ? fixed_value : source_value;
-	if (source_value[0] && (!positive_only || atoi(source_value) > 0)) {
+	if (source_value[0] && positive_only &&
+	    rc_atoi_checked(source_value, &parsed_source) != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto done;
+	}
+	if (source_value[0] && (!positive_only || parsed_source > 0)) {
 		result = nvram_legacy_get_copy(target_key, &target_value);
 		if (result < 0) {
 			status = -result;
@@ -721,7 +727,11 @@ nvram_migrate_legacy_front_leds(int *changed)
 	result = nvram_legacy_get_copy("front_leds", &source_value);
 	if (result <= 0)
 		return result < 0 ? -result : 0;
-	front_leds = atoi(source_value);
+	if (rc_atoi_checked(source_value, &front_leds) != 0) {
+		status = errno > 0 ? errno : EIO;
+		free(source_value);
+		return status;
+	}
 	if (front_leds > 2) {
 		writes[write_count].name = "front_led_all";
 		writes[write_count++].value = "0";
@@ -3726,16 +3736,22 @@ main(int argc, char **argv)
 	}
 	else if (!strcmp(base, "leds_front")) {
 		if (argc > 1) {
-			int power_on = atoi(argv[1]);
-			ret = show_hide_front_leds(power_on);
+			int power_on;
+			if (rc_atoi_checked(argv[1], &power_on) != 0)
+				ret = errno > 0 ? errno : EINVAL;
+			else
+				ret = show_hide_front_leds(power_on);
 		} else {
 			printf("Usage: %s <show>\n\n", base);
 		}
 	}
 	else if (!strcmp(base, "leds_ether")) {
 		if (argc > 1) {
-			int power_on = atoi(argv[1]);
-			ret = show_hide_ether_leds(power_on);
+			int power_on;
+			if (rc_atoi_checked(argv[1], &power_on) != 0)
+				ret = errno > 0 ? errno : EINVAL;
+			else
+				ret = show_hide_ether_leds(power_on);
 		} else {
 			printf("Usage: %s <show>\n\n", base);
 		}

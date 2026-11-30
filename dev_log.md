@@ -1,3 +1,11 @@
+## 2026-11-30 — Reject out-of-range RC NVRAM integer conversions
+
+- `rc.c` used `atoi()` on persistent `mr_ttl_fix` and `front_leds` values before legacy NVRAM migration. ISO C leaves `atoi()` behavior undefined when the decimal result is outside `int`; malformed flash state could invoke undefined conversion while startup decides which keys to publish and delete. Two LED command arguments used the same unchecked conversion.
+- Added `rc_atoi_checked()`, based on `strtol()`, preserving decimal-prefix/no-digit behavior while rejecting LONG or int-range overflow. Legacy migration validates before publishing replacements or unsetting the original keys; on overflow, startup returns the conversion error and retains the source key. LED CLI commands also return the checked error instead of passing an undefined integer to control functions.
+- Added GNU89/Werror/ASan/UBSan regression for valid prefixes, whitespace/sign, no-digit behavior, INT_MIN/INT_MAX, both out-of-range directions, output preservation and invalid arguments. A Python source contract confirms all four `atoi()` call sites are removed and validation precedes NVRAM deletion. Exact NVRAM Actions are pending for this source SHA.
+
+---
+
 ## 2026-11-30 — Detect overflow in COMGT val()/atol() conversion
 
 - COMGT's `val($s)` and `atol($s)` expression functions called C `atol()` on script-provided strings. On 32-bit router targets, a modem response or script value outside signed-long range invokes undefined behavior in the C library conversion; the result is then assigned to an unsigned-long expression value.
