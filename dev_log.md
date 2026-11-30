@@ -1,3 +1,11 @@
+## 2026-11-30 — Correct LPD printer-lock source checker ordering
+
+- Exact LPRng run #46483436981 on `cafdd069beb45ba81982e0a629b1e5136327a905` compiled and passed the new GNU89/Werror/ASan/UBSan printer-lock policy test and every preceding host regression. The Python integration checker then stopped before evaluating the new call-site assertions because `main_body` and the prior rollback slice were initialized later in the checker.
+- The checker now extracts the LPD main body and brace-balanced rollback function locally before using either. Production source and C test behavior are unchanged.
+- Exact-head LPRng rerun pending; XY-C1 #46483436485 on the production source SHA was still in progress at last poll.
+
+---
+
 ## 2026-11-30 — Fail closed when LPD printer-state lock acquisition fails
 
 - Four LPD state paths previously ignored a failed `file_lock("printer")`: periodic busy-state reconciliation, raw-socket admission, accepted-worker reservation and failed-fork rollback. They could read or mutate shared busy/NVRAM state without owning its cross-process lock.

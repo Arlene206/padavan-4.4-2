@@ -2,32 +2,30 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. The active source baseline before this slice is `c905ab64f5f6b42f325e926fae04ecdcdae2c8ff`; the next commit is a direct-to-`main` atomic source/test/checker/handoff update.
-- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged; current main supersedes its CA-bootstrap/AliDDNS snapshots.
-- Continue direct-to-main only: one complete tree, one commit, non-force ref update with `expected_sha`; no development branch or PR.
+- Repository: `Arlene206/padavan-4.4-2`. Production source SHA `cafdd069beb45ba81982e0a629b1e5136327a905` is live on `main`; the current follow-up is checker-only.
+- Startup recovery was completed once. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never write to it. PR #1 remains closed/unmerged; no development branch or PR.
+- Direct-to-main only, one complete tree/commit, non-force expected-SHA ref update.
 
-## Verified milestones
+## Verified milestones and exact-SHA evidence
 
-- WSD Content-Type normalization: exact bounded HTTP framing #46481893071 PASS on `c905ab64f5f6b42f325e926fae04ecdcdae2c8ff`; WSD XML #46481893264, WSD TCP send #46481892995, LLMNR TCP #46481893213, AI handoff #46481892685, Process inventory #46481892817, NVRAM audit #46481893408, MiniUPnP UDP/NFQUEUE/select and 802.1x all PASS on that exact SHA.
-- XY-C1 Firmware Validation #46481892884 on `c905ab64f5f6b42f325e926fae04ecdcdae2c8ff` remains IN_PROGRESS at the last poll; no same-SHA Build/TRX/artifact completion claim.
-- NAND MTD bad-block write/readback mapping: exact MTD regression #46479911888 PASS on descendant `185b142a8c91a84f7fe7a83459dd1c803e66292e`, including ASan/UBSan mapping and production integration.
-- p910nd zero-result printer-read pacing: exact SIGPIPE/resilience #46480123149 PASS on `0e718823964101dbc8b71e13be6c76d618fa608b`. Historical LPRng and Infosvr results remain tied to their recorded SHAs.
+- LPD production slice `cafdd069beb45ba81982e0a629b1e5136327a905`: new printer-lock policy GNU89/Werror/ASan/UBSan binary PASS in exact run #46483436981; every earlier LPRng host binary and source checker prerequisites passed. The final Python integration checker failed before new assertions because its new block used `main_body` and `_rollback_source` before assignment. Checker-only correction committed immediately after; exact rerun pending.
+- XY-C1 Firmware Validation #46483436485 on production SHA `cafdd069...` was IN_PROGRESS at last poll; Build/TRX/artifact not yet confirmed.
+- WSD Content-Type exact HTTP framing #46481893071, XML #46481893264, TCP send #46481892995, LLMNR #46481893213, AI docs #46481892685, Process #46481892817, NVRAM #46481893408, MiniUPnP UDP/NFQUEUE/select and 802.1x all PASS on prior SHA `c905ab64f5f6b42f325e926fae04ecdcdae2c8ff`.
 
 ## Active task
 
-- LPD used `file_lock("printer")` at four shared-state boundaries without checking for `-1`. A lock-file open/validation/record-lock failure could permit unprotected NVRAM busy-state reconciliation, raw-client admission, worker reservation, or failed-fork rollback.
-- Added a descriptor-validity policy (fd 0 is valid) and fail-closed handling at all four call sites. Failed admission no longer reads or mutates shared busy state; the accepted client is closed; failed-fork rollback leaves the busy reservation intact if it cannot acquire the lock.
-- Added GNU89/Werror/ASan/UBSan policy coverage and production source-order assertions. The LPRng workflow compiles the new regression before its integration checker. Exact-head Actions are pending for the commit containing this slice.
+- LPD now checks successful ownership of the cross-process printer lock before periodic busy-state reconciliation, raw-client admission, accepted-worker reservation and failed-fork rollback. Negative lock results fail closed; descriptor zero remains valid. The accepted socket is closed on reservation failure; failed rollback keeps the busy reservation rather than racing an external owner.
+- Exact LPRng run #46483436981 confirmed the new policy C test PASS but failed at checker initialization order (not a production or test compile failure). The checker follow-up extracts the main function and rollback body before asserting their lock gates.
 
 ## Verification boundary
 
-- Host policy regression passed locally with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
-- Exact-head LPRng SIGCHLD/reliability workflow and same-source XY-C1 Build/TRX/artifact checks must be read from the live main SHA after the atomic commit. No router runtime/L4 claim is made.
-- WSD Content-Type exact HTTP framing and companion host suites are verified on the preceding `c905ab64...` SHA only; its XY-C1 run remains independent and in progress.
+- Standalone GNU89/Werror/ASan/UBSan printer-lock policy test passed locally and in #46483436981.
+- Exact-head LPRng workflow after the checker correction and same-source XY-C1 Build/TRX/artifact remain required. No router runtime or hardware L4 claim.
+- WSD exact checks are prior-SHA evidence only, not verification of the LPD changes.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then inspect the exact-head `LPRng SIGCHLD reaper regression` for the printer-lock policy binary and all source-contract assertions. Fix any failure before proceeding. Check the same-SHA XY-C1 run for Build, TRX verification and artifact upload; if either remains pending, continue an independent userland stability/security fix. Do not repeat startup recovery or touch the frozen backup.
+Fetch live `main` and inspect the exact-head `LPRng SIGCHLD reaper regression`; require the printer-lock C binary and the full Python source integration contract to PASS. Then inspect XY-C1 for the production source SHA and require Build, TRX and artifact upload. If either is pending, continue another independent userland fix. Do not repeat startup recovery or touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

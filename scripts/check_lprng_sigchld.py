@@ -290,6 +290,8 @@ for _marker in ("test_failed_lock_never_authorizes_shared_state_changes",
                 "LPRng printer-state lock fail-closed policy: PASS"):
     assert _marker in _lock_test, _marker
 
+# Extract main here; the later daemon-startup contract also uses main_body.
+main_body = handler_body("int main(int argc, char *argv[])")
 _reconcile_start = main_body.index('lock = file_lock("printer")')
 _reconcile_end = main_body.index("#ifdef Raw_Printing_with_ASUS", _reconcile_start)
 _reconcile = main_body[_reconcile_start:_reconcile_end]
@@ -311,10 +313,23 @@ assert _reservation.index("if (!lpd_printer_lock_is_held(lock))") < _reservation
 assert _reservation.index("(void)close(clisockfd);") < _reservation.index("continue;")
 assert _reservation.index('nvram_set_int_temp("MFP_busy", 1)') < _reservation.index("file_unlock(lock)")
 
-assert _rollback_source.index("if (!lpd_printer_lock_is_held(lock))") < _rollback_source.index("lptstatus.busy = FALSE;")
-assert _rollback_source.index("lptstatus.busy = FALSE;") < _rollback_source.index("file_unlock(lock);")
-assert _rollback_source.index("file_unlock(lock);") < _rollback_source.index("(void)close(*client_fd);")
-assert "cannot lock printer state after failed LPD fork" in _rollback_source
+_rollback_check_start = source.index("static void\nlpd_rollback_failed_fork(void *context)")
+_rollback_check_open = source.index("{", _rollback_check_start)
+_rollback_check_depth = 0
+for _rollback_check_position in range(_rollback_check_open, len(source)):
+    if source[_rollback_check_position] == "{":
+        _rollback_check_depth += 1
+    elif source[_rollback_check_position] == "}":
+        _rollback_check_depth -= 1
+        if _rollback_check_depth == 0:
+            _rollback_validation = source[_rollback_check_open + 1:_rollback_check_position]
+            break
+else:
+    raise AssertionError("incomplete rollback integration helper")
+assert _rollback_validation.index("if (!lpd_printer_lock_is_held(lock))") < _rollback_validation.index("lptstatus.busy = FALSE;")
+assert _rollback_validation.index("lptstatus.busy = FALSE;") < _rollback_validation.index("file_unlock(lock);")
+assert _rollback_validation.index("file_unlock(lock);") < _rollback_validation.index("(void)close(*client_fd);")
+assert "cannot lock printer state after failed LPD fork" in _rollback_validation
 
 # Printer status and write byte counts must fail closed before any pointer use.
 assert '#include "lpd_printer_io_policy.h"' in source
