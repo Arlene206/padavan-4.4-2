@@ -65,6 +65,9 @@ AP_TEST_FAIL_ALL_STAGES=0
 [ "$(cat "$TMP_DIR/ap2g5g.txt")" = "retry profile" ]
 [ "$(find "$TMP_DIR" -type d -name '.ap-script-config.stage.*' | wc -l)" -eq 0 ]
 
+# The exhaustion case intentionally preserves its known-good target. Start
+# separate successful publication cycles only after removing this test-owned file.
+rm -f "$TMP_DIR/ap2g5g.txt"
 printf 'first profile\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
 [ "$(cat "$TMP_DIR/ap2g5g.txt")" = "first profile" ]
 if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'overwrite attempt\n'; then
@@ -73,12 +76,14 @@ if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'overwrite attempt\n'; the
 fi
 [ "$(cat "$TMP_DIR/ap2g5g.txt")" = "first profile" ]
 [ "$(stat -c %a "$TMP_DIR/ap2g5g.txt")" = 600 ]
+rm -f "$TMP_DIR/ap2g5g.txt"
 printf 'second profile\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
 [ "$(cat "$TMP_DIR/ap2g5g.txt")" = "second profile" ]
 ap_publish_tmp_config "$TMP_DIR/ap2g5g" printf 'filtered profile\n'
 [ "$(cat "$TMP_DIR/ap2g5g")" = "filtered profile" ]
 [ "$(stat -c %a "$TMP_DIR/ap2g5g")" = 600 ]
 printf '# comment only\n\n' > "$TMP_DIR/comment-only"
+rm -f "$TMP_DIR/ap2g5g"
 ap_publish_tmp_config "$TMP_DIR/ap2g5g" awk '!/^#/ && !/^$/' "$TMP_DIR/comment-only"
 [ -f "$TMP_DIR/ap2g5g" ] && [ ! -s "$TMP_DIR/ap2g5g" ]
 if ap_publish_tmp_config "$TMP_DIR/outside" printf 'bad\n'; then

@@ -1,3 +1,11 @@
+## 2026-11-30 — Align AP relay regression with no-replace config publication
+
+- Parent main SHA: `9e979c6e8aa6f49f51575772906a034c32232488`.
+- Exact Process lifecycle run `#46407052287` failed at `ap_script_lock_cleanup.sh`. The AP publisher now rejects every pre-existing destination to retain race-safe hard-link no-replace semantics, but the legacy fixture still attempted successful writes over the previous test's existing file.
+- Keep the no-replace assertion. Remove only the test-owned output between independent successful publication cycles, while retaining the existing "stage allocation exhaustion preserves the published config" check.
+
+---
+
 ## 2026-11-30 — Refresh cross-session developer handoff
 
 - Snapshot parent main SHA: `47deca19f4e7f2afb2957cb175759be9cce8d037`.
