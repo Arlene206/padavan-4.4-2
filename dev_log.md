@@ -1,3 +1,11 @@
+## 2026-11-30 — Bind AP relay staging cleanup to its creating process
+
+- Parent main SHA: `87ccc1d1e87ddeb07e6997d15c2eab7fd2f0dc73`.
+- Narrow the AP relay cleanup helper to accept only stage paths carrying the current shell PID and allocator suffix 0–15, in addition to its fixed `/tmp` location and no-symlink checks.
+- Extend the regression to reject foreign-PID and out-of-range paths. This prevents privileged cleanup from recursively acting on a similarly named directory planted by another process in shared `/tmp`.
+
+---
+
 ## 2026-11-30 — Align AP relay regression with no-replace config publication
 
 - Parent main SHA: `9e979c6e8aa6f49f51575772906a034c32232488`.

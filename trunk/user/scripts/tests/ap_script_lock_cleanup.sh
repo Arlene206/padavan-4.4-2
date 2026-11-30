@@ -53,6 +53,17 @@ AP_TEST_FAIL_FIRST_STAGE=0
 [ "$(cat "$TMP_DIR/ap2g5g.txt")" = "retry profile" ]
 [ "$(find "$TMP_DIR" -type d -name '.ap-script-config.stage.*' | wc -l)" -eq 0 ]
 
+# Cleanup must only accept stage names minted by this process and attempts 0-15.
+if ap_cleanup_private_config_stage_file "/tmp/.ap-script-config.stage.$.16/file"; then
+	echo "AP cleanup accepted an out-of-range staging attempt" >&2
+	exit 1
+fi
+if ap_cleanup_private_config_stage_file "/tmp/.ap-script-config.stage.2147483647.0/file"; then
+	echo "AP cleanup accepted a foreign process staging path" >&2
+	exit 1
+fi
+
+
 # Exhaustion is bounded and must not disturb an existing published config.
 : > "$AP_TEST_STAGE_ATTEMPTS"
 AP_TEST_FAIL_ALL_STAGES=1

@@ -14,6 +14,10 @@ ap_cleanup_private_config_stage_file()
 		*) return 1 ;;
 	esac
 	_ap_cleanup_dir=${_ap_cleanup_file%/*}
+	case "$_ap_cleanup_dir" in
+		"/tmp/.ap-script-config.stage.$$".[0-9] | "/tmp/.ap-script-config.stage.$$".1[0-5]) ;;
+		*) return 1 ;;
+	esac
 	if [ -L /tmp ] || [ ! -d /tmp ] || [ -L "$_ap_cleanup_dir" ]; then
 		return 1
 	fi
@@ -195,6 +199,10 @@ ap_cleanup_private_config_stage_file()
 		*) return 1 ;;
 	esac
 	_ap_cleanup_dir=${_ap_cleanup_file%/*}
+	case "$_ap_cleanup_dir" in
+		"/tmp/.ap-script-config.stage.$$".[0-9] | "/tmp/.ap-script-config.stage.$$".1[0-5]) ;;
+		*) return 1 ;;
+	esac
 	if [ -L /tmp ] || [ ! -d /tmp ] || [ -L "$_ap_cleanup_dir" ]; then
 		return 1
 	fi
