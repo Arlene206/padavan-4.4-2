@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; direct source development remains on `main` only.
-- Parent main SHA for the active WSDD2 netlink sender-validation slice: `0bd36db941bc7971ca28d31fde704e85101e5163`.
-- Previous atomic UDPXY commit `8dbacf6076daedc262e9bc6d5bfbbeae7b5241fe`: the injected production-linked create/write/close regression #46377858123 PASS; AI handoff contract #46377858231 PASS. New exact-head XY-C1 #46377858207 was in progress with Build/TRX/artifact pending at the last poll.
-- The UDPXY `save_buffer()` create failure now returns -1 and preserves EACCES; that slice is complete at L2. No local MIPS or physical router result was claimed.
+- Repository: Arlene206/padavan-4.4-2; direct development remains on `main` only.
+- Parent main SHA for this Networkmap PID-file bounded-write slice: `9fb75cf9aa46386f9f746d92e99a715289d54772`.
+- WSDD2 NETLINK_ROUTE sender validation committed at `9fb75cf9aa46386f9f746d92e99a715289d54772`; exact SHA regression #46378462142 PASS and AI handoff contract #46378460026 PASS.
+- XY-C1 on the WSDD2 commit #46378460056 was still in Build XY-C1, with TRX and artifact upload pending at last poll. The current Networkmap change also touches a target-source path and requires its own exact-SHA firmware verification.
+- UDPXY `save_buffer()` create/write/close L2 regression is complete (exact SHA run #46377858123 PASS).
 - Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. PR #1 remains closed/unmerged.
-- Root `dev_log.md` is a 22-entry newest-first rolling window; part-047 archives the oldest 100 prior records verbatim and is indexed. The AI handoff validator passed on parent `0bd36db941bc7971ca28d31fde704e85101e5163`.
-- Bootstrap/protocol/branch recovery was completed once. Do not repeat those audits absent material live-state change.
+- Root `dev_log.md` is a 25-entry newest-first window; part-047 contains the prior 100 oldest records verbatim and is indexed. Do not repeat bootstrap/branch recovery absent a material live-state change.
 
 # Cross-session execution mandate
 
@@ -56,24 +56,26 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 - a9a04c065b38d645385bc13e67443772d5cf2666: static-ARP rollback validates the saved snapshot and attempts every previous binding while retaining successful restores. Exact DNSMasq lifecycle #46327219237, AI handoff #46327219268, Process inventory #46327219378, Process regression #46327219352 and XY-C1 #46327219359 PASS. XY-C1 Build, TRX verification and artifact upload all PASS on this exact SHA; L4 remains NOT VERIFIED.
 ## Active task
 
-### WSDD2 NETLINK_ROUTE sender authenticity — exact-SHA validation
+### Networkmap PID-file write EINTR bound — exact-SHA validation
 
-- Parent main SHA: `0bd36db941bc7971ca28d31fde704e85101e5163`.
-- Defect: `netlink_recv()` accepted route-notification datagrams without checking the sender's netlink port ID, even though this socket is used only for kernel-originated link/address notifications. A valid-looking userspace message could spuriously restart the WSDD2 service.
-- New policy validates `sockaddr_nl` length/family, accepts PID 0 as the kernel, and ignores nonzero userspace port IDs before parsing payload bytes. A GNU89/Werror ASan/UBSan test covers kernel, userspace and malformed sender metadata.
-- Files: `trunk/user/wsdd2/src/wsdd2.c`, `wsd_netlink_recv_policy.h`, `tests/wsd_netlink_recv_policy_test.c`, and `scripts/check_wsdd2_netlink_recv.py`; runner/workflow already cover those paths. Exact-head WSDD2 and XY-C1 checks pending; no target-kernel runtime result claimed.
+- Parent main SHA: `9fb75cf9aa46386f9f746d92e99a715289d54772`.
+- Defect: `networkmap_pid_file_publish()` retried `write(EINTR)` forever while publishing its temporary PID record. Sustained signal delivery could pin startup/restart indefinitely.
+- New eight-consecutive-EINTR budget is reset after positive write progress. The injectable test checks nine consecutive interruptions fail with EINTR and remove temporary staging state, and that a partial write resets the budget before another full eight EINTRs.
+- Files: `trunk/user/networkmap/src/networkmap_pid_file_policy.h`, `trunk/user/networkmap/src/tests/networkmap_pid_file_policy.c`, `scripts/check_networkmap_signals.py`; existing workflow `.github/workflows/networkmap-signal-stability.yml` already covers these paths.
+- New exact-head Networkmap and AI handoff tests pending; no local compiler, MIPS firmware, or router runtime result claimed.
 
 ## Verification boundary
 
-- Previous UDPXY `save_buffer()` create/write/close production-linked GNU89/Werror ASan/UBSan regression #46377858123 PASS and AI handoff check #46377858231 PASS on exact parent SHA `8dbacf6076daedc262e9bc6d5bfbbeae7b5241fe`.
-- Parent XY-C1 #46377858207 was IN_PROGRESS before Build XY-C1; TRX and artifact steps pending. This new WSDD2 source change requires its own exact-SHA host test/source checker and firmware Build/TRX/artifact check.
-- No WSDD2 MIPS/uClibc or physical LAN router L4 result is claimed. Preserve the frozen backup.
+- On parent `9fb75cf9aa46386f9f746d92e99a715289d54772`, WSDD2 kernel-sender regression #46378462142 PASS and AI handoff #46378460026 PASS, both exact-head. XY-C1 #46378460056 remained in progress at Build XY-C1; TRX and artifact steps pending.
+- Networkmap source policy change and its new injected EINTR tests are THIS COMMIT and require a matching exact-SHA Networkmap lifecycle workflow pass.
+- Require a same-SHA XY-C1 Build, TRX verification and artifact upload before recording L3. No router/runtime L4 is claimed.
+- Preserve the frozen backup ref.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect exact-SHA WSDD2 netlink sender regression. Require PID 0 kernel acceptance, nonzero userspace ignore, malformed metadata rejection, and the existing complete-datagram tests to pass.
-2. Inspect same-SHA XY-C1 Build, TRX verification and artifact upload before recording L3.
-3. Continue an independent reliability/security issue elsewhere in the userland while Actions remain pending; never modify the frozen backup.
+1. Fetch live `main`; inspect Networkmap PID-file policy Actions for the exact current SHA. Confirm nine consecutive EINTRs fail boundedly with EINTR and remove the staging file, and a positive partial write resets the budget for a fresh eight-interruption allowance.
+2. Inspect exact-SHA XY-C1 Build, TRX verification and artifact upload; do not infer firmware PASS from a host-only result.
+3. Continue another independent cross-userland reliability/security fix while unrelated Actions are pending; never modify the frozen backup.
 
 ## Mandatory handoff checkpoint
 

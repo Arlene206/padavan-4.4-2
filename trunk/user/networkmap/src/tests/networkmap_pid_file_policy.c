@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,6 +11,31 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+static const int *test_write_script;
+static size_t test_write_script_length;
+static size_t test_write_script_position;
+
+static ssize_t
+test_pid_file_write(int fd, const void *buffer, size_t length)
+{
+	if (test_write_script && test_write_script_position < test_write_script_length) {
+		int action = test_write_script[test_write_script_position++];
+
+		if (action < 0) {
+			errno = EINTR;
+			return -1;
+		}
+		if (action > 0) {
+			size_t amount = (size_t)action;
+			if (amount > length)
+				amount = length;
+			return write(fd, buffer, amount);
+		}
+	}
+	return write(fd, buffer, length);
+}
+
+#define NETWORKMAP_PID_FILE_WRITE test_pid_file_write
 #include "networkmap_pid_file_policy.h"
 
 static void
@@ -25,6 +51,23 @@ write_file(const char *path, const char *content)
 		written += (size_t)count;
 	}
 	assert(close(fd) == 0);
+}
+
+static void
+assert_directory_empty(const char *path)
+{
+	DIR *directory = opendir(path);
+	struct dirent *entry;
+	unsigned int unexpected_entries = 0;
+
+	assert(directory != NULL);
+	while ((entry = readdir(directory)) != NULL) {
+		if (strcmp(entry->d_name, ".") != 0 &&
+		    strcmp(entry->d_name, "..") != 0)
+			++unexpected_entries;
+	}
+	assert(closedir(directory) == 0);
+	assert(unexpected_entries == 0);
 }
 
 static void
@@ -49,6 +92,8 @@ main(void)
 	char *dir;
 	char path[PATH_MAX], target[PATH_MAX], lock_path[PATH_MAX];
 	char blocked_path[PATH_MAX], blocked_lock[PATH_MAX], replacement[PATH_MAX];
+	char interrupted_path[PATH_MAX], interrupted_lock[PATH_MAX];
+	char progress_path[PATH_MAX], progress_lock[PATH_MAX];
 	struct networkmap_pid_file_identity old_identity, new_identity, failed_identity;
 	struct stat st;
 
@@ -60,12 +105,68 @@ main(void)
 	assert(snprintf(blocked_path, sizeof(blocked_path), "%s/blocked.pid", dir) > 0);
 	assert(snprintf(blocked_lock, sizeof(blocked_lock), "%s.lock", blocked_path) > 0);
 	assert(snprintf(replacement, sizeof(replacement), "%s/replacement", dir) > 0);
+	assert(snprintf(interrupted_path, sizeof(interrupted_path), "%s/interrupted.pid", dir) > 0);
+	assert(snprintf(interrupted_lock, sizeof(interrupted_lock), "%s.lock", interrupted_path) > 0);
+	assert(snprintf(progress_path, sizeof(progress_path), "%s/progress.pid", dir) > 0);
+	assert(snprintf(progress_lock, sizeof(progress_lock), "%s.lock", progress_path) > 0);
 	memset(&old_identity, 0, sizeof(old_identity));
 	memset(&new_identity, 0, sizeof(new_identity));
 	memset(&failed_identity, 0, sizeof(failed_identity));
 	assert(networkmap_pid_file_publish_error(EACCES) == EACCES);
 	assert(networkmap_pid_file_publish_error(0) == EIO);
 	assert(networkmap_pid_file_publish_error(-1) == EIO);
+
+	/*
+	 * Nine consecutive EINTR failures must be bounded and remove the staged
+	 * temporary inode. No destination or lock file may be published.
+	 */
+	{
+		static const int persistent_interruptions[] = {
+			-1, -1, -1, -1, -1, -1, -1, -1, -1
+		};
+		test_write_script = persistent_interruptions;
+		test_write_script_length =
+			sizeof(persistent_interruptions) / sizeof(persistent_interruptions[0]);
+		test_write_script_position = 0;
+		errno = 0;
+		assert(networkmap_pid_file_publish(interrupted_path, 707,
+						   &failed_identity) == -1);
+		assert(errno == EINTR);
+		assert(!failed_identity.valid);
+		assert(access(interrupted_path, F_OK) != 0 && errno == ENOENT);
+		assert(access(interrupted_lock, F_OK) != 0 && errno == ENOENT);
+		assert_directory_empty(dir);
+		assert(test_write_script_position == NETWORKMAP_PID_FILE_MAX_INTERRUPTS + 1U);
+		test_write_script = NULL;
+	}
+
+	/*
+	 * Progress resets the consecutive-interruption budget: two EINTRs, one
+	 * byte of progress, eight more EINTRs, then the remaining bytes succeed.
+	 */
+	{
+		static const int progress_resets_budget[] = {
+			-1, -1, 1,
+			-1, -1, -1, -1, -1, -1, -1, -1,
+			0
+		};
+		test_write_script = progress_resets_budget;
+		test_write_script_length =
+			sizeof(progress_resets_budget) / sizeof(progress_resets_budget[0]);
+		test_write_script_position = 0;
+		memset(&failed_identity, 0, sizeof(failed_identity));
+		assert(networkmap_pid_file_publish(progress_path, 708,
+						   &failed_identity) == 0);
+		assert(failed_identity.valid);
+		assert(test_write_script_position ==
+		       sizeof(progress_resets_budget) / sizeof(progress_resets_budget[0]));
+		test_write_script = NULL;
+		assert_file_contents(progress_path, "708\n");
+		assert(networkmap_pid_file_remove(progress_path, &failed_identity) == 0);
+		assert(!failed_identity.valid);
+		assert(access(progress_path, F_OK) != 0 && errno == ENOENT);
+		assert(unlink(progress_lock) == 0);
+	}
 
 	/* Existing destination symlinks are replaced, never followed/truncated. */
 	write_file(target, "target must remain unchanged\n");

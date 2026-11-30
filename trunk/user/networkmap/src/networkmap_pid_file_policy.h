@@ -11,6 +11,12 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#define NETWORKMAP_PID_FILE_MAX_INTERRUPTS 8U
+
+#ifndef NETWORKMAP_PID_FILE_WRITE
+#define NETWORKMAP_PID_FILE_WRITE write
+#endif
+
 #ifndef PATH_MAX
 #define PATH_MAX 4096
 #endif
@@ -20,6 +26,20 @@ struct networkmap_pid_file_identity {
 	ino_t inode;
 	int valid;
 };
+
+/* Bound consecutive write interruptions; positive progress resets the budget. */
+static inline int
+networkmap_pid_file_retry_interrupted(unsigned int *interruptions)
+{
+	if (!interruptions) {
+		errno = EINVAL;
+		return 0;
+	}
+	if (*interruptions >= NETWORKMAP_PID_FILE_MAX_INTERRUPTS)
+		return 0;
+	++*interruptions;
+	return 1;
+}
 
 /*
  * A daemon without its owned PID file cannot be managed safely by service
@@ -97,6 +117,7 @@ networkmap_pid_file_publish(const char *path, pid_t pid,
 	int fd = -1, lock_fd = -1, length, saved_errno;
 	int temp_created = 0;
 	size_t written = 0;
+	unsigned int interruptions = 0;
 
 	if (!path || !path[0] || pid <= 0 || !identity) {
 		errno = EINVAL;
@@ -121,16 +142,21 @@ networkmap_pid_file_publish(const char *path, pid_t pid,
 		goto fail;
 	}
 	while (written < (size_t)length) {
-		ssize_t count = write(fd, content + written, (size_t)length - written);
+		ssize_t count = NETWORKMAP_PID_FILE_WRITE(
+			fd, content + written, (size_t)length - written);
 
-		if (count < 0 && errno == EINTR)
-			continue;
+		if (count < 0 && errno == EINTR) {
+			if (networkmap_pid_file_retry_interrupted(&interruptions))
+				continue;
+			goto fail;
+		}
 		if (count <= 0) {
 			if (count == 0)
 				errno = EIO;
 			goto fail;
 		}
 		written += (size_t)count;
+		interruptions = 0;
 	}
 	if (fstat(fd, &st) != 0)
 		goto fail;

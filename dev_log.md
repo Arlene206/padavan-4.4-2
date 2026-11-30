@@ -1,3 +1,12 @@
+## 2026-11-30 — Bound Networkmap PID-file writes under signal storms
+
+- `networkmap_pid_file_publish()` retried every `write(EINTR)` forever while writing the staged PID record. A continuous signal storm could pin daemon startup/restart before the scanner initializes.
+- Add an eight-consecutive-interruption budget through an injectable write wrapper. A successful partial write resets the budget; exhausting it fails with the original EINTR and removes the unpublished temporary file.
+- Extend the GNU89/Werror ASan/UBSan lifecycle fixture with nine consecutive EINTR failures (bounded cleanup) and a two-EINTR / one-byte-progress / eight-EINTR / completion sequence (budget reset). Extend the existing Networkmap lifecycle source contract. Exact-head Actions pending; no local or target build claim.
+- Parent `9fb75cf9aa46386f9f746d92e99a715289d54772`: WSDD2 netlink sender-authenticity regression #46378462142 PASS; AI handoff documentation #46378460026 PASS. XY-C1 #46378460056 was still in Build XY-C1; TRX and artifact steps pending.
+
+---
+
 ## 2026-11-30 — Ignore userspace-spoofed WSDD2 route notifications
 
 - The WSDD2 route-monitor socket consumes kernel-generated `NETLINK_ROUTE` address notifications, but `netlink_recv()` trusted every datagram without checking the sender's `sockaddr_nl.nl_pid`. A local userspace sender able to reach the multicast socket could trigger unnecessary WSDD2 service restarts with forged RTM_NEWADDR/RTM_DELADDR messages.

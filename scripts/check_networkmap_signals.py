@@ -640,7 +640,14 @@ assert "flock(fd, LOCK_EX)" in pid_lock
 assert "S_ISREG(st.st_mode)" in pid_lock
 assert "mkstemp(temp_path)" in pid_publish
 assert "fchmod(fd, 0644)" in pid_publish
-assert "write(fd, content + written" in pid_publish
+assert "NETWORKMAP_PID_FILE_WRITE(" in pid_publish
+assert "networkmap_pid_file_retry_interrupted(&interruptions)" in pid_publish
+assert "interruptions = 0;" in pid_publish
+assert "write(fd, content + written" not in pid_publish
+assert "#define NETWORKMAP_PID_FILE_MAX_INTERRUPTS 8U" in pid_policy
+pid_retry = function_body(pid_policy, "networkmap_pid_file_retry_interrupted(")
+assert "if (*interruptions >= NETWORKMAP_PID_FILE_MAX_INTERRUPTS)" in pid_retry
+assert "++*interruptions;" in pid_retry
 assert "rename(temp_path, path)" in pid_publish
 assert "identity->device = st.st_dev" in pid_publish
 assert "identity->inode = st.st_ino" in pid_publish
@@ -650,6 +657,13 @@ assert "st.st_ino == identity->inode" in pid_remove
 assert pid_remove.index("lstat(path, &st)") < pid_remove.index("unlink(path)")
 for token in (
     "networkmap_pid_file_publish(path, 101, &old_identity)",
+    "persistent_interruptions",
+    "progress_resets_budget",
+    "assert(errno == EINTR);",
+    "NETWORKMAP_PID_FILE_MAX_INTERRUPTS + 1U",
+    "assert_directory_empty(dir);",
+    "networkmap_pid_file_publish(interrupted_path, 707,",
+    "networkmap_pid_file_publish(progress_path, 708,",
     "networkmap_pid_file_publish(path, 202, &new_identity)",
     "networkmap_pid_file_remove(path, &old_identity)",
     "networkmap_pid_file_remove(path, &new_identity)",
