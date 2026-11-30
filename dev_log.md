@@ -1,3 +1,11 @@
+## 2026-11-29 — Roll back manual LAN resolver after late publication failure
+
+- Parent main SHA: 078ad763edcc5b21735c09b993e79c1e4e94dd14. lan_up_manual() previously used plain dnsmasq_file_publish(); a parent-directory fsync failure can be reported after rename has made the new resolver visible, so the caller returned an error without restoring the old /etc/resolv.conf.
+- The call site now uses dnsmasq_file_publish_with_rollback() with a unique hard-link recovery snapshot, reports incomplete restore/cleanup and retains its recovery path. The source checker verifies this integration and the existing dnsmasq_file.c fixture covers a simulated post-rename error restoring the old file. DNSMasq lifecycle workflow compiles/runs that fixture.
+- Closed the roadmap item 'atomic manual LAN resolver publication'. The existing route-failure gate remains first; if the gateway route cannot be installed, no resolver file is staged or published.
+- On tree-equivalent parent dbe054d: WAN callback #46325986520 PASS, Process #46325986532 PASS and AI handoff #46325986551 PASS; matching XY-C1 #46325986518 was still IN_PROGRESS. Exact-SHA Actions for this source commit remain pending until workflows complete. No router L4 validation claimed.
+
+---
 ## 2026-11-29 — Reject oversized datagrams in both NTP receive paths
 
 - Parent main SHA: `69c19bb204c4ec8094817bcd8b5f3ac7bf7f8ae8`. BusyBox `ntpd` peer and server receive paths now pass input `MSG_TRUNC`; the existing exact 48-/68-byte NTP message allowlist sees the original datagram length and rejects packets silently shortened by the receive buffer.

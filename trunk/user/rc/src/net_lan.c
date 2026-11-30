@@ -2303,6 +2303,8 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 	struct nvram_transaction resolver_transaction;
 	struct rc_wan_nvram_snapshot_field resolver_fields[3];
 	char resolv_temp[] = "/etc/resolv.conf.XXXXXX";
+	char resolv_backup[] = "/etc/resolv.conf.rollback.XXXXXX";
+	int recovery_status = 0;
 
 	/* This value is also written to /etc/hosts and is resolver syntax, not
 	 * an opaque hostname. Reject directive/newline injection before any side
@@ -2400,8 +2402,14 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 			1, dns_count, is_valid_ipv4(gateway_ip)))
 		fprintf(fp, "nameserver %s\n", gateway_ip);
 
-	if (dnsmasq_file_publish(fp, resolv_temp, DNS_RESOLV_CONF, 0644) != 0) {
+	if (dnsmasq_file_publish_with_rollback(
+		    fp, resolv_temp, DNS_RESOLV_CONF, resolv_backup, 0644,
+		    &recovery_status) != 0) {
 		saved_errno = errno ? errno : EIO;
+		if (recovery_status != 0)
+			logmessage(LOGNAME,
+				   "manual LAN resolver rollback/durability confirmation incomplete (status=%d; recovery link path='%s')",
+				   recovery_status, resolv_backup);
 		if (dnsmasq_file_discard(resolv_temp) != 0)
 			logmessage(LOGNAME, "cannot remove failed manual LAN resolver stage '%s' (errno=%d)",
 				   resolv_temp, errno ? errno : EIO);
@@ -2410,6 +2418,10 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 			   saved_errno);
 		errno = saved_errno;
 		return rc_first_service_start_status(status, saved_errno);
+	} else if (recovery_status != 0) {
+		logmessage(LOGNAME,
+			   "manual LAN resolver committed but rollback snapshot cleanup failed (status=%d); snapshot '%s' retained",
+			   recovery_status, resolv_backup);
 	}
 
 	file_unlock(lock);
