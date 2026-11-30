@@ -1,3 +1,14 @@
+## 2026-11-30 10:03 CST (UTC+8) — Correct the publisher rollback fsync expectation to 18
+
+- Parent main SHA: 6e7dc329b4d2fd4673f7fd1ada40f57376404cb6.
+- Exact DNSMasq #46330833996 failed at the updated +16 assertion. Rechecked the actual production path: every successful dnsmasq_file_publish_internal() does one file fsync plus two parent-directory fsyncs, so two successful publishes consume 6 fsync calls, not 4. Three hard-link backup creations consume 6; first rollback of two published members consumes 4; retry of the pending member consumes 2. Correct expected delta is +18.
+- Updated only the expected count to 18; production source unchanged.
+- Exact SHA 6e7 AI handoff #46330834225, process inventory #46330834217, MiniUPnP NFQUEUE #46330833999, MiniUPnP UDP receive #46330834043, MiniUPnP select-FD #46330834215 and 802.1x event-loop #46330834023 PASS. DNSMasq #46330833996 failed at +16; HTTPD #46330834223 failed in its DNSMasq source-contract step; Process lifecycle #46330834216, NVRAM #46330834205 and XY-C1 #46330833984 were IN_PROGRESS at last poll.
+- Resulting commit: THIS COMMIT.
+- Next: verify exact +18 Actions and separately diagnose the HTTPD source-contract failure.
+
+---
+
 ## 2026-11-30 09:44 CST (UTC+8) — Correct rollback fsync regression expectation
 
 - Parent main SHA: 4e6e804709a59ab222909a11b0b862efcff1087e.
