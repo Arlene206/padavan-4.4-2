@@ -41,6 +41,19 @@ comgt_duration_parse(const char *token, unsigned long *centiseconds)
     return 0;
 }
 
+/*
+ * Compare a modulo-unsigned-long clock sample against an absolute deadline.
+ * Accepted intervals are at most INT_MAX centiseconds, less than half the
+ * range even on 32-bit targets, so the forward distance is unambiguous.
+ */
+static int
+comgt_time_before(unsigned long now, unsigned long deadline)
+{
+    unsigned long remaining = deadline - now;
+
+    return remaining != 0UL && remaining <= ULONG_MAX / 2UL;
+}
+
 /* Convert hundredths of a second to a signed-long microsecond delay safely. */
 static int
 comgt_duration_to_microseconds(unsigned long centiseconds, long *microseconds)

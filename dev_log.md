@@ -1,3 +1,11 @@
+## 2026-11-30 — Make COMGT wait/get deadlines safe across unsigned clock wrap
+
+- COMGT stores elapsed time in unsigned-long hundredths of seconds. On 32-bit MIPS the counter wraps after about 497 days; direct absolute `now >= deadline` / `now < deadline` tests then expire or extend waits incorrectly when a deadline crosses the wrap.
+- Added `comgt_time_before()`, using forward modular distance with a half-range guard. The duration parser limits relative deadlines to `INT_MAX` centiseconds, below half the unsigned-long range on supported 32-bit targets, so the comparison remains unambiguous. Converted WAITQUIET, WAITFOR and GET loops; ambiguous half-range distances fail closed.
+- Added tests for normal deadlines, equality, past deadlines, wrap-crossing cases and ambiguous half-range values. The integrated GNU89/Werror/ASan/UBSan test is wired into the existing COMGT workflow. Base COMGT #46513577410 and AI handoff #46513577645 PASS on `2b9107f`; XY-C1 #46513577516 on that docs/checker descendant skipped Build/TRX/artifact. Exact Actions for this source slice are pending.
+
+---
+
 ## 2026-11-30 — Prevent symlink redirection on LPRng Checkwrite-created files
 
 - `Checkwrite()` opened `O_CREAT` targets without `O_NOFOLLOW`. Its privileged spool lock/hold-file call sites could follow a substituted final-component symlink and redirect writes to an unintended target.

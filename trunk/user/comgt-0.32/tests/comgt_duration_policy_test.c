@@ -60,11 +60,28 @@ static void test_microsecond_conversion_bounds(void)
     assert(comgt_duration_to_microseconds(1UL, NULL) == -1);
 }
 
+static void test_wrap_safe_deadline_comparison(void)
+{
+    assert(comgt_time_before(10UL, 20UL));
+    assert(!comgt_time_before(20UL, 10UL));
+    assert(!comgt_time_before(10UL, 10UL));
+
+    /* Deadlines crossing ULONG_MAX remain in the future. */
+    assert(comgt_time_before(ULONG_MAX - 5UL, 5UL));
+    assert(comgt_time_before(ULONG_MAX - 1UL, 0UL));
+    assert(!comgt_time_before(5UL, ULONG_MAX - 5UL));
+    assert(!comgt_time_before(0UL, ULONG_MAX - 1UL));
+
+    /* Distances beyond half-range are ambiguous and fail closed. */
+    assert(!comgt_time_before(0UL, ULONG_MAX / 2UL + 1UL));
+}
+
 int main(void)
 {
     test_decimal_values_and_legacy_precision();
     test_bad_values_fail_closed_and_preserve_output();
     test_microsecond_conversion_bounds();
+    test_wrap_safe_deadline_comparison();
     puts("COMGT duration parsing and conversion regression: PASS");
     return 0;
 }

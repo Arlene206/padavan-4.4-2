@@ -391,6 +391,21 @@ require("if(duration<10000UL)dormir(10000UL*duration);" in compact_script and
 require("dormir(10000L*a)" not in compact_script and "sleep(a/100)" not in compact_script,
         "legacy narrowed duration arithmetic remains")
 
+for marker in ("comgt_time_before(unsigned long now, unsigned long deadline)",
+               "remaining <= ULONG_MAX / 2UL"):
+    require(marker in DURATION_POLICY, f"wrap-safe deadline policy is missing {marker}")
+require("test_wrap_safe_deadline_comparison" in DURATION_TEST,
+        "wrap-around deadline regression is missing")
+compact_source = re.sub(r"\s+", "", SOURCE)
+require(compact_source.count("comgt_time_before(htime(),timeout)") == 2 and
+        "comgt_time_before(now,timequiet)" in compact_source and
+        "comgt_time_before(now,timeout)" in compact_source,
+        "wait/get deadline comparisons are not wrap-safe")
+require("htime()<timeout" not in compact_source and
+        "now>=timeout" not in compact_source and
+        "now>=timequiet" not in compact_source,
+        "raw absolute deadline comparisons remain")
+
 for marker in ("test_decimal_values_and_legacy_precision",
                "test_bad_values_fail_closed_and_preserve_output",
                "test_microsecond_conversion_bounds", "0.00999", "1e2",

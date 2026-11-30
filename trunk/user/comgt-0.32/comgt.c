@@ -974,8 +974,8 @@ int dowaitquiet(void) {
     now=htime();
     c=getonebyte();
     if(c!= -1) timequiet=now+quiet;
-    if(now>=timequiet) quit=0;
-    if(now>=timeout) quit=255;
+    if(!comgt_time_before(now,timequiet)) quit=0;
+    if(!comgt_time_before(now,timeout)) quit=255;
   }
   return(quit);
 }
@@ -996,7 +996,7 @@ int dowaitfor(void) {
     if(comgt_waitfor_add_pattern(&wait_state,string)!=0)
       serror("Invalid WAITFOR match pattern",7);
   }
-  while(htime()<timeout) {
+  while(comgt_time_before(htime(),timeout)) {
     c=getonebyte();
     if(c!= -1) {
       match=comgt_waitfor_feed_byte(&wait_state,(unsigned char)c);
@@ -1291,7 +1291,7 @@ void doget(void) {
   index=getstringindex();
   string[0]=0;
   resultcode=0;
-  while(goahead && htime()<timeout) {
+  while(goahead && comgt_time_before(htime(),timeout)) {
     c=getonebyte();
     if(c!= -1) {
       for(a=0;a<strlen(terminators);a++) {
