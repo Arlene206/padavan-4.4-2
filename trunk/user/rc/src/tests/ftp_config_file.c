@@ -66,6 +66,7 @@ main(void)
 	char symlink_parent[512];
 	char symlink_target[512];
 	char staged[512];
+	char retry_path[512];
 	char short_staged[4];
 	char contents[128];
 	FILE *fp;
@@ -119,6 +120,8 @@ main(void)
 	/* A failed stage unlink retains the name for a caller-owned retry. */
 	assert(ftp_config_file_open(target, staged, sizeof(staged), &fp) == 0);
 	assert(fputs("candidate that must not publish\\n", fp) >= 0);
+	assert(fclose(fp) == 0);
+	assert(snprintf(retry_path, sizeof(retry_path), "%s", staged) > 0);
 	fp = fopen("/dev/full", "w");
 	assert(fp != NULL);
 	(void)fputs("injected write failure\\n", fp);
@@ -127,10 +130,11 @@ main(void)
 	assert(ftp_config_file_publish(&fp, staged, target) != 0);
 	assert(fp == NULL);
 	assert(staged[0] != '\\0');
-	assert(access(staged, F_OK) == 0);
+	assert(strcmp(staged, retry_path) == 0);
+	assert(access(retry_path, F_OK) == 0);
 	assert(ftp_config_file_remove(staged) == 0);
 	assert(staged[0] == '\\0');
-	assert(access(staged, F_OK) != 0 || errno == ENOENT);
+	assert(access(retry_path, F_OK) != 0 && errno == ENOENT);
 
 	/* A buffered write error must not replace the last-known-good file. */
 	assert(ftp_config_file_open(target, staged, sizeof(staged), &fp) == 0);
