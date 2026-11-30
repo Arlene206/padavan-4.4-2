@@ -1,3 +1,15 @@
+## 2026-11-30 09:29 CST (UTC+8) — Align DHCPv6 IA zero-lifetime source contract with remaining lease logic
+
+- Parent main SHA: `95a3a99a2213b98a4a88f792611ae1fd31f30715`.
+- Exact DHCPv6 IA publication #46335183715 failed at `scripts/check_dhcp6c_ia_publication.py:188`: its zero-lifetime assertion still named the old raw Reply lifetime guard. The production function now derives `remaining_vltime` from the preserved monotonic receipt timestamp and uses that remaining value to expire already-published state; this is the intended behavior introduced by the parent source commit.
+- The same run completed all GNU89/Werror ASan/UBSan policy binaries successfully, including IA publication, IAID, PD SLA, config cleanup, option bounds, callback generation, timer traversal, required packet-info, libbb ancillary bounds and WAN interface-name regressions.
+- Updated the single checker assertion to require `if (remaining_vltime == 0)`; no production source changed.
+- Parent exact Actions: AI handoff #46335183700, DHCPv6 Reply script retry #46335183687, WAN DHCP callback #46335183673, udhcpc event script #46335183620 and Process inventory #46335183707 PASS. XY-C1 #46335183686, NVRAM #46335183658, USB storage #46335183649 and Process lifecycle #46335183690 were pending at last observation.
+- Resulting commit: THIS COMMIT. Exact-SHA checker/host/firmware Actions pending; target build and hardware L4 are not yet verified.
+- Next: verify this correction on exact main SHA; then inventory and port valid unmerged work from closed PR #1 directly to main without using its branch.
+
+---
+
 ## 2026-11-30 — Correct final static-address result gate assertion in WAN callback checker
 
 - Parent main SHA: 80b1fb7589fb4a45ab40e6589e40f9ebff36384a.

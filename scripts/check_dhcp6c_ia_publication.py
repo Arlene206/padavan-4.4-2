@@ -185,7 +185,7 @@ assert expiry_timer_set < update_prefix.index("ifaddrconf(IFADDRCONF_ADD,")
 assert "if (refresh_lease || spcreate)" in update_prefix
 assert "sp->updatetime_ms = ia->reply.received_ms;" in update_prefix
 assert "remaining_pltime" in update_prefix and "remaining_vltime" in update_prefix
-zero_lifetime = update_prefix.index("if (sp->pa.vltime == 0)")
+zero_lifetime = update_prefix.index("if (remaining_vltime == 0)")
 zero_cleanup = update_prefix.index("remove_iaprefix(sp,", zero_lifetime)
 zero_return = update_prefix.index("return 0;", zero_cleanup)
 reconcile_start = update_prefix.index("/* Reconcile all configured downstream interfaces", zero_return)
