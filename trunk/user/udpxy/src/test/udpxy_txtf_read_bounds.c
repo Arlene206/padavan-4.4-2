@@ -32,15 +32,6 @@ udpxy_test_read(int fd, void *buffer, size_t count)
     return -1;
 }
 
-/* util.c's mperror() retains this diagnostic edge in the focused link. */
-int
-tmfprintf(FILE *stream, const char *format, ...)
-{
-    (void)stream;
-    (void)format;
-    return 0;
-}
-
 int
 main(void)
 {

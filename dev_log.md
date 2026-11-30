@@ -1,3 +1,11 @@
+## 2026-11-30 — Link UDPXY txtf_read regression against the real utility logger
+
+- Exact UDPXY regression #46374307489 failed at link time before running the test: the focused fixture defined `tmfprintf()`, but `util.c` already provides the production implementation. This was a test-only duplicate-symbol error, not a production compiler or sanitizer finding.
+- Remove the redundant fixture stub; retain the production `util.c` logger and the wrapped `read()` short-read sequence.
+- Exact-head regression rerun required. The test remains unverified until the replacement run completes successfully.
+
+---
+
 ## 2026-11-30 — Bound UDPXY text-file reads by remaining destination capacity
 
 - Defect: `txtf_read()` reduced its remaining destination capacity after a short positive read but passed the original `maxlen - 1` to subsequent `read()` calls. A second short-read completion could therefore write past the caller's buffer.
