@@ -6,6 +6,7 @@
 #include <string.h>
 #include <sys/select.h>
 #include <sys/types.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -42,6 +43,19 @@ static void test_reentrant_refusal_does_not_leak_descriptors(void)
 	baseline = count_open_fds();
 	fd = file_lock(tag);
 	assert(fd >= 0);
+	{
+		struct stat status;
+		int descriptor_flags;
+
+		assert(fstat(fd, &status) == 0);
+		assert(S_ISREG(status.st_mode));
+		assert(status.st_uid == geteuid());
+		assert(status.st_nlink == 1);
+		assert((status.st_mode & (S_IWGRP | S_IWOTH)) == 0);
+		descriptor_flags = fcntl(fd, F_GETFD);
+		assert(descriptor_flags >= 0);
+		assert((descriptor_flags & FD_CLOEXEC) != 0);
+	}
 	locked = count_open_fds();
 	for (i = 0; i < 128U; ++i)
 		assert(file_lock(tag) == -1);
@@ -137,11 +151,84 @@ static void test_forked_process_still_obeys_record_lock(void)
 	assert(unlink(path) == 0);
 }
 
+static void test_file_lock_rejects_unsafe_lock_paths(void)
+{
+	char tag[32], path[128], target[128], buffer[32];
+	int target_fd;
+	ssize_t length;
+
+	/* A pre-planted symlink must never redirect the privileged PID write. */
+	snprintf(tag, sizeof(tag), "flsym_%ld", (long)getpid());
+	lock_path(path, sizeof(path), tag);
+	snprintf(target, sizeof(target), "/tmp/fllock_target_%ld", (long)getpid());
+	(void)unlink(path);
+	(void)unlink(target);
+	target_fd = open(target, O_CREAT | O_EXCL | O_WRONLY, 0600);
+	assert(target_fd >= 0);
+	assert(write(target_fd, "keep-this-file", 14) == 14);
+	assert(close(target_fd) == 0);
+	assert(symlink(target, path) == 0);
+	assert(file_lock(tag) == -1);
+	target_fd = open(target, O_RDONLY);
+	assert(target_fd >= 0);
+	length = read(target_fd, buffer, sizeof(buffer));
+	assert(length == 14 && memcmp(buffer, "keep-this-file", 14) == 0);
+	assert(close(target_fd) == 0);
+	assert(unlink(path) == 0);
+	assert(unlink(target) == 0);
+
+	/* FIFOs and directories are not lock files. */
+	snprintf(tag, sizeof(tag), "flfifo_%ld", (long)getpid());
+	lock_path(path, sizeof(path), tag);
+	(void)unlink(path);
+	assert(mkfifo(path, 0600) == 0);
+	assert(file_lock(tag) == -1);
+	assert(unlink(path) == 0);
+
+	snprintf(tag, sizeof(tag), "fldir_%ld", (long)getpid());
+	lock_path(path, sizeof(path), tag);
+	(void)rmdir(path);
+	assert(mkdir(path, 0700) == 0);
+	assert(file_lock(tag) == -1);
+	assert(rmdir(path) == 0);
+}
+
+static void test_file_lock_rejects_hardlinks_and_unsafe_tags(void)
+{
+	char tag[32], path[128], target[128];
+	int fd;
+
+	snprintf(tag, sizeof(tag), "flhard_%ld", (long)getpid());
+	lock_path(path, sizeof(path), tag);
+	snprintf(target, sizeof(target), "/tmp/fllock_hardlink_%ld", (long)getpid());
+	(void)unlink(path);
+	(void)unlink(target);
+	fd = open(target, O_CREAT | O_EXCL | O_WRONLY, 0600);
+	assert(fd >= 0);
+	assert(write(fd, "owned", 5) == 5);
+	assert(close(fd) == 0);
+	assert(link(target, path) == 0);
+	assert(file_lock(tag) == -1);
+	assert(unlink(path) == 0);
+	assert(unlink(target) == 0);
+
+	errno = 0;
+	assert(file_lock(NULL) == -1 && errno == EINVAL);
+	errno = 0;
+	assert(file_lock("") == -1 && errno == EINVAL);
+	errno = 0;
+	assert(file_lock("../escape") == -1 && errno == EINVAL);
+	errno = 0;
+	assert(file_lock("nested/name") == -1 && errno == EINVAL);
+}
+
 int main(void)
 {
 	test_reentrant_refusal_does_not_leak_descriptors();
 	test_stale_same_pid_marker_does_not_block_lock();
 	test_forked_process_still_obeys_record_lock();
+	test_file_lock_rejects_unsafe_lock_paths();
+	test_file_lock_rejects_hardlinks_and_unsafe_tags();
 	puts("shared file_lock reentrancy, stale PID metadata and cross-process exclusion: PASS");
 	return 0;
 }

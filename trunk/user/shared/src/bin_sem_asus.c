@@ -21,6 +21,7 @@
 #include <string.h>
 #include <sys/ipc.h>
 #include <sys/sem.h>
+#include <sys/stat.h>
 #include <fcntl.h>
 #include <errno.h>
 
@@ -175,7 +176,10 @@ file_lock(char *tag)
 	int fd_lock, path_length, saved_errno;
 	pid_t ppid;
 
-	if (!tag) {
+	struct stat lock_status;
+
+	if (!tag || !tag[0] || strchr(tag, '/') != NULL ||
+	    strcmp(tag, ".") == 0 || strcmp(tag, "..") == 0) {
 		errno = EINVAL;
 		return -1;
 	}
@@ -199,9 +203,34 @@ file_lock(char *tag)
 	memcpy(entry->path, fn, (size_t)path_length + 1U);
 	entry->next = NULL;
 
-	fd_lock = open(fn, O_CREAT | O_RDWR, 0666);
+	fd_lock = open(fn, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK, 0600);
 	if (fd_lock < 0) {
 		saved_errno = errno;
+		free(entry);
+		errno = saved_errno;
+		return -1;
+	}
+
+	/*
+	 * Lock files are privileged shared state. Do not follow a planted
+	 * symlink, lock a special inode, or write PID metadata through a hard link.
+	 * O_NONBLOCK keeps a FIFO substituted at the path from stalling open().
+	 */
+	if (fstat(fd_lock, &lock_status) < 0) {
+		saved_errno = errno;
+		(void)close(fd_lock);
+		free(entry);
+		errno = saved_errno;
+		return -1;
+	}
+	if (!S_ISREG(lock_status.st_mode) ||
+	    lock_status.st_uid != geteuid() ||
+	    lock_status.st_nlink != 1 ||
+	    (lock_status.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
+		saved_errno = !S_ISREG(lock_status.st_mode) ? EINVAL :
+			(lock_status.st_uid != geteuid() ? EPERM :
+			 (lock_status.st_nlink != 1 ? EMLINK : EACCES));
+		(void)close(fd_lock);
 		free(entry);
 		errno = saved_errno;
 		return -1;

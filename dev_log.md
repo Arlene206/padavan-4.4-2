@@ -1,3 +1,11 @@
+## 2026-11-30 — Harden shared POSIX file-lock paths
+
+- `file_lock()` opened privileged `/var/lock/<tag>.lock` paths without no-follow or inode validation, then wrote PID metadata through the opened file. A planted symlink could redirect that write; hard links and special files were not rejected, and slash-containing tags could escape the intended lock directory.
+- Lock acquisition now opens with `O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK` and mode 0600, then requires an effective-UID-owned single-link regular file without group/world write permission. Empty, dot, dot-dot and slash-containing tags fail closed.
+- GNU89/Werror ASan/UBSan regression extended for symlink target preservation, FIFO/directory/hard-link rejection, tag validation, inode ownership/mode/link count and FD_CLOEXEC. Exact-head workflow and XY-C1 Build/TRX/artifact are pending.
+
+---
+
 ## 2026-11-30 — Harden the web_ex VPN lease JSON reader
 
 - A source-wide HTTPD scan found `ej_get_vpns_client()` in `web_ex.c` still used plain `fopen("/tmp/vpns.leases")`. The earlier ralink.c lease fix did not cover this separate JSON status callback; a planted symlink could be followed and a FIFO could block the privileged HTTPD worker.
