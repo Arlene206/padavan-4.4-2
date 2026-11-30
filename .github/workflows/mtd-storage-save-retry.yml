@@ -1,0 +1,30 @@
+name: MTD storage save failure and retry regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/mtd-storage-save-retry.yml"
+      - "scripts/check_mtd_storage_save.py"
+      - "trunk/user/scripts/files/sbin/mtd_storage.sh"
+      - "trunk/user/scripts/tests/mtd_storage_save_retry.sh"
+  pull_request:
+    paths:
+      - ".github/workflows/mtd-storage-save-retry.yml"
+      - "scripts/check_mtd_storage_save.py"
+      - "trunk/user/scripts/files/sbin/mtd_storage.sh"
+      - "trunk/user/scripts/tests/mtd_storage_save_retry.sh"
+
+permissions:
+  contents: read
+
+jobs:
+  mtd-storage-save:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check MTD storage save shell syntax
+        run: sh -n trunk/user/scripts/files/sbin/mtd_storage.sh && sh -n trunk/user/scripts/tests/mtd_storage_save_retry.sh
+      - name: Run MTD storage save failure/retry regression
+        run: sh trunk/user/scripts/tests/mtd_storage_save_retry.sh
+      - name: Verify MTD storage save status contract
+        run: python3 scripts/check_mtd_storage_save.py

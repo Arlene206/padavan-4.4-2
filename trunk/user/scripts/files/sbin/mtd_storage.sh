@@ -499,26 +499,30 @@ func_tarb()
 
 func_save()
 {
-	local fsz hash_tmp
+	local fsz hash_tmp save_status=0
 
 	logger -t "Storage save" "Save storage files to MTD partition \"$mtd_part_dev\""
 	echo "Save storage files to MTD partition \"$mtd_part_dev\""
-	hash_tmp="${hsh}.tmp.$$"
-	rm -f "$tbz" "$hash_tmp"
+	hash_tmp="${hsh}.tmp.$"
+	if ! rm -f "$tbz" "$hash_tmp"; then
+		logger -t "Storage save" "Cannot clear stale archive or hash staging file"
+		return 1
+	fi
 	if md5sum -c "$hsh" >/dev/null 2>&1; then
 		echo "Storage hash is not changed, skip write to MTD partition. Exit."
-		rm -f "$tmp"
+		if ! rm -f "$tmp"; then
+			logger -t "Storage save" "Cannot remove unchanged storage archive: $tmp"
+			return 1
+		fi
 		return 0
 	fi
 	if ! md5sum "$tmp" > "$hash_tmp"; then
-		result=1
 		echo "Error! Cannot stage storage hash"
 		logger -t "Storage save" "Cannot stage storage hash"
 		rm -f "$tmp" "$hash_tmp"
 		return 1
 	fi
 	if ! bzip2 -9 "$tmp" 2>/dev/null; then
-		result=1
 		echo "Error! Cannot compress storage archive"
 		logger -t "Storage save" "Cannot compress storage archive"
 		rm -f "$tmp" "$tbz" "$hash_tmp"
@@ -531,21 +535,25 @@ func_save()
 				echo "Done."
 				logger -t "Storage save" "Done."
 			else
-				result=1
+				save_status=1
 				echo "Error! MTD write succeeded but storage hash checkpoint failed"
 				logger -t "Storage save" "MTD write succeeded but storage hash checkpoint failed"
 			fi
 		else
-			result=1
+			save_status=1
 			echo "Error! MTD write FAILED"
 			logger -t "Storage save" "Error write to MTD partition: $mtd_part_dev"
 		fi
 	else
-		result=1
+		save_status=1
 		echo "Error! Invalid storage final data size: $fsz"
 		logger -t "Storage save" "Invalid storage final data size: $fsz"
 	fi
-	rm -f "$tmp" "$tbz" "$hash_tmp"
+	if ! rm -f "$tmp" "$tbz" "$hash_tmp"; then
+		save_status=1
+		logger -t "Storage save" "Cannot remove temporary storage archive or hash file"
+	fi
+	return "$save_status"
 }
 
 func_backup()

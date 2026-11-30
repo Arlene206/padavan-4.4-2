@@ -1,3 +1,14 @@
+## 2026-11-30 — Propagate MTD storage save failures through the CLI
+
+- Parent main SHA: `8c24cdf7309af5199f5a4984ab648b60b2ff6927`; `func_save()` status handling, dedicated host workflow, source contract, persistence module row, handoff and root development log are one atomic commit.
+- `trunk/user/scripts/files/sbin/mtd_storage.sh` already set the global `result=1` when `mtd_write` failed or the storage-hash checkpoint could not be published, but the function then ended with `rm -f "$tmp" "$tbz" "$hash_tmp"`. That successful cleanup replaced the real operation result with status 0. The `save)` CLI case invokes `func_save` as its final command, so a failed flash write could be reported to every caller as success.
+- `func_save()` now owns a local `save_status`, returns early for stale-output cleanup or unchanged-archive cleanup failures, records write/hash-checkpoint/size/temporary-cleanup failures, and returns the accumulator after the cleanup attempt. It no longer relies on a global flag that is overwritten by a later command.
+- The existing `trunk/user/scripts/tests/mtd_storage_save_retry.sh` injects a failed `mtd_write`, requires the `save` command to fail, then verifies a subsequent successful retry and no redundant write when the archive is unchanged. Added a dedicated Actions workflow and Python source/CLI status contract so this previously untriggered test executes on production changes.
+- The XY-C1 firmware workflow already includes `mtd_storage.sh` as a production input; exact Build/TRX/artifact is required for this source change.
+- Parent exact evidence: Redsocks #46343680221 and AI docs #46343680242 PASS on `8c24cdf7`; MiniUPnP UDP #46343680215, select #46343680230, NFQUEUE #46343680231 and 802.1x #46343680323 PASS. The prior ttyd XY-C1 #46343099111 was still building with TRX/artifact pending.
+- New MTD host workflow and same-SHA XY-C1 are pending. No local shell/flash test or physical router storage write is claimed.
+
+---
 ## 2026-11-30 — Repair Redsocks atomic-download regression fixture
 
 - Parent main SHA: `e82986289e592fa255d77e9aad83e0ea3f6d7e38`; only the Redsocks download fault-injection test, source contract, module dashboard, handoff and root development log are changed in this atomic correction.
