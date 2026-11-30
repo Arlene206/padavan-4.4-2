@@ -285,6 +285,12 @@ int open_printer(int lpnumber)
 	return (lp);
 }
 
+static int
+p910nd_lock_set_blocking(int fd, struct flock *lock)
+{
+	return fcntl(fd, F_SETLKW, lock);
+}
+
 int get_lock(int lpnumber)
 {
 	char lockname[sizeof(LOCKFILE)];
@@ -320,7 +326,8 @@ int get_lock(int lpnumber)
 	memset(&lplock, 0, sizeof(lplock));
 	lplock.l_type = F_WRLCK;
 	lplock.l_pid = getpid();
-	if (fcntl(fd, F_SETLKW, &lplock) < 0)
+	if (p910nd_lock_apply_with_retry(
+		    fd, &lplock, p910nd_lock_set_blocking) < 0)
 		goto fail;
 
 	lockfd = fd;

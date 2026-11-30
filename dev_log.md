@@ -1,3 +1,13 @@
+## 2026-11-30 — Bound p910nd blocking singleton-lock EINTR retries
+
+- Parent main SHA: `5ff7da9e98a2c30c16aac90a98ccd61052cbde84`.
+- Defect: `get_lock()` uses blocking `fcntl(F_SETLKW)` to wait for the active print server, but treated a single signal interruption as a hard startup failure. A normal unrelated signal while waiting could make the p910nd instance abort instead of continuing to wait for the singleton lock.
+- Add an injectable lock-call adapter and an eight-consecutive-EINTR retry ceiling. The ninth interruption fails with EINTR preserved; non-EINTR errors remain immediate and the existing error path closes the descriptor, releasing any process-owned lock state. No lock is published before metadata validation and successful acquisition.
+- Add GNU89/Werror fixture coverage for eight EINTRs followed by successful acquisition, nine EINTRs bounded failure, immediate EACCES propagation and invalid arguments; update the production source contract to pin the adapter and call order.
+- Exact parent checks: RC timezone environment regression #46386093634 PASS on `164e874916735065a9f782455ce78727a7d8f490`; process lifecycle regression #46386093698 failed only because its static checker still expected the old unconditional kernel-timezone call. That checker was corrected in parent commit `5ff7da9e98a2c30c16aac90a98ccd61052cbde84`; its exact rerun and p910nd tests on this new source SHA are pending. XY-C1 #46386093551 was still at Build with TRX and upload pending on older SHA `164e874`; no L3 or hardware L4 claim.
+
+---
+
 ## 2026-11-30 — Align process lifecycle integration contract with timezone fail-closed startup
 
 - Parent main SHA: `164e874916735065a9f782455ce78727a7d8f490`.

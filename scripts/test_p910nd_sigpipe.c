@@ -32,6 +32,77 @@ test_lock_metadata_requires_owned_private_regular_inode(void)
 	assert(!p910nd_lock_file_metadata_valid(S_IFCHR | 0600, owner, owner, 1));
 }
 
+struct lock_retry_script {
+	unsigned int interruptions_remaining;
+	unsigned int calls;
+	int final_error;
+};
+
+static struct lock_retry_script lock_retry_script;
+
+static int
+scripted_lock_apply(int fd, struct flock *lock)
+{
+	assert(fd == 3);
+	assert(lock != NULL);
+	assert(lock->l_type == F_WRLCK);
+	++lock_retry_script.calls;
+	if (lock_retry_script.interruptions_remaining > 0) {
+		--lock_retry_script.interruptions_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	if (lock_retry_script.final_error != 0) {
+		errno = lock_retry_script.final_error;
+		return -1;
+	}
+	return 0;
+}
+
+static void
+test_lock_acquire_retries_eintr_with_a_hard_limit(void)
+{
+	struct flock lock;
+
+	memset(&lock, 0, sizeof(lock));
+	lock.l_type = F_WRLCK;
+
+	memset(&lock_retry_script, 0, sizeof(lock_retry_script));
+	lock_retry_script.interruptions_remaining =
+		P910ND_LOCK_MAX_EINTR_RETRIES;
+	assert(p910nd_lock_apply_with_retry(3, &lock,
+			scripted_lock_apply) == 0);
+	assert(lock_retry_script.calls ==
+		P910ND_LOCK_MAX_EINTR_RETRIES + 1U);
+
+	memset(&lock_retry_script, 0, sizeof(lock_retry_script));
+	lock_retry_script.interruptions_remaining =
+		P910ND_LOCK_MAX_EINTR_RETRIES + 1U;
+	errno = 0;
+	assert(p910nd_lock_apply_with_retry(3, &lock,
+			scripted_lock_apply) == -1);
+	assert(errno == EINTR);
+	assert(lock_retry_script.calls ==
+		P910ND_LOCK_MAX_EINTR_RETRIES + 1U);
+
+	memset(&lock_retry_script, 0, sizeof(lock_retry_script));
+	lock_retry_script.final_error = EACCES;
+	errno = 0;
+	assert(p910nd_lock_apply_with_retry(3, &lock,
+			scripted_lock_apply) == -1);
+	assert(errno == EACCES);
+	assert(lock_retry_script.calls == 1U);
+
+	assert(p910nd_lock_apply_with_retry(-1, &lock,
+			scripted_lock_apply) == -1);
+	assert(errno == EINVAL);
+	assert(p910nd_lock_apply_with_retry(3, NULL,
+			scripted_lock_apply) == -1);
+	assert(errno == EINVAL);
+	assert(p910nd_lock_apply_with_retry(3, &lock, NULL) == -1);
+	assert(errno == EINVAL);
+}
+
 static void
 test_lock_open_rejects_symbolic_links(void)
 {
@@ -633,6 +704,7 @@ main(void)
 	test_pidfile_open_rejects_hard_link_before_truncation();
 	test_pidfile_open_truncates_only_validated_owned_regular_file();
 	test_lock_metadata_requires_owned_private_regular_inode();
+	test_lock_acquire_retries_eintr_with_a_hard_limit();
 	test_lock_open_rejects_symbolic_links();
 	test_lock_metadata_detects_hard_link_aliases();
 	test_accept_retries_transient_connection_errors();
