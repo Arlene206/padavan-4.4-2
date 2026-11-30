@@ -485,25 +485,26 @@ jobs:
           owner_test = (rc / "tests/modem_wan_start_policy.c").read_text()
           assert "modem_qmi_owner_session_preflight(" in owner_policy
           assert "test_qmi_owner_preflight_requires_exact_physical_device();" in owner_test
-          metadata_reader = body(metadata, "modem_node_file_read_identity(")
+          metadata_reader = body(metadata, "modem_node_file_read_identity_ex(")
           assert "config_file_open_parent_dir(path, leaf, sizeof(leaf))" in metadata_reader
           assert "openat(directory_fd, leaf" in metadata_reader
           assert "O_NOFOLLOW | O_NONBLOCK" in metadata_reader
           assert "file_stat.st_nlink != 1" in metadata_reader
-          assert "modem_node_file_parse_identity(" in metadata_reader
+          assert "modem_node_file_parse_identity_ex(" in metadata_reader
           assert "modem_node_file_read_identity(directory, name, devnum," in (
               body(metadata, "modem_node_file_read_devnum(")
           )
-          assert "have_pref || !have_devnum || !have_port_id" in (
-              body(metadata, "modem_node_file_parse_identity(")
-          )
+          metadata_parser = body(metadata, "modem_node_file_parse_identity_ex(")
+          assert "have_pref || !have_devnum || !have_port_id" in metadata_parser
           assert "port_id[0] = '\\0';" in metadata_reader
-          assert "port_id_out[0] = '\\0';" in body(
-              metadata, "modem_node_file_parse_identity("
-          )
-          assert "port_length >= port_id_size" in body(
-              metadata, "modem_node_file_parse_identity("
-          )
+          assert "port_id_out[0] = '\\0';" in metadata_parser
+          assert "port_length >= port_id_size" in metadata_parser
+          node_info_reader = body(metadata, "modem_node_file_read_node_info(")
+          assert "modem_node_file_read_identity_ex(" in node_info_reader
+          assert "*preferred_out = 0;" in node_info_reader
+          assert "read_devnum == 7 && read_preferred == 1" in test
+          assert "read_devnum == 7 && read_preferred == 0" in test
+          assert "read_devnum == 0 && read_preferred == 0" in test
           assert 'strcmp(read_port_id, "1-1.2") == 0' in test
           assert "read_port_id[0] == '\\0'" in test
 

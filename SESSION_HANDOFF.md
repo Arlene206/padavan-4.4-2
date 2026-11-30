@@ -74,7 +74,8 @@ Check push Actions for the exact resulting SHA only. PASS continues, FAIL is dia
 
 - RAETH production SHA `20a8025e` has dedicated host/source PASS, broad switch CLI PASS on `2f17f8c`, and same-source XY-C1 Build/TRX/artifact PASS. No MIPS runtime or physical router L4 result is claimed.
 - VPN lease write EINTR test/source contract PASS on exact `58121a2`.
-- USB modem metadata changes in THIS COMMIT have not yet run on Actions; no local compile or multi-device hardware testing is claimed.
+- USB metadata strict-reader production/test changes are committed at `e80dd0fc`. The GNU89/Werror/ASan/UBSan identity test binary PASSED on exact SHA; its following inline workflow source-contract step failed because it still inspected the old `modem_node_file_read_identity()` body instead of the new `_ex` reader. THIS COMMIT updates that contract; exact rerun pending.
+- AI handoff docs #46368152594 PASS on `e80dd0fc`. XY-C1 #46368152659 was still building on that exact SHA, including the rc source change; refresh before claiming Build/TRX/artifact.
 - Backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Mandatory handoff checkpoint
@@ -83,9 +84,9 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact-head USB modem identity/metadata workflow plus AI handoff documentation Action for THIS COMMIT; fix the first causal failure.
-2. This slice changes rc userspace metadata selection, not kernel firmware code. Do not claim XY-C1 L3 from this commit.
-3. Continue an independent P1/P2 source-level stability/security item across Padavan userland; do not repeat completed RAETH/VPN audits.
+1. Fetch live `main`; inspect the exact-head USB modem identity workflow after the extended-reader source contract correction and fix the first causal failure.
+2. Refresh XY-C1 run #46368152659 (or the exact production-source replacement) for `e80dd0fc`; require Build, TRX and artifact upload PASS on one SHA.
+3. Continue independent P1/P2 source-level stability/security work outside the already verified RAETH/VPN slices.
 4. Preserve `backup/pre-plugin-overhaul-2026-11-14` unchanged.
 
 ## Mandatory end-of-session handoff checkpoint

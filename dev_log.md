@@ -1,3 +1,10 @@
+## 2026-11-30 14:43 UTC+8 — Update USB modem metadata source contract for extended reader
+
+- Parent main SHA: `e80dd0fcf01133f81a914dfee60b9b3b0bd48c91`.
+- Exact USB modem run #46368152823: GNU89/Werror/ASan/UBSan metadata regression binary PASS; the step `Verify WDM discovery, hotplug identity publication and NDIS matching` failed only because its inline source contract still searched the new `modem_node_file_read_identity_ex()` implementation under the compatibility wrapper name `modem_node_file_read_identity()`.
+- Fix: the workflow contract now inspects the extended strict reader and parser directly, keeps the devnum compatibility-wrapper assertion, and explicitly checks preferred/non-preferred output plus reset-on-invalid-record tests.
+- Exact AI handoff contract #46368152594 PASS on `e80dd0fc`. XY-C1 build #46368152659 was IN_PROGRESS at Build when last polled; this `rc` userspace source change is included in that target build.
+- No firmware cross-build, physical modem, hub multi-device or live QMI claim is made until the exact run completes.
 ## 2026-11-30 14:40 UTC+8 — Fail closed on partial USB modem node metadata
 
 - Parent main SHA: `2f17f8c2b5fb7610234179aba35cae8bcaf49575`.
