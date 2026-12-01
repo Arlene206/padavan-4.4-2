@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current main before this follow-up `befe9dc883a2aa3ed4414bc12d6ad796591b0823`. PPP custom-option protection is being corrected to validate the exact serialized option-file text, because the writer doubles literal backslashes before pppd parses them; exact WAN/VPN reruns are pending. USB modem metadata identity integration is L3 VERIFIED on `66acf84a3035812be001469ae00a4689887365f5` (USB, WAN callback, Process inventory/umbrella, NVRAM, AI, repaired HTTPD, and XY-C1 Build/TRX/artifact pass). DHCPv6 callback state-file I/O remains L3 VERIFIED on `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains immutable.
+- Repository: `Arlene206/padavan-4.4-2`; production/parser follow-up current main `6652aac33d0a48981c09771b34a3e8a59de5a7cc`. PPP custom-option protection now serializes first and follows PPPD 2.4.7 `getword()` token boundaries, including quote-only-at-token-start, quote-close token termination and legacy `key=value` rejection. Exact 6652 Actions: WAN route #46704265224 PASS, VPN server #46704265127 PASS, HTTPD #46704265119 PASS, Process inventory #46704265091 PASS; Process umbrella #46704265452 and NVRAM #46704265102 were IN_PROGRESS at last poll, and XY-C1 #46704265107 was at dependency installation (Build/TRX/artifact pending). The preceding 41adb360 run exposed a regression for `ipparam=attacker`; the `=` delimiter fix is included in 6652. USB modem metadata identity remains L3 VERIFIED on `66acf84a3035812be001469ae00a4689887365f5`; DHCPv6 callback I/O remains L3 VERIFIED on `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains immutable.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -107,12 +107,11 @@
 
 ## Active task
 
-### PPP custom-option serialization — validate the final pppd token stream
+### PPP custom-option tokenization — quote boundaries and key=value handling
 
-- \`ppp_options_write_text()\` calls \`ppp_option_text_escape()\`; the serializer doubles input backslashes and escapes single quotes before writing the options file. The former guard inspected raw NVRAM text before that transformation, incorrectly rejecting literal data such as \`\\151pparam\` even though pppd receives a literal backslash plus digits rather than an \`ipparam\` key.
-- The guard now serializes first, then runs the PPPD 2.4.7 \`getword()\` token/escape parser over the exact bytes written. Real \`ipparam\` option keys (including double-quoted/concatenated forms) remain rejected; harmless octal/hex/NUL-looking literal data is retained. GNU89 regressions assert both behaviors.
-- The first b684df9 test run exposed a malformed mixed-octal fixture; main commit \`2170de5a38593a170ca074f4e98a75e0efc563bb\` corrected it. WAN route #46701227508 and VPN server #46701227298 then PASS on that exact SHA. This follow-up corrects the raw-versus-serialized validation order and expands literal escape regressions; exact reruns pending.
-
+- `ppp_options_write_text()` calls `ppp_option_text_escape()`; the serializer doubles input backslashes and escapes single quotes before writing the options file. The guard therefore validates the serialized bytes, preserving harmless raw octal/hex/NUL-looking backslash sequences as literal data.
+- The token scanner now matches PPPD 2.4.7 `getword()`: a quote is special only at word start, the matching closing quote terminates that word immediately, and an adjacent suffix is parsed as a separate word. Quotes inside unquoted tokens remain literal. The legacy `ipparam=...` spelling is also rejected at the key boundary.
+- Regression coverage blocks plain, quoted and adjacent-suffix `ipparam` keys; accepts quote characters embedded in an unquoted token and single quotes escaped by the serializer; preserves literal slash sequences. The first exact run on `41adb360561eaa6d8f3f2a8a2636850a02b32267` failed because the scanner did not stop at `=`; source commit `6652aac33d0a48981c09771b34a3e8a59de5a7cc` fixes the delimiter. On exact 6652 SHA, WAN route #46704265224, VPN server #46704265127, HTTPD #46704265119 and Process inventory #46704265091 PASS. Process umbrella #46704265452 and NVRAM #46704265102 remain IN_PROGRESS; XY-C1 #46704265107 has not yet reached Build/TRX/artifact. Do not claim L3 until the source build, TRX and artifact succeed.
 ### USB modem physical-identity metadata reader — fail closed on unsafe records
 
 - \`find_modem_node_by_usb_identity()\` duplicated the metadata parser with \`fopen()/fgets()\`, bypassing \`modem_node_file_read_identity_ex()\`. The existing helper pins the parent directory, opens with \`openat(O_NOFOLLOW|O_NONBLOCK)\`, checks regular-file ownership/mode/link count, caps the file size, validates the complete schema and bounds consecutive EINTR retries.
@@ -175,7 +174,7 @@
 
 ## Exact first action for the next GPT
 
-1. Fetch live \`main\` and inspect exact-head WAN-route, VPN-server, AI, Process and NVRAM Actions for the serialized PPP option guard. Confirm actual \`ipparam\` tokens remain rejected while literal octal/hex/NUL-looking backslash sequences are accepted after backslash doubling; inspect failing job logs rather than weakening the protected-option check.
+1. Poll exact source SHA `6652aac33d0a48981c09771b34a3e8a59de5a7cc`: WAN #46704265224, VPN #46704265127, HTTPD #46704265119 and Process inventory #46704265091 PASS; finish Process umbrella #46704265452, NVRAM #46704265102 and XY-C1 #46704265107. Require Build, TRX verification and artifact upload for firmware L3; no physical-router L4 claim.
 2. USB modem physical-identity discovery is L3 VERIFIED on source SHA \`66acf84a3035812be001469ae00a4689887365f5\`: USB, WAN callback, Process inventory/umbrella, NVRAM, AI, repaired HTTPD and XY-C1 Build/TRX/artifact checks all passed. Do not repeat this closed slice.
 3. DHCPv6 callback state-file I/O is L3 VERIFIED on \`47ddd727504b8cf1a425ada7e8b9ef01f4131aaa\`; do not repeat that slice.
 4. After PPP sanitizer checks pass, continue the next independent P1 item from the roadmap. Keep product firmware Build/TRX/artifact evidence distinct from host-only regression evidence.

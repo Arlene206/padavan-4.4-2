@@ -1,3 +1,11 @@
+## 2026-12-01 — Match PPPD quoted option boundaries and preserve key=value rejection
+
+- Code review of PPPD 2.4.7 `getword()` found the serialized-text scanner was still too shell-like: it opened quote delimiters in the middle of unquoted words and concatenated characters after a closing quote. PPPD treats embedded quotes literally, but a matching quote at the start of a word ends that word immediately; therefore `"ipparam"attacker` is parsed as first word `ipparam` followed by a second word. The former scanner missed that protected first token.
+- Updated `ppp_option_text_reject_ipparam()` to only open quotes at token start, break at the matching quote, and parse any adjacent suffix as a new token. Added regression for the adjacent-suffix bypass, and compatibility fixtures for embedded quotes and serializer-escaped single quotes.
+- Exact run on `41adb360561eaa6d8f3f2a8a2636850a02b32267` failed in PPP value regressions because the rewrite had omitted the legacy `ipparam=attacker` delimiter. Restored `=` as an unquoted token boundary in `6652aac33d0a48981c09771b34a3e8a59de5a7cc`. Exact 6652 WAN #46704265224, VPN #46704265127, HTTPD #46704265119 and Process inventory #46704265091 PASS; Process umbrella #46704265452, NVRAM #46704265102 and XY-C1 #46704265107 were pending at checkpoint. Firmware Build/TRX/artifact and hardware L4 are not yet verified.
+
+---
+
 ## 2026-12-01 — Validate PPP reserved options after final serialization
 
 - Rechecked the full writer path: \`ppp_options_write_text()\` calls \`ppp_option_text_escape()\`, and \`ppp_option_escape_internal()\` doubles user backslashes and escapes single quotes before the text reaches pppd. Thus raw inputs such as \`\\151pparam\` are literal data after serialization, not active octal escapes; the previous pre-serialization guard caused false-positive rejection. The pppd token parser must inspect the serialized bytes.
