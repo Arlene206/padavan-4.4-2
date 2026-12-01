@@ -38,7 +38,7 @@ undo_changes(){
 parse_options() {
 #  log "parse_options()"
   local VAL
-  local NAME
+  local NAME=""
   local BLOCK="global"
   CONFIG_FILE=$1
   local CONFIG_FILE_=$1

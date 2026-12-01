@@ -25,20 +25,20 @@
 - `wireguard.sh` no longer depends on BusyBox `mktemp`, which is disabled in the XY-C1 board config. It uses exclusive PID-scoped private-directory allocation for the private key and removes both key and directory on success/rollback.
 - `wg-quick.sh:unset_dns()` no longer truncates predictable `/tmp/resolv.tmp.conf`. It stages in a private PID-scoped directory, filters resolver entries in one AWK pass and treats DNS/search values as data rather than eval source. Exact host workflow #46587549709 PASS on SHA `462aa840a65af418c5064007a22b9ac6def6fac3`.
 - Newly confirmed parser injection: `parse_options()` interpolated config-derived key/value strings into `eval` to populate dynamic variables. These assignments were not used by runtime logic; they only supported a commented diagnostic loop. This slice removes the dead dynamic assignments/eval dump, parses key/value tokens with quoted `printf`, and makes the boolean setter assign only the fixed `SAVE_CONFIG` variable.
-- The new regression extracts and executes the production parser against a crafted peer setting containing shell redirection; its sentinel must remain unchanged, while normal Address/SaveConfig parsing and unknown peer passthrough remain compatible. Dedicated host and XY-C1 exact-head checks are pending.
+- The first exact-head parser regression #46588014276 FAILED before parsing the fixture because the test runs with nounset and the production parser referenced NAME on the [Interface] header before assigning it. This follow-up initializes the local parser key to an empty string; this is harmless in normal mode and makes the parser safe under nounset. The injected-value assertion and full host workflow must rerun.
 
 
 ## Verification boundary
 
-- Exact SHA `462aa840a65af418c5064007a22b9ac6def6fac3`: WireGuard host #46587549709 PASS, including private-key, resolver-staging and collision/exhaustion regressions; AI handoff #46587549591 PASS. XY-C1 #46587549723 was IN_PROGRESS at last observation, with Build/TRX/artifact pending.
-- Process lifecycle inventory #46587290016 PASS, Process umbrella #46587289972 PASS, and AI handoff #46587290121 PASS on the preceding fixture-only descendant `6e7e9ca15d9711c1ba4b72495949bf172f6082ff`. Its older ancestor #46586639411 failed on the stale mktemp fixture and is superseded by #46587289972.
-- The parser eval-injection fix and regression have not yet run on this commit. Require the WireGuard host workflow, AI docs and XY-C1 Build/TRX/artifact on the exact source SHA; run Process umbrella if its path filters trigger.
-- IGMPproxy patched upstream production compile #46584612451 PASS on product-source SHA `66936d135407f8c03bdcbdcc4fce07db37756472`; no L3 claim without a current exact-SHA Build, TRX and artifact.
+- Exact SHA `462aa840a65af418c5064007a22b9ac6def6fac3`: WireGuard host #46587549709 PASS (private-key staging, resolver staging, symlink collision and exhaustion); AI handoff #46587549591 PASS. XY-C1 #46587549723 was IN_PROGRESS at last observation.
+- Exact SHA `eb27dab15271b523ea9cb6e3dd7bf4e57f3d190a`: AI handoff #46588014264 PASS; Process lifecycle inventory #46588014281 PASS; XY-C1 #46588014312 IN_PROGRESS. WireGuard host #46588014276 FAILED only because the parser test enabled nounset and the production parser's local NAME was initially unset at the [Interface] header. The parser now initializes NAME in this follow-up; host regression must rerun.
+- Process lifecycle inventory #46587290016 and umbrella regression #46587289972 PASS on predecessor `6e7e9ca15d9711c1ba4b72495949bf172f6082ff`.
+- IGMPproxy patched upstream production compile #46584612451 PASS on `66936d135407f8c03bdcbdcc4fce07db37756472`; no L3 claim until current exact-SHA XY-C1 Build, TRX verification and artifact upload all pass.
 - No WireGuard tunnel runtime, router runtime or hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and inspect exact-SHA WireGuard parser-injection regression, existing WireGuard host tests and AI docs for this source change.
+1. Refresh live `main` and inspect the corrected exact-SHA WireGuard parser-injection regression, full host workflow and AI docs.
 2. If the parser test fails, inspect its exact output and repair compatibility; inspect current XY-C1 run and require Build, TRX verification and artifact upload before claiming L3.
 3. Continue another independent userland stability/security fix while checks are pending.
 
