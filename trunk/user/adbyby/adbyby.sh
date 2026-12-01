@@ -996,7 +996,7 @@ adbyby_prepare_user_rules_transaction()
 	: > "$adbyby_user_stage_dir/user.next" || return 1
 
 	if [ "$adbyby_rules_x" = "1" ]; then
-		adbyby_user_rules_count=$(nvram get adbybyrules_staticnum_x 2>/dev/null) || adbyby_user_rules_count=""
+		adbyby_user_rules_count=$(nvram get adbybyrules_staticnum_x 2>/dev/null) || return $?
 		case "$adbyby_user_rules_count" in
 			'') adbyby_user_rules_count=0 ;;
 			*[!0123456789]*)
@@ -1011,8 +1011,8 @@ adbyby_prepare_user_rules_transaction()
 
 		adbyby_user_rule_index=0
 		while [ "$adbyby_user_rule_index" -lt "$adbyby_user_rules_count" ]; do
-			adbyby_user_rule_url=$(nvram get "adbybyrules_x$adbyby_user_rule_index" 2>/dev/null) || adbyby_user_rule_url=""
-			adbyby_user_rule_enabled=$(nvram get "adbybyrules_road_x$adbyby_user_rule_index" 2>/dev/null) || adbyby_user_rule_enabled=0
+			adbyby_user_rule_url=$(nvram get "adbybyrules_x$adbyby_user_rule_index" 2>/dev/null) || return $?
+			adbyby_user_rule_enabled=$(nvram get "adbybyrules_road_x$adbyby_user_rule_index" 2>/dev/null) || return $?
 			case "$adbyby_user_rule_enabled" in
 				''|0) ;;
 				*)

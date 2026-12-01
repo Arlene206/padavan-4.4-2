@@ -23,10 +23,15 @@ printf 'stale compiled cache\n' > "$DATA_PATH/user.bin"
 
 mock_mode=normal
 custom_url='https://rules.example/list.txt?source=a%26b&tag=stable'
+nvram_get_failure_key=
+nvram_get_failure_status=0
 nvram()
 {
     case "$1" in
         get)
+            if [ "$2" = "$nvram_get_failure_key" ]; then
+                return "$nvram_get_failure_status"
+            fi
             case "$2" in
                 adbybyrules_staticnum_x) printf '1\n' ;;
                 adbybyrules_x0) printf '%s\n' "$custom_url" ;;
@@ -107,6 +112,40 @@ grep -q '||local.example\^' "$DATA_PATH/user.txt" || fail "local rules were not 
 [ "$(stat -c '%a' "$DATA_PATH/user.txt")" = 644 ] || fail "published user rules mode changed"
 [ ! -e "$DATA_PATH/user.bin" ] || fail "stale compiled cache was not invalidated"
 before=$(cat "$DATA_PATH/user.txt")
+
+# A failed count read must not be mistaken for zero configured user rules.
+printf 'compiled cache sentinel\n' > "$DATA_PATH/user.bin"
+nvram_get_failure_key=adbybyrules_staticnum_x
+nvram_get_failure_status=42
+: > "$test_root/curl.log"
+if adbyby_prepare_user_rules; then
+    fail "NVRAM user rule count read failure was accepted"
+else
+    nvram_status=$?
+fi
+[ "$nvram_status" -eq 42 ] || fail "NVRAM user rule count read failure status changed"
+[ "$(cat "$DATA_PATH/user.txt")" = "$before" ] || fail "NVRAM user rule count read failure replaced last-good rules"
+[ "$(cat "$DATA_PATH/user.bin")" = "compiled cache sentinel" ] || fail "NVRAM user rule count read failure invalidated compiled cache"
+[ ! -s "$test_root/curl.log" ] || fail "NVRAM user rule count read failure reached curl"
+nvram_get_failure_key=
+
+# URL and enable-state failures must not silently skip a configured source.
+for failure_key in adbybyrules_x0 adbybyrules_road_x0; do
+    nvram_get_failure_key=$failure_key
+    nvram_get_failure_status=43
+    : > "$test_root/curl.log"
+    if adbyby_prepare_user_rules; then
+        fail "NVRAM user rule source read failure was accepted: $failure_key"
+    else
+        nvram_status=$?
+    fi
+    [ "$nvram_status" -eq 43 ] || fail "NVRAM user rule source read failure status changed: $failure_key"
+    [ "$(cat "$DATA_PATH/user.txt")" = "$before" ] || fail "NVRAM user rule source read failure replaced last-good rules: $failure_key"
+    [ "$(cat "$DATA_PATH/user.bin")" = "compiled cache sentinel" ] || fail "NVRAM user rule source read failure invalidated compiled cache: $failure_key"
+    [ ! -s "$test_root/curl.log" ] || fail "NVRAM user rule source read failure reached curl: $failure_key"
+done
+nvram_get_failure_key=
+rm -f "$DATA_PATH/user.bin"
 
 # Invalid schemes and whitespace are rejected before invoking curl; last-good survives.
 for invalid_url in 'http://rules.example/list.txt' 'https://rules.example/bad path.txt'; do

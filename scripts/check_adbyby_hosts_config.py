@@ -438,6 +438,12 @@ for marker in ("adbyby_create_private_stage_dir /tmp adbyby-user-rules",
 require("adbyby_user_rules_cache_is_usable" in prepare_user_transaction and
         "保留上一次完整规则" in prepare_user_transaction and "return 0" in prepare_user_transaction,
         "failed third-party fetches must preserve a last-good user.txt cache")
+for command in (
+        'adbyby_user_rules_count=$(nvram get adbybyrules_staticnum_x 2>/dev/null) || return $?',
+        'adbyby_user_rule_url=$(nvram get "adbybyrules_x$adbyby_user_rule_index" 2>/dev/null) || return $?',
+        'adbyby_user_rule_enabled=$(nvram get "adbybyrules_road_x$adbyby_user_rule_index" 2>/dev/null) || return $?'):
+    require(command in prepare_user_transaction,
+            "third-party user-rule NVRAM read failures must not become empty/disabled values")
 require("adbyby_prepare_user_rules_transaction" in prepare_user_rules,
         "user-rule staging must isolate umask and cleanup in a subshell")
 require('ADBYBY_DNSMASQ_AD_DIR="/etc/storage/dnsmasq-adbyby.d"' in source and
