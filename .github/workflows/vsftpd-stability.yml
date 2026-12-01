@@ -834,7 +834,8 @@ jobs:
           assert "ftp_acl_path_open_bounded_regular_file_at(" in acl_file_reader
           assert acl_file_reader.count("ftp_acl_path_verify_directory_identity(directory_path,") >= 3
           assert "read(fd, buffer + read_total, file_size - read_total)" in acl_file_reader
-          assert "errno == EINTR" in acl_file_reader
+          assert "read_errno = errno;" in acl_file_reader
+          assert "vsf_sysutil_io_retry_decision((int) read_size, read_errno" in acl_file_reader
           assert "final_stat.st_dev != stat_buf.st_dev" in acl_file_reader
           assert "final_stat.st_ino != stat_buf.st_ino" in acl_file_reader
           assert "final_stat.st_size != stat_buf.st_size" in acl_file_reader
