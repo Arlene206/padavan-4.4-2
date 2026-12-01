@@ -175,6 +175,8 @@ jobs:
               assert guard_pos < reset_pos
           assert "NFS start when mount ownership changes before state reset" in lifecycle_test
           assert "MUTATE_MOUNT_ON_TOUCH" in lifecycle_test
+          assert "trace_nfsd" in lifecycle_test
+          assert "does not inspect the injected mount table" in lifecycle_test
           assert "touch-mount-mutated" in lifecycle_test
           assert "refusing to reset NFS state" in start
           assert "func_process_presence rpcbind" in start

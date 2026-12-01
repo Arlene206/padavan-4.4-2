@@ -46,6 +46,13 @@
 - AI handoff #46574945774 failed again because `SESSION_HANDOFF.md` was missing the exact required phrase `Before context exhaustion`; it is now present in the cross-session mandate. Checker source confirms the required exact phrases are `# Cross-session execution mandate`, `one atomic main commit`, and `Before context exhaustion`.
 - Same-SHA Process #46574945855 and USB storage #46574945821 were IN_PROGRESS at last read; MiniUPnP select #46574945814, UDP #46574945928, NFQUEUE #46574945824, and 802.1x #46574945986 PASS. Current exact-SHA XY-C1 run is not present for `9d191db`; the previous `7de4635` XY-C1 #46574625239 must not be carried forward.
 
+
+
+## NFS regression diagnosis — trace enabled
+
+- The exact NFS regression failed again on `682f72d967d48461cb4726affddc18706d7ba937`: shell syntax passed, the injected `touch` hook marker and conflicting rpc_pipefs row were present in the fixture, yet `etab` was truncated and the mock `/proc/123/stat` read failed downstream. Thus the mount mutation is confirmed, but the generated NFS script's effective mount-table read/guard behavior is not. The test now asserts that the generated script references the fixture's `$tmp_dir/proc/mounts` and captures `sh -x` only for this case. Use the resulting trace to identify whether path rewrite, mount status parsing, or call ordering is wrong; do not weaken/remove the regression or claim the source fix works.
+- Exact 682 SHA AI handoff #46575198141 PASS; Process inventory #46575198318 PASS; 802.1x #46575198124 PASS; MiniUPnP select #46575198094 PASS; UDP #46575198227 PASS; NFQUEUE #46575198153 PASS. USB storage #46575198103 was still IN_PROGRESS. NFS #46575198165 FAIL. No XY-C1 run was triggered on 682 because this correction changed only test/workflow/docs; the production source SHA remains 7de46354c1081bbac302b4ab4ee588c23c9bffa5, whose XY-C1 #46574625239 was still IN_PROGRESS at last check.
+
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A meaningful exact-head Actions transition from PENDING to PASS/FAIL is checkpoint information. If all facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
