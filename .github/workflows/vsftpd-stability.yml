@@ -1335,6 +1335,8 @@ jobs:
           assert "ftp_storage_stop_needs_firewall_refresh(ftp_final_presence)" in stop_stor
           assert "FTP server did not stop cleanly" in stop_stor
           assert "stop_status = storage_service_stop_status_merge(stop_status, ftp_stop_status);" in stop_stor
+          assert stop_stor.count("stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);") == 6
+          assert "stop_status = -1;" not in stop_stor
           assert stop_stor.index("stop_ftp_locked(&ftp_final_presence)") < stop_stor.index(
               "ftp_storage_stop_needs_firewall_refresh(ftp_final_presence)"
           )

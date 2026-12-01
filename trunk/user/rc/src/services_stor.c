@@ -5036,20 +5036,24 @@ stop_stor_apps(void)
 #if defined (APP_FTPD)
 	int ftp_final_presence, ftp_stop_status;
 #endif
+#if defined (APP_NFSD) || defined (APP_SMBD) || defined (APP_MINIDLNA) || \
+    defined (APP_FIREFLY) || defined (APP_TRMD) || defined (APP_ARIA)
+	int group_stop_status;
+#endif
 	int stop_status = 0;
 	int firewall_status;
 
 #if defined (APP_NFSD)
-	if (stop_nfsd_locked() != 0) {
+	group_stop_status = stop_nfsd_locked();
+	if (group_stop_status != 0)
 		logmessage("Storage", "NFS server did not stop cleanly; storage removal must be aborted");
-		stop_status = -1;
-	}
+	stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);
 #endif
 #if defined (APP_SMBD)
-	if (stop_samba_locked(0) != 0) {
+	group_stop_status = stop_samba_locked(0);
+	if (group_stop_status != 0)
 		logmessage("Storage", "Samba server did not stop cleanly; storage removal must be aborted");
-		stop_status = -1;
-	}
+	stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);
 #endif
 #if defined (APP_FTPD)
 	ftp_stop_status = stop_ftp_locked(&ftp_final_presence);
@@ -5061,30 +5065,30 @@ stop_stor_apps(void)
 	need_restart_fw |= ftp_storage_stop_needs_firewall_refresh(ftp_final_presence);
 #endif
 #if defined (APP_MINIDLNA)
-	if (stop_dms_locked() != 0) {
+	group_stop_status = stop_dms_locked();
+	if (group_stop_status != 0)
 		logmessage("Storage", "storage removal must be aborted because MiniDLNA did not stop");
-		stop_status = -1;
-	}
+	stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);
 #endif
 #if defined (APP_FIREFLY)
-	if (stop_itunes_locked() != 0) {
+	group_stop_status = stop_itunes_locked();
+	if (group_stop_status != 0)
 		logmessage("Storage", "storage removal must be aborted because Firefly did not stop");
-		stop_status = -1;
-	}
+	stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);
 #endif
 #if defined (APP_TRMD)
 	need_restart_fw |= is_torrent_run();
-	if (stop_torrent_locked() != 0) {
+	group_stop_status = stop_torrent_locked();
+	if (group_stop_status != 0)
 		logmessage("Storage", "storage removal must be aborted because Transmission did not stop");
-		stop_status = -1;
-	}
+	stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);
 #endif
 #if defined (APP_ARIA)
 	need_restart_fw |= is_aria_run();
-	if (stop_aria_locked() != 0) {
+	group_stop_status = stop_aria_locked();
+	if (group_stop_status != 0)
 		logmessage("Storage", "storage removal must be aborted because Aria did not stop");
-		stop_status = -1;
-	}
+	stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);
 #endif
 
 	if (need_restart_fw) {

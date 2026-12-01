@@ -106,6 +106,11 @@ main(void)
 	/* Keep the earliest stop failure through group-stop aggregation. */
 	assert(storage_service_stop_status_merge(0, -2) == -2);
 	assert(storage_service_stop_status_merge(-2, -3) == -2);
+	assert(storage_service_stop_status_merge(
+		storage_service_stop_status_merge(0, -17), -23) == -17);
+	assert(storage_service_stop_status_merge(
+		storage_service_stop_status_merge(
+			storage_service_stop_status_merge(0, -31), -37), -41) == -31);
 
 	assert(!ftp_failed_start_may_leave_daemon(PROCESS_PRESENCE_ABSENT));
 	assert(ftp_failed_start_may_leave_daemon(PROCESS_PRESENCE_RUNNING));
