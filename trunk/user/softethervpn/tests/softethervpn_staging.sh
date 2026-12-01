@@ -16,10 +16,10 @@ fail()
 extract_helpers()
 {
   awk '
-    /^func_exec_dir_validate\(\)$/ || /^func_exec_dir_prepare\(\)$/ { capture = 1 }
+    /^func_exec_dir_validate\(\)$/ || /^func_exec_dir_prepare\(\)$/ || /^func_cleanup_config_stage\(\)$/ || /^func_save_config_if_present\(\)$/ { capture = 1 }
     capture { print }
     capture && /^}$/ { capture = 0; found++ }
-    END { if (found != 2) exit 1 }
+    END { if (found != 4) exit 1 }
   ' "$SOURCE" > "$HELPERS" || fail "could not extract runtime-directory helpers"
 }
 
@@ -106,6 +106,149 @@ fi
 [ "$(cat "$vpn_exec_dir")" = "sentinel-file" ] ||
   fail "non-directory path was modified"
 
+# Persistent config saves must publish complete private copies and preserve the last-good file on errors.
+vpn_conf="$TMP/persistent"
+vpn_exec_dir="$TMP/runtime-config"
+mkdir "$vpn_conf" "$vpn_exec_dir"
+printf 'new-runtime-config\n' > "$vpn_exec_dir/vpn_client.config"
+printf 'old-persistent-config\n' > "$vpn_conf/vpn_client.config"
+SOFTETHERVPN_TEST_FAIL_CP=0
+SOFTETHERVPN_TEST_FAIL_CHMOD=0
+SOFTETHERVPN_TEST_FAIL_MV=0
+SOFTETHERVPN_TEST_STAGE_MODE_LOG="$TMP/config-stage-modes.log"
+: > "$SOFTETHERVPN_TEST_STAGE_MODE_LOG"
+
+cp()
+{
+	if [ "$SOFTETHERVPN_TEST_FAIL_CP" = "1" ]; then
+		printf 'partial-copy\n' > "$2"
+		return 81
+	fi
+	command cp "$@"
+}
+chmod()
+{
+	if [ "$SOFTETHERVPN_TEST_FAIL_CHMOD" = "1" ]; then
+		return 82
+	fi
+	command chmod "$@"
+}
+mv()
+{
+	if [ "$SOFTETHERVPN_TEST_FAIL_MV" = "1" ]; then
+		return 83
+	fi
+	command mv "$@"
+}
+mkdir()
+{
+	if command mkdir "$@"; then
+		case "$1" in
+			"$vpn_conf"/.vpn_client.config.save.*)
+				if [ -n "$SOFTETHERVPN_TEST_STAGE_MODE_LOG" ]; then
+					/usr/bin/stat -c '%a' "$1" >> "$SOFTETHERVPN_TEST_STAGE_MODE_LOG" || return $?
+				fi
+				;;
+		esac
+	else
+		mkdir_status=$?
+		return "$mkdir_status"
+	fi
+}
+
+assert_no_config_stage()
+{
+	if find "$vpn_conf" -mindepth 1 -maxdepth 1 -type d -name '.vpn_client.config.save.*' -print | grep -q .; then
+		fail "private persistent-configuration staging directory leaked"
+	fi
+}
+
+func_save_config_if_present vpn_client.config || fail "atomic persistent-config save did not succeed"
+[ "$(cat "$vpn_conf/vpn_client.config")" = "new-runtime-config" ] ||
+	fail "successful save did not publish the runtime configuration"
+[ "$(/usr/bin/stat -c '%a' "$vpn_conf/vpn_client.config")" = "600" ] ||
+	fail "published persistent configuration is not mode 600"
+assert_no_config_stage
+
+# Simulate a partially written copy failure. The previous target must survive byte-for-byte.
+printf 'last-good-after-copy-failure\n' > "$vpn_conf/vpn_client.config"
+SOFTETHERVPN_TEST_FAIL_CP=1
+if func_save_config_if_present vpn_client.config; then
+	fail "accepted a partially failed configuration copy"
+fi
+SOFTETHERVPN_TEST_FAIL_CP=0
+[ "$(cat "$vpn_conf/vpn_client.config")" = "last-good-after-copy-failure" ] ||
+	fail "copy failure destroyed the last-good persistent configuration"
+assert_no_config_stage
+
+# A protection failure must also leave the previous target untouched.
+printf 'last-good-after-chmod-failure\n' > "$vpn_conf/vpn_client.config"
+SOFTETHERVPN_TEST_FAIL_CHMOD=1
+if func_save_config_if_present vpn_client.config; then
+	fail "accepted a persistent config chmod failure"
+fi
+SOFTETHERVPN_TEST_FAIL_CHMOD=0
+[ "$(cat "$vpn_conf/vpn_client.config")" = "last-good-after-chmod-failure" ] ||
+	fail "chmod failure destroyed the last-good persistent configuration"
+assert_no_config_stage
+
+# A failed final rename must not remove or truncate the last-good target.
+printf 'last-good-after-rename-failure\n' > "$vpn_conf/vpn_client.config"
+SOFTETHERVPN_TEST_FAIL_MV=1
+if func_save_config_if_present vpn_client.config; then
+	fail "accepted a persistent config publication failure"
+fi
+SOFTETHERVPN_TEST_FAIL_MV=0
+[ "$(cat "$vpn_conf/vpn_client.config")" = "last-good-after-rename-failure" ] ||
+	fail "rename failure destroyed the last-good persistent configuration"
+assert_no_config_stage
+
+# An existing symlink target is rejected without following or replacing its victim.
+printf 'persistent-symlink-victim\n' > "$TMP/persistent-victim"
+rm -f "$vpn_conf/vpn_client.config"
+ln -s "$TMP/persistent-victim" "$vpn_conf/vpn_client.config"
+if func_save_config_if_present vpn_client.config; then
+	fail "accepted a symlink persistent configuration target"
+fi
+[ -L "$vpn_conf/vpn_client.config" ] || fail "persistent symlink target was replaced"
+[ "$(cat "$TMP/persistent-victim")" = "persistent-symlink-victim" ] ||
+	fail "persistent symlink victim was modified"
+rm -f "$vpn_conf/vpn_client.config"
+assert_no_config_stage
+
+# Missing runtime configuration remains a no-op and preserves the persistent copy.
+printf 'last-good-without-runtime-source\n' > "$vpn_conf/vpn_client.config"
+rm -f "$vpn_exec_dir/vpn_client.config"
+func_save_config_if_present vpn_client.config || fail "missing runtime config was not treated as a no-op"
+[ "$(cat "$vpn_conf/vpn_client.config")" = "last-good-without-runtime-source" ] ||
+	fail "missing runtime config changed the persistent copy"
+printf 'new-runtime-config\n' > "$vpn_exec_dir/vpn_client.config"
+assert_no_config_stage
+
+# Exhaustion of all 32 private stage names must fail closed without changing the target.
+SOFTETHERVPN_TEST_STAGE_MODE_LOG=
+printf 'last-good-after-stage-exhaustion\n' > "$vpn_conf/vpn_client.config"
+attempt=0
+while [ "$attempt" -lt 32 ]; do
+	mkdir "$vpn_conf/.vpn_client.config.save.$attempt"
+	attempt=$((attempt + 1))
+done
+if func_save_config_if_present vpn_client.config; then
+	fail "allocated a configuration stage after all 32 names collided"
+fi
+[ "$(cat "$vpn_conf/vpn_client.config")" = "last-good-after-stage-exhaustion" ] ||
+	fail "stage-name exhaustion changed the last-good configuration"
+[ "$(find "$vpn_conf" -mindepth 1 -maxdepth 1 -type d -name '.vpn_client.config.save.*' | wc -l)" -eq 32 ] ||
+	fail "stage-name exhaustion changed a pre-existing collision"
+rm -rf "$vpn_conf"/.vpn_client.config.save.*
+
+[ "$(wc -l < "$TMP/config-stage-modes.log")" -eq 4 ] ||
+	fail "expected all four allocated config staging directories to be recorded"
+if grep -v '^700$' "$TMP/config-stage-modes.log" >/dev/null; then
+	fail "persistent configuration staging directory was not mode 700"
+fi
+assert_no_config_stage
+
 # Stop/save must validate the same private directory before consuming files.
 grep -F 'func_exec_dir_validate || return $?' "$SOURCE" >/dev/null ||
   fail "stop path does not validate runtime-directory ownership"
@@ -117,4 +260,4 @@ grep -F 'mkdir -p $vpn_exec_dir' "$SOURCE" >/dev/null &&
   fail "unsafe mkdir -p runtime staging remains"
 
 sh -n "$SOURCE"
-echo "SoftEther runtime symlink, ownership, permission and lifecycle staging regression: PASS"
+echo "SoftEther runtime symlink, ownership, permission and atomic persistent-config publication regression: PASS"

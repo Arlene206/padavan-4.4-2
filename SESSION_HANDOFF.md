@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. VSFTPD source/test checkpoint: `41fc5b70a2d630cb89f870d2026e96ea24177bd9`; roadmap size correction: `74afdf80d83f5d8512588de1f7dd44a1a29f0bee`. Continue on live `main` only.
+- Repository: `Arlene206/padavan-4.4-2`. Live `main` at resume: `5f25b27904fa1cb56b926661542b52d8ff5fae01`; active slice is atomic persistent SoftEther configuration publication. Continue on live `main` only.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -93,23 +93,23 @@
 
 ## Active task
 
-### Propagate ZeroTier Moon-removal recovery-directory cleanup failures
+### Make SoftEther persistent configuration saves atomic
 
-- `remove_moon()` commits the empty NVRAM identity and removes the signed Moon file/JSON, then removes its private `.moon-remove.*` directory containing hard-link recovery snapshots. Previously a failed final `rm -rf` was logged but the function still returned 0, hiding a failed cleanup postcondition.
-- The function now returns nonzero on that final cleanup failure. The committed file/NVRAM removal remains committed; the failed cleanup leaves the private recovery directory and both hard-link snapshots for recovery. A fault-injected regression verifies nonzero status, committed file/NVRAM state, and retained signed-file/JSON snapshots.
-- Parent main SHA `1228845fee9cdb7d6a5febedbc2ddca74df6572d`; exact-head ZeroTier lifecycle, AI, Process/NVRAM and XY-C1 checks for this source/test commit are pending. Hardware L4 remains NOT VERIFIED.
+- Parent main SHA: `5f25b27904fa1cb56b926661542b52d8ff5fae01`. The current `func_save_config_if_present()` removes the old persistent config before running `cp`, then chmods the destination in place. A disk-full/partial-copy error or chmod failure can destroy the last-good VPN configuration.
+- Replace destructive in-place publication with a bounded private staging directory inside `vpn_conf` (same filesystem): exclusive `mkdir` under `umask 077`, copy the runtime config, chmod the staged file to 0600, then atomic `mv` to the final path. Preserve the existing target until the full staged file is ready; reject symlink/non-regular targets and never recursively remove unexpected stage contents.
+- Add injected cp-partial-write, chmod and mv failures; verify each keeps the old target byte-for-byte, stage cleanup, mode 0700, symlink-victim protection, missing-source no-op and bounded collision exhaustion. Extend the existing SoftEther workflow, not a new parallel workflow.
 
 ## Verification boundary
 
-- Wireless AP schedule preflight parent `9dbe27efe9e3076271c2449d8065c7d7c86a5074` initially failed its inline source check; descendant `1228845fee9cdb7d6a5febedbc2ddca74df6572d` corrected the whitespace-compacted marker. Wireless radio state #46620256492 PASS and AI #46620256666 PASS. XY-C1 #46620256355 completed but Build/TRX/artifact steps were skipped on this documentation/checker-only descendant; no L3 claim.
-- Prior ZeroTier planet-import cleanup propagation on source/test SHA `b585247600a815618ef1d040dd2a5f48083a093a`: lifecycle #46618240040 PASS and AI #46618240013 PASS. The new Moon cleanup regression is a separate source/test slice.
-- The present Moon-removal cleanup change has not yet run on GitHub Actions. No L2/L3 or hardware L4 claim is made.
+- OpenVPN regression repair is green on parent `5f25b27904fa1cb56b926661542b52d8ff5fae01`: OpenVPN certificate #46637409336 PASS and AI handoff #46637409256 PASS. MiniUPnP UDP #46637409536, select #46637409576, NFQUEUE #46637409527 and 802.1x #46637409355 PASS. These are test/documentation checks, not an XY-C1 firmware result.
+- Previous SoftEther runtime-directory hardening on `1199fc29ad44ddcd0aadb682bbdf913c61018a91` passed SoftEther #46635655503, Process #46635655516 and AI #46635655607. That regression covered private runtime directory ownership/mode and lifecycle preflight only; it did not cover atomic persistent config publication.
+- Exact SoftEther/Process/AI/XY-C1 results for this config-save fix are PENDING until queried by its exact commit SHA. L2 requires the new fault-injection regression to PASS; L3 requires Build XY-C1, TRX verification and artifact upload to PASS on one production-input SHA. Hardware L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head ZeroTier lifecycle and AI results for the Moon cleanup change; read logs if either fails. Confirm Process/NVRAM results and exact XY-C1 Build, TRX and artifact steps before any L3 claim.
-2. If the cleanup regression fails, check whether the `rm` mock intercepted only `.moon-remove.*` and that both snapshots remain; do not weaken the postcondition.
-3. Continue the next independent P1 stability/security source fix after the exact-head results; leave `backup/pre-plugin-overhaul-2026-11-14` unchanged.
+1. Fetch live `main` and inspect exact-SHA SoftEther runtime staging, Process inventory, AI handoff and XY-C1 Actions for the atomic config-save change; read any failed step logs.
+2. Confirm every injected copy/chmod/rename failure preserves the prior config and leaves no private staging directory. Inspect the XY-C1 Build, TRX and artifact steps on the same production SHA before claiming L3.
+3. Continue the next independent P1 stability/security source repair; keep `backup/pre-plugin-overhaul-2026-11-14` read-only.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

@@ -151,12 +151,49 @@ func_copy_config_if_present()
 	fi
 }
 
+func_cleanup_config_stage()
+{
+	cleanup_stage_file=$1
+	cleanup_stage_dir=$2
+	cleanup_status=0
+
+	if rm -f "$cleanup_stage_file"; then
+		:
+	else
+		cleanup_status=$?
+	fi
+	if rmdir "$cleanup_stage_dir"; then
+		:
+	else
+		cleanup_dir_status=$?
+		if [ "$cleanup_status" -eq 0 ]; then
+			cleanup_status=$cleanup_dir_status
+		fi
+	fi
+	return "$cleanup_status"
+}
+
 func_save_config_if_present()
 {
 	config_name=$1
 	config_source="$vpn_exec_dir/$config_name"
 	config_target="$vpn_conf/$config_name"
+	config_stage_dir=
+	config_stage_file=
+	config_attempt=0
 
+	case "$config_name" in
+		vpn_client.config|vpn_server.config)
+			;;
+		*)
+			func_log "refusing unsupported persistent configuration name: $config_name"
+			return 1
+			;;
+	esac
+	if [ -L "$vpn_conf" ] || [ ! -d "$vpn_conf" ]; then
+		func_log "refusing unsafe persistent configuration directory: $vpn_conf"
+		return 1
+	fi
 	if [ -L "$config_source" ] ||
 	   { [ -e "$config_source" ] && [ ! -f "$config_source" ]; }; then
 		func_log "refusing unsafe runtime configuration source: $config_source"
@@ -165,34 +202,80 @@ func_save_config_if_present()
 	if [ ! -f "$config_source" ]; then
 		return 0
 	fi
-	if [ -L "$config_target" ] || [ -f "$config_target" ]; then
-		if rm -f "$config_target"; then
-			:
-		else
-			config_status=$?
-			func_log "cannot replace persistent configuration (status=$config_status): $config_target"
-			return "$config_status"
-		fi
-	elif [ -e "$config_target" ]; then
-		func_log "refusing non-file persistent configuration target: $config_target"
+	if [ -L "$config_target" ] ||
+	   { [ -e "$config_target" ] && [ ! -f "$config_target" ]; }; then
+		func_log "refusing unsafe persistent configuration target: $config_target"
 		return 1
 	fi
-	if cp -f "$config_source" "$config_target"; then
+
+	# Keep the last-good target intact until a complete private copy is ready.
+	# Staging below vpn_conf guarantees the final rename stays on one filesystem.
+	while [ "$config_attempt" -lt 32 ]; do
+		config_stage_dir="$vpn_conf/.$config_name.save.$config_attempt"
+		if (umask 077; mkdir "$config_stage_dir" 2>/dev/null); then
+			break
+		else
+			config_status=$?
+			if [ ! -e "$config_stage_dir" ] && [ ! -L "$config_stage_dir" ]; then
+				func_log "cannot allocate private configuration staging directory (status=$config_status)"
+				return "$config_status"
+			fi
+		fi
+		config_attempt=$((config_attempt + 1))
+	done
+	if [ "$config_attempt" -ge 32 ]; then
+		func_log "cannot allocate a free private configuration staging directory: $vpn_conf"
+		return 1
+	fi
+
+	config_stage_file="$config_stage_dir/$config_name"
+	if cp -f "$config_source" "$config_stage_file"; then
 		:
 	else
 		config_status=$?
-		func_log "cannot save runtime configuration (status=$config_status): $config_target"
+		if func_cleanup_config_stage "$config_stage_file" "$config_stage_dir"; then
+			:
+		else
+			config_cleanup_status=$?
+			func_log "cannot clean failed configuration staging directory (status=$config_cleanup_status): $config_stage_dir"
+		fi
+		func_log "cannot stage runtime configuration (status=$config_status): $config_target"
 		return "$config_status"
 	fi
-	if chmod 600 "$config_target"; then
+	if chmod 600 "$config_stage_file"; then
+		:
+	else
+		config_status=$?
+		if func_cleanup_config_stage "$config_stage_file" "$config_stage_dir"; then
+			:
+		else
+			config_cleanup_status=$?
+			func_log "cannot clean unprotected configuration staging directory (status=$config_cleanup_status): $config_stage_dir"
+		fi
+		func_log "cannot protect staged persistent configuration (status=$config_status): $config_target"
+		return "$config_status"
+	fi
+	if mv -f "$config_stage_file" "$config_target"; then
+		:
+	else
+		config_status=$?
+		if func_cleanup_config_stage "$config_stage_file" "$config_stage_dir"; then
+			:
+		else
+			config_cleanup_status=$?
+			func_log "cannot clean unpublished configuration staging directory (status=$config_cleanup_status): $config_stage_dir"
+		fi
+		func_log "cannot publish persistent configuration (status=$config_status): $config_target"
+		return "$config_status"
+	fi
+	if func_cleanup_config_stage "$config_stage_file" "$config_stage_dir"; then
 		return 0
 	else
 		config_status=$?
-		func_log "cannot protect persistent configuration (status=$config_status): $config_target"
+		func_log "configuration was published but its private staging directory could not be removed (status=$config_status): $config_stage_dir"
 		return "$config_status"
 	fi
 }
-
 func_start(){
 	if [ -L "$vpn_ro_dir" ] || [ ! -d "$vpn_ro_dir" ] ||
 	   [ -L "$vpn_ro_dir/$1" ] || [ ! -f "$vpn_ro_dir/$1" ]; then

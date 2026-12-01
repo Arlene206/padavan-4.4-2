@@ -1,3 +1,11 @@
+## 2026-12-01 — Preserve last-good SoftEther configuration on save failures
+
+- `func_save_config_if_present()` deleted the existing `/etc/storage/softethervpn/*.config` before copying the runtime file. A partial `cp` failure or later chmod error therefore destroyed the last-good persistent configuration and could leave a truncated or unprotected replacement.
+- Stage each supported config in a bounded exclusive `mkdir` directory below the same persistent parent under `umask 077`; copy, enforce mode 0600, then publish with same-filesystem `mv`. The old target remains untouched until the complete staged file is ready. Reject symlink/non-regular targets and report cleanup failures without deleting unrelated stage contents.
+- Extend the existing SoftEther workflow regression with successful atomic publication, mode-0700 stage verification, partial-copy/chmod/rename fault injection, last-good preservation, symlink-victim protection, missing-source no-op and 32-name exhaustion. Parent main `5f25b27904fa1cb56b926661542b52d8ff5fae01`; exact SoftEther/Process/AI/XY-C1 Actions pending. OpenVPN exact workflow #46637409336 and AI handoff #46637409256 PASS on that parent; no L3/L4 claim.
+
+---
+
 ## 2026-12-01 — Correct escaped find grouping in OpenVPN DH leak assertion
 
 - OpenVPN exact run #46637219134 on `265dfbc8e54dff03a09d77cd3ecb9170d61ce9de` passed the production shell syntax check and reached the helper tests, then Bash rejected the DH staging leak assertion: the committed test contained two literal backslashes before each grouped `find` expression, making the shell parse the parenthesis as an unexpected token.
