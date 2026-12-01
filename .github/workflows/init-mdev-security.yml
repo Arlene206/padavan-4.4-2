@@ -352,34 +352,37 @@ jobs:
           assert "Build and run PID 1 exact child-reap policy regression" in workflow
           assert "-I trunk/user/rc/src" in workflow
 
-          for token in ("mkstemp(", "INIT_MDEV_CONFIG_FCHMOD(fd, 0644)", 'fdopen(fd, "w")',
-                        "ferror(fp)", "fflush(fp)", "config_file_sync_fd(fileno(fp))",
-                        "fclose(fp)", "rename(staged_path, path)",
-                        "init_mdev_config_remove_staged(staged_path)"):
+          for token in ("config_file_open_parent_dir(",
+                        "config_file_create_staged_at(",
+                        "INIT_MDEV_CONFIG_FCHMOD(fd, 0644)", 'fdopen(fd, "w")',
+                        "ferror(fp)", "fflush(fp)",
+                        "config_file_sync_fd(fileno(fp))", "fclose(fp)",
+                        "renameat(stage->directory_fd",
+                        "config_file_sync_fd(stage->directory_fd)",
+                        "config_file_unlink_staged_at(stage->directory_fd",
+                        "init_mdev_config_remove_staged(stage)"):
               assert token in helper, token
-          assert "INIT_MDEV_CONFIG_UNLINK(staged_path)" in helper
-          assert "unlink(staged_path)" not in helper
-          assert "init_mdev_config_remove_staged(staged_path)" in mdev
+          assert "mkstemp(" not in helper
+          assert "rename(" not in helper
+          assert "config_file_sync_parent(" not in helper
+          assert "unlink(" not in helper
+          assert "init_mdev_config_remove_staged(&staged)" in mdev
           assert "mdev configuration stage cleanup remains pending" in mdev
           assert "mdev configuration publication cleanup remains pending" in mdev
           assert "INIT_MDEV_CONFIG_FSYNC" not in helper
           assert "sync_result = INIT_MDEV_CONFIG_FSYNC" not in helper
 
           assert '#include "config_file_sync.h"' in helper
-          assert "INIT_MDEV_CONFIG_SYNC_PARENT(path)" in helper
-          assert helper.index("rename(staged_path, path)") < helper.index(
-              "if (!saved_errno && INIT_MDEV_CONFIG_SYNC_PARENT(path) != 0)"
-          )
-          assert "config_file_sync_parent(path)" in helper
+          assert "O_RDONLY | O_DIRECTORY | O_NOFOLLOW" in sync_helper
+          assert "O_EXCL | O_NOFOLLOW" in sync_helper
           assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES 8U" in sync_helper
           assert "status = CONFIG_FILE_SYNC_FSYNC(fd);" in sync_helper
           assert "status == 0 || errno != EINTR" in sync_helper
           assert "interruptions >= CONFIG_FILE_SYNC_MAX_EINTR_RETRIES" in sync_helper
-          assert "O_RDONLY | O_DIRECTORY | O_NOFOLLOW" in sync_helper
           for token in ("parent_sync_calls == 1", "parent_sync_error = EIO",
-                        "directory-sync-error", "config_file_sync_parent(missing_parent_path) < 0",
-                        "config_file_sync_parent(symlink_target_path) < 0",
-                        "parent_sync_calls == 2"):
+                        "directory-sync-error", "parent_sync_calls == 2",
+                        "parent_sync_calls == 3", "symlink(external_directory, race_directory)",
+                        "external-policy", "pinned-parent-policy"):
               assert token in test, token
           for token in ("umask(0000)", "st_mode & 0777", "0644",
                         "old-policy", "new-policy", "blocked_path",
@@ -389,8 +392,8 @@ jobs:
                         "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES",
                         "fsync_calls - calls_before_publish == 4",
                         "fchmod_failures = 1", "unlink_failures = 1",
-                        "init_mdev_config_remove_staged(failed_stage)",
-                        "init_mdev_config_remove_staged(staged_path)"):
+                        "init_mdev_config_remove_staged(&stage)",
+                        "stage.directory_fd", "stage.stage_name"):
               assert token in test, token
 
           main_loop = body(init, "init_main_loop(void)")

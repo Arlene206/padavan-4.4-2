@@ -1,3 +1,10 @@
+## 2026-12-01 — Align mdev security source contract with pinned-dirfd publication
+
+- Exact mdev-security run #46734467583 on SHA 1cd3c230cca7dcdf20806812d0f557143f828f5b compiled and ran the GNU89/Werror/ASan/UBSan C regression, including parent-path-swap, but failed the later Python source contract at the obsolete mkstemp assertion.
+- The production helper now deliberately uses no-follow parent directory descriptors, openat stage creation, renameat publication and directory-fd fsync. The checker still required the removed pathname-based implementation.
+- This checker-only follow-up replaces stale pathname assertions with descriptor ownership, O_EXCL|O_NOFOLLOW, pinned rename/fsync and path-swap isolation assertions. It does not modify firmware source or C tests. Exact-head checker rerun pending.
+
+---
 ## 2026-12-01 — Pin PID 1 mdev config staging and publication to one parent dirfd
 
 - Exact prior main `709d2d054c379a7290aefe98f8574857781e66a9`: Process inventory/lifecycle #46731751123 PASS (120/120), AI handoff #46731751029 PASS (7/7), 802.1x PASS and MiniUPnP UDP/select/NFQUEUE PASS.

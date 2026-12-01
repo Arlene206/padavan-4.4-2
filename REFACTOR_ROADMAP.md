@@ -1,3 +1,10 @@
+## 2026-12-01 — Align mdev security checker with pinned parent dirfd
+
+- Exact-head mdev host C regression on 1cd3c230cca7dcdf20806812d0f557143f828f5b completed, but its Python source contract still demanded pathname-based mkstemp/rename and parent reopening after publication.
+- Replace stale assertions with checks for no-follow parent fd resolution, exclusive stage creation, pinned renameat, directory-fd fsync and the parent-path-swap regression.
+- Checker/docs-only correction; exact-head mdev-security rerun is pending. No additional firmware L3 or physical-router L4 evidence is claimed.
+
+---
 ## 2026-11-30 — Record exact L2/L3 evidence for BusyBox extraction, RAETH and infosvr
 
 - Empty symlink-target guard SHA 7eb408b: storage hotplug #46532494245 and AI handoff #46532494251 PASS; XY-C1 #46532494287 Build, TRX and artifact upload PASS (artifact 15432697604, 12,878,002 bytes). Process inventory/fail-closed and HTTPD regression PASS; the independent NVRAM audit #46532494318 was cancelled, not counted as PASS.

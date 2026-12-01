@@ -120,13 +120,13 @@
 
 ## Active task
 
-### P2 — Pin PID 1 mdev configuration publication to its verified parent directory
+### P2 — Validate PID 1 mdev pinned-parent publication end-to-end
 
-- Previous main `709d2d054c379a7290aefe98f8574857781e66a9` passed Process inventory/lifecycle #46731751123 (120/120) and AI handoff contract #46731751029 (7/7); 802.1x and all three MiniUPnP regressions also passed. The SCUTClient/VLMCSd/MentoHUST lifecycle-fixture migration is closed.
-- Source review found a privileged publication TOCTOU in `init_mdev_config_file.h`: `mkstemp(path)` and `rename(staged_path,path)` followed mutable pathnames, then the parent was reopened only after rename for directory fsync. Parent-path replacement during the transaction could redirect PID 1's publication.
-- THIS COMMIT adopts shared dirfd primitives end-to-end: no-follow parent resolution, exclusive `openat()` stage creation, `renameat()` through the pinned directory descriptor, and fsync of that same descriptor. The host regression renames the original parent and replaces its former pathname with a symlink before publish; output must land under the moved original directory while the symlink target retains its original contents.
-- Exact-head PID 1 mdev security Actions plus Process/AI integration checks are pending. No local checkout is available, so no local compilation/test is claimed. Physical-router L4 remains unverified.
-
+- Commit 1cd3c230cca7dcdf20806812d0f557143f828f5b changed mdev publication to retain a no-follow parent dirfd, create the stage with exclusive openat, use renameat, and fsync the same directory fd. Its parent-path-swap C regression compiles and executes before the Python source contract.
+- Exact-head mdev-security run #46734467583 failed only in stale Python source assertions at the former mkstemp/pathname publication contract (AssertionError: mkstemp(). The updated GNU89/Werror/ASan/UBSan C test step had already completed successfully; the checker had not been aligned to the new descriptor-based implementation.
+- THIS COMMIT updates the checker to require dirfd staging, no-follow/exclusive open, renameat, directory-fd fsync, and path-swap isolation instead of removed pathname-based APIs. It does not change production source or the mdev C test.
+- On exact SHA 1cd3c230cca7dcdf20806812d0f557143f828f5b, AI handoff #46734467468, Process inventory #46734467074, HTTPD #46734467488, DNSMasq #46734467271, DNS Forwarder #46734467270, notification queue #46734467123, NFQUEUE #46734467217, UDP #46734467707, select #46734467378 and 802.1x #46734467639 passed. Process umbrella #46734467434, XY-C1 #46734467082, NVRAM audit #46734467495 and USB storage #46734467814 were still running at the last poll. XY-C1 is not yet claimed.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; physical-router L4 remains unverified.
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
 - `ppp_options_write_text()` serializes first and then applies the PPPD 2.4.7 `getword()`-compatible reserved-`ipparam` guard. The scanner handles quote-only-at-token-start, closing-quote word termination, adjacent suffix parsing and legacy `key=value` delimiters without misclassifying serializer-escaped backslash data.
@@ -194,10 +194,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head `PID 1 hotplug policy publication contract` and its GNU89 `-Wall -Wextra -Werror` plus ASan/UBSan results; specifically verify the parent-path-swap regression passes.
-2. Inspect Process inventory and AI handoff Actions on the same SHA. Fix the first real failure without weakening no-follow parent resolution, pinned `renameat()`, stage-ownership cleanup or durability checks.
-3. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` SHA `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only. Physical-router L4 remains unverified.
-
+1. Confirm the corrected mdev-security regression on exact main head passes both descriptor-pinned C test and updated Python source contract.
+2. Check Process, NVRAM, USB storage, XY-C1 and AI handoff Actions attached to that exact SHA; distinguish host PASS from firmware Build/TRX/artifact PASS.
+3. If a run fails, inspect its first failing step and logs. Preserve no-follow parent resolution, exclusive stage ownership, renameat on the pinned directory fd, and directory fsync durability. Keep the frozen backup SHA 72f4f157a084f8184b9597ca5bf334b8080e5807 read-only.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
