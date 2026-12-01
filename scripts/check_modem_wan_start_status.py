@@ -1290,11 +1290,13 @@ assert "rc_notify_merge_action_result(0, EBUSY) == -1" in notify_test
 assert "rc_notify_merge_action_result(0, EIO) == -1" in notify_test
 
 
-ftp_fw = compact(body(STORAGE_SOURCE, "control_ftp_fw(int is_run_before)"))
+ftp_fw = compact(body(STORAGE_SOURCE, "control_ftp_fw(void)"))
+assert "int final_presence = is_ftp_run();" in ftp_fw
+assert "ftp_stop_should_reconcile_firewall(final_presence)" in ftp_fw
 assert "return restart_firewall();" in ftp_fw
-assert "int control_ftp_fw(int is_run_before);" in HEADER
+assert "int control_ftp_fw(void);" in HEADER
 ftp_restart = compact(body(STORAGE_SOURCE, "restart_ftpd(void)"))
-assert "firewall_status = control_ftp_fw(is_run_before);" in ftp_restart
+assert "firewall_status = control_ftp_fw();" in ftp_restart
 assert "rc_first_service_start_status(start_status, firewall_status)" in ftp_restart
 for signature in ("restart_torrent(void)", "restart_aria(void)", "stop_stor_apps(void)", "start_stor_apps(void)"):
     service_body = compact(body(STORAGE_SOURCE, signature))

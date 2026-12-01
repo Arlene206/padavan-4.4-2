@@ -933,16 +933,17 @@ require("status = rc_first_service_start_status(status, ENOENT);" in daemon_resu
 # Firewall refresh decisions must not depend on lossy NVRAM match helpers.
 # The shared policy includes presence transitions plus confirmed final absence,
 # so an explicit stop also clears stale mappings after an earlier daemon crash.
-ftp_firewall = body(storage, "control_ftp_fw(int is_run_before)")
-ftp_reconcile = body(ftp_policy, "ftp_firewall_reconcile_needed(")
-require("ftp_firewall_reconcile_needed(is_run_before, is_run_after)" in ftp_firewall and
+ftp_firewall = body(storage, "control_ftp_fw(void)")
+ftp_start_reconcile = body(ftp_policy, "ftp_start_firewall_reconcile_needed(")
+require("int final_presence = is_ftp_run();" in ftp_firewall and
+        "ftp_stop_should_reconcile_firewall(final_presence)" in ftp_firewall and
         "return restart_firewall();" in ftp_firewall and
         'nvram_match("' not in ftp_firewall,
-        "FTP firewall control must invoke the shared checked reconciliation policy")
-require("storage_service_process_presence_changed(before, after)" in ftp_reconcile and
-        "ftp_stop_should_reconcile_firewall(after)" in ftp_reconcile and
-        "ftp_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT" in ftp_test,
-        "FTP reconciliation policy and absent-to-absent regression must remain linked")
+        "FTP stop cleanup must recheck current process presence before shared firewall/UPnP reconciliation")
+require("storage_service_process_presence_changed(before, after)" in ftp_start_reconcile and
+        "ftp_stop_should_reconcile_firewall(after)" in ftp_start_reconcile and
+        "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT" in ftp_test,
+        "FTP startup reconciliation and absent-state regression must remain linked")
 for signature, label in (("restart_torrent(void)", "Transmission"),
                          ("restart_aria(void)", "Aria")):
     restart_body = body(storage, signature)
@@ -973,11 +974,11 @@ require("ftp_stop_status = stop_ftp_locked(&ftp_final_presence);" in storage_sto
         "storage FTP stop must preserve detailed failure and reconcile only after final confirmed absence")
 require("ftp_run_before = is_ftp_run();" in storage_start and
         "ftp_run_after = is_ftp_run();" in storage_start and
-        "ftp_firewall_reconcile_needed(ftp_run_before, ftp_run_after)" in storage_start and
+        "ftp_start_firewall_reconcile_needed(ftp_run_before, ftp_run_after)" in storage_start and
         storage_start.index("ftp_run_before = is_ftp_run();") <
         storage_start.index("service_status = run_ftp();") <
         storage_start.index("ftp_run_after = is_ftp_run();") <
-        storage_start.index("ftp_firewall_reconcile_needed(ftp_run_before, ftp_run_after)"),
+        storage_start.index("ftp_start_firewall_reconcile_needed(ftp_run_before, ftp_run_after)"),
         "storage FTP startup must reconcile the checked before/after process inventory")
 require("is_torrent_run() != PROCESS_PRESENCE_ABSENT" in storage_start and
         "is_aria_run() != PROCESS_PRESENCE_ABSENT" in storage_start,
