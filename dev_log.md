@@ -1,3 +1,13 @@
+## 2026-12-02 07:35 CST (UTC+8) — Fail closed on watchdog wireless reload-marker read errors
+
+- Production SHA e6bb9353c9321c896ce2f9a98ce7dd4ced8ec723 replaces the watchdog's lossy radio-enable and guest-schedule getters with checked status-bearing APIs. Radio/guest NVRAM or clock errors preserve cached state; guest-read failures do not synthesize an ON notification, and rc.c skips guest control when the checked schedule target is unavailable.
+- The first exact watchdog run #46770333682 failed only because the legacy NTP lifecycle checker still expected four inline radio/guest notifications inside svc_timecheck(). Checker-only SHA d4f945496828e6b4c4bd1879b4a7c0de1cec1c88 updated it to inspect the extracted per-band helper; exact watchdog #46770713831 PASS.
+- A follow-up review found reload_svc_wl/rt still used lossy nvram_match(). Latest production SHA ea68cca2d211c0edba5694b0312503c51e1b0f56 now reads the marker with watchdog_nvram_read_int_status(), rejects non-boolean values and preserves the cache/marker on any read error. Added GNU89/ASan/UBSan regression coverage for EIO, EACCES and invalid marker values; strengthened the watchdog and NTP source contracts.
+- Exact ea68 Actions PASS: watchdog #46770973809 (all policy binaries + fail-closed source integration), NVRAM #46770973896, Process inventory #46770973909, Process umbrella #46770973901, DNSMasq #46770973752, HTTPD authentication #46770973808 and AI docs #46770973827. Exact XY-C1 #46770973779 detected production changes and was still building at last poll; Build in progress, TRX and artifact pending. L3 is not yet claimed.
+- Earlier completed validations: WAN GPIO production SHA 80877f2e07f699e9ebfd52d95ebf81832bce968c passed GPIO #46766447922, NVRAM #46766447952, Process inventory #46766448254 and XY-C1 #46766447773 Build/TRX/artifact. Wireless manual guest checker fix #46770483141 PASS.
+- Next action: inspect exact XY-C1 #46770973779 to completion; require Build, TRX and artifact success on the same ea68 SHA, then continue remaining watchdog NVRAM/status consumers outside the checked scheduler path. No local build or physical-router L4 claim.
+
+---
 ## 2026-12-02 07:12 CST (UTC+8) — Repair stale manual guest toggle source contract
 
 - Exact Wireless run #46766185687 on SHA `86e6eea7f50df51b31fda8df84ebbaa26090c556` passed the compiled C regressions, AP-client probe contract, radio aggregate checks and other earlier assertions, then failed in the standalone manual guest NVRAM step. That step still expected the old `wireless_radio_nvram_flag_change_status()` helper and omitted the now-required `guest_on = target_guest_on` assignment and unified checked wrapper result.

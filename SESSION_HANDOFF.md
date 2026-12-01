@@ -2,17 +2,14 @@
 
 ## Current repository state
 
-- Current main before the checker-only repair: `80877f2e07f699e9ebfd52d95ebf81832bce968c`; production WAN GPIO fix is commit `80877f2e07f699e9ebfd52d95ebf81832bce968c` (parent `86e6eea7f50df51b31fda8df84ebbaa26090c556`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- WAN GPIO button state: source now uses checked `get_interface_flags()` and fail-closed unknown-state policy; GPIO #46766447922 PASS including policy compile/run and checker. Exact XY-C1 #46766447773 is IN_PROGRESS; Build/TRX/artifact pending. No L3 claim yet.
-- Exact Wireless #46766185687 on ancestor `86e6eea7f50df51b31fda8df84ebbaa26090c556` failed only in the standalone manual guest AP source contract: the checker expected the obsolete change-only helper while production now uses checked target resolution and stores the resolved target. The compile regressions and preceding source assertions passed; this is a stale checker contract, not a C compile failure. The checker correction is committed in THIS COMMIT and its exact Wireless rerun must be inspected.
-- AP-client reconnect probe preservation: production SHA `84f450f355b6c03b616cd256ab420d6a18f1f3eb`; Wireless #46760219579, Process inventory #46760219152, Process lifecycle #46760219593, NVRAM #46760219607 and HTTPD #46760219309 PASS; exact XY-C1 #46760219051 passed Build/TRX/artifact (artifact #15548222800, 12,893,277 bytes). L3 VERIFIED; physical-router L4 not verified.
-- IPTV VLAN proxy transition: production SHA `252aa079b12d67bba5f71b4c7fee57bec8b49632`; Firewall #46759839901, WAN DHCP #46759840066 and WAN route #46759839875 PASS; exact XY-C1 #46759704137 passed Build/TRX/artifact (artifact #15547328276, 12,893,321 bytes). L3 VERIFIED; physical-router L4 not verified.
-- VgaClamp NVRAM/driver-result handling: production SHA `5c553b15f9a1bb4275df221db645335055af0c7a`; all recorded Wireless/AI/HTTPD/Process/NVRAM/USB/iNIC/watchdog/restart/MiniUPnP/802.1x checks passed; exact XY-C1 #46764164552 passed Build/TRX/artifact. L3 VERIFIED; physical-router L4 not verified.
-- Prior GPIO Wi-Fi radio/guest toggles use checked helpers and target-resolving NVRAM snapshots. The recent Wireless workflow exposed a second stale source contract after the earlier wrapper assertion was repaired; the exact current contract repair is committed in THIS COMMIT.
-- Remaining conservative iNIC branch: `net_lan.c:is_interface_up(IFNAME_INIC_MAIN)` gates only optional `phy_isolate_inic(0)` de-isolation after successful VLAN configuration. Skipping it on UNKNOWN remains intentional fail-safe behavior; do not change without a concrete availability defect.
-- Next source audit after exact-SHA verification: watchdog NVRAM state snapshot. `watchdog.c::svc_timecheck()` uses lossy radio-enable accessors; `is_guest_allowed_wl/rt()` can collapse guest-enable read errors in watchdog and `rc.c`. Preserve scheduler cache and never treat negative guest status as ON on read error.
-- Keep complete-tree atomic commits, exact-parent compare-and-swap with `force:false`, no branches/PRs/force pushes. Validation is based on exact-SHA Actions; no local checkout is available.
-
+- Live main: ea68cca2d211c0edba5694b0312503c51e1b0f56. Frozen read-only backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807. No branch/PR/force-push was created.
+- WAN GPIO toggle probe is L3 VERIFIED on production SHA 80877f2e07f699e9ebfd52d95ebf81832bce968c: GPIO #46766447922, NVRAM #46766447952 and Process inventory umbrella #46766448254 passed; exact XY-C1 #46766447773 passed Build XY-C1, TRX verification and artifact upload. Physical-router L4 remains unverified.
+- Standalone manual guest AP source-contract repair is verified: Wireless #46770483141 PASS on checker SHA c6462784d97b83108711ac677eaf667f7fd253b7. Its XY-C1 #46770483090 was host-only and skipped Build/TRX/artifact because this checker-only commit did not change firmware inputs.
+- Watchdog wireless scheduler source commit e6bb9353c9321c896ce2f9a98ce7dd4ced8ec723 replaces lossy radio/guest getters with checked status-bearing readers. Radio/guest transitions preserve cached state on read errors; guest read errors cannot be converted to an ON event in watchdog or RC notification handling.
+- Checker follow-up d4f945496828e6b4c4bd1879b4a7c0de1cec1c88 updates the old NTP lifecycle source contract to inspect the extracted checked per-band helper. Its exact watchdog run #46770713831 PASS. Earlier #46770333682 failed on a stale source-contract assertion; the GNU89/ASan/UBSan policy tests and implementation source were not the failure.
+- Follow-up production commit ea68cca2d211c0edba5694b0312503c51e1b0f56 also replaces the remaining lossy reload_svc_wl/rt nvram_match() with checked integer reads and strict 0/1 marker validation. A marker read error or malformed value preserves cache state and retries; regression coverage and source-contract assertions were added.
+- Exact ea68 host/source Actions PASS: watchdog signal lifecycle #46770973809 (including wireless cache and fail-closed integration tests), NVRAM audit #46770973896, Process inventory #46770973909, Process umbrella #46770973901, DNSMasq #46770973752, HTTPD authentication #46770973808 and AI handoff #46770973827. Exact XY-C1 #46770973779 passed production-input detection and is IN_PROGRESS at Build XY-C1; TRX verification and artifact upload remain PENDING. Do not claim L3 until all three exact-SHA steps pass.
+- No local build or physical router test is claimed. Firmware verification is based on exact-SHA GitHub Actions only.
 
 # Cross-session execution mandate
 
@@ -129,16 +126,18 @@
 
 ## Active task
 
-### P1 — Verify WAN GPIO fail-closed toggle and complete the guest checker repair
+### P1 — Complete checked watchdog wireless scheduler L3 verification
 
-- Production commit `80877f2e07f699e9ebfd52d95ebf81832bce968c` replaces the lossy boolean interface probe in `ez_action_wan_toggle()` with checked flags and no-action-on-UNKNOWN policy. GPIO Actions #46766447922 PASS, including the new GNU89/ASan/UBSan policy test and source-order check. Exact XY-C1 #46766447773 remains IN_PROGRESS; require Build, TRX verification and artifact upload on this SHA before L3.
-- Wireless #46766185687 failed on ancestor `86e6eea7f50df51b31fda8df84ebbaa26090c556` because the standalone manual guest NVRAM checker still expected the old change-only helper. THIS COMMIT updates it to check the target-resolving helper, the resolved value assignment, error/no-op ordering and both control paths. Inspect the exact Wireless run triggered by this checker repair; no PASS yet.
-- Other exact 808 checks observed: AI handoff #46766447978, MiniUPnP UDP/NFQUEUE/select #46766448182/#46766447911/#46766448037, 802.1x #46766448015, GPIO #46766447922 and Process lifecycle #46766447947 completed SUCCESS. NVRAM #46766447952, Process inventory umbrella #46766448254 and XY-C1 #46766447773 were still in progress at the last poll.
-- All checks for this WAN slice are either host PASS or firmware PENDING; do not claim L3 until the exact XY-C1 Build/TRX/artifact steps pass. Physical-router L4 remains unverified.
+- Production commit e6bb9353c9321c896ce2f9a98ce7dd4ced8ec723 adds checked radio schedule/enable and guest schedule status APIs; watchdog and RC guest notification handling preserve prior state and do not synthesize guest ON when NVRAM/clock reads fail.
+- Checker-only commit d4f945496828e6b4c4bd1879b4a7c0de1cec1c88 updates the existing NTP lifecycle source contract to inspect watchdog_wireless_band_timecheck() rather than the old inline implementation. Exact watchdog #46770713831 PASS.
+- Latest production commit ea68cca2d211c0edba5694b0312503c51e1b0f56 closes the remaining unchecked reload_svc_wl/rt read. It now uses watchdog_nvram_read_int_status(), rejects non-boolean marker values and preserves the previous state on error; the new policy regression covers EIO, EACCES and invalid markers.
+- Exact ea68 checks PASS: watchdog signal lifecycle #46770973809; NVRAM audit #46770973896; Process inventory #46770973909; Process umbrella #46770973901; DNSMasq #46770973752; HTTPD auth #46770973808; AI handoff #46770973827. Exact XY-C1 #46770973779 passed production-input detection and is IN_PROGRESS at Build XY-C1; TRX and artifact are PENDING. No L3 claim yet.
+- If the Build/TRX/artifact sequence fails, inspect the exact failing job logs and fix the root cause. Keep the earlier e6bb checker failure recorded as resolved by d4; do not reopen its already-passing host tests.
+- Wireless manual guest contract repair #46770483141 PASS. WAN GPIO toggle source is independently L3 VERIFIED on 80877f2e07f699e9ebfd52d95ebf81832bce968c; do not re-audit either closed slice.
 
 ### Next independent audit
 
-After these two exact-SHA results are resolved, audit watchdog NVRAM state snapshots: `watchdog.c::svc_timecheck()` uses lossy radio-enable getters, and guest-enable reads can fail closed incorrectly through `is_guest_allowed_wl/rt()` callers in watchdog and `rc.c`. Preserve scheduler cache on UNKNOWN. The iNIC optional de-isolation path remains intentionally conservative.
+After exact ea68 XY-C1 validation is resolved, inspect remaining watchdog state-related NVRAM call sites outside the now-checked scheduled radio/guest path, prioritizing any lossy read that can trigger a destructive action or publish a false state. Do not repeat the completed svc_timecheck()/guest-control audit; the iNIC optional de-isolation path remains intentionally conservative.
 
 ### Recently closed — Firefly credential parser and firmware delivery
 
@@ -203,18 +202,13 @@ After these two exact-SHA results are resolved, audit watchdog NVRAM state snaps
 
 ## Verification boundary
 
-- WAN GPIO production commit `80877f2e07f699e9ebfd52d95ebf81832bce968c`: GPIO #46766447922 PASS (policy compile/run + source checker); exact XY-C1 #46766447773 IN_PROGRESS, Build/TRX/artifact pending. L2 host checks PASS; L3 pending; physical-router L4 NOT VERIFIED.
-- Wireless manual guest checker repair: THIS COMMIT is checker/docs-only; exact Wireless regression run is pending. Ancestor run #46766185687 failed at the stale old-helper contract, not in the C tests; no corrected PASS yet.
-- AP-client reconnect probe handling: production SHA `84f450f355b6c03b616cd256ab420d6a18f1f3eb`; Wireless #46760219579, Process inventory #46760219152, Process lifecycle #46760219593, NVRAM #46760219607 and HTTPD #46760219309 PASS. Exact XY-C1 #46760219051 passed Build/TRX/artifact (artifact #15548222800, 12,893,277 bytes). APCLI L3 VERIFIED; physical-router L4 NOT VERIFIED.
-- IPTV VLAN proxy transitions: production SHA `252aa079b12d67bba5f71b4c7fee57bec8b49632`; Firewall #46759839901, WAN DHCP #46759840066 and WAN route #46759839875 PASS. Exact XY-C1 #46759704137 passed Build/TRX/artifact (artifact #15547328276, 12,893,321 bytes). IPTV L3 VERIFIED; physical-router L4 NOT VERIFIED.
-- VgaClamp checked NVRAM/driver-result handling: production SHA `5c553b15f9a1bb4275df221db645335055af0c7a`; exact XY-C1 #46764164552 passed Build/TRX/artifact, along with its recorded host/source suites. L3 VERIFIED; physical-router L4 NOT VERIFIED.
-- No local build has been claimed; validation is based on exact-SHA GitHub Actions.
-
-## Exact first action for the next GPT
-
-1. Inspect the exact Wireless radio state regression run triggered by THIS checker-repair commit. Require the manual guest NVRAM source contract and all earlier tests to PASS; if it fails, inspect the job log and correct the remaining stale assertion.
-2. Poll exact XY-C1 #46766447773 for production SHA `80877f2e07f699e9ebfd52d95ebf81832bce968c` and require Build, TRX verification and artifact upload all SUCCESS on that SHA before recording L3. The exact GPIO regression #46766447922 already passed.
-3. Check NVRAM #46766447952 and Process inventory umbrella #46766448254 on SHA 80877. Then continue the watchdog NVRAM snapshot audit; keep backup `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only and make no hardware L4 claim without direct evidence.
+- WAN GPIO button production SHA 80877f2e07f699e9ebfd52d95ebf81832bce968c: GPIO #46766447922, NVRAM #46766447952 and Process inventory #46766448254 PASS; exact XY-C1 #46766447773 passed Build, TRX verification and artifact upload. L3 VERIFIED; physical-router L4 NOT VERIFIED.
+- Wireless manual guest checker repair: exact Wireless #46770483141 PASS. XY-C1 #46770483090 on checker-only SHA c6462784d97b83108711ac677eaf667f7fd253b7 was host-only and skipped Build/TRX/artifact as expected.
+- Watchdog checked wireless scheduler: source SHA e6bb9353c9321c896ce2f9a98ce7dd4ced8ec723; exact checker follow-up d4f945496828e6b4c4bd1879b4a7c0de1cec1c88 watchdog run #46770713831 PASS. Latest production SHA ea68cca2d211c0edba5694b0312503c51e1b0f56: watchdog #46770973809, NVRAM #46770973896, Process inventory #46770973909, Process umbrella #46770973901, DNSMasq #46770973752, HTTPD auth #46770973808 and AI docs #46770973827 PASS. Exact XY-C1 #46770973779 is IN_PROGRESS at Build; TRX/artifact PENDING. L2 host/Actions verified; L3 pending.
+- AP-client reconnect probe preservation: production SHA 84f450f355b6c03b616cd256ab420d6a18f1f3eb; Wireless #46760219579, Process inventory #46760219152, Process lifecycle #46760219593, NVRAM #46760219607 and HTTPD #46760219309 PASS; exact XY-C1 #46760219051 passed Build/TRX/artifact. L3 VERIFIED; physical-router L4 NOT VERIFIED.
+- IPTV VLAN proxy transitions: production SHA 252aa079b12d67bba5f71b4c7fee57bec8b49632; Firewall #46759839901, WAN DHCP #46759840066 and WAN route #46759839875 PASS; exact XY-C1 #46759704137 passed Build/TRX/artifact. L3 VERIFIED; physical-router L4 NOT VERIFIED.
+- VgaClamp checked NVRAM/driver-result handling: production SHA 5c553b15f9a1bb4275df221db645335055af0c7a; exact XY-C1 #46764164552 passed Build/TRX/artifact. L3 VERIFIED; physical-router L4 NOT VERIFIED.
+- No local build or hardware L4 claim is made.
 
 ## Mandatory handoff checkpoint
 
@@ -234,7 +228,8 @@ Before ending this session or handing work to another GPT:
 Before context exhaustion, finish the safe slice, update exact-SHA verification state, and leave the next GPT a precise first action. Continue the same implementation stream across GPT conversations. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Resolve the new WAN-toggle commit SHA from live `main`, then inspect the exact `GPIO button` regression and `XY-C1 Firmware Validation` Actions attached to that SHA. Require the GNU89/ASan/UBSan policy test and source contract to PASS; for L3, require Build, TRX verification and artifact upload to PASS on that same SHA. Inspect logs and fix any failure instead of marking it as pass.
-2. Check the exact Wireless rerun for checker correction commit `86e6eea7f50df51b31fda8df84ebbaa26090c556` if still needed; the prior guest wrapper assertion failure is not a pass.
-3. Continue the watchdog NVRAM audit from `watchdog.c::svc_timecheck()` and its guest-allowed callers. Avoid re-auditing completed APCLI/IPTV/VgaClamp fixes. Keep frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only; no branches, PRs, force pushes or hardware L4 claims.
+1. Inspect exact XY-C1 run #46770973779 for production SHA ea68cca2d211c0edba5694b0312503c51e1b0f56. Require Build XY-C1, TRX verification and artifact upload all SUCCESS on this same SHA. Build was IN_PROGRESS at handoff; TRX/artifact were PENDING.
+2. If any production build step fails, fetch the failed job logs, correct the source/build issue in a new atomic commit and inspect its exact-SHA Actions. Do not infer L3 from host-only validation.
+3. The host/source regression set on ea68 is already PASS: watchdog #46770973809, NVRAM #46770973896, Process inventory #46770973909, Process umbrella #46770973901, DNSMasq #46770973752, HTTPD auth #46770973808 and AI #46770973827.
+4. Once L3 is resolved, continue the next independent audit at remaining watchdog NVRAM/status consumers outside the checked scheduled wireless path. Preserve frozen backup 72f4f157a084f8184b9597ca5bf334b8080e5807; no branches, PRs, force pushes or physical-router L4 claims without direct evidence.
 
