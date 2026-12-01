@@ -1230,7 +1230,9 @@ static int esw_port_phy_power(u32 phy_port_id, u32 power_on, int is_force,
 	if (!power_changed)
 		return -EINVAL;
 	*power_changed = 0;
-	if (phy_port_id > ESW_EPHY_ID_MAX)
+	if (phy_port_id > ESW_EPHY_ID_MAX ||
+	    !mtk_esw_boolean_selector_is_valid(power_on) ||
+	    !mtk_esw_boolean_selector_is_valid((unsigned int)is_force))
 		return -EINVAL;
 
 	/* external GigaPHY */
@@ -1540,6 +1542,9 @@ static int change_ports_power(u32 power_on, u32 ports_mask)
 	int status, first_error = 0, power_changed;
 	u32 i;
 
+	if (!mtk_esw_boolean_selector_is_valid(power_on))
+		return -EINVAL;
+
 	ports_mask = get_ports_mask_from_uapi(ports_mask, 1);
 
 	for (i = 0; i <= ESW_EPHY_ID_MAX; i++) {
@@ -1567,6 +1572,9 @@ static int change_wan_lan_ports_power(u32 power_on, u32 is_wan,
 	if (!any_power_changed)
 		return -EINVAL;
 	*any_power_changed = 0;
+	if (!mtk_esw_boolean_selector_is_valid(power_on) ||
+	    !mtk_esw_boolean_selector_is_valid(is_wan))
+		return -EINVAL;
 
 	if (is_wan)
 		ports_mask = get_ports_mask_wan(0, 1);

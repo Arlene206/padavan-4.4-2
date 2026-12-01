@@ -1,3 +1,11 @@
+## 2026-12-01 — Reject non-boolean MTK ESW PHY power ioctl selectors
+
+- Confirmed a UAPI validation bypass: `esw_port_phy_power()` normalized `power_on` and `is_force` with `!!` before the strict helper, while `change_ports_power()` and `change_wan_lan_ports_power()` accepted arbitrary nonzero selector values. This could silently treat 2/UINT_MAX as enabled and invalid `is_wan` as WAN; an empty port-mask path could also hide an invalid power selector.
+- Added a shared exact-0/1 predicate and enforced it at the PHY entry point and both UAPI dispatchers before port-mask selection or MDIO. Added GNU89 regression coverage for 0, 1, 2 and UINT_MAX plus workflow source contracts. Exact-head Switch CLI, Process, AI docs and XY-C1 results remain pending until Actions for this commit complete.
+- Closed OpenVPN certificate signing atomic publication: OpenVPN #46674904228 and AI docs #46674904873 PASS on exact test/docs SHA `b51a3fab35c599b998186037ac40f245be9622c0`; XY-C1 #46673329297 on production source SHA `0c2b951b6caeaf9dec7d5a4672ea2584c3a6b2c3` passed input detection, Build XY-C1, TRX and artifact upload. Test-only descendants do not alter firmware inputs. OpenVPN L3 verified; hardware L4 unverified.
+
+---
+
 ## 2026-12-01 — Scope the OpenVPN certificate-stage test assertion to the staged certificate
 
 - On test-only correction fabdbf81befedd0f3d890212786940f5202c25b5, exact OpenVPN workflow #46674364289 passed shell syntax and the static mktemp check, then failed with exit 67. The fake OpenSSL harness enforced a 0700 parent directory for every generated output; normal key generation writes ca.key directly in the current directory, so the test tried to stat a path that did not exist yet. This was a harness assertion bug, not a production failure.

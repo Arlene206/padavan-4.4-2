@@ -24,6 +24,13 @@
 #define MTK_ESW_LINK_MODE_AUTONEG_RESTART   (1U << 9)
 #define MTK_ESW_LINK_MODE_POWER_DOWN        (1U << 11)
 
+/* UAPI boolean selectors must be exactly 0 or 1; do not normalize aliases. */
+static inline int
+mtk_esw_boolean_selector_is_valid(unsigned int value)
+{
+	return value == 0U || value == 1U;
+}
+
 static inline int
 mtk_esw_link_mode_is_valid(unsigned int link_mode)
 {

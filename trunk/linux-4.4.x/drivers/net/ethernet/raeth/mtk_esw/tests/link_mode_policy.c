@@ -349,6 +349,15 @@ test_phy_power_set_normalizes_positive_callback_failure(void)
 }
 
 static void
+test_mtk_esw_boolean_selector_is_strict(void)
+{
+	assert(mtk_esw_boolean_selector_is_valid(0U));
+	assert(mtk_esw_boolean_selector_is_valid(1U));
+	assert(!mtk_esw_boolean_selector_is_valid(2U));
+	assert(!mtk_esw_boolean_selector_is_valid(0xffffffffU));
+}
+
+static void
 test_phy_power_set_rejects_invalid_inputs(void)
 {
 	struct fake_mdio fake;
@@ -1139,6 +1148,7 @@ main(void)
 	test_phy_power_set_read_and_write_errors_are_propagated();
 	test_phy_power_set_normalizes_positive_callback_failure();
 	test_phy_power_set_rejects_invalid_inputs();
+	test_mtk_esw_boolean_selector_is_strict();
 	test_mac_table_clear_waits_for_confirmed_idle_state();
 	test_mac_table_clear_preserves_static_only_command();
 	test_mac_table_clear_aborts_when_command_write_fails();

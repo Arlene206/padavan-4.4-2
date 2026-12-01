@@ -2942,6 +2942,45 @@ jobs:
           assert "mii_mgr_read(phy_addr, reg, value) ? 0 : -EIO;" in source
           assert "mii_mgr_write(phy_addr, reg, value) ? 0 : -EIO;" in source
           assert "msleep(milliseconds);" in source
+
+          phy_power = source.split("static int esw_port_phy_power", 1)[1].split(
+              "static int change_ports_power", 1
+          )[0]
+          phy_bool_guard = phy_power.index(
+              "mtk_esw_boolean_selector_is_valid(power_on)"
+          )
+          force_bool_guard = phy_power.index(
+              "mtk_esw_boolean_selector_is_valid((unsigned int)is_force)"
+          )
+          phy_program = phy_power.index("mtk_esw_phy_power_set(")
+          assert phy_bool_guard < phy_program and force_bool_guard < phy_program
+          assert "!!power_on" in phy_power[phy_program:]
+          assert "!!is_force" in phy_power[phy_program:]
+
+          ports_power = source.split("static int change_ports_power", 1)[1].split(
+              "static int change_wan_lan_ports_power", 1
+          )[0]
+          ports_bool_guard = ports_power.index(
+              "mtk_esw_boolean_selector_is_valid(power_on)"
+          )
+          ports_mask_select = ports_power.index(
+              "get_ports_mask_from_uapi(ports_mask, 1)"
+          )
+          ports_iteration = ports_power.index("for (i = 0;", ports_mask_select)
+          assert ports_bool_guard < ports_mask_select < ports_iteration
+
+          wan_lan_power = source.split(
+              "static int change_wan_lan_ports_power", 1
+          )[1].split("/*", 1)[0]
+          wan_power_guard = wan_lan_power.index(
+              "mtk_esw_boolean_selector_is_valid(power_on)"
+          )
+          wan_type_guard = wan_lan_power.index(
+              "mtk_esw_boolean_selector_is_valid(is_wan)"
+          )
+          wan_selection = wan_lan_power.index("if (is_wan)")
+          assert wan_power_guard < wan_selection and wan_type_guard < wan_selection
+          assert "return value == 0U || value == 1U;" in policy
           for token in (
               "MTK_ESW_LINK_MODE_VALID_MASK",
               "MTK_ESW_LINK_MODE_REG_GIGABIT",
@@ -2982,6 +3021,7 @@ jobs:
               "test_phy_power_set_read_and_write_errors_are_propagated",
               "test_phy_power_set_normalizes_positive_callback_failure",
               "test_phy_power_set_rejects_invalid_inputs",
+              "test_mtk_esw_boolean_selector_is_strict",
           ):
               assert marker in test and marker + "();" in test, marker
 
