@@ -1,3 +1,10 @@
+## 2026-12-01 — Validate WireGuard interface identifiers before command construction
+
+- `wg-quick.sh` derives `INTERFACE` from the config filename, then interpolates it into privileged `cmd()` command strings that are evaluated by the shell. A crafted filename containing shell metacharacters could therefore become shell syntax; names outside Linux's 15-byte limit also produce invalid/ambiguous device operations.
+- Parse the config extension with a shell case statement, quote filesystem existence checks, allow only conservative ASCII alphanumeric/underscore/dot/hyphen interface names, reject empty/dot aliases and leading dash, and enforce the 15-byte limit before config parsing or command execution.
+- Extended the production parser regression with a `bad;touch.conf` filename and asserts that it is rejected while the earlier config-value sentinel stays intact. Exact-head host/AI/XY-C1 verification is pending.
+- Parent SHA `a5f2733f3fd8134a447811b41df5f89ac96305b9`: WireGuard host #46588422927 PASS, AI handoff #46588422919 PASS and Process inventory #46588422697 PASS; XY-C1 #46588423014 remained IN_PROGRESS.
+
 ## 2026-12-01 — Remove eval-based WireGuard config parser assignments
 
 - `wg-quick.sh:parse_options()` evaluated config-controlled variable names and values to populate dynamic shell variables. These assignments were unused except by a commented diagnostic loop; config content is carried separately in `WG_CONFIG`. A crafted config value could close the generated assignment quote and execute shell commands as root.

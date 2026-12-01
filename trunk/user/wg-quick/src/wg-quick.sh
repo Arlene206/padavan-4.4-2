@@ -42,10 +42,20 @@ parse_options() {
   local BLOCK="global"
   CONFIG_FILE=$1
   local CONFIG_FILE_=$1
-  [ -e $CONFIG_FILE ] || CONFIG_FILE="/etc/wireguard/$CONFIG_FILE.conf"
-  [ -e $CONFIG_FILE ] || die "'$CONFIG_FILE_' does not exist\n'$CONFIG_FILE' does not exist"
+  [ -e "$CONFIG_FILE" ] || CONFIG_FILE="/etc/wireguard/$CONFIG_FILE.conf"
+  [ -e "$CONFIG_FILE" ] || { die "'$CONFIG_FILE_' does not exist\n'$CONFIG_FILE' does not exist"; return 1; }
+  case "$CONFIG_FILE" in
+    *.conf) ;;
+    *) die "The config file must end in .conf"; return 1 ;;
+  esac
   INTERFACE=$(basename "$CONFIG_FILE_" | cut -d'.' -f1)
-  [ $(echo $CONFIG_FILE | grep -o "^.\+\.conf$") ] || die "The config file must be a valid interface name, followed by .conf"
+  case "$INTERFACE" in
+    ""|"."|".."|-*|*[!a-zA-Z0-9_.-]*)
+      die "Invalid WireGuard interface name '$INTERFACE'"
+      return 1
+      ;;
+  esac
+  [ "${#INTERFACE}" -le 15 ] || { die "WireGuard interface name exceeds 15 bytes"; return 1; }
   
   #log_start "Reading configuration file..."
   while read -r LINE_; do

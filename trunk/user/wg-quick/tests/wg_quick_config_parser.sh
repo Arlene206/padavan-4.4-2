@@ -70,4 +70,14 @@ case "$WG_CONFIG" in
   *) fail "unknown peer setting was not preserved for wg setconf" ;;
 esac
 
-echo "WireGuard config parser does not eval config-controlled names or values: PASS"
+cat > "$TEST_DIR/bad;touch.conf" <<'EOF'
+[Interface]
+PrivateKey = dGVzdC1rZXk=
+EOF
+if parse_options "$TEST_DIR/bad;touch.conf"; then
+  fail "shell metacharacters in the interface filename were accepted"
+fi
+[ "$INTERFACE" = "bad;touch" ] || fail "invalid interface filename was not parsed before rejection"
+[ "$(cat "$SENTINEL")" = "untouched" ] || fail "interface filename reached a shell command"
+
+echo "WireGuard config parser rejects shell-controlled interface names: PASS"
