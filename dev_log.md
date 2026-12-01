@@ -1,3 +1,10 @@
+## 2026-11-30 — Align follow-up contracts for conntrack flush gating
+
+- Exact-SHA implementation commit `e1d82bf5ad4bd1a3251473fd02148fd79ddf3a48` added the conntrack gate. Its notification GNU89/ASan/UBSan C tests all passed, but the final source/path contract failed because the new policy and test paths were missing from the workflow's pull_request filter.
+- The same SHA exposed two stale source contracts: Firewall Startup's modem/WAN checker required a direct `restart_firewall()` call rather than accepting captured `firewall_status`; the router-mode checker required generic `-1` rather than the concrete `router_mode_status`. Updated each assertion to match the preserved production status semantics.
+- AI handoff #46552026607 also failed because the active handoff lacked canonical section headings and `# Cross-session execution mandate`. Rebuilt the active checkpoint with the required headings, rule text, current implementation and exact failure/pending state.
+- Exact-SHA reruns for the checker/path and active-handoff corrections are pending. No local compilation was run.
+
 ## 2026-12-01 — Preserve conntrack sessions when netfilter refresh fails
 
 - `RCN_RESTART_NETFILTER` previously called `flush_conntrack_table(NULL)` unconditionally, including when `update_router_mode()` failed and the NAT/firewall rebuild was skipped. It also flushed after failed NAT-helper reconciliation or failed `restart_firewall()`.

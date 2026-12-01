@@ -41,6 +41,8 @@ on:
       - "trunk/user/shared/src/tests/rc_notify_queue.c"
       - "trunk/user/shared/src/notify_rc.h"
       - "trunk/user/shared/src/tests/notify_rc_status.c"
+      - "trunk/user/rc/src/conntrack_flush_policy.h"
+      - "trunk/user/rc/src/tests/conntrack_flush_policy.c"
   workflow_dispatch:
 
 permissions:

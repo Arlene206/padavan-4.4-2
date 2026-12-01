@@ -1207,10 +1207,20 @@ for marker in (
     marker_pos = notify.index(marker)
     branch_end = notify.find("else if", marker_pos + len(marker))
     branch = notify[marker_pos:branch_end if branch_end >= 0 else len(notify)]
-    assert re.search(
+    direct_firewall_status = re.search(
         r"rc_notify_merge_action_result\s*\(\s*action_result\s*,\s*restart_firewall\(\)\s*\)\s*;",
         branch,
-    ), marker + " must preserve firewall/UPnP refresh failure in RC notification"
+    )
+    captured_firewall_status = (
+        re.search(r"firewall_status\s*=\s*restart_firewall\(\)\s*;", branch)
+        and re.search(
+            r"rc_notify_merge_action_result\s*\(\s*action_result\s*,\s*firewall_status\s*\)\s*;",
+            branch,
+        )
+    )
+    assert direct_firewall_status or captured_firewall_status, (
+        marker + " must preserve firewall/UPnP refresh failure in RC notification"
+    )
 
 cli_pos = RC_SOURCE.index('else if (!strcmp(base, "restart_firewall"))')
 cli_end = RC_SOURCE.index('else if (!strcmp(base, "radio2_toggle"))', cli_pos)
