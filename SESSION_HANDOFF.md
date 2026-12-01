@@ -1,4 +1,45 @@
-# Session handoff update — 2026-11-30
+# Current handoff — 2026-11-30
+
+## Branch and CI state
+- Main baseline before this documentation commit: `d3d7e3a5547e1f962cb7203f493d91211c1e1ee3`.
+- Backup ref `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (left untouched).
+- Current-main exact-SHA Actions: MiniUPnP UDP datagram receive framing regression=completed/success (#46544765749); AI handoff documentation contract=completed/success (#46544765842); MiniUPnP NFQUEUE SSDP packet framing regression=completed/success (#46544765898); MiniUPnP select descriptor bounds regression=completed/success (#46544765772); 802.1x event-loop signal and descriptor safety=completed/success (#46544765766).
+- PPP options-file cleanup: `2eea63178aaca2070bf92a405d94e9fe8c5e26aa` — FAIL; NVRAM transaction boundary audit: in_progress (#46544518017); WAN interface teardown stability regression: completed/success (#46544517866); XY-C1 Firmware Validation: in_progress (#46544518014); detect_link signal lifecycle stability regression: completed/success (#46544517971); VPN server lifecycle stability regression: completed/success (#46544517924); Firewall Startup Stability Regression: completed/success (#46544517935); USB modem WDM/NDIS physical identity stability: completed/success (#46544517945); PPP options file stability: completed/success (#46544517939); AI handoff documentation contract: completed/success (#46544517903); WAN route operation status regression: completed/success (#46544518192); WAN DHCP callback state stability regression: completed/success (#46544518073); Process lifecycle inventory - 2eea63178aaca2070bf92a405d94e9fe8c5e26aa: completed/success (#46544517860); OpenVPN client credential staging regression: completed/success (#46544517944); DNSMasq lifecycle stability regression: completed/success (#46544518258); HTTPD Authentication and Security Regression: completed/success (#46544518021); Process inventory and lifecycle fail-closed regression: completed/failure (#46544518008).
+
+## Completed reliability changes
+- Firewall and Adbyby temporary rule/snapshot cleanup ownership, transaction reset fail-closed behavior and fixed-size pathname bounds (`19c4ea1958`, `63c57b5220`, `0da2a33c24`, plus follow-up checker/contract commits).
+- FTP configuration staging cleanup path retention and retry (`3416b302b6` and follow-ups; final retention commit `075fb2189d`).
+- DNSMasq static-host rollback transient retry (`dbc006b351`).
+- MiniUPnP configuration stage ownership transfer and retry (`54bb812522`).
+- Inadyn hard-link snapshot cleanup retention/retry (`c0f2c05a32`).
+- mdev PID 1 staged configuration cleanup retries (`bc471737bf`).
+- OpenVPN credential staging cleanup ownership transfer (path plus pinned parent dirfd), caller retry, EACCES injection and contract fixes (`ea87ab2663`, `7b82f66b33`, `8b301d0f38`); later concurrent scope correction `3b6ec55e96`.
+- PPP options helper/caller retry and regression candidate: `2eea63178aaca2070bf92a405d94e9fe8c5e26aa` (FAIL).
+
+## Recent exact-SHA workflow observations
+```
+FTP stage cleanup (075fb2189dfc): no branch run visible
+DNSMasq rollback retry (dbc006b35114): no branch run visible
+MiniUPnP stage cleanup (54bb812522ca): no branch run visible
+Inadyn backup cleanup (c0f2c05a3211): Manual DDNS hostname result failure regression=completed/success (#46541330444); Samba share configuration stability regression=completed/success (#46541330421)
+mdev stage cleanup (bc471737bf1e): HTTPD Authentication and Security Regression=completed/success (#46541781998); AI handoff documentation contract=completed/success (#46541782018); PID 1 notification queue stability regression=completed/success (#46541782027); RC timezone environment NVRAM failure regression=completed/success (#46541781967); PID 1 mdev hotplug configuration security regression=completed/success (#46541782247); DNS Forwarder launch path stability regression=completed/success (#46541782032); Process lifecycle inventory - bc471737bf1e2ef1c5b0a5795146d598e0c5389a=completed/success (#46541782082); DNSMasq lifecycle stability regression=completed/success (#46541782043); Process inventory and lifecycle fail-closed regression=completed/success (#46541781926); USB storage hotplug stability regression=completed/success (#46541782090); NVRAM transaction boundary audit=completed/success (#46541781944); XY-C1 Firmware Validation=completed/success (#46541782035)
+OpenVPN credential cleanup (8b301d0f3840): OpenVPN client credential staging regression=completed/success (#46543191833)
+Concurrent OpenVPN scope follow-up (3b6ec55e9641): NVRAM transaction boundary audit=completed/cancelled (#46543920851); XY-C1 Firmware Validation=in_progress (#46543920911); OpenVPN client credential staging regression=completed/success (#46543921052); MiniUPnP NFQUEUE SSDP packet framing regression=completed/success (#46543920802); MiniUPnP UDP datagram receive framing regression=completed/success (#46543920814); VPN server lifecycle stability regression=completed/success (#46543920768); IPv6 service-type checked-read regression=completed/success (#46543920842); MiniUPnP select descriptor bounds regression=completed/success (#46543920948); 802.1x event-loop signal and descriptor safety=completed/success (#46543920879); AI handoff documentation contract=completed/success (#46543920913); Process lifecycle inventory - 3b6ec55e96417e9acf4cabc2768016bb534f19ed=completed/success (#46543920797); HTTPD Authentication and Security Regression=completed/success (#46543921003)
+```
+No local firmware compile or local C tests are claimed. Only the GitHub Actions states above are recorded.
+
+## First task for the next GPT
+1. Fetch the live main SHA and its exact-SHA Actions. Do not reuse the pre-documentation baseline blindly.
+2. Resolve any failure/pending state for PPP commit `2eea63178aaca2070bf92a405d94e9fe8c5e26aa`; its workflow state at this handoff is FAIL.
+3. After that CI is green, continue with the next clearly evidenced stability/security defect elsewhere in Padavan userland.
+4. Keep each source/test change in a complete atomic Git tree and commit, update main with expected_sha and force=false, then inspect Actions for that exact SHA.
+5. Update SESSION_HANDOFF.md and dev_log.md together before the next handoff.
+
+## Constraints
+Startup recovery has already been performed in this ongoing project. Do not repeat the broad audit. Do not force-push. PENDING means continue independent work. Never claim local tests, firmware builds or CI results unless actually observed.
+
+---
+
 
 ## Current repository state
 - main baseline before this handoff commit: `2eea63178aaca2070bf92a405d94e9fe8c5e26aa`

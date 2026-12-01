@@ -1,3 +1,23 @@
+## 2026-11-30 follow-up handoff
+
+Current main before this documentation commit: `d3d7e3a5547e1f962cb7203f493d91211c1e1ee3`.
+Backup branch unchanged: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+PPP options-file cleanup: `2eea63178aaca2070bf92a405d94e9fe8c5e26aa` — FAIL; NVRAM transaction boundary audit: in_progress (#46544518017); WAN interface teardown stability regression: completed/success (#46544517866); XY-C1 Firmware Validation: in_progress (#46544518014); detect_link signal lifecycle stability regression: completed/success (#46544517971); VPN server lifecycle stability regression: completed/success (#46544517924); Firewall Startup Stability Regression: completed/success (#46544517935); USB modem WDM/NDIS physical identity stability: completed/success (#46544517945); PPP options file stability: completed/success (#46544517939); AI handoff documentation contract: completed/success (#46544517903); WAN route operation status regression: completed/success (#46544518192); WAN DHCP callback state stability regression: completed/success (#46544518073); Process lifecycle inventory - 2eea63178aaca2070bf92a405d94e9fe8c5e26aa: completed/success (#46544517860); OpenVPN client credential staging regression: completed/success (#46544517944); DNSMasq lifecycle stability regression: completed/success (#46544518258); HTTPD Authentication and Security Regression: completed/success (#46544518021); Process inventory and lifecycle fail-closed regression: completed/failure (#46544518008).
+
+Reliability slices recorded in this continuation: firewall/Adbyby temp-file ownership and bounded transaction paths; FTP stage cleanup retention; DNSMasq static-host rollback retry; MiniUPnP stage cleanup ownership; Inadyn hard-link snapshot cleanup retention; mdev stage cleanup retry; OpenVPN credential stage cleanup ownership; and PPP options helper/caller retry where committed.
+
+Exact-SHA workflow snapshot:
+```
+FTP stage cleanup (075fb2189dfc): no branch run visible
+DNSMasq rollback retry (dbc006b35114): no branch run visible
+MiniUPnP stage cleanup (54bb812522ca): no branch run visible
+Inadyn backup cleanup (c0f2c05a3211): Manual DDNS hostname result failure regression=completed/success (#46541330444); Samba share configuration stability regression=completed/success (#46541330421)
+mdev stage cleanup (bc471737bf1e): HTTPD Authentication and Security Regression=completed/success (#46541781998); AI handoff documentation contract=completed/success (#46541782018); PID 1 notification queue stability regression=completed/success (#46541782027); RC timezone environment NVRAM failure regression=completed/success (#46541781967); PID 1 mdev hotplug configuration security regression=completed/success (#46541782247); DNS Forwarder launch path stability regression=completed/success (#46541782032); Process lifecycle inventory - bc471737bf1e2ef1c5b0a5795146d598e0c5389a=completed/success (#46541782082); DNSMasq lifecycle stability regression=completed/success (#46541782043); Process inventory and lifecycle fail-closed regression=completed/success (#46541781926); USB storage hotplug stability regression=completed/success (#46541782090); NVRAM transaction boundary audit=completed/success (#46541781944); XY-C1 Firmware Validation=completed/success (#46541782035)
+OpenVPN credential cleanup (8b301d0f3840): OpenVPN client credential staging regression=completed/success (#46543191833)
+Concurrent OpenVPN scope follow-up (3b6ec55e9641): NVRAM transaction boundary audit=completed/cancelled (#46543920851); XY-C1 Firmware Validation=in_progress (#46543920911); OpenVPN client credential staging regression=completed/success (#46543921052); MiniUPnP NFQUEUE SSDP packet framing regression=completed/success (#46543920802); MiniUPnP UDP datagram receive framing regression=completed/success (#46543920814); VPN server lifecycle stability regression=completed/success (#46543920768); IPv6 service-type checked-read regression=completed/success (#46543920842); MiniUPnP select descriptor bounds regression=completed/success (#46543920948); 802.1x event-loop signal and descriptor safety=completed/success (#46543920879); AI handoff documentation contract=completed/success (#46543920913); Process lifecycle inventory - 3b6ec55e96417e9acf4cabc2768016bb534f19ed=completed/success (#46543920797); HTTPD Authentication and Security Regression=completed/success (#46543921003)
+```
+No local firmware build or local C test run is claimed. Actions state is reported only where a matching branch run was visible.
+
 ## 2026-11-30 — Cross-subsystem reliability and cleanup ownership
 
 Completed or advanced the following small atomic changes on main:
