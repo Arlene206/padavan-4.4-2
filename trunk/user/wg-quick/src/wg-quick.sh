@@ -103,7 +103,7 @@ parse_options() {
   fi
   #wg only configuration params (stripped config)
   WG_CONFIG="$WG_CONFIG$LINE_\n"
-  done < $CONFIG_FILE
+  done < "$CONFIG_FILE"
 # log_end "ok"
   
 # log "Your configuration is:"

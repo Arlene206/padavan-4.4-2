@@ -34,6 +34,7 @@ if grep -Eq 'eval[[:space:]]+"\$BNAME"|eval[[:space:]]+echo' "$EXTRACTED"; then
 fi
 grep -F 'NAME=$(printf' "$EXTRACTED" >/dev/null || fail "config key parsing is not safely quoted"
 grep -F 'VAL=${LINE_#*=}' "$EXTRACTED" >/dev/null || fail "config value parsing is not safe"
+grep -F 'done < "$CONFIG_FILE"' "$EXTRACTED" >/dev/null || fail "config file redirection is not quoted"
 grep -F 'true) SAVE_CONFIG=1' "$EXTRACTED" >/dev/null || fail "SaveConfig=true behavior missing"
 grep -F 'false) SAVE_CONFIG=0' "$EXTRACTED" >/dev/null || fail "SaveConfig=false behavior missing"
 
@@ -83,6 +84,30 @@ case "$WG_CONFIG" in
   *UnknownOption*) ;;
   *) fail "unknown peer setting was not preserved for wg setconf" ;;
 esac
+
+# Paths may contain whitespace even when the interface basename is valid.
+SPACE_DIR="$TEST_DIR/config path with spaces"
+mkdir "$SPACE_DIR"
+cp "$TEST_DIR/wg0.conf" "$SPACE_DIR/wg0.conf"
+WG_CONFIG=""
+INTERFACE=""
+ADDRESSES=""
+MTU=""
+DNS=""
+DNS_SEARCH=""
+TABLE=""
+PRE_UP=""
+POST_UP=""
+PRE_DOWN=""
+POST_DOWN=""
+SAVE_CONFIG=1
+LAST_DIE=""
+if ! parse_options "$SPACE_DIR/wg0.conf"; then
+  fail "valid config beneath a space-containing directory was rejected: $LAST_DIE"
+fi
+[ "$INTERFACE" = "wg0" ] || fail "space-containing path changed the parsed interface"
+[ "$ADDRESSES" = "10.7.0.2/24" ] || fail "space-containing path lost the configured Address"
+[ "$SAVE_CONFIG" -eq 0 ] || fail "space-containing path changed SaveConfig behavior"
 
 cp "$TEST_DIR/wg0.conf" "$TEST_DIR/wg+1.conf"
 if ! parse_options "$TEST_DIR/wg+1.conf"; then

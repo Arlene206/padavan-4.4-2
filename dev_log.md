@@ -1,3 +1,12 @@
+## 2026-12-01 — Quote WireGuard config-file redirection paths
+
+- `parse_options()` quoted the config path in both existence checks but still used `done < $CONFIG_FILE` for the actual read. A valid `wg0.conf` under a parent directory containing spaces therefore undergoes shell word splitting/ambiguous redirection and cannot be loaded.
+- Quote the loop redirection and add an executable production-parser regression which copies the same valid config beneath `config path with spaces`, resets parser state, and requires the interface, Address and SaveConfig values to remain unchanged. The test also pins the quoted redirection in the extracted source.
+- Parent SHA `f6278635ddb64b44cf3d729ca51e8f3ea24da81d` exact push checks at last poll: #46589464780 MiniUPnP UDP datagram receive framing regression: in_progress; #46589464934 AI handoff documentation contract: in_progress; #46589465260 MiniUPnP NFQUEUE SSDP packet framing regression: completed/success; #46589464891 MiniUPnP select descriptor bounds regression: in_progress; #46589464936 802.1x event-loop signal and descriptor safety: completed/success; #46589464801 WireGuard private configuration staging security: completed/success; #46589464909 Process lifecycle inventory - f6278635ddb64b44cf3d729ca51e8f3ea24da81d: in_progress; prior production-source XY-C1 #46589088291 remained IN_PROGRESS at last observation.
+- This follow-up has not yet run on an exact SHA; no new target-build or hardware result is claimed.
+
+---
+
 ## 2026-12-01 — Extend WireGuard eval regression to every changed helper
 
 - During correction of the failed route-parser workflow, extend the extracted source set beyond `parse_options()`, `read_bool()` and `ip_ro_line()` to include `get_min_rule_pref()`, `get_dev_ip()` and `get_ro_table_fwmark()`. Those fixed-variable helpers were also changed to remove eval, so checking only the route tokenizer would leave their safety contract unpinned.
