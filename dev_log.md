@@ -1,3 +1,12 @@
+## 2026-12-01 — Fix storage checker syntax and close MTD restore validation
+
+- Storage run #46683242822 on checker/docs SHA `b1976ad86535be605ad7c44df06be72d36ce324e` failed at the final Python checker before evaluating contracts: the newly added shell-fixture assertion had unescaped nested double quotes and caused a Python `SyntaxError` at line 1398. Corrected the matcher to use a single-quoted Python literal; this is test-harness-only.
+- The HTTPD archive safety contract update passed: HTTPD security #46684572654 completed SUCCESS on exact workflow/docs SHA `c8fa4f14a09e0cc39d773b715df6cb519a9c41b3`, including the new private-stage, 8 MiB expansion bound, size-gate, bounded extraction and pre-service-stop ordering assertions.
+- MTD production SHA `e91678b7c2a2b768f93dc40b552d8ead21268fd4` passed storage host + firmware BusyBox restore tests (run #46682276258 step 23), AI #46682276139, Process #46682276143 and XY-C1 #46682276231 Build/TRX/artifact. MTD source L3 VERIFIED. UDPXY production SHA `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` passed XY-C1 #46680927680 Build/TRX/artifact; together with checker/docs #46681521777 and AI #46681522746, UDPXY L3 VERIFIED.
+- Exact-head storage regression is retriggered by this checker correction; its outcome is pending. No production source is changed in this test-harness correction.
+
+---
+
 ## 2026-12-01 — Refresh HTTPD BusyBox MTD restore security contract
 
 - MTD restore production source SHA `e91678b7c2a2b768f93dc40b552d8ead21268fd4` passed the host and firmware BusyBox restore transaction regression (including the <64 KiB compressed archive expanding to 9 MiB and injected `bzcat` failure) at step 23 of storage run #46682276258. Process #46682276143 and AI handoff #46682276139 also passed.

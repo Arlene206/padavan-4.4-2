@@ -1395,7 +1395,7 @@ extract_pos = restore_body.index('ulimit -f "$restore_max_blocks" && tar xf "$re
 stop_pos = restore_body.index("func_stop_apps")
 require(decompress_pos < bzcat_pos < size_pos < size_gate_pos < extract_pos < stop_pos,
         "MTD restore must bound and verify decompressed archive before stopping rstats")
-require("dd if=/dev/zero of="$sandbox/oversized/expanded.bin" bs=1048576 count=9" in mtd_storage_restore_test and
+require('dd if=/dev/zero of="$sandbox/oversized/expanded.bin" bs=1048576 count=9' in mtd_storage_restore_test and
         '[ "$compressed_size" -lt 65536 ]' in mtd_storage_restore_test and
         "RESTORE_FAIL_BZCAT=1 run_restore" in mtd_storage_restore_test and
         "assert_restore_scratch_clean" in mtd_storage_restore_test,
