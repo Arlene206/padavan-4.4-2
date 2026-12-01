@@ -25,6 +25,7 @@ TEST_NVRAM_MOON_SET_FAIL_AFTER_WRITE=0
 TEST_NVRAM_MOON_SET_FAIL_ONCE=0
 TEST_NVRAM_MOON_COMMIT_FAIL_ONCE=0
 TEST_NVRAM_MOON_RM_FAIL_ONCE=0
+TEST_MOON_REMOVE_STAGE_RM_FAIL=0
 TEST_PLANET_IMPORT_RM_FAIL=0
 export TEST_NVRAM_SECRET_STATE TEST_NVRAM_PLANET_STATE TEST_NVRAM_GET_FAIL TEST_NVRAM_READ_FAIL_KEY TEST_NVRAM_MOONID_STATE TEST_NVRAM_MOON_ENABLE_STATE TEST_NVRAM_MOON_IP_STATE TEST_NVRAM_MOON_ID_STATE TEST_NVRAM_ID_STATE TEST_NVRAM_SET_FAIL TEST_NVRAM_COMMIT_FAIL
 TEST_KILL_LOG="$TEST_TMP/killall.log"
@@ -141,6 +142,14 @@ rm() {
 		shift
 		/bin/rm -f "$1"
 		return 1
+	fi
+	if [ "${TEST_MOON_REMOVE_STAGE_RM_FAIL:-0}" = 1 ] && [ "$1" = "-rf" ]; then
+		case "$2" in
+			"$TEST_CONFIG"/.moon-remove.*)
+				TEST_MOON_REMOVE_STAGE_RM_FAIL=0
+				return 1
+				;;
+		esac
 	fi
 	if [ "${TEST_PLANET_IMPORT_RM_FAIL:-0}" = 1 ] && [ "$1" = "-rf" ]; then
 		case "$2" in
@@ -982,6 +991,24 @@ fi
 [ ! -e "$TEST_CONFIG/moons.d/0000000123456789.moon" ] || fail "valid Moon removal retained its signed file"
 [ ! -e "$TEST_CONFIG/moon.json" ] || fail "valid Moon removal retained the JSON"
 [ -z "$TEST_NVRAM_MOON_ID_STATE" ] || fail "valid Moon removal did not clear the persistent ID"
+
+# A committed removal must still report a failed cleanup of its private
+# recovery directory, and the hard-link snapshots must remain recoverable.
+echo "committed-moon-file" > "$TEST_CONFIG/moons.d/0000000123456789.moon"
+echo "committed-moon-json" > "$TEST_CONFIG/moon.json"
+TEST_NVRAM_MOON_ID_STATE="0123456789"
+TEST_MOON_REMOVE_STAGE_RM_FAIL=1
+if remove_moon; then
+	fail "Moon removal reported success after final staging cleanup failed"
+fi
+[ ! -e "$TEST_CONFIG/moons.d/0000000123456789.moon" ] || fail "cleanup failure unexpectedly restored the committed Moon signature"
+[ ! -e "$TEST_CONFIG/moon.json" ] || fail "cleanup failure unexpectedly restored the committed Moon JSON"
+[ -z "$TEST_NVRAM_MOON_ID_STATE" ] || fail "cleanup failure changed the committed empty Moon ID"
+set -- "$TEST_CONFIG"/.moon-remove.*
+[ -d "$1" ] || fail "cleanup failure did not retain the private recovery directory"
+[ -f "$1/moon-file.previous" ] || fail "cleanup failure lost the signed-file recovery snapshot"
+[ -f "$1/moon-json.previous" ] || fail "cleanup failure lost the JSON recovery snapshot"
+/bin/rm -rf "$1"
 
 TEST_NVRAM_MOON_ID_STATE=""
 echo "unrelated-moon-json" > "$TEST_CONFIG/moon.json"

@@ -2291,7 +2291,10 @@ remove_moon() {
 		zerotier_rollback_moon_remove
 		return 1
 	fi
-	rm -rf "$zt_moon_remove_stage_dir" || logger -t "zerotier" "Moon清理临时目录删除失败"
+	if ! rm -rf "$zt_moon_remove_stage_dir"; then
+		logger -t "zerotier" "Moon清理临时目录删除失败"
+		return 1
+	fi
 	return 0
 }
 

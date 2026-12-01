@@ -547,6 +547,19 @@ require('ln -f "$zt_moon_remove_file_backup" "$zt_moon_remove_file"' in moon_rem
         'ln -f "$zt_moon_remove_json_backup" "$zt_moon_remove_json"' in moon_remove_rollback_body and
         'nvram set zerotiermoon_id="$zt_moon_remove_old_id"' in moon_remove_rollback_body,
         "Moon removal rollback must restore both files and original NVRAM ID")
+require('if ! rm -rf "$zt_moon_remove_stage_dir"; then' in remove_moon_body and
+        'rm -rf "$zt_moon_remove_stage_dir" || logger' not in remove_moon_body and
+        'Moon清理临时目录删除失败' in remove_moon_body and
+        'return 1' in remove_moon_body[remove_moon_body.rfind('if ! rm -rf "$zt_moon_remove_stage_dir"; then'):],
+        "Moon removal must propagate final private recovery-directory cleanup failures")
+for marker in ("Moon removal reported success after final staging cleanup failed",
+               "cleanup failure did not retain the private recovery directory",
+               "cleanup failure lost the signed-file recovery snapshot",
+               "cleanup failure lost the JSON recovery snapshot"):
+    require(marker in test, "Moon removal cleanup regression missing " + marker)
+require('TEST_MOON_REMOVE_STAGE_RM_FAIL' in test and
+        '"$TEST_CONFIG"/.moon-remove.*' in test,
+        "Moon removal cleanup failure must be independently fault injectable")
 require('if ! creat_moon; then' in start_instance_body and
         'if ! remove_moon; then' in start_instance_body,
         "Moon setup/removal failures must reach the start result")

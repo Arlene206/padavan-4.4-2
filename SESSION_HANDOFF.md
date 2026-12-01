@@ -93,24 +93,23 @@
 
 ## Active task
 
-### Rerun wireless AP MLME publication status propagation after checker normalization
+### Propagate ZeroTier Moon-removal recovery-directory cleanup failures
 
-- Source/test commit `9dbe27efe9e3076271c2449d8065c7d7c86a5074` implements the fix: 5GHz AP and non-RT3352 2.4GHz AP startup now log and aggregate `mlme_state_*` NVRAM-write failures into the sticky startup result. The RT3352 iNIC path was already checked.
-- GNU89 wireless radio policy compile/test passed in run #46619994320. Its guest-schedule source-contract step failed at the new 2.4GHz log assertion because it searched for a space-separated message in `nmi`, which had already been whitespace-compacted. The production contract assertions immediately before it passed; change the message assertion to inspect raw `rt` source and rerun.
-- AI docs #46619994785, MiniUPnP NFQUEUE #46619994410, MiniUPnP UDP #46619994543, MiniUPnP select #46619994285, watchdog #46619994323, iNIC signal #46619994229 and 802.1x #46619994280 PASS on `9dbe27...`. Process inventory/regression, NVRAM, HTTPD, USB identity, wireless marker and XY-C1 were still running at the last poll.
-- No L3 claim until XY-C1 Build, TRX verification and artifact upload pass on the same production-input SHA. Frozen backup remains unchanged; hardware L4 NOT VERIFIED.
+- `remove_moon()` commits the empty NVRAM identity and removes the signed Moon file/JSON, then removes its private `.moon-remove.*` directory containing hard-link recovery snapshots. Previously a failed final `rm -rf` was logged but the function still returned 0, hiding a failed cleanup postcondition.
+- The function now returns nonzero on that final cleanup failure. The committed file/NVRAM removal remains committed; the failed cleanup leaves the private recovery directory and both hard-link snapshots for recovery. A fault-injected regression verifies nonzero status, committed file/NVRAM state, and retained signed-file/JSON snapshots.
+- Parent main SHA `1228845fee9cdb7d6a5febedbc2ddca74df6572d`; exact-head ZeroTier lifecycle, AI, Process/NVRAM and XY-C1 checks for this source/test commit are pending. Hardware L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- Wireless source/test SHA `9dbe27efe9e3076271c2449d8065c7d7c86a5074`: workflow #46619994320 runtime/compile step PASS; guest schedule checker failed only at the whitespace-sensitive log assertion described above. Checker correction child commit pending exact rerun.
-- AI #46619994785 PASS. MiniUPnP NFQUEUE #46619994410, UDP #46619994543, select #46619994285, watchdog #46619994323, iNIC #46619994229 and 802.1x #46619994280 PASS.
-- Other concurrent exact-head Actions were in progress at last poll; no L3/L4 claim.
+- Wireless AP schedule preflight parent `9dbe27efe9e3076271c2449d8065c7d7c86a5074` initially failed its inline source check; descendant `1228845fee9cdb7d6a5febedbc2ddca74df6572d` corrected the whitespace-compacted marker. Wireless radio state #46620256492 PASS and AI #46620256666 PASS. XY-C1 #46620256355 completed but Build/TRX/artifact steps were skipped on this documentation/checker-only descendant; no L3 claim.
+- Prior ZeroTier planet-import cleanup propagation on source/test SHA `b585247600a815618ef1d040dd2a5f48083a093a`: lifecycle #46618240040 PASS and AI #46618240013 PASS. The new Moon cleanup regression is a separate source/test slice.
+- The present Moon-removal cleanup change has not yet run on GitHub Actions. No L2/L3 or hardware L4 claim is made.
 
 ## Exact first action for the next GPT
 
-1. Inspect the wireless-radio-state rerun after the raw-source assertion correction; repair any next genuine stale assertion or source/test failure.
-2. Inspect Process inventory and NVRAM Actions on the corrected source SHA; continue independent work while XY-C1 builds.
-3. Confirm Build XY-C1, TRX verification and artifact upload on one production-input SHA before reporting L3. Preserve frozen backup unchanged.
+1. Inspect exact-head ZeroTier lifecycle and AI results for the Moon cleanup change; read logs if either fails. Confirm Process/NVRAM results and exact XY-C1 Build, TRX and artifact steps before any L3 claim.
+2. If the cleanup regression fails, check whether the `rm` mock intercepted only `.moon-remove.*` and that both snapshots remain; do not weaken the postcondition.
+3. Continue the next independent P1 stability/security source fix after the exact-head results; leave `backup/pre-plugin-overhaul-2026-11-14` unchanged.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

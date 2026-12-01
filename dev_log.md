@@ -1,3 +1,10 @@
+## 2026-12-01 — Propagate ZeroTier Moon-removal cleanup failures
+
+- `remove_moon()` committed the empty NVRAM identity and deleted the signed Moon file/JSON before removing its private `.moon-remove.*` directory. A failed final `rm -rf` only logged an error and the function unconditionally returned success.
+- Change final cleanup to a checked branch returning nonzero while leaving the committed removal in place and retaining hard-link snapshots for recovery. Add a distinct `rm -rf` fault injection and assert the nonzero result, committed file/NVRAM state, and retained `moon-file.previous` / `moon-json.previous` links. Static source contract pins the failure propagation.
+- Parent main `1228845fee9cdb7d6a5febedbc2ddca74df6572d`; exact-head workflow results pending after commit. Prior planet cleanup lifecycle #46618240040 and AI #46618240013 passed on their own SHA. Hardware L4 NOT VERIFIED.
+
+---
 ## 2026-12-01 — Normalize wireless MLME log-source contract
 
 - The exact wireless workflow #46619994320 on source/test SHA `9dbe27efe9e3076271c2449d8065c7d7c86a5074` passed the GNU89 runtime/policy test but its guest-schedule checker failed on one newly added log-string assertion: `nmi` is whitespace-compacted, whereas the assertion searched for a string containing spaces.
