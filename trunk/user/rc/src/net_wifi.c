@@ -3247,6 +3247,7 @@ restart_guest_lan_isolation(void)
 	int ebtables_module_status, ebtables_module_error, ebtables_disable_action;
 	unsigned int ebtables_failures_before = 0;
 	int interface_is_up = 0;
+	const char *rt_ifname_ap = wireless_guest_rt_interface_ifname();
 	const char *rt_ifname_guest = IFNAME_2G_GUEST;
 	wireless_guest_isolation_status_t status;
 #if BOARD_HAS_5G_RADIO
@@ -3274,7 +3275,7 @@ restart_guest_lan_isolation(void)
 #endif
 
 	bp_isolate = 0;
-	state_status = wireless_guest_interface_state_checked(rt_ifname_guest,
+	state_status = wireless_guest_interface_state_checked(rt_ifname_ap,
 							      &interface_is_up);
 	wireless_guest_isolation_record(&status,
 		"inspect 2.4GHz guest AP state for LAN isolation", state_status);
