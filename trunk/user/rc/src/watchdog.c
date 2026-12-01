@@ -984,7 +984,7 @@ ntpc_updated_main(int argc, char *argv[])
 			   "cannot persist NTP readiness (status=%d)",
 			   ready_status);
 
-	return ready_status;
+	return watchdog_ntp_step_publish_status(counter_status, ready_status);
 }
 
 int

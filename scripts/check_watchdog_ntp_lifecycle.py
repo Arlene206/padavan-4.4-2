@@ -261,9 +261,16 @@ assert _inet_handler.index("watchdog_nvram_read_int_status(") < _inet_handler.in
 
 
 
-assert _ntp_watchdog.index("if (!watchdog_ntp_step_has_offset(offset))") < _ntp_watchdog.index('counter_status = nvram_set_int_temp("ntpc_counter"')
-assert _ntp_watchdog.index('counter_status = nvram_set_int_temp("ntpc_counter"') < _ntp_watchdog.index('ready_status = nvram_set_int("ntp_ready", 1)')
-assert "return ready_status;" in _ntp_watchdog
+assert "watchdog_ntp_step_publish_status" in _ntp_policy
+assert "test_ntp_step_publication_status_preserves_first_failure" in _ntp_test
+_counter_publish = _ntpc_updated_callback.index('counter_status = nvram_set_int_temp("ntpc_counter"')
+_ready_publish = _ntpc_updated_callback.index('ready_status = nvram_set_int("ntp_ready", 1)')
+_status_return = _ntpc_updated_callback.index(
+    "return watchdog_ntp_step_publish_status(counter_status, ready_status);"
+)
+assert _ntpc_updated_callback.index("if (!watchdog_ntp_step_has_offset(offset))") < _counter_publish
+assert _counter_publish < _ready_publish < _status_return
+assert "return ready_status;" not in _ntpc_updated_callback
 assert "ntpc_ready_handler();" in _ntp_watchdog
 assert _ntp_watchdog.rindex("ntpc_ready_handler();") < _ntp_watchdog.rindex("svc_timecheck();")
 assert "ntp_ready_publish_error != status" in _ntp_watchdog

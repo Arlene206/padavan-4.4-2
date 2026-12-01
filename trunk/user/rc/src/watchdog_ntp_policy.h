@@ -50,6 +50,13 @@ watchdog_time_notification_error(int signal_status, int signal_errno,
 }
 
 
+/* Preserve the first failed NVRAM publication while attempting both writes. */
+static inline int
+watchdog_ntp_step_publish_status(int counter_status, int ready_status)
+{
+	return counter_status != 0 ? counter_status : ready_status;
+}
+
 /* Do not treat an empty/missing offset as proof of a completed time step. */
 static inline int
 watchdog_ntp_step_has_offset(const char *offset)

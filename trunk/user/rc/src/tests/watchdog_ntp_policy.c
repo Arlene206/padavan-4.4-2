@@ -61,6 +61,17 @@ test_time_notification_result_precedence(void)
 	return 0;
 }
 
+static int
+test_ntp_step_publication_status_preserves_first_failure(void)
+{
+	CHECK(watchdog_ntp_step_publish_status(0, 0) == 0);
+	CHECK(watchdog_ntp_step_publish_status(EIO, 0) == EIO);
+	CHECK(watchdog_ntp_step_publish_status(0, EACCES) == EACCES);
+	CHECK(watchdog_ntp_step_publish_status(EIO, EACCES) == EIO);
+	CHECK(watchdog_ntp_step_publish_status(-1, EACCES) == -1);
+	return 0;
+}
+
 
 static void
 test_ntp_step_requires_nonempty_offset(void)
@@ -473,6 +484,7 @@ main(void)
 	CHECK(test_ntp_server_selector_rotates_after_every_attempt() == 0);
 	CHECK(test_incomplete_stop_blocks_refresh() == 0);
 	CHECK(test_time_notification_result_precedence() == 0);
+	CHECK(test_ntp_step_publication_status_preserves_first_failure() == 0);
 	puts("watchdog NTP stop-before-start policy: PASS");
 	return 0;
 }
