@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Engineering baseline before this IGMPproxy build correction: `9965fb67d306cb36bf27e5970935b2f1277db8f7`; continue on live `main` only.
+- Repository: `Arlene206/padavan-4.4-2`. Engineering baseline before the current VSFTPD ptrace ECHILD ownership correction: `4d137fa8b8e7c294633cc026e3f1108746408dfb`; continue on live `main` only.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -93,25 +93,23 @@
 
 ## Active task
 
-### Fail closed when Adbyby cannot remove an invalid anti-AD include
+### Clear ptrace sandbox ownership after waitpid reports ECHILD
 
-- `anti_ad()` previously logged but ignored failure from `adbyby_remove_anti_ad_fragment()`, then set the published count to zero and returned success. `add_dns()` treated any anti-AD failure as optional and continued rewriting/reloading the dnsmasq include directory. If an invalid symlink or unexpected directory could not be removed, dnsmasq could still encounter the stale path.
-- Propagate failed removal from `anti_ad()`. In `add_dns()`, keep ordinary optional download/validation failures non-fatal only when the persistent anti-AD include path is absent; if the path remains as a file, symlink (including dangling) or directory, abort DNS config regeneration before writing unrelated generated fragments.
-- Host regression injects a failed `rm -f` on the anti-AD symlink and verifies nonzero status, preserved target and unchanged count; it also verifies an unremovable directory is reported as failure. The source checker pins the add_dns guard and preserves optional continuation after successful removal. Exact-head Adbyby/AI/Process validation pending.
+- `ptrace_sandbox_get_event()` classifies `waitpid()` ECHILD as `PTRACE_SANDBOX_ERR_DEAD`, but the previous implementation left the already-reaped child PID in `p_sandbox->pid`. `ptrace_sandbox_run_processes()` sends this DEAD result through `kill_out`; `ptrace_sandbox_kill_processes()` could then send SIGKILL to an unrelated process if the numeric PID had been reused.
+- The ECHILD branch now clears `p_sandbox->pid = -1` before returning DEAD. This makes the later cleanup helper an idempotent no-op after the child has already been reaped.
+- The VSFTPD workflow checker now requires the PID owner sentinel to be cleared inside the ECHILD branch before the DEAD return. No production behavior outside this failure path changes. Exact-head VSFTPD, Process, AI and XY-C1 validation is pending; hardware L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- Exact ZeroTier lifecycle #46598413312, WAN route #46598413055, Process inventory #46598413100, 802.1x #46598413026 and MiniUPnP select/NFQUEUE/UDP #46513238/#46513132/#46513042 passed on source SHA `5fa1d48a6cb2bc3a55bada72bfbd28e14f31d464`; AI handoff documentation #46598641790 passed on `df23b2df05e33f16d4a2d5e131c703a894231a7c`.
-- USB modem bounded-writer test/source validation, Process inventory, AI docs, NVRAM transaction audit, HTTPD authentication, 802.1x and MiniUPnP regressions passed on exact SHA `4804301a694eab512d073122ad48abf3319433e3`.
-- XY-C1 on `4804301` was host-only because that commit changed tests/contracts/docs and had no firmware production inputs; Build/TRX/artifact steps were skipped. Do not treat it as L3.
-- L3 is separately verified for production-source descendant `a3cceba280480766da91167d23575bc275b1bae7`: XY-C1 run #46599713545 passed Build, TRX verification and artifact upload (artifact #15463004367). This includes the bounded USB modem writer and preceding ZeroTier/VLAN production fixes. Physical hardware L4 remains NOT VERIFIED.
-- Adbyby fail-closed changes on exact SHA `6cc048050ca076415b56fd49146659ad61d1134f`: Adbyby host/config run #46602147484 PASS; Process inventory #46602147601 PASS; DNSMasq lifecycle #46602147610 PASS. AI handoff #46602147608 failed because the required exact heading `## Active task` had been replaced by a suffixed heading. This documentation-only follow-up restores the required canonical heading. XY-C1 #46602147539 was still running at last check; because only Adbyby shell/scripts/docs changed, no L3 claim is made from it.
+- VSFTPD ptrace child-reaping parent `5893026f45f4c9d9aec401b858638b8d731d28ba`: VSFTPD #46610850241 PASS, Process inventory #46610850263 PASS, and AI handoff #46610850788 PASS. XY-C1 #46610850268 was still IN_PROGRESS at the last poll; no L3 claim.
+- VPN bounded rp-L2TP correction source SHA `34ed2e2f28e311fdb94f30af40097bcd0220d60f`: NVRAM audit #46611074038 PASS; XY-C1 #46611074047 remained IN_PROGRESS. Its checker follow-up on `4d137fa8b8e7c294633cc026e3f1108746408dfb` passed VPN lifecycle #46611652390 and AI handoff #46611652473.
+- The current ECHILD PID-owner reset and matching source contract are a new source/test slice based on `4d137fa8b8e7c294633cc026e3f1108746408dfb`. Verify all new exact-head runs before claiming L2/L3. No router hardware L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Verify the AI handoff checker on this corrected exact SHA; retain the canonical headings and section order.
-2. Check exact-head Adbyby host/source, Process inventory and DNSMasq lifecycle outcomes; investigate any new failure without weakening the fail-closed include guard.
-3. Continue the next independent P1 stability/security defect while firmware and unrelated Actions remain pending; do not claim physical L4.
+1. Fetch live `main` and inspect exact-head VSFTPD, Process inventory, AI handoff and XY-C1 results for the ECHILD PID-owner reset. Diagnose any failed check from its job log; confirm Build, TRX and artifact upload before reporting L3.
+2. While XY-C1 is pending, continue an independent P1 stability/security source slice from the roadmap rather than waiting or reopening already-closed Adbyby/modem work.
+3. Keep `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable; only update `main` with a complete tree/commit and expected-SHA non-force ref update.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

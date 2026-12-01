@@ -345,6 +345,8 @@ ptrace_sandbox_get_event(struct pt_sandbox* p_sandbox, int* status, int block)
     warn("waitpid failure");
     if (wait_errno == ECHILD)
     {
+      /* The child is already reaped; never signal this numeric PID again. */
+      p_sandbox->pid = -1;
       errno = wait_errno;
       return PTRACE_SANDBOX_ERR_DEAD;
     }

@@ -1,3 +1,10 @@
+## 2026-12-01 — Clear VSFTPD ptrace PID ownership after ECHILD
+
+- `ptrace_sandbox_get_event()` previously returned `PTRACE_SANDBOX_ERR_DEAD` for `waitpid()` ECHILD while retaining the old numeric child PID. Its caller routes DEAD through `kill_out`; generic cleanup could consequently send SIGKILL to a different process if the PID had been reused.
+- Clear `p_sandbox->pid` inside the ECHILD branch before returning DEAD, making the subsequent `ptrace_sandbox_kill_processes()` call a no-op. The VSFTPD workflow source contract verifies the clear occurs before the DEAD return.
+- Parent main SHA `4d137fa8b8e7c294633cc026e3f1108746408dfb`. On the preceding ptrace reaper SHA `5893026f45f4c9d9aec401b858638b8d731d28ba`, VSFTPD #46610850241, Process #46610850263 and AI #46610850788 passed; XY-C1 #46610850268 was still in progress. Exact-head checks for this ECHILD correction are pending; hardware L4 NOT VERIFIED.
+
+---
 ## 2026-12-01 — Align VPN lifecycle checks with bounded rp-L2TP startup rollback
 
 - Exact main SHA `34ed2e2f28e311fdb94f30af40097bcd0220d60f`: VPN server lifecycle run #46611074004 passed all compiled GNU89 and sanitizer regressions, then failed at the source checker because it still required the old unguarded `xl2tpd_start_policy_wait_full_delay(1, sleep);` statement.

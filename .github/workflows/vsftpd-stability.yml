@@ -1781,6 +1781,11 @@ jobs:
               assert "errno = wait_errno;" in body
               assert "errno == EINTR" not in body
           assert "if (wait_errno == ECHILD)" in event
+          echild_start = event.index("if (wait_errno == ECHILD)")
+          echild_end = event.index("return PTRACE_SANDBOX_ERR_WAITPID", echild_start)
+          echild_branch = event[echild_start:echild_end]
+          assert "p_sandbox->pid = -1;" in echild_branch
+          assert echild_branch.index("p_sandbox->pid = -1;") < echild_branch.index("return PTRACE_SANDBOX_ERR_DEAD;")
           assert "if (errno == ECHILD)" not in event
           assert "while (ret == -1 && errno == EINTR)" not in launch
           assert "while (pid == -1 && errno == EINTR)" not in event
