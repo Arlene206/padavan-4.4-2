@@ -1642,7 +1642,10 @@ zero_route() {
 	esac
 	zt_route_state_file="$config_path/.static-routes-state"
 	if [ "$1" = "add" ]; then
+		zt_route_add_confirmed_tuple=""
 		zt_route_add_manifest_saved=0
+	elif [ "$1" = "del" ]; then
+		zt_route_add_confirmed_tuple=""
 		if ! zerotier_static_route_state_save add; then
 			logger -t "zerotier" "无法安全保存静态路由恢复清单"
 			return 1
@@ -1656,10 +1659,12 @@ zero_route() {
 		fi
 	elif [ "$1" = "rollback" ] && [ ! -e "$zt_route_state_file" ] && [ ! -L "$zt_route_state_file" ]; then
 		# A failed add preflight publishes no manifest and has issued no route command.
+		zt_route_add_confirmed_tuple=""
 		[ "${zt_route_add_manifest_saved:-0}" -eq 0 ] && return 0
 		return 1
 	fi
 	if ! zerotier_static_route_state_load; then
+		[ "$1" = "rollback" ] && zt_route_add_confirmed_tuple=""
 		logger -t "zerotier" "静态路由恢复清单无效，拒绝猜测待处理路由"
 		return 1
 	fi
@@ -1676,6 +1681,16 @@ zero_route() {
 		esac
 		zero_ip="${zt_route_tuple%% *}"
 		zero_route="${zt_route_tuple#* }"
+		# This marker is process-local proof that the immediately preceding
+		# ip route add returned success. It may promote only the exact pending
+		# tuple during this invocation's compensating rollback, never a later run.
+		if [ "$1" = "rollback" ] &&
+		   [ "${zt_route_add_confirmed_tuple:-}" = "$zero_ip $zero_route" ]; then
+			if [ "$zt_route_record_state" = P ]; then
+				zt_route_record_state=A
+			fi
+			zt_route_add_confirmed_tuple=""
+		fi
 		if [ "$1" = "add" ]; then
 			[ "$zt_route_record_state" = P ] || {
 				logger -t "zerotier" "静态路由清单包含非待安装条目，拒绝重复添加"
@@ -1685,10 +1700,12 @@ zero_route() {
 				logger -t "zerotier" "静态路由安装失败: $zero_ip via $zero_route"
 				return 1
 			fi
+			zt_route_add_confirmed_tuple="$zero_ip $zero_route"
 			if ! zerotier_static_route_state_mark_owned "$zero_ip" "$zero_route"; then
 				logger -t "zerotier" "静态路由已添加，但无法确认所有权，保留待核实清单"
 				return 1
 			fi
+			zt_route_add_confirmed_tuple=""
 			echo "$zt0"
 			continue
 		fi

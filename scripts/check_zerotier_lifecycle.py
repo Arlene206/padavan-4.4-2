@@ -865,6 +865,15 @@ require('zerotier_static_route_state_save' in static_route_body and
         'ip route show "$zero_ip"' in static_route_body and
         'ip route del "$zero_ip" via "$zero_route" dev "$zt0"' in static_route_body,
         "static-route add/delete must share a persisted exact-tuple manifest")
+require('zt_route_add_confirmed_tuple="$zero_ip $zero_route"' in static_route_body and
+        'if [ "$1" = "rollback" ] &&' in static_route_body and
+        '[ "${zt_route_add_confirmed_tuple:-}" = "$zero_ip $zero_route" ]' in static_route_body and
+        'zt_route_record_state=A' in static_route_body,
+        "same-process rollback may promote only the exact route whose ip route add just succeeded")
+require('ZT_ROUTE_STATE_MV_CALLS' in test and
+        'same-invocation rollback leaked a route after ownership promotion failed' in test and
+        'same-invocation rollback retained a resolved ownership manifest' in test,
+        "route ownership-promotion failure must roll back the just-installed tuple without weakening crash recovery")
 require('nvram get_checked zero_staticnum_x' in route_state_save_body and
         'nvram get_checked zero_enable_x$zt_route_j' in route_state_save_body and
         'nvram get_checked zero_ip_x$zt_route_j' in route_state_save_body and

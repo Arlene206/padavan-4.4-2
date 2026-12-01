@@ -2273,6 +2273,43 @@ fi
 [ ! -e "$TEST_CONFIG/.static-routes-state" ] ||
 	fail "successful static-route cleanup retained its snapshot"
 
+# A successful route add is locally owned even if the P->A manifest promotion
+# fails. Roll back only in this shell invocation; a future process must still
+# treat a surviving P record as unowned.
+TEST_STATIC_ROUTE_COUNT=1
+TEST_STATIC_ROUTE_ENABLE=1
+TEST_STATIC_ROUTE_IP="192.0.2.0/24"
+TEST_STATIC_ROUTE_GATEWAY="192.0.2.1"
+TEST_ROUTE_PRESENT=0
+TEST_ROUTE_SHOW_OUTPUT=""
+TEST_ROUTE_ADD_STATUS=0
+TEST_ROUTE_DEL_STATUS=0
+TEST_ROUTE_DELETE_PERSISTS=0
+ZT_ROUTE_STATE_MV_CALLS=0
+mv() {
+	if [ "$#" -eq 3 ] && [ "$3" = "$TEST_CONFIG/.static-routes-state" ]; then
+		ZT_ROUTE_STATE_MV_CALLS=$((ZT_ROUTE_STATE_MV_CALLS + 1))
+		[ "$ZT_ROUTE_STATE_MV_CALLS" -ne 2 ] || return 1
+	fi
+	command mv "$@"
+}
+if zero_route add; then
+	fail "static-route add ignored ownership-manifest promotion failure"
+fi
+unset -f mv
+[ "$ZT_ROUTE_STATE_MV_CALLS" -eq 2 ] || fail "route-state fixture did not fail the P-to-A publication"
+[ "$TEST_ROUTE_PRESENT" -eq 1 ] || fail "route add fixture did not install the confirmed route"
+[ "$(cat "$TEST_CONFIG/.static-routes-state")" = "$(printf 'ztunit\nP 192.0.2.0/24 192.0.2.1')" ] ||
+	fail "failed route ownership promotion did not retain the pending manifest"
+if ! zero_route rollback; then
+	fail "same-invocation rollback could not remove a route whose add succeeded"
+fi
+[ "$TEST_ROUTE_PRESENT" -eq 0 ] || fail "same-invocation rollback leaked a route after ownership promotion failed"
+[ ! -e "$TEST_CONFIG/.static-routes-state" ] ||
+	fail "same-invocation rollback retained a resolved ownership manifest"
+[ "$(cat "$TEST_ACTION_LOG")" = "$(printf 'zero_route:add\nzero_route:del')" ] ||
+	fail "ownership-promotion rollback did not perform exactly one add and one delete"
+
 # Exact routes which predate ZeroTier are not claimed or deleted on stop.
 TEST_STATIC_ROUTE_COUNT=1
 TEST_STATIC_ROUTE_ENABLE=1
