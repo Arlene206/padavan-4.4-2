@@ -296,10 +296,20 @@ jobs:
           assert "test_wait_full_delay_bounds_repeated_interruptions" in tests
           assert "mock_always_interrupted_sleep" in tests
 
-          start = body(source, "start_rpl2tp(int unit)")
-          assert "if (xl2tpd_start_policy_wait_full_delay(1, sleep) != 0)" in start
-          assert "kill_services(svcs_l2tp, 5, 1)" in start
-          assert start.index("kill_services(svcs_l2tp, 5, 1)") < start.index('eval("/usr/sbin/l2tp-control"')
-          assert "errno = saved_errno;" in start
+          rollback = body(
+              source,
+              "if (xl2tpd_start_policy_wait_full_delay(1, sleep) != 0)",
+          )
+          assert "kill_services(svcs_l2tp, 5, 1)" in rollback
+          assert "errno = saved_errno;" in rollback
+          assert "return -1;" in rollback
+          delay_call = source.index(
+              "xl2tpd_start_policy_wait_full_delay(1, sleep) != 0"
+          )
+          start_session = source.index(
+              'status = eval("/usr/sbin/l2tp-control", "start-session 0.0.0.0")',
+              delay_call,
+          )
+          assert start_session > delay_call
           print("rp-L2TP bounded startup delay and daemon rollback contract: PASS")
           PY
