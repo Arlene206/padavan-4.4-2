@@ -742,6 +742,46 @@ assert_no_command kill
 assert_no_command exportfs
 assert_no_command umount
 
+# A conflicting rpc_pipefs mount is also rejected before any daemon signal.
+reset_fixture
+prepare_running_nfs
+mkdir -p "$tmp_dir/var/lib/nfs"
+printf 'rmtab-recovery\n' > "$tmp_dir/var/lib/nfs/rmtab"
+printf 'xtab-recovery\n' > "$tmp_dir/var/lib/nfs/xtab"
+awk -v path="$tmp_dir/var/lib/nfs/rpc_pipefs" '$2 != path' "$MOUNTS_FILE" > "$MOUNTS_FILE.tmp"
+printf 'unrelated-source %s rpc_pipefs rw 0 0\n' "$tmp_dir/var/lib/nfs/rpc_pipefs" >> "$MOUNTS_FILE.tmp"
+mv "$MOUNTS_FILE.tmp" "$MOUNTS_FILE"
+mounts_before=$(cat "$MOUNTS_FILE")
+status=$(run_command "" "" stop)
+assert_failed "$status" "NFS stop with conflicting rpc_pipefs mount tuple"
+[ "$(cat "$tmp_dir/var/lib/nfs/etab")" = "recovery-state" ] || { echo "NFS stop erased etab after rpc_pipefs conflict" >&2; exit 1; }
+[ "$(cat "$tmp_dir/var/lib/nfs/rmtab")" = "rmtab-recovery" ] || { echo "NFS stop erased rmtab after rpc_pipefs conflict" >&2; exit 1; }
+[ "$(cat "$tmp_dir/var/lib/nfs/xtab")" = "xtab-recovery" ] || { echo "NFS stop erased xtab after rpc_pipefs conflict" >&2; exit 1; }
+[ "$(cat "$MOUNTS_FILE")" = "$mounts_before" ] || { echo "NFS stop changed conflicting rpc_pipefs inventory" >&2; exit 1; }
+[ -f "$STATE_DIR/nfsd" ] && [ -f "$STATE_DIR/rpc.mountd" ] || { echo "NFS stop signalled daemons despite rpc_pipefs conflict" >&2; exit 1; }
+assert_no_command kill
+assert_no_command exportfs
+assert_no_command umount
+
+# An incomplete /proc/mounts inventory is UNKNOWN, not permission to stop.
+reset_fixture
+prepare_running_nfs
+mkdir -p "$tmp_dir/var/lib/nfs"
+printf 'rmtab-recovery\n' > "$tmp_dir/var/lib/nfs/rmtab"
+printf 'xtab-recovery\n' > "$tmp_dir/var/lib/nfs/xtab"
+printf 'truncated mount row\n' >> "$MOUNTS_FILE"
+mounts_before=$(cat "$MOUNTS_FILE")
+status=$(run_command "" "" stop)
+assert_failed "$status" "NFS stop with incomplete mount inventory"
+[ "$(cat "$tmp_dir/var/lib/nfs/etab")" = "recovery-state" ] || { echo "NFS stop erased etab after incomplete mount inventory" >&2; exit 1; }
+[ "$(cat "$tmp_dir/var/lib/nfs/rmtab")" = "rmtab-recovery" ] || { echo "NFS stop erased rmtab after incomplete mount inventory" >&2; exit 1; }
+[ "$(cat "$tmp_dir/var/lib/nfs/xtab")" = "xtab-recovery" ] || { echo "NFS stop erased xtab after incomplete mount inventory" >&2; exit 1; }
+[ "$(cat "$MOUNTS_FILE")" = "$mounts_before" ] || { echo "NFS stop changed incomplete mount inventory" >&2; exit 1; }
+[ -f "$STATE_DIR/nfsd" ] && [ -f "$STATE_DIR/rpc.mountd" ] || { echo "NFS stop signalled daemons with incomplete mount inventory" >&2; exit 1; }
+assert_no_command kill
+assert_no_command exportfs
+assert_no_command umount
+
 # A failed signal with surviving daemons must not mutate exports or mount state.
 reset_fixture
 prepare_running_nfs

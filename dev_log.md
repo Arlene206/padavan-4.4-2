@@ -1,3 +1,8 @@
+## 2026-12-01 — Extend NFS stop mount-ownership regressions
+
+- Expanded the stop-path regression matrix to cover a conflicting rpc_pipefs mount (in addition to nfsd) and a malformed/incomplete `/proc/mounts` inventory. Each case preserves etab/rmtab/xtab, daemon identities and mount inventory, and asserts that no kill, exportfs or umount command runs. These tests specifically exercise the two independent preflight gates and the UNKNOWN branch before destructive stop operations.
+- The preceding NFS stop preflight exact-head Action #46557585380 passed on `fdb78091ddd5dbdc6fb1a15a77ecaac2b5e8074f`; this test-only coverage extension requires a fresh exact-SHA rerun.
+
 ## 2026-12-01 — Fail closed on NFS stop mount conflicts
 
 - The stop path previously signalled nfsd/rpc.mountd and invoked `exportfs -ua` before checking whether the reserved nfsd/rpc_pipefs mountpoints were still the expected filesystems. An explicit stop against a conflicting mount could therefore stop the server and clear `etab` before `func_unmount_if_mounted()` finally refused to detach the unrelated mount. Stop now preflights both mount tuples before any signal, and rechecks immediately before export withdrawal.
