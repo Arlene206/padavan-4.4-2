@@ -8,6 +8,8 @@ SOURCE = (ROOT / "trunk/user/rc/src/net.c").read_text()
 IGMP_CONFIG_POLICY = (ROOT / "trunk/user/rc/src/igmpproxy_config_file.h").read_text()
 IPTV_NVRAM_POLICY = (ROOT / "trunk/user/rc/src/iptv_proxy_nvram_policy.h").read_text()
 IPTV_ALTNET_POLICY = (ROOT / "trunk/user/rc/src/iptv_proxy_altnet_policy.h").read_text()
+VLAN_INTERFACE_POLICY = (ROOT / "trunk/user/rc/src/vlan_interface_policy.h").read_text()
+VLAN_INTERFACE_TEST = (ROOT / "trunk/user/rc/src/tests/vlan_interface_policy.c").read_text()
 IGMP_CONFIG_TEST = (ROOT / "trunk/user/rc/src/tests/igmpproxy_config_file.c").read_text()
 
 
@@ -122,20 +124,50 @@ require('"010.0.0.0/8"' in IGMP_CONFIG_TEST and
         '"255.255.255.255/32"' in IGMP_CONFIG_TEST and
         'igmpproxy_config_altnet_token("255.255.255.254/32")' in IGMP_CONFIG_TEST,
         "IGMP config regression must cover octal aliases and the inet_addr broadcast sentinel")
-require("kill_services(svcs, 3, 1)" in stop_internal,
-        "snapshot-aware stop must retain the original service stop operation")
+vlan_probe = body("inspect_vlan_iface(const char *vlan_ifname, int *exists)")
+require("get_interface_flags(vlan_ifname)" in vlan_probe and
+        "vlan_interface_probe_result(flags, probe_errno, exists)" in vlan_probe,
+        "IPTV transitions must use the checked tri-state VLAN interface probe")
+require('#include "vlan_interface_policy.h"' in SOURCE and
+        "vlan_interface_probe_result(-1, EACCES" in VLAN_INTERFACE_TEST,
+        "the checked VLAN probe errno contract must be covered by the host regression")
 
-bridge = restart.index("config_bridge(is_ap_mode)")
-vlan_checks = [i for i in range(len(restart))
-               if restart.startswith("is_interface_exist(proxy_settings.viptv_ifname)", i)]
-require(restart.index("net_iptv_proxy_nvram_settings_read(&proxy_settings)") < bridge and
-        restart.index("return operation_status;") < bridge,
-        "restart must preflight every proxy setting before bridge changes")
-require(restart.index("get_man_ifname(0)") < bridge and
-        "if (!wan_ifname || !wan_ifname[0])" in restart,
-        "restart must resolve a usable fallback WAN interface before bridge changes")
+stop_internal_compact = "".join(stop_internal.split())
+require("inspect_vlan_iface(viptv_iflast,&vlan_exists)" in stop_internal_compact and
+        "if(vlan_status!=0)" in stop_internal_compact and
+        "returnvlan_status;" in stop_internal_compact and
+        "kill_services(svcs,3,1)" in stop_internal_compact,
+        "proxy stop must not kill processes when IPTV VLAN presence is indeterminate")
+require("is_interface_exist(" not in stop_internal,
+        "proxy stop must not collapse an interface probe failure into absence")
+
+start_internal_compact = "".join(start_internal.split())
+start_vlan_probe = "inspect_vlan_iface(settings->viptv_ifname,&vlan_exists)"
+require(start_vlan_probe in start_internal_compact and
+        start_internal_compact.index(start_vlan_probe) <
+        start_internal_compact.index("stop_igmpproxy_with_viptv(") <
+        start_internal_compact.index("start_udpxy(wan_ifname)"),
+        "proxy start must preflight VLAN presence before stop/start side effects")
+require("if(vlan_status!=0)" in start_internal_compact and
+        "returnvlan_status;" in start_internal_compact and
+        "is_interface_exist(" not in start_internal,
+        "proxy start must fail closed on an unknown IPTV VLAN state")
+
+restart_compact = "".join(restart.split())
+bridge = restart_compact.index("config_bridge(is_ap_mode)")
+vlan_probe = "inspect_vlan_iface(proxy_settings.viptv_ifname,&vlan_exists)"
+vlan_checks = [i for i in range(len(restart_compact))
+               if restart_compact.startswith(vlan_probe, i)]
 require(len(vlan_checks) == 2 and vlan_checks[0] < bridge < vlan_checks[1],
-        "restart must re-check a configured IPTV VLAN after bridge setup may create it")
+        "restart must re-check IPTV VLAN presence after bridge setup may create it")
+require(restart_compact.index("net_iptv_proxy_nvram_settings_read(&proxy_settings)") <
+        vlan_checks[0] < bridge and "returnoperation_status;" in restart_compact[:bridge],
+        "restart must preflight settings and interface status before bridge changes")
+require("is_interface_exist(" not in restart,
+        "restart must not map an unknown VLAN probe to the physical WAN")
+require("fallback_wan_ifname=get_man_ifname(0)" in restart_compact and
+        "wan_ifname=vlan_exists?proxy_settings.viptv_ifname:fallback_wan_ifname" in restart_compact,
+        "restart must retain a validated fallback WAN and select the post-bridge VLAN state")
 require("start_igmpproxy_with_settings(" in restart and
         "start_igmpproxy(wan_ifname)" not in restart,
         "restart must reuse its original snapshot and avoid a second NVRAM read")

@@ -112,6 +112,7 @@ main(void)
 	check_probe(1, 0, 0, 1);
 	check_probe(-1, ENODEV, 0, 0);
 	check_probe(-1, ENXIO, 0, 0);
+	check_probe(-1, EACCES, EACCES, 0);
 	check_probe(-1, EPERM, EPERM, 0);
 	check_probe(-1, EIO, EIO, 0);
 	check_probe(-1, 0, EIO, 0);

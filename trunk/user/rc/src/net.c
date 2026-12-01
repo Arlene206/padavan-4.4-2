@@ -1367,11 +1367,21 @@ static int
 stop_igmpproxy_with_viptv(char *wan_ifname, const char *viptv_iflast)
 {
 	char *svcs[] = { "xupnpd", "udpxy", "msd_lite", "igmpproxy", NULL };
+	int vlan_exists = 0;
+	int vlan_status;
 
-	if (wan_ifname && viptv_iflast && *viptv_iflast &&
-	    is_interface_exist((char *)viptv_iflast) &&
-	    strcmp(wan_ifname, viptv_iflast))
-		return 0;
+	if (wan_ifname && viptv_iflast && *viptv_iflast) {
+		vlan_status = inspect_vlan_iface(viptv_iflast, &vlan_exists);
+		if (vlan_status != 0) {
+			errno = vlan_status;
+			logmessage("IPTV",
+				   "cannot determine IPTV VLAN presence before proxy stop (status=%d)",
+				   vlan_status);
+			return vlan_status;
+		}
+		if (vlan_exists && strcmp(wan_ifname, viptv_iflast))
+			return 0;
+	}
 	return kill_services(svcs, 3, 1);
 }
 
@@ -1402,16 +1412,25 @@ start_igmpproxy_with_settings(char *wan_ifname,
 	const char *altnet_mask = "0.0.0.0/0";
 	char *igmpproxy_conf = "/etc/igmpproxy.conf";
 	int config_status, launch_status, scan_error = 0, saved_errno;
-	int launch_errno;
+	int launch_errno, vlan_exists = 0, vlan_status;
 	int start_status = 0;
 	enum process_presence process_state;
 
 	if (wan_ifname == NULL || *wan_ifname == '\0' || settings == NULL)
 		return EINVAL;
-	if (settings->viptv_ifname[0] &&
-	    is_interface_exist(settings->viptv_ifname) &&
-	    strcmp(wan_ifname, settings->viptv_ifname))
-		return 0;
+	if (settings->viptv_ifname[0]) {
+		vlan_status = inspect_vlan_iface(settings->viptv_ifname,
+						 &vlan_exists);
+		if (vlan_status != 0) {
+			errno = vlan_status;
+			logmessage("IPTV",
+				   "cannot determine IPTV VLAN presence before proxy start (status=%d)",
+				   vlan_status);
+			return vlan_status;
+		}
+		if (vlan_exists && strcmp(wan_ifname, settings->viptv_ifname))
+			return 0;
+	}
 
 	/* Only the validated snapshot is used after the service transition begins. */
 	{
@@ -1492,7 +1511,9 @@ restart_iptv(int is_ap_mode)
 	int operation_status;
 	int stop_status;
 	int start_status = 0;
+	int vlan_exists = 0;
 	char *wan_ifname = NULL;
+	char *fallback_wan_ifname = NULL;
 	struct iptv_proxy_nvram_settings proxy_settings;
 
 	/* Snapshot policy and resolve an existing VLAN or fallback WAN before changing the bridge. */
@@ -1505,12 +1526,21 @@ restart_iptv(int is_ap_mode)
 			return operation_status;
 		}
 
-		if (proxy_settings.viptv_ifname[0] &&
-		    is_interface_exist(proxy_settings.viptv_ifname))
-			wan_ifname = proxy_settings.viptv_ifname;
-		else
-			wan_ifname = get_man_ifname(0);
+		if (proxy_settings.viptv_ifname[0]) {
+			operation_status = inspect_vlan_iface(
+				proxy_settings.viptv_ifname, &vlan_exists);
+			if (operation_status != 0) {
+				errno = operation_status;
+				logmessage("IPTV",
+					   "cannot determine IPTV VLAN presence before bridge changes (status=%d)",
+					   operation_status);
+				return operation_status;
+			}
+		}
 
+		fallback_wan_ifname = get_man_ifname(0);
+		wan_ifname = vlan_exists ? proxy_settings.viptv_ifname :
+			fallback_wan_ifname;
 		if (!wan_ifname || !wan_ifname[0]) {
 			errno = EINVAL;
 			logmessage("IPTV", "cannot resolve WAN interface; refusing restart before bridge changes");
@@ -1523,9 +1553,21 @@ restart_iptv(int is_ap_mode)
 
 	if (!is_ap_mode) {
 		/* Bridge setup may bring up a previously absent IPTV VLAN. */
-		if (proxy_settings.viptv_ifname[0] &&
-		    is_interface_exist(proxy_settings.viptv_ifname))
-			wan_ifname = proxy_settings.viptv_ifname;
+		vlan_exists = 0;
+		if (proxy_settings.viptv_ifname[0]) {
+			operation_status = inspect_vlan_iface(
+				proxy_settings.viptv_ifname, &vlan_exists);
+			if (operation_status != 0) {
+				errno = operation_status;
+				logmessage("IPTV",
+					   "cannot determine IPTV VLAN presence after bridge setup (status=%d)",
+					   operation_status);
+				return rc_first_service_start_status(start_status,
+								     operation_status);
+			}
+		}
+		wan_ifname = vlan_exists ? proxy_settings.viptv_ifname :
+			fallback_wan_ifname;
 		operation_status = start_igmpproxy_with_settings(
 			wan_ifname, &proxy_settings);
 		return rc_first_service_start_status(start_status, operation_status);
