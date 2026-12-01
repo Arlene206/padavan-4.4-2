@@ -1,3 +1,11 @@
+## 2026-12-01 — Fix AP relay daemon refresh of existing config
+
+- The embedded `sh_apauto` loop republishes `/tmp/ap2g5g` every 15 seconds, but `ap_publish_tmp_config()` previously refused every existing destination. Therefore, after initial safe publication, the daemon's first refresh failed and terminated the reconnect monitor; re-running setup could also fail when its sample already existed.
+- Both publisher copies now stage mode-0600 content in a private same-filesystem directory and atomically move it over an existing regular non-symlink destination. Symlinks, directories and special files remain rejected; injected move failure keeps the previous profile intact.
+- Expanded `trunk/user/scripts/tests/ap_script_lock_cleanup.sh` to cover successful repeat refresh, a failed move with last-good preservation and stage cleanup, while retaining prior symlink/directory rejection. Process lifecycle path filters already include the source and test. Exact-head Process/XY-C1 results pending.
+
+---
+
 ## 2026-12-01 — Correct anti-AD caller regression sentinel newline
 
 - Exact Adbyby run #46708470541 on test SHA `012fa8b94e2b3683835228aa15314ae8d54013ab` passed shell syntax and all earlier Adbyby regressions, then failed at the new symlink-target content assertion. The fixture format string contained two backslashes before `n`, so `printf` wrote literal backslash-n characters instead of a line terminator; this was a test-fixture false failure, not evidence that production cleanup followed the symlink.

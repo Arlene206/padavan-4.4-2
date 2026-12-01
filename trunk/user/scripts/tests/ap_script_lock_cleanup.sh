@@ -30,6 +30,15 @@ mkdir()
 	command mkdir "$@"
 }
 
+AP_TEST_FAIL_PUBLISH_MOVE=0
+mv()
+{
+	if [ "$AP_TEST_FAIL_PUBLISH_MOVE" -ne 0 ]; then
+		return 1
+	fi
+	command mv "$@"
+}
+
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 [ -r "$SOURCE" ] || { echo "AP monitor source missing" >&2; exit 1; }
 sed -n \
@@ -81,11 +90,23 @@ AP_TEST_FAIL_ALL_STAGES=0
 rm -f "$TMP_DIR/ap2g5g.txt"
 printf 'first profile\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
 [ "$(cat "$TMP_DIR/ap2g5g.txt")" = "first profile" ]
-if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'overwrite attempt\n'; then
-	echo "AP publisher overwrote an existing configuration path" >&2
+# The generated daemon refreshes this profile every 15 seconds. A previously
+# published regular file must be atomically replaced rather than rejected.
+ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'refreshed profile\n'
+[ "$(cat "$TMP_DIR/ap2g5g.txt")" = "refreshed profile" ]
+[ -f "$TMP_DIR/ap2g5g.txt" ] && [ ! -L "$TMP_DIR/ap2g5g.txt" ]
+[ "$(stat -c %a "$TMP_DIR/ap2g5g.txt")" = 600 ]
+
+# A failed atomic replacement preserves the last known-good profile and
+# removes the private stage directory.
+AP_TEST_FAIL_PUBLISH_MOVE=1
+if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'must not replace\n'; then
+	echo "AP publisher accepted an injected atomic-replace failure" >&2
 	exit 1
 fi
-[ "$(cat "$TMP_DIR/ap2g5g.txt")" = "first profile" ]
+AP_TEST_FAIL_PUBLISH_MOVE=0
+[ "$(cat "$TMP_DIR/ap2g5g.txt")" = "refreshed profile" ]
+[ "$(find "$TMP_DIR" -type d -name '.ap-script-config.stage.*' | wc -l)" -eq 0 ]
 [ "$(stat -c %a "$TMP_DIR/ap2g5g.txt")" = 600 ]
 rm -f "$TMP_DIR/ap2g5g.txt"
 printf 'second profile\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
@@ -125,7 +146,7 @@ fi
 [ ! -e "$TMP_DIR/ap2g5g.txt" ]
 [ "$(find "$TMP_DIR" -type d -name '.ap-script-config.stage.*' | wc -l)" -eq 0 ]
 [ "$(find "$TMP_DIR" -type f -name '.ap-script-config.*' | wc -l)" -eq 0 ]
-printf '%s\n' "AP relay private config publication and symlink rejection: PASS"
+printf '%s\n' "AP relay private config publication, atomic refresh and symlink rejection: PASS"
 
 SNIPPET=$(awk '
  /^ap_script_num=/ { if (found != 0) exit 1; found=1; capture=1 }
