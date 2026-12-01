@@ -230,7 +230,7 @@ ipv4_read = ipv4_filter.index("get_ipv6_type_status(&ipv6_type)")
 ipv4_error = ipv4_filter.index("if (ipv6_type_status != 0)", ipv4_read)
 ipv4_file = ipv4_filter.index('firewall_open_rule_file(ipt_file, "IPv4 filter")')
 assert ipv4_read < ipv4_error < ipv4_file
-assert "return ipv6_type_status;" in ipv4_filter[ipv4_error:ipv4_file]
+assert "return firewall_restore_transaction_encode_builder_error(ipv6_type_status);" in ipv4_filter[ipv4_error:ipv4_file]
 assert "get_ipv6_type()" not in ipv4_filter
 
 ipv6_filter = function_body(firewall, "ip6t_filter_rules(char *man_if")
@@ -238,7 +238,7 @@ ipv6_read = ipv6_filter.index("get_ipv6_type_status(&ipv6_type)")
 ipv6_error = ipv6_filter.index("if (ret != 0)", ipv6_read)
 ipv6_file = ipv6_filter.index('firewall_open_rule_file(ipt_file, "IPv6 filter")')
 assert ipv6_read < ipv6_error < ipv6_file
-assert "return ret;" in ipv6_filter[ipv6_error:ipv6_file]
+assert "return firewall_restore_transaction_encode_builder_error(ret);" in ipv6_filter[ipv6_error:ipv6_file]
 assert "get_ipv6_type()" not in ipv6_filter
 
 nat_rules = function_body(firewall, "ipt_nat_rules(char *man_if")
@@ -247,7 +247,7 @@ nat_guard = nat_rules.rfind("if (is_use_dmz) {", 0, nat_read)
 nat_error = nat_rules.index("if (firewall_status != 0)", nat_read)
 nat_file = nat_rules.index('firewall_open_rule_file(ipt_file, "IPv4 NAT")')
 assert 0 <= nat_guard < nat_read < nat_error < nat_file
-assert "return firewall_status;" in nat_rules[nat_error:nat_file]
+assert "return firewall_restore_transaction_encode_builder_error(firewall_status);" in nat_rules[nat_error:nat_file]
 assert "get_ipv6_type()" not in nat_rules
 
 

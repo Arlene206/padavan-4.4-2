@@ -1,3 +1,11 @@
+## 2026-11-30 — Align IPv6 service-type source contract with firewall transaction error encoding
+
+- Firewall transaction fix `3d81c851168ee0bd162e864f7e2707e0b2edf9df` makes checked NVRAM/config errors from IPv4 NAT, IPv4 filter and IPv6 filter builders sticky transaction failures. The filter builders still return their positive module bitmask on success; positive errno statuses are encoded below zero and decoded at the transaction boundary. The core transaction test now covers module-bit success, encoded errno, generic staging failure and rollback after a prior table restore.
+- Exact-SHA Firewall Startup Stability #46542514732 PASS. WAN route #46542514585, WAN DHCP callback #46542514593, Process inventory #46542514603, FULLCONENAT #46542514564 and HTTPD Authentication/Security #46542514616 PASS. IPv6 service-type #46542514592 failed only in the source integration checker: its three firewall builder assertions still expected unencoded positive returns. The two compiled tests in that job passed; this commit aligns the checker with the new return contract. XY-C1 #46542514725 and NVRAM audit #46542514654 were still pending at the last observation; no firmware-build or NVRAM PASS is inferred.
+- No hardware/router runtime L4 verification is claimed.
+
+---
+
 ## 2026-11-30 — Record exact-SHA L2/L3 for BusyBox, RAETH and infosvr
 
 - BusyBox empty symlink-target extraction guard 7eb408b: storage hotplug #46532494245 PASS; AI handoff #46532494251 PASS; same-SHA XY-C1 #46532494287 Build/TRX/artifact PASS (artifact 15432697604, 12,878,002 bytes). Process inventory/fail-closed and HTTPD auth regressions PASS. NVRAM audit #46532494318 was cancelled and is not counted as PASS.
