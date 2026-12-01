@@ -3308,8 +3308,10 @@ int
 restart_guest_lan_isolation(void)
 {
 	int bp_isolate, is_need_ebtables = 0;
-	int wl_guest_lan_isolate_value = 0, rt_guest_lan_isolate_value = 0;
-	int wl_guest_lan_isolate = 0, rt_guest_lan_isolate = 0;
+	int rt_guest_lan_isolate_value = 0, rt_guest_lan_isolate = 0;
+#if BOARD_HAS_5G_RADIO
+	int wl_guest_lan_isolate_value = 0, wl_guest_lan_isolate = 0;
+#endif
 	int guest_setting_status;
 	int is_ap_mode = 0;
 	int ap_mode_status;
@@ -3337,6 +3339,7 @@ restart_guest_lan_isolation(void)
 			"read AP/router mode before guest LAN isolation", ap_mode_status);
 		return wireless_guest_isolation_status_result(&status);
 	}
+#if BOARD_HAS_5G_RADIO
 	guest_setting_status = wireless_nvram_get_int_status(
 		"wl_guest_lan_isolate", &wl_guest_lan_isolate_value);
 	guest_setting_status = wireless_guest_isolation_nvram_flag_status(
@@ -3344,6 +3347,7 @@ restart_guest_lan_isolation(void)
 		&wl_guest_lan_isolate);
 	wireless_guest_isolation_status_record(&status,
 		"read 5GHz guest LAN isolation NVRAM setting", guest_setting_status);
+#endif
 
 	guest_setting_status = wireless_nvram_get_int_status(
 		"rt_guest_lan_isolate", &rt_guest_lan_isolate_value);

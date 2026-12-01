@@ -653,6 +653,11 @@ jobs:
           assert "guest LAN isolation deferred because NVRAM policy cannot be verified" in restart_isolation
           assert 'nvram_wlan_get_int(1,"guest_lan_isolate")' not in restart_isolation_compact
           assert 'nvram_wlan_get_int(0,"guest_lan_isolate")' not in restart_isolation_compact
+          wl_name_pos = restart_isolation.index('"wl_guest_lan_isolate"')
+          wl_guard_pos = restart_isolation.rfind("#if BOARD_HAS_5G_RADIO", 0, wl_name_pos)
+          wl_guard_end = restart_isolation.index("#endif", wl_name_pos)
+          rt_name_pos = restart_isolation.index('"rt_guest_lan_isolate"')
+          assert wl_guard_pos < wl_name_pos < wl_guard_end < rt_name_pos
           policy_error = restart_isolation_compact.index("if(status.first_status!=0)")
           policy_return = restart_isolation_compact.index("returnwireless_guest_isolation_status_result(&status);", policy_error)
           first_state_probe = restart_isolation_compact.index("wireless_guest_interface_state_checked(")

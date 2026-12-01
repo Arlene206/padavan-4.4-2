@@ -140,6 +140,11 @@ assert "wireless_guest_isolation_nvram_flag_status(" in isolation_body
 assert "guest LAN isolation deferred because NVRAM policy cannot be verified" in isolation_body
 assert 'nvram_wlan_get_int(1,"guest_lan_isolate")' not in isolation_compact
 assert 'nvram_wlan_get_int(0,"guest_lan_isolate")' not in isolation_compact
+wl_name_pos = isolation_body.index('"wl_guest_lan_isolate"')
+wl_guard_pos = isolation_body.rfind("#if BOARD_HAS_5G_RADIO", 0, wl_name_pos)
+wl_guard_end = isolation_body.index("#endif", wl_name_pos)
+rt_name_pos = isolation_body.index('"rt_guest_lan_isolate"')
+assert wl_guard_pos < wl_name_pos < wl_guard_end < rt_name_pos
 wl_read = isolation_compact.index('wireless_nvram_get_int_status("wl_guest_lan_isolate"')
 rt_read = isolation_compact.index('wireless_nvram_get_int_status("rt_guest_lan_isolate"')
 policy_error = isolation_compact.index("if(status.first_status!=0)", rt_read)
