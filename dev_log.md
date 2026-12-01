@@ -1,3 +1,11 @@
+## 2026-12-01 — Repair mandatory handoff checkpoint and USB modem section
+
+- AI handoff documentation run #46712787787 on SHA `81d2a71822f38ea1d0539ad72460258e78576c10` failed because the preceding handoff edit had removed the required `## Mandatory handoff checkpoint` section and its exact contract sentence. Restored the section with the mandatory end-of-session accuracy rule and exact-SHA/CI/verification requirements.
+- Also repaired a truncated USB modem physical-identity subsection left by an earlier handoff replacement; restored its L3 evidence and the ENOENT-only fallback/UNKNOWN semantics from the recorded test results.
+- Parent 81d Process inventory/lifecycle #46712787705 and MiniUPnP UDP #46712787732, select #46712787749 and NFQUEUE #46712787699 PASS. AP production-source XY-C1 #46711849261 on `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2` remained IN_PROGRESS at Build XY-C1; TRX/artifact are not claimed yet. Exact AI rerun pending.
+
+---
+
 ## 2026-12-01 — Align AP lifecycle checker with atomic refresh
 
 - Exact Process umbrella run #46711849145 on AP source SHA `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2` failed in `scripts/check_process_lifecycle_integration.py` line 3050 because the static contract still required hard-link `ln` publication, while the corrected publisher intentionally uses same-filesystem atomic `mv -f`. The AP host test in the same run passed, including repeated existing-target refresh and injected move failure with last-good preservation.
