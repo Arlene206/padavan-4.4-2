@@ -3813,48 +3813,76 @@ manual_change_radio_wl(int radio_on)
 #endif
 }
 
-int 
-manual_change_guest_rt(int radio_on)
+static int
+manual_change_guest_status(int is_5g, int guest_on)
 {
-	int wait_status;
-	if (get_enabled_guest_rt() == radio_on)
+	const char *nvram_key, *band_name;
+	int current_enabled = 0, should_write = 0;
+	int read_status, write_status, saved_errno, wait_status;
+
+	if (is_5g != 0 && is_5g != 1)
+		return -EINVAL;
+#if !BOARD_HAS_5G_RADIO
+	if (is_5g)
+		return 0;
+#endif
+
+	guest_on = !!guest_on;
+	nvram_key = is_5g ? "wl_guest_enable" : "rt_guest_enable";
+	band_name = is_5g ? "5GHz" : "2.4GHz";
+
+	read_status = wireless_nvram_get_int_status(nvram_key, &current_enabled);
+	read_status = wireless_radio_nvram_flag_change_status(
+		read_status, current_enabled, guest_on, &should_write);
+	if (read_status != 0) {
+		errno = read_status;
+		logmessage(LOGNAME,
+			   "manual %s guest AP change aborted: cannot read guest enable state (status=%d)",
+			   band_name, read_status);
+		return -read_status;
+	}
+	if (!should_write)
 		return 0;
 
-	if (radio_on) {
-		notify_watchdog_wifi(0);
-		wait_status = wait_wifi_watchdog_update("2.4GHz guest AP");
+	if (guest_on) {
+		notify_watchdog_wifi(is_5g);
+		wait_status = wait_wifi_watchdog_update(
+			is_5g ? "5GHz guest AP" : "2.4GHz guest AP");
 		if (wait_status != 0)
 			return wait_status;
 	}
 
-	nvram_wlan_set_int(0, "guest_enable", radio_on);
+	/* Do not change the guest VIF if the persistent target was not saved. */
+	errno = 0;
+	write_status = nvram_set_int(nvram_key, guest_on);
+	if (write_status != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		errno = saved_errno;
+		logmessage(LOGNAME,
+			   "manual %s guest AP state save failed (status=%d, errno=%d)",
+			   band_name, write_status, saved_errno);
+		return -saved_errno;
+	}
 
-	logmessage(LOGNAME, "Perform manual %s %s %s", (radio_on) ? "enable" : "disable", "2.4GHz", "AP Guest");
+	logmessage(LOGNAME, "Perform manual %s %s %s",
+		   guest_on ? "enable" : "disable", band_name, "AP Guest");
+	return is_5g ? control_guest_wl(guest_on, 1) :
+		control_guest_rt(guest_on, 1);
+}
 
-	return control_guest_rt(radio_on, 1);
+int
+manual_change_guest_rt(int radio_on)
+{
+	return manual_change_guest_status(0, radio_on);
 }
 
 int
 manual_change_guest_wl(int radio_on)
 {
-	int wait_status;
 #if BOARD_HAS_5G_RADIO
-	if (get_enabled_guest_wl() == radio_on)
-		return 0;
-
-	if (radio_on) {
-		notify_watchdog_wifi(1);
-		wait_status = wait_wifi_watchdog_update("5GHz guest AP");
-		if (wait_status != 0)
-			return wait_status;
-	}
-
-	nvram_wlan_set_int(1, "guest_enable", radio_on);
-
-	logmessage(LOGNAME, "Perform manual %s %s %s", (radio_on) ? "enable" : "disable", "5GHz", "AP Guest");
-
-	return control_guest_wl(radio_on, 1);
+	return manual_change_guest_status(1, radio_on);
 #else
+	(void)radio_on;
 	return 0;
 #endif
 }

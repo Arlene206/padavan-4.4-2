@@ -1,3 +1,12 @@
+## 2026-12-01 — Fail closed on manual guest AP NVRAM transitions
+
+- Replaced raw guest-enable no-op checks with checked reads of rt_guest_enable/wl_guest_enable through wireless_nvram_get_int_status().
+- A failed or malformed read now aborts before treating a requested OFF state as already complete. The state decision is normalized to boolean and covered by a host policy regression.
+- Guest activation waits for watchdog settling only after a checked read proves a real transition is needed. Persistent state uses checked nvram_set_int(); a write failure returns before guest VIF/bridge mutation. The exact workflow source contract enforces read → gate → checked write → write-error gate → hardware control ordering.
+- Inherited exact 5b Wireless #46762198784 PASS; exact XY-C1 #46762198425 remained IN_PROGRESS at Build, with TRX/artifact pending. This guest AP change requires fresh exact-SHA validation.
+
+---
+
 ## 2026-12-01 — Guard board-specific radio-state aggregation
 
 - The non-IWPRIV VIF snapshot helper and static interface arrays are now compiled only for boards that use those fallback branches. IWPRIV and RT3352 MII builds do not carry unused static arrays/helpers under strict warning flags.

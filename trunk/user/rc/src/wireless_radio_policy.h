@@ -204,6 +204,24 @@ wireless_radio_interfaces_any_up_status(
 	return first_error;
 }
 
+/*
+ * Decide whether a manual guest-radio target needs a persistent write.
+ * A failed checked read must never be mistaken for the requested OFF state.
+ * Status values follow the positive-errno convention of checked NVRAM reads.
+ */
+static inline int
+wireless_radio_nvram_flag_change_status(int read_status, int current_value,
+					int requested_value, int *should_write)
+{
+	if (!should_write)
+		return EINVAL;
+	*should_write = 0;
+	if (read_status != 0)
+		return read_status > 0 ? read_status : -read_status;
+	*should_write = (!!current_value != !!requested_value);
+	return 0;
+}
+
 static inline int
 wireless_radio_status_success(int operation_status)
 {

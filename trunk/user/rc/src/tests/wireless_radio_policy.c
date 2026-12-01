@@ -873,6 +873,39 @@ test_radio_nvram_flag_status_fails_closed(void)
 }
 
 static int
+test_guest_flag_change_gate_fails_closed_and_detects_changes(void)
+{
+	int should_write = 9;
+
+	if (wireless_radio_nvram_flag_change_status(EACCES, 0, 0,
+						    &should_write) != EACCES ||
+	    should_write != 0)
+		return 1;
+	if (wireless_radio_nvram_flag_change_status(-EIO, 0, 1,
+						    &should_write) != EIO ||
+	    should_write != 0)
+		return 1;
+	if (wireless_radio_nvram_flag_change_status(0, 0, 0,
+						    &should_write) != 0 ||
+	    should_write != 0)
+		return 1;
+	if (wireless_radio_nvram_flag_change_status(0, 2, 1,
+						    &should_write) != 0 ||
+	    should_write != 0)
+		return 1;
+	if (wireless_radio_nvram_flag_change_status(0, 0, 1,
+						    &should_write) != 0 ||
+	    should_write != 1)
+		return 1;
+	if (wireless_radio_nvram_flag_change_status(0, 1, 0,
+						    &should_write) != 0 ||
+	    should_write != 1)
+		return 1;
+
+	return wireless_radio_nvram_flag_change_status(0, 0, 1, NULL) != EINVAL;
+}
+
+static int
 test_radio_interface_state_preserves_probe_errors(void)
 {
 	int is_up = 9;
@@ -973,6 +1006,7 @@ main(void)
 	    test_radio_state_transition_restores_previous_power_after_command_failure() ||
 	    test_radio_state_transition_read_failure_prevents_power_change() ||
 	    test_radio_state_transition_rejects_incomplete_operations() ||
+	    test_guest_flag_change_gate_fails_closed_and_detects_changes() ||
 	    test_radio_interface_state_preserves_probe_errors() ||
 	    test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors() ||
 	    test_radio_restart_target_resolve_fails_closed() ||

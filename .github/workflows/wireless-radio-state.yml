@@ -1776,3 +1776,59 @@ jobs:
 
           print("Radio-state aggregate board compile guards: PASS")
           PY
+
+ 
+      - name: Verify manual guest AP NVRAM transitions fail closed
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/net_wifi.c").read_text()
+          policy = Path("trunk/user/rc/src/wireless_radio_policy.h").read_text()
+          test = Path("trunk/user/rc/src/tests/wireless_radio_policy.c").read_text()
+
+          def function_body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          body = function_body(source, "manual_change_guest_status(int is_5g, int guest_on)")
+          compact = "".join(body.split())
+          read = "wireless_nvram_get_int_status(nvram_key,&current_enabled)"
+          gate = "wireless_radio_nvram_flag_change_status(read_status,current_enabled,guest_on,&should_write)"
+          write = "nvram_set_int(nvram_key,guest_on)"
+          control = "control_guest_wl(guest_on,1)"
+          assert read in compact and gate in compact
+          assert "wl_guest_enable" in body and "rt_guest_enable" in body
+          assert "if(read_status!=0)" in compact and "return-read_status;" in compact
+          assert "if(!should_write)return0;" in compact
+          assert write in compact and "if(write_status!=0)" in compact
+          assert "return-saved_errno;" in compact
+          assert compact.index(read) < compact.index(gate) < compact.index("if(read_status!=0)")
+          assert compact.index("return-read_status;") < compact.index("if(!should_write)return0;")
+          assert compact.index("if(!should_write)return0;") < compact.index(write)
+          assert compact.index(write) < compact.index("if(write_status!=0)")
+          assert compact.index("return-saved_errno;") < compact.index(control)
+          assert "get_enabled_guest_rt()" not in body
+          assert "get_enabled_guest_wl()" not in body
+          assert "nvram_wlan_set_int" not in body
+          assert "wireless_radio_nvram_flag_change_status" in policy
+          assert "test_guest_flag_change_gate_fails_closed_and_detects_changes" in test
+
+          for signature, expected in (
+              ("manual_change_guest_rt(int radio_on)", "manual_change_guest_status(0,radio_on)"),
+              ("manual_change_guest_wl(int radio_on)", "manual_change_guest_status(1,radio_on)"),
+          ):
+              wrapper = "".join(function_body(source, signature).split())
+              assert expected in wrapper
+
+          print("Manual guest AP checked NVRAM read/write source contract: PASS")
+          PY
