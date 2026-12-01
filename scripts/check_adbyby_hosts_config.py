@@ -228,7 +228,7 @@ require("adbyby_publish_failure_status=$?" in publisher and
 require("ADBYBY_MAX_STATIC_IP_RULES=64" in source and
         "nvram get adbybyip_staticnum_x" in static_ip_count and
         "return \"$adbyby_static_ip_read_status\"" in static_ip_count and
-        "6[0-4]" in static_ip_count and "return 22" in static_ip_count,
+        "${#adbyby_static_ip_rules_count}" in static_ip_count and "$ADBYBY_MAX_STATIC_IP_RULES" in static_ip_count and "return 22" in static_ip_count,
         "per-client NVRAM count must preserve backend errors and enforce the UI limit of 64")
 require("adbyby_read_static_ip_rules_count || return $?" in ip_rule and
         ip_rule.index("adbyby_read_static_ip_rules_count || return $?") < ip_rule.index("ipset -! -N adbyby_esc") and
@@ -566,7 +566,6 @@ for marker in (
 
 paths = (
     ".github/workflows/adbyby-config-stability.yml",
-    "trunk/user/adbyby/tests/ip_rule_nvram_preflight.sh",
     "trunk/user/adbyby/adbyby.sh",
     "trunk/user/adbyby/tests/hosts_config_preservation.sh",
     "trunk/user/adbyby/tests/lifecycle_lock.sh",

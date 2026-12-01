@@ -1157,13 +1157,11 @@ adbyby_read_static_ip_rules_count()
 		adbyby_static_ip_rules_count=${adbyby_static_ip_rules_count#0}
 	done
 	[ -n "$adbyby_static_ip_rules_count" ] || adbyby_static_ip_rules_count=0
-	case "$adbyby_static_ip_rules_count" in
-		0|[1-9]|[1-5][0-9]|6[0-4]) ;;
-		*)
-			logger -t "adbyby" "内网IP规则数量超过安全上限64，拒绝修改防火墙。"
-			return 22
-			;;
-	esac
+	if [ "${#adbyby_static_ip_rules_count}" -gt 2 ] ||
+	   [ "$adbyby_static_ip_rules_count" -gt "$ADBYBY_MAX_STATIC_IP_RULES" ]; then
+		logger -t "adbyby" "内网IP规则数量超过安全上限$ADBYBY_MAX_STATIC_IP_RULES，拒绝修改防火墙。"
+		return 22
+	fi
 	return 0
 }
 
@@ -1198,10 +1196,10 @@ ip_rule()
 					awk '!/^$/&&!/^#/{printf("ipset=/%s/'"'"'\"adbyby_wan\"'"'"'\\n",$0)}' "$PROG_PATH/adhost.conf" > "$WAN_FILE" || return 1
 					logger -t "adbyby" "设置$ip走Plus+过滤。"
 					;;
-			*)
-				return 1
-				;;
-				esac
+				*)
+					return 1
+					;;
+			esac
 			i=$((i + 1))
 		done
 	fi

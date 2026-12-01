@@ -1,3 +1,7 @@
+## 2026-12-01 — Repair Adbyby per-client workflow path filter
+
+- The first exact-head workflow #46556477347 on `362f194641d46617a3be68d3490e7236aef48111` failed before creating a job because the new test path was inserted into the YAML block list with a comma/without a dash; it also had not been added to the `pull_request` filter. Corrected both path lists, made the shell bound use `ADBYBY_MAX_STATIC_IP_RULES` rather than a duplicate literal, and removed a duplicate checker path entry. No production policy semantics changed in this follow-up.
+
 ## 2026-12-01 — Bound Adbyby per-client firewall rule snapshots
 
 - `ip_rule()` read `adbybyip_staticnum_x` without checking the NVRAM command status or validating the value. A backend error, malformed/negative count or count above the UI's 64-entry limit could be interpreted as no configured per-client policies; the function then proceeded to install the global redirect policy. The count is now checked and normalized before the first ipset/iptables mutation, rejects invalid selectors and counts above 64, and preserves backend errors. Each indexed IP/mode read is also checked, the loop is bounded and no longer invokes external `seq`/`expr`.
