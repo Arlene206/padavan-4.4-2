@@ -986,13 +986,18 @@ jobs:
           assert 'nvram_get_int("wan_ttl_fix")' not in mangle_builder
           assert 'nvram_get_int("wan_ttl_value")' not in mangle_builder
           assert 'nvram_invmatch("mr_enable_x", "1")' not in mangle_builder
-          viptv_presence_probe = "firewall_rp_filter_interface_is_present(viptv_iflast, &viptv_if_present)"
-          assert viptv_presence_probe in mangle_builder
-          presence_gate = mangle_builder[mangle_builder.index(viptv_presence_probe):mangle_builder.index("if (i_wan_ttl_value > 1)")]
-          assert "if (status != 0)" in presence_gate
-          assert "firewall_core_restore_transaction.failed = 1;" in presence_gate
-          assert "errno = status;" in presence_gate
-          assert "if (viptv_if_present)" in mangle_builder
+          mangle_builder_compact = "".join(mangle_builder.split())
+          viptv_presence_probe = "firewall_rp_filter_interface_is_present(viptv_iflast,&viptv_if_present)"
+          assert viptv_presence_probe in mangle_builder_compact
+          viptv_probe_at = mangle_builder_compact.index(viptv_presence_probe)
+          assert (mangle_builder_compact.index("firewall_read_string_setting_copy_status(") <
+                  viptv_probe_at < mangle_builder_compact.index("fput_int("))
+          presence_gate_end = mangle_builder_compact.index("if(i_wan_ttl_value>1)", viptv_probe_at)
+          presence_gate = mangle_builder_compact[viptv_probe_at:presence_gate_end]
+          assert "if(status!=0)" in presence_gate
+          assert "firewall_core_restore_transaction.failed=1;" in presence_gate
+          assert "errno=status;" in presence_gate
+          assert "if(viptv_if_present)" in mangle_builder_compact
           assert "is_interface_exist(" not in mangle_builder
           assert "test_wan_ttl_policy_reads_keep_legacy_defaults_and_fail_closed" in firewall_nvram_test
 

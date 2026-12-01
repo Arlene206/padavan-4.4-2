@@ -114,14 +114,18 @@ assert viptv_position < mangle.index("firewall_open_rule_file(ipt_file")
 viptv_gate = mangle[viptv_position:viptv_position + 240]
 assert 'firewall_mangle_snapshot_check("viptv_ifname", status) != 0' in viptv_gate
 assert "return;" in viptv_gate
-viptv_probe = 'firewall_rp_filter_interface_is_present(viptv_iflast, &viptv_if_present)'
-assert viptv_probe in mangle
-assert viptv_position < mangle.index(viptv_probe) < mangle.index("fput_int(")
-presence_gate = mangle[mangle.index(viptv_probe):mangle.index("if (i_wan_ttl_value > 1)")]
-assert "if (status != 0)" in presence_gate
-assert "firewall_core_restore_transaction.failed = 1;" in presence_gate
-assert "errno = status;" in presence_gate
-assert "if (viptv_if_present)" in mangle
+mangle_compact = "".join(mangle.split())
+viptv_probe = "firewall_rp_filter_interface_is_present(viptv_iflast,&viptv_if_present)"
+assert viptv_probe in mangle_compact
+viptv_probe_at = mangle_compact.index(viptv_probe)
+assert (mangle_compact.index("firewall_read_string_setting_copy_status(") <
+        viptv_probe_at < mangle_compact.index("fput_int("))
+presence_gate_end = mangle_compact.index("if(i_wan_ttl_value>1)", viptv_probe_at)
+presence_gate = mangle_compact[viptv_probe_at:presence_gate_end]
+assert "if(status!=0)" in presence_gate
+assert "firewall_core_restore_transaction.failed=1;" in presence_gate
+assert "errno=status;" in presence_gate
+assert "if(viptv_if_present)" in mangle_compact
 assert "is_interface_exist(" not in mangle
 assert ("test_interface_presence_distinguishes_absence_from_probe_failure" in RP_FILTER_TEST
         and "test_interface_presence_distinguishes_absence_from_probe_failure();" in RP_FILTER_TEST)
