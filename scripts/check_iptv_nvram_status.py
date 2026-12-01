@@ -129,7 +129,8 @@ require("get_interface_flags(vlan_ifname)" in vlan_probe and
         "vlan_interface_probe_result(flags, probe_errno, exists)" in vlan_probe,
         "IPTV transitions must use the checked tri-state VLAN interface probe")
 require('#include "vlan_interface_policy.h"' in SOURCE and
-        "vlan_interface_probe_result(-1, EACCES" in VLAN_INTERFACE_TEST,
+        "vlan_interface_probe_result(int ifflags, int probe_errno, int *exists)" in VLAN_INTERFACE_POLICY and
+        "check_probe(-1, EACCES, EACCES, 0)" in VLAN_INTERFACE_TEST,
         "the checked VLAN probe errno contract must be covered by the host regression")
 
 stop_internal_compact = "".join(stop_internal.split())
