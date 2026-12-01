@@ -1,3 +1,10 @@
+## 2026-12-01 — Verify ZeroTier planet-import cleanup status propagation
+
+- Exact source/test SHA `b585247600a815618ef1d040dd2a5f48083a093a`: ZeroTier lifecycle #46618240040 PASS, including the injected private transaction-directory cleanup failure; AI handoff #46618240013 PASS.
+- Process inventory #46618239997 and WAN route #46618239992 remain IN_PROGRESS. XY-C1 #46618240325 is IN_PROGRESS before Build XY-C1; TRX and artifact are not yet verified.
+- VSFTPD ptrace source SHA `41fc5b70a2d630cb89f870d2026e96ea24177bd9` has separate exact-SHA L3 evidence: VSFTPD #46616480447, Process #46616480619, NVRAM #46616481327 and XY-C1 #46616480702 Build/TRX/artifact all PASS. Do not transfer that result to the ZeroTier SHA.
+---
+
 ## 2026-12-01 — Propagate ZeroTier planet import EXIT cleanup failures
 
 - `zerotier_planet_import_cleanup()` correctly changed its return status when private `.planet-import.*` removal failed, but calling it as an EXIT trap did not propagate that return value: POSIX shell retains the original exit status unless the trap exits explicitly. A successful file/NVRAM publication could therefore return success while leaving the private recovery directory behind.

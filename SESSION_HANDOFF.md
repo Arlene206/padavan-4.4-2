@@ -93,26 +93,26 @@
 
 ## Active task
 
-### Report ZeroTier planet transaction-directory cleanup failures
+### Continue cross-userland P1 stability work
 
-- Found a status-propagation defect in `zerotier_import_planet_file()`: its EXIT trap called `zerotier_planet_import_cleanup()`, which returned a failure when `rm -rf .planet-import.*` failed, but a shell EXIT trap's function return does not replace the original `exit 0`. A committed import could therefore be reported successful despite leaving a private recovery directory behind.
-- The production EXIT handler now exits with the cleanup function's final status. Regression injects failure only for the private import-directory removal after a successful file/NVRAM commit, checks the call fails, confirms the committed values stay consistent, and verifies the previous file/NVRAM snapshots remain available in the retained mode-0700 transaction directory.
-- Source/test parent: `6a6e1af5b40acd483a19306594b5c4cd195d11d3`. Exact ZeroTier lifecycle, AI handoff, Process inventory, NVRAM and XY-C1 verification are pending after commit. Do not claim L3 without Build + TRX + artifact on the same production-input SHA.
-- Prior completed boundary: VSFTPD ptrace L2 #46616480447, Process inventory #46616480619 and NVRAM #46616481327 PASS on source SHA `41fc5b70a2d630cb89f870d2026e96ea24177bd9`; AI handoff #46616817515 PASS on docs SHA `74afdf80d83f5d8512588de1f7dd44a1a29f0bee`. XY-C1 #46616480702 was still building that product SHA at last poll. Hardware L4 remains NOT VERIFIED.
+- ZeroTier planet-import cleanup status is VERIFIED L2 on exact source/test SHA `b585247600a815618ef1d040dd2a5f48083a093a`: lifecycle run #46618240040 PASS, including fault-injected failure of the final private `.planet-import.*` removal, correct nonzero return, preservation of the already-committed file/NVRAM pair, and retention of old file/NVRAM snapshots. The source now exits with the cleanup status from its EXIT trap.
+- AI handoff #46618240013 PASS on the same SHA. Process inventory #46618239997 remains IN_PROGRESS. WAN route #46618239992 remains IN_PROGRESS. XY-C1 #46618240325 is IN_PROGRESS before Build XY-C1; TRX verification and artifact upload have not started. No L3 claim until all three target steps pass on the same production-input SHA.
+- Previous VSFTPD ptrace ECHILD fix remains VERIFIED L3: VSFTPD #46616480447, Process inventory #46616480619 and NVRAM #46616481327 PASS; XY-C1 #46616480702 completed Build, TRX and artifact upload SUCCESS on source SHA `41fc5b70a2d630cb89f870d2026e96ea24177bd9`. Do not attribute that result to the ZeroTier source SHA.
+- Hardware L4 remains NOT VERIFIED. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
 
 ## Verification boundary
 
-- ZeroTier planet import cleanup-status regression is added but exact-head Actions pending.
-- VSFTPD ptrace ECHILD runtime regression: #46616480447 PASS; Process inventory #46616480619 PASS; NVRAM #46616481327 PASS on `41fc5b70a2d630cb89f870d2026e96ea24177bd9`.
-- AI handoff #46616817515 PASS on `74afdf80d83f5d8512588de1f7dd44a1a29f0bee`; roadmap remains below 131072 bytes.
-- XY-C1 #46616480702 was still at Build XY-C1 with TRX and artifact pending at last poll; do not assign L3 to this unverified target.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` is not modified.
+- ZeroTier L2: #46618240040 PASS; AI #46618240013 PASS on source/test SHA `b585247600a815618ef1d040dd2a5f48083a093a`.
+- Process inventory #46618239997 and WAN route #46618239992 are still running at the last poll.
+- XY-C1 #46618240325 is still in progress before Build XY-C1; TRX/artifact not verified.
+- VSFTPD source SHA `41fc5b70a2d630cb89f870d2026e96ea24177bd9`: VSFTPD #46616480447, Process #46616480619, NVRAM #46616481327 PASS; XY-C1 #46616480702 completed Build/TRX/artifact SUCCESS. This is separate source SHA; do not mix its L3 evidence with ZeroTier.
+- WAN route checker correction #46615912565 PASS on `c6b7cebb34f7f76161d20cbbb2387f0e17c421b9`; detached-pppd VPN lifecycle #46614434070 PASS on `d0c853f4f1d0546309e03d5d7ac3f8cd76352dd2`.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head ZeroTier lifecycle and AI handoff Actions. If the shell regression fails, inspect its first failing assertion and fix the production/test mismatch.
-2. Poll Process inventory, NVRAM and XY-C1. Confirm Build XY-C1, TRX verification and artifact upload on the same product-input SHA before reporting L3.
-3. Continue the next independent P1 source fix after this cleanup-status correction; preserve frozen backup and use atomic tree commit plus expected-SHA non-force update.
+1. Inspect Process inventory #46618239997 and WAN route #46618239992; diagnose any failure on the first failing step.
+2. Inspect XY-C1 #46618240325 through Build XY-C1, TRX verification and artifact upload. Only call L3 if all pass on the same source/test SHA `b585247600a815618ef1d040dd2a5f48083a093a`.
+3. Continue the next independent P1 source slice after these status checks. Preserve frozen backup and keep source/test commits atomic with expected-SHA non-force updates.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

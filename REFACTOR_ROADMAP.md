@@ -518,7 +518,7 @@ Current implementation checkpoint (2026-11-23):
 
 
 
-- P1 — ZeroTier planet import: EXIT rollback covers pre-read/publish failures; now make private-directory cleanup failure observable while retaining old file/NVRAM snapshots. Exact-head runtime validation pending.
+- VERIFIED L2 — ZeroTier planet import: EXIT cleanup failures return nonzero; regression preserves committed file/NVRAM and old snapshots. ZeroTier #46618240040 + AI #46618240013 PASS on `b585247`; XY-C1 pending.
 
 ## Priority queue
 - VERIFIED L2 — VSFTPD ptrace ECHILD PID reuse: ECHILD clears PID; other wait results preserve it. Runtime GNU89/ASan/UBSan + cleanup guard PASS (#46616480447, `41fc5b7`). XY-C1 L3 pending.
