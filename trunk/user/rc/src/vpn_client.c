@@ -39,6 +39,8 @@
 #include "vpn_server_callback_policy.h"
 #include "vpn_client_callback_policy.h"
 #include <process_pidfile.h>
+#include "service_wait_policy.h"
+#include "vpn_client_pppd_start_policy.h"
 #include "vpn_client_control_fifo.h"
 #include "xl2tpd_start_policy.h"
 
@@ -48,6 +50,7 @@
 
 #define VPNC_LOG_NAME		"VPN client"
 #define VPNC_PPP_LINK_NAME	"vpnc"
+#define VPNC_PPP_LINK_PIDFILE "/var/run/ppp-" VPNC_PPP_LINK_NAME ".pid"
 #define VPNC_PPP_UP_SCRIPT	"/tmp/ppp/ip-up.vpnc"
 #define VPNC_PPP_DW_SCRIPT	"/tmp/ppp/ip-down.vpnc"
 
@@ -370,11 +373,44 @@ vpn_client_clear_runtime_state_status(void)
 }
 
 
+static enum process_presence
+vpn_client_pppd_start_identity(void *context, int *scan_error)
+{
+	const char *pidfile = (const char *)context;
+	struct process_identity identity;
+	enum process_presence state;
+
+	if (!pidfile || !*pidfile) {
+		errno = EINVAL;
+		if (scan_error)
+			*scan_error = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+
+	errno = 0;
+	state = process_pidfile_read_identity(pidfile, "pppd", &identity);
+	if (scan_error)
+		*scan_error = state == PROCESS_PRESENCE_UNKNOWN ?
+			(errno > 0 ? errno : EIO) : 0;
+	return state;
+}
+
+static int
+vpn_client_pppd_start_wait(unsigned int seconds, void *context)
+{
+	(void)context;
+	if (service_wait_seconds(seconds) == 0)
+		return 0;
+	return errno > 0 ? errno : EIO;
+}
+
 static int
 start_vpn_client_locked(void)
 {
 	FILE *fp;
 	int i_type, i_mppe, i_auth, xl2tpd_status, saved_errno, cleanup_status;
+	int scan_error, pppd_wait_status, pppd_launch_status;
+	enum process_presence pppd_state;
 	struct vpn_client_start_config config;
 	char *vpnc_opt;
 
@@ -396,6 +432,35 @@ start_vpn_client_locked(void)
 	if (i_type == 2)
 		return start_openvpn_client();
 #endif
+
+	/*
+	 * PPTP's pppd instance is detached and identified by its link-name
+	 * pidfile. Do not overwrite its options or start a duplicate instance.
+	 */
+	if (i_type != 1) {
+		scan_error = 0;
+		pppd_state = vpn_client_pppd_start_identity(
+			(void *)VPNC_PPP_LINK_PIDFILE, &scan_error);
+		switch (process_presence_start_action_for_state(pppd_state)) {
+		case PROCESS_PRESENCE_START_NEW:
+			break;
+		case PROCESS_PRESENCE_START_NOTIFY:
+			free(config.pppd_options);
+			logmessage(VPNC_LOG_NAME,
+				   "PPTP VPN client is already running; leaving it untouched");
+			return 1;
+		case PROCESS_PRESENCE_START_ABORT:
+		default:
+			saved_errno = scan_error > 0 ? scan_error : EIO;
+			free(config.pppd_options);
+			logmessage(VPNC_LOG_NAME,
+				   "cannot verify PPTP VPN client process identity; refusing startup (errno=%d)",
+				   saved_errno);
+			errno = saved_errno;
+			return -1;
+		}
+	}
+
 	cleanup_status = vpn_client_clear_runtime_state_status();
 	if (cleanup_status != 0) {
 		free(config.pppd_options);
@@ -555,7 +620,28 @@ start_vpn_client_locked(void)
 			errno = saved_errno;
 			return -1;
 		}
-		return eval("/usr/sbin/pppd", "file", vpnc_opt);
+		errno = 0;
+		pppd_launch_status = eval("/usr/sbin/pppd", "file", vpnc_opt);
+		if (pppd_launch_status != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			logmessage(VPNC_LOG_NAME,
+				   "pppd launcher failed (status=%d, errno=%d)",
+				   pppd_launch_status, saved_errno);
+			errno = saved_errno;
+			return pppd_launch_status;
+		}
+		if (vpn_client_pppd_start_policy_wait_for_identity(
+			    vpn_client_pppd_start_identity,
+			    vpn_client_pppd_start_wait,
+			    (void *)VPNC_PPP_LINK_PIDFILE, &pppd_wait_status) != 0) {
+			saved_errno = pppd_wait_status > 0 ? pppd_wait_status : EIO;
+			logmessage(VPNC_LOG_NAME,
+				   "pppd did not reach confirmed running state (errno=%d)",
+				   saved_errno);
+			errno = saved_errno;
+			return -1;
+		}
+		return 0;
 	}
 	return 0;
 }

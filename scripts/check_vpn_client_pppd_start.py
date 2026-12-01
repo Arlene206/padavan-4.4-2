@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Source and workflow contract for identity-bound VPN client pppd startup."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def body(source, signature):
+    start = source.find(signature)
+    assert start >= 0, "missing function: " + signature
+    opening = source.find("{", start + len(signature))
+    assert opening >= 0, "missing body: " + signature
+    depth = 0
+    for pos in range(opening, len(source)):
+        if source[pos] == "{":
+            depth += 1
+        elif source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening + 1:pos]
+    raise AssertionError("unterminated function: " + signature)
+
+
+vpn = read("trunk/user/rc/src/vpn_client.c")
+policy = read("trunk/user/rc/src/vpn_client_pppd_start_policy.h")
+test = read("trunk/user/rc/src/tests/vpn_client_pppd_start_policy.c")
+workflow = read(".github/workflows/vpn-server-stability.yml")
+xy_workflow = read(".github/workflows/xy-c1-firmware-validation.yml")
+
+presence = body(vpn, "vpn_client_pppd_start_identity(void *context")
+assert 'process_pidfile_read_identity(pidfile, "pppd", &identity)' in presence
+assert "PROCESS_PRESENCE_UNKNOWN" in presence and "errno" in presence
+
+wait = body(vpn, "vpn_client_pppd_start_wait(unsigned int seconds")
+assert "service_wait_seconds(seconds)" in wait
+
+start = body(vpn, "start_vpn_client_locked(void)")
+ordered = (
+    "vpn_client_pppd_start_identity(",
+    "process_presence_start_action_for_state(pppd_state)",
+    "vpn_client_clear_runtime_state_status()",
+    'eval("/usr/sbin/pppd", "file", vpnc_opt)',
+    "vpn_client_pppd_start_policy_wait_for_identity(",
+)
+positions = [start.index(marker) for marker in ordered]
+assert positions == sorted(positions), "PPTP startup must preflight and verify detached pppd in order"
+assert "VPNC_PPP_LINK_PIDFILE" in start
+assert "process_presence_start_action_for_state" in start
+assert "pppd did not reach confirmed running state" in start
+
+for marker in (
+    "test_delayed_identity_appearance_is_accepted",
+    "test_missing_identity_times_out",
+    "test_unknown_identity_fails_closed_with_errno",
+    "test_wait_error_and_invalid_arguments_fail_closed",
+    "test_invalid_process_state_is_not_treated_as_running",
+):
+    assert marker in test, "missing pppd readiness regression: " + marker
+
+push, pull = workflow.split("  pull_request:", 1)
+tracked = (
+    "trunk/user/rc/src/vpn_client.c",
+    "trunk/user/rc/src/vpn_client_pppd_start_policy.h",
+    "trunk/user/rc/src/tests/vpn_client_pppd_start_policy.c",
+    "scripts/check_vpn_client_pppd_start.py",
+)
+for path in tracked:
+    assert push.count("      - '" + path + "'") == 1, "missing push filter: " + path
+    assert pull.count("      - '" + path + "'") == 1, "missing PR filter: " + path
+
+assert "Compile and run VPN client detached pppd identity readiness regression" in workflow
+assert "scripts/check_vpn_client_pppd_start.py" in workflow
+for path in (
+    "trunk/user/rc/src/vpn_client_pppd_start_policy.h",
+    "trunk/user/rc/src/tests/vpn_client_pppd_start_policy.c",
+    "scripts/check_vpn_client_pppd_start.py",
+):
+    assert xy_workflow.count('      - "' + path + '"') == 1, "XY-C1 must rebuild for " + path
+assert '      - "trunk/user/rc/src/vpn_client.c"' in xy_workflow
+
+print("VPN client detached pppd source and CI contract: PASS")

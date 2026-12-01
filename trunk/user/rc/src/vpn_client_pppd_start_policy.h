@@ -1,0 +1,68 @@
+#ifndef PADAVAN_VPN_CLIENT_PPPD_START_POLICY_H
+#define PADAVAN_VPN_CLIENT_PPPD_START_POLICY_H
+
+#include <errno.h>
+#include "process_presence_start_policy.h"
+
+/* Callback status is zero on success or a positive errno value on failure. */
+typedef enum process_presence (*vpn_client_pppd_presence_fn)(
+	void *context, int *scan_error);
+typedef int (*vpn_client_pppd_wait_fn)(unsigned int seconds, void *context);
+
+static inline int
+vpn_client_pppd_start_policy_wait_for_identity(
+	vpn_client_pppd_presence_fn presence_fn,
+	vpn_client_pppd_wait_fn wait_fn,
+	void *context, int *failure_status)
+{
+	unsigned int attempt;
+	int wait_status, scan_error;
+	enum process_presence presence;
+
+	if (!failure_status) {
+		errno = EINVAL;
+		return -1;
+	}
+	*failure_status = 0;
+	if (!presence_fn || !wait_fn) {
+		*failure_status = EINVAL;
+		errno = EINVAL;
+		return -1;
+	}
+
+	wait_status = wait_fn(PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS,
+			      context);
+	if (wait_status != 0) {
+		*failure_status = wait_status > 0 ? wait_status : EIO;
+		errno = *failure_status;
+		return -1;
+	}
+
+	for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS;
+	     ++attempt) {
+		scan_error = 0;
+		presence = presence_fn(context, &scan_error);
+		if (presence == PROCESS_PRESENCE_RUNNING)
+			return 0;
+		if (presence != PROCESS_PRESENCE_ABSENT) {
+			*failure_status = scan_error > 0 ? scan_error : EIO;
+			errno = *failure_status;
+			return -1;
+		}
+		if (attempt + 1U < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
+			wait_status = wait_fn(
+				PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS, context);
+			if (wait_status != 0) {
+				*failure_status = wait_status > 0 ? wait_status : EIO;
+				errno = *failure_status;
+				return -1;
+			}
+		}
+	}
+
+	*failure_status = ETIMEDOUT;
+	errno = ETIMEDOUT;
+	return -1;
+}
+
+#endif /* PADAVAN_VPN_CLIENT_PPPD_START_POLICY_H */
