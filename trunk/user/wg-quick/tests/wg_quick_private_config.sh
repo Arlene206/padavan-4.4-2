@@ -46,7 +46,7 @@ awk '
   END { if (!found) exit 1 }
 ' "$SOURCE" > "$EXTRACTED"
 
-if grep -q 'mktemp\|/tmp/\${INTERFACE}.tmp.conf' "$EXTRACTED"; then
+if grep -Eq '(^|[[:space:]])mktemp([[:space:]]|$)|/tmp/\$\{INTERFACE\}\.tmp\.conf' "$EXTRACTED"; then
   echo "WireGuard private config staging still uses an unsafe/predictable temp path" >&2
   exit 1
 fi

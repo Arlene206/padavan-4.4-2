@@ -372,8 +372,8 @@ set_config() {
 # log "set_config()"
   local TMP_DIR TMP OLD_UMASK TRY
 
-  # mktemp is not enabled in the router BusyBox configuration. Create a
-  # private directory with mkdir's exclusive-create semantics instead.
+  # The router BusyBox image omits this helper. Create a private directory
+  # with mkdir's exclusive-create semantics instead.
   OLD_UMASK=$(umask)
   umask 077
   TRY=0

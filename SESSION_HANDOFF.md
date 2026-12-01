@@ -38,12 +38,12 @@
 - The preceding IGMPproxy fix is verified at L2: dedicated exact-head run #46584612451 PASS on product-source SHA `66936d135407f8c03bdcbdcc4fce07db37756472`, including checksum-pinned patch application, autoreconf/configure and compilation of the patched upstream daemon, plus GNU89 ASan/UBSan tests and the source contract.
 - AI handoff documentation run #46584832918 PASS on docs checkpoint SHA `7a7e2c429eca634b74fb93aa303d5b352c9da827`.
 - XY-C1 run #46584612497 for IGMPproxy source SHA `66936d135407f8c03bdcbdcc4fce07db37756472` was IN_PROGRESS at last observation. It is a prior source SHA; require the XY-C1 run on the current WireGuard source commit for final Build/TRX/artifact evidence of both changes. If the earlier run later reports failure, inspect it rather than silently ignoring it.
-- The new WireGuard regression, process-inventory check and AI handoff check have not yet run on the current source commit. The XY-C1 push path has been extended to include `wg-quick.sh`; require its exact-head Build, TRX verification and artifact upload for L3.
+- The first WireGuard regression run #46585772773 failed because its legacy-path grep also matched a harmless explanatory comment mentioning the omitted BusyBox utility; no runtime assertion ran on that attempt. The comment and assertion were narrowed in this follow-up. The corrected WireGuard regression, process-inventory check and AI handoff check must pass on the resulting SHA. The XY-C1 push path has been extended to include `wg-quick.sh`; require its exact-head Build, TRX verification and artifact upload for L3.
 - No WireGuard tunnel runtime, private-key rotation, router runtime or hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and inspect the exact-SHA WireGuard private-config workflow, Process inventory, AI handoff and XY-C1 runs for the source commit containing this slice.
+1. Refresh live `main` and inspect the exact-SHA WireGuard private-config workflow, Process inventory, AI handoff and XY-C1 runs for the corrected regression commit.
 2. If the private-config regression fails, inspect its exact job output. For a failed XY-C1 run, inspect the exact cross-build log; require Build, TRX verification and artifact upload on the same source SHA before claiming L3.
 3. Also resolve IGMPproxy XY-C1 run #46584612497 if it is still relevant; do not infer its result from the host pass. Then continue another independent userland stability/security fix.
 
