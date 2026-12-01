@@ -117,7 +117,11 @@ dnsmasq_dom_prepare()
 					rmdir "$dnsmasq_dom_stage_dir" 2>/dev/null
 					return 1
 				}
-				printf '%s\n' "$dnsmasq_dom_stage_dir/gfwlist_list.conf"
+				if ! printf '%s\n' "$dnsmasq_dom_stage_dir/gfwlist_list.conf"; then
+					# Do not report success or leak an unusable private stage.
+					rmdir "$dnsmasq_dom_stage_dir" 2>/dev/null
+					return 1
+				fi
 				return 0
 			fi
 			dnsmasq_dom_attempt=$((dnsmasq_dom_attempt + 1))

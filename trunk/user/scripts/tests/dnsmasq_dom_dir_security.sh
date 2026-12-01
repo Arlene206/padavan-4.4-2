@@ -128,6 +128,20 @@ assert_stage_path "$stage_file_one"
 assert_stage_path "$stage_file_two"
 [ "$stage_file_one" != "$stage_file_two" ] || fail "stage allocator reused a live path"
 
+# A failed stage-path publication must fail and remove the unusable stage.
+count_stage_dirs()
+{
+	find "$private_parent/dnsmasq.dom" -mindepth 1 -maxdepth 1 -type d \
+		-name '.gfwlist-stage.*' -print | wc -l
+}
+stage_count_before=$(count_stage_dirs)
+if sh "$helper" --stage "$private_parent" 1>&- 2>/dev/null; then
+	fail "stage allocator reported success with a closed stdout"
+fi
+stage_count_after=$(count_stage_dirs)
+[ "$stage_count_after" -eq "$stage_count_before" ] || fail "failed stage-path publication leaked a private directory"
+echo "stage-path publication failure cleanup: PASS"
+
 # Concurrent helpers must not allocate the same live staging directory.
 stage_output_one="$tmp/stage-output-one"
 stage_output_two="$tmp/stage-output-two"

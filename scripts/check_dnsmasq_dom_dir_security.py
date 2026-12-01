@@ -60,6 +60,10 @@ input_loop_end = lua_text.index("\n\tend", input_loop)
 assert lua_guard < input_loop < input_loop_end < lua_stage < lua_open
 assert 'mkdir -m 700 "$dnsmasq_dom_stage_dir"' in helper
 assert "dnsmasq_dom_stage_dir=" in helper
+assert 'if ! printf \'%s\\n\' "$dnsmasq_dom_stage_dir/gfwlist_list.conf"; then' in helper
+assert 'rmdir "$dnsmasq_dom_stage_dir" 2>/dev/null' in helper
+assert "stage-path publication failure cleanup: PASS" in stage_test
+assert '1>&-' in stage_test
 assert ".gfwlist-stage." + chr(36) * 2 + "." in helper
 assert "--stage" in helper and "dnsmasq_dom_attempt" in helper
 assert r"%.gfwlist%-stage%.%d+%.%d+" in lua_text
