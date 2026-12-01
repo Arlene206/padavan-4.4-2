@@ -122,9 +122,9 @@
 
 ### P1 — Complete exact-head validation of PID-scoped shared process stopping
 
-- `pl_stop_named()` now freezes the original PID + `/proc/PID/stat` start-time snapshot, rechecks executable comm/start time before each PID-scoped TERM/KILL and never escalates to a replacement PID.
-- Process inventory #46721815046 passed on parent `12e2b4b4e69379ab62e7aaee54ce9d7ab5b957ad`. Process umbrella #46721814863 failed only at the stale ttyd test adapter: it still mocked name-wide `killall` and supplied no synthetic `/proc/123/stat`, so the new fixed-identity snapshot correctly returned UNKNOWN before signalling.
-- THIS COMMIT replaces that obsolete adapter with a PID-scoped signal wrapper over the real shared helper and valid synthetic procfs identities. Exact-head Process umbrella/inventory and AI handoff results are pending; the test is not claimed PASS until Actions complete. Hardware L4 is not claimed.
+- `pl_stop_named()` freezes the original PID + `/proc/PID/stat` start-time snapshot, rechecks executable comm/start time before each PID-scoped TERM/KILL, and never escalates to a replacement PID.
+- Process inventory #46722781559 passed on parent `703e0c4b078d2ea194ae7f565e11eef1009ca049`; AI handoff #46722781394 also passed. Process umbrella #46721814863 first failed because the ttyd test still mocked name-wide `killall`; the adapted PID-scoped fixture then failed #46722781254 because its synthetic stat records had only 19 fields after the command name instead of the required 20 (Linux fields 3–22), so the real helper correctly returned UNKNOWN.
+- THIS COMMIT corrects all three synthetic records to include the complete field-22 start time. Exact-head Process umbrella/inventory and AI checks are pending; no hardware L4 claim.
 
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
@@ -193,10 +193,10 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process lifecycle umbrella and inventory Actions for the ttyd fixture correction; read any failed job log before changing assertions.
-2. Confirm the wrapper still sources the real `process_lifecycle.sh`, injects only the PID-scoped signal primitive, and retains PID/comm/start-time validation.
-3. Continue the next independent P1 item from `REFACTOR_ROADMAP.md` while Actions are pending; the SCUTClient BusyBox `MKTEMP` incompatibility is a concrete separate follow-up (board config disables the applet while credential/status writers call it).
-4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. PID 1 mdev L3 remains verified on `b51fedea960d839c8e1dc107ab5ac21b47fce568`; physical hardware L4 remains unverified.
+1. Inspect exact-head Process lifecycle umbrella and inventory Actions for the corrected ttyd procfs fixtures; investigate any new failure using the job log.
+2. Confirm the fixtures contain 20 fields after `)` (Linux `/proc/PID/stat` fields 3–22) and that the wrapper still sources the real helper and injects only PID-scoped signals.
+3. Continue the next independent P1 roadmap item while checks are pending; SCUTClient credential/status staging still invokes BusyBox `mktemp` although the XY-C1 board disables `CONFIG_MKTEMP`.
+4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. PID 1 mdev L3 remains verified on `b51fedea960d839c8e1dc107ab5ac21b47fce568`; physical hardware L4 is unverified.
 
 ## Mandatory handoff checkpoint
 

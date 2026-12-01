@@ -1,8 +1,8 @@
 ## 2026-12-01 — Align ttyd lifecycle regression with PID-scoped signals
 
 - The exact Process umbrella run #46721814863 on parent `12e2b4b4e69379ab62e7aaee54ce9d7ab5b957ad` passed all steps through the ttyd check, then failed because its old test double expected name-wide `killall` and lacked the synthetic `/proc/123/stat` identity required by the new `pl_stop_named()`.
-- The regression now sources the real shared lifecycle helper, injects only its PID-scoped signal primitive, and models valid PID 1/ttyd procfs stat records. TERM/KILL assertions target the captured PID rather than a mutable process name.
-- Process inventory #46721815046 passed on the parent SHA. Exact-head Process umbrella/inventory and AI handoff checks are pending; no hardware L4 claim.
+- The regression now sources the real shared lifecycle helper, injects only its PID-scoped signal primitive, and models PID 1/ttyd procfs stat records. The first adapted run #46722781254 correctly exposed that each synthetic stat line stopped at field 21; this follow-up adds the required field-22 start-time token.
+- Process inventory #46722781559 and AI handoff #46722781394 passed on the immediately preceding SHA. Exact-head Process umbrella/inventory and AI revalidation are pending; no hardware L4 claim.
 
 ---
 

@@ -10,7 +10,7 @@ SCRIPT="${TTYD_SCRIPT:-$ROOT/trunk/user/ttyd/ttyd.sh}"
 mkdir -p "$BIN" "$PROC_ROOT/1"
 write_proc_stat()
 {
-	printf '%s (%s) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1000\n' "$1" "$2"
+	printf '%s (%s) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1000\n' "$1" "$2"
 }
 write_proc_stat 1 init > "$PROC_ROOT/1/stat"
 trap 'rm -rf "$TEST_TMP"' EXIT HUP INT TERM
@@ -58,7 +58,7 @@ case "$MOCK_START_APPEARS" in
  1)
   echo running > "$MOCK_STATE"
   mkdir -p "$PL_PROC_ROOT/123"
-  printf '123 (ttyd) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1000\n' > "$PL_PROC_ROOT/123/stat"
+  printf '123 (ttyd) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1000\n' > "$PL_PROC_ROOT/123/stat"
   ;;
  2) echo unknown > "$MOCK_STATE" ;;
 esac
@@ -106,7 +106,7 @@ sync_proc_fixture()
 	case "$(cat "$STATE")" in
 		running|stubborn)
 			mkdir -p "$PROC_ROOT/123"
-			printf '123 (ttyd) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1000\n' > "$PROC_ROOT/123/stat"
+			printf '123 (ttyd) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1000\n' > "$PROC_ROOT/123/stat"
 			;;
 		*) rm -rf "$PROC_ROOT/123" ;;
 	esac
