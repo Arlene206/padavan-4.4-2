@@ -1,3 +1,8 @@
+## 2026-11-30 — Align Firewall Startup workflow contract with VTS fail-closed behavior
+
+- Exact-SHA Firewall Startup workflow #46550682451 on `24e111fc18cb24d5989602721846407bb47c36ae` passed all compile/runtime regressions and the standalone firewall IP NVRAM checker, including the new VTS policy test. Its later inline contract failed because it still required the old behavior (`if (!proto)` skip and the obsolete log text), which the new safety fix intentionally removed.
+- Updated the workflow's inline source contract to require the required-field fail-closed helpers, preserved optional-source parser semantics and both regression cases. No production source change in this follow-up. New exact-SHA CI is pending.
+
 ## 2026-11-30 — Fail closed on incomplete virtual-server firewall reads
 
 - The IPv4 virtual-server filter/NAT emitters previously skipped entries when checked reads for the source range, protocol, external port or numeric IP protocol failed. The NAT chain has a later DMZ catch-all, so silently omitted entries could fall through to a different destination instead of aborting the incomplete ruleset.

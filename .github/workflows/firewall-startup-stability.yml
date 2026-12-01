@@ -840,8 +840,16 @@ jobs:
           assert "return firewall_vts_protocol_name(value);" in vts_proto_reader
           assert "nvram_safe_get" not in vts_proto_reader
           assert firewall_source.count('proto = proto_conv("vts_proto_x", i);') == 2
-          assert firewall_source.count("if (!proto) {") >= 2
-          assert "skipping virtual-server rule %d: cannot read protocol" in firewall_source
+          # Checked VTS protocol failures must abort table staging, not skip an
+          # entry that could later fall through to an unrelated DMZ catch-all.
+          assert firewall_source.count("firewall_vts_required_read_status(") >= 6
+          assert "cannot read virtual-server protocol %d; refusing incomplete IPv4 ruleset" in firewall_source
+          vts_entry_policy = Path("trunk/user/rc/src/firewall_vts_lport_policy.h").read_text()
+          vts_entry_test = Path("trunk/user/rc/src/tests/firewall_vts_lport_policy.c").read_text()
+          assert "firewall_vts_required_read_status" in vts_entry_policy
+          assert "firewall_vts_optional_parse_read_status" in vts_entry_policy
+          assert "test_virtual_server_required_fields_fail_on_checked_read_errors" in vts_entry_test
+          assert "test_virtual_server_optional_source_range_preserves_invalid_value_skip" in vts_entry_test
           assert "firewall_vts_protocol_name" in firewall_nvram_policy
           assert 'return "both";' in firewall_nvram_policy
           assert 'return "other";' in firewall_nvram_policy
