@@ -48,6 +48,7 @@
 #include "wan_nvram_status_policy.h"
 #include <process_inventory.h>
 #include "xl2tpd_start_policy.h"
+#include "service_wait_policy.h"
 #include "l2tp_config_file.h"
 
 #define PPP_WAN_SESSION_STATE_FILE "/tmp/ppp/wan-session.state"
@@ -462,6 +463,29 @@ xl2tpd_config_write(FILE *fp, void *opaque)
 	return 0;
 }
 
+static enum process_presence
+xl2tpd_start_process_presence(void *context, int *scan_error)
+{
+	struct process_snapshot snapshot;
+	enum process_presence presence;
+
+	(void)context;
+	presence = process_inventory_scan("xl2tpd", &snapshot);
+	if (scan_error)
+		*scan_error = snapshot.error;
+	process_snapshot_release(&snapshot);
+	return presence;
+}
+
+static int
+xl2tpd_start_process_wait(unsigned int seconds, void *context)
+{
+	(void)context;
+	if (service_wait_seconds(seconds) == 0)
+		return 0;
+	return errno > 0 ? errno : EIO;
+}
+
 int
 safe_start_xl2tpd_locked(void)
 {
@@ -659,14 +683,36 @@ safe_start_xl2tpd_locked(void)
 
 	/*
 	 * Keep the process-presence sentinel (1 = already running) distinct
-	 * from eval()'s positive child exit statuses.  A failed daemon launch
-	 * must never be reported as a successfully running shared service.
+	 * from eval()'s positive child exit statuses. A new launch is complete
+	 * only after the detached xl2tpd process is observed running.
 	 */
 	launch_status = 0;
-	if (presence_status == 0)
+	if (presence_status == 0) {
+		errno = 0;
 		launch_status = eval("/usr/sbin/xl2tpd", "-c", (char *)l2tp_conf);
-	presence_status = xl2tpd_start_policy_completion_result(presence_status,
-							       launch_status);
+		if (launch_status != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			logmessage(LOGNAME,
+				   "xl2tpd launcher failed (status=%d, errno=%d)",
+				   launch_status, saved_errno);
+			errno = saved_errno;
+		}
+		presence_status = xl2tpd_start_policy_completion_result(
+			presence_status, launch_status);
+		if (presence_status == 0 &&
+		    xl2tpd_start_policy_wait_for_presence(
+			    xl2tpd_start_process_presence,
+			    xl2tpd_start_process_wait, NULL, &saved_errno) != 0) {
+			presence_status = -1;
+			errno = saved_errno;
+			logmessage(LOGNAME,
+				   "xl2tpd did not reach confirmed running state (status=%d)",
+				   saved_errno);
+		}
+	} else {
+		presence_status = xl2tpd_start_policy_completion_result(
+			presence_status, launch_status);
+	}
 	if (presence_status < 0) {
 		saved_errno = errno ? errno : EIO;
 		logmessage(LOGNAME, "cannot start xl2tpd after confirmed absence (status=%d, errno=%d)",

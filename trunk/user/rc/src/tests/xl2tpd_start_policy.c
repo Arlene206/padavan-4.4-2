@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include <errno.h>
 #include "xl2tpd_start_policy.h"
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); return 1; } } while (0)
@@ -125,11 +126,142 @@ test_vpnc_marker_rolls_back_only_after_failed_start(void)
 	return 0;
 }
 
+struct xl2tpd_probe_fixture {
+	enum process_presence states[XL2TPD_START_PROBE_ATTEMPTS];
+	int scan_errors[XL2TPD_START_PROBE_ATTEMPTS];
+	int wait_results[XL2TPD_START_PROBE_ATTEMPTS];
+	unsigned int wait_seconds[XL2TPD_START_PROBE_ATTEMPTS];
+	unsigned int presence_calls;
+	unsigned int wait_calls;
+};
+
+static enum process_presence
+fixture_xl2tpd_presence(void *opaque, int *scan_error)
+{
+	struct xl2tpd_probe_fixture *fixture =
+		(struct xl2tpd_probe_fixture *)opaque;
+	unsigned int index = fixture->presence_calls++;
+
+	if (index >= XL2TPD_START_PROBE_ATTEMPTS)
+		return PROCESS_PRESENCE_UNKNOWN;
+	if (scan_error)
+		*scan_error = fixture->scan_errors[index];
+	return fixture->states[index];
+}
+
+static int
+fixture_xl2tpd_wait(unsigned int seconds, void *opaque)
+{
+	struct xl2tpd_probe_fixture *fixture =
+		(struct xl2tpd_probe_fixture *)opaque;
+	unsigned int index = fixture->wait_calls++;
+
+	if (index >= XL2TPD_START_PROBE_ATTEMPTS)
+		return EIO;
+	fixture->wait_seconds[index] = seconds;
+	return fixture->wait_results[index];
+}
+
+static int
+test_detached_xl2tpd_requires_confirmed_running_child(void)
+{
+	struct xl2tpd_probe_fixture fixture;
+	int failure_status = -1;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[1] = PROCESS_PRESENCE_ABSENT;
+	fixture.states[2] = PROCESS_PRESENCE_RUNNING;
+	CHECK(xl2tpd_start_policy_wait_for_presence(
+		fixture_xl2tpd_presence, fixture_xl2tpd_wait,
+		&fixture, &failure_status) == 0);
+	CHECK(failure_status == 0);
+	CHECK(fixture.presence_calls == 3U);
+	CHECK(fixture.wait_calls == 3U);
+	CHECK(fixture.wait_seconds[0] == XL2TPD_START_INITIAL_WAIT_SECONDS);
+	CHECK(fixture.wait_seconds[1] == XL2TPD_START_RETRY_WAIT_SECONDS);
+	CHECK(fixture.wait_seconds[2] == XL2TPD_START_RETRY_WAIT_SECONDS);
+	return 0;
+}
+
+static int
+test_detached_xl2tpd_absence_times_out(void)
+{
+	struct xl2tpd_probe_fixture fixture;
+	int failure_status = 0;
+	unsigned int i;
+
+	memset(&fixture, 0, sizeof(fixture));
+	for (i = 0; i < XL2TPD_START_PROBE_ATTEMPTS; ++i)
+		fixture.states[i] = PROCESS_PRESENCE_ABSENT;
+	CHECK(xl2tpd_start_policy_wait_for_presence(
+		fixture_xl2tpd_presence, fixture_xl2tpd_wait,
+		&fixture, &failure_status) == -1);
+	CHECK(failure_status == ETIMEDOUT);
+	CHECK(fixture.presence_calls == XL2TPD_START_PROBE_ATTEMPTS);
+	CHECK(fixture.wait_calls == XL2TPD_START_PROBE_ATTEMPTS);
+	return 0;
+}
+
+static int
+test_detached_xl2tpd_unknown_and_wait_failures_fail_closed(void)
+{
+	struct xl2tpd_probe_fixture fixture;
+	int failure_status = 0;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_UNKNOWN;
+	fixture.scan_errors[0] = EACCES;
+	CHECK(xl2tpd_start_policy_wait_for_presence(
+		fixture_xl2tpd_presence, fixture_xl2tpd_wait,
+		&fixture, &failure_status) == -1);
+	CHECK(failure_status == EACCES);
+	CHECK(fixture.presence_calls == 1U);
+	CHECK(fixture.wait_calls == 1U);
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.wait_results[0] = EINTR;
+	failure_status = 0;
+	CHECK(xl2tpd_start_policy_wait_for_presence(
+		fixture_xl2tpd_presence, fixture_xl2tpd_wait,
+		&fixture, &failure_status) == -1);
+	CHECK(failure_status == EINTR);
+	CHECK(fixture.presence_calls == 0U);
+	CHECK(fixture.wait_calls == 1U);
+	return 0;
+}
+
+static int
+test_detached_xl2tpd_rejects_invalid_callbacks_and_states(void)
+{
+	struct xl2tpd_probe_fixture fixture;
+	int failure_status = 0;
+
+	memset(&fixture, 0, sizeof(fixture));
+	CHECK(xl2tpd_start_policy_wait_for_presence(
+		NULL, fixture_xl2tpd_wait, &fixture, &failure_status) == -1);
+	CHECK(failure_status == EINVAL);
+	CHECK(xl2tpd_start_policy_wait_for_presence(
+		fixture_xl2tpd_presence, NULL, &fixture, &failure_status) == -1);
+	CHECK(failure_status == EINVAL);
+	fixture.states[0] = (enum process_presence)99;
+	CHECK(xl2tpd_start_policy_wait_for_presence(
+		fixture_xl2tpd_presence, fixture_xl2tpd_wait,
+		&fixture, &failure_status) == -1);
+	CHECK(failure_status == EIO);
+	return 0;
+}
+
 int
 main(void)
 {
 	CHECK(test_runtime_marker_write_status() == 0);
 	CHECK(test_wait_full_delay_resumes_remaining_seconds() == 0);
+	CHECK(test_detached_xl2tpd_requires_confirmed_running_child() == 0);
+	CHECK(test_detached_xl2tpd_absence_times_out() == 0);
+	CHECK(test_detached_xl2tpd_unknown_and_wait_failures_fail_closed() == 0);
+	CHECK(test_detached_xl2tpd_rejects_invalid_callbacks_and_states() == 0);
+	puts("xl2tpd detached daemon readiness regression: PASS");
 	puts("xl2tpd interrupted startup wait resumes remaining seconds: PASS");
 	CHECK(test_config_flags() == 0);
 	CHECK(xl2tpd_start_policy_result(PROCESS_PRESENCE_RUNNING) == 1);

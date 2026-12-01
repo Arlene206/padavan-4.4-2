@@ -90,6 +90,64 @@ xl2tpd_start_policy_completion_result(int presence_status, int command_status)
 	return -1;
 }
 
+#define XL2TPD_START_INITIAL_WAIT_SECONDS 1U
+#define XL2TPD_START_RETRY_WAIT_SECONDS 1U
+#define XL2TPD_START_PROBE_ATTEMPTS 4U
+
+typedef enum process_presence (*xl2tpd_start_presence_fn)(
+	void *context, int *scan_error);
+typedef int (*xl2tpd_start_wait_fn)(unsigned int seconds, void *context);
+
+/* eval() confirms the daemonizing parent, not the detached xl2tpd child. */
+static inline int
+xl2tpd_start_policy_wait_for_presence(xl2tpd_start_presence_fn presence_fn,
+				      xl2tpd_start_wait_fn wait_fn,
+				      void *context, int *failure_status)
+{
+	unsigned int attempt;
+	int wait_status, scan_error;
+	enum process_presence presence;
+
+	if (!failure_status) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (!presence_fn || !wait_fn) {
+		*failure_status = EINVAL;
+		errno = EINVAL;
+		return -1;
+	}
+	*failure_status = 0;
+	wait_status = wait_fn(XL2TPD_START_INITIAL_WAIT_SECONDS, context);
+	if (wait_status != 0) {
+		*failure_status = wait_status > 0 ? wait_status : EIO;
+		errno = *failure_status;
+		return -1;
+	}
+	for (attempt = 0; attempt < XL2TPD_START_PROBE_ATTEMPTS; ++attempt) {
+		scan_error = 0;
+		presence = presence_fn(context, &scan_error);
+		if (presence == PROCESS_PRESENCE_RUNNING)
+			return 0;
+		if (presence != PROCESS_PRESENCE_ABSENT) {
+			*failure_status = scan_error > 0 ? scan_error : EIO;
+			errno = *failure_status;
+			return -1;
+		}
+		if (attempt + 1U < XL2TPD_START_PROBE_ATTEMPTS) {
+			wait_status = wait_fn(XL2TPD_START_RETRY_WAIT_SECONDS, context);
+			if (wait_status != 0) {
+				*failure_status = wait_status > 0 ? wait_status : EIO;
+				errno = *failure_status;
+				return -1;
+			}
+		}
+	}
+	*failure_status = ETIMEDOUT;
+	errno = ETIMEDOUT;
+	return -1;
+}
+
 /* A failed RPL2TP session must roll back the daemon launched for it. */
 static inline int
 xl2tpd_start_policy_rpl2tp_failure_requires_cleanup(int session_status)

@@ -735,9 +735,21 @@ require("presence_status < 0" in safe_start_locked and
 require("if (presence_status == 0)" in safe_start_locked and
         'if (!pids("xl2tpd"))' not in safe_start_locked,
         "xl2tpd must launch only after confirmed absence")
-require("xl2tpd_start_policy_completion_result(presence_status" in safe_start_locked and
+require("xl2tpd_start_policy_completion_result(" in safe_start_locked and
+        "xl2tpd_start_policy_wait_for_presence(" in safe_start_locked and
+        "xl2tpd_start_process_presence" in safe_start_locked and
+        "xl2tpd_start_process_wait" in safe_start_locked and
         "return eval(" not in safe_start_locked,
-        "xl2tpd child exit status must not be confused with already-running state")
+        "xl2tpd launch success must be followed by detached-process readiness verification")
+for marker in ("XL2TPD_START_PROBE_ATTEMPTS 4U", "PROCESS_PRESENCE_RUNNING",
+               "PROCESS_PRESENCE_ABSENT", "ETIMEDOUT",
+               "test_detached_xl2tpd_requires_confirmed_running_child",
+               "test_detached_xl2tpd_absence_times_out",
+               "test_detached_xl2tpd_unknown_and_wait_failures_fail_closed",
+               "xl2tpd detached daemon readiness regression: PASS"):
+    require(marker in xl2tpd_policy + xl2tpd_test,
+            f"xl2tpd detached readiness regression missing: {marker}")
+
 for marker in ("PROCESS_PRESENCE_RUNNING", "PROCESS_PRESENCE_ABSENT",
                "PROCESS_PRESENCE_UNKNOWN",
                "xl2tpd_start_policy_vpnc_marker_publish_required",
