@@ -273,13 +273,14 @@ sign_cert() {
 
 # Create a private staging directory using exclusive mkdir.
 func_create_dh_stage_dir() {
-  local saved_umask attempts candidate stage_status
+  local saved_umask stage_pid attempts candidate stage_status
 
   saved_umask=$(umask) || return $?
   umask 077 || return $?
+  stage_pid=$
   attempts=0
   while [ "$attempts" -lt 32 ]; do
-    candidate="./.dh1024.pem.$.$attempts"
+    candidate="./.dh1024.pem.${stage_pid}.${attempts}"
     if mkdir "$candidate" 2>/dev/null; then
       umask "$saved_umask"
       stage_status=$?

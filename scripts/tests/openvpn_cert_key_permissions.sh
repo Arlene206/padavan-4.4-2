@@ -147,18 +147,19 @@ run_server()
 # Exercise exclusive staging directory allocation directly. A planted symlink
 # collision must be skipped without touching its victim, and exhausting every
 # candidate must fail without changing the caller's umask.
-sed -n '/^func_create_dh_stage_dir()$/,/^}/p' "$SOURCE" > "$TMP/dh-stage-helpers.sh"
-sed -n '/^func_cleanup_dh_stage()$/,/^}/p' "$SOURCE" >> "$TMP/dh-stage-helpers.sh"
+sed -n '/^func_create_dh_stage_dir() {$/,/^}/p' "$SOURCE" > "$TMP/dh-stage-helpers.sh"
+sed -n '/^func_cleanup_dh_stage() {$/,/^}/p' "$SOURCE" >> "$TMP/dh-stage-helpers.sh"
 (
 	. "$TMP/dh-stage-helpers.sh"
 	cd "$TMP" || exit 1
 	mkdir staging
 	cd staging || exit 1
+	test_pid=$
 	printf 'sentinel\n' > "$TMP/dh-stage-victim"
 	ln -s "$TMP/dh-stage-victim" "./.dh1024.pem.$$".0
 	umask 0022
 	dh_tmp_dir=$(func_create_dh_stage_dir)
-	[ "$dh_tmp_dir" = "./.dh1024.pem.$$.1" ] || {
+	[ "$dh_tmp_dir" = "./.dh1024.pem.${test_pid}.1" ] || {
 		echo "DH stage allocator did not skip a symlink collision" >&2
 		exit 1
 	}
@@ -177,7 +178,7 @@ sed -n '/^func_cleanup_dh_stage()$/,/^}/p' "$SOURCE" >> "$TMP/dh-stage-helpers.s
 		echo "DH staging directory was not removed" >&2
 		exit 1
 	}
-	[ -L "./.dh1024.pem.$$.0" ] || {
+	[ -L "./.dh1024.pem.${test_pid}.0" ] || {
 		echo "DH stage allocator changed the planted symlink" >&2
 		exit 1
 	}
@@ -191,7 +192,7 @@ sed -n '/^func_cleanup_dh_stage()$/,/^}/p' "$SOURCE" >> "$TMP/dh-stage-helpers.s
 	}
 	attempt=0
 	while [ "$attempt" -lt 32 ]; do
-		candidate="./.dh1024.pem.$$.$attempt"
+		candidate="./.dh1024.pem.${test_pid}.${attempt}"
 		if [ ! -e "$candidate" ] && [ ! -L "$candidate" ]; then
 			ln -s "$TMP/dh-stage-victim" "$candidate"
 		fi

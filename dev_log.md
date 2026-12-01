@@ -1,3 +1,11 @@
+## 2026-12-01 — Repair OpenVPN DH staging regression harness extraction
+
+- The exact OpenVPN certificate workflow #46636321562 on SHA `fe1549181f2770d493435f88fd30eba281f0ff5a` passed Bash syntax validation but the new helper unit test failed before exercising production logic: its `sed` range selected a function-name line without the opening brace, producing an empty helper file. The first implementation also lacked PID scoping in the candidate prefix.
+- Correct the extractor to match the complete function-definition line and make candidate directories process-specific while preserving bounded exclusive `mkdir` collision handling. This is test/source follow-up to the BusyBox `mktemp` compatibility fix; exact rerun pending.
+- Firmware hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Remove the unavailable BusyBox mktemp dependency from OpenVPN DH generation
 
 - `openvpn-cert.sh` used `mktemp ./dh1024.pem.XXXXXX` to stage new DH parameters, but the target BusyBox configuration explicitly has `CONFIG_MKTEMP` disabled. The existing host regression inherited the Ubuntu runner's `mktemp` and therefore did not expose the router-side failure.
