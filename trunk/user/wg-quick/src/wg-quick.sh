@@ -601,8 +601,12 @@ is_interface() {
   return $?
 }
 
-is_wg_interface () { 
-  wg show interfaces | grep $1 >/dev/null 2>&1 
+is_wg_interface () {
+  local INTERFACES
+  INTERFACES=$(wg show interfaces 2>/dev/null) || return 1
+  printf '%s\n' "$INTERFACES" |
+    tr '[:space:]' '\n' |
+    grep -F -x -e "$1" >/dev/null 2>&1
   return $?
 }
 

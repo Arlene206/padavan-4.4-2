@@ -21,11 +21,12 @@ if ! awk '
   /^get_min_rule_pref\(\)[[:space:]]*\{$/ { capturing = 1 }
   /^get_dev_ip\(\)[[:space:]]*\{$/ { capturing = 1 }
   /^get_ro_table_fwmark\(\)[[:space:]]*\{$/ { capturing = 1 }
+  /^is_wg_interface[[:space:]]*\(\)[[:space:]]*\{$/ { capturing = 1 }
   capturing { print }
   capturing && /^\}$/ { found++; capturing = 0 }
-  END { if (found != 6) exit 1 }
+  END { if (found != 7) exit 1 }
 ' "$SOURCE" > "$EXTRACTED"; then
-  fail "could not extract parser and all eval-hardened route helpers from production source"
+  fail "could not extract parser, route helpers and exact WireGuard-interface predicate from production source"
 fi
 
 bash -n "$EXTRACTED" || fail "extracted parser has invalid shell syntax"
@@ -153,4 +154,33 @@ ip_ro_line "203.0.113.0/24 dev $route_payload metric 7"
 [ "$DEV" = "$route_payload" ] || fail "route device token was not preserved as inert data"
 [ ! -e "$ROUTE_SENTINEL" ] || fail "route parser executed shell syntax from route output"
 
-echo "WireGuard config parser rejects shell-controlled interface names and keeps supported names: PASS"
+# Interface names permit '.' and '+', so they must be matched as literal,
+# complete tokens rather than as unanchored grep regular expressions.
+WG_TEST_INTERFACES="wgXfoo"
+wg() {
+  [ "$1" = "show" ] && [ "$2" = "interfaces" ] || return 2
+  printf '%s\n' "$WG_TEST_INTERFACES"
+}
+if is_wg_interface "wg.foo"; then
+  fail "dotted interface matched a different interface name"
+fi
+WG_TEST_INTERFACES="wgggg1"
+if is_wg_interface "wg+1"; then
+  fail "plus interface matched a different interface name"
+fi
+WG_TEST_INTERFACES="wg.foo wg+1 wg0"
+is_wg_interface "wg.foo" || fail "exact dotted interface name was not found"
+is_wg_interface "wg+1" || fail "exact plus interface name was not found"
+if is_wg_interface "wg"; then
+  fail "interface substring was accepted as an exact name"
+fi
+WG_TEST_INTERFACES=""
+if is_wg_interface "wg0"; then
+  fail "empty interface inventory was treated as a match"
+fi
+wg() { return 1; }
+if is_wg_interface "wg0"; then
+  fail "failed wg interface inventory was treated as a match"
+fi
+
+echo "WireGuard parser, route data and exact interface identity regressions: PASS"

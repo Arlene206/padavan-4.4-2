@@ -22,10 +22,10 @@
 ## Active task — Harden WireGuard parser and route-helper inputs
 
 - `wg-quick.sh:parse_options()` no longer evaluates config-controlled key/value strings. The old dynamic assignments were only used by a commented diagnostic loop; intended config fields are handled explicitly and peer settings stay in `WG_CONFIG`. A crafted peer value containing redirection is covered by a sentinel regression.
-- Config filenames are checked before device commands: only conservative ASCII interface names up to 15 bytes are accepted, with upstream-supported `+` and `=` retained. Empty/dot aliases, leading dash and shell metacharacters are rejected. The parser also now quotes the actual `done < "$CONFIG_FILE"` read redirection and tests a valid config beneath a path containing spaces. Interface derivation now removes only the trailing `.conf` suffix, preserving legal internal dots such as `wg.foo` (covered by the parser regression).
+- Config filenames are checked before device commands: only conservative ASCII interface names up to 15 bytes are accepted, with upstream-supported `+` and `=` retained. Empty/dot aliases, leading dash and shell metacharacters are rejected. The parser also now quotes the actual `done < "$CONFIG_FILE"` read redirection and tests a valid config beneath a path containing spaces. Interface derivation now removes only the trailing `.conf` suffix, preserving legal internal dots such as `wg.foo` (covered by the parser regression). The `is_wg_interface()` gate now uses fail-closed fixed-string exact token matching, avoiding regex/sub-string false positives for legal `.` and `+` names.
 - The resolver teardown and private-key staging paths now use exclusive PID-scoped directories, umask 077, private file/dir permissions and collision/failure cleanup. Exact host tests on `a5f2733f3fd8134a447811b41df5f89ac96305b9` passed before the interface validation addition; the interface-name host fixture is being rerun.
 - Remaining non-hook eval helpers in `wg-quick.sh` were also unnecessary: route-output parsing created dynamic variables via eval, and helpers used eval merely to assign fixed internal variables `WG_PREF`, `IP` and `TABLE`. This slice replaces them with literal assignments and an inert route-token parser; the only intentional eval remaining is the command executor for explicit wg-quick operations and configured hooks.
-- Regression executes the actual parser/route functions, verifies standard route fields, preserves a command-substitution-shaped route token without executing it, and keeps existing config-injection and interface-name tests. The extractor now covers all six functions changed by this eval-removal slice (`parse_options`, `read_bool`, `ip_ro_line`, `get_min_rule_pref`, `get_dev_ip`, `get_ro_table_fwmark`), accepts either brace spacing, and fails clearly if any function is absent. It also checks quoted config-file input redirection, successfully parses a valid config under a directory containing spaces, and preserves legal dotted interface names.
+- Regression executes the actual parser/route functions, verifies standard route fields, preserves a command-substitution-shaped route token without executing it, and keeps existing config-injection and interface-name tests. The extractor now covers all six functions changed by this eval-removal slice (`parse_options`, `read_bool`, `ip_ro_line`, `get_min_rule_pref`, `get_dev_ip`, `get_ro_table_fwmark`), accepts either brace spacing, and fails clearly if any function is absent. It also checks quoted config-file input redirection, successfully parses a valid config under a directory containing spaces, and preserves legal dotted interface names; exact interface-existence checks reject regex and substring collisions.
 
 
 ## Verification boundary
@@ -39,8 +39,8 @@
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main`; verify the exact-SHA WireGuard host regression loads configs under paths containing spaces and preserves dotted, plus/equal, shell-rejected and overlength interface behavior.
-2. Inspect AI/Process for this SHA and XY-C1 for the production-source SHA; diagnose exact logs and require Build/TRX/artifact before claiming L3.
+1. Refresh live `main`; verify the WireGuard regression passes path-with-spaces, dotted names and exact-token interface matching (including dot/plus/sub-string collisions) alongside parser injection and route-data checks.
+2. Inspect AI/Process and XY-C1 on this exact production SHA; diagnose failures from job logs and require Build/TRX/artifact before L3.
 3. Continue another independent stability/security fix while relevant checks are pending.
 
 

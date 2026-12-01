@@ -1,3 +1,12 @@
+## 2026-12-01 — Match WireGuard interface names exactly
+
+- `is_wg_interface()` used unanchored, regex-based `grep $1`, but parser validation intentionally permits the upstream-supported `.` and `+` characters. A request for `wg.foo` could therefore match a different interface such as `wgXfoo`; `wg+1` could match `wgggg1`, and a substring could pass the existence gate.
+- Fetch the interface inventory once, fail closed if `wg show interfaces` fails, normalize whitespace to line boundaries and use fixed-string exact-line matching. Extend the extracted production regression to assert positive exact matches, dot/plus false-positive rejection, substring rejection and an unavailable inventory.
+- Parent SHA `fc90dc4216a9defe5bd4073c8599307132868fee` exact Actions at last poll: #46589898173 XY-C1 Firmware Validation=in_progress; #46589898036 AI handoff documentation contract=completed/success; #46589898172 MiniUPnP NFQUEUE SSDP packet framing regression=completed/success; #46589898160 WireGuard private configuration staging security=completed/success; #46589898082 Process lifecycle inventory - fc90dc4216a9defe5bd4073c8599307132868fee=completed/success; #46589898318 802.1x event-loop signal and descriptor safety=completed/success; #46589898155 MiniUPnP select descriptor bounds regression=completed/success; #46589898166 MiniUPnP UDP datagram receive framing regression=completed/success.
+- Exact-head verification for this production and test change is pending; no XY-C1 result is inferred.
+
+---
+
 ## 2026-12-01 — Preserve dots in valid WireGuard interface names
 
 - `parse_options()` extracted the interface by piping the basename through `cut -d'.' -f1`. That truncated legal interface names such as `wg.foo` even though the filename validator explicitly permits internal dots and Linux permits them; the resulting interface did not match the requested config.
