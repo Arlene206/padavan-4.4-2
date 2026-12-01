@@ -617,7 +617,10 @@ zerotier_interface_name() {
 
 zerotier_kernel_route_segment() {
 	[ -n "$1" ] || return 1
-	ip route | awk -v zt_if="$1" '
+	# A failed route dump is UNKNOWN, not an empty table. Capture the command
+	# status before parsing so the POSIX shell pipeline cannot hide it.
+	zt_kernel_routes="$(ip route)" || return 1
+	printf '%s\n' "$zt_kernel_routes" | awk -v zt_if="$1" '
 	{
 		dev = ""
 		proto = ""
@@ -1422,7 +1425,10 @@ del_rules() {
 		return 1
 	fi
 	if [ -z "$ip_segment" ] && [ "$zt_firewall_state_checkpoint_loaded" != 1 ]; then
-		ip_segment="$(zerotier_kernel_route_segment "$zt0")"
+		if ! ip_segment="$(zerotier_kernel_route_segment "$zt0")"; then
+			logger -t "zerotier" "无法读取ZeroTier内核路由，拒绝猜测源NAT清理目标"
+			return 1
+		fi
 	fi
 
 	if ! zerotier_delete_firewall_rule INPUT -i "$zt0" -j ACCEPT; then
@@ -1899,8 +1905,18 @@ stop_zero() {
 	if [ -z "$zt0" ]; then
 		zt0="$(zerotier_interface_name)"
 	fi
-	ip_segment="$(zerotier_kernel_route_segment "$zt0")"
 	zt_state_file="$config_path/.firewall-state"
+	ip_segment=""
+	# A validated checkpoint is authoritative and does not need a live route
+	# lookup. Legacy installations must distinguish an empty route table from
+	# an unreadable one before stopping the daemon or publishing new state.
+	if [ ! -e "$zt_state_file" ] && [ ! -L "$zt_state_file" ] &&
+	   [ -n "$zt0" ]; then
+		if ! ip_segment="$(zerotier_kernel_route_segment "$zt0")"; then
+			logger -t "zerotier" "无法读取ZeroTier内核路由，保留当前服务与持久配置"
+			return 1
+		fi
+	fi
 	if [ -e "$zt_state_file" ] || [ -L "$zt_state_file" ]; then
 		# Even with a current route, a corrupt checkpoint may describe older
 		# source-NAT rules that cannot be reconstructed from the live route.
@@ -1930,8 +1946,12 @@ stop_zero() {
 		fi
 		zt0="$zt_route_saved_interface"
 		zt_route_state_present=1
-		if [ -z "$ip_segment" ]; then
-			ip_segment="$(zerotier_kernel_route_segment "$zt0")"
+		if [ -z "$ip_segment" ] &&
+		   [ "$zt_firewall_state_checkpoint_loaded" != 1 ]; then
+			if ! ip_segment="$(zerotier_kernel_route_segment "$zt0")"; then
+				logger -t "zerotier" "无法读取ZeroTier内核路由，保留当前服务与持久配置"
+				return 1
+			fi
 		fi
 	fi
 	if [ -z "$zt0" ]; then

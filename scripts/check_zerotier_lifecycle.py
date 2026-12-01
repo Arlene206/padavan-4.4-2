@@ -95,6 +95,7 @@ config_dir_body = function_body(script, "zerotier_prepare_config_directory()")
 identity_body = function_body(script, "zerotier_prepare_identity()")
 add_join_body = function_body(script, "add_join()")
 interface_body = function_body(script, "zerotier_interface_name()")
+route_segment_body = function_body(script, "zerotier_kernel_route_segment()")
 route_section = script.split("zerotier_kernel_route_segment() {", 1)[1].split("\nzerotier_wait_interface() {", 1)[0]
 interface_wait_body = function_body(script, "zerotier_wait_interface()")
 route_wait_body = function_body(script, "zerotier_wait_route()")
@@ -643,10 +644,13 @@ require('if [ -n "$zt0" ] && ! zerotier_firewall_state_save; then' in stop_body 
         "stop must persist cleanup identity first and preserve config/routes until checked firewall deletion succeeds")
 
 require('if [ -z "$zt0" ]; then' in stop_body and
+        'zt_state_file="$config_path/.firewall-state"' in stop_body and
+        'if [ ! -e "$zt_state_file" ] && [ ! -L "$zt_state_file" ]' in stop_body and
+        'if ! ip_segment="$(zerotier_kernel_route_segment "$zt0")"; then' in stop_body and
         stop_body.index('zt0="$(zerotier_interface_name)"') <
-        stop_body.index('ip_segment="$(zerotier_kernel_route_segment "$zt0")"') <
+        stop_body.index('if [ ! -e "$zt_state_file" ] && [ ! -L "$zt_state_file" ]') <
         stop_body.index('if ! kill_z; then'),
-        "stop must capture both the ZeroTier interface and NAT source segment before daemon shutdown")
+        "legacy stop must capture the NAT source segment before signalling and fail closed on unreadable route inventory")
 require('ZeroTier接口或防火墙清理检查点' in stop_body and
         stop_body.index('zt0="$zt_state_saved_interface"') <
         stop_body.index('ZeroTier接口或防火墙清理检查点') <
@@ -662,6 +666,10 @@ require('stop accepted an unknown firewall cleanup target' in test and
         'unknown firewall target removed persistent identity' in test and
         'del_rules accepted an unknown firewall cleanup target' in test and
         'unknown firewall target changed route state' in test and
+        'del_rules treated an unreadable route inventory as an empty source segment' in test and
+        'route dump failure signalled daemon' in test and
+        'route dump failure triggered firewall cleanup' in test and
+        'route dump failure fabricated firewall checkpoint' in test and
         'TEST_SAVED_STATIC_ROUTE_COUNT="$TEST_STATIC_ROUTE_COUNT"' in test and
         'TEST_STATIC_ROUTE_COUNT="$TEST_SAVED_STATIC_ROUTE_COUNT"' in test and
         'TEST_STATIC_ROUTE_ENABLE="$TEST_SAVED_STATIC_ROUTE_ENABLE"' in test,
@@ -687,9 +695,10 @@ require('if [ -e "$zt_state_file" ] || [ -L "$zt_state_file" ]; then' in del_rul
         'zt0="$zt_state_saved_interface"' in del_rules_body and
         'ip_segment="$zt_state_saved_segment"' in del_rules_body and
         'if [ -z "$ip_segment" ] && [ "$zt_firewall_state_checkpoint_loaded" != 1 ]; then' in del_rules_body and
-        'ip_segment="$(zerotier_kernel_route_segment "$zt0")"' in del_rules_body and
+        'if ! ip_segment="$(zerotier_kernel_route_segment "$zt0")"; then' in del_rules_body and
+        'return 1' in del_rules_body and
         'ZeroTier防火墙清理检查点无效' in del_rules_body,
-        "firewall cleanup must honor an empty checkpoint, reuse saved segments and fail closed on corrupt state")
+        "firewall cleanup must honor an empty checkpoint, reuse saved segments and fail closed on corrupt state or unreadable legacy route inventory")
 require('zt_firewall_state_checkpoint_loaded=1' in state_save_body and
         'zt_firewall_state_checkpoint_loaded=0' in state_load_body and
         'zt_firewall_state_checkpoint_loaded=1' in state_load_body and
@@ -738,9 +747,10 @@ require("ZT_READY_TIMEOUT=30" in script,
         "interface and kernel-route readiness must have a bounded 30-second deadline")
 require("ifconfig | awk '$1 ~ /^zt/" in interface_body,
         "interface discovery must select actual ZeroTier interface names")
-require('awk -v zt_if="$1"' in route_section and
+require('zt_kernel_routes="$(ip route)" || return 1' in route_segment_body and
+        'printf \'%s\\n\' "$zt_kernel_routes" | awk -v zt_if="$1"' in route_segment_body and
         'dev == zt_if && proto == "kernel"' in route_section,
-        "kernel route parsing must match exact interface and protocol fields")
+        "kernel route parsing must preserve iproute2 failure status and match exact interface/protocol fields")
 require('while :' in interface_wait_body and
         'zerotier_interface_name' in interface_wait_body and
         'sleep 1' in interface_wait_body and
@@ -873,8 +883,9 @@ require('TEST_ROUTE_SHOW_OUTPUT' in test and
         'stop failed to match a /32 route displayed without its prefix' in test,
         "static-route regressions must reject first- and later-hop multipath aliases while preserving /32 display handling")
 
-require('zerotier_kernel_route_segment "$zt0"' in cleanup_section,
-        "firewall cleanup must use the same token-based route parser")
+require('if ! ip_segment="$(zerotier_kernel_route_segment "$zt0")"; then' in cleanup_section and
+        'zerotier_kernel_route_segment "$zt0"' in cleanup_section,
+        "legacy firewall cleanup must reject an unreadable route inventory before changing firewall rules")
 
 require('$(ROMFSINST) -p +x $(THISDIR)/zerotier.sh /usr/bin/zerotier.sh' in makefile,
         "ROMFS must install the exercised ZeroTier launcher")

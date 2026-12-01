@@ -74,18 +74,23 @@
 - WAN route #46597531462 then failed at the source checker only. The test fixture name was corrected in `b9f8b22b00392ec1f7fd2ed0459ae0170600b88c`, but the checker also incorrectly read `bridge_config_policy.h` for the new `rc_bridge_vlan_topology_restore_wan()` function; it is defined in `bridge_init_policy.h`. This follow-up corrects the last stale binding. The production source and fault-injection C tests passed.
 - XY-C1 #46597531501 and NVRAM audit #46597531574 were still IN_PROGRESS at the last poll on source SHA `404445c513eea80256d83690d1868c69add51827`. The earlier production-source XY-C1 #46595867949 completed Build, TRX verification and artifact upload PASS on SHA `0c3b52b30c7b2a7acf8ba421ab9329ae3c275283`; that predates runtime WAN restore. Physical switch L4 remains NOT VERIFIED.
 
-## Active task — Finish WAN VLAN checker repair and resume ZeroTier route-inventory hardening
+## Closed slice — Runtime WAN PHY restoration and exact checker repair
 
-- Correct the runtime WAN restore contract to inspect `bridge_init_policy.h`, not the unrelated `bridge_config_policy.h`. No production changes are needed.
-- Then resume the independent ZeroTier shell-pipeline status-loss slice: preserve `ip route` command failure before AWK parsing, abort legacy no-checkpoint firewall cleanup/stop on UNKNOWN, and add regressions proving no rule edits, signals or persistent state loss.
+- `restart_switch_config_vlan()` restores the WAN PHY only after `switch_config_vlan(0)` succeeds. Restore failures are returned, trigger WAN-quiesce retry and prevent PVID-triggered full WAN restart; the GNU89/Werror/ASan/UBSan tests cover success, topology failure, missing callback and restore ioctl failure.
+- On `404445c513eea80256d83690d1868c69add51827`, Process #46597531521 and WAN DHCP callback #46597531687 passed; AI handoff #46597531351 passed. WAN route #46597531462 exposed two stale checker bindings: first the test fixture name, corrected by `b9f8b22b00392ec1f7fd2ed0459ae0170600b88c`; then policy header lookup, corrected by `ce1c638b9b6dd37cb908faebd540e2692f412d9b`. The exact WAN rerun on ce1c was IN_PROGRESS at last poll. Production and host C tests passed before the static checker.
+- XY-C1 #46597531501 and NVRAM audit #46597531574 on `404445c`: NVRAM completed PASS; XY-C1 remained IN_PROGRESS when last checked. Earlier production-source XY-C1 #46595867949 passed Build, TRX validation and artifact upload on `0c3b52b`; this does not include runtime WAN restore. Hardware L4 remains NOT VERIFIED.
+
+## Active task — Preserve ZeroTier route inventory failures during legacy firewall cleanup
+
+- Confirmed shell error-loss defect: `zerotier_kernel_route_segment()` piped `ip route` directly into AWK, so POSIX `/bin/sh` returned AWK's success even when `ip route` failed. Legacy no-checkpoint `del_rules()` and `stop_zero()` could collapse UNKNOWN into an empty segment and skip per-source NAT deletion.
+- The implementation captures `ip route` output/status before parsing; valid saved checkpoints remain authoritative and bypass unnecessary initial lookups. Legacy no-checkpoint cleanup/stop abort before firewall changes or process signalling on an unreadable route inventory. Shell fault injection covers direct cleanup and stop, including rule, daemon and identity preservation; Python source contract pins the fail-closed behavior.
+- Exact ZeroTier, Process, WAN route and AI handoff Actions on the new commit are pending. Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Verify the checker-only fix to use `bridge_init_test`; inspect the new exact-SHA WAN route run and ensure all bridge/VLAN assertions pass.
-2. Poll XY-C1 #46597531501 for Build, TRX verification and artifact upload on source SHA `404445c513eea80256d83690d1868c69add51827`.
-3. Continue independent P1 stability/security work while any unrelated Actions remain pending; do not claim hardware validation.
-
-
+1. Inspect exact-head ZeroTier shell regression and Python contract; diagnose any failure rather than weakening source checks.
+2. Verify the same SHA's Process lifecycle, WAN route and AI handoff checks, and poll XY-C1 only if it was actually triggered by production inputs.
+3. Continue the next independent P1 stability/security task while unrelated checks remain pending; do not claim physical L4.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

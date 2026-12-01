@@ -1,3 +1,11 @@
+## 2026-12-01 — Preserve ZeroTier route inventory errors during legacy cleanup
+
+- Parent main SHA `ce1c638b9b6dd37cb908faebd540e2692f412d9b` includes the final WAN VLAN static-checker correction; exact WAN route, Process and AI checks were pending at this slice start.
+- New ZeroTier defect: POSIX shell pipeline status loss made `ip route | awk` report success when `ip route` failed. On legacy no-checkpoint cleanup this could become a false empty source segment, skip source-NAT deletion and then remove the daemon/config recovery context.
+- This change captures the route command status before parsing, bypasses live lookup when a validated firewall checkpoint is authoritative, and fails closed in legacy `stop_zero()` / `del_rules()`. Injected `TEST_ROUTE_DUMP_STATUS=1` cases prove no firewall deletion, process signal, checkpoint fabrication or identity loss. Exact-head ZeroTier/Process/WAN/AI Actions pending.
+
+---
+
 ## 2026-12-01 — Bind runtime WAN PHY restore contract to the correct policy header
 
 - Exact SHA `404445c513eea80256d83690d1868c69add51827`: WAN route #46597531462 completed all host C policy tests and earlier source contracts before failing at the final runtime WAN restore assertion. The next main checker correction `b9f8b22b00392ec1f7fd2ed0459ae0170600b88c` fixed the assertion's test fixture variable but left the production policy lookup bound to `bridge_policy` (`bridge_config_policy.h`). The helper is defined in `bridge_init_policy.h` and loaded as `bridge_init_policy`.

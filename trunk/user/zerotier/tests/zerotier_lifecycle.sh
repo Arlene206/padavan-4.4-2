@@ -1388,6 +1388,48 @@ fi
 [ ! -s "$TEST_IPTABLES_LOG" ] || fail "del_rules issued firewall commands without a cleanup target"
 [ ! -s "$TEST_ACTION_LOG" ] || fail "unknown firewall target changed route state"
 
+# A failed ip route dump is UNKNOWN, not an empty inventory. Legacy cleanup
+# without a firewall checkpoint must not skip source-NAT cleanup or stop the
+# daemon when it cannot determine the published route segment.
+/bin/rm -rf "$TEST_CONFIG"
+mkdir -p "$TEST_CONFIG"
+echo identity > "$TEST_CONFIG/identity.secret"
+test_proc_reset
+test_proc_add 4341 "$PROG" "$PROG"
+echo running > "$TEST_STATE"
+TEST_MODE=graceful
+TEST_IFCONFIG_MODE=running-only
+TEST_ROUTE_MODE=daemon-only
+TEST_ROUTE_DUMP_STATUS=1
+TEST_NAT_ENABLE=0
+TEST_STATIC_ROUTE_COUNT=0
+TEST_STATIC_ROUTE_ENABLE=0
+zt0=ztunit
+ip_segment=""
+zt_firewall_state_checkpoint_loaded=0
+: > "$TEST_KILL_LOG"
+: > "$TEST_ACTION_LOG"
+: > "$TEST_IPTABLES_LOG"
+: > "$TEST_IPTABLES_STATE_FILE"
+test_seed_firewall_rules
+: > "$TEST_IPTABLES_LOG"
+if del_rules; then
+	fail "del_rules treated an unreadable route inventory as an empty source segment"
+fi
+[ ! -s "$TEST_IPTABLES_LOG" ] || fail "route dump failure triggered firewall cleanup"
+zt0=""
+if stop_zero; then
+	fail "stop treated an unreadable route inventory as an empty route table"
+fi
+[ "$(cat "$TEST_STATE")" = "running" ] || fail "route dump failure stopped the daemon"
+[ ! -s "$TEST_KILL_LOG" ] || fail "route dump failure signalled daemon"
+[ ! -s "$TEST_IPTABLES_LOG" ] || fail "route dump failure changed firewall rules"
+[ -f "$TEST_CONFIG/identity.secret" ] || fail "route dump failure removed persistent identity"
+[ ! -e "$TEST_CONFIG/.firewall-state" ] || fail "route dump failure fabricated firewall checkpoint"
+[ -s "$TEST_IPTABLES_STATE_FILE" ] || fail "route dump failure discarded active firewall rules"
+TEST_ROUTE_DUMP_STATUS=0
+zt0=""
+
 # Restore the shared route fixture for the following successful-stop case.
 TEST_STATIC_ROUTE_COUNT="$TEST_SAVED_STATIC_ROUTE_COUNT"
 TEST_STATIC_ROUTE_ENABLE="$TEST_SAVED_STATIC_ROUTE_ENABLE"
