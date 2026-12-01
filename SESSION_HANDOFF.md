@@ -93,22 +93,24 @@
 
 ## Active task
 
-### Roll back detached PPTP pppd when PID identity readiness fails
+### Repair UDPXY source checker after EINTR-preserving daemon waits
 
-- Post-launch PPP readiness now calls `vpn_client_pppd_start_policy_wait_for_identity_with_rollback()`. On timeout, UNKNOWN inventory or wait failure the callback invokes the existing PID-file-scoped `stop_vpn_client_ppp(0)` path exactly once; original readiness errno is preserved and cleanup status is logged separately.
-- First exact-head VPN run #46614116654 compiled and passed the new GNU89/ASan/UBSan rollback policy test and its VPN client source checker, then failed later at `scripts/check_vpn_server_lifecycle.py`: a new forward declaration of `stop_vpn_client_ppp()` caused its body extractor to bind to the declaration instead of the actual definition. This correction removes that declaration and relocates the rollback callback below the stop-helper definition; only the rollback callback uses a split-line forward declaration so the existing checker can still extract the real function body.
-- Re-run VPN lifecycle and the identity checker on this source SHA. Exact-head Process, NVRAM and XY-C1 checks must also pass; hardware L4 remains NOT VERIFIED.
+- Main source commit `79433650e462ea792c719b4f1000e6474a5a46a9` changed `iptv_proxy_process_wait()` and `xupnpd_process_wait()` to delegate to `service_wait_seconds()`, which retries the exact unslept remainder with an eight-interruption bound. The detached-daemon C regression passed.
+- WAN route run #46615323018 failed only at `scripts/check_udpxy_startup.py:58`: its old inline assertion still required `sleep(seconds)` and `errno = EINTR` inside the callback. Update the checker to assert shared-helper delegation plus the shared helper's bounded-remainder logic and existing regression cases. No production defect was reported by this run.
+- This checker correction is being committed on current `main`; exact-head WAN rerun, NVRAM and XY-C1 are the validation boundary. Do not claim a target build from host checks.
 
 ## Verification boundary
 
-- Parent `5135fa159af30973ea1c8fc726f6fc55c96a79d1`: the new detached-pppd rollback C test and `scripts/check_vpn_client_pppd_start.py` both passed in VPN job #46614116654. That run failed only at the later lifecycle serialization checker because of the declaration/extractor collision described above. AI handoff #46614117158, Process inventory #46614116891, PPP options #46614116980, firewall #46614116848, WAN #46614117062, DNSMasq #46614116617, HTTPD #46614117225, MiniUPnP and 802.1x completed PASS; Process umbrella #46614116901, NVRAM #46614116988 and XY-C1 #46614116997 were IN_PROGRESS at last poll.
-- VPN pppd readiness parent `b32ca8792e590b87416207cbe44090e31cfecfaf`: VPN #46612698029, Process fail-closed #46612698125, Process inventory #46612698192, Firewall #46612698059, WAN #46612698054, DNSMasq #46612698032, HTTPD #46612697987 and PPP options #46612697962 PASS. NVRAM #46612698004 CANCELLED; XY-C1 #46612697997 remained in progress at last poll. Handoff repair SHA `8a64ac5b121c6c6f961bfa56719eadc72ea2b830` passed AI #46613294635.
+- Exact main SHA `79433650e462ea792c719b4f1000e6474a5a46a9`: WAN route #46615323018 FAIL only at the stale checker above; all compiled host policy steps preceding it passed. Exact WAN rerun after this correction is pending.
+- Same SHA: Process inventory #46615323281 PASS; Process fail-closed #46615323412 PASS; network daemon wait #46615323037 PASS; AI handoff #46615324393 PASS; DNSMasq #46615322932, firewall #46615323149, HTTPD #46615323506, WAN DHCP #46615322980 and USB storage #46615323490 PASS. NVRAM #46615323055 and XY-C1 #46615324838 were IN_PROGRESS at the last check; XY-C1 Build/TRX/artifact must be checked explicitly.
+- Prior detached-pppd rollback/checker correction on `d0c853f4f1d0546309e03d5d7ac3f8cd76352dd2`: VPN lifecycle #46614434070 PASS (including identity-bound readiness and lifecycle serialization), Process inventory #46614434062 PASS, Process fail-closed #46614434649 PASS, NVRAM #46614434545 PASS. XY-C1 #46614434177 had passed host validation and was building XY-C1; TRX and artifact were pending at last observation. No L3/L4 claim is made from that pending run.
+- Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head VPN lifecycle rerun for this declaration/extractor correction; if it fails, read the failing step and logs. Confirm Process, NVRAM and XY-C1 as well.
-2. Confirm XY-C1 Build, TRX verification and artifact upload before claiming L3; poll older VSFTPD/HTTPD firmware runs if still relevant.
-3. Continue the next independent P1 stability/security source fix; preserve `backup/pre-plugin-overhaul-2026-11-14` unchanged.
+1. Inspect the exact-head WAN route rerun for the shared-wait checker correction; if it fails, inspect the failing step/log and fix that contract before calling the slice green.
+2. Check NVRAM #46615323055 and XY-C1 #46615324838 for final status; confirm Build, TRX verification and artifact upload before any L3 claim.
+3. Resume the next P1 item: add an executable GNU89 regression for the VSFTPD ptrace `waitpid(ECHILD)` PID-ownership transition, then wire it into the existing VSFTPD workflow. Production already clears the stored PID before returning DEAD; the missing coverage is runtime execution rather than another text-only assertion. Preserve the frozen backup branch unchanged.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

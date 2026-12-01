@@ -1,3 +1,10 @@
+## 2026-12-01 — Align UDPXY wait checker with shared EINTR policy
+
+- Exact main SHA `79433650e462ea792c719b4f1000e6474a5a46a9` changed the IPTV proxy and XUPnPD daemon wait callbacks to use `service_wait_seconds()`, preserving unslept time and bounding repeated EINTR.
+- WAN route run #46615323018 compiled and passed its host policy regressions, then failed at `scripts/check_udpxy_startup.py:58` because the source checker still expected the previous direct `sleep(seconds)` / `errno = EINTR` implementation. Update the checker to verify shared-helper delegation and the underlying policy/test contract; no production change is needed for this failure.
+- Parent main SHA `79433650e462ea792c719b4f1000e6474a5a46a9`; THIS COMMIT exact-head WAN rerun pending. NVRAM #46615323055 and XY-C1 #46615324838 were running at the checkpoint; no L3/L4 claim.
+---
+
 ## 2026-12-01 — Keep the VPN lifecycle checker bound to stop-helper definition
 
 - Exact VPN run #46614116654 on `5135fa159af30973ea1c8fc726f6fc55c96a79d1` passed the new GNU89/ASan/UBSan detached-pppd rollback regression and `check_vpn_client_pppd_start.py`, then failed at `check_vpn_server_lifecycle.py` because a new `stop_vpn_client_ppp()` forward declaration shadowed the real function for the checker's simple body extractor.

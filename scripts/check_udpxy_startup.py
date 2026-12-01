@@ -55,8 +55,16 @@ assert "process_inventory_scan(process_name, &snapshot)" in presence
 assert "process_snapshot_release(&snapshot)" in presence
 assert "PROCESS_PRESENCE_UNKNOWN" in presence
 wait = function_body(net, "iptv_proxy_process_wait(void *context, unsigned int seconds)")
-assert "sleep(seconds)" in wait
-assert "errno = EINTR;" in wait
+assert "return service_wait_seconds(seconds);" in wait
+assert "sleep(" not in wait
+assert "errno = EINTR;" not in wait
+wait_policy = (RC / "service_wait_policy.h").read_text()
+wait_test = (RC / "tests/service_wait_policy.c").read_text()
+assert "service_wait_seconds_with" in wait_policy
+assert "SERVICE_WAIT_MAX_INTERRUPTS" in wait_policy
+assert "seconds = remaining;" in wait_policy
+assert "test_sleep_eintr_retries_use_unslept_remainder" in wait_test
+assert "test_repeated_sleep_eintr_is_bounded" in wait_test
 confirm = function_body(net, "iptv_proxy_confirm_started(const char *process_name, int launch_status)")
 assert "detached_daemon_start_postcondition_with_ops(" in confirm
 assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in confirm
