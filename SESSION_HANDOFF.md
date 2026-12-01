@@ -39,7 +39,7 @@ Current FRP validation is recorded below. The next actions are:
 2. Require Build XY-C1, TRX verification and artifact upload on the same FRP production source SHA before claiming L3.
 3. Continue another independent reliability/security slice while any Actions are pending; do not repeat the closed RStats or NFS work.
 
-## Mandatory end-of-session handoff checkpoint
+## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A meaningful exact-head Actions transition from PENDING to PASS/FAIL is checkpoint information. If all facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
 

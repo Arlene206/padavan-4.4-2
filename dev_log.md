@@ -1,3 +1,9 @@
+## 2026-12-01 — Restore mandatory handoff checkpoint heading literal
+
+- On source commit `400af19517b7b1e60930e181c0c034972044a961`, FRP lifecycle #46576754870 and Process inventory #46576754770 PASS; MiniUPnP select #46576754776, UDP #46576754784, NFQUEUE #46576754810 and 802.1x #46576754754 PASS. XY-C1 #46576754756 was still IN_PROGRESS at last read.
+- AI handoff #46576754818 failed because its checker specifically searches for the literal heading fragment `Mandatory handoff checkpoint`. The prior more explicit heading `Mandatory end-of-session handoff checkpoint` did not contain that exact adjacent phrase. Restored the required heading while preserving the exact sentence `The checkpoint is mandatory; a document edit is conditional.`; all other required section headings and cross-session phrases remain.
+- This docs-only correction must be checked by a fresh AI handoff run; it does not alter the FRP source validated by #46576754870.
+
 ## 2026-12-01 — Align FRP handoff headings with end-of-session checker contract
 
 - FRP source/lifecycle/Process exact-head validation on `400af19517b7b1e60930e181c0c034972044a961` passed: FRP #46576754870 PASS (all extraction, lifecycle, cron, boot, config, stop/identity, lock and source-contract steps); Process #46576754770 PASS. MiniUPnP select #46576754776, UDP #46576754784, NFQUEUE #46576754810 and 802.1x #46576754754 PASS. XY-C1 #46576754756 remained IN_PROGRESS.
