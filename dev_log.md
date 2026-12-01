@@ -1,3 +1,11 @@
+## 2026-12-01 — Bind shared process stop signals to verified PID identities
+
+- `pl_stop_named()` inventoried a process name then used name-wide `killall` for TERM and KILL. A same-name replacement could be signalled although it never belonged to the verified target set.
+- Replaced name-wide signalling with a fixed PID/start-time snapshot, exact comm/start-time revalidation before each PID-scoped TERM/KILL, and no replacement-PID escalation. Regression models replacement, PID reuse and changed comm between signals.
+- Preceding mdev SHA `b51fedea960d839c8e1dc107ab5ac21b47fce568` passed PID1 #46716276595, Process inventory #46716276600, full Process lifecycle #46716276440, AI #46716276488 and XY-C1 #46716276635 (Build/TRX/artifact #15525232049). This commit's exact-head Actions are pending. No hardware L4 claim.
+
+---
+
 ## 2026-12-01 — Propagate PID 1 mdev failure into degraded boot status
 
 - Confirmed `init_main_loop()` logged and deferred-retried failed `init_mdev()` setup but never merged `mdev_status` into the router result; boot could be reported READY while the kernel hotplug handler was unavailable.

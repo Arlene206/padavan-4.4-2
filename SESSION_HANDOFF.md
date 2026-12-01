@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; AP relay atomic-refresh production SHA `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2` is L3 VERIFIED: Process inventory #46711848854 PASS and XY-C1 #46711849261 completed Build, TRX verification and artifact upload successfully (hardware L4 unverified). Checker-only successor `81d2a71822f38ea1d0539ad72460258e78576c10` passed Process/lifecycle #46712787705 and companion MiniUPnP/802.1x suites; docs correction AI handoff #46714160055 PASS on main `c6d654dbf225225d22c1f6258fc62171e94d5a0f`. Adbyby production `31c2119a6cdcd7a3c16cc1e6f17f20f3b11877f2` remains L3 VERIFIED; PPP tokenization, USB modem identity and DHCPv6 callback slices remain closed. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Repository: `Arlene206/padavan-4.4-2`; source SHA `b51fedea960d839c8e1dc107ab5ac21b47fce568`: PID 1 mdev #46716276595 PASS, Process inventory #46716276600 PASS, full Process lifecycle #46716276440 PASS, AI handoff #46716276488 PASS, and XY-C1 #46716276635 completed Build, TRX verification and artifact upload (artifact #15525232049, 12,890,976 bytes). USB storage #46716276522, NVRAM #46716277079, AliyunDrive #46716277092, HTTPD auth/security #46716277078, firewall/watchdog/DNSMasq/DNS Forwarder, MiniUPnP select/NFQUEUE/UDP and 802.1x passed. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No hardware L4 claim.
 
 - PPP custom-option tokenization is L3 VERIFIED on `6652aac33d0a48981c09771b34a3e8a59de5a7cc`: WAN `#46704265224`, VPN `#46704265127`, HTTPD `#46704265119`, Process inventory `#46704265091`, Process umbrella `#46704265452`, NVRAM `#46704265102`, and XY-C1 `#46704265107` all PASS, including Build/TRX/artifact. USB modem metadata identity remains L3 VERIFIED on `66acf84a3035812be001469ae00a4689887365f5`; DHCPv6 callback I/O remains L3 VERIFIED on `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
@@ -113,13 +113,18 @@
 - Production SHA `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2`: AP shell regression and Process inventory #46711848854 PASS; XY-C1 #46711849261 completed Build XY-C1, TRX verification and artifact upload. Hardware L4 remains unverified.
 - Checker-only successor `81d2a71822f38ea1d0539ad72460258e78576c10` passed Process/lifecycle #46712787705 and companion MiniUPnP/802.1x checks. The missing handoff-checkpoint validator requirement was restored in docs-only successor; AI handoff #46714160055 PASS on that exact main SHA.
 
+## Closed slice — PID 1 mdev startup result propagation (L3 host/firmware CI PASS)
+
+- Initial `init_mdev()` status is merged into `router_init_status` before `router_ready`. READY degrades for a nonzero component result; FATAL and unknown states are preserved; deferred retry/event-loop behavior remains active.
+- Exact source SHA `b51fedea960d839c8e1dc107ab5ac21b47fce568`: PID 1 mdev #46716276595, Process inventory #46716276600, Process lifecycle #46716276440, AI handoff #46716276488 and XY-C1 #46716276635 all PASS. XY-C1 includes Build, TRX verification and artifact #15525232049 (12,890,976 bytes). Hardware L4 is not established.
+
 ## Active task
 
-### P1 — Propagate PID 1 mdev initialization failure into degraded router status
+### P1 — Bind shared process stop signals to the originally verified PID identities
 
-- `init_main_loop()` captured and logged failed `init_mdev()` setup and scheduled the existing deferred retry, but never merged `mdev_status` into `router_init_status`. Boot could therefore be reported READY while the kernel hotplug handler was unavailable.
-- THIS COMMIT adds a generic optional-component merge that degrades READY while preserving FATAL and unknown states, keeps the sysctl compatibility wrapper, and merges `mdev_status` before `router_ready`. The deferred retry and PID 1 event loop remain enabled.
-- Added GNU89/Werror/ASan/UBSan regression coverage, boot-source checker assertions, and exact-head workflow execution/path filters. Actions for THIS COMMIT are pending; no local checkout was available, and no target Build/TRX or hardware L4 result is claimed.
+- `pl_stop_named()` checked process presence, then called name-wide `killall` for TERM and KILL. A same-name replacement spawned after the first inventory could be signalled although it was never a member of the verified target set; repeated comm lookup also left PID-reuse ambiguity.
+- THIS COMMIT captures a fixed PID + `/proc/PID/stat` start-time snapshot, rechecks comm and start time before each PID-scoped signal, and never adds replacement processes to escalation. Tests simulate same-name replacement, same-PID reuse and changed comm between TERM and KILL.
+- Shared helper and regression use the existing Process lifecycle workflow. Exact-head Actions are pending; no local checkout is available here, so no local test result is claimed. No hardware L4 claim.
 
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
@@ -188,10 +193,10 @@
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and frozen backup refs once; confirm the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and do not modify it.
-2. Inspect exact-head Actions for THIS COMMIT: PID 1 mdev policy, Process inventory/lifecycle, AI handoff and XY-C1. Triage any FAIL from its job log; PENDING is not a reason to wait.
-3. Continue an independent P1 service lifecycle/rollback item from `REFACTOR_ROADMAP.md` while independent workflows are pending. Do not repeat closed AP relay, Adbyby, PPP, USB modem identity or DHCPv6 callback slices.
-4. Preserve the verification boundary: AP relay is L3 VERIFIED on production SHA `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2` (#46711849261 Build/TRX/artifact PASS); physical-router L4 is not verified. The new mdev source slice has no validation result until exact-head Actions complete.
+1. Read live `main` and frozen backup refs once; leave backup `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only.
+2. Inspect exact-head Process lifecycle regression, AI handoff and XY-C1 Actions for THIS COMMIT. Triage failed job logs; pending Build/TRX checks do not block independent work.
+3. Review the POSIX-shell PID/start-time snapshot and fake signal transitions. Confirm it runs under BusyBox ash as well as host `/bin/sh`; repair an actual helper/test mismatch rather than weakening race assertions.
+4. Do not repeat mdev or AP relay work. PID 1 mdev host/firmware-build L3 was validated on `b51fedea960d839c8e1dc107ab5ac21b47fce568`; AP relay L3 remains `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2`. Hardware L4 is unverified.
 
 
 ## Mandatory handoff checkpoint

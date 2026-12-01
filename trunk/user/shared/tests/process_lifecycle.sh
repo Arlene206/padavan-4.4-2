@@ -11,7 +11,8 @@ export PL_PROC_ROOT
 cat > "$tmp/bin/pidof" <<'STUB'
 #!/bin/sh
 case "$(cat "$PL_TEST_STATE")" in
- running|stubborn) echo 123; exit 0 ;;
+ running|stubborn|pid-reused|foreign) echo 123; exit 0 ;;
+ replacement) echo 456; exit 0 ;;
  absent) exit 1 ;;
  unknown) exit 2 ;;
  empty-success) exit 0 ;;
@@ -40,11 +41,8 @@ exit "$pl_ls_status"
 STUB
 cat > "$tmp/bin/killall" <<'STUB'
 #!/bin/sh
-mode=TERM
-for arg in "$@"; do [ "$arg" = "-9" ] && mode=KILL; done
-printf '%s:%s\n' "$mode" "$*" >> "$PL_TEST_EVENTS"
-if [ "$mode" = TERM ]; then echo "$PL_TERM_STATE" > "$PL_TEST_STATE"; exit "$PL_TERM_STATUS"; fi
-echo "$PL_KILL_STATE" > "$PL_TEST_STATE"; exit "$PL_KILL_STATUS"
+printf 'UNEXPECTED_KILLALL:%s\n' "$*" >> "$PL_UNEXPECTED_KILLALL_FILE"
+exit 0
 STUB
 cat > "$tmp/bin/pgrep" <<'STUB'
 #!/bin/sh
@@ -88,6 +86,7 @@ STUB
 chmod 755 "$tmp/bin/"*
 PATH="$tmp/bin:$PATH"
 PL_TEST_STATE="$state_file"; PL_TEST_EVENTS="$events_file"
+PL_UNEXPECTED_KILLALL_FILE="$tmp/unexpected-killall"
 PL_TEST_LATE_PIDOF_FILE="$tmp/late-pidof-once"
 PL_TEST_LATE_LS_FILE="$tmp/late-ls-once"
 PL_PATTERN_STATE_FILE="$tmp/pattern-state"
@@ -100,13 +99,44 @@ export PL_PATTERN_STATE_FILE PL_PATTERN_LATE_FILE PL_PATTERN_SELF_FILE PL_TEST_C
 PL_TEST_SLEEP_COUNT="$tmp/sleep-count"; PL_TEST_SLEEP_AFTER=0; PL_TEST_SLEEP_STATE=running
 PL_TERM_STATE=absent; PL_KILL_STATE=absent
 PL_TERM_STATUS=0; PL_KILL_STATUS=0; PL_SLEEP_STATUS=0
-export PATH PL_TEST_STATE PL_TEST_EVENTS PL_TEST_SLEEP_COUNT PL_TEST_SLEEP_AFTER PL_TEST_SLEEP_STATE PL_TEST_LATE_PIDOF_FILE PL_TEST_LATE_LS_FILE
+export PATH PL_TEST_STATE PL_TEST_EVENTS PL_TEST_SLEEP_COUNT PL_TEST_SLEEP_AFTER PL_TEST_SLEEP_STATE PL_TEST_LATE_PIDOF_FILE PL_TEST_LATE_LS_FILE PL_UNEXPECTED_KILLALL_FILE
 export PL_TERM_STATE PL_KILL_STATE PL_TERM_STATUS PL_KILL_STATUS PL_SLEEP_STATUS
 . "$lib"
 # A complete fake procfs namespace must contain a numeric PID entry even when
 # the target daemon is absent. Keep init present for the baseline ABSENT tests.
 mkdir -p "$PL_PROC_ROOT/1"
 printf '%s\n' '1 (init) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 100' > "$PL_PROC_ROOT/1/stat"
+pl_test_write_process_stat() {
+    pl_test_stat_pid="$1"; pl_test_stat_comm="$2"; pl_test_stat_start="$3"
+    mkdir -p "$PL_PROC_ROOT/$pl_test_stat_pid"
+    printf '%s (%s) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 %s\n' "$pl_test_stat_pid" "$pl_test_stat_comm" "$pl_test_stat_start" > "$PL_PROC_ROOT/$pl_test_stat_pid/stat"
+}
+pl_test_prepare_target() {
+    rm -rf "$PL_PROC_ROOT/123" "$PL_PROC_ROOT/456"
+    pl_test_write_process_stat 123 test-daemon 100
+}
+pl_signal_pid() {
+    PL_TEST_SIGNAL_NAME="$1"; PL_TEST_SIGNAL_PID="$2"
+    printf '%s:%s\n' "$PL_TEST_SIGNAL_NAME" "$PL_TEST_SIGNAL_PID" >> "$PL_TEST_EVENTS"
+    case "$PL_TEST_SIGNAL_NAME" in
+        TERM)
+            echo "$PL_TERM_STATE" > "$PL_TEST_STATE"
+            case "$PL_TERM_STATE" in
+                absent) rm -rf "$PL_PROC_ROOT/$PL_TEST_SIGNAL_PID" ;;
+                replacement)
+                    rm -rf "$PL_PROC_ROOT/$PL_TEST_SIGNAL_PID"
+                    pl_test_write_process_stat 456 test-daemon 300 ;;
+                pid-reused) pl_test_write_process_stat "$PL_TEST_SIGNAL_PID" test-daemon 200 ;;
+                foreign) pl_test_write_process_stat "$PL_TEST_SIGNAL_PID" foreign-daemon 100 ;;
+            esac
+            return "$PL_TERM_STATUS" ;;
+        KILL)
+            echo "$PL_KILL_STATE" > "$PL_TEST_STATE"
+            [ "$PL_KILL_STATE" = absent ] && rm -rf "$PL_PROC_ROOT/$PL_TEST_SIGNAL_PID"
+            return "$PL_KILL_STATUS" ;;
+        *) return 2 ;;
+    esac
+}
 count_event() { awk -v wanted="$1" '$0 == wanted { n++ } END { print n + 0 }' "$events_file"; }
 fail() { echo "shared process lifecycle regression: FAIL: $*" >&2; exit 1; }
 
@@ -225,33 +255,60 @@ echo absent > "$state_file"; : > "$events_file"
 pl_stop_named test-daemon 2 1 || fail "ABSENT stop failed"
 [ ! -s "$events_file" ] || fail "ABSENT stop sent signal"
 
-echo running > "$state_file"; : > "$events_file"
+echo running > "$state_file"; : > "$events_file"; pl_test_prepare_target
 PL_TERM_STATE=absent; PL_TERM_STATUS=17
 pl_stop_named test-daemon 2 1 || fail "verified ABSENT did not override TERM status"
-[ "$(count_event 'TERM:-q test-daemon')" -eq 1 ] || fail "TERM count mismatch"
-[ "$(count_event 'KILL:-q -9 test-daemon')" -eq 0 ] || fail "KILL after verified TERM"
+[ "$(count_event 'TERM:123')" -eq 1 ] || fail "TERM PID snapshot mismatch"
+[ "$(count_event 'KILL:123')" -eq 0 ] || fail "KILL after verified TERM"
 
-echo running > "$state_file"; : > "$events_file"
+echo running > "$state_file"; : > "$events_file"; pl_test_prepare_target
 PL_TERM_STATE=running; PL_TERM_STATUS=0; PL_KILL_STATE=absent
 pl_stop_named test-daemon 1 1 || fail "verified KILL exit not accepted"
-[ "$(count_event 'TERM:-q test-daemon')" -eq 1 ] || fail "TERM count mismatch"
-[ "$(count_event 'KILL:-q -9 test-daemon')" -eq 1 ] || fail "KILL count mismatch"
+[ "$(count_event 'TERM:123')" -eq 1 ] || fail "TERM PID snapshot mismatch"
+[ "$(count_event 'KILL:123')" -eq 1 ] || fail "KILL PID snapshot mismatch"
 
-echo running > "$state_file"; : > "$events_file"; PL_TERM_STATE=unknown
+echo running > "$state_file"; : > "$events_file"; pl_test_prepare_target; PL_TERM_STATE=unknown
 if pl_stop_named test-daemon 2 1; then fail "post-TERM UNKNOWN accepted"; else status=$?; fi
 [ "$status" -eq 2 ] || fail "post-TERM UNKNOWN returned $status"
-[ "$(count_event 'KILL:-q -9 test-daemon')" -eq 0 ] || fail "UNKNOWN authorized KILL"
+[ "$(count_event 'KILL:123')" -eq 0 ] || fail "UNKNOWN authorized KILL"
 
-echo running > "$state_file"; : > "$events_file"; PL_TERM_STATE=running; PL_SLEEP_STATUS=42
+echo running > "$state_file"; : > "$events_file"; pl_test_prepare_target; PL_TERM_STATE=running; PL_SLEEP_STATUS=42
 if pl_stop_named test-daemon 2 1; then fail "sleep failure accepted"; else status=$?; fi
 [ "$status" -eq 2 ] || fail "sleep failure returned $status"
-[ "$(count_event 'KILL:-q -9 test-daemon')" -eq 0 ] || fail "sleep failure authorized KILL"
+[ "$(count_event 'KILL:123')" -eq 0 ] || fail "sleep failure authorized KILL"
 PL_SLEEP_STATUS=0
 
-echo running > "$state_file"; : > "$events_file"; PL_TERM_STATE=running; PL_KILL_STATE=running
+echo running > "$state_file"; : > "$events_file"; pl_test_prepare_target; PL_TERM_STATE=running; PL_KILL_STATE=running
 if pl_stop_named test-daemon 1 1; then fail "stubborn daemon accepted"; else status=$?; fi
 [ "$status" -eq 1 ] || fail "stubborn stop returned $status"
-[ "$(count_event 'KILL:-q -9 test-daemon')" -eq 1 ] || fail "stubborn process not escalated"
+[ "$(count_event 'KILL:123')" -eq 1 ] || fail "stubborn original PID not escalated"
+
+# A replacement with the same comm appearing after TERM is not escalated.
+echo running > "$state_file"; : > "$events_file"; pl_test_prepare_target
+PL_TERM_STATE=replacement; PL_TERM_STATUS=0; PL_KILL_STATE=absent
+if pl_stop_named test-daemon 1 1; then fail "replacement was mistaken for original target"; else status=$?; fi
+[ "$status" -eq 1 ] || fail "replacement race returned $status"
+[ "$(count_event 'TERM:123')" -eq 1 ] || fail "replacement TERM target mismatch"
+[ "$(count_event 'KILL:456')" -eq 0 ] || fail "replacement PID received KILL"
+[ -r "$PL_PROC_ROOT/456/stat" ] || fail "replacement fixture disappeared"
+
+# A reused PID with a different start time cannot receive the old SIGKILL.
+echo running > "$state_file"; : > "$events_file"; pl_test_prepare_target
+PL_TERM_STATE=pid-reused; PL_TERM_STATUS=0; PL_KILL_STATE=absent
+if pl_stop_named test-daemon 1 1; then fail "reused PID was mistaken for original target"; else status=$?; fi
+[ "$status" -eq 1 ] || fail "PID reuse race returned $status"
+[ "$(count_event 'TERM:123')" -eq 1 ] || fail "PID reuse TERM target mismatch"
+[ "$(count_event 'KILL:123')" -eq 0 ] || fail "reused PID received KILL"
+
+# A changed comm identity cannot receive SIGKILL from the original snapshot.
+echo running > "$state_file"; : > "$events_file"; pl_test_prepare_target
+PL_TERM_STATE=foreign; PL_TERM_STATUS=0; PL_KILL_STATE=absent
+if pl_stop_named test-daemon 1 1; then fail "foreign comm was mistaken for original target"; else status=$?; fi
+[ "$status" -eq 1 ] || fail "foreign comm race returned $status"
+[ "$(count_event 'TERM:123')" -eq 1 ] || fail "foreign comm TERM target mismatch"
+[ "$(count_event 'KILL:123')" -eq 0 ] || fail "foreign comm received KILL"
+
+[ ! -s "$PL_UNEXPECTED_KILLALL_FILE" ] || fail "name-wide killall was invoked"
 
 # Full-command-line lookup must distinguish running scripts from verified absence.
 expect_pattern_state()

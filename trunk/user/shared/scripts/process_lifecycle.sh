@@ -154,21 +154,200 @@ pl_wait_stopped()
         pl_wait_count=$((pl_wait_count + 1))
     done
 }
-# TERM first; revalidate before SIGKILL. Only a fresh ABSENT snapshot succeeds.
+# Return a process' start time only while its procfs comm and PID still match.
+# Status 1 means the PID disappeared, changed identity or became a zombie;
+# status 2 means its identity could not be verified.
+pl_process_start_time()
+{
+    [ "$#" -eq 2 ] || return 2
+    pl_identity_pid="$1"
+    pl_identity_name="$2"
+    case "$pl_identity_pid" in ''|0|*[!0-9]*) return 2 ;; esac
+    [ -n "$pl_identity_name" ] || return 2
+    pl_identity_dir="${PL_PROC_ROOT:-/proc}/$pl_identity_pid"
+    [ -d "$pl_identity_dir" ] || return 1
+    [ -r "$pl_identity_dir/stat" ] || return 2
+    pl_identity_start=$(awk -v expected_pid="$pl_identity_pid" \
+        -v expected_name="$pl_identity_name" '
+        NR != 1 { malformed = 1 }
+        NR == 1 {
+            if (index($0, expected_pid " (") != 1)
+                malformed = 1
+            raw = $0
+            tail = $0
+            if (sub(/^.*[)] /, "", tail) == 0)
+                malformed = 1
+            comm_length = length(raw) - length(tail) - length(expected_pid) - 4
+            if (comm_length < 0)
+                malformed = 1
+            else
+                comm = substr(raw, length(expected_pid) + 3, comm_length)
+            count = split(tail, fields, / +/)
+            if (count < 20 || fields[1] !~ /^[RSDZTtXxKWPI]$/ ||
+                fields[20] !~ /^[0-9]+$/)
+                malformed = 1
+            else {
+                state = fields[1]
+                start_time = fields[20]
+            }
+        }
+        END {
+            if (NR != 1 || malformed)
+                exit 2
+            if (comm != expected_name || state == "Z" ||
+                state == "X" || state == "x")
+                exit 1
+            print start_time
+        }
+    ' "$pl_identity_dir/stat" 2>/dev/null) || return $?
+    [ -n "$pl_identity_start" ] || return 2
+    printf '%s\\n' "$pl_identity_start"
+}
+
+# Capture only PIDs returned by pidof whose /proc identity matches the name.
+# Each line is "pid starttime"; no later same-name process joins this snapshot.
+pl_process_snapshot()
+{
+    [ "$#" -eq 1 ] || return 2
+    pl_snapshot_name="$1"
+    [ -n "$pl_snapshot_name" ] || return 2
+    command -v pidof >/dev/null 2>&1 || return 2
+    if pl_snapshot_pids=$(pidof "$pl_snapshot_name" 2>/dev/null); then
+        pl_snapshot_pid_status=0
+    else
+        pl_snapshot_pid_status=$?
+    fi
+    case "$pl_snapshot_pid_status" in
+        1)
+            if pl_process_state "$pl_snapshot_name"; then
+                return 2
+            else
+                pl_snapshot_state=$?
+            fi
+            [ "$pl_snapshot_state" -eq 1 ] && return 1
+            return 2 ;;
+        0)
+            [ -n "$pl_snapshot_pids" ] || return 2
+            printf '%s\\n' "$pl_snapshot_pids" |
+                awk '{
+                    for (i = 1; i <= NF; i++) {
+                        if ($i !~ /^[1-9][0-9]*$/ || seen[$i]++)
+                            invalid = 1
+                        count++
+                    }
+                }
+                END { if (invalid || count == 0) exit 1 }' >/dev/null 2>&1 || return 2 ;;
+        *) return 2 ;;
+    esac
+    pl_snapshot_result=""
+    while IFS= read -r pl_snapshot_pid; do
+        [ -n "$pl_snapshot_pid" ] || continue
+        pl_snapshot_dir="${PL_PROC_ROOT:-/proc}/$pl_snapshot_pid"
+        [ -d "$pl_snapshot_dir" ] || continue
+        if pl_snapshot_start=$(pl_process_start_time "$pl_snapshot_pid" "$pl_snapshot_name"); then
+            pl_snapshot_result="${pl_snapshot_result}${pl_snapshot_pid} ${pl_snapshot_start}
+"
+        else
+            pl_snapshot_identity_status=$?
+            case "$pl_snapshot_identity_status" in
+                1) continue ;;
+                2)
+                    [ -d "$pl_snapshot_dir" ] || continue
+                    return 2 ;;
+                *) return 2 ;;
+            esac
+        fi
+    done <<EOF
+$pl_snapshot_pids
+EOF
+    if [ -z "$pl_snapshot_result" ]; then
+        if pl_process_state "$pl_snapshot_name"; then
+            return 2
+        else
+            pl_snapshot_state=$?
+        fi
+        [ "$pl_snapshot_state" -eq 1 ] && return 1
+        return 2
+    fi
+    printf '%s' "$pl_snapshot_result"
+}
+
+# Tests override this signal primitive to model process transitions. Production
+# always delivers a PID-scoped signal rather than resolving a mutable name.
+pl_signal_pid()
+{
+    case "$1" in TERM|KILL) ;; *) return 2 ;; esac
+    kill "-$1" "$2" >/dev/null 2>&1
+}
+
+# Signal only original snapshot members whose comm and starttime still match.
+# A replacement or reused PID is never substituted into the original target set.
+pl_signal_process_snapshot()
+{
+    [ "$#" -eq 3 ] || return 2
+    pl_signal_name="$1"
+    pl_signal_snapshot="$2"
+    pl_signal_members="$3"
+    case "$pl_signal_name" in TERM|KILL) ;; *) return 2 ;; esac
+    [ -n "$pl_signal_snapshot" ] || return 2
+    while IFS=' ' read -r pl_signal_pid_value pl_signal_start_value; do
+        [ -n "$pl_signal_pid_value" ] || continue
+        case "$pl_signal_pid_value" in ''|0*|*[!0-9]*) return 2 ;; esac
+        case "$pl_signal_start_value" in ''|*[!0-9]*) return 2 ;; esac
+        pl_signal_dir="${PL_PROC_ROOT:-/proc}/$pl_signal_pid_value"
+        [ -d "$pl_signal_dir" ] || continue
+        if pl_signal_current_start=$(pl_process_start_time "$pl_signal_pid_value" "$pl_signal_members"); then
+            [ "$pl_signal_current_start" = "$pl_signal_start_value" ] || continue
+        else
+            pl_signal_identity_status=$?
+            case "$pl_signal_identity_status" in
+                1) continue ;;
+                2)
+                    [ -d "$pl_signal_dir" ] || continue
+                    return 2 ;;
+                *) return 2 ;;
+            esac
+        fi
+        if pl_signal_pid "$pl_signal_name" "$pl_signal_pid_value"; then
+            :
+        else
+            [ -d "$pl_signal_dir" ] || continue
+            if pl_signal_current_start=$(pl_process_start_time "$pl_signal_pid_value" "$pl_signal_members"); then
+                [ "$pl_signal_current_start" = "$pl_signal_start_value" ] || continue
+                return 2
+            else
+                pl_signal_identity_status=$?
+                case "$pl_signal_identity_status" in
+                    1) continue ;;
+                    2)
+                        [ -d "$pl_signal_dir" ] || continue
+                        return 2 ;;
+                    *) return 2 ;;
+                esac
+            fi
+        fi
+    done <<EOF
+$pl_signal_snapshot
+EOF
+    return 0
+}
+
+# TERM first; escalate only to processes captured before the first signal.
+# Every signal is preceded by PID, comm and start-time revalidation.
 pl_stop_named()
 {
     pl_stop_name="$1"; pl_term_wait="$2"; pl_kill_wait="$3"
     [ -n "$pl_stop_name" ] || return 2
-    if pl_process_state "$pl_stop_name"; then pl_stop_state=0; else pl_stop_state=$?; fi
-    case "$pl_stop_state" in 1) return 0 ;; 0) ;; *) return 2 ;; esac
-    command -v killall >/dev/null 2>&1 || return 2
-    killall -q "$pl_stop_name" >/dev/null 2>&1 || :
+    if pl_stop_snapshot=$(pl_process_snapshot "$pl_stop_name"); then
+        :
+    else
+        pl_stop_snapshot_status=$?
+        case "$pl_stop_snapshot_status" in 1) return 0 ;; *) return 2 ;; esac
+    fi
+    pl_signal_process_snapshot TERM "$pl_stop_snapshot" "$pl_stop_name" || return $?
     if pl_wait_stopped "$pl_stop_name" "$pl_term_wait"; then return 0; else pl_wait_status=$?; fi
     case "$pl_wait_status" in 2) return 2 ;; 1) ;; *) return 2 ;; esac
-    # A fresh inventory is mandatory before escalation.
-    if pl_process_state "$pl_stop_name"; then pl_stop_state=0; else pl_stop_state=$?; fi
-    case "$pl_stop_state" in 1) return 0 ;; 0) ;; *) return 2 ;; esac
-    killall -q -9 "$pl_stop_name" >/dev/null 2>&1 || :
+    pl_signal_process_snapshot KILL "$pl_stop_snapshot" "$pl_stop_name" || return $?
     if pl_wait_stopped "$pl_stop_name" "$pl_kill_wait"; then return 0; else pl_wait_status=$?; fi
     case "$pl_wait_status" in 1) return 1 ;; *) return 2 ;; esac
 }
