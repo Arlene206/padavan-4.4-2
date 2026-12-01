@@ -1117,7 +1117,7 @@ wan_abort = soft_wan_compact.index("goto rollback;", wan_gate)
 wan_attach = soft_wan_compact.index("wan_attach_attempted = 1;")
 require(wan_pos < wan_gate < wan_abort < wan_attach,
         "WAN bridge must verify both member sysctls before attaching either member")
-bridge_call = "bridge_ipv6_disable_interfaces(bridge_ipv6_ifnames, 1, control_if_ipv6)"
+bridge_call = "bridge_ipv6_disable_interfaces( bridge_ipv6_ifnames, 1, control_if_ipv6)"
 bridge_pos = soft_wan_compact.index(bridge_call)
 bridge_gate = soft_wan_compact.index("if (ret != 0)", bridge_pos)
 bridge_abort = soft_wan_compact.index("goto rollback;", bridge_gate)
