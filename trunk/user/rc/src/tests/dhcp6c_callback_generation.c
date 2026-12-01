@@ -257,6 +257,155 @@ run_stop_fencing_case(int stop_status, int expected_accept,
 	assert(unlink(path) == 0);
 }
 
+
+
+static unsigned int callback_test_read_interruptions;
+static unsigned int callback_test_read_interruptions_per_chunk;
+static size_t callback_test_read_chunk_limit;
+static unsigned int callback_test_write_interruptions;
+static unsigned int callback_test_write_interruptions_per_chunk;
+static size_t callback_test_write_chunk_limit;
+
+static ssize_t
+callback_test_read_with_interruptions(int fd, void *buffer, size_t length)
+{
+	ssize_t count;
+
+	if (callback_test_read_interruptions > 0U) {
+		--callback_test_read_interruptions;
+		errno = EINTR;
+		return -1;
+	}
+	if (callback_test_read_chunk_limit > 0U &&
+	    length > callback_test_read_chunk_limit)
+		length = callback_test_read_chunk_limit;
+	count = read(fd, buffer, length);
+	if (count > 0)
+		callback_test_read_interruptions =
+			callback_test_read_interruptions_per_chunk;
+	return count;
+}
+
+static ssize_t
+callback_test_write_with_interruptions(int fd, const void *buffer,
+				       size_t length)
+{
+	ssize_t count;
+
+	if (callback_test_write_interruptions > 0U) {
+		--callback_test_write_interruptions;
+		errno = EINTR;
+		return -1;
+	}
+	if (callback_test_write_chunk_limit > 0U &&
+	    length > callback_test_write_chunk_limit)
+		length = callback_test_write_chunk_limit;
+	count = write(fd, buffer, length);
+	if (count > 0)
+		callback_test_write_interruptions =
+			callback_test_write_interruptions_per_chunk;
+	return count;
+}
+
+static void
+callback_test_create_state_file(char *path, const char *contents)
+{
+	int fd;
+	size_t length;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	length = strlen(contents);
+	assert(write(fd, contents, length) == (ssize_t)length);
+	assert(close(fd) == 0);
+}
+
+static void
+test_callback_state_read_eintr_budget_exhaustion(void)
+{
+	char path[] = "/tmp/dhcp6c-callback-read-eintr-XXXXXX";
+	unsigned long generation;
+	int fd;
+
+	callback_test_create_state_file(path, "17\n");
+	callback_test_read_interruptions = DHCP6C_CALLBACK_IO_EINTR_RETRIES;
+	callback_test_read_interruptions_per_chunk = 0;
+	callback_test_read_chunk_limit = 0;
+	errno = 0;
+	assert(dhcp6c_callback_session_lock_with(
+		path, &generation, 0,
+		callback_test_read_with_interruptions) == -1);
+	assert(errno == EINTR);
+
+	/* The failed reader must release its lock and preserve the record. */
+	fd = dhcp6c_callback_session_lock(path, &generation, 0);
+	assert(fd >= 0 && generation == 17UL);
+	assert(dhcp6c_callback_session_unlock(fd) == 0);
+	assert(unlink(path) == 0);
+}
+
+static void
+test_callback_state_read_progress_resets_eintr_budget(void)
+{
+	char path[] = "/tmp/dhcp6c-callback-read-progress-XXXXXX";
+	unsigned long generation;
+	int fd;
+
+	callback_test_create_state_file(path, "42\n");
+	/* Seven EINTRs before each one-byte read: progress resets the budget. */
+	callback_test_read_interruptions = 7U;
+	callback_test_read_interruptions_per_chunk = 7U;
+	callback_test_read_chunk_limit = 1U;
+	fd = dhcp6c_callback_session_lock_with(
+		path, &generation, 0,
+		callback_test_read_with_interruptions);
+	assert(fd >= 0 && generation == 42UL);
+	assert(dhcp6c_callback_session_unlock(fd) == 0);
+	assert(unlink(path) == 0);
+}
+
+static void
+test_callback_state_write_eintr_budget_exhaustion(void)
+{
+	char path[] = "/tmp/dhcp6c-callback-write-eintr-XXXXXX";
+	unsigned long generation;
+	int fd;
+
+	fd = dhcp6c_callback_session_lock(path, &generation, 1);
+	assert(fd >= 0 && generation == 0UL);
+	callback_test_write_interruptions = DHCP6C_CALLBACK_IO_EINTR_RETRIES;
+	callback_test_write_interruptions_per_chunk = 0;
+	callback_test_write_chunk_limit = 0;
+	errno = 0;
+	assert(dhcp6c_callback_session_write_with(
+		fd, 9UL, callback_test_write_with_interruptions) == -1);
+	assert(errno == EINTR);
+	assert(dhcp6c_callback_session_unlock(fd) == 0);
+	assert(unlink(path) == 0);
+}
+
+static void
+test_callback_state_write_progress_resets_eintr_budget(void)
+{
+	char path[] = "/tmp/dhcp6c-callback-write-progress-XXXXXX";
+	unsigned long generation;
+	int fd;
+
+	fd = dhcp6c_callback_session_lock(path, &generation, 1);
+	assert(fd >= 0 && generation == 0UL);
+	/* Partial one-byte writes are preceded by seven EINTRs each. */
+	callback_test_write_interruptions = 7U;
+	callback_test_write_interruptions_per_chunk = 7U;
+	callback_test_write_chunk_limit = 1U;
+	assert(dhcp6c_callback_session_write_with(
+		fd, 42UL, callback_test_write_with_interruptions) == 0);
+	assert(dhcp6c_callback_session_unlock(fd) == 0);
+	fd = dhcp6c_callback_session_lock(path, &generation, 0);
+	assert(fd >= 0 && generation == 42UL);
+	assert(dhcp6c_callback_session_unlock(fd) == 0);
+	assert(unlink(path) == 0);
+}
+
 static void
 test_failed_stop_preserves_waiting_old_callback_generation(void)
 {
@@ -280,6 +429,10 @@ int main(void)
 	test_start_errno_uses_cleanup_error_after_successful_launch();
 	test_callback_does_not_create_missing_generation_file();
 	test_symlink_state_file_is_rejected();
+	test_callback_state_read_eintr_budget_exhaustion();
+	test_callback_state_read_progress_resets_eintr_budget();
+	test_callback_state_write_eintr_budget_exhaustion();
+	test_callback_state_write_progress_resets_eintr_budget();
 	test_failed_stop_preserves_waiting_old_callback_generation();
 	test_successful_stop_invalidates_waiting_old_callback_generation();
 	puts("DHCPv6 callback generation/stop fencing regression: PASS");

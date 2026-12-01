@@ -486,6 +486,15 @@ assert "run_stop_fencing_case(EBUSY, 1, 1)" in callback_test
 assert "run_stop_fencing_case(0, 0, 2)" in callback_test
 assert "dhcp6c_callback_primary_errno(saved_errno, unlock_errno)" in stop_dhcp6c
 assert "dhcp6c_callback_session_lock" in callback_policy
+assert "#define DHCP6C_CALLBACK_IO_EINTR_RETRIES 8U" in callback_policy
+assert "dhcp6c_callback_read_retry_with" in callback_policy
+assert "dhcp6c_callback_write_retry_with" in callback_policy
+assert "count = dhcp6c_callback_read_retry_with(" in callback_policy
+assert "count = dhcp6c_callback_write_retry_with(" in callback_policy
+assert "test_callback_state_read_eintr_budget_exhaustion" in callback_test
+assert "test_callback_state_read_progress_resets_eintr_budget" in callback_test
+assert "test_callback_state_write_eintr_budget_exhaustion" in callback_test
+assert "test_callback_state_write_progress_resets_eintr_budget" in callback_test
 
 # Timer callbacks may free the saved-next node (for example, IA prefix
 # cleanup removes sibling retry timers). The iterator must restart from the

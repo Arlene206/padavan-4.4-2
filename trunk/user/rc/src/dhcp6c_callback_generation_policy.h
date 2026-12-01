@@ -12,6 +12,64 @@
 
 #define DHCP6C_CALLBACK_LOCK_ATTEMPTS 500
 
+#define DHCP6C_CALLBACK_IO_EINTR_RETRIES 8U
+
+typedef ssize_t (*dhcp6c_callback_read_operation)(int, void *, size_t);
+typedef ssize_t (*dhcp6c_callback_write_operation)(int, const void *, size_t);
+
+/* Retry only a bounded run of consecutive EINTR results. A nonnegative result
+ * (including EOF/zero progress) ends this attempt; each later operation gets
+ * a fresh budget after the caller has processed the returned progress.
+ */
+static ssize_t
+dhcp6c_callback_read_retry_with(dhcp6c_callback_read_operation read_operation,
+                                int fd, void *buffer, size_t length)
+{
+	unsigned int interruptions = 0;
+	ssize_t count;
+
+	if (!read_operation || (!buffer && length != 0U)) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (;;) {
+		count = read_operation(fd, buffer, length);
+		if (count >= 0)
+			return count;
+		if (errno != EINTR)
+			return -1;
+		if (++interruptions >= DHCP6C_CALLBACK_IO_EINTR_RETRIES) {
+			errno = EINTR;
+			return -1;
+		}
+	}
+}
+
+static ssize_t
+dhcp6c_callback_write_retry_with(dhcp6c_callback_write_operation write_operation,
+                                 int fd, const void *buffer, size_t length)
+{
+	unsigned int interruptions = 0;
+	ssize_t count;
+
+	if (!write_operation || (!buffer && length != 0U)) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (;;) {
+		count = write_operation(fd, buffer, length);
+		if (count >= 0)
+			return count;
+		if (errno != EINTR)
+			return -1;
+		if (++interruptions >= DHCP6C_CALLBACK_IO_EINTR_RETRIES) {
+			errno = EINTR;
+			return -1;
+		}
+	}
+}
+
+
 /* Keep the operation failure primary while still reporting a cleanup failure. */
 static int
 dhcp6c_callback_primary_errno(int operation_errno, int cleanup_errno)
@@ -159,8 +217,9 @@ dhcp6c_callback_generation_format(unsigned long generation, char *out,
  * A callback retains the lock while publishing state; start/stop retain it
  * while changing generations and launching/terminating the client. */
 static int
-dhcp6c_callback_session_lock(const char *path, unsigned long *generation,
-			      int allow_empty)
+dhcp6c_callback_session_lock_with(const char *path, unsigned long *generation,
+				   int allow_empty,
+				   dhcp6c_callback_read_operation read_operation)
 {
 	int fd, attempt, locked, created;
 	struct stat st;
@@ -227,7 +286,9 @@ dhcp6c_callback_session_lock(const char *path, unsigned long *generation,
 		goto failed_locked;
 	used = 0;
 	for (;;) {
-		count = read(fd, state_text + used, sizeof(state_text) - 1 - used);
+		count = dhcp6c_callback_read_retry_with(
+			read_operation, fd, state_text + used,
+			sizeof(state_text) - 1 - used);
 		if (count < 0) {
 			if (errno == EINTR)
 				continue;
@@ -269,7 +330,16 @@ failed:
 }
 
 static int
-dhcp6c_callback_session_write(int fd, unsigned long generation)
+dhcp6c_callback_session_lock(const char *path, unsigned long *generation,
+			      int allow_empty)
+{
+	return dhcp6c_callback_session_lock_with(path, generation, allow_empty,
+							 read);
+}
+
+static int
+dhcp6c_callback_session_write_with(int fd, unsigned long generation,
+				   dhcp6c_callback_write_operation write_operation)
 {
 	char state_text[sizeof(unsigned long) * CHAR_BIT + 2];
 	size_t length, written;
@@ -287,7 +357,9 @@ dhcp6c_callback_session_write(int fd, unsigned long generation)
 		return -1;
 	written = 0;
 	while (written < length) {
-		count = write(fd, state_text + written, length - written);
+		count = dhcp6c_callback_write_retry_with(
+			write_operation, fd, state_text + written,
+			length - written);
 		if (count < 0) {
 			if (errno == EINTR)
 				continue;
@@ -302,6 +374,12 @@ dhcp6c_callback_session_write(int fd, unsigned long generation)
 	if (fsync(fd) != 0)
 		return -1;
 	return 0;
+}
+
+static int
+dhcp6c_callback_session_write(int fd, unsigned long generation)
+{
+	return dhcp6c_callback_session_write_with(fd, generation, write);
 }
 
 static int
