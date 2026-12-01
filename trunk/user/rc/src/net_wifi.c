@@ -3183,7 +3183,7 @@ control_guest_rt(int guest_on, int manual)
 			is_ap_changed = 1;
 		}
 #if defined(USE_RT3352_MII)
-		if (!is_ap_mode) {
+		if (ap_mode_known && !is_ap_mode) {
 			operation_status = br_add_del_if(IFNAME_BR, IFNAME_INIC_GUEST_VLAN, 1);
 			wireless_guest_isolation_record(&control_status,
 				"attach iNIC guest VLAN to LAN bridge", operation_status);
@@ -3337,29 +3337,29 @@ restart_guest_lan_isolation(void)
 			"read AP/router mode before guest LAN isolation", ap_mode_status);
 		return wireless_guest_isolation_status_result(&status);
 	}
-guest_setting_status = wireless_nvram_get_int_status(
-		"wl_guest_lan_isolate", &wl_guest_lan_isolate_value);
-	guest_setting_status = wireless_guest_isolation_nvram_flag_status(
-		guest_setting_status, wl_guest_lan_isolate_value,
-		&wl_guest_lan_isolate);
-	wireless_guest_isolation_status_record(&status,
-		"read 5GHz guest LAN isolation NVRAM setting", guest_setting_status);
-
 	guest_setting_status = wireless_nvram_get_int_status(
-		"rt_guest_lan_isolate", &rt_guest_lan_isolate_value);
-	guest_setting_status = wireless_guest_isolation_nvram_flag_status(
-		guest_setting_status, rt_guest_lan_isolate_value,
-		&rt_guest_lan_isolate);
-	wireless_guest_isolation_status_record(&status,
-		"read 2.4GHz guest LAN isolation NVRAM setting", guest_setting_status);
-
-	if (status.first_status != 0) {
-		errno = status.first_status;
-		logmessage(LOGNAME,
-			   "guest LAN isolation deferred because NVRAM policy cannot be verified (failed_operations=%u,status=%d)",
-			   status.failure_count, status.first_status);
-		return wireless_guest_isolation_status_result(&status);
-	}
+			"wl_guest_lan_isolate", &wl_guest_lan_isolate_value);
+		guest_setting_status = wireless_guest_isolation_nvram_flag_status(
+			guest_setting_status, wl_guest_lan_isolate_value,
+			&wl_guest_lan_isolate);
+		wireless_guest_isolation_status_record(&status,
+			"read 5GHz guest LAN isolation NVRAM setting", guest_setting_status);
+	
+		guest_setting_status = wireless_nvram_get_int_status(
+			"rt_guest_lan_isolate", &rt_guest_lan_isolate_value);
+		guest_setting_status = wireless_guest_isolation_nvram_flag_status(
+			guest_setting_status, rt_guest_lan_isolate_value,
+			&rt_guest_lan_isolate);
+		wireless_guest_isolation_status_record(&status,
+			"read 2.4GHz guest LAN isolation NVRAM setting", guest_setting_status);
+	
+		if (status.first_status != 0) {
+			errno = status.first_status;
+			logmessage(LOGNAME,
+				   "guest LAN isolation deferred because NVRAM policy cannot be verified (failed_operations=%u,status=%d)",
+				   status.failure_count, status.first_status);
+			return wireless_guest_isolation_status_result(&status);
+		}
 #if BOARD_HAS_5G_RADIO
 	bp_isolate = 0;
 	state_status = wireless_guest_interface_state_checked(wl_ifname_guest,
