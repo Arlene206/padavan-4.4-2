@@ -15,6 +15,10 @@
 #include "config_file_sync.h"
 #include "rc_io_retry_policy.h"
 
+#ifndef MODEM_NODE_FILE_WRITE
+#define MODEM_NODE_FILE_WRITE write
+#endif
+
 /*
  * USB hotplug handlers run as root. Their metadata directory must never be
  * a symlink or a directory owned/writable by an untrusted local account.
@@ -147,10 +151,6 @@ fail:
 
 #ifndef MODEM_NODE_FILE_READ
 #define MODEM_NODE_FILE_READ read
-#endif
-
-#ifndef MODEM_NODE_FILE_WRITE
-#define MODEM_NODE_FILE_WRITE write
 #endif
 
 #ifndef O_NOFOLLOW

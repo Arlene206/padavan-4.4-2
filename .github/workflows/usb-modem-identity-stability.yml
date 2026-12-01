@@ -464,6 +464,7 @@ jobs:
           write_body = body(metadata, "modem_node_file_write(")
           assert "unsigned int write_retries = 0;" in write_body
           assert "MODEM_NODE_FILE_WRITE(" in write_body
+          assert metadata.index("#define MODEM_NODE_FILE_WRITE write") < metadata.index("modem_node_file_write(")
           assert "rc_io_retry_on_eintr(errno, &write_retries)" in write_body
           assert "rc_io_retry_progress(&write_retries)" in write_body
           assert "MODEM_NODE_FILE_WRITE modem_node_test_write" in test

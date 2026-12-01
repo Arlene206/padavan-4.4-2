@@ -1,3 +1,10 @@
+## 2026-12-01 — Place modem metadata writer default macro before its inline use
+
+- Post-commit review of `9bf245e38ad82fd708e1dc22d7cdafee6038a552` found that `MODEM_NODE_FILE_WRITE`'s production default definition was located below `modem_node_file_write()`. The host regression predefines the test hook before including the header, so this ordering defect could evade the host compile while leaving production source with an undeclared function-like identifier.
+- Move the default `write` macro above the inline writer and add an exact static contract that its definition precedes the writer body. No retry behavior or runtime policy changed. Follow-up USB modem / XY-C1 Actions pending.
+
+---
+
 ## 2026-12-01 — Bound USB modem metadata write interruptions
 
 - Review of the root-run USB modem identity writer found a liveness gap: `modem_node_file_write()` retried every `write(2)` `EINTR` forever. The adjacent identity reader already uses the shared eight-consecutive-interruption retry policy; the writer did not.

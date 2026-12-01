@@ -87,7 +87,11 @@
 
 ## Active task — Bound USB modem metadata writes under EINTR
 
-- `modem_node_file_write()` is used by root-run USB WDM/NDIS hotplug identity publication and QMI owner-file publication. Its `write(2)` loop retried `EINTR` indefinitely, unlike the adjacent metadata reader and the repository’s `rc_io_retry_policy.h` (eight consecutive interrupti## Verification boundary
+- `modem_node_file_write()` serves root-run USB WDM/NDIS hotplug identity and QMI owner-file publication. Its original `write(2)` loop retried `EINTR` indefinitely, unlike the reader and shared `rc_io_retry_policy.h`; signal storms could pin the synchronous hotplug callback.
+- Commit `9bf245e38ad82fd708e1dc22d7cdafee6038a552` added the eight-consecutive-`EINTR` bound and an injected eight-retry success / ninth-retry fail regression. A post-commit code-order review caught that the production default `MODEM_NODE_FILE_WRITE` macro was declared below the inline function that uses it (the test's earlier mock macro masked this in host compilation). This follow-up moves the default macro before the function and adds a source contract to prevent regression.
+- Exact USB modem, Process inventory, AI documentation and XY-C1 checks on the follow-up SHA are pending. The original C test run on 9bf may pass because it predefines the mock macro; production firmware compilation is the decisive check for the default macro binding.
+
+## Verification boundary
 
 - Exact ZeroTier lifecycle #46598413312, WAN route #46598413055, Process inventory #46598413100, 802.1x #46598413026 and MiniUPnP select/NFQUEUE/UDP #46598413238/#46598413132/#46598413042 passed on source SHA `5fa1d48a6cb2bc3a55bada72bfbd28e14f31d464`.
 - AI handoff documentation run #46598641790 passed on exact SHA `df23b2df05e33f16d4a2d5e131c703a894231a7c`. Earlier exact ZeroTier #46598413119 failed only because `## Verification boundary` had been accidentally removed; df23 restored the required section and checker passed.
