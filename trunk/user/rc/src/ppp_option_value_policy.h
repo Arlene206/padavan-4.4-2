@@ -235,7 +235,7 @@ ppp_option_text_reject_ipparam(const char *value)
 				}
 			} else if (c == ' ' || c == '\t' || c == '\n' ||
 				   c == '\r' || c == '\f' || c == '\v' ||
-				   c == '#') {
+				   c == '#' || c == '=') {
 				break;
 			}
 
