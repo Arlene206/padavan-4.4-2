@@ -1,3 +1,11 @@
+## 2026-12-01 — Run SoftEther link tests only after creating the private runtime directory
+
+- Exact SoftEther run #46640018926 on `05fb7526e503360116a3f17315b3a5405dff6047` failed before exercising the link helper: the newly inserted link tests ran immediately after the negative regular-file runtime-path fixture, while `vpn_exec_dir` still referred to that regular file. Creating `$vpn_exec_dir/vpnclient` therefore failed with `Directory nonexistent`.
+- Move the link regression after the fixture has created `$TMP/runtime-config` and after the test command wrappers are installed. No production source change; exact rerun pending.
+- Process inventory #46640018899 was still in progress at the time of inspection. AI handoff #46640018954 and MiniUPnP/802.1x checks on the failing SHA passed; no XY-C1/L3 result is inferred.
+
+---
+
 ## 2026-12-01 — Replace SoftEther runtime executable links atomically
 
 - `func_install_exec_link()` removed an existing runtime executable/link before calling `ln -s`. If symlink creation failed, the working executable path was left missing.

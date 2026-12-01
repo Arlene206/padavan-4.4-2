@@ -107,6 +107,56 @@ fi
   fail "non-directory path was modified"
 
 
+# Persistent config saves must publish complete private copies and preserve the last-good file on errors.
+vpn_conf="$TMP/persistent"
+vpn_exec_dir="$TMP/runtime-config"
+mkdir "$vpn_conf" "$vpn_exec_dir"
+printf 'new-runtime-config\n' > "$vpn_exec_dir/vpn_client.config"
+printf 'old-persistent-config\n' > "$vpn_conf/vpn_client.config"
+SOFTETHERVPN_TEST_FAIL_CP=0
+SOFTETHERVPN_TEST_FAIL_CHMOD=0
+SOFTETHERVPN_TEST_FAIL_MV=0
+SOFTETHERVPN_TEST_STAGE_MODE_LOG="$TMP/config-stage-modes.log"
+: > "$SOFTETHERVPN_TEST_STAGE_MODE_LOG"
+
+cp()
+{
+	if [ "$SOFTETHERVPN_TEST_FAIL_CP" = "1" ]; then
+		printf 'partial-copy\n' > "$3"
+		return 81
+	fi
+	command cp "$@"
+}
+chmod()
+{
+	if [ "$SOFTETHERVPN_TEST_FAIL_CHMOD" = "1" ]; then
+		return 82
+	fi
+	command chmod "$@"
+}
+mv()
+{
+	if [ "$SOFTETHERVPN_TEST_FAIL_MV" = "1" ]; then
+		return 83
+	fi
+	command mv "$@"
+}
+mkdir()
+{
+	if command mkdir "$@"; then
+		case "$1" in
+			"$vpn_conf"/.vpn_client.config.save.*|"$vpn_exec_dir"/.vpn_client.config.start.*)
+				if [ -n "$SOFTETHERVPN_TEST_STAGE_MODE_LOG" ]; then
+					/usr/bin/stat -c '%a' "$1" >> "$SOFTETHERVPN_TEST_STAGE_MODE_LOG" || return $?
+				fi
+				;;
+		esac
+	else
+		mkdir_status=$?
+		return "$mkdir_status"
+	fi
+}
+
 # Runtime executable installation must stage a new link before replacing the
 # old file/link, preserving the working executable across ln and mv failures.
 LINK_SOURCE="$TMP/softether-executable"
@@ -177,56 +227,6 @@ if func_install_exec_link "$LINK_SOURCE" "$LINK_TARGET"; then
 fi
 [ -d "$LINK_TARGET" ] || fail "runtime target directory was replaced"
 rmdir "$LINK_TARGET"
-
-# Persistent config saves must publish complete private copies and preserve the last-good file on errors.
-vpn_conf="$TMP/persistent"
-vpn_exec_dir="$TMP/runtime-config"
-mkdir "$vpn_conf" "$vpn_exec_dir"
-printf 'new-runtime-config\n' > "$vpn_exec_dir/vpn_client.config"
-printf 'old-persistent-config\n' > "$vpn_conf/vpn_client.config"
-SOFTETHERVPN_TEST_FAIL_CP=0
-SOFTETHERVPN_TEST_FAIL_CHMOD=0
-SOFTETHERVPN_TEST_FAIL_MV=0
-SOFTETHERVPN_TEST_STAGE_MODE_LOG="$TMP/config-stage-modes.log"
-: > "$SOFTETHERVPN_TEST_STAGE_MODE_LOG"
-
-cp()
-{
-	if [ "$SOFTETHERVPN_TEST_FAIL_CP" = "1" ]; then
-		printf 'partial-copy\n' > "$3"
-		return 81
-	fi
-	command cp "$@"
-}
-chmod()
-{
-	if [ "$SOFTETHERVPN_TEST_FAIL_CHMOD" = "1" ]; then
-		return 82
-	fi
-	command chmod "$@"
-}
-mv()
-{
-	if [ "$SOFTETHERVPN_TEST_FAIL_MV" = "1" ]; then
-		return 83
-	fi
-	command mv "$@"
-}
-mkdir()
-{
-	if command mkdir "$@"; then
-		case "$1" in
-			"$vpn_conf"/.vpn_client.config.save.*|"$vpn_exec_dir"/.vpn_client.config.start.*)
-				if [ -n "$SOFTETHERVPN_TEST_STAGE_MODE_LOG" ]; then
-					/usr/bin/stat -c '%a' "$1" >> "$SOFTETHERVPN_TEST_STAGE_MODE_LOG" || return $?
-				fi
-				;;
-		esac
-	else
-		mkdir_status=$?
-		return "$mkdir_status"
-	fi
-}
 
 assert_no_config_stage()
 {

@@ -97,7 +97,7 @@
 
 - Persistent-save publication (`f413e47626ebaaabdcdf3c97236c45a833525412`) and runtime-copy publication (`a9524383feb8b842b90a2cebd56ef70f5ec01aa6`) are both atomic. Their final regression passed SoftEther #46639468819, Process #46639468810 and AI #46639468787 on exact SHA `d9939034d775f178f708254afb7779b6a90fb9f9`.
 - A separate reliability finding remains in `func_install_exec_link()`: it removes the current runtime binary/link before attempting `ln -s`; a failed link creation leaves the previous executable unavailable. Stage the new symlink in the private runtime directory and atomically rename it over the target.
-- Add regression coverage for temporary-link collision, existing file/symlink destination replacement, `ln` and `mv` failure preservation, non-file target rejection and no temporary-link leaks. A focused POSIX-shell harness passes. Exact SoftEther/Process/AI Actions on the resulting commit pending; XY-C1 firmware build and hardware L4 must be claimed only from exact-SHA results.
+- Regression now covers temporary-link collision, existing file/symlink destination replacement, `ln` and `mv` failure preservation, non-file target rejection and temporary-link cleanup. Exact SoftEther run #46640018926 on `05fb7526...` failed because this block was inserted before the test recreated `vpn_exec_dir` as a directory; it attempted to create `$vpn_exec_dir/vpnclient` while the path was still a regular-file fixture. Move it after runtime-directory setup and command-wrapper definitions. AI passed; Process was pending; no XY-C1 or L3 claim.
 
 ## Verification boundary
 
@@ -107,7 +107,7 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA SoftEther runtime-staging workflow logs; verify temporary-link creation/publication failures preserve the old executable path and no stage symlink leaks. Check Process/AI plus XY-C1 Build, TRX and artifact results separately.
+1. Verify corrected SoftEther link tests run after `$vpn_exec_dir` is created; inspect exact-SHA job output for preserved existing executable paths on `ln`/`mv` failure and no leaked symlinks. Check Process/AI plus XY-C1 Build, TRX and artifact results separately.
 2. If a link test fails, inspect the exact failed step and repair the production or fixture path without weakening last-good preservation.
 3. Continue the next independent P1 stability/security issue; keep the frozen backup branch unchanged.
 
