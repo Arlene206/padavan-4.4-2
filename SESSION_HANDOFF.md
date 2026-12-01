@@ -2,29 +2,30 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; main before this compile repair was `7aaeed3678b8f54bb837b872979c7e6bb1d5d180`.
+- Repository: `Arlene206/padavan-4.4-2`; main before this checker repair was `dbf1ead5a4a09958c32fee05788833a5dbf02414`.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- AI handoff contract passed exact-head run #46564623020 on `7aaeed3678b8f54bb837b872979c7e6bb1d5d180`.
-- Startup recovery is complete; do not repeat broad completed audits. Main-only atomic commits; no branches, PRs or force-pushes.
+- AI handoff docs #46564814312 passed on the exact `dbf1ead5...` SHA.
+- Startup recovery is complete. Main-only atomic commits; no branches, PRs or force-pushes.
 
 ## Active task
 
-- **QMI private credentials cleanup resilience.** `modem_qmi_credentials_file_cleanup()` performed one inode-checked `unlinkat()` per call, and the caller's cleanup wrapper only made two attempts. This follow-up uses the existing `config_file_unlink_staged_at()` helper, which retries EINTR at most eight times, for the validated cleanup path and pre-identity failure cleanup.
-- Regression coverage injects three transient unlink EINTRs and requires success on call four; persistent EINTR must stop at exactly nine calls, preserve the file/directory for a safe later retry, and then remove both after the fault is cleared.
-- The previous write EINTR fix passed the full USB modem identity workflow #46564150365 on exact source SHA `d3fe7ab511acbb804008e22d7a40f1d52d773211`.
+- **QMI private credentials cleanup resilience:** cleanup now uses the existing bounded `config_file_unlink_staged_at()` helper instead of one-shot `unlinkat()`, for both inode-validated cleanup and the pre-identity failure cleanup path. Eight EINTR retries are bounded; transient/persistent unlink injection regressions verify retry count, retained file on exhausted failure, and subsequent successful cleanup.
+- The first QMI cleanup commit's test invocation syntax was corrected on `dbf1ead5...`; the QMI C regression then compiled and passed in USB run #46564814089 before a stale Python contract assertion failed.
+- This checker repair teaches the source contract to require safe delegation to the generic bounded helper, verify its underlying syscall and retry limit, and require both cleanup EINTR regression functions.
 
 ## Verification boundary
 
-- Exact-head USB run #46564623135 on `7aaeed3678b8f54bb837b872979c7e6bb1d5d180` **FAILED** in the QMI credential staging C test compile. The new cleanup test functions were defined, but their calls in `main()` had literal backslash-`t` prefixes; GCC emitted stray-backslash, implicit-declaration and unused-function errors. This commit fixes those two call lines only; require a clean exact-head rerun.
-- AI handoff docs #46564623020 passed on `7aaeed3678b8f54bb837b872979c7e6bb1d5d180`. A new docs run is required for this repair commit.
-- XY-C1 run #46564623083 was still in progress on `7aaeed3678b8f54bb837b872979c7e6bb1d5d180`; no Build/TRX/artifact PASS may be claimed. Require exact-head firmware validation on the resulting source SHA.
-- No local full-repository build or physical-router L4 validation is claimed. Prior FRP and NFS slices remain closed absent new failures.
+- USB run #46564814089 on `dbf1ead5a4a09958c32fee05788833a5dbf02414` is **FAIL** overall. Its `Compile and run modem QMI private credential staging regression` step passed; the next `Verify QMI modem credentials never enter process arguments` step failed solely because `scripts/check_uqmi_private_credentials.py` still searched for `unlinkat(` inside `modem_qmi_credentials_file.h` after intentional delegation to `config_file_unlink_staged_at()`.
+- The new C test invocation fix is confirmed: QMI staging and parser integration reported PASS; the original malformed-call compile errors no longer appear.
+- AI handoff docs #46564814312 passed on `dbf1ead5...`. Require a new exact-head AI result for this checker repair.
+- XY-C1 run #46564814058 was still in progress for `dbf1ead5...` at last check. Require Build XY-C1, TRX verification and artifact upload on the QMI source SHA before claiming L3; inspect logs for the result.
+- Previous write-EINTR behavior passed in USB run #46564150365 on source SHA `d3fe7ab511acbb804008e22d7a40f1d52d773211`. No local full-repository build or physical-router L4 validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect exact-head USB modem identity run, AI handoff docs run and XY-C1 run. Require the C test to compile with GNU89, Werror, ASan/UBSan and execute both unlink EINTR cases.
-2. If USB fails again, inspect the exact compiler/test output; do not infer pass from the earlier write EINTR run.
-3. Require XY-C1 cross-build, Build, TRX verification and artifact upload to pass on this source SHA before claiming L3. While checks are pending, continue an independent stability/security fix.
+1. Refresh main; inspect the exact-head USB run for the source-contract repair. Require both the QMI C regression and the updated private-credentials contract to pass.
+2. Require exact-head AI handoff docs PASS and XY-C1 Build/TRX/artifact PASS for the QMI cleanup source. Diagnose any failed job using that run's exact logs.
+3. If jobs remain pending, continue an independent userland stability/security fix rather than waiting idly.
 
 ## Mandatory handoff checkpoint
 
@@ -32,8 +33,8 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Operating constraints
 
-- For each logical task: source change, regression, required validation, then one atomic Git tree/commit parented to refreshed `main`; update with `force:false` and `expected_sha`.
-- Multi-file changes share one complete Git tree and commit; never publish per-file intermediate commits.
+- For each logical task: source change, regression, validation, then one atomic Git tree/commit parented to refreshed `main`; update with `force:false` and `expected_sha`.
+- Multi-file changes must share one complete Git tree and commit; never publish per-file intermediate commits.
 - Preserve security, architecture, compatibility and required tests. Never infer PASS from PENDING or skipped work.
 
 # Cross-session execution mandate

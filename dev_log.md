@@ -1,3 +1,9 @@
+## 2026-12-01 — Align QMI credential source contract with bounded unlink helper
+
+- Exact-head USB run #46564814089 on `dbf1ead5a4a09958c32fee05788833a5dbf02414` compiled and passed the QMI credential staging regression (including both new cleanup EINTR tests), then failed in `scripts/check_uqmi_private_credentials.py`: the source-contract still required a literal `unlinkat(` call inside the credential header.
+- The header now intentionally delegates unlink to the existing bounded `config_file_unlink_staged_at()` helper. Updated the checker to require that exact delegation, inspect the generic helper's injected `unlinkat` call and bounded EINTR limit, and require both transient/persistent cleanup regression cases. This strengthens rather than removes the security contract.
+- The malformed test-call issue from #46564623135 is resolved: the QMI staging C regression passed on #46564814089. Overall USB workflow remains FAIL until this source-contract correction passes on a fresh exact SHA.
+
 ## 2026-12-01 — Fix QMI cleanup regression invocation syntax
 
 - Exact-head USB modem identity run #46564623135 for `7aaeed3678b8f54bb837b872979c7e6bb1d5d180` failed while compiling `modem_qmi_credentials_file.c`: the two newly-added cleanup test calls in `main()` contained literal backslash-`t` characters instead of leading tab indentation. The production helper compiled; the malformed test calls caused stray-backslash/implicit-declaration errors and left the new functions unused.

@@ -24,6 +24,7 @@ def main() -> None:
     modem = (RC / "usb_modem.c").read_text()
     modem_header = (RC / "modem_qmi_credentials_file.h").read_text()
     modem_test = (RC / "tests/modem_qmi_credentials_file.c").read_text()
+    config_sync_header = (RC / "config_file_sync.h").read_text()
     start_policy = (RC / "modem_wan_start_policy.h").read_text()
     start_policy_test = (RC / "tests/modem_wan_start_policy.c").read_text()
     status_reader = (RC / "modem_qmi_status_file.h").read_text()
@@ -136,13 +137,19 @@ def main() -> None:
     assert "(directory_stat.st_mode & 07777) != 0700" in modem_header
     assert "(file_stat.st_mode & 07777) != 0600" in modem_header
     assert "O_CREAT | O_EXCL | O_NOFOLLOW" in modem_header
-    assert "fstatat(" in modem_header and "unlinkat(" in modem_header
+    assert "fstatat(" in modem_header and "config_file_unlink_staged_at(" in modem_header
+    assert "CONFIG_FILE_SYNC_UNLINKAT(directory_fd, stage_name, 0)" in config_sync_header
+    assert "CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES" in config_sync_header
     assert "modem_qmi_credentials_file_cleanup(" in modem_header
     assert "file->file_identity_valid = 1;" in modem_header
     create = body(modem_header, "modem_qmi_credentials_file_create(")
     assert "MODEM_QMI_CREDENTIALS_CLOSE(dirfd)" in create
     assert "modem_qmi_credentials_file_cleanup_retry(file)" in create
     cleanup = body(modem_header, "modem_qmi_credentials_file_cleanup(struct modem_qmi_credentials_file *file)\n{")
+    assert "config_file_unlink_staged_at(" in cleanup
+    assert "config_file_unlink_staged_at(" in create
+    assert "test_credentials_cleanup_retries_unlink_eintr" in modem_test
+    assert "test_credentials_cleanup_bounds_persistent_unlink_eintr" in modem_test
     assert "MODEM_QMI_CREDENTIALS_CLOSE(dirfd)" in cleanup
     assert "file_stat.st_dev != file->file_device" in cleanup
     retry = body(modem_header, "modem_qmi_credentials_file_cleanup_retry(\n\tstruct modem_qmi_credentials_file *file)\n{")
