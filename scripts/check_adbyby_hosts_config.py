@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/adbyby/adbyby.sh"
 TEST = ROOT / "trunk/user/adbyby/tests/hosts_config_preservation.sh"
 FIREWALL_TEST = ROOT / "trunk/user/adbyby/tests/firewall_snapshot.sh"
+IP_RULE_TEST = ROOT / "trunk/user/adbyby/tests/ip_rule_nvram_preflight.sh"
 WORKFLOW = ROOT / ".github/workflows/adbyby-config-stability.yml"
 SERVICE = ROOT / "trunk/user/rc/src/services.c"
 LIFECYCLE_TEST = ROOT / "trunk/user/adbyby/tests/lifecycle_lock.sh"
@@ -45,6 +46,7 @@ def function_body(source, name):
 source = SOURCE.read_text(encoding="utf-8")
 test = TEST.read_text(encoding="utf-8")
 firewall_test = FIREWALL_TEST.read_text(encoding="utf-8")
+ip_rule_test = IP_RULE_TEST.read_text(encoding="utf-8")
 workflow = WORKFLOW.read_text(encoding="utf-8")
 service = SERVICE.read_text(encoding="utf-8")
 lifecycle_test = LIFECYCLE_TEST.read_text(encoding="utf-8")
@@ -94,6 +96,8 @@ del_dns = function_body(source, "del_dns")
 start = function_body(source, "adbyby_start")
 updater = function_body(source, "adbyby_uprules")
 publisher = function_body(source, "adbyby_publish_started_service")
+static_ip_count = function_body(source, "adbyby_read_static_ip_rules_count")
+ip_rule = function_body(source, "ip_rule")
 refresh_match = re.search(r"(?ms)^adbyby_refresh_managed_rules\(\)[ \t]*\n\((.*?)^\)", source)
 if not refresh_match:
     fail("missing subshell function adbyby_refresh_managed_rules()")
@@ -221,6 +225,22 @@ require("adbyby_publish_failure_status=$?" in publisher and
         'return "$adbyby_start_status"' in start and
         'return "$adbyby_update_status"' in updater,
         "post-launch stage errors must be preserved and trigger rollback for start and update")
+require("ADBYBY_MAX_STATIC_IP_RULES=64" in source and
+        "nvram get adbybyip_staticnum_x" in static_ip_count and
+        "return \"$adbyby_static_ip_read_status\"" in static_ip_count and
+        "6[0-4]" in static_ip_count and "return 22" in static_ip_count,
+        "per-client NVRAM count must preserve backend errors and enforce the UI limit of 64")
+require("adbyby_read_static_ip_rules_count || return $?" in ip_rule and
+        ip_rule.index("adbyby_read_static_ip_rules_count || return $?") < ip_rule.index("ipset -! -N adbyby_esc") and
+        'nvram get "adbybyip_ip_x$j") || return $?' in ip_rule and
+        'nvram get "adbybyip_ip_road_x$j") || return $?' in ip_rule and
+        "seq 1" not in ip_rule and "expr \"$i\" - 1" not in ip_rule,
+        "per-client policy must be validated before firewall mutation and use checked, bounded NVRAM iteration")
+for marker in ("NVRAM count read failure", "malformed rule count",
+               "rule count above the UI limit", "overflowing rule count",
+               "64-rule boundary", "invalid per-client selector",
+               "Adbyby per-client NVRAM count bounds and fail-closed firewall preflight"):
+    require(marker in ip_rule_test, f"per-client rule regression misses: {marker}")
 del_rule = function_body(source, "del_rule")
 require("adbyby_del_rule_status=0" in del_rule and
         'return "$adbyby_del_rule_status"' in del_rule and
@@ -546,6 +566,7 @@ for marker in (
 
 paths = (
     ".github/workflows/adbyby-config-stability.yml",
+    "trunk/user/adbyby/tests/ip_rule_nvram_preflight.sh",
     "trunk/user/adbyby/adbyby.sh",
     "trunk/user/adbyby/tests/hosts_config_preservation.sh",
     "trunk/user/adbyby/tests/lifecycle_lock.sh",
@@ -561,6 +582,7 @@ paths = (
     "trunk/user/httpd/src/variables.c",
     "trunk/user/scripts/files/usr/bin/copyscripts.sh",
     "trunk/user/adbyby/tests/firewall_snapshot.sh",
+    "trunk/user/adbyby/tests/ip_rule_nvram_preflight.sh",
     "trunk/user/rc/src/services.c",
     "scripts/check_adbyby_hosts_config.py",
 )

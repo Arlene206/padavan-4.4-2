@@ -1,3 +1,9 @@
+## 2026-12-01 — Bound Adbyby per-client firewall rule snapshots
+
+- `ip_rule()` read `adbybyip_staticnum_x` without checking the NVRAM command status or validating the value. A backend error, malformed/negative count or count above the UI's 64-entry limit could be interpreted as no configured per-client policies; the function then proceeded to install the global redirect policy. The count is now checked and normalized before the first ipset/iptables mutation, rejects invalid selectors and counts above 64, and preserves backend errors. Each indexed IP/mode read is also checked, the loop is bounded and no longer invokes external `seq`/`expr`.
+- Added a shell regression that injects NVRAM read failures, malformed/negative/overflowing/excessive counts, verifies no firewall mutation occurs on preflight errors, and covers the 64-entry and empty legacy defaults. The Adbyby workflow and source-contract checker run the new test.
+- Exact-head Adbyby firewall snapshot/source-contract fix at `17d9c026644720bc57d26974b61bc0cf87921250` passed workflow #46555994887; the per-client preflight slice now requires its own exact-SHA Adbyby and XY-C1 verification.
+
 ## 2026-12-01 — Fail closed when Adbyby firewall state cannot be read
 
 - `adbyby_publish_started_service()` previously used `if ! iptables-save | grep ADBYBY`; POSIX pipeline status reflected only `grep`, so an `iptables-save` error with empty output was misclassified as “chain absent” and triggered firewall mutation. `reload_rule()` used the same unsafe test and also ignored `del_rule` failure.

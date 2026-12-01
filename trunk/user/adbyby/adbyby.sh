@@ -15,6 +15,8 @@ ADBYBY_HOST_TOTAL_MAX_BYTES=16777216
 ADBYBY_HOST_MAX_CONFIG_BYTES=314571
 ADBYBY_HOST_MAX_SOURCES=16
 ADBYBY_START_WAIT_ATTEMPTS=5
+# The Adbyby page exposes at most 64 per-client IPv4 policy entries.
+ADBYBY_MAX_STATIC_IP_RULES=64
 ADBYBY_PROC_ROOT='/proc'
 
 # Read mutable settings only after the lifecycle lock is held.
@@ -1121,20 +1123,66 @@ adbyby_refresh_blockip_set()
 	return 0
 }
 
+# Snapshot and validate the per-client rule count before changing firewall state.
+# An empty NVRAM key is the legacy zero-entry default; backend errors and
+# out-of-range/malformed values must not silently disable configured policy.
+adbyby_read_static_ip_rules_count()
+{
+	adbyby_static_ip_rules_count=0
+	case "$adbyby_ip_x" in
+		1) ;;
+		''|0) return 0 ;;
+		*)
+			logger -t "adbyby" "内网IP过滤开关值无效，拒绝修改防火墙。"
+			return 22
+			;;
+	esac
+
+	if adbyby_static_ip_rules_count=$(nvram get adbybyip_staticnum_x); then
+		:
+	else
+		adbyby_static_ip_read_status=$?
+		logger -t "adbyby" "无法读取内网IP规则数量 (status=$adbyby_static_ip_read_status)。"
+		return "$adbyby_static_ip_read_status"
+	fi
+
+	case "$adbyby_static_ip_rules_count" in
+		'') adbyby_static_ip_rules_count=0 ;;
+		*[!0123456789]*)
+			logger -t "adbyby" "内网IP规则数量无效，拒绝修改防火墙。"
+			return 22
+			;;
+	esac
+	while [ "${adbyby_static_ip_rules_count#0}" != "$adbyby_static_ip_rules_count" ]; do
+		adbyby_static_ip_rules_count=${adbyby_static_ip_rules_count#0}
+	done
+	[ -n "$adbyby_static_ip_rules_count" ] || adbyby_static_ip_rules_count=0
+	case "$adbyby_static_ip_rules_count" in
+		0|[1-9]|[1-5][0-9]|6[0-4]) ;;
+		*)
+			logger -t "adbyby" "内网IP规则数量超过安全上限64，拒绝修改防火墙。"
+			return 22
+			;;
+	esac
+	return 0
+}
+
 ip_rule()
 {
+	# Validate the NVRAM table before the first ipset/iptables mutation.
+	adbyby_read_static_ip_rules_count || return $?
+	num="$adbyby_static_ip_rules_count"
 	ipset -! -N adbyby_esc hash:ip || return 1
 	$ipt_n -A ADBYBY -m set --match-set adbyby_esc dst -j RETURN || return 1
-	num=$(nvram get adbybyip_staticnum_x)
-	if [ "$adbyby_ip_x" -eq 1 ]; then
-		if [ "$num" -ne 0 ]; then
-			logger -t "adbyby" "设置内网IP过滤控制"
-			for i in $(seq 1 "$num")
-			do
-				j=$(expr "$i" - 1)
-				ip=$(nvram get adbybyip_ip_x$j)
-				mode=$(nvram get adbybyip_ip_road_x$j)
-				case "$mode" in
+	if [ "$num" -gt 0 ]; then
+		logger -t "adbyby" "设置内网IP过滤控制"
+		i=1
+		while [ "$i" -le "$num" ]; do
+			j=$((i - 1))
+			ip=$(nvram get "adbybyip_ip_x$j") || return $?
+			mode=$(nvram get "adbybyip_ip_road_x$j") || return $?
+			[ -n "$ip" ] || return 1
+			case "$mode" in
 				0)
 					$ipt_n -A ADBYBY -s "$ip" -j RETURN || return 1
 					logger -t "adbyby" "忽略$ip走AD过滤。"
@@ -1150,12 +1198,12 @@ ip_rule()
 					awk '!/^$/&&!/^#/{printf("ipset=/%s/'"'"'\"adbyby_wan\"'"'"'\\n",$0)}' "$PROG_PATH/adhost.conf" > "$WAN_FILE" || return 1
 					logger -t "adbyby" "设置$ip走Plus+过滤。"
 					;;
-				*)
-					return 1
-					;;
+			*)
+				return 1
+				;;
 				esac
-			done
-		fi
+			i=$((i + 1))
+		done
 	fi
 
 	case "$wan_mode" in
