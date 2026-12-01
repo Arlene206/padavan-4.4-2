@@ -91,6 +91,43 @@ install_ca_trust_store || fail "valid CA extraction was rejected"
 	[ -r "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] ||
 	fail "successful extraction did not leave a readable, non-empty regular bundle"
 
+# A pre-existing safe regular bundle is replaceable on a later boot.
+reset_case
+command mkdir -p "$COPYSCRIPTS_CERT_DIR/certs"
+printf 'old CA bundle\n' > "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt"
+install_ca_trust_store || fail "existing safe CA bundle was rejected"
+[ "$(cat "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt")" = "test CA bundle" ] ||
+	fail "existing safe CA bundle was not refreshed"
+
+# A pre-existing symlink at the CA leaf must be rejected before tar can write.
+reset_case
+command mkdir -p "$COPYSCRIPTS_CERT_DIR/certs"
+printf 'outside sentinel\n' > "$TEST_DIR/external-ca-leaf"
+command ln -s "$TEST_DIR/external-ca-leaf" "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt"
+if install_ca_trust_store; then fail "pre-existing symlink CA bundle was accepted"; fi
+[ "$TAR_CALLS" -eq 0 ] || fail "tar ran with a pre-existing symlink CA bundle"
+[ "$(cat "$TEST_DIR/external-ca-leaf")" = "outside sentinel" ] ||
+	fail "pre-existing CA symlink changed its outside target"
+
+# A hard-linked CA leaf must be rejected before archive extraction can
+# truncate another name for the same inode.
+reset_case
+command mkdir -p "$COPYSCRIPTS_CERT_DIR/certs"
+printf 'outside hard-link sentinel\n' > "$TEST_DIR/external-ca-hardlink"
+command ln "$TEST_DIR/external-ca-hardlink" "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt"
+if install_ca_trust_store; then fail "hard-linked CA bundle was accepted"; fi
+[ "$TAR_CALLS" -eq 0 ] || fail "tar ran with a hard-linked CA bundle"
+[ "$(cat "$TEST_DIR/external-ca-hardlink")" = "outside hard-link sentinel" ] ||
+	fail "pre-existing CA hard link changed its outside target"
+
+# An existing bundle that can be modified by another account is not trusted.
+reset_case
+command mkdir -p "$COPYSCRIPTS_CERT_DIR/certs"
+printf 'writable CA bundle\n' > "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt"
+chmod 666 "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt"
+if install_ca_trust_store; then fail "group/world-writable CA bundle was accepted"; fi
+[ "$TAR_CALLS" -eq 0 ] || fail "tar ran with a writable CA bundle"
+
 # A pre-existing symlink at the CA root must not redirect privileged extraction.
 reset_case
 command mkdir -p "$TEST_DIR/external-ca-root"

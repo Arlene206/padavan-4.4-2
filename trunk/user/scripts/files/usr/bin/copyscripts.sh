@@ -53,6 +53,50 @@ install_ca_trust_store() {
 		logger -t "启动脚本" "CA 证书子目录不可信：$copyscripts_ca_certs_dir"
 		return 1
 	fi
+	# tar writes as root. Refuse untrusted directory metadata and an
+	# existing CA leaf that could redirect extraction through a symlink,
+	# special file or hard link to another file.
+	copyscripts_ca_uid=$(id -u) || return 1
+	for copyscripts_ca_checked_dir in "$copyscripts_cert_dir" "$copyscripts_ca_certs_dir"; do
+		copyscripts_ca_dir_info=$(stat -c '%u %a' "$copyscripts_ca_checked_dir") || {
+			logger -t "启动脚本" "无法验证 CA 目录元数据：$copyscripts_ca_checked_dir"
+			return 1
+		}
+		set -- $copyscripts_ca_dir_info
+		if [ "$#" -ne 2 ] || [ "$1" != "$copyscripts_ca_uid" ]; then
+			logger -t "启动脚本" "CA 目录所有者不可信：$copyscripts_ca_checked_dir"
+			return 1
+		fi
+		copyscripts_ca_dir_mode=$((0$2))
+		if [ $((copyscripts_ca_dir_mode & 0022)) -ne 0 ]; then
+			logger -t "启动脚本" "CA 目录可被组或其他用户写入：$copyscripts_ca_checked_dir"
+			return 1
+		fi
+	done
+	if [ -L "$copyscripts_ca_bundle" ]; then
+		logger -t "启动脚本" "拒绝向符号链接 CA 证书包解压：$copyscripts_ca_bundle"
+		return 1
+	fi
+	if [ -e "$copyscripts_ca_bundle" ]; then
+		if [ ! -f "$copyscripts_ca_bundle" ]; then
+			logger -t "启动脚本" "拒绝向非普通文件 CA 证书包解压：$copyscripts_ca_bundle"
+			return 1
+		fi
+		copyscripts_ca_bundle_info=$(stat -c '%u %a %h' "$copyscripts_ca_bundle") || {
+			logger -t "启动脚本" "无法验证现有 CA 证书包元数据：$copyscripts_ca_bundle"
+			return 1
+		}
+		set -- $copyscripts_ca_bundle_info
+		if [ "$#" -ne 3 ] || [ "$1" != "$copyscripts_ca_uid" ] || [ "$3" != 1 ]; then
+			logger -t "启动脚本" "现有 CA 证书包所有者或链接数不可信：$copyscripts_ca_bundle"
+			return 1
+		fi
+		copyscripts_ca_bundle_mode=$((0$2))
+		if [ $((copyscripts_ca_bundle_mode & 0022)) -ne 0 ]; then
+			logger -t "启动脚本" "现有 CA 证书包可被组或其他用户写入：$copyscripts_ca_bundle"
+			return 1
+		fi
+	fi
 	if ! tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_cert_dir"; then
 		logger -t "启动脚本" "CA 证书归档解压失败：$copyscripts_cert_archive"
 		return 1
@@ -64,6 +108,17 @@ install_ca_trust_store() {
 	fi
 	if [ -L "$copyscripts_ca_bundle" ] || [ ! -f "$copyscripts_ca_bundle" ] || [ ! -s "$copyscripts_ca_bundle" ] || [ ! -r "$copyscripts_ca_bundle" ]; then
 		logger -t "启动脚本" "CA 证书包解压后不是可读的非空普通文件：$copyscripts_ca_bundle"
+		return 1
+	fi
+	copyscripts_ca_bundle_info=$(stat -c '%u %a %h' "$copyscripts_ca_bundle") || return 1
+	set -- $copyscripts_ca_bundle_info
+	if [ "$#" -ne 3 ] || [ "$1" != "$copyscripts_ca_uid" ] || [ "$3" != 1 ]; then
+		logger -t "启动脚本" "解压后的 CA 证书包所有者或链接数不可信：$copyscripts_ca_bundle"
+		return 1
+	fi
+	copyscripts_ca_bundle_mode=$((0$2))
+	if [ $((copyscripts_ca_bundle_mode & 0022)) -ne 0 ]; then
+		logger -t "启动脚本" "解压后的 CA 证书包可被组或其他用户写入：$copyscripts_ca_bundle"
 		return 1
 	fi
 	return 0

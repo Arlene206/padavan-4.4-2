@@ -628,7 +628,15 @@ require('if [ -L "$copyscripts_child_parent" ] || [ ! -d "$copyscripts_child_par
         'ensure_trusted_child_directory "$copyscripts_ca_certs_dir"' in ca_install and
         ca_install.index('ensure_trusted_child_directory "$copyscripts_cert_dir"') <
             ca_install.index('ensure_trusted_child_directory "$copyscripts_ca_certs_dir"') <
+            ca_install.index('copyscripts_ca_uid=$(id -u)') <
+            ca_install.index('if [ -L "$copyscripts_ca_bundle" ]; then') <
             ca_install.index('if ! tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_cert_dir"; then') and
+        'stat -c \'%u %a\' "$copyscripts_ca_checked_dir"' in ca_install and
+        '[ "$1" != "$copyscripts_ca_uid" ]' in ca_install and
+        '[ $((copyscripts_ca_dir_mode & 0022)) -ne 0 ]' in ca_install and
+        'stat -c \'%u %a %h\' "$copyscripts_ca_bundle"' in ca_install and
+        '[ "$3" != 1 ]' in ca_install and
+        '[ $((copyscripts_ca_bundle_mode & 0022)) -ne 0 ]' in ca_install and
         '[ -L "$copyscripts_ca_certs_dir" ] || [ ! -d "$copyscripts_ca_certs_dir" ]' in ca_install and
         'if [ "$copyscripts_parent_dir" != "$copyscripts_storage_root" ]' in storage_directory and
         'ensure_trusted_child_directory "$copyscripts_directory_path"' in storage_directory and
@@ -735,6 +743,9 @@ require("empty-output" in ca_bootstrap_test and
         "directory CA bundle was accepted" in ca_bootstrap_test and
         "symlink-output" in ca_bootstrap_test and
         "symlink CA bundle was accepted" in ca_bootstrap_test and
+        "pre-existing symlink CA bundle was accepted" in ca_bootstrap_test and
+        "hard-linked CA bundle was accepted" in ca_bootstrap_test and
+        "group/world-writable CA bundle was accepted" in ca_bootstrap_test and
         "symlink at CA bundle path was accepted" in ca_status_test,
         "CA bootstrap regression must reject empty, non-regular and symlinked trust bundles")
 
