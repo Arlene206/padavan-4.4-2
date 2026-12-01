@@ -555,11 +555,30 @@ test_nvram_storage_mode_results(void)
 
   assert(rstats_nvram_storage_mode(0, 0, NULL, &storage_mode) == 0);
   assert(storage_mode == 0); /* absent key retains legacy default */
+  assert(rstats_nvram_storage_mode(1, 0, "0", &storage_mode) == 0);
+  assert(storage_mode == 0);
   assert(rstats_nvram_storage_mode(1, 0, "2", &storage_mode) == 0);
   assert(storage_mode == 2);
-  assert(rstats_nvram_storage_mode(1, 0, "invalid", &storage_mode) == 0);
-  assert(storage_mode == 0); /* preserve legacy atoi parsing */
-  assert(rstats_nvram_storage_mode(1, 0, NULL, &storage_mode) == EIO);
+  assert(rstats_nvram_storage_mode(1, 0, "7", &storage_mode) == 0);
+  assert(storage_mode == 7);
+  assert(rstats_nvram_storage_mode(1, 0, "007", &storage_mode) == 0);
+  assert(storage_mode == 7);
+  assert(rstats_nvram_storage_mode(1, 0, "", &storage_mode) == EINVAL);
+  assert(storage_mode == 7);
+  assert(rstats_nvram_storage_mode(1, 0, "invalid", &storage_mode) == EINVAL);
+  assert(storage_mode == 7);
+  assert(rstats_nvram_storage_mode(1, 0, "2junk", &storage_mode) == EINVAL);
+  assert(rstats_nvram_storage_mode(1, 0, "+2", &storage_mode) == EINVAL);
+  assert(rstats_nvram_storage_mode(1, 0, "-1", &storage_mode) == EINVAL);
+  assert(rstats_nvram_storage_mode(1, 0, " 2", &storage_mode) == EINVAL);
+  assert(rstats_nvram_storage_mode(1, 0, "2 ", &storage_mode) == EINVAL);
+  assert(rstats_nvram_storage_mode(1, 0, "1.0", &storage_mode) == EINVAL);
+  assert(rstats_nvram_storage_mode(1, 0, "8", &storage_mode) == ERANGE);
+  assert(rstats_nvram_storage_mode(1, 0, "70", &storage_mode) == ERANGE);
+  assert(rstats_nvram_storage_mode(
+      1, 0, "999999999999999999999999999999999999999999", &storage_mode) == ERANGE);
+  assert(storage_mode == 7); /* failed reads/parses never publish a value */
+  assert(rstats_nvram_storage_mode(1, 0, NULL, &storage_mode) == EINVAL);
   assert(rstats_nvram_storage_mode(-1, EACCES, "2", &storage_mode) == EACCES);
   assert(rstats_nvram_storage_mode(-1, 0, "2", &storage_mode) == EIO);
   assert(rstats_nvram_storage_mode(2, 0, "2", &storage_mode) == EIO);
@@ -771,6 +790,7 @@ int main(void) {
   test_nvram_history_load_status();
   test_history_ring_indices();
   test_nvram_storage_mode_results();
+  /* The mode parser rejects numeric prefixes and values outside 0..7. */
   test_history_file_write_status_results();
   test_periodic_storage_save_retries_after_failure();
 

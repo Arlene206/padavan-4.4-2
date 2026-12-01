@@ -213,6 +213,13 @@ jobs:
           assert "rstats_nvram_storage_mode(" in persistence_policy
           assert "test_nvram_storage_mode_results" in test
           assert "test_nvram_storage_mode_results();" in test
+          assert "#define RSTATS_STORAGE_MODE_MAX 7U" in persistence_policy
+          storage_mode_parser = body(persistence_policy, "rstats_nvram_storage_mode(")
+          assert "if (!value || !value[0])" in storage_mode_parser
+          assert "*cursor < '0' || *cursor > '9'" in storage_mode_parser
+          assert "return ERANGE;" in storage_mode_parser
+          assert "test_nvram_storage_mode_results" in test
+          assert '"2junk"' in test and '"999999999999999999999999999999999999999999"' in test
           assert "storage_status = write_storage_to_mtd();" in raw_save
           assert "storage_errno = errno;" in raw_save
           assert "rstats_storage_save_result(" in raw_save

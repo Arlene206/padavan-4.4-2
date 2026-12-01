@@ -1,3 +1,11 @@
+## 2026-11-30 — Reject malformed RStats flash-storage selectors
+
+- `rstats_nvram_storage_mode()` used `atoi()`, so corrupt NVRAM such as `2junk` was accepted as mode 2, nonnumeric text silently disabled persistence, and out-of-range integers were accepted even though the supported selector modes are 0–7. Large decimal strings also risked undefined overflow behavior.
+- The parser now accepts only decimal digits representing a mode from 0 through 7, preserves the absent-key default, and returns an error without changing the caller's output on malformed/unsupported values. The RStats regression covers valid endpoints, leading zeros, signs, whitespace, suffixes, values above 7 and very long numbers; the existing RStats workflow asserts the strict parser contract.
+- Exact-SHA Actions verification is pending.
+
+---
+
 ## 2026-11-30 — Fsync the system-time directory after atomic publication
 
 - `storage_save_time()` already flushed and fsynced the staged file before rename, but returned success without syncing `/etc/storage`. A crash after rename could therefore lose the directory entry even though the file contents had been synced.

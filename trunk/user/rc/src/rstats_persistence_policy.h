@@ -41,10 +41,19 @@ rstats_nvram_read_status(int read_result, int saved_errno)
  * Keep the absent-key default and atoi parsing, but never interpret a backend
  * failure as an explicit disabled setting.
  */
+#define RSTATS_STORAGE_MODE_MAX 7U
+
+/*
+ * Preserve the absent-key default, but accept only the seven UI-defined
+ * storage modes (0..7). atoi() silently accepted prefixes such as "2junk"
+ * and can overflow on corrupt NVRAM, changing whether/when flash is written.
+ */
 static inline int
 rstats_nvram_storage_mode(int read_result, int saved_errno,
                           const char *value, int *storage_mode)
 {
+    const unsigned char *cursor;
+    unsigned int parsed = 0;
     int status;
 
     if (!storage_mode)
@@ -56,9 +65,22 @@ rstats_nvram_storage_mode(int read_result, int saved_errno,
         *storage_mode = 0;
         return 0;
     }
-    if (!value)
-        return EIO;
-    *storage_mode = atoi(value);
+    if (!value || !value[0])
+        return EINVAL;
+
+    for (cursor = (const unsigned char *)value; *cursor; ++cursor) {
+        unsigned int digit;
+
+        if (*cursor < '0' || *cursor > '9')
+            return EINVAL;
+        digit = (unsigned int)(*cursor - '0');
+        if (digit > RSTATS_STORAGE_MODE_MAX ||
+            parsed > (RSTATS_STORAGE_MODE_MAX - digit) / 10U)
+            return ERANGE;
+        parsed = parsed * 10U + digit;
+    }
+
+    *storage_mode = (int)parsed;
     return 0;
 }
 
