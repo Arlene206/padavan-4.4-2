@@ -1,3 +1,15 @@
+## 2026-12-01 — Revalidate NFS mount ownership before startup state resets
+
+- `func_start()` checked reserved nfsd/rpc_pipefs mounts only at entry, then performed process checks and directory preparation before truncating `etab`, `rmtab` and `xtab`. A mount replacement during that interval made the original preflight stale while startup continued toward recovery-state writes.
+- Added start-side mount-inventory revalidation before export-state setup and immediately before each recovery-file truncate. Conflicting or unreadable mount inventory aborts before the next destructive write. This narrows the race but does not make userspace checks atomic with kernel mount changes; an earlier file already reset before a later race cannot be restored by this guard.
+- Added a deterministic regression that replaces rpc_pipefs during mocked directory preparation, before the first state reset; all three sentinel files must remain intact, with no module-load, mount or export operation afterward. The workflow source contract checks each revalidation gate.
+- Exact-head NFS lifecycle, AI handoff, Process inventory and XY-C1 checks are pending at commit creation. Parent `7981354034a976ee8b888bbca373aee1065bbc8c`: Process #46574472150 and storage-hotplug #46574472183 were IN_PROGRESS; earlier storage run #46574305595 on `9e1a09e4992dbf8f05e2037ee496e63a78c60856` failed only because a GNU tar fixture padded with the two-byte literal `\\0`, then commit `7981354034a976ee8b888bbca373aee1065bbc8c` corrected the four NUL literals. Prior RStats SHA `d065152c0ef5b1646cacf339e874185a21247d1c` passed its RStats, Process, AI and XY-C1 workflows, including Build/TRX/artifact. No physical-router L4 claim.
+
+## 2026-12-01 — Correct GNU tar long-hardlink fixture NUL padding
+
+- Exact storage-hotplug run #46574305595 on `9e1a09e4992dbf8f05e2037ee496e63a78c60856` failed in the new GNU long-hardlink fixture because its padding byte was written as the two-byte literal `\\0`; Python `bytes.ljust()` requires a single-byte fill.
+- Replaced the four escaped backslash-zero literals with actual NUL byte escapes. This is a test-fixture correction only; the firmware extractor source did not change. Exact-head Process #46574472150 and storage-hotplug #46574472183 on corrected SHA `7981354034a976ee8b888bbca373aee1065bbc8c` were IN_PROGRESS at this checkpoint.
+
 ## 2026-12-01 — Bound RStats speed-ring catch-up and elapsed persistence timers
 
 - A long daemon/scheduler pause made `iterate_netdev()` and `fill_speed_gaps()` loop once per elapsed tick although only one `MAX_NSPEED` ring is retained. The old missing-interface test compared ring positions, so an exact-ring gap could wrap to the same tail and skip stale accounting; adding long ticks to `int skips` could overflow.

@@ -164,6 +164,17 @@ jobs:
           assert "func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs" in start
           assert start.index("func_mount_status /proc/fs/nfsd nfsd nfsd") < start.index("func_process_presence rpcbind")
           assert start.index("func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs") < start.index("touch /etc/exports")
+          assert "func_start_mount_inventory_valid()" in script
+          start_inventory = function_body(script, "func_start_mount_inventory_valid()")
+          assert "func_mount_status /proc/fs/nfsd nfsd nfsd" in start_inventory
+          assert "func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs" in start_inventory
+          for state_file in ("etab", "rmtab", "xtab"):
+              reset_pos = start.index(": > /var/lib/nfs/" + state_file)
+              guard_pos = start.rfind("func_start_mount_inventory_valid ||", 0, reset_pos)
+              assert guard_pos > start.index("mkdir -p /var/lib/nfs/sm")
+              assert guard_pos < reset_pos
+          assert "NFS start when mount ownership changes before state reset" in lifecycle_test
+          assert "MUTATE_MOUNT_ON_MKDIR" in lifecycle_test
           assert "refusing to reset NFS state" in start
           assert "func_process_presence rpcbind" in start
           assert "func_process_presence nfsd" in start

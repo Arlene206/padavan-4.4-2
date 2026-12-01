@@ -68,6 +68,18 @@ func_stop_mount_inventory_valid()
 		[ "$rpc_pipefs_mount_status" -ne 2 ]
 }
 
+# Revalidate reserved mountpoints immediately before destructive startup state
+# writes. Process and directory setup may take long enough to stale the entry check.
+func_start_mount_inventory_valid()
+{
+	func_mount_status /proc/fs/nfsd nfsd nfsd
+	nfsd_mount_status=$?
+	func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs
+	rpc_pipefs_mount_status=$?
+	[ "$nfsd_mount_status" -ne 2 ] &&
+		[ "$rpc_pipefs_mount_status" -ne 2 ]
+}
+
 func_mount_if_needed()
 {
 	mountpoint="$1"
@@ -358,6 +370,10 @@ func_start()
 		return 1
 	fi
 
+	func_start_mount_inventory_valid || {
+		logger -t "NFS server" "reserved mountpoints changed before startup state setup; refusing to reset NFS state"
+		return 1
+	}
 	if ! touch /etc/exports ; then
 		logger -t "NFS server" "cannot create /etc/exports"
 		return 1
@@ -368,12 +384,24 @@ func_start()
 		return 1
 	fi
 
+	func_start_mount_inventory_valid || {
+		logger -t "NFS server" "reserved mountpoints changed before resetting etab; refusing NFS startup"
+		return 1
+	}
 	: > /var/lib/nfs/etab || {
 		logger -t "NFS server" "cannot initialize NFS export state"
 		return 1
 	}
+	func_start_mount_inventory_valid || {
+		logger -t "NFS server" "reserved mountpoints changed before resetting rmtab; refusing NFS startup"
+		return 1
+	}
 	: > /var/lib/nfs/rmtab || {
 		logger -t "NFS server" "cannot initialize NFS client state"
+		return 1
+	}
+	func_start_mount_inventory_valid || {
+		logger -t "NFS server" "reserved mountpoints changed before resetting xtab; refusing NFS startup"
 		return 1
 	}
 	: > /var/lib/nfs/xtab || {
