@@ -67,6 +67,14 @@ assert "u2ec_fd_is_usable(conf_fd, sizeof(fd_in_use))" in add_remote
 assert add_remote.index("u2ec_fd_is_usable(find_fd") < add_remote.index("FD_SET(find_fd")
 assert add_remote.index("u2ec_fd_is_usable(conf_fd") < add_remote.index("FD_SET(conf_fd")
 assert "u2ec_fd_is_usable(sockfd, sizeof(fd_in_use))" in usb_connection
+# Descriptor zero is a valid accepted TCP socket, not an absent sentinel.
+assert "sockfd < 0 ||" in usb_connection
+assert "sockfd <= 0" not in usb_connection
+assert usb_connection.index("sockfd < 0 ||") < usb_connection.index(
+    "u2ec_fd_is_usable(sockfd, sizeof(fd_in_use))"
+) < usb_connection.index("!fd_in_use[sockfd]")
+assert "assert(u2ec_fd_is_usable(0, 1U));" in test
+
 assert "u2ec_fd_is_usable(new_fd, sizeof(fd_in_use))" in establish
 assert establish.index("u2ec_fd_is_usable(new_fd") < establish.index("u2ec_send_all_no_sigpipe")
 assert "lstat(U2EC_FIFO, &fifo_path_status)" in daemon_main

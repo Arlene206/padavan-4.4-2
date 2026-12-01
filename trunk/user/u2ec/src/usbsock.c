@@ -3215,7 +3215,7 @@ int usb_connection(int sockfd)
 #endif
 	int lock;
 
-	if (sockfd <= 0 ||
+	if (sockfd < 0 ||
 	    !u2ec_fd_is_usable(sockfd, sizeof(fd_in_use)) ||
 	    !fd_in_use[sockfd])
 	{

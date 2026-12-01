@@ -1,3 +1,9 @@
+## 2026-12-01 — Accept descriptor zero in U2EC client dispatch
+
+- `establish_connection()` accepts fd 0, confirms it fits both `FD_SETSIZE` and `fd_in_use[]`, sends the initial response, records it and adds it to the select set. However `usb_connection()` rejected all `sockfd <= 0`, silently dropping a valid client whenever stdin was closed and the accepted TCP socket landed on descriptor 0.
+- Changed only the invalid lower-bound check to `sockfd < 0`. The subsequent `u2ec_fd_is_usable()` remains responsible for the upper bounds before the tracked-array index is read.
+- Extended `check_u2ec_socket_io.py` to pin this production call-site ordering and reject reintroduction of `sockfd <= 0`; the existing GNU89/ASan/UBSan policy test already asserts descriptor 0 is usable. The U2EC socket-I/O workflow and broad XY-C1 U2EC path filter cover this slice. Exact-head U2EC, AI and XY-C1 runs are pending at commit creation; no hardware L4 claim.
+
 ## 2026-12-01 — Fix p910nd source-checker whitespace expectation
 
 - Exact-head p910nd run #46569927247 on `d50ddcd860fd4d28aa009d3a7e75c676f9d55abc` passed the new real inetd runtime integration: the planted lock symlink failed the job, `/dev/null` succeeded, and `/dev/full` failed the job.
