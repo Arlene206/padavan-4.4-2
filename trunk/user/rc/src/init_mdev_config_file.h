@@ -11,11 +11,47 @@
 
 #include "config_file_sync.h"
 
+#ifndef INIT_MDEV_CONFIG_UNLINK
+#define INIT_MDEV_CONFIG_UNLINK unlink
+#endif
+#ifndef INIT_MDEV_CONFIG_FCHMOD
+#define INIT_MDEV_CONFIG_FCHMOD fchmod
+#endif
+
+
 #ifndef INIT_MDEV_CONFIG_SYNC_PARENT
 #define INIT_MDEV_CONFIG_SYNC_PARENT(path) config_file_sync_parent(path)
 #endif
 
+/* Keep ownership of the stage path until unlink actually succeeds. */
+static inline int
+init_mdev_config_remove_staged(char *staged_path)
+{
+    unsigned int interruptions = 0;
+    int saved_errno;
+
+    if (!staged_path)
+        return -EINVAL;
+    if (!staged_path[0])
+        return 0;
+
+    for (;;) {
+        if (INIT_MDEV_CONFIG_UNLINK(staged_path) == 0 || errno == ENOENT) {
+            staged_path[0] = '\0';
+            return 0;
+        }
+        saved_errno = errno ? errno : EIO;
+        if (saved_errno != EINTR ||
+            interruptions >= CONFIG_FILE_SYNC_MAX_EINTR_RETRIES) {
+            errno = saved_errno;
+            return -saved_errno;
+        }
+        ++interruptions;
+    }
+}
+
 /* Open a private same-directory staging file for the root-owned mdev policy. */
+
 static inline int
 init_mdev_config_open(const char *path, char *staged_path,
                       size_t staged_path_size, FILE **stream)
@@ -44,11 +80,10 @@ init_mdev_config_open(const char *path, char *staged_path,
     }
 
     /* PID 1 uses umask(0000); explicitly keep the policy non-writable. */
-    if (fchmod(fd, 0644) < 0) {
+    if (INIT_MDEV_CONFIG_FCHMOD(fd, 0644) < 0) {
         saved_errno = errno ? errno : EIO;
         close(fd);
-        unlink(staged_path);
-        staged_path[0] = '\0';
+        (void)init_mdev_config_remove_staged(staged_path);
         return -saved_errno;
     }
 
@@ -56,8 +91,7 @@ init_mdev_config_open(const char *path, char *staged_path,
     if (!fp) {
         saved_errno = errno ? errno : EIO;
         close(fd);
-        unlink(staged_path);
-        staged_path[0] = '\0';
+        (void)init_mdev_config_remove_staged(staged_path);
         return -saved_errno;
     }
 
@@ -67,7 +101,7 @@ init_mdev_config_open(const char *path, char *staged_path,
 
 /* Publish only a complete, flushed, durable staging file; retain old on error. */
 static inline int
-init_mdev_config_publish(FILE **stream, const char *staged_path,
+init_mdev_config_publish(FILE **stream, char *staged_path,
                          const char *path)
 {
     FILE *fp;
@@ -94,7 +128,8 @@ init_mdev_config_publish(FILE **stream, const char *staged_path,
         saved_errno = errno ? errno : EIO;
 
     if (saved_errno) {
-        unlink(staged_path);
+        (void)init_mdev_config_remove_staged(staged_path);
+        errno = saved_errno;
         return -saved_errno;
     }
 

@@ -324,10 +324,16 @@ jobs:
           assert "Build and run PID 1 exact child-reap policy regression" in workflow
           assert "-I trunk/user/rc/src" in workflow
 
-          for token in ("mkstemp(", "fchmod(fd, 0644)", 'fdopen(fd, "w")',
+          for token in ("mkstemp(", "INIT_MDEV_CONFIG_FCHMOD(fd, 0644)", 'fdopen(fd, "w")',
                         "ferror(fp)", "fflush(fp)", "config_file_sync_fd(fileno(fp))",
-                        "fclose(fp)", "rename(staged_path, path)", "unlink(staged_path)"):
+                        "fclose(fp)", "rename(staged_path, path)",
+                        "init_mdev_config_remove_staged(staged_path)"):
               assert token in helper, token
+          assert "INIT_MDEV_CONFIG_UNLINK(staged_path)" in helper
+          assert "unlink(staged_path)" not in helper
+          assert "init_mdev_config_remove_staged(staged_path)" in mdev
+          assert "mdev configuration stage cleanup remains pending" in mdev
+          assert "mdev configuration publication cleanup remains pending" in mdev
           assert "INIT_MDEV_CONFIG_FSYNC" not in helper
           assert "sync_result = INIT_MDEV_CONFIG_FSYNC" not in helper
 
@@ -353,7 +359,10 @@ jobs:
                         "fsync_interruptions_remaining = 2",
                         "fsync_always_interrupt = 1",
                         "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES",
-                        "fsync_calls - calls_before_publish == 4"):
+                        "fsync_calls - calls_before_publish == 4",
+                        "fchmod_failures = 1", "unlink_failures = 1",
+                        "init_mdev_config_remove_staged(failed_stage)",
+                        "init_mdev_config_remove_staged(staged_path)"):
               assert token in test, token
 
           paths = (

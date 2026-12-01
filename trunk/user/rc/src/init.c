@@ -850,6 +850,11 @@ init_mdev(void)
 	ret = init_mdev_config_open(mdev_conf, staged_path,
 				    sizeof(staged_path), &fp);
 	if (ret != 0) {
+		if (staged_path[0] &&
+		    init_mdev_config_remove_staged(staged_path) != 0)
+			logmessage(LOGNAME,
+				   "mdev configuration stage cleanup remains pending: %s (errno=%d)",
+				   staged_path, errno ? errno : EIO);
 		logmessage(LOGNAME, "Failed to stage mdev configuration: %s",
 			   strerror(-ret));
 		return ret;
@@ -883,6 +888,11 @@ init_mdev(void)
 
 	ret = init_mdev_config_publish(&fp, staged_path, mdev_conf);
 	if (ret != 0) {
+		if (staged_path[0] &&
+		    init_mdev_config_remove_staged(staged_path) != 0)
+			logmessage(LOGNAME,
+				   "mdev configuration publication cleanup remains pending: %s (errno=%d)",
+				   staged_path, errno ? errno : EIO);
 		logmessage(LOGNAME, "Failed to publish mdev configuration (%s); staging path: %s",
 			   strerror(-ret), staged_path);
 		return ret;

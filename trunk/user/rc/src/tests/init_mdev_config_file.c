@@ -9,8 +9,12 @@
 
 static int injected_fsync(int fd);
 static int injected_parent_sync(const char *path);
+static int injected_unlink(const char *path);
+static int injected_fchmod(int fd, mode_t mode);
 #define CONFIG_FILE_SYNC_FSYNC(fd) injected_fsync(fd)
 #define INIT_MDEV_CONFIG_SYNC_PARENT(path) injected_parent_sync(path)
+#define INIT_MDEV_CONFIG_UNLINK injected_unlink
+#define INIT_MDEV_CONFIG_FCHMOD injected_fchmod
 #include "../init_mdev_config_file.h"
 
 #define CHECK(condition) do { \
@@ -26,6 +30,8 @@ static int fsync_interruptions_remaining;
 static int fsync_always_interrupt;
 static int parent_sync_calls;
 static int parent_sync_error;
+static int unlink_failures;
+static int fchmod_failures;
 
 static int
 injected_fsync(int fd)
@@ -38,6 +44,28 @@ injected_fsync(int fd)
         return -1;
     }
     return fsync(fd);
+}
+
+static int
+injected_unlink(const char *path)
+{
+    if (unlink_failures > 0) {
+        unlink_failures--;
+        errno = EACCES;
+        return -1;
+    }
+    return unlink(path);
+}
+
+static int
+injected_fchmod(int fd, mode_t mode)
+{
+    if (fchmod_failures > 0) {
+        fchmod_failures--;
+        errno = EPERM;
+        return -1;
+    }
+    return fchmod(fd, mode);
 }
 
 static int
@@ -97,6 +125,7 @@ main(void)
     struct stat st;
     mode_t old_umask;
     int calls_before_publish;
+    int open_status;
 
     old_umask = umask(0000);
     CHECK(mkdtemp(directory) != NULL);
@@ -105,6 +134,19 @@ main(void)
     CHECK(snprintf(sentinel_path, sizeof(sentinel_path), "%s/keep", blocked_path) > 0);
 
     CHECK(write_text_file(path, "old-policy\n") == 0);
+
+    /* Even if fchmod and the first unlink fail, keep the stage name. */
+    fchmod_failures = 1;
+    unlink_failures = 1;
+    open_status = init_mdev_config_open(path, failed_stage,
+                                        sizeof(failed_stage), &fp);
+    CHECK(open_status == -EPERM);
+    CHECK(fp == NULL);
+    CHECK(failed_stage[0] != '\0');
+    CHECK(access(failed_stage, F_OK) == 0);
+    CHECK(init_mdev_config_remove_staged(failed_stage) == 0);
+    CHECK(failed_stage[0] == '\0');
+
     CHECK(init_mdev_config_open(path, staged_path, sizeof(staged_path), &fp) == 0);
     CHECK(fp != NULL);
     CHECK(stat(staged_path, &st) == 0);
@@ -129,6 +171,7 @@ main(void)
     CHECK(fputs("must-not-publish\n", fp) >= 0);
     calls_before_publish = fsync_calls;
     fsync_always_interrupt = 1;
+    unlink_failures = 1;
     CHECK(init_mdev_config_publish(&fp, staged_path, path) == -EINTR);
     fsync_always_interrupt = 0;
     CHECK(fsync_calls - calls_before_publish ==
@@ -136,7 +179,10 @@ main(void)
     CHECK(fp == NULL);
     CHECK(parent_sync_calls == 1);
     CHECK(file_equals(path, "new-policy\n"));
-    CHECK(access(staged_path, F_OK) != 0 && errno == ENOENT);
+    CHECK(staged_path[0] != '\0');
+    CHECK(access(staged_path, F_OK) == 0);
+    CHECK(init_mdev_config_remove_staged(staged_path) == 0);
+    CHECK(staged_path[0] == '\0');
 
     CHECK(init_mdev_config_open(path, staged_path, sizeof(staged_path), &fp) == 0);
     CHECK(fputs("directory-sync-error\n", fp) >= 0);
