@@ -1,3 +1,8 @@
+## 2026-12-01 — Complete NFS stop race regression and restore prior test setup
+
+- The first syntax follow-up was incomplete and left the injected TERM-log grep truncated immediately before the existing surviving-daemon assertions.
+- This commit completes the race checks (only the first TERM is allowed; no exportfs/umount; export/client state retained) and restores the prior `reset_fixture` / `run_command kill` setup before the existing fail-signal assertions. Exact-head NFS Actions must verify syntax and execution; no local test or firmware result is claimed.
+
 ## 2026-12-01 — Repair NFS lifecycle test syntax after stop-signal race coverage
 
 - Exact NFS run #46559599684 on `c59d57b9b6371cc0ee872fde58cf8ae766a8ae92` failed at `sh -n`: an inserted race regression truncated the existing `grep -q '^kill -TERM 124$' "$COMMAND_LOG"` assertion, leaving its single quote open until a later regex. Restored the full assertion and kept the surrounding existing stop postcondition test intact.

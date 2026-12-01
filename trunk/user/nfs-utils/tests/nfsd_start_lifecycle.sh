@@ -851,7 +851,22 @@ grep -q "^unrelated-source $tmp_dir/proc/fs/nfsd ext4 " "$MOUNTS_FILE" || {
 	echo "NFS stop discarded xtab after a mid-stop mount conflict" >&2
 	exit 1
 }
-grep -q '^kill -TERM 124
+grep -q '^kill -TERM 124$' "$COMMAND_LOG"
+if grep -Eq '^kill (-2|-9) ' "$COMMAND_LOG"; then
+	echo "NFS stop sent later signals after the mount conflict" >&2
+	exit 1
+fi
+[ "$(grep -c '^kill ' "$COMMAND_LOG")" -eq 1 ] || {
+	echo "NFS stop issued more than the first TERM after mount conflict" >&2
+	exit 1
+}
+assert_no_command exportfs
+assert_no_command umount
+
+# A failed signal with surviving daemons must not mutate exports or mount state.
+reset_fixture
+prepare_running_nfs
+status=$(run_command kill "" stop)
 assert_failed "$status" "NFS stop with surviving daemons"
 [ -f "$STATE_DIR/nfsd" ] && [ -f "$STATE_DIR/rpc.mountd" ] || {
 	echo "NFS daemon state disappeared despite injected PID-bound signal failures" >&2
