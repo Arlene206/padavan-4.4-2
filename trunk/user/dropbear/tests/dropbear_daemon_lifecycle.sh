@@ -62,6 +62,68 @@ kill() {
 }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
+# Owner and hard-link metadata must be checked before a private key is parsed
+# or chmodded: a foreign owner can rewrite its own mode-0600 file.
+DROPBEAR_TEST_KEY_DIR="$TEST_ROOT/key-owner"
+mkdir -p "$DROPBEAR_TEST_KEY_DIR"
+DROPBEAR_TEST_KEY_PATH="$DROPBEAR_TEST_KEY_DIR/host_key"
+DROPBEAR_TEST_KEY_OWNER=$(id -u)
+DROPBEAR_TEST_KEY_STAT_FAIL=0
+DROPBEAR_TEST_KEY_METADATA=
+stat()
+{
+	if [ "$1" = "-c" ] && [ "$2" = "%u:%h" ] && [ "$3" = "$DROPBEAR_TEST_KEY_PATH" ]; then
+		[ "$DROPBEAR_TEST_KEY_STAT_FAIL" -eq 0 ] || return 74
+		if [ -n "$DROPBEAR_TEST_KEY_METADATA" ]; then
+			printf '%s\n' "$DROPBEAR_TEST_KEY_METADATA"
+		else
+			actual_links=$(command stat -c '%h' "$3") || return $?
+			printf '%s:%s\n' "$DROPBEAR_TEST_KEY_OWNER" "$actual_links"
+		fi
+		return 0
+	fi
+	command stat "$@"
+}
+printf 'fixture-host-key\n' > "$DROPBEAR_TEST_KEY_PATH"
+chmod 644 "$DROPBEAR_TEST_KEY_PATH"
+func_key_owner_check "$DROPBEAR_TEST_KEY_PATH" ||
+	fail "rejected a host key owned by the current effective UID"
+
+if [ "$DROPBEAR_TEST_KEY_OWNER" = "0" ]; then
+	DROPBEAR_TEST_FOREIGN_KEY_OWNER=1
+else
+	DROPBEAR_TEST_FOREIGN_KEY_OWNER=0
+fi
+DROPBEAR_TEST_KEY_OWNER=$DROPBEAR_TEST_FOREIGN_KEY_OWNER
+if func_key_owner_check "$DROPBEAR_TEST_KEY_PATH"; then
+	fail "accepted a host key owned by a different UID"
+fi
+[ "$(command stat -c '%a' "$DROPBEAR_TEST_KEY_PATH")" = "644" ] ||
+	fail "foreign-owner rejection changed host-key permissions"
+DROPBEAR_TEST_KEY_OWNER=$(id -u)
+
+ln "$DROPBEAR_TEST_KEY_PATH" "$DROPBEAR_TEST_KEY_DIR/host_key.alias"
+if func_key_owner_check "$DROPBEAR_TEST_KEY_PATH"; then
+	fail "accepted a multiply-linked Dropbear host key"
+fi
+rm -f "$DROPBEAR_TEST_KEY_DIR/host_key.alias"
+
+DROPBEAR_TEST_KEY_STAT_FAIL=1
+if func_key_owner_check "$DROPBEAR_TEST_KEY_PATH"; then
+	fail "accepted host-key owner metadata after stat failure"
+fi
+DROPBEAR_TEST_KEY_STAT_FAIL=0
+DROPBEAR_TEST_KEY_METADATA="$(id -u):bad"
+if func_key_owner_check "$DROPBEAR_TEST_KEY_PATH"; then
+	fail "accepted malformed Dropbear host-key link metadata"
+fi
+DROPBEAR_TEST_KEY_METADATA=
+
+grep -F 'func_key_owner_check "$key_file" || return $?' "$SOURCE" >/dev/null ||
+	fail "key validation does not enforce owner checks"
+grep -F 'func_key_owner_check "$ensure_key_path" || return $?' "$SOURCE" >/dev/null ||
+	fail "key creation does not enforce owner checks"
+
 TEST_MV_FAIL_TARGET=""
 mv() {
   case "$1" in

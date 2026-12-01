@@ -1,3 +1,11 @@
+## 2026-12-01 — Enforce Dropbear host-key file owner before key mutation
+
+- Cross-stack review found `func_ensure_key()` checked hard-link count but chmodded an existing key before validation; neither it nor `func_validate_key()` checked file ownership. A foreign owner can rewrite a mode-0600 key and control the bytes root Dropbear later loads.
+- Add one shared fail-closed `stat -c '%u:%h'` check against `id -u`, and invoke it at the start of both validation and ensure paths, before chmod or key parsing. Reject foreign owners, symlinks/non-regular paths, malformed metadata, stat errors and link counts other than one.
+- Extend Dropbear daemon lifecycle regression for current UID, foreign UID without chmod side effects, hard links, stat failure and malformed metadata. Exact Process/AI/XY-C1 Actions pending; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Rotate NTP fallback after failed one-shot synchronization
 
 - `refresh_ntp()` previously advanced `ntpc_server_idx` only when `ntpd -qt` returned zero. If the preferred NTP source was unreachable or rejected synchronization, every retry selected the same failed server; the configured secondary source was never tried.

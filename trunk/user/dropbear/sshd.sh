@@ -165,10 +165,73 @@ dropbear_wait_stopped()
 	done
 }
 
+# Validate key ownership before any chmod, rotation, or key parser can touch it.
+func_key_owner_check()
+{
+	key_owner_path="$1"
+	if [ -L "$key_owner_path" ] ||
+	   { [ -e "$key_owner_path" ] && [ ! -f "$key_owner_path" ]; }; then
+		func_log "refusing unsafe host-key path: $key_owner_path"
+		return 1
+	fi
+	if [ ! -e "$key_owner_path" ]; then
+		return 0
+	fi
+	key_owner_links=$(stat -c '%u:%h' "$key_owner_path" 2>/dev/null)
+	key_owner_stat_status=$?
+	if [ "$key_owner_stat_status" -ne 0 ]; then
+		func_log "cannot inspect host-key owner/link count (status=$key_owner_stat_status): $key_owner_path"
+		return "$key_owner_stat_status"
+	fi
+	case "$key_owner_links" in
+		*:*) ;;
+		*)
+			func_log "invalid host-key owner/link metadata: $key_owner_path"
+			return 2
+			;;
+	esac
+	key_owner=${key_owner_links%%:*}
+	key_links=${key_owner_links#*:}
+	key_expected_owner=$(id -u 2>/dev/null)
+	key_owner_uid_status=$?
+	if [ "$key_owner_uid_status" -ne 0 ]; then
+		func_log "cannot determine effective service UID (status=$key_owner_uid_status): $key_owner_path"
+		return "$key_owner_uid_status"
+	fi
+	case "$key_expected_owner" in
+		''|*[!0-9]*)
+			func_log "invalid effective service UID while validating host key"
+			return 2
+			;;
+	esac
+	case "$key_owner" in
+		''|*[!0-9]*)
+			func_log "invalid host-key owner metadata: $key_owner_path"
+			return 2
+			;;
+	esac
+	if [ "$key_owner" != "$key_expected_owner" ]; then
+		func_log "refusing host key owned by a different user: $key_owner_path"
+		return 1
+	fi
+	case "$key_links" in
+		1) return 0 ;;
+		''|*[!0-9]*)
+			func_log "invalid host-key link count: $key_owner_path"
+			return 2
+			;;
+		*)
+			func_log "refusing multiply-linked host key: $key_owner_path"
+			return 1
+			;;
+	esac
+}
+
 func_validate_key()
 {
 	key_type="$1"
 	key_file="$2"
+	func_key_owner_check "$key_file" || return $?
 	if [ ! -s "$key_file" ]; then
 		func_log "existing $key_type host key is empty"
 		return 1
@@ -591,6 +654,7 @@ func_ensure_key()
 {
 	ensure_key_type="$1"
 	ensure_key_path="$2"
+	func_key_owner_check "$ensure_key_path" || return $?
 	if [ -L "$ensure_key_path" ] ||
 	   { [ -e "$ensure_key_path" ] && [ ! -f "$ensure_key_path" ]; }; then
 		func_log "Refusing unsafe host-key path for $ensure_key_type"

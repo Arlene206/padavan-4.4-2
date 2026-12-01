@@ -93,10 +93,12 @@
 
 ## Active task
 
-### Ensure NTP retries reach the configured secondary server
+### Enforce Dropbear host-key file ownership before mutation
 
-- Parent main SHA: `305625df614cf3b94333aa11cf1384b0bdd1e4a7`. `refresh_ntp()` used to increment `ntpc_server_idx` only when `eval("/usr/sbin/ntpd", "-qt", ...)` returned success. A failed/unreachable first server therefore remained selected forever and the backup was starved.
-- This commit adds `watchdog_ntp_next_server_index()` and unconditionally assigns its result after every completed one-shot `eval()`. NVRAM read/validation failures and failure to stop the previous `ntpd` still return before launch and do not rotate. Invalid selector state resets to server 0. Tests cover 0→1, 1→0, invalid indexes and null output; source checker requires no success-only gate.
+- OpenSSH host-key directory and configuration trust gates are committed; the latest Process workflow on main SHA `d440ce1c36b28d011721dd2d247068a8052f6027` should be read by exact SHA before carrying forward a pass claim. Hardware L4 remains NOT VERIFIED.
+- Dropbear had hard-link checks but no host-key owner check in `func_validate_key()`, and `func_ensure_key()` chmodded existing keys before validation. A foreign owner can rewrite a mode-0600 key.
+- This slice adds a shared owner/link validator and direct regressions; it checks effective UID before chmod/key parsing and fails closed on symlink/non-regular paths, malformed metadata and stat/UID errors. Exact Process/AI/XY-C1 pending.
+
 
 ## Verification boundary
 
@@ -106,9 +108,10 @@
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, then inspect exact-SHA watchdog-signal stability, Process lifecycle and AI handoff runs for the NTP failover commit; inspect and repair any failed test/log.
-2. Check whether OpenSSH Process fail-closed #46643374120 and XY-C1 #46642802502 have completed; verify the existing config/key trust tests pass before closing that parallel security slice.
-3. After NTP L2 is green, continue an independent P1 stability/security source fix. Keep `backup/pre-plugin-overhaul-2026-11-14` read-only.
+1. Inspect exact-SHA Process lifecycle and AI runs for Dropbear host-key owner/link validation. Verify current UID passes, foreign owner is rejected before chmod/key parsing, hard links/stat errors/malformed metadata fail closed.
+2. If any test fails, inspect the exact failed job/log and repair the source/test contract without weakening the ownership boundary.
+3. Check XY-C1 Build/TRX/artifact separately; keep the frozen backup branch read-only.
+
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 
