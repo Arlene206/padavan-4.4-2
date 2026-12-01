@@ -78,6 +78,18 @@ count_staged_files(const char *directory, const char *prefix)
 	return count;
 }
 
+
+static void
+write_stage_file(const char *path, mode_t mode)
+{
+	FILE *fp = fopen(path, "w");
+
+	assert(fp != NULL);
+	assert(fputs("staged-credential\n", fp) >= 0);
+	assert(fclose(fp) == 0);
+	assert(chmod(path, mode) == 0);
+}
+
 int
 main(void)
 {
@@ -85,6 +97,7 @@ main(void)
 	char secret[256], victim[256], symlink_path[256];
 	char blocked[256], sentinel[256];
 	char missing_parent[256], linked_parent[256], linked_secret[256];
+	char stale_stage[256], other_stage[256], unsafe_stage[256], stale_link[256];
 	struct stat before, after;
 	struct openvpn_client_secret_cleanup cleanup;
 	mode_t old_umask;
@@ -171,6 +184,46 @@ main(void)
 	assert(cleanup.staged_path[0] == '\0');
 	assert(count_staged_files(directory, "secret.tmp.") == 0);
 	read_exact(secret, "retry-user\nretry-password\n");
+
+
+	/* Next-start cleanup reaps only private temp names for this secret target. */
+	assert(snprintf(stale_stage, sizeof(stale_stage),
+			"%s/secret.tmp.A1b2C3", directory) > 0);
+	assert(snprintf(other_stage, sizeof(other_stage),
+			"%s/other.tmp.A1b2C3", directory) > 0);
+	assert(snprintf(unsafe_stage, sizeof(unsafe_stage),
+			"%s/secret.tmp.D4e5F6", directory) > 0);
+	assert(snprintf(stale_link, sizeof(stale_link),
+			"%s/secret.tmp.G7h8J9", directory) > 0);
+	write_stage_file(stale_stage, S_IRUSR | S_IWUSR);
+	write_stage_file(other_stage, S_IRUSR | S_IWUSR);
+	openvpn_secret_fsync_calls = 0;
+	assert(openvpn_client_secret_cleanup_stale(secret) == 0);
+	errno = 0;
+	assert(access(stale_stage, F_OK) != 0 && errno == ENOENT);
+	assert(access(other_stage, F_OK) == 0);
+	assert(openvpn_secret_fsync_calls == 1U);
+
+	/* Never unlink a matching name if its mode is broader than 0600. */
+	write_stage_file(unsafe_stage, S_IRUSR | S_IWUSR | S_IRGRP);
+	errno = 0;
+	assert(openvpn_client_secret_cleanup_stale(secret) == -1);
+	assert(errno == EPERM);
+	assert(access(unsafe_stage, F_OK) == 0);
+	assert(chmod(unsafe_stage, S_IRUSR | S_IWUSR) == 0);
+	assert(openvpn_client_secret_cleanup_stale(secret) == 0);
+	errno = 0;
+	assert(access(unsafe_stage, F_OK) != 0 && errno == ENOENT);
+
+	/* fstatat uses AT_SYMLINK_NOFOLLOW: suspicious symlinks are left intact. */
+	assert(symlink(victim, stale_link) == 0);
+	errno = 0;
+	assert(openvpn_client_secret_cleanup_stale(secret) == -1);
+	assert(errno == EPERM);
+	assert(lstat(stale_link, &after) == 0 && S_ISLNK(after.st_mode));
+	assert(unlink(stale_link) == 0);
+	assert(unlink(other_stage) == 0);
+	assert(openvpn_client_secret_cleanup_stale(secret) == 0);
 
 	assert(config_file_sync_parent(secret) == 0);
 	assert(snprintf(missing_parent, sizeof(missing_parent),

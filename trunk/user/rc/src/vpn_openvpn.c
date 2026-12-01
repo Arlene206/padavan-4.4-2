@@ -1412,6 +1412,15 @@ openvpn_create_client_conf(const char *conf_file,
 		errno = EINVAL;
 		return 1;
 	}
+	if (openvpn_client_secret_cleanup_stale(CLIENT_ROOT_DIR "/secret") != 0) {
+		int saved_errno = errno ? errno : EIO;
+
+		logmessage(CLIENT_LOG_NAME,
+			   "refusing OpenVPN client configuration while stale credential cleanup fails (errno=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return 1;
+	}
 	i_auth = config->auth_mode;
 	i_atls = config->tls_mode;
 
@@ -2537,6 +2546,13 @@ stop_openvpn_client(void)
 	status = openvpn_tunif_stop(IFNAME_CLIENT_TUN);
 	if (status != 0)
 		return status;
+	status = openvpn_client_secret_cleanup_stale(CLIENT_ROOT_DIR "/secret");
+	if (status != 0) {
+		logmessage(CLIENT_LOG_NAME,
+			   "cannot remove stale OpenVPN credential staging files (errno=%d)",
+			   errno ? errno : EIO);
+		return status;
+	}
 	snprintf(vpnc_scr, sizeof(vpnc_scr), "%s/%s", CLIENT_ROOT_DIR, SCRIPT_OVPN_CLIENT);
 	if (unlink(vpnc_scr) != 0 && errno != ENOENT)
 		return -1;

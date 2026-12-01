@@ -1,3 +1,10 @@
+## 2026-11-30 — Reap orphaned OpenVPN client credential staging files safely
+
+- The OpenVPN client publisher retains a pinned parent descriptor and staged path when bounded unlink/fsync cleanup fails. The client-config caller makes one final retry, then closes the descriptor as the short-lived `rc` process exits; a persistent filesystem error can therefore leave a root-only `secret.tmp.XXXXXX` containing credentials indefinitely. Add a next-start/stop sweep that opens the parent without following symlinks, matches only the exact six-character mkstemp suffix, checks regular-file type, effective-UID ownership, single link and mode 0600 without following candidate symlinks, unlinks relative to the pinned directory and fsyncs after removal. Suspicious names are left untouched and fail closed.
+- Regression covers exact-target cleanup, unrelated target preservation, durable parent fsync, rejection/preservation of permissive files and symlinks. The scan runs before client config generation and after the daemon has stopped. No action result is claimed yet for this commit.
+
+---
+
 ## 2026-11-30 — Fix OpenVPN client credential cleanup declaration placement
 
 - The XY-C1 exact-SHA build for `ea87ab2663d5b36083b2c6af89356437b91bc381` failed in production compilation with `vpn_openvpn.c:1466: 'secret_cleanup' undeclared`. The cleanup object had accidentally been declared inside `openvpn_create_server_conf()` and was referenced in `openvpn_create_client_conf()`; the server-side declaration was unused. Move the object into the client configuration builder and assert in the source contract that it is local to the correct builder and precedes initialization.

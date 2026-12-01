@@ -3,7 +3,9 @@
 
 #include "config_file_sync.h"
 
+#include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,6 +85,113 @@ openvpn_client_secret_cleanup_staged(struct openvpn_client_secret_cleanup *clean
 	cleanup->directory_fd = -1;
 	cleanup->staged_path[0] = '\0';
 	return 0;
+}
+
+
+/*
+ * A process may exit after bounded cleanup retries, so the stack-owned cleanup
+ * descriptor cannot be the only retry path. On the next client lifecycle pass,
+ * remove only the exact private mkstemp names created for this secret file.
+ */
+static inline int
+openvpn_client_secret_cleanup_stale(const char *secret_path)
+{
+	char target_name[PATH_MAX];
+	DIR *directory = NULL;
+	struct dirent *entry;
+	struct stat st;
+	size_t target_length, prefix_length, name_length, i;
+	int directory_fd = -1, scan_fd = -1;
+	int removed = 0, saved_errno = 0;
+
+	directory_fd = config_file_open_parent_dir(
+		secret_path, target_name, sizeof(target_name));
+	if (directory_fd < 0) {
+		if (errno == ENOENT)
+			return 0;
+		return -1;
+	}
+
+	target_length = strlen(target_name);
+	prefix_length = target_length + sizeof(".tmp.") - 1;
+	scan_fd = dup(directory_fd);
+	if (scan_fd < 0)
+		goto failed;
+	if (fcntl(scan_fd, F_SETFD, FD_CLOEXEC) != 0)
+		goto failed;
+	directory = fdopendir(scan_fd);
+	if (!directory)
+		goto failed;
+	scan_fd = -1; /* directory stream owns the duplicated descriptor. */
+
+	for (;;) {
+		errno = 0;
+		entry = readdir(directory);
+		if (!entry) {
+			if (errno != 0)
+				goto failed;
+			break;
+		}
+		if (strncmp(entry->d_name, target_name, target_length) != 0 ||
+		    strncmp(entry->d_name + target_length, ".tmp.", 5) != 0)
+			continue;
+		name_length = strlen(entry->d_name);
+		if (name_length != prefix_length + 6)
+			continue;
+		for (i = prefix_length; i < name_length; ++i) {
+			unsigned char c = (unsigned char)entry->d_name[i];
+			if (!((c >= '0' && c <= '9') ||
+			      (c >= 'a' && c <= 'z') ||
+			      (c >= 'A' && c <= 'Z')))
+				break;
+		}
+		if (i != name_length)
+			continue;
+
+		if (fstatat(directory_fd, entry->d_name, &st,
+			    AT_SYMLINK_NOFOLLOW) != 0) {
+			if (errno == ENOENT)
+				continue;
+			goto failed;
+		}
+		if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() ||
+		    st.st_nlink != 1 ||
+		    (st.st_mode & 07777) != (S_IRUSR | S_IWUSR)) {
+			errno = EPERM;
+			goto failed;
+		}
+		if (config_file_unlink_staged_at(directory_fd, entry->d_name) != 0)
+			goto failed;
+		removed++;
+	}
+
+	if (removed && config_file_sync_fd(directory_fd) != 0)
+		goto failed;
+	if (closedir(directory) != 0) {
+		directory = NULL;
+		goto failed;
+	}
+	directory = NULL;
+	if (close(directory_fd) != 0) {
+		saved_errno = errno ? errno : EIO;
+		directory_fd = -1;
+		errno = saved_errno;
+		return -1;
+	}
+	return 0;
+
+failed:
+	saved_errno = errno ? errno : EIO;
+	if (removed && directory_fd >= 0)
+		(void)config_file_sync_fd(directory_fd);
+	if (directory)
+		(void)closedir(directory);
+	else if (scan_fd >= 0)
+		(void)close(scan_fd);
+	if (directory_fd >= 0)
+		(void)close(directory_fd);
+	errno = saved_errno;
+	return -1;
 }
 
 /* Publish credentials in a pinned, no-follow parent directory. */

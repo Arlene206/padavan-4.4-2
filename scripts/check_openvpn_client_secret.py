@@ -200,6 +200,36 @@ assert "cleanup->directory_fd = directory_fd" in helper
 assert "cleanup->staged_path" in helper
 assert "openvpn_client_secret_cleanup_staged(&secret_cleanup)" in client_conf
 assert "VPN credential staging cleanup remains pending at %s" in client_conf
+
+stale_cleanup = body(helper, "openvpn_client_secret_cleanup_stale(")
+ordered(stale_cleanup, [
+    "config_file_open_parent_dir(",
+    "fdopendir(scan_fd)",
+    "readdir(directory)",
+    "fstatat(directory_fd, entry->d_name, &st,",
+    "AT_SYMLINK_NOFOLLOW",
+    "S_ISREG(st.st_mode)",
+    "st.st_uid != geteuid()",
+    "st.st_nlink != 1",
+    "S_IRUSR | S_IWUSR",
+    "config_file_unlink_staged_at(directory_fd, entry->d_name)",
+    "config_file_sync_fd(directory_fd)",
+], "stale private OpenVPN credential staging cleanup")
+assert "openvpn_client_secret_cleanup_stale(secret)" in test
+assert "secret.tmp.A1b2C3" in test
+assert "secret.tmp.D4e5F6" in test
+assert "secret.tmp.G7h8J9" in test
+assert "AT_SYMLINK_NOFOLLOW" in stale_cleanup
+assert "openvpn_client_secret_cleanup_stale(CLIENT_ROOT_DIR \"/secret\")" in client_conf
+assert client_conf.index("openvpn_client_secret_cleanup_stale(") < client_conf.index("for (i=0; i<4; i++)")
+client_stop = body(source, "int\nstop_openvpn_client(void)")
+ordered(client_stop, [
+    "openvpn_stop_pidfile_process(CLIENT_PID_FILE)",
+    "openvpn_tunif_stop(IFNAME_CLIENT_TUN)",
+    "openvpn_client_secret_cleanup_stale(CLIENT_ROOT_DIR \"/secret\")",
+    "unlink(vpnc_scr)",
+], "OpenVPN client credential cleanup after daemon stop")
+
 assert "openvpn_client_secret_cleanup_staged(&cleanup)" in test
 assert "openvpn_secret_unlink_eacces_remaining = 2U" in test
 assert "saved_errno = errno ? errno : EIO" in helper
