@@ -1,3 +1,11 @@
+## 2026-12-01 — Validate ownership and integrity of existing OpenSSH configuration files
+
+- `func_config_path_check()` rejected symlinks and non-regular paths, but accepted an existing regular `sshd_config` without checking owner, write permissions or hard-link count. SSH configuration controls root authentication and forwarding policy; a foreign-owned mode-0644 file remains writable by its owner and can be changed even though the containing storage directory is root-owned.
+- For existing configuration files, require owner to match validated `id -u`, reject group/other write bits, and require a single hard link. Read `%u:%a:%h` in one stat and fail closed on malformed metadata or stat/UID errors. Preserve a missing-file path so `func_create_config()` can stage and atomically publish the default configuration.
+- Extend direct OpenSSH tests for current-owner 0644 success, foreign owner, group/other writable mode, hard-link count, stat failure, malformed mode and missing config. Exact Process/AI/XY-C1 Actions pending; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Correct the OpenSSH mocked key-stat newline
 
 - Review of the new host-key owner fixture caught an over-escaped `printf` format: the mock emitted the literal characters `\n` after the link count, so the owner/link parser would reject even a valid key fixture.

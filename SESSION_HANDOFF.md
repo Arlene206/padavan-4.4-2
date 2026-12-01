@@ -93,11 +93,11 @@
 
 ## Active task
 
-### Harden OpenSSH private host-key file ownership
+### Validate existing OpenSSH configuration file ownership and integrity
 
-- Host-key storage directory ownership/mode now validates against effective UID; exact Process inventory and fail-closed regression both PASS on SHA `d3bc42da8de6d44c66c2ebea544559783cf66bb1`. MiniUPnP UDP/NFQUEUE/select, 802.1x and AI documentation checks also PASS on that SHA.
-- A second gap remains in `func_validate_host_key()`: it validates file type, nonempty contents, link count, chmod 0600 and parseability, but not file owner. A foreign owner can rewrite their mode-0600 key file and root sshd might load attacker-controlled bytes.
-- Require each key file owner to match validated `id -u`; collect owner/link count in one stat and fail closed on metadata errors. Direct regression covers owned-key success, foreign-owner rejection without chmod side effects and stat failure. A final fixture review caught a double-escaped newline in the mocked `UID:linkcount` output; this test-only follow-up corrects it before the exact rerun. Hardware L4 NOT VERIFIED.
+- The host-key directory owner/mode gate passed exact Process inventory and fail-closed regression on SHA `d3bc42da8de6d44c66c2ebea544559783cf66bb1`.
+- Private host-key file owner validation was committed in `205f40dfa9b4de94acf80e303addc7c0936cafc9`; a follow-up fixture newline correction was committed as `bacffc41ecd39fa6379484c5ba8c5638642a5a6a`. Exact-SHA checks for the key-file owner change are still running; no pass claim yet.
+- A separate trust gap remains: existing `sshd_config` files were type/symlink checked but not owner/mode/link-count checked. As this file controls root authentication policy, require current effective UID, no group/other write bits, and one hard link; metadata failures fail closed. Missing config remains allowed for secure creation.
 
 
 ## Verification boundary
@@ -107,9 +107,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA Process and AI Actions for the OpenSSH host-key owner check; verify foreign-owned keys fail before chmod/ssh-keygen, current-UID keys become mode 0600, and stat errors fail closed. Check XY-C1 Build/TRX/artifact independently.
-2. If any failure, inspect the exact failed job/log and repair source/test behavior without weakening owner or hard-link checks.
-3. Keep the frozen backup branch untouched; continue next independent P1 source fix.
+1. Inspect exact-SHA Process and AI runs for config-file ownership/mode/link validation and host-key file ownership validation; verify current-owner 0644 is accepted, foreign owner/writable/hardlinked config is rejected, stat failures fail closed, and missing config remains creatable. Check XY-C1 build/TRX/artifact independently.
+2. If a failure occurs, inspect exact failed step/log and repair parser or fixture without weakening trust checks.
+3. Keep the frozen backup branch untouched; continue the next independent stability/security source fix.
 
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)

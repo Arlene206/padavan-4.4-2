@@ -10,6 +10,7 @@ sed -n \
 	-e '/^func_storage_dir_check()/,/^}/p' \
 	-e '/^func_storage_dir_prepare()/,/^}/p' \
 	-e '/^func_validate_host_key()/,/^}/p' \
+	-e '/^func_config_path_check()/,/^}/p' \
 	-e '/^sshd_process_start_time()/,/^}/p' \
 	-e '/^func_reload()/,/^}/p' \
 	-e '/^func_stop()/,/^}/p' \
@@ -25,6 +26,17 @@ SSHD_STORAGE_TEST_OWNER=$(id -u)
 SSHD_STORAGE_TEST_STAT_FAIL=0
 stat()
 {
+	if [ "$1" = "-c" ] && [ "$2" = "%u:%a:%h" ] && [ "$3" = "$SSHD_STORAGE_TEST_CONFIG_PATH" ]; then
+		[ "$SSHD_STORAGE_TEST_CONFIG_STAT_FAIL" = "0" ] || return 74
+		if [ -n "$SSHD_STORAGE_TEST_CONFIG_METADATA" ]; then
+			printf '%s\\n' "$SSHD_STORAGE_TEST_CONFIG_METADATA"
+		else
+			actual_mode=$(/usr/bin/stat -c '%a' "$3") || return $?
+			actual_links=$(/usr/bin/stat -c '%h' "$3") || return $?
+			printf '%s:%s:%s\\n' "$SSHD_STORAGE_TEST_CONFIG_OWNER" "$actual_mode" "$actual_links"
+		fi
+		return 0
+	fi
 	if [ "$1" = "-c" ] && [ "$2" = "%u:%h" ] && [ "$3" = "$SSHD_STORAGE_TEST_KEY_PATH" ]; then
 		[ "$SSHD_STORAGE_TEST_KEY_STAT_FAIL" = "0" ] || return 73
 		actual_links=$(/usr/bin/stat -c '%h' "$3") || return $?
@@ -345,6 +357,17 @@ fi
 # Restore the regular stat fixture before testing directory creation.
 stat()
 {
+	if [ "$1" = "-c" ] && [ "$2" = "%u:%a:%h" ] && [ "$3" = "$SSHD_STORAGE_TEST_CONFIG_PATH" ]; then
+		[ "$SSHD_STORAGE_TEST_CONFIG_STAT_FAIL" = "0" ] || return 74
+		if [ -n "$SSHD_STORAGE_TEST_CONFIG_METADATA" ]; then
+			printf '%s\\n' "$SSHD_STORAGE_TEST_CONFIG_METADATA"
+		else
+			actual_mode=$(/usr/bin/stat -c '%a' "$3") || return $?
+			actual_links=$(/usr/bin/stat -c '%h' "$3") || return $?
+			printf '%s:%s:%s\\n' "$SSHD_STORAGE_TEST_CONFIG_OWNER" "$actual_mode" "$actual_links"
+		fi
+		return 0
+	fi
 	if [ "$1" = "-c" ] && [ "$2" = "%u:%a" ] && [ "$3" = "$dir_storage" ]; then
 		actual_mode=$(/usr/bin/stat -c '%a' "$3") || return $?
 		printf '%s:%s\n' "$SSHD_STORAGE_TEST_OWNER" "$actual_mode"
@@ -393,6 +416,76 @@ func_storage_dir_prepare || {
 }
 [ "$(/usr/bin/stat -c '%a' "$dir_storage")" = "755" ] || {
 	echo "new host-key directory did not use the expected 0755 mode" >&2
+	exit 1
+}
+
+# sshd_config controls authentication policy. A foreign owner, writable mode,
+# or hard link lets another principal alter bytes consumed by root sshd.
+sshd_config="$dir_storage/sshd_config.test"
+SSHD_STORAGE_TEST_CONFIG_PATH="$sshd_config"
+SSHD_STORAGE_TEST_CONFIG_OWNER=$(id -u)
+SSHD_STORAGE_TEST_CONFIG_STAT_FAIL=0
+SSHD_STORAGE_TEST_CONFIG_METADATA=
+printf 'PermitRootLogin no\n' > "$sshd_config"
+chmod 644 "$sshd_config"
+func_config_path_check || {
+	echo "rejected current-UID non-writable sshd configuration" >&2
+	exit 1
+}
+
+chmod 666 "$sshd_config"
+if func_config_path_check; then
+	echo "accepted a group/other-writable sshd configuration" >&2
+	exit 1
+fi
+[ "$(/usr/bin/stat -c '%a' "$sshd_config")" = "666" ] || {
+	echo "configuration trust check modified unsafe mode" >&2
+	exit 1
+}
+chmod 644 "$sshd_config"
+
+if [ "$SSHD_STORAGE_TEST_CONFIG_OWNER" = "0" ]; then
+	SSHD_STORAGE_TEST_FOREIGN_CONFIG_OWNER=1
+else
+	SSHD_STORAGE_TEST_FOREIGN_CONFIG_OWNER=0
+fi
+SSHD_STORAGE_TEST_CONFIG_OWNER=$SSHD_STORAGE_TEST_FOREIGN_CONFIG_OWNER
+if func_config_path_check; then
+	echo "accepted sshd configuration owned by a different UID" >&2
+	exit 1
+fi
+SSHD_STORAGE_TEST_CONFIG_OWNER=$(id -u)
+
+SSHD_STORAGE_TEST_CONFIG_METADATA="$(id -u):644:2"
+if func_config_path_check; then
+	echo "accepted a multiply-linked sshd configuration" >&2
+	exit 1
+fi
+SSHD_STORAGE_TEST_CONFIG_METADATA=
+ln "$sshd_config" "$TMP_DIR/sshd_config.alias"
+if func_config_path_check; then
+	echo "accepted an actually multiply-linked sshd configuration" >&2
+	exit 1
+fi
+rm -f "$TMP_DIR/sshd_config.alias"
+
+SSHD_STORAGE_TEST_CONFIG_STAT_FAIL=1
+if func_config_path_check; then
+	echo "accepted sshd configuration after stat failure" >&2
+	exit 1
+fi
+SSHD_STORAGE_TEST_CONFIG_STAT_FAIL=0
+SSHD_STORAGE_TEST_CONFIG_METADATA="$(id -u):888:1"
+if func_config_path_check; then
+	echo "accepted malformed sshd configuration mode" >&2
+	exit 1
+fi
+SSHD_STORAGE_TEST_CONFIG_METADATA=
+
+# Missing configuration is allowed so the start path can create it privately.
+rm -f "$sshd_config"
+func_config_path_check || {
+	echo "rejected a missing sshd configuration path" >&2
 	exit 1
 }
 

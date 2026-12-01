@@ -87,6 +87,66 @@ func_config_path_check()
 		logger -t "sshd" "refusing unsafe configuration path"
 		return 1
 	fi
+	if [ ! -e "$sshd_config" ]; then
+		return 0
+	fi
+	config_owner_mode_links=$(stat -c '%u:%a:%h' "$sshd_config" 2>/dev/null)
+	config_stat_status=$?
+	if [ "$config_stat_status" -ne 0 ]; then
+		logger -t "sshd" "cannot inspect configuration owner/mode/link count (status=$config_stat_status)"
+		return "$config_stat_status"
+	fi
+	case "$config_owner_mode_links" in
+		*:*:*)
+			config_owner=${config_owner_mode_links%%:*}
+			config_mode_links=${config_owner_mode_links#*:}
+			config_mode=${config_mode_links%%:*}
+			config_links=${config_mode_links#*:}
+			;;
+		*)
+			logger -t "sshd" "invalid configuration owner/mode/link metadata"
+			return 2
+			;;
+	esac
+	config_expected_owner=$(id -u 2>/dev/null)
+	config_uid_status=$?
+	if [ "$config_uid_status" -ne 0 ]; then
+		logger -t "sshd" "cannot determine sshd effective user id (status=$config_uid_status)"
+		return "$config_uid_status"
+	fi
+	case "$config_expected_owner" in
+		''|*[!0-9]*)
+			logger -t "sshd" "invalid sshd effective user id while checking configuration"
+			return 2
+			;;
+	esac
+	case "$config_owner" in
+		''|*[!0-9]*)
+			logger -t "sshd" "invalid configuration owner metadata"
+			return 2
+			;;
+	esac
+	if [ "$config_owner" != "$config_expected_owner" ]; then
+		logger -t "sshd" "refusing configuration owned by a different user"
+		return 1
+	fi
+	case "$config_mode" in
+		''|*[!0-7]*|*[2367][0-7]|*[0-7][2367])
+			logger -t "sshd" "refusing group/other-writable or invalid configuration mode"
+			return 1
+			;;
+	esac
+	case "$config_links" in
+		1) ;;
+		''|*[!0-9]*)
+			logger -t "sshd" "invalid configuration link count"
+			return 2
+			;;
+		*)
+			logger -t "sshd" "refusing multiply-linked sshd configuration"
+			return 1
+			;;
+	esac
 	return 0
 }
 
