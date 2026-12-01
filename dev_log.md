@@ -1,3 +1,10 @@
+## 2026-12-01 — Keep the VPN lifecycle checker bound to stop-helper definition
+
+- Exact VPN run #46614116654 on `5135fa159af30973ea1c8fc726f6fc55c96a79d1` passed the new GNU89/ASan/UBSan detached-pppd rollback regression and `check_vpn_client_pppd_start.py`, then failed at `check_vpn_server_lifecycle.py` because a new `stop_vpn_client_ppp()` forward declaration shadowed the real function for the checker's simple body extractor.
+- Remove the exact-signature stop helper prototype, move `vpn_client_pppd_start_rollback()` after the real stop helper, and keep only a split-line callback declaration ahead of its use. This preserves C declaration order while allowing both source contracts to extract the intended function bodies.
+- Parent main `5135fa159af30973ea1c8fc726f6fc55c96a79d1`; exact-head VPN rerun pending. No product behavior change beyond the already-committed failure rollback.
+
+---
 ## 2026-12-01 — Roll back detached PPTP pppd after readiness failure
 
 - The detached PPTP startup added in `b32ca8792e590b87416207cbe44090e31cfecfaf` verified the link PID/start-time identity but returned immediately when readiness timed out, process inventory was UNKNOWN, or the probe wait failed. A detached pppd could therefore remain running after startup reported failure.

@@ -55,7 +55,6 @@
 #define VPNC_PPP_DW_SCRIPT	"/tmp/ppp/ip-down.vpnc"
 
 static int xl2tpd_killed_vpnc = 0;
-static int stop_vpn_client_ppp(int stop_xl2tpd);
 
 static int
 control_xl2tpd(const char *cmd, const char *lac)
@@ -406,22 +405,8 @@ vpn_client_pppd_start_wait(unsigned int seconds, void *context)
 }
 
 static int
-vpn_client_pppd_start_rollback(void *context)
-{
-	const char *pidfile = (const char *)context;
-	int stop_status;
-
-	if (!pidfile || strcmp(pidfile, VPNC_PPP_LINK_PIDFILE) != 0) {
-		errno = EINVAL;
-		return EINVAL;
-	}
-	stop_status = stop_vpn_client_ppp(0);
-	if (stop_status == 0)
-		return 0;
-	if (stop_status > 0)
-		return stop_status;
-	return errno > 0 ? errno : EIO;
-}
+vpn_client_pppd_start_rollback
+	(void *context);
 
 static int
 start_vpn_client_locked(void)
@@ -716,6 +701,24 @@ stop_vpn_client_ppp(int stop_xl2tpd)
 	pidfile_paths[1] = NULL;
 	return kill_services_with_pidfiles(stop_xl2tpd ? svcs : NULL,
 					   pidfile_paths, "pppd", 0, 5, 1);
+}
+
+static int
+vpn_client_pppd_start_rollback(void *context)
+{
+	const char *pidfile = (const char *)context;
+	int stop_status;
+
+	if (!pidfile || strcmp(pidfile, VPNC_PPP_LINK_PIDFILE) != 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	stop_status = stop_vpn_client_ppp(0);
+	if (stop_status == 0)
+		return 0;
+	if (stop_status > 0)
+		return stop_status;
+	return errno > 0 ? errno : EIO;
 }
 
 static int
