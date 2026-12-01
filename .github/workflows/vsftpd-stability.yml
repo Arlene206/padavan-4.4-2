@@ -39,6 +39,8 @@ on:
       - "trunk/user/vsftpd/src/sysutil.c"
       - "trunk/user/vsftpd/src/sysutil.h"
       - "trunk/user/vsftpd/src/tests/sysutil_ftruncate.c"
+      - "trunk/user/vsftpd/src/vsf_sysutil_close_policy.h"
+      - "trunk/user/vsftpd/src/tests/sysutil_close_policy.c"
       - "trunk/user/vsftpd/src/sysdeputil.c"
       - "trunk/user/vsftpd/src/vsf_privsock_fd_policy.h"
       - "trunk/user/vsftpd/src/tests/privsock_fd_policy.c"
@@ -100,6 +102,8 @@ on:
       - "trunk/user/vsftpd/src/sysutil.c"
       - "trunk/user/vsftpd/src/sysutil.h"
       - "trunk/user/vsftpd/src/tests/sysutil_ftruncate.c"
+      - "trunk/user/vsftpd/src/vsf_sysutil_close_policy.h"
+      - "trunk/user/vsftpd/src/tests/sysutil_close_policy.c"
       - "trunk/user/vsftpd/src/sysdeputil.c"
       - "trunk/user/vsftpd/src/vsf_privsock_fd_policy.h"
       - "trunk/user/vsftpd/src/tests/privsock_fd_policy.c"
@@ -204,6 +208,12 @@ jobs:
             trunk/user/vsftpd/src/tests/sysutil_ftruncate.c \
             -o /tmp/vsftpd-sysutil-ftruncate
           /tmp/vsftpd-sysutil-ftruncate
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -iquote trunk/user/vsftpd/src \
+            trunk/user/vsftpd/src/tests/sysutil_close_policy.c \
+            -o /tmp/vsftpd-sysutil-close-policy
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/vsftpd-sysutil-close-policy
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
             -iquote trunk/user/vsftpd/src \
             trunk/user/vsftpd/src/tests/privsock_fd_policy.c \
@@ -1546,4 +1556,35 @@ jobs:
           assert body.index("asus_check_permission_at(p_sess, PERM_WRITE") < body.index("ftp_acl_path_verify_directory_identity(")
           assert body.index("ftp_acl_path_verify_directory_identity(") < body.index("ftp_acl_path_stat_entry_at(parent_fd, leaf, &entry_stat)") < body.rindex("ftp_acl_path_verify_directory_identity(")
           print("VSFTPD upload-candidate descriptor identity contract: PASS")
+          PY
+      - name: Verify Linux close(EINTR) is never retried
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/vsftpd/src/sysutil.c").read_text()
+          policy = Path("trunk/user/vsftpd/src/vsf_sysutil_close_policy.h").read_text()
+          test = Path("trunk/user/vsftpd/src/tests/sysutil_close_policy.c").read_text()
+          start = source.index("vsf_sysutil_close(int fd)")
+          brace = source.index("{", start)
+          depth = 0
+          end = brace
+          while end < len(source):
+              if source[end] == "{":
+                  depth += 1
+              elif source[end] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      break
+              end += 1
+          body = source[brace + 1:end]
+          assert body.count("close(fd)") == 1
+          assert "while" not in body and "continue;" not in body
+          assert "vsf_sysutil_close_is_terminal(retval, saved_errno)" in body
+          assert body.index("vsf_sysutil_close_is_terminal") < body.index("vsf_sysutil_check_pending_actions")
+          assert "close_result == 0" in policy
+          assert "close_error == EINTR" in policy
+          assert "test_linux_close_eintr_does_not_retry_reused_descriptor" in test
+          assert "fcntl(replacement_fd, F_GETFD) >= 0" in test
+          print("VSFTPD Linux close(EINTR) no-retry source contract: PASS")
           PY

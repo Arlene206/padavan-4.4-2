@@ -19,6 +19,7 @@
 #include "utility.h"
 #include "tunables.h"
 #include "sysdeputil.h"
+#include "vsf_sysutil_close_policy.h"
 
 /* Padavan */
 #include "asus_ext.h"
@@ -1236,20 +1237,17 @@ vsf_sysutil_dupfd2(int old_fd, int new_fd)
 void
 vsf_sysutil_close(int fd)
 {
-  while (1)
-  {
-    int retval = close(fd);
-    if (retval != 0)
-    {
-      if (errno == EINTR)
-      {
-        vsf_sysutil_check_pending_actions(kVSFSysUtilUnknown, 0, 0);
-        continue;
-      }
-      die("close");
-    }
-    return;
-  }
+  int retval = close(fd);
+  int saved_errno = errno;
+
+  /*
+   * Linux releases the descriptor before close() can report EINTR. Retrying
+   * could close an unrelated descriptor that reused the same number.
+   */
+  if (!vsf_sysutil_close_is_terminal(retval, saved_errno))
+    die("close");
+  if (retval != 0)
+    vsf_sysutil_check_pending_actions(kVSFSysUtilUnknown, 0, 0);
 }
 
 int
