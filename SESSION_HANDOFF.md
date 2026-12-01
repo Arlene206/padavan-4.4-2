@@ -67,17 +67,17 @@
 - Host GNU89/Werror/ASan/UBSan bridge policy regression passed after correcting its mock bookkeeping on exact SHA `edb1adf75ebea71679d18c77e7f24b6aa90df61c`. WAN route source contract passed on `c020161c556c9fb177c3aaa0bf31d0cb55c66c9b` (#46596464935); Process lifecycle and AI checker alignment landed in `36be4c21d628ab0876d7c9bff07fc0c7b5118af0`.
 - L3 is confirmed for the production switch fail-closed source SHA `0c3b52b30c7b2a7acf8ba421ab9329ae3c275283`: XY-C1 #46595867949 SUCCESS, including firmware production-input detection, XY-C1 Build, TRX verification and artifact upload. Artifact `XY-C1-firmware-0c3b52b30c7b2a7acf8ba421ab9329ae3c275283` (ID 15462161438, 12,882,352 bytes). This does not include later runtime WAN-restore commit `404445c513eea80256d83690d1868c69add51827`.
 
-## Active task — Fix checker variable binding and verify runtime WAN-PHY restoration
+## Closed slice — Runtime WAN PHY restoration after successful VLAN reconfiguration
 
-- The runtime VLAN path now calls `rc_bridge_vlan_topology_restore_wan()` after successful `switch_config_vlan(0)`; failure is propagated, WAN quiesce is retried, and PVID/full-WAN restart is skipped on error. Startup remains quiesced until the full switch setup is complete.
-- Exact SHA `404445c513eea80256d83690d1868c69add51827`: Process lifecycle #46597531545 PASS; WAN DHCP callback #46597531687 PASS; AI handoff #46597531351 PASS. WAN route #46597531462 FAILED only in `scripts/check_wan_vlan_setup.py`: the new assertion looked for the runtime restore test in `bridge_test` (the unrelated shared-bridge membership test), while `bridge_init_test` is the loaded `tests/bridge_init_policy.c` content. The C bridge/VLAN test itself passed under GNU89/Werror/ASan/UBSan in that job.
-- A bounded checker-only correction changes that assertion to `bridge_init_test`; exact-head WAN route rerun is pending. XY-C1 #46597531501 on `404445c` is IN_PROGRESS; it must verify Build/TRX/artifact for runtime WAN restoration.
+- `restart_switch_config_vlan()` now restores the WAN PHY only after `switch_config_vlan(0)` succeeds. Restore failures are returned as the operation result, trigger a WAN-quiesce retry, and prevent PVID-triggered full WAN restart; startup still powers all ports only after complete switch setup.
+- The GNU89/Werror/ASan/UBSan C policy tests cover restore success, failed topology, missing callback and restore ioctl failure. Process inventory/lifecycle #46597531545 on `404445c513eea80256d83690d1868c69add51827` PASS; WAN DHCP callback #46597531687 PASS; AI handoff #46597531351 PASS.
+- WAN route #46597531462 then failed at the source checker only. The test fixture name was corrected in `b9f8b22b00392ec1f7fd2ed0459ae0170600b88c`, but the checker also incorrectly read `bridge_config_policy.h` for the new `rc_bridge_vlan_topology_restore_wan()` function; it is defined in `bridge_init_policy.h`. This follow-up corrects the last stale binding. The production source and fault-injection C tests passed.
+- XY-C1 #46597531501 and NVRAM audit #46597531574 were still IN_PROGRESS at the last poll on source SHA `404445c513eea80256d83690d1868c69add51827`. The earlier production-source XY-C1 #46595867949 completed Build, TRX verification and artifact upload PASS on SHA `0c3b52b30c7b2a7acf8ba421ab9329ae3c275283`; that predates runtime WAN restore. Physical switch L4 remains NOT VERIFIED.
 
-## Verification boundary
+## Active task — Finish WAN VLAN checker repair and resume ZeroTier route-inventory hardening
 
-- Runtime WAN restore is a follow-up correction to the first fail-closed transaction. New C regression covers successful power-on, refusing restoration after topology failure, missing callback, and power-on failure. Process lifecycle source-contract workflow passed on exact `404445c`.
-- XY-C1 #46595867949 is L3 PASS only for production source SHA `0c3b52b`. Do not infer L3 for `404445c` until #46597531501 Build, TRX validation and artifact upload all pass.
-- Physical MTK/RTL8367 switch operation remains L4 NOT VERIFIED.
+- Correct the runtime WAN restore contract to inspect `bridge_init_policy.h`, not the unrelated `bridge_config_policy.h`. No production changes are needed.
+- Then resume the independent ZeroTier shell-pipeline status-loss slice: preserve `ip route` command failure before AWK parsing, abort legacy no-checkpoint firewall cleanup/stop on UNKNOWN, and add regressions proving no rule edits, signals or persistent state loss.
 
 ## Exact first action for the next GPT
 

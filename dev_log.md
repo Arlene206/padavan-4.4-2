@@ -1,3 +1,11 @@
+## 2026-12-01 — Bind runtime WAN PHY restore contract to the correct policy header
+
+- Exact SHA `404445c513eea80256d83690d1868c69add51827`: WAN route #46597531462 completed all host C policy tests and earlier source contracts before failing at the final runtime WAN restore assertion. The next main checker correction `b9f8b22b00392ec1f7fd2ed0459ae0170600b88c` fixed the assertion's test fixture variable but left the production policy lookup bound to `bridge_policy` (`bridge_config_policy.h`). The helper is defined in `bridge_init_policy.h` and loaded as `bridge_init_policy`.
+- Update all three policy-function checks to read `bridge_init_policy`. This is the final stale checker reference; no production source or test fixture change.
+- Exact-head WAN route, Process, AI, XY-C1 and NVRAM results are pending/follow up on the relevant source SHA. No new hardware L4 claim.
+
+---
+
 ## 2026-12-01 — Fix WAN VLAN checker binding for runtime restore regression
 
 - Exact main SHA `404445c513eea80256d83690d1868c69add51827`: the bridge/VLAN C regression compiled and passed with GNU89/Werror plus ASan/UBSan; Process lifecycle #46597531545, WAN DHCP callback #46597531687 and AI handoff #46597531351 also PASS.

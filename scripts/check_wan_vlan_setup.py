@@ -402,9 +402,9 @@ require("wan_quiesce_status = phy_ports_wan_power(0);" in switch_restart and
         switch_restart.index("if (operation_status != 0)", runtime_wan_restore) <
         switch_restart.index("pvid_wan_after = phy_vlan_pvid_wan_get();"),
         "runtime VLAN apply must restore WAN only after success, retry quiesce on failure, and skip PVID restart on error")
-require("rc_bridge_vlan_topology_restore_wan" in bridge_policy and
-        "if (topology_status != 0)" in bridge_policy and
-        "return power_wan(1);" in bridge_policy and
+require("rc_bridge_vlan_topology_restore_wan" in bridge_init_policy and
+        "if (topology_status != 0)" in bridge_init_policy and
+        "return power_wan(1);" in bridge_init_policy and
         "test_runtime_vlan_restore_reenables_wan_only_after_success" in bridge_init_test,
         "runtime WAN PHY restoration must be checked and covered by host failure-injection tests")
 require("test_vlan_topology_stops_at_first_failed_rule_without_bridge_transition" in bridge_init_test and
