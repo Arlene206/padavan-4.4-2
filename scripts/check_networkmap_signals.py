@@ -424,7 +424,7 @@ for token in (
     "networkmap RFC 3021 /31 peer scan selection: PASS",
 ):
     assert token in arp_test, token
-assert "static unsigned int scan_rfc3021_peer;" in source
+assert "static uint32_t scan_rfc3021_peer;" in source
 assert "static int scan_rfc3021_peer_valid;" in source
 init = function_body(source, "nmap_init(void)")
 assert "scan_rfc3021_peer_valid = 0;" in init

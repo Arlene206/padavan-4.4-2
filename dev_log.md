@@ -1,9 +1,16 @@
+## 2026-12-01 — Tighten RFC 3021 scan state typing and completion diagnostics
+
+- The /31 peer output now uses the exact `uint32_t` type consumed by the policy helper. Corrected the new one-time scan-completion debug string to retain the normal newline escape rather than printing a literal backslash-n.
+- This is a narrow follow-up to `eb272a7abb23e2cf3407f3bef2e58832207c2b70`; scan selection and state transitions are unchanged. Exact-SHA Actions for the follow-up are pending.
+
+---
+
 ## 2026-12-01 — Restore networkmap peer discovery on RFC 3021 /31 links
 
 - The existing ARP receive policy and unit tests accepted both /31 endpoints, but `nmap_iterate()` scanned host indices with `1 <= index < host_mask`. With `host_mask == 1`, the scan ended before sending any request, so a /31 LAN never discovered its only peer. A /32 correctly has no second endpoint.
 - Added an explicit /31 peer selector, a one-probe scan followed by the existing two-second receive window, and regression tests for both endpoint orientations, non-/31 no-op behavior and malformed arguments. The networkmap source checker now verifies the production call path. Generic subnet scan behavior is unchanged.
 - The firewall source/test review continued on main through the VTS read hardening; its exact-SHA follow-up workflow correction is being verified independently. This networkmap slice is independent of those Actions.
-- Commit SHA and exact-SHA test/build results will be added in the next handoff checkpoint. No physical-router/L4 claim is made.
+- Primary implementation commit: `eb272a7abb23e2cf3407f3bef2e58832207c2b70`; a type/diagnostic-only follow-up is recorded immediately below. Exact-SHA CI is pending. No physical-router/L4 claim is made.
 
 ---
 

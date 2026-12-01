@@ -43,7 +43,7 @@ static struct in_addr my_ipmask;
 unsigned int scan_now = 0;
 static unsigned int scan_max = NUM_CLIENTS_SCAN - 1;
 static unsigned int scan_net = 0xC0A80A00;
-static unsigned int scan_rfc3021_peer;
+static uint32_t scan_rfc3021_peer;
 static int scan_rfc3021_peer_valid;
 static volatile int scan_block = 0;
 static int networkmap_fullscan = 1;
@@ -871,7 +871,7 @@ nmap_iterate(void)
 					return -1;
 				networkmap_fullscan = 0;
 				nvram_set_int_temp("networkmap_fullscan", 0);
-				NMP_DEBUG("fullscan complete!\\n");
+				NMP_DEBUG("fullscan complete!\n");
 			}
 		} else {
 			scan_now++;
