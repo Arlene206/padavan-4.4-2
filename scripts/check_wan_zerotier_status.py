@@ -136,7 +136,12 @@ route_state_load = body(ZEROTIER_SCRIPT, "zerotier_static_route_state_load()")
 route_state_save = body(ZEROTIER_SCRIPT, "zerotier_static_route_state_save()")
 route_state_mark = body(ZEROTIER_SCRIPT, "zerotier_static_route_state_mark_owned()")
 route_state_remove = body(ZEROTIER_SCRIPT, "zerotier_static_route_state_remove_pending()")
-zero_route_body = body(ZEROTIER_SCRIPT, "zero_route()")
+# The generic body() scanner uses C lexical rules. Shell command
+# substitutions may nest quotes, so bound this POSIX-shell function by its
+# next function declaration instead of parsing it as C.
+zero_route_start = ZEROTIER_SCRIPT.index("zero_route() {")
+zero_route_end = ZEROTIER_SCRIPT.index("\nstart_zero() {", zero_route_start)
+zero_route_body = ZEROTIER_SCRIPT[zero_route_start:zero_route_end]
 append = body(ZEROTIER_SCRIPT, "zerotier_add_firewall_rule()")
 require(
     start_zero.index("zerotier_static_route_state_preflight_cleanup")
@@ -174,8 +179,11 @@ require(
     and 'removed != 1' in route_state_remove
     and 'zerotier_static_route_state_mark_owned "$zero_ip" "$zero_route"' in zero_route_body
     and 'if [ "$zt_route_record_state" = P ]; then' in zero_route_body
-    and 'zerotier_static_route_state_remove_pending "$zero_ip" "$zero_route"' in zero_route_body,
-    "only a successful route add may promote a pending ZeroTier tuple to owned state",
+    and 'zerotier_static_route_state_remove_pending "$zero_ip" "$zero_route"' in zero_route_body
+    and 'zt_route_add_confirmed_tuple="$zero_ip $zero_route"' in zero_route_body
+    and '[ "${zt_route_add_confirmed_tuple:-}" = "$zero_ip $zero_route" ]' in zero_route_body
+    and 'zt_route_record_state=A' in zero_route_body,
+    "only a successful add in this process may promote the exact pending tuple during rollback",
 )
 require(
     "failed add attempted to delete an unconfirmed route" in ZEROTIER_TEST
@@ -183,7 +191,10 @@ require(
     and "pending exact match is unowned" in ZEROTIER_TEST
     and "pending route cleanup stopped the managed daemon" in ZEROTIER_TEST
     and "pending route cleanup signalled the managed daemon" in ZEROTIER_TEST
-    and "if stop_zero; then" in ZEROTIER_TEST,
+    and "if stop_zero; then" in ZEROTIER_TEST
+    and "same-invocation rollback leaked a route after ownership promotion failed" in ZEROTIER_TEST
+    and "same-invocation rollback retained a resolved ownership manifest" in ZEROTIER_TEST
+    and "ZT_ROUTE_STATE_MV_CALLS" in ZEROTIER_TEST,
     "static-route EEXIST race regression must exercise stop_zero and preserve the running daemon",
 )
 start_preflight_at = start_zero.index("if ! zerotier_static_route_state_preflight_cleanup; then")
