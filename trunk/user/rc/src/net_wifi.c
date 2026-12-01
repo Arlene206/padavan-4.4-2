@@ -1430,18 +1430,30 @@ update_vga_clamp_wl(int first_call)
 {
 #if BOARD_HAS_5G_RADIO
 #if defined (USE_WID_5G) && (USE_WID_5G==7612)
-	int i_val;
+	int i_val, read_status, command_status;
 	const char *wifname;
 
 	wifname = find_wlan_if_up(1);
 	if (!wifname)
 		return;
 
-	i_val = nvram_wlan_get_int(1, "VgaClamp");
+	read_status = wireless_nvram_get_int_status("wl_VgaClamp", &i_val);
+	if (read_status != 0) {
+		errno = read_status;
+		logmessage(LOGNAME,
+			   "5GHz VgaClamp update deferred: cannot read NVRAM value (status=%d)",
+			   read_status);
+		return;
+	}
 	if (i_val == 0 && first_call)
 		return;
 
-	doSystem("iwpriv %s set %s=%d", wifname, "VgaClamp", i_val);
+	command_status = doSystem("iwpriv %s set %s=%d",
+				  wifname, "VgaClamp", i_val);
+	if (!wireless_radio_status_success(command_status))
+		logmessage(LOGNAME,
+			   "5GHz VgaClamp driver update failed (status=%d)",
+			   command_status);
 #endif
 #endif
 }
@@ -1450,18 +1462,30 @@ void
 update_vga_clamp_rt(int first_call)
 {
 #if defined (USE_WID_2G) && (USE_WID_2G==7602 || USE_WID_2G==7612)
-	int i_val;
+	int i_val, read_status, command_status;
 	const char *wifname;
 
 	wifname = find_wlan_if_up(0);
 	if (!wifname)
 		return;
 
-	i_val = nvram_wlan_get_int(0, "VgaClamp");
+	read_status = wireless_nvram_get_int_status("rt_VgaClamp", &i_val);
+	if (read_status != 0) {
+		errno = read_status;
+		logmessage(LOGNAME,
+			   "2.4GHz VgaClamp update deferred: cannot read NVRAM value (status=%d)",
+			   read_status);
+		return;
+	}
 	if (i_val == 0 && first_call)
 		return;
 
-	doSystem("iwpriv %s set %s=%d", wifname, "VgaClamp", i_val);
+	command_status = doSystem("iwpriv %s set %s=%d",
+				  wifname, "VgaClamp", i_val);
+	if (!wireless_radio_status_success(command_status))
+		logmessage(LOGNAME,
+			   "2.4GHz VgaClamp driver update failed (status=%d)",
+			   command_status);
 #endif
 }
 

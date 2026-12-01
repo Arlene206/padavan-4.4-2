@@ -1906,3 +1906,45 @@ jobs:
 
           print("Bridge multicast-to-unicast checked NVRAM contract: PASS")
           PY
+
+ 
+      - name: Verify VgaClamp driver updates use checked NVRAM state
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/net_wifi.c").read_text()
+
+          def function_body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          for signature, key, band in (
+              ("update_vga_clamp_wl(int first_call)", "wl_VgaClamp", "5GHz"),
+              ("update_vga_clamp_rt(int first_call)", "rt_VgaClamp", "2.4GHz"),
+          ):
+              body = function_body(source, signature)
+              compact = "".join(body.split())
+              read = f'wireless_nvram_get_int_status("{key}",&i_val)'
+              error = "if(read_status!=0)"
+              driver = 'doSystem("iwpriv%sset%s=%d",wifname,"VgaClamp",i_val)'
+              assert read in compact
+              assert error in compact and "return;" in compact
+              assert "nvram_wlan_get_int" not in body
+              assert driver in compact
+              assert compact.index(read) < compact.index(error) < compact.index(driver)
+              assert "wireless_radio_status_success(command_status)" in compact
+              assert f"{band} VgaClamp update deferred" in body
+              assert f"{band} VgaClamp driver update failed" in body
+
+          print("VgaClamp checked NVRAM and driver-result contract: PASS")
+          PY

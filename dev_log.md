@@ -1,3 +1,11 @@
+## 2026-12-01 — Preserve VgaClamp configuration on NVRAM read errors
+
+- The 5GHz and 2.4GHz VgaClamp update routines used lossy nvram_wlan_get_int() and could send a false zero to iwpriv when the NVRAM backend failed.
+- Both now read wl_VgaClamp/rt_VgaClamp using wireless_nvram_get_int_status(), log and skip the driver update on read errors, and report iwpriv command failures rather than silently ignoring them.
+- Added a Wireless source-contract step for checked read ordering and driver-result handling. Exact inherited Wireless #46763888188 PASS for the prior guest/M2U slice; exact XY-C1 #46763579776 remains in progress at Build.
+
+---
+
 ## 2026-12-01 — Update guest isolation checker for checked M2U configuration
 
 - Exact Wireless #46763579831 failed in scripts/check_guest_lan_isolation_status.py at the obsolete assertion requiring a raw nvram_wlan_get_int result to be passed directly to brport_set_m2u.
