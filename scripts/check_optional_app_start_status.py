@@ -241,7 +241,7 @@ def check_vlmcsd():
         state.write_text("absent")
         starts = base / "starts.log"
         sleeps = base / "sleeps.log"
-        kill_log = base / "killall.log"
+        signal_log = base / "signals.log"
         executable(bin_dir / "vlmcsd", """#!/bin/sh
 echo "$*" >> "$MOCK_START_LOG"
 status="${MOCK_LAUNCH_STATUS:-0}"
@@ -249,10 +249,20 @@ status="${MOCK_LAUNCH_STATUS:-0}"
 [ -n "${MOCK_START_STATE:-}" ] && echo "$MOCK_START_STATE" > "$MOCK_STATE_FILE"
 exit 0
 """)
+        proc_root = base / "proc"
+        proc_one = proc_root / "1"
+        proc_one.mkdir(parents=True)
+        proc_stat_fields = " ".join(["0"] * 18 + ["1000"])
+        (proc_one / "stat").write_text(
+            f"1 (init) S {proc_stat_fields}\\n"
+        )
         executable(bin_dir / "pidof", """#!/bin/sh
 case "$(cat "$MOCK_STATE_FILE")" in
-    running) echo 123; exit 0 ;;
-    absent) exit 1 ;;
+    running)
+        mkdir -p "$PL_PROC_ROOT/123"
+        printf '123 (vlmcsd) S %s\\n' "$MOCK_PROC_STAT_FIELDS" > "$PL_PROC_ROOT/123/stat"
+        echo 123; exit 0 ;;
+    absent) rm -rf "$PL_PROC_ROOT/123"; exit 1 ;;
     unknown) exit 2 ;;
     *) exit 2 ;;
 esac
@@ -261,15 +271,32 @@ esac
 echo "$1" >> "$MOCK_SLEEP_LOG"
 exit "${MOCK_SLEEP_STATUS:-0}"
 """)
-        executable(bin_dir / "killall", """#!/bin/sh
-echo "$*" >> "$MOCK_KILL_LOG"
-case " $* " in
-    *" -9 "*) next_state="$MOCK_KILL_STATE" ;;
-    *) next_state="$MOCK_TERM_STATE" ;;
-esac
-echo "$next_state" > "$MOCK_STATE_FILE"
-exit "${MOCK_KILLALL_STATUS:-0}"
-""")
+        lifecycle_wrapper = base / "process_lifecycle_test.sh"
+        lifecycle_wrapper.write_text(
+            '. "' + str(PROCESS_LIFECYCLE_LIB) + '" || exit 127\\n'
+            + """pl_signal_pid()
+{
+    [ "$#" -eq 2 ] || return 2
+    signal_name="$1"
+    target_pid="$2"
+    printf '%s:%s\\n' "$signal_name" "$target_pid" >> "$MOCK_SIGNAL_LOG"
+    case "$signal_name" in
+        TERM) next_state="$MOCK_TERM_STATE" ;;
+        KILL) next_state="$MOCK_KILL_STATE" ;;
+        *) return 2 ;;
+    esac
+    printf '%s\\n' "$next_state" > "$MOCK_STATE_FILE"
+    case "$next_state" in
+        absent) rm -rf "$PL_PROC_ROOT/$target_pid" ;;
+        running)
+            mkdir -p "$PL_PROC_ROOT/$target_pid"
+            printf '%s (vlmcsd) S %s\\n' "$target_pid" "$MOCK_PROC_STAT_FIELDS" > "$PL_PROC_ROOT/$target_pid/stat" ;;
+        *) return 2 ;;
+    esac
+    return "$MOCK_SIGNAL_STATUS"
+}
+"""
+        )
         log = base / "logger.log"
         env = os.environ.copy()
         env.update({
@@ -277,13 +304,15 @@ exit "${MOCK_KILLALL_STATUS:-0}"
             "MOCK_LOG": str(log),
             "MOCK_START_LOG": str(starts),
             "MOCK_SLEEP_LOG": str(sleeps),
-            "MOCK_KILL_LOG": str(kill_log),
+            "MOCK_SIGNAL_LOG": str(signal_log),
             "MOCK_STATE_FILE": str(state),
             "MOCK_LAUNCH_STATUS": "23",
-            "MOCK_KILLALL_STATUS": "0",
+            "MOCK_SIGNAL_STATUS": "0",
             "MOCK_TERM_STATE": "absent",
             "MOCK_KILL_STATE": "absent",
-            "PROCESS_LIFECYCLE_LIB": str(PROCESS_LIFECYCLE_LIB),
+            "MOCK_PROC_STAT_FIELDS": proc_stat_fields,
+            "PL_PROC_ROOT": str(proc_root),
+            "PROCESS_LIFECYCLE_LIB": str(lifecycle_wrapper),
         })
 
         # The detached launcher must preserve its own failure status.
@@ -345,23 +374,25 @@ exit "${MOCK_KILLALL_STATUS:-0}"
         assert "could not be verified" in log.read_text()
         assert len(sleeps.read_text().splitlines()) == 1
 
-        # Stop must wait for the verified postcondition, even if killall reports a signal error.
+        # Stop must wait for the verified postcondition, even if the
+        # PID-scoped signal primitive reports an error after the process exits.
         log.write_text("")
         state.write_text("running")
         env["MOCK_TERM_STATE"] = "absent"
-        env["MOCK_KILLALL_STATUS"] = "17"
+        env["MOCK_SIGNAL_STATUS"] = "17"
         stopped = run(["/bin/sh", str(VLM_SCRIPT), "stop"], env)
         assert stopped.returncode == 0, stopped.stderr
         assert state.read_text().strip() == "absent"
         assert "stopped." in log.read_text()
-        assert len(kill_log.read_text().splitlines()) == 1
+        assert signal_log.read_text().splitlines() == ["TERM:123"]
 
         # A failed stop must prevent restart from launching a second daemon.
         log.write_text("")
         state.write_text("running")
         env["MOCK_TERM_STATE"] = "running"
         env["MOCK_KILL_STATE"] = "running"
-        env["MOCK_KILLALL_STATUS"] = "0"
+        env["MOCK_SIGNAL_STATUS"] = "0"
+        signal_log.write_text("")
         starts_before = len(starts.read_text().splitlines())
         restart = run(["/bin/sh", str(VLM_SCRIPT), "restart"], env)
         assert restart.returncode == 1, (
@@ -371,6 +402,7 @@ exit "${MOCK_KILLALL_STATUS:-0}"
             "vlmcsd restart launched after stop postcondition failed"
         )
         assert "restart aborted" in log.read_text()
+        assert signal_log.read_text().splitlines() == ["TERM:123", "KILL:123"]
 
 
 def check_rc_optional_daemon_enable_reads():

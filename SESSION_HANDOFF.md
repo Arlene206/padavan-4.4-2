@@ -120,13 +120,13 @@
 
 ## Active task
 
-### P1 — Close SCUTClient rollback fixture PID-snapshot timing in all scenarios
+### P1 — Convert VLMCSd lifecycle regression to PID-scoped process fixtures
 
-- Production SCUTClient stop logic and the shared PID/start-time helper remain unchanged. Exact-main SCUT watchdog #46727297597, legacy-wrapper #46727297165 and AI handoff #46727296996 passed on `59330344bf90c3404f2d4363d3e3685ca1f1f41e`.
-- Commit `232a38c4960d4b13ea0eb44af128c50641ea7fb3` moved the late-child test trigger from pidof call 12 to call 11. Exact-head Process #46728482808 advanced beyond the former late-child ABSENT assertion and failed later in the stubborn-process rollback at its expected incomplete-rollback log assertion.
-- The remaining stubborn-process case had the same stale call-12 trigger. After the initial state lookup (calls 1–2) and four readiness probes (calls 3–10), rollback's process snapshot begins at call 11. Scheduling appearance on call 12 makes the helper return UNKNOWN before capturing PID 123, so TERM/KILL never exercise the captured snapshot.
-- THIS COMMIT moves the stubborn-process trigger to call 11 too. Expected behavior remains: TERM and KILL target the same verified PID/start-time snapshot, process remains RUNNING, primary readiness failure is preserved, and rollback reports incomplete. Exact-head Process validation pending; no local checkout.
-- XY-C1 #46725281871 remains Build/TRX/artifact PASS for unchanged production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474`. This slice remains test/checker/docs-only; physical hardware L4 unverified.
+- On exact SHA `9d08221fecb0c2ff799f9f2459fb3f5bde2b4519`, Process #46729095828 passed `check_scutclient()` including both late-child and stubborn-process TERM/KILL rollback cases, then failed in `check_vlmcsd()` line 354 at the stop postcondition.
+- VLMCSd production already delegates stop to shared `pl_stop_named`; its checker still used a name-wide `killall` double and returned synthetic PID 123 without a matching procfs stat identity. The helper correctly refused to signal a PID whose comm/start-time could not be verified.
+- THIS COMMIT replaces the obsolete fixture with the real process helper, private synthetic procfs records for PID 1 and PID 123, a test-only `pl_signal_pid()` override, and exact TERM:123 / TERM:123→KILL:123 assertions. The signal-error test removes the process before returning status 17, proving final ABSENT controls stop success.
+- On the parent SHA, AI handoff #46729095205, MiniUPnP UDP/select/NFQUEUE #46729094791/#46729094817/#46729094815 and 802.1x #46729094787 passed. Exact-head Process validation for this fixture is pending; no local checkout.
+- XY-C1 #46725281871 remains Build/TRX/artifact PASS for unchanged production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474`; this slice changes checker/docs only. Physical hardware L4 remains unverified.
 
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
@@ -195,10 +195,10 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process umbrella; verify both late-child and stubborn-process rollback scenarios make the synthetic process visible on pidof call 11, the first rollback snapshot after calls 1–10 cover initial state and readiness probes.
-2. Confirm late-child path delivers TERM and reaches ABSENT; stubborn path delivers TERM then KILL to the captured PID/start-time tuple and reports incomplete rollback while the process remains RUNNING.
-3. Require Process, SCUT watchdog, legacy-wrapper and AI handoff workflows to pass on the same exact head. Do not relax PID identity or UNKNOWN gates.
-4. Reuse XY-C1 #46725281871 only for unchanged production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` (Build/TRX/artifact PASS). Physical L4 remains unverified. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` SHA `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
+1. Inspect exact-head Process umbrella after the VLMCSd fixture sources the real helper with synthetic PID/start-time records. Confirm the signal-error/final-ABSENT case passes and a stubborn restart logs TERM:123 then KILL:123 without launching a replacement.
+2. Fix the next first failing integration step from Actions, preserving process identity checks, bounded waits and fail-closed UNKNOWN handling.
+3. Require Process, SCUT watchdog, legacy-wrapper and AI handoff checks to pass on one exact head. XY-C1 #46725281871 is reusable only for unchanged production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` (Build/TRX/artifact PASS); physical L4 remains unverified.
+4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` SHA `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
 
 ## Mandatory handoff checkpoint
 

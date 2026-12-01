@@ -1,3 +1,11 @@
+## 2026-12-01 — Replace VLMCSd killall mock with PID-scoped lifecycle fixture
+
+- Process #46729095828 on exact SHA `9d08221fecb0c2ff799f9f2459fb3f5bde2b4519` passed the SCUTClient lifecycle tests after the call-11 snapshot corrections, then failed in `check_vlmcsd()` at the stop postcondition.
+- VLMCSd production already calls shared `pl_stop_named`, but its checker mocked name-wide `killall` and supplied PID 123 without a matching procfs record. The helper correctly refused to signal an identity it could not verify.
+- This test-only repair uses the real lifecycle helper with private synthetic procfs records and a test-only `pl_signal_pid()` override. It asserts stop sends TERM only to PID 123 and a stubborn restart sends TERM then KILL to that same captured PID. Exact-head Process validation pending; production firmware inputs unchanged and XY-C1 Build/TRX/artifact evidence remains bound to SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474`.
+
+---
+
 ## 2026-12-01 — Align stubborn-process rollback fixture with PID snapshot boundary
 
 - Exact Process run #46728482808 on `232a38c4960d4b13ea0eb44af128c50641ea7fb3` progressed past the late-child ABSENT assertion fixed in its parent, then failed in the subsequent stubborn-process rollback assertion (expected incomplete rollback log).
