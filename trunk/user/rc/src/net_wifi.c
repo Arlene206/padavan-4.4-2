@@ -2876,18 +2876,22 @@ wireless_radio_interface_state_checked(const char *ifname, int *is_up)
 					      ENODEV, IFF_UP, is_up);
 }
 
-#if BOARD_HAS_5G_RADIO
+#if BOARD_HAS_5G_RADIO && !defined(USE_IWPRIV_RADIO_5G)
 static const char *const wireless_radio_wl_interfaces[] = {
 	IFNAME_5G_MAIN, IFNAME_5G_GUEST, IFNAME_5G_APCLI,
 	IFNAME_5G_WDS0, IFNAME_5G_WDS1, IFNAME_5G_WDS2, IFNAME_5G_WDS3
 };
 #endif
 
+#if !defined(USE_IWPRIV_RADIO_2G) && !defined(USE_RT3352_MII)
 static const char *const wireless_radio_rt_interfaces[] = {
 	IFNAME_2G_MAIN, IFNAME_2G_GUEST, IFNAME_2G_APCLI,
 	IFNAME_2G_WDS0, IFNAME_2G_WDS1, IFNAME_2G_WDS2, IFNAME_2G_WDS3
 };
+#endif
 
+#if (BOARD_HAS_5G_RADIO && !defined(USE_IWPRIV_RADIO_5G)) || \
+    (!defined(USE_IWPRIV_RADIO_2G) && !defined(USE_RT3352_MII))
 /*
  * Take a tri-state snapshot of the band's optional VIFs before resolving the
  * historical OR-based radio state. ENODEV is absence, not an error; other
@@ -2914,6 +2918,7 @@ wireless_radio_interfaces_state_checked(const char *const *ifnames,
 	return wireless_radio_interfaces_any_up_status(
 		snapshots, interface_count, is_up);
 }
+#endif
 
 /*
  * Status-bearing form of is_radio_on_* for control/notification paths. The

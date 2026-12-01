@@ -1,3 +1,10 @@
+## 2026-12-01 — Guard board-specific radio-state aggregation
+
+- The non-IWPRIV VIF snapshot helper and static interface arrays are now compiled only for boards that use those fallback branches. IWPRIV and RT3352 MII builds do not carry unused static arrays/helpers under strict warning flags.
+- Added a Wireless workflow source contract for the board guards. The preceding test fixture correction models ENODEV as the successful absent/down snapshot returned by the checked probe; exact follow-up Wireless/XY Actions remain pending.
+
+---
+
 ## 2026-12-01 — Correct absent-interface aggregation regression fixture
 
 - Wireless regression #46761690740 failed in the compiled policy binary before its new source-contract step ran. The added fixture incorrectly represented ENODEV/ENXIO as negative statuses; the actual checked interface probe normalizes only ENODEV into a successful down/absent snapshot.

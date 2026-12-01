@@ -1752,3 +1752,27 @@ jobs:
 
           print("Control radio tri-state virtual-interface snapshot contract: PASS")
           PY
+
+ 
+      - name: Verify radio-state aggregate obeys board compile guards
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/net_wifi.c").read_text()
+          assert (
+              "#if BOARD_HAS_5G_RADIO && !defined(USE_IWPRIV_RADIO_5G)\n"
+              "static const char *const wireless_radio_wl_interfaces[]" in source
+          )
+          assert (
+              "#if !defined(USE_IWPRIV_RADIO_2G) && !defined(USE_RT3352_MII)\n"
+              "static const char *const wireless_radio_rt_interfaces[]" in source
+          )
+          assert (
+              "#if (BOARD_HAS_5G_RADIO && !defined(USE_IWPRIV_RADIO_5G)) || \\\n"
+              "    (!defined(USE_IWPRIV_RADIO_2G) && !defined(USE_RT3352_MII))\n"
+              "/*\n * Take a tri-state snapshot" in source
+          )
+
+          print("Radio-state aggregate board compile guards: PASS")
+          PY
