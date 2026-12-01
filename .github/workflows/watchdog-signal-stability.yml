@@ -380,21 +380,21 @@ jobs:
           assert "if (wd_alarmtimer(WD_NORMAL_PERIOD, 0) < 0)" in main
           cleanup = main.index("watchdog_cleanup:")
           assert "wd_alarmtimer(0, 0)" in main[cleanup:]
-          selector_reset = main.index('selector_status = nvram_set_int_temp("wd_notify_id", 0);')
-          selector_errno = main.index("selector_errno = errno;", selector_reset)
-          selector_guard = main.index(
-              "if (!watchdog_wifi_notification_should_signal(selector_status))",
+          selector_reset = main_compact.index('selector_status=nvram_set_int_temp("wd_notify_id",0);')
+          selector_errno = main_compact.index("selector_errno=errno;", selector_reset)
+          selector_guard = main_compact.index(
+              "if(!watchdog_wifi_notification_should_signal(selector_status))",
               selector_errno
           )
-          selector_error = main.index(
-              "watchdog_wifi_notification_write_error(selector_status, selector_errno)",
+          selector_error = main_compact.index(
+              "watchdog_wifi_notification_write_error(selector_status,selector_errno)",
               selector_guard
           )
-          selector_abort = main.index("goto watchdog_cleanup;", selector_error)
-          publish = main.index('if (process_pidfile_write(WD_PID_FILE, "watchdog") < 0)')
-          publish_failure = main.index("goto watchdog_cleanup;", publish)
-          timer_start = main.index("if (wd_alarmtimer(WD_NORMAL_PERIOD, 0) < 0)")
-          assert (main.index("daemon(0, 0)") < selector_reset < selector_errno <
+          selector_abort = main_compact.index("gotowatchdog_cleanup;", selector_error)
+          publish = main_compact.index('if(process_pidfile_write(WD_PID_FILE,"watchdog")<0)')
+          publish_failure = main_compact.index("gotowatchdog_cleanup;", publish)
+          timer_start = main_compact.index("if(wd_alarmtimer(WD_NORMAL_PERIOD,0)<0)")
+          assert (main_compact.index("daemon(0,0)") < selector_reset < selector_errno <
                   selector_guard < selector_error < selector_abort < publish <
                   publish_failure < timer_start)
           assert "cannot initialize Wi-Fi notification selector; refusing startup" in main
@@ -441,7 +441,8 @@ jobs:
           assert 'nvram_set_int_temp("wd_notify_id", wd_notify_id)' in wifi_notify
           assert 'process_pidfile_signal(WD_PID_FILE, "watchdog", SIGUSR1)' in wifi_notify
           assert "kill_pidfile_s(WD_PID_FILE" not in wifi_notify
-          assert "watchdog_wifi_notification_write_error(state_status, saved_errno)" in wifi_notify
+          wifi_notify_compact = "".join(wifi_notify.split())
+          assert "watchdog_wifi_notification_write_error(state_status,saved_errno)" in wifi_notify_compact
           assert wifi_notify.index('nvram_set_int_temp("wd_notify_id", wd_notify_id)') < wifi_notify.index("process_pidfile_signal(")
           assert "watchdog_wifi_notification_write_error" in signal_policy
           assert "test_wifi_selector_write_errors_preserve_errno" in signal_test
