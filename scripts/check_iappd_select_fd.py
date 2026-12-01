@@ -414,6 +414,30 @@ def main() -> None:
     require("cc -std=" not in target_job,
             "optional event-log target job must not silently use the host compiler")
 
+
+    # POSIX socket() can return fd 0 when stdin is closed. Use -1 as the
+    # not-created sentinel, then close all successful descriptors including 0.
+    socket_cleanup_functions = (
+        "FT_KDP_SecurityBlockSend",
+        "FT_KDP_SecurityBlockAck",
+        "FT_KDP_InformationResponseSend",
+    )
+    for name in socket_cleanup_functions:
+        function = extract_function(source, name)
+        require("INT32 SocketPeer = -1;" in function,
+                name + " must initialize its unallocated socket sentinel to -1")
+        require("SocketPeer = socket(" in function and
+                "if (SocketPeer < 0)" in function,
+                name + " must treat only negative socket() results as failures")
+        close_gate = function.find("if (SocketPeer >= 0)")
+        close_call = function.find("close(SocketPeer)", close_gate)
+        require(close_gate >= 0 and close_call > close_gate,
+                name + " must close valid SocketPeer descriptors including fd 0")
+        require("SocketPeer > 0" not in function,
+                name + " must not skip cleanup when socket() returns fd 0")
+    require("SocketPeer > 0" not in source,
+            "IAPP must not use positive-only SocketPeer cleanup anywhere")
+
     print("Ralink IAPP descriptor, receive, and event-log source contracts: PASS")
 
 

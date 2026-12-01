@@ -1,3 +1,9 @@
+## 2026-12-01 — Close IAPP TCP sockets when descriptor 0 is returned
+
+- Three Ralink IAPP TCP send handlers used `if (SocketPeer > 0) close(SocketPeer)` even though their `socket()` calls correctly treat only negative results as failure. A valid fd 0 was therefore leaked on the connect/send/error cleanup path.
+- The UDP-fallback send handler needs an explicit absent sentinel: changing the close check alone would close stdin on its no-TCP path. Initialize all three `SocketPeer` values to -1, remove its redundant zero reset, and use `SocketPeer >= 0` for cleanup.
+- Added exact source-contract coverage for initialization, socket failure check and fd-0-inclusive close predicate in all three functions. Existing IAPP workflow runs the checker; exact-head IAPP/AI/XY-C1 results are pending at commit creation. Parent `3487b42116fe65e0f84940c436ca5d22c2431ea0` U2EC/AI/Process checks PASS; parent XY-C1 #46570767823 still building (TRX/artifact pending). No physical Wi-Fi L4 claim.
+
 ## 2026-12-01 — Correct U2EC pthread discovery worker callback ABI
 
 - `pthread_create()` was given `(void *)add_remote_device`, but the routine was declared `void add_remote_device()`; POSIX requires a function returning `void *` and taking a `void *` argument. The object-pointer cast does not repair the incompatible function type, and the worker's early returns had no valid thread result.

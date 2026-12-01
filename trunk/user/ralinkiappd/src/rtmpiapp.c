@@ -4105,7 +4105,7 @@ static VOID FT_KDP_SecurityBlockSend(
 	IAPP_IN		UCHAR				*WifiMAC,
 	IAPP_IN		INT32				if_idx)
 {
-	INT32 SocketPeer = 0;
+	INT32 SocketPeer = -1;
 	struct sockaddr_in AddrSockConn;
 	UCHAR *pBufFrame = NULL;
 	RT_IAPP_SEND_SECURITY_BLOCK *pIappSendSB;
@@ -4114,7 +4114,6 @@ static VOID FT_KDP_SecurityBlockSend(
 	/* init */
 	DBGPRINT(RT_DEBUG_TRACE, "iapp> FT_KDP_SecurityBlockSend to %d.%d.%d.%d\n\n",	IAPP_SHOW_IP_HTONL(pEvtHdr->PeerIpAddr));
 
-	SocketPeer = 0;
 	pBufFrame = NULL;
 
 	/* sanity check */
@@ -4192,7 +4191,7 @@ static VOID FT_KDP_SecurityBlockSend(
 	} /* End of if */
 
 label_fail:
-	if (SocketPeer > 0)
+	if (SocketPeer >= 0)
 		close(SocketPeer);
 	/* End of if */
 	return;
@@ -4222,7 +4221,7 @@ static VOID FT_KDP_SecurityBlockAck(
 	IAPP_IN		UCHAR				*pRspBuf,
 	IAPP_IN		INT32				if_idx)
 {
-	INT32 SocketPeer = 0;
+	INT32 SocketPeer = -1;
 	struct sockaddr_in AddrSockConn;
 	UCHAR *pBufFrame = NULL;
 	RT_IAPP_SEND_SECURITY_BLOCK *pIappSendSB;
@@ -4293,7 +4292,7 @@ static VOID FT_KDP_SecurityBlockAck(
 	} /* End of if */
 
 label_fail:
-	if (SocketPeer > 0)
+	if (SocketPeer >= 0)
 		close(SocketPeer);
 	/* End of if */
 	return;
@@ -4384,7 +4383,7 @@ static VOID FT_KDP_InformationResponseSend(
 	IAPP_IN		UCHAR				*pRspBuf,
 	IAPP_IN		INT32				if_idx)
 {
-	INT32 SocketPeer = 0;
+	INT32 SocketPeer = -1;
 	struct sockaddr_in AddrSockConn;
 	UCHAR *pBufFrame = NULL;
 	RT_IAPP_INFORMATION *pIappInfor;
@@ -4459,7 +4458,7 @@ static VOID FT_KDP_InformationResponseSend(
 	} /* End of if */
 
 label_fail:
-	if (SocketPeer > 0)
+	if (SocketPeer >= 0)
 		close(SocketPeer);
 	/* End of if */
 	return;
