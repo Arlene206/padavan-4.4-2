@@ -715,7 +715,7 @@ restart_ftpd(void)
 {
 	int storage_lock, final_presence;
 	int stop_status, mount_status, start_status = 0, restart_status = -1;
-	int firewall_status = 0, ftp_enabled;
+	int firewall_status = 0, ftp_enabled, restart_presence, restart_probe_errno;
 
 	/* Serialize stop/inventory/start with hotplug and safe storage removal. */
 	storage_lock = storage_operation_lock_acquire(file_lock);
@@ -762,15 +762,36 @@ restart_ftpd(void)
 	}
 
 	/*
-	 * A completed stop may have removed FTP port/UPnP state even when storage
-	 * is absent, its inventory is unavailable, or the replacement daemon
-	 * failed to start. Always reconcile firewall state after that stop.
+	 * The stop above proved the old daemon absent. After the restart attempt,
+	 * refresh firewall/UPnP for either known final state: ABSENT removes stale
+	 * rules, while RUNNING publishes rules for the replacement daemon.
+	 * UNKNOWN is not permission to flush/rebuild global firewall state.
 	 */
-	if (ftp_stop_should_reconcile_firewall(final_presence)) {
-		firewall_status = control_ftp_fw();
+	errno = 0;
+	restart_presence = is_ftp_run();
+	restart_probe_errno = errno;
+	if (ftp_restart_firewall_reconcile_needed(stop_status, restart_presence)) {
+		firewall_status = restart_firewall();
 		if (firewall_status != 0)
 			logmessage("FTP server", "firewall/UPnP refresh failed after FTP restart (status=%d)",
 				   firewall_status);
+	} else {
+		if (restart_presence == PROCESS_PRESENCE_UNKNOWN) {
+			int probe_status = restart_probe_errno > 0 ?
+				restart_probe_errno : EIO;
+
+			logmessage("FTP server",
+				   "cannot verify daemon after FTP restart; skipping firewall/UPnP refresh (status=%d)",
+				   probe_status);
+			start_status = rc_first_service_start_status(
+				start_status, probe_status);
+		} else {
+			logmessage("FTP server",
+				   "skipping firewall/UPnP refresh because FTP stop was not confirmed (status=%d)",
+				   stop_status);
+			start_status = rc_first_service_start_status(
+				start_status, EIO);
+		}
 	}
 
 	restart_status = rc_first_service_start_status(start_status, firewall_status);

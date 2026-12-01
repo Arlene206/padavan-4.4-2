@@ -468,15 +468,27 @@ jobs:
           failed_status_merge = restart.index("restart_status = rc_first_service_start_status(stop_status, firewall_status)", failed_firewall_call)
           failed_return = restart.index("goto out;", failed_status_merge)
           mount_gate = restart.index('mount_status = storage_has_mounted_devices("restarting FTP")')
-          firewall_gate = restart.rindex("if (ftp_stop_should_reconcile_firewall(final_presence))")
-          firewall_call = restart.rindex("firewall_status = control_ftp_fw()")
+          firewall_gate = restart.index(
+              "if (ftp_restart_firewall_reconcile_needed(stop_status, restart_presence))")
+          firewall_call = restart.index("firewall_status = restart_firewall()", firewall_gate)
           final_status = restart.index("rc_first_service_start_status(start_status, firewall_status)")
+          assert restart.index("start_status = run_ftp();") < restart.index(
+              "restart_presence = is_ftp_run();") < restart.index(
+              "ftp_restart_firewall_reconcile_needed(stop_status, restart_presence)")
+          assert "restart_probe_errno = errno;" in restart
+          assert "cannot verify daemon after FTP restart; skipping firewall/UPnP refresh" in restart
+          assert "ftp_restart_firewall_reconcile_needed(0, PROCESS_PRESENCE_ABSENT)" in daemon_test
+          assert "ftp_restart_firewall_reconcile_needed(0, PROCESS_PRESENCE_RUNNING)" in daemon_test
+          assert "ftp_restart_firewall_reconcile_needed(0, PROCESS_PRESENCE_UNKNOWN)" in daemon_test
+          assert "stop_status == 0" in daemon_policy
+          assert "final_presence == PROCESS_PRESENCE_RUNNING" in daemon_policy
           assert stop_gate < failed_firewall_gate < failed_firewall_call < failed_status_merge < failed_return < mount_gate
           assert mount_gate < firewall_gate < firewall_call < final_status
           assert "errno = 0;" in restart[mount_gate - 40:mount_gate]
           assert "start_status = errno > 0 ? errno : EIO;" in restart
           assert "start_status = run_ftp();" in restart
-          assert restart.count("control_ftp_fw()") == 2
+          assert restart.count("control_ftp_fw()") == 1
+          assert "firewall_status = restart_firewall()" in restart
           assert "ftp_enable_value_status(EIO, 1, &enabled)" in daemon_test
           assert "ftp_enable_value_status(0, 2, &enabled)" in daemon_test
           assert "ftp_enable_value_status(0, 1, NULL)" in daemon_test
