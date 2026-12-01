@@ -30,6 +30,13 @@ igmpproxy_ifconf_length_is_valid(int returned_length, size_t buffer_size)
     return returned_length >= 0 && (size_t)returned_length < buffer_size;
 }
 
+/* Return whether an interface descriptor slot remains before writing it. */
+static int
+igmpproxy_ifdesc_slot_is_valid(size_t used_slots, size_t slot_capacity)
+{
+    return used_slots < slot_capacity;
+}
+
 /* A valid multicast proxy configuration requires an upstream VIF. */
 static int
 igmpproxy_has_upstream_vif(size_t upstream_count)

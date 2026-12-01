@@ -6,9 +6,11 @@ PACKAGE = ROOT / "trunk/user/igmpproxy"
 HEADER = PACKAGE / "src/igmpproxy_select_fd_policy.h"
 PATCH = PACKAGE / "patches/100-select-fd-and-mroute-init.patch"
 PATCH_IFCONF = PACKAGE / "patches/101-fail-closed-ifconf-inventory.patch"
+PATCH_CAPACITY = PACKAGE / "patches/102-ifdesc-capacity-and-oom.patch"
 MAKEFILE = PACKAGE / "Makefile"
 patch_text = PATCH.read_text(encoding="utf-8")
 patch_ifconf_text = PATCH_IFCONF.read_text(encoding="utf-8")
+patch_capacity_text = PATCH_CAPACITY.read_text(encoding="utf-8")
 header_text = HEADER.read_text(encoding="utf-8")
 makefile_text = MAKEFILE.read_text(encoding="utf-8")
 policy_test = (PACKAGE / "tests/igmpproxy_select_fd_policy.c").read_text()
@@ -57,6 +59,11 @@ assert "assert(!igmpproxy_ifconf_length_is_valid(-1, 256U));" in policy_test
 assert "assert(igmpproxy_ifconf_length_is_valid(0, 256U));" in policy_test
 assert "assert(!igmpproxy_ifconf_length_is_valid(256, 256U));" in policy_test
 assert "IGMPproxy interface inventory length boundary policy: PASS" in policy_test
+assert "igmpproxy_ifdesc_slot_is_valid(size_t used_slots, size_t slot_capacity)" in header_text
+assert "return used_slots < slot_capacity;" in header_text
+assert "assert(igmpproxy_ifdesc_slot_is_valid(3U, 4U));" in policy_test
+assert "assert(!igmpproxy_ifdesc_slot_is_valid(4U, 4U));" in policy_test
+assert "IGMPproxy interface descriptor capacity policy: PASS" in policy_test
 assert "assert(!igmpproxy_has_upstream_vif(0U));" in policy_test
 assert "assert(igmpproxy_has_upstream_vif(1U));" in policy_test
 assert "IGMPproxy rejects startup without an upstream VIF: PASS" in policy_test
@@ -136,3 +143,28 @@ main_call = patch_ifconf_text.index("Err = buildIfVc();")
 main_fail = patch_ifconf_text.index("return 0;", main_call)
 main_configure = patch_ifconf_text.index("configureVifs();", main_call)
 assert main_call < main_fail < main_configure
+
+# Bound both initial enumeration and rescan before writing a new IfDesc, and
+# fail with ENOMEM before dereferencing either newly allocated subnet node.
+capacity_ifvc = patch_capacity_text.split("--- a/src/ifvc.c", 1)[1]
+rebuild_capacity = capacity_ifvc.index("igmpproxy_ifdesc_slot_is_valid")
+rebuild_full = capacity_ifvc.index("return ENOSPC;", rebuild_capacity)
+rebuild_name = capacity_ifvc.index("strncpy( Dp->Name", rebuild_capacity)
+assert rebuild_capacity < rebuild_full < rebuild_name
+rebuild_alloc = capacity_ifvc.index("Dp->allowednets = (struct SubnetList *)malloc", rebuild_name)
+rebuild_null = capacity_ifvc.index("if (Dp->allowednets == NULL)", rebuild_alloc)
+rebuild_close = capacity_ifvc.index("close(Sock);", rebuild_null)
+rebuild_oom = capacity_ifvc.index("return ENOMEM;", rebuild_close)
+rebuild_deref = capacity_ifvc.index("Dp->allowednets->next", rebuild_null)
+assert rebuild_alloc < rebuild_null < rebuild_close < rebuild_oom < rebuild_deref
+build_loop = capacity_ifvc.index("for ( IfPt = IfVc; IfPt < IfEp; IfPt = IfNext )")
+build_capacity = capacity_ifvc.index("igmpproxy_ifdesc_slot_is_valid", build_loop)
+build_full = capacity_ifvc.index("return ENOSPC;", build_capacity)
+build_name = capacity_ifvc.index("strncpy( IfDescEp->Name", build_capacity)
+assert build_loop < build_capacity < build_full < build_name
+build_alloc = capacity_ifvc.index("IfDescEp->allowednets = (struct SubnetList *)malloc", build_name)
+build_null = capacity_ifvc.index("if (IfDescEp->allowednets == NULL)", build_alloc)
+build_close = capacity_ifvc.index("close(Sock);", build_null)
+build_oom = capacity_ifvc.index("return ENOMEM;", build_close)
+build_deref = capacity_ifvc.index("IfDescEp->allowednets->next", build_null)
+assert build_alloc < build_null < build_close < build_oom < build_deref
