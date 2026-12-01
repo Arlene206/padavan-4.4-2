@@ -721,8 +721,28 @@ assert_no_command mount
 assert_no_command exportfs
 
 # Verify stop postconditions under signal, export-withdrawal and unmount failures.
-# A failed signal with surviving daemons must not mutate exports or mount state.
+# A mount conflict must be rejected before signals or export withdrawal.
 reset_fixture
+prepare_running_nfs
+mkdir -p "$tmp_dir/var/lib/nfs"
+printf 'rmtab-recovery\n' > "$tmp_dir/var/lib/nfs/rmtab"
+printf 'xtab-recovery\n' > "$tmp_dir/var/lib/nfs/xtab"
+awk -v path="$tmp_dir/proc/fs/nfsd" '$2 != path' "$MOUNTS_FILE" > "$MOUNTS_FILE.tmp"
+printf 'unrelated-source %s ext4 rw 0 0\n' "$tmp_dir/proc/fs/nfsd" >> "$MOUNTS_FILE.tmp"
+mv "$MOUNTS_FILE.tmp" "$MOUNTS_FILE"
+mounts_before=$(cat "$MOUNTS_FILE")
+status=$(run_command "" "" stop)
+assert_failed "$status" "NFS stop with conflicting nfsd mount tuple"
+[ "$(cat "$tmp_dir/var/lib/nfs/etab")" = "recovery-state" ] || { echo "NFS stop erased etab after mount conflict" >&2; exit 1; }
+[ "$(cat "$tmp_dir/var/lib/nfs/rmtab")" = "rmtab-recovery" ] || { echo "NFS stop erased rmtab after mount conflict" >&2; exit 1; }
+[ "$(cat "$tmp_dir/var/lib/nfs/xtab")" = "xtab-recovery" ] || { echo "NFS stop erased xtab after mount conflict" >&2; exit 1; }
+[ "$(cat "$MOUNTS_FILE")" = "$mounts_before" ] || { echo "NFS stop changed conflicting mount inventory" >&2; exit 1; }
+[ -f "$STATE_DIR/nfsd" ] && [ -f "$STATE_DIR/rpc.mountd" ] || { echo "NFS stop signalled daemons despite a mount conflict" >&2; exit 1; }
+assert_no_command kill
+assert_no_command exportfs
+assert_no_command umount
+
+# A failed signal with surviving daemons must not mutate exports or mount state.
 reset_fixture
 prepare_running_nfs
 status=$(run_command kill "" stop)

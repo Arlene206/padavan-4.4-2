@@ -114,6 +114,10 @@ jobs:
           assert 'return 1' in process_presence
 
           stop = function_body(script, "func_stop()")
+          assert "func_mount_status /proc/fs/nfsd nfsd nfsd" in stop
+          assert "func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs" in stop
+          assert stop.index("func_mount_status /proc/fs/nfsd nfsd nfsd") < stop.index("func_process_presence rpc.mountd")
+          assert stop.index("NFS mount inventory changed during stop") < stop.index("/sbin/exportfs -ua")
           assert "func_process_presence rpc.mountd" in stop
           assert "func_process_presence nfsd" in stop
           assert "func_snapshot_processes" in stop

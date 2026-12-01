@@ -1,3 +1,8 @@
+## 2026-12-01 — Fail closed on NFS stop mount conflicts
+
+- The stop path previously signalled nfsd/rpc.mountd and invoked `exportfs -ua` before checking whether the reserved nfsd/rpc_pipefs mountpoints were still the expected filesystems. An explicit stop against a conflicting mount could therefore stop the server and clear `etab` before `func_unmount_if_mounted()` finally refused to detach the unrelated mount. Stop now preflights both mount tuples before any signal, and rechecks immediately before export withdrawal.
+- Added a live-daemon regression with an unrelated filesystem at the nfsd mountpoint; it verifies all export/client state files and the mount inventory remain unchanged and no signal/exportfs/umount command runs. Exact-head NFS Actions pending.
+
 ## 2026-12-01 — Preflight NFS pseudo-filesystems before resetting export state
 
 - `func_start()` previously truncated `/var/lib/nfs/etab`, `rmtab` and `xtab` before checking whether the reserved nfsd and rpc_pipefs mountpoints were occupied by conflicting/stacked filesystems or whether `/proc/mounts` was readable. A startup rejected for a mount conflict therefore destroyed prior NFS export/client recovery state. It now validates both mount tuples before starting rpcbind or touching those files; UNKNOWN/conflict fails closed.

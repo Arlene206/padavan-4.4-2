@@ -492,6 +492,17 @@ func_unmount_if_mounted()
 
 func_stop()
 {
+	# Do not signal daemons or withdraw exports if either reserved mountpoint
+	# is conflicting or the mount inventory is incomplete.
+	func_mount_status /proc/fs/nfsd nfsd nfsd
+	nfsd_stop_preflight_status=$?
+	func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs
+	rpc_pipefs_stop_preflight_status=$?
+	if [ "$nfsd_stop_preflight_status" -eq 2 ] ||
+	   [ "$rpc_pipefs_stop_preflight_status" -eq 2 ]; then
+		logger -t "NFS server" "cannot verify reserved NFS mountpoints; refusing stop"
+		return 1
+	fi
 	func_process_presence rpc.mountd
 	mountd_state=$?
 	func_process_presence nfsd
@@ -576,6 +587,16 @@ func_stop()
 		return 1
 	fi
 
+	# Recheck the complete mount inventory immediately before export withdrawal.
+	func_mount_status /proc/fs/nfsd nfsd nfsd
+	nfsd_stop_withdraw_status=$?
+	func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs
+	rpc_pipefs_stop_withdraw_status=$?
+	if [ "$nfsd_stop_withdraw_status" -eq 2 ] ||
+	   [ "$rpc_pipefs_stop_withdraw_status" -eq 2 ]; then
+		logger -t "NFS server" "NFS mount inventory changed during stop; retaining export state"
+		return 1
+	fi
 	# etab records exported state. Keep it as recovery evidence on any failure.
 	if [ -f /var/lib/nfs/etab ] ; then
 		/sbin/exportfs -ua || return 1
