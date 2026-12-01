@@ -130,6 +130,126 @@ def assert_empty_symlink_target_is_rejected(busybox):
             raise AssertionError("extractor created a symlink with an empty target")
 
 
+def extract_archive(busybox, archive, output):
+    return subprocess.run(
+        [str(busybox), "tar", "-xf", str(archive)],
+        cwd=str(output),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+
+
+def assert_regular_entries_ignore_linkname(busybox):
+    with tempfile.TemporaryDirectory(prefix="busybox-tar-linkname-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "regular-linkname.tar"
+        output = root / "output"
+        output.mkdir()
+        target = output / "existing-target"
+        target.write_bytes(b"not a hard link")
+        header = make_header(
+            "empty-regular", b"0", octal_field(0, 12),
+            linkname=b"existing-target",
+        )
+        archive.write_bytes(header + bytes(1024))
+        result = extract_archive(busybox, archive, output)
+        member = output / "empty-regular"
+        if result.returncode != 0:
+            raise AssertionError(
+                "regular file with unused linkname was rejected: %s" % result.stderr
+            )
+        if not member.is_file() or member.is_symlink() or member.stat().st_size != 0:
+            raise AssertionError("regular entry linkname created a non-empty member")
+        if member.stat().st_ino == target.stat().st_ino:
+            raise AssertionError("regular entry linkname was treated as a hard link")
+        if target.read_bytes() != b"not a hard link":
+            raise AssertionError("unused regular-file linkname modified its target")
+
+
+def assert_gnu_longlink_is_not_attached_to_regular_file(busybox):
+    with tempfile.TemporaryDirectory(prefix="busybox-tar-longlink-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "gnu-longlink.tar"
+        output = root / "output"
+        output.mkdir()
+        target = output / "existing-target"
+        target.write_bytes(b"not a hard link")
+        longlink = b"existing-target\0"
+        longlink_header = make_header(
+            "././@LongLink", b"K", octal_field(len(longlink), 12)
+        )
+        regular_header = make_header(
+            "empty-after-longlink", b"0", octal_field(0, 12)
+        )
+        archive.write_bytes(
+            longlink_header
+            + longlink.ljust(512, b"\0")
+            + regular_header
+            + bytes(1024)
+        )
+        result = extract_archive(busybox, archive, output)
+        member = output / "empty-after-longlink"
+        if result.returncode != 0:
+            raise AssertionError(
+                "GNU long-link metadata on a regular file was rejected: %s"
+                % result.stderr
+            )
+        if not member.is_file() or member.is_symlink() or member.stat().st_size != 0:
+            raise AssertionError("GNU long-link metadata was applied to a regular file")
+        if member.stat().st_ino == target.stat().st_ino:
+            raise AssertionError("GNU long-link metadata created an unintended hard link")
+
+
+def assert_hardlink_type_requires_a_target_and_preserves_valid_links(busybox):
+    with tempfile.TemporaryDirectory(prefix="busybox-tar-hardlink-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "valid-hardlink.tar"
+        output = root / "output"
+        output.mkdir()
+        payload = b"payload"
+        source_header = make_header(
+            "source-file", b"0", octal_field(len(payload), 12)
+        )
+        hardlink_header = make_header(
+            "alias-file", b"1", octal_field(0, 12), linkname=b"source-file"
+        )
+        archive.write_bytes(
+            source_header + payload.ljust(512, b"\0")
+            + hardlink_header + bytes(1024)
+        )
+        result = extract_archive(busybox, archive, output)
+        source = output / "source-file"
+        alias = output / "alias-file"
+        if result.returncode != 0:
+            raise AssertionError("valid tar hard link failed: %s" % result.stderr)
+        if not source.is_file() or not alias.is_file():
+            raise AssertionError("valid tar hard link members were not created")
+        if source.stat().st_dev != alias.stat().st_dev or source.stat().st_ino != alias.stat().st_ino:
+            raise AssertionError("valid tar hard-link entry was not linked to its target")
+        if alias.read_bytes() != payload:
+            raise AssertionError("valid tar hard-link target content changed")
+
+    with tempfile.TemporaryDirectory(prefix="busybox-tar-empty-hardlink-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "empty-hardlink.tar"
+        output = root / "output"
+        output.mkdir()
+        header = make_header(
+            "invalid-hardlink", b"1", octal_field(0, 12), linkname=b""
+        )
+        archive.write_bytes(header + bytes(1024))
+        result = extract_archive(busybox, archive, output)
+        member = output / "invalid-hardlink"
+        if result.returncode == 0 or "empty hard link target" not in result.stderr:
+            raise AssertionError(
+                "empty hard-link target was not rejected clearly: %s" % result.stderr
+            )
+        if member.exists() or member.is_symlink():
+            raise AssertionError("extractor created a regular file for an empty hard link")
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: tar_size_bounds.py BUSYBOX", file=sys.stderr)
@@ -144,7 +264,10 @@ def main():
     assert_rejected(busybox, b"\xff" * 12, "negative base-256 size")
     assert_malformed_pax_length_does_not_skip_following_member(busybox)
     assert_empty_symlink_target_is_rejected(busybox)
-    print("BusyBox tar size, PAX-span, and symlink-target regressions: PASS")
+    assert_regular_entries_ignore_linkname(busybox)
+    assert_gnu_longlink_is_not_attached_to_regular_file(busybox)
+    assert_hardlink_type_requires_a_target_and_preserves_valid_links(busybox)
+    print("BusyBox tar size, PAX-span, link-target classification, and symlink-target regressions: PASS")
     return 0
 
 

@@ -141,6 +141,7 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 	int sum_s;
 #endif
 	int parse_names;
+	int is_link;
 
 	/* Our "private data" */
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
@@ -273,8 +274,9 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 		file_header->device = makedev(major, minor);
 		tar.prefix[0] = t;
 	}
+	is_link = (tar.typeflag == '1' || tar.typeflag == '2');
 	file_header->link_target = NULL;
-	if (!p_linkname && parse_names && tar.linkname[0]) {
+	if (!p_linkname && is_link && parse_names && tar.linkname[0]) {
 		file_header->link_target = xstrndup(tar.linkname, sizeof(tar.linkname));
 		/* FIXME: what if we have non-link object with link_target? */
 		/* Will link_target be free()ed? */
@@ -414,9 +416,15 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 		p_longname = NULL;
 	}
 	if (p_linkname) {
-		file_header->link_target = p_linkname;
+		if (is_link)
+			file_header->link_target = p_linkname;
+		else
+			free(p_linkname);
 		p_linkname = NULL;
 	}
+	if (tar.typeflag == '1' &&
+	    (!file_header->link_target || !file_header->link_target[0]))
+		bb_error_msg_and_die("empty hard link target");
 #endif
 
 	/* Everything up to and including last ".." component is stripped */
