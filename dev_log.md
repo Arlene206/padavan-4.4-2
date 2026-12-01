@@ -1,3 +1,11 @@
+## 2026-12-01 — Reset SCUT lifecycle mock state between rollback scenarios
+
+- Exact main `59330344bf90c3404f2d4363d3e3685ca1f1f41e`: SCUT watchdog #46727297597, legacy-wrapper #46727297165 and AI handoff #46727296996 PASS. Process umbrella #46727296771 passed the inventory, bridge initialization, private password staging and account database transaction steps, then failed at the SCUT late-child ABSENT assertion.
+- Cause: the prior stubborn-process scenario intentionally left TERM/KILL outcomes as RUNNING; the subsequent late-child fixture reused those values, so the PID-scoped test signal correctly preserved the process. Reset both outcomes to ABSENT before the late-child case. Production code is unchanged.
+- Exact-head Process rerun is pending. Existing XY-C1 #46725281871 passed Build, TRX verification and artifact upload on production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474`; no hardware L4 claim.
+
+---
+
 ## 2026-12-01 — Align SCUT stop regression with PID-scoped lifecycle helper
 
 - Process umbrella validation showed `check_scutclient()` still used a name-wide `killall` mock and supplied no synthetic `/proc/123/stat`; the shared helper correctly refused to signal an unverifiable process identity.

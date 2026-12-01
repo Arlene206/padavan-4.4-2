@@ -823,6 +823,12 @@ exit 0
 
         log.write_text("")
         env["MOCK_PIDOF_RUNNING_AT"] = "12"
+        # The preceding stubborn-process case deliberately kept the original
+        # PID alive through TERM and KILL. Reset both signal outcomes before
+        # asserting that the late-child rollback can now prove ABSENT.
+        env["MOCK_STOP_STATUS"] = "47"
+        env["MOCK_TERM_STATE"] = "absent"
+        env["MOCK_KILL_STATE"] = "absent"
         pidof_count.write_text("0")
         sleep_count.write_text("0")
         late_child = run(["/bin/sh", str(SCUT_SCRIPT), "start"], env)

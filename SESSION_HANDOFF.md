@@ -120,11 +120,12 @@
 
 ## Active task
 
-### P1 — Revalidate SCUTClient MKTEMP-free staging and PID-scoped stop fixtures
+### P1 — Close the last SCUTClient PID-scoped lifecycle regression
 
-- Exact-head validation of `35115fae14fffd51b7b7a0dd0f278476251e3f72` exposed two residual malformed static strings: SCUT watchdog #46725939343 and legacy-wrapper #46725939107 still expected `status.$.$tmp_attempt` rather than production's `status.$$.$tmp_attempt`.
-- Process umbrella #46725588888 failed in `check_scutclient()`: its test still used name-wide `killall` and supplied no `/proc/123/stat`. The shared helper freezes PID/comm/start-time and must not signal an unverifiable identity. THIS COMMIT ports the test to the real helper with a narrow `pl_signal_pid` override and complete synthetic PID 1/SCUT procfs entries; production checks remain unchanged.
-- Exact-head Process, SCUT watchdog, legacy-wrapper and AI revalidation are pending. XY-C1 firmware validation must be confirmed on the same production-input SHA containing the SCUT scripts. Hardware L4 is not claimed.
+- Production SCUTClient stop logic and the PID/start-time helper are unchanged by the current test repair. Main `59330344bf90c3404f2d4363d3e3685ca1f1f41e` passed exact-head SCUT watchdog #46727297597, legacy wrapper #46727297165 and AI handoff #46727296996.
+- Process umbrella #46727296771 ran the shared lifecycle inventory, bridge-init regression, private-password staging and account-database transaction tests successfully, then failed in `check_scutclient()` at the late-child rollback postcondition. The preceding intentional stubborn-process case had left `MOCK_TERM_STATE=running` and `MOCK_KILL_STATE=running`; the following late-child case did not restore them to ABSENT. This is test-state leakage, not a reason to weaken production identity checks.
+- THIS COMMIT resets both signal outcomes before the late-child case and retains the assertion that only captured PID 123 receives TERM. No local checkout is available; exact-head Process rerun is pending.
+- XY-C1 #46725281871 on production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` passed Build, TRX verification and artifact upload. Later changes in this SCUT sequence are confined to tests, workflows and handoff records; no new firmware-input change is inferred. Hardware L4 remains unverified.
 
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
@@ -193,9 +194,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process lifecycle, SCUT watchdog, legacy-wrapper and AI Actions; read any failing job log before changing assertions.
-2. Confirm SCUT stop tests source the real `process_lifecycle.sh`, model complete Linux proc-stat fields 3–22, and override only PID-scoped `pl_signal_pid`.
-3. Require XY-C1 Build, TRX verification and artifact upload on the same SHA containing final SCUT production scripts before claiming L3. Hardware L4 remains unverified.
+1. Inspect exact-head Process umbrella on this commit; confirm the SCUT late-child test now resets TERM/KILL mock outcomes before invoking rollback. Read logs for any new first failure.
+2. Require Process, SCUT watchdog, legacy-wrapper and AI handoff workflows to pass on the exact head; do not weaken PID/start-time checks or fail-closed UNKNOWN handling.
+3. Reuse XY-C1 #46725281871 only for the unchanged production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` (Build/TRX/artifact all PASS); rerun if any firmware input changes. Physical hardware L4 remains unverified.
 4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 
 ## Mandatory handoff checkpoint
