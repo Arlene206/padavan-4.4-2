@@ -181,6 +181,8 @@ require("adbyby_prepare_hosts_transaction" in hosts_ads and
 require("curl -k" not in hosts_ads and "/tmp/host.txt" not in source and
         "hostlist.txt" not in source,
         "legacy insecure/shared host download scratch paths must be removed")
+require("/^adbyby_create_private_stage_dir()/,/^}/p" in host_list_test,
+        "host-list test must load the shared private staging allocator")
 require("grep -v '^#' /etc/storage/adbyby_host.sh" not in source and
         "rm -rf $PROG_PATH/hosts" not in source,
         "the updater must not split URLs with shell word splitting or delete the live list first")

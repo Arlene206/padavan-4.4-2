@@ -10,6 +10,7 @@ sed -n \
  -e '/^adbyby_download_https_200()/,/^}/p' \
  -e '/^adbyby_remove_generated_hosts_config()/,/^}/p' \
  -e '/^adbyby_validate_hosts_file()/,/^}/p' \
+ -e '/^adbyby_create_private_stage_dir()/,/^}/p' \
  -e '/^adbyby_prepare_hosts_transaction()/,/^)/p' \
  -e '/^adbyby_hosts_cache_is_usable()/,/^}/p' \
  -e '/^hosts_ads()/,/^}/p' "$SOURCE" > "$FUNCTIONS"
