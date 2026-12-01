@@ -334,7 +334,30 @@ fi
 [ "$lock_status" -ne 0 ] || { echo "directory retry-lock write returned success" >&2; exit 1; }
 
 # A FIFO must fail quickly; redirecting a writer into it can block forever.
-FIFO_LOCK="$TEST_DIR/restart-lock-fifo"
+LOCK_PARENT="$TEST_DIR/sticky-lock-dir"
+mkdir "$LOCK_PARENT"
+chmod 0777 "$LOCK_PARENT"
+if aliddns_restart_lock_write "$LOCK_PARENT/rejected.lock" 17; then
+	echo "AliDDNS accepted a retry lock in a non-sticky writable directory" >&2
+	exit 1
+else
+	lock_status=$?
+fi
+[ "$lock_status" -ne 0 ] && [ ! -e "$LOCK_PARENT/rejected.lock" ] || {
+	echo "non-sticky writable retry-lock directory was not rejected" >&2
+	exit 1
+}
+chmod 1777 "$LOCK_PARENT"
+aliddns_restart_lock_write "$LOCK_PARENT/sticky.lock" 17 || {
+	echo "AliDDNS rejected a sticky, owner-matched retry-lock directory" >&2
+	exit 1
+}
+[ "$(command cat "$LOCK_PARENT/sticky.lock")" = 17 ] || {
+	echo "sticky retry-lock directory did not publish the countdown" >&2
+	exit 1
+}
+
+FIFO_LOCK="$LOCK_PARENT/restart-lock-fifo"
 mkfifo "$FIFO_LOCK"
 if aliddns_restart_lock_write "$FIFO_LOCK" 19; then
 	echo "AliDDNS accepted a FIFO retry lock" >&2
@@ -348,8 +371,8 @@ fi
 }
 
 # A hard-linked file must be rejected before redirection truncates its victim.
-HARDLINK_TARGET="$TEST_DIR/restart-lock-hardlink-target"
-HARDLINK_LOCK="$TEST_DIR/restart-lock-hardlink"
+HARDLINK_TARGET="$LOCK_PARENT/restart-lock-hardlink-target"
+HARDLINK_LOCK="$LOCK_PARENT/restart-lock-hardlink"
 printf '%s\n' protected > "$HARDLINK_TARGET"
 ln "$HARDLINK_TARGET" "$HARDLINK_LOCK"
 if aliddns_restart_lock_write "$HARDLINK_LOCK" 19; then

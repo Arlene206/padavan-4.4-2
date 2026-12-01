@@ -794,6 +794,8 @@ lock_remover = function_body(source, "aliddns_restart_lock_remove() {")
 require('[ -L "$aliddns_lock_dir" ]' in lock_writer and
         "stat -c '%u %a' \"$aliddns_lock_dir\"" in lock_writer and
         "stat -c '%u %h' \"$aliddns_lock_path\"" in lock_writer and
+        'aliddns_lock_dir_mode & 0022' in lock_writer and
+        'aliddns_lock_dir_mode & 01000' in lock_writer and
         '[ ! -f "$aliddns_lock_path" ]' in lock_writer and
         'if [ -L "$aliddns_lock_path" ]; then' in lock_writer and
         'return "$aliddns_lock_status"' in lock_writer and
@@ -804,7 +806,10 @@ require('[ -L "$aliddns_lock_dir" ]' in lock_writer and
         "echo $I > $relock" not in restart_loop and
         "rm -f $relock" not in restart_loop,
         "retry-lock writes must reject symlink/special/foreign/hard-linked targets and unsafe parent directories")
-require('mkfifo "$FIFO_LOCK"' in lifecycle_test and
+require('chmod 0777 "$LOCK_PARENT"' in lifecycle_test and
+        'chmod 1777 "$LOCK_PARENT"' in lifecycle_test and
+        'sticky.lock' in lifecycle_test and
+        'mkfifo "$FIFO_LOCK"' in lifecycle_test and
         'ln "$HARDLINK_TARGET" "$HARDLINK_LOCK"' in lifecycle_test and
         'AliDDNS FIFO and hard-link retry-lock paths fail closed: PASS' in lifecycle_test,
         "retry-lock regression must prove FIFO no-block and hard-link victim preservation")

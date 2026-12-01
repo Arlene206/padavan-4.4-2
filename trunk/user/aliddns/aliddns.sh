@@ -225,8 +225,8 @@ aliddns_restart_lock_write() {
 		''|.|..) return 1 ;;
 	esac
 
-	# The parent must not be redirectable by another user. A sticky,
-	# world-writable directory still permits a pre-created FIFO at a new leaf.
+	# Match the service lifecycle lock policy: a sticky writable directory
+	# is acceptable because other users cannot replace root-owned lock entries.
 	if [ -L "$aliddns_lock_dir" ] || [ ! -d "$aliddns_lock_dir" ]; then
 		logger -t "AliDDNS" "重启锁目录不是普通目录：$aliddns_lock_dir"
 		return 1
@@ -239,8 +239,9 @@ aliddns_restart_lock_write() {
 		return 1
 	fi
 	aliddns_lock_dir_mode=$((0$2))
-	if [ $((aliddns_lock_dir_mode & 0022)) -ne 0 ]; then
-		logger -t "AliDDNS" "重启锁目录可被组或其他用户写入：$aliddns_lock_dir"
+	if [ $((aliddns_lock_dir_mode & 0022)) -ne 0 ] &&
+	   [ $((aliddns_lock_dir_mode & 01000)) -eq 0 ]; then
+		logger -t "AliDDNS" "重启锁目录可被其他用户写入且没有sticky保护：$aliddns_lock_dir"
 		return 1
 	fi
 
