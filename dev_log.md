@@ -1,3 +1,10 @@
+## 2026-11-30 — Initialize IPv6 firewall logging state and VTS protocol pointers
+
+- XY-C1 compilation reported `is_logaccept may be used uninitialized` in `ip6t_filter_rules()`: unlike IPv4, IPv6 never derived the LOG_ACCEPT chain flag from the caller's `logaccept` argument before using it to declare and emit the chain. This could omit the custom chain while later rules reference it. Derive the flag beside the existing LOG_DROP flag.
+- The build also reported `protono may be used uninitialized` in both virtual-server helpers. Initialize the per-entry protocol pointer to NULL before iteration; it is validated before use. Source regression assertions require both pointer initializers and the IPv6 chain assignment before first use.
+
+---
+
 ## 2026-11-30 — Reap orphaned OpenVPN client credential staging files safely
 
 - The OpenVPN client publisher retains a pinned parent descriptor and staged path when bounded unlink/fsync cleanup fails. The client-config caller makes one final retry, then closes the descriptor as the short-lived `rc` process exits; a persistent filesystem error can therefore leave a root-only `secret.tmp.XXXXXX` containing credentials indefinitely. Add a next-start/stop sweep that opens the parent without following symlinks, matches only the exact six-character mkstemp suffix, checks regular-file type, effective-UID ownership, single link and mode 0600 without following candidate symlinks, unlinks relative to the pinned directory and fsyncs after removal. Suspicious names are left untouched and fail closed.

@@ -2027,7 +2027,7 @@ include_vts_filter(FILE *fp, char *lan_ip, char *logaccept, int num_entries, int
 {
 int i, proto_status, saved_errno, lport_status, lport_present, has_lport;
 	const char *proto, *lport_value, *lport;
-	char *protono, *port, *srcip, *dstip, *dtype;
+	char *protono = NULL, *port, *srcip, *dstip, *dtype;
 	char srcaddrs[64], dstports[32];
 
 	dtype = (forward_chain) ? "FORWARD" : "INPUT";
@@ -2123,7 +2123,7 @@ include_vts_nat(FILE *fp, int num_entries)
 {
 int i, proto_status, saved_errno, lport_status, lport_present, has_lport;
 	const char *proto, *lport_value, *lport;
-	char *protono, *port, *srcip, *dstip, *dtype;
+	char *protono = NULL, *port, *srcip, *dstip, *dtype;
 	char srcaddrs[64];
 
 	dtype = IPT_CHAIN_NAME_VSERVER;
@@ -3666,6 +3666,7 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 #endif
 	}
 
+	is_logaccept = (strcmp(logaccept, IPT_CHAIN_NAME_LOG_ACCEPT) == 0) ? 1 : 0;
 	is_logdrop = (strcmp(logdrop, IPT_CHAIN_NAME_LOG_DROP) == 0) ? 1 : 0;
 
 	if (!(fp=firewall_open_rule_file(ipt_file, "IPv6 filter")))

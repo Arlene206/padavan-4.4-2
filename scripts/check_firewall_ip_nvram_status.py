@@ -56,6 +56,16 @@ def body(source: str, signature: str) -> str:
     raise AssertionError(f"unterminated function: {signature}")
 
 
+
+# IPv6 logging chain state comes from the caller's chain-name snapshot.
+ipv6_filter = body(SOURCE, "ip6t_filter_rules(char *man_if")
+assert "is_logaccept = (strcmp(logaccept, IPT_CHAIN_NAME_LOG_ACCEPT) == 0) ? 1 : 0;" in ipv6_filter
+assert ipv6_filter.index("is_logaccept =") < ipv6_filter.index("if (is_logaccept)")
+for signature in ("include_vts_filter(FILE *fp", "include_vts_nat(FILE *fp"):
+    vts = body(SOURCE, signature)
+    assert "char *protono = NULL" in vts
+    assert vts.index("protono = portrange_conv(") < vts.index("firewall_ip_protocol_number_is_safe(protono)")
+
 startup = body(SOURCE, "start_firewall_ex_locked(void)")
 for key, destination in (
     ("lan_ipaddr", "lan_ip"),
