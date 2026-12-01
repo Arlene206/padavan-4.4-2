@@ -1,4 +1,5 @@
 # Development log archive index
+| `docs/dev-log/2026/12/part-050.md` | 100 | 2026-11-30 — Use CLOCK_MONOTONIC for COMGT elapsed-time deadlines → 2026-12-01 — Restore mandatory handoff checkpoint heading literal | 101454 | `3af141583214a261c5d80dba0a43a36d6ea5c23a` |
 | `docs/dev-log/2026/11/part-048.md` | 100 | 2026-11-30 15:12 UTC+8 — Fix p910nd source-checker assertion ordering → 2026-11-30 — Close WSDD2 signal check-to-block race | 98870 | `7c1bc498dcc662f78a3e393b678faa5563350321` |
 | `docs/dev-log/2026/11/part-046.md` | 105 | 2026-11-29 exact-head LPRng checkpoint (0679c71ed31f0e4216f95361872ef66b56b46d01) → 2026-11-29 — Reject truncated WSD discovery datagrams before parsing | 117597 | `5418720c472b8e7b95b3c5fe34783677c38bc1c0` |
 | `docs/dev-log/2026/11/part-047.md` | 100 | 2026-11-29 — Restore cross-session mandate after handoff validator failure → 2026-11-30 15:09 UTC+8 — Fix p910nd bounded-EINTR helper compile failure | 131547 | `f546f1489cb003c9f1d706c8f610572a3c0ab271` |
@@ -210,3 +211,9 @@
 
 - [part-049.md](2026/11/part-049.md) — 100 complete records preserved verbatim in chronological order, from **2026-11-30 — Fix WSDD2 signal-wakeup test fixture include** through **2026-11-30 — Wire LPRng device lock-policy tests into exact-head CI**; 90255 UTF-8 bytes; exact Git blob SHA recorded above.
 - The pre-rotation root contained 120 dated records. The oldest 100 complete records are preserved in part-049; the newest 20 remain at the root.
+
+
+## 2026-12-01 rolling-window rotation
+
+- [part-050.md](2026/12/part-050.md) — 100 complete records preserved verbatim in chronological order, from **2026-11-30 — Use CLOCK_MONOTONIC for COMGT elapsed-time deadlines** through **2026-12-01 — Restore mandatory handoff checkpoint heading literal**; 101454 UTF-8 bytes; Git blob `3af141583214a261c5d80dba0a43a36d6ea5c23a`.
+- The pre-rotation root contained 120 dated records. The oldest 100 are archived without rewriting; the 20 newest complete records remain in root `dev_log.md`.

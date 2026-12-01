@@ -415,7 +415,7 @@ ip_ro_add(){
   [ -n "$NET" ] || { log "ip_ro_add missing route destination"; return 1; }
 
   # Route output is data. Pass every field as its own argv element instead of
-  # rebuilding a command string for cmd()/eval to interpret.
+  # Pass route fields as separate arguments instead of building shell text.
   set -- "$PROTO" route add "$NET"
   [ -n "$VIA" ] && set -- "$@" via "$VIA"
   [ -n "$DEV" ] && set -- "$@" dev "$DEV"

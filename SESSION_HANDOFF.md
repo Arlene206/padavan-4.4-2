@@ -26,7 +26,7 @@
 
 ## Active task — Remove WireGuard route data from eval execution
 
-- The resolver filter has been changed to exact nameserver token matching and per-token search-domain filtering. A code review immediately after the first patch found its AWK `keep` flag was never initialized before the nameserver branch, which would suppress unrelated nameservers; this follow-up uses a per-record `drop=0` flag and checks `!drop`.
+- The resolver filter now initializes per-record `drop=0`, removes a nameserver only when its second field exactly equals a configured address, and removes configured search domains token-by-token while preserving unrelated nameservers/domains. Regression covers overlapping `1.1.1.1`/`1.1.1.10` and mixed search directives. Exact descendant `f1078370f657fa5c662a40fbde413780759677be`: WireGuard host #46591456744 PASS, Process #46591456778 PASS, AI #46591456739 PASS; XY-C1 #46591456775 remained IN_PROGRESS at last poll.
 - This slice changes nameserver removal to exact first-field address equality and filters configured domains as individual tokens from `search` directives, preserving unrelated domains and other resolver options. Other resolver lines are left unchanged.
 - The regression includes overlapping address `1.1.1.10` and a combined search directive containing configured and unrelated domains. The follow-up explicitly initializes nameserver filtering state per record; all exact-head test Actions must pass before closure.
 - The preceding WireGuard DNS parser/publication hardening is committed on `ec97057843b6786b21504b9781aa03615deecc29`: host workflow #46591002769 PASS, Process inventory #46591002748 PASS, AI handoff #46591002825 PASS, MiniUPnP UDP/NFQUEUE/select #46591002977/#46591002863/#46591002830 PASS, 802.1X #46591002828 PASS. XY-C1 #46591003110 was IN_PROGRESS at last poll; no L3 claim yet.
@@ -34,17 +34,15 @@
 
 ## Verification boundary
 
-- Exact SHA `487cbc6e19c8b53d22d5a2aae9f87fd1c5c9e66c`: WireGuard private configuration staging host workflow #46591364980, Process inventory #46591364905, AI handoff #46591364921, MiniUPnP UDP/NFQUEUE/select #46591364975/#46591364910/#46591364931, 802.1X #46591365026 and XY-C1 #46591365021 were IN_PROGRESS at last poll.
-- The first exact-token AWK patch used an uninitialized `keep` variable in the nameserver branch; per-record `drop=0` now makes retention explicit. Re-run WireGuard resolver/host, Process and AI exact-head checks on this follow-up.
+- Exact SHA `b8eaabd80db48f7a46378eccd9c1af919aa13c53`: WireGuard host #46591714118 FAILED because the broad no-eval grep matched the word in an explanatory comment (job log confirms prior private-config and resolver regression stages passed); Process #46591713964 PASS; AI #46591714061 PASS; MiniUPnP UDP/NFQUEUE/select #46591714173/#46591714091/#46591713993 PASS; 802.1X #46591714115 PASS; XY-C1 #46591714007 IN_PROGRESS at last poll.
+- Exact resolver-fix SHA `f1078370f657fa5c662a40fbde413780759677be`: WireGuard host #46591456744 PASS; Process #46591456778 PASS; AI #46591456739 PASS; XY-C1 #46591456775 remained IN_PROGRESS at last poll.
 - Previous WireGuard parser/DNS staging and data-eval hardening passed on `ec97057843b6786b21504b9781aa03615deecc29`: WireGuard host #46591002769, Process #46591002748 and AI #46591002825 PASS; XY-C1 #46591003110 was in progress.
 - No WireGuard router runtime or hardware L4 result is claimed.
-
 ## Exact first action for the next GPT
 
-1. Refresh live `main`; verify the exact-head route regression passes the route-parse-to-install path with literal argv entries, both `-4`/`-6`, and no sentinel execution.
-2. Inspect WireGuard/Process/AI exact-head host checks and XY-C1 Build/TRX/artifact for the same production SHA; diagnose failures using exact job logs.
-3. Continue another independent userland stability/security fix while unrelated Actions remain pending.
-
+1. Refresh live `main`; confirm the route-helper comment no longer triggers the static no-eval check, then inspect the exact-head WireGuard run for the route parse/install regression: individual argv entries, `-4`/`-6`, and an untouched sentinel.
+2. Inspect Process and AI on that exact SHA; check XY-C1 Build/TRX/artifact status separately and diagnose any FAIL from its exact job log.
+3. Continue another independent stability/security fix while independent Actions remain pending.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 
