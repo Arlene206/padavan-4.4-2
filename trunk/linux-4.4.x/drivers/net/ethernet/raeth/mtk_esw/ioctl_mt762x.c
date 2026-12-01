@@ -1575,10 +1575,50 @@ static int change_wan_lan_ports_power(u32 power_on, u32 is_wan,
 	return first_error;
 }
 
+
+/*
+ * Reapply the last committed bridge/VLAN policy after a partial hardware
+ * update. Restore requested VLAN rules on every path so a failed request
+ * remains dirty and can be retried by the caller.
+ */
+static int esw_bridge_restore_previous_state(u32 previous_bridge_mode,
+					     u32 previous_bwan_isolation)
+{
+	u32 pending_vlan_rules[SWAPI_VLAN_RULE_NUM];
+	int rollback_status = 0;
+	int status;
+
+	status = mtk_esw_vlan_rollback_rules_prepare(
+		SWAPI_VLAN_RULE_NUM, g_vlan_rule, g_vlan_rule_user,
+		pending_vlan_rules);
+	if (status != 0)
+		return status;
+
+	g_wan_bridge_mode = previous_bridge_mode;
+	g_wan_bwan_isolation = previous_bwan_isolation;
+
+	/* Attempt both restoration stages, retaining the first hardware error. */
+	status = esw_mask_bridge_isolate(previous_bridge_mode,
+					 previous_bwan_isolation);
+	rollback_status = mtk_esw_first_error(rollback_status, status);
+
+	/* Force a complete VLAN/IGMP/MLD re-application of the old mode. */
+	status = esw_vlan_bridge_isolate(previous_bridge_mode,
+					previous_bwan_isolation, 1, 1, 1);
+	rollback_status = mtk_esw_first_error(rollback_status, status);
+
+	status = mtk_esw_vlan_rollback_rules_finish(
+		SWAPI_VLAN_RULE_NUM, g_vlan_rule_user, pending_vlan_rules);
+	rollback_status = mtk_esw_first_error(rollback_status, status);
+
+	return rollback_status;
+}
+
 static int change_bridge_mode(u32 wan_bwan_isolation, u32 wan_bridge_mode)
 {
 	int i, bridge_changed, br_iso_changed, vlan_rule_changed, power_changed;
 	int isolation_attempted = 0;
+	int rollback_status = 0;
 	int isolation_status, power_status = 0, restore_status, restore_changed = 0;
 	u32 previous_bridge_mode = g_wan_bridge_mode;
 	u32 previous_bwan_isolation = g_wan_bwan_isolation;
@@ -1637,13 +1677,28 @@ static int change_bridge_mode(u32 wan_bwan_isolation, u32 wan_bridge_mode)
 	}
 
 	/*
+	 * If any topology stage failed, replay the last committed masks, VLAN
+	 * rules and IGMP/MLD mode before deciding whether WAN links can return.
+	 */
+	if (isolation_status != 0 && isolation_attempted) {
+		rollback_status = esw_bridge_restore_previous_state(
+			previous_bridge_mode, previous_bwan_isolation);
+		if (rollback_status != 0)
+			pr_err("%s: previous bridge/VLAN rollback failed (status=%d); WAN PHYs remain quiesced\n",
+			       MTK_ESW_DEVNAME, rollback_status);
+		else
+			pr_info("%s: previous bridge/VLAN policy restored; requested transition remains retryable\n",
+				MTK_ESW_DEVNAME);
+	}
+
+	/*
 	 * A failed power-down happens before topology writes and can be unwound.
-	 * After isolation writes start, however, re-enabling the external WAN PHYs
-	 * on error could expose a partially-applied VLAN/forwarding configuration.
+	 * After isolation writes start, re-enable WAN PHYs only after a successful
+	 * original apply or a complete replay of the previous committed policy.
 	 */
 	if (power_changed || power_status != 0) {
 		if (mtk_esw_bridge_wan_power_restore_allowed(
-				isolation_attempted, isolation_status)) {
+				isolation_attempted, isolation_status, rollback_status)) {
 			restore_status = change_wan_lan_ports_power(1, 1, &restore_changed);
 			if (isolation_status == 0 && restore_status != 0)
 				isolation_status = restore_status;

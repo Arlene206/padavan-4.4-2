@@ -472,6 +472,44 @@ mtk_esw_applied_value_commit(int status, unsigned int requested,
 }
 
 /*
+ * Temporarily replace the requested VLAN rules with the last committed rules
+ * while the caller replays the previous hardware configuration. Keep the
+ * failed request in a separate buffer so it remains retryable afterward.
+ */
+static inline int
+mtk_esw_vlan_rollback_rules_prepare(unsigned int rule_count,
+				    const unsigned int *applied,
+				    unsigned int *requested,
+				    unsigned int *pending)
+{
+	unsigned int i;
+
+	if (!rule_count || !applied || !requested || !pending)
+		return -EINVAL;
+
+	for (i = 0; i < rule_count; ++i) {
+		pending[i] = requested[i];
+		requested[i] = applied[i];
+	}
+	return 0;
+}
+
+static inline int
+mtk_esw_vlan_rollback_rules_finish(unsigned int rule_count,
+				   unsigned int *requested,
+				   const unsigned int *pending)
+{
+	unsigned int i;
+
+	if (!rule_count || !requested || !pending)
+		return -EINVAL;
+
+	for (i = 0; i < rule_count; ++i)
+		requested[i] = pending[i];
+	return 0;
+}
+
+/*
  * Bridge/VLAN programming consists of multiple hardware writes. If it fails
  * after isolation programming has started, do not re-enable WAN PHYs against
  * a partially-applied forwarding topology. A power-down failure occurs
@@ -479,9 +517,11 @@ mtk_esw_applied_value_commit(int status, unsigned int requested,
  */
 static inline int
 mtk_esw_bridge_wan_power_restore_allowed(int isolation_attempted,
-					int isolation_status)
+					int isolation_status,
+					int rollback_status)
 {
-	return !isolation_attempted || isolation_status == 0;
+	return !isolation_attempted || isolation_status == 0 ||
+	       rollback_status == 0;
 }
 
 #endif /* MTK_ESW_LINK_MODE_POLICY_H */

@@ -3289,18 +3289,35 @@ jobs:
           )
           isolation_started = bridge.index("isolation_attempted = 1;", power_down)
           propagation = bridge.index("isolation_status = esw_vlan_bridge_isolate(", isolation_started)
+          rollback_call = bridge.index(
+              "rollback_status = esw_bridge_restore_previous_state(", propagation
+          )
           restore_gate = bridge.index(
-              "if (mtk_esw_bridge_wan_power_restore_allowed(", propagation
+              "if (mtk_esw_bridge_wan_power_restore_allowed(", rollback_call
           )
           power_restore = bridge.index(
               "restore_status = change_wan_lan_ports_power(1, 1, &restore_changed)",
               restore_gate
           )
           failure_gate = bridge.index("if (isolation_status != 0)", power_restore)
-          assert power_down < isolation_started < propagation < restore_gate < power_restore < failure_gate
-          assert "mtk_esw_bridge_wan_power_restore_allowed" in policy
-          assert "test_bridge_wan_phy_restore_is_fail_closed_after_partial_transition" in test
+          assert power_down < isolation_started < propagation < rollback_call < restore_gate < power_restore < failure_gate
+          rollback = source.split(
+              "static int esw_bridge_restore_previous_state", 1
+          )[1].split("static int change_bridge_mode", 1)[0]
+          assert rollback.index("mtk_esw_vlan_rollback_rules_prepare(") < rollback.index(
+              "esw_mask_bridge_isolate("
+          ) < rollback.index("esw_vlan_bridge_isolate(") < rollback.index(
+              "mtk_esw_vlan_rollback_rules_finish("
+          )
+          assert "g_wan_bridge_mode = previous_bridge_mode;" in rollback
+          assert "g_wan_bwan_isolation = previous_bwan_isolation;" in rollback
+          assert "mtk_esw_vlan_rollback_rules_prepare" in policy
+          assert "mtk_esw_vlan_rollback_rules_finish" in policy
+          assert "test_vlan_rollback_snapshot_restores_applied_rules_and_preserves_pending" in test
+          assert "test_vlan_rollback_snapshot_restores_applied_rules_and_preserves_pending();" in test
           assert "test_bridge_wan_phy_restore_is_fail_closed_after_partial_transition();" in test
+          assert "previous bridge/VLAN rollback failed" in bridge
+          assert "mtk_esw_bridge_wan_power_restore_allowed" in policy
           assert "keeping WAN PHYs powered down after incomplete bridge transition" in bridge
           assert "g_wan_bridge_mode = previous_bridge_mode;" in bridge[failure_gate:]
           assert "g_wan_bwan_isolation = previous_bwan_isolation;" in bridge[failure_gate:]

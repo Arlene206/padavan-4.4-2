@@ -1064,21 +1064,53 @@ test_reserved_speed_flow_and_bits_are_rejected(void)
 	assert(!mtk_esw_link_mode_is_valid(0x80000000U));
 }
 
+
+static void
+test_vlan_rollback_snapshot_restores_applied_rules_and_preserves_pending(void)
+{
+	unsigned int applied[3] = { 0x10U, 0x20U, 0x30U };
+	unsigned int requested[3] = { 0x11U, 0x22U, 0x33U };
+	unsigned int pending[3] = { 0U, 0U, 0U };
+
+	assert(mtk_esw_vlan_rollback_rules_prepare(
+		3, applied, requested, pending) == 0);
+	assert(requested[0] == applied[0]);
+	assert(requested[1] == applied[1]);
+	assert(requested[2] == applied[2]);
+	assert(pending[0] == 0x11U);
+	assert(pending[1] == 0x22U);
+	assert(pending[2] == 0x33U);
+
+	assert(mtk_esw_vlan_rollback_rules_finish(
+		3, requested, pending) == 0);
+	assert(requested[0] == 0x11U);
+	assert(requested[1] == 0x22U);
+	assert(requested[2] == 0x33U);
+
+	assert(mtk_esw_vlan_rollback_rules_prepare(
+		0, applied, requested, pending) == -EINVAL);
+	assert(mtk_esw_vlan_rollback_rules_prepare(
+		3, NULL, requested, pending) == -EINVAL);
+	assert(mtk_esw_vlan_rollback_rules_finish(
+		3, NULL, pending) == -EINVAL);
+}
 static void
 test_bridge_wan_phy_restore_is_fail_closed_after_partial_transition(void)
 {
-	/* A failure before topology writes can restore PHYs best-effort. */
-	assert(mtk_esw_bridge_wan_power_restore_allowed(0, 0));
-	assert(mtk_esw_bridge_wan_power_restore_allowed(0, -EIO));
-	assert(mtk_esw_bridge_wan_power_restore_allowed(0, ETIMEDOUT));
+	/* A power-down failure occurs before topology changes and is reversible. */
+	assert(mtk_esw_bridge_wan_power_restore_allowed(0, -EIO, -EIO));
 
-	/* Successful isolation may restore WAN service. */
-	assert(mtk_esw_bridge_wan_power_restore_allowed(1, 0));
+	/* A successful topology apply allows normal WAN PHY restoration. */
+	assert(mtk_esw_bridge_wan_power_restore_allowed(1, 0, -EIO));
 
-	/* Any partial topology failure keeps the external WAN PHYs quiesced. */
-	assert(!mtk_esw_bridge_wan_power_restore_allowed(1, -EIO));
-	assert(!mtk_esw_bridge_wan_power_restore_allowed(1, ETIMEDOUT));
-	assert(!mtk_esw_bridge_wan_power_restore_allowed(1, 1));
+	/* On apply failure, successful previous-policy replay is reversible. */
+	assert(mtk_esw_bridge_wan_power_restore_allowed(1, -EIO, 0));
+	assert(mtk_esw_bridge_wan_power_restore_allowed(1, ETIMEDOUT, 0));
+
+	/* If rollback also fails, WAN PHYs must remain quiesced. */
+	assert(!mtk_esw_bridge_wan_power_restore_allowed(1, -EIO, -EIO));
+	assert(!mtk_esw_bridge_wan_power_restore_allowed(1, ETIMEDOUT, -EIO));
+	assert(!mtk_esw_bridge_wan_power_restore_allowed(1, 1, 1));
 }
 
 int
@@ -1098,6 +1130,7 @@ main(void)
 	test_applied_value_cache_is_committed_only_after_success();
 	test_vlan_rule_snapshot_is_committed_only_after_hardware_success();
 	test_vlan_rule_snapshot_commit_rejects_invalid_buffers();
+	test_vlan_rollback_snapshot_restores_applied_rules_and_preserves_pending();
 	test_all_defined_speed_and_flow_modes();
 	test_first_error_accumulator_preserves_first_failure();
 	test_reserved_speed_flow_and_bits_are_rejected();

@@ -1,3 +1,11 @@
+## 2026-12-01 — Replay the last committed MTK bridge/VLAN policy after failed transitions
+
+- A partial bridge transition previously left mixed switch state and only kept WAN PHYs down. Added a best-effort rollback executor: temporarily replace requested VLAN rules with last committed `g_vlan_rule[]`, restore prior bridge-mode/B-WAN state, reapply prior port masks, force previous VLAN/IGMP/MLD mode, then reinstate requested rules so the failed change remains retryable.
+- WAN PHY restoration now depends on rollback status: successful replay permits link restoration; failed replay keeps WAN PHYs quiesced. The original transition error remains the return value; rollback errors are logged separately.
+- Added policy tests for snapshot/restore of requested versus applied VLAN rules, invalid buffers, and WAN power-restore decisions for pre-write failure, successful apply, successful rollback and failed rollback. Updated Switch CLI source-order assertions.
+- This is policy replay, not a raw hardware snapshot. It does not restore learned MAC entries and rollback commands can fail. No local kernel compile, regression run or physical-router validation is claimed; exact-SHA Actions required.
+- Previous XY-C1 source SHA `c99668eb1b8de3482604501dbf1efdce35d01fd2` has Build/TRX/artifact PASS (#46552794858); do not attribute that result to new MTK source.
+
 ## 2026-12-01 — Move Adbyby per-client preflight ahead of chain creation
 
 - A post-commit review caught that the first guard was at the start of `ip_rule()`, after `add_rule()` had already created the ADBYBY chain and inserted base return rules. The error path would roll those changes back, but it did not satisfy the stronger invariant of no firewall mutation before the NVRAM table is known-good. Moved the count/selector preflight to the very first statement in `add_rule()` and changed the regression to exercise that outer entry point, asserting an empty iptables/ipset command log on all invalid/read-failure cases.
