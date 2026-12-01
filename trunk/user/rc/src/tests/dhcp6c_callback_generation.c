@@ -406,6 +406,33 @@ test_callback_state_write_progress_resets_eintr_budget(void)
 	assert(unlink(path) == 0);
 }
 
+
+static void
+test_callback_io_retry_rejects_invalid_arguments(void)
+{
+	char buffer[1];
+
+	errno = 0;
+	assert(dhcp6c_callback_read_retry_with(
+		NULL, -1, buffer, sizeof(buffer)) == -1);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(dhcp6c_callback_read_retry_with(
+		callback_test_read_with_interruptions, -1, NULL, 1U) == -1);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(dhcp6c_callback_write_retry_with(
+		NULL, -1, buffer, sizeof(buffer)) == -1);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(dhcp6c_callback_write_retry_with(
+		callback_test_write_with_interruptions, -1, NULL, 1U) == -1);
+	assert(errno == EINVAL);
+}
+
 static void
 test_failed_stop_preserves_waiting_old_callback_generation(void)
 {
@@ -433,6 +460,7 @@ int main(void)
 	test_callback_state_read_progress_resets_eintr_budget();
 	test_callback_state_write_eintr_budget_exhaustion();
 	test_callback_state_write_progress_resets_eintr_budget();
+	test_callback_io_retry_rejects_invalid_arguments();
 	test_failed_stop_preserves_waiting_old_callback_generation();
 	test_successful_stop_invalidates_waiting_old_callback_generation();
 	puts("DHCPv6 callback generation/stop fencing regression: PASS");

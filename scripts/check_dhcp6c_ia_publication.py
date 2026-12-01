@@ -499,6 +499,10 @@ assert "test_callback_state_read_eintr_budget_exhaustion" in callback_test
 assert "test_callback_state_read_progress_resets_eintr_budget" in callback_test
 assert "test_callback_state_write_eintr_budget_exhaustion" in callback_test
 assert "test_callback_state_write_progress_resets_eintr_budget" in callback_test
+assert "test_callback_io_retry_rejects_invalid_arguments" in callback_test
+assert "dhcp6c_callback_read_retry_with(\n\t\tNULL" in callback_test
+assert "dhcp6c_callback_write_retry_with(\n\t\tNULL" in callback_test
+assert "assert(errno == EINVAL)" in callback_test
 
 # Timer callbacks may free the saved-next node (for example, IA prefix
 # cleanup removes sibling retry timers). The iterator must restart from the
