@@ -271,7 +271,7 @@ assert "get_interface_index(ndis_ifname)" in ndis_ready
 assert "rc_modem_interface_index_presence_status(" in ndis_ready
 assert "is_interface_exist(ndis_ifname)" not in ndis_ready
 assert "errno = ENOENT;" in ndis_ready
-interface_index = body(NETUTILS, "get_interface_index(")
+interface_index = body(NETUTILS, "get_interface_index(const char *ifname)")
 assert "saved_errno = errno > 0 ? errno : EIO;" in interface_index
 copy_failure = interface_index.index("saved_errno = errno > 0 ? errno : EIO;")
 assert copy_failure < interface_index.index("close(sockfd);") < interface_index.index("errno = saved_errno;")
