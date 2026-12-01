@@ -506,14 +506,23 @@ jobs:
               assert token in notification_test
 
           radio_target = function_body(
-              source, "wireless_radio_restart_target_status(int is_5g, int *radio_on)")
+              source, "wireless_radio_schedule_state_status_internal(int is_5g, int *enabled_state,")
           assert "nvram_get_checked(radio_key, &enabled_value)" in radio_target
           assert "wireless_radio_nvram_flag_status(" in radio_target
           assert "wireless_radio_schedule_read_value(" in radio_target
           assert radio_target.count("wireless_radio_schedule_read_value(") == 3
           assert "wireless_guest_schedule_time_allowed(" in radio_target
           assert "wireless_radio_restart_target_resolve(" in radio_target
-          assert "if (enable_status != 0 || !enabled)" in radio_target
+          assert "if (enable_status != 0)" in radio_target
+          assert "*enabled_state = enabled;" in radio_target
+          assert "if (!enabled)" in radio_target
+          restart_wrapper = function_body(
+              source, "wireless_radio_restart_target_status(int is_5g, int *radio_on)")
+          assert "wireless_radio_schedule_state_status_internal(" in restart_wrapper
+          assert "&enabled_state, radio_on" in restart_wrapper
+          schedule_wrapper = function_body(
+              source, "wireless_radio_schedule_state_status(int is_5g, int *enabled_state, int *radio_on)")
+          assert "wireless_radio_schedule_state_status_internal(" in schedule_wrapper
           mii_end = source.index("#endif" + chr(10)*2 + "/* Read the band schedule")
           assert source.index("wireless_radio_restart_target_status(int is_5g") > mii_end
 
