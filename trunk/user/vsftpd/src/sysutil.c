@@ -20,6 +20,7 @@
 #include "tunables.h"
 #include "sysdeputil.h"
 #include "vsf_sysutil_close_policy.h"
+#include "vsf_sysutil_io_retry_policy.h"
 
 /* Padavan */
 #include "asus_ext.h"
@@ -364,36 +365,42 @@ vsf_sysutil_clear_alarm(void)
 }
 
 int
+int
 vsf_sysutil_read(const int fd, void* p_buf, const unsigned int size)
 {
+  unsigned int interruptions = 0;
   while (1)
   {
     int retval = read(fd, p_buf, size);
     int saved_errno = errno;
     vsf_sysutil_check_pending_actions(kVSFSysUtilIO, retval, fd);
-    if (retval < 0 && saved_errno == EINTR)
-    {
+    if (vsf_sysutil_io_retry_decision(retval, saved_errno, &interruptions))
       continue;
-    }
+    if (retval < 0)
+      errno = saved_errno;
     return retval;
   }
 }
 
+
+int
 int
 vsf_sysutil_write(const int fd, const void* p_buf, const unsigned int size)
 {
+  unsigned int interruptions = 0;
   while (1)
   {
     int retval = write(fd, p_buf, size);
     int saved_errno = errno;
     vsf_sysutil_check_pending_actions(kVSFSysUtilIO, retval, fd);
-    if (retval < 0 && saved_errno == EINTR)
-    {
+    if (vsf_sysutil_io_retry_decision(retval, saved_errno, &interruptions))
       continue;
-    }
+    if (retval < 0)
+      errno = saved_errno;
     return retval;
   }
 }
+
 
 int
 vsf_sysutil_read_loop(const int fd, void* p_buf, unsigned int size)
@@ -785,20 +792,23 @@ vsf_sysutil_deactivate_noblock(int fd)
 }
 
 int
+int
 vsf_sysutil_recv_peek(const int fd, void* p_buf, unsigned int len)
 {
+  unsigned int interruptions = 0;
   while (1)
   {
     int retval = recv(fd, p_buf, len, MSG_PEEK);
     int saved_errno = errno;
     vsf_sysutil_check_pending_actions(kVSFSysUtilIO, retval, fd);
-    if (retval < 0 && saved_errno == EINTR)
-    {
+    if (vsf_sysutil_io_retry_decision(retval, saved_errno, &interruptions))
       continue;
-    }
+    if (retval < 0)
+      errno = saved_errno;
     return retval;
   }
 }
+
 
 int
 vsf_sysutil_atoi(const char* p_str)

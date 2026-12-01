@@ -41,6 +41,8 @@ on:
       - "trunk/user/vsftpd/src/tests/sysutil_ftruncate.c"
       - "trunk/user/vsftpd/src/vsf_sysutil_close_policy.h"
       - "trunk/user/vsftpd/src/tests/sysutil_close_policy.c"
+      - "trunk/user/vsftpd/src/vsf_sysutil_io_retry_policy.h"
+      - "trunk/user/vsftpd/src/tests/sysutil_io_retry_policy.c"
       - "trunk/user/vsftpd/src/sysdeputil.c"
       - "trunk/user/vsftpd/src/vsf_privsock_fd_policy.h"
       - "trunk/user/vsftpd/src/tests/privsock_fd_policy.c"
@@ -104,6 +106,8 @@ on:
       - "trunk/user/vsftpd/src/tests/sysutil_ftruncate.c"
       - "trunk/user/vsftpd/src/vsf_sysutil_close_policy.h"
       - "trunk/user/vsftpd/src/tests/sysutil_close_policy.c"
+      - "trunk/user/vsftpd/src/vsf_sysutil_io_retry_policy.h"
+      - "trunk/user/vsftpd/src/tests/sysutil_io_retry_policy.c"
       - "trunk/user/vsftpd/src/sysdeputil.c"
       - "trunk/user/vsftpd/src/vsf_privsock_fd_policy.h"
       - "trunk/user/vsftpd/src/tests/privsock_fd_policy.c"
@@ -214,6 +218,12 @@ jobs:
             -o /tmp/vsftpd-sysutil-close-policy
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/vsftpd-sysutil-close-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -iquote trunk/user/vsftpd/src \
+            trunk/user/vsftpd/src/tests/sysutil_io_retry_policy.c \
+            -o /tmp/vsftpd-sysutil-io-retry-policy
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/vsftpd-sysutil-io-retry-policy
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
             -iquote trunk/user/vsftpd/src \
             trunk/user/vsftpd/src/tests/privsock_fd_policy.c \
@@ -1587,4 +1597,45 @@ jobs:
           assert "test_linux_close_eintr_does_not_retry_reused_descriptor" in test
           assert "fcntl(replacement_fd, F_GETFD) >= 0" in test
           print("VSFTPD Linux close(EINTR) no-retry source contract: PASS")
+          PY
+      - name: Verify VSFTPD blocking I/O has bounded EINTR retries
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/vsftpd/src/sysutil.c").read_text()
+          policy = Path("trunk/user/vsftpd/src/vsf_sysutil_io_retry_policy.h").read_text()
+          test = Path("trunk/user/vsftpd/src/tests/sysutil_io_retry_policy.c").read_text()
+
+          def function_body(name):
+              start = source.index(name)
+              brace = source.index("{", start)
+              depth = 0
+              end = brace
+              while end < len(source):
+                  if source[end] == "{":
+                      depth += 1
+                  elif source[end] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:end]
+                  end += 1
+              raise AssertionError("unterminated " + name)
+
+          for name, syscall in (
+              ("vsf_sysutil_read(const int fd", "read(fd, p_buf, size)"),
+              ("vsf_sysutil_write(const int fd", "write(fd, p_buf, size)"),
+              ("vsf_sysutil_recv_peek(const int fd", "recv(fd, p_buf, len, MSG_PEEK)"),
+          ):
+              body = function_body(name)
+              assert body.count(syscall) == 1
+              assert body.count("vsf_sysutil_io_retry_decision(") == 1
+              assert body.index("vsf_sysutil_check_pending_actions(") < body.index("vsf_sysutil_io_retry_decision(")
+              assert "errno = saved_errno;" in body
+              assert "unsigned int interruptions = 0;" in body
+          assert "VSF_SYSUTIL_IO_MAX_EINTR_RETRIES 8U" in policy
+          assert "test_eight_consecutive_interruptions_are_retried_only" in test
+          assert "test_progress_resets_the_next_retry_streak" in test
+          assert "test_other_errors_and_invalid_counter_fail_without_retry" in test
+          print("VSFTPD bounded blocking-I/O EINTR contract: PASS")
           PY
