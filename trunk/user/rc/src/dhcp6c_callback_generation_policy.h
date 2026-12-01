@@ -289,11 +289,8 @@ dhcp6c_callback_session_lock_with(const char *path, unsigned long *generation,
 		count = dhcp6c_callback_read_retry_with(
 			read_operation, fd, state_text + used,
 			sizeof(state_text) - 1 - used);
-		if (count < 0) {
-			if (errno == EINTR)
-				continue;
+		if (count < 0)
 			goto failed_locked;
-		}
 		if (count == 0)
 			break;
 		used += (size_t)count;
@@ -360,11 +357,8 @@ dhcp6c_callback_session_write_with(int fd, unsigned long generation,
 		count = dhcp6c_callback_write_retry_with(
 			write_operation, fd, state_text + written,
 			length - written);
-		if (count < 0) {
-			if (errno == EINTR)
-				continue;
+		if (count < 0)
 			return -1;
-		}
 		if (count == 0) {
 			errno = EIO;
 			return -1;
