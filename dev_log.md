@@ -1,3 +1,11 @@
+## 2026-12-01 — Align shared process lifecycle static checker with PID-scoped test contract
+
+- Process umbrella #46723226774 failed because `scripts/check_optional_app_start_status.py` still required the old phrase `stubborn process` and name-wide `killall -q -9 test-daemon` command.
+- The shared regression `trunk/user/shared/tests/process_lifecycle.sh` already models the stubborn daemon and asserts exactly one `KILL:123` for the captured process identity. This checker-only follow-up updates the required tokens to those current PID-scoped assertions; production behavior and tests are unchanged.
+- Exact-head Process umbrella revalidation is pending.
+
+---
+
 ## 2026-12-01 — Harden SCUTClient MKTEMP-free private staging and repair exact-head regressions
 
 - Parent SHA `edcb7658268d5ed2b122759d07abff000fb160fb` removed the optional BusyBox `mktemp` dependency, but exact-head tests exposed that the failure stub also broke MentoHUST's independent temp-file path, the auth-status script lacked its executable bit, and the legacy-wrapper checker still expected the removed SCUTClient command.

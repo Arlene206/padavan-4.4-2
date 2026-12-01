@@ -1451,8 +1451,8 @@ def check_shared_process_lifecycle():
     assert "pl_stop_named()" in helper
     assert "$(INSTALL_BIN) $(CURDIR)/scripts/process_lifecycle.sh $(ROMFSDIR)/usr/lib/process_lifecycle.sh" in makefile
     for token in ("empty-success", "malformed", "inconsistent", "post-TERM UNKNOWN accepted",
-                  "sleep failure", "stubborn process", "UNKNOWN authorized a signal",
-                  "KILL:-q -9 test-daemon", "ABSENT startup timeout accepted",
+                  "sleep failure", "stubborn daemon accepted", "UNKNOWN authorized a signal",
+                  "count_event 'KILL:123'", "ABSENT startup timeout accepted",
                   "UNKNOWN inventory accepted", "interrupted startup wait", "delayed RUNNING start"):
         assert token in test, f"shared lifecycle regression missing {token}"
     for path in (PROCESS_LIFECYCLE_LIB, PROCESS_LIFECYCLE_TEST):

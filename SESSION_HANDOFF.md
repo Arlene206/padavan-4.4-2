@@ -126,7 +126,7 @@
   - Process umbrella #46723881988: the MKTEMP failure stub remained in global PATH and broke MentoHUST's separate regression, which legitimately uses its own `mktemp`.
   - SCUT watchdog #46723882392: `scutclient_status_file.sh` was mode 0644 although the hook and test invoke it directly.
   - Legacy-wrapper #46723881874: the source checker still required the removed SCUTClient `mktemp -d` expression.
-- THIS COMMIT scopes the stub to SCUT coverage, fixes escaped shell-variable expansion in both staging paths, validates sticky-parent permissions, makes credential cleanup fail closed with process rollback, updates the static checker, and makes the status hook executable. Process inventory #46723881805 and AI handoff #46723882248 passed on the parent SHA; XY-C1 #46723881796 was still in progress. Hardware L4 is not claimed.
+- THIS COMMIT scopes the stub to SCUT coverage, fixes escaped shell-variable expansion in both staging paths, validates sticky-parent permissions, makes credential cleanup fail closed with process rollback, updates the static checker, and makes the status hook executable. Process inventory #46723881805 and AI handoff #46723882248 passed on the parent SHA; XY-C1 #46723881796 was still in progress. Process umbrella #46723226774 separately exposed a stale static-checker contract: it still expected name-wide killall arguments after the shared regression had moved to PID-scoped KILL:123 events. Hardware L4 is not claimed.
 
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
@@ -195,9 +195,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process lifecycle, SCUT watchdog, legacy-wrapper and AI handoff Actions for this fix. Read failed job logs and repair the actual cause.
+1. Inspect exact-head Process lifecycle, SCUT watchdog, legacy-wrapper and AI handoff Actions after the static-checker contract update. Read failed job logs and repair the actual cause.
 2. Require XY-C1 Build, TRX verification and artifact upload on the same production-input SHA before claiming L3. Hardware L4 remains unverified.
-3. Revisit PID-scoped ttyd regression correction `d3656cb83b291e799a75547f367c2024089667f6`: Process inventory passed, but Process umbrella #46723226774 failed; inspect its exact log and close it without weakening PID identity checks.
+3. Check Process umbrella #46725281878 for the current SCUT/process regression tree; the prior #46723226774 failure was the static checker expecting stale name-wide killall tokens rather than the existing PID-scoped KILL:123 assertion.
 4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 
 ## Mandatory handoff checkpoint
