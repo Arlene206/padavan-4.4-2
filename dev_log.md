@@ -1,3 +1,12 @@
+## 2026-12-01 — Reject truncated Networkmap DHCP lease records; close ttyd L3 verification
+
+- Found a bounded-input defect in `networkmap.c:lookup_dhcp_list()`: `fgets(buff, 256)` fragments an overlong physical dnsmasq lease row, but the parser treated each fragment as a complete record. `sscanf` width limits could independently truncate a field and accept its prefix.
+- Commit `3039157fa8972b480400eddc46863f357b5f9501` adds an eight-interruption-bounded complete-line reader. Overlong records are drained to newline and skipped; the following record stays aligned. A final unterminated row is accepted only when it fits. Parsed lease fields that fill their scan width are rejected. The GNU89/ASan/UBSan regression covers overlong-row draining, following-row preservation, unterminated EOF, invalid arguments, and the existing symlink/FIFO/regular-file checks.
+- Exact Networkmap workflow #46690143777 PASS and NVRAM transaction audit #46690143794 PASS on this SHA. Exact XY-C1 #46690143852 is IN_PROGRESS at Build XY-C1; TRX/artifact remain pending. Networkmap L3 is not yet claimed.
+- Also closed the prior ttyd slice: Process lifecycle umbrella #46688427649 PASS on descendant fixture SHA `d8f9c95e78c9e0ef712fc7489c354864a79423e9`; production-source XY-C1 #46686358116 PASS on exact source `7638c3e328c91c106e0aeb945b69a3c7f3b36910`, including Build, TRX verification and artifact upload (12,890,676 bytes). ttyd L3 VERIFIED; physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Correct ttyd one-shot sleep counter formatting
 
 - The first one-shot fixture rerun (#46687591971) reached the ttyd test but failed at the KILL escalation assertion. Its logs showed the counter file contained a literal backslash-n sequence (for example `0\\n`), because the generated `printf` format had been over-escaped. The mock's numeric comparison therefore rejected the counter before it could reach the intended one-shot branch.

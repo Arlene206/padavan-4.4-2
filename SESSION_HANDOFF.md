@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Current main parent for ttyd one-shot sleep-counter formatting correction: `d54b330380c6cdc77fb5b96f56159ce7aab17f40`. Production rollback remains `7638c3e328c91c106e0aeb945b69a3c7f3b36910`; source path and tri-state cleanup are unchanged. The first one-shot fixture commit `d54b330380c6cdc77fb5b96f56159ce7aab17f40` exposed an over-escaped shell printf format: the counter stored a literal backslash-n, causing the number test to fail before cleanup KILL. This commit fixes both writes to one-backslash `printf '%s\\n'`. Exact Process rerun pending. Original production XY-C1 #46686358116 was still building at last poll; backup immutable.
+- Repository: Arlene206/padavan-4.4-2. Current main: `3039157fa8972b480400eddc46863f357b5f9501`. Networkmap DHCP lease parser now reads complete bounded records, drains/ignores overlong rows, and rejects scan-width-truncated fields; exact Networkmap signal/lifecycle regression #46690143777 and NVRAM audit #46690143794 PASS on this SHA. XY-C1 #46690143852 is still building; TRX and artifact steps have not run, so Networkmap L3 remains pending. ttyd detached-start rollback is L3 VERIFIED: Process lifecycle umbrella #46688427649 PASS on descendant `d8f9c95e78c9e0ef712fc7489c354864a79423e9`; production-source XY-C1 #46686358116 PASS on exact source `7638c3e328c91c106e0aeb945b69a3c7f3b36910`, including Build, TRX verification and firmware artifact upload (12,890,676 bytes). Physical router L4 remains unverified. Backup immutable.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -107,11 +107,16 @@
 
 ## Active task
 
-### ttyd detached-start rollback
+### Networkmap DHCP lease record boundaries
 
-- `ttyd.sh` launches ttyd in the background with `start-stop-daemon -S -b`, then requires `pl_wait_started` to observe RUNNING. Before this slice, any post-launch readiness failure returned immediately, leaving a child that was already running or appeared late. Such a failed startup could remain active and block a later start.
-- The failure path now invokes `pl_stop_named ttyd 3 2`. The shared helper uses tri-state process inventory, refuses to signal UNKNOWN, and requires a confirmed ABSENT postcondition. The original readiness error remains the script's return value; cleanup success/failure is logged independently.
-- New regression cases cover interrupted readiness with an already-running child (TERM and confirmed cleanup) and a stubborn child (TERM/KILL attempts, incomplete cleanup log, original readiness error preserved). A one-shot readiness-sleep fixture was added; its first run revealed an over-escaped printf counter format, fixed in this commit to emit a true newline-delimited number. Exact Process rerun and original-source firmware result pending.
+- `lookup_dhcp_list()` previously used `fgets(buff, 256, fp)` and parsed each returned fragment as a full dnsmasq lease row. An overlong physical line could therefore be accepted as a truncated lease record and its continuation treated as another row; fixed-width `sscanf` fields could also silently truncate tokens.
+- Commit `3039157fa8972b480400eddc46863f357b5f9501` adds a bounded complete-line reader with an eight-interruption EINTR budget, newline draining for oversized records, and explicit EOF/too-long/I/O-error states. The caller skips oversized records, logs read/close failures, and rejects fields that fill their scan width.
+- The lease regression now proves oversized-row draining preserves the next valid row, a fitting final unterminated record is accepted, and invalid arguments fail closed. Exact Networkmap workflow #46690143777 PASS and NVRAM audit #46690143794 PASS on this SHA. Exact XY-C1 #46690143852 remains IN_PROGRESS at Build XY-C1; TRX and artifact upload are still pending. Do not claim L3 until those steps pass.
+
+### Recently closed — ttyd detached-start rollback (L3 VERIFIED)
+
+- `ttyd.sh` now invokes tri-state `pl_stop_named ttyd 3 2` when detached-start readiness fails. It refuses to signal UNKNOWN, requires a fresh ABSENT postcondition, logs incomplete cleanup separately and preserves the primary readiness error.
+- The regression covers interrupted readiness with a live child (TERM and confirmed cleanup) and a stubborn child (TERM/KILL attempts, incomplete rollback log, original readiness status preserved). Exact Process lifecycle umbrella #46688427649 passed on descendant fixture SHA `d8f9c95e78c9e0ef712fc7489c354864a79423e9`. Production-source XY-C1 #46686358116 passed on exact source SHA `7638c3e328c91c106e0aeb945b69a3c7f3b36910`: Build XY-C1, TRX verification and artifact upload all SUCCESS; artifact size 12,890,676 bytes. L3 verified; physical router L4 not verified.
 
 ### Recently closed — MTD restore decompression resource bound (L3 VERIFIED)
 
@@ -138,6 +143,8 @@
 
 ## Verification boundary
 
+- Networkmap DHCP lease line-boundary fix: exact Networkmap host/source workflow #46690143777 PASS on `3039157fa8972b480400eddc46863f357b5f9501`, including GNU89/ASan/UBSan no-follow lease-file test and source contract; NVRAM audit #46690143794 also PASS. Exact XY-C1 #46690143852 was IN_PROGRESS at checkpoint during Build; TRX/artifact pending, so L3 not yet verified. Router L4 NOT VERIFIED.
+- ttyd detached-start rollback L3 VERIFIED: Process lifecycle umbrella #46688427649 PASS on descendant test SHA `d8f9c95e78c9e0ef712fc7489c354864a79423e9`; production-source XY-C1 #46686358116 PASS on `7638c3e328c91c106e0aeb945b69a3c7f3b36910`, including Build, TRX verification and firmware artifact upload (12,890,676 bytes). Physical router L4 NOT VERIFIED.
 - MTD restore decompression cap L3 VERIFIED on `e91678b7c2a2b768f93dc40b552d8ead21268fd4`: host + firmware BusyBox restore regression, AI, Process and XY-C1 Build/TRX/artifact all passed; exact checker-only rerun #46685028018 and HTTPD bounded-extraction contract #46684572654 also passed. Physical router L4 unverified.
 - UDPXY request-buffer termination L2 VERIFIED: exact checker/docs SHA `d5e68248fe86a10ed192be307fad3e54bf80b004` passed UDPXY regression/source contract #46681521777 and AI docs #46681522746. Production-source XY-C1 #46680927680 on exact source `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` was IN_PROGRESS at last check; L3 pending.
 - RStats L3 VERIFIED on exact `1f7512222029765fbf8d8453d65c484d38230249`: RStats #46677862628, AI #46677862796, Process #46677863263/#46677863556, and XY-C1 #46677863274 all PASS including Build/TRX/artifact. MIPS/uClibc live runtime and physical L4 unverified.
@@ -148,9 +155,9 @@
 
 ## Exact first action for the next GPT
 
-1. Check the exact-head Process lifecycle rerun after the printf counter correction. Confirm the one-shot sleep injection permits the stubborn-child path to reach KILL, and that the original startup status remains 2 when cleanup status is 1.
-2. Check XY-C1 run #46686358116 for production source SHA `7638c3e328c91c106e0aeb945b69a3c7f3b36910`; require Build XY-C1, TRX verification and artifact upload before claiming ttyd L3.
-3. Continue an independent stability/security fix while Actions are pending. Keep the frozen backup branch unchanged.
+1. Recheck exact main SHA `3039157fa8972b480400eddc46863f357b5f9501` Actions. Networkmap #46690143777 and NVRAM #46690143794 are PASS; XY-C1 #46690143852 was IN_PROGRESS at Build XY-C1 with TRX/artifact pending. Require Build, TRX verification and artifact upload on this exact source SHA before claiming Networkmap L3.
+2. If XY-C1 fails, inspect the exact failing step/log and fix that defect; if it remains pending, continue an independent stability/security slice rather than waiting.
+3. Keep the frozen backup branch `backup/pre-plugin-overhaul-2026-11-14` unchanged.
 
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
