@@ -2123,13 +2123,13 @@ jobs:
               assert "int " + signature + ";" in rc_header
           assert "int stop_ftpsamba(void);" in rc_header
           group_stop = function_body(storage, "stop_ftpsamba(void)")
-          assert group_stop.index("storage_operation_lock_acquire(file_lock)") < group_stop.index("is_run_before = is_ftp_run();")
-          assert group_stop.index("is_run_before = is_ftp_run();") < group_stop.index("stop_ftp_locked(&final_presence)")
+          assert group_stop.index("storage_operation_lock_acquire(file_lock)") < group_stop.index("stop_ftp_locked(&final_presence)")
+          assert "is_run_before = is_ftp_run()" not in group_stop
           assert group_stop.index("stop_ftp_locked(&final_presence)") < group_stop.index("ftp_stop_should_reconcile_firewall(final_presence)")
-          assert group_stop.index("ftp_stop_should_reconcile_firewall(final_presence)") < group_stop.index("control_ftp_fw(is_run_before)")
-          assert group_stop.index("control_ftp_fw(is_run_before)") < group_stop.index("stop_samba_locked(0)")
+          assert group_stop.index("ftp_stop_should_reconcile_firewall(final_presence)") < group_stop.index("control_ftp_fw()")
+          assert group_stop.index("control_ftp_fw()") < group_stop.index("stop_samba_locked(0)")
           assert group_stop.index("stop_samba_locked(0)") < group_stop.index("file_unlock(storage_lock);")
-          assert group_stop.count("control_ftp_fw(is_run_before)") == 1
+          assert group_stop.count("control_ftp_fw()") == 1
           assert "PROCESS_PRESENCE_ABSENT" in ftp_policy
           assert group_stop.count("file_unlock(storage_lock);") == 1
           assert "storage_service_stop_status_merge" in group_stop
@@ -2215,7 +2215,7 @@ jobs:
           assert ftp_restart.index("stop_status = stop_ftp_locked(&final_presence)") < ftp_restart.index("storage_has_mounted_devices")
           failed_stop_gate = ftp_restart.index("if (stop_status != 0)")
           failed_firewall_gate = ftp_restart.index("if (ftp_stop_should_reconcile_firewall(final_presence))", failed_stop_gate)
-          failed_firewall_call = ftp_restart.index("firewall_status = control_ftp_fw(is_run_before)", failed_firewall_gate)
+          failed_firewall_call = ftp_restart.index("firewall_status = control_ftp_fw()", failed_firewall_gate)
           failed_abort = ftp_restart.index("goto out;", failed_firewall_call)
           assert failed_stop_gate < failed_firewall_gate < failed_firewall_call < failed_abort < ftp_restart.index("storage_has_mounted_devices")
           assert "restart_status = rc_first_service_start_status(stop_status, firewall_status)" in ftp_restart

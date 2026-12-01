@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Live `main` baseline: `151d05b953e3a12a8906ee1f20412d3654ac4662`; this descendant aligns the VSFTPD stop-gate static contracts. VSFTPD source fix `a5787fce12ba5dc052558534e78c2f3128d6ab19` has targeted VSFTPD/Process PASS. Checker follow-up #151d has Firewall, USB modem and WAN route PASS; XY-C1, Storage and Process runs are pending. Continue on live `main` only.
+- Repository: `Arlene206/padavan-4.4-2`. Live `main` baseline: `49d621c4e9885de2661cc9ef43de9ef10f70cd48`; this documentation descendant records VSFTPD source and checker state. Production fix `a5787fce12ba5dc052558534e78c2f3128d6ab19` passed targeted VSFTPD and Process inventory. Checker follow-up `151d05b953e3a12a8906ee1f20412d3654ac4662` has Firewall, USB modem, WAN route and Process PASS; XY-C1 is still pending and Storage exposed one remaining stale inline assertion. This commit fixes that test contract. Continue on live `main` only.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -110,22 +110,23 @@
 ### VSFTPD stop/restart firewall and UPnP cleanup gate
 
 - Production fix `a5787fce12ba5dc052558534e78c2f3128d6ab19` removes the pre-stop process snapshot. `control_ftp_fw(void)` takes a fresh post-stop `is_ftp_run()` sample and refreshes firewall/UPnP state only when `ftp_stop_should_reconcile_firewall()` confirms exact `PROCESS_PRESENCE_ABSENT`. RUNNING and UNKNOWN cannot authorize cleanup; startup retains its separate conservative UNKNOWN policy.
-- VSFTPD #46666874767 and Process inventory #46666875180 PASS on a578. Follow-up checker commit `151d05b953e3a12a8906ee1f20412d3654ac4662` aligns the shared modem/WAN and storage source contracts. On 151d, Firewall #46668808516, USB modem #46668808126 and WAN route #46668808087 PASS; XY-C1 #46668809228, Storage #46668808274 and Process #46668808132 were still running at this checkpoint.
-- The earlier AI docs run #46666874385 reported the roadmap at 131149 bytes, 77 bytes over its 131072-byte limit. This handoff/roadmap update restores headroom. L3 is not claimed until production-input detection, Build XY-C1, TRX verification and artifact upload pass. Hardware L4 NOT VERIFIED.
+- VSFTPD #46666874767 and Process inventory #46666875180 PASS on a578. Checker follow-up #151d has Firewall #46668808516, USB modem #46668808126, WAN route #46668808087 and Process #46668808132 PASS. XY-C1 #46668809228 was still building at the last poll. Storage #46668808274 failed only because the workflow's inline caller-graph assertion still required the removed pre-stop snapshot and old helper argument; this atomic test-only follow-up updates that contract.
+- AI docs #46669296462 PASS on docs SHA 49d. XY-C1 Build/TRX/artifact remains necessary for production L3; hardware L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- VSFTPD final-ABSENT gate production source `a5787fce12ba5dc052558534e78c2f3128d6ab19`: VSFTPD #46666874767 and Process inventory #46666875180 PASS. Its first fan-out exposed stale source-checker contracts. Follow-up checker commit `151d05b953e3a12a8906ee1f20412d3654ac4662`: Firewall #46668808516, USB modem #46668808126 and WAN route #46668808087 PASS; XY-C1 #46668809228, Storage #46668808274 and Process #46668808132 pending at handoff. No L3 claim yet.
-- Adbyby five-file transaction source `8c65317a506593fa5eb5f585bd73833fc6faa032`: Adbyby #46662803435, Process inventory #46662476646, Process umbrella #46662477039, HTTPD #46662476614 and DNSMasq #46662476526 PASS; XY-C1 #46662476520 passed input detection, Build, TRX and artifact upload (job #142695466302). L3 verified; hardware L4 NOT VERIFIED.
-- Shadowsocks staging source `d205e1e9381f49f48056e59099bf2fb605fbe126`: Shadowsocks #46647533204, Process #46647533104, AI #46647533113 and XY-C1 #46647532866 PASS including Build/TRX/artifact; DNSMasq checker follow-up `ce735fdf20550c96f083147bf9d6e98407807aaf` passed #46648072599. L3 verified; hardware L4 NOT VERIFIED.
+- VSFTPD final-ABSENT gate production source `a5787fce12ba5dc052558534e78c2f3128d6ab19`: VSFTPD #46666874767 and Process inventory #46666875180 PASS. Checker/test descendant `151d05b953e3a12a8906ee1f20412d3654ac4662`: Firewall #46668808516, USB modem #46668808126, WAN route #46668808087 and Process #46668808132 PASS; XY-C1 #46668809228 was IN_PROGRESS at checkpoint; Storage #46668808274 failed its stale inline pre-stop snapshot assertion. This commit updates that workflow contract; Storage rerun and fresh production-input XY-C1 evidence pending.
+- AI handoff docs #46669296462 PASS on `49d621c4e9885de2661cc9ef43de9ef10f70cd48`; roadmap is `127873` UTF-8 bytes, below the 131072-byte hard cap.
+- Adbyby five-file transaction source `8c65317a506593fa5eb5f585bd73833fc6faa032`: Adbyby #46662803435, Process inventory #46662476646, Process umbrella #46662477039, HTTPD #46662476614 and DNSMasq #46662476526 PASS; XY-C1 #46662476520 passed input detection, Build, TRX and artifact upload (#142695466302). L3 verified; hardware L4 NOT VERIFIED.
+- Shadowsocks staging source `d205e1e9381f49f48056e59099bf2fb605fbe126`: Shadowsocks #46647533204, Process #46647533104, AI #46647533113 and XY-C1 #46647532866 PASS including Build/TRX/artifact; DNSMasq checker descendant `ce735fdf20550c96f083147bf9d6e98407807aaf` passed #46648072599. L3 verified; hardware L4 NOT VERIFIED.
 - OpenVPN serialization source `072096f8c12336cba38380598e6e3bfc605b0aed`: VPN #46656497227, Process #46656497131 and XY-C1 #46656497100 PASS including Build/TRX/artifact; certificate permissions #46656662706 PASS on test descendant `2119fc1`. L3 verified for that source; hardware L4 NOT VERIFIED.
-- No local checkout is available in this connector session; validation claims rely on GitHub Actions. MIPS/uClibc runtime and physical-router L4 remain NOT VERIFIED unless stated.
+- No local checkout is available; validation claims rely on GitHub Actions. MIPS/uClibc runtime and physical-router L4 remain NOT VERIFIED unless stated.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and inspect results for #46668809228 (XY-C1), #46668808274 (Storage) and #46668808132 (Process) on commit 151d. Read the first causal log for any failure and repair on refreshed main.
-2. Require the production-input detector, Build XY-C1, TRX verification and artifact upload to PASS before closing VSFTPD L3. The targeted VSFTPD #46666874767 already passed on production source a578; checker-only follow-up is not a replacement for the product build.
-3. After VSFTPD is green, investigate the separate OpenVPN issue: `openvpn-cert.sh:sign_cert()` writes OpenSSL output directly to the live certificate and removes it on signer failure, risking loss of the last-good server/client certificate. Add private sibling staging, mode-preserving atomic rename and fault-injection tests.
+1. Inspect the exact-head Storage hotplug rerun triggered by this workflow-only fix and any outstanding XY-C1 run. For any failure, read its first causal log and repair on refreshed main.
+2. Require the production-input detector, Build XY-C1, TRX verification and artifact upload to PASS on the VSFTPD source SHA (or a direct descendant with unchanged production inputs) before recording L3.
+3. After VSFTPD is green, investigate `trunk/user/openvpn/openvpn-cert.sh:sign_cert()`: OpenSSL writes directly to the live certificate and the error branch removes it, risking loss of last-good server/client certificate data. Add private sibling staging, mode-preserving atomic rename and failure-injection regressions.
 4. Keep backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable and read-only.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)

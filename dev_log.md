@@ -1,3 +1,11 @@
+## 2026-12-01 — Repair the remaining VSFTPD storage-workflow caller contract
+
+- The production final-ABSENT FTP firewall/UPnP gate remains at `a5787fce12ba5dc052558534e78c2f3128d6ab19`. Dedicated VSFTPD #46666874767 and Process inventory #46666875180 PASS. Checker descendant #151d has Firewall, USB modem, WAN route and Process workflows PASS; XY-C1 #46668809228 was still building.
+- Storage hotplug #46668808274 on #151d reached only a stale inline assertion requiring `is_run_before = is_ftp_run()` and `control_ftp_fw(is_run_before)`, both intentionally removed by the source fix. The workflow-only contract now checks lock → locked stop → final-ABSENT gate → no-argument refresh helper → Samba stop, and checks the no-argument helper in restart.
+- AI docs #46669296462 PASS on parent documentation SHA 49d. This commit records the Storage mismatch and rerun boundary. No VSFTPD firmware L3 or hardware L4 claim yet.
+
+---
+
 ## 2026-12-01 — Refresh VSFTPD governance state and restore roadmap size headroom
 
 - Parent main `151d05b953e3a12a8906ee1f20412d3654ac4662` already contains the checker updates for the new no-argument `control_ftp_fw(void)` and final-ABSENT gate. Its Firewall #46668808516, USB modem #46668808126 and WAN route #46668808087 workflows PASS; XY-C1 #46668809228, Storage #46668808274 and Process #46668808132 were running when this entry was prepared.
