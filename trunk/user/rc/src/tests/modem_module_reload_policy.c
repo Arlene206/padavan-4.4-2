@@ -158,6 +158,39 @@ mock_read_modem_setting(const char *name, int missing_value, int *value)
 }
 
 static void
+test_ndis_interface_index_distinguishes_absent_from_unknown(void)
+{
+	int present = 99;
+
+	assert(rc_modem_interface_index_presence_status(7, 0, &present) == 0);
+	assert(present == 1);
+	/* A successful lookup is authoritative even when errno is stale. */
+	assert(rc_modem_interface_index_presence_status(2, EACCES, &present) == 0);
+	assert(present == 1);
+
+	assert(rc_modem_interface_index_presence_status(-1, ENODEV, &present) == 0);
+	assert(present == 0);
+	assert(rc_modem_interface_index_presence_status(-1, ENOENT, &present) == 0);
+	assert(present == 0);
+	assert(rc_modem_interface_index_presence_status(-1, ENXIO, &present) == 0);
+	assert(present == 0);
+
+	assert(rc_modem_interface_index_presence_status(-1, EACCES, &present) ==
+	       EACCES);
+	assert(present == 0);
+	assert(rc_modem_interface_index_presence_status(-1, EMFILE, &present) ==
+	       EMFILE);
+	assert(rc_modem_interface_index_presence_status(-1, EINTR, &present) ==
+	       EINTR);
+	assert(rc_modem_interface_index_presence_status(-1, 0, &present) == EIO);
+	assert(rc_modem_interface_index_presence_status(0, 0, &present) == EIO);
+	assert(rc_modem_interface_index_presence_status(-2, EACCES, &present) ==
+	       EIO);
+	assert(rc_modem_interface_index_presence_status(1, 0, NULL) == EINVAL);
+}
+
+
+static void
 test_modem_settings_snapshot_reads_complete_pair(void)
 {
 	struct modem_settings_fixture fixture;
@@ -482,6 +515,7 @@ test_invalid_unload_group_fails_before_side_effects(void)
 int
 main(void)
 {
+	test_ndis_interface_index_distinguishes_absent_from_unknown();
 	test_one_available_alternative_is_sufficient();
 	test_already_loaded_alternative_counts_as_ready();
 	test_all_missing_alternatives_fail_the_group();

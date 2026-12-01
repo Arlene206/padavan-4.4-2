@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RC = ROOT / "trunk/user/rc/src"
+NETUTILS = (ROOT / "trunk/user/shared/src/netutils.c").read_text()
 USB = (RC / "usb_modem.c").read_text()
 RC_SOURCE = (RC / "rc.c").read_text()
 HEADER = (RC / "rc.h").read_text()
@@ -220,6 +221,8 @@ assert "return first_probe_error;" in POLICY
 assert "return ENODEV;" in POLICY
 assert "Validate the entire group before invoking any loader." in POLICY
 for marker in (
+    "test_ndis_interface_index_distinguishes_absent_from_unknown",
+    "rc_modem_interface_index_presence_status",
     "test_one_available_alternative_is_sufficient",
     "test_already_loaded_alternative_counts_as_ready",
     "test_all_missing_alternatives_fail_the_group",
@@ -238,6 +241,8 @@ for path in (
     "trunk/user/rc/src/rc.h",
     "trunk/user/rc/src/modem_module_reload_policy.h",
     "trunk/user/rc/src/tests/modem_module_reload_policy.c",
+    "trunk/user/shared/src/netutils.c",
+    "trunk/user/shared/src/netutils.h",
 ):
     assert FILTERS.count(path) == 2, f"push/pull_request path filter missing: {path}"
 assert "python3 scripts/check_modem_module_reload.py" in WORKFLOW
@@ -262,7 +267,15 @@ ndis_name = body(USB, "\nget_modem_ndis_ifname(")
 assert "if (errno != ENOENT)" in ndis_name
 assert "errno = 0;" in ndis_name
 ndis_ready = body(USB, "is_ready_modem_ndis(")
+assert "get_interface_index(ndis_ifname)" in ndis_ready
+assert "rc_modem_interface_index_presence_status(" in ndis_ready
+assert "is_interface_exist(ndis_ifname)" not in ndis_ready
 assert "errno = ENOENT;" in ndis_ready
+interface_index = body(NETUTILS, "get_interface_index(")
+assert "saved_errno = errno > 0 ? errno : EIO;" in interface_index
+copy_failure = interface_index.index("saved_errno = errno > 0 ? errno : EIO;")
+assert copy_failure < interface_index.index("close(sockfd);") < interface_index.index("errno = saved_errno;")
+assert "SIOCGIFINDEX" in interface_index and "if (ifindex < 0)" in interface_index
 wan_config = body(USB, "get_modem_wan_start_config_status(")
 assert "if (errno != ENOENT)" in wan_config
 assert "return errno > 0 ? errno : EIO;" in wan_config

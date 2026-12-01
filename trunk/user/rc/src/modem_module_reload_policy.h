@@ -5,6 +5,33 @@
 #include <stddef.h>
 
 
+/* Map get_interface_index() into a presence result without collapsing
+ * permission, resource, interruption or other probe failures into ABSENT.
+ */
+static inline int
+rc_modem_interface_index_presence_status(int interface_index, int saved_errno,
+					 int *is_present)
+{
+	if (!is_present)
+		return EINVAL;
+	*is_present = 0;
+
+	if (interface_index > 0) {
+		*is_present = 1;
+		return 0;
+	}
+	if (interface_index == 0)
+		return EIO;
+	if (interface_index != -1)
+		return EIO;
+
+	if (saved_errno == ENODEV || saved_errno == ENOENT ||
+	    saved_errno == ENXIO)
+		return 0;
+	return saved_errno > 0 ? saved_errno : EIO;
+}
+
+
 typedef int (*rc_modem_nvram_int_read_fn)(const char *name,
 					  int missing_value, int *value);
 

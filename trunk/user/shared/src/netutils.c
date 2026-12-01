@@ -638,22 +638,28 @@ int
 get_interface_index(const char *ifname)
 {
 	struct ifreq ifr;
-	int sockfd, ifindex;
+	int sockfd, ifindex, saved_errno = 0;
 
 	if ((sockfd = socket(AF_INET, SOCK_RAW, IPPROTO_RAW)) < 0)
 		return -1;
 
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), ifname) < 0) {
+		saved_errno = errno > 0 ? errno : EIO;
 		close(sockfd);
+		errno = saved_errno;
 		return -1;
 	}
-	if (ioctl(sockfd, SIOCGIFINDEX, &ifr) < 0)
+	if (ioctl(sockfd, SIOCGIFINDEX, &ifr) < 0) {
+		saved_errno = errno > 0 ? errno : EIO;
 		ifindex = -1;
-	else
+	} else {
 		ifindex = ifr.ifr_ifindex;
+	}
 
 	close(sockfd);
+	if (ifindex < 0)
+		errno = saved_errno;
 
 	return ifindex;
 }

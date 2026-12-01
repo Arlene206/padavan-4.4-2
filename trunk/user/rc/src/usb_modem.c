@@ -659,14 +659,29 @@ static int
 is_ready_modem_ndis(int *devnum_out)
 {
 	char ndis_ifname[16];
+	int interface_index, saved_errno, present = 0, status;
 
 	if (!get_modem_ndis_ifname(ndis_ifname, devnum_out))
 		return 0;
-	if (is_interface_exist(ndis_ifname))
-		return 1;
 
-	errno = ENOENT;
-	return 0;
+	/* A failed interface query is not necessarily a missing device. Only
+	 * explicit no-device errors mean ABSENT; permission, resource and other
+	 * probe failures remain UNKNOWN and must reach the caller.
+	 */
+	errno = 0;
+	interface_index = get_interface_index(ndis_ifname);
+	saved_errno = errno;
+	status = rc_modem_interface_index_presence_status(
+		interface_index, saved_errno, &present);
+	if (status != 0) {
+		errno = status;
+		return 0;
+	}
+	if (!present) {
+		errno = ENOENT;
+		return 0;
+	}
+	return 1;
 }
 
 int
