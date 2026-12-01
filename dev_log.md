@@ -1,3 +1,10 @@
+## 2026-12-01 — Correct bridge M2U regression contract
+
+- Replaced the lossy M2U NVRAM read with checked rt_IgmpSnEnable/wl_IgmpSnEnable state before bridge mutation.
+- Fixed a malformed new workflow assertion block before relying on its result: removed repeated contradictory statements and retained a single source-order check requiring read → error return → brport_set_m2u. No production code changed in this correction.
+
+---
+
 ## 2026-12-01 — Preserve multicast-to-unicast configuration probe errors
 
 - The shared AP/guest startup path called wif_control_m2u(), which previously used nvram_wlan_get_int() and silently converted NVRAM failures into a default-off bridge-port setting.
