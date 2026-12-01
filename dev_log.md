@@ -1,3 +1,11 @@
+## 2026-12-01 — Load the Adbyby private-stage cleanup helper in SmartDNS integration tests
+
+- Exact DNSMasq lifecycle run #46630240785 on parent `b4beb67d9632b98ee3b0193734c0520d6bb20558` passed the SmartDNS policy regressions and Adbyby NVRAM checks, then failed in the integration fixture because `add_dns()` called `adbyby_discard_private_stage_dir()`, but the fixture extracted only the allocator and omitted its paired cleanup helper.
+- Extend the fixture to source the cleanup helper from production `adbyby.sh` beside the allocator, and pin both extraction commands in `scripts/check_smartdns_dnsmasq_config.py`. Test harness only; no production behavior changes.
+- Parent b4beb exact AI handoff #46630240691 and Process inventory #46630240684 PASS. Exact DNSMasq rerun on this corrected SHA is pending; the unrelated storage stop-status continuation on f51ea080 and its exact Actions were pending when this commit was prepared. Hardware L4 is NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Extract the VPN PPP stop helper definition after its prototype
 
 - Exact VPN workflow #46614116654 on source SHA `5135fa159af30973ea1c8fc726f6fc55c96a79d1` passed every GNU89/Werror/sanitizer policy binary and the detached-pppd rollback source check, then failed only at the final lifecycle contract. Its function-body extractor matched the new forward declaration of `stop_vpn_client_ppp()`, then accidentally inspected the next function body instead of the actual PID-file-bound definition.

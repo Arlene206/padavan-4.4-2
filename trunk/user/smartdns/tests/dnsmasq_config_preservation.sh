@@ -467,6 +467,7 @@ ADBYBY_SOURCE="$HERE/../../adbyby/adbyby.sh"
 [ -s "$T/runtime-owner-functions.sh" ] || fail "SmartDNS runtime ownership functions missing"
 {
     sed -n '/^adbyby_create_private_stage_dir()/,/^}/p' "$ADBYBY_SOURCE"
+    sed -n '/^adbyby_discard_private_stage_dir()/,/^}/p' "$ADBYBY_SOURCE"
     sed -n '/^adbyby_remove_generated_hosts_config()/,/^}/p' "$ADBYBY_SOURCE"
     sed -n '/^adbyby_dnsmasq_output_is_replaceable()/,/^}/p' "$ADBYBY_SOURCE"
     sed -n '/^adbyby_publish_dnsmasq_stage()/,/^}/p' "$ADBYBY_SOURCE"
