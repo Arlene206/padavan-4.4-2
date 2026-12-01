@@ -85,27 +85,23 @@
 - `zerotier_kernel_route_segment()` now captures `ip route` output/status before AWK parsing, so a failed route dump remains UNKNOWN instead of looking like an empty table. Valid saved firewall checkpoints remain authoritative; legacy no-checkpoint cleanup/stop abort before firewall mutation or daemon signalling. Fault-injected `TEST_ROUTE_DUMP_STATUS=1` regression and source contract passed on exact source SHA `5fa1d48a6cb2bc3a55bada72bfbd28e14f31d464` (ZeroTier #46598413312).
 - Same-source WAN route #46598413055, Process inventory #46598413100, 802.1x #46598413026 and MiniUPnP select/NFQUEUE/UDP #46598413238/#46598413132/#46598413042 passed. AI handoff documentation was repaired in `df23b2df05e33f16d4a2d5e131c703a894231a7c`; its exact run #46598641790 passed.
 
-## Active task — Verify USB modem metadata write retry progress-reset semantics
+## Closed slice — Bound USB modem metadata writes and retry progress
 
-- Root-run WDM/NDIS and QMI owner-file publication shares `modem_node_file_write()`. Main `9bf245e` bounded consecutive `EINTR` retries to the repository's eight-retry policy; `a3cceba` moved the production default write hook before its inline use; `d47faa2` corrected the source checker banner. Exact USB workflow #46599852179 and AI handoff #46599852224 PASS on `d47faa22ddac3e8b1ee8e44cadaa977daccede88`.
-- Existing fault injection covers eight interruptions then success and nine uninterrupted interruptions then failure. Production code resets the retry counter on positive progress; this follow-up closes the behavioral coverage gap by injecting eight EINTRs, a one-byte partial write, another eight EINTRs, then a real write. Success proves the retry budget is consecutive rather than cumulative. No production behavior changes.
+- `modem_node_file_write()` serves root-run USB WDM/NDIS hotplug identity and QMI owner-file publication. It now caps consecutive `write(2)` EINTR retries at the shared eight-retry limit and resets the budget after positive partial-write progress. GNU89/Werror/ASan/UBSan regressions cover 8×EINTR then success, 9 consecutive EINTR then bounded failure, and 8×EINTR → 1-byte progress → 8×EINTR → successful completion.
+- Exact USB workflow #46600501293 and AI handoff #46600501253 PASS on test/source head `4804301a694eab512d073122ad48abf3319433e3`; Process #46600501056, NVRAM audit #46600501121, HTTPD #46600501156, 802.1x #46600501075 and MiniUPnP select/UDP/NFQUEUE #46600501031/#46600501038/#46600501152 also PASS.
+- Production-source XY-C1 run #46599713545 on `a3cceba280480766da91167d23575bc275b1bae7` completed successfully: Build XY-C1, TR## Verification boundary
 
-## Verification boundary
-
-- Exact ZeroTier lifecycle #46598413312, WAN route #46598413055, Process inventory #46598413100, 802.1x #46598413026 and MiniUPnP select/NFQUEUE/UDP #46598413238/#46598413132/#46598413042 passed on source SHA `5fa1d48a6cb2bc3a55bada72bfbd28e14f31d464`.
-- AI handoff documentation run #46598641790 passed on exact SHA `df23b2df05e33f16d4a2d5e131c703a894231a7c`. Earlier exact ZeroTier #46598413119 failed only because `## Verification boundary` had been accidentally removed; df23 restored the required section and checker passed.
-- XY-C1 #46598413199 remains IN_PROGRESS on source SHA `5fa1d48` (job #142473213421 still building at last poll); do not claim Build/TRX/artifact success until all three steps finish. Physical hardware L4 remains NOT VERIFIED.
-- The current USB metadata writer fix is host-policy/test code under `trunk/user/rc/src`; exact-head CI and any firmware build triggered by the new SHA remain pending. No new L3/L4 claim.
-
-s, checkpoint fabrication or identity loss.
-- Same-SHA WAN route #46598413055 and Process lifecycle #46598413100 passed; 802.1x #46598413026 and MiniUPnP select/NFQUEUE/UDP #46598413238/#46598413132/#46598413042 passed. AI handoff #46598413119 failed solely because this required section was absent; the section is restored in the follow-up.
-- XY-C1 #46598413199 remains IN_PROGRESS on `5fa1d48`; no current-SHA L3 build claim until Build, TRX verification and artifact upload all complete. Physical hardware L4 remains NOT VERIFIED.
+- Exact ZeroTier lifecycle #46598413312, WAN route #46598413055, Process inventory #46598413100, 802.1x #46598413026 and MiniUPnP select/NFQUEUE/UDP #46513238/#46513132/#46513042 passed on source SHA `5fa1d48a6cb2bc3a55bada72bfbd28e14f31d464`; AI handoff documentation #46598641790 passed on `df23b2df05e33f16d4a2d5e131c703a894231a7c`.
+- USB modem bounded-writer test/source validation, Process inventory, AI docs, NVRAM transaction audit, HTTPD authentication, 802.1x and MiniUPnP regressions all passed on exact SHA `4804301a694eab512d073122ad48abf3319433e3` (run IDs recorded in the closed slice above).
+- XY-C1 on `4804301` was host-only because this commit changed tests/contracts/docs and had no firmware production inputs; Build/TRX/artifact steps were skipped. Do not treat this as L3.
+- L3 is separately verified for the production-source descendant `a3cceba280480766da91167d23575bc275b1bae7`: XY-C1 run #46599713545 passed Build, TRX verification and artifact upload (artifact #15463004367). This includes the bounded USB modem writer and the preceding ZeroTier/VLAN production fixes. Physical hardware L4 remains NOT VERIFIED.
+- The Adbyby anti-AD fail-closed change in the current commit has not yet run its exact-head Actions; no result is claimed until the Adbyby host workflow and AI/Process integrations are checked.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head USB modem WDM/NDIS workflow; diagnose any source/test/static-check failure without weakening the bounded-write contract.
-2. Poll XY-C1 #46598413199 and any new exact-SHA production build; claim L3 only after Build, TRX verification and artifact upload all pass.
-3. Continue the next independent P1 stability/security defect while pending checks run.
+1. Inspect exact-head Adbyby anti-AD lifecycle run and source checker; repair a real failure without weakening the fail-closed include guard.
+2. Check exact-SHA AI handoff and Process inventory runs; poll XY-C1 only when the changed paths actually trigger production firmware inputs.
+3. Continue the next independent P1 stability/security defect while unrelated Actions are pending; do not claim physical L4.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

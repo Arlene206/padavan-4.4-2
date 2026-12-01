@@ -1,3 +1,11 @@
+## 2026-12-01 — Fail closed when Adbyby cannot remove an invalid anti-AD include
+
+- `anti_ad()` previously logged but ignored an unlink failure for an invalid destination, then reported success and wrote a zero rule count. Its caller `add_dns()` always treated anti-AD failure as optional, so a stale symlink/directory could survive while dnsmasq config was regenerated.
+- The wrapper now returns failure if the invalid persistent include cannot be removed. `add_dns()` continues on ordinary optional anti-AD failures only after the include path is absent; a remaining file, symlink (including dangling), or directory aborts regeneration before the other generated fragments are rewritten.
+- The shell regression injects `rm -f` failure for the anti-AD symlink, verifies failure propagation, no referent modification and no counter publication, and changes the unexpected-directory case to require failure. The Python source checker enforces the cleanup propagation, caller gate, and test markers. Exact Adbyby/AI/Process Actions pending.
+
+---
+
 ## 2026-12-01 — Test modem metadata EINTR retry reset after short-write progress
 
 - The bounded writer calls `rc_io_retry_progress(&write_retries)` after every positive write. Existing tests proved the eight-interruption success and ninth-consecutive-interruption failure boundaries, but did not prove a positive short write resets the budget.

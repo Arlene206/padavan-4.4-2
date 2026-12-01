@@ -439,20 +439,31 @@ require("adbyby_remove_anti_ad_fragment" in anti_ad and
         'rm -f "$adbyby_remove_file"' in anti_ad_remove and
         "nvram set anti_ad_count=0" in anti_ad,
         "disabling anti-AD must remove the live fragment and reset its count")
+anti_ad_remove_failure = anti_ad.split(
+    'if ! adbyby_remove_anti_ad_fragment "$ADBYBY_ANTI_AD_FILE"; then', 1)[1].split(
+    '\n\t\t\tfi', 1)[0]
+require("return 1" in anti_ad_remove_failure,
+        "anti-AD must propagate failure to unlink an untrusted include target")
 require("adbyby_cleanup_dnsmasq_ad_dir" in del_dns and
         "adbyby_anti_ad_cache_is_usable" in anti_ad_cleanup and
         "ADBYBY_ANTI_AD_FILE" in anti_ad_cleanup and
         "adbyby_keep_anti_ad" in anti_ad_cleanup,
         "stop cleanup must retain only a verified enabled anti-AD last-good fragment")
+add_dns_anti_ad_branch = add_dns.split("if ! anti_ad; then", 1)[1].split("\n\tfi", 1)[0]
 require("if ! anti_ad; then" in add_dns and
-        "继续处理其他dnsmasq规则" in add_dns and
+        'if [ -e "$ADBYBY_ANTI_AD_FILE" ] || [ -L "$ADBYBY_ANTI_AD_FILE" ]; then' in add_dns_anti_ad_branch and
+        "return 1" in add_dns_anti_ad_branch and
+        "继续处理其他dnsmasq规则" in add_dns_anti_ad_branch and
         "awk" in add_dns,
-        "optional anti-AD failures must not suppress unrelated Adbyby DNS rules")
+        "optional anti-AD failures may continue only after the persistent include path is absent")
 require("rm -f /etc/storage/dnsmasq-adbyby.d/*" not in del_dns,
         "stop cleanup must not unconditionally delete the anti-AD last-good file")
 for marker in ("http_redirect", "malformed", "bad_label", "empty", "missing CA bundle",
-               "destination symlink", "disabled anti-AD fragment remained active",
-               "enabled last-good", "stop cleanup", "publication failure", "last-good count",
+               "destination symlink", "anti-AD wrapper accepted a failed unlink",
+               "failed unlink did not preserve the symlink fixture",
+               "unremovable non-regular target reported success",
+               "disabled anti-AD fragment remained active", "enabled last-good",
+               "stop cleanup", "publication failure", "last-good count",
                "Adbyby anti-ad HTTPS fragment validation"):
     require(marker in anti_ad_test, f"anti-AD regression misses: {marker}")
 for marker in ("Query delimiters", "Invalid schemes and whitespace",

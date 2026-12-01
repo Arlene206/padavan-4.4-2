@@ -1235,7 +1235,15 @@ add_dns()
 	}
 	mkdir -p /tmp/dnsmasq.d || return 1
 	if ! anti_ad; then
-		# The optional anti-AD list must not suppress unrelated Adbyby DNS rules.
+		# Optional download/validation failures are harmless only after the
+		# persistent include path is absent. Never reload dnsmasq with an
+		# untrusted file, symlink or unexpected directory still in that path.
+		if [ -e "$ADBYBY_ANTI_AD_FILE" ] || [ -L "$ADBYBY_ANTI_AD_FILE" ]; then
+			logger -t "adbyby" "无法安全清理anti_AD规则目标，取消dnsmasq配置更新。"
+			return 1
+		fi
+		# The optional anti-AD list must not suppress unrelated DNS rules when
+		# its invalid fragment was successfully removed.
 		logger -t "adbyby" "anti_AD不可用，继续处理其他dnsmasq规则。"
 	fi
 	block_ios=$(nvram get block_ios) || return 1
@@ -1615,6 +1623,7 @@ anti_ad()
 			adbyby_anti_ad_count=0
 			if ! adbyby_remove_anti_ad_fragment "$ADBYBY_ANTI_AD_FILE"; then
 				logger -t "adbyby" "无法移除不可信的anti_AD规则目标。"
+				return 1
 			fi
 			logger -t "adbyby" "anti_AD下载或格式校验失败，未启用无效规则。"
 		fi

@@ -193,11 +193,35 @@ anti_ad || fail "anti-AD wrapper did not recover from an unsafe symlink"
 [ -z "$(cat "$test_root/curl.log")" ] || fail "unsafe anti-AD symlink reached curl"
 [ "$nvram_count" = 0 ] || fail "unsafe anti-AD symlink retained a nonzero count"
 
+# A failed unlink must not be reported as successful recovery or allow the
+# dnsmasq include to be regenerated while the unsafe target still exists.
+sentinel_failed="$test_root/anti-ad-wrapper-failed-unlink-target"
+printf 'sentinel\n' > "$sentinel_failed"
+ln -s "$sentinel_failed" "$ADBYBY_ANTI_AD_FILE"
+remove_failure=1
+rm()
+{
+    if [ "$remove_failure" = 1 ] && [ "$1" = "-f" ] &&
+       [ "$2" = "$ADBYBY_ANTI_AD_FILE" ]; then
+        return 1
+    fi
+    command rm "$@"
+}
+nvram_count=7
+if anti_ad; then fail "anti-AD wrapper accepted a failed unlink"; fi
+[ -L "$ADBYBY_ANTI_AD_FILE" ] || fail "failed unlink did not preserve the symlink fixture"
+[ "$(cat "$sentinel_failed")" = sentinel ] || fail "failed unlink touched the symlink target"
+[ "$nvram_count" = 7 ] || fail "anti-AD wrapper changed count after failed unlink"
+remove_failure=0
+unset -f rm
+rm -f "$ADBYBY_ANTI_AD_FILE"
+
 # Unexpected directories are not recursively removed or followed.
 mkdir "$ADBYBY_ANTI_AD_FILE"
-anti_ad || fail "anti-AD wrapper failed on a non-regular target"
+nvram_count=8
+if anti_ad; then fail "unremovable non-regular target reported success"; fi
 [ -d "$ADBYBY_ANTI_AD_FILE" ] || fail "anti-AD wrapper removed an unexpected directory"
-[ "$nvram_count" = 0 ] || fail "non-regular anti-AD target retained a count"
+[ "$nvram_count" = 8 ] || fail "non-regular anti-AD target changed its count"
 rmdir "$ADBYBY_ANTI_AD_FILE"
 
 # Stop cleanup must keep a valid enabled last-good fragment but remove other
