@@ -327,6 +327,99 @@ func_validate_existing_file() {
   return 0
 }
 
+func_run_cert_action_locked() {
+  local lock_file lock_uid lock_info lock_owner lock_links lock_mode
+  local saved_status unlock_status attempt
+
+  func_ensure_trusted_directory_path "$CRT_PATH" || return $?
+  lock_file="$CRT_PATH/.cert-generation.lock"
+  lock_uid=$(id -u) || return $?
+
+  if [ -L "$lock_file" ] || { [ -e "$lock_file" ] && [ ! -f "$lock_file" ]; }; then
+    echo "Error: refusing unsafe OpenVPN certificate lock: $lock_file" >&2
+    return 1
+  fi
+
+  if [ ! -e "$lock_file" ]; then
+    (umask 077; set -C; : > "$lock_file") 2>/dev/null || {
+      if [ -L "$lock_file" ] || [ ! -f "$lock_file" ]; then
+        echo "Error: cannot create OpenVPN certificate lock: $lock_file" >&2
+        return 1
+      fi
+    }
+  fi
+
+  if [ -L "$lock_file" ] || [ ! -f "$lock_file" ]; then
+    echo "Error: OpenVPN certificate lock is not a regular file: $lock_file" >&2
+    return 1
+  fi
+  lock_info=$(stat -c '%u %h %a' "$lock_file") || return $?
+  set -- $lock_info
+  if [ "$#" -ne 3 ]; then
+    echo "Error: malformed OpenVPN certificate lock metadata: $lock_file" >&2
+    return 1
+  fi
+  lock_owner=$1
+  lock_links=$2
+  lock_mode=$((0$3))
+  if [ "$lock_owner" != "$lock_uid" ] || [ "$lock_links" != 1 ] ||
+     [ $((lock_mode & 0022)) -ne 0 ]; then
+    echo "Error: untrusted OpenVPN certificate lock owner, links or mode: $lock_file" >&2
+    return 1
+  fi
+  if ! chmod 600 "$lock_file"; then
+    echo "Error: cannot protect OpenVPN certificate lock: $lock_file" >&2
+    return 1
+  fi
+  if [ "$(stat -c '%a' "$lock_file")" != 600 ]; then
+    echo "Error: OpenVPN certificate lock is not private: $lock_file" >&2
+    return 1
+  fi
+  if ! command -v flock >/dev/null 2>&1; then
+    echo "Error: flock is required to serialize OpenVPN certificate generation" >&2
+    return 1
+  fi
+  exec 9>>"$lock_file" || return $?
+
+  attempt=0
+  while [ "$attempt" -le 10 ]; do
+    if flock -n 9 2>/dev/null; then
+      break
+    fi
+    if [ "$attempt" -eq 10 ]; then
+      exec 9>&-
+      echo "Error: timed out waiting for the OpenVPN certificate lock" >&2
+      return 1
+    fi
+    if sleep 1; then :; else
+      saved_status=$?
+      exec 9>&-
+      return "$saved_status"
+    fi
+    attempt=$((attempt + 1))
+  done
+
+  if eval "$ACTION"; then
+    saved_status=0
+  else
+    saved_status=$?
+  fi
+  if flock -u 9 2>/dev/null; then
+    unlock_status=0
+  else
+    unlock_status=$?
+  fi
+  exec 9>&-
+  if [ "$saved_status" -ne 0 ]; then
+    return "$saved_status"
+  fi
+  if [ "$unlock_status" -ne 0 ]; then
+    echo "Error: cannot release OpenVPN certificate lock (status=$unlock_status)" >&2
+    return "$unlock_status"
+  fi
+  return 0
+}
+
 # A CA key may be reused by the standalone client_sign command without
 # passing through make_cert(). Repair legacy readable modes before OpenSSL
 # opens the private key, and verify chmod actually established mode 0600.
@@ -788,4 +881,8 @@ case ${CSR_PATH##*.} in
 esac
 }
 
-eval $ACTION
+if [ "$ACTION" = "ssl_view" ]; then
+  eval "$ACTION"
+else
+  func_run_cert_action_locked
+fi

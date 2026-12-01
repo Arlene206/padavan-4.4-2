@@ -32,6 +32,17 @@ cat > "$TMP/bin/openssl" <<'MOCK_OPENSSL'
 #!/bin/sh
 command_name=$1
 shift
+if [ -n "${MOCK_OPENSSL_GUARD_DIR:-}" ] &&
+   [ -n "${MOCK_OPENSSL_GUARD_TOKEN:-}" ] &&
+   [ ! -e "${MOCK_OPENSSL_GUARD_DIR}.${MOCK_OPENSSL_GUARD_TOKEN}.entered" ]; then
+  : > "${MOCK_OPENSSL_GUARD_DIR}.${MOCK_OPENSSL_GUARD_TOKEN}.entered"
+  if ! mkdir "$MOCK_OPENSSL_GUARD_DIR" 2>/dev/null; then
+    printf '%s\n' "$MOCK_OPENSSL_GUARD_TOKEN" >> "${MOCK_OPENSSL_OVERLAP_LOG:?}"
+    exit 77
+  fi
+  sleep 2
+  rmdir "$MOCK_OPENSSL_GUARD_DIR"
+fi
 if [ -n "${OPENSSL_ARGS_LOG:-}" ]; then
 	printf '%s %s\n' "$command_name" "$*" >> "$OPENSSL_ARGS_LOG"
 fi
@@ -234,7 +245,29 @@ assert_private()
 }
 
 : > "$TMP/args.log"
+printf 'outside lock sentinel\n' > "$TMP/lock-sentinel"
+ln -s "$TMP/lock-sentinel" "$TMP/storage/.cert-generation.lock"
+if run_server; then
+  echo "OpenVPN accepted a symlinked certificate lock" >&2
+  exit 1
+fi
+[ -L "$TMP/storage/.cert-generation.lock" ]
+[ "$(cat "$TMP/lock-sentinel")" = "outside lock sentinel" ]
+rm -f "$TMP/storage/.cert-generation.lock"
+printf 'outside hard-link lock sentinel\n' > "$TMP/lock-hardlink-sentinel"
+chmod 600 "$TMP/lock-hardlink-sentinel"
+ln "$TMP/lock-hardlink-sentinel" "$TMP/storage/.cert-generation.lock"
+if run_server; then
+  echo "OpenVPN accepted a hard-linked certificate lock" >&2
+  exit 1
+fi
+[ "$(stat -c '%h' "$TMP/lock-hardlink-sentinel")" = 2 ]
+[ "$(cat "$TMP/lock-hardlink-sentinel")" = "outside hard-link lock sentinel" ]
+rm -f "$TMP/storage/.cert-generation.lock"
+: > "$TMP/args.log"
 run_server
+[ "$(stat -c '%a' "$TMP/storage/.cert-generation.lock")" = 600 ]
+[ "$(stat -c '%h' "$TMP/storage/.cert-generation.lock")" = 1 ]
 SERVER_DIR="$TMP/storage/server"
 awk '$1 == "genrsa" && $NF == "2048" { rsa++ } END { exit rsa == 2 ? 0 : 1 }' "$TMP/args.log"
 grep -q '^dhparam -out .* 2048$' "$TMP/args.log"
@@ -628,4 +661,38 @@ fi
 	echo "OpenVPN certificate generator invoked the unavailable mktemp applet" >&2
 	exit 1
 }
+# Concurrent server certificate requests share the same CA and serial
+# number files. The fake crypto tool holds a short critical section so this
+# fixture detects any overlap if the script fails to hold its lock throughout.
+rm -rf "$SERVER_DIR"
+mkdir -p "$SERVER_DIR"
+rm -f "$TMP/openssl-active" "$TMP/openssl-active.alpha.entered" \
+  "$TMP/openssl-active.beta.entered" "$TMP/openssl-overlap.log"
+run_server_guard()
+{
+  guard_token=$1
+  MOCK_OPENSSL_GUARD_DIR="$TMP/openssl-active" \
+  MOCK_OPENSSL_GUARD_TOKEN="$guard_token" \
+  MOCK_OPENSSL_OVERLAP_LOG="$TMP/openssl-overlap.log" \
+  OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" \
+  PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" server >/dev/null
+}
+run_server_guard alpha &
+server_a=$!
+run_server_guard beta &
+server_b=$!
+if wait "$server_a"; then :; else
+  echo "First concurrent OpenVPN certificate generation failed" >&2
+  exit 1
+fi
+if wait "$server_b"; then :; else
+  echo "Second concurrent OpenVPN certificate generation failed" >&2
+  exit 1
+fi
+[ ! -s "$TMP/openssl-overlap.log" ] || {
+  echo "OpenVPN certificate generators overlapped against shared CA state" >&2
+  exit 1
+}
+[ ! -d "$TMP/openssl-active" ]
+echo "OpenVPN certificate generation lock and concurrency regression: PASS"
 echo "OpenVPN TLS-verified source download, private-key permissions and certificate failure propagation regression: PASS"
