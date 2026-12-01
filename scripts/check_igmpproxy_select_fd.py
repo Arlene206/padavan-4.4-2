@@ -160,8 +160,8 @@ assert rebuild_alloc < rebuild_null < rebuild_close < rebuild_oom < rebuild_dere
 build_loop = capacity_ifvc.index("for ( IfPt = IfVc; IfPt < IfEp; IfPt = IfNext )")
 build_capacity = capacity_ifvc.index("igmpproxy_ifdesc_slot_is_valid", build_loop)
 build_full = capacity_ifvc.index("return ENOSPC;", build_capacity)
-build_name = capacity_ifvc.index("strncpy( IfDescEp->Name", build_capacity)
-assert build_loop < build_capacity < build_full < build_name
+build_next = capacity_ifvc.index("IfNext = (struct ifreq *)", build_capacity)
+assert build_loop < build_capacity < build_full < build_next
 build_alloc = capacity_ifvc.index("IfDescEp->allowednets = (struct SubnetList *)malloc", build_name)
 build_null = capacity_ifvc.index("if (IfDescEp->allowednets == NULL)", build_alloc)
 build_close = capacity_ifvc.index("close(Sock);", build_null)
