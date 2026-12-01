@@ -120,13 +120,12 @@
 
 ## Active task
 
-### P1 — Preserve literal hashes in Firefly-generated credentials
+### P1 — Verify Firefly credential parser firmware delivery
 
-- Firefly publication writes router http_username into mt-daapd runas and the default http_passwd into admin_pw. Bundled mt-daapd conf.c previously treated every # as an inline comment, silently truncating credentials containing literal hashes.
-- THIS COMMIT adds credential-only escaped-hash serialization: the writer escapes backslashes and hashes when a credential contains #; the parser honors these escapes only for runas/admin_pw, preserving legacy comment semantics for other INI keys and values without escaped hashes.
-- Added GNU89/Werror/ASan/UBSan parser-policy regression for odd/even backslash runs, literal hash, preceding literal backslash, legacy backslashes, non-credential comments, compat-mode keys and case-insensitive keys. Extended publication regression for existing runas and default runas/admin_pw.
-- Exact Firefly host run #46737868717 on `be0c593e3db48c9a587e5e13c8f28482bd2b8e0f` failed in the existing-config publication test: its second fsync-retry publication reset the test username to `media-user`, then the final assertion expected the new escaped `media#user`. The production writer path compiled; host execution stopped before the new parser-policy test step. THIS COMMIT keeps the retry fixture's username consistent. Exact-head host rerun and XY-C1 production Build/TRX/artifact remain pending; no L3/L4 claim.
-
+- Production fix commit `be0c593e3db48c9a587e5e13c8f28482bd2b8e0f` adds credential-only reversible escaping for literal `#` and backslashes in mt-daapd `runas`/`admin_pw`; non-credential keys keep their legacy inline-comment rule.
+- The Firefly config regression originally failed on the second fsync-retry publication because its fixture reverted the username; follow-up `94e72b1b38468d6d7796dffd01222d4dfd44a156` keeps `media#user` stable across retries.
+- Exact SHA `94e72b1b38468d6d7796dffd01222d4dfd44a156`: Firefly host workflow #46738111860 PASS (including publisher test, escaped-hash parser regression and source contract); AI handoff #46738111875 PASS; Process lifecycle regression #46738111921 and Process inventory #46738112225 PASS, including ttyd rollback/readiness lifecycle coverage.
+- Exact production-source XY-C1 workflow #46737868879 is attached to `be0c593e3db48c9a587e5e13c8f28482bd2b8e0f`; latest status must be checked before claiming L3. Only Build + TRX verification + artifact upload all passing on that same SHA count as firmware L3. Physical router L4 remains unverified.
 ### Recently closed — PID 1 mdev parent-dirfd configuration publication
 
 - Commit 1cd3c230cca7dcdf20806812d0f557143f828f5b moved PID 1 mdev config staging/publication to a verified parent directory fd with openat/renameat and same-fd directory fsync. Its parent-path-swap race regression and refreshed source contract passed on 3ab4709fcc1baf46e3900ca07d6cb92c336ac404 in mdev-security run #46735051774 (all 11 steps).
@@ -199,9 +198,9 @@
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head Firefly config workflow compiles/runs both host binaries and passes its source integration contract, including escaped-hash round trips for runas/admin_pw.
-2. Verify XY-C1 on the same exact SHA completes production-source detection, Build, TRX verification and artifact upload. No firmware L3 unless all complete successfully; physical-router L4 remains unverified.
-3. If anything fails, inspect the first failing step and repair without changing comment semantics for non-credential keys or unescaped legacy values. Keep backup branch 72f4f157a084f8184b9597ca5bf334b8080e5807 read-only.
+1. Poll XY-C1 run #46737868879 for production SHA `be0c593e3db48c9a587e5e13c8f28482bd2b8e0f`; inspect its first failed or active step and confirm Build, TRX verification and artifact upload individually.
+2. While XY-C1 is pending, continue the next independent item in the roadmap; do not wait on the firmware build. Keep any new source fix in its own tested atomic commit.
+3. Preserve the backup branch at `72f4f157a084f8184b9597ca5bf334b8080e5807`; update this handoff with the exact SHA and actual CI conclusions before handing off again. No physical-router L4 claim.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.

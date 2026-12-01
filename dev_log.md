@@ -1,3 +1,10 @@
+## 2026-12-01 — Firefly parser and process lifecycle host validation
+
+- Exact host run #46738111860 on `94e72b1b38468d6d7796dffd01222d4dfd44a156` passed the Firefly publisher regression, escaped-hash parser regression and source contract after the retry fixture follow-up.
+- AI handoff #46738111875 passed on the same exact SHA. Process lifecycle regression #46738111921 and process inventory #46738112225 also passed; ttyd lifecycle coverage is included in the process suite.
+- Production firmware validation is separate: XY-C1 #46737868879 is attached to source SHA `be0c593e3db48c9a587e5e13c8f28482bd2b8e0f`; Build/TRX/artifact state must be verified there before claiming L3.
+
+---
 ## 2026-12-01 — Keep Firefly credential stable across fsync retry
 
 - Exact Firefly config run #46737868717 on `be0c593e3db48c9a587e5e13c8f28482bd2b8e0f` compiled the publisher test but failed its runtime assertion for final `runas`: the fixture first published `media#user`, then its fsync-retry case published `media-user`, while the assertion expected the escaped first value.
