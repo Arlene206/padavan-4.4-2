@@ -337,6 +337,10 @@ done
 PL_PROC_ROOT="$tmp/proc"
 export PL_PROC_ROOT
 
+# Start the command-line fallback tests from an isolated, complete procfs
+# fixture; earlier stop tests intentionally leave stat-only PID directories.
+rm -rf "$PL_PROC_ROOT/123" "$PL_PROC_ROOT/456" "$PL_PROC_ROOT/654"
+
 # Model a complete /proc root, including init with an empty cmdline.
 mkdir -p "$PL_PROC_ROOT/1"
 : > "$PL_PROC_ROOT/1/cmdline"
