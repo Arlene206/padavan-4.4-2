@@ -2183,7 +2183,8 @@ full_restart_lan(void)
 		return restart_status;
 	}
 
-	reset_lan_vars();
+	lan_restart_record_status(&restart_status, "reset LAN hardware address",
+				  reset_lan_vars_status());
 
 	if (!is_ap_mode) {
 		lan_restart_record_status(&restart_status, "disable LAN bridge STP",

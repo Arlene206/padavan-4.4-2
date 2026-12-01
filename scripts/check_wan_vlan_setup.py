@@ -1138,3 +1138,12 @@ require("Compile and run bridge IPv6 disable gate regression" in workflow and
         "ASAN_OPTIONS=detect_leaks=1 /tmp/bridge-ipv6-policy" in workflow,
         "workflow must execute bridge IPv6 regression")
 print("WAN bridge IPv6 disable status propagation contract: PASS")
+
+
+# LAN restart must preserve hardware-address reset failures while still
+# continuing the recovery path, so PID 1 can record incomplete restart work.
+reset_lan_hwaddr = ('lan_restart_record_status(&restart_status, '
+                    '"reset LAN hardware address", reset_lan_vars_status());')
+require(reset_lan_hwaddr in " ".join(lan_restart.split()) and
+        "reset_lan_vars();" not in lan_restart,
+        "LAN restart must aggregate the checked runtime hardware-address reset status")
