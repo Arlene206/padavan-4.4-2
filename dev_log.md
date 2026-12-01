@@ -1,3 +1,12 @@
+## 2026-12-01 — Fix WireGuard route-helper regression extraction
+
+- The new production route parser is declared as `ip_ro_line(){` (without a space before the opening brace), while the test's AWK selector required exactly `ip_ro_line() {`. The extractor therefore collected only two functions and silently returned failure; because the test starts a separate Bash process, the workflow step's outer `set -e` did not make that failure fatal, and the first visible error was `ip_ro_line: command not found` followed by an unset `NET`.
+- Make the selector accept optional whitespace and explicitly fail the test with a focused diagnostic unless all three production functions were extracted. This repairs the harness; it does not change route runtime behavior.
+- Parent SHA `a72312dca0d8e0f60826e6b0d3a25390710be51b`: WireGuard host #46589088337 FAILED at the missing extracted route function; Process inventory #46589088426 PASS and AI handoff #46589088363 PASS. MiniUPnP select/NFQUEUE/UDP and 802.1x checks #46589088364/#46589088344/#46589088300/#46589088306 PASS. XY-C1 #46589088291 was IN_PROGRESS (Build/TRX/artifact not yet confirmed).
+- Corrected exact-head WireGuard/AI/XY-C1 checks are pending; no L3/L4 result is claimed.
+
+---
+
 ## 2026-12-01 — Remove remaining data-driven eval from wg-quick route helpers
 
 - The WireGuard route-copy helper rebuilt positional fields as shell variables with `eval` (E2, E3, …), then used more eval to assign VIA/DEV/METRIC. The input comes from the routing table, so it should be parsed as data rather than reparsed by the shell.

@@ -14,14 +14,16 @@ fail() {
   exit 1
 }
 
-awk '
+if ! awk '
   /^parse_options\(\) \{$/ { capturing = 1 }
   /^read_bool\(\) \{$/ { capturing = 1 }
-  /^ip_ro_line\(\) \{$/ { capturing = 1 }
+  /^ip_ro_line\(\)[[:space:]]*\{$/ { capturing = 1 }
   capturing { print }
   capturing && /^\}$/ { found++; capturing = 0 }
   END { if (found != 3) exit 1 }
-' "$SOURCE" > "$EXTRACTED"
+' "$SOURCE" > "$EXTRACTED"; then
+  fail "could not extract parser, boolean and route helpers from production source"
+fi
 
 bash -n "$EXTRACTED" || fail "extracted parser has invalid shell syntax"
 if grep -Eq 'eval[[:space:]]+"\$BNAME"|eval[[:space:]]+echo' "$EXTRACTED"; then
