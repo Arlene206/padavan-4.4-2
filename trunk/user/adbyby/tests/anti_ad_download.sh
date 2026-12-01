@@ -20,10 +20,15 @@ publish_failure=0
 anti_ad_enabled=1
 configured_url='https://rules.example/adblock-for-dnsmasq.conf?channel=stable&format=dnsmasq'
 nvram_count=
+nvram_get_failure_key=
+nvram_get_failure_status=0
 nvram()
 {
     case "$1" in
         get)
+            if [ "$2" = "$nvram_get_failure_key" ]; then
+                return "$nvram_get_failure_status"
+            fi
             case "$2" in
                 anti_ad) printf '%s\n' "$anti_ad_enabled" ;;
                 anti_ad_link) printf '%s\n' "$configured_url" ;;
@@ -108,6 +113,30 @@ count=$(adbyby_prepare_anti_ad "$configured_url" "$ADBYBY_ANTI_AD_FILE") || fail
 [ "$(stat -c '%a' "$ADBYBY_ANTI_AD_FILE")" = 644 ] || fail "published fragment mode changed"
 [ "$(cat "$test_root/curl.log")" = "$configured_url" ] || fail "query URL was split or rewritten"
 before=$(cat "$ADBYBY_ANTI_AD_FILE")
+
+# A failed toggle read must not be interpreted as "feature disabled".
+nvram_get_failure_key=anti_ad
+nvram_get_failure_status=42
+nvram_count=23
+: > "$test_root/curl.log"
+if anti_ad; then fail "NVRAM anti-AD toggle read failure was accepted"; else nvram_status=$?; fi
+[ "$nvram_status" -eq 42 ] || fail "NVRAM anti-AD toggle read failure status was changed"
+[ "$(cat "$ADBYBY_ANTI_AD_FILE")" = "$before" ] || fail "NVRAM anti-AD toggle read failure changed last-good"
+[ "$nvram_count" = 23 ] || fail "NVRAM anti-AD toggle read failure changed count"
+[ ! -s "$test_root/curl.log" ] || fail "NVRAM anti-AD toggle read failure reached curl"
+nvram_get_failure_key=
+
+# A failed URL read must propagate rather than silently retaining the cache.
+nvram_get_failure_key=anti_ad_link
+nvram_get_failure_status=43
+nvram_count=24
+: > "$test_root/curl.log"
+if anti_ad; then fail "NVRAM anti-AD URL read failure was accepted"; else nvram_status=$?; fi
+[ "$nvram_status" -eq 43 ] || fail "NVRAM anti-AD URL read failure status was changed"
+[ "$(cat "$ADBYBY_ANTI_AD_FILE")" = "$before" ] || fail "NVRAM anti-AD URL read failure changed last-good"
+[ "$nvram_count" = 24 ] || fail "NVRAM anti-AD URL read failure changed count"
+[ ! -s "$test_root/curl.log" ] || fail "NVRAM anti-AD URL read failure reached curl"
+nvram_get_failure_key=
 
 for invalid_url in 'http://rules.example/list.conf' 'https://rules.example/bad path.conf'; do
     configured_url="$invalid_url"
@@ -238,6 +267,23 @@ configured_url='https://rules.example/adblock-for-dnsmasq.conf?channel=stable&fo
 anti_ad || fail "anti-AD could not seed cleanup test cache"
 cleanup_dir=$(dirname "$ADBYBY_ANTI_AD_FILE")
 printf 'generated rule\n' > "$cleanup_dir/06-dnsmasq.black"
+
+# Stop cleanup must preserve the active include and generated files if the
+# feature-toggle read fails; this is not evidence that the feature is disabled.
+nvram_get_failure_key=anti_ad
+nvram_get_failure_status=44
+nvram_count=25
+if adbyby_cleanup_dnsmasq_ad_dir "$cleanup_dir"; then
+    fail "stop cleanup must preserve anti-AD state on NVRAM read failure"
+else
+    cleanup_status=$?
+fi
+[ "$cleanup_status" -eq 44 ] || fail "stop cleanup changed the NVRAM read failure status"
+[ "$(cat "$ADBYBY_ANTI_AD_FILE")" = "$before" ] || fail "stop cleanup NVRAM read failure removed last-good"
+[ -f "$cleanup_dir/06-dnsmasq.black" ] || fail "stop cleanup NVRAM read failure deleted generated file"
+[ "$nvram_count" = 25 ] || fail "stop cleanup NVRAM read failure changed count"
+nvram_get_failure_key=
+
 adbyby_cleanup_dnsmasq_ad_dir "$cleanup_dir" || fail "enabled DNS cleanup failed"
 [ -f "$ADBYBY_ANTI_AD_FILE" ] || fail "enabled last-good anti-AD was removed by stop cleanup"
 [ ! -e "$cleanup_dir/06-dnsmasq.black" ] || fail "generated DNS fragment survived stop cleanup"

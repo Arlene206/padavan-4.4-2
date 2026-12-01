@@ -1864,7 +1864,7 @@ adbyby_prepare_anti_ad_transaction()
 
 anti_ad()
 {
-	adbyby_anti_ad_enabled=$(nvram get anti_ad 2>/dev/null) || adbyby_anti_ad_enabled=0
+	adbyby_anti_ad_enabled=$(nvram get anti_ad 2>/dev/null) || return $?
 	if [ "$adbyby_anti_ad_enabled" != "1" ]; then
 		if ! adbyby_remove_anti_ad_fragment "$ADBYBY_ANTI_AD_FILE"; then
 			logger -t "adbyby" "anti_AD已关闭，但无法安全移除旧规则文件。"
@@ -1873,7 +1873,7 @@ anti_ad()
 		nvram set anti_ad_count=0 || return 1
 		return 0
 	fi
-	adbyby_anti_ad_url=$(nvram get anti_ad_link 2>/dev/null) || adbyby_anti_ad_url=""
+	adbyby_anti_ad_url=$(nvram get anti_ad_link 2>/dev/null) || return $?
 	if adbyby_anti_ad_count=$(adbyby_prepare_anti_ad "$adbyby_anti_ad_url" "$ADBYBY_ANTI_AD_FILE"); then
 		logger -t "adbyby" "anti_AD下载成功，已安全发布规则。"
 	else
@@ -1916,7 +1916,7 @@ adbyby_cleanup_dnsmasq_ad_dir()
 		return 1
 	}
 
-	adbyby_cleanup_enabled=$(nvram get anti_ad 2>/dev/null) || adbyby_cleanup_enabled=0
+	adbyby_cleanup_enabled=$(nvram get anti_ad 2>/dev/null) || return $?
 	adbyby_keep_anti_ad=0
 	if [ "$adbyby_cleanup_enabled" = "1" ] &&
 	   adbyby_anti_ad_cache_is_usable "$ADBYBY_ANTI_AD_FILE"; then

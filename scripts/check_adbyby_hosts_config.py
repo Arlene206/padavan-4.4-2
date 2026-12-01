@@ -464,6 +464,11 @@ require("adbyby_remove_anti_ad_fragment" in anti_ad and
         'rm -f "$adbyby_remove_file"' in anti_ad_remove and
         "nvram set anti_ad_count=0" in anti_ad,
         "disabling anti-AD must remove the live fragment and reset its count")
+require('adbyby_anti_ad_enabled=$(nvram get anti_ad 2>/dev/null) || return $?' in anti_ad and
+        'adbyby_anti_ad_url=$(nvram get anti_ad_link 2>/dev/null) || return $?' in anti_ad,
+        "anti-AD must propagate toggle/URL NVRAM read failures without disabling or masking policy")
+require('adbyby_cleanup_enabled=$(nvram get anti_ad 2>/dev/null) || return $?' in anti_ad_cleanup,
+        "stop cleanup must preserve anti-AD state when the NVRAM toggle read fails")
 disabled_anti_ad_branch = anti_ad.split(
     'if [ "$adbyby_anti_ad_enabled" != "1" ]; then', 1)[1].split(
     "\n\tfi", 1)[0]
@@ -508,6 +513,9 @@ for marker in ("http_redirect", "malformed", "bad_label", "empty", "missing CA b
                "failed unlink did not preserve the symlink fixture",
                "disabled anti-AD wrapper accepted a failed unlink",
                "disabled anti-AD changed count after a failed unlink",
+               "NVRAM anti-AD toggle read failure",
+               "NVRAM anti-AD URL read failure",
+               "stop cleanup must preserve anti-AD state on NVRAM read failure",
                "unremovable non-regular target reported success",
                "disabled anti-AD fragment remained active", "enabled last-good",
                "stop cleanup", "publication failure", "last-good count",
