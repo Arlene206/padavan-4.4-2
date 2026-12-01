@@ -119,6 +119,23 @@ struct wan_teardown_interface_ops {
  * Network helpers use both ioctl-style (-1) and errno-valued failures.
  * Any nonzero operation status means the teardown is incomplete.
  */
+/*
+ * WAN bridge names are optional, but only ENODEV proves a bridge is absent.
+ * Socket, permission and transient lookup errors must not be mistaken for an
+ * absent bridge or silently skip cleanup.
+ *
+ * Return 1 when the bridge exists, 0 when it is absent, and -1 when the
+ * existence check failed for any other reason.
+ */
+static inline int
+wan_teardown_bridge_lookup_status(int lookup_status, int lookup_errno)
+{
+	if (lookup_status >= 0)
+		return 1;
+
+	return lookup_errno == ENODEV ? 0 : -1;
+}
+
 static inline int
 wan_teardown_status_update(int current_status, int operation_status)
 {

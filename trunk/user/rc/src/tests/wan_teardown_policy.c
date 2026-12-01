@@ -98,6 +98,18 @@ test_invalid_required_inputs_fail_without_side_effects(void)
 }
 
 static void
+test_wan_bridge_lookup_distinguishes_absence_from_errors(void)
+{
+	assert(wan_teardown_bridge_lookup_status(0, EIO) == 1);
+	assert(wan_teardown_bridge_lookup_status(1, ENODEV) == 1);
+	assert(wan_teardown_bridge_lookup_status(-1, ENODEV) == 0);
+	assert(wan_teardown_bridge_lookup_status(-1, EACCES) == -1);
+	assert(wan_teardown_bridge_lookup_status(-1, EPERM) == -1);
+	assert(wan_teardown_bridge_lookup_status(-1, EIO) == -1);
+	assert(wan_teardown_bridge_lookup_status(-1, 0) == -1);
+}
+
+static void
 test_status_update_handles_errno_and_ioctl_failures(void)
 {
 	assert(wan_teardown_status_update(0, 0) == 0);
@@ -274,6 +286,7 @@ main(void)
 	test_second_or_third_failure_is_reported();
 	test_duplicate_names_are_attempted_once();
 	test_invalid_required_inputs_fail_without_side_effects();
+	test_wan_bridge_lookup_distinguishes_absence_from_errors();
 	test_status_update_handles_errno_and_ioctl_failures();
 	test_transport_interface_snapshot_fails_closed_and_selects_targets();
 	test_gateway_host_route_requires_a_complete_checked_snapshot();

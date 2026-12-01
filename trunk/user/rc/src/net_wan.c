@@ -1762,13 +1762,24 @@ static int
 disassembly_bridges_wan(void)
 {
 	int i, ret, status = 0;
+	int bridge_flags, lookup_errno, lookup_status;
 	char br_ifname[16];
 
 	/* disassembly all wan bridges brwan5..brwan0 */
 	for (i = 5; i >= 0; i--) {
 		snprintf(br_ifname, sizeof(br_ifname), "%s%d", BRPREFIX_WAN, i);
-		if (!is_interface_exist(br_ifname))
+		bridge_flags = get_interface_flags(br_ifname);
+		lookup_errno = errno;
+		lookup_status = wan_teardown_bridge_lookup_status(bridge_flags,
+							  lookup_errno);
+		if (lookup_status == 0)
 			continue;
+		if (lookup_status < 0) {
+			status = wan_teardown_status_update(status, -1);
+			logmessage(LOGNAME, "WAN bridge %s existence lookup failed (errno=%d)",
+				   br_ifname, lookup_errno);
+			continue;
+		}
 
 		ret = ifconfig(br_ifname, 0, NULL, NULL);
 		status = wan_teardown_status_update(status, ret);
