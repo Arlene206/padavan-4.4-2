@@ -1,3 +1,9 @@
+## 2026-12-01 — Fix QMI cleanup regression invocation syntax
+
+- Exact-head USB modem identity run #46564623135 for `7aaeed3678b8f54bb837b872979c7e6bb1d5d180` failed while compiling `modem_qmi_credentials_file.c`: the two newly-added cleanup test calls in `main()` contained literal backslash-`t` characters instead of leading tab indentation. The production helper compiled; the malformed test calls caused stray-backslash/implicit-declaration errors and left the new functions unused.
+- Corrected only the two invocation lines. The next exact-head USB run must compile and execute both transient and persistent unlink EINTR tests; no PASS is claimed for the failed SHA.
+- XY-C1 run #46564623083 and its successor must be checked on their exact source SHAs; run #46564623083 was still in progress at the last observation.
+
 ## 2026-12-01 — Retry interrupted QMI credential cleanup safely
 
 - Review of the private QMI credential teardown found its inode-checked unlink path called `unlinkat()` once per cleanup attempt. The caller only performs two total cleanup attempts, so a short burst of repeated `EINTR` could leave a credential file in its private `/tmp` directory despite teardown being otherwise retryable.

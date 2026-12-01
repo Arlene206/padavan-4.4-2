@@ -2,29 +2,29 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; main before this cleanup slice was `43ce76b5f6d1b2b91402bbfce8af8a57a1611b0d`.
+- Repository: `Arlene206/padavan-4.4-2`; main before this compile repair was `7aaeed3678b8f54bb837b872979c7e6bb1d5d180`.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Startup recovery and the AI handoff checkpoint contract were completed once; exact-head AI docs run #46564265743 passed on `43ce76b5f6d1b2b91402bbfce8af8a57a1611b0d`. Do not repeat the broad startup audit.
-- Main-only atomic work; no branches, PRs, force-pushes or partial multi-file commits.
+- AI handoff contract passed exact-head run #46564623020 on `7aaeed3678b8f54bb837b872979c7e6bb1d5d180`.
+- Startup recovery is complete; do not repeat broad completed audits. Main-only atomic commits; no branches, PRs or force-pushes.
 
 ## Active task
 
-- **QMI private credentials I/O resilience.** Commit `d3fe7ab511acbb804008e22d7a40f1d52d773211` bounded consecutive write EINTR retries to eight and added transient/persistent write-injection regressions. The exact-head USB modem identity workflow #46564150365 passed; all included QMI parser, credential-staging, no-secret-argv and related modem tests completed successfully.
-- A follow-up review found cleanup's inode-checked `unlinkat()` was attempted only once per cleanup call, while `modem_qmi_credentials_file_cleanup_retry()` only makes two cleanup calls. Repeated signal interruption could leave a secret in its private runtime directory. This slice reuses `config_file_unlink_staged_at()` for bounded eight-retry unlink handling and adds transient/persistent cleanup EINTR regressions.
+- **QMI private credentials cleanup resilience.** `modem_qmi_credentials_file_cleanup()` performed one inode-checked `unlinkat()` per call, and the caller's cleanup wrapper only made two attempts. This follow-up uses the existing `config_file_unlink_staged_at()` helper, which retries EINTR at most eight times, for the validated cleanup path and pre-identity failure cleanup.
+- Regression coverage injects three transient unlink EINTRs and requires success on call four; persistent EINTR must stop at exactly nine calls, preserve the file/directory for a safe later retry, and then remove both after the fault is cleared.
+- The previous write EINTR fix passed the full USB modem identity workflow #46564150365 on exact source SHA `d3fe7ab511acbb804008e22d7a40f1d52d773211`.
 
 ## Verification boundary
 
-- The write-EINTR fix has exact USB host-suite PASS #46564150365 on source SHA `d3fe7ab511acbb804008e22d7a40f1d52d773211`.
-- AI handoff documentation failure #46564150345 on `d3fe7ab...` was due the exact required phrase `one atomic main commit`; the handoff wording was repaired and exact-head AI docs #46564265743 passed on `43ce76b5f6d1b2b91402bbfce8af8a57a1611b0d`.
-- XY-C1 run #46564150385 remained in progress at the last check for write-EINTR source SHA `d3fe7ab...`; do not claim L3 until cross-build, Build XY-C1, TRX verification and artifact upload pass on an applicable source SHA.
-- The new cleanup retry test reuses existing bounded unlink utility and is covered by the USB workflow's existing compile/run step; XY-C1 path filters already include both modified QMI files. Require exact-head USB, AI docs and XY-C1 runs for this commit.
-- No physical-router L4 validation is claimed. Prior FRP, NFS and MTK work remains closed absent new failing evidence.
+- Exact-head USB run #46564623135 on `7aaeed3678b8f54bb837b872979c7e6bb1d5d180` **FAILED** in the QMI credential staging C test compile. The new cleanup test functions were defined, but their calls in `main()` had literal backslash-`t` prefixes; GCC emitted stray-backslash, implicit-declaration and unused-function errors. This commit fixes those two call lines only; require a clean exact-head rerun.
+- AI handoff docs #46564623020 passed on `7aaeed3678b8f54bb837b872979c7e6bb1d5d180`. A new docs run is required for this repair commit.
+- XY-C1 run #46564623083 was still in progress on `7aaeed3678b8f54bb837b872979c7e6bb1d5d180`; no Build/TRX/artifact PASS may be claimed. Require exact-head firmware validation on the resulting source SHA.
+- No local full-repository build or physical-router L4 validation is claimed. Prior FRP and NFS slices remain closed absent new failures.
 
 ## Exact first action for the next GPT
 
-1. Refresh `main`; require the exact-head USB modem identity workflow to pass, including both credential write and unlink interruption tests under GNU89, Werror, ASan and UBSan. Inspect logs for any failure.
-2. Require exact-head AI handoff docs PASS; then check XY-C1 Build, TRX and artifact upload for this source commit before claiming L3.
-3. If any exact-head job is pending, continue an independent userland stability/security task rather than waiting idly.
+1. Fetch live `main`; inspect exact-head USB modem identity run, AI handoff docs run and XY-C1 run. Require the C test to compile with GNU89, Werror, ASan/UBSan and execute both unlink EINTR cases.
+2. If USB fails again, inspect the exact compiler/test output; do not infer pass from the earlier write EINTR run.
+3. Require XY-C1 cross-build, Build, TRX verification and artifact upload to pass on this source SHA before claiming L3. While checks are pending, continue an independent stability/security fix.
 
 ## Mandatory handoff checkpoint
 
@@ -32,10 +32,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Operating constraints
 
-- For each logical task: source change, regression, validation, then one atomic Git tree/commit parented to refreshed `main`; update with `force:false` and `expected_sha`.
-- Multi-file changes must share one complete tree and commit; never publish intermediate per-file commits.
+- For each logical task: source change, regression, required validation, then one atomic Git tree/commit parented to refreshed `main`; update with `force:false` and `expected_sha`.
+- Multi-file changes share one complete Git tree and commit; never publish per-file intermediate commits.
 - Preserve security, architecture, compatibility and required tests. Never infer PASS from PENDING or skipped work.
 
 # Cross-session execution mandate
 
-Continue the same implementation stream across GPT conversations. For each logical change, create all blobs, one complete Git tree and one atomic main commit parented to live main; update main with a non-forced compare-and-swap. Before context exhaustion, finish a safe slice, verify exact-SHA Actions, and leave the next GPT a precise first action. Do not ask the user what to do next.
+Continue implementation across GPT conversations. For each logical change, create all blobs, one complete Git tree and one atomic main commit parented to live main; update main with a non-forced compare-and-swap. Before context exhaustion, finish a safe slice, verify exact-SHA Actions and leave the next GPT a precise first action. Do not ask the user what to do next.

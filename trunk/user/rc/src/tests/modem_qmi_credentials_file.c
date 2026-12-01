@@ -381,8 +381,8 @@ test_cleanup_refuses_replacement_inode(void)
 int
 main(void)
 {
-\ttest_credentials_cleanup_retries_unlink_eintr();
-\ttest_credentials_cleanup_bounds_persistent_unlink_eintr();
+	test_credentials_cleanup_retries_unlink_eintr();
+	test_credentials_cleanup_bounds_persistent_unlink_eintr();
 	test_credentials_fsync_retries_eintr();
 	test_credentials_write_retries_transient_eintr();
 	test_credentials_write_bounds_persistent_eintr();
