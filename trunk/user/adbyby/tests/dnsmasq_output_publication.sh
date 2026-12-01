@@ -220,6 +220,40 @@ for stage in "$test_root"/.adbyby-dnsmasq.*; do
 	[ ! -e "$stage" ] && [ ! -L "$stage" ] || fail "successful publication rollback leaked its top-level backup directory"
 done
 
+# A rollback failure must retain the exact previous file and private recovery
+# directories instead of deleting the only remaining copy of the old state.
+rollback_failure_backup="$adbyby_dnsmasq_stage_dir/06-dnsmasq.esc.previous"
+rollback_failure=1
+publish_failure=1
+mv()
+{
+	if [ "$publish_failure" = "1" ] && [ "$3" = "$publish_failure_target" ]; then
+		publish_failure=0
+		return 1
+	fi
+	if [ "$rollback_failure" = "1" ] && [ "$2" = "$rollback_failure_backup" ]; then
+		rollback_failure=0
+		return 1
+	fi
+	command mv "$@"
+}
+publish_failure_target="$ADBYBY_DNSMASQ_AD_DIR/07-dnsmasq.black"
+if add_dns; then fail "publication with an injected rollback failure was accepted"; fi
+unset -f mv
+[ -d "$adbyby_dnsmasq_stage_dir" ] || fail "incomplete rollback discarded its fragment recovery directory"
+[ -d "$adbyby_dnsmasq_hosts_stage_dir" ] || fail "incomplete rollback discarded its top-level recovery directory"
+[ -f "$rollback_failure_backup" ] && [ ! -L "$rollback_failure_backup" ] || fail "incomplete rollback did not retain the escaped-fragment backup"
+[ "$(cat "$rollback_failure_backup")" = "$transaction_esc_before" ] || fail "retained rollback backup does not contain the previous escaped fragment"
+[ "$(cat "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc")" != "$transaction_esc_before" ] || fail "rollback fault injection did not leave the published fragment for recovery"
+[ -f "$adbyby_dnsmasq_hosts_stage_dir/dnsmasq.conf.previous" ] || fail "incomplete rollback discarded the top-level config snapshot"
+[ "$(cat "$adbyby_dnsmasq_hosts_stage_dir/dnsmasq.conf.previous")" = "$transaction_hosts_before" ] || fail "retained top-level snapshot does not match the previous config"
+
+# Recover the deliberately incomplete rollback, then remove only its private
+# stage directories before proceeding with the normal success-path assertions.
+mv -f "$rollback_failure_backup" "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc" || fail "test cleanup could not restore retained escaped-fragment snapshot"
+adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || fail "test cleanup could not remove retained top-level recovery directory"
+adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || fail "test cleanup could not remove retained fragment recovery directory"
+
 # Return to the normal successful state for the remaining output checks.
 add_dns || fail "valid DNSMasq configuration could not be republished after rollback"
 for stage in "$ADBYBY_DNSMASQ_AD_DIR"/.adbyby-config.*; do
