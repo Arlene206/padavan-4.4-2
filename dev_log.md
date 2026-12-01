@@ -1,3 +1,11 @@
+## 2026-12-01 — Refresh active handoff after MTK bridge failure-containment work
+
+- Active main checkpoint parent: `cc46aa7288888c61cff52f995c663f1fe07b491b` (`test(adbyby): repair static-rule preflight harness`); frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- MTK bridge isolation failure containment is present on the current source path: WAN PHY power-down guard covers bridge-mode, bridge-isolation and VLAN-rule changes.
+- The current source also contains previous-policy replay and pending-rule preservation. This remains best-effort software re-application, not register-level hardware snapshot rollback.
+- Switch CLI #46555482316 PASS on source SHA `ba6b35e7a19c83403fcc1b433f7d39cf13aca6df`; XY-C1 #46555482462 was PENDING at the latest confirmed poll. Earlier XY-C1 SHA `c99668e` has Build/TRX/artifact PASS, but that does not validate newer MTK changes.
+- No local kernel test/build or physical-router validation is claimed.
+
 ## 2026-12-01 — Repair Adbyby per-client preflight test harness
 
 - Exact-head Adbyby run #46556593966 on `57d484906c5f6ee15d2bcc41f5f1e78cfa498b85` passed shell syntax and all existing regressions, then failed because the extracted helper lacked its required `ADBYBY_MAX_STATIC_IP_RULES` constant. After moving the preflight to `add_rule()`, run #46556798913 on `aa6d047d8fddd717d4f76734f519d0ca5700bc5c` passed the existing suites but failed the new test because several negative cases still called the renamed `expect_ip_rule_failure` helper.
