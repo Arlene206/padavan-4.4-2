@@ -1279,7 +1279,7 @@ jobs:
           bridge_lookup_policy = body(wan_teardown_policy, "wan_teardown_bridge_lookup_status(")
           assert "ifindex > 0" in bridge_lookup_policy
           assert "(ifindex < 0 && lookup_errno == ENODEV)" in bridge_lookup_policy
-          assert "return -1;" in bridge_lookup_policy
+          assert "return (ifindex < 0 && lookup_errno == ENODEV) ? 0 : -1;" in bridge_lookup_policy
           assert "test_wan_bridge_lookup_distinguishes_absence_from_errors" in wan_teardown_test
           assert "wan_teardown_bridge_lookup_status(-1, EACCES) == -1" in wan_teardown_test
           assert "wan_teardown_bridge_lookup_status(-1, ENODEV) == 0" in wan_teardown_test
