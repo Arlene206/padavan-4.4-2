@@ -1,3 +1,10 @@
+## 2026-12-02 07:44 CST (UTC+8) — Repair roadmap byte-limit regression
+
+- AI handoff validation #46771549111 failed on documentation-only SHA b0d743cc08affe9c720e533ef8892fc94cf26c12 because the roadmap occupied 132,070 bytes, 998 bytes above the 128 KiB limit. The failure was a hard-size limit, not an archive index/hash or Markdown content error.
+- Reduced duplicated historical P1 narratives and removed the superseded 2026-11-25 checkpoint, preserving the current module dashboard and priority queue. Revised roadmap is 125,348 bytes, providing over 5 KiB headroom.
+- This commit reruns the exact AI handoff validation; inspect that run. The production watchdog XY-C1 #46770973779 is independent and remains IN_PROGRESS at Build, with TRX/artifact pending.
+
+---
 ## 2026-12-02 07:35 CST (UTC+8) — Fail closed on watchdog wireless reload-marker read errors
 
 - Production SHA e6bb9353c9321c896ce2f9a98ce7dd4ced8ec723 replaces the watchdog's lossy radio-enable and guest-schedule getters with checked status-bearing APIs. Radio/guest NVRAM or clock errors preserve cached state; guest-read failures do not synthesize an ON notification, and rc.c skips guest control when the checked schedule target is unavailable.
