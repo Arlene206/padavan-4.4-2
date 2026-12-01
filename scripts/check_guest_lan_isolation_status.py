@@ -225,7 +225,7 @@ assert "if(ap_mode_known){" in rt_control_compact
 known_cleanup_pos = rt_control_compact.index("if(ap_mode_known){")
 known_detach_pos = rt_control_compact.index("operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);", known_cleanup_pos)
 known_record_pos = rt_control_compact.index(
-    'wireless_guest_isolation_record(&control_status,"detach 2.4GHz guest bridge port from LAN bridge",operation_status);',
+    'wireless_guest_isolation_record(&control_status,"detach2.4GHzguestbridgeportfromLANbridge",operation_status);',
     known_detach_pos)
 assert known_cleanup_pos < known_detach_pos < known_record_pos
 dual_port_cleanup = "wireless_guest_ap_rollback(ifname_ap,IFNAME_2G_GUEST,IFNAME_INIC_GUEST_VLAN,&control_status);"
