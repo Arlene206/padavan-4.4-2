@@ -19,26 +19,26 @@
 - Regression fixtures cover non-root exact-argv impostors, missing status metadata, and no-signal behavior.
 - On exact descendant SHA `06f05488fba4c02565909d2532a0be2a55e74d65`: FRP lifecycle #46579807247 PASS, Process inventory #46579807355 PASS, AI handoff #46579807012 PASS, and XY-C1 #46579807194 PASS including Build, TRX and artifact upload. No physical-router L4 claim.
 
-## Active task — Fix IGMPproxy production compile failure
+## Active task — Verify the IGMPproxy target firmware build
 
-- Current source baseline `9965fb67d306cb36bf27e5970935b2f1277db8f7` contains a patch-stack defect in `trunk/user/igmpproxy/patches/101-fail-closed-ifconf-inventory.patch`: it inserts `int buildIfVc(void)` into the header without replacing upstream's existing `void buildIfVc(void)` declaration. The patched implementation returns an integer, so the duplicate conflicting declarations break the XY-C1 target compile.
-- Exact XY-C1 push run #46582206402 on source ancestor `c786c0327c412a3d6a2588d434037778a33a4b98` FAILED in `Build XY-C1`: `igmpproxy.h:190` declares `void buildIfVc(void)` conflicting with `int buildIfVc(void)` at line 188. TRX verification and artifact upload were skipped. The later `79c3b4e` and `9965fb6` commits changed checker anchors only, not this production patch.
-- Dedicated IGMPproxy regression #46582494860 passed on `9965fb67d306cb36bf27e5970935b2f1277db8f7`, but it only applied patches, exercised the helper policy and ran source contracts; it did not compile the patched upstream daemon. This gap is being closed by adding a real checksum-pinned upstream package compile to that workflow.
-- The fix replaces the upstream `void buildIfVc(void)` declaration with `int buildIfVc(void)`, adds an exact replacement assertion to the source checker, and builds the patched upstream `src/igmpproxy` in the dedicated host workflow.
+- The production compile defect was fixed on `66936d135407f8c03bdcbdcc4fce07db37756472`: patch 101 now replaces upstream's `void buildIfVc(void)` prototype with `int buildIfVc(void)` instead of inserting a conflicting second declaration. The checker pins that exact replacement.
+- Dedicated IGMPproxy push run #46584612451 PASS on the product-source SHA `66936d135407f8c03bdcbdcc4fce07db37756472`, including checksum-pinned patch application, autoreconf/configure, compilation of the patched production `src/igmpproxy`, GNU89 ASan/UBSan boundary tests and the source-contract checker.
+- Prior XY-C1 run #46582206402 on ancestor `c786c0327c412a3d6a2588d434037778a33a4b98` FAILED because of the now-corrected duplicate prototype. Exact post-fix XY-C1 run #46584612497 on `66936d135407f8c03bdcbdcc4fce07db37756472` is still IN_PROGRESS; require Build, TRX verification and artifact upload before claiming L3.
+- AI handoff run #46584612464 failed only because this file did not contain the checker's exact contiguous literal `Mandatory handoff checkpoint`; this heading is restored in the current documentation follow-up.
 
 ## Verification boundary
 
-- The new source-patch correction, source-contract guard and patched-package host compile have not yet run on their resulting commit SHA at the time of this handoff edit.
-- The prior XY-C1 failure is a confirmed compile error, not an infrastructure failure. Require the post-fix exact-SHA XY-C1 Build, TRX verification and artifact upload to pass before claiming L3.
+- The source-patch correction and production host compile are verified by exact IGMPproxy run #46584612451 PASS on `66936d135407f8c03bdcbdcc4fce07db37756472`.
+- XY-C1 run #46584612497 for that same product-source SHA is IN_PROGRESS at the last check. Do not infer target success from the host build; require its Build, TRX verification and artifact upload steps to pass before claiming L3.
 - No IGMPproxy router runtime, multicast forwarding or hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and inspect exact-SHA IGMPproxy regression and XY-C1 Actions for the correction commit.
-2. If the host workflow fails, use its exact job logs; if XY-C1 fails, diagnose the exact cross-build log. Require patched-package compile and XY-C1 Build/TRX/artifact success on the appropriate exact SHA before closing this slice.
-3. Continue another independent userland stability/security fix while checks are pending; do not repeat the completed NFS, FRP or RStats work.
+1. Refresh live `main` and inspect exact-SHA XY-C1 run #46584612497 for product-source SHA `66936d135407f8c03bdcbdcc4fce07db37756472`. If it failed, inspect the exact build-job log and repair; if it passed, verify Build, TRX and artifact upload before closing this slice.
+2. The dedicated IGMPproxy production host compile #46584612451 already PASS; do not repeat it unless its inputs change.
+3. Continue another independent userland stability/security fix while XY-C1 is pending; do not repeat the completed NFS, FRP or RStats work.
 
-## Mandatory end-of-session handoff checkpoint
+## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A meaningful exact-head Actions transition from PENDING to PASS/FAIL is checkpoint information. If all facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
 
