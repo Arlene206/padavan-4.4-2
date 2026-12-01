@@ -1,9 +1,17 @@
+## 2026-12-01 — Fail closed on AP-client reconnect configuration read errors
+
+- Completed the AP-client reconnect preflight: band-specific `mode_x` and `sta_auto` are now read through `wireless_nvram_get_int_status()`. A failed mode or AutoConnect read returns an error before the reconnect command path. The RT3352 MII 2.4GHz branch still skips unsupported AutoConnect configuration.
+- Extended the Wireless workflow source regression to require checked link presence, checked mode and AutoConnect reads, and their error gates before any `iwpriv` command.
+- The same atomic documentation update restores the required `# Cross-session execution mandate` handoff marker after the previous AI handoff check reported it missing. The current commit's exact-SHA Actions remain pending.
+
+---
+
 ## 2026-12-01 — Preserve AP-client reconnect interface probe errors
 
 - `reconnect_apcli()` used `is_interface_up()` to decide whether to reconnect. That boolean helper maps every socket/ioctl failure to “down”, so a transient EACCES/EIO could incorrectly produce a successful no-op and suppress the requested reconnect.
 - Replaced the gate with `get_interface_flags()` plus `wireless_radio_interface_state()`: ENODEV remains an optional-interface absence, while other probe errors are returned with errno restored before any mode read or `iwpriv` command.
 - Added a Wireless workflow source regression for checked-probe/error/absent-gate ordering. The existing compiled policy suite already covers UP/DOWN, ENODEV, EACCES, EPERM, EIO and missing errno.
-- Exact-SHA Actions are pending for the current commit; no build or router-hardware result is claimed.
+- Exact-SHA evidence for `84f450f`: Wireless regression #46760219579 PASS. AI handoff #46760219298 initially failed because the cross-session mandate marker was missing and is corrected in this follow-up. XY-C1 #46760219051 was still IN_PROGRESS at last poll; no L3 or hardware result is claimed.
 
 ---
 

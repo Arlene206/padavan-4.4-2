@@ -2146,10 +2146,11 @@ start_wifi_apcli_rt(int radio_on)
 int
 reconnect_apcli(const char *ifname_apcli, int force)
 {
-	int is_aband, i_mode_x;
+	int is_aband, i_mode_x, sta_auto = 0;
 	int status = 0, wait_status;
 	int interface_flags, interface_error, interface_status;
 	int interface_is_up = 0;
+	int mode_status, sta_auto_status = 0;
 
 	if (!ifname_apcli)
 		return 0;
@@ -2183,11 +2184,36 @@ reconnect_apcli(const char *ifname_apcli, int force)
 	if (!interface_is_up)
 		return 0;
 
-	i_mode_x = nvram_wlan_get_int(is_aband, "mode_x");
+	if (is_aband)
+		mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
+	else
+		mode_status = wireless_nvram_get_int_status("rt_mode_x", &i_mode_x);
+	if (mode_status != 0) {
+		errno = mode_status;
+		logmessage(LOGNAME,
+			   "cannot read AP-client radio mode before reconnect (status=%d)",
+			   mode_status);
+		return -mode_status;
+	}
 	if (i_mode_x != 3 && i_mode_x != 4)
 		return 0;
 
-	if (get_apcli_sta_auto(is_aband)) {
+	if (is_aband) {
+		sta_auto_status = wireless_nvram_get_int_status("wl_sta_auto", &sta_auto);
+	} else {
+#if !defined(USE_RT3352_MII)
+		sta_auto_status = wireless_nvram_get_int_status("rt_sta_auto", &sta_auto);
+#endif
+	}
+	if (sta_auto_status != 0) {
+		errno = sta_auto_status;
+		logmessage(LOGNAME,
+			   "cannot read AP-client AutoConnect policy before reconnect (status=%d)",
+			   sta_auto_status);
+		return -sta_auto_status;
+	}
+
+	if (sta_auto) {
 		if (is_aband) {
 #if defined (USE_WID_5G) && (USE_WID_5G==7615 || USE_WID_5G==7915)
 			status = wireless_radio_restart_status(status,
