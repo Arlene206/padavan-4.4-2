@@ -1,3 +1,10 @@
+## 2026-12-01 — Bound shared waitfor descriptors before FD_SET
+
+- Found a memory-safety defect in the exported waitfor() helper: an invalid or oversized descriptor reached FD_SET(fd, &rfds) unchecked. Values below zero or at/above FD_SETSIZE can index outside the fd_set storage; fd + 1 is not a valid select nfds for such values either.
+- Added shutils_waitfor_fd_is_valid() and made waitfor() fail with EINVAL before any fd_set access. Valid descriptors preserve the caller's existing errno.
+- Added GNU89/Werror/ASan/UBSan coverage for descriptor 0, the highest valid descriptor, -1, FD_SETSIZE and INT_MAX. Added a workflow source contract requiring the guard before FD_SET and select; the Process lifecycle path filters and XY-C1 production header filter now include the new files.
+- Prior exact-head evidence: NVRAM audit #46566227029 PASS on c0fbaee6e00ae6717c7bedd5c926035feee8f21a; VSFTPD #46566453258 and AI handoff #46566453181 PASS on 1239a5cc80113980272316f3f222b296083976de. XY-C1 #46566226998 for production changes on c0fbaee6e00ae6717c7bedd5c926035feee8f21a was still in progress at last poll. This new exact-head Process/AI/XY-C1 verification is pending at commit creation; no local full firmware build or hardware L4 result is claimed.
+
 ## 2026-12-01 — Normalize pinned-open source contract whitespace
 
 - Exact-head VSFTPD run #46566227003 for `c0fbaee6e00ae6717c7bedd5c926035feee8f21a` passed the GNU89/Werror ACL path C regression, including the new `/dev/null` special-device rejection test, then failed in the workflow's inline source contract at line 461.

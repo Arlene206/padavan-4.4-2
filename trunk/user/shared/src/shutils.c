@@ -47,6 +47,7 @@
 #include "process_io_retry_policy.h"
 #include "shutils_pidfile_policy.h"
 #include "shutils_sync_wait_policy.h"
+#include "shutils_waitfor_fd_policy.h"
 #include "file_write_status.h"
 #include "passwd_temp_file_policy.h"
 
@@ -141,6 +142,9 @@ waitfor (int fd, int timeout)
 {
 	fd_set rfds;
 	struct timeval tv = { timeout, 0 };
+
+	if (!shutils_waitfor_fd_is_valid(fd))
+		return -1;
 
 	FD_ZERO(&rfds);
 	FD_SET(fd, &rfds);
