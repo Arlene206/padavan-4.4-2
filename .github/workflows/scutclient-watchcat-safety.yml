@@ -86,7 +86,7 @@ jobs:
           assert '-E "${auth_hook:-"/usr/bin/scutclient_status_file.sh 0"}"' in client_source
           assert '-Q "${fail_hook:-"/usr/bin/scutclient_status_file.sh 1"}"' in client_source
           assert "tmp_attempt=0" in status_writer
-          assert 'tmp_candidate="${status_file}.tmp.$$.$tmp_attempt"' in status_writer
+          assert 'tmp_candidate="$status_dir/.scutclient-status.$.$tmp_attempt"' in status_writer
           assert '(set -C; : > "$tmp_candidate") 2>/dev/null' in status_writer
           assert 'chmod 600 "$tmp_file"' in status_writer
           assert 'mv -f "$tmp_file" "$status_file"' in status_writer

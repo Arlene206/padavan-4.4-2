@@ -1,3 +1,12 @@
+## 2026-12-01 — Align SCUT status-path contracts and restore handoff byte budget
+
+- Exact-head CI on `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` passed Process inventory and 802.1x, but SCUT watchdog and legacy-wrapper static checks still expected the previous `${status_file}.tmp` staging name. The production writer now safely creates a unique hidden file within the validated destination directory; both checks now assert that actual contract.
+- Process umbrella #46725281878 reached the shared lifecycle static check and found the stale `stubborn process`/name-wide killall token; commit `45d34d28faaa3011c9c04edb042d8b57d67efc3b` updates that contract to the existing PID-scoped kill assertion.
+- AI handoff rejected the roadmap at 131327 bytes, 255 above the 131072-byte limit; removed the redundant SCUT roadmap note while retaining active task and failure details in SESSION_HANDOFF.md and dev_log.md.
+- Exact-head SCUT/Process/legacy-wrapper/AI and XY-C1 firmware Build/TRX/artifact validation remain pending after this commit.
+
+---
+
 ## 2026-12-01 — Align shared process lifecycle static checker with PID-scoped test contract
 
 - Process umbrella #46723226774 failed because `scripts/check_optional_app_start_status.py` still required the old phrase `stubborn process` and name-wide `killall -q -9 test-daemon` command.

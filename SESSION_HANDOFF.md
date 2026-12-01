@@ -120,13 +120,14 @@
 
 ## Active task
 
-### P1 — Complete the SCUTClient disabled-MKTEMP compatibility fix and exact-head validation
+### P1 — Close the remaining SCUTClient MKTEMP-free staging CI contract failures
 
-- Parent production SHA `edcb7658268d5ed2b122759d07abff000fb160fb` replaced SCUTClient and status-hook runtime `mktemp` calls with exclusive bounded temporary-object creation. Exact-head CI exposed three follow-up defects:
-  - Process umbrella #46723881988: the MKTEMP failure stub remained in global PATH and broke MentoHUST's separate regression, which legitimately uses its own `mktemp`.
-  - SCUT watchdog #46723882392: `scutclient_status_file.sh` was mode 0644 although the hook and test invoke it directly.
-  - Legacy-wrapper #46723881874: the source checker still required the removed SCUTClient `mktemp -d` expression.
-- THIS COMMIT scopes the stub to SCUT coverage, fixes escaped shell-variable expansion in both staging paths, validates sticky-parent permissions, makes credential cleanup fail closed with process rollback, updates the static checker, and makes the status hook executable. Process inventory #46723881805 and AI handoff #46723882248 passed on the parent SHA; XY-C1 #46723881796 was still in progress. Process umbrella #46723226774 separately exposed a stale static-checker contract: it still expected name-wide killall arguments after the shared regression had moved to PID-scoped KILL:123 events. Hardware L4 is not claimed.
+- Main SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` passed Process inventory #46725281809 and 802.1x #46725282192, but exact-head checks exposed static/documentation mismatches:
+  - SCUT watchdog #46725281807 expected the old sibling temp name `"${status_file}.tmp..."`, while the hardened writer correctly stages under `$status_dir/.scutclient-status...`.
+  - Legacy-wrapper #46725282023 had a duplicate stale status-hook token for the old naming scheme.
+  - AI handoff #46725281772 rejected REFACTOR_ROADMAP.md at 131327 bytes (255 bytes above its 131072-byte cap).
+  - Process umbrella #46725281878 failed only at a static shared-lifecycle contract that expected old `stubborn process`/name-wide killall wording. Commit `45d34d28faaa3011c9c04edb042d8b57d67efc3b` updated that checker to the current PID-scoped `KILL:123` assertion.
+- THIS COMMIT aligns both SCUT static contracts with the actual same-directory private status filename and removes the redundant roadmap note that exceeded the AI byte limit. Functional SCUT checks had progressed through runtime cases before the static assertion failure. No firmware L3 or hardware L4 claim is made.
 
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
@@ -195,9 +196,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process lifecycle, SCUT watchdog, legacy-wrapper and AI handoff Actions after the static-checker contract update. Read failed job logs and repair the actual cause.
-2. Require XY-C1 Build, TRX verification and artifact upload on the same production-input SHA before claiming L3. Hardware L4 remains unverified.
-3. Check Process umbrella #46725281878 for the current SCUT/process regression tree; the prior #46723226774 failure was the static checker expecting stale name-wide killall tokens rather than the existing PID-scoped KILL:123 assertion.
+1. Inspect exact-head SCUT watchdog, Process lifecycle, legacy-wrapper and AI handoff Actions after this static-contract/byte-limit fix. Read failed job logs before making further changes.
+2. Require XY-C1 Build, TRX verification and artifact upload on one exact production-input SHA before claiming L3. Hardware L4 remains unverified.
+3. Confirm `scripts/check_optional_app_start_status.py` passes its updated PID-scoped `KILL:123` contract in the exact-head Process umbrella; the preceding #46725281878 failure was the obsolete static token.
 4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 
 ## Mandatory handoff checkpoint
