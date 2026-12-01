@@ -20,7 +20,7 @@ sed -n \
 
 . "$TMP_DIR/functions.sh"
 dir_storage="$TMP_DIR/hostkeys"
-SSHD_STORAGE_TEST_OWNER=0
+SSHD_STORAGE_TEST_OWNER=$(id -u)
 SSHD_STORAGE_TEST_STAT_FAIL=0
 stat()
 {
@@ -266,11 +266,12 @@ for unsafe_mode in 772 775 777 702 707 757; do
 	}
 done
 
-# A non-root-owned directory is untrusted even when it is mode 0700.
+# A directory owned by a different effective UID is untrusted even when it is mode 0700.
 chmod 700 "$dir_storage"
-SSHD_STORAGE_TEST_OWNER=1000
+if [ "$SSHD_STORAGE_TEST_OWNER" = "0" ]; then SSHD_STORAGE_TEST_FOREIGN_OWNER=1; else SSHD_STORAGE_TEST_FOREIGN_OWNER=0; fi
+SSHD_STORAGE_TEST_OWNER=$SSHD_STORAGE_TEST_FOREIGN_OWNER
 if func_storage_dir_check; then
-	echo "accepted non-root-owned host-key storage directory" >&2
+	echo "accepted host-key storage owned by a different UID" >&2
 	exit 1
 fi
 SSHD_STORAGE_TEST_OWNER=0

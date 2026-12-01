@@ -1,3 +1,11 @@
+## 2026-12-01 — Match OpenSSH storage ownership to the effective service UID in host tests
+
+- Exact Process run #46641387578 on `1483ff0999a83376999463e9e5b30e5045a9b4e1` passed every preceding regression but failed `check_optional_app_start_status.py` at the successful generated-key startup fixture. The new check required literal UID 0, while that host-only fixture runs the script as the non-root Actions runner and creates its temporary storage directory under that UID.
+- Compare directory owner to `id -u` instead: the production OpenSSH service still runs as root on the router, while isolated host fixtures remain valid for their actual effective UID. Preserve fail-closed id/stat parsing and the no-group/other-write rule. Make the direct host test select the current UID and a guaranteed different foreign UID.
+- The umbrella failure was only the UID assumption in the new source; all preceding Process steps (including bridge, boot, procfs, policy and unrelated service regressions) passed. Exact rerun pending; XY-C1 result on parent SHA is separate.
+
+---
+
 ## 2026-12-01 — Require trusted ownership and write permissions for OpenSSH host-key storage
 
 - `func_storage_dir_check()` rejected symlinks and non-directories but accepted an existing directory regardless of owner or mode. A pre-existing user-owned or group/other-writable storage directory could let an unprivileged principal replace the private host keys that root sshd later loads.

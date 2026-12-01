@@ -37,13 +37,22 @@ func_storage_dir_check()
 				return 1
 				;;
 		esac
-		case "$storage_owner" in
-			0) ;;
-			*)
-				logger -t "sshd" "refusing non-root-owned host-key storage directory"
+		storage_expected_uid=$(id -u 2>/dev/null)
+		storage_uid_status=$?
+		if [ "$storage_uid_status" -ne 0 ]; then
+			logger -t "sshd" "cannot determine sshd effective user id (status=$storage_uid_status)"
+			return "$storage_uid_status"
+		fi
+		case "$storage_expected_uid" in
+			''|*[!0-9]*)
+				logger -t "sshd" "invalid sshd effective user id"
 				return 1
 				;;
 		esac
+		if [ "$storage_owner" != "$storage_expected_uid" ]; then
+			logger -t "sshd" "refusing host-key storage directory owned by a different user"
+			return 1
+		fi
 		case "$storage_mode" in
 			''|*[!0-7]*|*[2367][0-7]|*[0-7][2367])
 				logger -t "sshd" "refusing group/other-writable or invalid host-key storage mode"
