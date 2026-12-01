@@ -142,7 +142,7 @@ for name in rules.txt blockip.conf adblack.conf adesc.conf adhost.conf; do
 done
 printf '%s\n' "$manual_stage" > "$PROG_PATH/.custom-config-transaction"
 chmod 0600 "$PROG_PATH/.custom-config-transaction"
-adbyby_recover_custom_config_transaction || fail "interrupted transaction recovery failed"
+( set -x; adbyby_recover_custom_config_transaction ) || fail "interrupted transaction recovery failed"
 for name in rules.txt blockip.conf adblack.conf adesc.conf; do
     [ "$(cat "$PROG_PATH/$name")" = "journal previous $name" ] || fail "$name journal restoration incorrect"
 done
