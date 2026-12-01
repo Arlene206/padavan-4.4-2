@@ -36,14 +36,21 @@ init_router_status_is_degraded(int status)
  * Preserve unknown router states rather than promoting them to READY.
  */
 static inline int
-init_router_result_merge_sysctl_status(int router_status, int sysctl_status)
+init_router_result_merge_boot_status(int router_status, int component_status)
 {
 	if (router_status != INIT_ROUTER_RESULT_READY &&
 	    router_status != INIT_ROUTER_RESULT_DEGRADED)
 		return router_status;
-	if (router_status == INIT_ROUTER_RESULT_DEGRADED || sysctl_status != 0)
+	if (router_status == INIT_ROUTER_RESULT_DEGRADED || component_status != 0)
 		return INIT_ROUTER_RESULT_DEGRADED;
 	return INIT_ROUTER_RESULT_READY;
+}
+
+/* Preserve the older name for existing boot components and source contracts. */
+static inline int
+init_router_result_merge_sysctl_status(int router_status, int sysctl_status)
+{
+	return init_router_result_merge_boot_status(router_status, sysctl_status);
 }
 
 /*

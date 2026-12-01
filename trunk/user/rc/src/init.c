@@ -1055,6 +1055,9 @@ init_main_loop(void)
 		router_init_status = init_router();
 	router_init_status = init_router_result_merge_sysctl_status(
 		router_init_status, sysctl_status);
+	/* A failed initial hotplug handler install degrades boot until retry succeeds. */
+	router_init_status = init_router_result_merge_boot_status(
+		router_init_status, mdev_status);
 	router_ready = (dev_init_status == 0 &&
 		       nvram_node_result == 0 &&
 		       signal_status == 0 &&

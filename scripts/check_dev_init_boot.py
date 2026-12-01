@@ -316,8 +316,12 @@ assert "if (dev_init_status == 0 && nvram_node_result == 0 && signal_status == 0
 assert "router_init_status = init_router();" in loop
 assert "sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
+assert "init_router_result_merge_boot_status" in loop
+assert "router_init_status, mdev_status" in loop
 assert loop.index("router_init_status = init_router();") < loop.index("init_router_result_merge_sysctl_status")
-assert loop.index("init_router_result_merge_sysctl_status") < loop.index("router_ready =")
+assert loop.index("init_router_result_merge_sysctl_status") < loop.index("init_router_result_merge_boot_status")
+assert loop.index("init_router_result_merge_boot_status") < loop.index("router_ready =")
+assert "init_mdev_retry_state_is_pending(&mdev_retry_state)" in loop
 assert "return first_status;" in sysctl
 assert "early boot sysctl initialization failed" in sysctl_recorder
 assert "if (first_status == 0)" in sysctl_recorder
@@ -362,7 +366,16 @@ assert "operation_status = set_libc_gai(0);" in ipv6_restart
 assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
 assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
+assert "init_router_result_merge_boot_status" in result_policy
+assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
 assert "init_router_result_merge_sysctl_status" in result_policy
+for required in (
+    "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_READY, EIO)",
+    "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_DEGRADED, 0)",
+    "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_FATAL, EIO)",
+    "init_router_result_merge_boot_status(2, EIO)",
+):
+    assert required in result_test, "missing boot-result merge regression: " + required
 assert "else if (init_router_status_is_degraded(router_init_status))" in loop
 assert "PID 1 event handling remains enabled" in loop
 assert loop.count("router_init_status = init_router();") == 1
@@ -680,8 +693,12 @@ assert "if (dev_init_status == 0 && nvram_node_result == 0 && signal_status == 0
 assert "router_init_status = init_router();" in loop
 assert "sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
+assert "init_router_result_merge_boot_status" in loop
+assert "router_init_status, mdev_status" in loop
 assert loop.index("router_init_status = init_router();") < loop.index("init_router_result_merge_sysctl_status")
-assert loop.index("init_router_result_merge_sysctl_status") < loop.index("router_ready =")
+assert loop.index("init_router_result_merge_sysctl_status") < loop.index("init_router_result_merge_boot_status")
+assert loop.index("init_router_result_merge_boot_status") < loop.index("router_ready =")
+assert "init_mdev_retry_state_is_pending(&mdev_retry_state)" in loop
 assert "return first_status;" in sysctl
 assert "early boot sysctl initialization failed" in sysctl_recorder
 assert "if (first_status == 0)" in sysctl_recorder
@@ -726,7 +743,16 @@ assert "operation_status = set_libc_gai(0);" in ipv6_restart
 assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
 assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
+assert "init_router_result_merge_boot_status" in result_policy
+assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
 assert "init_router_result_merge_sysctl_status" in result_policy
+for required in (
+    "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_READY, EIO)",
+    "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_DEGRADED, 0)",
+    "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_FATAL, EIO)",
+    "init_router_result_merge_boot_status(2, EIO)",
+):
+    assert required in result_test, "missing boot-result merge regression: " + required
 assert "else if (init_router_status_is_degraded(router_init_status))" in loop
 assert "PID 1 event handling remains enabled" in loop
 assert loop.count("router_init_status = init_router();") == 1

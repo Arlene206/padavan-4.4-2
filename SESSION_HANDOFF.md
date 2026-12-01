@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; production baseline `31c2119a6cdcd7a3c16cc1e6f17f20f3b11877f2` includes Adbyby DNSMasq atomic publication/rollback and same-inode hard-link restore corrections. Exact 31c Actions: Adbyby #46706984692, DNSMasq #46706984649, HTTPD #46706984498, USB storage #46706984618, Process inventory #46706984688, Process umbrella #46706984470 and XY-C1 #46706984560 all PASS; XY-C1 Build, TRX verification and artifact upload passed, so Adbyby production is L3 VERIFIED (hardware L4 unverified). Test-only parent `c0b46cec6237525099f8dc900e160eb5a60bcf2f`: Adbyby #46708817554, Process inventory #46708817722, AI handoff #46708817642, MiniUPnP select #46708817727, NFQUEUE #46708817680, UDP receive #46708817511 and 802.1x #46708817535 all PASS. AP relay production source/test commit `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2`: Process inventory #46711848854 PASS; the first Process umbrella #46711849145 failed only on a stale `ln` static assertion, while the AP shell regression itself passed. Checker correction `81d2a71822f38ea1d0539ad72460258e78576c10`: Process inventory/lifecycle #46712787705 PASS and MiniUPnP UDP #46712787732, select #46712787749 and NFQUEUE #46712787699 PASS. AI handoff #46712787787 FAILED because this handoff lacked its mandatory checkpoint section; this commit restores it and repairs a previously truncated USB modem handoff subsection. XY-C1 #46711849261 on the AP production SHA remains IN_PROGRESS at Build XY-C1; Build/TRX/artifact not yet complete, so AP relay L3 is not claimed.
+- Repository: `Arlene206/padavan-4.4-2`; AP relay atomic-refresh production SHA `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2` is L3 VERIFIED: Process inventory #46711848854 PASS and XY-C1 #46711849261 completed Build, TRX verification and artifact upload successfully (hardware L4 unverified). Checker-only successor `81d2a71822f38ea1d0539ad72460258e78576c10` passed Process/lifecycle #46712787705 and companion MiniUPnP/802.1x suites; docs correction AI handoff #46714160055 PASS on main `c6d654dbf225225d22c1f6258fc62171e94d5a0f`. Adbyby production `31c2119a6cdcd7a3c16cc1e6f17f20f3b11877f2` remains L3 VERIFIED; PPP tokenization, USB modem identity and DHCPv6 callback slices remain closed. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 
 - PPP custom-option tokenization is L3 VERIFIED on `6652aac33d0a48981c09771b34a3e8a59de5a7cc`: WAN `#46704265224`, VPN `#46704265127`, HTTPD `#46704265119`, Process inventory `#46704265091`, Process umbrella `#46704265452`, NVRAM `#46704265102`, and XY-C1 `#46704265107` all PASS, including Build/TRX/artifact. USB modem metadata identity remains L3 VERIFIED on `66acf84a3035812be001469ae00a4689887365f5`; DHCPv6 callback I/O remains L3 VERIFIED on `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
@@ -107,15 +107,19 @@
 
 - Process umbrella #46643374120, Process inventory #46643373572 and AI handoff #46643373426 PASS. XY-C1 #46642802502 completed SUCCESS on production-input SHA 205f40dfa9b4de94acf80e303addc7c0936cafc9, including Build, TRX verification and artifact upload. Hardware L4 NOT VERIFIED.
 
+## Closed slice — AP relay atomic refresh (L3 VERIFIED)
+
+- Both AP relay publishers stage mode-0600 data privately and atomically replace an existing regular non-symlink target; symlinks, directories and special files remain rejected, and a failed move preserves the last-good profile.
+- Production SHA `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2`: AP shell regression and Process inventory #46711848854 PASS; XY-C1 #46711849261 completed Build XY-C1, TRX verification and artifact upload. Hardware L4 remains unverified.
+- Checker-only successor `81d2a71822f38ea1d0539ad72460258e78576c10` passed Process/lifecycle #46712787705 and companion MiniUPnP/802.1x checks. The missing handoff-checkpoint validator requirement was restored in docs-only successor; AI handoff #46714160055 PASS on that exact main SHA.
+
 ## Active task
 
-### AP relay atomic refresh — source, shell regression and lifecycle contract
+### P1 — Propagate PID 1 mdev initialization failure into degraded router status
 
-- The generated `sh_apauto` monitor republishes `/tmp/ap2g5g` every 15 seconds. The old publisher rejected every existing destination, so the first refresh after startup killed the reconnect monitor. Commit `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2` changed both publisher copies to stage mode-0600 data privately and atomically `mv -f` it over an existing regular non-symlink target; symlinks, directories and special files remain rejected. Move failure preserves the previous profile.
-- On a04, Process inventory #46711848854 PASS and the AP shell regression completed successfully, including repeat refresh and injected move failure; Process umbrella #46711849145 failed only because its static contract still expected the old hard-link `ln` publication. Checker correction is commit `81d2a71822f38ea1d0539ad72460258e78576c10`; exact Process inventory/lifecycle #46712787705 PASS, MiniUPnP UDP #46712787732, select #46712787749 and NFQUEUE #46712787699 PASS. AI handoff #46712787787 FAILED because this file lacked the mandatory checkpoint section; this follow-up restores the required section and repairs the previously truncated USB modem subsection.
-- XY-C1 #46711849261 remains IN_PROGRESS on the production-source SHA a04 and had reached Build XY-C1. Require Build, TRX verification and artifact upload all PASS before claiming AP relay L3; no hardware L4 claim.
-- Adbyby anti-AD cleanup and caller-level symlink/directory regression are closed: production SHA `31c2119a6cdcd7a3c16cc1e6f17f20f3b11877f2` is L3 VERIFIED with XY-C1 #46706984560 Build/TRX/artifact PASS; exact c0 Adbyby #46708817554, Process #46708817722 and AI docs #46708817642 PASS.
-- Next independent P1 work remains in `REFACTOR_ROADMAP.md` under broad RC startup-result propagation and independent service lifecycle/rollback coverage; do not repeat the closed PPP, USB modem identity, DHCPv6 callback or Adbyby slices.
+- `init_main_loop()` captured and logged failed `init_mdev()` setup and scheduled the existing deferred retry, but never merged `mdev_status` into `router_init_status`. Boot could therefore be reported READY while the kernel hotplug handler was unavailable.
+- THIS COMMIT adds a generic optional-component merge that degrades READY while preserving FATAL and unknown states, keeps the sysctl compatibility wrapper, and merges `mdev_status` before `router_ready`. The deferred retry and PID 1 event loop remain enabled.
+- Added GNU89/Werror/ASan/UBSan regression coverage, boot-source checker assertions, and exact-head workflow execution/path filters. Actions for THIS COMMIT are pending; no local checkout was available, and no target Build/TRX or hardware L4 result is claimed.
 
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
@@ -184,12 +188,11 @@
 
 ## Exact first action for the next GPT
 
-1. Poll exact-head AI handoff Actions for this corrective commit and verify the mandatory-checkpoint/USB-modem subsection repair passes. Process inventory/lifecycle #46712787705 and MiniUPnP UDP/select/NFQUEUE #46712787732/#46712787749/#46712787699 already PASS on parent 81d.
-2. Continue polling XY-C1 #46711849261 for AP production SHA `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2`; require Build, TRX verification and artifact upload all PASS before claiming AP relay L3. If the run fails or is skipped, record the actual conclusion. Hardware L4 remains unverified.
-3. AP shell regression on a04 passed; Process inventory #46711848854 passed. The first umbrella failure #46711849145 was a stale `ln` source assertion; exact checker correction Process run #46712787705 passed.
-4. Adbyby anti-AD production is L3 VERIFIED on `31c2119a6cdcd7a3c16cc1e6f17f20f3b11877f2`; exact c0 host regressions (Adbyby #46708817554, Process inventory #46708817722, AI docs #46708817642) PASS. PPP tokenization `6652aac33d0a48981c09771b34a3e8a59de5a7cc`, USB modem identity `66acf84a3035812be001469ae00a4689887365f5`, and DHCPv6 callback I/O `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa` are closed L3 slices; do not repeat.
-5. After the exact AI-doc repair and AP firmware result, continue an independent P1 item in `REFACTOR_ROADMAP.md` (broad RC startup-result propagation or independent service lifecycle rollback). Keep host regression, product Build/TRX/artifact and hardware L4 claims separate.
-6. Keep frozen backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify or delete it.
+1. Fetch live `main` and frozen backup refs once; confirm the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and do not modify it.
+2. Inspect exact-head Actions for THIS COMMIT: PID 1 mdev policy, Process inventory/lifecycle, AI handoff and XY-C1. Triage any FAIL from its job log; PENDING is not a reason to wait.
+3. Continue an independent P1 service lifecycle/rollback item from `REFACTOR_ROADMAP.md` while independent workflows are pending. Do not repeat closed AP relay, Adbyby, PPP, USB modem identity or DHCPv6 callback slices.
+4. Preserve the verification boundary: AP relay is L3 VERIFIED on production SHA `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2` (#46711849261 Build/TRX/artifact PASS); physical-router L4 is not verified. The new mdev source slice has no validation result until exact-head Actions complete.
+
 
 ## Mandatory handoff checkpoint
 

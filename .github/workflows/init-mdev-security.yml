@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - "trunk/user/rc/src/init.c"
+      - "trunk/user/rc/src/init_router_result_policy.h"
+      - "trunk/user/rc/src/tests/init_router_result_policy.c"
+      - "scripts/check_dev_init_boot.py"
       - "trunk/user/rc/src/init_mdev_config_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/init_mdev_retry_policy.h"
@@ -21,6 +24,9 @@ on:
   pull_request:
     paths:
       - "trunk/user/rc/src/init.c"
+      - "trunk/user/rc/src/init_router_result_policy.h"
+      - "trunk/user/rc/src/tests/init_router_result_policy.c"
+      - "scripts/check_dev_init_boot.py"
       - "trunk/user/rc/src/init_mdev_config_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/init_mdev_retry_policy.h"
@@ -90,12 +96,25 @@ jobs:
             trunk/user/rc/src/tests/pid1_console_policy.c \
             -o /tmp/pid1_console_policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/pid1_console_policy
+      - name: Build and run PID 1 boot result merge policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -I trunk/user/rc/src \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            trunk/user/rc/src/tests/init_router_result_policy.c \
+            -o /tmp/init_router_result_policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/init_router_result_policy
+      - name: Check PID 1 boot initialization status contract
+        run: python3 scripts/check_dev_init_boot.py
       - name: Check PID 1 hotplug policy publication contract
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
           init = Path("trunk/user/rc/src/init.c").read_text()
+          result_policy = Path("trunk/user/rc/src/init_router_result_policy.h").read_text()
+          result_test = Path("trunk/user/rc/src/tests/init_router_result_policy.c").read_text()
           helper = Path("trunk/user/rc/src/init_mdev_config_file.h").read_text()
           test = Path("trunk/user/rc/src/tests/init_mdev_config_file.c").read_text()
           sync_helper = Path("trunk/user/rc/src/config_file_sync.h").read_text()
@@ -365,8 +384,25 @@ jobs:
                         "init_mdev_config_remove_staged(staged_path)"):
               assert token in test, token
 
+          main_loop = body(init, "init_main_loop(void)")
+          assert "init_router_result_merge_boot_status" in main_loop
+          assert "router_init_status, mdev_status" in main_loop
+          assert main_loop.index("init_router_result_merge_sysctl_status") < main_loop.index("init_router_result_merge_boot_status") < main_loop.index("router_ready =")
+          assert "init_router_result_merge_boot_status" in result_policy
+          assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
+          for token in (
+              "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_READY, EIO)",
+              "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_DEGRADED, 0)",
+              "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_FATAL, EIO)",
+              "init_router_result_merge_boot_status(2, EIO)",
+          ):
+              assert token in result_test, token
+
           paths = (
               "trunk/user/rc/src/init.c",
+              "trunk/user/rc/src/init_router_result_policy.h",
+              "trunk/user/rc/src/tests/init_router_result_policy.c",
+              "scripts/check_dev_init_boot.py",
               "trunk/user/rc/src/boot_device_node_policy.h",
               "trunk/user/rc/src/tests/boot_device_node_policy.c",
               "trunk/user/rc/src/pid1_signal_policy.h",

@@ -38,6 +38,23 @@ main(void)
 	       INIT_ROUTER_RESULT_FATAL);
 	assert(init_router_result_merge_sysctl_status(2, EIO) == 2);
 
+	/* Any optional boot component failure degrades READY without masking FATAL. */
+	assert(init_router_result_merge_boot_status(INIT_ROUTER_RESULT_READY, 0) ==
+	       INIT_ROUTER_RESULT_READY);
+	assert(init_router_result_merge_boot_status(INIT_ROUTER_RESULT_READY, EIO) ==
+	       INIT_ROUTER_RESULT_DEGRADED);
+	assert(init_router_result_merge_boot_status(INIT_ROUTER_RESULT_READY, -EIO) ==
+	       INIT_ROUTER_RESULT_DEGRADED);
+	assert(init_router_result_merge_boot_status(INIT_ROUTER_RESULT_DEGRADED, 0) ==
+	       INIT_ROUTER_RESULT_DEGRADED);
+	assert(init_router_result_merge_boot_status(INIT_ROUTER_RESULT_DEGRADED, EIO) ==
+	       INIT_ROUTER_RESULT_DEGRADED);
+	assert(init_router_result_merge_boot_status(INIT_ROUTER_RESULT_FATAL, 0) ==
+	       INIT_ROUTER_RESULT_FATAL);
+	assert(init_router_result_merge_boot_status(INIT_ROUTER_RESULT_FATAL, EIO) ==
+	       INIT_ROUTER_RESULT_FATAL);
+	assert(init_router_result_merge_boot_status(2, EIO) == 2);
+
 	/* Stale NTP state cannot survive if either per-boot reset failed. */
 	assert(init_router_ntp_state_reset_succeeded(0, 0));
 	assert(!init_router_ntp_state_reset_succeeded(EIO, 0));
