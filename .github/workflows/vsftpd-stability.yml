@@ -37,6 +37,8 @@ on:
       - "trunk/user/vsftpd/src/ftp_listing_policy.h"
       - "trunk/user/vsftpd/src/ftpdataio.c"
       - "trunk/user/vsftpd/src/sysutil.c"
+      - "trunk/user/vsftpd/src/vsf_ptrace_wait_policy.h"
+      - "trunk/user/vsftpd/src/tests/ptrace_wait_policy.c"
       - "trunk/user/vsftpd/src/ptracesandbox.c"
       - "trunk/user/vsftpd/src/sysutil.h"
       - "trunk/user/vsftpd/src/tests/sysutil_ftruncate.c"
@@ -103,6 +105,8 @@ on:
       - "trunk/user/vsftpd/src/ftp_listing_policy.h"
       - "trunk/user/vsftpd/src/ftpdataio.c"
       - "trunk/user/vsftpd/src/sysutil.c"
+      - "trunk/user/vsftpd/src/vsf_ptrace_wait_policy.h"
+      - "trunk/user/vsftpd/src/tests/ptrace_wait_policy.c"
       - "trunk/user/vsftpd/src/ptracesandbox.c"
       - "trunk/user/vsftpd/src/sysutil.h"
       - "trunk/user/vsftpd/src/tests/sysutil_ftruncate.c"
@@ -226,6 +230,12 @@ jobs:
             -o /tmp/vsftpd-sysutil-io-retry-policy
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/vsftpd-sysutil-io-retry-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -iquote trunk/user/vsftpd/src \
+            trunk/user/vsftpd/src/tests/ptrace_wait_policy.c \
+            -o /tmp/vsftpd-ptrace-wait-policy
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/vsftpd-ptrace-wait-policy
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
             -iquote trunk/user/vsftpd/src \
             trunk/user/vsftpd/src/tests/privsock_fd_policy.c \
@@ -1747,6 +1757,8 @@ jobs:
           source = Path("trunk/user/vsftpd/src/ptracesandbox.c").read_text()
           policy = Path("trunk/user/vsftpd/src/vsf_sysutil_io_retry_policy.h").read_text()
           test = Path("trunk/user/vsftpd/src/tests/sysutil_io_retry_policy.c").read_text()
+          ptrace_wait_policy = Path("trunk/user/vsftpd/src/vsf_ptrace_wait_policy.h").read_text()
+          ptrace_wait_test = Path("trunk/user/vsftpd/src/tests/ptrace_wait_policy.c").read_text()
 
           def function_body(signature):
               start = source.index(signature)
@@ -1780,12 +1792,19 @@ jobs:
               assert f"vsf_sysutil_io_retry_decision((int) {result_name}, wait_errno, &interruptions)" in contract
               assert "errno = wait_errno;" in body
               assert "errno == EINTR" not in body
-          assert "if (wait_errno == ECHILD)" in event
-          echild_start = event.index("if (wait_errno == ECHILD)")
-          echild_end = event.index("return PTRACE_SANDBOX_ERR_WAITPID", echild_start)
-          echild_branch = event[echild_start:echild_end]
-          assert "p_sandbox->pid = -1;" in echild_branch
-          assert echild_branch.index("p_sandbox->pid = -1;") < echild_branch.index("return PTRACE_SANDBOX_ERR_DEAD;")
+          event_contract = " ".join(event.split())
+          assert '#include "vsf_ptrace_wait_policy.h"' in source
+          assert "vsf_ptrace_wait_error_forgets_child((int) pid, wait_errno, &p_sandbox->pid)" in event_contract
+          assert "if (wait_errno == ECHILD)" not in event
+          assert "if (wait_result != -1 || wait_errno != ECHILD || !tracked_pid)" in ptrace_wait_policy
+          assert "*tracked_pid = (pid_t) -1;" in ptrace_wait_policy
+          for token in (
+              "test_echild_forgets_child_identity_before_cleanup",
+              "test_non_echild_errors_preserve_child_identity",
+              "test_successful_wait_does_not_discard_child_identity",
+              "test_missing_identity_pointer_fails_closed",
+          ):
+              assert token in ptrace_wait_test
           assert "if (errno == ECHILD)" not in event
           assert "while (ret == -1 && errno == EINTR)" not in launch
           assert "while (pid == -1 && errno == EINTR)" not in event
@@ -1798,6 +1817,8 @@ jobs:
           assert "wait_ret = waitpid(pid, NULL, 0);" in cleanup
           assert "vsf_sysutil_io_retry_decision((int) wait_ret, wait_errno, &interruptions)" in cleanup_contract
           assert "if (wait_ret == -1 && wait_errno != ECHILD)" in cleanup
+          assert "if (pid == -1)" in cleanup
+          assert cleanup.index("if (pid == -1)") < cleanup.index("kill(pid, SIGKILL)")
           assert cleanup.index("kill(pid, SIGKILL)") < cleanup.index("waitpid(pid, NULL, 0)")
           assert "errno = saved_errno;" in cleanup
           assert "return;" not in cleanup[cleanup.index("PTRACE_GETREGS failure"):cleanup.index("waitpid(pid, NULL, 0)")]

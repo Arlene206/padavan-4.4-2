@@ -93,24 +93,24 @@
 
 ## Active task
 
-### Repair UDPXY source checker after EINTR-preserving daemon waits
+### Add executable VSFTPD ptrace ECHILD PID-ownership regression
 
-- Main source commit `79433650e462ea792c719b4f1000e6474a5a46a9` changed `iptv_proxy_process_wait()` and `xupnpd_process_wait()` to delegate to `service_wait_seconds()`, which retries the exact unslept remainder with an eight-interruption bound. The detached-daemon C regression passed.
-- WAN route run #46615323018 failed only at `scripts/check_udpxy_startup.py:58`: its old inline assertion still required `sleep(seconds)` and `errno = EINTR` inside the callback. Update the checker to assert shared-helper delegation plus the shared helper's bounded-remainder logic and existing regression cases. No production defect was reported by this run.
-- This checker correction is being committed on current `main`; exact-head WAN rerun, NVRAM and XY-C1 are the validation boundary. Do not claim a target build from host checks.
+- The production path already clears `p_sandbox->pid` when `waitpid()` returns `ECHILD`, before returning DEAD; `ptrace_sandbox_kill_processes()` then exits on the invalid PID instead of signalling a recycled process ID. Previously the workflow only pinned the source text, not the state transition at runtime.
+- This slice extracts the exact wait-result/error/PID mutation into `vsf_ptrace_wait_error_forgets_child()`, used by `ptracesandbox.c`, and adds an executable GNU89 regression for ECHILD invalidation, EIO/EINTR/success preservation and NULL-pointer handling. The VSFTPD workflow compiles/runs it with ASan/UBSan and verifies the production call plus the cleanup guard.
+- Exact-head VSFTPD, Process inventory/fail-closed, NVRAM and XY-C1 checks must be inspected after commit. L3 requires Build + TRX + artifact on a production-input SHA; hardware L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- Exact main SHA `79433650e462ea792c719b4f1000e6474a5a46a9`: WAN route #46615323018 FAIL only at the stale checker above; all compiled host policy steps preceding it passed. Exact WAN rerun after this correction is pending.
-- Same SHA: Process inventory #46615323281 PASS; Process fail-closed #46615323412 PASS; network daemon wait #46615323037 PASS; AI handoff #46615324393 PASS; DNSMasq #46615322932, firewall #46615323149, HTTPD #46615323506, WAN DHCP #46615322980 and USB storage #46615323490 PASS. NVRAM #46615323055 and XY-C1 #46615324838 were IN_PROGRESS at the last check; XY-C1 Build/TRX/artifact must be checked explicitly.
-- Prior detached-pppd rollback/checker correction on `d0c853f4f1d0546309e03d5d7ac3f8cd76352dd2`: VPN lifecycle #46614434070 PASS (including identity-bound readiness and lifecycle serialization), Process inventory #46614434062 PASS, Process fail-closed #46614434649 PASS, NVRAM #46614434545 PASS. XY-C1 #46614434177 had passed host validation and was building XY-C1; TRX and artifact were pending at last observation. No L3/L4 claim is made from that pending run.
-- Hardware L4 remains NOT VERIFIED.
+- Latest verified parent before this slice: `c6b7cebb34f7f76161d20cbbb2387f0e17c421b9`. Its WAN route rerun #46615912565, AI handoff #46615912765 and several MiniUPnP/802.1x Actions were IN_PROGRESS at last poll. Earlier #46615323018 on `79433650e462ea792c719b4f1000e6474a5a46a9` failed only because `check_udpxy_startup.py` expected direct `sleep(seconds)`; the correction committed as `c6b7cebb34f7f76161d20cbbb2387f0e17c421b9` delegates to the shared wait policy, and its exact WAN rerun was started.
+- On `79433650e462ea792c719b4f1000e6474a5a46a9`, NVRAM #46615323055 completed SUCCESS; Process inventory #46615323281 and Process fail-closed #46615323412 passed. XY-C1 #46615324838 was still at Build XY-C1 with TRX/artifact pending at the last poll. This is a different SHA from the current test-only descendant.
+- The previous detached-pppd rollback slice on `d0c853f4f1d0546309e03d5d7ac3f8cd76352dd2` passed VPN lifecycle #46614434070, Process inventory #46614434062, Process fail-closed #46614434649 and NVRAM #46614434545. XY-C1 #46614434177 had passed host checks but was still building with TRX/artifact pending at last observation.
+- No current L3/L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head WAN route rerun for the shared-wait checker correction; if it fails, inspect the failing step/log and fix that contract before calling the slice green.
-2. Check NVRAM #46615323055 and XY-C1 #46615324838 for final status; confirm Build, TRX verification and artifact upload before any L3 claim.
-3. Resume the next P1 item: add an executable GNU89 regression for the VSFTPD ptrace `waitpid(ECHILD)` PID-ownership transition, then wire it into the existing VSFTPD workflow. Production already clears the stored PID before returning DEAD; the missing coverage is runtime execution rather than another text-only assertion. Preserve the frozen backup branch unchanged.
+1. Inspect the exact-head VSFTPD regression run. If it fails, read the failing step/log, repair the first actual failure and rerun on the resulting SHA.
+2. Verify Process inventory/fail-closed and NVRAM on the same source SHA; check whether the inherited XY-C1 build #46615324838 completed Build, TRX and artifact, but do not attribute that earlier firmware result to the test-only descendant.
+3. Continue the next independent P1 stability/security defect after these checks; preserve `backup/pre-plugin-overhaul-2026-11-14` unchanged.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

@@ -1,3 +1,10 @@
+## 2026-12-01 — Add executable VSFTPD ptrace ECHILD PID ownership regression
+
+- `ptrace_sandbox_get_event()` already invalidated `p_sandbox->pid` on `waitpid(ECHILD)`, preventing later cleanup from signalling a recycled PID. The existing workflow only asserted the source assignment and had no executable coverage of the mutation.
+- THIS SLICE extracts the wait-result/error/PID transition into `vsf_ptrace_wait_error_forgets_child()`, used by production, and adds GNU89/Werror regression cases for ECHILD invalidation, EIO/EINTR and successful-wait preservation, plus NULL-pointer handling. The VSFTPD workflow runs the test with ASan/UBSan and checks that cleanup returns before any kill when PID ownership is absent.
+- Local GNU89/Werror and UBSan compile/run both PASS. Parent main SHA `c6b7cebb34f7f76161d20cbbb2387f0e17c421b9`; exact-head VSFTPD/Process/NVRAM/XY-C1 Actions pending. No L3/L4 claim.
+---
+
 ## 2026-12-01 — Align UDPXY wait checker with shared EINTR policy
 
 - Exact main SHA `79433650e462ea792c719b4f1000e6474a5a46a9` changed the IPTV proxy and XUPnPD daemon wait callbacks to use `service_wait_seconds()`, preserving unslept time and bounding repeated EINTR.

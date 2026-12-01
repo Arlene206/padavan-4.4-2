@@ -13,6 +13,7 @@
 
 #include "ptracesandbox.h"
 #include "vsf_sysutil_io_retry_policy.h"
+#include "vsf_ptrace_wait_policy.h"
 
 #if defined(__linux__) && defined(__i386__)
 
@@ -343,10 +344,9 @@ ptrace_sandbox_get_event(struct pt_sandbox* p_sandbox, int* status, int block)
   {
     errno = wait_errno;
     warn("waitpid failure");
-    if (wait_errno == ECHILD)
+    if (vsf_ptrace_wait_error_forgets_child((int) pid, wait_errno,
+                                            &p_sandbox->pid))
     {
-      /* The child is already reaped; never signal this numeric PID again. */
-      p_sandbox->pid = -1;
       errno = wait_errno;
       return PTRACE_SANDBOX_ERR_DEAD;
     }
