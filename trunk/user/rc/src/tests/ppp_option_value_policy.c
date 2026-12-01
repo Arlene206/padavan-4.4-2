@@ -98,10 +98,23 @@ test_multiline_allocator_preserves_format_and_blocks_ipparam(void)
 	assert(errno == EPERM);
 	assert(escaped == NULL);
 
+	/* Quotes inside an unquoted token are literal to pppd getword(). */
 	assert(ppp_option_text_escape_alloc(
-		"debug ip\"param\" attacker", &escaped) == -1);
+		"debug ip\"param\" attacker", &escaped) == 0);
+	free(escaped);
+	escaped = NULL;
+
+	/* The closing quote terminates the token even without whitespace. */
+	assert(ppp_option_text_escape_alloc(
+		"debug \"ipparam\"attacker", &escaped) == -1);
 	assert(errno == EPERM);
 	assert(escaped == NULL);
+
+	/* Single quotes are escaped by our serializer and remain literal. */
+	assert(ppp_option_text_escape_alloc(
+		"debug 'ipparam' attacker", &escaped) == 0);
+	free(escaped);
+	escaped = NULL;
 
 	assert(ppp_option_text_escape_alloc(
 		"debug # ipparam is only a comment\nlogfile /tmp/ppp.log",

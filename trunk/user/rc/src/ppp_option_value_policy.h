@@ -162,8 +162,9 @@ ppp_option_text_reject_ipparam(const char *value)
 
 	p = (const unsigned char *)value;
 	while (*p) {
-		/* pppd getword() accepts multiple options on one physical line. */
-		while (*p == ' ' || *p == '\t' || *p == '\n')
+		/* Match pppd getword() whitespace and comment handling. */
+		while (*p == ' ' || *p == '\t' || *p == '\n' ||
+		       *p == '\r' || *p == '\f' || *p == '\v')
 			++p;
 		if (*p == '#') {
 			while (*p && *p != '\n')
@@ -173,28 +174,38 @@ ppp_option_text_reject_ipparam(const char *value)
 		if (!*p)
 			break;
 
-		/*
-		 * Follow pppd getword() token boundaries: remove quotes, decode
-		 * escaped characters and honor comments outside quoted sections.
-		 */
 		key_length = 0;
 		matches = 1;
 		quoted = 0;
+
+		/*
+		 * PPPD recognizes a quote only at the beginning of a word.
+		 * Quotes embedded in an unquoted word are ordinary characters.
+		 */
+		if (*p == '"' || *p == '\'') {
+			quoted = *p;
+			++p;
+		}
+
 		while (*p) {
 			c = *p;
 			if (c == '\\') {
 				++p;
 				if (!*p)
 					break;
-				/* pppd ignores backslash-newline continuations. */
+				/* PPPD ignores backslash-newline continuations. */
 				if (*p == '\n') {
 					++p;
 					continue;
 				}
 				if (ppp_option_text_decode_escape(&p, &decoded) != 0)
 					return -1;
-				/* getword() stores this byte in a C string.  A decoded NUL
-				 * therefore terminates the option name for find_option(). */
+
+				/*
+				 * getword() stores decoded bytes in a C string.
+				 * A NUL therefore terminates the name seen by
+				 * find_option(); reject an exact protected prefix.
+				 */
 				if (decoded == '\0') {
 					if (matches && key_length == sizeof(forbidden) - 1) {
 						errno = EPERM;
@@ -204,32 +215,30 @@ ppp_option_text_reject_ipparam(const char *value)
 					++key_length;
 					continue;
 				}
+
 				if (key_length >= sizeof(forbidden) - 1 ||
 				    forbidden[key_length] != decoded)
 					matches = 0;
 				++key_length;
 				continue;
 			}
+
 			if (quoted) {
 				if (c == (unsigned char)quoted) {
-					quoted = 0;
-				} else {
-					if (key_length >= sizeof(forbidden) - 1 ||
-					    forbidden[key_length] != c)
-						matches = 0;
-					++key_length;
+					/*
+					 * getword() returns at the closing quote.
+					 * An immediately adjacent suffix is a new
+					 * word and must not be concatenated here.
+					 */
+					++p;
+					break;
 				}
-				++p;
-				continue;
-			}
-			if (c == '"' || c == '\'') {
-				quoted = c;
-				++p;
-				continue;
-			}
-			if (c == ' ' || c == '\t' || c == '\n' ||
-			    c == '#' || c == '=')
+			} else if (c == ' ' || c == '\t' || c == '\n' ||
+				   c == '\r' || c == '\f' || c == '\v' ||
+				   c == '#') {
 				break;
+			}
+
 			if (key_length >= sizeof(forbidden) - 1 ||
 			    forbidden[key_length] != c)
 				matches = 0;
@@ -242,9 +251,10 @@ ppp_option_text_reject_ipparam(const char *value)
 			return -1;
 		}
 
-		/* Keep rejecting the legacy key=value spelling as a safety guard. */
+		/* Retain the legacy key=value spelling as a safety guard. */
 		if (*p == '=') {
-			while (*p && *p != ' ' && *p != '\t' && *p != '\n')
+			while (*p && *p != ' ' && *p != '\t' && *p != '\n' &&
+			       *p != '\r' && *p != '\f' && *p != '\v')
 				++p;
 		}
 	}
