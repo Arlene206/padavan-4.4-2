@@ -53,6 +53,27 @@ static void test_unknown_guest_value_preserves_cache(void)
 	assert(watchdog_wireless_state_change(0, 1, 2, &requested, &changed) == EINVAL);
 	assert(requested == 1 && changed == 0);
 }
+static void test_reload_marker_read_errors_are_not_treated_as_clear(void)
+{
+	int reload = 1;
+	assert(watchdog_wireless_reload_marker_status(EIO, 0, &reload) == EIO);
+	assert(reload == 0);
+	assert(watchdog_wireless_reload_marker_status(EACCES, 1, &reload) == EACCES);
+	assert(reload == 0);
+	assert(watchdog_wireless_reload_marker_status(0, 0, &reload) == 0);
+	assert(reload == 0);
+	assert(watchdog_wireless_reload_marker_status(0, 1, &reload) == 0);
+	assert(reload == 1);
+}
+static void test_reload_marker_rejects_non_boolean_values(void)
+{
+	int reload = 1;
+	assert(watchdog_wireless_reload_marker_status(0, 2, &reload) == EINVAL);
+	assert(reload == 0);
+	assert(watchdog_wireless_reload_marker_status(0, -1, &reload) == EINVAL);
+	assert(reload == 0);
+	assert(watchdog_wireless_reload_marker_status(0, 1, NULL) == EINVAL);
+}
 int main(void)
 {
 	test_snapshot_preserves_cache_on_backend_error();
@@ -61,6 +82,8 @@ int main(void)
 	test_notifications_require_known_state_changes();
 	test_failed_guest_snapshot_preserves_cache_and_never_requests_on();
 	test_unknown_guest_value_preserves_cache();
+	test_reload_marker_read_errors_are_not_treated_as_clear();
+	test_reload_marker_rejects_non_boolean_values();
 	puts("watchdog wireless tri-state cache policy: PASS");
 	return 0;
 }

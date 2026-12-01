@@ -184,6 +184,10 @@ jobs:
                         "is_guest_allowed_wl(", "is_guest_allowed_rt("):
               assert lossy not in scheduler, "lossy scheduler getter: " + lossy
           assert "preserving cached state" in scheduler
+          assert "watchdog_nvram_read_int_status(reload_key,0,&reload_marker)" in compact
+          assert "watchdog_wireless_reload_marker_status(" in compact
+          assert "if(reload_required)" in compact
+          assert "nvram_match(reload_key" not in scheduler
           assert "if(!enabled)return;" in compact
           assert "if(!radio_on)" in compact
 
@@ -211,7 +215,9 @@ jobs:
                          "watchdog_wireless_state_change",
                          "test_snapshot_preserves_cache_on_backend_error",
                          "test_failed_guest_snapshot_preserves_cache_and_never_requests_on",
-                         "test_unknown_guest_value_preserves_cache"):
+                         "test_unknown_guest_value_preserves_cache",
+                         "test_reload_marker_read_errors_are_not_treated_as_clear",
+                         "test_reload_marker_rejects_non_boolean_values"):
               assert marker in policy + test
 
           workflow = Path(".github/workflows/watchdog-signal-stability.yml").read_text()

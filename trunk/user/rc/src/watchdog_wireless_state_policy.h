@@ -33,4 +33,20 @@ watchdog_wireless_state_change(int read_status, int current_state,
 	*changed = (current_state != observed_state);
 	return 0;
 }
+
+/* A reload marker is trusted only when its NVRAM read and value are valid. */
+static inline int
+watchdog_wireless_reload_marker_status(int read_status, int marker,
+                                       int *reload_required)
+{
+	if (!reload_required)
+		return EINVAL;
+	*reload_required = 0;
+	if (read_status != 0)
+		return read_status;
+	if (marker != 0 && marker != 1)
+		return EINVAL;
+	*reload_required = marker;
+	return 0;
+}
 #endif /* WATCHDOG_WIRELESS_STATE_POLICY_H */

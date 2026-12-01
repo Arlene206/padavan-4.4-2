@@ -653,6 +653,7 @@ static void
 watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 {
 	static int previous_radio_error[2] = { 0, 0 };
+	static int previous_reload_error[2] = { 0, 0 };
 	static int previous_guest_error[2] = { 0, 0 };
 	int band_index = is_5g ? 1 : 0;
 	const char *band = is_5g ? "5GHz" : "2.4GHz";
@@ -662,6 +663,7 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 	const char *guest_on_event = is_5g ? "control_wifi_guest_wl_on" : "control_wifi_guest_rt_on";
 	const char *guest_off_event = is_5g ? "control_wifi_guest_wl_off" : "control_wifi_guest_rt_off";
 	int enabled = 0, radio_on = 0, guest_on = 0;
+	int reload_marker = 0, reload_required = 0;
 	int status, requested_state, changed;
 
 	status = wireless_radio_schedule_state_status(is_5g, &enabled, &radio_on);
@@ -682,7 +684,22 @@ watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
 	/* A disabled radio has no time-driven work; preserve historical behavior. */
 	if (!enabled)
 		return;
-	if (nvram_match(reload_key, "1")) {
+	status = watchdog_nvram_read_int_status(reload_key, 0, &reload_marker);
+	status = watchdog_wireless_reload_marker_status(
+		status, reload_marker, &reload_required);
+	if (status != 0) {
+		if (previous_reload_error[band_index] != status)
+			logmessage("watchdog",
+				   "%s scheduler reload marker is unknown; preserving cached state (status=%d)",
+				   band, status);
+		previous_reload_error[band_index] = status;
+		return;
+	}
+	if (previous_reload_error[band_index] != 0)
+		logmessage("watchdog", "%s scheduler reload marker recovered", band);
+	previous_reload_error[band_index] = 0;
+
+	if (reload_required) {
 		int reset_status, reset_errno;
 		errno = 0;
 		reset_status = nvram_set_int_temp(reload_key, 0);

@@ -354,6 +354,10 @@ for lossy in (
 ):
     assert lossy not in _wireless_schedule
 assert "preserving cached state" in _wireless_schedule
+assert "watchdog_nvram_read_int_status(reload_key, 0, &reload_marker)" in _wireless_schedule
+assert "watchdog_wireless_reload_marker_status(" in _wireless_schedule
+assert "nvram_match(reload_key" not in _wireless_schedule
+assert "if (reload_required)" in _wireless_schedule
 assert "notify_rc(" not in _schedule
 _schedule_policy = read("trunk/user/rc/src/watchdog_signal_policy.h")
 _schedule_test = read("trunk/user/rc/src/tests/watchdog_signal_policy.c")
