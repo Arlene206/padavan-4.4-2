@@ -400,8 +400,121 @@ if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_CHMOD_FAIL_FILE=stc2.key PATH="$TMP/bi
 fi
 [ ! -e "$SERVER_DIR/stc2.key" ]
 
+# Existing certificate/key outputs must not follow symlinks or hard links.
+rm -rf "$SERVER_DIR"
+mkdir -p "$SERVER_DIR"
+printf 'outside key sentinel\n' > "$TMP/key-sentinel"
+ln -s "$TMP/key-sentinel" "$SERVER_DIR/ca.key"
+: > "$TMP/args.log"
+if run_server; then
+  echo "OpenVPN accepted a symlinked CA private-key output" >&2
+  exit 1
+fi
+[ -L "$SERVER_DIR/ca.key" ]
+[ "$(cat "$TMP/key-sentinel")" = "outside key sentinel" ]
+! grep -q '^genrsa ' "$TMP/args.log"
+
+rm -rf "$SERVER_DIR"
+mkdir -p "$SERVER_DIR"
+printf 'outside hard-link key sentinel\n' > "$TMP/key-hardlink-victim"
+chmod 644 "$TMP/key-hardlink-victim"
+ln "$TMP/key-hardlink-victim" "$SERVER_DIR/ca.key"
+: > "$TMP/args.log"
+if run_server; then
+  echo "OpenVPN accepted a hard-linked CA private-key output" >&2
+  exit 1
+fi
+[ "$(cat "$TMP/key-hardlink-victim")" = "outside hard-link key sentinel" ]
+[ "$(stat -c '%a' "$TMP/key-hardlink-victim")" = "644" ]
+[ "$(stat -c '%h' "$TMP/key-hardlink-victim")" = "2" ]
+! grep -q '^genrsa ' "$TMP/args.log"
+
+# A symlink in an ancestor directory must be rejected before entering the
+# certificate store or writing any key below it.
+rm -rf "$SERVER_DIR"
+mkdir -p "$TMP/external-certificate-store"
+printf 'outside directory sentinel\n' > "$TMP/external-certificate-store/sentinel"
+ln -s "$TMP/external-certificate-store" "$SERVER_DIR"
+if run_server; then
+  echo "OpenVPN accepted a symlinked certificate-store directory" >&2
+  exit 1
+fi
+[ "$(cat "$TMP/external-certificate-store/sentinel")" = "outside directory sentinel" ]
+[ ! -e "$TMP/external-certificate-store/ca.key" ]
+
+# A request output symlink is rejected before either key or CSR is generated.
+rm -rf "$SERVER_DIR"
+mkdir -p "$SERVER_DIR"
+printf 'mock-rsa-key\n' > "$SERVER_DIR/ca.key"
+printf 'mock-certificate\n' > "$SERVER_DIR/ca.crt"
+chmod 600 "$SERVER_DIR/ca.key" "$SERVER_DIR/ca.crt"
+printf 'outside CSR sentinel\n' > "$TMP/csr-sentinel"
+ln -s "$TMP/csr-sentinel" "$SERVER_DIR/server.csr"
+: > "$TMP/args.log"
+if run_server; then
+  echo "OpenVPN accepted a symlinked server CSR output" >&2
+  exit 1
+fi
+[ "$(cat "$TMP/csr-sentinel")" = "outside CSR sentinel" ]
+[ ! -e "$SERVER_DIR/server.key" ]
+! grep -q '^genrsa ' "$TMP/args.log"
+
+# A certificate output symlink must be rejected before openssl x509 is called.
+rm -rf "$SERVER_DIR"
+mkdir -p "$SERVER_DIR"
+for file in ca.key ca.crt server.key server.csr; do
+  printf 'mock-input\n' > "$SERVER_DIR/$file"
+done
+chmod 600 "$SERVER_DIR/ca.key" "$SERVER_DIR/server.key"
+printf 'outside certificate sentinel\n' > "$TMP/cert-sentinel"
+ln -s "$TMP/cert-sentinel" "$SERVER_DIR/server.crt"
+: > "$TMP/args.log"
+if run_server; then
+  echo "OpenVPN accepted a symlinked server certificate output" >&2
+  exit 1
+fi
+[ "$(cat "$TMP/cert-sentinel")" = "outside certificate sentinel" ]
+! grep -q '^x509 ' "$TMP/args.log"
+
+# TLS Auth/TLS-Crypt secret outputs use the same no-follow rule.
+rm -rf "$SERVER_DIR"
+mkdir -p "$SERVER_DIR"
+for file in ca.key ca.crt server.key server.csr; do
+  printf 'mock-input\n' > "$SERVER_DIR/$file"
+done
+chmod 600 "$SERVER_DIR/ca.key" "$SERVER_DIR/server.key"
+printf 'mock-dhparam 2048\n' > "$SERVER_DIR/dh1024.pem"
+printf 'outside TLS key sentinel\n' > "$TMP/tls-sentinel"
+ln -s "$TMP/tls-sentinel" "$SERVER_DIR/ta.key"
+: > "$TMP/args.log"
+if run_server; then
+  echo "OpenVPN accepted a symlinked TLS Auth key output" >&2
+  exit 1
+fi
+[ "$(cat "$TMP/tls-sentinel")" = "outside TLS key sentinel" ]
+! grep -q '^secret ' "$TMP/args.log"
+
+# A failed extension-file destination check must stop signing before openssl.
+rm -rf "$SERVER_DIR"
+mkdir -p "$SERVER_DIR"
+for file in ca.key ca.crt server.key server.csr; do
+  printf 'mock-input\n' > "$SERVER_DIR/$file"
+done
+chmod 600 "$SERVER_DIR/ca.key" "$SERVER_DIR/server.key"
+printf 'outside extension sentinel\n' > "$TMP/ext-sentinel"
+ln -s "$TMP/ext-sentinel" "$TMP/openssl-ext.cnf"
+: > "$TMP/args.log"
+if run_server; then
+  echo "OpenVPN accepted a symlinked extension-file output" >&2
+  exit 1
+fi
+[ "$(cat "$TMP/ext-sentinel")" = "outside extension sentinel" ]
+! grep -q '^x509 ' "$TMP/args.log"
+echo "OpenVPN certificate store and generated-file no-follow regression: PASS"
+
 # Client orchestration must not continue after CSR generation fails.
 rm -rf "$TMP/storage/client"
+rm -f "$TMP/openssl-ext.cnf"
 if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_OPENSSL_FAIL_COMMAND=req PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" client -n client-test >/dev/null 2>&1; then
 	echo "Expected failed client CSR generation to abort client signing" >&2
 	exit 1

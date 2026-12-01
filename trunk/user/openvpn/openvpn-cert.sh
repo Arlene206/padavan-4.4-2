@@ -140,9 +140,165 @@ case "$RSA_BITS" in
 esac
 
 
+# Validate every directory component before a privileged certificate writer
+# traverses it. Root-owned sticky ancestors such as /tmp are allowed; other
+# group/world-writable directories are not.
+func_validate_trusted_directory_path() {
+  local path current rest component uid metadata owner mode
+
+  path=$1
+  case "$path" in
+    /*) ;;
+    *) echo "Error: certificate directory path must be absolute: $path" >&2; return 1 ;;
+  esac
+  case "$path" in */) path=${path%/} ;; esac
+  uid=$(id -u) || return $?
+  current=/
+  rest=${path#/}
+  while [ -n "$rest" ]; do
+    case "$rest" in
+      */*) component=${rest%%/*}; rest=${rest#*/} ;;
+      *) component=$rest; rest= ;;
+    esac
+    case "$component" in
+      ''|.|..) echo "Error: invalid certificate directory component: $path" >&2; return 1 ;;
+    esac
+    current="${current%/}/$component"
+    if [ -L "$current" ] || [ ! -d "$current" ]; then
+      echo "Error: certificate directory is missing or symlinked: $current" >&2
+      return 1
+    fi
+    metadata=$(stat -c '%u %a' "$current") || {
+      echo "Error: cannot inspect certificate directory: $current" >&2
+      return 1
+    }
+    set -- $metadata
+    if [ "$#" -ne 2 ]; then
+      echo "Error: malformed certificate directory metadata: $current" >&2
+      return 1
+    fi
+    owner=$1
+    mode=$((0$2))
+    if [ "$owner" != "$uid" ] && [ "$owner" != "0" ]; then
+      echo "Error: untrusted certificate directory owner: $current" >&2
+      return 1
+    fi
+    if [ $((mode & 0022)) -ne 0 ] &&
+       { [ "$owner" != "0" ] || [ $((mode & 01000)) -eq 0 ]; }; then
+      echo "Error: writable certificate directory is not protected: $current" >&2
+      return 1
+    fi
+  done
+  return 0
+}
+
+# Create missing certificate-store components one at a time. Never let mkdir
+# -p follow a pre-planted symlink in an ancestor.
+func_ensure_trusted_directory_path() {
+  local path current rest component
+
+  path=$1
+  case "$path" in
+    /*) ;;
+    *) echo "Error: certificate directory path must be absolute: $path" >&2; return 1 ;;
+  esac
+  case "$path" in */) path=${path%/} ;; esac
+  current=/
+  rest=${path#/}
+  while [ -n "$rest" ]; do
+    case "$rest" in
+      */*) component=${rest%%/*}; rest=${rest#*/} ;;
+      *) component=$rest; rest= ;;
+    esac
+    case "$component" in
+      ''|.|..) echo "Error: invalid certificate directory component: $path" >&2; return 1 ;;
+    esac
+    current="${current%/}/$component"
+    if [ -L "$current" ]; then
+      echo "Error: refusing symlinked certificate directory: $current" >&2
+      return 1
+    fi
+    if [ ! -e "$current" ]; then
+      if ! mkdir -m 755 "$current"; then
+        if [ -L "$current" ] || [ ! -d "$current" ]; then
+          echo "Error: cannot create certificate directory: $current" >&2
+          return 1
+        fi
+      fi
+    fi
+    func_validate_trusted_directory_path "$current" || return $?
+  done
+  return 0
+}
+
+# OpenSSL and OpenVPN write by pathname. Reject symlinks, special files,
+# foreign-owned files and hard links before any privileged output or chmod.
+func_validate_write_target() {
+  local target parent base uid metadata owner links mode
+
+  target=$1
+  [ -n "$target" ] || return 1
+  case "$target" in
+    */*)
+      parent=${target%/*}
+      base=${target##*/}
+      [ -n "$parent" ] || parent=/
+      ;;
+    *)
+      parent=$PWD
+      base=$target
+      ;;
+  esac
+  case "$base" in ''|.|..) return 1 ;; esac
+  case "$parent" in
+    /*) ;;
+    *) parent="$PWD/$parent" ;;
+  esac
+  func_validate_trusted_directory_path "$parent" || return $?
+  if [ -L "$target" ]; then
+    echo "Error: refusing symlinked certificate output: $target" >&2
+    return 1
+  fi
+  if [ -e "$target" ]; then
+    if [ ! -f "$target" ]; then
+      echo "Error: refusing non-regular certificate output: $target" >&2
+      return 1
+    fi
+    uid=$(id -u) || return $?
+    metadata=$(stat -c '%u %h %a' "$target") || {
+      echo "Error: cannot inspect certificate output: $target" >&2
+      return 1
+    }
+    set -- $metadata
+    if [ "$#" -ne 3 ]; then
+      echo "Error: malformed certificate output metadata: $target" >&2
+      return 1
+    fi
+    owner=$1
+    links=$2
+    mode=$((0$3))
+    if [ "$owner" != "$uid" ] || [ "$links" != "1" ] ||
+       [ $((mode & 0022)) -ne 0 ]; then
+      echo "Error: untrusted owner, link count or mode for certificate output: $target" >&2
+      return 1
+    fi
+  fi
+  return 0
+}
+
+func_validate_existing_file() {
+  func_validate_write_target "$1" || return $?
+  if [ ! -f "$1" ] || [ ! -s "$1" ]; then
+    echo "Error: required certificate input is missing, empty or unsafe: $1" >&2
+    return 1
+  fi
+  return 0
+}
+
 write_ext_cfs() {
-  rm -f $SSL_EXT_FILE
-  cat > $SSL_EXT_FILE << EOF
+  func_validate_write_target "$SSL_EXT_FILE" || return $?
+  rm -f "$SSL_EXT_FILE" || return $?
+  cat > "$SSL_EXT_FILE" << EOF
 [ server ]
 extendedKeyUsage=serverAuth
 keyUsage=critical,digitalSignature,keyEncipherment
@@ -162,6 +318,8 @@ echo_process() {
 
 make_cert() {
   local CA_TRUE="" key_status req_status key_bits
+  func_validate_write_target "$1" || return $?
+  func_validate_write_target "$2" || return $?
   [ "${7:-}" = "ca" ] && CA_TRUE="-x509"
   if [ ! -s "$1" ]; then
     echo_process "Creating private key: $1"
@@ -242,6 +400,10 @@ make_cert() {
 
 sign_cert() {
   local sign_status cleanup_status
+  func_validate_existing_file "$1" || return $?
+  func_validate_existing_file "$2" || return $?
+  func_validate_existing_file "$3" || return $?
+  func_validate_write_target "$4" || return $?
   if [ ! -s "$1" ] || [ ! -s "$2" ]; then
     echo "Error: CA key or certificate not found" >&2
     return 1
@@ -340,6 +502,7 @@ func_cleanup_dh_stage() {
 make_dh() {
   local dh_status dh_tmp dh_tmp_dir dh_stage_dir dh_bits
 
+  func_validate_write_target "dh1024.pem" || return $?
   if [ -s dh1024.pem ]; then
     dh_bits=$(openssl dhparam -in dh1024.pem -text -noout 2>/dev/null |
       awk '/DH Parameters: \([0-9][0-9]* bit/ {
@@ -448,6 +611,8 @@ make_ta_tc2() {
   # $2 --> server tc2 key name
   #
 
+  func_validate_write_target "$1" || return $?
+  func_validate_write_target "$2" || return $?
   if [ ! -x "$OPENVPN" ] ; then
     echo_process "Skipping TLS Auth/Crypt key. $OPENVPN not found."
     echo_done
@@ -512,11 +677,10 @@ make_ta_tc2() {
 }
 
 server() {
-  local CRT_PATH_X=$CRT_PATH_SRV setup_status
-  if [ ! -d "$CRT_PATH_X" ]; then
-    if mkdir -m 755 -p "$CRT_PATH_X"; then :; else
-      setup_status=$?; echo "Error: cannot create certificate directory $CRT_PATH_X (status=$setup_status)" >&2; return "$setup_status"
-    fi
+  local CRT_PATH_X=$CRT_PATH_SRV
+  if ! func_ensure_trusted_directory_path "$CRT_PATH_X"; then
+    echo "Error: refusing untrusted server certificate directory: $CRT_PATH_X" >&2
+    return 1
   fi
   if ! cd "$CRT_PATH_X"; then echo "Error: can't cd to $CRT_PATH_X" >&2; return 1; fi
   make_cert "$CA_KEY" "$CA_CRT" "$CA_DAYS" "$RSA_BITS" "$CA_CN" "$DGST_ALG" ca || return $?
@@ -528,11 +692,10 @@ server() {
 }
 
 client_csr() {
-  local CRT_PATH_X=$CRT_PATH_CLI setup_status
-  if [ ! -d "$CRT_PATH_X" ]; then
-    if mkdir -m 755 -p "$CRT_PATH_X"; then :; else
-      setup_status=$?; echo "Error: cannot create client certificate directory $CRT_PATH_X (status=$setup_status)" >&2; return "$setup_status"
-    fi
+  local CRT_PATH_X=$CRT_PATH_CLI
+  if ! func_ensure_trusted_directory_path "$CRT_PATH_X"; then
+    echo "Error: refusing untrusted client certificate directory: $CRT_PATH_X" >&2
+    return 1
   fi
   if ! cd "$CRT_PATH_X"; then echo "Error: can't cd to $CRT_PATH_X" >&2; return 1; fi
   [ -z "$CN" ] && func_help
@@ -542,11 +705,11 @@ client_csr() {
 client_sign() {
   [ -z "$CSR_PATH" ] && func_help
   if [ "${CSR_PATH:0:1}" != "/" ]; then CSR_PATH=`pwd`/"$CSR_PATH"; fi
-  local CRT_PATH_X=$CRT_PATH_SRV setup_status
-  if [ ! -d "$CRT_PATH_X" ]; then
-    if mkdir -m 755 -p "$CRT_PATH_X"; then :; else
-      setup_status=$?; echo "Error: cannot create server certificate directory $CRT_PATH_X (status=$setup_status)" >&2; return "$setup_status"
-    fi
+  local CRT_PATH_X=$CRT_PATH_SRV
+  func_validate_existing_file "$CSR_PATH" || return $?
+  if ! func_ensure_trusted_directory_path "$CRT_PATH_X"; then
+    echo "Error: refusing untrusted server certificate directory: $CRT_PATH_X" >&2
+    return 1
   fi
   if ! cd "$CRT_PATH_X"; then echo "Error: can't cd to $CRT_PATH_X" >&2; return 1; fi
   if [ ! -f "$CSR_PATH" ]; then echo "Error: $CSR_PATH - file not found" >&2; return 1; fi
