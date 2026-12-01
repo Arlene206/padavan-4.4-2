@@ -172,7 +172,8 @@ unset -f mv
 # Simulate abrupt shell termination after lazy.txt was replaced but before video.txt.
 printf 'recovery old lazy rules\n' > "$DATA_PATH/lazy.txt"
 printf 'recovery old video rules\n' > "$DATA_PATH/video.txt"
-recovery_stage=$(mktemp -d /tmp/adbyby-rules.XXXXXX)
+adbyby_create_private_stage_dir /tmp adbyby-rules || fail "could not allocate recovery test stage"
+recovery_stage="$ADBYBY_PRIVATE_STAGE_DIR"
 cp -p "$DATA_PATH/lazy.txt" "$recovery_stage/lazy.previous"
 cp -p "$DATA_PATH/video.txt" "$recovery_stage/video.previous"
 ( umask 077
@@ -196,7 +197,8 @@ adbyby_refresh_managed_rules || fail "refresh did not recover an interrupted pai
 # A journal restores files that did not exist before the transaction.
 rm -f "$DATA_PATH/lazy.txt"
 printf 'original video only\n' > "$DATA_PATH/video.txt"
-recovery_stage=$(mktemp -d /tmp/adbyby-rules.XXXXXX)
+adbyby_create_private_stage_dir /tmp adbyby-rules || fail "could not allocate recovery test stage"
+recovery_stage="$ADBYBY_PRIVATE_STAGE_DIR"
 cp -p "$DATA_PATH/video.txt" "$recovery_stage/video.previous"
 ( umask 077
   printf 'absent\n' > "$recovery_stage/lazy.state"
@@ -230,8 +232,20 @@ if adbyby_refresh_managed_rules; then fail "invalid transaction stage path was a
 [ "$(cat "$DATA_PATH/video.txt")" = "safe video snapshot" ] || fail "invalid journal changed video"
 rm -f "$DATA_PATH/.rules-transaction"
 
+# The generated PID/attempt suffix is strict; a path with an invalid attempt
+# must not be treated as an owned recovery journal.
+( umask 077
+  printf '%s\n' '/tmp/adbyby-rules.123.not-a-number' > "$DATA_PATH/.rules-transaction"
+)
+if adbyby_recover_managed_rules; then fail "nonnumeric recovery stage suffix was accepted"; fi
+[ -f "$DATA_PATH/.rules-transaction" ] || fail "malformed stage journal was discarded"
+[ "$(cat "$DATA_PATH/lazy.txt")" = "safe lazy snapshot" ] || fail "malformed stage journal changed lazy"
+[ "$(cat "$DATA_PATH/video.txt")" = "safe video snapshot" ] || fail "malformed stage journal changed video"
+rm -f "$DATA_PATH/.rules-transaction"
+
 # A missing backup keeps the journal and last-good files intact for retry.
-retry_stage=$(mktemp -d /tmp/adbyby-rules.XXXXXX)
+adbyby_create_private_stage_dir /tmp adbyby-rules || fail "could not allocate retry recovery stage"
+retry_stage="$ADBYBY_PRIVATE_STAGE_DIR"
 cp -p "$DATA_PATH/video.txt" "$retry_stage/video.previous"
 ( umask 077
   printf '%s\n' present > "$retry_stage/lazy.state"

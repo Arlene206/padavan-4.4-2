@@ -790,6 +790,8 @@ adbyby_recover_managed_rules()
 	local adbyby_recovery_uid=""
 	local adbyby_recovery_info=""
 	local adbyby_recovery_suffix=""
+	local adbyby_recovery_pid=""
+	local adbyby_recovery_attempt=""
 
 	[ -d "$PROG_PATH" ] && [ ! -L "$PROG_PATH" ] &&
 	[ -d "$DATA_PATH" ] && [ ! -L "$DATA_PATH" ] || return 1
@@ -805,11 +807,17 @@ adbyby_recover_managed_rules()
 
 	adbyby_recovery_stage=$(cat "$adbyby_recovery_marker") || return 1
 	adbyby_recovery_suffix=${adbyby_recovery_stage#/tmp/adbyby-rules.}
-	[ "$adbyby_recovery_suffix" != "$adbyby_recovery_stage" ] &&
-	[ "${#adbyby_recovery_suffix}" -eq 6 ] || return 1
-	case "$adbyby_recovery_suffix" in
-		*[!0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz]*) return 1 ;;
+	[ "$adbyby_recovery_suffix" != "$adbyby_recovery_stage" ] || return 1
+	adbyby_recovery_pid=${adbyby_recovery_suffix%%.*}
+	adbyby_recovery_attempt=${adbyby_recovery_suffix#*.}
+	case "$adbyby_recovery_pid" in
+		''|0*|*[!0123456789]*) return 1 ;;
 	esac
+	case "$adbyby_recovery_attempt" in
+		0|[1-9]|[12][0-9]|3[01]) ;;
+		*) return 1 ;;
+	esac
+	[ "$adbyby_recovery_stage" = "/tmp/adbyby-rules.$adbyby_recovery_pid.$adbyby_recovery_attempt" ] || return 1
 	[ -d "$adbyby_recovery_stage" ] && [ ! -L "$adbyby_recovery_stage" ] || return 1
 	adbyby_recovery_info=$(stat -c '%u %a' "$adbyby_recovery_stage") || return 1
 	set -- $adbyby_recovery_info
@@ -824,6 +832,9 @@ adbyby_recover_managed_rules()
 
 	rm -f "$adbyby_recovery_marker" || return 1
 	rm -rf "$adbyby_recovery_stage" || return 1
+	if [ "$ADBYBY_PRIVATE_STAGE_DIR" = "$adbyby_recovery_stage" ]; then
+		ADBYBY_PRIVATE_STAGE_DIR=""
+	fi
 	return 0
 }
 

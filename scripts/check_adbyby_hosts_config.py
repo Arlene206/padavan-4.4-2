@@ -399,6 +399,12 @@ require("stat -c '%u %a %h'" in recovery and
         'rm -f "$adbyby_recovery_marker"' in recovery and
         "adbyby_restore_managed_rule_file" in recovery,
         "recovery marker must be private, non-symlink and removed only after both restores")
+for marker in ('adbyby_recovery_suffix#/tmp/adbyby-rules.',
+               'adbyby_recovery_pid=${adbyby_recovery_suffix%%.*}',
+               'adbyby_recovery_attempt=${adbyby_recovery_suffix#*.}',
+               '0|[1-9]|[12][0-9]|3[01]',
+               '/tmp/adbyby-rules.$adbyby_recovery_pid.$adbyby_recovery_attempt'):
+    require(marker in recovery, f"recovery journal path validation omits {marker}")
 require("present|absent" in restore_rule_file and
         'adbyby_create_private_stage_dir "$DATA_PATH" ".$adbyby_restore_name.restore"' in restore_rule_file and
         'mv -f "$adbyby_restore_tmp" "$adbyby_restore_target"' in restore_rule_file,
