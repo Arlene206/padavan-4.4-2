@@ -1,3 +1,11 @@
+## 2026-12-01 — Include process identity in Redsocks country-zone staging names
+
+- `redsocks_create_zone_stage()` used `.cn.zone.stage.$.$attempt`; the shell expands that to a literal dollar plus the retry number, not the process ID. Exclusive `mkdir` prevents symlink-following, but concurrent invocations and stale directories share one predictable 16-name namespace and can collide or exhaust bounded retries.
+- Corrected the stage directory to `.cn.zone.stage.$$.$attempt`, retaining exclusive creation, restrictive umask and mode-0600 staging. Updated the checker so it no longer codifies the typo.
+- Extended the actual lifecycle regression to capture both failed-download and successful-retry `wget -O` stage paths and require the current PID-qualified path. Existing checks still cover partial download cleanup, old firewall-policy preservation, retryability, no mktemp dependency and atomic cache publication.
+- Parent SHA `77620e86b99aa8c064cb696ffeadb10459c2e7ec`: WireGuard host #46590145386, Process #46590145307 and AI #46590145312 PASS; XY-C1 #46590145324 IN_PROGRESS. Redsocks is disabled in the XY-C1 board config, so its script-level lifecycle workflow is the direct test.
+
+
 ## 2026-12-01 — Match WireGuard interface names exactly
 
 - `is_wg_interface()` used unanchored, regex-based `grep $1`, but parser validation intentionally permits the upstream-supported `.` and `+` characters. A request for `wg.foo` could therefore match a different interface such as `wgXfoo`; `wg+1` could match `wgggg1`, and a substring could pass the existence gate.

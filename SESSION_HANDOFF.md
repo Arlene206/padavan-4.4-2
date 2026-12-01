@@ -19,29 +19,26 @@
 - Regression fixtures cover non-root exact-argv impostors, missing status metadata, and no-signal behavior.
 - On exact descendant SHA `06f05488fba4c02565909d2532a0be2a55e74d65`: FRP lifecycle #46579807247 PASS, Process inventory #46579807355 PASS, AI handoff #46579807012 PASS, and XY-C1 #46579807194 PASS including Build, TRX and artifact upload. No physical-router L4 claim.
 
-## Active task — Harden WireGuard parser and route-helper inputs
+## Active task — Fix Redsocks country-zone staging identity
 
-- `wg-quick.sh:parse_options()` no longer evaluates config-controlled key/value strings. The old dynamic assignments were only used by a commented diagnostic loop; intended config fields are handled explicitly and peer settings stay in `WG_CONFIG`. A crafted peer value containing redirection is covered by a sentinel regression.
-- Config filenames are checked before device commands: only conservative ASCII interface names up to 15 bytes are accepted, with upstream-supported `+` and `=` retained. Empty/dot aliases, leading dash and shell metacharacters are rejected. The parser also now quotes the actual `done < "$CONFIG_FILE"` read redirection and tests a valid config beneath a path containing spaces. Interface derivation now removes only the trailing `.conf` suffix, preserving legal internal dots such as `wg.foo` (covered by the parser regression). The `is_wg_interface()` gate now uses fail-closed fixed-string exact token matching, avoiding regex/sub-string false positives for legal `.` and `+` names.
-- The resolver teardown and private-key staging paths now use exclusive PID-scoped directories, umask 077, private file/dir permissions and collision/failure cleanup. Exact host tests on `a5f2733f3fd8134a447811b41df5f89ac96305b9` passed before the interface validation addition; the interface-name host fixture is being rerun.
-- Remaining non-hook eval helpers in `wg-quick.sh` were also unnecessary: route-output parsing created dynamic variables via eval, and helpers used eval merely to assign fixed internal variables `WG_PREF`, `IP` and `TABLE`. This slice replaces them with literal assignments and an inert route-token parser; the only intentional eval remaining is the command executor for explicit wg-quick operations and configured hooks.
-- Regression executes the actual parser/route functions, verifies standard route fields, preserves a command-substitution-shaped route token without executing it, and keeps existing config-injection and interface-name tests. The extractor now covers all six functions changed by this eval-removal slice (`parse_options`, `read_bool`, `ip_ro_line`, `get_min_rule_pref`, `get_dev_ip`, `get_ro_table_fwmark`), accepts either brace spacing, and fails clearly if any function is absent. It also checks quoted config-file input redirection, successfully parses a valid config under a directory containing spaces, and preserves legal dotted interface names; exact interface-existence checks reject regex and substring collisions.
+- `redsocks_create_zone_stage()` currently constructs `.cn.zone.stage.$.$attempt`; this expands to a literal dollar plus the retry number, not the process ID. Exclusive `mkdir` still prevents symlink-following, but concurrent downloads and stale stages share the same predictable 16-name namespace and can collide or exhaust the bounded retry window.
+- This slice changes the directory to `.cn.zone.stage.$$.$attempt`, preserves exclusive creation/umask 077/private file mode, and updates the checker so it no longer enshrines the broken name.
+- The lifecycle regression records the actual `wget -O` output paths from failed download and retry and asserts both are under `.cn.zone.stage.<current-pid>.0/file`. Existing checks continue verifying partial-download cleanup, firewall-policy preservation, retryability and avoidance of disabled BusyBox `mktemp`.
+- WireGuard parser/route-helper hardening is source-complete on descendant `77620e86b99aa8c064cb696ffeadb10459c2e7ec`; its host, Process and AI checks passed on that exact SHA. XY-C1 #46590145324 remained IN_PROGRESS at the last poll. Redsocks is disabled in the XY-C1 board config (`CONFIG_FIRMWARE_INCLUDE_REDSOCKS=n`), so the host lifecycle suite is the direct production-script regression gate.
 
 
 ## Verification boundary
 
-- Exact SHA `a5f2733f3fd8134a447811b41df5f89ac96305b9`: WireGuard host #46588422927 PASS, AI handoff #46588422919 PASS, Process inventory #46588422697 PASS; XY-C1 #46588423014 was IN_PROGRESS.
-- Exact SHA `5b3755574cf2ea58da893082cd77a4067cbf3262`: WireGuard host #46588624681 FAILED because the parser fixture's die() stub exited during the expected invalid-name test. Process inventory #46588624757, AI #46588624785 and XY-C1 #46588624749 were still IN_PROGRESS.
-- Exact SHA `7818448bc5f81d6620102568a9c0e70d74b16e05`: WireGuard host #46588835130 PASS; Process inventory #46588835202 PASS; AI handoff #46588835023 PASS. XY-C1 #46588835015 was IN_PROGRESS; unrelated MiniUPnP and 802.1x regressions PASS.
-- This slice removes nonessential eval usage from route parsing and fixed-variable helpers and adds an inert-token route regression. Exact SHA `a72312dca0d8e0f60826e6b0d3a25390710be51b`: WireGuard host #46589088337 FAILED only because its function extractor did not recognize the no-space `ip_ro_line(){` declaration; Process #46589088426 and AI #46589088363 PASS; XY-C1 #46589088291 remained IN_PROGRESS. Descendant `531719a1ef84789da6cf2396bb1b36c8a689d2d1` repairs the extractor and its error handling; THIS commit extends no-eval source coverage to all six changed helpers. Exact host/AI results remain pending. Descendant `f6278635ddb64b44cf3d729ca51e8f3ea24da81d` adds no-eval coverage for all six functions; at last poll its WireGuard/AI/Process Actions were QUEUED. THIS commit additionally quotes config-file redirection and exercises a space-containing parent path.
-- IGMPproxy patched upstream production compile #46584612451 PASS on `66936d135407f8c03bdcbdcc4fce07db37756472`; no L3 claim without current exact-SHA Build, TRX verification and artifact upload.
-- No WireGuard tunnel runtime, router runtime or hardware L4 result is claimed.
+- Exact SHA `77620e86b99aa8c064cb696ffeadb10459c2e7ec`: WireGuard private staging #46590145386 PASS; Process inventory #46590145307 PASS; AI handoff #46590145312 PASS; MiniUPnP UDP #46590145333 PASS; MiniUPnP select #46590145379 PASS; MiniUPnP NFQUEUE #46590145382 PASS; 802.1X #46590145381 PASS. XY-C1 #46590145324 was IN_PROGRESS at last poll.
+- The Redsocks stage-name correction, checker and lifecycle regression have not yet run on the resulting commit SHA. Require Redsocks lifecycle, Process inventory and AI docs exact-head PASS. XY-C1's path trigger includes `trunk/user/redsocks/**`, but the board disables the package, so a firmware build cannot establish runtime coverage for Redsocks itself.
+- WireGuard exact-interface matcher addition is part of `77620e86b99aa8c064cb696ffeadb10459c2e7ec`; its exact host regression #46590145386, Process #46590145307 and AI #46590145312 all PASS.
+- IGMPproxy patched upstream production compile #46584612451 PASS on product-source SHA `66936d135407f8c03bdcbdcc4fce07db37756472`; no L3 or hardware L4 claim is made for the current active task.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main`; verify the WireGuard regression passes path-with-spaces, dotted names and exact-token interface matching (including dot/plus/sub-string collisions) alongside parser injection and route-data checks.
-2. Inspect AI/Process and XY-C1 on this exact production SHA; diagnose failures from job logs and require Build/TRX/artifact before L3.
-3. Continue another independent stability/security fix while relevant checks are pending.
+1. Refresh live `main` and inspect the exact-SHA Redsocks lifecycle workflow for the PID-qualified country-zone stage path regression.
+2. Inspect Process inventory and AI handoff Actions on that SHA. If Redsocks host tests fail, use the exact job log; do not claim target runtime coverage because XY-C1 disables Redsocks.
+3. Continue another independent userland stability/security fix while independent Actions are pending.
 
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)

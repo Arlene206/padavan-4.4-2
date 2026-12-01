@@ -500,9 +500,11 @@ rm -f "$CNZONE_FILE"
 printf '%s\n' 'nat|PREROUTING -p tcp -j REDSOCKS' >> "$TEST_IPTABLES_RULES"
 printf '%s\n' 'REDSOCKS' >> "$TEST_IPTABLES_CHAINS"
 COUNTRY_ZONE_WGET_CALLS=0
+COUNTRY_ZONE_STAGE_PATHS=()
 wget() {
   [[ "$1" == "-O" && "$3" == "https://www.ipdeny.com/ipblocks/data/countries/cn.zone" ]] || return 97
   local output="$2"
+  COUNTRY_ZONE_STAGE_PATHS+=("$output")
   COUNTRY_ZONE_WGET_CALLS=$((COUNTRY_ZONE_WGET_CALLS + 1))
   if [[ "$COUNTRY_ZONE_WGET_CALLS" == 1 ]]; then
     printf '203.0.113.0/24\n' > "$output"
@@ -524,6 +526,12 @@ country_zone_stages=( "$REDSOCKS_DIR"/.cn.zone.* )
 shopt -u nullglob
 func_iptables || fail "country-zone retry after failed download did not recover"
 [[ "$COUNTRY_ZONE_WGET_CALLS" == 2 ]] || fail "partial country-zone cache suppressed the retry"
+[[ "${#COUNTRY_ZONE_STAGE_PATHS[@]}" == 2 ]] || fail "failed and successful staging paths were not both observed"
+expected_zone_stage_prefix="$REDSOCKS_DIR/.cn.zone.stage.$."
+[[ "${COUNTRY_ZONE_STAGE_PATHS[0]}" == "${expected_zone_stage_prefix}0/file" ]] ||
+  fail "failed-download staging path is not scoped to this process ID"
+[[ "${COUNTRY_ZONE_STAGE_PATHS[1]}" == "${expected_zone_stage_prefix}0/file" ]] ||
+  fail "retry staging path is not scoped to this process ID"
 [[ "$TEST_MKTEMP_CALLS" == 0 ]] || fail "firmware country-zone staging called unavailable mktemp"
 printf '%s\n' '198.51.100.0/24' '203.0.113.0/24' > "$TEST_TMP/expected-zone"
 cmp -s "$CNZONE_FILE" "$TEST_TMP/expected-zone" || fail "completed country-zone cache content mismatch"
