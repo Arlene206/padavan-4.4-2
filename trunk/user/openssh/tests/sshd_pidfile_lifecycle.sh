@@ -29,11 +29,11 @@ stat()
 	if [ "$1" = "-c" ] && [ "$2" = "%u:%a:%h" ] && [ "$3" = "$SSHD_STORAGE_TEST_CONFIG_PATH" ]; then
 		[ "$SSHD_STORAGE_TEST_CONFIG_STAT_FAIL" = "0" ] || return 74
 		if [ -n "$SSHD_STORAGE_TEST_CONFIG_METADATA" ]; then
-			printf '%s\\n' "$SSHD_STORAGE_TEST_CONFIG_METADATA"
+			printf '%s\n' "$SSHD_STORAGE_TEST_CONFIG_METADATA"
 		else
 			actual_mode=$(/usr/bin/stat -c '%a' "$3") || return $?
 			actual_links=$(/usr/bin/stat -c '%h' "$3") || return $?
-			printf '%s:%s:%s\\n' "$SSHD_STORAGE_TEST_CONFIG_OWNER" "$actual_mode" "$actual_links"
+			printf '%s:%s:%s\n' "$SSHD_STORAGE_TEST_CONFIG_OWNER" "$actual_mode" "$actual_links"
 		fi
 		return 0
 	fi
@@ -360,11 +360,11 @@ stat()
 	if [ "$1" = "-c" ] && [ "$2" = "%u:%a:%h" ] && [ "$3" = "$SSHD_STORAGE_TEST_CONFIG_PATH" ]; then
 		[ "$SSHD_STORAGE_TEST_CONFIG_STAT_FAIL" = "0" ] || return 74
 		if [ -n "$SSHD_STORAGE_TEST_CONFIG_METADATA" ]; then
-			printf '%s\\n' "$SSHD_STORAGE_TEST_CONFIG_METADATA"
+			printf '%s\n' "$SSHD_STORAGE_TEST_CONFIG_METADATA"
 		else
 			actual_mode=$(/usr/bin/stat -c '%a' "$3") || return $?
 			actual_links=$(/usr/bin/stat -c '%h' "$3") || return $?
-			printf '%s:%s:%s\\n' "$SSHD_STORAGE_TEST_CONFIG_OWNER" "$actual_mode" "$actual_links"
+			printf '%s:%s:%s\n' "$SSHD_STORAGE_TEST_CONFIG_OWNER" "$actual_mode" "$actual_links"
 		fi
 		return 0
 	fi

@@ -1,3 +1,11 @@
+## 2026-12-01 — Correct OpenSSH configuration metadata fixture newlines
+
+- Review of the new `sshd_config` owner/mode/link regression found the stat mock also had double-escaped newline formats. Without this correction, a valid mocked `UID:mode:links` record acquired a literal `\n` suffix and looked malformed.
+- Emit both normal and injected metadata as one newline-terminated record so the parser tests success and each intended failure condition independently. No production source change.
+- Exact Process/AI/XY-C1 checks for the config trust commit are pending; rerun this corrected fixture on the successor SHA. Hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Validate ownership and integrity of existing OpenSSH configuration files
 
 - `func_config_path_check()` rejected symlinks and non-regular paths, but accepted an existing regular `sshd_config` without checking owner, write permissions or hard-link count. SSH configuration controls root authentication and forwarding policy; a foreign-owned mode-0644 file remains writable by its owner and can be changed even though the containing storage directory is root-owned.
