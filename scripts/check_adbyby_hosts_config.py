@@ -84,6 +84,7 @@ if not custom_prepare_match:
 custom_prepare = custom_prepare_match.group(1)
 download_https = function_body(source, "adbyby_download_https_200")
 add_rules = function_body(source, "add_rules")
+active_add_rules = "\n".join(line for line in add_rules.splitlines() if not line.lstrip().startswith("#"))
 user_cache = function_body(source, "adbyby_user_rules_cache_is_usable")
 prepare_user_rules = function_body(source, "adbyby_prepare_user_rules")
 prepare_user_transaction = function_body(source, "adbyby_prepare_user_rules_transaction")
@@ -122,7 +123,7 @@ if not restart_match:
     fail("missing C function int restart_adbyby(void)")
 restart_adbyby = restart_match.group(1)
 
-require("adbyby_prepare_custom_config_files" in add_rules and "grep -v" not in add_rules and
+require("adbyby_prepare_custom_config_files" in active_add_rules and "grep -v" not in active_add_rules and
         "return 1" in add_rules,
         "add_rules must publish local rule inputs through the checked configuration transaction")
 require("ADBYBY_STORAGE_DIR" in source and "adbyby_create_private_stage_dir" in custom_prepare and
