@@ -5517,10 +5517,20 @@ jobs:
           restore_start = storage_script.index("func_restore()")
           restore_end = storage_script.index(chr(10) + "func_erase()", restore_start)
           restore = storage_script[restore_start:restore_end]
-          assert 'tar xjf "$rtbz" -C "$tmp_storage" 2>/dev/null' in restore
-          assert "if [ $? -ne 0 ]" in restore
+          assert "restore_max_bytes=8388608" in restore
+          assert "restore_max_blocks=16384" in restore
+          decompression_stage = restore.index('func_mk_private_stage_file "${rtbz}.expanded"')
+          decompression = restore.index('ulimit -f "$restore_max_blocks" && bzcat "$rtbz" > "$restore_archive"')
+          expanded_size = restore.index('restore_archive_size=$(stat -c %s "$restore_archive" 2>/dev/null)')
+          expanded_size_gate = restore.index('[ "$restore_archive_size" -gt "$restore_max_bytes" ]')
+          bounded_extract = restore.index('ulimit -f "$restore_max_blocks" && tar xf "$restore_archive" -C "$tmp_storage" 2>/dev/null')
+          service_stop = restore.index("func_stop_apps")
+          assert decompression_stage < decompression < expanded_size < expanded_size_gate < bounded_extract < service_stop
+          assert 'if ! (ulimit -f "$restore_max_blocks" && bzcat "$rtbz" > "$restore_archive"); then' in restore
+          assert 'if ! (ulimit -f "$restore_max_blocks" && tar xf "$restore_archive" -C "$tmp_storage" 2>/dev/null); then' in restore
+          assert 'func_remove_private_stage_file "$restore_archive"' in restore
           assert 'if [ -L "$tmp_storage/start_script.sh" ] || [ ! -f "$tmp_storage/start_script.sh" ]' in restore
-          print("BusyBox archive extraction symlink-parent guard: OK")
+          print("BusyBox bounded archive extraction symlink-parent guard: OK")
 
           # URL values are written into quoted iptables-restore rules.
           assert "firewall_url_filter_value_is_safe(filterstr)" in firewall

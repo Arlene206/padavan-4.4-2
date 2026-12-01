@@ -1,3 +1,11 @@
+## 2026-12-01 — Refresh HTTPD BusyBox MTD restore security contract
+
+- MTD restore production source SHA `e91678b7c2a2b768f93dc40b552d8ead21268fd4` passed the host and firmware BusyBox restore transaction regression (including the <64 KiB compressed archive expanding to 9 MiB and injected `bzcat` failure) at step 23 of storage run #46682276258. Process #46682276143 and AI handoff #46682276139 also passed.
+- Storage run #46682276258 then failed only because `scripts/check_storage_safe_remove.py` still expected the removed direct `tar xjf "$rtbz"` path; that matcher was corrected in `b1976ad86535be605ad7c44df06be72d36ce324e`. HTTPD security #46682276023 separately failed in the BusyBox archive safety contract for the same obsolete extraction command at Python line 880. The underlying BusyBox symlink-parent safety assertions ran before that point and passed.
+- Updated `.github/workflows/httpd-security.yml` to validate the bounded path: private decompression stage, 8 MiB POSIX file-size limit, expanded-size check, bounded `tar xf`, and ordering before service stop, plus cleanup and startup-script symlink guards. Exact-head storage/HTTPD reruns pending. XY-C1 #46683243194 on b197 was still running at last poll.
+
+---
+
 ## 2026-12-01 — Bind the MTD restore checker to bounded decompression
 
 - Exact source SHA `e91678b7c2a2b768f93dc40b552d8ead21268fd4` passed the host and firmware BusyBox restore transaction regressions, including the <64 KiB compressed fixture expanding to 9 MiB and injected `bzcat` failure (storage workflow step 23). Process inventory #46682276143 and AI handoff #46682276139 also passed.
