@@ -126,6 +126,8 @@ if adbyby_prepare_custom_config_files; then fail "publication rename failure was
 [ "$status" -eq 2 ] || fail "publication rename failure status changed"
 assert_outputs_unchanged
 assert_no_stage
+# The helper runs in a subshell, so reset the parent fixture injection explicitly.
+test_mv_failure_target=
 
 manual_stage="$PROG_PATH/.adbyby-custom-config.$$.0"
 mkdir "$manual_stage"
@@ -142,7 +144,7 @@ for name in rules.txt blockip.conf adblack.conf adesc.conf adhost.conf; do
 done
 printf '%s\n' "$manual_stage" > "$PROG_PATH/.custom-config-transaction"
 chmod 0600 "$PROG_PATH/.custom-config-transaction"
-( set -x; adbyby_recover_custom_config_transaction ) || fail "interrupted transaction recovery failed"
+adbyby_recover_custom_config_transaction || fail "interrupted transaction recovery failed"
 for name in rules.txt blockip.conf adblack.conf adesc.conf; do
     [ "$(cat "$PROG_PATH/$name")" = "journal previous $name" ] || fail "$name journal restoration incorrect"
 done
