@@ -1064,6 +1064,23 @@ test_reserved_speed_flow_and_bits_are_rejected(void)
 	assert(!mtk_esw_link_mode_is_valid(0x80000000U));
 }
 
+static void
+test_bridge_wan_phy_restore_is_fail_closed_after_partial_transition(void)
+{
+	/* A failure before topology writes can restore PHYs best-effort. */
+	assert(mtk_esw_bridge_wan_power_restore_allowed(0, 0));
+	assert(mtk_esw_bridge_wan_power_restore_allowed(0, -EIO));
+	assert(mtk_esw_bridge_wan_power_restore_allowed(0, ETIMEDOUT));
+
+	/* Successful isolation may restore WAN service. */
+	assert(mtk_esw_bridge_wan_power_restore_allowed(1, 0));
+
+	/* Any partial topology failure keeps the external WAN PHYs quiesced. */
+	assert(!mtk_esw_bridge_wan_power_restore_allowed(1, -EIO));
+	assert(!mtk_esw_bridge_wan_power_restore_allowed(1, ETIMEDOUT));
+	assert(!mtk_esw_bridge_wan_power_restore_allowed(1, 1));
+}
+
 int
 main(void)
 {
@@ -1102,6 +1119,7 @@ main(void)
 	test_mdio_errors_are_preserved_and_positive_failures_become_eio();
 	test_forced_final_write_failure_is_not_hidden_after_delay();
 	test_invalid_io_and_boolean_arguments_are_rejected();
-	puts("MTK ESW link-mode and MAC-table MDIO policies: PASS");
+	test_bridge_wan_phy_restore_is_fail_closed_after_partial_transition();
+	puts("MTK ESW link-mode, MAC-table and bridge power-safety policies: PASS");
 	return 0;
 }

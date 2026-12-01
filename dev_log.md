@@ -1,3 +1,11 @@
+## 2026-12-01 — Keep WAN PHYs quiesced after incomplete MTK bridge isolation
+
+- `change_bridge_mode()` previously powered WAN PHYs back up after topology programming failed, including after `esw_mask_bridge_isolate()` or `esw_vlan_bridge_isolate()` had already changed part of the switch forwarding state. This could re-expose the external WAN link while VLAN/matrix/IGMP/MAC-table programming was incomplete.
+- The transition now distinguishes a PHY power-down failure (topology writes have not started, so best-effort power restoration is safe) from a failed isolation attempt (keep WAN PHYs down). Successful isolation still restores WAN service; bridge caches remain retryable after an error.
+- Added GNU89 policy regression coverage for pre-transition failure, successful transition, and negative/positive topology failures; updated the Switch CLI workflow source-order contract. This does not roll back already-applied VLAN/mask writes and does not claim LAN-side topology is fully transactional.
+- Previous exact-source XY-C1 #46552794858 on `c99668eb1b8de3482604501dbf1efdce35d01fd2` completed PASS: Build XY-C1, TRX verification and artifact upload succeeded; artifact `XY-C1-firmware-c99668eb1b8de3482604501dbf1efdce35d01fd2` (12,880,440 bytes; artifact id 15442476556). New bridge-source SHA requires new Switch CLI and XY-C1 Actions.
+- No local kernel compile, local regression run or physical-router L4 validation is claimed.
+
 ## 2026-11-30 — Prevent p910nd PID-file startup hangs on FIFOs
 
 - PID-file validation checked inode type only after opening; an unexpected FIFO at the PID path could block the daemon before the regular-file check. Open with `O_NONBLOCK` before `fstat`, and add a bounded child-process regression plus an exact source contract. Exact-head p910nd Actions pending.

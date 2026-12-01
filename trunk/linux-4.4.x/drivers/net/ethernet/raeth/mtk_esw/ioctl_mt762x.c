@@ -1578,6 +1578,7 @@ static int change_wan_lan_ports_power(u32 power_on, u32 is_wan,
 static int change_bridge_mode(u32 wan_bwan_isolation, u32 wan_bridge_mode)
 {
 	int i, bridge_changed, br_iso_changed, vlan_rule_changed, power_changed;
+	int isolation_attempted = 0;
 	int isolation_status, power_status = 0, restore_status, restore_changed = 0;
 	u32 previous_bridge_mode = g_wan_bridge_mode;
 	u32 previous_bwan_isolation = g_wan_bwan_isolation;
@@ -1618,6 +1619,11 @@ static int change_bridge_mode(u32 wan_bwan_isolation, u32 wan_bridge_mode)
 	}
 
 	if (power_status == 0) {
+		/*
+		 * From this point onward bridge/VLAN writes can partially change the
+		 * forwarding topology. Keep WAN PHYs down if any later stage fails.
+		 */
+		isolation_attempted = 1;
 		isolation_status = 0;
 		if (bridge_changed || br_iso_changed)
 			isolation_status = esw_mask_bridge_isolate(
@@ -1630,14 +1636,24 @@ static int change_bridge_mode(u32 wan_bwan_isolation, u32 wan_bridge_mode)
 		isolation_status = power_status;
 	}
 
-	/* A failed write may have reached the PHY before its MDIO timeout. */
+	/*
+	 * A failed power-down happens before topology writes and can be unwound.
+	 * After isolation writes start, however, re-enabling the external WAN PHYs
+	 * on error could expose a partially-applied VLAN/forwarding configuration.
+	 */
 	if (power_changed || power_status != 0) {
-		restore_status = change_wan_lan_ports_power(1, 1, &restore_changed);
-		if (isolation_status == 0 && restore_status != 0)
-			isolation_status = restore_status;
-		else if (restore_status != 0)
-			printk("%s: PHY power restore failed (status=%d)\n",
-			       __FUNCTION__, restore_status);
+		if (mtk_esw_bridge_wan_power_restore_allowed(
+				isolation_attempted, isolation_status)) {
+			restore_status = change_wan_lan_ports_power(1, 1, &restore_changed);
+			if (isolation_status == 0 && restore_status != 0)
+				isolation_status = restore_status;
+			else if (restore_status != 0)
+				printk("%s: PHY power restore failed (status=%d)\n",
+				       __FUNCTION__, restore_status);
+		} else {
+			printk("%s: keeping WAN PHYs powered down after incomplete bridge transition (status=%d)\n",
+			       __FUNCTION__, isolation_status);
+		}
 	}
 
 	if (isolation_status != 0) {

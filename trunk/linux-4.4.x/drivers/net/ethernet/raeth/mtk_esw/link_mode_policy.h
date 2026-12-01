@@ -471,4 +471,17 @@ mtk_esw_applied_value_commit(int status, unsigned int requested,
 	return 0;
 }
 
+/*
+ * Bridge/VLAN programming consists of multiple hardware writes. If it fails
+ * after isolation programming has started, do not re-enable WAN PHYs against
+ * a partially-applied forwarding topology. A power-down failure occurs
+ * before any topology write and can still be unwound safely.
+ */
+static inline int
+mtk_esw_bridge_wan_power_restore_allowed(int isolation_attempted,
+					int isolation_status)
+{
+	return !isolation_attempted || isolation_status == 0;
+}
+
 #endif /* MTK_ESW_LINK_MODE_POLICY_H */

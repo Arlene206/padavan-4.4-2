@@ -1,36 +1,34 @@
-# Current handoff — 2026-11-30
+# Current handoff — 2026-12-01
 
 ## Current repository state
-- Repository: `Arlene206/padavan-4.4-2`; live main at this checkpoint parent: `14d7442a0d3a42bf381fd97d8e94827c91485bab` (`test(rc): accept captured NAT helper status in source contract`).
-- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep it read-only.
-- Startup recovery and bootstrap/protocol/handoff reading were completed once in this continuing project. Do not repeat those completed audits.
-- The netfilter conntrack gate is implemented in `e1d82bf5ad4bd1a3251473fd02148fd79ddf3a48`; `6f053e714e7c6e62b23c2854afeb4ad0af920200` repaired the notification path list, router-mode source contract and initial handoff structure. `c99668e` updated the stale NAT-helper call-count contract.
+- Repository: `Arlene206/padavan-4.4-2`; implementation parent before this slice: `df93ce9022863d87b8566ef55d8e7c3a114033cd` (`fix(p910nd): avoid blocking on FIFO PID paths`).
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Keep read-only.
+- Bootstrap/protocol/handoff recovery was completed once. Do not repeat those completed audits.
+- Recent production source commits include Firewall VTS checked-read fail-closed `24e111fc18cb24d5989602721846407bb47c36ae` and PID 1 conntrack gate `e1d82bf5ad4bd1a3251473fd02148fd79ddf3a48`.
 
 ## Active task
-- The production conntrack gate and NAT-helper status checker correction are committed. On checker-fix SHA `c99668eb1b8de3482604501dbf1efdce35d01fd2`, Firewall Startup, USB modem identity, Process inventory and WAN route checks all PASS.
-- The active handoff phrase correction is committed in `14d7442a0d3a42bf381fd97d8e94827c91485bab`; exact AI handoff run #46552957489 PASS. The cross-session mandate explicitly requires one atomic main commit.
-- DDNSTO lifecycle #46552026058 first failed at the initial-start postcondition, but attempt 2 reran only that failed job on identical source SHA `e1d82bf5ad4bd1a3251473fd02148fd79ddf3a48` and PASSed. No source/test change was made; treat the first result as transient unless it recurs.
-- XY-C1 #46552794858 for product/checker SHA `c99668eb1b8de3482604501dbf1efdce35d01fd2` remains IN_PROGRESS. Do not claim Build/TRX/artifact PASS yet.
+- **MTK bridge isolation — do not re-enable WAN links after partial topology failure.** The old `change_bridge_mode()` best-effort powered WAN PHYs back up unconditionally after a topology error. If VLAN, port-matrix, IGMP or MAC-table programming had partially applied, that re-exposed the external WAN while isolation was incomplete.
+- This slice adds `mtk_esw_bridge_wan_power_restore_allowed()`: a failed WAN power-down before topology mutation may be unwound; after isolation writes start, any failure keeps WAN PHYs powered down. Successful transition still restores WAN service; bridge-mode software cache remains retryable. GNU89 regression and source-order workflow contract are updated.
+- This is fail-closed link quiescing, not full hardware rollback: already-applied VLAN/mask writes are not reversed, and LAN-side partial topology remains a known residual limitation.
 
 ## Verification boundary
-- On `6f053e714e7c6e62b23c2854afeb4ad0af920200`: PID 1 notification #46552362699, AI handoff #46552362378 and Router-mode update #46552362479 PASS. MiniUPnP select #46552362519, NFQUEUE/SSDP #46552362681, UDP #46552362414 and 802.1x #46552362604 PASS. Firewall #46552362475, USB modem #46552362481, Process inventory #46552362372 and XY-C1 #46552362493 failed on one stale shared NAT-helper source assertion; earlier C/runtime tests passed, while XY Build/TRX/artifact were skipped.
-- On checker-fix SHA `c99668eb1b8de3482604501dbf1efdce35d01fd2`: Firewall Startup #46552794746, USB modem identity #46552794824, Process inventory #46552794691 and WAN route #46552794984 PASS. MiniUPnP UDP #46552794874, NFQUEUE/SSDP #46552794802, select #46552794734 and 802.1x #46552794758 PASS. XY-C1 #46552794858 remains IN_PROGRESS; no Build/TRX/artifact result is claimed.
-- On current docs descendant `14d7442a0d3a42bf381fd97d8e94827c91485bab`: AI handoff #46552957489, MiniUPnP UDP #46552957548, NFQUEUE/SSDP #46552957559, select #46552957483 and 802.1x #46552957544 PASS. The descendant changes only handoff/dev-log text; XY-C1 #46552794858 remains validation for unchanged product SHA `c99668e`.
-- DDNSTO #46552026058 attempt 1 failed the initial-start postcondition; attempt 2 reran the same failed job on identical source SHA and PASSed. This alone does not establish a product defect or justify a DDNSTO code change.
-- No local checkout, local C compilation or local firmware build is claimed. Physical-router L4 remains NOT VERIFIED.
+- Exact source/checker SHA `c99668eb1b8de3482604501dbf1efdce35d01fd2`: XY-C1 #46552794858 completed SUCCESS. Step 43 Build XY-C1 PASS, step 44 TRX verification PASS, step 45 artifact upload PASS. Artifact id `15442476556`, name `XY-C1-firmware-c99668eb1b8de3482604501dbf1efdce35d01fd2`, size 12,880,440 bytes, not expired. This validates that earlier source SHA, not this MTK change.
+- Prior Firewall VTS exact-SHA workflow #46550876213 PASS; PID 1 notification/conntrack policy #46552362699 PASS with GNU89, ASan and UBSan. DDNSTO #46552026058 attempt 1 failed its startup postcondition; attempt 2 rerunning the same failed job on identical SHA PASSed.
+- The current parent `df93ce9022863d87b8566ef55d8e7c3a114033cd` adds p910nd FIFO PID-path safety and does not touch MTK ESW files.
+- No local kernel compile, local host test, or physical-router L4 validation is claimed. The new Switch CLI and XY-C1 Actions must validate this slice's SHA.
 
 ## Exact first action for the next GPT
-1. Refresh live main and poll exact-source XY-C1 run #46552794858. Confirm Build, TRX verification and artifact upload all PASS before claiming firmware L3; verify artifact metadata and source SHA.
-2. Check newly triggered current-head Actions for unexpected failures. DDNSTO attempt 2 passed on the same SHA, so investigate further only if its bounded lifecycle test fails again.
-3. Continue with the next concrete userland stability/security defect, add focused regression coverage, and publish one atomic main commit. Pending unrelated Actions do not block independent work.
+1. Refresh live main and exact-SHA Actions for this MTK bridge fail-closed commit. Inspect Switch CLI GNU89/ASan/UBSan test and embedded source contract, then XY-C1 Build, TRX verification and artifact upload.
+2. If either fails, inspect the first failing job step and fix only the demonstrated cause. Do not restore unconditional WAN power-up after isolation failure.
+3. Next substantial MTK ESW task: a hardware snapshot/rollback strategy for partial VLAN/mask/IGMP writes. Do not claim full rollback is solved; preserve safe WAN-link quiescing.
 
 ## Mandatory handoff checkpoint
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all facts and the first action remain accurate, explicitly conclude the check with no file change and no commit.
 
 ## Constraints
-- Do not modify the frozen backup branch.
-- Do not force-push, publish partial multi-file commits or infer PASS from PENDING/CANCELLED runs.
-- Prefer source fixes and regression tests over repeated analysis, audits or documentation-only churn.
+- Keep frozen backup read-only.
+- Never force-push, publish partial multi-file commits or infer PASS from PENDING/CANCELLED.
+- Prefer implementation and focused regressions over repeated audits or documentation-only work.
 
 # Cross-session execution mandate
-Continue the same implementation stream across GPT conversations. For each logical source/test/workflow slice, publish one atomic main commit after creating all blobs, one complete Git tree and one commit parented to live main; update main with `force:false` and `expected_sha`. Before context exhaustion, finish the safe slice, verify exact-SHA Actions and leave the next GPT a precise first action. Do not ask the user what to do next.
+Continue the same implementation stream across GPT conversations. For each logical source/test/workflow slice, create all blobs, one complete Git tree and one atomic main commit parented to live main; advance main with `force:false` and `expected_sha`. Before context exhaustion, finish the safe slice, verify exact-SHA Actions, and leave a precise next task. Do not ask the user what to do next.
