@@ -48,6 +48,7 @@ test_symlink_rejected()
 	test_name="$2"
 	test_sentinel="$test_root/$test_name.sentinel"
 	printf 'sentinel-%s\n' "$test_name" > "$test_sentinel"
+	rm -f "$test_target"
 	ln -s "$test_sentinel" "$test_target"
 	host_config_before=$(cat "$ADBYBY_HOSTS_CONFIG_FILE")
 	if add_dns; then fail "$test_name symlink was accepted"; fi
