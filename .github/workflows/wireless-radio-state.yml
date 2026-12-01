@@ -1414,7 +1414,7 @@ jobs:
           assert rt_publish in nmi
           assert "if(mlme_status!=0)" in nmi
           assert rt_publish_result in nmi
-          assert "2.4GHz AP startup could not publish MLME radio state" in nmi
+          assert "2.4GHz AP startup could not publish MLME radio state" in rt
           assert nmi.index(rt_publish) < nmi.index(rt_publish_result)
           assert "return-guest_status;" in nmi
 

@@ -1,3 +1,10 @@
+## 2026-12-01 — Normalize wireless MLME log-source contract
+
+- The exact wireless workflow #46619994320 on source/test SHA `9dbe27efe9e3076271c2449d8065c7d7c86a5074` passed the GNU89 runtime/policy test but its guest-schedule checker failed on one newly added log-string assertion: `nmi` is whitespace-compacted, whereas the assertion searched for a string containing spaces.
+- Correct the checker to inspect raw `rt` source for the diagnostic string. Production status aggregation and the other checker assertions passed up to this final contract.
+- AI #46619994785 and the listed MiniUPnP/watchdog/iNIC/802.1x workflows PASS; Process/NVRAM/XY-C1 still running at the checkpoint. Exact wireless rerun pending; no L3/L4 claim.
+---
+
 ## 2026-12-01 — Propagate wireless AP MLME NVRAM publication failures
 
 - `mlme_state_wl()` and `mlme_state_rt()` return `nvram_set_int()` status. The 5GHz AP startup and non-RT3352 2.4GHz AP startup paths ignored those returns, allowing a failed `mlme_radio_*` state write to be reported as successful startup.

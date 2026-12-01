@@ -93,28 +93,24 @@
 
 ## Active task
 
-### Propagate wireless AP MLME state-publication failures
+### Rerun wireless AP MLME publication status propagation after checker normalization
 
-- Confirmed two dropped-result paths in `net_wifi.c`: `start_wifi_ap_wl()` and the non-RT3352 branch of `start_wifi_ap_rt()` called `mlme_state_*()`, which returns `nvram_set_int()` status, but discarded it. Both callers could report startup success while the requested MLME state failed to persist.
-- THIS source slice captures each status, logs failures and feeds it through `wireless_radio_status_success()` + sticky `wireless_radio_startup_status()`; startup now returns incomplete when the state write fails while still attempting independent interface setup. RT3352 iNIC path was already checking publication and is unchanged.
-- Added a GNU89 policy regression showing a failed MLME publish stays failed after later successful interface steps, and extended the wireless source checker to pin both production callsites and ordering.
-- Parent main `b0222a89528b1a7cecf4b03d742a8c24f6faba5e`; exact Wireless/Process/AI and XY-C1 Actions pending after commit. No L3 claim until Build + TRX + artifact pass on one production-input SHA.
-- Previous ZeroTier cleanup L2 and AI docs PASS on source SHA `b585247600a815618ef1d040dd2a5f48083a093a`; ZeroTier, AI, Process inventory and WAN route #46618240040/#46618240013/#46618239997/#46618239992 all PASS. XY-C1 #46618240325 was still building at last poll.
-- VSFTPD ptrace ECHILD is independently L3 on `41fc5b70a2d630cb89f870d2026e96ea24177bd9`: VSFTPD, Process, NVRAM and XY-C1 Build/TRX/artifact passed on that exact source SHA. Do not attribute its firmware result to this wireless slice.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged; hardware L4 remains NOT VERIFIED.
+- Source/test commit `9dbe27efe9e3076271c2449d8065c7d7c86a5074` implements the fix: 5GHz AP and non-RT3352 2.4GHz AP startup now log and aggregate `mlme_state_*` NVRAM-write failures into the sticky startup result. The RT3352 iNIC path was already checked.
+- GNU89 wireless radio policy compile/test passed in run #46619994320. Its guest-schedule source-contract step failed at the new 2.4GHz log assertion because it searched for a space-separated message in `nmi`, which had already been whitespace-compacted. The production contract assertions immediately before it passed; change the message assertion to inspect raw `rt` source and rerun.
+- AI docs #46619994785, MiniUPnP NFQUEUE #46619994410, MiniUPnP UDP #46619994543, MiniUPnP select #46619994285, watchdog #46619994323, iNIC signal #46619994229 and 802.1x #46619994280 PASS on `9dbe27...`. Process inventory/regression, NVRAM, HTTPD, USB identity, wireless marker and XY-C1 were still running at the last poll.
+- No L3 claim until XY-C1 Build, TRX verification and artifact upload pass on the same production-input SHA. Frozen backup remains unchanged; hardware L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- Wireless MLME publish status fix is awaiting exact-head Actions.
-- ZeroTier source SHA `b585247600a815618ef1d040dd2a5f48083a093a`: ZeroTier #46618240040, AI #46618240013, Process #46618239997 and WAN route #46618239992 PASS; XY-C1 #46618240325 remained in Build with TRX/artifact pending at the last check.
-- VSFTPD source SHA `41fc5b70a2d630cb89f870d2026e96ea24177bd9`: VSFTPD #46616480447, Process #46616480619, NVRAM #46616481327 and XY-C1 #46616480702 Build/TRX/artifact PASS.
-- No L3/L4 claim for the current wireless source SHA.
+- Wireless source/test SHA `9dbe27efe9e3076271c2449d8065c7d7c86a5074`: workflow #46619994320 runtime/compile step PASS; guest schedule checker failed only at the whitespace-sensitive log assertion described above. Checker correction child commit pending exact rerun.
+- AI #46619994785 PASS. MiniUPnP NFQUEUE #46619994410, UDP #46619994543, select #46619994285, watchdog #46619994323, iNIC #46619994229 and 802.1x #46619994280 PASS.
+- Other concurrent exact-head Actions were in progress at last poll; no L3/L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head wireless-radio-state workflow and Process inventory for this MLME publish status propagation; repair any stale checker expectation or real failure.
-2. Inspect XY-C1 on the wireless source SHA through Build, TRX verification and artifact upload before making any L3 claim.
-3. Continue the next independent P1 source defect; do not repeat the completed VSFTPD or ZeroTier slices, and keep the frozen backup unchanged.
+1. Inspect the wireless-radio-state rerun after the raw-source assertion correction; repair any next genuine stale assertion or source/test failure.
+2. Inspect Process inventory and NVRAM Actions on the corrected source SHA; continue independent work while XY-C1 builds.
+3. Confirm Build XY-C1, TRX verification and artifact upload on one production-input SHA before reporting L3. Preserve frozen backup unchanged.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 
