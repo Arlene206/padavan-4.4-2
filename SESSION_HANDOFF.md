@@ -6,14 +6,14 @@
 - Frozen backup branch backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only and untouched.
 - Startup protocol and handoff recovery are complete. Continue on main with complete-tree atomic commits; no side branches, PRs or force pushes.
 - The latest docs-only main SHA b2eb1cf927a9595b683b20344adcfe16f1d27aa4 passed AI handoff contract #46568774982. Its MiniUPnP UDP #46568774973, NFQUEUE #46568775057, select bounds #46568775106 and 802.1x #46568774963 checks also passed.
-- The first exact-head p910nd run #46569724078 failed in the new integration fixture: the planted symlink used p9100, but LOCKFILE formats as /p910%cd and resolves to p9100d. The test now targets the real lock path and the checker pins this mapping. The fixture correction is pending exact-head reruns.
+- The first exact-head p910nd run #46569724078 failed in the new integration fixture: the planted symlink used p9100, but LOCKFILE formats as /p910%cd and resolves to p9100d. The test now targets the real lock path and the checker pins this mapping. The fixture correction was validated by the p910nd run #46569927247 integration step: the lock symlink refusal, /dev/null success and /dev/full write-failure cases all passed. The same job then failed in a source-checker assertion that expected whitespace-stripped text in main_compact, although main_compact deliberately preserves single spaces; the checker expression is corrected here. Exact-head p910nd and AI reruns are pending.
 
 ## Active task — p910nd inetd one-job result propagation
 
 - Found that one_job() was declared void and discarded the result of get_lock(), copy_stream() and close(lp). The top-level main() then returned 0 for every inetd-mode job, including singleton-lock refusal, failed printer writes and close errors. This hid failures from inetd/supervisors and falsely reported successful printing.
 - one_job() now returns failure for lock acquisition, stream transfer or printer-close failure, preserving the first meaningful errno across logging and cleanup. The inetd dispatch maps that result to process exit status 1; standalone server behavior is unchanged.
 - Added a real integration regression: execute p910nd in inetd mode with a connected TCP socket on stdin, isolate the lock directory under the test temp directory, verify a planted lock symlink produces nonzero status, verify /dev/null printing succeeds, and verify /dev/full write failure produces nonzero status. This tests the real dispatcher rather than a policy-only surrogate.
-- The existing p910nd workflow already path-filters the changed source, test script and checker for push and PR; the new integration cases run in that workflow. The initial integration job #142377553366 failed only at the incorrect symlink fixture path; no source compile or sanitizer failure was reported.
+- The existing p910nd workflow already path-filters the changed source, test script and checker for push and PR; the new integration cases run in that workflow. The first integration job #142377553366 failed on the lock-path fixture. After correcting the fixture, integration job #142378247308 passed all three runtime cases but exposed the checker whitespace expectation; no source compile, sanitizer or runtime integration failure remains reported.
 
 ## Verification boundary
 
@@ -26,7 +26,7 @@
 
 ## Exact first action for the next GPT
 
-1. Refresh live main and inspect the exact-head p910nd bidirectional SIGPIPE workflow, including the corrected p9100d lock-symlink fixture. If it fails again, inspect the failing step and repair the concrete issue.
+1. Refresh live main and inspect the exact-head p910nd workflow after the checker whitespace fix. The lock-failure, success and printer-write-failure runtime cases already passed; investigate any new checker or integration regression on its exact SHA.
 2. Inspect exact-head AI handoff and XY-C1 Actions. Require Build XY-C1, TRX verification and artifact upload on the exact production SHA before recording L3.
 3. Re-poll UDPXY XY-C1 #46568436559 on its own source SHA; do not infer its completion from the later docs-only main head or the already-passing 805c firmware run.
 

@@ -1,3 +1,8 @@
+## 2026-12-01 — Fix p910nd source-checker whitespace expectation
+
+- Exact-head p910nd run #46569927247 on `d50ddcd860fd4d28aa009d3a7e75c676f9d55abc` passed the new real inetd runtime integration: the planted lock symlink failed the job, `/dev/null` succeeded, and `/dev/full` failed the job.
+- The run then failed only in a checker assertion: `main_compact = compact(main)` normalizes whitespace to single spaces, but the new assertion expected a fully whitespace-stripped token. Corrected the expectation to match the checker's actual normalization. The next exact-head p910nd and AI runs are pending; XY-C1 run #46569724153 for production SHA `a4fe63c952aeec358d1e07b706663b6a963f8af5` was still in progress at last poll.
+
 ## 2026-12-01 — Correct p910nd inetd integration lock fixture
 
 - Exact-head p910nd run #46569724078 failed at the first new integration assertion because the fixture planted a symlink at p9100, while production LOCKFILE is formatted as /p910%cd and resolves to p9100d. The source change compiled and the pre-existing GNU89/Werror/ASan/UBSan policy binary passed before that assertion.

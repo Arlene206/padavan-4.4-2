@@ -402,7 +402,7 @@ assert "saved_errno=errno?errno:EIO;" in one_job
 assert "if(close(lp)<0&&saved_errno==0)" in one_job
 assert "errno=saved_errno;return-1;" in one_job
 assert "return0;" in one_job
-assert "returnone_job(lpnumber)<0?1:0;" in main_compact
+assert "return one_job(lpnumber) < 0 ? 1 : 0;" in main_compact
 integration_script = (ROOT / "scripts/test_p910nd_sigpipe.sh").read_text()
 for marker in (
     "LOCKFILE_DIR",
