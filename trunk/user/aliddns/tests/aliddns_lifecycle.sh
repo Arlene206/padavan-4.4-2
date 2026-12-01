@@ -350,7 +350,7 @@ fi
 # A hard-linked file must be rejected before redirection truncates its victim.
 HARDLINK_TARGET="$TEST_DIR/restart-lock-hardlink-target"
 HARDLINK_LOCK="$TEST_DIR/restart-lock-hardlink"
-printf '%s\\n' protected > "$HARDLINK_TARGET"
+printf '%s\n' protected > "$HARDLINK_TARGET"
 ln "$HARDLINK_TARGET" "$HARDLINK_LOCK"
 if aliddns_restart_lock_write "$HARDLINK_LOCK" 19; then
 	echo "AliDDNS overwrote a hard-linked retry lock" >&2
