@@ -18,14 +18,14 @@
 
 ## Verification boundary
 
-- Exact SHA `0573eefb859135f4af9c1d2af2a3566638d4a621`: UDPXY select-fd regression #46568436797 PASS; UDPXY status-page send regression #46568436535 PASS; Process inventory #46568436741 PASS. AI handoff #46568436537 failed only because the handoff used `documentation edit` instead of the checker-required literal `document edit`; this docs-only commit restores the exact governance phrase, and its AI rerun is pending. XY-C1 #46568436559 remains in progress; inspect Build, TRX and artifact stages on that exact production SHA.
+- Exact SHA `0573eefb859135f4af9c1d2af2a3566638d4a621`: UDPXY select-fd regression #46568436797 PASS; UDPXY status-page send regression #46568436535 PASS; Process inventory #46568436741 PASS. AI handoff #46568436537 failed on the exact governance phrase and #46568619190 then exposed a second literal-contract mismatch: the first-action heading was plural. This correction restores the exact singular heading; a new exact-head AI result is pending. XY-C1 #46568436559 remains in progress; inspect Build, TRX and artifact stages on that exact production SHA.
 - Parent SHA `805c5e7032eb3a4b4351b2700e08d862c62e51b8`: Process inventory #46567477045 PASS, AI handoff #46567477178 PASS, NVRAM audit #46567476960 PASS, MiniUPnP UDP #46567477070 PASS, MiniUPnP NFQUEUE #46567476944 PASS, MiniUPnP select descriptors #46567477067 PASS and 802.1x event-loop #46567476927 PASS.
 - Parent XY-C1 #46567476963 is still building; Build XY-C1 active, TRX check/artifact upload pending. This production-source descendant requires a new exact-head XY-C1 Build/TRX/artifact run.
 - Ancestor shared waitfor descriptor guard commit `1595ec5eca0e2253c52d58e6e766d146c4a865d2`: Process #46566913337 PASS and AI #46566912969 PASS; XY-C1 #46566913067 was still in progress at last poll. This evidence remains tied to that ancestor.
 - LAN-auth bounded read-EINTR commit `805c5e7032eb3a4b4351b2700e08d862c62e51b8`: Process and AI handoff checks pass on this parent, but parent XY-C1 remains pending as above.
 - No physical-router L4 validation is claimed.
 
-## Exact first actions for the next GPT
+## Exact first action for the next GPT
 
 1. Refresh live `main` and inspect the exact-head `UDPXY select descriptor bounds regression` run, including the fd-0 policy executable and Python integration contract. If it fails, inspect the causal job log and fix the specific failing assertion or build.
 2. Inspect exact-head AI handoff and XY-C1 Actions for the fd-0 source commit. Require Build XY-C1, TRX verification and artifact upload on the same production SHA before claiming L3; do not transfer the in-progress result from parent `805c5e7032eb3a4b4351b2700e08d862c62e51b8`.

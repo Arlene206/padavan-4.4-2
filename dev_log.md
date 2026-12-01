@@ -1,3 +1,8 @@
+## 2026-12-01 — Restore AI handoff's exact first-action heading
+
+- After the exact governance phrase correction, AI handoff run #46568619190 on `8371d0209ae77ac8e0348e3a38718ea97338d58b` exposed a second handoff-contract mismatch: the heading used “Exact first actions” while the checker requires `## Exact first action for the next GPT`. Restored the singular required heading; no source behavior changed.
+- The UDPXY select-fd regression #46568436797, UDPXY status-page send regression #46568436535 and Process inventory #46568436741 passed on source SHA `0573eefb859135f4af9c1d2af2a3566638d4a621`. That exact SHA's XY-C1 #46568436559 was still in progress at last poll; require Build/TRX/artifact before L3.
+
 ## 2026-12-01 — Restore exact AI handoff checkpoint contract wording
 
 - Exact-head AI handoff run #46568436537 on source commit `0573eefb859135f4af9c1d2af2a3566638d4a621` failed only because the handoff said “a documentation edit is conditional”; the governance checker requires the exact phrase “a document edit is conditional”. Restored the required sentence without changing the checkpoint policy.
