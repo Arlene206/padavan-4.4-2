@@ -3274,8 +3274,10 @@ jobs:
           assert "chmod(directory, 0755)" in helper
           assert "mkstemp(staging)" in helper and "rename(staging, path)" in helper
           assert "fchmod(fd, 0644)" in helper
-          assert 'fopen(node_fname, "r")' in reader
+          assert "modem_node_file_read_identity_ex(" in reader
+          assert 'fopen(node_fname, "r")' not in reader
           assert 'fopen(node_fname, "r+")' not in reader
+          assert "test_modem_node_parser_rejects_unknown_fields" in regression
           assert 'get_modem_node_by_usb_identity("ttyUSB", ndis_port_id, devnum)' in reader
           wdm_start = hotplug.index("mdev_wdm_main(")
           net_start = hotplug.index("int mdev_net_main(", wdm_start)

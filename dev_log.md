@@ -1,3 +1,11 @@
+## 2026-12-01 — Align HTTPD modem staging checker with shared metadata reader
+
+- USB modem WDM/NDIS workflow #46697595606 passed on source SHA `66acf84a3035812be001469ae00a4689887365f5`, including GNU89/ASan/UBSan tests and the updated USB identity source contract. WAN DHCP callback #46697595475, Process inventory #46697595159 and AI handoff #46697595217 also passed on that exact SHA.
+- HTTPD security run #46697595183 failed at step 22 after its independent inline checker still required `fopen(node_fname, "r")` in `usb_modem.c`. The same step's C metadata regression and source contract had already passed. This is a stale checker expectation from the now-removed stdio bypass, not a product-source test failure.
+- Updated the HTTPD checker to require the common hardened `modem_node_file_read_identity_ex()` API and explicitly prohibit the old stdio reader; it also checks the unknown-key regression. Exact-head rerun pending. Process umbrella #46697595296 and NVRAM #46697595208 were still running, and XY-C1 #46697595444 was in progress at last poll.
+
+---
+
 ## 2026-12-01 — Route USB modem identity discovery through the hardened metadata reader
 
 - `find_modem_node_by_usb_identity()` had a second `fopen()/fgets()` parser despite `modem_node_file_read_identity_ex()` already providing descriptor-relative `openat(O_NOFOLLOW|O_NONBLOCK)`, directory/file identity checks, a 127-byte cap, strict schema validation and bounded EINTR retries. This duplicate path could follow a link, block on a FIFO, or consume unbounded metadata; it also swallowed corrupt-record errors and allowed the preferred-to-fallback scan to continue.
