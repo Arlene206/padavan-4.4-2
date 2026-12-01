@@ -5,12 +5,37 @@
 #include <string.h>
 
 /* sleep(3) returns the unslept seconds when a signal interrupts it. */
-static inline void
+#define XL2TPD_START_MAX_DELAY_INTERRUPTS 8U
+
+static inline int
 xl2tpd_start_policy_wait_full_delay(unsigned int seconds,
 				     unsigned int (*sleep_fn)(unsigned int))
 {
-	while (seconds != 0)
-		seconds = sleep_fn(seconds);
+	unsigned int interruptions = 0;
+
+	if (seconds == 0)
+		return 0;
+	if (!sleep_fn) {
+		errno = EINVAL;
+		return -1;
+	}
+	while (seconds != 0) {
+		unsigned int remaining = sleep_fn(seconds);
+
+		if (remaining > seconds) {
+			errno = EIO;
+			return -1;
+		}
+		seconds = remaining;
+		if (seconds != 0) {
+			if (interruptions >= XL2TPD_START_MAX_DELAY_INTERRUPTS) {
+				errno = EINTR;
+				return -1;
+			}
+			interruptions++;
+		}
+	}
+	return 0;
 }
 
 /* NVRAM setters use zero for success; retain close/ioctl errors on failure. */

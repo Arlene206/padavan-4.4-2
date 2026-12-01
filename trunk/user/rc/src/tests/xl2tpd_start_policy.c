@@ -19,6 +19,21 @@ mock_interrupted_sleep(unsigned int seconds)
 	return wait_sleep_results[index];
 }
 
+static unsigned int wait_unbounded_sleep_calls;
+
+static unsigned int
+mock_always_interrupted_sleep(unsigned int seconds)
+{
+	wait_unbounded_sleep_calls++;
+	return seconds;
+}
+
+static unsigned int
+mock_invalid_sleep(unsigned int seconds)
+{
+	return seconds + 1U;
+}
+
 static int
 test_wait_full_delay_resumes_remaining_seconds(void)
 {
@@ -27,14 +42,39 @@ test_wait_full_delay_resumes_remaining_seconds(void)
 	wait_sleep_arguments[1] = 0;
 	wait_sleep_arguments[2] = 0;
 
-	xl2tpd_start_policy_wait_full_delay(3U, mock_interrupted_sleep);
+	CHECK(xl2tpd_start_policy_wait_full_delay(
+		3U, mock_interrupted_sleep) == 0);
 	CHECK(wait_sleep_calls == 3U);
 	CHECK(wait_sleep_arguments[0] == 3U);
 	CHECK(wait_sleep_arguments[1] == 2U);
 	CHECK(wait_sleep_arguments[2] == 1U);
 
-	xl2tpd_start_policy_wait_full_delay(0U, mock_interrupted_sleep);
+	CHECK(xl2tpd_start_policy_wait_full_delay(
+		0U, mock_interrupted_sleep) == 0);
 	CHECK(wait_sleep_calls == 3U);
+	return 0;
+}
+
+static int
+test_wait_full_delay_bounds_repeated_interruptions(void)
+{
+	wait_unbounded_sleep_calls = 0;
+	errno = 0;
+	CHECK(xl2tpd_start_policy_wait_full_delay(
+		1U, mock_always_interrupted_sleep) == -1);
+	CHECK(errno == EINTR);
+	CHECK(wait_unbounded_sleep_calls ==
+	      XL2TPD_START_MAX_DELAY_INTERRUPTS + 1U);
+
+	errno = 0;
+	CHECK(xl2tpd_start_policy_wait_full_delay(1U, NULL) == -1);
+	CHECK(errno == EINVAL);
+
+	errno = 0;
+	CHECK(xl2tpd_start_policy_wait_full_delay(
+		1U, mock_invalid_sleep) == -1);
+	CHECK(errno == EIO);
+	CHECK(xl2tpd_start_policy_wait_full_delay(0U, NULL) == 0);
 	return 0;
 }
 
@@ -257,6 +297,7 @@ main(void)
 {
 	CHECK(test_runtime_marker_write_status() == 0);
 	CHECK(test_wait_full_delay_resumes_remaining_seconds() == 0);
+	CHECK(test_wait_full_delay_bounds_repeated_interruptions() == 0);
 	CHECK(test_detached_xl2tpd_requires_confirmed_running_child() == 0);
 	CHECK(test_detached_xl2tpd_absence_times_out() == 0);
 	CHECK(test_detached_xl2tpd_unknown_and_wait_failures_fail_closed() == 0);

@@ -266,3 +266,40 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/rc-io-retry-policy
       - name: Verify VPN lifecycle serialization and caller integration
         run: python3 scripts/check_vpn_server_lifecycle.py
+
+      - name: Verify rp-L2TP startup delay is bounded and rolls back on failure
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          policy = Path("trunk/user/rc/src/xl2tpd_start_policy.h").read_text()
+          tests = Path("trunk/user/rc/src/tests/xl2tpd_start_policy.c").read_text()
+          source = Path("trunk/user/rc/src/net_ppp.c").read_text()
+
+          def body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for end in range(brace, len(text)):
+                  if text[end] == "{":
+                      depth += 1
+                  elif text[end] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:end]
+              raise AssertionError("unterminated " + signature)
+
+          wait = body(policy, "xl2tpd_start_policy_wait_full_delay(")
+          assert "XL2TPD_START_MAX_DELAY_INTERRUPTS 8U" in policy
+          assert "if (remaining > seconds)" in wait
+          assert "errno = EINTR;" in wait
+          assert "test_wait_full_delay_bounds_repeated_interruptions" in tests
+          assert "mock_always_interrupted_sleep" in tests
+
+          start = body(source, "start_rpl2tp(int unit)")
+          assert "if (xl2tpd_start_policy_wait_full_delay(1, sleep) != 0)" in start
+          assert "kill_services(svcs_l2tp, 5, 1)" in start
+          assert start.index("kill_services(svcs_l2tp, 5, 1)") < start.index('eval("/usr/sbin/l2tp-control"')
+          assert "errno = saved_errno;" in start
+          print("rp-L2TP bounded startup delay and daemon rollback contract: PASS")
+          PY

@@ -843,10 +843,26 @@ start_rpl2tp(int unit)
 		return status;
 	}
 
-	/* sleep(3) returns the unslept seconds when a signal interrupts it.
-	 * Resume the remainder before issuing the dependent start-session command.
+	/* A persistent signal storm must not hold rc indefinitely. If the
+	 * required startup delay cannot complete, stop only the daemon launched
+	 * above and preserve the interruption error for the caller.
 	 */
-	xl2tpd_start_policy_wait_full_delay(1, sleep);
+	if (xl2tpd_start_policy_wait_full_delay(1, sleep) != 0) {
+		char *svcs_l2tp[] = { "l2tpd", NULL };
+		int stop_status;
+
+		saved_errno = errno ? errno : EIO;
+		logmessage(LOGNAME,
+			   "rp-l2tp startup delay interrupted repeatedly; stopping newly launched daemon (errno=%d)",
+			   saved_errno);
+		stop_status = kill_services(svcs_l2tp, 5, 1);
+		if (stop_status != 0)
+			logmessage(LOGNAME,
+				   "rp-l2tp daemon rollback after startup-delay failure was incomplete (status=%d)",
+				   stop_status);
+		errno = saved_errno;
+		return -1;
+	}
 	status = eval("/usr/sbin/l2tp-control", "start-session 0.0.0.0");
 	if (xl2tpd_start_policy_rpl2tp_failure_requires_cleanup(status)) {
 		char *svcs_l2tp[] = { "l2tpd", NULL };
