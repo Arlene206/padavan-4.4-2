@@ -11,6 +11,7 @@ RED_SOCKS_PROC_ROOT="${RED_SOCKS_PROC_ROOT:-/proc}"
 REDSOCKS_DIR="$STORAGE_DIR/$BINARY_NAME"
 REDSOCKS_CONF="$REDSOCKS_DIR/$BINARY_NAME.conf"
 CNZONE_FILE="$REDSOCKS_DIR/cn.zone"
+CNZONE_URL="https://www.ipdeny.com/ipblocks/data/countries/cn.zone"
 CHAIN_NAME="REDSOCKS"
 SET_NAME="china"
 LOCK="/tmp/set_lock"
@@ -573,7 +574,7 @@ func_iptables()
 			logger -t "$BINARY_NAME" "cannot reserve private country-zone staging file"
 			return 1
 		fi
-		if wget -O "$zone_tmp" http://www.ipdeny.com/ipblocks/data/countries/cn.zone; then
+		if wget -O "$zone_tmp" "$CNZONE_URL"; then
 			:
 		else
 			wget_status=$?

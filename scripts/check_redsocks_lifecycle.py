@@ -174,7 +174,10 @@ require('redsocks_config_paths_validate' in firewall and
         'if [ -L "$CNZONE_FILE" ]' in firewall and
         'if zone_tmp=$(redsocks_create_zone_stage); then' in firewall and
         'mktemp' not in firewall and
-        'wget -O "$zone_tmp"' in firewall and
+        'CNZONE_URL="https://www.ipdeny.com/ipblocks/data/countries/cn.zone"' in SOURCE and
+        'http://www.ipdeny.com/ipblocks/data/countries/cn.zone' not in SOURCE and
+        '--no-check-certificate' not in SOURCE and
+        'wget -O "$zone_tmp" "$CNZONE_URL"' in firewall and
         'mv -f "$zone_tmp" "$CNZONE_FILE"' in firewall and
         firewall.index('wget -O "$zone_tmp"') < firewall.index('mv -f "$zone_tmp" "$CNZONE_FILE"') <
         firewall.index('func_clean || return $?') < firewall.index('func_save || return $?'),

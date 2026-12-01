@@ -501,7 +501,7 @@ printf '%s\n' 'nat|PREROUTING -p tcp -j REDSOCKS' >> "$TEST_IPTABLES_RULES"
 printf '%s\n' 'REDSOCKS' >> "$TEST_IPTABLES_CHAINS"
 COUNTRY_ZONE_WGET_CALLS=0
 wget() {
-  [[ "$1" == "-O" && "$3" == "http://www.ipdeny.com/ipblocks/data/countries/cn.zone" ]] || return 97
+  [[ "$1" == "-O" && "$3" == "https://www.ipdeny.com/ipblocks/data/countries/cn.zone" ]] || return 97
   local output="$2"
   COUNTRY_ZONE_WGET_CALLS=$((COUNTRY_ZONE_WGET_CALLS + 1))
   if [[ "$COUNTRY_ZONE_WGET_CALLS" == 1 ]]; then

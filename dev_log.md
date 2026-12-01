@@ -1,3 +1,7 @@
+## 2026-12-01 — Protect Redsocks country-zone downloads with verified HTTPS
+
+- The firewall bypass set was fetched over plaintext HTTP, allowing an on-path attacker to replace the country CIDR list before it was imported into ipset. The fixed IPdeny endpoint now uses HTTPS. XY-C1 enables OpenSSL-backed BusyBox wget with certificate verification and includes the OpenSSL executable; regressions pin the HTTPS URL and reject plaintext or certificate-verification bypass. Exact-head Redsocks Actions pending.
+
 ## 2026-12-01 — Keep WAN PHYs quiesced after incomplete MTK bridge isolation
 
 - `change_bridge_mode()` previously powered WAN PHYs back up after topology programming failed, including after `esw_mask_bridge_isolate()` or `esw_vlan_bridge_isolate()` had already changed part of the switch forwarding state. This could re-expose the external WAN link while VLAN/matrix/IGMP/MAC-table programming was incomplete.
@@ -8,7 +12,7 @@
 
 ## 2026-11-30 — Prevent p910nd PID-file startup hangs on FIFOs
 
-- PID-file validation checked inode type only after opening; an unexpected FIFO at the PID path could block the daemon before the regular-file check. Open with `O_NONBLOCK` before `fstat`, and add a bounded child-process regression plus an exact source contract. Exact-head p910nd Actions pending.
+- PID-file validation checked inode type only after opening; an unexpected FIFO at the PID path could block the daemon before the regular-file check. `O_NONBLOCK` is now set before `fstat`, with a bounded child-process regression and exact source contract. Exact-head P910ND run #46554776537 on this commit passed its GNU89 ASan/UBSan socket regression and source-contract job.
 
 ## 2026-11-30 — Confirm AI handoff and same-SHA DDNSTO retry; refresh build checkpoint
 
