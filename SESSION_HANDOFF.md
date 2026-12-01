@@ -1,72 +1,44 @@
 # Current handoff — 2026-12-01
 
-## Current repository state
+## Repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; implementation parent before this slice: `7981354034a976ee8b888bbca373aee1065bbc8c` (`test(busybox): encode GNU tar extension terminators correctly`).
+- Repository: `Arlene206/padavan-4.4-2`. Current parent SHA before the FRP identity slice: `71d81d1e703dc97a94eabfa23a9d1658c1d10c6c`.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and untouched.
-- Startup protocol recovery is complete. Continue only on `main`; use complete-tree atomic commits and expected-SHA non-forced ref updates. No side branches, PRs or force pushes.
-- Exact-head corrected BusyBox fixture SHA `7981354034a976ee8b888bbca373aee1065bbc8c`: Process #46574472150 and storage-hotplug #46574472183 were IN_PROGRESS at slice creation. The prior SHA `9e1a09e4992dbf8f05e2037ee496e63a78c60856` storage run #46574305595 failed in a newly added GNU long-hardlink test because it used a two-byte `\\0` padding string; current main corrects it to the one-byte NUL escape. Do not infer a pass before exact-head rerun finishes.
-- Parent SHA `92b292030b19fcd206d0186badda175c7c20cbfe`: Process #46573705595, NVRAM #46573705619 and storage-hotplug #46573705522 PASS; XY-C1 #46573705677 was IN_PROGRESS at last poll.
-- RStats speed-ring catch-up SHA `d065152c0ef5b1646cacf339e874185a21247d1c` exact Actions PASS: RStats #46572412261, Process #46572412260, AI handoff #46572412311 and XY-C1 #46572412316, including Build/TRX/artifact. That slice is closed; do not repeat it.
+- Startup protocol recovery is complete. Continue only on `main`; use complete Git-tree commits and expected-SHA, non-forced main updates. No side branches, PRs or force pushes.
+- RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed its exact RStats, Process, AI handoff and XY-C1 workflows, including Build/TRX/artifact. Do not repeat it.
 
-## Active task — Revalidate NFS mount ownership before startup state reset
+## Closed slice — NFS startup mount revalidation
 
-- Current main's `trunk/user/nfs-utils/nfsd.sh` checked the reserved `/proc/fs/nfsd` and `/var/lib/nfs/rpc_pipefs` mount tuples at `func_start()` entry, then performed process checks and directory preparation before truncating `etab`, `rmtab` and `xtab`. A mount replacement during that interval could stale the original preflight before recovery-state mutation.
-- This slice adds start-side mount-inventory revalidation before export-state setup and immediately before each of the three recovery-file truncations. Conflicting or unreadable inventory aborts before the next destructive write.
-- The regression injects a conflicting rpc_pipefs mount during mocked directory preparation, before the first recovery-file reset; it verifies all three sentinel files remain unchanged and no module-load, mount or export action follows.
-- This narrows the window but does not provide an atomic kernel mount transaction. A privileged mount replacement may still race a userspace check-to-use interval; an earlier file already reset before a later race cannot be restored by this guard.
+- Production change `7de46354c1081bbac302b4ab4ee588c23c9bffa5` revalidates reserved nfsd/rpc_pipefs mount tuples before startup state setup and before truncating etab, rmtab and xtab; conflicting or unreadable inventory aborts before the next destructive write.
+- The regression injects an unexpected rpc_pipefs mount after initial preflight. Xtrace confirmed the source guard detects the conflict and exits before truncation; a sentinel newline fixture false-negative and an undefined workflow checker binding were corrected.
+- Exact NFS lifecycle #46575912680 on descendant `71d81d1e703dc97a94eabfa23a9d1658c1d10c6c` PASS, including shell syntax, lifecycle race/sentinel assertions, IPv4/IPv6 export ACL checks, EINTR-safe wait and RC exit-status checks.
+- AI handoff #46575912726, 802.1x #46575912721, MiniUPnP UDP #46575912691, select #46575912681 and NFQUEUE #46575912667 PASS on the same SHA. Process inventory #46575764792 and USB storage #46575764656 PASS on ancestor `3e53f88e66e43eb3957ed9aa86830d617fa0d819`; later `71d81d1` changed only the NFS workflow checker/handoff/log, not those production sources.
+- XY-C1 #46574625239 on NFS production source SHA `7de46354c1081bbac302b4ab4ee588c23c9bffa5` PASS, including Build, TRX verification and artifact upload. No hardware-router L4 claim.
 
-## Verification boundary
+## Active task — Bind FRP process identity to effective UID
 
-- This NFS production/source-contract slice requires exact-head NFS lifecycle, AI handoff, Process inventory and XY-C1 Actions. No test or target build result is claimed at commit creation.
-- The parent corrected BusyBox fixture SHA `7981354034a976ee8b888bbca373aee1065bbc8c` had Process and storage-hotplug Actions IN_PROGRESS at last poll. Revisit those exact SHA runs rather than transferring results from the failed fixture SHA.
-- No physical-router NFS behavior L4 is verified.
+- `trunk/user/frp/frp.sh:frp_process_matches()` previously checked numeric PID, installed executable symlink and exact three-argument NUL-delimited cmdline, but did not check process ownership. A non-root process with the same binary and argv could be misclassified as an FRP daemon and be eligible for root lifecycle signals.
+- Add final `/proc/<pid>/status` validation after executable/cmdline validation. Parse the `Uid:` row, validate all four numeric UID fields, and require the second value (effective UID) to equal root. Non-root is a definite unrelated process (return 1); missing/unreadable/malformed UID metadata while the proc directory still exists is UNKNOWN (return 2), which must continue blocking signals.
+- Regression fixtures must carry status metadata for synthetic PIDs, a non-root exact-binary/exact-argv lookalike which remains untouched, and missing UID metadata which remains UNKNOWN and blocks stop. The Python source contract must pin UID-check ordering and semantics.
+- Linux 4.4 does not provide pidfds in this code path. Re-reading effective UID after executable/cmdline validation narrows identity confusion but does not make procfs observations atomic against all PID reuse races.
 
-## Exact first action for the next GPT
+## Verification boundary and exact first action
 
-1. Refresh live `main` and inspect exact-SHA NFS lifecycle, AI handoff, Process inventory and XY-C1 Actions for this mount-revalidation commit. Diagnose any failed job from its exact log.
-2. Re-poll Process/storage and any XY-C1 run on corrected BusyBox SHA `7981354034a976ee8b888bbca373aee1065bbc8c`; the earlier storage failure was test-only and has a source-corrected retry.
-3. Continue broad userland reliability/security coverage while independent Actions are pending; do not repeat RStats speed-ring catch-up or completed NFS stop-signal race work.
-
-
-
-## Latest checkpoint — repair NFS race fixture
-
-- Current main at checkpoint start: `7de46354c1081bbac302b4ab4ee588c23c9bffa5`.
-- Exact Actions on that SHA: Process #46574625242 PASS; 802.1x #46574625240 PASS; MiniUPnP UDP #46574625268 PASS; MiniUPnP select #46574625219 PASS; MiniUPnP NFQUEUE #46574625214 PASS; USB storage #46574625400 PASS; NFS lifecycle #46574625348 FAIL; AI handoff #46574625290 FAIL; XY-C1 #46574625239 was IN_PROGRESS at the latest read.
-- NFS failure detail: shell syntax passed, lifecycle regression failed because the test's mock-mkdir mutation did not make the injected rpc_pipefs ownership conflict effective before the recovery-state truncate; it proceeded far enough to attempt reading the mock `/proc/123/stat` and the sentinel `etab` was empty. This does not establish a production bug in the source guard; the test harness did not model the race reliably. The patch now injects the conflicting mount directly at the end of the mock rpcbind startup call, before the post-process guard, and requires the marker plus all three recovery files to remain intact.
-- AI handoff failure detail: checker requires the literal phrase `one atomic main commit`; added it to the operating rule in this handoff. The checker must pass on the correction SHA before closing.
-- Exact Build/TRX/artifact status for the latest XY-C1 run was still pending; do not carry forward results from another SHA.
-
-
-
-## Latest exact-SHA CI checkpoint — NFS fixture and handoff correction
-
-- On `9d191db115d2f35a09caf746f1109de35802485f`, NFS lifecycle #46574945909 still failed in the sentinel regression, with `/proc/123/stat` missing and `etab` truncated. The rpcbind mock hook did not provide a dependable observation point; replaced it with a mock `touch /etc/exports` hook that mutates the mount table after the initial revalidation and before the post-directory-creation guard. The fixture now explicitly requires the hook marker and conflicting row before checking file preservation.
-- AI handoff #46574945774 failed again because `SESSION_HANDOFF.md` was missing the exact required phrase `Before context exhaustion`; it is now present in the cross-session mandate. Checker source confirms the required exact phrases are `# Cross-session execution mandate`, `one atomic main commit`, and `Before context exhaustion`.
-- Same-SHA Process #46574945855 and USB storage #46574945821 were IN_PROGRESS at last read; MiniUPnP select #46574945814, UDP #46574945928, NFQUEUE #46574945824, and 802.1x #46574945986 PASS. Current exact-SHA XY-C1 run is not present for `9d191db`; the previous `7de4635` XY-C1 #46574625239 must not be carried forward.
-
-
-
-## NFS regression diagnosis — source guard confirmed; fixture and workflow checker corrected
-
-- Exact NFS run #46575579636 on `79d45445fb4439681749629b4248c3b8b458c399` included the traced race test. The post-directory guard read the injected temporary `/proc/mounts`, computed `mount_result=conflict` for rpc_pipefs, set `rpc_pipefs_mount_status=2`, logged that it refused to reset etab, and exited before ETAB/RMTAB/XTAB truncation. The prior assertion failure was a false-negative: the three sentinels used literal doubled backslash+n while the comparisons expected newline-stripped contents; changed them to correct single-escape newline writes.
-- Exact NFS run #46575764600 on `3e53f88e66e43eb3957ed9aa86830d617fa0d819`: shell syntax, lifecycle regression (including all three sentinel checks), IPv4/IPv6 ACL policy and EINTR-safe service wait policy PASS. The last inline checker step failed with `NameError: lifecycle_test is not defined` because its newly added assertions referenced the test file without binding it. The workflow now reads the lifecycle test source before those checks.
-- Exact 3e53 AI handoff #46575764601 PASS. Process inventory #46575764792 and USB storage hotplug #46575764656 were IN_PROGRESS at last read. The NFS workflow checker needs its own new exact-SHA PASS. No target Build/TRX/artifact is claimed on this SHA.
+1. Refresh live `main`, inspect exact-SHA FRP lifecycle, Process inventory and XY-C1 Actions. Diagnose failures from their exact job logs.
+2. Require FRP lifecycle and Process checks to pass on the same SHA. The XY-C1 workflow includes `trunk/user/frp/frp.sh`; require Build, TRX verification and artifact upload for the production source SHA before claiming L3.
+3. Continue other independent userland reliability/security slices while Actions are pending. Do not repeat closed RStats or NFS work.
+4. No FRP physical-router behavior or hardware L4 is claimed.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A meaningful exact-head Actions transition from PENDING to PASS/FAIL is checkpoint information. If all facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
+The checkpoint is mandatory; the document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A meaningful exact-head Actions transition from PENDING to PASS/FAIL is checkpoint information. If all facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
 
 ## Operating constraints
 
 - For every logical change: modify source, add regression, run required validation, create all blobs and one complete Git tree/commit parented to refreshed `main` as one atomic main commit, then update main with `force:false` and exact `expected_sha`.
-- Preserve security, architecture, compatibility, process-identity checks, bounded waits and fail-closed UNKNOWN handling. Never publish partial multi-file commits or rewrite history.
+- Preserve security, architecture, compatibility, exact process identity, bounded waits and fail-closed UNKNOWN handling. Never publish partial multi-file commits or rewrite history.
 - Do not claim hardware L4 or a target-build result without exact-SHA evidence.
 
 # Cross-session execution mandate
 
-Before context exhaustion, finish the safe slice, update exact-SHA verification state, and leave the next GPT a precise first action.
-
-
-Continue the same implementation stream across GPT conversations. Finish a safe slice, verify exact-SHA Actions and leave a precise first action before context exhaustion. Do not ask the user what to do next.
+Before context exhaustion, finish the safe slice, update exact-SHA verification state, and leave the next GPT a precise first action. Continue the same implementation stream across GPT conversations. Do not ask the user what to do next.

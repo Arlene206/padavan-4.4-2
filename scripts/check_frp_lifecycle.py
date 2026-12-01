@@ -362,9 +362,12 @@ require("frp_manage_watchdog_cron remove" in close and
         "frpc_enable" not in close and "frps_enable" not in close,
         "FRP close must remove its watchdog and stop exact owned processes, independent of enable flags")
 require("frp_any_running" in source and "frp_service_pids" in source and
-        "frp_process_matches" in source and 'kill "-$frp_signal" "$frp_signal_pid"' in source and
+        "frp_process_matches" in source and
+        'frp_match_status="$frp_match_proc_dir/status"' in source and
+        '[ "$frp_match_euid" = "0" ] || return 1' in source and
+        'kill "-$frp_signal" "$frp_signal_pid"' in source and
         "killall" not in source and "pidof frpc" not in source and "pidof frps" not in source,
-        "FRP shutdown and watchdog must use exact argv identity and never broad comm-name signals")
+        "FRP shutdown and watchdog must validate root effective UID with exact argv identity and never broad comm-name signals")
 executable_path = function_body(source, "frp_service_executable_path()")
 require("'/usr/bin/frpc'" in executable_path and "'/usr/bin/frps'" in executable_path,
         "FRP process identity must bind each role to its installed executable path")
@@ -380,13 +383,17 @@ for marker in ('frp_match_proc_dir="$FRP_PROC_ROOT/$frp_match_pid"',
                "LC_ALL=C tr '\\000' '\\n'", 'printf \'%s\' "$frp_match_sentinel"',
                'frp_match_cmdline_text=${frp_match_cmdline_frame%', "frp_match_newline=",
                'sub(/^.*\\//, "", executable)', 'executable != expected',
-               '$0 != "-c"', '$0 != config', "NR == 3", "return 2"):
+               '$0 != "-c"', '$0 != config', "NR == 3",
+               'frp_match_status="$frp_match_proc_dir/status"',
+               'frp_match_euid=$(awk', '$1 == "Uid:"', "NF != 5",
+               "print $3", '[ "$frp_match_euid" = "0" ] || return 1', "return 2"):
     require(marker in process_match, f"FRP process identity check omits {marker}")
 require("tr -cd" not in process_match and "wc -c" not in process_match and
         process_match.index('wc -l < "$frp_match_cmdline"') <
         process_match.index("LC_ALL=C tr") <
         process_match.index('printf \'%s\' "$frp_match_sentinel"') <
-        process_match.index("frp_match_cmdline_text="),
+        process_match.index("frp_match_cmdline_text=") <
+        process_match.index('frp_match_status="$frp_match_proc_dir/status"'),
         "FRP cmdline parser must reject embedded LF before checked NUL-to-LF conversion")
 require("CONFIG_WC=y" in busybox_config,
         "FRP procfs matcher requires the target BusyBox wc applet")
@@ -414,7 +421,9 @@ require("private crontab stage allocation failure" in frp_cron_test and
         "occupied PID/attempt candidate" in frp_cron_test and
         "FRP crontab private staging uses bounded exclusive mkdir allocation: PASS" in frp_cron_test,
         "FRP crontab regression must cover allocator collision and fail-closed allocation errors")
-require("newline-injected argv was accepted as the exact FRPC command" in stop_test and
+require("Uid:" in test and "frp_effective_uid=${4:-0}" in test and
+        "non-root exact-argv process was not a definite identity mismatch" in test and
+        "newline-injected argv was accepted as the exact FRPC command" in stop_test and
         "newline-injected decoy process received a signal" in stop_test,
         "FRP stop regression must keep newline bytes distinct from NUL argv boundaries")
 require("TR_FAIL=1" in stop_test and 'return 74' in stop_test and
@@ -465,6 +474,10 @@ for marker in ("FRPC survived stop", "FRPS survived stop",
                "name-based killall was invoked",
                "unavailable proc root was not UNKNOWN",
                "matching executable with missing cmdline was not UNKNOWN",
+               "non-root exact-argv process was not a definite identity mismatch",
+               "non-root lookalike process received a lifecycle signal",
+               "matching executable with missing status was not UNKNOWN",
+               "missing status metadata allowed a process signal",
                "UNKNOWN post-TERM inventory",
                "sleep failure triggered SIGKILL escalation"):
     require(marker in stop_test, f"FRP stop regression omits {marker}")

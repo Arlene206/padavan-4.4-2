@@ -1,3 +1,10 @@
+## 2026-12-01 — Bind FRP daemon identity to effective UID
+
+- The FRP matcher validated the installed executable symlink and exact NUL-delimited argv but not process ownership. A same-binary/same-argv process under a non-root effective UID could be misclassified as FRPC/FRPS, suppress watchdog recovery, or become eligible for root stop signals. The matcher now reads `/proc/<pid>/status` after executable/cmdline validation, validates all four `Uid:` values and accepts only effective UID 0. Missing, unreadable or malformed UID metadata remains UNKNOWN while the proc directory exists; non-root EUID is a definite unrelated process.
+- Added synthetic root-UID defaults for proc fixtures, explicit non-root lookalikes in startup and stop regressions, and a missing-status UNKNOWN/no-signal regression. Extended the FRP lifecycle source contract to require EUID validation after exact argv parsing and the new test cases.
+- NFS mount-revalidation closure: NFS #46575912680 and AI #46575912726 PASS on `71d81d1e703dc97a94eabfa23a9d1658c1d10c6c`; Process #46575764792 and storage #46575764656 PASS on ancestor `3e53f88`. XY-C1 #46574625239 on NFS production source SHA `7de46354c1081bbac302b4ab4ee588c23c9bffa5` passed Build, TRX verification and artifact upload.
+- FRP lifecycle, Process and XY-C1 validation for this root-effective-UID source change is pending on the new exact SHA at commit creation. No router or hardware L4 claim.
+
 ## 2026-12-01 — Fix NFS workflow checker missing fixture binding
 
 - Exact NFS run #46575764600 on `3e53f88e66e43eb3957ed9aa86830d617fa0d819`: the lifecycle script itself passed, including the new post-preflight mount conflict regression and all three sentinel-preservation assertions; NFS IPv4/IPv6 export ACL policy and EINTR-safe service wait policy also passed. The final inline Python source-contract step then failed with `NameError: name 'lifecycle_test' is not defined`: new assertions referenced the test source without loading it. Added the missing `Path("trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh").read_text()` binding before those assertions. No production NFS source change is needed for this failure.

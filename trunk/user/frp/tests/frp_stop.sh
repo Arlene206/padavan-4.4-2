@@ -54,8 +54,10 @@ add_process()
 	pid="$1"
 	service="$2"
 	config="$3"
+	frp_effective_uid=${4:-0}
 	mkdir -p "$FRP_PROC_ROOT/$pid"
 	printf '/usr/bin/%s\000-c\000%s\000' "$service" "$config" > "$FRP_PROC_ROOT/$pid/cmdline"
+	printf 'Name:\t%s\nUid:\t0\t%s\t0\t0\n' "$service" "$frp_effective_uid" > "$FRP_PROC_ROOT/$pid/status"
 	ln -sfn "/usr/bin/$service" "$FRP_PROC_ROOT/$pid/exe"
 }
 remove_process()
@@ -177,10 +179,13 @@ clear_processes
 mkdir -p "$FRP_PROC_ROOT/201" "$FRP_PROC_ROOT/202" "$FRP_PROC_ROOT/203"
 printf '/usr/bin/frpc\000-c\000/tmp/frp/operator.ini\000' > "$FRP_PROC_ROOT/201/cmdline"
 ln -sfn /usr/bin/frpc "$FRP_PROC_ROOT/201/exe"
+printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/201/status"
 printf '/usr/bin/frps\000-c\000/tmp/frp/myfrps.ini\000--unexpected\000' > "$FRP_PROC_ROOT/202/cmdline"
 ln -sfn /usr/bin/frps "$FRP_PROC_ROOT/202/exe"
+printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/202/status"
 printf '/usr/bin/frpc-wrapper\000-c\000/tmp/frp/myfrpc.ini\000' > "$FRP_PROC_ROOT/203/cmdline"
 ln -sfn /usr/bin/frpc-wrapper "$FRP_PROC_ROOT/203/exe"
+printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/203/status"
 frp_close || fail "unowned same-name decoys made FRP stop fail"
 [ ! -s "$SIGNAL_LOG" ] || fail "unowned process received a signal"
 process_exists 201 || fail "wrong-config FRPC decoy was altered"
@@ -192,6 +197,7 @@ process_exists 203 || fail "wrong-executable FRPC decoy was altered"
 mkdir -p "$FRP_PROC_ROOT/205"
 printf '/usr/bin/frpc\000-c\000/tmp/frp/myfrpc.ini\000\000' > "$FRP_PROC_ROOT/205/cmdline"
 ln -sfn /usr/bin/frpc "$FRP_PROC_ROOT/205/exe"
+printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/205/status"
 if frp_process_matches 205 frpc; then
 	fail "trailing empty argv was accepted as an exact FRPC command"
 else
@@ -203,6 +209,7 @@ fi
 mkdir -p "$FRP_PROC_ROOT/204"
 printf '/usr/bin/frpc\000-c\000/tmp/frp/myfrpc.ini\000' > "$FRP_PROC_ROOT/204/cmdline"
 ln -sfn /bin/sleep "$FRP_PROC_ROOT/204/exe"
+printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/204/status"
 process_exists 204 || fail "argv-matching impostor executable was altered"
 [ "$KILLALL_CALLS" -eq 0 ] || fail "name-based killall was invoked"
 
@@ -212,6 +219,7 @@ clear_processes
 mkdir -p "$FRP_PROC_ROOT/206"
 printf '/usr/bin/frpc\n-c\000/tmp/frp/myfrpc.ini\000' > "$FRP_PROC_ROOT/206/cmdline"
 ln -sfn /usr/bin/frpc "$FRP_PROC_ROOT/206/exe"
+printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/206/status"
 if frp_process_matches 206 frpc; then
 	fail "newline-injected argv was accepted as the exact FRPC command"
 else
@@ -222,6 +230,21 @@ fi
 if frp_close; then :; else fail "stop failed on a definite newline-injected argv mismatch"; fi
 [ ! -s "$SIGNAL_LOG" ] || fail "newline-injected decoy process received a signal"
 process_exists 206 || fail "newline-injected decoy process was altered"
+
+# Exact argv and executable are insufficient when effective UID is not root.
+# Stop must leave an unrelated user's lookalike untouched.
+setup_crontab
+clear_processes
+add_process 207 frpc /tmp/frp/myfrpc.ini 1000
+if frp_process_matches 207 frpc; then
+	fail "non-root exact-argv process was accepted as FRPC"
+else
+	match_status=$?
+	[ "$match_status" -eq 1 ] || fail "non-root exact-argv process was not a definite identity mismatch"
+fi
+frp_close || fail "non-root lookalike blocked a safe FRP stop"
+[ ! -s "$SIGNAL_LOG" ] || fail "non-root lookalike process received a lifecycle signal"
+process_exists 207 || fail "non-root lookalike process was altered"
 
 # An unenumerable procfs root is UNKNOWN, never confirmed absence.
 setup_crontab
@@ -243,6 +266,16 @@ if frp_service_running frpc; then fail "missing cmdline was reported RUNNING"; e
 [ "$status" -eq 2 ] || fail "matching executable with missing cmdline was not UNKNOWN"
 if frp_close; then fail "stop accepted missing process metadata"; fi
 [ ! -s "$SIGNAL_LOG" ] || fail "stop signalled with incomplete process identity"
+
+# A matching executable and argv without readable UID metadata is UNKNOWN.
+setup_crontab
+clear_processes
+add_process 101 frpc /tmp/frp/myfrpc.ini
+rm -f "$FRP_PROC_ROOT/101/status"
+if frp_service_running frpc; then fail "missing status metadata was reported RUNNING"; else status=$?; fi
+[ "$status" -eq 2 ] || fail "matching executable with missing status was not UNKNOWN"
+if frp_close; then fail "stop accepted missing UID metadata"; fi
+[ ! -s "$SIGNAL_LOG" ] || fail "missing status metadata allowed a process signal"
 
 # A tr read/transform error must be UNKNOWN, not a successful ABSENT scan.
 setup_crontab

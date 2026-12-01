@@ -175,9 +175,45 @@ frp_process_matches()
 				exit 1
 			}
 		'; then
-		return 0
+		:
+	else
+		return 1
 	fi
-	return 1
+
+	# FRP is launched by root. Exact executable and argv also match a
+	# same-binary process owned by another user; never treat that process as
+	# an FRP daemon or select it for root lifecycle signalling.
+	frp_match_status="$frp_match_proc_dir/status"
+	if [ ! -f "$frp_match_status" ] || [ ! -r "$frp_match_status" ]; then
+		[ -d "$frp_match_proc_dir" ] || return 1
+		return 2
+	fi
+	if frp_match_euid=$(awk '
+		$1 == "Uid:" {
+			if (found || NF != 5)
+				exit 1
+			for (i = 2; i <= 5; i++) {
+				if ($i !~ /^[0-9]+$/)
+					exit 1
+			}
+			print $3
+			found = 1
+		}
+		END {
+			if (!found)
+				exit 1
+		}
+	' "$frp_match_status" 2>/dev/null); then
+		:
+	else
+		[ -d "$frp_match_proc_dir" ] || return 1
+		return 2
+	fi
+	case "$frp_match_euid" in
+		''|*[!0-9]*) return 2 ;;
+	esac
+	[ "$frp_match_euid" = "0" ] || return 1
+	return 0
 }
 
 frp_service_pids()

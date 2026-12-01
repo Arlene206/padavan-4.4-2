@@ -71,8 +71,10 @@ add_process()
 	pid="$1"
 	service="$2"
 	config="$3"
+	frp_effective_uid=${4:-0}
 	mkdir -p "$FRP_PROC_ROOT/$pid"
 	printf '/usr/bin/%s\000-c\000%s\000' "$service" "$config" > "$FRP_PROC_ROOT/$pid/cmdline"
+	printf 'Name:\t%s\nUid:\t0\t%s\t0\t0\n' "$service" "$frp_effective_uid" > "$FRP_PROC_ROOT/$pid/status"
 	ln -sfn "/usr/bin/$service" "$FRP_PROC_ROOT/$pid/exe"
 }
 remove_process()
@@ -183,6 +185,7 @@ clear_processes
 mkdir -p "$FRP_PROC_ROOT/401"
 printf '/usr/bin/frpc\000-c\000/tmp/frp/other.ini\000' > "$FRP_PROC_ROOT/401/cmdline"
 ln -sfn /usr/bin/frpc "$FRP_PROC_ROOT/401/exe"
+printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/401/status"
 LAUNCH_CALLS=0
 expect_check_start "wrong-config process is not alive FRPC" 1
  
@@ -191,9 +194,24 @@ clear_processes
 mkdir -p "$FRP_PROC_ROOT/402"
 printf '/usr/bin/frpc\000-c\000/tmp/frp/myfrpc.ini\000' > "$FRP_PROC_ROOT/402/cmdline"
 ln -sfn /bin/sleep "$FRP_PROC_ROOT/402/exe"
+printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/402/status"
 LAUNCH_CALLS=0
 expect_check_start "argv-matching impostor executable is not FRPC" 1
 [ -s "$FRP_PROC_ROOT/402/cmdline" ] || fail "impostor process fixture was unexpectedly removed"
+
+# A matching binary and argv tuple owned by another UID is not an FRP daemon.
+# The watchdog must restart the root-owned service without signaling that process.
+clear_processes
+add_process 403 frpc /tmp/frp/myfrpc.ini 1000
+if frp_process_matches 403 frpc; then
+	fail "non-root exact-argv process was accepted as FRPC"
+else
+	match_status=$?
+	[ "$match_status" -eq 1 ] || fail "non-root exact-argv process was not a definite identity mismatch"
+fi
+LAUNCH_CALLS=0
+expect_check_start "non-root exact-argv process is not FRPC" 1
+[ -d "$FRP_PROC_ROOT/403" ] || fail "non-root exact-argv process was signalled or altered"
 
 clear_processes
 frpc_enable=0
