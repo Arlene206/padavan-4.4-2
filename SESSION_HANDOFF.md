@@ -120,11 +120,11 @@
 - NTP L2 is confirmed on SHA d440ce1c36b28d011721dd2d247068a8052f6027: NVRAM transaction boundary #46643785322 SUCCESS.
 - OpenSSH L3 is confirmed on production-input SHA 205f40dfa9b4de94acf80e303addc7c0936cafc9: XY-C1 #46642802502 SUCCESS including Build, TRX verification and artifact upload.
 - Dropbear test follow-up 8101decd80c836987012a7bbeeff0f6467224593: Process umbrella #46645519259, Process inventory #46645519564 and AI #46645519293 PASS; Dropbear XY #46644851905 on source SHA 7d12019225f8176de0c6d430b7cd2a14aaa82a2b remains completed/success.
-- Shadowsocks changes in this commit need exact-SHA Shadowsocks lifecycle, Process inventory/umbrella and AI checks after commit. Hardware L4 NOT VERIFIED.
+- Shadowsocks source commit SHA ce735fdf20550c96f083147bf9d6e98407807aaf: 未返回该 SHA 的 Shadowsocks/Process/AI 精确 SHA Actions 记录（需继续核对触发状态）. Hardware L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-SHA Shadowsocks lifecycle, Process inventory, Process umbrella and AI handoff Actions; diagnose actual failed step logs.
+1. Check source SHA ce735fdf20550c96f083147bf9d6e98407807aaf exact-SHA Shadowsocks lifecycle, Process inventory, Process umbrella and AI handoff Actions; diagnose any failed job from its logs, and do not conflate a documentation descendant with the production-input SHA.
 2. Poll Dropbear XY-C1 #46644851905 independently; its production-input SHA is 7d12019225f8176de0c6d430b7cd2a14aaa82a2b.
 3. Keep backup/pre-plugin-overhaul-2026-11-14 immutable and read-only.
 

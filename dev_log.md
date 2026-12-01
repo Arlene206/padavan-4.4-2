@@ -4,8 +4,10 @@
 - Added shared private sibling-stage helpers to dnsmasq_config_lifecycle.sh: PID via shell-builtin read from /proc/self/stat, temporary umask 077, exclusive mkdir, at most 32 candidates, and a return path in caller state. Cleanup removes only explicitly named children and uses rmdir; no recursive deletion.
 - Migrated DNSMasq rewrite/publish/rollback and Adblock config/rules/download staging to private 0700 sibling directories. Final rename remains same-filesystem atomic; failed DNSMasq restart restores the previous config; invalid Adblock input preserves last-good output.
 - Extended DNSMasq and Adblock regressions to stub runtime mktemp, test collisions/mode/umask/exhaustion, DNSMasq publication/rollback/invalid config and Adblock stage cleanup. Updated source contracts to enforce CONFIG_MKTEMP disabled and no runtime applet calls.
-- Parent main SHA: 8101decd80c836987012a7bbeeff0f6467224593. Exact-SHA Shadowsocks/Process/AI checks pending on the new atomic commit. Hardware L4 NOT VERIFIED.
+- Parent main SHA: 8101decd80c836987012a7bbeeff0f6467224593. Resulting atomic source commit SHA: ce735fdf20550c96f083147bf9d6e98407807aaf. Exact-SHA Shadowsocks/Process/AI checks pending on the new atomic commit. Hardware L4 NOT VERIFIED.
 
+
+- Exact-SHA Actions observed at handoff checkpoint for ce735fdf20550c96f083147bf9d6e98407807aaf: 未返回该 SHA 的 Shadowsocks/Process/AI 精确 SHA Actions 记录（需继续核对触发状态）. Dropbear XY-C1 #46644851905: completed/success (head 7d12019225f8176de0c6d430b7cd2a14aaa82a2b). Backup branch remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
 ---
 
 ## 2026-12-01 — Exercise Dropbear owner gate through both key callers
