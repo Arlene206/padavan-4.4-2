@@ -2815,6 +2815,22 @@ is_radio_on_rt(void)
 #endif
 }
 
+static int
+wireless_radio_interface_state_checked(const char *ifname, int *is_up)
+{
+	int interface_flags;
+	int interface_error;
+
+	if (!ifname || !is_up)
+		return -EINVAL;
+
+	errno = 0;
+	interface_flags = get_interface_flags(ifname);
+	interface_error = errno;
+	return wireless_radio_interface_state(interface_flags, interface_error,
+					      ENODEV, IFF_UP, is_up);
+}
+
 /*
  * Status-bearing form of is_radio_on_* for control/notification paths. The
  * legacy boolean accessors remain for display callers, but must not be used
@@ -2831,9 +2847,13 @@ wireless_radio_power_status(int is_5g, int *is_on)
 	if (is_5g) {
 #if BOARD_HAS_5G_RADIO && defined(USE_IWPRIV_RADIO_5G)
 		wireless_mlme_radio_context_t context;
-		int status, mlme_on = 0;
+		int status, mlme_on = 0, interface_is_up = 0;
 
-		if (!is_interface_up(IFNAME_5G_MAIN))
+		status = wireless_radio_interface_state_checked(
+			IFNAME_5G_MAIN, &interface_is_up);
+		if (status != 0)
+			return status;
+		if (!interface_is_up)
 			return 0;
 		context.ifname = IFNAME_5G_MAIN;
 		context.band_name = "5GHz";
@@ -2855,9 +2875,13 @@ wireless_radio_power_status(int is_5g, int *is_on)
 #if defined(USE_IWPRIV_RADIO_2G) || defined(USE_RT3352_MII)
 	{
 		wireless_mlme_radio_context_t context;
-		int status, mlme_on = 0;
+		int status, mlme_on = 0, interface_is_up = 0;
 
-		if (!is_interface_up(IFNAME_2G_MAIN))
+		status = wireless_radio_interface_state_checked(
+			IFNAME_2G_MAIN, &interface_is_up);
+		if (status != 0)
+			return status;
+		if (!interface_is_up)
 			return 0;
 		context.ifname = IFNAME_2G_MAIN;
 		context.band_name = "2.4GHz";

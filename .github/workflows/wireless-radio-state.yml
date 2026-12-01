@@ -413,6 +413,18 @@ jobs:
               source, "wireless_radio_power_status(int is_5g, int *is_on)")
           assert "wireless_mlme_radio_get_power(&context, &mlme_on)" in power_status
           assert "return -status;" in power_status
+          assert "wireless_radio_interface_state_checked(" in power_status
+          assert "is_interface_up(" not in power_status
+          assert "IFNAME_5G_MAIN, &interface_is_up" in power_status
+          assert "IFNAME_2G_MAIN, &interface_is_up" in power_status
+          interface_probe = function_body(
+              source, "wireless_radio_interface_state_checked(const char *ifname, int *is_up)")
+          assert "get_interface_flags(ifname)" in interface_probe
+          assert "interface_error = errno;" in interface_probe
+          assert "wireless_radio_interface_state(" in interface_probe
+          assert "ENODEV, IFF_UP, is_up" in interface_probe
+          assert "test_radio_interface_state_preserves_probe_errors" in notification_test
+          assert "return -(interface_error > 0 ? interface_error : EIO);" in notification_policy
           enabled_status = function_body(
               source, "wireless_radio_enabled_status(int is_5g, int *enabled)")
           assert "nvram_get_checked(key, &value)" in enabled_status

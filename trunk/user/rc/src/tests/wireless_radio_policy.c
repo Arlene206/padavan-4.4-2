@@ -872,6 +872,43 @@ test_radio_nvram_flag_status_fails_closed(void)
 	return wireless_radio_nvram_flag_status(1, 0, "1", NULL) != EINVAL;
 }
 
+static int
+test_radio_interface_state_preserves_probe_errors(void)
+{
+	int is_up = 9;
+
+	/* Successful flags samples retain the actual link state. */
+	if (wireless_radio_interface_state(0, 0, ENODEV, 0x1, &is_up) != 0 ||
+	    is_up != 0)
+		return 1;
+	if (wireless_radio_interface_state(0x1, 0, ENODEV, 0x1, &is_up) != 0 ||
+	    is_up != 1)
+		return 1;
+
+	/* A missing optional interface is the only failed probe treated as off. */
+	is_up = 9;
+	if (wireless_radio_interface_state(-1, ENODEV, ENODEV, 0x1, &is_up) != 0 ||
+	    is_up != 0)
+		return 1;
+
+	/* Other failures must not collapse into a false "radio off" snapshot. */
+	is_up = 9;
+	if (wireless_radio_interface_state(-1, EACCES, ENODEV, 0x1, &is_up) != -EACCES ||
+	    is_up != 0)
+		return 1;
+	if (wireless_radio_interface_state(-1, EPERM, ENODEV, 0x1, &is_up) != -EPERM ||
+	    is_up != 0)
+		return 1;
+	if (wireless_radio_interface_state(-1, EIO, ENODEV, 0x1, &is_up) != -EIO ||
+	    is_up != 0)
+		return 1;
+	if (wireless_radio_interface_state(-1, 0, ENODEV, 0x1, &is_up) != -EIO ||
+	    is_up != 0)
+		return 1;
+
+	return wireless_radio_interface_state(-1, 0, ENODEV, 0x1, NULL) != -EINVAL;
+}
+
 int
 main(void)
 {
@@ -886,6 +923,7 @@ main(void)
 	    test_radio_state_transition_restores_previous_power_after_command_failure() ||
 	    test_radio_state_transition_read_failure_prevents_power_change() ||
 	    test_radio_state_transition_rejects_incomplete_operations() ||
+	    test_radio_interface_state_preserves_probe_errors() ||
 	    test_radio_restart_target_resolve_fails_closed() ||
 	    test_radio_nvram_flag_status_fails_closed() ||
 	    test_txpower_nvram_read_status_fails_closed() ||

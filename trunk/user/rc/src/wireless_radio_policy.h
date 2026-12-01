@@ -147,6 +147,27 @@ wireless_txpower_config_value(int configured_value)
 	return (configured_value < 0 || configured_value > 100) ? 100 : configured_value;
 }
 
+/*
+ * Resolve a checked interface-flags probe for radio state decisions.
+ * ENODEV means the optional radio interface is absent (therefore off);
+ * permission, socket and ioctl failures remain visible to control callers.
+ */
+static inline int
+wireless_radio_interface_state(int interface_flags, int interface_error,
+			       int absent_error, int up_mask, int *is_up)
+{
+	if (!is_up)
+		return -EINVAL;
+	*is_up = 0;
+	if (interface_flags < 0) {
+		if (interface_error == absent_error)
+			return 0;
+		return -(interface_error > 0 ? interface_error : EIO);
+	}
+	*is_up = (interface_flags & up_mask) != 0;
+	return 0;
+}
+
 static inline int
 wireless_radio_status_success(int operation_status)
 {
