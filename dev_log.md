@@ -1,3 +1,11 @@
+## 2026-11-30 — Align VPN credential audit with bounded PPP cleanup wrapper
+
+- Exact-SHA PPP options-file stability regression `#46544517939` passed on `2eea63178aaca2070bf92a405d94e9fe8c5e26aa`, including the GNU89/Werror/ASan/UBSan test that injects EACCES and bounded EINTR failures and verifies the options pathname remains retryable. The broader Process inventory and lifecycle regression `#46544518008` failed only after that C test passed: `scripts/check_vpn_credential_files.py:67` still required literal `unlink(path)`, while the new helper intentionally uses the injectable `ppp_options_file_remove_with()` abstraction (defaulting to `unlink`) and calls its wrapper from `ppp_options_file_finish()`.
+- Updated the source contract to verify the production default unlink binding, ENOENT idempotence, bounded EINTR retry, finish-path cleanup call and test's EACCES/EINTR injection. No production PPP behavior changed in this checker-only follow-up.
+- At source SHA `2eea63178aaca2070bf92a405d94e9fe8c5e26aa`: NVRAM transaction audit `#46544518017` completed/success; XY-C1 Firmware Validation `#46544518014` was still running at last observation. A completed firmware result is not inferred.
+
+---
+
 ## 2026-11-30 follow-up handoff
 
 Current main before this documentation commit: `d3d7e3a5547e1f962cb7203f493d91211c1e1ee3`.

@@ -61,10 +61,21 @@ server_options = function_body(server_src, "gen_vpns_pppd_options(int vpns_type)
 for source in (client_src, server_src):
     assert '#include "ppp_options_file.h"' in source
 assert "#include <string.h>" in helper
+ppp_test = (ROOT / "trunk/user/rc/src/tests/ppp_options_file.c").read_text()
+remove_helper = function_body(helper, "ppp_options_file_remove_with(")
+finish_helper = function_body(helper, "ppp_options_file_finish(")
+
 for token in ("O_NOFOLLOW", "fchmod(fd, private_mode)", "ftruncate(fd, 0)",
               "readlink(path, actual, sizeof(actual))",
-              "memcmp(actual, target, target_length)", "unlink(path)"):
+              "memcmp(actual, target, target_length)"):
     assert token in helper
+assert "#define PPP_OPTIONS_FILE_UNLINK unlink" in helper
+assert "unlink_fn(path) == 0 || errno == ENOENT" in remove_helper
+assert "interruptions >= PPP_OPTIONS_FILE_MAX_UNLINK_EINTR_RETRIES" in remove_helper
+assert "ppp_options_file_remove(path)" in finish_helper
+assert "#define PPP_OPTIONS_FILE_UNLINK ppp_options_test_unlink" in ppp_test
+assert "ppp_options_test_unlink_eacces_failures = 1U;" in ppp_test
+assert "ppp_options_test_unlink_eintr_failures =" in ppp_test
 
 for body, up, down in (
     (client, "VPNC_PPP_UP_SCRIPT", "VPNC_PPP_DW_SCRIPT"),
