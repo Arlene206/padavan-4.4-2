@@ -1,3 +1,11 @@
+## 2026-12-01 — Remove the unavailable BusyBox mktemp dependency from OpenVPN DH generation
+
+- `openvpn-cert.sh` used `mktemp ./dh1024.pem.XXXXXX` to stage new DH parameters, but the target BusyBox configuration explicitly has `CONFIG_MKTEMP` disabled. The existing host regression inherited the Ubuntu runner's `mktemp` and therefore did not expose the router-side failure.
+- Replace that dependency with bounded exclusive `mkdir` allocation of a same-directory hidden staging directory under `umask 077`; create the DH file within it, retain atomic same-filesystem rename, skip pre-existing symlink/name collisions without touching them, and clean the private directory on every success/failure path. Keep an older valid DH file until a replacement is generated and validated.
+- Extend the existing OpenVPN certificate workflow regression with a failing `mktemp` stub, direct 32-candidate collision/umask/mode/victim-preservation tests, and leak checks for the new staging directories. Exact OpenVPN Actions pending; firmware hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Reject attacker-controlled SoftEther runtime staging paths
 
 - `softethervpn.sh` previously used predictable `/tmp/softethervpn` with `mkdir -p`. A local user could pre-create that pathname as a symlink or user-owned directory; the root launcher would then copy persistent VPN configuration and execute runtime files through the shared temporary path. The save action also consumed runtime config through the same unchecked path.

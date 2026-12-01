@@ -271,8 +271,68 @@ sign_cert() {
   return 0
 }
 
+# Create a private staging directory using exclusive mkdir.
+func_create_dh_stage_dir() {
+  local saved_umask attempts candidate stage_status
+
+  saved_umask=$(umask) || return $?
+  umask 077 || return $?
+  attempts=0
+  while [ "$attempts" -lt 32 ]; do
+    candidate="./.dh1024.pem.$.$attempts"
+    if mkdir "$candidate" 2>/dev/null; then
+      umask "$saved_umask"
+      stage_status=$?
+      if [ "$stage_status" -ne 0 ]; then
+        rmdir "$candidate" 2>/dev/null || :
+        return "$stage_status"
+      fi
+      printf '%s\n' "$candidate"
+      return 0
+    else
+      stage_status=$?
+      if [ ! -e "$candidate" ] && [ ! -L "$candidate" ]; then
+        umask "$saved_umask" || :
+        return "$stage_status"
+      fi
+    fi
+    attempts=$((attempts + 1))
+  done
+  umask "$saved_umask" || :
+  return 1
+}
+
+func_cleanup_dh_stage() {
+  local cleanup_status=0 stage_status
+
+  if [ -n "$dh_tmp" ]; then
+    if rm -f "$dh_tmp"; then
+      :
+    else
+      cleanup_status=$?
+    fi
+  fi
+  if [ -n "$dh_tmp_dir" ]; then
+    if rmdir "$dh_tmp_dir"; then
+      :
+    else
+      stage_status=$?
+      if [ "$cleanup_status" -eq 0 ]; then
+        cleanup_status=$stage_status
+      fi
+    fi
+  fi
+  if [ "$cleanup_status" -ne 0 ]; then
+    echo "Error: cannot clean private DH staging directory (status=$cleanup_status): $dh_tmp_dir" >&2
+    return "$cleanup_status"
+  fi
+  dh_tmp=
+  dh_tmp_dir=
+  return 0
+}
+
 make_dh() {
-  local dh_status dh_tmp dh_bits
+  local dh_status dh_tmp dh_tmp_dir dh_bits
 
   if [ -s dh1024.pem ]; then
     dh_bits=$(openssl dhparam -in dh1024.pem -text -noout 2>/dev/null |
@@ -306,20 +366,21 @@ make_dh() {
 
   # Keep an existing file until new parameters are complete and verified.
   # The dh1024.pem name is retained for compatibility with old configs.
-  dh_tmp=$(mktemp "./dh1024.pem.XXXXXX") || {
+  dh_tmp_dir=$(func_create_dh_stage_dir) || {
     dh_status=$?
-    echo "Error: cannot create temporary DH parameter file (status=$dh_status)" >&2
+    echo "Error: cannot create private DH staging directory (status=$dh_status)" >&2
     return "$dh_status"
   }
+  dh_tmp="$dh_tmp_dir/dh1024.pem"
   if openssl dhparam -out "$dh_tmp" "$DH_BITS" &>/dev/null; then :
   else
     dh_status=$?
-    rm -f "$dh_tmp"
+    func_cleanup_dh_stage || :
     echo "Error: DH parameter generation failed (status=$dh_status)" >&2
     return "$dh_status"
   fi
   if [ ! -s "$dh_tmp" ]; then
-    rm -f "$dh_tmp"
+    func_cleanup_dh_stage || :
     echo "Error: DH parameter generator produced no output" >&2
     return 1
   fi
@@ -332,35 +393,41 @@ make_dh() {
       found = 1
       exit
     } END { if (!found) exit 1 }') || {
-    rm -f "$dh_tmp"
+    func_cleanup_dh_stage || :
     echo "Error: cannot verify generated DH parameters" >&2
     return 1
   }
   case "$dh_bits" in
     ''|*[!0-9]*)
-      rm -f "$dh_tmp"
+      func_cleanup_dh_stage || :
       echo "Error: invalid generated DH parameter size" >&2
       return 1
       ;;
   esac
   if [ "${#dh_bits}" -lt 4 ] ||
      { [ "${#dh_bits}" -eq 4 ] && [ "$dh_bits" -lt "$DH_BITS" ]; }; then
-    rm -f "$dh_tmp"
+    func_cleanup_dh_stage || :
     echo "Error: generated DH parameters are below $DH_BITS bits ($dh_bits bits)" >&2
     return 1
   fi
   if chmod 600 "$dh_tmp"; then :
   else
     dh_status=$?
-    rm -f "$dh_tmp"
+    func_cleanup_dh_stage || :
     echo "Error: cannot protect temporary DH parameters (status=$dh_status)" >&2
     return "$dh_status"
   fi
   if mv -f "$dh_tmp" dh1024.pem; then :
   else
     dh_status=$?
-    rm -f "$dh_tmp"
+    func_cleanup_dh_stage || :
     echo "Error: cannot publish DH parameters (status=$dh_status)" >&2
+    return "$dh_status"
+  fi
+  if func_cleanup_dh_stage; then :
+  else
+    dh_status=$?
+    echo "Error: DH parameters were published but staging cleanup failed (status=$dh_status)" >&2
     return "$dh_status"
   fi
   echo_done

@@ -119,6 +119,16 @@ exec /bin/chmod "$@"
 MOCK_CHMOD
 chmod 755 "$TMP/bin/chmod"
 
+# BusyBox on this target has no mktemp applet; fail any attempt to use it.
+cat > "$TMP/bin/mktemp" <<'MOCK_MKTEMP'
+#!/bin/sh
+printf '%s\n' "$*" >> "${OPENVPN_MKTEMP_LOG:?}"
+exit 127
+MOCK_MKTEMP
+chmod 755 "$TMP/bin/mktemp"
+export OPENVPN_MKTEMP_LOG="$TMP/mktemp.log"
+: > "$OPENVPN_MKTEMP_LOG"
+
 # Relocate only the three fixed paths in a disposable copy; production
 # continues to use its configured /usr/sbin and /etc/storage paths.
 sed \
@@ -133,6 +143,78 @@ run_server()
 	OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" PATH="$TMP/bin:$PATH" \
 		bash "$TMP/openvpn-cert-test.sh" server "$@" >/dev/null
 }
+
+# Exercise exclusive staging directory allocation directly. A planted symlink
+# collision must be skipped without touching its victim, and exhausting every
+# candidate must fail without changing the caller's umask.
+sed -n '/^func_create_dh_stage_dir()$/,/^}/p' "$SOURCE" > "$TMP/dh-stage-helpers.sh"
+sed -n '/^func_cleanup_dh_stage()$/,/^}/p' "$SOURCE" >> "$TMP/dh-stage-helpers.sh"
+(
+	. "$TMP/dh-stage-helpers.sh"
+	cd "$TMP" || exit 1
+	mkdir staging
+	cd staging || exit 1
+	printf 'sentinel\n' > "$TMP/dh-stage-victim"
+	ln -s "$TMP/dh-stage-victim" "./.dh1024.pem.$$".0
+	umask 0022
+	dh_tmp_dir=$(func_create_dh_stage_dir)
+	[ "$dh_tmp_dir" = "./.dh1024.pem.$$.1" ] || {
+		echo "DH stage allocator did not skip a symlink collision" >&2
+		exit 1
+	}
+	[ "$(stat -c '%a' "$dh_tmp_dir")" = "700" ] || {
+		echo "DH staging directory is not private" >&2
+		exit 1
+	}
+	dh_tmp="$dh_tmp_dir/dh1024.pem"
+	(umask 077; : > "$dh_tmp")
+	[ "$(stat -c '%a' "$dh_tmp")" = "600" ] || {
+		echo "DH staging file is not private" >&2
+		exit 1
+	}
+	func_cleanup_dh_stage || exit $?
+	[ ! -e "./.dh1024.pem.$$.1" ] || {
+		echo "DH staging directory was not removed" >&2
+		exit 1
+	}
+	[ -L "./.dh1024.pem.$$.0" ] || {
+		echo "DH stage allocator changed the planted symlink" >&2
+		exit 1
+	}
+	[ "$(cat "$TMP/dh-stage-victim")" = "sentinel" ] || {
+		echo "DH stage allocator modified the symlink victim" >&2
+		exit 1
+	}
+	[ "$(umask)" = "0022" ] || {
+		echo "DH stage allocator failed to restore umask" >&2
+		exit 1
+	}
+	attempt=0
+	while [ "$attempt" -lt 32 ]; do
+		candidate="./.dh1024.pem.$$.$attempt"
+		if [ ! -e "$candidate" ] && [ ! -L "$candidate" ]; then
+			ln -s "$TMP/dh-stage-victim" "$candidate"
+		fi
+		attempt=$((attempt + 1))
+	done
+	if func_create_dh_stage_dir; then
+		echo "DH stage allocator succeeded after all candidate names collided" >&2
+		exit 1
+	fi
+	[ "$(umask)" = "0022" ] || {
+		echo "DH stage allocator failed to restore umask after collisions" >&2
+		exit 1
+	}
+	[ "$(cat "$TMP/dh-stage-victim")" = "sentinel" ] || {
+		echo "DH stage collision handling modified its victim" >&2
+		exit 1
+	}
+)
+
+if grep -Eq '(^|[[:space:]])mktemp([[:space:]]|$)' "$SOURCE"; then
+	echo "OpenVPN certificate generator still depends on unavailable mktemp" >&2
+	exit 1
+fi
 
 assert_private()
 {
@@ -170,7 +252,7 @@ if OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" \
 	exit 1
 fi
 [ "$(sed -n '1p' "$SERVER_DIR/dh1024.pem")" = "mock-dhparam 1024" ]
-if find "$SERVER_DIR" -name 'dh1024.pem.*' -type f | grep -q .; then
+if find "$SERVER_DIR" \\( -type d -name '.dh1024.pem.*' -o -type f -name 'dh1024.pem.*' \\) -print | grep -q .; then
 	echo "Temporary DH parameter file leaked after failed replacement" >&2
 	exit 1
 fi
@@ -324,4 +406,8 @@ if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_OPENSSL_FAIL_COMMAND=req PATH="$TMP/bi
 fi
 [ ! -e "$TMP/storage/client/client.csr" ]
 [ ! -e "$TMP/storage/client/client.crt" ]
+[ ! -s "$OPENVPN_MKTEMP_LOG" ] || {
+	echo "OpenVPN certificate generator invoked the unavailable mktemp applet" >&2
+	exit 1
+}
 echo "OpenVPN TLS-verified source download, private-key permissions and certificate failure propagation regression: PASS"
