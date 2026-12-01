@@ -216,6 +216,7 @@ assert "wireless_guest_isolation_status_rollback(status, &ops, &context)" in rol
 assert "br_add_del_if(IFNAME_BR, rollback->bridge_ifname, 0)" in wifi
 detach = function_body(wifi, "static int\nwireless_guest_rollback_detach_bridge(void *context)")
 assert "rollback->alternate_bridge_ifname" in detach
+detach_compact = "".join(detach.split())
 assert "wireless_guest_bridge_detach_status(br_add_del_if(IFNAME_BR,rollback->bridge_ifname,0))" in detach_compact
 assert "wireless_guest_bridge_detach_status(br_add_del_if(IFNAME_BR,rollback->alternate_bridge_ifname,0))" in detach_compact
 assert "test_absent_guest_bridge_port_cleanup_is_idempotent" in regression
