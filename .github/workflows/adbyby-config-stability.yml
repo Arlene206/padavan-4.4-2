@@ -11,6 +11,7 @@ on:
       - "trunk/user/adbyby/tests/rules_download.sh"
       - "trunk/user/adbyby/tests/external_downloads.sh"
       - "trunk/user/adbyby/tests/anti_ad_download.sh"
+      - "trunk/user/adbyby/tests/dnsmasq_output_publication.sh"
       - "trunk/user/adbyby/tests/host_list_download.sh"
       - "trunk/user/adbyby/adbyby_host.sh"
       - "trunk/user/adbyby/Makefile"
@@ -67,6 +68,7 @@ jobs:
           sh -n trunk/user/adbyby/tests/rules_download.sh
           sh -n trunk/user/adbyby/tests/external_downloads.sh
           sh -n trunk/user/adbyby/tests/anti_ad_download.sh
+          sh -n trunk/user/adbyby/tests/dnsmasq_output_publication.sh
           sh -n trunk/user/adbyby/tests/host_list_download.sh
           sh -n trunk/user/adbyby/tests/ip_rule_nvram_preflight.sh
           sh trunk/user/adbyby/tests/hosts_config_preservation.sh
@@ -75,6 +77,7 @@ jobs:
           sh trunk/user/adbyby/tests/rules_download.sh
           sh trunk/user/adbyby/tests/external_downloads.sh
           sh trunk/user/adbyby/tests/anti_ad_download.sh
+          sh trunk/user/adbyby/tests/dnsmasq_output_publication.sh
           sh trunk/user/adbyby/tests/host_list_download.sh
           sh trunk/user/adbyby/tests/firewall_snapshot.sh
           sh trunk/user/adbyby/tests/ip_rule_nvram_preflight.sh

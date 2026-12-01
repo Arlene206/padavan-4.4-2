@@ -1226,6 +1226,34 @@ ip_rule()
 	iptables -I OUTPUT -m set --match-set blockip dst -j DROP || return 1
 }
 
+# Root writes must never follow a managed-fragment symlink or write through a
+# hard link. Validate the existing leaf, then atomically replace it from a
+# private stage on the same filesystem.
+adbyby_dnsmasq_output_is_replaceable()
+{
+	adbyby_dnsmasq_output_path="$1"
+	[ -n "$adbyby_dnsmasq_output_path" ] || return 1
+	[ ! -L "$adbyby_dnsmasq_output_path" ] || return 1
+	[ ! -e "$adbyby_dnsmasq_output_path" ] || [ -f "$adbyby_dnsmasq_output_path" ]
+}
+
+adbyby_publish_dnsmasq_stage()
+{
+	adbyby_dnsmasq_stage_file="$1"
+	adbyby_dnsmasq_target_file="$2"
+	[ -n "$adbyby_dnsmasq_stage_file" ] && [ -n "$adbyby_dnsmasq_target_file" ] || return 1
+	[ -f "$adbyby_dnsmasq_stage_file" ] && [ ! -L "$adbyby_dnsmasq_stage_file" ] || return 1
+	adbyby_dnsmasq_output_is_replaceable "$adbyby_dnsmasq_target_file" || return 1
+	chmod 0644 "$adbyby_dnsmasq_stage_file" || return 1
+	mv -f "$adbyby_dnsmasq_stage_file" "$adbyby_dnsmasq_target_file" || return 1
+}
+
+adbyby_discard_dnsmasq_stage()
+{
+	[ -n "$1" ] || return 0
+	rm -rf "$1"
+}
+
 add_dns()
 {
 	mkdir -p "$ADBYBY_DNSMASQ_AD_DIR" || return 1
@@ -1242,31 +1270,120 @@ add_dns()
 			logger -t "adbyby" "无法安全清理anti_AD规则目标，取消dnsmasq配置更新。"
 			return 1
 		fi
-		# The optional anti-AD list must not suppress unrelated DNS rules when
-		# its invalid fragment was successfully removed.
 		logger -t "adbyby" "anti_AD不可用，继续处理其他dnsmasq规则。"
 	fi
 	block_ios=$(nvram get block_ios) || return 1
 	block_douyin=$(nvram get block_douyin) || return 1
-	awk '!/^$/&&!/^#/{printf("ipset=/%s/'"adbyby_esc"'\n",$0)}' "$PROG_PATH/adesc.conf" > "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc" || return 1
-	awk '!/^$/&&!/^#/{printf("address=/%s/'"0.0.0.0"'\n",$0)}' "$PROG_PATH/adblack.conf" > "$ADBYBY_DNSMASQ_AD_DIR/07-dnsmasq.black" || return 1
+
+	adbyby_dnsmasq_esc_target="$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc"
+	adbyby_dnsmasq_black_target="$ADBYBY_DNSMASQ_AD_DIR/07-dnsmasq.black"
+	adbyby_dnsmasq_douyin_target="$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.douyin"
+	adbyby_dnsmasq_output_is_replaceable "$adbyby_dnsmasq_esc_target" &&
+		adbyby_dnsmasq_output_is_replaceable "$adbyby_dnsmasq_black_target" || {
+		logger -t "adbyby" "Adbyby dnsmasq规则目标不是安全的普通文件。"
+		return 1
+	}
+	if [ "$block_douyin" = "1" ]; then
+		adbyby_dnsmasq_output_is_replaceable "$adbyby_dnsmasq_douyin_target" || {
+			logger -t "adbyby" "Douyin dnsmasq规则目标不是安全的普通文件。"
+			return 1
+		}
+	fi
+	if [ "$wan_mode" = "1" ]; then
+		adbyby_dnsmasq_output_is_replaceable "$WAN_FILE" || {
+			logger -t "adbyby" "WAN dnsmasq规则目标不是安全的普通文件。"
+			return 1
+		}
+	fi
+	[ ! -L "$ADBYBY_HOSTS_CONFIG_FILE" ] && [ -f "$ADBYBY_HOSTS_CONFIG_FILE" ] || {
+		logger -t "adbyby" "Adbyby dnsmasq主配置不是安全的普通文件。"
+		return 1
+	}
+
+	adbyby_dnsmasq_stage_dir=$(mktemp -d "$ADBYBY_DNSMASQ_AD_DIR/.adbyby-config.XXXXXX") || return 1
+	if ! awk '!/^$/&&!/^#/{printf("ipset=/%s/'"adbyby_esc"'\\n",$0)}' "$PROG_PATH/adesc.conf" > "$adbyby_dnsmasq_stage_dir/06-dnsmasq.esc"; then
+		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
+		return 1
+	fi
+	if ! awk '!/^$/&&!/^#/{printf("address=/%s/'"0.0.0.0"'\\n",$0)}' "$PROG_PATH/adblack.conf" > "$adbyby_dnsmasq_stage_dir/07-dnsmasq.black"; then
+		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
+		return 1
+	fi
 	if [ "$block_ios" = "1" ]; then
-		printf '%s\n' 'address=/mesu.apple.com/0.0.0.0' >> "$ADBYBY_DNSMASQ_AD_DIR/07-dnsmasq.black" || return 1
+		printf '%s\\n' 'address=/mesu.apple.com/0.0.0.0' >> "$adbyby_dnsmasq_stage_dir/07-dnsmasq.black" || {
+			adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
+			return 1
+		}
 	fi
 	if [ "$block_douyin" = "1" ]; then
-		cat <<-EOF > "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.douyin" || return 1
-address=/api.amemv.com/0.0.0.0
-address=/.snssdk.com/0.0.0.0
-address=/.douyin.com/0.0.0.0
-		EOF
-	else
-		rm -f "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.douyin" || return 1
+		printf '%s\\n' \
+			'address=/api.amemv.com/0.0.0.0' \
+			'address=/.snssdk.com/0.0.0.0' \
+			'address=/.douyin.com/0.0.0.0' > "$adbyby_dnsmasq_stage_dir/08-dnsmasq.douyin" || {
+			adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
+			return 1
+		}
 	fi
-	sed -i '/dnsmasq-adbyby/d' "$ADBYBY_HOSTS_CONFIG_FILE" || return 1
-	printf '%s\n' "conf-dir=$ADBYBY_DNSMASQ_AD_DIR" >> "$ADBYBY_HOSTS_CONFIG_FILE" || return 1
 	if [ "$wan_mode" = "1" ]; then
-		awk '!/^$/&&!/^#/{printf("ipset=/%s/'"adbyby_wan"'\n",$0)}' "$PROG_PATH/adhost.conf" > "$WAN_FILE" || return 1
+		if ! awk '!/^$/&&!/^#/{printf("ipset=/%s/'"adbyby_wan"'\\n",$0)}' "$PROG_PATH/adhost.conf" > "$adbyby_dnsmasq_stage_dir/03-adbyby-ipset.conf"; then
+			adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
+			return 1
+		fi
 	fi
+
+	adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_stage_dir/06-dnsmasq.esc" "$adbyby_dnsmasq_esc_target" || {
+		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
+		logger -t "adbyby" "发布Adbyby转义规则失败。"
+		return 1
+	}
+	adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_stage_dir/07-dnsmasq.black" "$adbyby_dnsmasq_black_target" || {
+		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
+		logger -t "adbyby" "发布Adbyby黑名单规则失败。"
+		return 1
+	}
+	if [ "$block_douyin" = "1" ]; then
+		adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_stage_dir/08-dnsmasq.douyin" "$adbyby_dnsmasq_douyin_target" || {
+			adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
+			logger -t "adbyby" "发布Douyin规则失败。"
+			return 1
+		}
+	else
+		rm -f "$adbyby_dnsmasq_douyin_target" || {
+			adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
+			return 1
+		}
+	fi
+	if [ "$wan_mode" = "1" ]; then
+		adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_stage_dir/03-adbyby-ipset.conf" "$WAN_FILE" || {
+			adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
+			logger -t "adbyby" "发布WAN dnsmasq规则失败。"
+			return 1
+		}
+	fi
+
+	# Replace, don't append through, the root-managed top-level DNSMasq
+	# configuration. Create its stage beside it so rename remains atomic.
+	adbyby_dnsmasq_hosts_dir=${ADBYBY_HOSTS_CONFIG_FILE%/*}
+	[ -d "$adbyby_dnsmasq_hosts_dir" ] && [ ! -L "$adbyby_dnsmasq_hosts_dir" ] || {
+		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
+		return 1
+	}
+	adbyby_dnsmasq_hosts_stage=$(mktemp "$adbyby_dnsmasq_hosts_dir/.adbyby-dnsmasq.XXXXXX") || {
+		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
+		return 1
+	}
+	if ! sed '/dnsmasq-adbyby/d' "$ADBYBY_HOSTS_CONFIG_FILE" > "$adbyby_dnsmasq_hosts_stage" ||
+	   ! printf '%s\\n' "conf-dir=$ADBYBY_DNSMASQ_AD_DIR" >> "$adbyby_dnsmasq_hosts_stage" ||
+	   ! adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_hosts_stage" "$ADBYBY_HOSTS_CONFIG_FILE"; then
+		rm -f "$adbyby_dnsmasq_hosts_stage" || logger -t "adbyby" "无法清理dnsmasq主配置暂存文件。"
+		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
+		logger -t "adbyby" "发布Adbyby dnsmasq入口失败。"
+		return 1
+	fi
+	adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || {
+		logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
+		return 1
+	}
 	return 0
 }
 del_dns()
