@@ -1,3 +1,9 @@
+## 2026-12-01 — Repair handoff contract after exact-head validator failure
+
+- Exact-head FRP workflow #46563667442 for `c9dc7b9e2082595bdd7896c15bca501218b36d31` passed. AI handoff docs #46563667644 failed because the rewritten current handoff omitted the required `Mandatory handoff checkpoint` rule and the canonical section headings; this is a blocking validator failure, not a cosmetic refresh.
+- Restored the checkpoint rule and required handoff headings, recorded the changed exact-head CI facts, and left XY-C1 run #46563667996 explicitly pending/in progress at the last check.
+- This is one consolidated documentation-contract repair because the prior handoff content prevented required CI validation; no product source changed in this documentation-only commit. The next exact-head AI handoff run must pass.
+
 ## 2026-12-01 — Keep FRP last-good configs on failed pair preflight
 
 - Found a destructive preflight/rollback ordering defect in `frp_publish_enabled_configs()`: it marked the pair transaction active before validating both staged files and targets or allocating the private backup directory. If a stage disappeared, validation returned before any backup or publication, but the EXIT cleanup still ran rollback; `frp_rollback_config_pair()` interpreted the missing stage as a consumed publication and removed the existing last-good target.
