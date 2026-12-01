@@ -87,9 +87,9 @@
 
 ## Active task — Bound USB modem metadata writes under EINTR
 
-- `modem_node_file_write()` serves root-run USB WDM/NDIS hotplug identity and QMI owner-file publication. Its original `write(2)` loop retried `EINTR` indefinitely, unlike the reader and shared `rc_io_retry_policy.h`; signal storms could pin the synchronous hotplug callback.
-- Commit `9bf245e38ad82fd708e1dc22d7cdafee6038a552` added the eight-consecutive-`EINTR` bound and an injected eight-retry success / ninth-retry fail regression. A post-commit code-order review caught that the production default `MODEM_NODE_FILE_WRITE` macro was declared below the inline function that uses it (the test's earlier mock macro masked this in host compilation). This follow-up moves the default macro before the function and adds a source contract to prevent regression.
-- Exact USB modem, Process inventory, AI documentation and XY-C1 checks on the follow-up SHA are pending. The original C test run on 9bf may pass because it predefines the mock macro; production firmware compilation is the decisive check for the default macro binding.
+- `modem_node_file_write()` serves root-run USB WDM/NDIS hotplug identity and QMI owner-file publication. Its original `write(2)` loop retried `EINTR` indefinitely; the shared reader already has an eight-consecutive-interruption policy.
+- Commit `9bf245e38ad82fd708e1dc22d7cdafee6038a552` added the bounded retry and injected success-at-eight / failure-at-nine regression. Its USB workflow compiled and ran every host C test successfully, then failed only at a stale source-checker output marker because the test's PASS banner was deliberately updated from “bounded metadata reads” to “bounded metadata I/O”.
+- Commit `a3cceba280480766da91167d23575bc275b1bae7` moved the production default `MODEM_NODE_FILE_WRITE` macro before its inline use and added a source-order assertion (the earlier host test mock had masked the placement error). This follow-up aligns the banner assertion with the new message. Exact-head USB modem/Process/AI/XY-C1 Actions remain pending.
 
 ## Verification boundary
 

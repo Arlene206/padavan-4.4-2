@@ -1,3 +1,10 @@
+## 2026-12-01 — Align USB modem bounded-I/O regression banner contract
+
+- Exact USB modem run #46599538774 on SHA `9bf245e38ad82fd708e1dc22d7cdafee6038a552` compiled and passed every GNU89/ASan/UBSan host binary, including the new modem-node write regression. The final source checker failed only because it still expected the old output string “bounded metadata reads”, while the test correctly now prints “bounded metadata I/O”.
+- Update only the workflow's expected PASS marker. The production macro-order correction is in parent `a3cceba280480766da91167d23575bc275b1bae7`; exact follow-up Actions pending.
+
+---
+
 ## 2026-12-01 — Place modem metadata writer default macro before its inline use
 
 - Post-commit review of `9bf245e38ad82fd708e1dc22d7cdafee6038a552` found that `MODEM_NODE_FILE_WRITE`'s production default definition was located below `modem_node_file_write()`. The host regression predefines the test hook before including the header, so this ordering defect could evade the host compile while leaving production source with an undeclared function-like identifier.
