@@ -3359,7 +3359,7 @@ ipt_mangle_rules(const char *man_if, const char *wan_if, int use_man)
 	int i_wan_ttl_fix;
 	int i_wan_ttl_value;
 	int is_multicast_enabled = 0;
-	int status, should_restore;
+	int status, should_restore, viptv_if_present = 0;
 	const char *dtype;
 	char viptv_iflast[16] = {0}; /* Linux IFNAMSIZ, including the terminator. */
 	char ipt_file[] = "/tmp/ipt_mangle.XXXXXX";
@@ -3390,6 +3390,18 @@ ipt_mangle_rules(const char *man_if, const char *wan_if, int use_man)
 			"viptv_ifname", viptv_iflast, sizeof(viptv_iflast));
 		if (firewall_mangle_snapshot_check("viptv_ifname", status) != 0)
 			return;
+		if (viptv_iflast[0]) {
+			status = firewall_rp_filter_interface_is_present(
+				viptv_iflast, &viptv_if_present);
+			if (status != 0) {
+				logmessage(LOGNAME,
+					   "cannot verify configured IPTV interface %s before TTL rule generation; aborting firewall rebuild (status=%d)",
+					   viptv_iflast, status);
+				firewall_core_restore_transaction.failed = 1;
+				errno = status;
+				return;
+			}
+		}
 	}
 
 	if (i_wan_ttl_value > 1) {
@@ -3432,7 +3444,7 @@ ipt_mangle_rules(const char *man_if, const char *wan_if, int use_man)
 
 	if (i_wan_ttl_fix) {
 		const char *viptv_if = man_if;
-		if (*viptv_iflast && is_interface_exist(viptv_iflast))
+		if (viptv_if_present)
 			viptv_if = viptv_iflast;
 		
 		if (i_wan_ttl_fix == 1) {

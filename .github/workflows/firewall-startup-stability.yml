@@ -986,6 +986,14 @@ jobs:
           assert 'nvram_get_int("wan_ttl_fix")' not in mangle_builder
           assert 'nvram_get_int("wan_ttl_value")' not in mangle_builder
           assert 'nvram_invmatch("mr_enable_x", "1")' not in mangle_builder
+          viptv_presence_probe = "firewall_rp_filter_interface_is_present(viptv_iflast, &viptv_if_present)"
+          assert viptv_presence_probe in mangle_builder
+          presence_gate = mangle_builder[mangle_builder.index(viptv_presence_probe):mangle_builder.index("if (i_wan_ttl_value > 1)")]
+          assert "if (status != 0)" in presence_gate
+          assert "firewall_core_restore_transaction.failed = 1;" in presence_gate
+          assert "errno = status;" in presence_gate
+          assert "if (viptv_if_present)" in mangle_builder
+          assert "is_interface_exist(" not in mangle_builder
           assert "test_wan_ttl_policy_reads_keep_legacy_defaults_and_fail_closed" in firewall_nvram_test
 
           # DNS redirection is a fail-closed privacy policy when enabled.

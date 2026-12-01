@@ -114,9 +114,17 @@ assert viptv_position < mangle.index("firewall_open_rule_file(ipt_file")
 viptv_gate = mangle[viptv_position:viptv_position + 240]
 assert 'firewall_mangle_snapshot_check("viptv_ifname", status) != 0' in viptv_gate
 assert "return;" in viptv_gate
-assert "if (*viptv_iflast && is_interface_exist(viptv_iflast))" in mangle
-assert ("test_viptv_interface_snapshot_fails_closed_without_changing_legacy_absence" in TEST
-        and "test_viptv_interface_snapshot_fails_closed_without_changing_legacy_absence();" in TEST)
+viptv_probe = 'firewall_rp_filter_interface_is_present(viptv_iflast, &viptv_if_present)'
+assert viptv_probe in mangle
+assert viptv_position < mangle.index(viptv_probe) < mangle.index("fput_int(")
+presence_gate = mangle[mangle.index(viptv_probe):mangle.index("if (i_wan_ttl_value > 1)")]
+assert "if (status != 0)" in presence_gate
+assert "firewall_core_restore_transaction.failed = 1;" in presence_gate
+assert "errno = status;" in presence_gate
+assert "if (viptv_if_present)" in mangle
+assert "is_interface_exist(" not in mangle
+assert ("test_interface_presence_distinguishes_absence_from_probe_failure" in RP_FILTER_TEST
+        and "test_interface_presence_distinguishes_absence_from_probe_failure();" in RP_FILTER_TEST)
 
 
 # Failed mangle preflights must abort the enclosing multi-table restore.
