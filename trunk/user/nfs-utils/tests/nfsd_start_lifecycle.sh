@@ -236,13 +236,12 @@ run_command()
 	fail_sleep_after=${7:-}
 	mutate_mount_on_term=${8:-}
 	mutate_mount_on_touch=${9:-}
-	trace_nfsd=${10:-}
 	if FAIL_COMMAND="$fail_command" NO_PID_COMMAND="$no_pid_command" \
 	   DELAY_PID_COMMAND="$delay_pid_command" DELAY_PID_AFTER="$delay_pid_after" \
 	   FAIL_LOGGER="$fail_logger" FAIL_SLEEP_AFTER="$fail_sleep_after" \
 	   MUTATE_MOUNT_ON_TERM="$mutate_mount_on_term" \
 	   MUTATE_MOUNT_ON_TOUCH="$mutate_mount_on_touch" \
-	   /bin/sh ${trace_nfsd:+-x} "$tmp_dir/nfsd.sh" "$action"; then
+	   /bin/sh "$tmp_dir/nfsd.sh" "$action"; then
 		status=0
 	else
 		status=$?
@@ -942,10 +941,10 @@ assert_no_command umount
 # must not authorize truncating the existing export/client recovery state.
 reset_fixture
 mkdir -p "$tmp_dir/var/lib/nfs"
-printf 'etab-recovery\\n' > "$tmp_dir/var/lib/nfs/etab"
-printf 'rmtab-recovery\\n' > "$tmp_dir/var/lib/nfs/rmtab"
-printf 'xtab-recovery\\n' > "$tmp_dir/var/lib/nfs/xtab"
-status=$(run_command "" "" start "" "" "" "" "" rpc_pipefs 1)
+printf 'etab-recovery\n' > "$tmp_dir/var/lib/nfs/etab"
+printf 'rmtab-recovery\n' > "$tmp_dir/var/lib/nfs/rmtab"
+printf 'xtab-recovery\n' > "$tmp_dir/var/lib/nfs/xtab"
+status=$(run_command "" "" start "" "" "" "" "" rpc_pipefs)
 grep -F "$tmp_dir/proc/mounts" "$tmp_dir/nfsd.sh" >/dev/null || {
 	echo "generated NFS fixture does not inspect the injected mount table" >&2
 	exit 1

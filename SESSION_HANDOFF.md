@@ -48,10 +48,11 @@
 
 
 
-## NFS regression diagnosis — trace enabled
+## NFS regression diagnosis — trace confirmed guard; fixture format defect
 
-- The exact NFS regression failed again on `682f72d967d48461cb4726affddc18706d7ba937`: shell syntax passed, the injected `touch` hook marker and conflicting rpc_pipefs row were present in the fixture, yet `etab` was truncated and the mock `/proc/123/stat` read failed downstream. Thus the mount mutation is confirmed, but the generated NFS script's effective mount-table read/guard behavior is not. The test now asserts that the generated script references the fixture's `$tmp_dir/proc/mounts` and captures `sh -x` only for this case. Use the resulting trace to identify whether path rewrite, mount status parsing, or call ordering is wrong; do not weaken/remove the regression or claim the source fix works.
-- Exact 682 SHA AI handoff #46575198141 PASS; Process inventory #46575198318 PASS; 802.1x #46575198124 PASS; MiniUPnP select #46575198094 PASS; UDP #46575198227 PASS; NFQUEUE #46575198153 PASS. USB storage #46575198103 was still IN_PROGRESS. NFS #46575198165 FAIL. No XY-C1 run was triggered on 682 because this correction changed only test/workflow/docs; the production source SHA remains 7de46354c1081bbac302b4ab4ee588c23c9bffa5, whose XY-C1 #46574625239 was still IN_PROGRESS at last check.
+- Exact NFS run #46575579636 on `79d45445fb4439681749629b4248c3b8b458c399` included the traced race test. The post-directory guard read the injected temporary `/proc/mounts`, computed `mount_result=conflict` for rpc_pipefs, set `rpc_pipefs_mount_status=2`, logged `reserved mountpoints changed before resetting etab`, returned 1, and exited before any ETAB/RMTAB/XTAB truncate. The reported `NFS start truncated etab` was a false-negative in the regression: each sentinel was written as a literal two-character `\\n` suffix (the test contained `printf 'etab-recovery\\\\n'`) but compared against the newline-stripped command-substitution value `etab-recovery`. Corrected all three fixture writes to use a real newline escape. This trace proves the production revalidation path now rejects the injected conflicting mount; the CI retry must prove sentinel preservation.
+- Removed the temporary xtrace parameter after using it to identify the failure. The workflow continues to assert the generated script points at the fixture mount table, the hook marker is present, and production guard ordering is retained.
+- Exact SHA `79d45445...`: NFS #46575579636 FAIL (false-negative fixture assertion just corrected); AI #46575579723 PASS; MiniUPnP NFQUEUE #46575579705, 802.1x #46575579826, select #46575579607 and UDP #46575579619 PASS. Process #46575579545 and storage #46575579623 were IN_PROGRESS at last read. No same-SHA XY-C1 run was triggered because this SHA changed only test/docs; product source remains `7de46354c1081bbac302b4ab4ee588c23c9bffa5`, earlier XY-C1 #46574625239 was IN_PROGRESS.
 
 ## Mandatory handoff checkpoint
 
