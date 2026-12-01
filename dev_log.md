@@ -1,3 +1,9 @@
+## 2026-11-30 — Confirm NFS stop-race slice verification
+
+- Exact-head NFS lifecycle: #46561512284 success for `bf16aced7e16a77c4d0e74a5d4a31cad9e467333`; AI handoff documentation: #46561512349 success. Both categories report PASS.
+- XY-C1 production SHA `c59d57b9b6371cc0ee872fde58cf8ae766a8ae92` remains validated by #46559599628: Build XY-C1, TRX verification and artifact upload PASS. L4 router validation is not claimed.
+- Next independent focus: validate FRP paired-config rollback failure coverage; implement only after identifying a reproducible gap.
+
 ## 2026-11-30 — Fix NFS race fixture newline escaping
 
 - Exact NFS run #46561274610 for `21695d56127e9076d8abba8b126032a3d7c6eb0a` passed both shell syntax checks and failed during the rpc_pipefs race scenario: its rmtab expectation contained literal backslash-n because five printf format strings in the reconstructed test had two backslashes.

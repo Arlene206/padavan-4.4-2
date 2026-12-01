@@ -12,16 +12,17 @@
 - The XY-C1 firmware push path filter now explicitly includes production runtime script `trunk/user/nfs-utils/nfsd.sh`, with a detector regression.
 
 ## Verification boundary
-- Main parent for THIS COMMIT: `21695d56127e9076d8abba8b126032a3d7c6eb0a` (`test(nfsd): rebuild stop-race lifecycle coverage`).
-- Frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- Exact-head NFS lifecycle #46561274610 failed during execution (shell syntax passed). The rpc_pipefs race fixture wrote `rmtab-recovery\\n` and `xtab-recovery\\n` as literal backslash-n text because the reconstructed shell file had over-escaped printf format strings; the failure was in test setup, not the production stop path. THIS COMMIT corrects all five over-escaped literals (one mount mock row and both export-state fixtures in each race case) to real newline escapes.
-- Exact-head AI docs #46561274599 PASS; Process inventory #46561274561 PASS; MiniUPnP, USB and 802.1x checks shown in the exact-head run list have independent statuses. No NFS pass is claimed until the new SHA passes both shell syntax and all lifecycle scenarios.
-- XY-C1 production validation #46559599628 on runtime-source SHA `c59d57b9b6371cc0ee872fde58cf8ae766a8ae92` PASS: Build XY-C1, TRX verification and artifact upload succeeded; artifact `XY-C1-firmware-c59d57b9b6371cc0ee872fde58cf8ae766a8ae92` (12,879,614 bytes). This validates the NFS production input on that SHA, not this test-only repair or router L4.
+- Main parent for THIS COMMIT: `bf16aced7e16a77c4d0e74a5d4a31cad9e467333` (`test(nfsd): correct mount-race fixture newlines`).
+- Frozen backup branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged).
+- NFS lifecycle exact-head run(s) for `bf16aced7e16a77c4d0e74a5d4a31cad9e467333`: #46561512284 success.
+- AI handoff documentation exact-head run(s) for `bf16aced7e16a77c4d0e74a5d4a31cad9e467333`: #46561512349 success.
+- XY-C1 production validation #46559599628 PASS on exact runtime-source SHA `c59d57b9b6371cc0ee872fde58cf8ae766a8ae92`; Build XY-C1, TRX verification and artifact upload succeeded. Artifact `XY-C1-firmware-c59d57b9b6371cc0ee872fde58cf8ae766a8ae92` (12,879,614 bytes). This is not hardware L4 validation.
+- Current NFS stop-race scope: tri-state inventory revalidation before/between daemon signal groups and per PID; both rpc_pipefs and nfsd mount replacement regressions; fixture printf newline escapes corrected. The relevant exact-head NFS and AI documentation checks are PASS. No local shell test or target hardware run is claimed.
 
 ## Exact first action for the next GPT
-1. Refresh `main`; inspect the NFS lifecycle and AI handoff Actions whose `head_sha` exactly equals THIS COMMIT. Confirm shell syntax, both mount-race regressions, existing failure cases and static source contract pass.
-2. The firmware source SHA `c59d57b9b6371cc0ee872fde58cf8ae766a8ae92` already has Build/TRX/artifact PASS (#46559599628); no need to rerun unless production firmware inputs change. Router L4 remains NOT VERIFIED.
-3. Continue one independent stability/security source slice while Actions run; do not repeat the NFS startup preflight or MTK rollback audits.
+1. Continue from live `main`; no need to re-audit NFS start preflight, signal-boundary fix or MTK rollback work.
+2. Investigate FRP paired config publication only for a concrete uncovered failure mode; source already has staged pair publication/rollback and bounded daemon stop logic. Add a narrowly scoped regression with a deterministic injected failure before changing production code.
+3. Continue to another independent userland stability/security slice if FRP review finds no concrete defect. Keep atomic source/test commits and exact-SHA Actions checks.
 
 ## Mandatory handoff checkpoint
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. Relevant exact-head Actions changing from PENDING to PASS/FAIL are checkpoint facts. If all facts and the next action remain accurate, explicitly conclude the check with no file change and no commit.
