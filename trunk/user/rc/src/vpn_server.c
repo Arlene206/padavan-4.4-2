@@ -37,6 +37,7 @@
 #include "ppp_options_file.h"
 #include "ppp_callback_link_policy.h"
 #include "process_presence_start_policy.h"
+#include "service_wait_policy.h"
 #include <process_inventory.h>
 #include <process_pidfile.h>
 #include <file_write_status.h>
@@ -638,11 +639,69 @@ vpn_server_set_l2tp_server_marker(int enabled)
 	return status;
 }
 
+static enum process_presence
+vpn_server_pptpd_presence(int *scan_error)
+{
+	struct process_snapshot snapshot;
+	enum process_presence presence;
+
+	presence = process_inventory_scan("pptpd", &snapshot);
+	if (scan_error)
+		*scan_error = snapshot.error;
+	process_snapshot_release(&snapshot);
+	return presence;
+}
+
+static int
+vpn_server_pptpd_wait_for_start(void)
+{
+	int attempt, scan_error, saved_errno;
+	enum process_presence process_state;
+
+	if (service_wait_seconds(PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS) != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		logmessage(VPNS_LOG_NAME,
+			   "PPTP startup probe wait failed (errno=%d)", saved_errno);
+		errno = saved_errno;
+		return -1;
+	}
+
+	for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; ++attempt) {
+		scan_error = 0;
+		process_state = vpn_server_pptpd_presence(&scan_error);
+		if (process_presence_start_postcondition(0, process_state) == 0)
+			return 0;
+		if (process_state != PROCESS_PRESENCE_ABSENT) {
+			saved_errno = scan_error > 0 ? scan_error : EIO;
+			logmessage(VPNS_LOG_NAME,
+				   "cannot verify PPTP daemon startup (process_state=%d, scan_error=%d)",
+				   process_state, saved_errno);
+			errno = saved_errno;
+			return -1;
+		}
+		if (attempt + 1 < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
+			if (service_wait_seconds(PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS) != 0) {
+				saved_errno = errno > 0 ? errno : EIO;
+				logmessage(VPNS_LOG_NAME,
+					   "PPTP startup retry wait failed (errno=%d)", saved_errno);
+				errno = saved_errno;
+				return -1;
+			}
+		}
+	}
+
+	errno = ETIMEDOUT;
+	logmessage(VPNS_LOG_NAME, "pptpd did not remain running after launch");
+	return -1;
+}
+
 static int
 start_vpn_server_locked(void)
 {
 	FILE *fp;
-	int i, i_type, xl2tpd_status, saved_errno;
+	int i, i_type, xl2tpd_status, pptpd_status, saved_errno;
+	int scan_error;
+	enum process_presence process_state;
 	int marker_status, rollback_status;
 	int enabled, config_status, acl_count = 0;
 	int acl_address_status;
@@ -682,6 +741,27 @@ start_vpn_server_locked(void)
 		return start_openvpn_server();
 	}
 #endif
+
+	if (i_type != 1) {
+		scan_error = 0;
+		process_state = vpn_server_pptpd_presence(&scan_error);
+		switch (process_presence_start_action_for_state(process_state)) {
+		case PROCESS_PRESENCE_START_NEW:
+			break;
+		case PROCESS_PRESENCE_START_NOTIFY:
+			logmessage(VPNS_LOG_NAME,
+				   "PPTP daemon is already running; leaving it untouched");
+			return 0;
+		case PROCESS_PRESENCE_START_ABORT:
+		default:
+			saved_errno = scan_error > 0 ? scan_error : EIO;
+			logmessage(VPNS_LOG_NAME,
+				   "cannot verify PPTP daemon state; refusing config/start operation (errno=%d)",
+				   saved_errno);
+			errno = saved_errno;
+			return -1;
+		}
+	}
 
 	if (vpn_server_read_acl_snapshot(acl_entries, &acl_count) != 0) {
 		saved_errno = errno ? errno : EIO;
@@ -848,8 +928,18 @@ start_vpn_server_locked(void)
 			return -1;
 		}
 
-		/* execute pptpd daemon */
-		return eval("/usr/sbin/pptpd", "-c", vpns_cfg);
+		/* eval() sees the daemonizing parent; verify the detached child. */
+		errno = 0;
+		pptpd_status = eval("/usr/sbin/pptpd", "-c", vpns_cfg);
+		if (pptpd_status != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			logmessage(VPNS_LOG_NAME,
+				   "pptpd launcher failed (status=%d, errno=%d)",
+				   pptpd_status, saved_errno);
+			errno = saved_errno;
+			return -1;
+		}
+		return vpn_server_pptpd_wait_for_start();
 	}
 
 	return 0;

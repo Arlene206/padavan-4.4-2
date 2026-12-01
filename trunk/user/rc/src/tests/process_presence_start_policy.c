@@ -30,6 +30,17 @@ test_start_status_preserves_launch_and_inventory_failures(void)
 		(enum process_presence_start_action)7, 0, 0) == EIO);
 }
 
+static void
+test_detached_daemon_start_requires_confirmed_presence(void)
+{
+	assert(process_presence_start_postcondition(0, PROCESS_PRESENCE_RUNNING) == 0);
+	assert(process_presence_start_postcondition(0, PROCESS_PRESENCE_ABSENT) == -1);
+	assert(process_presence_start_postcondition(0, PROCESS_PRESENCE_UNKNOWN) == -1);
+	assert(process_presence_start_postcondition(0, (enum process_presence)9) == -1);
+	assert(process_presence_start_postcondition(17, PROCESS_PRESENCE_RUNNING) == 17);
+	assert(process_presence_start_postcondition(17, PROCESS_PRESENCE_ABSENT) == 17);
+}
+
 int
 main(void)
 {
@@ -44,12 +55,7 @@ main(void)
 	assert(PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS == 1);
 	assert(PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS == 1);
 	assert(PROCESS_PRESENCE_START_PROBE_ATTEMPTS == 4);
-	assert(process_presence_start_postcondition(0, PROCESS_PRESENCE_RUNNING) == 0);
-	assert(process_presence_start_postcondition(0, PROCESS_PRESENCE_ABSENT) == -1);
-	assert(process_presence_start_postcondition(0, PROCESS_PRESENCE_UNKNOWN) == -1);
-	assert(process_presence_start_postcondition(0, (enum process_presence)9) == -1);
-	assert(process_presence_start_postcondition(17, PROCESS_PRESENCE_RUNNING) == 17);
-	assert(process_presence_start_postcondition(17, PROCESS_PRESENCE_ABSENT) == 17);
+	test_detached_daemon_start_requires_confirmed_presence();
 
 	test_start_status_preserves_launch_and_inventory_failures();
 

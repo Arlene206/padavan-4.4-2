@@ -1887,3 +1887,42 @@ require(xy_workflow.count('      - "' + xy_policy_path + '"') == 1 and
         "test_openvpn_start_rollback_policy_header_triggers_xy_c1_build" in xy_test,
         "XY-C1 detector/workflow must treat the rollback policy as production input")
 print("OpenVPN detached startup readiness and safe rollback source contract: PASS")
+
+
+# PPTP is a detached daemon: eval() returning zero is not proof that the
+# process survived startup. Refuse unknown preflight state and probe the child.
+pptpd_presence = body(vpn,
+    "static enum process_presence\\nvpn_server_pptpd_presence(int *scan_error)")
+require('process_inventory_scan("pptpd", &snapshot)' in pptpd_presence and
+        "process_snapshot_release(&snapshot)" in pptpd_presence,
+        "PPTP startup must use and release a tri-state process inventory")
+pptpd_wait = body(vpn, "static int\\nvpn_server_pptpd_wait_for_start(void)")
+ordered(pptpd_wait, [
+    "service_wait_seconds(PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS)",
+    "vpn_server_pptpd_presence(&scan_error)",
+    "process_presence_start_postcondition(0, process_state)",
+    "process_state != PROCESS_PRESENCE_ABSENT",
+    "service_wait_seconds(PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS)",
+    "errno = ETIMEDOUT"
+], "PPTP detached-daemon readiness probe")
+pptpd_start = body(vpn, "start_vpn_server_locked(void)")
+ordered(pptpd_start, [
+    "vpn_server_read_type_status(&i_type)",
+    "vpn_server_pptpd_presence(&scan_error)",
+    "process_presence_start_action_for_state(process_state)",
+    "vpn_server_read_acl_snapshot(acl_entries, &acl_count)",
+    'eval("/usr/sbin/pptpd", "-c", vpns_cfg)',
+    "vpn_server_pptpd_wait_for_start()"
+], "PPTP startup must reject unknown/existing state and verify the detached child")
+require("test_detached_daemon_start_requires_confirmed_presence" in
+        read("trunk/user/rc/src/tests/process_presence_start_policy.c"),
+        "detached daemon readiness regression missing")
+require('#include "service_wait_policy.h"' in vpn and
+        "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in pptpd_wait,
+        "PPTP probe must use the bounded, EINTR-aware shared wait policy")
+push, pull_request = workflow.split("  pull_request:", 1)
+wait_path = "trunk/user/rc/src/service_wait_policy.h"
+require(push.count("      - '" + wait_path + "'") == 1 and
+        pull_request.count("      - '" + wait_path + "'") == 1,
+        "VPN workflow must track the PPTP service-wait dependency")
+print("PPTP detached-daemon startup readiness source contract: PASS")
