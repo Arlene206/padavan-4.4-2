@@ -68,6 +68,7 @@ for token in (
     "watchdog_ntp_refresh_should_launch(1)",
     "watchdog_ntp_refresh_should_launch(EBUSY)",
     "watchdog_ntp_refresh_should_launch(EIO)",
+    "test_ntp_server_selector_rotates_after_every_attempt",
     "watchdog_ntp_read_server_pair(fake_ntp_nvram_get, &fake",
     "test_ntp_server_pair_copies_cache_before_next_read",
     "test_ntp_server_pair_failure_clears_partial_snapshot",
@@ -101,7 +102,9 @@ assert snapshot_begin < server_read < snapshot_end < resolve < stop_call < launc
 assert 'nvram_safe_get("ntp_server0")' not in refresh
 assert 'nvram_safe_get("ntp_server1")' not in refresh
 assert "preserving the running ntpd" in refresh
-assert "if (result == 0)" in refresh and "ntpc_server_idx = (ntpc_server_idx + 1) % 2;" in refresh
+assert "watchdog_ntp_next_server_index(ntpc_server_idx," in refresh
+assert "ntpc_server_idx = next_ntpc_server_idx;" in refresh
+assert "if (result == 0)" not in refresh
 assert "Previous ntpd instance did not stop" in failure_body
 assert "return stop_status;" in failure_body
 assert "eval(" not in failure_body

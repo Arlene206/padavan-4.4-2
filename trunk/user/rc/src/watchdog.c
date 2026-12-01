@@ -334,8 +334,9 @@ refresh_ntp(void)
 	struct nvram_transaction transaction;
 	int result = 0;
 	int stop_status, snapshot_status, end_status, end_errno, saved_errno;
+	int next_ntpc_server_idx;
 	char *svcs[] = { "ntpd", NULL };
-	char ntp_addr[2][WATCHDOG_NTP_SERVER_MAX];
+	char ntp_addr[WATCHDOG_NTP_SERVER_COUNT][WATCHDOG_NTP_SERVER_MAX];
 	char *ntp_server;
 
 	if (nvram_transaction_begin(&transaction) != 0) {
@@ -379,10 +380,20 @@ refresh_ntp(void)
 		return stop_status;
 	}
 
+	if (watchdog_ntp_next_server_index(ntpc_server_idx,
+					   &next_ntpc_server_idx) != 0) {
+		logmessage("NTP Client",
+			   "Invalid NTP server selector %d; resetting to the first configured server",
+			   ntpc_server_idx);
+		ntpc_server_idx = 0;
+		if (watchdog_ntp_next_server_index(ntpc_server_idx,
+						   &next_ntpc_server_idx) != 0)
+			return EINVAL;
+	}
 	ntp_server = ntp_addr[ntpc_server_idx];
 	result = eval("/usr/sbin/ntpd", "-qt", "-S", NTPC_DONE_SCRIPT, "-p", ntp_server);
-	if (result == 0)
-		ntpc_server_idx = (ntpc_server_idx + 1) % 2;
+	/* Rotate after failures too; otherwise an offline primary starves its backup. */
+	ntpc_server_idx = next_ntpc_server_idx;
 
 	logmessage("NTP Client", "Synchronizing time to %s (status %d).", ntp_server, result);
 	return result;

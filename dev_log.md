@@ -1,10 +1,11 @@
-## 2026-12-01 — Correct OpenSSH configuration metadata fixture newlines
+## 2026-12-01 — Rotate NTP fallback after failed one-shot synchronization
 
-- Review of the new `sshd_config` owner/mode/link regression found the stat mock also had double-escaped newline formats. Without this correction, a valid mocked `UID:mode:links` record acquired a literal `\n` suffix and looked malformed.
-- Emit both normal and injected metadata as one newline-terminated record so the parser tests success and each intended failure condition independently. No production source change.
-- Exact Process/AI/XY-C1 checks for the config trust commit are pending; rerun this corrected fixture on the successor SHA. Hardware L4 NOT VERIFIED.
+- `refresh_ntp()` previously advanced `ntpc_server_idx` only when `ntpd -qt` returned zero. If the preferred NTP source was unreachable or rejected synchronization, every retry selected the same failed server; the configured secondary source was never tried.
+- Add a bounded two-server selector policy and advance it after every completed one-shot `eval()`, including failures. NVRAM snapshot/config errors and failure to stop the previous `ntpd` still return before selection/launch and do not rotate. Invalid selector state is logged and reset to the first configured server.
+- Add GNU89 policy regressions for 0→1 and 1→0 rotation plus invalid index/null output, and a source contract that forbids success-only rotation. Parent main `305625df614cf3b94333aa11cf1384b0bdd1e4a7`; exact watchdog workflow pending. ZeroTier L3 is independently verified on `f735d04783351549ee734c9769c54d28c643cc8c` with Build XY-C1, TRX output and artifact upload all PASS. Hardware L4 remains NOT VERIFIED.
 
 ---
+
 
 ## 2026-12-01 — Validate ownership and integrity of existing OpenSSH configuration files
 

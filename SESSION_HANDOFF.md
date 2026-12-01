@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Live `main` at resume: `f0599682f5299f5dbdc4518baca6d27cd432f478`; active slice removes ZeroTier dependence on disabled BusyBox `CONFIG_MKTEMP`. Continue on live `main` only.
+- Repository: `Arlene206/padavan-4.4-2`. Parent main SHA for the active NTP failover slice: `305625df614cf3b94333aa11cf1384b0bdd1e4a7`; continue on live `main` only.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -93,24 +93,22 @@
 
 ## Active task
 
-### Validate existing OpenSSH configuration file ownership and integrity
+### Ensure NTP retries reach the configured secondary server
 
-- The host-key directory owner/mode gate passed exact Process inventory and fail-closed regression on SHA `d3bc42da8de6d44c66c2ebea544559783cf66bb1`.
-- Private host-key file owner validation was committed in `205f40dfa9b4de94acf80e303addc7c0936cafc9`; a follow-up fixture newline correction was committed as `bacffc41ecd39fa6379484c5ba8c5638642a5a6a`. Exact-SHA checks for the key-file owner change are still running; no pass claim yet.
-- A separate trust gap remains: existing `sshd_config` files were type/symlink checked but not owner/mode/link-count checked. As this file controls root authentication policy, require current effective UID, no group/other write bits, and one hard link; metadata failures fail closed. Missing config remains allowed for secure creation.
-
+- Parent main SHA: `305625df614cf3b94333aa11cf1384b0bdd1e4a7`. `refresh_ntp()` used to increment `ntpc_server_idx` only when `eval("/usr/sbin/ntpd", "-qt", ...)` returned success. A failed/unreachable first server therefore remained selected forever and the backup was starved.
+- This commit adds `watchdog_ntp_next_server_index()` and unconditionally assigns its result after every completed one-shot `eval()`. NVRAM read/validation failures and failure to stop the previous `ntpd` still return before launch and do not rotate. Invalid selector state resets to server 0. Tests cover 0→1, 1→0, invalid indexes and null output; source checker requires no success-only gate.
 
 ## Verification boundary
 
-- Exact parent `a29df84164f664eafca0f0a445c82a67e81a443f`: SoftEther #46640271333 PASS; Process #46640271472 PASS; AI #46640271612 PASS; MiniUPnP select #46640271416 PASS, UDP #46640271487 PASS, NFQUEUE #46640271304 PASS and 802.1x #46640271386 PASS.
-- Exact ZeroTier/Process/AI Actions for the new commit are PENDING until queried by its SHA. No exact-SHA XY-C1 result is established; L3 requires Build, TRX verification and artifact upload on one production-input SHA. Hardware L4 NOT VERIFIED.
+- Exact ZeroTier source SHA `f735d04783351549ee734c9769c54d28c643cc8c`: ZeroTier lifecycle #46640798127 PASS; Process inventory #46640797991 PASS; AI handoff #46640797930 PASS; MiniUPnP NFQUEUE #46640798135 PASS, select #46640798218 PASS, UDP #46640798252 PASS, WAN route #46640797935 PASS and 802.1x #46640798179 PASS. XY-C1 #46640798189 PASS including `Build XY-C1`, `Verify TRX output` and artifact upload. This establishes L3 for that exact production-input SHA; hardware L4 NOT VERIFIED.
+- OpenSSH trust-boundary work is a separate pending slice: owner/mode/link validation for existing `sshd_config` and private host keys was added on `205f40dfa9b4de94acf80e303addc7c0936cafc9`; mock metadata fixture fixes followed on `bacffc41ecd39fa6379484c5ba8c5638642a5a6a` and `305625df614cf3b94333aa11cf1384b0bdd1e4a7`. On exact SHA `305625df`, Process inventory #46643373572 PASS, AI #46643373426 PASS, MiniUPnP NFQUEUE #46643373865 PASS, UDP #46643373587 PASS, select #46643373659 PASS and 802.1x #46643373719 PASS; Process inventory/fail-closed regression #46643374120 was IN_PROGRESS at last observation. The OpenSSH change's XY-C1 #46642802502 on `205f40` was also IN_PROGRESS at last observation.
+- The exact watchdog NTP workflow for this failover fix is PENDING until queried by its new SHA. L2 requires the ASan/UBSan GNU89 policy test and Python integration/source checker to PASS. No claim of XY-C1 L3 for the watchdog descendant until its exact production-input SHA has Build/TRX/artifact PASS.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA Process and AI runs for config-file ownership/mode/link validation and host-key file ownership validation; verify current-owner 0644 is accepted, foreign owner/writable/hardlinked config is rejected, stat failures fail closed, and missing config remains creatable. Check XY-C1 build/TRX/artifact independently.
-2. If a failure occurs, inspect exact failed step/log and repair parser or fixture without weakening trust checks.
-3. Keep the frozen backup branch untouched; continue the next independent stability/security source fix.
-
+1. Fetch live `main`, then inspect exact-SHA watchdog-signal stability, Process lifecycle and AI handoff runs for the NTP failover commit; inspect and repair any failed test/log.
+2. Check whether OpenSSH Process fail-closed #46643374120 and XY-C1 #46642802502 have completed; verify the existing config/key trust tests pass before closing that parallel security slice.
+3. After NTP L2 is green, continue an independent P1 stability/security source fix. Keep `backup/pre-plugin-overhaul-2026-11-14` read-only.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

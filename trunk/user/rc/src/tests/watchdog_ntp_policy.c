@@ -29,6 +29,24 @@ test_incomplete_stop_blocks_refresh(void)
 }
 
 static int
+test_ntp_server_selector_rotates_after_every_attempt(void)
+{
+	int next_index = -1;
+
+	/* A failed first-server attempt must select the configured backup. */
+	CHECK(watchdog_ntp_next_server_index(0, &next_index) == 0);
+	CHECK(next_index == 1);
+	/* A failed backup attempt must return to the first server on retry. */
+	CHECK(watchdog_ntp_next_server_index(1, &next_index) == 0);
+	CHECK(next_index == 0);
+	CHECK(watchdog_ntp_next_server_index(-1, &next_index) == EINVAL);
+	CHECK(watchdog_ntp_next_server_index(WATCHDOG_NTP_SERVER_COUNT,
+						   &next_index) == EINVAL);
+	CHECK(watchdog_ntp_next_server_index(0, NULL) == EINVAL);
+	return 0;
+}
+
+static int
 test_time_notification_result_precedence(void)
 {
 	CHECK(watchdog_time_notification_error(0, EIO, -1, EIO) == 0);
@@ -452,6 +470,7 @@ main(void)
 	CHECK(test_schedule_snapshot_skips_disabled_and_unready_schedule_reads() == 0);
 
 	CHECK(test_successful_stop_allows_refresh() == 0);
+	CHECK(test_ntp_server_selector_rotates_after_every_attempt() == 0);
 	CHECK(test_incomplete_stop_blocks_refresh() == 0);
 	CHECK(test_time_notification_result_precedence() == 0);
 	puts("watchdog NTP stop-before-start policy: PASS");

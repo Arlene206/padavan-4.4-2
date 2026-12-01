@@ -6,6 +6,19 @@
 #include <stddef.h>
 #include <string.h>
 
+#define WATCHDOG_NTP_SERVER_COUNT 2
+
+/* Try the other configured source after every one-shot ntpd attempt. */
+static inline int
+watchdog_ntp_next_server_index(int attempted_index, int *next_index)
+{
+	if (!next_index || attempted_index < 0 ||
+	    attempted_index >= WATCHDOG_NTP_SERVER_COUNT)
+		return EINVAL;
+	*next_index = (attempted_index + 1) % WATCHDOG_NTP_SERVER_COUNT;
+	return 0;
+}
+
 /* Do not overlap one-shot clock synchronization with an ntpd that survived
  * the bounded TERM/KILL lifecycle stop. */
 static inline int
