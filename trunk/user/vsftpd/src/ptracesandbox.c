@@ -177,13 +177,7 @@ ptrace_sandbox_free(struct pt_sandbox* p_sandbox)
   if (p_sandbox->pid != -1)
   {
     warnx("bug: pid active in ptrace_sandbox_free");
-    /* We'll kill it for you so it doesn't escape the sandbox totally, but
-     * we won't reap the zombie.
-     * Killing it like this is a risk: if it's stopped in syscall entry,
-     * that syscall will execute before the pending kill takes effect.
-     * If that pending syscall were to be a fork(), there could be trouble.
-     */
-    (void) kill(p_sandbox->pid, SIGKILL);
+    ptrace_sandbox_kill_processes(p_sandbox);
   }
   if (p_sandbox->read_event_fd != -1)
   {
@@ -300,8 +294,7 @@ ptrace_sandbox_launch_process(struct pt_sandbox* p_sandbox,
   }
   return p_sandbox->pid;
 kill_out:
-  (void) kill(p_sandbox->pid, SIGKILL);
-  p_sandbox->pid = -1;
+  ptrace_sandbox_kill_processes(p_sandbox);
   return -1;
 }
 
@@ -448,6 +441,11 @@ ptrace_sandbox_kill_processes(struct pt_sandbox* p_sandbox)
   long pt_ret;
   struct user_regs_struct regs;
   pid_t pid = p_sandbox->pid;
+  pid_t wait_ret;
+  int saved_errno = errno;
+  int wait_errno;
+  unsigned int interruptions = 0;
+
   if (pid == -1)
   {
     return;
@@ -457,38 +455,51 @@ ptrace_sandbox_kill_processes(struct pt_sandbox* p_sandbox)
   if (pt_ret != 0)
   {
     warn("PTRACE_GETREGS failure");
-    /* This API is supposed to be called with the process stopped; but if it
-     * is still running, we can at least help a bit. See security related
-     * comment in ptrace_sandbox_free(), though.
+    /* The process may still be running; SIGKILL and reap it below. */
+  }
+  else
+  {
+    /*
+     * Kind of nasty, but the only way of stopping a started syscall is to
+     * rewrite the registers to execute a different syscall.
      */
-    (void) kill(pid, SIGKILL);
-    return;
+    regs.orig_eax = __NR_exit_group;
+    regs.eip = 0xffffffff;
+    pt_ret = ptrace(PTRACE_SETREGS, pid, 0, &regs);
+    if (pt_ret != 0)
+    {
+      warn("PTRACE_SETREGS failure");
+      /* Deliberate fall-thru. */
+    }
+    pt_ret = ptrace(PTRACE_KILL, pid, 0, 0);
+    if (pt_ret != 0 && errno != ESRCH)
+    {
+      warn("PTRACE_KILL failure");
+      /* Deliberate fall-thru to SIGKILL. */
+    }
   }
-  /* Kind of nasty, but the only way of stopping a started syscall from
-   * executing is to rewrite the registers to execute a different syscall.
-   */
-  regs.orig_eax = __NR_exit_group;
-  regs.eip = 0xffffffff;
-  pt_ret = ptrace(PTRACE_SETREGS, pid, 0, &regs);
-  if (pt_ret != 0)
-  {
-    warn("PTRACE_SETREGS failure");
-    /* Deliberate fall-thru. */
-  }
-  pt_ret = ptrace(PTRACE_KILL, pid, 0, 0);
-  if (pt_ret != 0)
-  {
-    warn("PTRACE_KILL failure");
-    /* Deliberate fall-thru. */
-  }
-  /* Just to make ourselves clear. */
-  (void) kill(pid, SIGKILL);
-  /* So the GETREGS succeeded, so the process definitely _was_ there. We can
-   * safely wait for it to reap the zombie.
-   */
-  (void) waitpid(pid, NULL, 0);
-}
 
+  /* Also cover the GETREGS-failure path; never drop the only child PID. */
+  if (kill(pid, SIGKILL) != 0 && errno != ESRCH)
+    warn("kill sandbox child failure");
+
+  /*
+   * Reap after either ptrace path. ECHILD means another path already reaped
+   * the child; EINTR is retried only within the shared bounded budget.
+   */
+  do
+  {
+    wait_ret = waitpid(pid, NULL, 0);
+    wait_errno = errno;
+  } while (vsf_sysutil_io_retry_decision((int) wait_ret, wait_errno,
+                                         &interruptions));
+  if (wait_ret == -1 && wait_errno != ECHILD)
+  {
+    errno = wait_errno;
+    warn("waitpid sandbox child failure");
+  }
+  errno = saved_errno;
+}
 int
 ptrace_sandbox_get_arg(struct pt_sandbox* p_sandbox,
                        int arg,
