@@ -428,6 +428,7 @@ for token in ("optional config append filters comments and empty lines",
               "SmartDNS atomic configuration publication regression: PASS"):
     assert token in config_file_test, token
 
+assert 'sed -n \'/^adbyby_create_private_stage_dir()/,/^}/p\' "$ADBYBY_SOURCE"' in test, "SmartDNS Adbyby integration test must load the shared private-stage allocator"
 adbyby = (root / "trunk/user/adbyby/adbyby.sh").read_text()
 adbyby_dns = body(adbyby, "add_dns")
 adbyby_hosts = body(adbyby, "hosts_ads")
