@@ -11,6 +11,9 @@
 
 static unsigned int storage_time_sync_fsync_calls;
 static int storage_time_sync_fsync_error;
+static unsigned int storage_time_file_fsync_calls;
+static unsigned int storage_time_file_fsync_eintr_failures;
+static int storage_time_file_fsync_error;
 
 static int
 storage_time_test_fsync(int fd)
@@ -19,13 +22,26 @@ storage_time_test_fsync(int fd)
 
 	if (fstat(fd, &st) != 0)
 		return -1;
-	if (!S_ISDIR(st.st_mode)) {
-		errno = ENOTDIR;
+	if (S_ISDIR(st.st_mode)) {
+		++storage_time_sync_fsync_calls;
+		if (storage_time_sync_fsync_error != 0) {
+			errno = storage_time_sync_fsync_error;
+			return -1;
+		}
+		return fsync(fd);
+	}
+	if (!S_ISREG(st.st_mode)) {
+		errno = EINVAL;
 		return -1;
 	}
-	++storage_time_sync_fsync_calls;
-	if (storage_time_sync_fsync_error != 0) {
-		errno = storage_time_sync_fsync_error;
+	++storage_time_file_fsync_calls;
+	if (storage_time_file_fsync_eintr_failures != 0) {
+		--storage_time_file_fsync_eintr_failures;
+		errno = EINTR;
+		return -1;
+	}
+	if (storage_time_file_fsync_error != 0) {
+		errno = storage_time_file_fsync_error;
 		return -1;
 	}
 	return fsync(fd);
@@ -127,6 +143,45 @@ test_parent_directory_sync_failure_is_reported_and_retry_succeeds(void)
 	assert(rmdir(directory) == 0);
 }
 
+
+static void
+test_file_sync_retries_eintr_and_caps_retries(void)
+{
+	char path[] = "/tmp/storage-time-file-sync.XXXXXX";
+	int fd = mkstemp(path);
+
+	assert(fd >= 0);
+
+	storage_time_file_fsync_calls = 0;
+	storage_time_file_fsync_eintr_failures = 2U;
+	errno = 0;
+	assert(config_file_sync_fd(fd) == 0);
+	assert(storage_time_file_fsync_calls == 3U);
+	assert(storage_time_file_fsync_eintr_failures == 0U);
+
+	/* Initial attempt plus the documented bounded retry count. */
+	storage_time_file_fsync_calls = 0;
+	storage_time_file_fsync_eintr_failures =
+		CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U;
+	errno = 0;
+	assert(config_file_sync_fd(fd) == -1);
+	assert(errno == EINTR);
+	assert(storage_time_file_fsync_calls ==
+		CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U);
+
+	storage_time_file_fsync_calls = 0;
+	storage_time_file_fsync_eintr_failures = 0;
+	storage_time_file_fsync_error = EIO;
+	errno = 0;
+	assert(config_file_sync_fd(fd) == -1);
+	assert(errno == EIO);
+	assert(storage_time_file_fsync_calls == 1U);
+	storage_time_file_fsync_error = 0;
+
+	assert(close(fd) == 0);
+	assert(unlink(path) == 0);
+}
+
 int
 main(void)
 {
@@ -137,6 +192,7 @@ main(void)
 	test_restore_syscall_failures_are_normalized();
 	test_later_restore_failure_does_not_mask_first_error();
 	test_parent_directory_sync_failure_is_reported_and_retry_succeeds();
+	test_file_sync_retries_eintr_and_caps_retries();
 	puts("RC persisted system-time parser and durable publication: PASS");
 	return 0;
 }

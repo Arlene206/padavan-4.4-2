@@ -1389,7 +1389,7 @@ storage_save_time(time_t delta)
 		goto fail;
 	fd = -1;
 	if (fprintf(fp, "%lu", (unsigned long)(now_time + delta)) < 0 ||
-	    fflush(fp) != 0 || fsync(fileno(fp)) != 0)
+	    fflush(fp) != 0 || config_file_sync_fd(fileno(fp)) != 0)
 		goto fail;
 	if (fclose(fp) != 0) {
 		fp = NULL;

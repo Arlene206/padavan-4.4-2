@@ -1,3 +1,10 @@
+## 2026-11-30 — Retry interrupted system-time file fsync before publishing
+
+- Follow-up to the directory durability fix: `storage_save_time()` used the newly available `config_file_sync_fd()` for the containing-directory sync, but still called raw `fsync(fileno(fp))` for the staged file. A signal interrupt could therefore abort a valid save instead of using the helper's bounded EINTR retries.
+- Switch staged-file durability to the same bounded helper. Extend the GNU89 test's fsync injector to distinguish regular files from directories and cover two transient EINTRs followed by success, exhaustion of the retry budget (initial call + eight retries), and immediate propagation of a non-EINTR EIO. The source checker now enforces the file-fsync → rename → parent-fsync sequence through the shared helper.
+
+---
+
 ## 2026-11-30 — Reject malformed RStats flash-storage selectors
 
 - `rstats_nvram_storage_mode()` used `atoi()`, so corrupt NVRAM such as `2junk` was accepted as mode 2, nonnumeric text silently disabled persistence, and out-of-range integers were accepted even though the supported selector modes are 0–7. Large decimal strings also risked undefined overflow behavior.
