@@ -1,3 +1,11 @@
+## 2026-12-01 — Extend WireGuard eval regression to every changed helper
+
+- During correction of the failed route-parser workflow, extend the extracted source set beyond `parse_options()`, `read_bool()` and `ip_ro_line()` to include `get_min_rule_pref()`, `get_dev_ip()` and `get_ro_table_fwmark()`. Those fixed-variable helpers were also changed to remove eval, so checking only the route tokenizer would leave their safety contract unpinned.
+- Make the AWK selector accept optional whitespace before each function brace, require exactly six complete production functions, and emit a direct extraction failure rather than falling through to a command-not-found/unset-variable error.
+- Parent SHA `531719a1ef84789da6cf2396bb1b36c8a689d2d1` has the route-helper regression repair queued; exact host result is pending. This commit extends its static no-eval boundary across all six changed functions; no production source changed in this slice.
+
+---
+
 ## 2026-12-01 — Fix WireGuard route-helper regression extraction
 
 - The new production route parser is declared as `ip_ro_line(){` (without a space before the opening brace), while the test's AWK selector required exactly `ip_ro_line() {`. The extractor therefore collected only two functions and silently returned failure; because the test starts a separate Bash process, the workflow step's outer `set -e` did not make that failure fatal, and the first visible error was `ip_ro_line: command not found` followed by an unset `NET`.

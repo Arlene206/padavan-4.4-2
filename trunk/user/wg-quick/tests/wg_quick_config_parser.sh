@@ -18,11 +18,14 @@ if ! awk '
   /^parse_options\(\) \{$/ { capturing = 1 }
   /^read_bool\(\) \{$/ { capturing = 1 }
   /^ip_ro_line\(\)[[:space:]]*\{$/ { capturing = 1 }
+  /^get_min_rule_pref\(\)[[:space:]]*\{$/ { capturing = 1 }
+  /^get_dev_ip\(\)[[:space:]]*\{$/ { capturing = 1 }
+  /^get_ro_table_fwmark\(\)[[:space:]]*\{$/ { capturing = 1 }
   capturing { print }
   capturing && /^\}$/ { found++; capturing = 0 }
-  END { if (found != 3) exit 1 }
+  END { if (found != 6) exit 1 }
 ' "$SOURCE" > "$EXTRACTED"; then
-  fail "could not extract parser, boolean and route helpers from production source"
+  fail "could not extract parser and all eval-hardened route helpers from production source"
 fi
 
 bash -n "$EXTRACTED" || fail "extracted parser has invalid shell syntax"
