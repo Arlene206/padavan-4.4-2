@@ -1,3 +1,13 @@
+## 2026-12-02 07:12 CST (UTC+8) — Repair stale manual guest toggle source contract
+
+- Exact Wireless run #46766185687 on SHA `86e6eea7f50df51b31fda8df84ebbaa26090c556` passed the compiled C regressions, AP-client probe contract, radio aggregate checks and other earlier assertions, then failed in the standalone manual guest NVRAM step. That step still expected the old `wireless_radio_nvram_flag_change_status()` helper and omitted the now-required `guest_on = target_guest_on` assignment and unified checked wrapper result.
+- Updated the standalone guest contract to assert the target-resolving helper, read-error return, resolved toggle value, no-op gate, checked persistence and both band-specific control paths. Production `net_wifi.c` and policy code are unchanged.
+- On WAN GPIO production commit `80877f2e07f699e9ebfd52d95ebf81832bce968c`, GPIO regression #46766447922 passed all steps, including the new GNU89/ASan/UBSan WAN toggle policy and source-order contract. Exact XY-C1 #46766447773 remains IN_PROGRESS; Build/TRX/artifact are pending.
+- The corrected Wireless run for THIS COMMIT is pending; no new Wireless PASS is claimed. Frozen backup is unchanged.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 07:05 CST (UTC+8) — Fail closed on WAN GPIO toggle probe errors
 
 - `btn_action.c:ez_action_wan_toggle()` used lossy `is_interface_up()`; socket/ioctl failures collapsed to DOWN and could trigger a WAN restart instead of preserving the current state. It now uses `get_interface_flags()` and a small decision policy: ENODEV/ENXIO retain the legacy absent-interface reconnect behavior; EACCES/EPERM/EIO and errno-less failures return before either WAN action.
