@@ -40,6 +40,8 @@ rc_header = (rc / "rc.h").read_text()
 netutils = (shared / "netutils.c").read_text()
 netutils_header = (shared / "netutils.h").read_text()
 vlan_policy = (rc / "vlan_interface_policy.h").read_text()
+bridge_init_policy = (rc / "bridge_init_policy.h").read_text()
+bridge_init_test = (rc / "tests/bridge_init_policy.c").read_text()
 vlan_test = (rc / "tests/vlan_interface_policy.c").read_text()
 wan_nvram_policy = (rc / "wan_nvram_status_policy.h").read_text()
 dhcp_retry_policy = (rc / "dhcp_wan_route_transition_policy.h").read_text()
@@ -349,7 +351,7 @@ tag_reads = [
 ]
 read_order = [mode_read, isolation_read, filter_read] + vid_reads + pri_reads + tag_reads
 read_positions = [switch_vlan_code.index(item) for item in read_order]
-first_rule_apply = switch_vlan_code.index("phy_vlan_rule_set(")
+first_rule_apply = switch_vlan_code.index("rc_bridge_vlan_topology_apply(")
 require(read_positions == sorted(read_positions) and read_positions[-1] < first_rule_apply,
         "switch VLAN mode, selector, VIDs, priorities and tag flags must all be checked before programming any VLAN rule")
 priority_rules = ("WAN_INET", "WAN_IPTV", "WAN_LAN1", "WAN_LAN2", "WAN_LAN3", "WAN_LAN4")
@@ -381,6 +383,26 @@ require('nvram_match("vlan_filter", "1")' not in switch_vlan_code and
         "get_wan_bridge_mode()" not in switch_vlan_code and
         "get_wan_bridge_iso_mode(" not in switch_vlan_code,
         "switch VLAN selector/bridge modes must not use lossy getters")
+
+vlan_transaction = body(bridge_init_policy, "rc_bridge_vlan_topology_apply(")
+require(vlan_transaction.index("status = ops->power_wan(0);") <
+        vlan_transaction.index("for (rule_id = 0; rule_id < rule_count; ++rule_id)") and
+        "if (status != 0)" in vlan_transaction and
+        "return ops->set_bridge_mode(bridge_mode, isolated_mode);" in vlan_transaction,
+        "switch VLAN topology must quiesce WAN first, abort on the first failed rule, and apply bridge mode last")
+switch_startup = body(lan, "init_bridge(int is_ap_mode, int *switch_vlan_status)")
+require("rc_bridge_init_switch_phy_reconcile(" in switch_startup and
+        "switch_config_status = rc_first_service_start_status(" in switch_startup,
+        "switch startup must reconcile PHY power only after aggregated switch-configuration status")
+switch_restart = body(lan, "restart_switch_config_vlan(void)")
+require("wan_quiesce_status = phy_ports_wan_power(0);" in switch_restart and
+        "if (operation_status == 0)" in switch_restart and
+        switch_restart.index("if (operation_status == 0)") <
+        switch_restart.index("pvid_wan_after = phy_vlan_pvid_wan_get();"),
+        "failed runtime VLAN reconfiguration must retry WAN quiesce and skip WAN PVID restart")
+require("test_vlan_topology_stops_at_first_failed_rule_without_bridge_transition" in bridge_init_test and
+        "test_switch_phy_power_stays_quiesced_after_incomplete_setup" in bridge_init_test,
+        "bridge VLAN fail-closed sequencing requires host fault-injection coverage")
 
 storm = body(lan, "switch_config_storm(void)")
 storm_code = " ".join(storm.split())

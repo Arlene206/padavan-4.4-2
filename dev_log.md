@@ -1,3 +1,12 @@
+## 2026-12-01 — Align WAN VLAN checker with the ordered topology transaction
+
+- Exact SHA edb1adf75ebea71679d18c77e7f24b6aa90df61c: the bridge/VLAN C policy regression compiled under GNU89/Werror with ASan/UBSan and passed all fail-closed ordering/fault-injection cases; WAN DHCP callback #46596106985 also PASS.
+- WAN route #46596106798 then failed later at scripts/check_wan_vlan_setup.py: the checker still searched for phy_vlan_rule_set() directly inside switch_config_vlan(), but the production call now intentionally lives behind rc_bridge_vlan_topology_apply(). This is a stale source checker, not a production or C-test failure.
+- Update it to verify WAN quiesce precedes ordered VLAN writes, first-rule failure aborts before bridge mode, init aggregates switch-only errors before power reconciliation, and runtime failure skips PVID-triggered WAN restart.
+- XY-C1 #46596106884, Process #46596106850 and NVRAM audit #46596106810 were still in progress. No Build/TRX/artifact claim; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Correct switch VLAN policy regression mock rule indexing
 
 - Exact main SHA 0c3b52b30c7b2a7acf8ba421ab9329ae3c275283: WAN route #46595867847 and WAN DHCP callback #46595867747 compiled the bridge/VLAN policy test, then both failed at the VID/priority/tag assertion.
