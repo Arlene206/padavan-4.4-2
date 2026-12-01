@@ -1,3 +1,8 @@
+## 2026-12-01 — Exercise NFS stop mount-ownership recheck race
+
+- Added a deterministic lifecycle fixture that changes rpc_pipefs ownership on the first PID-bound stop signal, after both initial mount preflight checks have passed. The test verifies both daemons can terminate but the second mount-inventory check refuses export withdrawal/unmount, retaining etab/rmtab/xtab and the unrelated mount. This exercises the race-specific guard immediately before `exportfs -ua`, not only the initial preflight.
+- Exact NFS run #46558343105 for parent `99fb9644d149085a50b2bd8cc354bf971b6896de` was queued at the last poll; this combined coverage requires its own exact-head Actions.
+
 ## 2026-12-01 — Extend NFS stop mount-ownership regressions
 
 - Expanded the stop-path regression matrix to cover a conflicting rpc_pipefs mount (in addition to nfsd) and a malformed/incomplete `/proc/mounts` inventory. Each case preserves etab/rmtab/xtab, daemon identities and mount inventory, and asserts that no kill, exportfs or umount command runs. These tests specifically exercise the two independent preflight gates and the UNKNOWN branch before destructive stop operations.

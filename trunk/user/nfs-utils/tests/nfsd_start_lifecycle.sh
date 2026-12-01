@@ -115,6 +115,14 @@ case "$name" in
 			-TERM|-2|-9)
 				rm -f "$state_file"
 				rm -rf "$PROC_ROOT/$process_pid"
+				if [ "${MUTATE_MOUNT_ON_KILL:-}" = "rpc_pipefs" ] &&
+				   [ ! -f "$STATE_DIR/mount-mutated" ]; then
+					: > "$STATE_DIR/mount-mutated"
+					rpc_pipefs_path="${MOUNTS_FILE%/proc/mounts}/var/lib/nfs/rpc_pipefs"
+					awk -v path="$rpc_pipefs_path" '$2 != path' "$MOUNTS_FILE" > "$MOUNTS_FILE.tmp"
+					printf 'unrelated-source %s rpc_pipefs rw 0 0\n' "$rpc_pipefs_path" >> "$MOUNTS_FILE.tmp"
+					mv "$MOUNTS_FILE.tmp" "$MOUNTS_FILE"
+				fi
 				;;
 			*) exit 2 ;;
 		esac
@@ -779,6 +787,27 @@ assert_failed "$status" "NFS stop with incomplete mount inventory"
 [ "$(cat "$MOUNTS_FILE")" = "$mounts_before" ] || { echo "NFS stop changed incomplete mount inventory" >&2; exit 1; }
 [ -f "$STATE_DIR/nfsd" ] && [ -f "$STATE_DIR/rpc.mountd" ] || { echo "NFS stop signalled daemons with incomplete mount inventory" >&2; exit 1; }
 assert_no_command kill
+assert_no_command exportfs
+assert_no_command umount
+
+# A conflicting mount that appears after stop preflight is caught by the
+# second inventory check before exportfs or unmount.
+reset_fixture
+prepare_running_nfs
+mkdir -p "$tmp_dir/var/lib/nfs"
+printf 'rmtab-recovery\n' > "$tmp_dir/var/lib/nfs/rmtab"
+printf 'xtab-recovery\n' > "$tmp_dir/var/lib/nfs/xtab"
+export MUTATE_MOUNT_ON_KILL=rpc_pipefs
+status=$(run_command "" "" stop)
+unset MUTATE_MOUNT_ON_KILL
+assert_failed "$status" "NFS stop when rpc_pipefs ownership changes after preflight"
+[ ! -f "$STATE_DIR/nfsd" ] && [ ! -f "$STATE_DIR/rpc.mountd" ] || { echo "NFS stop failed to terminate processes in mount-race fixture" >&2; exit 1; }
+[ "$(cat "$tmp_dir/var/lib/nfs/etab")" = "recovery-state" ] || { echo "NFS stop withdrew exports after mount ownership changed" >&2; exit 1; }
+[ "$(cat "$tmp_dir/var/lib/nfs/rmtab")" = "rmtab-recovery" ] || { echo "NFS stop erased rmtab after mount ownership changed" >&2; exit 1; }
+[ "$(cat "$tmp_dir/var/lib/nfs/xtab")" = "xtab-recovery" ] || { echo "NFS stop erased xtab after mount ownership changed" >&2; exit 1; }
+grep -q "^nfsd $tmp_dir/proc/fs/nfsd nfsd " "$MOUNTS_FILE" || { echo "valid nfsd mount was unexpectedly detached after mount-race refusal" >&2; exit 1; }
+grep -q "^unrelated-source $tmp_dir/var/lib/nfs/rpc_pipefs rpc_pipefs " "$MOUNTS_FILE" || { echo "injected rpc_pipefs conflict was not retained" >&2; exit 1; }
+assert_command kill
 assert_no_command exportfs
 assert_no_command umount
 
