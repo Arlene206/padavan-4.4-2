@@ -35,23 +35,23 @@
 - Exact SHA `9ef6507b5abe114594e058b62fbd1259197fd510`: WireGuard #46593818937 PASS (all syntax, private-config, resolver and parser/argv regressions); Process inventory #46593819144 PASS; AI handoff #46593818861 PASS; MiniUPnP select/NFQUEUE/UDP #46593819082/#46593818926/#46593818888 PASS; 802.1X #46593818844 PASS.
 - These were host checks on a test-only descendant; no new XY-C1 or hardware L4 result is inferred. The inherited firmware run #46592976891 on production-source SHA `7524c4303311a02c139a585859d0f36caec23552` was still IN_PROGRESS at last observation.
 
-## Active task — Prevent malformed DHCPv6 packets from freeing an uninitialized peer-name pointer
+## Active task — Correct the DHCPv6 peer-name cleanup source-contract locator
 
-- In `trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c.c:client6_recv()`, `char *a` was uninitialized when declared. The malformed-option path can jump to `fail:` directly from `dhcp6_get_options()`, where the cleanup unconditionally calls `free(a)` before the successful peer-name allocation. A malformed in-interface DHCPv6 packet could therefore pass an indeterminate pointer to `free()` and crash the client.
-- Initialize the cleanup-owned pointer to `NULL`; retain the single cleanup label and normal peer-name ownership. Extend the existing DHCPv6 source contract to assert NULL initialization precedes option parsing and the shared cleanup.
-- Parent SHA `9ef6507b5abe114594e058b62fbd1259197fd510`: all seven triggered host/workflow checks PASS, including WireGuard #46593818937, Process #46593819144, AI #46593818861, MiniUPnP select/NFQUEUE/UDP #46593819082/#46593818926/#46593818888 and 802.1X #46593818844.
-- The source-changing correction must pass exact-head DHCPv6 GNU89/Werror ASan/UBSan policy tests and its static checker, plus exact-head XY-C1 Build, TRX verification and artifact upload. Hardware L4 remains NOT VERIFIED.
+- The production fix in `dhcp6c.c:client6_recv()` initializes `char *a = NULL` before every early return and the shared failure cleanup. The GNU89/Werror ASan/UBSan policy suite, DUID identity, pktinfo ancillary tests and DHCPv6 IA fixtures all passed on exact SHA `427edd82b54ef04fa091864272539a6b6224e9d9`.
+- The only exact-head DHCPv6 failure was the final Python source-contract assertion: the function intentionally has two `free(a);` callsites (an early unexpected-message return and the final shared `fail:` cleanup). The checker used `.index()`, so it compared option parsing against the early free and failed. This is a checker locator bug, not a production behavior failure.
+- Require exactly two `free(a);` sites, and use `.rindex()` to bind the ordering assertion to the final shared cleanup after option parsing. Retain the production `NULL` initialization and all packet parsing tests.
+- Parent SHA `427edd82b54ef04fa091864272539a6b6224e9d9`: DHCPv6 host/policy checks all passed before the final checker assertion; DHCPv6 IA run #46594307336 failed only at that assertion. Its exact job log shows all C policy outputs PASS and the traceback points to `peer_name_init < option_parse < peer_name_cleanup`. XY-C1 #46594307289 and other exact-head Actions must be inspected separately.
 
 ## Verification boundary
 
-- The pointer defect is a static control-flow finding from the production receive function. No local checkout/runtime DHCPv6 daemon test was executed in this session.
-- The next exact-head DHCPv6 action must run the existing malformed-option and packet-info regression suite; XY-C1 must build this production C change and verify the TRX/artifact. No hardware interoperability claim.
+- Production pointer initialization is unchanged in this checker-only follow-up. The new source-order check must pass on exact-head rerun.
+- XY-C1 run #46594307289 is bound to production source SHA `427edd82b54ef04fa091864272539a6b6224e9d9`; verify Build, TRX and artifact separately. No physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main`; inspect DHCPv6 IA and XY-C1 Actions for the NULL-initialization commit SHA.
-2. Diagnose any failing exact-SHA check from its first causal job log; do not infer target Build/TRX/artifact from host success.
-3. Continue the next high-priority userland stability/security slice while independent Actions remain pending.
+1. Refresh `main`; inspect the DHCPv6 exact-head rerun after changing the checker to select the final shared cleanup.
+2. Confirm XY-C1 #46594307289 Build/TRX/artifact on its own product SHA and record the exact results.
+3. Continue with an independent P1 stability/security slice while any unrelated Actions remain pending.
 
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)

@@ -1,3 +1,12 @@
+## 2026-12-01 — Bind the DHCPv6 cleanup-order contract to the shared failure label
+
+- Exact DHCPv6 run #46594307336 on `427edd82b54ef04fa091864272539a6b6224e9d9` compiled and passed all GNU89/Werror ASan/UBSan policy fixtures, including IA, DUID and packet-info ancillary coverage. It failed only in the final source checker.
+- `client6_recv()` intentionally frees `a` once in the unexpected-message early return and again in the final shared `fail:` cleanup. The new checker used `.index("free(a);")`, which selected the early free before option parsing and made the ordering assertion invalid.
+- Require two free sites and use `.rindex()` to select the shared cleanup after option parsing. Production `char *a = NULL;` fix is unchanged.
+- Corrected exact-head DHCPv6 and XY-C1 status pending. Run #46594307336 is a confirmed checker-only FAIL; no target firmware or hardware result is inferred.
+
+---
+
 ## 2026-12-01 — Initialize DHCPv6 receive peer-name cleanup pointer
 
 - `client6_recv()` declared the peer-name pointer `a` without initialization, but malformed option parsing can jump directly to the shared `fail:` label, where `free(a)` is unconditional and the allocation had not happened yet. This allows a malformed inbound DHCPv6 packet on the bound interface to pass an indeterminate pointer to `free()`, potentially terminating the DHCPv6 client.

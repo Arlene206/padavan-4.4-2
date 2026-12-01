@@ -435,7 +435,8 @@ receive = function_body(client, "static void client6_recv(void)")
 assert "char *a = NULL;" in receive
 peer_name_init = receive.index("char *a = NULL;")
 option_parse = receive.index("dhcp6_get_options(")
-peer_name_cleanup = receive.index("free(a);")
+assert receive.count("free(a);") == 2
+peer_name_cleanup = receive.rindex("free(a);")
 assert peer_name_init < option_parse < peer_name_cleanup
 receive_call = receive.index("len = recv_from_to(")
 receive_error = receive.index("if (len < 0)")
