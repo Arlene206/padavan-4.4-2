@@ -120,13 +120,14 @@
 
 ## Active task
 
-### P2 — Validate PID 1 mdev pinned-parent publication end-to-end
+### P1 — Diagnose exact-head PID 1 mdev publication security workflow
 
-- Commit 1cd3c230cca7dcdf20806812d0f557143f828f5b changed mdev publication to retain a no-follow parent dirfd, create the stage with exclusive openat, use renameat, and fsync the same directory fd. Its parent-path-swap C regression compiles and executes before the Python source contract.
-- Exact-head mdev-security run #46734467583 failed only in stale Python source assertions at the former mkstemp/pathname publication contract (AssertionError: mkstemp(). The updated GNU89/Werror/ASan/UBSan C test step had already completed successfully; the checker had not been aligned to the new descriptor-based implementation.
-- THIS COMMIT updates the checker to require dirfd staging, no-follow/exclusive open, renameat, directory-fd fsync, and path-swap isolation instead of removed pathname-based APIs. It does not change production source or the mdev C test.
-- On exact SHA 1cd3c230cca7dcdf20806812d0f557143f828f5b, AI handoff #46734467468, Process inventory #46734467074, HTTPD #46734467488, DNSMasq #46734467271, DNS Forwarder #46734467270, notification queue #46734467123, NFQUEUE #46734467217, UDP #46734467707, select #46734467378 and 802.1x #46734467639 passed. Process umbrella #46734467434, XY-C1 #46734467082, NVRAM audit #46734467495 and USB storage #46734467814 were still running at the last poll. XY-C1 is not yet claimed.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; physical-router L4 remains unverified.
+- Current main before this handoff update: `3ab4709fcc1baf46e3900ca07d6cb92c336ac404` (`test(mdev): align source contract with pinned dirfd publication`).
+- Parent main `709d2d054c379a7290aefe98f8574857781e66a9` had Process inventory/lifecycle #46731751123 PASS (120/120), AI handoff #46731751029 PASS (7/7), 802.1x PASS and MiniUPnP UDP/select/NFQUEUE PASS.
+- This SHA contains the pinned-parent mdev publication change: open the verified parent directory once, create the stage with the dirfd, publish with `renameat`, and fsync the same directory. The host test includes a parent-path swap to a symlink.
+- Exact-head Actions: mdev security #46735051774 completed/success; Process not found for exact SHA; AI handoff #46735051817 completed/failure. The mdev security workflow has failed on this SHA; the first failed step/log still needs diagnosis. Do not claim the mdev regression passed. No local checkout is available, so no local compile/test result.
+- Hardware/router L4 remains unverified. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` SHA `72f4f157a084f8184b9597ca5bf334b8080e5807` is read-only.
+
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
 - `ppp_options_write_text()` serializes first and then applies the PPPD 2.4.7 `getword()`-compatible reserved-`ipparam` guard. The scanner handles quote-only-at-token-start, closing-quote word termination, adjacent suffix parsing and legacy `key=value` delimiters without misclassifying serializer-escaped backslash data.
@@ -194,9 +195,10 @@
 
 ## Exact first action for the next GPT
 
-1. Confirm the corrected mdev-security regression on exact main head passes both descriptor-pinned C test and updated Python source contract.
-2. Check Process, NVRAM, USB storage, XY-C1 and AI handoff Actions attached to that exact SHA; distinguish host PASS from firmware Build/TRX/artifact PASS.
-3. If a run fails, inspect its first failing step and logs. Preserve no-follow parent resolution, exclusive stage ownership, renameat on the pinned directory fd, and directory fsync durability. Keep the frozen backup SHA 72f4f157a084f8184b9597ca5bf334b8080e5807 read-only.
+1. Open exact-head mdev security run #46735051774 and inspect its first failed step plus full logs. Identify whether the failure is the static source contract, GNU89 compilation, runtime test, or sanitizer; fix the actual cause, not the assertions blindly.
+2. Rerun the mdev security workflow and verify Process inventory plus AI handoff on the same updated main SHA. Preserve pinned dirfd use, renameat publication, retryable cleanup ownership and directory durability.
+3. Keep frozen backup `backup/pre-plugin-overhaul-2026-11-14` (`72f4f157a084f8184b9597ca5bf334b8080e5807`) read-only. Physical-router L4 remains unverified.
+
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.

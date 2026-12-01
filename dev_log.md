@@ -1,3 +1,12 @@
+## 2026-12-01 — Exact-head mdev dirfd publication CI checkpoint
+
+- Main at checkpoint: `3ab4709fcc1baf46e3900ca07d6cb92c336ac404`.
+- Exact-head Actions: mdev security #46735051774 completed/success; Process not found for exact SHA; AI handoff #46735051817 completed/failure.
+- The mdev security workflow is not passing on this SHA. The failure has not been reliably localized yet; next work is to inspect the failed job step/log and repair the concrete cause before taking another security slice. Do not treat source-level string checks as test evidence.
+- Local checkout unavailable; no local compile or test claim. Prior SHA `709d2d054c379a7290aefe98f8574857781e66a9` had Process 120/120 and AI handoff 7/7 PASS. Hardware L4 unverified.
+
+---
+
 ## 2026-12-01 — Align mdev security source contract with pinned-dirfd publication
 
 - Exact mdev-security run #46734467583 on SHA 1cd3c230cca7dcdf20806812d0f557143f828f5b compiled and ran the GNU89/Werror/ASan/UBSan C regression, including parent-path-swap, but failed the later Python source contract at the obsolete mkstemp assertion.
