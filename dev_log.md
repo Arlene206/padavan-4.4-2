@@ -1,3 +1,12 @@
+## 2026-12-01 — Bound DHCPv6 callback generation-file EINTR retries; verify Networkmap L3
+
+- Found unbounded `read()` and `write()` EINTR retry loops in `dhcp6c_callback_session_lock()` and `dhcp6c_callback_session_write()`. Persistent signal interruption could indefinitely delay a WAN DHCPv6 callback while the generation-state lock was held.
+- `d17f699bb181febcd3f0642915e1a7e5eadcebdd` added injectable operations and an eight-consecutive-EINTR policy with exhaustion and partial-progress reset fixtures. Its exact DHCPv6 Actions run #46692491706 FAILED: outer session loops retried the helper's exhausted EINTR and reset the bounded helper on the next call. Corrected in `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`: exhausted read interruption now follows locked cleanup, and exhausted write interruption returns directly; the helper is the sole EINTR retry layer.
+- Exact DHCPv6 IA regression #46692706361 PASS on SHA `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`, including GNU89/-Werror/ASan/UBSan callback regression and source checker. Process inventory #46692706100 PASS. WAN DHCP callback stability #46692706090 and NVRAM #46692706448 are IN_PROGRESS; XY-C1 #46692706261 is IN_PROGRESS, so DHCPv6 L3 is pending.
+- Networkmap lease-line fix `3039157fa8972b480400eddc46863f357b5f9501` is L3 VERIFIED: Networkmap host/source #46690143777 and NVRAM #46690143794 PASS; XY-C1 #46690143852 passed Build, TRX verification and artifact upload on that exact production SHA. Artifact size 12,890,790 bytes. ttyd L3 remains verified; physical-router L4 remains unverified.
+
+---
+
 ## 2026-12-01 — Reject truncated Networkmap DHCP lease records; close ttyd L3 verification
 
 - Found a bounded-input defect in `networkmap.c:lookup_dhcp_list()`: `fgets(buff, 256)` fragments an overlong physical dnsmasq lease row, but the parser treated each fragment as a complete record. `sscanf` width limits could independently truncate a field and accept its prefix.

@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Current main: `3039157fa8972b480400eddc46863f357b5f9501`. Networkmap DHCP lease parser now reads complete bounded records, drains/ignores overlong rows, and rejects scan-width-truncated fields; exact Networkmap signal/lifecycle regression #46690143777 and NVRAM audit #46690143794 PASS on this SHA. XY-C1 #46690143852 is still building; TRX and artifact steps have not run, so Networkmap L3 remains pending. ttyd detached-start rollback is L3 VERIFIED: Process lifecycle umbrella #46688427649 PASS on descendant `d8f9c95e78c9e0ef712fc7489c354864a79423e9`; production-source XY-C1 #46686358116 PASS on exact source `7638c3e328c91c106e0aeb945b69a3c7f3b36910`, including Build, TRX verification and firmware artifact upload (12,890,676 bytes). Physical router L4 remains unverified. Backup immutable.
+- Repository: Arlene206/padavan-4.4-2. Current main: `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`. DHCPv6 callback generation-file reads/writes now have an eight-consecutive-EINTR budget with regression injection for exhaustion and progress resets. Exact DHCPv6 IA/workflow #46692706361 PASS and Process inventory #46692706100 PASS on this SHA. WAN DHCP callback stability #46692706090 and NVRAM audit #46692706448 are IN_PROGRESS; XY-C1 #46692706261 is IN_PROGRESS, so DHCPv6 L3 is pending. Networkmap lease record fix is L3 VERIFIED on production SHA `3039157fa8972b480400eddc46863f357b5f9501`: Networkmap host/source #46690143777 and NVRAM #46690143794 PASS; XY-C1 #46690143852 passed Build, TRX verification and artifact upload (12,890,790 bytes). ttyd detached-start rollback is L3 VERIFIED on source `7638c3e328c91c106e0aeb945b69a3c7f3b36910`: Process #46688427649 PASS on test descendant `d8f9c95e78c9e0ef712fc7489c354864a79423e9`; XY-C1 #46686358116 passed Build/TRX/artifact (12,890,676 bytes). Physical router L4 remains unverified. Backup immutable.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -107,11 +107,17 @@
 
 ## Active task
 
-### Networkmap DHCP lease record boundaries
+### DHCPv6 callback generation-file EINTR handling
 
-- `lookup_dhcp_list()` previously used `fgets(buff, 256, fp)` and parsed each returned fragment as a full dnsmasq lease row. An overlong physical line could therefore be accepted as a truncated lease record and its continuation treated as another row; fixed-width `sscanf` fields could also silently truncate tokens.
-- Commit `3039157fa8972b480400eddc46863f357b5f9501` adds a bounded complete-line reader with an eight-interruption EINTR budget, newline draining for oversized records, and explicit EOF/too-long/I/O-error states. The caller skips oversized records, logs read/close failures, and rejects fields that fill their scan width.
-- The lease regression now proves oversized-row draining preserves the next valid row, a fitting final unterminated record is accepted, and invalid arguments fail closed. Exact Networkmap workflow #46690143777 PASS and NVRAM audit #46690143794 PASS on this SHA. Exact XY-C1 #46690143852 remains IN_PROGRESS at Build XY-C1; TRX and artifact upload are still pending. Do not claim L3 until those steps pass.
+- `dhcp6c_callback_session_lock()` and `dhcp6c_callback_session_write()` previously retried `read()`/`write()` on `EINTR` with unbounded outer loops. Persistent signal interruption could keep a WAN control callback stuck indefinitely while holding the generation-file lock.
+- Commit `d17f699bb181febcd3f0642915e1a7e5eadcebdd` introduced injectable read/write operations and an eight-consecutive-`EINTR` budget, plus exhaustion and partial-progress reset tests. Its first exact Actions run #46692491706 failed because the outer session loops retried the helper's exhausted `EINTR`, resetting the budget. Follow-up `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa` now propagates exhausted read errors to locked cleanup and exhausted write errors directly; exact DHCPv6 IA regression #46692706361 passes all GNU89/ASan/UBSan and source-checker steps.
+- On exact SHA `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`, Process inventory #46692706100 PASS; WAN DHCP callback stability #46692706090 and NVRAM #46692706448 are IN_PROGRESS; XY-C1 #46692706261 is IN_PROGRESS. Keep DHCPv6 L3 pending until same-SHA Build, TRX and artifact upload pass.
+
+### Recently closed — Networkmap DHCP lease record boundaries (L3 VERIFIED)
+
+- `lookup_dhcp_list()` previously used `fgets(buff, 256, fp)` and parsed each returned fragment as a full dnsmasq lease row; overlong physical rows and fixed-width `sscanf` tokens could therefore be accepted as truncated records.
+- Commit `3039157fa8972b480400eddc46863f357b5f9501` adds bounded complete-line reading, drains and skips oversized rows, preserves the next row boundary, accepts a final unterminated row only when it fits, and rejects scan-width-truncated fields.
+- Exact Networkmap host/source #46690143777 and NVRAM #46690143794 PASS; XY-C1 #46690143852 passed Build XY-C1, TRX verification and artifact upload on the same production SHA. Artifact `XY-C1-firmware-3039157fa8972b480400eddc46863f357b5f9501` size 12,890,790 bytes. Networkmap L3 VERIFIED; router L4 not verified.
 
 ### Recently closed — ttyd detached-start rollback (L3 VERIFIED)
 
@@ -143,7 +149,8 @@
 
 ## Verification boundary
 
-- Networkmap DHCP lease line-boundary fix: exact Networkmap host/source workflow #46690143777 PASS on `3039157fa8972b480400eddc46863f357b5f9501`, including GNU89/ASan/UBSan no-follow lease-file test and source contract; NVRAM audit #46690143794 also PASS. Exact XY-C1 #46690143852 was IN_PROGRESS at checkpoint during Build; TRX/artifact pending, so L3 not yet verified. Router L4 NOT VERIFIED.
+- DHCPv6 callback generation-file I/O: exact DHCPv6 IA regression #46692706361 PASS and Process inventory #46692706100 PASS on `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`. WAN DHCP callback #46692706090 and NVRAM #46692706448 are IN_PROGRESS; XY-C1 #46692706261 is IN_PROGRESS, so L3 pending. Router L4 NOT VERIFIED.
+- Networkmap DHCP lease line-boundary fix L3 VERIFIED on production SHA `3039157fa8972b480400eddc46863f357b5f9501`: host/source #46690143777 and NVRAM #46690143794 PASS; XY-C1 #46690143852 passed Build/TRX/artifact upload, artifact size 12,890,790 bytes. Router L4 NOT VERIFIED.
 - ttyd detached-start rollback L3 VERIFIED: Process lifecycle umbrella #46688427649 PASS on descendant test SHA `d8f9c95e78c9e0ef712fc7489c354864a79423e9`; production-source XY-C1 #46686358116 PASS on `7638c3e328c91c106e0aeb945b69a3c7f3b36910`, including Build, TRX verification and firmware artifact upload (12,890,676 bytes). Physical router L4 NOT VERIFIED.
 - MTD restore decompression cap L3 VERIFIED on `e91678b7c2a2b768f93dc40b552d8ead21268fd4`: host + firmware BusyBox restore regression, AI, Process and XY-C1 Build/TRX/artifact all passed; exact checker-only rerun #46685028018 and HTTPD bounded-extraction contract #46684572654 also passed. Physical router L4 unverified.
 - UDPXY request-buffer termination L2 VERIFIED: exact checker/docs SHA `d5e68248fe86a10ed192be307fad3e54bf80b004` passed UDPXY regression/source contract #46681521777 and AI docs #46681522746. Production-source XY-C1 #46680927680 on exact source `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` was IN_PROGRESS at last check; L3 pending.
@@ -155,10 +162,9 @@
 
 ## Exact first action for the next GPT
 
-1. Recheck exact main SHA `3039157fa8972b480400eddc46863f357b5f9501` Actions. Networkmap #46690143777 and NVRAM #46690143794 are PASS; XY-C1 #46690143852 was IN_PROGRESS at Build XY-C1 with TRX/artifact pending. Require Build, TRX verification and artifact upload on this exact source SHA before claiming Networkmap L3.
-2. If XY-C1 fails, inspect the exact failing step/log and fix that defect; if it remains pending, continue an independent stability/security slice rather than waiting.
+1. Recheck exact main SHA `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa` Actions: DHCPv6 IA #46692706361 and Process inventory #46692706100 PASS; WAN DHCP callback #46692706090 and NVRAM #46692706448 are IN_PROGRESS; XY-C1 #46692706261 is IN_PROGRESS. Require same-SHA Build XY-C1, TRX verification and artifact upload before claiming DHCPv6 L3.
+2. If any exact-head run fails, inspect that job's failing step/log and repair it; while runs are pending, continue another independent source/test slice.
 3. Keep the frozen backup branch `backup/pre-plugin-overhaul-2026-11-14` unchanged.
-
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 
