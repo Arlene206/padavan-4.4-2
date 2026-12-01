@@ -4,9 +4,15 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../../../.." && pwd)
 TEST_TMP=$(mktemp -d "${TMPDIR:-/tmp}/ttyd-lifecycle.XXXXXX")
 BIN="$TEST_TMP/bin"; STATE="$TEST_TMP/state"; EVENTS="$TEST_TMP/events"
 NVRAM_LOG="$TEST_TMP/nvram"; START_LOG="$TEST_TMP/start"; SLEEP_COUNT="$TEST_TMP/sleep-count"
+PROC_ROOT="$TEST_TMP/proc"
 LIB="${PROCESS_LIFECYCLE_LIB:-$ROOT/trunk/user/shared/scripts/process_lifecycle.sh}"
 SCRIPT="${TTYD_SCRIPT:-$ROOT/trunk/user/ttyd/ttyd.sh}"
-mkdir -p "$BIN"
+mkdir -p "$BIN" "$PROC_ROOT/1"
+write_proc_stat()
+{
+	printf '%s (%s) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1000\n' "$1" "$2"
+}
+write_proc_stat 1 init > "$PROC_ROOT/1/stat"
 trap 'rm -rf "$TEST_TMP"' EXIT HUP INT TERM
 cat > "$BIN/pidof" <<'STUB'
 #!/bin/sh
@@ -19,13 +25,6 @@ case "$(cat "$MOCK_STATE")" in
  error) exit 3 ;;
  *) exit 3 ;;
 esac
-STUB
-cat > "$BIN/killall" <<'STUB'
-#!/bin/sh
-printf 'killall:%s\n' "$*" >> "$MOCK_EVENTS"
-mode=TERM; for arg in "$@"; do [ "$arg" = "-9" ] && mode=KILL; done
-if [ "$mode" = TERM ]; then echo "$MOCK_TERM_STATE" > "$MOCK_STATE"; exit "$MOCK_TERM_STATUS"; fi
-echo "$MOCK_KILL_STATE" > "$MOCK_STATE"; exit "$MOCK_KILL_STATUS"
 STUB
 cat > "$BIN/sleep" <<'STUB'
 #!/bin/sh
@@ -56,7 +55,11 @@ cat > "$BIN/start-stop-daemon" <<'STUB'
 printf '%s\n' "$*" >> "$MOCK_START_LOG"
 [ "$MOCK_START_STATUS" -eq 0 ] || exit "$MOCK_START_STATUS"
 case "$MOCK_START_APPEARS" in
- 1) echo running > "$MOCK_STATE" ;;
+ 1)
+  echo running > "$MOCK_STATE"
+  mkdir -p "$PL_PROC_ROOT/123"
+  printf '123 (ttyd) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1000\n' > "$PL_PROC_ROOT/123/stat"
+  ;;
  2) echo unknown > "$MOCK_STATE" ;;
 esac
 exit 0
@@ -72,11 +75,50 @@ export MOCK_TTYD_PORT="" MOCK_START_STATUS=0 MOCK_START_APPEARS=1
 export MOCK_TERM_STATE=absent MOCK_KILL_STATE=absent MOCK_TERM_STATUS=0 MOCK_KILL_STATUS=0 MOCK_SLEEP_STATUS=0
 export MOCK_SLEEP_FAIL_FIRST=0 MOCK_SLEEP_FIRST_STATUS=42
 export MOCK_NVRAM_GET_STATUS=0 MOCK_NVRAM_SET_STATUS=0 MOCK_NVRAM_COMMIT_STATUS=0
+REAL_PROCESS_LIFECYCLE_LIB="$LIB"
+export REAL_PROCESS_LIFECYCLE_LIB
+PL_PROC_ROOT="$PROC_ROOT"
+export PL_PROC_ROOT
+cat > "$TEST_TMP/process_lifecycle.sh" <<'WRAPPER'
+. "$REAL_PROCESS_LIFECYCLE_LIB" || exit 127
+pl_signal_pid()
+{
+	mock_signal_name=$1
+	mock_signal_pid=$2
+	case "$mock_signal_name" in
+		TERM) mock_signal_state=$MOCK_TERM_STATE; mock_signal_status=$MOCK_TERM_STATUS ;;
+		KILL) mock_signal_state=$MOCK_KILL_STATE; mock_signal_status=$MOCK_KILL_STATUS ;;
+		*) return 2 ;;
+	esac
+	printf 'signal:%s:%s\n' "$mock_signal_name" "$mock_signal_pid" >> "$MOCK_EVENTS"
+	printf '%s\n' "$mock_signal_state" > "$MOCK_STATE"
+	if [ "$mock_signal_state" = absent ]; then
+		rm -rf "$PL_PROC_ROOT/$mock_signal_pid"
+	fi
+	return "$mock_signal_status"
+}
+WRAPPER
+LIB="$TEST_TMP/process_lifecycle.sh"
 PROCESS_LIFECYCLE_LIB="$LIB"; export PROCESS_LIFECYCLE_LIB
 fail(){ echo "ttyd lifecycle regression: FAIL: $*" >&2; exit 1; }
-reset(){ : > "$EVENTS"; : > "$NVRAM_LOG"; : > "$START_LOG"; printf '%s\n' 0 > "$MOCK_SLEEP_COUNT"; }
+sync_proc_fixture()
+{
+	case "$(cat "$STATE")" in
+		running|stubborn)
+			mkdir -p "$PROC_ROOT/123"
+			printf '123 (ttyd) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1000\n' > "$PROC_ROOT/123/stat"
+			;;
+		*) rm -rf "$PROC_ROOT/123" ;;
+	esac
+}
+reset()
+{
+	: > "$EVENTS"; : > "$NVRAM_LOG"; : > "$START_LOG"
+	printf '%s\n' 0 > "$MOCK_SLEEP_COUNT"
+	sync_proc_fixture
+}
 run(){ /bin/sh "$SCRIPT" "$1"; }
-kills(){ grep -c '^killall:' "$EVENTS" 2>/dev/null || :; }
+kills(){ grep -c '^signal:' "$EVENTS" 2>/dev/null || :; }
 
 # ABSENT is a no-op; stop does not read or commit NVRAM.
 echo absent > "$STATE"; reset
@@ -90,18 +132,18 @@ for state in unknown malformed inconsistent error; do
  [ "$rc" -eq 2 ] && [ "$(kills)" -eq 0 ] || fail "$state stop signalled or returned $rc"
 done
 
-# A fresh ABSENT snapshot overrides killall's status.
+# A PID-scoped TERM that reports failure is accepted only after procfs confirms ABSENT.
 echo running > "$STATE"; reset
 MOCK_TERM_STATE=absent; MOCK_TERM_STATUS=17; export MOCK_TERM_STATE MOCK_TERM_STATUS
 run stop || fail "verified ABSENT after TERM was rejected"
-[ "$(kills)" -eq 1 ] && [ "$(grep -c 'killall:-q -9 ttyd' "$EVENTS" 2>/dev/null || :)" -eq 0 ] || fail "unexpected TERM/KILL sequence"
+[ "$(kills)" -eq 1 ] && [ "$(grep -c 'signal:KILL:123' "$EVENTS" 2>/dev/null || :)" -eq 0 ] || fail "unexpected TERM/KILL sequence"
 
 # RUNNING after TERM permits bounded KILL escalation; verified absence completes.
 echo running > "$STATE"; reset
 MOCK_TERM_STATE=running; MOCK_KILL_STATE=absent; MOCK_TERM_STATUS=0; MOCK_KILL_STATUS=0
 export MOCK_TERM_STATE MOCK_KILL_STATE MOCK_TERM_STATUS MOCK_KILL_STATUS
 run stop || fail "verified KILL postcondition failed"
-[ "$(grep -c 'killall:-q -9 ttyd' "$EVENTS")" -eq 1 ] || fail "KILL escalation missing"
+[ "$(grep -c 'signal:KILL:123' "$EVENTS")" -eq 1 ] || fail "KILL escalation missing"
 
 # UNKNOWN after TERM and sleep errors never authorize KILL.
 for mode in unknown sleepfail; do
@@ -111,7 +153,7 @@ for mode in unknown sleepfail; do
  [ "$mode" = sleepfail ] && MOCK_SLEEP_STATUS=42
  export MOCK_TERM_STATE MOCK_SLEEP_STATUS
  if run stop; then fail "$mode stop succeeded"; else rc=$?; fi
- [ "$rc" -eq 2 ] && [ "$(grep -c 'killall:-q -9 ttyd' "$EVENTS" 2>/dev/null || :)" -eq 0 ] || fail "$mode authorized KILL or returned $rc"
+ [ "$rc" -eq 2 ] && [ "$(grep -c 'signal:KILL:123' "$EVENTS" 2>/dev/null || :)" -eq 0 ] || fail "$mode authorized KILL or returned $rc"
 done
 MOCK_SLEEP_STATUS=0; export MOCK_SLEEP_STATUS
 
@@ -185,8 +227,8 @@ MOCK_START_APPEARS=1; MOCK_SLEEP_STATUS=0; MOCK_SLEEP_FAIL_FIRST=1; MOCK_TERM_ST
 MOCK_KILL_STATE=absent; export MOCK_START_APPEARS MOCK_SLEEP_STATUS MOCK_TERM_STATE MOCK_KILL_STATE
 if run start; then fail "interrupted readiness with a live child was accepted"; else rc=$?; fi
 [ "$rc" -eq 2 ] || fail "successful startup rollback changed primary status to $rc"
-[ "$(grep -c 'killall:-q ttyd' "$EVENTS" 2>/dev/null || :)" -eq 1 ] || fail "startup rollback did not send TERM to the late child"
-[ "$(grep -c 'killall:-q -9 ttyd' "$EVENTS" 2>/dev/null || :)" -eq 0 ] || fail "startup rollback escalated after confirmed TERM cleanup"
+[ "$(grep -c 'signal:TERM:123' "$EVENTS" 2>/dev/null || :)" -eq 1 ] || fail "startup rollback did not send TERM to the late child"
+[ "$(grep -c 'signal:KILL:123' "$EVENTS" 2>/dev/null || :)" -eq 0 ] || fail "startup rollback escalated after confirmed TERM cleanup"
 [ "$(cat "$STATE")" = absent ] || fail "startup rollback did not confirm child absence"
 grep -q "Startup rollback confirmed daemon absence" "$EVENTS" || fail "successful startup rollback was not logged"
 
@@ -196,8 +238,8 @@ MOCK_START_APPEARS=1; MOCK_SLEEP_STATUS=0; MOCK_SLEEP_FAIL_FIRST=1; MOCK_TERM_ST
 MOCK_KILL_STATE=running; export MOCK_START_APPEARS MOCK_SLEEP_STATUS MOCK_TERM_STATE MOCK_KILL_STATE
 if run start; then fail "readiness failure with stubborn child was accepted"; else rc=$?; fi
 [ "$rc" -eq 2 ] || fail "rollback failure masked primary readiness status (got $rc)"
-[ "$(grep -c 'killall:-q ttyd' "$EVENTS" 2>/dev/null || :)" -eq 1 ] || fail "startup rollback did not attempt TERM"
-[ "$(grep -c 'killall:-q -9 ttyd' "$EVENTS" 2>/dev/null || :)" -eq 1 ] || fail "startup rollback did not perform bounded KILL escalation"
+[ "$(grep -c 'signal:TERM:123' "$EVENTS" 2>/dev/null || :)" -eq 1 ] || fail "startup rollback did not attempt TERM"
+[ "$(grep -c 'signal:KILL:123' "$EVENTS" 2>/dev/null || :)" -eq 1 ] || fail "startup rollback did not perform bounded KILL escalation"
 grep -q "Startup rollback could not confirm daemon absence (status=1)" "$EVENTS" || fail "incomplete startup rollback was not reported"
 MOCK_START_APPEARS=1; MOCK_SLEEP_STATUS=0; MOCK_SLEEP_FAIL_FIRST=0; MOCK_TERM_STATE=absent
 MOCK_KILL_STATE=absent; export MOCK_START_APPEARS MOCK_SLEEP_STATUS MOCK_TERM_STATE MOCK_KILL_STATE

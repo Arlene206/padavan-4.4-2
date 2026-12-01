@@ -120,11 +120,11 @@
 
 ## Active task
 
-### P1 — Bind shared process stop signals to the originally verified PID identities
+### P1 — Complete exact-head validation of PID-scoped shared process stopping
 
-- `pl_stop_named()` checked process presence, then called name-wide `killall` for TERM and KILL. A same-name replacement spawned after the first inventory could be signalled although it was never a member of the verified target set; repeated comm lookup also left PID-reuse ambiguity.
-- THIS COMMIT captures a fixed PID + `/proc/PID/stat` start-time snapshot, rechecks comm and start time before each PID-scoped signal, and never adds replacement processes to escalation. Tests simulate same-name replacement, same-PID reuse and changed comm between TERM and KILL.
-- Shared helper and regression use the existing Process lifecycle workflow. Exact-head Actions are pending; no local checkout is available here, so no local test result is claimed. No hardware L4 claim.
+- `pl_stop_named()` now freezes the original PID + `/proc/PID/stat` start-time snapshot, rechecks executable comm/start time before each PID-scoped TERM/KILL and never escalates to a replacement PID.
+- Process inventory #46721815046 passed on parent `12e2b4b4e69379ab62e7aaee54ce9d7ab5b957ad`. Process umbrella #46721814863 failed only at the stale ttyd test adapter: it still mocked name-wide `killall` and supplied no synthetic `/proc/123/stat`, so the new fixed-identity snapshot correctly returned UNKNOWN before signalling.
+- THIS COMMIT replaces that obsolete adapter with a PID-scoped signal wrapper over the real shared helper and valid synthetic procfs identities. Exact-head Process umbrella/inventory and AI handoff results are pending; the test is not claimed PASS until Actions complete. Hardware L4 is not claimed.
 
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
@@ -193,11 +193,10 @@
 
 ## Exact first action for the next GPT
 
-1. Read live `main` and frozen backup refs once; leave backup `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only.
-2. Inspect exact-head Process lifecycle regression, AI handoff and XY-C1 Actions for THIS COMMIT. Triage failed job logs; pending Build/TRX checks do not block independent work.
-3. Review the POSIX-shell PID/start-time snapshot and fake signal transitions. Confirm it runs under BusyBox ash as well as host `/bin/sh`; repair an actual helper/test mismatch rather than weakening race assertions.
-4. Do not repeat mdev or AP relay work. PID 1 mdev host/firmware-build L3 was validated on `b51fedea960d839c8e1dc107ab5ac21b47fce568`; AP relay L3 remains `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2`. Hardware L4 is unverified.
-
+1. Inspect exact-head Process lifecycle umbrella and inventory Actions for the ttyd fixture correction; read any failed job log before changing assertions.
+2. Confirm the wrapper still sources the real `process_lifecycle.sh`, injects only the PID-scoped signal primitive, and retains PID/comm/start-time validation.
+3. Continue the next independent P1 item from `REFACTOR_ROADMAP.md` while Actions are pending; the SCUTClient BusyBox `MKTEMP` incompatibility is a concrete separate follow-up (board config disables the applet while credential/status writers call it).
+4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. PID 1 mdev L3 remains verified on `b51fedea960d839c8e1dc107ab5ac21b47fce568`; physical hardware L4 remains unverified.
 
 ## Mandatory handoff checkpoint
 
