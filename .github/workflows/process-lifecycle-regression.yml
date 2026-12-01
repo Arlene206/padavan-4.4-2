@@ -2730,6 +2730,12 @@ jobs:
           assert "opened_stat.st_uid != geteuid()" in credential_policy
           assert "lstat(path, &named_stat)" in credential_policy
           assert "unlink(path)" in credential_policy
+          assert "LANAUTH_CREDENTIAL_FILE_MAX_EINTR_RETRIES 8U" in credential_policy
+          assert "LANAUTH_CREDENTIAL_FILE_READ(fd, password + used" in credential_policy
+          assert "interrupted < LANAUTH_CREDENTIAL_FILE_MAX_EINTR_RETRIES" in credential_policy
+          credential_test = Path("trunk/user/lanauth/src/tests/lanauth_credential_file_policy.c").read_text()
+          assert "test_transient_read_eintr_recovers" in credential_test
+          assert "test_persistent_read_eintr_is_bounded_and_consumed" in credential_test
           lanauth_io_policy = Path("trunk/user/lanauth/src/lanauth_socket_io_policy.h").read_text()
           lanauth_main = function_body(lanauth_source, "int main(int argc, char **argv)")
           lanauth_tmread_start = lanauth_source.rindex("static int tmread(char *buf, int size, int timeout)")

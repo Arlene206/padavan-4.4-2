@@ -2,31 +2,30 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; main before this shared waitfor descriptor-safety slice was 1239a5cc80113980272316f3f222b296083976de.
-- Frozen backup branch backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only and untouched.
+- Repository: `Arlene206/padavan-4.4-2`; parent main before the current LAN authentication credential-read slice: `1595ec5eca0e2253c52d58e6e766d146c4a865d2`.
+- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and untouched.
 - Startup recovery and handoff contract recovery are complete. Continue on main with atomic commits; no branches, PRs or force pushes.
-- The NVRAM migration-plan preflight regression passed the full NVRAM transaction boundary audit #46566227029 on c0fbaee6e00ae6717c7bedd5c926035feee8f21a.
-- The VSFTPD pinned-regular-file security change plus its whitespace-normalized checker passed VSFTPD run #46566453258 and AI handoff run #46566453181 on 1239a5cc80113980272316f3f222b296083976de.
+- Current parent commit bounded shared `waitfor()` descriptors before `FD_SET`; exact-head Process inventory #46566913278 and AI handoff #46566912969 both passed. XY-C1 #46566913067 was still in progress at last poll.
 
 ## Active task
 
-- **Bound waitfor() descriptors before FD_SET:** trunk/user/shared/src/shutils.c::waitfor() previously called FD_SET(fd, &rfds) and select(fd + 1, ...) without checking the descriptor. A negative descriptor or one at/above FD_SETSIZE makes FD_SET access outside its fd_set bit array, invoking undefined behavior and potentially corrupting adjacent stack memory.
-- Added shutils_waitfor_fd_is_valid() in shutils_waitfor_fd_policy.h; it accepts only 0 <= fd < FD_SETSIZE, sets EINVAL for invalid input and preserves errno for valid descriptors. waitfor() now returns -1 before FD_ZERO/FD_SET/select when validation fails.
-- Added GNU89 regression coverage for descriptor 0, FD_SETSIZE - 1, -1, FD_SETSIZE and INT_MAX. Wired the compile/run and source-order contract into the Process lifecycle workflow; added the production policy header to the XY-C1 path filter.
-- The new exact-head Process, AI handoff and XY-C1 checks are pending at commit creation.
+- **Bound LAN authentication private-password-file read interruptions:** `lanauth_read_private_password_file()` previously retried `read()` on EINTR without a limit. Continuous signals could cause an indefinite startup spin.
+- This slice adds an eight-retry consecutive EINTR limit; a successful read resets the counter. Exhaustion preserves EINTR, follows the existing verified-inode consume path and clears the password buffer.
+- Added a read fault-injection seam and two regressions: transient interruption succeeds on the second call; persistent interruption stops after exactly nine calls, returns EINTR, clears all password bytes and consumes the opened one-shot credential file.
+- Updated the Process lifecycle workflow contract to require the bounded retry, test seam and both regression cases. Existing workflow test command uses GNU89, Werror, ASan and UBSan; existing push/PR path filters already include `trunk/user/lanauth/src/**`.
 
 ## Verification boundary
 
-- NVRAM transaction boundary audit #46566227029: PASS on exact SHA c0fbaee6e00ae6717c7bedd5c926035feee8f21a, including full legacy migration preflight coverage.
-- VSFTPD stability run #46566453258 and AI handoff docs run #46566453181: PASS on exact SHA 1239a5cc80113980272316f3f222b296083976de. The predecessor VSFTPD contract-only run #46566227003 failed on formatting sensitivity and was superseded by the passing normalized-checker run.
-- XY-C1 run #46566226998 on c0fbaee6e00ae6717c7bedd5c926035feee8f21a was still in_progress at the last poll. This source run contains production-input changes; require Build XY-C1, TRX verification and artifact upload before claiming L3.
-- The current waitfor() descriptor-safety slice needs exact-head Process lifecycle and XY-C1 validation; require the AI handoff contract to pass as well. No physical-router L4 validation is claimed.
+- No local checkout/build is available in this connector session; no local C run or full firmware build is claimed.
+- Parent exact-head Process inventory #46566913278: PASS; AI handoff docs #46566912969: PASS; XY-C1 #46566913067: IN_PROGRESS at the previous poll. The XY build has production changes from the parent `waitfor()` source commit, so require cross-build, Build XY-C1, TRX verification and artifact upload to complete successfully before claiming L3.
+- New LAN authentication host regression, source contract, AI handoff and XY-C1 require exact-head results for this source SHA. No physical-router L4 validation is claimed.
+- Prior completed work remains closed absent new failing evidence: FRP rollback preflight (#46563667442 PASS); QMI USB credential write/unlink host tests (#46565042381 PASS) and QMI production Build/TRX/artifact on `d3fe7ab511acbb804008e22d7a40f1d52d773211` (artifact #15447673291); NVRAM migration audit #46566913007 PASS; VSFTPD pin-before-open #46566453258 PASS.
 
 ## Exact first action for the next GPT
 
-1. Refresh live main and inspect exact-head Process lifecycle regression, AI handoff documentation and XY-C1 Actions for the descriptor-bounds commit.
-2. If a job fails, inspect that exact job log and repair the concrete failure. Confirm the test accepts FD_SETSIZE - 1, rejects -1/FD_SETSIZE/INT_MAX with EINVAL, and checks that the guard precedes FD_SET.
-3. Require XY-C1 Build, TRX verification and artifact upload on the exact production SHA before recording L3. If Actions remain pending, continue another independent source-level fix rather than waiting.
+1. Refresh live main and inspect exact-head Process lifecycle regression, AI handoff documentation and XY-C1 Actions for the LAN-auth read retry commit. The Process workflow must compile/run both new injected EINTR cases under GNU89/Werror/ASan/UBSan and pass the embedded source contract.
+2. Require XY-C1 Build, TRX verification and artifact upload on the exact production source SHA before recording L3. If parent XY-C1 #46566913067 has finished, record its exact result separately; do not transfer its status to this descendant SHA.
+3. If any check fails, inspect that run's exact job log and repair the concrete failure. If pending, continue a separate userland stability/security fix rather than waiting.
 
 ## Mandatory handoff checkpoint
 

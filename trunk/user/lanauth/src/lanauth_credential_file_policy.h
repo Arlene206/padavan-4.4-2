@@ -8,6 +8,10 @@
 #include <sys/types.h>
 #include <unistd.h>
 #define LANAUTH_PASSWORD_MAX_LENGTH 20
+#ifndef LANAUTH_CREDENTIAL_FILE_READ
+#define LANAUTH_CREDENTIAL_FILE_READ(fd, buffer, length) read((fd), (buffer), (length))
+#endif
+#define LANAUTH_CREDENTIAL_FILE_MAX_EINTR_RETRIES 8U
 static int
 lanauth_read_private_password_file(const char *path, char *password,
                                    size_t password_size)
@@ -55,19 +59,29 @@ lanauth_read_private_password_file(const char *path, char *password,
     }
     expected = (size_t)opened_stat.st_size;
     used = 0;
-    while (used < expected) {
-        count = read(fd, password + used, expected - used);
-        if (count < 0 && errno == EINTR)
-            continue;
-        if (count < 0) {
-            status = errno ? errno : EIO;
-            goto consume;
+    {
+        unsigned int interrupted = 0;
+
+        while (used < expected) {
+            count = LANAUTH_CREDENTIAL_FILE_READ(fd, password + used,
+                                                  expected - used);
+            if (count < 0) {
+                if (errno == EINTR &&
+                    interrupted < LANAUTH_CREDENTIAL_FILE_MAX_EINTR_RETRIES) {
+                    interrupted++;
+                    continue;
+                }
+                status = errno ? errno : EIO;
+                goto consume;
+            }
+            if (count == 0) {
+                status = EIO;
+                goto consume;
+            }
+            used += (size_t)count;
+            /* Only consecutive interruptions are bounded. */
+            interrupted = 0;
         }
-        if (count == 0) {
-            status = EIO;
-            goto consume;
-        }
-        used += (size_t)count;
     }
     if (memchr(password, '\0', used) != NULL) {
         status = EINVAL;

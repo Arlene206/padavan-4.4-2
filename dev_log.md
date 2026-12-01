@@ -1,3 +1,11 @@
+## 2026-12-01 — Bound LAN authentication credential-read EINTR retries
+
+- Found an unbounded EINTR loop in `lanauth_read_private_password_file()`: a persistent signal stream could keep the one-shot private password-file read spinning indefinitely instead of failing closed.
+- Added a maximum of eight consecutive EINTR retries. Successful read progress resets the consecutive-interruption counter; exhausted EINTR preserves `errno=EINTR`, follows the existing same-inode consume path, and clears the password buffer.
+- Added an injectable read seam and GNU89 regression cases: one transient EINTR must recover in exactly two calls; persistent EINTR must stop after exactly nine calls, return EINTR, clear the full password buffer and consume only the verified opened file. Existing symlink, mode, owner, link-count, size and inode checks remain unchanged.
+- Extended the Process lifecycle workflow source contract to require the retry budget, injected read path and both regression cases. The workflow already compiles this test with GNU89, Werror, ASan and UBSan and path-filters all `trunk/user/lanauth/src/**` files.
+- Parent main `1595ec5eca0e2253c52d58e6e766d146c4a865d2` has exact-head AI handoff #46566912969 PASS and Process inventory #46566913278 PASS. XY-C1 #46566913067 was still in progress at slice creation; this new source SHA needs exact-head Process/AI/XY checks. No local full firmware build or physical-router L4 result is claimed.
+
 ## 2026-12-01 — Bound shared waitfor descriptors before FD_SET
 
 - Found a memory-safety defect in the exported waitfor() helper: an invalid or oversized descriptor reached FD_SET(fd, &rfds) unchecked. Values below zero or at/above FD_SETSIZE can index outside the fd_set storage; fd + 1 is not a valid select nfds for such values either.

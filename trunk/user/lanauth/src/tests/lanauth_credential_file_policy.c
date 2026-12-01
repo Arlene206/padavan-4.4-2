@@ -5,6 +5,24 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+static unsigned int lanauth_test_read_interrupts_remaining;
+static unsigned int lanauth_test_read_call_count;
+
+static ssize_t
+lanauth_test_read(int fd, void *buffer, size_t length)
+{
+    ++lanauth_test_read_call_count;
+    if (lanauth_test_read_interrupts_remaining > 0) {
+        --lanauth_test_read_interrupts_remaining;
+        errno = EINTR;
+        return -1;
+    }
+    return read(fd, buffer, length);
+}
+
+#define LANAUTH_CREDENTIAL_FILE_READ(fd, buffer, length) \
+    lanauth_test_read((fd), (buffer), (length))
 #include "lanauth_credential_file_policy.h"
 
 static int
@@ -157,13 +175,63 @@ test_missing_file_fails_closed(const char *directory)
     return 0;
 }
 
+static int
+test_transient_read_eintr_recovers(const char *directory)
+{
+    char path[256], password[64];
+
+    if (make_file(directory, "transient-eintr", "secret", 0600,
+                  path, sizeof(path)) != 0)
+        return 1;
+    memset(password, 'x', sizeof(password));
+    lanauth_test_read_interrupts_remaining = 1;
+    lanauth_test_read_call_count = 0;
+    errno = 0;
+    if (lanauth_read_private_password_file(path, password,
+                                           sizeof(password)) != 0 ||
+        lanauth_test_read_call_count != 2 ||
+        strcmp(password, "secret") != 0 || !is_absent(path)) {
+        lanauth_test_read_interrupts_remaining = 0;
+        return 1;
+    }
+    lanauth_test_read_interrupts_remaining = 0;
+    return 0;
+}
+
+static int
+test_persistent_read_eintr_is_bounded_and_consumed(const char *directory)
+{
+    char path[256], password[64];
+    int status;
+
+    if (make_file(directory, "persistent-eintr", "secret", 0600,
+                  path, sizeof(path)) != 0)
+        return 1;
+    memset(password, 'x', sizeof(password));
+    lanauth_test_read_interrupts_remaining =
+        LANAUTH_CREDENTIAL_FILE_MAX_EINTR_RETRIES + 4U;
+    lanauth_test_read_call_count = 0;
+    errno = 0;
+    status = lanauth_read_private_password_file(path, password,
+                                                 sizeof(password));
+    lanauth_test_read_interrupts_remaining = 0;
+    if (status != EINTR || errno != EINTR ||
+        lanauth_test_read_call_count !=
+            LANAUTH_CREDENTIAL_FILE_MAX_EINTR_RETRIES + 1U ||
+        !buffer_is_clear(password, sizeof(password)) || !is_absent(path))
+        return 1;
+    return 0;
+}
+
 int
 main(void)
 {
     char directory[] = "/tmp/lanauth-credential-test.XXXXXX";
     if (!mkdtemp(directory))
         return 1;
-    if (test_valid_file_is_read_and_consumed(directory) != 0 ||
+    if (test_transient_read_eintr_recovers(directory) != 0 ||
+        test_persistent_read_eintr_is_bounded_and_consumed(directory) != 0 ||
+        test_valid_file_is_read_and_consumed(directory) != 0 ||
         test_empty_file_fails_and_is_consumed(directory) != 0 ||
         test_oversized_file_fails_and_is_consumed(directory) != 0 ||
         test_insecure_mode_fails_and_is_consumed(directory) != 0 ||
