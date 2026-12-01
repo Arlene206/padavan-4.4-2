@@ -715,6 +715,7 @@ int restart_ftpd(void);
 #endif
 #if defined (APP_SMBD)
 int write_smb_conf(void);
+int config_smb_fastpath_status(int check_pid);
 void config_smb_fastpath(int check_pid);
 int stop_samba(int force_stop);
 int run_samba(void);

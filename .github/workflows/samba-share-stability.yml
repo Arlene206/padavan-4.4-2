@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/samba-share-stability.yml"
       - "trunk/user/rc/src/services_stor.c"
+      - "scripts/check_samba_fastpath_status.py"
+      - "trunk/user/rc/src/net_lan.c"
       - "trunk/user/rc/src/samba_share_policy.h"
       - "trunk/user/rc/src/tests/samba_share_policy.c"
       - "trunk/user/rc/src/service_connection_limit_policy.h"
@@ -42,6 +44,8 @@ on:
     paths:
       - ".github/workflows/samba-share-stability.yml"
       - "trunk/user/rc/src/services_stor.c"
+      - "scripts/check_samba_fastpath_status.py"
+      - "trunk/user/rc/src/net_lan.c"
       - "trunk/user/rc/src/samba_share_policy.h"
       - "trunk/user/rc/src/tests/samba_share_policy.c"
       - "trunk/user/rc/src/service_connection_limit_policy.h"
@@ -752,6 +756,8 @@ jobs:
 
           print("Samba share config publication, daemon lifecycle and storage-stop failure gates: PASS")
           PY
+      - name: Verify Samba fastpath write status propagation
+        run: python3 scripts/check_samba_fastpath_status.py
       - name: Verify Samba ACLs consume the passdb credential snapshot
         run: |
           python3 - <<'PY'

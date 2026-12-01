@@ -2216,7 +2216,8 @@ full_restart_lan(void)
 
 #if defined(APP_SMBD)
 	/* update SMB fastpath owner address */
-	config_smb_fastpath(1);
+	lan_restart_record_status(&restart_status, "update SMB fastpath owner address",
+				  config_smb_fastpath_status(1));
 #endif
 
 	/* Never start a second DNSMasq while the previous process survived stop. */

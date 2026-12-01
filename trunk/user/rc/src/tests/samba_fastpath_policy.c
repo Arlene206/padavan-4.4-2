@@ -14,6 +14,13 @@ main(void)
 	assert(!samba_fastpath_should_enable(0, PROCESS_PRESENCE_RUNNING));
 	assert(!samba_fastpath_should_enable(-1, PROCESS_PRESENCE_RUNNING));
 
+	assert(samba_fastpath_config_status(0) == 0);
+	/* The hook is optional on platforms without the driver implementation. */
+	assert(samba_fastpath_config_status(ENOENT) == 0);
+	assert(samba_fastpath_config_status(EIO) == EIO);
+	assert(samba_fastpath_config_status(EACCES) == EACCES);
+	assert(samba_fastpath_config_status(-1) == EIO);
+
 	assert(samba_fastpath_stop_result(0, 0) == 0);
 	/* No proc hook means this kernel has no SMB fastpath state to clear. */
 	assert(samba_fastpath_stop_result(0, ENOENT) == 0);

@@ -1571,8 +1571,8 @@ clean_smbd_trash(void)
 	doSystem("rm -f %s", "/var/log/*");
 }
 
-void
-config_smb_fastpath(int check_pid)
+int
+config_smb_fastpath_status(int check_pid)
 {
 	in_addr_t lan_ip = 0;
 	int write_status;
@@ -1605,12 +1605,24 @@ config_smb_fastpath(int check_pid)
 	}
 
 	write_status = fput_int("/proc/net/netfilter/nf_fp_smb", ntohl(lan_ip));
-	if (write_status != 0)
+	if (write_status != 0) {
+		int status = samba_fastpath_config_status(write_status);
+
 		logmessage("Samba Server",
 			   "failed to update SMB fastpath state (status=%d)",
 			   write_status);
+		if (status != 0)
+			errno = status;
+		return status;
+	}
+	return 0;
 }
 
+void
+config_smb_fastpath(int check_pid)
+{
+	(void)config_smb_fastpath_status(check_pid);
+}
 static int
 samba_require_daemon_absent(const char *daemon, const char *stage)
 {
@@ -1894,7 +1906,7 @@ int run_samba(void)
 	char *account_list_snapshot[MAX_ACCOUNT_NUM];
 	enum process_presence smbd_presence, nmbd_presence;
 	struct process_snapshot smbd_snapshot, nmbd_snapshot;
-	int saved_errno, transaction_active = 0;
+	int saved_errno, transaction_active = 0, fastpath_status;
 	int state_result, passdb_had_original, config_had_original;
 	int passwd_had_original, group_had_original;
 	int tracks_accounts, is_committed;
@@ -2201,7 +2213,14 @@ account_snapshot_done:
 	 * Clear stale kernel state before daemon transitions. The process-aware
 	 * helper enables acceleration only when smbd is already confirmed RUNNING.
 	 */
-	config_smb_fastpath(1);
+	fastpath_status = config_smb_fastpath_status(1);
+	if (fastpath_status != 0) {
+		logmessage("Samba Server",
+			   "cannot clear stale SMB fastpath state before daemon transition (status=%d)",
+			   fastpath_status);
+		errno = fastpath_status;
+		goto out;
+	}
 
 	if (samba_ensure_daemon("nmbd", &nmbd_snapshot) != 0)
 		daemon_failed = 1;
@@ -2216,7 +2235,13 @@ account_snapshot_done:
 #endif
 
 	/* Recheck actual smbd presence after start/reload before enabling offload. */
-	config_smb_fastpath(1);
+	fastpath_status = config_smb_fastpath_status(1);
+	if (fastpath_status != 0) {
+		logmessage("Samba Server",
+			   "daemon transition completed but SMB fastpath publication failed (status=%d)",
+			   fastpath_status);
+		daemon_failed = 1;
+	}
 
 	if (daemon_failed) {
 		logmessage("Samba Server", "one or more required daemons failed reload/start postconditions");

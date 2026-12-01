@@ -13,6 +13,15 @@ samba_fastpath_should_enable(int configured,
 	return configured == 1 && smbd_presence == PROCESS_PRESENCE_RUNNING;
 }
 
+/* Preserve the sysfs write errno; ENOENT means no optional hook on this target. */
+static inline int
+samba_fastpath_config_status(int write_status)
+{
+	if (write_status == 0 || write_status == ENOENT)
+		return 0;
+	return write_status > 0 ? write_status : EIO;
+}
+
 /* A daemon stop is not complete while stale SMB acceleration remains set. */
 static inline int
 samba_fastpath_stop_result(int daemon_stop_status, int fastpath_write_status)
