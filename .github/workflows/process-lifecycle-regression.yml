@@ -2454,6 +2454,12 @@ jobs:
           assert "test_switch_phy_power_stays_quiesced_after_incomplete_setup();" in bridge_init_regression
           assert "optional iNIC isolation reset failed" in switch_vlan
           assert "operation_status = switch_config_vlan(0);" in switch_vlan_restart
+          runtime_wan_restore = switch_vlan_restart.index("rc_bridge_vlan_topology_restore_wan(")
+          assert switch_vlan_restart.index("if (operation_status == 0)") < runtime_wan_restore
+          assert runtime_wan_restore < switch_vlan_restart.index("if (operation_status != 0)", runtime_wan_restore)
+          assert switch_vlan_restart.index("if (operation_status != 0)", runtime_wan_restore) < switch_vlan_restart.index("pvid_wan_after = phy_vlan_pvid_wan_get();")
+          assert "test_runtime_vlan_restore_reenables_wan_only_after_success();" in bridge_init_regression
+          assert "return power_wan(1);" in bridge_init_policy
           assert "operation_status = full_restart_wan();" in switch_vlan_restart
           assert "return start_status;" in switch_vlan_restart
           assert "int restart_switch_config_vlan(void);" in header

@@ -197,4 +197,21 @@ rc_bridge_init_switch_phy_reconcile(int switch_setup_status,
 	return power_all(1);
 }
 
+
+/*
+ * Runtime VLAN reconfiguration deliberately leaves WAN quiesced while the
+ * table and bridge mode change. Restore WAN only after the complete topology
+ * update has succeeded; a failed update stays fail-closed.
+ */
+static inline int
+rc_bridge_vlan_topology_restore_wan(int topology_status,
+				    rc_bridge_switch_power_fn power_wan)
+{
+	if (topology_status != 0)
+		return topology_status;
+	if (!power_wan)
+		return EINVAL;
+	return power_wan(1);
+}
+
 #endif /* RC_BRIDGE_INIT_POLICY_H */

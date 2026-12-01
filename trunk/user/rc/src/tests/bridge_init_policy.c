@@ -734,6 +734,29 @@ test_switch_phy_power_stays_quiesced_after_incomplete_setup(void)
 }
 
 
+static void
+test_runtime_vlan_restore_reenables_wan_only_after_success(void)
+{
+	reset_switch_actions();
+	assert(rc_bridge_vlan_topology_restore_wan(0, fake_wan_phy_power) == 0);
+	assert(switch_action_count == 1);
+	assert(switch_action_types[0] == 1 && switch_action_values[0] == 1);
+
+	reset_switch_actions();
+	assert(rc_bridge_vlan_topology_restore_wan(EIO, fake_wan_phy_power) == EIO);
+	assert(switch_action_count == 0);
+
+	reset_switch_actions();
+	assert(rc_bridge_vlan_topology_restore_wan(0, NULL) == EINVAL);
+	assert(switch_action_count == 0);
+
+	reset_switch_actions();
+	switch_action_results[0] = EIO;
+	assert(rc_bridge_vlan_topology_restore_wan(0, fake_wan_phy_power) == EIO);
+	assert(switch_action_count == 1);
+	assert(switch_action_types[0] == 1 && switch_action_values[0] == 1);
+}
+
 int
 main(void)
 {
@@ -765,6 +788,7 @@ main(void)
 	test_vlan_topology_propagates_bridge_mode_failure();
 	test_vlan_topology_rejects_incomplete_operations_before_side_effects();
 	test_switch_phy_power_stays_quiesced_after_incomplete_setup();
+	test_runtime_vlan_restore_reenables_wan_only_after_success();
 	puts("RC bridge/VLAN fail-closed topology policy: PASS");
 	return 0;
 }

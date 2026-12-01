@@ -1,3 +1,12 @@
+## 2026-12-01 — Restore WAN PHY after successful runtime VLAN reconfiguration
+
+- Tracing the fail-closed VLAN transaction into `restart_switch_config_vlan()` exposed a runtime availability regression: `switch_config_vlan()` powers the WAN PHY down before programming, but the successful runtime path had no power-on callback. Startup later re-enables all PHYs; runtime reconfiguration therefore left WAN down.
+- MTK and RTL8367 `phy_ports_wan_power(int power_on)` pass the boolean directly into their switch ioctl. Add a checked policy helper that permits power-on only after successful topology apply; propagate power-on failure, retry WAN quiesce and skip PVID-triggered WAN restart on error.
+- Parent SHA `36be4c21d628ab0876d7c9bff07fc0c7b5118af0` includes the Process lifecycle inline checker alignment. Exact Process umbrella #46597033999 was IN_PROGRESS at the last poll; WAN route #46596464935 on predecessor `c020161` was PASS.
+- XY-C1 #46595867949 on production source SHA `0c3b52b30c7b2a7acf8ba421ab9329ae3c275283` remained IN_PROGRESS (Build running; TRX and artifact pending). New runtime restore host/source contracts pending; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Align Process VLAN integration assertions with shared topology policy
 
 - Main `c020161c556c9fb177c3aaa0bf31d0cb55c66c9b` updated `scripts/check_wan_vlan_setup.py`; exact WAN route #46596464935 and AI handoff #46596465025 PASS on that SHA.

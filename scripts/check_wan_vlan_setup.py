@@ -395,11 +395,18 @@ require("rc_bridge_init_switch_phy_reconcile(" in switch_startup and
         "switch_config_status = rc_first_service_start_status(" in switch_startup,
         "switch startup must reconcile PHY power only after aggregated switch-configuration status")
 switch_restart = body(lan, "restart_switch_config_vlan(void)")
+runtime_wan_restore = switch_restart.index("rc_bridge_vlan_topology_restore_wan(")
 require("wan_quiesce_status = phy_ports_wan_power(0);" in switch_restart and
         "if (operation_status == 0)" in switch_restart and
-        switch_restart.index("if (operation_status == 0)") <
+        switch_restart.index("if (operation_status == 0)") < runtime_wan_restore <
+        switch_restart.index("if (operation_status != 0)", runtime_wan_restore) <
         switch_restart.index("pvid_wan_after = phy_vlan_pvid_wan_get();"),
-        "failed runtime VLAN reconfiguration must retry WAN quiesce and skip WAN PVID restart")
+        "runtime VLAN apply must restore WAN only after success, retry quiesce on failure, and skip PVID restart on error")
+require("rc_bridge_vlan_topology_restore_wan" in bridge_policy and
+        "if (topology_status != 0)" in bridge_policy and
+        "return power_wan(1);" in bridge_policy and
+        "test_runtime_vlan_restore_reenables_wan_only_after_success" in bridge_test,
+        "runtime WAN PHY restoration must be checked and covered by host failure-injection tests")
 require("test_vlan_topology_stops_at_first_failed_rule_without_bridge_transition" in bridge_init_test and
         "test_switch_phy_power_stays_quiesced_after_incomplete_setup" in bridge_init_test,
         "bridge VLAN fail-closed sequencing requires host fault-injection coverage")
