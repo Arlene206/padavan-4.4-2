@@ -780,7 +780,7 @@ adbyby_recover_custom_config_transaction()
 	done
 	rm -f "$adbyby_custom_marker" || return 1
 	if rm -rf "$adbyby_custom_stage"; then
-		if [ "$ADBYBY_PRIVATE_STAGE_DIR" = "$adbyby_custom_stage" ]; then ADBYBY_PRIVATE_STAGE_DIR=""; fi
+		if [ "${ADBYBY_PRIVATE_STAGE_DIR:-}" = "$adbyby_custom_stage" ]; then ADBYBY_PRIVATE_STAGE_DIR=""; fi
 	else
 		logger -t "adbyby" "自定义规则事务已恢复，但暂存目录清理失败。"
 	fi
@@ -797,7 +797,7 @@ adbyby_prepare_custom_config_files()
 		return 1
 	fi
 	adbyby_create_private_stage_dir "$PROG_PATH" .adbyby-custom-config || return 1
-	adbyby_custom_stage_dir="$ADBYBY_PRIVATE_STAGE_DIR"
+	adbyby_custom_stage_dir="${ADBYBY_PRIVATE_STAGE_DIR:-}"
 	adbyby_custom_marker="$PROG_PATH/.custom-config-transaction"
 	adbyby_custom_keep_stage=0
 	trap '
@@ -811,7 +811,7 @@ adbyby_prepare_custom_config_files()
 		fi
 		if [ "$adbyby_custom_keep_stage" -eq 0 ] && [ -n "$adbyby_custom_stage_dir" ]; then
 			if rm -rf "$adbyby_custom_stage_dir"; then
-				if [ "$ADBYBY_PRIVATE_STAGE_DIR" = "$adbyby_custom_stage_dir" ]; then ADBYBY_PRIVATE_STAGE_DIR=""; fi
+				if [ "${ADBYBY_PRIVATE_STAGE_DIR:-}" = "$adbyby_custom_stage_dir" ]; then ADBYBY_PRIVATE_STAGE_DIR=""; fi
 			else
 				logger -t "adbyby" "自定义规则暂存目录清理失败。"
 			fi
