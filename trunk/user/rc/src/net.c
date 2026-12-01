@@ -654,15 +654,8 @@ iptv_proxy_process_presence(void *context, int *scan_error)
 static int
 iptv_proxy_process_wait(void *context, unsigned int seconds)
 {
-	unsigned int remaining;
-
 	(void)context;
-	remaining = sleep(seconds);
-	if (remaining != 0) {
-		errno = EINTR;
-		return -1;
-	}
-	return 0;
+	return service_wait_seconds(seconds);
 }
 
 static int
@@ -893,15 +886,8 @@ xupnpd_process_presence(void *context, int *scan_error)
 static int
 xupnpd_process_wait(void *context, unsigned int seconds)
 {
-	unsigned int remaining;
-
 	(void)context;
-	remaining = sleep(seconds);
-	if (remaining != 0) {
-		errno = EINTR;
-		return -1;
-	}
-	return 0;
+	return service_wait_seconds(seconds);
 }
 
 static int
