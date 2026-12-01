@@ -31,6 +31,7 @@
 
 #include "rc.h"
 #include "ralink_config_file.h"
+#include "ralink_config_mode_policy.h"
 #include "ralink_country_region_policy.h"
 #include "wireless_ioctl_policy.h"
 #include "wireless_radio_policy.h"
@@ -668,11 +669,32 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	int i_ssid_num, i_channel, i_channel_max, i_HTBW_MAX;
 	int i_stream_tx, i_stream_rx, i_mphy, i_mmcs, i_fphy[2], i_val_mbss[2];
 	int user_config_status;
+#if defined(USE_RT3352_MII)
+	int is_ap_mode = 0;
+	int ap_mode_status = 0;
+	int mii_vlan_enabled = 0;
+#endif
 	int sku_transaction_active = 0;
 	ralink_config_symlink_transaction_t sku_transaction;
 	const char *dat_file, *sku_file, *prefix = (is_aband) ? "wl" : "rt";
 
 	memset(&sku_transaction, 0, sizeof(sku_transaction));
+#if defined(USE_RT3352_MII)
+	/* The iNIC VLAN layout depends on router mode. Do not publish an AP
+	 * fallback configuration when the mode NVRAM read is unavailable. */
+	if (!is_aband) {
+		ap_mode_status = get_ap_mode_status(&is_ap_mode);
+		ap_mode_status = ralink_config_mii_vlan_enabled_status(
+			ap_mode_status, is_ap_mode, &mii_vlan_enabled);
+		if (ap_mode_status != 0) {
+			errno = ap_mode_status;
+			logmessage(LOGNAME,
+				   "cannot determine router mode before generating iNIC wireless config (status=%d)",
+				   ap_mode_status);
+			return -1;
+		}
+	}
+#endif
 	i_ssid_num = 2; // AP+GuestAP
 	i_channel_max = 13;
 
@@ -1786,7 +1808,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 #if defined (USE_RT3352_MII)
 	if (!is_aband) {
 		fprintf(fp, "ExtEEPROM=%d\n", 1);
-		if (!get_ap_mode()) {
+		if (mii_vlan_enabled) {
 			fprintf(fp, "VLAN_ID=%d;%d\n", 1, INIC_GUEST_VLAN_VID);
 			fprintf(fp, "VLAN_TAG=%d;%d\n", 0, 0);
 			fprintf(fp, "VLAN_Priority=%d;%d\n", 0, 0);
