@@ -11,7 +11,7 @@ command_log="$test_dir/commands.log"
 
 sed -n \
     -e '/^adbyby_read_static_ip_rules_count()/,/^}/p' \
-    -e '/^ip_rule()/,/^}/p' \
+    -e '/^add_rule()/,/^}/p' \
     "$source_file" > "$functions_file"
 . "$functions_file"
 
@@ -36,19 +36,21 @@ nvram()
 ipset() { printf 'ipset %s\n' "$*" >> "$command_log"; return 0; }
 iptables() { printf 'iptables %s\n' "$*" >> "$command_log"; return 0; }
 logger() { :; }
-adbyby_refresh_blockip_set() { return 0; }
+ip_rule() { printf 'ip_rule\n' >> "$command_log"; return 0; }
+adbyby_abort_rule_setup() { printf 'abort %s\n' "$*" >> "$command_log"; return 1; }
+save_adbyby_rule_snapshot() { return 0; }
 
 fail() { echo "Adbyby per-client rule regression: FAIL: $*" >&2; exit 1; }
 assert_no_firewall_mutation()
 {
     [ ! -s "$command_log" ] || fail "$1 touched ipset/iptables before NVRAM preflight completed"
 }
-expect_ip_rule_failure()
+expect_add_rule_failure()
 {
     expected_status=$1
     description=$2
     : > "$command_log"
-    if ip_rule; then
+    if add_rule; then
         fail "$description was accepted"
     else
         actual_status=$?
@@ -60,9 +62,9 @@ expect_ip_rule_failure()
 # A backend error must remain visible; it cannot become a zero-row table.
 ADBYBY_TEST_COUNT_VALUE=3
 ADBYBY_TEST_COUNT_STATUS=47
-expect_ip_rule_failure 47 'NVRAM count read failure'
+expect_add_rule_failure 47 'NVRAM count read failure'
 
-# Malformed and excessive counts must be rejected without invoking seq or rules.
+# Malformed and excessive counts must be rejected before any firewall rule is created.
 ADBYBY_TEST_COUNT_STATUS=0
 ADBYBY_TEST_COUNT_VALUE=64x
 expect_ip_rule_failure 22 'malformed rule count'

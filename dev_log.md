@@ -1,10 +1,15 @@
+## 2026-12-01 — Move Adbyby per-client preflight ahead of chain creation
+
+- A post-commit review caught that the first guard was at the start of `ip_rule()`, after `add_rule()` had already created the ADBYBY chain and inserted base return rules. The error path would roll those changes back, but it did not satisfy the stronger invariant of no firewall mutation before the NVRAM table is known-good. Moved the count/selector preflight to the very first statement in `add_rule()` and changed the regression to exercise that outer entry point, asserting an empty iptables/ipset command log on all invalid/read-failure cases.
+- The static source contract now pins preflight before `-N ADBYBY`; `ip_rule()` consumes the captured count and checks each indexed value/status.
+
 ## 2026-12-01 — Repair Adbyby per-client workflow path filter
 
 - The first exact-head workflow #46556477347 on `362f194641d46617a3be68d3490e7236aef48111` failed before creating a job because the new test path was inserted into the YAML block list with a comma/without a dash; it also had not been added to the `pull_request` filter. Corrected both path lists, made the shell bound use `ADBYBY_MAX_STATIC_IP_RULES` rather than a duplicate literal, and removed a duplicate checker path entry. No production policy semantics changed in this follow-up.
 
 ## 2026-12-01 — Bound Adbyby per-client firewall rule snapshots
 
-- `ip_rule()` read `adbybyip_staticnum_x` without checking the NVRAM command status or validating the value. A backend error, malformed/negative count or count above the UI's 64-entry limit could be interpreted as no configured per-client policies; the function then proceeded to install the global redirect policy. The count is now checked and normalized before the first ipset/iptables mutation, rejects invalid selectors and counts above 64, and preserves backend errors. Each indexed IP/mode read is also checked, the loop is bounded and no longer invokes external `seq`/`expr`.
+- `ip_rule()` read `adbybyip_staticnum_x` without checking the NVRAM command status or validating the value. A backend error, malformed/negative count or count above the UI's 64-entry limit could be interpreted as no configured per-client policies; the function then proceeded to install the global redirect policy. The count is now checked and normalized in `add_rule()` before it creates the ADBYBY chain or makes any firewall mutation; invalid selectors/counts fail closed and backend errors are preserved. Each indexed IP/mode read is also checked, the loop is bounded and no longer invokes external `seq`/`expr`.
 - Added a shell regression that injects NVRAM read failures, malformed/negative/overflowing/excessive counts, verifies no firewall mutation occurs on preflight errors, and covers the 64-entry and empty legacy defaults. The Adbyby workflow and source-contract checker run the new test.
 - Exact-head Adbyby firewall snapshot/source-contract fix at `17d9c026644720bc57d26974b61bc0cf87921250` passed workflow #46555994887; the per-client preflight slice now requires its own exact-SHA Adbyby and XY-C1 verification.
 

@@ -1167,8 +1167,7 @@ adbyby_read_static_ip_rules_count()
 
 ip_rule()
 {
-	# Validate the NVRAM table before the first ipset/iptables mutation.
-	adbyby_read_static_ip_rules_count || return $?
+	# add_rule() snapshots and validates the count before creating the chain.
 	num="$adbyby_static_ip_rules_count"
 	ipset -! -N adbyby_esc hash:ip || return 1
 	$ipt_n -A ADBYBY -m set --match-set adbyby_esc dst -j RETURN || return 1
@@ -1354,6 +1353,7 @@ adbyby_abort_rule_setup()
 
 add_rule()
 {
+	adbyby_read_static_ip_rules_count || return $?
 	if ! $ipt_n -N ADBYBY; then
 		logger -t "adbyby" "防火墙规则安装失败：无法创建 ADBYBY 链。"
 		return 1

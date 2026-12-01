@@ -96,6 +96,7 @@ del_dns = function_body(source, "del_dns")
 start = function_body(source, "adbyby_start")
 updater = function_body(source, "adbyby_uprules")
 publisher = function_body(source, "adbyby_publish_started_service")
+add_rule = function_body(source, "add_rule")
 static_ip_count = function_body(source, "adbyby_read_static_ip_rules_count")
 ip_rule = function_body(source, "ip_rule")
 refresh_match = re.search(r"(?ms)^adbyby_refresh_managed_rules\(\)[ \t]*\n\((.*?)^\)", source)
@@ -230,12 +231,13 @@ require("ADBYBY_MAX_STATIC_IP_RULES=64" in source and
         "return \"$adbyby_static_ip_read_status\"" in static_ip_count and
         "${#adbyby_static_ip_rules_count}" in static_ip_count and "$ADBYBY_MAX_STATIC_IP_RULES" in static_ip_count and "return 22" in static_ip_count,
         "per-client NVRAM count must preserve backend errors and enforce the UI limit of 64")
-require("adbyby_read_static_ip_rules_count || return $?" in ip_rule and
-        ip_rule.index("adbyby_read_static_ip_rules_count || return $?") < ip_rule.index("ipset -! -N adbyby_esc") and
+require("adbyby_read_static_ip_rules_count || return $?" in add_rule and
+        add_rule.index("adbyby_read_static_ip_rules_count || return $?") < add_rule.index("$ipt_n -N ADBYBY") and
+        "num=\"$adbyby_static_ip_rules_count\"" in ip_rule and
         'nvram get "adbybyip_ip_x$j") || return $?' in ip_rule and
         'nvram get "adbybyip_ip_road_x$j") || return $?' in ip_rule and
         "seq 1" not in ip_rule and "expr \"$i\" - 1" not in ip_rule,
-        "per-client policy must be validated before firewall mutation and use checked, bounded NVRAM iteration")
+        "per-client policy must be validated before add_rule creates the firewall chain and use checked, bounded NVRAM iteration")
 for marker in ("NVRAM count read failure", "malformed rule count",
                "rule count above the UI limit", "overflowing rule count",
                "64-rule boundary", "invalid per-client selector",
