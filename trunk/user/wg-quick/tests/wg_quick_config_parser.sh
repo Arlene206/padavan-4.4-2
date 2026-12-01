@@ -27,7 +27,7 @@ if grep -Eq 'eval[[:space:]]+"\$BNAME"|eval[[:space:]]+echo' "$EXTRACTED"; then
   fail "config option names or values are still reparsed as shell code"
 fi
 grep -F 'NAME=$(printf' "$EXTRACTED" >/dev/null || fail "config key parsing is not safely quoted"
-grep -F 'VAL=$(printf' "$EXTRACTED" >/dev/null || fail "config value parsing is not safely quoted"
+grep -F 'VAL=${LINE_#*=}' "$EXTRACTED" >/dev/null || fail "config value parsing is not safe"
 grep -F 'true) SAVE_CONFIG=1' "$EXTRACTED" >/dev/null || fail "SaveConfig=true behavior missing"
 grep -F 'false) SAVE_CONFIG=0' "$EXTRACTED" >/dev/null || fail "SaveConfig=false behavior missing"
 

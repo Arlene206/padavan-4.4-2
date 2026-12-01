@@ -2,7 +2,7 @@
 
 - `wg-quick.sh:parse_options()` evaluated config-controlled variable names and values to populate dynamic shell variables. These assignments were unused except by a commented diagnostic loop; config content is carried separately in `WG_CONFIG`. A crafted config value could close the generated assignment quote and execute shell commands as root.
 - Removed the dynamic eval assignments and the dead eval-based variable dump. Config key/value extraction now uses quoted `printf`; the sole boolean caller sets fixed `SAVE_CONFIG` directly without eval. Normal Address, SaveConfig and peer passthrough behavior remain covered.
-- Added an executable parser regression that injects shell redirection into an otherwise unknown peer setting, checks that a sentinel remains untouched, and verifies common settings/peer passthrough. Initial host run #46588014276 reached the extracted parser but failed under the test's nounset mode because NAME was not initialized on the section header; initialized the local variable in this follow-up. Corrected host/AI/XY-C1 results are pending.
+- Added an executable parser regression that injects shell redirection into an otherwise unknown peer setting, checks that a sentinel remains untouched, and verifies common settings/peer passthrough. Initial host run #46588014276 progressed past shell syntax but failed the parser fixture because the new grep-based value extractor was over-escaped and returned an empty SaveConfig value. Replaced the fragile regex with safe shell parameter expansion; corrected host/AI/XY-C1 results are pending.
 
 ## 2026-12-01 — Remove predictable resolver temporary file from wg-quick teardown
 

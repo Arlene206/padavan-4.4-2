@@ -59,7 +59,8 @@ parse_options() {
       #param, value parse
       if [ -z "$BLOCK_" ]; then  #if this line is not a BLOCK
         NAME=$(printf '%s\n' "$LINE_" | cut -f1 -d " " | tr "[a-z]" "[A-Z]")
-        VAL=$(printf '%s\n' "$LINE_" | grep -o "=\.\+" | cut -c 3-) #cut from 3 char after first =
+        VAL=${LINE_#*=}
+        VAL=${VAL# }
       fi
       
       #interface block special params parse
