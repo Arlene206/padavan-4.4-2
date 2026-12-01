@@ -1553,13 +1553,17 @@ require('return doSystem("/sbin/mtd_storage.sh %s", "save");' in writer and
         "RC MTD writer must propagate the storage script status")
 time_save = body(rc, "storage_save_time(time_t delta)")
 for operation in ("mkstemp(temp_path)", 'fdopen(fd, "w")',
-                  "fchmod(fd, 0644)", "fflush(fp)", "fsync(fileno(fp))",
-                  "fclose(fp)", 'rename(temp_path, "/etc/storage/system_time")'):
+                  "fchmod(fd, 0644)", "fflush(fp)",
+                  "config_file_sync_fd(fileno(fp))", "fclose(fp)",
+                  'rename(temp_path, "/etc/storage/system_time")',
+                  'config_file_sync_parent("/etc/storage/system_time")'):
     require(operation in time_save, "timestamp save misses checked operation: " + operation)
-require(time_save.index("fflush(fp)") < time_save.index("fsync(fileno(fp))") <
+require(time_save.index("fflush(fp)") <
+        time_save.index("config_file_sync_fd(fileno(fp))") <
         time_save.index("if (fclose(fp) != 0)") <
-        time_save.index('rename(temp_path, "/etc/storage/system_time")'),
-        "timestamp temp file must be flushed, synced, closed and renamed in order")
+        time_save.index('rename(temp_path, "/etc/storage/system_time")') <
+        time_save.index('config_file_sync_parent("/etc/storage/system_time")'),
+        "timestamp temp file must be flushed, synced, closed, renamed and parent-synced in order")
 require("(void)unlink(temp_path);" in time_save and
         "errno = saved_errno;" in time_save,
         "timestamp save must clean temporary files and preserve errno")

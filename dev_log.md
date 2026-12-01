@@ -1,3 +1,11 @@
+## 2026-12-01 — Align storage safe-remove checker with durable timestamp publication
+
+- Base main SHA: `50b485ff541ce3ba773b771d6f2bebbdcff8ad57`; resulting SHA: THIS COMMIT (resolve from main history on next recovery).
+- Exact-main Storage hotplug run #46547825123 failed only in the final source checker: all earlier host/ash regressions passed, but `check_storage_safe_remove.py` still required raw `fsync(fileno(fp))`. The production writer now uses bounded `config_file_sync_fd(fileno(fp))` and syncs the parent directory after rename. Updated the checker to require both helpers and the complete file-sync → close → rename → parent-sync order.
+- No production behavior changed. No local checkout test was run in this connector-only session; exact-head Actions for this checker correction are pending. No new L3/L4 claim.
+
+---
+
 ## 2026-11-30 — Retry interrupted system-time file fsync before publishing
 
 - Follow-up to the directory durability fix: `storage_save_time()` used the newly available `config_file_sync_fd()` for the containing-directory sync, but still called raw `fsync(fileno(fp))` for the staged file. A signal interrupt could therefore abort a valid save instead of using the helper's bounded EINTR retries.
