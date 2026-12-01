@@ -134,12 +134,14 @@ modem_node_test_read(int fd, void *buffer, size_t length)
 
 enum modem_node_test_write_action {
 	MODEM_NODE_TEST_WRITE_REAL,
-	MODEM_NODE_TEST_WRITE_ERROR
+	MODEM_NODE_TEST_WRITE_ERROR,
+	MODEM_NODE_TEST_WRITE_PARTIAL
 };
 
 struct modem_node_test_write_event {
 	int action;
 	int error;
+	ssize_t count;
 };
 
 #define MODEM_NODE_TEST_WRITE_EVENTS 32U
@@ -158,7 +160,7 @@ modem_node_test_write_script_reset(void)
 }
 
 static void
-modem_node_test_write_script_add(int action, int error)
+modem_node_test_write_script_add(int action, int error, ssize_t count)
 {
 	struct modem_node_test_write_event *event;
 
@@ -166,6 +168,7 @@ modem_node_test_write_script_add(int action, int error)
 	event = &modem_node_test_write_events[modem_node_test_write_event_count++];
 	event->action = action;
 	event->error = error;
+	event->count = count;
 }
 
 static void
@@ -174,13 +177,19 @@ modem_node_test_write_script_eintr(unsigned int count)
 	unsigned int i;
 
 	for (i = 0; i < count; ++i)
-		modem_node_test_write_script_add(MODEM_NODE_TEST_WRITE_ERROR, EINTR);
+		modem_node_test_write_script_add(MODEM_NODE_TEST_WRITE_ERROR, EINTR, 0);
 }
 
 static void
 modem_node_test_write_script_real(void)
 {
-	modem_node_test_write_script_add(MODEM_NODE_TEST_WRITE_REAL, 0);
+	modem_node_test_write_script_add(MODEM_NODE_TEST_WRITE_REAL, 0, 0);
+}
+
+static void
+modem_node_test_write_script_partial(ssize_t count)
+{
+	modem_node_test_write_script_add(MODEM_NODE_TEST_WRITE_PARTIAL, 0, count);
 }
 
 static ssize_t
@@ -196,7 +205,17 @@ modem_node_test_write(int fd, const void *buffer, size_t length)
 		errno = event.error;
 		return -1;
 	}
-	return write(fd, buffer, length);
+	if (event.action == MODEM_NODE_TEST_WRITE_PARTIAL) {
+		if (event.count <= 0 || (size_t)event.count > length) {
+			errno = EINVAL;
+			return -1;
+		}
+		return write(fd, buffer, (size_t)event.count);
+	}
+	if (event.action == MODEM_NODE_TEST_WRITE_REAL)
+		return write(fd, buffer, length);
+	errno = EINVAL;
+	return -1;
 }
 
 #define MODEM_NODE_FILE_WRITE modem_node_test_write
@@ -931,6 +950,23 @@ test_modem_node_file_write_eintr_is_bounded(const char *directory)
 	assert(modem_node_file_read_identity(directory, "ttyUSB0", &devnum,
 					     port_id, sizeof(port_id)) == 0);
 	assert(devnum == 8 && strcmp(port_id, "1-1.2") == 0);
+
+	/*
+	 * A positive short write resets the consecutive-EINTR budget. Two full
+	 * retry windows separated by one byte of progress must both be allowed.
+	 */
+	modem_node_test_write_script_reset();
+	modem_node_test_write_script_eintr(RC_IO_MAX_EINTR_RETRIES);
+	modem_node_test_write_script_partial(1);
+	modem_node_test_write_script_eintr(RC_IO_MAX_EINTR_RETRIES);
+	modem_node_test_write_script_real();
+	assert(modem_node_file_write(directory, "ttyUSB0",
+		"pref=1\ndevnum=9\nportid=1-1.2\n") == 0);
+	assert(modem_node_test_write_calls ==
+		2U * RC_IO_MAX_EINTR_RETRIES + 2U);
+	assert(modem_node_file_read_identity(directory, "ttyUSB0", &devnum,
+					     port_id, sizeof(port_id)) == 0);
+	assert(devnum == 9 && strcmp(port_id, "1-1.2") == 0);
 
 	/* Restore the shared fixture for the following identity/parser cases. */
 	modem_node_test_write_script_reset();

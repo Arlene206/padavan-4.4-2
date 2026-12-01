@@ -85,11 +85,10 @@
 - `zerotier_kernel_route_segment()` now captures `ip route` output/status before AWK parsing, so a failed route dump remains UNKNOWN instead of looking like an empty table. Valid saved firewall checkpoints remain authoritative; legacy no-checkpoint cleanup/stop abort before firewall mutation or daemon signalling. Fault-injected `TEST_ROUTE_DUMP_STATUS=1` regression and source contract passed on exact source SHA `5fa1d48a6cb2bc3a55bada72bfbd28e14f31d464` (ZeroTier #46598413312).
 - Same-source WAN route #46598413055, Process inventory #46598413100, 802.1x #46598413026 and MiniUPnP select/NFQUEUE/UDP #46598413238/#46598413132/#46598413042 passed. AI handoff documentation was repaired in `df23b2df05e33f16d4a2d5e131c703a894231a7c`; its exact run #46598641790 passed.
 
-## Active task — Bound USB modem metadata writes under EINTR
+## Active task — Verify USB modem metadata write retry progress-reset semantics
 
-- `modem_node_file_write()` serves root-run USB WDM/NDIS hotplug identity and QMI owner-file publication. Its original `write(2)` loop retried `EINTR` indefinitely; the shared reader already has an eight-consecutive-interruption policy.
-- Commit `9bf245e38ad82fd708e1dc22d7cdafee6038a552` added the bounded retry and injected success-at-eight / failure-at-nine regression. Its USB workflow compiled and ran every host C test successfully, then failed only at a stale source-checker output marker because the test's PASS banner was deliberately updated from “bounded metadata reads” to “bounded metadata I/O”.
-- Commit `a3cceba280480766da91167d23575bc275b1bae7` moved the production default `MODEM_NODE_FILE_WRITE` macro before its inline use and added a source-order assertion (the earlier host test mock had masked the placement error). This follow-up aligns the banner assertion with the new message. Exact-head USB modem/Process/AI/XY-C1 Actions remain pending.
+- Root-run WDM/NDIS and QMI owner-file publication shares `modem_node_file_write()`. Main `9bf245e` bounded consecutive `EINTR` retries to the repository's eight-retry policy; `a3cceba` moved the production default write hook before its inline use; `d47faa2` corrected the source checker banner. Exact USB workflow #46599852179 and AI handoff #46599852224 PASS on `d47faa22ddac3e8b1ee8e44cadaa977daccede88`.
+- Existing fault injection covers eight interruptions then success and nine uninterrupted interruptions then failure. Production code resets the retry counter on positive progress; this follow-up closes the behavioral coverage gap by injecting eight EINTRs, a one-byte partial write, another eight EINTRs, then a real write. Success proves the retry budget is consecutive rather than cumulative. No production behavior changes.
 
 ## Verification boundary
 

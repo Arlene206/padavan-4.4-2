@@ -1,3 +1,11 @@
+## 2026-12-01 — Test modem metadata EINTR retry reset after short-write progress
+
+- The bounded writer calls `rc_io_retry_progress(&write_retries)` after every positive write. Existing tests proved the eight-interruption success and ninth-consecutive-interruption failure boundaries, but did not prove a positive short write resets the budget.
+- The mock now supports a positive partial write. The new test scripts eight EINTRs, one byte of progress, eight more EINTRs, then a real write and verifies successful publication and exactly `2 * max_retries + 2` calls. The USB workflow static contract checks the fixture and test.
+- Test-only coverage change; no production source changed. Exact-head USB modem, Process, AI documentation and XY-C1 results pending.
+
+---
+
 ## 2026-12-01 — Align USB modem bounded-I/O regression banner contract
 
 - Exact USB modem run #46599538774 on SHA `9bf245e38ad82fd708e1dc22d7cdafee6038a552` compiled and passed every GNU89/ASan/UBSan host binary, including the new modem-node write regression. The final source checker failed only because it still expected the old output string “bounded metadata reads”, while the test correctly now prints “bounded metadata I/O”.

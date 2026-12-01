@@ -471,6 +471,9 @@ jobs:
           assert "test_modem_node_file_write_eintr_is_bounded" in test
           assert "test_modem_node_file_write_eintr_is_bounded(directory);" in test
           assert "RC_IO_MAX_EINTR_RETRIES + 1U" in test
+          assert "MODEM_NODE_TEST_WRITE_PARTIAL" in test
+          assert "modem_node_test_write_script_partial(1);" in test
+          assert "2U * RC_IO_MAX_EINTR_RETRIES + 2U" in test
           assert "config_file_sync_fd(fd)" in write_body
           assert write_body.index("fchmod(fd, 0644)") < write_body.index("config_file_sync_fd(fd)")
           write_rename = write_body.index("rename(staging, path)")
