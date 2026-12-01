@@ -1702,3 +1702,53 @@ jobs:
 
           print("AP-client reconnect checked link and NVRAM preflight: PASS")
           PY
+ 
+      - name: Verify control radio state preserves virtual-interface probe failures
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("trunk/user/rc/src")
+          source = (root / "net_wifi.c").read_text()
+          policy = (root / "wireless_radio_policy.h").read_text()
+          test = (root / "tests/wireless_radio_policy.c").read_text()
+
+          def function_body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          power = function_body(
+              source, "wireless_radio_power_status(int is_5g, int *is_on)"
+          )
+          checked = function_body(
+              source, "wireless_radio_interfaces_state_checked("
+          )
+          compact = "".join(power.split())
+          checked_compact = "".join(checked.split())
+
+          assert "wireless_radio_wl_interfaces[]" in source
+          assert "wireless_radio_rt_interfaces[]" in source
+          assert "wireless_radio_interfaces_any_up_status(" in checked
+          assert "wireless_radio_interface_state_checked(" in checked
+          assert "interface_count>sizeof(snapshots)/sizeof(snapshots[0])" in checked_compact
+          assert "wireless_radio_interfaces_state_checked(wireless_radio_wl_interfaces" in compact
+          assert "wireless_radio_interfaces_state_checked(wireless_radio_rt_interfaces" in compact
+          assert "is_radio_on_wl()" not in power
+          assert "is_radio_on_rt()" not in power
+          assert "wireless_radio_interfaces_any_up_status" in policy
+          assert "test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors" in test
+          test_compact = "".join(test.split())
+          assert "snapshots[0].status=-EACCES" in test_compact
+          assert "wireless_radio_interfaces_any_up_status(snapshots,3,&is_up)!=-EACCES" in test_compact
+
+          print("Control radio tri-state virtual-interface snapshot contract: PASS")
+          PY

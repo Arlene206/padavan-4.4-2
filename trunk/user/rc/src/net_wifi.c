@@ -2876,6 +2876,45 @@ wireless_radio_interface_state_checked(const char *ifname, int *is_up)
 					      ENODEV, IFF_UP, is_up);
 }
 
+#if BOARD_HAS_5G_RADIO
+static const char *const wireless_radio_wl_interfaces[] = {
+	IFNAME_5G_MAIN, IFNAME_5G_GUEST, IFNAME_5G_APCLI,
+	IFNAME_5G_WDS0, IFNAME_5G_WDS1, IFNAME_5G_WDS2, IFNAME_5G_WDS3
+};
+#endif
+
+static const char *const wireless_radio_rt_interfaces[] = {
+	IFNAME_2G_MAIN, IFNAME_2G_GUEST, IFNAME_2G_APCLI,
+	IFNAME_2G_WDS0, IFNAME_2G_WDS1, IFNAME_2G_WDS2, IFNAME_2G_WDS3
+};
+
+/*
+ * Take a tri-state snapshot of the band's optional VIFs before resolving the
+ * historical OR-based radio state. ENODEV is absence, not an error; other
+ * probe failures remain visible when none of the interfaces is known up.
+ */
+static int
+wireless_radio_interfaces_state_checked(const char *const *ifnames,
+					 size_t interface_count, int *is_up)
+{
+	wireless_radio_interface_snapshot_t snapshots[7];
+	size_t i;
+
+	if (!ifnames || !is_up ||
+	    interface_count > sizeof(snapshots) / sizeof(snapshots[0]))
+		return -EINVAL;
+
+	for (i = 0; i < interface_count; ++i) {
+		int interface_is_up = 0;
+
+		snapshots[i].status = wireless_radio_interface_state_checked(
+			ifnames[i], &interface_is_up);
+		snapshots[i].is_up = interface_is_up;
+	}
+	return wireless_radio_interfaces_any_up_status(
+		snapshots, interface_count, is_up);
+}
+
 /*
  * Status-bearing form of is_radio_on_* for control/notification paths. The
  * legacy boolean accessors remain for display callers, but must not be used
@@ -2910,8 +2949,10 @@ wireless_radio_power_status(int is_5g, int *is_on)
 		*is_on = mlme_on;
 		return 0;
 #elif BOARD_HAS_5G_RADIO
-		*is_on = is_radio_on_wl();
-		return 0;
+		return wireless_radio_interfaces_state_checked(
+			wireless_radio_wl_interfaces,
+			sizeof(wireless_radio_wl_interfaces) /
+			sizeof(wireless_radio_wl_interfaces[0]), is_on);
 #else
 		return 0;
 #endif
@@ -2939,8 +2980,10 @@ wireless_radio_power_status(int is_5g, int *is_on)
 		return 0;
 	}
 #else
-	*is_on = is_radio_on_rt();
-	return 0;
+	return wireless_radio_interfaces_state_checked(
+		wireless_radio_rt_interfaces,
+		sizeof(wireless_radio_rt_interfaces) /
+		sizeof(wireless_radio_rt_interfaces[0]), is_on);
 #endif
 }
 

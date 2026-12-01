@@ -2,6 +2,7 @@
 #define WIRELESS_RADIO_POLICY_H
 
 #include <errno.h>
+#include <stddef.h>
 #include <limits.h>
 #include <ctype.h>
 #include <stdlib.h>
@@ -166,6 +167,41 @@ wireless_radio_interface_state(int interface_flags, int interface_error,
 	}
 	*is_up = (interface_flags & up_mask) != 0;
 	return 0;
+}
+
+/*
+ * A band is on when any one of its virtual interfaces is administratively
+ * up. A known-up sample makes that OR result conclusive even if another VIF
+ * could not be inspected. When no VIF is known up, preserve the first probe
+ * error instead of publishing a false successful "radio off" snapshot.
+ */
+typedef struct wireless_radio_interface_snapshot {
+	int status;
+	int is_up;
+} wireless_radio_interface_snapshot_t;
+
+static inline int
+wireless_radio_interfaces_any_up_status(
+	const wireless_radio_interface_snapshot_t *snapshots, size_t count,
+	int *is_up)
+{
+	size_t i;
+	int first_error = 0;
+
+	if (!is_up || (!snapshots && count != 0))
+		return -EINVAL;
+	*is_up = 0;
+
+	for (i = 0; i < count; ++i) {
+		if (snapshots[i].status == 0 && snapshots[i].is_up) {
+			*is_up = 1;
+			return 0;
+		}
+		if (snapshots[i].status != 0 && first_error == 0)
+			first_error = snapshots[i].status < 0 ?
+				snapshots[i].status : -snapshots[i].status;
+	}
+	return first_error;
 }
 
 static inline int

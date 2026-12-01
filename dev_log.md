@@ -1,3 +1,12 @@
+## 2026-12-01 — Preserve virtual-interface probe errors in radio control snapshots
+
+- Non-IWPRIV `wireless_radio_power_status()` used legacy `is_radio_on_wl/rt()` boolean accessors. Those accessors reduce interface ioctl failures to "down", so a control request could issue an unnecessary radio transition after an indeterminate snapshot.
+- Added a checked tri-state aggregation policy for each band's main, guest, AP-client and WDS interfaces. Any known-UP VIF conclusively means ON; OFF is returned only when every VIF is known down or absent (ENODEV/ENXIO); otherwise the first probe error is returned.
+- Both non-IWPRIV control fallbacks now use checked snapshots; legacy boolean accessors remain unchanged for display compatibility. Added GNU89 policy regression cases and a Wireless workflow source-contract gate.
+- Exact inherited `e207791` host Actions PASS: Wireless #46760919550, AI handoff #46760919451, HTTPD #46760919312, Process inventory/lifecycle #46760919423/#46760919384, USB modem identity #46760919389, 802.1x #46760919419, MiniUPnP UDP/NFQUEUE/select #46760919333/#46760919367/#46760919571, iNIC lifecycle #46760919378, watchdog #46760919359, wireless restart-marker #46760919719 and NVRAM audit #46760919957. Exact XY-C1 #46760919527 remains IN_PROGRESS at Build; no L3 claim.
+
+---
+
 ## 2026-12-01 — Preserve checked interface-probe errors across WAN6, radio and firewall transitions
 
 - WAN6 production SHA `5f68b9ff10a2d61f366ff65ea7d1174215302b42` adds checked SIT/previous-interface presence reads: only ENODEV/ENXIO are absence; permission, socket and ioctl failures abort teardown before destructive cleanup. Exact XY-C1 #46756667916 passed Build/TRX/artifact; IPv6 source contract #46757526630, WAN route #46758159360 and WAN DHCP callback #46759182566 passed on their exact validation SHAs.

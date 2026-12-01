@@ -909,6 +909,53 @@ test_radio_interface_state_preserves_probe_errors(void)
 	return wireless_radio_interface_state(-1, 0, ENODEV, 0x1, NULL) != -EINVAL;
 }
 
+static int
+test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors(void)
+{
+	wireless_radio_interface_snapshot_t snapshots[4];
+	int is_up = 9;
+
+	/* Any known-up VIF proves ON despite an unrelated failed probe. */
+	snapshots[0].status = -EACCES;
+	snapshots[0].is_up = 0;
+	snapshots[1].status = 0;
+	snapshots[1].is_up = 1;
+	snapshots[2].status = 0;
+	snapshots[2].is_up = 0;
+	if (wireless_radio_interfaces_any_up_status(snapshots, 3, &is_up) != 0 ||
+	    is_up != 1)
+		return 1;
+
+	/* With no known-up VIF, preserve the first permission/ioctl failure. */
+	snapshots[0].status = 0;
+	snapshots[0].is_up = 0;
+	snapshots[1].status = -EACCES;
+	snapshots[1].is_up = 0;
+	snapshots[2].status = -EIO;
+	snapshots[2].is_up = 0;
+	is_up = 9;
+	if (wireless_radio_interfaces_any_up_status(snapshots, 3, &is_up) != -EACCES ||
+	    is_up != 0)
+		return 1;
+
+	/* Absent optional VIFs plus known-down VIFs form a valid OFF snapshot. */
+	snapshots[0].status = 0;
+	snapshots[0].is_up = 0;
+	snapshots[1].status = -ENODEV;
+	snapshots[1].is_up = 0;
+	snapshots[2].status = -ENXIO;
+	snapshots[2].is_up = 0;
+	if (wireless_radio_interfaces_any_up_status(snapshots, 3, &is_up) != 0 ||
+	    is_up != 0)
+		return 1;
+	if (wireless_radio_interfaces_any_up_status(NULL, 0, &is_up) != 0 ||
+	    is_up != 0)
+		return 1;
+
+	return wireless_radio_interfaces_any_up_status(NULL, 1, &is_up) != -EINVAL ||
+	       wireless_radio_interfaces_any_up_status(snapshots, 1, NULL) != -EINVAL;
+}
+
 int
 main(void)
 {
@@ -924,6 +971,7 @@ main(void)
 	    test_radio_state_transition_read_failure_prevents_power_change() ||
 	    test_radio_state_transition_rejects_incomplete_operations() ||
 	    test_radio_interface_state_preserves_probe_errors() ||
+	    test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors() ||
 	    test_radio_restart_target_resolve_fails_closed() ||
 	    test_radio_nvram_flag_status_fails_closed() ||
 	    test_txpower_nvram_read_status_fails_closed() ||
