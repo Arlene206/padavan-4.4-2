@@ -1480,7 +1480,7 @@ start_wifi_ap_wl(int radio_on)
 #if BOARD_HAS_5G_RADIO
 	int all_started = 1;
 	int i_mode_x = 0, mode_status;
-	int guest_allowed = 0, guest_status;
+	int guest_allowed = 0, guest_status, mlme_status;
 
 	mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
 	if (mode_status != 0) {
@@ -1510,7 +1510,13 @@ start_wifi_ap_wl(int radio_on)
 		wireless_bridge_membership_record(&all_started, IFNAME_5G_MAIN, 0);
 	}
 
-	mlme_state_wl(radio_on);
+	mlme_status = mlme_state_wl(radio_on);
+	if (mlme_status != 0)
+		logmessage(LOGNAME,
+			   "5GHz AP startup could not publish MLME radio state (status=%d)",
+			   mlme_status);
+	all_started = wireless_radio_startup_status(all_started,
+		wireless_radio_status_success(mlme_status));
 
 	// check Radio enabled and not WDS only, not ApCli only
 	if (radio_on && i_mode_x != 1 && i_mode_x != 3)
@@ -1545,7 +1551,7 @@ start_wifi_ap_rt(int radio_on)
 	int i_mode_x = 0, mode_status;
 	int guest_allowed = 0;
 #if !defined(USE_RT3352_MII)
-	int guest_status;
+	int guest_status, mlme_status;
 #endif
 #if defined(USE_RT3352_MII)
 	int operation_status;
@@ -1643,7 +1649,13 @@ start_wifi_ap_rt(int radio_on)
 			return -guest_status;
 		}
 	}
-	mlme_state_rt(radio_on);
+	mlme_status = mlme_state_rt(radio_on);
+	if (mlme_status != 0)
+		logmessage(LOGNAME,
+			   "2.4GHz AP startup could not publish MLME radio state (status=%d)",
+			   mlme_status);
+	all_started = wireless_radio_startup_status(all_started,
+		wireless_radio_status_success(mlme_status));
 #endif
 
 	// check WDS only, ApCli only or Radio disabled

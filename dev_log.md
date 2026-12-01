@@ -1,3 +1,10 @@
+## 2026-12-01 — Propagate wireless AP MLME NVRAM publication failures
+
+- `mlme_state_wl()` and `mlme_state_rt()` return `nvram_set_int()` status. The 5GHz AP startup and non-RT3352 2.4GHz AP startup paths ignored those returns, allowing a failed `mlme_radio_*` state write to be reported as successful startup.
+- Both paths now log and aggregate the MLME write outcome into the sticky startup result while continuing independent interface startup. RT3352 iNIC publication was already checked and remains unchanged.
+- Added a GNU89 regression for sticky NVRAM-publication failure and source contracts pinning both callers; exact-head Wireless/Process/AI/XY-C1 Actions pending. Parent `b0222a89528b1a7cecf4b03d742a8c24f6faba5e`; no L3/L4 claim.
+---
+
 ## 2026-12-01 — Verify ZeroTier planet-import cleanup status propagation
 
 - Exact source/test SHA `b585247600a815618ef1d040dd2a5f48083a093a`: ZeroTier lifecycle #46618240040 PASS, including the injected private transaction-directory cleanup failure; AI handoff #46618240013 PASS.

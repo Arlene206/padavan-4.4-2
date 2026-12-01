@@ -404,6 +404,22 @@ test_startup_failure_is_sticky(void)
 }
 
 static int
+test_mlme_publish_failure_is_reported(void)
+{
+	int all_started = 1;
+
+	all_started = wireless_radio_startup_status(
+		all_started, wireless_radio_status_success(EIO));
+	if (all_started)
+		return 1;
+
+	/* A later successful interface must not hide a failed NVRAM publish. */
+	all_started = wireless_radio_startup_status(
+		all_started, wireless_radio_status_success(0));
+	return wireless_radio_startup_result(all_started) != -EIO;
+}
+
+static int
 test_incomplete_startup_is_reported(void)
 {
 	return wireless_radio_startup_result(1) != 0 ||
@@ -850,6 +866,7 @@ main(void)
 	    test_shutdown_failure_is_sticky() ||
 	    test_incomplete_shutdown_is_reported() ||
 	    test_startup_failure_is_sticky() ||
+	    test_mlme_publish_failure_is_reported() ||
 	    test_incomplete_startup_is_reported() ||
 	    test_restart_failure_wait_status_is_normalized_and_sticky() ||
 	    test_apcli_autoconnect_failure_is_reported() ||

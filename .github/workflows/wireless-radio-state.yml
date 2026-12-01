@@ -391,6 +391,7 @@ jobs:
           assert "return status;" in publish and "return 0;" in publish
           assert "test_inic_radio_enable_publication_failure_rolls_back" in notification_test
           assert "test_inic_radio_disable_publication_failure_is_reported" in notification_test
+          assert "test_mlme_publish_failure_is_reported" in notification_test
 
           inic_transition = function_body(notification_policy,
               "wireless_inic_radio_transition(int is_on,")
@@ -847,7 +848,7 @@ jobs:
           assert ap_rt.index('nvram_get_checked("inic_disable"') < ap_rt.index("if (policy_status != 0)") < inic_start_call
           assert inic_start_call < inic_start_failure < disabled_gate < mlme_publish < mlme_publish_failure
           non_inic_mlme_start = ap_rt.index("#if !defined(USE_RT3352_MII)")
-          non_inic_mlme_state = ap_rt.index("\tmlme_state_rt(radio_on);", non_inic_mlme_start)
+          non_inic_mlme_state = ap_rt.index("\tmlme_status = mlme_state_rt(radio_on);", non_inic_mlme_start)
           non_inic_mlme_end = ap_rt.index("#endif", non_inic_mlme_state)
           assert non_inic_mlme_start < non_inic_mlme_state < non_inic_mlme_end < inic_start_call
           assert "return operation_status;" in ap_rt[mlme_publish_failure:]
@@ -1382,6 +1383,17 @@ jobs:
           assert "is_guest_allowed_wl()" not in wl
           assert "if(guest_allowed)" in wl_compact
           assert wl_compact.index(wl_read) < wl_compact.index("mlme_state_wl(radio_on)")
+          wl_publish = "mlme_status=mlme_state_wl(radio_on);"
+          wl_publish_result = (
+              "all_started=wireless_radio_startup_status(all_started,"
+              "wireless_radio_status_success(mlme_status));"
+          )
+          assert wl_publish in wl_compact
+          assert "if(mlme_status!=0)" in wl_compact
+          assert wl_publish_result in wl_compact
+          assert "5GHz AP startup could not publish MLME radio state" in wl
+          assert wl_compact.index(wl_publish) < wl_compact.index(wl_publish_result)
+          assert wl_compact.index(wl_publish_result) < wl_compact.index("wif_control_success(IFNAME_5G_MAIN,1)")
           assert "return-guest_status;" in wl_compact
 
           rt = function_body(source, "start_wifi_ap_rt(int radio_on)")
@@ -1394,6 +1406,16 @@ jobs:
           nmi_end = rt_compact.index("#endif", nmi_state)
           nmi = rt_compact[nmi_start:nmi_end]
           assert nmi.index("wireless_guest_allowed_checked(0,&guest_allowed)") < nmi.index("mlme_state_rt(radio_on)")
+          rt_publish = "mlme_status=mlme_state_rt(radio_on);"
+          rt_publish_result = (
+              "all_started=wireless_radio_startup_status(all_started,"
+              "wireless_radio_status_success(mlme_status));"
+          )
+          assert rt_publish in nmi
+          assert "if(mlme_status!=0)" in nmi
+          assert rt_publish_result in nmi
+          assert "2.4GHz AP startup could not publish MLME radio state" in nmi
+          assert nmi.index(rt_publish) < nmi.index(rt_publish_result)
           assert "return-guest_status;" in nmi
 
           health = function_body(source, "check_inic_mii_rebooted(void)")
