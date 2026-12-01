@@ -1,3 +1,11 @@
+## 2026-12-01 — Correct PID scoping for OpenVPN DH staging collision test
+
+- OpenVPN exact run #46636584567 on SHA `fa1aa517ab8212fae6459be8e6ec3bac0fe8dfed` passed script syntax and helper extraction but the collision assertion showed the generated shell PID assignment had been truncated to a lone dollar sign while constructing the Git blob; the allocator therefore chose candidate 0 instead of skipping the planted candidate.
+- Restore the literal shell `$$` in both the allocator and test fixture. The directory allocation remains exclusive `mkdir` under `umask 077`, with bounded collision retries and no `mktemp` dependency.
+- Exact OpenVPN rerun pending. Firmware hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Repair OpenVPN DH staging regression harness extraction
 
 - The exact OpenVPN certificate workflow #46636321562 on SHA `fe1549181f2770d493435f88fd30eba281f0ff5a` passed Bash syntax validation but the new helper unit test failed before exercising production logic: its `sed` range selected a function-name line without the opening brace, producing an empty helper file. The first implementation also lacked PID scoping in the candidate prefix.
