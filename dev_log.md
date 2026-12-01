@@ -1,3 +1,11 @@
+## 2026-12-01 — Make ttyd rollback timeout regression deterministic
+
+- Exact Process lifecycle run #46686357568 on production source SHA `7638c3e328c91c106e0aeb945b69a3c7f3b36910` failed only in the new ttyd regression: the mock made every `sleep` fail, so the cleanup helper exited UNKNOWN before reaching its bounded KILL stage. The source rollback itself and the independent inventory check were not implicated.
+- Updated the test fixture to inject only the first readiness-sleep failure and then allow subsequent stop-wait sleeps to run. This distinguishes a readiness interruption from cleanup timeout, lets a stubborn child exercise TERM and KILL, and verifies that the original readiness status is preserved when cleanup times out.
+- Production rollback remains `7638c3e328c91c106e0aeb945b69a3c7f3b36910`; this is a test-only follow-up. Exact Process lifecycle rerun pending. Original exact-source XY-C1 run #46686358116 was still building at last poll.
+
+---
+
 ## 2026-12-01 — Roll back ttyd when detached startup never becomes ready
 
 - Found a lifecycle leak in `trunk/user/ttyd/ttyd.sh`: after `start-stop-daemon -S -b` succeeded, a failed `pl_wait_started` returned an error immediately without stopping a child that could already exist or appear late. This left a failed startup partially active and made a retry hit the duplicate-process guard.

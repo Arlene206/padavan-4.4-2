@@ -3,7 +3,7 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../../../.." && pwd)
 TEST_TMP=$(mktemp -d "${TMPDIR:-/tmp}/ttyd-lifecycle.XXXXXX")
 BIN="$TEST_TMP/bin"; STATE="$TEST_TMP/state"; EVENTS="$TEST_TMP/events"
-NVRAM_LOG="$TEST_TMP/nvram"; START_LOG="$TEST_TMP/start"
+NVRAM_LOG="$TEST_TMP/nvram"; START_LOG="$TEST_TMP/start"; SLEEP_COUNT="$TEST_TMP/sleep-count"
 LIB="${PROCESS_LIFECYCLE_LIB:-$ROOT/trunk/user/shared/scripts/process_lifecycle.sh}"
 SCRIPT="${TTYD_SCRIPT:-$ROOT/trunk/user/ttyd/ttyd.sh}"
 mkdir -p "$BIN"
@@ -29,6 +29,12 @@ echo "$MOCK_KILL_STATE" > "$MOCK_STATE"; exit "$MOCK_KILL_STATUS"
 STUB
 cat > "$BIN/sleep" <<'STUB'
 #!/bin/sh
+if [ "$MOCK_SLEEP_FAIL_FIRST" -eq 1 ]; then
+ count=$(cat "$MOCK_SLEEP_COUNT" 2>/dev/null || echo 0)
+ count=$((count + 1))
+ printf '%s\\n' "$count" > "$MOCK_SLEEP_COUNT"
+ if [ "$count" -eq 1 ]; then exit "$MOCK_SLEEP_FIRST_STATUS"; fi
+fi
 exit "$MOCK_SLEEP_STATUS"
 STUB
 cat > "$BIN/nvram" <<'STUB'
@@ -61,13 +67,14 @@ printf '%s\n' "$*" >> "$MOCK_EVENTS"
 STUB
 chmod 755 "$BIN/"*
 PATH="$BIN:$PATH"; export PATH
-export MOCK_STATE="$STATE" MOCK_EVENTS="$EVENTS" MOCK_NVRAM_LOG="$NVRAM_LOG" MOCK_START_LOG="$START_LOG"
+export MOCK_STATE="$STATE" MOCK_EVENTS="$EVENTS" MOCK_NVRAM_LOG="$NVRAM_LOG" MOCK_START_LOG="$START_LOG" MOCK_SLEEP_COUNT="$SLEEP_COUNT"
 export MOCK_TTYD_PORT="" MOCK_START_STATUS=0 MOCK_START_APPEARS=1
 export MOCK_TERM_STATE=absent MOCK_KILL_STATE=absent MOCK_TERM_STATUS=0 MOCK_KILL_STATUS=0 MOCK_SLEEP_STATUS=0
+export MOCK_SLEEP_FAIL_FIRST=0 MOCK_SLEEP_FIRST_STATUS=42
 export MOCK_NVRAM_GET_STATUS=0 MOCK_NVRAM_SET_STATUS=0 MOCK_NVRAM_COMMIT_STATUS=0
 PROCESS_LIFECYCLE_LIB="$LIB"; export PROCESS_LIFECYCLE_LIB
 fail(){ echo "ttyd lifecycle regression: FAIL: $*" >&2; exit 1; }
-reset(){ : > "$EVENTS"; : > "$NVRAM_LOG"; : > "$START_LOG"; }
+reset(){ : > "$EVENTS"; : > "$NVRAM_LOG"; : > "$START_LOG"; printf '%s\\n' 0 > "$MOCK_SLEEP_COUNT"; }
 run(){ /bin/sh "$SCRIPT" "$1"; }
 kills(){ grep -c '^killall:' "$EVENTS" 2>/dev/null || :; }
 
@@ -174,7 +181,7 @@ MOCK_START_APPEARS=1; MOCK_SLEEP_STATUS=0; export MOCK_START_APPEARS MOCK_SLEEP_
 # If readiness itself is interrupted after the launcher creates a child, startup
 # failure must stop that child and preserve the primary readiness status.
 echo absent > "$STATE"; reset
-MOCK_START_APPEARS=1; MOCK_SLEEP_STATUS=42; MOCK_TERM_STATE=absent
+MOCK_START_APPEARS=1; MOCK_SLEEP_STATUS=0; MOCK_SLEEP_FAIL_FIRST=1; MOCK_TERM_STATE=absent
 MOCK_KILL_STATE=absent; export MOCK_START_APPEARS MOCK_SLEEP_STATUS MOCK_TERM_STATE MOCK_KILL_STATE
 if run start; then fail "interrupted readiness with a live child was accepted"; else rc=$?; fi
 [ "$rc" -eq 2 ] || fail "successful startup rollback changed primary status to $rc"
@@ -185,14 +192,14 @@ grep -q "Startup rollback confirmed daemon absence" "$EVENTS" || fail "successfu
 
 # A failed rollback is logged but never masks the original readiness error.
 echo absent > "$STATE"; reset
-MOCK_START_APPEARS=1; MOCK_SLEEP_STATUS=42; MOCK_TERM_STATE=running
+MOCK_START_APPEARS=1; MOCK_SLEEP_STATUS=0; MOCK_SLEEP_FAIL_FIRST=1; MOCK_TERM_STATE=running
 MOCK_KILL_STATE=running; export MOCK_START_APPEARS MOCK_SLEEP_STATUS MOCK_TERM_STATE MOCK_KILL_STATE
 if run start; then fail "readiness failure with stubborn child was accepted"; else rc=$?; fi
 [ "$rc" -eq 2 ] || fail "rollback failure masked primary readiness status (got $rc)"
 [ "$(grep -c 'killall:-q ttyd' "$EVENTS" 2>/dev/null || :)" -eq 1 ] || fail "startup rollback did not attempt TERM"
 [ "$(grep -c 'killall:-q -9 ttyd' "$EVENTS" 2>/dev/null || :)" -eq 1 ] || fail "startup rollback did not perform bounded KILL escalation"
 grep -q "Startup rollback could not confirm daemon absence (status=1)" "$EVENTS" || fail "incomplete startup rollback was not reported"
-MOCK_START_APPEARS=1; MOCK_SLEEP_STATUS=0; MOCK_TERM_STATE=absent
+MOCK_START_APPEARS=1; MOCK_SLEEP_STATUS=0; MOCK_SLEEP_FAIL_FIRST=0; MOCK_TERM_STATE=absent
 MOCK_KILL_STATE=absent; export MOCK_START_APPEARS MOCK_SLEEP_STATUS MOCK_TERM_STATE MOCK_KILL_STATE
 
 # Restart cannot launch unless stop verifies ABSENT.
