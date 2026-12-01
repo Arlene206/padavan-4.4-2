@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Current parent before this checkpoint repair: `76ba2089fd6ce40fca2b2f5eb4aa2a6fcdddec36`; continue on live `main` only.
+- Repository: `Arlene206/padavan-4.4-2`. VSFTPD source/test checkpoint: `41fc5b70a2d630cb89f870d2026e96ea24177bd9`; roadmap size correction: `74afdf80d83f5d8512588de1f7dd44a1a29f0bee`. Continue on live `main` only.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -93,23 +93,25 @@
 
 ## Active task
 
-### Resolve roadmap size guard and verify executable VSFTPD ECHILD regression
+### Continue P1 stability work after the VSFTPD ptrace L2 fix
 
-- Main source/test commit `41fc5b70a2d630cb89f870d2026e96ea24177bd9` extracts `waitpid` result/errno/PID ownership handling into `vsf_ptrace_wait_error_forgets_child()` and runs GNU89/Werror/ASan/UBSan regressions for ECHILD invalidation, EIO/EINTR/success preservation and NULL handling. Exact VSFTPD #46616480447 and Process inventory #46616480619 passed.
-- AI handoff run #46616480759 failed before later assertions because `REFACTOR_ROADMAP.md` measured 131099 bytes, 27 bytes above its hard 131072-byte limit. This correction shortens only the VSFTPD P1 summary; it does not change code or erase the PID-reuse rationale.
-- NVRAM audit #46616481327 and XY-C1 #46616480702 were still in progress at last poll. XY-C1 had not started Build XY-C1; TRX verification and artifact upload remained pending. No L3/L4 claim.
+- VSFTPD ptrace ECHILD PID-ownership regression is VERIFIED L2 on source SHA `41fc5b70a2d630cb89f870d2026e96ea24177bd9`: VSFTPD #46616480447 PASS, including GNU89/ASan/UBSan runtime cases for ECHILD invalidation, EIO/EINTR/success preservation and NULL handling; the same workflow verifies cleanup returns before SIGKILL when PID ownership is absent.
+- The roadmap byte cap was corrected on `74afdf80d83f5d8512588de1f7dd44a1a29f0bee`; AI handoff #46616817515 PASS on that docs SHA. Current roadmap size is 130963 UTF-8 bytes, under the 131072-byte hard limit. This follow-up also replaces an accidental literal `${roadmapBytes}` placeholder in the prior dev-log entry.
+- On production/test SHA `41fc5b70a2d630cb89f870d2026e96ea24177bd9`, Process inventory #46616480619 and NVRAM audit #46616481327 PASS. XY-C1 #46616480702 remains IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are pending. No L3 claim until those steps pass on that production-input SHA.
+- Hardware L4 remains NOT VERIFIED. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains untouched.
 
 ## Verification boundary
 
-- Exact parent `41fc5b70a2d630cb89f870d2026e96ea24177bd9`: VSFTPD #46616480447 PASS; Process inventory #46616480619 PASS; MiniUPnP UDP #46616480494, select #46616480562, NFQUEUE #46616480578 and 802.1x #46616480458 PASS. AI #46616480759 failed only at the roadmap byte guard (131099/131072). NVRAM #46616481327 and XY-C1 #46616480702 were IN_PROGRESS; Build/TRX/artifact not verified.
-- Previous source parent `79433650e462ea792c719b4f1000e6474a5a46a9`: WAN route rerun #46615912565 and AI handoff #46615912765 were pending at the prior observation. The stale UDPXY checker was aligned on descendant `c6b7cebb34f7f76161d20cbbb2387f0e17c421b9`.
-- Backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. This is a docs-only size correction; it does not change product source or firmware inputs.
+- VSFTPD #46616480447, Process inventory #46616480619 and NVRAM #46616481327 PASS on `41fc5b70a2d630cb89f870d2026e96ea24177bd9`.
+- AI handoff #46616817515 PASS on docs-only descendant `74afdf80d83f5d8512588de1f7dd44a1a29f0bee`; roadmap size was 130977 bytes before this latest concise L2 label. The new label remains below the 131072-byte limit.
+- XY-C1 #46616480702 on production/test SHA `41fc5b70a2d630cb89f870d2026e96ea24177bd9` was still in Build XY-C1 at last poll; TRX/artifact pending.
+- WAN route checker correction #46615912565 PASS on `c6b7cebb34f7f76161d20cbbb2387f0e17c421b9`. The detached-pppd VPN slice also passed VPN #46614434070 and related Process/NVRAM checks on `d0c853f4f1d0546309e03d5d7ac3f8cd76352dd2`.
 
 ## Exact first action for the next GPT
 
-1. Check the AI handoff workflow on this corrected roadmap SHA. Confirm the 131072-byte guard passes and inspect any subsequent assertion rather than changing historical records.
-2. Poll NVRAM #46616481327 and XY-C1 #46616480702. Confirm Build XY-C1, TRX verification and artifact upload before reporting L3.
-3. Continue the next independent stability/security source slice while target CI is pending; keep the backup branch immutable and use one full tree plus expected-SHA non-force update.
+1. Inspect the exact source SHA XY-C1 run #46616480702. Confirm Build, TRX verification and artifact upload before any L3 claim; if it fails, diagnose the first failing step.
+2. Review the most recent unfinished P1 item in `REFACTOR_ROADMAP.md` and implement the next independent source fix with an executable regression; do not repeat already-verified VSFTPD ptrace work.
+3. Keep each logical slice atomic; preserve the backup branch and use one full tree plus expected-SHA non-force update.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

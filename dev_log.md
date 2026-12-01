@@ -1,8 +1,15 @@
+## 2026-12-01 — Record the VSFTPD L2 pass and current XY-C1 boundary
+
+- VSFTPD ptrace ECHILD ownership regression #46616480447, Process inventory #46616480619 and NVRAM audit #46616481327 PASS on production/test SHA `41fc5b70a2d630cb89f870d2026e96ea24177bd9`.
+- AI handoff docs #46616817515 PASS on docs descendant `74afdf80d83f5d8512588de1f7dd44a1a29f0bee`; the roadmap remains below the 131072-byte hard cap after adding the verified L2 record.
+- XY-C1 #46616480702 was still building that source SHA; TRX verification and artifact upload were pending. Do not claim L3 until those exact steps pass.
+---
+
 ## 2026-12-01 — Bring roadmap under mandatory handoff byte limit
 
 - Exact main SHA `41fc5b70a2d630cb89f870d2026e96ea24177bd9`: VSFTPD #46616480447 and Process inventory #46616480619 passed. AI handoff #46616480759 failed at its first guard because `REFACTOR_ROADMAP.md` was 131099 bytes, 27 bytes above the 131072-byte hard limit.
-- Shortened the VSFTPD P1 summary without changing the production source or the regression coverage. The revised roadmap is ${roadmapBytes} UTF-8 bytes, below the guard.
-- NVRAM #46616481327 and XY-C1 #46616480702 were still pending/in progress at the last poll. Build, TRX and artifact are not yet verified; no L3/L4 claim.
+- Shortened the VSFTPD P1 summary without changing the production source or the regression coverage. The revised roadmap is 130963 UTF-8 bytes, below the guard.
+- NVRAM #46616481327 completed PASS. XY-C1 #46616480702 remained IN_PROGRESS in Build XY-C1, with TRX and artifact upload pending; no L3/L4 claim.
 
 ---
 ## 2026-12-01 — Add executable VSFTPD ptrace ECHILD PID ownership regression
