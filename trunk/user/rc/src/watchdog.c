@@ -850,7 +850,8 @@ static void httpd_process_check(void)
 	enum process_presence presence;
 	enum process_presence_start_action action;
 	int scan_error, restart_status;
-	int httpd_is_run;
+	int httpd_is_run, state_read_result, state_read_errno, state_status;
+	char *httpd_started_value = NULL;
 
 	presence = process_inventory_scan("httpd", &snapshot);
 	scan_error = snapshot.error;
@@ -872,14 +873,27 @@ static void httpd_process_check(void)
 	if (httpd_missing == 1)
 		return;
 
-	if ((!httpd_is_run
+	if (!httpd_is_run
 #ifdef HTTPD_CHECK
 	    || !httpd_check_v2()
 #endif
-	    ) && nvram_match("httpd_started", "1"))
-	{
+	    ) {
+		errno = 0;
+		state_read_result = nvram_get_checked("httpd_started", &httpd_started_value);
+		state_read_errno = errno;
+		if (state_read_result != 0) {
+			state_status = state_read_errno > 0 ? state_read_errno : EIO;
+			logmessage("watchdog",
+				   "cannot read HTTPD startup state; skipping recovery (status=%d)",
+				   state_status);
+			return;
+		}
+		if (!watchdog_httpd_recovery_enabled(0, httpd_started_value))
+			return;
+
 		printf("## restart httpd ##\n");
-		httpd_missing = 0;		restart_status = restart_httpd();
+		httpd_missing = 0;
+		restart_status = restart_httpd();
 		if (restart_status != 0)
 			logmessage("watchdog", "HTTPD recovery restart failed (status=%d)", restart_status);
 	}

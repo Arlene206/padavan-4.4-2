@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* Login uptime must be a complete, unsigned decimal value. */
 static inline int
@@ -68,6 +69,16 @@ watchdog_httpd_probe_file_io_status(int open_status, int read_error,
     if (close_result != 0)
         return close_errno > 0 ? close_errno : EIO;
     return 0;
+}
+
+/*
+ * HTTPD recovery is allowed only when a successful NVRAM read returns the
+ * exact legacy enable token. UNKNOWN and missing values must not restart it.
+ */
+static inline int
+watchdog_httpd_recovery_enabled(int read_status, const char *value)
+{
+    return read_status == 0 && value && strcmp(value, "1") == 0;
 }
 
 #endif /* WATCHDOG_HTTPD_PROBE_POLICY_H */

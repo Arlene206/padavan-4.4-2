@@ -75,6 +75,18 @@ test_private_probe_directory_is_owner_only(void)
 }
 
 static void
+test_recovery_requires_a_successful_exact_enable_token(void)
+{
+    assert(watchdog_httpd_recovery_enabled(0, "1"));
+    assert(!watchdog_httpd_recovery_enabled(EIO, "1"));
+    assert(!watchdog_httpd_recovery_enabled(EACCES, "1"));
+    assert(!watchdog_httpd_recovery_enabled(0, NULL));
+    assert(!watchdog_httpd_recovery_enabled(0, "0"));
+    assert(!watchdog_httpd_recovery_enabled(0, "01"));
+    assert(!watchdog_httpd_recovery_enabled(0, "1x"));
+}
+
+static void
 test_probe_file_io_errors_skip_restart_decision(void)
 {
     assert(watchdog_httpd_probe_file_io_status(0, 0, 0, 0, 0) == 0);
@@ -95,6 +107,7 @@ main(void)
     test_probe_requires_trustworthy_http_configuration();
     test_port_recheck_does_not_hide_read_errors_or_changes();
     test_probe_file_io_errors_skip_restart_decision();
+    test_recovery_requires_a_successful_exact_enable_token();
     test_private_probe_directory_is_owner_only();
     puts("watchdog HTTPD probe safety policy: PASS");
     return 0;
