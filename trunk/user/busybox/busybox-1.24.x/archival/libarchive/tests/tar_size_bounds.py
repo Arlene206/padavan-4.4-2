@@ -238,7 +238,7 @@ def assert_hardlink_type_requires_a_target_and_preserves_valid_links(busybox):
         output.mkdir()
         payload = b"gnu long hard link payload"
         long_name = b"x" * 120
-        long_name_data = long_name + b"\\0"
+        long_name_data = long_name + b"\0"
         long_link_header = make_header(
             "././@LongLink", b"L", octal_field(len(long_name_data), 12)
         )
@@ -253,11 +253,11 @@ def assert_hardlink_type_requires_a_target_and_preserves_valid_links(busybox):
         )
         archive.write_bytes(
             long_link_header
-            + long_name_data.ljust(512, b"\\0")
+            + long_name_data.ljust(512, b"\0")
             + source_header
-            + payload.ljust(512, b"\\0")
+            + payload.ljust(512, b"\0")
             + long_link_target_header
-            + long_name_data.ljust(512, b"\\0")
+            + long_name_data.ljust(512, b"\0")
             + hardlink_header
             + bytes(1024)
         )
