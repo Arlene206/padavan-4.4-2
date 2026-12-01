@@ -88,6 +88,27 @@ static int test_unset_failure_is_reported(void)
 	CHECK(f.set_calls == 1 && f.unset_calls == 1 && changed == 0);
 	return 0;
 }
+static int test_validation_precedes_all_nvram_writes(void)
+{
+	struct fake_nvram f;
+	struct rc_nvram_legacy_migration_write invalid_plan[] = {
+		{ "front_led_all", "0" }, { NULL, "0" }
+	};
+	struct rc_nvram_legacy_migration_write source_alias = {
+		"front_leds", "0"
+	};
+	int changed = 0;
+
+	memset(&f, 0, sizeof(f));
+	CHECK(rc_nvram_legacy_publish_then_unset(
+		&fake_ops, &f, "front_leds", invalid_plan, 2, &changed) == EINVAL);
+	CHECK(f.set_calls == 0 && f.unset_calls == 0 && changed == 0);
+
+	CHECK(rc_nvram_legacy_publish_then_unset(
+		&fake_ops, &f, "front_leds", &source_alias, 1, &changed) == EINVAL);
+	CHECK(f.set_calls == 0 && f.unset_calls == 0 && changed == 0);
+	return 0;
+}
 static int test_zero_target_cleanup_and_invalid_inputs(void)
 {
 	struct fake_nvram f;
@@ -109,6 +130,7 @@ int main(void)
 	CHECK(test_first_write_failure_keeps_source() == 0);
 	CHECK(test_later_write_failure_keeps_source() == 0);
 	CHECK(test_unset_failure_is_reported() == 0);
+	CHECK(test_validation_precedes_all_nvram_writes() == 0);
 	CHECK(test_zero_target_cleanup_and_invalid_inputs() == 0);
 	puts("Legacy NVRAM migration preserves source keys on failed publication: PASS");
 	return 0;

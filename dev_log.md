@@ -1,3 +1,11 @@
+## 2026-12-01 — Preflight complete legacy NVRAM migration plans
+
+- Found an input-validation ordering defect in `rc_nvram_legacy_publish_then_unset()`: it validated each replacement only as it reached that write. A plan with a valid first replacement and malformed later entry could therefore mutate NVRAM before returning `EINVAL`, even though the full plan was invalid.
+- A second invalid plan could name the legacy source key as its own replacement; the helper would set that key and then immediately unset it, destroying the source value it was meant to preserve.
+- Added a full preflight pass before any `ops->set()`: all replacement names/values must be valid and no target may alias the source key. Added regressions proving a malformed second entry and source-key alias both return `EINVAL` with zero set/unset calls and no changed flag.
+- Added the regression to the NVRAM transaction boundary workflow under GNU89, warnings-as-errors, ASan and UBSan. This commit's exact-head NVRAM/AI/XY-C1 Actions are pending at commit creation; no local full firmware build is claimed.
+- QMI credential work is now green at host level: USB modem workflow #46565042381 and AI handoff workflow #46565042397 both passed on `1081a2a6e7149a32d348844b72842f43d93fa42d`. QMI firmware production validation passed on exact source SHA `d3fe7ab511acbb804008e22d7a40f1d52d773211`: XY-C1 Build, TRX verification and artifact upload all succeeded; artifact ID `15447673291` (12,880,094 bytes). Later dbf1/1081 commits changed only host-test invocation/checker/docs, not firmware production inputs.
+
 ## 2026-12-01 — Align QMI credential source contract with bounded unlink helper
 
 - Exact-head USB run #46564814089 on `dbf1ead5a4a09958c32fee05788833a5dbf02414` compiled and passed the QMI credential staging regression (including both new cleanup EINTR tests), then failed in `scripts/check_uqmi_private_credentials.py`: the source-contract still required a literal `unlinkat(` call inside the credential header.

@@ -2,30 +2,30 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; main before this checker repair was `dbf1ead5a4a09958c32fee05788833a5dbf02414`.
+- Repository: `Arlene206/padavan-4.4-2`; live main before this NVRAM source slice was `1081a2a6e7149a32d348844b72842f43d93fa42d`.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- AI handoff docs #46564814312 passed on the exact `dbf1ead5...` SHA.
-- Startup recovery is complete. Main-only atomic commits; no branches, PRs or force-pushes.
+- Startup recovery and handoff contract recovery are complete; do not repeat broad audits. Continue main-only atomic commits, no feature branches/PRs/force-pushes.
+- Latest exact-head USB modem run #46565042381 and AI handoff run #46565042397 both passed on `1081a2a6e7149a32d348844b72842f43d93fa42d`.
 
 ## Active task
 
-- **QMI private credentials cleanup resilience:** cleanup now uses the existing bounded `config_file_unlink_staged_at()` helper instead of one-shot `unlinkat()`, for both inode-validated cleanup and the pre-identity failure cleanup path. Eight EINTR retries are bounded; transient/persistent unlink injection regressions verify retry count, retained file on exhausted failure, and subsequent successful cleanup.
-- The first QMI cleanup commit's test invocation syntax was corrected on `dbf1ead5...`; the QMI C regression then compiled and passed in USB run #46564814089 before a stale Python contract assertion failed.
-- This checker repair teaches the source contract to require safe delegation to the generic bounded helper, verify its underlying syscall and retry limit, and require both cleanup EINTR regression functions.
+- **Legacy NVRAM migration-plan validation:** `rc_nvram_legacy_publish_then_unset()` used to validate each target immediately before publishing it. A valid first write followed by an invalid second entry could leave a partial NVRAM mutation before returning `EINVAL`. A target name equal to the legacy source key would be written then immediately unset, losing the value.
+- This source slice validates the entire write array before any mutation and rejects source-key aliases. Added deterministic tests for malformed second entry and self-alias; both must cause zero set/unset calls. Added the test to the NVRAM transaction boundary workflow with GNU89, Werror, ASan and UBSan.
 
 ## Verification boundary
 
-- USB run #46564814089 on `dbf1ead5a4a09958c32fee05788833a5dbf02414` is **FAIL** overall. Its `Compile and run modem QMI private credential staging regression` step passed; the next `Verify QMI modem credentials never enter process arguments` step failed solely because `scripts/check_uqmi_private_credentials.py` still searched for `unlinkat(` inside `modem_qmi_credentials_file.h` after intentional delegation to `config_file_unlink_staged_at()`.
-- The new C test invocation fix is confirmed: QMI staging and parser integration reported PASS; the original malformed-call compile errors no longer appear.
-- AI handoff docs #46564814312 passed on `dbf1ead5...`. Require a new exact-head AI result for this checker repair.
-- XY-C1 run #46564814058 was still in progress for `dbf1ead5...` at last check. Require Build XY-C1, TRX verification and artifact upload on the QMI source SHA before claiming L3; inspect logs for the result.
-- Previous write-EINTR behavior passed in USB run #46564150365 on source SHA `d3fe7ab511acbb804008e22d7a40f1d52d773211`. No local full-repository build or physical-router L4 validation is claimed.
+- Prior QMI credential write and cleanup hardening passed the exact-head USB modem workflow #46565042381 on `1081a2a6e7149a32d348844b72842f43d93fa42d`; its QMI staging C regression, private-credentials source contract and all other jobs completed successfully.
+- AI handoff docs run #46565042397 passed on the same SHA.
+- XY-C1 exact source run #46564150385 passed on `d3fe7ab511acbb804008e22d7a40f1d52d773211`: Build XY-C1, TRX verification and artifact upload all succeeded. Artifact #15447673291, name `XY-C1-firmware-d3fe7ab511acbb804008e22d7a40f1d52d773211`, size 12,880,094 bytes. This firmware production SHA includes the QMI write/unlink production helper changes; later dbf1/1081 commits changed only host-test invocation, source checker and docs.
+- XY-C1 run #46564814058 on dbf1 was host-only: Build, TRX and artifact steps were intentionally skipped because no firmware production input changed. Do not treat it as L3 evidence; use the d3fe exact production-source validation above.
+- The QMI USB workflow's earlier failures were resolved: #46564623135 had malformed test-call indentation; #46564814089 then passed the QMI C test but hit a stale source-checker assertion; #46565042381 passed after both fixes.
+- New NVRAM migration tests and workflow integration are pending exact-SHA validation for this commit. No local firmware build or physical-router L4 validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh main; inspect the exact-head USB run for the source-contract repair. Require both the QMI C regression and the updated private-credentials contract to pass.
-2. Require exact-head AI handoff docs PASS and XY-C1 Build/TRX/artifact PASS for the QMI cleanup source. Diagnose any failed job using that run's exact logs.
-3. If jobs remain pending, continue an independent userland stability/security fix rather than waiting idly.
+1. Refresh main and inspect exact-head NVRAM transaction boundary and AI handoff runs for this commit; require the new legacy migration preflight regression and full NVRAM audit to pass.
+2. Inspect exact-head XY-C1 workflow. If only host files changed and it reports production inputs unchanged, record host-only status; if production inputs changed, require Build, TRX and artifact upload to pass.
+3. If an exact-head job fails, inspect that job's logs and fix the concrete failure. If pending, continue an independent stability/security source task rather than waiting.
 
 ## Mandatory handoff checkpoint
 
@@ -33,7 +33,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Operating constraints
 
-- For each logical task: source change, regression, validation, then one atomic Git tree/commit parented to refreshed `main`; update with `force:false` and `expected_sha`.
+- For each logical task: source change, regression, required validation, then one atomic Git tree/commit parented to refreshed `main`; update with `force:false` and `expected_sha`.
 - Multi-file changes must share one complete Git tree and commit; never publish per-file intermediate commits.
 - Preserve security, architecture, compatibility and required tests. Never infer PASS from PENDING or skipped work.
 
