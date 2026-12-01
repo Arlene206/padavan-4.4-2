@@ -239,11 +239,29 @@ seed_storage_file() {
 			copyscripts_seed_status=1
 			return 1
 		fi
-		if [ "$copyscripts_enforce_existing_mode" = "1" ] &&
-		   ! chmod "$copyscripts_file_mode" "$copyscripts_destination_path"; then
-			logger -t "启动脚本" "默认文件权限修复失败：$copyscripts_destination_path"
-			copyscripts_seed_status=1
-			return 1
+		if [ "$copyscripts_enforce_existing_mode" = "1" ]; then
+			# chmod follows hard links. Sensitive seeded credentials must be
+			# owned by this privileged writer and have no alternate name.
+			copyscripts_existing_uid=$(id -u) || {
+				copyscripts_seed_status=1
+				return 1
+			}
+			copyscripts_existing_info=$(stat -c '%u %h' "$copyscripts_destination_path") || {
+				logger -t "启动脚本" "无法验证现有敏感默认文件元数据：$copyscripts_destination_path"
+				copyscripts_seed_status=1
+				return 1
+			}
+			set -- $copyscripts_existing_info
+			if [ "$#" -ne 2 ] || [ "$1" != "$copyscripts_existing_uid" ] || [ "$2" != 1 ]; then
+				logger -t "启动脚本" "现有敏感默认文件所有者或链接数不可信：$copyscripts_destination_path"
+				copyscripts_seed_status=1
+				return 1
+			fi
+			if ! chmod "$copyscripts_file_mode" "$copyscripts_destination_path"; then
+				logger -t "启动脚本" "默认文件权限修复失败：$copyscripts_destination_path"
+				copyscripts_seed_status=1
+				return 1
+			fi
 		fi
 		return 0
 	fi

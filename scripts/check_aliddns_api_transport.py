@@ -666,6 +666,11 @@ require("# CONFIG_MKTEMP is not set" in busybox_config and
         'copyscripts_staged_path="$copyscripts_stage_dir/file"' in seed_storage and
         'set -C' in seed_storage and
         'ln "$copyscripts_staged_path" "$copyscripts_destination_path"' in seed_storage and
+        'copyscripts_existing_uid=$(id -u)' in seed_storage and
+        'stat -c \'%u %h\' "$copyscripts_destination_path"' in seed_storage and
+        '[ "$2" != 1 ]' in seed_storage and
+        'copyscripts_seed_status=1' in seed_storage and
+        "copyscripts sensitive existing-file hard-link rejection: PASS" in ca_status_test and
         'rm -f "$copyscripts_cleanup_stage_file"' in seed_stage_cleanup and
         'rmdir "$copyscripts_cleanup_stage_dir"' in seed_stage_cleanup and
         "copyscripts default-file staging with BusyBox mkdir (mktemp disabled): PASS" in ca_status_test,

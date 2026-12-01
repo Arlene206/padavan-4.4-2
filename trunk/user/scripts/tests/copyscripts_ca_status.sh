@@ -267,6 +267,21 @@ seed_storage_file "$tmp/source.sh" "$tmp/storage/frp-existing.sh" 700 1
 [ "$(cat "$tmp/storage/frp-existing.sh")" = "operator FRP credentials" ]
 [ "$(stat -c %a "$tmp/storage/frp-existing.sh")" = 700 ]
 
+# A hard-linked operator credential path must not chmod its outside inode.
+printf 'outside FRP sentinel\n' > "$tmp/external/frp-hardlink-target"
+chmod 644 "$tmp/external/frp-hardlink-target"
+ln "$tmp/external/frp-hardlink-target" "$tmp/storage/frp-hardlink.sh"
+copyscripts_seed_status=0
+if seed_storage_file "$tmp/source.sh" "$tmp/storage/frp-hardlink.sh" 700 1; then
+	echo "hard-linked FRP credentials were accepted" >&2
+	exit 1
+fi
+[ "$copyscripts_seed_status" -eq 1 ]
+[ "$(cat "$tmp/external/frp-hardlink-target")" = "outside FRP sentinel" ]
+[ "$(stat -c %a "$tmp/external/frp-hardlink-target")" = 644 ]
+[ "$(stat -c %h "$tmp/external/frp-hardlink-target")" = 2 ]
+echo "copyscripts sensitive existing-file hard-link rejection: PASS"
+
 # A failed private-mode repair must block boot preparation.
 printf 'operator FRP credentials\n' > "$tmp/storage/frp-mode-failure.sh"
 chmod 644 "$tmp/storage/frp-mode-failure.sh"
