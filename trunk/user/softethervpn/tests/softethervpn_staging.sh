@@ -16,10 +16,10 @@ fail()
 extract_helpers()
 {
   awk '
-    /^func_exec_dir_validate\(\)$/ || /^func_exec_dir_prepare\(\)$/ || /^func_cleanup_config_stage\(\)$/ || /^func_save_config_if_present\(\)$/ { capture = 1 }
+    /^func_exec_dir_validate\(\)$/ || /^func_exec_dir_prepare\(\)$/ || /^func_copy_config_if_present\(\)$/ || /^func_cleanup_config_stage\(\)$/ || /^func_save_config_if_present\(\)$/ { capture = 1 }
     capture { print }
     capture && /^}$/ { capture = 0; found++ }
-    END { if (found != 4) exit 1 }
+    END { if (found != 5) exit 1 }
   ' "$SOURCE" > "$HELPERS" || fail "could not extract runtime-directory helpers"
 }
 
@@ -121,7 +121,7 @@ SOFTETHERVPN_TEST_STAGE_MODE_LOG="$TMP/config-stage-modes.log"
 cp()
 {
 	if [ "$SOFTETHERVPN_TEST_FAIL_CP" = "1" ]; then
-		printf 'partial-copy\n' > "$2"
+		printf 'partial-copy\n' > "$3"
 		return 81
 	fi
 	command cp "$@"
@@ -144,7 +144,7 @@ mkdir()
 {
 	if command mkdir "$@"; then
 		case "$1" in
-			"$vpn_conf"/.vpn_client.config.save.*)
+			"$vpn_conf"/.vpn_client.config.save.*|"$vpn_exec_dir"/.vpn_client.config.start.*)
 				if [ -n "$SOFTETHERVPN_TEST_STAGE_MODE_LOG" ]; then
 					/usr/bin/stat -c '%a' "$1" >> "$SOFTETHERVPN_TEST_STAGE_MODE_LOG" || return $?
 				fi
@@ -177,6 +177,8 @@ if func_save_config_if_present vpn_client.config; then
 	fail "accepted a partially failed configuration copy"
 fi
 SOFTETHERVPN_TEST_FAIL_CP=0
+[ "$(cat "$vpn_exec_dir/vpn_client.config")" = "new-runtime-config" ] ||
+	fail "injected partial copy modified its source configuration"
 [ "$(cat "$vpn_conf/vpn_client.config")" = "last-good-after-copy-failure" ] ||
 	fail "copy failure destroyed the last-good persistent configuration"
 assert_no_config_stage
@@ -248,6 +250,89 @@ if grep -v '^700$' "$TMP/config-stage-modes.log" >/dev/null; then
 	fail "persistent configuration staging directory was not mode 700"
 fi
 assert_no_config_stage
+
+
+# Startup staging must also preserve the previous runtime copy until the full
+# persistent replacement is protected and atomically renamed into place.
+printf 'new-persistent-config\n' > "$vpn_conf/vpn_client.config"
+printf 'old-runtime-config\n' > "$vpn_exec_dir/vpn_client.config"
+SOFTETHERVPN_TEST_STAGE_MODE_LOG="$TMP/runtime-config-stage-modes.log"
+: > "$SOFTETHERVPN_TEST_STAGE_MODE_LOG"
+func_copy_config_if_present vpn_client.config || fail "atomic runtime-config staging failed"
+[ "$(cat "$vpn_exec_dir/vpn_client.config")" = "new-persistent-config" ] ||
+	fail "runtime config did not receive the persistent source"
+[ "$(/usr/bin/stat -c '%a' "$vpn_exec_dir/vpn_client.config")" = "600" ] ||
+	fail "published runtime config is not mode 600"
+
+assert_no_runtime_config_stage()
+{
+	if find "$vpn_exec_dir" -mindepth 1 -maxdepth 1 -type d -name '.vpn_client.config.start.*' -print | grep -q .; then
+		fail "private runtime-configuration staging directory leaked"
+	fi
+}
+assert_no_runtime_config_stage
+
+printf 'last-good-runtime-after-copy-failure\n' > "$vpn_exec_dir/vpn_client.config"
+SOFTETHERVPN_TEST_FAIL_CP=1
+if func_copy_config_if_present vpn_client.config; then
+	fail "accepted a partially failed runtime configuration copy"
+fi
+SOFTETHERVPN_TEST_FAIL_CP=0
+[ "$(cat "$vpn_exec_dir/vpn_client.config")" = "last-good-runtime-after-copy-failure" ] ||
+	fail "runtime copy failure destroyed the last-good runtime configuration"
+[ "$(cat "$vpn_conf/vpn_client.config")" = "new-persistent-config" ] ||
+	fail "runtime copy failure modified its persistent source"
+assert_no_runtime_config_stage
+
+printf 'last-good-runtime-after-chmod-failure\n' > "$vpn_exec_dir/vpn_client.config"
+SOFTETHERVPN_TEST_FAIL_CHMOD=1
+if func_copy_config_if_present vpn_client.config; then
+	fail "accepted a runtime configuration chmod failure"
+fi
+SOFTETHERVPN_TEST_FAIL_CHMOD=0
+[ "$(cat "$vpn_exec_dir/vpn_client.config")" = "last-good-runtime-after-chmod-failure" ] ||
+	fail "runtime chmod failure destroyed the last-good runtime configuration"
+assert_no_runtime_config_stage
+
+printf 'last-good-runtime-after-rename-failure\n' > "$vpn_exec_dir/vpn_client.config"
+SOFTETHERVPN_TEST_FAIL_MV=1
+if func_copy_config_if_present vpn_client.config; then
+	fail "accepted a runtime configuration publication failure"
+fi
+SOFTETHERVPN_TEST_FAIL_MV=0
+[ "$(cat "$vpn_exec_dir/vpn_client.config")" = "last-good-runtime-after-rename-failure" ] ||
+	fail "runtime rename failure destroyed the last-good runtime configuration"
+assert_no_runtime_config_stage
+[ "$(wc -l < "$TMP/runtime-config-stage-modes.log")" -eq 4 ] ||
+	fail "expected all four runtime staging directories to be recorded"
+if grep -v '^700
+grep -F 'func_exec_dir_validate || return $?' "$SOURCE" >/dev/null ||
+  fail "stop path does not validate runtime-directory ownership"
+grep -F 'func_exec_dir_validate || return $?' "$SOURCE" >/dev/null ||
+  fail "save path does not validate runtime-directory ownership"
+grep -F 'func_exec_dir_prepare || return $?' "$SOURCE" >/dev/null ||
+  fail "start path does not prepare a private runtime directory"
+grep -F 'mkdir -p $vpn_exec_dir' "$SOURCE" >/dev/null &&
+  fail "unsafe mkdir -p runtime staging remains"
+
+sh -n "$SOURCE"
+echo "SoftEther runtime symlink, ownership, permission and atomic persistent-config publication regression: PASS"
+ "$TMP/runtime-config-stage-modes.log" >/dev/null; then
+	fail "runtime configuration staging directory was not mode 700"
+fi
+
+# Existing runtime symlinks are rejected without following or replacing victims.
+printf 'runtime-symlink-victim\n' > "$TMP/runtime-victim"
+rm -f "$vpn_exec_dir/vpn_client.config"
+ln -s "$TMP/runtime-victim" "$vpn_exec_dir/vpn_client.config"
+if func_copy_config_if_present vpn_client.config; then
+	fail "accepted a symlink runtime configuration target"
+fi
+[ -L "$vpn_exec_dir/vpn_client.config" ] || fail "runtime symlink target was replaced"
+[ "$(cat "$TMP/runtime-victim")" = "runtime-symlink-victim" ] ||
+	fail "runtime symlink victim was modified"
+rm -f "$vpn_exec_dir/vpn_client.config"
+assert_no_runtime_config_stage
 
 # Stop/save must validate the same private directory before consuming files.
 grep -F 'func_exec_dir_validate || return $?' "$SOURCE" >/dev/null ||

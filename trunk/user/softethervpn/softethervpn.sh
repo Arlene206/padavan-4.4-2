@@ -107,10 +107,25 @@ func_copy_config_if_present()
 	config_name=$1
 	config_source="$vpn_conf/$config_name"
 	config_target="$vpn_exec_dir/$config_name"
+	config_stage_dir=
+	config_stage_file=
+	config_attempt=0
 
+	case "$config_name" in
+		vpn_client.config|vpn_server.config)
+			;;
+		*)
+			func_log "refusing unsupported runtime configuration name: $config_name"
+			return 1
+			;;
+	esac
 	if [ -L "$vpn_conf" ] ||
 	   { [ -e "$vpn_conf" ] && [ ! -d "$vpn_conf" ]; }; then
 		func_log "refusing unsafe persistent configuration directory: $vpn_conf"
+		return 1
+	fi
+	if [ -L "$vpn_exec_dir" ] || [ ! -d "$vpn_exec_dir" ]; then
+		func_log "refusing unsafe runtime configuration directory: $vpn_exec_dir"
 		return 1
 	fi
 	if [ -L "$config_source" ] ||
@@ -126,27 +141,83 @@ func_copy_config_if_present()
 		func_log "refusing unsafe runtime configuration target: $config_target"
 		return 1
 	fi
-	if [ -e "$config_target" ]; then
-		if rm -f "$config_target"; then
-			:
+
+	# Stage beside the runtime target so a failed copy never deletes the
+	# previous config and the final rename remains on the same filesystem.
+	while [ "$config_attempt" -lt 32 ]; do
+		config_stage_dir="$vpn_exec_dir/.$config_name.start.$config_attempt"
+		if (umask 077; mkdir "$config_stage_dir" 2>/dev/null); then
+			break
 		else
 			config_status=$?
-			func_log "cannot replace runtime configuration (status=$config_status): $config_target"
-			return "$config_status"
+			if [ ! -e "$config_stage_dir" ] && [ ! -L "$config_stage_dir" ]; then
+				func_log "cannot allocate private runtime configuration staging directory (status=$config_status)"
+				return "$config_status"
+			fi
 		fi
+		config_attempt=$((config_attempt + 1))
+	done
+	if [ "$config_attempt" -ge 32 ]; then
+		func_log "cannot allocate a free private runtime configuration staging directory: $vpn_exec_dir"
+		return 1
 	fi
-	if cp -f "$config_source" "$config_target"; then
+
+	config_stage_file="$config_stage_dir/$config_name"
+	if cp -f "$config_source" "$config_stage_file"; then
 		:
 	else
 		config_status=$?
-		func_log "cannot stage persistent configuration (status=$config_status): $config_source"
+		if func_cleanup_config_stage "$config_stage_file" "$config_stage_dir"; then
+			:
+		else
+			config_cleanup_status=$?
+			func_log "cannot clean failed runtime configuration staging directory (status=$config_cleanup_status): $config_stage_dir"
+		fi
+		func_log "cannot stage persistent runtime configuration (status=$config_status): $config_source"
 		return "$config_status"
 	fi
-	if chmod 600 "$config_target"; then
+	if chmod 600 "$config_stage_file"; then
+		:
+	else
+		config_status=$?
+		if func_cleanup_config_stage "$config_stage_file" "$config_stage_dir"; then
+			:
+		else
+			config_cleanup_status=$?
+			func_log "cannot clean unprotected runtime configuration staging directory (status=$config_cleanup_status): $config_stage_dir"
+		fi
+		func_log "cannot protect staged runtime configuration (status=$config_status): $config_target"
+		return "$config_status"
+	fi
+	if [ -L "$config_target" ] ||
+	   { [ -e "$config_target" ] && [ ! -f "$config_target" ]; }; then
+		if func_cleanup_config_stage "$config_stage_file" "$config_stage_dir"; then
+			:
+		else
+			config_cleanup_status=$?
+			func_log "cannot clean rejected runtime configuration staging directory (status=$config_cleanup_status): $config_stage_dir"
+		fi
+		func_log "runtime configuration destination changed to an unsafe path: $config_target"
+		return 1
+	fi
+	if mv -f "$config_stage_file" "$config_target"; then
+		:
+	else
+		config_status=$?
+		if func_cleanup_config_stage "$config_stage_file" "$config_stage_dir"; then
+			:
+		else
+			config_cleanup_status=$?
+			func_log "cannot clean unpublished runtime configuration staging directory (status=$config_cleanup_status): $config_stage_dir"
+		fi
+		func_log "cannot publish runtime configuration (status=$config_status): $config_target"
+		return "$config_status"
+	fi
+	if func_cleanup_config_stage "$config_stage_file" "$config_stage_dir"; then
 		return 0
 	else
 		config_status=$?
-		func_log "cannot protect staged configuration (status=$config_status): $config_target"
+		func_log "runtime configuration was published but its private staging directory could not be removed (status=$config_status): $config_stage_dir"
 		return "$config_status"
 	fi
 }

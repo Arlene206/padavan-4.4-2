@@ -1,3 +1,11 @@
+## 2026-12-01 — Preserve last-good SoftEther runtime config during startup staging
+
+- Follow-up review of the save-side fix found the mirror-image startup path still unlinked the runtime destination before copying from persistent storage. A failed/partial `cp` could destroy the last-good runtime config. The existing partial-copy stub also wrote to the source argument instead of the `cp -f` destination.
+- Stage startup copies in a bounded private directory under `vpn_exec_dir`, chmod the staged file to 0600, then publish with same-filesystem `mv`. Failures preserve the previous runtime file; the regression now writes partial bytes to `cp` argument 3 and asserts the source is unchanged.
+- Extend the same SoftEther workflow with runtime copy/chmod/rename fault injection, symlink rejection, private-stage mode and cleanup checks. Exact Actions pending; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Require root process identity before OpenSSH PID-file reload
 
 - OpenSSH reload previously validated the PID file, `comm == sshd`, and process start time, but not the process UID. Linux `comm` is mutable by the process owner; after a stale PID is reused, an unprivileged process can impersonate the name and be HUP-signalled by the root service wrapper.

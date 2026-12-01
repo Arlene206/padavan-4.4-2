@@ -93,11 +93,11 @@
 
 ## Active task
 
-### Make SoftEther persistent configuration saves atomic
+### Make both SoftEther config publication directions atomic
 
-- Parent main SHA: `5f25b27904fa1cb56b926661542b52d8ff5fae01`. The current `func_save_config_if_present()` removes the old persistent config before running `cp`, then chmods the destination in place. A disk-full/partial-copy error or chmod failure can destroy the last-good VPN configuration.
-- Replace destructive in-place publication with a bounded private staging directory inside `vpn_conf` (same filesystem): exclusive `mkdir` under `umask 077`, copy the runtime config, chmod the staged file to 0600, then atomic `mv` to the final path. Preserve the existing target until the full staged file is ready; reject symlink/non-regular targets and never recursively remove unexpected stage contents.
-- Add injected cp-partial-write, chmod and mv failures; verify each keeps the old target byte-for-byte, stage cleanup, mode 0700, symlink-victim protection, missing-source no-op and bounded collision exhaustion. Extend the existing SoftEther workflow, not a new parallel workflow.
+- Save-side atomic publication was committed in `f413e47626ebaaabdcdf3c97236c45a833525412` and passed exact SoftEther #46638146455, Process #46638146521 and AI #46638146535. Review found `func_copy_config_if_present()` still pre-deleted the runtime destination before copying persistent config.
+- This follow-up stages startup copies in a bounded private directory inside `vpn_exec_dir`, chmods the complete file to 0600, then publishes by same-filesystem `mv`. Both save and startup paths preserve their previous destination until a complete replacement is ready; symlinks and non-regular targets fail closed.
+- The existing SoftEther workflow now covers copy/chmod/rename failures in both directions, last-good preservation, 0700 stage directories, 0600 published files, cleanup and runtime symlink-victim protection. Persistent-save tests retain 32-name exhaustion and missing-source no-op. The partial-copy stub writes to cp argument 3 (destination), not argument 2 (source).
 
 ## Verification boundary
 
@@ -107,8 +107,8 @@
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-SHA SoftEther runtime staging, Process inventory, AI handoff and XY-C1 Actions for the atomic config-save change; read any failed step logs.
-2. Confirm every injected copy/chmod/rename failure preserves the prior config and leaves no private staging directory. Inspect the XY-C1 Build, TRX and artifact steps on the same production SHA before claiming L3.
+1. Fetch live `main` and inspect exact-SHA SoftEther runtime staging, Process inventory, AI handoff and XY-C1 Actions for both atomic config publication directions; read any failed step logs.
+2. Confirm every injected runtime/persistent copy/chmod/rename failure preserves the prior config and leaves no private staging directory. Inspect the XY-C1 Build, TRX and artifact steps on the same production SHA before claiming L3.
 3. Continue the next independent P1 stability/security source repair; keep `backup/pre-plugin-overhaul-2026-11-14` read-only.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
