@@ -63,6 +63,7 @@
 #include "udpxy_client_fork_policy.h"
 #include "udpxy_fd_presence_policy.h"
 #include "udpxy_recv_retry_policy.h"
+#include "udpxy_waitpid_retry_policy.h"
 
 /* external globals */
 
@@ -136,6 +137,15 @@ static int get_childexit()      { return g_childexit; }
 
 /* clear SIGCHLD flag and adjust context if needed
  */
+static pid_t
+udpxy_waitpid_system(pid_t child_pid, int *status, int options,
+                     void *context)
+{
+    (void)context;
+    return waitpid(child_pid, status, options);
+}
+
+
 static void
 wait_children( struct server_ctx* ctx, int options )
 {
@@ -152,7 +162,8 @@ wait_children( struct server_ctx* ctx, int options )
     g_childexit = 0;
 
     TRACE( (void)tmfputs ("Waiting on exited children\n", g_flog) );
-    while( 0 < (pid = waitpid( -1, &status, options )) ) {
+    while( 0 < (pid = udpxy_waitpid_with_retry(
+                -1, &status, options, udpxy_waitpid_system, NULL)) ) {
         TRACE( (void)tmfprintf( g_flog, "Client [%d] has exited.\n", pid) );
         delete_client( ctx, pid );
         ++n;
