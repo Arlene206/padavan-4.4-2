@@ -401,7 +401,7 @@ require("stat -c '%u %a %h'" in recovery and
         'rm -f "$adbyby_recovery_marker"' in recovery and
         "adbyby_restore_managed_rule_file" in recovery,
         "recovery marker must be private, non-symlink and removed only after both restores")
-for marker in ('adbyby_recovery_suffix#/tmp/adbyby-rules.',
+for marker in ('adbyby_recovery_suffix=${adbyby_recovery_stage#/tmp/adbyby-rules.}',
                'adbyby_recovery_pid=${adbyby_recovery_suffix%%.*}',
                'adbyby_recovery_attempt=${adbyby_recovery_suffix#*.}',
                '0|[1-9]|[12][0-9]|3[01]',
