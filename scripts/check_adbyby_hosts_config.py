@@ -456,11 +456,14 @@ require(count_zero_strip < count_length_guard < count_numeric_guard and
 for marker in ("oversized user rule count replaced last-good rules",
                "oversized user rule count invalidated compiled cache",
                "leading-zero user rule count was rejected",
-               "remote-uncomment partial output replaced last-good rules",
-               "remote-filter partial output replaced last-good rules",
-               "sort partial output replaced last-good rules",
-               "base-rule grep error replaced last-good rules"):
+               "partial output replaced last-good rules",
+               "base-rule grep error replaced last-good rules",
+               "base-rule grep error status changed"):
     require(marker in external_test, f"user-rule transaction regression omits {marker}")
+require("for filter_failure in remote-uncomment remote-filter sort" in external_test and
+        "test_grep_failure=" in external_test and "test_sort_failure=" in external_test and
+        "base-uncomment" in external_test and "return 2" in external_test,
+        "partial-output fault injection must cover remote grep/sort and local base-rule grep failures")
 require("if grep " in prepare_user_transaction and
         "adbyby_user_rule_uncommented" in prepare_user_transaction and
         "adbyby_user_rule_sorted" in prepare_user_transaction and
