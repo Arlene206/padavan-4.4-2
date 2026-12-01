@@ -1,3 +1,11 @@
+## 2026-12-01 — Require root process identity before OpenSSH PID-file reload
+
+- OpenSSH reload previously validated the PID file, `comm == sshd`, and process start time, but not the process UID. Linux `comm` is mutable by the process owner; after a stale PID is reused, an unprivileged process can impersonate the name and be HUP-signalled by the root service wrapper.
+- Require exactly one well-formed `Uid:` record in `/proc/<pid>/status` and all four real/effective/saved/filesystem UIDs to be root before accepting the PID. Missing or malformed status data fails closed. Add regressions for a non-root process spoofing `sshd` and malformed UID records; ensure this shell test triggers the process-lifecycle workflow on either push or pull request.
+- OpenSSH-only PID identity change; no change to normal root sshd reload semantics. Exact Actions pending. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Preserve last-good SoftEther configuration on save failures
 
 - `func_save_config_if_present()` deleted the existing `/etc/storage/softethervpn/*.config` before copying the runtime file. A partial `cp` failure or later chmod error therefore destroyed the last-good persistent configuration and could leave a truncated or unprotected replacement.

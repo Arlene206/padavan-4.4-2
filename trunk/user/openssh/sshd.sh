@@ -369,7 +369,7 @@ sshd_process_start_time()
 	local pid="$1"
 	local proc_root="${SSHD_PROC_ROOT:-/proc}"
 	local process_dir="$proc_root/$pid"
-	local process_comm stat_line start_time
+	local process_comm process_uid stat_line start_time
 
 	case "$pid" in
 	''|*[!0-9]*|0|1)
@@ -380,6 +380,24 @@ sshd_process_start_time()
 	[ -d "$process_dir" ] || return 1
 	IFS= read -r process_comm < "$process_dir/comm" || return 1
 	[ "$process_comm" = "sshd" ] || return 1
+	# A stale PID can be reused by an unprivileged process that renames comm.
+	# The PID-file owner is the root sshd master, so require all proc UIDs root.
+	if ! awk '
+		$1 == "Uid:" {
+			count++
+			if (NF != 5)
+				invalid = 1
+			for (i = 2; i <= 5; i++)
+				if ($i != "0")
+					invalid = 1
+		}
+		END {
+			if (count != 1 || invalid)
+				exit 1
+		}
+	' "$process_dir/status"; then
+		return 1
+	fi
 	IFS= read -r stat_line < "$process_dir/stat" || return 1
 	case "$stat_line" in
 	"$pid ("*") "*) ;;

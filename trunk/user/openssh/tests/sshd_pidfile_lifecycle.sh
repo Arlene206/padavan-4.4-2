@@ -40,6 +40,7 @@ make_sshd_process()
 	process_start_time="$2"
 	mkdir -p "$SSHD_PROC_ROOT/$process_pid"
 	printf '%s\n' sshd > "$SSHD_PROC_ROOT/$process_pid/comm"
+	printf 'Uid:\t0\t0\t0\t0\n' > "$SSHD_PROC_ROOT/$process_pid/status"
 	printf '%s\n' \
 		"$process_pid (sshd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 $process_start_time 0 0 0" \
 		> "$SSHD_PROC_ROOT/$process_pid/stat"
@@ -66,6 +67,32 @@ fi
 	exit 1
 }
 printf '%s\n' sshd > "$SSHD_PROC_ROOT/4242/comm"
+
+# comm is caller-controlled; a reused PID with an sshd name but non-root UID
+# must not be treated as the privileged daemon that owns the PID file.
+printf 'Uid:\t1000\t1000\t1000\t1000\n' > "$SSHD_PROC_ROOT/4242/status"
+: > "$MOCK_SIGNAL_LOG"
+if func_reload; then
+	echo "reload accepted a non-root process spoofing the sshd comm name" >&2
+	exit 1
+fi
+[ ! -s "$MOCK_SIGNAL_LOG" ] || {
+	echo "reload signalled an unprivileged process with a spoofed sshd name" >&2
+	exit 1
+}
+
+# Missing or malformed UID records are unknown identity, not a valid root sshd.
+printf 'Uid:\t0\t0\n' > "$SSHD_PROC_ROOT/4242/status"
+: > "$MOCK_SIGNAL_LOG"
+if func_reload; then
+	echo "reload accepted a malformed process UID record" >&2
+	exit 1
+fi
+[ ! -s "$MOCK_SIGNAL_LOG" ] || {
+	echo "reload signalled a process with malformed UID identity" >&2
+	exit 1
+}
+printf 'Uid:\t0\t0\t0\t0\n' > "$SSHD_PROC_ROOT/4242/status"
 
 # Reject malformed, empty and privileged PID values before any signal attempt.
 for invalid_pid in '' '4242 extra' '0' '1' '42x' '999999999999999999999999'; do
