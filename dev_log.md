@@ -1,3 +1,11 @@
+## 2026-12-01 — Align workflow checks with checked GPIO toggle targets
+
+- Exact Wireless #46764952509 passed the compiled policy regressions and preceding wireless/Ralink/bridge/guest tests, then failed in the embedded source contract because it still expected the guest transaction's old flag-change helper and radio no-op equality check.
+- Updated the source contract to require wireless_radio_nvram_flag_target_status(), the resolved guest target assignment, and the new read → target → error → no-op → watchdog → checked write → hardware ordering for guest and radio changes. No production source changed in this checker repair.
+- The appended GPIO source-contract step will run after the embedded contract passes; exact-SHA Actions for the production toggle commit remain pending.
+
+---
+
 ## 2026-12-01 — Route GPIO wireless toggles through checked state helpers
 
 - Button handlers for radio runtime toggles, persisted radio enable toggles and guest AP toggles used lossy getters and direct NVRAM writes before invoking control/restart functions.

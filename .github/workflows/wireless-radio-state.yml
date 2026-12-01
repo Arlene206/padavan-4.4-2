@@ -292,7 +292,7 @@ jobs:
           )
           manual_guest_compact = "".join(manual_guest.split())
           guest_read = "wireless_nvram_get_int_status(nvram_key,&current_enabled)"
-          guest_gate = "wireless_radio_nvram_flag_change_status(read_status,current_enabled,guest_on,&should_write)"
+          guest_gate = "wireless_radio_nvram_flag_target_status(read_status,current_enabled,guest_on,&target_guest_on,&should_write)"
           guest_notify = "notify_watchdog_wifi(is_5g)"
           guest_wait = "wait_wifi_watchdog_update("
           guest_write = "nvram_set_int(nvram_key,guest_on)"
@@ -302,6 +302,7 @@ jobs:
           assert "wl_guest_enable" in manual_guest and "rt_guest_enable" in manual_guest
           assert "if(read_status!=0)" in manual_guest_compact
           assert "return-read_status;" in manual_guest_compact
+          assert "guest_on=target_guest_on;" in manual_guest_compact
           assert "if(!should_write)return0;" in manual_guest_compact
           assert guest_notify in manual_guest_compact and guest_wait in manual_guest_compact
           assert guest_write in manual_guest_compact
@@ -313,6 +314,7 @@ jobs:
               manual_guest_compact.index(guest_gate),
               manual_guest_compact.index("if(read_status!=0)"),
               manual_guest_compact.index("return-read_status;"),
+              manual_guest_compact.index("guest_on=target_guest_on;"),
               manual_guest_compact.index("if(!should_write)return0;"),
               manual_guest_compact.index(guest_notify),
               manual_guest_compact.index(guest_wait),
@@ -342,18 +344,23 @@ jobs:
               "wireless_radio_nvram_flag_status(", radio_read
           )
           radio_read_error = radio_manual.index("if (read_status != 0)", radio_policy)
-          radio_noop = radio_manual.index("if (*was_enabled == radio_on)", radio_read_error)
+          radio_target = radio_manual.index(
+              "wireless_radio_nvram_flag_target_status(", radio_policy
+          )
+          radio_noop = radio_manual.index("if (!should_write)", radio_target)
           radio_wait = radio_manual.index("wait_wifi_watchdog_update(", radio_noop)
           radio_wait_error = radio_manual.index("if (wait_status != 0)", radio_wait)
           radio_save = radio_manual.index("nvram_set_int(nvram_key, radio_on)", radio_wait_error)
           radio_save_error = radio_manual.index("if (write_status != 0)", radio_save)
           radio_rt = radio_manual.index("return control_radio_rt(radio_on, 1)", radio_save_error)
-          assert radio_read < radio_policy < radio_read_error < radio_noop < radio_wait < radio_wait_error < radio_save < radio_save_error < radio_rt
+          assert radio_read < radio_policy < radio_target < radio_read_error < radio_noop < radio_wait < radio_wait_error < radio_save < radio_save_error < radio_rt
           assert "nvram_wlan_get_int(" not in radio_manual
           assert "nvram_wlan_set_int(" not in radio_manual
           assert "return control_radio_wl(radio_on, 1)" in radio_manual
           assert "test_radio_nvram_flag_status_fails_closed" in notification_test
           assert "wireless_radio_nvram_flag_status" in notification_policy
+          assert "wireless_radio_nvram_flag_target_status" in notification_policy
+          assert "radio_on = target_radio_on;" in radio_manual
 
           wan_start = function_body(wan_source, "start_wan(void)")
           reconnect_call = wan_start.index("vlan_result = reconnect_apcli(wan_ifname, 0);")
