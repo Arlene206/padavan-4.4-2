@@ -1336,11 +1336,20 @@ assert "if (start_status != 0 && saved_errno != 0) errno = saved_errno;" in vpn_
 vpn_server_restart = compact(body(VPN_SERVER_SOURCE, "restart_vpn_server(void)"))
 assert "if (restart_status == 0) saved_errno = errno ? errno : EIO;" in vpn_server_restart
 
+# restart_ftpd() must reconcile a verified post-restart RUNNING state
+# as well as ABSENT; control_ftp_fw() is stop-only and would suppress the
+# firewall/UPnP refresh after a successful daemon relaunch.
+ftp_restart = compact(body(STORAGE_SOURCE, "restart_ftpd(void)"))
+assert "restart_presence=is_ftp_run();" in ftp_restart
+assert "ftp_restart_firewall_reconcile_needed(stop_status,restart_presence)" in ftp_restart
+assert "firewall_status=restart_firewall();" in ftp_restart
+assert "cannot verify daemon after FTP restart; skipping firewall/UPnP refresh" in ftp_restart
+
 direct_firewall_references = sum(
     len(re.findall(r"\brestart_firewall\s*\(", source.read_text()))
     for source in RC.glob("*.c")
 )
-assert direct_firewall_references == 16, (
+assert direct_firewall_references == 17, (
     "update the direct restart_firewall caller audit after a new call site: "
     + str(direct_firewall_references)
 )
