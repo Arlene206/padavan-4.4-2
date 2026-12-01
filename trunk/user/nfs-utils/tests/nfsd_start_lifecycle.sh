@@ -556,6 +556,8 @@ mark_running_process rpcbind
 mark_running_process nfsd
 mark_running_process rpc.mountd
 : > "$tmp_dir/etc/exports"
+printf 'nfsd %s nfsd rw 0 0\nrpc_pipefs %s rpc_pipefs rw 0 0\n' \
+	"$tmp_dir/proc/fs/nfsd" "$tmp_dir/var/lib/nfs/rpc_pipefs" > "$MOUNTS_FILE"
 status=$(run_command exportfs "" start)
 assert_failed "$status" "running-service exportfs failure"
 assert_command exportfs
