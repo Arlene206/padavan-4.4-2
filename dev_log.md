@@ -1,3 +1,11 @@
+## 2026-11-30 — Match NAT-helper source contract to captured status flow
+
+- Exact-head main `6f053e714e7c6e62b23c2854afeb4ad0af920200`: PID 1 notification #46552362699, AI handoff #46552362378 and router-mode update #46552362479 PASS. The conntrack policy compile/regression passed under GNU89, ASan and UBSan.
+- Firewall Startup #46552362475 and USB modem identity #46552362481 both reached the final shared `check_modem_wan_start_status.py` source contract, then failed at its assertion that `RC_SOURCE` contain exactly two direct `rc_notify_merge_action_result(action_result, reload_nat_modules())` calls and no assignment-form call. The implementation deliberately captures one result in `nat_module_status` for the conntrack gate; the standalone `RCN_RESTART_FIREWALL` branch retains the other direct merge. Earlier C/runtime and other source-contract steps passed.
+- Updated the checker to require one direct merge and one captured status that is merged, while preserving a strict count of the two call sites. No production code changed. Exact-SHA Firewall, USB modem and XY-C1 runs after this correction must be checked before claiming PASS. No local compiler or router L4 result is claimed.
+
+---
+
 ## 2026-11-30 — Align follow-up contracts for conntrack flush gating
 
 - Exact-SHA implementation commit `e1d82bf5ad4bd1a3251473fd02148fd79ddf3a48` added the conntrack gate. Its notification GNU89/ASan/UBSan C tests all passed, but the final source/path contract failed because the new policy and test paths were missing from the workflow's pull_request filter.

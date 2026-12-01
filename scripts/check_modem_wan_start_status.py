@@ -1475,8 +1475,15 @@ assert "Cannot read active nf_conntrack_ftp ports" in reload_modules
 assert "still referenced" in reload_modules
 assert "return reload_status;" in reload_modules
 assert "int reload_nat_modules(void);" in HEADER
-assert "".join(RC_SOURCE.split()).count("rc_notify_merge_action_result(action_result,reload_nat_modules())") == 2
-assert RC_SOURCE.count("reload_nat_modules();") == 0
+normalized_rc_source = "".join(RC_SOURCE.split())
+assert normalized_rc_source.count(
+    "rc_notify_merge_action_result(action_result,reload_nat_modules())"
+) == 1
+assert normalized_rc_source.count("nat_module_status=reload_nat_modules();") == 1
+assert normalized_rc_source.count(
+    "rc_notify_merge_action_result(action_result,nat_module_status)"
+) == 1
+assert RC_SOURCE.count("reload_nat_modules();") == 1
 
 # WAN startup must retain NAT helper/accelerator errors without aborting the
 # independent WAN path: all configured interfaces and services are still tried.
