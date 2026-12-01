@@ -97,6 +97,8 @@ jobs:
           workflow = Path(".github/workflows/wireless-radio-state.yml").read_text()
           notification_policy = (rc / "wireless_radio_policy.h").read_text()
           notification_test = (rc / "tests/wireless_radio_policy.c").read_text()
+          guest_policy = (rc / "wireless_guest_isolation_policy.h").read_text()
+          guest_test = (rc / "tests/wireless_guest_isolation_policy.c").read_text()
           shared = root / "trunk/user/shared/src"
           netutils_source = (shared / "netutils.c").read_text()
           bridge_policy_header = (shared / "bridge_membership_policy.h").read_text()
@@ -240,6 +242,8 @@ jobs:
               assert body.index("startup deferred: cannot read RSSI driver settings") < body.index("eval(") if "eval(" in body else True
           assert "wireless_radio_nvram_int_status(" in source
           assert "wireless_radio_status_merge(" in source
+          assert "wireless_guest_isolation_nvram_flag_status" in guest_policy
+          assert "test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness" in guest_test
 
           assert '#include "wireless_radio_policy.h"' in source
           assert '#include "wireless_radio_policy.h"' in ralink_source
@@ -642,6 +646,17 @@ jobs:
           assert "wireless_guest_ap_rollback(IFNAME_2G_GUEST" not in restart_rollback
           restart_isolation = function_body(source, "restart_guest_lan_isolation(void)")
           assert "ap_mode_status = get_ap_mode_status(&is_ap_mode);" in restart_isolation
+          restart_isolation_compact = "".join(restart_isolation.split())
+          assert 'wireless_nvram_get_int_status("wl_guest_lan_isolate",&wl_guest_lan_isolate_value)' in restart_isolation_compact
+          assert 'wireless_nvram_get_int_status("rt_guest_lan_isolate",&rt_guest_lan_isolate_value)' in restart_isolation_compact
+          assert "wireless_guest_isolation_nvram_flag_status(" in restart_isolation
+          assert "guest LAN isolation deferred because NVRAM policy cannot be verified" in restart_isolation
+          assert 'nvram_wlan_get_int(1,"guest_lan_isolate")' not in restart_isolation_compact
+          assert 'nvram_wlan_get_int(0,"guest_lan_isolate")' not in restart_isolation_compact
+          policy_error = restart_isolation_compact.index("if(status.first_status!=0)")
+          policy_return = restart_isolation_compact.index("returnwireless_guest_isolation_status_result(&status);", policy_error)
+          first_state_probe = restart_isolation_compact.index("wireless_guest_interface_state_checked(")
+          assert policy_error < policy_return < first_state_probe
           assert "int is_ap_mode = get_ap_mode();" not in restart_isolation
           mode_read = restart_isolation.index("ap_mode_status = get_ap_mode_status(&is_ap_mode);")
           mode_error = restart_isolation.index("if (ap_mode_status != 0)", mode_read)

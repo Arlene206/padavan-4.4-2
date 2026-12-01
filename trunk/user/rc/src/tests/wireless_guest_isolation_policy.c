@@ -171,6 +171,26 @@ test_unknown_guest_link_state_still_requests_down(void)
 }
 
 static void
+test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness(void)
+{
+	int enabled = 7;
+
+	assert(wireless_guest_isolation_nvram_flag_status(0, 0, &enabled) == 0);
+	assert(enabled == 0);
+	assert(wireless_guest_isolation_nvram_flag_status(0, 1, &enabled) == 0);
+	assert(enabled == 1);
+	assert(wireless_guest_isolation_nvram_flag_status(0, 2, &enabled) == 0);
+	assert(enabled == 1);
+	assert(wireless_guest_isolation_nvram_flag_status(0, -1, &enabled) == 0);
+	assert(enabled == 1);
+	assert(wireless_guest_isolation_nvram_flag_status(EIO, 1, &enabled) == EIO);
+	assert(enabled == 0);
+	assert(wireless_guest_isolation_nvram_flag_status(EACCES, 1, &enabled) == EACCES);
+	assert(enabled == 0);
+	assert(wireless_guest_isolation_nvram_flag_status(0, 1, NULL) == EINVAL);
+}
+
+static void
 test_rt_rollback_bridge_plan_covers_unknown_mode(void)
 {
 	unsigned int mask = 0U;
@@ -276,6 +296,7 @@ main(void)
 	test_fail_closed_rollback_success_and_invalid_ops();
 	test_interface_flag_read_errors_are_not_reported_as_down();
 	test_unknown_guest_link_state_still_requests_down();
+	test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness();
 	test_rt_rollback_bridge_plan_covers_unknown_mode();
 	test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps();
 	test_startup_rollback_tracks_only_interfaces_started_here();

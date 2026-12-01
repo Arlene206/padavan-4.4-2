@@ -3308,6 +3308,9 @@ int
 restart_guest_lan_isolation(void)
 {
 	int bp_isolate, is_need_ebtables = 0;
+	int wl_guest_lan_isolate_value = 0, rt_guest_lan_isolate_value = 0;
+	int wl_guest_lan_isolate = 0, rt_guest_lan_isolate = 0;
+	int guest_setting_status;
 	int is_ap_mode = 0;
 	int ap_mode_status;
 	int cleanup_status = 0;
@@ -3334,13 +3337,36 @@ restart_guest_lan_isolation(void)
 			"read AP/router mode before guest LAN isolation", ap_mode_status);
 		return wireless_guest_isolation_status_result(&status);
 	}
+guest_setting_status = wireless_nvram_get_int_status(
+		"wl_guest_lan_isolate", &wl_guest_lan_isolate_value);
+	guest_setting_status = wireless_guest_isolation_nvram_flag_status(
+		guest_setting_status, wl_guest_lan_isolate_value,
+		&wl_guest_lan_isolate);
+	wireless_guest_isolation_status_record(&status,
+		"read 5GHz guest LAN isolation NVRAM setting", guest_setting_status);
+
+	guest_setting_status = wireless_nvram_get_int_status(
+		"rt_guest_lan_isolate", &rt_guest_lan_isolate_value);
+	guest_setting_status = wireless_guest_isolation_nvram_flag_status(
+		guest_setting_status, rt_guest_lan_isolate_value,
+		&rt_guest_lan_isolate);
+	wireless_guest_isolation_status_record(&status,
+		"read 2.4GHz guest LAN isolation NVRAM setting", guest_setting_status);
+
+	if (status.first_status != 0) {
+		errno = status.first_status;
+		logmessage(LOGNAME,
+			   "guest LAN isolation deferred because NVRAM policy cannot be verified (failed_operations=%u,status=%d)",
+			   status.failure_count, status.first_status);
+		return wireless_guest_isolation_status_result(&status);
+	}
 #if BOARD_HAS_5G_RADIO
 	bp_isolate = 0;
 	state_status = wireless_guest_interface_state_checked(wl_ifname_guest,
 							      &interface_is_up);
 	wireless_guest_isolation_record(&status,
 		"inspect 5GHz guest AP state for LAN isolation", state_status);
-	if (nvram_wlan_get_int(1, "guest_lan_isolate")) {
+	if (wl_guest_lan_isolate) {
 		if (is_ap_mode)
 			is_need_ebtables |= 0x10;
 		else if (state_status == 0 && interface_is_up)
@@ -3358,7 +3384,7 @@ restart_guest_lan_isolation(void)
 							      &interface_is_up);
 	wireless_guest_isolation_record(&status,
 		"inspect 2.4GHz guest AP state for LAN isolation", state_status);
-	if (nvram_wlan_get_int(0, "guest_lan_isolate")) {
+	if (rt_guest_lan_isolate) {
 		if (is_ap_mode)
 			is_need_ebtables |= 0x01;
 		else if (state_status == 0 && interface_is_up)

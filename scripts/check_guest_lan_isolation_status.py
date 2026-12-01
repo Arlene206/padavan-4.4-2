@@ -120,6 +120,8 @@ assert "test_ebtables_enable_requires_confirmed_module_presence" in regression
 assert "test_ebtables_disable_preserves_unknown_module_state" in regression
 assert "wireless_guest_isolation_module_presence_error" in policy
 assert "wireless_guest_isolation_ebtables_disable_action" in policy
+assert "wireless_guest_isolation_nvram_flag_status" in policy
+assert "test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness" in regression
 assert "return wireless_guest_isolation_status_result(&status);" in isolation_body
 assert "ap_mode_status = get_ap_mode_status(&is_ap_mode);" in isolation_body
 assert "int is_ap_mode = get_ap_mode();" not in isolation_body
@@ -130,6 +132,20 @@ mode_error = isolation_body.index("if (ap_mode_status != 0)", mode_read)
 mode_return = isolation_body.index("return wireless_guest_isolation_status_result(&status);", mode_error)
 first_side_effect = isolation_body.index("wireless_guest_interface_state_checked(")
 assert mode_read < mode_error < mode_return < first_side_effect
+
+isolation_compact = "".join(isolation_body.split())
+assert 'wireless_nvram_get_int_status("wl_guest_lan_isolate",&wl_guest_lan_isolate_value)' in isolation_compact
+assert 'wireless_nvram_get_int_status("rt_guest_lan_isolate",&rt_guest_lan_isolate_value)' in isolation_compact
+assert "wireless_guest_isolation_nvram_flag_status(" in isolation_body
+assert "guest LAN isolation deferred because NVRAM policy cannot be verified" in isolation_body
+assert 'nvram_wlan_get_int(1,"guest_lan_isolate")' not in isolation_compact
+assert 'nvram_wlan_get_int(0,"guest_lan_isolate")' not in isolation_compact
+wl_read = isolation_compact.index('wireless_nvram_get_int_status("wl_guest_lan_isolate"')
+rt_read = isolation_compact.index('wireless_nvram_get_int_status("rt_guest_lan_isolate"')
+policy_error = isolation_compact.index("if(status.first_status!=0)", rt_read)
+policy_return = isolation_compact.index("returnwireless_guest_isolation_status_result(&status);", policy_error)
+first_state_probe = isolation_compact.index("wireless_guest_interface_state_checked(")
+assert wl_read < rt_read < policy_error < policy_return < first_state_probe
 assert isolation_body.count("wireless_guest_interface_state_checked(") == 3
 assert "is_interface_up(" not in isolation_body
 for diagnostic in (

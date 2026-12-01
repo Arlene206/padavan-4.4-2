@@ -38,6 +38,23 @@ wireless_guest_isolation_status_result(const wireless_guest_isolation_status_t *
 	return (status && status->first_status == 0) ? 0 : -EIO;
 }
 
+/*
+ * Keep legacy truthiness (any non-zero value enables the setting), while
+ * refusing to interpret a failed NVRAM read as a disabled isolation policy.
+ */
+static inline int
+wireless_guest_isolation_nvram_flag_status(int read_status, int configured_value,
+					   int *enabled)
+{
+	if (!enabled)
+		return EINVAL;
+	*enabled = 0;
+	if (read_status != 0)
+		return read_status;
+	*enabled = configured_value != 0;
+	return 0;
+}
+
 enum {
 	WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP = 0x01U,
 	WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER = 0x02U
