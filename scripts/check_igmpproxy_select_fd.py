@@ -5,8 +5,10 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "trunk/user/igmpproxy"
 HEADER = PACKAGE / "src/igmpproxy_select_fd_policy.h"
 PATCH = PACKAGE / "patches/100-select-fd-and-mroute-init.patch"
+PATCH_IFCONF = PACKAGE / "patches/101-fail-closed-ifconf-inventory.patch"
 MAKEFILE = PACKAGE / "Makefile"
 patch_text = PATCH.read_text(encoding="utf-8")
+patch_ifconf_text = PATCH_IFCONF.read_text(encoding="utf-8")
 header_text = HEADER.read_text(encoding="utf-8")
 makefile_text = MAKEFILE.read_text(encoding="utf-8")
 policy_test = (PACKAGE / "tests/igmpproxy_select_fd_policy.c").read_text()
@@ -49,6 +51,12 @@ upstream_igmp_init = main_source.index("// Initialize IGMP", upstream_failure)
 assert upstream_guard < upstream_cleanup < upstream_failure < upstream_igmp_init
 assert "igmpproxy_has_upstream_vif(size_t upstream_count)" in header_text
 assert "return upstream_count > 0U;" in header_text
+assert "igmpproxy_ifconf_length_is_valid(int returned_length, size_t buffer_size)" in header_text
+assert "return returned_length >= 0 && (size_t)returned_length < buffer_size;" in header_text
+assert "assert(!igmpproxy_ifconf_length_is_valid(-1, 256U));" in policy_test
+assert "assert(igmpproxy_ifconf_length_is_valid(0, 256U));" in policy_test
+assert "assert(!igmpproxy_ifconf_length_is_valid(256, 256U));" in policy_test
+assert "IGMPproxy interface inventory length boundary policy: PASS" in policy_test
 assert "assert(!igmpproxy_has_upstream_vif(0U));" in policy_test
 assert "assert(igmpproxy_has_upstream_vif(1U));" in policy_test
 assert "IGMPproxy rejects startup without an upstream VIF: PASS" in policy_test
@@ -99,3 +107,32 @@ assert "return err;" in ifvc_source
 assert "igmpproxy_vif_slot_index(4U, 4U) == -1" in policy_test
 assert "IGMPproxy select descriptor and VIF slot boundary policy: PASS" in policy_test
 print("IGMPproxy select-fd, VIF capacity and fail-closed lifecycle source contract: PASS")
+
+# The follow-up patch treats SIOCGIFCONF as an untrusted inventory boundary.
+# Both startup and rescan must check ioctl status and reject full/invalid spans
+# before computing IfEp or mutating VIF state.
+assert "int buildIfVc( void );" in patch_ifconf_text
+assert "Err = buildIfVc();" in patch_ifconf_text
+assert "Unable to enumerate network interfaces" in patch_ifconf_text
+rebuild_ifvc = patch_ifconf_text.split("--- a/src/ifvc.c", 1)[1]
+rebuild_ioctl = rebuild_ifvc.index('ioctl( Sock, SIOCGIFCONF, &IoCtlReq ) < 0')
+rebuild_failure = rebuild_ifvc.index("close(Sock);", rebuild_ioctl)
+rebuild_return = rebuild_ifvc.index("return err;", rebuild_failure)
+rebuild_length = rebuild_ifvc.index("igmpproxy_ifconf_length_is_valid", rebuild_ioctl)
+rebuild_lost = rebuild_ifvc.index("Dp->state = IF_STATE_LOST;", rebuild_length)
+rebuild_end = rebuild_ifvc.index("IfEp = (void *)((char *)IfVc + IoCtlReq.ifc_len);", rebuild_lost)
+assert rebuild_ioctl < rebuild_failure < rebuild_return < rebuild_length < rebuild_lost < rebuild_end
+build_start = rebuild_ifvc.index("int buildIfVc(void)")
+build_socket = rebuild_ifvc.index("socket( AF_INET, SOCK_DGRAM, 0 )", build_start)
+build_socket_error = rebuild_ifvc.index("return err;", build_socket)
+build_ioctl = rebuild_ifvc.index("ioctl( Sock, SIOCGIFCONF, &IoCtlReq ) < 0", build_socket_error)
+build_close = rebuild_ifvc.index("close(Sock);", build_ioctl)
+build_return = rebuild_ifvc.index("return err;", build_close)
+build_length = rebuild_ifvc.index("igmpproxy_ifconf_length_is_valid", build_ioctl)
+build_end = rebuild_ifvc.index("IfEp = (void *)((char *)IfVc + IoCtlReq.ifc_len);", build_length)
+assert build_socket < build_socket_error < build_ioctl < build_close < build_return < build_length < build_end
+assert "return 0;" in rebuild_ifvc[build_end:]
+main_call = patch_ifconf_text.index("Err = buildIfVc();")
+main_fail = patch_ifconf_text.index("return 0;", main_call)
+main_configure = patch_ifconf_text.index("configureVifs();", main_call)
+assert main_call < main_fail < main_configure

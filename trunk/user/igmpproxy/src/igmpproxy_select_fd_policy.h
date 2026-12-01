@@ -19,6 +19,17 @@ igmpproxy_vif_slot_index(size_t slot_index, size_t slot_count)
     return (int)slot_index;
 }
 
+/*
+ * SIOCGIFCONF can leave ifc_len unchanged on failure and can fill the
+ * supplied buffer without proving the inventory was complete. Reject a
+ * full buffer so callers never walk a possibly truncated interface list.
+ */
+static int
+igmpproxy_ifconf_length_is_valid(int returned_length, size_t buffer_size)
+{
+    return returned_length >= 0 && (size_t)returned_length < buffer_size;
+}
+
 /* A valid multicast proxy configuration requires an upstream VIF. */
 static int
 igmpproxy_has_upstream_vif(size_t upstream_count)

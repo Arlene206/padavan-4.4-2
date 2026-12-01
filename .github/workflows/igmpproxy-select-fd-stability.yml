@@ -34,6 +34,8 @@ jobs:
           cp -fpR trunk/user/igmpproxy/src/. "$source_dir/src/"
           patch -d "$source_dir" -p1 < \
             trunk/user/igmpproxy/patches/100-select-fd-and-mroute-init.patch
+          patch -d "$source_dir" -p1 < \
+            trunk/user/igmpproxy/patches/101-fail-closed-ifconf-inventory.patch
           test -f "$source_dir/src/igmpproxy_select_fd_policy.h"
       - name: Compile and run GNU89 ASan/UBSan descriptor boundary regression
         run: |

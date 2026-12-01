@@ -17,10 +17,16 @@ main(void)
     assert(igmpproxy_vif_slot_index(100U, 4U) == -1);
     assert(igmpproxy_vif_slot_index((size_t)INT_MAX + 1U,
                                     (size_t)INT_MAX + 2U) == -1);
+    assert(!igmpproxy_ifconf_length_is_valid(-1, 256U));
+    assert(igmpproxy_ifconf_length_is_valid(0, 256U));
+    assert(igmpproxy_ifconf_length_is_valid(255, 256U));
+    assert(!igmpproxy_ifconf_length_is_valid(256, 256U));
+    assert(!igmpproxy_ifconf_length_is_valid(257, 256U));
     assert(!igmpproxy_has_upstream_vif(0U));
     assert(igmpproxy_has_upstream_vif(1U));
     assert(igmpproxy_has_upstream_vif(7U));
     puts("IGMPproxy select descriptor and VIF slot boundary policy: PASS");
     puts("IGMPproxy rejects startup without an upstream VIF: PASS");
+    puts("IGMPproxy interface inventory length boundary policy: PASS");
     return 0;
 }
