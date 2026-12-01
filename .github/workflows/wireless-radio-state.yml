@@ -637,7 +637,6 @@ jobs:
           assert "wireless_guest_interface_state_checked(rt_ifname_ap," in restart_isolation
           assert "wireless_guest_interface_state_checked(rt_ifname_guest," in restart_isolation
           assert restart_isolation.index("wireless_guest_interface_state_checked(rt_ifname_ap,") < restart_isolation.index("rt_ifname_guest = IFNAME_INIC_GUEST_VLAN") < restart_isolation.index("wireless_guest_interface_state_checked(rt_ifname_guest,")
-          assert "wireless_guest_interface_state_checked(rt_ifname_guest," not in restart_isolation
           rt_control = function_body(source, "control_guest_rt(int guest_on, int manual)")
           assert "const char *ifname_ap = wireless_guest_rt_interface_ifname();" in rt_control
           for name in ("restart_wifi_wl", "restart_wifi_rt"):
