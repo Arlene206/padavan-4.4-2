@@ -1,3 +1,12 @@
+## 2026-12-01 — Seed WireGuard interface identity in direct helper fixtures
+
+- After the parser-global reset, the exact-head WireGuard test reached the direct `add_addr()` regression and failed because the preceding overlength-interface parser fixture left `INTERFACE=abcdefghijklmnop`. The direct helper assertion expected `dev wg0` but did not initialize its own independent interface state.
+- Set `INTERFACE=wg0` before the address/MTU helper argv assertions. Keep parser resets independent and leave production `add_addr()` unchanged; its direct argv contains the current interface as expected.
+- Parent SHA `79bd032fa2507718b5d2204c9cfaab8a638b6f1b`: WireGuard #46593472431 FAILED at the unseeded test interface; Process #46593472306, AI #46593472367, MiniUPnP select/NFQUEUE/UDP #46593472330/#46593472338/#46593472359 and 802.1X #46593472363 PASS.
+- Exact corrected WireGuard validation pending; this is a test-only fixture correction. XY-C1 Build/TRX/artifact is not claimed on the test-only SHA.
+
+---
+
 ## 2026-12-01 — Reset WireGuard parser globals between executable fixtures
 
 - The exact-head parser workflow on `e9fe81ea17db428710effa8162c8a32f42d71bcd` passed the corrected whitespace-path assertion, then failed at `wg+1.conf`: the preceding parser call had left global `MTU=1420`, so the next fixture was rejected as a duplicate MTU.

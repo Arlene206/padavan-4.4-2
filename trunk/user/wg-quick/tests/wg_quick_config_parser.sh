@@ -284,6 +284,8 @@ fi
 
 # Address and MTU fields also reach privileged ip commands. Verify the
 # production helpers pass only validated values as literal argv entries.
+# These helper tests are independent of the last rejected filename fixture.
+INTERFACE="wg0"
 IP_CALL_ARGS=()
 IP_CALL_COUNT=0
 add_addr "10.7.0.2/24" || fail "valid IPv4 interface address was rejected"
