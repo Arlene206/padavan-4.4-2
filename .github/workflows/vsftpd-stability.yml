@@ -1767,13 +1767,15 @@ jobs:
           assert '#include "vsf_sysutil_io_retry_policy.h"' in source
           assert "int saved_errno = errno;" in signal_handler
           assert "write_errno = errno;" in signal_handler
-          assert "vsf_sysutil_io_retry_decision(ret, write_errno, &interruptions)" in signal_handler
+          signal_contract = " ".join(signal_handler.split())
+          assert "vsf_sysutil_io_retry_decision(ret, write_errno, &interruptions)" in signal_contract
           assert signal_handler.index("write_errno = errno;") < signal_handler.index("vsf_sysutil_io_retry_decision(")
           assert "errno = saved_errno;" in signal_handler
           for body, result_name in ((launch, "ret"), (event, "pid")):
+              contract = " ".join(body.split())
               assert "unsigned int interruptions = 0;" in body
               assert "wait_errno = errno;" in body
-              assert f"vsf_sysutil_io_retry_decision((int) {result_name}, wait_errno, &interruptions)" in body
+              assert f"vsf_sysutil_io_retry_decision((int) {result_name}, wait_errno, &interruptions)" in contract
               assert "errno = wait_errno;" in body
               assert "errno == EINTR" not in body
           assert "if (wait_errno == ECHILD)" in event
