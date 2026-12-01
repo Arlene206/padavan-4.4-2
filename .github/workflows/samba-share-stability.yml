@@ -548,15 +548,15 @@ jobs:
           assert "int run_samba(void);" in header
           assert "int restart_smbd(void);" in header
           fastpath = function_body(stor, "config_smb_fastpath_status(int check_pid)")
-          fastpath_flat = " ".join(fastpath.split())
+          fastpath_compact = "".join(fastpath.split())
           assert 'process_inventory_scan("smbd", &snapshot)' in fastpath
           assert "samba_fastpath_should_enable(1, state)" in fastpath
           assert "PROCESS_PRESENCE_UNKNOWN" in fastpath
           assert "write_status = fput_int(" in fastpath
           assert "failed to update SMB fastpath state" in fastpath
           assert "process_snapshot_release(&snapshot)" in fastpath
-          assert 'storage_read_integer_status("st_samba_fp", 0, &configured)' in fastpath_flat
-          assert "samba_fastpath_selector_status(selector_read_status, configured, &configured)" in fastpath_flat
+          assert 'storage_read_integer_status("st_samba_fp",0,&configured)' in fastpath_compact
+          assert "samba_fastpath_selector_status(selector_read_status,configured,&configured)" in fastpath_compact
           assert "selector_status != 0" in fastpath
           assert "samba_fastpath_selector_status" in fastpath_policy
           for selector_case in (
