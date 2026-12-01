@@ -258,7 +258,7 @@ sed -n '/^func_cleanup_dh_stage() {$/,/^}/p' "$SOURCE" >> "$TMP/dh-stage-helpers
 	}
 )
 
-if grep -Eq '(^|[[:space:]])mktemp([[:space:]]|$)' "$SOURCE"; then
+if sed '/^[[:space:]]*#/d' "$SOURCE" | grep -Eq '(^|[[:space:]])mktemp([[:space:]]|$)'; then
 	echo "OpenVPN certificate generator still depends on unavailable mktemp" >&2
 	exit 1
 fi

@@ -1,3 +1,11 @@
+## 2026-12-01 — Remove a comment false positive from the OpenVPN mktemp dependency check
+
+- OpenVPN signer transaction source/test baseline is 0c2b951b6caeaf9dec7d5a4672ea2584c3a6b2c3. Exact-head OpenVPN certificate permissions #46673329225 passed bash -n then failed the regression's static scan because it matched the full-line explanatory comment at openvpn-cert.sh:553, not a runnable mktemp command. The product source uses exclusive mkdir staging and has no mktemp dependency.
+- Updated the regression scan to ignore full-line shell comments before searching executable source; the existing runtime mock still records and rejects any actual invocation. No production source changed in this test-harness correction.
+- On the parent SHA, VPN server lifecycle #46673329561, Process inventory #46673329598 and AI handoff docs #46673329674 PASS. XY-C1 #46673329297 passed production-input detection and had Build IN_PROGRESS with TRX/artifact pending; exact follow-up CI on this correction is required. VSFTPD L3 is separately confirmed by XY-C1 #46668809228 on exact production-input SHA 151d05b953e3a12a8906ee1f20412d3654ac4662 (Build/TRX/artifact PASS); hardware L4 remains unverified.
+
+---
+
 ## 2026-12-01 — Publish OpenVPN signed certificates transactionally
 
 - `sign_cert()` previously directed OpenSSL at the live certificate path and deleted that path after signer failure; partial or empty output could destroy a last-good server/client certificate. It now signs into a private exclusive-`mkdir` stage beside the destination, verifies the X.509 output, applies the existing mode (0600 for new certificates), revalidates destination identity, and atomically renames the completed certificate into place. Failed signing, validation, permission changes or concurrent destination replacement leave the prior certificate untouched and retain the CSR for retry.
