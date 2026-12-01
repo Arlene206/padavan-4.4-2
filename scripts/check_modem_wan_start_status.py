@@ -1342,7 +1342,7 @@ assert "if (restart_status == 0) saved_errno = errno ? errno : EIO;" in vpn_serv
 ftp_restart = compact(body(STORAGE_SOURCE, "restart_ftpd(void)"))
 assert "restart_presence = is_ftp_run();" in ftp_restart
 assert "ftp_restart_firewall_reconcile_needed(stop_status, restart_presence)" in ftp_restart
-assert "firewall_status=restart_firewall();" in ftp_restart
+assert "firewall_status = restart_firewall();" in ftp_restart
 assert "cannot verify daemon after FTP restart; skipping firewall/UPnP refresh" in ftp_restart
 
 direct_firewall_references = sum(
