@@ -627,6 +627,15 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertEqual(workflow.count('      - "' + path + '"'), 2)
         self.assertFalse(is_non_firmware_input(path))
 
+    def test_ppp_option_value_policy_header_triggers_xy_c1_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        header_path = "trunk/user/rc/src/ppp_option_value_policy.h"
+        test_path = "trunk/user/rc/src/tests/ppp_option_value_policy.c"
+        self.assertEqual(workflow.count(f'      - "{header_path}"'), 2)
+        self.assertFalse(is_non_firmware_input(header_path))
+        self.assertEqual(workflow.count(f'      - "{test_path}"'), 2)
+        self.assertTrue(is_non_firmware_input(test_path))
+
     def test_wan6_teardown_policy_header_triggers_xy_c1_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         path = "trunk/user/rc/src/wan6_teardown_policy.h"

@@ -69,6 +69,28 @@ test_multiline_allocator_preserves_format_and_blocks_ipparam(void)
 	assert(errno == EPERM);
 	assert(escaped == NULL);
 
+	/* A decoded NUL ends pppd's C-string option name before find_option(). */
+	assert(ppp_option_text_escape_alloc(
+		"debug ipparam\\000attacker", &escaped) == -1);
+	assert(errno == EPERM);
+	assert(escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc(
+		"debug ipparam\\x00attacker", &escaped) == -1);
+	assert(errno == EPERM);
+	assert(escaped == NULL);
+
+	/* PPPD accepts an empty hexadecimal escape as a zero byte too. */
+	assert(ppp_option_text_escape_alloc(
+		"debug ipparam\\x attacker", &escaped) == -1);
+	assert(errno == EPERM);
+	assert(escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc(
+		"debug i\\000pparam attacker", &escaped) == 0);
+	free(escaped);
+	escaped = NULL;
+
 	assert(ppp_option_text_escape_alloc(
 		"debug \"ipparam\" attacker", &escaped) == -1);
 	assert(errno == EPERM);

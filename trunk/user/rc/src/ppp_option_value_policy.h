@@ -193,6 +193,17 @@ ppp_option_text_reject_ipparam(const char *value)
 				}
 				if (ppp_option_text_decode_escape(&p, &decoded) != 0)
 					return -1;
+				/* getword() stores this byte in a C string.  A decoded NUL
+				 * therefore terminates the option name for find_option(). */
+				if (decoded == '\0') {
+					if (matches && key_length == sizeof(forbidden) - 1) {
+						errno = EPERM;
+						return -1;
+					}
+					matches = 0;
+					++key_length;
+					continue;
+				}
 				if (key_length >= sizeof(forbidden) - 1 ||
 				    forbidden[key_length] != decoded)
 					matches = 0;
