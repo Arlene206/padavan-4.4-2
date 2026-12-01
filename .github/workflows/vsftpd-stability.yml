@@ -477,9 +477,10 @@ jobs:
               "ftp_restart_firewall_reconcile_needed(stop_status, restart_presence)")
           assert "restart_probe_errno = errno;" in restart
           assert "cannot verify daemon after FTP restart; skipping firewall/UPnP refresh" in restart
-          assert "ftp_restart_firewall_reconcile_needed(0, PROCESS_PRESENCE_ABSENT)" in daemon_test
-          assert "ftp_restart_firewall_reconcile_needed(0, PROCESS_PRESENCE_RUNNING)" in daemon_test
-          assert "ftp_restart_firewall_reconcile_needed(0, PROCESS_PRESENCE_UNKNOWN)" in daemon_test
+          daemon_test_compact = "".join(daemon_test.split())
+          assert "ftp_restart_firewall_reconcile_needed(0,PROCESS_PRESENCE_ABSENT)" in daemon_test_compact
+          assert "ftp_restart_firewall_reconcile_needed(0,PROCESS_PRESENCE_RUNNING)" in daemon_test_compact
+          assert "ftp_restart_firewall_reconcile_needed(0,PROCESS_PRESENCE_UNKNOWN)" in daemon_test_compact
           assert "stop_status == 0" in daemon_policy
           assert "final_presence == PROCESS_PRESENCE_RUNNING" in daemon_policy
           assert stop_gate < failed_firewall_gate < failed_firewall_call < failed_status_merge < failed_return < mount_gate
