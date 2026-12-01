@@ -2148,6 +2148,8 @@ reconnect_apcli(const char *ifname_apcli, int force)
 {
 	int is_aband, i_mode_x;
 	int status = 0, wait_status;
+	int interface_flags, interface_error, interface_status;
+	int interface_is_up = 0;
 
 	if (!ifname_apcli)
 		return 0;
@@ -2161,7 +2163,24 @@ reconnect_apcli(const char *ifname_apcli, int force)
 	else
 		return 0;
 
-	if (!is_interface_up(ifname_apcli))
+	/*
+	 * This is a state-changing reconnect path, not a display query. Only
+	 * ENODEV proves that an optional AP-client interface is absent; a socket,
+	 * permission or ioctl failure must remain visible to the caller.
+	 */
+	errno = 0;
+	interface_flags = get_interface_flags(ifname_apcli);
+	interface_error = errno;
+	interface_status = wireless_radio_interface_state(
+		interface_flags, interface_error, ENODEV, IFF_UP, &interface_is_up);
+	if (interface_status != 0) {
+		errno = -interface_status;
+		logmessage(LOGNAME,
+			   "cannot determine AP-client interface %s state before reconnect (status=%d)",
+			   ifname_apcli, interface_status);
+		return interface_status;
+	}
+	if (!interface_is_up)
 		return 0;
 
 	i_mode_x = nvram_wlan_get_int(is_aband, "mode_x");

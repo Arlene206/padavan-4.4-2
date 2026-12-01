@@ -1631,3 +1631,55 @@ jobs:
 
           print("Wireless 802.1X checked authentication-selector source contract: PASS")
           PY
+
+      - name: Verify AP-client reconnect preserves interface probe errors
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/net_wifi.c").read_text()
+
+          def function_body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          body = function_body(
+              source, "reconnect_apcli(const char *ifname_apcli, int force)"
+          )
+          compact = "".join(body.split())
+          probe = "interface_flags=get_interface_flags(ifname_apcli);"
+          resolve = (
+              "interface_status=wireless_radio_interface_state("
+              "interface_flags,interface_error,ENODEV,IFF_UP,&interface_is_up);"
+          )
+          error_gate = "if(interface_status!=0)"
+          absent_gate = "if(!interface_is_up)return0;"
+          assert probe in compact
+          assert "errno=0;" in compact
+          assert "interface_error=errno;" in compact
+          assert resolve in compact
+          assert error_gate in compact
+          assert "errno=-interface_status;" in compact
+          assert "returninterface_status;" in compact
+          assert absent_gate in compact
+          assert "is_interface_up(ifname_apcli)" not in body
+          assert compact.index("errno=0;") < compact.index(probe)
+          assert compact.index(probe) < compact.index(resolve)
+          assert compact.index(resolve) < compact.index(error_gate)
+          assert compact.index(error_gate) < compact.index("returninterface_status;")
+          assert compact.index("returninterface_status;") < compact.index(absent_gate)
+          assert compact.index(absent_gate) < compact.index('nvram_wlan_get_int(')
+          assert compact.index(absent_gate) < compact.index('doSystem("iwpriv')
+          assert "cannot determine AP-client interface" in body
+
+          print("AP-client reconnect checked interface-presence gate: PASS")
+          PY

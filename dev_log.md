@@ -1,3 +1,12 @@
+## 2026-12-01 — Preserve AP-client reconnect interface probe errors
+
+- `reconnect_apcli()` used `is_interface_up()` to decide whether to reconnect. That boolean helper maps every socket/ioctl failure to “down”, so a transient EACCES/EIO could incorrectly produce a successful no-op and suppress the requested reconnect.
+- Replaced the gate with `get_interface_flags()` plus `wireless_radio_interface_state()`: ENODEV remains an optional-interface absence, while other probe errors are returned with errno restored before any mode read or `iwpriv` command.
+- Added a Wireless workflow source regression for checked-probe/error/absent-gate ordering. The existing compiled policy suite already covers UP/DOWN, ENODEV, EACCES, EPERM, EIO and missing errno.
+- Exact-SHA Actions are pending for the current commit; no build or router-hardware result is claimed.
+
+---
+
 ## 2026-12-01 — Preserve errno classification in bridge interface lookup
 
 - `br_add_del_if_internal()` previously mapped every `SIOCGIFINDEX` failure to `-ENODEV`; guest rollback could then swallow EACCES/EPERM/EIO as an absent optional VIF. Added `bridge_ifindex_lookup_status()` so only actual ENODEV is the absent-interface code, while other failures remain errors and preserve errno.
