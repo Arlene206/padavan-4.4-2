@@ -1735,7 +1735,7 @@ jobs:
           wan6_down_compact = "".join(wan6_down.split())
           assert '#include "wan6_teardown_policy.h"' in wan6
           identity_read = wan6_down_compact.index(
-              'get_wan_unit_value_copy_status(unit,"ifname6",previous_ifname_buffer)')
+              'get_wan_unit_value_copy_status(unit,"ifname6",previous_ifname_buffer,')
           identity_read_error = wan6_down_compact.index("if(status!=0)", identity_read)
           first_identity_probe = wan6_down_compact.index(
               "wan6_interface_presence_read(previous_ifname,&previous_if_exists)",

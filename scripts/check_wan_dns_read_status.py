@@ -1372,7 +1372,7 @@ for test_name in ("test_wan6_unit_address_snapshot_copies_one_coherent_tuple",
 wan6_down_body = body(wan6_source, "int wan6_down(char *wan_ifname, int unit)")
 wan6_down_compact = "".join(wan6_down_body.split())
 identity_read = wan6_down_compact.index(
-    'get_wan_unit_value_copy_status(unit,"ifname6",previous_ifname_buffer)')
+    'get_wan_unit_value_copy_status(unit,"ifname6",previous_ifname_buffer,')
 identity_error = wan6_down_compact.index("if(status!=0)", identity_read)
 first_interface_probe = wan6_down_compact.index(
     "wan6_interface_presence_read(previous_ifname,&previous_if_exists)")
