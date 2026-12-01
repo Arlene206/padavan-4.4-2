@@ -365,7 +365,6 @@ vsf_sysutil_clear_alarm(void)
 }
 
 int
-int
 vsf_sysutil_read(const int fd, void* p_buf, const unsigned int size)
 {
   unsigned int interruptions = 0;
@@ -383,7 +382,6 @@ vsf_sysutil_read(const int fd, void* p_buf, const unsigned int size)
 }
 
 
-int
 int
 vsf_sysutil_write(const int fd, const void* p_buf, const unsigned int size)
 {
@@ -791,7 +789,6 @@ vsf_sysutil_deactivate_noblock(int fd)
   }
 }
 
-int
 int
 vsf_sysutil_recv_peek(const int fd, void* p_buf, unsigned int len)
 {
