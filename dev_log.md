@@ -1,3 +1,13 @@
+## 2026-12-01 — Route GPIO wireless toggles through checked state helpers
+
+- Button handlers for radio runtime toggles, persisted radio enable toggles and guest AP toggles used lossy getters and direct NVRAM writes before invoking control/restart functions.
+- Routed all six actions through the checked manual radio/guest helpers. Added negative-target toggle handling to the shared radio/guest transaction so the opposite state is calculated only from a successfully read NVRAM snapshot.
+- Persistent changes still follow checked read → target resolution → watchdog wait when enabling → checked NVRAM write → hardware control. Runtime-only radio toggles use checked live-state and configured-enable snapshots.
+- Added pure policy regressions for failed reads, both toggle directions, explicit targets and invalid outputs; added a Wireless workflow source contract for button routing and transactional ordering.
+- Inherited VgaClamp exact Wireless #46764164699 PASS; exact XY-C1 #46764164552 remained in progress at last poll before Build/TRX/artifact. Current GPIO toggle slice needs exact-SHA Actions.
+
+---
+
 ## 2026-12-01 — Preserve VgaClamp configuration on NVRAM read errors
 
 - The 5GHz and 2.4GHz VgaClamp update routines used lossy nvram_wlan_get_int() and could send a false zero to iwpriv when the NVRAM backend failed.

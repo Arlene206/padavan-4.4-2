@@ -209,6 +209,28 @@ wireless_radio_interfaces_any_up_status(
  * A failed checked read must never be mistaken for the requested OFF state.
  * Status values follow the positive-errno convention of checked NVRAM reads.
  */
+/*
+ * Resolve an explicit manual flag target, or invert the checked current value
+ * when requested_value is negative. Never calculate a toggle from a failed
+ * NVRAM snapshot.
+ */
+static inline int
+wireless_radio_nvram_flag_target_status(int read_status, int current_value,
+					int requested_value, int *target_value,
+					int *should_write)
+{
+	if (!target_value || !should_write)
+		return EINVAL;
+	*target_value = !!current_value;
+	*should_write = 0;
+	if (read_status != 0)
+		return read_status > 0 ? read_status : -read_status;
+	*target_value = requested_value < 0 ? !*target_value :
+		!!requested_value;
+	*should_write = (*target_value != !!current_value);
+	return 0;
+}
+
 static inline int
 wireless_radio_nvram_flag_change_status(int read_status, int current_value,
 					int requested_value, int *should_write)

@@ -873,6 +873,47 @@ test_radio_nvram_flag_status_fails_closed(void)
 }
 
 static int
+test_manual_flag_target_status_checks_before_toggling(void)
+{
+	int target = 9, should_write = 9;
+
+	/* Unknown current state must not be inverted into a guessed target. */
+	if (wireless_radio_nvram_flag_target_status(EACCES, 0, -1,
+						    &target, &should_write) != EACCES ||
+	    target != 0 || should_write != 0)
+		return 1;
+	if (wireless_radio_nvram_flag_target_status(-EIO, 1, -1,
+						    &target, &should_write) != EIO ||
+	    target != 1 || should_write != 0)
+		return 1;
+
+	/* Checked state toggles exactly once in either direction. */
+	if (wireless_radio_nvram_flag_target_status(0, 0, -1,
+						    &target, &should_write) != 0 ||
+	    target != 1 || should_write != 1)
+		return 1;
+	if (wireless_radio_nvram_flag_target_status(0, 1, -1,
+						    &target, &should_write) != 0 ||
+	    target != 0 || should_write != 1)
+		return 1;
+
+	/* Explicit requests retain no-op and changed-target behavior. */
+	if (wireless_radio_nvram_flag_target_status(0, 2, 1,
+						    &target, &should_write) != 0 ||
+		    target != 1 || should_write != 0)
+		return 1;
+	if (wireless_radio_nvram_flag_target_status(0, 0, 1,
+						    &target, &should_write) != 0 ||
+		    target != 1 || should_write != 1)
+		return 1;
+
+	return wireless_radio_nvram_flag_target_status(0, 0, -1,
+						      NULL, &should_write) != EINVAL ||
+	       wireless_radio_nvram_flag_target_status(0, 0, -1,
+						      &target, NULL) != EINVAL;
+}
+
+static int
 test_guest_flag_change_gate_fails_closed_and_detects_changes(void)
 {
 	int should_write = 9;
@@ -1006,6 +1047,7 @@ main(void)
 	    test_radio_state_transition_restores_previous_power_after_command_failure() ||
 	    test_radio_state_transition_read_failure_prevents_power_change() ||
 	    test_radio_state_transition_rejects_incomplete_operations() ||
+	    test_manual_flag_target_status_checks_before_toggling() ||
 	    test_guest_flag_change_gate_fails_closed_and_detects_changes() ||
 	    test_radio_interface_state_preserves_probe_errors() ||
 	    test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors() ||

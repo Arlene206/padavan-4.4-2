@@ -11,131 +11,85 @@
 static void
 ez_action_toggle_wifi2(void)
 {
-	if (get_enabled_radio_rt())
-	{
-		int i_radio_state = is_radio_on_rt();
-		i_radio_state = !i_radio_state;
-		
-		notify_watchdog_wifi(0);
-		
-		logmessage("gpio_btn", "Perform ez-button toggle %s radio: %s", "2.4GHz", (i_radio_state) ? "ON" : "OFF");
-		
-		control_radio_rt(i_radio_state, 1);
-	}
+
+	int status;
+
+	status = manual_toggle_radio_rt(-1);
+	if (status < 0)
+		logmessage("gpio_btn",
+			   "2.4GHz radio toggle failed (status=%d)", status);
+
 }
 
 static void
 ez_action_toggle_wifi5(void)
 {
+
 #if BOARD_HAS_5G_RADIO
-	if (get_enabled_radio_wl())
-	{
-		int i_radio_state = is_radio_on_wl();
-		i_radio_state = !i_radio_state;
-		
-		notify_watchdog_wifi(1);
-		
-		logmessage("gpio_btn", "Perform ez-button toggle %s radio: %s", "5GHz", (i_radio_state) ? "ON" : "OFF");
-		
-		control_radio_wl(i_radio_state, 1);
-	}
+	int status;
+
+	status = manual_toggle_radio_wl(-1);
+	if (status < 0)
+		logmessage("gpio_btn",
+			   "5GHz radio toggle failed (status=%d)", status);
 #endif
+
 }
 
 static void
 ez_action_change_wifi2(void)
 {
-	int i_radio_state;
 
-	if (get_enabled_radio_rt())
-	{
-		i_radio_state = 0;
-	}
-	else
-	{
-		i_radio_state = 1;
-		notify_watchdog_wifi(0);
-	}
+	int status;
 
-	nvram_wlan_set_int(0, "radio_x", i_radio_state);
+	status = manual_change_radio_rt(-1);
+	if (status < 0)
+		logmessage("gpio_btn",
+			   "2.4GHz radio setting toggle failed (status=%d)", status);
 
-	logmessage("gpio_btn", "Perform ez-button %s %s %s", (i_radio_state) ? "enable" : "disable", "2.4GHz", "radio");
-
-#if defined(USE_RT3352_MII)
-	mlme_radio_rt(i_radio_state);
-#else
-	restart_wifi_rt(i_radio_state, 0);
-#endif
 }
 
 static void
 ez_action_change_wifi5(void)
 {
+
 #if BOARD_HAS_5G_RADIO
-	int i_radio_state;
+	int status;
 
-	if (get_enabled_radio_wl())
-	{
-		i_radio_state = 0;
-	}
-	else
-	{
-		i_radio_state = 1;
-		notify_watchdog_wifi(1);
-	}
-
-	nvram_wlan_set_int(1, "radio_x", i_radio_state);
-
-	logmessage("gpio_btn", "Perform ez-button %s %s %s", (i_radio_state) ? "enable" : "disable", "5GHz", "radio");
-
-	restart_wifi_wl(i_radio_state, 0);
+	status = manual_change_radio_wl(-1);
+	if (status < 0)
+		logmessage("gpio_btn",
+			   "5GHz radio setting toggle failed (status=%d)", status);
 #endif
+
 }
 
 static void
 ez_action_change_guest_wifi2(void)
 {
-	int i_guest_state;
 
-	if (get_enabled_guest_rt())
-	{
-		i_guest_state = 0;
-	}
-	else
-	{
-		i_guest_state = 1;
-		notify_watchdog_wifi(0);
-	}
+	int status;
 
-	nvram_wlan_set_int(0, "guest_enable", i_guest_state);
+	status = manual_change_guest_rt(-1);
+	if (status < 0)
+		logmessage("gpio_btn",
+			   "2.4GHz guest AP toggle failed (status=%d)", status);
 
-	logmessage("gpio_btn", "Perform ez-button %s %s %s", (i_guest_state) ? "enable" : "disable", "2.4GHz", "AP Guest");
-
-	control_guest_rt(i_guest_state, 1);
 }
 
 static void
 ez_action_change_guest_wifi5(void)
 {
+
 #if BOARD_HAS_5G_RADIO
-	int i_guest_state;
+	int status;
 
-	if (get_enabled_guest_wl())
-	{
-		i_guest_state = 0;
-	}
-	else
-	{
-		i_guest_state = 1;
-		notify_watchdog_wifi(1);
-	}
-
-	nvram_wlan_set_int(1, "guest_enable", i_guest_state);
-
-	logmessage("gpio_btn", "Perform ez-button %s %s %s", (i_guest_state) ? "enable" : "disable", "5GHz", "AP Guest");
-
-	control_guest_wl(i_guest_state, 1);
+	status = manual_change_guest_wl(-1);
+	if (status < 0)
+		logmessage("gpio_btn",
+			   "5GHz guest AP toggle failed (status=%d)", status);
 #endif
+
 }
 
 static void

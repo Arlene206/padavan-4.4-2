@@ -3766,11 +3766,11 @@ manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)
 	const char *prefix, *band_name;
 	int key_length, api_result, saved_errno;
 	int read_status, write_status, wait_status;
+	int target_radio_on, should_write;
 
 	if (!was_enabled || (is_5g != 0 && is_5g != 1))
 		return -EINVAL;
 	*was_enabled = 0;
-	radio_on = !!radio_on;
 #if !BOARD_HAS_5G_RADIO
 	if (is_5g)
 		return 0;
@@ -3792,6 +3792,9 @@ manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)
 	saved_errno = errno;
 	read_status = wireless_radio_nvram_flag_status(
 		api_result, saved_errno, nvram_value, was_enabled);
+	read_status = wireless_radio_nvram_flag_target_status(
+		read_status, *was_enabled, radio_on, &target_radio_on,
+		&should_write);
 	if (read_status != 0) {
 		errno = read_status;
 		logmessage(LOGNAME,
@@ -3799,8 +3802,9 @@ manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)
 			   band_name, read_status);
 		return -read_status;
 	}
-	if (*was_enabled == radio_on)
+	if (!should_write)
 		return 0;
+	radio_on = target_radio_on;
 
 	if (radio_on) {
 		notify_watchdog_wifi(is_5g);
@@ -3854,6 +3858,7 @@ manual_change_guest_status(int is_5g, int guest_on)
 	const char *nvram_key, *band_name;
 	int current_enabled = 0, should_write = 0;
 	int read_status, write_status, saved_errno, wait_status;
+	int target_guest_on;
 
 	if (is_5g != 0 && is_5g != 1)
 		return -EINVAL;
@@ -3862,13 +3867,13 @@ manual_change_guest_status(int is_5g, int guest_on)
 		return 0;
 #endif
 
-	guest_on = !!guest_on;
 	nvram_key = is_5g ? "wl_guest_enable" : "rt_guest_enable";
 	band_name = is_5g ? "5GHz" : "2.4GHz";
 
 	read_status = wireless_nvram_get_int_status(nvram_key, &current_enabled);
-	read_status = wireless_radio_nvram_flag_change_status(
-		read_status, current_enabled, guest_on, &should_write);
+	read_status = wireless_radio_nvram_flag_target_status(
+		read_status, current_enabled, guest_on, &target_guest_on,
+		&should_write);
 	if (read_status != 0) {
 		errno = read_status;
 		logmessage(LOGNAME,
@@ -3876,6 +3881,7 @@ manual_change_guest_status(int is_5g, int guest_on)
 			   band_name, read_status);
 		return -read_status;
 	}
+	guest_on = target_guest_on;
 	if (!should_write)
 		return 0;
 

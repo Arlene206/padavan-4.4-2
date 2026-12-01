@@ -1948,3 +1948,77 @@ jobs:
 
           print("VgaClamp checked NVRAM and driver-result contract: PASS")
           PY
+
+ 
+      - name: Verify GPIO Wi-Fi toggles use checked state transactions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          button = Path("trunk/user/rc/src/btn_action.c").read_text()
+          source = Path("trunk/user/rc/src/net_wifi.c").read_text()
+          policy = Path("trunk/user/rc/src/wireless_radio_policy.h").read_text()
+          tests = Path("trunk/user/rc/src/tests/wireless_radio_policy.c").read_text()
+
+          def function_body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          button_routes = (
+              ("ez_action_toggle_wifi2(void)", "manual_toggle_radio_rt(-1)"),
+              ("ez_action_toggle_wifi5(void)", "manual_toggle_radio_wl(-1)"),
+              ("ez_action_change_wifi2(void)", "manual_change_radio_rt(-1)"),
+              ("ez_action_change_wifi5(void)", "manual_change_radio_wl(-1)"),
+              ("ez_action_change_guest_wifi2(void)", "manual_change_guest_rt(-1)"),
+              ("ez_action_change_guest_wifi5(void)", "manual_change_guest_wl(-1)"),
+          )
+          for signature, route in button_routes:
+              body = function_body(button, signature)
+              compact = "".join(body.split())
+              assert route in compact
+              for lossy in (
+                  "get_enabled_radio_rt(", "get_enabled_radio_wl(",
+                  "get_enabled_guest_rt(", "get_enabled_guest_wl(",
+                  "is_radio_on_rt(", "is_radio_on_wl(",
+                  "nvram_wlan_set_int(", "control_guest_rt(",
+                  "control_guest_wl(", "restart_wifi_rt(", "restart_wifi_wl(",
+              ):
+                  assert lossy not in body, (signature, lossy)
+
+          for signature, read, write, control in (
+              ("manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)",
+               "wireless_radio_nvram_flag_status(", "nvram_set_int(nvram_key,radio_on)",
+               "control_radio_wl(radio_on,1)"),
+              ("manual_change_guest_status(int is_5g, int guest_on)",
+               "wireless_nvram_get_int_status(nvram_key,&current_enabled)",
+               "nvram_set_int(nvram_key,guest_on)",
+               "control_guest_wl(guest_on,1)"),
+          ):
+              body = function_body(source, signature)
+              compact = "".join(body.split())
+              assert read in compact
+              assert "wireless_radio_nvram_flag_target_status(" in compact
+              assert "if(read_status!=0)" in compact
+              assert "return-read_status;" in compact
+              assert write in compact and "if(write_status!=0)" in compact
+              assert "return-saved_errno;" in compact
+              assert control in compact
+              assert compact.index(read) < compact.index("wireless_radio_nvram_flag_target_status(")
+              assert compact.index("wireless_radio_nvram_flag_target_status(") < compact.index("if(read_status!=0)")
+              assert compact.index("return-read_status;") < compact.index(write)
+              assert compact.index(write) < compact.index("if(write_status!=0)")
+              assert compact.index("return-saved_errno;") < compact.index(control)
+
+          assert "requested_value < 0 ? !*target_value" in policy
+          assert "test_manual_flag_target_status_checks_before_toggling" in tests
+          print("GPIO Wi-Fi checked toggle transaction contract: PASS")
+          PY
