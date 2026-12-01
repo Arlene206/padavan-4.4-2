@@ -1,3 +1,9 @@
+## 2026-12-01 — Complete exact wording of the handoff execution rule
+
+- Exact-head AI handoff validator #46564150345 for `d3fe7ab511acbb804008e22d7a40f1d52d773211` failed on one remaining contract literal: the handoff said “one commit” but did not include the required phrase “one atomic main commit”.
+- Added the exact continuous-execution wording to the existing cross-session mandate. This is a second consolidated documentation-contract repair because the required validator remained red; no product source changed in this documentation-only commit.
+- The same source SHA's USB modem and XY-C1 workflows were still running at the last observation; their exact-head outcomes remain to be checked.
+
 ## 2026-12-01 — Bound QMI credential write EINTR retries
 
 - Found an unbounded retry loop in `modem_qmi_credentials_write_all()`: persistent signal interruption could keep the QMI credentials staging path spinning indefinitely before a session could start or fail cleanly.

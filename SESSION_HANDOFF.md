@@ -41,4 +41,4 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 # Cross-session execution mandate
 
-Continue the same implementation stream across GPT conversations. For each logical change, create all blobs, one complete Git tree and one commit parented to live main; update main with a non-forced compare-and-swap. Before context exhaustion, finish a safe slice, verify exact-SHA Actions, and leave the next GPT a precise first action. Do not ask the user what to do next.
+Continue the same implementation stream across GPT conversations. For each logical change, create all blobs, one complete Git tree and one atomic main commit parented to live main; update main with a non-forced compare-and-swap. Before context exhaustion, finish a safe slice, verify exact-SHA Actions, and leave the next GPT a precise first action. Do not ask the user what to do next.
