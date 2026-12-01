@@ -102,6 +102,7 @@ jobs:
           shared = root / "trunk/user/shared/src"
           netutils_source = (shared / "netutils.c").read_text()
           bridge_policy_header = (shared / "bridge_membership_policy.h").read_text()
+          bridge_test = (shared / "tests/bridge_membership_policy.c").read_text()
 
           def function_body(text, signature):
               start = text.index(signature)
