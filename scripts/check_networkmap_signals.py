@@ -713,6 +713,9 @@ assert not re.search(r"^\s*return\s+[^;]+;", dhcp_lease_lookup, re.MULTILINE)
 assert "int ret = 0;" not in dhcp_lease_lookup
 assert "int i;" not in dhcp_lease_lookup
 assert "ip6_count" not in dhcp_lease_lookup
+assert "networkmap_lease_read_line(fp, buff, sizeof(buff))" in dhcp_lease_lookup_compact
+assert "NETWORKMAP_LEASE_LINE_TOO_LONG" in dhcp_lease_lookup
+assert "strlen(dh_host) >= sizeof(dh_host) - 1U" in dhcp_lease_lookup
 for token in (
     "O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC",
     "fstat(fd, &st)",
@@ -720,6 +723,11 @@ for token in (
     "fcntl(fd, F_SETFL, flags & ~O_NONBLOCK)",
     'fdopen(fd, "r")',
     "errno = EINVAL;",
+    "NETWORKMAP_LEASE_MAX_EINTR_RETRIES 8U",
+    "networkmap_lease_read_line(FILE *stream, char *buffer, size_t capacity)",
+    "clearerr(stream)",
+    "buffer[0]",
+    "return NETWORKMAP_LEASE_LINE_TOO_LONG",
 ):
     assert token in lease_file_policy, token
 for token in (
@@ -730,6 +738,10 @@ for token in (
     "FD_CLOEXEC",
     "O_NONBLOCK",
     "networkmap dnsmasq lease open rejects symlinks, FIFOs, directories and invalid paths: PASS",
+    "overlong row must be drained",
+    "next-row",
+    "123456789012345",
+    "networkmap_lease_read_line(NULL, line, sizeof(line))",
 ):
     assert token in lease_file_test, token
 

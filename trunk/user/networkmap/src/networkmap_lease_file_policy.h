@@ -61,4 +61,84 @@ networkmap_open_regular_file_nofollow(const char *path)
 	return fp;
 }
 
+
+#define NETWORKMAP_LEASE_MAX_EINTR_RETRIES 8U
+#define NETWORKMAP_LEASE_LINE_IO_ERROR (-1)
+#define NETWORKMAP_LEASE_LINE_EOF 0
+#define NETWORKMAP_LEASE_LINE_OK 1
+#define NETWORKMAP_LEASE_LINE_TOO_LONG 2
+
+/*
+ * Read one complete lease-file record. An overlong line is drained through
+ * its newline and reported separately, so the next call always starts at a
+ * record boundary. A final line without a newline is accepted when it fits.
+ */
+static int
+networkmap_lease_read_char(FILE *stream, unsigned int *interruptions)
+{
+	int value;
+
+	for (;;) {
+		errno = 0;
+		value = fgetc(stream);
+		if (value != EOF) {
+			*interruptions = 0;
+			return value;
+		}
+		if (!ferror(stream))
+			return EOF;
+		if (errno != EINTR ||
+		    *interruptions >= NETWORKMAP_LEASE_MAX_EINTR_RETRIES) {
+			if (errno == 0)
+				errno = EIO;
+			return EOF;
+		}
+		++*interruptions;
+		clearerr(stream);
+	}
+}
+
+static int
+networkmap_lease_read_line(FILE *stream, char *buffer, size_t capacity)
+{
+	size_t used = 0;
+	unsigned int interruptions = 0;
+	int value;
+
+	if (!stream || !buffer || capacity < 2U) {
+		errno = EINVAL;
+		return NETWORKMAP_LEASE_LINE_IO_ERROR;
+	}
+
+	for (;;) {
+		value = networkmap_lease_read_char(stream, &interruptions);
+		if (value == EOF) {
+			if (ferror(stream))
+				return NETWORKMAP_LEASE_LINE_IO_ERROR;
+			if (used == 0U)
+				return NETWORKMAP_LEASE_LINE_EOF;
+			buffer[used] = '\0';
+			return NETWORKMAP_LEASE_LINE_OK;
+		}
+
+		if (used >= capacity - 1U) {
+			/* The current byte is already beyond the destination bound. */
+			while (value != '\n' && value != EOF) {
+				value = networkmap_lease_read_char(stream,
+							   &interruptions);
+				if (value == EOF && ferror(stream))
+					return NETWORKMAP_LEASE_LINE_IO_ERROR;
+			}
+			buffer[0] = '\0';
+			return NETWORKMAP_LEASE_LINE_TOO_LONG;
+		}
+
+		buffer[used++] = (char)value;
+		if (value == '\n') {
+			buffer[used] = '\0';
+			return NETWORKMAP_LEASE_LINE_OK;
+		}
+	}
+}
+
 #endif /* NETWORKMAP_LEASE_FILE_POLICY_H */

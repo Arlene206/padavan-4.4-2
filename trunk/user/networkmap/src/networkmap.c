@@ -419,7 +419,8 @@ lookup_client(unsigned int ip_addr)
 static void
 lookup_dhcp_list(struct in_addr *dst_ip, NET_CLIENT* pnet_client){
 	FILE *fp = NULL;
-	char buff[256], dh_lease[32], dh_mac[64], dh_ip[64], dh_host[64];
+	char buff[256], dh_lease[33], dh_mac[65], dh_ip[65], dh_host[65];
+	int line_status;
 #if defined (USE_IPV6)
 	struct in6_addr addr6;
 #endif
@@ -428,27 +429,47 @@ lookup_dhcp_list(struct in_addr *dst_ip, NET_CLIENT* pnet_client){
 	if (!(fp = networkmap_open_regular_file_nofollow("/tmp/dnsmasq.leases")))
 		return;
 
-	while (fgets(buff, sizeof(buff), fp)) {
-		if (sscanf(buff, "%31s %63s %63s %63s %*s", dh_lease, dh_mac, dh_ip, dh_host) != 4)
+	while ((line_status = networkmap_lease_read_line(fp, buff,
+						 sizeof(buff))) !=
+	       NETWORKMAP_LEASE_LINE_EOF) {
+		if (line_status == NETWORKMAP_LEASE_LINE_IO_ERROR) {
+			NMP_DEBUG("networkmap: dnsmasq lease read failed: %d\n", errno);
+			break;
+		}
+		if (line_status == NETWORKMAP_LEASE_LINE_TOO_LONG) {
+			NMP_DEBUG("networkmap: skipping overlong dnsmasq lease row\n");
 			continue;
-		
+		}
+		if (line_status != NETWORKMAP_LEASE_LINE_OK)
+			continue;
+		if (sscanf(buff, "%32s %64s %64s %64s %*s",
+			   dh_lease, dh_mac, dh_ip, dh_host) != 4)
+			continue;
+		/* Never accept a field that exactly filled its scan width. */
+		if (strlen(dh_lease) >= sizeof(dh_lease) - 1U ||
+		    strlen(dh_mac) >= sizeof(dh_mac) - 1U ||
+		    strlen(dh_ip) >= sizeof(dh_ip) - 1U ||
+		    strlen(dh_host) >= sizeof(dh_host) - 1U)
+			continue;
+
 		if (strcmp(dh_lease, "duid") == 0)
 			continue;
-		
+
 #if defined (USE_IPV6)
 		if (inet_pton(AF_INET6, dh_ip, &addr6) != 0)
 			continue;
 #endif
 		if (!inet_aton(dh_ip, &src_ip))
-                        continue;
-		
+			continue;
+
 		if (src_ip.s_addr == dst_ip->s_addr && is_valid_hostname(dh_host)) {
 			strncpy(pnet_client->device_name, dh_host, 18);
 			pnet_client->device_name[18] = 0;
 			break;
 		}
 	}
-	fclose(fp);		
+	if (fclose(fp) != 0)
+		NMP_DEBUG("networkmap: dnsmasq lease close failed: %d\n", errno);
 }
 
 static void

@@ -63,6 +63,51 @@ main(void)
 	assert(strcmp(line, "lease-row\n") == 0);
 	assert(fclose(fp) == 0);
 
+	/* An overlong row must be drained, not returned as a truncated record. */
+	{
+		char bounded_line[16];
+		FILE *line_fp = tmpfile();
+
+		assert(line_fp != NULL);
+		assert(fputs("0123456789abcdef\nnext-row\n", line_fp) >= 0);
+		rewind(line_fp);
+		assert(networkmap_lease_read_line(line_fp, bounded_line,
+						  sizeof(bounded_line)) ==
+		       NETWORKMAP_LEASE_LINE_TOO_LONG);
+		assert(bounded_line[0] == '\0');
+		assert(networkmap_lease_read_line(line_fp, bounded_line,
+						  sizeof(bounded_line)) ==
+		       NETWORKMAP_LEASE_LINE_OK);
+		assert(strcmp(bounded_line, "next-row\n") == 0);
+		assert(networkmap_lease_read_line(line_fp, bounded_line,
+						  sizeof(bounded_line)) ==
+		       NETWORKMAP_LEASE_LINE_EOF);
+		assert(fclose(line_fp) == 0);
+	}
+
+	/* A final unterminated record is valid only when it fits completely. */
+	{
+		char bounded_line[16];
+		FILE *line_fp = tmpfile();
+
+		assert(line_fp != NULL);
+		assert(fputs("123456789012345", line_fp) >= 0);
+		rewind(line_fp);
+		assert(networkmap_lease_read_line(line_fp, bounded_line,
+						  sizeof(bounded_line)) ==
+		       NETWORKMAP_LEASE_LINE_OK);
+		assert(strcmp(bounded_line, "123456789012345") == 0);
+		assert(networkmap_lease_read_line(line_fp, bounded_line,
+						  sizeof(bounded_line)) ==
+		       NETWORKMAP_LEASE_LINE_EOF);
+		assert(fclose(line_fp) == 0);
+	}
+
+	errno = 0;
+	assert(networkmap_lease_read_line(NULL, line, sizeof(line)) ==
+	       NETWORKMAP_LEASE_LINE_IO_ERROR);
+	assert(errno == EINVAL);
+
 	assert(symlink(regular, link_path) == 0);
 	expect_rejected(link_path, ELOOP);
 	assert(mkfifo(fifo_path, 0600) == 0);
