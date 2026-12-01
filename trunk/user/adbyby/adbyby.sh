@@ -230,6 +230,28 @@ adbyby_launch_daemon()
 	return "$adbyby_launch_status"
 }
 
+# Return 0 when an Adbyby rule exists, 1 when absent, and 2 when the
+# authoritative firewall snapshot cannot be read or searched. Do not infer
+# absence from a failed iptables-save pipeline.
+adbyby_firewall_rules_present()
+{
+	if adbyby_firewall_snapshot=$(iptables-save); then
+		:
+	else
+		adbyby_firewall_read_status=$?
+		logger -t "adbyby" "无法读取防火墙状态 (status=$adbyby_firewall_read_status)。"
+		return 2
+	fi
+
+	if printf '%s\n' "$adbyby_firewall_snapshot" | grep ADBYBY >/dev/null; then
+		return 0
+	else
+		adbyby_firewall_match_status=$?
+		[ "$adbyby_firewall_match_status" -eq 1 ] && return 1
+		return 2
+	fi
+}
+
 # Publish runtime dependencies only after the detached daemon is RUNNING.
 # Preserve the first failed command so the start/update caller can report it.
 adbyby_publish_started_service()
@@ -246,12 +268,23 @@ adbyby_publish_started_service()
 		return "$adbyby_publish_failure_status"
 	fi
 
-	if ! iptables-save | grep ADBYBY >/dev/null; then
-		adbyby_publish_failure_stage="firewall rules"
-		if add_rule; then :; else
-			adbyby_publish_failure_status=$?
-			return "$adbyby_publish_failure_status"
-		fi
+	adbyby_publish_failure_stage="firewall rules"
+	if adbyby_firewall_rules_present; then
+		:
+	else
+		adbyby_publish_firewall_status=$?
+		case "$adbyby_publish_firewall_status" in
+			1)
+				if add_rule; then :; else
+					adbyby_publish_failure_status=$?
+					return "$adbyby_publish_failure_status"
+				fi
+				;;
+			*)
+				adbyby_publish_failure_status=$adbyby_publish_firewall_status
+				return "$adbyby_publish_failure_status"
+				;;
+		esac
 	fi
 
 	adbyby_publish_failure_stage="hosts configuration"
@@ -1388,9 +1421,16 @@ reload_rule()
 {
 	config_load adbyby
 	config_foreach get_config adbyby
-	del_rule
-	iptables-save | grep ADBYBY >/dev/null || \
-	add_rule
+	del_rule || return $?
+	if adbyby_firewall_rules_present; then
+		return 0
+	else
+		adbyby_reload_firewall_status=$?
+	fi
+	case "$adbyby_reload_firewall_status" in
+		1) add_rule ;;
+		*) return "$adbyby_reload_firewall_status" ;;
+	esac
 }
 
 adbyby_uprules()

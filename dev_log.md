@@ -1,3 +1,9 @@
+## 2026-12-01 — Fail closed when Adbyby firewall state cannot be read
+
+- `adbyby_publish_started_service()` previously used `if ! iptables-save | grep ADBYBY`; POSIX pipeline status reflected only `grep`, so an `iptables-save` error with empty output was misclassified as “chain absent” and triggered firewall mutation. `reload_rule()` used the same unsafe test and also ignored `del_rule` failure.
+- Added a shared status-bearing snapshot helper: 0 = matching Adbyby rule exists, 1 = a successful snapshot proves it absent, 2 = the snapshot/search is unknown. Startup only calls `add_rule` for status 1; reload stops on cleanup or snapshot errors. Regression injects an `iptables-save` failure and verifies no firewall add, hosts update or dnsmasq restart follows; source checker covers both callers.
+- P910ND exact-SHA Action #46554776537 on `df93ce9022863d87b8566ef55d8e7c3a114033cd` PASS. Redsocks HTTPS checker exact-SHA Action #46555573508 on `6412c6cd7dbb30cd8aee33cc6a951a2ae513e8d0` PASS. XY-C1 firmware run #46555375100 on production Redsocks SHA `8fcdcad9e41d8680b73601af473585c966818b01` was still building at last poll; do not claim Build/TRX/artifact PASS until confirmed.
+
 ## 2026-12-01 — Repair Redsocks HTTPS source-checker regression
 
 - Exact-head Redsocks run #46555375502 passed shell syntax and all bounded lifecycle tests, then failed the new source contract because it searched for strings in the SOURCE Path object instead of the already-loaded lowercase source text. Corrected the checker to use the existing text variable. Rerun required; production HTTPS change remains committed separately.
@@ -22,7 +28,7 @@
 
 ## 2026-11-30 — Prevent p910nd PID-file startup hangs on FIFOs
 
-- PID-file validation checked inode type only after opening; an unexpected FIFO at the PID path could block the daemon before the regular-file check. `O_NONBLOCK` is now set before `fstat`, with a bounded child-process regression and exact source contract. Exact-head P910ND run #46554776537 on this commit passed its GNU89 ASan/UBSan socket regression and source-contract job.
+- PID-file validation checked inode type only after opening; an unexpected FIFO at the PID path could block the daemon before the regular-file check. `O_NONBLOCK` is now set before `fstat`, with a bounded child-process regression and exact source contract. P910ND run #46554776537 on source SHA `df93ce9022863d87b8566ef55d8e7c3a114033cd` passed its GNU89 ASan/UBSan socket regression and source-contract job.
 
 ## 2026-11-30 — Confirm AI handoff and same-SHA DDNSTO retry; refresh build checkpoint
 

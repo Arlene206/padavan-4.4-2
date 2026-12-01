@@ -199,10 +199,22 @@ require("adbyby_publish_started_service" in start and
         "adbyby_publish_started_service" in updater and
         "hosts_ads" in publisher and "F) hosts_ads" in locked_action,
         "startup, updater and locked manual refresh must all use the same host-list transaction")
-require("if add_dns" in publisher and "if ! iptables-save | grep ADBYBY" in publisher and
+firewall_present = function_body(source, "adbyby_firewall_rules_present")
+reload_rule = function_body(source, "reload_rule")
+require("iptables-save" in firewall_present and
+        "if adbyby_firewall_snapshot=$(iptables-save); then" in firewall_present and
+        "return 1" in firewall_present and "return 2" in firewall_present and
+        "grep ADBYBY" in firewall_present,
+        "firewall inventory must distinguish an absent chain from an unreadable snapshot")
+require("if add_dns" in publisher and "adbyby_firewall_rules_present" in publisher and
+        "if ! iptables-save | grep ADBYBY" not in publisher and
         "hosts_ads" in publisher and "adbyby_restart_dhcpd" in publisher and
         'if [ "$adbyby_publish_with_cron" = "1" ]' in publisher and "add_cron" in publisher,
-        "startup publication must gate DNS, firewall, hosts, dnsmasq and optional cron stages")
+        "startup publication must fail closed on unknown firewall state before hosts, dnsmasq or cron stages")
+require("del_rule || return $?" in reload_rule and
+        "adbyby_firewall_rules_present" in reload_rule and
+        '1) add_rule ;;' in reload_rule,
+        "firewall reload must preserve cleanup errors and add rules only after a successful snapshot proves absence")
 require("adbyby_publish_failure_status=$?" in publisher and
         "adbyby_rollback_failed_start" in start and
         "adbyby_rollback_failed_start" in updater and

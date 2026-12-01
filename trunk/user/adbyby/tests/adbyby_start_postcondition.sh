@@ -65,7 +65,7 @@ STUB
 
 cat > "$tmp/bin/iptables-save" <<'STUB'
 #!/bin/sh
-exit 0
+exit "${ADBYBY_TEST_IPTABLES_SAVE_STATUS:-0}"
 STUB
 chmod 755 "$tmp/bin/"*
 
@@ -79,7 +79,8 @@ ADBYBY_TEST_SLEEP_MODE=ok
 ADBYBY_TEST_DAEMON_MODE=running
 export PATH ADBYBY_TEST_STATE ADBYBY_TEST_POLL_FILE ADBYBY_TEST_EVENTS
 export ADBYBY_TEST_PIDOF_MODE ADBYBY_TEST_ABSENT_POLLS
-export ADBYBY_TEST_SLEEP_MODE ADBYBY_TEST_DAEMON_MODE
+export ADBYBY_TEST_SLEEP_MODE ADBYBY_TEST_DAEMON_MODE ADBYBY_TEST_IPTABLES_SAVE_STATUS
+ADBYBY_TEST_IPTABLES_SAVE_STATUS=0
 
 . "$repo_root/trunk/user/adbyby/adbyby.sh"
 
@@ -204,6 +205,23 @@ run_and_reap_detached_test_child adbyby_start || fail "successful daemon postcon
 launch_line=$(grep -n '^daemon-launch$' "$events_file" | head -n 1 | cut -d: -f1)
 dns_line=$(grep -n '^add_dns$' "$events_file" | head -n 1 | cut -d: -f1)
 [ "$launch_line" -lt "$dns_line" ] || fail "DNS was published before the daemon launch"
+
+# A failed authoritative firewall read is UNKNOWN, not evidence that the
+# Adbyby chain is absent. Startup must roll back without attempting add_rule.
+ADBYBY_TEST_IPTABLES_SAVE_STATUS=47
+reset_events
+if run_and_reap_detached_test_child adbyby_start; then
+	fail "startup treated iptables-save failure as an absent Adbyby chain"
+else
+	firewall_read_status=$?
+fi
+[ "$firewall_read_status" -eq 2 ] || fail "firewall snapshot failure status was not preserved"
+[ "$(event_count add_dns)" -eq 1 ] || fail "DNS setup did not precede firewall snapshot validation"
+[ "$(event_count add_rule)" -eq 0 ] || fail "firewall rules were added after an unknown snapshot"
+[ "$(event_count hosts_ads)" -eq 0 ] || fail "hosts setup continued after firewall snapshot failure"
+[ "$(event_count restart_dhcpd)" -eq 0 ] || fail "dnsmasq restarted after firewall snapshot failure"
+[ "$(event_count adbyby_close)" -eq 1 ] || fail "firewall snapshot failure did not trigger rollback"
+ADBYBY_TEST_IPTABLES_SAVE_STATUS=0
 
 # Every post-launch setup failure must be surfaced and trigger rollback.
 for failed_stage in add_dns add_rule hosts_ads adbyby_restart_dhcpd add_cron; do
