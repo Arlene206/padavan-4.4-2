@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Parent main for the MTD restore decompression cap: `d5e68248fe86a10ed192be307fad3e54bf80b004`. UDPXY request-buffer L2 is verified: checker follow-up #46681521777 and AI docs #46681522746 PASS on exact `d5e68248fe86a10ed192be307fad3e54bf80b004`; production-source XY-C1 #46680927680 on `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` was IN_PROGRESS at last check, so L3 is pending. RStats L3 now VERIFIED: #46677862628/#46677862796/#46677863556 and XY-C1 #46677863274 PASS on exact `1f7512222029765fbf8d8453d65c484d38230249`. MTK ESW selector L3 VERIFIED on `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec`; OpenVPN L3 remains verified. Continue on live main only; backup remains immutable.
+- Repository: Arlene206/padavan-4.4-2. Current main parent for the MTD restore source-contract correction: `e91678b7c2a2b768f93dc40b552d8ead21268fd4`. Production change `e91678b7c2a2b768f93dc40b552d8ead21268fd4` stages BZ2 output privately under an 8 MiB POSIX `RLIMIT_FSIZE`, validates expanded size, then extracts under the same per-file limit. Storage host + firmware BusyBox restore test step 23 PASS, Process #46682276143 PASS, AI docs #46682276139 PASS; storage run #46682276258 failed only because the final checker still expected the removed `tar xjf "$rtbz"` line. Checker now matches bounded flow; exact rerun pending. XY-C1 #46682276231 was still building. UDPXY host/source contract #46681521777 and AI docs #46681522746 PASS on `d5e68248fe86a10ed192be307fad3e54bf80b004`; its production-source XY-C1 #46680927680 was still in progress at last poll. RStats, MTK and OpenVPN L3 remain verified. Backup remains immutable.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -111,7 +111,7 @@
 
 - `func_restore()` checked only the compressed BZ2 upload against the MTD partition size, then ran `tar xjf` directly into RAM-backed `/tmp`. A highly-compressible archive smaller than the 64 KiB fixture partition could expand to many MiB before services were stopped or rollback began.
 - The current slice decompresses with `bzcat` into an exclusive private mode-0600 stage under an 8 MiB POSIX `RLIMIT_FSIZE` (16,384 512-byte blocks), verifies the staged byte count, and extracts under the same per-file limit. Regressions cover a <64 KiB BZ2 bomb expanding to 9 MiB, an injected decompressor failure, live-tree/service preservation and stage cleanup. The storage workflow runs the test through host tools and firmware BusyBox ash/tar/bzcat.
-- Exact-head storage-hotplug (host + embedded BusyBox), AI docs, Process inventory and XY-C1 Build/TRX/artifact are pending for the resulting main SHA. No L2/L3 claim until exact Actions pass.
+- Exact source SHA `e91678b7c2a2b768f93dc40b552d8ead21268fd4`: host and firmware BusyBox MTD restore transaction tests passed in storage run #46682276258 (step 23); AI docs #46682276139 and Process inventory #46682276143 passed. The run failed only at its final Python checker because it still required the obsolete direct `tar xjf "$rtbz"` implementation. The checker was corrected to enforce the new bounded-decompression order and bomb/failure fixture; exact rerun pending. XY-C1 #46682276231 was still building, so do not claim L3.
 
 ### Recently closed — UDPXY received HTTP request buffer termination (L2; L3 pending)
 
@@ -133,7 +133,7 @@
 
 ## Verification boundary
 
-- MTD restore decompression cap is the active production source slice at parent main `d5e68248fe86a10ed192be307fad3e54bf80b004`. Exact-head storage-hotplug host + embedded BusyBox regression, AI docs, Process inventory and XY-C1 Build/TRX/artifact are pending for the resulting commit. Do not claim L2/L3 early.
+- MTD restore decompression cap is production source SHA `e91678b7c2a2b768f93dc40b552d8ead21268fd4`. Storage host + firmware BusyBox restore regressions passed (step 23 of #46682276258); AI docs #46682276139 and Process inventory #46682276143 passed. Storage workflow's final static checker failed at a stale direct-`tar xjf` assertion; its matcher is fixed in this checker-only follow-up and exact rerun is pending. XY-C1 #46682276231 is still required for L3.
 - UDPXY request-buffer termination L2 VERIFIED: exact checker/docs SHA `d5e68248fe86a10ed192be307fad3e54bf80b004` passed UDPXY regression/source contract #46681521777 and AI docs #46681522746. Production-source XY-C1 #46680927680 on exact source `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` was IN_PROGRESS at last check; L3 pending.
 - RStats L3 VERIFIED on exact `1f7512222029765fbf8d8453d65c484d38230249`: RStats #46677862628, AI #46677862796, Process #46677863263/#46677863556, and XY-C1 #46677863274 all PASS including Build/TRX/artifact. MIPS/uClibc live runtime and physical L4 unverified.
 - MTK ESW selector L3 VERIFIED on exact production `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec`: Switch CLI #46676526436, AI #46676526301 and XY-C1 #46676527195 PASS including Build/TRX/artifact. Hardware L4 unverified.
@@ -143,9 +143,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect storage-hotplug Actions on the resulting exact main SHA. Require shell syntax, host MTD restore transaction regression and the same regression through firmware BusyBox ash/tar/bzcat to pass; inspect the first causal log on failure.
-2. Check AI docs and Process inventory on that exact SHA. Recheck XY-C1 production-input detection, Build XY-C1, TRX verification and artifact upload; this MTD production-shell change needs fresh L3 firmware evidence.
-3. Recheck UDPXY production-source XY-C1 #46680927680 on exact SHA `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c`; it was IN_PROGRESS at last poll. UDPXY host/source contract and AI docs already PASS on checker/docs descendant `d5e68248fe86a10ed192be307fad3e54bf80b004`.
+1. Check the exact-head storage-hotplug rerun for this checker correction. Host and firmware BusyBox MTD restore transaction regressions already passed on source SHA `e91678b7c2a2b768f93dc40b552d8ead21268fd4`; the previous failure was a stale static assertion requiring direct `tar xjf`. Confirm the revised structural checks pass.
+2. AI docs #46682276139 and Process inventory #46682276143 already PASS on exact source SHA `e91678b7c2a2b768f93dc40b552d8ead21268fd4`. Recheck XY-C1 #46682276231 for production-input detection, Build XY-C1, TRX verification and artifact upload; this MTD production-shell change needs fresh L3 firmware evidence.
+3. Recheck UDPXY production-source XY-C1 #46680927680 on exact SHA `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c`; it was IN_PROGRESS at last poll. UDPXY host/source contract and AI docs already PASS on checker/docs descendant `d5e68248fe86a10ed192be307fad3e54bf80b004`. Independently inspect HTTPD auth/route checker failure #46682276023; do not attribute it to MTD without evidence.
 4. Preserve backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)

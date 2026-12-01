@@ -1378,9 +1378,28 @@ require('if ! touch "$slk"; then' in restore_body and
         "restore must establish the save barrier before validating or replacing its archive")
 require('rtbz="/tmp/.httpd-private/storage-restore.tar.bz2"' in mtd_storage and
         'stat -c %s "$rtbz"' in restore_body and
-        'tar xjf "$rtbz"' in restore_body and
+        'restore_max_bytes=8388608' in restore_body and
+        'restore_max_blocks=16384' in restore_body and
+        'func_mk_private_stage_file "${rtbz}.expanded"' in restore_body and
+        'ulimit -f "$restore_max_blocks" && bzcat "$rtbz" > "$restore_archive"' in restore_body and
+        'stat -c %s "$restore_archive"' in restore_body and
+        '[ "$restore_archive_size" -gt "$restore_max_bytes" ]' in restore_body and
+        'ulimit -f "$restore_max_blocks" && tar xf "$restore_archive" -C "$tmp_storage"' in restore_body and
         '"$tbz"' not in restore_body,
-        "MTD restore must consume a dedicated upload archive separate from backup output")
+        "MTD restore must consume its dedicated upload and cap expanded data before extraction")
+decompress_pos = restore_body.index('func_mk_private_stage_file "${rtbz}.expanded"')
+bzcat_pos = restore_body.index('ulimit -f "$restore_max_blocks" && bzcat "$rtbz" > "$restore_archive"')
+size_pos = restore_body.index('restore_archive_size=$(stat -c %s "$restore_archive"')
+size_gate_pos = restore_body.index('[ "$restore_archive_size" -gt "$restore_max_bytes" ]')
+extract_pos = restore_body.index('ulimit -f "$restore_max_blocks" && tar xf "$restore_archive" -C "$tmp_storage"')
+stop_pos = restore_body.index("func_stop_apps")
+require(decompress_pos < bzcat_pos < size_pos < size_gate_pos < extract_pos < stop_pos,
+        "MTD restore must bound and verify decompressed archive before stopping rstats")
+require("dd if=/dev/zero of="$sandbox/oversized/expanded.bin" bs=1048576 count=9" in mtd_storage_restore_test and
+        '[ "$compressed_size" -lt 65536 ]' in mtd_storage_restore_test and
+        "RESTORE_FAIL_BZCAT=1 run_restore" in mtd_storage_restore_test and
+        "assert_restore_scratch_clean" in mtd_storage_restore_test,
+        "MTD restore regression must cover a compressed expansion bomb, decompressor error and private-stage cleanup")
 require('#define STORAGE_RESTORE_FIFO_FILENAME\t"/tmp/.httpd-private/storage-restore.tar.bz2"' in httpd_header and
         'const char *upload_file = STORAGE_RESTORE_FIFO_FILENAME;' in httpd_upload and
         'sizeof(STORAGE_RESTORE_FIFO_FILENAME)' in httpd_upload and

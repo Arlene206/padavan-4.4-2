@@ -1,3 +1,11 @@
+## 2026-12-01 — Bind the MTD restore checker to bounded decompression
+
+- Exact source SHA `e91678b7c2a2b768f93dc40b552d8ead21268fd4` passed the host and firmware BusyBox restore transaction regressions, including the <64 KiB compressed fixture expanding to 9 MiB and injected `bzcat` failure (storage workflow step 23). Process inventory #46682276143 and AI handoff #46682276139 also passed.
+- Storage-hotplug #46682276258 failed only in its final Python source contract: `scripts/check_storage_safe_remove.py` still required the removed direct `tar xjf "$rtbz"` path. Updated the checker to require the private expanded archive, 8 MiB POSIX file-size limit around both decompression and extraction, explicit decompressed-size validation, and guard ordering before `func_stop_apps()`; it also pins the bomb/failure/cleanup fixture.
+- Exact-head storage-hotplug rerun is pending. XY-C1 #46682276231 for production SHA `e91678b7c2a2b768f93dc40b552d8ead21268fd4` was still building at last poll. HTTPD security run #46682276023 on the same SHA separately failed in its auth/route-access source checker and must be diagnosed independently.
+
+---
+
 ## 2026-12-01 — Bound MTD restore BZ2 expansion before extraction
 
 - `func_restore()` validated the uploaded compressed archive against flash-partition size, then called `tar xjf` into RAM-backed `/tmp` with no bound on decompressed bytes. A sub-64 KiB BZ2 upload could therefore force multi-megabyte expansion before the service-stop/rollback gate.
