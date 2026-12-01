@@ -1,3 +1,8 @@
+## 2026-12-01 — Repair NFS lifecycle test syntax after stop-signal race coverage
+
+- Exact NFS run #46559599684 on `c59d57b9b6371cc0ee872fde58cf8ae766a8ae92` failed at `sh -n`: an inserted race regression truncated the existing `grep -q '^kill -TERM 124$' "$COMMAND_LOG"` assertion, leaving its single quote open until a later regex. Restored the full assertion and kept the surrounding existing stop postcondition test intact.
+- Exact AI handoff #46559600121 passed on the failing parent; parent XY-C1 #46559599628 was still IN_PROGRESS at last poll. This syntax-repair commit requires fresh exact-head NFS and AI checks; no local shell test, target build or TRX result is claimed.
+
 ## 2026-12-01 — Revalidate NFS mount ownership between stop signals
 
 - NFS stop checked reserved nfsd/rpc_pipefs mountpoints at entry and before export withdrawal, but not between TERM/SIGINT or TERM/KILL. A mount replacement during graceful shutdown could therefore be followed by another daemon signal. A shared tri-state guard now revalidates after PID snapshots, between daemon signals, before forced termination, before each PID-bound signal, and before export withdrawal.

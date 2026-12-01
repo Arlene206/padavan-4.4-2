@@ -2,7 +2,7 @@
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main parent for this handoff refresh: `61846867625ead993a005fd9d0751452d5aa90b2` (`fix(switch): propagate cascaded MT7620 VLAN failures`).
+- Main parent for this handoff refresh: `c59d57b9b6371cc0ee872fde58cf8ae766a8ae92` (`fix(nfsd): revalidate mount ownership between stop signals`).
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
 - Startup protocol/handoff recovery was completed once. Do not repeat broad completed audits.
 
@@ -16,12 +16,27 @@
 - Frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
 - The unchanged NFS source/test baseline has exact-head NFS lifecycle #46558496779 PASS on `a82dc1898c017efb877fda9ca7f825dd33a77c9d`; no NFS runtime path changed in parent `61846867625ead993a005fd9d0751452d5aa90b2`. Parent AI handoff check #46558877283 PASS on `61846867625ead993a005fd9d0751452d5aa90b2`.
 - Parent XY-C1 validation #46558877323 was PENDING on `61846867625ead993a005fd9d0751452d5aa90b2` for MTK source changes; this run is not validation of THIS COMMIT.
-- THIS COMMIT changes NFS runtime, its lifecycle checker and XY-C1 push path filter. Exact-head NFS lifecycle, AI handoff and XY-C1 Build/TRX/artifact runs are required; pending at commit creation. No local shell regression, target build, TRX inspection or physical-router L4 validation is claimed.
+- The NFS runtime/guard and XY-C1 trigger change are on `c59d57b9b6371cc0ee872fde58cf8ae766a8ae92`. Exact-head AI docs #46559600121 PASS; NFS run #46559599684 FAIL because the newly inserted lifecycle regression lost the closing `'$COMMAND_LOG'` portion of its TERM assertion (dash reports syntax error at a later `(` token). Exact repair is THIS COMMIT; the corrected exact-head NFS run must pass. XY-C1 #46559599628 was IN_PROGRESS at last poll; no Build/TRX/artifact PASS is claimed. No local shell regression, target build or physical-router L4 validation is claimed.
 
 ## Exact first action for the next GPT
-1. Refresh live `main`; inspect NFS, AI handoff and XY-C1 Actions whose `head_sha` exactly equals THIS COMMIT. Diagnose failures; require Build, TRX verification and artifact upload to pass on the same SHA before claiming L3.
-2. If XY-C1 is pending, continue an independent stability/security implementation slice rather than waiting; revisit its exact-SHA result at the next checkpoint.
-3. Continue the stability/security queue without repeating completed NFS startup preflight or MTK rollback review.
+1. Refresh live `main`; inspect NFS lifecycle and AI docs runs for THIS repair SHA. The specific defect is the restored complete `grep -q '^kill -TERM 124
+
+## Mandatory handoff checkpoint
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. Relevant exact-head Actions changing from PENDING to PASS/FAIL are checkpoint facts. If all facts and the next action remain accurate, explicitly conclude the check with no file change and no commit.
+
+## Constraints
+- Keep the frozen backup branch read-only.
+- Never force-push or publish a partial multi-file commit.
+- Use all blobs, one complete Git tree and one atomic main commit parented to refreshed main; update with `force:false` and `expected_sha`.
+- Never infer PASS from PENDING/CANCELLED. Do not claim local tests/builds not run.
+
+# Cross-session execution mandate
+Continue the same implementation stream across GPT conversations. For every logical change, create all blobs, one complete Git tree and one atomic main commit parented to live main; update main using `force:false` with `expected_sha`. Before context exhaustion, finish a safe slice, verify exact-SHA Actions, and leave the next GPT a precise first action. Do not ask the user what to do next.
+
+
+ "$COMMAND_LOG"` test line. Diagnose any remaining shell/test/source-contract failures.
+2. Inspect XY-C1 run #46559599628 for parent `c59d57b9b6371cc0ee872fde58cf8ae766a8ae92`; the NFS source path trigger was added there. Build, TRX verification and artifact upload must all pass on one SHA before L3 is claimed.
+3. Continue an independent stability/security slice if any workflow is pending; do not repeat NFS startup preflight or MTK rollback review.
 
 ## Mandatory handoff checkpoint
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. Relevant exact-head Actions changing from PENDING to PASS/FAIL are checkpoint facts. If all facts and the next action remain accurate, explicitly conclude the check with no file change and no commit.
