@@ -91,9 +91,20 @@ dr = down.index("get_ipv6_type_status(", ds)
 de = down.index("if (status != 0)", dr)
 di = down.index('get_wan_unit_value_copy_status(\n\t\tunit, "ifname6", previous_ifname_buffer', de)
 die = down.index("if (status != 0)", di)
-dip = down.index("is_interface_exist(previous_ifname)", die)
-assert ds < dr < de < di < die < dip and "return status;" in down[de:di]
+dip = down.index(
+    "wan6_interface_presence_read(previous_ifname, &previous_if_exists)", die)
+sit_probe = down.index("wan6_interface_presence_read(IFNAME_SIT", dip)
+assert ds < dr < de < di < die < dip < sit_probe and "return status;" in down[de:di]
+assert down.count("if (presence_status != 0)") == 2
+assert "is_interface_exist(" not in down
+assert "if (strcmp(wan6_ifname, IFNAME_SIT) == 0 && sit_if_exists)" in down
 assert 'get_wan_unit_value(unit, "ifname6")' not in down
+presence_reader = function_body(wan6, "wan6_interface_presence_read(const char *ifname, int *present)")
+assert "get_interface_index(ifname)" in presence_reader
+assert "probe_errno = errno;" in presence_reader
+assert "wan6_interface_presence_status(ifindex, probe_errno, present)" in presence_reader
+assert "probe_errno == ENODEV || probe_errno == ENXIO" in wan6_teardown_policy
+assert "test_interface_presence_probe_distinguishes_absence_from_errors" in wan6_teardown_test
 assert "wan6_teardown_needs_previous_interface_cleanup(" in down
 assert "strcmp(wan6_ifname, wan_ifname)" not in down
 for token in (
