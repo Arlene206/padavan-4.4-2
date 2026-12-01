@@ -32,7 +32,7 @@ def function_body(text, signature):
                 if depth == 0:
                     return text[opening + 1:pos]
         elif state in ("string", "char"):
-            if ch == "\\\\":
+            if ch == chr(92):
                 pos += 1
             elif state == "string" and ch == '"':
                 state = "code"
@@ -54,6 +54,10 @@ assert "udpxy_waitpid_system, NULL" in cleanup
 assert "return waitpid(child_pid, status, options);" in adapter
 assert "if (result >= 0 || errno != EINTR)" in policy
 assert "errno = EINVAL;" in policy
+children_policy = (ROOT / "trunk/user/udpxy/src/udpxy_wait_children_policy.h").read_text(encoding="utf-8")
+assert "udpxy_wait_children_skip_poll(g_childexit, options)" in cleanup
+assert "test_nonblocking_poll_skips_only_without_a_pending_sigchld" in test
+assert "!child_exit_pending && (options & WNOHANG)" in children_policy
 for marker in (
     "test_eintr_is_retried_until_a_child_is_reaped",
     "test_wnohang_no_child_result_is_returned_without_retry",

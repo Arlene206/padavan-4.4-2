@@ -7,6 +7,7 @@
 #include <sys/types.h>
 
 #include "udpxy_waitpid_retry_policy.h"
+#include "udpxy_wait_children_policy.h"
 
 struct fake_waitpid_context {
     pid_t results[8];
@@ -120,6 +121,15 @@ test_invalid_arguments_fail_closed(void)
     assert(context.calls == 0);
 }
 
+static void
+test_nonblocking_poll_skips_only_without_a_pending_sigchld(void)
+{
+    assert(udpxy_wait_children_skip_poll(0, WNOHANG));
+    assert(!udpxy_wait_children_skip_poll(0, 0));
+    assert(!udpxy_wait_children_skip_poll(1, WNOHANG));
+    assert(!udpxy_wait_children_skip_poll(1, 0));
+}
+
 int
 main(void)
 {
@@ -127,6 +137,7 @@ main(void)
     test_wnohang_no_child_result_is_returned_without_retry();
     test_non_eintr_failure_is_returned_immediately();
     test_invalid_arguments_fail_closed();
+    test_nonblocking_poll_skips_only_without_a_pending_sigchld();
     puts("UDPXY waitpid EINTR retry regression: PASS");
     return 0;
 }

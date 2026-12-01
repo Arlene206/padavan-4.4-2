@@ -10,6 +10,7 @@ on:
       - "trunk/user/udpxy/src/test/udpxy_client_fork_policy.c"
       - "trunk/user/udpxy/src/udpxy_client_fork_policy.h"
       - "scripts/check_udpxy_signal_handlers.py"
+      - "trunk/user/udpxy/src/udpxy_wait_children_policy.h"
       - "trunk/user/udpxy/src/test/udpxy_waitpid_retry_policy.c"
       - "trunk/user/udpxy/src/udpxy_waitpid_retry_policy.h"
       - "scripts/check_udpxy_waitpid_retry.py"
@@ -21,6 +22,10 @@ on:
       - "trunk/user/udpxy/src/test/udpxy_client_fork_policy.c"
       - "trunk/user/udpxy/src/udpxy_client_fork_policy.h"
       - "scripts/check_udpxy_signal_handlers.py"
+      - "trunk/user/udpxy/src/udpxy_wait_children_policy.h"
+      - "trunk/user/udpxy/src/test/udpxy_waitpid_retry_policy.c"
+      - "trunk/user/udpxy/src/udpxy_waitpid_retry_policy.h"
+      - "scripts/check_udpxy_waitpid_retry.py"
 
 permissions:
   contents: read

@@ -64,6 +64,7 @@
 #include "udpxy_fd_presence_policy.h"
 #include "udpxy_recv_retry_policy.h"
 #include "udpxy_waitpid_retry_policy.h"
+#include "udpxy_wait_children_policy.h"
 
 /* external globals */
 
@@ -153,7 +154,7 @@ wait_children( struct server_ctx* ctx, int options )
     pid_t pid;
 
     assert( ctx );
-    if (0 == g_childexit) {
+    if (udpxy_wait_children_skip_poll(g_childexit, options)) {
         TRACE( (void)tmfputs ("No children exited since last check\n",
                 g_flog) );
         return;
