@@ -37,6 +37,7 @@ on:
       - "trunk/user/vsftpd/src/ftp_listing_policy.h"
       - "trunk/user/vsftpd/src/ftpdataio.c"
       - "trunk/user/vsftpd/src/sysutil.c"
+      - "trunk/user/vsftpd/src/ptracesandbox.c"
       - "trunk/user/vsftpd/src/sysutil.h"
       - "trunk/user/vsftpd/src/tests/sysutil_ftruncate.c"
       - "trunk/user/vsftpd/src/vsf_sysutil_close_policy.h"
@@ -102,6 +103,7 @@ on:
       - "trunk/user/vsftpd/src/ftp_listing_policy.h"
       - "trunk/user/vsftpd/src/ftpdataio.c"
       - "trunk/user/vsftpd/src/sysutil.c"
+      - "trunk/user/vsftpd/src/ptracesandbox.c"
       - "trunk/user/vsftpd/src/sysutil.h"
       - "trunk/user/vsftpd/src/tests/sysutil_ftruncate.c"
       - "trunk/user/vsftpd/src/vsf_sysutil_close_policy.h"
@@ -1735,4 +1737,48 @@ jobs:
           assert "VSF_SYSUTIL_IO_MAX_EINTR_RETRIES 8U" in policy
           assert "test_eight_consecutive_interruptions_are_retried_only" in test
           print("VSFTPD share-ACL bounded read EINTR contract: PASS")
+          PY
+
+      - name: Verify ptrace sandbox retries are bounded
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/vsftpd/src/ptracesandbox.c").read_text()
+          policy = Path("trunk/user/vsftpd/src/vsf_sysutil_io_retry_policy.h").read_text()
+          test = Path("trunk/user/vsftpd/src/tests/sysutil_io_retry_policy.c").read_text()
+
+          def function_body(signature):
+              start = source.index(signature)
+              brace = source.index("{", start)
+              depth = 0
+              for end in range(brace, len(source)):
+                  if source[end] == "{":
+                      depth += 1
+                  elif source[end] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:end]
+              raise AssertionError("unterminated " + signature)
+
+          signal_handler = function_body("handle_sigchld(int sig)")
+          launch = function_body("ptrace_sandbox_launch_process(struct pt_sandbox* p_sandbox")
+          event = function_body("ptrace_sandbox_get_event(struct pt_sandbox* p_sandbox")
+          assert '#include "vsf_sysutil_io_retry_policy.h"' in source
+          assert "int saved_errno = errno;" in signal_handler
+          assert "write_errno = errno;" in signal_handler
+          assert "vsf_sysutil_io_retry_decision(ret, write_errno, &interruptions)" in signal_handler
+          assert signal_handler.index("write_errno = errno;") < signal_handler.index("vsf_sysutil_io_retry_decision(")
+          assert "errno = saved_errno;" in signal_handler
+          for body, result_name in ((launch, "ret"), (event, "pid")):
+              assert "unsigned int interruptions = 0;" in body
+              assert "wait_errno = errno;" in body
+              assert f"vsf_sysutil_io_retry_decision((int) {result_name}, wait_errno, &interruptions)" in body
+              assert "errno = wait_errno;" in body
+              assert "errno == EINTR" not in body
+          assert "while (ret == -1 && errno == EINTR)" not in launch
+          assert "while (pid == -1 && errno == EINTR)" not in event
+          assert "VSF_SYSUTIL_IO_MAX_EINTR_RETRIES 8U" in policy
+          assert "test_eight_consecutive_interruptions_are_retried_only" in test
+          print("VSFTPD ptrace signal and wait EINTR bounds: PASS")
           PY

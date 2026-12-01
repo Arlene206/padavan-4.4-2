@@ -6,13 +6,13 @@
  *
  * Generic routines to setup and run a process under a restrictive ptrace()
  * based sandbox.
- * Note that the style in this file is to not go via the helper functions in
- * sysutil.c, but instead hit the system APIs directly. This is because I may
- * very well release just this file to the public domain, and do not want
- * dependencies on other parts of vsftpd.
+ * This file calls system APIs directly rather than using sysutil.c
+ * wrappers. Its shared retry policy is header-only and has no link-time
+ * dependency on other vsftpd objects.
  */
 
 #include "ptracesandbox.h"
+#include "vsf_sysutil_io_retry_policy.h"
 
 #if defined(__linux__) && defined(__i386__)
 
@@ -107,22 +107,29 @@ void
 handle_sigchld(int sig)
 {
   int ret;
+  int saved_errno = errno;
+  int write_errno;
+  unsigned int interruptions = 0;
+
   if (sig != SIGCHLD)
   {
     _exit(1);
   }
   if (s_sigchld_fd != -1)
   {
+    static const char zero = '\0';
     do
     {
-      static const char zero = '\0';
       ret = write(s_sigchld_fd, &zero, sizeof(zero));
-    } while (ret == -1 && errno == EINTR);
+      write_errno = errno;
+    } while (vsf_sysutil_io_retry_decision(ret, write_errno,
+                                           &interruptions));
     if (ret != 1)
     {
       _exit(2);
     }
   }
+  errno = saved_errno;
 }
 
 struct pt_sandbox*
@@ -223,6 +230,8 @@ ptrace_sandbox_launch_process(struct pt_sandbox* p_sandbox,
   long pt_ret;
   pid_t ret;
   int status;
+  int wait_errno;
+  unsigned int interruptions = 0;
   if (p_sandbox->pid != -1)
   {
     warnx("bug: process already active");
@@ -245,9 +254,12 @@ ptrace_sandbox_launch_process(struct pt_sandbox* p_sandbox,
   do
   {
     ret = waitpid(p_sandbox->pid, &status, 0);
-  } while (ret == -1 && errno == EINTR);
+    wait_errno = errno;
+  } while (vsf_sysutil_io_retry_decision((int) ret, wait_errno,
+                                         &interruptions));
   if (ret == -1)
   {
+    errno = wait_errno;
     warn("waitpid failed");
     goto kill_out;
   }
@@ -322,6 +334,8 @@ ptrace_sandbox_get_event(struct pt_sandbox* p_sandbox, int* status, int block)
 {
   pid_t pid;
   int options = 0;
+  int wait_errno;
+  unsigned int interruptions = 0;
   if (!block)
   {
     options = WNOHANG;
@@ -329,9 +343,12 @@ ptrace_sandbox_get_event(struct pt_sandbox* p_sandbox, int* status, int block)
   do
   {
     pid = waitpid(p_sandbox->pid, status, options);
-  } while (pid == -1 && errno == EINTR);
+    wait_errno = errno;
+  } while (vsf_sysutil_io_retry_decision((int) pid, wait_errno,
+                                         &interruptions));
   if (pid == -1)
   {
+    errno = wait_errno;
     warn("waitpid failure");
     if (errno == ECHILD)
     {
