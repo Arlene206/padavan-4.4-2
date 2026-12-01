@@ -1,3 +1,10 @@
+## 2026-11-30 — Fix OpenVPN client credential cleanup declaration placement
+
+- The XY-C1 exact-SHA build for `ea87ab2663d5b36083b2c6af89356437b91bc381` failed in production compilation with `vpn_openvpn.c:1466: 'secret_cleanup' undeclared`. The cleanup object had accidentally been declared inside `openvpn_create_server_conf()` and was referenced in `openvpn_create_client_conf()`; the server-side declaration was unused. Move the object into the client configuration builder and assert in the source contract that it is local to the correct builder and precedes initialization.
+- The descendant OpenVPN client staging regression #46543191833 passed after the checker normalization. This commit fixes the separate production-build compile failure; no rebuilt XY-C1 PASS is claimed until the descendant firmware run completes.
+
+---
+
 ## 2026-11-30 — Align IPv6 service-type source contract with firewall transaction error encoding
 
 - Firewall transaction fix `3d81c851168ee0bd162e864f7e2707e0b2edf9df` makes checked NVRAM/config errors from IPv4 NAT, IPv4 filter and IPv6 filter builders sticky transaction failures. The filter builders still return their positive module bitmask on success; positive errno statuses are encoded below zero and decoded at the transaction boundary. The core transaction test now covers module-bit success, encoded errno, generic staging failure and rollback after a prior table restore.

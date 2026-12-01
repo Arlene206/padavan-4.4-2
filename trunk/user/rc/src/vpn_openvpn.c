@@ -1063,7 +1063,6 @@ openvpn_create_server_conf(const char *conf_file,
 {
 	FILE *fp;
 	char staged_conf[128];
-	struct openvpn_client_secret_cleanup secret_cleanup;
 	int staged_dir_fd = -1;
 	int i, i_prot, i_prot_ori, i_atls, i_tcv2, i_rdgw, i_dhcp, i_items;
 	int protocol_status;
@@ -1403,6 +1402,7 @@ openvpn_create_client_conf(const char *conf_file,
 {
 	FILE *fp;
 	char staged_conf[128];
+	struct openvpn_client_secret_cleanup secret_cleanup;
 	int staged_dir_fd = -1;
 	int i, i_prot, i_prot_ori, i_auth, i_atls;
 	int protocol_status;

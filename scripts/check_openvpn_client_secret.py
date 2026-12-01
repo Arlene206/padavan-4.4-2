@@ -141,6 +141,13 @@ assert "test_second_running_scan_revokes_absence_confirmation" in rollback_test
 
 
 
+server_conf = body(source, "static int\nopenvpn_create_server_conf")
+client_conf = body(source, "static int\nopenvpn_create_client_conf")
+assert "struct openvpn_client_secret_cleanup secret_cleanup;" not in server_conf
+assert "struct openvpn_client_secret_cleanup secret_cleanup;" in client_conf
+assert client_conf.index("struct openvpn_client_secret_cleanup secret_cleanup;") < client_conf.index(
+    "openvpn_client_secret_cleanup_init(&secret_cleanup)")
+
 client_conf = body(source, "static int\nopenvpn_create_client_conf")
 secret_gate = "if (i_auth == 1) {"
 assert secret_gate in client_conf
