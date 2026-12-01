@@ -3047,14 +3047,20 @@ assert "mktemp" not in ap_stage_function
 assert "unexpected mktemp use in AP relay regression" in ap_test
 assert 'chmod600"$_ap_publish_tmp"' in ap_publish_compact
 assert '[ -L "$_ap_publish_destination" ]' in ap_publish_function
-assert 'ln "$_ap_publish_tmp" "$_ap_publish_destination"' in ap_publish_function
+assert '[ -L "$_ap_publish_destination" ]' in ap_publish_function
+assert '[ ! -f "$_ap_publish_destination" ]' in ap_publish_function
+assert 'mv -f "$_ap_publish_tmp" "$_ap_publish_destination"' in ap_publish_function
+assert ap_script.count('mv -f "$_ap_publish_tmp" "$_ap_publish_destination"') == 2
 assert ap_publish_function.index("chmod 600") < ap_publish_function.index('[ -L "$_ap_publish_destination" ]')
-assert ap_publish_function.index('[ -L "$_ap_publish_destination" ]') < ap_publish_function.index('ln "$_ap_publish_tmp" "$_ap_publish_destination"')
+assert ap_publish_function.index('[ -L "$_ap_publish_destination" ]') < ap_publish_function.index('mv -f "$_ap_publish_tmp" "$_ap_publish_destination"')
 assert ap_script.count("ap_publish_tmp_config /tmp/ap2g5g.txt <<-") == 1
 assert ap_script.count("ap_publish_tmp_config /tmp/ap2g5g awk '!/^#/ && !/^$/'") == 2
 assert "cat >/tmp/ap2g5g.txt" not in ap_script
 assert "> /tmp/ap2g5g" not in ap_script
-assert "AP relay private config publication and symlink rejection" in ap_test
+assert "AP relay private config publication, atomic refresh and symlink rejection" in ap_test
+assert "AP_TEST_FAIL_PUBLISH_MOVE=1" in ap_test
+assert "refreshed profile" in ap_test
+assert "must not replace" in ap_test
 assert "publisher followed a planted AP config symlink" in ap_test
 assert "publisher accepted a failed content producer" in ap_test
 ap_monitor_start = ap_script.index("ap_script_num=$(ps")

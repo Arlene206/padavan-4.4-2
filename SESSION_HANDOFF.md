@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; production baseline `31c2119a6cdcd7a3c16cc1e6f17f20f3b11877f2` includes Adbyby DNSMasq atomic publication/rollback and same-inode hard-link restore corrections. Exact 31c Actions: Adbyby #46706984692, DNSMasq #46706984649, HTTPD #46706984498, USB storage #46706984618, Process inventory #46706984688, Process umbrella #46706984470 and XY-C1 #46706984560 all PASS; XY-C1 Build, TRX verification and artifact upload passed, so Adbyby production is L3 VERIFIED (hardware L4 unverified). Test-only parent `c0b46cec6237525099f8dc900e160eb5a60bcf2f`: Adbyby #46708817554, Process inventory #46708817722, AI handoff #46708817642, MiniUPnP select #46708817727, NFQUEUE #46708817680, UDP receive #46708817511 and 802.1x #46708817535 all PASS; the earlier double-escaped Adbyby fixture failure on 012fa8 is corrected and exact-head tests pass. AP relay atomic-refresh fix in the current main commit is pending exact-head Actions.
+- Repository: `Arlene206/padavan-4.4-2`; production baseline `31c2119a6cdcd7a3c16cc1e6f17f20f3b11877f2` includes Adbyby DNSMasq atomic publication/rollback and same-inode hard-link restore corrections. Exact 31c Actions: Adbyby #46706984692, DNSMasq #46706984649, HTTPD #46706984498, USB storage #46706984618, Process inventory #46706984688, Process umbrella #46706984470 and XY-C1 #46706984560 all PASS; XY-C1 Build, TRX verification and artifact upload passed, so Adbyby production is L3 VERIFIED (hardware L4 unverified). Test-only parent `c0b46cec6237525099f8dc900e160eb5a60bcf2f`: Adbyby #46708817554, Process inventory #46708817722, AI handoff #46708817642, MiniUPnP select #46708817727, NFQUEUE #46708817680, UDP receive #46708817511 and 802.1x #46708817535 all PASS. AP source/test commit `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2`: Process inventory #46711848854 PASS; Process umbrella #46711849145 FAILED only because the static integration contract still expected hard-link `ln` publication after source code moved to atomic `mv -f`; the actual AP shell regression passed. XY-C1 #46711849261 was in progress at Build XY-C1 when recorded. This follow-up aligns the checker with the atomic replacement behavior; exact-head Actions pending.
 - PPP custom-option tokenization is L3 VERIFIED on `6652aac33d0a48981c09771b34a3e8a59de5a7cc`: WAN `#46704265224`, VPN `#46704265127`, HTTPD `#46704265119`, Process inventory `#46704265091`, Process umbrella `#46704265452`, NVRAM `#46704265102`, and XY-C1 `#46704265107` all PASS, including Build/TRX/artifact. USB modem metadata identity remains L3 VERIFIED on `66acf84a3035812be001469ae00a4689887365f5`; DHCPv6 callback I/O remains L3 VERIFIED on `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
@@ -108,18 +108,13 @@
 
 ## Active task
 
-### Adbyby anti-AD cleanup failure must block sibling DNSMasq publication
+### AP relay atomic refresh — align the lifecycle static contract
 
-- Production `add_dns()` treats optional `anti_ad()` failure as nonfatal only when `ADBYBY_ANTI_AD_FILE` is genuinely absent. A failed unlink that leaves a symlink or unexpected directory aborts before publishing sibling fragments or reloading DNSMasq with a stale/untrusted conf-dir entry.
-- Test-only SHA `ed6ca09462d8876f4e44c5510086acf5eb35ad1c` added rollback coverage for a previously-present or absent D## Active task
-
-### AP relay monitor must atomically refresh its existing private configuration
-
-- The generated `sh_apauto` monitor runs a loop that republishes `/tmp/ap2g5g` every 15 seconds. The prior publisher rejected every existing destination, so its first refresh after startup failed and terminated the AP reconnection monitor. Re-running the persistent setup script could similarly fail while its sample file already existed.
-- Both copies of `ap_publish_tmp_config()` (the initial setup script and generated daemon) now permit replacement only when the destination is absent or an existing regular non-symlink file. New content is staged privately with mode 0600 and moved over the same-`/tmp` destination atomically; symlinks, directories and special files remain rejected. A failed move leaves the previous profile intact.
-- `trunk/user/scripts/tests/ap_script_lock_cleanup.sh` now covers repeated publication to an existing file, last-good preservation after an injected move failure, stage cleanup/mode, plus prior symlink/directory/path-allowlist guards. The Process workflow already tracks both changed files. Exact-head Process/XY-C1 validation is pending.
-- Adbyby anti-AD cleanup and caller-level symlink/directory regression are closed: production SHA `31c2119a6cdcd7a3c16cc1e6f17f20f3b11877f2` is L3 VERIFIED with XY-C1 #46706984560 Build/TRX/artifact PASS; test-only parent SHA `c0b46cec6237525099f8dc900e160eb5a60bcf2f` has Adbyby #46708817554, Process #46708817722 and AI docs #46708817642 PASS.
-- Next independent P1 work remains in `REFACTOR_ROADMAP.md` under broad RC startup-result propagation and independent service lifecycle/rollback coverage; do not repeat the closed PPP, USB modem identity, DHCPv6 callback or Adbyby slices.
+- The generated `sh_apauto` monitor republishes `/tmp/ap2g5g` every 15 seconds. The old publisher rejected every existing destination, so the first refresh after startup killed the reconnect monitor. Commit `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2` changed both publisher copies to stage mode-0600 data privately and atomically `mv -f` it over an existing regular non-symlink target; symlinks, directories and special files remain rejected. Move failure preserves the previous profile.
+- Exact a04 Actions: Process inventory #46711848854 PASS. Process umbrella #46711849145 FAILED at `scripts/check_process_lifecycle_integration.py` line 3050 because the static contract still required the previous `ln` publisher; its preceding AP shell regression completed PASS, including repeated refresh and injected move failure. This follow-up changes the source contract to require atomic move and the new refresh/failure assertions. XY-C1 #46711849261 was IN_PROGRESS at Build XY-C1 after the firmware input detector completed; await Build/TRX/artifact before claiming target-level validation.
+- Corrected static checker and shell regression are on the current follow-up commit; exact-head Process/XY-C1 reruns are pending.
+- Adbyby anti-AD cleanup and caller-level symlink/directory regression are closed: production SHA `31c2119a6cdcd7a3c16cc1e6f17f20f3b11877f2` is L3 VERIFIED with XY-C1 #46706984560 Build/TRX/artifact PASS; exact c0 Adbyby #46708817554, Process #46708817722 and AI docs #46708817642 PASS.
+- Next independent P1 work remains in `REFACTOR_ROADMAP.md` under broad RC startup-result propagation and independent service lifecycle/rollback coverage; do not repeat closed PPP, USB modem identity, DHCPv6 callback or Adbyby slices.
 
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
@@ -185,19 +180,11 @@
 
 ## Exact first action for the next GPT
 
-1. Read the live `main` SHA and poll the Adbyby config-stability, Process inventory and AI handoff workflows for the corrected caller-regression checkpoint. The prior exact Adbyby run #46708470541 failed at a double-escaped sentinel newline in the fixture; this commit corrects that test-only formatting error. Inspect exact-head results and logs.
-2. Finish polling XY-C1 run #46706984560 on production source SHA `31c2119a6cdcd7a3c16cc1e6f17f20f3b11877f2`. At checkpoint time it remained IN_PROGRESS. Require Build XY-C1, TRX verification and artifact upload all SUCCESS to claim Adbyby L3. The Process umbrella #46706984470 and other 31c host workflows listed above PASS.
-3. PPP reserved-o## Exact first action for the next GPT
-
-1. Poll exact-head Process lifecycle, Process inventory and AI handoff Actions for the AP relay atomic-refresh commit; inspect logs on any failure. The shell regression now checks repeated existing-target refresh and injected move failure, while retaining symlink/directory rejection.
-2. Check whether XY-C1 firmware validation triggered for the `ap_script.sh` source change. If present, require Build, TRX verification and artifact upload all PASS before claiming L3 for the AP relay production script. If no XY-C1 workflow was triggered, leave target-build status unverified.
+1. Poll exact-head Process inventory, Process lifecycle umbrella and XY-C1 workflows after the static-checker follow-up. The prior umbrella #46711849145 failed only at the stale `ln` assertion; the AP shell test itself passed. Inspect exact-head results and logs.
+2. XY-C1 #46711849261 had reached Build XY-C1 on source SHA `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2`; require Build, TRX verification and artifact upload all PASS before claiming AP relay L3. If this run fails or is skipped, record the real conclusion; no hardware L4 claim.
 3. Adbyby anti-AD production changes are L3 VERIFIED on `31c2119a6cdcd7a3c16cc1e6f17f20f3b11877f2`; exact c0 host regressions (Adbyby #46708817554, Process inventory #46708817722, AI docs #46708817642) PASS. PPP tokenization `6652aac33d0a48981c09771b34a3e8a59de5a7cc`, USB modem identity `66acf84a3035812be001469ae00a4689887365f5`, and DHCPv6 callback I/O `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa` are closed L3 slices; do not repeat.
 4. Continue an independent P1 item in `REFACTOR_ROADMAP.md` (broad RC startup-result propagation or independent service lifecycle rollback). Keep host regression, product Build/TRX/artifact and hardware L4 claims separate.
 5. Keep frozen backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify or delete it.
-
- update main with `force:false` and exact `expected_sha`.
-- Preserve security, architecture, compatibility, exact process identity, bounded waits and fail-closed UNKNOWN handling. Never publish partial multi-file commits or rewrite history.
-- Do not claim hardware L4 or a target-build result without exact-SHA evidence.
 
 # Cross-session execution mandate
 

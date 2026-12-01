@@ -1,3 +1,11 @@
+## 2026-12-01 — Align AP lifecycle checker with atomic refresh
+
+- Exact Process umbrella run #46711849145 on AP source SHA `a04f747aa7e3fa5e0afc26a5eb4f78631e0a1af2` failed in `scripts/check_process_lifecycle_integration.py` line 3050 because the static contract still required hard-link `ln` publication, while the corrected publisher intentionally uses same-filesystem atomic `mv -f`. The AP host test in the same run passed, including repeated existing-target refresh and injected move failure with last-good preservation.
+- Updated the static contract to require both duplicated publishers to use atomic move, reject symlink/non-regular destinations before publication, and cover refreshed content, injected failure and the renamed regression success message. No production source changed in this follow-up.
+- On the a04 source commit Process inventory #46711848854 passed; XY-C1 #46711849261 was still building when recorded. Follow-up exact-head Process/XY-C1 status pending.
+
+---
+
 ## 2026-12-01 — Fix AP relay daemon refresh of existing config
 
 - The embedded `sh_apauto` loop republishes `/tmp/ap2g5g` every 15 seconds, but `ap_publish_tmp_config()` previously refused every existing destination. Therefore, after initial safe publication, the daemon's first refresh failed and terminated the reconnect monitor; re-running setup could also fail when its sample already existed.
