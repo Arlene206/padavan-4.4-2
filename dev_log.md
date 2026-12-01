@@ -1,3 +1,8 @@
+## 2026-12-01 — Repair Adbyby per-client preflight test harness
+
+- Exact-head Adbyby run #46556593966 on `57d484906c5f6ee15d2bcc41f5f1e78cfa498b85` passed shell syntax and all existing regressions, then failed because the extracted helper lacked its required `ADBYBY_MAX_STATIC_IP_RULES` constant. After moving the preflight to `add_rule()`, run #46556798913 on `aa6d047d8fddd717d4f76734f519d0ca5700bc5c` passed the existing suites but failed the new test because several negative cases still called the renamed `expect_ip_rule_failure` helper.
+- The harness now provides the 64-entry cap (also pinned to 64 in the production source checker) and consistently invokes `expect_add_rule_failure`. The regression continues to drive `add_rule()` and asserts that rejected/missing NVRAM snapshots produce no iptables/ipset mutations. Exact-head rerun pending.
+
 ## 2026-12-01 — Replay the last committed MTK bridge/VLAN policy after failed transitions
 
 - A partial bridge transition previously left mixed switch state and only kept WAN PHYs down. Added a best-effort rollback executor: temporarily replace requested VLAN rules with last committed `g_vlan_rule[]`, restore prior bridge-mode/B-WAN state, reapply prior port masks, force previous VLAN/IGMP/MLD mode, then reinstate requested rules so the failed change remains retryable.

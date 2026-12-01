@@ -15,6 +15,9 @@ sed -n \
     "$source_file" > "$functions_file"
 . "$functions_file"
 
+# Keep this test cap synchronized with the production source contract.
+ADBYBY_MAX_STATIC_IP_RULES=64
+
 PROG_PATH="$test_dir/adbyby"
 mkdir -p "$PROG_PATH"
 ipt_n='iptables -t nat'
@@ -67,13 +70,13 @@ expect_add_rule_failure 47 'NVRAM count read failure'
 # Malformed and excessive counts must be rejected before any firewall rule is created.
 ADBYBY_TEST_COUNT_STATUS=0
 ADBYBY_TEST_COUNT_VALUE=64x
-expect_ip_rule_failure 22 'malformed rule count'
+expect_add_rule_failure 22 'malformed rule count'
 ADBYBY_TEST_COUNT_VALUE=-1
-expect_ip_rule_failure 22 'negative rule count'
+expect_add_rule_failure 22 'negative rule count'
 ADBYBY_TEST_COUNT_VALUE=65
-expect_ip_rule_failure 22 'rule count above the UI limit'
+expect_add_rule_failure 22 'rule count above the UI limit'
 ADBYBY_TEST_COUNT_VALUE=999999999999999999999999999999
-expect_ip_rule_failure 22 'overflowing rule count'
+expect_add_rule_failure 22 'overflowing rule count'
 
 # The UI maximum remains accepted, and leading zeroes are normalized safely.
 ADBYBY_TEST_COUNT_VALUE=00064
@@ -89,6 +92,6 @@ ADBYBY_TEST_COUNT_STATUS=47
 adbyby_read_static_ip_rules_count || fail 'disabled per-client policy read the table'
 [ "$adbyby_static_ip_rules_count" = 0 ] || fail 'disabled per-client policy did not produce zero rows'
 adbyby_ip_x=2
-expect_ip_rule_failure 22 'invalid per-client selector'
+expect_add_rule_failure 22 'invalid per-client selector'
 
 echo 'Adbyby per-client NVRAM count bounds and fail-closed firewall preflight: PASS'
