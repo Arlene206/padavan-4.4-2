@@ -6,18 +6,18 @@
 - Frozen backup branch backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only and untouched.
 - Startup protocol and handoff recovery are complete. Continue on main with complete-tree atomic commits; no side branches, PRs or force pushes.
 - The latest docs-only main SHA b2eb1cf927a9595b683b20344adcfe16f1d27aa4 passed AI handoff contract #46568774982. Its MiniUPnP UDP #46568774973, NFQUEUE #46568775057, select bounds #46568775106 and 802.1x #46568774963 checks also passed.
-- The production p910nd change below is pending its exact-head p910nd regression, AI handoff and XY-C1 checks at commit creation.
+- The first exact-head p910nd run #46569724078 failed in the new integration fixture: the planted symlink used p9100, but LOCKFILE formats as /p910%cd and resolves to p9100d. The test now targets the real lock path and the checker pins this mapping. The fixture correction is pending exact-head reruns.
 
 ## Active task — p910nd inetd one-job result propagation
 
 - Found that one_job() was declared void and discarded the result of get_lock(), copy_stream() and close(lp). The top-level main() then returned 0 for every inetd-mode job, including singleton-lock refusal, failed printer writes and close errors. This hid failures from inetd/supervisors and falsely reported successful printing.
 - one_job() now returns failure for lock acquisition, stream transfer or printer-close failure, preserving the first meaningful errno across logging and cleanup. The inetd dispatch maps that result to process exit status 1; standalone server behavior is unchanged.
 - Added a real integration regression: execute p910nd in inetd mode with a connected TCP socket on stdin, isolate the lock directory under the test temp directory, verify a planted lock symlink produces nonzero status, verify /dev/null printing succeeds, and verify /dev/full write failure produces nonzero status. This tests the real dispatcher rather than a policy-only surrogate.
-- The existing p910nd workflow already path-filters the changed source, test script and checker for push and PR; the new integration cases run in that workflow.
+- The existing p910nd workflow already path-filters the changed source, test script and checker for push and PR; the new integration cases run in that workflow. The initial integration job #142377553366 failed only at the incorrect symlink fixture path; no source compile or sanitizer failure was reported.
 
 ## Verification boundary
 
-- Parent b2eb1cf927a9595b683b20344adcfe16f1d27aa4: AI handoff #46568774982 PASS; MiniUPnP UDP #46568774973, MiniUPnP NFQUEUE #46568775057, MiniUPnP select descriptor bounds #46568775106 and 802.1x event-loop #46568774963 PASS.
+- Parent b2eb1cf927a9595b683b20344adcfe16f1d27aa4: AI handoff #46568774982 PASS; MiniUPnP UDP #46568774973, MiniUPnP NFQUEUE #46568775057, MiniUPnP select descriptor bounds #46568775106 and 802.1x event-loop #46568774963 PASS. On p910nd commit a4fe63c952aeec358d1e07b706663b6a963f8af5, AI handoff #46569724104 PASS; p910nd #46569724078 failed at the fixture path mismatch (symlink path p9100 versus actual p9100d). The exact-head XY-C1 run #46569724153 was in progress at last poll.
 - UDPXY production source SHA 0573eefb859135f4af9c1d2af2a3566638d4a621: UDPXY select-fd #46568436797 PASS, UDPXY status send #46568436535 PASS, Process inventory #46568436741 PASS. AI handoff was repaired on docs-only descendants; exact current-main handoff #46568774982 PASS.
 - XY-C1 #46568436559 for UDPXY source SHA 0573eefb859135f4af9c1d2af2a3566638d4a621 was still in progress at last poll: Build XY-C1 job #142373199312 active, TRX verification and artifact upload pending. Do not claim L3 until those stages complete on the exact source SHA.
 - Shared waitfor ancestor 1595ec5eca0e2253c52d58e6e766d146c4a865d2: Process #46566913337 and AI #46566912969 PASS. Descendant XY-C1 on 805c5e7032eb3a4b4351b2700e08d862c62e51b8, run #46567476963, later PASS including Build/TRX/artifact.
@@ -26,7 +26,7 @@
 
 ## Exact first action for the next GPT
 
-1. Refresh live main and inspect the exact-head p910nd bidirectional SIGPIPE workflow, including the new inetd integration test. If it fails, inspect the failing job log and fix the concrete cause.
+1. Refresh live main and inspect the exact-head p910nd bidirectional SIGPIPE workflow, including the corrected p9100d lock-symlink fixture. If it fails again, inspect the failing step and repair the concrete issue.
 2. Inspect exact-head AI handoff and XY-C1 Actions. Require Build XY-C1, TRX verification and artifact upload on the exact production SHA before recording L3.
 3. Re-poll UDPXY XY-C1 #46568436559 on its own source SHA; do not infer its completion from the later docs-only main head or the already-passing 805c firmware run.
 

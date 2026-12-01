@@ -1,3 +1,8 @@
+## 2026-12-01 — Correct p910nd inetd integration lock fixture
+
+- Exact-head p910nd run #46569724078 failed at the first new integration assertion because the fixture planted a symlink at p9100, while production LOCKFILE is formatted as /p910%cd and resolves to p9100d. The source change compiled and the pre-existing GNU89/Werror/ASan/UBSan policy binary passed before that assertion.
+- Changed the test fixture to target p9100d and added a source/checker contract tying the path to the production LOCKFILE format. Exact-head p910nd and AI checks are pending after this test-only correction; XY-C1 #46569724153 on source commit a4fe63c952aeec358d1e07b706663b6a963f8af5 was still in progress at last poll.
+
 ## 2026-12-01 — Propagate p910nd inetd job failures
 
 - one_job() returned void and main() always exited 0 in inetd mode, even when the singleton lock could not be acquired, the accepted stream failed to print, or closing the printer failed. This incorrectly advertised failed print jobs as successful to inetd/supervisors.

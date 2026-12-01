@@ -415,4 +415,8 @@ for marker in (
 ):
     assert marker in integration_script, marker
 
+
+TEST_SCRIPT = (ROOT / "scripts/test_p910nd_sigpipe.sh").read_text()
+assert '"/p910%cd"' in SOURCE
+assert 'lock_path = os.path.join(lock_dir, "p9100d")' in TEST_SCRIPT
 print("p910nd version exit, inetd status, bidirectional SIGPIPE, stream-I/O and PID publication source contract: PASS")

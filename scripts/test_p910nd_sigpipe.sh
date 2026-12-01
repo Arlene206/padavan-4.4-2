@@ -52,7 +52,7 @@ import subprocess
 import sys
 
 binary, lock_dir = sys.argv[1:3]
-lock_path = os.path.join(lock_dir, "p9100")
+lock_path = os.path.join(lock_dir, "p9100d")
 
 
 def run_job(printer):
