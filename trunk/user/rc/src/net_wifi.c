@@ -140,14 +140,15 @@ wireless_guest_rollback_detach_bridge(void *context)
 
 	if (!rollback || !rollback->bridge_ifname)
 		return -EINVAL;
-	status = br_add_del_if(IFNAME_BR, rollback->bridge_ifname, 0);
+	status = wireless_guest_bridge_detach_status(
+		br_add_del_if(IFNAME_BR, rollback->bridge_ifname, 0));
 	if (!rollback->alternate_bridge_ifname ||
 	    strcmp(rollback->bridge_ifname, rollback->alternate_bridge_ifname) == 0)
 		return status;
 
 	/* Attempt both possible memberships even if the first inventory fails. */
-	alternate_status = br_add_del_if(
-		IFNAME_BR, rollback->alternate_bridge_ifname, 0);
+	alternate_status = wireless_guest_bridge_detach_status(
+		br_add_del_if(IFNAME_BR, rollback->alternate_bridge_ifname, 0));
 	return status != 0 ? status : alternate_status;
 }
 

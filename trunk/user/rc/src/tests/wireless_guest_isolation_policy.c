@@ -191,6 +191,16 @@ test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness(void)
 }
 
 static void
+test_absent_guest_bridge_port_cleanup_is_idempotent(void)
+{
+	assert(wireless_guest_bridge_detach_status(0) == 0);
+	/* SIOCGIFINDEX reports -ENODEV when this candidate port is absent. */
+	assert(wireless_guest_bridge_detach_status(-ENODEV) == 0);
+	assert(wireless_guest_bridge_detach_status(-EIO) == -EIO);
+	assert(wireless_guest_bridge_detach_status(-EACCES) == -EACCES);
+}
+
+static void
 test_rt_rollback_bridge_plan_covers_unknown_mode(void)
 {
 	unsigned int mask = 0U;
@@ -297,6 +307,7 @@ main(void)
 	test_interface_flag_read_errors_are_not_reported_as_down();
 	test_unknown_guest_link_state_still_requests_down();
 	test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness();
+	test_absent_guest_bridge_port_cleanup_is_idempotent();
 	test_rt_rollback_bridge_plan_covers_unknown_mode();
 	test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps();
 	test_startup_rollback_tracks_only_interfaces_started_here();

@@ -210,4 +210,16 @@ wireless_guest_isolation_status_rollback(
 	return wireless_guest_isolation_status_result(status);
 }
 
+
+/*
+ * br_add_del_if() returns -ENODEV when a candidate guest bridge port does
+ * not exist. A nonexistent netdev cannot be a bridge member, so that cleanup
+ * request is already satisfied; preserve all other cleanup errors.
+ */
+static inline int
+wireless_guest_bridge_detach_status(int status)
+{
+	return status == -ENODEV ? 0 : status;
+}
+
 #endif /* WIRELESS_GUEST_ISOLATION_POLICY_H */
