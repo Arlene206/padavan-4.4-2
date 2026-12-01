@@ -41,8 +41,14 @@ ad_start = shadowsocks.index("start_AD() {")
 ad_end = shadowsocks.index("\n}\n", ad_start)
 ad_body = shadowsocks[ad_start:ad_end]
 ad_guard = ad_body.index("/sbin/dnsmasq_dom_dir.sh")
-ad_download = ad_body.index("ss_adblock_input=$(mktemp")
-assert ad_guard < ad_download
+ad_stage = ad_body.index("ss_create_private_stage_dir /tmp shadowsocks-adblock-download")
+ad_download = ad_body.index('ss_adblock_input="$ss_adblock_stage_dir/adblock.download"')
+ad_curl = ad_body.index('if curl -fsS -o "$ss_adblock_input"')
+ad_publish = ad_body.index('if ss_publish_adblock_config "$ss_adblock_input" "$ss_adblock_output"')
+ad_cleanup = ad_body.rindex('ss_cleanup_private_stage_dir "$ss_adblock_stage_dir" adblock.download')
+assert ad_guard < ad_stage < ad_download < ad_curl < ad_publish < ad_cleanup
+assert "ss_cleanup_private_stage_dir" in ad_body
+assert "mktemp" not in ad_body
 assert "mkdir -p /tmp/dnsmasq.dom" not in ad_body
 
 lua_text = gfwcreate.replace("\r\n", "\n")
