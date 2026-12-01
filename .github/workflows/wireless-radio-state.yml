@@ -629,6 +629,7 @@ jobs:
           rt_rollback = function_body(source, "wireless_guest_rt_ap_rollback(")
           assert "get_ap_mode_status(&is_ap_mode)" in rt_rollback
           assert "wireless_guest_rt_bridge_cleanup_mask(" in rt_rollback
+          assert "wireless_guest_rt_interface_ifname()" in rt_rollback
           rt_bridge = function_body(source, "wireless_guest_rt_bridge_ifname(int is_ap_mode)")
           assert "if (!is_ap_mode)" in rt_bridge and "IFNAME_INIC_GUEST_VLAN" in rt_bridge
 

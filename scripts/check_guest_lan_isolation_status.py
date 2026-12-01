@@ -201,6 +201,7 @@ rt_rollback = function_body(wifi, "static void\nwireless_guest_rt_ap_rollback(")
 assert "get_ap_mode_status(&is_ap_mode)" in rt_rollback
 assert "wireless_guest_rt_bridge_cleanup_mask(" in rt_rollback
 assert "IFNAME_2G_GUEST" in rt_rollback and "IFNAME_INIC_GUEST_VLAN" in rt_rollback
+assert "wireless_guest_rt_interface_ifname()" in rt_rollback
 rt_interface = function_body(wifi, "wireless_guest_rt_interface_ifname(void)")
 assert "return IFNAME_INIC_GUEST;" in rt_interface
 assert "return IFNAME_2G_GUEST;" in rt_interface
@@ -208,7 +209,6 @@ boot_rollback = function_body(wifi, "wireless_guest_init_bridge_fail_closed(int 
 assert "wireless_guest_startup_rollback_candidate(" in boot_rollback
 assert "rt_guest_was_up, rt_guest_start_attempted" in boot_rollback
 assert "wl_guest_was_up, wl_guest_start_attempted" in boot_rollback
-assert "wireless_guest_rt_interface_ifname()" in boot_rollback
 restart_isolation = function_body(wifi, "int\nrestart_guest_lan_isolation(void)")
 assert "const char *rt_ifname_ap = wireless_guest_rt_interface_ifname();" in restart_isolation
 assert "wireless_guest_interface_state_checked(rt_ifname_ap," in restart_isolation
