@@ -369,13 +369,57 @@ get_ro_table_fwmark() {
 }
 
 set_config() {
-#  log "set_config()"
-  local TMP="/tmp/${INTERFACE}.tmp.conf"
-  
-  echo -e "$WG_CONFIG" > "$TMP"
-  #log "Configuring interface $INTERFACE..."
-  cmd "wg setconf "$INTERFACE" $TMP" || die "Unable to set configuration $TMP. Program Terminated."
-  rm -f "$TMP"
+# log "set_config()"
+  local TMP_DIR TMP OLD_UMASK TRY
+
+  # mktemp is not enabled in the router BusyBox configuration. Create a
+  # private directory with mkdir's exclusive-create semantics instead.
+  OLD_UMASK=$(umask)
+  umask 077
+  TRY=0
+  TMP_DIR=""
+  while [ "$TRY" -lt 32 ]; do
+    TMP_DIR="/tmp/wg-quick.$$.$TRY"
+    if mkdir "$TMP_DIR" 2>/dev/null; then
+      break
+    fi
+    TMP_DIR=""
+    TRY=$((TRY + 1))
+  done
+
+  if [ -z "$TMP_DIR" ]; then
+    umask "$OLD_UMASK"
+    die "Unable to create private temporary directory for WireGuard configuration"
+    return 1
+  fi
+  if ! chmod 700 "$TMP_DIR"; then
+    rmdir "$TMP_DIR" 2>/dev/null
+    umask "$OLD_UMASK"
+    die "Unable to secure private temporary directory for WireGuard configuration"
+    return 1
+  fi
+
+  TMP="$TMP_DIR/setconf"
+  if ! printf '%b\n' "$WG_CONFIG" > "$TMP" || ! chmod 600 "$TMP"; then
+    rm -f "$TMP"
+    rmdir "$TMP_DIR" 2>/dev/null
+    umask "$OLD_UMASK"
+    die "Unable to stage private WireGuard configuration"
+    return 1
+  fi
+  umask "$OLD_UMASK"
+
+  if ! cmd "wg setconf \"$INTERFACE\" \"$TMP\""; then
+    rm -f "$TMP"
+    rmdir "$TMP_DIR" 2>/dev/null
+    die "Unable to set WireGuard configuration from private temporary file"
+    return 1
+  fi
+
+  if ! rm -f "$TMP" || ! rmdir "$TMP_DIR"; then
+    die "Unable to remove private temporary WireGuard configuration"
+    return 1
+  fi
 }
 
 save_config() {

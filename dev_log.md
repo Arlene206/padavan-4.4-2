@@ -1,3 +1,10 @@
+## 2026-12-01 — Protect WireGuard private-key staging from /tmp symlink and disclosure attacks
+
+- `wg-quick.sh:set_config()` placed the complete stripped WireGuard configuration (including `PrivateKey`) at predictable `/tmp/${INTERFACE}.tmp.conf` with the inherited umask and truncating redirection. A permissive mode exposed private-key data to other local users; a pre-planted symlink in world-writable `/tmp` could redirect the root write.
+- Target BusyBox disables `CONFIG_MKTEMP`. Use atomic PID-scoped `mkdir` candidates instead, under `umask 077`; enforce a 0700 directory and 0600 file, fail closed after 32 collisions, and remove staged data on both setconf success and failure.
+- Added a shell regression that extracts and executes the actual production function, verifies symlink-collision handling, permissions, umask restoration, failure cleanup and exhaustion behavior. Added a dedicated host workflow and an XY-C1 production-input trigger for `wg-quick.sh`. Exact-head host/Process/AI/XY-C1 results are pending on the containing main commit; no L3/L4 claim yet.
+- IGMPproxy source compile correction remains separately tracked: exact host workflow #46584612451 PASS on `66936d135407f8c03bdcbdcc4fce07db37756472`; XY-C1 #46584612497 was IN_PROGRESS at last observation. AI handoff checkpoint #46584832918 PASS on docs descendant `7a7e2c429eca634b74fb93aa303d5b352c9da827`.
+
 ## 2026-12-01 — Correct IGMPproxy buildIfVc declaration and compile the patched daemon
 
 - Exact XY-C1 run #46582206402 on `c786c0327c412a3d6a2588d434037778a33a4b98` failed in Build XY-C1: patch 101 added an `int buildIfVc(void)` declaration but left upstream's `void buildIfVc(void)`, producing conflicting declarations in `igmpproxy.h`; TRX and artifact steps were skipped. Later checker-only commits did not change this production patch.

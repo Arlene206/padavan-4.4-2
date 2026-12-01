@@ -127,6 +127,7 @@ on:
       - "trunk/user/scripts/tests/storage_app_start_status.sh"
       - "trunk/user/adbyby/adbyby.sh"
       - "trunk/user/zerotier/**"
+      - "trunk/user/wg-quick/src/wg-quick.sh"
       - "trunk/user/pppoe/detect.sh"
       - "trunk/user/pppoe/tests/detect_status.sh"
       - "trunk/user/pppoe/mwan.sh"

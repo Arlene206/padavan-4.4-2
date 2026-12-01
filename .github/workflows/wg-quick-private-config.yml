@@ -1,0 +1,27 @@
+name: WireGuard private configuration staging security
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/wg-quick-private-config.yml"
+      - "trunk/user/wg-quick/src/wg-quick.sh"
+      - "trunk/user/wg-quick/tests/wg_quick_private_config.sh"
+      - "trunk/configs/boards/busybox.config"
+  pull_request:
+    paths:
+      - ".github/workflows/wg-quick-private-config.yml"
+      - "trunk/user/wg-quick/src/wg-quick.sh"
+      - "trunk/user/wg-quick/tests/wg_quick_private_config.sh"
+      - "trunk/configs/boards/busybox.config"
+permissions:
+  contents: read
+jobs:
+  wg-quick-private-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify shell syntax and private config staging
+        run: |
+          set -eu
+          bash -n trunk/user/wg-quick/src/wg-quick.sh
+          sh trunk/user/wg-quick/tests/wg_quick_private_config.sh

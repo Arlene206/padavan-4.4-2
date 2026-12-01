@@ -19,7 +19,14 @@
 - Regression fixtures cover non-root exact-argv impostors, missing status metadata, and no-signal behavior.
 - On exact descendant SHA `06f05488fba4c02565909d2532a0be2a55e74d65`: FRP lifecycle #46579807247 PASS, Process inventory #46579807355 PASS, AI handoff #46579807012 PASS, and XY-C1 #46579807194 PASS including Build, TRX and artifact upload. No physical-router L4 claim.
 
-## Active task — Verify the IGMPproxy target firmware build
+## Active task — Protect WireGuard private configuration staging
+
+- `trunk/user/wg-quick/src/wg-quick.sh:set_config()` previously wrote the full stripped WireGuard configuration, including `PrivateKey`, to predictable `/tmp/${INTERFACE}.tmp.conf` using the inherited umask and normal truncating redirection. This exposed private key material to other local users under a permissive umask and allowed a pre-created symlink in world-writable `/tmp` to redirect a privileged write.
+- The router BusyBox configuration explicitly disables `CONFIG_MKTEMP`, so do not depend on the host `mktemp` applet. The implementation now creates one of 32 PID-scoped private directories with atomic `mkdir`, keeps `umask 077` during creation, enforces directory mode 0700 and file mode 0600, fails closed on collisions/creation errors, and removes the staged file/directory on both success and `wg setconf` failure.
+- Regression extracts and executes the actual production `set_config()` function. It plants a symlink at the first predictable candidate, verifies the code selects a fresh private directory, checks 0700/0600 permissions and umask restoration, verifies cleanup on success and command failure, and proves all-candidate collision fails without modifying the symlink target.
+- The dedicated `wg-quick-private-config.yml` workflow covers the source, regression and BusyBox applet configuration. The XY-C1 workflow now watches the production `wg-quick.sh` input; XY-C1 includes WireGuard and wg-quick in the firmware package selection.
+
+
 
 - The production compile defect was fixed on `66936d135407f8c03bdcbdcc4fce07db37756472`: patch 101 now replaces upstream's `void buildIfVc(void)` prototype with `int buildIfVc(void)` instead of inserting a conflicting second declaration. The checker pins that exact replacement.
 - Dedicated IGMPproxy push run #46584612451 PASS on the product-source SHA `66936d135407f8c03bdcbdcc4fce07db37756472`, including checksum-pinned patch application, autoreconf/configure, compilation of the patched production `src/igmpproxy`, GNU89 ASan/UBSan boundary tests and the source-contract checker.
@@ -28,15 +35,18 @@
 
 ## Verification boundary
 
-- The source-patch correction and production host compile are verified by exact IGMPproxy run #46584612451 PASS on `66936d135407f8c03bdcbdcc4fce07db37756472`.
-- XY-C1 run #46584612497 for that same product-source SHA is IN_PROGRESS at the last check. Do not infer target success from the host build; require its Build, TRX verification and artifact upload steps to pass before claiming L3.
-- No IGMPproxy router runtime, multicast forwarding or hardware L4 result is claimed.
+- The preceding IGMPproxy fix is verified at L2: dedicated exact-head run #46584612451 PASS on product-source SHA `66936d135407f8c03bdcbdcc4fce07db37756472`, including checksum-pinned patch application, autoreconf/configure and compilation of the patched upstream daemon, plus GNU89 ASan/UBSan tests and the source contract.
+- AI handoff documentation run #46584832918 PASS on docs checkpoint SHA `7a7e2c429eca634b74fb93aa303d5b352c9da827`.
+- XY-C1 run #46584612497 for IGMPproxy source SHA `66936d135407f8c03bdcbdcc4fce07db37756472` was IN_PROGRESS at last observation. It is a prior source SHA; require the XY-C1 run on the current WireGuard source commit for final Build/TRX/artifact evidence of both changes. If the earlier run later reports failure, inspect it rather than silently ignoring it.
+- The new WireGuard regression, process-inventory check and AI handoff check have not yet run on the current source commit. The XY-C1 push path has been extended to include `wg-quick.sh`; require its exact-head Build, TRX verification and artifact upload for L3.
+- No WireGuard tunnel runtime, private-key rotation, router runtime or hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and inspect exact-SHA XY-C1 run #46584612497 for product-source SHA `66936d135407f8c03bdcbdcc4fce07db37756472`. If it failed, inspect the exact build-job log and repair; if it passed, verify Build, TRX and artifact upload before closing this slice.
-2. The dedicated IGMPproxy production host compile #46584612451 already PASS; do not repeat it unless its inputs change.
-3. Continue another independent userland stability/security fix while XY-C1 is pending; do not repeat the completed NFS, FRP or RStats work.
+1. Refresh live `main` and inspect the exact-SHA WireGuard private-config workflow, Process inventory, AI handoff and XY-C1 runs for the source commit containing this slice.
+2. If the private-config regression fails, inspect its exact job output. For a failed XY-C1 run, inspect the exact cross-build log; require Build, TRX verification and artifact upload on the same source SHA before claiming L3.
+3. Also resolve IGMPproxy XY-C1 run #46584612497 if it is still relevant; do not infer its result from the host pass. Then continue another independent userland stability/security fix.
+
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 
