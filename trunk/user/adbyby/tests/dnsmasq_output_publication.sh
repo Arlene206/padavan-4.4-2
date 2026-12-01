@@ -26,6 +26,8 @@ nvram()
 	case "$1:$2" in
 		get:block_ios) printf '%s\n' "$block_ios" ;;
 		get:block_douyin) printf '%s\n' "$block_douyin" ;;
+		get:adbybyip_ip_x0) printf '%s\n' '192.0.2.10' ;;
+		get:adbybyip_ip_road_x0) printf '%s\n' '2' ;;
 		*) return 1 ;;
 	esac
 }
@@ -41,6 +43,26 @@ grep -qx 'address=/api.amemv.com/0.0.0.0' "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.dou
 grep -qx 'ipset=/wan.example/adbyby_wan' "$WAN_FILE" || fail "WAN-domain rule is wrong"
 grep -qx "conf-dir=$ADBYBY_DNSMASQ_AD_DIR" "$ADBYBY_HOSTS_CONFIG_FILE" || fail "managed include is missing"
 grep -qx 'server=1.1.1.1' "$ADBYBY_HOSTS_CONFIG_FILE" || fail "unrelated DNSMasq config was lost"
+
+# Exercise the actual per-client Plus+ caller while global mode is different.
+adbyby_static_ip_rules_count=1
+wan_mode=2
+ipt_n="iptables -t nat"
+ipset() { :; }
+iptables() { :; }
+adbyby_refresh_blockip_set() { :; }
+ip_rule || fail "per-client Plus+ rule failed to publish its WAN fragment"
+grep -qx 'ipset=/wan.example/adbyby_wan' "$WAN_FILE" || fail "per-client Plus+ fragment is wrong"
+wan_mode=1
+
+wan_sentinel="$test_root/per-client-wan.sentinel"
+printf 'per-client-sentinel\n' > "$wan_sentinel"
+rm -f "$WAN_FILE"
+ln -s "$wan_sentinel" "$WAN_FILE"
+if adbyby_publish_wan_dnsmasq_fragment; then fail "per-client WAN symlink was accepted"; fi
+[ -L "$WAN_FILE" ] || fail "per-client WAN symlink was replaced"
+[ "$(cat "$wan_sentinel")" = per-client-sentinel ] || fail "per-client WAN symlink target was modified"
+rm -f "$WAN_FILE"
 
 test_symlink_rejected()
 {

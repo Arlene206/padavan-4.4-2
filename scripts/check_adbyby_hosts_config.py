@@ -99,6 +99,7 @@ publisher = function_body(source, "adbyby_publish_started_service")
 add_rule = function_body(source, "add_rule")
 static_ip_count = function_body(source, "adbyby_read_static_ip_rules_count")
 ip_rule = function_body(source, "ip_rule")
+wan_fragment = function_body(source, "adbyby_publish_wan_dnsmasq_fragment")
 refresh_match = re.search(r"(?ms)^adbyby_refresh_managed_rules\(\)[ \t]*\n\((.*?)^\)", source)
 if not refresh_match:
     fail("missing subshell function adbyby_refresh_managed_rules()")
@@ -458,6 +459,12 @@ require("if ! anti_ad; then" in add_dns and
         "optional anti-AD failures may continue only after the persistent include path is absent")
 require("rm -f /etc/storage/dnsmasq-adbyby.d/*" not in del_dns,
         "stop cleanup must not unconditionally delete the anti-AD last-good file")
+require("adbyby_publish_wan_dnsmasq_fragment" in ip_rule and ' > "$WAN_FILE"' not in ip_rule,
+        "per-client Plus+ rules must not redirect root writes into the persistent WAN DNSMasq file")
+require("adbyby_dnsmasq_output_is_replaceable" in wan_fragment and
+        "adbyby_publish_dnsmasq_stage" in wan_fragment and
+        "adbyby_discard_dnsmasq_stage" in wan_fragment,
+        "per-client Plus+ WAN fragment must use no-follow validation and private atomic staging")
 for marker in ("http_redirect", "malformed", "bad_label", "empty", "missing CA bundle",
                "destination symlink", "anti-AD wrapper accepted a failed unlink",
                "failed unlink did not preserve the symlink fixture",

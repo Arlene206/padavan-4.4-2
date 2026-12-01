@@ -1192,7 +1192,7 @@ ip_rule()
 				2)
 					ipset -! -N adbyby_wan hash:ip || return 1
 					$ipt_n -A ADBYBY -m set --match-set adbyby_wan dst -s "$ip" -p tcp -j REDIRECT --to-ports 8118 || return 1
-					awk '!/^$/&&!/^#/{printf("ipset=/%s/'"'"'\"adbyby_wan\"'"'"'\\n",$0)}' "$PROG_PATH/adhost.conf" > "$WAN_FILE" || return 1
+					adbyby_publish_wan_dnsmasq_fragment || return 1
 					logger -t "adbyby" "设置$ip走Plus+过滤。"
 					;;
 				*)
@@ -1252,6 +1252,26 @@ adbyby_discard_dnsmasq_stage()
 {
 	[ -n "$1" ] || return 0
 	rm -rf "$1"
+}
+
+# Per-client Plus+ routing needs the WAN ipset fragment even when global
+# routing mode is not Plus+. Never redirect into the persistent final path.
+adbyby_publish_wan_dnsmasq_fragment()
+{
+	mkdir -p "$ADBYBY_DNSMASQ_AD_DIR" || return 1
+	[ -d "$ADBYBY_DNSMASQ_AD_DIR" ] && [ ! -L "$ADBYBY_DNSMASQ_AD_DIR" ] || return 1
+	[ -f "$PROG_PATH/adhost.conf" ] && [ ! -L "$PROG_PATH/adhost.conf" ] || return 1
+	adbyby_dnsmasq_output_is_replaceable "$WAN_FILE" || return 1
+	adbyby_wan_stage_dir=$(mktemp -d "$ADBYBY_DNSMASQ_AD_DIR/.adbyby-config.XXXXXX") || return 1
+	if ! awk '!/^$/&&!/^#/{printf("ipset=/%s/'"'"'\"adbyby_wan\"'"'"'\\n",$0)}' "$PROG_PATH/adhost.conf" > "$adbyby_wan_stage_dir/03-adbyby-ipset.conf"; then
+		adbyby_discard_dnsmasq_stage "$adbyby_wan_stage_dir" || logger -t "adbyby" "无法清理WAN规则暂存目录。"
+		return 1
+	fi
+	if ! adbyby_publish_dnsmasq_stage "$adbyby_wan_stage_dir/03-adbyby-ipset.conf" "$WAN_FILE"; then
+		adbyby_discard_dnsmasq_stage "$adbyby_wan_stage_dir" || logger -t "adbyby" "无法清理WAN规则暂存目录。"
+		return 1
+	fi
+	adbyby_discard_dnsmasq_stage "$adbyby_wan_stage_dir"
 }
 
 add_dns()
