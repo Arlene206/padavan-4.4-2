@@ -1,3 +1,11 @@
+## 2026-12-01 — Scope the OpenVPN certificate-stage test assertion to the staged certificate
+
+- On test-only correction fabdbf81befedd0f3d890212786940f5202c25b5, exact OpenVPN workflow #46674364289 passed shell syntax and the static mktemp check, then failed with exit 67. The fake OpenSSL harness enforced a 0700 parent directory for every generated output; normal key generation writes ca.key directly in the current directory, so the test tried to stat a path that did not exist yet. This was a harness assertion bug, not a production failure.
+- Restricted the mode-0700 assertion to the generated certificate.pem inside the private signer staging directory. The actual product staging mode contract remains enforced, while key/CSR/DH creation continues using its existing independent permissions assertions.
+- AI handoff docs #46674364251 PASS on fabdbf81befedd0f3d890212786940f5202c25b5. Exact-head OpenVPN validation is pending for this correction. XY-C1 #46673329297 on production source 0c2b951b6caeaf9dec7d5a4672ea2584c3a6b2c3 remained at Build IN_PROGRESS after input detection PASS; TRX and artifact steps pending.
+
+---
+
 ## 2026-12-01 — Remove a comment false positive from the OpenVPN mktemp dependency check
 
 - OpenVPN signer transaction source/test baseline is 0c2b951b6caeaf9dec7d5a4672ea2584c3a6b2c3. Exact-head OpenVPN certificate permissions #46673329225 passed bash -n then failed the regression's static scan because it matched the full-line explanatory comment at openvpn-cert.sh:553, not a runnable mktemp command. The product source uses exclusive mkdir staging and has no mktemp dependency.

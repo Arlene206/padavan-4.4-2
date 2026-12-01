@@ -124,7 +124,9 @@ genrsa|ecparam|genpkey|req|x509)
 		shift
 	done
 	[ -n "$output" ] || exit 64
-	[ "$(stat -c '%a' "${output%/*}")" = "700" ] || exit 67
+	if [ "$command_name" = "x509" ] && [ "${output##*/}" = "certificate.pem" ]; then
+		[ "$(stat -c '%a' "${output%/*}")" = "700" ] || exit 67
+	fi
 	if [ "$command_name" = "x509" ] && [ -n "${MOCK_OPENSSL_REPLACE_TARGET:-}" ]; then
 		printf 'concurrent replacement\n' > "${MOCK_OPENSSL_REPLACE_TARGET}.replacement"
 		mv -f "${MOCK_OPENSSL_REPLACE_TARGET}.replacement" "$MOCK_OPENSSL_REPLACE_TARGET"
