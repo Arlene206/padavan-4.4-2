@@ -136,8 +136,9 @@ main(void)
 	assert(errno == EINTR);
 	assert(openvpn_secret_unlink_calls == 2U);
 	openvpn_secret_unlink_eintr_remaining = 0;
+	/* Failed stage removal now also fsyncs the pinned parent directory. */
 	assert(openvpn_secret_fsync_calls ==
-	       CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U);
+	       CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 2U);
 	openvpn_secret_fsync_eintr_remaining = 0;
 	read_exact(secret, "retry-user\nretry-password\n");
 	assert(count_staged_files(directory, "secret.tmp.") == 0);
