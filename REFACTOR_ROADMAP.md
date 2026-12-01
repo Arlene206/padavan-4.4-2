@@ -518,7 +518,7 @@ Current implementation checkpoint (2026-11-23):
 
 
 
-- Uploaded planet transaction cleanup follow-up: found an EXIT-trap registration gap if the pre-read of the previous NVRAM value failed after `.planet-import.*` creation. Cleanup now registers before the first fallible read, and rollback is gated on explicit publish/delete pending state; added NVRAM-get fault injection, preserving old file/NVRAM and upload, and checking no stage directory leaks. Exact-head verification pending.
+- P1 — ZeroTier planet import: EXIT rollback covers pre-read/publish failures; now make private-directory cleanup failure observable while retaining old file/NVRAM snapshots. Exact-head runtime validation pending.
 
 ## Priority queue
 - VERIFIED L2 — VSFTPD ptrace ECHILD PID reuse: ECHILD clears PID; other wait results preserve it. Runtime GNU89/ASan/UBSan + cleanup guard PASS (#46616480447, `41fc5b7`). XY-C1 L3 pending.

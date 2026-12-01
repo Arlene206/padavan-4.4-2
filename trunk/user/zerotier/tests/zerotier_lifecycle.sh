@@ -25,6 +25,7 @@ TEST_NVRAM_MOON_SET_FAIL_AFTER_WRITE=0
 TEST_NVRAM_MOON_SET_FAIL_ONCE=0
 TEST_NVRAM_MOON_COMMIT_FAIL_ONCE=0
 TEST_NVRAM_MOON_RM_FAIL_ONCE=0
+TEST_PLANET_IMPORT_RM_FAIL=0
 export TEST_NVRAM_SECRET_STATE TEST_NVRAM_PLANET_STATE TEST_NVRAM_GET_FAIL TEST_NVRAM_READ_FAIL_KEY TEST_NVRAM_MOONID_STATE TEST_NVRAM_MOON_ENABLE_STATE TEST_NVRAM_MOON_IP_STATE TEST_NVRAM_MOON_ID_STATE TEST_NVRAM_ID_STATE TEST_NVRAM_SET_FAIL TEST_NVRAM_COMMIT_FAIL
 TEST_KILL_LOG="$TEST_TMP/killall.log"
 TEST_SLEEP_LOG="$TEST_TMP/sleep.log"
@@ -140,6 +141,11 @@ rm() {
 		shift
 		/bin/rm -f "$1"
 		return 1
+	fi
+	if [ "${TEST_PLANET_IMPORT_RM_FAIL:-0}" = 1 ] && [ "$1" = "-rf" ]; then
+		case "$2" in
+			"$TEST_CONFIG"/.planet-import.*) return 1 ;;
+		esac
 	fi
 	if [ "$1" = "-rf" ]; then
 		printf 'rm:%s\n' "$*" >> "$TEST_ACTION_LOG"
@@ -1314,6 +1320,33 @@ unset -f mv
 	fail "failed planet publish deleted its upload"
 set -- "$TEST_CONFIG"/.planet-import.*
 [ ! -e "$1" ] || fail "failed planet publish rollback leaked its recovery directory"
+
+# A successful import must not report success when its private recovery
+# directory cannot be removed; preserve the old snapshot for manual recovery.
+printf 'old-cleanup-nvram' > "$TEST_NVRAM_PLANET_STATE"
+printf 'old-cleanup-file\n' > "$TEST_CONFIG/planet"
+printf 'cleanup-failure-upload\n' > "$TEST_TMP/planet-upload-cleanup"
+expected_cleanup_planet_nvram="$(base64 "$TEST_TMP/planet-upload-cleanup")"
+TEST_PLANET_IMPORT_RM_FAIL=1
+if zerotier_import_planet_file "$TEST_TMP/planet-upload-cleanup"; then
+	fail "planet import reported success after private transaction cleanup failed"
+fi
+TEST_PLANET_IMPORT_RM_FAIL=0
+[ "$(cat "$TEST_CONFIG/planet")" = "cleanup-failure-upload" ] ||
+	fail "cleanup failure incorrectly rolled back an already committed planet"
+[ "$(cat "$TEST_NVRAM_PLANET_STATE")" = "$expected_cleanup_planet_nvram" ] ||
+	fail "cleanup failure changed the committed NVRAM planet value"
+[ ! -e "$TEST_TMP/planet-upload-cleanup" ] ||
+	fail "successful commit with cleanup failure retained the upload source"
+set -- "$TEST_CONFIG"/.planet-import.*
+[ -d "$1" ] || fail "cleanup failure did not retain its private recovery directory"
+[ "$(cat "$1/planet.previous")" = "old-cleanup-file" ] ||
+	fail "cleanup failure did not preserve the previous planet snapshot"
+[ "$(cat "$1/planet.nvram.previous")" = "old-cleanup-nvram" ] ||
+	fail "cleanup failure did not preserve the previous NVRAM snapshot"
+rm -rf "$1"
+set -- "$TEST_CONFIG"/.planet-import.*
+[ ! -e "$1" ] || fail "test cleanup left the retained recovery directory"
 
 umask "$saved_umask"
 

@@ -265,8 +265,10 @@ require('mktemp -d "$config_path/.planet-import.XXXXXX"' in planet_import_body a
         'planet.nvram.previous' in planet_import_body and
         'printf \'%s\' "$zt_planet_old_value" > "$zt_planet_import_dir/planet.nvram.previous"' in planet_import_body and
         'zt_planet_preserve_backup=1' in planet_import_body and
-        'ln -f "$zt_planet_backup" "$zt_planet_target"' in planet_import_body,
-        "uploaded planet import must retain old file/NVRAM state on failure and safely restore hard links")
+        'ln -f "$zt_planet_backup" "$zt_planet_target"' in planet_import_body and
+        'exit "$zt_planet_exit_status"' in planet_import_body and
+        'return "$zt_planet_exit_status"' not in planet_import_body,
+        "uploaded planet import must retain rollback state and propagate EXIT-trap cleanup failures")
 require('if ! zerotier_import_planet_file "$PLANET"; then' in start_instance_body and
         'if [ -L "$PLANET" ]' in start_instance_body and
         'cp -f $PLANET $config_path/planet' not in start_instance_body and
@@ -280,6 +282,10 @@ for marker in ("uploaded planet contents were not published",
                "planet NVRAM recovery snapshot was not private",
                "failed planet publish changed NVRAM",
                "failed planet publish rollback leaked its recovery directory",
+               "planet import reported success after private transaction cleanup failed",
+               "cleanup failure did not retain its private recovery directory",
+               "cleanup failure did not preserve the previous planet snapshot",
+               "cleanup failure did not preserve the previous NVRAM snapshot",
                "failed NVRAM read leaked the private import directory",
                "planet import published a file that differs from the pre-encoding upload snapshot",
                "planet import NVRAM does not encode the published snapshot"):

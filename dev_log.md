@@ -1,3 +1,10 @@
+## 2026-12-01 — Propagate ZeroTier planet import EXIT cleanup failures
+
+- `zerotier_planet_import_cleanup()` correctly changed its return status when private `.planet-import.*` removal failed, but calling it as an EXIT trap did not propagate that return value: POSIX shell retains the original exit status unless the trap exits explicitly. A successful file/NVRAM publication could therefore return success while leaving the private recovery directory behind.
+- The EXIT handler now executes `exit "$zt_planet_exit_status"`. Added a regression that faults only the final private-directory `rm -rf`, requires a nonzero import result, checks the already-committed file/NVRAM remain paired, and confirms old snapshots remain in the retained private recovery directory. The static checker locks the EXIT-status contract.
+- Parent main `6a6e1af5b40acd483a19306594b5c4cd195d11d3`; exact-head ZeroTier/AI/Process/NVRAM/XY-C1 Actions pending. No L3/L4 claim.
+---
+
 ## 2026-12-01 — Record the VSFTPD L2 pass and current XY-C1 boundary
 
 - VSFTPD ptrace ECHILD ownership regression #46616480447, Process inventory #46616480619 and NVRAM audit #46616481327 PASS on production/test SHA `41fc5b70a2d630cb89f870d2026e96ea24177bd9`.

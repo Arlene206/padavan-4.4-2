@@ -93,25 +93,26 @@
 
 ## Active task
 
-### Continue P1 stability work after the VSFTPD ptrace L2 fix
+### Report ZeroTier planet transaction-directory cleanup failures
 
-- VSFTPD ptrace ECHILD PID-ownership regression is VERIFIED L2 on source SHA `41fc5b70a2d630cb89f870d2026e96ea24177bd9`: VSFTPD #46616480447 PASS, including GNU89/ASan/UBSan runtime cases for ECHILD invalidation, EIO/EINTR/success preservation and NULL handling; the same workflow verifies cleanup returns before SIGKILL when PID ownership is absent.
-- The roadmap byte cap was corrected on `74afdf80d83f5d8512588de1f7dd44a1a29f0bee`; AI handoff #46616817515 PASS on that docs SHA. Current roadmap size is 130963 UTF-8 bytes, under the 131072-byte hard limit. This follow-up also replaces an accidental literal `${roadmapBytes}` placeholder in the prior dev-log entry.
-- On production/test SHA `41fc5b70a2d630cb89f870d2026e96ea24177bd9`, Process inventory #46616480619 and NVRAM audit #46616481327 PASS. XY-C1 #46616480702 remains IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are pending. No L3 claim until those steps pass on that production-input SHA.
-- Hardware L4 remains NOT VERIFIED. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains untouched.
+- Found a status-propagation defect in `zerotier_import_planet_file()`: its EXIT trap called `zerotier_planet_import_cleanup()`, which returned a failure when `rm -rf .planet-import.*` failed, but a shell EXIT trap's function return does not replace the original `exit 0`. A committed import could therefore be reported successful despite leaving a private recovery directory behind.
+- The production EXIT handler now exits with the cleanup function's final status. Regression injects failure only for the private import-directory removal after a successful file/NVRAM commit, checks the call fails, confirms the committed values stay consistent, and verifies the previous file/NVRAM snapshots remain available in the retained mode-0700 transaction directory.
+- Source/test parent: `6a6e1af5b40acd483a19306594b5c4cd195d11d3`. Exact ZeroTier lifecycle, AI handoff, Process inventory, NVRAM and XY-C1 verification are pending after commit. Do not claim L3 without Build + TRX + artifact on the same production-input SHA.
+- Prior completed boundary: VSFTPD ptrace L2 #46616480447, Process inventory #46616480619 and NVRAM #46616481327 PASS on source SHA `41fc5b70a2d630cb89f870d2026e96ea24177bd9`; AI handoff #46616817515 PASS on docs SHA `74afdf80d83f5d8512588de1f7dd44a1a29f0bee`. XY-C1 #46616480702 was still building that product SHA at last poll. Hardware L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- VSFTPD #46616480447, Process inventory #46616480619 and NVRAM #46616481327 PASS on `41fc5b70a2d630cb89f870d2026e96ea24177bd9`.
-- AI handoff #46616817515 PASS on docs-only descendant `74afdf80d83f5d8512588de1f7dd44a1a29f0bee`; roadmap size was 130977 bytes before this latest concise L2 label. The new label remains below the 131072-byte limit.
-- XY-C1 #46616480702 on production/test SHA `41fc5b70a2d630cb89f870d2026e96ea24177bd9` was still in Build XY-C1 at last poll; TRX/artifact pending.
-- WAN route checker correction #46615912565 PASS on `c6b7cebb34f7f76161d20cbbb2387f0e17c421b9`. The detached-pppd VPN slice also passed VPN #46614434070 and related Process/NVRAM checks on `d0c853f4f1d0546309e03d5d7ac3f8cd76352dd2`.
+- ZeroTier planet import cleanup-status regression is added but exact-head Actions pending.
+- VSFTPD ptrace ECHILD runtime regression: #46616480447 PASS; Process inventory #46616480619 PASS; NVRAM #46616481327 PASS on `41fc5b70a2d630cb89f870d2026e96ea24177bd9`.
+- AI handoff #46616817515 PASS on `74afdf80d83f5d8512588de1f7dd44a1a29f0bee`; roadmap remains below 131072 bytes.
+- XY-C1 #46616480702 was still at Build XY-C1 with TRX and artifact pending at last poll; do not assign L3 to this unverified target.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` is not modified.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact source SHA XY-C1 run #46616480702. Confirm Build, TRX verification and artifact upload before any L3 claim; if it fails, diagnose the first failing step.
-2. Review the most recent unfinished P1 item in `REFACTOR_ROADMAP.md` and implement the next independent source fix with an executable regression; do not repeat already-verified VSFTPD ptrace work.
-3. Keep each logical slice atomic; preserve the backup branch and use one full tree plus expected-SHA non-force update.
+1. Inspect exact-head ZeroTier lifecycle and AI handoff Actions. If the shell regression fails, inspect its first failing assertion and fix the production/test mismatch.
+2. Poll Process inventory, NVRAM and XY-C1. Confirm Build XY-C1, TRX verification and artifact upload on the same product-input SHA before reporting L3.
+3. Continue the next independent P1 source fix after this cleanup-status correction; preserve frozen backup and use atomic tree commit plus expected-SHA non-force update.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

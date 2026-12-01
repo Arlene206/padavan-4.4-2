@@ -286,7 +286,7 @@ zerotier_import_planet_file() {
 					zt_planet_exit_status=1
 				fi
 			fi
-			return "$zt_planet_exit_status"
+			exit "$zt_planet_exit_status"
 		}
 		trap 'zerotier_planet_import_cleanup "$?"' EXIT
 		trap 'exit 1' HUP INT TERM
