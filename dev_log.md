@@ -1,3 +1,11 @@
+## 2026-12-01 — Correct escaped find grouping in OpenVPN DH leak assertion
+
+- OpenVPN exact run #46637219134 on `265dfbc8e54dff03a09d77cd3ecb9170d61ce9de` passed the production shell syntax check and reached the helper tests, then Bash rejected the DH staging leak assertion: the committed test contained two literal backslashes before each grouped `find` expression, making the shell parse the parenthesis as an unexpected token.
+- Reduce each grouping escape to one shell backslash so `find \( ... \)` is parsed correctly. No production code change; exact OpenVPN rerun pending.
+- Firmware hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Match OpenVPN collision fixtures to the subshell PID
 
 - OpenVPN exact run #46637007400 on SHA `9635f315a922ba3c54b2dbaf22b8e11c172de283` reached the collision test, but the fixture still planted its symlink and checked cleanup using `$$`. The test executes in a subshell, where `$$` remains the parent shell PID while `/proc/self/stat` correctly reports the subshell PID used by the allocator.

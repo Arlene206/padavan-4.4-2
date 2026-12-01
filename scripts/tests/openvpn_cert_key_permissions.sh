@@ -254,7 +254,7 @@ if OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" \
 	exit 1
 fi
 [ "$(sed -n '1p' "$SERVER_DIR/dh1024.pem")" = "mock-dhparam 1024" ]
-if find "$SERVER_DIR" \\( -type d -name '.dh1024.pem.*' -o -type f -name 'dh1024.pem.*' \\) -print | grep -q .; then
+if find "$SERVER_DIR" \( -type d -name '.dh1024.pem.*' -o -type f -name 'dh1024.pem.*' \) -print | grep -q .; then
 	echo "Temporary DH parameter file leaked after failed replacement" >&2
 	exit 1
 fi
