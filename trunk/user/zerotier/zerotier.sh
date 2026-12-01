@@ -1644,18 +1644,19 @@ zero_route() {
 	if [ "$1" = "add" ]; then
 		zt_route_add_confirmed_tuple=""
 		zt_route_add_manifest_saved=0
-	elif [ "$1" = "del" ]; then
-		zt_route_add_confirmed_tuple=""
 		if ! zerotier_static_route_state_save add; then
 			logger -t "zerotier" "无法安全保存静态路由恢复清单"
 			return 1
 		fi
 		zt_route_add_manifest_saved=1
-	elif [ "$1" = "del" ] && [ ! -e "$zt_route_state_file" ] && [ ! -L "$zt_route_state_file" ]; then
-		# Backward compatibility for older installs which predate route snapshots.
-		if ! zerotier_static_route_state_save cleanup; then
-			logger -t "zerotier" "无法读取旧版静态路由配置以执行清理"
-			return 1
+	elif [ "$1" = "del" ]; then
+		zt_route_add_confirmed_tuple=""
+		if [ ! -e "$zt_route_state_file" ] && [ ! -L "$zt_route_state_file" ]; then
+			# Backward compatibility for older installs which predate route snapshots.
+			if ! zerotier_static_route_state_save cleanup; then
+				logger -t "zerotier" "无法读取旧版静态路由配置以执行清理"
+				return 1
+			fi
 		fi
 	elif [ "$1" = "rollback" ] && [ ! -e "$zt_route_state_file" ] && [ ! -L "$zt_route_state_file" ]; then
 		# A failed add preflight publishes no manifest and has issued no route command.
