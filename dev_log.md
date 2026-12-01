@@ -1,3 +1,9 @@
+## 2026-12-01 — Remove eval-based WireGuard config parser assignments
+
+- `wg-quick.sh:parse_options()` evaluated config-controlled variable names and values to populate dynamic shell variables. These assignments were unused except by a commented diagnostic loop; config content is carried separately in `WG_CONFIG`. A crafted config value could close the generated assignment quote and execute shell commands as root.
+- Removed the dynamic eval assignments and the dead eval-based variable dump. Config key/value extraction now uses quoted `printf`; the sole boolean caller sets fixed `SAVE_CONFIG` directly without eval. Normal Address, SaveConfig and peer passthrough behavior remain covered.
+- Added an executable parser regression that injects shell redirection into an otherwise unknown peer setting, checks that a sentinel remains untouched, and verifies common settings/peer passthrough. Added it to the WireGuard host workflow. Exact-head host/AI/XY-C1 results are pending.
+
 ## 2026-12-01 — Remove predictable resolver temporary file from wg-quick teardown
 
 - `wg-quick.sh:unset_dns()` used root redirection into fixed `/tmp/resolv.tmp.conf`; a symlink planted in world-writable `/tmp` could redirect the resolver-cleanup write. DNS/search values were also concatenated into `eval` command strings and grep expressions.

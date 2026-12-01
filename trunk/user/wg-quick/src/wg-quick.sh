@@ -38,7 +38,6 @@ undo_changes(){
 parse_options() {
 #  log "parse_options()"
   local VAL
-  local NAMES
   local NAME
   local BLOCK="global"
   CONFIG_FILE=$1
@@ -59,11 +58,8 @@ parse_options() {
       
       #param, value parse
       if [ -z "$BLOCK_" ]; then  #if this line is not a BLOCK
-        NAME=$(echo -n $LINE_ | cut -f1 -d " " | tr "[a-z]" "[A-Z]") #split first part before space and make uppercase
-        VAL=$(echo -n $LINE_ | grep -o "=.\+" | cut -c 3-) #cut from 3 char after first =
-        BNAME="${BLOCK}_${NAME}"
-        eval "$BNAME"="\"$VAL\""
-        NAMES="$NAMES$BNAME#"
+        NAME=$(printf '%s\n' "$LINE_" | cut -f1 -d " " | tr "[a-z]" "[A-Z]")
+        VAL=$(printf '%s\n' "$LINE_" | grep -o "=\.\+" | cut -c 3-) #cut from 3 char after first =
       fi
       
       #interface block special params parse
@@ -100,20 +96,15 @@ parse_options() {
 # log_end "ok"
   
 # log "Your configuration is:"
-  local IFS="#"
-  for N in $NAMES; do
-    local VALUE=$(eval echo "\${$N}") #this will expand $N variable and get it value 
-    # printf "${YELLOW}param:${NC} %-40.40s ${YELLOW}value:${NC} %s\n" $N $VALUE 
-  done
-  
+
 }
 
 read_bool() {
 # log "read_bool()"
   case "$2" in
-  true) eval "$1"=1 ;;
-  false) eval "$1"=0 ;;
-  *) die "'\$2' is neither true nor false"
+  true) SAVE_CONFIG=1 ;;
+  false) SAVE_CONFIG=0 ;;
+  *) die "'\$2' is neither true nor false" ;;
   esac
 }
 

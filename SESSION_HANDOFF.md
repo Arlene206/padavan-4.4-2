@@ -19,28 +19,28 @@
 - Regression fixtures cover non-root exact-argv impostors, missing status metadata, and no-signal behavior.
 - On exact descendant SHA `06f05488fba4c02565909d2532a0be2a55e74d65`: FRP lifecycle #46579807247 PASS, Process inventory #46579807355 PASS, AI handoff #46579807012 PASS, and XY-C1 #46579807194 PASS including Build, TRX and artifact upload. No physical-router L4 claim.
 
-## Active task — Harden WireGuard private staging and resolver teardown
+## Active task — Remove WireGuard config-parser eval injection and harden teardown staging
 
 - `wg-quick.sh:set_config()` stages the stripped WireGuard configuration, including `PrivateKey`, inside a private PID-scoped directory created by exclusive `mkdir` under `umask 077`; directory mode is 0700 and staged file mode is 0600. The old predictable `/tmp/${INTERFACE}.tmp.conf` symlink-write path is removed.
-- `wireguard.sh` no longer depends on BusyBox `mktemp`, which is disabled in the XY-C1 board config. It now uses the same private-directory allocation for the private key, and removes the key and staging directory on success/rollback.
-- The launcher private-key test originally failed because the production candidate path lacked PID expansion; the correct PID-qualified candidate is now present. A later umbrella Process run exposed a stale lifecycle fixture that still intercepted mktemp. That fixture now observes the new mkdir-created key path; Process run #46587289972 is pending on parent SHA `6e7e9ca15d9711c1ba4b72495949bf172f6082ff`.
-- Newly confirmed remaining privileged-writer defect: `wg-quick.sh:unset_dns()` previously truncated predictable `/tmp/resolv.tmp.conf`. A pre-planted symlink could redirect the root write. This slice replaces it with exclusive PID-scoped directory staging under `umask 077`, private permissions, one AWK filtering pass and cleanup. DNS/search values are treated as data, not reparsed shell commands.
-- The resolver regression executes the actual function with a temporary resolver fixture, tests all DNS/search removals and preservation of unrelated entries, plants a symlink in the first temporary slot, verifies sentinel preservation and checks 32-slot exhaustion fails closed. Dedicated host workflow and exact-source validation are required on the resulting SHA.
+- `wireguard.sh` no longer depends on BusyBox `mktemp`, which is disabled in the XY-C1 board config. It uses exclusive PID-scoped private-directory allocation for the private key and removes both key and directory on success/rollback.
+- `wg-quick.sh:unset_dns()` no longer truncates predictable `/tmp/resolv.tmp.conf`. It stages in a private PID-scoped directory, filters resolver entries in one AWK pass and treats DNS/search values as data rather than eval source. Exact host workflow #46587549709 PASS on SHA `462aa840a65af418c5064007a22b9ac6def6fac3`.
+- Newly confirmed parser injection: `parse_options()` interpolated config-derived key/value strings into `eval` to populate dynamic variables. These assignments were not used by runtime logic; they only supported a commented diagnostic loop. This slice removes the dead dynamic assignments/eval dump, parses key/value tokens with quoted `printf`, and makes the boolean setter assign only the fixed `SAVE_CONFIG` variable.
+- The new regression extracts and executes the production parser against a crafted peer setting containing shell redirection; its sentinel must remain unchanged, while normal Address/SaveConfig parsing and unknown peer passthrough remain compatible. Dedicated host and XY-C1 exact-head checks are pending.
 
 
 ## Verification boundary
 
-- Exact SHA `8a7a1692ea5be220384592885bf81279e49d5dbd`: WireGuard staging #46586639231 PASS; Process lifecycle inventory #46586639324 PASS; AI handoff #46586639402 PASS. Process inventory/fail-closed #46586639411 FAILED only because the WireGuard lifecycle fixture still expected a mktemp-created path; its correction is committed on parent descendant `6e7e9ca15d9711c1ba4b72495949bf172f6082ff`.
-- On parent SHA `6e7e9ca15d9711c1ba4b72495949bf172f6082ff`: Process lifecycle inventory #46587290016 PASS; AI handoff docs #46587290121 PASS; Process inventory/fail-closed #46587289972 IN_PROGRESS at last observation. The old test failure #46586639411 is superseded once the umbrella rerun passes.
-- XY-C1 #46586639335 for production source SHA `8a7a1692ea5be220384592885bf81279e49d5dbd` remained IN_PROGRESS at last observation, with Build active and TRX/artifact pending. The resolver source change in this slice requires a fresh exact-head XY-C1 Build/TRX/artifact run.
-- IGMPproxy patched upstream production compile #46584612451 PASS on product-source SHA `66936d135407f8c03bdcbdcc4fce07db37756472`; no L3 claim until a later exact-SHA firmware run passes Build, TRX verification and artifact upload.
+- Exact SHA `462aa840a65af418c5064007a22b9ac6def6fac3`: WireGuard host #46587549709 PASS, including private-key, resolver-staging and collision/exhaustion regressions; AI handoff #46587549591 PASS. XY-C1 #46587549723 was IN_PROGRESS at last observation, with Build/TRX/artifact pending.
+- Process lifecycle inventory #46587290016 PASS, Process umbrella #46587289972 PASS, and AI handoff #46587290121 PASS on the preceding fixture-only descendant `6e7e9ca15d9711c1ba4b72495949bf172f6082ff`. Its older ancestor #46586639411 failed on the stale mktemp fixture and is superseded by #46587289972.
+- The parser eval-injection fix and regression have not yet run on this commit. Require the WireGuard host workflow, AI docs and XY-C1 Build/TRX/artifact on the exact source SHA; run Process umbrella if its path filters trigger.
+- IGMPproxy patched upstream production compile #46584612451 PASS on product-source SHA `66936d135407f8c03bdcbdcc4fce07db37756472`; no L3 claim without a current exact-SHA Build, TRX and artifact.
 - No WireGuard tunnel runtime, router runtime or hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main`; inspect exact-SHA WireGuard resolver-staging workflow and Process umbrella #46587289972 on parent SHA `6e7e9ca15d9711c1ba4b72495949bf172f6082ff`.
-2. If the resolver regression fails, inspect its exact output; if Process fails, inspect its exact failing test/log. Check the new source SHA's XY-C1 run and require Build, TRX verification and artifact upload before claiming L3.
-3. Continue an independent userland stability/security fix while checks are pending.
+1. Refresh live `main` and inspect exact-SHA WireGuard parser-injection regression, existing WireGuard host tests and AI docs for this source change.
+2. If the parser test fails, inspect its exact output and repair compatibility; inspect current XY-C1 run and require Build, TRX verification and artifact upload before claiming L3.
+3. Continue another independent userland stability/security fix while checks are pending.
 
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
