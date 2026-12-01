@@ -1,3 +1,11 @@
+## 2026-11-30 — Restore the literal cross-session commit rule in the active handoff
+
+- AI handoff documentation run #46552794991 on `c99668eb1b8de3482604501dbf1efdce35d01fd2` passed checkout/setup, then failed its first validation step because the active handoff described complete-tree publication without the exact required phrase `one atomic main commit`.
+- Added the precise phrase to the active `# Cross-session execution mandate` without weakening the checker. Updated the active verification boundary to record the NAT-helper checker correction, exact current-head results and current pending jobs.
+- Documentation-only follow-up. The exact-SHA AI handoff rerun and other current-head Actions remain to be checked; no local test/build or router L4 claim is made.
+
+---
+
 ## 2026-11-30 — Match NAT-helper source contract to captured status flow
 
 - Exact-head main `6f053e714e7c6e62b23c2854afeb4ad0af920200`: PID 1 notification #46552362699, AI handoff #46552362378 and router-mode update #46552362479 PASS. The conntrack policy compile/regression passed under GNU89, ASan and UBSan.
