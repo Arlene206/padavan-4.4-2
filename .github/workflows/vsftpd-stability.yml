@@ -678,7 +678,8 @@ jobs:
           assert "if (errno != EEXIST)" in upload_entry
           assert "ftp_acl_path_open_pinned_regular_file_at(" in upload_entry
           assert "ftp_acl_path_verify_upload_file_entry_at(dir_fd, leaf, &opened)" in upload_entry
-          assert "FTP_ACL_PATH_OPENAT(directory_fd, leaf, O_PATH | O_NOFOLLOW | O_CLOEXEC, 0)" in pinned_regular_open
+          pinned_regular_open_compact = " ".join(pinned_regular_open.split())
+          assert "FTP_ACL_PATH_OPENAT(directory_fd, leaf, O_PATH | O_NOFOLLOW | O_CLOEXEC, 0)" in pinned_regular_open_compact
           assert "FTP_ACL_PATH_OPEN_DESCRIPTOR(descriptor_path, flags | O_CLOEXEC)" in pinned_regular_open
           assert "fstatat(directory_fd, leaf, &named, AT_SYMLINK_NOFOLLOW)" in pinned_regular_open
           assert "named.st_ino != pinned.st_ino" in pinned_regular_open

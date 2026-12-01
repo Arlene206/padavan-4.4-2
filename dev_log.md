@@ -1,3 +1,9 @@
+## 2026-12-01 — Normalize pinned-open source contract whitespace
+
+- Exact-head VSFTPD run #46566227003 for `c0fbaee6e00ae6717c7bedd5c926035feee8f21a` passed the GNU89/Werror ACL path C regression, including the new `/dev/null` special-device rejection test, then failed in the workflow's inline source contract at line 461.
+- The contract expected the new `FTP_ACL_PATH_OPENAT(...)` call to be on one physical line, while the production helper intentionally wraps its arguments across lines. Normalized helper whitespace before checking the semantic call, without weakening any syscall/flag assertions.
+- The NVRAM transaction boundary job on the same SHA had passed all individual compile/run regressions (including legacy migration preflight) and was still executing the broader raw-ioctl audit at last poll. Exact-head AI and XY-C1 runs were still active; inspect them on their own SHAs.
+
 ## 2026-12-01 — Pin FTP regular files before opening for data access
 
 - Found a path-race security gap in vsftpd's ACL metadata and existing STOR openers: they checked the leaf with `fstatat()` and then opened the public pathname for read/write. A concurrent replacement between those operations could make the FTP worker open a device node before the subsequent `fstat()` rejected it. `O_NONBLOCK` avoids FIFO hangs but does not prevent character/block device open side effects.
