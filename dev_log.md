@@ -1,3 +1,10 @@
+## 2026-12-01 — Retry interrupted QMI credential cleanup safely
+
+- Review of the private QMI credential teardown found its inode-checked unlink path called `unlinkat()` once per cleanup attempt. The caller only performs two total cleanup attempts, so a short burst of repeated `EINTR` could leave a credential file in its private `/tmp` directory despite teardown being otherwise retryable.
+- Reused the existing bounded `config_file_unlink_staged_at()` helper (eight EINTR retries) for both the validated cleanup path and the pre-identity failure path; no new unbounded loop or deletion authority was introduced.
+- Added injected transient and persistent unlink interruption cases. The transient case must succeed after four calls; persistent EINTR must stop at nine calls, preserve the file/directory for explicit retry, then clean both after the injected fault is cleared.
+- The previous write-EINTR fix passed the full USB modem identity workflow #46564150365 on exact source SHA `d3fe7ab511acbb804008e22d7a40f1d52d773211`; AI handoff docs #46564265743 passed on `43ce76b5f6d1b2b91402bbfce8af8a57a1611b0d`. XY-C1 run #46564150385 remained in progress on the former SHA. New exact-head USB/AI/XY-C1 checks are required for this cleanup slice.
+
 ## 2026-12-01 — Complete exact wording of the handoff execution rule
 
 - Exact-head AI handoff validator #46564150345 for `d3fe7ab511acbb804008e22d7a40f1d52d773211` failed on one remaining contract literal: the handoff said “one commit” but did not include the required phrase “one atomic main commit”.

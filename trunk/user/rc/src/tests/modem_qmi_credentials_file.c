@@ -19,6 +19,8 @@ static char qmi_test_closed_directory[PATH_MAX];
 static unsigned int qmi_test_write_interrupts_remaining;
 static unsigned int qmi_test_write_call_count;
 static char qmi_test_write_file_path[PATH_MAX];
+static unsigned int qmi_test_unlink_interrupts_remaining;
+static unsigned int qmi_test_unlink_call_count;
 
 static int
 qmi_test_close(int fd)
@@ -85,7 +87,20 @@ qmi_test_write(int fd, const void *buffer, size_t length)
 	return write(fd, buffer, length);
 }
 
+static int
+qmi_test_unlinkat(int directory_fd, const char *name, int flags)
+{
+	qmi_test_unlink_call_count++;
+	if (qmi_test_unlink_interrupts_remaining > 0) {
+		qmi_test_unlink_interrupts_remaining--;
+		errno = EINTR;
+		return -1;
+	}
+	return unlinkat(directory_fd, name, flags);
+}
+
 #define CONFIG_FILE_SYNC_FSYNC(fd) qmi_test_fsync(fd)
+#define CONFIG_FILE_SYNC_UNLINKAT(directory_fd, name, flags) qmi_test_unlinkat(directory_fd, name, flags)
 #define MODEM_QMI_CREDENTIALS_CLOSE(fd) qmi_test_close(fd)
 #define MODEM_QMI_CREDENTIALS_WRITE(fd, buffer, length) qmi_test_write(fd, buffer, length)
 #include "../modem_qmi_credentials_file.h"
@@ -127,6 +142,61 @@ test_credentials_write_bounds_persistent_eintr(void)
 	assert(file.directory[0] == '\0');
 	assert(file.path[0] == '\0');
 	qmi_test_write_interrupts_remaining = 0;
+}
+
+static void
+test_credentials_cleanup_retries_unlink_eintr(void)
+{
+	struct modem_qmi_credentials_file file;
+	char directory[PATH_MAX], path[PATH_MAX];
+	int length;
+
+	qmi_test_write_interrupts_remaining = 0;
+	qmi_test_write_file_path[0] = '\0';
+	assert(modem_qmi_credentials_file_create(NULL, "alice", "secret", &file) == 0);
+	length = snprintf(directory, sizeof(directory), "%s", file.directory);
+	assert(length > 0 && (size_t)length < sizeof(directory));
+	length = snprintf(path, sizeof(path), "%s", file.path);
+	assert(length > 0 && (size_t)length < sizeof(path));
+
+	qmi_test_unlink_interrupts_remaining = 3;
+	qmi_test_unlink_call_count = 0;
+	assert(modem_qmi_credentials_file_cleanup(&file) == 0);
+	assert(qmi_test_unlink_call_count == 4);
+	assert(access(path, F_OK) == -1 && errno == ENOENT);
+	assert(access(directory, F_OK) == -1 && errno == ENOENT);
+	qmi_test_unlink_interrupts_remaining = 0;
+}
+
+static void
+test_credentials_cleanup_bounds_persistent_unlink_eintr(void)
+{
+	struct modem_qmi_credentials_file file;
+	char directory[PATH_MAX], path[PATH_MAX];
+	int length;
+
+	assert(modem_qmi_credentials_file_create(NULL, "alice", "secret", &file) == 0);
+	length = snprintf(directory, sizeof(directory), "%s", file.directory);
+	assert(length > 0 && (size_t)length < sizeof(directory));
+	length = snprintf(path, sizeof(path), "%s", file.path);
+	assert(length > 0 && (size_t)length < sizeof(path));
+
+	qmi_test_unlink_interrupts_remaining = 32;
+	qmi_test_unlink_call_count = 0;
+	errno = 0;
+	assert(modem_qmi_credentials_file_cleanup(&file) == EINTR);
+	assert(errno == EINTR);
+	assert(qmi_test_unlink_call_count ==
+	       CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES + 1U);
+	assert(access(path, F_OK) == 0);
+	assert(access(directory, F_OK) == 0);
+
+	qmi_test_unlink_interrupts_remaining = 0;
+	qmi_test_unlink_call_count = 0;
+	assert(modem_qmi_credentials_file_cleanup(&file) == 0);
+	assert(qmi_test_unlink_call_count == 1);
+	assert(access(path, F_OK) == -1 && errno == ENOENT);
+	assert(access(directory, F_OK) == -1 && errno == ENOENT);
 }
 
 static void
@@ -311,6 +381,8 @@ test_cleanup_refuses_replacement_inode(void)
 int
 main(void)
 {
+\ttest_credentials_cleanup_retries_unlink_eintr();
+\ttest_credentials_cleanup_bounds_persistent_unlink_eintr();
 	test_credentials_fsync_retries_eintr();
 	test_credentials_write_retries_transient_eintr();
 	test_credentials_write_bounds_persistent_eintr();

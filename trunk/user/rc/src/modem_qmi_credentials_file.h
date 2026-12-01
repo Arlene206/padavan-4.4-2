@@ -227,7 +227,8 @@ fail:
 		 * is the file created by this attempt.
 		 */
 		if (!file->file_identity_valid && dirfd >= 0)
-			(void)unlinkat(dirfd, MODEM_QMI_CREDENTIALS_FILE_NAME, 0);
+			(void)config_file_unlink_staged_at(
+				dirfd, MODEM_QMI_CREDENTIALS_FILE_NAME);
 		(void)close(fd);
 	}
 	if (dirfd >= 0)
@@ -290,7 +291,8 @@ modem_qmi_credentials_file_cleanup(struct modem_qmi_credentials_file *file)
 			    file_stat.st_dev != file->file_device ||
 			    file_stat.st_ino != file->file_inode)
 				status = EPERM;
-			else if (unlinkat(dirfd, MODEM_QMI_CREDENTIALS_FILE_NAME, 0) < 0)
+			else if (config_file_unlink_staged_at(
+					 dirfd, MODEM_QMI_CREDENTIALS_FILE_NAME) < 0)
 				status = errno ? errno : EIO;
 		} else if (errno != ENOENT) {
 			status = errno ? errno : EIO;
