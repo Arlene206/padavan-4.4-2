@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Current main parent for the storage-checker syntax correction: `c8fa4f14a09e0cc39d773b715df6cb519a9c41b3`. MTD production source `e91678b7c2a2b768f93dc40b552d8ead21268fd4` passed host + firmware BusyBox restore transaction tests (storage #46682276258 step 23), Process #46682276143, AI #46682276139 and XY-C1 #46682276231 including Build/TRX/artifact; MTD L3 VERIFIED. HTTPD archive safety/8 MiB bounded-extraction contract passed #46684572654 on exact `c8fa4f14a09e0cc39d773b715df6cb519a9c41b3`. The previous storage checker follow-up #46683242822 failed only due a malformed nested-quote Python literal at line 1398; this commit corrects it and triggers an exact storage rerun. UDPXY production source `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` passed XY-C1 #46680927680 Build/TRX/artifact and checker/AI #46681521777/#46681522746; UDPXY L3 VERIFIED. RStats, MTK and OpenVPN L3 remain verified. Backup immutable.
+- Repository: Arlene206/padavan-4.4-2. Current main parent for the ttyd detached-start rollback slice: `061e65e3895e3510c0832a4858b928bbec00f262`. Active defect: `ttyd.sh` returned failed readiness without cleaning a process launched by `start-stop-daemon -S -b`; this slice uses tri-state `pl_stop_named ttyd 3 2`, preserves the initial readiness status and reports incomplete rollback. Regression covers live child/interrupted wait and stubborn-child cleanup failure. Process-lifecycle + XY-C1 Actions triggered by the production script change; exact results pending. Latest prior exact main `061e65e`: Storage #46685028018 and AI #46685028159 PASS; MiniUPnP select/UDP/NFQUEUE and 802.1x PASS. MTD L3 verified on `e91678b7c2a2b768f93dc40b552d8ead21268fd4`; UDPXY L3 verified on `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c`. Backup immutable.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -107,16 +107,21 @@
 
 ## Active task
 
-### MTD restore decompression resource bound
+### ttyd detached-start rollback
 
-- `func_restore()` checked only the compressed BZ2 upload against the MTD partition size, then ran `tar xjf` directly into RAM-backed `/tmp`. A highly-compressible archive smaller than the 64 KiB fixture partition could expand to many MiB before services were stopped or rollback began.
-- The current slice decompresses with `bzcat` into an exclusive private mode-0600 stage under an 8 MiB POSIX `RLIMIT_FSIZE` (16,384 512-byte blocks), verifies the staged byte count, and extracts under the same per-file limit. Regressions cover a <64 KiB BZ2 bomb expanding to 9 MiB, an injected decompressor failure, live-tree/service preservation and stage cleanup. The storage workflow runs the test through host tools and firmware BusyBox ash/tar/bzcat.
-- MTD production SHA `e91678b7c2a2b768f93dc40b552d8ead21268fd4` passed the host and firmware BusyBox restore transaction tests (storage #46682276258 step 23), AI docs #46682276139, Process #46682276143 and XY-C1 #46682276231 Build/TRX/artifact. MTD L3 is VERIFIED. Storage checker follow-up #46683242822 failed at Python line 1398 because its new test-fixture matcher used a malformed nested-quote literal; corrected in this checker-only commit, with exact storage rerun pending. HTTPD archive safety contract #46684572654 passed on current parent `c8fa4f14a09e0cc39d773b715df6cb519a9c41b3`.
+- `ttyd.sh` launches ttyd in the background with `start-stop-daemon -S -b`, then requires `pl_wait_started` to observe RUNNING. Before this slice, any post-launch readiness failure returned immediately, leaving a child that was already running or appeared late. Such a failed startup could remain active and block a later start.
+- The failure path now invokes `pl_stop_named ttyd 3 2`. The shared helper uses tri-state process inventory, refuses to signal UNKNOWN, and requires a confirmed ABSENT postcondition. The original readiness error remains the script's return value; cleanup success/failure is logged independently.
+- New regression cases cover interrupted readiness with an already-running child (TERM and confirmed cleanup) and a stubborn child (TERM/KILL attempts, incomplete cleanup log, original readiness error preserved). Existing process-lifecycle workflow invokes the test; the XY-C1 input filter already covers `trunk/user/ttyd/ttyd.sh`. Exact process-lifecycle and firmware Build/TRX/artifact runs pending.
+
+### Recently closed — MTD restore decompression resource bound (L3 VERIFIED)
+
+- MTD production SHA `e91678b7c2a2b768f93dc40b552d8ead21268fd4` passed the host and firmware BusyBox restore transaction tests, including a compressed <64 KiB archive expanding to 9 MiB and injected `bzcat` failure (storage #46682276258 step 23). AI #46682276139 and Process #46682276143 passed, and XY-C1 #46682276231 completed Build/TRX/artifact successfully.
+- The follow-up storage checker correction initially failed on malformed Python quoting at #46683242822; the literal was fixed in `061e65e3895e3510c0832a4858b928bbec00f262`. Exact storage checker rerun #46685028018 and AI #46685028159 PASS. HTTPD bounded-extraction contract #46684572654 also PASS on `c8fa4f14a09e0cc39d773b715df6cb519a9c41b3`. MTD L3 verified; physical hotplug L4 unverified.
 
 ### Recently closed — UDPXY received HTTP request buffer termination (L3 VERIFIED)
 
-- UDPXY host/source contract #46681521777 and AI docs #46681522746 PASS on checker/docs SHA `d5e68248fe86a10ed192be307fad3e54bf80b004`; production-source XY-C1 #46680927680 on `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` also passed Build, TRX verification and artifact upload. UDPXY L3 VERIFIED.
-- UDPXY host regression/source contract #46681521777 and AI docs #46681522746 PASS on exact checker/docs SHA `d5e68248fe86a10ed192be307fad3e54bf80b004`. Production-source XY-C1 #46680927680 on `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` was IN_PROGRESS at last check; L3 pending.
+- UDPXY `read_command()` now reserves a byte beyond the 2048-byte payload and explicitly NUL-terminates received data before `%s` diagnostics; the checked helper rejects invalid lengths.
+- UDPXY host/source contract #46681521777 and AI docs #46681522746 PASS on checker/docs SHA `d5e68248fe86a10ed192be307fad3e54bf80b004`. Production-source XY-C1 #46680927680 on `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` passed Build/TRX/artifact. UDPXY L3 verified; multicast hardware L4 unverified.
 
 ### Recently closed — RStats interface-counter epoch and rollover (L3 VERIFIED)
 
@@ -133,7 +138,7 @@
 
 ## Verification boundary
 
-- MTD restore decompression cap L3 VERIFIED on production SHA `e91678b7c2a2b768f93dc40b552d8ead21268fd4`: host + firmware BusyBox restore tests passed (step 23 of storage #46682276258), AI #46682276139 and Process #46682276143 PASS, and XY-C1 #46682276231 passed Build/TRX/artifact. HTTPD bounded-extraction source contract #46684572654 also PASS on `c8fa4f14a09e0cc39d773b715df6cb519a9c41b3`. Storage checker follow-up #46683242822 had only a malformed Python quote at line 1398; fixed in this commit, exact storage rerun pending.
+- MTD restore decompression cap L3 VERIFIED on `e91678b7c2a2b768f93dc40b552d8ead21268fd4`: host + firmware BusyBox restore regression, AI, Process and XY-C1 Build/TRX/artifact all passed; exact checker-only rerun #46685028018 and HTTPD bounded-extraction contract #46684572654 also passed. Physical router L4 unverified.
 - UDPXY request-buffer termination L2 VERIFIED: exact checker/docs SHA `d5e68248fe86a10ed192be307fad3e54bf80b004` passed UDPXY regression/source contract #46681521777 and AI docs #46681522746. Production-source XY-C1 #46680927680 on exact source `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` was IN_PROGRESS at last check; L3 pending.
 - RStats L3 VERIFIED on exact `1f7512222029765fbf8d8453d65c484d38230249`: RStats #46677862628, AI #46677862796, Process #46677863263/#46677863556, and XY-C1 #46677863274 all PASS including Build/TRX/artifact. MIPS/uClibc live runtime and physical L4 unverified.
 - MTK ESW selector L3 VERIFIED on exact production `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec`: Switch CLI #46676526436, AI #46676526301 and XY-C1 #46676527195 PASS including Build/TRX/artifact. Hardware L4 unverified.
@@ -143,10 +148,9 @@
 
 ## Exact first action for the next GPT
 
-1. Check exact-head storage-hotplug rerun for the corrected Python fixture matcher. MTD host + BusyBox restore tests, HTTPD bounded-extraction contract and XY-C1 Build/TRX/artifact already passed on their exact source SHAs; only the checker syntax remains to confirm.
-2. MTD AI #46682276139, Process #46682276143 and XY-C1 #46682276231 all PASS on source SHA `e91678b7c2a2b768f93dc40b552d8ead21268fd4`; HTTPD #46684572654 PASS on `c8fa4f14a09e0cc39d773b715df6cb519a9c41b3`. Continue with another independent stability/security defect while the exact storage rerun is pending.
-3. UDPXY L3 is already VERIFIED: #46680927680 passed Build/TRX/artifact on production source `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c`; do not repeat it.
-4. Preserve backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged.
+1. Check the ttyd process-lifecycle regression on this exact main SHA. Confirm the new failed-readiness rollback cases pass, including a live child after interrupted wait and a stubborn child where cleanup failure must not mask the original readiness status.
+2. Check the production-input XY-C1 run for `trunk/user/ttyd/ttyd.sh`; require Build XY-C1, TRX verification and artifact upload before claiming ttyd L3.
+3. While either Action is pending, proceed with another independent stability/security defect. Keep the frozen backup branch unchanged.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

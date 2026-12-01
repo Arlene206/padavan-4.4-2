@@ -1,3 +1,12 @@
+## 2026-12-01 — Roll back ttyd when detached startup never becomes ready
+
+- Found a lifecycle leak in `trunk/user/ttyd/ttyd.sh`: after `start-stop-daemon -S -b` succeeded, a failed `pl_wait_started` returned an error immediately without stopping a child that could already exist or appear late. This left a failed startup partially active and made a retry hit the duplicate-process guard.
+- The failure path now calls the existing tri-state `pl_stop_named ttyd 3 2` helper. It only signals a confirmed RUNNING process, requires a fresh confirmed ABSENT postcondition, and reports incomplete cleanup separately while preserving the original readiness status.
+- The existing process-lifecycle regression now covers a live child plus interrupted readiness (successful rollback), and a stubborn child whose TERM/KILL cleanup fails (primary status preserved, incomplete rollback logged). Existing no-child, UNKNOWN, NVRAM and restart cases remain. The process-lifecycle workflow already executes this harness, and XY-C1 path filters already include `ttyd.sh`; exact Actions pending.
+- Parent main `061e65e3895e3510c0832a4858b928bbec00f262`: storage checker #46685028018 PASS, AI docs #46685028159 PASS; MiniUPnP select/UDP/NFQUEUE and 802.1x checks #46685028061/#46685028175/#46685028214/#46685028075 PASS. XY-C1 #46685028095 was running but skipped Build/TRX/artifact because the parent change was checker/docs-only. MTD source `e91678b` and UDPXY source `cd228372` separately have exact Build/TRX/artifact PASS.
+
+---
+
 ## 2026-12-01 — Fix storage checker syntax and close MTD restore validation
 
 - Storage run #46683242822 on checker/docs SHA `b1976ad86535be605ad7c44df06be72d36ce324e` failed at the final Python checker before evaluating contracts: the newly added shell-fixture assertion had unescaped nested double quotes and caused a Python `SyntaxError` at line 1398. Corrected the matcher to use a single-quoted Python literal; this is test-harness-only.

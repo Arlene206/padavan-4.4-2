@@ -171,6 +171,30 @@ if run start; then fail "interrupted readiness wait accepted"; else rc=$?; fi
 [ "$rc" -eq 2 ] || fail "interrupted readiness wait returned $rc"
 MOCK_START_APPEARS=1; MOCK_SLEEP_STATUS=0; export MOCK_START_APPEARS MOCK_SLEEP_STATUS
 
+# If readiness itself is interrupted after the launcher creates a child, startup
+# failure must stop that child and preserve the primary readiness status.
+echo absent > "$STATE"; reset
+MOCK_START_APPEARS=1; MOCK_SLEEP_STATUS=42; MOCK_TERM_STATE=absent
+MOCK_KILL_STATE=absent; export MOCK_START_APPEARS MOCK_SLEEP_STATUS MOCK_TERM_STATE MOCK_KILL_STATE
+if run start; then fail "interrupted readiness with a live child was accepted"; else rc=$?; fi
+[ "$rc" -eq 2 ] || fail "successful startup rollback changed primary status to $rc"
+[ "$(grep -c 'killall:-q ttyd' "$EVENTS" 2>/dev/null || :)" -eq 1 ] || fail "startup rollback did not send TERM to the late child"
+[ "$(grep -c 'killall:-q -9 ttyd' "$EVENTS" 2>/dev/null || :)" -eq 0 ] || fail "startup rollback escalated after confirmed TERM cleanup"
+[ "$(cat "$STATE")" = absent ] || fail "startup rollback did not confirm child absence"
+grep -q "Startup rollback confirmed daemon absence" "$EVENTS" || fail "successful startup rollback was not logged"
+
+# A failed rollback is logged but never masks the original readiness error.
+echo absent > "$STATE"; reset
+MOCK_START_APPEARS=1; MOCK_SLEEP_STATUS=42; MOCK_TERM_STATE=running
+MOCK_KILL_STATE=running; export MOCK_START_APPEARS MOCK_SLEEP_STATUS MOCK_TERM_STATE MOCK_KILL_STATE
+if run start; then fail "readiness failure with stubborn child was accepted"; else rc=$?; fi
+[ "$rc" -eq 2 ] || fail "rollback failure masked primary readiness status (got $rc)"
+[ "$(grep -c 'killall:-q ttyd' "$EVENTS" 2>/dev/null || :)" -eq 1 ] || fail "startup rollback did not attempt TERM"
+[ "$(grep -c 'killall:-q -9 ttyd' "$EVENTS" 2>/dev/null || :)" -eq 1 ] || fail "startup rollback did not perform bounded KILL escalation"
+grep -q "Startup rollback could not confirm daemon absence (status=1)" "$EVENTS" || fail "incomplete startup rollback was not reported"
+MOCK_START_APPEARS=1; MOCK_SLEEP_STATUS=0; MOCK_TERM_STATE=absent
+MOCK_KILL_STATE=absent; export MOCK_START_APPEARS MOCK_SLEEP_STATUS MOCK_TERM_STATE MOCK_KILL_STATE
+
 # Restart cannot launch unless stop verifies ABSENT.
 echo running > "$STATE"; reset
 MOCK_TERM_STATE=unknown; export MOCK_TERM_STATE

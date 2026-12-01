@@ -61,6 +61,12 @@ func_start(){
 		else
 			launch_status=$?
 			func_log "Daemon did not reach running state (status=$launch_status)"
+			if pl_stop_named "$ttyd_exec" 3 2; then
+				func_log "Startup rollback confirmed daemon absence"
+			else
+				cleanup_status=$?
+				func_log "Startup rollback could not confirm daemon absence (status=$cleanup_status)"
+			fi
 			return "$launch_status"
 		fi
 	else
