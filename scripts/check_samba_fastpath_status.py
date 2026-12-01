@@ -41,9 +41,12 @@ config = body(services, "config_smb_fastpath_status(int check_pid)")
 compact = "".join(config.split())
 require('write_status=fput_int("/proc/net/netfilter/nf_fp_smb",ntohl(lan_ip));' in compact,
         "status API must capture the real sysfs write result")
-require("samba_fastpath_config_status(write_status)" in compact and
-        "if(status!=0)errno=status;" in compact,
+require("publish_status=samba_fastpath_config_status(write_status);" in compact and
+        "if(publish_status!=0)" in compact,
         "sysfs failure must be normalized and exposed")
+require("errno=selector_status;return selector_status;" in compact and
+        "errno=publish_status;return publish_status;" in compact,
+        "selector and publication failures must both be returned")
 require('selector_read_status=storage_read_integer_status("st_samba_fp",0,&configured);' in compact,
         "selector must be read through the checked NVRAM API")
 require("samba_fastpath_selector_status(selector_read_status,configured,&configured)" in compact,

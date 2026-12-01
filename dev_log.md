@@ -1,3 +1,11 @@
+## 2026-12-01 — Update standalone SMB fastpath checker for separate selector and publish statuses
+
+- Samba run #46632856665 on SHA `b4a138cef2164ef584cb275089b87c7315bc66c8` passed the full Samba configuration/lifecycle inline source contract, then failed in `scripts/check_samba_fastpath_status.py`. The standalone checker still expected the old local variable `status` to be returned immediately after the proc write, while the new production flow deliberately keeps the earlier selector-read error separate from the later proc-publication error.
+- Require explicit `publish_status = samba_fastpath_config_status(write_status)`, the publish failure gate, and both first-selector-error and publish-error returns. The compile/runtime policy step and inline checker had passed; this is test-contract alignment, not a production behavior change.
+- Exact Samba and AI handoff reruns are pending; XY-C1 on production SHA 05b still requires Build/TRX/artifact completion. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Propagate SMB fastpath selector NVRAM read failures
 
 - `config_smb_fastpath_status()` used `nvram_match("st_samba_fp", "1")`, which collapsed backend read failures into false. A transient NVRAM error therefore silently wrote a disabled fastpath state and returned success, hiding the configuration failure from Samba startup/reload.
