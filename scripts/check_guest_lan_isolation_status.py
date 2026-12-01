@@ -275,7 +275,16 @@ for signature in ("int\nrestart_wifi_wl(int radio_on, int need_reload_conf)",
                   "int\nrestart_wifi_rt(int radio_on, int need_reload_conf)"):
     body = function_body(wifi, signature)
     assert "wireless_guest_restart_fail_closed(" in body
-assert "return brport_set_m2u(wifname, i_m2u);" in wifi
+m2u_control = function_body(
+    wifi, "static inline int\nwif_control_m2u(int is_aband, const char *wifname)")
+m2u_compact = "".join(m2u_control.split())
+assert "wireless_nvram_get_int_status(nvram_key, &i_m2u)" in m2u_control
+assert 'is_aband ? "wl_IgmpSnEnable" : "rt_IgmpSnEnable"' in m2u_control
+assert "if (read_status != 0)" in m2u_control
+assert "return -read_status;" in m2u_control
+assert "return brport_set_m2u(wifname, !!i_m2u);" in m2u_control
+assert m2u_compact.index("wireless_nvram_get_int_status(") < m2u_compact.index("if(read_status!=0)") < m2u_compact.index("return-read_status;") < m2u_compact.index("brport_set_m2u(")
+assert "nvram_wlan_get_int" not in m2u_control
 
 for signature in ("int\nrestart_wifi_wl(int radio_on, int need_reload_conf)",
                   "int\nrestart_wifi_rt(int radio_on, int need_reload_conf)"):

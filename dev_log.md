@@ -1,3 +1,10 @@
+## 2026-12-01 — Update guest isolation checker for checked M2U configuration
+
+- Exact Wireless #46763579831 failed in scripts/check_guest_lan_isolation_status.py at the obsolete assertion requiring a raw nvram_wlan_get_int result to be passed directly to brport_set_m2u.
+- Updated the checker to verify the band-specific key is read with wireless_nvram_get_int_status(), a failed read returns before mutation, and only then brport_set_m2u receives the normalized value. This is a validation-contract repair; production M2U logic is unchanged.
+
+---
+
 ## 2026-12-01 — Correct bridge M2U regression contract
 
 - Replaced the lossy M2U NVRAM read with checked rt_IgmpSnEnable/wl_IgmpSnEnable state before bridge mutation.
