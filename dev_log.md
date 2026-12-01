@@ -1,3 +1,8 @@
+## 2026-12-01 — Fix NFS workflow checker missing fixture binding
+
+- Exact NFS run #46575764600 on `3e53f88e66e43eb3957ed9aa86830d617fa0d819`: the lifecycle script itself passed, including the new post-preflight mount conflict regression and all three sentinel-preservation assertions; NFS IPv4/IPv6 export ACL policy and EINTR-safe service wait policy also passed. The final inline Python source-contract step then failed with `NameError: name 'lifecycle_test' is not defined`: new assertions referenced the test source without loading it. Added the missing `Path("trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh").read_text()` binding before those assertions. No production NFS source change is needed for this failure.
+- Exact same-SHA AI handoff #46575764601 PASS. Process inventory #46575764792 and USB storage hotplug #46575764656 were still running at the last read. NFS checker requires a fresh exact-SHA rerun; no firmware Build/TRX/artifact result is claimed.
+
 ## 2026-12-01 — Correct NFS regression sentinel newline encoding
 
 - The trace on exact SHA `79d45445fb4439681749629b4248c3b8b458c399` resolved the NFS test failure. The source guard read the injected fixture mount table, observed `mount_result=conflict` for rpc_pipefs, returned status 1 and exited before truncating etab. The test's failure was a false negative: the three sentinel writers used a literal doubled backslash sequence (`\\\\n`) while the assertions compared against command-substitution output with the trailing newline removed. Changed the writes to proper one-backslash newline escapes so the file contents now match the expected sentinel values.

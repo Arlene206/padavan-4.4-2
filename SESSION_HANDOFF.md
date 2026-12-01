@@ -48,11 +48,11 @@
 
 
 
-## NFS regression diagnosis — trace confirmed guard; fixture format defect
+## NFS regression diagnosis — source guard confirmed; fixture and workflow checker corrected
 
-- Exact NFS run #46575579636 on `79d45445fb4439681749629b4248c3b8b458c399` included the traced race test. The post-directory guard read the injected temporary `/proc/mounts`, computed `mount_result=conflict` for rpc_pipefs, set `rpc_pipefs_mount_status=2`, logged `reserved mountpoints changed before resetting etab`, returned 1, and exited before any ETAB/RMTAB/XTAB truncate. The reported `NFS start truncated etab` was a false-negative in the regression: each sentinel was written as a literal two-character `\\n` suffix (the test contained `printf 'etab-recovery\\\\n'`) but compared against the newline-stripped command-substitution value `etab-recovery`. Corrected all three fixture writes to use a real newline escape. This trace proves the production revalidation path now rejects the injected conflicting mount; the CI retry must prove sentinel preservation.
-- Removed the temporary xtrace parameter after using it to identify the failure. The workflow continues to assert the generated script points at the fixture mount table, the hook marker is present, and production guard ordering is retained.
-- Exact SHA `79d45445...`: NFS #46575579636 FAIL (false-negative fixture assertion just corrected); AI #46575579723 PASS; MiniUPnP NFQUEUE #46575579705, 802.1x #46575579826, select #46575579607 and UDP #46575579619 PASS. Process #46575579545 and storage #46575579623 were IN_PROGRESS at last read. No same-SHA XY-C1 run was triggered because this SHA changed only test/docs; product source remains `7de46354c1081bbac302b4ab4ee588c23c9bffa5`, earlier XY-C1 #46574625239 was IN_PROGRESS.
+- Exact NFS run #46575579636 on `79d45445fb4439681749629b4248c3b8b458c399` included the traced race test. The post-directory guard read the injected temporary `/proc/mounts`, computed `mount_result=conflict` for rpc_pipefs, set `rpc_pipefs_mount_status=2`, logged that it refused to reset etab, and exited before ETAB/RMTAB/XTAB truncation. The prior assertion failure was a false-negative: the three sentinels used literal doubled backslash+n while the comparisons expected newline-stripped contents; changed them to correct single-escape newline writes.
+- Exact NFS run #46575764600 on `3e53f88e66e43eb3957ed9aa86830d617fa0d819`: shell syntax, lifecycle regression (including all three sentinel checks), IPv4/IPv6 ACL policy and EINTR-safe service wait policy PASS. The last inline checker step failed with `NameError: lifecycle_test is not defined` because its newly added assertions referenced the test file without binding it. The workflow now reads the lifecycle test source before those checks.
+- Exact 3e53 AI handoff #46575764601 PASS. Process inventory #46575764792 and USB storage hotplug #46575764656 were IN_PROGRESS at last read. The NFS workflow checker needs its own new exact-SHA PASS. No target Build/TRX/artifact is claimed on this SHA.
 
 ## Mandatory handoff checkpoint
 
