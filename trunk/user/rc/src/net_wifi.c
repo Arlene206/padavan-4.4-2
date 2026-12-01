@@ -3200,10 +3200,19 @@ control_guest_rt(int guest_on, int manual)
 			}
 		}
 #if defined(USE_RT3352_MII)
-		if (ap_mode_known && !is_ap_mode) {
-			operation_status = br_add_del_if(IFNAME_BR, IFNAME_INIC_GUEST_VLAN, 0);
+		if (ap_mode_known) {
+			/* The active bridge port differs between AP and router mode. */
+			operation_status = br_add_del_if(IFNAME_BR, bridge_ifname, 0);
 			wireless_guest_isolation_record(&control_status,
-				"detach iNIC guest VLAN from LAN bridge", operation_status);
+				"detach 2.4GHz guest bridge port from LAN bridge", operation_status);
+		} else {
+			/*
+			 * A failed mode read must not leave either possible guest
+			 * membership behind. Bring the VIF down, detach both candidate
+			 * ports, and verify the down postcondition.
+			 */
+			wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,
+						   IFNAME_INIC_GUEST_VLAN, &control_status);
 		}
 #else
 		operation_status = br_add_del_if(IFNAME_BR, ifname_ap, 0);

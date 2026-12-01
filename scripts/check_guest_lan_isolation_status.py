@@ -219,6 +219,10 @@ assert "wireless_guest_interface_state_checked(rt_ifname_guest," in restart_isol
 )
 rt_control = function_body(wifi, "int\ncontrol_guest_rt(int guest_on, int manual)")
 assert "const char *ifname_ap = wireless_guest_rt_interface_ifname();" in rt_control
+assert "bridge_ifname = wireless_guest_rt_bridge_ifname(is_ap_mode);" in rt_control
+rt_control_compact = "".join(rt_control.split())
+assert "if(ap_mode_known){operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);" in rt_control_compact
+assert "wireless_guest_ap_rollback(ifname_ap,IFNAME_2G_GUEST,IFNAME_INIC_GUEST_VLAN,&control_status);" in rt_control_compact
 assert "wireless_guest_rt_ap_rollback(&status)" in boot_rollback
 assert "restart_guest_lan_isolation()" in boot_rollback
 rt_bridge = function_body(wifi, "static const char *\nwireless_guest_rt_bridge_ifname(int is_ap_mode)")
