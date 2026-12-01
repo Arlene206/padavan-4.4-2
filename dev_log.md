@@ -1,3 +1,11 @@
+## 2026-12-01 — Route USB modem identity discovery through the hardened metadata reader
+
+- `find_modem_node_by_usb_identity()` had a second `fopen()/fgets()` parser despite `modem_node_file_read_identity_ex()` already providing descriptor-relative `openat(O_NOFOLLOW|O_NONBLOCK)`, directory/file identity checks, a 127-byte cap, strict schema validation and bounded EINTR retries. This duplicate path could follow a link, block on a FIFO, or consume unbounded metadata; it also swallowed corrupt-record errors and allowed the preferred-to-fallback scan to continue.
+- WDM/TTY discovery now reuses the bounded reader, skips only confirmed `ENOENT`, returns UNKNOWN (`-2`) for unsafe or malformed files, and keeps manual-index scanning pinned. Huawei NCM rejects an unknown WDM identity. A GNU89 regression now asserts unknown metadata keys fail and clear all outputs; the existing fixture continues to cover symlink/hard-link/FIFO/mode/owner and EINTR handling.
+- Exact USB modem/Process/NVRAM Actions and production-source XY-C1 Build/TRX/artifact are pending on this commit. No local checkout or physical router validation is available.
+
+---
+
 ## 2026-12-01 — Bound DHCPv6 callback generation-file EINTR retries; verify Networkmap L3
 
 - Found unbounded `read()` and `write()` EINTR retry loops in `dhcp6c_callback_session_lock()` and `dhcp6c_callback_session_write()`. Persistent signal interruption could indefinitely delay a WAN DHCPv6 callback while the generation-state lock was held.

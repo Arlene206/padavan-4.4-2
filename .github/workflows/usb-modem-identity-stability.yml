@@ -671,12 +671,15 @@ jobs:
           assert "modem_node_manual_index_matches" in identity
 
           reader = body(modem, "find_modem_node_by_usb_identity(")
-          assert "strtol(buf + 7, &endptr, 10)" in reader
-          assert 'strncmp(buf, "portid=", 7)' in reader
-          assert "ferror(fp)" in reader and "fclose(fp)" in reader
-          assert 'strncmp(buf, "pref=", 5)' in reader
-          assert "have_pref && have_devnum && have_port_id" in reader
+          assert "modem_node_manual_index_matches(manual_index, i)" in reader
+          assert "modem_node_file_read_identity_ex(" in reader
+          assert "modem_node_file_read_status_error(status)" in reader
+          assert "if (status == ENOENT)" in reader
+          assert "errno = read_error;" in reader and "return -2;" in reader
+          assert "fopen(" not in reader and "fgets(" not in reader
           assert "modem_node_usb_identity_node_is_eligible(" in reader
+          assert "test_modem_node_parser_rejects_unknown_fields" in test
+          assert "test_modem_node_parser_rejects_unknown_fields(directory);" in test
 
           manual_node_reader = body(modem, "usb_modem_read_manual_node_index_status(")
           assert 'usb_modem_nvram_transaction_get(&transaction, "modem_node", &value)' in manual_node_reader
@@ -701,6 +704,12 @@ jobs:
           assert "get_modem_node_ras(node_name, devnum_out, selection_status_out)" in readiness
 
           ndis = body(modem, "ndis_control_network(")
+          assert "wdm_node_status = errno > 0 ? errno : EIO;" in ndis
+          assert "cannot validate Huawei NCM control-node identity" in ndis
+          huawei_gate = ndis.index('if (is_usbnet_has_module(ndis_ifname, "huawei_cdc_ncm"))')
+          huawei_block = ndis[huawei_gate:ndis.index('if (is_usbnet_has_module(ndis_ifname, "cdc_ncm"))', huawei_gate)]
+          assert "if (wdm_node_status != 0)" in huawei_block
+          assert huawei_block.index("wdm_node_status != 0") < huawei_block.index("ncm_control_network(")
           assert "manual_node_status = errno > 0 ? errno : EIO;" in ndis
           assert "return manual_node_status;" in ndis
           assert "cannot read manual NDIS control-node selection" in ndis

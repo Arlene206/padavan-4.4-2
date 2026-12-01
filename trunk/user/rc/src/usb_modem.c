@@ -447,101 +447,45 @@ find_modem_node_by_usb_identity(const char *pattern,
 				int manual_index,
 				int require_preferred)
 {
-	FILE *fp;
-	int i, node_pref, node_devnum, have_pref, have_devnum, have_port_id, read_error;
-	long parsed_devnum;
-	char *endptr;
-	char node_fname[64], node_port_id[64], buf[96], *newline;
-	size_t port_len;
-	int path_len;
+	int i, node_pref, node_devnum, status, read_error, name_length;
+	char node_name[64], node_port_id[64];
 
-	if (!modem_node_usb_identity_is_valid(expected_port_id, expected_devnum))
-		return -1;
+	if (!pattern || !pattern[0] ||
+	    !modem_node_usb_identity_is_valid(expected_port_id, expected_devnum)) {
+		errno = EINVAL;
+		return -2;
+	}
 
 	for (i = 0; i < MAX_USB_NODE; i++) {
-		path_len = snprintf(node_fname, sizeof(node_fname), "%s/%s%d",
-				    MODEM_NODE_DIR, pattern, i);
-		if (path_len < 0 || path_len >= (int)sizeof(node_fname))
-			return -1;
-
-		fp = fopen(node_fname, "r");
-		if (!fp)
+		if (!modem_node_manual_index_matches(manual_index, i))
 			continue;
 
-		node_pref = 0;
-		node_devnum = 0;
-		have_pref = 0;
-		have_devnum = 0;
-		have_port_id = 0;
-		read_error = 0;
-		node_port_id[0] = '\0';
-
-		while (fgets(buf, sizeof(buf), fp) != NULL) {
-			newline = strpbrk(buf, "\r\n");
-			if (!newline) {
-				read_error = 1;
-				break;
-			}
-			*newline = '\0';
-
-			if (!strncmp(buf, "pref=", 5)) {
-				if (have_pref || (buf[5] != '0' && buf[5] != '1') ||
-				    buf[6] != '\0') {
-					read_error = 1;
-					break;
-				}
-				node_pref = buf[5] - '0';
-				have_pref = 1;
-			} else if (!strncmp(buf, "devnum=", 7)) {
-				const char *digit;
-				if (have_devnum || !buf[7]) {
-					read_error = 1;
-					break;
-				}
-				for (digit = buf + 7; *digit; digit++) {
-					if (*digit < '0' || *digit > '9') {
-						read_error = 1;
-						break;
-					}
-				}
-				if (read_error)
-					break;
-				errno = 0;
-				parsed_devnum = strtol(buf + 7, &endptr, 10);
-				if (errno != 0 || *endptr || parsed_devnum < 1 ||
-				    parsed_devnum > 127) {
-					read_error = 1;
-					break;
-				}
-				node_devnum = (int)parsed_devnum;
-				have_devnum = 1;
-			} else if (!strncmp(buf, "portid=", 7)) {
-				if (have_port_id) {
-					read_error = 1;
-					break;
-				}
-				port_len = strlen(buf + 7);
-				if (port_len == 0 || port_len >= sizeof(node_port_id)) {
-					read_error = 1;
-					break;
-				}
-				memcpy(node_port_id, buf + 7, port_len + 1);
-				have_port_id = 1;
-			}
+		name_length = snprintf(node_name, sizeof(node_name), "%s%d",
+				       pattern, i);
+		if (name_length < 0 || name_length >= (int)sizeof(node_name)) {
+			errno = ENAMETOOLONG;
+			return -2;
 		}
 
-		if (ferror(fp))
-			read_error = 1;
-		if (fclose(fp) != 0)
-			read_error = 1;
+		status = modem_node_file_read_identity_ex(
+			MODEM_NODE_DIR, node_name, &node_devnum, node_port_id,
+			sizeof(node_port_id), &node_pref);
+		read_error = modem_node_file_read_status_error(status);
+		if (read_error != 0) {
+			errno = read_error;
+			return -2;
+		}
+		if (status == ENOENT)
+			continue;
 
-		if (!read_error && have_pref && have_devnum && have_port_id &&
-		    modem_node_usb_identity_node_is_eligible(
-			    expected_port_id, expected_devnum, node_port_id, node_devnum,
-			    i, node_pref, manual_index, require_preferred))
+		if (modem_node_usb_identity_node_is_eligible(
+			    expected_port_id, expected_devnum, node_port_id,
+			    node_devnum, i, node_pref, manual_index,
+			    require_preferred))
 			return i;
 	}
 
+	errno = ENOENT;
 	return -1;
 }
 
@@ -566,11 +510,12 @@ get_modem_node_by_usb_identity(const char *pattern,
 	/* Preserve the legacy preferred-control-port selection within this modem. */
 	valid_node = find_modem_node_by_usb_identity(pattern, expected_port_id,
 					     expected_devnum, -1, 1);
-	if (valid_node < 0)
-		valid_node = find_modem_node_by_usb_identity(pattern, expected_port_id,
-					     expected_devnum, -1, 0);
+	/* Only confirmed absence permits the non-preferred compatibility pass. */
+	if (valid_node != -1)
+		return valid_node;
 
-	return valid_node;
+	return find_modem_node_by_usb_identity(pattern, expected_port_id,
+					       expected_devnum, -1, 0);
 }
 
 static int
@@ -1414,7 +1359,7 @@ static int
 ndis_control_network(char *ndis_ifname, int devnum, int is_start,
 		     int *control_required)
 {
-	int valid_node, manual_node_status = 0;
+	int valid_node, manual_node_status = 0, wdm_node_status = 0;
 	char control_node_wdm[16] = {0}, control_node_tty[16] = {0};
 	char ndis_port_id[64] = {0};
 
@@ -1431,7 +1376,9 @@ ndis_control_network(char *ndis_ifname, int devnum, int is_start,
 		ndis_port_id[sizeof(ndis_port_id) - 1] = '\0';
 		valid_node = find_modem_node_by_usb_identity("cdc-wdm",
 						       ndis_port_id, devnum, -1, 0);
-		if (valid_node >= 0)
+		if (valid_node == -2)
+			wdm_node_status = errno > 0 ? errno : EIO;
+		else if (valid_node >= 0)
 			snprintf(control_node_wdm, sizeof(control_node_wdm),
 				 "cdc-wdm%d", valid_node);
 
@@ -1478,8 +1425,15 @@ ndis_control_network(char *ndis_ifname, int devnum, int is_start,
 		return mbim_control_network(control_node_wdm, is_start);
 	}
 
-	if (strlen(control_node_wdm) > 0) {
-		if (is_usbnet_has_module(ndis_ifname, "huawei_cdc_ncm")) {
+	if (is_usbnet_has_module(ndis_ifname, "huawei_cdc_ncm")) {
+		if (wdm_node_status != 0) {
+			*control_required = 1;
+			logmessage(LOGNAME,
+				   "cannot validate Huawei NCM control-node identity (status=%d)",
+				   wdm_node_status);
+			return wdm_node_status;
+		}
+		if (strlen(control_node_wdm) > 0) {
 			*control_required = 1;
 			return ncm_control_network(control_node_wdm, is_start);
 		}

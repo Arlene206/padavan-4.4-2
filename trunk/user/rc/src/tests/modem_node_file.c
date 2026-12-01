@@ -975,6 +975,24 @@ test_modem_node_file_write_eintr_is_bounded(const char *directory)
 	modem_node_test_write_script_reset();
 }
 
+static void
+test_modem_node_parser_rejects_unknown_fields(const char *directory)
+{
+	char port_id[64];
+	int devnum = 99, preferred = 1;
+
+	assert(modem_node_file_write(directory, "ttyUSB0",
+		"pref=1\ndevnum=7\nportid=1-1.2\nfuture=ignored\n") == 0);
+	assert(modem_node_file_read_identity(directory, "ttyUSB0", &devnum,
+					     port_id, sizeof(port_id)) == EINVAL);
+	assert(devnum == 0 && port_id[0] == '\0');
+
+	devnum = 99;
+	assert(modem_node_file_read_node_info(directory, "ttyUSB0",
+					      &devnum, &preferred) == EINVAL);
+	assert(devnum == 0 && preferred == 0);
+}
+
 int
 main(void)
 {
@@ -1208,6 +1226,7 @@ main(void)
 	assert(modem_node_file_write(directory, "ttyUSB0",
 		"pref=1\ndevnum=128\nportid=1-1.2\n") == 0);
 	assert(modem_node_file_read_devnum(directory, "ttyUSB0", &read_devnum) == EINVAL);
+	test_modem_node_parser_rejects_unknown_fields(directory);
 	assert(modem_node_file_write(directory, "ttyUSB0",
 		"pref=1\ndevnum=7\nportid=1-1.2\n") == 0);
 	assert(chmod(node_path, 0600) == 0);

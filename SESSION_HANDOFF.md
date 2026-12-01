@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Current main: `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`. DHCPv6 callback generation-file reads/writes now have an eight-consecutive-EINTR budget with regression injection for exhaustion and progress resets. Exact DHCPv6 IA/workflow #46692706361 PASS and Process inventory #46692706100 PASS on this SHA. WAN DHCP callback stability #46692706090 and NVRAM audit #46692706448 are IN_PROGRESS; XY-C1 #46692706261 is IN_PROGRESS, so DHCPv6 L3 is pending. Networkmap lease record fix is L3 VERIFIED on production SHA `3039157fa8972b480400eddc46863f357b5f9501`: Networkmap host/source #46690143777 and NVRAM #46690143794 PASS; XY-C1 #46690143852 passed Build, TRX verification and artifact upload (12,890,790 bytes). ttyd detached-start rollback is L3 VERIFIED on source `7638c3e328c91c106e0aeb945b69a3c7f3b36910`: Process #46688427649 PASS on test descendant `d8f9c95e78c9e0ef712fc7489c354864a79423e9`; XY-C1 #46686358116 passed Build/TRX/artifact (12,890,676 bytes). Physical router L4 remains unverified. Backup immutable.
+- Repository: Arlene206/padavan-4.4-2. The baseline before this source slice was main `97197d356154cd2c855f022e8538043acb138a3c`; this commit replaces the USB modem WDM/TTY identity finder’s open-coded `fopen()/fgets()` parser with the existing descriptor-relative, bounded, no-follow metadata reader. Exact-head USB modem/Process/NVRAM/AI/XY-C1 Actions are pending. DHCPv6 callback generation-file I/O is L3 VERIFIED on product SHA `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`: DHCPv6 IA #46692706361, Process #46692706100, NVRAM #46692706448 and repaired WAN callback #46694667455 PASS; XY-C1 #46692706261 passed Build, TRX verification and artifact upload. Test-only descendant `5c6770b615ede5d129a5264fc5d4a7c163c5b56b` passed DHCPv6 IA #46694957059, WAN #46694957020, Process #46694956943 and NVRAM #46694956939; its XY-C1 run #46694956923 passed the workflow but skipped Build/TRX/artifact because no firmware input changed. Networkmap lease boundaries are L3 VERIFIED on `3039157fa8972b480400eddc46863f357b5f9501`; ttyd rollback is L3 VERIFIED on `7638c3e328c91c106e0aeb945b69a3c7f3b36910`; MTD restore cap is L3 VERIFIED on `e91678b7c2a2b768f93dc40b552d8ead21268fd4`; UDPXY request termination is L3 VERIFIED on `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c`. Physical router L4 remains unverified. Backup immutable.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -107,11 +107,17 @@
 
 ## Active task
 
-### DHCPv6 callback generation-file EINTR handling
+### USB modem physical-identity metadata reader — fail closed on unsafe records
 
-- `dhcp6c_callback_session_lock()` and `dhcp6c_callback_session_write()` previously retried `read()`/`write()` on `EINTR` with unbounded outer loops. Persistent signal interruption could keep a WAN control callback stuck indefinitely while holding the generation-file lock.
-- Commit `d17f699bb181febcd3f0642915e1a7e5eadcebdd` introduced injectable read/write operations and an eight-consecutive-`EINTR` budget, plus exhaustion and partial-progress reset tests. Its first exact Actions run #46692491706 failed because the outer session loops retried the helper's exhausted `EINTR`, resetting the budget. Follow-up `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa` now propagates exhausted read errors to locked cleanup and exhausted write errors directly; exact DHCPv6 IA regression #46692706361 passes all GNU89/ASan/UBSan and source-checker steps.
-- On exact SHA `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`, Process inventory #46692706100 PASS; WAN DHCP callback stability #46692706090 and NVRAM #46692706448 are IN_PROGRESS; XY-C1 #46692706261 is IN_PROGRESS. Keep DHCPv6 L3 pending until same-SHA Build, TRX and artifact upload pass.
+- `find_modem_node_by_usb_identity()` duplicated the metadata parser with `fopen()/fgets()`, bypassing `modem_node_file_read_identity_ex()`. The existing helper already pins the parent directory, opens with `openat(O_NOFOLLOW|O_NONBLOCK)`, checks regular-file ownership/mode/link count, caps the file size, validates the complete schema and bounds consecutive EINTR retries.
+- Both WDM and TTY identity discovery now use that reader. Missing candidate files (`ENOENT`) are the only skippable result; malformed, unsafe, oversized or unreadable metadata returns UNKNOWN (`-2`) and cannot trigger the preferred-to-fallback pass. A manual index remains an exact pin and scans no unrelated indices. Huawei NCM also refuses to proceed when its WDM metadata identity is unknown.
+- Added a regression rejecting unknown metadata keys. Existing GNU89/ASan/UBSan tests already cover symlink, hard-link, FIFO, ownership/mode, parent-directory, truncation and EINTR boundaries. Exact-head Actions and same-source XY-C1 Build/TRX/artifact are pending; no L3 or hardware L4 claim.
+
+### Recently closed — DHCPv6 callback generation-file EINTR handling (L3 VERIFIED)
+
+- Commits `d17f699bb181febcd3f0642915e1a7e5eadcebdd` and `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa` added injectable bounded read/write operations with an eight-consecutive-EINTR budget, reset only after positive progress, and removed outer retries that could defeat the budget.
+- Exact DHCPv6 IA #46692706361, Process #46692706100, NVRAM #46692706448 and corrected WAN callback #46694667455 all PASS. Exact product-source XY-C1 #46692706261 passed Build XY-C1, TRX verification and artifact upload. The initial stale wrapper-body checker failure #46692706090 was corrected in commit `58356c64fde452c6a5010825681cc666b0370001`; the exact corrected WAN run passed.
+- Follow-up test-only SHA `5c6770b615ede5d129a5264fc5d4a7c163c5b56b` passed DHCPv6 IA #46694957059, WAN #46694957020, Process #46694956943 and NVRAM #46694956939. Its XY-C1 #46694956923 workflow passed but skipped Build/TRX/artifact because the commit changed tests only. L3 is based on the earlier production SHA `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`; physical router L4 NOT VERIFIED.
 
 ### Recently closed — Networkmap DHCP lease record boundaries (L3 VERIFIED)
 
@@ -149,11 +155,12 @@
 
 ## Verification boundary
 
-- DHCPv6 callback generation-file I/O: exact DHCPv6 IA regression #46692706361 PASS and Process inventory #46692706100 PASS on `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`. WAN DHCP callback #46692706090 and NVRAM #46692706448 are IN_PROGRESS; XY-C1 #46692706261 is IN_PROGRESS, so L3 pending. Router L4 NOT VERIFIED.
+- DHCPv6 callback generation-file I/O L3 VERIFIED on product SHA `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`: DHCPv6 IA #46692706361, Process #46692706100, NVRAM #46692706448 and corrected WAN callback #46694667455 PASS; XY-C1 #46692706261 passed Build/TRX/artifact. Test-only descendant #5c6770b passed IA #46694957059, WAN #46694957020, Process #46694956943, NVRAM #46694956939; its XY #46694956923 Build steps were skipped because no firmware input changed. Router L4 NOT VERIFIED.
+- USB modem metadata identity finder: this commit removes the duplicate stdio reader and propagates malformed/unsafe read failures as UNKNOWN; new unknown-key regression added. Exact USB modem/Process/NVRAM Actions and same-source XY-C1 Build/TRX/artifact pending. Hardware L4 NOT VERIFIED.
 - Networkmap DHCP lease line-boundary fix L3 VERIFIED on production SHA `3039157fa8972b480400eddc46863f357b5f9501`: host/source #46690143777 and NVRAM #46690143794 PASS; XY-C1 #46690143852 passed Build/TRX/artifact upload, artifact size 12,890,790 bytes. Router L4 NOT VERIFIED.
 - ttyd detached-start rollback L3 VERIFIED: Process lifecycle umbrella #46688427649 PASS on descendant test SHA `d8f9c95e78c9e0ef712fc7489c354864a79423e9`; production-source XY-C1 #46686358116 PASS on `7638c3e328c91c106e0aeb945b69a3c7f3b36910`, including Build, TRX verification and firmware artifact upload (12,890,676 bytes). Physical router L4 NOT VERIFIED.
 - MTD restore decompression cap L3 VERIFIED on `e91678b7c2a2b768f93dc40b552d8ead21268fd4`: host + firmware BusyBox restore regression, AI, Process and XY-C1 Build/TRX/artifact all passed; exact checker-only rerun #46685028018 and HTTPD bounded-extraction contract #46684572654 also passed. Physical router L4 unverified.
-- UDPXY request-buffer termination L2 VERIFIED: exact checker/docs SHA `d5e68248fe86a10ed192be307fad3e54bf80b004` passed UDPXY regression/source contract #46681521777 and AI docs #46681522746. Production-source XY-C1 #46680927680 on exact source `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` was IN_PROGRESS at last check; L3 pending.
+- UDPXY request-buffer termination L3 VERIFIED: exact host/source contract #46681521777 and AI docs #46681522746 PASS; production-source XY-C1 #46680927680 on `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` passed Build, TRX verification and artifact upload. Multicast hardware L4 NOT VERIFIED.
 - RStats L3 VERIFIED on exact `1f7512222029765fbf8d8453d65c484d38230249`: RStats #46677862628, AI #46677862796, Process #46677863263/#46677863556, and XY-C1 #46677863274 all PASS including Build/TRX/artifact. MIPS/uClibc live runtime and physical L4 unverified.
 - MTK ESW selector L3 VERIFIED on exact production `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec`: Switch CLI #46676526436, AI #46676526301 and XY-C1 #46676527195 PASS including Build/TRX/artifact. Hardware L4 unverified.
 - OpenVPN signer L3 VERIFIED: OpenVPN workflow #46674904228 and AI docs #46674904873 PASS on `b51a3fab35c599b998186037ac40f245be9622c0`; production-source XY-C1 #46673329297 on `0c2b951b6caeaf9dec7d5a4672ea2584c3a6b2c3` passed Build/TRX/artifact. Hardware L4 NOT VERIFIED.
@@ -162,9 +169,11 @@
 
 ## Exact first action for the next GPT
 
-1. Recheck exact main SHA `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa` Actions: DHCPv6 IA #46692706361 and Process inventory #46692706100 PASS; WAN DHCP callback #46692706090 and NVRAM #46692706448 are IN_PROGRESS; XY-C1 #46692706261 is IN_PROGRESS. Require same-SHA Build XY-C1, TRX verification and artifact upload before claiming DHCPv6 L3.
-2. If any exact-head run fails, inspect that job's failing step/log and repair it; while runs are pending, continue another independent source/test slice.
-3. Keep the frozen backup branch `backup/pre-plugin-overhaul-2026-11-14` unchanged.
+1. Fetch live `main` and inspect Actions whose `head_sha` exactly equals that head. Start with the USB modem WDM/NDIS physical identity workflow and inspect its GNU89/ASan/UBSan metadata regression plus the inline source contract. Also check Process and NVRAM audits, the AI handoff contract, and the production-source XY-C1 Build, TRX verification and artifact upload.
+2. If USB modem validation fails, inspect the exact failing job log. The reader must use `modem_node_file_read_identity_ex()`; only `ENOENT` may skip a candidate; other metadata failures must return UNKNOWN and never fall through to nonpreferred selection. Verify Huawei NCM rejects unknown WDM identity, and TTY-based NCM/Sierra paths preserve their error gates.
+3. Do not claim USB modem L3 until exact-source host checks and XY-C1 Build/TRX/artifact all pass. Hardware L4 remains unverified.
+4. DHCPv6 callback state-file I/O is already L3 VERIFIED on `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`; do not re-audit that completed slice.
+5. Keep frozen backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify or delete it.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 
