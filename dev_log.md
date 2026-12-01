@@ -1,3 +1,11 @@
+## 2026-12-01 — Align USB storage caller graph checker with first-error stop aggregation
+
+- USB storage workflow #46631282801 on SHA `27b7089d063fb0400c8c725370c652d20b76d9a7` passed every compiled GNU89/Werror/ASan/UBSan test, shell syntax, Optware ash runtime regressions, storage/NFS checks and filesystem lock tests, then failed only at inline source-checker stdin line 1445.
+- The NFS assertion had been updated to require `group_stop_status` capture and first-error merge, but the following shared loop still expected all non-FTP stop call sites to use the old `if (stop_*_locked(...))` form. Align every daemon entry in that loop with the explicit result capture and `storage_service_stop_status_merge()` call.
+- This is a checker-only correction; production group-stop implementation was already covered by storage stop C tests. Exact USB storage rerun pending; AI handoff #46631282776 PASS. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Load the Adbyby private-stage cleanup helper in SmartDNS integration tests
 
 - Exact DNSMasq lifecycle run #46630240785 on parent `b4beb67d9632b98ee3b0193734c0520d6bb20558` passed the SmartDNS policy regressions and Adbyby NVRAM checks, then failed in the integration fixture because `add_dns()` called `adbyby_discard_private_stage_dir()`, but the fixture extracted only the allocator and omitted its paired cleanup helper.
