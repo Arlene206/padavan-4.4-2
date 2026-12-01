@@ -298,6 +298,11 @@ jobs:
           sh trunk/user/scripts/tests/spindown_mount_guard.sh
       - name: Check NFS service stop script syntax
         run: sh -n trunk/user/nfs-utils/nfsd.sh
+      - name: Verify NFS active export reload requires owned pseudo-filesystems
+        run: |
+          set -eu
+          sh -n trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh
+          sh trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh
       - name: Verify Aria2 storage directory and file symlinks fail closed
         run: |
           set -eu

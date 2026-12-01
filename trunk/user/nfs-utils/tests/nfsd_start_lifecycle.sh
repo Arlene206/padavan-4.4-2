@@ -337,6 +337,56 @@ assert_failed "$status" "NFS reload with missing process inventory"
 assert_command logger
 assert_no_command exportfs
 
+# An already-running service must not reload exports if a control
+# pseudo-filesystem is absent. Startup's permissive preflight exists only so
+# a fresh service can mount the filesystems before launching its daemons.
+reset_fixture
+mark_running_process rpcbind
+mark_running_process nfsd
+mark_running_process rpc.mountd
+: > "$tmp_dir/etc/exports"
+status=$(run_command "" "" start)
+assert_failed "$status" "active NFS start with missing control pseudo-filesystems"
+assert_no_command exportfs
+[ -f "$STATE_DIR/nfsd" ] && [ -f "$STATE_DIR/rpc.mountd" ] || {
+	echo "active NFS start disturbed running daemons after mount ownership failure" >&2
+	exit 1
+}
+
+# Explicit reload requires both exact pseudo-filesystem mounts.
+reset_fixture
+mark_running_process rpcbind
+mark_running_process nfsd
+mark_running_process rpc.mountd
+: > "$tmp_dir/etc/exports"
+printf 'rpc_pipefs %s rpc_pipefs rw 0 0\n' "$tmp_dir/var/lib/nfs/rpc_pipefs" >> "$MOUNTS_FILE"
+status=$(run_command "" "" reload)
+assert_failed "$status" "NFS reload with missing nfsd control mount"
+assert_no_command exportfs
+
+reset_fixture
+mark_running_process rpcbind
+mark_running_process nfsd
+mark_running_process rpc.mountd
+: > "$tmp_dir/etc/exports"
+printf 'nfsd %s nfsd rw 0 0\n' "$tmp_dir/proc/fs/nfsd" >> "$MOUNTS_FILE"
+status=$(run_command "" "" reload)
+assert_failed "$status" "NFS reload with missing rpc_pipefs control mount"
+assert_no_command exportfs
+
+reset_fixture
+mark_running_process rpcbind
+mark_running_process nfsd
+mark_running_process rpc.mountd
+: > "$tmp_dir/etc/exports"
+printf 'nfsd %s nfsd rw 0 0\nrpc_pipefs %s rpc_pipefs rw 0 0\n' \
+	"$tmp_dir/proc/fs/nfsd" "$tmp_dir/var/lib/nfs/rpc_pipefs" > "$MOUNTS_FILE"
+sed "s|^nfsd $tmp_dir/proc/fs/nfsd nfsd |foreign-source $tmp_dir/proc/fs/nfsd nfsd |" "$MOUNTS_FILE" > "$MOUNTS_FILE.tmp"
+mv "$MOUNTS_FILE.tmp" "$MOUNTS_FILE"
+status=$(run_command "" "" reload)
+assert_failed "$status" "NFS reload with conflicting nfsd mount owner"
+assert_no_command exportfs
+
 reset_fixture
 mark_running_process rpcbind
 mark_running_process nfsd
@@ -543,6 +593,8 @@ mark_running_process rpcbind
 mark_running_process nfsd
 mark_running_process rpc.mountd
 : > "$tmp_dir/etc/exports"
+printf 'nfsd %s nfsd rw 0 0\nrpc_pipefs %s rpc_pipefs rw 0 0\n' \
+	"$tmp_dir/proc/fs/nfsd" "$tmp_dir/var/lib/nfs/rpc_pipefs" > "$MOUNTS_FILE"
 status=$(run_command exportfs "" reload)
 assert_failed "$status" "reload exportfs failure"
 assert_command exportfs

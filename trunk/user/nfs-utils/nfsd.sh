@@ -80,6 +80,18 @@ func_start_mount_inventory_valid()
 		[ "$rpc_pipefs_mount_status" -ne 2 ]
 }
 
+# Export reload is safe only while both NFS control pseudo-filesystems are
+# positively mounted from their expected sources. ABSENT is not sufficient.
+func_active_mount_inventory_valid()
+{
+	func_mount_status /proc/fs/nfsd nfsd nfsd
+	nfsd_mount_status=$?
+	func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs
+	rpc_pipefs_mount_status=$?
+	[ "$nfsd_mount_status" -eq 0 ] &&
+		[ "$rpc_pipefs_mount_status" -eq 0 ]
+}
+
 func_mount_if_needed()
 {
 	mountpoint="$1"
@@ -357,6 +369,10 @@ func_start()
 			logger -t "NFS server" "cannot reload exports because /etc/exports is missing"
 			return 1
 		fi
+		func_active_mount_inventory_valid || {
+			logger -t "NFS server" "cannot reload exports because required NFS pseudo-filesystem ownership is absent or conflicting"
+			return 1
+		}
 		/sbin/exportfs -r || {
 			logger -t "NFS server" "cannot reload NFS exports"
 			return 1
@@ -502,6 +518,10 @@ func_reload()
 		logger -t "NFS server" "cannot reload NFS exports because /etc/exports is missing"
 		return 1
 	fi
+	func_active_mount_inventory_valid || {
+		logger -t "NFS server" "cannot reload NFS exports because required NFS pseudo-filesystem ownership is absent or conflicting"
+		return 1
+	}
 	/sbin/exportfs -r || {
 		logger -t "NFS server" "cannot reload NFS exports"
 		return 1
