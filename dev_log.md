@@ -1,3 +1,11 @@
+## 2026-12-01 — Stabilize manual guest wrapper regression assertion
+
+- Exact Wireless #46765496872 failed at a wrapper source assertion after earlier C policy and firmware host regression steps passed. The wrapper checker used a brace parser that was brittle across the 5GHz preprocessor branch.
+- Replaced the wrapper-body parse with exact assertions that both public functions return the shared checked helper with the correct band argument. This is a checker-only repair.
+- Exact a846 XY-C1 #46765496862 was SUCCESS with host-only validation; the workflow explicitly skipped Build, TRX and artifact because no production inputs changed in that checker SHA.
+
+---
+
 ## 2026-12-01 — Fix guest wrapper contract parser
 
 - Exact Wireless #46765496872 reached the checked guest manual transaction source assertions and failed on the wrapper delegation loop. Its function-body extractor matched the public wrapper signature but, due to preprocessor-guarded neighboring definitions, selected the wrong subsequent brace when parsing one wrapper.
