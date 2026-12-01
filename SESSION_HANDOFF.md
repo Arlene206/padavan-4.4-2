@@ -18,6 +18,7 @@
 
 ## Verification boundary
 
+- Exact SHA `0573eefb859135f4af9c1d2af2a3566638d4a621`: UDPXY select-fd regression #46568436797 PASS; UDPXY status-page send regression #46568436535 PASS; Process inventory #46568436741 PASS. AI handoff #46568436537 failed only because the handoff used `documentation edit` instead of the checker-required literal `document edit`; this docs-only commit restores the exact governance phrase, and its AI rerun is pending. XY-C1 #46568436559 remains in progress; inspect Build, TRX and artifact stages on that exact production SHA.
 - Parent SHA `805c5e7032eb3a4b4351b2700e08d862c62e51b8`: Process inventory #46567477045 PASS, AI handoff #46567477178 PASS, NVRAM audit #46567476960 PASS, MiniUPnP UDP #46567477070 PASS, MiniUPnP NFQUEUE #46567476944 PASS, MiniUPnP select descriptors #46567477067 PASS and 802.1x event-loop #46567476927 PASS.
 - Parent XY-C1 #46567476963 is still building; Build XY-C1 active, TRX check/artifact upload pending. This production-source descendant requires a new exact-head XY-C1 Build/TRX/artifact run.
 - Ancestor shared waitfor descriptor guard commit `1595ec5eca0e2253c52d58e6e766d146c4a865d2`: Process #46566913337 PASS and AI #46566912969 PASS; XY-C1 #46566913067 was still in progress at last poll. This evidence remains tied to that ancestor.
@@ -32,7 +33,7 @@
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a documentation edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A meaningful exact-head Actions state transition from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A meaningful exact-head Actions state transition from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
 
 ## Operating constraints
 

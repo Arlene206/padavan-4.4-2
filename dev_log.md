@@ -1,3 +1,8 @@
+## 2026-12-01 — Restore exact AI handoff checkpoint contract wording
+
+- Exact-head AI handoff run #46568436537 on source commit `0573eefb859135f4af9c1d2af2a3566638d4a621` failed only because the handoff said “a documentation edit is conditional”; the governance checker requires the exact phrase “a document edit is conditional”. Restored the required sentence without changing the checkpoint policy.
+- On the same source SHA, UDPXY select-fd regression #46568436797, UDPXY status-page complete-send regression #46568436535 and Process inventory #46568436741 passed. XY-C1 #46568436559 remains in progress; Build/TRX/artifact must be inspected before any L3 claim. This documentation correction requires a fresh exact-head AI handoff result.
+
 ## 2026-12-01 — Treat UDPXY descriptor 0 as valid across relay and cleanup paths
 
 - Found a real POSIX descriptor-0 handling defect in UDPXY: select validation already accepts fd 0 and the package initializes optional descriptor slots to -1, but relay, packet I/O, socket helpers and cleanup still used `fd > 0`, bare truthiness or `fd <= 0`.
