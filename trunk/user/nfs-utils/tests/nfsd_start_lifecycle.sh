@@ -121,7 +121,7 @@ case "$name" in
 					: > "$STATE_DIR/term-mount-mutated"
 					nfsd_path="$PROC_ROOT/fs/nfsd"
 					awk -v path="$nfsd_path" '$2 != path' "$MOUNTS_FILE" > "$MOUNTS_FILE.tmp"
-					printf 'unrelated-source %s ext4 rw 0 0\\n' "$nfsd_path" >> "$MOUNTS_FILE.tmp"
+					printf 'unrelated-source %s ext4 rw 0 0\n' "$nfsd_path" >> "$MOUNTS_FILE.tmp"
 					mv "$MOUNTS_FILE.tmp" "$MOUNTS_FILE"
 				fi
 				if [ "${MUTATE_MOUNT_ON_KILL:-}" = "rpc_pipefs" ] &&
@@ -806,8 +806,8 @@ assert_no_command umount
 reset_fixture
 prepare_running_nfs
 mkdir -p "$tmp_dir/var/lib/nfs"
-printf 'rmtab-recovery\\n' > "$tmp_dir/var/lib/nfs/rmtab"
-printf 'xtab-recovery\\n' > "$tmp_dir/var/lib/nfs/xtab"
+printf 'rmtab-recovery\n' > "$tmp_dir/var/lib/nfs/rmtab"
+printf 'xtab-recovery\n' > "$tmp_dir/var/lib/nfs/xtab"
 export MUTATE_MOUNT_ON_KILL=rpc_pipefs
 status=$(run_command "" "" stop)
 unset MUTATE_MOUNT_ON_KILL
@@ -835,8 +835,8 @@ assert_no_command umount
 reset_fixture
 prepare_running_nfs
 mkdir -p "$tmp_dir/var/lib/nfs"
-printf 'rmtab-race\\n' > "$tmp_dir/var/lib/nfs/rmtab"
-printf 'xtab-race\\n' > "$tmp_dir/var/lib/nfs/xtab"
+printf 'rmtab-race\n' > "$tmp_dir/var/lib/nfs/rmtab"
+printf 'xtab-race\n' > "$tmp_dir/var/lib/nfs/xtab"
 status=$(run_command "" "" stop "" "" "" "" nfsd)
 assert_failed "$status" "NFS stop with mount conflict during graceful stop"
 grep -q "^unrelated-source $tmp_dir/proc/fs/nfsd ext4 " "$MOUNTS_FILE" || { echo "mock did not publish nfsd mount conflict" >&2; exit 1; }

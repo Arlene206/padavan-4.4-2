@@ -1,3 +1,8 @@
+## 2026-11-30 — Fix NFS race fixture newline escaping
+
+- Exact NFS run #46561274610 for `21695d56127e9076d8abba8b126032a3d7c6eb0a` passed both shell syntax checks and failed during the rpc_pipefs race scenario: its rmtab expectation contained literal backslash-n because five printf format strings in the reconstructed test had two backslashes.
+- Corrected the five over-escaped literals in the mount mock and both rmtab/xtab fixtures. No production source changed in this test-only repair; exact-head NFS and AI checks are required.
+
 ## 2026-11-30 — Rebuild NFS stop-race regression from clean baseline
 
 - Reconstructed `nfsd_start_lifecycle.sh` from clean baseline blob `643f40fb924308d70bebe6e43d5e19d475175cba` after repeated test-only patches produced duplicated/truncated shell blocks.
