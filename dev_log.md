@@ -1,3 +1,7 @@
+## 2026-11-30 — Prevent p910nd PID-file startup hangs on FIFOs
+
+- PID-file validation checked inode type only after opening; an unexpected FIFO at the PID path could block the daemon before the regular-file check. Open with `O_NONBLOCK` before `fstat`, and add a bounded child-process regression plus an exact source contract. Exact-head p910nd Actions pending.
+
 ## 2026-11-30 — Confirm AI handoff and same-SHA DDNSTO retry; refresh build checkpoint
 
 - AI handoff #46552957489 on `14d7442a0d3a42bf381fd97d8e94827c91485bab` PASS; exact cross-session wording is satisfied. MiniUPnP UDP #46552957548, NFQUEUE/SSDP #46552957559, select #46552957483 and 802.1x #46552957544 also PASS on this docs-only SHA.

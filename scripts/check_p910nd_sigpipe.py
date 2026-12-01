@@ -167,11 +167,12 @@ assert "p910nd_pidfile_metadata_valid" in pid_policy
 assert "actual_owner==owner" in pid_policy
 assert "link_count==1" in pid_policy
 assert "(mode&(S_IWGRP|S_IWOTH))==0" in pid_policy
-assert "open(path,O_WRONLY|O_CREAT|O_NOFOLLOW,0600)" in pid_policy
+assert "open(path,O_WRONLY|O_CREAT|O_NOFOLLOW|O_NONBLOCK,0600)" in pid_policy
 assert "fstat(fd,&status)" in pid_policy
 assert "fchmod(fd,0600)" in pid_policy
 assert "ftruncate(fd,0)" in pid_policy
 assert "test_pidfile_open_rejects_symlink_without_truncating_target" in lock_tests
+assert "test_pidfile_open_rejects_fifo_without_blocking" in lock_tests
 assert "test_pidfile_open_rejects_hard_link_before_truncation" in lock_tests
 assert "test_pidfile_open_truncates_only_validated_owned_regular_file" in lock_tests
 assert "write_result=write_fn(stream,pid,context);" in pid_policy

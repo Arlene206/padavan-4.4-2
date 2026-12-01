@@ -16,6 +16,7 @@
 #include "../trunk/user/p910nd/p910nd_port_policy.h"
 #include <fcntl.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 
 static void
 test_lock_metadata_requires_owned_private_regular_inode(void)
@@ -567,6 +568,55 @@ test_pidfile_open_rejects_symlink_without_truncating_target(void)
 }
 
 static void
+test_pidfile_open_rejects_fifo_without_blocking(void)
+{
+	char path[] = "/tmp/p910nd-pid-fifo.XXXXXX";
+	int reserve_fd, status = 0;
+	pid_t child, wait_result;
+	unsigned int attempt;
+
+	reserve_fd = mkstemp(path);
+	assert(reserve_fd >= 0);
+	assert(close(reserve_fd) == 0);
+	assert(unlink(path) == 0);
+	assert(mkfifo(path, 0600) == 0);
+
+	child = fork();
+	assert(child >= 0);
+	if (child == 0) {
+		int fd = p910nd_open_pidfile(path, geteuid());
+
+		if (fd >= 0) {
+			(void)close(fd);
+			_exit(1);
+		}
+		_exit(errno == ENXIO ? 0 : 2);
+	}
+
+	wait_result = 0;
+	for (attempt = 0; attempt < 3; ++attempt) {
+		do {
+			wait_result = waitpid(child, &status, WNOHANG);
+		} while (wait_result < 0 && errno == EINTR);
+		assert(wait_result >= 0);
+		if (wait_result == child)
+			break;
+		(void)sleep(1);
+	}
+	if (wait_result == 0) {
+		(void)kill(child, SIGKILL);
+		do {
+			wait_result = waitpid(child, &status, 0);
+		} while (wait_result < 0 && errno == EINTR);
+		assert(wait_result == child);
+		assert(unlink(path) == 0);
+		assert(0 && "opening a FIFO PID path must not block");
+	}
+	assert(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+	assert(unlink(path) == 0);
+}
+
+static void
 test_pidfile_open_rejects_hard_link_before_truncation(void)
 {
 	char original[] = "/tmp/p910nd-pid-original.XXXXXX";
@@ -826,6 +876,7 @@ main(void)
 
 	test_pidfile_metadata_requires_private_single_link_regular_file();
 	test_pidfile_open_rejects_symlink_without_truncating_target();
+	test_pidfile_open_rejects_fifo_without_blocking();
 	test_pidfile_open_rejects_hard_link_before_truncation();
 	test_pidfile_open_truncates_only_validated_owned_regular_file();
 	test_port_parser_defaults_and_accepts_documented_values();

@@ -32,7 +32,8 @@ p910nd_open_pidfile(const char *path, uid_t owner)
 		return -1;
 	}
 
-	fd = open(path, O_WRONLY | O_CREAT | O_NOFOLLOW, 0600);
+	/* O_NONBLOCK keeps a FIFO or device from stalling validation before fstat. */
+	fd = open(path, O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK, 0600);
 	if (fd < 0)
 		return -1;
 	if (fstat(fd, &status) < 0)
