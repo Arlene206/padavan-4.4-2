@@ -13,6 +13,20 @@ samba_fastpath_should_enable(int configured,
 	return configured == 1 && smbd_presence == PROCESS_PRESENCE_RUNNING;
 }
 
+/* A failed/malformed NVRAM selector must never masquerade as "disabled". */
+static inline int
+samba_fastpath_selector_status(int read_status, int value, int *configured)
+{
+	if (!configured)
+		return EINVAL;
+	if (read_status != 0)
+		return read_status > 0 ? read_status : EIO;
+	if (value != 0 && value != 1)
+		return EINVAL;
+	*configured = value;
+	return 0;
+}
+
 /* Preserve the sysfs write errno; ENOENT means no optional hook on this target. */
 static inline int
 samba_fastpath_config_status(int write_status)

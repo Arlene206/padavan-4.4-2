@@ -1575,9 +1575,20 @@ int
 config_smb_fastpath_status(int check_pid)
 {
 	in_addr_t lan_ip = 0;
-	int write_status;
+	int configured = 0;
+	int selector_read_status, selector_status;
+	int write_status, publish_status;
 
-	if (nvram_match("st_samba_fp", "1")) {
+	selector_read_status = storage_read_integer_status("st_samba_fp", 0,
+							   &configured);
+	selector_status = samba_fastpath_selector_status(
+		selector_read_status, configured, &configured);
+	if (selector_status != 0) {
+		/* Unknown configuration must disable acceleration but remain visible. */
+		logmessage("Samba Server",
+			   "cannot read valid SMB fastpath selector; disabling acceleration (status=%d)",
+			   selector_status);
+	} else if (configured == 1) {
 		if (!check_pid) {
 			lan_ip = get_lan_ip4();
 		} else {
@@ -1600,20 +1611,25 @@ config_smb_fastpath_status(int check_pid)
 					   "invalid smbd inventory state for fastpath; disabling acceleration");
 			}
 		}
-		if (lan_ip == INADDR_ANY)
-			lan_ip = 0;
 	}
+	if (lan_ip == INADDR_ANY)
+		lan_ip = 0;
 
+	/* Publish the safe disabled state even when the selector read failed. */
 	write_status = fput_int("/proc/net/netfilter/nf_fp_smb", ntohl(lan_ip));
-	if (write_status != 0) {
-		int status = samba_fastpath_config_status(write_status);
-
+	publish_status = samba_fastpath_config_status(write_status);
+	if (publish_status != 0)
 		logmessage("Samba Server",
 			   "failed to update SMB fastpath state (status=%d)",
 			   write_status);
-		if (status != 0)
-			errno = status;
-		return status;
+
+	if (selector_status != 0) {
+		errno = selector_status;
+		return selector_status;
+	}
+	if (publish_status != 0) {
+		errno = publish_status;
+		return publish_status;
 	}
 	return 0;
 }

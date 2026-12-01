@@ -554,6 +554,17 @@ jobs:
           assert "write_status = fput_int(" in fastpath
           assert "failed to update SMB fastpath state" in fastpath
           assert "process_snapshot_release(&snapshot)" in fastpath
+          assert 'storage_read_integer_status("st_samba_fp", 0, &configured)' in fastpath
+          assert "samba_fastpath_selector_status(selector_read_status, configured, &configured)" in fastpath
+          assert "selector_status != 0" in fastpath
+          assert "samba_fastpath_selector_status" in fastpath_policy
+          for selector_case in (
+              "samba_fastpath_selector_status(0, 1, &configured) == 0",
+              "samba_fastpath_selector_status(EIO, 1, &configured) == EIO",
+              "samba_fastpath_selector_status(EACCES, 1, &configured) == EACCES",
+              "samba_fastpath_selector_status(0, 2, &configured) == EINVAL",
+          ):
+              assert selector_case in fastpath_test, selector_case
           assert "samba_fastpath_should_enable" in fastpath_policy
           assert "configured == 1 && smbd_presence == PROCESS_PRESENCE_RUNNING" in fastpath_policy
           assert "fastpath_write_status == 0 || fastpath_write_status == ENOENT" in fastpath_policy

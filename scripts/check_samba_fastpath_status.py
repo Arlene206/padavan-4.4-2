@@ -44,10 +44,28 @@ require('write_status=fput_int("/proc/net/netfilter/nf_fp_smb",ntohl(lan_ip));' 
 require("samba_fastpath_config_status(write_status)" in compact and
         "if(status!=0)errno=status;" in compact,
         "sysfs failure must be normalized and exposed")
+require('selector_read_status=storage_read_integer_status("st_samba_fp",0,&configured);' in compact,
+        "selector must be read through the checked NVRAM API")
+require("samba_fastpath_selector_status(selector_read_status,configured,&configured)" in compact,
+        "selector read status and boolean value must both be validated")
+require("selector_status!=0" in compact and "errno=selector_status;return selector_status;" in compact,
+        "selector failures must be returned after attempting a fail-closed disable write")
+require("publish_status=samba_fastpath_config_status(write_status);" in compact,
+        "optional proc-file write semantics must remain normalized")
+require("samba_fastpath_selector_status" in policy,
+        "selector read policy is missing")
 require("samba_fastpath_config_status" in policy,
         "write-result policy is missing")
 
 for case in (
+    "samba_fastpath_selector_status(0, 1, &configured) == 0",
+    "samba_fastpath_selector_status(0, 0, &configured) == 0",
+    "samba_fastpath_selector_status(EIO, 1, &configured) == EIO",
+    "samba_fastpath_selector_status(EACCES, 1, &configured) == EACCES",
+    "samba_fastpath_selector_status(-1, 1, &configured) == EIO",
+    "samba_fastpath_selector_status(0, 2, &configured) == EINVAL",
+    "samba_fastpath_selector_status(0, -1, &configured) == EINVAL",
+    "samba_fastpath_selector_status(0, 1, NULL) == EINVAL",
     "samba_fastpath_config_status(0) == 0",
     "samba_fastpath_config_status(ENOENT) == 0",
     "samba_fastpath_config_status(EIO) == EIO",

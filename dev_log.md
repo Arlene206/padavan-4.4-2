@@ -1,3 +1,11 @@
+## 2026-12-01 — Propagate SMB fastpath selector NVRAM read failures
+
+- `config_smb_fastpath_status()` used `nvram_match("st_samba_fp", "1")`, which collapsed backend read failures into false. A transient NVRAM error therefore silently wrote a disabled fastpath state and returned success, hiding the configuration failure from Samba startup/reload.
+- Read the selector via `storage_read_integer_status()`, validate strict boolean 0/1 semantics, and retain a selector error as the first returned failure. Even when the selector is unreadable or malformed, still publish the safe disabled state to `/proc/net/netfilter/nf_fp_smb`; a later publication error cannot mask the selector error. Added GNU89 policy cases for EIO, EACCES, negative status, malformed values and NULL output, plus both standalone and workflow source contracts.
+- Production behavior only changes for failed/malformed selector reads; normal 0/1 configuration and optional-proc ENOENT behavior remain compatible. Exact Samba/Process/AI/XY-C1 Actions pending; hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Align USB storage caller graph checker with first-error stop aggregation
 
 - USB storage workflow #46631282801 on SHA `27b7089d063fb0400c8c725370c652d20b76d9a7` passed every compiled GNU89/Werror/ASan/UBSan test, shell syntax, Optware ash runtime regressions, storage/NFS checks and filesystem lock tests, then failed only at inline source-checker stdin line 1445.

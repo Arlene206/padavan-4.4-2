@@ -14,6 +14,22 @@ main(void)
 	assert(!samba_fastpath_should_enable(0, PROCESS_PRESENCE_RUNNING));
 	assert(!samba_fastpath_should_enable(-1, PROCESS_PRESENCE_RUNNING));
 
+	{
+		int configured = -1;
+
+		assert(samba_fastpath_selector_status(0, 1, &configured) == 0);
+		assert(configured == 1);
+		assert(samba_fastpath_selector_status(0, 0, &configured) == 0);
+		assert(configured == 0);
+		assert(samba_fastpath_selector_status(EIO, 1, &configured) == EIO);
+		assert(configured == 0);
+		assert(samba_fastpath_selector_status(EACCES, 1, &configured) == EACCES);
+		assert(samba_fastpath_selector_status(-1, 1, &configured) == EIO);
+		assert(samba_fastpath_selector_status(0, 2, &configured) == EINVAL);
+		assert(samba_fastpath_selector_status(0, -1, &configured) == EINVAL);
+		assert(samba_fastpath_selector_status(0, 1, NULL) == EINVAL);
+	}
+
 	assert(samba_fastpath_config_status(0) == 0);
 	/* The hook is optional on platforms without the driver implementation. */
 	assert(samba_fastpath_config_status(ENOENT) == 0);
