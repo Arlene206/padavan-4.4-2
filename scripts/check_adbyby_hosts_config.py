@@ -455,8 +455,21 @@ require(count_zero_strip < count_length_guard < count_numeric_guard and
         "user-rule count must normalize leading zeroes and bound decimal length before test(1) comparison")
 for marker in ("oversized user rule count replaced last-good rules",
                "oversized user rule count invalidated compiled cache",
-               "leading-zero user rule count was rejected"):
-    require(marker in external_test, f"user-rule count boundary regression omits {marker}")
+               "leading-zero user rule count was rejected",
+               "remote-uncomment partial output replaced last-good rules",
+               "remote-filter partial output replaced last-good rules",
+               "sort partial output replaced last-good rules",
+               "base-rule grep error replaced last-good rules"):
+    require(marker in external_test, f"user-rule transaction regression omits {marker}")
+require("if grep " in prepare_user_transaction and
+        "adbyby_user_rule_uncommented" in prepare_user_transaction and
+        "adbyby_user_rule_sorted" in prepare_user_transaction and
+        " | grep " not in prepare_user_transaction and " | sort " not in prepare_user_transaction,
+        "remote user-rule transformations must be separately staged and their command statuses checked")
+require("if grep " in prepare_user_transaction and
+        "base.uncommented" in prepare_user_transaction and "base.filtered" in prepare_user_transaction and
+        '[ "$adbyby_filter_status" -eq 1 ] || return "$adbyby_filter_status"' in prepare_user_transaction,
+        "base-rule filtering must accept grep no-match but abort on read/processing errors")
 require("adbyby_prepare_user_rules_transaction" in prepare_user_rules,
         "user-rule staging must isolate umask and cleanup in a subshell")
 require('ADBYBY_DNSMASQ_AD_DIR="/etc/storage/dnsmasq-adbyby.d"' in source and

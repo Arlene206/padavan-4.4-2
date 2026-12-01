@@ -104,6 +104,42 @@ curl()
     esac
 }
 
+# Inject partial stdout followed by a hard error to prove that no downstream
+# success can turn an incomplete filter result into a publishable rule list.
+test_grep_failure=
+test_sort_failure=
+grep()
+{
+    case "$test_grep_failure" in
+        remote-uncomment)
+            if [ "$#" -eq 3 ] && [ "$1" = "-v" ] && [ "$2" = "^!" ]; then
+                case "$3" in */rule-0.raw) printf '||partial.remote^\n'; return 2 ;; esac
+            fi
+            ;;
+        remote-filter)
+            if [ "$#" -eq 3 ] && [ "$1" = "-E" ]; then
+                case "$3" in */rule-0.uncommented) printf '||partial.remote^\n'; return 2 ;; esac
+            fi
+            ;;
+        base-uncomment)
+            if [ "$#" -eq 3 ] && [ "$1" = "-v" ] && [ "$2" = "^!" ] &&
+               [ "$3" = "$PROG_PATH/rules.txt" ]; then
+                printf '||partial.base^\n'
+                return 2
+            fi
+            ;;
+    esac
+    command grep "$@"
+}
+sort()
+{
+    if [ "$test_sort_failure" = "partial" ] && [ "$1" = "-u" ]; then
+        printf '||partial.sort^\n'
+        return 2
+    fi
+    command sort "$@"
+}
+
 adbyby_rules_x=1
 # Query delimiters remain part of one quoted URL argument.
 adbyby_prepare_user_rules || fail "valid third-party list failed"
@@ -170,6 +206,45 @@ grep -q '||local.example\^' "$DATA_PATH/user.txt" || fail "leading-zero count lo
 [ ! -e "$DATA_PATH/user.bin" ] || fail "successful leading-zero update retained stale compiled cache"
 user_rules_count=1
 before=$(cat "$DATA_PATH/user.txt")
+
+
+# Partial remote output followed by grep/sort failure must retain last-good data.
+assert_filter_failure_preserves_cache()
+{
+    filter_failure=$1
+    before=$(cat "$DATA_PATH/user.txt")
+    printf 'compiled cache sentinel\n' > "$DATA_PATH/user.bin"
+    test_grep_failure=
+    test_sort_failure=
+    case "$filter_failure" in
+        sort) test_sort_failure=partial ;;
+        *) test_grep_failure=$filter_failure ;;
+    esac
+    : > "$test_root/curl.log"
+    adbyby_prepare_user_rules || fail "$filter_failure failure did not fall back to last-good rules"
+    [ "$(cat "$DATA_PATH/user.txt")" = "$before" ] || fail "$filter_failure partial output replaced last-good rules"
+    [ "$(cat "$DATA_PATH/user.bin")" = "compiled cache sentinel" ] || fail "$filter_failure failure invalidated compiled cache"
+    test_grep_failure=
+    test_sort_failure=
+}
+for filter_failure in remote-uncomment remote-filter sort; do
+    assert_filter_failure_preserves_cache "$filter_failure"
+done
+
+# Local base rules are part of the same publication transaction.
+before=$(cat "$DATA_PATH/user.txt")
+printf 'compiled cache sentinel\n' > "$DATA_PATH/user.bin"
+test_grep_failure=base-uncomment
+if adbyby_prepare_user_rules; then
+    fail "base-rule grep error accepted partial output"
+else
+    base_filter_status=$?
+fi
+[ "$base_filter_status" -eq 2 ] || fail "base-rule grep error status changed"
+[ "$(cat "$DATA_PATH/user.txt")" = "$before" ] || fail "base-rule grep error replaced last-good rules"
+[ "$(cat "$DATA_PATH/user.bin")" = "compiled cache sentinel" ] || fail "base-rule grep error invalidated compiled cache"
+test_grep_failure=
+
 
 # Invalid schemes and whitespace are rejected before invoking curl; last-good survives.
 for invalid_url in 'http://rules.example/list.txt' 'https://rules.example/bad path.txt'; do
