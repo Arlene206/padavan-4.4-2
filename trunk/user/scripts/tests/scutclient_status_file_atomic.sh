@@ -4,6 +4,18 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
 TEST_TMP=$(mktemp -d "${TMPDIR:-/tmp}/scutclient-status.XXXXXX")
 trap 'rm -rf "$TEST_TMP"' EXIT HUP INT TERM
+TEST_BIN="$TEST_TMP/bin"
+MKTEMP_LOG="$TEST_TMP/mktemp.log"
+mkdir -p "$TEST_BIN"
+: > "$MKTEMP_LOG"
+cat > "$TEST_BIN/mktemp" <<'STUB'
+#!/bin/sh
+printf '%s\\n' "$*" >> "$MKTEMP_LOG"
+exit 127
+STUB
+chmod 755 "$TEST_BIN/mktemp"
+PATH="$TEST_BIN:$PATH"
+export PATH MKTEMP_LOG
 
 WRITER="$ROOT/trunk/user/scutclient/scripts/scutclient_status_file.sh"
 STATUS_FILE="$TEST_TMP/scutclient_status"

@@ -25,7 +25,7 @@ umask 077 || exit 1
 tmp_file=
 tmp_attempt=0
 while [ "$tmp_attempt" -lt 64 ]; do
-	tmp_candidate="${status_file}.tmp.$.$tmp_attempt"
+	tmp_candidate="${status_file}.tmp.$$.$tmp_attempt"
 	if (set -C; : > "$tmp_candidate") 2>/dev/null; then
 		tmp_file=$tmp_candidate
 		break

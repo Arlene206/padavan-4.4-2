@@ -86,7 +86,7 @@ scutclient_makefile = (ROOT / "trunk/user/scutclient/Makefile").read_text()
 for token in (
     'scutclient_tmp_root=${TMPDIR:-/tmp}',
     "scutclient_tmp_attempt=0",
-    'scutclient_tmp_candidate="$scutclient_tmp_root/scutclient-auth.$.$scutclient_tmp_attempt"',
+    'scutclient_tmp_candidate="$scutclient_tmp_root/scutclient-auth.$$.$scutclient_tmp_attempt"',
     'if mkdir "$scutclient_tmp_candidate" 2>/dev/null; then',
     'scutclient_credentials_file="$scutclient_credentials_dir/credentials"',
     '(set -C; : > "$scutclient_credentials_file") 2>/dev/null',
@@ -102,20 +102,20 @@ for token in (
         raise SystemExit(f"SCUTClient credential security: FAIL: missing wrapper contract {token}")
 if '-u "$scutclient_username_value" -p "$scutclient_password_value"' in scutclient:
     raise SystemExit("SCUTClient credential security: FAIL: plaintext credentials remain in process argv")
-if re.search(r"\\bmktemp\\b", scutclient):
+if "mktemp" in scutclient:
     raise SystemExit("SCUTClient credential security: FAIL: production wrapper depends on disabled BusyBox mktemp")
 
 status_writer = (ROOT / "trunk/user/scutclient/scripts/scutclient_status_file.sh").read_text()
 for token in (
     "tmp_attempt=0",
-    'tmp_candidate="${status_file}.tmp.$.$tmp_attempt"',
+    'tmp_candidate="${status_file}.tmp.$$.$tmp_attempt"',
     '(set -C; : > "$tmp_candidate") 2>/dev/null',
     'chmod 600 "$tmp_file"',
     'mv -f "$tmp_file" "$status_file"',
 ):
     if token not in status_writer:
         raise SystemExit(f"SCUTClient status hook: FAIL: missing atomic staging contract {token}")
-if re.search(r"\\bmktemp\\b", status_writer):
+if "mktemp" in status_writer:
     raise SystemExit("SCUTClient status hook: FAIL: production hook depends on disabled BusyBox mktemp")
 
 for token in (
