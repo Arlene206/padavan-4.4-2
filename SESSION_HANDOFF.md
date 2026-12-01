@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Parent main for the UDPXY received-request buffer fix: `1f7512222029765fbf8d8453d65c484d38230249`. Active slice prevents an unterminated 2048-byte HTTP receive buffer from reaching `%s` tracing: the caller now reserves a terminator byte, caps recv at the 2048-byte payload, and checks termination before logging/parsing. RStats interface-counter epoch/rollover L2 and AI/Process contracts PASS on exact source SHA `1f7512222029765fbf8d8453d65c484d38230249`; XY-C1 #46677863274 was in progress after input detection. MTK ESW strict boolean selectors L3 VERIFIED on `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec`, including XY-C1 #46676527195 Build/TRX/artifact PASS. Continue on live main only; backup remains immutable.
+- Repository: Arlene206/padavan-4.4-2. Parent main for the UDPXY checker follow-up: `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c`. Production source fix is on `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c`: a full 2048-byte HTTP receive is now terminated in a reserved extra byte before TRACE `%s`. Exact UDPXY run #46680927963 compiled and passed every C regression, including the new ASan/UBSan terminator test, but its final Python contract failed at an obsolete receive-size assertion; that matcher and its escaped-NUL assertion are corrected in this checker-only commit. Exact rerun pending. RStats source SHA `1f7512222029765fbf8d8453d65c484d38230249` now has exact XY-C1 Build/TRX/artifact PASS (#46677863274), so RStats L3 is VERIFIED. MTK strict-selector L3 also VERIFIED. Continue on live main only; backup remains immutable.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -110,13 +110,13 @@
 ## Closed slice — RStats interface-counter epoch and rollover accounting
 
 - `iterate_netdev()` now treats an ifindex change as a new counter epoch: the first sample after interface recreation establishes the baseline, contributes zero rate, and is excluded from WAN history. The 32-bit wrap delta now includes the rollover byte.
-- Exact-head RStats regression #46677862628, AI handoff #46677862796, Process #46677863263 and Process inventory #46677863556 PASS on `1f7512222029765fbf8d8453d65c484d38230249`. HTTPD, MiniUPnP select/UDP/NFQUEUE, 802.1x and NVRAM audit #46677863642 also PASS on that SHA. XY-C1 #46677863274 was still IN_PROGRESS at last check after the input detector passed; firmware L3 remains pending.
+- Exact-head RStats regression #46677862628, AI handoff #46677862796, Process #46677863263 and Process inventory #46677863556 PASS on `1f7512222029765fbf8d8453d65c484d38230249`. HTTPD, MiniUPnP select/UDP/NFQUEUE, 802.1x and NVRAM audit #46677863642 also PASS on that SHA. XY-C1 #46677863274 completed SUCCESS including production-input detection, Build, TRX and artifact upload; RStats L3 VERIFIED.
 
 ### UDPXY received HTTP request buffer termination
 
 - Confirmed a stack out-of-bounds string-read path in `trunk/user/udpxy/src/udpxy.c:read_command()`: a full 2048-byte `recv()` could leave `httpbuf` unterminated, while the TRACE path consumed it as `%s`. The parser's length-delimited handling did not make that earlier diagnostic safe.
 - The production fix reserves one byte beyond the maximum payload, limits recv to `sizeof(httpbuf)-1`, and checks the received length before adding NUL. The new helper plus GNU89/Werror/ASan/UBSan regression covers exact maximum payload, zero length, negative/oversized counts and invalid pointers/capacity. UDPXY request-parser workflow also adds source ordering and firmware-path contracts.
-- Exact-head UDPXY parser/ASan/UBSan, AI docs and XY-C1 Build/TRX/artifact checks must pass on the resulting main SHA before L2/L3 closure. No local checkout is available; MIPS/uClibc runtime and physical multicast/router L4 remain unverified.
+- Exact UDPXY run #46680927963 on source SHA `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` passed all C compile/regression steps (including the new ASan/UBSan boundary fixture) but failed only in the Python contract at a stale `sizeof(httpbuf)` receive-size literal. The matcher is corrected in this checker-only descendant; exact rerun and AI docs are pending. XY-C1 #46680927680 on the same production-source SHA passed input detection and was in Build at last poll. No local checkout is available; MIPS/uClibc runtime and physical multicast/router L4 remain unverified.
 
 ### Recently closed — MTK ESW PHY power ioctl boolean selectors
 
@@ -130,7 +130,7 @@
 ## Verification boundary
 
 - UDPXY request-buffer termination is the active source slice based on parent main `1f7512222029765fbf8d8453d65c484d38230249`. Exact-head parser host regression/contract, AI handoff and XY-C1 Build/TRX/artifact are pending for the resulting commit. Do not claim L2/L3 early.
-- RStats interface-counter epoch/rollover L2 VERIFIED on exact SHA `1f7512222029765fbf8d8453d65c484d38230249`: RStats #46677862628, AI docs #46677862796, Process #46677863263 and Process inventory #46677863556 PASS. HTTPD, MiniUPnP select/UDP/NFQUEUE, 802.1x and NVRAM audit #46677863642 also PASS. XY-C1 #46677863274 passed production-input detection and was still building at last check; L3 pending. MIPS/uClibc runtime and physical L4 unverified.
+- RStats interface-counter epoch/rollover L3 VERIFIED on exact SHA `1f7512222029765fbf8d8453d65c484d38230249`: RStats #46677862628, AI docs #46677862796, Process #46677863263 and Process inventory #46677863556 PASS. HTTPD, MiniUPnP select/UDP/NFQUEUE, 802.1x and NVRAM audit #46677863642 also PASS. XY-C1 #46677863274 completed production-input detection, Build, TRX verification and artifact upload. MIPS/uClibc live runtime and physical L4 remain unverified.
 - MTK ESW strict boolean selector fix L3 VERIFIED: exact-source XY-C1 #46676527195 on `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec` completed Build, TRX verification and artifact upload successfully. Switch CLI #46676526436, AI docs #46676526301, MiniUPnP NFQUEUE/UDP/select and 802.1x checks passed. Hardware L4 unverified.
 - OpenVPN signer L2/L3 VERIFIED: OpenVPN certificate workflow #46674904228 and AI docs #46674904873 PASS on exact test/docs SHA `b51a3fab35c599b998186037ac40f245be9622c0`. Production-source XY-C1 #46673329297 on exact SHA `0c2b951b6caeaf9dec7d5a4672ea2584c3a6b2c3` passed input detection, Build, TRX and artifact upload. Test-only descendants preserve firmware inputs; VPN lifecycle #46673329561 and Process inventory #46673329598 also PASS on `0c2b951`. Hardware L4 NOT VERIFIED.
 - VSFTPD final-ABSENT gate L3 verified: production SHA `151d05b953e3a12a8906ee1f20412d3654ac4662` passed XY-C1 #46668809228 including Build/TRX/artifact; supporting VSFTPD, Firewall, USB modem, WAN route, Process and Storage checks passed. Hardware L4 NOT VERIFIED.
@@ -138,9 +138,9 @@
 
 ## Exact first action for the next GPT
 
-1. Check UDPXY request-parser/ASan/UBSan and AI handoff Actions for the new exact main SHA. If either fails, inspect the first failing assertion/log and repair the production boundary or a genuinely stale contract; confirm the 2048-byte payload is NUL-terminated at index 2048 before any `%s` trace.
-2. Check the exact-SHA XY-C1 run for this UDPXY production change; require Build XY-C1, TRX verification and artifact upload before claiming L3. RStats #46677863274 on `1f7512222029765fbf8d8453d65c484d38230249` was pending at handoff and must not be confused with the new exact-SHA build.
-3. Continue another independent stability/security defect while any exact-head CI remains pending.
+1. Check the UDPXY request-parser/ASan/UBSan rerun and AI handoff Action on this checker-fix SHA. All C regression steps passed on source SHA `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c`; inspect the Python contract result next and fix only a real remaining mismatch.
+2. Check XY-C1 #46680927680 for production source SHA `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c`; require Build, TRX verification and artifact upload before claiming UDPXY L3.
+3. RStats #46677863274 on `1f7512222029765fbf8d8453d65c484d38230249` is complete and L3 VERIFIED; do not repeat those checks. Continue another independent stability/security defect while any exact-head CI remains pending.
 4. Preserve backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)

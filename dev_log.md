@@ -1,3 +1,11 @@
+## 2026-12-01 — Correct UDPXY request-buffer source-contract expectations
+
+- Exact UDPXY run #46680927963 on production commit `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` passed the parser bounds test, the new received-buffer ASan/UBSan regression, RTP, HTTP-send, bounded-recv and packet-registry tests. The final Python source contract failed before reaching the new assertions because an older assertion still required `sizeof(httpbuf)` as the recv length; the production code correctly changed it to `sizeof(httpbuf)-1U`.
+- Updated the stale expectation to the bounded receive size and corrected the Python literal to match the C source's single backslash NUL terminator. This is a checker-only follow-up; the production fix remains at `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c`. Exact-head rerun pending.
+- RStats ifindex-epoch/rollover fix is now L3 VERIFIED: exact source SHA `1f7512222029765fbf8d8453d65c484d38230249` passed RStats #46677862628, AI #46677862796, Process #46677863263, inventory #46677863556 and XY-C1 #46677863274 including Build/TRX/artifact. MTK selectors also remain L3 VERIFIED on `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec`.
+
+---
+
 ## 2026-12-01 — Terminate received UDPXY HTTP request buffers safely
 
 - Found that `read_command()` passed the raw `recv()` buffer to a `%s` trace. When a client filled all 2048 bytes, no NUL was guaranteed and the trace could read beyond the stack buffer even though the request parser itself was length-delimited.

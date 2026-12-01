@@ -76,7 +76,7 @@ recv_policy = Path("trunk/user/udpxy/src/udpxy_recv_retry_policy.h").read_text()
 io_policy = Path("trunk/user/udpxy/src/udpxy_io_retry_policy.h").read_text()
 recv_test = Path("trunk/user/udpxy/src/test/udpxy_recv_retry_policy.c").read_text()
 assert '#include "udpxy_recv_retry_policy.h"' in caller
-assert "udpxy_recv_with_retry( sockfd, httpbuf, sizeof(httpbuf), 0 )" in read_command
+assert "udpxy_recv_with_retry( sockfd, httpbuf, sizeof(httpbuf) - 1U, 0 )" in read_command
 assert "recv( sockfd, httpbuf" not in read_command
 assert "udpxy_io_retry_on_error(err, &retries)" in recv_policy
 assert '#include "udpxy_io_retry_policy.h"' in recv_policy
@@ -96,7 +96,7 @@ assert "udpxy_http_request_terminate(httpbuf, sizeof(httpbuf), hlen)" in read_co
 assert read_command.index("udpxy_http_request_terminate(") < read_command.index('"HTTP buffer [%ld bytes] received\\n%s"')
 assert "received < 0" in http_request_buffer_policy
 assert "(size_t)received >= capacity" in http_request_buffer_policy
-assert "buffer[(size_t)received] = '\\\\0';" in http_request_buffer_policy
+assert "buffer[(size_t)received] = '\\0';" in http_request_buffer_policy
 for token in (
     "test_empty_and_full_payloads_are_terminated",
     "test_invalid_lengths_fail_without_mutating_buffer",
