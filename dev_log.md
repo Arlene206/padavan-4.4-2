@@ -1,3 +1,7 @@
+## 2026-12-01 — Repair Redsocks HTTPS source-checker regression
+
+- Exact-head Redsocks run #46555375502 passed shell syntax and all bounded lifecycle tests, then failed the new source contract because it searched for strings in the SOURCE Path object instead of the already-loaded lowercase source text. Corrected the checker to use the existing text variable. Rerun required; production HTTPS change remains committed separately.
+
 ## 2026-12-01 — Quiesce WAN PHYs for isolation-only mode changes
 
 - Review of the first bridge power-safety patch found that `change_bridge_mode()` only powered WAN PHYs down for `bridge_changed || vlan_rule_changed`; a `br_iso_changed`-only transition changed port masks without entering the quiesced window. That would have bypassed the new partial-failure safety gate.
