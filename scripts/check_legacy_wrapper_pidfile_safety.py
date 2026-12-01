@@ -121,7 +121,7 @@ if "mktemp" in scutclient:
 status_writer = (ROOT / "trunk/user/scutclient/scripts/scutclient_status_file.sh").read_text()
 for token in (
     "tmp_attempt=0",
-    'tmp_candidate="$status_dir/.scutclient-status.$.$tmp_attempt"',
+    'tmp_candidate="$status_dir/.scutclient-status.$$.$tmp_attempt"',
     '(set -C; : > "$tmp_candidate") 2>/dev/null',
     'chmod 600 "$tmp_file"',
     'mv -f "$tmp_file" "$status_file"',

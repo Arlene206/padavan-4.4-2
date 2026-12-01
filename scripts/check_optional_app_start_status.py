@@ -642,6 +642,12 @@ def check_scutclient():
     with tempfile.TemporaryDirectory(prefix="scutclient-lifecycle-") as tmp:
         base = Path(tmp)
         bin_dir = mock_bin(base / "bin")
+        proc_root = base / "proc"
+        (proc_root / "1").mkdir(parents=True)
+        proc_stat_fields = " ".join(["0"] * 18 + ["1000"])
+        (proc_root / "1" / "stat").write_text(
+            f"1 (init) S {proc_stat_fields}\n"
+        )
         executable(bin_dir / "nvram", """#!/bin/sh
 if [ "$1" = get ]; then
     case "$2" in
@@ -662,9 +668,20 @@ if [ "${MOCK_PIDOF_RUNNING_AT:-0}" -gt 0 ] &&
     echo running > "$MOCK_STATE_FILE"
 fi
 case "$(cat "$MOCK_STATE_FILE")" in
-    running) echo 123; exit 0 ;;
-    absent) exit 1 ;;
-    unknown) exit 2 ;;
+    running)
+        mkdir -p "$PL_PROC_ROOT/123"
+        printf '123 (bin_scutclient) S %s\\n' "$MOCK_PROC_STAT_FIELDS" > "$PL_PROC_ROOT/123/stat"
+        echo 123
+        exit 0
+        ;;
+    absent)
+        rm -rf "$PL_PROC_ROOT/123"
+        exit 1
+        ;;
+    unknown)
+        rm -rf "$PL_PROC_ROOT/123"
+        exit 2
+        ;;
     *) exit 2 ;;
 esac
 """)
@@ -694,13 +711,29 @@ elif [ "$MOCK_START_APPEARS" = 1 ]; then
 fi
 exit 0
 """)
-        executable(bin_dir / "killall", """#!/bin/sh
-echo "$*" >> "$MOCK_STOP_LOG"
-case " $* " in
-    *" -9 "*) echo "$MOCK_KILL_STATE" > "$MOCK_STATE_FILE" ;;
-    *) echo "$MOCK_TERM_STATE" > "$MOCK_STATE_FILE" ;;
-esac
-exit "$MOCK_STOP_STATUS"
+        real_lifecycle_lib = str(PROCESS_LIFECYCLE_LIB)
+        signal_wrapper = base / "process_lifecycle_test.sh"
+        executable(signal_wrapper, """#!/bin/sh
+. "$REAL_PROCESS_LIFECYCLE_LIB" || exit 127
+pl_signal_pid()
+{
+    signal_name=$1
+    target_pid=$2
+    printf '%s:%s\\n' "$signal_name" "$target_pid" >> "$MOCK_STOP_LOG"
+    case "$signal_name" in
+        TERM) target_state=$MOCK_TERM_STATE ;;
+        KILL) target_state=$MOCK_KILL_STATE ;;
+        *) return 2 ;;
+    esac
+    echo "$target_state" > "$MOCK_STATE_FILE"
+    if [ "$target_state" = absent ]; then
+        rm -rf "$PL_PROC_ROOT/$target_pid"
+    else
+        mkdir -p "$PL_PROC_ROOT/$target_pid"
+        printf '123 (bin_scutclient) S %s\\n' "$MOCK_PROC_STAT_FIELDS" > "$PL_PROC_ROOT/$target_pid/stat"
+    fi
+    return "$MOCK_STOP_STATUS"
+}
 """)
         executable(bin_dir / "sleep", """#!/bin/sh
 count=0
@@ -742,7 +775,10 @@ exit 0
             "MOCK_PIDOF_RUNNING_AT": "0",
             "MOCK_KILL_STATE": "absent",
             "MOCK_SLEEP_APPEARS_AFTER": "0",
-            "PROCESS_LIFECYCLE_LIB": str(PROCESS_LIFECYCLE_LIB),
+            "REAL_PROCESS_LIFECYCLE_LIB": real_lifecycle_lib,
+            "PROCESS_LIFECYCLE_LIB": str(signal_wrapper),
+            "PL_PROC_ROOT": str(proc_root),
+            "MOCK_PROC_STAT_FIELDS": proc_stat_fields,
         })
 
         failed = run(["/bin/sh", str(SCUT_SCRIPT), "start"], env)
@@ -793,13 +829,14 @@ exit 0
         assert late_child.returncode == 1, "SCUT replaced readiness failure with rollback success"
         assert state.read_text().strip() == "absent"
         stop_lines = stop_log.read_text().splitlines()
-        assert len(stop_lines) == stop_count_before + 1 and stop_lines[-1] == "-q bin_scutclient"
+        assert len(stop_lines) == stop_count_before + 1 and stop_lines[-1] == "TERM:123"
         assert "Daemon startup rollback confirmed process absent" in log.read_text()
         env["MOCK_PIDOF_RUNNING_AT"] = "0"
         pidof_count.write_text("0")
 
         log.write_text("")
         env["MOCK_PIDOF_RUNNING_AT"] = "12"
+        env["MOCK_STOP_STATUS"] = "0"
         env["MOCK_TERM_STATE"] = "running"
         env["MOCK_KILL_STATE"] = "running"
         pidof_count.write_text("0")
@@ -807,8 +844,9 @@ exit 0
         cleanup_failed = run(["/bin/sh", str(SCUT_SCRIPT), "start"], env)
         assert cleanup_failed.returncode == 1
         assert "Daemon startup rollback incomplete (primary_status=1, rollback_status=1)" in log.read_text()
-        assert stop_log.read_text().splitlines()[-1] == "-q -9 bin_scutclient"
+        assert stop_log.read_text().splitlines()[-1] == "KILL:123"
         assert state.read_text().strip() == "running"
+        env["MOCK_STOP_STATUS"] = "47"
         env["MOCK_TERM_STATE"] = "absent"
         env["MOCK_KILL_STATE"] = "absent"
         env["MOCK_PIDOF_RUNNING_AT"] = "0"

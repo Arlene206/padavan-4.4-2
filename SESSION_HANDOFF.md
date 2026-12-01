@@ -120,14 +120,11 @@
 
 ## Active task
 
-### P1 — Close the remaining SCUTClient MKTEMP-free staging CI contract failures
+### P1 — Revalidate SCUTClient MKTEMP-free staging and PID-scoped stop fixtures
 
-- Main SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` passed Process inventory #46725281809 and 802.1x #46725282192, but exact-head checks exposed static/documentation mismatches:
-  - SCUT watchdog #46725281807 expected the old sibling temp name `"${status_file}.tmp..."`, while the hardened writer correctly stages under `$status_dir/.scutclient-status...`.
-  - Legacy-wrapper #46725282023 had a duplicate stale status-hook token for the old naming scheme.
-  - AI handoff #46725281772 rejected REFACTOR_ROADMAP.md at 131327 bytes (255 bytes above its 131072-byte cap).
-  - Process umbrella #46725281878 failed only at a static shared-lifecycle contract that expected old `stubborn process`/name-wide killall wording. Commit `45d34d28faaa3011c9c04edb042d8b57d67efc3b` updated that checker to the current PID-scoped `KILL:123` assertion.
-- THIS COMMIT aligns both SCUT static contracts with the actual same-directory private status filename and removes the redundant roadmap note that exceeded the AI byte limit. Functional SCUT checks had progressed through runtime cases before the static assertion failure. No firmware L3 or hardware L4 claim is made.
+- Exact-head validation of `35115fae14fffd51b7b7a0dd0f278476251e3f72` exposed two residual malformed static strings: SCUT watchdog #46725939343 and legacy-wrapper #46725939107 still expected `status.$.$tmp_attempt` rather than production's `status.$$.$tmp_attempt`.
+- Process umbrella #46725588888 failed in `check_scutclient()`: its test still used name-wide `killall` and supplied no `/proc/123/stat`. The shared helper freezes PID/comm/start-time and must not signal an unverifiable identity. THIS COMMIT ports the test to the real helper with a narrow `pl_signal_pid` override and complete synthetic PID 1/SCUT procfs entries; production checks remain unchanged.
+- Exact-head Process, SCUT watchdog, legacy-wrapper and AI revalidation are pending. XY-C1 firmware validation must be confirmed on the same production-input SHA containing the SCUT scripts. Hardware L4 is not claimed.
 
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
@@ -196,9 +193,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head SCUT watchdog, Process lifecycle, legacy-wrapper and AI handoff Actions after this static-contract/byte-limit fix. Read failed job logs before making further changes.
-2. Require XY-C1 Build, TRX verification and artifact upload on one exact production-input SHA before claiming L3. Hardware L4 remains unverified.
-3. Confirm `scripts/check_optional_app_start_status.py` passes its updated PID-scoped `KILL:123` contract in the exact-head Process umbrella; the preceding #46725281878 failure was the obsolete static token.
+1. Inspect exact-head Process lifecycle, SCUT watchdog, legacy-wrapper and AI Actions; read any failing job log before changing assertions.
+2. Confirm SCUT stop tests source the real `process_lifecycle.sh`, model complete Linux proc-stat fields 3–22, and override only PID-scoped `pl_signal_pid`.
+3. Require XY-C1 Build, TRX verification and artifact upload on the same SHA containing final SCUT production scripts before claiming L3. Hardware L4 remains unverified.
 4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 
 ## Mandatory handoff checkpoint

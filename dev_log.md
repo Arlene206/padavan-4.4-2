@@ -1,3 +1,12 @@
+## 2026-12-01 — Align SCUT stop regression with PID-scoped lifecycle helper
+
+- Process umbrella validation showed `check_scutclient()` still used a name-wide `killall` mock and supplied no synthetic `/proc/123/stat`; the shared helper correctly refused to signal an unverifiable process identity.
+- The regression now sources the real lifecycle library through a wrapper that overrides only `pl_signal_pid`, maintains synthetic init/client procfs stat entries with complete fields 3–22, and asserts TERM/KILL target PID 123.
+- SCUT watchdog and legacy-wrapper each retained a malformed expected string `status.$.$tmp_attempt`; both now assert the actual `status.$$.$tmp_attempt` same-directory private staging path.
+- Exact-head Process, SCUT watchdog, legacy-wrapper and AI results are pending. No firmware L3 or hardware L4 claim.
+
+---
+
 ## 2026-12-01 — Align SCUT status-path contracts and restore handoff byte budget
 
 - Exact-head CI on `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` passed Process inventory and 802.1x, but SCUT watchdog and legacy-wrapper static checks still expected the previous `${status_file}.tmp` staging name. The production writer now safely creates a unique hidden file within the validated destination directory; both checks now assert that actual contract.
