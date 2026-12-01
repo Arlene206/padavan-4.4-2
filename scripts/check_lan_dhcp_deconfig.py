@@ -755,7 +755,7 @@ service_test = (root / "trunk/user/rc/src/tests/service_start_status.c").read_te
 lan_restart = c_function_body(lan, "full_restart_lan(void)")
 lan_vpn_stop = lan_restart.index("vpn_status = stop_vpn_server()")
 abort_start = lan_restart.index("if (lan_status != 0)")
-abort_end = lan_restart.index("reset_lan_vars();", abort_start)
+abort_end = lan_restart.index("reset_lan_vars_status()", abort_start)
 abort_path = lan_restart[abort_start:abort_end]
 stop_lan = lan_restart.index("lan_status = stop_lan(is_ap_mode);")
 lan_vpn_stop = lan_restart.index("vpn_status = stop_vpn_server()")
