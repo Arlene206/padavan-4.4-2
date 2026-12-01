@@ -1866,11 +1866,11 @@ anti_ad()
 {
 	adbyby_anti_ad_enabled=$(nvram get anti_ad 2>/dev/null) || adbyby_anti_ad_enabled=0
 	if [ "$adbyby_anti_ad_enabled" != "1" ]; then
-		nvram set anti_ad_count=0 || return 1
 		if ! adbyby_remove_anti_ad_fragment "$ADBYBY_ANTI_AD_FILE"; then
 			logger -t "adbyby" "anti_AD已关闭，但无法安全移除旧规则文件。"
 			return 1
 		fi
+		nvram set anti_ad_count=0 || return 1
 		return 0
 	fi
 	adbyby_anti_ad_url=$(nvram get anti_ad_link 2>/dev/null) || adbyby_anti_ad_url=""

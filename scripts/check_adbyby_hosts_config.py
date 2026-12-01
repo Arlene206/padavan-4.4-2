@@ -464,6 +464,14 @@ require("adbyby_remove_anti_ad_fragment" in anti_ad and
         'rm -f "$adbyby_remove_file"' in anti_ad_remove and
         "nvram set anti_ad_count=0" in anti_ad,
         "disabling anti-AD must remove the live fragment and reset its count")
+disabled_anti_ad_branch = anti_ad.split(
+    'if [ "$adbyby_anti_ad_enabled" != "1" ]; then', 1)[1].split(
+    "\n\tfi", 1)[0]
+require(
+    disabled_anti_ad_branch.index(
+        'adbyby_remove_anti_ad_fragment "$ADBYBY_ANTI_AD_FILE"') <
+    disabled_anti_ad_branch.index("nvram set anti_ad_count=0"),
+    "disabled anti-AD must remove the persistent include before publishing a zero count")
 anti_ad_remove_failure = anti_ad.split(
     'if ! adbyby_remove_anti_ad_fragment "$ADBYBY_ANTI_AD_FILE"; then', 1)[1].split(
     '\n\t\t\tfi', 1)[0]
@@ -498,6 +506,8 @@ for marker in ("mktemp unavailable regression", "did not skip symlink/directory 
 for marker in ("http_redirect", "malformed", "bad_label", "empty", "missing CA bundle",
                "destination symlink", "anti-AD wrapper accepted a failed unlink",
                "failed unlink did not preserve the symlink fixture",
+               "disabled anti-AD wrapper accepted a failed unlink",
+               "disabled anti-AD changed count after a failed unlink",
                "unremovable non-regular target reported success",
                "disabled anti-AD fragment remained active", "enabled last-good",
                "stop cleanup", "publication failure", "last-good count",

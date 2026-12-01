@@ -212,6 +212,14 @@ if anti_ad; then fail "anti-AD wrapper accepted a failed unlink"; fi
 [ -L "$ADBYBY_ANTI_AD_FILE" ] || fail "failed unlink did not preserve the symlink fixture"
 [ "$(cat "$sentinel_failed")" = sentinel ] || fail "failed unlink touched the symlink target"
 [ "$nvram_count" = 7 ] || fail "anti-AD wrapper changed count after failed unlink"
+# Do not publish a zero count while a failed unlink leaves the include active.
+anti_ad_enabled=0
+nvram_count=9
+if anti_ad; then fail "disabled anti-AD wrapper accepted a failed unlink"; fi
+[ -L "$ADBYBY_ANTI_AD_FILE" ] || fail "disabled failed unlink removed the symlink fixture"
+[ "$(cat "$sentinel_failed")" = sentinel ] || fail "disabled failed unlink touched the symlink target"
+[ "$nvram_count" = 9 ] || fail "disabled anti-AD changed count after a failed unlink"
+anti_ad_enabled=1
 remove_failure=0
 unset -f rm
 rm -f "$ADBYBY_ANTI_AD_FILE"
