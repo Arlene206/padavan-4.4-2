@@ -259,17 +259,38 @@ unset_dns() {
       search_count = split(dns_search, search_items, "#")
     }
     {
-      keep = 1
-      for (i = 1; i <= dns_count; i++) {
-        if (dns_items[i] != "" && index($0, "nameserver " dns_items[i]) != 0)
-          keep = 0
+      if ($1 == "nameserver") {
+        for (i = 1; i <= dns_count; i++) {
+          if (dns_items[i] != "" && $2 == dns_items[i])
+            keep = 0
+        }
+        if (keep)
+          print
+        keep = 1
+        next
       }
-      for (i = 1; i <= search_count; i++) {
-        if (search_items[i] != "" && index($0, "search " search_items[i]) != 0)
-          keep = 0
+
+      if ($1 == "search") {
+        remaining = ""
+        for (field = 2; field <= NF; field++) {
+          remove = 0
+          for (i = 1; i <= search_count; i++) {
+            if (search_items[i] != "" && $field == search_items[i])
+              remove = 1
+          }
+          if (!remove) {
+            if (remaining == "")
+              remaining = $field
+            else
+              remaining = remaining " " $field
+          }
+        }
+        if (remaining != "")
+          print "search " remaining
+        next
       }
-      if (keep)
-        print
+
+      print
     }
   ' "$RESOLV_CONF_FILE" > "$TMP"; then
     rm -f "$TMP"

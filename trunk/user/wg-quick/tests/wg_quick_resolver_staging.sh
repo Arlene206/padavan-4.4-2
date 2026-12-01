@@ -49,6 +49,8 @@ fi
 grep -F 'umask 077' "$EXTRACTED" >/dev/null
 grep -F 'mkdir "$TMP_DIR"' "$EXTRACTED" >/dev/null
 grep -F 'chmod 700 "$TMP_DIR"' "$EXTRACTED" >/dev/null
+grep -F '$2 == dns_items[i]' "$EXTRACTED" >/dev/null
+grep -F '$field == search_items[i]' "$EXTRACTED" >/dev/null
 grep -F 'RESOLV_CONF_FILE="${1:-/etc/resolv.conf}"' "$EXTRACTED" >/dev/null
 
 die() {
@@ -62,11 +64,10 @@ DNS_SEARCH="example.test#corp.test"
 
 cat > "$RESOLV_CONF" <<'EOF'
 nameserver 1.1.1.1
+nameserver 1.1.1.10
 nameserver 8.8.8.8
 nameserver 9.9.9.9
-search example.test
-search corp.test
-search keep.test
+search example.test corp.test keep.test example.test.evil
 options timeout:2
 EOF
 printf 'sentinel\n' > "$VICTIM"
@@ -74,12 +75,18 @@ ln -s "$VICTIM" "${COLLISION_PREFIX}0"
 umask 0022
 unset_dns "$RESOLV_CONF"
 grep -Fx 'nameserver 9.9.9.9' "$RESOLV_CONF" >/dev/null
-grep -Fx 'search keep.test' "$RESOLV_CONF" >/dev/null
+grep -Fx 'nameserver 1.1.1.10' "$RESOLV_CONF" >/dev/null
+grep -Fx 'search keep.test example.test.evil' "$RESOLV_CONF" >/dev/null
 grep -Fx 'options timeout:2' "$RESOLV_CONF" >/dev/null
-! grep -F 'nameserver 1.1.1.1' "$RESOLV_CONF" >/dev/null
-! grep -F 'nameserver 8.8.8.8' "$RESOLV_CONF" >/dev/null
-! grep -Fx 'search example.test' "$RESOLV_CONF" >/dev/null
-! grep -Fx 'search corp.test' "$RESOLV_CONF" >/dev/null
+! grep -Fx 'nameserver 1.1.1.1' "$RESOLV_CONF" >/dev/null
+! grep -Fx 'nameserver 8.8.8.8' "$RESOLV_CONF" >/dev/null
+awk '
+  $1 == "search" {
+    for (i = 2; i <= NF; i++)
+      if ($i == "example.test" || $i == "corp.test")
+        exit 1
+  }
+' "$RESOLV_CONF"
 [ ! -e "${COLLISION_PREFIX}1" ]
 [ -L "${COLLISION_PREFIX}0" ]
 [ "$(cat "$VICTIM")" = "sentinel" ]

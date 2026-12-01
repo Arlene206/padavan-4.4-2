@@ -1,3 +1,10 @@
+## 2026-12-01 — Remove only exact WireGuard DNS/search tokens on teardown
+
+- `unset_dns()` used substring search for nameserver and search entries. Removing `1.1.1.1` could also remove the unrelated static resolver `1.1.1.10`; removing one configured search-domain substring discarded the complete search line, including unrelated domains.
+- AWK now compares the nameserver's second field for exact equality and filters each domain token from `search` directives individually. Unrelated nameservers, search domains, options and other resolver lines remain.
+- Extended the executable production-function regression with an overlapping nameserver and a combined search directive containing both configured and unrelated domains. Exact-head WireGuard/Process/AI checks are pending for this correction.
+- Parent `ec97057843b6786b21504b9781aa03615deecc29`: WireGuard host #46591002769, Process #46591002748, AI #46591002825, MiniUPnP UDP/NFQUEUE/select #46591002977/#46591002863/#46591002830 and 802.1X #46591002828 PASS; XY-C1 #46591003110 remained IN_PROGRESS.
+
 ## 2026-12-01 — Remove WireGuard DNS command evaluation
 
 - `parse_options()` classified DNS values with `if [ $? ]`; since both `[ "0" ]` and `[ "1" ]` are true, IPv4 servers, IPv6 servers and search domains were all placed in the nameserver list. The IPv4-only regular expression also misclassified IPv6.
