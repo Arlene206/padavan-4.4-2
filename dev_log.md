@@ -1,3 +1,10 @@
+## 2026-12-01 — Bring roadmap back under the handoff checker size limit
+
+- Exact SHA `6faa7a0d3720b6b1060ad5bc56e1055c974e54c5`: VSFTPD #46612130033 passed. AI handoff #46612129762 stopped at its first guard because `REFACTOR_ROADMAP.md` was 131286 bytes, 214 bytes over the 131072-byte limit; no later handoff assertions ran.
+- Shortened the FTP module row and the new ptrace ECHILD priority bullet while preserving the security finding and exact validation IDs. This is documentation-only; the source PID-owner reset remains unchanged.
+- At the last poll Process #46612129874 and XY-C1 #46612130006 were still running. Exact AI/Process/XY-C1 results on the corrected docs SHA are pending; no L3 or hardware L4 claim.
+
+---
 ## 2026-12-01 — Clear VSFTPD ptrace PID ownership after ECHILD
 
 - `ptrace_sandbox_get_event()` previously returned `PTRACE_SANDBOX_ERR_DEAD` for `waitpid()` ECHILD while retaining the old numeric child PID. Its caller routes DEAD through `kill_out`; generic cleanup could consequently send SIGKILL to a different process if the PID had been reused.

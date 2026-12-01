@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Engineering baseline before the current VSFTPD ptrace ECHILD ownership correction: `4d137fa8b8e7c294633cc026e3f1108746408dfb`; continue on live `main` only.
+- Repository: `Arlene206/padavan-4.4-2`. Current main before the roadmap-size correction: `20ea3dc02e82c5c6e5469dbe625d3cd5a4964713`; continue on live `main` only.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -101,17 +101,19 @@
 
 ## Verification boundary
 
-- VSFTPD ptrace child-reaping parent `5893026f45f4c9d9aec401b858638b8d731d28ba`: VSFTPD #46610850241 PASS, Process inventory #46610850263 PASS, and AI handoff #46610850788 PASS. XY-C1 #46610850268 was still IN_PROGRESS at the last poll; no L3 claim.
-- VPN bounded rp-L2TP correction source SHA `34ed2e2f28e311fdb94f30af40097bcd0220d60f`: NVRAM audit #46611074038 PASS; XY-C1 #46611074047 remained IN_PROGRESS. Its checker follow-up on `4d137fa8b8e7c294633cc026e3f1108746408dfb` passed VPN lifecycle #46611652390 and AI handoff #46611652473.
-- The current ECHILD PID-owner reset and matching source contract are a new source/test slice based on `4d137fa8b8e7c294633cc026e3f1108746408dfb`. Verify all new exact-head runs before claiming L2/L3. No router hardware L4 claim.
+- VSFTPD## Verification boundary
+
+- VSFTPD ECHILD PID-owner reset on exact SHA `6faa7a0d3720b6b1060ad5bc56e1055c974e54c5`: VSFTPD #46612130033 PASS; Process inventory #46612129874 and XY-C1 #46612130006 were IN_PROGRESS; AI handoff #46612129762 failed before later assertions because `REFACTOR_ROADMAP.md` measured 131286 bytes, above its 131072-byte hard limit. The current docs-only correction shortens the FTP row/priority bullet without changing the source fix.
+- Previous ptrace child-reaper SHA `5893026f45f4c9d9aec401b858638b8d731d28ba`: VSFTPD #46610850241, Process #46610850263 and AI #46610850788 PASS; XY-C1 #46610850268 was IN_PROGRESS at last poll.
+- VPN bounded rp-L2TP correction: NVRAM audit #46611074038 PASS; the VPN/AI checker follow-up on `4d137fa8b8e7c294633cc026e3f1108746408dfb` passed #46611652390/#46611652473. XY-C1 #46611074047 was IN_PROGRESS at last poll. No hardware L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head VSFTPD, Process inventory, AI handoff and XY-C1 results for the ECHILD PID-owner reset. Diagnose any failed check from its job log; confirm Build, TRX and artifact upload before reporting L3.
-2. While XY-C1 is pending, continue an independent P1 stability/security source slice from the roadmap rather than waiting or reopening already-closed Adbyby/modem work.
-3. Keep `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable; only update `main` with a complete tree/commit and expected-SHA non-force ref update.
+1. Verify AI handoff #46612129762 reruns on the corrected roadmap size; inspect exact-head Process #46612129874 and XY-C1 #46612130006, including Build, TRX and artifact upload.
+2. The same SHA also triggered HTTPD stdio-write work. Inspect its exact-head HTTPD/Process/AI/XY-C1 outcomes before deciding whether the implementation needs follow-up; meanwhile continue an independent P1 source fix if those checks remain pending.
+3. Keep `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable; only update `main` via a complete tree/commit and expected-SHA non-force ref update.
 
-## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
+nd-of-session accuracy checkpoint)
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A meaningful exact-head Actions transition from PENDING to PASS/FAIL is checkpoint information. If all facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
 
