@@ -448,7 +448,8 @@ ordered(l2tp_start_marker, [
     "if (xl2tpd_status < 0)",
     "rollback_status = vpn_server_set_l2tp_server_marker(0);",
     "marker_status = vpn_server_set_l2tp_server_marker(0);",
-    "return eval(\"/usr/sbin/pptpd\""
+    'pptpd_status = eval("/usr/sbin/pptpd", "-c", vpns_cfg)',
+    "vpn_server_pptpd_wait_for_start()"
 ], "L2TP/PPTP server ownership marker publication and rollback")
 require("refusing L2TP server startup: cannot publish ownership marker" in l2tp_start_marker and
         "refusing PPTP server startup: cannot clear L2TP server ownership marker" in l2tp_start_marker,
