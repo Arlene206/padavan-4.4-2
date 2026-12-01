@@ -1,3 +1,11 @@
+## 2026-12-01 — Fix guest wrapper contract parser
+
+- Exact Wireless #46765496872 reached the checked guest manual transaction source assertions and failed on the wrapper delegation loop. Its function-body extractor matched the public wrapper signature but, due to preprocessor-guarded neighboring definitions, selected the wrong subsequent brace when parsing one wrapper.
+- Replaced the fragile function parser with direct source assertions for both exact delegating return statements. No production C changed.
+- Exact a846 XY-C1 #46765496862 completed SUCCESS with host-only validation; firmware Build/TRX/artifact steps were skipped because this checker-only commit only changes docs/workflow. AI handoff #46765496918, MiniUPnP UDP/NFQUEUE/select #46765497047/#46765496887/#46765496845, and 802.1x #46765496897 PASS.
+
+---
+
 ## 2026-12-01 — Align workflow checks with checked GPIO toggle targets
 
 - Exact Wireless #46764952509 passed the compiled policy regressions and preceding wireless/Ralink/bridge/guest tests, then failed in the embedded source contract because it still expected the guest transaction's old flag-change helper and radio no-op equality check.
