@@ -1694,7 +1694,7 @@ add_dns()
 	fi
 
 	# Prepare the top-level config before changing any live fragment.
-	adbyby_dnsmasq_hosts_dir=\${ADBYBY_HOSTS_CONFIG_FILE%/*}
+	adbyby_dnsmasq_hosts_dir=${ADBYBY_HOSTS_CONFIG_FILE%/*}
 	[ -d "$adbyby_dnsmasq_hosts_dir" ] && [ ! -L "$adbyby_dnsmasq_hosts_dir" ] || {
 		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
 		return 1
