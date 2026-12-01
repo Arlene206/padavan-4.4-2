@@ -40,6 +40,7 @@ parse_options() {
   local VAL
   local NAME=""
   local BLOCK="global"
+  local DNS_ITEMS DNS_ITEM
   CONFIG_FILE=$1
   local CONFIG_FILE_=$1
   [ -e "$CONFIG_FILE" ] || CONFIG_FILE="/etc/wireguard/$CONFIG_FILE.conf"
@@ -83,13 +84,39 @@ parse_options() {
         MTU)
           if [ -z "$MTU" ]; then  MTU="$VAL"; else MTU="$MTU#$VAL"; fi; CONTINUE=0 ;;
         DNS)
-          VAL=$(echo -e $VAL | tr -d " " | tr -s "," "#")
-          echo $VAL | grep "^[0-9.]\+$" >/dev/null 2>&1
-          if [ $? ]; then
-            if [ -z "$DNS" ]; then DNS="$VAL"; else DNS="$DNS#$VAL"; fi
-          else
-            if [ -z "$DNS_SEARCH" ]; then DNS_SEARCH="$VAL"; else DNS_SEARCH="$DNS_SEARCH#$VAL"; fi
-          fi 
+          VAL=$(printf '%s\n' "$VAL" | tr -d '[:space:]' | tr -s ',' '#')
+          DNS_ITEMS=$VAL
+          while [ -n "$DNS_ITEMS" ]; do
+            DNS_ITEM=${DNS_ITEMS%%#*}
+            case "$DNS_ITEMS" in
+              *#*) DNS_ITEMS=${DNS_ITEMS#*#} ;;
+              *) DNS_ITEMS="" ;;
+            esac
+            [ -n "$DNS_ITEM" ] || continue
+            case "$DNS_ITEM" in
+              *:*)
+                case "$DNS_ITEM" in
+                  *[!0-9a-fA-F:%._-]*)
+                    die "Invalid WireGuard DNS server '$DNS_ITEM'"
+                    return 1
+                    ;;
+                esac
+                if [ -z "$DNS" ]; then DNS="$DNS_ITEM"; else DNS="$DNS#$DNS_ITEM"; fi
+                ;;
+              *[!0-9.]*)
+                case "$DNS_ITEM" in
+                  *[!a-zA-Z0-9._-]*)
+                    die "Invalid WireGuard DNS search domain '$DNS_ITEM'"
+                    return 1
+                    ;;
+                esac
+                if [ -z "$DNS_SEARCH" ]; then DNS_SEARCH="$DNS_ITEM"; else DNS_SEARCH="$DNS_SEARCH#$DNS_ITEM"; fi
+                ;;
+              *)
+                if [ -z "$DNS" ]; then DNS="$DNS_ITEM"; else DNS="$DNS#$DNS_ITEM"; fi
+                ;;
+            esac
+          done
           CONTINUE=0 ;;
         TABLE) if [ -z "$TABLE" ]; then TABLE="$VAL"; else TABLE="$TABLE#$VAL"; fi; CONTINUE=0 ;;
         PREUP) if [ -z "$PRE_UP" ]; then PRE_UP="$VAL"; else PRE_UP="$PRE_UP#$VAL"; fi; CONTINUE=0 ;;
@@ -172,13 +199,14 @@ set_dns() {
 #  log "set_dns()"
   local SERVER
   local IFS="#"
+  local RESOLV_CONF_FILE="${1:-/etc/resolv.conf}"
   for SERVER in $DNS; do
-    cmd "echo \"nameserver $SERVER\" >> /etc/resolv.conf"
-	done
+    printf '%s\n' "nameserver $SERVER" >> "$RESOLV_CONF_FILE" || return $?
+  done
   for SERVER in $DNS_SEARCH; do
-    cmd "echo \"search $SERVER\" >> /etc/resolv.conf"
-	done
-  return $?
+    printf '%s\n' "search $SERVER" >> "$RESOLV_CONF_FILE" || return $?
+  done
+  return 0
 }
 
 unset_dns() {

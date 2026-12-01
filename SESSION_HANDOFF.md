@@ -19,12 +19,12 @@
 - Regression fixtures cover non-root exact-argv impostors, missing status metadata, and no-signal behavior.
 - On exact descendant SHA `06f05488fba4c02565909d2532a0be2a55e74d65`: FRP lifecycle #46579807247 PASS, Process inventory #46579807355 PASS, AI handoff #46579807012 PASS, and XY-C1 #46579807194 PASS including Build, TRX and artifact upload. No physical-router L4 claim.
 
-## Active task — Complete PID-scoped Redsocks country-zone staging fix
+## Active task — Close Redsocks verification and remove WireGuard DNS eval
 
 - `redsocks_create_zone_stage()` should construct `.cn.zone.stage.$$.$attempt`; parent commit `8671dac2f21779de5850b9a49bfef3ba104a88f9` did not actually change the production source or checker, because a JavaScript replacement string collapsed `$$` to a single `$`. Its test expectation also contained only one dollar. Do not count it as a fix.
 - This follow-up uses replacement callbacks and verifies the exact literal `$$` token in source, checker and lifecycle test. It retains exclusive `mkdir`, restrictive umask and mode-0600 staging.
-- The lifecycle regression records actual failed-download and successful-retry `wget -O` paths and asserts each is under `.cn.zone.stage.<current-pid>.0/file`. Existing checks cover partial-download cleanup, firewall-policy preservation, retryability and disabled-BusyBox-`mktemp` compatibility.
-- WireGuard parser/route-helper hardening is source-complete on descendant `77620e86b99aa8c064cb696ffeadb10459c2e7ec`; its host, Process and AI checks passed on that exact SHA. XY-C1 #46590145324 remained IN_PROGRESS at last poll. Redsocks is disabled in the XY-C1 board config (`CONFIG_FIRMWARE_INCLUDE_REDSOCKS=n`); the host Redsocks lifecycle suite is the direct production-script test.
+- The lifecycle regression records actual failed-download and successful-retry `wget -O` paths and asserts each is under `.cn.zone.stage.<current-pid>.0/file`. Existing checks cover partial-download cleanup, firewall-policy preservation, retryability and disabled-BusyBox-`mktemp` compatibility. Exact Redsocks lifecycle #46590600487, Process inventory #46590600670 and AI handoff #46590600563 PASS on `006078b3f2d9e6b29b637a2993fffdba7b264fdb`; XY-C1 #46590600615 was IN_PROGRESS, but the target disables Redsocks.
+- WireGuard parser/route-helper hardening is source-complete on descendant `77620e86b99aa8c064cb696ffeadb10459c2e7ec`; its host, Process and AI checks passed on that exact SHA. XY-C1 #46590145324 remained IN_PROGRESS at last poll. Redsocks is disabled in the XY-C1 board config (`CONFIG_FIRMWARE_INCLUDE_REDSOCKS=n`); the host Redsocks lifecycle suite is the direct production-script test. A further review found that `set_dns()` still sent config-derived data through `cmd()`/`eval`, and `parse_options()` used `[ $? ]`, which always tests true for both 0 and 1, misclassifying all values as nameservers. THIS slice replaces the sink with literal `printf`, separates IPv4/IPv6/search-domain entries and rejects shell/control characters.
 
 
 ## Verification boundary
@@ -32,13 +32,14 @@
 - Parent SHA `8671dac2f21779de5850b9a49bfef3ba104a88f9` was a no-op for the intended Redsocks fix: source and checker still contained `.cn.zone.stage.$.$attempt`, and the runtime expectation also contained only one dollar due replacement-string handling.
 - This follow-up writes literal `$$` via a replacement callback and checks it in source, checker and test before creating the commit. Exact Redsocks lifecycle, Process and AI Actions are pending on the resulting SHA.
 - Exact pre-Redsocks-slice SHA `77620e86b99aa8c064cb696ffeadb10459c2e7ec`: WireGuard host #46590145386 PASS; Process #46590145307 PASS; AI handoff #46590145312 PASS; XY-C1 #46590145324 IN_PROGRESS at last poll. XY-C1 disables Redsocks, so it is not package runtime coverage.
+- Exact Redsocks correction SHA `006078b3f2d9e6b29b637a2993fffdba7b264fdb`: Redsocks lifecycle #46590600487 PASS, Process #46590600670 PASS and AI handoff #46590600563 PASS. XY-C1 #46590600615 remained IN_PROGRESS; the board disables Redsocks, so no runtime L3 claim.
 - No L3 or hardware L4 claim is made for Redsocks.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main`; confirm the literal PID token `$$` appears in Redsocks source, checker and runtime test, then inspect exact-SHA Redsocks lifecycle Actions.
-2. Inspect Process and AI handoff results on the same SHA. If Redsocks tests fail, use the exact job logs and repair.
-3. Continue an independent userland stability/security fix while other checks are pending. Do not claim XY-C1 package runtime coverage; Redsocks is disabled on that board.
+1. Refresh live `main`; verify the exact-head WireGuard host regression classifies IPv4/IPv6/search domains correctly and writes DNS values literally without executing the sentinel payload.
+2. Inspect exact-head WireGuard, Process and AI checks; require XY-C1 Build/TRX/artifact on the same production SHA before L3. Redsocks lifecycle/Process/AI are closed on `006078b3f2d9e6b29b637a2993fffdba7b264fdb`; target runtime is unavailable because that package is disabled.
+3. Continue another independent userland stability/security fix while checks are pending.
 
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)

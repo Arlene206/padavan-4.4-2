@@ -1,3 +1,13 @@
+## 2026-12-01 — Remove WireGuard DNS command evaluation
+
+- `parse_options()` classified DNS values with `if [ $? ]`; since both `[ "0" ]` and `[ "1" ]` are true, IPv4 servers, IPv6 servers and search domains were all placed in the nameserver list. The IPv4-only regular expression also misclassified IPv6.
+- `set_dns()` interpolated config-derived values into `cmd()`, whose implementation is `eval`. A DNS/search field containing shell quotes and a semicolon could therefore execute a second root command during interface setup.
+- Split comma-separated DNS values as data; classify colon-containing numeric/hex values as IPv6 servers, plain numeric/dot values as IPv4 servers, and domain-shaped values as search domains; reject characters outside these accepted forms. Publish resolver lines with fixed-format `printf` and quoted file redirection, returning the first write failure.
+- Extend the extracted production regression to execute `set_dns()`, assert mixed IPv4/IPv6/search output and confirm a quote/semicolon/redirection payload remains inert. Parent SHA `006078b3f2d9e6b29b637a2993fffdba7b264fdb` exact Actions: #46590600712 MiniUPnP NFQUEUE SSDP packet framing regression=completed/success; #46590600670 Process lifecycle inventory - 006078b3f2d9e6b29b637a2993fffdba7b264fdb=completed/success; #46590600615 XY-C1 Firmware Validation=in_progress; #46590600652 MiniUPnP select descriptor bounds regression=completed/success; #46590600769 MiniUPnP UDP datagram receive framing regression=completed/success; #46590600563 AI handoff documentation contract=completed/success; #46590600506 802.1x event-loop signal and descriptor safety=completed/success; #46590600487 Redsocks lifecycle stability regression=completed/success.
+- Exact-head WireGuard/AI/Process/XY-C1 checks for this security and compatibility slice are pending.
+
+---
+
 ## 2026-12-01 — Correct the literal PID token in Redsocks staging path follow-up
 
 - The first Redsocks fix commit attempt `8671dac2f21779de5850b9a49bfef3ba104a88f9` did not change source or checker: JavaScript's replacement-string semantics converted a replacement `$$` to a single `$`. The runtime test expected the same incorrect single-dollar path. This commit is explicitly superseded and is not considered a production fix.

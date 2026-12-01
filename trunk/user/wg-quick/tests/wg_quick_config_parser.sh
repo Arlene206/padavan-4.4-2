@@ -22,11 +22,12 @@ if ! awk '
   /^get_dev_ip\(\)[[:space:]]*\{$/ { capturing = 1 }
   /^get_ro_table_fwmark\(\)[[:space:]]*\{$/ { capturing = 1 }
   /^is_wg_interface[[:space:]]*\(\)[[:space:]]*\{$/ { capturing = 1 }
+  /^set_dns[[:space:]]*\(\)[[:space:]]*\{$/ { capturing = 1 }
   capturing { print }
   capturing && /^\}$/ { found++; capturing = 0 }
-  END { if (found != 7) exit 1 }
+  END { if (found != 8) exit 1 }
 ' "$SOURCE" > "$EXTRACTED"; then
-  fail "could not extract parser, route helpers and exact WireGuard-interface predicate from production source"
+  fail "could not extract parser, route helpers, DNS writer and exact interface predicate from production source"
 fi
 
 bash -n "$EXTRACTED" || fail "extracted parser has invalid shell syntax"
@@ -36,6 +37,9 @@ fi
 grep -F 'NAME=$(printf' "$EXTRACTED" >/dev/null || fail "config key parsing is not safely quoted"
 grep -F 'VAL=${LINE_#*=}' "$EXTRACTED" >/dev/null || fail "config value parsing is not safe"
 grep -F 'done < "$CONFIG_FILE"' "$EXTRACTED" >/dev/null || fail "config file redirection is not quoted"
+if grep -Eq '^[[:space:]]*cmd[[:space:]]' "$EXTRACTED"; then
+  fail "parser, DNS or route helpers still route data through the eval command executor"
+fi
 grep -F 'true) SAVE_CONFIG=1' "$EXTRACTED" >/dev/null || fail "SaveConfig=true behavior missing"
 grep -F 'false) SAVE_CONFIG=0' "$EXTRACTED" >/dev/null || fail "SaveConfig=false behavior missing"
 
@@ -48,6 +52,7 @@ printf 'untouched\n' > "$SENTINEL"
   printf '[Interface]\n'
   printf 'Address = 10.7.0.2/24\n'
   printf 'SaveConfig = false\n'
+  printf 'DNS = 1.1.1.1, 2001:db8::1, example.com\n'
   printf '[Peer]\n'
   printf 'PublicKey = dGVzdC1wZWVyLWtleQ==\n'
   printf 'AllowedIPs = 0.0.0.0/0\n'
@@ -80,6 +85,8 @@ fi
 [ "$INTERFACE" = "wg0" ] || fail "interface name changed unexpectedly: $INTERFACE"
 [ "$ADDRESSES" = "10.7.0.2/24" ] || fail "interface address was not parsed"
 [ "$SAVE_CONFIG" -eq 0 ] || fail "SaveConfig=false compatibility changed"
+[ "$DNS" = "1.1.1.1#2001:db8::1" ] || fail "IPv4/IPv6 DNS server classification failed: $DNS"
+[ "$DNS_SEARCH" = "example.com" ] || fail "DNS search-domain classification failed: $DNS_SEARCH"
 [ "$(cat "$SENTINEL")" = "untouched" ] || fail "config field executed injected shell redirection"
 case "$WG_CONFIG" in
   *UnknownOption*) ;;
@@ -183,4 +190,21 @@ if is_wg_interface "wg0"; then
   fail "failed wg interface inventory was treated as a match"
 fi
 
-echo "WireGuard parser, route data and exact interface identity regressions: PASS"
+# DNS configuration is data, not shell syntax: publish it through a
+# caller-supplied test path, and preserve metacharacters literally.
+RESOLV_TEST="$TEST_DIR/resolv.conf"
+: > "$RESOLV_TEST"
+DNS="1.1.1.1#2001:db8::1"
+DNS_SEARCH="example.com"
+set_dns "$RESOLV_TEST" || fail "safe DNS resolver publication failed"
+printf 'nameserver 1.1.1.1\nnameserver 2001:db8::1\nsearch example.com\n' > "$TEST_DIR/resolv.expected"
+cmp -s "$TEST_DIR/resolv.expected" "$RESOLV_TEST" || fail "DNS server/search resolver lines differ"
+
+DNS=""
+DNS_SEARCH="example.net\"; : > $SENTINEL; : \""
+: > "$RESOLV_TEST"
+set_dns "$RESOLV_TEST" || fail "literal DNS search data was rejected"
+[ "$(cat "$SENTINEL")" = "untouched" ] || fail "DNS search data executed shell syntax"
+grep -Fqx "search $DNS_SEARCH" "$RESOLV_TEST" || fail "DNS search data was not written literally"
+
+echo "WireGuard parser, DNS publication, route data and exact interface identity regressions: PASS"
