@@ -306,7 +306,7 @@ ftp_rollback_failed_start(int start_errno, const char *operation)
 int
 stop_ftp(void)
 {
-	int storage_lock, status, is_run_before, final_presence;
+	int storage_lock, status, final_presence;
 	int firewall_status = 0;
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
@@ -315,10 +315,9 @@ stop_ftp(void)
 		return -1;
 	}
 
-	is_run_before = is_ftp_run();
 	status = stop_ftp_locked(&final_presence);
 	if (ftp_stop_should_reconcile_firewall(final_presence)) {
-		firewall_status = control_ftp_fw(is_run_before);
+		firewall_status = control_ftp_fw();
 		if (firewall_status != 0)
 			logmessage("FTP server", "firewall/UPnP refresh failed after FTP stop (status=%d)",
 				   firewall_status);
@@ -696,16 +695,16 @@ run_ftp(void)
 }
 
 int
-control_ftp_fw(int is_run_before)
+control_ftp_fw(void)
 {
-	int is_run_after = is_ftp_run();
+	int final_presence = is_ftp_run();
 
 	/*
-	 * Rebuild from checked configuration on every presence transition. Also
-	 * force reconciliation after a confirmed stop even when the daemon was
-	 * already absent: stale FTP/NAT/UPnP rules can outlive a crashed daemon.
+	 * This helper runs only after an FTP stop. Re-sample the process inventory
+	 * and refresh only while absence is still positively confirmed. RUNNING or
+	 * UNKNOWN must never authorize FTP firewall/UPnP cleanup.
 	 */
-	if (ftp_firewall_reconcile_needed(is_run_before, is_run_after))
+	if (ftp_stop_should_reconcile_firewall(final_presence))
 		return restart_firewall();
 
 	return 0;
@@ -714,7 +713,7 @@ control_ftp_fw(int is_run_before)
 int
 restart_ftpd(void)
 {
-	int storage_lock, is_run_before, final_presence;
+	int storage_lock, final_presence;
 	int stop_status, mount_status, start_status = 0, restart_status = -1;
 	int firewall_status = 0, ftp_enabled;
 
@@ -735,12 +734,11 @@ restart_ftpd(void)
 		goto out;
 	}
 
-	is_run_before = is_ftp_run();
 	stop_status = stop_ftp_locked(&final_presence);
 	if (stop_status != 0) {
 		logmessage("FTP server", "restart aborted because existing daemon did not stop");
 		if (ftp_stop_should_reconcile_firewall(final_presence)) {
-			firewall_status = control_ftp_fw(is_run_before);
+			firewall_status = control_ftp_fw();
 			if (firewall_status != 0)
 				logmessage("FTP server", "firewall/UPnP refresh failed after incomplete FTP stop (status=%d)",
 					   firewall_status);
@@ -769,7 +767,7 @@ restart_ftpd(void)
 	 * failed to start. Always reconcile firewall state after that stop.
 	 */
 	if (ftp_stop_should_reconcile_firewall(final_presence)) {
-		firewall_status = control_ftp_fw(is_run_before);
+		firewall_status = control_ftp_fw();
 		if (firewall_status != 0)
 			logmessage("FTP server", "firewall/UPnP refresh failed after FTP restart (status=%d)",
 				   firewall_status);
@@ -4239,12 +4237,11 @@ stop_ftpsamba(void)
 
 #if defined (APP_FTPD)
 	{
-		int is_run_before, final_presence, firewall_status = 0;
+		int final_presence, firewall_status = 0;
 
-		is_run_before = is_ftp_run();
 		status = stop_ftp_locked(&final_presence);
 		if (ftp_stop_should_reconcile_firewall(final_presence)) {
-			firewall_status = control_ftp_fw(is_run_before);
+			firewall_status = control_ftp_fw();
 			if (firewall_status != 0)
 				logmessage("Storage", "firewall/UPnP refresh failed after FTP/Samba stop (status=%d)",
 					   firewall_status);
@@ -5146,7 +5143,7 @@ start_stor_apps(void)
 		 * NAT/UPnP rules may survive a crash or an already-disabled service.
 		 * Unknown inventory is conservative and also triggers a refresh.
 		 */
-		if (ftp_firewall_reconcile_needed(ftp_run_before, ftp_run_after))
+		if (ftp_start_firewall_reconcile_needed(ftp_run_before, ftp_run_after))
 			need_restart_fw = 1;
 	}
 #endif

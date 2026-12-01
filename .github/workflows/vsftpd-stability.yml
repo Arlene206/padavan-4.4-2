@@ -456,27 +456,27 @@ jobs:
 
           restart = function_body(source, "restart_ftpd(void)")
           assert "ftp_read_enabled_status(&ftp_enabled)" in restart
-          assert restart.index("ftp_read_enabled_status(&ftp_enabled)") < restart.index("is_run_before = is_ftp_run()")
           assert restart.index("ftp_read_enabled_status(&ftp_enabled)") < restart.index("stop_status = stop_ftp_locked(&final_presence)")
+          assert "is_run_before = is_ftp_run()" not in restart
           assert "ftp_stop_should_reconcile_firewall(PROCESS_PRESENCE_ABSENT)" in daemon_test
           assert "ftp_stop_should_reconcile_firewall(PROCESS_PRESENCE_RUNNING)" in daemon_test
           assert "ftp_stop_should_reconcile_firewall(PROCESS_PRESENCE_UNKNOWN)" in daemon_test
           assert "return final_presence == PROCESS_PRESENCE_ABSENT;" in daemon_policy
           stop_gate = restart.index("if (stop_status != 0)")
           failed_firewall_gate = restart.index("if (ftp_stop_should_reconcile_firewall(final_presence))", stop_gate)
-          failed_firewall_call = restart.index("firewall_status = control_ftp_fw(is_run_before)", failed_firewall_gate)
+          failed_firewall_call = restart.index("firewall_status = control_ftp_fw()", failed_firewall_gate)
           failed_status_merge = restart.index("restart_status = rc_first_service_start_status(stop_status, firewall_status)", failed_firewall_call)
           failed_return = restart.index("goto out;", failed_status_merge)
           mount_gate = restart.index('mount_status = storage_has_mounted_devices("restarting FTP")')
           firewall_gate = restart.rindex("if (ftp_stop_should_reconcile_firewall(final_presence))")
-          firewall_call = restart.rindex("firewall_status = control_ftp_fw(is_run_before)")
+          firewall_call = restart.rindex("firewall_status = control_ftp_fw()")
           final_status = restart.index("rc_first_service_start_status(start_status, firewall_status)")
           assert stop_gate < failed_firewall_gate < failed_firewall_call < failed_status_merge < failed_return < mount_gate
           assert mount_gate < firewall_gate < firewall_call < final_status
           assert "errno = 0;" in restart[mount_gate - 40:mount_gate]
           assert "start_status = errno > 0 ? errno : EIO;" in restart
           assert "start_status = run_ftp();" in restart
-          assert restart.count("control_ftp_fw(is_run_before)") == 2
+          assert restart.count("control_ftp_fw()") == 2
           assert "ftp_enable_value_status(EIO, 1, &enabled)" in daemon_test
           assert "ftp_enable_value_status(0, 2, &enabled)" in daemon_test
           assert "ftp_enable_value_status(0, 1, NULL)" in daemon_test
@@ -1296,19 +1296,21 @@ jobs:
           assert "ftp_stop_status_result(-2, PROCESS_PRESENCE_ABSENT)" in daemon_test
           assert "ftp_stop_status_result(0, PROCESS_PRESENCE_UNKNOWN)" in daemon_test
           public_stop = function_body(source, "stop_ftp(void)")
-          firewall_control = function_body(source, "control_ftp_fw(int is_run_before)")
-          assert "ftp_firewall_reconcile_needed(is_run_before, is_run_after)" in firewall_control
+          firewall_control = function_body(source, "control_ftp_fw(void)")
+          assert "int final_presence = is_ftp_run();" in firewall_control
+          assert "ftp_stop_should_reconcile_firewall(final_presence)" in firewall_control
+          assert "ftp_start_firewall_reconcile_needed" not in firewall_control
           assert "ftp_stop_should_reconcile_firewall(after)" in daemon_policy
           assert "storage_service_process_presence_changed(before, after)" in daemon_policy
-          assert "ftp_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT" in daemon_test
-          assert public_stop.index("storage_operation_lock_acquire(file_lock)") < public_stop.index("is_run_before = is_ftp_run();")
-          assert public_stop.index("is_run_before = is_ftp_run();") < public_stop.index("status = stop_ftp_locked(&final_presence);")
+          assert "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT" in daemon_test
+          assert public_stop.index("storage_operation_lock_acquire(file_lock)") < public_stop.index("status = stop_ftp_locked(&final_presence);")
+          assert "is_run_before = is_ftp_run()" not in public_stop
           public_stop_gate = public_stop.index("if (ftp_stop_should_reconcile_firewall(final_presence))")
-          public_firewall = public_stop.index("firewall_status = control_ftp_fw(is_run_before)")
+          public_firewall = public_stop.index("firewall_status = control_ftp_fw()")
           public_status_merge = public_stop.index("status = rc_first_service_start_status(status, firewall_status)")
           public_unlock = public_stop.index("file_unlock(storage_lock);")
           assert public_stop.index("status = stop_ftp_locked(&final_presence);") < public_stop_gate < public_firewall < public_status_merge < public_unlock
-          assert public_stop.count("control_ftp_fw(is_run_before)") == 1
+          assert public_stop.count("control_ftp_fw()") == 1
           assert "if (firewall_status != 0)" in public_stop
           assert public_stop.count("file_unlock(storage_lock);") == 1
           stop_action = rc.index('else if (!strcmp(base, "stop_ftp"))')
@@ -1350,15 +1352,15 @@ jobs:
           assert "ftp_run_before = is_ftp_run();" in start_stor
           assert "service_status = run_ftp();" in start_stor
           assert "ftp_run_after = is_ftp_run();" in start_stor
-          assert "ftp_firewall_reconcile_needed(ftp_run_before, ftp_run_after)" in start_stor
+          assert "ftp_start_firewall_reconcile_needed(ftp_run_before, ftp_run_after)" in start_stor
           assert "need_restart_fw = 1;" in start_stor
           assert "if (service_status != 0)" in start_stor
           assert "start_status = rc_first_service_start_status(start_status, service_status);" in start_stor
           assert start_stor.index("ftp_run_before = is_ftp_run();") < start_stor.index("service_status = run_ftp();")
           assert start_stor.index("service_status = run_ftp();") < start_stor.index("ftp_run_after = is_ftp_run();")
-          assert start_stor.index("ftp_run_after = is_ftp_run();") < start_stor.index("ftp_firewall_reconcile_needed(ftp_run_before, ftp_run_after)")
-          assert "ftp_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT" in daemon_test
-          assert "ftp_firewall_reconcile_needed(PROCESS_PRESENCE_UNKNOWN" in daemon_test
+          assert start_stor.index("ftp_run_after = is_ftp_run();") < start_stor.index("ftp_start_firewall_reconcile_needed(ftp_run_before, ftp_run_after)")
+          assert "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT" in daemon_test
+          assert "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_UNKNOWN" in daemon_test
 
 
           ftp_proto = header[header.index("#if defined (APP_FTPD)"):header.index("#endif", header.index("#if defined (APP_FTPD)"))]
@@ -1374,11 +1376,11 @@ jobs:
           assert "ret = stop_ftpsamba();" in rc
           assert "int stop_ftpsamba(void);" in header
           group_stop = function_body(source, "int\nstop_ftpsamba(void)")
-          assert group_stop.index("storage_operation_lock_acquire(file_lock)") < group_stop.index("is_run_before = is_ftp_run();")
-          assert group_stop.index("is_run_before = is_ftp_run();") < group_stop.index("stop_ftp_locked(&final_presence)")
+          assert group_stop.index("storage_operation_lock_acquire(file_lock)") < group_stop.index("stop_ftp_locked(&final_presence)")
+          assert "is_run_before = is_ftp_run()" not in group_stop
           assert group_stop.index("stop_ftp_locked(&final_presence)") < group_stop.index("ftp_stop_should_reconcile_firewall(final_presence)")
-          assert group_stop.index("ftp_stop_should_reconcile_firewall(final_presence)") < group_stop.index("control_ftp_fw(is_run_before)")
-          assert group_stop.index("control_ftp_fw(is_run_before)") < group_stop.index("file_unlock(storage_lock);")
+          assert group_stop.index("ftp_stop_should_reconcile_firewall(final_presence)") < group_stop.index("control_ftp_fw()")
+          assert group_stop.index("control_ftp_fw()") < group_stop.index("file_unlock(storage_lock);")
           assert group_stop.count("file_unlock(storage_lock);") == 1
 
           rest_policy = function_body(vsftpd_rest_policy, "ftp_rest_offset_parse(")

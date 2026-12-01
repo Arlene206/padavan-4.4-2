@@ -22,10 +22,11 @@ ftp_stop_should_reconcile_firewall(int final_presence)
 	return final_presence == PROCESS_PRESENCE_ABSENT;
 }
 
-/* A confirmed absent daemon requires rule reconciliation even if it was
- * already absent before stop: stale NAT/UPnP state can outlive a crash. */
+/* Startup reconciliation is conservative: refresh after a presence change
+ * or any UNKNOWN inventory so stale/partial firewall state is rebuilt. Stop
+ * paths must use the stricter final-ABSENT gate above. */
 static inline int
-ftp_firewall_reconcile_needed(int before, int after)
+ftp_start_firewall_reconcile_needed(int before, int after)
 {
 	return storage_service_process_presence_changed(before, after) ||
 	       ftp_stop_should_reconcile_firewall(after);

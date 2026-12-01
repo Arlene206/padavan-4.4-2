@@ -84,17 +84,25 @@ main(void)
 	assert(ftp_stop_status_result(0, PROCESS_PRESENCE_UNKNOWN) == -1);
 	assert(ftp_stop_status_result(0, (enum process_presence)9) == -1);
 
-	/* Explicit stop must also clear stale rules for absent -> absent. */
-	assert(ftp_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT,
+	/* Startup is conservative for UNKNOWN; stop paths are strictly gated. */
+	assert(ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT,
 					     PROCESS_PRESENCE_ABSENT));
-	assert(ftp_firewall_reconcile_needed(PROCESS_PRESENCE_RUNNING,
+	assert(ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_RUNNING,
 					     PROCESS_PRESENCE_ABSENT));
-	assert(ftp_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT,
+	assert(ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT,
 					     PROCESS_PRESENCE_RUNNING));
-	assert(ftp_firewall_reconcile_needed(PROCESS_PRESENCE_UNKNOWN,
+	assert(ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_UNKNOWN,
 					     PROCESS_PRESENCE_UNKNOWN));
-	assert(!ftp_firewall_reconcile_needed(PROCESS_PRESENCE_RUNNING,
+	assert(ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_RUNNING,
+					     PROCESS_PRESENCE_ABSENT));
+	assert(ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT,
+					     PROCESS_PRESENCE_RUNNING));
+	assert(!ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_RUNNING,
 					      PROCESS_PRESENCE_RUNNING));
+	/* A pre-stop difference or UNKNOWN sample cannot authorize stop cleanup. */
+	assert(!ftp_stop_should_reconcile_firewall(PROCESS_PRESENCE_UNKNOWN));
+	assert(!ftp_stop_should_reconcile_firewall(PROCESS_PRESENCE_RUNNING));
+	assert(ftp_stop_should_reconcile_firewall(PROCESS_PRESENCE_ABSENT));
 
 	/* Storage-stop firewall/UPnP reconciliation is authorized only by a
 	 * final ABSENT inventory, regardless of the pre-stop observation. */
