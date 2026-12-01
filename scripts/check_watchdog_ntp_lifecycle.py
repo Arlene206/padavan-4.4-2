@@ -335,13 +335,25 @@ assert _schedule_notifier.index("notify_rc_status(event_name)") < _schedule_noti
     "watchdog_notification_state_commit("
 )
 assert "will retry" in _schedule_notifier
-for marker in (
-    "watchdog_queue_state_notification(&svcStatus[RADIO5_ACTIVE], activeNow",
-    "watchdog_queue_state_notification(&svcStatus[GUEST5_ACTIVE], activeNow",
-    "watchdog_queue_state_notification(&svcStatus[RADIO2_ACTIVE], activeNow",
-    "watchdog_queue_state_notification(&svcStatus[GUEST2_ACTIVE], activeNow",
+# Wireless state sampling moved into one status-bearing per-band helper.
+# It must use checked radio/guest readers and only queue verified transitions.
+_wireless_schedule = function_body(
+    _ntp_watchdog,
+    "watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)",
+)
+assert "wireless_radio_schedule_state_status(" in _wireless_schedule
+assert "wireless_guest_allowed_status(" in _wireless_schedule
+assert "watchdog_wireless_state_change(" in _wireless_schedule
+assert "watchdog_queue_state_notification(&svcStatus[radio_item]" in _wireless_schedule
+assert "watchdog_queue_state_notification(&svcStatus[guest_item]" in _wireless_schedule
+for lossy in (
+    "get_enabled_radio_wl(",
+    "get_enabled_radio_rt(",
+    "is_guest_allowed_wl(",
+    "is_guest_allowed_rt(",
 ):
-    assert marker in _schedule
+    assert lossy not in _wireless_schedule
+assert "preserving cached state" in _wireless_schedule
 assert "notify_rc(" not in _schedule
 _schedule_policy = read("trunk/user/rc/src/watchdog_signal_policy.h")
 _schedule_test = read("trunk/user/rc/src/tests/watchdog_signal_policy.c")
