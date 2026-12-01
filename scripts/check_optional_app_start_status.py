@@ -822,10 +822,11 @@ exit 0
         assert len(stop_log.read_text().splitlines()) == stop_count_before
 
         log.write_text("")
-        env["MOCK_PIDOF_RUNNING_AT"] = "12"
-        # The preceding stubborn-process case deliberately kept the original
-        # PID alive through TERM and KILL. Reset both signal outcomes before
-        # asserting that the late-child rollback can now prove ABSENT.
+        # Calls 1-2 are the initial process-state probe and its procfs
+        # post-scan. Four readiness probes consume calls 3-10 (probe plus
+        # post-scan each); call 11 is the rollback snapshot itself. Make the
+        # child appear on that snapshot so it is identity-checked and signalled.
+        env["MOCK_PIDOF_RUNNING_AT"] = "11"
         env["MOCK_STOP_STATUS"] = "47"
         env["MOCK_TERM_STATE"] = "absent"
         env["MOCK_KILL_STATE"] = "absent"

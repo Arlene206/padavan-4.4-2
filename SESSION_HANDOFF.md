@@ -120,12 +120,13 @@
 
 ## Active task
 
-### P1 — Close the last SCUTClient PID-scoped lifecycle regression
+### P1 — Verify SCUTClient late-child rollback at the correct PID snapshot boundary
 
-- Production SCUTClient stop logic and the PID/start-time helper are unchanged by the current test repair. Main `59330344bf90c3404f2d4363d3e3685ca1f1f41e` passed exact-head SCUT watchdog #46727297597, legacy wrapper #46727297165 and AI handoff #46727296996.
-- Process umbrella #46727296771 ran the shared lifecycle inventory, bridge-init regression, private-password staging and account-database transaction tests successfully, then failed in `check_scutclient()` at the late-child rollback postcondition. The preceding intentional stubborn-process case had left `MOCK_TERM_STATE=running` and `MOCK_KILL_STATE=running`; the following late-child case did not restore them to ABSENT. This is test-state leakage, not a reason to weaken production identity checks.
-- THIS COMMIT resets both signal outcomes before the late-child case and retains the assertion that only captured PID 123 receives TERM. No local checkout is available; exact-head Process rerun is pending.
-- XY-C1 #46725281871 on production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` passed Build, TRX verification and artifact upload. Later changes in this SCUT sequence are confined to tests, workflows and handoff records; no new firmware-input change is inferred. Hardware L4 remains unverified.
+- Production SCUTClient stop logic and the shared PID/start-time identity helper are unchanged. Exact-main SCUT watchdog #46727297597, legacy-wrapper #46727297165 and AI handoff #46727296996 passed on `59330344bf90c3404f2d4363d3e3685ca1f1f41e`.
+- Process umbrella #46727296771 and its test-only descendant #46727823499 both failed at the late-child rollback assertion in `check_scutclient()`. The attempted signal-state reset in parent `f578507f20442960c937b81d2d7c8f7b99e6280b` did not address the cause.
+- Root cause: the late-child fixture scheduled appearance at pidof call 12. Calls 1–2 are the initial process-state probe and its post-scan; the four readiness probes consume calls 3–10; rollback's `pl_process_snapshot()` begins at call 11. Call 11 therefore returned ABSENT, and the helper entered its fail-closed pidof-miss verification at call 12, where the synthetic child appeared too late to be added to the original snapshot. The result was correctly UNKNOWN and no signal was sent.
+- THIS COMMIT moves appearance to call 11, the first rollback snapshot, so PID 123 is captured with its procfs start-time identity and the existing TERM assertion validates the actual late-child cleanup path. Exact-head Process validation is pending; no local checkout is available.
+- XY-C1 #46725281871 on unchanged production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` passed Build, TRX verification and artifact upload. This SCUT follow-up is test/checker/docs-only; hardware L4 remains unverified.
 
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
@@ -194,9 +195,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process umbrella on this commit; confirm the SCUT late-child test now resets TERM/KILL mock outcomes before invoking rollback. Read logs for any new first failure.
-2. Require Process, SCUT watchdog, legacy-wrapper and AI handoff workflows to pass on the exact head; do not weaken PID/start-time checks or fail-closed UNKNOWN handling.
-3. Reuse XY-C1 #46725281871 only for the unchanged production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` (Build/TRX/artifact all PASS); rerun if any firmware input changes. Physical hardware L4 remains unverified.
+1. Inspect exact-head Process umbrella after the late-child fixture moves the synthetic appearance from pidof call 12 to call 11. Confirm the rollback snapshot captures PID 123 and the TERM signal is followed by an ABSENT postcondition.
+2. Require Process, SCUT watchdog, legacy-wrapper and AI handoff workflows to pass on the same exact head; investigate the next first failing step rather than weakening PID/start-time checks or UNKNOWN handling.
+3. Reuse XY-C1 #46725281871 only for unchanged production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` (Build/TRX/artifact PASS); rerun if any firmware input changes. Hardware L4 remains unverified.
 4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 
 ## Mandatory handoff checkpoint

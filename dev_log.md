@@ -1,3 +1,11 @@
+## 2026-12-01 — Correct SCUT late-child appearance boundary in lifecycle regression
+
+- Exact SHA `f578507f20442960c937b81d2d7c8f7b99e6280b`: AI docs #46727823816, SCUT watchdog #46727297597 and legacy-wrapper #46727297165 passed; Process umbrella #46727823499 failed at the SCUT late-child rollback ABSENT assertion. The prior attempt to reset TERM/KILL mock outcomes did not fix it.
+- Root cause was an off-by-one in the fixture's pidof call schedule, not leaked signal state. Initial state lookup consumes calls 1–2; four readiness probes consume calls 3–10; rollback's first PID snapshot is call 11. Triggering the child on call 12 allowed it to appear only during the helper's post-miss UNKNOWN verification, correctly preventing a signal to a process absent from the captured snapshot.
+- Move the test trigger to call 11 so the late child is captured before PID/start-time revalidation and TERM. Exact-head Process rerun is pending. Existing production-input XY-C1 #46725281871 remains Build/TRX/artifact PASS for SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474`; no hardware L4 claim.
+
+---
+
 ## 2026-12-01 — Reset SCUT lifecycle mock state between rollback scenarios
 
 - Exact main `59330344bf90c3404f2d4363d3e3685ca1f1f41e`: SCUT watchdog #46727297597, legacy-wrapper #46727297165 and AI handoff #46727296996 PASS. Process umbrella #46727296771 passed the inventory, bridge initialization, private password staging and account database transaction steps, then failed at the SCUT late-child ABSENT assertion.
