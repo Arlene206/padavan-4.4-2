@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Parent main SHA for the active NTP failover slice: `305625df614cf3b94333aa11cf1384b0bdd1e4a7`; continue on live `main` only.
+- Repository: `Arlene206/padavan-4.4-2`. Parent main SHA for the Dropbear caller-level regression: `7d12019225f8176de0c6d430b7cd2a14aaa82a2b`; continue on live `main` only.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -95,9 +95,9 @@
 
 ### Enforce Dropbear host-key file ownership before mutation
 
-- OpenSSH host-key directory and configuration trust gates are committed; the latest Process workflow on main SHA `d440ce1c36b28d011721dd2d247068a8052f6027` should be read by exact SHA before carrying forward a pass claim. Hardware L4 remains NOT VERIFIED.
-- Dropbear had hard-link checks but no host-key owner check in `func_validate_key()`, and `func_ensure_key()` chmodded existing keys before validation. A foreign owner can rewrite a mode-0600 key.
-- This slice adds a shared owner/link validator and direct regressions; it checks effective UID before chmod/key parsing and fails closed on symlink/non-regular paths, malformed metadata and stat/UID errors. Exact Process/AI/XY-C1 pending.
+- OpenSSH trust checks passed Process umbrella #46643374120, Process inventory #46643373572 and AI #46643373426; XY-C1 #46642802502 completed SUCCESS on production-input SHA `205f40dfa9b4de94acf80e303addc7c0936cafc9`, including Build, TRX verification and artifact upload. Hardware L4 NOT VERIFIED.
+- Dropbear production change `7d12019225f8176de0c6d430b7cd2a14aaa82a2b` adds a shared owner/link validator before host-key parsing and chmod in both `func_validate_key()` and `func_ensure_key()`. Its exact Process umbrella #46644851879, Process inventory #46644851986 and AI handoff #46644851882 passed; XY-C1 #46644851905 was IN_PROGRESS at last poll.
+- Initial test review found only the helper was invoked directly. This follow-up calls both public key paths under current and foreign UIDs, logs parser calls, and asserts foreign ownership leaves file mode unchanged and never reaches key parsing.
 
 
 ## Verification boundary
@@ -108,7 +108,7 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA Process lifecycle and AI runs for Dropbear host-key owner/link validation. Verify current UID passes, foreign owner is rejected before chmod/key parsing, hard links/stat errors/malformed metadata fail closed.
+1. Inspect exact-SHA Process umbrella, Process inventory and AI handoff for Dropbear caller-level owner checks; verify foreign UID is rejected before chmod or parser invocation. If all pass, move to Shadowsocks' disabled BusyBox CONFIG_MKTEMP runtime bug.
 2. If any test fails, inspect the exact failed job/log and repair the source/test contract without weakening the ownership boundary.
 3. Check XY-C1 Build/TRX/artifact separately; keep the frozen backup branch read-only.
 

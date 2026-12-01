@@ -13,8 +13,9 @@ DROPBEAR_BIN="$TEST_BIN"
 DROPBEAR_STORAGE_DIR="$TEST_ROOT/storage"
 DROPBEAR_KEYGEN_BIN="$TEST_ROOT/dropbearkey"
 TEST_KEYGEN_LOG="$TEST_ROOT/keygen.log"
+TEST_KEY_PARSE_LOG="$TEST_ROOT/key-parse.log"
 TEST_KEYGEN_FAIL_TYPE=""
-export DROPBEAR_PROC_ROOT DROPBEAR_BIN DROPBEAR_STORAGE_DIR DROPBEAR_KEYGEN_BIN TEST_KEYGEN_LOG TEST_KEYGEN_FAIL_TYPE
+export DROPBEAR_PROC_ROOT DROPBEAR_BIN DROPBEAR_STORAGE_DIR DROPBEAR_KEYGEN_BIN TEST_KEYGEN_LOG TEST_KEY_PARSE_LOG TEST_KEYGEN_FAIL_TYPE
 cat > "$DROPBEAR_KEYGEN_BIN" <<'EOF'
 #!/bin/sh
 case "$1" in
@@ -29,6 +30,7 @@ case "$1" in
 		;;
 	-y)
 		[ "$#" -eq 3 ] && [ "$2" = "-f" ] || exit 64
+		printf '%s\n' "$3" >> "$TEST_KEY_PARSE_LOG" || exit 1
 		[ -s "$3" ] || exit 1
 		IFS= read -r key_data < "$3" || exit 1
 		case "$key_data" in original-*|generated:*) exit 0 ;; *) exit 1 ;; esac
@@ -84,11 +86,27 @@ stat()
 	fi
 	command stat "$@"
 }
-printf 'fixture-host-key\n' > "$DROPBEAR_TEST_KEY_PATH"
+printf 'original-owner-fixture\n' > "$DROPBEAR_TEST_KEY_PATH"
 chmod 644 "$DROPBEAR_TEST_KEY_PATH"
 func_key_owner_check "$DROPBEAR_TEST_KEY_PATH" ||
 	fail "rejected a host key owned by the current effective UID"
 
+: > "$TEST_KEY_PARSE_LOG"
+func_validate_key owner-test "$DROPBEAR_TEST_KEY_PATH" ||
+	fail "func_validate_key rejected a current-UID host key"
+[ "$(cat "$TEST_KEY_PARSE_LOG")" = "$DROPBEAR_TEST_KEY_PATH" ] ||
+	fail "func_validate_key did not invoke the key parser for a trusted key"
+
+: > "$TEST_KEY_PARSE_LOG"
+func_ensure_key owner-test "$DROPBEAR_TEST_KEY_PATH" ||
+	fail "func_ensure_key rejected a current-UID host key"
+[ "$(command stat -c '%a' "$DROPBEAR_TEST_KEY_PATH")" = "600" ] ||
+	fail "func_ensure_key did not restrict a trusted host key"
+[ "$(cat "$TEST_KEY_PARSE_LOG")" = "$DROPBEAR_TEST_KEY_PATH" ] ||
+	fail "func_ensure_key did not validate the trusted key"
+
+chmod 644 "$DROPBEAR_TEST_KEY_PATH"
+: > "$TEST_KEY_PARSE_LOG"
 if [ "$DROPBEAR_TEST_KEY_OWNER" = "0" ]; then
 	DROPBEAR_TEST_FOREIGN_KEY_OWNER=1
 else
@@ -98,8 +116,16 @@ DROPBEAR_TEST_KEY_OWNER=$DROPBEAR_TEST_FOREIGN_KEY_OWNER
 if func_key_owner_check "$DROPBEAR_TEST_KEY_PATH"; then
 	fail "accepted a host key owned by a different UID"
 fi
+if func_validate_key owner-test "$DROPBEAR_TEST_KEY_PATH"; then
+	fail "func_validate_key accepted a foreign-owned host key"
+fi
+if func_ensure_key owner-test "$DROPBEAR_TEST_KEY_PATH"; then
+	fail "func_ensure_key accepted a foreign-owned host key"
+fi
 [ "$(command stat -c '%a' "$DROPBEAR_TEST_KEY_PATH")" = "644" ] ||
 	fail "foreign-owner rejection changed host-key permissions"
+[ ! -s "$TEST_KEY_PARSE_LOG" ] ||
+	fail "foreign-owned host key reached the key parser"
 DROPBEAR_TEST_KEY_OWNER=$(id -u)
 
 ln "$DROPBEAR_TEST_KEY_PATH" "$DROPBEAR_TEST_KEY_DIR/host_key.alias"

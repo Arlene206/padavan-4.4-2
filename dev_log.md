@@ -1,3 +1,12 @@
+## 2026-12-01 — Exercise Dropbear owner gate through both key callers
+
+- Review of the first ownership regression found it directly called func_key_owner_check() and used grep to confirm call sites. It did not prove either caller enforces owner validation before parsing or chmod at runtime.
+- Added a parser-attempt log to the test dropbearkey mock. The regression invokes func_validate_key() and func_ensure_key() for a current-UID fixture, verifies parsing and mode-0600 restriction, then simulates a foreign owner and proves both callers fail without parser calls or changing the 0644 mode.
+- Existing hard-link, stat-failure and malformed-metadata checks remain. Production logic is unchanged; this test-only follow-up is parented on 7d12019225f8176de0c6d430b7cd2a14aaa82a2b.
+- Exact Process/AI checks pending for the follow-up SHA. XY-C1 #46644851905 is independently running against the unchanged Dropbear production source SHA. Hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Enforce Dropbear host-key file owner before key mutation
 
 - Cross-stack review found `func_ensure_key()` checked hard-link count but chmodded an existing key before validation; neither it nor `func_validate_key()` checked file ownership. A foreign owner can rewrite a mode-0600 key and control the bytes root Dropbear later loads.
