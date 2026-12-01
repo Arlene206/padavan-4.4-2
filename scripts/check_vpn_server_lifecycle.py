@@ -33,6 +33,21 @@ def body(src,sig):
         i+=1
     raise AssertionError(f"unterminated function: {sig}")
 
+def body_definition(src,sig):
+    """Extract the definition when a forward declaration appears first."""
+    start=src.rfind(sig)
+    require(start>=0,f"missing function definition: {sig}")
+    return body(src[start:],sig)
+
+_definition_fixture=(
+    "static int\\nprobe(int value);\\n"
+    "static int\\nintermediate(void)\\n{\\n return 0;\\n}\\n"
+    "static int\\nprobe(int value)\\n{\\n return value;\\n}\\n"
+)
+_definition_body=body_definition(_definition_fixture,"probe(int value)")
+require("return value;" in _definition_body and "return 0;" not in _definition_body,
+        "function-definition extraction must skip an earlier prototype")
+
 def ordered(txt,tokens,label):
     pos=-1
     for token in tokens:
@@ -859,7 +874,7 @@ ordered(client_restart_locked,["stop_vpn_client_force()",
 client_stop=body(vpn_client,"stop_vpn_client(void)")
 client_stop_locked=body(vpn_client,"stop_vpn_client_locked(void)")
 client_force_stop=body(vpn_client,"stop_vpn_client_force(void)")
-client_pid_plan=body(vpn_client,"stop_vpn_client_ppp(int stop_xl2tpd)")
+client_pid_plan=body_definition(vpn_client,"stop_vpn_client_ppp(int stop_xl2tpd)")
 client_control=body(vpn_client,"control_xl2tpd(const char *cmd, const char *lac)")
 ordered(client_stop,["vpn_server_lifecycle_lock_acquire()",
                      "stop_vpn_client_locked()",

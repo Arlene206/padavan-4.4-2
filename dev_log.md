@@ -1,3 +1,11 @@
+## 2026-12-01 — Extract the VPN PPP stop helper definition after its prototype
+
+- Exact VPN workflow #46614116654 on source SHA `5135fa159af30973ea1c8fc726f6fc55c96a79d1` passed every GNU89/Werror/sanitizer policy binary and the detached-pppd rollback source check, then failed only at the final lifecycle contract. Its function-body extractor matched the new forward declaration of `stop_vpn_client_ppp()`, then accidentally inspected the next function body instead of the actual PID-file-bound definition.
+- Add a definition-specific extractor that selects the last typed signature, plus a self-regression fixture where an earlier prototype precedes an unrelated function and the real definition. Keep the production PID-file check requiring `kill_services_with_pidfiles()` and the exact `pppd` identity.
+- Checker-only correction; no production behavior changed. Exact VPN rerun is pending on the corrected SHA; hardware L4 is NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Propagate ZeroTier Moon-removal cleanup failures
 
 - `remove_moon()` committed the empty NVRAM identity and deleted the signed Moon file/JSON before removing its private `.moon-remove.*` directory. A failed final `rm -rf` only logged an error and the function unconditionally returned success.
