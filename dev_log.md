@@ -1,3 +1,10 @@
+## 2026-11-30 — Fail closed on incomplete virtual-server firewall rule reads
+
+- Commit `24e111fc18cb24d5989602721846407bb47c36ae` updates both IPv4 VTS filter/NAT emitters: checked read failures for source range, protocol, external port and numeric IP protocol now abort staging, while a malformed optional source range with no read error retains the old skip behavior. Added GNU89 policy regression and source contracts.
+- Exact Firewall run #46550682451 reached and passed the new checked-read and VTS compile/run steps, then failed because a later inline workflow assertion still required the old protocol-skip branch. This was a stale test contract, not a production regression.
+- Commit `4e5bada5e7e0b6bb392ae05dccbc098eaad73bb9` updated that inline contract. Exact Firewall rerun #46550876213 PASS; its AI handoff, MiniUPnP UDP/SSDP/select and 802.1x companion checks also PASS. No local compilation was run.
+- XY-C1 run #46550682044 for the production source SHA `24e111...` was still IN_PROGRESS at the checkpoint; no firmware Build/TRX/artifact result is claimed.
+
 ## 2026-12-01 — Tighten RFC 3021 scan state typing and completion diagnostics
 
 - The /31 peer output now uses the exact `uint32_t` type consumed by the policy helper. Corrected the new one-time scan-completion debug string to retain the normal newline escape rather than printing a literal backslash-n.
