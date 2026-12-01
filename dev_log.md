@@ -1,3 +1,9 @@
+## 2026-11-30 — Rebuild NFS stop-race regression from clean baseline
+
+- Reconstructed `nfsd_start_lifecycle.sh` from clean baseline blob `643f40fb924308d70bebe6e43d5e19d475175cba` after repeated test-only patches produced duplicated/truncated shell blocks.
+- Updated the existing rpc_pipefs mutation case to assert fail-closed behavior after the first TERM (unsignalled nfsd remains; no later signal/exportfs/unmount; export/client state is retained). Added exactly one parallel nfsd-mount replacement at the first TERM, with the same no-follow-up-signal and state-retention assertions; the NFS workflow contract already pins both tests.
+- XY-C1 exact production-source run #46559599628 on `c59d57b9b6371cc0ee872fde58cf8ae766a8ae92` passed Build XY-C1, TRX verification and artifact upload. Exact-head NFS and AI handoff checks remain pending for this test reconstruction. No local shell run or L4 router test is claimed.
+
 ## 2026-12-01 — Align rpc_pipefs stop-race test with fail-closed signal policy
 
 - After the NFS shell syntax check passed on `a85468d1c47c2ef67a3223f593b307284ee213d3`, lifecycle run #46560289613 reached the existing `MUTATE_MOUNT_ON_KILL=rpc_pipefs` scenario. That test still expected both daemon processes to disappear, but the new between-signal mount guard correctly refuses to signal nfsd after rpc.mountd's TERM reveals a conflicting rpc_pipefs tuple.
