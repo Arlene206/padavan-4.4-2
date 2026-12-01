@@ -20,6 +20,37 @@ func_storage_dir_check()
 		logger -t "sshd" "refusing unsafe host-key storage directory"
 		return 1
 	fi
+	if [ -d "$dir_storage" ]; then
+		storage_owner_mode=$(stat -c '%u:%a' "$dir_storage" 2>/dev/null)
+		storage_stat_status=$?
+		if [ "$storage_stat_status" -ne 0 ]; then
+			logger -t "sshd" "cannot inspect host-key storage directory (status=$storage_stat_status)"
+			return "$storage_stat_status"
+		fi
+		case "$storage_owner_mode" in
+			*:*)
+				storage_owner=${storage_owner_mode%%:*}
+				storage_mode=${storage_owner_mode#*:}
+				;;
+			*)
+				logger -t "sshd" "invalid host-key storage ownership/mode metadata"
+				return 1
+				;;
+		esac
+		case "$storage_owner" in
+			0) ;;
+			*)
+				logger -t "sshd" "refusing non-root-owned host-key storage directory"
+				return 1
+				;;
+		esac
+		case "$storage_mode" in
+			''|*[!0-7]*|*[2367][0-7]|*[0-7][2367])
+				logger -t "sshd" "refusing group/other-writable or invalid host-key storage mode"
+				return 1
+				;;
+		esac
+	fi
 	return 0
 }
 

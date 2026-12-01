@@ -7,6 +7,8 @@ TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/openssh-pidfile.XXXXXX")
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 
 sed -n \
+	-e '/^func_storage_dir_check()/,/^}/p' \
+	-e '/^func_storage_dir_prepare()/,/^}/p' \
 	-e '/^sshd_process_start_time()/,/^}/p' \
 	-e '/^func_reload()/,/^}/p' \
 	-e '/^func_stop()/,/^}/p' \
@@ -17,6 +19,19 @@ sed -n \
 }
 
 . "$TMP_DIR/functions.sh"
+dir_storage="$TMP_DIR/hostkeys"
+SSHD_STORAGE_TEST_OWNER=0
+SSHD_STORAGE_TEST_STAT_FAIL=0
+stat()
+{
+	if [ "$1" = "-c" ] && [ "$2" = "%u:%a" ] && [ "$3" = "$dir_storage" ]; then
+		[ "$SSHD_STORAGE_TEST_STAT_FAIL" = "0" ] || return 72
+		actual_mode=$(/usr/bin/stat -c '%a' "$3") || return $?
+		printf '%s:%s\n' "$SSHD_STORAGE_TEST_OWNER" "$actual_mode"
+		return 0
+	fi
+	command stat "$@"
+}
 
 SSHD_PROC_ROOT="$TMP_DIR/proc"
 pid_file="$TMP_DIR/sshd.pid"
@@ -224,6 +239,113 @@ else
 fi
 [ "$stop_status" -eq 2 ] && [ ! -s "$MOCK_STOP_LOG" ] || {
 	echo "missing helper did not fail closed" >&2
+	exit 1
+}
+
+# The persistent host-key directory is a trust boundary: root sshd must never
+# adopt keys from an attacker-owned or group/other-writable directory.
+mkdir -m 755 "$dir_storage"
+func_storage_dir_check || {
+	echo "rejected safe root-owned mode-0755 host-key directory" >&2
+	exit 1
+}
+chmod 700 "$dir_storage"
+func_storage_dir_check || {
+	echo "rejected safe root-owned mode-0700 host-key directory" >&2
+	exit 1
+}
+for unsafe_mode in 772 775 777 702 707 757; do
+	chmod "$unsafe_mode" "$dir_storage"
+	if func_storage_dir_check; then
+		echo "accepted group/other-writable host-key storage mode $unsafe_mode" >&2
+		exit 1
+	fi
+	[ "$(/usr/bin/stat -c '%a' "$dir_storage")" = "$unsafe_mode" ] || {
+		echo "host-key directory rejection modified mode $unsafe_mode" >&2
+		exit 1
+	}
+done
+
+# A non-root-owned directory is untrusted even when it is mode 0700.
+chmod 700 "$dir_storage"
+SSHD_STORAGE_TEST_OWNER=1000
+if func_storage_dir_check; then
+	echo "accepted non-root-owned host-key storage directory" >&2
+	exit 1
+fi
+SSHD_STORAGE_TEST_OWNER=0
+
+# Stat failure and malformed metadata are UNKNOWN, not trusted state.
+SSHD_STORAGE_TEST_STAT_FAIL=1
+if func_storage_dir_check; then
+	echo "accepted host-key storage after a stat failure" >&2
+	exit 1
+fi
+SSHD_STORAGE_TEST_STAT_FAIL=0
+stat()
+{
+	if [ "$1" = "-c" ] && [ "$2" = "%u:%a" ] && [ "$3" = "$dir_storage" ]; then
+		printf '0:888\n'
+		return 0
+	fi
+	command stat "$@"
+}
+if func_storage_dir_check; then
+	echo "accepted malformed host-key storage mode metadata" >&2
+	exit 1
+fi
+
+# Restore the regular stat fixture before testing directory creation.
+stat()
+{
+	if [ "$1" = "-c" ] && [ "$2" = "%u:%a" ] && [ "$3" = "$dir_storage" ]; then
+		actual_mode=$(/usr/bin/stat -c '%a' "$3") || return $?
+		printf '%s:%s\n' "$SSHD_STORAGE_TEST_OWNER" "$actual_mode"
+		return 0
+	fi
+	command stat "$@"
+}
+
+# A pre-planted symlink or non-directory path is never followed or modified.
+rm -rf "$dir_storage"
+mkdir "$TMP_DIR/hostkey-victim"
+printf 'sentinel\n' > "$TMP_DIR/hostkey-victim/sentinel"
+ln -s "$TMP_DIR/hostkey-victim" "$dir_storage"
+if func_storage_dir_prepare; then
+	echo "adopted a symlinked host-key storage directory" >&2
+	exit 1
+fi
+[ -L "$dir_storage" ] || {
+	echo "host-key storage symlink fixture was replaced" >&2
+	exit 1
+}
+[ "$(cat "$TMP_DIR/hostkey-victim/sentinel")" = "sentinel" ] || {
+	echo "host-key storage symlink victim was modified" >&2
+	exit 1
+}
+rm -f "$dir_storage"
+printf 'not-a-directory\n' > "$dir_storage"
+if func_storage_dir_check; then
+	echo "accepted a regular file as the host-key storage directory" >&2
+	exit 1
+fi
+[ "$(cat "$dir_storage")" = "not-a-directory" ] || {
+	echo "non-directory host-key path was modified" >&2
+	exit 1
+}
+rm -f "$dir_storage"
+
+# Fresh creation uses the expected mode and must pass the same post-create check.
+func_storage_dir_prepare || {
+	echo "could not prepare a trusted host-key storage directory" >&2
+	exit 1
+}
+[ -d "$dir_storage" ] && [ ! -L "$dir_storage" ] || {
+	echo "host-key directory preparation did not create a real directory" >&2
+	exit 1
+}
+[ "$(/usr/bin/stat -c '%a' "$dir_storage")" = "755" ] || {
+	echo "new host-key directory did not use the expected 0755 mode" >&2
 	exit 1
 }
 

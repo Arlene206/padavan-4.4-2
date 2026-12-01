@@ -1,3 +1,11 @@
+## 2026-12-01 — Require trusted ownership and write permissions for OpenSSH host-key storage
+
+- `func_storage_dir_check()` rejected symlinks and non-directories but accepted an existing directory regardless of owner or mode. A pre-existing user-owned or group/other-writable storage directory could let an unprivileged principal replace the private host keys that root sshd later loads.
+- Require existing host-key storage to be UID 0 owned and reject group/other write bits; stat failures and malformed owner/mode metadata fail closed. Freshly created storage remains mode 0755 and is checked again after creation.
+- Extend the existing OpenSSH process-lifecycle test with owner/mode, stat-failure, malformed-metadata, symlink-victim and non-directory cases. Exact Process/AI/XY-C1 Actions pending; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Remove ZeroTier dependence on disabled BusyBox CONFIG_MKTEMP
 
 - The tracked XY-C1 BusyBox configuration `trunk/configs/boards/busybox.config` explicitly sets `# CONFIG_MKTEMP is not set`, while `zerotier.sh` used the applet in identity, planet decode/import, firewall checkpoint, static-route state and Moon create/remove paths. Those production paths fail on the router even though host regressions passed.

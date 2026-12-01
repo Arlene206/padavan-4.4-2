@@ -93,11 +93,12 @@
 
 ## Active task
 
-### Remove ZeroTier runtime dependence on disabled BusyBox temporary-file applet
+### Harden OpenSSH persistent host-key storage directory trust
 
-- Parent main SHA: `f0599682f5299f5dbdc4518baca6d27cd432f478`. The tracked XY-C1 BusyBox config disables `CONFIG_MKTEMP`, but `zerotier.sh` used `mktemp` in nine production staging paths (identity pair, planet decode/import, firewall checkpoint, three static-route updates, and Moon create/remove). Those service paths fail on firmware.
-- Replace production calls with a shared bounded exclusive-`mkdir` allocator using builtin `/proc/self/stat` PID read, `umask 077`, at most 32 candidates, and caller-state path return. Single-file checkpoints use private same-filesystem directories and clean only the known staged file followed by `rmdir`; multi-file transaction paths retain existing rollback behavior.
-- Lifecycle regression stubs the unavailable applet after creating its own host temp directory; directly tests symlink collision skip, mode 0700, umask restoration and bounded exhaustion. Python source contract forbids production applet references.
+- SoftEther runtime executable-link replacement and the new directory-symlink hardening passed exact SoftEther #46640553016, Process #46640553091 and AI #46640553186 on SHA `f0599682f5299f5dbdc4518baca6d27cd432f478`. MiniUPnP UDP #46640553097, NFQUEUE #46640553076, select #46640553128 and 802.1x #46640553054 also PASS.
+- `func_storage_dir_check()` validated only path type; it did not validate ownership or group/other write access. Root sshd could otherwise load attacker-replaced host keys from a pre-existing untrusted directory. Require UID 0 and no group/other write bits; stat failure/malformed metadata fail closed.
+- Add tests for root-owned 0755/0700, unsafe write modes, non-root owner, stat failure/malformed metadata, symlink victim, regular-file path and fresh directory mode/recheck. Exact Process/AI/XY-C1 pending; hardware L4 NOT VERIFIED.
+
 
 ## Verification boundary
 
@@ -106,9 +107,10 @@
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-SHA ZeroTier lifecycle, Process and AI handoff Actions for this change; read any failed step logs.
-2. Confirm production `zerotier.sh` has no `mktemp` references and existing identity, planet, firewall, static-route and Moon transaction tests pass using the replacement allocator.
-3. Check XY-C1 Build/TRX/artifact evidence on the exact production-input SHA before any L3 claim; continue an independent P1 source fix. Keep `backup/pre-plugin-overhaul-2026-11-14` read-only.
+1. Inspect exact-SHA Process lifecycle and AI handoff runs for OpenSSH host-key storage owner/mode validation; read any failed job logs. Verify XY-C1 Build/TRX/artifact separately before L3 claims.
+2. If tests pass, continue the next independent P1 source fix. If not, repair the exact source/test contract without weakening fail-closed validation.
+3. Keep `backup/pre-plugin-overhaul-2026-11-14` read-only.
+
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 
