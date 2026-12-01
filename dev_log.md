@@ -1,3 +1,11 @@
+## 2026-12-01 — Fix VLMCSd lifecycle fixture line breaks
+
+- Exact Process run #46730428550 on SHA `4b120b548822e13f183aa99f2138f0cc204273ab` reached the optional-daemon integration check and failed at `check_vlmcsd()` line 320 before exercising the new PID-scoped stop cases.
+- Root cause: the Python fixture wrote a literal `\\n` into the generated shell wrapper, concatenating the helper source and `pl_signal_pid()`; `/bin/sh` rejected the function declaration. The synthetic PID 1 stat record similarly lacked a real newline.
+- This correction changes only the test fixture's two Python string escapes; it does not modify production firmware inputs. Exact-head Process validation is pending.
+
+---
+
 ## 2026-12-01 — Replace VLMCSd killall mock with PID-scoped lifecycle fixture
 
 - Process #46729095828 on exact SHA `9d08221fecb0c2ff799f9f2459fb3f5bde2b4519` passed the SCUTClient lifecycle tests after the call-11 snapshot corrections, then failed in `check_vlmcsd()` at the stop postcondition.

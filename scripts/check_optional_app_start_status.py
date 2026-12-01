@@ -254,7 +254,7 @@ exit 0
         proc_one.mkdir(parents=True)
         proc_stat_fields = " ".join(["0"] * 18 + ["1000"])
         (proc_one / "stat").write_text(
-            f"1 (init) S {proc_stat_fields}\\n"
+            f"1 (init) S {proc_stat_fields}\n"
         )
         executable(bin_dir / "pidof", """#!/bin/sh
 case "$(cat "$MOCK_STATE_FILE")" in
@@ -273,7 +273,7 @@ exit "${MOCK_SLEEP_STATUS:-0}"
 """)
         lifecycle_wrapper = base / "process_lifecycle_test.sh"
         lifecycle_wrapper.write_text(
-            '. "' + str(PROCESS_LIFECYCLE_LIB) + '" || exit 127\\n'
+            '. "' + str(PROCESS_LIFECYCLE_LIB) + '" || exit 127\n'
             + """pl_signal_pid()
 {
     [ "$#" -eq 2 ] || return 2
