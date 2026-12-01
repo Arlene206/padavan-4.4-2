@@ -69,6 +69,8 @@ on:
       - "scripts/check_httpd_auth_nvram_status.py"
       - "scripts/check_httpd_acl_nvram_status.py"
       - "trunk/user/httpd/src/httpd.c"
+      - "trunk/user/httpd/src/tests/httpd_read_retry_policy.c"
+      - "trunk/user/httpd/src/httpd_read_retry_policy.h"
       - "trunk/user/httpd/src/tests/httpd_write_retry_policy.c"
       - "trunk/user/httpd/src/httpd_write_retry_policy.h"
       - "trunk/user/httpd/src/httpd_request_line_policy.h"
@@ -390,6 +392,8 @@ on:
       - "scripts/check_httpd_auth_nvram_status.py"
       - "scripts/check_httpd_acl_nvram_status.py"
       - "trunk/user/httpd/src/httpd.c"
+      - "trunk/user/httpd/src/tests/httpd_read_retry_policy.c"
+      - "trunk/user/httpd/src/httpd_read_retry_policy.h"
       - "trunk/user/httpd/src/tests/httpd_write_retry_policy.c"
       - "trunk/user/httpd/src/httpd_write_retry_policy.h"
       - "trunk/user/httpd/src/httpd_request_line_policy.h"
@@ -6880,4 +6884,57 @@ jobs:
               assert push.count('"' + path + '"') == 1
               assert pr.count('"' + path + '"') == 1
           print("HTTPD bounded fwrite retry integration: PASS")
+          PY
+
+      - name: Test bounded HTTPD stdio read interruptions
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/httpd/src \
+            trunk/user/httpd/src/tests/httpd_read_retry_policy.c \
+            -o "$RUNNER_TEMP/httpd_read_retry_policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/httpd_read_retry_policy"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/httpd/src/httpd.c").read_text()
+          policy = Path("trunk/user/httpd/src/httpd_read_retry_policy.h").read_text()
+          test = Path("trunk/user/httpd/src/tests/httpd_read_retry_policy.c").read_text()
+          workflow = Path(".github/workflows/httpd-security.yml").read_text()
+
+          def body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          reader = body(source, "do_file(const char *url, FILE *stream)")
+          compact = " ".join(reader.split())
+          assert '#include "httpd_read_retry_policy.h"' in source
+          assert "unsigned int interruptions = 0;" in reader
+          assert "read_errno = errno;" in reader and "stream_error = ferror(fp);" in reader
+          assert "httpd_read_retry_should_retry((size_t)nr, read_errno, &interruptions)" in compact
+          assert "httpd_read_retry_should_retry(0, read_errno, &interruptions)" in compact
+          assert "if (read_errno != EINTR)" in reader and "clearerr(fp);" in reader
+          assert compact.index("nr = (int)fread(buf, 1, sizeof(buf), fp);") < compact.index("read_errno = errno;")
+          assert "HTTPD_READ_MAX_EINTR_RETRIES 8U" in policy
+          for name in ("test_zero_progress_eintr_is_bounded",
+                       "test_positive_progress_resets_consecutive_interruptions",
+                       "test_non_eintr_errors_and_invalid_counters_are_not_retried"):
+              assert name in test and name + "();" in test
+          push, pr = workflow.split("  pull_request:", 1)
+          pr = pr.split("  workflow_dispatch:", 1)[0]
+          for path in ("trunk/user/httpd/src/httpd_read_retry_policy.h",
+                       "trunk/user/httpd/src/tests/httpd_read_retry_policy.c"):
+              assert push.count('"' + path + '"') == 1
+              assert pr.count('"' + path + '"') == 1
+          print("HTTPD bounded fread retry integration: PASS")
           PY

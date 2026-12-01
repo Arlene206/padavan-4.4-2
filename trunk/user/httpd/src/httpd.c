@@ -58,6 +58,7 @@
 #include "httpd_interface_trust_policy.h"
 #include "httpd_pidfile_policy.h"
 #include "httpd_write_retry_policy.h"
+#include "httpd_read_retry_policy.h"
 
 #define LOGIN_TIMEOUT		30
 #define SERVER_NAME		"httpd"
@@ -931,13 +932,39 @@ do_file(const char *url, FILE *stream)
 	FILE *fp;
 	char buf[1024];
 	int nr;
+	int read_errno;
+	int stream_error;
+	unsigned int interruptions = 0;
 
 	if (!url || !stream)
 		return;
 	if ((fp = fopen(url, "r")) != NULL) {
-		while ((nr = fread(buf, 1, sizeof(buf), fp)) > 0) {
-			if (do_fwrite(buf, nr, stream) < 0)
-				break;
+		while (1) {
+			errno = 0;
+			nr = (int)fread(buf, 1, sizeof(buf), fp);
+			read_errno = errno;
+			stream_error = ferror(fp);
+
+			if (nr > 0) {
+				if (do_fwrite(buf, nr, stream) < 0)
+					break;
+				(void) httpd_read_retry_should_retry((size_t)nr,
+							     read_errno,
+							     &interruptions);
+				if (stream_error) {
+					if (read_errno != EINTR)
+						break;
+					clearerr(fp);
+				}
+				continue;
+			}
+
+			if (httpd_read_retry_should_retry(0, read_errno,
+							  &interruptions)) {
+				clearerr(fp);
+				continue;
+			}
+			break;
 		}
 		fclose(fp);
 	}
