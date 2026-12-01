@@ -27,6 +27,7 @@ trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
 real_tar=$(command -v tar)
+real_bzcat=$(command -v bzcat)
 mkdir -p "$sandbox/storage" "$sandbox/private" "$sandbox/incoming" "$sandbox/bin"
 printf '%s\n' 'old=preserve-me' > "$sandbox/storage/original.conf"
 printf '%s\n' '#!/bin/sh' > "$sandbox/incoming/start_script.sh"
@@ -58,6 +59,21 @@ if [ "$#" -eq 1 ] && [ "$1" = "/proc/mtd" ]; then
 	exec /bin/cat "$PROC_MTD"
 fi
 exec /bin/cat "$@"
+EOF
+cat > "$sandbox/bin/tar" <<'EOF'
+#!/bin/sh
+if [ -n "${BUSYBOX_BIN:-}" ]; then
+	exec "$BUSYBOX_BIN" tar "$@"
+fi
+exec "$REAL_TAR" "$@"
+EOF
+cat > "$sandbox/bin/bzcat" <<'EOF'
+#!/bin/sh
+[ "${RESTORE_FAIL_BZCAT:-0}" != 1 ] || exit 1
+if [ -n "${BUSYBOX_BIN:-}" ]; then
+	exec "$BUSYBOX_BIN" bzcat "$@"
+fi
+exec "$REAL_BZCAT" "$@"
 EOF
 cat > "$sandbox/bin/cp" <<'EOF'
 #!/bin/sh
@@ -125,6 +141,7 @@ RSTAT_EXPECTED_EXE=$(readlink -f "$sandbox/bin/rstats")
 RSTAT_OTHER_EXE=$(readlink -f "$sandbox/bin/not-rstats")
 export RSTAT_EXPECTED_EXE RSTAT_OTHER_EXE
 
+export REAL_TAR="$real_tar" REAL_BZCAT="$real_bzcat"
 export PATH="$sandbox/bin:$PATH"
 export PROC_MTD="$sandbox/proc-mtd"
 export MV_COUNT_FILE="$sandbox/mv-count"
@@ -144,7 +161,24 @@ ln -sf "$RSTAT_OTHER_EXE" "$RSTAT_PROC_ROOT/322/exe"
 
 run_restore()
 {
-	"$sandbox/mtd_storage.sh" restore >/dev/null 2>&1
+	if [ -n "${BUSYBOX_BIN:-}" ]; then
+		"$BUSYBOX_BIN" ash "$sandbox/mtd_storage.sh" restore >/dev/null 2>&1
+	else
+		"$sandbox/mtd_storage.sh" restore >/dev/null 2>&1
+	fi
+}
+
+assert_restore_scratch_clean()
+{
+	[ ! -e "$sandbox/restore" ] || {
+		echo "failed restore left extraction scratch behind" >&2
+		return 1
+	}
+	set -- "$sandbox"/private/storage-restore.tar.bz2.expanded.stage.*
+	[ ! -e "$1" ] && [ ! -L "$1" ] || {
+		echo "failed restore left decompression stage behind: $1" >&2
+		return 1
+	}
 }
 
 # Restore must establish the same save barrier used by the save command before
@@ -160,6 +194,51 @@ grep -Fqx 'existing backup archive' "$sandbox/private/storage.tar.bz2"
 test ! -e "$sandbox/private/storage_locked"
 test ! -s "$RSTAT_KILL_LOG"
 test ! -s "$MV_COUNT_FILE"
+
+# A sub-64 KiB compressed upload must not expand without bound into tmpfs.
+mkdir -p "$sandbox/oversized"
+cp "$sandbox/incoming/start_script.sh" "$sandbox/oversized/start_script.sh"
+dd if=/dev/zero of="$sandbox/oversized/expanded.bin" bs=1048576 count=9 2>/dev/null
+"$real_tar" -cjf "$sandbox/private/storage-restore.tar.bz2" -C "$sandbox/oversized" .
+compressed_size=$(stat -c %s "$sandbox/private/storage-restore.tar.bz2")
+[ "$compressed_size" -lt 65536 ] || {
+	echo "decompression-bomb fixture is not below the MTD input limit" >&2
+	exit 1
+}
+: > "$MV_COUNT_FILE"
+: > "$RSTAT_KILL_LOG"
+if run_restore; then
+	echo "oversized decompressed restore archive unexpectedly succeeded" >&2
+	exit 1
+fi
+grep -Fqx 'old=preserve-me' "$sandbox/storage/original.conf"
+test -f "$sandbox/proc/321/stat"
+test -s "$sandbox/private/storage-restore.tar.bz2"
+test -f "$sandbox/private/storage_locked"
+test ! -s "$RSTAT_KILL_LOG"
+test ! -s "$MV_COUNT_FILE"
+assert_restore_scratch_clean
+
+# A decompressor error also removes its partial private output without
+# stopping rstats or changing the live settings directory.
+"$real_tar" -cjf "$sandbox/private/storage-restore.tar.bz2" -C "$sandbox/incoming" .
+: > "$MV_COUNT_FILE"
+: > "$RSTAT_KILL_LOG"
+if RESTORE_FAIL_BZCAT=1 run_restore; then
+	echo "injected BZ2 decompression failure unexpectedly succeeded" >&2
+	exit 1
+fi
+grep -Fqx 'old=preserve-me' "$sandbox/storage/original.conf"
+test -f "$sandbox/proc/321/stat"
+test -s "$sandbox/private/storage-restore.tar.bz2"
+test -f "$sandbox/private/storage_locked"
+test ! -s "$RSTAT_KILL_LOG"
+test ! -s "$MV_COUNT_FILE"
+assert_restore_scratch_clean
+
+# Rebuild the ordinary archive for the remaining restore failure cases.
+"$real_tar" -cjf "$sandbox/private/storage-restore.tar.bz2" -C "$sandbox/incoming" .
+rm -rf "$sandbox/oversized"
 
 if RESTORE_FAIL_CP=1 run_restore; then
 	echo "injected restore staging-copy failure unexpectedly succeeded" >&2

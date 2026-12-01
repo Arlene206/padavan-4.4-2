@@ -662,7 +662,7 @@ func_backup()
 
 func_restore()
 {
-	local fsz tmp_storage restore_suffix stage_storage rollback_storage rollback_suffix had_storage
+	local fsz tmp_storage restore_suffix restore_archive restore_archive_size restore_max_bytes restore_max_blocks stage_storage rollback_storage rollback_suffix had_storage
 
 	[ ! -f "$rtbz" ] && exit 1
 
@@ -692,11 +692,67 @@ func_restore()
 		fi
 		tmp_storage="/tmp/.httpd-private/storage-restore-$restore_suffix"
 	done
-	tar xjf "$rtbz" -C "$tmp_storage" 2>/dev/null
-	if [ $? -ne 0 ] ; then
+	# Bound decompression before writing to RAM-backed /tmp. The compressed
+	# MTD size check above does not constrain a highly-compressible BZ2 stream.
+	restore_max_bytes=8388608
+	restore_max_blocks=16384
+	restore_archive=$(func_mk_private_stage_file "${rtbz}.expanded")
+	if [ -z "$restore_archive" ] || [ -L "$restore_archive" ] || [ ! -f "$restore_archive" ]; then
+		result=1
+		if [ -n "$restore_archive" ]; then
+			func_remove_private_stage_file "$restore_archive" >/dev/null 2>&1 || :
+		fi
+		rm -rf "$tmp_storage"
+		logger -t "Storage restore" "Cannot allocate private decompression archive stage"
+		return 1
+	fi
+	# POSIX RLIMIT_FSIZE is measured in 512-byte blocks: 16384 blocks = 8 MiB.
+	# Fail closed if the shell cannot apply the limit or bzcat exceeds it.
+	if ! (ulimit -f "$restore_max_blocks" && bzcat "$rtbz" > "$restore_archive"); then
+		result=1
+		if ! func_remove_private_stage_file "$restore_archive"; then
+			logger -t "Storage restore" "CRITICAL: cannot remove incomplete decompression archive stage: $restore_archive"
+		fi
+		rm -rf "$tmp_storage"
+		logger -t "Storage restore" "Unable to decompress bounded BZ2 archive: $rtbz"
+		return 1
+	fi
+	restore_archive_size=$(stat -c %s "$restore_archive" 2>/dev/null)
+	case "$restore_archive_size" in
+		''|*[!0-9]*)
+			result=1
+			if ! func_remove_private_stage_file "$restore_archive"; then
+				logger -t "Storage restore" "CRITICAL: cannot remove invalid decompression archive stage: $restore_archive"
+			fi
+			rm -rf "$tmp_storage"
+			logger -t "Storage restore" "Cannot verify decompressed restore archive size"
+			return 1
+			;;
+	esac
+	if [ "$restore_archive_size" -gt "$restore_max_bytes" ]; then
+		result=1
+		if ! func_remove_private_stage_file "$restore_archive"; then
+			logger -t "Storage restore" "CRITICAL: cannot remove oversized decompression archive stage: $restore_archive"
+		fi
+		rm -rf "$tmp_storage"
+		logger -t "Storage restore" "Decompressed restore archive exceeds $restore_max_bytes bytes"
+		return 1
+	fi
+	# Also cap each extracted regular file in case a tiny tar header describes
+	# a sparse/oversized member independently of the bounded archive stream.
+	if ! (ulimit -f "$restore_max_blocks" && tar xf "$restore_archive" -C "$tmp_storage" 2>/dev/null); then
+		result=1
+		if ! func_remove_private_stage_file "$restore_archive"; then
+			logger -t "Storage restore" "CRITICAL: cannot remove failed decompression archive stage: $restore_archive"
+		fi
+		rm -rf "$tmp_storage"
+		logger -t "Storage restore" "Unable to extract bounded storage archive: $rtbz"
+		return 1
+	fi
+	if ! func_remove_private_stage_file "$restore_archive"; then
 		result=1
 		rm -rf "$tmp_storage"
-		logger -t "Storage restore" "Unable to extract BZ2 file: $tbz"
+		logger -t "Storage restore" "CRITICAL: cannot remove completed decompression archive stage: $restore_archive"
 		return 1
 	fi
 	if [ -L "$tmp_storage/start_script.sh" ] || [ ! -f "$tmp_storage/start_script.sh" ] ; then

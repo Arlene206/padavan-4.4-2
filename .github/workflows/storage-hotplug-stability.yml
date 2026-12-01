@@ -465,7 +465,12 @@ jobs:
           test -x "$busybox_bin"
           BUSYBOX_BIN="$busybox_bin" sh trunk/user/scripts/tests/mtd_storage_save_retry.sh
       - name: Verify MTD storage restore staging and rollback
-        run: sh trunk/user/scripts/tests/mtd_storage_restore_transaction.sh
+        run: |
+          set -eu
+          sh trunk/user/scripts/tests/mtd_storage_restore_transaction.sh
+          busybox_bin="$PWD/trunk/user/busybox/busybox-1.24.x/busybox"
+          test -x "$busybox_bin"
+          BUSYBOX_BIN="$busybox_bin" sh trunk/user/scripts/tests/mtd_storage_restore_transaction.sh
       - name: Verify MTD storage load rejects incomplete archives transactionally
         run: |
           set -eu

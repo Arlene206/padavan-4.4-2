@@ -1,3 +1,12 @@
+## 2026-12-01 — Bound MTD restore BZ2 expansion before extraction
+
+- `func_restore()` validated the uploaded compressed archive against flash-partition size, then called `tar xjf` into RAM-backed `/tmp` with no bound on decompressed bytes. A sub-64 KiB BZ2 upload could therefore force multi-megabyte expansion before the service-stop/rollback gate.
+- Added exclusive private mode-0600 same-directory decompressed-archive staging, POSIX `RLIMIT_FSIZE` at 16,384 512-byte blocks (8 MiB), an explicit output-size check, and the same per-file limit during tar extraction. Error paths remove the staged tar and extraction scratch while preserving the uploaded archive and live storage tree.
+- Extended `mtd_storage_restore_transaction.sh` with a <64 KiB archive expanding to 9 MiB plus an injected bzcat failure; assertions require no rstats stop, no live-tree change and no stage leak. Storage workflow now runs the test with host tools and the firmware BusyBox ash/tar/bzcat. Exact-head Actions pending.
+- Parent main `d5e68248fe86a10ed192be307fad3e54bf80b004` has UDPXY host/source contract #46681521777 and AI docs #46681522746 PASS; production-source XY-C1 #46680927680 on `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` was IN_PROGRESS at last check. RStats L3 confirmed by #46677863274; MTK L3 by #46676527195.
+
+---
+
 ## 2026-12-01 — Correct UDPXY request-buffer source-contract expectations
 
 - Exact UDPXY run #46680927963 on production commit `cd228372b84c18b3ac50a2e3f5bdff9a67b1f32c` passed the parser bounds test, the new received-buffer ASan/UBSan regression, RTP, HTTP-send, bounded-recv and packet-registry tests. The final Python source contract failed before reaching the new assertions because an older assertion still required `sizeof(httpbuf)` as the recv length; the production code correctly changed it to `sizeof(httpbuf)-1U`.
