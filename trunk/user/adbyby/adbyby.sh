@@ -1552,6 +1552,19 @@ adbyby_restore_dnsmasq_target()
 	adbyby_restore_present="$3"
 	if [ "$adbyby_restore_present" = "1" ]; then
 		[ -f "$adbyby_restore_backup" ] && [ ! -L "$adbyby_restore_backup" ] || return 1
+		[ ! -L "$adbyby_restore_target" ] || return 1
+		[ ! -e "$adbyby_restore_target" ] || [ -f "$adbyby_restore_target" ] || return 1
+		if [ -e "$adbyby_restore_target" ]; then
+			adbyby_restore_target_identity=$(stat -c '%d:%i' "$adbyby_restore_target") || return 1
+			adbyby_restore_backup_identity=$(stat -c '%d:%i' "$adbyby_restore_backup") || return 1
+			if [ "$adbyby_restore_target_identity" = "$adbyby_restore_backup_identity" ]; then
+				# The failing atomic rename left this target untouched. Drop
+				# only our extra hard link instead of renaming one link over
+				# another name for the same inode (which mv rejects).
+				rm -f "$adbyby_restore_backup" || return 1
+				return 0
+			fi
+		fi
 		mv -f "$adbyby_restore_backup" "$adbyby_restore_target" || return 1
 	else
 		rm -f "$adbyby_restore_target" || return $?
