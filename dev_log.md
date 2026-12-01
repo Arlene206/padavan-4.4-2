@@ -1,3 +1,11 @@
+## 2026-12-01 — Correct compact return-token expectations in the Samba fastpath checker
+
+- Samba run #46633068767 on `b1e2e8501bae24fdb6864847abb08ad345f83dff` passed the full Samba share-config/lifecycle source contract, then the standalone fastpath checker failed its new final error-return assertion.
+- The checker removes all whitespace before matching source tokens, so its return expectations must be `returnselector_status;` and `returnpublish_status;`, not strings containing a space after `return`. The production function already returns both statuses in the correct order; this is solely a normalization error in the regression checker.
+- Exact Samba rerun pending. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Update standalone SMB fastpath checker for separate selector and publish statuses
 
 - Samba run #46632856665 on SHA `b4a138cef2164ef584cb275089b87c7315bc66c8` passed the full Samba configuration/lifecycle inline source contract, then failed in `scripts/check_samba_fastpath_status.py`. The standalone checker still expected the old local variable `status` to be returned immediately after the proc write, while the new production flow deliberately keeps the earlier selector-read error separate from the later proc-publication error.
