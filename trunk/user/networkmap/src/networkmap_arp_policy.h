@@ -115,6 +115,48 @@ networkmap_arp_sender_ipv4_is_usable(uint32_t sender_address,
 }
 
 /*
+ * RFC 3021 assigns both addresses in a /31 to the two link endpoints. The
+ * traditional host-index loop (1 <= index < host_mask) is empty for /31, so
+ * explicitly select the endpoint opposite the local address.
+ *
+ * Return 1 with the peer address for /31, 0 for all other prefixes, and -1
+ * for malformed /31 arguments. Addresses and mask are in host byte order.
+ * Leave the output untouched on 0 or -1.
+ */
+static inline int
+networkmap_arp_scan_rfc3021_peer(uint32_t network_address,
+                                 uint32_t host_mask,
+                                 uint32_t local_address,
+                                 uint32_t *peer_address)
+{
+	uint32_t peer;
+
+	if (!peer_address) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (host_mask != 1U)
+		return 0;
+	if ((network_address & 1U) != 0U ||
+	    network_address == ~(uint32_t)0) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	if (local_address == network_address)
+		peer = network_address + 1U;
+	else if (local_address == network_address + 1U)
+		peer = network_address;
+	else {
+		errno = EINVAL;
+		return -1;
+	}
+
+	*peer_address = peer;
+	return 1;
+}
+
+/*
  * Do not start a LAN scan until all address inputs are parsed. A malformed or
  * missing NVRAM value must not be mistaken for successful receive-timeout setup.
  */

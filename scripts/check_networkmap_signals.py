@@ -409,6 +409,38 @@ assert "networkmap_arp_netmask_is_contiguous(0xff00ff00U)" in arp_test
 assert "!networkmap_arp_netmask_is_contiguous(0xff00ff00U)" in arp_test
 assert "struct timeval arp_timeout = {2, 0};" in source[source.index("nmap_iterate(void)"):]
 
+# RFC 3021 /31 has two usable endpoints, but the old host-index range is empty.
+rfc3021_peer = function_body(
+    arp_policy, "networkmap_arp_scan_rfc3021_peer(")
+assert "if (host_mask != 1U)" in rfc3021_peer
+assert "local_address == network_address" in rfc3021_peer
+assert "local_address == network_address + 1U" in rfc3021_peer
+assert "*peer_address = peer;" in rfc3021_peer
+assert "errno = EINVAL;" in rfc3021_peer
+for token in (
+    "test_rfc3021_scan_selects_the_other_endpoint",
+    "0xc0a80100U, 1U, 0xc0a80100U",
+    "0xc0a80100U, 1U, 0xc0a80101U",
+    "networkmap RFC 3021 /31 peer scan selection: PASS",
+):
+    assert token in arp_test, token
+assert "static unsigned int scan_rfc3021_peer;" in source
+assert "static int scan_rfc3021_peer_valid;" in source
+init = function_body(source, "nmap_init(void)")
+assert "scan_rfc3021_peer_valid = 0;" in init
+assert "networkmap_arp_scan_rfc3021_peer(" in init
+assert init.index("networkmap_arp_scan_rfc3021_peer(") < init.index(
+    "if (lan_pool < NUM_CLIENTS_SCAN)")
+assert "scan_rfc3021_peer_valid = (peer_status > 0);" in init
+rfc3021_iterate = iterate_body[iterate_body.index(
+    "if (scan_rfc3021_peer_valid)"):
+    iterate_body.index("return nmap_receive_arp();")]
+assert "if (scan_now == 0)" in rfc3021_iterate
+assert "peer.s_addr = htonl(scan_rfc3021_peer);" in rfc3021_iterate
+assert "sent_arppacket(arp_sockfd, &peer);" in rfc3021_iterate
+assert "scan_now = 2;" in rfc3021_iterate
+assert "networkmap_fullscan = 0;" in rfc3021_iterate
+
 assert "extern unsigned int scan_now;" in shared
 assert "OBJS = function.o networkmap.o" in src_makefile
 assert src_makefile.index("all: $(EXEC)") < src_makefile.index("networkmap.o: networkmap_lease_file_policy.h")

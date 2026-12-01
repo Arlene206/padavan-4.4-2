@@ -150,6 +150,47 @@ test_non_arpable_interface_reports_address_family_error(void)
 }
 
 static void
+test_rfc3021_scan_selects_the_other_endpoint(void)
+{
+	uint32_t peer = 0xdeadbeefU;
+
+	assert(networkmap_arp_scan_rfc3021_peer(
+		0xc0a80100U, 1U, 0xc0a80100U, &peer) == 1);
+	assert(peer == 0xc0a80101U);
+
+	peer = 0xdeadbeefU;
+	assert(networkmap_arp_scan_rfc3021_peer(
+		0xc0a80100U, 1U, 0xc0a80101U, &peer) == 1);
+	assert(peer == 0xc0a80100U);
+
+	peer = 0xdeadbeefU;
+	assert(networkmap_arp_scan_rfc3021_peer(
+		0xc0a80100U, 3U, 0xc0a80101U, &peer) == 0);
+	assert(peer == 0xdeadbeefU);
+	assert(networkmap_arp_scan_rfc3021_peer(
+		0xc0a80100U, 0U, 0xc0a80100U, &peer) == 0);
+	assert(peer == 0xdeadbeefU);
+
+	errno = 0;
+	assert(networkmap_arp_scan_rfc3021_peer(
+		0xc0a80100U, 1U, 0xc0a80102U, &peer) == -1);
+	assert(errno == EINVAL);
+	assert(peer == 0xdeadbeefU);
+
+	errno = 0;
+	assert(networkmap_arp_scan_rfc3021_peer(
+		0xc0a80101U, 1U, 0xc0a80101U, &peer) == -1);
+	assert(errno == EINVAL);
+	assert(peer == 0xdeadbeefU);
+
+	errno = 0;
+	assert(networkmap_arp_scan_rfc3021_peer(
+		0xc0a80100U, 1U, 0xc0a80100U, NULL) == -1);
+	assert(errno == EINVAL);
+	puts("networkmap RFC 3021 /31 peer scan selection: PASS");
+}
+
+static void
 test_sender_ipv4_rejects_network_and_broadcast_addresses(void)
 {
 	const uint32_t local = 0xc0a80101U;
@@ -275,6 +316,7 @@ main(void)
 	test_socket_so_error_is_propagated_through_errno();
 	test_socket_so_error_rejects_malformed_option_lengths();
 	test_non_arpable_interface_reports_address_family_error();
+	test_rfc3021_scan_selects_the_other_endpoint();
 	test_sender_ipv4_rejects_network_and_broadcast_addresses();
 	puts("networkmap ARP frame, receive and socket error policy: PASS");
 	return 0;

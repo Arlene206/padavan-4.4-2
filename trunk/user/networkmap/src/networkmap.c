@@ -43,6 +43,8 @@ static struct in_addr my_ipmask;
 unsigned int scan_now = 0;
 static unsigned int scan_max = NUM_CLIENTS_SCAN - 1;
 static unsigned int scan_net = 0xC0A80A00;
+static unsigned int scan_rfc3021_peer;
+static int scan_rfc3021_peer_valid;
 static volatile int scan_block = 0;
 static int networkmap_fullscan = 1;
 static volatile sig_atomic_t daemon_exit = 0;
@@ -582,9 +584,11 @@ nmap_init(void)
 {
 	unsigned int lan_pool;
 	int hardware_address_valid, ipv4_address_valid, netmask_valid;
-	int init_status;
+	int init_status, peer_status;
 	struct timeval arp_timeout = {2, 0};
 
+	scan_rfc3021_peer = 0;
+	scan_rfc3021_peer_valid = 0;
 	scan_block = 1;
 	hardware_address_valid =
 		ether_atoe(nvram_safe_get("lan_hwaddr"), my_hwaddr) ? 1 : 0;
@@ -607,6 +611,12 @@ nmap_init(void)
 
 	scan_net = ntohl(my_ipaddr.s_addr) & ntohl(my_ipmask.s_addr);
 	lan_pool = ~(ntohl(my_ipmask.s_addr));
+	peer_status = networkmap_arp_scan_rfc3021_peer(
+		scan_net, lan_pool, ntohl(my_ipaddr.s_addr),
+		&scan_rfc3021_peer);
+	if (peer_status < 0)
+		return -1;
+	scan_rfc3021_peer_valid = (peer_status > 0);
 
 	if (lan_pool < NUM_CLIENTS_SCAN) {
 		scan_max = lan_pool;
@@ -848,31 +858,48 @@ nmap_iterate(void)
 				arp_proc_fetch();
 		}
 		
-		scan_now++;
-		scan_addr = scan_net | scan_now;
-		
-		// Skip our address
-		if (scan_addr == ntohl(my_ipaddr.s_addr)) {
+		if (scan_rfc3021_peer_valid) {
+			if (scan_now == 0) {
+				struct in_addr peer;
+				scan_now = 1;
+				peer.s_addr = htonl(scan_rfc3021_peer);
+				sent_arppacket(arp_sockfd, &peer);
+			} else {
+				struct timeval arp_timeout = {2, 0};
+				scan_now = 2;
+				if (networkmap_set_receive_timeout(&arp_timeout) < 0)
+					return -1;
+				networkmap_fullscan = 0;
+				nvram_set_int_temp("networkmap_fullscan", 0);
+				NMP_DEBUG("fullscan complete!\\n");
+			}
+		} else {
 			scan_now++;
 			scan_addr = scan_net | scan_now;
-		}
-		
-		if (scan_now < scan_max && !scan_block) {
-			struct in_addr in;
 			
-			in.s_addr = htonl(scan_addr);
-			sent_arppacket(arp_sockfd, &in);
-		} else {
-			struct timeval arp_timeout = {2, 0};
-			if (networkmap_set_receive_timeout(&arp_timeout) < 0)
-				return -1;
+			// Skip our address
+			if (scan_addr == ntohl(my_ipaddr.s_addr)) {
+				scan_now++;
+				scan_addr = scan_net | scan_now;
+			}
 			
-			networkmap_fullscan = 0;
-			
-			nvram_set_int_temp("networkmap_fullscan", 0);
-			
-			if (!scan_block) {
-				NMP_DEBUG("fullscan complete!\n");
+			if (scan_now < scan_max && !scan_block) {
+				struct in_addr in;
+				
+				in.s_addr = htonl(scan_addr);
+				sent_arppacket(arp_sockfd, &in);
+			} else {
+				struct timeval arp_timeout = {2, 0};
+				if (networkmap_set_receive_timeout(&arp_timeout) < 0)
+					return -1;
+				
+				networkmap_fullscan = 0;
+				
+				nvram_set_int_temp("networkmap_fullscan", 0);
+				
+				if (!scan_block) {
+					NMP_DEBUG("fullscan complete!\n");
+				}
 			}
 		}
 	}

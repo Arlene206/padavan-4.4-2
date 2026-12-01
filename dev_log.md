@@ -1,3 +1,12 @@
+## 2026-12-01 — Restore networkmap peer discovery on RFC 3021 /31 links
+
+- The existing ARP receive policy and unit tests accepted both /31 endpoints, but `nmap_iterate()` scanned host indices with `1 <= index < host_mask`. With `host_mask == 1`, the scan ended before sending any request, so a /31 LAN never discovered its only peer. A /32 correctly has no second endpoint.
+- Added an explicit /31 peer selector, a one-probe scan followed by the existing two-second receive window, and regression tests for both endpoint orientations, non-/31 no-op behavior and malformed arguments. The networkmap source checker now verifies the production call path. Generic subnet scan behavior is unchanged.
+- The firewall source/test review continued on main through the VTS read hardening; its exact-SHA follow-up workflow correction is being verified independently. This networkmap slice is independent of those Actions.
+- Commit SHA and exact-SHA test/build results will be added in the next handoff checkpoint. No physical-router/L4 claim is made.
+
+---
+
 ## 2026-11-30 — Align Firewall Startup workflow contract with VTS fail-closed behavior
 
 - Exact-SHA Firewall Startup workflow #46550682451 on `24e111fc18cb24d5989602721846407bb47c36ae` passed all compile/runtime regressions and the standalone firewall IP NVRAM checker, including the new VTS policy test. Its later inline contract failed because it still required the old behavior (`if (!proto)` skip and the obsolete log text), which the new safety fix intentionally removed.
@@ -11,9 +20,9 @@
 
 ## 2026-12-01 — Align storage safe-remove checker with durable timestamp publication
 
-- Base main SHA: `50b485ff541ce3ba773b771d6f2bebbdcff8ad57`; resulting SHA: THIS COMMIT (resolve from main history on next recovery).
+- Base main SHA: `50b485ff541ce3ba773b771d6f2bebbdcff8ad57`; checker-only follow-up commit: `b1249424c01db2f692530165b8c7b2c7d926c5a9`.
 - Exact-main Storage hotplug run #46547825123 failed only in the final source checker: all earlier host/ash regressions passed, but `check_storage_safe_remove.py` still required raw `fsync(fileno(fp))`. The production writer now uses bounded `config_file_sync_fd(fileno(fp))` and syncs the parent directory after rename. Updated the checker to require both helpers and the complete file-sync → close → rename → parent-sync order.
-- No production behavior changed. No local checkout test was run in this connector-only session; exact-head Actions for this checker correction are pending. No new L3/L4 claim.
+- The correction's exact-SHA USB Storage hotplug run #46549844887 and XY-C1 firmware validation run #46549844809 both completed SUCCESS on `b1249424c01db2f692530165b8c7b2c7d926c5a9`. No production behavior changed; no local checkout test was run in that connector-only slice.
 
 ---
 
