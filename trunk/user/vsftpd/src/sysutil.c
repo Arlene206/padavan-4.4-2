@@ -607,17 +607,21 @@ struct vsf_sysutil_wait_retval
 vsf_sysutil_wait(void)
 {
   struct vsf_sysutil_wait_retval retval;
+  unsigned int interruptions = 0;
   vsf_sysutil_memclr(&retval, sizeof(retval));
   while (1)
   {
     int sys_ret = wait(&retval.exit_status);
-    if (sys_ret < 0 && errno == EINTR)
-    {
+    int saved_errno = errno;
+    if (sys_ret < 0 && saved_errno == EINTR)
       vsf_sysutil_check_pending_actions(kVSFSysUtilUnknown, 0, 0);
-      continue;
+    if (!vsf_sysutil_io_retry_decision(sys_ret, saved_errno, &interruptions))
+    {
+      if (sys_ret < 0)
+        errno = saved_errno;
+      retval.syscall_retval = sys_ret;
+      return retval;
     }
-    retval.syscall_retval = sys_ret;
-    return retval;
   }
 }
 
@@ -1565,19 +1569,25 @@ lock_internal(int fd, int lock_type)
   struct flock the_lock;
   int retval;
   int saved_errno;
+  unsigned int interruptions = 0;
   vsf_sysutil_memclr(&the_lock, sizeof(the_lock));
   the_lock.l_type = lock_type;
   the_lock.l_whence = SEEK_SET;
   the_lock.l_start = 0;
   the_lock.l_len = 0;
-  do
+  while (1)
   {
     retval = fcntl(fd, F_SETLKW, &the_lock);
     saved_errno = errno;
-    vsf_sysutil_check_pending_actions(kVSFSysUtilUnknown, 0, 0);
+    if (retval < 0 && saved_errno == EINTR)
+      vsf_sysutil_check_pending_actions(kVSFSysUtilUnknown, 0, 0);
+    if (!vsf_sysutil_io_retry_decision(retval, saved_errno, &interruptions))
+    {
+      if (retval < 0)
+        errno = saved_errno;
+      return retval;
+    }
   }
-  while (retval < 0 && saved_errno == EINTR);
-  return retval;
 }
 
 void
@@ -1753,6 +1763,7 @@ vsf_sysutil_accept_timeout(int fd, struct vsf_sysutil_sockaddr* p_sockaddr,
   struct vsf_sysutil_sockaddr remote_addr;
   int retval;
   int saved_errno;
+  unsigned int interruptions = 0;
   fd_set accept_fdset;
   struct timeval timeout;
   socklen_t socklen = sizeof(remote_addr);
@@ -1762,23 +1773,27 @@ vsf_sysutil_accept_timeout(int fd, struct vsf_sysutil_sockaddr* p_sockaddr,
   }
   if (wait_seconds > 0)
   {
-    FD_ZERO(&accept_fdset);
-    FD_SET(fd, &accept_fdset);
     timeout.tv_sec = wait_seconds;
     timeout.tv_usec = 0;
-    do
+    while (1)
     {
+      /* select(2) mutates fd_set; rebuild it for every interrupted retry. */
+      FD_ZERO(&accept_fdset);
+      FD_SET(fd, &accept_fdset);
       retval = select(fd + 1, &accept_fdset, NULL, NULL, &timeout);
       saved_errno = errno;
       vsf_sysutil_check_pending_actions(kVSFSysUtilUnknown, 0, 0);
+      if (!vsf_sysutil_io_retry_decision(retval, saved_errno, &interruptions))
+      {
+        if (retval < 0)
+          errno = saved_errno;
+        break;
+      }
     }
-    while (retval < 0 && saved_errno == EINTR);
     if (retval <= 0)
     {
       if (retval == 0)
-      {
         errno = EAGAIN;
-      }
       return -1;
     }
   }
@@ -1824,6 +1839,7 @@ vsf_sysutil_connect_timeout(int fd, const struct vsf_sysutil_sockaddr* p_addr,
   unsigned int addrlen = 0;
   int retval;
   int saved_errno;
+  unsigned int interruptions = 0;
   if (p_sockaddr->sa_family == AF_INET)
   {
     addrlen = sizeof(p_addr->u.u_sockaddr_in);
@@ -1845,23 +1861,29 @@ vsf_sysutil_connect_timeout(int fd, const struct vsf_sysutil_sockaddr* p_addr,
   {
     fd_set connect_fdset;
     struct timeval timeout;
-    FD_ZERO(&connect_fdset);
-    FD_SET(fd, &connect_fdset);
     timeout.tv_sec = wait_seconds;
     timeout.tv_usec = 0;
-    do
+    while (1)
     {
+      /* select(2) mutates fd_set; rebuild it for every interrupted retry. */
+      FD_ZERO(&connect_fdset);
+      FD_SET(fd, &connect_fdset);
       retval = select(fd + 1, NULL, &connect_fdset, NULL, &timeout);
       saved_errno = errno;
       vsf_sysutil_check_pending_actions(kVSFSysUtilUnknown, 0, 0);
+      if (!vsf_sysutil_io_retry_decision(retval, saved_errno, &interruptions))
+      {
+        if (retval < 0)
+          errno = saved_errno;
+        break;
+      }
     }
-    while (retval < 0 && saved_errno == EINTR);
     if (retval <= 0)
     {
       if (retval == 0)
-      {
         errno = EAGAIN;
-      }
+      else
+        errno = saved_errno;
       retval = -1;
     }
     else
@@ -2741,6 +2763,7 @@ vsf_sysutil_sleep(double seconds)
 {
   int retval;
   int saved_errno;
+  unsigned int interruptions = 0;
   double fractional;
   time_t secs;
   struct timespec ts;
@@ -2748,12 +2771,19 @@ vsf_sysutil_sleep(double seconds)
   fractional = seconds - (double) secs;
   ts.tv_sec = secs;
   ts.tv_nsec = (long) (fractional * (double) 1000000000);
-  do
+  while (1)
   {
     retval = nanosleep(&ts, &ts);
     saved_errno = errno;
-    vsf_sysutil_check_pending_actions(kVSFSysUtilUnknown, 0, 0);
-  } while (retval == -1 && saved_errno == EINTR);
+    if (retval < 0 && saved_errno == EINTR)
+      vsf_sysutil_check_pending_actions(kVSFSysUtilUnknown, 0, 0);
+    if (!vsf_sysutil_io_retry_decision(retval, saved_errno, &interruptions))
+    {
+      if (retval < 0)
+        errno = saved_errno;
+      break;
+    }
+  }
 }
 
 char*
