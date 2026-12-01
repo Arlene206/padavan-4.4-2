@@ -1120,8 +1120,8 @@ jobs:
           assert "signal_number != SIGTERM && signal_number != SIGKILL" in signal_adapter
           assert "kill(identity->pid, signal_number)" in signal_adapter
 
-          callback_policy = body(dhcp6_callback_policy, "dhcp6c_callback_session_lock(")
-          callback_writer = body(dhcp6_callback_policy, "dhcp6c_callback_session_write(")
+          callback_policy = body(dhcp6_callback_policy, "dhcp6c_callback_session_lock_with(")
+          callback_writer = body(dhcp6_callback_policy, "dhcp6c_callback_session_write_with(")
           assert "O_NOFOLLOW" in callback_policy and "S_ISREG(st.st_mode)" in callback_policy
           assert "st.st_uid != geteuid()" in callback_policy and "st.st_nlink != 1" in callback_policy
           assert "FD_CLOEXEC" in callback_policy and "fcntl(fd, F_SETLK, &file_lock)" in callback_policy
