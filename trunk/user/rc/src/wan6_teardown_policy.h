@@ -52,4 +52,26 @@ wan6_teardown_needs_previous_interface_cleanup(const char *selected_ifname,
 		strcmp(selected_ifname, requested_ifname) != 0;
 }
 
+/*
+ * Resolve an interface-index probe without treating permission or ioctl
+ * failures as proof that the interface disappeared. Only ENODEV/ENXIO
+ * are accepted as an absent-interface result.
+ */
+static inline int
+wan6_interface_presence_status(int ifindex, int probe_errno, int *present)
+{
+	if (!present)
+		return EINVAL;
+	*present = 0;
+	if (ifindex > 0) {
+		*present = 1;
+		return 0;
+	}
+	if (ifindex == 0)
+		return EIO;
+	if (probe_errno == ENODEV || probe_errno == ENXIO)
+		return 0;
+	return probe_errno > 0 ? probe_errno : EIO;
+}
+
 #endif /* WAN6_TEARDOWN_POLICY_H */

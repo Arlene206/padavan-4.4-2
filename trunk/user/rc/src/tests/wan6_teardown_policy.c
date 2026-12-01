@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -118,6 +119,36 @@ test_missing_selected_interface_needs_no_previous_cleanup(void)
 		NULL, NULL, "sit0") == 0);
 }
 
+static void
+test_interface_presence_probe_distinguishes_absence_from_errors(void)
+{
+	int present = 9;
+
+	assert(wan6_interface_presence_status(27, EIO, &present) == 0);
+	assert(present == 1);
+	assert(wan6_interface_presence_status(1, ENODEV, &present) == 0);
+	assert(present == 1);
+
+	present = 9;
+	assert(wan6_interface_presence_status(-1, ENODEV, &present) == 0);
+	assert(present == 0);
+	assert(wan6_interface_presence_status(-1, ENXIO, &present) == 0);
+	assert(present == 0);
+
+	present = 9;
+	assert(wan6_interface_presence_status(-1, EACCES, &present) == EACCES);
+	assert(present == 0);
+	assert(wan6_interface_presence_status(-1, EPERM, &present) == EPERM);
+	assert(present == 0);
+	assert(wan6_interface_presence_status(-1, EIO, &present) == EIO);
+	assert(present == 0);
+	assert(wan6_interface_presence_status(-1, 0, &present) == EIO);
+	assert(present == 0);
+	assert(wan6_interface_presence_status(0, 0, &present) == EIO);
+	assert(present == 0);
+	assert(wan6_interface_presence_status(-1, 0, NULL) == EINVAL);
+}
+
 int
 main(void)
 {
@@ -135,6 +166,7 @@ main(void)
 	test_same_requested_interface_needs_no_second_cleanup();
 	test_sit_interface_is_not_treated_as_previous_native_interface();
 	test_missing_selected_interface_needs_no_previous_cleanup();
+	test_interface_presence_probe_distinguishes_absence_from_errors();
 	puts("WAN IPv6 teardown selection policy: PASS");
 	return 0;
 }

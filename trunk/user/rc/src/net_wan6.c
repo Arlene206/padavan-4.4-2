@@ -1079,6 +1079,20 @@ wan6_read_nvram_int_status(const char *param_name, int *value)
 					    stored_value, 0, value);
 }
 
+static int
+wan6_interface_presence_read(const char *ifname, int *present)
+{
+	int ifindex, probe_errno;
+
+	if (!ifname || !ifname[0] || !present)
+		return EINVAL;
+
+	errno = 0;
+	ifindex = get_interface_index(ifname);
+	probe_errno = errno;
+	return wan6_interface_presence_status(ifindex, probe_errno, present);
+}
+
 #define WAN6_SIT_READ_CHECK(operation, description) do { \
 	status = (operation); \
 	if (status != 0) { \
@@ -1099,7 +1113,7 @@ wan6_read_nvram_int_status(const char *param_name, int *value)
 int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 		     char *wan_gate4, char *wan_addr6, int unit)
 {
-	int sit_ttl, sit_mtu, size4, size6, status, cleanup_status;
+	int sit_ttl, sit_mtu, size4, size6, status, cleanup_status, sit_if_exists;
 	int tunnel_created, wan_route_added, route_recorded, record_status, written;
 	int lan_address_touched, lan_rollback_status;
 	char *sit_remote, *sit_relay, *sit_ep, *wan_gate6;
@@ -1314,11 +1328,16 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 		return -1;
 	}
 
+	/* Do not replace a tunnel while its presence probe is indeterminate. */
+	WAN6_SIT_READ_CHECK(wan6_interface_presence_read(IFNAME_SIT,
+							 &sit_if_exists),
+			    "inspect previous SIT tunnel");
+
 	/* Reconcile the previous owned endpoint route before replacing the tunnel. */
 	WAN6_SIT_READ_CHECK(wan6_sit_route4_cleanup(unit),
 			    "remove previous owned SIT endpoint route");
 
-	if (is_interface_exist(IFNAME_SIT))
+	if (sit_if_exists)
 		WAN6_SIT_CHECK(eval("ip", "tunnel", "del", IFNAME_SIT),
 			       "remove previous SIT tunnel");
 
@@ -1467,9 +1486,19 @@ failed:
 #undef WAN6_SIT_READ_CHECK
 int stop_sit_tunnel(void)
 {
-	if (is_interface_exist(IFNAME_SIT))
-		return eval("ip", "tunnel", "del", IFNAME_SIT);
-	return 0;
+	int status, interface_present = 0;
+
+	status = wan6_interface_presence_read(IFNAME_SIT, &interface_present);
+	if (status != 0) {
+		errno = status;
+		logmessage("WAN IPv6",
+			   "cannot determine SIT tunnel presence before removal (status=%d)",
+			   status);
+		return -1;
+	}
+	if (!interface_present)
+		return 0;
+	return eval("ip", "tunnel", "del", IFNAME_SIT);
 }
 
 static int
@@ -1878,6 +1907,7 @@ int wan6_down(char *wan_ifname, int unit)
 {
 	int ipv6_type, stop_status, status, operation_status;
 	int clear_status, previous_if_exists, sit_if_exists, ipv6_sit;
+	int presence_status;
 	char previous_ifname_buffer[IFNAMSIZ] = {0};
 	char *previous_ifname, *wan6_ifname;
 
@@ -1907,9 +1937,27 @@ int wan6_down(char *wan_ifname, int unit)
 		return status;
 	}
 	previous_ifname = previous_ifname_buffer;
-	previous_if_exists = previous_ifname[0] &&
-		is_interface_exist(previous_ifname);
-	sit_if_exists = is_interface_exist(IFNAME_SIT);
+	previous_if_exists = 0;
+	if (previous_ifname[0]) {
+		presence_status = wan6_interface_presence_read(
+			previous_ifname, &previous_if_exists);
+		if (presence_status != 0) {
+			errno = presence_status;
+			logmessage("WAN IPv6",
+				   "cannot determine whether previous IPv6 interface %s still exists (status=%d); retaining runtime identity",
+				   previous_ifname, presence_status);
+			return presence_status;
+		}
+	}
+	presence_status = wan6_interface_presence_read(IFNAME_SIT,
+						     &sit_if_exists);
+	if (presence_status != 0) {
+		errno = presence_status;
+		logmessage("WAN IPv6",
+			   "cannot determine SIT interface presence during teardown (status=%d); retaining runtime identity",
+			   presence_status);
+		return presence_status;
+	}
 	ipv6_sit = ipv6_type == IPV6_6IN4 || ipv6_type == IPV6_6TO4 ||
 		ipv6_type == IPV6_6RD;
 	wan6_ifname = wan6_teardown_select_ifname(
@@ -1967,14 +2015,12 @@ int wan6_down(char *wan_ifname, int unit)
 				   wan6_ifname, operation_status);
 	}
 
-	if (strcmp(wan6_ifname, IFNAME_SIT) == 0) {
-		if (is_interface_exist(IFNAME_SIT)) {
-			operation_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");
-			status = route_status_accumulate(status, operation_status);
-			if (operation_status != 0)
-				logmessage("WAN IPv6", "failed to bring SIT interface down (status=%d)",
-					   operation_status);
-		}
+	if (strcmp(wan6_ifname, IFNAME_SIT) == 0 && sit_if_exists) {
+		operation_status = eval("ip", "link", "set", "dev", IFNAME_SIT, "down");
+		status = route_status_accumulate(status, operation_status);
+		if (operation_status != 0)
+			logmessage("WAN IPv6", "failed to bring SIT interface down (status=%d)",
+				   operation_status);
 	}
 
 	operation_status = clear_if_route6(wan6_ifname);

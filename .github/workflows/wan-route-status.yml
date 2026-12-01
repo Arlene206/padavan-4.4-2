@@ -1735,8 +1735,15 @@ jobs:
           assert '#include "wan6_teardown_policy.h"' in wan6
           identity_read = wan6_down.index('get_wan_unit_value_copy_status(\n\t\tunit, "ifname6", previous_ifname_buffer')
           identity_read_error = wan6_down.index("if (status != 0)", identity_read)
-          first_identity_probe = wan6_down.index("is_interface_exist(previous_ifname)", identity_read_error)
-          assert identity_read < identity_read_error < first_identity_probe
+          first_identity_probe = wan6_down.index(
+              "wan6_interface_presence_read(previous_ifname, &previous_if_exists)",
+              identity_read_error)
+          sit_identity_probe = wan6_down.index(
+              "wan6_interface_presence_read(IFNAME_SIT", first_identity_probe)
+          assert identity_read < identity_read_error < first_identity_probe < sit_identity_probe
+          assert wan6_down.count("if (presence_status != 0)") == 2
+          assert "is_interface_exist(" not in wan6_down
+          assert "if (strcmp(wan6_ifname, IFNAME_SIT) == 0 && sit_if_exists)" in wan6_down
           assert 'get_wan_unit_value(unit, "ifname6")' not in wan6_down
           assert wan6_down.index("stop_status = stop_dhcp6c();") < identity_read
           assert "wan6_teardown_select_ifname(" in wan6_down
@@ -1747,6 +1754,23 @@ jobs:
           addr_at = wan6_down.index("clear_if_addr6(wan6_ifname)")
           sit_stop_at = wan6_down.index("stop_sit_tunnel()")
           assert select_at < flush_at < neigh_at < addr_at < sit_stop_at
+          presence_reader = body(wan6, "wan6_interface_presence_read(const char *ifname, int *present)")
+          assert "get_interface_index(ifname)" in presence_reader
+          assert "probe_errno = errno;" in presence_reader
+          assert "wan6_interface_presence_status(ifindex, probe_errno, present)" in presence_reader
+          assert "ifindex > 0" in wan6_policy
+          assert "probe_errno == ENODEV || probe_errno == ENXIO" in wan6_policy
+          assert "return probe_errno > 0 ? probe_errno : EIO;" in wan6_policy
+          assert "test_interface_presence_probe_distinguishes_absence_from_errors" in wan6_test
+          sit_start = body(wan6, "int start_sit_tunnel(")
+          assert "wan6_interface_presence_read(IFNAME_SIT" in sit_start
+          assert "if (sit_if_exists)" in sit_start
+          assert "is_interface_exist(" not in sit_start
+          stop_sit = body(wan6, "int stop_sit_tunnel(void)")
+          assert "wan6_interface_presence_read(IFNAME_SIT, &interface_present)" in stop_sit
+          assert "cannot determine SIT tunnel presence before removal" in stop_sit
+          assert "if (!interface_present)" in stop_sit
+          assert "is_interface_exist(" not in stop_sit
           assert "if (!wan6_ifname)" in wan6_down
           assert "wan6_clear_runtime_metadata(" in wan6_down
           missing_ifname = wan6_down.index("if (!wan6_ifname)")
