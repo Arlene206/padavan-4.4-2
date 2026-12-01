@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <sys/socket.h>
+#include "vsf_sysutil_io_retry_policy.h"
 
 /*
  * The privilege-separation socket must carry exactly one SCM_RIGHTS
@@ -26,11 +27,16 @@ vsf_privsock_fd_message_is_valid(struct msghdr *message,
 	return 1;
 }
 
-/* Only EINTR is retryable for blocking descriptor transfers. */
+/*
+ * Bound interrupted descriptor-passing operations; successful byte transfers
+ * reset the consecutive-interruption budget.
+ */
 static inline int
-vsf_privsock_io_was_interrupted(int syscall_result, int error_number)
+vsf_privsock_io_should_retry(int syscall_result, int error_number,
+                             unsigned int *retry_count)
 {
-	return syscall_result < 0 && error_number == EINTR;
+	return vsf_sysutil_io_retry_decision(syscall_result, error_number,
+					     retry_count);
 }
 
 #endif /* VSF_PRIVSOCK_FD_POLICY_H */

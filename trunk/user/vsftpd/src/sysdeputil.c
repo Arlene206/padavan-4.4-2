@@ -720,6 +720,7 @@ static int do_sendfile(const int out_fd, const int in_fd,
     static int s_runtime_sendfile_works;
     if (!s_sendfile_checked || s_runtime_sendfile_works)
     {
+      unsigned int interruptions = 0;
       do
       {
   #ifdef VSF_SYSDEP_HAVE_LINUX_SENDFILE
@@ -780,7 +781,8 @@ static int do_sendfile(const int out_fd, const int in_fd,
         vsf_sysutil_check_pending_actions(kVSFSysUtilIO, retval, out_fd);
       }
       while (vsf_sysutil_retval_is_error(retval) &&
-             error == kVSFSysUtilErrINTR);
+             error == kVSFSysUtilErrINTR &&
+             vsf_sysutil_io_retry_interrupted(&interruptions));
       if (!s_sendfile_checked)
       {
         s_sendfile_checked = 1;
@@ -1037,6 +1039,7 @@ vsf_sysutil_map_anon_pages(unsigned int length)
 void
 vsf_sysutil_send_fd(int sock_fd, int send_fd)
 {
+  unsigned int interruptions = 0;
   int retval;
   struct msghdr msg;
   struct cmsghdr* p_cmsg;
@@ -1067,7 +1070,7 @@ vsf_sysutil_send_fd(int sock_fd, int send_fd)
   {
     retval = sendmsg(sock_fd, &msg, 0);
   }
-  while (vsf_privsock_io_was_interrupted(retval, errno));
+  while (vsf_privsock_io_should_retry(retval, errno, &interruptions));
   if (retval != 1)
   {
     die("sendmsg");
@@ -1077,6 +1080,7 @@ vsf_sysutil_send_fd(int sock_fd, int send_fd)
 int
 vsf_sysutil_recv_fd(const int sock_fd)
 {
+  unsigned int interruptions = 0;
   int retval;
   struct msghdr msg;
   char recvchar;
@@ -1107,7 +1111,7 @@ vsf_sysutil_recv_fd(const int sock_fd)
     *p_fd = -1;
     retval = recvmsg(sock_fd, &msg, recv_flags);
   }
-  while (vsf_privsock_io_was_interrupted(retval, errno));
+  while (vsf_privsock_io_should_retry(retval, errno, &interruptions));
   if (retval != 1)
   {
     die("recvmsg");
@@ -1135,6 +1139,7 @@ vsf_sysutil_recv_fd(const int sock_fd)
 void
 vsf_sysutil_send_fd(int sock_fd, int send_fd)
 {
+  unsigned int interruptions = 0;
   int retval;
   char send_char = 0;
   struct msghdr msg;
@@ -1151,7 +1156,7 @@ vsf_sysutil_send_fd(int sock_fd, int send_fd)
   {
     retval = sendmsg(sock_fd, &msg, 0);
   }
-  while (vsf_privsock_io_was_interrupted(retval, errno));
+  while (vsf_privsock_io_should_retry(retval, errno, &interruptions));
   if (retval != 1)
   {
     die("sendmsg");
@@ -1161,6 +1166,7 @@ vsf_sysutil_send_fd(int sock_fd, int send_fd)
 int
 vsf_sysutil_recv_fd(int sock_fd)
 {
+  unsigned int interruptions = 0;
   int retval;
   struct msghdr msg;
   struct iovec vec;
@@ -1179,7 +1185,7 @@ vsf_sysutil_recv_fd(int sock_fd)
     msg.msg_accrightslen = sizeof(recv_fd);
     retval = recvmsg(sock_fd, &msg, 0);
   }
-  while (vsf_privsock_io_was_interrupted(retval, errno));
+  while (vsf_privsock_io_should_retry(retval, errno, &interruptions));
   if (retval != 1)
   {
     die("recvmsg");

@@ -101,14 +101,27 @@ test_additional_control_message_is_rejected(void)
 }
 
 static void
-test_interrupted_descriptor_io_is_retryable(void)
+test_interrupted_descriptor_io_is_bounded(void)
 {
-	assert(vsf_privsock_io_was_interrupted(-1, EINTR));
-	assert(!vsf_privsock_io_was_interrupted(-1, EAGAIN));
-	assert(!vsf_privsock_io_was_interrupted(-1, EIO));
-	assert(!vsf_privsock_io_was_interrupted(-1, 0));
-	assert(!vsf_privsock_io_was_interrupted(0, EINTR));
-	assert(!vsf_privsock_io_was_interrupted(1, EINTR));
+	unsigned int retries = 0;
+	unsigned int i;
+
+	for (i = 0; i < VSF_SYSUTIL_IO_MAX_EINTR_RETRIES; ++i)
+		assert(vsf_privsock_io_should_retry(-1, EINTR, &retries));
+	assert(retries == VSF_SYSUTIL_IO_MAX_EINTR_RETRIES);
+	assert(!vsf_privsock_io_should_retry(-1, EINTR, &retries));
+	assert(retries == VSF_SYSUTIL_IO_MAX_EINTR_RETRIES);
+	assert(!vsf_privsock_io_should_retry(-1, EAGAIN, &retries));
+	assert(!vsf_privsock_io_should_retry(-1, EIO, &retries));
+	assert(!vsf_privsock_io_should_retry(-1, 0, &retries));
+	assert(!vsf_privsock_io_should_retry(0, EINTR, &retries));
+	assert(!vsf_privsock_io_should_retry(1, EINTR, &retries));
+
+	/* Successful transfer progress starts a fresh consecutive budget. */
+	assert(!vsf_privsock_io_should_retry(1, EINTR, &retries));
+	assert(retries == 0);
+	for (i = 0; i < VSF_SYSUTIL_IO_MAX_EINTR_RETRIES; ++i)
+		assert(vsf_privsock_io_should_retry(-1, EINTR, &retries));
 }
 
 int
@@ -119,7 +132,7 @@ main(void)
 	test_missing_or_wrong_control_type_is_rejected();
 	test_malformed_control_length_is_rejected();
 	test_additional_control_message_is_rejected();
-	test_interrupted_descriptor_io_is_retryable();
+	test_interrupted_descriptor_io_is_bounded();
 	puts("vsftpd privilege-socket descriptor validation policy: PASS");
 	return 0;
 }

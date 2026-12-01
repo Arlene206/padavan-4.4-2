@@ -282,6 +282,7 @@ jobs:
           vsftpd_sysutil = Path("trunk/user/vsftpd/src/sysutil.c").read_text()
           vsftpd_sysdeputil = Path("trunk/user/vsftpd/src/sysdeputil.c").read_text()
           vsftpd_privsock_fd_policy = Path("trunk/user/vsftpd/src/vsf_privsock_fd_policy.h").read_text()
+          vsftpd_sysutil_io_retry_policy = Path("trunk/user/vsftpd/src/vsf_sysutil_io_retry_policy.h").read_text()
           vsftpd_privsock_fd_standalone_test = Path("trunk/user/vsftpd/src/tests/privsock_fd_header_standalone.c").read_text()
           privsock_fd_test = Path("trunk/user/vsftpd/src/tests/privsock_fd_policy.c").read_text()
           vsftpd_sysutil_header = Path("trunk/user/vsftpd/src/sysutil.h").read_text()
@@ -1472,13 +1473,17 @@ jobs:
           assert "MSG_CTRUNC" in vsftpd_privsock_fd_policy
           assert "#include <stddef.h>" in vsftpd_privsock_fd_policy
           assert '#include "vsf_privsock_fd_policy.h"' in vsftpd_privsock_fd_standalone_test
+          assert '#include "vsf_sysutil_io_retry_policy.h"' in vsftpd_privsock_fd_policy
           assert "cmsg_level != SOL_SOCKET" in vsftpd_privsock_fd_policy
           assert "cmsg_type != SCM_RIGHTS" in vsftpd_privsock_fd_policy
           assert "cmsg_len != CMSG_LEN(sizeof(int))" in vsftpd_privsock_fd_policy
           assert "CMSG_NXTHDR" in vsftpd_privsock_fd_policy
-          assert "return syscall_result < 0 && error_number == EINTR;" in vsftpd_privsock_fd_policy
-          assert "test_interrupted_descriptor_io_is_retryable" in privsock_fd_test
-          assert vsftpd_sysdeputil.count("while (vsf_privsock_io_was_interrupted(retval, errno));") == 4
+          assert "vsf_sysutil_io_retry_decision(syscall_result, error_number" in vsftpd_privsock_fd_policy
+          assert "VSF_SYSUTIL_IO_MAX_EINTR_RETRIES 8U" in vsftpd_sysutil_io_retry_policy
+          assert "test_interrupted_descriptor_io_is_bounded" in privsock_fd_test
+          assert vsftpd_sysdeputil.count("while (vsf_privsock_io_should_retry(retval, errno, &interruptions));") == 4
+          sendfile = function_body(vsftpd_sysdeputil, "do_sendfile(const int out_fd")
+          assert "vsf_sysutil_io_retry_interrupted(&interruptions)" in sendfile
           for token in (
               "test_one_well_formed_passed_descriptor_is_accepted",
               "test_truncated_control_data_is_rejected",
@@ -1522,6 +1527,7 @@ jobs:
               "trunk/user/vsftpd/src/tests/sysutil_ftruncate.c",
               "trunk/user/vsftpd/src/sysdeputil.c",
               "trunk/user/vsftpd/src/vsf_privsock_fd_policy.h",
+              "trunk/user/vsftpd/src/vsf_sysutil_io_retry_policy.h",
               "trunk/user/vsftpd/src/tests/privsock_fd_policy.c",
               "trunk/user/vsftpd/src/tests/privsock_fd_header_standalone.c",
               "trunk/user/vsftpd/src/privops.c",
