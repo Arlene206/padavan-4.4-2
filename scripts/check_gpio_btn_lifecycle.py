@@ -64,6 +64,8 @@ timing_policy = read("trunk/user/rc/src/gpio_btn_timing_policy.h")
 timing_test = read("trunk/user/rc/src/tests/gpio_btn_timing_policy.c")
 services = read("trunk/user/rc/src/services.c")
 header = read("trunk/user/rc/src/rc.h")
+wan_toggle_policy = read("trunk/user/rc/src/wan_button_toggle_policy.h")
+wan_toggle_test = read("trunk/user/rc/src/tests/wan_button_toggle_policy.c")
 dispatcher = read("trunk/user/rc/src/rc.c")
 shutils = read("trunk/user/shared/src/shutils.c")
 shutils_header = read("trunk/user/shared/src/shutils.h")
@@ -201,6 +203,25 @@ assert "return storage_status;" in reset_action
 assert "return nvram_status;" in reset_action
 assert "return exit_status;" in reset_action
 
+wan_toggle_action = function_body(btn_action, "ez_action_wan_toggle(void)")
+assert '#include "wan_button_toggle_policy.h"' in btn_action
+assert "get_interface_flags(wan_ifname)" in wan_toggle_action
+assert "errno ? errno : EIO" in wan_toggle_action
+assert "wan_button_toggle_decide(" in wan_toggle_action
+assert "is_interface_up(" not in wan_toggle_action
+assert wan_toggle_action.index("get_interface_flags(wan_ifname)") < wan_toggle_action.index("wan_button_toggle_decide(")
+assert wan_toggle_action.index("if (status != 0)") < wan_toggle_action.index("stop_wan();")
+assert wan_toggle_action.index("if (status != 0)") < wan_toggle_action.index("full_restart_wan();")
+assert "probe_status == ENODEV || probe_status == ENXIO" in wan_toggle_policy
+for marker in (
+    "test_verified_interface_state_selects_one_action",
+    "test_only_absent_interface_errors_keep_reconnect_semantics",
+    "test_probe_errors_suppress_both_wan_actions",
+    "test_invalid_output_is_rejected",
+    "WAN button toggle fail-closed policy: PASS",
+):
+    assert marker in wan_toggle_test, marker
+assert "wan_button_toggle_policy.c" in workflow
 long_event = function_body(btn_action, "void\nbtn_event_long(int btn_id)")
 assert "case 15: // Reset settings" in long_event
 assert "btn_reset_action();" in long_event
@@ -233,6 +254,8 @@ paths = (
     ".github/workflows/gpio-btn-lifecycle.yml",
     "trunk/user/rc/src/gpio_btn.c",
     "trunk/user/rc/src/btn_action.c",
+    "trunk/user/rc/src/wan_button_toggle_policy.h",
+    "trunk/user/rc/src/tests/wan_button_toggle_policy.c",
     "trunk/user/rc/src/factory_reset_policy.h",
     "trunk/user/rc/src/tests/factory_reset_policy.c",
     "trunk/user/scripts/files/sbin/mtd_storage.sh",

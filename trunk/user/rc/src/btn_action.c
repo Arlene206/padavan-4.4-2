@@ -2,9 +2,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <errno.h>
+#include <net/if.h>
 
 #include "rc.h"
 #include "factory_reset_policy.h"
+#include "wan_button_toggle_policy.h"
 #include "gpio_pins.h"
 #include <gpioutils.h>
 
@@ -138,19 +141,42 @@ ez_action_wan_reconnect(void)
 static void
 ez_action_wan_toggle(void)
 {
+	char *wan_ifname;
+	int interface_flags = -1;
+	int probe_status;
+	int should_disconnect;
+	int status;
+
 	if (get_ap_mode())
 		return;
 
-	if (is_interface_up(get_man_ifname(0)))
-	{
-		logmessage("gpio_btn", "Perform ez-button %s...", "WAN disconnect");
-		
-		stop_wan();
+	wan_ifname = get_man_ifname(0);
+	if (!wan_ifname || !wan_ifname[0]) {
+		probe_status = EINVAL;
+	} else {
+		errno = 0;
+		interface_flags = get_interface_flags(wan_ifname);
+		probe_status = interface_flags < 0 ?
+			(errno ? errno : EIO) : 0;
 	}
-	else
-	{
+
+	status = wan_button_toggle_decide(
+		probe_status,
+		interface_flags >= 0 && (interface_flags & IFF_UP),
+		&should_disconnect);
+	if (status != 0) {
+		errno = status;
+		logmessage("gpio_btn",
+			   "WAN interface state probe failed; button toggle skipped (status=%d)",
+			   status);
+		return;
+	}
+
+	if (should_disconnect) {
+		logmessage("gpio_btn", "Perform ez-button %s...", "WAN disconnect");
+		stop_wan();
+	} else {
 		logmessage("gpio_btn", "Perform ez-button %s...", "WAN reconnect");
-		
 		full_restart_wan();
 	}
 }

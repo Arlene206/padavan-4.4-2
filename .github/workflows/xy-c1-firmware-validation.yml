@@ -82,6 +82,8 @@ on:
       - ".github/workflows/wan-route-status.yml"
       - ".github/workflows/xy-c1-firmware-validation.yml"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/btn_action.c"
+      - "trunk/user/rc/src/wan_button_toggle_policy.h"
       - "trunk/user/rc/src/vpn_client_pppd_start_policy.h"
       - "trunk/user/rc/src/tests/vpn_client_pppd_start_policy.c"
       - "scripts/check_vpn_client_pppd_start.py"

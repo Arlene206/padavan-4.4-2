@@ -1,7 +1,7 @@
 ## 2026-12-01 — Preserve AP-client reconnect interface probe errors
 
 - `reconnect_apcli()` now distinguishes an absent optional interface (ENODEV) from permission/socket/ioctl probe failures and returns unknown-state errors before NVRAM mode reads or `iwpriv` mutation.
-- Wireless #46760219579, Process inventory/lifecycle #46760219152/#46760219593, NVRAM #46760219607 and HTTPD #46760219309 PASS on `84f450f`; XY-C1 #46760219051 remains at Build with TRX/artifact pending. L3/L4 are not claimed.
+- Wireless #46760219579, Process inventory/lifecycle #46760219152/#46760219593, NVRAM #46760219607 and HTTPD #46760219309 PASS on `84f450f`. Exact XY-C1 #46760219051 passed Build, TRX verification and artifact upload; artifact #15548222800 (12,893,277 bytes). APCLI L3 VERIFIED; physical-router L4 NOT VERIFIED.
 
 ---
 ## 2026-12-01 — Verify mdev pinned-parent publication
@@ -525,6 +525,7 @@ Current implementation checkpoint (2026-11-23):
 - VERIFIED L2 — ZeroTier planet import: cleanup failures return nonzero; committed file/NVRAM and old snapshots preserved. ZeroTier/AI/Process/WAN PASS on `b585247`; XY-C1 pending.
 
 ## Priority queue
+- P1 — GPIO WAN button state probe: `ez_action_wan_toggle()` must distinguish verified UP/DOWN from UNKNOWN; only ENODEV/ENXIO preserve reconnect-as-absent behavior. Checked probing, no-action-on-error policy regression and XY-C1 production trigger are added; exact-SHA Actions pending.
 - CLOSED — ttyd detached-start rollback: the tri-state `pl_stop_named ttyd 3 2` rollback and stubborn-child cleanup regression are L3 VERIFIED in the module matrix above. Do not reopen without a new failing case; physical terminal behavior remains a hardware/runtime boundary.
 - VERIFIED L3 — MTD restore BZ2 expansion resource bound: production SHA `e91678b7c2a2b768f93dc40b552d8ead21268fd4` passed host + firmware BusyBox bomb/failure regressions (#46682276258 step 23), AI #46682276139, Process #46682276143 and XY-C1 #46682276231 Build/TRX/artifact. HTTPD bounded-extraction contract #46684572654 PASS. Storage checker-only follow-up #46683242822 exposed a malformed test matcher quote, fixed in this commit; exact rerun pending. Physical router L4 unverified.
 - VERIFIED L3 — MTK ESW PHY power ioctl boolean selectors: strict exact-0/1 validation in PHY/UAPI boundaries with GNU89/ASan/UBSan regression; Switch CLI #46676526436 and AI docs #46676526301 PASS, and exact XY-C1 #46676527195 completed Build/TRX/artifact on SHA `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec`. Physical hardware L4 unverified.

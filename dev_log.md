@@ -1,3 +1,13 @@
+## 2026-12-02 07:05 CST (UTC+8) — Fail closed on WAN GPIO toggle probe errors
+
+- `btn_action.c:ez_action_wan_toggle()` used lossy `is_interface_up()`; socket/ioctl failures collapsed to DOWN and could trigger a WAN restart instead of preserving the current state. It now uses `get_interface_flags()` and a small decision policy: ENODEV/ENXIO retain the legacy absent-interface reconnect behavior; EACCES/EPERM/EIO and errno-less failures return before either WAN action.
+- Added GNU89/Werror/ASan/UBSan regression cases for UP/DOWN, absent interface, permission/I/O failures, errno-less failure and invalid output. GPIO Actions compile/run the test and assert the error gate precedes both stop/restart calls. XY-C1 path filtering now includes the changed button source and policy header, forcing actual firmware validation.
+- Existing AP-client reconnect SHA `84f450f355b6c03b616cd256ab420d6a18f1f3eb` XY-C1 #46760219051 passed Build/TRX/artifact upload (artifact #15548222800, 12,893,277 bytes). IPTV VLAN SHA `252aa079b12d67bba5f71b4c7fee57bec8b49632` XY-C1 #46759704137 passed (artifact #15547328276, 12,893,321 bytes). VgaClamp SHA `5c553b15f9a1bb4275df221db645335055af0c7a` XY-C1 #46764164552 now also passed Build/TRX/artifact upload.
+- Host and firmware checks for this WAN-toggle slice are pending on its new exact SHA; no L2/L3 or physical-router L4 claim yet.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-01 — Stabilize manual guest wrapper regression assertion
 
 - Exact Wireless #46765496872 failed at a wrapper source assertion after earlier C policy and firmware host regression steps passed. The wrapper checker used a brace parser that was brittle across the 5GHz preprocessor branch.
