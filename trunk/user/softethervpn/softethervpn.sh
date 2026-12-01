@@ -8,28 +8,248 @@ func_log(){
 	logger -st "softethervpn" "$1"
 }
 
-func_start(){
-	[ ! -f $vpn_ro_dir/$1 ] && echo "$1 not found!" && exit 1
-	mkdir -p $vpn_exec_dir
-	[ -f $vpn_conf/vpn_client.config ] && cp -f $vpn_conf/vpn_client.config $vpn_exec_dir/vpn_client.config
-	[ -f $vpn_conf/vpn_server.config ] && cp -f $vpn_conf/vpn_server.config $vpn_exec_dir/vpn_server.config
-	[ ! -f $vpn_exec_dir/$1 ] && ln -sf $vpn_ro_dir/$1 $vpn_exec_dir/$1
-	[ ! -f $vpn_exec_dir/hamcore.se2 ] && ln -sf $vpn_ro_dir/hamcore.se2 $vpn_exec_dir/hamcore.se2
-	if [ "$1" = "vpncmd" ]; then
-		LANG=en_US.UTF-8 $vpn_exec_dir/$1
+# The runtime directory lives under shared /tmp. Never follow a pre-existing
+# symlink or take ownership of a directory that may belong to an untrusted user.
+func_exec_dir_validate()
+{
+	if [ -L "$vpn_exec_dir" ] || [ ! -d "$vpn_exec_dir" ]; then
+		func_log "refusing unsafe runtime directory: $vpn_exec_dir"
+		return 1
+	fi
+
+	exec_dir_info=$(stat -c '%u:%g:%a' "$vpn_exec_dir" 2>/dev/null) || {
+		exec_dir_status=$?
+		func_log "cannot inspect runtime directory (status=$exec_dir_status)"
+		return "$exec_dir_status"
+	}
+	case "$exec_dir_info" in
+		0:0:700)
+			return 0
+			;;
+		# The old launcher used mkdir -p with the usual 022 umask. A root-owned
+		# 0755 directory is not writable by other users and can be tightened.
+		0:0:755)
+			if chmod 700 "$vpn_exec_dir"; then
+				:
+			else
+				exec_dir_status=$?
+				func_log "cannot restrict runtime directory permissions (status=$exec_dir_status)"
+				return "$exec_dir_status"
+			fi
+			exec_dir_info=$(stat -c '%u:%g:%a' "$vpn_exec_dir" 2>/dev/null) || {
+				exec_dir_status=$?
+				func_log "cannot recheck runtime directory permissions (status=$exec_dir_status)"
+				return "$exec_dir_status"
+			}
+			[ "$exec_dir_info" = "0:0:700" ] || {
+				func_log "runtime directory ownership or permissions changed during validation"
+				return 1
+			}
+			return 0
+			;;
+		*)
+			func_log "refusing non-root-owned or writable runtime directory: $vpn_exec_dir ($exec_dir_info)"
+			return 1
+			;;
+	esac
+}
+
+func_exec_dir_prepare()
+{
+	if [ -L "$vpn_exec_dir" ] ||
+	   { [ -e "$vpn_exec_dir" ] && [ ! -d "$vpn_exec_dir" ]; }; then
+		func_log "refusing unsafe runtime path: $vpn_exec_dir"
+		return 1
+	fi
+	if [ ! -d "$vpn_exec_dir" ]; then
+		if (umask 077; mkdir "$vpn_exec_dir"); then
+			:
+		else
+			exec_dir_status=$?
+			func_log "cannot create private runtime directory (status=$exec_dir_status)"
+			return "$exec_dir_status"
+		fi
+	fi
+	func_exec_dir_validate
+}
+
+func_install_exec_link()
+{
+	exec_link_source=$1
+	exec_link_target=$2
+	if [ -L "$exec_link_source" ] || [ ! -f "$exec_link_source" ]; then
+		func_log "refusing unsafe or missing runtime executable source: $exec_link_source"
+		return 1
+	fi
+	if [ -L "$exec_link_target" ] || [ -f "$exec_link_target" ]; then
+		if rm -f "$exec_link_target"; then
+			:
+		else
+			exec_link_status=$?
+			func_log "cannot replace runtime link target (status=$exec_link_status): $exec_link_target"
+			return "$exec_link_status"
+		fi
+	elif [ -e "$exec_link_target" ]; then
+		func_log "refusing non-file runtime link target: $exec_link_target"
+		return 1
+	fi
+	if ln -s "$exec_link_source" "$exec_link_target"; then
+		return 0
 	else
-		LANG=en_US.UTF-8 $vpn_exec_dir/$1 start && func_log "$1 Started"
+		exec_link_status=$?
+		func_log "cannot install runtime link (status=$exec_link_status): $exec_link_target"
+		return "$exec_link_status"
+	fi
+}
+
+func_copy_config_if_present()
+{
+	config_name=$1
+	config_source="$vpn_conf/$config_name"
+	config_target="$vpn_exec_dir/$config_name"
+
+	if [ -L "$vpn_conf" ] ||
+	   { [ -e "$vpn_conf" ] && [ ! -d "$vpn_conf" ]; }; then
+		func_log "refusing unsafe persistent configuration directory: $vpn_conf"
+		return 1
+	fi
+	if [ -L "$config_source" ] ||
+	   { [ -e "$config_source" ] && [ ! -f "$config_source" ]; }; then
+		func_log "refusing unsafe persistent configuration file: $config_source"
+		return 1
+	fi
+	if [ ! -f "$config_source" ]; then
+		return 0
+	fi
+	if [ -L "$config_target" ] ||
+	   { [ -e "$config_target" ] && [ ! -f "$config_target" ]; }; then
+		func_log "refusing unsafe runtime configuration target: $config_target"
+		return 1
+	fi
+	if [ -e "$config_target" ]; then
+		if rm -f "$config_target"; then
+			:
+		else
+			config_status=$?
+			func_log "cannot replace runtime configuration (status=$config_status): $config_target"
+			return "$config_status"
+		fi
+	fi
+	if cp -f "$config_source" "$config_target"; then
+		:
+	else
+		config_status=$?
+		func_log "cannot stage persistent configuration (status=$config_status): $config_source"
+		return "$config_status"
+	fi
+	if chmod 600 "$config_target"; then
+		return 0
+	else
+		config_status=$?
+		func_log "cannot protect staged configuration (status=$config_status): $config_target"
+		return "$config_status"
+	fi
+}
+
+func_save_config_if_present()
+{
+	config_name=$1
+	config_source="$vpn_exec_dir/$config_name"
+	config_target="$vpn_conf/$config_name"
+
+	if [ -L "$config_source" ] ||
+	   { [ -e "$config_source" ] && [ ! -f "$config_source" ]; }; then
+		func_log "refusing unsafe runtime configuration source: $config_source"
+		return 1
+	fi
+	if [ ! -f "$config_source" ]; then
+		return 0
+	fi
+	if [ -L "$config_target" ] || [ -f "$config_target" ]; then
+		if rm -f "$config_target"; then
+			:
+		else
+			config_status=$?
+			func_log "cannot replace persistent configuration (status=$config_status): $config_target"
+			return "$config_status"
+		fi
+	elif [ -e "$config_target" ]; then
+		func_log "refusing non-file persistent configuration target: $config_target"
+		return 1
+	fi
+	if cp -f "$config_source" "$config_target"; then
+		:
+	else
+		config_status=$?
+		func_log "cannot save runtime configuration (status=$config_status): $config_target"
+		return "$config_status"
+	fi
+	if chmod 600 "$config_target"; then
+		return 0
+	else
+		config_status=$?
+		func_log "cannot protect persistent configuration (status=$config_status): $config_target"
+		return "$config_status"
+	fi
+}
+
+func_start(){
+	if [ -L "$vpn_ro_dir" ] || [ ! -d "$vpn_ro_dir" ] ||
+	   [ -L "$vpn_ro_dir/$1" ] || [ ! -f "$vpn_ro_dir/$1" ]; then
+		func_log "refusing missing or unsafe SoftEther executable: $vpn_ro_dir/$1"
+		return 1
+	fi
+	if [ -L "$vpn_ro_dir/hamcore.se2" ] || [ ! -f "$vpn_ro_dir/hamcore.se2" ]; then
+		func_log "refusing missing or unsafe SoftEther hamcore: $vpn_ro_dir/hamcore.se2"
+		return 1
+	fi
+	func_exec_dir_prepare || return $?
+	func_copy_config_if_present vpn_client.config || return $?
+	func_copy_config_if_present vpn_server.config || return $?
+	func_install_exec_link "$vpn_ro_dir/$1" "$vpn_exec_dir/$1" || return $?
+	func_install_exec_link "$vpn_ro_dir/hamcore.se2" "$vpn_exec_dir/hamcore.se2" || return $?
+	if [ "$1" = "vpncmd" ]; then
+		LANG=en_US.UTF-8 "$vpn_exec_dir/$1"
+	else
+		LANG=en_US.UTF-8 "$vpn_exec_dir/$1" start && func_log "$1 Started"
 	fi
 }
 
 func_stop(){
-	[ -f $vpn_exec_dir/$1 ] && LANG=en_US.UTF-8 $vpn_exec_dir/$1 stop && func_log "$1 Stopped"
+	if [ -L "$vpn_exec_dir" ] ||
+	   { [ -e "$vpn_exec_dir" ] && [ ! -d "$vpn_exec_dir" ]; }; then
+		func_log "refusing unsafe runtime path during stop: $vpn_exec_dir"
+		return 1
+	fi
+	[ -d "$vpn_exec_dir" ] || return 0
+	func_exec_dir_validate || return $?
+	[ -f "$vpn_exec_dir/$1" ] || return 0
+	LANG=en_US.UTF-8 "$vpn_exec_dir/$1" stop && func_log "$1 Stopped"
 }
 
 func_save(){
-	mkdir -p $vpn_conf
-	[ -f $vpn_exec_dir/vpn_client.config ] && cp -f $vpn_exec_dir/vpn_client.config $vpn_conf/vpn_client.config
-	[ -f $vpn_exec_dir/vpn_server.config ] && cp -f $vpn_exec_dir/vpn_server.config $vpn_conf/vpn_server.config
+	if [ -L "$vpn_exec_dir" ] ||
+	   { [ -e "$vpn_exec_dir" ] && [ ! -d "$vpn_exec_dir" ]; }; then
+		func_log "refusing unsafe runtime path during save: $vpn_exec_dir"
+		return 1
+	fi
+	if [ -d "$vpn_exec_dir" ]; then
+		func_exec_dir_validate || return $?
+	fi
+	if [ -L "$vpn_conf" ] ||
+	   { [ -e "$vpn_conf" ] && [ ! -d "$vpn_conf" ]; }; then
+		func_log "refusing unsafe persistent configuration directory: $vpn_conf"
+		return 1
+	fi
+	if mkdir -p "$vpn_conf"; then
+		:
+	else
+		config_status=$?
+		func_log "cannot prepare persistent configuration directory (status=$config_status)"
+		return "$config_status"
+	fi
+	func_save_config_if_present vpn_client.config || return $?
+	func_save_config_if_present vpn_server.config || return $?
 	mtd_storage.sh save
 }
 

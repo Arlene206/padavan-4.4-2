@@ -1,3 +1,11 @@
+## 2026-12-01 — Reject attacker-controlled SoftEther runtime staging paths
+
+- `softethervpn.sh` previously used predictable `/tmp/softethervpn` with `mkdir -p`. A local user could pre-create that pathname as a symlink or user-owned directory; the root launcher would then copy persistent VPN configuration and execute runtime files through the shared temporary path. The save action also consumed runtime config through the same unchecked path.
+- Add exclusive private-directory creation with `umask 077`, reject symlink/non-directory paths, require root:root ownership, tighten only the legacy root-owned 0755 directory to 0700, and reject group/other-writable or non-root-owned directories. Validate the directory again before stop/save; check read-only executable sources and config source/target types, recreate trusted binary links, and copy configuration files with mode 0600.
+- Add a shell regression covering fresh creation, safe legacy upgrade, attacker-owned and writable directories, symlink victim preservation and regular-file collisions. Exact SoftEther Actions pending. Firmware hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Correct compact return-token expectations in the Samba fastpath checker
 
 - Samba run #46633068767 on `b1e2e8501bae24fdb6864847abb08ad345f83dff` passed the full Samba share-config/lifecycle source contract, then the standalone fastpath checker failed its new final error-return assertion.
