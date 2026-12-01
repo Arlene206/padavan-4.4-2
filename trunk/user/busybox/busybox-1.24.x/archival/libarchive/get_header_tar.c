@@ -278,8 +278,6 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 	file_header->link_target = NULL;
 	if (!p_linkname && is_link && parse_names && tar.linkname[0]) {
 		file_header->link_target = xstrndup(tar.linkname, sizeof(tar.linkname));
-		/* FIXME: what if we have non-link object with link_target? */
-		/* Will link_target be free()ed? */
 	}
 #if ENABLE_FEATURE_TAR_UNAME_GNAME
 	file_header->tar__uname = tar.uname[0] ? xstrndup(tar.uname, sizeof(tar.uname)) : NULL;
@@ -422,10 +420,12 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 			free(p_linkname);
 		p_linkname = NULL;
 	}
+#endif
+
+	/* Hardlink validation is independent of optional GNU/SELinux metadata support. */
 	if (tar.typeflag == '1' &&
 	    (!file_header->link_target || !file_header->link_target[0]))
 		bb_error_msg_and_die("empty hard link target");
-#endif
 
 	/* Everything up to and including last ".." component is stripped */
 	overlapping_strcpy(file_header->name, strip_unsafe_prefix(file_header->name));
