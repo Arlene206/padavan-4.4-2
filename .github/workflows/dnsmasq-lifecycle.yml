@@ -637,6 +637,20 @@ jobs:
           assert "nvram_state.previous_address" in bound_callback
           assert "nvram_state.previous_lease" in bound_callback
 
+          # A fastpath write is ancillary after the DHCP tuple commits. It must
+          # be retried on unchanged periodic renewals after any transient failure.
+          fastpath_update = bound_callback.index(
+              "fastpath_status = config_smb_fastpath_status(1);")
+          networkmap_work = bound_callback.index(
+              "if (lan_dhcp_networkmap_request_required(")
+          callback_return = bound_callback.index(
+              "return lan_dhcp_bound_callback_status(0, hosts_status);")
+          assert networkmap_work < fastpath_update < callback_return
+          assert "a later DHCP callback will retry" in bound_callback
+          assert "config_smb_fastpath(1);" not in bound_callback
+          assert "int fastpath_status;" in bound_callback
+
+
           hosts_writer = function_body(
               net_lan,
               "create_hosts_lan_internal(const char *lan_ipaddr, const char *lan_dname,",

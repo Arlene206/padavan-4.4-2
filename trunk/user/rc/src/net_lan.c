@@ -3402,6 +3402,9 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	int lease_dur = 0;
 	int status, rollback_status = 0, hosts_status = 0;
 	int watchdog_status, monitor_status, has_gateway;
+#if defined(APP_SMBD)
+	int fastpath_status;
+#endif
 	int nvram_rollback_status = 0, network_rollback_status = 0;
 	int network_rollback_cleanup_status = 0, network_transaction_applied = 0;
 	int refresh_hosts, networkmap_retry_pending;
@@ -3647,11 +3650,6 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 				   "watchdog time notification after lease update failed on %s (status=%d)",
 				   lan_ifname, watchdog_status);
 
-#if defined(APP_SMBD)
-		/* update SMB fastpath owner address */
-		config_smb_fastpath(1);
-#endif
-
 		/* di wakeup after 2 secs */
 		monitor_status = notify_run_detect_internet(2);
 		if (monitor_status != 0)
@@ -3706,6 +3704,19 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 			}
 		}
 	}
+
+#if defined(APP_SMBD)
+	/*
+	 * Fastpath state is ancillary to an already committed lease. Retry it on
+	 * every BOUND/RENEW callback, not only address changes, so a transient
+	 * procfs write failure is repaired by the next periodic DHCP renewal.
+	 */
+	fastpath_status = config_smb_fastpath_status(1);
+	if (fastpath_status != 0)
+		logmessage("DHCP LAN Client",
+			   "SMB fastpath update failed on %s; a later DHCP callback will retry (status=%d)",
+			   lan_ifname, fastpath_status);
+#endif
 
 	return lan_dhcp_bound_callback_status(0, hosts_status);
 }
