@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Live `main` at resume: `5f25b27904fa1cb56b926661542b52d8ff5fae01`; active slice is atomic persistent SoftEther configuration publication. Continue on live `main` only.
+- Repository: `Arlene206/padavan-4.4-2`. Live `main` at resume: `f0599682f5299f5dbdc4518baca6d27cd432f478`; active slice removes ZeroTier dependence on disabled BusyBox `CONFIG_MKTEMP`. Continue on live `main` only.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -93,24 +93,22 @@
 
 ## Active task
 
-### Make SoftEther runtime executable symlink replacement atomic
+### Remove ZeroTier runtime dependence on disabled BusyBox temporary-file applet
 
-- Persistent-save publication (`f413e47626ebaaabdcdf3c97236c45a833525412`) and runtime-copy publication (`a9524383feb8b842b90a2cebd56ef70f5ec01aa6`) are both atomic. Their final regression passed SoftEther #46639468819, Process #46639468810 and AI #46639468787 on exact SHA `d9939034d775f178f708254afb7779b6a90fb9f9`.
-- A separate reliability finding remains in `func_install_exec_link()`: it removes the current runtime binary/link before attempting `ln -s`; a failed link creation leaves the previous executable unavailable. Stage the new symlink in the private runtime directory and atomically rename it over the target.
-- Regression now covers temporary-link collision, existing file/symlink destination replacement, `ln` and `mv` failure preservation, non-file target rejection and temporary-link cleanup. Exact SoftEther run #46640018926 on `05fb7526...` failed because this block was inserted before the test recreated `vpn_exec_dir` as a directory; it attempted to create `$vpn_exec_dir/vpnclient` while the path was still a regular-file fixture. Move it after runtime-directory setup and command-wrapper definitions. AI passed; Process was pending; no XY-C1 or L3 claim.
+- Parent main SHA: `f0599682f5299f5dbdc4518baca6d27cd432f478`. The tracked XY-C1 BusyBox config disables `CONFIG_MKTEMP`, but `zerotier.sh` used `mktemp` in nine production staging paths (identity pair, planet decode/import, firewall checkpoint, three static-route updates, and Moon create/remove). Those service paths fail on firmware.
+- Replace production calls with a shared bounded exclusive-`mkdir` allocator using builtin `/proc/self/stat` PID read, `umask 077`, at most 32 candidates, and caller-state path return. Single-file checkpoints use private same-filesystem directories and clean only the known staged file followed by `rmdir`; multi-file transaction paths retain existing rollback behavior.
+- Lifecycle regression stubs the unavailable applet after creating its own host temp directory; directly tests symlink collision skip, mode 0700, umask restoration and bounded exhaustion. Python source contract forbids production applet references.
 
 ## Verification boundary
 
-- OpenVPN regression repair is green on parent `5f25b27904fa1cb56b926661542b52d8ff5fae01`: OpenVPN certificate #46637409336 PASS and AI handoff #46637409256 PASS. MiniUPnP UDP #46637409536, select #46637409576, NFQUEUE #46637409527 and 802.1x #46637409355 PASS. These are test/documentation checks, not an XY-C1 firmware result.
-- Previous SoftEther runtime-directory hardening on `1199fc29ad44ddcd0aadb682bbdf913c61018a91` passed SoftEther #46635655503, Process #46635655516 and AI #46635655607. That regression covered private runtime directory ownership/mode and lifecycle preflight only; it did not cover atomic persistent config publication.
-- Exact SoftEther/Process/AI/XY-C1 results for this config-save fix are PENDING until queried by its exact commit SHA. L2 requires the new fault-injection regression to PASS; L3 requires Build XY-C1, TRX verification and artifact upload to PASS on one production-input SHA. Hardware L4 NOT VERIFIED.
+- Exact parent `a29df84164f664eafca0f0a445c82a67e81a443f`: SoftEther #46640271333 PASS; Process #46640271472 PASS; AI #46640271612 PASS; MiniUPnP select #46640271416 PASS, UDP #46640271487 PASS, NFQUEUE #46640271304 PASS and 802.1x #46640271386 PASS.
+- Exact ZeroTier/Process/AI Actions for the new commit are PENDING until queried by its SHA. No exact-SHA XY-C1 result is established; L3 requires Build, TRX verification and artifact upload on one production-input SHA. Hardware L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA SoftEther link regression; verify `ln`/`mv` failures preserve the old executable, directory-symlink targets fail closed without moving into referents, and no temporary link leaks. Check Process/AI plus XY-C1 Build, TRX and artifact results separately.
-2. If a link test fails, inspect the exact failed step and repair the production or fixture path without weakening last-good preservation.
-3. Continue the next independent P1 stability/security issue; keep the frozen backup branch unchanged.
-
+1. Fetch live `main` and inspect exact-SHA ZeroTier lifecycle, Process and AI handoff Actions for this change; read any failed step logs.
+2. Confirm production `zerotier.sh` has no `mktemp` references and existing identity, planet, firewall, static-route and Moon transaction tests pass using the replacement allocator.
+3. Check XY-C1 Build/TRX/artifact evidence on the exact production-input SHA before any L3 claim; continue an independent P1 source fix. Keep `backup/pre-plugin-overhaul-2026-11-14` read-only.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

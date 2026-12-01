@@ -196,6 +196,25 @@ for token in (
 
 # Root-owned config writers must not inherit a permissive umask or trust
 # NVRAM path components and persistent symlink destinations.
+for marker in ("private stage allocator did not skip an existing candidate",
+               "private stage directory is not mode 700",
+               "stage allocator did not restore umask",
+               "private stage allocator accepted 32 occupied candidates",
+               "private stage exhaustion changed pre-existing candidates"):
+    require(marker in test, "ZeroTier private staging regression omits " + marker)
+require("mktemp" not in script,
+        "ZeroTier production path must work with BusyBox CONFIG_MKTEMP disabled")
+require(script.count('zerotier_create_private_stage_dir "$config_path"') == 9,
+        "all nine ZeroTier runtime staging paths must use the private allocator")
+require('zerotier_create_private_stage_dir() {' in script and
+        "IFS=' ' read -r zt_stage_pid _ < /proc/self/stat" in script and
+        'while [ "$zt_stage_attempt" -lt 32 ]; do' in script and
+        'if mkdir "$zt_stage_candidate" 2>/dev/null; then' in script and
+        "umask 077" in script,
+        "ZeroTier private staging must use bounded exclusive mkdir and restore umask")
+require('zerotier_cleanup_private_stage_file() {' in script and
+        'rmdir "$zt_cleanup_stage_dir"' in script,
+        "ZeroTier staged-file cleanup must unlink the known file and rmdir")
 require("umask 077" in script[:300],
         "ZeroTier must not inherit a permissive launcher umask")
 require('if [ -L "$config_path" ]' in config_dir_body and
@@ -203,7 +222,8 @@ require('if [ -L "$config_path" ]' in config_dir_body and
         'if [ -L "$zt_network_dir" ]' in config_dir_body and
         'chmod 700 "$zt_network_dir"' in config_dir_body,
         "ZeroTier configuration directories must reject symlinks and be private")
-require('mktemp -d "$config_path/.identity.XXXXXX"' in identity_body and
+require('zerotier_create_private_stage_dir "$config_path" identity' in identity_body and
+        'zt_identity_tmp_dir="$ZT_PRIVATE_STAGE_DIR"' in identity_body and
         'trap \'zerotier_identity_cleanup "$?"\' EXIT' in identity_body and
         '"$PROGIDT" generate "$zt_identity_secret_tmp" "$zt_identity_public_tmp"' in identity_body and
         '"$PROGIDT" getpublic "$zt_identity_secret_tmp"' in identity_body and
@@ -251,7 +271,8 @@ require(planet_snapshot_copy < planet_snapshot_encode < planet_snapshot_publish 
         planet_snapshot_nvram and
         '! base64 "$zt_planet_source" > "$zt_planet_encoded"' not in planet_import_body,
         "uploaded planet file and NVRAM value must derive from one private snapshot")
-require('mktemp -d "$config_path/.planet-import.XXXXXX"' in planet_import_body and
+require('zerotier_create_private_stage_dir "$config_path" planet-import' in planet_import_body and
+        'zt_planet_import_dir="$ZT_PRIVATE_STAGE_DIR"' in planet_import_body and
         planet_import_body.index("trap 'zerotier_planet_import_cleanup") <
         planet_import_body.index('zt_planet_old_value="$(nvram get_checked zerotier_planet)"') and
         'if [ "$zt_planet_transaction_active" = "1" ] &&' in planet_import_body and
@@ -290,7 +311,8 @@ for marker in ("uploaded planet contents were not published",
                "planet import published a file that differs from the pre-encoding upload snapshot",
                "planet import NVRAM does not encode the published snapshot"):
     require(marker in test, f"uploaded planet import regression omits {marker}")
-require('mktemp "$config_path/.planet.XXXXXX"' in planet_body and
+require('zerotier_create_private_stage_dir "$config_path" planet' in planet_body and
+        'zt_planet_tmp="$zt_planet_stage_dir/planet"' in planet_body and
         'printf \'%s\' "$1" | base64 -d > "$zt_planet_tmp"' in planet_body and
         'chmod 600 "$zt_planet_tmp"' in planet_body and
         'mv -f "$zt_planet_tmp" "$zt_planet_target"' in planet_body and
@@ -607,7 +629,8 @@ require('1) return 0' in delete_rule_body and
         'zerotier_rule_check_status' in delete_rule_body and
         'return 1' in delete_rule_body,
         "only iptables check status 1 may be treated as an absent rule; other failures must propagate")
-require('mktemp "$config_path/.firewall-state.XXXXXX"' in state_save_body and
+require('zerotier_create_private_stage_dir "$config_path" firewall-state' in state_save_body and
+        'zt_state_tmp="$zt_state_stage_dir/state"' in state_save_body and
         'chmod 600' in state_save_body and
         'mv -f "$zt_state_tmp" "$zt_state_file"' in state_save_body,
         "firewall retry identity must be atomically published with private permissions")

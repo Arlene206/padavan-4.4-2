@@ -1,10 +1,11 @@
-## 2026-12-01 — Reject SoftEther executable targets that symlink to directories
+## 2026-12-01 — Remove ZeroTier dependence on disabled BusyBox CONFIG_MKTEMP
 
-- Review of the atomic-link replacement found a `mv` edge case: when the existing destination is a symlink to a directory, `mv -f stage link-to-directory` moves the staged link inside the referent instead of replacing the symlink. The helper treated every symlink as a file target, so it could appear successful while leaving the executable path unchanged and writing inside the target directory.
-- Reject directory-symlink destinations before staging and recheck immediately before publication; if the destination changes into a directory symlink, remove only the staged link and fail closed. Regular-file symlink replacement remains supported.
-- Add a regression proving the directory symlink and sentinel remain unchanged and no temporary link is moved into the referent. Exact SoftEther rerun for the placement correction and this follow-up pending; hardware L4 NOT VERIFIED.
+- The tracked XY-C1 BusyBox configuration `trunk/configs/boards/busybox.config` explicitly sets `# CONFIG_MKTEMP is not set`, while `zerotier.sh` used the applet in identity, planet decode/import, firewall checkpoint, static-route state and Moon create/remove paths. Those production paths fail on the router even though host regressions passed.
+- Replace all nine production calls with a bounded 32-candidate exclusive-`mkdir` allocator. It reads the current shell PID with builtin `read` from `/proc/self/stat`, creates mode-0700 same-filesystem staging directories under `umask 077`, restores the caller mask and returns paths in caller state. Single-file checkpoints unlink only their known staged file and `rmdir`; existing multi-file transaction rollback directories retain their recovery behavior.
+- Extend the ZeroTier lifecycle suite to stub the optional applet unavailable and test symlink-collision skip, mode 0700, umask restoration and bounded exhaustion; update the Python source contract to forbid production references. Parent main `f0599682f5299f5dbdc4518baca6d27cd432f478`; exact ZeroTier/Process/AI Actions pending. Parent `a29df84164f664eafca0f0a445c82a67e81a443f` SoftEther runtime staging #46640271333, Process #46640271472, AI #46640271612 and unrelated MiniUPnP/802.1x checks PASS. No exact-SHA XY-C1 result; L3/L4 NOT VERIFIED.
 
 ---
+
 
 ## 2026-12-01 — Run SoftEther link tests only after creating the private runtime directory
 

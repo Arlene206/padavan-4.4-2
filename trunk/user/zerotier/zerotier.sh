@@ -41,11 +41,87 @@ zerotier_prepare_config_directory() {
 
 # Generate/derive identity material privately, then publish each verified file
 # with a same-filesystem rename so neither destination is written in-place.
+# Private same-filesystem staging using exclusive mkdir and bounded names.
+# The calling shell PID comes from procfs; the helper never runs in a subshell.
+zerotier_create_private_stage_dir() {
+	[ "$#" -eq 2 ] || return 1
+	ZT_PRIVATE_STAGE_DIR=
+	zt_stage_parent="$1"
+	zt_stage_prefix="$2"
+	case "$zt_stage_prefix" in
+		''|*[!A-Za-z0-9_-]*) return 1 ;;
+	esac
+	[ -d "$zt_stage_parent" ] && [ ! -L "$zt_stage_parent" ] || return 1
+	zt_stage_saved_umask=$(umask) || return $?
+	if umask 077; then :; else return $?; fi
+	if IFS=' ' read -r zt_stage_pid _ < /proc/self/stat; then
+		:
+	else
+		zt_stage_status=$?
+		umask "$zt_stage_saved_umask" || :
+		return "$zt_stage_status"
+	fi
+	case "$zt_stage_pid" in
+		''|*[!0123456789]*)
+			umask "$zt_stage_saved_umask" || :
+			return 1
+			;;
+	esac
+	zt_stage_attempt=0
+	while [ "$zt_stage_attempt" -lt 32 ]; do
+		zt_stage_candidate="$zt_stage_parent/.$zt_stage_prefix.$zt_stage_pid.$zt_stage_attempt"
+		if mkdir "$zt_stage_candidate" 2>/dev/null; then
+			if umask "$zt_stage_saved_umask"; then
+				:
+			else
+				zt_stage_status=$?
+				rmdir "$zt_stage_candidate" 2>/dev/null || :
+				return "$zt_stage_status"
+			fi
+			ZT_PRIVATE_STAGE_DIR="$zt_stage_candidate"
+			return 0
+		else
+			zt_stage_status=$?
+			if [ ! -e "$zt_stage_candidate" ] && [ ! -L "$zt_stage_candidate" ]; then
+				umask "$zt_stage_saved_umask" || :
+				return "$zt_stage_status"
+			fi
+		fi
+		zt_stage_attempt=$((zt_stage_attempt + 1))
+	done
+	umask "$zt_stage_saved_umask" || return $?
+	return 1
+}
+
+zerotier_cleanup_private_stage_file() {
+	[ "$#" -eq 2 ] || return 1
+	zt_cleanup_stage_file="$1"
+	zt_cleanup_stage_dir="$2"
+	[ -n "$zt_cleanup_stage_dir" ] && [ -d "$zt_cleanup_stage_dir" ] &&
+		[ ! -L "$zt_cleanup_stage_dir" ] || return 1
+	if [ -n "$zt_cleanup_stage_file" ]; then
+		[ "${zt_cleanup_stage_file%/*}" = "$zt_cleanup_stage_dir" ] || return 1
+	fi
+	zt_cleanup_status=0
+	if [ -n "$zt_cleanup_stage_file" ] &&
+	   { [ -e "$zt_cleanup_stage_file" ] || [ -L "$zt_cleanup_stage_file" ]; }; then
+		if rm -f "$zt_cleanup_stage_file"; then :; else zt_cleanup_status=$?; fi
+	fi
+	if rmdir "$zt_cleanup_stage_dir"; then
+		:
+	else
+		zt_cleanup_dir_status=$?
+		[ "$zt_cleanup_status" -ne 0 ] || zt_cleanup_status=$zt_cleanup_dir_status
+	fi
+	return "$zt_cleanup_status"
+}
+
 zerotier_prepare_identity() {
 	(
 		umask 077
 		[ -d "$config_path" ] && [ ! -L "$config_path" ] || exit 1
-		zt_identity_tmp_dir="$(mktemp -d "$config_path/.identity.XXXXXX")" || exit 1
+		zerotier_create_private_stage_dir "$config_path" identity || exit 1
+		zt_identity_tmp_dir="$ZT_PRIVATE_STAGE_DIR"
 		zt_identity_secret_tmp="$zt_identity_tmp_dir/identity.secret"
 		zt_identity_public_tmp="$zt_identity_tmp_dir/identity.public"
 		zt_identity_secret_backup="$zt_identity_tmp_dir/identity.secret.previous"
@@ -199,14 +275,19 @@ zerotier_publish_planet_base64() {
 			logger -t "zerotier" "自定义planet目标不是安全普通文件"
 			exit 1
 		fi
-		zt_planet_tmp="$(mktemp "$config_path/.planet.XXXXXX")" || exit 1
+		zerotier_create_private_stage_dir "$config_path" planet || exit 1
+		zt_planet_stage_dir="$ZT_PRIVATE_STAGE_DIR"
+		zt_planet_tmp="$zt_planet_stage_dir/planet"
 		zerotier_planet_cleanup() {
-			if [ -n "$zt_planet_tmp" ]; then
-				rm -f "$zt_planet_tmp"
+			if zerotier_cleanup_private_stage_file "$zt_planet_tmp" "$zt_planet_stage_dir"; then
+				return 0
+			else
+				zt_planet_cleanup_status=$?
+				logger -t "zerotier" "planet暂存目录清理失败"
+				return "$zt_planet_cleanup_status"
 			fi
-			return 0
 		}
-		trap 'zerotier_planet_cleanup' EXIT
+		trap 'zt_planet_exit_status=$?; if zerotier_planet_cleanup; then :; else zt_planet_cleanup_status=$?; [ "$zt_planet_exit_status" -ne 0 ] || zt_planet_exit_status=1; fi; exit "$zt_planet_exit_status"' EXIT
 		trap 'exit 1' HUP INT TERM
 		if ! printf '%s' "$1" | base64 -d > "$zt_planet_tmp"; then
 			logger -t "zerotier" "NVRAM中的planet数据不是有效base64"
@@ -250,7 +331,8 @@ zerotier_import_planet_file() {
 			logger -t "zerotier" "持久planet目标不是安全普通文件"
 			exit 1
 		fi
-		zt_planet_import_dir="$(mktemp -d "$config_path/.planet-import.XXXXXX")" || exit 1
+		zerotier_create_private_stage_dir "$config_path" planet-import || exit 1
+		zt_planet_import_dir="$ZT_PRIVATE_STAGE_DIR"
 		zt_planet_stage="$zt_planet_import_dir/planet.new"
 		zt_planet_backup="$zt_planet_import_dir/planet.previous"
 		zt_planet_encoded="$zt_planet_import_dir/planet.base64"
@@ -291,7 +373,7 @@ zerotier_import_planet_file() {
 		trap 'zerotier_planet_import_cleanup "$?"' EXIT
 		trap 'exit 1' HUP INT TERM
 
-		# Register cleanup before the first fallible operation after mktemp.
+		# Register cleanup before the first fallible operation after private stage allocation.
 		zt_planet_old_value="$(nvram get_checked zerotier_planet)" || exit 1
 		# Preserve the old NVRAM value for recovery if both flash commits fail.
 		if ! printf '%s' "$zt_planet_old_value" > "$zt_planet_import_dir/planet.nvram.previous" ||
@@ -816,13 +898,19 @@ zerotier_firewall_state_save() {
 	if [ -e "$zt_state_file" ] || [ -L "$zt_state_file" ]; then
 		[ -f "$zt_state_file" ] && [ ! -L "$zt_state_file" ] || return 1
 	fi
-	zt_state_tmp="$(mktemp "$config_path/.firewall-state.XXXXXX")" || return 1
+	zerotier_create_private_stage_dir "$config_path" firewall-state || return 1
+	zt_state_stage_dir="$ZT_PRIVATE_STAGE_DIR"
+	zt_state_tmp="$zt_state_stage_dir/state"
 	if ! printf '%s\n%s\n' "$zt0" "$ip_segment" > "$zt_state_tmp"; then
-		rm -f "$zt_state_tmp"
+		zerotier_cleanup_private_stage_file "$zt_state_tmp" "$zt_state_stage_dir" || logger -t "zerotier" "无法清理防火墙状态暂存目录"
 		return 1
 	fi
 	if ! chmod 600 "$zt_state_tmp" || ! mv -f "$zt_state_tmp" "$zt_state_file"; then
-		rm -f "$zt_state_tmp"
+		zerotier_cleanup_private_stage_file "$zt_state_tmp" "$zt_state_stage_dir" || logger -t "zerotier" "无法清理防火墙状态暂存目录"
+		return 1
+	fi
+	if ! zerotier_cleanup_private_stage_file "$zt_state_tmp" "$zt_state_stage_dir"; then
+		logger -t "zerotier" "防火墙状态已发布，但暂存目录清理失败"
 		return 1
 	fi
 	zt_firewall_state_checkpoint_loaded=1
@@ -1203,28 +1291,30 @@ zerotier_static_route_state_save() {
 		# A previous snapshot must be replayed, never silently overwritten.
 		return 1
 	fi
-	zt_route_state_tmp="$(mktemp "$config_path/.static-routes-state.XXXXXX")" || return 1
+	zerotier_create_private_stage_dir "$config_path" static-routes || return 1
+	zt_route_state_stage_dir="$ZT_PRIVATE_STAGE_DIR"
+	zt_route_state_tmp="$zt_route_state_stage_dir/state"
 	if ! printf '%s\n' "$zt0" > "$zt_route_state_tmp"; then
-		rm -f "$zt_route_state_tmp"
+		zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
 		return 1
 	fi
 	if ! zt_preflight_route_count="$(nvram get_checked zero_staticnum_x)" ||
 	   ! zerotier_validate_static_route_count "$zt_preflight_route_count"; then
-		rm -f "$zt_route_state_tmp"
+		zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
 		return 1
 	fi
 	if [ "$zt_route_count" -gt 0 ]; then
 		for zt_route_i in $(seq 1 "$zt_route_count"); do
 			zt_route_j=$((zt_route_i - 1))
 			if ! zt_route_enable="$(nvram get_checked zero_enable_x$zt_route_j)"; then
-				rm -f "$zt_route_state_tmp"
+				zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
 				return 1
 			fi
 			case "$zt_route_enable" in
 				""|0) continue ;;
 				1) ;;
 				*)
-					rm -f "$zt_route_state_tmp"
+					zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
 					return 1
 					;;
 			esac
@@ -1232,13 +1322,13 @@ zerotier_static_route_state_save() {
 			   ! zt_route_gateway="$(nvram get_checked zero_route_x$zt_route_j)" ||
 			   [ -z "$zt_route_ip" ] || [ -z "$zt_route_gateway" ] ||
 			   ! zerotier_static_route_tuple_is_valid "$zt_route_ip" "$zt_route_gateway"; then
-				rm -f "$zt_route_state_tmp"
+				zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
 				return 1
 			fi
 			zt_route_record_state=A
 			if [ "$zt_route_snapshot_mode" = "add" ]; then
 				if ! zt_route_existing="$(ip route show "$zt_route_ip" 2>/dev/null)"; then
-					rm -f "$zt_route_state_tmp"
+					zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
 					logger -t "zerotier" "无法检查待安装静态路由: $zt_route_ip"
 					return 1
 				fi
@@ -1248,7 +1338,7 @@ zerotier_static_route_state_save() {
 				else
 					zt_route_existing_status=$?
 					if [ "$zt_route_existing_status" -ne 1 ]; then
-						rm -f "$zt_route_state_tmp"
+						zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
 						logger -t "zerotier" "待安装静态路由与现有路由冲突: $zt_route_ip"
 						return 1
 					fi
@@ -1256,20 +1346,24 @@ zerotier_static_route_state_save() {
 				zt_route_record_state=P
 				# Reject duplicate selectors before any kernel mutation.
 				if grep -Fqx "P $zt_route_ip $zt_route_gateway" "$zt_route_state_tmp"; then
-					rm -f "$zt_route_state_tmp"
+					zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
 					logger -t "zerotier" "静态路由配置包含重复条目: $zt_route_ip"
 					return 1
 				fi
 			fi
 			if ! printf '%s %s %s\n' "$zt_route_record_state" "$zt_route_ip" "$zt_route_gateway" >> "$zt_route_state_tmp"; then
-				rm -f "$zt_route_state_tmp"
+				zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
 				return 1
 			fi
 		done
 	fi
 	if ! chmod 600 "$zt_route_state_tmp" ||
 	   ! mv -f "$zt_route_state_tmp" "$zt_route_state_file"; then
-		rm -f "$zt_route_state_tmp"
+		zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
+		return 1
+	fi
+	if ! zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir"; then
+		logger -t "zerotier" "静态路由状态已发布，但暂存目录清理失败"
 		return 1
 	fi
 	if ! zerotier_static_route_state_load; then
@@ -1287,7 +1381,9 @@ zerotier_static_route_state_mark_owned() {
 	[ -d "$config_path" ] && [ ! -L "$config_path" ] || return 1
 	zt_route_state_file="$config_path/.static-routes-state"
 	[ -f "$zt_route_state_file" ] && [ ! -L "$zt_route_state_file" ] || return 1
-	zt_route_state_tmp="$(mktemp "$config_path/.static-routes-state.XXXXXX")" || return 1
+	zerotier_create_private_stage_dir "$config_path" static-routes || return 1
+	zt_route_state_stage_dir="$ZT_PRIVATE_STAGE_DIR"
+	zt_route_state_tmp="$zt_route_state_stage_dir/state"
 	if ! awk -v route_ip="$1" -v route_gateway="$2" '
 		NR == 1 { print; next }
 		$1 == "P" && $2 == route_ip && $3 == route_gateway {
@@ -1297,12 +1393,16 @@ zerotier_static_route_state_mark_owned() {
 		{ print }
 		END { if (found != 1) exit 1 }
 	' "$zt_route_state_file" > "$zt_route_state_tmp"; then
-		rm -f "$zt_route_state_tmp"
+		zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
 		return 1
 	fi
 	if ! chmod 600 "$zt_route_state_tmp" ||
 	   ! mv -f "$zt_route_state_tmp" "$zt_route_state_file"; then
-		rm -f "$zt_route_state_tmp"
+		zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
+		return 1
+	fi
+	if ! zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir"; then
+		logger -t "zerotier" "静态路由状态已发布，但暂存目录清理失败"
 		return 1
 	fi
 	zerotier_static_route_state_load
@@ -1315,19 +1415,25 @@ zerotier_static_route_state_remove_pending() {
 	[ -d "$config_path" ] && [ ! -L "$config_path" ] || return 1
 	zt_route_state_file="$config_path/.static-routes-state"
 	[ -f "$zt_route_state_file" ] && [ ! -L "$zt_route_state_file" ] || return 1
-	zt_route_state_tmp="$(mktemp "$config_path/.static-routes-state.XXXXXX")" || return 1
+	zerotier_create_private_stage_dir "$config_path" static-routes || return 1
+	zt_route_state_stage_dir="$ZT_PRIVATE_STAGE_DIR"
+	zt_route_state_tmp="$zt_route_state_stage_dir/state"
 	if ! awk -v route_ip="$1" -v route_gateway="$2" '
 		NR == 1 { print; next }
 		$1 == "P" && $2 == route_ip && $3 == route_gateway { removed++; next }
 		{ print }
 		END { if (removed != 1) exit 1 }
 	' "$zt_route_state_file" > "$zt_route_state_tmp"; then
-		rm -f "$zt_route_state_tmp"
+		zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
 		return 1
 	fi
 	if ! chmod 600 "$zt_route_state_tmp" ||
 	   ! mv -f "$zt_route_state_tmp" "$zt_route_state_file"; then
-		rm -f "$zt_route_state_tmp"
+		zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
+		return 1
+	fi
+	if ! zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir"; then
+		logger -t "zerotier" "静态路由状态已发布，但暂存目录清理失败"
 		return 1
 	fi
 	zerotier_static_route_state_load
@@ -2086,7 +2192,8 @@ creat_moon() {
 		return 1
 	fi
 
-	zt_moon_create_stage_dir="$(mktemp -d "$config_path/.moon-create.XXXXXX")" || return 1
+	zerotier_create_private_stage_dir "$config_path" moon-create || return 1
+	zt_moon_create_stage_dir="$ZT_PRIVATE_STAGE_DIR"
 	zt_moon_create_json_stage="$zt_moon_create_stage_dir/moon.json"
 	if ! "$PROGIDT" initmoon "$zt_moon_create_identity_public" > "$zt_moon_create_json_stage"; then
 		logger -t "zerotier" "ZeroTier Moon JSON初始化失败"
@@ -2256,7 +2363,8 @@ remove_moon() {
 		return 1
 	fi
 
-	zt_moon_remove_stage_dir="$(mktemp -d "$config_path/.moon-remove.XXXXXX")" || return 1
+	zerotier_create_private_stage_dir "$config_path" moon-remove || return 1
+	zt_moon_remove_stage_dir="$ZT_PRIVATE_STAGE_DIR"
 	chmod 700 "$zt_moon_remove_stage_dir" || { rm -rf "$zt_moon_remove_stage_dir"; return 1; }
 	zt_moon_remove_file_backup="$zt_moon_remove_stage_dir/moon-file.previous"
 	zt_moon_remove_json_backup="$zt_moon_remove_stage_dir/moon-json.previous"

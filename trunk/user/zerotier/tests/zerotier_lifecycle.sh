@@ -4,6 +4,12 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
 SCRIPT="$ROOT/trunk/user/zerotier/zerotier.sh"
 TEST_TMP=$(mktemp -d "${TMPDIR:-/tmp}/zerotier-lifecycle.XXXXXX")
+
+# The target BusyBox configuration omits this optional applet; production calls must fail the test.
+mktemp() {
+	echo "ZeroTier production path unexpectedly invoked mktemp" >&2
+	return 127
+}
 ZT_PROC_ROOT="$TEST_TMP/proc"
 mkdir -p "$ZT_PROC_ROOT"
 export ZT_PROC_ROOT
@@ -1039,6 +1045,40 @@ if add_join "$valid_network_id"; then
 fi
 [ "$(cat "$TEST_TMP/join-sentinel")" = join-sentinel ] || fail "network join symlink target was modified"
 /bin/rm -f "$valid_network_file"
+
+# Test exclusive bounded allocation, symlink collision skip, private mode and umask restoration.
+IFS=' ' read -r TEST_STAGE_PID _ < /proc/self/stat || fail "cannot read test process identity"
+TEST_STAGE_UMASK=$(umask)
+umask 0022
+printf '%s\n' stage-victim > "$TEST_TMP/stage-victim"
+ln -s "$TEST_TMP/stage-victim" "$TEST_CONFIG/.zt-stage-probe.$TEST_STAGE_PID.0" || fail "cannot plant stage symlink collision"
+zerotier_create_private_stage_dir "$TEST_CONFIG" zt-stage-probe || fail "private stage allocator failed"
+[ "$ZT_PRIVATE_STAGE_DIR" = "$TEST_CONFIG/.zt-stage-probe.$TEST_STAGE_PID.1" ] ||
+	fail "private stage allocator did not skip an existing candidate"
+[ "$(stat -c '%a' "$ZT_PRIVATE_STAGE_DIR")" = 700 ] ||
+	fail "private stage directory is not mode 700"
+[ "$(umask)" = 0022 ] || fail "stage allocator did not restore umask"
+[ "$(cat "$TEST_TMP/stage-victim")" = stage-victim ] || fail "stage symlink collision victim was modified"
+rmdir "$ZT_PRIVATE_STAGE_DIR" || fail "private stage directory cleanup failed"
+/bin/rm -f "$TEST_CONFIG/.zt-stage-probe.$TEST_STAGE_PID.0"
+
+attempt=0
+while [ "$attempt" -lt 32 ]; do
+	mkdir "$TEST_CONFIG/.zt-stage-exhaust.$TEST_STAGE_PID.$attempt" || fail "cannot plant exhausted stage name"
+	attempt=$((attempt + 1))
+done
+umask 0022
+if zerotier_create_private_stage_dir "$TEST_CONFIG" zt-stage-exhaust; then
+	fail "private stage allocator accepted 32 occupied candidates"
+fi
+[ -z "$ZT_PRIVATE_STAGE_DIR" ] || fail "failed private allocator returned a stage path"
+[ "$(umask)" = 0022 ] || fail "stage exhaustion did not restore umask"
+[ "$(find "$TEST_CONFIG" -mindepth 1 -maxdepth 1 -type d -name ".zt-stage-exhaust.$TEST_STAGE_PID.*" | wc -l | tr -d ' ')" = 32 ] ||
+	fail "private stage exhaustion changed pre-existing candidates"
+for stage_dir in "$TEST_CONFIG"/.zt-stage-exhaust."$TEST_STAGE_PID".*; do
+	rmdir "$stage_dir" || fail "exhaustion fixture cleanup failed"
+done
+umask "$TEST_STAGE_UMASK" || fail "test fixture could not restore initial umask"
 
 cat > "$TEST_TMP/idtool" <<'EOF'
 #!/bin/sh
