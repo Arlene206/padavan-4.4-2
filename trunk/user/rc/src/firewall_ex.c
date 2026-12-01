@@ -2057,22 +2057,61 @@ int i, proto_status, saved_errno, lport_status, lport_present, has_lport;
 				continue;
 		}
 		
+		errno = 0;
 		srcip = iprange_ex_conv("vts_srcip_x", i);
+		saved_errno = errno;
+		proto_status = firewall_vts_optional_parse_read_status(
+			srcip != NULL, saved_errno);
+		if (proto_status != 0) {
+			logmessage(LOGNAME,
+				   "cannot read virtual-server source address %d; refusing incomplete IPv4 ruleset (errno=%d)",
+				   i, proto_status);
+			errno = proto_status;
+			return -1;
+		}
 		if (!srcip)
 			continue;
 		if (*srcip)
 			snprintf(srcaddrs, sizeof(srcaddrs), " -s %s", srcip);
 		
+		errno = 0;
 		proto = proto_conv("vts_proto_x", i);
-		if (!proto) {
-			proto_status = errno ? errno : EIO;
-			logmessage(LOGNAME, "skipping virtual-server rule %d: cannot read protocol (errno=%d)", i, proto_status);
-			continue;
+		saved_errno = errno;
+		proto_status = firewall_vts_required_read_status(
+			proto != NULL, saved_errno);
+		if (proto_status != 0) {
+			logmessage(LOGNAME,
+				   "cannot read virtual-server protocol %d; refusing incomplete IPv4 ruleset (errno=%d)",
+				   i, proto_status);
+			errno = proto_status;
+			return -1;
 		}
+		errno = 0;
 		port = portrange_conv("vts_port_x", i);
+		saved_errno = errno;
+		proto_status = firewall_vts_required_read_status(
+			port != NULL, saved_errno);
+		if (proto_status != 0) {
+			logmessage(LOGNAME,
+				   "cannot read virtual-server port %d; refusing incomplete IPv4 ruleset (errno=%d)",
+				   i, proto_status);
+			errno = proto_status;
+			return -1;
+		}
 		lport = "";
 		if (strcmp(proto, "other") == 0) {
+			errno = 0;
 			protono = portrange_conv("vts_protono_x", i);
+			saved_errno = errno;
+			proto_status = firewall_vts_required_read_status(
+				protono != NULL, saved_errno);
+			if (proto_status != 0) {
+				logmessage(LOGNAME,
+					   "cannot read virtual-server IP protocol %d; refusing incomplete IPv4 ruleset (errno=%d)",
+					   i, proto_status);
+				errno = proto_status;
+				return -1;
+			}
 			if (!firewall_ip_protocol_number_is_safe(protono))
 				continue;
 		} else {
@@ -2145,22 +2184,61 @@ int i, proto_status, saved_errno, lport_status, lport_present, has_lport;
 		if (!firewall_ipv4_address_is_safe(dstip))
 			continue;
 		
+		errno = 0;
 		srcip = iprange_ex_conv("vts_srcip_x", i);
+		saved_errno = errno;
+		proto_status = firewall_vts_optional_parse_read_status(
+			srcip != NULL, saved_errno);
+		if (proto_status != 0) {
+			logmessage(LOGNAME,
+				   "cannot read virtual-server source address %d; refusing incomplete IPv4 ruleset (errno=%d)",
+				   i, proto_status);
+			errno = proto_status;
+			return -1;
+		}
 		if (!srcip)
 			continue;
 		if (*srcip)
 			snprintf(srcaddrs, sizeof(srcaddrs), " -s %s", srcip);
 		
+		errno = 0;
 		proto = proto_conv("vts_proto_x", i);
-		if (!proto) {
-			proto_status = errno ? errno : EIO;
-			logmessage(LOGNAME, "skipping virtual-server rule %d: cannot read protocol (errno=%d)", i, proto_status);
-			continue;
+		saved_errno = errno;
+		proto_status = firewall_vts_required_read_status(
+			proto != NULL, saved_errno);
+		if (proto_status != 0) {
+			logmessage(LOGNAME,
+				   "cannot read virtual-server protocol %d; refusing incomplete IPv4 ruleset (errno=%d)",
+				   i, proto_status);
+			errno = proto_status;
+			return -1;
 		}
+		errno = 0;
 		port = portrange_conv("vts_port_x", i);
+		saved_errno = errno;
+		proto_status = firewall_vts_required_read_status(
+			port != NULL, saved_errno);
+		if (proto_status != 0) {
+			logmessage(LOGNAME,
+				   "cannot read virtual-server port %d; refusing incomplete IPv4 ruleset (errno=%d)",
+				   i, proto_status);
+			errno = proto_status;
+			return -1;
+		}
 		lport = "";
 		if (strcmp(proto, "other") == 0) {
+			errno = 0;
 			protono = portrange_conv("vts_protono_x", i);
+			saved_errno = errno;
+			proto_status = firewall_vts_required_read_status(
+				protono != NULL, saved_errno);
+			if (proto_status != 0) {
+				logmessage(LOGNAME,
+					   "cannot read virtual-server IP protocol %d; refusing incomplete IPv4 ruleset (errno=%d)",
+					   i, proto_status);
+				errno = proto_status;
+				return -1;
+			}
 			if (!firewall_ip_protocol_number_is_safe(protono))
 				continue;
 		} else {

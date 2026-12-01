@@ -1,3 +1,9 @@
+## 2026-11-30 — Fail closed on incomplete virtual-server firewall reads
+
+- The IPv4 virtual-server filter/NAT emitters previously skipped entries when checked reads for the source range, protocol, external port or numeric IP protocol failed. The NAT chain has a later DMZ catch-all, so silently omitted entries could fall through to a different destination instead of aborting the incomplete ruleset.
+- Both emitters now preserve the legacy skip for malformed optional source-range syntax, but distinguish that case from checked NVRAM/backend errors. Failed required conversions propagate an error to the enclosing core firewall transaction, which rolls back already-restored tables.
+- Added GNU89 regression coverage for required-read failures, no-errno invalid optional source-range compatibility and source contracts for both emitters. Exact-SHA Firewall Startup Actions pending; no local checkout/compiler execution was available in this connector-only session.
+
 ## 2026-12-01 — Align storage safe-remove checker with durable timestamp publication
 
 - Base main SHA: `50b485ff541ce3ba773b771d6f2bebbdcff8ad57`; resulting SHA: THIS COMMIT (resolve from main history on next recovery).

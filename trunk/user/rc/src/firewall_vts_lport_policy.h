@@ -28,4 +28,25 @@ firewall_vts_lport_read_status(int read_status, int present,
     return 0;
 }
 
+/*
+ * Virtual-server rule converters return NULL both for unreadable NVRAM and
+ * for an invalid optional source range. Preserve the latter's legacy skip,
+ * but never publish a partial ruleset when the checked read itself failed.
+ */
+static inline int
+firewall_vts_required_read_status(int value_available, int saved_errno)
+{
+    if (value_available)
+        return 0;
+    return saved_errno > 0 ? saved_errno : EIO;
+}
+
+static inline int
+firewall_vts_optional_parse_read_status(int value_available, int saved_errno)
+{
+    if (value_available || saved_errno == 0)
+        return 0;
+    return saved_errno > 0 ? saved_errno : EIO;
+}
+
 #endif /* PADAVAN_FIREWALL_VTS_LPORT_POLICY_H */

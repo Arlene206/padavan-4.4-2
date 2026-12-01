@@ -61,6 +61,25 @@ test_malformed_reader_results_are_rejected(void)
     assert(firewall_vts_lport_read_status(0, 0, NULL, NULL) == EINVAL);
 }
 
+static void
+test_virtual_server_required_fields_fail_on_checked_read_errors(void)
+{
+    assert(firewall_vts_required_read_status(1, EACCES) == 0);
+    assert(firewall_vts_required_read_status(0, EACCES) == EACCES);
+    assert(firewall_vts_required_read_status(0, 0) == EIO);
+    assert(firewall_vts_required_read_status(0, -1) == EIO);
+}
+
+static void
+test_virtual_server_optional_source_range_preserves_invalid_value_skip(void)
+{
+    /* A malformed configured range has no read errno and remains skippable. */
+    assert(firewall_vts_optional_parse_read_status(0, 0) == 0);
+    assert(firewall_vts_optional_parse_read_status(1, 0) == 0);
+    assert(firewall_vts_optional_parse_read_status(0, EACCES) == EACCES);
+    assert(firewall_vts_optional_parse_read_status(0, -1) == EIO);
+}
+
 int
 main(void)
 {
@@ -68,7 +87,9 @@ main(void)
     test_empty_and_configured_translation_values();
     test_nvram_read_errors_never_become_missing_values();
     test_malformed_reader_results_are_rejected();
+    test_virtual_server_required_fields_fail_on_checked_read_errors();
+    test_virtual_server_optional_source_range_preserves_invalid_value_skip();
 
-    puts("Firewall virtual-server optional translation-port read policy: PASS");
+    puts("Firewall virtual-server read/translation-port policy: PASS");
     return 0;
 }

@@ -238,6 +238,33 @@ for signature, ruleset in (
     assert "portrange_conv(\"vts_lport_x\"" not in compact_emitter
 
 
+# Checked VTS conversion reads must abort an incomplete IPv4 table instead of
+# silently omitting an entry (which can fall through to the DMZ catch-all).
+# Invalid optional source-range syntax remains a distinct, legacy skip case.
+for signature in (
+    "include_vts_filter(FILE *fp, char *lan_ip",
+    "include_vts_nat(FILE *fp, int num_entries)",
+):
+    emitter = body(SOURCE, signature)
+    compact_emitter = "".join(emitter.split())
+    assert "errno=0;srcip=iprange_ex_conv(\"vts_srcip_x\",i);" in compact_emitter
+    assert "firewall_vts_optional_parse_read_status(srcip!=NULL,saved_errno)" in compact_emitter
+    assert "errno=0;proto=proto_conv(\"vts_proto_x\",i);" in compact_emitter
+    assert "errno=0;port=portrange_conv(\"vts_port_x\",i);" in compact_emitter
+    assert "errno=0;protono=portrange_conv(\"vts_protono_x\",i);" in compact_emitter
+    assert compact_emitter.count("firewall_vts_required_read_status(") == 3
+    assert compact_emitter.count("if(proto_status!=0)") >= 4
+    assert compact_emitter.count("errno=proto_status;return-1;") >= 4
+    assert "refusing incomplete IPv4 ruleset" in emitter
+assert "firewall_vts_required_read_status" in VTS_LPORT_POLICY
+assert "firewall_vts_optional_parse_read_status" in VTS_LPORT_POLICY
+for marker in (
+    "test_virtual_server_required_fields_fail_on_checked_read_errors",
+    "test_virtual_server_optional_source_range_preserves_invalid_value_skip",
+):
+    assert marker in VTS_LPORT_TEST and marker + "();" in VTS_LPORT_TEST
+
+
 # VPN server subnet data influences MASQUERADE routes and must be snapshotted
 # before opening the NAT rules file; backend errors must not become an empty pool.
 nat_builder = body(SOURCE, "ipt_nat_rules(char *man_if")
