@@ -45,6 +45,31 @@ test_multiline_allocator_preserves_format_and_blocks_ipparam(void)
 	assert(escaped == NULL);
 
 	assert(ppp_option_text_escape_alloc(
+		"debug \\151pparam attacker", &escaped) == -1);
+	assert(errno == EPERM);
+	assert(escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc(
+		"debug \\x69pparam attacker", &escaped) == -1);
+	assert(errno == EPERM);
+	assert(escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc(
+		"debug ippar\\141m attacker", &escaped) == -1);
+	assert(errno == EPERM);
+	assert(escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc(
+		"debug ip\\x70aram attacker", &escaped) == -1);
+	assert(errno == EPERM);
+	assert(escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc(
+		"debug i\\160aram attacker", &escaped) == -1);
+	assert(errno == EPERM);
+	assert(escaped == NULL);
+
+	assert(ppp_option_text_escape_alloc(
 		"debug \"ipparam\" attacker", &escaped) == -1);
 	assert(errno == EPERM);
 	assert(escaped == NULL);

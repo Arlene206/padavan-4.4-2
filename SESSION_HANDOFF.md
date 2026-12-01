@@ -107,6 +107,12 @@
 
 ## Active task
 
+### PPP custom-option parser — close encoded ipparam override
+
+- PPPD 2.4.7's actual \`getword()\` removes quote delimiters and decodes escaped characters, including up to three octal digits and up to two hexadecimal digits, before \`find_option()\` resolves the option name. The RC policy previously removed quotes and copied only the character immediately after backslash. Consequently user-supplied \`ppp_pppd\` text such as \`\\151pparam attacker\` or \`\\x69pparam attacker\` decoded to the protected \`ipparam\` token in pppd but passed the preflight check.
+- \`ppp_option_text_reject_ipparam()\` now decodes the same C escapes as PPPD 2.4.7 (including backslash-newline continuation) while comparing the token. New regression cases cover octal, hexadecimal, mixed literal/encoded constructions. The existing WAN-route and VPN-server workflows compile this GNU89-compatible test with sanitizers.
+- Exact WAN-route, VPN-server, AI, Process and XY-C1 Actions for the resulting source SHA are pending. Do not claim L3 until exact-source tests and XY-C1 Build/TRX/artifact succeed.
+
 ### USB modem physical-identity metadata reader — fail closed on unsafe records
 
 - `find_modem_node_by_usb_identity()` duplicated the metadata parser with `fopen()/fgets()`, bypassing `modem_node_file_read_identity_ex()`. The existing helper already pins the parent directory, opens with `openat(O_NOFOLLOW|O_NONBLOCK)`, checks regular-file ownership/mode/link count, caps the file size, validates the complete schema and bounds consecutive EINTR retries.
@@ -169,11 +175,10 @@
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and check Actions whose `head_sha` exactly equals it. Verify the USB modem workflow and the corrected HTTPD modem-staging step, along with Process, NVRAM, AI and XY-C1.
-2. The HTTPD run #46697595183 on `66acf84` failed at step 22 because the checker still expected `fopen(node_fname, "r")`; the actual modem C regression and USB source contract passed. This follow-up now requires `modem_node_file_read_identity_ex()` and asserts no stdio metadata reader. Confirm the exact-head rerun.
-3. The source XY-C1 run #46697595444 on `66acf84` was still in progress. Require Build XY-C1, TRX verification and artifact upload on the production-source commit before calling the USB modem slice L3 verified.
-4. DHCPv6 callback state-file I/O is already L3 VERIFIED on `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`; do not repeat that completed slice.
-5. Keep frozen backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify or delete it.
+1. Fetch live \`main\` and inspect exact-head Actions. For the PPP parser change, confirm both WAN route status and VPN server stability jobs run the updated octal/hex regressions; inspect any failures before claiming the encoded \`ipparam\` bypass closed.
+2. Recheck USB modem source SHA \`66acf84a3035812be001469ae00a4689887365f5\`: USB #46697595606, WAN #46697595475, Process inventory #46697595159, Process umbrella #46697595296, NVRAM #46697595208 and AI #46697595217 all PASS; HTTPD stale-checker failure #46697595183 was repaired by current main commit \`e39f24c587a9f06467fddf4fba9465abad739373\` and exact-head HTTPD #46698186224 PASS. XY-C1 #46697595444 on the source SHA was still at Build step 43 IN_PROGRESS (TRX 44/artifact 45 pending at last poll); require all three before USB L3.
+3. DHCPv6 callback state-file I/O is L3 VERIFIED on \`47ddd727504b8cf1a425ada7e8b9ef01f4131aaa\`; do not repeat that completed slice.
+4. Keep frozen backup \`backup/pre-plugin-overhaul-2026-11-14\` at \`72f4f157a084f8184b9597ca5bf334b8080e5807\`; never modify or delete it.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

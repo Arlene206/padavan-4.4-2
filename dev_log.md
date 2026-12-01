@@ -1,3 +1,11 @@
+## 2026-12-01 — Decode PPPD option escapes before blocking RC-owned ipparam
+
+- PPPD 2.4.7 \`getword()\` decodes octal (\`\\ddd\`) and hexadecimal (\`\\xhh\`) escapes in option names after removing quotes. The RC custom PPP option preflight only copied the next byte after backslash; this allowed a user option such as \`\\151pparam attacker\` (or \`\\x69pparam attacker\`) to be interpreted by pppd as the reserved \`ipparam\` option after passing validation.
+- The parser now mirrors PPPD 2.4.7 escape decoding for C escapes, octal/hex values and backslash-newline continuation while comparing the option token. Added regression cases for both encoded forms and mixed literal/encoded tokens. Existing WAN route and VPN server workflows compile this test with sanitizers.
+- Exact WAN-route, VPN-server, AI, Process and XY-C1 Actions on the resulting source SHA are pending; no L3 claim yet.
+
+---
+
 ## 2026-12-01 — Align HTTPD modem staging checker with shared metadata reader
 
 - USB modem WDM/NDIS workflow #46697595606 passed on source SHA `66acf84a3035812be001469ae00a4689887365f5`, including GNU89/ASan/UBSan tests and the updated USB identity source contract. WAN DHCP callback #46697595475, Process inventory #46697595159 and AI handoff #46697595217 also passed on that exact SHA.
