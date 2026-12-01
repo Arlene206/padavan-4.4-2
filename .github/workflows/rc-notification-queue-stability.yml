@@ -20,6 +20,8 @@ on:
       - "trunk/user/shared/src/tests/rc_notify_queue.c"
       - "trunk/user/shared/src/notify_rc.h"
       - "trunk/user/shared/src/tests/notify_rc_status.c"
+      - "trunk/user/rc/src/conntrack_flush_policy.h"
+      - "trunk/user/rc/src/tests/conntrack_flush_policy.c"
   pull_request:
     paths:
       - ".github/workflows/rc-notification-queue-stability.yml"
@@ -73,6 +75,14 @@ jobs:
             trunk/user/shared/src/tests/notify_rc_status.c \
             -o /tmp/notify-rc-status
           /tmp/notify-rc-status
+      - name: Compile and run gated conntrack flush policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/conntrack_flush_policy.c \
+            -o /tmp/conntrack-flush-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/conntrack-flush-policy
       - name: Compile and run optional daemon tri-state stop postcondition regression
         run: |
           set -eu
@@ -102,6 +112,8 @@ jobs:
           sshd_policy = Path("trunk/user/rc/src/sshd_daemon_policy.h").read_text()
           sshd_test = Path("trunk/user/rc/src/tests/sshd_daemon_policy.c").read_text()
           policy = Path("trunk/user/rc/src/rc_notify_batch_policy.h").read_text()
+          conntrack_policy = Path("trunk/user/rc/src/conntrack_flush_policy.h").read_text()
+          conntrack_test = Path("trunk/user/rc/src/tests/conntrack_flush_policy.c").read_text()
           test = Path("trunk/user/rc/src/tests/rc_notify_batch_policy.c").read_text()
           init = Path("trunk/user/rc/src/init.c").read_text()
           notify = Path("trunk/user/shared/src/notify_rc.c").read_text()
@@ -137,6 +149,24 @@ jobs:
           assert "rc_notify_merge_action_result" in policy
           assert "operation_status != 0" in policy
           assert "rc_notify_merge_action_result(0, EBUSY) == -1" in test
+
+          netfilter_event = function_body(
+              handler, "else if (strcmp(entry->d_name, RCN_RESTART_NETFILTER) == 0)")
+          assert "nat_module_status = reload_nat_modules();" in netfilter_event
+          assert "firewall_status = restart_firewall();" in netfilter_event
+          flush_gate_call = "rc_conntrack_flush_should_run(router_mode_status,"
+          assert flush_gate_call in netfilter_event
+          assert netfilter_event.index(flush_gate_call) < netfilter_event.index(
+              "flush_conntrack_table(NULL)")
+          flush_gate = function_body(
+              conntrack_policy, "rc_conntrack_flush_should_run(")
+          assert "router_mode_status == 0" in flush_gate
+          assert "nat_modules_status == 0" in flush_gate
+          assert "firewall_status == 0" in flush_gate
+          assert "test_conntrack_flush_requires_complete_netfilter_restart();" in conntrack_test
+          assert "rc_conntrack_flush_should_run(EIO, 0, 0)" in conntrack_test
+          assert "rc_conntrack_flush_should_run(0, EACCES, 0)" in conntrack_test
+          assert "rc_conntrack_flush_should_run(0, 0, EIO)" in conntrack_test
           assert "rc_notify_merge_action_result(0, 256) == -1" in test
 
           retry_flag = function_body(policy, "rc_notify_hotplug_retry_flag(")
@@ -431,6 +461,8 @@ jobs:
               "trunk/user/shared/src/tests/rc_notify_queue.c",
               "trunk/user/shared/src/notify_rc.h",
               "trunk/user/shared/src/tests/notify_rc_status.c",
+              "trunk/user/rc/src/conntrack_flush_policy.h",
+              "trunk/user/rc/src/tests/conntrack_flush_policy.c",
           )
           filters = workflow.split("jobs:", 1)[0]
           push_filters, pr_filters = filters.split("  pull_request:", 1)

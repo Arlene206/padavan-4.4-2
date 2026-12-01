@@ -1,3 +1,12 @@
+## 2026-12-01 — Preserve conntrack sessions when netfilter refresh fails
+
+- `RCN_RESTART_NETFILTER` previously called `flush_conntrack_table(NULL)` unconditionally, including when `update_router_mode()` failed and the NAT/firewall rebuild was skipped. It also flushed after failed NAT-helper reconciliation or failed `restart_firewall()`.
+- `restart_firewall()` returns nonzero when the core rebuild or independent UPnP refresh fails. The core restore transaction aborts through `firewall_restore_transaction_abort()` on a failed table apply, restoring changed tables in reverse order when rollback operations succeed. Flushing conntrack in that state destroys connections that still belong to the restored ruleset.
+- Added `rc_conntrack_flush_should_run()`; the PID 1 notification handler now flushes only when router-mode refresh, NAT-helper reload and firewall restart all return success. Failure paths preserve the first error and log that the destructive flush was skipped. The existing conntrack GNU89 test now covers success and each positive/negative failure status; the notification workflow runs it under ASan/UBSan and asserts production call ordering.
+- Source parent: `94066a30ad349dc1d3fdda2dc4040cd979362ef1`. Exact-SHA notification regression and XY-C1 firmware validation are pending at commit creation. No local compiler/test or physical-router L4 result is claimed.
+
+---
+
 ## 2026-11-30 — Restore the mandatory active handoff checkpoint contract
 
 - Exact AI handoff documentation run #46551587392 on `d9f6feacd4b562442a10761573e376da68b3da30` failed because the newly promoted active handoff omitted the required end-of-session accuracy-checkpoint rule. The historical record still had the rule, but the validator requires it in the current active checkpoint.

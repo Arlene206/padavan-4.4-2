@@ -13,8 +13,21 @@ static void reset(int result)
 {
 	calls = 0; status = result; path_written = NULL; value_written = NULL;
 }
+static void
+test_conntrack_flush_requires_complete_netfilter_restart(void)
+{
+	assert(rc_conntrack_flush_should_run(0, 0, 0));
+	assert(!rc_conntrack_flush_should_run(EIO, 0, 0));
+	assert(!rc_conntrack_flush_should_run(0, EACCES, 0));
+	assert(!rc_conntrack_flush_should_run(0, 0, EIO));
+	assert(!rc_conntrack_flush_should_run(-1, 0, 0));
+	assert(!rc_conntrack_flush_should_run(0, -1, 0));
+	assert(!rc_conntrack_flush_should_run(0, 0, -1));
+}
+
 int main(void)
 {
+	test_conntrack_flush_requires_complete_netfilter_restart();
 	reset(0);
 	assert(rc_conntrack_flush_apply("192.0.2.7", fake_write) == 0);
 	assert(calls == 1 && strcmp(path_written, "/proc/net/nf_conntrack") == 0);

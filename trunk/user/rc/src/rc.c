@@ -64,6 +64,7 @@ extern int mtk_esw_node_status(void);
 #include "wireless_module_load_policy.h"
 #include "vpn_server_lifecycle_lock.h"
 #include "rc_notify_batch_policy.h"
+#include "conntrack_flush_policy.h"
 #include "firmware_update_stop_policy.h"
 #include "service_wait_policy.h"
 #include "init_router_result_policy.h"
@@ -3154,24 +3155,42 @@ handle_notifications(void)
 		else if (strcmp(entry->d_name, RCN_RESTART_NETFILTER) == 0)
 		{
 			int conntrack_status;
+			int nat_module_status = 0;
+			int firewall_status = 0;
 			int router_mode_status = update_router_mode();
 
 			if (router_mode_status == 0) {
+				nat_module_status = reload_nat_modules();
 				action_result = rc_notify_merge_action_result(
-					action_result, reload_nat_modules());
+					action_result, nat_module_status);
+				firewall_status = restart_firewall();
 				action_result = rc_notify_merge_action_result(
-					action_result, restart_firewall());
+					action_result, firewall_status);
 			} else {
 				logmessage(LOGNAME,
 					   "skipping NAT/firewall reload because router-mode NVRAM refresh failed (status=%d)",
 					   router_mode_status);
-				action_result = rc_notify_merge_action_result(action_result, -1);
+				action_result = rc_notify_merge_action_result(action_result, router_mode_status);
 			}
-			conntrack_status = flush_conntrack_table(NULL);
-			if (conntrack_status != 0)
-				logmessage(LOGNAME, "conntrack flush after netfilter restart failed (status=%d)",
-					   conntrack_status);
-			action_result = rc_notify_merge_action_result(action_result, conntrack_status);
+
+			/*
+			 * Conntrack entries are invalidated only after a complete mode,
+			 * helper-module and firewall refresh. A failed core ruleset apply
+			 * restores prior tables; flushing then would destroy sessions
+			 * that still belong to the restored ruleset.
+			 */
+			if (rc_conntrack_flush_should_run(router_mode_status,
+						  nat_module_status, firewall_status)) {
+				conntrack_status = flush_conntrack_table(NULL);
+				if (conntrack_status != 0)
+					logmessage(LOGNAME, "conntrack flush after netfilter restart failed (status=%d)",
+						   conntrack_status);
+				action_result = rc_notify_merge_action_result(action_result, conntrack_status);
+			} else {
+				logmessage(LOGNAME,
+					   "skipping conntrack flush after incomplete netfilter refresh (mode=%d, NAT modules=%d, firewall=%d)",
+					   router_mode_status, nat_module_status, firewall_status);
+			}
 		}
 		else if (strcmp(entry->d_name, RCN_RESTART_FIREWALL) == 0)
 		{
