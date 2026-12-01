@@ -4,6 +4,7 @@ ipt_n="iptables -t nat"
 #adbyby_dir="/tmp/adbyby"
 PROG_PATH="/tmp/adbyby"
 DATA_PATH="$PROG_PATH/data"
+ADBYBY_STORAGE_DIR="/etc/storage"
 ADBYBY_CA_BUNDLE="/etc/ssl/certs/ca-certificates.crt"
 ADBYBY_DNSMASQ_AD_DIR="/etc/storage/dnsmasq-adbyby.d"
 ADBYBY_ANTI_AD_FILE="$ADBYBY_DNSMASQ_AD_DIR/anti-ad-for-dnsmasq.conf"
@@ -728,6 +729,138 @@ adbyby_discard_private_stage_dir()
 	fi
 }
 
+adbyby_recover_custom_config_transaction()
+{
+	adbyby_custom_marker="$PROG_PATH/.custom-config-transaction"
+	if [ ! -e "$adbyby_custom_marker" ] && [ ! -L "$adbyby_custom_marker" ]; then return 0; fi
+	[ -f "$adbyby_custom_marker" ] && [ ! -L "$adbyby_custom_marker" ] && [ -r "$adbyby_custom_marker" ] || return 1
+	adbyby_custom_uid=$(id -u) || return 1
+	adbyby_custom_info=$(stat -c '%u %a %h' "$adbyby_custom_marker") || return 1
+	set -- $adbyby_custom_info
+	[ "$#" -eq 3 ] && [ "$1" = "$adbyby_custom_uid" ] && [ "$2" = 600 ] && [ "$3" = 1 ] || return 1
+	adbyby_custom_stage=$(cat "$adbyby_custom_marker") || return 1
+	case "$adbyby_custom_stage" in "$PROG_PATH"/.adbyby-custom-config.*) ;; *) return 1 ;; esac
+	adbyby_custom_suffix=$(basename "$adbyby_custom_stage" | sed 's/^\.adbyby-custom-config\.//') || return 1
+	case "$adbyby_custom_suffix" in *.*.*) return 1 ;; *.*) ;; *) return 1 ;; esac
+	adbyby_custom_pid=$(printf '%s\n' "$adbyby_custom_suffix" | cut -d. -f1) || return 1
+	adbyby_custom_attempt=$(printf '%s\n' "$adbyby_custom_suffix" | cut -d. -f2) || return 1
+	case "$adbyby_custom_pid" in ''|0*|*[!0123456789]*) return 1 ;; esac
+	case "$adbyby_custom_attempt" in 0|[1-9]|[12][0-9]|3[01]) ;; *) return 1 ;; esac
+	[ -d "$adbyby_custom_stage" ] && [ ! -L "$adbyby_custom_stage" ] || return 1
+	adbyby_custom_info=$(stat -c '%u %a' "$adbyby_custom_stage") || return 1
+	set -- $adbyby_custom_info
+	[ "$#" -eq 2 ] && [ "$1" = "$adbyby_custom_uid" ] && [ "$2" = 700 ] || return 1
+	for adbyby_custom_name in rules.txt blockip.conf adblack.conf adesc.conf adhost.conf; do
+		adbyby_custom_state_file="$adbyby_custom_stage/$adbyby_custom_name.state"
+		[ -f "$adbyby_custom_state_file" ] && [ ! -L "$adbyby_custom_state_file" ] || return 1
+		adbyby_custom_state=$(cat "$adbyby_custom_state_file") || return 1
+		adbyby_custom_target="$PROG_PATH/$adbyby_custom_name"
+		if [ -e "$adbyby_custom_target" ] || [ -L "$adbyby_custom_target" ]; then
+			[ -f "$adbyby_custom_target" ] && [ ! -L "$adbyby_custom_target" ] || return 1
+		fi
+		case "$adbyby_custom_state" in
+			present)
+				adbyby_custom_backup="$adbyby_custom_stage/$adbyby_custom_name.previous"
+				[ -f "$adbyby_custom_backup" ] && [ ! -L "$adbyby_custom_backup" ] || return 1
+				adbyby_custom_restore="$adbyby_custom_stage/$adbyby_custom_name.restore"
+				if [ -e "$adbyby_custom_restore" ] || [ -L "$adbyby_custom_restore" ]; then
+					[ -f "$adbyby_custom_restore" ] && [ ! -L "$adbyby_custom_restore" ] || return 1
+					rm -f "$adbyby_custom_restore" || return 1
+				fi
+				cp -p "$adbyby_custom_backup" "$adbyby_custom_restore" || return 1
+				mv -f "$adbyby_custom_restore" "$adbyby_custom_target" || return 1
+				;;
+			absent)
+				if [ -e "$adbyby_custom_target" ] || [ -L "$adbyby_custom_target" ]; then
+					rm -f "$adbyby_custom_target" || return 1
+				fi
+				;;
+			*) return 1 ;;
+		esac
+	done
+	rm -f "$adbyby_custom_marker" || return 1
+	if rm -rf "$adbyby_custom_stage"; then
+		if [ "$ADBYBY_PRIVATE_STAGE_DIR" = "$adbyby_custom_stage" ]; then ADBYBY_PRIVATE_STAGE_DIR=""; fi
+	else
+		logger -t "adbyby" "自定义规则事务已恢复，但暂存目录清理失败。"
+	fi
+	return 0
+}
+
+adbyby_prepare_custom_config_files()
+(
+	umask 077
+	[ -d "$PROG_PATH" ] && [ ! -L "$PROG_PATH" ] || return 1
+	[ -d "$ADBYBY_STORAGE_DIR" ] && [ ! -L "$ADBYBY_STORAGE_DIR" ] || return 1
+	if ! adbyby_recover_custom_config_transaction; then
+		logger -t "adbyby" "存在未完成的自定义规则事务且无法安全恢复；拒绝继续。"
+		return 1
+	fi
+	adbyby_create_private_stage_dir "$PROG_PATH" .adbyby-custom-config || return 1
+	adbyby_custom_stage_dir="$ADBYBY_PRIVATE_STAGE_DIR"
+	adbyby_custom_marker="$PROG_PATH/.custom-config-transaction"
+	adbyby_custom_keep_stage=0
+	trap '
+		adbyby_custom_exit_status=$?
+		trap - 0 HUP INT TERM
+		if [ -e "$adbyby_custom_marker" ] || [ -L "$adbyby_custom_marker" ]; then
+			if ! adbyby_recover_custom_config_transaction; then
+				adbyby_custom_keep_stage=1
+				logger -t "adbyby" "自定义规则事务回滚失败，保留恢复日志和备份。"
+			fi
+		fi
+		if [ "$adbyby_custom_keep_stage" -eq 0 ] && [ -n "$adbyby_custom_stage_dir" ]; then
+			if rm -rf "$adbyby_custom_stage_dir"; then
+				if [ "$ADBYBY_PRIVATE_STAGE_DIR" = "$adbyby_custom_stage_dir" ]; then ADBYBY_PRIVATE_STAGE_DIR=""; fi
+			else
+				logger -t "adbyby" "自定义规则暂存目录清理失败。"
+			fi
+		fi
+		exit "$adbyby_custom_exit_status"
+	' 0
+	trap 'exit 1' HUP INT TERM
+	for adbyby_custom_name in rules.txt blockip.conf adblack.conf adesc.conf adhost.conf; do
+		case "$adbyby_custom_name" in
+			rules.txt) adbyby_custom_input="$ADBYBY_STORAGE_DIR/adbyby_rules.sh" ;;
+			blockip.conf) adbyby_custom_input="$ADBYBY_STORAGE_DIR/adbyby_blockip.sh" ;;
+			adblack.conf) adbyby_custom_input="$ADBYBY_STORAGE_DIR/adbyby_adblack.sh" ;;
+			adesc.conf) adbyby_custom_input="$ADBYBY_STORAGE_DIR/adbyby_adesc.sh" ;;
+			adhost.conf) adbyby_custom_input="$ADBYBY_STORAGE_DIR/adbyby_adhost.sh" ;;
+		esac
+		[ -f "$adbyby_custom_input" ] && [ ! -L "$adbyby_custom_input" ] && [ -r "$adbyby_custom_input" ] || return 1
+		adbyby_custom_uncommented="$adbyby_custom_stage_dir/$adbyby_custom_name.uncommented"
+		adbyby_custom_next="$adbyby_custom_stage_dir/$adbyby_custom_name.next"
+		if grep -v '^!' "$adbyby_custom_input" > "$adbyby_custom_uncommented"; then :; else
+			adbyby_custom_filter_status=$?
+			[ "$adbyby_custom_filter_status" -eq 1 ] || return "$adbyby_custom_filter_status"
+		fi
+		if grep -v '^$' "$adbyby_custom_uncommented" > "$adbyby_custom_next"; then :; else
+			adbyby_custom_filter_status=$?
+			[ "$adbyby_custom_filter_status" -eq 1 ] || return "$adbyby_custom_filter_status"
+		fi
+		chmod 0644 "$adbyby_custom_next" || return 1
+		adbyby_custom_target="$PROG_PATH/$adbyby_custom_name"
+		if [ -e "$adbyby_custom_target" ] || [ -L "$adbyby_custom_target" ]; then
+			[ -f "$adbyby_custom_target" ] && [ ! -L "$adbyby_custom_target" ] || return 1
+			adbyby_custom_links=$(stat -c '%h' "$adbyby_custom_target") || return 1
+			[ "$adbyby_custom_links" = 1 ] || return 1
+			cp -p "$adbyby_custom_target" "$adbyby_custom_stage_dir/$adbyby_custom_name.previous" || return 1
+			printf 'present\n' > "$adbyby_custom_stage_dir/$adbyby_custom_name.state" || return 1
+		else
+			printf 'absent\n' > "$adbyby_custom_stage_dir/$adbyby_custom_name.state" || return 1
+		fi
+	done
+	[ ! -e "$adbyby_custom_marker" ] && [ ! -L "$adbyby_custom_marker" ] || return 1
+	printf '%s\n' "$adbyby_custom_stage_dir" > "$adbyby_custom_stage_dir/marker.next" || return 1
+	chmod 0600 "$adbyby_custom_stage_dir/marker.next" || return 1
+	mv -f "$adbyby_custom_stage_dir/marker.next" "$adbyby_custom_marker" || return 1
+	for adbyby_custom_name in rules.txt blockip.conf adblack.conf adesc.conf adhost.conf; do
+		mv -f "$adbyby_custom_stage_dir/$adbyby_custom_name.next" "$PROG_PATH/$adbyby_custom_name" || return $?
+	done
+	rm -f "$adbyby_custom_marker" || return 1
+	return 0
+)
+
 adbyby_restore_managed_rule_file()
 {
 	local adbyby_restore_name="$1"
@@ -1093,11 +1226,10 @@ add_rules()
 	#nvram set adbyby_rules=`grep -v '^!' /tmp/adbyby/data/rules.txt | wc -l`
 
 	#nvram set adbyby_utime=`cat /tmp/adbyby.updated 2>/dev/null`
-	grep -v '^!' /etc/storage/adbyby_rules.sh | grep -v "^$" > $PROG_PATH/rules.txt
-	grep -v '^!' /etc/storage/adbyby_blockip.sh | grep -v "^$" > $PROG_PATH/blockip.conf
-	grep -v '^!' /etc/storage/adbyby_adblack.sh | grep -v "^$" > $PROG_PATH/adblack.conf
-	grep -v '^!' /etc/storage/adbyby_adesc.sh | grep -v "^$" > $PROG_PATH/adesc.conf
-	grep -v '^!' /etc/storage/adbyby_adhost.sh | grep -v "^$" > $PROG_PATH/adhost.conf
+	if ! adbyby_prepare_custom_config_files; then
+		logger -t "adbyby" "自定义规则文件读取或发布失败，拒绝继续启动。"
+		return 1
+	fi
 	logger -t "adbyby" "正在处理规则..."
 	if ! adbyby_prepare_user_rules; then
 		logger -t "adbyby" "第三方规则无法安全更新且没有可用缓存，停止规则处理。"

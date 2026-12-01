@@ -16,6 +16,7 @@ LIFECYCLE_TEST = ROOT / "trunk/user/adbyby/tests/lifecycle_lock.sh"
 STOP_TEST = ROOT / "trunk/user/adbyby/tests/adbyby_stop_postcondition.sh"
 RULES_TEST = ROOT / "trunk/user/adbyby/tests/rules_download.sh"
 EXTERNAL_TEST = ROOT / "trunk/user/adbyby/tests/external_downloads.sh"
+CUSTOM_CONFIG_TEST = ROOT / "trunk/user/adbyby/tests/custom_config_transaction.sh"
 ANTI_AD_TEST = ROOT / "trunk/user/adbyby/tests/anti_ad_download.sh"
 HOST_LIST_TEST = ROOT / "trunk/user/adbyby/tests/host_list_download.sh"
 HOST_DEFAULT = ROOT / "trunk/user/adbyby/adbyby_host.sh"
@@ -54,6 +55,7 @@ service = SERVICE.read_text(encoding="utf-8")
 lifecycle_test = LIFECYCLE_TEST.read_text(encoding="utf-8")
 stop_test = STOP_TEST.read_text(encoding="utf-8")
 rules_test = RULES_TEST.read_text(encoding="utf-8")
+custom_config_test = CUSTOM_CONFIG_TEST.read_text(encoding="utf-8")
 external_test = EXTERNAL_TEST.read_text(encoding="utf-8")
 anti_ad_test = ANTI_AD_TEST.read_text(encoding="utf-8")
 host_list_test = HOST_LIST_TEST.read_text(encoding="utf-8")
@@ -75,6 +77,11 @@ valid_url = function_body(source, "adbyby_valid_https_url")
 valid_md5 = function_body(source, "adbyby_valid_md5")
 md5_file = function_body(source, "adbyby_md5_file")
 manifest_digest = function_body(source, "adbyby_manifest_digest")
+custom_recovery = function_body(source, "adbyby_recover_custom_config_transaction")
+custom_prepare_match = re.search(r"(?ms)^adbyby_prepare_custom_config_files\(\)[ \t]*\n\((.*?)^\)", source)
+if not custom_prepare_match:
+    fail("missing subshell function adbyby_prepare_custom_config_files()")
+custom_prepare = custom_prepare_match.group(1)
 download_https = function_body(source, "adbyby_download_https_200")
 add_rules = function_body(source, "add_rules")
 user_cache = function_body(source, "adbyby_user_rules_cache_is_usable")
@@ -115,6 +122,25 @@ if not restart_match:
     fail("missing C function int restart_adbyby(void)")
 restart_adbyby = restart_match.group(1)
 
+require("adbyby_prepare_custom_config_files" in add_rules and "grep -v" not in add_rules and
+        "return 1" in add_rules,
+        "add_rules must publish local rule inputs through the checked configuration transaction")
+require("ADBYBY_STORAGE_DIR" in source and "adbyby_create_private_stage_dir" in custom_prepare and
+        "grep -v '^!'" in custom_prepare and "grep -v '^$'" in custom_prepare and
+        "adbyby_custom_filter_status" in custom_prepare,
+        "custom configs must filter each storage input in private staging and distinguish no-match from hard errors")
+require(".custom-config-transaction" in custom_prepare and ".previous" in custom_prepare and
+        "adbyby_recover_custom_config_transaction" in custom_prepare and
+        "mv -f" in custom_prepare and "cp -p" in custom_recovery and
+        "absent)" in custom_recovery,
+        "five custom rule outputs need journaled rollback and interrupted-transaction recovery")
+for marker in ("first grep failure was accepted", "second grep failure was accepted",
+               "publication rename failure was accepted", "interrupted transaction recovery failed",
+               "assert_outputs_unchanged", "comment-only input was not accepted as empty"):
+    require(marker in custom_config_test, f"custom config transaction regression omits {marker}")
+require("custom_config_transaction.sh" in workflow and
+        "sh trunk/user/adbyby/tests/custom_config_transaction.sh" in workflow,
+        "Adbyby workflow must run the custom config transaction regression")
 require('case "$adbyby_enable" in' in refresh_nvram_state and
         "''|0|1)" in refresh_nvram_state and
         "Invalid adbyby_enable selector; refusing to change service state." in refresh_nvram_state and

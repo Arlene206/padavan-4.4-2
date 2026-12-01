@@ -25,6 +25,7 @@ on:
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/adbyby/tests/firewall_snapshot.sh"
       - "trunk/user/adbyby/tests/ip_rule_nvram_preflight.sh"
+      - "trunk/user/adbyby/tests/custom_config_transaction.sh"
       - "scripts/check_adbyby_hosts_config.py"
   pull_request:
     paths:
@@ -50,6 +51,7 @@ on:
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/adbyby/tests/firewall_snapshot.sh"
       - "trunk/user/adbyby/tests/ip_rule_nvram_preflight.sh"
+      - "trunk/user/adbyby/tests/custom_config_transaction.sh"
       - "scripts/check_adbyby_hosts_config.py"
 
 permissions:
@@ -84,5 +86,7 @@ jobs:
           sh trunk/user/adbyby/tests/host_list_download.sh
           sh trunk/user/adbyby/tests/firewall_snapshot.sh
           sh trunk/user/adbyby/tests/ip_rule_nvram_preflight.sh
+          sh -n trunk/user/adbyby/tests/custom_config_transaction.sh
+          sh trunk/user/adbyby/tests/custom_config_transaction.sh
       - name: Verify Adbyby managed-entry source and workflow contracts
         run: python3 scripts/check_adbyby_hosts_config.py
