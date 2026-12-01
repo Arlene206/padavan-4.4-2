@@ -1803,8 +1803,9 @@ jobs:
           assert '#include "vsf_ptrace_wait_policy.h"' in source
           launch_error = launch[launch.index("if (ret == -1)"):
                                launch.index("else if (ret != p_sandbox->pid)")]
-          assert "vsf_ptrace_wait_error_forgets_child((int) ret, wait_errno, &p_sandbox->pid)" in launch_error
-          assert launch_error.index("vsf_ptrace_wait_error_forgets_child(") < launch_error.index("goto kill_out;")
+          launch_error_contract = " ".join(launch_error.split())
+          assert "vsf_ptrace_wait_error_forgets_child((int) ret, wait_errno, &p_sandbox->pid)" in launch_error_contract
+          assert launch_error_contract.index("vsf_ptrace_wait_error_forgets_child(") < launch_error_contract.index("goto kill_out;")
           launch_terminal = launch[launch.index("if (!WIFSTOPPED(status))"):
                                    launch.index("if (WSTOPSIG(status) != SIGSTOP)")]
           assert "vsf_ptrace_wait_status_forgets_child((int) ret, status, &p_sandbox->pid)" in " ".join(launch_terminal.split())
