@@ -12,6 +12,9 @@ struct pppd_probe_fixture {
 	unsigned int wait_seconds[PROCESS_PRESENCE_START_PROBE_ATTEMPTS];
 	unsigned int presence_calls;
 	unsigned int wait_calls;
+	unsigned int rollback_calls;
+	int rollback_result;
+	int rollback_errno;
 };
 
 static enum process_presence
@@ -39,6 +42,18 @@ fixture_pppd_wait(unsigned int seconds, void *opaque)
 		return EIO;
 	fixture->wait_seconds[index] = seconds;
 	return fixture->wait_results[index];
+}
+
+static int
+fixture_pppd_rollback(void *opaque)
+{
+	struct pppd_probe_fixture *fixture =
+		(struct pppd_probe_fixture *)opaque;
+
+	fixture->rollback_calls++;
+	if (fixture->rollback_result < 0)
+		errno = fixture->rollback_errno;
+	return fixture->rollback_result;
 }
 
 static void
@@ -142,6 +157,100 @@ test_invalid_process_state_is_not_treated_as_running(void)
 	assert(failure_status == EIO);
 }
 
+
+static void
+test_start_failure_rolls_back_once_and_preserves_original_status(void)
+{
+	struct pppd_probe_fixture fixture;
+	int failure_status = 0, rollback_status = 0;
+	unsigned int i;
+
+	/* An absent detached process times out; failed cleanup must not mask it. */
+	memset(&fixture, 0, sizeof(fixture));
+	for (i = 0; i < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; ++i)
+		fixture.states[i] = PROCESS_PRESENCE_ABSENT;
+	fixture.rollback_result = EBUSY;
+	errno = 0;
+	assert(vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
+		fixture_pppd_presence, fixture_pppd_wait, fixture_pppd_rollback,
+		&fixture, &failure_status, &rollback_status) == -1);
+	assert(failure_status == ETIMEDOUT);
+	assert(rollback_status == EBUSY);
+	assert(fixture.rollback_calls == 1U);
+	assert(errno == ETIMEDOUT);
+
+	/* UNKNOWN identity also triggers one rollback and keeps scan errno. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_UNKNOWN;
+	fixture.scan_errors[0] = EACCES;
+	fixture.rollback_result = -1;
+	fixture.rollback_errno = EBUSY;
+	failure_status = 0;
+	rollback_status = 0;
+	errno = 0;
+	assert(vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
+		fixture_pppd_presence, fixture_pppd_wait, fixture_pppd_rollback,
+		&fixture, &failure_status, &rollback_status) == -1);
+	assert(failure_status == EACCES);
+	assert(rollback_status == EBUSY);
+	assert(fixture.rollback_calls == 1U);
+	assert(errno == EACCES);
+
+	/* A failed initial wait is also post-launch failure and must roll back. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.wait_results[0] = EINTR;
+	fixture.rollback_result = 0;
+	failure_status = 0;
+	rollback_status = -1;
+	errno = 0;
+	assert(vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
+		fixture_pppd_presence, fixture_pppd_wait, fixture_pppd_rollback,
+		&fixture, &failure_status, &rollback_status) == -1);
+	assert(failure_status == EINTR);
+	assert(rollback_status == 0);
+	assert(fixture.rollback_calls == 1U);
+	assert(errno == EINTR);
+}
+
+static void
+test_running_identity_does_not_trigger_rollback(void)
+{
+	struct pppd_probe_fixture fixture;
+	int failure_status = -1, rollback_status = -1;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.states[0] = PROCESS_PRESENCE_RUNNING;
+	assert(vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
+		fixture_pppd_presence, fixture_pppd_wait, fixture_pppd_rollback,
+		&fixture, &failure_status, &rollback_status) == 0);
+	assert(failure_status == 0);
+	assert(rollback_status == 0);
+	assert(fixture.rollback_calls == 0U);
+}
+
+static void
+test_invalid_rollback_arguments_fail_without_invoking_cleanup(void)
+{
+	struct pppd_probe_fixture fixture;
+	int failure_status = 0, rollback_status = 0;
+
+	memset(&fixture, 0, sizeof(fixture));
+	assert(vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
+		fixture_pppd_presence, fixture_pppd_wait, NULL, &fixture,
+		&failure_status, &rollback_status) == -1);
+	assert(failure_status == EINVAL);
+	assert(rollback_status == 0);
+	assert(fixture.rollback_calls == 0U);
+	assert(errno == EINVAL);
+
+	assert(vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
+		fixture_pppd_presence, fixture_pppd_wait, fixture_pppd_rollback,
+		&fixture, NULL, &rollback_status) == -1);
+	assert(rollback_status == 0);
+	assert(fixture.rollback_calls == 0U);
+	assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
@@ -150,6 +259,9 @@ main(void)
 	test_unknown_identity_fails_closed_with_errno();
 	test_wait_error_and_invalid_arguments_fail_closed();
 	test_invalid_process_state_is_not_treated_as_running();
-	puts("VPN client detached pppd identity readiness regression: PASS");
+	test_start_failure_rolls_back_once_and_preserves_original_status();
+	test_running_identity_does_not_trigger_rollback();
+	test_invalid_rollback_arguments_fail_without_invoking_cleanup();
+	puts("VPN client detached pppd identity/readiness rollback regression: PASS");
 	return 0;
 }

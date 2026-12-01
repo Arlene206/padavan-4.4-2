@@ -55,6 +55,7 @@
 #define VPNC_PPP_DW_SCRIPT	"/tmp/ppp/ip-down.vpnc"
 
 static int xl2tpd_killed_vpnc = 0;
+static int stop_vpn_client_ppp(int stop_xl2tpd);
 
 static int
 control_xl2tpd(const char *cmd, const char *lac)
@@ -405,11 +406,30 @@ vpn_client_pppd_start_wait(unsigned int seconds, void *context)
 }
 
 static int
+vpn_client_pppd_start_rollback(void *context)
+{
+	const char *pidfile = (const char *)context;
+	int stop_status;
+
+	if (!pidfile || strcmp(pidfile, VPNC_PPP_LINK_PIDFILE) != 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	stop_status = stop_vpn_client_ppp(0);
+	if (stop_status == 0)
+		return 0;
+	if (stop_status > 0)
+		return stop_status;
+	return errno > 0 ? errno : EIO;
+}
+
+static int
 start_vpn_client_locked(void)
 {
 	FILE *fp;
 	int i_type, i_mppe, i_auth, xl2tpd_status, saved_errno, cleanup_status;
 	int scan_error, pppd_wait_status, pppd_launch_status;
+	int pppd_rollback_status;
 	enum process_presence pppd_state;
 	struct vpn_client_start_config config;
 	char *vpnc_opt;
@@ -630,11 +650,17 @@ start_vpn_client_locked(void)
 			errno = saved_errno;
 			return pppd_launch_status;
 		}
-		if (vpn_client_pppd_start_policy_wait_for_identity(
+		if (vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
 			    vpn_client_pppd_start_identity,
 			    vpn_client_pppd_start_wait,
-			    (void *)VPNC_PPP_LINK_PIDFILE, &pppd_wait_status) != 0) {
+			    vpn_client_pppd_start_rollback,
+			    (void *)VPNC_PPP_LINK_PIDFILE, &pppd_wait_status,
+			    &pppd_rollback_status) != 0) {
 			saved_errno = pppd_wait_status > 0 ? pppd_wait_status : EIO;
+			if (pppd_rollback_status != 0)
+				logmessage(VPNC_LOG_NAME,
+					   "pppd startup rollback incomplete (status=%d)",
+					   pppd_rollback_status);
 			logmessage(VPNC_LOG_NAME,
 				   "pppd did not reach confirmed running state (errno=%d)",
 				   saved_errno);

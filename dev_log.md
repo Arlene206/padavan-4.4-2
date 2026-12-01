@@ -1,3 +1,10 @@
+## 2026-12-01 — Roll back detached PPTP pppd after readiness failure
+
+- The detached PPTP startup added in `b32ca8792e590b87416207cbe44090e31cfecfaf` verified the link PID/start-time identity but returned immediately when readiness timed out, process inventory was UNKNOWN, or the probe wait failed. A detached pppd could therefore remain running after startup reported failure.
+- Added `vpn_client_pppd_start_policy_wait_for_identity_with_rollback()`: on any post-launch readiness failure it invokes a callback exactly once, preserves the original failure status/errno, and reports rollback status separately. The production callback validates the exact configured link PID-file context and uses only `stop_vpn_client_ppp(0)`; that existing path validates process PID/start-time identity before signalling.
+- Host regression covers timeout with failed cleanup, UNKNOWN with rollback failure, wait interruption rollback, successful RUNNING confirmation without rollback, and invalid callback inputs without cleanup. Exact-head Actions pending after commit; hardware L4 NOT VERIFIED.
+
+---
 ## 2026-12-01 — Rebuild malformed handoff checkpoint section
 
 - AI handoff #46612444018 on `5e5bbd51d15a351a88f968e765de2893cdef5737` and #46612806815 on `b6d595c2530ccece035309c795280393259a96ba` failed because a prior splice duplicated the verification heading and truncated the mandatory checkpoint heading.

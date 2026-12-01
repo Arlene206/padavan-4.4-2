@@ -65,4 +65,44 @@ vpn_client_pppd_start_policy_wait_for_identity(
 	return -1;
 }
 
+
+/* Rollback callback returns zero on success, nonzero when cleanup is incomplete. */
+typedef int (*vpn_client_pppd_rollback_fn)(void *context);
+
+static inline int
+vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
+	vpn_client_pppd_presence_fn presence_fn,
+	vpn_client_pppd_wait_fn wait_fn,
+	vpn_client_pppd_rollback_fn rollback_fn,
+	void *context, int *failure_status, int *rollback_status)
+{
+	int original_status, cleanup_result;
+
+	if (failure_status)
+		*failure_status = 0;
+	if (rollback_status)
+		*rollback_status = 0;
+	if (!failure_status || !rollback_status || !presence_fn ||
+	    !wait_fn || !rollback_fn) {
+		if (failure_status)
+			*failure_status = EINVAL;
+		errno = EINVAL;
+		return -1;
+	}
+
+	if (vpn_client_pppd_start_policy_wait_for_identity(
+		    presence_fn, wait_fn, context, failure_status) == 0)
+		return 0;
+
+	original_status = *failure_status > 0 ? *failure_status :
+		(errno > 0 ? errno : EIO);
+	cleanup_result = rollback_fn(context);
+	if (cleanup_result < 0)
+		cleanup_result = errno > 0 ? errno : EIO;
+	*rollback_status = cleanup_result;
+	*failure_status = original_status;
+	errno = original_status;
+	return -1;
+}
+
 #endif /* PADAVAN_VPN_CLIENT_PPPD_START_POLICY_H */

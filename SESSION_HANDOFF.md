@@ -93,24 +93,23 @@
 
 ## Active task
 
-### Restore and verify the mandatory handoff checkpoint block
+### Roll back detached PPTP pppd when PID identity readiness fails
 
-- VSFTPD ptrace ECHILD fix is committed at `6faa7a0d3720b6b1060ad5bc56e1055c974e54c5`; it clears `p_sandbox->pid` before returning DEAD. Exact VSFTPD #46612130033 and Process #46612129874 passed; XY-C1 #46612130006 remained in progress.
-- Roadmap byte-limit failure #46612129762 was corrected in `5e5bbd51d15a351a88f968e765de2893cdef5737`, but the following docs splice corrupted this handoff. AI #46612444018 and #46612806815 failed because the mandatory checkpoint heading/sentence was no longer intact. The current commit reconstructs the whole active-to-operating block in one splice.
-- Current main also contains HTTPD bounded stdio write (`20ea3dc`), HTTPD bounded stdio read (`b6d595c`), and VPN detached-pppd identity/readiness (`b32ca879`) source work. Exact-head build and host checks are still required before L2/L3 claims; hardware L4 NOT VERIFIED.
+- `start_vpn_client_locked()` now waits for the exact `/var/run/ppp-vpnc.pid` PID/start-time identity after launching detached `pppd`. Review found the failure branch returned on timeout, UNKNOWN inventory, or wait failure without stopping a possibly running daemon.
+- Add a rollback callback that accepts only the configured link PID file and invokes the existing `stop_vpn_client_ppp(0)` PID-file-scoped stop path. The policy invokes rollback exactly once after any post-launch readiness failure; it never uses name-wide killall, preserves the original readiness errno, and reports cleanup status separately. Successful RUNNING confirmation does not roll back; invalid arguments fail without invoking cleanup.
+- The host regression now covers timeout plus failed cleanup, UNKNOWN plus rollback error, interrupted wait rollback, successful identity, and invalid callback arguments. Exact-head VPN/Process/NVRAM/XY-C1 validation is pending for the current source commit; hardware L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- VSFTPD ECHILD source SHA `6faa7a0d3720b6b1060ad5bc56e1055c974e54c5`: VSFTPD #46612130033 PASS; Process #46612129874 PASS; XY-C1 #46612130006 IN_PROGRESS at last poll. AI #46612129762 failed on the 131286-byte roadmap; docs descendant #46612444018 failed on the malformed checkpoint section.
-- HTTPD stdio-write SHA `20ea3dc02e82c5c6e5469dbe625d3cd5a4964713`: HTTPD #46612278736 PASS; Process #46612278600 PASS; AI #46612278585 failed on the malformed checkpoint; XY-C1 #46612278671 IN_PROGRESS.
-- VPN detached PPTP `pppd` readiness SHA `b32ca8792e590b87416207cbe44090e31cfecfaf`: AI #46612698166 failed on the malformed checkpoint; VPN, Process, NVRAM, WAN, firewall and XY-C1 checks were IN_PROGRESS at last poll.
-- HTTPD bounded `fread()` SHA `b6d595c2530ccece035309c795280393259a96ba`: HTTPD select descriptor #46612806773 PASS; HTTPD security #46612806734, Process #46612806928, NVRAM #46612806903 and XY-C1 #46612806892 were IN_PROGRESS; AI #46612806815 failed at the checkpoint marker.
+- VPN detached PPTP identity/readiness baseline `b32ca8792e590b87416207cbe44090e31cfecfaf`: VPN lifecycle #46612698029 PASS, Process fail-closed #46612698125 PASS, Process inventory #46612698192 PASS, Firewall #46612698059 PASS, WAN #46612698054 PASS, DNSMasq #46612698032 PASS, HTTPD #46612697987 PASS, PPP options #46612697962 PASS. NVRAM #46612698004 was CANCELLED; XY-C1 #46612697997 was still IN_PROGRESS at last poll. AI #46612698166 failed only because handoff formatting was broken; handoff correction SHA `8a64ac5b121c6c6f961bfa56719eadc72ea2b830` passed AI #46613294635.
+- VSFTPD ECHILD source SHA `6faa7a0d3720b6b1060ad5bc56e1055c974e54c5`: VSFTPD #46612130033 PASS and Process #46612129874 PASS; XY-C1 #46612130006 was IN_PROGRESS at last poll.
+- HTTPD stdio-write SHA `20ea3dc02e82c5c6e5469dbe625d3cd5a4964713`: HTTPD #46612278736 PASS and Process #46612278600 PASS; XY-C1 #46612278671 was IN_PROGRESS at last poll. HTTPD stdio-read SHA `b6d595c2530ccece035309c795280393259a96ba`: HTTPD select #46612806773, PID publication #46612806834, Process #46612806928 and NVRAM #46612806903 PASS; XY-C1 #46612806892 was IN_PROGRESS at last poll.
 
 ## Exact first action for the next GPT
 
-1. Verify the AI handoff checker on this repair SHA. If it fails, use the exact failing assertion and preserve the historical closed-slice block.
-2. Poll exact-head HTTPD read/write, VPN client pppd identity, Process, NVRAM and XY-C1 checks; confirm Build, TRX and artifact upload before L3. Also poll VSFTPD XY-C1 #46612130006.
-3. Continue the next independent P1 source fix after the pending slices have real exact-head outcomes; keep `backup/pre-plugin-overhaul-2026-11-14` immutable.
+1. Inspect VPN/Process/NVRAM and XY-C1 exact-head runs for this rollback source commit. If VPN fails, inspect its job log and fix the test/source contract; confirm Build, TRX and artifact upload before any L3 claim.
+2. Poll the older XY-C1 runs #46612697997, #46612130006, #46612278671 and #46612806892 for completed Build/TRX/artifact status; don't infer firmware success from host-only checks.
+3. Continue the next independent P1 stability/security source slice; preserve the backup branch unchanged.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

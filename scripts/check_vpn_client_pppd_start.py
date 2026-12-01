@@ -44,7 +44,7 @@ ordered = (
     "process_presence_start_action_for_state(pppd_state)",
     "vpn_client_clear_runtime_state_status()",
     'eval("/usr/sbin/pppd", "file", vpnc_opt)',
-    "vpn_client_pppd_start_policy_wait_for_identity(",
+    "vpn_client_pppd_start_policy_wait_for_identity_with_rollback(",
 )
 positions = [start.index(marker) for marker in ordered]
 assert positions == sorted(positions), "PPTP startup must preflight and verify detached pppd in order"
@@ -52,12 +52,23 @@ assert "VPNC_PPP_LINK_PIDFILE" in start
 assert "process_presence_start_action_for_state" in start
 assert "pppd did not reach confirmed running state" in start
 
+rollback = body(vpn, "vpn_client_pppd_start_rollback(void *context")
+assert 'strcmp(pidfile, VPNC_PPP_LINK_PIDFILE)' in rollback
+assert "stop_vpn_client_ppp(0)" in rollback
+assert "kill_services_with_pidfiles" not in rollback
+assert "vpn_client_pppd_start_rollback" in start
+assert "pppd_rollback_status" in start
+assert "pppd startup rollback incomplete" in start
+
 for marker in (
     "test_delayed_identity_appearance_is_accepted",
     "test_missing_identity_times_out",
     "test_unknown_identity_fails_closed_with_errno",
     "test_wait_error_and_invalid_arguments_fail_closed",
     "test_invalid_process_state_is_not_treated_as_running",
+    "test_start_failure_rolls_back_once_and_preserves_original_status",
+    "test_running_identity_does_not_trigger_rollback",
+    "test_invalid_rollback_arguments_fail_without_invoking_cleanup",
 ):
     assert marker in test, "missing pppd readiness regression: " + marker
 
