@@ -265,11 +265,43 @@ func_validate_host_key()
 		logger -t "sshd" "host key is empty: $key_path"
 		return 1
 	fi
-	key_links=$(stat -c '%h' "$key_path" 2>/dev/null)
-	key_links_status=$?
-	if [ "$key_links_status" -ne 0 ]; then
-		logger -t "sshd" "cannot inspect host-key link count (status=$key_links_status): $key_path"
-		return "$key_links_status"
+	key_owner_links=$(stat -c '%u:%h' "$key_path" 2>/dev/null)
+	key_stat_status=$?
+	if [ "$key_stat_status" -ne 0 ]; then
+		logger -t "sshd" "cannot inspect host-key owner/link count (status=$key_stat_status): $key_path"
+		return "$key_stat_status"
+	fi
+	case "$key_owner_links" in
+		*:*)
+			key_owner=${key_owner_links%%:*}
+			key_links=${key_owner_links#*:}
+			;;
+		*)
+			logger -t "sshd" "invalid host-key ownership/link metadata: $key_path"
+			return 2
+			;;
+	esac
+	key_expected_owner=$(id -u 2>/dev/null)
+	key_uid_status=$?
+	if [ "$key_uid_status" -ne 0 ]; then
+		logger -t "sshd" "cannot determine sshd effective user id (status=$key_uid_status): $key_path"
+		return "$key_uid_status"
+	fi
+	case "$key_expected_owner" in
+		''|*[!0-9]*)
+			logger -t "sshd" "invalid sshd effective user id while validating host key: $key_path"
+			return 2
+			;;
+	esac
+	case "$key_owner" in
+		''|*[!0-9]*)
+			logger -t "sshd" "invalid host-key owner metadata: $key_path"
+			return 2
+			;;
+	esac
+	if [ "$key_owner" != "$key_expected_owner" ]; then
+		logger -t "sshd" "refusing host key owned by a different user: $key_path"
+		return 1
 	fi
 	case "$key_links" in
 		1) ;;

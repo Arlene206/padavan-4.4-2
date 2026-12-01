@@ -93,11 +93,11 @@
 
 ## Active task
 
-### Harden OpenSSH host-key storage directory trust
+### Harden OpenSSH private host-key file ownership
 
-- `func_storage_dir_check()` now rejects symlinks/non-directories and group/other-writable modes, but its first revision required literal UID 0. Exact Process umbrella #46641387578 on SHA `1483ff0999a83376999463e9e5b30e5045a9b4e1` failed only at the Python successful key-generation fixture because the Actions runner executes that host-only script as its own non-root UID.
-- Use `id -u` as the expected directory owner. Production OpenSSH remains root-owned at runtime; the test runs as the actual user without needing chown. Keep malformed/failed ID and stat reads fail closed.
-- Update direct regression to use the current effective UID and a distinct foreign UID. Re-run exact Process/AI and inspect XY-C1 separately; hardware L4 NOT VERIFIED.
+- Host-key storage directory ownership/mode now validates against effective UID; exact Process inventory and fail-closed regression both PASS on SHA `d3bc42da8de6d44c66c2ebea544559783cf66bb1`. MiniUPnP UDP/NFQUEUE/select, 802.1x and AI documentation checks also PASS on that SHA.
+- A second gap remains in `func_validate_host_key()`: it validates file type, nonempty contents, link count, chmod 0600 and parseability, but not file owner. A foreign owner can rewrite their mode-0600 key file and root sshd might load attacker-controlled bytes.
+- Require each key file owner to match validated `id -u`; collect owner/link count in one stat and fail closed on metadata errors. Direct regression covers owned-key success, foreign-owner rejection without chmod side effects and stat failure. Exact Actions pending; hardware L4 NOT VERIFIED.
 
 
 ## Verification boundary
@@ -107,9 +107,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA Process lifecycle and AI handoff for the corrected OpenSSH storage owner/mode contract; confirm both direct shell and Python source-driven startup fixtures pass. Check XY-C1 Build, TRX and artifact independently.
-2. If the corrected process run fails, inspect the exact failed step and repair the fixture/source contract; do not loosen write-permission checks.
-3. Keep the frozen backup branch read-only.
+1. Inspect exact-SHA Process and AI Actions for the OpenSSH host-key owner check; verify foreign-owned keys fail before chmod/ssh-keygen, current-UID keys become mode 0600, and stat errors fail closed. Check XY-C1 Build/TRX/artifact independently.
+2. If any failure, inspect the exact failed job/log and repair source/test behavior without weakening owner or hard-link checks.
+3. Keep the frozen backup branch untouched; continue next independent P1 source fix.
 
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)

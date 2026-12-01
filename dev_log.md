@@ -1,3 +1,11 @@
+## 2026-12-01 — Require OpenSSH private host-key files to match the effective service UID
+
+- After hardening the host-key directory, review of `func_validate_host_key()` found it checked symlinks, file type, non-empty contents, hard-link count, mode 0600 and key parseability, but never checked file owner. An unprivileged owner can still rewrite their own mode-0600 file; root sshd could load a key whose bytes remain replaceable by that owner.
+- Read owner and link count together with `stat -c '%u:%h'`, compare the owner to the validated `id -u`, and fail closed on stat errors or malformed metadata before chmod/key parsing. Production service UID is root; host-driven fixtures use their actual runner UID.
+- Extend the OpenSSH lifecycle regression with current-owner success/mode restriction, foreign-owner rejection without changing permissions, and stat-failure coverage. Exact Process/AI/XY-C1 Actions pending; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Keep OpenSSH malformed-stat tests on the current UID
 
 - The first dynamic-owner test correction still reset the fixture to UID 0 before the malformed-stat case and fresh-directory test. On non-root runners this could mask invalid-mode parsing with an owner mismatch and make the final create/recheck fail.

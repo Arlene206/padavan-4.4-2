@@ -9,6 +9,7 @@ trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 sed -n \
 	-e '/^func_storage_dir_check()/,/^}/p' \
 	-e '/^func_storage_dir_prepare()/,/^}/p' \
+	-e '/^func_validate_host_key()/,/^}/p' \
 	-e '/^sshd_process_start_time()/,/^}/p' \
 	-e '/^func_reload()/,/^}/p' \
 	-e '/^func_stop()/,/^}/p' \
@@ -24,6 +25,12 @@ SSHD_STORAGE_TEST_OWNER=$(id -u)
 SSHD_STORAGE_TEST_STAT_FAIL=0
 stat()
 {
+	if [ "$1" = "-c" ] && [ "$2" = "%u:%h" ] && [ "$3" = "$SSHD_STORAGE_TEST_KEY_PATH" ]; then
+		[ "$SSHD_STORAGE_TEST_KEY_STAT_FAIL" = "0" ] || return 73
+		actual_links=$(/usr/bin/stat -c '%h' "$3") || return $?
+		printf '%s:%s\\n' "$SSHD_STORAGE_TEST_KEY_OWNER" "$actual_links"
+		return 0
+	fi
 	if [ "$1" = "-c" ] && [ "$2" = "%u:%a" ] && [ "$3" = "$dir_storage" ]; then
 		[ "$SSHD_STORAGE_TEST_STAT_FAIL" = "0" ] || return 72
 		actual_mode=$(/usr/bin/stat -c '%a' "$3") || return $?
@@ -245,6 +252,45 @@ fi
 # The persistent host-key directory is a trust boundary: root sshd must never
 # adopt keys from an attacker-owned or group/other-writable directory.
 mkdir -m 755 "$dir_storage"
+# A private key remains writable by its owner even after chmod 0600. Reject a
+# foreign-owned key before changing its mode or asking ssh-keygen to load it.
+ssh_keygen_bin=/bin/true
+SSHD_STORAGE_TEST_KEY_PATH="$dir_storage/ownership-test-key"
+SSHD_STORAGE_TEST_KEY_OWNER=$(id -u)
+SSHD_STORAGE_TEST_KEY_STAT_FAIL=0
+printf 'key-material\n' > "$SSHD_STORAGE_TEST_KEY_PATH"
+chmod 644 "$SSHD_STORAGE_TEST_KEY_PATH"
+func_validate_host_key "$SSHD_STORAGE_TEST_KEY_PATH" required || {
+	echo "rejected a current-UID host key" >&2
+	exit 1
+}
+[ "$(/usr/bin/stat -c '%a' "$SSHD_STORAGE_TEST_KEY_PATH")" = "600" ] || {
+	echo "accepted host key was not restricted to mode 0600" >&2
+	exit 1
+}
+chmod 644 "$SSHD_STORAGE_TEST_KEY_PATH"
+if [ "$SSHD_STORAGE_TEST_KEY_OWNER" = "0" ]; then
+	SSHD_STORAGE_TEST_FOREIGN_KEY_OWNER=1
+else
+	SSHD_STORAGE_TEST_FOREIGN_KEY_OWNER=0
+fi
+SSHD_STORAGE_TEST_KEY_OWNER=$SSHD_STORAGE_TEST_FOREIGN_KEY_OWNER
+if func_validate_host_key "$SSHD_STORAGE_TEST_KEY_PATH" required; then
+	echo "accepted a host key owned by a different UID" >&2
+	exit 1
+fi
+[ "$(/usr/bin/stat -c '%a' "$SSHD_STORAGE_TEST_KEY_PATH")" = "644" ] || {
+	echo "changed permissions on a foreign-owned host key" >&2
+	exit 1
+}
+SSHD_STORAGE_TEST_KEY_OWNER=$(id -u)
+SSHD_STORAGE_TEST_KEY_STAT_FAIL=1
+if func_validate_host_key "$SSHD_STORAGE_TEST_KEY_PATH" required; then
+	echo "accepted host-key ownership after stat failure" >&2
+	exit 1
+fi
+SSHD_STORAGE_TEST_KEY_STAT_FAIL=0
+rm -f "$SSHD_STORAGE_TEST_KEY_PATH"
 func_storage_dir_check || {
 	echo "rejected safe root-owned mode-0755 host-key directory" >&2
 	exit 1
