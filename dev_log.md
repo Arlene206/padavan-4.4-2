@@ -1,3 +1,8 @@
+## 2026-12-01 — Align rpc_pipefs stop-race test with fail-closed signal policy
+
+- After the NFS shell syntax check passed on `a85468d1c47c2ef67a3223f593b307284ee213d3`, lifecycle run #46560289613 reached the existing `MUTATE_MOUNT_ON_KILL=rpc_pipefs` scenario. That test still expected both daemon processes to disappear, but the new between-signal mount guard correctly refuses to signal nfsd after rpc.mountd's TERM reveals a conflicting rpc_pipefs tuple.
+- Updated the test to require rpc.mountd to be gone, nfsd to remain unsignalled, exactly one TERM, no SIGINT/SIGKILL, no exportfs/unmount and preservation of etab/rmtab/xtab. Extended the workflow source/test contract to keep this scenario covered. New exact-head run required; no local test or target build claimed.
+
 ## 2026-12-01 — Complete NFS stop race regression and restore prior test setup
 
 - The first syntax follow-up was incomplete and left the injected TERM-log grep truncated immediately before the existing surviving-daemon assertions.

@@ -2,7 +2,7 @@
 
 ## Current repository state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main parent for this handoff refresh: `b358adeddc31d3dcff9a15ad0a55996dd7cd5980` (`test(nfsd): restore truncated TERM assertion`).
+- Main parent for this handoff refresh: `a85468d1c47c2ef67a3223f593b307284ee213d3` (`test(nfsd): finish mid-stop mount race regression`).
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify.
 - Startup protocol/handoff recovery was completed once. Do not repeat broad completed audits.
 
@@ -16,7 +16,7 @@
 - Frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
 - The unchanged NFS source/test baseline has exact-head NFS lifecycle #46558496779 PASS on `a82dc1898c017efb877fda9ca7f825dd33a77c9d`; no NFS runtime path changed in parent `61846867625ead993a005fd9d0751452d5aa90b2`. Parent AI handoff check #46558877283 PASS on `61846867625ead993a005fd9d0751452d5aa90b2`.
 - Parent XY-C1 validation #46558877323 was PENDING on `61846867625ead993a005fd9d0751452d5aa90b2` for MTK source changes; this run is not validation of THIS COMMIT.
-- The NFS runtime/guard and XY-C1 trigger change are on `c59d57b9b6371cc0ee872fde58cf8ae766a8ae92`. Exact-head AI docs #46559600121 PASS; NFS run #46559599684 FAIL because the newly inserted lifecycle regression lost the closing `'$COMMAND_LOG'` portion of its TERM assertion (dash reports syntax error at a later `(` token). The first repair attempt was incomplete and left a truncated TERM grep immediately before the surviving-daemon assertions. THIS COMMIT restores the full grep, verifies no later signal/exportfs/unmount, and restores the original failed-signal fixture setup. Exact-head NFS run #46559884689 on `b358adeddc31d3dcff9a15ad0a55996dd7cd5980` must be checked, along with the corrected run. XY-C1 #46559599628 was IN_PROGRESS at last poll; no Build/TRX/artifact PASS is claimed. No local shell regression, target build or physical-router L4 validation is claimed.
+- The NFS runtime/guard and XY-C1 trigger change are on `c59d57b9b6371cc0ee872fde58cf8ae766a8ae92`. Exact-head AI docs #46559600121 PASS; NFS run #46559599684 FAIL because the newly inserted lifecycle regression lost the closing `'$COMMAND_LOG'` portion of its TERM assertion (dash reports syntax error at a later `(` token). The first repair attempt was incomplete and left a truncated TERM grep immediately before the surviving-daemon assertions. THIS COMMIT restores the full grep, verifies no later signal/exportfs/unmount, and restores the original failed-signal fixture setup. Exact-head NFS run #46560289613 on `a85468d1c47c2ef67a3223f593b307284ee213d3` passed shell syntax but failed the existing rpc_pipefs mid-stop case because it still expected both daemons to be terminated after the first TERM had invalidated mount ownership. THIS COMMIT updates that test to require the unsignalled nfsd to remain, disallow later signals, and retain export/client state; exact-head NFS rerun is required. XY-C1 #46559599628 was IN_PROGRESS at last poll; no Build/TRX/artifact PASS is claimed. No local shell regression, target build or physical-router L4 validation is claimed.
 
 ## Exact first action for the next GPT
 1. Refresh live `main`; inspect NFS lifecycle and AI docs runs for THIS repair SHA. The specific defect is the restored complete `grep -q '^kill -TERM 124

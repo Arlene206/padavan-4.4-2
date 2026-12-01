@@ -396,5 +396,6 @@ jobs:
           assert "conflicting rpc_pipefs mount tuple" in lifecycle_test
           assert "duplicate nfsd mountpoint entries" in lifecycle_test
           assert "NFS stop with mount conflict during graceful stop" in lifecycle_test
+          assert "NFS stop when rpc_pipefs ownership changes after preflight" in lifecycle_test
           print("NFS start/reload status, storage-lock serialization and caller contracts: PASS")
           PY
