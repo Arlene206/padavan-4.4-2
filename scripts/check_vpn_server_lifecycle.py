@@ -1893,11 +1893,11 @@ print("OpenVPN detached startup readiness and safe rollback source contract: PAS
 # PPTP is a detached daemon: eval() returning zero is not proof that the
 # process survived startup. Refuse unknown preflight state and probe the child.
 pptpd_presence = body(vpn,
-    "static enum process_presence\\nvpn_server_pptpd_presence(int *scan_error)")
+    "static enum process_presence\nvpn_server_pptpd_presence(int *scan_error)")
 require('process_inventory_scan("pptpd", &snapshot)' in pptpd_presence and
         "process_snapshot_release(&snapshot)" in pptpd_presence,
         "PPTP startup must use and release a tri-state process inventory")
-pptpd_wait = body(vpn, "static int\\nvpn_server_pptpd_wait_for_start(void)")
+pptpd_wait = body(vpn, "static int\nvpn_server_pptpd_wait_for_start(void)")
 ordered(pptpd_wait, [
     "service_wait_seconds(PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS)",
     "vpn_server_pptpd_presence(&scan_error)",
