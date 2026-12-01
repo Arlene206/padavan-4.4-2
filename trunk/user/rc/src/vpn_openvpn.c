@@ -160,7 +160,8 @@ openvpn_check_key(const char *key_name, int is_server)
 
 static int
 openvpn_create_client_secret(const char *secret_name, const char *username,
-			     const char *password)
+			     const char *password,
+			     struct openvpn_client_secret_cleanup *cleanup)
 {
 	char secret_file[64];
 	int path_len;
@@ -176,7 +177,7 @@ openvpn_create_client_secret(const char *secret_name, const char *username,
 		return -1;
 	}
 
-	return openvpn_client_secret_publish(secret_file, username, password);
+	return openvpn_client_secret_publish(secret_file, username, password, cleanup);
 }
 
 static int
@@ -1062,6 +1063,7 @@ openvpn_create_server_conf(const char *conf_file,
 {
 	FILE *fp;
 	char staged_conf[128];
+	struct openvpn_client_secret_cleanup secret_cleanup;
 	int staged_dir_fd = -1;
 	int i, i_prot, i_prot_ori, i_atls, i_tcv2, i_rdgw, i_dhcp, i_items;
 	int protocol_status;
@@ -1458,11 +1460,27 @@ openvpn_create_client_conf(const char *conf_file,
 	/* The detected peer family affects this generated config only. */
 
 	/* Publish auth credentials privately before writing a config that uses them. */
-	if (i_auth == 1 && openvpn_create_client_secret("secret", config->username, config->password) != 0) {
-		logmessage(CLIENT_LOG_NAME,
-			   "Unable to publish VPN client credentials (errno=%d).",
-			   errno ? errno : EIO);
-		return 1;
+	if (i_auth == 1) {
+		int secret_errno;
+
+		openvpn_client_secret_cleanup_init(&secret_cleanup);
+		if (openvpn_create_client_secret("secret", config->username,
+						 config->password, &secret_cleanup) != 0) {
+			secret_errno = errno ? errno : EIO;
+			if (secret_cleanup.directory_fd >= 0 &&
+			    openvpn_client_secret_cleanup_staged(&secret_cleanup) != 0) {
+				logmessage(CLIENT_LOG_NAME,
+					   "VPN credential staging cleanup remains pending at %s (errno=%d)",
+					   secret_cleanup.staged_path, errno ? errno : EIO);
+				(void)close(secret_cleanup.directory_fd);
+				secret_cleanup.directory_fd = -1;
+			}
+			errno = secret_errno;
+			logmessage(CLIENT_LOG_NAME,
+				   "Unable to publish VPN client credentials (errno=%d).",
+				   secret_errno);
+			return 1;
+		}
 	}
 
 	fp = openvpn_config_file_open(conf_file, staged_conf,

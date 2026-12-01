@@ -72,7 +72,7 @@ assert "memcmp(credentials.password, zero_password" in credentials_policy_test
 
 secret_writer = body(source, "static int\nopenvpn_create_client_secret")
 assert "if (!username || !password)" in secret_writer
-assert "openvpn_client_secret_publish(secret_file, username, password)" in secret_writer
+assert "openvpn_client_secret_publish(secret_file, username, password, cleanup)" in secret_writer
 assert "fopen(" not in secret_writer and "chmod(" not in secret_writer
 assert 'nvram_safe_get("vpnc_user")' not in secret_writer
 assert 'nvram_safe_get("vpnc_pass")' not in secret_writer
@@ -142,11 +142,16 @@ assert "test_second_running_scan_revokes_absence_confirmation" in rollback_test
 
 
 client_conf = body(source, "static int\nopenvpn_create_client_conf")
-secret_gate = ('if (i_auth == 1 && openvpn_create_client_secret('
-               '"secret", config->username, config->password) != 0)')
+secret_gate = ('if (i_auth == 1) {'
+               'int secret_errno;'
+               'openvpn_client_secret_cleanup_init(&secret_cleanup);'
+               'if (openvpn_create_client_secret("secret", config->username,'
+               'config->password, &secret_cleanup) != 0)')
 assert secret_gate in client_conf
 config_open = "fp = openvpn_config_file_open(conf_file"
 assert client_conf.index(secret_gate) < client_conf.index(config_open)
+assert "openvpn_client_secret_cleanup_init(&secret_cleanup)" in client_conf
+assert "openvpn_client_secret_cleanup_staged(&secret_cleanup)" in client_conf
 assert client_conf.index("return 1;", client_conf.index(secret_gate)) < client_conf.index(config_open)
 assert 'fprintf(fp, "auth-user-pass %s\\n", "secret");' in client_conf
 assert client_conf.count(
@@ -187,9 +192,17 @@ assert "OPENVPN_CLIENT_SECRET_MAX_UNLINK_EINTR_RETRIES 8U" in helper
 assert "interruptions >= OPENVPN_CLIENT_SECRET_MAX_UNLINK_EINTR_RETRIES" in unlink_cleanup
 assert "errno == ENOENT" in unlink_cleanup
 assert "openvpn_client_secret_unlink_staged(staged_path)" in helper
+assert "cleanup->directory_fd = directory_fd" in helper
+assert "cleanup->staged_path" in helper
+assert "openvpn_client_secret_cleanup_staged(&secret_cleanup)" in client_conf
+assert "VPN credential staging cleanup remains pending at %s" in client_conf
+assert "openvpn_client_secret_cleanup_staged(&cleanup)" in test
+assert "openvpn_secret_unlink_eacces_remaining = 2U" in test
 assert "saved_errno = errno ? errno : EIO" in helper
 assert "openvpn_secret_test_unlink" in test
 assert "openvpn_secret_unlink_calls == 2U" in test
+assert "openvpn_secret_unlink_eacces_remaining" in test
+assert "count_staged_files(directory, \"secret.tmp.\") == 1" in test
 assert "errno = saved_errno" in helper
 assert "O_TRUNC" not in helper
 

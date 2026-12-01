@@ -21,6 +21,20 @@
 #endif
 #define OPENVPN_CLIENT_SECRET_MAX_UNLINK_EINTR_RETRIES 8U
 
+struct openvpn_client_secret_cleanup {
+	int directory_fd;
+	char staged_path[PATH_MAX];
+};
+
+static inline void
+openvpn_client_secret_cleanup_init(struct openvpn_client_secret_cleanup *cleanup)
+{
+	if (!cleanup)
+		return;
+	cleanup->directory_fd = -1;
+	cleanup->staged_path[0] = '\0';
+}
+
 static inline int
 openvpn_client_secret_unlink_staged(const char *path)
 {
@@ -36,10 +50,46 @@ openvpn_client_secret_unlink_staged(const char *path)
 	}
 }
 
+
+static inline int
+openvpn_client_secret_cleanup_staged(struct openvpn_client_secret_cleanup *cleanup)
+{
+	int saved_errno;
+
+	if (!cleanup) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (cleanup->directory_fd < 0) {
+		if (cleanup->staged_path[0]) {
+			errno = EBADF;
+			return -1;
+		}
+		return 0;
+	}
+	if (cleanup->staged_path[0] &&
+	    openvpn_client_secret_unlink_staged(cleanup->staged_path) != 0)
+		return -1;
+	if (config_file_sync_fd(cleanup->directory_fd) != 0)
+		return -1;
+
+	if (close(cleanup->directory_fd) != 0) {
+		saved_errno = errno ? errno : EIO;
+		cleanup->directory_fd = -1;
+		cleanup->staged_path[0] = '\0';
+		errno = saved_errno;
+		return -1;
+	}
+	cleanup->directory_fd = -1;
+	cleanup->staged_path[0] = '\0';
+	return 0;
+}
+
 /* Publish credentials in a pinned, no-follow parent directory. */
 static inline int
 openvpn_client_secret_publish(const char *path, const char *username,
-                              const char *password)
+                              const char *password,
+                              struct openvpn_client_secret_cleanup *cleanup)
 {
 	char staged_path[PATH_MAX];
 	char target_name[PATH_MAX];
@@ -52,6 +102,11 @@ openvpn_client_secret_publish(const char *path, const char *username,
 	FILE *fp = NULL;
 	struct stat st;
 
+	if (!cleanup) {
+		errno = EINVAL;
+		return -1;
+	}
+	openvpn_client_secret_cleanup_init(cleanup);
 	staged_path[0] = '\0';
 	if (!path || !path[0] || !username || !password ||
 	    strpbrk(username, "\r\n") || strpbrk(password, "\r\n")) {
@@ -142,9 +197,14 @@ failed:
 		(void)close(fd);
 	if (directory_fd >= 0) {
 		if (staged_path[0] &&
-		    openvpn_client_secret_unlink_staged(staged_path) != 0)
-			saved_errno = errno ? errno : EIO;
-		if (close(directory_fd) != 0 && !saved_errno)
+		    (openvpn_client_secret_unlink_staged(staged_path) != 0 ||
+		     config_file_sync_fd(directory_fd) != 0)) {
+			cleanup->directory_fd = directory_fd;
+			memcpy(cleanup->staged_path, staged_path,
+			       strlen(staged_path) + 1);
+			directory_fd = -1;
+		}
+		if (directory_fd >= 0 && close(directory_fd) != 0 && !saved_errno)
 			saved_errno = errno ? errno : EIO;
 	}
 	errno = saved_errno;

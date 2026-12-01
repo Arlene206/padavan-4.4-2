@@ -12,6 +12,7 @@ static unsigned int openvpn_secret_fsync_calls;
 static unsigned int openvpn_secret_fsync_eintr_remaining;
 static unsigned int openvpn_secret_unlink_calls;
 static unsigned int openvpn_secret_unlink_eintr_remaining;
+static unsigned int openvpn_secret_unlink_eacces_remaining;
 
 static int
 openvpn_secret_test_unlink(const char *path)
@@ -20,6 +21,11 @@ openvpn_secret_test_unlink(const char *path)
 	if (openvpn_secret_unlink_eintr_remaining != 0) {
 		openvpn_secret_unlink_eintr_remaining--;
 		errno = EINTR;
+		return -1;
+	}
+	if (openvpn_secret_unlink_eacces_remaining != 0) {
+		openvpn_secret_unlink_eacces_remaining--;
+		errno = EACCES;
 		return -1;
 	}
 	return unlink(path);
@@ -80,6 +86,7 @@ main(void)
 	char blocked[256], sentinel[256];
 	char missing_parent[256], linked_parent[256], linked_secret[256];
 	struct stat before, after;
+	struct openvpn_client_secret_cleanup cleanup;
 	mode_t old_umask;
 	FILE *fp;
 
@@ -101,7 +108,7 @@ main(void)
 	assert((before.st_mode & 0777) == 0666);
 
 	/* Replacement must publish a new owner-only inode, even at umask 0000. */
-	assert(openvpn_client_secret_publish(secret, "vpn-user", "vpn-password") == 0);
+	assert(openvpn_client_secret_publish(secret, "vpn-user", "vpn-password", &cleanup) == 0);
 	assert(stat(secret, &after) == 0);
 	assert((after.st_mode & 0777) == 0600);
 	assert(after.st_nlink == 1);
@@ -112,7 +119,7 @@ main(void)
 	openvpn_secret_fsync_calls = 0;
 	openvpn_secret_fsync_eintr_remaining = CONFIG_FILE_SYNC_MAX_EINTR_RETRIES;
 	assert(openvpn_client_secret_publish(
-		secret, "retry-user", "retry-password") == 0);
+		secret, "retry-user", "retry-password", &cleanup) == 0);
 	assert(openvpn_secret_fsync_calls ==
 	       CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 2U);
 	read_exact(secret, "retry-user\nretry-password\n");
@@ -125,7 +132,7 @@ main(void)
 	openvpn_secret_unlink_eintr_remaining = 1;
 	errno = 0;
 	assert(openvpn_client_secret_publish(
-		secret, "must-not-publish", "not-published") == -1);
+		secret, "must-not-publish", "not-published", &cleanup) == -1);
 	assert(errno == EINTR);
 	assert(openvpn_secret_unlink_calls == 2U);
 	openvpn_secret_unlink_eintr_remaining = 0;
@@ -134,6 +141,35 @@ main(void)
 	openvpn_secret_fsync_eintr_remaining = 0;
 	read_exact(secret, "retry-user\nretry-password\n");
 	assert(count_staged_files(directory, "secret.tmp.") == 0);
+
+	/* A non-EINTR unlink error transfers the pinned stage owner to the caller. */
+	openvpn_secret_fsync_calls = 0;
+	openvpn_secret_fsync_eintr_remaining =
+		CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U;
+	openvpn_secret_unlink_eacces_remaining = 2U;
+	errno = 0;
+	assert(openvpn_client_secret_publish(
+		secret, "orphaned-stage", "must-be-retried", &cleanup) == -1);
+	assert(errno == EINTR);
+	assert(cleanup.directory_fd >= 0);
+	assert(cleanup.staged_path[0] != '\0');
+	assert(access(cleanup.staged_path, F_OK) == 0);
+	assert(count_staged_files(directory, "secret.tmp.") == 1);
+
+	/* A second unlink failure must keep both the path and descriptor live. */
+	assert(openvpn_client_secret_cleanup_staged(&cleanup) == -1);
+	assert(errno == EACCES);
+	assert(cleanup.directory_fd >= 0);
+	assert(cleanup.staged_path[0] != '\0');
+	assert(access(cleanup.staged_path, F_OK) == 0);
+
+	/* The next retry removes the orphan and durably syncs the parent. */
+	openvpn_secret_fsync_eintr_remaining = 0;
+	assert(openvpn_client_secret_cleanup_staged(&cleanup) == 0);
+	assert(cleanup.directory_fd == -1);
+	assert(cleanup.staged_path[0] == '\0');
+	assert(count_staged_files(directory, "secret.tmp.") == 0);
+	read_exact(secret, "retry-user\nretry-password\n");
 
 	assert(config_file_sync_parent(secret) == 0);
 	assert(snprintf(missing_parent, sizeof(missing_parent),
@@ -149,7 +185,7 @@ main(void)
 	/* Parent symlinks must not redirect a privileged credential publication. */
 	errno = 0;
 	assert(openvpn_client_secret_publish(
-		linked_secret, "redirected-user", "redirected-password") == -1);
+		linked_secret, "redirected-user", "redirected-password", &cleanup) == -1);
 	assert(errno == ELOOP || errno == ENOTDIR);
 	read_exact(secret, "retry-user\nretry-password\n");
 	assert(count_staged_files(directory, "secret.tmp.") == 0);
@@ -159,12 +195,12 @@ main(void)
 
 	/* Credentials are exactly two lines; CR/LF injection is rejected pre-stage. */
 	errno = 0;
-	assert(openvpn_client_secret_publish(secret, "bad\nuser", "unused") == -1);
+	assert(openvpn_client_secret_publish(secret, "bad\nuser", "unused", &cleanup) == -1);
 	assert(errno == EINVAL);
 	read_exact(secret, "retry-user\nretry-password\n");
 	assert(count_staged_files(directory, "secret.tmp.") == 0);
 	errno = 0;
-	assert(openvpn_client_secret_publish(secret, "unused", "bad\rpassword") == -1);
+	assert(openvpn_client_secret_publish(secret, "unused", "bad\rpassword", &cleanup) == -1);
 	assert(errno == EINVAL);
 	read_exact(secret, "retry-user\nretry-password\n");
 	assert(count_staged_files(directory, "secret.tmp.") == 0);
@@ -175,7 +211,7 @@ main(void)
 	assert(fputs("preserve-victim\n", fp) >= 0);
 	assert(fclose(fp) == 0);
 	assert(symlink(victim, symlink_path) == 0);
-	assert(openvpn_client_secret_publish(symlink_path, "new-user", "new-pass") == 0);
+	assert(openvpn_client_secret_publish(symlink_path, "new-user", "new-pass", &cleanup) == 0);
 	assert(lstat(symlink_path, &after) == 0 && S_ISREG(after.st_mode));
 	assert((after.st_mode & 0777) == 0600);
 	read_exact(victim, "preserve-victim\n");
@@ -188,13 +224,13 @@ main(void)
 	assert(fputs("keep\n", fp) >= 0);
 	assert(fclose(fp) == 0);
 	errno = 0;
-	assert(openvpn_client_secret_publish(blocked, "unused", "unused") == -1);
+	assert(openvpn_client_secret_publish(blocked, "unused", "unused", &cleanup) == -1);
 	assert(errno != 0);
 	read_exact(sentinel, "keep\n");
 	assert(count_staged_files(directory, "blocked.tmp.") == 0);
 
 	errno = 0;
-	assert(openvpn_client_secret_publish(NULL, "user", "pass") == -1);
+	assert(openvpn_client_secret_publish(NULL, "user", "pass", &cleanup) == -1);
 	assert(errno == EINVAL);
 
 	assert(umask(old_umask) == 0000);
