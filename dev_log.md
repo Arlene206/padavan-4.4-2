@@ -1,3 +1,10 @@
+## 2026-12-01 — Bound QMI credential write EINTR retries
+
+- Found an unbounded retry loop in `modem_qmi_credentials_write_all()`: persistent signal interruption could keep the QMI credentials staging path spinning indefinitely before a session could start or fail cleanly.
+- Added an 8-retry consecutive EINTR bound. A successful partial write resets the consecutive-interruption count; non-EINTR errors, zero-byte writes and exhausted EINTR retries still fail with their original error.
+- Added a test-only write seam and regressions for one transient EINTR followed by success and persistent EINTR exhaustion. The exhaustion case asserts the exact maximum call count, preserved `EINTR`, and cleanup of the staged secret file/private directory.
+- USB modem identity workflow already compiles this test with `-std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined`; XY-C1 path filters include the helper and regression. Exact-SHA USB/AI/XY-C1 Actions are pending at commit creation; no local full-repository build is claimed.
+
 ## 2026-12-01 — Repair handoff contract after exact-head validator failure
 
 - Exact-head FRP workflow #46563667442 for `c9dc7b9e2082595bdd7896c15bca501218b36d31` passed. AI handoff docs #46563667644 failed because the rewritten current handoff omitted the required `Mandatory handoff checkpoint` rule and the canonical section headings; this is a blocking validator failure, not a cosmetic refresh.

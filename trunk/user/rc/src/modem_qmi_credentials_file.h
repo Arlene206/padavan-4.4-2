@@ -28,6 +28,10 @@
 #ifndef MODEM_QMI_CREDENTIALS_CLOSE
 #define MODEM_QMI_CREDENTIALS_CLOSE(fd) close(fd)
 #endif
+#ifndef MODEM_QMI_CREDENTIALS_WRITE
+#define MODEM_QMI_CREDENTIALS_WRITE(fd, buffer, length) write((fd), (buffer), (length))
+#endif
+#define MODEM_QMI_CREDENTIALS_WRITE_MAX_EINTR_RETRIES 8U
 
 #define MODEM_QMI_CREDENTIALS_FILE_NAME "credentials"
 
@@ -70,13 +74,17 @@ static inline int
 modem_qmi_credentials_write_all(int fd, const char *buffer, size_t length)
 {
 	size_t offset = 0;
+	unsigned int interrupted = 0;
 	ssize_t count;
 
 	while (offset < length) {
-		count = write(fd, buffer + offset, length - offset);
+		count = MODEM_QMI_CREDENTIALS_WRITE(fd, buffer + offset, length - offset);
 		if (count < 0) {
-			if (errno == EINTR)
+			if (errno == EINTR &&
+			    interrupted < MODEM_QMI_CREDENTIALS_WRITE_MAX_EINTR_RETRIES) {
+				interrupted++;
 				continue;
+			}
 			return -1;
 		}
 		if (count == 0) {
@@ -84,6 +92,8 @@ modem_qmi_credentials_write_all(int fd, const char *buffer, size_t length)
 			return -1;
 		}
 		offset += (size_t)count;
+		/* Bound consecutive interruptions without penalizing forward progress. */
+		interrupted = 0;
 	}
 	return 0;
 }

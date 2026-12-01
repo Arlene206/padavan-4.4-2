@@ -2,33 +2,32 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; live main at the time of this checkpoint was `c9dc7b9e2082595bdd7896c15bca501218b36d31`.
-- Engineering source baseline: FRP paired-config rollback preflight fix in `c9dc7b9e2082595bdd7896c15bca501218b36d31`.
+- Repository: `Arlene206/padavan-4.4-2`; live main before this source slice was `cbc57e2df441dd16c1cbf7dc86562b63d6bbddce`.
+- Engineering baseline includes the FRP paired-config rollback preflight fix in `c9dc7b9e2082595bdd7896c15bca501218b36d31`; its exact-head FRP workflow passed.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Startup protocol and previous handoff recovery were completed once. Do not repeat broad completed audits.
-- Continue direct, atomic commits on `main`; no feature branch, PR, force-push or partial multi-file commit.
+- Startup and handoff recovery were completed once. Do not repeat broad completed audits.
+- The previous AI handoff run #46563667644 failed on `c9dc7b9...` because canonical headings and the mandatory accuracy checkpoint were missing. The contract was restored in `cbc57e2df441dd16c1cbf7dc86562b63d6bbddce`; the exact-head follow-up was not present in the latest Actions list at the time of this source slice.
 
 ## Active task
 
-- **FRP paired config publication regression repair:** `frp_publish_enabled_configs()` previously set rollback-active state before staged-file/target validation and private backup setup. An early preflight failure could then trigger EXIT rollback, where an absent stage was interpreted as a possibly consumed publish and the existing last-good target was removed.
-- Commit `c9dc7b9e2082595bdd7896c15bca501218b36d31` moves rollback activation after both role preflights, private backup-directory allocation/mode verification and recovery-path initialization.
-- Added `trunk/user/frp/tests/frp_config.sh` cases for missing client and server stages, preserving both prior live configs; `scripts/check_frp_lifecycle.py` enforces the transaction activation ordering.
-- The next independent source-level stability/security candidate is bounded EINTR handling in `trunk/user/rc/src/modem_qmi_credentials_file.h` (`modem_qmi_credentials_write_all()` currently retries EINTR without a bound). Add write-call fault injection and bounded-retry regression before changing that helper.
+- **QMI private credential staging:** `modem_qmi_credentials_write_all()` retried `write()` on `EINTR` without a bound. A continuous signal stream could spin indefinitely during startup credential staging.
+- This source slice adds an eight-retry bound for consecutive `EINTR` returns. A successful partial write resets the count, so normal forward progress is not limited by prior interruptions.
+- Added injectable write-call coverage in `trunk/user/rc/src/tests/modem_qmi_credentials_file.c`: a transient interruption must recover, while persistent interruption must stop at exactly nine total write attempts (one initial attempt plus eight retries), preserve `EINTR`, and remove the staged secret file and private directory.
+- The USB modem identity workflow already compiles this regression with GNU89, warnings-as-errors, AddressSanitizer and UBSan. The XY-C1 firmware workflow filters both the helper and test paths.
 
 ## Verification boundary
 
-- FRP exact-head run #46563667442 for `c9dc7b9e2082595bdd7896c15bca501218b36d31`: **PASS** (`frp-lifecycle` job).
-- AI handoff docs exact-head run #46563667644 for that same SHA: **FAIL** because this handoff lacked the required mandatory end-of-session accuracy checkpoint section and used non-canonical section headings. Fixing that governance/validation defect is the current immediate documentation repair; rerun the validator on the repair SHA.
-- XY-C1 workflow run #46563667996 for the same production-source SHA was **IN_PROGRESS** at the last check. Require cross-build, Build XY-C1, TRX verification and artifact upload to finish successfully before claiming L3. A skipped or pending stage is not a pass.
-- FRP regression source/test/checker are in the FRP workflow's push and pull-request path filters. The production FRP script is in the XY-C1 push path filter.
-- A focused isolated shell reproduction established that the old transaction ordering could delete the last-good target and that deferred activation preserves it; this was not a run of the repository's complete suite. No physical-router L4 validation is claimed.
-- Prior NFS stop-race exact-head run #46561512284 and AI handoff run #46561512349 passed for `bf16aced7e16a77c4d0e74a5d4a31cad9e467333`; do not reopen NFS or MTK rollback work without new failing evidence.
+- No local full-repository checkout/build is available in this tool session; no full C regression or firmware build is claimed locally.
+- Require the exact-head USB modem identity workflow, AI handoff documentation workflow, and XY-C1 cross-build/Build/TRX/artifact workflow to pass on the resulting source SHA.
+- Previous FRP exact-head run #46563667442 passed for source SHA `c9dc7b9e2082595bdd7896c15bca501218b36d31`. The AI docs run #46563667644 failed on that earlier SHA and was addressed by the canonical handoff repair in `cbc57e2df441dd16c1cbf7dc86562b63d6bbddce`; the follow-up validator result must be checked live.
+- XY-C1 run #46563667996 was still in progress for FRP source SHA `c9dc7b9e2082595bdd7896c15bca501218b36d31` at the previous check. It validates FRP production inputs, not the new QMI helper; require a new exact-SHA XY-C1 run for this QMI source slice.
+- No physical-router L4 validation is claimed. Prior NFS stop-race exact-head tests passed; do not reopen NFS or MTK rollback work without new evidence.
 
 ## Exact first action for the next GPT
 
-1. Fetch current main and inspect exact-head run #46563667644's successor on the handoff-repair SHA; require AI handoff docs PASS and inspect the failing log if it remains red.
-2. Poll/inspect XY-C1 run #46563667996 by exact `head_sha=c9dc7b9e2082595bdd7896c15bca501218b36d31`; require Build, TRX verification and artifact upload to pass before claiming L3. If it has failed, inspect the failed job log and fix the actual cause.
-3. Then implement the bounded EINTR retry in `modem_qmi_credentials_write_all()`, with deterministic transient and persistent EINTR write injection, update its USB modem workflow contract if needed, and validate the resulting exact SHA. Do not wait idly on pending Actions.
+1. Refresh `main`; inspect exact-head USB modem identity, AI handoff, and XY-C1 Actions for this source SHA. On failure, inspect the failed job steps/log and repair only the reported issue.
+2. Confirm the C test's transient/persistent write injection passes under ASan/UBSan and GNU89 warnings-as-errors; then confirm XY-C1 Build, TRX verification and artifact upload all pass before claiming L3.
+3. If any job remains pending, continue a separate userland stability/security source task. Do not wait idly or repeat completed FRP/NFS/MTK work.
 
 ## Mandatory handoff checkpoint
 
@@ -38,8 +37,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 - For each logical task: source change, regression, required validation, then one atomic Git tree/commit parented to refreshed `main`; update `main` with `force:false` and `expected_sha`.
 - Keep all multi-file changes in one complete Git tree/commit; never publish per-file intermediate commits.
-- Preserve security, architecture, compatibility and necessary test rules in the repository protocol.
-- Never infer PASS from PENDING or a skipped job; record exact commit SHAs and unresolved validation boundaries.
+- Preserve security, architecture, compatibility and required test rules. Never infer PASS from PENDING or skipped work.
 
 # Cross-session execution mandate
 
