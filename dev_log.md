@@ -1,3 +1,12 @@
+## 2026-12-01 — Match the whitespace-path regression to the complete Address list
+
+- The WireGuard parser fixture now contains three mixed IPv4/IPv6 Address values, but the later config-path-with-spaces assertion still expected only the first value. The production parser was reading the quoted path correctly; the exact-head workflow failed only because the assertion was stale.
+- Require the full three-address list on the whitespace-containing path. This keeps the regression aligned with the main valid-config fixture and verifies path handling does not drop any address.
+- Parent SHA `7524c4303311a02c139a585859d0f36caec23552`: WireGuard #46592976852 FAILED at that stale assertion after shell syntax, private-key staging and resolver staging passed; Process #46592976946 PASS; AI #46592976893 PASS; MiniUPnP select/NFQUEUE/UDP #46592976899/#46592976878/#46592976814 PASS; 802.1X #46592976823 PASS; XY-C1 #46592976891 was IN_PROGRESS.
+- Corrected exact-head Actions are pending. This is a regression-test-only correction; no XY-C1 or hardware result is inferred.
+
+---
+
 ## 2026-12-01 — Correct Address-list shell pattern and preserve multi-address configs
 
 - The first exact-head run of the Address/MTU/Table hardening caught a shell parse error: an unquoted `#` at the start of a `case` pattern was parsed as a comment (`syntax error near unexpected token `newline'`). The Address-list empty-member guard also used an overly broad two-separator pattern that would have rejected three or more valid addresses.

@@ -29,24 +29,25 @@
 - `ip_ro_add()` now validates `-4`/`-6` and destination, then invokes `ip "$@"` with distinct route destination/gateway/device/metric/table arguments. Its route token cannot be reparsed as shell syntax.
 - Exact SHA `6ad762c9304c5f9b94cc1334746617f9fd5152d0`: WireGuard host #46592274846 PASS, Process #46592274819 PASS, AI handoff #46592274760 PASS, MiniUPnP select/NFQUEUE/UDP and 802.1X PASS; XY-C1 #46592274941 remained IN_PROGRESS.
 
-## Active task — Remove Address/MTU/Table configuration from WireGuard eval commands
+## Active task — Synchronize multi-address assertion for whitespace-containing WireGuard config paths
 
-- The preceding route-data slice replaced `ip_ro_add()` shell-string construction with direct argv, preserving `-4`/`-6` and keeping kernel route fields literal. Exact SHA `6ad762c9304c5f9b94cc1334746617f9fd5152d0`: WireGuard host #46592274846, Process #46592274819 and AI #46592274760 PASS; XY-C1 #46592274941 remained IN_PROGRESS.
-- Current source SHA `846e96daf8686fa862021b49d9e62ccbeb0cbca6` validates Address tokens, routes address and MTU configuration through direct `ip` argv, validates MTU 1–65535, and restricts Table to `off`, `auto` or decimal identifiers. Host #46592708801 exposed a shell syntax error in the Address-list delimiter case pattern; see the first correction task.
-- The follow-up quotes literal `#` case patterns and tests three mixed addresses plus rejection of empty list elements. The exact-head host regression must close before treating the Address/MTU/Table change as verified.
-- Resolver exact-token cleanup remains passing on `f1078370f657fa5c662a40fbde413780759677be`: WireGuard host #46591456744, Process #46591456778 and AI #46591456739 PASS; XY-C1 #46591456775 had not completed at last poll.
+- The production parser at main SHA `7524c4303311a02c139a585859d0f36caec23552` already reads the config with the quoted `done < "$CONFIG_FILE"` redirection and preserves all comma-separated Address entries.
+- Exact-head WireGuard workflow #46592976852 passed shell syntax, private-key staging and resolver-staging regressions, then failed in `wg_quick_config_parser.sh`: the fixture had been expanded to three mixed IPv4/IPv6 Address values, but the later whitespace-path assertion still expected only the first value. This is a stale test expectation, not a production parser failure.
+- The bounded correction makes the whitespace-path check require the same complete three-address value as the main parser fixture. It keeps the executable source extraction and quoted-path contract unchanged.
+- Parent SHA `7524c4303311a02c139a585859d0f36caec23552`: WireGuard #46592976852 FAILED at the stale Address expectation; Process #46592976946 PASS; AI handoff #46592976893 PASS; MiniUPnP select/NFQUEUE/UDP #46592976899/#46592976878/#46592976814 PASS; 802.1X #46592976823 PASS; XY-C1 #46592976891 was IN_PROGRESS at last check.
 
 ## Verification boundary
 
-- Exact SHA `846e96daf8686fa862021b49d9e62ccbeb0cbca6`: WireGuard private-config host #46592708801 FAILED during initial `bash -n`: unquoted `#` at the start of an Address `case` pattern was parsed as a shell comment. Process #46592708633 PASS, AI #46592708635 PASS, MiniUPnP select/NFQUEUE/UDP #46592708705/#46592708703/#46592708676 PASS, 802.1X #46592708724 PASS; XY-C1 #46592708636 remained IN_PROGRESS.
-- Exact SHA `6ad762c9304c5f9b94cc1334746617f9fd5152d0`: route parser/install regression WireGuard host #46592274846 PASS; Process #46592274819 PASS; AI #46592274760 PASS; MiniUPnP and 802.1X checks PASS; XY-C1 #46592274941 remained IN_PROGRESS at last poll.
-- Resolver exact-token cleanup SHA `f1078370f657fa5c662a40fbde413780759677be`: WireGuard host #46591456744 PASS, Process #46591456778 PASS, AI #46591456739 PASS; XY-C1 #46591456775 was IN_PROGRESS at last poll.
-- No WireGuard router runtime or hardware L4 result is claimed.
+- No production source changed in this correction; the parsed config path remains quoted in the production loop.
+- The current exact-head WireGuard test did not complete because the final whitespace-path expectation was stale. The next exact-head run must pass the whole parser regression, including valid three-address parsing, empty-member rejection, injection rejection and space-containing path behavior.
+- XY-C1 Build/TRX/artifact for current source SHA `7524c4303311a02c139a585859d0f36caec23552` remained pending at last observation. No hardware L4 claim.
+
 ## Exact first action for the next GPT
 
-1. Refresh live `main`; rerun the WireGuard host regression after fixing the Address `case` syntax, confirm three valid address tokens are preserved, and verify shell-shaped Address/MTU/Table values are rejected without touching the sentinel.
-2. Inspect Process and AI on the same exact SHA; check XY-C1 Build/TRX/artifact independently and diagnose any FAIL from its exact job log.
-3. Continue another independent userland stability/security fix while relevant Actions remain pending.
+1. Refresh live `main`; verify the corrected parser regression passes on its exact SHA.
+2. Inspect Process, AI handoff and XY-C1 Build/TRX/artifact results on that same SHA; diagnose any failed check from its exact job log.
+3. Continue an independent stability/security task while unrelated Actions remain pending.
+
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

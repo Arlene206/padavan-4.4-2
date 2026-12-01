@@ -168,7 +168,7 @@ if ! parse_options "$SPACE_DIR/wg0.conf"; then
   fail "valid config beneath a space-containing directory was rejected: $LAST_DIE"
 fi
 [ "$INTERFACE" = "wg0" ] || fail "space-containing path changed the parsed interface"
-[ "$ADDRESSES" = "10.7.0.2/24" ] || fail "space-containing path lost the configured Address"
+[ "$ADDRESSES" = "10.7.0.2/24#2001:db8::2/64#192.0.2.2/32" ] || fail "space-containing path lost one or more configured Address values"
 [ "$SAVE_CONFIG" -eq 0 ] || fail "space-containing path changed SaveConfig behavior"
 
 cp "$TEST_DIR/wg0.conf" "$TEST_DIR/wg+1.conf"
