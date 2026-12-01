@@ -98,7 +98,7 @@ assert "sigemptyset(&action.sa_mask)" in policy
 assert "sigaction(SIGPIPE, &action, NULL)" in policy
 
 copy_start = SOURCE.index("int copy_stream(")
-copy_end = SOURCE.index("void one_job(", copy_start)
+copy_end = SOURCE.index("int one_job(", copy_start)
 copy = compact(SOURCE[copy_start:copy_end])
 assert "initBuffer(&printerToNetworkBuffer, lp, fd, 0)" in copy
 assert "writeBuffer(&printerToNetworkBuffer)" in copy
@@ -242,7 +242,7 @@ assert "p910nd_read_retry_eintr(b->infd, b->buffer + b->endidx, avail, read)" in
 assert "if (p910nd_io_would_block(errno))" in read_body
 
 copy_start = SOURCE.index("int copy_stream(")
-copy_end = SOURCE.index("void one_job(", copy_start)
+copy_end = SOURCE.index("int one_job(", copy_start)
 copy = compact(SOURCE[copy_start:copy_end])
 assert "errno == EINTR && p910nd_io_retry_on_eintr(errno, &select_interruptions)" in copy
 assert "p910nd_io_retry_progress(&select_interruptions)" in copy
@@ -391,4 +391,28 @@ assert "(void)close(netfd);" in accept_failure
 assert "(void)unlink(pidfilename);" in accept_failure
 assert accept_failure.index("(void)close(netfd);") < accept_failure.index("(void)unlink(pidfilename);") < accept_failure.index("free_lock();")
 
-print("p910nd version exit, bidirectional SIGPIPE, stream-I/O and PID publication source contract: PASS")
+
+# inetd mode must expose lock, stream and printer-close failures to its caller.
+one_job_start = SOURCE.index("int one_job(")
+one_job_end = SOURCE.index("void server(", one_job_start)
+one_job = compact_c(SOURCE[one_job_start:one_job_end])
+assert "if(get_lock(lpnumber)==0)return-1;" in one_job
+assert "if(copy_stream(0,lp)<0)" in one_job
+assert "saved_errno=errno?errno:EIO;" in one_job
+assert "if(close(lp)<0&&saved_errno==0)" in one_job
+assert "errno=saved_errno;return-1;" in one_job
+assert "return0;" in one_job
+assert "returnone_job(lpnumber)<0?1:0;" in main_compact
+integration_script = (ROOT / "scripts/test_p910nd_sigpipe.sh").read_text()
+for marker in (
+    "LOCKFILE_DIR",
+    'os.symlink("/dev/null", lock_path)',
+    'run_job("/dev/null")',
+    'run_job("/dev/full")',
+    "inetd invocation hid the singleton-lock failure",
+    "inetd invocation hid the printer write failure",
+    "p910nd inetd job status propagation: PASS",
+):
+    assert marker in integration_script, marker
+
+print("p910nd version exit, inetd status, bidirectional SIGPIPE, stream-I/O and PID publication source contract: PASS")

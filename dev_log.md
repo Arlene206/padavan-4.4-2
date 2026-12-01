@@ -1,3 +1,9 @@
+## 2026-12-01 — Propagate p910nd inetd job failures
+
+- one_job() returned void and main() always exited 0 in inetd mode, even when the singleton lock could not be acquired, the accepted stream failed to print, or closing the printer failed. This incorrectly advertised failed print jobs as successful to inetd/supervisors.
+- Make the job return status-bearing and preserve its first errno through logging and descriptor/lock cleanup; map failure to process exit 1. Standalone listener handling is unchanged.
+- Added a real TCP-inetd integration test with a temp lock directory: planted lock symlink must fail, a transfer to /dev/null succeeds, and a transfer to /dev/full fails. Exact p910nd/AI/XY-C1 checks are pending at commit creation; no hardware printer L4 claim.
+
 ## 2026-12-01 — Restore AI handoff's exact first-action heading
 
 - After the exact governance phrase correction, AI handoff run #46568619190 on `8371d0209ae77ac8e0348e3a38718ea97338d58b` exposed a second handoff-contract mismatch: the heading used “Exact first actions” while the checker requires `## Exact first action for the next GPT`. Restored the singular required heading; no source behavior changed.

@@ -660,9 +660,9 @@ int copy_stream(int fd, int lp)
 	return (networkToPrinterBuffer.err?-1:0);
 }
 
-void one_job(int lpnumber)
+int one_job(int lpnumber)
 {
-	int lp, open_sleep = 10;
+	int lp, open_sleep = 10, saved_errno = 0;
 	struct sockaddr_storage client;
 	socklen_t clientlen = sizeof(client);
 
@@ -671,17 +671,27 @@ void one_job(int lpnumber)
 		dolog(LOG_NOTICE, "Connection from %s port %hu\n", get_ip_str((struct sockaddr *)&client, host, sizeof(host)), get_port((struct sockaddr *)&client));
 	}
 	if (get_lock(lpnumber) == 0)
-		return;
+		return -1;
 	/* Make sure lp device is open... */
 	while ((lp = open_printer(lpnumber)) == -1) {
 		sleep(open_sleep);
 		if (open_sleep < 320) /* ~5 min interval to avoid spam in syslog */
 			open_sleep *= 2;
 	}
-	if (copy_stream(0, lp) < 0)
+	if (copy_stream(0, lp) < 0) {
+		saved_errno = errno ? errno : EIO;
 		dolog(LOGOPTS, "copy_stream: %m\n");
-	close(lp);
+	}
+	if (close(lp) < 0 && saved_errno == 0) {
+		saved_errno = errno ? errno : EIO;
+		dolog(LOGOPTS, "close printer: %m\n");
+	}
 	free_lock();
+	if (saved_errno != 0) {
+		errno = saved_errno;
+		return -1;
+	}
+	return 0;
 }
 
 void server(int lpnumber)
@@ -996,6 +1006,6 @@ int main(int argc, char *argv[])
 	if (log_to_stdout || is_standalone())
 		server(lpnumber);
 	else
-		one_job(lpnumber);
+		return one_job(lpnumber) < 0 ? 1 : 0;
 	return (0);
 }

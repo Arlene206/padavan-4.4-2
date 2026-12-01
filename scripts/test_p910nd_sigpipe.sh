@@ -40,4 +40,55 @@ fi
 grep -q "Usage:" "$tmp_dir/extra-port.out"
 
 
+# Exercise the real inetd dispatch path with a TCP socket on stdin.
+# A temporary lock directory keeps this test independent of system paths.
+"${CC:-cc}" -std=gnu89 -DLOCKFILE_DIR=\"$tmp_dir\" \
+	-o "$tmp_dir/p910nd-inetd" \
+	"$repo_root/trunk/user/p910nd/p910nd.c"
+python3 - "$tmp_dir/p910nd-inetd" "$tmp_dir" <<'PY'
+import os
+import socket
+import subprocess
+import sys
+
+binary, lock_dir = sys.argv[1:3]
+lock_path = os.path.join(lock_dir, "p9100")
+
+
+def run_job(printer):
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    client = socket.create_connection(listener.getsockname())
+    connection, _ = listener.accept()
+    process = subprocess.Popen(
+        [binary, "-f", printer, "0"],
+        stdin=connection,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        close_fds=True,
+    )
+    connection.close()
+    listener.close()
+    client.sendall(b"p910nd inetd exit-status regression")
+    client.shutdown(socket.SHUT_WR)
+    client.close()
+    _, stderr = process.communicate(timeout=5)
+    return process.returncode, stderr
+
+
+# A lock-open failure must be visible to inetd rather than reported as success.
+os.symlink("/dev/null", lock_path)
+status, _ = run_job("/dev/null")
+assert status != 0, "inetd invocation hid the singleton-lock failure"
+os.unlink(lock_path)
+
+# A normal transfer succeeds; /dev/full deterministically fails printer writes.
+status, stderr = run_job("/dev/null")
+assert status == 0, ("successful print stream failed", status, stderr)
+status, _ = run_job("/dev/full")
+assert status != 0, "inetd invocation hid the printer write failure"
+print("p910nd inetd job status propagation: PASS")
+PY
+
 python3 "$repo_root/scripts/check_p910nd_sigpipe.py"
