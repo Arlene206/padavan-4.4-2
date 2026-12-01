@@ -97,7 +97,7 @@
 
 - Host-key storage directory ownership/mode now validates against effective UID; exact Process inventory and fail-closed regression both PASS on SHA `d3bc42da8de6d44c66c2ebea544559783cf66bb1`. MiniUPnP UDP/NFQUEUE/select, 802.1x and AI documentation checks also PASS on that SHA.
 - A second gap remains in `func_validate_host_key()`: it validates file type, nonempty contents, link count, chmod 0600 and parseability, but not file owner. A foreign owner can rewrite their mode-0600 key file and root sshd might load attacker-controlled bytes.
-- Require each key file owner to match validated `id -u`; collect owner/link count in one stat and fail closed on metadata errors. Direct regression covers owned-key success, foreign-owner rejection without chmod side effects and stat failure. Exact Actions pending; hardware L4 NOT VERIFIED.
+- Require each key file owner to match validated `id -u`; collect owner/link count in one stat and fail closed on metadata errors. Direct regression covers owned-key success, foreign-owner rejection without chmod side effects and stat failure. A final fixture review caught a double-escaped newline in the mocked `UID:linkcount` output; this test-only follow-up corrects it before the exact rerun. Hardware L4 NOT VERIFIED.
 
 
 ## Verification boundary

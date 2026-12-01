@@ -28,7 +28,7 @@ stat()
 	if [ "$1" = "-c" ] && [ "$2" = "%u:%h" ] && [ "$3" = "$SSHD_STORAGE_TEST_KEY_PATH" ]; then
 		[ "$SSHD_STORAGE_TEST_KEY_STAT_FAIL" = "0" ] || return 73
 		actual_links=$(/usr/bin/stat -c '%h' "$3") || return $?
-		printf '%s:%s\\n' "$SSHD_STORAGE_TEST_KEY_OWNER" "$actual_links"
+		printf '%s:%s\n' "$SSHD_STORAGE_TEST_KEY_OWNER" "$actual_links"
 		return 0
 	fi
 	if [ "$1" = "-c" ] && [ "$2" = "%u:%a" ] && [ "$3" = "$dir_storage" ]; then

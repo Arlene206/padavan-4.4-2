@@ -1,3 +1,11 @@
+## 2026-12-01 — Correct the OpenSSH mocked key-stat newline
+
+- Review of the new host-key owner fixture caught an over-escaped `printf` format: the mock emitted the literal characters `\n` after the link count, so the owner/link parser would reject even a valid key fixture.
+- Use the normal single-escape newline so the mocked `stat -c '%u:%h'` output is one well-formed `UID:linkcount` record. No production source behavior changed.
+- Exact Process/AI/XY-C1 Actions for the key-owner change are pending; rerun the corrected regression on the successor SHA. Hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Require OpenSSH private host-key files to match the effective service UID
 
 - After hardening the host-key directory, review of `func_validate_host_key()` found it checked symlinks, file type, non-empty contents, hard-link count, mode 0600 and key parseability, but never checked file owner. An unprivileged owner can still rewrite their own mode-0600 file; root sshd could load a key whose bytes remain replaceable by that owner.
