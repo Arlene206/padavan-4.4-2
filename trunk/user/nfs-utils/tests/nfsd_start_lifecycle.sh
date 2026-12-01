@@ -253,6 +253,10 @@ assert_command()
 {
 	grep -q "^$1 " "$COMMAND_LOG" || {
 		echo "expected command not executed: $1" >&2
+		echo "mock command log:" >&2
+		cat "$COMMAND_LOG" >&2
+		echo "mount inventory:" >&2
+		cat "$MOUNTS_FILE" >&2
 		exit 1
 	}
 }
