@@ -3274,15 +3274,31 @@ handle_notifications(void)
 		}
 		else if (!strcmp(entry->d_name, "control_wifi_guest_wl"))
 		{
-			int guest_on = is_guest_allowed_wl();
-			if (control_guest_wl(guest_on, 1) < 0)
+			int guest_on = 0;
+			int guest_status = wireless_guest_allowed_status(1, &guest_on);
+			if (guest_status != 0) {
+				errno = guest_status;
+				logmessage(LOGNAME,
+					   "5GHz guest control skipped: cannot resolve scheduled target (status=%d)",
+					   guest_status);
+				action_result = rc_notify_merge_action_result(action_result, guest_status);
+			} else if (control_guest_wl(guest_on, 1) < 0) {
 				action_result = -1;
+			}
 		}
 		else if (!strcmp(entry->d_name, "control_wifi_guest_rt"))
 		{
-			int guest_on = is_guest_allowed_rt();
-			if (control_guest_rt(guest_on, 1) < 0)
+			int guest_on = 0;
+			int guest_status = wireless_guest_allowed_status(0, &guest_on);
+			if (guest_status != 0) {
+				errno = guest_status;
+				logmessage(LOGNAME,
+					   "2.4GHz guest control skipped: cannot resolve scheduled target (status=%d)",
+					   guest_status);
+				action_result = rc_notify_merge_action_result(action_result, guest_status);
+			} else if (control_guest_rt(guest_on, 1) < 0) {
 				action_result = -1;
+			}
 		}
 		else if (!strcmp(entry->d_name, "control_wifi_guest_wl_on"))
 		{

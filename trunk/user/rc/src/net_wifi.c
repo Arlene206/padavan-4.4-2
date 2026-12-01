@@ -1071,6 +1071,13 @@ wireless_guest_allowed_checked(int is_5g, int *allowed)
 		enable_status, enabled, schedule_status, schedule_allowed, allowed);
 }
 
+/* Status-bearing guest policy for watchdog and rc notification paths. */
+int
+wireless_guest_allowed_status(int is_5g, int *allowed)
+{
+	return wireless_guest_allowed_checked(is_5g, allowed);
+}
+
 
 
 
@@ -1361,12 +1368,13 @@ wireless_radio_schedule_read_value(const char *name, char *buffer,
 }
 
 /*
- * Resolve the radio restart target without converting NVRAM, clock or
- * schedule-read failures into "radio disabled". Legacy callers used
- * nvram_wlan_get_int()/timecheck_wifi(), both of which hide backend errors.
+ * Read the radio enable flag and schedule as one checked decision. The
+ * separate enabled output lets watchdog preserve legacy "disabled means no
+ * scheduler notification" behavior without falling back to lossy getters.
  */
-int
-wireless_radio_restart_target_status(int is_5g, int *radio_on)
+static int
+wireless_radio_schedule_state_status_internal(int is_5g, int *enabled_state,
+                                              int *radio_on)
 {
 	char *enabled_value = NULL;
 	const char *radio_key, *date_key, *weekday_key, *weekend_key;
@@ -1375,31 +1383,30 @@ wireless_radio_restart_target_status(int is_5g, int *radio_on)
 	int enable_status, schedule_status = 0, schedule_allowed = 0;
 	time_t now;
 	struct tm *local_time;
-
-	if (!radio_on || (is_5g != 0 && is_5g != 1))
+	if (!enabled_state || !radio_on || (is_5g != 0 && is_5g != 1))
 		return EINVAL;
+	*enabled_state = 0;
 	*radio_on = 0;
 #if !BOARD_HAS_5G_RADIO
 	if (is_5g)
 		return 0;
 #endif
-
 	radio_key = is_5g ? "wl_radio_x" : "rt_radio_x";
 	date_key = is_5g ? "wl_radio_date_x" : "rt_radio_date_x";
 	weekday_key = is_5g ? "wl_radio_time_x" : "rt_radio_time_x";
 	weekend_key = is_5g ? "wl_radio_time2_x" : "rt_radio_time2_x";
-
 	errno = 0;
 	api_result = nvram_get_checked(radio_key, &enabled_value);
 	saved_errno = errno;
 	enable_status = wireless_radio_nvram_flag_status(
 		api_result, saved_errno, enabled_value, &enabled);
-	if (enable_status != 0 || !enabled)
+	if (enable_status != 0)
 		return wireless_radio_restart_target_resolve(
 			enable_status, enabled, 0, 0, radio_on);
-
-	schedule_status = wireless_radio_schedule_read_value(
-		date_key, date, sizeof(date));
+	*enabled_state = enabled;
+	if (!enabled)
+		return 0;
+	schedule_status = wireless_radio_schedule_read_value(date_key, date, sizeof(date));
 	if (schedule_status == 0)
 		schedule_status = wireless_radio_schedule_read_value(
 			weekday_key, weekday_time, sizeof(weekday_time));
@@ -1408,9 +1415,9 @@ wireless_radio_restart_target_status(int is_5g, int *radio_on)
 			weekend_key, weekend_time, sizeof(weekend_time));
 	if (schedule_status == 0) {
 		errno = 0;
-		if (time(&now) == (time_t)-1) {
+		if (time(&now) == (time_t)-1)
 			schedule_status = errno > 0 ? errno : EIO;
-		} else {
+		else {
 			local_time = localtime(&now);
 			if (!local_time)
 				schedule_status = errno > 0 ? errno : EIO;
@@ -1420,9 +1427,19 @@ wireless_radio_restart_target_status(int is_5g, int *radio_on)
 					local_time->tm_hour, local_time->tm_min);
 		}
 	}
-
 	return wireless_radio_restart_target_resolve(
 		enable_status, enabled, schedule_status, schedule_allowed, radio_on);
+}
+int
+wireless_radio_schedule_state_status(int is_5g, int *enabled_state, int *radio_on)
+{
+	return wireless_radio_schedule_state_status_internal(is_5g, enabled_state, radio_on);
+}
+int
+wireless_radio_restart_target_status(int is_5g, int *radio_on)
+{
+	int enabled_state;
+	return wireless_radio_schedule_state_status_internal(is_5g, &enabled_state, radio_on);
 }
 
 void

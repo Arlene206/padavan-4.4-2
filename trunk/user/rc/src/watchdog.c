@@ -41,6 +41,7 @@
 #include "detached_daemon_start_policy.h"
 #include "watchdog_signal_policy.h"
 #include "watchdog_ntp_policy.h"
+#include "watchdog_wireless_state_policy.h"
 #include "timezone_env_policy.h"
 #include "watchdog_httpd_probe_policy.h"
 #include "wan_nvram_status_policy.h"
@@ -644,85 +645,108 @@ watchdog_queue_state_notification(int *current_state, int requested_state,
 	}
 }
 
-/* Check for time-dependent service */
-static int 
+/*
+ * Resolve one band's checked scheduler state. Read failures must preserve the
+ * prior notification cache so the next watchdog tick can retry the transition.
+ */
+static void
+watchdog_wireless_band_timecheck(int is_5g, int radio_item, int guest_item)
+{
+	static int previous_radio_error[2] = { 0, 0 };
+	static int previous_guest_error[2] = { 0, 0 };
+	int band_index = is_5g ? 1 : 0;
+	const char *band = is_5g ? "5GHz" : "2.4GHz";
+	const char *reload_key = is_5g ? "reload_svc_wl" : "reload_svc_rt";
+	const char *radio_on_event = is_5g ? "control_wifi_radio_wl_on" : "control_wifi_radio_rt_on";
+	const char *radio_off_event = is_5g ? "control_wifi_radio_wl_off" : "control_wifi_radio_rt_off";
+	const char *guest_on_event = is_5g ? "control_wifi_guest_wl_on" : "control_wifi_guest_rt_on";
+	const char *guest_off_event = is_5g ? "control_wifi_guest_wl_off" : "control_wifi_guest_rt_off";
+	int enabled = 0, radio_on = 0, guest_on = 0;
+	int status, requested_state, changed;
+
+	status = wireless_radio_schedule_state_status(is_5g, &enabled, &radio_on);
+	status = watchdog_wireless_state_change(
+		status, svcStatus[radio_item], radio_on, &requested_state, &changed);
+	if (status != 0) {
+		if (previous_radio_error[band_index] != status)
+			logmessage("watchdog",
+				   "%s radio scheduler state is unknown; preserving cached state (status=%d)",
+				   band, status);
+		previous_radio_error[band_index] = status;
+		return;
+	}
+	if (previous_radio_error[band_index] != 0)
+		logmessage("watchdog", "%s radio scheduler state recovered", band);
+	previous_radio_error[band_index] = 0;
+
+	/* A disabled radio has no time-driven work; preserve historical behavior. */
+	if (!enabled)
+		return;
+	if (nvram_match(reload_key, "1")) {
+		int reset_status, reset_errno;
+		errno = 0;
+		reset_status = nvram_set_int_temp(reload_key, 0);
+		reset_errno = errno;
+		if (reset_status != 0) {
+			logmessage("watchdog",
+				   "%s scheduler cache reset failed; preserving previous state (status=%d errno=%d)",
+				   band, reset_status, reset_errno);
+			return;
+		}
+		svcStatus[radio_item] = -1;
+		svcStatus[guest_item] = -1;
+	}
+
+	status = watchdog_wireless_state_change(
+		0, svcStatus[radio_item], radio_on, &requested_state, &changed);
+	if (status != 0) {
+		logmessage("watchdog",
+			   "%s radio scheduler state is invalid; preserving cached state (status=%d)",
+			   band, status);
+		return;
+	}
+	if (changed)
+		watchdog_queue_state_notification(&svcStatus[radio_item],
+						  requested_state,
+						  radio_on ? radio_on_event : radio_off_event);
+
+	if (!radio_on) {
+		svcStatus[guest_item] = -1;
+		previous_guest_error[band_index] = 0;
+		return;
+	}
+	status = wireless_guest_allowed_status(is_5g, &guest_on);
+	status = watchdog_wireless_state_change(
+		status, svcStatus[guest_item], guest_on, &requested_state, &changed);
+	if (status != 0) {
+		if (previous_guest_error[band_index] != status)
+			logmessage("watchdog",
+				   "%s guest scheduler state is unknown; preserving cached state (status=%d)",
+				   band, status);
+		previous_guest_error[band_index] = status;
+		return;
+	}
+	if (previous_guest_error[band_index] != 0)
+		logmessage("watchdog", "%s guest scheduler state recovered", band);
+	previous_guest_error[band_index] = 0;
+	if (changed)
+		watchdog_queue_state_notification(&svcStatus[guest_item],
+						  requested_state,
+						  guest_on ? guest_on_event : guest_off_event);
+}
+
+/* Check for time-dependent service. */
+static int
 svc_timecheck(void)
 {
-	int activeNow;
-
 #if BOARD_HAS_5G_RADIO
-	if (get_enabled_radio_wl())
-	{
-		/* Initialize */
-		if (nvram_match("reload_svc_wl", "1"))
-		{
-			nvram_set_int_temp("reload_svc_wl", 0);
-			svcStatus[RADIO5_ACTIVE] = -1;
-			svcStatus[GUEST5_ACTIVE] = -1;
-		}
-		
-		activeNow = is_radio_allowed_wl();
-		if (activeNow != svcStatus[RADIO5_ACTIVE])
-		{
-			watchdog_queue_state_notification(&svcStatus[RADIO5_ACTIVE], activeNow,
-				activeNow ? "control_wifi_radio_wl_on" : "control_wifi_radio_wl_off");
-		}
-		
-		if (svcStatus[RADIO5_ACTIVE] > 0)
-		{
-			activeNow = is_guest_allowed_wl();
-			if (activeNow != svcStatus[GUEST5_ACTIVE])
-			{
-				watchdog_queue_state_notification(&svcStatus[GUEST5_ACTIVE], activeNow,
-					activeNow ? "control_wifi_guest_wl_on" : "control_wifi_guest_wl_off");
-			}
-		}
-		else
-		{
-			if (svcStatus[GUEST5_ACTIVE] >= 0)
-				svcStatus[GUEST5_ACTIVE] = -1;
-		}
-	}
+	watchdog_wireless_band_timecheck(1, RADIO5_ACTIVE, GUEST5_ACTIVE);
 #endif
-
-	if (get_enabled_radio_rt())
-	{
-		/* Initialize */
-		if (nvram_match("reload_svc_rt", "1"))
-		{
-			nvram_set_int_temp("reload_svc_rt", 0);
-			svcStatus[RADIO2_ACTIVE] = -1;
-			svcStatus[GUEST2_ACTIVE] = -1;
-		}
-		
-		activeNow = is_radio_allowed_rt();
-		if (activeNow != svcStatus[RADIO2_ACTIVE])
-		{
-			watchdog_queue_state_notification(&svcStatus[RADIO2_ACTIVE], activeNow,
-				activeNow ? "control_wifi_radio_rt_on" : "control_wifi_radio_rt_off");
-		}
-		
-		if (svcStatus[RADIO2_ACTIVE] > 0)
-		{
-			activeNow = is_guest_allowed_rt();
-			if (activeNow != svcStatus[GUEST2_ACTIVE])
-			{
-				watchdog_queue_state_notification(&svcStatus[GUEST2_ACTIVE], activeNow,
-					activeNow ? "control_wifi_guest_rt_on" : "control_wifi_guest_rt_off");
-			}
-		}
-		else
-		{
-			if (svcStatus[GUEST2_ACTIVE] >= 0)
-				svcStatus[GUEST2_ACTIVE] = -1;
-		}
-	}
-	
+	watchdog_wireless_band_timecheck(0, RADIO2_ACTIVE, GUEST2_ACTIVE);
 	{
 		static int previous_schedule_snapshot_error;
 		struct watchdog_ntp_schedule_snapshot schedule;
 		int schedule_status;
-
 		schedule_status = watchdog_read_schedule_snapshot(&schedule);
 		if (schedule_status != 0) {
 			if (previous_schedule_snapshot_error != schedule_status)
@@ -735,18 +759,16 @@ svc_timecheck(void)
 		if (previous_schedule_snapshot_error != 0)
 			logmessage("watchdog", "scheduled-action NVRAM snapshot recovered");
 		previous_schedule_snapshot_error = 0;
-
 		if (schedule.reboot_enabled && schedule.ntp_ready &&
 		    strlen(schedule.reboot_schedule) == WATCHDOG_SCHEDULE_LENGTH &&
 		    timecheck_reboot(schedule.reboot_schedule)) {
-			logmessage("reboot scheduler", "[%s] The system is going down for reboot\n", __FUNCTION__);
+			logmessage("reboot scheduler", "[%s] The system is going down for reboot\\n", __FUNCTION__);
 			sys_exit();
 		}
-
 		if (schedule.ss_enabled && schedule.ntp_ready &&
 		    strlen(schedule.ss_schedule) == WATCHDOG_SCHEDULE_LENGTH &&
 		    timecheck_reboot(schedule.ss_schedule)) {
-			/*logmessage("reboot scheduler", "[%s] The system is going down for reboot\n", __FUNCTION__);*/
+			/*logmessage("reboot scheduler", "[%s] The system is going down for reboot\\n", __FUNCTION__);*/
 			doSystem("/usr/bin/update_dlink.sh %s", "update");
 			if (!(wd_pending_events & WD_PENDING_TERMINATE))
 				sleep(70);
@@ -755,29 +777,52 @@ svc_timecheck(void)
 	return 0;
 }
 
-static void
-update_svc_status_wifi2()
+static int
+watchdog_update_wireless_cache(int is_5g, int radio_item, int guest_item)
 {
-	nvram_set_int_temp("reload_svc_rt", 0);
-	svcStatus[RADIO2_ACTIVE] = is_radio_allowed_rt();
-
-	if (svcStatus[RADIO2_ACTIVE] > 0)
-		svcStatus[GUEST2_ACTIVE] = is_guest_allowed_rt();
-	else
-		svcStatus[GUEST2_ACTIVE] = -1;
+	const char *band = is_5g ? "5GHz" : "2.4GHz";
+	const char *reload_key = is_5g ? "reload_svc_wl" : "reload_svc_rt";
+	int enabled = 0, radio_on = 0, guest_on = 0;
+	int radio_state = -1, guest_state = -1;
+	int status, reset_errno;
+	status = wireless_radio_schedule_state_status(is_5g, &enabled, &radio_on);
+	if (status == 0 && enabled && radio_on)
+		status = wireless_guest_allowed_status(is_5g, &guest_on);
+	if (status == 0)
+		status = watchdog_wireless_state_snapshot(0, radio_on, &radio_state);
+	if (status == 0 && radio_on)
+		status = watchdog_wireless_state_snapshot(0, guest_on, &guest_state);
+	if (status != 0) {
+		logmessage("watchdog",
+			   "%s scheduler cache refresh deferred; preserving previous state (status=%d)",
+			   band, status);
+		return status;
+	}
+	errno = 0;
+	status = nvram_set_int_temp(reload_key, 0);
+	reset_errno = errno;
+	if (status != 0) {
+		logmessage("watchdog",
+			   "%s scheduler reload marker could not be cleared; preserving previous state (status=%d errno=%d)",
+			   band, status, reset_errno);
+		return status;
+	}
+	svcStatus[radio_item] = radio_state;
+	svcStatus[guest_item] = radio_on ? guest_state : -1;
+	return 0;
 }
 
 static void
-update_svc_status_wifi5()
+update_svc_status_wifi2(void)
+{
+	(void)watchdog_update_wireless_cache(0, RADIO2_ACTIVE, GUEST2_ACTIVE);
+}
+
+static void
+update_svc_status_wifi5(void)
 {
 #if BOARD_HAS_5G_RADIO
-	nvram_set_int_temp("reload_svc_wl", 0);
-	svcStatus[RADIO5_ACTIVE] = is_radio_allowed_wl();
-
-	if (svcStatus[RADIO5_ACTIVE] > 0)
-		svcStatus[GUEST5_ACTIVE] = is_guest_allowed_wl();
-	else
-		svcStatus[GUEST5_ACTIVE] = -1;
+	(void)watchdog_update_wireless_cache(1, RADIO5_ACTIVE, GUEST5_ACTIVE);
 #endif
 }
 

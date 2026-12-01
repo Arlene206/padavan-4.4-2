@@ -17,6 +17,8 @@ on:
       - "trunk/user/rc/src/tests/process_presence_start_policy.c"
       - "trunk/user/rc/src/watchdog_ntp_policy.h"
       - "trunk/user/rc/src/tests/watchdog_ntp_policy.c"
+      - "trunk/user/rc/src/watchdog_wireless_state_policy.h"
+      - "trunk/user/rc/src/tests/watchdog_wireless_state_policy.c"
       - "trunk/user/rc/src/common_ex.c"
       - "trunk/user/rc/src/service_lifecycle_policy.h"
       - "trunk/user/rc/src/tests/service_lifecycle_policy.c"
@@ -56,6 +58,8 @@ on:
       - "trunk/user/rc/src/tests/process_presence_start_policy.c"
       - "trunk/user/rc/src/watchdog_ntp_policy.h"
       - "trunk/user/rc/src/tests/watchdog_ntp_policy.c"
+      - "trunk/user/rc/src/watchdog_wireless_state_policy.h"
+      - "trunk/user/rc/src/tests/watchdog_wireless_state_policy.c"
       - "trunk/user/rc/src/common_ex.c"
       - "trunk/user/rc/src/service_lifecycle_policy.h"
       - "trunk/user/rc/src/tests/service_lifecycle_policy.c"
@@ -138,6 +142,90 @@ jobs:
             trunk/user/rc/src/tests/watchdog_cpu_restart_policy.c \
             -o /tmp/watchdog-cpu-restart-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/watchdog-cpu-restart-policy
+      - name: Compile and run watchdog wireless tri-state cache regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/watchdog_wireless_state_policy.c \
+            -o /tmp/watchdog-wireless-state-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/watchdog-wireless-state-policy
+      - name: Verify watchdog wireless scheduler and RC guest control fail closed
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("trunk/user/rc/src")
+          watchdog = (root / "watchdog.c").read_text()
+          wireless = (root / "net_wifi.c").read_text()
+          rc_source = (root / "rc.c").read_text()
+          policy = (root / "watchdog_wireless_state_policy.h").read_text()
+          test = (root / "tests/watchdog_wireless_state_policy.c").read_text()
+
+          def body(source, signature):
+              start = source.index(signature)
+              brace = source.index("{", start)
+              depth = 0
+              for pos in range(brace, len(source)):
+                  if source[pos] == "{":
+                      depth += 1
+                  elif source[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          scheduler = body(watchdog, "watchdog_wireless_band_timecheck(")
+          compact = "".join(scheduler.split())
+          assert "wireless_radio_schedule_state_status(" in compact
+          assert "wireless_guest_allowed_status(" in compact
+          assert "watchdog_wireless_state_change(" in compact
+          for lossy in ("get_enabled_radio_wl(", "get_enabled_radio_rt(",
+                        "is_guest_allowed_wl(", "is_guest_allowed_rt("):
+              assert lossy not in scheduler, "lossy scheduler getter: " + lossy
+          assert "preserving cached state" in scheduler
+          assert "if(!enabled)return;" in compact
+          assert "if(!radio_on)" in compact
+
+          cache = body(watchdog, "watchdog_update_wireless_cache(")
+          cache_compact = "".join(cache.split())
+          assert "wireless_radio_schedule_state_status(" in cache_compact
+          assert "wireless_guest_allowed_status(" in cache_compact
+          assert "watchdog_wireless_state_snapshot(" in cache_compact
+          assert cache_compact.index("if(status!=0)") < cache_compact.index("svcStatus[radio_item]=radio_state;")
+          assert "nvram_set_int_temp(reload_key,0)" in cache_compact
+
+          radio = body(wireless, "wireless_radio_schedule_state_status_internal(")
+          assert "nvram_get_checked(radio_key,&enabled_value)" in "".join(radio.split())
+          assert "wireless_radio_schedule_read_value(" in radio
+          guest = body(wireless, "wireless_guest_allowed_status(")
+          assert "wireless_guest_allowed_checked(is_5g,allowed)" in "".join(guest.split())
+
+          assert 'wireless_guest_allowed_status(1, &guest_on)' in rc_source
+          assert 'wireless_guest_allowed_status(0, &guest_on)' in rc_source
+          assert "if (guest_status != 0)" in rc_source
+          assert "int guest_on = is_guest_allowed_wl();" not in rc_source
+          assert "int guest_on = is_guest_allowed_rt();" not in rc_source
+
+          for marker in ("watchdog_wireless_state_snapshot",
+                         "watchdog_wireless_state_change",
+                         "test_snapshot_preserves_cache_on_backend_error",
+                         "test_failed_guest_snapshot_preserves_cache_and_never_requests_on",
+                         "test_unknown_guest_value_preserves_cache"):
+              assert marker in policy + test
+
+          workflow = Path(".github/workflows/watchdog-signal-stability.yml").read_text()
+          filters = workflow.split("jobs:", 1)[0]
+          push_filters, pr_filters = filters.split("  pull_request:", 1)
+          for path in (
+              "trunk/user/rc/src/watchdog_wireless_state_policy.h",
+              "trunk/user/rc/src/tests/watchdog_wireless_state_policy.c",
+          ):
+              assert push_filters.count(path) == 1
+              assert pr_filters.count(path) == 1
+
+          print("Watchdog wireless tri-state scheduler and RC guest-control source contract: PASS")
+          PY
       - name: Verify NTP stop-before-start integration and service lifecycle return path
         run: python3 scripts/check_watchdog_ntp_lifecycle.py
       - name: Verify deferred dispatch, signal masks and caller wiring
