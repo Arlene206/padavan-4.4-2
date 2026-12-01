@@ -1,3 +1,13 @@
+## 2026-12-01 — Install WireGuard route data with direct argv
+
+- `ip_ro_line()` tokenizes kernel route output without evaluating it, but `ip_ro_add()` rebuilt destination/gateway/device/metric/table into `cmd "ip route add ..."`; `cmd()` executes that string with `eval`. A command-substitution-shaped route-device token therefore remained executable after parsing. The helper also discarded the caller's `-4`/`-6` family selector.
+- Replace shell-string construction with a validated family selector and a positional argument list passed directly to `ip "$@"`. Keep destination, gateway, device, metric and table as separate arguments; reject invalid families and empty destinations before invoking `ip`.
+- Extend the production-function regression to stub `ip()`, assert the full argv (including a shell-shaped device token), preserve both IPv4 and IPv6 selectors, and require the sentinel to remain absent. Invalid family/destination must fail before the stub is invoked.
+- Parent SHA `f1078370f657fa5c662a40fbde413780759677be` exact Actions at last poll: #46591456775 XY-C1 Firmware Validation=in_progress; #46591456744 WireGuard private configuration staging security=completed/success; #46591456717 MiniUPnP select descriptor bounds regression=completed/success; #46591456696 802.1x event-loop signal and descriptor safety=completed/success; #46591456713 MiniUPnP NFQUEUE SSDP packet framing regression=completed/success; #46591456739 AI handoff documentation contract=completed/success; #46591456778 Process lifecycle inventory - f1078370f657fa5c662a40fbde413780759677be=completed/success; #46591457015 MiniUPnP UDP datagram receive framing regression=completed/success.
+- Exact-head route host/Process/AI and XY-C1 Build/TRX/artifact verification for this follow-up is pending.
+
+---
+
 ## 2026-12-01 — Initialize per-line resolver nameserver removal state
 
 - A post-edit code review of the exact-token AWK filter found the nameserver branch tested `keep` without initializing it for each input record. AWK initializes an unseen variable to numeric zero, so the first unrelated nameserver line would be dropped even though its address did not match.

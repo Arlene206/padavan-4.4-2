@@ -23,11 +23,12 @@ if ! awk '
   /^get_ro_table_fwmark\(\)[[:space:]]*\{$/ { capturing = 1 }
   /^is_wg_interface[[:space:]]*\(\)[[:space:]]*\{$/ { capturing = 1 }
   /^set_dns[[:space:]]*\(\)[[:space:]]*\{$/ { capturing = 1 }
+  /^ip_ro_add[[:space:]]*\(\)[[:space:]]*\{$/ { capturing = 1 }
   capturing { print }
   capturing && /^\}$/ { found++; capturing = 0 }
-  END { if (found != 8) exit 1 }
+  END { if (found != 9) exit 1 }
 ' "$SOURCE" > "$EXTRACTED"; then
-  fail "could not extract parser, route helpers, DNS writer and exact interface predicate from production source"
+  fail "could not extract parser, route helpers, DNS writer, exact interface predicate and argv-safe route installer from production source"
 fi
 
 bash -n "$EXTRACTED" || fail "extracted parser has invalid shell syntax"
@@ -160,6 +161,44 @@ ip_ro_line "10.20.0.0/16 via 192.0.2.1 dev eth0 metric 42 proto static"
 ip_ro_line "203.0.113.0/24 dev $route_payload metric 7"
 [ "$DEV" = "$route_payload" ] || fail "route device token was not preserved as inert data"
 [ ! -e "$ROUTE_SENTINEL" ] || fail "route parser executed shell syntax from route output"
+
+# Exercise the full route parse -> install path. Kernel-derived fields remain
+# separate argv data, and the caller-selected address family is not discarded.
+IP_CALL_ARGS=()
+IP_CALL_COUNT=0
+ip() {
+  IP_CALL_ARGS=( "$@" )
+  IP_CALL_COUNT=$((IP_CALL_COUNT + 1))
+  return 0
+}
+ip_ro_add -6 "$NET" "$VIA" "$DEV" "$METRIC" 200 ||
+  fail "IPv6 route install rejected parsed route data"
+[ "$IP_CALL_COUNT" -eq 1 ] || fail "route installer did not issue exactly one ip command"
+[ "${#IP_CALL_ARGS[@]}" -eq 10 ] || fail "route attributes were not passed as separate argv entries"
+[ "${IP_CALL_ARGS[0]}" = "-6" ] || fail "IPv6 family flag was lost"
+[ "${IP_CALL_ARGS[1]}" = "route" ] || fail "route subcommand missing"
+[ "${IP_CALL_ARGS[2]}" = "add" ] || fail "route add operation missing"
+[ "${IP_CALL_ARGS[3]}" = "203.0.113.0/24" ] || fail "route destination changed"
+[ "${IP_CALL_ARGS[4]}" = "dev" ] || fail "route device attribute missing"
+[ "${IP_CALL_ARGS[5]}" = "$route_payload" ] || fail "route device token was reparsed"
+[ "${IP_CALL_ARGS[6]}" = "metric" ] || fail "route metric attribute missing"
+[ "${IP_CALL_ARGS[7]}" = "7" ] || fail "route metric changed"
+[ "${IP_CALL_ARGS[8]}" = "table" ] || fail "route table attribute missing"
+[ "${IP_CALL_ARGS[9]}" = "200" ] || fail "route table changed"
+[ ! -e "$ROUTE_SENTINEL" ] || fail "route installer executed shell syntax from kernel route output"
+
+IP_CALL_COUNT=0
+ip_ro_add -4 "10.20.0.0/16" "" "br0" "5" "" ||
+  fail "IPv4 route install failed"
+[ "${IP_CALL_ARGS[0]}" = "-4" ] || fail "IPv4 family flag was lost"
+if ip_ro_add "-5" "10.20.0.0/16" "" "br0" "" ""; then
+  fail "invalid route address family was accepted"
+fi
+[ "$IP_CALL_COUNT" -eq 1 ] || fail "invalid route arguments reached ip"
+if ip_ro_add -4 "" "" "br0" "" ""; then
+  fail "empty route destination was accepted"
+fi
+[ "$IP_CALL_COUNT" -eq 1 ] || fail "missing route destination reached ip"
 
 # Interface names permit '.' and '+', so they must be matched as literal,
 # complete tokens rather than as unanchored grep regular expressions.

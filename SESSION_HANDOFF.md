@@ -19,7 +19,12 @@
 - Regression fixtures cover non-root exact-argv impostors, missing status metadata, and no-signal behavior.
 - On exact descendant SHA `06f05488fba4c02565909d2532a0be2a55e74d65`: FRP lifecycle #46579807247 PASS, Process inventory #46579807355 PASS, AI handoff #46579807012 PASS, and XY-C1 #46579807194 PASS including Build, TRX and artifact upload. No physical-router L4 claim.
 
-## Active task — Make WireGuard resolver teardown match exact DNS tokens
+## Closed slice — Make WireGuard resolver teardown match exact DNS tokens
+
+- The AWK filter now initializes per-record `drop=0`, removes a nameserver only when its second field exactly equals one of the configured addresses, and removes configured domains token-by-token from a multi-domain `search` line. Overlapping resolver addresses and unrelated domains remain intact.
+- Exact descendant `f1078370f657fa5c662a40fbde413780759677be`: WireGuard host #46591456744 PASS; Process inventory #46591456778, AI handoff #46591456739 and XY-C1 #46591456775 were IN_PROGRESS at last poll. Follow-up exact-head results are required before calling this fully verified.
+
+## Active task — Remove WireGuard route data from eval execution
 
 - The resolver filter has been changed to exact nameserver token matching and per-token search-domain filtering. A code review immediately after the first patch found its AWK `keep` flag was never initialized before the nameserver branch, which would suppress unrelated nameservers; this follow-up uses a per-record `drop=0` flag and checks `!drop`.
 - This slice changes nameserver removal to exact first-field address equality and filters configured domains as individual tokens from `search` directives, preserving unrelated domains and other resolver options. Other resolver lines are left unchanged.
@@ -36,9 +41,9 @@
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main`; inspect exact-SHA WireGuard resolver test and host workflow after the per-record AWK drop-flag initialization.
-2. Inspect Process, AI handoff and XY-C1 run states on that SHA. If any fail, use the exact job log; do not claim hardware runtime.
-3. Continue an independent stability/security fix while other checks are pending.
+1. Refresh live `main`; verify the exact-head route regression passes the route-parse-to-install path with literal argv entries, both `-4`/`-6`, and no sentinel execution.
+2. Inspect WireGuard/Process/AI exact-head host checks and XY-C1 Build/TRX/artifact for the same production SHA; diagnose failures using exact job logs.
+3. Continue another independent userland stability/security fix while unrelated Actions remain pending.
 
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)

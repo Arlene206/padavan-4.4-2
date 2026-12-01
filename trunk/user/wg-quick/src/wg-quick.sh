@@ -401,15 +401,27 @@ ip_ro_line(){
 }
 
 ip_ro_add(){
-  local PROTO; local NET; local VIA; local DEV; local METRIC; local TAB;
-  ( [ -z "$1" ] || [ -z "$2" ] ) && log "ip_ro_add args error '$1' '$2'" && return 1
-  PROTO=$1
-  NET=$2
-  [ -n "$3" ] && VIA="via $3"
-  [ -n "$4" ] && DEV="dev $4"
-  [ -n "$5" ] && METRIC="metric $5"
-  [ -n "$6" ] && TAB="table $6"
-  cmd "ip route add $NET $VIA $DEV $METRIC $TAB"
+  local PROTO="$1"
+  local NET="$2"
+  local VIA="$3"
+  local DEV="$4"
+  local METRIC="$5"
+  local TAB="$6"
+
+  case "$PROTO" in
+    -4|-6) ;;
+    *) log "ip_ro_add invalid address family"; return 1 ;;
+  esac
+  [ -n "$NET" ] || { log "ip_ro_add missing route destination"; return 1; }
+
+  # Route output is data. Pass every field as its own argv element instead of
+  # rebuilding a command string for cmd()/eval to interpret.
+  set -- "$PROTO" route add "$NET"
+  [ -n "$VIA" ] && set -- "$@" via "$VIA"
+  [ -n "$DEV" ] && set -- "$@" dev "$DEV"
+  [ -n "$METRIC" ] && set -- "$@" metric "$METRIC"
+  [ -n "$TAB" ] && set -- "$@" table "$TAB"
+  ip "$@"
 }
 
 add_default() {
