@@ -281,7 +281,7 @@ main(void)
 	config_test_fsync_calls = 0U;
 	config_test_fsync_eintr_remaining = 2U;
 	status = firefly_config_publish(path, path, "/mnt/firefly",
-					"media-user", "media-pass");
+					"media#user", "media-pass");
 	assert(status == 0);
 	assert(config_test_fsync_eintr_remaining == 0U);
 	assert(config_test_fsync_calls == 4U);

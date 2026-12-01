@@ -1,3 +1,9 @@
+## 2026-12-01 — Keep Firefly credential stable across fsync retry
+
+- Exact Firefly config run #46737868717 on `be0c593e3db48c9a587e5e13c8f28482bd2b8e0f` compiled the publisher test but failed its runtime assertion for final `runas`: the fixture first published `media#user`, then its fsync-retry case published `media-user`, while the assertion expected the escaped first value.
+- The follow-up keeps `media#user` in the second publication too. Production code is unchanged; this isolates the retry behavior from the credential round-trip assertion. Exact-head rerun pending.
+
+---
 ## 2026-12-01 — Preserve literal hashes in Firefly-generated credentials
 
 - Firefly publication writes router username/password into mt-daapd INI keys runas/admin_pw, but bundled conf.c stripped the first # on every line before parsing. Credentials containing literal # were silently truncated.

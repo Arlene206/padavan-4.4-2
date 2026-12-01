@@ -125,7 +125,7 @@
 - Firefly publication writes router http_username into mt-daapd runas and the default http_passwd into admin_pw. Bundled mt-daapd conf.c previously treated every # as an inline comment, silently truncating credentials containing literal hashes.
 - THIS COMMIT adds credential-only escaped-hash serialization: the writer escapes backslashes and hashes when a credential contains #; the parser honors these escapes only for runas/admin_pw, preserving legacy comment semantics for other INI keys and values without escaped hashes.
 - Added GNU89/Werror/ASan/UBSan parser-policy regression for odd/even backslash runs, literal hash, preceding literal backslash, legacy backslashes, non-credential comments, compat-mode keys and case-insensitive keys. Extended publication regression for existing runas and default runas/admin_pw.
-- Exact-head Firefly host workflow and XY-C1 production Build/TRX/artifact Actions are pending. Do not claim firmware L3 or physical-router L4 until independently verified.
+- Exact Firefly host run #46737868717 on `be0c593e3db48c9a587e5e13c8f28482bd2b8e0f` failed in the existing-config publication test: its second fsync-retry publication reset the test username to `media-user`, then the final assertion expected the new escaped `media#user`. The production writer path compiled; host execution stopped before the new parser-policy test step. THIS COMMIT keeps the retry fixture's username consistent. Exact-head host rerun and XY-C1 production Build/TRX/artifact remain pending; no L3/L4 claim.
 
 ### Recently closed — PID 1 mdev parent-dirfd configuration publication
 
