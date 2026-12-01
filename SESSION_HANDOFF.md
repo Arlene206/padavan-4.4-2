@@ -84,7 +84,13 @@
 
 - Confirmed shell error-loss defect: `zerotier_kernel_route_segment()` piped `ip route` directly into AWK, so POSIX `/bin/sh` returned AWK's success even when `ip route` failed. Legacy no-checkpoint `del_rules()` and `stop_zero()` could collapse UNKNOWN into an empty segment and skip per-source NAT deletion.
 - The implementation captures `ip route` output/status before parsing; valid saved checkpoints remain authoritative and bypass unnecessary initial lookups. Legacy no-checkpoint cleanup/stop abort before firewall changes or process signalling on an unreadable route inventory. Shell fault injection covers direct cleanup and stop, including rule, daemon and identity preservation; Python source contract pins the fail-closed behavior.
-- Exact ZeroTier, Process, WAN route and AI handoff Actions on the new commit are pending. Hardware L4 remains NOT VERIFIED.
+- Exact SHA `5fa1d48a6cb2bc3a55bada72bfbd28e14f31d464`: ZeroTier lifecycle #46598413312 PASS (shell regression, Python lifecycle/RC contract, WAN-up status); WAN route #46598413055 PASS; Process inventory #46598413100 PASS; 802.1x #46598413026, MiniUPnP select #46598413238, NFQUEUE #46598413132 and UDP #46598413042 PASS. AI handoff #46598413119 failed only because this `## Verification boundary` section had been removed during the active-section rewrite; this correction restores it. XY-C1 #46598413199 remains IN_PROGRESS (Build/TRX/artifact not yet all proven). Hardware L4 remains NOT VERIFIED.
+
+## Verification boundary
+
+- The ZeroTier shell regression and source/RC integration contracts passed on exact source SHA `5fa1d48a6cb2bc3a55bada72bfbd28e14f31d464` (run #46598413312). The regression exercises `TEST_ROUTE_DUMP_STATUS=1` and confirms legacy `del_rules()`/stop fail closed without firewall edits, signals, checkpoint fabrication or identity loss.
+- Same-SHA WAN route #46598413055 and Process lifecycle #46598413100 passed; 802.1x #46598413026 and MiniUPnP select/NFQUEUE/UDP #46598413238/#46598413132/#46598413042 passed. AI handoff #46598413119 failed solely because this required section was absent; the section is restored in the follow-up.
+- XY-C1 #46598413199 remains IN_PROGRESS on `5fa1d48`; no current-SHA L3 build claim until Build, TRX verification and artifact upload all complete. Physical hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 

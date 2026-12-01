@@ -1,3 +1,11 @@
+## 2026-12-01 — Restore required handoff verification boundary
+
+- Exact ZeroTier lifecycle #46598413312, WAN route #46598413055, Process inventory #46598413100, 802.1x #46598413026 and MiniUPnP select/NFQUEUE/UDP #46598413238/#46598413132/#46598413042 all PASS on `5fa1d48a6cb2bc3a55bada72bfbd28e14f31d464`.
+- AI handoff check #46598413119 failed because the prior active-section replacement accidentally removed the mandatory `## Verification boundary` heading. The production and ZeroTier shell/source tests had passed; restore the exact-SHA verification summary and retain the AI checker’s required structure.
+- XY-C1 #46598413199 is still running on `5fa1d48`; do not infer its Build/TRX/artifact result yet. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Preserve ZeroTier route inventory errors during legacy cleanup
 
 - Parent main SHA `ce1c638b9b6dd37cb908faebd540e2692f412d9b` includes the final WAN VLAN static-checker correction; exact WAN route, Process and AI checks were pending at this slice start.
