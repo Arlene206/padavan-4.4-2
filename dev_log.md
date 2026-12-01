@@ -1,3 +1,8 @@
+## 2026-11-30 — Restore the mandatory active handoff checkpoint contract
+
+- Exact AI handoff documentation run #46551587392 on `d9f6feacd4b562442a10761573e376da68b3da30` failed because the newly promoted active handoff omitted the required end-of-session accuracy-checkpoint rule. The historical record still had the rule, but the validator requires it in the current active checkpoint.
+- Added the mandatory checkpoint paragraph to the active section. This is a documentation-contract correction only; the Firewall VTS source/test change and its exact PASS remain unchanged. Exact AI handoff rerun pending.
+
 ## 2026-11-30 — Fail closed on incomplete virtual-server firewall rule reads
 
 - Commit `24e111fc18cb24d5989602721846407bb47c36ae` updates both IPv4 VTS filter/NAT emitters: checked read failures for source range, protocol, external port and numeric IP protocol now abort staging, while a malformed optional source range with no read error retains the old skip behavior. Added GNU89 policy regression and source contracts.

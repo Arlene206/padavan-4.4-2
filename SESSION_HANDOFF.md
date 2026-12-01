@@ -23,6 +23,9 @@
 3. Refresh main and each touched path before editing; create all blobs, one complete tree and one commit parented to the exact main SHA; update main with `force:false` and `expected_sha`. Check Actions for the exact resulting SHA.
 4. The XY-C1 build for source SHA `24e111...` and the current-head build `049065...` were still pending at this checkpoint. PENDING does not block independent work.
 
+## Mandatory handoff checkpoint
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action remain accurate, explicitly conclude the check without a file change or no-op commit.
+
 ## Constraints
 - Do not touch or rewrite the frozen backup branch.
 - Do not force-push, create partially published multi-file commits, or infer PASS from PENDING/CANCELLED runs.
