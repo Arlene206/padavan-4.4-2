@@ -1,3 +1,9 @@
+## 2026-12-01 — Initialize per-line resolver nameserver removal state
+
+- A post-edit code review of the exact-token AWK filter found the nameserver branch tested `keep` without initializing it for each input record. AWK initializes an unseen variable to numeric zero, so the first unrelated nameserver line would be dropped even though its address did not match.
+- Changed the branch to initialize `drop=0` for each `nameserver` record, set it only on exact address equality, and print when `!drop`. The overlap regression already requires unrelated `1.1.1.10` to survive removal of `1.1.1.1`.
+- Parent SHA `487cbc6e19c8b53d22d5a2aae9f87fd1c5c9e66c` had WireGuard host #46591364980, Process #46591364905, AI #46591364921, other userland tests and XY-C1 all in progress at last poll. The corrected exact-head Actions are pending.
+
 ## 2026-12-01 — Remove only exact WireGuard DNS/search tokens on teardown
 
 - `unset_dns()` used substring search for nameserver and search entries. Removing `1.1.1.1` could also remove the unrelated static resolver `1.1.1.10`; removing one configured search-domain substring discarded the complete search line, including unrelated domains.

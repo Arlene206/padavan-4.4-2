@@ -21,24 +21,24 @@
 
 ## Active task — Make WireGuard resolver teardown match exact DNS tokens
 
-- The current `unset_dns()` uses a private PID-scoped stage directory and AWK, but the filter tests substring presence with `index($0, "nameserver " dns)` and `index($0, "search " domain)`. Removing DNS `1.1.1.1` therefore also removes an unrelated static nameserver `1.1.1.10`; matching one search-domain substring also drops the entire search line and any unrelated domains on it.
+- The resolver filter has been changed to exact nameserver token matching and per-token search-domain filtering. A code review immediately after the first patch found its AWK `keep` flag was never initialized before the nameserver branch, which would suppress unrelated nameservers; this follow-up uses a per-record `drop=0` flag and checks `!drop`.
 - This slice changes nameserver removal to exact first-field address equality and filters configured domains as individual tokens from `search` directives, preserving unrelated domains and other resolver options. Other resolver lines are left unchanged.
-- The regression now includes overlapping address `1.1.1.10` and a combined search directive containing both configured and unrelated domains; it asserts only exact DNS tokens are removed and unrelated entries survive.
+- The regression includes overlapping address `1.1.1.10` and a combined search directive containing configured and unrelated domains. The follow-up explicitly initializes nameserver filtering state per record; all exact-head test Actions must pass before closure.
 - The preceding WireGuard DNS parser/publication hardening is committed on `ec97057843b6786b21504b9781aa03615deecc29`: host workflow #46591002769 PASS, Process inventory #46591002748 PASS, AI handoff #46591002825 PASS, MiniUPnP UDP/NFQUEUE/select #46591002977/#46591002863/#46591002830 PASS, 802.1X #46591002828 PASS. XY-C1 #46591003110 was IN_PROGRESS at last poll; no L3 claim yet.
 
 
 ## Verification boundary
 
-- Exact source SHA `ec97057843b6786b21504b9781aa03615deecc29`: WireGuard private config/parser/DNS host #46591002769 PASS; Process inventory #46591002748 PASS; AI handoff #46591002825 PASS; MiniUPnP UDP #46591002977 PASS, NFQUEUE #46591002863 PASS, select #46591002830 PASS; 802.1X #46591002828 PASS. XY-C1 #46591003110 is still IN_PROGRESS at last poll with Build active; TRX/artifact are pending.
-- The current exact-token resolver cleanup change and expanded regression have not run on the resulting SHA. Require exact-head WireGuard host and AI/Process checks; if XY-C1 completes, check Build, TRX verification and artifact upload, but do not infer WireGuard runtime from host tests.
-- Redsocks correction SHA `006078b3f2d9e6b29b637a2993fffdba7b264fdb`: Redsocks lifecycle #46590600487 PASS, Process #46590600670 PASS, AI #46590600563 PASS; XY-C1 #46590600615 remained IN_PROGRESS and the board disables Redsocks.
-- No WireGuard runtime, router runtime or hardware L4 result is claimed.
+- Exact SHA `487cbc6e19c8b53d22d5a2aae9f87fd1c5c9e66c`: WireGuard private configuration staging host workflow #46591364980, Process inventory #46591364905, AI handoff #46591364921, MiniUPnP UDP/NFQUEUE/select #46591364975/#46591364910/#46591364931, 802.1X #46591365026 and XY-C1 #46591365021 were IN_PROGRESS at last poll.
+- The first exact-token AWK patch used an uninitialized `keep` variable in the nameserver branch; per-record `drop=0` now makes retention explicit. Re-run WireGuard resolver/host, Process and AI exact-head checks on this follow-up.
+- Previous WireGuard parser/DNS staging and data-eval hardening passed on `ec97057843b6786b21504b9781aa03615deecc29`: WireGuard host #46591002769, Process #46591002748 and AI #46591002825 PASS; XY-C1 #46591003110 was in progress.
+- No WireGuard router runtime or hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and inspect the exact-SHA WireGuard resolver regression for overlapping nameserver tokens and multi-domain search lines.
-2. Inspect host, Process and AI handoff results on that SHA. Check XY-C1's Build/TRX/artifact status separately; do not claim router runtime or hardware L4.
-3. Continue an independent userland stability/security fix while other Actions are pending.
+1. Refresh live `main`; inspect exact-SHA WireGuard resolver test and host workflow after the per-record AWK drop-flag initialization.
+2. Inspect Process, AI handoff and XY-C1 run states on that SHA. If any fail, use the exact job log; do not claim hardware runtime.
+3. Continue an independent stability/security fix while other checks are pending.
 
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)

@@ -260,13 +260,13 @@ unset_dns() {
     }
     {
       if ($1 == "nameserver") {
+        drop = 0
         for (i = 1; i <= dns_count; i++) {
           if (dns_items[i] != "" && $2 == dns_items[i])
-            keep = 0
+            drop = 1
         }
-        if (keep)
+        if (!drop)
           print
-        keep = 1
         next
       }
 
