@@ -89,22 +89,24 @@ func_install_exec_link()
 		return 1
 	fi
 	case "$exec_link_target" in
-		"$vpn_exec_dir"/*)
-			;;
+		"$vpn_exec_dir"/*) ;;
 		*)
 			func_log "refusing runtime executable target outside private directory: $exec_link_target"
 			return 1
 			;;
 	esac
-	if [ -L "$exec_link_target" ] || [ -f "$exec_link_target" ]; then
+	if [ -L "$exec_link_target" ]; then
+		if [ -d "$exec_link_target" ]; then
+			func_log "refusing directory symlink as runtime executable target: $exec_link_target"
+			return 1
+		fi
+	elif [ -f "$exec_link_target" ]; then
 		:
 	elif [ -e "$exec_link_target" ]; then
 		func_log "refusing non-file runtime link target: $exec_link_target"
 		return 1
 	fi
 
-	# Build the new link under a private sibling name first. Renaming it over
-	# the destination preserves the current executable if ln or mv fails.
 	while [ "$exec_link_attempt" -lt 32 ]; do
 		exec_link_stage="$vpn_exec_dir/.softethervpn-link.$exec_link_attempt"
 		if ln -s "$exec_link_source" "$exec_link_stage" 2>/dev/null; then
@@ -123,7 +125,18 @@ func_install_exec_link()
 		return 1
 	fi
 
-	if [ -L "$exec_link_target" ] || [ -f "$exec_link_target" ]; then
+	if [ -L "$exec_link_target" ]; then
+		if [ -d "$exec_link_target" ]; then
+			if rm -f "$exec_link_stage"; then
+				:
+			else
+				exec_link_cleanup_status=$?
+				func_log "cannot remove rejected temporary runtime link (status=$exec_link_cleanup_status): $exec_link_stage"
+			fi
+			func_log "runtime link destination changed to a directory symlink: $exec_link_target"
+			return 1
+		fi
+	elif [ -f "$exec_link_target" ]; then
 		:
 	elif [ -e "$exec_link_target" ]; then
 		if rm -f "$exec_link_stage"; then

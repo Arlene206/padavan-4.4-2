@@ -228,6 +228,23 @@ fi
 [ -d "$LINK_TARGET" ] || fail "runtime target directory was replaced"
 rmdir "$LINK_TARGET"
 
+# mv treats a symlink-to-directory as a container, not as a file to replace.
+mkdir "$TMP/link-directory-victim"
+printf 'directory-sentinel\n' > "$TMP/link-directory-victim/sentinel"
+ln -s "$TMP/link-directory-victim" "$LINK_TARGET"
+if func_install_exec_link "$LINK_SOURCE" "$LINK_TARGET"; then
+	fail "accepted a directory symlink as an executable target"
+fi
+[ -L "$LINK_TARGET" ] || fail "directory symlink target was replaced"
+[ "$(readlink "$LINK_TARGET")" = "$TMP/link-directory-victim" ] ||
+	fail "directory symlink target was redirected"
+[ "$(cat "$TMP/link-directory-victim/sentinel")" = "directory-sentinel" ] ||
+	fail "directory symlink victim was modified"
+[ ! -e "$TMP/link-directory-victim/.softethervpn-link.0" ] &&
+[ ! -L "$TMP/link-directory-victim/.softethervpn-link.0" ] ||
+	fail "staged link was moved inside the directory symlink victim"
+rm -f "$LINK_TARGET"
+
 assert_no_config_stage()
 {
 	if find "$vpn_conf" -mindepth 1 -maxdepth 1 -type d -name '.vpn_client.config.save.*' -print | grep -q .; then

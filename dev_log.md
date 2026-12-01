@@ -1,3 +1,11 @@
+## 2026-12-01 — Reject SoftEther executable targets that symlink to directories
+
+- Review of the atomic-link replacement found a `mv` edge case: when the existing destination is a symlink to a directory, `mv -f stage link-to-directory` moves the staged link inside the referent instead of replacing the symlink. The helper treated every symlink as a file target, so it could appear successful while leaving the executable path unchanged and writing inside the target directory.
+- Reject directory-symlink destinations before staging and recheck immediately before publication; if the destination changes into a directory symlink, remove only the staged link and fail closed. Regular-file symlink replacement remains supported.
+- Add a regression proving the directory symlink and sentinel remain unchanged and no temporary link is moved into the referent. Exact SoftEther rerun for the placement correction and this follow-up pending; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Run SoftEther link tests only after creating the private runtime directory
 
 - Exact SoftEther run #46640018926 on `05fb7526e503360116a3f17315b3a5405dff6047` failed before exercising the link helper: the newly inserted link tests ran immediately after the negative regular-file runtime-path fixture, while `vpn_exec_dir` still referred to that regular file. Creating `$vpn_exec_dir/vpnclient` therefore failed with `Directory nonexistent`.

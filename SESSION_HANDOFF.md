@@ -107,7 +107,7 @@
 
 ## Exact first action for the next GPT
 
-1. Verify corrected SoftEther link tests run after `$vpn_exec_dir` is created; inspect exact-SHA job output for preserved existing executable paths on `ln`/`mv` failure and no leaked symlinks. Check Process/AI plus XY-C1 Build, TRX and artifact results separately.
+1. Inspect exact-SHA SoftEther link regression; verify `ln`/`mv` failures preserve the old executable, directory-symlink targets fail closed without moving into referents, and no temporary link leaks. Check Process/AI plus XY-C1 Build, TRX and artifact results separately.
 2. If a link test fails, inspect the exact failed step and repair the production or fixture path without weakening last-good preservation.
 3. Continue the next independent P1 stability/security issue; keep the frozen backup branch unchanged.
 
