@@ -1579,8 +1579,7 @@ lock_internal(int fd, int lock_type)
   {
     retval = fcntl(fd, F_SETLKW, &the_lock);
     saved_errno = errno;
-    if (retval < 0 && saved_errno == EINTR)
-      vsf_sysutil_check_pending_actions(kVSFSysUtilUnknown, 0, 0);
+    vsf_sysutil_check_pending_actions(kVSFSysUtilUnknown, 0, 0);
     if (!vsf_sysutil_io_retry_decision(retval, saved_errno, &interruptions))
     {
       if (retval < 0)
@@ -2775,8 +2774,7 @@ vsf_sysutil_sleep(double seconds)
   {
     retval = nanosleep(&ts, &ts);
     saved_errno = errno;
-    if (retval < 0 && saved_errno == EINTR)
-      vsf_sysutil_check_pending_actions(kVSFSysUtilUnknown, 0, 0);
+    vsf_sysutil_check_pending_actions(kVSFSysUtilUnknown, 0, 0);
     if (!vsf_sysutil_io_retry_decision(retval, saved_errno, &interruptions))
     {
       if (retval < 0)
