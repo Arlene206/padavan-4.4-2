@@ -64,6 +64,7 @@
 #include "udpxy_fd_presence_policy.h"
 #include "udpxy_recv_retry_policy.h"
 #include "udpxy_waitpid_retry_policy.h"
+#include "udpxy_http_request_buffer_policy.h"
 #include "udpxy_wait_children_policy.h"
 
 /* external globals */
@@ -220,7 +221,7 @@ read_command( int sockfd, struct server_ctx *srv)
 {
 #define DBUF_SZ 2048  /* max size for raw data with HTTP request */
 #define RBUF_SZ 512   /* max size for url-derived request */
-    char httpbuf[ DBUF_SZ ] = "\0", request[ RBUF_SZ ] = "\0";
+    char httpbuf[ DBUF_SZ + 1U ] = "\0", request[ RBUF_SZ ] = "\0";
     ssize_t hlen;
     size_t  rlen;
     int rc = 0;
@@ -229,7 +230,7 @@ read_command( int sockfd, struct server_ctx *srv)
 
     TRACE( (void)tmfprintf( g_flog,  "Reading command from socket [%d]\n",
                             sockfd ) );
-    hlen = udpxy_recv_with_retry( sockfd, httpbuf, sizeof(httpbuf), 0 );
+    hlen = udpxy_recv_with_retry( sockfd, httpbuf, sizeof(httpbuf) - 1U, 0 );
     if( 0>hlen ) {
         rc = errno;
         if( !no_fault(rc) )
@@ -243,6 +244,12 @@ read_command( int sockfd, struct server_ctx *srv)
         (void) tmfprintf (g_flog, "%s: client closed socket [%d]\n",
             __func__, sockfd);
         return 1;
+    }
+
+    if (0 != udpxy_http_request_terminate(httpbuf, sizeof(httpbuf), hlen)) {
+        rc = errno;
+        mperror(g_flog, rc, "%s - invalid request buffer length", __func__);
+        return rc;
     }
 
     /* DEBUG - re-enable if needed */

@@ -7,6 +7,8 @@ BASE = ROOT / "trunk/user/udpxy/src"
 parser = (BASE / "rparse.c").read_text()
 caller = (BASE / "udpxy.c").read_text()
 test = (BASE / "test/rparse_request_bounds.c").read_text()
+http_request_buffer_policy = (BASE / "udpxy_http_request_buffer_policy.h").read_text()
+http_request_buffer_test = (BASE / "test/udpxy_http_request_buffer_policy.c").read_text()
 rtp_parser = (BASE / "rtp.c").read_text()
 rtp_header = (BASE / "rtp.h").read_text()
 rtp_test = (BASE / "test/rtp_header_bounds.c").read_text()
@@ -87,6 +89,20 @@ for token in (
 ):
     assert token in recv_test
 assert "get_request( httpbuf, (size_t)hlen, request, &rlen )" in read_command
+assert '#include "udpxy_http_request_buffer_policy.h"' in caller
+assert "char httpbuf[ DBUF_SZ + 1U ]" in read_command
+assert "udpxy_recv_with_retry( sockfd, httpbuf, sizeof(httpbuf) - 1U, 0 )" in read_command
+assert "udpxy_http_request_terminate(httpbuf, sizeof(httpbuf), hlen)" in read_command
+assert read_command.index("udpxy_http_request_terminate(") < read_command.index('"HTTP buffer [%ld bytes] received\\n%s"')
+assert "received < 0" in http_request_buffer_policy
+assert "(size_t)received >= capacity" in http_request_buffer_policy
+assert "buffer[(size_t)received] = '\\\\0';" in http_request_buffer_policy
+for token in (
+    "test_empty_and_full_payloads_are_terminated",
+    "test_invalid_lengths_fail_without_mutating_buffer",
+    "received HTTP request termination regression: PASS",
+):
+    assert token in http_request_buffer_test, token
 
 for token in (
     "test_unterminated_request_buffer",
@@ -104,6 +120,8 @@ for token in (
 
 paths = (
     ".github/workflows/udpxy-request-parser-stability.yml",
+    "trunk/user/udpxy/src/udpxy_http_request_buffer_policy.h",
+    "trunk/user/udpxy/src/test/udpxy_http_request_buffer_policy.c",
     "trunk/user/udpxy/src/rparse.c",
     "trunk/user/udpxy/src/rparse.h",
     "trunk/user/udpxy/src/udpxy.c",

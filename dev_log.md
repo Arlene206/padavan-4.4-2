@@ -1,3 +1,11 @@
+## 2026-12-01 — Terminate received UDPXY HTTP request buffers safely
+
+- Found that `read_command()` passed the raw `recv()` buffer to a `%s` trace. When a client filled all 2048 bytes, no NUL was guaranteed and the trace could read beyond the stack buffer even though the request parser itself was length-delimited.
+- Reserve one byte beyond the 2048-byte payload, cap the receive length at 2048, and explicitly terminate the received span before any string logging or parsing. A shared checked helper rejects negative/out-of-capacity lengths without mutating the buffer; GNU89/Werror/ASan/UBSan cases cover empty, full-capacity, negative and invalid arguments.
+- Parent main `1f7512222029765fbf8d8453d65c484d38230249`: RStats host/source regression #46677862628, AI docs #46677862796, Process #46677863263 and inventory #46677863556 PASS; XY-C1 #46677863274 was still building after input detection PASS. MTK ESW strict selector source SHA `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec` subsequently passed XY-C1 #46676527195 including Build, TRX and artifact upload. UDPXY exact-head checks are triggered by this new main commit; hardware L4 remains unverified.
+
+---
+
 ## 2026-12-01 — Prevent RStats spikes when an interface is recreated
 
 - Found that `iterate_netdev()` handled an ifindex change by zeroing the previous counters, then computed the recreated interface's entire byte total as traffic for the last sampling interval. The resulting one-sample spike was also added to WAN history. The existing 32-bit wrap path undercounted by one byte because it omitted the rollover byte.

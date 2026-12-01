@@ -18,6 +18,8 @@ on:
       - "trunk/user/udpxy/src/udpxy_recv_retry_policy.h"
       - "trunk/user/udpxy/src/test/udpxy_recv_retry_policy.c"
       - "trunk/user/udpxy/src/udpxy.c"
+      - "trunk/user/udpxy/src/udpxy_http_request_buffer_policy.h"
+      - "trunk/user/udpxy/src/test/udpxy_http_request_buffer_policy.c"
       - "trunk/user/udpxy/src/test/rparse_request_bounds.c"
       - "scripts/check_udpxy_request_parser.py"
   pull_request:
@@ -36,6 +38,8 @@ on:
       - "trunk/user/udpxy/src/udpxy_recv_retry_policy.h"
       - "trunk/user/udpxy/src/test/udpxy_recv_retry_policy.c"
       - "trunk/user/udpxy/src/udpxy.c"
+      - "trunk/user/udpxy/src/udpxy_http_request_buffer_policy.h"
+      - "trunk/user/udpxy/src/test/udpxy_http_request_buffer_policy.c"
       - "trunk/user/udpxy/src/test/rparse_request_bounds.c"
       - "scripts/check_udpxy_request_parser.py"
 
@@ -58,6 +62,17 @@ jobs:
             -o /tmp/udpxy_request_parser_bounds_test
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
             /tmp/udpxy_request_parser_bounds_test
+      - name: Compile and run GNU89 ASan/UBSan received HTTP request termination regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            -Itrunk/user/udpxy/src \
+            trunk/user/udpxy/src/test/udpxy_http_request_buffer_policy.c \
+            -o /tmp/udpxy_http_request_buffer_policy_test
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/udpxy_http_request_buffer_policy_test
       - name: Compile and run GNU89 ASan/UBSan RTP variable-header and padding regression
         run: |
           set -eu
