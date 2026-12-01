@@ -83,7 +83,27 @@ die() {
   LAST_DIE=$*
   return 1
 }
+
+# Each parser invocation models a fresh wg-quick process. Keep fixtures
+# independent instead of carrying global Address/MTU/DNS state across calls.
+reset_parser_state() {
+  WG_CONFIG=""
+  INTERFACE=""
+  ADDRESSES=""
+  MTU=""
+  DNS=""
+  DNS_SEARCH=""
+  TABLE=""
+  PRE_UP=""
+  POST_UP=""
+  PRE_DOWN=""
+  POST_DOWN=""
+  SAVE_CONFIG=1
+  CONFIG_FILE=""
+  LAST_DIE=""
+}
 . "$EXTRACTED"
+reset_parser_state
 if ! parse_options "$TEST_DIR/wg0.conf"; then
   fail "valid fixture was rejected: $LAST_DIE"
 fi
@@ -113,6 +133,7 @@ ADDRESSES=""
 MTU=""
 TABLE=""
 WG_CONFIG=""
+reset_parser_state
 if parse_options "$TEST_DIR/bad-address.conf"; then
   fail "shell-shaped Address value was accepted"
 fi
@@ -123,6 +144,7 @@ ADDRESSES=""
 MTU=""
 TABLE=""
 WG_CONFIG=""
+reset_parser_state
 if parse_options "$TEST_DIR/empty-address.conf"; then
   fail "empty Address list member was accepted"
 fi
@@ -132,6 +154,7 @@ ADDRESSES=""
 MTU=""
 TABLE=""
 WG_CONFIG=""
+reset_parser_state
 if parse_options "$TEST_DIR/bad-mtu.conf"; then
   fail "shell-shaped MTU value was accepted"
 fi
@@ -142,6 +165,7 @@ ADDRESSES=""
 MTU=""
 TABLE=""
 WG_CONFIG=""
+reset_parser_state
 if parse_options "$TEST_DIR/bad-table.conf"; then
   fail "shell-shaped Table value was accepted"
 fi
@@ -164,6 +188,7 @@ PRE_DOWN=""
 POST_DOWN=""
 SAVE_CONFIG=1
 LAST_DIE=""
+reset_parser_state
 if ! parse_options "$SPACE_DIR/wg0.conf"; then
   fail "valid config beneath a space-containing directory was rejected: $LAST_DIE"
 fi
@@ -172,6 +197,7 @@ fi
 [ "$SAVE_CONFIG" -eq 0 ] || fail "space-containing path changed SaveConfig behavior"
 
 cp "$TEST_DIR/wg0.conf" "$TEST_DIR/wg+1.conf"
+reset_parser_state
 if ! parse_options "$TEST_DIR/wg+1.conf"; then
   fail "upstream-compatible plus character was rejected: $LAST_DIE"
 fi
@@ -179,6 +205,7 @@ fi
 
 # A dot is legal inside a Linux interface name; strip only the .conf suffix.
 cp "$TEST_DIR/wg0.conf" "$TEST_DIR/wg.foo.conf"
+reset_parser_state
 if ! parse_options "$TEST_DIR/wg.foo.conf"; then
   fail "interface name containing an internal dot was rejected: $LAST_DIE"
 fi
@@ -189,6 +216,7 @@ cat > "$TEST_DIR/bad;touch.conf" <<'EOF'
 PrivateKey = dGVzdC1rZXk=
 EOF
 LAST_DIE=""
+reset_parser_state
 if parse_options "$TEST_DIR/bad;touch.conf"; then
   fail "shell metacharacters in the interface filename were accepted"
 fi
@@ -198,6 +226,7 @@ fi
 
 : > "$TEST_DIR/abcdefghijklmnop.conf"
 LAST_DIE=""
+reset_parser_state
 if parse_options "$TEST_DIR/abcdefghijklmnop.conf"; then
   fail "interface name longer than 15 bytes was accepted"
 fi

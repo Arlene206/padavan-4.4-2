@@ -1,3 +1,12 @@
+## 2026-12-01 — Reset WireGuard parser globals between executable fixtures
+
+- The exact-head parser workflow on `e9fe81ea17db428710effa8162c8a32f42d71bcd` passed the corrected whitespace-path assertion, then failed at `wg+1.conf`: the preceding parser call had left global `MTU=1420`, so the next fixture was rejected as a duplicate MTU.
+- Production launches one wg-quick process per config; repeated invocations in the same shell belong only to the regression harness. Add one reset helper for all parser globals and run it before every fixture to model fresh process state.
+- Exact parent SHA `e9fe81ea17db428710effa8162c8a32f42d71bcd`: WireGuard #46593286158 FAILED at the leaked test MTU; Process #46593286130, AI #46593286189, MiniUPnP select/NFQUEUE/UDP #46593286105/#46593286172/#46593286107 and 802.1X #46593286173 PASS.
+- Corrected exact-head WireGuard result pending. This remains a test-only correction; no target build or hardware result is claimed.
+
+---
+
 ## 2026-12-01 — Match the whitespace-path regression to the complete Address list
 
 - The WireGuard parser fixture now contains three mixed IPv4/IPv6 Address values, but the later config-path-with-spaces assertion still expected only the first value. The production parser was reading the quoted path correctly; the exact-head workflow failed only because the assertion was stale.

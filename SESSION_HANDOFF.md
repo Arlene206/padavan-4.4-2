@@ -29,24 +29,24 @@
 - `ip_ro_add()` now validates `-4`/`-6` and destination, then invokes `ip "$@"` with distinct route destination/gateway/device/metric/table arguments. Its route token cannot be reparsed as shell syntax.
 - Exact SHA `6ad762c9304c5f9b94cc1334746617f9fd5152d0`: WireGuard host #46592274846 PASS, Process #46592274819 PASS, AI handoff #46592274760 PASS, MiniUPnP select/NFQUEUE/UDP and 802.1X PASS; XY-C1 #46592274941 remained IN_PROGRESS.
 
-## Active task — Synchronize multi-address assertion for whitespace-containing WireGuard config paths
+## Active task — Isolate repeated WireGuard parser fixtures
 
-- The production parser at main SHA `7524c4303311a02c139a585859d0f36caec23552` already reads the config with the quoted `done < "$CONFIG_FILE"` redirection and preserves all comma-separated Address entries.
-- Exact-head WireGuard workflow #46592976852 passed shell syntax, private-key staging and resolver-staging regressions, then failed in `wg_quick_config_parser.sh`: the fixture had been expanded to three mixed IPv4/IPv6 Address values, but the later whitespace-path assertion still expected only the first value. This is a stale test expectation, not a production parser failure.
-- The bounded correction makes the whitespace-path check require the same complete three-address value as the main parser fixture. It keeps the executable source extraction and quoted-path contract unchanged.
-- Parent SHA `7524c4303311a02c139a585859d0f36caec23552`: WireGuard #46592976852 FAILED at the stale Address expectation; Process #46592976946 PASS; AI handoff #46592976893 PASS; MiniUPnP select/NFQUEUE/UDP #46592976899/#46592976878/#46592976814 PASS; 802.1X #46592976823 PASS; XY-C1 #46592976891 was IN_PROGRESS at last check.
+- The production parser and quoted config-file redirection passed the first test on exact SHA `e9fe81ea17db428710effa8162c8a32f42d71bcd`; the whitespace-path regression now correctly preserved all three mixed IPv4/IPv6 Address entries.
+- The same run then failed at the following `wg+1.conf` compatibility fixture because the test called `parse_options()` again without clearing global parser state from the preceding config. The old fixture left `MTU=1420`, so the new invocation correctly rejected the repeated MTU as duplicate. Production executes one config per process; this is test-state leakage, not a production parsing regression.
+- Add `reset_parser_state()` and invoke it before every parser fixture, so each test models a fresh wg-quick process and independently validates dotted/plus interface compatibility, malformed values and long/unsafe names.
+- Exact SHA `e9fe81ea17db428710effa8162c8a32f42d71bcd`: WireGuard #46593286158 FAILED at the stale MTU state; Process #46593286130, AI #46593286189, MiniUPnP select #46593286105, NFQUEUE #46593286172, UDP #46593286107 and 802.1X #46593286173 PASS. No XY-C1 Build/TRX/artifact result for this test-only SHA is claimed.
 
 ## Verification boundary
 
-- No production source changed in this correction; the parsed config path remains quoted in the production loop.
-- The current exact-head WireGuard test did not complete because the final whitespace-path expectation was stale. The next exact-head run must pass the whole parser regression, including valid three-address parsing, empty-member rejection, injection rejection and space-containing path behavior.
-- XY-C1 Build/TRX/artifact for current source SHA `7524c4303311a02c139a585859d0f36caec23552` remained pending at last observation. No hardware L4 claim.
+- No production source changed. The preceding whitespace-path fix passed its assertion on the exact run before the subsequent plus-interface fixture hit inherited test state.
+- The next exact-head WireGuard run must pass all parser cases after per-fixture state reset; all unrelated checks on `e9fe81e` are PASS.
+- Hardware L4 is NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main`; verify the corrected parser regression passes on its exact SHA.
-2. Inspect Process, AI handoff and XY-C1 Build/TRX/artifact results on that same SHA; diagnose any failed check from its exact job log.
-3. Continue an independent stability/security task while unrelated Actions remain pending.
+1. Refresh live `main`; inspect the exact-head WireGuard run and confirm all ten parser invocations execute with clean state.
+2. Check the inherited XY-C1 run #46592976891 on production source SHA `7524c4303311a02c139a585859d0f36caec23552`; Build/TRX/artifact must be explicitly confirmed before any L3 claim.
+3. Continue an independent stability/security issue while any Actions remain pending.
 
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
