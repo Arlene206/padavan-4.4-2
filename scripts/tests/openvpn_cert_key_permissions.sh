@@ -50,6 +50,21 @@ esac
 if [ -n "${OPENSSL_ARGS_LOG:-}" ]; then
 	printf '%s %s\n' "$command_name" "$*" >> "$OPENSSL_ARGS_LOG"
 fi
+
+if [ "$command_name" = "x509" ]; then
+	case " $* " in
+		*" -noout "*)
+			input=
+			while [ "$#" -gt 0 ]; do
+				if [ "$1" = "-in" ]; then shift; input=$1; fi
+				shift
+			done
+			[ -n "$input" ] && [ -s "$input" ] &&
+				grep -qx 'mock-x509' "$input" || exit 65
+			exit 0
+			;;
+	esac
+fi
 case "$command_name" in
 list)
 	if [ "${MOCK_OPENSSL_NO_SHA256:-}" = "1" ]; then
@@ -109,7 +124,16 @@ genrsa|ecparam|genpkey|req|x509)
 		shift
 	done
 	[ -n "$output" ] || exit 64
-	printf 'mock-%s\n' "$command_name" > "$output"
+	[ "$(stat -c '%a' "${output%/*}")" = "700" ] || exit 67
+	if [ "$command_name" = "x509" ] && [ -n "${MOCK_OPENSSL_REPLACE_TARGET:-}" ]; then
+		printf 'concurrent replacement\n' > "${MOCK_OPENSSL_REPLACE_TARGET}.replacement"
+		mv -f "${MOCK_OPENSSL_REPLACE_TARGET}.replacement" "$MOCK_OPENSSL_REPLACE_TARGET"
+	fi
+	if [ "$command_name" = "x509" ] && [ "${MOCK_OPENSSL_INVALID_CERT:-}" = "1" ]; then
+		printf 'not-a-certificate\n' > "$output"
+	else
+		printf 'mock-%s\n' "$command_name" > "$output"
+	fi
 	mode=$(stat -c '%a' "$output")
 	printf '%s %s %s\n' "$command_name" "$output" "$mode" >> "$OPENSSL_MODE_LOG"
 	;;
@@ -651,6 +675,113 @@ fi
 echo "OpenVPN shared-sticky output directory rejection: PASS"
 echo "OpenVPN client path and client-sign no-follow regression: PASS"
 echo "OpenVPN standalone CA-key permission repair and failure regression: PASS"
+
+# Certificate signing must never stream partial output into the live file or
+# delete the last-good certificate when OpenSSL fails or emits invalid data.
+reset_client_sign_fixture()
+{
+	rm -rf "$SERVER_DIR"
+	mkdir -p "$SERVER_DIR"
+	printf 'mock-ca-key\n' > "$SERVER_DIR/ca.key"
+	printf 'mock-ca-certificate\n' > "$SERVER_DIR/ca.crt"
+	chmod 600 "$SERVER_DIR/ca.key"
+	printf 'safe signing request\n' > "$SERVER_DIR/preserve-client.csr"
+	printf 'last-good certificate\n' > "$SERVER_DIR/preserve-client.crt"
+	chmod 640 "$SERVER_DIR/preserve-client.crt"
+}
+
+assert_no_certificate_stage_leak()
+{
+	if find "$SERVER_DIR" -maxdepth 1 -type d -name '.*.cert.*' -print | grep -q .; then
+		echo "OpenVPN certificate staging directory leaked" >&2
+		exit 1
+	fi
+}
+
+reset_client_sign_fixture
+if MOCK_OPENSSL_FAIL_COMMAND=x509 OPENSSL_ARGS_LOG="$TMP/args.log" \
+	OPENSSL_MODE_LOG="$TMP/modes.log" PATH="$TMP/bin:$PATH" \
+	bash "$TMP/openvpn-cert-test.sh" client_sign -f "$SERVER_DIR/preserve-client.csr" >/dev/null 2>&1; then
+	echo "Expected signing failure to propagate while preserving the existing certificate" >&2
+	exit 1
+fi
+[ "$(cat "$SERVER_DIR/preserve-client.crt")" = "last-good certificate" ]
+[ "$(stat -c '%a' "$SERVER_DIR/preserve-client.crt")" = "640" ]
+[ -s "$SERVER_DIR/preserve-client.csr" ]
+assert_no_certificate_stage_leak
+
+reset_client_sign_fixture
+if MOCK_OPENSSL_EMPTY_COMMAND=x509 OPENSSL_ARGS_LOG="$TMP/args.log" \
+	OPENSSL_MODE_LOG="$TMP/modes.log" PATH="$TMP/bin:$PATH" \
+	bash "$TMP/openvpn-cert-test.sh" client_sign -f "$SERVER_DIR/preserve-client.csr" >/dev/null 2>&1; then
+	echo "Expected empty signer output to be rejected" >&2
+	exit 1
+fi
+[ "$(cat "$SERVER_DIR/preserve-client.crt")" = "last-good certificate" ]
+[ "$(stat -c '%a' "$SERVER_DIR/preserve-client.crt")" = "640" ]
+[ -s "$SERVER_DIR/preserve-client.csr" ]
+assert_no_certificate_stage_leak
+
+reset_client_sign_fixture
+if MOCK_OPENSSL_INVALID_CERT=1 OPENSSL_ARGS_LOG="$TMP/args.log" \
+	OPENSSL_MODE_LOG="$TMP/modes.log" PATH="$TMP/bin:$PATH" \
+	bash "$TMP/openvpn-cert-test.sh" client_sign -f "$SERVER_DIR/preserve-client.csr" >/dev/null 2>&1; then
+	echo "Expected malformed signer output to be rejected" >&2
+	exit 1
+fi
+[ "$(cat "$SERVER_DIR/preserve-client.crt")" = "last-good certificate" ]
+[ "$(stat -c '%a' "$SERVER_DIR/preserve-client.crt")" = "640" ]
+[ -s "$SERVER_DIR/preserve-client.csr" ]
+assert_no_certificate_stage_leak
+
+reset_client_sign_fixture
+if MOCK_CHMOD_FAIL_FILE=certificate.pem OPENSSL_ARGS_LOG="$TMP/args.log" \
+	OPENSSL_MODE_LOG="$TMP/modes.log" PATH="$TMP/bin:$PATH" \
+	bash "$TMP/openvpn-cert-test.sh" client_sign -f "$SERVER_DIR/preserve-client.csr" >/dev/null 2>&1; then
+	echo "Expected staging certificate chmod failure to abort publication" >&2
+	exit 1
+fi
+[ "$(cat "$SERVER_DIR/preserve-client.crt")" = "last-good certificate" ]
+[ -s "$SERVER_DIR/preserve-client.csr" ]
+assert_no_certificate_stage_leak
+
+# A destination that changes while the signer runs is not overwritten by a
+# candidate generated against the earlier identity snapshot.
+reset_client_sign_fixture
+if MOCK_OPENSSL_REPLACE_TARGET="$SERVER_DIR/preserve-client.crt" \
+	OPENSSL_ARGS_LOG="$TMP/args.log" OPENSSL_MODE_LOG="$TMP/modes.log" \
+	PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" client_sign \
+	-f "$SERVER_DIR/preserve-client.csr" >/dev/null 2>&1; then
+	echo "OpenVPN overwrote a concurrently replaced certificate destination" >&2
+	exit 1
+fi
+[ "$(cat "$SERVER_DIR/preserve-client.crt")" = "concurrent replacement" ]
+[ -s "$SERVER_DIR/preserve-client.csr" ]
+assert_no_certificate_stage_leak
+
+# Successful replacement is a sibling-file rename, preserves the old mode,
+# and does not pass the live destination directly to OpenSSL.
+reset_client_sign_fixture
+: > "$TMP/args.log"
+OPENSSL_ARGS_LOG="$TMP/args.log" OPENSSL_MODE_LOG="$TMP/modes.log" \
+	PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" client_sign \
+	-f "$SERVER_DIR/preserve-client.csr" >/dev/null
+[ "$(cat "$SERVER_DIR/preserve-client.crt")" = "mock-x509" ]
+[ "$(stat -c '%a' "$SERVER_DIR/preserve-client.crt")" = "640" ]
+[ ! -e "$SERVER_DIR/preserve-client.csr" ]
+! grep -F -- "-out $SERVER_DIR/preserve-client.crt " "$TMP/args.log"
+assert_no_certificate_stage_leak
+
+# A previously absent certificate is published with the default private mode.
+rm -f "$SERVER_DIR/new-client.crt"
+printf 'new signing request\n' > "$SERVER_DIR/new-client.csr"
+OPENSSL_ARGS_LOG="$TMP/args.log" OPENSSL_MODE_LOG="$TMP/modes.log" \
+	PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" client_sign \
+	-f "$SERVER_DIR/new-client.csr" >/dev/null
+[ "$(cat "$SERVER_DIR/new-client.crt")" = "mock-x509" ]
+[ "$(stat -c '%a' "$SERVER_DIR/new-client.crt")" = "600" ]
+assert_no_certificate_stage_leak
+echo "OpenVPN certificate signing rollback, identity fence and atomic publication regression: PASS"
 
 # Client orchestration must not continue after CSR generation fails.
 rm -rf "$TMP/storage/client"

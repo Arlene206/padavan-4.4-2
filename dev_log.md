@@ -1,3 +1,10 @@
+## 2026-12-01 — Publish OpenVPN signed certificates transactionally
+
+- `sign_cert()` previously directed OpenSSL at the live certificate path and deleted that path after signer failure; partial or empty output could destroy a last-good server/client certificate. It now signs into a private exclusive-`mkdir` stage beside the destination, verifies the X.509 output, applies the existing mode (0600 for new certificates), revalidates destination identity, and atomically renames the completed certificate into place. Failed signing, validation, permission changes or concurrent destination replacement leave the prior certificate untouched and retain the CSR for retry.
+- Extended `scripts/tests/openvpn_cert_key_permissions.sh` with partial/empty/malformed signer output, staging chmod failure, concurrent replacement, stage cleanup, existing-mode preservation, new-file mode and no-direct-write regressions. Source and test changes are in this atomic main commit; exact OpenVPN certificate workflow, AI handoff and XY-C1 results are pending for the resulting SHA. VSFTPD Storage #46669740290 PASS on parent `85a4ceffc249842dad31063f14680d1463284547`; XY-C1 #46668809228 on `151d05b953e3a12a8906ee1f20412d3654ac4662` remained IN_PROGRESS, so no VSFTPD L3 claim.
+
+---
+
 ## 2026-12-01 — Repair the remaining VSFTPD storage-workflow caller contract
 
 - The production final-ABSENT FTP firewall/UPnP gate remains at `a5787fce12ba5dc052558534e78c2f3128d6ab19`. Dedicated VSFTPD #46666874767 and Process inventory #46666875180 PASS. Checker descendant #151d has Firewall, USB modem, WAN route and Process workflows PASS; XY-C1 #46668809228 was still building.

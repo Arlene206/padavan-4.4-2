@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Live `main` baseline: `49d621c4e9885de2661cc9ef43de9ef10f70cd48`; this documentation descendant records VSFTPD source and checker state. Production fix `a5787fce12ba5dc052558534e78c2f3128d6ab19` passed targeted VSFTPD and Process inventory. Checker follow-up `151d05b953e3a12a8906ee1f20412d3654ac4662` has Firewall, USB modem, WAN route and Process PASS; XY-C1 is still pending and Storage exposed one remaining stale inline assertion. This commit fixes that test contract. Continue on live `main` only.
+- Repository: `Arlene206/padavan-4.4-2`. Parent main baseline for this atomic source/test milestone: `85a4ceffc249842dad31063f14680d1463284547`; fetch live `main` for its resulting exact SHA. VSFTPD source `a5787fce12ba5dc052558534e78c2f3128d6ab19` passed targeted VSFTPD/Process checks; descendant `151d05b953e3a12a8906ee1f20412d3654ac4662` has Firewall, USB modem, WAN route and Process PASS; Storage #46669740290 PASS on `85a4ce`. XY-C1 #46668809228 on `151d` remained IN_PROGRESS; VSFTPD L3 not claimed. Continue on live `main` only.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -107,7 +107,11 @@
 
 ## Active task
 
-### VSFTPD stop/restart firewall and UPnP cleanup gate
+### OpenVPN certificate signing atomic publication
+
+- `trunk/user/openvpn/openvpn-cert.sh:sign_cert()` previously let OpenSSL write directly to the live certificate and deleted that path after signer failure, risking destruction of a last-good certificate. This milestone replaces the direct write with a private same-directory exclusive-`mkdir` stage, verifies generated X.509 output, preserves existing destination mode (new files remain 0600), revalidates destination identity, and publishes by atomic rename. Failure leaves the existing certificate and CSR available for retry.
+- `scripts/tests/openvpn_cert_key_permissions.sh` adds injected partial, empty and malformed signer output; staging chmod failure; concurrent destination replacement; successful mode-preserving replacement; default mode for new output; and stage-cleanup checks. Exact OpenVPN/AI/XY-C1 results must be checked for this resulting main SHA.
+- Prior VSFTPD source `a5787fce12ba5dc052558534e78c2f3128d6ab19` and checker descendant `151d05b953e3a12a8906ee1f20412d3654ac4662` retain their targeted PASS results. Storage workflow #46669740290 PASS on `85a4ceffc249842dad31063f14680d1463284547`; XY-C1 #46668809228 on `151d` was still IN_PROGRESS at last poll, so VSFTPD L3 remains unverified.
 
 - Production fix `a5787fce12ba5dc052558534e78c2f3128d6ab19` removes the pre-stop process snapshot. `control_ftp_fw(void)` takes a fresh post-stop `is_ftp_run()` sample and refreshes firewall/UPnP state only when `ftp_stop_should_reconcile_firewall()` confirms exact `PROCESS_PRESENCE_ABSENT`. RUNNING and UNKNOWN cannot authorize cleanup; startup retains its separate conservative UNKNOWN policy.
 - VSFTPD #46666874767 and Process inventory #46666875180 PASS on a578. Checker follow-up #151d has Firewall #46668808516, USB modem #46668808126, WAN route #46668808087 and Process #46668808132 PASS. XY-C1 #46668809228 was still building at the last poll. Storage #46668808274 failed only because the workflow's inline caller-graph assertion still required the removed pre-stop snapshot and old helper argument; this atomic test-only follow-up updates that contract.
@@ -115,7 +119,8 @@
 
 ## Verification boundary
 
-- VSFTPD final-ABSENT gate production source `a5787fce12ba5dc052558534e78c2f3128d6ab19`: VSFTPD #46666874767 and Process inventory #46666875180 PASS. Checker/test descendant `151d05b953e3a12a8906ee1f20412d3654ac4662`: Firewall #46668808516, USB modem #46668808126, WAN route #46668808087 and Process #46668808132 PASS; XY-C1 #46668809228 was IN_PROGRESS at checkpoint; Storage #46668808274 failed its stale inline pre-stop snapshot assertion. This commit updates that workflow contract; Storage rerun and fresh production-input XY-C1 evidence pending.
+- OpenVPN signer source/test changes are included in this main milestone: exact OpenVPN certificate workflow, AI handoff docs and production-input XY-C1 Build/TRX/artifact checks remain pending for its resulting main SHA. No new L2/L3 claim until the exact checks pass.
+- VSFTPD final-ABSENT gate source `a5787fce12ba5dc052558534e78c2f3128d6ab19`: VSFTPD #46666874767 and Process #46666875180 PASS. Descendant `151d05b953e3a12a8906ee1f20412d3654ac4662`: Firewall #46668808516, USB modem #46668808126, WAN route #46668808087 and Process #46668808132 PASS. Storage #46669740290 PASS on `85a4ce` after the caller-graph correction; XY-C1 #46668809228 on `151d` remained IN_PROGRESS at last poll. VSFTPD L3 is not claimed.
 - AI handoff docs #46669296462 PASS on `49d621c4e9885de2661cc9ef43de9ef10f70cd48`; roadmap is `127873` UTF-8 bytes, below the 131072-byte hard cap.
 - Adbyby five-file transaction source `8c65317a506593fa5eb5f585bd73833fc6faa032`: Adbyby #46662803435, Process inventory #46662476646, Process umbrella #46662477039, HTTPD #46662476614 and DNSMasq #46662476526 PASS; XY-C1 #46662476520 passed input detection, Build, TRX and artifact upload (#142695466302). L3 verified; hardware L4 NOT VERIFIED.
 - Shadowsocks staging source `d205e1e9381f49f48056e59099bf2fb605fbe126`: Shadowsocks #46647533204, Process #46647533104, AI #46647533113 and XY-C1 #46647532866 PASS including Build/TRX/artifact; DNSMasq checker descendant `ce735fdf20550c96f083147bf9d6e98407807aaf` passed #46648072599. L3 verified; hardware L4 NOT VERIFIED.
@@ -124,11 +129,10 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head Storage hotplug rerun triggered by this workflow-only fix and any outstanding XY-C1 run. For any failure, read its first causal log and repair on refreshed main.
-2. Require the production-input detector, Build XY-C1, TRX verification and artifact upload to PASS on the VSFTPD source SHA (or a direct descendant with unchanged production inputs) before recording L3.
-3. After VSFTPD is green, investigate `trunk/user/openvpn/openvpn-cert.sh:sign_cert()`: OpenSSL writes directly to the live certificate and the error branch removes it, risking loss of last-good server/client certificate data. Add private sibling staging, mode-preserving atomic rename and failure-injection regressions.
+1. Inspect the OpenVPN certificate signing and AI handoff workflows on the resulting exact main SHA; read the first causal log for any failure and repair on refreshed main. Verify injected failure, certificate validation, destination-identity fencing, permissions, cleanup and atomic-publication cases.
+2. Recheck XY-C1 #46668809228 on descendant `151d05b953e3a12a8906ee1f20412d3654ac4662` and any XY-C1 run triggered by the OpenVPN change. VSFTPD L3 requires production-input detection, Build, TRX and artifact upload PASS on the source SHA or a direct descendant with unchanged firmware inputs.
+3. Continue the next distinct reliability/security item from the broader repository queue; pending CI must not block independent work.
 4. Keep backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable and read-only.
-
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A meaningful exact-head Actions transition from PENDING to PASS/FAIL is checkpoint information. If all facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.

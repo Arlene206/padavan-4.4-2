@@ -548,8 +548,95 @@ make_cert() {
   return 0
 }
 
+# Allocate a private staging directory beside a certificate destination. The
+# final rename is therefore atomic on the destination filesystem; exclusive
+# mkdir avoids relying on the target BusyBox build's disabled mktemp applet.
+func_create_certificate_stage_dir() {
+  local target parent base saved_umask stage_pid attempts candidate stage_status
+
+  certificate_stage_dir=
+  target=$1
+  case "$target" in
+    */*)
+      parent=${target%/*}
+      base=${target##*/}
+      [ -n "$parent" ] || parent=/
+      ;;
+    *)
+      parent=.
+      base=$target
+      ;;
+  esac
+  case "$base" in ''|.|..) return 1 ;; esac
+
+  saved_umask=$(umask) || return $?
+  umask 077 || return $?
+  IFS=' ' read -r stage_pid _ < /proc/self/stat || {
+    stage_status=$?
+    umask "$saved_umask" || :
+    return "$stage_status"
+  }
+
+  attempts=0
+  while [ "$attempts" -lt 32 ]; do
+    if [ "$parent" = "/" ]; then
+      candidate="/.${base}.cert.${stage_pid}.${attempts}"
+    else
+      candidate="${parent%/}/.${base}.cert.${stage_pid}.${attempts}"
+    fi
+    if mkdir "$candidate" 2>/dev/null; then
+      if umask "$saved_umask"; then
+        certificate_stage_dir=$candidate
+        return 0
+      else
+        stage_status=$?
+        rmdir "$candidate" 2>/dev/null || :
+        return "$stage_status"
+      fi
+    else
+      stage_status=$?
+      if [ ! -e "$candidate" ] && [ ! -L "$candidate" ]; then
+        umask "$saved_umask" || :
+        return "$stage_status"
+      fi
+    fi
+    attempts=$((attempts + 1))
+  done
+
+  umask "$saved_umask" || :
+  return 1
+}
+
+func_cleanup_certificate_stage() {
+  local file directory cleanup_status status
+
+  file=$1
+  directory=$2
+  cleanup_status=0
+  if [ -n "$file" ] && { [ -e "$file" ] || [ -L "$file" ]; }; then
+    if rm -f "$file"; then :; else
+      cleanup_status=$?
+    fi
+  fi
+  if [ -n "$directory" ] && [ -d "$directory" ]; then
+    if rmdir "$directory"; then :; else
+      status=$?
+      if [ "$cleanup_status" -eq 0 ]; then
+        cleanup_status=$status
+      fi
+    fi
+  fi
+  if [ "$cleanup_status" -ne 0 ]; then
+    echo "Error: cannot clean certificate staging directory $directory (status=$cleanup_status)" >&2
+    return "$cleanup_status"
+  fi
+  return 0
+}
+
 sign_cert() {
-  local sign_status cleanup_status
+  local sign_status cleanup_status target_mode target_identity current_identity
+  local certificate_stage_file
+
   func_protect_private_key "$1" || return $?
   func_validate_existing_file "$2" input || return $?
   func_validate_existing_file "$3" input || return $?
@@ -562,22 +649,106 @@ sign_cert() {
     echo "Error: certificate signing request not found: $3" >&2
     return 1
   fi
-  if write_ext_cfs; then :; else
-    sign_status=$?; echo "Error: cannot prepare certificate extensions (status=$sign_status)" >&2; return "$sign_status"
+
+  # Snapshot the destination identity and mode. A concurrent replacement
+  # must not be overwritten by a certificate generated against stale state.
+  target_identity=absent
+  target_mode=600
+  if [ -e "$4" ] || [ -L "$4" ]; then
+    target_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' "$4") || {
+      sign_status=$?
+      echo "Error: cannot snapshot certificate destination $4 (status=$sign_status)" >&2
+      return "$sign_status"
+    }
+    target_mode=$(stat -c '%a' "$4") || {
+      sign_status=$?
+      echo "Error: cannot read certificate destination mode $4 (status=$sign_status)" >&2
+      return "$sign_status"
+    }
   fi
+
+  if write_ext_cfs; then :; else
+    sign_status=$?
+    echo "Error: cannot prepare certificate extensions (status=$sign_status)" >&2
+    return "$sign_status"
+  fi
+  if func_create_certificate_stage_dir "$4"; then :; else
+    sign_status=$?
+    echo "Error: cannot create private certificate staging directory (status=$sign_status)" >&2
+    return "$sign_status"
+  fi
+  certificate_stage_file="$certificate_stage_dir/certificate.pem"
+
   echo_process "Signing $4"
-  if openssl x509 -req -in "$3" -CA "$2" -CAkey "$1" -CAcreateserial -clrext -out "$4" "$6" -extfile "$SSL_EXT_FILE" -days "$5" -extensions "$7" &>/dev/null; then
+  if openssl x509 -req -in "$3" -CA "$2" -CAkey "$1" -CAcreateserial -clrext -out "$certificate_stage_file" "$6" -extfile "$SSL_EXT_FILE" -days "$5" -extensions "$7" &>/dev/null; then
     :
   else
-    sign_status=$?; rm -f "$4"; echo "Error: certificate signing failed for $4 (status=$sign_status)" >&2; return "$sign_status"
+    sign_status=$?
+    func_cleanup_certificate_stage "$certificate_stage_file" "$certificate_stage_dir" || :
+    echo "Error: certificate signing failed for $4 (status=$sign_status)" >&2
+    return "$sign_status"
   fi
-  if [ ! -s "$4" ]; then
-    rm -f "$4"
-    echo "Error: certificate signer produced no output: $4" >&2
+  if [ ! -s "$certificate_stage_file" ]; then
+    func_cleanup_certificate_stage "$certificate_stage_file" "$certificate_stage_dir" || :
+    echo "Error: certificate signer produced no output for $4" >&2
     return 1
   fi
+  if openssl x509 -in "$certificate_stage_file" -noout >/dev/null 2>&1; then :; else
+    sign_status=$?
+    func_cleanup_certificate_stage "$certificate_stage_file" "$certificate_stage_dir" || :
+    echo "Error: certificate signer produced an invalid certificate for $4 (status=$sign_status)" >&2
+    return "$sign_status"
+  fi
+  if chmod "$target_mode" "$certificate_stage_file"; then :; else
+    sign_status=$?
+    func_cleanup_certificate_stage "$certificate_stage_file" "$certificate_stage_dir" || :
+    echo "Error: cannot preserve certificate destination mode for $4 (status=$sign_status)" >&2
+    return "$sign_status"
+  fi
+
+  # Revalidate the leaf and reject any replacement made while OpenSSL ran.
+  if func_validate_write_target "$4"; then :; else
+    sign_status=$?
+    func_cleanup_certificate_stage "$certificate_stage_file" "$certificate_stage_dir" || :
+    echo "Error: certificate destination became unsafe while signing: $4" >&2
+    return "$sign_status"
+  fi
+  if [ "$target_identity" = "absent" ]; then
+    if [ -e "$4" ] || [ -L "$4" ]; then
+      func_cleanup_certificate_stage "$certificate_stage_file" "$certificate_stage_dir" || :
+      echo "Error: certificate destination appeared while signing: $4" >&2
+      return 1
+    fi
+  else
+    current_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' "$4") || {
+      sign_status=$?
+      func_cleanup_certificate_stage "$certificate_stage_file" "$certificate_stage_dir" || :
+      echo "Error: cannot recheck certificate destination $4 (status=$sign_status)" >&2
+      return "$sign_status"
+    }
+    if [ "$current_identity" != "$target_identity" ]; then
+      func_cleanup_certificate_stage "$certificate_stage_file" "$certificate_stage_dir" || :
+      echo "Error: certificate destination changed while signing: $4" >&2
+      return 1
+    fi
+  fi
+
+  if mv -f "$certificate_stage_file" "$4"; then :; else
+    sign_status=$?
+    func_cleanup_certificate_stage "$certificate_stage_file" "$certificate_stage_dir" || :
+    echo "Error: cannot atomically publish certificate $4 (status=$sign_status)" >&2
+    return "$sign_status"
+  fi
+  if func_cleanup_certificate_stage "" "$certificate_stage_dir"; then :; else
+    cleanup_status=$?
+    echo "Error: certificate was published but staging cleanup failed (status=$cleanup_status)" >&2
+    return "$cleanup_status"
+  fi
+
   if rm -f "$3" && rm -f ca.srl; then :; else
-    cleanup_status=$?; echo "Error: certificate generated but signing-request cleanup failed (status=$cleanup_status)" >&2; return "$cleanup_status"
+    cleanup_status=$?
+    echo "Error: certificate generated but signing-request cleanup failed (status=$cleanup_status)" >&2
+    return "$cleanup_status"
   fi
   echo_done
   return 0
