@@ -93,24 +93,23 @@
 
 ## Active task
 
-### Add executable VSFTPD ptrace ECHILD PID-ownership regression
+### Resolve roadmap size guard and verify executable VSFTPD ECHILD regression
 
-- The production path already clears `p_sandbox->pid` when `waitpid()` returns `ECHILD`, before returning DEAD; `ptrace_sandbox_kill_processes()` then exits on the invalid PID instead of signalling a recycled process ID. Previously the workflow only pinned the source text, not the state transition at runtime.
-- This slice extracts the exact wait-result/error/PID mutation into `vsf_ptrace_wait_error_forgets_child()`, used by `ptracesandbox.c`, and adds an executable GNU89 regression for ECHILD invalidation, EIO/EINTR/success preservation and NULL-pointer handling. The VSFTPD workflow compiles/runs it with ASan/UBSan and verifies the production call plus the cleanup guard.
-- Exact-head VSFTPD, Process inventory/fail-closed, NVRAM and XY-C1 checks must be inspected after commit. L3 requires Build + TRX + artifact on a production-input SHA; hardware L4 remains NOT VERIFIED.
+- Main source/test commit `41fc5b70a2d630cb89f870d2026e96ea24177bd9` extracts `waitpid` result/errno/PID ownership handling into `vsf_ptrace_wait_error_forgets_child()` and runs GNU89/Werror/ASan/UBSan regressions for ECHILD invalidation, EIO/EINTR/success preservation and NULL handling. Exact VSFTPD #46616480447 and Process inventory #46616480619 passed.
+- AI handoff run #46616480759 failed before later assertions because `REFACTOR_ROADMAP.md` measured 131099 bytes, 27 bytes above its hard 131072-byte limit. This correction shortens only the VSFTPD P1 summary; it does not change code or erase the PID-reuse rationale.
+- NVRAM audit #46616481327 and XY-C1 #46616480702 were still in progress at last poll. XY-C1 had not started Build XY-C1; TRX verification and artifact upload remained pending. No L3/L4 claim.
 
 ## Verification boundary
 
-- Latest verified parent before this slice: `c6b7cebb34f7f76161d20cbbb2387f0e17c421b9`. Its WAN route rerun #46615912565, AI handoff #46615912765 and several MiniUPnP/802.1x Actions were IN_PROGRESS at last poll. Earlier #46615323018 on `79433650e462ea792c719b4f1000e6474a5a46a9` failed only because `check_udpxy_startup.py` expected direct `sleep(seconds)`; the correction committed as `c6b7cebb34f7f76161d20cbbb2387f0e17c421b9` delegates to the shared wait policy, and its exact WAN rerun was started.
-- On `79433650e462ea792c719b4f1000e6474a5a46a9`, NVRAM #46615323055 completed SUCCESS; Process inventory #46615323281 and Process fail-closed #46615323412 passed. XY-C1 #46615324838 was still at Build XY-C1 with TRX/artifact pending at the last poll. This is a different SHA from the current test-only descendant.
-- The previous detached-pppd rollback slice on `d0c853f4f1d0546309e03d5d7ac3f8cd76352dd2` passed VPN lifecycle #46614434070, Process inventory #46614434062, Process fail-closed #46614434649 and NVRAM #46614434545. XY-C1 #46614434177 had passed host checks but was still building with TRX/artifact pending at last observation.
-- No current L3/L4 claim.
+- Exact parent `41fc5b70a2d630cb89f870d2026e96ea24177bd9`: VSFTPD #46616480447 PASS; Process inventory #46616480619 PASS; MiniUPnP UDP #46616480494, select #46616480562, NFQUEUE #46616480578 and 802.1x #46616480458 PASS. AI #46616480759 failed only at the roadmap byte guard (131099/131072). NVRAM #46616481327 and XY-C1 #46616480702 were IN_PROGRESS; Build/TRX/artifact not verified.
+- Previous source parent `79433650e462ea792c719b4f1000e6474a5a46a9`: WAN route rerun #46615912565 and AI handoff #46615912765 were pending at the prior observation. The stale UDPXY checker was aligned on descendant `c6b7cebb34f7f76161d20cbbb2387f0e17c421b9`.
+- Backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. This is a docs-only size correction; it does not change product source or firmware inputs.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head VSFTPD regression run. If it fails, read the failing step/log, repair the first actual failure and rerun on the resulting SHA.
-2. Verify Process inventory/fail-closed and NVRAM on the same source SHA; check whether the inherited XY-C1 build #46615324838 completed Build, TRX and artifact, but do not attribute that earlier firmware result to the test-only descendant.
-3. Continue the next independent P1 stability/security defect after these checks; preserve `backup/pre-plugin-overhaul-2026-11-14` unchanged.
+1. Check the AI handoff workflow on this corrected roadmap SHA. Confirm the 131072-byte guard passes and inspect any subsequent assertion rather than changing historical records.
+2. Poll NVRAM #46616481327 and XY-C1 #46616480702. Confirm Build XY-C1, TRX verification and artifact upload before reporting L3.
+3. Continue the next independent stability/security source slice while target CI is pending; keep the backup branch immutable and use one full tree plus expected-SHA non-force update.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 
