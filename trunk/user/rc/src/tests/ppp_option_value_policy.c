@@ -65,7 +65,7 @@ test_multiline_allocator_preserves_format_and_blocks_ipparam(void)
 	assert(escaped == NULL);
 
 	assert(ppp_option_text_escape_alloc(
-		"debug i\\160aram attacker", &escaped) == -1);
+		"debug ip\\160aram attacker", &escaped) == -1);
 	assert(errno == EPERM);
 	assert(escaped == NULL);
 
