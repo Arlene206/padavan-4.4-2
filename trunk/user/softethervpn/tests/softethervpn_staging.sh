@@ -303,21 +303,12 @@ SOFTETHERVPN_TEST_FAIL_MV=0
 [ "$(cat "$vpn_exec_dir/vpn_client.config")" = "last-good-runtime-after-rename-failure" ] ||
 	fail "runtime rename failure destroyed the last-good runtime configuration"
 assert_no_runtime_config_stage
+
 [ "$(wc -l < "$TMP/runtime-config-stage-modes.log")" -eq 4 ] ||
 	fail "expected all four runtime staging directories to be recorded"
-if grep -v '^700
-grep -F 'func_exec_dir_validate || return $?' "$SOURCE" >/dev/null ||
-  fail "stop path does not validate runtime-directory ownership"
-grep -F 'func_exec_dir_validate || return $?' "$SOURCE" >/dev/null ||
-  fail "save path does not validate runtime-directory ownership"
-grep -F 'func_exec_dir_prepare || return $?' "$SOURCE" >/dev/null ||
-  fail "start path does not prepare a private runtime directory"
-grep -F 'mkdir -p $vpn_exec_dir' "$SOURCE" >/dev/null &&
-  fail "unsafe mkdir -p runtime staging remains"
-
-sh -n "$SOURCE"
-echo "SoftEther runtime symlink, ownership, permission and atomic persistent-config publication regression: PASS"
- "$TMP/runtime-config-stage-modes.log" >/dev/null; then
+if awk 'NF && $1 != 700 { invalid = 1 } END { exit invalid }' "$TMP/runtime-config-stage-modes.log"; then
+	:
+else
 	fail "runtime configuration staging directory was not mode 700"
 fi
 

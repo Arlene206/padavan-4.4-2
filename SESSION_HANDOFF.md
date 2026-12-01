@@ -97,7 +97,7 @@
 
 - Save-side atomic publication was committed in `f413e47626ebaaabdcdf3c97236c45a833525412` and passed exact SoftEther #46638146455, Process #46638146521 and AI #46638146535. Review found `func_copy_config_if_present()` still pre-deleted the runtime destination before copying persistent config.
 - This follow-up stages startup copies in a bounded private directory inside `vpn_exec_dir`, chmods the complete file to 0600, then publishes by same-filesystem `mv`. Both save and startup paths preserve their previous destination until a complete replacement is ready; symlinks and non-regular targets fail closed.
-- The existing SoftEther workflow now covers copy/chmod/rename failures in both directions, last-good preservation, 0700 stage directories, 0600 published files, cleanup and runtime symlink-victim protection. Persistent-save tests retain 32-name exhaustion and missing-source no-op. The partial-copy stub writes to cp argument 3 (destination), not argument 2 (source).
+- The existing SoftEther workflow covers copy/chmod/rename failures in both directions, last-good preservation, 0700 stage directories, 0600 published files, cleanup and symlink-victim protection. Persistent-save tests retain 32-name exhaustion and missing-source no-op. The first dual-path test edit malformed its final stage-mode assertion; this correction rewrites that tail. Exact rerun pending.
 
 ## Verification boundary
 

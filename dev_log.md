@@ -1,3 +1,10 @@
+## 2026-12-01 — Repair SoftEther runtime-staging test tail after dual-path extension
+
+- The first dual-direction extension malformed the runtime stage-mode assertion while composing the regression file; the exact SoftEther job had not completed when this was caught. Replace that damaged tail with a bounded `awk` mode assertion and keep the symlink victim check before the existing lifecycle checks.
+- No production behavior changed in this test-only correction. Exact SoftEther Actions on the corrected test SHA pending; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Preserve last-good SoftEther runtime config during startup staging
 
 - Follow-up review of the save-side fix found the mirror-image startup path still unlinked the runtime destination before copying from persistent storage. A failed/partial `cp` could destroy the last-good runtime config. The existing partial-copy stub also wrote to the source argument instead of the `cp -f` destination.
