@@ -858,6 +858,10 @@ jobs:
               raise AssertionError("proc_default_read_file body is incomplete")
           assert body.count("process_io_retry_interrupted(&interruptions)") == 1
           assert body.count("process_io_retry_interrupted(&extra_interruptions)") == 1
+          assert "process_io_finish_close(result, operation_error" in body
+          assert body.index("operation_error = errno > 0 ? errno : EIO;") < body.index("close_status = close(fd);")
+          assert body.index("close_status = close(fd);") < body.index("process_io_finish_close(result, operation_error")
+          assert "test_process_io_close_preserves_operation_error" in test
           assert "PROCESS_IO_MAX_INTERRUPTS 8U" in Path(
               "trunk/user/shared/src/process_io_retry_policy.h"
           ).read_text()

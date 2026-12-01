@@ -63,6 +63,7 @@ proc_default_read_file(void *context, const char *path, char *buffer,
 		       size_t capacity, size_t *length)
 {
 	int fd, result = 0;
+	int operation_error = 0, close_status, close_error;
 	size_t used = 0;
 	unsigned int interruptions = 0;
 	char extra;
@@ -106,9 +107,12 @@ proc_default_read_file(void *context, const char *path, char *buffer,
 			result = -1;
 		}
 	}
-	if (close(fd) != 0 && result == 0)
-		result = -1;
 	if (result != 0)
+		operation_error = errno > 0 ? errno : EIO;
+	close_status = close(fd);
+	close_error = errno;
+	if (process_io_finish_close(result, operation_error,
+				    close_status, close_error) != 0)
 		return -1;
 	buffer[used] = '\0';
 	*length = used;

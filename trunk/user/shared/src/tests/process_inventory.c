@@ -789,9 +789,36 @@ test_process_io_read_eintr_retries_are_bounded(void)
 	assert(errno == EINVAL);
 }
 
+static void
+test_process_io_close_preserves_operation_error(void)
+{
+	/* A successful close may leave an unrelated errno behind. */
+	errno = EBADF;
+	assert(process_io_finish_close(-1, EACCES, 0, EBADF) == -1);
+	assert(errno == EACCES);
+
+	/* The read-side EINTR budget remains authoritative if close also fails. */
+	errno = 0;
+	assert(process_io_finish_close(-1, EINTR, -1, EBADF) == -1);
+	assert(errno == EINTR);
+
+	/* A close failure is reported when the read operation succeeded. */
+	errno = 0;
+	assert(process_io_finish_close(0, 0, -1, ENOSPC) == -1);
+	assert(errno == ENOSPC);
+	assert(process_io_finish_close(0, 0, -1, 0) == -1);
+	assert(errno == EIO);
+
+	/* Success never fabricates a close error from stale errno. */
+	errno = EACCES;
+	assert(process_io_finish_close(0, 0, 0, EACCES) == 0);
+}
+
+
 int
 main(void)
 {
+	test_process_io_close_preserves_operation_error();
 	test_argv1_argument_does_not_spoof_truncated_comm();
 	test_long_truncated_comm_requires_matching_argv1();
 	test_exact_max_length_comm_is_not_truncated();

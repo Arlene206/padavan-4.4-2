@@ -140,4 +140,24 @@ process_io_retry_progress(unsigned int *interruptions)
         *interruptions = 0;
 }
 
+/*
+ * Preserve the primary read/operation error across close(2). A successful
+ * close is allowed to leave errno untouched or otherwise stale; when the
+ * operation succeeded, a close failure becomes the reported error.
+ */
+static inline int
+process_io_finish_close(int operation_status, int operation_error,
+                        int close_status, int close_error)
+{
+    if (operation_status != 0) {
+        errno = operation_error > 0 ? operation_error : EIO;
+        return -1;
+    }
+    if (close_status != 0) {
+        errno = close_error > 0 ? close_error : EIO;
+        return -1;
+    }
+    return 0;
+}
+
 #endif /* PADAVAN_PROCESS_IO_RETRY_POLICY_H */
