@@ -54,7 +54,7 @@ fi
 printf 'untouched\n' > "$SENTINEL"
 {
   printf '[Interface]\n'
-  printf 'Address = 10.7.0.2/24, 2001:db8::2/64\n'
+  printf 'Address = 10.7.0.2/24, 2001:db8::2/64, 192.0.2.2/32\n'
   printf 'MTU = 1420\n'
   printf 'Table = 200\n'
   printf 'SaveConfig = false\n'
@@ -89,7 +89,7 @@ if ! parse_options "$TEST_DIR/wg0.conf"; then
 fi
 
 [ "$INTERFACE" = "wg0" ] || fail "interface name changed unexpectedly: $INTERFACE"
-[ "$ADDRESSES" = "10.7.0.2/24#2001:db8::2/64" ] || fail "interface address was not parsed"
+[ "$ADDRESSES" = "10.7.0.2/24#2001:db8::2/64#192.0.2.2/32" ] || fail "interface address list was not preserved"
 [ "$MTU" = "1420" ] || fail "MTU was not parsed as a single decimal value"
 [ "$TABLE" = "200" ] || fail "numeric Table was not parsed"
 is_valid_mtu 1 || fail "minimum supported MTU was rejected"
@@ -117,6 +117,15 @@ if parse_options "$TEST_DIR/bad-address.conf"; then
   fail "shell-shaped Address value was accepted"
 fi
 [ "$(cat "$SENTINEL")" = "untouched" ] || fail "Address parser executed shell syntax"
+
+printf '[Interface]\nAddress = 10.7.0.3/24,,192.0.2.4/32\n' > "$TEST_DIR/empty-address.conf"
+ADDRESSES=""
+MTU=""
+TABLE=""
+WG_CONFIG=""
+if parse_options "$TEST_DIR/empty-address.conf"; then
+  fail "empty Address list member was accepted"
+fi
 
 printf '[Interface]\nMTU = 1420; : > %s; :\n' "$SENTINEL" > "$TEST_DIR/bad-mtu.conf"
 ADDRESSES=""

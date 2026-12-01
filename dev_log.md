@@ -1,3 +1,12 @@
+## 2026-12-01 — Correct Address-list shell pattern and preserve multi-address configs
+
+- The first exact-head run of the Address/MTU/Table hardening caught a shell parse error: an unquoted `#` at the start of a `case` pattern was parsed as a comment (`syntax error near unexpected token `newline'`). The Address-list empty-member guard also used an overly broad two-separator pattern that would have rejected three or more valid addresses.
+- Quote literal delimiter patterns, stop squeezing comma separators so malformed empty entries remain visible, and reject only leading/trailing or consecutive separators. Extend the valid parser fixture to three mixed IPv4/IPv6 addresses and add an empty-middle-member rejection case.
+- Parent SHA `846e96daf8686fa862021b49d9e62ccbeb0cbca6`: WireGuard host #46592708801 FAILED at `bash -n` line 98 for the unquoted `#` case-pattern token; Process #46592708633 PASS, AI #46592708635 PASS, MiniUPnP select/NFQUEUE/UDP #46592708705/#46592708703/#46592708676 PASS, 802.1X #46592708724 PASS; XY-C1 #46592708636 remained IN_PROGRESS.
+- Corrected exact-head WireGuard/Process/AI and XY-C1 verification is pending; no target build result is claimed.
+
+---
+
 ## 2026-12-01 — Remove Address and MTU configuration from WireGuard eval commands
 
 - `Address` values were appended without character validation and later interpolated into `cmd()`/eval by `add_addr()`; a malicious address string could execute shell syntax with root privileges. `MTU` was also appended without validation and interpolated into `set_mtu_up()`'s evaluated command. A custom `Table` value was interpolated into route commands and had no syntax guard.

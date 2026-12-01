@@ -93,9 +93,9 @@ parse_options() {
       if [ "$BLOCK" == "INTERFACE" ]; then
         case "$NAME" in
         ADDRESS)
-          VAL=$(printf '%s\n' "$VAL" | tr -d '[:space:]' | tr -s ',' '#')
+          VAL=$(printf '%s\n' "$VAL" | tr -d '[:space:]' | tr ',' '#')
           case "$VAL" in
-            ""|#*|*#*#*|*#)
+            ""|'#'*|*'##'*|*'#')
               die "Invalid WireGuard interface address list"
               return 1
               ;;

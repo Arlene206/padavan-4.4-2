@@ -31,23 +31,22 @@
 
 ## Active task — Remove Address/MTU/Table configuration from WireGuard eval commands
 
-- The resolver filter now initializes per-record `drop=0`, removes a nameserver only when its second field exactly equals a configured address, and removes configured search domains token-by-token while preserving unrelated nameservers/domains. Regression covers overlapping `1.1.1.1`/`1.1.1.10` and mixed search directives. Exact descendant `f1078370f657fa5c662a40fbde413780759677be`: WireGuard host #46591456744 PASS, Process #46591456778 PASS, AI #46591456739 PASS; XY-C1 #46591456775 remained IN_PROGRESS at last poll.
-- This slice changes nameserver removal to exact first-field address equality and filters configured domains as individual tokens from `search` directives, preserving unrelated domains and other resolver options. Other resolver lines are left unchanged.
-- The regression includes overlapping address `1.1.1.10` and a combined search directive containing configured and unrelated domains. The follow-up explicitly initializes nameserver filtering state per record; all exact-head test Actions must pass before closure.
-- The preceding WireGuard DNS parser/publication hardening is committed on `ec97057843b6786b21504b9781aa03615deecc29`: host workflow #46591002769 PASS, Process inventory #46591002748 PASS, AI handoff #46591002825 PASS, MiniUPnP UDP/NFQUEUE/select #46591002977/#46591002863/#46591002830 PASS, 802.1X #46591002828 PASS. XY-C1 #46591003110 was IN_PROGRESS at last poll; no L3 claim yet.
-
+- The preceding route-data slice replaced `ip_ro_add()` shell-string construction with direct argv, preserving `-4`/`-6` and keeping kernel route fields literal. Exact SHA `6ad762c9304c5f9b94cc1334746617f9fd5152d0`: WireGuard host #46592274846, Process #46592274819 and AI #46592274760 PASS; XY-C1 #46592274941 remained IN_PROGRESS.
+- Current source SHA `846e96daf8686fa862021b49d9e62ccbeb0cbca6` validates Address tokens, routes address and MTU configuration through direct `ip` argv, validates MTU 1–65535, and restricts Table to `off`, `auto` or decimal identifiers. Host #46592708801 exposed a shell syntax error in the Address-list delimiter case pattern; see the first correction task.
+- The follow-up quotes literal `#` case patterns and tests three mixed addresses plus rejection of empty list elements. The exact-head host regression must close before treating the Address/MTU/Table change as verified.
+- Resolver exact-token cleanup remains passing on `f1078370f657fa5c662a40fbde413780759677be`: WireGuard host #46591456744, Process #46591456778 and AI #46591456739 PASS; XY-C1 #46591456775 had not completed at last poll.
 
 ## Verification boundary
 
-- Exact SHA `b8eaabd80db48f7a46378eccd9c1af919aa13c53`: WireGuard host #46591714118 FAILED because the broad no-eval grep matched the word in an explanatory comment (job log confirms prior private-config and resolver regression stages passed); Process #46591713964 PASS; AI #46591714061 PASS; MiniUPnP UDP/NFQUEUE/select #46591714173/#46591714091/#46591713993 PASS; 802.1X #46591714115 PASS; XY-C1 #46591714007 IN_PROGRESS at last poll.
-- Exact resolver-fix SHA `f1078370f657fa5c662a40fbde413780759677be`: WireGuard host #46591456744 PASS; Process #46591456778 PASS; AI #46591456739 PASS; XY-C1 #46591456775 remained IN_PROGRESS at last poll.
-- Previous WireGuard parser/DNS staging and data-eval hardening passed on `ec97057843b6786b21504b9781aa03615deecc29`: WireGuard host #46591002769, Process #46591002748 and AI #46591002825 PASS; XY-C1 #46591003110 was in progress.
+- Exact SHA `846e96daf8686fa862021b49d9e62ccbeb0cbca6`: WireGuard private-config host #46592708801 FAILED during initial `bash -n`: unquoted `#` at the start of an Address `case` pattern was parsed as a shell comment. Process #46592708633 PASS, AI #46592708635 PASS, MiniUPnP select/NFQUEUE/UDP #46592708705/#46592708703/#46592708676 PASS, 802.1X #46592708724 PASS; XY-C1 #46592708636 remained IN_PROGRESS.
+- Exact SHA `6ad762c9304c5f9b94cc1334746617f9fd5152d0`: route parser/install regression WireGuard host #46592274846 PASS; Process #46592274819 PASS; AI #46592274760 PASS; MiniUPnP and 802.1X checks PASS; XY-C1 #46592274941 remained IN_PROGRESS at last poll.
+- Resolver exact-token cleanup SHA `f1078370f657fa5c662a40fbde413780759677be`: WireGuard host #46591456744 PASS, Process #46591456778 PASS, AI #46591456739 PASS; XY-C1 #46591456775 was IN_PROGRESS at last poll.
 - No WireGuard router runtime or hardware L4 result is claimed.
 ## Exact first action for the next GPT
 
-1. Refresh live `main`; verify the exact-head parser rejects shell-shaped Address, MTU and Table options without touching the sentinel, while valid mixed IPv4/IPv6 addresses, MTU limits and direct `ip` argv remain compatible.
-2. Inspect WireGuard/Process/AI exact-head host results and XY-C1 Build/TRX/artifact for the same production SHA; diagnose any FAIL from its exact job log.
-3. Continue another independent userland stability/security fix while unrelated Actions remain pending.
+1. Refresh live `main`; rerun the WireGuard host regression after fixing the Address `case` syntax, confirm three valid address tokens are preserved, and verify shell-shaped Address/MTU/Table values are rejected without touching the sentinel.
+2. Inspect Process and AI on the same exact SHA; check XY-C1 Build/TRX/artifact independently and diagnose any FAIL from its exact job log.
+3. Continue another independent userland stability/security fix while relevant Actions remain pending.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 
