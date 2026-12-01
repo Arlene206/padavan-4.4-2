@@ -192,6 +192,8 @@ assert "wireless_guest_startup_rollback_candidate(" in boot_rollback
 assert "rt_guest_was_up, rt_guest_start_attempted" in boot_rollback
 assert "wl_guest_was_up, wl_guest_start_attempted" in boot_rollback
 assert "wireless_guest_rt_interface_ifname()" in boot_rollback
+rt_control = function_body(wifi, "int\ncontrol_guest_rt(int guest_on, int manual)")
+assert "const char *ifname_ap = wireless_guest_rt_interface_ifname();" in rt_control
 assert "wireless_guest_rt_bridge_ifname(get_ap_mode())" in boot_rollback
 assert "restart_guest_lan_isolation()" in boot_rollback
 rt_bridge = function_body(wifi, "static const char *\nwireless_guest_rt_bridge_ifname(int is_ap_mode)")

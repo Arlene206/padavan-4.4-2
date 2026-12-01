@@ -3044,7 +3044,7 @@ control_guest_rt(int guest_on, int manual)
 	int main_is_up = 0;
 	int guest_is_up = 0;
 	int rollback_candidate = 0;
-	const char *ifname_ap = IFNAME_2G_GUEST;
+	const char *ifname_ap = wireless_guest_rt_interface_ifname();
 	int radio_on = 0, radio_status;
 	int i_mode_x = 0, mode_status;
 #if defined(USE_RT3352_MII)
