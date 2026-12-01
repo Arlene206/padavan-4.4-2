@@ -16,10 +16,10 @@ fail()
 extract_helpers()
 {
   awk '
-    /^func_exec_dir_validate\(\)$/ || /^func_exec_dir_prepare\(\)$/ || /^func_copy_config_if_present\(\)$/ || /^func_cleanup_config_stage\(\)$/ || /^func_save_config_if_present\(\)$/ { capture = 1 }
+    /^func_exec_dir_validate\(\)$/ || /^func_exec_dir_prepare\(\)$/ || /^func_install_exec_link\(\)$/ || /^func_copy_config_if_present\(\)$/ || /^func_cleanup_config_stage\(\)$/ || /^func_save_config_if_present\(\)$/ { capture = 1 }
     capture { print }
     capture && /^}$/ { capture = 0; found++ }
-    END { if (found != 5) exit 1 }
+    END { if (found != 6) exit 1 }
   ' "$SOURCE" > "$HELPERS" || fail "could not extract runtime-directory helpers"
 }
 
@@ -105,6 +105,78 @@ if func_exec_dir_prepare; then
 fi
 [ "$(cat "$vpn_exec_dir")" = "sentinel-file" ] ||
   fail "non-directory path was modified"
+
+
+# Runtime executable installation must stage a new link before replacing the
+# old file/link, preserving the working executable across ln and mv failures.
+LINK_SOURCE="$TMP/softether-executable"
+LINK_TARGET="$vpn_exec_dir/vpnclient"
+printf 'new-runtime-executable\n' > "$LINK_SOURCE"
+printf 'last-good-runtime-executable\n' > "$LINK_TARGET"
+func_install_exec_link "$LINK_SOURCE" "$LINK_TARGET" ||
+	fail "atomic replacement of a regular runtime executable failed"
+[ -L "$LINK_TARGET" ] || fail "runtime executable was not published as a symlink"
+[ "$(readlink "$LINK_TARGET")" = "$LINK_SOURCE" ] ||
+	fail "published runtime executable link has the wrong source"
+[ ! -e "$vpn_exec_dir/.softethervpn-link.0" ] &&
+[ ! -L "$vpn_exec_dir/.softethervpn-link.0" ] ||
+	fail "temporary runtime executable link leaked after success"
+
+# A planted temporary-link collision is skipped and never followed.
+printf 'link-victim\n' > "$TMP/link-victim"
+ln -s "$TMP/link-victim" "$vpn_exec_dir/.softethervpn-link.0"
+func_install_exec_link "$LINK_SOURCE" "$LINK_TARGET" ||
+	fail "runtime executable link allocator did not skip a collision"
+[ -L "$vpn_exec_dir/.softethervpn-link.0" ] ||
+	fail "temporary-link collision was modified"
+[ "$(cat "$TMP/link-victim")" = "link-victim" ] ||
+	fail "temporary-link collision victim was modified"
+[ ! -e "$vpn_exec_dir/.softethervpn-link.1" ] &&
+[ ! -L "$vpn_exec_dir/.softethervpn-link.1" ] ||
+	fail "temporary runtime executable link leaked after collision retry"
+rm -f "$vpn_exec_dir/.softethervpn-link.0"
+
+# Failure to create or publish the temporary link preserves the active link.
+ln()
+{
+	return 86
+}
+if func_install_exec_link "$LINK_SOURCE" "$LINK_TARGET"; then
+	fail "accepted a temporary runtime ln failure"
+fi
+unset -f ln
+[ "$(readlink "$LINK_TARGET")" = "$LINK_SOURCE" ] ||
+	fail "ln failure destroyed the previous runtime executable link"
+
+SOFTETHERVPN_TEST_FAIL_MV=1
+if func_install_exec_link "$LINK_SOURCE" "$LINK_TARGET"; then
+	fail "accepted a runtime link publication failure"
+fi
+SOFTETHERVPN_TEST_FAIL_MV=0
+[ "$(readlink "$LINK_TARGET")" = "$LINK_SOURCE" ] ||
+	fail "mv failure destroyed the previous runtime executable link"
+if find "$vpn_exec_dir" -mindepth 1 -maxdepth 1 -name '.softethervpn-link.*' -print | grep -q .; then
+	fail "temporary runtime executable link leaked after failure"
+fi
+
+# Replacing a destination symlink must replace the link itself, not its victim.
+rm -f "$LINK_TARGET"
+ln -s "$TMP/link-victim" "$LINK_TARGET"
+func_install_exec_link "$LINK_SOURCE" "$LINK_TARGET" ||
+	fail "atomic replacement of a runtime destination symlink failed"
+[ "$(readlink "$LINK_TARGET")" = "$LINK_SOURCE" ] ||
+	fail "destination symlink was not replaced by the new runtime link"
+[ "$(cat "$TMP/link-victim")" = "link-victim" ] ||
+	fail "old destination symlink victim was modified"
+
+# Non-file targets fail closed and remain in place.
+rm -f "$LINK_TARGET"
+mkdir "$LINK_TARGET"
+if func_install_exec_link "$LINK_SOURCE" "$LINK_TARGET"; then
+	fail "accepted a directory as a runtime executable target"
+fi
+[ -d "$LINK_TARGET" ] || fail "runtime target directory was replaced"
+rmdir "$LINK_TARGET"
 
 # Persistent config saves must publish complete private copies and preserve the last-good file on errors.
 vpn_conf="$TMP/persistent"

@@ -1,3 +1,11 @@
+## 2026-12-01 — Replace SoftEther runtime executable links atomically
+
+- `func_install_exec_link()` removed an existing runtime executable/link before calling `ln -s`. If symlink creation failed, the working executable path was left missing.
+- Build the replacement link under a bounded sibling name inside the already-private runtime directory, then use same-directory `mv` to replace the target atomically. Reject targets outside that directory and non-file objects; failed link creation or publication leaves the existing target untouched and removes the temporary link where possible.
+- Add collision, existing-file/symlink, injected `ln`/`mv` failure and cleanup regressions. Local POSIX-shell harness PASS. SoftEther dual-direction config staging passed exact run #46639468819 on `d9939034d775f178f708254afb7779b6a90fb9f9`, with Process #46639468810 and AI #46639468787 also PASS. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Repair SoftEther runtime-staging test tail after dual-path extension
 
 - The first dual-direction extension malformed the runtime stage-mode assertion while composing the regression file; the exact SoftEther job had not completed when this was caught. Replace that damaged tail with a bounded `awk` mode assertion and keep the symlink victim check before the existing lifecycle checks.

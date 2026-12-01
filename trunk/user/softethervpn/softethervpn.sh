@@ -77,27 +77,75 @@ func_install_exec_link()
 {
 	exec_link_source=$1
 	exec_link_target=$2
+	exec_link_attempt=0
+	exec_link_stage=
+
 	if [ -L "$exec_link_source" ] || [ ! -f "$exec_link_source" ]; then
 		func_log "refusing unsafe or missing runtime executable source: $exec_link_source"
 		return 1
 	fi
+	if [ -L "$vpn_exec_dir" ] || [ ! -d "$vpn_exec_dir" ]; then
+		func_log "refusing unsafe runtime executable directory: $vpn_exec_dir"
+		return 1
+	fi
+	case "$exec_link_target" in
+		"$vpn_exec_dir"/*)
+			;;
+		*)
+			func_log "refusing runtime executable target outside private directory: $exec_link_target"
+			return 1
+			;;
+	esac
 	if [ -L "$exec_link_target" ] || [ -f "$exec_link_target" ]; then
-		if rm -f "$exec_link_target"; then
-			:
-		else
-			exec_link_status=$?
-			func_log "cannot replace runtime link target (status=$exec_link_status): $exec_link_target"
-			return "$exec_link_status"
-		fi
+		:
 	elif [ -e "$exec_link_target" ]; then
 		func_log "refusing non-file runtime link target: $exec_link_target"
 		return 1
 	fi
-	if ln -s "$exec_link_source" "$exec_link_target"; then
+
+	# Build the new link under a private sibling name first. Renaming it over
+	# the destination preserves the current executable if ln or mv fails.
+	while [ "$exec_link_attempt" -lt 32 ]; do
+		exec_link_stage="$vpn_exec_dir/.softethervpn-link.$exec_link_attempt"
+		if ln -s "$exec_link_source" "$exec_link_stage" 2>/dev/null; then
+			break
+		else
+			exec_link_status=$?
+			if [ ! -e "$exec_link_stage" ] && [ ! -L "$exec_link_stage" ]; then
+				func_log "cannot create temporary runtime link (status=$exec_link_status): $exec_link_stage"
+				return "$exec_link_status"
+			fi
+		fi
+		exec_link_attempt=$((exec_link_attempt + 1))
+	done
+	if [ "$exec_link_attempt" -ge 32 ]; then
+		func_log "cannot allocate a temporary runtime link in $vpn_exec_dir"
+		return 1
+	fi
+
+	if [ -L "$exec_link_target" ] || [ -f "$exec_link_target" ]; then
+		:
+	elif [ -e "$exec_link_target" ]; then
+		if rm -f "$exec_link_stage"; then
+			:
+		else
+			exec_link_cleanup_status=$?
+			func_log "cannot remove rejected temporary runtime link (status=$exec_link_cleanup_status): $exec_link_stage"
+		fi
+		func_log "runtime link destination changed to a non-file path: $exec_link_target"
+		return 1
+	fi
+	if mv -f "$exec_link_stage" "$exec_link_target"; then
 		return 0
 	else
 		exec_link_status=$?
-		func_log "cannot install runtime link (status=$exec_link_status): $exec_link_target"
+		if rm -f "$exec_link_stage"; then
+			:
+		else
+			exec_link_cleanup_status=$?
+			func_log "cannot remove unpublished runtime link (status=$exec_link_cleanup_status): $exec_link_stage"
+		fi
+		func_log "cannot atomically publish runtime link (status=$exec_link_status): $exec_link_target"
 		return "$exec_link_status"
 	fi
 }

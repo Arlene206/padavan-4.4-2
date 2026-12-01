@@ -93,11 +93,11 @@
 
 ## Active task
 
-### Make both SoftEther config publication directions atomic
+### Make SoftEther runtime executable symlink replacement atomic
 
-- Save-side atomic publication was committed in `f413e47626ebaaabdcdf3c97236c45a833525412` and passed exact SoftEther #46638146455, Process #46638146521 and AI #46638146535. Review found `func_copy_config_if_present()` still pre-deleted the runtime destination before copying persistent config.
-- This follow-up stages startup copies in a bounded private directory inside `vpn_exec_dir`, chmods the complete file to 0600, then publishes by same-filesystem `mv`. Both save and startup paths preserve their previous destination until a complete replacement is ready; symlinks and non-regular targets fail closed.
-- The existing SoftEther workflow covers copy/chmod/rename failures in both directions, last-good preservation, 0700 stage directories, 0600 published files, cleanup and symlink-victim protection. Persistent-save tests retain 32-name exhaustion and missing-source no-op. The first dual-path test edit malformed its final stage-mode assertion; this correction rewrites that tail. Exact rerun pending.
+- Persistent-save publication (`f413e47626ebaaabdcdf3c97236c45a833525412`) and runtime-copy publication (`a9524383feb8b842b90a2cebd56ef70f5ec01aa6`) are both atomic. Their final regression passed SoftEther #46639468819, Process #46639468810 and AI #46639468787 on exact SHA `d9939034d775f178f708254afb7779b6a90fb9f9`.
+- A separate reliability finding remains in `func_install_exec_link()`: it removes the current runtime binary/link before attempting `ln -s`; a failed link creation leaves the previous executable unavailable. Stage the new symlink in the private runtime directory and atomically rename it over the target.
+- Add regression coverage for temporary-link collision, existing file/symlink destination replacement, `ln` and `mv` failure preservation, non-file target rejection and no temporary-link leaks. A focused POSIX-shell harness passes. Exact SoftEther/Process/AI Actions on the resulting commit pending; XY-C1 firmware build and hardware L4 must be claimed only from exact-SHA results.
 
 ## Verification boundary
 
@@ -107,9 +107,10 @@
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-SHA SoftEther runtime staging, Process inventory, AI handoff and XY-C1 Actions for both atomic config publication directions; read any failed step logs.
-2. Confirm every injected runtime/persistent copy/chmod/rename failure preserves the prior config and leaves no private staging directory. Inspect the XY-C1 Build, TRX and artifact steps on the same production SHA before claiming L3.
-3. Continue the next independent P1 stability/security source repair; keep `backup/pre-plugin-overhaul-2026-11-14` read-only.
+1. Inspect exact-SHA SoftEther runtime-staging workflow logs; verify temporary-link creation/publication failures preserve the old executable path and no stage symlink leaks. Check Process/AI plus XY-C1 Build, TRX and artifact results separately.
+2. If a link test fails, inspect the exact failed step and repair the production or fixture path without weakening last-good preservation.
+3. Continue the next independent P1 stability/security issue; keep the frozen backup branch unchanged.
+
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 
