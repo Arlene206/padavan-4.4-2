@@ -627,7 +627,11 @@ jobs:
 
           restart_rollback = function_body(source, "wireless_guest_restart_fail_closed(")
           assert "wireless_guest_ap_rollback(IFNAME_5G_GUEST" in restart_rollback
-          assert "wireless_guest_ap_rollback(IFNAME_2G_GUEST" in restart_rollback
+          rt_interface = function_body(source, "wireless_guest_rt_interface_ifname(void)")
+          assert "return IFNAME_INIC_GUEST;" in rt_interface
+          assert "return IFNAME_2G_GUEST;" in rt_interface
+          assert "wireless_guest_ap_rollback(wireless_guest_rt_interface_ifname()," in restart_rollback
+          assert "wireless_guest_ap_rollback(IFNAME_2G_GUEST" not in restart_rollback
           for name in ("restart_wifi_wl", "restart_wifi_rt"):
               body = function_body(source, name + "(int radio_on, int need_reload_conf)")
               assert "wireless_guest_restart_fail_closed(" in body

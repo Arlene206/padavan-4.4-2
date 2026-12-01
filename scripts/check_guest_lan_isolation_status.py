@@ -199,7 +199,8 @@ assert "if (!is_ap_mode)" in rt_bridge and "IFNAME_INIC_GUEST_VLAN" in rt_bridge
 
 restart_rollback = function_body(wifi, "static int\nwireless_guest_restart_fail_closed(")
 assert "wireless_guest_ap_rollback(IFNAME_5G_GUEST" in restart_rollback
-assert "wireless_guest_ap_rollback(IFNAME_2G_GUEST" in restart_rollback
+assert "wireless_guest_ap_rollback(wireless_guest_rt_interface_ifname()," in restart_rollback
+assert "wireless_guest_ap_rollback(IFNAME_2G_GUEST" not in restart_rollback
 assert "restart_guest_lan_isolation()" in restart_rollback
 
 for signature in ("int\nrestart_wifi_wl(int radio_on, int need_reload_conf)",

@@ -288,8 +288,9 @@ wireless_guest_restart_fail_closed(int restart_5g, int restart_peer,
 				wireless_guest_rt_bridge_ifname(get_ap_mode()), &status);
 #endif
 	} else {
-		wireless_guest_ap_rollback(IFNAME_2G_GUEST,
-			wireless_guest_rt_bridge_ifname(get_ap_mode()), &status);
+		/* RT3352 MII exposes the guest AP as the iNIC interface. */
+		wireless_guest_ap_rollback(wireless_guest_rt_interface_ifname(),
+					   wireless_guest_rt_bridge_ifname(get_ap_mode()), &status);
 #if defined(BOARD_MT7615_DBDC) || defined(BOARD_MT7915_DBDC)
 		if (restart_peer)
 			wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, &status);
