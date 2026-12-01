@@ -51,7 +51,7 @@ require('selector_read_status=storage_read_integer_status("st_samba_fp",0,&confi
         "selector must be read through the checked NVRAM API")
 require("samba_fastpath_selector_status(selector_read_status,configured,&configured)" in compact,
         "selector read status and boolean value must both be validated")
-require("selector_status!=0" in compact and "errno=selector_status;return selector_status;" in compact,
+require("selector_status!=0" in compact and "errno=selector_status;returnselector_status;" in compact,
         "selector failures must be returned after attempting a fail-closed disable write")
 require("publish_status=samba_fastpath_config_status(write_status);" in compact,
         "optional proc-file write semantics must remain normalized")
