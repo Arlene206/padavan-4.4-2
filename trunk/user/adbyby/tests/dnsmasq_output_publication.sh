@@ -80,7 +80,7 @@ umask "$saved_umask" || fail "could not restore original test umask"
 guard_hosts_before=$(cat "$ADBYBY_HOSTS_CONFIG_FILE")
 anti_ad() { return 1; }
 anti_ad_sentinel="$test_root/anti-ad-unlink-failure.sentinel"
-printf 'anti-ad-unlink-failure-sentinel\\n' > "$anti_ad_sentinel"
+printf 'anti-ad-unlink-failure-sentinel\n' > "$anti_ad_sentinel"
 ln -s "$anti_ad_sentinel" "$ADBYBY_ANTI_AD_FILE" || fail "could not create stale anti-AD symlink"
 if add_dns; then fail "add_dns accepted anti-AD cleanup failure with a persistent symlink"; fi
 [ -L "$ADBYBY_ANTI_AD_FILE" ] || fail "failed anti-AD cleanup symlink was unexpectedly removed"

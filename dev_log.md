@@ -1,3 +1,10 @@
+## 2026-12-01 — Correct anti-AD caller regression sentinel newline
+
+- Exact Adbyby run #46708470541 on test SHA `012fa8b94e2b3683835228aa15314ae8d54013ab` passed shell syntax and all earlier Adbyby regressions, then failed at the new symlink-target content assertion. The fixture format string contained two backslashes before `n`, so `printf` wrote literal backslash-n characters instead of a line terminator; this was a test-fixture false failure, not evidence that production cleanup followed the symlink.
+- Replaced the doubled escape with the normal single `\\n` printf newline. No production source changed. Exact corrected-head Adbyby/Process/AI Actions are pending.
+
+---
+
 ## 2026-12-01 — Cover Adbyby caller abort on anti-AD cleanup failure
 
 - `anti_ad()` may fail when the persistent conf-dir include cannot be unlinked. The `add_dns()` caller must not continue publishing unrelated DNSMasq fragments while a symlink or unexpected directory remains at that include path.
