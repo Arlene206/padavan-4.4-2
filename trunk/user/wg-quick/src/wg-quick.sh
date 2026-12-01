@@ -180,17 +180,89 @@ set_dns() {
 
 unset_dns() {
 #  log "unset_dns()"
-  local SERVER
-  local TMP="/tmp/resolv.tmp.conf"
+  local TMP_DIR TMP OLD_UMASK TRY RESOLV_CONF_FILE
   local IFS='#'
-  for SERVER in $DNS; do
-    cmd "cat /etc/resolv.conf | grep -v \"nameserver $SERVER\" > $TMP"
-    cmd "cat $TMP > /etc/resolv.conf"
-	done
-  for SERVER in $DNS_SEARCH; do
-    cmd "cat /etc/resolv.conf | grep -v \"search $SERVER\" > /tmp/resolv.tmp.conf"
-    cmd "cat $TMP > /etc/resolv.conf"
-	done
+  RESOLV_CONF_FILE="${1:-/etc/resolv.conf}"
+
+  if [ -z "$DNS" ] && [ -z "$DNS_SEARCH" ]; then
+    return 0
+  fi
+
+  OLD_UMASK=$(umask)
+  umask 077 || return $?
+  TRY=0
+  TMP_DIR=""
+  while [ "$TRY" -lt 32 ]; do
+    TMP_DIR="/tmp/wg-quick-dns.$$.$TRY"
+    if mkdir "$TMP_DIR" 2>/dev/null; then
+      break
+    fi
+    TMP_DIR=""
+    TRY=$((TRY + 1))
+  done
+
+  if [ -z "$TMP_DIR" ]; then
+    umask "$OLD_UMASK" || :
+    die "Unable to create private temporary directory for DNS cleanup"
+    return 1
+  fi
+  if ! chmod 700 "$TMP_DIR"; then
+    rmdir "$TMP_DIR" 2>/dev/null
+    umask "$OLD_UMASK" || :
+    die "Unable to secure private temporary directory for DNS cleanup"
+    return 1
+  fi
+
+  TMP="$TMP_DIR/resolv.conf"
+  if ! : > "$TMP" || ! chmod 600 "$TMP"; then
+    rm -f "$TMP"
+    rmdir "$TMP_DIR" 2>/dev/null
+    umask "$OLD_UMASK" || :
+    die "Unable to stage private resolver configuration"
+    return 1
+  fi
+
+  if ! awk -v dns="$DNS" -v dns_search="$DNS_SEARCH" '
+    BEGIN {
+      dns_count = split(dns, dns_items, "#")
+      search_count = split(dns_search, search_items, "#")
+    }
+    {
+      keep = 1
+      for (i = 1; i <= dns_count; i++) {
+        if (dns_items[i] != "" && index($0, "nameserver " dns_items[i]) != 0)
+          keep = 0
+      }
+      for (i = 1; i <= search_count; i++) {
+        if (search_items[i] != "" && index($0, "search " search_items[i]) != 0)
+          keep = 0
+      }
+      if (keep)
+        print
+    }
+  ' "$RESOLV_CONF_FILE" > "$TMP"; then
+    rm -f "$TMP"
+    rmdir "$TMP_DIR" 2>/dev/null
+    umask "$OLD_UMASK" || :
+    die "Unable to read resolver configuration for DNS cleanup"
+    return 1
+  fi
+
+  if ! cat "$TMP" > "$RESOLV_CONF_FILE"; then
+    rm -f "$TMP"
+    rmdir "$TMP_DIR" 2>/dev/null
+    umask "$OLD_UMASK" || :
+    die "Unable to publish resolver configuration after DNS cleanup"
+    return 1
+  fi
+
+  if ! rm -f "$TMP" || ! rmdir "$TMP_DIR"; then
+    umask "$OLD_UMASK" || :
+    die "Unable to remove private resolver staging data"
+    return 1
+  fi
+  umask "$OLD_UMASK" || return $?
+  return 0
 }
 
 add_route() {

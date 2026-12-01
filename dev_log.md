@@ -1,3 +1,10 @@
+## 2026-12-01 — Remove predictable resolver temporary file from wg-quick teardown
+
+- `wg-quick.sh:unset_dns()` used root redirection into fixed `/tmp/resolv.tmp.conf`; a symlink planted in world-writable `/tmp` could redirect the resolver-cleanup write. DNS/search values were also concatenated into `eval` command strings and grep expressions.
+- Use an exclusive PID-scoped directory under `umask 077`, mode 0700, and a private staged file. Filter all configured nameserver/search entries in one AWK pass with configuration values passed as data, then publish only after staging succeeds and remove the private directory.
+- Added a regression that extracts and executes the production function, verifies filtering and preservation of unrelated resolver lines, tests a pre-planted symlink and confirms sentinel integrity, and checks that 32 occupied candidates fail closed with umask restoration. Added it to the dedicated WireGuard workflow.
+- Parent SHA `6e7e9ca15d9711c1ba4b72495949bf172f6082ff`: Process lifecycle inventory #46587290016 PASS and AI handoff docs #46587290121 PASS; Process umbrella #46587289972 was IN_PROGRESS. Prior WireGuard host regression #46586639231 PASS on `8a7a1692ea5be220384592885bf81279e49d5dbd`. Resolver and current-source XY-C1 validation are pending on this commit.
+
 ## 2026-12-01 — Update WireGuard lifecycle fixture for mkdir-based key staging
 
 - Process run #46586639411 failed at `wireguard_lifecycle.sh`: the production launcher had moved private-key staging from `mktemp` to a private directory allocated with `mkdir`, but the legacy lifecycle fixture still stubbed `mktemp` to capture the key path. This was a stale test harness, not a runtime source regression.
