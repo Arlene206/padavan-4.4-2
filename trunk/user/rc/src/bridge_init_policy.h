@@ -130,4 +130,71 @@ rc_bridge_init_add_bridge_result(int add_status, int add_errno,
 	return add_status;
 }
 
+
+typedef struct {
+	int vid;
+	int priority;
+	int tagged;
+} rc_bridge_vlan_rule_t;
+
+typedef struct {
+	int (*power_wan)(int power_on);
+	int (*set_vlan_rule)(unsigned int rule_id, int vid, int priority, int tagged);
+	int (*set_bridge_mode)(unsigned int bridge_mode, int isolated_mode);
+} rc_bridge_vlan_apply_ops_t;
+
+/*
+ * Treat VLAN programming and bridge-mode selection as one forwarding-topology
+ * transaction: quiesce WAN first, stop at the first failed rule, and change
+ * bridge mode only after every rule has been accepted.
+ */
+static inline int
+rc_bridge_vlan_topology_apply(const rc_bridge_vlan_apply_ops_t *ops,
+			      const rc_bridge_vlan_rule_t *rules,
+			      unsigned int rule_count,
+			      unsigned int bridge_mode, int isolated_mode)
+{
+	unsigned int rule_id;
+	int status;
+
+	if (!ops || !ops->power_wan || !ops->set_vlan_rule ||
+	    !ops->set_bridge_mode || !rules || rule_count == 0)
+		return EINVAL;
+
+	status = ops->power_wan(0);
+	if (status != 0)
+		return status;
+
+	for (rule_id = 0; rule_id < rule_count; ++rule_id) {
+		status = ops->set_vlan_rule(rule_id, rules[rule_id].vid,
+					    rules[rule_id].priority,
+					    rules[rule_id].tagged);
+		if (status != 0)
+			return status;
+	}
+
+	return ops->set_bridge_mode(bridge_mode, isolated_mode);
+}
+
+typedef int (*rc_bridge_switch_power_fn)(int power_on);
+
+/*
+ * Never reopen all switch ports after incomplete topology setup. On failure,
+ * keep the external WAN port quiesced; only enable all ports on full success.
+ */
+static inline int
+rc_bridge_init_switch_phy_reconcile(int switch_setup_status,
+				    rc_bridge_switch_power_fn power_wan,
+				    rc_bridge_switch_power_fn power_all)
+{
+	if (switch_setup_status != 0) {
+		if (!power_wan)
+			return EINVAL;
+		return power_wan(0);
+	}
+	if (!power_all)
+		return EINVAL;
+	return power_all(1);
+}
+
 #endif /* RC_BRIDGE_INIT_POLICY_H */

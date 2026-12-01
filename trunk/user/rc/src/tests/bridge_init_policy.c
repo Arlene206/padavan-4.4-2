@@ -540,6 +540,200 @@ test_bridge_add_idempotency_requires_confirmed_bridge(void)
 	assert(rc_bridge_init_add_bridge_result(EINVAL, EEXIST, 0) == EINVAL);
 }
 
+static int switch_action_count;
+static int switch_action_types[16];
+static int switch_action_values[16];
+static int switch_action_results[16];
+static int switch_rule_vids[16];
+static int switch_rule_priorities[16];
+static int switch_rule_tags[16];
+static int switch_mode_isolation;
+
+static void
+reset_switch_actions(void)
+{
+	int index;
+
+	switch_action_count = 0;
+	switch_mode_isolation = -1;
+	for (index = 0; index < 16; ++index) {
+		switch_action_types[index] = -1;
+		switch_action_values[index] = -1;
+		switch_action_results[index] = 0;
+		switch_rule_vids[index] = -1;
+		switch_rule_priorities[index] = -1;
+		switch_rule_tags[index] = -1;
+	}
+}
+
+static int
+record_switch_action(int action_type, int action_value)
+{
+	int index = switch_action_count++;
+
+	assert(index < 16);
+	switch_action_types[index] = action_type;
+	switch_action_values[index] = action_value;
+	return switch_action_results[index];
+}
+
+static int
+fake_wan_phy_power(int power_on)
+{
+	return record_switch_action(1, power_on);
+}
+
+static int
+fake_all_phy_power(int power_on)
+{
+	return record_switch_action(4, power_on);
+}
+
+static int
+fake_vlan_rule_set(unsigned int rule_id, int vid, int priority, int tagged)
+{
+	int index = switch_action_count;
+
+	(void)record_switch_action(2, (int)rule_id);
+	switch_rule_vids[index] = vid;
+	switch_rule_priorities[index] = priority;
+	switch_rule_tags[index] = tagged;
+	return switch_action_results[index];
+}
+
+static int
+fake_bridge_mode_set(unsigned int bridge_mode, int isolated_mode)
+{
+	int status = record_switch_action(3, (int)bridge_mode);
+
+	switch_mode_isolation = isolated_mode;
+	return status;
+}
+
+static const rc_bridge_vlan_apply_ops_t fake_vlan_apply_ops = {
+	fake_wan_phy_power, fake_vlan_rule_set, fake_bridge_mode_set
+};
+
+static void
+test_vlan_topology_quiesces_wan_before_ordered_rules_and_bridge_mode(void)
+{
+	const rc_bridge_vlan_rule_t rules[3] = {
+		{ 10, 1, 1 }, { 20, 2, 0 }, { 30, 3, 1 }
+	};
+	int status;
+
+	reset_switch_actions();
+	status = rc_bridge_vlan_topology_apply(&fake_vlan_apply_ops, rules, 3, 4, 2);
+	assert(status == 0);
+	assert(switch_action_count == 5);
+	assert(switch_action_types[0] == 1 && switch_action_values[0] == 0);
+	assert(switch_action_types[1] == 2 && switch_action_values[1] == 0);
+	assert(switch_action_types[2] == 2 && switch_action_values[2] == 1);
+	assert(switch_action_types[3] == 2 && switch_action_values[3] == 2);
+	assert(switch_action_types[4] == 3 && switch_action_values[4] == 4);
+	assert(switch_rule_vids[1] == 20 && switch_rule_priorities[1] == 2 &&
+	       switch_rule_tags[1] == 0);
+	assert(switch_mode_isolation == 2);
+}
+
+static void
+test_vlan_topology_stops_when_wan_quiesce_fails(void)
+{
+	const rc_bridge_vlan_rule_t rules[2] = { { 10, 0, 1 }, { 20, 0, 1 } };
+
+	reset_switch_actions();
+	switch_action_results[0] = EACCES;
+	assert(rc_bridge_vlan_topology_apply(&fake_vlan_apply_ops, rules, 2, 3, 1) == EACCES);
+	assert(switch_action_count == 1);
+	assert(switch_action_types[0] == 1 && switch_action_values[0] == 0);
+}
+
+static void
+test_vlan_topology_stops_at_first_failed_rule_without_bridge_transition(void)
+{
+	const rc_bridge_vlan_rule_t rules[3] = {
+		{ 10, 0, 1 }, { 20, 1, 0 }, { 30, 2, 1 }
+	};
+
+	reset_switch_actions();
+	switch_action_results[2] = EIO;
+	assert(rc_bridge_vlan_topology_apply(&fake_vlan_apply_ops, rules, 3, 3, 1) == EIO);
+	assert(switch_action_count == 3);
+	assert(switch_action_types[0] == 1 && switch_action_values[0] == 0);
+	assert(switch_action_types[1] == 2 && switch_action_values[1] == 0);
+	assert(switch_action_types[2] == 2 && switch_action_values[2] == 1);
+}
+
+static void
+test_vlan_topology_propagates_bridge_mode_failure(void)
+{
+	const rc_bridge_vlan_rule_t rules[1] = { { 10, 0, 1 } };
+
+	reset_switch_actions();
+	switch_action_results[2] = EBUSY;
+	assert(rc_bridge_vlan_topology_apply(&fake_vlan_apply_ops, rules, 1, 5, 3) == EBUSY);
+	assert(switch_action_count == 3);
+	assert(switch_action_types[0] == 1 && switch_action_values[0] == 0);
+	assert(switch_action_types[1] == 2 && switch_action_values[1] == 0);
+	assert(switch_action_types[2] == 3 && switch_action_values[2] == 5);
+	assert(switch_mode_isolation == 3);
+}
+
+static void
+test_vlan_topology_rejects_incomplete_operations_before_side_effects(void)
+{
+	const rc_bridge_vlan_rule_t rules[1] = { { 10, 0, 1 } };
+	rc_bridge_vlan_apply_ops_t incomplete = fake_vlan_apply_ops;
+
+	reset_switch_actions();
+	assert(rc_bridge_vlan_topology_apply(NULL, rules, 1, 1, 0) == EINVAL);
+	assert(rc_bridge_vlan_topology_apply(&fake_vlan_apply_ops, NULL, 1, 1, 0) == EINVAL);
+	assert(rc_bridge_vlan_topology_apply(&fake_vlan_apply_ops, rules, 0, 1, 0) == EINVAL);
+	incomplete.power_wan = NULL;
+	assert(rc_bridge_vlan_topology_apply(&incomplete, rules, 1, 1, 0) == EINVAL);
+	incomplete = fake_vlan_apply_ops;
+	incomplete.set_vlan_rule = NULL;
+	assert(rc_bridge_vlan_topology_apply(&incomplete, rules, 1, 1, 0) == EINVAL);
+	incomplete = fake_vlan_apply_ops;
+	incomplete.set_bridge_mode = NULL;
+	assert(rc_bridge_vlan_topology_apply(&incomplete, rules, 1, 1, 0) == EINVAL);
+	assert(switch_action_count == 0);
+}
+
+static void
+test_switch_phy_power_stays_quiesced_after_incomplete_setup(void)
+{
+	reset_switch_actions();
+	assert(rc_bridge_init_switch_phy_reconcile(EIO, fake_wan_phy_power,
+						   fake_all_phy_power) == 0);
+	assert(switch_action_count == 1);
+	assert(switch_action_types[0] == 1 && switch_action_values[0] == 0);
+
+	reset_switch_actions();
+	assert(rc_bridge_init_switch_phy_reconcile(-1, fake_wan_phy_power,
+						   fake_all_phy_power) == 0);
+	assert(switch_action_count == 1);
+	assert(switch_action_types[0] == 1 && switch_action_values[0] == 0);
+
+	reset_switch_actions();
+	assert(rc_bridge_init_switch_phy_reconcile(0, fake_wan_phy_power,
+						   fake_all_phy_power) == 0);
+	assert(switch_action_count == 1);
+	assert(switch_action_types[0] == 4 && switch_action_values[0] == 1);
+
+	reset_switch_actions();
+	switch_action_results[0] = EIO;
+	assert(rc_bridge_init_switch_phy_reconcile(EIO, fake_wan_phy_power,
+						   fake_all_phy_power) == EIO);
+	assert(switch_action_count == 1 && switch_action_values[0] == 0);
+
+	reset_switch_actions();
+	assert(rc_bridge_init_switch_phy_reconcile(0, fake_wan_phy_power, NULL) == EINVAL);
+	assert(rc_bridge_init_switch_phy_reconcile(EIO, NULL, fake_all_phy_power) == EINVAL);
+	assert(switch_action_count == 0);
+}
+
+
 int
 main(void)
 {
@@ -565,6 +759,12 @@ main(void)
 	test_wan_bridge_port_selection_fails_closed_on_mode_read_error();
 	test_any_bridge_initialization_failure_requires_guest_ap_rollback();
 	test_bridge_add_idempotency_requires_confirmed_bridge();
-	puts("RC bridge/LAN/hostname/IPTV NVRAM cache ownership policy: PASS");
+	test_vlan_topology_quiesces_wan_before_ordered_rules_and_bridge_mode();
+	test_vlan_topology_stops_when_wan_quiesce_fails();
+	test_vlan_topology_stops_at_first_failed_rule_without_bridge_transition();
+	test_vlan_topology_propagates_bridge_mode_failure();
+	test_vlan_topology_rejects_incomplete_operations_before_side_effects();
+	test_switch_phy_power_stays_quiesced_after_incomplete_setup();
+	puts("RC bridge/VLAN fail-closed topology policy: PASS");
 	return 0;
 }

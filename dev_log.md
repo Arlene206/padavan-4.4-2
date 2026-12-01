@@ -1,3 +1,13 @@
+## 2026-12-01 — Fail closed on partial switch VLAN/bridge topology updates
+
+- A caller/driver trace found three related fail-open edges in `net_lan.c`: `switch_config_vlan()` continued applying VLAN rules after a write error and still changed bridge mode; `init_bridge()` later unconditionally powered every PHY up even when one of VLAN/bridge/base/storm/link setup stages failed; and runtime VLAN restart could perform a PVID-triggered WAN restart after a failed table update.
+- Add a topology transaction that powers the WAN PHY down before touching VLAN rules, stops immediately on the first failed rule, and calls `phy_bridge_mode()` only after all rules succeed. At init, aggregate switch-specific setup status (not unrelated bridge/interface errors); keep WAN down on any switch-configuration error and only power all PHYs up after a complete successful sequence. On runtime failure, retry WAN quiesce and skip PVID/full-WAN restart.
+- Host regression covers successful call order, WAN-quiesce failure, first/middle rule failure, bridge-mode failure, incomplete callback rejection, and startup power reconciliation. Static source contracts are added to the WAN route workflow.
+- Parent SHA `5330e733ed3c41fd58cd765910c14242368cfdee`: DHCPv6 IA #46594582449, MiniUPnP select/NFQUEUE/UDP #46594582404/#46594582570/#46594582524, 802.1x #46594582528 and AI docs #46594582494 PASS. XY-C1 #46594307289 on product source SHA `427edd82b54ef04fa091864272539a6b6224e9d9` remained IN_PROGRESS at the last poll.
+- Exact-head bridge/WAN host checks and XY-C1 Build/TRX/artifact for this switch change are pending. No hardware L4 claim.
+
+---
+
 ## 2026-12-01 — Bind the DHCPv6 cleanup-order contract to the shared failure label
 
 - Exact DHCPv6 run #46594307336 on `427edd82b54ef04fa091864272539a6b6224e9d9` compiled and passed all GNU89/Werror ASan/UBSan policy fixtures, including IA, DUID and packet-info ancillary coverage. It failed only in the final source checker.

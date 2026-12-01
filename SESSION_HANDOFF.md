@@ -35,23 +35,32 @@
 - Exact SHA `9ef6507b5abe114594e058b62fbd1259197fd510`: WireGuard #46593818937 PASS (all syntax, private-config, resolver and parser/argv regressions); Process inventory #46593819144 PASS; AI handoff #46593818861 PASS; MiniUPnP select/NFQUEUE/UDP #46593819082/#46593818926/#46593818888 PASS; 802.1X #46593818844 PASS.
 - These were host checks on a test-only descendant; no new XY-C1 or hardware L4 result is inferred. The inherited firmware run #46592976891 on production-source SHA `7524c4303311a02c139a585859d0f36caec23552` was still IN_PROGRESS at last observation.
 
-## Active task — Correct the DHCPv6 peer-name cleanup source-contract locator
+## Closed slice — DHCPv6 receive cleanup pointer initialization
 
-- The production fix in `dhcp6c.c:client6_recv()` initializes `char *a = NULL` before every early return and the shared failure cleanup. The GNU89/Werror ASan/UBSan policy suite, DUID identity, pktinfo ancillary tests and DHCPv6 IA fixtures all passed on exact SHA `427edd82b54ef04fa091864272539a6b6224e9d9`.
-- The only exact-head DHCPv6 failure was the final Python source-contract assertion: the function intentionally has two `free(a);` callsites (an early unexpected-message return and the final shared `fail:` cleanup). The checker used `.index()`, so it compared option parsing against the early free and failed. This is a checker locator bug, not a production behavior failure.
-- Require exactly two `free(a);` sites, and use `.rindex()` to bind the ordering assertion to the final shared cleanup after option parsing. Retain the production `NULL` initialization and all packet parsing tests.
-- Parent SHA `427edd82b54ef04fa091864272539a6b6224e9d9`: DHCPv6 host/policy checks all passed before the final checker assertion; DHCPv6 IA run #46594307336 failed only at that assertion. Its exact job log shows all C policy outputs PASS and the traceback points to `peer_name_init < option_parse < peer_name_cleanup`. XY-C1 #46594307289 and other exact-head Actions must be inspected separately.
+- `client6_recv()` now initializes the peer-name cleanup pointer to `NULL` before malformed-option paths can jump to the shared `fail:` cleanup. The follow-up Python checker selects the final of two valid `free(a);` sites using `.rindex()`.
+- Exact successor SHA `5330e733ed3c41fd58cd765910c14242368cfdee`: DHCPv6 IA publication/delegated-prefix retry #46594582449 PASS; MiniUPnP select/NFQUEUE/UDP #46594582404/#46594582570/#46594582524 PASS; 802.1x #46594582528 PASS; AI handoff #46594582494 PASS. The earlier #46594307336 on parent `427edd82` was a checker-only FAIL; the corrected run on `5330e733` is green.
+- XY-C1 #46594307289 is still IN_PROGRESS on production source SHA `427edd82b54ef04fa091864272539a6b6224e9d9`; all host checks and pre-build validation steps had passed, with Build running and TRX/artifact pending at last observation. Verify its final outcome separately; it is not a build of the checker-only descendant.
+
+## Active task — Fail-closed MTK/RTL bridge VLAN topology application
+
+- `switch_config_vlan()` currently writes every VLAN rule even after an earlier `phy_vlan_rule_set()` error, then calls `phy_bridge_mode()` regardless. A partial VLAN table can therefore be combined with a bridge-mode transition.
+- During `init_bridge()`, a later unconditional `phy_ports_power(1)` powers all switch PHYs back up even when VLAN/bridge/base/storm/link setup has failed. This overrides the lower switch driver's fail-closed WAN-PHY quiesce policy after an incomplete topology transition.
+- Runtime VLAN restart also performed the WAN restart/PVID comparison after a failed VLAN apply, potentially operating on a partially-programmed topology.
+- Add a tested transaction policy: quiesce WAN first; stop on the first failed rule; apply bridge mode only after every rule succeeds. Aggregate switch-specific setup status and reconcile power by keeping WAN PHY down on any error; only power all ports up after a complete switch configuration. On runtime failure, retry WAN quiesce and skip PVID-triggered full WAN restart.
+- Parent main SHA `5330e733ed3c41fd58cd765910c14242368cfdee`; XY-C1 run #46594307289 for DHCPv6 production source SHA `427edd82b54ef04fa091864272539a6b6224e9d9` is still building at handoff. New bridge host test and same-SHA XY-C1 Build/TRX/artifact are pending.
 
 ## Verification boundary
 
-- Production pointer initialization is unchanged in this checker-only follow-up. The new source-order check must pass on exact-head rerun.
-- XY-C1 run #46594307289 is bound to production source SHA `427edd82b54ef04fa091864272539a6b6224e9d9`; verify Build, TRX and artifact separately. No physical-router L4 result is claimed.
+- The VLAN/bridge hazard was identified by tracing the caller and switch-driver contracts; no physical switch MDIO behavior has been exercised in this session.
+- New GNU89/Werror/ASan/UBSan regression must cover WAN quiesce ordering, quiesce failure, first-rule failure, bridge-mode suppression, successful ordered apply and startup PHY power-up gating. Static workflow contracts bind the policy to `net_lan.c`.
+- Target MIPS/uClibc compilation and XY-C1 TRX/artifact are required for L3. Physical RT3352/MTK/RTL8367 switch behavior remains L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Refresh `main`; inspect the DHCPv6 exact-head rerun after changing the checker to select the final shared cleanup.
-2. Confirm XY-C1 #46594307289 Build/TRX/artifact on its own product SHA and record the exact results.
-3. Continue with an independent P1 stability/security slice while any unrelated Actions remain pending.
+1. Refresh `main`; run the WAN bridge/VLAN topology policy and source-contract suite on the exact commit SHA.
+2. Inspect new exact-head XY-C1 Build/TRX/artifact and the inherited DHCPv6 production-source run #46594307289; do not infer target success from host checks.
+3. Continue with another independent P1 stability/security item while unrelated Actions remain pending.
+
 
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)

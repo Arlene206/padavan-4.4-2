@@ -47,6 +47,8 @@ on:
       - "scripts/check_xupnpd_startup.py"
       - "trunk/user/rc/src/xupnpd_daemon_policy.h"
       - "trunk/user/rc/src/tests/xupnpd_daemon_policy.c"
+      - "trunk/user/rc/src/bridge_init_policy.h"
+      - "trunk/user/rc/src/tests/bridge_init_policy.c"
       - "trunk/user/rc/src/net_lan.c"
       - "trunk/user/rc/src/tests/lan_addr6_reload_policy.c"
       - "trunk/user/rc/src/lan_addr6_reload_policy.h"
@@ -194,6 +196,8 @@ on:
       - "scripts/check_xupnpd_startup.py"
       - "trunk/user/rc/src/xupnpd_daemon_policy.h"
       - "trunk/user/rc/src/tests/xupnpd_daemon_policy.c"
+      - "trunk/user/rc/src/bridge_init_policy.h"
+      - "trunk/user/rc/src/tests/bridge_init_policy.c"
       - "trunk/user/rc/src/net_lan.c"
       - "trunk/user/rc/src/tests/lan_addr6_reload_policy.c"
       - "trunk/user/rc/src/lan_addr6_reload_policy.h"
@@ -526,6 +530,14 @@ jobs:
             trunk/user/shared/src/tests/bridge_membership_policy.c \
             -o /tmp/bridge-membership-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/bridge-membership-policy
+      - name: Compile and run bridge VLAN fail-closed topology regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/bridge_init_policy.c \
+            -o /tmp/bridge-init-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/bridge-init-policy
       - name: Compile and run bridge IPv6 disable gate regression
         run: |
           set -eu
@@ -680,6 +692,8 @@ jobs:
           net = (rc / "net.c").read_text()
           firewall_source = (rc / "firewall_ex.c").read_text()
           net_lan = (rc / "net_lan.c").read_text()
+          bridge_init_policy = (rc / "bridge_init_policy.h").read_text()
+          bridge_init_test = (rc / "tests/bridge_init_policy.c").read_text()
           net_lan6 = (rc / "net_lan6.c").read_text()
           lan6_reload_policy = (rc / "lan_addr6_reload_policy.h").read_text()
           lan6_reload_test = (rc / "tests/lan_addr6_reload_policy.c").read_text()
@@ -745,6 +759,26 @@ jobs:
           assert "void flush_conntrack_table(char *ip);" not in header
           assert 'rc_conntrack_flush_apply(NULL, fake_write)' in conntrack_test
           assert '== EACCES' in conntrack_test
+          
+          switch_vlan = body(net_lan, "switch_config_vlan(int first_call)")
+          assert "rc_bridge_vlan_topology_apply(" in switch_vlan
+          assert "phy_vlan_rule_set(" not in switch_vlan
+          assert "phy_bridge_mode(" not in switch_vlan
+          assert "status = ops->power_wan(0);" in bridge_init_policy
+          assert "return ops->set_bridge_mode(bridge_mode, isolated_mode);" in bridge_init_policy
+          assert "test_vlan_topology_stops_at_first_failed_rule_without_bridge_transition" in bridge_init_test
+          assert "test_switch_phy_power_stays_quiesced_after_incomplete_setup" in bridge_init_test
+          bridge_start = body(net_lan, "init_bridge(int is_ap_mode, int *switch_vlan_status)")
+          assert bridge_start.count("switch_config_status = rc_first_service_start_status(") == 5
+          power_reconcile = bridge_start.index("rc_bridge_init_switch_phy_reconcile(")
+          assert bridge_start.index("switch_config_link()") < power_reconcile
+          assert "if (switch_setup_status != 0)" in bridge_init_policy
+          restart_vlan = body(net_lan, "restart_switch_config_vlan(void)")
+          restart_apply = restart_vlan.index("operation_status = switch_config_vlan(0);")
+          restart_quiesce = restart_vlan.index("wan_quiesce_status = phy_ports_wan_power(0);", restart_apply)
+          restart_pvid_guard = restart_vlan.index("if (operation_status == 0)", restart_quiesce)
+          restart_pvid = restart_vlan.index("pvid_wan_after = phy_vlan_pvid_wan_get();", restart_pvid_guard)
+          assert restart_apply < restart_quiesce < restart_pvid_guard < restart_pvid
           
           stop_lan_body = body(net_lan, "stop_lan(int is_ap_mode)")
           assert "conntrack_status = flush_conntrack_table(lan_ip);" in stop_lan_body

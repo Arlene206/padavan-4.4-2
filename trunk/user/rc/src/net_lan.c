@@ -319,6 +319,8 @@ init_bridge(int is_ap_mode, int *switch_vlan_status)
 {
 	rc_bridge_init_status_t bridge_status;
 	int operation_status;
+	int switch_config_status = 0;
+	int switch_power_status;
 	int rt_ap_start_status = 0;
 	int wl_ap_start_status = 0;
 	int rt_guest_was_up = 0;
@@ -419,12 +421,16 @@ init_bridge(int is_ap_mode, int *switch_vlan_status)
 		operation_status = switch_config_vlan(1);
 		if (switch_vlan_status)
 			*switch_vlan_status = operation_status;
+		switch_config_status = rc_first_service_start_status(
+			switch_config_status, operation_status);
 		rc_bridge_init_record(&bridge_status, "switch VLAN setup", operation_status);
 	}
 	else
 	{
 		/* set switch bridge mode to LLLLL */
 		operation_status = phy_bridge_mode(SWAPI_WAN_BRIDGE_DISABLE_WAN, SWAPI_WAN_BWAN_ISOLATION_NONE);
+		switch_config_status = rc_first_service_start_status(
+			switch_config_status, operation_status);
 		rc_bridge_init_record(&bridge_status, "AP switch bridge mode", operation_status);
 	}
 
@@ -437,15 +443,37 @@ init_bridge(int is_ap_mode, int *switch_vlan_status)
 	rc_bridge_init_record(&bridge_status, "bring up MAC interface", operation_status);
 
 	operation_status = switch_config_base();
+	switch_config_status = rc_first_service_start_status(
+		switch_config_status, operation_status);
 	rc_bridge_init_record(&bridge_status, "switch base configuration", operation_status);
 	operation_status = switch_config_storm();
+	switch_config_status = rc_first_service_start_status(
+		switch_config_status, operation_status);
 	rc_bridge_init_record(&bridge_status, "switch storm-control configuration", operation_status);
 	operation_status = switch_config_link();
+	switch_config_status = rc_first_service_start_status(
+		switch_config_status, operation_status);
 	rc_bridge_init_record(&bridge_status, "switch port link configuration", operation_status);
 
-	/* power up all switch PHY */
-	operation_status = phy_ports_power(1);
-	rc_bridge_init_record(&bridge_status, "power up switch PHYs", operation_status);
+	/*
+	 * Reconcile switch port power only after VLAN, bridge, base, storm and link
+	 * configuration has completed without error. Otherwise keep the external
+	 * WAN port quiesced instead of blanket-powering all switch PHYs up.
+	 */
+	switch_power_status = rc_bridge_init_switch_phy_reconcile(
+		switch_config_status, phy_ports_wan_power, phy_ports_power);
+	if (switch_config_status == 0) {
+		rc_bridge_init_record(&bridge_status, "power up switch PHYs",
+				      switch_power_status);
+	} else if (switch_power_status != 0) {
+		logmessage(LOGNAME,
+			   "switch topology setup failed (status=%d) and WAN PHY quiesce failed (status=%d)",
+			   switch_config_status, switch_power_status);
+	} else {
+		logmessage(LOGNAME,
+			   "switch topology setup incomplete (status=%d); WAN PHY left powered down",
+			   switch_config_status);
+	}
 
 #if defined (USE_SINGLE_MAC)
 	if (!is_ap_mode)
@@ -946,7 +974,7 @@ switch_config_storm(void)
 int
 switch_config_vlan(int first_call)
 {
-	rc_bridge_init_status_t vlan_status;
+	rc_bridge_vlan_rule_t vlan_rules[SWAPI_VLAN_RULE_NUM];
 	int operation_status;
 	int status;
 	int bridge_mode, bwan_isolation, is_vlan_filter;
@@ -954,8 +982,6 @@ switch_config_vlan(int first_call)
 	int vlan_pri[SWAPI_VLAN_RULE_NUM] = {0};
 	int vlan_tag[SWAPI_VLAN_RULE_NUM] = {0};
 	unsigned int vrule;
-
-	rc_bridge_init_status_reset(&vlan_status);
 	status = lan_wan_bridge_mode_status(&bridge_mode);
 	if (status != 0) {
 		logmessage(LOGNAME,
@@ -1073,14 +1099,35 @@ switch_config_vlan(int first_call)
 			vlan_vid[SWAPI_VLAN_RULE_WAN_IPTV] = 0;
 	}
 
-	/* set vlan rule before change bridge mode! */
-	for (vrule = 0; vrule < SWAPI_VLAN_RULE_NUM; vrule++) {
-		operation_status = phy_vlan_rule_set(vrule, vlan_vid[vrule], vlan_pri[vrule], vlan_tag[vrule]);
-		rc_bridge_init_record(&vlan_status, "VLAN rule", operation_status);
+	/*
+	 * Keep the WAN PHY isolated until every VLAN rule is accepted. The policy
+	 * stops at the first failed write and never applies bridge mode to a
+	 * partially programmed VLAN table.
+	 */
+	for (vrule = 0; vrule < SWAPI_VLAN_RULE_NUM; ++vrule) {
+		vlan_rules[vrule].vid = vlan_vid[vrule];
+		vlan_rules[vrule].priority = vlan_pri[vrule];
+		vlan_rules[vrule].tagged = vlan_tag[vrule];
 	}
+	{
+		static const rc_bridge_vlan_apply_ops_t apply_ops = {
+			phy_ports_wan_power, phy_vlan_rule_set, phy_bridge_mode
+		};
 
-	operation_status = phy_bridge_mode(bridge_mode, bwan_isolation);
-	rc_bridge_init_record(&vlan_status, "switch bridge mode", operation_status);
+		operation_status = rc_bridge_vlan_topology_apply(
+			&apply_ops, vlan_rules, SWAPI_VLAN_RULE_NUM,
+			(unsigned int)bridge_mode, bwan_isolation);
+	}
+	if (operation_status != 0) {
+		if (operation_status > 0)
+			errno = operation_status;
+		else if (errno <= 0)
+			errno = EIO;
+		logmessage(LOGNAME,
+			   "switch VLAN/bridge topology update failed (status=%d); topology remains fail-closed",
+			   operation_status);
+		return operation_status;
+	}
 
 #if defined(USE_RT3352_MII)
 	if (!first_call) {
@@ -1093,12 +1140,7 @@ switch_config_vlan(int first_call)
 	}
 #endif
 
-	if (vlan_status.first_status != 0)
-		logmessage(LOGNAME,
-			   "switch VLAN initialization incomplete: %s failed first (status=%d; failed_operations=%u)",
-			   vlan_status.first_operation ? vlan_status.first_operation : "unknown",
-			   vlan_status.first_status, vlan_status.failure_count);
-	return rc_bridge_init_result(&vlan_status);
+	return 0;
 }
 
 int
@@ -1106,6 +1148,7 @@ restart_switch_config_vlan(void)
 {
 	int start_status = 0;
 	int operation_status;
+	int wan_quiesce_status;
 	int is_ap_mode, ap_mode_status;
 #if !defined (USE_GMAC2_TO_GPHY) && !defined (USE_GMAC2_TO_GSW)
 	int pvid_wan_before, pvid_wan_after;
@@ -1128,15 +1171,24 @@ restart_switch_config_vlan(void)
 	notify_reset_detect_link();
 	operation_status = switch_config_vlan(0);
 	start_status = rc_first_service_start_status(start_status, operation_status);
+	if (operation_status != 0) {
+		wan_quiesce_status = phy_ports_wan_power(0);
+		if (wan_quiesce_status != 0)
+			logmessage(LOGNAME,
+				   "VLAN reconfiguration failed (status=%d) and WAN PHY quiesce failed (status=%d)",
+				   operation_status, wan_quiesce_status);
+	}
 
 #if !defined (USE_GMAC2_TO_GPHY) && !defined (USE_GMAC2_TO_GSW)
-	pvid_wan_after = phy_vlan_pvid_wan_get();
-	if (pvid_wan_before < 0 || pvid_wan_after < 0) {
-		logmessage(LOGNAME, "unable to compare WAN switch PVID after VLAN reconfiguration (%d, %d)",
-			   pvid_wan_before, pvid_wan_after);
-	} else if (switch_status_vlan_pvid_changed(pvid_wan_before, pvid_wan_after)) {
-		operation_status = full_restart_wan();
-		start_status = rc_first_service_start_status(start_status, operation_status);
+	if (operation_status == 0) {
+		pvid_wan_after = phy_vlan_pvid_wan_get();
+		if (pvid_wan_before < 0 || pvid_wan_after < 0) {
+			logmessage(LOGNAME, "unable to compare WAN switch PVID after VLAN reconfiguration (%d, %d)",
+				   pvid_wan_before, pvid_wan_after);
+		} else if (switch_status_vlan_pvid_changed(pvid_wan_before, pvid_wan_after)) {
+			operation_status = full_restart_wan();
+			start_status = rc_first_service_start_status(start_status, operation_status);
+		}
 	}
 #endif
 	return start_status;
