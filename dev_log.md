@@ -1,3 +1,11 @@
+## 2026-11-30 — Fsync the system-time directory after atomic publication
+
+- `storage_save_time()` already flushed and fsynced the staged file before rename, but returned success without syncing `/etc/storage`. A crash after rename could therefore lose the directory entry even though the file contents had been synced.
+- The writer now calls `config_file_sync_parent("/etc/storage/system_time")` after rename and routes a directory-sync/close failure through the existing errno-preserving failure path. The PID 1 source contract checks file-fsync → rename → parent-fsync ordering.
+- Added a GNU89 host regression that injects a directory-fsync failure, verifies the error is preserved, then verifies a later retry succeeds. Exact-SHA Actions verification is pending.
+
+---
+
 ## 2026-11-30 — Retry WAN PPP credential-file cleanup on both generation failures
 
 - Follow-up inspection found `launch_wan_pppd_locked()` still had two weaker exits than the VPN/USB PPP callers: a failed `ppp_options_file_finish()` returned without the caller-level retry or a "cleanup pending" diagnostic, while the `invalid_options` label bypassed the bounded unlink helper with one ignored raw `unlink()`. A transient unlink interruption could leave the private (0600, under /tmp/ppp) credential-bearing options file behind without reporting it.

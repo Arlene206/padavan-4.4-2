@@ -882,4 +882,14 @@ for case in ("test_missing_persisted_file_is_optional_but_other_open_errors_are_
              "test_restore_syscall_failures_are_normalized",
              "test_later_restore_failure_does_not_mask_first_error"):
     assert case in storage_time_test and case + "();" in storage_time_test
+storage_time_save = c_function(rc, "storage_save_time(time_t delta)")
+assert '#include "config_file_sync.h"' in rc
+file_sync = storage_time_save.index("fsync(fileno(fp))")
+rename_sync = storage_time_save.index('rename(temp_path, "/etc/storage/system_time")')
+parent_sync = storage_time_save.index('config_file_sync_parent("/etc/storage/system_time")')
+assert file_sync < rename_sync < parent_sync, (
+    "system-time publication must fsync file data before rename and fsync the parent directory after rename")
+assert "if (config_file_sync_parent(\"/etc/storage/system_time\") != 0)" in storage_time_save
+assert "test_parent_directory_sync_failure_is_reported_and_retry_succeeds" in storage_time_test
+assert "test_parent_directory_sync_failure_is_reported_and_retry_succeeds();" in storage_time_test
 print("PID 1 persisted system-time boot-status propagation contract: PASS")

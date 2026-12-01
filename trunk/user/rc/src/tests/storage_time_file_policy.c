@@ -3,8 +3,36 @@
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "storage_time_file_policy.h"
+
+static unsigned int storage_time_sync_fsync_calls;
+static int storage_time_sync_fsync_error;
+
+static int
+storage_time_test_fsync(int fd)
+{
+	struct stat st;
+
+	if (fstat(fd, &st) != 0)
+		return -1;
+	if (!S_ISDIR(st.st_mode)) {
+		errno = ENOTDIR;
+		return -1;
+	}
+	++storage_time_sync_fsync_calls;
+	if (storage_time_sync_fsync_error != 0) {
+		errno = storage_time_sync_fsync_error;
+		return -1;
+	}
+	return fsync(fd);
+}
+
+#define CONFIG_FILE_SYNC_FSYNC(fd) storage_time_test_fsync(fd)
+#include "config_file_sync.h"
 
 static void
 test_decimal_epoch_is_parsed_exactly(void)
@@ -75,6 +103,30 @@ test_later_restore_failure_does_not_mask_first_error(void)
 	assert(rc_storage_time_restore_first_error(EINVAL, 0) == EINVAL);
 }
 
+static void
+test_parent_directory_sync_failure_is_reported_and_retry_succeeds(void)
+{
+	char directory[] = "/tmp/storage-time-sync.XXXXXX";
+	char target[128];
+
+	assert(mkdtemp(directory) != NULL);
+	assert(snprintf(target, sizeof(target), "%s/system_time", directory) > 0);
+
+	storage_time_sync_fsync_calls = 0;
+	storage_time_sync_fsync_error = EIO;
+	errno = 0;
+	assert(config_file_sync_parent(target) == -1);
+	assert(errno == EIO);
+	assert(storage_time_sync_fsync_calls == 1);
+
+	/* A later retry must be able to durably sync the same parent directory. */
+	storage_time_sync_fsync_error = 0;
+	errno = 0;
+	assert(config_file_sync_parent(target) == 0);
+	assert(storage_time_sync_fsync_calls == 2);
+	assert(rmdir(directory) == 0);
+}
+
 int
 main(void)
 {
@@ -84,6 +136,7 @@ main(void)
 	test_missing_persisted_file_is_optional_but_other_open_errors_are_not();
 	test_restore_syscall_failures_are_normalized();
 	test_later_restore_failure_does_not_mask_first_error();
-	puts("RC persisted system-time strict decimal parser: PASS");
+	test_parent_directory_sync_failure_is_reported_and_retry_succeeds();
+	puts("RC persisted system-time parser and durable publication: PASS");
 	return 0;
 }

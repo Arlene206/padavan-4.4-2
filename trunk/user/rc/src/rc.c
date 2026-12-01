@@ -73,6 +73,7 @@ extern int mtk_esw_node_status(void);
 #include "logger_start_policy.h"
 #include "timezone_env_policy.h"
 #include "storage_time_file_policy.h"
+#include "config_file_sync.h"
 #include "console_loglevel_policy.h"
 #if defined (USE_IPV6)
 #include "ipv6_restart_policy.h"
@@ -1396,6 +1397,9 @@ storage_save_time(time_t delta)
 	}
 	fp = NULL;
 	if (rename(temp_path, "/etc/storage/system_time") != 0)
+		goto fail;
+	/* Persist the directory entry installed by rename, not just file data. */
+	if (config_file_sync_parent("/etc/storage/system_time") != 0)
 		goto fail;
 	return 0;
 
