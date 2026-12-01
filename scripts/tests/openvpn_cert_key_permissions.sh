@@ -71,6 +71,10 @@ dhparam)
 genrsa|ecparam|genpkey|req|x509)
 	if [ "$command_name" = "x509" ]; then
 		case " $* " in *" -sha1 "*) exit 65 ;; esac
+		[ "$(stat -c '%a' ca.key 2>/dev/null)" = "600" ] || {
+			echo "OpenSSL signer received a CA key that is not mode 0600" >&2
+			exit 76
+		}
 	fi
 	if [ "${MOCK_OPENSSL_FAIL_COMMAND:-}" = "$command_name" ]; then
 		output=
@@ -569,7 +573,7 @@ fi
 
 # Standalone client_sign can reuse a legacy readable CA key. Repair it before
 # OpenSSL consumes it; a successful signature must leave the key private.
-rm -f "$TMP/safe-client.crt"
+rm -f "$TMP/openssl-ext.cnf" "$TMP/safe-client.crt"
 chmod 644 "$SERVER_DIR/ca.key"
 [ "$(stat -c '%a' "$SERVER_DIR/ca.key")" = "644" ]
 : > "$TMP/args.log"
@@ -578,8 +582,21 @@ OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" PATH="$TMP/bi
 [ "$(stat -c '%a' "$SERVER_DIR/ca.key")" = "600" ]
 [ -s "$TMP/safe-client.crt" ]
 grep -q '^x509 ' "$TMP/args.log"
+
+# Failure to restrict a legacy CA key must stop before OpenSSL signing.
+printf 'second safe client signing request\n' > "$TMP/fail-client.csr"
+chmod 644 "$SERVER_DIR/ca.key"
+: > "$TMP/args.log"
+if MOCK_CHMOD_FAIL_FILE=ca.key OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" PATH="$TMP/bin:$PATH" \
+  bash "$TMP/openvpn-cert-test.sh" client_sign -f "$TMP/fail-client.csr" >/dev/null 2>&1; then
+  echo "OpenVPN signed a client request after CA-key chmod failed" >&2
+  exit 1
+fi
+[ "$(stat -c '%a' "$SERVER_DIR/ca.key")" = "644" ]
+[ ! -e "$TMP/fail-client.crt" ]
+! grep -q '^x509 ' "$TMP/args.log"
 echo "OpenVPN client path and client-sign no-follow regression: PASS"
-echo "OpenVPN standalone CA-key permission repair regression: PASS"
+echo "OpenVPN standalone CA-key permission repair and failure regression: PASS"
 
 # Client orchestration must not continue after CSR generation fails.
 rm -rf "$TMP/storage/client"
