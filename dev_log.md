@@ -1,14 +1,21 @@
+## 2026-12-01 — Bound RStats speed-ring catch-up and elapsed persistence timers
+
+- A long daemon/scheduler pause made `iterate_netdev()` and `fill_speed_gaps()` loop once per elapsed tick although only one `MAX_NSPEED` ring is retained. The old missing-interface test compared ring positions, so an exact-ring gap could wrap to the same tail and skip stale accounting; adding long ticks to `int skips` could overflow.
+- Added a checked ring-window policy that caps writes/zero-fill at one ring, computes wrapped slots without overflowing `current_tail + ticks`, and tracks interfaces sampled in each complete `/proc/net/dev` snapshot. Missing interfaces expire by elapsed gap even when ticks wrap to the same index, before narrowing or adding to `skips`.
+- The monthly flash-save timer now saturates at its threshold after a long pause or repeated storage failure, preserving immediate retry state.
+- Added GNU89/Werror/ASan/UBSan tests for ring boundaries, `LONG_MAX`, full-ring stale expiry, invalid inputs and timer saturation. Extended the RStats source contract and push/PR filters for the new header. Exact-head RStats/AI/Process/XY-C1 validation pending; no MIPS/uClibc or hardware L4 claim.
+
 ## 2026-12-01 — Close IAPP TCP sockets when descriptor 0 is returned
 
 - Three Ralink IAPP TCP send handlers used `if (SocketPeer > 0) close(SocketPeer)` even though their `socket()` calls correctly treat only negative results as failure. A valid fd 0 was therefore leaked on the connect/send/error cleanup path.
 - The UDP-fallback send handler needs an explicit absent sentinel: changing the close check alone would close stdin on its no-TCP path. Initialize all three `SocketPeer` values to -1, remove its redundant zero reset, and use `SocketPeer >= 0` for cleanup.
-- Added exact source-contract coverage for initialization, socket failure check and fd-0-inclusive close predicate in all three functions. Existing IAPP workflow runs the checker; exact-head IAPP/AI/XY-C1 results are pending at commit creation. Parent `3487b42116fe65e0f84940c436ca5d22c2431ea0` U2EC/AI/Process checks PASS; parent XY-C1 #46570767823 still building (TRX/artifact pending). No physical Wi-Fi L4 claim.
+- Added exact source-contract coverage for initialization, socket failure check and fd-0-inclusive close predicate in all three functions. Existing IAPP workflow runs the checker; Exact-head IAPP #46571658979, signal termination #46571658418, AI #46571658359 and Process #46571658355 PASS on `ae148514211eb53deb2d39723beeee0fde3dcdf8`; XY-C1 #46571658373 remains in Build XY-C1 (TRX/artifact pending). Parent U2EC XY-C1 #46570767823 also remains in progress. No physical Wi-Fi L4 claim. No physical Wi-Fi L4 claim.
 
 ## 2026-12-01 — Correct U2EC pthread discovery worker callback ABI
 
 - `pthread_create()` was given `(void *)add_remote_device`, but the routine was declared `void add_remote_device()`; POSIX requires a function returning `void *` and taking a `void *` argument. The object-pointer cast does not repair the incompatible function type, and the worker's early returns had no valid thread result.
 - Changed the worker to `static void *add_remote_device(void *unused)`, return `NULL` on its four early-exit paths, and pass the function pointer directly.
-- Added source-contract regression assertions for callback signature, early-return values and pthread_create argument. The previous U2EC fd-0 slice on parent `54072d990269f3d8a6cb412d4ecdf8639c7f8c6e` passed U2EC #46570493566, AI #46570493593 and Process #46570493718; XY-C1 #46570493470 was still building at last poll. This callback slice needs fresh exact-head U2EC/AI/Process/XY runs; no USB hardware L4 claim.
+- Added source-contract regression assertions for callback signature, early-return values and pthread_create argument. The previous U2EC fd-0 slice on parent `54072d990269f3d8a6cb412d4ecdf8639c7f8c6e` passed U2EC #46570493566, AI #46570493593 and Process #46570493718; XY-C1 #46570493470 was still building at last poll. On exact head `3487b42116fe65e0f84940c436ca5d22c2431ea0`, U2EC #46570767915, AI #46570767837 and Process #46570767791 PASS; XY-C1 #46570767823 remains IN_PROGRESS (Build active; TRX/artifact pending). No USB hardware L4 claim.
 
 ## 2026-12-01 — Accept descriptor zero in U2EC client dispatch
 
@@ -19,7 +26,7 @@
 ## 2026-12-01 — Fix p910nd source-checker whitespace expectation
 
 - Exact-head p910nd run #46569927247 on `d50ddcd860fd4d28aa009d3a7e75c676f9d55abc` passed the new real inetd runtime integration: the planted lock symlink failed the job, `/dev/null` succeeded, and `/dev/full` failed the job.
-- The run then failed only in a checker assertion: `main_compact = compact(main)` normalizes whitespace to single spaces, but the new assertion expected a fully whitespace-stripped token. Corrected the expectation to match the checker's actual normalization. The next exact-head p910nd and AI runs are pending; XY-C1 run #46569724153 for production SHA `a4fe63c952aeec358d1e07b706663b6a963f8af5` was still in progress at last poll.
+- The run then failed only in a checker assertion: `main_compact = compact(main)` normalizes whitespace to single spaces, but the new assertion expected a fully whitespace-stripped token. Corrected the expectation to match the checker's actual normalization. Final p910nd #46570059611 and AI #46570059588 PASS on validation head `3eae6290c822413cdd42ef277e134cf160bd63b0`; exact-production-source XY-C1 #46569724153 later PASS including Build, TRX and artifact upload. Physical printer/hotplug L4 unverified.
 
 ## 2026-12-01 — Correct p910nd inetd integration lock fixture
 

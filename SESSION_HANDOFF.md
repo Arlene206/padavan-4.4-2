@@ -2,35 +2,35 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; parent for the current Ralink IAPP fd-0 cleanup fix: `3487b42116fe65e0f84940c436ca5d22c2431ea0`.
+- Repository: `Arlene206/padavan-4.4-2`; parent for the RStats slice: `ae148514211eb53deb2d39723beeee0fde3dcdf8`.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and untouched.
-- Startup protocol recovery is complete. Continue on `main` with complete-tree atomic commits and expected-SHA, non-forced ref updates; no side branches, PRs or force pushes.
-- Exact parent `3487b42116fe65e0f84940c436ca5d22c2431ea0`: U2EC socket-I/O #46570767915 PASS; AI handoff #46570767837 PASS; Process inventory #46570767791 PASS. XY-C1 #46570767823 is IN_PROGRESS in Build XY-C1 job #142381068196; TRX verification and artifact upload are pending.
-- U2EC fd-0 source SHA `54072d990269f3d8a6cb412d4ecdf8639c7f8c6e`: U2EC #46570493566, AI #46570493593 and Process #46570493718 PASS; XY-C1 #46570493470 remained in progress at last poll.
-- U2EC pthread callback ABI source SHA `3487b42116fe65e0f84940c436ca5d22c2431ea0`: U2EC #46570767915, AI #46570767837 and Process #46570767791 PASS; the same exact-source XY-C1 run is still pending as above.
-- p910nd inetd propagation source SHA `a4fe63c952aeec358d1e07b706663b6a963f8af5`: p910nd + source contract #46570059611 and AI #46570059588 PASS on descendant main `3eae6290c822413cdd42ef277e134cf160bd63b0`; exact-source XY-C1 #46569724153 now PASS.
-- UDPXY source SHA `0573eefb859135f4af9c1d2af2a3566638d4a621`: select-fd #46568436797, status-send #46568436535, Process #46568436741 and exact XY-C1 #46568436559 PASS, including Build/TRX/artifact.
+- Startup protocol recovery is complete. Continue on `main` with complete-tree atomic commits and expected-SHA non-forced ref updates; no side branches, PRs or force pushes.
+- Exact parent `ae148514211eb53deb2d39723beeee0fde3dcdf8`: IAPP lifecycle #46571658979 PASS (including XY-C1 MIPS optional event-log compile); IAPP signal-safe termination #46571658418 PASS; AI handoff #46571658359 PASS; Process inventory #46571658355 PASS. XY-C1 #46571658373 remains IN_PROGRESS; Build XY-C1 is active and TRX/artifact are pending.
+- U2EC pthread callback ABI source `3487b42116fe65e0f84940c436ca5d22c2431ea0`: U2EC #46570767915, AI #46570767837 and Process #46570767791 PASS; exact-source XY-C1 #46570767823 remained IN_PROGRESS at last poll (Build active; TRX/artifact pending).
+- p910nd source `a4fe63c952aeec358d1e07b706663b6a963f8af5`: p910nd #46570059611 and AI #46570059588 PASS on validation head `3eae6290c822413cdd42ef277e134cf160bd63b0`; exact-source XY-C1 #46569724153 PASS including Build, TRX and artifact upload. Hardware L4 unverified.
+- UDPXY source `0573eefb859135f4af9c1d2af2a3566638d4a621`: select-fd #46568436797, status-send #46568436535, Process #46568436741 and XY-C1 #46568436559 PASS including Build/TRX/artifact.
 
-## Active task — Ralink IAPP TCP socket fd-0 cleanup
 
-- Found three concrete POSIX descriptor leaks in `trunk/user/ralinkiappd/src/rtmpiapp.c`: `FT_KDP_SecurityBlockSend()`, `FT_KDP_SecurityBlockAck()` and `FT_KDP_InformationResponseSend()` each create a TCP socket and correctly treat only `socket() < 0` as failure, but their cleanup used `if (SocketPeer > 0)`. When standard input is closed, `socket()` can validly return descriptor 0; on connect, allocation or send failure the cleanup skipped `close(0)`.
-- The send-with-UDP-fallback routine also initialized `SocketPeer` to 0. Simply changing its close predicate to `>= 0` would incorrectly close stdin on the UDP fallback path where no TCP socket was created. The fix therefore uses `-1` consistently as the unallocated sentinel in all three routines, removes the redundant assignment to 0, and closes when `SocketPeer >= 0`.
-- Extended `scripts/check_iappd_select_fd.py` with exact function-level regression checks: each routine initializes to -1, validates socket creation with <0, closes on >=0, and no positive-only SocketPeer cleanup remains. Existing IAPP lifecycle workflow runs this checker and watches both files in push/PR filters; XY-C1 also compiles the IAPP package path.
+## Active task — RStats bounded speed-ring catch-up and elapsed-timer overflow safety
+
+- Found unbounded elapsed-tick loops in `trunk/user/rc/src/rstats.c`: after a long daemon/scheduler pause, `iterate_netdev()` and `fill_speed_gaps()` iterated once for every missed tick although only `MAX_NSPEED` entries can be retained. The stale-interface check compared only ring-tail positions, so an exact ring-multiple gap could wrap to the same index and conceal a missing interface. The `int skips` counter could also overflow when a long tick count was narrowed or added.
+- Added `rstats_speed_ring_window()` to cap writes and zero-fill at one complete ring, calculate the wrapped tail without overflowing addition, and reject invalid inputs. Per-snapshot `sampled` markers distinguish present interfaces from missing ones even when the tail wraps to its previous value. Missing interfaces are removed once their elapsed gap reaches one ring; validation precedes narrowing or incrementing `skips`.
+- Added saturating `rstats_storage_elapsed_accumulate()` so long pauses or repeated flash-save failures cannot overflow `g_store_cntr` or defer a due save. GNU89/Werror/ASan/UBSan tests cover ring boundaries, `LONG_MAX`, exact-ring expiry, invalid inputs and timer saturation. The RStats workflow source contract and both push/PR filters include the new policy header.
+- Exact-head RStats regression/AI/Process/XY-C1 validation is pending at commit creation; no MIPS/uClibc runtime or physical-router L4 claim.
 
 ## Verification boundary
 
-- Parent `3487b42116fe65e0f84940c436ca5d22c2431ea0`: U2EC #46570767915 PASS; AI handoff #46570767837 PASS; Process inventory #46570767791 PASS. Parent XY-C1 #46570767823 is still building (Build job #142381068196); TRX/artifact have not run yet.
-- The new Ralink IAPP cleanup source/test/docs commit is pending exact-head IAPP lifecycle, AI handoff and XY-C1 Actions at creation. No local toolchain build or physical Wi-Fi roaming/driver L4 validation is claimed.
-- p910nd exact production XY-C1 #46569724153 on `a4fe63c952aeec358d1e07b706663b6a963f8af5`: PASS. The p910nd inetd runtime scenarios passed on descendant test run #46569927247: lock-symlink refusal, `/dev/null` success and `/dev/full` failure.
-- UDPXY exact production XY-C1 #46568436559 on `0573eefb859135f4af9c1d2af2a3566638d4a621`: PASS including Build, TRX verification and artifact upload.
-- Shared `waitfor()` descriptor guard SHA `1595ec5eca0e2253c52d58e6e766d146c4a865d2`: Process #46566913337 and AI #46566912969 PASS; descendant XY-C1 #46567476963 on `805c5e7032eb3a4b4351b2700e08d862c62e51b8` PASS including Build/TRX/artifact.
-- No physical-router, printer-runtime or Wi-Fi roaming L4 validation is claimed.
+- Parent `ae148514211eb53deb2d39723beeee0fde3dcdf8`: IAPP lifecycle #46571658979, IAPP signal-safe termination #46571658418, AI handoff #46571658359 and Process inventory #46571658355 PASS. XY-C1 #46571658373 remains IN_PROGRESS (Build active; TRX/artifact pending).
+- U2EC pthread callback ABI at `3487b42116fe65e0f84940c436ca5d22c2431ea0`: U2EC #46570767915, AI #46570767837 and Process #46570767791 PASS; XY-C1 #46570767823 remains IN_PROGRESS at last poll (Build active; TRX/artifact pending).
+- p910nd production SHA `a4fe63c952aeec358d1e07b706663b6a963f8af5`: p910nd #46570059611 and AI #46570059588 PASS on validation head `3eae6290c822413cdd42ef277e134cf160bd63b0`; exact-source XY-C1 #46569724153 PASS including Build, TRX and artifact. Printer/hotplug hardware L4 NOT VERIFIED.
+- UDPXY source SHA `0573eefb859135f4af9c1d2af2a3566638d4a621`: select-fd #46568436797, status-send #46568436535, Process #46568436741 and XY-C1 #46568436559 PASS including Build/TRX/artifact.
+- No physical-router, USB-printer hardware or RStats MIPS/uClibc runtime/L4 validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and inspect exact-head Ralink IAPP lifecycle, AI handoff and XY-C1 Actions for the SocketPeer fd-0 cleanup commit. On failure, inspect its exact job log and fix the concrete cause.
-2. Require XY-C1 Build, TRX verification and artifact upload on the exact IAPP production SHA before recording L3. Separately re-poll the still-running U2EC parent XY-C1 #46570767823 on its own SHA `3487b42116fe65e0f84940c436ca5d22c2431ea0`.
-3. While either firmware run is pending, continue another independent source-level stability/security fix; do not repeat the completed IAPP fd-0 cleanup checks without new evidence.
+1. Refresh live `main` and inspect exact-head RStats stability, AI handoff, Process inventory and XY-C1 Actions for the bounded catch-up slice. On any failure, inspect the exact job log and fix the concrete cause.
+2. Require XY-C1 Build, TRX verification and artifact upload on this exact RStats production-source SHA before recording L3. Separately re-poll IAPP XY-C1 #46571658373 on parent/source SHA `ae148514211eb53deb2d39723beeee0fde3dcdf8` and U2EC XY-C1 #46570767823 on SHA `3487b42116fe65e0f84940c436ca5d22c2431ea0`.
+3. Continue another independent userland stability/security fix while queued firmware jobs remain pending; do not repeat completed IAPP fd-0, U2EC pthread, p910nd inetd or UDPXY work absent new evidence.
 
 ## Mandatory handoff checkpoint
 

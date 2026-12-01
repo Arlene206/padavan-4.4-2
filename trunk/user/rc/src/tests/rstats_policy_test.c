@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,6 +12,7 @@
 #include "rstats_signal_policy.h"
 #include "rstats_time_policy.h"
 #include "rstats_persistence_policy.h"
+#include "rstats_speed_ring_policy.h"
 
 static char last_temp[PATH_MAX];
 static int write_mode, write_calls;
@@ -595,6 +597,49 @@ test_history_file_write_status_results(void)
 }
 
 static void
+test_speed_ring_catchup_is_bounded_and_gap_expiry_is_overflow_safe(void)
+{
+  int first, count, last, advance, expected;
+  assert(rstats_speed_ring_window(3, 0, 7, &first, &count, &last) == 0);
+  assert(first == 4 && count == 0 && last == 3);
+  assert(rstats_speed_ring_window(3, 1, 7, &first, &count, &last) == 0);
+  assert(first == 4 && count == 1 && last == 4);
+  assert(rstats_speed_ring_window(3, 6, 7, &first, &count, &last) == 0);
+  assert(first == 4 && count == 6 && last == 2);
+  assert(rstats_speed_ring_window(3, 7, 7, &first, &count, &last) == 0);
+  assert(first == 4 && count == 7 && last == 3);
+  assert(rstats_speed_ring_window(3, 8, 7, &first, &count, &last) == 0);
+  assert(first == 4 && count == 7 && last == 4);
+  advance = (int)(LONG_MAX % 7L);
+  expected = advance >= 4 ? advance - 4 : 3 + advance;
+  assert(rstats_speed_ring_window(3, LONG_MAX, 7, &first, &count, &last) == 0);
+  assert(first == 4 && count == 7 && last == expected);
+  assert(rstats_speed_gap_expired(0, 0, 7) == 0);
+  assert(rstats_speed_gap_expired(0, 6, 7) == 0);
+  assert(rstats_speed_gap_expired(1, 6, 7) == 1);
+  assert(rstats_speed_gap_expired(0, 7, 7) == 1);
+  assert(rstats_speed_gap_expired(0, LONG_MAX, 7) == 1);
+  errno = 0;
+  assert(rstats_speed_ring_window(3, -1, 7, &first, &count, &last) == -1);
+  assert(errno == EINVAL);
+  errno = 0;
+  assert(rstats_speed_ring_window(7, 1, 7, &first, &count, &last) == -1);
+  assert(errno == EINVAL);
+  errno = 0;
+  assert(rstats_speed_ring_window(0, 1, 0, &first, &count, &last) == -1);
+  assert(errno == EINVAL);
+  errno = 0;
+  assert(rstats_speed_ring_window(0, 1, 7, NULL, &count, &last) == -1);
+  assert(errno == EINVAL);
+  errno = 0;
+  assert(rstats_speed_gap_expired(7, 1, 7) == -1);
+  assert(errno == EINVAL);
+  errno = 0;
+  assert(rstats_speed_gap_expired(0, -1, 7) == -1);
+  assert(errno == EINVAL);
+}
+
+static void
 test_periodic_storage_save_retries_after_failure(void)
 {
   long elapsed = 3600;
@@ -614,6 +659,32 @@ test_periodic_storage_save_retries_after_failure(void)
   assert(elapsed == 3600);
   assert(rstats_storage_save_result(NULL, 3600, 0, 0) == EINVAL);
   assert(rstats_storage_save_result(&elapsed, 0, 0, 0) == EINVAL);
+}
+
+static void
+test_storage_elapsed_accumulator_saturates_without_overflow(void)
+{
+  long elapsed = 60;
+  assert(rstats_storage_elapsed_accumulate(&elapsed, 30, 100) == 0);
+  assert(elapsed == 90);
+  assert(rstats_storage_elapsed_accumulate(&elapsed, 10, 100) == 0);
+  assert(elapsed == 100);
+  assert(rstats_storage_elapsed_accumulate(&elapsed, LONG_MAX, 100) == 0);
+  assert(elapsed == 100);
+  elapsed = 0;
+  assert(rstats_storage_elapsed_accumulate(&elapsed, LONG_MAX, 100) == 0);
+  assert(elapsed == 100);
+  elapsed = 90;
+  assert(rstats_storage_elapsed_accumulate(&elapsed, 0, 100) == 0);
+  assert(elapsed == 90);
+  errno = 0;
+  assert(rstats_storage_elapsed_accumulate(NULL, 1, 100) == EINVAL);
+  assert(rstats_storage_elapsed_accumulate(&elapsed, -1, 100) == EINVAL);
+  assert(rstats_storage_elapsed_accumulate(&elapsed, 1, 0) == EINVAL);
+  elapsed = -1;
+  assert(rstats_storage_elapsed_accumulate(&elapsed, 1, 100) == EINVAL);
+  elapsed = 101;
+  assert(rstats_storage_elapsed_accumulate(&elapsed, 1, 100) == EINVAL);
 }
 
 static void
@@ -726,6 +797,8 @@ test_max_width_netdev_record_fits_input_buffer(void)
 }
 
 int main(void) {
+  test_speed_ring_catchup_is_bounded_and_gap_expiry_is_overflow_safe();
+  test_storage_elapsed_accumulator_saturates_without_overflow();
   test_max_width_netdev_record_fits_input_buffer();
   test_netdev_record_parser_is_strict_and_transactional();
   test_netdev_snapshot_requires_successful_read_and_close();

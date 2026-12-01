@@ -41,6 +41,7 @@
 #include "rstats_signal_policy.h"
 #include "rstats_time_policy.h"
 #include "rstats_persistence_policy.h"
+#include "rstats_speed_ring_policy.h"
 
 #define SMIN		60
 #define SHOUR		(60 * 60)
@@ -77,6 +78,7 @@ typedef struct speed_item {
 	int ifindex;
 	int tail;
 	int skips;
+	unsigned char sampled;
 	uint64_t last[MAX_COUNTER];
 	uint32_t speed[MAX_NSPEED][MAX_COUNTER];
 } speed_item_t;
@@ -270,7 +272,7 @@ static void save_history_raw(long ticks)
 {
 	char h_path[40];
 	int i, rstats_stored, auto_save_th;
-	int storage_status, storage_errno;
+	int storage_status, storage_errno, elapsed_status;
 	int history_write_status, history_write_result, history_write_errno, file_status;
 	char *rstats_stored_text = NULL;
 	int rstats_stored_result, rstats_stored_errno, rstats_stored_status;
@@ -337,7 +339,14 @@ static void save_history_raw(long ticks)
 		break;
 	}
 
-	g_store_cntr += (ticks * RSTATS_INTERVAL);
+	elapsed_status = rstats_storage_elapsed_accumulate(
+		&g_store_cntr, ticks * RSTATS_INTERVAL, auto_save_th);
+	if (elapsed_status != 0) {
+		g_store_cntr = auto_save_th;
+		logmessage("rstats",
+			   "invalid history storage elapsed counter; forcing save (status=%d)",
+			   elapsed_status);
+	}
 	if (g_store_cntr >= auto_save_th) {
 		if (history_write_status != 0) {
 			g_store_cntr = auto_save_th;
@@ -605,16 +614,17 @@ static void bump_history(data_t *data, int *tail, int max, uint32_t xnow, uint64
 		data[t].counter[i] += diff[i];
 }
 
-static void fill_speed_gaps(speed_item_t *sp, long ticks)
+static void fill_speed_gaps(speed_item_t *sp, int first_slot, int slot_count)
 {
-	int i, j, tail;
+	int i, j, slot;
 
-	tail = g_speed_list.tail;
-
-	for (j = 0; j < ticks; ++j) {
-		tail = (tail + 1) % MAX_NSPEED;
+	slot = first_slot;
+	for (j = 0; j < slot_count; ++j) {
 		for (i = 0; i < MAX_COUNTER; ++i)
-			sp->speed[tail][i] = 0;
+			sp->speed[slot][i] = 0;
+		++slot;
+		if (slot == MAX_NSPEED)
+			slot = 0;
 	}
 }
 
@@ -622,7 +632,15 @@ static int iterate_netdev(const char *ifdesc, int ifindex, int wan_no, long tick
 {
 	uint64_t diff[MAX_COUNTER];
 	speed_item_t *item, *sp;
-	int i, j, tail;
+	int i, j, first_slot, slot_count, tail_new, slot;
+
+	first_slot = 0;
+	slot_count = 0;
+	tail_new = g_speed_list.tail;
+	if (ticks > 0 &&
+	    rstats_speed_ring_window(g_speed_list.tail, ticks, MAX_NSPEED,
+				     &first_slot, &slot_count, &tail_new) != 0)
+		return 0;
 
 	sp = NULL;
 	SLIST_FOREACH(item, &g_speed_list.head, entries) {
@@ -640,7 +658,8 @@ static int iterate_netdev(const char *ifdesc, int ifindex, int wan_no, long tick
 			memset(sp, 0, sizeof(speed_item_t));
 			strcpy(sp->ifdesc, ifdesc);
 			sp->ifindex = ifindex;
-			sp->tail = g_speed_list.tail;
+			sp->tail = tail_new;
+			sp->sampled = (ticks > 0);
 			memcpy(sp->last, counter, sizeof(sp->last));
 			SLIST_INSERT_HEAD(&g_speed_list.head, sp, entries);
 			g_speed_list.count++;
@@ -667,15 +686,17 @@ static int iterate_netdev(const char *ifdesc, int ifindex, int wan_no, long tick
 		sp->last[i] = counter[i];
 	}
 
-	tail = g_speed_list.tail;
-
-	for (j = 0; j < ticks; ++j) {
-		tail = (tail + 1) % MAX_NSPEED;
+	slot = first_slot;
+	for (j = 0; j < slot_count; ++j) {
 		for (i = 0; i < MAX_COUNTER; ++i)
-			sp->speed[tail][i] = (uint32_t)(diff[i] / ticks / RSTATS_INTERVAL);
+			sp->speed[slot][i] = (uint32_t)(diff[i] / ticks / RSTATS_INTERVAL);
+		++slot;
+		if (slot == MAX_NSPEED)
+			slot = 0;
 	}
 
-	sp->tail = tail;
+	sp->tail = tail_new;
+	sp->sampled = 1;
 	if (sp->skips)
 		sp->skips = 0;
 
@@ -718,7 +739,7 @@ static void process_rstats(void)
 	uint64_t counter[MAX_COUNTER];
 	long tick, ticks;
 	size_t sample_count = 0, sample_index;
-	int i, ifindex, wan_no, tail_new;
+	int i, ifindex, wan_no, tail_new, ring_first, ring_slots;
 	int read_failed = 0, read_errno = 0;
 	int close_status, close_errno, snapshot_status;
 
@@ -818,6 +839,20 @@ static void process_rstats(void)
 	}
 
 	/* Commit the fully-read snapshot only after read and close succeeded. */
+	ring_first = 0;
+	ring_slots = 0;
+	tail_new = g_speed_list.tail;
+	if (ticks > 0) {
+		if (rstats_speed_ring_window(g_speed_list.tail, ticks, MAX_NSPEED,
+					     &ring_first, &ring_slots, &tail_new) != 0) {
+			int saved_errno = errno ? errno : EINVAL;
+			logmessage("rstats", "cannot advance speed history ring (status=%d)",
+				   saved_errno);
+			return;
+		}
+		SLIST_FOREACH(item, &g_speed_list.head, entries)
+			item->sampled = 0;
+	}
 	for (sample_index = 0; sample_index < sample_count; ++sample_index) {
 		if (!iterate_netdev(samples[sample_index].ifdesc,
 				    samples[sample_index].ifindex,
@@ -837,16 +872,23 @@ static void process_rstats(void)
 #endif
 
 	if (ticks > 0) {
-		tail_new = (g_speed_list.tail + ticks) % MAX_NSPEED;
 		SLIST_FOREACH_SAFE(item, &g_speed_list.head, entries, next) {
-			if (item->tail != tail_new) {
-				fill_speed_gaps(item, ticks);
-				item->tail = tail_new;
-				item->skips += ticks;
-				if (item->skips >= MAX_NSPEED) {
+			if (!item->sampled) {
+				int expired = rstats_speed_gap_expired(
+					item->skips, ticks, MAX_NSPEED);
+				if (expired != 0) {
+					if (expired < 0)
+						logmessage("rstats",
+							   "discarding invalid speed-history gap state for '%s'",
+							   item->ifdesc);
 					SLIST_REMOVE(&g_speed_list.head, item, speed_item, entries);
 					free(item);
+					continue;
 				}
+				fill_speed_gaps(item, ring_first, ring_slots);
+				item->tail = tail_new;
+				/* Expiry validation proves narrowing and addition remain < capacity. */
+				item->skips += (int)ticks;
 			}
 		}
 		g_speed_list.tail = tail_new;

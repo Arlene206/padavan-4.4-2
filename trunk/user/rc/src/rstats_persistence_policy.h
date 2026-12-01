@@ -179,6 +179,20 @@ rstats_storage_save_result(long *elapsed, long threshold,
     return saved_errno > 0 ? saved_errno : EIO;
 }
 
+static inline int
+rstats_storage_elapsed_accumulate(long *elapsed, long increment,
+                                  long threshold)
+{
+    if (!elapsed || *elapsed < 0 || increment < 0 ||
+        threshold < 1 || *elapsed > threshold)
+        return EINVAL;
+    if (increment >= threshold - *elapsed)
+        *elapsed = threshold;
+    else
+        *elapsed += increment;
+    return 0;
+}
+
 /*
  * Parse one complete Linux /proc/net/dev row. The counters are RX bytes,
  * seven other RX fields, TX bytes, and seven other TX fields. Only the byte

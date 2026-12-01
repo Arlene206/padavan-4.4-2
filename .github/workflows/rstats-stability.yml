@@ -9,6 +9,7 @@ on:
       - "trunk/user/rc/src/rstats_signal_policy.h"
       - "trunk/user/rc/src/rstats_time_policy.h"
       - "trunk/user/rc/src/rstats_persistence_policy.h"
+      - "trunk/user/rc/src/rstats_speed_ring_policy.h"
       - "trunk/user/rc/src/tests/rstats_policy_test.c"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
@@ -22,6 +23,7 @@ on:
       - "trunk/user/rc/src/rstats_signal_policy.h"
       - "trunk/user/rc/src/rstats_time_policy.h"
       - "trunk/user/rc/src/rstats_persistence_policy.h"
+      - "trunk/user/rc/src/rstats_speed_ring_policy.h"
       - "trunk/user/rc/src/tests/rstats_policy_test.c"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
@@ -55,6 +57,7 @@ jobs:
           file_policy = (src / "rstats_file_policy.h").read_text()
           signal_policy = (src / "rstats_signal_policy.h").read_text()
           time_policy = (src / "rstats_time_policy.h").read_text()
+          speed_policy = (src / "rstats_speed_ring_policy.h").read_text()
           test = (src / "tests/rstats_policy_test.c").read_text()
           dispatcher = (src / "rc.c").read_text()
           header = (src / "rc.h").read_text()
@@ -202,6 +205,14 @@ jobs:
           assert "test_history_ring_indices();" in test
 
           raw_save = body(rstats, "save_history_raw(long ticks)")
+          assert "rstats_storage_elapsed_accumulate(" in raw_save
+          assert "g_store_cntr +=" not in raw_save
+          assert raw_save.index("rstats_storage_elapsed_accumulate(") < raw_save.index(
+              "if (g_store_cntr >= auto_save_th)")
+          assert "rstats_storage_elapsed_accumulate(" in persistence_policy
+          assert "test_storage_elapsed_accumulator_saturates_without_overflow" in test
+          assert "test_storage_elapsed_accumulator_saturates_without_overflow();" in test
+          assert "LONG_MAX" in test
           assert "nvram_get_checked(\"rstats_stored\", &rstats_stored_text)" in raw_save
           assert "rstats_nvram_storage_mode(" in raw_save
           assert "nvram_get_int(\"rstats_stored\")" not in raw_save
@@ -234,7 +245,30 @@ jobs:
           assert "postponing flash commit until all raw history files are saved" in raw_save
           assert raw_save.index("if (history_write_status != 0)") < raw_save.index(
               "write_storage_to_mtd();")
+          fill_gaps = body(rstats, "fill_speed_gaps(speed_item_t *sp, int first_slot, int slot_count)")
+          assert "slot_count" in fill_gaps and "j < slot_count" in fill_gaps
+          assert "j < ticks" not in fill_gaps
+          iterate_netdev = body(rstats, "iterate_netdev(const char *ifdesc, int ifindex, int wan_no, long ticks, uint64_t *counter)")
+          assert "rstats_speed_ring_window(" in iterate_netdev
+          assert "j < slot_count" in iterate_netdev and "j < ticks" not in iterate_netdev
+          assert "sp->sampled = 1;" in iterate_netdev
+          assert "sp->sampled = (ticks > 0);" in iterate_netdev
           process_stats = body(rstats, "process_rstats(void)")
+          assert "rstats_speed_ring_window(" in process_stats
+          assert "item->sampled = 0;" in process_stats
+          assert "!item->sampled" in process_stats
+          assert "item->tail != tail_new" not in process_stats
+          assert "rstats_speed_gap_expired(" in process_stats
+          assert "item->skips += (int)ticks;" in process_stats
+          assert "g_speed_list.tail + ticks" not in process_stats
+          assert "fill_speed_gaps(item, ring_first, ring_slots);" in process_stats
+          assert "rstats_speed_ring_window(" in speed_policy
+          assert "ticks >= (long)capacity ? capacity : (int)ticks" in speed_policy
+          assert "advance = (int)(ticks % (long)capacity);" in speed_policy
+          assert "rstats_speed_gap_expired(" in speed_policy
+          assert "ticks >= (long)capacity" in speed_policy
+          assert "test_speed_ring_catchup_is_bounded_and_gap_expiry_is_overflow_safe" in test
+          assert "test_speed_ring_catchup_is_bounded_and_gap_expiry_is_overflow_safe();" in test
           assert "rstats_netdev_parse_record(" in process_stats
           assert "if (!fp)" in process_stats and "preserving speed history" in process_stats
           assert "ferror(fp)" in process_stats and "close_status = fclose(fp);" in process_stats
@@ -342,6 +376,7 @@ jobs:
               "trunk/user/rc/src/rstats_signal_policy.h",
               "trunk/user/rc/src/rstats_time_policy.h",
               "trunk/user/rc/src/rstats_persistence_policy.h",
+              "trunk/user/rc/src/rstats_speed_ring_policy.h",
               "trunk/user/rc/src/tests/rstats_policy_test.c",
               "trunk/user/rc/src/rc.c",
               "trunk/user/rc/src/rc.h",
