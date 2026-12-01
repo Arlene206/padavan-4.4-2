@@ -14,6 +14,7 @@
 #include "str.h"
 #include "sysstr.h"
 #include "sysutil.h"
+#include "vsf_sysutil_io_retry_policy.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -178,7 +179,8 @@ read_file_to_buffer_at(int directory_fd, const char *directory_path,
 	struct stat stat_buf, final_stat;
 	size_t file_size, read_total = 0;
 	ssize_t read_size;
-	int fd, saved_errno;
+	int fd, saved_errno, read_errno;
+	unsigned int read_interruptions = 0;
 
 	if (!p_file_size) {
 		errno = EINVAL;
@@ -207,12 +209,16 @@ read_file_to_buffer_at(int directory_fd, const char *directory_path,
 
 	while (read_total < file_size) {
 		read_size = read(fd, buffer + read_total, file_size - read_total);
+		read_errno = errno;
+		if (vsf_sysutil_io_retry_decision((int) read_size, read_errno,
+						  &read_interruptions))
+			continue;
 		if (read_size > 0) {
 			read_total += (size_t) read_size;
 			continue;
 		}
-		if (read_size < 0 && errno == EINTR)
-			continue;
+		if (read_size < 0)
+			errno = read_errno;
 		if (read_size == 0)
 			errno = EIO;
 		goto read_buffer_error;

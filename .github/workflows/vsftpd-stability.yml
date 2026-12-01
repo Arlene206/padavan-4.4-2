@@ -1700,3 +1700,38 @@ jobs:
           assert "test_progress_resets_the_next_retry_streak" in test
           print("VSFTPD remaining blocking-wait EINTR bounds and fd_set reset: PASS")
           PY
+
+      - name: Verify VSFTPD share-ACL reads have bounded EINTR retries
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/vsftpd/src/asus_ext.c").read_text()
+          policy = Path("trunk/user/vsftpd/src/vsf_sysutil_io_retry_policy.h").read_text()
+          test = Path("trunk/user/vsftpd/src/tests/sysutil_io_retry_policy.c").read_text()
+
+          start = source.index("read_file_to_buffer_at(int directory_fd")
+          brace = source.index("{", start)
+          depth = 0
+          for end in range(brace, len(source)):
+              if source[end] == "{":
+                  depth += 1
+              elif source[end] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      body = source[brace + 1:end]
+                      break
+          else:
+              raise AssertionError("unterminated ACL file reader")
+
+          assert '#include "vsf_sysutil_io_retry_policy.h"' in source
+          assert "unsigned int read_interruptions = 0;" in body
+          assert "read_errno = errno;" in body
+          assert "vsf_sysutil_io_retry_decision((int) read_size, read_errno" in body
+          assert body.index("read_errno = errno;") < body.index("vsf_sysutil_io_retry_decision(")
+          assert "if (read_size < 0 && errno == EINTR)" not in body
+          assert "errno = read_errno;" in body
+          assert "VSF_SYSUTIL_IO_MAX_EINTR_RETRIES 8U" in policy
+          assert "test_eight_consecutive_interruptions_are_retried_only" in test
+          print("VSFTPD share-ACL bounded read EINTR contract: PASS")
+          PY
