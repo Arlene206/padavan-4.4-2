@@ -48,7 +48,8 @@ parse_options() {
     *.conf) ;;
     *) die "The config file must end in .conf"; return 1 ;;
   esac
-  INTERFACE=$(basename "$CONFIG_FILE_" | cut -d'.' -f1)
+  INTERFACE=${CONFIG_FILE##*/}
+  INTERFACE=${INTERFACE%.conf}
   case "$INTERFACE" in
     ""|"."|".."|-*|*[!a-zA-Z0-9_=+.-]*)
       die "Invalid WireGuard interface name '$INTERFACE'"

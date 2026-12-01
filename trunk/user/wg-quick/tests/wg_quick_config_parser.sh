@@ -115,6 +115,13 @@ if ! parse_options "$TEST_DIR/wg+1.conf"; then
 fi
 [ "$INTERFACE" = "wg+1" ] || fail "plus-compatible interface name parsed incorrectly"
 
+# A dot is legal inside a Linux interface name; strip only the .conf suffix.
+cp "$TEST_DIR/wg0.conf" "$TEST_DIR/wg.foo.conf"
+if ! parse_options "$TEST_DIR/wg.foo.conf"; then
+  fail "interface name containing an internal dot was rejected: $LAST_DIE"
+fi
+[ "$INTERFACE" = "wg.foo" ] || fail "internal dot in interface name was truncated: $INTERFACE"
+
 cat > "$TEST_DIR/bad;touch.conf" <<'EOF'
 [Interface]
 PrivateKey = dGVzdC1rZXk=

@@ -1,3 +1,12 @@
+## 2026-12-01 — Preserve dots in valid WireGuard interface names
+
+- `parse_options()` extracted the interface by piping the basename through `cut -d'.' -f1`. That truncated legal interface names such as `wg.foo` even though the filename validator explicitly permits internal dots and Linux permits them; the resulting interface did not match the requested config.
+- Derive the interface from the resolved config path with shell parameter expansion and remove only the required trailing `.conf` suffix. Add an executable regression for `wg.foo.conf` and assert the resulting interface remains `wg.foo`.
+- Parent SHA `dc63cbd985f79385e1d2cee8ee359865e72b55e3` exact push checks at last poll: #46589555866 XY-C1 Firmware Validation=in_progress; #46589555950 Process lifecycle inventory - dc63cbd985f79385e1d2cee8ee359865e72b55e3=completed/success; #46589555911 WireGuard private configuration staging security=completed/success; #46589555919 MiniUPnP UDP datagram receive framing regression=completed/success; #46589556040 802.1x event-loop signal and descriptor safety=completed/success; #46589555945 MiniUPnP NFQUEUE SSDP packet framing regression=completed/success; #46589556124 MiniUPnP select descriptor bounds regression=completed/success; #46589555893 AI handoff documentation contract=completed/success. WireGuard host, AI, Process and XY-C1 are being checked against that source SHA; Build/TRX/artifact remain unclaimed while XY-C1 is in progress.
+- THIS commit is a focused source/test fix; exact-head host/AI/Process/XY-C1 verification is pending.
+
+---
+
 ## 2026-12-01 — Quote WireGuard config-file redirection paths
 
 - `parse_options()` quoted the config path in both existence checks but still used `done < $CONFIG_FILE` for the actual read. A valid `wg0.conf` under a parent directory containing spaces therefore undergoes shell word splitting/ambiguous redirection and cannot be loaded.
