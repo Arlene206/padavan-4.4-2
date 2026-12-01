@@ -1,3 +1,11 @@
+## 2026-12-01 — Align VPN lifecycle checks with bounded rp-L2TP startup rollback
+
+- Exact main SHA `34ed2e2f28e311fdb94f30af40097bcd0220d60f`: VPN server lifecycle run #46611074004 passed all compiled GNU89 and sanitizer regressions, then failed at the source checker because it still required the old unguarded `xl2tpd_start_policy_wait_full_delay(1, sleep);` statement.
+- The production update now bounds repeated sleep interruptions, rejects an invalid remainder, and stops the newly launched `l2tpd` before returning when the mandatory settle delay cannot complete. The source contract now checks the bounded policy, rollback order, and errno preservation.
+- No product source changed in this checker correction. Exact-head VPN rerun pending; XY-C1 #46611074047 and NVRAM #46611074038 were still running at the last observation. No new firmware or hardware validation claim.
+
+---
+
 ## 2026-12-01 — Restore canonical active-task handoff heading
 
 - Exact Adbyby host/config #46602147484, Process inventory #46602147601 and DNSMasq lifecycle #46602147610 passed on `6cc048050ca076415b56fd49146659ad61d1134f`.

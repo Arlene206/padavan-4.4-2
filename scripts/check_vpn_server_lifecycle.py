@@ -761,13 +761,24 @@ for marker in ("PROCESS_PRESENCE_RUNNING", "PROCESS_PRESENCE_ABSENT",
     require(marker in xl2tpd_policy + xl2tpd_test,
             f"xl2tpd lifecycle result test marker missing: {marker}")
 rpl2tp_start=body(net_ppp,"start_rpl2tp(int unit)")
-require("xl2tpd_start_policy_wait_full_delay(1, sleep);" in rpl2tp_start and
+require("if (xl2tpd_start_policy_wait_full_delay(1, sleep) != 0)" in rpl2tp_start and
+        "XL2TPD_START_MAX_DELAY_INTERRUPTS 8U" in xl2tpd_policy and
         "sleep(1);" not in rpl2tp_start,
-        "rp-l2tp must finish its interruptible settle delay before issuing start-session")
-require("while (seconds != 0)" in xl2tpd_policy and
-        "seconds = sleep_fn(seconds);" in xl2tpd_policy and
+        "rp-L2TP must use the bounded interruptible startup-delay policy")
+wait_full_delay=body(xl2tpd_policy,"xl2tpd_start_policy_wait_full_delay(")
+require("unsigned int remaining = sleep_fn(seconds);" in wait_full_delay and
+        "if (remaining > seconds)" in wait_full_delay and
+        "errno = EIO;" in wait_full_delay and
+        "errno = EINTR;" in wait_full_delay and
+        "test_wait_full_delay_resumes_remaining_seconds" in xl2tpd_test and
+        "test_wait_full_delay_bounds_repeated_interruptions" in xl2tpd_test and
         "xl2tpd interrupted startup wait resumes remaining seconds: PASS" in xl2tpd_test,
-        "rp-l2tp settle wait must resume the exact remainder after EINTR and have a host regression")
+        "rp-L2TP startup delay must resume the remainder and fail after bounded interruptions")
+require("kill_services(svcs_l2tp, 5, 1)" in rpl2tp_start and
+        rpl2tp_start.index("kill_services(svcs_l2tp, 5, 1)") <
+        rpl2tp_start.index('eval("/usr/sbin/l2tp-control"') and
+        "errno = saved_errno;" in rpl2tp_start,
+        "rp-L2TP delay failure must roll back the newly launched daemon before returning")
 
 client_start=body(vpn_client,"start_vpn_client_locked(void)")
 require("xl2tpd_status == 1" in client_start and "xl2tpd_status < 0" in client_start,
