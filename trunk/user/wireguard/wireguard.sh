@@ -72,7 +72,7 @@ create_private_key_file()
 	WG_KEY_DIR=
 	attempts=0
 	while [ "$attempts" -lt 32 ]; do
-		candidate="/tmp/wireguard-privatekey.$.$attempts"
+		candidate="/tmp/wireguard-privatekey.$$.$attempts"
 		if mkdir "$candidate" 2>/dev/null; then
 			WG_KEY_DIR="$candidate"
 			break

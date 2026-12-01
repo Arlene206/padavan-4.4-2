@@ -29,7 +29,7 @@
 ## Verification boundary
 
 - WireGuard wg-quick private-config regression #46585986787 PASS on exact SHA `61aa7b567144313495034f07230de2a0d2a884ff`.
-- WireGuard host workflow #46586340641 on `8b8d26920fd211cc6a180c01b9aef344e3188e9e` FAILED in the launcher regression after the first wg-quick regression passed. The launcher helper had an incorrect literal candidate component (`$.` instead of PID `$$`); this is corrected in the current follow-up and must be rerun.
+- WireGuard host workflow #46586340641 on `8b8d26920fd211cc6a180c01b9aef344e3188e9e` FAILED in the launcher regression after the first wg-quick regression passed. The candidate path lost one literal dollar during string replacement (`$.` instead of PID `$$`); this follow-up now writes the exact `$$` token and must be rerun.
 - On `8b8d26920fd211cc6a180c01b9aef344e3188e9e`, Process inventory #46586340521 PASS and AI handoff docs #46586340736 PASS. XY-C1 #46586340564 was IN_PROGRESS at last observation; require Build, TRX verification and artifact upload on the corrected source SHA before claiming L3.
 - IGMPproxy patched upstream production compile and sanitizer helper coverage passed in #46584612451 on product-source SHA `66936d135407f8c03bdcbdcc4fce07db37756472`. The newer XY-C1 run must be checked for the integrated source set.
 - No WireGuard tunnel runtime, router runtime or hardware L4 result is claimed.
