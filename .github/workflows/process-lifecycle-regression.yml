@@ -861,11 +861,11 @@ jobs:
           assert "process_io_finish_close(result, operation_error" in body
           assert body.index("operation_error = errno > 0 ? errno : EIO;") < body.index("close_status = close(fd);")
           assert body.index("close_status = close(fd);") < body.index("process_io_finish_close(result, operation_error")
+          test = Path("trunk/user/shared/src/tests/process_inventory.c").read_text()
           assert "test_process_io_close_preserves_operation_error" in test
           assert "PROCESS_IO_MAX_INTERRUPTS 8U" in Path(
               "trunk/user/shared/src/process_io_retry_policy.h"
           ).read_text()
-          test = Path("trunk/user/shared/src/tests/process_inventory.c").read_text()
           assert "test_procfs_read_eintr_retries_are_bounded" in test
           assert "process_io_open_with_retry(path, O_RDONLY" in body
           assert "test_procfs_open_eintr_retries_are_bounded" in test
