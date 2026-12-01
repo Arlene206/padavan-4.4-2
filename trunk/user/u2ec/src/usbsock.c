@@ -2899,8 +2899,9 @@ int stream_sock_init(int port)
 /*
  * Response GETIP GETCONFIG and GETNAME from client.
  */
-void add_remote_device()
+static void *add_remote_device(void *unused)
 {
+	(void)unused;
 	int			find_fd, conf_fd, new_fd;
 	fd_set			master_fds, read_fds;
 	int			fdmax, ret, command_type;
@@ -2914,14 +2915,14 @@ void add_remote_device()
 	/* The listener for find all. */
 	if ((find_fd = dgram_sock_init(uTcpUdp)) < 0) {
 		PERROR("find all: can't bind to any address\n");
-		return;
+		return NULL;
 	}
 
 	/* The listener for get config & get name. */
 	if ((conf_fd = stream_sock_init(uTcpPortConfig)) < 0) {
 		PERROR("get config and name: can't bind to any address\n");
 		close(find_fd);
-		return;
+		return NULL;
 	}
 	if (!u2ec_fd_is_usable(find_fd, sizeof(fd_in_use)) ||
 	    !u2ec_fd_is_usable(conf_fd, sizeof(fd_in_use))) {
@@ -2929,7 +2930,7 @@ void add_remote_device()
 		PERROR("discovery socket exceeds fd_set capacity");
 		close(conf_fd);
 		close(find_fd);
-		return;
+		return NULL;
 	}
 
 	FD_SET(find_fd, &master_fds);
@@ -2942,7 +2943,7 @@ void add_remote_device()
 			PERROR("select");
 			(void)u2ec_close_failed_socket(conf_fd);
 			(void)u2ec_close_failed_socket(find_fd);
-			return;
+			return NULL;
 		}
 
 		/* handle GETIP. */
@@ -4565,8 +4566,7 @@ int main(int argc, char *argv[])
 	}
 
 	/* The worker inherits SIGALRM blocked; only main unmasks it in pselect. */
-	signal_status = pthread_create(&find_thread, NULL,
-	                               (void *)add_remote_device, NULL);
+	signal_status = pthread_create(&find_thread, NULL, add_remote_device, NULL);
 	if (signal_status != 0) {
 		errno = signal_status;
 		PERROR("create discovery worker");

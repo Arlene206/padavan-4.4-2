@@ -2,33 +2,34 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current parent for the U2EC client-fd-0 correction: `3eae6290c822413cdd42ef277e134cf160bd63b0`.
+- Repository: `Arlene206/padavan-4.4-2`; parent for the U2EC pthread callback ABI correction: `54072d990269f3d8a6cb412d4ecdf8639c7f8c6e`.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and untouched.
-- Startup protocol recovery is complete. Continue on `main` using full-tree atomic commits and expected-SHA, non-forced ref updates. No side branches, PRs or force pushes.
-- On exact SHA `3eae6290c822413cdd42ef277e134cf160bd63b0`: p910nd regression #46570059611 PASS; AI handoff contract #46570059588 PASS; 802.1x #46570059665 PASS; MiniUPnP UDP #46570059598 PASS; MiniUPnP NFQUEUE #46570059813 PASS; MiniUPnP select-fd #46570059628 PASS.
-- p910nd source commit `a4fe63c952aeec358d1e07b706663b6a963f8af5`: XY-C1 #46569724153 still IN_PROGRESS at last poll; Build XY-C1 was running and TRX/artifact were pending. Do not claim firmware L3 until those stages pass on that exact source SHA.
-- UDPXY source commit `0573eefb859135f4af9c1d2af2a3566638d4a621`: UDPXY select-fd #46568436797 PASS, status-send #46568436535 PASS, Process #46568436741 PASS; XY-C1 #46568436559 PASS including Build, TRX verification and artifact upload.
+- Startup protocol recovery is complete. Continue on `main` with full-tree atomic commits and expected-SHA non-forced updates; no side branches, PRs or force pushes.
+- Exact SHA `54072d990269f3d8a6cb412d4ecdf8639c7f8c6e`: U2EC socket-I/O #46570493566 PASS; AI handoff #46570493593 PASS; Process inventory #46570493718 PASS. XY-C1 #46570493470 remains IN_PROGRESS; Build XY-C1 was running, TRX verification/artifact upload not yet complete at last poll.
+- The earlier U2EC client-fd-0 fix is included in `54072d990269f3d8a6cb412d4ecdf8639c7f8c6e`; U2EC #46570493566 and Process #46570493718 pass for it. Its exact-source XY-C1 is the still-pending #46570493470.
+- p910nd inetd result-propagation on source SHA `a4fe63c952aeec358d1e07b706663b6a963f8af5` passed p910nd/AI contracts on descendant `54072d990269f3d8a6cb412d4ecdf8639c7f8c6e`; exact source XY-C1 #46569724153 remains IN_PROGRESS at last poll.
+- UDPXY source SHA `0573eefb859135f4af9c1d2af2a3566638d4a621`: select-fd #46568436797, status-send #46568436535, Process #46568436741 and exact XY-C1 #46568436559 all PASS, including Build/TRX/artifact.
 
-## Active task — U2EC accepted socket descriptor zero
+## Active task — U2EC pthread discovery worker ABI
 
-- Found a direct POSIX descriptor bug in `trunk/user/u2ec/src/usbsock.c::usb_connection()`: the listener/accept path explicitly accepts descriptor 0, validates it with `u2ec_fd_is_usable()`, stores it in `fd_in_use[0]`, and puts it in the select set. But the first guard in `usb_connection()` used `sockfd <= 0`, rejecting descriptor 0 as though it were absent. With stdin closed when U2EC creates/accepts sockets, the client is silently treated as closed and the USB connection request never gets processed.
-- Changed that lower bound to `sockfd < 0`; the existing `u2ec_fd_is_usable()` then checks both `FD_SETSIZE` and tracked-array capacity before `fd_in_use[sockfd]` indexing.
-- Added source-contract regression assertions proving the accepted-socket check rejects only negative descriptors, checks descriptor bounds before indexing, and retains the existing unit-test evidence that descriptor 0 is usable. Existing U2EC socket-I/O workflow runs the GNU89/Werror/ASan/UBSan policy test and source contract. XY-C1 already path-filters all `trunk/user/u2ec/**`.
-- New exact-head U2EC workflow, AI handoff and XY-C1 results are pending at commit creation. No USB-printer hardware L4 test is claimed.
+- Found a POSIX thread start-routine type violation in `trunk/user/u2ec/src/usbsock.c`: `pthread_create()` requires a `void *(*)(void *)` callback, but `add_remote_device()` was declared `void add_remote_device()` and passed through an object-pointer cast `(void *)add_remote_device`. Calling a function through the incompatible callback type is undefined behavior; the worker also returned without a pointer value on each early-exit path.
+- Changed it to a private `static void *add_remote_device(void *unused)` routine, explicitly consumes the argument, and returns `NULL` from all four early-exit paths. `pthread_create()` now receives the function pointer directly with no invalid cast.
+- Extended the U2EC Python source contract to verify exact POSIX callback signature, every early return, and the direct pthread_create callback expression. The existing U2EC workflow compiles/runs the GNU89/Werror/ASan/UBSan test suite and runs this checker; XY-C1 filters all U2EC source paths.
+- The new exact-head U2EC, AI handoff, Process and XY-C1 runs are pending at commit creation. No physical USB-printer L4 validation is claimed.
 
 ## Verification boundary
 
-- Parent `3eae6290c822413cdd42ef277e134cf160bd63b0`: p910nd #46570059611 PASS; AI handoff #46570059588 PASS; 802.1x #46570059665, MiniUPnP UDP #46570059598, NFQUEUE #46570059813 and select bounds #46570059628 PASS.
-- Parent p910nd source commit `a4fe63c952aeec358d1e07b706663b6a963f8af5`: its inetd integration scenarios passed on descendant test SHA `d50ddcd860fd4d28aa009d3a7e75c676f9d55abc` (lock symlink refusal, `/dev/null` success and `/dev/full` failure); source contract later passed with p910nd #46570059611 on `3eae6290c822413cdd42ef277e134cf160bd63b0`. The p910nd production SHA's XY-C1 #46569724153 remains pending as noted above.
-- UDPXY SHA `0573eefb859135f4af9c1d2af2a3566638d4a621`: exact XY-C1 #46568436559 PASS, including Build XY-C1, TRX verification and artifact upload; this is separate from the still-pending p910nd firmware result.
-- Shared `waitfor()` descriptor guard #1595ec5eca0e2253c52d58e6e766d146c4a865d2: Process #46566913337 and AI #46566912969 PASS; descendant firmware validation #46567476963 on `805c5e7032eb3a4b4351b2700e08d862c62e51b8` PASS including Build/TRX/artifact.
-- No physical-router, USB-printer hardware or firmware-runtime L4 validation is claimed.
+- U2EC fd-0 fix at SHA `54072d990269f3d8a6cb412d4ecdf8639c7f8c6e`: U2EC #46570493566 PASS; AI #46570493593 PASS; Process inventory #46570493718 PASS. XY-C1 #46570493470 was still in progress (Build active; TRX/artifact pending).
+- p910nd commit `a4fe63c952aeec358d1e07b706663b6a963f8af5`: real inetd scenarios passed on descendant p910nd test run #46569927247; source contract and AI handoff passed on `54072d990269f3d8a6cb412d4ecdf8639c7f8c6e`. Its exact source XY-C1 #46569724153 remains in progress at last poll.
+- UDPXY source SHA `0573eefb859135f4af9c1d2af2a3566638d4a621`: UDPXY select-fd #46568436797 PASS, status-send #46568436535 PASS, Process #46568436741 PASS and exact XY-C1 #46568436559 PASS including Build, TRX verification and artifact upload.
+- Shared `waitfor()` descriptor guard SHA `1595ec5eca0e2253c52d58e6e766d146c4a865d2`: Process #46566913337 and AI #46566912969 PASS; descendant XY-C1 on `805c5e7032eb3a4b4351b2700e08d862c62e51b8`, run #46567476963 PASS including Build/TRX/artifact.
+- No physical router, printer-runtime or USB-hotplug L4 validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh `main` and inspect the exact-head U2EC bounded TCP/socket regression #run-for-this-commit, AI handoff and XY-C1 Actions. If the U2EC job fails, inspect that exact job log and fix the concrete failure.
-2. Require Build XY-C1, TRX verification and artifact upload on the exact U2EC production SHA before recording L3; separately re-poll p910nd XY-C1 #46569724153 on its own source SHA.
-3. Continue with another independent source-level stability/security defect while any Actions are pending; do not repeat completed U2EC fd-0 or UDPXY/waitfor work absent new evidence.
+1. Refresh live `main` and inspect exact-head U2EC socket-I/O, AI handoff, Process inventory and XY-C1 Actions for the pthread callback ABI commit. If U2EC or checker fails, inspect its exact job log and repair the concrete cause.
+2. Require Build XY-C1, TRX verification and artifact upload on this exact U2EC source SHA before recording L3. Separately re-poll p910nd XY-C1 #46569724153 on its own source SHA.
+3. Continue another independent source-level stability/security issue while queued Actions run; do not repeat the already-verified fd-0 callsite fix absent new regression evidence.
 
 ## Mandatory handoff checkpoint
 
@@ -38,7 +39,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 - For each logical change: source fix, regression, necessary validation, then one complete Git tree and one atomic commit parented to refreshed `main`; update with `force:false` and `expected_sha`.
 - Multi-file changes must share that one complete tree/commit; never publish per-file intermediate commits.
-- Keep security, architecture, compatibility and required tests intact. Never infer PASS from PENDING, skipped stages or a different SHA.
+- Keep security, architecture, compatibility and required tests intact. Never infer PASS from PENDING or transfer evidence across SHAs.
 
 # Cross-session execution mandate
 

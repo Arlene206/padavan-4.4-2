@@ -37,7 +37,7 @@ def body(text, signature):
     raise AssertionError("unterminated function: " + signature)
 
 
-add_remote = body(source, "void add_remote_device()")
+add_remote = body(source, "static void *add_remote_device(void *unused)")
 daemon_main = body(source, "int main(int argc, char *argv[])")
 establish = body(source, "int establish_connection(int sockfd)")
 handle_fifo = body(source, "static int handle_fifo(")
@@ -63,6 +63,15 @@ assert '#include "u2ec_discovery_snapshot_policy.h"' in source
 assert "fd >= 0 && fd < FD_SETSIZE" in policy
 assert "(size_t)fd < tracked_capacity" in policy
 assert "u2ec_fd_is_usable(find_fd, sizeof(fd_in_use))" in add_remote
+# pthread_create requires a void *(*)(void *) worker, not a void-returning
+# no-argument function cast through an object pointer.
+worker = body(source, "static void *add_remote_device(void *unused)")
+assert "(void)unused;" in worker
+assert worker.count("return NULL;") == 4
+assert "return;" not in worker
+assert "pthread_create(&find_thread, NULL, add_remote_device, NULL)" in daemon_main
+assert "(void *)add_remote_device" not in daemon_main
+
 assert "u2ec_fd_is_usable(conf_fd, sizeof(fd_in_use))" in add_remote
 assert add_remote.index("u2ec_fd_is_usable(find_fd") < add_remote.index("FD_SET(find_fd")
 assert add_remote.index("u2ec_fd_is_usable(conf_fd") < add_remote.index("FD_SET(conf_fd")

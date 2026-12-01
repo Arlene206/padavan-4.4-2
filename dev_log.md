@@ -1,3 +1,9 @@
+## 2026-12-01 — Correct U2EC pthread discovery worker callback ABI
+
+- `pthread_create()` was given `(void *)add_remote_device`, but the routine was declared `void add_remote_device()`; POSIX requires a function returning `void *` and taking a `void *` argument. The object-pointer cast does not repair the incompatible function type, and the worker's early returns had no valid thread result.
+- Changed the worker to `static void *add_remote_device(void *unused)`, return `NULL` on its four early-exit paths, and pass the function pointer directly.
+- Added source-contract regression assertions for callback signature, early-return values and pthread_create argument. The previous U2EC fd-0 slice on parent `54072d990269f3d8a6cb412d4ecdf8639c7f8c6e` passed U2EC #46570493566, AI #46570493593 and Process #46570493718; XY-C1 #46570493470 was still building at last poll. This callback slice needs fresh exact-head U2EC/AI/Process/XY runs; no USB hardware L4 claim.
+
 ## 2026-12-01 — Accept descriptor zero in U2EC client dispatch
 
 - `establish_connection()` accepts fd 0, confirms it fits both `FD_SETSIZE` and `fd_in_use[]`, sends the initial response, records it and adds it to the select set. However `usb_connection()` rejected all `sockfd <= 0`, silently dropping a valid client whenever stdin was closed and the accepted TCP socket landed on descriptor 0.
