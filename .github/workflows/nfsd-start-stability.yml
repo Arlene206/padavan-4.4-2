@@ -113,11 +113,35 @@ jobs:
           assert '[ -n "$process_comm" ] || return 2' in process_presence
           assert 'return 1' in process_presence
 
+          mount_guard = function_body(script, "func_stop_mount_inventory_valid()")
+          assert "func_mount_status /proc/fs/nfsd nfsd nfsd" in mount_guard
+          assert "func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs" in mount_guard
+          assert '[ "$nfsd_mount_status" -ne 2 ]' in mount_guard
+          assert '[ "$rpc_pipefs_mount_status" -ne 2 ]' in mount_guard
+
+          signal_helper = function_body(script, "func_signal_snapshot()")
+          assert signal_helper.index("func_stop_mount_inventory_valid") < signal_helper.index('"$nfsd_kill_command"')
+
           stop = function_body(script, "func_stop()")
-          assert "func_mount_status /proc/fs/nfsd nfsd nfsd" in stop
-          assert "func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs" in stop
-          assert stop.index("func_mount_status /proc/fs/nfsd nfsd nfsd") < stop.index("func_process_presence rpc.mountd")
-          assert stop.index("NFS mount inventory changed during stop") < stop.index("/sbin/exportfs -ua")
+          guard_token = "func_stop_mount_inventory_valid ||"
+          assert stop.count(guard_token) == 6
+          g0 = stop.index(guard_token)
+          term = stop.index("func_signal_snapshot TERM rpc.mountd")
+          g1 = stop.index(guard_token, g0 + len(guard_token))
+          sigint = stop.index("func_signal_snapshot 2 nfsd")
+          g2 = stop.index(guard_token, g1 + len(guard_token))
+          forced = stop.index('if [ "$mountd_state" -eq 0 ] || [ "$nfsd_state" -eq 0 ]')
+          g3 = stop.index(guard_token, g2 + len(guard_token))
+          kill_mountd = stop.index("func_signal_snapshot 9 rpc.mountd", forced)
+          g4 = stop.index(guard_token, g3 + len(guard_token))
+          kill_nfsd = stop.index("func_signal_snapshot 9 nfsd", forced)
+          g5 = stop.index(guard_token, g4 + len(guard_token))
+          export_withdraw = stop.index("/sbin/exportfs -ua")
+          assert g0 < stop.index("func_process_presence rpc.mountd")
+          assert stop.index("nfsd_snapshot=$(func_snapshot_processes nfsd)") < g1 < term
+          assert term < g2 < sigint
+          assert g3 < kill_mountd < g4 < kill_nfsd
+          assert kill_nfsd < g5 < export_withdraw
           assert "func_process_presence rpc.mountd" in stop
           assert "func_process_presence nfsd" in stop
           assert "func_snapshot_processes" in stop
@@ -130,10 +154,8 @@ jobs:
           assert "graceful stop wait failed" in stop
           assert "forced-stop wait failed" in stop
           assert "killall" not in stop
-          assert stop.index("func_snapshot_processes rpc.mountd") < stop.index("func_signal_snapshot TERM rpc.mountd")
-          assert stop.index("func_snapshot_processes nfsd") < stop.index("func_signal_snapshot 2 nfsd")
           assert "inventory became unknown" in stop
-          assert stop.index('if [ "$mountd_state" -ne 1 ] || [ "$nfsd_state" -ne 1 ]') < stop.index('/sbin/exportfs -ua')
+          assert stop.index('if [ "$mountd_state" -ne 1 ] || [ "$nfsd_state" -ne 1 ]') < export_withdraw
           assert 'func_unmount_if_mounted /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs' in stop
           assert 'func_unmount_if_mounted /proc/fs/nfsd nfsd nfsd' in stop
 
@@ -373,5 +395,6 @@ jobs:
           assert "conflicting nfsd mount tuple" in lifecycle_test
           assert "conflicting rpc_pipefs mount tuple" in lifecycle_test
           assert "duplicate nfsd mountpoint entries" in lifecycle_test
+          assert "NFS stop with mount conflict during graceful stop" in lifecycle_test
           print("NFS start/reload status, storage-lock serialization and caller contracts: PASS")
           PY

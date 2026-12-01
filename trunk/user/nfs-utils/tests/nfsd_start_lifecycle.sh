@@ -111,6 +111,16 @@ case "$name" in
 			124) state_file="$STATE_DIR/rpc.mountd" ;;
 			*) exit 2 ;;
 		esac
+		if [ "${MUTATE_MOUNT_ON_TERM:-}" = "nfsd" ] &&
+		   [ "$signal_name" = "-TERM" ] &&
+		   [ ! -f "$STATE_DIR/term-mount-mutated" ]; then
+			: > "$STATE_DIR/term-mount-mutated"
+			nfsd_path="$PROC_ROOT/fs/nfsd"
+			awk -v path="$nfsd_path" '$2 != path' "$MOUNTS_FILE" > "$MOUNTS_FILE.tmp"
+			printf 'unrelated-source %s ext4 rw 0 0\n' "$nfsd_path" >> "$MOUNTS_FILE.tmp"
+			mv "$MOUNTS_FILE.tmp" "$MOUNTS_FILE"
+			exit 0
+		fi
 		case "$signal_name" in
 			-TERM|-2|-9)
 				rm -f "$state_file"
@@ -212,9 +222,11 @@ run_command()
 	fail_logger=${5:-}
 	delay_pid_after=${6:-1}
 	fail_sleep_after=${7:-}
+	mutate_mount_on_term=${8:-}
 	if FAIL_COMMAND="$fail_command" NO_PID_COMMAND="$no_pid_command" \
 	   DELAY_PID_COMMAND="$delay_pid_command" DELAY_PID_AFTER="$delay_pid_after" \
 	   FAIL_LOGGER="$fail_logger" FAIL_SLEEP_AFTER="$fail_sleep_after" \
+	   MUTATE_MOUNT_ON_TERM="$mutate_mount_on_term" \
 	   /bin/sh "$tmp_dir/nfsd.sh" "$action"; then
 		status=0
 	else
@@ -808,6 +820,142 @@ assert_failed "$status" "NFS stop when rpc_pipefs ownership changes after prefli
 grep -q "^nfsd $tmp_dir/proc/fs/nfsd nfsd " "$MOUNTS_FILE" || { echo "valid nfsd mount was unexpectedly detached after mount-race refusal" >&2; exit 1; }
 grep -q "^unrelated-source $tmp_dir/var/lib/nfs/rpc_pipefs rpc_pipefs " "$MOUNTS_FILE" || { echo "injected rpc_pipefs conflict was not retained" >&2; exit 1; }
 assert_command kill
+assert_no_command exportfs
+assert_no_command umount
+
+# A mount conflict after the first TERM blocks later signals and teardown.
+reset_fixture
+prepare_running_nfs
+mkdir -p "$tmp_dir/var/lib/nfs"
+printf 'rmtab-recovery\n' > "$tmp_dir/var/lib/nfs/rmtab"
+printf 'xtab-recovery\n' > "$tmp_dir/var/lib/nfs/xtab"
+status=$(run_command "" "" stop "" "" "" "" nfsd)
+assert_failed "$status" "NFS stop with mount conflict during graceful stop"
+grep -q "^unrelated-source $tmp_dir/proc/fs/nfsd ext4 " "$MOUNTS_FILE" || {
+	echo "mock did not publish the injected nfsd mount conflict" >&2
+	exit 1
+}
+[ -f "$STATE_DIR/nfsd" ] && [ -f "$STATE_DIR/rpc.mountd" ] || {
+	echo "NFS stop signalled a daemon after mount topology changed" >&2
+	exit 1
+}
+[ "$(cat "$tmp_dir/var/lib/nfs/etab")" = "recovery-state" ] || {
+	echo "NFS stop discarded etab after a mid-stop mount conflict" >&2
+	exit 1
+}
+[ "$(cat "$tmp_dir/var/lib/nfs/rmtab")" = "rmtab-recovery" ] || {
+	echo "NFS stop discarded rmtab after a mid-stop mount conflict" >&2
+	exit 1
+}
+[ "$(cat "$tmp_dir/var/lib/nfs/xtab")" = "xtab-recovery" ] || {
+	echo "NFS stop discarded xtab after a mid-stop mount conflict" >&2
+	exit 1
+}
+grep -q '^kill -TERM 124
+reset_fixture
+prepare_running_nfs
+status=$(run_command kill "" stop)
+assert_failed "$status" "NFS stop with surviving daemons"
+[ -f "$STATE_DIR/nfsd" ] && [ -f "$STATE_DIR/rpc.mountd" ] || {
+	echo "NFS daemon state disappeared despite injected PID-bound signal failures" >&2
+	exit 1
+}
+[ "$(cat "$tmp_dir/var/lib/nfs/etab")" = "recovery-state" ] || {
+	echo "NFS stop discarded export recovery state while daemons survived" >&2
+	exit 1
+}
+[ "$(wc -l < "$MOUNTS_FILE" | tr -d ' ')" -eq 3 ] || {
+	echo "NFS stop detached pseudo-filesystems while daemons survived" >&2
+	exit 1
+}
+assert_command kill
+assert_no_command exportfs
+assert_no_command umount
+grep -q '^kill -TERM 124$' "$COMMAND_LOG"
+grep -q '^kill -2 123$' "$COMMAND_LOG"
+grep -q '^kill -9 124$' "$COMMAND_LOG"
+grep -q '^kill -9 123$' "$COMMAND_LOG"
+! grep -q '^killall ' "$COMMAND_LOG"
+
+# Failed rpc_pipefs detach must retain etab and must not continue to nfsd unmount.
+reset_fixture
+prepare_running_nfs
+status=$(run_command umount "" stop)
+assert_failed "$status" "NFS stop with rpc_pipefs unmount failure"
+[ ! -f "$STATE_DIR/nfsd" ] && [ ! -f "$STATE_DIR/rpc.mountd" ] || {
+	echo "NFS daemons remained after mocked successful termination" >&2
+	exit 1
+}
+[ "$(cat "$tmp_dir/var/lib/nfs/etab")" = "recovery-state" ] || {
+	echo "NFS stop discarded etab after unmount failure" >&2
+	exit 1
+}
+[ "$(wc -l < "$MOUNTS_FILE" | tr -d ' ')" -eq 3 ] || {
+	echo "NFS stop changed mount state after injected unmount failure" >&2
+	exit 1
+}
+assert_command exportfs
+assert_command umount
+[ "$(grep -c '^umount ' "$COMMAND_LOG")" -eq 1 ] || {
+	echo "NFS stop continued unmounting after the first unmount failure" >&2
+	exit 1
+}
+
+# Failed export withdrawal must keep both pseudo-filesystems and etab in place.
+reset_fixture
+prepare_running_nfs
+status=$(run_command exportfs "" stop)
+assert_failed "$status" "NFS stop with export withdrawal failure"
+[ ! -f "$STATE_DIR/nfsd" ] && [ ! -f "$STATE_DIR/rpc.mountd" ] || {
+	echo "NFS daemons remained after successful mocked termination" >&2
+	exit 1
+}
+[ -f "$tmp_dir/var/lib/nfs/etab" ] || {
+	echo "NFS stop removed etab after export withdrawal failure" >&2
+	exit 1
+}
+[ "$(wc -l < "$MOUNTS_FILE" | tr -d ' ')" -eq 3 ] || {
+	echo "NFS stop detached pseudo-filesystems after export withdrawal failure" >&2
+	exit 1
+}
+assert_no_command umount
+
+# Full successful stop must remove both daemons, exports and exactly two mounts.
+reset_fixture
+prepare_running_nfs
+status=$(run_command "" "" stop)
+[ "$status" -eq 0 ] || {
+	echo "successful NFS stop returned $status" >&2
+	exit 1
+}
+[ ! -f "$STATE_DIR/nfsd" ] && [ ! -f "$STATE_DIR/rpc.mountd" ] || {
+	echo "successful NFS stop left a server daemon running" >&2
+	exit 1
+}
+! grep -Eq ' (nfsd|rpc_pipefs) ' "$MOUNTS_FILE" || {
+	echo "successful NFS stop left pseudo-filesystems mounted" >&2
+	exit 1
+}
+[ ! -f "$tmp_dir/var/lib/nfs/etab" ] || {
+	echo "successful NFS stop retained etab after complete teardown" >&2
+	exit 1
+}
+assert_command exportfs
+[ "$(grep -c '^umount ' "$COMMAND_LOG")" -eq 2 ] || {
+	echo "successful NFS stop did not unmount exactly two pseudo-filesystems" >&2
+	exit 1
+}
+
+echo "NFS daemon start/reload/stop failure propagation and rollback: PASS"
+ "$COMMAND_LOG"
+if grep -Eq '^kill (-2|-9) ' "$COMMAND_LOG"; then
+	echo "NFS stop sent another signal after a mount conflict" >&2
+	exit 1
+fi
+[ "$(grep -c '^kill ' "$COMMAND_LOG")" -eq 1 ] || {
+	echo "NFS stop issued more than the single initial TERM signal" >&2
+	exit 1
+}
 assert_no_command exportfs
 assert_no_command umount
 

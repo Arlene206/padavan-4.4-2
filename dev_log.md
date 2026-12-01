@@ -1,3 +1,9 @@
+## 2026-12-01 — Revalidate NFS mount ownership between stop signals
+
+- NFS stop checked reserved nfsd/rpc_pipefs mountpoints at entry and before export withdrawal, but not between TERM/SIGINT or TERM/KILL. A mount replacement during graceful shutdown could therefore be followed by another daemon signal. A shared tri-state guard now revalidates after PID snapshots, between daemon signals, before forced termination, before each PID-bound signal, and before export withdrawal.
+- Added a deterministic regression replacing the nfsd mount at the first TERM boundary while keeping both daemon identities live; stop must retain export/client state and issue no later signal, exportfs or unmount.
+- XY-C1's explicit push path filter omitted production runtime script `trunk/user/nfs-utils/nfsd.sh`; added the path and a detector regression. Exact-head NFS, AI handoff and XY-C1 results are pending for THIS COMMIT; no local test, target build or hardware validation is claimed.
+
 ## 2026-12-01 — Propagate cascaded MT7620 switch command failures
 
 - `esw_vlan_apply_rules()` ignored every status-returning MT7620 VLAN clear/set operation (base VID and tagged IPTV/INET entries), then continued configuring the MT7530 table. A failed secondary-switch transaction could therefore produce a split-brain VLAN topology while bridge setup reported success. Each clear/set result now stops the operation immediately on failure; the existing bridge rollback path receives the error.

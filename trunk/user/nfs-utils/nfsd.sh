@@ -56,6 +56,18 @@ func_mount_status()
 	esac
 }
 
+# Both reserved mountpoints must remain absent or owned by their expected
+# pseudo-filesystems. UNKNOWN and conflicting rows block NFS stop work.
+func_stop_mount_inventory_valid()
+{
+	func_mount_status /proc/fs/nfsd nfsd nfsd
+	nfsd_mount_status=$?
+	func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs
+	rpc_pipefs_mount_status=$?
+	[ "$nfsd_mount_status" -ne 2 ] &&
+		[ "$rpc_pipefs_mount_status" -ne 2 ]
+}
+
 func_mount_if_needed()
 {
 	mountpoint="$1"
@@ -218,6 +230,11 @@ func_signal_snapshot()
 
 	while IFS=' ' read -r process_pid process_start_time; do
 		[ -n "$process_pid" ] || continue
+		func_stop_mount_inventory_valid || {
+			logger -t "NFS server" "NFS mount inventory changed before process signal (name=$wanted_name pid=$process_pid)"
+			signal_status=1
+			break
+		}
 		func_process_identity_matches "$process_pid" "$wanted_name" "$process_start_time"
 		identity_status=$?
 		case "$identity_status" in
@@ -494,15 +511,10 @@ func_stop()
 {
 	# Do not signal daemons or withdraw exports if either reserved mountpoint
 	# is conflicting or the mount inventory is incomplete.
-	func_mount_status /proc/fs/nfsd nfsd nfsd
-	nfsd_stop_preflight_status=$?
-	func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs
-	rpc_pipefs_stop_preflight_status=$?
-	if [ "$nfsd_stop_preflight_status" -eq 2 ] ||
-	   [ "$rpc_pipefs_stop_preflight_status" -eq 2 ]; then
+	func_stop_mount_inventory_valid || {
 		logger -t "NFS server" "cannot verify reserved NFS mountpoints; refusing stop"
 		return 1
-	fi
+	}
 	func_process_presence rpc.mountd
 	mountd_state=$?
 	func_process_presence nfsd
@@ -523,10 +535,20 @@ func_stop()
 		return 1
 	}
 
+	# Revalidate after PID snapshots and immediately before the first signal.
+	func_stop_mount_inventory_valid || {
+		logger -t "NFS server" "NFS mount inventory changed while preparing stop; refusing daemon signals"
+		return 1
+	}
+
 	# Preserve the legacy signal semantics: TERM for rpc.mountd, SIGINT for
-	# kernel nfsd. Only captured and just-revalidated process identities are hit.
+	# kernel nfsd. Recheck between calls so a changed mount blocks the next.
 	func_signal_snapshot TERM rpc.mountd "$mountd_snapshot" ||
 		logger -t "NFS server" "one or more rpc.mountd TERM signals failed"
+	func_stop_mount_inventory_valid || {
+		logger -t "NFS server" "NFS mount inventory changed during graceful stop; refusing further signals"
+		return 1
+	}
 	func_signal_snapshot 2 nfsd "$nfsd_snapshot" ||
 		logger -t "NFS server" "one or more nfsd SIGINT signals failed"
 
@@ -556,8 +578,16 @@ func_stop()
 			logger -t "NFS server" "cannot snapshot nfsd identities for forced stop"
 			return 1
 		}
+		func_stop_mount_inventory_valid || {
+			logger -t "NFS server" "NFS mount inventory changed before forced stop; refusing SIGKILL"
+			return 1
+		}
 		func_signal_snapshot 9 rpc.mountd "$mountd_snapshot" ||
 			logger -t "NFS server" "one or more rpc.mountd SIGKILL signals failed"
+		func_stop_mount_inventory_valid || {
+			logger -t "NFS server" "NFS mount inventory changed during forced stop; refusing further signals"
+			return 1
+		}
 		func_signal_snapshot 9 nfsd "$nfsd_snapshot" ||
 			logger -t "NFS server" "one or more nfsd SIGKILL signals failed"
 		for i in 1 2 3 ; do
@@ -588,15 +618,10 @@ func_stop()
 	fi
 
 	# Recheck the complete mount inventory immediately before export withdrawal.
-	func_mount_status /proc/fs/nfsd nfsd nfsd
-	nfsd_stop_withdraw_status=$?
-	func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs
-	rpc_pipefs_stop_withdraw_status=$?
-	if [ "$nfsd_stop_withdraw_status" -eq 2 ] ||
-	   [ "$rpc_pipefs_stop_withdraw_status" -eq 2 ]; then
+	func_stop_mount_inventory_valid || {
 		logger -t "NFS server" "NFS mount inventory changed during stop; retaining export state"
 		return 1
-	fi
+	}
 	# etab records exported state. Keep it as recovery evidence on any failure.
 	if [ -f /var/lib/nfs/etab ] ; then
 		/sbin/exportfs -ua || return 1

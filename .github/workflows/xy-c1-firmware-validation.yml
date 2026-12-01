@@ -12,6 +12,7 @@ on:
       - "trunk/user/LPRng/**"
       - "trunk/user/aliyundrive-webdav/**"
       - "trunk/user/nfs-utils/Makefile"
+      - "trunk/user/nfs-utils/nfsd.sh"
       - "trunk/user/nfs-utils/verify_source.sh"
       - "scripts/check_nfs_utils_source_integrity.py"
       - "trunk/user/frp/Makefile"
