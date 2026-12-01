@@ -502,6 +502,7 @@ for file in ca.key ca.crt server.key server.csr; do
 done
 chmod 600 "$SERVER_DIR/ca.key" "$SERVER_DIR/server.key"
 printf 'outside extension sentinel\n' > "$TMP/ext-sentinel"
+rm -f "$TMP/openssl-ext.cnf"
 ln -s "$TMP/ext-sentinel" "$TMP/openssl-ext.cnf"
 : > "$TMP/args.log"
 if run_server; then
