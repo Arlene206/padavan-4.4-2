@@ -10,6 +10,46 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#define PPP_OPTIONS_FILE_MAX_UNLINK_EINTR_RETRIES 8U
+#ifndef PPP_OPTIONS_FILE_UNLINK
+#define PPP_OPTIONS_FILE_UNLINK unlink
+#endif
+
+typedef int (*ppp_options_file_unlink_fn)(const char *);
+
+static inline int
+ppp_options_file_remove_with(const char *path,
+                             ppp_options_file_unlink_fn unlink_fn)
+{
+	unsigned int interruptions = 0;
+	int saved_errno;
+
+	if (!path || !unlink_fn) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (!path[0])
+		return 0;
+
+	for (;;) {
+		if (unlink_fn(path) == 0 || errno == ENOENT)
+			return 0;
+		saved_errno = errno ? errno : EIO;
+		if (saved_errno != EINTR ||
+		    interruptions >= PPP_OPTIONS_FILE_MAX_UNLINK_EINTR_RETRIES) {
+			errno = saved_errno;
+			return -1;
+		}
+		++interruptions;
+	}
+}
+
+static inline int
+ppp_options_file_remove(const char *path)
+{
+	return ppp_options_file_remove_with(path, PPP_OPTIONS_FILE_UNLINK);
+}
+
 /* The directory must never be a symlink, a non-directory or writable by
  * another uid. Repair permissive mode on a root-owned directory in /tmp. */
 static inline int
@@ -157,9 +197,11 @@ ppp_options_file_finish(FILE *fp, const char *path)
 		failed = 1;
 	}
 	if (failed) {
+		int failure_errno = saved_errno ? saved_errno : EIO;
+
 		if (path && path[0])
-			unlink(path);
-		errno = saved_errno ? saved_errno : EIO;
+			(void)ppp_options_file_remove(path);
+		errno = failure_errno;
 		return -1;
 	}
 

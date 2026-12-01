@@ -1,0 +1,66 @@
+name: PPP options file stability
+
+on:
+  push:
+    paths:
+      - ".github/workflows/ppp-options-file-stability.yml"
+      - "trunk/user/rc/src/ppp_options_file.h"
+      - "trunk/user/rc/src/tests/ppp_options_file.c"
+      - "trunk/user/rc/src/vpn_client.c"
+      - "trunk/user/rc/src/vpn_server.c"
+      - "trunk/user/rc/src/usb_modem.c"
+  pull_request:
+    paths:
+      - ".github/workflows/ppp-options-file-stability.yml"
+      - "trunk/user/rc/src/ppp_options_file.h"
+      - "trunk/user/rc/src/tests/ppp_options_file.c"
+      - "trunk/user/rc/src/vpn_client.c"
+      - "trunk/user/rc/src/vpn_server.c"
+      - "trunk/user/rc/src/usb_modem.c"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ppp-options-file-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run PPP options cleanup regressions
+        run: |
+          cc -D_GNU_SOURCE -std=gnu99 -Wall -Wextra -Werror \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/ppp_options_file.c \
+            -o /tmp/ppp-options-file-test
+          /tmp/ppp-options-file-test
+      - name: Verify production callers retain cleanup ownership
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path(".")
+          header = (root / "trunk/user/rc/src/ppp_options_file.h").read_text()
+          client = (root / "trunk/user/rc/src/vpn_client.c").read_text()
+          server = (root / "trunk/user/rc/src/vpn_server.c").read_text()
+          modem = (root / "trunk/user/rc/src/usb_modem.c").read_text()
+          test = (root / "trunk/user/rc/src/tests/ppp_options_file.c").read_text()
+
+          assert "PPP_OPTIONS_FILE_MAX_UNLINK_EINTR_RETRIES" in header
+          assert "ppp_options_file_remove_with" in header
+          assert "unlink_fn(path)" in header
+          finish = header[header.index("ppp_options_file_finish("):]
+          assert "ppp_options_file_remove(path)" in finish
+          for path in ("vpnc_opt",):
+              assert "ppp_options_file_remove(%s)" % path in client
+          for path in ("vpns_opt", "vpns_cfg", "vpns_sec"):
+              assert "ppp_options_file_remove(%s)" % path in server
+          assert "ppp_options_file_remove(call_path)" in modem
+          assert "PPP options cleanup remains pending at '%s'" in client
+          assert "PPP VPN options cleanup remains pending at '%s'" in server
+          assert "PPTP configuration cleanup remains pending at '%s'" in server
+          assert "CHAP secrets cleanup remains pending at '%s'" in server
+          assert "USB modem PPP peer cleanup remains pending at '%s'" in modem
+          assert "ppp_options_test_unlink_eacces_failures = 1U" in test
+          assert "PPP_OPTIONS_FILE_MAX_UNLINK_EINTR_RETRIES + 2U" in test
+          print("PPP options cleanup ownership contract: PASS")
+          PY

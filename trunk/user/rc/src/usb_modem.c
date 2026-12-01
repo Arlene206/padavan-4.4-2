@@ -357,16 +357,26 @@ write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)
 	fprintf(fp, "%s \"/bin/comgt -d /dev/%s -s %s/ppp/3g/%s\"\n", "connect", modem_node, MODEM_SCRIPTS_DIR, connect);
 	fprintf(fp, "%s \"/bin/comgt -d /dev/%s -s %s/ppp/3g/%s\"\n", "disconnect", modem_node, MODEM_SCRIPTS_DIR, "Generic_disconn.scr");
 
-	if (ppp_options_file_finish(fp, call_path) != 0)
+	if (ppp_options_file_finish(fp, call_path) != 0) {
+		int saved_errno = errno ? errno : EIO;
+
+		if (ppp_options_file_remove(call_path) != 0)
+			logmessage(LOGNAME,
+				   "USB modem PPP peer cleanup remains pending at '%s' (errno=%d)",
+				   call_path, errno ? errno : EIO);
+		errno = saved_errno;
 		return 0;
+	}
 
 	return 1;
 
 invalid_credential:
 	saved_errno = errno ? errno : EINVAL;
 	(void)fclose(fp);
-	if (unlink(call_path) != 0 && errno != ENOENT)
-		logmessage(LOGNAME, "cannot remove rejected USB modem PPP peer file (errno=%d)", errno);
+	if (ppp_options_file_remove(call_path) != 0)
+		logmessage(LOGNAME,
+			   "cannot remove rejected USB modem PPP peer file '%s' (errno=%d)",
+			   call_path, errno ? errno : EIO);
 	logmessage(LOGNAME, "refusing unsafe USB modem PPP %s value (errno=%d)",
 		   failed_credential ? failed_credential : "credential", saved_errno);
 	errno = saved_errno;

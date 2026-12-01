@@ -493,7 +493,12 @@ start_vpn_client_locked(void)
 	fprintf(fp, "%s\n", config.pppd_options);
 
 	if (ppp_options_file_finish(fp, vpnc_opt) != 0) {
-		saved_errno = errno ? errno : EIO;
+		int saved_errno = errno ? errno : EIO;
+
+		if (ppp_options_file_remove(vpnc_opt) != 0)
+			logmessage(VPNC_LOG_NAME,
+				   "PPP options cleanup remains pending at '%s' (errno=%d)",
+				   vpnc_opt, errno ? errno : EIO);
 		free(config.pppd_options);
 		logmessage(VPNC_LOG_NAME, "cannot flush or close private PPP options (errno=%d)", saved_errno);
 		errno = saved_errno;

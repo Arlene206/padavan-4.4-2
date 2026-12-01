@@ -433,8 +433,15 @@ gen_vpns_pppd_options(int vpns_type)
 	fprintf(fp, "minunit %d\n", VPN_SERVER_PPP_UNIT);
 
 	if (ppp_options_file_finish(fp, vpns_opt) != 0) {
+		int saved_errno = errno ? errno : EIO;
+
+		if (ppp_options_file_remove(vpns_opt) != 0)
+			logmessage(VPNS_LOG_NAME,
+				   "PPP VPN options cleanup remains pending at '%s' (errno=%d)",
+				   vpns_opt, errno ? errno : EIO);
 		logmessage(VPNS_LOG_NAME, "cannot flush or close PPP VPN options (errno=%d)",
-			   errno ? errno : EIO);
+			   saved_errno);
+		errno = saved_errno;
 		return -1;
 	}
 	if (chmod(vpns_opt, 0644) != 0) {
@@ -739,7 +746,12 @@ start_vpn_server_locked(void)
 		fprintf(fp, "remoteip %s-%u\n", inet_ntoa(pool_in), vp_e);
 
 		if (ppp_options_file_finish(fp, vpns_cfg) != 0) {
-			saved_errno = errno ? errno : EIO;
+			int saved_errno = errno ? errno : EIO;
+
+			if (ppp_options_file_remove(vpns_cfg) != 0)
+				logmessage(VPNS_LOG_NAME,
+					   "PPTP configuration cleanup remains pending at '%s' (errno=%d)",
+					   vpns_cfg, errno ? errno : EIO);
 			logmessage(VPNS_LOG_NAME, "cannot flush or close PPTP configuration (errno=%d)", saved_errno);
 			errno = saved_errno;
 			return -1;
@@ -786,7 +798,12 @@ start_vpn_server_locked(void)
 				acl_addr);
 		}
 		if (ppp_options_file_finish(fp, vpns_sec) != 0) {
-			saved_errno = errno ? errno : EIO;
+			int saved_errno = errno ? errno : EIO;
+
+			if (ppp_options_file_remove(vpns_sec) != 0)
+				logmessage(VPNS_LOG_NAME,
+					   "CHAP secrets cleanup remains pending at '%s' (errno=%d)",
+					   vpns_sec, errno ? errno : EIO);
 			logmessage(VPNS_LOG_NAME, "cannot flush or close private CHAP secrets (errno=%d)", saved_errno);
 			errno = saved_errno;
 			return -1;

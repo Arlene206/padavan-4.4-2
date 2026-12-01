@@ -4,7 +4,29 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <unistd.h>
+static int ppp_options_test_unlink(const char *path);
+static unsigned int ppp_options_test_unlink_eintr_failures;
+static unsigned int ppp_options_test_unlink_eacces_failures;
+static unsigned int ppp_options_test_unlink_calls;
+#define PPP_OPTIONS_FILE_UNLINK ppp_options_test_unlink
 #include "ppp_options_file.h"
+
+static int
+ppp_options_test_unlink(const char *path)
+{
+	++ppp_options_test_unlink_calls;
+	if (ppp_options_test_unlink_eintr_failures != 0U) {
+		--ppp_options_test_unlink_eintr_failures;
+		errno = EINTR;
+		return -1;
+	}
+	if (ppp_options_test_unlink_eacces_failures != 0U) {
+		--ppp_options_test_unlink_eacces_failures;
+		errno = EACCES;
+		return -1;
+	}
+	return unlink(path);
+}
 
 static void
 read_exact(const char *path, const char *expected)
@@ -127,16 +149,34 @@ main(void)
 	assert(ppp_options_file_open(fifo_path) == NULL);
 	assert(lstat(fifo_path, &st) == 0 && S_ISFIFO(st.st_mode));
 
-	/* Failed flush/close must not leave a partial credentials file. */
+	/* Failed flush/close retains the path when the first unlink is denied. */
 	fp = ppp_options_file_open(fail_path);
 	assert(fp != NULL);
 	assert(fputs("partial-secret\n", fp) >= 0);
 	assert(close(fileno(fp)) == 0);
+	ppp_options_test_unlink_eacces_failures = 1U;
 	errno = 0;
 	assert(ppp_options_file_finish(fp, fail_path) == -1);
 	saved_errno = errno;
 	assert(saved_errno != 0);
+	assert(access(fail_path, F_OK) == 0);
+
+	/* A bounded EINTR storm also leaves the caller-owned pathname intact. */
+	ppp_options_test_unlink_calls = 0;
+	ppp_options_test_unlink_eintr_failures =
+		PPP_OPTIONS_FILE_MAX_UNLINK_EINTR_RETRIES + 2U;
+	errno = 0;
+	assert(ppp_options_file_remove(fail_path) == -1);
+	assert(errno == EINTR);
+	assert(ppp_options_test_unlink_calls ==
+	       PPP_OPTIONS_FILE_MAX_UNLINK_EINTR_RETRIES + 1U);
+	assert(access(fail_path, F_OK) == 0);
+
+	/* The caller's retry removes the file; removal is idempotent after ENOENT. */
+	ppp_options_test_unlink_eintr_failures = 0U;
+	assert(ppp_options_file_remove(fail_path) == 0);
 	assert(access(fail_path, F_OK) != 0 && errno == ENOENT);
+	assert(ppp_options_file_remove(fail_path) == 0);
 
 	assert(unlink(callback_path) == 0);
 	assert(unlink(wrong_callback_path) == 0);
