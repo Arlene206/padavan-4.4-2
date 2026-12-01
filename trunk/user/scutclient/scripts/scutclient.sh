@@ -54,44 +54,54 @@ func_load_nvram_config(){
 }
 
 func_credentials_cleanup(){
-	[ -n "$scutclient_credentials_file" ] && rm -f "$scutclient_credentials_file" 2>/dev/null
-	[ -n "$scutclient_credentials_dir" ] && rmdir "$scutclient_credentials_dir" 2>/dev/null
+	[ -n "$scutclient_credentials_dir" ] || return 0
+	[ -d "$scutclient_credentials_dir" ] && [ ! -L "$scutclient_credentials_dir" ] || return 1
+	scutclient_cleanup_mode=$(stat -c '%a' "$scutclient_credentials_dir" 2>/dev/null) || return 1
+	[ "$scutclient_cleanup_mode" = 700 ] || return 1
+	case "$scutclient_credentials_file" in
+		"$scutclient_credentials_dir/credentials") ;;
+		*) return 1 ;;
+	esac
+	if [ -e "$scutclient_credentials_file" ] || [ -L "$scutclient_credentials_file" ]; then
+		[ -f "$scutclient_credentials_file" ] && [ ! -L "$scutclient_credentials_file" ] || return 1
+		rm -f "$scutclient_credentials_file" || return 1
+	fi
+	rmdir "$scutclient_credentials_dir" || return 1
 	scutclient_credentials_file=
 	scutclient_credentials_dir=
+	return 0
 }
 
 func_credentials_create(){
 	scutclient_credentials_dir=
 	scutclient_credentials_file=
-	# Empty values are valid legacy NVRAM results; keep the prior CLI behavior
-	# while transporting both fields through the private one-shot file.
 	scutclient_lf='
 '
 	scutclient_cr=$(printf '\r')
 	case "$scutclient_username_value$scutclient_password_value" in
-		*"$scutclient_lf"*|*"$scutclient_cr"*)
-			func_log "SCUTClient credentials contain a line break"
-			return 1
-			;;
+		*"$scutclient_lf"*|*"$scutclient_cr"*) func_log "SCUTClient credentials contain a line break"; return 1 ;;
 	esac
-
-	scutclient_old_umask=$(umask)
-	umask 077 || return 1
-	trap 'func_credentials_cleanup' 0
-	trap 'func_credentials_cleanup; exit 1' HUP INT TERM
 	scutclient_tmp_root=${TMPDIR:-/tmp}
-	case "$scutclient_tmp_root" in
-		/*) ;;
-		*) scutclient_tmp_root=/tmp ;;
-	esac
+	case "$scutclient_tmp_root" in /*) ;; *) scutclient_tmp_root=/tmp ;; esac
 	if [ ! -d "$scutclient_tmp_root" ] || [ -L "$scutclient_tmp_root" ]; then
-		umask "$scutclient_old_umask"
 		func_log "Cannot use private SCUTClient temporary directory"
 		return 1
 	fi
+	scutclient_tmp_root_mode=$(stat -c '%a' "$scutclient_tmp_root" 2>/dev/null) || return 1
+	case "$scutclient_tmp_root_mode" in ''|*[!0-7]*) return 1 ;; esac
+	scutclient_tmp_root_mode_value=$((0$scutclient_tmp_root_mode))
+	if [ $((scutclient_tmp_root_mode_value & 0022)) -ne 0 ] &&
+	   [ $((scutclient_tmp_root_mode_value & 01000)) -eq 0 ]; then
+		func_log "Refusing shared writable SCUTClient temporary directory without sticky bit"
+		return 1
+	fi
+	scutclient_old_umask=$(umask) || return 1
+	umask 077 || return 1
+	trap 'func_credentials_cleanup' 0
+	trap 'func_credentials_cleanup; exit 1' HUP INT TERM
 	scutclient_tmp_attempt=0
 	while [ "$scutclient_tmp_attempt" -lt 64 ]; do
-		scutclient_tmp_candidate="$scutclient_tmp_root/scutclient-auth.$$.$scutclient_tmp_attempt"
+		scutclient_tmp_candidate="$scutclient_tmp_root/.scutclient-auth.$$.$scutclient_tmp_attempt"
 		if mkdir "$scutclient_tmp_candidate" 2>/dev/null; then
 			scutclient_credentials_dir=$scutclient_tmp_candidate
 			break
@@ -99,28 +109,30 @@ func_credentials_create(){
 		scutclient_tmp_attempt=$((scutclient_tmp_attempt + 1))
 	done
 	if [ -z "$scutclient_credentials_dir" ]; then
-		umask "$scutclient_old_umask"
+		umask "$scutclient_old_umask" || :
 		func_log "Cannot create private SCUTClient credential directory"
 		return 1
 	fi
 	if ! chmod 700 "$scutclient_credentials_dir"; then
-		umask "$scutclient_old_umask"
+		umask "$scutclient_old_umask" || :
 		func_log "Cannot secure private SCUTClient credential directory"
 		return 1
 	fi
+	scutclient_credentials_dir_mode=$(stat -c '%a' "$scutclient_credentials_dir" 2>/dev/null) || return 1
+	[ "$scutclient_credentials_dir_mode" = 700 ] || return 1
 	scutclient_credentials_file="$scutclient_credentials_dir/credentials"
 	if ! (set -C; : > "$scutclient_credentials_file") 2>/dev/null; then
-		umask "$scutclient_old_umask"
+		umask "$scutclient_old_umask" || :
 		func_log "Cannot create private SCUTClient credential file"
 		return 1
 	fi
 	if ! chmod 600 "$scutclient_credentials_file" ||
 	   ! printf 'username=%s\npassword=%s\n' "$scutclient_username_value" "$scutclient_password_value" > "$scutclient_credentials_file"; then
-		umask "$scutclient_old_umask"
+		umask "$scutclient_old_umask" || :
 		func_log "Cannot publish private SCUTClient credentials"
 		return 1
 	fi
-	umask "$scutclient_old_umask"
+	umask "$scutclient_old_umask" || return 1
 	return 0
 }
 
@@ -203,11 +215,21 @@ func_start(){
 			fi
 			return 1
 		fi
-		func_credentials_cleanup
-		trap - 0 HUP INT TERM
-		echo "[  OK  ]"
-		func_log "Daemon is started and consumed its private credentials"
-		return 0
+		if func_credentials_cleanup; then
+			trap - 0 HUP INT TERM
+			echo "[  OK  ]"
+			func_log "Daemon is started and consumed its private credentials"
+			return 0
+		fi
+		echo "[FAILED]"
+		func_log "Daemon started but private credential staging cleanup failed"
+		if pl_stop_named "$scutclient_exec" 3 2; then
+			func_log "Credential-cleanup rollback confirmed process absent"
+		else
+			rollback_status=$?
+			func_log "Credential-cleanup rollback incomplete (status=$rollback_status)"
+		fi
+		return 1
 	else
 		launch_status=$?
 		echo "[FAILED]"

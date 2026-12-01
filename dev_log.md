@@ -1,3 +1,11 @@
+## 2026-12-01 — Harden SCUTClient MKTEMP-free private staging and repair exact-head regressions
+
+- Parent SHA `edcb7658268d5ed2b122759d07abff000fb160fb` removed the optional BusyBox `mktemp` dependency, but exact-head tests exposed that the failure stub also broke MentoHUST's independent temp-file path, the auth-status script lacked its executable bit, and the legacy-wrapper checker still expected the removed SCUTClient command.
+- This follow-up scopes the stub to SCUT tests, fixes literal-escaped shell-variable expansion, validates sticky shared-parent permissions, preserves same-directory atomic status rename, and makes credential cleanup failure trigger checked process rollback.
+- Static contracts now verify bounded exclusive staging and no-MKTEMP runtime paths; XY-C1 is also triggered by status-hook changes. Exact-head Process/SCUT/legacy-wrapper/AI and firmware Build/TRX/artifact results are pending; hardware L4 is not claimed.
+
+---
+
 ## 2026-12-01 — Align ttyd lifecycle regression with PID-scoped signals
 
 - The exact Process umbrella run #46721814863 on parent `12e2b4b4e69379ab62e7aaee54ce9d7ab5b957ad` passed all steps through the ttyd check, then failed because its old test double expected name-wide `killall` and lacked the synthetic `/proc/123/stat` identity required by the new `pl_stop_named()`.

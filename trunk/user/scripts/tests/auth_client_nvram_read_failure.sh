@@ -229,14 +229,16 @@ if sh "$SCUT_STATUS_SOURCE" 1; then fail "status writer replaced a directory"; e
 [ "$status" -eq 1 ] || fail "directory status target returned $status"
 [ -d "$SCUTCLIENT_STATUS_FILE" ] || fail "status writer damaged directory target"
 
-for credential_dir in "$TEST_ROOT/storage"/scutclient-auth.*; do
+for credential_dir in "$TEST_ROOT/storage"/.scutclient-auth.*; do
 	[ ! -d "$credential_dir" ] || fail "SCUT credential staging directory leaked"
 done
-for status_stage in "$TEST_ROOT/storage"/scutclient_status.tmp.*; do
+for status_stage in "$TEST_ROOT/storage"/.scutclient-status.*; do
 	[ ! -e "$status_stage" ] && [ ! -L "$status_stage" ] || fail "status staging file leaked"
 done
-[ ! -s "$MKTEMP_LOG" ] || fail "production authentication scripts invoked disabled mktemp"
-
+[ ! -s "$MKTEMP_LOG" ] || fail "SCUTClient production scripts invoked disabled mktemp"
+# MentoHUST separately uses mktemp; restore its normal host applet after all
+# SCUTClient paths have been checked with the deliberately failing stub.
+rm -f "$TEST_ROOT/bin/mktemp"
 
 NVRAM_FAIL_KEY=wan_ifname
 export NVRAM_FAIL_KEY

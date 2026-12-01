@@ -527,6 +527,7 @@ on:
       - "trunk/user/ralinkiappd/iappd.sh"
       - "trunk/user/ralinkiappd/src/**"
       - "trunk/user/scutclient/scripts/scutclient.sh"
+      - "trunk/user/scutclient/scripts/scutclient_status_file.sh"
       - "trunk/user/scutclient/Makefile"
       - "trunk/user/scutclient/patches/**"
       - "trunk/user/scutclient/scripts/scutclient_watchcat.sh"

@@ -120,11 +120,13 @@
 
 ## Active task
 
-### P1 — Complete exact-head validation of PID-scoped shared process stopping
+### P1 — Complete the SCUTClient disabled-MKTEMP compatibility fix and exact-head validation
 
-- `pl_stop_named()` freezes the original PID + `/proc/PID/stat` start-time snapshot, rechecks executable comm/start time before each PID-scoped TERM/KILL, and never escalates to a replacement PID.
-- Process inventory #46722781559 passed on parent `703e0c4b078d2ea194ae7f565e11eef1009ca049`; AI handoff #46722781394 also passed. Process umbrella #46721814863 first failed because the ttyd test still mocked name-wide `killall`; the adapted PID-scoped fixture then failed #46722781254 because its synthetic stat records had only 19 fields after the command name instead of the required 20 (Linux fields 3–22), so the real helper correctly returned UNKNOWN.
-- THIS COMMIT corrects all three synthetic records to include the complete field-22 start time. Exact-head Process umbrella/inventory and AI checks are pending; no hardware L4 claim.
+- Parent production SHA `edcb7658268d5ed2b122759d07abff000fb160fb` replaced SCUTClient and status-hook runtime `mktemp` calls with exclusive bounded temporary-object creation. Exact-head CI exposed three follow-up defects:
+  - Process umbrella #46723881988: the MKTEMP failure stub remained in global PATH and broke MentoHUST's separate regression, which legitimately uses its own `mktemp`.
+  - SCUT watchdog #46723882392: `scutclient_status_file.sh` was mode 0644 although the hook and test invoke it directly.
+  - Legacy-wrapper #46723881874: the source checker still required the removed SCUTClient `mktemp -d` expression.
+- THIS COMMIT scopes the stub to SCUT coverage, fixes escaped shell-variable expansion in both staging paths, validates sticky-parent permissions, makes credential cleanup fail closed with process rollback, updates the static checker, and makes the status hook executable. Process inventory #46723881805 and AI handoff #46723882248 passed on the parent SHA; XY-C1 #46723881796 was still in progress. Hardware L4 is not claimed.
 
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
@@ -193,10 +195,10 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process lifecycle umbrella and inventory Actions for the corrected ttyd procfs fixtures; investigate any new failure using the job log.
-2. Confirm the fixtures contain 20 fields after `)` (Linux `/proc/PID/stat` fields 3–22) and that the wrapper still sources the real helper and injects only PID-scoped signals.
-3. Continue the next independent P1 roadmap item while checks are pending; SCUTClient credential/status staging still invokes BusyBox `mktemp` although the XY-C1 board disables `CONFIG_MKTEMP`.
-4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. PID 1 mdev L3 remains verified on `b51fedea960d839c8e1dc107ab5ac21b47fce568`; physical hardware L4 is unverified.
+1. Inspect exact-head Process lifecycle, SCUT watchdog, legacy-wrapper and AI handoff Actions for this fix. Read failed job logs and repair the actual cause.
+2. Require XY-C1 Build, TRX verification and artifact upload on the same production-input SHA before claiming L3. Hardware L4 remains unverified.
+3. Revisit PID-scoped ttyd regression correction `d3656cb83b291e799a75547f367c2024089667f6`: Process inventory passed, but Process umbrella #46723226774 failed; inspect its exact log and close it without weakening PID identity checks.
+4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 
 ## Mandatory handoff checkpoint
 

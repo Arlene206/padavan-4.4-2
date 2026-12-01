@@ -84,12 +84,10 @@ credentials_source = (ROOT / "trunk/user/scutclient/patches/scutclient_credentia
 credentials_patch = (ROOT / "trunk/user/scutclient/patches/0001-private-credentials-file.patch").read_text()
 scutclient_makefile = (ROOT / "trunk/user/scutclient/Makefile").read_text()
 for token in (
-    'scutclient_tmp_root=${TMPDIR:-/tmp}',
-    "scutclient_tmp_attempt=0",
-    'scutclient_tmp_candidate="$scutclient_tmp_root/scutclient-auth.$$.$scutclient_tmp_attempt"',
+    'scutclient_tmp_candidate="$scutclient_tmp_root/.scutclient-auth.$$.$scutclient_tmp_attempt"',
     'if mkdir "$scutclient_tmp_candidate" 2>/dev/null; then',
-    'scutclient_credentials_file="$scutclient_credentials_dir/credentials"',
-    '(set -C; : > "$scutclient_credentials_file") 2>/dev/null',
+    'if [ $((scutclient_tmp_root_mode_value & 0022)) -ne 0 ] &&',
+    'if ! (set -C; : > "$scutclient_credentials_file") 2>/dev/null; then',
     'chmod 700 "$scutclient_credentials_dir"',
     'chmod 600 "$scutclient_credentials_file"',
     'printf \'username=%s\\npassword=%s\\n\'',
@@ -100,6 +98,21 @@ for token in (
 ):
     if token not in scutclient:
         raise SystemExit(f"SCUTClient credential security: FAIL: missing wrapper contract {token}")
+if "mktemp" in scutclient:
+    raise SystemExit("SCUTClient credential security: FAIL: runtime still depends on disabled mktemp")
+
+status_writer = (ROOT / "trunk/user/scutclient/scripts/scutclient_status_file.sh").read_text()
+for token in (
+    'tmp_candidate="$status_dir/.scutclient-status.$$.$tmp_attempt"',
+    'if (set -C; : > "$tmp_candidate") 2>/dev/null; then',
+    'mv -f "$tmp_file" "$status_file"',
+    'chmod 600 "$tmp_file"',
+):
+    if token not in status_writer:
+        raise SystemExit(f"SCUTClient status publisher: FAIL: missing atomic private staging contract {token}")
+if "mktemp" in status_writer:
+    raise SystemExit("SCUTClient status publisher: FAIL: runtime still depends on disabled mktemp")
+
 if '-u "$scutclient_username_value" -p "$scutclient_password_value"' in scutclient:
     raise SystemExit("SCUTClient credential security: FAIL: plaintext credentials remain in process argv")
 if "mktemp" in scutclient:
