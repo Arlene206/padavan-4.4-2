@@ -1,3 +1,11 @@
+## 2026-12-01 — Keep OpenSSH malformed-stat tests on the current UID
+
+- The first dynamic-owner test correction still reset the fixture to UID 0 before the malformed-stat case and fresh-directory test. On non-root runners this could mask invalid-mode parsing with an owner mismatch and make the final create/recheck fail.
+- Restore the actual `id -u` before the malformed-stat case and emit that same UID with the intentionally invalid octal mode `888`. This independently exercises malformed mode rejection and allows the later fresh-create check to pass on host runners.
+- No production source change. Exact Actions on the preceding OpenSSH UID fix pending; rerun after this test correction. Hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Match OpenSSH storage ownership to the effective service UID in host tests
 
 - Exact Process run #46641387578 on `1483ff0999a83376999463e9e5b30e5045a9b4e1` passed every preceding regression but failed `check_optional_app_start_status.py` at the successful generated-key startup fixture. The new check required literal UID 0, while that host-only fixture runs the script as the non-root Actions runner and creates its temporary storage directory under that UID.

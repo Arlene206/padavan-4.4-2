@@ -274,7 +274,7 @@ if func_storage_dir_check; then
 	echo "accepted host-key storage owned by a different UID" >&2
 	exit 1
 fi
-SSHD_STORAGE_TEST_OWNER=0
+SSHD_STORAGE_TEST_OWNER=$(id -u)
 
 # Stat failure and malformed metadata are UNKNOWN, not trusted state.
 SSHD_STORAGE_TEST_STAT_FAIL=1
@@ -286,7 +286,7 @@ SSHD_STORAGE_TEST_STAT_FAIL=0
 stat()
 {
 	if [ "$1" = "-c" ] && [ "$2" = "%u:%a" ] && [ "$3" = "$dir_storage" ]; then
-		printf '0:888\n'
+		printf '%s:888\n' "$SSHD_STORAGE_TEST_OWNER"
 		return 0
 	fi
 	command stat "$@"
