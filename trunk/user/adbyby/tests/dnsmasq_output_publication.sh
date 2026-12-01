@@ -35,6 +35,46 @@ anti_ad() { return 0; }
 logger() { :; }
 fail() { echo "Adbyby dnsmasq publication regression: FAIL: $*" >&2; exit 1; }
 
+# The production image does not install this optional applet. Any runtime
+# reference to it must fail the regression rather than silently use the host one.
+mktemp()
+{
+	echo "mktemp unavailable regression: unexpected invocation" >&2
+	return 127
+}
+
+saved_umask=$(umask)
+umask 0027 || fail "could not set allocator test umask"
+stage_prefix="$ADBYBY_DNSMASQ_AD_DIR/.adbyby-config.$$"
+stage_sentinel="$test_root/stage-sentinel"
+printf 'private-stage-sentinel\n' > "$stage_sentinel"
+ln -s "$stage_sentinel" "$stage_prefix.0" || fail "could not create allocator symlink collision"
+mkdir "$stage_prefix.1" || fail "could not create allocator directory collision"
+adbyby_create_private_stage_dir "$ADBYBY_DNSMASQ_AD_DIR" .adbyby-config || fail "stage allocator did not skip symlink/directory collisions"
+[ "$ADBYBY_PRIVATE_STAGE_DIR" = "$stage_prefix.2" ] || fail "stage allocator did not select the first free collision slot"
+[ "$(stat -c %a "$ADBYBY_PRIVATE_STAGE_DIR")" = 700 ] || fail "stage directory is not mode 0700"
+[ "$(umask)" = 0027 ] || fail "stage allocator did not restore the caller umask"
+adbyby_discard_private_stage_dir "$ADBYBY_PRIVATE_STAGE_DIR" || fail "stage allocator directory cleanup failed"
+rm -f "$stage_prefix.0"
+rmdir "$stage_prefix.1"
+
+exhaustion_prefix="$ADBYBY_DNSMASQ_AD_DIR/.stage-exhaustion.$$"
+stage_attempt=0
+while [ "$stage_attempt" -lt 32 ]; do
+	mkdir "$exhaustion_prefix.$stage_attempt" || fail "could not prepare bounded-collision fixture"
+	stage_attempt=$((stage_attempt + 1))
+done
+if adbyby_create_private_stage_dir "$ADBYBY_DNSMASQ_AD_DIR" .stage-exhaustion; then
+	fail "stage allocator exceeded its bounded collision budget"
+fi
+[ "$(umask)" = 0027 ] || fail "stage allocator did not restore umask after exhaustion"
+stage_attempt=0
+while [ "$stage_attempt" -lt 32 ]; do
+	rmdir "$exhaustion_prefix.$stage_attempt" || fail "could not remove bounded-collision fixture"
+	stage_attempt=$((stage_attempt + 1))
+done
+umask "$saved_umask" || fail "could not restore original test umask"
+
 add_dns || fail "valid DNSMasq configuration was not published"
 grep -qx 'ipset=/ads.example/adbyby_esc' "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc" || fail "escaped-domain rule is wrong"
 grep -qx 'address=/tracker.example/0.0.0.0' "$ADBYBY_DNSMASQ_AD_DIR/07-dnsmasq.black" || fail "blacklist rule is wrong"
@@ -43,6 +83,8 @@ grep -qx 'address=/api.amemv.com/0.0.0.0' "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.dou
 grep -qx 'ipset=/wan.example/adbyby_wan' "$WAN_FILE" || fail "WAN-domain rule is wrong"
 grep -qx "conf-dir=$ADBYBY_DNSMASQ_AD_DIR" "$ADBYBY_HOSTS_CONFIG_FILE" || fail "managed include is missing"
 grep -qx 'server=1.1.1.1' "$ADBYBY_HOSTS_CONFIG_FILE" || fail "unrelated DNSMasq config was lost"
+[ "$(stat -c %a "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc")" = 644 ] || fail "published dnsmasq fragment mode changed"
+[ "$(stat -c %a "$ADBYBY_HOSTS_CONFIG_FILE")" = 644 ] || fail "published dnsmasq include mode changed"
 
 # Exercise the actual per-client Plus+ caller while global mode is different.
 adbyby_static_ip_rules_count=1
@@ -125,5 +167,8 @@ unset -f mv
 for stage in "$ADBYBY_DNSMASQ_AD_DIR"/.adbyby-config.*; do
 	[ ! -e "$stage" ] && [ ! -L "$stage" ] || fail "private dnsmasq stage was not cleaned"
 done
+for stage in "$test_root"/.adbyby-dnsmasq.*; do
+	[ ! -e "$stage" ] && [ ! -L "$stage" ] || fail "private top-level config stage was not cleaned"
+done
 
-echo "Adbyby DNSMasq symlink/hard-link-safe fragment and include publication: PASS"
+echo "Adbyby DNSMasq symlink/hard-link-safe publication without mktemp: PASS"

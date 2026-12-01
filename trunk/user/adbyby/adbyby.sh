@@ -678,6 +678,56 @@ adbyby_rules_cache_is_usable()
 }
 
 # Restore both rule files after an interrupted two-file publication.
+# Allocate private staging directories with exclusive mkdir. The target
+# BusyBox build deliberately omits optional temporary-file applets, so runtime
+# staging must depend only on the base shell and filesystem primitives.
+adbyby_create_private_stage_dir()
+{
+	adbyby_stage_parent="$1"
+	adbyby_stage_prefix="$2"
+	ADBYBY_PRIVATE_STAGE_DIR=""
+	[ -n "$adbyby_stage_parent" ] && [ -n "$adbyby_stage_prefix" ] || return 1
+	case "$adbyby_stage_prefix" in
+		.|..|*/*|*[!a-zA-Z0-9._-]*) return 1 ;;
+	esac
+	[ -d "$adbyby_stage_parent" ] && [ ! -L "$adbyby_stage_parent" ] || return 1
+	adbyby_stage_saved_umask=$(umask) || return 1
+	umask 077 || return 1
+	adbyby_stage_attempt=0
+	while [ "$adbyby_stage_attempt" -lt 32 ]; do
+		adbyby_stage_candidate="$adbyby_stage_parent/$adbyby_stage_prefix.$$.$adbyby_stage_attempt"
+		if mkdir "$adbyby_stage_candidate" 2>/dev/null; then
+			if chmod 0700 "$adbyby_stage_candidate"; then
+				ADBYBY_PRIVATE_STAGE_DIR="$adbyby_stage_candidate"
+				if umask "$adbyby_stage_saved_umask"; then return 0; fi
+				rmdir "$adbyby_stage_candidate" 2>/dev/null || :
+				ADBYBY_PRIVATE_STAGE_DIR=""
+				return 1
+			fi
+			rmdir "$adbyby_stage_candidate" 2>/dev/null || :
+			umask "$adbyby_stage_saved_umask" || return 1
+			return 1
+		fi
+		if [ -e "$adbyby_stage_candidate" ] || [ -L "$adbyby_stage_candidate" ]; then
+			adbyby_stage_attempt=$((adbyby_stage_attempt + 1))
+			continue
+		fi
+		umask "$adbyby_stage_saved_umask" || return 1
+		return 1
+	done
+	umask "$adbyby_stage_saved_umask" || return 1
+	return 1
+}
+
+adbyby_discard_private_stage_dir()
+{
+	[ -n "$1" ] || return 0
+	rm -rf "$1" || return $?
+	if [ "$ADBYBY_PRIVATE_STAGE_DIR" = "$1" ]; then
+		ADBYBY_PRIVATE_STAGE_DIR=""
+	fi
+}
+
 adbyby_restore_managed_rule_file()
 {
 	local adbyby_restore_name="$1"
@@ -686,6 +736,7 @@ adbyby_restore_managed_rule_file()
 	local adbyby_restore_target=""
 	local adbyby_restore_backup=""
 	local adbyby_restore_tmp=""
+	local adbyby_restore_stage_dir=""
 
 	case "$adbyby_restore_name" in
 		lazy|video) ;;
@@ -702,15 +753,22 @@ adbyby_restore_managed_rule_file()
 		if [ -e "$adbyby_restore_target" ] || [ -L "$adbyby_restore_target" ]; then
 			[ -f "$adbyby_restore_target" ] && [ ! -L "$adbyby_restore_target" ] || return 1
 		fi
-		adbyby_restore_tmp=$(mktemp "$DATA_PATH/.$adbyby_restore_name.restore.XXXXXX") || return 1
+		adbyby_create_private_stage_dir "$DATA_PATH" ".$adbyby_restore_name.restore" || return 1
+		adbyby_restore_stage_dir="$ADBYBY_PRIVATE_STAGE_DIR"
+		adbyby_restore_tmp="$adbyby_restore_stage_dir/restore"
+		: > "$adbyby_restore_tmp" || {
+			adbyby_discard_private_stage_dir "$adbyby_restore_stage_dir" || :
+			return 1
+		}
 		if ! cp -p "$adbyby_restore_backup" "$adbyby_restore_tmp"; then
-			rm -f "$adbyby_restore_tmp"
+			adbyby_discard_private_stage_dir "$adbyby_restore_stage_dir" || :
 			return 1
 		fi
 		if ! mv -f "$adbyby_restore_tmp" "$adbyby_restore_target"; then
-			rm -f "$adbyby_restore_tmp"
+			adbyby_discard_private_stage_dir "$adbyby_restore_stage_dir" || :
 			return 1
 		fi
+		adbyby_discard_private_stage_dir "$adbyby_restore_stage_dir" || return 1
 	else
 		if [ -e "$adbyby_restore_target" ] || [ -L "$adbyby_restore_target" ]; then
 			[ -f "$adbyby_restore_target" ] && [ ! -L "$adbyby_restore_target" ] || return 1
@@ -786,7 +844,8 @@ adbyby_refresh_managed_rules()
 		fi
 	done
 
-	adbyby_stage_dir=$(mktemp -d /tmp/adbyby-rules.XXXXXX) || return 1
+	adbyby_create_private_stage_dir /tmp adbyby-rules || return 1
+	adbyby_stage_dir="$ADBYBY_PRIVATE_STAGE_DIR"
 	adbyby_keep_stage=0
 	trap '
 		if [ -e "$DATA_PATH/.rules-transaction" ] || [ -L "$DATA_PATH/.rules-transaction" ]; then
@@ -919,7 +978,8 @@ adbyby_prepare_user_rules_transaction()
 		[ -f "$DATA_PATH/user.txt" ] && [ ! -L "$DATA_PATH/user.txt" ] || return 1
 	fi
 
-	adbyby_user_stage_dir=$(mktemp -d /tmp/adbyby-user-rules.XXXXXX) || return 1
+	adbyby_create_private_stage_dir /tmp adbyby-user-rules || return 1
+	adbyby_user_stage_dir="$ADBYBY_PRIVATE_STAGE_DIR"
 	trap 'rm -rf "$adbyby_user_stage_dir"' 0
 	trap 'exit 1' HUP INT TERM
 	: > "$adbyby_user_stage_dir/user.next" || return 1
@@ -1059,13 +1119,32 @@ del_cron()
 
 adbyby_cleanup_blockip_stage()
 {
+	adbyby_blockip_cleanup_status=0
 	if [ -n "$adbyby_blockip_file" ]; then
-		rm -f "$adbyby_blockip_file"
-		adbyby_blockip_file=""
+		if rm -f "$adbyby_blockip_file"; then
+			adbyby_blockip_file=""
+		else
+			adbyby_blockip_cleanup_status=$?
+		fi
 	fi
 	if [ -n "$adbyby_blockip_set" ]; then
-		ipset -! destroy "$adbyby_blockip_set" >/dev/null 2>&1
+		if ipset -! destroy "$adbyby_blockip_set" >/dev/null 2>&1; then
+			adbyby_blockip_set=""
+		else
+			adbyby_blockip_cleanup_step_status=$?
+			[ "$adbyby_blockip_cleanup_status" -ne 0 ] || adbyby_blockip_cleanup_status=$adbyby_blockip_cleanup_step_status
+		fi
 	fi
+	if [ -n "$adbyby_blockip_stage_dir" ] && [ -z "$adbyby_blockip_set" ]; then
+		if rm -rf "$adbyby_blockip_stage_dir"; then
+			if [ "$ADBYBY_PRIVATE_STAGE_DIR" = "$adbyby_blockip_stage_dir" ]; then ADBYBY_PRIVATE_STAGE_DIR=""; fi
+			adbyby_blockip_stage_dir=""
+		else
+			adbyby_blockip_cleanup_step_status=$?
+			[ "$adbyby_blockip_cleanup_status" -ne 0 ] || adbyby_blockip_cleanup_status=$adbyby_blockip_cleanup_step_status
+		fi
+	fi
+	return "$adbyby_blockip_cleanup_status"
 }
 
 # Build a complete replacement off-line, then atomically exchange the set
@@ -1074,13 +1153,21 @@ adbyby_cleanup_blockip_stage()
 adbyby_refresh_blockip_set()
 {
 	adbyby_blockip_set=""
-	adbyby_blockip_file=$(mktemp /tmp/adbyby-blockip.XXXXXX) || return 1
-	adbyby_blockip_set=$(basename "$adbyby_blockip_file" | sed 's/^adbyby-blockip\./adbyby_/') || {
-		rm -f "$adbyby_blockip_file"
+	adbyby_blockip_file=""
+	adbyby_blockip_stage_dir=""
+	adbyby_create_private_stage_dir /tmp adbyby-blockip || return 1
+	adbyby_blockip_stage_dir="$ADBYBY_PRIVATE_STAGE_DIR"
+	adbyby_blockip_file="$adbyby_blockip_stage_dir/blockip.restore"
+	: > "$adbyby_blockip_file" || {
+		adbyby_cleanup_blockip_stage || :
+		return 1
+	}
+	adbyby_blockip_set=$(basename "$adbyby_blockip_stage_dir" | sed 's/-/_/g; s/\./_/g') || {
+		adbyby_cleanup_blockip_stage || :
 		return 1
 	}
 	[ -n "$adbyby_blockip_set" ] || {
-		rm -f "$adbyby_blockip_file"
+		adbyby_cleanup_blockip_stage || :
 		return 1
 	}
 	if ! chmod 600 "$adbyby_blockip_file" ||
@@ -1112,14 +1199,25 @@ adbyby_refresh_blockip_set()
 		# The staging name now owns the old, unreferenced set.
 		if ! ipset destroy "$adbyby_blockip_set"; then
 			logger -t "adbyby" "blockip已刷新，但旧集合清理失败：$adbyby_blockip_set"
+			# Keep the private stage directory so a later refresh cannot reuse
+			# an ipset name whose previous destroy failed.
+			adbyby_blockip_stage_dir=""
+			return 0
 		fi
+		adbyby_blockip_set=""
 	else
 		# Cold boot: no stable set exists yet, so publish the complete staged set.
 		if ! ipset rename "$adbyby_blockip_set" blockip; then
 			adbyby_cleanup_blockip_stage
 			return 1
 		fi
+		adbyby_blockip_set=""
 	fi
+	if ! adbyby_discard_private_stage_dir "$adbyby_blockip_stage_dir"; then
+		logger -t "adbyby" "blockip私有暂存目录清理失败。"
+		return 1
+	fi
+	adbyby_blockip_stage_dir=""
 	return 0
 }
 
@@ -1251,7 +1349,8 @@ adbyby_publish_dnsmasq_stage()
 adbyby_discard_dnsmasq_stage()
 {
 	[ -n "$1" ] || return 0
-	rm -rf "$1"
+	rm -rf "$1" || return $?
+	if [ "$ADBYBY_PRIVATE_STAGE_DIR" = "$1" ]; then ADBYBY_PRIVATE_STAGE_DIR=""; fi
 }
 
 # Per-client Plus+ routing needs the WAN ipset fragment even when global
@@ -1262,7 +1361,8 @@ adbyby_publish_wan_dnsmasq_fragment()
 	[ -d "$ADBYBY_DNSMASQ_AD_DIR" ] && [ ! -L "$ADBYBY_DNSMASQ_AD_DIR" ] || return 1
 	[ -f "$PROG_PATH/adhost.conf" ] && [ ! -L "$PROG_PATH/adhost.conf" ] || return 1
 	adbyby_dnsmasq_output_is_replaceable "$WAN_FILE" || return 1
-	adbyby_wan_stage_dir=$(mktemp -d "$ADBYBY_DNSMASQ_AD_DIR/.adbyby-config.XXXXXX") || return 1
+	adbyby_create_private_stage_dir "$ADBYBY_DNSMASQ_AD_DIR" .adbyby-config || return 1
+	adbyby_wan_stage_dir="$ADBYBY_PRIVATE_STAGE_DIR"
 if ! awk '!/^$/&&!/^#/{printf("ipset=/%s/'"adbyby_wan"'\n",$0)}' "$PROG_PATH/adhost.conf" > "$adbyby_wan_stage_dir/03-adbyby-ipset.conf"; then
 		adbyby_discard_dnsmasq_stage "$adbyby_wan_stage_dir" || logger -t "adbyby" "无法清理WAN规则暂存目录。"
 		return 1
@@ -1320,7 +1420,8 @@ add_dns()
 		return 1
 	}
 
-	adbyby_dnsmasq_stage_dir=$(mktemp -d "$ADBYBY_DNSMASQ_AD_DIR/.adbyby-config.XXXXXX") || return 1
+	adbyby_create_private_stage_dir "$ADBYBY_DNSMASQ_AD_DIR" .adbyby-config || return 1
+	adbyby_dnsmasq_stage_dir="$ADBYBY_PRIVATE_STAGE_DIR"
 	if ! awk '!/^$/&&!/^#/{printf("ipset=/%s/'"adbyby_esc"'\n",$0)}' "$PROG_PATH/adesc.conf" > "$adbyby_dnsmasq_stage_dir/06-dnsmasq.esc"; then
 		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
 		return 1
@@ -1388,18 +1489,29 @@ add_dns()
 		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
 		return 1
 	}
-	adbyby_dnsmasq_hosts_stage=$(mktemp "$adbyby_dnsmasq_hosts_dir/.adbyby-dnsmasq.XXXXXX") || {
+	adbyby_create_private_stage_dir "$adbyby_dnsmasq_hosts_dir" .adbyby-dnsmasq || {
+		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
+		return 1
+	}
+	adbyby_dnsmasq_hosts_stage_dir="$ADBYBY_PRIVATE_STAGE_DIR"
+	adbyby_dnsmasq_hosts_stage="$adbyby_dnsmasq_hosts_stage_dir/dnsmasq.conf"
+	: > "$adbyby_dnsmasq_hosts_stage" || {
+		adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || :
 		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
 		return 1
 	}
 	if ! sed '/dnsmasq-adbyby/d' "$ADBYBY_HOSTS_CONFIG_FILE" > "$adbyby_dnsmasq_hosts_stage" ||
 	   ! printf '%s\n' "conf-dir=$ADBYBY_DNSMASQ_AD_DIR" >> "$adbyby_dnsmasq_hosts_stage" ||
 	   ! adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_hosts_stage" "$ADBYBY_HOSTS_CONFIG_FILE"; then
-		rm -f "$adbyby_dnsmasq_hosts_stage" || logger -t "adbyby" "无法清理dnsmasq主配置暂存文件。"
+		adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || logger -t "adbyby" "无法清理dnsmasq主配置暂存目录。"
 		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
 		logger -t "adbyby" "发布Adbyby dnsmasq入口失败。"
 		return 1
 	fi
+	adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || {
+		logger -t "adbyby" "无法清理dnsmasq主配置暂存目录。"
+		return 1
+	}
 	adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || {
 		logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
 		return 1
@@ -1723,7 +1835,8 @@ adbyby_prepare_anti_ad_transaction()
 		[ -f "$adbyby_anti_ad_file" ] && [ ! -L "$adbyby_anti_ad_file" ] || return 1
 	fi
 	# Stage on the same filesystem as the persistent conf-dir target.
-	adbyby_anti_ad_stage_dir=$(mktemp -d "$adbyby_anti_ad_dir/.anti-ad.XXXXXX") || return 1
+	adbyby_create_private_stage_dir "$adbyby_anti_ad_dir" .anti-ad || return 1
+	adbyby_anti_ad_stage_dir="$ADBYBY_PRIVATE_STAGE_DIR"
 	trap 'rm -rf "$adbyby_anti_ad_stage_dir"' 0
 	trap 'exit 1' HUP INT TERM
 	adbyby_anti_ad_download="$adbyby_anti_ad_stage_dir/anti-ad.raw"
@@ -1943,7 +2056,8 @@ adbyby_prepare_hosts_transaction()
 	adbyby_hosts_config_bytes=$(wc -c < "$ADBYBY_HOST_LIST_FILE" | awk '{print $1}') || return 1
 	case "$adbyby_hosts_config_bytes" in ''|*[!0123456789]*) return 1 ;; esac
 	[ "$adbyby_hosts_config_bytes" -le "$ADBYBY_HOST_MAX_CONFIG_BYTES" ] || return 1
-	adbyby_hosts_stage=$(mktemp -d "$PROG_PATH/.adbyby-hosts.XXXXXX") || return 1
+	adbyby_create_private_stage_dir "$PROG_PATH" .adbyby-hosts || return 1
+	adbyby_hosts_stage="$ADBYBY_PRIVATE_STAGE_DIR"
 	trap 'rm -rf "$adbyby_hosts_stage"' 0
 	trap 'exit 1' HUP INT TERM
 	adbyby_hosts_aggregate="$adbyby_hosts_stage/all.hosts"

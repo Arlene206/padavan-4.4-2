@@ -7,6 +7,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/adbyby/adbyby.sh"
 TEST = ROOT / "trunk/user/adbyby/tests/hosts_config_preservation.sh"
+DNSMASQ_TEST = ROOT / "trunk/user/adbyby/tests/dnsmasq_output_publication.sh"
 FIREWALL_TEST = ROOT / "trunk/user/adbyby/tests/firewall_snapshot.sh"
 IP_RULE_TEST = ROOT / "trunk/user/adbyby/tests/ip_rule_nvram_preflight.sh"
 WORKFLOW = ROOT / ".github/workflows/adbyby-config-stability.yml"
@@ -45,6 +46,7 @@ def function_body(source, name):
 
 source = SOURCE.read_text(encoding="utf-8")
 test = TEST.read_text(encoding="utf-8")
+dnsmasq_test = DNSMASQ_TEST.read_text(encoding="utf-8")
 firewall_test = FIREWALL_TEST.read_text(encoding="utf-8")
 ip_rule_test = IP_RULE_TEST.read_text(encoding="utf-8")
 workflow = WORKFLOW.read_text(encoding="utf-8")
@@ -100,6 +102,8 @@ add_rule = function_body(source, "add_rule")
 static_ip_count = function_body(source, "adbyby_read_static_ip_rules_count")
 ip_rule = function_body(source, "ip_rule")
 wan_fragment = function_body(source, "adbyby_publish_wan_dnsmasq_fragment")
+stage_creator = function_body(source, "adbyby_create_private_stage_dir")
+blockip_refresh = function_body(source, "adbyby_refresh_blockip_set")
 refresh_match = re.search(r"(?ms)^adbyby_refresh_managed_rules\(\)[ \t]*\n\((.*?)^\)", source)
 if not refresh_match:
     fail("missing subshell function adbyby_refresh_managed_rules()")
@@ -156,8 +160,8 @@ require("adbyby_download_https_200" in host_transaction and
 require("while IFS= read -r adbyby_hosts_url" in host_transaction and
         '"$adbyby_hosts_url"' in host_transaction,
         "host source URLs must be read one line at a time and quoted as a single argument")
-require("mktemp -d" in host_transaction and
-        'mktemp -d "$PROG_PATH/.adbyby-hosts.XXXXXX"' in host_transaction and
+require('adbyby_create_private_stage_dir "$PROG_PATH" .adbyby-hosts' in host_transaction and
+        'adbyby_hosts_stage="$ADBYBY_PRIVATE_STAGE_DIR"' in host_transaction and
         "umask 077" in host_transaction,
         "host downloads require unique private staging on the destination filesystem")
 require("adbyby_validate_hosts_file" in host_transaction and
@@ -276,6 +280,18 @@ require("adbyby_del_dns_step_status=$?" in del_dns and
 busybox_config = BUSYBOX_CONFIG.read_text()
 require("CONFIG_WC=y" in busybox_config and "CONFIG_TR=y" in busybox_config,
         "target BusyBox must provide wc and tr for unambiguous /proc cmdline matching")
+require("# CONFIG_MKTEMP is not set" in busybox_config and
+        not re.search(r"\bmktemp\s+", source),
+        "Adbyby runtime must not depend on the target-disabled temporary-file applet")
+for marker in ("umask 077", 'while [ "$adbyby_stage_attempt" -lt 32 ]',
+               'mkdir "$adbyby_stage_candidate" 2>/dev/null',
+               '[ -e "$adbyby_stage_candidate" ] || [ -L "$adbyby_stage_candidate" ]',
+               'chmod 0700 "$adbyby_stage_candidate"',
+               'ADBYBY_PRIVATE_STAGE_DIR="$adbyby_stage_candidate"'):
+    require(marker in stage_creator, f"private stage allocator omits {marker}")
+require("adbyby_create_private_stage_dir /tmp adbyby-blockip" in blockip_refresh and
+        '"$adbyby_blockip_stage_dir/blockip.restore"' in blockip_refresh,
+        "blockip replacement must stage its restore stream in a private directory")
 
 mem_identity = function_body(source, "adbyby_mem_process_identity")
 mem_snapshot = function_body(source, "adbyby_mem_process_snapshot")
@@ -369,7 +385,7 @@ require("-k" not in download_https and "--insecure" not in download_https,
 require("adbyby_valid_https_url" in download_https and
         "[ -r \"$ADBYBY_CA_BUNDLE\" ]" in download_https and "[ -s \"$ADBYBY_CA_BUNDLE\" ]" in download_https,
         "managed fetch must apply the strict HTTPS URL validator and require the firmware trust store")
-for marker in ("umask 077", "mktemp -d /tmp/adbyby-rules.XXXXXX",
+for marker in ("umask 077", "adbyby_create_private_stage_dir /tmp adbyby-rules",
                 "adbyby_recover_managed_rules ||", "adbyby_rules_cache_is_usable",
                 "adbyby_manifest_digest", "adbyby_lazy_downloaded", "adbyby_video_downloaded",
                 "adbyby_rule_name.previous", "adbyby_rule_name.state",
@@ -384,7 +400,7 @@ require("stat -c '%u %a %h'" in recovery and
         "adbyby_restore_managed_rule_file" in recovery,
         "recovery marker must be private, non-symlink and removed only after both restores")
 require("present|absent" in restore_rule_file and
-        'mktemp "$DATA_PATH/.$adbyby_restore_name.restore.XXXXXX"' in restore_rule_file and
+        'adbyby_create_private_stage_dir "$DATA_PATH" ".$adbyby_restore_name.restore"' in restore_rule_file and
         'mv -f "$adbyby_restore_tmp" "$adbyby_restore_target"' in restore_rule_file,
         "recovery must safely restore present files atomically and remove previously absent files")
 require("return 0" in refresh_rules and "保留现有规则" in refresh_rules,
@@ -407,7 +423,7 @@ require("user.txt" in user_cache and "[ ! -L" in user_cache and "[ -s" in user_c
         "last-good user rules cache must be a non-empty regular non-symlink file")
 require("umask 077" in prepare_user_rules,
         "third-party user-rule staging must set a private umask before creating the stage directory")
-for marker in ("mktemp -d /tmp/adbyby-user-rules.XXXXXX",
+for marker in ("adbyby_create_private_stage_dir /tmp adbyby-user-rules",
                "adbyby_download_https_200", "1048576", "user.next",
                "rule-", "chmod 0644", "mv -f", "user.bin"):
     require(marker in prepare_user_transaction, f"third-party user-rule transaction omits {marker}")
@@ -423,7 +439,7 @@ require("adbyby_valid_https_url" in prepare_anti_ad_transaction and
         "adbyby_download_https_200" in prepare_anti_ad_transaction and
         "16777216" in prepare_anti_ad_transaction,
         "anti-AD must use the shared bounded HTTPS/CA/status downloader")
-require("mktemp -d" in prepare_anti_ad_transaction and
+require('adbyby_create_private_stage_dir "$adbyby_anti_ad_dir" .anti-ad' in prepare_anti_ad_transaction and
         "adbyby_anti_ad_dir" in prepare_anti_ad_transaction and
         "mv -f" in prepare_anti_ad_transaction and "chmod 0644" in prepare_anti_ad_transaction,
         "anti-AD staging must share the target filesystem and publish by rename")
@@ -462,9 +478,15 @@ require("rm -f /etc/storage/dnsmasq-adbyby.d/*" not in del_dns,
 require("adbyby_publish_wan_dnsmasq_fragment" in ip_rule and ' > "$WAN_FILE"' not in ip_rule,
         "per-client Plus+ rules must not redirect root writes into the persistent WAN DNSMasq file")
 require("adbyby_dnsmasq_output_is_replaceable" in wan_fragment and
+        "adbyby_create_private_stage_dir" in wan_fragment and
         "adbyby_publish_dnsmasq_stage" in wan_fragment and
-        "adbyby_discard_dnsmasq_stage" in wan_fragment,
+        "adbyby_discard_dnsmasq_stage" in wan_fragment and
+        "mktemp" not in wan_fragment and "mktemp" not in add_dns,
         "per-client Plus+ WAN fragment must use no-follow validation and private atomic staging")
+for marker in ("mktemp unavailable regression", "did not skip symlink/directory collisions",
+               "first free collision slot", "mode 0700", "restore the caller umask",
+               "bounded collision budget", "without mktemp"):
+    require(marker in dnsmasq_test, f"DNSMasq staging regression misses: {marker}")
 for marker in ("http_redirect", "malformed", "bad_label", "empty", "missing CA bundle",
                "destination symlink", "anti-AD wrapper accepted a failed unlink",
                "failed unlink did not preserve the symlink fixture",
@@ -594,6 +616,8 @@ paths = (
     "trunk/user/adbyby/tests/external_downloads.sh",
     "trunk/user/adbyby/tests/anti_ad_download.sh",
     "trunk/user/adbyby/tests/host_list_download.sh",
+    "trunk/user/adbyby/tests/dnsmasq_output_publication.sh",
+    "trunk/configs/boards/busybox.config",
     "trunk/user/adbyby/adbyby_host.sh",
     "trunk/user/adbyby/Makefile",
     "trunk/user/www/n56u_ribbon_fixed/Advanced_adbyby.asp",
@@ -621,6 +645,7 @@ for command in (
     "sh -n trunk/user/adbyby/tests/external_downloads.sh",
     "sh -n trunk/user/adbyby/tests/anti_ad_download.sh",
     "sh -n trunk/user/adbyby/tests/host_list_download.sh",
+    "sh -n trunk/user/adbyby/tests/dnsmasq_output_publication.sh",
     "sh trunk/user/adbyby/tests/hosts_config_preservation.sh",
     "sh trunk/user/adbyby/tests/lifecycle_lock.sh",
     "sh trunk/user/adbyby/tests/adbyby_stop_postcondition.sh",
@@ -628,6 +653,7 @@ for command in (
     "sh trunk/user/adbyby/tests/external_downloads.sh",
     "sh trunk/user/adbyby/tests/anti_ad_download.sh",
     "sh trunk/user/adbyby/tests/host_list_download.sh",
+    "sh trunk/user/adbyby/tests/dnsmasq_output_publication.sh",
     "sh trunk/user/adbyby/tests/firewall_snapshot.sh",
     "python3 scripts/check_adbyby_hosts_config.py",
 ):
