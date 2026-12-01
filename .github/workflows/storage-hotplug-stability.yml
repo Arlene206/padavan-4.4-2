@@ -2049,7 +2049,9 @@ jobs:
           assert "int stop_stor_apps(void);" in rc_header
           assert "void stop_stor_apps(void);" not in rc_header
           stop_apps = function_body(storage, "stop_stor_apps(void)")
-          assert "if (stop_nfsd_locked() != 0)" in stop_apps and "stop_nfsd()" not in stop_apps
+          assert "group_stop_status = stop_nfsd_locked();" in stop_apps
+          assert "stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);" in stop_apps
+          assert "stop_nfsd()" not in stop_apps
           assert "return stop_status;" in stop_apps
           assert "storage_service_stop_complete" in storage_stop_policy
           # Standalone public stops take the eject barrier. Internal callers
