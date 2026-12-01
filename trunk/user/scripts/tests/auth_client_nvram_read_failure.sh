@@ -10,9 +10,10 @@ TEST_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/auth-client-nvram.XXXXXX")
 trap 'rm -rf "$TEST_ROOT"' EXIT HUP INT TERM
 export TEST_ROOT
 
-mkdir -p "$TEST_ROOT/bin" "$TEST_ROOT/storage"
+mkdir -p "$TEST_ROOT/bin" "$TEST_ROOT/storage" "$TEST_ROOT/no-mktemp-bin"
 PATH="$TEST_ROOT/bin:$PATH"
-export PATH
+AUTH_TEST_PATH="$PATH"
+export PATH AUTH_TEST_PATH
 START_LOG="$TEST_ROOT/start.log"
 NVRAM_LOG="$TEST_ROOT/nvram.log"
 MKTEMP_LOG="$TEST_ROOT/mktemp.log"
@@ -91,11 +92,14 @@ cat > "$TEST_ROOT/bin/logger" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$*" >> "$TEST_ROOT/logger.log"
 STUB
-cat > "$TEST_ROOT/bin/mktemp" <<'STUB'
+cat > "$TEST_ROOT/no-mktemp-bin/mktemp" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$*" >> "$MKTEMP_LOG"
 exit 127
 STUB
+chmod 755 "$TEST_ROOT/no-mktemp-bin/mktemp"
+PATH="$TEST_ROOT/no-mktemp-bin:$AUTH_TEST_PATH"
+export PATH
 cat > "$TEST_ROOT/bin/start-stop-daemon" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$*" >> "$START_LOG"
@@ -246,6 +250,11 @@ fi
 if grep -Fq 'bin_scutclient -o' "$START_LOG"; then
 	fail "SCUT ran logout with an unchecked empty interface"
 fi
+
+# MentoHUST's separate config staging still uses mktemp; restore the normal
+# mocked PATH after verifying SCUT's mktemp-free path.
+PATH="$AUTH_TEST_PATH"
+export PATH
 
 run_mentohust_fail_case() {
 	key=$1

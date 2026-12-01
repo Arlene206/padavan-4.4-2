@@ -79,7 +79,7 @@ func_credentials_create(){
 	umask 077 || return 1
 	trap 'func_credentials_cleanup' 0
 	trap 'func_credentials_cleanup; exit 1' HUP INT TERM
-	scutclient_tmp_root=\${TMPDIR:-/tmp}
+	scutclient_tmp_root=${TMPDIR:-/tmp}
 	case "$scutclient_tmp_root" in
 		/*) ;;
 		*) scutclient_tmp_root=/tmp ;;

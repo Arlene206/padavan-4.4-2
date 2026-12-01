@@ -85,7 +85,15 @@ jobs:
           status_test = Path("trunk/user/scripts/tests/scutclient_status_file_atomic.sh").read_text()
           assert '-E "${auth_hook:-"/usr/bin/scutclient_status_file.sh 0"}"' in client_source
           assert '-Q "${fail_hook:-"/usr/bin/scutclient_status_file.sh 1"}"' in client_source
-          assert 'tmp_file=$(mktemp "${status_file}.tmp.XXXXXX")' in status_writer
+          assert "tmp_attempt=0" in status_writer
+          assert 'tmp_candidate="${status_file}.tmp.$.$tmp_attempt"' in status_writer
+          assert '(set -C; : > "$tmp_candidate") 2>/dev/null' in status_writer
+          assert 'chmod 600 "$tmp_file"' in status_writer
+          assert 'mv -f "$tmp_file" "$status_file"' in status_writer
+          assert "mktemp" not in status_writer
+          assert 'scutclient_tmp_root=${TMPDIR:-/tmp}' in client_source
+          assert '(set -C; : > "$scutclient_credentials_file") 2>/dev/null' in client_source
+          assert "mktemp" not in client_source
           assert 'chmod 600 "$tmp_file"' in status_writer
           assert 'mv -f "$tmp_file" "$status_file"' in status_writer
           assert 'echo 0 > /tmp/scutclient_status' not in client_source

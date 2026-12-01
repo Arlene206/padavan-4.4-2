@@ -11,7 +11,7 @@ export SCUTCLIENT_STATUS_FILE="$STATUS_FILE"
 
 run_writer()
 {
-	"$WRITER" "$1"
+	sh "$WRITER" "$1"
 }
 
 run_writer 0
@@ -49,10 +49,11 @@ if run_writer 2; then
 	echo 'status writer accepted an invalid status value' >&2
 	exit 1
 fi
-if SCUTCLIENT_STATUS_FILE=relative-status "$WRITER" 0; then
+if SCUTCLIENT_STATUS_FILE=relative-status sh "$WRITER" 0; then
 	echo 'status writer accepted a relative destination' >&2
 	exit 1
 fi
 [ -z "$(find "$TEST_TMP" -maxdepth 1 -name 'scutclient_status.tmp.*' -print -quit)" ]
 
+[ ! -s "$MKTEMP_LOG" ] || { echo 'status writer invoked disabled mktemp applet' >&2; exit 1; }
 echo 'SCUTClient status hook atomic publication and symlink/hardlink safety: PASS'
