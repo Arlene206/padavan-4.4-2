@@ -579,11 +579,22 @@ status=$(run_command "" "" start "" 1)
 assert_command logger
 
 # An unrelated filesystem at the reserved nfsd mountpoint must not be
-# accepted as the control filesystem or removed during startup rollback.
+# accepted as the control filesystem or removed during startup; the NFS
+# recovery tables must survive this preflight failure unchanged.
 reset_fixture
+mkdir -p "$tmp_dir/var/lib/nfs"
+printf 'etab-recovery\n' > "$tmp_dir/var/lib/nfs/etab"
+printf 'rmtab-recovery\n' > "$tmp_dir/var/lib/nfs/rmtab"
+printf 'xtab-recovery\n' > "$tmp_dir/var/lib/nfs/xtab"
 printf 'unrelated-source %s ext4 rw 0 0\n' "$tmp_dir/proc/fs/nfsd" > "$MOUNTS_FILE"
 status=$(run_command "" "" start)
 assert_failed "$status" "conflicting nfsd mount tuple"
+[ "$(cat "$tmp_dir/var/lib/nfs/etab")" = "etab-recovery" ] || { echo "nfsd mount conflict erased etab recovery state" >&2; exit 1; }
+[ "$(cat "$tmp_dir/var/lib/nfs/rmtab")" = "rmtab-recovery" ] || { echo "nfsd mount conflict erased rmtab recovery state" >&2; exit 1; }
+[ "$(cat "$tmp_dir/var/lib/nfs/xtab")" = "xtab-recovery" ] || { echo "nfsd mount conflict erased xtab recovery state" >&2; exit 1; }
+assert_no_command exportfs
+assert_no_command rpcbind
+
 assert_no_command mount
 assert_no_command umount
 grep -q "^unrelated-source $tmp_dir/proc/fs/nfsd ext4 " "$MOUNTS_FILE" || {
@@ -594,10 +605,20 @@ grep -q "^unrelated-source $tmp_dir/proc/fs/nfsd ext4 " "$MOUNTS_FILE" || {
 # A correct nfsd mount plus a conflicting rpc_pipefs mount must fail closed;
 # rollback must not unmount either unrelated or stacked mount state.
 reset_fixture
+mkdir -p "$tmp_dir/var/lib/nfs"
+printf 'etab-recovery\n' > "$tmp_dir/var/lib/nfs/etab"
+printf 'rmtab-recovery\n' > "$tmp_dir/var/lib/nfs/rmtab"
+printf 'xtab-recovery\n' > "$tmp_dir/var/lib/nfs/xtab"
 printf 'nfsd %s nfsd rw 0 0\n' "$tmp_dir/proc/fs/nfsd" > "$MOUNTS_FILE"
 printf 'unrelated-source %s rpc_pipefs rw 0 0\n' "$tmp_dir/var/lib/nfs/rpc_pipefs" >> "$MOUNTS_FILE"
 status=$(run_command "" "" start)
 assert_failed "$status" "conflicting rpc_pipefs mount tuple"
+[ "$(cat "$tmp_dir/var/lib/nfs/etab")" = "etab-recovery" ] || { echo "rpc_pipefs mount conflict erased etab recovery state" >&2; exit 1; }
+[ "$(cat "$tmp_dir/var/lib/nfs/rmtab")" = "rmtab-recovery" ] || { echo "rpc_pipefs mount conflict erased rmtab recovery state" >&2; exit 1; }
+[ "$(cat "$tmp_dir/var/lib/nfs/xtab")" = "xtab-recovery" ] || { echo "rpc_pipefs mount conflict erased xtab recovery state" >&2; exit 1; }
+assert_no_command exportfs
+assert_no_command rpcbind
+
 assert_no_command mount
 assert_no_command umount
 grep -q "^unrelated-source $tmp_dir/var/lib/nfs/rpc_pipefs rpc_pipefs " "$MOUNTS_FILE" || {

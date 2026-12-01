@@ -1,3 +1,8 @@
+## 2026-12-01 — Preflight NFS pseudo-filesystems before resetting export state
+
+- `func_start()` previously truncated `/var/lib/nfs/etab`, `rmtab` and `xtab` before checking whether the reserved nfsd and rpc_pipefs mountpoints were occupied by conflicting/stacked filesystems or whether `/proc/mounts` was readable. A startup rejected for a mount conflict therefore destroyed prior NFS export/client recovery state. It now validates both mount tuples before starting rpcbind or touching those files; UNKNOWN/conflict fails closed.
+- Extended both conflicting-mount regressions to seed all three recovery tables and assert byte-for-byte contents remain, with no rpcbind/exportfs/mount/umount command attempted. The workflow source contract pins the mount inventory checks ahead of all startup side effects. Exact-head NFS Actions pending.
+
 ## 2026-12-01 — Refresh active handoff after MTK bridge failure-containment work
 
 - Active main checkpoint parent: `cc46aa7288888c61cff52f995c663f1fe07b491b` (`test(adbyby): repair static-rule preflight harness`); frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

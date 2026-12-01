@@ -134,6 +134,11 @@ jobs:
           assert 'func_unmount_if_mounted /proc/fs/nfsd nfsd nfsd' in stop
 
           start = function_body(script, "func_start()")
+          assert "func_mount_status /proc/fs/nfsd nfsd nfsd" in start
+          assert "func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs" in start
+          assert start.index("func_mount_status /proc/fs/nfsd nfsd nfsd") < start.index("func_process_presence rpcbind")
+          assert start.index("func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs") < start.index("touch /etc/exports")
+          assert "refusing to reset NFS state" in start
           assert "func_process_presence rpcbind" in start
           assert "func_process_presence nfsd" in start
           assert "func_process_presence rpc.mountd" in start

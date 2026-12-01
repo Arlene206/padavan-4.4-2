@@ -277,6 +277,18 @@ func_wait_process_running()
 
 func_start()
 {
+	# Validate both reserved pseudo-filesystem mountpoints before touching
+	# export/client recovery files. A conflict or incomplete mount inventory
+	# must not authorize destructive NFS state reset.
+	func_mount_status /proc/fs/nfsd nfsd nfsd
+	nfsd_mount_preflight_status=$?
+	func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs
+	rpc_pipefs_mount_preflight_status=$?
+	if [ "$nfsd_mount_preflight_status" -eq 2 ] ||
+	   [ "$rpc_pipefs_mount_preflight_status" -eq 2 ]; then
+		logger -t "NFS server" "cannot verify reserved NFS mountpoints; refusing to reset NFS state"
+		return 1
+	fi
 	func_process_presence rpcbind
 	rpcbind_state=$?
 	case "$rpcbind_state" in
