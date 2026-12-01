@@ -50,7 +50,7 @@ parse_options() {
   esac
   INTERFACE=$(basename "$CONFIG_FILE_" | cut -d'.' -f1)
   case "$INTERFACE" in
-    ""|"."|".."|-*|*[!a-zA-Z0-9_.-]*)
+    ""|"."|".."|-*|*[!a-zA-Z0-9_=+.-]*)
       die "Invalid WireGuard interface name '$INTERFACE'"
       return 1
       ;;

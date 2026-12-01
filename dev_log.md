@@ -2,7 +2,7 @@
 
 - `wg-quick.sh` derives `INTERFACE` from the config filename, then interpolates it into privileged `cmd()` command strings that are evaluated by the shell. A crafted filename containing shell metacharacters could therefore become shell syntax; names outside Linux's 15-byte limit also produce invalid/ambiguous device operations.
 - Parse the config extension with a shell case statement, quote filesystem existence checks, allow only conservative ASCII alphanumeric/underscore/dot/hyphen interface names, reject empty/dot aliases and leading dash, and enforce the 15-byte limit before config parsing or command execution.
-- Extended the production parser regression with a `bad;touch.conf` filename and asserts that it is rejected while the earlier config-value sentinel stays intact. Exact-head host/AI/XY-C1 verification is pending.
+- Extended the production parser regression with a `bad;touch.conf` filename and asserts that it is rejected while the earlier config-value sentinel stays intact. First host run #46588624681 failed because the test die() stub exited on this expected failure; the corrected fixture records the error instead. The allow-list was expanded to match upstream wg-quick `+`/`=` compatibility and an overlength-name case. Exact-head host/AI/XY-C1 verification is pending.
 - Parent SHA `a5f2733f3fd8134a447811b41df5f89ac96305b9`: WireGuard host #46588422927 PASS, AI handoff #46588422919 PASS and Process inventory #46588422697 PASS; XY-C1 #46588423014 remained IN_PROGRESS.
 
 ## 2026-12-01 — Remove eval-based WireGuard config parser assignments

@@ -28,15 +28,15 @@
 
 ## Verification boundary
 
-- Exact source SHA `a5f2733f3fd8134a447811b41df5f89ac96305b9`: WireGuard host #46588422927 PASS, including private-key staging, resolver collision/filtering and parser eval-injection regression; AI handoff #46588422919 PASS; Process lifecycle inventory #46588422697 PASS. XY-C1 #46588423014 was IN_PROGRESS at last observation, so Build/TRX/artifact are not yet claimed.
-- This commit adds filename/interface-name validation and its regression; it has not yet run on an exact SHA. Require host and XY-C1 checks after the change, with Build, TRX verification and artifact upload all passing before L3.
-- Process lifecycle inventory and umbrella test #46587290016/#46587289972 PASS on earlier parent `6e7e9ca15d9711c1ba4b72495949bf172f6082ff`.
-- IGMPproxy patched upstream production compile #46584612451 PASS on `66936d135407f8c03bdcbdcc4fce07db37756472`.
+- Exact SHA `a5f2733f3fd8134a447811b41df5f89ac96305b9`: WireGuard host #46588422927 PASS; AI handoff #46588422919 PASS; Process inventory #46588422697 PASS. XY-C1 #46588423014 was IN_PROGRESS at last poll.
+- Exact SHA `5b3755574cf2ea58da893082cd77a4067cbf3262`: WireGuard host #46588624681 FAILED only because the parser test die() stub terminated the job while testing the intentionally rejected `bad;touch` filename. The follow-up makes die() return an error for assertions, accepts upstream-supported `+` and `=` characters, and tests the 15-byte limit.
+- On `5b3755574cf2ea58da893082cd77a4067cbf3262`, Process lifecycle inventory #46588624757 and AI docs #46588624785 were still IN_PROGRESS; XY-C1 #46588624749 was also IN_PROGRESS.
+- IGMPproxy patched upstream production compile #46584612451 PASS on `66936d135407f8c03bdcbdcc4fce07db37756472`; no L3 claim without current exact-SHA Build, TRX and artifact success.
 - No WireGuard tunnel runtime, router runtime or hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main`; inspect the exact-SHA WireGuard host regression, especially rejection of shell metacharacters in interface filenames, and AI docs.
+1. Refresh live `main`; inspect the corrected exact-SHA WireGuard host regression, including shell-metacharacter and overlength interface rejection, plus AI docs and Process.
 2. If host tests fail, inspect the exact job log and repair compatibility; inspect XY-C1 and require Build, TRX verification and artifact upload on one exact source SHA.
 3. Continue another userland stability/security fix while checks are pending.
 

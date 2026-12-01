@@ -55,11 +55,15 @@ PRE_DOWN=""
 POST_DOWN=""
 SAVE_CONFIG=1
 CONFIG_FILE=""
+LAST_DIE=""
 die() {
-  fail "parser rejected the fixture: $*"
+  LAST_DIE=$*
+  return 1
 }
 . "$EXTRACTED"
-parse_options "$TEST_DIR/wg0.conf"
+if ! parse_options "$TEST_DIR/wg0.conf"; then
+  fail "valid fixture was rejected: $LAST_DIE"
+fi
 
 [ "$INTERFACE" = "wg0" ] || fail "interface name changed unexpectedly: $INTERFACE"
 [ "$ADDRESSES" = "10.7.0.2/24" ] || fail "interface address was not parsed"
@@ -70,14 +74,29 @@ case "$WG_CONFIG" in
   *) fail "unknown peer setting was not preserved for wg setconf" ;;
 esac
 
+cp "$TEST_DIR/wg0.conf" "$TEST_DIR/wg+1.conf"
+if ! parse_options "$TEST_DIR/wg+1.conf"; then
+  fail "upstream-compatible plus character was rejected: $LAST_DIE"
+fi
+[ "$INTERFACE" = "wg+1" ] || fail "plus-compatible interface name parsed incorrectly"
+
 cat > "$TEST_DIR/bad;touch.conf" <<'EOF'
 [Interface]
 PrivateKey = dGVzdC1rZXk=
 EOF
+LAST_DIE=""
 if parse_options "$TEST_DIR/bad;touch.conf"; then
   fail "shell metacharacters in the interface filename were accepted"
 fi
+[ -n "$LAST_DIE" ] || fail "invalid interface rejection did not report an error"
 [ "$INTERFACE" = "bad;touch" ] || fail "invalid interface filename was not parsed before rejection"
 [ "$(cat "$SENTINEL")" = "untouched" ] || fail "interface filename reached a shell command"
 
-echo "WireGuard config parser rejects shell-controlled interface names: PASS"
+: > "$TEST_DIR/abcdefghijklmnop.conf"
+LAST_DIE=""
+if parse_options "$TEST_DIR/abcdefghijklmnop.conf"; then
+  fail "interface name longer than 15 bytes was accepted"
+fi
+[ -n "$LAST_DIE" ] || fail "overlength interface rejection did not report an error"
+
+echo "WireGuard config parser rejects shell-controlled interface names and keeps supported names: PASS"
