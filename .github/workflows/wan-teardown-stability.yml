@@ -176,6 +176,20 @@ jobs:
           # a new LAN/WAN topology against ports that may still be attached.
           bridge_cleanup = function_body(source, "disassembly_bridges_wan(void)")
           assert "int i, ret, status = 0;" in bridge_cleanup
+          assert "bridge_ifindex = get_interface_index(br_ifname);" in bridge_cleanup
+          assert "lookup_errno = errno;" in bridge_cleanup
+          assert "wan_teardown_bridge_lookup_status(bridge_ifindex" in bridge_cleanup
+          assert "if (lookup_status == 0)" in bridge_cleanup
+          assert "if (lookup_status < 0)" in bridge_cleanup
+          assert "WAN bridge %s interface-index lookup failed (errno=%d)" in bridge_cleanup
+          assert "is_interface_exist(br_ifname)" not in bridge_cleanup
+          bridge_lookup_policy = function_body(
+              wan_teardown_policy, "wan_teardown_bridge_lookup_status(")
+          assert "ifindex > 0" in bridge_lookup_policy
+          assert "lookup_errno == ENODEV" in bridge_lookup_policy
+          assert "test_wan_bridge_lookup_distinguishes_absence_from_errors" in teardown_test
+          assert "wan_teardown_bridge_lookup_status(-1, EACCES) == -1" in teardown_test
+          assert "wan_teardown_bridge_lookup_status(-1, ENODEV) == 0" in teardown_test
           assert "ret = ifconfig(br_ifname, 0, NULL, NULL);" in bridge_cleanup
           assert "ret = br_del_all_ifs(br_ifname, 1, 1);" in bridge_cleanup
           assert "ret = br_add_del_bridge(br_ifname, 0);" in bridge_cleanup
