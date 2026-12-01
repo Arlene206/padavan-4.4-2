@@ -32,17 +32,21 @@ cat > "$TMP/bin/openssl" <<'MOCK_OPENSSL'
 #!/bin/sh
 command_name=$1
 shift
-if [ -n "${MOCK_OPENSSL_GUARD_DIR:-}" ] &&
-   [ -n "${MOCK_OPENSSL_GUARD_TOKEN:-}" ] &&
-   [ ! -e "${MOCK_OPENSSL_GUARD_DIR}.${MOCK_OPENSSL_GUARD_TOKEN}.entered" ]; then
-  : > "${MOCK_OPENSSL_GUARD_DIR}.${MOCK_OPENSSL_GUARD_TOKEN}.entered"
-  if ! mkdir "$MOCK_OPENSSL_GUARD_DIR" 2>/dev/null; then
-    printf '%s\n' "$MOCK_OPENSSL_GUARD_TOKEN" >> "${MOCK_OPENSSL_OVERLAP_LOG:?}"
-    exit 77
-  fi
-  sleep 2
-  rmdir "$MOCK_OPENSSL_GUARD_DIR"
-fi
+case "$command_name" in
+  genrsa|ecparam|genpkey|req|x509|dhparam)
+    if [ -n "${MOCK_OPENSSL_GUARD_DIR:-}" ] &&
+       [ -n "${MOCK_OPENSSL_GUARD_TOKEN:-}" ] &&
+       [ ! -e "${MOCK_OPENSSL_GUARD_DIR}.${MOCK_OPENSSL_GUARD_TOKEN}.entered" ]; then
+      : > "${MOCK_OPENSSL_GUARD_DIR}.${MOCK_OPENSSL_GUARD_TOKEN}.entered"
+      if ! mkdir "$MOCK_OPENSSL_GUARD_DIR" 2>/dev/null; then
+        printf '%s\n' "$MOCK_OPENSSL_GUARD_TOKEN" >> "${MOCK_OPENSSL_OVERLAP_LOG:?}"
+        exit 77
+      fi
+      sleep 2
+      rmdir "$MOCK_OPENSSL_GUARD_DIR"
+    fi
+    ;;
+esac
 if [ -n "${OPENSSL_ARGS_LOG:-}" ]; then
 	printf '%s %s\n' "$command_name" "$*" >> "$OPENSSL_ARGS_LOG"
 fi
