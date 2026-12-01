@@ -1563,8 +1563,10 @@ notify_watchdog_wifi(int is_5ghz)
 
 	errno = 0;
 	state_status = nvram_set_int_temp("wd_notify_id", wd_notify_id);
+	saved_errno = errno;
 	if (!watchdog_wifi_notification_should_signal(state_status)) {
-		saved_errno = errno > 0 ? errno : EIO;
+		saved_errno = watchdog_wifi_notification_write_error(
+			state_status, saved_errno);
 		logmessage("watchdog",
 			   "cannot publish Wi-Fi notification band; refusing SIGUSR1 with stale band state (status=%d errno=%d)",
 			   state_status, saved_errno);
@@ -1582,6 +1584,7 @@ int
 watchdog_main(int argc, char *argv[])
 {
 	int saved_errno = 0;
+	int selector_status, selector_errno;
 	sig_atomic_t events;
 	sigset_t managed_signals, original_mask, dispatch_mask;
 	struct sigaction sa;
@@ -1648,13 +1651,28 @@ watchdog_main(int argc, char *argv[])
 	/* never invoke oom killer */
 	oom_score_adjust(getpid(), OOM_SCORE_ADJ_MIN);
 
+	/*
+	 * Reset the shared SIGUSR1 selector before publishing the PID file.
+	 * Once the PID is visible, PID 1 may publish a band and queue SIGUSR1;
+	 * a later reset would overwrite that request while signals are blocked.
+	 */
+	errno = 0;
+	selector_status = nvram_set_int_temp("wd_notify_id", 0);
+	selector_errno = errno;
+	if (!watchdog_wifi_notification_should_signal(selector_status)) {
+		saved_errno = watchdog_wifi_notification_write_error(
+			selector_status, selector_errno);
+		logmessage("watchdog",
+			   "cannot initialize Wi-Fi notification selector; refusing startup (status=%d errno=%d)",
+			   selector_status, saved_errno);
+		goto watchdog_cleanup;
+	}
+
 	/* Publish PID + start_time atomically; do not run without identity state. */
 	if (process_pidfile_write(WD_PID_FILE, "watchdog") < 0) {
 		saved_errno = errno;
 		goto watchdog_cleanup;
 	}
-
-	nvram_set_int_temp("wd_notify_id", 0);
 
 	/* set timer */
 	if (wd_alarmtimer(WD_NORMAL_PERIOD, 0) < 0) {

@@ -87,6 +87,20 @@ watchdog_wifi_notification_should_signal(int state_write_status)
 	return state_write_status == 0;
 }
 
+/* Keep the original backend errno when a selector write cannot be published. */
+static inline int
+watchdog_wifi_notification_write_error(int state_write_status,
+                                       int state_write_errno)
+{
+	if (state_write_status == 0)
+		return 0;
+	if (state_write_errno > 0)
+		return state_write_errno;
+	if (state_write_status > 0)
+		return state_write_status;
+	return EIO;
+}
+
 /*
  * Resolve the band selector only from a successful, recognized NVRAM value.
  * A failed read or stale/uninitialized identifier must never dispatch a

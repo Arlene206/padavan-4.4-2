@@ -135,6 +135,17 @@ test_wifi_signal_requires_published_band_selector(void)
 }
 
 static int
+test_wifi_selector_write_errors_preserve_errno(void)
+{
+	CHECK(watchdog_wifi_notification_write_error(0, EIO) == 0);
+	CHECK(watchdog_wifi_notification_write_error(-1, EACCES) == EACCES);
+	CHECK(watchdog_wifi_notification_write_error(-1, 0) == EIO);
+	CHECK(watchdog_wifi_notification_write_error(EIO, 0) == EIO);
+	CHECK(watchdog_wifi_notification_write_error(0, 0) == 0);
+	return 0;
+}
+
+static int
 test_wifi_signal_band_dispatch_requires_checked_recognized_selector(void)
 {
 	int is_5ghz = 23;
@@ -173,6 +184,7 @@ main(void)
 	CHECK(test_unmanaged_signals_and_null_state_are_ignored() == 0);
 	CHECK(test_scheduled_state_commits_only_after_pid1_accepts_notification() == 0);
 	CHECK(test_wifi_signal_requires_published_band_selector() == 0);
+	CHECK(test_wifi_selector_write_errors_preserve_errno() == 0);
 	CHECK(test_wifi_signal_band_dispatch_requires_checked_recognized_selector() == 0);
 	puts("watchdog signal and schedule notification policy: PASS");
 	return 0;
