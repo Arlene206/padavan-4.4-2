@@ -350,10 +350,12 @@ ptrace_sandbox_get_event(struct pt_sandbox* p_sandbox, int* status, int block)
   {
     errno = wait_errno;
     warn("waitpid failure");
-    if (errno == ECHILD)
+    if (wait_errno == ECHILD)
     {
+      errno = wait_errno;
       return PTRACE_SANDBOX_ERR_DEAD;
     }
+    errno = wait_errno;
     return PTRACE_SANDBOX_ERR_WAITPID;
   }
   return pid;
