@@ -230,10 +230,10 @@ known_record_pos = rt_control_compact.index(
 assert known_cleanup_pos < known_detach_pos < known_record_pos
 dual_port_cleanup = "wireless_guest_ap_rollback(ifname_ap,IFNAME_2G_GUEST,IFNAME_INIC_GUEST_VLAN,&control_status);"
 assert rt_control_compact.count(dual_port_cleanup) == 2
-mode_error_pos = rt_control.index("if (ap_mode_status != 0)")
-mode_cleanup_pos = rt_control.index("wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,", mode_error_pos)
+mode_status_pos = rt_control.index("if (ap_mode_status == 0)")
+mode_cleanup_pos = rt_control.index("wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,", mode_status_pos)
 mode_return_pos = rt_control.index("return wireless_guest_isolation_control_result(0, &control_status);", mode_cleanup_pos)
-assert mode_error_pos < mode_cleanup_pos < mode_return_pos
+assert mode_status_pos < mode_cleanup_pos < mode_return_pos
 assert "wireless_guest_rt_ap_rollback(&status)" in boot_rollback
 assert "restart_guest_lan_isolation()" in boot_rollback
 rt_bridge = function_body(wifi, "static const char *\nwireless_guest_rt_bridge_ifname(int is_ap_mode)")
