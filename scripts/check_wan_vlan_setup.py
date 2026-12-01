@@ -405,7 +405,7 @@ require("wan_quiesce_status = phy_ports_wan_power(0);" in switch_restart and
 require("rc_bridge_vlan_topology_restore_wan" in bridge_policy and
         "if (topology_status != 0)" in bridge_policy and
         "return power_wan(1);" in bridge_policy and
-        "test_runtime_vlan_restore_reenables_wan_only_after_success" in bridge_test,
+        "test_runtime_vlan_restore_reenables_wan_only_after_success" in bridge_init_test,
         "runtime WAN PHY restoration must be checked and covered by host failure-injection tests")
 require("test_vlan_topology_stops_at_first_failed_rule_without_bridge_transition" in bridge_init_test and
         "test_switch_phy_power_stays_quiesced_after_incomplete_setup" in bridge_init_test,

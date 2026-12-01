@@ -61,23 +61,29 @@
 - Follow-up checker integration commit `36be4c21d628ab0876d7c9bff07fc0c7b5118af0` aligned the Process lifecycle workflow's duplicate inline source contract; Process umbrella #46597033999 and other same-SHA host Actions were still running at last poll.
 - XY-C1 #46595867949 targets production source SHA `0c3b52b30c7b2a7acf8ba421ab9329ae3c275283`; Build was still IN_PROGRESS, TRX verification and artifact upload PENDING. No L3 claim.
 
-## Active task — Restore WAN PHY after successful runtime VLAN reconfiguration
+## Closed slice — Fail-closed switch VLAN topology and XY-C1 L3 build
 
-- The fail-closed transaction powers the external WAN PHY down at `switch_config_vlan()` start. Startup later reconciles via `phy_ports_power(1)`, but runtime `restart_switch_config_vlan()` previously had no success path to restore the WAN PHY. Successful VLAN refresh therefore left the WAN link powered down.
-- Add a checked restore helper that can power WAN on only after successful topology apply. On restore error preserve the first error, retry WAN quiesce and skip PVID-triggered full WAN restart. Startup remains quiesced until its complete switch setup succeeds.
-- Extend GNU89/Werror/ASan/UBSan host regression plus WAN route and Process lifecycle inline static contracts. The parent SHA for this source/test/checker slice is `36be4c21d628ab0876d7c9bff07fc0c7b5118af0`; the new main commit and exact-head Actions are pending at this checkpoint.
+- `switch_config_vlan()` now quiesces WAN, applies VLAN rules in order, aborts at first rule failure, and sets bridge mode only after all rules pass. Startup leaves WAN down on incomplete switch configuration and only powers all PHYs up after successful VLAN/bridge/base/storm/link setup.
+- Host GNU89/Werror/ASan/UBSan bridge policy regression passed after correcting its mock bookkeeping on exact SHA `edb1adf75ebea71679d18c77e7f24b6aa90df61c`. WAN route source contract passed on `c020161c556c9fb177c3aaa0bf31d0cb55c66c9b` (#46596464935); Process lifecycle and AI checker alignment landed in `36be4c21d628ab0876d7c9bff07fc0c7b5118af0`.
+- L3 is confirmed for the production switch fail-closed source SHA `0c3b52b30c7b2a7acf8ba421ab9329ae3c275283`: XY-C1 #46595867949 SUCCESS, including firmware production-input detection, XY-C1 Build, TRX verification and artifact upload. Artifact `XY-C1-firmware-0c3b52b30c7b2a7acf8ba421ab9329ae3c275283` (ID 15462161438, 12,882,352 bytes). This does not include later runtime WAN-restore commit `404445c513eea80256d83690d1868c69add51827`.
+
+## Active task — Fix checker variable binding and verify runtime WAN-PHY restoration
+
+- The runtime VLAN path now calls `rc_bridge_vlan_topology_restore_wan()` after successful `switch_config_vlan(0)`; failure is propagated, WAN quiesce is retried, and PVID/full-WAN restart is skipped on error. Startup remains quiesced until the full switch setup is complete.
+- Exact SHA `404445c513eea80256d83690d1868c69add51827`: Process lifecycle #46597531545 PASS; WAN DHCP callback #46597531687 PASS; AI handoff #46597531351 PASS. WAN route #46597531462 FAILED only in `scripts/check_wan_vlan_setup.py`: the new assertion looked for the runtime restore test in `bridge_test` (the unrelated shared-bridge membership test), while `bridge_init_test` is the loaded `tests/bridge_init_policy.c` content. The C bridge/VLAN test itself passed under GNU89/Werror/ASan/UBSan in that job.
+- A bounded checker-only correction changes that assertion to `bridge_init_test`; exact-head WAN route rerun is pending. XY-C1 #46597531501 on `404445c` is IN_PROGRESS; it must verify Build/TRX/artifact for runtime WAN restoration.
 
 ## Verification boundary
 
-- Static trace confirms both MTK and RTL8367 `phy_ports_wan_power(int power_on)` pass the requested boolean directly into the switch-specific ioctl. Runtime caller turned WAN off via `switch_config_vlan(0)` and failed to turn it back on after successful bridge/VLAN programming.
-- New policy tests cover successful WAN restore, refusing restore after topology failure, missing callback, and power-on failure. Static contracts require restore only after successful topology apply, before PVID comparison, and retry-quiesce after any error.
-- XY-C1 #46595867949 still targets production source SHA `0c3b52b30c7b2a7acf8ba421ab9329ae3c275283`; Build/TRX/artifact must all pass for L3. Physical switch L4 remains NOT VERIFIED.
+- Runtime WAN restore is a follow-up correction to the first fail-closed transaction. New C regression covers successful power-on, refusing restoration after topology failure, missing callback, and power-on failure. Process lifecycle source-contract workflow passed on exact `404445c`.
+- XY-C1 #46595867949 is L3 PASS only for production source SHA `0c3b52b`. Do not infer L3 for `404445c` until #46597531501 Build, TRX validation and artifact upload all pass.
+- Physical MTK/RTL8367 switch operation remains L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main`; inspect exact-head WAN route, Process lifecycle, WAN DHCP and AI checks for the runtime WAN-PHY restoration change.
-2. Poll XY-C1 #46595867949 for completed Build, TRX validation and artifact upload on product source SHA `0c3b52b`.
-3. Continue an independent P1 stability/security slice while any Actions remain pending; do not equate host checks with target or hardware verification.
+1. Verify the checker-only fix to use `bridge_init_test`; inspect the new exact-SHA WAN route run and ensure all bridge/VLAN assertions pass.
+2. Poll XY-C1 #46597531501 for Build, TRX verification and artifact upload on source SHA `404445c513eea80256d83690d1868c69add51827`.
+3. Continue independent P1 stability/security work while any unrelated Actions remain pending; do not claim hardware validation.
 
 
 

@@ -1,3 +1,12 @@
+## 2026-12-01 — Fix WAN VLAN checker binding for runtime restore regression
+
+- Exact main SHA `404445c513eea80256d83690d1868c69add51827`: the bridge/VLAN C regression compiled and passed with GNU89/Werror plus ASan/UBSan; Process lifecycle #46597531545, WAN DHCP callback #46597531687 and AI handoff #46597531351 also PASS.
+- WAN route #46597531462 failed only in the final Python source contract. The assertion looked for `test_runtime_vlan_restore_reenables_wan_only_after_success` in `bridge_test`, which is the unrelated shared bridge-membership test; the correct file text had already been loaded as `bridge_init_test` from `trunk/user/rc/src/tests/bridge_init_policy.c`. Bind that assertion to `bridge_init_test`.
+- XY-C1 #46595867949 completed L3 PASS on production switch-topology source SHA `0c3b52b30c7b2a7acf8ba421ab9329ae3c275283`: firmware input detection, Build XY-C1, TRX verification and artifact upload all SUCCESS. Artifact ID 15462161438, name `XY-C1-firmware-0c3b52b30c7b2a7acf8ba421ab9329ae3c275283`, 12,882,352 bytes. That run does not contain the later runtime WAN restore code.
+- XY-C1 #46597531501 for source SHA `404445c513eea80256d83690d1868c69add51827` was IN_PROGRESS at last poll. Exact-head WAN route checker rerun pending; physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Restore WAN PHY after successful runtime VLAN reconfiguration
 
 - Tracing the fail-closed VLAN transaction into `restart_switch_config_vlan()` exposed a runtime availability regression: `switch_config_vlan()` powers the WAN PHY down before programming, but the successful runtime path had no power-on callback. Startup later re-enables all PHYs; runtime reconfiguration therefore left WAN down.
