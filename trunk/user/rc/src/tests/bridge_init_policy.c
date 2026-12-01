@@ -592,13 +592,13 @@ fake_all_phy_power(int power_on)
 static int
 fake_vlan_rule_set(unsigned int rule_id, int vid, int priority, int tagged)
 {
-	int index = switch_action_count;
+	int status = record_switch_action(2, (int)rule_id);
 
-	(void)record_switch_action(2, (int)rule_id);
-	switch_rule_vids[index] = vid;
-	switch_rule_priorities[index] = priority;
-	switch_rule_tags[index] = tagged;
-	return switch_action_results[index];
+	assert(rule_id < 16);
+	switch_rule_vids[rule_id] = vid;
+	switch_rule_priorities[rule_id] = priority;
+	switch_rule_tags[rule_id] = tagged;
+	return status;
 }
 
 static int

@@ -41,25 +41,29 @@
 - Exact successor SHA `5330e733ed3c41fd58cd765910c14242368cfdee`: DHCPv6 IA publication/delegated-prefix retry #46594582449 PASS; MiniUPnP select/NFQUEUE/UDP #46594582404/#46594582570/#46594582524 PASS; 802.1x #46594582528 PASS; AI handoff #46594582494 PASS. The earlier #46594307336 on parent `427edd82` was a checker-only FAIL; the corrected run on `5330e733` is green.
 - XY-C1 #46594307289 is still IN_PROGRESS on production source SHA `427edd82b54ef04fa091864272539a6b6224e9d9`; all host checks and pre-build validation steps had passed, with Build running and TRX/artifact pending at last observation. Verify its final outcome separately; it is not a build of the checker-only descendant.
 
-## Active task — Fail-closed MTK/RTL bridge VLAN topology application
+## Closed slice — DHCPv6 receive cleanup pointer initialization
 
-- `switch_config_vlan()` currently writes every VLAN rule even after an earlier `phy_vlan_rule_set()` error, then calls `phy_bridge_mode()` regardless. A partial VLAN table can therefore be combined with a bridge-mode transition.
-- During `init_bridge()`, a later unconditional `phy_ports_power(1)` powers all switch PHYs back up even when VLAN/bridge/base/storm/link setup has failed. This overrides the lower switch driver's fail-closed WAN-PHY quiesce policy after an incomplete topology transition.
-- Runtime VLAN restart also performed the WAN restart/PVID comparison after a failed VLAN apply, potentially operating on a partially-programmed topology.
-- Add a tested transaction policy: quiesce WAN first; stop on the first failed rule; apply bridge mode only after every rule succeeds. Aggregate switch-specific setup status and reconcile power by keeping WAN PHY down on any error; only power all ports up after a complete switch configuration. On runtime failure, retry WAN quiesce and skip PVID-triggered full WAN restart.
-- Parent main SHA `5330e733ed3c41fd58cd765910c14242368cfdee`; XY-C1 run #46594307289 for DHCPv6 production source SHA `427edd82b54ef04fa091864272539a6b6224e9d9` is still building at handoff. New bridge host test and same-SHA XY-C1 Build/TRX/artifact are pending.
+- client6_recv() now initializes the peer-name cleanup pointer to NULL before malformed-option paths can jump to the shared fail: cleanup. The follow-up Python checker selects the final of two valid free(a); sites using .rindex().
+- Exact successor SHA 5330e733ed3c41fd58cd765910c14242368cfdee: DHCPv6 IA publication/delegated-prefix retry #46594582449 PASS; MiniUPnP select/NFQUEUE/UDP #46594582404/#46594582570/#46594582524 PASS; 802.1x #46594582528 PASS; AI handoff #46594582494 PASS.
+- XY-C1 #46594307289 on production source SHA 427edd82b54ef04fa091864272539a6b6224e9d9 later completed successfully; exact jobs reported Build, TRX verification and artifact upload success. This is the inherited product-source build, not a build of later checker/test-only commits.
+
+## Active task — Correct the switch VLAN topology regression mock and complete fail-closed verification
+
+- The production change on SHA 0c3b52b30c7b2a7acf8ba421ab9329ae3c275283 introduced the tested ordered sequence: WAN down → VLAN rules → bridge mode; startup power reconciliation prevents blanket PHY power-up after any switch setup error; runtime reconfiguration retries WAN quiesce and skips WAN restart when VLAN apply fails.
+- Exact-head WAN route #46595867847 and WAN DHCP callback #46595867747 both failed at the new bridge_init_policy.c host test. Root cause is a regression-mock indexing error only: the mock included the preceding WAN-power callback in its action index when storing a rule's VID/priority/tag fields. Store rule values by rule_id; keep the call-order log indexed by callback order. No production compile failure is indicated by these two logs.
+- Exact SHA 0c3b52b30c7b2a7acf8ba421ab9329ae3c275283: MiniUPnP select/NFQUEUE/UDP, IPv6 service-read, manual resolver, detect_link signal, detect_internet signal, Samba, 802.1x, Firewall startup, Wireless radio and AI handoff checks passed; WAN route and WAN DHCP callback failed only at this assertion. Process inventory, DNSMasq lifecycle, watchdog, HTTPD security, NVRAM audit and XY-C1 Build are/were in progress at last observation.
+- Corrected exact-head bridge test and static source contract, plus all exact-head workflow and XY-C1 Build/TRX/artifact results, are pending.
 
 ## Verification boundary
 
-- The VLAN/bridge hazard was identified by tracing the caller and switch-driver contracts; no physical switch MDIO behavior has been exercised in this session.
-- New GNU89/Werror/ASan/UBSan regression must cover WAN quiesce ordering, quiesce failure, first-rule failure, bridge-mode suppression, successful ordered apply and startup PHY power-up gating. Static workflow contracts bind the policy to `net_lan.c`.
-- Target MIPS/uClibc compilation and XY-C1 TRX/artifact are required for L3. Physical RT3352/MTK/RTL8367 switch behavior remains L4 NOT VERIFIED.
+- The atomic Git commit/ref update succeeded; the host policy regression itself failed in its mock bookkeeping, not in a source/firmware assertion.
+- After correcting the mock, the WAN route workflow must get past the C regression and its inlined ordering/source checks; XY-C1 #46595867949 on exact source SHA 0c3b52b30c7b2a7acf8ba421ab9329ae3c275283 must complete Build/TRX/artifact. Physical switch hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Refresh `main`; run the WAN bridge/VLAN topology policy and source-contract suite on the exact commit SHA.
-2. Inspect new exact-head XY-C1 Build/TRX/artifact and the inherited DHCPv6 production-source run #46594307289; do not infer target success from host checks.
-3. Continue with another independent P1 stability/security item while unrelated Actions remain pending.
+1. Refresh live main; inspect exact-head WAN route and WAN DHCP callbacks after correcting the regression mock.
+2. Check exact-head XY-C1 #46595867949 Build/TRX/artifact plus Process, DNSMasq, watchdog, HTTPD and NVRAM audit results; diagnose actual failed jobs from their exact logs.
+3. Continue independent stability/security work while pending Actions execute.
 
 
 

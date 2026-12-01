@@ -1,3 +1,12 @@
+## 2026-12-01 — Correct switch VLAN policy regression mock rule indexing
+
+- Exact main SHA 0c3b52b30c7b2a7acf8ba421ab9329ae3c275283: WAN route #46595867847 and WAN DHCP callback #46595867747 compiled the bridge/VLAN policy test, then both failed at the VID/priority/tag assertion.
+- The mock stored VLAN arguments by total callback index, which includes the preceding WAN-quiesce callback; the action-order trace was correct, but rule 1 was therefore stored in slot 2 instead of slot 1. Store values by the supplied rule_id and retain callback-order indexing separately.
+- Other observed completed exact-SHA checks passed; Process inventory, DNSMasq lifecycle, watchdog, HTTPD security, NVRAM audit and XY-C1 Build were in progress at last observation.
+- This is a test-harness-only correction. The fail-closed production code remains unchanged; rerun exact-head host contracts and XY-C1 Build/TRX/artifact.
+
+---
+
 ## 2026-12-01 — Fail closed on partial switch VLAN/bridge topology updates
 
 - A caller/driver trace found three related fail-open edges in `net_lan.c`: `switch_config_vlan()` continued applying VLAN rules after a write error and still changed bridge mode; `init_bridge()` later unconditionally powered every PHY up even when one of VLAN/bridge/base/storm/link setup stages failed; and runtime VLAN restart could perform a PVID-triggered WAN restart after a failed table update.
