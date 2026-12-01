@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Parent main for the MTK ESW strict-boolean selector slice: b51a3fab35c599b998186037ac40f245be9622c0; continue on live main only. The OpenVPN signer atomic-publication slice is now L2/L3 VERIFIED: OpenVPN certificate workflow #46674904228 and AI handoff #46674904873 PASS on exact test/docs SHA b51a3fab35c599b998186037ac40f245be9622c0; XY-C1 #46673329297 on production source SHA 0c2b951b6caeaf9dec7d5a4672ea2584c3a6b2c3 passed production-input detection, Build XY-C1, TRX verification and artifact upload. Test-only descendants fabdbf81befedd0f3d890212786940f5202c25b5 and b51a3fab35c599b998186037ac40f245be9622c0 did not modify firmware inputs. The two prior OpenVPN test failures were repaired (comment-insensitive mktemp scan; fake OpenSSL 0700 assertion scoped to certificate.pem). VPN lifecycle #46673329561 and Process inventory #46673329598 also PASS on production SHA 0c2b951. VSFTPD L3 is separately verified on 151d05b953e3a12a8906ee1f20412d3654ac4662 by XY-C1 #46668809228 (Build/TRX/artifact PASS). Hardware L4 remains NOT VERIFIED.
+- Repository: Arlene206/padavan-4.4-2. Parent main for the RStats interface-counter epoch fix: 55af6af7805a0876ebb3a19f56cdbcb70d21e9ec. MTK ESW boolean-selector fix L2 VERIFIED: Switch CLI/ASan/UBSan/source-contract run #46676526436 PASS and AI handoff #46676526301 PASS on exact `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec`; MiniUPnP NFQUEUE #46676527194, UDP #46676527060, select #46676527320 and 802.1x #46676527325 also PASS. XY-C1 #46676527195 remained IN_PROGRESS after trigger, so MTK firmware L3 is pending. NVRAM transaction audit #46676526292 was also in progress but is a separate workflow. OpenVPN L2/L3 remains verified as recorded below. Continue on live main only; backup remains immutable.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -107,31 +107,36 @@
 
 ## Active task
 
-### MTK ESW PHY power ioctl strict boolean validation
+### RStats interface-counter epoch and rollover accounting
 
-- Confirmed UAPI defect in `trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/ioctl_mt762x.c`: `esw_port_phy_power()` converted `power_on` and `is_force` with `!!` before the strict `mtk_esw_phy_power_set()` helper; `change_ports_power()` and `change_wan_lan_ports_power()` also accepted any nonzero selector. The WAN/LAN path interpreted invalid `is_wan` values as WAN, and an empty port mask could hide invalid `power_on` values.
-- This slice adds a shared exact-0/1 predicate to `link_mode_policy.h`, validates both values at the PHY boundary and `power_on`/`is_wan` at both UAPI dispatchers before mask selection or MDIO, then adds 0/1/2/UINT_MAX regression coverage and source-contract assertions in `switch-cli-stability.yml`.
-- Exact-head Switch CLI, Process inventory and AI handoff Actions must pass before L2 is closed. XY-C1 Build/TRX/artifact is separately required for firmware L3; no hardware L4 claim.
+- Confirmed a false throughput/history spike in `trunk/user/rc/src/rstats.c:iterate_netdev()`: when an interface name is reused with a new ifindex, the old code zeroed its previous counters and then treated the new interface's accumulated byte count as traffic for the elapsed sampling interval. This could inject a large one-sample spike into the speed graph and WAN history.
+- This slice adds `rstats_speed_counter_delta()` to `rstats_speed_ring_policy.h`, returns zero delta when the baseline belongs to a previous ifindex, records the new interface counters as the baseline, and skips WAN history accumulation for that one reset interval. It also corrects the 32-bit rollover formula to include the rollover byte. GNU89/Werror/ASan/UBSan tests cover new-interface baseline, normal delta, non-rollover decrease and exact wrap arithmetic; the RStats workflow adds source-order contracts.
+- Exact-head RStats and AI documentation Actions must pass before L2 closure. XY-C1 Build/TRX/artifact is required for firmware L3; MIPS/uClibc runtime and physical L4 remain unverified.
+
+### Recently closed — MTK ESW PHY power ioctl boolean selectors
+
+- Invalid nonzero `power_on` / `is_wan` UAPI values used to be coerced to true; the PHY wrapper also applied `!!` before the strict helper. Shared exact-0/1 validation now rejects invalid selectors before MDIO or port selection.
+- Switch CLI ioctl regression #46676526436 and AI docs #46676526301 PASS on exact `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec`. XY-C1 #46676527195 was still IN_PROGRESS at checkpoint; MTK L2 verified, L3 pending.
 
 ### Recently closed — OpenVPN signed certificate atomic publication
 
-- `sign_cert()` now signs into a private same-directory exclusive-`mkdir` stage, validates X.509 output, preserves the existing certificate mode (new files remain 0600), revalidates the destination identity, and publishes by atomic rename. Failed signing/validation leaves the old certificate and CSR available for retry.
-- OpenVPN certificate regression #46674904228 and AI docs #46674904873 PASS on exact `b51a3fab35c599b998186037ac40f245be9622c0`. XY-C1 #46673329297 PASSed production-input detection, Build XY-C1, TRX verification and artifact upload on production source `0c2b951b6caeaf9dec7d5a4672ea2584c3a6b2c3`; test/docs-only descendants preserve that firmware input tree. L3 verified; hardware L4 unverified.
+- OpenVPN certificate regression #46674904228 and AI docs #46674904873 PASS on exact `b51a3fab35c599b998186037ac40f245be9622c0`; XY-C1 #46673329297 passed production-input detection, Build XY-C1, TRX verification and artifact upload on production source `0c2b951b6caeaf9dec7d5a4672ea2584c3a6b2c3`. L3 verified; hardware L4 unverified.
 
 ## Verification boundary
 
-- OpenVPN signer L2/L3 VERIFIED: OpenVPN certificate workflow #46674904228 and AI docs #46674904873 PASS on exact test/docs SHA `b51a3fab35c599b998186037ac40f245be9622c0`. Production-source XY-C1 #46673329297 on exact SHA `0c2b951b6caeaf9dec7d5a4672ea2584c3a6b2c3` passed input detection, Build XY-C1, TRX verification and artifact upload. Descendants `fabdbf81befedd0f3d890212786940f5202c25b5` and `b51a3fab35c599b998186037ac40f245be9622c0` modify tests/docs only, not firmware production inputs. VPN lifecycle #46673329561 and Process inventory #46673329598 PASS on `0c2b951`. The static mktemp scan false positive and mock OpenSSL stage-mode assertion were both repaired. Hardware L4 NOT VERIFIED.
-- MTK ESW PHY power UAPI selector validation is the active source slice at parent main `b51a3fab35c599b998186037ac40f245be9622c0`. Exact-head Switch CLI/ASan/UBSan, AI docs, Process inventory and XY-C1 Build/TRX/artifact Actions are pending for the resulting commit; do not claim L2/L3 early.
-- VSFTPD final-ABSENT gate source `a5787fce12ba5dc052558534e78c2f3128d6ab19`: VSFTPD #46666874767 and Process #46666875180 PASS. Descendant `151d05b953e3a12a8906ee1f20412d3654ac4662`: Firewall #46668808516, USB modem #46668808126, WAN route #46668808087 and Process #46668808132 PASS; Storage #46669740290 PASS on `85a4ce`. XY-C1 #46668809228 on exact `151d` passed production-input detection, Build, TRX verification and artifact upload. VSFTPD L3 verified; hardware L4 NOT VERIFIED.
-- AI handoff docs #46674904873 PASS on exact `b51a3fab35c599b998186037ac40f245be9622c0`.
+- RStats interface-counter epoch/rollover fix is the active source slice at parent main `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec`. Exact-head RStats GNU89/Werror/ASan/UBSan regression, source contract, AI docs and XY-C1 Build/TRX/artifact Actions are pending for the resulting commit. Do not claim L2/L3 early.
+- MTK ESW strict boolean selector fix L2 VERIFIED: exact-head Switch CLI #46676526436 and AI docs #46676526301 PASS on `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec`; MiniUPnP NFQUEUE #46676527194, UDP #46676527060, select #46676527320 and 802.1x #46676527325 also PASS. XY-C1 #46676527195 was IN_PROGRESS; NVRAM audit #46676526292 was IN_PROGRESS but is a separate workflow. Firmware L3 pending; hardware L4 unverified.
+- OpenVPN signer L2/L3 VERIFIED: OpenVPN certificate workflow #46674904228 and AI docs #46674904873 PASS on exact test/docs SHA `b51a3fab35c599b998186037ac40f245be9622c0`. Production-source XY-C1 #46673329297 on exact SHA `0c2b951b6caeaf9dec7d5a4672ea2584c3a6b2c3` passed input detection, Build, TRX and artifact upload. Test/docs-only descendants preserve the firmware input tree; VPN lifecycle #46673329561 and Process inventory #46673329598 PASS on `0c2b951`. Hardware L4 NOT VERIFIED.
+- VSFTPD final-ABSENT gate source `a5787fce12ba5dc052558534e78c2f3128d6ab19`: VSFTPD #46666874767 and Process #46666875180 PASS. Descendant `151d05b953e3a12a8906ee1f20412d3654ac4662`: Firewall #46668808516, USB modem #46668808126, WAN route #46668808087 and Process #46668808132 PASS; Storage #46669740290 PASS on `85a4ce`. XY-C1 #46668809228 on exact `151d` passed input detection, Build, TRX and artifact. VSFTPD L3 verified; hardware L4 NOT VERIFIED.
+- AI handoff docs #46676526301 PASS on exact `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec`.
 - No local checkout is available; validation claims rely on GitHub Actions. MIPS/uClibc runtime and physical-router L4 remain NOT VERIFIED unless stated.
 
 ## Exact first action for the next GPT
 
-1. On the resulting exact main SHA, inspect the Switch CLI stability run first. Verify the GNU89 `-Werror` ASan/UBSan test and the Python contracts for all three power-selector layers; fix the first causal failure, not merely the checker symptom.
-2. Check the exact-head AI docs and Process inventory runs. Check XY-C1 production-input detection, Build XY-C1, TRX verification and artifact upload on the MTK source SHA or a direct descendant with unchanged firmware inputs before claiming L3.
-3. While CI is pending, continue a separate reliability/security defect from the repository-wide queue; do not wait idle.
-4. Keep backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable and read-only.
+1. Check RStats and AI documentation Actions for the new exact main SHA. If RStats fails, inspect the first failing assertion/log and repair the code or a genuinely stale contract; confirm the new reset baseline produces zero rate for exactly one sample and the next sample resumes normally.
+2. Recheck XY-C1 #46676527195 for the MTK source SHA `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec`; at last checkpoint it was IN_PROGRESS. Require production-input detection, Build, TRX verification and artifact upload before claiming MTK L3.
+3. Continue another independent stability/security defect while any exact-head CI remains pending.
+4. Preserve backup `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

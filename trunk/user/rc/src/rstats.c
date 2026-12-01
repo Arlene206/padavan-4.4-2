@@ -632,7 +632,7 @@ static int iterate_netdev(const char *ifdesc, int ifindex, int wan_no, long tick
 {
 	uint64_t diff[MAX_COUNTER];
 	speed_item_t *item, *sp;
-	int i, j, first_slot, slot_count, tail_new, slot;
+	int i, j, first_slot, slot_count, tail_new, slot, interface_changed;
 
 	first_slot = 0;
 	slot_count = 0;
@@ -670,19 +670,13 @@ static int iterate_netdev(const char *ifdesc, int ifindex, int wan_no, long tick
 	if (ticks < 1)
 		return 0;
 
-	if (sp->ifindex != ifindex) {
+	interface_changed = (sp->ifindex != ifindex);
+	if (interface_changed)
 		sp->ifindex = ifindex;
-		memset(sp->last, 0, sizeof(sp->last));
-	}
 
 	for (i = 0; i < MAX_COUNTER; ++i) {
-		if (counter[i] < sp->last[i]) {
-			diff[i] = 0;
-			if ((sp->last[i] <= 0xFFFFFFFFull) && (sp->last[i] > 0x70000000ull))
-				diff[i] = (0xFFFFFFFFull - sp->last[i]) + counter[i];
-		} else
-			diff[i] = counter[i] - sp->last[i];
-		
+		diff[i] = rstats_speed_counter_delta(
+			counter[i], sp->last[i], interface_changed);
 		sp->last[i] = counter[i];
 	}
 
@@ -699,6 +693,10 @@ static int iterate_netdev(const char *ifdesc, int ifindex, int wan_no, long tick
 	sp->sampled = 1;
 	if (sp->skips)
 		sp->skips = 0;
+
+	/* A recreated interface contributes no bytes to its baseline interval. */
+	if (interface_changed)
+		return 1;
 
 	if (wan_no > 0 && wan_no <= MAX_HISTORY_IF && !g_ap_mode) {
 		time_t now;

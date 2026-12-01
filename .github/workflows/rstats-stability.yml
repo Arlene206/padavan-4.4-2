@@ -253,6 +253,22 @@ jobs:
           assert "j < slot_count" in iterate_netdev and "j < ticks" not in iterate_netdev
           assert "sp->sampled = 1;" in iterate_netdev
           assert "sp->sampled = (ticks > 0);" in iterate_netdev
+          interface_change = iterate_netdev.index(
+              "interface_changed = (sp->ifindex != ifindex);"
+          )
+          counter_delta = iterate_netdev.index("rstats_speed_counter_delta(")
+          baseline_update = iterate_netdev.index("sp->last[i] = counter[i];")
+          history_epoch_gate = iterate_netdev.index(
+              "if (interface_changed)", baseline_update
+          )
+          history_epoch_return = iterate_netdev.index("return 1;", history_epoch_gate)
+          history_mutation = iterate_netdev.index("bump_history(", history_epoch_gate)
+          assert interface_change < counter_delta < baseline_update
+          assert baseline_update < history_epoch_gate < history_epoch_return < history_mutation
+          assert "rstats_speed_counter_delta(" in speed_policy
+          assert "(0xffffffffULL - previous) + 1U + current" in speed_policy
+          assert "test_speed_counter_delta_tracks_interface_epochs_and_rollover" in test
+          assert "test_speed_counter_delta_tracks_interface_epochs_and_rollover();" in test
           process_stats = body(rstats, "process_rstats(void)")
           assert "rstats_speed_ring_window(" in process_stats
           assert "item->sampled = 0;" in process_stats

@@ -1,3 +1,11 @@
+## 2026-12-01 — Prevent RStats spikes when an interface is recreated
+
+- Found that `iterate_netdev()` handled an ifindex change by zeroing the previous counters, then computed the recreated interface's entire byte total as traffic for the last sampling interval. The resulting one-sample spike was also added to WAN history. The existing 32-bit wrap path undercounted by one byte because it omitted the rollover byte.
+- Added a reset-aware counter-delta helper: on ifindex change it yields zero for the current interval while updating the new baseline, and the caller skips WAN history accumulation for that interval. Corrected 32-bit rollover arithmetic and added GNU89 boundary tests for normal delta, baseline reset, ordinary counter decrease and wrap. RStats workflow source contracts now pin the guard/order.
+- Parent main `55af6af7805a0876ebb3a19f56cdbcb70d21e9ec` has MTK ESW selector L2 verified: Switch CLI #46676526436 and AI docs #46676526301 PASS; XY-C1 #46676527195 was still IN_PROGRESS; NVRAM audit #46676526292 was also in progress but is a separate workflow. The RStats exact-head Actions are pending after this commit.
+
+---
+
 ## 2026-12-01 — Reject non-boolean MTK ESW PHY power ioctl selectors
 
 - Confirmed a UAPI validation bypass: `esw_port_phy_power()` normalized `power_on` and `is_force` with `!!` before the strict helper, while `change_ports_power()` and `change_wan_lan_ports_power()` accepted arbitrary nonzero selector values. This could silently treat 2/UINT_MAX as enabled and invalid `is_wan` as WAN; an empty port-mask path could also hide an invalid power selector.

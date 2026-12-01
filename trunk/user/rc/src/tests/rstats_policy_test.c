@@ -597,6 +597,16 @@ test_history_file_write_status_results(void)
 }
 
 static void
+test_speed_counter_delta_tracks_interface_epochs_and_rollover(void)
+{
+  assert(rstats_speed_counter_delta(1000U, 100U, 0) == 900U);
+  assert(rstats_speed_counter_delta(1000000U, 900000U, 1) == 0U);
+  assert(rstats_speed_counter_delta(50U, 100U, 0) == 0U);
+  assert(rstats_speed_counter_delta(5U, 0xfffffff0ULL, 0) == 21U);
+  assert(rstats_speed_counter_delta(5U, 0x100000010ULL, 0) == 0U);
+}
+
+static void
 test_speed_ring_catchup_is_bounded_and_gap_expiry_is_overflow_safe(void)
 {
   int first, count, last, advance, expected;
@@ -797,6 +807,7 @@ test_max_width_netdev_record_fits_input_buffer(void)
 }
 
 int main(void) {
+  test_speed_counter_delta_tracks_interface_epochs_and_rollover();
   test_speed_ring_catchup_is_bounded_and_gap_expiry_is_overflow_safe();
   test_storage_elapsed_accumulator_saturates_without_overflow();
   test_max_width_netdev_record_fits_input_buffer();
