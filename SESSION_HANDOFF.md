@@ -120,14 +120,12 @@
 
 ## Active task
 
-### P1 — Convert VLMCSd lifecycle regression to PID-scoped process fixtures
+### P1 — Convert MentoHUST lifecycle checker to PID-scoped process simulation
 
-- On exact SHA `9d08221fecb0c2ff799f9f2459fb3f5bde2b4519`, Process #46729095828 passed `check_scutclient()` including both late-child and stubborn-process TERM/KILL rollback cases, then failed in `check_vlmcsd()` line 354 at the stop postcondition.
-- Commit `4b120b548822e13f183aa99f2138f0cc204273ab` replaced the obsolete VLMCSd name-wide `killall` double with the real PID-scoped lifecycle helper, private synthetic procfs records, and exact TERM:123 / TERM:123→KILL:123 assertions.
-- Exact-head Process run #46730428550 failed before reaching the new VLMCSd lifecycle assertions: generated `process_lifecycle_test.sh` contained a literal backslash-n between the helper source and `pl_signal_pid()`, so `/bin/sh` reported `Syntax error: "(" unexpected` (checker line 320, launch status 2 instead of 23). The synthetic PID 1 stat fixture also used a literal backslash-n instead of a record terminator.
-- THIS COMMIT corrects both Python string escapes to emit actual newlines. No production source or firmware input changes. Exact-head Process rerun is pending; preserve PID/start-time identity and UNKNOWN gates.
-- Parent-SHA AI handoff #46729095205, MiniUPnP UDP/select/NFQUEUE #46729094791/#46729094817/#46729094815 and 802.1x #46729094787 passed.
-- XY-C1 #46725281871 remains Build/TRX/artifact PASS for unchanged production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474`; this slice changes checker/docs only. Physical hardware L4 remains unverified.
+- Commit `40aa6b55e4e5a4efe402456f5159dba761458b62` corrected both VLMCSd fixture newline escapes; AI handoff #46731232674 passed. Exact-head Process #46731233178 was still progressing through the broader service suite (72/119 steps at last observation), so its final result is not yet claimed.
+- Source review found `check_mentohust()` still used a name-wide `killall` double while production calls `pl_stop_named "$mentohust_exec" 3 2`. Synthetic PID 456 had no procfs stat identity and could not pass shared-helper verification.
+- THIS COMMIT adapts the fixture to the real helper: private PID 1/456 stat records with actual newline terminators, test-only `pl_signal_pid()` and exact TERM/KILL assertions. Both late-child and stubborn rollback cases expose the child on pidof call 11, the first rollback snapshot. Signal-error status 47 after removing PID 456 remains compatible with successful verified stop.
+- Production source unchanged; no local checkout. Exact-head Process/AI validation pending. XY-C1 #46725281871 applies only to unchanged firmware-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474`; physical L4 unverified.
 
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
@@ -196,9 +194,9 @@
 
 ## Exact first action for the next GPT
 
-1. Confirm Process Actions on the corrected exact head pass the real-helper VLMCSd fixture: signal-error followed by final ABSENT succeeds, and stubborn restart logs TERM:123 then KILL:123 without launching a replacement.
-2. Fix the next first failing integration step from Actions, preserving process identity checks, bounded waits and fail-closed UNKNOWN handling.
-3. Require Process, SCUT watchdog, legacy-wrapper and AI handoff checks to pass on one exact head. XY-C1 #46725281871 is reusable only for unchanged production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` (Build/TRX/artifact PASS); physical L4 remains unverified.
+1. Inspect exact-head Process and AI handoff Actions. Confirm VLMCSd passes, then MentoHUST: normal stop and late-child rollback each target TERM:456; stubborn rollback targets TERM:456 then KILL:456; UNKNOWN never signals.
+2. Repair the next first failure from Process, preserving PID/start-time verification, UNKNOWN gates and bounded waits.
+3. Reuse XY-C1 #46725281871 only for unchanged firmware-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` (Build/TRX/artifact PASS); rerun on any firmware-input edit. Physical L4 remains unverified.
 4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` SHA `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
 
 ## Mandatory handoff checkpoint

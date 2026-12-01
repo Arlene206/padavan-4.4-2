@@ -986,6 +986,13 @@ def check_mentohust():
     with tempfile.TemporaryDirectory(prefix="mentohust-lifecycle-") as tmp:
         base = Path(tmp)
         bin_dir = mock_bin(base / "bin")
+        proc_root = base / "proc"
+        proc_one = proc_root / "1"
+        proc_one.mkdir(parents=True)
+        proc_stat_fields = " ".join(["0"] * 18 + ["1000"])
+        (proc_one / "stat").write_text(
+            f"1 (init) S {proc_stat_fields}\n"
+        )
         executable(bin_dir / "pidof", """#!/bin/sh
 count=0
 [ -r "$MOCK_PIDOF_COUNT_FILE" ] && count=$(cat "$MOCK_PIDOF_COUNT_FILE")
@@ -996,8 +1003,11 @@ if [ "${MOCK_PIDOF_RUNNING_AT:-0}" -gt 0 ] &&
     echo running > "$MOCK_STATE_FILE"
 fi
 case "$(cat "$MOCK_STATE_FILE")" in
-    running) echo 456; exit 0 ;;
-    absent) exit 1 ;;
+    running)
+        mkdir -p "$PL_PROC_ROOT/456"
+        printf '456 (bin_mentohust) S %s\\n' "$MOCK_PROC_STAT_FIELDS" > "$PL_PROC_ROOT/456/stat"
+        echo 456; exit 0 ;;
+    absent) rm -rf "$PL_PROC_ROOT/456"; exit 1 ;;
     unknown) exit 2 ;;
     *) exit 2 ;;
 esac
@@ -1013,14 +1023,32 @@ elif [ "$MOCK_START_APPEARS" = 1 ]; then
 fi
 exit 0
 """)
-        executable(bin_dir / "killall", """#!/bin/sh
-echo "$*" >> "$MOCK_STOP_LOG"
-case " $* " in
-    *" -9 "*) echo "$MOCK_KILL_STATE" > "$MOCK_STATE_FILE" ;;
-    *) echo "$MOCK_TERM_STATE" > "$MOCK_STATE_FILE" ;;
-esac
-exit "$MOCK_STOP_STATUS"
-""")
+        lifecycle_wrapper = base / "process_lifecycle_test.sh"
+        lifecycle_wrapper.write_text(
+            '. "' + str(PROCESS_LIFECYCLE_LIB) + '" || exit 127\n'
+            + """pl_signal_pid()
+{
+    [ "$#" -eq 2 ] || return 2
+    signal_name="$1"
+    target_pid="$2"
+    printf '%s:%s\\n' "$signal_name" "$target_pid" >> "$MOCK_SIGNAL_LOG"
+    case "$signal_name" in
+        TERM) next_state="$MOCK_TERM_STATE" ;;
+        KILL) next_state="$MOCK_KILL_STATE" ;;
+        *) return 2 ;;
+    esac
+    printf '%s\\n' "$next_state" > "$MOCK_STATE_FILE"
+    case "$next_state" in
+        absent) rm -rf "$PL_PROC_ROOT/$target_pid" ;;
+        running)
+            mkdir -p "$PL_PROC_ROOT/$target_pid"
+            printf '%s (bin_mentohust) S %s\\n' "$target_pid" "$MOCK_PROC_STAT_FIELDS" > "$PL_PROC_ROOT/$target_pid/stat" ;;
+        *) return 2 ;;
+    esac
+    return "$MOCK_STOP_STATUS"
+}
+"""
+        )
         executable(bin_dir / "sleep", """#!/bin/sh
 count=0
 [ -r "$MOCK_SLEEP_COUNT_FILE" ] && count=$(cat "$MOCK_SLEEP_COUNT_FILE")
@@ -1036,7 +1064,7 @@ exit "$MOCK_SLEEP_STATUS"
         state = base / "state"
         state.write_text("absent")
         start_log = base / "start.log"
-        stop_log = base / "stop.log"
+        signal_log = base / "signals.log"
         sleep_count = base / "sleep.count"
         sleep_count.write_text("0")
         log = base / "logger.log"
@@ -1044,7 +1072,7 @@ exit "$MOCK_SLEEP_STATUS"
         env.update({
             "PATH": str(bin_dir) + os.pathsep + env.get("PATH", ""),
             "MOCK_START_LOG": str(start_log),
-            "MOCK_STOP_LOG": str(stop_log),
+            "MOCK_SIGNAL_LOG": str(signal_log),
             "MOCK_STATE_FILE": str(state),
             "MOCK_START_STATUS": "43",
             "MOCK_START_APPEARS": "1",
@@ -1058,7 +1086,9 @@ exit "$MOCK_SLEEP_STATUS"
             "MOCK_SLEEP_APPEARS_AFTER": "0",
             "MOCK_LOG": str(log),
             "MENTOHUST_BIN_CONF_FILE": str(config),
-            "PROCESS_LIFECYCLE_LIB": str(PROCESS_LIFECYCLE_LIB),
+            "MOCK_PROC_STAT_FIELDS": proc_stat_fields,
+            "PL_PROC_ROOT": str(proc_root),
+            "PROCESS_LIFECYCLE_LIB": str(lifecycle_wrapper),
         })
 
         failed_start = run(["/bin/sh", str(MENTOHUST_SCRIPT), "start"], env)
@@ -1077,18 +1107,22 @@ exit "$MOCK_SLEEP_STATUS"
         assert duplicate.returncode == 0, duplicate.stderr
         assert len(start_log.read_text().splitlines()) == starts_before
 
-        # killall returns nonzero, but confirmed process absence is authoritative.
+        # A PID-scoped signal may report an error after the target exits;
+        # the verified ABSENT postcondition remains authoritative.
+        signal_log.write_text("")
         stopped = run(["/bin/sh", str(MENTOHUST_SCRIPT), "stop"], env)
         assert stopped.returncode == 0, stopped.stderr
         assert "[  OK  ]" in stopped.stdout
         assert state.read_text().strip() == "absent"
+        assert signal_log.read_text().splitlines() == ["TERM:456"]
+        env["MOCK_STOP_STATUS"] = "0"
 
         # A successful background fork must be followed by a visible child.
         # Recheck/rollback closes the race where the daemon appears just after
         # the last readiness probe, while retaining the primary timeout.
         env["MOCK_START_APPEARS"] = "0"
         log.write_text("")
-        stop_count_before = len(stop_log.read_text().splitlines())
+        stop_count_before = len(signal_log.read_text().splitlines())
         sleep_count.write_text("0")
         pidof_count = Path(env["MOCK_PIDOF_COUNT_FILE"])
         pidof_count.write_text("0")
@@ -1098,45 +1132,48 @@ exit "$MOCK_SLEEP_STATUS"
         assert "Daemon startup rollback confirmed process absent" in log.read_text()
         assert state.read_text().strip() == "absent"
         assert sleep_count.read_text().strip() == "4"
-        assert len(stop_log.read_text().splitlines()) == stop_count_before
+        assert len(signal_log.read_text().splitlines()) == stop_count_before
 
         log.write_text("")
-        env["MOCK_PIDOF_RUNNING_AT"] = "12"
+        env["MOCK_PIDOF_RUNNING_AT"] = "11"
         pidof_count.write_text("0")
         sleep_count.write_text("0")
+        signal_log.write_text("")
         late_child = run(["/bin/sh", str(MENTOHUST_SCRIPT), "start"], env)
         assert late_child.returncode == 1, "MentoHUST replaced readiness failure with rollback success"
         assert state.read_text().strip() == "absent"
-        stop_lines = stop_log.read_text().splitlines()
-        assert len(stop_lines) == stop_count_before + 1 and stop_lines[-1] == "-q bin_mentohust"
+        assert signal_log.read_text().splitlines() == ["TERM:456"]
         assert "Daemon startup rollback confirmed process absent" in log.read_text()
         env["MOCK_PIDOF_RUNNING_AT"] = "0"
         pidof_count.write_text("0")
 
         log.write_text("")
-        env["MOCK_PIDOF_RUNNING_AT"] = "12"
+        env["MOCK_PIDOF_RUNNING_AT"] = "11"
         env["MOCK_TERM_STATE"] = "running"
         env["MOCK_KILL_STATE"] = "running"
         pidof_count.write_text("0")
         sleep_count.write_text("0")
+        signal_log.write_text("")
         cleanup_failed = run(["/bin/sh", str(MENTOHUST_SCRIPT), "start"], env)
         assert cleanup_failed.returncode == 1
         assert "Daemon startup rollback incomplete (primary_status=1, rollback_status=1)" in log.read_text()
-        assert stop_log.read_text().splitlines()[-1] == "-q -9 bin_mentohust"
+        assert signal_log.read_text().splitlines() == ["TERM:456", "KILL:456"]
         assert state.read_text().strip() == "running"
         env["MOCK_TERM_STATE"] = "absent"
         env["MOCK_KILL_STATE"] = "absent"
         env["MOCK_PIDOF_RUNNING_AT"] = "0"
         pidof_count.write_text("0")
         state.write_text("absent")
-        stop_count_before = len(stop_log.read_text().splitlines())
+        stop_count_before = len(signal_log.read_text().splitlines())
         sleep_count.write_text("0")
         env["MOCK_SLEEP_APPEARS_AFTER"] = "2"
         delayed_child = run(["/bin/sh", str(MENTOHUST_SCRIPT), "start"], env)
         assert delayed_child.returncode == 0, delayed_child.stderr
         assert state.read_text().strip() == "running"
         assert sleep_count.read_text().strip() == "2"
+        signal_log.write_text("")
         stopped_delayed = run(["/bin/sh", str(MENTOHUST_SCRIPT), "stop"], env)
+        assert signal_log.read_text().splitlines() == ["TERM:456"]
         assert stopped_delayed.returncode == 0, stopped_delayed.stderr
         assert state.read_text().strip() == "absent"
         env["MOCK_SLEEP_APPEARS_AFTER"] = "0"
@@ -1144,26 +1181,26 @@ exit "$MOCK_SLEEP_STATUS"
         log.write_text("")
         sleep_count.write_text("0")
         pidof_count.write_text("0")
-        stop_count_before = len(stop_log.read_text().splitlines())
+        stop_count_before = len(signal_log.read_text().splitlines())
         unknown_child = run(["/bin/sh", str(MENTOHUST_SCRIPT), "start"], env)
         assert unknown_child.returncode == 2, f"mentohust accepted UNKNOWN child: {unknown_child.returncode}"
         assert "startup readiness could not be verified" in log.read_text()
         assert "Daemon startup rollback incomplete (primary_status=2, rollback_status=2)" in log.read_text()
         assert sleep_count.read_text().strip() == "1"
-        assert len(stop_log.read_text().splitlines()) == stop_count_before, "UNKNOWN rollback must not signal"
+        assert len(signal_log.read_text().splitlines()) == stop_count_before, "UNKNOWN rollback must not signal"
         del env["MOCK_START_STATE"]
 
         # UNKNOWN blocks both stop and restart; no signal or replacement launch.
         state.write_text("unknown")
         starts_before = len(start_log.read_text().splitlines())
-        stops_before = len(stop_log.read_text().splitlines())
+        stops_before = len(signal_log.read_text().splitlines())
         for action in ("stop", "restart"):
             result = run(["/bin/sh", str(MENTOHUST_SCRIPT), action], env)
             assert result.returncode == 2, (
                 f"mentohust {action} must reject UNKNOWN, got {result.returncode}"
             )
         assert len(start_log.read_text().splitlines()) == starts_before
-        assert len(stop_log.read_text().splitlines()) == stops_before
+        assert len(signal_log.read_text().splitlines()) == stops_before
 
 
 TTYD_SCRIPT = ROOT / "trunk/user/ttyd/ttyd.sh"

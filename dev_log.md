@@ -1,3 +1,11 @@
+## 2026-12-01 — Convert MentoHUST lifecycle checker to PID-scoped process fixture
+
+- Source review found `check_mentohust()` retained a name-wide `killall` test double although production uses shared `pl_stop_named`. Its synthetic PID 456 had no procfs stat record, so the helper correctly fails closed before signalling.
+- Replace the obsolete mock with the real helper, isolated PID 1/456 procfs records (with actual newline terminators) and a test-only `pl_signal_pid()` hook. Assert TERM:456 on normal stop and late-child rollback, TERM:456 then KILL:456 for stubborn rollback, and no signal for UNKNOWN. Both race scenarios place the child on pidof call 11, the first rollback snapshot.
+- Test/checker/docs-only update; exact-head Process and AI Actions pending. Firmware inputs unchanged; XY-C1 Build/TRX/artifact evidence remains tied to SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474`.
+
+---
+
 ## 2026-12-01 — Fix VLMCSd lifecycle fixture line breaks
 
 - Exact Process run #46730428550 on SHA `4b120b548822e13f183aa99f2138f0cc204273ab` reached the optional-daemon integration check and failed at `check_vlmcsd()` line 320 before exercising the new PID-scoped stop cases.
