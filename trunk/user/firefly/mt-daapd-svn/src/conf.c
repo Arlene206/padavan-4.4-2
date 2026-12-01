@@ -50,6 +50,7 @@
 
 #include "daapd.h"
 #include "conf.h"
+#include "conf_value_comment_policy.h"
 #include "err.h"
 #include "ll.h"
 #include "os.h"
@@ -651,7 +652,7 @@ int conf_read(char *file) {
         linebuffer[CONF_LINEBUFFER] = '\0';
         ws=0;
 
-        comment=strchr(linebuffer,'#');
+        comment=conf_value_find_comment(linebuffer);
         if(comment) {
             *comment = '\0';
             comment++;
@@ -736,6 +737,8 @@ int conf_read(char *file) {
                     value++;
                 while((strlen(value) && (strchr("\t ",value[strlen(value)-1]))))
                     value[strlen(value)-1] = '\0';
+                if(conf_value_key_is_credential(term))
+                    conf_value_unescape_escaped_hashes(value);
 
                 /* convert spaces to underscores in key */
                 temp = term;

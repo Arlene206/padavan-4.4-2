@@ -120,14 +120,18 @@
 
 ## Active task
 
-### P1 — Diagnose exact-head PID 1 mdev publication security workflow
+### P1 — Preserve literal hashes in Firefly-generated credentials
 
-- Current main before this handoff update: `3ab4709fcc1baf46e3900ca07d6cb92c336ac404` (`test(mdev): align source contract with pinned dirfd publication`).
-- Parent main `709d2d054c379a7290aefe98f8574857781e66a9` had Process inventory/lifecycle #46731751123 PASS (120/120), AI handoff #46731751029 PASS (7/7), 802.1x PASS and MiniUPnP UDP/select/NFQUEUE PASS.
-- This SHA contains the pinned-parent mdev publication change: open the verified parent directory once, create the stage with the dirfd, publish with `renameat`, and fsync the same directory. The host test includes a parent-path swap to a symlink.
-- Exact-head Actions: mdev security #46735051774 completed/success; Process not found for exact SHA; AI handoff #46735051817 completed/failure. The mdev security workflow has failed on this SHA; the first failed step/log still needs diagnosis. Do not claim the mdev regression passed. No local checkout is available, so no local compile/test result.
-- Hardware/router L4 remains unverified. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` SHA `72f4f157a084f8184b9597ca5bf334b8080e5807` is read-only.
+- Firefly publication writes router http_username into mt-daapd runas and the default http_passwd into admin_pw. Bundled mt-daapd conf.c previously treated every # as an inline comment, silently truncating credentials containing literal hashes.
+- THIS COMMIT adds credential-only escaped-hash serialization: the writer escapes backslashes and hashes when a credential contains #; the parser honors these escapes only for runas/admin_pw, preserving legacy comment semantics for other INI keys and values without escaped hashes.
+- Added GNU89/Werror/ASan/UBSan parser-policy regression for odd/even backslash runs, literal hash, preceding literal backslash, legacy backslashes, non-credential comments, compat-mode keys and case-insensitive keys. Extended publication regression for existing runas and default runas/admin_pw.
+- Exact-head Firefly host workflow and XY-C1 production Build/TRX/artifact Actions are pending. Do not claim firmware L3 or physical-router L4 until independently verified.
 
+### Recently closed — PID 1 mdev parent-dirfd configuration publication
+
+- Commit 1cd3c230cca7dcdf20806812d0f557143f828f5b moved PID 1 mdev config staging/publication to a verified parent directory fd with openat/renameat and same-fd directory fsync. Its parent-path-swap race regression and refreshed source contract passed on 3ab4709fcc1baf46e3900ca07d6cb92c336ac404 in mdev-security run #46735051774 (all 11 steps).
+- Process inventory on 1cd3c230cca7dcdf20806812d0f557143f828f5b passed #46734467434. AI handoff #46735051817 failed only because REFACTOR_ROADMAP.md was 131544 bytes (472 bytes over its 131072-byte limit); this commit compacts duplicate historical notes.
+- XY-C1 #46734467082 for production SHA 1cd3c230cca7dcdf20806812d0f557143f828f5b remained in Build XY-C1 at last poll. Run #46735051845 on checker/docs-only SHA 3ab4709fcc1baf46e3900ca07d6cb92c336ac404 was host-only with Build/TRX/artifact skipped. Frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807; physical L4 unverified.
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
 - `ppp_options_write_text()` serializes first and then applies the PPPD 2.4.7 `getword()`-compatible reserved-`ipparam` guard. The scanner handles quote-only-at-token-start, closing-quote word termination, adjacent suffix parsing and legacy `key=value` delimiters without misclassifying serializer-escaped backslash data.
@@ -195,10 +199,9 @@
 
 ## Exact first action for the next GPT
 
-1. Open exact-head mdev security run #46735051774 and inspect its first failed step plus full logs. Identify whether the failure is the static source contract, GNU89 compilation, runtime test, or sanitizer; fix the actual cause, not the assertions blindly.
-2. Rerun the mdev security workflow and verify Process inventory plus AI handoff on the same updated main SHA. Preserve pinned dirfd use, renameat publication, retryable cleanup ownership and directory durability.
-3. Keep frozen backup `backup/pre-plugin-overhaul-2026-11-14` (`72f4f157a084f8184b9597ca5bf334b8080e5807`) read-only. Physical-router L4 remains unverified.
-
+1. Verify exact-head Firefly config workflow compiles/runs both host binaries and passes its source integration contract, including escaped-hash round trips for runas/admin_pw.
+2. Verify XY-C1 on the same exact SHA completes production-source detection, Build, TRX verification and artifact upload. No firmware L3 unless all complete successfully; physical-router L4 remains unverified.
+3. If anything fails, inspect the first failing step and repair without changing comment semantics for non-credential keys or unescaped legacy values. Keep backup branch 72f4f157a084f8184b9597ca5bf334b8080e5807 read-only.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.

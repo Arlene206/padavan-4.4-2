@@ -8,6 +8,9 @@ on:
       - "trunk/user/rc/src/firefly_config_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/tests/firefly_config_file.c"
+      - "trunk/user/firefly/mt-daapd-svn/src/conf.c"
+      - "trunk/user/firefly/mt-daapd-svn/src/conf_value_comment_policy.h"
+      - "trunk/user/firefly/mt-daapd-svn/src/tests/conf_value_comment_policy.c"
   pull_request:
     paths:
       - ".github/workflows/firefly-config-stability.yml"
@@ -15,6 +18,9 @@ on:
       - "trunk/user/rc/src/firefly_config_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/tests/firefly_config_file.c"
+      - "trunk/user/firefly/mt-daapd-svn/src/conf.c"
+      - "trunk/user/firefly/mt-daapd-svn/src/conf_value_comment_policy.h"
+      - "trunk/user/firefly/mt-daapd-svn/src/tests/conf_value_comment_policy.c"
 
 permissions:
   contents: read
@@ -32,6 +38,14 @@ jobs:
             trunk/user/rc/src/tests/firefly_config_file.c \
             -o /tmp/firefly-config-file
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/firefly-config-file
+      - name: Compile and run Firefly escaped-hash parser regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/firefly/mt-daapd-svn/src \
+            trunk/user/firefly/mt-daapd-svn/src/tests/conf_value_comment_policy.c \
+            -o /tmp/firefly-comment-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/firefly-comment-policy
       - name: Verify transactional credential snapshot and fail-closed publication source
         run: |
           python3 - <<'PY'
@@ -41,6 +55,9 @@ jobs:
           config = Path("trunk/user/rc/src/firefly_config_file.h").read_text()
           sync_helper = Path("trunk/user/rc/src/config_file_sync.h").read_text()
           test = Path("trunk/user/rc/src/tests/firefly_config_file.c").read_text()
+          parser = Path("trunk/user/firefly/mt-daapd-svn/src/conf.c").read_text()
+          comment_policy = Path("trunk/user/firefly/mt-daapd-svn/src/conf_value_comment_policy.h").read_text()
+          comment_test = Path("trunk/user/firefly/mt-daapd-svn/src/tests/conf_value_comment_policy.c").read_text()
           assert sync_helper.count("O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC") == 2
           assert "openat(directory_fd, component" in sync_helper
           assert "firefly_config_publish_with_legacy(" in config
@@ -138,5 +155,20 @@ jobs:
           ):
               assert marker in test
           assert "last-good-configuration" in test
+
+          config_compact = "".join(config.split())
+          parser_compact = "".join(parser.split())
+          assert '#include "conf_value_comment_policy.h"' in parser
+          assert "comment=conf_value_find_comment(linebuffer);" in parser_compact
+          assert "conf_value_key_is_credential(term)" in parser_compact
+          assert "conf_value_unescape_escaped_hashes(value);" in parser_compact
+          assert "conf_value_line_uses_credential_escapes(" in comment_policy
+          assert "conf_value_find_comment(" in comment_test
+          assert "conf_value_unescape_escaped_hashes(" in comment_test
+          assert 'firefly_config_write_ini_value(output,"runas",values->username)' in config_compact
+          assert 'firefly_config_write_ini_value(output,"admin_pw",values->password)' in config_compact
+          assert "strchr(value,'#')!=NULL" in config_compact
+          assert 'media#user' in test
+          assert 'media\\\\#pass' in test
           print("Firefly credential snapshot and config-injection contract: PASS")
           PY

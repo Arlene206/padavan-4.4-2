@@ -34,6 +34,48 @@ firefly_config_printf(FILE *stream, const char *format, ...)
 	return 0;
 }
 
+/*
+ * Firefly INI comments begin with '#'. Escape both backslashes and hashes
+ * only when a value contains a hash, preserving legacy values otherwise.
+ */
+static int
+firefly_config_write_ini_value(FILE *stream, const char *key,
+                               const char *value)
+{
+    const unsigned char *cursor;
+    int escape_special_characters;
+
+    if (!stream || !key || !value) {
+        errno = EINVAL;
+        return EINVAL;
+    }
+
+    errno = 0;
+    if (fprintf(stream, "%s = ", key) < 0)
+        return errno ? errno : EIO;
+
+    escape_special_characters = strchr(value, '#') != NULL;
+    cursor = (const unsigned char *)value;
+    while (*cursor) {
+        if (escape_special_characters &&
+            (*cursor == '\\' || *cursor == '#')) {
+            errno = 0;
+            if (fputc('\\', stream) == EOF)
+                return errno ? errno : EIO;
+        }
+        errno = 0;
+        if (fputc((int)*cursor, stream) == EOF)
+            return errno ? errno : EIO;
+        ++cursor;
+    }
+
+    errno = 0;
+    if (fputc('\n', stream) == EOF)
+        return errno ? errno : EIO;
+    return 0;
+}
+
+
 /* Match an INI key name, not merely a same-prefix custom directive. */
 static int
 firefly_config_line_has_key(const char *line, const char *key)
@@ -108,8 +150,8 @@ firefly_config_write_existing(FILE *output, FILE *source,
 		else if (firefly_config_line_has_key(line, "port"))
 			status = firefly_config_printf(output, "port = %d\n", 3689);
 		else if (firefly_config_line_has_key(line, "runas"))
-			status = firefly_config_printf(output, "runas = %s\n",
-						       values->username);
+			status = firefly_config_write_ini_value(output, "runas",
+							values->username);
 		else if (firefly_config_line_has_key(line, "db_type"))
 			status = firefly_config_printf(output, "db_type = %s\n",
 						       "sqlite3");
@@ -135,12 +177,26 @@ static int
 firefly_config_write_defaults(FILE *output,
 			      const struct firefly_config_values *values)
 {
-	return firefly_config_printf(output,
+	int status;
+
+	status = firefly_config_printf(output,
 		"[general]\n"
 		"web_root = %s\n"
-		"port = %d\n"
-		"runas = %s\n"
-		"admin_pw = %s\n"
+		"port = %d\n",
+		"/usr/share/mt-daapd", 3689);
+	if (status != 0)
+		return status;
+
+	status = firefly_config_write_ini_value(
+		output, "runas", values->username);
+	if (status != 0)
+		return status;
+	status = firefly_config_write_ini_value(
+		output, "admin_pw", values->password);
+	if (status != 0)
+		return status;
+
+	return firefly_config_printf(output,
 		"db_type = %s\n"
 		"db_parms = %s\n"
 		"logfile = %s/mt-daapd.log\n"
@@ -159,11 +215,9 @@ firefly_config_write_defaults(FILE *output,
 		"mp3_tag_codepage = %s\n\n"
 		"[plugins]\n"
 		"plugin_dir = %s\n\n",
-		"/usr/share/mt-daapd", 3689, values->username,
-		values->password, "sqlite3", values->link_path,
-		values->link_path, "Firefly on %h", "/media",
-		".mp3,.m4a,.m4p,.flac,.alac", 300, 0, 0, 0,
-		1, 1, 1, 1, "WINDOWS-1251", "/usr/lib/mt-daapd");
+		"sqlite3", values->link_path, values->link_path,
+		"Firefly on %h", "/media", ".mp3,.m4a,.m4p,.flac,.alac",
+		300, 0, 0, 0, 1, 1, 1, 1, "WINDOWS-1251", "/usr/lib/mt-daapd");
 }
 
 static int

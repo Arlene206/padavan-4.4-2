@@ -1,8 +1,13 @@
-## 2026-12-01 — Align mdev security checker with pinned parent dirfd
+## 2026-12-01 — Preserve literal hashes in Firefly-generated credentials
 
-- Exact-head mdev host C regression on 1cd3c230cca7dcdf20806812d0f557143f828f5b completed, but its Python source contract still demanded pathname-based mkstemp/rename and parent reopening after publication.
-- Replace stale assertions with checks for no-follow parent fd resolution, exclusive stage creation, pinned renameat, directory-fd fsync and the parent-path-swap regression.
-- Checker/docs-only correction; exact-head mdev-security rerun is pending. No additional firmware L3 or physical-router L4 evidence is claimed.
+- mt-daapd conf.c stripped every # before parsing, truncating router credentials in runas/admin_pw. Add credential-only reversible backslash/hash escaping; leave other keys and legacy values unchanged.
+- GNU89/Werror/ASan/UBSan parser regression and Firefly publisher assertions cover hash/slash parity and comment behavior. Firefly host and exact-SHA XY-C1 Build/TRX/artifact pending; no L3/L4 claim.
+
+---
+## 2026-12-01 — Verify mdev pinned-parent publication
+
+- Descriptor-pinned C regression and updated source contract passed all 11 steps in mdev-security run #46735051774 on 3ab4709fcc1baf46e3900ca07d6cb92c336ac404; the prior 1cd failure was stale pathname assertions.
+- Checker correction changed no firmware inputs. XY-C1 #46734467082 on production SHA 1cd3c230cca7dcdf20806812d0f557143f828f5b remained in Build; no L3 claim yet.
 
 ---
 ## 2026-11-30 — Record exact L2/L3 evidence for BusyBox extraction, RAETH and infosvr
@@ -201,11 +206,8 @@
 
 ## Current checkpoint — 2026-11-25
 
-- DHCP route teardown is now based on a persisted owner-prefix manifest rather than the current DHCP option strings or current WAN interface. Manifest v2 records the service owner, and cleanup removes only that owner's routes across interface/metric transitions.
-- Untracked `EEXIST` routes are not claimed; route deletes that fail remain recorded for retry. The dedicated sanitizer regression exercises service isolation, interface changes, manifest reload, malformed state, symlink rejection and delete retry.
-- Recent implementation commits: `33e219b` (service owner scoping), `c91b7af` (manifest parser field count), `8caddb3` (cleanup by stable owner), `cc5cde0` (checker correction).
-- Firmware status must be verified on an exact source SHA; no physical-router runtime result is claimed.
-
+- DHCP route cleanup uses persisted owner manifest v2; unowned EEXIST remains untouched and failed deletes stay retryable. Sanitizer regression covers ownership, transitions and malformed/symlink state.
+- Commits 33e219b/c91b7af/8caddb3/cc5cde0; firmware evidence requires exact-SHA verification.
 
 ## 2026-11-25 — VPN DNS replace mode
 
@@ -275,12 +277,7 @@
 ---
 
 ## DHCPv6 IA (2026-11-25)
-- Add failures retry Reply; PD retries missing interfaces. Remove failures retain IA state and retry; host regressions added, exact CI pending.
-
----
-
-## DHCPv6 IA (2026-11-25)
-- Failed kernel publication retries Reply; PD retries missing interfaces only. GNU89 ASan/UBSan regression added; exact CI pending.
+- IA add/remove and PD publication failures retain retryable state; GNU89 sanitizer regressions cover retry boundaries.
 
 ---
 
@@ -445,7 +442,7 @@ Current implementation checkpoint (2026-11-23):
 ## Whole-repository module status
 
 - WAN route startup/teardown status aggregation includes optional post-WAN hooks, DDNS result, VPN-client start enqueue (`816146a`) and VPN-client stop enqueue (`21b5da97`); the exact `21b5da97` WAN route regression `44205041253` PASSes, and XY-C1 build for this new source change is pending.
-### P1 process inventory / service lifecycle — tri-state process inventory and strict PID/start-time gates cover PPPD, udhcpc, INICD and VPN/WAN/LAN/USB; xl2tpd/crond UNKNOWN gates, SSH/XUPnPD detached-child readiness and SCUT/MentoHUST bounded startup checks are implemented. Product-source L3 passed on be7fd; SCUT watchdog owner-PID comparison was fixed after #45180376775, with test log/barrier exports restored in e522760. Exact SCUT/MentoHUST follow-up checks remain pending.
+### P1 process inventory / service lifecycle — Shared tri-state procfs and PID/start-time gates cover router daemons; exact Process suite passed.
 
 - `start_xupnpd()` now applies the same checked-copy/strict-parse gate to `xupnpd_enable_x` before interface, LAN identity, procfs or storage work. Missing/empty remains port 0 (disabled); backend/malformed values fail startup, and ports above 65535 are rejected before configuration side effects. Exact Process/XY-C1 validation pending.
 - `start_udpxy()` now snapshots `udpxy_enable_x` with the checked NVRAM reader and strict integer parser before the disabled-service gate. A backend error can no longer collapse to port 0 and report an intentional no-op; missing/empty still preserves the legacy disabled default, and enabled ports above 65535 are rejected before process/config changes. The Process lifecycle integration checker pins the read/parse → disabled gate → process inventory order (ba688 baseline; exact-head Process/XY-C1 pending).

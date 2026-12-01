@@ -1,17 +1,24 @@
-## 2026-12-01 — Exact-head mdev dirfd publication CI checkpoint
+## 2026-12-01 — Preserve literal hashes in Firefly-generated credentials
 
-- Main at checkpoint: `3ab4709fcc1baf46e3900ca07d6cb92c336ac404`.
-- Exact-head Actions: mdev security #46735051774 completed/success; Process not found for exact SHA; AI handoff #46735051817 completed/failure.
-- The mdev security workflow is not passing on this SHA. The failure has not been reliably localized yet; next work is to inspect the failed job step/log and repair the concrete cause before taking another security slice. Do not treat source-level string checks as test evidence.
-- Local checkout unavailable; no local compile or test claim. Prior SHA `709d2d054c379a7290aefe98f8574857781e66a9` had Process 120/120 and AI handoff 7/7 PASS. Hardware L4 unverified.
+- Firefly publication writes router username/password into mt-daapd INI keys runas/admin_pw, but bundled conf.c stripped the first # on every line before parsing. Credentials containing literal # were silently truncated.
+- Add credential-only reversible backslash/hash escaping: writer doubles backslashes and escapes hashes only when a credential contains a hash; parser honors and decodes these escapes only for runas/admin_pw. Other keys retain legacy comment semantics, and unescaped legacy values retain their backslash bytes.
+- Added GNU89/Werror/ASan/UBSan parser-policy regression and expanded Firefly publisher tests for existing runas and default runas/admin_pw. Exact-head Firefly host and XY-C1 Build/TRX/artifact Actions pending.
 
+---
+## 2026-12-01 — Verify mdev pinned-parent publication CI
+
+- Exact mdev-security run #46735051774 on 3ab4709fcc1baf46e3900ca07d6cb92c336ac404 passed all 11 steps, including descriptor-pinned stage publication and parent-path-swap regression.
+- AI handoff #46735051817 failed only because REFACTOR_ROADMAP.md measured 131544 bytes, 472 bytes over the 131072-byte hard limit. This commit compacts redundant historical roadmap notes.
+- XY-C1 #46734467082 for production SHA 1cd3c230cca7dcdf20806812d0f557143f828f5b remained in Build XY-C1. The docs/checker-only SHA 3ab4709 run #46735051845 was host-only with Build/TRX/artifact skipped.
+
+---
 ---
 
 ## 2026-12-01 — Align mdev security source contract with pinned-dirfd publication
 
 - Exact mdev-security run #46734467583 on SHA 1cd3c230cca7dcdf20806812d0f557143f828f5b compiled and ran the GNU89/Werror/ASan/UBSan C regression, including parent-path-swap, but failed the later Python source contract at the obsolete mkstemp assertion.
 - The production helper now deliberately uses no-follow parent directory descriptors, openat stage creation, renameat publication and directory-fd fsync. The checker still required the removed pathname-based implementation.
-- This checker-only follow-up replaces stale pathname assertions with descriptor ownership, O_EXCL|O_NOFOLLOW, pinned rename/fsync and path-swap isolation assertions. It does not modify firmware source or C tests. Exact-head checker rerun pending.
+- The checker-only follow-up replaced stale pathname assertions with descriptor ownership, O_EXCL|O_NOFOLLOW, pinned rename/fsync and path-swap isolation assertions. Exact mdev-security run #46735051774 on 3ab4709fcc1baf46e3900ca07d6cb92c336ac404 passed all 11 steps.
 
 ---
 ## 2026-12-01 — Pin PID 1 mdev config staging and publication to one parent dirfd

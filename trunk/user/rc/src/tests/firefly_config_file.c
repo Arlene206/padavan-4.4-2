@@ -273,7 +273,7 @@ main(void)
 		   "# port = comment-port\n"
 		   "  ; runas = comment-runas\n");
 	status = firefly_config_publish(path, path, "/mnt/firefly",
-					"media-user", "media-pass");
+					"media#user", "media-pass");
 	assert(status == 0);
 	assert(config_file_sync_parent(path) == 0);
 
@@ -289,7 +289,7 @@ main(void)
 
 	assert_contains(path, "web_root = /usr/share/mt-daapd\n");
 	assert_contains(path, "port = 3689\n");
-	assert_contains(path, "runas = media-user\n");
+	assert_contains(path, "runas = media\\#user\n");
 	assert_contains(path, "admin_pw = keep-this-password\n");
 	assert_contains(path, "db_type = sqlite3\n");
 	assert_contains(path, "db_parms = /mnt/firefly\n");
@@ -316,9 +316,10 @@ main(void)
 	assert_no_temporary_files(directory);
 
 	status = firefly_config_publish(default_path, default_path, "/mnt/firefly",
-					"media-user", "media-pass");
+					"media#user", "media\\#pass");
 	assert(status == 0);
-	assert_contains(default_path, "admin_pw = media-pass\n");
+	assert_contains(default_path, "runas = media\\#user\n");
+	assert_contains(default_path, "admin_pw = media\\\\\\#pass\n");
 	assert_contains(default_path, "logfile = /mnt/firefly/mt-daapd.log\n");
 	assert_contains(default_path, "mp3_tag_codepage = WINDOWS-1251\n");
 	assert(stat(default_path, &st) == 0);

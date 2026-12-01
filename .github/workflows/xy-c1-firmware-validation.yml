@@ -630,6 +630,8 @@ on:
       - "trunk/user/rc/src/storage_ejected_inventory_policy.h"
       - "trunk/user/rc/src/tests/storage_ejected_inventory_policy.c"
       - "trunk/user/rc/src/firefly_config_file.h"
+      - "trunk/user/firefly/mt-daapd-svn/src/conf.c"
+      - "trunk/user/firefly/mt-daapd-svn/src/conf_value_comment_policy.h"
       - "trunk/user/rc/src/minidlna_config_file.h"
       - "trunk/user/rc/src/storage_service_stop_policy.h"
       - "trunk/user/rc/src/storage_optware_start_policy.h"
