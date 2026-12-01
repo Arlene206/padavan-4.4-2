@@ -22,10 +22,20 @@ status_dir=${status_file%/*}
 
 old_umask=$(umask) || exit 1
 umask 077 || exit 1
-tmp_file=$(mktemp "${status_file}.tmp.XXXXXX") || {
+tmp_file=
+tmp_attempt=0
+while [ "$tmp_attempt" -lt 64 ]; do
+	tmp_candidate="\${status_file}.tmp.$$.$tmp_attempt"
+	if (set -C; : > "$tmp_candidate") 2>/dev/null; then
+		tmp_file=$tmp_candidate
+		break
+	fi
+	tmp_attempt=$((tmp_attempt + 1))
+done
+if [ -z "$tmp_file" ]; then
 	umask "$old_umask"
 	exit 1
-}
+fi
 scut_status_cleanup()
 {
 	[ -n "$tmp_file" ] && rm -f "$tmp_file"

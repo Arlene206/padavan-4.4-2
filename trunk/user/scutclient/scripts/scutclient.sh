@@ -79,21 +79,41 @@ func_credentials_create(){
 	umask 077 || return 1
 	trap 'func_credentials_cleanup' 0
 	trap 'func_credentials_cleanup; exit 1' HUP INT TERM
-	scutclient_credentials_dir=$(mktemp -d "${TMPDIR:-/tmp}/scutclient-auth.XXXXXX") || {
+	scutclient_tmp_root=\${TMPDIR:-/tmp}
+	case "$scutclient_tmp_root" in
+		/*) ;;
+		*) scutclient_tmp_root=/tmp ;;
+	esac
+	if [ ! -d "$scutclient_tmp_root" ] || [ -L "$scutclient_tmp_root" ]; then
+		umask "$scutclient_old_umask"
+		func_log "Cannot use private SCUTClient temporary directory"
+		return 1
+	fi
+	scutclient_tmp_attempt=0
+	while [ "$scutclient_tmp_attempt" -lt 64 ]; do
+		scutclient_tmp_candidate="$scutclient_tmp_root/scutclient-auth.$$.$scutclient_tmp_attempt"
+		if mkdir "$scutclient_tmp_candidate" 2>/dev/null; then
+			scutclient_credentials_dir=$scutclient_tmp_candidate
+			break
+		fi
+		scutclient_tmp_attempt=$((scutclient_tmp_attempt + 1))
+	done
+	if [ -z "$scutclient_credentials_dir" ]; then
 		umask "$scutclient_old_umask"
 		func_log "Cannot create private SCUTClient credential directory"
 		return 1
-	}
+	fi
 	if ! chmod 700 "$scutclient_credentials_dir"; then
 		umask "$scutclient_old_umask"
 		func_log "Cannot secure private SCUTClient credential directory"
 		return 1
 	fi
-	scutclient_credentials_file=$(mktemp "$scutclient_credentials_dir/credentials.XXXXXX") || {
+	scutclient_credentials_file="$scutclient_credentials_dir/credentials"
+	if ! (set -C; : > "$scutclient_credentials_file") 2>/dev/null; then
 		umask "$scutclient_old_umask"
 		func_log "Cannot create private SCUTClient credential file"
 		return 1
-	}
+	fi
 	if ! chmod 600 "$scutclient_credentials_file" ||
 	   ! printf 'username=%s\npassword=%s\n' "$scutclient_username_value" "$scutclient_password_value" > "$scutclient_credentials_file"; then
 		umask "$scutclient_old_umask"

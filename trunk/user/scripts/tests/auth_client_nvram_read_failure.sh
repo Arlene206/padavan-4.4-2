@@ -4,6 +4,7 @@ set -eu
 TEST_DIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$TEST_DIR/../../../../" && pwd)
 SCUT_SOURCE="$REPO_ROOT/trunk/user/scutclient/scripts/scutclient.sh"
+SCUT_STATUS_SOURCE="$REPO_ROOT/trunk/user/scutclient/scripts/scutclient_status_file.sh"
 MENTOHUST_SOURCE="$REPO_ROOT/trunk/user/mentohust/scripts/mentohust.sh"
 TEST_ROOT=$(mktemp -d "${TMPDIR:-/tmp}/auth-client-nvram.XXXXXX")
 trap 'rm -rf "$TEST_ROOT"' EXIT HUP INT TERM
@@ -14,7 +15,11 @@ PATH="$TEST_ROOT/bin:$PATH"
 export PATH
 START_LOG="$TEST_ROOT/start.log"
 NVRAM_LOG="$TEST_ROOT/nvram.log"
-export START_LOG NVRAM_LOG
+MKTEMP_LOG="$TEST_ROOT/mktemp.log"
+: > "$MKTEMP_LOG"
+export START_LOG NVRAM_LOG MKTEMP_LOG
+TMPDIR="$TEST_ROOT/storage"
+export TMPDIR
 : > "$START_LOG"
 : > "$NVRAM_LOG"
 
@@ -85,6 +90,11 @@ STUB
 cat > "$TEST_ROOT/bin/logger" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$*" >> "$TEST_ROOT/logger.log"
+STUB
+cat > "$TEST_ROOT/bin/mktemp" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$*" >> "$MKTEMP_LOG"
+exit 127
 STUB
 cat > "$TEST_ROOT/bin/start-stop-daemon" <<'STUB'
 #!/bin/sh
@@ -181,6 +191,48 @@ sh "$SCUT_SOURCE" start nolog >/dev/null 2>&1 ||
 	fail "SCUT rejected successful missing-key NVRAM reads"
 grep -Fq -- '-n 114.114.114.114' "$START_LOG" ||
 	fail "SCUT lost its fallback DNS when the key is absent"
+
+# The firmware disables CONFIG_MKTEMP. A failing applet stub in PATH proves
+# that credential staging and the status hook do not depend on it.
+SCUTCLIENT_STATUS_FILE="$TEST_ROOT/storage/scutclient_status"
+export SCUTCLIENT_STATUS_FILE
+sh "$SCUT_STATUS_SOURCE" 0 || fail "status writer required disabled mktemp"
+[ "$(cat "$SCUTCLIENT_STATUS_FILE")" = 0 ] || fail "status writer initial content mismatch"
+[ "$(stat -c '%a' "$SCUTCLIENT_STATUS_FILE")" = 600 ] || fail "status file permissions are not 0600"
+sh "$SCUT_STATUS_SOURCE" 1 || fail "status writer replacement failed"
+[ "$(cat "$SCUTCLIENT_STATUS_FILE")" = 1 ] || fail "status writer replacement content mismatch"
+
+# Replacing a symlink must replace the link itself, never truncate its referent.
+STATUS_TARGET="$TEST_ROOT/storage/status-target"
+STATUS_LINK="$TEST_ROOT/storage/status-link"
+printf '%s\n' original > "$STATUS_TARGET"
+ln -s "$STATUS_TARGET" "$STATUS_LINK"
+SCUTCLIENT_STATUS_FILE="$STATUS_LINK"
+export SCUTCLIENT_STATUS_FILE
+sh "$SCUT_STATUS_SOURCE" 0 || fail "status writer rejected a symlink destination"
+[ ! -L "$STATUS_LINK" ] && [ -f "$STATUS_LINK" ] || fail "status writer did not replace destination symlink"
+[ "$(cat "$STATUS_LINK")" = 0 ] || fail "status writer symlink destination content mismatch"
+[ "$(cat "$STATUS_TARGET")" = original ] || fail "status writer followed destination symlink"
+
+SCUTCLIENT_STATUS_FILE=relative-status
+export SCUTCLIENT_STATUS_FILE
+if sh "$SCUT_STATUS_SOURCE" 1; then fail "status writer accepted a relative path"; else status=$?; fi
+[ "$status" -eq 2 ] || fail "relative status path returned $status"
+mkdir "$TEST_ROOT/storage/status-directory"
+SCUTCLIENT_STATUS_FILE="$TEST_ROOT/storage/status-directory"
+export SCUTCLIENT_STATUS_FILE
+if sh "$SCUT_STATUS_SOURCE" 1; then fail "status writer replaced a directory"; else status=$?; fi
+[ "$status" -eq 1 ] || fail "directory status target returned $status"
+[ -d "$SCUTCLIENT_STATUS_FILE" ] || fail "status writer damaged directory target"
+
+for credential_dir in "$TEST_ROOT/storage"/scutclient-auth.*; do
+	[ ! -d "$credential_dir" ] || fail "SCUT credential staging directory leaked"
+done
+for status_stage in "$TEST_ROOT/storage"/scutclient_status.tmp.*; do
+	[ ! -e "$status_stage" ] && [ ! -L "$status_stage" ] || fail "status staging file leaked"
+done
+[ ! -s "$MKTEMP_LOG" ] || fail "production authentication scripts invoked disabled mktemp"
+
 
 NVRAM_FAIL_KEY=wan_ifname
 export NVRAM_FAIL_KEY
