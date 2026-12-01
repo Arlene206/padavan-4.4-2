@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2. Current main parent for ttyd one-shot readiness-sleep test correction: `7638c3e328c91c106e0aeb945b69a3c7f3b36910`. Production fix `7638c3e328c91c106e0aeb945b69a3c7f3b36910` invokes tri-state `pl_stop_named ttyd 3 2` after detached-start readiness failure, preserves the primary status and logs cleanup outcome. Process run #46686357568 failed only because the test sleep mock failed every sleep, preventing cleanup from reaching KILL; the fixture now makes the readiness failure one-shot. Exact Process rerun pending. Original production-source XY-C1 #46686358116 was still building. MTD, UDPXY, RStats, MTK and OpenVPN L3 claims remain as recorded. Backup immutable.
+- Repository: Arlene206/padavan-4.4-2. Current main parent for ttyd one-shot sleep-counter formatting correction: `d54b330380c6cdc77fb5b96f56159ce7aab17f40`. Production rollback remains `7638c3e328c91c106e0aeb945b69a3c7f3b36910`; source path and tri-state cleanup are unchanged. The first one-shot fixture commit `d54b330380c6cdc77fb5b96f56159ce7aab17f40` exposed an over-escaped shell printf format: the counter stored a literal backslash-n, causing the number test to fail before cleanup KILL. This commit fixes both writes to one-backslash `printf '%s\\n'`. Exact Process rerun pending. Original production XY-C1 #46686358116 was still building at last poll; backup immutable.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -111,7 +111,7 @@
 
 - `ttyd.sh` launches ttyd in the background with `start-stop-daemon -S -b`, then requires `pl_wait_started` to observe RUNNING. Before this slice, any post-launch readiness failure returned immediately, leaving a child that was already running or appeared late. Such a failed startup could remain active and block a later start.
 - The failure path now invokes `pl_stop_named ttyd 3 2`. The shared helper uses tri-state process inventory, refuses to signal UNKNOWN, and requires a confirmed ABSENT postcondition. The original readiness error remains the script's return value; cleanup success/failure is logged independently.
-- New regression cases cover interrupted readiness with an already-running child (TERM and confirmed cleanup) and a stubborn child (TERM/KILL attempts, incomplete cleanup log, original readiness error preserved). The first Process run exposed that the mock also failed every cleanup sleep, preventing the KILL stage; this follow-up injects only the first readiness sleep failure. Existing process-lifecycle workflow invokes the test; XY-C1 filters `ttyd.sh`. Exact Process rerun and original-source firmware result pending.
+- New regression cases cover interrupted readiness with an already-running child (TERM and confirmed cleanup) and a stubborn child (TERM/KILL attempts, incomplete cleanup log, original readiness error preserved). A one-shot readiness-sleep fixture was added; its first run revealed an over-escaped printf counter format, fixed in this commit to emit a true newline-delimited number. Exact Process rerun and original-source firmware result pending.
 
 ### Recently closed — MTD restore decompression resource bound (L3 VERIFIED)
 
@@ -148,9 +148,10 @@
 
 ## Exact first action for the next GPT
 
-1. Check the exact-head Process lifecycle rerun for this one-shot sleep-fixture correction. It must reach the stubborn-child KILL assertion and preserve startup status 2 despite cleanup timeout status 1.
+1. Check the exact-head Process lifecycle rerun after the printf counter correction. Confirm the one-shot sleep injection permits the stubborn-child path to reach KILL, and that the original startup status remains 2 when cleanup status is 1.
 2. Check XY-C1 run #46686358116 for production source SHA `7638c3e328c91c106e0aeb945b69a3c7f3b36910`; require Build XY-C1, TRX verification and artifact upload before claiming ttyd L3.
-3. Continue with another independent stability/security fix while Actions are pending. Keep the frozen backup branch unchanged.
+3. Continue an independent stability/security fix while Actions are pending. Keep the frozen backup branch unchanged.
+
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

@@ -1,3 +1,11 @@
+## 2026-12-01 — Correct ttyd one-shot sleep counter formatting
+
+- The first one-shot fixture rerun (#46687591971) reached the ttyd test but failed at the KILL escalation assertion. Its logs showed the counter file contained a literal backslash-n sequence (for example `0\\n`), because the generated `printf` format had been over-escaped. The mock's numeric comparison therefore rejected the counter before it could reach the intended one-shot branch.
+- Corrected both counter writes to use the shell format `printf '%s\n'` with exactly one backslash. The sleep mock now has a numeric counter and can fail only the first readiness wait while allowing TERM/KILL observation waits to proceed.
+- No production source changed; ttyd rollback remains `7638c3e328c91c106e0aeb945b69a3c7f3b36910`. Exact Process rerun pending.
+
+---
+
 ## 2026-12-01 — Make ttyd rollback timeout regression deterministic
 
 - Exact Process lifecycle run #46686357568 on production source SHA `7638c3e328c91c106e0aeb945b69a3c7f3b36910` failed only in the new ttyd regression: the mock made every `sleep` fail, so the cleanup helper exited UNKNOWN before reaching its bounded KILL stage. The source rollback itself and the independent inventory check were not implicated.

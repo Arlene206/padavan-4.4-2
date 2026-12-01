@@ -32,7 +32,7 @@ cat > "$BIN/sleep" <<'STUB'
 if [ "$MOCK_SLEEP_FAIL_FIRST" -eq 1 ]; then
  count=$(cat "$MOCK_SLEEP_COUNT" 2>/dev/null || echo 0)
  count=$((count + 1))
- printf '%s\\n' "$count" > "$MOCK_SLEEP_COUNT"
+ printf '%s\n' "$count" > "$MOCK_SLEEP_COUNT"
  if [ "$count" -eq 1 ]; then exit "$MOCK_SLEEP_FIRST_STATUS"; fi
 fi
 exit "$MOCK_SLEEP_STATUS"
@@ -74,7 +74,7 @@ export MOCK_SLEEP_FAIL_FIRST=0 MOCK_SLEEP_FIRST_STATUS=42
 export MOCK_NVRAM_GET_STATUS=0 MOCK_NVRAM_SET_STATUS=0 MOCK_NVRAM_COMMIT_STATUS=0
 PROCESS_LIFECYCLE_LIB="$LIB"; export PROCESS_LIFECYCLE_LIB
 fail(){ echo "ttyd lifecycle regression: FAIL: $*" >&2; exit 1; }
-reset(){ : > "$EVENTS"; : > "$NVRAM_LOG"; : > "$START_LOG"; printf '%s\\n' 0 > "$MOCK_SLEEP_COUNT"; }
+reset(){ : > "$EVENTS"; : > "$NVRAM_LOG"; : > "$START_LOG"; printf '%s\n' 0 > "$MOCK_SLEEP_COUNT"; }
 run(){ /bin/sh "$SCRIPT" "$1"; }
 kills(){ grep -c '^killall:' "$EVENTS" 2>/dev/null || :; }
 
