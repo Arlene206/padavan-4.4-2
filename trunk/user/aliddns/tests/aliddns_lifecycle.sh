@@ -332,6 +332,38 @@ else
 	lock_status=$?
 fi
 [ "$lock_status" -ne 0 ] || { echo "directory retry-lock write returned success" >&2; exit 1; }
+
+# A FIFO must fail quickly; redirecting a writer into it can block forever.
+FIFO_LOCK="$TEST_DIR/restart-lock-fifo"
+mkfifo "$FIFO_LOCK"
+if aliddns_restart_lock_write "$FIFO_LOCK" 19; then
+	echo "AliDDNS accepted a FIFO retry lock" >&2
+	exit 1
+else
+	lock_status=$?
+fi
+[ "$lock_status" -ne 0 ] && [ -p "$FIFO_LOCK" ] || {
+	echo "FIFO retry lock was not rejected without replacement" >&2
+	exit 1
+}
+
+# A hard-linked file must be rejected before redirection truncates its victim.
+HARDLINK_TARGET="$TEST_DIR/restart-lock-hardlink-target"
+HARDLINK_LOCK="$TEST_DIR/restart-lock-hardlink"
+printf '%s\\n' protected > "$HARDLINK_TARGET"
+ln "$HARDLINK_TARGET" "$HARDLINK_LOCK"
+if aliddns_restart_lock_write "$HARDLINK_LOCK" 19; then
+	echo "AliDDNS overwrote a hard-linked retry lock" >&2
+	exit 1
+else
+	lock_status=$?
+fi
+[ "$lock_status" -ne 0 ] &&
+	[ "$(command cat "$HARDLINK_TARGET")" = protected ] &&
+	[ "$(stat -c '%h' "$HARDLINK_TARGET")" = 2 ] || {
+	echo "hard-linked retry lock was changed or its victim was modified" >&2
+	exit 1
+}
 ALIDDNS_RELOCK_PATH="$TEST_DIR/restart-lock"
 printf '%s\n' 19 > "$ALIDDNS_RELOCK_PATH"
 rm() { return 69; }
@@ -412,6 +444,7 @@ cat() { command cat "$@"; }
 nvram() { return 2; }
 logger() { :; }
 unset ALIDDNS_RELOCK_PATH
+echo "AliDDNS FIFO and hard-link retry-lock paths fail closed: PASS"
 echo "AliDDNS existing and newly-created retry-lock paths preserve spaces: PASS"
 echo "AliDDNS retry lock writes and removals fail closed on filesystem errors: PASS"
 

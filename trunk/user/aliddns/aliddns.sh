@@ -206,14 +206,68 @@ exit 0
 
 aliddns_restart_lock_write() {
 	[ "$#" -eq 2 ] || return 2
-	if [ -L "$1" ]; then
-		logger -t "AliDDNS" "拒绝写入符号链接重启锁：$1"
+	aliddns_lock_path="$1"
+	aliddns_lock_value="$2"
+	[ -n "$aliddns_lock_path" ] || return 1
+
+	case "$aliddns_lock_path" in
+		*/*)
+			aliddns_lock_dir="${aliddns_lock_path%/*}"
+			aliddns_lock_base="${aliddns_lock_path##*/}"
+			[ -n "$aliddns_lock_dir" ] || aliddns_lock_dir=/
+			;;
+		*)
+			aliddns_lock_dir=.
+			aliddns_lock_base=$aliddns_lock_path
+			;;
+	esac
+	case "$aliddns_lock_base" in
+		''|.|..) return 1 ;;
+	esac
+
+	# The parent must not be redirectable by another user. A sticky,
+	# world-writable directory still permits a pre-created FIFO at a new leaf.
+	if [ -L "$aliddns_lock_dir" ] || [ ! -d "$aliddns_lock_dir" ]; then
+		logger -t "AliDDNS" "重启锁目录不是普通目录：$aliddns_lock_dir"
 		return 1
 	fi
-	printf '%s\n' "$2" > "$1"
+	aliddns_lock_uid=$(id -u) || return 1
+	aliddns_lock_dir_info=$(stat -c '%u %a' "$aliddns_lock_dir") || return 1
+	set -- $aliddns_lock_dir_info
+	if [ "$#" -ne 2 ] || [ "$1" != "$aliddns_lock_uid" ]; then
+		logger -t "AliDDNS" "重启锁目录所有者不安全：$aliddns_lock_dir"
+		return 1
+	fi
+	aliddns_lock_dir_mode=$((0$2))
+	if [ $((aliddns_lock_dir_mode & 0022)) -ne 0 ]; then
+		logger -t "AliDDNS" "重启锁目录可被组或其他用户写入：$aliddns_lock_dir"
+		return 1
+	fi
+
+	# Never redirect into a special file: opening a FIFO for write can block
+	# the service indefinitely. A hard link could also expose another file to
+	# privileged truncation, so validate ownership and link count first.
+	if [ -L "$aliddns_lock_path" ]; then
+		logger -t "AliDDNS" "拒绝写入符号链接重启锁：$aliddns_lock_path"
+		return 1
+	fi
+	if [ -e "$aliddns_lock_path" ]; then
+		if [ ! -f "$aliddns_lock_path" ]; then
+			logger -t "AliDDNS" "拒绝写入非普通文件重启锁：$aliddns_lock_path"
+			return 1
+		fi
+		aliddns_lock_file_info=$(stat -c '%u %h' "$aliddns_lock_path") || return 1
+		set -- $aliddns_lock_file_info
+		if [ "$#" -ne 2 ] || [ "$1" != "$aliddns_lock_uid" ] || [ "$2" != 1 ]; then
+			logger -t "AliDDNS" "重启锁所有者或链接数不安全：$aliddns_lock_path"
+			return 1
+		fi
+	fi
+
+	printf '%s\n' "$aliddns_lock_value" > "$aliddns_lock_path"
 	aliddns_lock_status=$?
 	if [ "$aliddns_lock_status" -ne 0 ]; then
-		logger -t "AliDDNS" "重启锁写入失败：$1 (status=$aliddns_lock_status)"
+		logger -t "AliDDNS" "重启锁写入失败：$aliddns_lock_path (status=$aliddns_lock_status)"
 		return "$aliddns_lock_status"
 	fi
 	return 0
