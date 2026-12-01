@@ -1,3 +1,9 @@
+## 2026-11-30 — Confirm AI handoff and same-SHA DDNSTO retry; refresh build checkpoint
+
+- AI handoff #46552957489 on `14d7442a0d3a42bf381fd97d8e94827c91485bab` PASS; exact cross-session wording is satisfied. MiniUPnP UDP #46552957548, NFQUEUE/SSDP #46552957559, select #46552957483 and 802.1x #46552957544 also PASS on this docs-only SHA.
+- Product/checker SHA `c99668eb1b8de3482604501dbf1efdce35d01fd2`: Firewall Startup #46552794746, USB modem #46552794824, Process inventory #46552794691 and WAN route #46552794984 PASS. XY-C1 #46552794858 remains IN_PROGRESS; no Build/TRX/artifact result claimed.
+- DDNSTO #46552026058 attempt 1 failed initial start; the failed job rerun at attempt 2 passed on identical source SHA `e1d82bf5ad4bd1a3251473fd02148fd79ddf3a48`. No source/test patch was made; treat first attempt as transient unless reproduced.
+
 ## 2026-11-30 — Restore the literal cross-session commit rule in the active handoff
 
 - AI handoff documentation run #46552794991 on `c99668eb1b8de3482604501dbf1efdce35d01fd2` passed checkout/setup, then failed its first validation step because the active handoff described complete-tree publication without the exact required phrase `one atomic main commit`.
