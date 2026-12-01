@@ -38,6 +38,14 @@
 - AI handoff failure detail: checker requires the literal phrase `one atomic main commit`; added it to the operating rule in this handoff. The checker must pass on the correction SHA before closing.
 - Exact Build/TRX/artifact status for the latest XY-C1 run was still pending; do not carry forward results from another SHA.
 
+
+
+## Latest exact-SHA CI checkpoint — NFS fixture and handoff correction
+
+- On `9d191db115d2f35a09caf746f1109de35802485f`, NFS lifecycle #46574945909 still failed in the sentinel regression, with `/proc/123/stat` missing and `etab` truncated. The rpcbind mock hook did not provide a dependable observation point; replaced it with a mock `touch /etc/exports` hook that mutates the mount table after the initial revalidation and before the post-directory-creation guard. The fixture now explicitly requires the hook marker and conflicting row before checking file preservation.
+- AI handoff #46574945774 failed again because `SESSION_HANDOFF.md` was missing the exact required phrase `Before context exhaustion`; it is now present in the cross-session mandate. Checker source confirms the required exact phrases are `# Cross-session execution mandate`, `one atomic main commit`, and `Before context exhaustion`.
+- Same-SHA Process #46574945855 and USB storage #46574945821 were IN_PROGRESS at last read; MiniUPnP select #46574945814, UDP #46574945928, NFQUEUE #46574945824, and 802.1x #46574945986 PASS. Current exact-SHA XY-C1 run is not present for `9d191db`; the previous `7de4635` XY-C1 #46574625239 must not be carried forward.
+
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A meaningful exact-head Actions transition from PENDING to PASS/FAIL is checkpoint information. If all facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
@@ -49,5 +57,8 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 - Do not claim hardware L4 or a target-build result without exact-SHA evidence.
 
 # Cross-session execution mandate
+
+Before context exhaustion, finish the safe slice, update exact-SHA verification state, and leave the next GPT a precise first action.
+
 
 Continue the same implementation stream across GPT conversations. Finish a safe slice, verify exact-SHA Actions and leave a precise first action before context exhaustion. Do not ask the user what to do next.

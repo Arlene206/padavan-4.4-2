@@ -58,6 +58,18 @@ case "$name" in
 		[ "$FAIL_LOGGER" != "1" ] || exit 19
 		exit 0
 		;;
+	touch)
+		/usr/bin/touch "$@" || exit $?
+		if [ "${MUTATE_MOUNT_ON_TOUCH:-}" = "rpc_pipefs" ] &&
+		   [ ! -f "$STATE_DIR/touch-mount-mutated" ]; then
+			: > "$STATE_DIR/touch-mount-mutated"
+			rpc_pipefs_path="${MOUNTS_FILE%/proc/mounts}/var/lib/nfs/rpc_pipefs"
+			awk -v path="$rpc_pipefs_path" '$2 != path' "$MOUNTS_FILE" > "$MOUNTS_FILE.tmp"
+			printf 'unrelated-source %s rpc_pipefs rw 0 0\n' "$rpc_pipefs_path" >> "$MOUNTS_FILE.tmp"
+			mv "$MOUNTS_FILE.tmp" "$MOUNTS_FILE"
+		fi
+		exit 0
+		;;
 	sleep)
 		if [ -n "$FAIL_SLEEP_AFTER" ]; then
 			sleep_count_file="$STATE_DIR/sleep.count"
@@ -99,15 +111,6 @@ case "$name" in
 		elif [ "$NO_PID_COMMAND" != "$name" ]; then
 			: > "$state_file"
 			write_proc_entry "$process_pid" "$process_name"
-		fi
-		if [ "$name" = "rpcbind" ] &&
-		   [ "${MUTATE_MOUNT_ON_RPCBIND:-}" = "rpc_pipefs" ] &&
-		   [ ! -f "$STATE_DIR/rpcbind-mount-mutated" ]; then
-			: > "$STATE_DIR/rpcbind-mount-mutated"
-			rpc_pipefs_path="${MOUNTS_FILE%/proc/mounts}/var/lib/nfs/rpc_pipefs"
-			awk -v path="$rpc_pipefs_path" '$2 != path' "$MOUNTS_FILE" > "$MOUNTS_FILE.tmp"
-			printf 'unrelated-source %s rpc_pipefs rw 0 0\n' "$rpc_pipefs_path" >> "$MOUNTS_FILE.tmp"
-			mv "$MOUNTS_FILE.tmp" "$MOUNTS_FILE"
 		fi
 		exit 0
 		;;
@@ -164,7 +167,7 @@ esac
 exit 0
 MOCK
 chmod +x "$tmp_dir/bin/mock-command"
-for command in pidof logger sleep mount modprobe kill umount; do
+for command in pidof logger touch sleep mount modprobe kill umount; do
 	ln -s mock-command "$tmp_dir/bin/$command"
 done
 for command in rpcbind exportfs rpc.nfsd rpc.mountd; do
@@ -185,7 +188,7 @@ ln -s "$tmp_dir/bin/mock-command" "$tmp_dir/no-pidof-bin/logger"
 reset_fixture()
 {
 	rm -f "$STATE_DIR/rpcbind" "$STATE_DIR/nfsd" "$STATE_DIR/rpc.mountd"
-	rm -f "$STATE_DIR"/delay-* "$STATE_DIR/sleep.count" "$STATE_DIR/rpcbind-mount-mutated"
+	rm -f "$STATE_DIR"/delay-* "$STATE_DIR/sleep.count" "$STATE_DIR/touch-mount-mutated"
 	rm -rf "$PROC_ROOT/1" "$PROC_ROOT/123" "$PROC_ROOT/124" "$PROC_ROOT/125"
 	rm -f "$tmp_dir/etc/exports" "$tmp_dir/var/lib/nfs/etab" \
 		"$tmp_dir/var/lib/nfs/rmtab" "$tmp_dir/var/lib/nfs/xtab"
@@ -232,12 +235,12 @@ run_command()
 	delay_pid_after=${6:-1}
 	fail_sleep_after=${7:-}
 	mutate_mount_on_term=${8:-}
-	mutate_mount_on_rpcbind=${9:-}
+	mutate_mount_on_touch=${9:-}
 	if FAIL_COMMAND="$fail_command" NO_PID_COMMAND="$no_pid_command" \
 	   DELAY_PID_COMMAND="$delay_pid_command" DELAY_PID_AFTER="$delay_pid_after" \
 	   FAIL_LOGGER="$fail_logger" FAIL_SLEEP_AFTER="$fail_sleep_after" \
 	   MUTATE_MOUNT_ON_TERM="$mutate_mount_on_term" \
-	   MUTATE_MOUNT_ON_RPCBIND="$mutate_mount_on_rpcbind" \
+	   MUTATE_MOUNT_ON_TOUCH="$mutate_mount_on_touch" \
 	   /bin/sh "$tmp_dir/nfsd.sh" "$action"; then
 		status=0
 	else
@@ -934,19 +937,23 @@ assert_failed "$status" "NFS stop with export withdrawal failure"
 }
 assert_no_command umount
 
-# A mount ownership change during rpcbind startup must not
-# authorize truncating the existing export/client recovery state.
+# A mount ownership change after initial preflight but before state reset
+# must not authorize truncating the existing export/client recovery state.
 reset_fixture
 mkdir -p "$tmp_dir/var/lib/nfs"
 printf 'etab-recovery\\n' > "$tmp_dir/var/lib/nfs/etab"
 printf 'rmtab-recovery\\n' > "$tmp_dir/var/lib/nfs/rmtab"
 printf 'xtab-recovery\\n' > "$tmp_dir/var/lib/nfs/xtab"
 status=$(run_command "" "" start "" "" "" "" "" rpc_pipefs)
-assert_failed "$status" "NFS start when mount ownership changes before state reset"
+[ -f "$STATE_DIR/touch-mount-mutated" ] || {
+	echo "mock did not run the injected post-preflight touch hook" >&2
+	exit 1
+}
 grep -q "^unrelated-source $tmp_dir/var/lib/nfs/rpc_pipefs rpc_pipefs " "$MOUNTS_FILE" || {
 	echo "mock did not publish the injected rpc_pipefs mount conflict" >&2
 	exit 1
 }
+assert_failed "$status" "NFS start when mount ownership changes before state reset"
 [ "$(cat "$tmp_dir/var/lib/nfs/etab")" = "etab-recovery" ] || {
 	echo "NFS start truncated etab after mount ownership changed" >&2
 	exit 1

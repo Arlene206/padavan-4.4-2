@@ -1,3 +1,9 @@
+## 2026-12-01 — Move NFS race injection to the post-preflight state-setup boundary
+
+- Exact NFS run #46574945909 on `9d191db115d2f35a09caf746f1109de35802485f` still failed in the new fixture after syntax passed: the expected rpcbind-hook conflict did not stop recovery-state reset, and the test reported the `/proc/123/stat` mock path missing. Rather than relying on process-launch timing, the fixture now intercepts the real startup `touch /etc/exports` operation, publishes the mount conflict immediately afterward, and confirms the mutation marker and conflict row before asserting that etab/rmtab/xtab remain intact. The next directory setup and per-file mount guard are therefore the exact path under test.
+- Exact AI run #46574945774 failed because the handoff did not contain the exact phrase `Before context exhaustion`; the cross-session mandate now includes it alongside the already-added `one atomic main commit`. No checker semantics were relaxed.
+- The correction requires fresh exact-SHA NFS and AI Actions. Parent #46574945814 (MiniUPnP select), #46574945928 (MiniUPnP UDP), #46574945824 (MiniUPnP NFQUEUE) and #46574945986 (802.1x) PASS. Process #46574945855 and storage #46574945821 were IN_PROGRESS. XY-C1 for the correction SHA pending.
+
 ## 2026-12-01 — Make NFS startup race injection deterministic and repair handoff contract text
 
 - Exact NFS lifecycle run #46574625348 on `7de46354c1081bbac302b4ab4ee588c23c9bffa5` failed after shell syntax passed. Its new mount-conflict fixture injected from the mock `mkdir` shim but did not leave the intended conflict visible at the startup revalidation point; the script advanced to a later mock process path and the `etab` sentinel was truncated. Replaced that weak trigger with an explicit mount-table replacement at the end of the mock `rpcbind` command, before the next process inventory and recovery-state guard. The test now asserts the injection marker and all three sentinel contents.
