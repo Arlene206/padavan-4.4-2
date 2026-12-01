@@ -69,6 +69,8 @@ on:
       - "scripts/check_httpd_auth_nvram_status.py"
       - "scripts/check_httpd_acl_nvram_status.py"
       - "trunk/user/httpd/src/httpd.c"
+      - "trunk/user/httpd/src/tests/httpd_write_retry_policy.c"
+      - "trunk/user/httpd/src/httpd_write_retry_policy.h"
       - "trunk/user/httpd/src/httpd_request_line_policy.h"
       - "trunk/user/httpd/src/tests/httpd_request_line_policy.c"
       - "trunk/user/httpd/src/httpd_body_timeout_policy.h"
@@ -388,6 +390,8 @@ on:
       - "scripts/check_httpd_auth_nvram_status.py"
       - "scripts/check_httpd_acl_nvram_status.py"
       - "trunk/user/httpd/src/httpd.c"
+      - "trunk/user/httpd/src/tests/httpd_write_retry_policy.c"
+      - "trunk/user/httpd/src/httpd_write_retry_policy.h"
       - "trunk/user/httpd/src/httpd_request_line_policy.h"
       - "trunk/user/httpd/src/tests/httpd_request_line_policy.c"
       - "trunk/user/httpd/src/httpd_body_timeout_policy.h"
@@ -6823,4 +6827,57 @@ jobs:
           assert "test_account_list_snapshot_source" in test
           assert "write_smb_conf_unlocked(NULL,NULL,0)" in "".join(source.split())
           print("Samba passdb/ACL account generation parity: PASS")
+          PY
+
+      - name: Test bounded HTTPD stdio write interruptions
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/httpd/src \
+            trunk/user/httpd/src/tests/httpd_write_retry_policy.c \
+            -o "$RUNNER_TEMP/httpd_write_retry_policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/httpd_write_retry_policy"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/httpd/src/httpd.c").read_text()
+          policy = Path("trunk/user/httpd/src/httpd_write_retry_policy.h").read_text()
+          test = Path("trunk/user/httpd/src/tests/httpd_write_retry_policy.c").read_text()
+          workflow = Path(".github/workflows/httpd-security.yml").read_text()
+
+          def body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          writer = body(source, "do_fwrite(const char *buffer, int len, FILE *stream)")
+          compact = " ".join(writer.split())
+          assert '#include "httpd_write_retry_policy.h"' in source
+          assert "unsigned int interruptions = 0;" in writer
+          assert "write_errno = errno;" in writer and "stream_error = ferror(stream);" in writer
+          assert "httpd_write_retry_should_retry(written, write_errno, &interruptions)" in compact
+          assert "httpd_write_retry_should_retry(0, write_errno, &interruptions)" in compact
+          assert "if (write_errno != EINTR)" in writer and "clearerr(stream);" in writer
+          assert compact.index("written = fwrite(buffer, 1, (size_t)remaining, stream);") < compact.index("write_errno = errno;")
+          assert "HTTPD_WRITE_MAX_EINTR_RETRIES 8U" in policy
+          for name in ("test_zero_progress_eintr_is_bounded",
+                       "test_positive_progress_resets_consecutive_interruptions",
+                       "test_non_eintr_errors_and_invalid_counters_are_not_retried"):
+              assert name in test and name + "();" in test
+          for path in ("trunk/user/httpd/src/httpd_write_retry_policy.h",
+                       "trunk/user/httpd/src/tests/httpd_write_retry_policy.c"):
+              push = workflow.split("  pull_request:", 1)[0]
+              pr = workflow.split("  pull_request:", 1)[1].split("  workflow_dispatch:", 1)[0]
+              assert push.count('"' + path + '"') == 1
+              assert pr.count('"' + path + '"') == 1
+          print("HTTPD bounded fwrite retry integration: PASS")
           PY

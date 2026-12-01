@@ -57,6 +57,7 @@
 #include "httpd_select_fd_policy.h"
 #include "httpd_interface_trust_policy.h"
 #include "httpd_pidfile_policy.h"
+#include "httpd_write_retry_policy.h"
 
 #define LOGIN_TIMEOUT		30
 #define SERVER_NAME		"httpd"
@@ -882,6 +883,9 @@ do_fwrite(const char *buffer, int len, FILE *stream)
 {
 	int remaining;
 	size_t written;
+	int write_errno;
+	int stream_error;
+	unsigned int interruptions = 0;
 
 	if (!stream || len < 0 || (len > 0 && !buffer))
 		return -1;
@@ -892,15 +896,30 @@ do_fwrite(const char *buffer, int len, FILE *stream)
 	while (remaining > 0) {
 		errno = 0;
 		written = fwrite(buffer, 1, (size_t)remaining, stream);
-		if (written == 0) {
-			if (errno == EINTR) {
+		write_errno = errno;
+		stream_error = ferror(stream);
+
+		if (written > 0) {
+			buffer += written;
+			remaining -= (int)written;
+			(void) httpd_write_retry_should_retry(written, write_errno,
+						      &interruptions);
+			if (stream_error) {
+				if (write_errno != EINTR) {
+					errno = write_errno ? write_errno : EIO;
+					return -1;
+				}
 				clearerr(stream);
-				continue;
 			}
-			return -1;
+			continue;
 		}
-		buffer += written;
-		remaining -= (int)written;
+
+		if (httpd_write_retry_should_retry(0, write_errno, &interruptions)) {
+			clearerr(stream);
+			continue;
+		}
+		errno = write_errno ? write_errno : EIO;
+		return -1;
 	}
 
 	return len;
