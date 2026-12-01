@@ -1,5 +1,12 @@
 ## 2026-12-01 — Rebuild malformed handoff checkpoint section
 
+- AI handoff #46612444018 on `5e5bbd51d15a351a88f968e765de2893cdef5737` and #46612806815 on `b6d595c2530ccece035309c795280393259a96ba` failed because a prior splice duplicated the verification heading and truncated the mandatory checkpoint heading.
+- Rebuild the active-to-operating-constraints section in one contiguous splice, restore the canonical checkpoint heading and required sentence, and refresh the exact current source/CI status for VSFTPD, HTTPD and VPN work.
+- Parent main SHA `${main}`. This is a handoff-only correction; target build/hardware validation claims remain bounded by exact Actions and L4 evidence.
+
+---
+## 2026-12-01 — Rebuild malformed handoff checkpoint section
+
 - AI handoff #46612444018 on `5e5bbd51d15a351a88f968e765de2893cdef5737` and #46612806815 on `b6d595c2530ccece035309c795280393259a96ba` failed because a prior splice had duplicated the verification heading and truncated `## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)` to its trailing text.
 - Replace the entire active-to-operating-constraints block in one deterministic splice, restoring the complete mandatory heading and required sentence, with exact current source/CI facts for VSFTPD, HTTPD and VPN slices.
 - Parent main SHA: `${main}`. This is a handoff correction only; the latest HTTPD/VPN host, Process, NVRAM and XY-C1 workflows remain pending as listed in `SESSION_HANDOFF.md`.

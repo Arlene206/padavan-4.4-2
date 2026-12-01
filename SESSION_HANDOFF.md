@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Current main before the roadmap-size correction: `20ea3dc02e82c5c6e5469dbe625d3cd5a4964713`; continue on live `main` only.
+- Repository: `Arlene206/padavan-4.4-2`. Current parent before this checkpoint repair: `76ba2089fd6ce40fca2b2f5eb4aa2a6fcdddec36`; continue on live `main` only.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -95,22 +95,22 @@
 
 ### Restore and verify the mandatory handoff checkpoint block
 
-- The current VSFTPD ptrace ECHILD code fix is committed at `6faa7a0d3720b6b1060ad5bc56e1055c974e54c5`; the source checker requires clearing `p_sandbox->pid` before returning DEAD on ECHILD. Exact VSFTPD #46612130033 and Process #46612129874 passed; XY-C1 #46612130006 remained in progress.
-- The roadmap byte-limit failure on #46612129762 was corrected in `5e5bbd51d15a351a88f968e765de2893cdef5737`, but that splice malformed the handoff by duplicating `## Verification boundary` and splitting the mandatory checkpoint heading. AI #46612444018 and the later descendant run #46612806815 both failed on the missing mandatory-checkpoint marker. This commit reconstructs the complete active/verification/next-action/checkpoint block before `## Operating constraints`.
-- Current main also contains HTTPD bounded stdio write (`20ea3dc`) and read (`b6d595c`) EINTR retry changes, plus VPN detached-pppd identity/readiness (`b32ca879`). Review their exact-head tests and build outcomes; do not claim target L3 without Build/TRX/artifact PASS. Hardware L4 remains NOT VERIFIED.
+- VSFTPD ptrace ECHILD fix is committed at `6faa7a0d3720b6b1060ad5bc56e1055c974e54c5`; it clears `p_sandbox->pid` before returning DEAD. Exact VSFTPD #46612130033 and Process #46612129874 passed; XY-C1 #46612130006 remained in progress.
+- Roadmap byte-limit failure #46612129762 was corrected in `5e5bbd51d15a351a88f968e765de2893cdef5737`, but the following docs splice corrupted this handoff. AI #46612444018 and #46612806815 failed because the mandatory checkpoint heading/sentence was no longer intact. The current commit reconstructs the whole active-to-operating block in one splice.
+- Current main also contains HTTPD bounded stdio write (`20ea3dc`), HTTPD bounded stdio read (`b6d595c`), and VPN detached-pppd identity/readiness (`b32ca879`) source work. Exact-head build and host checks are still required before L2/L3 claims; hardware L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- VSFTPD ECHILD source SHA `6faa7a0d3720b6b1060ad5bc56e1055c974e54c5`: VSFTPD #46612130033 PASS; Process inventory #46612129874 PASS; XY-C1 #46612130006 was IN_PROGRESS at last poll. AI #46612129762 failed on the 131286-byte roadmap; docs descendant #46612444018 failed only at the handoff checkpoint marker after the roadmap-size correction.
-- HTTPD stdio-write source SHA `20ea3dc02e82c5c6e5469dbe625d3cd5a4964713`: HTTPD #46612278736 PASS and Process #46612278600 PASS; AI #46612278585 failed on the same malformed checkpoint block; XY-C1 #46612278671 remained IN_PROGRESS.
-- VPN detached PPTP `pppd` identity/readiness source SHA `b32ca8792e590b87416207cbe44090e31cfecfaf`: its AI #46612698166 failed at the same handoff marker; VPN, Process, NVRAM, WAN, firewall and XY-C1 jobs were still running at the last poll.
-- HTTPD bounded stdio-read source SHA `b6d595c2530ccece035309c795280393259a96ba`: HTTPD read/write security checks, Process inventory, NVRAM audit and XY-C1 were running at the last poll; HTTPD select-descriptor test #46612806773 passed. The checkpoint repair is documentation-only; no new product-source validation claim.
+- VSFTPD ECHILD source SHA `6faa7a0d3720b6b1060ad5bc56e1055c974e54c5`: VSFTPD #46612130033 PASS; Process #46612129874 PASS; XY-C1 #46612130006 IN_PROGRESS at last poll. AI #46612129762 failed on the 131286-byte roadmap; docs descendant #46612444018 failed on the malformed checkpoint section.
+- HTTPD stdio-write SHA `20ea3dc02e82c5c6e5469dbe625d3cd5a4964713`: HTTPD #46612278736 PASS; Process #46612278600 PASS; AI #46612278585 failed on the malformed checkpoint; XY-C1 #46612278671 IN_PROGRESS.
+- VPN detached PPTP `pppd` readiness SHA `b32ca8792e590b87416207cbe44090e31cfecfaf`: AI #46612698166 failed on the malformed checkpoint; VPN, Process, NVRAM, WAN, firewall and XY-C1 checks were IN_PROGRESS at last poll.
+- HTTPD bounded `fread()` SHA `b6d595c2530ccece035309c795280393259a96ba`: HTTPD select descriptor #46612806773 PASS; HTTPD security #46612806734, Process #46612806928, NVRAM #46612806903 and XY-C1 #46612806892 were IN_PROGRESS; AI #46612806815 failed at the checkpoint marker.
 
 ## Exact first action for the next GPT
 
-1. Verify AI handoff on this checkpoint-repair SHA. If it still fails, inspect the exact failing assertion and fix only the handoff invariant; avoid rewriting the history sections.
-2. Poll exact-head HTTPD #b6d595c, VPN #b32ca879, Process, NVRAM and XY-C1 workflows. Confirm Build, TRX and artifact upload before making an L3 claim; separately poll the VSFTPD XY-C1 run #46612130006.
-3. Once active checks are resolved or documented as pending, continue an independent P1 stability/security defect from the roadmap; keep `backup/pre-plugin-overhaul-2026-11-14` immutable.
+1. Verify the AI handoff checker on this repair SHA. If it fails, use the exact failing assertion and preserve the historical closed-slice block.
+2. Poll exact-head HTTPD read/write, VPN client pppd identity, Process, NVRAM and XY-C1 checks; confirm Build, TRX and artifact upload before L3. Also poll VSFTPD XY-C1 #46612130006.
+3. Continue the next independent P1 source fix after the pending slices have real exact-head outcomes; keep `backup/pre-plugin-overhaul-2026-11-14` immutable.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 
