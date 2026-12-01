@@ -1,3 +1,9 @@
+## 2026-12-01 — Make NFS startup race injection deterministic and repair handoff contract text
+
+- Exact NFS lifecycle run #46574625348 on `7de46354c1081bbac302b4ab4ee588c23c9bffa5` failed after shell syntax passed. Its new mount-conflict fixture injected from the mock `mkdir` shim but did not leave the intended conflict visible at the startup revalidation point; the script advanced to a later mock process path and the `etab` sentinel was truncated. Replaced that weak trigger with an explicit mount-table replacement at the end of the mock `rpcbind` command, before the next process inventory and recovery-state guard. The test now asserts the injection marker and all three sentinel contents.
+- Exact AI docs run #46574625290 failed because `SESSION_HANDOFF.md` did not contain the literal contract phrase `one atomic main commit`; the handoff now states that exact invariant. Other same-SHA checks: Process #46574625242, 802.1x #46574625240, MiniUPnP UDP #46574625268, MiniUPnP select #46574625219, MiniUPnP NFQUEUE #46574625214 and USB storage #46574625400 PASS. XY-C1 #46574625239 was IN_PROGRESS at last read.
+- The corrected NFS test and handoff wording require new exact-SHA Actions. No NFS physical-router L4 or current-commit XY-C1 Build/TRX/artifact PASS is claimed.
+
 ## 2026-12-01 — Revalidate NFS mount ownership before startup state resets
 
 - `func_start()` checked reserved nfsd/rpc_pipefs mounts only at entry, then performed process checks and directory preparation before truncating `etab`, `rmtab` and `xtab`. A mount replacement during that interval made the original preflight stale while startup continued toward recovery-state writes.

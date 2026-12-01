@@ -174,7 +174,8 @@ jobs:
               assert guard_pos > start.index("mkdir -p /var/lib/nfs/sm")
               assert guard_pos < reset_pos
           assert "NFS start when mount ownership changes before state reset" in lifecycle_test
-          assert "MUTATE_MOUNT_ON_MKDIR" in lifecycle_test
+          assert "MUTATE_MOUNT_ON_RPCBIND" in lifecycle_test
+          assert "rpcbind-mount-mutated" in lifecycle_test
           assert "refusing to reset NFS state" in start
           assert "func_process_presence rpcbind" in start
           assert "func_process_presence nfsd" in start

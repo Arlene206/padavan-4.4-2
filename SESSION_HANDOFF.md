@@ -28,13 +28,23 @@
 2. Re-poll Process/storage and any XY-C1 run on corrected BusyBox SHA `7981354034a976ee8b888bbca373aee1065bbc8c`; the earlier storage failure was test-only and has a source-corrected retry.
 3. Continue broad userland reliability/security coverage while independent Actions are pending; do not repeat RStats speed-ring catch-up or completed NFS stop-signal race work.
 
+
+
+## Latest checkpoint — repair NFS race fixture
+
+- Current main at checkpoint start: `7de46354c1081bbac302b4ab4ee588c23c9bffa5`.
+- Exact Actions on that SHA: Process #46574625242 PASS; 802.1x #46574625240 PASS; MiniUPnP UDP #46574625268 PASS; MiniUPnP select #46574625219 PASS; MiniUPnP NFQUEUE #46574625214 PASS; USB storage #46574625400 PASS; NFS lifecycle #46574625348 FAIL; AI handoff #46574625290 FAIL; XY-C1 #46574625239 was IN_PROGRESS at the latest read.
+- NFS failure detail: shell syntax passed, lifecycle regression failed because the test's mock-mkdir mutation did not make the injected rpc_pipefs ownership conflict effective before the recovery-state truncate; it proceeded far enough to attempt reading the mock `/proc/123/stat` and the sentinel `etab` was empty. This does not establish a production bug in the source guard; the test harness did not model the race reliably. The patch now injects the conflicting mount directly at the end of the mock rpcbind startup call, before the post-process guard, and requires the marker plus all three recovery files to remain intact.
+- AI handoff failure detail: checker requires the literal phrase `one atomic main commit`; added it to the operating rule in this handoff. The checker must pass on the correction SHA before closing.
+- Exact Build/TRX/artifact status for the latest XY-C1 run was still pending; do not carry forward results from another SHA.
+
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A meaningful exact-head Actions transition from PENDING to PASS/FAIL is checkpoint information. If all facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
 
 ## Operating constraints
 
-- For every logical change: modify source, add regression, run required validation, create all blobs and one complete Git tree/commit parented to refreshed `main`, then update main with `force:false` and exact `expected_sha`.
+- For every logical change: modify source, add regression, run required validation, create all blobs and one complete Git tree/commit parented to refreshed `main` as one atomic main commit, then update main with `force:false` and exact `expected_sha`.
 - Preserve security, architecture, compatibility, process-identity checks, bounded waits and fail-closed UNKNOWN handling. Never publish partial multi-file commits or rewrite history.
 - Do not claim hardware L4 or a target-build result without exact-SHA evidence.
 
