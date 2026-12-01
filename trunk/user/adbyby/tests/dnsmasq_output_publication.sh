@@ -254,6 +254,50 @@ mv -f "$rollback_failure_backup" "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc" || fail
 adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || fail "test cleanup could not remove retained top-level recovery directory"
 adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || fail "test cleanup could not remove retained fragment recovery directory"
 
+# The disabled-Douyin branch deletes a stale fragment. If a later WAN
+# publish fails, restore the deleted file along with all changed fragments.
+block_douyin=0
+publish_failure_target="$WAN_FILE"
+publish_failure=1
+rollback_failure=0
+mv()
+{
+	if [ "$publish_failure" = "1" ] && [ "$3" = "$publish_failure_target" ]; then
+		publish_failure=0
+		return 1
+	fi
+	command mv "$@"
+}
+if add_dns; then fail "WAN failure after Douyin removal was accepted"; fi
+unset -f mv
+[ -f "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.douyin" ] || fail "failed WAN publication did not restore the removed Douyin fragment"
+[ "$(cat "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.douyin")" = "$transaction_douyin_before" ] || fail "Douyin deletion rollback restored the wrong content"
+[ "$(cat "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc")" = "$transaction_esc_before" ] || fail "WAN failure after Douyin removal changed escaped rules"
+[ "$(cat "$ADBYBY_DNSMASQ_AD_DIR/07-dnsmasq.black")" = "$transaction_black_before" ] || fail "WAN failure after Douyin removal changed blacklist rules"
+[ "$(cat "$WAN_FILE")" = "$transaction_wan_before" ] || fail "WAN failure changed the prior WAN fragment"
+[ "$(cat "$ADBYBY_HOSTS_CONFIG_FILE")" = "$transaction_hosts_before" ] || fail "WAN failure after Douyin removal changed top-level config"
+
+# The same path may have been absent before the transaction. Rollback must
+# preserve absence rather than inventing a stale Douyin output.
+rm -f "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.douyin"
+publish_failure=1
+mv()
+{
+	if [ "$publish_failure" = "1" ] && [ "$3" = "$publish_failure_target" ]; then
+		publish_failure=0
+		return 1
+	fi
+	command mv "$@"
+}
+if add_dns; then fail "WAN failure with originally absent Douyin output was accepted"; fi
+unset -f mv
+[ ! -e "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.douyin" ] && [ ! -L "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.douyin" ] || fail "rollback recreated an originally absent Douyin fragment"
+[ "$(cat "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc")" = "$transaction_esc_before" ] || fail "absent-Douyin rollback changed escaped rules"
+[ "$(cat "$ADBYBY_DNSMASQ_AD_DIR/07-dnsmasq.black")" = "$transaction_black_before" ] || fail "absent-Douyin rollback changed blacklist rules"
+[ "$(cat "$WAN_FILE")" = "$transaction_wan_before" ] || fail "absent-Douyin rollback changed WAN rules"
+[ "$(cat "$ADBYBY_HOSTS_CONFIG_FILE")" = "$transaction_hosts_before" ] || fail "absent-Douyin rollback changed top-level config"
+block_douyin=1
+
 # Return to the normal successful state for the remaining output checks.
 add_dns || fail "valid DNSMasq configuration could not be republished after rollback"
 for stage in "$ADBYBY_DNSMASQ_AD_DIR"/.adbyby-config.*; do
