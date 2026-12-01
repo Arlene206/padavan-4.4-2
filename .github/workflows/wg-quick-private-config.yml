@@ -6,12 +6,16 @@ on:
       - ".github/workflows/wg-quick-private-config.yml"
       - "trunk/user/wg-quick/src/wg-quick.sh"
       - "trunk/user/wg-quick/tests/wg_quick_private_config.sh"
+      - "trunk/user/wireguard/wireguard.sh"
+      - "trunk/user/wireguard/tests/wireguard_private_key_staging.sh"
       - "trunk/configs/boards/busybox.config"
   pull_request:
     paths:
       - ".github/workflows/wg-quick-private-config.yml"
       - "trunk/user/wg-quick/src/wg-quick.sh"
       - "trunk/user/wg-quick/tests/wg_quick_private_config.sh"
+      - "trunk/user/wireguard/wireguard.sh"
+      - "trunk/user/wireguard/tests/wireguard_private_key_staging.sh"
       - "trunk/configs/boards/busybox.config"
 permissions:
   contents: read
@@ -24,4 +28,6 @@ jobs:
         run: |
           set -eu
           bash -n trunk/user/wg-quick/src/wg-quick.sh
+          sh -n trunk/user/wireguard/wireguard.sh
           sh trunk/user/wg-quick/tests/wg_quick_private_config.sh
+          sh trunk/user/wireguard/tests/wireguard_private_key_staging.sh

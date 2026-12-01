@@ -2,6 +2,7 @@
 
 WG_IFACE=wg0
 WG_KEY_FILE=
+WG_KEY_DIR=
 WG_INTERFACE_CREATED=0
 WG_FIREWALL_ADDED=0
 WG_FIREWALL_RULE="-t nat -A POSTROUTING -o wg0 -j MASQUERADE"
@@ -20,6 +21,14 @@ cleanup_private_key()
 			WG_KEY_FILE=
 		else
 			log "failed to remove temporary private-key file"
+			return 1
+		fi
+	fi
+	if [ -n "$WG_KEY_DIR" ]; then
+		if rmdir "$WG_KEY_DIR"; then
+			WG_KEY_DIR=
+		else
+			log "failed to remove private-key staging directory"
 			return 1
 		fi
 	fi
@@ -51,6 +60,54 @@ required_setting()
 			;;
 	esac
 	printf '%s\n' "$setting_value"
+}
+
+create_private_key_file()
+{
+	local old_umask attempts candidate create_status
+
+	old_umask=$(umask) || return $?
+	umask 077 || return $?
+	WG_KEY_FILE=
+	WG_KEY_DIR=
+	attempts=0
+	while [ "$attempts" -lt 32 ]; do
+		candidate="/tmp/wireguard-privatekey.$.$attempts"
+		if mkdir "$candidate" 2>/dev/null; then
+			WG_KEY_DIR="$candidate"
+			break
+		fi
+		attempts=$((attempts + 1))
+	done
+	if [ -z "$WG_KEY_DIR" ]; then
+		umask "$old_umask" || :
+		return 1
+	fi
+	if chmod 700 "$WG_KEY_DIR"; then
+		:
+	else
+		create_status=$?
+		umask "$old_umask" || :
+		return "$create_status"
+	fi
+
+	WG_KEY_FILE="$WG_KEY_DIR/privatekey"
+	if (set -C; : > "$WG_KEY_FILE") 2>/dev/null; then
+		:
+	else
+		create_status=$?
+		umask "$old_umask" || :
+		return "$create_status"
+	fi
+	if chmod 600 "$WG_KEY_FILE"; then
+		:
+	else
+		create_status=$?
+		umask "$old_umask" || :
+		return "$create_status"
+	fi
+	umask "$old_umask" || return $?
+	return 0
 }
 
 rollback_start()
@@ -96,7 +153,7 @@ start_wg()
 	WG_INTERFACE_CREATED=0
 	WG_FIREWALL_ADDED=0
 
-	require_commands nvram ip wg iptables mktemp chmod rm || return $?
+	require_commands nvram ip wg iptables chmod rm mkdir rmdir || return $?
 
 	if localip=$(required_setting wireguard_localip); then
 		:
@@ -127,21 +184,12 @@ start_wg()
 		return $?
 	fi
 
-	# A private key must never be exposed through a predictable, world-readable
-	# /tmp/privatekey file. Create a unique 0600 file and remove it on every path.
-	umask 077
-	if WG_KEY_FILE=$(mktemp /tmp/wireguard-privatekey.XXXXXX); then
+	# Use exclusive private-directory creation; this firmware omits mktemp.
+	if create_private_key_file; then
 		:
 	else
 		start_status=$?
 		fail_start "$start_status" "cannot create private-key staging file"
-		return $?
-	fi
-	if chmod 600 "$WG_KEY_FILE"; then
-		:
-	else
-		start_status=$?
-		fail_start "$start_status" "cannot secure private-key staging file"
 		return $?
 	fi
 	if printf '%s\n' "$privatekey" > "$WG_KEY_FILE"; then

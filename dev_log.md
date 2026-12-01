@@ -1,3 +1,10 @@
+## 2026-12-01 — Remove unavailable mktemp dependency from WireGuard launcher
+
+- `trunk/user/wireguard/wireguard.sh` required `mktemp` and invoked it to stage the private key, but the XY-C1 BusyBox board config has `# CONFIG_MKTEMP is not set`. This makes the configured target's WireGuard startup fail its required-command preflight when no external implementation is installed.
+- Replaced the applet dependency with a bounded 32-slot PID-scoped exclusive-`mkdir` directory under `umask 077`; enforce directory 0700 and key file 0600, and remove both during normal cleanup and startup rollback. The caller now preflights `mkdir`/`rmdir`, not `mktemp`.
+- Added a host regression which executes the production staging/cleanup functions, plants a symlink in the first candidate slot, checks modes and cleanup, and tests fail-closed exhaustion. Extended the dedicated WireGuard workflow and XY-C1 production-input trigger. Exact-head validation for this follow-up is pending; no L3/L4 claim.
+- Existing wg-quick private-config regression #46585986787, Process inventory #46585986777 and AI handoff #46585986848 PASS on parent SHA `61aa7b567144313495034f07230de2a0d2a884ff`; XY-C1 #46585986763 was IN_PROGRESS at last observation.
+
 ## 2026-12-01 — Protect WireGuard private-key staging from /tmp symlink and disclosure attacks
 
 - `wg-quick.sh:set_config()` placed the complete stripped WireGuard configuration (including `PrivateKey`) at predictable `/tmp/${INTERFACE}.tmp.conf` with the inherited umask and truncating redirection. A permissive mode exposed private-key data to other local users; a pre-planted symlink in world-writable `/tmp` could redirect the root write.
