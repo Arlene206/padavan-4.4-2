@@ -90,6 +90,7 @@ wif_control_success(const char *wifname, int is_up)
 typedef struct {
 	const char *ifname_ap;
 	const char *bridge_ifname;
+	const char *alternate_bridge_ifname;
 } wireless_guest_rollback_context_t;
 
 static int
@@ -135,8 +136,19 @@ wireless_guest_rollback_detach_bridge(void *context)
 {
 	wireless_guest_rollback_context_t *rollback =
 		(wireless_guest_rollback_context_t *)context;
+	int status, alternate_status;
 
-	return br_add_del_if(IFNAME_BR, rollback->bridge_ifname, 0);
+	if (!rollback || !rollback->bridge_ifname)
+		return -EINVAL;
+	status = br_add_del_if(IFNAME_BR, rollback->bridge_ifname, 0);
+	if (!rollback->alternate_bridge_ifname ||
+	    strcmp(rollback->bridge_ifname, rollback->alternate_bridge_ifname) == 0)
+		return status;
+
+	/* Attempt both possible memberships even if the first inventory fails. */
+	alternate_status = br_add_del_if(
+		IFNAME_BR, rollback->alternate_bridge_ifname, 0);
+	return status != 0 ? status : alternate_status;
 }
 
 static int
@@ -156,6 +168,7 @@ wireless_guest_rollback_verify_down(void *context)
 
 static void
 wireless_guest_ap_rollback(const char *ifname_ap, const char *bridge_ifname,
+			   const char *alternate_bridge_ifname,
 			   wireless_guest_isolation_status_t *status)
 {
 	static const wireless_guest_isolation_rollback_ops_t ops = {
@@ -170,6 +183,7 @@ wireless_guest_ap_rollback(const char *ifname_ap, const char *bridge_ifname,
 		return;
 	context.ifname_ap = ifname_ap;
 	context.bridge_ifname = bridge_ifname;
+	context.alternate_bridge_ifname = alternate_bridge_ifname;
 	failures_before = status->failure_count;
 	wireless_guest_isolation_status_rollback(status, &ops, &context);
 	if (status->failure_count > failures_before)
@@ -197,6 +211,48 @@ wireless_guest_rt_interface_ifname(void)
 	return IFNAME_INIC_GUEST;
 #else
 	return IFNAME_2G_GUEST;
+#endif
+}
+
+static void
+wireless_guest_rt_ap_rollback(wireless_guest_isolation_status_t *status)
+{
+#if defined(USE_RT3352_MII)
+	int is_ap_mode = 0;
+	int mode_status, plan_status;
+	unsigned int cleanup_mask = 0;
+	const char *bridge_ifname = NULL;
+	const char *alternate_bridge_ifname = NULL;
+
+	mode_status = get_ap_mode_status(&is_ap_mode);
+	plan_status = wireless_guest_rt_bridge_cleanup_mask(
+		mode_status, is_ap_mode, &cleanup_mask);
+	if (plan_status != 0) {
+		wireless_guest_isolation_status_record(status,
+			"select RT guest bridge rollback targets", plan_status);
+		return;
+	}
+	if (mode_status != 0) {
+		wireless_guest_isolation_status_record(status,
+			"read AP/router mode for RT guest bridge rollback",
+			mode_status);
+		logmessage(LOGNAME,
+			   "RT guest bridge mode is unknown; detaching both possible guest bridge ports (status=%d)",
+			   mode_status);
+	}
+	if (cleanup_mask & WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP)
+		bridge_ifname = IFNAME_2G_GUEST;
+	if (cleanup_mask & WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER) {
+		if (bridge_ifname)
+			alternate_bridge_ifname = IFNAME_INIC_GUEST_VLAN;
+		else
+			bridge_ifname = IFNAME_INIC_GUEST_VLAN;
+	}
+	wireless_guest_ap_rollback(wireless_guest_rt_interface_ifname(),
+				   bridge_ifname, alternate_bridge_ifname, status);
+#else
+	wireless_guest_ap_rollback(wireless_guest_rt_interface_ifname(),
+				   wireless_guest_rt_interface_ifname(), NULL, status);
 #endif
 }
 
@@ -247,14 +303,12 @@ wireless_guest_init_bridge_fail_closed(int rt_guest_was_up,
 	wireless_guest_isolation_status_reset(&status);
 #if BOARD_HAS_5G_RADIO
 	if (rollback_wl)
-		wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, &status);
+		wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, NULL, &status);
 #else
 	(void)rollback_wl;
 #endif
 	if (rollback_rt)
-		wireless_guest_ap_rollback(wireless_guest_rt_interface_ifname(),
-					   wireless_guest_rt_bridge_ifname(get_ap_mode()),
-					   &status);
+		wireless_guest_rt_ap_rollback(&status);
 
 	cleanup_status = restart_guest_lan_isolation();
 	wireless_guest_isolation_status_record(&status,
@@ -280,20 +334,18 @@ wireless_guest_restart_fail_closed(int restart_5g, int restart_peer,
 		"guest isolation after wireless restart", isolation_status);
 	if (restart_5g) {
 #if BOARD_HAS_5G_RADIO
-		wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, &status);
+		wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, NULL, &status);
 #endif
 #if defined(BOARD_MT7615_DBDC) || defined(BOARD_MT7915_DBDC)
 		if (restart_peer)
-			wireless_guest_ap_rollback(wireless_guest_rt_interface_ifname(),
-				wireless_guest_rt_bridge_ifname(get_ap_mode()), &status);
+			wireless_guest_rt_ap_rollback(&status);
 #endif
 	} else {
 		/* RT3352 MII exposes the guest AP as the iNIC interface. */
-		wireless_guest_ap_rollback(wireless_guest_rt_interface_ifname(),
-					   wireless_guest_rt_bridge_ifname(get_ap_mode()), &status);
+		wireless_guest_rt_ap_rollback(&status);
 #if defined(BOARD_MT7615_DBDC) || defined(BOARD_MT7915_DBDC)
 		if (restart_peer)
-			wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, &status);
+			wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, NULL, &status);
 #endif
 	}
 #if !defined(BOARD_MT7615_DBDC) && !defined(BOARD_MT7915_DBDC)
@@ -3014,7 +3066,7 @@ finish_wl:
 	wireless_guest_isolation_record(&control_status,
 		"reapply guest LAN isolation after 5GHz guest update", isolation_status);
 	if (guest_on && rollback_candidate && control_status.first_status != 0) {
-		wireless_guest_ap_rollback(ifname_ap, bridge_ifname, &control_status);
+		wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);
 		isolation_status = restart_guest_lan_isolation();
 		wireless_guest_isolation_record(&control_status,
 			"reconcile guest LAN isolation after 5GHz AP rollback", isolation_status);
@@ -3165,7 +3217,7 @@ finish_rt:
 	wireless_guest_isolation_record(&control_status,
 		"reapply guest LAN isolation after 2.4GHz guest update", isolation_status);
 	if (guest_on && rollback_candidate && control_status.first_status != 0) {
-		wireless_guest_ap_rollback(ifname_ap, bridge_ifname, &control_status);
+		wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);
 		isolation_status = restart_guest_lan_isolation();
 		wireless_guest_isolation_record(&control_status,
 			"reconcile guest LAN isolation after 2.4GHz AP rollback", isolation_status);
@@ -3240,7 +3292,8 @@ int
 restart_guest_lan_isolation(void)
 {
 	int bp_isolate, is_need_ebtables = 0;
-	int is_ap_mode = get_ap_mode();
+	int is_ap_mode = 0;
+	int ap_mode_status;
 	int cleanup_status = 0;
 	int operation_status;
 	int state_status;
@@ -3255,6 +3308,16 @@ restart_guest_lan_isolation(void)
 #endif
 
 	wireless_guest_isolation_status_reset(&status);
+	ap_mode_status = get_ap_mode_status(&is_ap_mode);
+	if (ap_mode_status != 0) {
+		errno = ap_mode_status;
+		logmessage(LOGNAME,
+			   "guest LAN isolation deferred because AP/router mode cannot be verified (status=%d)",
+			   ap_mode_status);
+		wireless_guest_isolation_status_record(&status,
+			"read AP/router mode before guest LAN isolation", ap_mode_status);
+		return wireless_guest_isolation_status_result(&status);
+	}
 #if BOARD_HAS_5G_RADIO
 	bp_isolate = 0;
 	state_status = wireless_guest_interface_state_checked(wl_ifname_guest,
@@ -3378,12 +3441,12 @@ restart_guest_lan_isolation(void)
 				   "guest ebtables isolation setup failed; taking configured guest APs offline");
 #if BOARD_HAS_5G_RADIO
 			if (is_need_ebtables & 0x10)
-				wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, &status);
+				wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, NULL, &status);
 #endif
 			if (is_need_ebtables & 0x01)
 				wireless_guest_ap_rollback(wireless_guest_rt_interface_ifname(),
 							   wireless_guest_rt_bridge_ifname(is_ap_mode),
-							   &status);
+							   NULL, &status);
 		}
 	}
 

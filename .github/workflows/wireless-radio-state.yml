@@ -617,11 +617,17 @@ jobs:
 
               assert "rollback_candidate = 1;" in body
               assert "if (guest_on && rollback_candidate && control_status.first_status != 0)" in body
-              assert "wireless_guest_ap_rollback(ifname_ap, bridge_ifname, &control_status);" in body
+              assert "wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);" in body
 
           rollback = function_body(source, "wireless_guest_ap_rollback(")
           assert "wireless_guest_isolation_status_rollback(status, &ops, &context)" in rollback
           assert "br_add_del_if(IFNAME_BR, rollback->bridge_ifname, 0)" in source
+          detach = function_body(source, "wireless_guest_rollback_detach_bridge(void *context)")
+          assert "rollback->alternate_bridge_ifname" in detach
+          assert "br_add_del_if(IFNAME_BR, rollback->alternate_bridge_ifname, 0)" in detach
+          rt_rollback = function_body(source, "wireless_guest_rt_ap_rollback(")
+          assert "get_ap_mode_status(&is_ap_mode)" in rt_rollback
+          assert "wireless_guest_rt_bridge_cleanup_mask(" in rt_rollback
           rt_bridge = function_body(source, "wireless_guest_rt_bridge_ifname(int is_ap_mode)")
           assert "if (!is_ap_mode)" in rt_bridge and "IFNAME_INIC_GUEST_VLAN" in rt_bridge
 
@@ -630,9 +636,16 @@ jobs:
           rt_interface = function_body(source, "wireless_guest_rt_interface_ifname(void)")
           assert "return IFNAME_INIC_GUEST;" in rt_interface
           assert "return IFNAME_2G_GUEST;" in rt_interface
-          assert "wireless_guest_ap_rollback(wireless_guest_rt_interface_ifname()," in restart_rollback
+          assert "wireless_guest_rt_ap_rollback(&status)" in restart_rollback
           assert "wireless_guest_ap_rollback(IFNAME_2G_GUEST" not in restart_rollback
           restart_isolation = function_body(source, "restart_guest_lan_isolation(void)")
+          assert "ap_mode_status = get_ap_mode_status(&is_ap_mode);" in restart_isolation
+          assert "int is_ap_mode = get_ap_mode();" not in restart_isolation
+          mode_read = restart_isolation.index("ap_mode_status = get_ap_mode_status(&is_ap_mode);")
+          mode_error = restart_isolation.index("if (ap_mode_status != 0)", mode_read)
+          mode_return = restart_isolation.index("return wireless_guest_isolation_status_result(&status);", mode_error)
+          first_state_probe = restart_isolation.index("wireless_guest_interface_state_checked(")
+          assert mode_read < mode_error < mode_return < first_state_probe
           assert "const char *rt_ifname_ap = wireless_guest_rt_interface_ifname();" in restart_isolation
           assert "wireless_guest_interface_state_checked(rt_ifname_ap," in restart_isolation
           assert "wireless_guest_interface_state_checked(rt_ifname_guest," in restart_isolation

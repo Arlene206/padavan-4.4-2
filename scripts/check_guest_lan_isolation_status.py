@@ -88,7 +88,7 @@ ebtables_baseline = isolation_body.index("ebtables_failures_before = status.fail
 ebtables_module_load = isolation_body.index('(void)module_smart_load("ebtable_filter", NULL);')
 ebtables_rollback = isolation_body.index("wireless_guest_isolation_ebtables_rollback_required(")
 assert ebtables_baseline < ebtables_module_load < ebtables_rollback
-assert 'wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, &status);' in isolation_body
+assert 'wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, NULL, &status);' in isolation_body
 assert 'wireless_guest_ap_rollback(wireless_guest_rt_interface_ifname(),' in isolation_body
 assert 'taking configured guest APs offline' in isolation_body
 assert 'is_need_ebtables |= 0x10;' in isolation_body
@@ -121,6 +121,15 @@ assert "test_ebtables_disable_preserves_unknown_module_state" in regression
 assert "wireless_guest_isolation_module_presence_error" in policy
 assert "wireless_guest_isolation_ebtables_disable_action" in policy
 assert "return wireless_guest_isolation_status_result(&status);" in isolation_body
+assert "ap_mode_status = get_ap_mode_status(&is_ap_mode);" in isolation_body
+assert "int is_ap_mode = get_ap_mode();" not in isolation_body
+assert "guest LAN isolation deferred because AP/router mode cannot be verified" in isolation_body
+assert "read AP/router mode before guest LAN isolation" in isolation_body
+mode_read = isolation_body.index("ap_mode_status = get_ap_mode_status(&is_ap_mode);")
+mode_error = isolation_body.index("if (ap_mode_status != 0)", mode_read)
+mode_return = isolation_body.index("return wireless_guest_isolation_status_result(&status);", mode_error)
+first_side_effect = isolation_body.index("wireless_guest_interface_state_checked(")
+assert mode_read < mode_error < mode_return < first_side_effect
 assert isolation_body.count("wireless_guest_interface_state_checked(") == 3
 assert "is_interface_up(" not in isolation_body
 for diagnostic in (
@@ -141,7 +150,7 @@ for signature, finish_label in (
     assert "restart_guest_lan_isolation()" in body
     assert "rollback_candidate = 1;" in body
     assert "if (guest_on && rollback_candidate && control_status.first_status != 0)" in body
-    assert "wireless_guest_ap_rollback(ifname_ap, bridge_ifname, &control_status);" in body
+    assert "wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);" in body
     assert "wireless_guest_isolation_control_result(is_ap_changed, &control_status)" in body
     down_gate = "if (!wif_control_success(ifname_ap, 0))"
     down_pos = body.index(down_gate)
@@ -184,6 +193,13 @@ for signature, main_if in (
 rollback_helper = function_body(wifi, "static void\nwireless_guest_ap_rollback(")
 assert "wireless_guest_isolation_status_rollback(status, &ops, &context)" in rollback_helper
 assert "br_add_del_if(IFNAME_BR, rollback->bridge_ifname, 0)" in wifi
+detach = function_body(wifi, "static int\nwireless_guest_rollback_detach_bridge(void *context)")
+assert "rollback->alternate_bridge_ifname" in detach
+assert "br_add_del_if(IFNAME_BR, rollback->alternate_bridge_ifname, 0)" in detach
+rt_rollback = function_body(wifi, "static void\nwireless_guest_rt_ap_rollback(")
+assert "get_ap_mode_status(&is_ap_mode)" in rt_rollback
+assert "wireless_guest_rt_bridge_cleanup_mask(" in rt_rollback
+assert "IFNAME_2G_GUEST" in rt_rollback and "IFNAME_INIC_GUEST_VLAN" in rt_rollback
 rt_interface = function_body(wifi, "wireless_guest_rt_interface_ifname(void)")
 assert "return IFNAME_INIC_GUEST;" in rt_interface
 assert "return IFNAME_2G_GUEST;" in rt_interface
@@ -202,14 +218,14 @@ assert "wireless_guest_interface_state_checked(rt_ifname_guest," in restart_isol
 )
 rt_control = function_body(wifi, "int\ncontrol_guest_rt(int guest_on, int manual)")
 assert "const char *ifname_ap = wireless_guest_rt_interface_ifname();" in rt_control
-assert "wireless_guest_rt_bridge_ifname(get_ap_mode())" in boot_rollback
+assert "wireless_guest_rt_ap_rollback(&status)" in boot_rollback
 assert "restart_guest_lan_isolation()" in boot_rollback
 rt_bridge = function_body(wifi, "static const char *\nwireless_guest_rt_bridge_ifname(int is_ap_mode)")
 assert "if (!is_ap_mode)" in rt_bridge and "IFNAME_INIC_GUEST_VLAN" in rt_bridge
 
 restart_rollback = function_body(wifi, "static int\nwireless_guest_restart_fail_closed(")
 assert "wireless_guest_ap_rollback(IFNAME_5G_GUEST" in restart_rollback
-assert "wireless_guest_ap_rollback(wireless_guest_rt_interface_ifname()," in restart_rollback
+assert "wireless_guest_rt_ap_rollback(&status)" in restart_rollback
 assert "wireless_guest_ap_rollback(IFNAME_2G_GUEST" not in restart_rollback
 assert "restart_guest_lan_isolation()" in restart_rollback
 
@@ -279,6 +295,7 @@ for test_name in (
     "test_fail_closed_rollback_success_and_invalid_ops",
     "test_startup_rollback_tracks_only_interfaces_started_here",
     "test_unknown_guest_link_state_still_requests_down",
+    "test_rt_rollback_bridge_plan_covers_unknown_mode",
     "test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps",
     "test_null_status_is_fail_safe",
 ):
@@ -286,6 +303,7 @@ for test_name in (
 assert "wireless_guest_isolation_status_record" in policy
 assert "wireless_guest_isolation_status_rollback" in policy
 assert "wireless_guest_rollback_should_request_down" in policy
+assert "wireless_guest_rt_bridge_cleanup_mask" in policy
 assert "wireless_guest_isolation_ebtables_rollback_required" in policy
 assert "wireless_guest_startup_rollback_candidate" in policy
 assert "interface_error != absent_error" in policy

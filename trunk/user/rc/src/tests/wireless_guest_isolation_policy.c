@@ -171,6 +171,26 @@ test_unknown_guest_link_state_still_requests_down(void)
 }
 
 static void
+test_rt_rollback_bridge_plan_covers_unknown_mode(void)
+{
+	unsigned int mask = 0U;
+
+	assert(wireless_guest_rt_bridge_cleanup_mask(0, 1, &mask) == 0);
+	assert(mask == WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP);
+	assert(wireless_guest_rt_bridge_cleanup_mask(0, 0, &mask) == 0);
+	assert(mask == WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER);
+	assert(wireless_guest_rt_bridge_cleanup_mask(EIO, 0, &mask) == 0);
+	assert(mask == (WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP |
+			WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER));
+	assert(wireless_guest_rt_bridge_cleanup_mask(-EACCES, 1, &mask) == 0);
+	assert(mask == (WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP |
+			WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER));
+	assert(wireless_guest_rt_bridge_cleanup_mask(0, 2, &mask) == -EINVAL);
+	assert(mask == 0U);
+	assert(wireless_guest_rt_bridge_cleanup_mask(0, 1, NULL) == -EINVAL);
+}
+
+static void
 test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps(void)
 {
 	assert(!wireless_guest_isolation_ebtables_rollback_required(0U, 0U, 1U));
@@ -256,6 +276,7 @@ main(void)
 	test_fail_closed_rollback_success_and_invalid_ops();
 	test_interface_flag_read_errors_are_not_reported_as_down();
 	test_unknown_guest_link_state_still_requests_down();
+	test_rt_rollback_bridge_plan_covers_unknown_mode();
 	test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps();
 	test_startup_rollback_tracks_only_interfaces_started_here();
 	test_null_status_is_fail_safe();

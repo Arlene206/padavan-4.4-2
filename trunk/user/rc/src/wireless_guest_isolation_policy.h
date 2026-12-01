@@ -38,6 +38,35 @@ wireless_guest_isolation_status_result(const wireless_guest_isolation_status_t *
 	return (status && status->first_status == 0) ? 0 : -EIO;
 }
 
+enum {
+	WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP = 0x01U,
+	WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER = 0x02U
+};
+
+/*
+ * RT3352 MII places its guest VIF on different bridge ports in AP and router
+ * mode. If wan_route_x cannot be read, detach from both possible ports:
+ * br_add_del_if() treats a confirmed non-membership as an idempotent success.
+ */
+static inline int
+wireless_guest_rt_bridge_cleanup_mask(int mode_status, int is_ap_mode,
+				      unsigned int *cleanup_mask)
+{
+	if (!cleanup_mask)
+		return -EINVAL;
+	*cleanup_mask = 0;
+	if (mode_status != 0) {
+		*cleanup_mask = WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP |
+			WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER;
+		return 0;
+	}
+	if (is_ap_mode != 0 && is_ap_mode != 1)
+		return -EINVAL;
+	*cleanup_mask = is_ap_mode ? WIRELESS_GUEST_RT_BRIDGE_CLEANUP_AP :
+		WIRELESS_GUEST_RT_BRIDGE_CLEANUP_ROUTER;
+	return 0;
+}
+
 /*
  * is_module_loaded_status() uses 1/0/-errno for loaded/absent/unknown.
  * A module requested by an enabled isolation policy must be confirmed loaded.
