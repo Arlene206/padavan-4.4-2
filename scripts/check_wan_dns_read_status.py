@@ -1307,15 +1307,15 @@ require("is_interface_exist(" not in sit_body,
         "SIT startup must not collapse an interface probe error into absence")
 for key in ('"ip6_6in4_remote"', '"ip6_6to4_relay"',
             '"gate6"', '"ip6_sit_mtu"', '"ip6_sit_ttl"'):
-    require(sit_body.index(key) < presence_probe,
+    require(sit_compact.index(key) < presence_probe,
             "SIT selector read must precede tunnel mutation: " + key)
-require(sit_body.index("wan6_read_sit_6rd_parameters(") < presence_probe,
+require(sit_compact.index("wan6_read_sit_6rd_parameters(") < presence_probe,
         "SIT 6rd tuple must be snapshotted before tunnel mutation")
 stop_sit_body = body(wan6_source, "int stop_sit_tunnel(void)")
 stop_sit_compact = "".join(stop_sit_body.split())
 require("wan6_interface_presence_read(IFNAME_SIT,&interface_present)" in stop_sit_compact and
         "if(!interface_present)" in stop_sit_compact and
-        "is_interface_exist(" not in stop_sit_body,        "is_interface_exist(" not in stop_sit_body,
+        "is_interface_exist(" not in stop_sit_body,
         "SIT teardown must distinguish absence from an indeterminate presence probe")
 sit_policy_test = (ROOT / "trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
 for test_name in ("test_checked_nvram_copy_treats_missing_key_as_empty",
