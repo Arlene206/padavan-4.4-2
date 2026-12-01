@@ -2,7 +2,10 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; source SHA `b51fedea960d839c8e1dc107ab5ac21b47fce568`: PID 1 mdev #46716276595 PASS, Process inventory #46716276600 PASS, full Process lifecycle #46716276440 PASS, AI handoff #46716276488 PASS, and XY-C1 #46716276635 completed Build, TRX verification and artifact upload (artifact #15525232049, 12,890,976 bytes). USB storage #46716276522, NVRAM #46716277079, AliyunDrive #46716277092, HTTPD auth/security #46716277078, firewall/watchdog/DNSMasq/DNS Forwarder, MiniUPnP select/NFQUEUE/UDP and 802.1x passed. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No hardware L4 claim.
+- Current `main`: `6ed77cd292013db22099d3649e2b1982047bebac`. Active production fix `1fcf3db9d2a5af7fdf651c1840207d6d0f979145` closes unsafe WISP AP-client LAN-bridge membership on router-mode read failure. Both 5GHz and non-iNIC 2.4GHz startup now require checked AP/router mode for WISP; unknown mode aborts and rolls back before interface-up. Regression/helper and wireless workflow contract were added in the same atomic commit. Checker corrections: `72cb43858efb18a5b75658a6e73468527a10bea5` and `6ed77cd292013db22099d3649e2b1982047bebac`.
+- Exact validation: Wireless radio state #46742468794 PASS on `72cb43858efb18a5b75658a6e73468527a10bea5`; WAN route #46742942051, Firewall #46742941734, Process lifecycle/inventory #46742941895 and USB modem identity #46742941903 PASS on exact main `6ed77cd292013db22099d3649e2b1982047bebac`. XY-C1 #46742941907 remains IN_PROGRESS at Build XY-C1; pre-build host/source contracts and firmware-input detection passed, while TRX verification and artifact upload remain pending. Do not claim L3 until all three firmware steps pass on this exact SHA.
+- Previous production builds: Firefly SHA `be0c593e3db48c9a587e5e13c8f28482bd2b8e0f` XY-C1 #46737868879 passed Build/TRX/artifact (artifact #15538086319, 12,892,185 bytes); PID 1 mdev parent-dirfd SHA `1cd3c230cca7dcdf20806812d0f557143f828f5b` XY-C1 #46734467082 passed Build/TRX/artifact (artifact #15536376872, 12,892,581 bytes).
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No hardware L4 claim.
 
 - PPP custom-option tokenization is L3 VERIFIED on `6652aac33d0a48981c09771b34a3e8a59de5a7cc`: WAN `#46704265224`, VPN `#46704265127`, HTTPD `#46704265119`, Process inventory `#46704265091`, Process umbrella `#46704265452`, NVRAM `#46704265102`, and XY-C1 `#46704265107` all PASS, including Build/TRX/artifact. USB modem metadata identity remains L3 VERIFIED on `66acf84a3035812be001469ae00a4689887365f5`; DHCPv6 callback I/O remains L3 VERIFIED on `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
@@ -120,17 +123,23 @@
 
 ## Active task
 
-### P1 — Verify Firefly credential parser firmware delivery
+### P1 — Verify WISP AP-client bridge membership fix and firmware delivery
 
-- Production fix commit `be0c593e3db48c9a587e5e13c8f28482bd2b8e0f` adds credential-only reversible escaping for literal `#` and backslashes in mt-daapd `runas`/`admin_pw`; non-credential keys keep their legacy inline-comment rule.
-- The Firefly config regression originally failed on the second fsync-retry publication because its fixture reverted the username; follow-up `94e72b1b38468d6d7796dffd01222d4dfd44a156` keeps `media#user` stable across retries.
-- Exact SHA `94e72b1b38468d6d7796dffd01222d4dfd44a156`: Firefly host workflow #46738111860 PASS (including publisher test, escaped-hash parser regression and source contract); AI handoff #46738111875 PASS; Process lifecycle regression #46738111921 and Process inventory #46738112225 PASS, including ttyd rollback/readiness lifecycle coverage.
-- Exact production-source XY-C1 workflow #46737868879 is attached to `be0c593e3db48c9a587e5e13c8f28482bd2b8e0f`; latest status must be checked before claiming L3. Only Build + TRX verification + artifact upload all passing on that same SHA count as firmware L3. Physical router L4 remains unverified.
+- Production fix `1fcf3db9d2a5af7fdf651c1840207d6d0f979145` closes a LAN-bridge leak: in router mode a WISP AP-client is a WAN uplink and must stay outside the LAN bridge. The old `!is_wisp || get_ap_mode()` check inherited the legacy AP-mode fallback when the router-mode NVRAM read failed. The 2.4GHz and 5GHz startup paths now use `get_ap_mode_status()`; unknown mode fails closed and invokes AP-client cleanup before interface-up.
+- The pure `wireless_apcli_bridge_attach_status()` helper and regression cases cover non-WISP attachment, verified AP/router behavior, EIO/EACCES and NULL output. Wireless workflow contract checks both bands, ordering, no legacy boolean getter and rollback.
+- Wireless workflow #46742468794 PASS on exact source/test tree `72cb43858efb18a5b75658a6e73468527a10bea5`. The first run #46742207748 failed only due a malformed literal newline in the new Python checker; corrected in `72cb4385`. XY-C1 #46742468774 then exposed an outdated assertion in `scripts/check_modem_wan_start_status.py`; corrected in `6ed77cd292013db22099d3649e2b1982047bebac`.
+- On exact current main `6ed77cd292013db22099d3649e2b1982047bebac`, WAN route #46742942051, Firewall #46742941734, Process lifecycle/inventory #46742941895 and USB modem identity #46742941903 PASS. XY-C1 #46742941907 is IN_PROGRESS at Build XY-C1; its pre-build checks, including `check_modem_wan_start_status.py`, passed. TRX verification and artifact upload are pending. The build must be polled to completion; L3 is not yet established on this SHA. No physical router L4 claim.
+
+### Recently closed — Firefly credential parser and firmware delivery
+
+- Production commit `be0c593e3db48c9a587e5e13c8f28482bd2b8e0f` adds reversible credential-only escaping for literal `#` and backslashes in mt-daapd `runas`/`admin_pw`; the parser keeps legacy comment behavior for other keys. Fixture correction `94e72b1b38468d6d7796dffd01222d4dfd44a156` keeps `media#user` stable across fsync retries.
+- Firefly host #46738111860, AI handoff #46738111875, Process lifecycle #46738111921 and Process inventory #46738112225 PASS. Production XY-C1 #46737868879 on `be0c593e3db48c9a587e5e13c8f28482bd2b8e0f` completed Build, TRX verification and artifact upload; artifact #15538086319 (12,892,185 bytes). This Firefly change is L3 verified; physical router L4 remains unverified.
+
 ### Recently closed — PID 1 mdev parent-dirfd configuration publication
 
 - Commit 1cd3c230cca7dcdf20806812d0f557143f828f5b moved PID 1 mdev config staging/publication to a verified parent directory fd with openat/renameat and same-fd directory fsync. Its parent-path-swap race regression and refreshed source contract passed on 3ab4709fcc1baf46e3900ca07d6cb92c336ac404 in mdev-security run #46735051774 (all 11 steps).
 - Process inventory on 1cd3c230cca7dcdf20806812d0f557143f828f5b passed #46734467434. AI handoff #46735051817 failed only because REFACTOR_ROADMAP.md was 131544 bytes (472 bytes over its 131072-byte limit); this commit compacts duplicate historical notes.
-- XY-C1 #46734467082 for production SHA 1cd3c230cca7dcdf20806812d0f557143f828f5b remained in Build XY-C1 at last poll. Run #46735051845 on checker/docs-only SHA 3ab4709fcc1baf46e3900ca07d6cb92c336ac404 was host-only with Build/TRX/artifact skipped. Frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807; physical L4 unverified.
+- Production XY-C1 #46734467082 for SHA `1cd3c230cca7dcdf20806812d0f557143f828f5b` completed SUCCESS, including Build, TRX verification and artifact upload; artifact #15536376872 (12,892,581 bytes). Run #46735051845 on checker/docs-only SHA 3ab4709fcc1baf46e3900ca07d6cb92c336ac404 was host-only with Build/TRX/artifact skipped. Frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807; physical L4 unverified.
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
 - `ppp_options_write_text()` serializes first and then applies the PPPD 2.4.7 `getword()`-compatible reserved-`ipparam` guard. The scanner handles quote-only-at-token-start, closing-quote word termination, adjacent suffix parsing and legacy `key=value` delimiters without misclassifying serializer-escaped backslash data.
@@ -198,9 +207,10 @@
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 run #46737868879 for production SHA `be0c593e3db48c9a587e5e13c8f28482bd2b8e0f`; inspect its first failed or active step and confirm Build, TRX verification and artifact upload individually.
-2. While XY-C1 is pending, continue the next independent item in the roadmap; do not wait on the firmware build. Keep any new source fix in its own tested atomic commit.
-3. Preserve the backup branch at `72f4f157a084f8184b9597ca5bf334b8080e5807`; update this handoff with the exact SHA and actual CI conclusions before handing off again. No physical-router L4 claim.
+1. Poll XY-C1 run #46742941907 for exact current main/source SHA `6ed77cd292013db22099d3649e2b1982047bebac`. Host/source contracts and firmware input detector passed; Build XY-C1 was IN_PROGRESS, while TRX verification and artifact upload were PENDING at handoff. Inspect job logs if Build fails. Only mark L3 after Build, TRX verification and artifact upload all pass on this exact SHA.
+2. Do not rerun the already-PASS actions on `6ed77cd`: WAN route #46742942051, Firewall #46742941734, Process lifecycle/inventory #46742941895 and USB modem identity #46742941903. Wireless regression #46742468794 passed on `72cb4385`, whose APCLI production/test content is identical to `6ed77cd`.
+3. Continue with the next independently actionable source defect after the firmware status is recorded. Preserve frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not create branches, PRs or force-push. Update this checkpoint with actual exact-SHA results before the next handoff. No hardware L4 claim.
+
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.

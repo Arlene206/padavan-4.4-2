@@ -1,8 +1,17 @@
+## 2026-12-01 — Fail closed on WISP AP-client bridge membership
+
+- Production commit `1fcf3db9d2a5af7fdf651c1840207d6d0f979145` replaced the unsafe `!is_wisp || get_ap_mode()` LAN-bridge selector in 5GHz and non-iNIC 2.4GHz AP-client startup. Router-mode WISP AP-clients remain WAN-only; verified AP mode may bridge; an unknown mode now aborts and rolls back before interface-up. Non-WISP AP-clients keep their normal LAN attachment.
+- Added `wireless_apcli_bridge_attach_status()` pure-policy tests for non-WISP, AP mode, router mode, EIO/EACCES and invalid output. Wireless workflow source assertions verify checked-read/resolve/error/rollback/ifup ordering. A malformed checker newline in the first workflow attempt was fixed in `72cb43858efb18a5b75658a6e73468527a10bea5`; exact Wireless run #46742468794 passed.
+- XY-C1 #46742468774 on `72cb4385` found a stale legacy bridge assertion in `scripts/check_modem_wan_start_status.py`. Commit `6ed77cd292013db22099d3649e2b1982047bebac` updated both bands' source contracts and cleanup-order assertions.
+- On exact `6ed77cd`: WAN route #46742942051, Firewall #46742941734, Process lifecycle/inventory #46742941895 and USB modem identity #46742941903 passed. XY-C1 #46742941907 is still in Build XY-C1; all pre-build checks and firmware-input detection passed, but TRX/artifact remain pending. No firmware L3 or hardware L4 claim yet.
+
+---
+
 ## 2026-12-01 — Firefly parser and process lifecycle host validation
 
 - Exact host run #46738111860 on `94e72b1b38468d6d7796dffd01222d4dfd44a156` passed the Firefly publisher regression, escaped-hash parser regression and source contract after the retry fixture follow-up.
 - AI handoff #46738111875 passed on the same exact SHA. Process lifecycle regression #46738111921 and process inventory #46738112225 also passed; ttyd lifecycle coverage is included in the process suite.
-- Production firmware validation is separate: XY-C1 #46737868879 is attached to source SHA `be0c593e3db48c9a587e5e13c8f28482bd2b8e0f`; Build/TRX/artifact state must be verified there before claiming L3.
+- Production XY-C1 #46737868879 on `${firefly}` completed Build, TRX verification and artifact upload; artifact #15538086319 (12,892,185 bytes). Firefly L3 is VERIFIED; hardware L4 is not.
 
 ---
 ## 2026-12-01 — Keep Firefly credential stable across fsync retry
@@ -15,14 +24,14 @@
 
 - Firefly publication writes router username/password into mt-daapd INI keys runas/admin_pw, but bundled conf.c stripped the first # on every line before parsing. Credentials containing literal # were silently truncated.
 - Add credential-only reversible backslash/hash escaping: writer doubles backslashes and escapes hashes only when a credential contains a hash; parser honors and decodes these escapes only for runas/admin_pw. Other keys retain legacy comment semantics, and unescaped legacy values retain their backslash bytes.
-- Added GNU89/Werror/ASan/UBSan parser-policy regression and expanded Firefly publisher tests for existing runas and default runas/admin_pw. Exact-head Firefly host and XY-C1 Build/TRX/artifact Actions pending.
+- Added GNU89/Werror/ASan/UBSan parser-policy regression and expanded Firefly publisher tests for existing runas and default runas/admin_pw. Follow-up Firefly host #46738111860 and production XY-C1 #46737868879 passed; artifact #15538086319 (12,892,185 bytes).
 
 ---
 ## 2026-12-01 — Verify mdev pinned-parent publication CI
 
 - Exact mdev-security run #46735051774 on 3ab4709fcc1baf46e3900ca07d6cb92c336ac404 passed all 11 steps, including descriptor-pinned stage publication and parent-path-swap regression.
 - AI handoff #46735051817 failed only because REFACTOR_ROADMAP.md measured 131544 bytes, 472 bytes over the 131072-byte hard limit. This commit compacts redundant historical roadmap notes.
-- XY-C1 #46734467082 for production SHA 1cd3c230cca7dcdf20806812d0f557143f828f5b remained in Build XY-C1. The docs/checker-only SHA 3ab4709 run #46735051845 was host-only with Build/TRX/artifact skipped.
+- Production XY-C1 #46734467082 for SHA `1cd3c230cca7dcdf20806812d0f557143f828f5b` completed Build, TRX verification and artifact upload; artifact #15536376872 (12,892,581 bytes). The docs/checker-only SHA 3ab4709fcc1baf46e3900ca07d6cb92c336ac404 run #46735051845 was host-only with Build/TRX/artifact skipped.
 
 ---
 ---
