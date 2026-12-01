@@ -254,6 +254,12 @@ ptrace_sandbox_launch_process(struct pt_sandbox* p_sandbox,
                                          &interruptions));
   if (ret == -1)
   {
+    /*
+     * ECHILD means this PID is no longer ours to signal. Clear ownership
+     * before cleanup so a recycled numeric PID cannot receive SIGKILL.
+     */
+    (void) vsf_ptrace_wait_error_forgets_child((int) ret, wait_errno,
+                                               &p_sandbox->pid);
     errno = wait_errno;
     warn("waitpid failed");
     goto kill_out;
@@ -265,6 +271,12 @@ ptrace_sandbox_launch_process(struct pt_sandbox* p_sandbox,
   }
   if (!WIFSTOPPED(status))
   {
+    /*
+     * waitpid() has consumed a terminal child status. Do not let kill_out
+     * signal this numeric PID after the kernel has made it reusable.
+     */
+    (void) vsf_ptrace_wait_status_forgets_child((int) ret, status,
+                                                &p_sandbox->pid);
     warnx("not stopped status %d\n", status);
     goto kill_out;
   }

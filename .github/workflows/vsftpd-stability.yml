@@ -1801,7 +1801,24 @@ jobs:
               assert "errno == EINTR" not in body
           event_contract = " ".join(event.split())
           assert '#include "vsf_ptrace_wait_policy.h"' in source
-          assert "vsf_ptrace_wait_error_forgets_child((int) pid, wait_errno, &p_sandbox->pid)" in event_contract
+          launch_error = launch[launch.index("if (ret == -1)"):
+                               launch.index("else if (ret != p_sandbox->pid)")]
+          assert "vsf_ptrace_wait_error_forgets_child((int) ret, wait_errno, &p_sandbox->pid)" in launch_error
+          assert launch_error.index("vsf_ptrace_wait_error_forgets_child(") < launch_error.index("goto kill_out;")
+          launch_terminal = launch[launch.index("if (!WIFSTOPPED(status))"):
+                                   launch.index("if (WSTOPSIG(status) != SIGSTOP)")]
+          assert "vsf_ptrace_wait_status_forgets_child((int) ret, status, &p_sandbox->pid)" in " ".join(launch_terminal.split())
+          assert launch_terminal.index("vsf_ptrace_wait_status_forgets_child(") < launch_terminal.index("goto kill_out;")
+          assert "wait_result <= 0" in ptrace_wait_policy
+          assert "*tracked_pid != (pid_t) wait_result" in ptrace_wait_policy
+          assert "WIFEXITED(wait_status)" in ptrace_wait_policy
+          assert "WIFSIGNALED(wait_status)" in ptrace_wait_policy
+          for token in (
+              "test_reaped_exit_status_forgets_child_identity_before_cleanup",
+              "test_reaped_signal_status_forgets_child_identity_before_cleanup",
+              "test_ptrace_stop_and_unmatched_pid_preserve_child_identity",
+          ):
+              assert token in ptrace_wait_test
           assert "if (wait_errno == ECHILD)" not in event
           assert "if (wait_result != -1 || wait_errno != ECHILD || !tracked_pid)" in ptrace_wait_policy
           assert "*tracked_pid = (pid_t) -1;" in ptrace_wait_policy
