@@ -156,7 +156,7 @@ sed -n '/^func_cleanup_dh_stage() {$/,/^}/p' "$SOURCE" >> "$TMP/dh-stage-helpers
 	cd staging || exit 1
 	IFS=' ' read -r test_pid _ < /proc/self/stat || exit $?
 	printf 'sentinel\n' > "$TMP/dh-stage-victim"
-	ln -s "$TMP/dh-stage-victim" "./.dh1024.pem.$$".0
+	ln -s "$TMP/dh-stage-victim" "./.dh1024.pem.${test_pid}.0"
 	umask 0022
 	func_create_dh_stage_dir || exit $?
 	dh_tmp_dir=$dh_stage_dir
@@ -175,7 +175,7 @@ sed -n '/^func_cleanup_dh_stage() {$/,/^}/p' "$SOURCE" >> "$TMP/dh-stage-helpers
 		exit 1
 	}
 	func_cleanup_dh_stage || exit $?
-	[ ! -e "./.dh1024.pem.$$.1" ] || {
+	[ ! -e "./.dh1024.pem.${test_pid}.1" ] || {
 		echo "DH staging directory was not removed" >&2
 		exit 1
 	}

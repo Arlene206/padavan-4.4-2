@@ -1,3 +1,11 @@
+## 2026-12-01 — Match OpenVPN collision fixtures to the subshell PID
+
+- OpenVPN exact run #46637007400 on SHA `9635f315a922ba3c54b2dbaf22b8e11c172de283` reached the collision test, but the fixture still planted its symlink and checked cleanup using `$$`. The test executes in a subshell, where `$$` remains the parent shell PID while `/proc/self/stat` correctly reports the subshell PID used by the allocator.
+- Make both fixture paths use the PID read from `/proc/self/stat`, aligning the collision target, selected stage directory and cleanup assertion. Production allocator logic remains unchanged; exact OpenVPN rerun pending.
+- Firmware hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Read OpenVPN staging PID without shell-dollar substitution
 
 - OpenVPN exact run #46636584567 on `fa1aa517ab8212fae6459be8e6ec3bac0fe8dfed` confirmed the helper-extraction repair but the PID collision case still failed: the generated source blob lost one literal dollar from `$$`, so the staged path did not include the real process ID.
