@@ -264,8 +264,8 @@ frp_publish_enabled_configs()
 	frp_server_backup=
 	frp_client_published=0
 	frp_server_published=0
-	frp_pair_transaction_active=1
-	frp_preserve_config_backups=1
+	frp_pair_transaction_active=0
+	frp_preserve_config_backups=0
 
 	if [ "$frpc_enable" = "1" ]; then
 		[ -n "$frp_client_tmp" ] && [ -f "$frp_client_tmp" ] &&
@@ -292,6 +292,8 @@ frp_publish_enabled_configs()
 	}
 	frp_client_backup="$frp_backup_dir/client.previous"
 	frp_server_backup="$frp_backup_dir/server.previous"
+	frp_pair_transaction_active=1
+	frp_preserve_config_backups=1
 
 	if [ "$frpc_enable" = "1" ] &&
 	   { [ -e "$frp_client_target" ] || [ -L "$frp_client_target" ]; }; then

@@ -226,6 +226,28 @@ for marker in ("FRPC NVRAM read failure", "FRPS NVRAM read failure",
 require('frpc -c "$frp_runtime_dir/myfrpc.ini"' in frp_template and
         'frps -c "$frp_runtime_dir/myfrps.ini"' in frp_template,
         "persistent FRP script must retain both client and server launch paths")
+
+pair_publish = function_body(frp_template, "frp_publish_enabled_configs()")
+pair_transaction_start = pair_publish.index("frp_pair_transaction_active=1")
+for marker in (
+        '[ -n "$frp_client_tmp" ]',
+        'frp_validate_config_target "$frp_client_target"',
+        '[ -n "$frp_server_tmp" ]',
+        'frp_validate_config_target "$frp_server_target"',
+        'frp_backup_dir=$(frp_create_private_stage_dir',
+        'chmod 0700 "$frp_backup_dir"',
+        'frp_client_backup="$frp_backup_dir/client.previous"',
+        'frp_server_backup="$frp_backup_dir/server.previous"'):
+    require(pair_publish.index(marker) < pair_transaction_start,
+            f"FRP pair rollback must remain inactive until preflight and backup setup complete ({marker})")
+require(pair_publish.index("frp_pair_transaction_active=0") < pair_transaction_start and
+        pair_publish.index("frp_preserve_config_backups=0") < pair_transaction_start and
+        pair_publish.index("frp_preserve_config_backups=1") > pair_transaction_start,
+        "FRP pair rollback state must activate only after preflight and private backup setup")
+for marker in ("missing client stage", "missing server stage",
+               "FRP invalid paired-stage preflight preserves both last-good configs: PASS"):
+    require(marker in frp_config_test,
+            f"FRP config regression omits invalid-stage rollback guard ({marker})")
 cron_test = (ROOT / "trunk/user/frp/tests/frp_crontab.sh").read_text()
 for marker in ("frp_start", "frp_close", "operator", "path-traversal",
                "symlink crontab", "atomic rename failure", "mode 0600",

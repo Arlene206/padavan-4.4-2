@@ -249,6 +249,37 @@ unset -f mkdir
 frp_cleanup_config_stages
 echo "FRP private backup allocation failure preserves both live configs: PASS"
 
+# A missing staged file rejected during preflight must not start rollback.
+# Cover the missing client stage and missing server stage independently.
+# Once the transaction flag is set, rollback treats an absent stage as a
+# possibly consumed publication and can remove the corresponding live target.
+for frp_missing_stage_role in client server; do
+	printf 'last-good client before invalid stage (%s)\n' "$frp_missing_stage_role" > "$frp_runtime_dir/myfrpc.ini"
+	printf 'last-good server before invalid stage (%s)\n' "$frp_missing_stage_role" > "$frp_runtime_dir/myfrps.ini"
+	frp_client_tmp=
+	frp_server_tmp=
+	frp_stage_client_config || fail "invalid-stage client fixture staging failed"
+	frp_stage_server_config || fail "invalid-stage server fixture staging failed"
+	case "$frp_missing_stage_role" in
+		client) rm -f "$frp_client_tmp" ;;
+		server) rm -f "$frp_server_tmp" ;;
+	esac
+	if frp_publish_enabled_configs; then
+		fail "missing $frp_missing_stage_role stage was reported as a successful pair publication"
+	fi
+	precleanup_transaction_active=$frp_pair_transaction_active
+	frp_cleanup_config_stages
+	[ -f "$frp_runtime_dir/myfrpc.ini" ] &&
+		[ "$(cat "$frp_runtime_dir/myfrpc.ini")" = "last-good client before invalid stage ($frp_missing_stage_role)" ] ||
+		fail "missing $frp_missing_stage_role stage caused cleanup to delete or change the last-good client config"
+	[ -f "$frp_runtime_dir/myfrps.ini" ] &&
+		[ "$(cat "$frp_runtime_dir/myfrps.ini")" = "last-good server before invalid stage ($frp_missing_stage_role)" ] ||
+		fail "missing $frp_missing_stage_role stage caused cleanup to delete or change the last-good server config"
+	[ "$precleanup_transaction_active" = "0" ] ||
+		fail "missing $frp_missing_stage_role stage activated rollback before preflight completed"
+done
+echo "FRP invalid paired-stage preflight preserves both last-good configs: PASS"
+
 # A failure of the second publish rename must restore both last-good files.
 printf 'last-good client pair\n' > "$frp_runtime_dir/myfrpc.ini"
 printf 'last-good server pair\n' > "$frp_runtime_dir/myfrps.ini"

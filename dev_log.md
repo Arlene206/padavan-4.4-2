@@ -1,3 +1,10 @@
+## 2026-12-01 — Keep FRP last-good configs on failed pair preflight
+
+- Found a destructive preflight/rollback ordering defect in `frp_publish_enabled_configs()`: it marked the pair transaction active before validating both staged files and targets or allocating the private backup directory. If a stage disappeared, validation returned before any backup or publication, but the EXIT cleanup still ran rollback; `frp_rollback_config_pair()` interpreted the missing stage as a consumed publication and removed the existing last-good target.
+- Reproduction confirmed the old ordering deleted the last-good client config; moving transaction activation until after both stage/target checks, private backup-directory creation/mode verification and backup-path initialization preserves it.
+- Added deterministic missing-client-stage and missing-server-stage regressions with both prior live configs present, plus a source-contract assertion that rollback cannot activate before preflight/backup setup. FRP workflow already path-filters the changed source, test and checker.
+- The full FRP host workflow, exact-SHA Actions and XY-C1 Build/TRX/artifact validation are pending at commit creation. No physical-router L4 result is claimed.
+
 ## 2026-11-30 — Confirm NFS stop-race slice verification
 
 - Exact-head NFS lifecycle: #46561512284 success for `bf16aced7e16a77c4d0e74a5d4a31cad9e467333`; AI handoff documentation: #46561512349 success. Both categories report PASS.
