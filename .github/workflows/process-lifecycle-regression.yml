@@ -2439,11 +2439,19 @@ jobs:
           assert 'init_bridge_load_module_verified("hw_nat", "ttl_regen=0")' in init_bridge
           assert ("int" + chr(10) + "switch_config_vlan(int first_call)") in lan
           assert "int switch_config_vlan(int first_call);" in header
-          assert "operation_status = phy_vlan_rule_set(vrule, vlan_vid[vrule], vlan_pri[vrule], vlan_tag[vrule]);" in switch_vlan
-          assert 'rc_bridge_init_record(&vlan_status, "VLAN rule", operation_status);' in switch_vlan
-          assert "operation_status = phy_bridge_mode(bridge_mode, bwan_isolation);" in switch_vlan
-          assert 'rc_bridge_init_record(&vlan_status, "switch bridge mode", operation_status);' in switch_vlan
-          assert "return rc_bridge_init_result(&vlan_status);" in switch_vlan
+          assert "rc_bridge_vlan_rule_t vlan_rules[SWAPI_VLAN_RULE_NUM];" in switch_vlan
+          assert "static const rc_bridge_vlan_apply_ops_t apply_ops =" in switch_vlan
+          assert "phy_ports_wan_power, phy_vlan_rule_set, phy_bridge_mode" in switch_vlan
+          assert "operation_status = rc_bridge_vlan_topology_apply(" in switch_vlan
+          assert "&apply_ops, vlan_rules, SWAPI_VLAN_RULE_NUM" in switch_vlan
+          assert "return operation_status;" in switch_vlan
+          vlan_transaction = body(bridge_init_policy, "rc_bridge_vlan_topology_apply(")
+          assert "status = ops->power_wan(0);" in vlan_transaction
+          assert "for (rule_id = 0; rule_id < rule_count; ++rule_id)" in vlan_transaction
+          assert "if (status != 0)" in vlan_transaction
+          assert "return ops->set_bridge_mode(bridge_mode, isolated_mode);" in vlan_transaction
+          assert "test_vlan_topology_stops_at_first_failed_rule_without_bridge_transition();" in bridge_init_regression
+          assert "test_switch_phy_power_stays_quiesced_after_incomplete_setup();" in bridge_init_regression
           assert "optional iNIC isolation reset failed" in switch_vlan
           assert "operation_status = switch_config_vlan(0);" in switch_vlan_restart
           assert "operation_status = full_restart_wan();" in switch_vlan_restart

@@ -47,29 +47,30 @@
 - Exact successor SHA 5330e733ed3c41fd58cd765910c14242368cfdee: DHCPv6 IA publication/delegated-prefix retry #46594582449 PASS; MiniUPnP select/NFQUEUE/UDP #46594582404/#46594582570/#46594582524 PASS; 802.1x #46594582528 PASS; AI handoff #46594582494 PASS.
 - XY-C1 #46594307289 on production source SHA 427edd82b54ef04fa091864272539a6b6224e9d9 later completed successfully; exact jobs reported Build, TRX verification and artifact upload success. This is the inherited product-source build, not a build of later checker/test-only commits.
 
-## Closed slice — Switch VLAN fail-closed policy implementation and host regression
+## Closed slice — Switch VLAN fail-closed policy implementation and source-checker alignment
 
-- switch_config_vlan() now uses a tested topology transaction: phy_ports_wan_power(0) → each VLAN rule in order → phy_bridge_mode() only after all rules pass. init_bridge() tracks switch-only VLAN/bridge/base/storm/link status and keeps WAN down on any setup failure instead of unconditionally calling phy_ports_power(1). Runtime reconfiguration retries WAN quiesce and skips PVID-triggered WAN restart on failure.
-- Exact SHA edb1adf75ebea71679d18c77e7f24b6aa90df61c: bridge/VLAN GNU89/Werror/ASan/UBSan regression PASS (the prior 0c3b52b run failed only because of a mock value-indexing issue, fixed in edb1adf). WAN DHCP callback #46596106985 PASS; Process lifecycle inventory #46596106956, AI #46596106845, MiniUPnP select/NFQUEUE/UDP #46596106911/#46596106906/#46596106937 and 802.1x #46596107013 PASS.
-- WAN route #46596106798 FAILED only in scripts/check_wan_vlan_setup.py: its source contract still required a direct phy_vlan_rule_set() call inside switch_config_vlan(), while the new tested helper correctly owns that callback. This commit aligns the checker with the WAN-quiesce→rules→bridge transaction and adds startup/runtime power-gate contracts.
-- XY-C1 #46596106884, Process inventory #46596106850 and NVRAM audit #46596106810 were IN_PROGRESS at last observation; Build/TRX/artifact and their final exact-head status remain pending.
+- Production `switch_config_vlan()` now uses `rc_bridge_vlan_topology_apply()`: WAN PHY quiesce first, ordered per-rule writes, bridge-mode transition only after every rule succeeds. `init_bridge()` aggregates switch-only VLAN/bridge/base/storm/link failures and leaves WAN quiesced on incomplete setup; runtime VLAN failure retries WAN quiesce and skips PVID-triggered WAN restart.
+- Host regression source SHA `edb1adf75ebea71679d18c77e7f24b6aa90df61c`: bridge/VLAN GNU89/Werror/ASan/UBSan test PASS; WAN DHCP callback #46596106985 PASS; Process inventory #46596106956, AI handoff #46596106845, MiniUPnP select/NFQUEUE/UDP #46596106911/#46596106906/#46596106937, 802.1x #46596107013 and NVRAM audit #46596106810 PASS.
+- The first WAN source checker on `edb1adf` failed at its obsolete direct `phy_vlan_rule_set()` expectation. Main checker correction `c020161c556c9fb177c3aaa0bf31d0cb55c66c9b` now checks the shared topology transaction and passed exact WAN route #46596464935 plus AI handoff #46596465025. Other exact tests on `c020161` passed: MiniUPnP select #46596464911, NFQUEUE #46596464948, UDP framing #46596465074 and 802.1x #46596464887.
+- Process fail-closed umbrella #46596106850 on `edb1adf` passed all C policy binaries, including bridge/VLAN, then failed only at the duplicated inline source contract (stdin line 476), which still expected direct driver calls and a local `vlan_status` accumulator. Production and C regression did not fail. This next slice aligns those assertions with the ops table and transaction policy; exact Process rerun pending.
+- XY-C1 #46596106884 completed as a host-only validation; its Build XY-C1/TRX/artifact steps were SKIPPED. The production-source firmware run #46595867949 on `0c3b52b30c7b2a7acf8ba421ab9329ae3c275283` was still IN_PROGRESS at the last check. Do not claim L3 until that run or a later exact production-source run completes Build, TRX verification and artifact upload. Physical switch L4 remains NOT VERIFIED.
 
-## Active task — Re-run full WAN VLAN source contract on updated transaction checker
+## Active task — Align Process lifecycle VLAN source contract
 
-- Align scripts/check_wan_vlan_setup.py with rc_bridge_vlan_topology_apply(), asserting WAN quiesce before the ordered rule loop, early stop before bridge mode, switch-only status aggregation before startup PHY power reconciliation, and runtime fail-close/skip-restart behavior.
-- Keep production source unchanged in this bounded checker correction. Exact-head WAN route, AI, WAN DHCP and XY-C1 statuses on the following SHA are required.
+- Update only `.github/workflows/process-lifecycle-regression.yml` so the inline contract checks the new production wiring and the actual `rc_bridge_vlan_topology_apply()` ordering: WAN quiesce, first-error rule loop, then bridge mode; preserve the C failure-injection and startup/runtime gates.
+- The new workflow commit should trigger the Process umbrella on its exact SHA. Verify every job step through the final static integration checker, then resolve any real failure rather than weakening assertions.
 
 ## Verification boundary
 
-- The C policy host regression passed on exact SHA edb1adf75ebea71679d18c77e7f24b6aa90df61c; its previous failure on 0c3b52b was only the callback-order-vs-rule-id mock indexing defect.
-- WAN route #46596106798 is a confirmed checker-only FAIL at the obsolete direct-call expectation; its preceding WAN VLAN bridge host C binary passed. The checker correction must then execute its full suite.
-- Target Build/TRX/artifact for this production-source SHA is pending under XY-C1 #46596106884. Physical switch hardware L4 remains NOT VERIFIED.
+- The VLAN topology C binary passed on `edb1adf` under GNU89/Werror/ASan/UBSan, and the checker update on `c020161` made exact WAN route #46596464935 PASS.
+- Process #46596106850 is a confirmed stale inline-checker FAIL after the policy binaries passed; the next commit reruns this workflow.
+- The target firmware run #46595867949 on production source SHA `0c3b52b` remains the only outstanding L3 check observed for this slice. No physical L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Refresh main; inspect exact-head WAN route after the static checker adopts the new VLAN transaction.
-2. Verify XY-C1 #46596106884 Build, TRX validation and artifact upload; do not infer L3 from host tests.
-3. Continue another independent P1 defect while pending checks run.
+1. Check the exact-head Process lifecycle regression after the inline VLAN contract correction.
+2. Check whether XY-C1 #46595867949 completed Build, TRX verification and artifact upload; do not infer target build from host-only runs.
+3. Continue the next independent P1 stability/security defect while unrelated checks are pending.
 
 
 

@@ -1,3 +1,12 @@
+## 2026-12-01 — Align Process VLAN integration assertions with shared topology policy
+
+- Main `c020161c556c9fb177c3aaa0bf31d0cb55c66c9b` updated `scripts/check_wan_vlan_setup.py`; exact WAN route #46596464935 and AI handoff #46596465025 PASS on that SHA.
+- Process fail-closed umbrella #46596106850 on parent `edb1adf75ebea71679d18c77e7f24b6aa90df61c` passed its GNU89/Werror/ASan/UBSan policy executables (including bridge/VLAN), then failed in the duplicate inline source assertion at stdin line 476. That assertion expected direct `phy_vlan_rule_set()` / `phy_bridge_mode()` calls inside `switch_config_vlan()`, but the production code delegates through `rc_bridge_vlan_topology_apply()`.
+- The workflow contract now verifies the ops table wiring and the helper's WAN-quiesce → ordered rule loop with first-error return → bridge-mode-last sequence, while retaining the existing initialization/runtime gates and checking both first-rule failure and switch-PHY fail-closed regression cases.
+- No production source changed. Exact-head Process Actions rerun is pending; XY-C1 #46596106884 was host-only (Build/TRX/artifact skipped), and production-source build #46595867949 on `0c3b52b` was still in progress at the last check. No L3/L4 claim.
+
+---
+
 ## 2026-12-01 — Align WAN VLAN checker with the ordered topology transaction
 
 - Exact SHA edb1adf75ebea71679d18c77e7f24b6aa90df61c: the bridge/VLAN C policy regression compiled under GNU89/Werror with ASan/UBSan and passed all fail-closed ordering/fault-injection cases; WAN DHCP callback #46596106985 also PASS.
