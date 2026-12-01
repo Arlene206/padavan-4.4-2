@@ -130,17 +130,15 @@
 
 ## Active task
 
-### P1 — Preserve bridge interface lookup errors during fail-closed guest cleanup
+### P1 — Preserve AP-client reconnect interface probe errors
 
-- Found a safety defect in `br_add_del_if_internal()`: every `SIOCGIFINDEX` failure was returned as `-ENODEV`. Guest rollback intentionally treats `-ENODEV` as “optional guest VIF is absent/already detached”; this converted EACCES, EPERM, EIO and transient lookup failures into false cleanup success.
-- Production commit `4d431046727a950827d7262b1d22e5f80fcdf6f6` adds `bridge_ifindex_lookup_status()`: only saved `errno == ENODEV` maps to `-ENODEV`; all other ioctl failures retain the generic failure return and original errno. Regression source covers success, ENODEV, EACCES, EPERM, EIO and EBUSY.
-- Follow-up `8ea69333dbf46afc5f60502c6c82de0bfb16e860` fixes the test diagnostic newline; `d7863d354008e5c414c5fc88039755366bdd3424` initializes `bridge_test` before the embedded workflow assertions. Exact Wireless #46752836963 and AI handoff #46752836745 PASS on `d7863d3`. The exact production XY-C1 run #46752589828 for `4d4310` is still IN_PROGRESS at Build; TRX/artifact pending. Do not claim L3 until Build, TRX verification and artifact upload pass on that production-source SHA.
-- Also closed a preceding RT3352 MII guest isolation issue: AP/router mode selects different bridge ports; unknown mode now downs the VIF, detaches both candidate ports and verifies down. Checked NVRAM selectors fail closed, with 5GHz read board-guarded. Production XY-C1 #46750485898 on `86987f9` passed Build/TRX/artifact (artifact #15544255625, 12,892,654 bytes), so that slice is L3 VERIFIED. No physical-router L4 claim.
-- Reviewed `wireless_stop_interface()` and APCLI rollback: its “down succeeded before detach” gate is intentional for ordinary stop; APCLI startup rollback separately attempts down and detach independently. No change needed there.
+- Production commit `84f450f355b6c03b616cd256ab420d6a18f1f3eb` replaces the error-collapsing `is_interface_up()` gate in `reconnect_apcli()` with `get_interface_flags()` plus `wireless_radio_interface_state()`. Only `ENODEV` means the optional AP-client interface is absent; EACCES/EPERM/socket/ioctl failures are returned with errno restored before mode reads or `iwpriv` mutations.
+- The exact Wireless #46760219579, Process inventory #46760219152, Process lifecycle #46760219593, NVRAM #46760219607 and HTTPD #46760219309 checks PASS on the production SHA. XY-C1 #46760219051 is still IN_PROGRESS at Build; TRX verification and artifact upload are pending. Keep this slice at host/source verified, not L3, until all three firmware steps pass on the exact production SHA.
+- The existing `wireless_radio_interface_state()` C regression covers UP/DOWN, ENODEV, EACCES, EPERM, EIO and missing errno. The workflow also checks that a probe error exits before NVRAM mode reads or `iwpriv` commands.
 
 ### Next independent audit
 
-After confirming #46752589828, continue auditing bridge teardown and radio lifecycle for concrete error-classification defects. Do not re-audit completed RT guest rollback. Preserve the frozen backup; no branches, PRs or force-pushes.
+The remaining `is_interface_up(IFNAME_INIC_MAIN)` in `net_lan.c` gates only the optional `phy_isolate_inic(0)` reset after the VLAN topology has already been configured successfully. On an unknown interface result, skipping de-isolation is conservative and avoids changing switch exposure based on an unverified radio state; no source change is justified without a concrete availability defect. Continue with a new stateful caller audit after the exact XY-C1 result. Do not change legacy display-only `is_radio_on_*` accessors without a state-changing caller.
 
 ### Recently closed — Firefly credential parser and firmware delivery
 
@@ -205,9 +203,14 @@ After confirming #46752589828, continue auditing bridge teardown and radio lifec
 
 ## Verification boundary
 
-- Bridge interface lookup errno correction: production SHA `4d431046727a950827d7262b1d22e5f80fcdf6f6`; Wireless regression PASS on exact workflow/test descendant `d7863d354008e5c414c5fc88039755366bdd3424` (#46752836963), AI handoff #46752836745 PASS. XY-C1 #46752589828 on exact production SHA remains PENDING at Build; TRX/artifact pending. No L3 claim yet.
+- AP-client reconnect probe handling: production SHA `84f450f355b6c03b616cd256ab420d6a18f1f3eb`; Wireless #46760219579, Process inventory #46760219152, Process lifecycle #46760219593, NVRAM #46760219607 and HTTPD #46760219309 PASS. XY-C1 #46760219051 is IN_PROGRESS at Build; TRX/artifact pending, so L3 is pending.
+- IPTV VLAN proxy transitions: production SHA `252aa079b12d67bba5f71b4c7fee57bec8b49632`; Firewall #46759839901, WAN DHCP #46759840066 and WAN route #46759839875 PASS on the corrected validation descendant `781fed5cde5d3f2e485fb61bc74dac44ca164515`. Exact production XY-C1 #46759704137 remains IN_PROGRESS at Build; TRX/artifact pending, so L3 is pending.
+- WAN6 SIT interface presence: production SHA `5f68b9ff10a2d61f366ff65ea7d1174215302b42`; exact XY-C1 #46756667916 passed Build/TRX/artifact. IPv6 source contract #46757526630, WAN route #46758159360 and WAN DHCP callback #46759182566 also PASS on their exact validation SHAs. L3 VERIFIED; physical-router L4 NOT VERIFIED.
+- Wireless radio state probe preservation: production SHA `7387a6676551140383cfe2913eb915f0d69b7852`; exact XY-C1 #46755811690 passed Build/TRX/artifact. The later AP-client call-site follow-up is separately tracked above. Physical-router L4 NOT VERIFIED.
+- Firewall IPTV TTL interface-state preflight: production SHA `f46b6f44ec0bcd81c038f7025ede462169fa9923`; exact XY-C1 #46757364062 passed Build/TRX/artifact, and Firewall #46758236846 passed its source/host contract. L3 VERIFIED; physical-router L4 NOT VERIFIED.
+- Bridge interface lookup errno correction: production SHA `4d431046727a950827d7262b1d22e5f80fcdf6f6`; Wireless #46752836963 and AI handoff #46752836745 PASS on their exact validation SHA, and production-source XY-C1 #46752589828 passed Build, TRX verification and artifact upload. L3 VERIFIED; physical-router L4 NOT VERIFIED.
 - RT3352 MII guest isolation: production SHA `86987f96a114b137817cba773c4bea442ce28970`; XY-C1 #46750485898 passed Build/TRX/artifact, artifact #15544255625 (12,892,654 bytes). Wireless/Process/AI descendant checks passed on `565fb47c0efc93869062610c812599123816386e`. L3 VERIFIED; physical-router L4 NOT VERIFIED.
-- Ralink MII config generation mode guard: source `eafc32f6e1201e0a564bc8014c416625d1aa582b`; Ralink durability regression #46751846821 PASS. XY-C1 #46751846776 was PENDING at Build at last poll; no L3 claim for this slice yet.
+- Ralink MII config generation mode guard: source `eafc32f6e1201e0a564bc8014c416625d1aa582b`; Ralink durability regression #46751846821 and production-source XY-C1 #46751846776 passed, including Build/TRX/artifact. L3 VERIFIED; physical-router L4 NOT VERIFIED.
 - DHCPv6 callback generation-file I/O L3 VERIFIED on product SHA `47ddd727504b8cf1a425ada7e8b9ef01f4131aaa`: DHCPv6 IA #46692706361, Process #46692706100, NVRAM #46692706448 and corrected WAN callback #46694667455 PASS; XY-C1 #46692706261 passed Build/TRX/artifact. Test-only descendant #5c6770b passed IA #46694957059, WAN #46694957020, Process #46694956943, NVRAM #46694956939; its XY #46694956923 Build steps were skipped because no firmware input changed. Router L4 NOT VERIFIED.
 - USB modem metadata identity finder L3 VERIFIED on source SHA `66acf84a3035812be001469ae00a4689887365f5`: USB #46697595606, WAN callback #46697595475, Process inventory #46697595159, Process umbrella #46697595296, NVRAM #46697595208, AI #46697595217, repaired HTTPD #46698186224 and XY-C1 #46697595444 Build/TRX/artifact PASS. Physical router L4 NOT VERIFIED.
 - Networkmap DHCP lease line-boundary fix L3 VERIFIED on production SHA `3039157fa8972b480400eddc46863f357b5f9501`: host/source #46690143777 and NVRAM #46690143794 PASS; XY-C1 #46690143852 passed Build/TRX/artifact upload, artifact size 12,890,790 bytes. Router L4 NOT VERIFIED.
@@ -222,9 +225,9 @@ After confirming #46752589828, continue auditing bridge teardown and radio lifec
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 #46752589828 for production-source SHA `4d431046727a950827d7262b1d22e5f80fcdf6f6`. It was IN_PROGRESS at Build; inspect Build, TRX verification and artifact upload. If it fails, inspect job logs and fix the root cause. Do not claim bridge-errno L3 until all three pass on this exact source SHA.
-2. Also poll XY-C1 #46751846776 for Ralink mode-guard SHA `eafc32f6e1201e0a564bc8014c416625d1aa582b`; Ralink workflow #46751846821 already PASS. The RT guest isolation slice is already L3 VERIFIED by XY-C1 #46750485898 on `86987f9` (artifact #15544255625).
-3. Continue with a new independent source audit after checking these runs. The generic `wireless_stop_interface()` gate was inspected and is intentional; do not repeat that audit. Preserve frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`; no branches, PRs or force-pushes. No hardware L4 claim.
+1. Poll XY-C1 #46760219051 for production SHA `84f450f355b6c03b616cd256ab420d6a18f1f3eb`. Inspect the Build, TRX verification and artifact-upload steps. If all pass, record APCLI L3; if any fail, inspect the failing job log and fix the root cause before claiming success.
+2. Poll XY-C1 #46759704137 for IPTV VLAN production SHA `252aa079b12d67bba5f71b4c7fee57bec8b49632`. It was IN_PROGRESS at Build; only Build + TRX + artifact on that exact SHA can establish L3.
+3. Then continue the next independent stateful caller audit. The `net_lan.c` iNIC check is an intentional fail-safe skip for an optional switch-isolation reset when interface state is unknown; do not change it absent a concrete defect. Keep frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only; no branches, PRs, force pushes or hardware L4 claims.
 
 ## Mandatory handoff checkpoint
 
@@ -237,6 +240,7 @@ Before ending this session or handing work to another GPT:
 4. Keep this handoff's active task, first action, CI evidence and verification boundary accurate. Update `dev_log.md` and `REFACTOR_ROADMAP.md` when a meaningful source/test slice changes project state.
 5. Do not create an edit-only commit merely to touch documents when all checkpoint facts are already accurate. A documentation correction required by an actual validator failure or stale factual state is a substantive fix.
 6. Never claim physical-router L4, target Build/TRX/artifact success, or test success without exact evidence.
+7. Use one atomic main commit per logical slice: stage all blobs in one complete Git tree, create the commit with the observed parent, then compare-and-swap `main` with the exact expected SHA and `force:false`.
 
 # Cross-session execution mandate
 

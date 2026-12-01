@@ -1,3 +1,19 @@
+## 2026-12-01 — Preserve checked interface-probe errors across WAN6, radio and firewall transitions
+
+- WAN6 production SHA `5f68b9ff10a2d61f366ff65ea7d1174215302b42` adds checked SIT/previous-interface presence reads: only ENODEV/ENXIO are absence; permission, socket and ioctl failures abort teardown before destructive cleanup. Exact XY-C1 #46756667916 passed Build/TRX/artifact; IPv6 source contract #46757526630, WAN route #46758159360 and WAN DHCP callback #46759182566 passed on their exact validation SHAs.
+- Wireless radio production SHA `7387a6676551140383cfe2913eb915f0d69b7852` preserves interface probe errors in radio-state snapshots; only ENODEV means optional absence. Exact XY-C1 #46755811690 passed Build/TRX/artifact. The dedicated older radio-state run #46755811930 remained pending at checkout; do not treat it as a pass.
+- Firewall IPTV TTL production SHA `f46b6f44ec0bcd81c038f7025ede462169fa9923` aborts rule generation when a configured IPTV interface cannot be verified. Exact XY-C1 #46757364062 passed Build/TRX/artifact; corrected Firewall source contract #46758236846 passed.
+- IPTV proxy production SHA `252aa079b12d67bba5f71b4c7fee57bec8b49632` uses checked VLAN presence before stop/start/restart side effects. Checker correction `781fed5cde5d3f2e485fb61bc74dac44ca164515` fixed the EACCES regression expectation; Firewall #46759839901, WAN DHCP #46759840066 and WAN route #46759839875 passed on that corrected validation SHA. Production-source XY-C1 #46759704137 remains IN_PROGRESS at Build; TRX/artifact pending, so L3 is not claimed.
+
+---
+
+## 2026-12-01 — Preserve AP-client reconnect interface probe errors
+
+- Production SHA `84f450f355b6c03b616cd256ab420d6a18f1f3eb` replaces `reconnect_apcli()`'s error-collapsing boolean interface check with `get_interface_flags()` plus `wireless_radio_interface_state()`. Only ENODEV is treated as optional absence; EACCES/EPERM/socket/ioctl errors are returned with errno restored before NVRAM mode reads or `iwpriv` mutation.
+- Wireless #46760219579, Process inventory #46760219152, Process lifecycle #46760219593, NVRAM #46760219607 and HTTPD #46760219309 PASS on the exact SHA. XY-C1 #46760219051 remains IN_PROGRESS at Build; TRX/artifact pending. AI handoff #46760219298 exposed a missing required protocol marker; this handoff update restores it and requires a fresh exact-SHA docs check. No APCLI L3 or hardware L4 claim yet.
+
+---
+
 ## 2026-12-01 — Fail closed on AP-client reconnect configuration read errors
 
 - Completed the AP-client reconnect preflight: band-specific `mode_x` and `sta_auto` are now read through `wireless_nvram_get_int_status()`. A failed mode or AutoConnect read returns an error before the reconnect command path. The RT3352 MII 2.4GHz branch still skips unsupported AutoConnect configuration.
