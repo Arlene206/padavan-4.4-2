@@ -19,26 +19,29 @@
 - Regression fixtures cover non-root exact-argv impostors, missing status metadata, and no-signal behavior.
 - On exact descendant SHA `06f05488fba4c02565909d2532a0be2a55e74d65`: FRP lifecycle #46579807247 PASS, Process inventory #46579807355 PASS, AI handoff #46579807012 PASS, and XY-C1 #46579807194 PASS including Build, TRX and artifact upload. No physical-router L4 claim.
 
-## Active task — Constrain WireGuard configuration-derived shell inputs
+## Active task — Remove data-driven eval from WireGuard parser and route helpers
 
-- `wg-quick.sh:parse_options()` no longer evaluates config-controlled key/value strings. The old dynamic assignments were only consumed by a commented debug loop; the parser now stores intended settings directly and carries peer settings in `WG_CONFIG`. A crafted peer field containing quote/semicolon/redirection syntax is exercised by the production-parser regression and must not modify its sentinel.
-- Interface identifiers are derived from the requested config filename and then interpolated into many command strings consumed by the script's `cmd()` evaluator. Filenames containing shell metacharacters, whitespace, a leading dash, empty/dot names, or names longer than the Linux 15-byte interface limit could turn into shell syntax or invalid device operations. The parser now accepts only conservative alphanumeric/underscore/dot/hyphen names, rejects leading dash and dot aliases, enforces the 15-byte limit and quotes config path existence checks.
-- The regression additionally supplies a config file named `bad;touch.conf` and asserts parsing fails before an interface name can reach any command. Host, Process, AI docs and XY-C1 exact-SHA checks are pending for the new validation slice.
+- `wg-quick.sh:parse_options()` no longer evaluates config-controlled key/value strings. The old dynamic assignments were only used by a commented diagnostic loop; intended config fields are handled explicitly and peer settings stay in `WG_CONFIG`. A crafted peer value containing redirection is covered by a sentinel regression.
+- Config filenames are checked before device commands: only conservative ASCII interface names up to 15 bytes are accepted, with upstream-supported `+` and `=` retained. Empty/dot aliases, leading dash and shell metacharacters are rejected.
+- The resolver teardown and private-key staging paths now use exclusive PID-scoped directories, umask 077, private file/dir permissions and collision/failure cleanup. Exact host tests on `a5f2733f3fd8134a447811b41df5f89ac96305b9` passed before the interface validation addition; the interface-name host fixture is being rerun.
+- Remaining non-hook eval helpers in `wg-quick.sh` were also unnecessary: route-output parsing created dynamic variables via eval, and helpers used eval merely to assign fixed internal variables `WG_PREF`, `IP` and `TABLE`. This slice replaces them with literal assignments and an inert route-token parser; the only intentional eval remaining is the command executor for explicit wg-quick operations and configured hooks.
+- Regression executes the actual parser/route functions, verifies standard route fields, preserves a command-substitution-shaped route token without executing it, and keeps existing config-injection and interface-name tests.
 
 
 ## Verification boundary
 
-- Exact SHA `a5f2733f3fd8134a447811b41df5f89ac96305b9`: WireGuard host #46588422927 PASS; AI handoff #46588422919 PASS; Process inventory #46588422697 PASS. XY-C1 #46588423014 was IN_PROGRESS at last poll.
-- Exact SHA `5b3755574cf2ea58da893082cd77a4067cbf3262`: WireGuard host #46588624681 FAILED only because the parser test die() stub terminated the job while testing the intentionally rejected `bad;touch` filename. The follow-up makes die() return an error for assertions, accepts upstream-supported `+` and `=` characters, and tests the 15-byte limit.
-- On `5b3755574cf2ea58da893082cd77a4067cbf3262`, Process lifecycle inventory #46588624757 and AI docs #46588624785 were still IN_PROGRESS; XY-C1 #46588624749 was also IN_PROGRESS.
-- IGMPproxy patched upstream production compile #46584612451 PASS on `66936d135407f8c03bdcbdcc4fce07db37756472`; no L3 claim without current exact-SHA Build, TRX and artifact success.
+- Exact SHA `a5f2733f3fd8134a447811b41df5f89ac96305b9`: WireGuard host #46588422927 PASS, AI handoff #46588422919 PASS, Process inventory #46588422697 PASS; XY-C1 #46588423014 was IN_PROGRESS.
+- Exact SHA `5b3755574cf2ea58da893082cd77a4067cbf3262`: WireGuard host #46588624681 FAILED because the parser fixture's die() stub exited during the expected invalid-name test. Process inventory #46588624757, AI #46588624785 and XY-C1 #46588624749 were still IN_PROGRESS.
+- Exact SHA `7818448bc5f81d6620102568a9c0e70d74b16e05`: WireGuard host #46588835130 PASS; Process inventory #46588835202 PASS; AI handoff #46588835023 PASS. XY-C1 #46588835015 was IN_PROGRESS; unrelated MiniUPnP and 802.1x regressions PASS.
+- This slice removes nonessential eval usage from route parsing and fixed-variable helpers and adds an inert-token route regression. Exact-head host/AI/Process/XY-C1 checks are pending.
+- IGMPproxy patched upstream production compile #46584612451 PASS on `66936d135407f8c03bdcbdcc4fce07db37756472`; no L3 claim without current exact-SHA Build, TRX verification and artifact upload.
 - No WireGuard tunnel runtime, router runtime or hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main`; inspect the corrected exact-SHA WireGuard host regression, including shell-metacharacter and overlength interface rejection, plus AI docs and Process.
-2. If host tests fail, inspect the exact job log and repair compatibility; inspect XY-C1 and require Build, TRX verification and artifact upload on one exact source SHA.
-3. Continue another userland stability/security fix while checks are pending.
+1. Refresh live `main`; inspect the exact-SHA WireGuard host route-data/parser regression and verify no non-executor eval remains.
+2. Inspect Process, AI and XY-C1 results for the current source SHA; if XY-C1 fails, use its exact build log and require Build, TRX and artifact success before L3.
+3. Continue another independent userland stability/security fix while checks are pending.
 
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)

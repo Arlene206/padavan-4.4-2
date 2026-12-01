@@ -282,9 +282,8 @@ add_route() {
 }
 
 get_min_rule_pref(){
-  local PROTO=$2
-  WG_PREF=$(ip $PROTO rule show | cut -d ':' -f 1 | grep "[^0]" | head -n 1)
-  eval "$1"=$((WG_PREF-1))
+  WG_PREF=$(ip rule show | cut -d ':' -f 1 | grep "[^0]" | head -n 1)
+  WG_PREF=$((WG_PREF-1))
 }
 
 bypass_route(){
@@ -292,7 +291,7 @@ bypass_route(){
   local PROTO=$1
   local TABLE=$2
   local BYPASS_TABLE=$((TABLE+1))
-  get_min_rule_pref WG_PREF
+  get_min_rule_pref
   local MAIN_PREF=$((WG_PREF-1))
 
   log_green "Copying 'ip route' main table to the new bypass table $BYPASS_TABLE..."
@@ -313,25 +312,41 @@ ip_ro_copy_tab_skip_def(){
 }
 
 ip_ro_line(){
-  NET=$(echo $LINE | cut -d ' ' -f 1)
-  VIA=""; DEV=""; METRIC="";
+  local LINE="$1" KEY VALUE
 
-  local LINE=$1
-  local ELSE=$(echo $LINE | cut -d ' ' -f 2-)
-  local IFS=' '
-  local i=2
-  for E in $ELSE; do
-    eval "E$i"="$E"
-    i=$(($i+1))
-  done
-  local i=3
-  for E in $ELSE; do
-    case $E in
-    "via") eval "VIA"="\$E$i" ;;
-    "dev") eval "DEV"="\$E$i" ;;
-    "metric") eval "METRIC"="\$E$i" ;;
+  NET=${LINE%% *}
+  case "$LINE" in
+    *' '*) LINE=${LINE#* } ;;
+    *) LINE="" ;;
+  esac
+  VIA=""
+  DEV=""
+  METRIC=""
+
+  while [ -n "$LINE" ]; do
+    case "$LINE" in
+      ' '*) LINE=${LINE#?}; continue ;;
     esac
-    i=$(($i+1))
+    KEY=${LINE%% *}
+    case "$LINE" in
+      *' '*) LINE=${LINE#* } ;;
+      *) LINE="" ;;
+    esac
+    case "$KEY" in
+      via|dev|metric)
+        [ -n "$LINE" ] || break
+        VALUE=${LINE%% *}
+        case "$LINE" in
+          *' '*) LINE=${LINE#* } ;;
+          *) LINE="" ;;
+        esac
+        case "$KEY" in
+          via) VIA="$VALUE" ;;
+          dev) DEV="$VALUE" ;;
+          metric) METRIC="$VALUE" ;;
+        esac
+        ;;
+    esac
   done
 }
 
@@ -349,7 +364,7 @@ ip_ro_add(){
 
 add_default() {
 #  log "add_default()"
-  get_ro_table_fwmark "TABLE"
+  get_ro_table_fwmark
 	[ $? ] && cmd "wg set $INTERFACE fwmark $TABLE"
   
 	local PROTO=-4
@@ -363,7 +378,7 @@ add_default() {
 	cmd "ip $PROTO rule add table main suppress_prefixlength 0" || bypass_route "$PROTO" "$TABLE"
 
   #iptables
-  get_dev_ip IP $PROTO $INTERFACE
+  get_dev_ip "$PROTO" "$INTERFACE"
   if [ -n "$IP"  ]; then
     cmd "$IPTABLES -t raw -A PREROUTING ! -i $INTERFACE -d $IP -m addrtype ! --src-type LOCAL -j DROP"
     cmd "$IPTABLES -t mangle -A POSTROUTING -m mark --mark $TABLE -p udp -j CONNMARK --save-mark"
@@ -377,19 +392,19 @@ add_default() {
 get_dev_ip(){
   IP=""
   local LINE A
-  local PROTO=$2
-  local INTERFACE=$3
+  local PROTO=$1
+  local INTERFACE=$2
   log_yellow "[#] ip -o $PROTO address show dev $INTERFACE"
   LINE=$(ip -o $PROTO address show dev $INTERFACE 2>/dev/null)
   A=$(echo $LINE | grep -io "inet[6]\? [a-z0-9.:]\+" | cut -d " " -f 2)
   [ -n "$A" ] || return 1
-  eval "$1=$A"
+  IP=$A
   return 0
 }
 
 remove_firewall() {
 #  log "remove_firewall()"
-  get_ro_table_fwmark "TABLE"
+  get_ro_table_fwmark
   local BYPASS_TABLE=$((TABLE+1))
   for PROTO in -4 -6; do
     local MAIN_PREF=$((WG_PREF-1))
@@ -412,7 +427,7 @@ remove_firewall() {
   local IPTABLES="iptables"
 	if type -p iptables >/dev/null; then
     for PROTO in -4 -6; do
-      get_dev_ip IP $PROTO $INTERFACE
+      get_dev_ip "$PROTO" "$INTERFACE"
       if [ -n "$IP"  ]; then
         [ "$PROTO" == -6 ] && IPTABLES="ip6tables"
         cmd "$IPTABLES -t raw -D PREROUTING ! -i $INTERFACE -d $IP -m addrtype ! --src-type LOCAL -j DROP"
@@ -424,21 +439,19 @@ remove_firewall() {
 }
 
 get_ro_table_fwmark() {
-#  log "get_ro_table_fwmark()"
-	local FWMARK
-	FWMARK=$(wg show $INTERFACE fwmark) 
-  
-  if [ "$FWMARK" != "off" ]; then 
-    FWMARK=$(printf "%d" $FWMARK)
-    eval "$1"=$(printf "%d" $FWMARK)
+  local FWMARK
+  FWMARK=$(wg show "$INTERFACE" fwmark)
+
+  if [ "$FWMARK" != "off" ]; then
+    TABLE=$(printf "%d" "$FWMARK")
     return 0
   fi
   FWMARK=51820
-  while [ -n "$(ip -4 route show table $FWMARK 2>/dev/null)" ] || \
-        [ -n "$(ip -6 route show table $FWMARK 2>/dev/null)" ]; do
+  while [ -n "$(ip -4 route show table "$FWMARK" 2>/dev/null)" ] || \
+        [ -n "$(ip -6 route show table "$FWMARK" 2>/dev/null)" ]; do
     FWMARK=$((FWMARK+1))
   done
-  eval "$1=$FWMARK"
+  TABLE=$FWMARK
   return 1
 }
 

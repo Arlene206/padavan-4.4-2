@@ -1,3 +1,10 @@
+## 2026-12-01 — Remove remaining data-driven eval from wg-quick route helpers
+
+- The WireGuard route-copy helper rebuilt positional fields as shell variables with `eval` (E2, E3, …), then used more eval to assign VIA/DEV/METRIC. The input comes from the routing table, so it should be parsed as data rather than reparsed by the shell.
+- Replaced route parsing with bounded shell parameter extraction and literal assignments. Also removed eval-based writes to fixed internal variables WG_PREF, IP and TABLE; the only remaining eval in this script is the central command runner used to execute explicitly assembled operations and configured hooks.
+- Added route parsing assertions for network/gateway/device/metric and a command-substitution-shaped device token. The test asserts the token is preserved literally and cannot create a sentinel file.
+- Parent SHA `7818448bc5f81d6620102568a9c0e70d74b16e05`: WireGuard host #46588835130 PASS; Process #46588835202 PASS; AI #46588835023 PASS; XY-C1 #46588835015 IN_PROGRESS. Exact-head verification pending for this helper slice.
+
 ## 2026-12-01 — Validate WireGuard interface identifiers before command construction
 
 - `wg-quick.sh` derives `INTERFACE` from the config filename, then interpolates it into privileged `cmd()` command strings that are evaluated by the shell. A crafted filename containing shell metacharacters could therefore become shell syntax; names outside Linux's 15-byte limit also produce invalid/ambiguous device operations.

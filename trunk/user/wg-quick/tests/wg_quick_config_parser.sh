@@ -17,9 +17,10 @@ fail() {
 awk '
   /^parse_options\(\) \{$/ { capturing = 1 }
   /^read_bool\(\) \{$/ { capturing = 1 }
+  /^ip_ro_line\(\) \{$/ { capturing = 1 }
   capturing { print }
   capturing && /^\}$/ { found++; capturing = 0 }
-  END { if (found != 2) exit 1 }
+  END { if (found != 3) exit 1 }
 ' "$SOURCE" > "$EXTRACTED"
 
 bash -n "$EXTRACTED" || fail "extracted parser has invalid shell syntax"
@@ -30,6 +31,10 @@ grep -F 'NAME=$(printf' "$EXTRACTED" >/dev/null || fail "config key parsing is n
 grep -F 'VAL=${LINE_#*=}' "$EXTRACTED" >/dev/null || fail "config value parsing is not safe"
 grep -F 'true) SAVE_CONFIG=1' "$EXTRACTED" >/dev/null || fail "SaveConfig=true behavior missing"
 grep -F 'false) SAVE_CONFIG=0' "$EXTRACTED" >/dev/null || fail "SaveConfig=false behavior missing"
+
+if grep -Eq 'eval' "$EXTRACTED"; then
+  fail "route and config parsing still re-evaluates untrusted data"
+fi
 
 printf 'untouched\n' > "$SENTINEL"
 {
@@ -98,5 +103,17 @@ if parse_options "$TEST_DIR/abcdefghijklmnop.conf"; then
   fail "interface name longer than 15 bytes was accepted"
 fi
 [ -n "$LAST_DIE" ] || fail "overlength interface rejection did not report an error"
+
+ROUTE_SENTINEL="$TEST_DIR/route-sentinel"
+route_payload='$(touch${IFS}'"$ROUTE_SENTINEL"')'
+ip_ro_line "10.20.0.0/16 via 192.0.2.1 dev eth0 metric 42 proto static"
+[ "$NET" = "10.20.0.0/16" ] || fail "route network parse failed"
+[ "$VIA" = "192.0.2.1" ] || fail "route gateway parse failed"
+[ "$DEV" = "eth0" ] || fail "route device parse failed"
+[ "$METRIC" = "42" ] || fail "route metric parse failed"
+
+ip_ro_line "203.0.113.0/24 dev $route_payload metric 7"
+[ "$DEV" = "$route_payload" ] || fail "route device token was not preserved as inert data"
+[ ! -e "$ROUTE_SENTINEL" ] || fail "route parser executed shell syntax from route output"
 
 echo "WireGuard config parser rejects shell-controlled interface names and keeps supported names: PASS"
