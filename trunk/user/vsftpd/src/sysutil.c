@@ -628,14 +628,30 @@ vsf_sysutil_wait(void)
 int
 vsf_sysutil_wait_reap_one(void)
 {
-  int retval = waitpid(-1, NULL, WNOHANG);
-  if (retval == 0 || (retval < 0 && errno == ECHILD))
+  int retval;
+  int saved_errno;
+  unsigned int interruptions = 0;
+
+  /*
+   * WNOHANG avoids blocking when no child is ready, but waitpid() can still
+   * be interrupted by a signal. Retry a bounded number of consecutive EINTR
+   * results so a routine SIGCHLD/other signal does not kill the supervisor.
+   */
+  do
+  {
+    retval = waitpid(-1, NULL, WNOHANG);
+    saved_errno = errno;
+  } while (vsf_sysutil_io_retry_decision(retval, saved_errno,
+                                         &interruptions));
+
+  if (retval == 0 || (retval < 0 && saved_errno == ECHILD))
   {
     /* No more children */
     return 0;
   }
   if (retval < 0)
   {
+    errno = saved_errno;
     die("waitpid");
   }
   /* Got one */

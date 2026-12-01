@@ -1687,6 +1687,7 @@ jobs:
 
           checks = (
               ("vsf_sysutil_wait(void)", "wait(&retval.exit_status)"),
+              ("vsf_sysutil_wait_reap_one(void)", "waitpid(-1, NULL, WNOHANG)"),
               ("static int\nlock_internal(int fd, int lock_type)", "fcntl(fd, F_SETLKW, &the_lock)"),
               ("vsf_sysutil_accept_timeout(int fd", "select(fd + 1, &accept_fdset, NULL, NULL, &timeout)"),
               ("vsf_sysutil_connect_timeout(int fd", "select(fd + 1, NULL, &connect_fdset, NULL, &timeout)"),
@@ -1699,6 +1700,9 @@ jobs:
               assert body.count("vsf_sysutil_io_retry_decision(") == 1, signature
               assert body.index("vsf_sysutil_io_retry_decision(") > body.index(syscall), signature
               assert "errno = saved_errno;" in body, signature
+              if signature == "vsf_sysutil_wait_reap_one(void)":
+                  assert "retval == 0 || (retval < 0 && saved_errno == ECHILD)" in body
+                  assert body.index("saved_errno = errno;") < body.index("vsf_sysutil_io_retry_decision(")
               if "select(" in syscall:
                   assert body.index("FD_ZERO(") < body.index(syscall), signature
                   assert body.index("FD_SET(") < body.index(syscall), signature
@@ -1713,6 +1717,7 @@ jobs:
           assert "VSF_SYSUTIL_IO_MAX_EINTR_RETRIES 8U" in policy
           assert "test_eight_consecutive_interruptions_are_retried_only" in test
           assert "test_progress_resets_the_next_retry_streak" in test
+          assert "test_wnohang_waitpid_retries_interruption_without_losing_no_child_result" in test
           print("VSFTPD remaining blocking-wait EINTR bounds and fd_set reset: PASS")
           PY
 
