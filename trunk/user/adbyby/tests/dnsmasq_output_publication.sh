@@ -14,18 +14,18 @@ ADBYBY_ANTI_AD_FILE="$ADBYBY_DNSMASQ_AD_DIR/anti-ad-for-dnsmasq.conf"
 WAN_FILE="$ADBYBY_DNSMASQ_AD_DIR/03-adbyby-ipset.conf"
 ADBYBY_HOSTS_CONFIG_FILE="$test_root/dnsmasq.conf"
 mkdir -p "$PROG_PATH" "$DATA_PATH" "$ADBYBY_DNSMASQ_AD_DIR"
-printf 'ads.example\\n' > "$PROG_PATH/adesc.conf"
-printf 'tracker.example\\n' > "$PROG_PATH/adblack.conf"
-printf 'wan.example\\n' > "$PROG_PATH/adhost.conf"
-printf 'server=1.1.1.1\\n# dnsmasq-adbyby old marker\\n' > "$ADBYBY_HOSTS_CONFIG_FILE"
+printf 'ads.example\n' > "$PROG_PATH/adesc.conf"
+printf 'tracker.example\n' > "$PROG_PATH/adblack.conf"
+printf 'wan.example\n' > "$PROG_PATH/adhost.conf"
+printf 'server=1.1.1.1\n# dnsmasq-adbyby old marker\n' > "$ADBYBY_HOSTS_CONFIG_FILE"
 block_ios=1
 block_douyin=1
 wan_mode=1
 nvram()
 {
 	case "$1:$2" in
-		get:block_ios) printf '%s\\n' "$block_ios" ;;
-		get:block_douyin) printf '%s\\n' "$block_douyin" ;;
+		get:block_ios) printf '%s\n' "$block_ios" ;;
+		get:block_douyin) printf '%s\n' "$block_douyin" ;;
 		*) return 1 ;;
 	esac
 }
@@ -47,7 +47,7 @@ test_symlink_rejected()
 	test_target="$1"
 	test_name="$2"
 	test_sentinel="$test_root/$test_name.sentinel"
-	printf 'sentinel-%s\\n' "$test_name" > "$test_sentinel"
+	printf 'sentinel-%s\n' "$test_name" > "$test_sentinel"
 	ln -s "$test_sentinel" "$test_target"
 	host_config_before=$(cat "$ADBYBY_HOSTS_CONFIG_FILE")
 	if add_dns; then fail "$test_name symlink was accepted"; fi
@@ -63,7 +63,7 @@ test_symlink_rejected "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.douyin" douyin
 test_symlink_rejected "$WAN_FILE" wan
 
 host_sentinel="$test_root/hosts-config.sentinel"
-printf 'hosts-sentinel\\n' > "$host_sentinel"
+printf 'hosts-sentinel\n' > "$host_sentinel"
 mv "$ADBYBY_HOSTS_CONFIG_FILE" "$test_root/dnsmasq.conf.saved"
 ln -s "$host_sentinel" "$ADBYBY_HOSTS_CONFIG_FILE"
 if add_dns; then fail "top-level DNSMasq config symlink was accepted"; fi
@@ -73,7 +73,7 @@ rm -f "$ADBYBY_HOSTS_CONFIG_FILE"
 mv "$test_root/dnsmasq.conf.saved" "$ADBYBY_HOSTS_CONFIG_FILE"
 
 hardlink_sentinel="$test_root/hardlink.sentinel"
-printf 'hardlink-sentinel\\n' > "$hardlink_sentinel"
+printf 'hardlink-sentinel\n' > "$hardlink_sentinel"
 rm -f "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc"
 ln "$hardlink_sentinel" "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc"
 add_dns || fail "regular hard-link destination could not be atomically replaced"

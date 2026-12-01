@@ -1301,22 +1301,22 @@ add_dns()
 	}
 
 	adbyby_dnsmasq_stage_dir=$(mktemp -d "$ADBYBY_DNSMASQ_AD_DIR/.adbyby-config.XXXXXX") || return 1
-	if ! awk '!/^$/&&!/^#/{printf("ipset=/%s/'"adbyby_esc"'\\n",$0)}' "$PROG_PATH/adesc.conf" > "$adbyby_dnsmasq_stage_dir/06-dnsmasq.esc"; then
+	if ! awk '!/^$/&&!/^#/{printf("ipset=/%s/'"adbyby_esc"'\n",$0)}' "$PROG_PATH/adesc.conf" > "$adbyby_dnsmasq_stage_dir/06-dnsmasq.esc"; then
 		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
 		return 1
 	fi
-	if ! awk '!/^$/&&!/^#/{printf("address=/%s/'"0.0.0.0"'\\n",$0)}' "$PROG_PATH/adblack.conf" > "$adbyby_dnsmasq_stage_dir/07-dnsmasq.black"; then
+	if ! awk '!/^$/&&!/^#/{printf("address=/%s/'"0.0.0.0"'\n",$0)}' "$PROG_PATH/adblack.conf" > "$adbyby_dnsmasq_stage_dir/07-dnsmasq.black"; then
 		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
 		return 1
 	fi
 	if [ "$block_ios" = "1" ]; then
-		printf '%s\\n' 'address=/mesu.apple.com/0.0.0.0' >> "$adbyby_dnsmasq_stage_dir/07-dnsmasq.black" || {
+		printf '%s\n' 'address=/mesu.apple.com/0.0.0.0' >> "$adbyby_dnsmasq_stage_dir/07-dnsmasq.black" || {
 			adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
 			return 1
 		}
 	fi
 	if [ "$block_douyin" = "1" ]; then
-		printf '%s\\n' \
+		printf '%s\n' \
 			'address=/api.amemv.com/0.0.0.0' \
 			'address=/.snssdk.com/0.0.0.0' \
 			'address=/.douyin.com/0.0.0.0' > "$adbyby_dnsmasq_stage_dir/08-dnsmasq.douyin" || {
@@ -1325,7 +1325,7 @@ add_dns()
 		}
 	fi
 	if [ "$wan_mode" = "1" ]; then
-		if ! awk '!/^$/&&!/^#/{printf("ipset=/%s/'"adbyby_wan"'\\n",$0)}' "$PROG_PATH/adhost.conf" > "$adbyby_dnsmasq_stage_dir/03-adbyby-ipset.conf"; then
+		if ! awk '!/^$/&&!/^#/{printf("ipset=/%s/'"adbyby_wan"'\n",$0)}' "$PROG_PATH/adhost.conf" > "$adbyby_dnsmasq_stage_dir/03-adbyby-ipset.conf"; then
 			adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
 			return 1
 		fi
@@ -1373,7 +1373,7 @@ add_dns()
 		return 1
 	}
 	if ! sed '/dnsmasq-adbyby/d' "$ADBYBY_HOSTS_CONFIG_FILE" > "$adbyby_dnsmasq_hosts_stage" ||
-	   ! printf '%s\\n' "conf-dir=$ADBYBY_DNSMASQ_AD_DIR" >> "$adbyby_dnsmasq_hosts_stage" ||
+	   ! printf '%s\n' "conf-dir=$ADBYBY_DNSMASQ_AD_DIR" >> "$adbyby_dnsmasq_hosts_stage" ||
 	   ! adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_hosts_stage" "$ADBYBY_HOSTS_CONFIG_FILE"; then
 		rm -f "$adbyby_dnsmasq_hosts_stage" || logger -t "adbyby" "无法清理dnsmasq主配置暂存文件。"
 		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
