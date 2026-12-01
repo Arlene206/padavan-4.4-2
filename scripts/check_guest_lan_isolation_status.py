@@ -195,7 +195,8 @@ assert "wireless_guest_rt_interface_ifname()" in boot_rollback
 restart_isolation = function_body(wifi, "int\nrestart_guest_lan_isolation(void)")
 assert "const char *rt_ifname_ap = wireless_guest_rt_interface_ifname();" in restart_isolation
 assert "wireless_guest_interface_state_checked(rt_ifname_ap," in restart_isolation
-assert "wireless_guest_interface_state_checked(rt_ifname_guest," not in restart_isolation
+assert "wireless_guest_interface_state_checked(rt_ifname_guest," in restart_isolation
+assert restart_isolation.index("wireless_guest_interface_state_checked(rt_ifname_ap,") < restart_isolation.index("rt_ifname_guest = IFNAME_INIC_GUEST_VLAN") < restart_isolation.index("wireless_guest_interface_state_checked(rt_ifname_guest,")
 assert "wireless_guest_interface_state_checked(rt_ifname_guest," in restart_isolation.replace(
     "wireless_guest_interface_state_checked(rt_ifname_ap,", "wireless_guest_interface_state_checked(rt_ifname_guest,", 1
 )
