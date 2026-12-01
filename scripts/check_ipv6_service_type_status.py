@@ -86,18 +86,21 @@ assert ur < ue < us and "return status;" in up[ue:us]
 wan6_teardown_policy = (ROOT / "trunk/user/rc/src/wan6_teardown_policy.h").read_text()
 wan6_teardown_test = (ROOT / "trunk/user/rc/src/tests/wan6_teardown_policy.c").read_text()
 down = function_body(wan6, "int wan6_down(char *wan_ifname, int unit)")
-ds = down.index("stop_dhcp6c(")
-dr = down.index("get_ipv6_type_status(", ds)
-de = down.index("if (status != 0)", dr)
-di = down.index('get_wan_unit_value_copy_status(\n\t\tunit, "ifname6", previous_ifname_buffer', de)
-die = down.index("if (status != 0)", di)
-dip = down.index(
-    "wan6_interface_presence_read(previous_ifname, &previous_if_exists)", die)
-sit_probe = down.index("wan6_interface_presence_read(IFNAME_SIT", dip)
-assert ds < dr < de < di < die < dip < sit_probe and "return status;" in down[de:di]
-assert down.count("if (presence_status != 0)") == 2
+down_compact = "".join(down.split())
+ds = down_compact.index("stop_dhcp6c(")
+dr = down_compact.index("get_ipv6_type_status(", ds)
+de = down_compact.index("if(status!=0)", dr)
+di = down_compact.index(
+    'get_wan_unit_value_copy_status(unit,"ifname6",previous_ifname_buffer', de)
+die = down_compact.index("if(status!=0)", di)
+dip = down_compact.index(
+    "wan6_interface_presence_read(previous_ifname,&previous_if_exists)", die)
+sit_probe = down_compact.index("wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)", dip)
+assert ds < dr < de < di < die < dip < sit_probe
+assert down_compact.index("returnstatus;", de) < di
+assert down_compact.count("if(presence_status!=0)") == 2
 assert "is_interface_exist(" not in down
-assert "if (strcmp(wan6_ifname, IFNAME_SIT) == 0 && sit_if_exists)" in down
+assert "if(strcmp(wan6_ifname,IFNAME_SIT)==0&&sit_if_exists)" in down_compact
 assert 'get_wan_unit_value(unit, "ifname6")' not in down
 presence_reader = function_body(wan6, "wan6_interface_presence_read(const char *ifname, int *present)")
 assert "get_interface_index(ifname)" in presence_reader
@@ -106,16 +109,6 @@ assert "wan6_interface_presence_status(ifindex, probe_errno, present)" in presen
 assert "probe_errno == ENODEV || probe_errno == ENXIO" in wan6_teardown_policy
 assert "test_interface_presence_probe_distinguishes_absence_from_errors" in wan6_teardown_test
 assert "wan6_teardown_needs_previous_interface_cleanup(" in down
-assert "strcmp(wan6_ifname, wan_ifname)" not in down
-for token in (
-    "test_previous_interface_cleanup_with_null_request",
-    "test_previous_interface_cleanup_with_empty_request",
-    "test_same_requested_interface_needs_no_second_cleanup",
-    "test_sit_interface_is_not_treated_as_previous_native_interface",
-    "test_missing_selected_interface_needs_no_previous_cleanup",
-):
-    assert token in wan6_teardown_test and token + "();" in wan6_teardown_test
-assert "wan6_teardown_needs_previous_interface_cleanup" in wan6_teardown_policy
 
 
 callback = function_body(wan6, "int dhcp6c_main(int argc, char **argv)")

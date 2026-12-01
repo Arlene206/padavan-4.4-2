@@ -1296,10 +1296,11 @@ for test_name in ("test_wan6_sit_6rd_parameters_share_one_transaction",
             "SIT 6rd snapshot regression must be registered: " + test_name)
 require("#define WAN6_SIT_READ_CHECK" in wan6_source and "errno = status;" in wan6_source,
         "SIT read macro must preserve the checked NVRAM error code")
-presence_probe = sit_body.index(
-    "wan6_interface_presence_read(IFNAME_SIT, &sit_if_exists)")
-first_mutation = sit_body.index("wan6_sit_route4_cleanup(unit)")
-tunnel_delete = sit_body.index("if (sit_if_exists)")
+sit_compact = "".join(sit_body.split())
+presence_probe = sit_compact.index(
+    "wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)")
+first_mutation = sit_compact.index("wan6_sit_route4_cleanup(unit)", presence_probe)
+tunnel_delete = sit_compact.index("if(sit_if_exists)")
 require(presence_probe < first_mutation < tunnel_delete,
         "SIT presence must be checked before route or tunnel replacement")
 require("is_interface_exist(" not in sit_body,
@@ -1311,9 +1312,10 @@ for key in ('"ip6_6in4_remote"', '"ip6_6to4_relay"',
 require(sit_body.index("wan6_read_sit_6rd_parameters(") < presence_probe,
         "SIT 6rd tuple must be snapshotted before tunnel mutation")
 stop_sit_body = body(wan6_source, "int stop_sit_tunnel(void)")
-require("wan6_interface_presence_read(IFNAME_SIT, &interface_present)" in stop_sit_body and
-        "if (!interface_present)" in stop_sit_body and
-        "is_interface_exist(" not in stop_sit_body,
+stop_sit_compact = "".join(stop_sit_body.split())
+require("wan6_interface_presence_read(IFNAME_SIT,&interface_present)" in stop_sit_compact and
+        "if(!interface_present)" in stop_sit_compact and
+        "is_interface_exist(" not in stop_sit_body,        "is_interface_exist(" not in stop_sit_body,
         "SIT teardown must distinguish absence from an indeterminate presence probe")
 sit_policy_test = (ROOT / "trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
 for test_name in ("test_checked_nvram_copy_treats_missing_key_as_empty",
@@ -1368,15 +1370,17 @@ for test_name in ("test_wan6_unit_address_snapshot_copies_one_coherent_tuple",
 
 # IPv6 teardown must not substitute a fallback interface when the previous identity read failed.
 wan6_down_body = body(wan6_source, "int wan6_down(char *wan_ifname, int unit)")
-identity_read = wan6_down_body.index('get_wan_unit_value_copy_status(\n\t\tunit, "ifname6", previous_ifname_buffer')
-identity_error = wan6_down_body.index("if (status != 0)", identity_read)
-first_interface_probe = wan6_down_body.index(
-    "wan6_interface_presence_read(previous_ifname, &previous_if_exists)")
-sit_interface_probe = wan6_down_body.index(
-    "wan6_interface_presence_read(IFNAME_SIT", first_interface_probe)
+wan6_down_compact = "".join(wan6_down_body.split())
+identity_read = wan6_down_compact.index(
+    'get_wan_unit_value_copy_status(unit,"ifname6",previous_ifname_buffer)')
+identity_error = wan6_down_compact.index("if(status!=0)", identity_read)
+first_interface_probe = wan6_down_compact.index(
+    "wan6_interface_presence_read(previous_ifname,&previous_if_exists)")
+sit_interface_probe = wan6_down_compact.index(
+    "wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)", first_interface_probe)
 require(identity_read < identity_error < first_interface_probe < sit_interface_probe,
-        "WAN IPv6 teardown must reject interface probe errors before selecting a fallback")
-require("if (presence_status != 0)" in wan6_down_body and
+        "WAN IPv6 teardown must reject interface-probe errors before fallback selection")
+require(wan6_down_compact.count("if(presence_status!=0)") == 2 and
         "is_interface_exist(" not in wan6_down_body,
         "WAN IPv6 teardown must not collapse interface lookup errors into disappearance")
 require('get_wan_unit_value(unit, "ifname6")' not in wan6_down_body,
