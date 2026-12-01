@@ -93,27 +93,26 @@
 
 ## Active task
 
-### Clear ptrace sandbox ownership after waitpid reports ECHILD
+### Restore and verify the mandatory handoff checkpoint block
 
-- `ptrace_sandbox_get_event()` classifies `waitpid()` ECHILD as `PTRACE_SANDBOX_ERR_DEAD`, but the previous implementation left the already-reaped child PID in `p_sandbox->pid`. `ptrace_sandbox_run_processes()` sends this DEAD result through `kill_out`; `ptrace_sandbox_kill_processes()` could then send SIGKILL to an unrelated process if the numeric PID had been reused.
-- The ECHILD branch now clears `p_sandbox->pid = -1` before returning DEAD. This makes the later cleanup helper an idempotent no-op after the child has already been reaped.
-- The VSFTPD workflow checker now requires the PID owner sentinel to be cleared inside the ECHILD branch before the DEAD return. No production behavior outside this failure path changes. Exact-head VSFTPD, Process, AI and XY-C1 validation is pending; hardware L4 remains NOT VERIFIED.
+- The current VSFTPD ptrace ECHILD code fix is committed at `6faa7a0d3720b6b1060ad5bc56e1055c974e54c5`; the source checker requires clearing `p_sandbox->pid` before returning DEAD on ECHILD. Exact VSFTPD #46612130033 and Process #46612129874 passed; XY-C1 #46612130006 remained in progress.
+- The roadmap byte-limit failure on #46612129762 was corrected in `5e5bbd51d15a351a88f968e765de2893cdef5737`, but that splice malformed the handoff by duplicating `## Verification boundary` and splitting the mandatory checkpoint heading. AI #46612444018 and the later descendant run #46612806815 both failed on the missing mandatory-checkpoint marker. This commit reconstructs the complete active/verification/next-action/checkpoint block before `## Operating constraints`.
+- Current main also contains HTTPD bounded stdio write (`20ea3dc`) and read (`b6d595c`) EINTR retry changes, plus VPN detached-pppd identity/readiness (`b32ca879`). Review their exact-head tests and build outcomes; do not claim target L3 without Build/TRX/artifact PASS. Hardware L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- VSFTPD## Verification boundary
-
-- VSFTPD ECHILD PID-owner reset on exact SHA `6faa7a0d3720b6b1060ad5bc56e1055c974e54c5`: VSFTPD #46612130033 PASS; Process inventory #46612129874 and XY-C1 #46612130006 were IN_PROGRESS; AI handoff #46612129762 failed before later assertions because `REFACTOR_ROADMAP.md` measured 131286 bytes, above its 131072-byte hard limit. The current docs-only correction shortens the FTP row/priority bullet without changing the source fix.
-- Previous ptrace child-reaper SHA `5893026f45f4c9d9aec401b858638b8d731d28ba`: VSFTPD #46610850241, Process #46610850263 and AI #46610850788 PASS; XY-C1 #46610850268 was IN_PROGRESS at last poll.
-- VPN bounded rp-L2TP correction: NVRAM audit #46611074038 PASS; the VPN/AI checker follow-up on `4d137fa8b8e7c294633cc026e3f1108746408dfb` passed #46611652390/#46611652473. XY-C1 #46611074047 was IN_PROGRESS at last poll. No hardware L4 claim.
+- VSFTPD ECHILD source SHA `6faa7a0d3720b6b1060ad5bc56e1055c974e54c5`: VSFTPD #46612130033 PASS; Process inventory #46612129874 PASS; XY-C1 #46612130006 was IN_PROGRESS at last poll. AI #46612129762 failed on the 131286-byte roadmap; docs descendant #46612444018 failed only at the handoff checkpoint marker after the roadmap-size correction.
+- HTTPD stdio-write source SHA `20ea3dc02e82c5c6e5469dbe625d3cd5a4964713`: HTTPD #46612278736 PASS and Process #46612278600 PASS; AI #46612278585 failed on the same malformed checkpoint block; XY-C1 #46612278671 remained IN_PROGRESS.
+- VPN detached PPTP `pppd` identity/readiness source SHA `b32ca8792e590b87416207cbe44090e31cfecfaf`: its AI #46612698166 failed at the same handoff marker; VPN, Process, NVRAM, WAN, firewall and XY-C1 jobs were still running at the last poll.
+- HTTPD bounded stdio-read source SHA `b6d595c2530ccece035309c795280393259a96ba`: HTTPD read/write security checks, Process inventory, NVRAM audit and XY-C1 were running at the last poll; HTTPD select-descriptor test #46612806773 passed. The checkpoint repair is documentation-only; no new product-source validation claim.
 
 ## Exact first action for the next GPT
 
-1. Verify AI handoff #46612129762 reruns on the corrected roadmap size; inspect exact-head Process #46612129874 and XY-C1 #46612130006, including Build, TRX and artifact upload.
-2. The same SHA also triggered HTTPD stdio-write work. Inspect its exact-head HTTPD/Process/AI/XY-C1 outcomes before deciding whether the implementation needs follow-up; meanwhile continue an independent P1 source fix if those checks remain pending.
-3. Keep `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable; only update `main` via a complete tree/commit and expected-SHA non-force ref update.
+1. Verify AI handoff on this checkpoint-repair SHA. If it still fails, inspect the exact failing assertion and fix only the handoff invariant; avoid rewriting the history sections.
+2. Poll exact-head HTTPD #b6d595c, VPN #b32ca879, Process, NVRAM and XY-C1 workflows. Confirm Build, TRX and artifact upload before making an L3 claim; separately poll the VSFTPD XY-C1 run #46612130006.
+3. Once active checks are resolved or documented as pending, continue an independent P1 stability/security defect from the roadmap; keep `backup/pre-plugin-overhaul-2026-11-14` immutable.
 
-nd-of-session accuracy checkpoint)
+## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A meaningful exact-head Actions transition from PENDING to PASS/FAIL is checkpoint information. If all facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
 

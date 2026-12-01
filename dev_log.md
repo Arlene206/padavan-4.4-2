@@ -1,3 +1,10 @@
+## 2026-12-01 — Rebuild malformed handoff checkpoint section
+
+- AI handoff #46612444018 on `5e5bbd51d15a351a88f968e765de2893cdef5737` and #46612806815 on `b6d595c2530ccece035309c795280393259a96ba` failed because a prior splice had duplicated the verification heading and truncated `## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)` to its trailing text.
+- Replace the entire active-to-operating-constraints block in one deterministic splice, restoring the complete mandatory heading and required sentence, with exact current source/CI facts for VSFTPD, HTTPD and VPN slices.
+- Parent main SHA: `${main}`. This is a handoff correction only; the latest HTTPD/VPN host, Process, NVRAM and XY-C1 workflows remain pending as listed in `SESSION_HANDOFF.md`.
+
+---
 ## 2026-12-01 — Bring roadmap back under the handoff checker size limit
 
 - Exact SHA `6faa7a0d3720b6b1060ad5bc56e1055c974e54c5`: VSFTPD #46612130033 passed. AI handoff #46612129762 stopped at its first guard because `REFACTOR_ROADMAP.md` was 131286 bytes, 214 bytes over the 131072-byte limit; no later handoff assertions ran.
