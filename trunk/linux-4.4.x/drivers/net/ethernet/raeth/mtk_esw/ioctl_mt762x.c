@@ -1610,7 +1610,7 @@ static int change_bridge_mode(u32 wan_bwan_isolation, u32 wan_bridge_mode)
 		return 0;
 
 	power_changed = 0;
-	if (bridge_changed || vlan_rule_changed) {
+	if (bridge_changed || br_iso_changed || vlan_rule_changed) {
 		power_status = change_wan_lan_ports_power(0, 1, &power_changed);
 		if (power_status == 0 && power_changed) {
 			/* Wait for the successfully powered-down PHY links. */

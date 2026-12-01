@@ -3280,8 +3280,12 @@ jobs:
           bridge = source.split("static int change_bridge_mode", 1)[1].split(
               "static int vlan_accept_port_mode", 1
           )[0]
+          power_down_guard = bridge.index(
+              "if (bridge_changed || br_iso_changed || vlan_rule_changed)"
+          )
           power_down = bridge.index(
-              "power_status = change_wan_lan_ports_power(0, 1, &power_changed)"
+              "power_status = change_wan_lan_ports_power(0, 1, &power_changed)",
+              power_down_guard
           )
           isolation_started = bridge.index("isolation_attempted = 1;", power_down)
           propagation = bridge.index("isolation_status = esw_vlan_bridge_isolate(", isolation_started)

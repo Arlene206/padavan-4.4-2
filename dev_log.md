@@ -1,3 +1,9 @@
+## 2026-12-01 — Quiesce WAN PHYs for isolation-only mode changes
+
+- Review of the first bridge power-safety patch found that `change_bridge_mode()` only powered WAN PHYs down for `bridge_changed || vlan_rule_changed`; a `br_iso_changed`-only transition changed port masks without entering the quiesced window. That would have bypassed the new partial-failure safety gate.
+- Expanded the power-down precondition to include `br_iso_changed` and tightened the Switch CLI source contract to enforce power-down before any isolation attempt for all three topology-change classes. Thus a failed mask update in an isolation-only request also leaves WAN PHYs off.
+- This follow-up closes an uncovered branch in the preceding MTK bridge fail-closed slice. Exact-SHA Switch CLI and XY-C1 checks remain the verification boundary.
+
 ## 2026-12-01 — Protect Redsocks country-zone downloads with verified HTTPS
 
 - The firewall bypass set was fetched over plaintext HTTP, allowing an on-path attacker to replace the country CIDR list before it was imported into ipset. The fixed IPdeny endpoint now uses HTTPS. XY-C1 enables OpenSSL-backed BusyBox wget with certificate verification and includes the OpenSSL executable; regressions pin the HTTPS URL and reject plaintext or certificate-verification bypass. Exact-head Redsocks Actions pending.

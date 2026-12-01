@@ -8,7 +8,7 @@
 
 ## Active task
 - **MTK bridge isolation — do not re-enable WAN links after partial topology failure.** The old `change_bridge_mode()` best-effort powered WAN PHYs back up unconditionally after a topology error. If VLAN, port-matrix, IGMP or MAC-table programming had partially applied, that re-exposed the external WAN while isolation was incomplete.
-- This slice adds `mtk_esw_bridge_wan_power_restore_allowed()`: a failed WAN power-down before topology mutation may be unwound; after isolation writes start, any failure keeps WAN PHYs powered down. Successful transition still restores WAN service; bridge-mode software cache remains retryable. GNU89 regression and source-order workflow contract are updated.
+- The implementation adds `mtk_esw_bridge_wan_power_restore_allowed()`: a failed WAN power-down before topology mutation may be unwound; after isolation writes start, any failure keeps WAN PHYs powered down. Follow-up review also ensures a `br_iso_changed`-only request powers WAN PHYs down before changing port masks, so this failure gate applies to every isolation path. Successful transition restores WAN service; bridge-mode software cache remains retryable. GNU89 regression and source-order workflow contract cover the guard.
 - This is fail-closed link quiescing, not full hardware rollback: already-applied VLAN/mask writes are not reversed, and LAN-side partial topology remains a known residual limitation.
 
 ## Verification boundary
