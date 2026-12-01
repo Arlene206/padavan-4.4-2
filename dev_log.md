@@ -1,9 +1,17 @@
+## 2026-12-01 — Preserve errno classification in bridge interface lookup
+
+- `br_add_del_if_internal()` previously mapped every `SIOCGIFINDEX` failure to `-ENODEV`; guest rollback could then swallow EACCES/EPERM/EIO as an absent optional VIF. Added `bridge_ifindex_lookup_status()` so only actual ENODEV is the absent-interface code, while other failures remain errors and preserve errno.
+- Added GNU89 regression cases for success, ENODEV, EACCES, EPERM, EIO and EBUSY. Fixed the test diagnostic newline and initialized the bridge test source in the workflow's embedded source contract.
+- Commits: `4d43104`, `8ea6933`, `d7863d3`. Exact Wireless #46752836963 and AI handoff #46752836745 PASS on `d7863d3`; XY-C1 #46752589828 for production SHA `4d43104` was still IN_PROGRESS at Build, so L3 remains pending for this fix.
+
+---
+
 ## 2026-12-01 — Fail closed on WISP AP-client bridge membership
 
 - Production commit `1fcf3db9d2a5af7fdf651c1840207d6d0f979145` replaced the unsafe `!is_wisp || get_ap_mode()` LAN-bridge selector in 5GHz and non-iNIC 2.4GHz AP-client startup. Router-mode WISP AP-clients remain WAN-only; verified AP mode may bridge; an unknown mode now aborts and rolls back before interface-up. Non-WISP AP-clients keep their normal LAN attachment.
 - Added `wireless_apcli_bridge_attach_status()` pure-policy tests for non-WISP, AP mode, router mode, EIO/EACCES and invalid output. Wireless workflow source assertions verify checked-read/resolve/error/rollback/ifup ordering. A malformed checker newline in the first workflow attempt was fixed in `72cb43858efb18a5b75658a6e73468527a10bea5`; exact Wireless run #46742468794 passed.
 - XY-C1 #46742468774 on `72cb4385` found a stale legacy bridge assertion in `scripts/check_modem_wan_start_status.py`. Commit `6ed77cd292013db22099d3649e2b1982047bebac` updated both bands' source contracts and cleanup-order assertions.
-- On exact `6ed77cd`: WAN route #46742942051, Firewall #46742941734, Process lifecycle/inventory #46742941895 and USB modem identity #46742941903 passed. XY-C1 #46742941907 is still in Build XY-C1; all pre-build checks and firmware-input detection passed, but TRX/artifact remain pending. No firmware L3 or hardware L4 claim yet.
+- On exact `6ed77cd`: WAN route #46742942051, Firewall #46742941734, Process lifecycle/inventory #46742941895 and USB modem identity #46742941903 passed. XY-C1 #46742941907 passed Build, TRX verification and artifact upload; WISP AP-client bridge fix L3 VERIFIED. Physical router L4 remains unverified.
 
 ---
 
