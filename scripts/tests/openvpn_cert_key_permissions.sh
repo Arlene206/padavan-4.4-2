@@ -566,7 +566,20 @@ if OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" PATH="$TMP
 fi
 [ "$(cat "$TMP/external-client-crt")" = "outside client certificate sentinel" ]
 ! grep -q '^x509 ' "$TMP/args.log"
+
+# Standalone client_sign can reuse a legacy readable CA key. Repair it before
+# OpenSSL consumes it; a successful signature must leave the key private.
+rm -f "$TMP/safe-client.crt"
+chmod 644 "$SERVER_DIR/ca.key"
+[ "$(stat -c '%a' "$SERVER_DIR/ca.key")" = "644" ]
+: > "$TMP/args.log"
+OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" PATH="$TMP/bin:$PATH" \
+  bash "$TMP/openvpn-cert-test.sh" client_sign -f "$TMP/safe-client.csr" >/dev/null 2>&1
+[ "$(stat -c '%a' "$SERVER_DIR/ca.key")" = "600" ]
+[ -s "$TMP/safe-client.crt" ]
+grep -q '^x509 ' "$TMP/args.log"
 echo "OpenVPN client path and client-sign no-follow regression: PASS"
+echo "OpenVPN standalone CA-key permission repair regression: PASS"
 
 # Client orchestration must not continue after CSR generation fails.
 rm -rf "$TMP/storage/client"

@@ -295,6 +295,31 @@ func_validate_existing_file() {
   return 0
 }
 
+# A CA key may be reused by the standalone client_sign command without
+# passing through make_cert(). Repair legacy readable modes before OpenSSL
+# opens the private key, and verify chmod actually established mode 0600.
+func_protect_private_key() {
+  local key_path key_mode key_status
+
+  key_path=$1
+  func_validate_existing_file "$key_path" || return $?
+  if chmod 600 "$key_path"; then :; else
+    key_status=$?
+    echo "Error: cannot protect private key $key_path (status=$key_status)" >&2
+    return "$key_status"
+  fi
+  key_mode=$(stat -c '%a' "$key_path") || {
+    key_status=$?
+    echo "Error: cannot verify private-key permissions for $key_path" >&2
+    return "$key_status"
+  }
+  if [ "$key_mode" != "600" ]; then
+    echo "Error: private key is not mode 0600 after protection: $key_path ($key_mode)" >&2
+    return 1
+  fi
+  return 0
+}
+
 write_ext_cfs() {
   func_validate_write_target "$SSL_EXT_FILE" || return $?
   rm -f "$SSL_EXT_FILE" || return $?
@@ -400,7 +425,7 @@ make_cert() {
 
 sign_cert() {
   local sign_status cleanup_status
-  func_validate_existing_file "$1" || return $?
+  func_protect_private_key "$1" || return $?
   func_validate_existing_file "$2" || return $?
   func_validate_existing_file "$3" || return $?
   func_validate_write_target "$4" || return $?
