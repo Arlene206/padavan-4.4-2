@@ -1,3 +1,11 @@
+## 2026-12-01 — Align guest manual-toggle contract with shared implementation
+
+- Exact Wireless #46762865700 compiled the host policy binary and guest isolation regression successfully, then failed in a legacy source checker that still searched manual_change_guest_rt/wl wrappers for watchdog calls and prefixed NVRAM setters.
+- Those wrappers now delegate to manual_change_guest_status(); the shared helper owns checked read, no-op decision, watchdog settling, checked persistent write and control_guest_* call. Updated the older checker to validate that helper's ordering and both wrapper delegates. No production source or policy behavior changed in this checker-only correction.
+- Exact AI handoff #46762865726 PASS; Process lifecycle #46762865750 PASS. Exact XY-C1 #46762865681 and NVRAM audit #46762866113 were still in progress at last poll.
+
+---
+
 ## 2026-12-01 — Fail closed on manual guest AP NVRAM transitions
 
 - Replaced raw guest-enable no-op checks with checked reads of rt_guest_enable/wl_guest_enable through wireless_nvram_get_int_status().
