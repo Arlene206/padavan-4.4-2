@@ -50,6 +50,7 @@
 #include "dpkt.h"
 #include "mtrace.h"
 #include "netop.h"
+#include "udpxy_fd_presence_policy.h"
 #include "ifaddr.h"
 
 
@@ -73,7 +74,7 @@ static void check_mcast_refresh( int msockfd, time_t* last_tm,
 {
     time_t now = 0;
 
-    assert( (msockfd > 0) && last_tm && mifaddr );
+    assert( udpxy_fd_is_present(msockfd) && last_tm && mifaddr );
     now = time(NULL);
 
     if( now - *last_tm >= g_recopt.mcast_refresh ) {

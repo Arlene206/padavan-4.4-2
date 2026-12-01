@@ -38,6 +38,7 @@
 #include "osdef.h"
 
 #include "udpxy_multicast_refresh_policy.h"
+#include "udpxy_fd_presence_policy.h"
 
 
 extern FILE* g_flog;    /* application log */
@@ -295,7 +296,7 @@ close_mcast_listener( int msockfd, const struct in_addr* mifaddr, const struct i
 {
     assert( mifaddr );
 
-    if( msockfd <= 0 ) return;
+    if( !udpxy_fd_is_present(msockfd) ) return;
 
     (void) set_multicast( msockfd, mifaddr, saddr, "DROP" );
     (void) close( msockfd );
@@ -336,7 +337,7 @@ set_timeouts( int rsock, int ssock,
     struct timeval rtv, stv;
     int rc = 0;
 
-    if( rsock ) {
+    if( udpxy_fd_is_present(rsock) ) {
         rtv.tv_sec = rcv_tmout_sec;
         rtv.tv_usec = rcv_tmout_usec;
         rc = setsockopt( rsock, SOL_SOCKET, SO_RCVTIMEO, &rtv, sizeof(rtv) );
@@ -349,7 +350,7 @@ set_timeouts( int rsock, int ssock,
                 rsock, rtv.tv_sec, rtv.tv_usec) );
     }
 
-    if( ssock ) {
+    if( udpxy_fd_is_present(ssock) ) {
         stv.tv_sec = snd_tmout_sec;
         stv.tv_usec = snd_tmout_usec;
         rc = setsockopt( ssock, SOL_SOCKET, SO_SNDTIMEO, &stv, sizeof(stv) );
@@ -420,7 +421,7 @@ get_sockbuf_size( int sockfd, int option, size_t* const len,
     size_t buflen = 0;
     socklen_t varsz = sizeof(buflen);
 
-    assert( sockfd && len && bufname );
+    assert( udpxy_fd_is_present(sockfd) && len && bufname );
 
     rc = getsockopt( sockfd, SOL_SOCKET, option, &buflen, &varsz );
     if (0 != rc) {

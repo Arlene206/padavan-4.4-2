@@ -1,3 +1,11 @@
+## 2026-12-01 — Treat UDPXY descriptor 0 as valid across relay and cleanup paths
+
+- Found a real POSIX descriptor-0 handling defect in UDPXY: select validation already accepts fd 0 and the package initializes optional descriptor slots to -1, but relay, packet I/O, socket helpers and cleanup still used `fd > 0`, bare truthiness or `fd <= 0`.
+- A closed standard-input stream can cause `accept()`, `socket()`, `open()` or `creat()` to return 0. Before this fix, accepted fd 0 could be rejected by assertions and skipped by response/media writes; fd-0 output files could be left unwritten and leaked; multicast fd 0 could avoid refresh/close; and source-file or stats-pipe fd 0 could trip assertions.
+- Added `udpxy_fd_is_present()` with the existing `-1` ownership sentinel, then converted request/relay/status assertions and optional descriptor gates, network/file writes and cleanup, packet file/socket assertions, socket timeout/buffer checks, server-pipe reads, accepted-client cleanup and `udpxrec` refresh checks.
+- Added a GNU89 test and expanded the existing select-fd workflow with Werror/ASan/UBSan execution plus source-contract checks that pin all repaired integration sites and the `-1`-only absence convention. Added every changed source/header/test to both exact workflow path filters. XY-C1 already watches `trunk/user/udpxy/**`.
+- Parent main `805c5e7032eb3a4b4351b2700e08d862c62e51b8`: Process #46567477045, AI docs #46567477178, NVRAM #46567476960, MiniUPnP UDP #46567477070, NFQUEUE #46567476944, select-fd #46567477067 and 802.1x #46567476927 all PASS. Parent XY-C1 #46567476963 is still in Build XY-C1 (TRX and artifact pending); this production-source commit needs its own exact-head host and XY-C1 checks. No full local package/MIPS build or hardware L4 result is claimed.
+
 ## 2026-12-01 — Bound LAN authentication credential-read EINTR retries
 
 - Found an unbounded EINTR loop in `lanauth_read_private_password_file()`: a persistent signal stream could keep the one-shot private password-file read spinning indefinitely instead of failing closed.

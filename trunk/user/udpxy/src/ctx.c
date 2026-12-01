@@ -40,6 +40,7 @@
 #include "udpxy.h"
 #include "util.h"
 #include "mtrace.h"
+#include "udpxy_fd_presence_policy.h"
 
 extern FILE* g_flog;
 extern const char IPv4_ALL[];
@@ -392,7 +393,7 @@ tpstat_read( struct server_ctx* ctx )
     assert( ctx );
 
     readfd = ctx->cpipe[0];
-    assert( readfd > 0 );
+    assert( udpxy_fd_is_present(readfd) );
 
     (void)memset( &ts, 0, sizeof(ts) );
 

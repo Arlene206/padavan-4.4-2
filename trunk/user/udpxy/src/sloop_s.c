@@ -25,6 +25,7 @@
 #include "osdef.h"  /* os-specific definitions */
 #include "udpxy.h"
 #include "udpxy_select_fd_policy.h"
+#include "udpxy_fd_presence_policy.h"
 #include "udpxy_select_eintr_policy.h"
 
 #include "mtrace.h"
@@ -248,7 +249,7 @@ srv_loop( const char* ipaddr, int port,
     TRACE( (void)tmfprintf( g_flog, "Exited server loop [%s]\n", SLOOP_TAG) );
 
     for (i = 0; (size_t)i < nasock; ++i) {
-        if (asock[i].fd > 0) (void) close (asock[i].fd);
+        if (udpxy_fd_is_present(asock[i].fd)) (void) close (asock[i].fd);
     }
     free (asock);
 

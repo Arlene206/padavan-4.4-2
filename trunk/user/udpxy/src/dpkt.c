@@ -34,6 +34,7 @@
 #include "dpkt.h"
 #include "rtp.h"
 #include "udpxy_packet_registry_policy.h"
+#include "udpxy_fd_presence_policy.h"
 #include "util.h"
 #include "mtrace.h"
 
@@ -151,7 +152,7 @@ get_fstream_type( int fd, FILE* log )
      * and beginning of payload segment */
     size_t len = TS_SEG_LEN + RTP_XTHDRLEN;
 
-    assert( (fd > 0) && log );
+    assert( (udpxy_fd_is_present(fd)) && log );
 
     if( NULL == (data = malloc( len )) ) {
         mperror( log, errno, "%s: malloc", __func__ );
@@ -207,7 +208,7 @@ read_ts_file( int fd, char* data, const size_t len, FILE* log )
     u_int bad_frg = 0;
     ssize_t n = -1;
 
-    assert( (fd > 0) && data && len && log);
+    assert( (udpxy_fd_is_present(fd)) && data && len && log);
 
     assert( !buf_overrun( data, len, 0, pkt_len, log ) );
     n = read_buf( fd, data, pkt_len, log );
@@ -240,7 +241,7 @@ read_rtp_file( int fd, char* data, const size_t len, FILE* log )
     u_int frg = 0;
     int rtp_end = 0, rc = 0;
 
-    assert( (fd > 0) && data && len && log);
+    assert( (udpxy_fd_is_present(fd)) && data && len && log);
 
     if (len < RTP_HDR_SIZE)
         return -1;
@@ -331,7 +332,7 @@ read_frecord( int fd, char* data, const size_t len,
     /* off_t where = -1, endmark = -1; */
     ssize_t nrd = -1;
 
-    assert( fd > 0 );
+    assert( udpxy_fd_is_present(fd) );
     assert( data && len );
     assert( stream_type && log );
 
@@ -388,7 +389,7 @@ read_frecord( int fd, char* data, const size_t len,
 static ssize_t
 write_uds_record( int fd, const char* data, size_t len, FILE* log )
 {
-    assert( (fd > 0) && data && len );
+    assert( (udpxy_fd_is_present(fd)) && data && len );
     (void)(data && len && fd);
     (void)tmfprintf( log, "%s: UDS conversion not yet implemented\n",
             __func__ );
@@ -406,7 +407,7 @@ write_rtp2ts( int fd, const char* data, size_t len, FILE* log )
     const int NO_VERIFY = 0;
     int rc = 0;
 
-    assert( (fd > 0) && data && len && log );
+    assert( (udpxy_fd_is_present(fd)) && data && len && log );
 
     rc = RTP_process( &buf, &pldlen, NO_VERIFY, log );
     if( -1 == rc ) return -1;
@@ -567,7 +568,7 @@ read_packet( struct dstream_ctx* spc, int fd, char* buf, size_t len )
     size_t chunk_len = len;
 
     assert( spc && buf && len );
-    assert( fd > 0 );
+    assert( udpxy_fd_is_present(fd) );
 
     /* if *RAW* data specified - read AS IS
      * and exit */
@@ -700,7 +701,7 @@ write_data( const struct dstream_ctx* spc,
     int32_t n_count = -1;
 
     assert( spc && data && len );
-    if( fd <= 0 ) return 0;
+    if( !udpxy_fd_is_present(fd) ) return 0;
 
     if( spc->flags & F_SCATTERED ) {
         n_count = spc->pkt_count;

@@ -61,6 +61,7 @@
 #include "udpxy_multicast_refresh_policy.h"
 #include "udpxy_http_send_policy.h"
 #include "udpxy_client_fork_policy.h"
+#include "udpxy_fd_presence_policy.h"
 #include "udpxy_recv_retry_policy.h"
 
 /* external globals */
@@ -212,7 +213,7 @@ read_command( int sockfd, struct server_ctx *srv)
     size_t  rlen;
     int rc = 0;
 
-    assert( (sockfd > 0) && srv );
+    assert( udpxy_fd_is_present(sockfd) && srv );
 
     TRACE( (void)tmfprintf( g_flog,  "Reading command from socket [%d]\n",
                             sockfd ) );
@@ -319,7 +320,7 @@ send_http_response( int sockfd, int code, const char* reason)
     int msglen;
     int err = 0;
 
-    assert( (sockfd > 0) && code && reason );
+    assert( udpxy_fd_is_present(sockfd) && code && reason );
 
     msg[0] = '\0';
 
@@ -366,7 +367,7 @@ check_mcast_refresh( int msockfd, time_t* last_tm,
     if( NULL != g_uopt.srcfile ) /* reading from file */
         return;
 
-    assert( (msockfd > 0) && last_tm && mifaddr );
+    assert( udpxy_fd_is_present(msockfd) && last_tm && mifaddr );
     now = time(NULL);
     if( (time_t)-1 == now )
         return;
@@ -491,7 +492,7 @@ sync_dsockbuf_len( int ssockfd, int dsockfd )
         return 0;
     }
 
-    assert( ssockfd && dsockfd );
+    assert( udpxy_fd_is_present(ssockfd) && udpxy_fd_is_present(dsockfd) );
 
     rc = get_sendbuf( dsockfd, &curr_sendbuf_len );
     if (0 != rc) return rc;
@@ -580,7 +581,7 @@ relay_traffic( int ssockfd, int dsockfd, struct server_ctx* ctx,
             if( 0 != rc ) break;
         }
 
-        if( dsockfd > 0 ) {
+        if( udpxy_fd_is_present(dsockfd) ) {
             rc = sync_dsockbuf_len( ssockfd, dsockfd );
             if( 0 != rc ) break;
 
@@ -628,7 +629,7 @@ relay_traffic( int ssockfd, int dsockfd, struct server_ctx* ctx,
                     lrcv, nrcv, t_delta, g_flog ) );
         lrcv = nrcv;
 
-        if( dsockfd && (nrcv > 0) ) {
+        if( udpxy_fd_is_present(dsockfd) && (nrcv > 0) ) {
             nsent = write_data( &ds, data, nrcv, dsockfd );
             if( -1 == nsent ) break;
 
@@ -643,7 +644,7 @@ relay_traffic( int ssockfd, int dsockfd, struct server_ctx* ctx,
             lsent = nsent;
         }
 
-        if( (dfilefd > 0) && (nrcv > 0) ) {
+        if( udpxy_fd_is_present(dfilefd) && (nrcv > 0) ) {
             nwr = write_data( &ds, data, nrcv, dfilefd );
             if( -1 == nwr )
                 break;
@@ -697,7 +698,7 @@ udp_relay( int sockfd, struct server_ctx* ctx )
     size_t      rcvbuf_len = 0;
     const struct in_addr *mifaddr;
 
-    assert( (sockfd > 0) && ctx );
+    assert( udpxy_fd_is_present(sockfd) && ctx );
     mifaddr = &(ctx->mcast_inaddr);
 
 
@@ -829,15 +830,15 @@ udp_relay( int sockfd, struct server_ctx* ctx )
 
     } while(0);
 
-    if( msockfd > 0 ) {
+    if( udpxy_fd_is_present(msockfd) ) {
         close_mcast_listener( msockfd, mifaddr, &(s_addr.sin_addr));
     }
-    if( sfilefd > 0 ) {
+    if( udpxy_fd_is_present(sfilefd) ) {
        (void) close( sfilefd );
        TRACE( (void) tmfprintf( g_flog, "Source file [%s] closed\n",
                             g_uopt.srcfile ) );
     }
-    if( dfilefd > 0 ) {
+    if( udpxy_fd_is_present(dfilefd) ) {
        (void) close( dfilefd );
        TRACE( (void) tmfprintf( g_flog, "Dest file [%s] closed\n",
                             dfile_name ) );
@@ -881,7 +882,7 @@ report_status( int sockfd, const struct server_ctx* ctx, int options )
     enum {BLOCKING = 0, NON_BLOCKING = 1};
     enum {BYTES_HDR = 4096, BYTES_PER_CLI = 512};
 
-    assert( (sockfd > 0) && ctx );
+    assert( udpxy_fd_is_present(sockfd) && ctx );
 
     bufsz = BYTES_HDR;
     for (i = 0; i < ctx->clmax; ++i) {
@@ -950,7 +951,7 @@ process_command( int new_sockfd, struct server_ctx* ctx )
     const int STAT_OPTIONS = 0;
     const int RESTART_OPTIONS = MSO_SKIP_CLIENTS | MSO_RESTART;
 
-    assert( (new_sockfd > 0) && ctx );
+    assert( udpxy_fd_is_present(new_sockfd) && ctx );
 
     if( 0 == strncmp( ctx->rq.cmd, CMD_UDP, sizeof(ctx->rq.cmd) ) ||
         0 == strncmp( ctx->rq.cmd, CMD_RTP, sizeof(ctx->rq.cmd) ) ) {

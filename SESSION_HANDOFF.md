@@ -2,41 +2,44 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; parent main before the current LAN authentication credential-read slice: `1595ec5eca0e2253c52d58e6e766d146c4a865d2`.
+- Repository: `Arlene206/padavan-4.4-2`; main before the current UDPXY fd-0 compatibility slice: `805c5e7032eb3a4b4351b2700e08d862c62e51b8`.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and untouched.
-- Startup recovery and handoff contract recovery are complete. Continue on main with atomic commits; no branches, PRs or force pushes.
-- Current parent commit bounded shared `waitfor()` descriptors before `FD_SET`; exact-head Process inventory #46566913278 and AI handoff #46566912969 both passed. XY-C1 #46566913067 was still in progress at last poll.
+- Startup protocol and handoff recovery are complete. Continue on `main` with complete-tree atomic commits; no side branches, PRs or force pushes.
+- Parent exact-head Actions on `805c5e7032eb3a4b4351b2700e08d862c62e51b8`: Process lifecycle inventory #46567477045 PASS; AI handoff #46567477178 PASS; NVRAM audit #46567476960 PASS; MiniUPnP UDP datagram #46567477070, NFQUEUE SSDP #46567476944 and select bounds #46567477067 PASS; 802.1x event-loop safety #46567476927 PASS.
+- Parent XY-C1 run #46567476963 remains IN_PROGRESS in Build XY-C1 (job #142369970052); TRX verification and artifact upload are pending. Do not claim L3 until all required exact-source stages pass.
 
-## Active task
+## Active task — UDPXY fd 0 presence and cleanup
 
-- **Bound LAN authentication private-password-file read interruptions:** `lanauth_read_private_password_file()` previously retried `read()` on EINTR without a limit. Continuous signals could cause an indefinite startup spin.
-- This slice adds an eight-retry consecutive EINTR limit; a successful read resets the counter. Exhaustion preserves EINTR, follows the existing verified-inode consume path and clears the password buffer.
-- Added a read fault-injection seam and two regressions: transient interruption succeeds on the second call; persistent interruption stops after exactly nine calls, returns EINTR, clears all password bytes and consumes the opened one-shot credential file.
-- Updated the Process lifecycle workflow contract to require the bounded retry, test seam and both regression cases. Existing workflow test command uses GNU89, Werror, ASan and UBSan; existing push/PR path filters already include `trunk/user/lanauth/src/**`.
+- Found descriptor-presence inconsistencies in the UDPXY package. The package consistently uses `-1` as its absent/unowned sentinel and its select policy already treats fd 0 as valid, but several call sites used `fd > 0`, descriptor truthiness or `fd <= 0`.
+- Consequences include accepted client sockets returning descriptor 0 being blocked by debug assertions and skipped by the initial response/media-write path; a destination file opened as fd 0 is never written or closed; multicast socket fd 0 is not refreshed/closed; and source-file/pipe fd 0 is rejected by assertions or silently ignored.
+- Introduced `udpxy_fd_is_present(fd)` with the package's actual invariant (`fd >= 0`; `-1` means absent). Applied it to UDPXY request/relay/status assertions and gates, destination writes, file and multicast cleanup, socket timeout/buffer helpers, packet file/socket I/O, server stats pipe reads, select/pselect accepted-socket cleanup and the `udpxrec` refresh assertion.
+- Added a GNU89 descriptor policy regression for `-1`, 0, positive descriptors and upper-range integers. Extended the existing UDPXY select-fd workflow to compile it with Werror/ASan/UBSan and to include every changed product source in its exact push/PR filters. Extended the existing source contract to require policy use at all affected call sites and reject reintroduction of fd-positive/zero-truthiness gates.
+- The current source commit's dedicated UDPXY select-fd, AI handoff and XY-C1 checks are pending at creation. No local full UDPXY package or MIPS firmware build is claimed.
 
 ## Verification boundary
 
-- No local checkout/build is available in this connector session; no local C run or full firmware build is claimed.
-- Parent exact-head Process inventory #46566913278: PASS; AI handoff docs #46566912969: PASS; XY-C1 #46566913067: IN_PROGRESS at the previous poll. The XY build has production changes from the parent `waitfor()` source commit, so require cross-build, Build XY-C1, TRX verification and artifact upload to complete successfully before claiming L3.
-- New LAN authentication host regression, source contract, AI handoff and XY-C1 require exact-head results for this source SHA. No physical-router L4 validation is claimed.
-- Prior completed work remains closed absent new failing evidence: FRP rollback preflight (#46563667442 PASS); QMI USB credential write/unlink host tests (#46565042381 PASS) and QMI production Build/TRX/artifact on `d3fe7ab511acbb804008e22d7a40f1d52d773211` (artifact #15447673291); NVRAM migration audit #46566913007 PASS; VSFTPD pin-before-open #46566453258 PASS.
+- Parent SHA `805c5e7032eb3a4b4351b2700e08d862c62e51b8`: Process inventory #46567477045 PASS, AI handoff #46567477178 PASS, NVRAM audit #46567476960 PASS, MiniUPnP UDP #46567477070 PASS, MiniUPnP NFQUEUE #46567476944 PASS, MiniUPnP select descriptors #46567477067 PASS and 802.1x event-loop #46567476927 PASS.
+- Parent XY-C1 #46567476963 is still building; Build XY-C1 active, TRX check/artifact upload pending. This production-source descendant requires a new exact-head XY-C1 Build/TRX/artifact run.
+- Ancestor shared waitfor descriptor guard commit `1595ec5eca0e2253c52d58e6e766d146c4a865d2`: Process #46566913337 PASS and AI #46566912969 PASS; XY-C1 #46566913067 was still in progress at last poll. This evidence remains tied to that ancestor.
+- LAN-auth bounded read-EINTR commit `805c5e7032eb3a4b4351b2700e08d862c62e51b8`: Process and AI handoff checks pass on this parent, but parent XY-C1 remains pending as above.
+- No physical-router L4 validation is claimed.
 
-## Exact first action for the next GPT
+## Exact first actions for the next GPT
 
-1. Refresh live main and inspect exact-head Process lifecycle regression, AI handoff documentation and XY-C1 Actions for the LAN-auth read retry commit. The Process workflow must compile/run both new injected EINTR cases under GNU89/Werror/ASan/UBSan and pass the embedded source contract.
-2. Require XY-C1 Build, TRX verification and artifact upload on the exact production source SHA before recording L3. If parent XY-C1 #46566913067 has finished, record its exact result separately; do not transfer its status to this descendant SHA.
-3. If any check fails, inspect that run's exact job log and repair the concrete failure. If pending, continue a separate userland stability/security fix rather than waiting.
+1. Refresh live `main` and inspect the exact-head `UDPXY select descriptor bounds regression` run, including the fd-0 policy executable and Python integration contract. If it fails, inspect the causal job log and fix the specific failing assertion or build.
+2. Inspect exact-head AI handoff and XY-C1 Actions for the fd-0 source commit. Require Build XY-C1, TRX verification and artifact upload on the same production SHA before claiming L3; do not transfer the in-progress result from parent `805c5e7032eb3a4b4351b2700e08d862c62e51b8`.
+3. While XY-C1 is pending, continue a separate evidence-backed source-level stability/security issue; do not repeat the closed fd-0 and shared `waitfor()` work absent new regression evidence.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. Relevant exact-head Actions changing from PENDING to PASS/FAIL are checkpoint information. If all checkpoint facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
+The checkpoint is mandatory; a documentation edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A meaningful exact-head Actions state transition from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
 
 ## Operating constraints
 
-- For each logical change: source change, regression, required validation, then one atomic Git tree/commit parented to refreshed main; update with force:false and expected_sha.
-- Multi-file changes must share one complete Git tree and commit; never publish per-file intermediate commits.
-- Preserve security, architecture, compatibility and required tests. Never infer PASS from PENDING or skipped work.
+- For each logical change: source fix, regression, necessary validation, then one complete Git tree and one atomic commit parented to refreshed `main`; update with `force:false` and `expected_sha`.
+- Multi-file changes must share that one complete tree/commit. Never publish per-file intermediate commits.
+- Keep security, architecture, compatibility and required tests intact. Never infer PASS from PENDING, skipped stages or a different SHA.
 
 # Cross-session execution mandate
 
-Continue implementation across GPT conversations. For each logical change, create all blobs, one complete Git tree and one atomic main commit parented to live main; update main with a non-forced compare-and-swap. Before context exhaustion, finish a safe slice, verify exact-SHA Actions and leave the next GPT a precise first action. Do not ask the user what to do next.
+Continue implementation across GPT conversations. For every logical change, prepare all blobs, one complete Git tree and one atomic main commit; update main non-forced using a compare-and-swap. Before context exhaustion, finish a safe slice, inspect exact-SHA Actions and leave a precise next action. Do not ask the user what to do next.
