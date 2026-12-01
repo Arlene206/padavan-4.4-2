@@ -23,20 +23,20 @@
 
 - `wg-quick.sh:set_config()` now stages the complete stripped configuration inside a PID-scoped directory created with exclusive `mkdir`, under `umask 077`, enforcing directory mode 0700 and file mode 0600. Its exact-head host regression #46585986787 PASS on source SHA `61aa7b567144313495034f07230de2a0d2a884ff`; the earlier test-only false positive #46585772773 is superseded.
 - Independent production review of `trunk/user/wireguard/wireguard.sh` found that startup required and called `mktemp` to stage `PrivateKey`, but `trunk/configs/boards/busybox.config` explicitly disables `CONFIG_MKTEMP`. On this firmware target the helper is absent, so WireGuard startup would fail at command preflight. The launcher now uses the same exclusive PID-scoped private-directory strategy, with 0700 directory, 0600 key file and cleanup of both file and directory; it no longer depends on `mktemp`.
-- A second host regression extracts and executes the real launcher helper, plants a symlink in the first candidate slot, verifies 0700/0600 permissions, safe collision handling and cleanup, then confirms all 32 occupied slots fail closed without altering the victim. Its first run #46586340641 exposed that the candidate path accidentally omitted the PID expansion; the production helper now uses the intended `$` PID component, and the exact-head regression must be rerun. The dedicated WireGuard workflow covers both launchers and both regressions; XY-C1 now watches both production scripts.
+- A second host regression extracts and executes the real launcher helper, plants a symlink in the first candidate slot, verifies 0700/0600 permissions, safe collision handling and cleanup, then confirms all 32 occupied slots fail closed without altering the victim. Its first run #46586340641 exposed that the candidate path accidentally omitted the PID expansion; the production helper now uses the exact process-ID expansion. The later host run passed its staging tests, but the broader Process lifecycle fixture still assumed the old mktemp shim. The dedicated WireGuard workflow covers both launchers and both regressions; XY-C1 now watches both production scripts.
 
 
 ## Verification boundary
 
-- WireGuard wg-quick private-config regression #46585986787 PASS on exact SHA `61aa7b567144313495034f07230de2a0d2a884ff`.
-- WireGuard host workflow #46586340641 on `8b8d26920fd211cc6a180c01b9aef344e3188e9e` FAILED in the launcher regression after the first wg-quick regression passed. The candidate path lost one literal dollar during string replacement (`$.` instead of PID `$$`); this follow-up now writes the exact `$$` token and must be rerun.
-- On `8b8d26920fd211cc6a180c01b9aef344e3188e9e`, Process inventory #46586340521 PASS and AI handoff docs #46586340736 PASS. XY-C1 #46586340564 was IN_PROGRESS at last observation; require Build, TRX verification and artifact upload on the corrected source SHA before claiming L3.
-- IGMPproxy patched upstream production compile and sanitizer helper coverage passed in #46584612451 on product-source SHA `66936d135407f8c03bdcbdcc4fce07db37756472`. The newer XY-C1 run must be checked for the integrated source set.
+- Exact source SHA `8a7a1692ea5be220384592885bf81279e49d5dbd`: WireGuard private staging #46586639231 PASS; Process lifecycle inventory #46586639324 PASS; AI handoff #46586639402 PASS.
+- Process inventory/fail-closed regression #46586639411 FAILED only in its WireGuard lifecycle shell fixture: production now creates the key using exclusive `mkdir`, but the fixture still intercepted `mktemp` to record the temporary key path. The fixture is updated in this follow-up to observe the private directory allocation instead; production source is unchanged for this repair.
+- XY-C1 #46586639335 remained IN_PROGRESS at last observation, with Build active and TRX/artifact pending. Require Build, TRX verification and artifact upload on the resulting source SHA before claiming L3.
+- IGMPproxy patched upstream production compile #46584612451 PASS on source SHA `66936d135407f8c03bdcbdcc4fce07db37756472`; newer exact-head XY-C1 remains the L3 gate.
 - No WireGuard tunnel runtime, router runtime or hardware L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and inspect exact-SHA WireGuard private-config regression, PID-scoped launcher compatibility regression, Process inventory, AI docs and XY-C1 Actions for the corrected commit.
+1. Refresh live `main` and inspect exact-SHA WireGuard host and Process fail-closed regressions after the lifecycle fixture update, plus AI docs and XY-C1.
 2. If the launcher regression fails, inspect its exact job log. If XY-C1 fails, diagnose the target build log; require Build, TRX verification and artifact upload before claiming L3.
 3. Continue another independent userland stability/security fix while checks are pending; do not wait on Actions.
 

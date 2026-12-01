@@ -136,11 +136,17 @@ printf 'logger %s\n' "$*" >> "$WG_TEST_EVENTS"
 exit 0
 STUB
 
-cat > "$bin/mktemp" <<'STUB'
+cat > "$bin/mkdir" <<'STUB'
 #!/bin/sh
-path=$(/usr/bin/mktemp "$@") || exit $?
-printf '%s\n' "$path" > "$WG_TEST_KEY_PATH"
-printf '%s\n' "$path"
+case "$1" in
+	/tmp/wireguard-privatekey.*)
+		/bin/mkdir "$@" || exit $?
+		printf '%s/privatekey\n' "$1" > "$WG_TEST_KEY_PATH"
+		;;
+	*)
+		exec /bin/mkdir "$@"
+		;;
+esac
 STUB
 
 chmod 755 "$bin/"*

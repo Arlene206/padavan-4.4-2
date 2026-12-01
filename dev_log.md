@@ -1,3 +1,9 @@
+## 2026-12-01 — Update WireGuard lifecycle fixture for mkdir-based key staging
+
+- Process run #46586639411 failed at `wireguard_lifecycle.sh`: the production launcher had moved private-key staging from `mktemp` to a private directory allocated with `mkdir`, but the legacy lifecycle fixture still stubbed `mktemp` to capture the key path. This was a stale test harness, not a runtime source regression.
+- Replaced the old mktemp stub with a narrow mkdir shim that records the candidate's `privatekey` child while delegating all other mkdir calls to `/bin/mkdir`. Existing lifecycle assertions continue to verify the file is removed after successful use and every rollback path.
+- Exact parent SHA `8a7a1692ea5be220384592885bf81279e49d5dbd`: WireGuard host #46586639231, Process inventory #46586639324 and AI docs #46586639402 PASS; Process umbrella #46586639411 failed at the stale lifecycle fixture; XY-C1 #46586639335 was IN_PROGRESS. Rerun on this follow-up SHA required.
+
 ## 2026-12-01 — Remove unavailable mktemp dependency from WireGuard launcher
 
 - `trunk/user/wireguard/wireguard.sh` required `mktemp` and invoked it to stage the private key, but the XY-C1 BusyBox board config has `# CONFIG_MKTEMP is not set`. This makes the configured target's WireGuard startup fail its required-command preflight when no external implementation is installed.
