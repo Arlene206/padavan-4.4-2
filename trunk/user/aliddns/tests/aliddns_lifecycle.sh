@@ -358,12 +358,12 @@ if aliddns_restart_lock_write "$HARDLINK_LOCK" 19; then
 else
 	lock_status=$?
 fi
-[ "$lock_status" -ne 0 ] &&
-	[ "$(command cat "$HARDLINK_TARGET")" = protected ] &&
-	[ "$(stat -c '%h' "$HARDLINK_TARGET")" = 2 ] || {
-	echo "hard-linked retry lock was changed or its victim was modified" >&2
+HARDLINK_CONTENT=$(command cat "$HARDLINK_TARGET")
+HARDLINK_LINKS=$(stat -c '%h' "$HARDLINK_TARGET")
+if [ "$lock_status" -eq 0 ] || [ "$HARDLINK_CONTENT" != protected ] || [ "$HARDLINK_LINKS" != 2 ]; then
+	echo "hard-link retry-lock regression failed: writer_status=$lock_status content='$HARDLINK_CONTENT' links='$HARDLINK_LINKS' owner=$(stat -c '%u' "$HARDLINK_TARGET") uid=$(id -u)" >&2
 	exit 1
-}
+fi
 ALIDDNS_RELOCK_PATH="$TEST_DIR/restart-lock"
 printf '%s\n' 19 > "$ALIDDNS_RELOCK_PATH"
 rm() { return 69; }
