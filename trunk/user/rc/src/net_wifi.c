@@ -3143,8 +3143,15 @@ control_guest_rt(int guest_on, int manual)
 			   ap_mode_status);
 		wireless_guest_isolation_status_record(&control_status,
 			"verify AP/router mode for iNIC guest bridge", ap_mode_status);
-		if (guest_on)
+		if (guest_on) {
+			/*
+			 * Without a verified bridge layout, do not leave a possibly
+			 * active guest VIF attached to either candidate LAN port.
+			 */
+			wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,
+						   IFNAME_INIC_GUEST_VLAN, &control_status);
 			return wireless_guest_isolation_control_result(0, &control_status);
+		}
 	}
 #endif
 	if (guest_on) {

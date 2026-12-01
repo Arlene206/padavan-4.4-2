@@ -222,7 +222,12 @@ assert "const char *ifname_ap = wireless_guest_rt_interface_ifname();" in rt_con
 assert "bridge_ifname = wireless_guest_rt_bridge_ifname(is_ap_mode);" in rt_control
 rt_control_compact = "".join(rt_control.split())
 assert "if(ap_mode_known){operation_status=br_add_del_if(IFNAME_BR,bridge_ifname,0);" in rt_control_compact
-assert "wireless_guest_ap_rollback(ifname_ap,IFNAME_2G_GUEST,IFNAME_INIC_GUEST_VLAN,&control_status);" in rt_control_compact
+dual_port_cleanup = "wireless_guest_ap_rollback(ifname_ap,IFNAME_2G_GUEST,IFNAME_INIC_GUEST_VLAN,&control_status);"
+assert rt_control_compact.count(dual_port_cleanup) == 2
+mode_error_pos = rt_control.index("if (ap_mode_status != 0)")
+mode_cleanup_pos = rt_control.index("wireless_guest_ap_rollback(ifname_ap, IFNAME_2G_GUEST,", mode_error_pos)
+mode_return_pos = rt_control.index("return wireless_guest_isolation_control_result(0, &control_status);", mode_cleanup_pos)
+assert mode_error_pos < mode_cleanup_pos < mode_return_pos
 assert "wireless_guest_rt_ap_rollback(&status)" in boot_rollback
 assert "restart_guest_lan_isolation()" in boot_rollback
 rt_bridge = function_body(wifi, "static const char *\nwireless_guest_rt_bridge_ifname(int is_ap_mode)")
