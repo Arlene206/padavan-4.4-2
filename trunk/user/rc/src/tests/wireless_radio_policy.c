@@ -102,6 +102,36 @@ test_apcli_wisp_config_fails_closed(void)
 }
 
 static int
+test_apcli_wisp_bridge_membership_fails_closed(void)
+{
+	int attach_to_lan = 0;
+
+	/* Non-WISP AP-clients do not depend on the router-mode read. */
+	if (wireless_apcli_bridge_attach_status(0, EIO, 0, &attach_to_lan) != 0 ||
+	    !attach_to_lan)
+		return 1;
+	if (wireless_apcli_bridge_attach_status(0, 0, 0, &attach_to_lan) != 0 ||
+	    !attach_to_lan)
+		return 1;
+
+	/* WISP is attached only when AP/bridge mode was positively verified. */
+	if (wireless_apcli_bridge_attach_status(1, 0, 1, &attach_to_lan) != 0 ||
+	    !attach_to_lan)
+		return 1;
+	if (wireless_apcli_bridge_attach_status(1, 0, 0, &attach_to_lan) != 0 ||
+	    attach_to_lan)
+		return 1;
+	attach_to_lan = 1;
+	if (wireless_apcli_bridge_attach_status(1, EIO, 1, &attach_to_lan) != EIO ||
+	    attach_to_lan)
+		return 1;
+	if (wireless_apcli_bridge_attach_status(1, EACCES, 0, &attach_to_lan) != EACCES ||
+	    attach_to_lan)
+		return 1;
+	return wireless_apcli_bridge_attach_status(1, 0, 1, NULL) != EINVAL;
+}
+
+static int
 test_wds_config_defaults_and_checked_count_validation(void)
 {
 	int count = -1;
@@ -847,6 +877,7 @@ main(void)
 {
 	if (test_apcli_rollback_attempts_both_steps_and_preserves_primary_error() ||
 	    test_apcli_wisp_config_fails_closed() ||
+	    test_apcli_wisp_bridge_membership_fails_closed() ||
 	    test_wds_config_defaults_and_checked_count_validation() ||
 	    test_radio_state_transition_reads_state_before_power() ||
 	    test_radio_state_transition_restores_previous_power_after_publish_failure() ||

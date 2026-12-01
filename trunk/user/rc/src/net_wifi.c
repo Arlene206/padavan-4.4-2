@@ -1908,6 +1908,8 @@ start_wifi_apcli_wl(int radio_on)
 	int i_mode_x = 0, mode_status;
 	int ssid_configured = 0, is_wisp = 0, config_status;
 	int sta_auto = 0, sta_auto_status;
+	int is_ap_mode = 0, ap_mode_status = 0;
+	int bridge_attach_to_lan = 0, bridge_attach_status;
 
 	mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
 	if (mode_status != 0) {
@@ -1931,6 +1933,19 @@ start_wifi_apcli_wl(int radio_on)
 	}
 
 	if (radio_on && (i_mode_x == 3 || i_mode_x == 4) && ssid_configured) {
+		/* A WISP AP-client is a WAN uplink; unknown router mode is not
+		 * proof that attaching it to the LAN bridge is safe. */
+		if (is_wisp)
+			ap_mode_status = get_ap_mode_status(&is_ap_mode);
+		bridge_attach_status = wireless_apcli_bridge_attach_status(
+			is_wisp, ap_mode_status, is_ap_mode, &bridge_attach_to_lan);
+		if (bridge_attach_status != 0) {
+			errno = bridge_attach_status;
+			logmessage(LOGNAME,
+				   "5GHz AP-client startup deferred: cannot verify AP/router mode for WISP bridge membership (status=%d)",
+				   bridge_attach_status);
+			return wireless_apcli_start_fail(ifname_apcli, 1, -bridge_attach_status);
+		}
 		sta_auto_status = wireless_nvram_get_int_status("wl_sta_auto", &sta_auto);
 		if (sta_auto_status != 0) {
 			errno = sta_auto_status;
@@ -1942,7 +1957,7 @@ start_wifi_apcli_wl(int radio_on)
 		if (!wif_control_success(ifname_apcli, 1))
 			return wireless_apcli_start_fail(ifname_apcli, 1, -EIO);
 		wireless_bridge_membership_record(
-			&all_started, ifname_apcli, !is_wisp || get_ap_mode());
+			&all_started, ifname_apcli, bridge_attach_to_lan);
 		if (!all_started)
 			return wireless_apcli_start_fail(ifname_apcli, 1, -EIO);
 		if (sta_auto)
@@ -1983,6 +1998,8 @@ start_wifi_apcli_rt(int radio_on)
 	int ssid_configured = 0, is_wisp = 0, config_status;
 #if !defined(USE_RT3352_MII)
 	int sta_auto = 0, sta_auto_status;
+	int is_ap_mode = 0, ap_mode_status = 0;
+	int bridge_attach_to_lan = 0, bridge_attach_status;
 #endif
 	int bridge_managed;
 
@@ -2014,6 +2031,19 @@ start_wifi_apcli_rt(int radio_on)
 
 	if (radio_on && (i_mode_x == 3 || i_mode_x == 4) && ssid_configured) {
 #if !defined(USE_RT3352_MII)
+		/* A WISP AP-client is a WAN uplink; only bridge it after a
+		 * successful mode read proves the device is in AP/bridge mode. */
+		if (is_wisp)
+			ap_mode_status = get_ap_mode_status(&is_ap_mode);
+		bridge_attach_status = wireless_apcli_bridge_attach_status(
+			is_wisp, ap_mode_status, is_ap_mode, &bridge_attach_to_lan);
+		if (bridge_attach_status != 0) {
+			errno = bridge_attach_status;
+			logmessage(LOGNAME,
+				   "2.4GHz AP-client startup deferred: cannot verify AP/router mode for WISP bridge membership (status=%d)",
+				   bridge_attach_status);
+			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -bridge_attach_status);
+		}
 		sta_auto_status = wireless_nvram_get_int_status("rt_sta_auto", &sta_auto);
 		if (sta_auto_status != 0) {
 			errno = sta_auto_status;
@@ -2027,7 +2057,7 @@ start_wifi_apcli_rt(int radio_on)
 			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -EIO);
 #if !defined(USE_RT3352_MII)
 		wireless_bridge_membership_record(
-			&all_started, ifname_apcli, !is_wisp || get_ap_mode());
+			&all_started, ifname_apcli, bridge_attach_to_lan);
 		if (!all_started)
 			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -EIO);
 		if (sta_auto)

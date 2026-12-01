@@ -670,7 +670,32 @@ jobs:
                           f"{name}: failed interface-up may still reach {effect}"
                       )
 
-          # On RT3352 MII, the iNIC health monitor is part of radio readiness.
+          # A WISP AP-client is a WAN uplink in router mode. Unknown mode must
+          # never be coerced to the legacy AP fallback for bridge membership.
+          assert "wireless_apcli_bridge_attach_status" in notification_policy
+          assert "test_apcli_wisp_bridge_membership_fails_closed" in notification_test
+          for signature, rollback_call in (
+              ("start_wifi_apcli_wl(int radio_on)",
+               "return wireless_apcli_start_fail(ifname_apcli, 1, -bridge_attach_status);"),
+              ("start_wifi_apcli_rt(int radio_on)",
+               "return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -bridge_attach_status);"),
+          ):
+              body = function_body(source, signature)
+              compact = "".join(body.split())
+              mode_read = "get_ap_mode_status(&is_ap_mode)"
+              resolve = "wireless_apcli_bridge_attach_status(is_wisp,ap_mode_status,is_ap_mode,&bridge_attach_to_lan)"
+              failure_log = "cannot verify AP/router mode for WISP bridge membership"
+              ifup = "if (!wif_control_success(ifname_apcli, 1))"
+              bridge_add = "wireless_bridge_membership_record(&all_started, ifname_apcli, bridge_attach_to_lan);"
+              assert "get_ap_mode()" not in body, f"{signature}: legacy AP fallback is unsafe for WISP"
+              assert mode_read in compact and resolve in compact
+              assert failure_log in body and rollback_call in body
+              assert body.index(mode_read) < body.index("wireless_apcli_bridge_attach_status(")
+              assert body.index("wireless_apcli_bridge_attach_status(") < body.index(failure_log)
+              assert body.index(failure_log) < body.index(rollback_call) < body.index(ifup)
+              assert bridge_add in compact
+              assert body.index(ifup) < compact.index(bridge_add)
+          \n          # On RT3352 MII, the iNIC health monitor is part of radio readiness.
           # Preserve its launch error rather than logging and returning success.
           inic_ap_start = function_body(source, "start_wifi_ap_rt(int radio_on)")
           monitor_gate = "if (inic_enabled) {"

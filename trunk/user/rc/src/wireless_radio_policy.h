@@ -470,4 +470,27 @@ wireless_apcli_start_config_status(int ssid_status, int ssid_present,
 	return 0;
 }
 
+/*
+ * A WISP AP-client is a WAN uplink in router mode. Do not add it to the LAN
+ * bridge unless a successful AP/router-mode read explicitly permits it.
+ * Non-WISP AP-clients retain their normal LAN bridge membership and do not
+ * need an AP/router-mode read.
+ */
+static inline int
+wireless_apcli_bridge_attach_status(int is_wisp, int ap_mode_status,
+				    int is_ap_mode, int *attach_to_lan)
+{
+	if (!attach_to_lan)
+		return EINVAL;
+	*attach_to_lan = 0;
+	if (!is_wisp) {
+		*attach_to_lan = 1;
+		return 0;
+	}
+	if (ap_mode_status != 0)
+		return ap_mode_status;
+	*attach_to_lan = !!is_ap_mode;
+	return 0;
+}
+
 #endif /* WIRELESS_RADIO_POLICY_H */
