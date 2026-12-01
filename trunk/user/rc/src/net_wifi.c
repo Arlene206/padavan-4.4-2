@@ -969,9 +969,20 @@ static inline int
 wif_control_m2u(int is_aband, const char *wifname)
 {
 #if !defined(USE_IGMP_SNOOP)
-	int i_m2u = nvram_wlan_get_int(is_aband, "IgmpSnEnable");
+	const char *nvram_key = is_aband ? "wl_IgmpSnEnable" : "rt_IgmpSnEnable";
+	int i_m2u = 0;
+	int read_status;
 
-	return brport_set_m2u(wifname, i_m2u);
+	read_status = wireless_nvram_get_int_status(nvram_key, &i_m2u);
+	if (read_status != 0) {
+		errno = read_status;
+		logmessage(LOGNAME,
+			   "cannot read %s multicast-to-unicast setting (status=%d)",
+			   is_aband ? "5GHz" : "2.4GHz", read_status);
+		return -read_status;
+	}
+
+	return brport_set_m2u(wifname, !!i_m2u);
 #else
 	return 0;
 #endif

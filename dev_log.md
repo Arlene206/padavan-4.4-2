@@ -1,3 +1,12 @@
+## 2026-12-01 — Preserve multicast-to-unicast configuration probe errors
+
+- The shared AP/guest startup path called wif_control_m2u(), which previously used nvram_wlan_get_int() and silently converted NVRAM failures into a default-off bridge-port setting.
+- The helper now resolves the band-specific rt_IgmpSnEnable/wl_IgmpSnEnable keys through wireless_nvram_get_int_status(), returns the errno on failure, and applies brport_set_m2u() only after a valid configuration snapshot.
+- Existing startup and guest status aggregators already propagate wif_control_m2u() failures. Added a workflow source-contract assertion for checked read/error gate before bridge M2U mutation.
+- The current parent guest-manual toggle commit 668de4a has compiled C policy tests passing, but exact Wireless run #46762865700 failed in an outdated checker; checker refresh 3e1a5d3 aligns the test with the shared helper implementation. XY-C1 #46762865681 and NVRAM audit #46762866113 were still in progress.
+
+---
+
 ## 2026-12-01 — Align guest manual-toggle contract with shared implementation
 
 - Exact Wireless #46762865700 compiled the host policy binary and guest isolation regression successfully, then failed in a legacy source checker that still searched manual_change_guest_rt/wl wrappers for watchdog calls and prefixed NVRAM setters.

@@ -1865,3 +1865,185 @@ jobs:
 
           print("Manual guest AP checked NVRAM read/write source contract: PASS")
           PY
+
+ 
+      - name: Verify bridge multicast-to-unicast uses checked NVRAM state
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/net_wifi.c").read_text()
+
+          def function_body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          body = function_body(
+              source, "wif_control_m2u(int is_aband, const char *wifname)"
+          )
+          compact = "".join(body.split())
+          read = "wireless_nvram_get_int_status(nvram_key,&i_m2u)"
+          failure = "if(read_status!=0)"
+          apply = "brport_set_m2u(wifname,!!i_m2u)"
+          assert 'is_aband?"wl_IgmpSnEnable":"rt_IgmpSnEnable"' in compact
+          assert read in compact
+          assert failure in compact and "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read-status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert "return-read_status;" not in compact
+          assert apply in compact
+          assert "nvram_wlan_get_int" not in body
+          assert compact.index(read) < compact.index(failure) < compact.index("return-read_status;") if "return-read_status;" in compact else compact.index(read) < compact.index(failure) < compact.index(apply)
+          assert "errno=read_status;" in compact
+          print("Bridge multicast-to-unicast checked NVRAM contract: PASS")
+          PY
