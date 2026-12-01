@@ -1263,7 +1263,7 @@ adbyby_publish_wan_dnsmasq_fragment()
 	[ -f "$PROG_PATH/adhost.conf" ] && [ ! -L "$PROG_PATH/adhost.conf" ] || return 1
 	adbyby_dnsmasq_output_is_replaceable "$WAN_FILE" || return 1
 	adbyby_wan_stage_dir=$(mktemp -d "$ADBYBY_DNSMASQ_AD_DIR/.adbyby-config.XXXXXX") || return 1
-	if ! awk '!/^$/&&!/^#/{printf("ipset=/%s/'"'"'\"adbyby_wan\"'"'"'\\n",$0)}' "$PROG_PATH/adhost.conf" > "$adbyby_wan_stage_dir/03-adbyby-ipset.conf"; then
+if ! awk '!/^$/&&!/^#/{printf("ipset=/%s/'"adbyby_wan"'\n",$0)}' "$PROG_PATH/adhost.conf" > "$adbyby_wan_stage_dir/03-adbyby-ipset.conf"; then
 		adbyby_discard_dnsmasq_stage "$adbyby_wan_stage_dir" || logger -t "adbyby" "无法清理WAN规则暂存目录。"
 		return 1
 	fi
