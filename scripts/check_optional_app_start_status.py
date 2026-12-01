@@ -842,7 +842,10 @@ exit 0
         pidof_count.write_text("0")
 
         log.write_text("")
-        env["MOCK_PIDOF_RUNNING_AT"] = "12"
+        # The stubborn-process rollback uses the same post-readiness snapshot
+        # boundary as the late-child case: make PID 123 visible on call 11 so
+        # TERM and KILL exercise the same captured PID/start-time tuple.
+        env["MOCK_PIDOF_RUNNING_AT"] = "11"
         env["MOCK_STOP_STATUS"] = "0"
         env["MOCK_TERM_STATE"] = "running"
         env["MOCK_KILL_STATE"] = "running"

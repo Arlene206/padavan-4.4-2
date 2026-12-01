@@ -1,3 +1,11 @@
+## 2026-12-01 — Align stubborn-process rollback fixture with PID snapshot boundary
+
+- Exact Process run #46728482808 on `232a38c4960d4b13ea0eb44af128c50641ea7fb3` progressed past the late-child ABSENT assertion fixed in its parent, then failed in the subsequent stubborn-process rollback assertion (expected incomplete rollback log).
+- The stubborn-process case still scheduled the synthetic process on pidof call 12. Calls 1–2 perform the initial process-state probe/post-scan; calls 3–10 are four readiness probes with post-scans. The child must be present on call 11 to be captured and identity-checked before TERM/KILL.
+- Move the second trigger to call 11. The regression continues to assert TERM then KILL against PID 123 and an incomplete rollback while the stubborn process remains RUNNING. Exact-head Process rerun pending; production firmware inputs unchanged and existing XY-C1 Build/TRX/artifact evidence remains bound to SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474`.
+
+---
+
 ## 2026-12-01 — Correct SCUT late-child appearance boundary in lifecycle regression
 
 - Exact SHA `f578507f20442960c937b81d2d7c8f7b99e6280b`: AI docs #46727823816, SCUT watchdog #46727297597 and legacy-wrapper #46727297165 passed; Process umbrella #46727823499 failed at the SCUT late-child rollback ABSENT assertion. The prior attempt to reset TERM/KILL mock outcomes did not fix it.

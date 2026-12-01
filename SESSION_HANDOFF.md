@@ -120,13 +120,13 @@
 
 ## Active task
 
-### P1 — Verify SCUTClient late-child rollback at the correct PID snapshot boundary
+### P1 — Close SCUTClient rollback fixture PID-snapshot timing in all scenarios
 
-- Production SCUTClient stop logic and the shared PID/start-time identity helper are unchanged. Exact-main SCUT watchdog #46727297597, legacy-wrapper #46727297165 and AI handoff #46727296996 passed on `59330344bf90c3404f2d4363d3e3685ca1f1f41e`.
-- Process umbrella #46727296771 and its test-only descendant #46727823499 both failed at the late-child rollback assertion in `check_scutclient()`. The attempted signal-state reset in parent `f578507f20442960c937b81d2d7c8f7b99e6280b` did not address the cause.
-- Root cause: the late-child fixture scheduled appearance at pidof call 12. Calls 1–2 are the initial process-state probe and its post-scan; the four readiness probes consume calls 3–10; rollback's `pl_process_snapshot()` begins at call 11. Call 11 therefore returned ABSENT, and the helper entered its fail-closed pidof-miss verification at call 12, where the synthetic child appeared too late to be added to the original snapshot. The result was correctly UNKNOWN and no signal was sent.
-- THIS COMMIT moves appearance to call 11, the first rollback snapshot, so PID 123 is captured with its procfs start-time identity and the existing TERM assertion validates the actual late-child cleanup path. Exact-head Process validation is pending; no local checkout is available.
-- XY-C1 #46725281871 on unchanged production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` passed Build, TRX verification and artifact upload. This SCUT follow-up is test/checker/docs-only; hardware L4 remains unverified.
+- Production SCUTClient stop logic and the shared PID/start-time helper remain unchanged. Exact-main SCUT watchdog #46727297597, legacy-wrapper #46727297165 and AI handoff #46727296996 passed on `59330344bf90c3404f2d4363d3e3685ca1f1f41e`.
+- Commit `232a38c4960d4b13ea0eb44af128c50641ea7fb3` moved the late-child test trigger from pidof call 12 to call 11. Exact-head Process #46728482808 advanced beyond the former late-child ABSENT assertion and failed later in the stubborn-process rollback at its expected incomplete-rollback log assertion.
+- The remaining stubborn-process case had the same stale call-12 trigger. After the initial state lookup (calls 1–2) and four readiness probes (calls 3–10), rollback's process snapshot begins at call 11. Scheduling appearance on call 12 makes the helper return UNKNOWN before capturing PID 123, so TERM/KILL never exercise the captured snapshot.
+- THIS COMMIT moves the stubborn-process trigger to call 11 too. Expected behavior remains: TERM and KILL target the same verified PID/start-time snapshot, process remains RUNNING, primary readiness failure is preserved, and rollback reports incomplete. Exact-head Process validation pending; no local checkout.
+- XY-C1 #46725281871 remains Build/TRX/artifact PASS for unchanged production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474`. This slice remains test/checker/docs-only; physical hardware L4 unverified.
 
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
@@ -195,10 +195,10 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process umbrella after the late-child fixture moves the synthetic appearance from pidof call 12 to call 11. Confirm the rollback snapshot captures PID 123 and the TERM signal is followed by an ABSENT postcondition.
-2. Require Process, SCUT watchdog, legacy-wrapper and AI handoff workflows to pass on the same exact head; investigate the next first failing step rather than weakening PID/start-time checks or UNKNOWN handling.
-3. Reuse XY-C1 #46725281871 only for unchanged production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` (Build/TRX/artifact PASS); rerun if any firmware input changes. Hardware L4 remains unverified.
-4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+1. Inspect exact-head Process umbrella; verify both late-child and stubborn-process rollback scenarios make the synthetic process visible on pidof call 11, the first rollback snapshot after calls 1–10 cover initial state and readiness probes.
+2. Confirm late-child path delivers TERM and reaches ABSENT; stubborn path delivers TERM then KILL to the captured PID/start-time tuple and reports incomplete rollback while the process remains RUNNING.
+3. Require Process, SCUT watchdog, legacy-wrapper and AI handoff workflows to pass on the same exact head. Do not relax PID identity or UNKNOWN gates.
+4. Reuse XY-C1 #46725281871 only for unchanged production-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` (Build/TRX/artifact PASS). Physical L4 remains unverified. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` SHA `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
 
 ## Mandatory handoff checkpoint
 
