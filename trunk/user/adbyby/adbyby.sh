@@ -1527,6 +1527,73 @@ adbyby_discard_dnsmasq_stage()
 	if [ "$ADBYBY_PRIVATE_STAGE_DIR" = "$1" ]; then ADBYBY_PRIVATE_STAGE_DIR=""; fi
 }
 
+# Keep hard-link snapshots until the complete fragment/config publication
+# succeeds. A late rename failure must not leave a mixed generation visible
+# to the next DNSMasq reload.
+adbyby_backup_dnsmasq_target()
+{
+	adbyby_backup_target="$1"
+	adbyby_backup_file="$2"
+	ADBYBY_DNSMASQ_BACKUP_PRESENT=0
+	[ -n "$adbyby_backup_target" ] && [ -n "$adbyby_backup_file" ] || return 1
+	[ ! -L "$adbyby_backup_target" ] || return 1
+	[ ! -e "$adbyby_backup_target" ] || [ -f "$adbyby_backup_target" ] || return 1
+	if [ -e "$adbyby_backup_target" ]; then
+		ln "$adbyby_backup_target" "$adbyby_backup_file" || return 1
+		ADBYBY_DNSMASQ_BACKUP_PRESENT=1
+	fi
+	return 0
+}
+
+adbyby_restore_dnsmasq_target()
+{
+	adbyby_restore_target="$1"
+	adbyby_restore_backup="$2"
+	adbyby_restore_present="$3"
+	if [ "$adbyby_restore_present" = "1" ]; then
+		[ -f "$adbyby_restore_backup" ] && [ ! -L "$adbyby_restore_backup" ] || return 1
+		mv -f "$adbyby_restore_backup" "$adbyby_restore_target" || return 1
+	else
+		rm -f "$adbyby_restore_target" || return $?
+	fi
+	return 0
+}
+
+adbyby_rollback_dnsmasq_publication()
+{
+	adbyby_dnsmasq_rollback_status=0
+	if [ "$adbyby_dnsmasq_hosts_attempted" = "1" ]; then
+		adbyby_restore_dnsmasq_target "$ADBYBY_HOSTS_CONFIG_FILE" \
+			"$adbyby_dnsmasq_hosts_stage_dir/dnsmasq.conf.previous" \
+			"$adbyby_dnsmasq_hosts_previous" || adbyby_dnsmasq_rollback_status=1
+	fi
+	if [ "$adbyby_dnsmasq_wan_attempted" = "1" ]; then
+		adbyby_restore_dnsmasq_target "$WAN_FILE" \
+			"$adbyby_dnsmasq_stage_dir/03-adbyby-ipset.previous" \
+			"$adbyby_dnsmasq_wan_previous" || adbyby_dnsmasq_rollback_status=1
+	fi
+	if [ "$adbyby_dnsmasq_douyin_attempted" = "1" ]; then
+		adbyby_restore_dnsmasq_target "$adbyby_dnsmasq_douyin_target" \
+			"$adbyby_dnsmasq_stage_dir/08-dnsmasq.douyin.previous" \
+			"$adbyby_dnsmasq_douyin_previous" || adbyby_dnsmasq_rollback_status=1
+	fi
+	if [ "$adbyby_dnsmasq_black_attempted" = "1" ]; then
+		adbyby_restore_dnsmasq_target "$adbyby_dnsmasq_black_target" \
+			"$adbyby_dnsmasq_stage_dir/07-dnsmasq.black.previous" \
+			"$adbyby_dnsmasq_black_previous" || adbyby_dnsmasq_rollback_status=1
+	fi
+	if [ "$adbyby_dnsmasq_esc_attempted" = "1" ]; then
+		adbyby_restore_dnsmasq_target "$adbyby_dnsmasq_esc_target" \
+			"$adbyby_dnsmasq_stage_dir/06-dnsmasq.esc.previous" \
+			"$adbyby_dnsmasq_esc_previous" || adbyby_dnsmasq_rollback_status=1
+	fi
+
+	if [ "$adbyby_dnsmasq_rollback_status" != "0" ]; then
+		logger -t "adbyby" "DNSMasq多文件发布回滚不完整；保留恢复目录：$adbyby_dnsmasq_stage_dir $adbyby_dnsmasq_hosts_stage_dir"
+	fi
+	return "$adbyby_dnsmasq_rollback_status"
+}
+
 # Per-client Plus+ routing needs the WAN ipset fragment even when global
 # routing mode is not Plus+. Never redirect into the persistent final path.
 adbyby_publish_wan_dnsmasq_fragment()
@@ -1626,39 +1693,8 @@ add_dns()
 		fi
 	fi
 
-	adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_stage_dir/06-dnsmasq.esc" "$adbyby_dnsmasq_esc_target" || {
-		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
-		logger -t "adbyby" "发布Adbyby转义规则失败。"
-		return 1
-	}
-	adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_stage_dir/07-dnsmasq.black" "$adbyby_dnsmasq_black_target" || {
-		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
-		logger -t "adbyby" "发布Adbyby黑名单规则失败。"
-		return 1
-	}
-	if [ "$block_douyin" = "1" ]; then
-		adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_stage_dir/08-dnsmasq.douyin" "$adbyby_dnsmasq_douyin_target" || {
-			adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
-			logger -t "adbyby" "发布Douyin规则失败。"
-			return 1
-		}
-	else
-		rm -f "$adbyby_dnsmasq_douyin_target" || {
-			adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
-			return 1
-		}
-	fi
-	if [ "$wan_mode" = "1" ]; then
-		adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_stage_dir/03-adbyby-ipset.conf" "$WAN_FILE" || {
-			adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
-			logger -t "adbyby" "发布WAN dnsmasq规则失败。"
-			return 1
-		}
-	fi
-
-	# Replace, don't append through, the root-managed top-level DNSMasq
-	# configuration. Create its stage beside it so rename remains atomic.
-	adbyby_dnsmasq_hosts_dir=${ADBYBY_HOSTS_CONFIG_FILE%/*}
+	# Prepare the top-level config before changing any live fragment.
+	adbyby_dnsmasq_hosts_dir=\${ADBYBY_HOSTS_CONFIG_FILE%/*}
 	[ -d "$adbyby_dnsmasq_hosts_dir" ] && [ ! -L "$adbyby_dnsmasq_hosts_dir" ] || {
 		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
 		return 1
@@ -1675,13 +1711,130 @@ add_dns()
 		return 1
 	}
 	if ! sed '/dnsmasq-adbyby/d' "$ADBYBY_HOSTS_CONFIG_FILE" > "$adbyby_dnsmasq_hosts_stage" ||
-	   ! printf '%s\n' "conf-dir=$ADBYBY_DNSMASQ_AD_DIR" >> "$adbyby_dnsmasq_hosts_stage" ||
-	   ! adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_hosts_stage" "$ADBYBY_HOSTS_CONFIG_FILE"; then
+	   ! printf '%s\n' "conf-dir=$ADBYBY_DNSMASQ_AD_DIR" >> "$adbyby_dnsmasq_hosts_stage"; then
 		adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || logger -t "adbyby" "无法清理dnsmasq主配置暂存目录。"
 		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || logger -t "adbyby" "无法清理dnsmasq规则暂存目录。"
-		logger -t "adbyby" "发布Adbyby dnsmasq入口失败。"
+		logger -t "adbyby" "生成Adbyby dnsmasq入口暂存文件失败。"
 		return 1
 	fi
+
+	# Snapshot every path that this invocation may replace or remove before
+	# publishing the first fragment. The private directories are on the same
+	# filesystems as their respective targets, so hard links are atomic.
+	adbyby_backup_dnsmasq_target "$adbyby_dnsmasq_esc_target" \
+		"$adbyby_dnsmasq_stage_dir/06-dnsmasq.esc.previous" || {
+		logger -t "adbyby" "无法备份Adbyby转义规则。"
+		adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || :
+		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || :
+		return 1
+	}
+	adbyby_dnsmasq_esc_previous="$ADBYBY_DNSMASQ_BACKUP_PRESENT"
+	adbyby_backup_dnsmasq_target "$adbyby_dnsmasq_black_target" \
+		"$adbyby_dnsmasq_stage_dir/07-dnsmasq.black.previous" || {
+		logger -t "adbyby" "无法备份Adbyby黑名单规则。"
+		adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || :
+		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || :
+		return 1
+	}
+	adbyby_dnsmasq_black_previous="$ADBYBY_DNSMASQ_BACKUP_PRESENT"
+	adbyby_backup_dnsmasq_target "$adbyby_dnsmasq_douyin_target" \
+		"$adbyby_dnsmasq_stage_dir/08-dnsmasq.douyin.previous" || {
+		logger -t "adbyby" "无法备份Douyin规则。"
+		adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || :
+		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || :
+		return 1
+	}
+	adbyby_dnsmasq_douyin_previous="$ADBYBY_DNSMASQ_BACKUP_PRESENT"
+	adbyby_dnsmasq_wan_previous=0
+	if [ "$wan_mode" = "1" ]; then
+		adbyby_backup_dnsmasq_target "$WAN_FILE" \
+			"$adbyby_dnsmasq_stage_dir/03-adbyby-ipset.previous" || {
+			logger -t "adbyby" "无法备份WAN dnsmasq规则。"
+			adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || :
+			adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || :
+			return 1
+		}
+		adbyby_dnsmasq_wan_previous="$ADBYBY_DNSMASQ_BACKUP_PRESENT"
+	fi
+	adbyby_backup_dnsmasq_target "$ADBYBY_HOSTS_CONFIG_FILE" \
+		"$adbyby_dnsmasq_hosts_stage_dir/dnsmasq.conf.previous" || {
+		logger -t "adbyby" "无法备份Adbyby dnsmasq主配置。"
+		adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || :
+		adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || :
+		return 1
+	}
+	adbyby_dnsmasq_hosts_previous="$ADBYBY_DNSMASQ_BACKUP_PRESENT"
+
+	adbyby_dnsmasq_esc_attempted=0
+	adbyby_dnsmasq_black_attempted=0
+	adbyby_dnsmasq_douyin_attempted=0
+	adbyby_dnsmasq_wan_attempted=0
+	adbyby_dnsmasq_hosts_attempted=0
+
+	adbyby_dnsmasq_esc_attempted=1
+	if ! adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_stage_dir/06-dnsmasq.esc" "$adbyby_dnsmasq_esc_target"; then
+		logger -t "adbyby" "发布Adbyby转义规则失败。"
+		if adbyby_rollback_dnsmasq_publication; then
+			adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || :
+			adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || :
+		fi
+		return 1
+	fi
+
+	adbyby_dnsmasq_black_attempted=1
+	if ! adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_stage_dir/07-dnsmasq.black" "$adbyby_dnsmasq_black_target"; then
+		logger -t "adbyby" "发布Adbyby黑名单规则失败。"
+		if adbyby_rollback_dnsmasq_publication; then
+			adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || :
+			adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || :
+		fi
+		return 1
+	fi
+
+	if [ "$block_douyin" = "1" ]; then
+		adbyby_dnsmasq_douyin_attempted=1
+		if ! adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_stage_dir/08-dnsmasq.douyin" "$adbyby_dnsmasq_douyin_target"; then
+			logger -t "adbyby" "发布Douyin规则失败。"
+			if adbyby_rollback_dnsmasq_publication; then
+				adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || :
+				adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || :
+			fi
+			return 1
+		fi
+	else
+		adbyby_dnsmasq_douyin_attempted=1
+		if ! rm -f "$adbyby_dnsmasq_douyin_target"; then
+			logger -t "adbyby" "移除过期Douyin规则失败。"
+			if adbyby_rollback_dnsmasq_publication; then
+				adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || :
+				adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || :
+			fi
+			return 1
+		fi
+	fi
+
+	if [ "$wan_mode" = "1" ]; then
+		adbyby_dnsmasq_wan_attempted=1
+		if ! adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_stage_dir/03-adbyby-ipset.conf" "$WAN_FILE"; then
+			logger -t "adbyby" "发布WAN dnsmasq规则失败。"
+			if adbyby_rollback_dnsmasq_publication; then
+				adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || :
+				adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || :
+			fi
+			return 1
+		fi
+	fi
+
+	adbyby_dnsmasq_hosts_attempted=1
+	if ! adbyby_publish_dnsmasq_stage "$adbyby_dnsmasq_hosts_stage" "$ADBYBY_HOSTS_CONFIG_FILE"; then
+		logger -t "adbyby" "发布Adbyby dnsmasq入口失败。"
+		if adbyby_rollback_dnsmasq_publication; then
+			adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || :
+			adbyby_discard_dnsmasq_stage "$adbyby_dnsmasq_stage_dir" || :
+		fi
+		return 1
+	fi
+
 	adbyby_discard_private_stage_dir "$adbyby_dnsmasq_hosts_stage_dir" || {
 		logger -t "adbyby" "无法清理dnsmasq主配置暂存目录。"
 		return 1

@@ -164,6 +164,64 @@ if add_dns; then fail "failed fragment rename was accepted"; fi
 publish_failure=0
 unset -f mv
 [ "$(cat "$ADBYBY_HOSTS_CONFIG_FILE")" = "$host_config_before" ] || fail "failed fragment rename changed main config"
+
+# A later fragment rename fails after 06 has already been published. Every
+# earlier target must be restored from its private hard-link snapshot.
+printf 'old-escaped-fragment\n' > "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc"
+printf 'old-blacklist-fragment\n' > "$ADBYBY_DNSMASQ_AD_DIR/07-dnsmasq.black"
+printf 'old-douyin-fragment\n' > "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.douyin"
+printf 'old-wan-fragment\n' > "$WAN_FILE"
+printf 'old-top-level-config\n' > "$ADBYBY_HOSTS_CONFIG_FILE"
+transaction_hosts_before=$(cat "$ADBYBY_HOSTS_CONFIG_FILE")
+transaction_esc_before=$(cat "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc")
+transaction_black_before=$(cat "$ADBYBY_DNSMASQ_AD_DIR/07-dnsmasq.black")
+transaction_douyin_before=$(cat "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.douyin")
+transaction_wan_before=$(cat "$WAN_FILE")
+publish_failure_target="$ADBYBY_DNSMASQ_AD_DIR/07-dnsmasq.black"
+publish_failure=1
+mv()
+{
+	if [ "$publish_failure" = "1" ] && [ "$3" = "$publish_failure_target" ]; then
+		publish_failure=0
+		return 1
+	fi
+	command mv "$@"
+}
+if add_dns; then fail "late fragment rename failure was accepted"; fi
+unset -f mv
+[ "$(cat "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc")" = "$transaction_esc_before" ] || fail "late fragment failure did not roll back the earlier escaped fragment"
+[ "$(cat "$ADBYBY_DNSMASQ_AD_DIR/07-dnsmasq.black")" = "$transaction_black_before" ] || fail "late fragment failure changed the blacklist"
+[ "$(cat "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.douyin")" = "$transaction_douyin_before" ] || fail "late fragment failure changed the Douyin fragment"
+[ "$(cat "$WAN_FILE")" = "$transaction_wan_before" ] || fail "late fragment failure changed the WAN fragment"
+[ "$(cat "$ADBYBY_HOSTS_CONFIG_FILE")" = "$transaction_hosts_before" ] || fail "late fragment failure changed the top-level config"
+
+# A failure at the final include rename must roll back all published fragments.
+publish_failure_target="$ADBYBY_HOSTS_CONFIG_FILE"
+publish_failure=1
+mv()
+{
+	if [ "$publish_failure" = "1" ] && [ "$3" = "$publish_failure_target" ]; then
+		publish_failure=0
+		return 1
+	fi
+	command mv "$@"
+}
+if add_dns; then fail "final top-level rename failure was accepted"; fi
+unset -f mv
+[ "$(cat "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc")" = "$transaction_esc_before" ] || fail "final rename failure did not roll back the escaped fragment"
+[ "$(cat "$ADBYBY_DNSMASQ_AD_DIR/07-dnsmasq.black")" = "$transaction_black_before" ] || fail "final rename failure did not roll back the blacklist"
+[ "$(cat "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.douyin")" = "$transaction_douyin_before" ] || fail "final rename failure did not roll back the Douyin fragment"
+[ "$(cat "$WAN_FILE")" = "$transaction_wan_before" ] || fail "final rename failure did not roll back the WAN fragment"
+[ "$(cat "$ADBYBY_HOSTS_CONFIG_FILE")" = "$transaction_hosts_before" ] || fail "final rename failure changed the top-level config"
+for stage in "$ADBYBY_DNSMASQ_AD_DIR"/.adbyby-config.*; do
+	[ ! -e "$stage" ] && [ ! -L "$stage" ] || fail "successful publication rollback leaked its private backup directory"
+done
+for stage in "$test_root"/.adbyby-dnsmasq.*; do
+	[ ! -e "$stage" ] && [ ! -L "$stage" ] || fail "successful publication rollback leaked its top-level backup directory"
+done
+
+# Return to the normal successful state for the remaining output checks.
+add_dns || fail "valid DNSMasq configuration could not be republished after rollback"
 for stage in "$ADBYBY_DNSMASQ_AD_DIR"/.adbyby-config.*; do
 	[ ! -e "$stage" ] && [ ! -L "$stage" ] || fail "private dnsmasq stage was not cleaned"
 done
