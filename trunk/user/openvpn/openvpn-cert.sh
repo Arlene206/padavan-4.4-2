@@ -233,6 +233,27 @@ func_ensure_trusted_directory_path() {
 
 # OpenSSL and OpenVPN write by pathname. Reject symlinks, special files,
 # foreign-owned files and hard links before any privileged output or chmod.
+func_validate_private_output_directory() {
+  local directory uid metadata owner mode
+
+  directory=$1
+  func_validate_trusted_directory_path "$directory" || return $?
+  uid=$(id -u) || return $?
+  metadata=$(stat -c '%u %a' "$directory") || return $?
+  set -- $metadata
+  if [ "$#" -ne 2 ] || [ "$1" != "$uid" ]; then
+    echo "Error: certificate output directory is not owned by the writer: $directory" >&2
+    return 1
+  fi
+  owner=$1
+  mode=$((0$2))
+  if [ $((mode & 0022)) -ne 0 ]; then
+    echo "Error: certificate output directory is group/world writable: $directory" >&2
+    return 1
+  fi
+  return 0
+}
+
 func_validate_write_target() {
   local target parent base uid metadata owner links mode
 
@@ -254,7 +275,18 @@ func_validate_write_target() {
     /*) ;;
     *) parent="$PWD/$parent" ;;
   esac
-  func_validate_trusted_directory_path "$parent" || return $?
+  case "${2:-output}" in
+    input)
+      func_validate_trusted_directory_path "$parent" || return $?
+      ;;
+    output)
+      func_validate_private_output_directory "$parent" || return $?
+      ;;
+    *)
+      echo "Error: invalid certificate path validation mode" >&2
+      return 1
+      ;;
+  esac
   if [ -L "$target" ]; then
     echo "Error: refusing symlinked certificate output: $target" >&2
     return 1
@@ -287,7 +319,7 @@ func_validate_write_target() {
 }
 
 func_validate_existing_file() {
-  func_validate_write_target "$1" || return $?
+  func_validate_write_target "$1" "${2:-output}" || return $?
   if [ ! -f "$1" ] || [ ! -s "$1" ]; then
     echo "Error: required certificate input is missing, empty or unsafe: $1" >&2
     return 1
@@ -426,8 +458,8 @@ make_cert() {
 sign_cert() {
   local sign_status cleanup_status
   func_protect_private_key "$1" || return $?
-  func_validate_existing_file "$2" || return $?
-  func_validate_existing_file "$3" || return $?
+  func_validate_existing_file "$2" input || return $?
+  func_validate_existing_file "$3" input || return $?
   func_validate_write_target "$4" || return $?
   if [ ! -s "$1" ] || [ ! -s "$2" ]; then
     echo "Error: CA key or certificate not found" >&2
@@ -731,7 +763,7 @@ client_sign() {
   [ -z "$CSR_PATH" ] && func_help
   if [ "${CSR_PATH:0:1}" != "/" ]; then CSR_PATH=`pwd`/"$CSR_PATH"; fi
   local CRT_PATH_X=$CRT_PATH_SRV
-  func_validate_existing_file "$CSR_PATH" || return $?
+  func_validate_existing_file "$CSR_PATH" input || return $?
   if ! func_ensure_trusted_directory_path "$CRT_PATH_X"; then
     echo "Error: refusing untrusted server certificate directory: $CRT_PATH_X" >&2
     return 1

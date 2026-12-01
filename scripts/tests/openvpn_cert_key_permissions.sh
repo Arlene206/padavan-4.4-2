@@ -23,7 +23,9 @@ grep -Fq 'wget -t5 --timeout=20 -O $(SRC_NAME).tar.gz $(SRC_URL);' "$OPENVPN_MAK
 	exit 1
 }
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/openvpn-cert-key-test.XXXXXX")
-trap 'rm -rf "$TMP"' EXIT HUP INT TERM
+STICKY_CSR="/tmp/openvpn-cert-sticky-$.csr"
+STICKY_CRT="/tmp/openvpn-cert-sticky-$.crt"
+trap 'rm -f "$STICKY_CSR" "$STICKY_CRT"; rm -rf "$TMP"' EXIT HUP INT TERM
 mkdir -p "$TMP/bin" "$TMP/storage"
 
 cat > "$TMP/bin/openssl" <<'MOCK_OPENSSL'
@@ -595,6 +597,21 @@ fi
 [ "$(stat -c '%a' "$SERVER_DIR/ca.key")" = "644" ]
 [ ! -e "$TMP/fail-client.crt" ]
 ! grep -q '^x509 ' "$TMP/args.log"
+
+# A public CSR may be read from shared sticky /tmp, but its adjacent
+# certificate output must never be written there by a privileged signer.
+rm -f "$STICKY_CSR" "$STICKY_CRT"
+printf 'uploaded CSR in shared tmp\n' > "$STICKY_CSR"
+: > "$TMP/args.log"
+if OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" PATH="$TMP/bin:$PATH" \
+  bash "$TMP/openvpn-cert-test.sh" client_sign -f "$STICKY_CSR" >/dev/null 2>&1; then
+  echo "OpenVPN accepted a certificate output in shared sticky /tmp" >&2
+  exit 1
+fi
+[ -s "$STICKY_CSR" ]
+[ ! -e "$STICKY_CRT" ]
+! grep -q '^x509 ' "$TMP/args.log"
+echo "OpenVPN shared-sticky output directory rejection: PASS"
 echo "OpenVPN client path and client-sign no-follow regression: PASS"
 echo "OpenVPN standalone CA-key permission repair and failure regression: PASS"
 
