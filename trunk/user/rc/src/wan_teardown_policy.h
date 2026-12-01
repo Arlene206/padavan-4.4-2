@@ -128,12 +128,12 @@ struct wan_teardown_interface_ops {
  * existence check failed for any other reason.
  */
 static inline int
-wan_teardown_bridge_lookup_status(int lookup_status, int lookup_errno)
+wan_teardown_bridge_lookup_status(int ifindex, int lookup_errno)
 {
-	if (lookup_status >= 0)
+	if (ifindex > 0)
 		return 1;
 
-	return lookup_errno == ENODEV ? 0 : -1;
+	return (ifindex < 0 && lookup_errno == ENODEV) ? 0 : -1;
 }
 
 static inline int

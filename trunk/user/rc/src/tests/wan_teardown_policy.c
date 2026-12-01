@@ -100,13 +100,14 @@ test_invalid_required_inputs_fail_without_side_effects(void)
 static void
 test_wan_bridge_lookup_distinguishes_absence_from_errors(void)
 {
-	assert(wan_teardown_bridge_lookup_status(0, EIO) == 1);
-	assert(wan_teardown_bridge_lookup_status(1, ENODEV) == 1);
+	assert(wan_teardown_bridge_lookup_status(1, EIO) == 1);
+	assert(wan_teardown_bridge_lookup_status(27, ENODEV) == 1);
 	assert(wan_teardown_bridge_lookup_status(-1, ENODEV) == 0);
 	assert(wan_teardown_bridge_lookup_status(-1, EACCES) == -1);
 	assert(wan_teardown_bridge_lookup_status(-1, EPERM) == -1);
 	assert(wan_teardown_bridge_lookup_status(-1, EIO) == -1);
 	assert(wan_teardown_bridge_lookup_status(-1, 0) == -1);
+	assert(wan_teardown_bridge_lookup_status(0, 0) == -1);
 }
 
 static void
