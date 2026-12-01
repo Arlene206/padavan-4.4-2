@@ -513,6 +513,61 @@ fi
 ! grep -q '^x509 ' "$TMP/args.log"
 echo "OpenVPN certificate store and generated-file no-follow regression: PASS"
 
+# The client CSR path uses the same trusted-directory and leaf checks.
+rm -rf "$TMP/storage/client"
+mkdir -p "$TMP/external-client-store"
+printf 'outside client store sentinel\n' > "$TMP/external-client-store/sentinel"
+ln -s "$TMP/external-client-store" "$TMP/storage/client"
+: > "$TMP/args.log"
+if OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" PATH="$TMP/bin:$PATH" \
+  bash "$TMP/openvpn-cert-test.sh" client_csr -n client-test >/dev/null 2>&1; then
+  echo "OpenVPN accepted a symlinked client certificate directory" >&2
+  exit 1
+fi
+[ "$(cat "$TMP/external-client-store/sentinel")" = "outside client store sentinel" ]
+[ ! -e "$TMP/external-client-store/client.key" ]
+
+rm -f "$TMP/storage/client"
+mkdir -p "$TMP/storage/client"
+printf 'outside client key sentinel\n' > "$TMP/client-key-sentinel"
+ln -s "$TMP/client-key-sentinel" "$TMP/storage/client/client.key"
+: > "$TMP/args.log"
+if OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" PATH="$TMP/bin:$PATH" \
+  bash "$TMP/openvpn-cert-test.sh" client_csr -n client-test >/dev/null 2>&1; then
+  echo "OpenVPN accepted a symlinked client private-key output" >&2
+  exit 1
+fi
+[ "$(cat "$TMP/client-key-sentinel")" = "outside client key sentinel" ]
+! grep -q '^genrsa ' "$TMP/args.log"
+
+# client_sign must reject a symlinked input CSR and output certificate.
+rm -rf "$SERVER_DIR"
+mkdir -p "$SERVER_DIR"
+for file in ca.key ca.crt; do
+  printf 'mock-input\n' > "$SERVER_DIR/$file"
+done
+chmod 600 "$SERVER_DIR/ca.key"
+printf 'outside CSR input sentinel\n' > "$TMP/external-csr"
+ln -s "$TMP/external-csr" "$TMP/unsafe-client.csr"
+if PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" client_sign -f "$TMP/unsafe-client.csr" >/dev/null 2>&1; then
+  echo "OpenVPN accepted a symlinked client-sign CSR input" >&2
+  exit 1
+fi
+[ "$(cat "$TMP/external-csr")" = "outside CSR input sentinel" ]
+
+printf 'safe client signing request\n' > "$TMP/safe-client.csr"
+printf 'outside client certificate sentinel\n' > "$TMP/external-client-crt"
+ln -s "$TMP/external-client-crt" "$TMP/safe-client.crt"
+: > "$TMP/args.log"
+if OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" PATH="$TMP/bin:$PATH" \
+  bash "$TMP/openvpn-cert-test.sh" client_sign -f "$TMP/safe-client.csr" >/dev/null 2>&1; then
+  echo "OpenVPN accepted a symlinked client-sign certificate output" >&2
+  exit 1
+fi
+[ "$(cat "$TMP/external-client-crt")" = "outside client certificate sentinel" ]
+! grep -q '^x509 ' "$TMP/args.log"
+echo "OpenVPN client path and client-sign no-follow regression: PASS"
+
 # Client orchestration must not continue after CSR generation fails.
 rm -rf "$TMP/storage/client"
 rm -f "$TMP/openssl-ext.cnf"
