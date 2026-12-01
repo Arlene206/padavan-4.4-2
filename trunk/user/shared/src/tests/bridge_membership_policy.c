@@ -58,7 +58,7 @@ expect_ifindex_lookup_status(int ioctl_status, int saved_errno, int expected,
 	int actual = bridge_ifindex_lookup_status(ioctl_status, saved_errno);
 
 	if (actual != expected) {
-		fprintf(stderr, "%s: expected %d got %d\\n", label, expected, actual);
+		fprintf(stderr, "%s: expected %d got %d\n", label, expected, actual);
 		exit(1);
 	}
 }
