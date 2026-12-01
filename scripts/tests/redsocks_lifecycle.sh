@@ -527,7 +527,7 @@ shopt -u nullglob
 func_iptables || fail "country-zone retry after failed download did not recover"
 [[ "$COUNTRY_ZONE_WGET_CALLS" == 2 ]] || fail "partial country-zone cache suppressed the retry"
 [[ "${#COUNTRY_ZONE_STAGE_PATHS[@]}" == 2 ]] || fail "failed and successful staging paths were not both observed"
-expected_zone_stage_prefix="$REDSOCKS_DIR/.cn.zone.stage.$."
+expected_zone_stage_prefix="$REDSOCKS_DIR/.cn.zone.stage.$$."
 [[ "${COUNTRY_ZONE_STAGE_PATHS[0]}" == "${expected_zone_stage_prefix}0/file" ]] ||
   fail "failed-download staging path is not scoped to this process ID"
 [[ "${COUNTRY_ZONE_STAGE_PATHS[1]}" == "${expected_zone_stage_prefix}0/file" ]] ||

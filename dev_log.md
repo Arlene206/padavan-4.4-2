@@ -1,3 +1,9 @@
+## 2026-12-01 — Correct the literal PID token in Redsocks staging path follow-up
+
+- The first Redsocks fix commit attempt `8671dac2f21779de5850b9a49bfef3ba104a88f9` did not change source or checker: JavaScript's replacement-string semantics converted a replacement `$$` to a single `$`. The runtime test expected the same incorrect single-dollar path. This commit is explicitly superseded and is not considered a production fix.
+- Rebuilt source, checker and the lifecycle test with callback replacements and asserted the literal `$$` token survives in all three files before commit. The corrected path is `.cn.zone.stage.$$.$attempt`.
+- Exact Redsocks lifecycle/Process/AI checks are pending on the resulting SHA. No XY-C1 runtime coverage claim because the target disables Redsocks.
+
 ## 2026-12-01 — Include process identity in Redsocks country-zone staging names
 
 - `redsocks_create_zone_stage()` used `.cn.zone.stage.$.$attempt`; the shell expands that to a literal dollar plus the retry number, not the process ID. Exclusive `mkdir` prevents symlink-following, but concurrent invocations and stale directories share one predictable 16-name namespace and can collide or exhaust bounded retries.

@@ -496,7 +496,7 @@ redsocks_create_zone_stage()
 	[ -d "$REDSOCKS_DIR" ] && [ ! -L "$REDSOCKS_DIR" ] || return 1
 	attempt=0
 	while [ "$attempt" -lt 16 ]; do
-		stage_dir="$REDSOCKS_DIR/.cn.zone.stage.$.$attempt"
+		stage_dir="$REDSOCKS_DIR/.cn.zone.stage.$$.$attempt"
 		if ( umask 077; mkdir "$stage_dir" ) 2>/dev/null; then
 			stage_file="$stage_dir/file"
 			if ( umask 077; set -C; : > "$stage_file" ) 2>/dev/null &&

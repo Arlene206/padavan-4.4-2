@@ -161,7 +161,7 @@ require('redsocks_ipv4_valid "$REMOTE_IP"' in firewall and
         firewall.index('redsocks_ipv4_valid "$REMOTE_IP"') < firewall.index("func_clean"),
         "invalid REMOTE_IP must fail before the active NAT policy is touched")
 require('attempt" -lt 16' in zone_stage_create and
-        'stage_dir="$REDSOCKS_DIR/.cn.zone.stage.$.$attempt"' in zone_stage_create and
+        'stage_dir="$REDSOCKS_DIR/.cn.zone.stage.$$.$attempt"' in zone_stage_create and
         '( umask 077; mkdir "$stage_dir" )' in zone_stage_create and
         '( umask 077; set -C; : > "$stage_file" )' in zone_stage_create and
         'chmod 600 "$stage_file"' in zone_stage_create and
