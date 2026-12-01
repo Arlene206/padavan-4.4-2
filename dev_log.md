@@ -1,3 +1,12 @@
+## 2026-12-01 — Initialize DHCPv6 receive peer-name cleanup pointer
+
+- `client6_recv()` declared the peer-name pointer `a` without initialization, but malformed option parsing can jump directly to the shared `fail:` label, where `free(a)` is unconditional and the allocation had not happened yet. This allows a malformed inbound DHCPv6 packet on the bound interface to pass an indeterminate pointer to `free()`, potentially terminating the DHCPv6 client.
+- Initialize `a` to NULL so every early cleanup path is valid; preserve the existing allocation/free ownership for normal packets. Extend the source-order contract to require NULL initialization before option parsing and the shared cleanup.
+- Parent SHA `9ef6507b5abe114594e058b62fbd1259197fd510`: WireGuard #46593818937, Process #46593819144, AI #46593818861, MiniUPnP select/NFQUEUE/UDP #46593819082/#46593818926/#46593818888 and 802.1X #46593818844 all PASS.
+- Exact-head DHCPv6 policy/checker and XY-C1 Build/TRX/artifact validation pending. No local daemon execution or hardware L4 result is claimed.
+
+---
+
 ## 2026-12-01 — Seed WireGuard interface identity in direct helper fixtures
 
 - After the parser-global reset, the exact-head WireGuard test reached the direct `add_addr()` regression and failed because the preceding overlength-interface parser fixture left `INTERFACE=abcdefghijklmnop`. The direct helper assertion expected `dev wg0` but did not initialize its own independent interface state.

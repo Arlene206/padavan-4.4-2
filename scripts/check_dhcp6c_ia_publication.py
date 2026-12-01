@@ -432,6 +432,11 @@ assert "test_first_error_and_retry_gate" in test
 # complete. MSG_TRUNC exposes the original Linux datagram size; reject it before
 # computing any packet-end pointer.
 receive = function_body(client, "static void client6_recv(void)")
+assert "char *a = NULL;" in receive
+peer_name_init = receive.index("char *a = NULL;")
+option_parse = receive.index("dhcp6_get_options(")
+peer_name_cleanup = receive.index("free(a);")
+assert peer_name_init < option_parse < peer_name_cleanup
 receive_call = receive.index("len = recv_from_to(")
 receive_error = receive.index("if (len < 0)")
 receive_call_end = receive.index(";", receive_call)

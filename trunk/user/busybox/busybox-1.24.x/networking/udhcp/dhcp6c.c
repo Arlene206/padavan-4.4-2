@@ -923,7 +923,7 @@ static void client6_recv(void)
 	ssize_t len;
 	const struct dhcp6 *dh6 = (struct dhcp6 *)G.rbuf;
 	struct dhcp6_event *ev;
-	char *a;
+	char *a = NULL;
 
 	memset(&from, 0, sizeof(from));
 	/* recv_from_to() only overwrites destination info if pktinfo is present. */

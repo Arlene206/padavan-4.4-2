@@ -29,24 +29,29 @@
 - `ip_ro_add()` now validates `-4`/`-6` and destination, then invokes `ip "$@"` with distinct route destination/gateway/device/metric/table arguments. Its route token cannot be reparsed as shell syntax.
 - Exact SHA `6ad762c9304c5f9b94cc1334746617f9fd5152d0`: WireGuard host #46592274846 PASS, Process #46592274819 PASS, AI handoff #46592274760 PASS, MiniUPnP select/NFQUEUE/UDP and 802.1X PASS; XY-C1 #46592274941 remained IN_PROGRESS.
 
-## Active task — Seed the interface identity for direct WireGuard address/MTU helper tests
+## Closed slice — WireGuard parser and direct-command argument regressions
 
-- The parser-state isolation correction at `79bd032fa2507718b5d2204c9cfaab8a638b6f1b` let all parser fixtures reach the address-command regression. The exact-head WireGuard run #46593472431 then failed at `IPv4 address was not passed as literal argv`.
-- Root cause is test setup: the final parser fixture intentionally tests a 16-character interface name and leaves that parsed value in the global `INTERFACE`. The subsequent direct `add_addr()` regression expected `dev wg0` but never seeded its own interface name. The production helper correctly passes the current `INTERFACE` value.
-- Initialize `INTERFACE=wg0` immediately before the independent direct address/MTU helper tests. Keep the per-parser-call reset helper; do not couple command-helper assertions to whichever parser fixture ran last.
-- Exact SHA `79bd032fa2507718b5d2204c9cfaab8a638b6f1b`: WireGuard #46593472431 FAILED at the missing test fixture interface seed; Process #46593472306, AI #46593472367, MiniUPnP select #46593472330, NFQUEUE #46593472338, UDP #46593472359 and 802.1X #46593472363 PASS. XY-C1 is not run on this test-only descendant; the inherited production-source run #46592976891 on `7524c4303311a02c139a585859d0f36caec23552` was still IN_PROGRESS at last observation.
+- The parser fixtures now reset process globals between every independent config, and the direct privileged address/MTU assertions seed their own `INTERFACE=wg0` state.
+- Exact SHA `9ef6507b5abe114594e058b62fbd1259197fd510`: WireGuard #46593818937 PASS (all syntax, private-config, resolver and parser/argv regressions); Process inventory #46593819144 PASS; AI handoff #46593818861 PASS; MiniUPnP select/NFQUEUE/UDP #46593819082/#46593818926/#46593818888 PASS; 802.1X #46593818844 PASS.
+- These were host checks on a test-only descendant; no new XY-C1 or hardware L4 result is inferred. The inherited firmware run #46592976891 on production-source SHA `7524c4303311a02c139a585859d0f36caec23552` was still IN_PROGRESS at last observation.
+
+## Active task — Prevent malformed DHCPv6 packets from freeing an uninitialized peer-name pointer
+
+- In `trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c.c:client6_recv()`, `char *a` was uninitialized when declared. The malformed-option path can jump to `fail:` directly from `dhcp6_get_options()`, where the cleanup unconditionally calls `free(a)` before the successful peer-name allocation. A malformed in-interface DHCPv6 packet could therefore pass an indeterminate pointer to `free()` and crash the client.
+- Initialize the cleanup-owned pointer to `NULL`; retain the single cleanup label and normal peer-name ownership. Extend the existing DHCPv6 source contract to assert NULL initialization precedes option parsing and the shared cleanup.
+- Parent SHA `9ef6507b5abe114594e058b62fbd1259197fd510`: all seven triggered host/workflow checks PASS, including WireGuard #46593818937, Process #46593819144, AI #46593818861, MiniUPnP select/NFQUEUE/UDP #46593819082/#46593818926/#46593818888 and 802.1X #46593818844.
+- The source-changing correction must pass exact-head DHCPv6 GNU89/Werror ASan/UBSan policy tests and its static checker, plus exact-head XY-C1 Build, TRX verification and artifact upload. Hardware L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- No production source changed. The config parser regression now models fresh process state for each input, but the next exact-head WireGuard run must complete the following independent `add_addr()`/MTU, route, DNS and interface identity assertions.
-- The inherited XY-C1 workflow is bound to product source SHA `7524c4303311a02c139a585859d0f36caec23552`; check its final Build, TRX and artifact status before making any L3 claim.
-- Hardware L4 remains NOT VERIFIED.
+- The pointer defect is a static control-flow finding from the production receive function. No local checkout/runtime DHCPv6 daemon test was executed in this session.
+- The next exact-head DHCPv6 action must run the existing malformed-option and packet-info regression suite; XY-C1 must build this production C change and verify the TRX/artifact. No hardware interoperability claim.
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main`; inspect the exact-head WireGuard run after seeding `INTERFACE=wg0` for the direct helper regression.
-2. Verify the remaining `add_addr()`, MTU, route, DNS and exact interface identity assertions all pass; inspect Process/AI and the inherited XY-C1 Build/TRX/artifact run.
-3. Continue an independent stability/security fix while unrelated Actions are pending.
+1. Refresh live `main`; inspect DHCPv6 IA and XY-C1 Actions for the NULL-initialization commit SHA.
+2. Diagnose any failing exact-SHA check from its first causal job log; do not infer target Build/TRX/artifact from host success.
+3. Continue the next high-priority userland stability/security slice while independent Actions remain pending.
 
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
