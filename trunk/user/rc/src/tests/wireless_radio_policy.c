@@ -938,12 +938,15 @@ test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors(void)
 	    is_up != 0)
 		return 1;
 
-	/* Absent optional VIFs plus known-down VIFs form a valid OFF snapshot. */
+	/*
+	 * The checked interface probe already normalizes ENODEV to success/down;
+	 * its aggregate snapshot therefore contains only status 0 for absence.
+	 */
 	snapshots[0].status = 0;
 	snapshots[0].is_up = 0;
-	snapshots[1].status = -ENODEV;
+	snapshots[1].status = 0;
 	snapshots[1].is_up = 0;
-	snapshots[2].status = -ENXIO;
+	snapshots[2].status = 0;
 	snapshots[2].is_up = 0;
 	if (wireless_radio_interfaces_any_up_status(snapshots, 3, &is_up) != 0 ||
 	    is_up != 0)

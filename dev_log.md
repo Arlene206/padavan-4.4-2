@@ -1,3 +1,10 @@
+## 2026-12-01 — Correct absent-interface aggregation regression fixture
+
+- Wireless regression #46761690740 failed in the compiled policy binary before its new source-contract step ran. The added fixture incorrectly represented ENODEV/ENXIO as negative statuses; the actual checked interface probe normalizes only ENODEV into a successful down/absent snapshot.
+- Corrected the host fixture to represent the checked result (status 0, is_up 0) for absent/down VIFs. The production tri-state aggregation algorithm is unchanged; exact follow-up Wireless validation is required.
+
+---
+
 ## 2026-12-01 — Preserve virtual-interface probe errors in radio control snapshots
 
 - Non-IWPRIV `wireless_radio_power_status()` used legacy `is_radio_on_wl/rt()` boolean accessors. Those accessors reduce interface ioctl failures to "down", so a control request could issue an unnecessary radio transition after an indeterminate snapshot.
