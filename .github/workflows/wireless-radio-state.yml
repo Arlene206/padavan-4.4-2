@@ -1039,6 +1039,14 @@ jobs:
           assert "if (membership < 0)" in add_if
           assert "bridge_membership_request_satisfied(is_add, membership)" in add_if
           assert "bridge_membership_race_is_idempotent(is_add, errno)" in add_if
+          assert "ret = ioctl(sockfd, SIOCGIFINDEX, &ifr)" in add_if
+          assert "saved_errno = errno > 0 ? errno : EIO" in add_if
+          assert "errno = saved_errno" in add_if
+          assert "bridge_ifindex_lookup_status(ret, saved_errno)" in add_if
+          assert "return -ENODEV;" not in add_if
+          assert "bridge_ifindex_lookup_status" in bridge_policy_header
+          assert "expect_ifindex_lookup_status(-1, EACCES, -1" in bridge_test
+          assert "expect_ifindex_lookup_status(-1, ENODEV, -ENODEV" in bridge_test
           assert "if (ret < 0 && bridge_membership_race_is_idempotent(is_add, errno))" in add_if
           assert add_if.rindex("bridge_has_ifindex(") > add_if.index("bridge_membership_race_is_idempotent(is_add, errno)")
 

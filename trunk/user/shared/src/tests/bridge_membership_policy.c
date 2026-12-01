@@ -52,6 +52,18 @@ expect_membership(const int *ifindices, unsigned int count, int ifindex,
 }
 
 static void
+expect_ifindex_lookup_status(int ioctl_status, int saved_errno, int expected,
+			     const char *label)
+{
+	int actual = bridge_ifindex_lookup_status(ioctl_status, saved_errno);
+
+	if (actual != expected) {
+		fprintf(stderr, "%s: expected %d got %d\\n", label, expected, actual);
+		exit(1);
+	}
+}
+
+static void
 expect_membership_request(int is_add, int membership, int expected, const char *label)
 {
 	int actual = bridge_membership_request_satisfied(is_add, membership);
@@ -328,6 +340,14 @@ main(void)
 	expect_membership(NULL, BRIDGE_PORT_LIST_CAPACITY, 3, 0, "missing port list");
 	expect_membership(ifindices, BRIDGE_PORT_LIST_CAPACITY, 0, 0, "zero interface index");
 	expect_membership(ifindices, BRIDGE_PORT_LIST_CAPACITY, -1, 0, "negative interface index");
+
+	/* Only a real ENODEV may mean that the candidate bridge port is absent. */
+	expect_ifindex_lookup_status(0, EIO, 0, "successful interface lookup");
+	expect_ifindex_lookup_status(-1, ENODEV, -ENODEV, "missing interface");
+	expect_ifindex_lookup_status(-1, EACCES, -1, "interface lookup permission failure");
+	expect_ifindex_lookup_status(-1, EPERM, -1, "interface lookup operation not permitted");
+	expect_ifindex_lookup_status(-1, EIO, -1, "interface lookup I/O failure");
+	expect_ifindex_lookup_status(-1, EBUSY, -1, "interface lookup transient failure");
 
 	/* The requested membership state is idempotent in both directions. */
 	expect_membership_request(1, 1, 1, "add already present");

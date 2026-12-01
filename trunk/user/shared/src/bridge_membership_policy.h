@@ -56,6 +56,20 @@ bridge_port_list_contains(const int *ifindices, unsigned int count, int ifindex)
 	return 0;
 }
 
+/*
+ * SIOCGIFINDEX failure is a missing interface only when the kernel reports
+ * ENODEV. Preserve the historical -1 convention for other ioctl failures so
+ * callers cannot mistake permission or transient errors for an absent port.
+ */
+static inline int
+bridge_ifindex_lookup_status(int ioctl_status, int saved_errno)
+{
+	if (ioctl_status >= 0)
+		return 0;
+
+	return saved_errno == ENODEV ? -ENODEV : -1;
+}
+
 static inline int
 bridge_membership_request_satisfied(int is_add, int membership)
 {

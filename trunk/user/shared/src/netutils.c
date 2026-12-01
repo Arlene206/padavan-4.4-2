@@ -1074,9 +1074,12 @@ br_add_del_if_internal(const char *brname, const char *ifname, int is_add,
 		close(sockfd);
 		return -1;
 	}
-	if (ioctl(sockfd, SIOCGIFINDEX, &ifr) < 0) {
+	ret = ioctl(sockfd, SIOCGIFINDEX, &ifr);
+	if (ret < 0) {
+		saved_errno = errno > 0 ? errno : EIO;
 		close(sockfd);
-		return -ENODEV;
+		errno = saved_errno;
+		return bridge_ifindex_lookup_status(ret, saved_errno);
 	}
 
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), brname) < 0) {
