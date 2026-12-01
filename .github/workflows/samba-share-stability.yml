@@ -547,7 +547,7 @@ jobs:
           assert "void run_samba(void);" not in header
           assert "int run_samba(void);" in header
           assert "int restart_smbd(void);" in header
-          fastpath = function_body(stor, "config_smb_fastpath(int check_pid)")
+          fastpath = function_body(stor, "config_smb_fastpath_status(int check_pid)")
           assert 'process_inventory_scan("smbd", &snapshot)' in fastpath
           assert "samba_fastpath_should_enable(1, state)" in fastpath
           assert "PROCESS_PRESENCE_UNKNOWN" in fastpath
@@ -567,13 +567,13 @@ jobs:
           assert stop_samba.index("samba_require_daemon_absent(\"smbd\", \"after stop\")") < stop_samba.index("fastpath_result:")
           assert stop_samba.index("samba_require_daemon_absent(\"nmbd\", \"after stop\")") < stop_samba.index("fastpath_result:")
           assert stop_samba.index("fastpath_result:") < stop_samba.index("samba_fastpath_stop_result(")
-          preflight_fastpath = run_samba.index("config_smb_fastpath(1);")
+          preflight_fastpath = run_samba.index("config_smb_fastpath_status(1);")
           nmbd_start = run_samba.index('samba_ensure_daemon("nmbd", &nmbd_snapshot)')
           smbd_start = run_samba.index('samba_ensure_daemon("smbd", &smbd_snapshot)')
-          final_fastpath = run_samba.rindex("config_smb_fastpath(1);")
+          final_fastpath = run_samba.rindex("config_smb_fastpath_status(1);")
           daemon_gate = run_samba.index("if (daemon_failed)")
           assert preflight_fastpath < nmbd_start < smbd_start < final_fastpath < daemon_gate
-          assert run_samba.count("config_smb_fastpath(1);") == 2
+          assert run_samba.count("config_smb_fastpath_status(1);") == 2
           assert "config_smb_fastpath(0);" not in run_samba
           assert "pids(" not in fastpath
 
