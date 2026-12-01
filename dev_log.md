@@ -1,3 +1,11 @@
+## 2026-12-01 — Read OpenVPN staging PID without shell-dollar substitution
+
+- OpenVPN exact run #46636584567 on `fa1aa517ab8212fae6459be8e6ec3bac0fe8dfed` confirmed the helper-extraction repair but the PID collision case still failed: the generated source blob lost one literal dollar from `$$`, so the staged path did not include the real process ID.
+- Avoid shell-dollar interpolation entirely: read the first field of `/proc/self/stat` with the shell's builtin `read`, create the stage directory directly in the caller (not command substitution), and return the selected path through the caller's local state. The fixture now obtains its own PID the same way, exercising the exact same path construction.
+- Exact OpenVPN rerun pending. Firmware hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Correct PID scoping for OpenVPN DH staging collision test
 
 - OpenVPN exact run #46636584567 on SHA `fa1aa517ab8212fae6459be8e6ec3bac0fe8dfed` passed script syntax and helper extraction but the collision assertion showed the generated shell PID assignment had been truncated to a lone dollar sign while constructing the Git blob; the allocator therefore chose candidate 0 instead of skipping the planted candidate.

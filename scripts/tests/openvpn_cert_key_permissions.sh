@@ -154,11 +154,12 @@ sed -n '/^func_cleanup_dh_stage() {$/,/^}/p' "$SOURCE" >> "$TMP/dh-stage-helpers
 	cd "$TMP" || exit 1
 	mkdir staging
 	cd staging || exit 1
-	test_pid=$
+	IFS=' ' read -r test_pid _ < /proc/self/stat || exit $?
 	printf 'sentinel\n' > "$TMP/dh-stage-victim"
 	ln -s "$TMP/dh-stage-victim" "./.dh1024.pem.$$".0
 	umask 0022
-	dh_tmp_dir=$(func_create_dh_stage_dir)
+	func_create_dh_stage_dir || exit $?
+	dh_tmp_dir=$dh_stage_dir
 	[ "$dh_tmp_dir" = "./.dh1024.pem.${test_pid}.1" ] || {
 		echo "DH stage allocator did not skip a symlink collision" >&2
 		exit 1

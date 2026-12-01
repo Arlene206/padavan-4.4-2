@@ -275,9 +275,14 @@ sign_cert() {
 func_create_dh_stage_dir() {
   local saved_umask stage_pid attempts candidate stage_status
 
+  dh_stage_dir=
   saved_umask=$(umask) || return $?
   umask 077 || return $?
-  stage_pid=$
+  IFS=' ' read -r stage_pid _ < /proc/self/stat || {
+    stage_status=$?
+    umask "$saved_umask" || :
+    return "$stage_status"
+  }
   attempts=0
   while [ "$attempts" -lt 32 ]; do
     candidate="./.dh1024.pem.${stage_pid}.${attempts}"
@@ -288,7 +293,7 @@ func_create_dh_stage_dir() {
         rmdir "$candidate" 2>/dev/null || :
         return "$stage_status"
       fi
-      printf '%s\n' "$candidate"
+      dh_stage_dir=$candidate
       return 0
     else
       stage_status=$?
@@ -333,7 +338,7 @@ func_cleanup_dh_stage() {
 }
 
 make_dh() {
-  local dh_status dh_tmp dh_tmp_dir dh_bits
+  local dh_status dh_tmp dh_tmp_dir dh_stage_dir dh_bits
 
   if [ -s dh1024.pem ]; then
     dh_bits=$(openssl dhparam -in dh1024.pem -text -noout 2>/dev/null |
@@ -367,11 +372,13 @@ make_dh() {
 
   # Keep an existing file until new parameters are complete and verified.
   # The dh1024.pem name is retained for compatibility with old configs.
-  dh_tmp_dir=$(func_create_dh_stage_dir) || {
+  if func_create_dh_stage_dir; then
+    dh_tmp_dir=$dh_stage_dir
+  else
     dh_status=$?
     echo "Error: cannot create private DH staging directory (status=$dh_status)" >&2
     return "$dh_status"
-  }
+  fi
   dh_tmp="$dh_tmp_dir/dh1024.pem"
   if openssl dhparam -out "$dh_tmp" "$DH_BITS" &>/dev/null; then :
   else
