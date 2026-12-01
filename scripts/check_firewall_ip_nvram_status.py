@@ -164,7 +164,7 @@ remote_read = ('firewall_read_optional_ipv4_setting(\n'
                '\t\t\t"ip6_6in4_remote", tun_remote, sizeof(tun_remote))')
 remote_read_at = filter_builder.index(remote_read)
 remote_error_at = filter_builder.index("if (ret != 0)", remote_read_at)
-remote_return_at = filter_builder.index("return ret;", remote_error_at)
+remote_return_at = filter_builder.index("return firewall_restore_transaction_encode_builder_error(ret);", remote_error_at)
 filter_open_at = filter_builder.index('firewall_open_rule_file(ipt_file, "IPv4 filter")')
 assert 'char tun_remote[16] = "";' in filter_builder
 assert 'if (!is_ping_enabled && ipv6_type == IPV6_6IN4)' in filter_builder
@@ -239,7 +239,7 @@ assert "char vpns_vnet[16]" in nat_builder
 assert vpns_read < nat_builder.index('firewall_open_rule_file(ipt_file, "IPv4 NAT")')
 vpns_error_gate = nat_builder[vpns_call_end:vpns_call_end + 180]
 assert "if (firewall_status != 0)" in vpns_error_gate
-assert "return firewall_status;" in vpns_error_gate
+assert "return firewall_restore_transaction_encode_builder_error(firewall_status);" in vpns_error_gate
 assert 'nvram_safe_get("vpns_vnet")' not in nat_builder
 assert "ip2class(vpns_vnet, VPN_SERVER_SUBNET_MASK, vpn_net, sizeof(vpn_net));" in nat_builder
 vpns_valid_call = "firewall_nvram_ipv4_address_is_valid(vpns_vnet)"
@@ -290,4 +290,33 @@ assert "if (path && path[0])" in finish_helper
 assert "firewall_remove_rule_file(path, operation)" in finish_helper
 assert "cleanup_untracked" in (ROOT / "trunk/user/rc/src/firewall_restore_transaction.h").read_text()
 
-print("Firewall IP NVRAM snapshot contract: PASS")
+
+# Rule-builder errors must be sticky alongside iptables-restore failures. Positive
+# return values from filter builders are module bitmasks, not error codes.
+RESTORE_TX = (ROOT / "trunk/user/rc/src/firewall_restore_transaction.h").read_text()
+RESTORE_TX_TEST = (ROOT / "trunk/user/rc/src/tests/firewall_restore_transaction.c").read_text()
+assert "firewall_restore_transaction_encode_builder_error" in RESTORE_TX
+assert "firewall_restore_transaction_record_builder_status" in RESTORE_TX
+assert "test_builder_status_records_failures_without_confusing_module_masks();" in RESTORE_TX_TEST
+assert "test_builder_failure_aborts_prior_table_restores();" in RESTORE_TX_TEST
+for signature in ("ipt_filter_rules(char *man_if", "ip6t_filter_rules(char *man_if"):
+    builder = body(SOURCE, signature)
+    assert "return firewall_restore_transaction_encode_builder_error(ret);" in builder
+    assert "return ret;" in builder.split("return firewall_restore_transaction_encode_builder_error(ret);")[-1]
+nat_builder = body(SOURCE, "ipt_nat_rules(char *man_if")
+assert "return firewall_restore_transaction_encode_builder_error(firewall_status);" in nat_builder
+assert "return firewall_restore_transaction_encode_builder_error(EINVAL);" in nat_builder
+
+startup = body(SOURCE, "start_firewall_ex_locked(void)")
+for function in ("ipt_nat_rules(", "ipt_filter_rules(", "ip6t_filter_rules("):
+    call_at = startup.index("builder_result = " + function)
+    errno_at = startup.index("builder_errno = errno;", call_at)
+    record_at = startup.index("firewall_restore_transaction_record_builder_status(", errno_at)
+    failure_at = startup.index("if (builder_error != 0)", record_at)
+    assert call_at < errno_at < record_at < failure_at
+assert startup.count("builder_result = ipt_nat_rules(") == 1
+assert startup.count("builder_result = ipt_filter_rules(") == 1
+assert startup.count("builder_result = ip6t_filter_rules(") == 1
+assert startup.count("status = rc_first_service_start_status(status, builder_error);") == 3
+
+print("Firewall IP NVRAM snapshot and builder transaction contract: PASS")

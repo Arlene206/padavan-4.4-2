@@ -2,6 +2,7 @@
 #define PADAVAN_FIREWALL_RESTORE_TRANSACTION_H
 #include <stddef.h>
 #include <errno.h>
+#include <limits.h>
 #include <string.h>
 
 #define FIREWALL_RESTORE_TX_MAX_SNAPSHOTS 8
@@ -342,4 +343,44 @@ firewall_restore_transaction_finish(firewall_restore_transaction_t *tx,
 		return -1;
 	return firewall_restore_transaction_cleanup_snapshots(tx, remove_fn, context);
 }
+
+/*
+ * Rule builders may return a positive module bitmask on success. Encode
+ * positive errno-style failures below zero without colliding with -1, the
+ * generic staging-failure sentinel.
+ */
+static int
+firewall_restore_transaction_encode_builder_error(int status)
+{
+	if (status <= 0 || status >= INT_MAX)
+		return -1;
+	return -status - 1;
+}
+
+/* Capture builder failures in the same sticky rollback boundary as restores. */
+static int
+firewall_restore_transaction_record_builder_status(
+	firewall_restore_transaction_t *tx, int builder_status, int builder_errno)
+{
+	int status;
+
+	if (!tx) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	if (builder_status >= 0)
+		return 0;
+	if (builder_status == -1)
+		status = builder_errno > 0 ? builder_errno : EIO;
+	else if (builder_status == INT_MIN)
+		status = EIO;
+	else
+		status = -builder_status - 1;
+	if (status <= 0)
+		status = EIO;
+	tx->failed = 1;
+	errno = status;
+	return status;
+}
+
 #endif

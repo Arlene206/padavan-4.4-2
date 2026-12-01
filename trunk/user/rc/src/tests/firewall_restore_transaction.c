@@ -377,9 +377,51 @@ test_untracked_cleanup_failure_blocks_reset(void)
 	assert(t.remove_attempt_count == 0);
 }
 
+
+static void
+test_builder_status_records_failures_without_confusing_module_masks(void)
+{
+	firewall_restore_transaction_t tx;
+
+	firewall_restore_transaction_reset(&tx);
+	assert(firewall_restore_transaction_record_builder_status(&tx, 0, 0) == 0);
+	assert(firewall_restore_transaction_record_builder_status(&tx, 1, 0) == 0);
+	assert(!tx.failed);
+	assert(firewall_restore_transaction_encode_builder_error(EPERM) == -2);
+	assert(firewall_restore_transaction_encode_builder_error(EACCES) == -EACCES - 1);
+	assert(firewall_restore_transaction_record_builder_status(
+		&tx, firewall_restore_transaction_encode_builder_error(EPERM), EIO) == EPERM);
+	assert(tx.failed && errno == EPERM);
+
+	firewall_restore_transaction_reset(&tx);
+	assert(firewall_restore_transaction_record_builder_status(&tx, -1, ENOSPC) == ENOSPC);
+	assert(tx.failed && errno == ENOSPC);
+	firewall_restore_transaction_reset(&tx);
+	assert(firewall_restore_transaction_record_builder_status(&tx, -1, 0) == EIO);
+	assert(tx.failed && errno == EIO);
+	assert(firewall_restore_transaction_record_builder_status(NULL, -1, 0) == EINVAL);
+}
+
+static void
+test_builder_failure_aborts_prior_table_restores(void)
+{
+	firewall_restore_transaction_t tx;
+	test_context_t t = {0};
+
+	firewall_restore_transaction_reset(&tx);
+	assert(firewall_restore_transaction_apply(&tx, "iptables", "filter", "/tmp/filter.rules",
+		test_snapshot, test_command, test_remove, &t) == 0);
+	assert(firewall_restore_transaction_record_builder_status(
+		&tx, firewall_restore_transaction_encode_builder_error(EACCES), 0) == EACCES);
+	assert(firewall_restore_transaction_abort(&tx, test_command, test_remove, &t) == 0);
+	assert(t.rollback_count == 1 && t.remove_count == 1 && tx.snapshot_count == 0);
+}
+
 int
 main(void)
 {
+	test_builder_status_records_failures_without_confusing_module_masks();
+	test_builder_failure_aborts_prior_table_restores();
 	test_cleanup_failure_retains_snapshot_for_retry();
 	test_abort_cleanup_failure_is_retryable();
 	test_prepare_reset_refuses_cleanup_failure_then_retries();

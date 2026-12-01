@@ -2358,7 +2358,7 @@ FILE *fp;
 	if (ipv6_type_status != 0) {
 		errno = ipv6_type_status;
 		logmessage("Firewall", "refusing IPv4 filter rules: cannot read IPv6 service configuration (status=%d)", ipv6_type_status);
-		return ipv6_type_status;
+		return firewall_restore_transaction_encode_builder_error(ipv6_type_status);
 	}
 #endif
 
@@ -2368,132 +2368,132 @@ FILE *fp;
 	if (is_nat_enabled) {
 		ret = firewall_read_enabled_setting("sp_battle_ips", &is_battlenet_enabled);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 	if (is_nat_enabled) {
 		ret = firewall_read_enabled_setting("vts_enable_x", &is_vts_enabled);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 		if (is_vts_enabled) {
 			ret = firewall_read_vts_entry_count(&i_vts_count);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 		}
 	}
 	ret = firewall_read_enabled_setting("fw_dos_x", &is_dos_enabled);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 	ret = firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 	ret = firewall_read_enabled_setting("url_enable_x", &is_url_enabled);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 	if (is_url_enabled) {
 		ret = firewall_read_url_entry_count(&i_url_count);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 	ret = firewall_read_enabled_setting("fw_lw_enable_x", &is_lwf_enabled);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 	if (is_lwf_enabled) {
 		ret = firewall_read_match_setting("filter_lw_default_x", "DROP", 0,
 						  &is_lw_need_drop);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 		ret = firewall_read_lw_entry_count(&i_lw_count);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 	is_url_inverse = 0;
 	if (is_url_enabled) {
 		ret = firewall_read_enabled_setting("url_inv_x", &is_url_inverse);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 
 	ret = firewall_read_mac_filter_settings(&i_mac_filter, &is_mac_filter_drop);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 
 	if (i_mac_filter > 0) {
 		ret = firewall_read_mac_filter_entry_count(&i_mac_filter_count);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 
 	/* Preserve legacy nvram_invmatch(..., "0") defaults, but fail closed
 	 * on NVRAM read/close errors before any filter rules are staged. */
 	ret = firewall_read_not_zero_setting("misc_ping_x", &is_ping_enabled);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 	ret = firewall_read_not_zero_setting("udpxy_enable_x", &is_udpxy_enabled);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 #if defined (APP_XUPNPD)
 	ret = firewall_read_not_zero_setting("xupnpd_enable_x", &is_xupnpd_enabled);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 #endif
 #if defined (APP_SSHD)
 	ret = firewall_read_not_zero_setting("sshd_enable", &is_sshd_enabled);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 #endif
 #if defined (APP_FTPD)
 	ret = firewall_read_not_zero_setting("enable_ftp", &is_ftp_enabled);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 #endif
 	if (is_nat_enabled) {
 		ret = firewall_read_not_zero_setting("upnp_enable_x", &is_upnp_enabled);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 
 	ret = firewall_read_integer_setting("vpns_enable", 0, &i_vpns_enable);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 	ret = firewall_read_integer_setting("vpns_type", 0, &i_vpns_type);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 	ret = firewall_read_integer_setting("vpns_actl", 0, &i_vpns_actl);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 
 	ret = firewall_read_integer_setting("vpnc_enable", 0, &i_vpnc_enable);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 	ret = firewall_read_integer_setting("vpnc_type", 0, &i_vpnc_type);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 	ret = firewall_read_integer_setting("vpnc_sfw", 0, &i_vpnc_sfw);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 
 #if defined (APP_OPENVPN)
 	/* Read OpenVPN-only policy only when the corresponding VPN is enabled. */
 	if (i_vpns_enable && i_vpns_type == 2) {
 		ret = firewall_read_integer_setting("vpns_ov_mode", 0, &i_vpns_ov_mode);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 		ret = firewall_read_integer_setting("vpns_ov_prot", 0, &i_vpns_ov_prot);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 		ret = firewall_read_integer_setting("vpns_ov_port", 1194, &i_vpns_ov_port);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 		if (i_vpns_ov_port < 1 || i_vpns_ov_port > 65535)
 			i_vpns_ov_port = 1194;
 	}
 	if (i_vpnc_enable && i_vpnc_type == 2) {
 		ret = firewall_read_integer_setting("vpnc_ov_mode", 0, &i_vpnc_ov_mode);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 		ret = firewall_read_integer_setting("vpnc_ov_cnat", 0, &i_vpnc_ov_cnat);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 #endif
 
@@ -2501,7 +2501,7 @@ FILE *fp;
 	if (is_fw_enabled) {
 		ret = firewall_read_enabled_setting("mr_enable_x", &is_multicast_enabled);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 	/* Check remote-listener policy and ports before staging any filter rules. */
 	if (is_fw_enabled) {
@@ -2509,33 +2509,33 @@ FILE *fp;
 #if defined (SUPPORT_HTTPS)
 		ret = firewall_read_integer_setting("http_proto", 0, &i_http_proto);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 #endif
 		if (i_http_proto == 0 || i_http_proto == 2) {
 			ret = firewall_read_enabled_setting("misc_http_x", &is_misc_http_enabled);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 			if (is_misc_http_enabled) {
 				ret = firewall_read_integer_setting("misc_httpport_x", 0, &i_misc_httpport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				ret = firewall_read_integer_setting("http_lanport", 0, &i_http_lanport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 			}
 		}
 #if defined (SUPPORT_HTTPS)
 		if (i_http_proto == 1 || i_http_proto == 2) {
 			ret = firewall_read_enabled_setting("https_wopen", &is_https_wopen);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 			if (is_https_wopen) {
 				ret = firewall_read_integer_setting("https_wport", 0, &i_https_wport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				ret = firewall_read_integer_setting("https_lport", 0, &i_https_lport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 			}
 		}
 #endif
@@ -2543,15 +2543,15 @@ FILE *fp;
 		if (is_sshd_enabled) {
 			ret = firewall_read_enabled_setting("sshd_wopen", &is_sshd_wopen);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 			if (is_sshd_wopen) {
 				ret = firewall_read_integer_setting("sshd_wport", 0, &i_sshd_wport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				/* A failed BFP mode read must not silently disable SSH protection. */
 				ret = firewall_read_integer_setting("sshd_wbfp", 0, &i_bfp_mode);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 			}
 		}
 #endif
@@ -2559,25 +2559,25 @@ FILE *fp;
 		if (is_ftp_enabled) {
 			ret = firewall_read_enabled_setting("ftpd_wopen", &is_ftpd_wopen);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 			if (is_ftpd_wopen) {
 				ret = firewall_read_integer_setting("ftpd_wport", 0, &i_ftpd_wport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 			}
 		}
 #endif
 		ret = firewall_read_enabled_setting("udpxy_wopen", &is_udpxy_wopen);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 		if (is_udpxy_wopen) {
 			ret = firewall_read_integer_setting("udpxy_enable_x", 0, &i_udpxy_port);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 			if (firewall_unprivileged_port_is_safe(i_udpxy_port)) {
 				ret = firewall_read_integer_setting("udpxy_wport", 0, &i_udpxy_wport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 			}
 		}
 #if defined (APP_TRMD)
@@ -2585,20 +2585,20 @@ FILE *fp;
 		if (is_trmd_supported) {
 			ret = firewall_read_enabled_setting("trmd_enable", &is_trmd_enabled);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 			if (is_trmd_enabled) {
 				ret = firewall_read_integer_setting("trmd_pport", 0, &i_trmd_pport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				if (i_trmd_pport < 1024 || i_trmd_pport > 65535)
 					i_trmd_pport = TRANSMISSION_PPORT;
 				ret = firewall_read_enabled_setting("trmd_ropen", &is_trmd_ropen);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				if (is_trmd_ropen) {
 					ret = firewall_read_integer_setting("trmd_rport", 0, &i_trmd_rport);
 					if (ret != 0)
-						return ret;
+						return firewall_restore_transaction_encode_builder_error(ret);
 					if (i_trmd_rport < 1024 || i_trmd_rport > 65535)
 						i_trmd_rport = TRANSMISSION_RPORT;
 				}
@@ -2610,20 +2610,20 @@ FILE *fp;
 		if (is_aria_supported) {
 			ret = firewall_read_enabled_setting("aria_enable", &is_aria_enabled);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 			if (is_aria_enabled) {
 				ret = firewall_read_integer_setting("aria_pport", 0, &i_aria_pport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				if (i_aria_pport < 1024 || i_aria_pport > 65535)
 					i_aria_pport = ARIA_PPORT;
 				ret = firewall_read_enabled_setting("aria_ropen", &is_aria_ropen);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				if (is_aria_ropen) {
 					ret = firewall_read_integer_setting("aria_rport", 0, &i_aria_rport);
 					if (ret != 0)
-						return ret;
+						return firewall_restore_transaction_encode_builder_error(ret);
 					if (i_aria_rport < 1024 || i_aria_rport > 65535)
 						i_aria_rport = ARIA_RPORT;
 				}
@@ -2638,7 +2638,7 @@ FILE *fp;
 		ret = firewall_read_optional_ipv4_setting(
 			"ip6_6in4_remote", tun_remote, sizeof(tun_remote));
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 #endif
 
@@ -3460,53 +3460,53 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 	if (ret != 0) {
 		errno = ret;
 		logmessage("Firewall", "refusing IPv6 filter rules: cannot read IPv6 service configuration (status=%d)", ret);
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 	}
 
 	ret = firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 	ret = firewall_read_enabled_setting("url_enable_x", &is_url_enabled);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 	if (is_url_enabled) {
 		ret = firewall_read_url_entry_count(&i_url_count);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 	is_url_inverse = 0;
 	if (is_url_enabled) {
 		ret = firewall_read_enabled_setting("url_inv_x", &is_url_inverse);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 
 	ret = firewall_read_mac_filter_settings(&i_mac_filter, &is_mac_filter_drop);
 	if (ret != 0)
-		return ret;
+		return firewall_restore_transaction_encode_builder_error(ret);
 
 	if (i_mac_filter > 0) {
 		ret = firewall_read_mac_filter_entry_count(&i_mac_filter_count);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 
 	if (is_fw_enabled) {
 		ret = firewall_read_enabled_setting("vpns_enable", &is_vpns_enabled);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 		if (is_vpns_enabled) {
 			ret = firewall_read_integer_setting("vpns_type", 0, &i_vpns_type);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 #if defined (APP_OPENVPN)
 			if (i_vpns_type == 2) {
 				ret = firewall_read_integer_setting("vpns_ov_prot", 0, &i_vpns_ov_prot);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				ret = firewall_read_integer_setting("vpns_ov_port", 1194, &i_vpns_ov_port);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				if (i_vpns_ov_port < 1 || i_vpns_ov_port > 65535)
 					i_vpns_ov_port = 1194;
 			}
@@ -3518,23 +3518,23 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 	if (is_fw_enabled) {
 		ret = firewall_read_enabled_setting("mr_enable_x", &is_multicast_enabled);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 		ret = firewall_read_not_zero_setting("misc_ping_x", &is_ping_enabled);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 #if defined (APP_SSHD)
 		ret = firewall_read_not_zero_setting("sshd_enable", &is_sshd_enabled);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 #endif
 #if defined (APP_FTPD)
 		ret = firewall_read_not_zero_setting("enable_ftp", &is_ftp_enabled);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 #endif
 		ret = firewall_read_not_zero_setting("upnp_enable_x", &is_upnp_enabled);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 	}
 
 	/* Check remote-listener policy and ports before staging any IPv6 rules. */
@@ -3543,33 +3543,33 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 #if defined (SUPPORT_HTTPS)
 		ret = firewall_read_integer_setting("http_proto", 0, &i_http_proto);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 #endif
 		if (i_http_proto == 0 || i_http_proto == 2) {
 			ret = firewall_read_enabled_setting("misc_http_x", &is_misc_http_enabled);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 			if (is_misc_http_enabled) {
 				ret = firewall_read_integer_setting("misc_httpport_x", 0, &i_misc_httpport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				ret = firewall_read_integer_setting("http_lanport", 0, &i_http_lanport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 			}
 		}
 #if defined (SUPPORT_HTTPS)
 		if (i_http_proto == 1 || i_http_proto == 2) {
 			ret = firewall_read_enabled_setting("https_wopen", &is_https_wopen);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 			if (is_https_wopen) {
 				ret = firewall_read_integer_setting("https_wport", 0, &i_https_wport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				ret = firewall_read_integer_setting("https_lport", 0, &i_https_lport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 			}
 		}
 #endif
@@ -3577,15 +3577,15 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 		if (is_sshd_enabled) {
 			ret = firewall_read_enabled_setting("sshd_wopen", &is_sshd_wopen);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 			if (is_sshd_wopen) {
 				ret = firewall_read_integer_setting("sshd_wport", 0, &i_sshd_wport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				/* A failed BFP mode read must not silently disable SSH protection. */
 				ret = firewall_read_integer_setting("sshd_wbfp", 0, &i_bfp_mode);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 			}
 		}
 #endif
@@ -3593,25 +3593,25 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 		if (is_ftp_enabled) {
 			ret = firewall_read_enabled_setting("ftpd_wopen", &is_ftpd_wopen);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 			if (is_ftpd_wopen) {
 				ret = firewall_read_integer_setting("ftpd_wport", 0, &i_ftpd_wport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 			}
 		}
 #endif
 		ret = firewall_read_enabled_setting("udpxy_wopen", &is_udpxy_wopen);
 		if (ret != 0)
-			return ret;
+			return firewall_restore_transaction_encode_builder_error(ret);
 		if (is_udpxy_wopen) {
 			ret = firewall_read_integer_setting("udpxy_enable_x", 0, &i_udpxy_port);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 			if (firewall_unprivileged_port_is_safe(i_udpxy_port)) {
 				ret = firewall_read_integer_setting("udpxy_wport", 0, &i_udpxy_wport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 			}
 		}
 #if defined (APP_TRMD)
@@ -3619,20 +3619,20 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 		if (is_trmd_supported) {
 			ret = firewall_read_enabled_setting("trmd_enable", &is_trmd_enabled);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 			if (is_trmd_enabled) {
 				ret = firewall_read_integer_setting("trmd_pport", 0, &i_trmd_pport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				if (i_trmd_pport < 1024 || i_trmd_pport > 65535)
 					i_trmd_pport = TRANSMISSION_PPORT;
 				ret = firewall_read_enabled_setting("trmd_ropen", &is_trmd_ropen);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				if (is_trmd_ropen) {
 					ret = firewall_read_integer_setting("trmd_rport", 0, &i_trmd_rport);
 					if (ret != 0)
-						return ret;
+						return firewall_restore_transaction_encode_builder_error(ret);
 					if (i_trmd_rport < 1024 || i_trmd_rport > 65535)
 						i_trmd_rport = TRANSMISSION_RPORT;
 				}
@@ -3644,20 +3644,20 @@ ip6t_filter_rules(char *man_if, char *wan_if, char *lan_if,
 		if (is_aria_supported) {
 			ret = firewall_read_enabled_setting("aria_enable", &is_aria_enabled);
 			if (ret != 0)
-				return ret;
+				return firewall_restore_transaction_encode_builder_error(ret);
 			if (is_aria_enabled) {
 				ret = firewall_read_integer_setting("aria_pport", 0, &i_aria_pport);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				if (i_aria_pport < 1024 || i_aria_pport > 65535)
 					i_aria_pport = ARIA_PPORT;
 				ret = firewall_read_enabled_setting("aria_ropen", &is_aria_ropen);
 				if (ret != 0)
-					return ret;
+					return firewall_restore_transaction_encode_builder_error(ret);
 				if (is_aria_ropen) {
 					ret = firewall_read_integer_setting("aria_rport", 0, &i_aria_rport);
 					if (ret != 0)
-						return ret;
+						return firewall_restore_transaction_encode_builder_error(ret);
 					if (i_aria_rport < 1024 || i_aria_rport > 65535)
 						i_aria_rport = ARIA_RPORT;
 				}
@@ -4133,84 +4133,84 @@ FILE *fp;
 	if (is_nat_enabled) {
 		firewall_status = firewall_read_enabled_setting("sp_battle_ips", &is_battlenet_enabled);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		firewall_status = firewall_read_enabled_setting("nf_nat_type", &is_fullcone_nat_enabled);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		firewall_status = firewall_read_enabled_setting("nf_nat_loop", &is_nat_loop_enabled);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		firewall_status = firewall_read_enabled_setting("vts_enable_x", &is_vts_enabled);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		if (is_vts_enabled) {
 			firewall_status = firewall_read_vts_entry_count(&i_vts_count);
 			if (firewall_status != 0)
-				return firewall_status;
+				return firewall_restore_transaction_encode_builder_error(firewall_status);
 		}
 	}
 	firewall_status = firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled);
 	if (firewall_status != 0)
-		return firewall_status;
+		return firewall_restore_transaction_encode_builder_error(firewall_status);
 	if (is_nat_enabled) {
 		/* A failed read must not silently bypass configured DNS redirection. */
 		firewall_status = firewall_read_enabled_setting("redirect_all_dns",
 							 &is_redirect_dns);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 	}
 	is_upnp_enabled = 0;
 	if (is_nat_enabled) {
 		firewall_status = firewall_read_not_zero_setting("upnp_enable_x", &is_upnp_enabled);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 	}
 
 	firewall_status = firewall_read_integer_setting("vpns_enable", 0, &i_vpns_enable);
 	if (firewall_status != 0)
-		return firewall_status;
+		return firewall_restore_transaction_encode_builder_error(firewall_status);
 	firewall_status = firewall_read_integer_setting("vpnc_enable", 0, &i_vpnc_enable);
 	if (firewall_status != 0)
-		return firewall_status;
+		return firewall_restore_transaction_encode_builder_error(firewall_status);
 	firewall_status = firewall_read_integer_setting("vpns_type", 0, &i_vpns_type);
 	if (firewall_status != 0)
-		return firewall_status;
+		return firewall_restore_transaction_encode_builder_error(firewall_status);
 	firewall_status = firewall_read_integer_setting("vpnc_type", 0, &i_vpnc_type);
 	if (firewall_status != 0)
-		return firewall_status;
+		return firewall_restore_transaction_encode_builder_error(firewall_status);
 	firewall_status = firewall_read_integer_setting("vpnc_sfw", 0, &i_vpnc_sfw);
 	if (firewall_status != 0)
-		return firewall_status;
+		return firewall_restore_transaction_encode_builder_error(firewall_status);
 
 #if defined (APP_OPENVPN)
 	if (i_vpnc_enable && i_vpnc_type == 2) {
 		firewall_status = firewall_read_integer_setting("vpnc_ov_mode", 0, &i_vpnc_ov_mode);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		firewall_status = firewall_read_integer_setting("vpnc_ov_cnat", 0, &i_vpnc_ov_cnat);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 	}
 	if (is_nat_enabled && i_vpns_enable && i_vpns_type == 2) {
 		firewall_status = firewall_read_integer_setting("vpns_ov_mode", 0, &i_vpns_ov_mode);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		firewall_status = firewall_read_integer_setting("vpns_ov_prot", 0, &i_vpns_ov_prot);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		firewall_status = firewall_read_integer_setting("vpns_ov_port", 1194, &i_vpns_ov_port);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		if (i_vpns_ov_port < 1 || i_vpns_ov_port > 65535)
 			i_vpns_ov_port = 1194;
 	}
 	if (is_nat_enabled && i_vpnc_enable && i_vpnc_type == 2) {
 		firewall_status = firewall_read_integer_setting("vpnc_ov_prot", 0, &i_vpnc_ov_prot);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		firewall_status = firewall_read_integer_setting("vpnc_ov_port", 1194, &i_vpnc_ov_port);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		if (i_vpnc_ov_port < 1 || i_vpnc_ov_port > 65535)
 			i_vpnc_ov_port = 1194;
 	}
@@ -4219,20 +4219,20 @@ FILE *fp;
 	if (is_nat_enabled && i_vpns_enable) {
 		firewall_status = firewall_read_integer_setting("vpns_vuse", 0, &i_vpns_vuse);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		firewall_status = firewall_read_integer_setting("vpns_actl", 0, &i_vpns_actl);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		/* Do not publish NAT rules from an empty fallback if the VPN pool read failed. */
 		firewall_status = firewall_read_string_setting_copy_status(
 			"vpns_vnet", vpns_vnet, sizeof(vpns_vnet));
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		if (!firewall_nvram_ipv4_address_is_valid(vpns_vnet)) {
 			logmessage(LOGNAME,
 				   "invalid VPN server subnet address; refusing IPv4 NAT rules");
 			errno = EINVAL;
-			return EINVAL;
+			return firewall_restore_transaction_encode_builder_error(EINVAL);
 		}
 	}
 
@@ -4240,45 +4240,45 @@ FILE *fp;
 #if defined (APP_SSHD)
 		firewall_status = firewall_read_not_zero_setting("sshd_enable", &is_sshd_enabled);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 #endif
 #if defined (APP_FTPD)
 		firewall_status = firewall_read_not_zero_setting("enable_ftp", &is_ftp_enabled);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 #endif
 #if defined (SUPPORT_HTTPS)
 		firewall_status = firewall_read_integer_setting("http_proto", 0, &i_http_proto);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 #else
 		i_http_proto = 0;
 #endif
 		if (i_http_proto == 0 || i_http_proto == 2) {
 			firewall_status = firewall_read_enabled_setting("misc_http_x", &is_misc_http_enabled);
 			if (firewall_status != 0)
-				return firewall_status;
+				return firewall_restore_transaction_encode_builder_error(firewall_status);
 			if (is_misc_http_enabled) {
 				firewall_status = firewall_read_integer_setting("misc_httpport_x", 0, &i_misc_httpport);
 				if (firewall_status != 0)
-					return firewall_status;
+					return firewall_restore_transaction_encode_builder_error(firewall_status);
 				firewall_status = firewall_read_integer_setting("http_lanport", 0, &i_http_lanport);
 				if (firewall_status != 0)
-					return firewall_status;
+					return firewall_restore_transaction_encode_builder_error(firewall_status);
 			}
 		}
 #if defined (SUPPORT_HTTPS)
 		if (i_http_proto == 1 || i_http_proto == 2) {
 			firewall_status = firewall_read_enabled_setting("https_wopen", &is_https_wopen);
 			if (firewall_status != 0)
-				return firewall_status;
+				return firewall_restore_transaction_encode_builder_error(firewall_status);
 			if (is_https_wopen) {
 				firewall_status = firewall_read_integer_setting("https_wport", 0, &i_https_wport);
 				if (firewall_status != 0)
-					return firewall_status;
+					return firewall_restore_transaction_encode_builder_error(firewall_status);
 				firewall_status = firewall_read_integer_setting("https_lport", 0, &i_https_lport);
 				if (firewall_status != 0)
-					return firewall_status;
+					return firewall_restore_transaction_encode_builder_error(firewall_status);
 			}
 		}
 #endif
@@ -4286,11 +4286,11 @@ FILE *fp;
 		if (is_sshd_enabled) {
 			firewall_status = firewall_read_enabled_setting("sshd_wopen", &is_sshd_wopen);
 			if (firewall_status != 0)
-				return firewall_status;
+				return firewall_restore_transaction_encode_builder_error(firewall_status);
 			if (is_sshd_wopen) {
 				firewall_status = firewall_read_integer_setting("sshd_wport", 0, &i_sshd_wport);
 				if (firewall_status != 0)
-					return firewall_status;
+					return firewall_restore_transaction_encode_builder_error(firewall_status);
 			}
 		}
 #endif
@@ -4298,25 +4298,25 @@ FILE *fp;
 		if (is_ftp_enabled) {
 			firewall_status = firewall_read_enabled_setting("ftpd_wopen", &is_ftpd_wopen);
 			if (firewall_status != 0)
-				return firewall_status;
+				return firewall_restore_transaction_encode_builder_error(firewall_status);
 			if (is_ftpd_wopen) {
 				firewall_status = firewall_read_integer_setting("ftpd_wport", 0, &i_ftpd_wport);
 				if (firewall_status != 0)
-					return firewall_status;
+					return firewall_restore_transaction_encode_builder_error(firewall_status);
 			}
 		}
 #endif
 		firewall_status = firewall_read_enabled_setting("udpxy_wopen", &is_udpxy_wopen);
 		if (firewall_status != 0)
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		if (is_udpxy_wopen) {
 			firewall_status = firewall_read_integer_setting("udpxy_enable_x", 0, &i_udpxy_port);
 			if (firewall_status != 0)
-				return firewall_status;
+				return firewall_restore_transaction_encode_builder_error(firewall_status);
 			if (firewall_unprivileged_port_is_safe(i_udpxy_port)) {
 				firewall_status = firewall_read_integer_setting("udpxy_wport", 0, &i_udpxy_wport);
 				if (firewall_status != 0)
-					return firewall_status;
+					return firewall_restore_transaction_encode_builder_error(firewall_status);
 			}
 		}
 	}
@@ -4349,20 +4349,20 @@ FILE *fp;
 		if (is_trmd_supported) {
 			firewall_status = firewall_read_enabled_setting("trmd_enable", &is_trmd_enabled);
 			if (firewall_status != 0)
-				return firewall_status;
+				return firewall_restore_transaction_encode_builder_error(firewall_status);
 			if (is_trmd_enabled) {
 				firewall_status = firewall_read_integer_setting("trmd_pport", 0, &i_trmd_pport);
 				if (firewall_status != 0)
-					return firewall_status;
+					return firewall_restore_transaction_encode_builder_error(firewall_status);
 				if (i_trmd_pport < 1024 || i_trmd_pport > 65535)
 					i_trmd_pport = TRANSMISSION_PPORT;
 				firewall_status = firewall_read_enabled_setting("trmd_ropen", &is_trmd_ropen);
 				if (firewall_status != 0)
-					return firewall_status;
+					return firewall_restore_transaction_encode_builder_error(firewall_status);
 				if (is_trmd_ropen) {
 					firewall_status = firewall_read_integer_setting("trmd_rport", 0, &i_trmd_rport);
 					if (firewall_status != 0)
-						return firewall_status;
+						return firewall_restore_transaction_encode_builder_error(firewall_status);
 					if (i_trmd_rport < 1024 || i_trmd_rport > 65535)
 						i_trmd_rport = TRANSMISSION_RPORT;
 				}
@@ -4374,20 +4374,20 @@ FILE *fp;
 		if (is_aria_supported) {
 			firewall_status = firewall_read_enabled_setting("aria_enable", &is_aria_enabled);
 			if (firewall_status != 0)
-				return firewall_status;
+				return firewall_restore_transaction_encode_builder_error(firewall_status);
 			if (is_aria_enabled) {
 				firewall_status = firewall_read_integer_setting("aria_pport", 0, &i_aria_pport);
 				if (firewall_status != 0)
-					return firewall_status;
+					return firewall_restore_transaction_encode_builder_error(firewall_status);
 				if (i_aria_pport < 1024 || i_aria_pport > 65535)
 					i_aria_pport = ARIA_PPORT;
 				firewall_status = firewall_read_enabled_setting("aria_ropen", &is_aria_ropen);
 				if (firewall_status != 0)
-					return firewall_status;
+					return firewall_restore_transaction_encode_builder_error(firewall_status);
 				if (is_aria_ropen) {
 					firewall_status = firewall_read_integer_setting("aria_rport", 0, &i_aria_rport);
 					if (firewall_status != 0)
-						return firewall_status;
+						return firewall_restore_transaction_encode_builder_error(firewall_status);
 					if (i_aria_rport < 1024 || i_aria_rport > 65535)
 						i_aria_rport = ARIA_RPORT;
 				}
@@ -4402,7 +4402,7 @@ FILE *fp;
 		if (firewall_status != 0) {
 			errno = firewall_status;
 			logmessage("Firewall", "refusing DMZ rules: cannot read IPv6 service configuration (status=%d)", firewall_status);
-			return firewall_status;
+			return firewall_restore_transaction_encode_builder_error(firewall_status);
 		}
 	}
 #endif
@@ -4792,6 +4792,7 @@ start_firewall_ex_locked(void)
 {
 	int unit, wan_proto, i_tcp_mss, i_use_man, i_rp;
 	int status = 0;
+	int builder_result, builder_errno, builder_error;
 	int is_nat_enabled = 0;
 	int is_multicast_enabled = 0, is_udpxy_disabled = 0;
 	int is_pppoemwan_enabled = 0;
@@ -5093,12 +5094,30 @@ start_firewall_ex_locked(void)
 	ipt_mangle_rules(man_if, wan_if, i_use_man);
 	if (!firewall_restore_transaction_ok(&firewall_core_restore_transaction))
 		goto firewall_restore_complete;
-	ipt_nat_rules(man_if, man_ip, wan_if, wan_ip, lan_if, lan_ip, lan_net,
-		      i_use_man, wan_proto, is_nat_enabled, dmz_ip);
+	errno = 0;
+	builder_result = ipt_nat_rules(man_if, man_ip, wan_if, wan_ip, lan_if, lan_ip, lan_net,
+			       i_use_man, wan_proto, is_nat_enabled, dmz_ip);
+	builder_errno = errno;
+	builder_error = firewall_restore_transaction_record_builder_status(
+		&firewall_core_restore_transaction, builder_result, builder_errno);
+	if (builder_error != 0) {
+		logmessage(LOGNAME, "IPv4 NAT builder aborted firewall rebuild (status=%d)", builder_error);
+		status = rc_first_service_start_status(status, builder_error);
+		goto firewall_restore_complete;
+	}
 	if (!firewall_restore_transaction_ok(&firewall_core_restore_transaction))
 		goto firewall_restore_complete;
-	ipt_filter_rules(man_if, wan_if, lan_if, lan_ip, logaccept, logdrop,
-			i_tcp_mss, is_nat_enabled, dmz_ip);
+	errno = 0;
+	builder_result = ipt_filter_rules(man_if, wan_if, lan_if, lan_ip, logaccept, logdrop,
+				  i_tcp_mss, is_nat_enabled, dmz_ip);
+	builder_errno = errno;
+	builder_error = firewall_restore_transaction_record_builder_status(
+		&firewall_core_restore_transaction, builder_result, builder_errno);
+	if (builder_error != 0) {
+		logmessage(LOGNAME, "IPv4 filter builder aborted firewall rebuild (status=%d)", builder_error);
+		status = rc_first_service_start_status(status, builder_error);
+		goto firewall_restore_complete;
+	}
 	if (!firewall_restore_transaction_ok(&firewall_core_restore_transaction))
 		goto firewall_restore_complete;
 
@@ -5109,7 +5128,16 @@ start_firewall_ex_locked(void)
 	ip6t_nat_rules(man_if);
 	if (!firewall_restore_transaction_ok(&firewall_core_restore_transaction))
 		goto firewall_restore_complete;
-	ip6t_filter_rules(man_if, wan_if, lan_if, logaccept, logdrop, i_tcp_mss);
+	errno = 0;
+	builder_result = ip6t_filter_rules(man_if, wan_if, lan_if, logaccept, logdrop, i_tcp_mss);
+	builder_errno = errno;
+	builder_error = firewall_restore_transaction_record_builder_status(
+		&firewall_core_restore_transaction, builder_result, builder_errno);
+	if (builder_error != 0) {
+		logmessage(LOGNAME, "IPv6 filter builder aborted firewall rebuild (status=%d)", builder_error);
+		status = rc_first_service_start_status(status, builder_error);
+		goto firewall_restore_complete;
+	}
 	if (!firewall_restore_transaction_ok(&firewall_core_restore_transaction))
 		goto firewall_restore_complete;
 #endif
@@ -5124,10 +5152,10 @@ firewall_restore_complete:
 		rp_filter_operation_failed = 1;
 		(void)firewall_restore_transaction_abort(&firewall_core_restore_transaction,
 			firewall_restore_core_table, firewall_remove_restore_snapshot, NULL);
-		status = EIO;
+		status = rc_first_service_start_status(status, EIO);
 	}
 	if (firewall_restore_transaction_status(&firewall_core_restore_transaction) != 0) {
-		status = EIO;
+		status = rc_first_service_start_status(status, EIO);
 		if (firewall_core_restore_transaction.cleanup_failed) {
 			firewall_log_retained_restore_snapshots(&firewall_core_restore_transaction);
 			logmessage(LOGNAME, "Firewall ruleset result incomplete: snapshot cleanup remains pending");
