@@ -1,3 +1,11 @@
+## 2026-12-01 — Restore canonical active-task handoff heading
+
+- Exact Adbyby host/config #46602147484, Process inventory #46602147601 and DNSMasq lifecycle #46602147610 passed on `6cc048050ca076415b56fd49146659ad61d1134f`.
+- AI documentation #46602147608 failed because the handoff replacement used `## Active task — ...` rather than the canonical standalone `## Active task` required by `scripts/check_ai_handoff_docs.py`. Restore the exact heading and keep the task name as a subordinate heading; the earlier replacement also removed the active heading due to reusing an index after a variable-length splice.
+- No production source changed in this follow-up. Exact AI handoff rerun pending; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Fail closed when Adbyby cannot remove an invalid anti-AD include
 
 - `anti_ad()` previously logged but ignored an unlink failure for an invalid destination, then reported success and wrote a zero rule count. Its caller `add_dns()` always treated anti-AD failure as optional, so a stale symlink/directory could survive while dnsmasq config was regenerated.

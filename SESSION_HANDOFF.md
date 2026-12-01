@@ -89,19 +89,29 @@
 
 - `modem_node_file_write()` serves root-run USB WDM/NDIS hotplug identity and QMI owner-file publication. It now caps consecutive `write(2)` EINTR retries at the shared eight-retry limit and resets the budget after positive partial-write progress. GNU89/Werror/ASan/UBSan regressions cover 8×EINTR then success, 9 consecutive EINTR then bounded failure, and 8×EINTR → 1-byte progress → 8×EINTR → successful completion.
 - Exact USB workflow #46600501293 and AI handoff #46600501253 PASS on test/source head `4804301a694eab512d073122ad48abf3319433e3`; Process #46600501056, NVRAM audit #46600501121, HTTPD #46600501156, 802.1x #46600501075 and MiniUPnP select/UDP/NFQUEUE #46600501031/#46600501038/#46600501152 also PASS.
-- Production-source XY-C1 run #46599713545 on `a3cceba280480766da91167d23575bc275b1bae7` completed successfully: Build XY-C1, TR## Verification boundary
+- Production-source XY-C1 run #46599713545 on `a3cceba280480766da91167d23575bc275b1bae7` completed successfully: Build XY-C1, TRX verification and artifact upload all PASS; artifact #15463004367 (`XY-C1-firmware-a3cceba280480766da91167d23575bc275b1bae7`, 12,882,630 bytes). The later `4804301` commit adds test-only coverage, so its XY-C1 run #46600501107 correctly skipped Build/TRX/artifact. This confirms L3 for production modem writer source through `a3cceba`; hardware L4 remains unverified.
+
+## Active task
+
+### Fail closed when Adbyby cannot remove an invalid anti-AD include
+
+- `anti_ad()` previously logged but ignored failure from `adbyby_remove_anti_ad_fragment()`, then set the published count to zero and returned success. `add_dns()` treated any anti-AD failure as optional and continued rewriting/reloading the dnsmasq include directory. If an invalid symlink or unexpected directory could not be removed, dnsmasq could still encounter the stale path.
+- Propagate failed removal from `anti_ad()`. In `add_dns()`, keep ordinary optional download/validation failures non-fatal only when the persistent anti-AD include path is absent; if the path remains as a file, symlink (including dangling) or directory, abort DNS config regeneration before writing unrelated generated fragments.
+- Host regression injects a failed `rm -f` on the anti-AD symlink and verifies nonzero status, preserved target and unchanged count; it also verifies an unremovable directory is reported as failure. The source checker pins the add_dns guard and preserves optional continuation after successful removal. Exact-head Adbyby/AI/Process validation pending.
+
+## Verification boundary
 
 - Exact ZeroTier lifecycle #46598413312, WAN route #46598413055, Process inventory #46598413100, 802.1x #46598413026 and MiniUPnP select/NFQUEUE/UDP #46513238/#46513132/#46513042 passed on source SHA `5fa1d48a6cb2bc3a55bada72bfbd28e14f31d464`; AI handoff documentation #46598641790 passed on `df23b2df05e33f16d4a2d5e131c703a894231a7c`.
-- USB modem bounded-writer test/source validation, Process inventory, AI docs, NVRAM transaction audit, HTTPD authentication, 802.1x and MiniUPnP regressions all passed on exact SHA `4804301a694eab512d073122ad48abf3319433e3` (run IDs recorded in the closed slice above).
-- XY-C1 on `4804301` was host-only because this commit changed tests/contracts/docs and had no firmware production inputs; Build/TRX/artifact steps were skipped. Do not treat this as L3.
-- L3 is separately verified for the production-source descendant `a3cceba280480766da91167d23575bc275b1bae7`: XY-C1 run #46599713545 passed Build, TRX verification and artifact upload (artifact #15463004367). This includes the bounded USB modem writer and the preceding ZeroTier/VLAN production fixes. Physical hardware L4 remains NOT VERIFIED.
-- The Adbyby anti-AD fail-closed change in the current commit has not yet run its exact-head Actions; no result is claimed until the Adbyby host workflow and AI/Process integrations are checked.
+- USB modem bounded-writer test/source validation, Process inventory, AI docs, NVRAM transaction audit, HTTPD authentication, 802.1x and MiniUPnP regressions passed on exact SHA `4804301a694eab512d073122ad48abf3319433e3`.
+- XY-C1 on `4804301` was host-only because that commit changed tests/contracts/docs and had no firmware production inputs; Build/TRX/artifact steps were skipped. Do not treat it as L3.
+- L3 is separately verified for production-source descendant `a3cceba280480766da91167d23575bc275b1bae7`: XY-C1 run #46599713545 passed Build, TRX verification and artifact upload (artifact #15463004367). This includes the bounded USB modem writer and preceding ZeroTier/VLAN production fixes. Physical hardware L4 remains NOT VERIFIED.
+- Adbyby fail-closed changes on exact SHA `6cc048050ca076415b56fd49146659ad61d1134f`: Adbyby host/config run #46602147484 PASS; Process inventory #46602147601 PASS; DNSMasq lifecycle #46602147610 PASS. AI handoff #46602147608 failed because the required exact heading `## Active task` had been replaced by a suffixed heading. This documentation-only follow-up restores the required canonical heading. XY-C1 #46602147539 was still running at last check; because only Adbyby shell/scripts/docs changed, no L3 claim is made from it.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Adbyby anti-AD lifecycle run and source checker; repair a real failure without weakening the fail-closed include guard.
-2. Check exact-SHA AI handoff and Process inventory runs; poll XY-C1 only when the changed paths actually trigger production firmware inputs.
-3. Continue the next independent P1 stability/security defect while unrelated Actions are pending; do not claim physical L4.
+1. Verify the AI handoff checker on this corrected exact SHA; retain the canonical headings and section order.
+2. Check exact-head Adbyby host/source, Process inventory and DNSMasq lifecycle outcomes; investigate any new failure without weakening the fail-closed include guard.
+3. Continue the next independent P1 stability/security defect while firmware and unrelated Actions remain pending; do not claim physical L4.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 
