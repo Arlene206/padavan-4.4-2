@@ -579,6 +579,8 @@ ss_publish_and_restart_dnsmasq() {
 	local config_file="$1"
 	local dnsmasq_bin="$2"
 	local dnsmasq_profile="$3"
+	local config_dir=""
+	local stage_dir=""
 	local tmp_file=""
 	local backup_file=""
 	local restart_status=0
@@ -586,23 +588,31 @@ ss_publish_and_restart_dnsmasq() {
 
 	case "$dnsmasq_profile" in 0|1|2) ;; *) return 2 ;; esac
 	[ -f "$config_file" ] && [ -r "$config_file" ] || return 1
+	[ ! -L "$config_file" ] || return 1
 	[ -x "$dnsmasq_bin" ] || return 127
-	tmp_file=$(mktemp "${config_file}.tmp.XXXXXX") || return 1
-	backup_file=$(mktemp "${config_file}.rollback.XXXXXX") || {
-		rm -f "$tmp_file"
-		return 1
-	}
-	if ! cp -p "$config_file" "$tmp_file" ||
-	   ! cp -p "$config_file" "$backup_file"; then
-		rm -f "$tmp_file" "$backup_file"
-		return 1
+	config_dir="${config_file%/*}"
+	if [ "$config_dir" = "$config_file" ]; then
+		config_dir=.
+	elif [ -z "$config_dir" ]; then
+		config_dir=/
+	fi
+	ss_create_private_stage_dir "$config_dir" shadowsocks-dnsmasq-publish || return 1
+	stage_dir="$SS_PRIVATE_STAGE_DIR"
+	tmp_file="$stage_dir/config.new"
+	backup_file="$stage_dir/config.previous"
+	if cp -p "$config_file" "$tmp_file" && cp -p "$config_file" "$backup_file"; then
+		:
+	else
+		restart_status=$?
+		ss_cleanup_private_stage_dir "$stage_dir" config.new config.previous || :
+		return "$restart_status"
 	fi
 	if [ "$dnsmasq_profile" = "1" ]; then
 		if ! ss_dnsmasq_remove_exact_directive "$tmp_file" 'no-resolv' ||
 		   ! ss_dnsmasq_remove_exact_directive "$tmp_file" 'server=127.0.0.1' ||
 		   ! ss_dnsmasq_remove_exact_directive "$tmp_file" 'server=127.0.0.1#65353' ||
 		   ! printf 'no-resolv\nserver=127.0.0.1#65353\n' >> "$tmp_file"; then
-			rm -f "$tmp_file" "$backup_file"
+			ss_cleanup_private_stage_dir "$stage_dir" config.new config.previous || :
 			return 1
 		fi
 	elif [ "$dnsmasq_profile" = "2" ]; then
@@ -611,7 +621,7 @@ ss_publish_and_restart_dnsmasq() {
 		   ! ss_dnsmasq_remove_exact_directive "$tmp_file" 'conf-dir=/etc/storage/dnsmasq.oversea' ||
 		   ! ss_dnsmasq_remove_exact_directive "$tmp_file" 'conf-dir=/etc/storage/dnsmasq.oversea/' ||
 		   ! printf 'conf-dir=/etc/storage/dnsmasq.oversea\n' >> "$tmp_file"; then
-			rm -f "$tmp_file" "$backup_file"
+			ss_cleanup_private_stage_dir "$stage_dir" config.new config.previous || :
 			return 1
 		fi
 	fi
@@ -619,48 +629,51 @@ ss_publish_and_restart_dnsmasq() {
 		if ! sed -i '/^[[:space:]]*min-cache-ttl=.*$/d' "$tmp_file" ||
 		   ! sed -i '/^[[:space:]]*dns-forward-max=.*$/d' "$tmp_file" ||
 		   ! printf 'min-cache-ttl=1800\ndns-forward-max=1000\n' >> "$tmp_file"; then
-			rm -f "$tmp_file" "$backup_file"
+			ss_cleanup_private_stage_dir "$stage_dir" config.new config.previous || :
 			return 1
 		fi
 	fi
 	if ! "$dnsmasq_bin" --test -C "$tmp_file" >/dev/null 2>&1; then
 		log "Staged dnsmasq config failed validation; previous config retained"
-		rm -f "$tmp_file" "$backup_file"
+		ss_cleanup_private_stage_dir "$stage_dir" config.new config.previous || :
 		return 1
 	fi
 
-	# The RC service owns DNSMasq stop/start and serializes lifecycle changes
-	# with /tmp/.dnsmasq.lifecycle.lock. Publish the validated include first,
-	# then use its authoritative NVRAM configuration and fail-closed checks.
 	if mv -f "$tmp_file" "$config_file"; then
 		:
 	else
 		restart_status=$?
 		log "dnsmasq config publication failed (status=$restart_status); previous config retained"
-		rm -f "$tmp_file" "$backup_file"
+		ss_cleanup_private_stage_dir "$stage_dir" config.new config.previous || :
 		return "$restart_status"
 	fi
 	if ss_restart_dhcpd; then
-		rm -f "$backup_file"
-		return 0
+		if ss_cleanup_private_stage_dir "$stage_dir" config.new config.previous; then
+			return 0
+		else
+			log "dnsmasq config published but private staging cleanup failed at $stage_dir"
+			return 1
+		fi
 	else
 		restart_status=$?
 	fi
 
 	log "dnsmasq service restart failed (status=$restart_status); restoring previous config"
 	if mv -f "$backup_file" "$config_file"; then
-		backup_file=""
 		if ss_restart_dhcpd; then
 			log "Previous dnsmasq config restored and RC service restart succeeded"
 		else
 			rollback_status=$?
 			log "Previous dnsmasq config restored, but RC service rollback failed (status=$rollback_status)"
 		fi
+		if ! ss_cleanup_private_stage_dir "$stage_dir" config.new config.previous; then
+			log "dnsmasq rollback completed but private staging cleanup failed at $stage_dir"
+		fi
 	else
 		rollback_status=$?
 		log "Unable to restore previous dnsmasq config; backup retained at $backup_file (status=$rollback_status)"
+		ss_cleanup_private_stage_dir "$stage_dir" config.new || :
 	fi
-	rm -f "$tmp_file"
 	return "$restart_status"
 }
 
@@ -784,53 +797,62 @@ ss_publish_adblock_config() {
 	[ "$#" -eq 2 ] || return 2
 	local ss_adblock_input="$1"
 	local ss_adblock_output="$2"
+	local ss_adblock_output_dir=""
+	local ss_adblock_stage_dir=""
 	local ss_adblock_tmp=""
 	local ss_adblock_rules=""
 	local ss_adblock_status=""
 
 	[ -r "$ss_adblock_input" ] && [ -s "$ss_adblock_input" ] || return 1
-	ss_adblock_tmp=$(mktemp "${ss_adblock_output}.tmp.XXXXXX") || return 1
+	[ ! -L "$ss_adblock_output" ] || return 1
+	if [ -e "$ss_adblock_output" ] && [ ! -f "$ss_adblock_output" ]; then
+		return 1
+	fi
+	ss_adblock_output_dir="${ss_adblock_output%/*}"
+	if [ "$ss_adblock_output_dir" = "$ss_adblock_output" ]; then
+		ss_adblock_output_dir=.
+	elif [ -z "$ss_adblock_output_dir" ]; then
+		ss_adblock_output_dir=/
+	fi
+	ss_create_private_stage_dir "$ss_adblock_output_dir" shadowsocks-adblock || return 1
+	ss_adblock_stage_dir="$SS_PRIVATE_STAGE_DIR"
+	ss_adblock_tmp="$ss_adblock_stage_dir/adblock.conf"
+	ss_adblock_rules="$ss_adblock_stage_dir/adblock.rules"
 	if grep -q '^[[:space:]]*address=' "$ss_adblock_input"; then
-		# Downloaded dnsmasq input is untrusted: allow comments, blank lines
-		# and address rules only; reject unrelated executable/config directives.
 		if grep -Ev '^[[:space:]]*(#|address=|$)' "$ss_adblock_input" >/dev/null; then
-			rm -f "$ss_adblock_tmp"
+			ss_cleanup_private_stage_dir "$ss_adblock_stage_dir" adblock.conf adblock.rules || :
 			return 1
 		else
 			ss_adblock_status=$?
 			if [ "$ss_adblock_status" -ne 1 ]; then
-				rm -f "$ss_adblock_tmp"
+				ss_cleanup_private_stage_dir "$ss_adblock_stage_dir" adblock.conf adblock.rules || :
 				return 1
 			fi
 		fi
 		if ! grep '^[[:space:]]*address=' "$ss_adblock_input" > "$ss_adblock_tmp"; then
-			rm -f "$ss_adblock_tmp"
+			ss_cleanup_private_stage_dir "$ss_adblock_stage_dir" adblock.conf adblock.rules || :
 			return 1
 		fi
 	else
-		ss_adblock_rules=$(mktemp "${ss_adblock_output}.rules.XXXXXX") || {
-			rm -f "$ss_adblock_tmp"
-			return 1
-		}
-		if ! grep '^[|][|][A-Za-z0-9][A-Za-z0-9.-]*\^$' \
-			"$ss_adblock_input" > "$ss_adblock_rules"; then
-			rm -f "$ss_adblock_rules" "$ss_adblock_tmp"
+		if ! grep '^[|][|][A-Za-z0-9][A-Za-z0-9.-]*\^$' "$ss_adblock_input" > "$ss_adblock_rules"; then
+			ss_cleanup_private_stage_dir "$ss_adblock_stage_dir" adblock.conf adblock.rules || :
 			return 1
 		fi
-		if ! sed -e 's:^[|][|]:address=/:' \
-			-e 's:\^$:/0.0.0.0:' "$ss_adblock_rules" > "$ss_adblock_tmp"; then
-			rm -f "$ss_adblock_rules" "$ss_adblock_tmp"
+		if ! sed -e 's:^[|][|]:address=/:' -e 's:\^$:/0.0.0.0:' "$ss_adblock_rules" > "$ss_adblock_tmp"; then
+			ss_cleanup_private_stage_dir "$ss_adblock_stage_dir" adblock.conf adblock.rules || :
 			return 1
 		fi
-		rm -f "$ss_adblock_rules"
 	fi
-
 	if [ ! -s "$ss_adblock_tmp" ] || ! chmod 644 "$ss_adblock_tmp"; then
-		rm -f "$ss_adblock_tmp"
+		ss_cleanup_private_stage_dir "$ss_adblock_stage_dir" adblock.conf adblock.rules || :
 		return 1
 	fi
 	if ! mv -f "$ss_adblock_tmp" "$ss_adblock_output"; then
-		rm -f "$ss_adblock_tmp"
+		ss_cleanup_private_stage_dir "$ss_adblock_stage_dir" adblock.conf adblock.rules || :
+		return 1
+	fi
+	if ! ss_cleanup_private_stage_dir "$ss_adblock_stage_dir" adblock.conf adblock.rules; then
+		log "adblock config published but private staging cleanup failed at $ss_adblock_stage_dir"
 		return 1
 	fi
 	return 0
@@ -839,6 +861,8 @@ ss_publish_adblock_config() {
 start_AD() {
 	local ss_adblock_url=""
 	local ss_adblock_input=""
+	local ss_adblock_stage_dir=""
+	local ss_adblock_status=0
 	local ss_adblock_output="/tmp/dnsmasq.dom/anti-ad-for-dnsmasq.conf"
 
 	if ! /sbin/dnsmasq_dom_dir.sh; then
@@ -850,21 +874,35 @@ start_AD() {
 		log "广告过滤地址未配置，保留上次可用配置"
 		return 1
 	fi
-	ss_adblock_input=$(mktemp /tmp/adnew.conf.XXXXXX) || {
-		log "Unable to create temporary adblock download"
-		return 1
-	}
-	if ! curl -fsS -o "$ss_adblock_input" --connect-timeout 10 --retry 3 "$ss_adblock_url"; then
-		rm -f "$ss_adblock_input"
+	if ss_create_private_stage_dir /tmp shadowsocks-adblock-download; then
+		:
+	else
+		ss_adblock_status=$?
+		log "Unable to create private adblock download directory (status=$ss_adblock_status)"
+		return "$ss_adblock_status"
+	fi
+	ss_adblock_stage_dir="$SS_PRIVATE_STAGE_DIR"
+	ss_adblock_input="$ss_adblock_stage_dir/adblock.download"
+	if curl -fsS -o "$ss_adblock_input" --connect-timeout 10 --retry 3 "$ss_adblock_url"; then
+		:
+	else
+		ss_adblock_status=$?
+		ss_cleanup_private_stage_dir "$ss_adblock_stage_dir" adblock.download || :
 		log "广告过滤文件下载失败，保留上次可用配置"
-		return 1
+		return "$ss_adblock_status"
 	fi
-	if ! ss_publish_adblock_config "$ss_adblock_input" "$ss_adblock_output"; then
-		rm -f "$ss_adblock_input"
+	if ss_publish_adblock_config "$ss_adblock_input" "$ss_adblock_output"; then
+		:
+	else
+		ss_adblock_status=$?
+		ss_cleanup_private_stage_dir "$ss_adblock_stage_dir" adblock.download || :
 		log "广告过滤文件格式无效，保留上次可用配置"
+		return "$ss_adblock_status"
+	fi
+	if ! ss_cleanup_private_stage_dir "$ss_adblock_stage_dir" adblock.download; then
+		log "Adblock config published but download staging cleanup failed at $ss_adblock_stage_dir"
 		return 1
 	fi
-	rm -f "$ss_adblock_input"
 	log "去广告文件下载并发布成功"
 	return 0
 }

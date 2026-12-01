@@ -43,6 +43,13 @@ busybox_pgrep = read("trunk/user/busybox/busybox-1.24.x/procps/pgrep.c")
 
 require("CONFIG_WC=y" in busybox_board_config and "CONFIG_TR=y" in busybox_board_config,
         "target BusyBox must provide wc and tr for unambiguous procfs argv parsing")
+require("# CONFIG_MKTEMP is not set" in busybox_board_config,
+        "target BusyBox deliberately omits mktemp; Shadowsocks must not depend on this applet")
+for production_source, label in ((script, "shadowsocks.sh"),
+                                 (dnsmasq_cleanup, "dnsmasq_config_lifecycle.sh")):
+    require(not any("mktemp" in line and not line.lstrip().startswith("#")
+                    for line in production_source.splitlines()),
+            f"{label} must not invoke the disabled BusyBox mktemp applet")
 require(". /usr/bin/dnsmasq_config_lifecycle.sh || exit 1" in script and
         ". /usr/bin/dnsmasq_config_lifecycle.sh || exit 1" in rules_script and
         "line == expected" in dnsmasq_cleanup and "line != expected" in dnsmasq_cleanup and
@@ -53,10 +60,35 @@ require(". /usr/bin/dnsmasq_config_lifecycle.sh || exit 1" in script and
         'mv -f "$ss_dnsmasq_tmp_file" "$ss_dnsmasq_config_file"' in dnsmasq_cleanup and
         '[ ! -L "$ss_dnsmasq_config_file" ]' in dnsmasq_cleanup,
         "DNSMasq helper must propagate AWK scan failures and atomically remove only exact regular-file directives")
+stage_allocator = shell_function(dnsmasq_cleanup, "ss_create_private_stage_dir")
+stage_cleanup = shell_function(dnsmasq_cleanup, "ss_cleanup_private_stage_dir")
+require("IFS=' ' read -r ss_stage_pid ss_stage_rest < /proc/self/stat" in stage_allocator and
+        "umask 077" in stage_allocator and
+        'while [ "$ss_stage_attempt" -lt 32 ]; do' in stage_allocator and
+        'mkdir "$ss_stage_candidate"' in stage_allocator and
+        'SS_PRIVATE_STAGE_DIR="$ss_stage_candidate"' in stage_allocator and
+        'umask "$ss_stage_saved_umask"' in stage_allocator and
+        "mktemp" not in stage_allocator,
+        "shared stage allocator must use caller PID, private umask and bounded exclusive mkdir")
+require("rm -rf" not in stage_cleanup and 'rmdir "$ss_cleanup_stage_dir"' in stage_cleanup and
+        'case "$ss_cleanup_name" in' in stage_cleanup and
+        'rm -f "$ss_cleanup_path"' in stage_cleanup,
+        "stage cleanup must remove only named children and rmdir the private stage")
+require('ss_create_private_stage_dir "$ss_dnsmasq_config_dir" shadowsocks-dnsmasq-edit' in dnsmasq_cleanup and
+        'ss_dnsmasq_tmp_file="$ss_dnsmasq_stage_dir/config.rewrite"' in dnsmasq_cleanup and
+        'mv -f "$ss_dnsmasq_tmp_file" "$ss_dnsmasq_config_file"' in dnsmasq_cleanup and
+        "mktemp" not in dnsmasq_cleanup,
+        "DNSMasq directive cleanup must use same-filesystem private atomic staging")
+require("disabled BusyBox mktemp applet must not be called" in dnsmasq_cleanup_test and
+        "private stage allocator did not skip a symlink collision" in dnsmasq_cleanup_test and
+        "private stage directory mode was not 0700" in dnsmasq_cleanup_test and
+        "allocator exceeded 32-candidate bound" in dnsmasq_cleanup_test and
+        "rollback did not retry restart" in dnsmasq_cleanup_test,
+        "DNSMasq regression must cover applet absence, allocator bounds and last-good rollback")
 require("awk read failure status was not preserved" in dnsmasq_cleanup_test and
         "exit 37" in dnsmasq_cleanup_test and
         'cmp -s "$CONFIG" "$TMP_DIR/awk-failure.expected"' in dnsmasq_cleanup_test,
-        "DNSMasq regression must prove AWK scan errors propagate without modifying the live config")
+        "DNSMasq regression must preserve AWK scan failure semantics")
 oversea_start = script.index("\n\toversea)")
 oversea_end = script.index("\n\t*)", oversea_start)
 oversea = script[oversea_start:oversea_end]
@@ -556,24 +588,35 @@ print("Shadowsocks process lifecycle source contract: PASS")
 adblock_start = script.index("ss_publish_adblock_config() {")
 adblock_end = script.index("\nstart_AD() {", adblock_start)
 adblock_helper = script[adblock_start:adblock_end]
+dnsmasq_publisher = shell_function(script, "ss_publish_and_restart_dnsmasq")
 adblock_action_start = script.index("start_AD() {", adblock_end)
 adblock_action_end = script.index("\n\n# ========== 启动 Socks5 代理", adblock_action_start)
 adblock_action = script[adblock_action_start:adblock_action_end]
-require("mktemp" in adblock_helper and "chmod 644" in adblock_helper and
-        'mv -f "$ss_adblock_tmp" "$ss_adblock_output"' in adblock_helper,
-        "adblock publication must use a complete same-directory atomic replacement")
+require('ss_create_private_stage_dir "$config_dir" shadowsocks-dnsmasq-publish' in dnsmasq_publisher and
+        'tmp_file="$stage_dir/config.new"' in dnsmasq_publisher and
+        'backup_file="$stage_dir/config.previous"' in dnsmasq_publisher and
+        "ss_cleanup_private_stage_dir" in dnsmasq_publisher,
+        "DNSMasq publisher must stage new and rollback files in one private sibling directory")
+require('ss_create_private_stage_dir "$ss_adblock_output_dir" shadowsocks-adblock' in adblock_helper and
+        "chmod 644" in adblock_helper and
+        'mv -f "$ss_adblock_tmp" "$ss_adblock_output"' in adblock_helper and
+        "mktemp" not in adblock_helper,
+        "Adblock publication must use private same-directory atomic replacement")
 require("'^[[:space:]]*address='" in adblock_helper and
         "'^[|][|][A-Za-z0-9][A-Za-z0-9.-]*\\^$'" in adblock_helper,
         "adblock parser must distinguish dnsmasq configs from simple domain rules")
 require("check =" not in adblock_action and "grep -wq" not in adblock_action,
         "adblock detection must not use a command as a shell assignment")
-ordered(adblock_action, ["curl -fsS", "ss_publish_adblock_config",
-                         "去广告文件下载并发布成功"],
-        "download then validate/publish adblock config")
+ordered(adblock_action, ["ss_create_private_stage_dir /tmp shadowsocks-adblock-download",
+                         "curl -fsS", "ss_publish_adblock_config",
+                         "ss_cleanup_private_stage_dir", "去广告文件下载并发布成功"],
+        "private Adblock download order")
 require("address=/ads.example.com/0.0.0.0" in adblock_test and
         "unsupported-only Adblock input" in adblock_test and
-        "last known-good" in adblock_test,
-        "adblock regression must cover conversion and fail-safe replacement")
+        "last known-good" in adblock_test and
+        "disabled BusyBox mktemp applet must not be called" in adblock_test and
+        "private adblock staging directory leaked" in adblock_test,
+        "Adblock regression must cover conversion, applet absence, cleanup and last-good preservation")
 print("Shadowsocks adblock configuration source contract: PASS")
 
 

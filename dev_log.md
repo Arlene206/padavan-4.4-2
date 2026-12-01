@@ -1,3 +1,13 @@
+## 2026-12-01 — Replace Shadowsocks staging calls on BusyBox targets
+
+- The board BusyBox config disables CONFIG_MKTEMP, but six production staging calls remained in DNSMasq exact-directive cleanup, DNS profile publication/rollback, Adblock config/rules publication and remote-list download. Those features could not allocate staging files on the target image.
+- Added shared private sibling-stage helpers to dnsmasq_config_lifecycle.sh: PID via shell-builtin read from /proc/self/stat, temporary umask 077, exclusive mkdir, at most 32 candidates, and a return path in caller state. Cleanup removes only explicitly named children and uses rmdir; no recursive deletion.
+- Migrated DNSMasq rewrite/publish/rollback and Adblock config/rules/download staging to private 0700 sibling directories. Final rename remains same-filesystem atomic; failed DNSMasq restart restores the previous config; invalid Adblock input preserves last-good output.
+- Extended DNSMasq and Adblock regressions to stub runtime mktemp, test collisions/mode/umask/exhaustion, DNSMasq publication/rollback/invalid config and Adblock stage cleanup. Updated source contracts to enforce CONFIG_MKTEMP disabled and no runtime applet calls.
+- Parent main SHA: 8101decd80c836987012a7bbeeff0f6467224593. Exact-SHA Shadowsocks/Process/AI checks pending on the new atomic commit. Hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Exercise Dropbear owner gate through both key callers
 
 - Review of the first ownership regression found it directly called func_key_owner_check() and used grep to confirm call sites. It did not prove either caller enforces owner validation before parsing or chmod at runtime.

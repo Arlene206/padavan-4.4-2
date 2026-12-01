@@ -5,6 +5,9 @@ TEST_DIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/shadowsocks-adblock.XXXXXX")
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 SCRIPT="$TEST_DIR/../scripts/shadowsocks.sh"
+. "$TEST_DIR/../scripts/dnsmasq_config_lifecycle.sh"
+SAVED_UMASK=$(umask)
+mktemp() { echo "disabled BusyBox mktemp applet must not be called" >&2; return 127; }
 OUTPUT="$TMP_DIR/anti-ad-for-dnsmasq.conf"
 
 sed -n '/^# Publish either a dnsmasq address configuration/,/^}/p' "$SCRIPT" > "$TMP_DIR/helper.sh"
@@ -87,5 +90,15 @@ for temp_file in "$OUTPUT".tmp.* "$OUTPUT".rules.*; do
 		exit 1
 	}
 done
+for stage_dir in "$TMP_DIR"/.shadowsocks-adblock.*; do
+	[ ! -e "$stage_dir" ] && [ ! -L "$stage_dir" ] || {
+		echo "private adblock staging directory leaked: $stage_dir" >&2
+		exit 1
+	}
+done
+[ "$(umask)" = "$SAVED_UMASK" ] || {
+	echo "adblock publication changed caller umask" >&2
+	exit 1
+}
 
 echo "Shadowsocks adblock config publication regression: PASS"

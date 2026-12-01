@@ -91,26 +91,42 @@
 - Exact USB workflow #46600501293 and AI handoff #46600501253 PASS on test/source head `4804301a694eab512d073122ad48abf3319433e3`; Process #46600501056, NVRAM audit #46600501121, HTTPD #46600501156, 802.1x #46600501075 and MiniUPnP select/UDP/NFQUEUE #46600501031/#46600501038/#46600501152 also PASS.
 - Production-source XY-C1 run #46599713545 on `a3cceba280480766da91167d23575bc275b1bae7` completed successfully: Build XY-C1, TRX verification and artifact upload all PASS; artifact #15463004367 (`XY-C1-firmware-a3cceba280480766da91167d23575bc275b1bae7`, 12,882,630 bytes). The later `4804301` commit adds test-only coverage, so its XY-C1 run #46600501107 correctly skipped Build/TRX/artifact. This confirms L3 for production modem writer source through `a3cceba`; hardware L4 remains unverified.
 
+## Closed slice — Dropbear host-key ownership before mutation
+
+- Production SHA 7d12019225f8176de0c6d430b7cd2a14aaa82a2b adds func_key_owner_check() using stat owner/link metadata against id -u, called before host-key parsing in func_validate_key() and before chmod in func_ensure_key().
+- Exact Process umbrella #46644851879, Process inventory #46644851986 and AI handoff #46644851882 PASS; MiniUPnP NFQUEUE/UDP/select and 802.1x checks PASS. XY-C1 #46644851905 on source SHA 7d12019225f8176de0c6d430b7cd2a14aaa82a2b is currently completed/success.
+- Test-only follow-up 8101decd80c836987012a7bbeeff0f6467224593 adds parser-attempt logging and invokes both callers under current/foreign ownership. Process umbrella #46645519259, Process inventory #46645519564 and AI handoff #46645519293 PASS; MiniUPnP and 802.1x checks PASS.
+
+## Closed slice — NTP fallback after failed one-shot synchronization
+
+- refresh_ntp() rotates the two-server selector after every completed one-shot ntpd attempt, including failure. NVRAM transaction boundary audit #46643785322 PASS on SHA d440ce1c36b28d011721dd2d247068a8052f6027.
+
+## Closed slice — OpenSSH host-key/config trust metadata
+
+- Process umbrella #46643374120, Process inventory #46643373572 and AI handoff #46643373426 PASS. XY-C1 #46642802502 completed SUCCESS on production-input SHA 205f40dfa9b4de94acf80e303addc7c0936cafc9, including Build, TRX verification and artifact upload. Hardware L4 NOT VERIFIED.
+
 ## Active task
 
-### Enforce Dropbear host-key file ownership before mutation
+### Remove Shadowsocks runtime dependence on disabled BusyBox mktemp
 
-- OpenSSH trust checks passed Process umbrella #46643374120, Process inventory #46643373572 and AI #46643373426; XY-C1 #46642802502 completed SUCCESS on production-input SHA `205f40dfa9b4de94acf80e303addc7c0936cafc9`, including Build, TRX verification and artifact upload. Hardware L4 NOT VERIFIED.
-- Dropbear production change `7d12019225f8176de0c6d430b7cd2a14aaa82a2b` adds a shared owner/link validator before host-key parsing and chmod in both `func_validate_key()` and `func_ensure_key()`. Its exact Process umbrella #46644851879, Process inventory #46644851986 and AI handoff #46644851882 passed; XY-C1 #46644851905 was IN_PROGRESS at last poll.
-- Initial test review found only the helper was invoked directly. This follow-up calls both public key paths under current and foreign UIDs, logs parser calls, and asserts foreign ownership leaves file mode unchanged and never reaches key parsing.
-
+- trunk/configs/boards/busybox.config disables CONFIG_MKTEMP, but five production staging calls remain in shadowsocks.sh and one in dnsmasq_config_lifecycle.sh. These break DNSMasq rewrite/profile publication and Adblock config/rules/download staging on the target image.
+- Add a bounded exclusive-mkdir private sibling-stage allocator to dnsmasq_config_lifecycle.sh, returning the directory in caller state; restore caller umask on every path. Cleanup removes only named files/symlinks and rmdir, never recursive deletion.
+- Migrate DNSMasq exact directive rewrite, DNS profile publication/rollback and Adblock config/rules/download staging to 0700 same-filesystem stage directories. Keep atomic mv, last-good restore and failure status propagation.
+- Add shell regressions for missing applet, symlink collision, 0700 mode, umask restoration, symlink parent, 32-name exhaustion, DNSMasq publish/rollback/invalid config and Adblock fail-safe cleanup. Update source checker and roadmap.
 
 ## Verification boundary
 
-- Exact ZeroTier source SHA `f735d04783351549ee734c9769c54d28c643cc8c`: ZeroTier lifecycle #46640798127 PASS; Process inventory #46640797991 PASS; AI handoff #46640797930 PASS; MiniUPnP NFQUEUE #46640798135 PASS, select #46640798218 PASS, UDP #46640798252 PASS, WAN route #46640797935 PASS and 802.1x #46640798179 PASS. XY-C1 #46640798189 PASS including `Build XY-C1`, `Verify TRX output` and artifact upload. This establishes L3 for that exact production-input SHA; hardware L4 NOT VERIFIED.
-- OpenSSH trust-boundary work is a separate pending slice: owner/mode/link validation for existing `sshd_config` and private host keys was added on `205f40dfa9b4de94acf80e303addc7c0936cafc9`; mock metadata fixture fixes followed on `bacffc41ecd39fa6379484c5ba8c5638642a5a6a` and `305625df614cf3b94333aa11cf1384b0bdd1e4a7`. On exact SHA `305625df`, Process inventory #46643373572 PASS, AI #46643373426 PASS, MiniUPnP NFQUEUE #46643373865 PASS, UDP #46643373587 PASS, select #46643373659 PASS and 802.1x #46643373719 PASS; Process inventory/fail-closed regression #46643374120 was IN_PROGRESS at last observation. The OpenSSH change's XY-C1 #46642802502 on `205f40` was also IN_PROGRESS at last observation.
-- The exact watchdog NTP workflow for this failover fix is PENDING until queried by its new SHA. L2 requires the ASan/UBSan GNU89 policy test and Python integration/source checker to PASS. No claim of XY-C1 L3 for the watchdog descendant until its exact production-input SHA has Build/TRX/artifact PASS.
+- ZeroTier L3 is confirmed on production-input SHA f735d04783351549ee734c9769c54d28c643cc8c: XY-C1 #46640798189 Build, TRX verification and artifact upload all PASS.
+- NTP L2 is confirmed on SHA d440ce1c36b28d011721dd2d247068a8052f6027: NVRAM transaction boundary #46643785322 SUCCESS.
+- OpenSSH L3 is confirmed on production-input SHA 205f40dfa9b4de94acf80e303addc7c0936cafc9: XY-C1 #46642802502 SUCCESS including Build, TRX verification and artifact upload.
+- Dropbear test follow-up 8101decd80c836987012a7bbeeff0f6467224593: Process umbrella #46645519259, Process inventory #46645519564 and AI #46645519293 PASS; Dropbear XY #46644851905 on source SHA 7d12019225f8176de0c6d430b7cd2a14aaa82a2b remains completed/success.
+- Shadowsocks changes in this commit need exact-SHA Shadowsocks lifecycle, Process inventory/umbrella and AI checks after commit. Hardware L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA Process umbrella, Process inventory and AI handoff for Dropbear caller-level owner checks; verify foreign UID is rejected before chmod or parser invocation. If all pass, move to Shadowsocks' disabled BusyBox CONFIG_MKTEMP runtime bug.
-2. If any test fails, inspect the exact failed job/log and repair the source/test contract without weakening the ownership boundary.
-3. Check XY-C1 Build/TRX/artifact separately; keep the frozen backup branch read-only.
+1. Fetch live main and inspect exact-SHA Shadowsocks lifecycle, Process inventory, Process umbrella and AI handoff Actions; diagnose actual failed step logs.
+2. Poll Dropbear XY-C1 #46644851905 independently; its production-input SHA is 7d12019225f8176de0c6d430b7cd2a14aaa82a2b.
+3. Keep backup/pre-plugin-overhaul-2026-11-14 immutable and read-only.
 
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
