@@ -1210,6 +1210,10 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 
 	if (ppp_options_file_finish(fp, options) != 0) {
 		saved_errno = errno ? errno : EIO;
+		if (ppp_options_file_remove(options) != 0)
+			logmessage(LOGNAME,
+				   "PPP options cleanup remains pending at '%s' (errno=%d)",
+				   options, errno ? errno : EIO);
 		logmessage(LOGNAME, "cannot finalize PPP options file (errno=%d)", saved_errno);
 		errno = saved_errno;
 		return -1;
@@ -1297,7 +1301,10 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 invalid_options:
 	saved_errno = errno ? errno : EINVAL;
 	(void)fclose(fp);
-	(void)unlink(options);
+	if (ppp_options_file_remove(options) != 0)
+		logmessage(LOGNAME,
+			   "PPP options cleanup remains pending at '%s' (errno=%d)",
+			   options, errno ? errno : EIO);
 	logmessage(LOGNAME, "refusing unsafe or oversized PPP option %s (errno=%d)",
 		   failed_option, saved_errno);
 	errno = saved_errno;

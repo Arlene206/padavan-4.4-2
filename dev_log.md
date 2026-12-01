@@ -1,3 +1,11 @@
+## 2026-11-30 — Retry WAN PPP credential-file cleanup on both generation failures
+
+- Follow-up inspection found `launch_wan_pppd_locked()` still had two weaker exits than the VPN/USB PPP callers: a failed `ppp_options_file_finish()` returned without the caller-level retry or a "cleanup pending" diagnostic, while the `invalid_options` label bypassed the bounded unlink helper with one ignored raw `unlink()`. A transient unlink interruption could leave the private (0600, under /tmp/ppp) credential-bearing options file behind without reporting it.
+- Both exits now make the additional bounded `ppp_options_file_remove(options)` attempt and log the exact retained path if cleanup still cannot complete; original configuration/flush errno is preserved. The PPP options workflow now watches `net_ppp.c` and asserts both error exits use the retry helper and never raw-unlink the options file. Existing C regression already injects EACCES and a bounded EINTR storm, then proves a later cleanup retry removes the retained path.
+- Process inventory checker's stale literal-unlink assertion was corrected in `887afb5d518f720272640042183a35c78709a8fd`; its exact-SHA run `#46545245446` was in progress at last observation.
+
+---
+
 ## 2026-11-30 — Align VPN credential audit with bounded PPP cleanup wrapper
 
 - Exact-SHA PPP options-file stability regression `#46544517939` passed on `2eea63178aaca2070bf92a405d94e9fe8c5e26aa`, including the GNU89/Werror/ASan/UBSan test that injects EACCES and bounded EINTR failures and verifies the options pathname remains retryable. The broader Process inventory and lifecycle regression `#46544518008` failed only after that C test passed: `scripts/check_vpn_credential_files.py:67` still required literal `unlink(path)`, while the new helper intentionally uses the injectable `ppp_options_file_remove_with()` abstraction (defaulting to `unlink`) and calls its wrapper from `ppp_options_file_finish()`.
