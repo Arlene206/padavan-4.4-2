@@ -1,3 +1,34 @@
+## 2026-11-30 — Cross-subsystem reliability and cleanup ownership
+
+Completed or advanced the following small atomic changes on main:
+- Firewall: `19c4ea1958`, with follow-up checker/contract commits; bounded firewall and Adbyby fixed-size snapshot pathname validation (`63c57b5220`, `0da2a33c24`).
+- FTP staged-file cleanup: `3416b302b6` and follow-ups; final failed-path retention fix `075fb2189d`.
+- DNSMasq static-host rollback retry: `dbc006b351`.
+- MiniUPnP config stage ownership: `54bb812522`.
+- Inadyn snapshot cleanup ownership: `c0f2c05a32`.
+- mdev staging cleanup retry: `bc471737bf`.
+- OpenVPN credential staging cleanup ownership: `ea87ab2663`, with test/checker contract follow-ups `7b82f66b33` and `8b301d0f38`; concurrent follow-up `3b6ec55e96` adjusted credential cleanup scope.
+- PPP options file work is present on main as `2eea63178aaca2070bf92a405d94e9fe8c5e26aa`; its current exact-SHA Actions state is NVRAM transaction boundary audit: in_progress (#46544518017); WAN interface teardown stability regression: completed/success (#46544517866); XY-C1 Firmware Validation: in_progress (#46544518014); detect_link signal lifecycle stability regression: completed/success (#46544517971); VPN server lifecycle stability regression: completed/success (#46544517924); Firewall Startup Stability Regression: completed/success (#46544517935); USB modem WDM/NDIS physical identity stability: completed/success (#46544517945); PPP options file stability: completed/success (#46544517939); AI handoff documentation contract: completed/success (#46544517903); WAN route operation status regression: completed/success (#46544518192); WAN DHCP callback state stability regression: completed/success (#46544518073); Process lifecycle inventory - 2eea63178aaca2070bf92a405d94e9fe8c5e26aa: completed/success (#46544517860); OpenVPN client credential staging regression: completed/success (#46544517944); DNSMasq lifecycle stability regression: completed/success (#46544518258); HTTPD Authentication and Security Regression: completed/success (#46544518021); Process inventory and lifecycle fail-closed regression: completed/failure (#46544518008).
+
+Actions snapshot at handoff:
+```
+19c4ea1958: No exact-SHA Actions run visible at handoff capture.
+63c57b5220: No exact-SHA Actions run visible at handoff capture.
+0da2a33c24: No exact-SHA Actions run visible at handoff capture.
+075fb2189d: No exact-SHA Actions run visible at handoff capture.
+dbc006b351: No exact-SHA Actions run visible at handoff capture.
+54bb812522: No exact-SHA Actions run visible at handoff capture.
+c0f2c05a32: Manual DDNS hostname result failure regression: completed/success (#46541330444); Samba share configuration stability regression: completed/success (#46541330421); Inadyn fail-closed lifecycle regression: completed/success (#46541330805); WAN DHCP callback state stability regression: completed/success (#46541330713); miniupnpd atomic configuration publication regression: completed/success (#46541330522); Process lifecycle inventory - c0f2c05a32118e3054af5d77ec840365cd99f4c0: completed/success (#46541330496); DNSMasq lifecycle stability regression: completed/success (#46541330539)
+bc471737bf: HTTPD Authentication and Security Regression: completed/success (#46541781998); AI handoff documentation contract: completed/success (#46541782018); PID 1 notification queue stability regression: completed/success (#46541782027); RC timezone environment NVRAM failure regression: completed/success (#46541781967); PID 1 mdev hotplug configuration security regression: completed/success (#46541782247); DNS Forwarder launch path stability regression: completed/success (#46541782032); Process lifecycle inventory - bc471737bf1e2ef1c5b0a5795146d598e0c5389a: completed/success (#46541782082); DNSMasq lifecycle stability regression: completed/success (#46541782043); Process inventory and lifecycle fail-closed regression: completed/success (#46541781926); USB storage hotplug stability regression: completed/success (#46541782090); NVRAM transaction boundary audit: completed/success (#46541781944); XY-C1 Firmware Validation: completed/success (#46541782035)
+ea87ab2663: HTTPD Authentication and Security Regression: completed/success (#46542755377); NVRAM transaction boundary audit: completed/cancelled (#46542755403); IPv6 service-type checked-read regression: completed/failure (#46542755374); OpenVPN client credential staging regression: completed/failure (#46542755420); VPN server lifecycle stability regression: completed/failure (#46542755298); Process lifecycle inventory - ea87ab2663d5b36083b2c6af89356437b91bc381: completed/success (#46542755612); XY-C1 Firmware Validation: completed/failure (#46542755436)
+7b82f66b33: OpenVPN client credential staging regression: completed/failure (#46543007327); Process lifecycle inventory - 7b82f66b33972583a6e33c4551bc21c49650bd7e: completed/success (#46543007302); VPN server lifecycle stability regression: completed/success (#46543007563); NVRAM transaction boundary audit: completed/success (#46543007606)
+8b301d0f38: OpenVPN client credential staging regression: completed/success (#46543191833)
+3b6ec55e96: XY-C1 Firmware Validation: in_progress (#46543920911); OpenVPN client credential staging regression: completed/success (#46543921052); MiniUPnP NFQUEUE SSDP packet framing regression: completed/success (#46543920802); MiniUPnP UDP datagram receive framing regression: completed/success (#46543920814); VPN server lifecycle stability regression: completed/success (#46543920768); IPv6 service-type checked-read regression: completed/success (#46543920842); MiniUPnP select descriptor bounds regression: completed/success (#46543920948); 802.1x event-loop signal and descriptor safety: completed/success (#46543920879); AI handoff documentation contract: completed/success (#46543920913); Process lifecycle inventory - 3b6ec55e96417e9acf4cabc2768016bb534f19ed: completed/success (#46543920797); HTTPD Authentication and Security Regression: completed/success (#46543921003); NVRAM transaction boundary audit: completed/cancelled (#46543920851)
+```
+Current main SHA before this documentation commit: `2eea63178aaca2070bf92a405d94e9fe8c5e26aa`.
+Backup ref left unchanged: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+No local firmware compile or local C test execution is claimed; this log records GitHub Actions results only.
+
 ## 2026-11-30 — Initialize IPv6 firewall logging state and VTS protocol pointers
 
 - XY-C1 compilation reported `is_logaccept may be used uninitialized` in `ip6t_filter_rules()`: unlike IPv4, IPv6 never derived the LOG_ACCEPT chain flag from the caller's `logaccept` argument before using it to declare and emit the chain. This could omit the custom chain while later rules reference it. Derive the flag beside the existing LOG_DROP flag.
