@@ -1,3 +1,11 @@
+## 2026-12-01 — Refresh VSFTPD governance state and restore roadmap size headroom
+
+- Parent main `151d05b953e3a12a8906ee1f20412d3654ac4662` already contains the checker updates for the new no-argument `control_ftp_fw(void)` and final-ABSENT gate. Its Firewall #46668808516, USB modem #46668808126 and WAN route #46668808087 workflows PASS; XY-C1 #46668809228, Storage #46668808274 and Process #46668808132 were running when this entry was prepared.
+- VSFTPD source SHA `a5787fce12ba5dc052558534e78c2f3128d6ab19` has dedicated VSFTPD #46666874767 and Process inventory #46666875180 PASS. Firmware L3 still awaits exact production-input XY-C1 Build/TRX/artifact evidence.
+- AI docs #46666874385 identified the previous roadmap at 131149 UTF-8 bytes, exceeding the 131072-byte hard limit. This update condenses several historical ledger rows, records current run states and leaves explicit size headroom. Hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Publish Adbyby custom policy files as a recoverable five-file transaction
 
 - add_rules() previously wrote five live files through direct grep pipelines. Each redirection truncated its target before the full source was read, and an early grep/read error could be masked by a later successful pipeline stage, leaving a mixed or partial firewall/DNS/adblock policy.
