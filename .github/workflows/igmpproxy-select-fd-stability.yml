@@ -39,6 +39,15 @@ jobs:
           patch -d "$source_dir" -p1 < \
             trunk/user/igmpproxy/patches/102-ifdesc-capacity-and-oom.patch
           test -f "$source_dir/src/igmpproxy_select_fd_policy.h"
+      - name: Compile patched IGMPproxy 0.3 production sources
+        run: |
+          set -eu
+          source_dir=/tmp/igmpproxy-0.3
+          cd "$source_dir"
+          sh ./autogen.sh
+          ./configure --prefix="$RUNNER_TEMP/igmpproxy-install"
+          make -C src -j2
+          test -x src/igmpproxy
       - name: Compile and run GNU89 ASan/UBSan descriptor boundary regression
         run: |
           set -eu

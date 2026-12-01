@@ -1,3 +1,9 @@
+## 2026-12-01 — Correct IGMPproxy buildIfVc declaration and compile the patched daemon
+
+- Exact XY-C1 run #46582206402 on `c786c0327c412a3d6a2588d434037778a33a4b98` failed in Build XY-C1: patch 101 added an `int buildIfVc(void)` declaration but left upstream's `void buildIfVc(void)`, producing conflicting declarations in `igmpproxy.h`; TRX and artifact steps were skipped. Later checker-only commits did not change this production patch.
+- Replaced the upstream declaration instead of inserting a duplicate. Added a source-contract assertion that pins the exact `void`-to-`int` replacement and an actual checksum-pinned IGMPproxy 0.3 autoreconf/configure/production-source compile to the dedicated host workflow.
+- Before this correction, dedicated IGMPproxy run #46582494860 passed on `9965fb67d306cb36bf27e5970935b2f1277db8f7`, but it did not compile the patched daemon; exact post-fix host and XY-C1 Actions are pending on this commit. FRP effective-UID slice is closed on descendant `06f05488fba4c02565909d2532a0be2a55e74d65`: FRP #46579807247, Process #46579807355 and AI #46579807012 PASS; XY-C1 #46579807194 Build/TRX/artifact PASS.
+
 ## 2026-12-01 — Restore mandatory handoff checkpoint heading literal
 
 - On source commit `400af19517b7b1e60930e181c0c034972044a961`, FRP lifecycle #46576754870 and Process inventory #46576754770 PASS; MiniUPnP select #46576754776, UDP #46576754784, NFQUEUE #46576754810 and 802.1x #46576754754 PASS. XY-C1 #46576754756 was still IN_PROGRESS at last read.

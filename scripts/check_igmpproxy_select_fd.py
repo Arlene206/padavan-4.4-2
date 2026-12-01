@@ -119,6 +119,10 @@ print("IGMPproxy select-fd, VIF capacity and fail-closed lifecycle source contra
 # Both startup and rescan must check ioctl status and reject full/invalid spans
 # before computing IfEp or mutating VIF state.
 assert "int buildIfVc( void );" in patch_ifconf_text
+header_patch = patch_ifconf_text.split("--- a/src/igmpproxy.h\n+++ b/src/igmpproxy.h\n", 1)[1].split("--- a/src/ifvc.c", 1)[0]
+assert "-void buildIfVc( void );\n+int buildIfVc( void );" in header_patch
+assert header_patch.count("-void buildIfVc( void );") == 1
+assert header_patch.count("+int buildIfVc( void );") == 1
 assert "Err = buildIfVc();" in patch_ifconf_text
 assert "Unable to enumerate network interfaces" in patch_ifconf_text
 rebuild_ifvc = patch_ifconf_text.split("--- a/src/ifvc.c", 1)[1]
