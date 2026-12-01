@@ -75,6 +75,42 @@ while [ "$stage_attempt" -lt 32 ]; do
 done
 umask "$saved_umask" || fail "could not restore original test umask"
 
+# A failed optional anti-AD cleanup is harmless only after its persistent
+# conf-dir entry is absent. Exercise the add_dns() caller, not only anti_ad().
+guard_hosts_before=$(cat "$ADBYBY_HOSTS_CONFIG_FILE")
+anti_ad() { return 1; }
+anti_ad_sentinel="$test_root/anti-ad-unlink-failure.sentinel"
+printf 'anti-ad-unlink-failure-sentinel\\n' > "$anti_ad_sentinel"
+ln -s "$anti_ad_sentinel" "$ADBYBY_ANTI_AD_FILE" || fail "could not create stale anti-AD symlink"
+if add_dns; then fail "add_dns accepted anti-AD cleanup failure with a persistent symlink"; fi
+[ -L "$ADBYBY_ANTI_AD_FILE" ] || fail "failed anti-AD cleanup symlink was unexpectedly removed"
+[ "$(cat "$anti_ad_sentinel")" = anti-ad-unlink-failure-sentinel ] || fail "anti-AD cleanup followed or changed its symlink target"
+[ "$(cat "$ADBYBY_HOSTS_CONFIG_FILE")" = "$guard_hosts_before" ] || fail "anti-AD cleanup failure changed top-level DNSMasq config"
+for guarded_target in \
+    "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc" \
+    "$ADBYBY_DNSMASQ_AD_DIR/07-dnsmasq.black" \
+    "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.douyin" \
+    "$WAN_FILE"; do
+    [ ! -e "$guarded_target" ] && [ ! -L "$guarded_target" ] || fail "anti-AD cleanup failure published a sibling fragment: $guarded_target"
+done
+rm -f "$ADBYBY_ANTI_AD_FILE" || fail "could not remove anti-AD symlink fixture"
+
+# A directory at the include path is also an unsafe leftover; it must not
+# be recursively removed or allow publication of unrelated fragments.
+mkdir "$ADBYBY_ANTI_AD_FILE" || fail "could not create unexpected anti-AD directory"
+if add_dns; then fail "add_dns accepted anti-AD cleanup failure with an unexpected directory"; fi
+[ -d "$ADBYBY_ANTI_AD_FILE" ] && [ ! -L "$ADBYBY_ANTI_AD_FILE" ] || fail "anti-AD cleanup removed or replaced an unexpected directory"
+[ "$(cat "$ADBYBY_HOSTS_CONFIG_FILE")" = "$guard_hosts_before" ] || fail "anti-AD directory failure changed top-level DNSMasq config"
+for guarded_target in \
+    "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc" \
+    "$ADBYBY_DNSMASQ_AD_DIR/07-dnsmasq.black" \
+    "$ADBYBY_DNSMASQ_AD_DIR/08-dnsmasq.douyin" \
+    "$WAN_FILE"; do
+    [ ! -e "$guarded_target" ] && [ ! -L "$guarded_target" ] || fail "anti-AD directory failure published a sibling fragment: $guarded_target"
+done
+rmdir "$ADBYBY_ANTI_AD_FILE" || fail "could not remove anti-AD directory fixture"
+anti_ad() { return 0; }
+
 add_dns || fail "valid DNSMasq configuration was not published"
 grep -qx 'ipset=/ads.example/adbyby_esc' "$ADBYBY_DNSMASQ_AD_DIR/06-dnsmasq.esc" || fail "escaped-domain rule is wrong"
 grep -qx 'address=/tracker.example/0.0.0.0' "$ADBYBY_DNSMASQ_AD_DIR/07-dnsmasq.black" || fail "blacklist rule is wrong"

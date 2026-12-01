@@ -1,3 +1,11 @@
+## 2026-12-01 — Cover Adbyby caller abort on anti-AD cleanup failure
+
+- `anti_ad()` may fail when the persistent conf-dir include cannot be unlinked. The `add_dns()` caller must not continue publishing unrelated DNSMasq fragments while a symlink or unexpected directory remains at that include path.
+- Extended `trunk/user/adbyby/tests/dnsmasq_output_publication.sh` to execute the actual caller with injected optional anti-AD failure and both leftover types. The regression requires `add_dns()` to fail before touching the top-level DNSMasq config or publishing escaped, blacklist, Douyin or WAN fragments; it also checks symlink-target preservation and that unexpected directories remain untouched.
+- Test-only SHA `ed6ca09462d8876f4e44c5510086acf5eb35ad1c` separately covers rollback after removal of an existing Douyin fragment and preserves an originally absent fragment. On production SHA `31c2119a6cdcd7a3c16cc1e6f17f20f3b11877f2`, Adbyby #46706984692, DNSMasq #46706984649, HTTPD #46706984498, Process inventory #46706984688, USB storage #46706984618 and Process umbrella #46706984470 PASS; XY-C1 #46706984560 remained IN_PROGRESS. The Adbyby #46708177439 and Process inventory #46708177385 runs on ed6 were also IN_PROGRESS. Exact-head results for this caller-regression follow-up are pending. Hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Match PPPD quoted option boundaries and preserve key=value rejection
 
 - Code review of PPPD 2.4.7 `getword()` found the serialized-text scanner was still too shell-like: it opened quote delimiters in the middle of unquoted words and concatenated characters after a closing quote. PPPD treats embedded quotes literally, but a matching quote at the start of a word ends that word immediately; therefore `"ipparam"attacker` is parsed as first word `ipparam` followed by a second word. The former scanner missed that protected first token.
