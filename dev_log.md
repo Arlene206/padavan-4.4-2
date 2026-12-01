@@ -1,3 +1,11 @@
+## 2026-12-01 — Validate PPP reserved options after final serialization
+
+- Rechecked the full writer path: \`ppp_options_write_text()\` calls \`ppp_option_text_escape()\`, and \`ppp_option_escape_internal()\` doubles user backslashes and escapes single quotes before the text reaches pppd. Thus raw inputs such as \`\\151pparam\` are literal data after serialization, not active octal escapes; the previous pre-serialization guard caused false-positive rejection. The pppd token parser must inspect the serialized bytes.
+- \`ppp_option_text_escape()\` now serializes first and then applies the PPPD 2.4.7 \`getword()\`-compatible protected-key check to the exact emitted text. Direct/double-quoted/concatenated \`ipparam\` options remain rejected. GNU89 regressions expect literal octal, hexadecimal and NUL-looking backslash sequences to survive with doubled slashes in output.
+- WAN route #46701227508 and VPN server #46701227298 passed on test-corrected SHA \`2170de5a38593a170ca074f4e98a75e0efc563bb\`. Exact reruns on this follow-up are pending. This entry supersedes the earlier raw-escape bypass interpretation.
+
+---
+
 ## 2026-12-01 — Decode PPPD option escapes before blocking RC-owned ipparam
 
 - PPPD 2.4.7 \`getword()\` decodes octal (\`\\ddd\`) and hexadecimal (\`\\xhh\`) escapes in option names after removing quotes. The RC custom PPP option preflight only copied the next byte after backslash; this allowed a user option such as \`\\151pparam attacker\` (or \`\\x69pparam attacker\`) to be interpreted by pppd as the reserved \`ipparam\` option after passing validation.

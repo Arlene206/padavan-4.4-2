@@ -44,50 +44,52 @@ test_multiline_allocator_preserves_format_and_blocks_ipparam(void)
 	assert(errno == EPERM);
 	assert(escaped == NULL);
 
+	/* These remain literal because the serializer doubles backslashes. */
 	assert(ppp_option_text_escape_alloc(
-		"debug \\151pparam attacker", &escaped) == -1);
-	assert(errno == EPERM);
-	assert(escaped == NULL);
+		"debug \\151pparam attacker", &escaped) == 0);
+	assert(strcmp(escaped, "debug \\\\151pparam attacker") == 0);
+	free(escaped);
 
 	assert(ppp_option_text_escape_alloc(
-		"debug \\x69pparam attacker", &escaped) == -1);
-	assert(errno == EPERM);
-	assert(escaped == NULL);
+		"debug \\x69pparam attacker", &escaped) == 0);
+	assert(strcmp(escaped, "debug \\\\x69pparam attacker") == 0);
+	free(escaped);
 
 	assert(ppp_option_text_escape_alloc(
-		"debug ippar\\141m attacker", &escaped) == -1);
-	assert(errno == EPERM);
-	assert(escaped == NULL);
+		"debug ippar\\141m attacker", &escaped) == 0);
+	assert(strcmp(escaped, "debug ippar\\\\141m attacker") == 0);
+	free(escaped);
 
 	assert(ppp_option_text_escape_alloc(
-		"debug ip\\x70aram attacker", &escaped) == -1);
-	assert(errno == EPERM);
-	assert(escaped == NULL);
+		"debug ip\\x70aram attacker", &escaped) == 0);
+	assert(strcmp(escaped, "debug ip\\\\x70aram attacker") == 0);
+	free(escaped);
 
 	assert(ppp_option_text_escape_alloc(
-		"debug ip\\160aram attacker", &escaped) == -1);
-	assert(errno == EPERM);
-	assert(escaped == NULL);
+		"debug ip\\160aram attacker", &escaped) == 0);
+	assert(strcmp(escaped, "debug ip\\\\160aram attacker") == 0);
+	free(escaped);
 
-	/* A decoded NUL ends pppd's C-string option name before find_option(). */
+	/* Backslash escapes stay literal after the option text is serialized. */
 	assert(ppp_option_text_escape_alloc(
-		"debug ipparam\\000attacker", &escaped) == -1);
-	assert(errno == EPERM);
-	assert(escaped == NULL);
+		"debug ipparam\\000attacker", &escaped) == 0);
+	assert(strcmp(escaped, "debug ipparam\\\\000attacker") == 0);
+	free(escaped);
 
 	assert(ppp_option_text_escape_alloc(
-		"debug ipparam\\x00attacker", &escaped) == -1);
-	assert(errno == EPERM);
-	assert(escaped == NULL);
+		"debug ipparam\\x00attacker", &escaped) == 0);
+	assert(strcmp(escaped, "debug ipparam\\\\x00attacker") == 0);
+	free(escaped);
 
-	/* PPPD accepts an empty hexadecimal escape as a zero byte too. */
+	/* An empty hexadecimal escape is literal after backslash doubling. */
 	assert(ppp_option_text_escape_alloc(
-		"debug ipparam\\x attacker", &escaped) == -1);
-	assert(errno == EPERM);
-	assert(escaped == NULL);
+		"debug ipparam\\x attacker", &escaped) == 0);
+	assert(strcmp(escaped, "debug ipparam\\\\x attacker") == 0);
+	free(escaped);
 
 	assert(ppp_option_text_escape_alloc(
 		"debug i\\000pparam attacker", &escaped) == 0);
+	assert(strcmp(escaped, "debug i\\\\000pparam attacker") == 0);
 	free(escaped);
 	escaped = NULL;
 

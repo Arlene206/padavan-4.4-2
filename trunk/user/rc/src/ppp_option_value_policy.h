@@ -254,12 +254,22 @@ ppp_option_text_reject_ipparam(const char *value)
 static int
 ppp_option_text_escape(const char *value, char *out, size_t out_size)
 {
-	if (ppp_option_text_reject_ipparam(value) != 0) {
-		if (out && out_size > 0)
-			out[0] = '\0';
+	int saved_errno;
+
+	/*
+	 * Validate the exact bytes pppd will read. Backslashes and single quotes
+	 * are escaped by the serializer, so scanning raw NVRAM text first can
+	 * mistake a literal escape sequence for active pppd syntax.
+	 */
+	if (ppp_option_escape_internal(value, out, out_size, 1) != 0)
+		return -1;
+	if (ppp_option_text_reject_ipparam(out) != 0) {
+		saved_errno = errno ? errno : EPERM;
+		out[0] = '\0';
+		errno = saved_errno;
 		return -1;
 	}
-	return ppp_option_escape_internal(value, out, out_size, 1);
+	return 0;
 }
 
 
