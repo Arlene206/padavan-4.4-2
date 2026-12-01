@@ -24,11 +24,14 @@ if ! awk '
   /^is_wg_interface[[:space:]]*\(\)[[:space:]]*\{$/ { capturing = 1 }
   /^set_dns[[:space:]]*\(\)[[:space:]]*\{$/ { capturing = 1 }
   /^ip_ro_add[[:space:]]*\(\)[[:space:]]*\{$/ { capturing = 1 }
+  /^is_valid_mtu[[:space:]]*\(\)[[:space:]]*\{$/ { capturing = 1 }
+  /^add_addr[[:space:]]*\(\)[[:space:]]*\{$/ { capturing = 1 }
+  /^set_mtu_up[[:space:]]*\(\)[[:space:]]*\{$/ { capturing = 1 }
   capturing { print }
   capturing && /^\}$/ { found++; capturing = 0 }
-  END { if (found != 9) exit 1 }
+  END { if (found != 12) exit 1 }
 ' "$SOURCE" > "$EXTRACTED"; then
-  fail "could not extract parser, route helpers, DNS writer, exact interface predicate and argv-safe route installer from production source"
+  fail "could not extract parser, DNS/route helpers, address/MTU validators and direct-install functions from production source"
 fi
 
 bash -n "$EXTRACTED" || fail "extracted parser has invalid shell syntax"
@@ -51,7 +54,9 @@ fi
 printf 'untouched\n' > "$SENTINEL"
 {
   printf '[Interface]\n'
-  printf 'Address = 10.7.0.2/24\n'
+  printf 'Address = 10.7.0.2/24, 2001:db8::2/64\n'
+  printf 'MTU = 1420\n'
+  printf 'Table = 200\n'
   printf 'SaveConfig = false\n'
   printf 'DNS = 1.1.1.1, 2001:db8::1, example.com\n'
   printf '[Peer]\n'
@@ -84,7 +89,14 @@ if ! parse_options "$TEST_DIR/wg0.conf"; then
 fi
 
 [ "$INTERFACE" = "wg0" ] || fail "interface name changed unexpectedly: $INTERFACE"
-[ "$ADDRESSES" = "10.7.0.2/24" ] || fail "interface address was not parsed"
+[ "$ADDRESSES" = "10.7.0.2/24#2001:db8::2/64" ] || fail "interface address was not parsed"
+[ "$MTU" = "1420" ] || fail "MTU was not parsed as a single decimal value"
+[ "$TABLE" = "200" ] || fail "numeric Table was not parsed"
+is_valid_mtu 1 || fail "minimum supported MTU was rejected"
+is_valid_mtu 65535 || fail "maximum supported MTU was rejected"
+if is_valid_mtu 0 || is_valid_mtu 65536 || is_valid_mtu '1420; touch /tmp/not-a-number'; then
+  fail "out-of-range or non-numeric MTU was accepted"
+fi
 [ "$SAVE_CONFIG" -eq 0 ] || fail "SaveConfig=false compatibility changed"
 [ "$DNS" = "1.1.1.1#2001:db8::1" ] || fail "IPv4/IPv6 DNS server classification failed: $DNS"
 [ "$DNS_SEARCH" = "example.com" ] || fail "DNS search-domain classification failed: $DNS_SEARCH"
@@ -93,6 +105,38 @@ case "$WG_CONFIG" in
   *UnknownOption*) ;;
   *) fail "unknown peer setting was not preserved for wg setconf" ;;
 esac
+
+# Config-controlled Address/MTU/Table values must be rejected before reaching
+# the command executor, while the die() stub keeps the regression process alive.
+printf '[Interface]\nAddress = 10.7.0.3/24; : > %s; :\n' "$SENTINEL" > "$TEST_DIR/bad-address.conf"
+ADDRESSES=""
+MTU=""
+TABLE=""
+WG_CONFIG=""
+if parse_options "$TEST_DIR/bad-address.conf"; then
+  fail "shell-shaped Address value was accepted"
+fi
+[ "$(cat "$SENTINEL")" = "untouched" ] || fail "Address parser executed shell syntax"
+
+printf '[Interface]\nMTU = 1420; : > %s; :\n' "$SENTINEL" > "$TEST_DIR/bad-mtu.conf"
+ADDRESSES=""
+MTU=""
+TABLE=""
+WG_CONFIG=""
+if parse_options "$TEST_DIR/bad-mtu.conf"; then
+  fail "shell-shaped MTU value was accepted"
+fi
+[ "$(cat "$SENTINEL")" = "untouched" ] || fail "MTU parser executed shell syntax"
+
+printf '[Interface]\nTable = 200; : > %s; :\n' "$SENTINEL" > "$TEST_DIR/bad-table.conf"
+ADDRESSES=""
+MTU=""
+TABLE=""
+WG_CONFIG=""
+if parse_options "$TEST_DIR/bad-table.conf"; then
+  fail "shell-shaped Table value was accepted"
+fi
+[ "$(cat "$SENTINEL")" = "untouched" ] || fail "Table parser executed shell syntax"
 
 # Paths may contain whitespace even when the interface basename is valid.
 SPACE_DIR="$TEST_DIR/config path with spaces"
@@ -199,6 +243,41 @@ if ip_ro_add -4 "" "" "br0" "" ""; then
   fail "empty route destination was accepted"
 fi
 [ "$IP_CALL_COUNT" -eq 1 ] || fail "missing route destination reached ip"
+
+# Address and MTU fields also reach privileged ip commands. Verify the
+# production helpers pass only validated values as literal argv entries.
+IP_CALL_ARGS=()
+IP_CALL_COUNT=0
+add_addr "10.7.0.2/24" || fail "valid IPv4 interface address was rejected"
+[ "$IP_CALL_COUNT" -eq 1 ] || fail "IPv4 address did not invoke ip exactly once"
+[ "${#IP_CALL_ARGS[@]}" -eq 6 ] || fail "IPv4 address argv length changed"
+[ "${IP_CALL_ARGS[0]}" = "-4" ] && [ "${IP_CALL_ARGS[1]}" = "address" ] &&
+[ "${IP_CALL_ARGS[2]}" = "add" ] && [ "${IP_CALL_ARGS[3]}" = "10.7.0.2/24" ] &&
+[ "${IP_CALL_ARGS[4]}" = "dev" ] && [ "${IP_CALL_ARGS[5]}" = "wg0" ] ||
+  fail "IPv4 address was not passed as literal argv"
+add_addr "2001:db8::2/64" || fail "valid IPv6 interface address was rejected"
+[ "${IP_CALL_ARGS[0]}" = "-6" ] || fail "IPv6 address family selector was lost"
+if add_addr '10.7.0.2/24; touch /tmp/not-a-valid-address'; then
+  fail "shell-shaped address reached the ip command"
+fi
+[ "$IP_CALL_COUNT" -eq 2 ] || fail "rejected address reached ip"
+
+MTU="1420"
+IP_CALL_COUNT=0
+set_mtu_up || fail "valid MTU failed to configure interface"
+[ "$IP_CALL_COUNT" -eq 1 ] || fail "MTU helper did not invoke ip exactly once"
+[ "${#IP_CALL_ARGS[@]}" -eq 7 ] || fail "MTU argv length changed"
+[ "${IP_CALL_ARGS[0]}" = "link" ] && [ "${IP_CALL_ARGS[1]}" = "set" ] &&
+[ "${IP_CALL_ARGS[2]}" = "mtu" ] && [ "${IP_CALL_ARGS[3]}" = "1420" ] &&
+[ "${IP_CALL_ARGS[4]}" = "up" ] && [ "${IP_CALL_ARGS[5]}" = "dev" ] &&
+[ "${IP_CALL_ARGS[6]}" = "wg0" ] ||
+  fail "MTU was not passed as literal argv"
+MTU='1420; touch /tmp/not-a-valid-mtu'
+IP_CALL_COUNT=0
+if set_mtu_up; then
+  fail "shell-shaped MTU reached the ip command"
+fi
+[ "$IP_CALL_COUNT" -eq 0 ] || fail "invalid MTU reached ip"
 
 # Interface names permit '.' and '+', so they must be matched as literal,
 # complete tokens rather than as unanchored grep regular expressions.

@@ -24,7 +24,12 @@
 - The AWK filter now initializes per-record `drop=0`, removes a nameserver only when its second field exactly equals one of the configured addresses, and removes configured domains token-by-token from a multi-domain `search` line. Overlapping resolver addresses and unrelated domains remain intact.
 - Exact descendant `f1078370f657fa5c662a40fbde413780759677be`: WireGuard host #46591456744 PASS; Process inventory #46591456778, AI handoff #46591456739 and XY-C1 #46591456775 were IN_PROGRESS at last poll. Follow-up exact-head results are required before calling this fully verified.
 
-## Active task — Remove WireGuard route data from eval execution
+## Closed slice — Remove WireGuard route data from eval execution
+
+- `ip_ro_add()` now validates `-4`/`-6` and destination, then invokes `ip "$@"` with distinct route destination/gateway/device/metric/table arguments. Its route token cannot be reparsed as shell syntax.
+- Exact SHA `6ad762c9304c5f9b94cc1334746617f9fd5152d0`: WireGuard host #46592274846 PASS, Process #46592274819 PASS, AI handoff #46592274760 PASS, MiniUPnP select/NFQUEUE/UDP and 802.1X PASS; XY-C1 #46592274941 remained IN_PROGRESS.
+
+## Active task — Remove Address/MTU/Table configuration from WireGuard eval commands
 
 - The resolver filter now initializes per-record `drop=0`, removes a nameserver only when its second field exactly equals a configured address, and removes configured search domains token-by-token while preserving unrelated nameservers/domains. Regression covers overlapping `1.1.1.1`/`1.1.1.10` and mixed search directives. Exact descendant `f1078370f657fa5c662a40fbde413780759677be`: WireGuard host #46591456744 PASS, Process #46591456778 PASS, AI #46591456739 PASS; XY-C1 #46591456775 remained IN_PROGRESS at last poll.
 - This slice changes nameserver removal to exact first-field address equality and filters configured domains as individual tokens from `search` directives, preserving unrelated domains and other resolver options. Other resolver lines are left unchanged.
@@ -40,9 +45,9 @@
 - No WireGuard router runtime or hardware L4 result is claimed.
 ## Exact first action for the next GPT
 
-1. Refresh live `main`; confirm the route-helper comment no longer triggers the static no-eval check, then inspect the exact-head WireGuard run for the route parse/install regression: individual argv entries, `-4`/`-6`, and an untouched sentinel.
-2. Inspect Process and AI on that exact SHA; check XY-C1 Build/TRX/artifact status separately and diagnose any FAIL from its exact job log.
-3. Continue another independent stability/security fix while independent Actions remain pending.
+1. Refresh live `main`; verify the exact-head parser rejects shell-shaped Address, MTU and Table options without touching the sentinel, while valid mixed IPv4/IPv6 addresses, MTU limits and direct `ip` argv remain compatible.
+2. Inspect WireGuard/Process/AI exact-head host results and XY-C1 Build/TRX/artifact for the same production SHA; diagnose any FAIL from its exact job log.
+3. Continue another independent userland stability/security fix while unrelated Actions remain pending.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

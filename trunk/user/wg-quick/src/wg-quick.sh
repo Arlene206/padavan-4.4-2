@@ -35,12 +35,26 @@ undo_changes(){
   log "Changes undone."
 }
 
+is_valid_mtu() {
+  local VALUE="$1"
+  case "$VALUE" in
+    ""|*[!0-9]*) return 1 ;;
+  esac
+  while [ -n "$VALUE" ] && [ "${VALUE#0}" != "$VALUE" ]; do
+    VALUE=${VALUE#0}
+  done
+  [ -n "$VALUE" ] || return 1
+  [ "${#VALUE}" -le 5 ] || return 1
+  [ "$VALUE" -ge 1 ] && [ "$VALUE" -le 65535 ]
+}
+
 parse_options() {
 #  log "parse_options()"
   local VAL
   local NAME=""
   local BLOCK="global"
   local DNS_ITEMS DNS_ITEM
+  local ADDRESS_ITEMS ADDRESS_ITEM TABLE_VALUE
   CONFIG_FILE=$1
   local CONFIG_FILE_=$1
   [ -e "$CONFIG_FILE" ] || CONFIG_FILE="/etc/wireguard/$CONFIG_FILE.conf"
@@ -79,10 +93,41 @@ parse_options() {
       if [ "$BLOCK" == "INTERFACE" ]; then
         case "$NAME" in
         ADDRESS)
-          VAL=$(echo -e $VAL | tr -d " " | tr -s "," "#")
-          if [ -z "$ADDRESSES" ]; then ADDRESSES="$VAL"; else ADDRESSES="$ADDRESSES#$VAL"; fi; CONTINUE=0 ;;          
+          VAL=$(printf '%s\n' "$VAL" | tr -d '[:space:]' | tr -s ',' '#')
+          case "$VAL" in
+            ""|#*|*#*#*|*#)
+              die "Invalid WireGuard interface address list"
+              return 1
+              ;;
+          esac
+          ADDRESS_ITEMS=$VAL
+          while [ -n "$ADDRESS_ITEMS" ]; do
+            ADDRESS_ITEM=${ADDRESS_ITEMS%%#*}
+            case "$ADDRESS_ITEMS" in
+              *#*) ADDRESS_ITEMS=${ADDRESS_ITEMS#*#} ;;
+              *) ADDRESS_ITEMS="" ;;
+            esac
+            case "$ADDRESS_ITEM" in
+              ""|*[!0-9a-fA-F:./%a-zA-Z_+-]*)
+                die "Invalid WireGuard interface address"
+                return 1
+                ;;
+            esac
+            if [ -z "$ADDRESSES" ]; then
+              ADDRESSES=$ADDRESS_ITEM
+            else
+              ADDRESSES="$ADDRESSES#$ADDRESS_ITEM"
+            fi
+          done
+          CONTINUE=0 ;;          
         MTU)
-          if [ -z "$MTU" ]; then  MTU="$VAL"; else MTU="$MTU#$VAL"; fi; CONTINUE=0 ;;
+          VAL=$(printf '%s\n' "$VAL" | tr -d '[:space:]')
+          if [ -n "$MTU" ] || ! is_valid_mtu "$VAL"; then
+            die "Invalid or duplicate WireGuard MTU"
+            return 1
+          fi
+          MTU=$VAL
+          CONTINUE=0 ;;
         DNS)
           VAL=$(printf '%s\n' "$VAL" | tr -d '[:space:]' | tr -s ',' '#')
           DNS_ITEMS=$VAL
@@ -118,7 +163,25 @@ parse_options() {
             esac
           done
           CONTINUE=0 ;;
-        TABLE) if [ -z "$TABLE" ]; then TABLE="$VAL"; else TABLE="$TABLE#$VAL"; fi; CONTINUE=0 ;;
+        TABLE)
+          TABLE_VALUE=$(printf '%s\n' "$VAL" | tr -d '[:space:]')
+          if [ -n "$TABLE" ]; then
+            die "Duplicate WireGuard Table option"
+            return 1
+          fi
+          case "$TABLE_VALUE" in
+            auto|off) ;;
+            ""|*[!0-9]*)
+              die "Invalid WireGuard routing table"
+              return 1
+              ;;
+          esac
+          [ "${#TABLE_VALUE}" -le 10 ] || {
+            die "WireGuard routing table is out of range"
+            return 1
+          }
+          TABLE=$TABLE_VALUE
+          CONTINUE=0 ;;
         PREUP) if [ -z "$PRE_UP" ]; then PRE_UP="$VAL"; else PRE_UP="$PRE_UP#$VAL"; fi; CONTINUE=0 ;;
         PREDOWN) if [ -z "$PRE_DOWN" ]; then PRE_DOWN="$VAL"; else PRE_DOWN="$PRE_DOWN#$VAL"; fi; CONTINUE=0 ;;
         POSTUP) if [ -z "$POST_UP" ]; then POST_UP="$VAL"; else POST_UP="$POST_UP#$VAL"; fi; CONTINUE=0 ;;
@@ -178,21 +241,34 @@ del_if() {
 
 add_addr() {
 #  log "add_addr()"
-	local PROTO=-4
-	echo -n "$1" | grep ":" >/dev/null && PROTO=-6
-	cmd "ip $PROTO address add $1 dev $INTERFACE" || die "Unable to set ip address!"
-  return $?
+  local PROTO=-4
+  case "$1" in
+    ""|*[!0-9a-fA-F:./%a-zA-Z_+-]*)
+      die "Invalid WireGuard interface address"
+      return 1
+      ;;
+  esac
+  case "$1" in *:*) PROTO=-6 ;; esac
+  ip "$PROTO" address add "$1" dev "$INTERFACE" || {
+    die "Unable to set ip address!"
+    return 1
+  }
+  return 0
 }
 
 set_mtu_up() {
 #  log "mtu_set()"
-	local ENDPOINT ENDPOINTS OUTPUT
-	if [ $MTU ]; then
-		cmd "ip link set mtu $MTU up dev $INTERFACE"
-  else 
-    cmd "ip link set mtu $(( 1500 - 80 )) up dev $INTERFACE"
+  local MTU_VALUE
+  if [ -n "$MTU" ]; then
+    if ! is_valid_mtu "$MTU"; then
+      die "Invalid WireGuard interface MTU"
+      return 1
+    fi
+    MTU_VALUE=$MTU
+  else
+    MTU_VALUE=$((1500 - 80))
   fi
-  return $?
+  ip link set mtu "$MTU_VALUE" up dev "$INTERFACE"
 }
 
 set_dns() {

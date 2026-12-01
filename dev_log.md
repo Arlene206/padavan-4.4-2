@@ -1,3 +1,13 @@
+## 2026-12-01 — Remove Address and MTU configuration from WireGuard eval commands
+
+- `Address` values were appended without character validation and later interpolated into `cmd()`/eval by `add_addr()`; a malicious address string could execute shell syntax with root privileges. `MTU` was also appended without validation and interpolated into `set_mtu_up()`'s evaluated command. A custom `Table` value was interpolated into route commands and had no syntax guard.
+- Validate comma-separated Address tokens against the IP/prefix/optional-zone character set, pass the resulting address as a single `ip` argv item and preserve IPv4/IPv6 selection. Add a strict decimal MTU validator (1–65535, including safe leading-zero normalization) and invoke `ip link set` directly. Restrict Table to `off`, `auto` or a bounded decimal table identifier; duplicate MTU/Table settings fail closed.
+- Extend the extracted production regression to require mixed IPv4/IPv6 Address parsing, direct address/MTU argv shape, MTU boundaries and sentinel-safe rejection of shell-shaped Address/MTU/Table values.
+- Parent SHA `6ad762c9304c5f9b94cc1334746617f9fd5152d0`: WireGuard host #46592274846 PASS, Process #46592274819 PASS, AI #46592274760 PASS, MiniUPnP select/NFQUEUE/UDP #46592274782/#46592274907/#46592274935 PASS, 802.1X #46592274908 PASS; XY-C1 #46592274941 remained IN_PROGRESS.
+- Exact-head WireGuard/Process/AI and XY-C1 Build/TRX/artifact verification for this new slice is pending.
+
+---
+
 ## 2026-12-01 — Keep WireGuard no-eval regression focused on executable code
 
 - The route installer now passes kernel-derived route fields directly to `ip` as positional arguments, but the first exact-head regression run failed at a broad static `grep -Eq 'eval'` because its new explanatory comment literally mentioned `cmd()/eval`. The extracted production functions contained no executable `eval`; the match was comment-only.
