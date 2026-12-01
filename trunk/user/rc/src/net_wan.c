@@ -68,6 +68,7 @@
 #include "dhcp_wan_route_transition_policy.h"
 #include "wan_viptv_static_policy.h"
 #include "bridge_membership_policy.h"
+#include "bridge_ipv6_policy.h"
 #include "switch.h"
 #include "switch_status_policy.h"
 #include "wan_src_phy_policy.h"
@@ -1548,6 +1549,9 @@ config_soft_bridge_lan(void)
 	const char *wired_ifname;
 	int igmp_snoop, wired_m2u;
 	int ret, saved_errno, cleanup_ret;
+#if defined (USE_IPV6)
+	const char *ipv6_ifnames[1];
+#endif
 	int bridge_mode, bridge_enabled, vlan_flags, vlan_exists, vlan_was_up;
 	int vlan_created = 0;
 	int physical_detached = 0, vlan_attached = 0;
@@ -1616,7 +1620,14 @@ config_soft_bridge_lan(void)
 		if (ret != 0)
 			goto rollback;
 #if defined (USE_IPV6)
-		control_if_ipv6(lan_ifname, 0);
+		ipv6_ifnames[0] = lan_ifname;
+		ret = bridge_ipv6_disable_interfaces(ipv6_ifnames, 1, control_if_ipv6);
+		if (ret != 0) {
+			logmessage(LOGNAME,
+				   "LAN bridge failed to disable IPv6 on %s (status=%d)",
+				   lan_ifname, ret);
+			goto rollback;
+		}
 #endif
 		ret = br_add_del_if_tracked(IFNAME_BR, IFNAME_MAC, 0,
 					    &physical_detached);
@@ -1795,6 +1806,10 @@ config_soft_bridge_wan_internal(int br_id, int vid, int prio, const char *wan_if
 		ownership_out ? ownership_out : &local_ownership;
 	char br_ifname[16], bwan_ifname[24];
 	int ret, saved_errno, cleanup_ret, bridge_empty;
+#if defined (USE_IPV6)
+	const char *ipv6_ifnames[2];
+	const char *bridge_ipv6_ifnames[1];
+#endif
 	int bridge_flags, bridge_created = 0, bridge_was_up = 0;
 	int bridge_remove_safe = 1;
 	int vlan_flags = -1, vlan_exists = 0, vlan_was_up = 0;
@@ -1875,8 +1890,15 @@ config_soft_bridge_wan_internal(int br_id, int vid, int prio, const char *wan_if
 		goto rollback;
 
 #if defined (USE_IPV6)
-	control_if_ipv6(wan_ifname, 0);
-	control_if_ipv6(bwan_ifname, 0);
+	ipv6_ifnames[0] = wan_ifname;
+	ipv6_ifnames[1] = bwan_ifname;
+	ret = bridge_ipv6_disable_interfaces(ipv6_ifnames, 2, control_if_ipv6);
+	if (ret != 0) {
+		logmessage(LOGNAME,
+			   "WAN bridge %s failed to disable IPv6 on member interfaces (status=%d)",
+			   br_ifname, ret);
+		goto rollback;
+	}
 #endif
 	wan_attach_attempted = 1;
 	ownership->wan_port_attach_attempted = 1;
@@ -1903,7 +1925,15 @@ config_soft_bridge_wan_internal(int br_id, int vid, int prio, const char *wan_if
 		}
 	} else {
 #if defined (USE_IPV6)
-		control_if_ipv6(br_ifname, 0);
+		bridge_ipv6_ifnames[0] = br_ifname;
+		ret = bridge_ipv6_disable_interfaces(
+			bridge_ipv6_ifnames, 1, control_if_ipv6);
+		if (ret != 0) {
+			logmessage(LOGNAME,
+				   "WAN bridge %s failed to disable IPv6 (status=%d)",
+				   br_ifname, ret);
+			goto rollback;
+		}
 #endif
 	}
 	ret = ifconfig(br_ifname, IFUP, "0.0.0.0", NULL);

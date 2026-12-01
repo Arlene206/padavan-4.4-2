@@ -34,6 +34,8 @@ wan = (rc / "net_wan.c").read_text()
 lan = (rc / "net_lan.c").read_text()
 bridge_policy = (shared / "bridge_membership_policy.h").read_text()
 bridge_test = (shared / "tests/bridge_membership_policy.c").read_text()
+bridge_ipv6_policy = (rc / "bridge_ipv6_policy.h").read_text()
+bridge_ipv6_test = (rc / "tests/bridge_ipv6_policy.c").read_text()
 rc_header = (rc / "rc.h").read_text()
 netutils = (shared / "netutils.c").read_text()
 netutils_header = (shared / "netutils.h").read_text()
@@ -1082,3 +1084,57 @@ for test_name in (
 ):
     require(test_name in wan6_identity_test and test_name + "();" in wan6_identity_test,
             "SIT derived LAN IPv6 rollback regression missing " + test_name)
+
+
+# Bridge member IPv6 configuration is a required precondition, not best effort.
+ipv6_policy_body = body(bridge_ipv6_policy, "bridge_ipv6_disable_interfaces(")
+ipv6_policy_compact = " ".join(ipv6_policy_body.split())
+for marker in ("if (count == 0) return 0;", "if (!ifnames || !control) return EINVAL;",
+               "if (!ifnames[i] || !ifnames[i][0]) return EINVAL;",
+               "status = control(ifnames[i], 0);", "if (status != 0) return status;"):
+    require(marker in ipv6_policy_compact, "bridge IPv6 policy missing: " + marker)
+for name in ("test_success_order", "test_first_failure_stops", "test_later_failure_stops",
+             "test_invalid_inputs_before_writes", "test_empty_list_is_noop"):
+    require(name in bridge_ipv6_test and name + "();" in bridge_ipv6_test,
+            "bridge IPv6 test missing " + name)
+
+soft_lan_compact = " ".join(soft_lan.split())
+lan_call = "bridge_ipv6_disable_interfaces(ipv6_ifnames, 1, control_if_ipv6)"
+lan_pos = soft_lan_compact.index(lan_call)
+lan_gate = soft_lan_compact.index("if (ret != 0)", lan_pos)
+lan_abort = soft_lan_compact.index("goto rollback;", lan_gate)
+lan_attach = soft_lan_compact.index("br_add_del_if_tracked(")
+require(soft_lan_compact.index("create_vlan_iface_tracked(") < lan_pos < lan_gate < lan_abort < lan_attach,
+        "LAN bridge must check IPv6 disable before topology changes")
+require("control_if_ipv6(lan_ifname, 0)" not in soft_lan_compact,
+        "LAN bridge still contains an unchecked IPv6 operation")
+
+soft_wan_compact = " ".join(soft_wan.split())
+wan_call = "bridge_ipv6_disable_interfaces(ipv6_ifnames, 2, control_if_ipv6)"
+wan_pos = soft_wan_compact.index(wan_call)
+wan_gate = soft_wan_compact.index("if (ret != 0)", wan_pos)
+wan_abort = soft_wan_compact.index("goto rollback;", wan_gate)
+wan_attach = soft_wan_compact.index("wan_attach_attempted = 1;")
+require(wan_pos < wan_gate < wan_abort < wan_attach,
+        "WAN bridge must verify both member sysctls before attaching either member")
+bridge_call = "bridge_ipv6_disable_interfaces(bridge_ipv6_ifnames, 1, control_if_ipv6)"
+bridge_pos = soft_wan_compact.index(bridge_call)
+bridge_gate = soft_wan_compact.index("if (ret != 0)", bridge_pos)
+bridge_abort = soft_wan_compact.index("goto rollback;", bridge_gate)
+bridge_up = soft_wan_compact.index('ret = ifconfig(br_ifname, IFUP, "0.0.0.0", NULL);')
+require(bridge_pos < bridge_gate < bridge_abort < bridge_up,
+        "WAN bridge must verify its own IPv6 sysctl before activation")
+for call in ("control_if_ipv6(wan_ifname, 0)", "control_if_ipv6(bwan_ifname, 0)",
+             "control_if_ipv6(br_ifname, 0)"):
+    require(call not in soft_wan_compact, "WAN bridge contains unchecked operation " + call)
+
+for event in ("push", "pull_request"):
+    part = workflow.split("  " + event + ":", 1)[1]
+    end = "  pull_request:" if event == "push" else "jobs:"
+    paths = part.split(end, 1)[0]
+    for path in ("trunk/user/rc/src/bridge_ipv6_policy.h", "trunk/user/rc/src/tests/bridge_ipv6_policy.c"):
+        require(paths.count('"' + path + '"') == 1, "missing/duplicate workflow path " + path)
+require("Compile and run bridge IPv6 disable gate regression" in workflow and
+        "ASAN_OPTIONS=detect_leaks=1 /tmp/bridge-ipv6-policy" in workflow,
+        "workflow must execute bridge IPv6 regression")
+print("WAN bridge IPv6 disable status propagation contract: PASS")
