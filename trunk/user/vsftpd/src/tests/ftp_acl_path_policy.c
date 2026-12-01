@@ -10,6 +10,30 @@
 #include <sys/time.h>
 #include <unistd.h>
 #include <limits.h>
+
+static unsigned int ftp_acl_test_unpinned_openat_calls;
+static unsigned int ftp_acl_test_descriptor_open_calls;
+
+static int
+ftp_acl_test_openat(int directory_fd, const char *path, int flags, mode_t mode)
+{
+  if (!(flags & O_PATH) && !(flags & O_CREAT) && !(flags & O_EXCL))
+    ++ftp_acl_test_unpinned_openat_calls;
+  return openat(directory_fd, path, flags, mode);
+}
+
+static int
+ftp_acl_test_open_descriptor(const char *path, int flags)
+{
+  ++ftp_acl_test_descriptor_open_calls;
+  return open(path, flags);
+}
+
+#define FTP_ACL_PATH_OPENAT(directory_fd, path, flags, mode) \
+  ftp_acl_test_openat((directory_fd), (path), (flags), (mode))
+#define FTP_ACL_PATH_OPEN_DESCRIPTOR(path, flags) \
+  ftp_acl_test_open_descriptor((path), (flags))
+
 #include "ftp_acl_path_policy.h"
 #include "ftp_stou_collision_policy.h"
 #include "ftp_listing_policy.h"
@@ -511,6 +535,54 @@ test_hidden_share_marker_fails_closed(void)
 
 
 static int
+test_special_device_nodes_rejected_before_open(void)
+{
+  int device_dir_fd, file_fd, cleanup_allowed = 0;
+  unsigned int unpinned_before, descriptor_before;
+  struct stat st;
+
+  device_dir_fd = open("/dev", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  if (device_dir_fd < 0) {
+    perror("open device fixture directory");
+    return 1;
+  }
+
+  unpinned_before = ftp_acl_test_unpinned_openat_calls;
+  descriptor_before = ftp_acl_test_descriptor_open_calls;
+  errno = 0;
+  file_fd = ftp_acl_path_open_bounded_regular_file_at(
+      device_dir_fd, "null", 16 * 1024 * 1024, &st);
+  if (file_fd >= 0 || errno != EINVAL ||
+      ftp_acl_test_unpinned_openat_calls != unpinned_before ||
+      ftp_acl_test_descriptor_open_calls != descriptor_before) {
+    if (file_fd >= 0)
+      close(file_fd);
+    close(device_dir_fd);
+    fprintf(stderr, "ACL metadata reader opened a device node before rejecting it\n");
+    return 1;
+  }
+
+  errno = 0;
+  file_fd = ftp_acl_path_open_upload_entry(
+      device_dir_fd, "null", 0, 0, 0600, &cleanup_allowed);
+  if (file_fd >= 0 || errno != EINVAL || cleanup_allowed ||
+      ftp_acl_test_unpinned_openat_calls != unpinned_before ||
+      ftp_acl_test_descriptor_open_calls != descriptor_before) {
+    if (file_fd >= 0)
+      close(file_fd);
+    close(device_dir_fd);
+    fprintf(stderr, "existing STOR target opened a device node before rejecting it\n");
+    return 1;
+  }
+  if (close(device_dir_fd) != 0) {
+    perror("close device fixture directory");
+    return 1;
+  }
+  return 0;
+}
+
+
+static int
 test_upload_descriptor_identity_revalidation(void)
 {
   char template[] = "/tmp/ftp-upload-identity-XXXXXX";
@@ -635,7 +707,8 @@ main(void)
   struct stat st, canonical_st, cleanup_st, replacement_st;
   char *created;
 
-  if (test_upload_descriptor_identity_revalidation() != 0 ||
+  if (test_special_device_nodes_rejected_before_open() != 0 ||
+      test_upload_descriptor_identity_revalidation() != 0 ||
       test_share_read_permission_policy() != 0 ||
       test_hidden_share_marker_fails_closed() != 0 ||
       test_write_entry_canonical_parent_metadata() != 0 ||

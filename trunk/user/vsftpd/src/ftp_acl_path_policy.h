@@ -21,6 +21,14 @@ ftp_acl_share_rights_allow_read(int user_right)
 #include <sys/syscall.h>
 #include <fcntl.h>
 #include <unistd.h>
+
+#ifndef FTP_ACL_PATH_OPENAT
+#define FTP_ACL_PATH_OPENAT(directory_fd, path, flags, mode) \
+  openat((directory_fd), (path), (flags), (mode))
+#endif
+#ifndef FTP_ACL_PATH_OPEN_DESCRIPTOR
+#define FTP_ACL_PATH_OPEN_DESCRIPTOR(path, flags) open((path), (flags))
+#endif
 #ifndef PATH_MAX
 #define PATH_MAX 4096
 #endif
@@ -696,10 +704,107 @@ ftp_acl_path_open_child_directory(int parent_fd, const char *leaf)
  * permission on the file itself.
  */
 static int
+ftp_acl_path_open_pinned_regular_file_at(int directory_fd, const char *leaf,
+                                         int flags, struct stat *p_stat)
+{
+  struct stat pinned, opened, named;
+  char descriptor_path[64];
+  int path_fd, file_fd, written, saved_errno;
+
+  if (directory_fd < 0 || !leaf || !*leaf || strchr(leaf, '/') ||
+      strcmp(leaf, ".") == 0 || strcmp(leaf, "..") == 0 || !p_stat ||
+      (flags & (O_CREAT | O_EXCL | O_TRUNC | O_NOFOLLOW))) {
+    errno = EINVAL;
+    return -1;
+  }
+
+  /*
+   * Inspect the inode through O_PATH before opening it for data access.
+   * Opening a device node can invoke a driver before a later fstat rejects it;
+   * reopening the pinned regular inode through procfs avoids that side effect
+   * and prevents a path replacement from changing the object being opened.
+   */
+  path_fd = FTP_ACL_PATH_OPENAT(directory_fd, leaf,
+                                O_PATH | O_NOFOLLOW | O_CLOEXEC, 0);
+  if (path_fd < 0)
+    return -1;
+  if (fstat(path_fd, &pinned) != 0)
+    goto path_error;
+  if (!S_ISREG(pinned.st_mode)) {
+    errno = EINVAL;
+    goto path_error;
+  }
+  if (pinned.st_nlink != 1) {
+    errno = EACCES;
+    goto path_error;
+  }
+
+  written = snprintf(descriptor_path, sizeof(descriptor_path),
+                     "/proc/self/fd/%d", path_fd);
+  if (written < 0 || (size_t)written >= sizeof(descriptor_path)) {
+    errno = ENAMETOOLONG;
+    goto path_error;
+  }
+  file_fd = FTP_ACL_PATH_OPEN_DESCRIPTOR(descriptor_path, flags | O_CLOEXEC);
+  if (file_fd < 0)
+    goto path_error;
+  if (fstat(file_fd, &opened) != 0)
+    goto file_error;
+  if (!S_ISREG(opened.st_mode)) {
+    errno = EINVAL;
+    goto file_error;
+  }
+  if (opened.st_nlink != 1) {
+    errno = EACCES;
+    goto file_error;
+  }
+  if (opened.st_dev != pinned.st_dev || opened.st_ino != pinned.st_ino) {
+    errno = ESTALE;
+    goto file_error;
+  }
+  if (fstatat(directory_fd, leaf, &named, AT_SYMLINK_NOFOLLOW) != 0)
+    goto file_error;
+  if (!S_ISREG(named.st_mode)) {
+    errno = EINVAL;
+    goto file_error;
+  }
+  if (named.st_nlink != 1) {
+    errno = EACCES;
+    goto file_error;
+  }
+  if (named.st_dev != pinned.st_dev || named.st_ino != pinned.st_ino) {
+    errno = ESTALE;
+    goto file_error;
+  }
+  if (close(path_fd) != 0) {
+    saved_errno = errno;
+    close(file_fd);
+    errno = saved_errno;
+    return -1;
+  }
+  *p_stat = opened;
+  return file_fd;
+
+file_error:
+  saved_errno = errno;
+  close(file_fd);
+  close(path_fd);
+  errno = saved_errno;
+  return -1;
+
+path_error:
+  saved_errno = errno;
+  close(path_fd);
+  errno = saved_errno;
+  return -1;
+}
+
+static int
 ftp_acl_path_open_existing_file(int dir_fd, const char *leaf, int stat_only)
 {
   struct stat expected, opened;
-  int file_fd, flags, saved_errno;
+  int file_fd;
+
   if (dir_fd < 0 || !leaf || !*leaf || strchr(leaf, '/') ||
       strcmp(leaf, ".") == 0 || strcmp(leaf, "..") == 0) {
     errno = EINVAL;
@@ -720,27 +825,35 @@ ftp_acl_path_open_existing_file(int dir_fd, const char *leaf, int stat_only)
     errno = EACCES;
     return -1;
   }
-  flags = (stat_only ? O_PATH : (O_RDONLY | O_NONBLOCK)) |
-          O_NOFOLLOW | O_CLOEXEC;
-  file_fd = openat(dir_fd, leaf, flags);
+  if (stat_only) {
+    file_fd = FTP_ACL_PATH_OPENAT(
+        dir_fd, leaf, O_PATH | O_NOFOLLOW | O_CLOEXEC, 0);
+    if (file_fd < 0)
+      return -1;
+    if (fstat(file_fd, &opened) != 0) {
+      int saved_errno = errno;
+      close(file_fd);
+      errno = saved_errno;
+      return -1;
+    }
+    if (!S_ISREG(opened.st_mode) ||
+        expected.st_dev != opened.st_dev ||
+        expected.st_ino != opened.st_ino || opened.st_nlink != 1) {
+      close(file_fd);
+      errno = ESTALE;
+      return -1;
+    }
+    return file_fd;
+  }
+
+  file_fd = ftp_acl_path_open_pinned_regular_file_at(
+      dir_fd, leaf, O_RDONLY | O_NONBLOCK, &opened);
   if (file_fd < 0)
     return -1;
-  if (fstat(file_fd, &opened) != 0) {
-    saved_errno = errno;
-    close(file_fd);
-    errno = saved_errno;
-    return -1;
-  }
-  if (!S_ISREG(opened.st_mode) ||
-      expected.st_dev != opened.st_dev ||
+  if (expected.st_dev != opened.st_dev ||
       expected.st_ino != opened.st_ino) {
     close(file_fd);
     errno = ESTALE;
-    return -1;
-  }
-  if (opened.st_nlink != 1) {
-    close(file_fd);
-    errno = EACCES;
     return -1;
   }
   return file_fd;
@@ -867,8 +980,8 @@ ftp_acl_path_open_upload_entry(int dir_fd, const char *leaf, int exclusive,
   if (append)
     flags |= O_APPEND;
   if (exclusive) {
-    file_fd = openat(dir_fd, leaf,
-                     flags | O_CREAT | O_EXCL, mode);
+    file_fd = FTP_ACL_PATH_OPENAT(
+        dir_fd, leaf, flags | O_CREAT | O_EXCL, mode);
     if (file_fd < 0)
       return -1;
     if (fstat(file_fd, &opened) != 0 ||
@@ -887,7 +1000,8 @@ ftp_acl_path_open_upload_entry(int dir_fd, const char *leaf, int exclusive,
    * another entry already exists, reopen it without O_CREAT and never mark
    * it for cleanup.
    */
-  file_fd = openat(dir_fd, leaf, flags | O_CREAT | O_EXCL, mode);
+  file_fd = FTP_ACL_PATH_OPENAT(
+      dir_fd, leaf, flags | O_CREAT | O_EXCL, mode);
   if (file_fd >= 0) {
     if (fstat(file_fd, &opened) != 0 ||
         ftp_acl_path_verify_upload_file_entry_at(dir_fd, leaf, &opened) != 0) {
@@ -902,25 +1016,10 @@ ftp_acl_path_open_upload_entry(int dir_fd, const char *leaf, int exclusive,
   if (errno != EEXIST)
     return -1;
 
-  file_fd = openat(dir_fd, leaf, flags, mode);
+  file_fd = ftp_acl_path_open_pinned_regular_file_at(
+      dir_fd, leaf, flags & ~O_NOFOLLOW, &opened);
   if (file_fd < 0)
     return -1;
-  if (fstat(file_fd, &opened) != 0) {
-    saved_errno = errno ? errno : EIO;
-    close(file_fd);
-    errno = saved_errno;
-    return -1;
-  }
-  if (!S_ISREG(opened.st_mode)) {
-    close(file_fd);
-    errno = EINVAL;
-    return -1;
-  }
-  if (opened.st_nlink != 1) {
-    close(file_fd);
-    errno = EACCES;
-    return -1;
-  }
   if (ftp_acl_path_verify_upload_file_entry_at(dir_fd, leaf, &opened) != 0) {
     saved_errno = errno ? errno : EIO;
     close(file_fd);
@@ -1307,7 +1406,7 @@ ftp_acl_path_open_bounded_regular_file_at(int directory_fd, const char *leaf,
                                           struct stat *p_stat)
 {
   struct stat opened;
-  int fd, saved_errno;
+  int fd;
 
   if (directory_fd < 0 || !leaf || !*leaf || strchr(leaf, '/') ||
       strcmp(leaf, ".") == 0 || strcmp(leaf, "..") == 0 ||
@@ -1315,33 +1414,17 @@ ftp_acl_path_open_bounded_regular_file_at(int directory_fd, const char *leaf,
     errno = EINVAL;
     return -1;
   }
-  fd = openat(directory_fd, leaf,
-              O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+  fd = ftp_acl_path_open_pinned_regular_file_at(
+      directory_fd, leaf, O_RDONLY | O_NONBLOCK, &opened);
   if (fd < 0)
     return -1;
-  if (fstat(fd, &opened) != 0)
-    goto open_error;
-  if (!S_ISREG(opened.st_mode) || opened.st_size < 1 ||
-      opened.st_size > max_size) {
+  if (opened.st_size < 1 || opened.st_size > max_size) {
+    close(fd);
     errno = EINVAL;
-    goto open_error;
-  }
-  /*
-   * ACL metadata is an authority source. Reject aliases whose other pathname
-   * may be writable through a different share or local service.
-   */
-  if (opened.st_nlink != 1) {
-    errno = EACCES;
-    goto open_error;
+    return -1;
   }
   *p_stat = opened;
   return fd;
-
-open_error:
-  saved_errno = errno;
-  close(fd);
-  errno = saved_errno;
-  return -1;
 }
 
 /*

@@ -1,3 +1,11 @@
+## 2026-12-01 — Pin FTP regular files before opening for data access
+
+- Found a path-race security gap in vsftpd's ACL metadata and existing STOR openers: they checked the leaf with `fstatat()` and then opened the public pathname for read/write. A concurrent replacement between those operations could make the FTP worker open a device node before the subsequent `fstat()` rejected it. `O_NONBLOCK` avoids FIFO hangs but does not prevent character/block device open side effects.
+- Added `ftp_acl_path_open_pinned_regular_file_at()`: first obtain an `O_PATH | O_NOFOLLOW` descriptor, require a single-link regular inode, then reopen that pinned inode through `/proc/self/fd/N` with the requested data-access flags and revalidate the public leaf's device/inode/link count before returning.
+- Routed existing ACL file opens, bounded ACL metadata reads, and existing STOR targets through the pinned helper. New-file creation remains `O_CREAT | O_EXCL`, which cannot open a pre-existing special file.
+- Added injected open-call counters and a `/dev/null` regression proving both ACL reads and existing STOR reject a device node without making a non-`O_PATH` pathname open or proc-fd data reopen. Updated the vsftpd workflow's inline source-contract checks for the pinned descriptor boundary.
+- NVRAM migration-plan preflight source commit `78e2516a9e63ec173bf3a843d87fb04c9f6768ca` has exact-head workflows pending at the last poll; this FTP security slice is independent and its exact-head checks are pending at commit creation.
+
 ## 2026-12-01 — Preflight complete legacy NVRAM migration plans
 
 - Found an input-validation ordering defect in `rc_nvram_legacy_publish_then_unset()`: it validated each replacement only as it reached that write. A plan with a valid first replacement and malformed later entry could therefore mutate NVRAM before returning `EINVAL`, even though the full plan was invalid.

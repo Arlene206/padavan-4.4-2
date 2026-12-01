@@ -2,34 +2,33 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; live main before this NVRAM source slice was `1081a2a6e7149a32d348844b72842f43d93fa42d`.
+- Repository: `Arlene206/padavan-4.4-2`; main before this vsftpd security slice was `78e2516a9e63ec173bf3a843d87fb04c9f6768ca`.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Startup recovery and handoff contract recovery are complete; do not repeat broad audits. Continue main-only atomic commits, no feature branches/PRs/force-pushes.
-- Latest exact-head USB modem run #46565042381 and AI handoff run #46565042397 both passed on `1081a2a6e7149a32d348844b72842f43d93fa42d`.
+- Startup and handoff contract recovery are complete. Main-only atomic commits; no feature branches, PRs or force pushes.
+- QMI credentials write/unlink hardening passed USB modem run #46565042381 and AI handoff run #46565042397 on `1081a2a6e7149a32d348844b72842f43d93fa42d`. QMI production firmware validation passed Build, TRX verification and artifact upload on exact production source SHA `d3fe7ab511acbb804008e22d7a40f1d52d773211`, artifact #15447673291 (12,880,094 bytes). Later commits changed only tests, checker and docs.
 
 ## Active task
 
-- **Legacy NVRAM migration-plan validation:** `rc_nvram_legacy_publish_then_unset()` used to validate each target immediately before publishing it. A valid first write followed by an invalid second entry could leave a partial NVRAM mutation before returning `EINVAL`. A target name equal to the legacy source key would be written then immediately unset, losing the value.
-- This source slice validates the entire write array before any mutation and rejects source-key aliases. Added deterministic tests for malformed second entry and self-alias; both must cause zero set/unset calls. Added the test to the NVRAM transaction boundary workflow with GNU89, Werror, ASan and UBSan.
+- **VSFTPD device-node open race:** ACL metadata reader and existing STOR target open paths performed pathname `fstatat()` followed by `openat()`. A concurrent replacement could change the leaf to a device node between these steps; the later `fstat()` rejection came after the device open callback. `O_NONBLOCK` protects against FIFO hangs but does not make device opens side-effect free.
+- Added `ftp_acl_path_open_pinned_regular_file_at()`: pin with `O_PATH | O_NOFOLLOW`, validate regular type and single-link identity, reopen via `/proc/self/fd/N`, then compare the still-published leaf's device/inode/link count. Reused it for existing ACL reads, bounded metadata reads and existing STOR targets. New-file creation remains atomic `O_CREAT | O_EXCL`.
+- Added /dev/null syscall-counter tests and updated the vsftpd workflow's inline source-contract checks. This source slice has not yet been validated by exact-head CI.
 
 ## Verification boundary
 
-- Prior QMI credential write and cleanup hardening passed the exact-head USB modem workflow #46565042381 on `1081a2a6e7149a32d348844b72842f43d93fa42d`; its QMI staging C regression, private-credentials source contract and all other jobs completed successfully.
-- AI handoff docs run #46565042397 passed on the same SHA.
-- XY-C1 exact source run #46564150385 passed on `d3fe7ab511acbb804008e22d7a40f1d52d773211`: Build XY-C1, TRX verification and artifact upload all succeeded. Artifact #15447673291, name `XY-C1-firmware-d3fe7ab511acbb804008e22d7a40f1d52d773211`, size 12,880,094 bytes. This firmware production SHA includes the QMI write/unlink production helper changes; later dbf1/1081 commits changed only host-test invocation, source checker and docs.
-- XY-C1 run #46564814058 on dbf1 was host-only: Build, TRX and artifact steps were intentionally skipped because no firmware production input changed. Do not treat it as L3 evidence; use the d3fe exact production-source validation above.
-- The QMI USB workflow's earlier failures were resolved: #46564623135 had malformed test-call indentation; #46564814089 then passed the QMI C test but hit a stale source-checker assertion; #46565042381 passed after both fixes.
-- New NVRAM migration tests and workflow integration are pending exact-SHA validation for this commit. No local firmware build or physical-router L4 validation is claimed.
+- NVRAM migration-plan preflight fix `78e2516a9e63ec173bf3a843d87fb04c9f6768ca` adds complete-plan validation before any `ops->set()`, rejects replacement targets equal to the source key, and tests malformed later entries/source-key alias. It also adds a GNU89/Werror/ASan/UBSan run step. Its exact-head workflows were pending at the last check; fetch the exact run results before closing that task.
+- The current vsftpd descriptor-pinning source/test/workflow changes are pending exact-SHA validation. Require `vsftpd-stability` host compile/test, especially `ftp_acl_path_policy.c`, plus the workflow's inline source-contract check.
+- Require exact-head AI handoff docs PASS. XY-C1 may report production inputs unchanged for host-only ACL changes; if so, record host-only status. If production inputs changed, require Build, TRX verification and artifact upload.
+- No local full-router build or physical-router L4 validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Refresh main and inspect exact-head NVRAM transaction boundary and AI handoff runs for this commit; require the new legacy migration preflight regression and full NVRAM audit to pass.
-2. Inspect exact-head XY-C1 workflow. If only host files changed and it reports production inputs unchanged, record host-only status; if production inputs changed, require Build, TRX and artifact upload to pass.
-3. If an exact-head job fails, inspect that job's logs and fix the concrete failure. If pending, continue an independent stability/security source task rather than waiting.
+1. Refresh main; inspect exact-head VSFTPD stability, AI handoff and NVRAM transaction boundary Actions. If a job fails, inspect that exact run's job log and repair only the reported problem.
+2. Confirm /dev/null tests prove no non-`O_PATH` pathname open and no proc-fd reopen occurs for special files, while regular ACL reads, existing STOR, append and descriptor identity tests remain green.
+3. Recheck NVRAM validation tests and record their status. Continue an independent stability/security fix while jobs are pending; do not wait idly.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. Relevant exact-head Actions changing from PENDING to PASS/FAIL are checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. Relevant exact-head Actions changing from PENDING to PASS/FAIL are checkpoint information. If all checkpoint facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
 
 ## Operating constraints
 

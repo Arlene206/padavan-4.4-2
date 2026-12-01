@@ -640,6 +640,7 @@ jobs:
           child_path = function_body(acl_path_policy, "ftp_acl_path_build_child_path(")
           bounded_file_open = function_body(acl_path_policy, "ftp_acl_path_open_bounded_regular_file(")
           bounded_file_open_at = function_body(acl_path_policy, "ftp_acl_path_open_bounded_regular_file_at(")
+          pinned_regular_open = function_body(acl_path_policy, "ftp_acl_path_open_pinned_regular_file_at(")
           verify_acl_entry = function_body(acl_path_policy, "ftp_acl_path_verify_opened_file_entry_at(")
           acl_file_reader = function_body(vsftpd_acl, "read_file_to_buffer_at(")
           acl_permission_reader = function_body(vsftpd_acl, "int get_permission_ftp(")
@@ -675,14 +676,15 @@ jobs:
           assert "flags |= O_APPEND;" in upload_entry
           assert "O_CREAT | O_EXCL" in upload_entry
           assert "if (errno != EEXIST)" in upload_entry
-          existing_upload_open = "file_fd = openat(dir_fd, leaf, flags, mode);"
-          existing_open_pos = upload_entry.index(existing_upload_open)
-          existing_fstat_pos = upload_entry.index("fstat(file_fd, &opened)", existing_open_pos)
-          existing_type_gate = upload_entry.index("!S_ISREG(opened.st_mode)", existing_fstat_pos)
-          existing_return = upload_entry.index("return file_fd;", existing_type_gate)
-          assert existing_open_pos < existing_fstat_pos < existing_type_gate < existing_return
-          assert "close(file_fd);" in upload_entry[existing_fstat_pos:existing_return]
-          assert "errno = EINVAL;" in upload_entry[existing_type_gate:existing_return]
+          assert "ftp_acl_path_open_pinned_regular_file_at(" in upload_entry
+          assert "ftp_acl_path_verify_upload_file_entry_at(dir_fd, leaf, &opened)" in upload_entry
+          assert "FTP_ACL_PATH_OPENAT(directory_fd, leaf, O_PATH | O_NOFOLLOW | O_CLOEXEC, 0)" in pinned_regular_open
+          assert "FTP_ACL_PATH_OPEN_DESCRIPTOR(descriptor_path, flags | O_CLOEXEC)" in pinned_regular_open
+          assert "fstatat(directory_fd, leaf, &named, AT_SYMLINK_NOFOLLOW)" in pinned_regular_open
+          assert "named.st_ino != pinned.st_ino" in pinned_regular_open
+          assert "test_special_device_nodes_rejected_before_open" in acl_path_test
+          assert "ftp_acl_test_unpinned_openat_calls" in acl_path_test
+          assert "ftp_acl_test_descriptor_open_calls" in acl_path_test
           assert "*cleanup_allowed = 1;" in upload_entry
           assert "*cleanup_allowed = 1;" not in resolve_upload
           assert "failed-existing-upload.txt" in acl_path_test
@@ -795,14 +797,12 @@ jobs:
           assert "ftp_acl_path_open_verified_directory(parent)" in bounded_file_open
           assert "ftp_acl_path_open_bounded_regular_file_at(" in bounded_file_open
           assert "ftp_acl_path_verify_directory_identity(parent, dir_fd)" in bounded_file_open
-          assert "openat(directory_fd, leaf" in bounded_file_open_at
-          assert "O_NOFOLLOW | O_NONBLOCK" in bounded_file_open_at
-          assert "O_CLOEXEC" in bounded_file_open_at
-          assert "fstat(fd, &opened)" in bounded_file_open_at
-          assert "!S_ISREG(opened.st_mode)" in bounded_file_open_at
+          assert "ftp_acl_path_open_pinned_regular_file_at(" in bounded_file_open_at
+          assert "O_RDONLY | O_NONBLOCK" in bounded_file_open_at
           assert "opened.st_size > max_size" in bounded_file_open_at
-          assert "opened.st_nlink != 1" in bounded_file_open_at
-          assert "errno = EACCES;" in bounded_file_open_at
+          assert "opened.st_nlink != 1" in pinned_regular_open
+          assert "S_ISREG(pinned.st_mode)" in pinned_regular_open
+          assert "named.st_dev != pinned.st_dev" in pinned_regular_open
           assert "hard-linked ACL metadata was accepted through pathname" in acl_path_test
           assert "descriptor-relative ACL metadata read accepted a hard link" in acl_path_test
 
@@ -863,7 +863,8 @@ jobs:
           assert "unlinkat(dir_fd, leaf, remove_directory ? AT_REMOVEDIR : 0)" in acl_path_policy
           assert "mkdirat(dir_fd, leaf, (mode_t)mode)" in acl_path_policy
           assert "fstatat(dir_fd, leaf, &expected, AT_SYMLINK_NOFOLLOW)" in acl_path_policy
-          assert "O_PATH : (O_RDONLY | O_NONBLOCK)" in acl_path_policy
+          assert "ftp_acl_path_open_pinned_regular_file_at(" in acl_path_policy
+          assert "O_PATH | O_NOFOLLOW | O_CLOEXEC" in acl_path_policy
           assert "expected.st_ino != opened.st_ino" in acl_path_policy
           assert "expected.st_nlink != 1" in acl_path_policy
           assert "opened.st_nlink != 1" in acl_path_policy
