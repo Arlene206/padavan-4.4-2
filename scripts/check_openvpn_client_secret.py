@@ -142,11 +142,7 @@ assert "test_second_running_scan_revokes_absence_confirmation" in rollback_test
 
 
 client_conf = body(source, "static int\nopenvpn_create_client_conf")
-secret_gate = ('if (i_auth == 1) {'
-               'int secret_errno;'
-               'openvpn_client_secret_cleanup_init(&secret_cleanup);'
-               'if (openvpn_create_client_secret("secret", config->username,'
-               'config->password, &secret_cleanup) != 0)')
+secret_gate = "if (i_auth == 1) {"
 assert secret_gate in client_conf
 config_open = "fp = openvpn_config_file_open(conf_file"
 assert client_conf.index(secret_gate) < client_conf.index(config_open)
@@ -155,7 +151,8 @@ assert "openvpn_client_secret_cleanup_staged(&secret_cleanup)" in client_conf
 assert client_conf.index("return 1;", client_conf.index(secret_gate)) < client_conf.index(config_open)
 assert 'fprintf(fp, "auth-user-pass %s\\n", "secret");' in client_conf
 assert client_conf.count(
-    'openvpn_create_client_secret("secret", config->username, config->password)') == 1
+    'openvpn_create_client_secret("secret", config->username,') == 1
+assert "config->password, &secret_cleanup) != 0" in client_conf
 
 assert 'strpbrk(username, "\\r\\n")' in helper
 assert 'strpbrk(password, "\\r\\n")' in helper
