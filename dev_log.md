@@ -1,3 +1,9 @@
+## 2026-12-01 — Align FRP handoff headings with end-of-session checker contract
+
+- FRP source/lifecycle/Process exact-head validation on `400af19517b7b1e60930e181c0c034972044a961` passed: FRP #46576754870 PASS (all extraction, lifecycle, cron, boot, config, stop/identity, lock and source-contract steps); Process #46576754770 PASS. MiniUPnP select #46576754776, UDP #46576754784, NFQUEUE #46576754810 and 802.1x #46576754754 PASS. XY-C1 #46576754756 remained IN_PROGRESS.
+- AI handoff #46576754818 failed only because the refreshed handoff had generalized required headings: its checker requires the exact `## Current repository state`, `## Verification boundary`, `## Exact first action for the next GPT`, and `## Mandatory end-of-session handoff checkpoint` headings and the exact sentence `The checkpoint is mandatory; a document edit is conditional.`. Restored those exact headings/phrasing, without changing project state or checker rules.
+- This is a docs-only checker repair; FRP production source SHA `400af19517b7b1e60930e181c0c034972044a961` remains the code validation target for XY-C1 Build/TRX/artifact.
+
 ## 2026-12-01 — Bind FRP daemon identity to effective UID
 
 - The FRP matcher validated the installed executable symlink and exact NUL-delimited argv but not process ownership. A same-binary/same-argv process under a non-root effective UID could be misclassified as FRPC/FRPS, suppress watchdog recovery, or become eligible for root stop signals. The matcher now reads `/proc/<pid>/status` after executable/cmdline validation, validates all four `Uid:` values and accepts only effective UID 0. Missing, unreadable or malformed UID metadata remains UNKNOWN while the proc directory exists; non-root EUID is a definite unrelated process.

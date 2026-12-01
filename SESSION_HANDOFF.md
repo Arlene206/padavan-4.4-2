@@ -1,6 +1,6 @@
 # Current handoff — 2026-12-01
 
-## Repository state
+## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`. Current parent SHA before the FRP identity slice: `71d81d1e703dc97a94eabfa23a9d1658c1d10c6c`.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and untouched.
@@ -22,16 +22,26 @@
 - Regression fixtures must carry status metadata for synthetic PIDs, a non-root exact-binary/exact-argv lookalike which remains untouched, and missing UID metadata which remains UNKNOWN and blocks stop. The Python source contract must pin UID-check ordering and semantics.
 - Linux 4.4 does not provide pidfds in this code path. Re-reading effective UID after executable/cmdline validation narrows identity confusion but does not make procfs observations atomic against all PID reuse races.
 
-## Verification boundary and exact first action
+## Verification boundary
+
+Current FRP validation is recorded below. The next actions are:
 
 1. Refresh live `main`, inspect exact-SHA FRP lifecycle, Process inventory and XY-C1 Actions. Diagnose failures from their exact job logs.
 2. Require FRP lifecycle and Process checks to pass on the same SHA. The XY-C1 workflow includes `trunk/user/frp/frp.sh`; require Build, TRX verification and artifact upload for the production source SHA before claiming L3.
 3. Continue other independent userland reliability/security slices while Actions are pending. Do not repeat closed RStats or NFS work.
 4. No FRP physical-router behavior or hardware L4 is claimed.
 
-## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; the document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A meaningful exact-head Actions transition from PENDING to PASS/FAIL is checkpoint information. If all facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
+
+## Exact first action for the next GPT
+
+1. Refresh live `main` and inspect exact-SHA AI, FRP lifecycle, Process inventory and XY-C1 runs for the current source SHA. Diagnose any failures from their exact job logs.
+2. Require Build XY-C1, TRX verification and artifact upload on the same FRP production source SHA before claiming L3.
+3. Continue another independent reliability/security slice while any Actions are pending; do not repeat the closed RStats or NFS work.
+
+## Mandatory end-of-session handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, source/test/build baseline, exact-head Actions, unresolved blockers, validation boundary and exact first action. A meaningful exact-head Actions transition from PENDING to PASS/FAIL is checkpoint information. If all facts and the next action are already accurate, explicitly conclude the check with no file change and no commit.
 
 ## Operating constraints
 
