@@ -1,3 +1,9 @@
+## 2026-12-01 — Propagate cascaded MT7620 switch command failures
+
+- `esw_vlan_apply_rules()` ignored every status-returning MT7620 VLAN clear/set operation (base VID and tagged IPTV/INET entries), then continued configuring the MT7530 table. A failed secondary-switch transaction could therefore produce a split-brain VLAN topology while bridge setup reported success. Each clear/set result now stops the operation immediately on failure; the existing bridge rollback path receives the error.
+- `esw_mac_table_clear()` also discarded the secondary MT7620 MAC-table clear result. It now combines MT7530 and MT7620 outcomes with `mtk_esw_first_error()`, retaining the first failure while still attempting both switch cleanups. The existing unit test covers first-error preservation; the Switch CLI source contract now pins every cascaded VLAN status check and MAC status accumulation. The legacy `mt7620_esw_pvid_set()` API is void, so this change does not claim to detect errors that API cannot report.
+- Exact-head switch CLI Actions pending. No local toolchain build was available in this session; firmware CI remains the build authority.
+
 ## 2026-12-01 — Exercise NFS stop mount-ownership recheck race
 
 - Added a deterministic lifecycle fixture that changes rpc_pipefs ownership on the first PID-bound stop signal, after both initial mount preflight checks have passed. The test verifies both daemons can terminate but the second mount-inventory check refuses export withdrawal/unmount, retaining etab/rmtab/xtab and the unrelated mount. This exercises the race-specific guard immediately before `exportfs -ua`, not only the initial preflight.

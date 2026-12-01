@@ -531,11 +531,16 @@ static int esw_igmp_mld_snooping(u32 enable_igmp, u32 enable_mld)
 
 static int esw_mac_table_clear(void)
 {
-	int status = mt7530_gsw_mac_table_clear(0);
+	int status;
 #if defined (CONFIG_P4_MAC_TO_MT7530_GPHY_P0) || defined (CONFIG_P4_RGMII_TO_MT7530_GMAC_P5) || \
     defined (CONFIG_P4_MAC_TO_MT7530_GPHY_P4)
-	/* Preserve secondary-switch cleanup; report the MT7530 result. */
-	mt7620_esw_mac_table_clear(0);
+	int secondary_status;
+#endif
+	status = mt7530_gsw_mac_table_clear(0);
+#if defined (CONFIG_P4_MAC_TO_MT7530_GPHY_P0) || defined (CONFIG_P4_RGMII_TO_MT7530_GMAC_P5) || \
+    defined (CONFIG_P4_MAC_TO_MT7530_GPHY_P4)
+	secondary_status = mt7620_esw_mac_table_clear(0);
+	status = mtk_esw_first_error(status, secondary_status);
 #endif
 	return status;
 }
@@ -762,11 +767,17 @@ static int esw_vlan_apply_rules(u32 wan_bridge_mode, u32 wan_bwan_isolation)
 #if defined (CONFIG_P4_MAC_TO_MT7530_GPHY_P0) || defined (CONFIG_P4_RGMII_TO_MT7530_GMAC_P5) || \
     defined (CONFIG_P4_MAC_TO_MT7530_GPHY_P4)
 	/* clear vlan members on MT7620 ESW (slot idx 2..3) */
-	mt7620_esw_vlan_clear_idx(2);
-	mt7620_esw_vlan_clear_idx(3);
+	status = mt7620_esw_vlan_clear_idx(2);
+	if (status != 0)
+		return status;
+	status = mt7620_esw_vlan_clear_idx(3);
+	if (status != 0)
+		return status;
 
 	/* update VID=2 members (P7|P6|P4) */
-	mt7620_esw_vlan_set_idx(1, untg_vid, 0xd0);
+	status = mt7620_esw_vlan_set_idx(1, untg_vid, 0xd0);
+	if (status != 0)
+		return status;
 
 	/* set P4 PVID */
 	mt7620_esw_pvid_set(4, untg_vid, 0);
@@ -785,7 +796,9 @@ static int esw_vlan_apply_rules(u32 wan_bridge_mode, u32 wan_bwan_isolation)
 #if defined (CONFIG_P4_MAC_TO_MT7530_GPHY_P0) || defined (CONFIG_P4_RGMII_TO_MT7530_GMAC_P5) || \
     defined (CONFIG_P4_MAC_TO_MT7530_GPHY_P4)
 				/* need add vlan members on MT7620 ESW P4 (ESW members P7|P6|P4) */
-				mt7620_esw_vlan_set_idx(2, cvid, 0xd0);
+				status = mt7620_esw_vlan_set_idx(2, cvid, 0xd0);
+				if (status != 0)
+					return status;
 #endif
 			}
 			vlan_entry[vlan_idx].port_member |= (MASK_WAN_PORT_X | MASK_WAN_PORT_CPU);
@@ -806,7 +819,9 @@ static int esw_vlan_apply_rules(u32 wan_bridge_mode, u32 wan_bwan_isolation)
 #if defined (CONFIG_P4_MAC_TO_MT7530_GPHY_P0) || defined (CONFIG_P4_RGMII_TO_MT7530_GMAC_P5) || \
     defined (CONFIG_P4_MAC_TO_MT7530_GPHY_P4)
 				/* need add vlan members on MT7620 ESW P4 (ESW members P7|P6|P4) */
-				mt7620_esw_vlan_set_idx(3, cvid, 0xd0);
+				status = mt7620_esw_vlan_set_idx(3, cvid, 0xd0);
+				if (status != 0)
+					return status;
 #endif
 			}
 			vlan_entry[vlan_idx].port_member |= (MASK_WAN_PORT_X | MASK_WAN_PORT_CPU);

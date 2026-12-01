@@ -2991,6 +2991,11 @@ jobs:
           mac_clear = source[mac_start:mac_end]
           assert "mtk_esw_mac_table_clear(static_only, &mtk_esw_link_mode_io, NULL)" in mac_clear
           assert "if (status != 0)" in mac_clear and "return status;" in mac_clear
+          secondary_mac_clear = source.split("static int esw_mac_table_clear(void)", 1)[1].split(
+              "static int esw_write_vtcr", 1
+          )[0]
+          assert "secondary_status = mt7620_esw_mac_table_clear(0);" in secondary_mac_clear
+          assert "status = mtk_esw_first_error(status, secondary_status);" in secondary_mac_clear
           isolate = source.split("static int esw_vlan_bridge_isolate", 1)[1].split(
               "static int esw_mac_to_phy_enable", 1
           )[0]
@@ -3133,9 +3138,20 @@ jobs:
               "static int esw_vlan_init_vid1", 1
           )[0]
           for setter in ("esw_vlan_pvid_set(", "esw_port_attrib_set(",
-                         "esw_port_accept_set(", "esw_port_ingress_mode_set("):
+                         "esw_port_accept_set(", "esw_port_ingress_mode_set(",
+                         "mt7620_esw_vlan_clear_idx(", "mt7620_esw_vlan_set_idx("):
               assert "status = " + setter in vlan_apply
           assert "return status;" in vlan_apply
+          for command in (
+              "status = mt7620_esw_vlan_clear_idx(2);",
+              "status = mt7620_esw_vlan_clear_idx(3);",
+              "status = mt7620_esw_vlan_set_idx(1, untg_vid, 0xd0);",
+              "status = mt7620_esw_vlan_set_idx(2, cvid, 0xd0);",
+              "status = mt7620_esw_vlan_set_idx(3, cvid, 0xd0);",
+          ):
+              command_at = vlan_apply.index(command)
+              command_tail = vlan_apply[command_at + len(command):command_at + len(command) + 100]
+              assert "if (status != 0)" in command_tail and "return status;" in command_tail, command
           cache_commit = vlan_apply.index(
               "mtk_esw_applied_value_commit("
           )
