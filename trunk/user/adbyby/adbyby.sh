@@ -1004,7 +1004,14 @@ adbyby_prepare_user_rules_transaction()
 				if adbyby_user_rules_cache_is_usable; then return 0; else return 1; fi
 				;;
 		esac
-		if [ "$adbyby_user_rules_count" -gt 32 ]; then
+		# Strip leading zeroes before numeric comparison. A long decimal NVRAM
+		# value must never make test(1) overflow and fall through as "not > 32".
+		while [ "${adbyby_user_rules_count#0}" != "$adbyby_user_rules_count" ]; do
+			adbyby_user_rules_count=${adbyby_user_rules_count#0}
+		done
+		[ -n "$adbyby_user_rules_count" ] || adbyby_user_rules_count=0
+		if [ "${#adbyby_user_rules_count}" -gt 2 ] ||
+		   [ "$adbyby_user_rules_count" -gt 32 ]; then
 			logger -t "adbyby" "第三方规则数量超过安全上限，拒绝覆盖现有规则。"
 			if adbyby_user_rules_cache_is_usable; then return 0; else return 1; fi
 		fi

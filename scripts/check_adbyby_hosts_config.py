@@ -444,6 +444,19 @@ for command in (
         'adbyby_user_rule_enabled=$(nvram get "adbybyrules_road_x$adbyby_user_rule_index" 2>/dev/null) || return $?'):
     require(command in prepare_user_transaction,
             "third-party user-rule NVRAM read failures must not become empty/disabled values")
+count_zero_strip = prepare_user_transaction.index(
+        'while [ "${adbyby_user_rules_count#0}" != "$adbyby_user_rules_count" ]; do')
+count_length_guard = prepare_user_transaction.index(
+        'if [ "${#adbyby_user_rules_count}" -gt 2 ] ||')
+count_numeric_guard = prepare_user_transaction.index(
+        '[ "$adbyby_user_rules_count" -gt 32 ]')
+require(count_zero_strip < count_length_guard < count_numeric_guard and
+        '[ -n "$adbyby_user_rules_count" ] || adbyby_user_rules_count=0' in prepare_user_transaction,
+        "user-rule count must normalize leading zeroes and bound decimal length before test(1) comparison")
+for marker in ("oversized user rule count replaced last-good rules",
+               "oversized user rule count invalidated compiled cache",
+               "leading-zero user rule count was rejected"):
+    require(marker in external_test, f"user-rule count boundary regression omits {marker}")
 require("adbyby_prepare_user_rules_transaction" in prepare_user_rules,
         "user-rule staging must isolate umask and cleanup in a subshell")
 require('ADBYBY_DNSMASQ_AD_DIR="/etc/storage/dnsmasq-adbyby.d"' in source and

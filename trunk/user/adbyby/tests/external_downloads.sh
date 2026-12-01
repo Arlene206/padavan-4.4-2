@@ -23,6 +23,7 @@ printf 'stale compiled cache\n' > "$DATA_PATH/user.bin"
 
 mock_mode=normal
 custom_url='https://rules.example/list.txt?source=a%26b&tag=stable'
+user_rules_count=1
 nvram_get_failure_key=
 nvram_get_failure_status=0
 nvram()
@@ -33,7 +34,7 @@ nvram()
                 return "$nvram_get_failure_status"
             fi
             case "$2" in
-                adbybyrules_staticnum_x) printf '1\n' ;;
+                adbybyrules_staticnum_x) printf '%s\n' "$user_rules_count" ;;
                 adbybyrules_x0) printf '%s\n' "$custom_url" ;;
                 adbybyrules_road_x0) printf '1\n' ;;
                 *) return 1 ;;
@@ -146,6 +147,29 @@ for failure_key in adbybyrules_x0 adbybyrules_road_x0; do
 done
 nvram_get_failure_key=
 rm -f "$DATA_PATH/user.bin"
+
+# An oversized decimal count makes test(1) return status 2, which a conditional
+# treats as false; the loop then stops and could publish an incomplete list.
+# Bound the decimal string before any numeric comparison and preserve cache.
+before=$(cat "$DATA_PATH/user.txt")
+printf 'compiled cache sentinel\n' > "$DATA_PATH/user.bin"
+user_rules_count='999999999999999999999999999999999999999999999999999999999999999999'
+: > "$test_root/curl.log"
+adbyby_prepare_user_rules || fail "oversized user rule count did not preserve last-good rules"
+[ "$(cat "$DATA_PATH/user.txt")" = "$before" ] || fail "oversized user rule count replaced last-good rules"
+[ "$(cat "$DATA_PATH/user.bin")" = "compiled cache sentinel" ] || fail "oversized user rule count invalidated compiled cache"
+[ ! -s "$test_root/curl.log" ] || fail "oversized user rule count reached curl"
+
+# Redundant leading zeroes are normalised before checking the bounded count.
+user_rules_count='0000000000000000000000000000000000000000000000000000000000000001'
+: > "$test_root/curl.log"
+adbyby_prepare_user_rules || fail "leading-zero user rule count was rejected"
+[ "$(cat "$test_root/curl.log")" = "$custom_url" ] || fail "leading-zero count did not fetch its one configured rule"
+grep -q '||remote.example\^' "$DATA_PATH/user.txt" || fail "leading-zero count lost the remote rule"
+grep -q '||local.example\^' "$DATA_PATH/user.txt" || fail "leading-zero count lost the base rules"
+[ ! -e "$DATA_PATH/user.bin" ] || fail "successful leading-zero update retained stale compiled cache"
+user_rules_count=1
+before=$(cat "$DATA_PATH/user.txt")
 
 # Invalid schemes and whitespace are rejected before invoking curl; last-good survives.
 for invalid_url in 'http://rules.example/list.txt' 'https://rules.example/bad path.txt'; do
