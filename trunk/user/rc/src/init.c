@@ -841,20 +841,18 @@ static int
 init_mdev(void)
 {
 	FILE *fp = NULL;
-	char staged_path[PATH_MAX];
+	init_mdev_config_stage_t staged;
 	const char *mdev_conf = "/etc/mdev.conf";
 	int ret;
 	int hotplug_result;
 	int hotplug_errno;
 
-	ret = init_mdev_config_open(mdev_conf, staged_path,
-				    sizeof(staged_path), &fp);
+	ret = init_mdev_config_open(mdev_conf, &staged, &fp);
 	if (ret != 0) {
-		if (staged_path[0] &&
-		    init_mdev_config_remove_staged(staged_path) != 0)
+		if (init_mdev_config_remove_staged(&staged) != 0)
 			logmessage(LOGNAME,
 				   "mdev configuration stage cleanup remains pending: %s (errno=%d)",
-				   staged_path, errno ? errno : EIO);
+				   staged.stage_name, errno ? errno : EIO);
 		logmessage(LOGNAME, "Failed to stage mdev configuration: %s",
 			   strerror(-ret));
 		return ret;
@@ -886,15 +884,15 @@ init_mdev(void)
 	fprintf(fp, "%s 0:0 %s\n", "random", "0666");
 	fprintf(fp, "%s 0:0 %s\n", "urandom", "0444");
 
-	ret = init_mdev_config_publish(&fp, staged_path, mdev_conf);
+	ret = init_mdev_config_publish(&fp, &staged);
 	if (ret != 0) {
-		if (staged_path[0] &&
-		    init_mdev_config_remove_staged(staged_path) != 0)
+		if (init_mdev_config_remove_staged(&staged) != 0)
 			logmessage(LOGNAME,
 				   "mdev configuration publication cleanup remains pending: %s (errno=%d)",
-				   staged_path, errno ? errno : EIO);
-		logmessage(LOGNAME, "Failed to publish mdev configuration (%s); staging path: %s",
-			   strerror(-ret), staged_path);
+				   staged.stage_name, errno ? errno : EIO);
+		logmessage(LOGNAME, "Failed to publish mdev configuration (%s); stage entry: %s",
+			   strerror(-ret),
+			   staged.stage_name[0] ? staged.stage_name : "(already renamed or cleaned)");
 		return ret;
 	}
 

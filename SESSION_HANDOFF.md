@@ -120,12 +120,12 @@
 
 ## Active task
 
-### P1 — Convert MentoHUST lifecycle checker to PID-scoped process simulation
+### P2 — Pin PID 1 mdev configuration publication to its verified parent directory
 
-- Commit `40aa6b55e4e5a4efe402456f5159dba761458b62` corrected both VLMCSd fixture newline escapes; AI handoff #46731232674 passed. Exact-head Process #46731233178 was still progressing through the broader service suite (72/119 steps at last observation), so its final result is not yet claimed.
-- Source review found `check_mentohust()` still used a name-wide `killall` double while production calls `pl_stop_named "$mentohust_exec" 3 2`. Synthetic PID 456 had no procfs stat identity and could not pass shared-helper verification.
-- THIS COMMIT adapts the fixture to the real helper: private PID 1/456 stat records with actual newline terminators, test-only `pl_signal_pid()` and exact TERM/KILL assertions. Both late-child and stubborn rollback cases expose the child on pidof call 11, the first rollback snapshot. Signal-error status 47 after removing PID 456 remains compatible with successful verified stop.
-- Production source unchanged; no local checkout. Exact-head Process/AI validation pending. XY-C1 #46725281871 applies only to unchanged firmware-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474`; physical L4 unverified.
+- Previous main `709d2d054c379a7290aefe98f8574857781e66a9` passed Process inventory/lifecycle #46731751123 (120/120) and AI handoff contract #46731751029 (7/7); 802.1x and all three MiniUPnP regressions also passed. The SCUTClient/VLMCSd/MentoHUST lifecycle-fixture migration is closed.
+- Source review found a privileged publication TOCTOU in `init_mdev_config_file.h`: `mkstemp(path)` and `rename(staged_path,path)` followed mutable pathnames, then the parent was reopened only after rename for directory fsync. Parent-path replacement during the transaction could redirect PID 1's publication.
+- THIS COMMIT adopts shared dirfd primitives end-to-end: no-follow parent resolution, exclusive `openat()` stage creation, `renameat()` through the pinned directory descriptor, and fsync of that same descriptor. The host regression renames the original parent and replaces its former pathname with a symlink before publish; output must land under the moved original directory while the symlink target retains its original contents.
+- Exact-head PID 1 mdev security Actions plus Process/AI integration checks are pending. No local checkout is available, so no local compilation/test is claimed. Physical-router L4 remains unverified.
 
 ### Recently closed — PPP custom-option tokenization (L3 VERIFIED)
 
@@ -194,10 +194,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process and AI handoff Actions. Confirm VLMCSd passes, then MentoHUST: normal stop and late-child rollback each target TERM:456; stubborn rollback targets TERM:456 then KILL:456; UNKNOWN never signals.
-2. Repair the next first failure from Process, preserving PID/start-time verification, UNKNOWN gates and bounded waits.
-3. Reuse XY-C1 #46725281871 only for unchanged firmware-input SHA `0042a66227d3cb9510f2d2b8bd8809fbe38e8474` (Build/TRX/artifact PASS); rerun on any firmware-input edit. Physical L4 remains unverified.
-4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` SHA `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only.
+1. Inspect exact-head `PID 1 hotplug policy publication contract` and its GNU89 `-Wall -Wextra -Werror` plus ASan/UBSan results; specifically verify the parent-path-swap regression passes.
+2. Inspect Process inventory and AI handoff Actions on the same SHA. Fix the first real failure without weakening no-follow parent resolution, pinned `renameat()`, stage-ownership cleanup or durability checks.
+3. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` SHA `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only. Physical-router L4 remains unverified.
 
 ## Mandatory handoff checkpoint
 

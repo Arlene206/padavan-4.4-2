@@ -1,3 +1,12 @@
+## 2026-12-01 — Pin PID 1 mdev config staging and publication to one parent dirfd
+
+- Exact prior main `709d2d054c379a7290aefe98f8574857781e66a9`: Process inventory/lifecycle #46731751123 PASS (120/120), AI handoff #46731751029 PASS (7/7), 802.1x PASS and MiniUPnP UDP/select/NFQUEUE PASS.
+- Found a privileged publication TOCTOU in `init_mdev_config_file.h`: stage creation and rename followed pathnames, while the parent was reopened for fsync only after rename. Replacing a parent path during the transaction could redirect PID 1's configuration write.
+- Migrate mdev staging to `config_file_open_parent_dir` + `config_file_create_staged_at`, retain the directory descriptor, publish with `renameat`, and fsync that same directory fd. The host regression swaps the original parent pathname for a symlink while the transaction remains open and verifies the external target is unchanged.
+- Exact-head mdev-security / Process / AI Actions pending. No local checkout or local test claim. No firmware artifact or hardware L4 claim.
+
+---
+
 ## 2026-12-01 — Convert MentoHUST lifecycle checker to PID-scoped process fixture
 
 - Source review found `check_mentohust()` retained a name-wide `killall` test double although production uses shared `pl_stop_named`. Its synthetic PID 456 had no procfs stat record, so the helper correctly fails closed before signalling.

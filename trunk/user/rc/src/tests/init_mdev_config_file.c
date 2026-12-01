@@ -8,12 +8,11 @@
 #include <unistd.h>
 
 static int injected_fsync(int fd);
-static int injected_parent_sync(const char *path);
-static int injected_unlink(const char *path);
+static int injected_unlinkat(int directory_fd, const char *name, int flags);
 static int injected_fchmod(int fd, mode_t mode);
 #define CONFIG_FILE_SYNC_FSYNC(fd) injected_fsync(fd)
-#define INIT_MDEV_CONFIG_SYNC_PARENT(path) injected_parent_sync(path)
-#define INIT_MDEV_CONFIG_UNLINK injected_unlink
+#define CONFIG_FILE_SYNC_UNLINKAT(directory_fd, name, flags) \
+    injected_unlinkat((directory_fd), (name), (flags))
 #define INIT_MDEV_CONFIG_FCHMOD injected_fchmod
 #include "../init_mdev_config_file.h"
 
@@ -36,7 +35,16 @@ static int fchmod_failures;
 static int
 injected_fsync(int fd)
 {
+    struct stat st;
+
     fsync_calls++;
+    if (fstat(fd, &st) == 0 && S_ISDIR(st.st_mode)) {
+        parent_sync_calls++;
+        if (parent_sync_error != 0) {
+            errno = parent_sync_error;
+            return -1;
+        }
+    }
     if (fsync_always_interrupt || fsync_interruptions_remaining > 0) {
         if (fsync_interruptions_remaining > 0)
             fsync_interruptions_remaining--;
@@ -47,14 +55,14 @@ injected_fsync(int fd)
 }
 
 static int
-injected_unlink(const char *path)
+injected_unlinkat(int directory_fd, const char *name, int flags)
 {
     if (unlink_failures > 0) {
         unlink_failures--;
         errno = EACCES;
         return -1;
     }
-    return unlink(path);
+    return unlinkat(directory_fd, name, flags);
 }
 
 static int
@@ -66,17 +74,6 @@ injected_fchmod(int fd, mode_t mode)
         return -1;
     }
     return fchmod(fd, mode);
-}
-
-static int
-injected_parent_sync(const char *path)
-{
-    parent_sync_calls++;
-    if (parent_sync_error != 0) {
-        errno = parent_sync_error;
-        return -1;
-    }
-    return config_file_sync_parent(path);
 }
 
 static int
@@ -112,43 +109,69 @@ file_equals(const char *path, const char *expected)
     return strcmp(buffer, expected) == 0;
 }
 
+static int
+join_stage_path(char *output, size_t output_size,
+                const char *directory, const init_mdev_config_stage_t *stage)
+{
+    int length;
+
+    if (!output || !directory || !stage || !stage->stage_name[0])
+        return -1;
+    length = snprintf(output, output_size, "%s/%s",
+                      directory, stage->stage_name);
+    if (length < 0 || (size_t)length >= output_size)
+        return -1;
+    return 0;
+}
+
 int
 main(void)
 {
     char directory[] = "/tmp/init-mdev-config.XXXXXX";
+    char race_directory[] = "/tmp/init-mdev-race.XXXXXX";
+    char external_directory[] = "/tmp/init-mdev-external.XXXXXX";
     char path[512];
     char staged_path[512];
     char blocked_path[512];
     char sentinel_path[512];
-    char failed_stage[512];
+    char symlink_parent[512];
+    char symlink_target_path[512];
+    char moved_directory[512];
+    char moved_target_path[512];
+    char race_path[512];
+    char external_path[512];
+    char race_staged_path[512];
+    char blocked_staged_path[512];
     FILE *fp = NULL;
+    init_mdev_config_stage_t stage;
     struct stat st;
     mode_t old_umask;
     int calls_before_publish;
-    int open_status;
 
     old_umask = umask(0000);
     CHECK(mkdtemp(directory) != NULL);
+    CHECK(mkdtemp(external_directory) != NULL);
     CHECK(snprintf(path, sizeof(path), "%s/mdev.conf", directory) > 0);
     CHECK(snprintf(blocked_path, sizeof(blocked_path), "%s/blocked", directory) > 0);
     CHECK(snprintf(sentinel_path, sizeof(sentinel_path), "%s/keep", blocked_path) > 0);
-
     CHECK(write_text_file(path, "old-policy\n") == 0);
 
-    /* Even if fchmod and the first unlink fail, keep the stage name. */
+    /* Preserve the owned stage and parent descriptor if its first unlink fails. */
     fchmod_failures = 1;
     unlink_failures = 1;
-    open_status = init_mdev_config_open(path, failed_stage,
-                                        sizeof(failed_stage), &fp);
-    CHECK(open_status == -EPERM);
+    CHECK(init_mdev_config_open(path, &stage, &fp) == -EPERM);
     CHECK(fp == NULL);
-    CHECK(failed_stage[0] != '\0');
-    CHECK(access(failed_stage, F_OK) == 0);
-    CHECK(init_mdev_config_remove_staged(failed_stage) == 0);
-    CHECK(failed_stage[0] == '\0');
+    CHECK(stage.directory_fd >= 0);
+    CHECK(stage.stage_name[0] != '\0');
+    CHECK(join_stage_path(staged_path, sizeof(staged_path), directory, &stage) == 0);
+    CHECK(access(staged_path, F_OK) == 0);
+    CHECK(init_mdev_config_remove_staged(&stage) == 0);
+    CHECK(stage.directory_fd < 0);
+    CHECK(stage.stage_name[0] == '\0');
 
-    CHECK(init_mdev_config_open(path, staged_path, sizeof(staged_path), &fp) == 0);
+    CHECK(init_mdev_config_open(path, &stage, &fp) == 0);
     CHECK(fp != NULL);
+    CHECK(join_stage_path(staged_path, sizeof(staged_path), directory, &stage) == 0);
     CHECK(stat(staged_path, &st) == 0);
     CHECK((st.st_mode & 0777) == 0644);
     CHECK(file_equals(path, "old-policy\n"));
@@ -156,71 +179,102 @@ main(void)
     CHECK(file_equals(path, "old-policy\n"));
     fsync_interruptions_remaining = 2;
     calls_before_publish = fsync_calls;
-    CHECK(init_mdev_config_publish(&fp, staged_path, path) == 0);
-    /* File fsync: two EINTRs + success; parent-directory fsync: one call. */
+    CHECK(init_mdev_config_publish(&fp, &stage) == 0);
     CHECK(fsync_calls - calls_before_publish == 4);
     CHECK(fsync_interruptions_remaining == 0);
     CHECK(parent_sync_calls == 1);
-    CHECK(parent_sync_error == 0);
     CHECK(fp == NULL);
+    CHECK(stage.directory_fd < 0);
     CHECK(file_equals(path, "new-policy\n"));
     CHECK(access(staged_path, F_OK) != 0 && errno == ENOENT);
 
-    /* Persistent EINTR is bounded, removes the candidate and preserves the active policy. */
-    CHECK(init_mdev_config_open(path, staged_path, sizeof(staged_path), &fp) == 0);
+    /* Persistent EINTR is bounded and keeps a stage whose cleanup was denied. */
+    CHECK(init_mdev_config_open(path, &stage, &fp) == 0);
     CHECK(fputs("must-not-publish\n", fp) >= 0);
+    CHECK(join_stage_path(staged_path, sizeof(staged_path), directory, &stage) == 0);
     calls_before_publish = fsync_calls;
     fsync_always_interrupt = 1;
     unlink_failures = 1;
-    CHECK(init_mdev_config_publish(&fp, staged_path, path) == -EINTR);
+    CHECK(init_mdev_config_publish(&fp, &stage) == -EINTR);
     fsync_always_interrupt = 0;
     CHECK(fsync_calls - calls_before_publish ==
           (int)CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1);
     CHECK(fp == NULL);
     CHECK(parent_sync_calls == 1);
     CHECK(file_equals(path, "new-policy\n"));
-    CHECK(staged_path[0] != '\0');
+    CHECK(stage.stage_name[0] != '\0');
+    CHECK(stage.directory_fd >= 0);
     CHECK(access(staged_path, F_OK) == 0);
-    CHECK(init_mdev_config_remove_staged(staged_path) == 0);
-    CHECK(staged_path[0] == '\0');
+    CHECK(init_mdev_config_remove_staged(&stage) == 0);
+    CHECK(stage.directory_fd < 0);
+    CHECK(stage.stage_name[0] == '\0');
 
-    CHECK(init_mdev_config_open(path, staged_path, sizeof(staged_path), &fp) == 0);
+    /* A directory-fsync error is reported after the atomic rename. */
+    CHECK(init_mdev_config_open(path, &stage, &fp) == 0);
     CHECK(fputs("directory-sync-error\n", fp) >= 0);
     parent_sync_error = EIO;
-    CHECK(init_mdev_config_publish(&fp, staged_path, path) == -EIO);
+    CHECK(init_mdev_config_publish(&fp, &stage) == -EIO);
     CHECK(fp == NULL);
     CHECK(parent_sync_calls == 2);
-    /* Rename completed, but the publisher must report the failed durability barrier. */
+    CHECK(stage.directory_fd < 0);
     CHECK(file_equals(path, "directory-sync-error\n"));
-    CHECK(access(staged_path, F_OK) != 0 && errno == ENOENT);
     parent_sync_error = 0;
 
-    /* The shared barrier rejects a missing parent and a symlinked parent. */
-    {
-        char missing_parent_path[512];
-        char symlink_parent[512];
-        char symlink_target_path[512];
-        CHECK(snprintf(missing_parent_path, sizeof(missing_parent_path),
-                       "%s/missing/mdev.conf", directory) > 0);
-        CHECK(config_file_sync_parent(missing_parent_path) < 0);
-        CHECK(snprintf(symlink_parent, sizeof(symlink_parent),
-                       "%s/parent-link", directory) > 0);
-        CHECK(symlink(directory, symlink_parent) == 0);
-        CHECK(snprintf(symlink_target_path, sizeof(symlink_target_path),
-                       "%s/mdev.conf", symlink_parent) > 0);
-        CHECK(config_file_sync_parent(symlink_target_path) < 0);
-        CHECK(unlink(symlink_parent) == 0);
-    }
+    /* A symlinked parent is rejected before a staged entry is created. */
+    CHECK(snprintf(symlink_parent, sizeof(symlink_parent),
+                   "%s/parent-link", directory) > 0);
+    CHECK(symlink(directory, symlink_parent) == 0);
+    CHECK(snprintf(symlink_target_path, sizeof(symlink_target_path),
+                   "%s/mdev.conf", symlink_parent) > 0);
+    CHECK(init_mdev_config_open(symlink_target_path, &stage, &fp) < 0);
+    CHECK(stage.directory_fd < 0);
+    CHECK(stage.stage_name[0] == '\0');
+    CHECK(unlink(symlink_parent) == 0);
 
+    /*
+     * Rename the parent away and replace its old pathname with a symlink while
+     * the transaction is open. Publication must remain on the original dirfd.
+     */
+    CHECK(mkdtemp(race_directory) != NULL);
+    CHECK(snprintf(race_path, sizeof(race_path), "%s/mdev.conf", race_directory) > 0);
+    CHECK(snprintf(external_path, sizeof(external_path), "%s/mdev.conf",
+                   external_directory) > 0);
+    CHECK(write_text_file(race_path, "old-race-policy\n") == 0);
+    CHECK(write_text_file(external_path, "external-policy\n") == 0);
+    CHECK(init_mdev_config_open(race_path, &stage, &fp) == 0);
+    CHECK(fputs("pinned-parent-policy\n", fp) >= 0);
+    CHECK(snprintf(moved_directory, sizeof(moved_directory),
+                   "%s.pinned", race_directory) > 0);
+    CHECK(snprintf(race_staged_path, sizeof(race_staged_path),
+                   "%s/%s", moved_directory, stage.stage_name) > 0);
+    CHECK(rename(race_directory, moved_directory) == 0);
+    CHECK(symlink(external_directory, race_directory) == 0);
+    CHECK(init_mdev_config_publish(&fp, &stage) == 0);
+    CHECK(snprintf(moved_target_path, sizeof(moved_target_path),
+                   "%s/mdev.conf", moved_directory) > 0);
+    CHECK(file_equals(moved_target_path, "pinned-parent-policy\n"));
+    CHECK(file_equals(external_path, "external-policy\n"));
+    CHECK(access(race_staged_path, F_OK) != 0 && errno == ENOENT);
+    CHECK(stage.directory_fd < 0);
+    CHECK(unlink(race_directory) == 0);
+    CHECK(unlink(moved_target_path) == 0);
+    CHECK(rmdir(moved_directory) == 0);
+    CHECK(unlink(external_path) == 0);
+    CHECK(rmdir(external_directory) == 0);
+
+    /* A directory target cannot be replaced with a regular generated file. */
     CHECK(mkdir(blocked_path, 0700) == 0);
     CHECK(write_text_file(sentinel_path, "preserve\n") == 0);
-    CHECK(init_mdev_config_open(blocked_path, failed_stage, sizeof(failed_stage), &fp) == 0);
+    CHECK(init_mdev_config_open(blocked_path, &stage, &fp) == 0);
     CHECK(fputs("must-not-publish\n", fp) >= 0);
-    CHECK(init_mdev_config_publish(&fp, failed_stage, blocked_path) < 0);
+    CHECK(join_stage_path(blocked_staged_path, sizeof(blocked_staged_path),
+                          directory, &stage) == 0);
+    CHECK(init_mdev_config_publish(&fp, &stage) < 0);
     CHECK(fp == NULL);
-    CHECK(parent_sync_calls == 2);
+    CHECK(parent_sync_calls == 3);
+    CHECK(stage.directory_fd < 0);
     CHECK(file_equals(sentinel_path, "preserve\n"));
-    CHECK(access(failed_stage, F_OK) != 0 && errno == ENOENT);
+    CHECK(access(blocked_staged_path, F_OK) != 0 && errno == ENOENT);
 
     CHECK(unlink(sentinel_path) == 0);
     CHECK(rmdir(blocked_path) == 0);
@@ -228,6 +282,6 @@ main(void)
     CHECK(rmdir(directory) == 0);
     umask(old_umask);
 
-    puts("PID 1 mdev config staging, atomic rename, file/directory fsync and no-follow parent checks: PASS");
+    puts("PID 1 mdev config pinned-parent staging, atomic renameat, directory fsync and parent-path-swap regression: PASS");
     return 0;
 }

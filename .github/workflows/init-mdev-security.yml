@@ -152,6 +152,15 @@ jobs:
           assert '#include "init_mdev_config_file.h"' in init
           assert "init_mdev_config_open(" in mdev
           assert "init_mdev_config_publish(" in mdev
+          assert "init_mdev_config_stage_t staged" in mdev
+          assert "init_mdev_config_remove_staged(&staged)" in mdev
+          assert "config_file_open_parent_dir(" in helper
+          assert "config_file_create_staged_at(" in helper
+          assert "renameat(stage->directory_fd" in helper
+          assert "config_file_sync_fd(stage->directory_fd)" in helper
+          assert "config_file_sync_parent(" not in helper
+          assert "symlink(external_directory, race_directory)" in test
+          assert "external-policy" in test and "pinned-parent-policy" in test
           assert mdev.index("init_mdev_config_publish(") < mdev.index(
               'fput_string("/proc/sys/kernel/hotplug", "/sbin/mdev")'
           )
