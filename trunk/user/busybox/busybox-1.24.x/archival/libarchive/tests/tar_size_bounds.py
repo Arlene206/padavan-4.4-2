@@ -231,6 +231,50 @@ def assert_hardlink_type_requires_a_target_and_preserves_valid_links(busybox):
         if alias.read_bytes() != payload:
             raise AssertionError("valid tar hard-link target content changed")
 
+    with tempfile.TemporaryDirectory(prefix="busybox-tar-gnu-hardlink-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "gnu-long-hardlink.tar"
+        output = root / "output"
+        output.mkdir()
+        payload = b"gnu long hard link payload"
+        long_name = b"x" * 120
+        long_name_data = long_name + b"\\0"
+        long_link_header = make_header(
+            "././@LongLink", b"L", octal_field(len(long_name_data), 12)
+        )
+        source_header = make_header(
+            "source-placeholder", b"0", octal_field(len(payload), 12)
+        )
+        long_link_target_header = make_header(
+            "././@LongLink", b"K", octal_field(len(long_name_data), 12)
+        )
+        hardlink_header = make_header(
+            "alias-file", b"1", octal_field(0, 12)
+        )
+        archive.write_bytes(
+            long_link_header
+            + long_name_data.ljust(512, b"\\0")
+            + source_header
+            + payload.ljust(512, b"\\0")
+            + long_link_target_header
+            + long_name_data.ljust(512, b"\\0")
+            + hardlink_header
+            + bytes(1024)
+        )
+        result = extract_archive(busybox, archive, output)
+        source = output / long_name.decode("ascii")
+        alias = output / "alias-file"
+        if result.returncode != 0:
+            raise AssertionError(
+                "GNU K metadata for a valid hard link failed: %s" % result.stderr
+            )
+        if not source.is_file() or not alias.is_file():
+            raise AssertionError("GNU long-name hard-link members were not created")
+        if source.stat().st_dev != alias.stat().st_dev or source.stat().st_ino != alias.stat().st_ino:
+            raise AssertionError("GNU K hard-link target was not preserved")
+        if alias.read_bytes() != payload:
+            raise AssertionError("GNU K hard-link target content changed")
+
     with tempfile.TemporaryDirectory(prefix="busybox-tar-empty-hardlink-") as directory:
         root = pathlib.Path(directory)
         archive = root / "empty-hardlink.tar"
