@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Parent main SHA for the Dropbear caller-level regression: `7d12019225f8176de0c6d430b7cd2a14aaa82a2b`; continue on live `main` only.
+- Repository: `Arlene206/padavan-4.4-2`. Live `main` at this handoff baseline: `eb0c12090bf2c7833172587046ba4edcfe6d184b` (Adbyby source/test validation follow-up); production source baseline: `8c65317a506593fa5eb5f585bd73833fc6faa032`. XY-C1 run #46662476520 on the production source SHA was still IN_PROGRESS at the last exact poll; host regressions are green. Continue on live `main` only.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable, read-only, never modify or delete.
 - Startup protocol recovery is complete. Use complete Git-tree commits and one atomic main commit, then update `main` with `force:false` and exact `expected_sha`. No development branches, PRs or force pushes.
 - RStats bounded speed-ring catch-up `d065152c0ef5b1646cacf339e874185a21247d1c` passed exact RStats, Process, AI handoff and XY-C1 Build/TRX/artifact checks. Do not repeat it.
@@ -107,20 +107,35 @@
 
 ## Active task
 
-### Remove Shadowsocks runtime dependence on disabled BusyBox mktemp
+### Adbyby: transactional publication of the five custom policy files
 
-- trunk/configs/boards/busybox.config disables CONFIG_MKTEMP, but five production staging calls remain in shadowsocks.sh and one in dnsmasq_config_lifecycle.sh. These break DNSMasq rewrite/profile publication and Adblock config/rules/download staging on the target image.
-- Add a bounded exclusive-mkdir private sibling-stage allocator to dnsmasq_config_lifecycle.sh, returning the directory in caller state; restore caller umask on every path. Cleanup removes only named files/symlinks and rmdir, never recursive deletion.
-- Migrate DNSMasq exact directive rewrite, DNS profile publication/rollback and Adblock config/rules/download staging to 0700 same-filesystem stage directories. Keep atomic mv, last-good restore and failure status propagation.
-- Add shell regressions for missing applet, symlink collision, 0700 mode, umask restoration, symlink parent, 32-name exhaustion, DNSMasq publish/rollback/invalid config and Adblock fail-safe cleanup. Update source checker and roadmap.
+- add_rules() previously wrote five live files through direct grep pipelines. Each redirection truncated its target before the full source was read, and an early grep/read error could be masked by a later successful pipeline stage, leaving a mixed or partial firewall/DNS/adblock policy.
+- Production change ed0983168de876a81abdd7c22bcb389bdae10b01 adds adbyby_prepare_custom_config_files() and adbyby_recover_custom_config_transaction(). All five inputs (rules.txt, blockip.conf, adblack.conf, adesc.conf, adhost.conf) are filtered into a private 0700 sibling stage with individually checked grep status; empty/no-match status 1 is accepted, hard errors abort. A mode-0600 journal and snapshots restore the last-good generation if a publish rename fails or the process is interrupted. Startup/update callers fail closed before daemon launch.
+- Regression trunk/user/adbyby/tests/custom_config_transaction.sh checks the successful five-file generation, comment-only input, partial stdout followed by failures in both grep stages, a mid-publication rename failure, rollback of all five old files, and interrupted-transaction recovery.
+- The preceding user-rule slice also replaced the combined remote grep/sort pipeline with separately checked private-stage commands; filter errors preserve the last-good user.txt and compiled cache. Local base-rule grep status 1 means no matches; hard errors propagate.
+- Current validation: Adbyby workflow #46662803435 PASS on checker/test-only descendant eb0c12090bf2c7833172587046ba4edcfe6d184b; Process inventory #46662476646, Process umbrella #46662477039, HTTPD #46662476614 and DNSMasq lifecycle #46662476526 PASS on production source SHA 8c65317a506593fa5eb5f585bd73833fc6faa032. Exact source run #46662477193 failed only a comment-sensitive static checker; the checker was corrected in eb0c... and the successor Adbyby run passed. XY-C1 #46662476520 on source SHA 8c653... remained IN_PROGRESS at last poll; do not claim L3 until Build, TRX verification and artifact upload all complete successfully.
+- Next: close the exact-source XY-C1 result; then select a distinct, concrete cross-userland reliability/security defect from the governance ledger. Do not repeat this Adbyby slice or historical completed modules.
 
 ## Verification boundary
 
 - ZeroTier L3 is confirmed on production-input SHA f735d04783351549ee734c9769c54d28c643cc8c: XY-C1 #46640798189 Build, TRX verification and artifact upload all PASS.
 - NTP L2 is confirmed on SHA d440ce1c36b28d011721dd2d247068a8052f6027: NVRAM transaction boundary #46643785322 SUCCESS.
 - OpenSSH L3 is confirmed on production-input SHA 205f40dfa9b4de94acf80e303addc7c0936cafc9: XY-C1 #46642802502 SUCCESS including Build, TRX verification and artifact upload.
-- Dropbear test follow-up 8101decd80c836987012a7bbeeff0f6467224593: Process umbrella #46645519259, Process inventory #46645519564 and AI #46645519293 PASS; Dropbear XY #46644851905 on source SHA 7d12019225f8176de0c6d430b7cd2a14aaa82a2b remains completed/success.
-- Shadowsocks source commit SHA ce735fdf20550c96f083147bf9d6e98407807aaf: 未返回该 SHA 的 Shadowsocks/Process/AI 精确 SHA Actions 记录（需继续核对触发状态）. Hardware L4 NOT VERIFIED.
+- Dropbear test follow-up 8101decd80c836987012a7bbeeff0f6467224593: Process umbrella #46645519259, Process inventory #46645519564 and AI #46645519293 PASS; Dropbear XY #46644851905 on source SHA 7d12019225f8176de0c6d430b7cd2a14aaa82a2b completed successfully.
+- Shadowsocks/Adblock staging production source is d205e1e9381f49f48056e59099bf2fb605fbe126: Shadowsocks #46647533204, Process inventory #46647533104, AI handoff #46647## Exact first action for the next GPT
+
+1. Recheck XY-C1 run #46662476520, whose exact production source SHA is 8c65317a506593fa5eb5f585bd73833fc6faa032. Confirm final Build, TRX verification and artifact-upload job steps; if failed, inspect the exact failed step log and fix the root cause before claiming L3.
+2. After the XY-C1 result closes, continue with a different concrete P1/P2 reliability or security defect across Padavan userland; avoid repeating completed Adbyby, Shadowsocks, Dropbear, OpenVPN, NFS, FRP, WireGuard, DHCPv6, switch/VLAN, ZeroTier, USB modem, NTP or OpenSSH slices.
+3. Keep backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807 immutable and read-only.
+
+TRX verification and artifact upload all PASS.
+- NTP L2 is confirmed on SHA d440ce1c36b28d011721dd2d247068a8052f6027: NVRAM transaction boundary #46643785322 SUCCESS.
+- OpenSSH L3 is confirmed on production-input SHA 205f40dfa9b4de94acf80e303addc7c0936cafc9: XY-C1 #46642802502 SUCCESS including Build, TRX verification and artifact upload.
+- Dropbear test follow-up 8101decd80c836987012a7bbeeff0f6467224593: Process umbrella #46645519259, Process inventory #46645519564 and AI #46645519293 PASS; Dropbear XY #46644851905 on source SHA 7d12019225f8176de0c6d430b7cd2a14aaa82a2b completed successfully.
+- Shadowsocks/Adblock staging production source is d205e1e9381f49f48056e59099bf2fb605fbe126: Shadowsocks #46647533204, Process inventory #46647533104, AI handoff #46647533113 and XY-C1 #46647532866 all PASS. XY-C1 completed Build, TRX verification and artifact upload #15490046524. DNSMasq directory security #46647533120 initially failed its obsolete mktemp checker expectation; checker-only follow-up ce735fdf20550c96f083147bf9d6e98407807aaf passed exact DNSMasq run #46648072599. L3 verified for the d205 production source; hardware L4 NOT VERIFIED.
+- OpenVPN certificate-generation serialization production source 072096f8c12336cba38380598e6e3bfc605b0aed: certificate-lock workflow #46656662706 PASS on test descendant 2119fc16dc162004e142ef63c5a3808d754016d8; XY-C1 #46656497100 on the exact production source SHA completed SUCCESS, including Build/TRX/artifact. L3 verified; hardware L4 NOT VERIFIED.
+- Adbyby user-rule filtering source 338e2a844c555da2bbe6279a95e98c5e68f06f9b and its checker/test follow-up a23f38abe3ff30d42dbf0ea4afdcd33e2a0fc63f: exact Adbyby workflow #46659401860 PASS on a23f...
+- Adbyby five-file custom-config transaction source ed0983168de876a81abdd7c22bcb389bdae10b01, with runtime-unset-stage correction 8c65317a506593fa5eb5f585bd73833fc6faa032 and checker-only follow-up eb0c12090bf2c7833172587046ba4edcfe6d184b. Adbyby #46662803435, Process inventory #46662476646, Process umbrella #46662477039, HTTPD #46662476614 and DNSMasq #46662476526 PASS. XY-C1 #46662476520 on exact production source SHA 8c653... was IN_PROGRESS at last poll; L3 remains pending. Hardware L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 

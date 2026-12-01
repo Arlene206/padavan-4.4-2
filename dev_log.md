@@ -1,3 +1,21 @@
+## 2026-12-01 — Publish Adbyby custom policy files as a recoverable five-file transaction
+
+- add_rules() previously wrote five live files through direct grep pipelines. Each redirection truncated its target before the full source was read, and an early grep/read error could be masked by a later successful pipeline stage, leaving a mixed or partial firewall/DNS/adblock policy.
+- Added adbyby_prepare_custom_config_files() and adbyby_recover_custom_config_transaction(). All five storage inputs are individually checked and filtered in a private 0700 sibling stage; grep status 1 is accepted only as no-match, hard errors abort. Existing outputs are snapshotted, symlink/hard-link paths rejected, and a mode-0600 journal lets the EXIT/signal path restore the previous generation after partial rename or interruption. Startup/update callers now stop before daemon launch on failure.
+- Added a five-file regression for valid publication, comment-only input, partial stdout followed by status-2 failures in both grep stages, third-file publish failure with complete rollback, and interrupted journal recovery. The Adbyby suite including the new test passed.
+- Production source commit: ed0983168de876a81abdd7c22bcb389bdae10b01; runtime recovery's unset-variable guard is in 8c65317a506593fa5eb5f585bd73833fc6faa032; comment-aware checker follow-up is eb0c12090bf2c7833172587046ba4edcfe6d184b. Adbyby #46662803435 PASS on eb0c...; Process inventory #46662476646, Process umbrella #46662477039, HTTPD #46662476614 and DNSMasq #46662476526 PASS on 8c653.... XY-C1 #46662476520 on the exact production source SHA 8c653... was IN_PROGRESS at last poll; do not claim L3. Hardware L4 NOT VERIFIED.
+
+## 2026-12-01 — Propagate Adbyby user-rule filter failures without replacing last-good data
+
+- The remote user-rule code previously connected comment filtering, format filtering and sorting in one pipeline. A grep/read failure after partial stdout could be hidden by successful downstream sort, allowing an incomplete list to replace last-good user.txt.
+- Split each remote transformation into private-stage files and check every command independently; errors fall back to the last usable user-rule generation without invalidating compiled cache. Local base-rule filtering now distinguishes grep status 1 (no matches) from hard errors, which abort the transaction.
+- Fault injection writes partial output then returns status 2 from both remote grep stages, sort and local base-rule grep; the regression asserts published user.txt and compiled cache are unchanged. Source SHA 338e2a844c555da2bbe6279a95e98c5e68f06f9b; checker/test follow-up a23f38abe3ff30d42dbf0ea4afdcd33e2a0fc63f; exact Adbyby workflow #46659401860 PASS on a23f....
+
+## 2026-12-01 — Correct Shadowsocks staging source and exact-SHA verification record
+
+- The private-stage implementation's production source commit is d205e1e9381f49f48056e59099bf2fb605fbe126 (parent 8101decd80c836987012a7bbeeff0f6467224593). The earlier ce735fdf20550c96f083147bf9d6e98407807aaf is a checker-only follow-up, not the production source SHA.
+- Exact production-SHA Actions: Shadowsocks #46647533204, Process inventory #46647533104, AI handoff #46647533113 and XY-C1 #46647532866 PASS. XY-C1 completed Build, TRX verification and artifact upload #15490046524. DNSMasq directory checker #46647533120 initially failed only on its obsolete mktemp expectation; checker-only ce735... passed exact DNSMasq run #46648072599. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-01 — Replace Shadowsocks staging calls on BusyBox targets
 
 - The board BusyBox config disables CONFIG_MKTEMP, but six production staging calls remained in DNSMasq exact-directive cleanup, DNS profile publication/rollback, Adblock config/rules publication and remote-list download. Those features could not allocate staging files on the target image.
@@ -7,7 +25,7 @@
 - Parent main SHA: 8101decd80c836987012a7bbeeff0f6467224593. Resulting atomic source commit SHA: ce735fdf20550c96f083147bf9d6e98407807aaf. Exact-SHA Shadowsocks/Process/AI checks pending on the new atomic commit. Hardware L4 NOT VERIFIED.
 
 
-- Exact-SHA Actions observed at handoff checkpoint for ce735fdf20550c96f083147bf9d6e98407807aaf: 未返回该 SHA 的 Shadowsocks/Process/AI 精确 SHA Actions 记录（需继续核对触发状态）. Dropbear XY-C1 #46644851905: completed/success (head 7d12019225f8176de0c6d430b7cd2a14aaa82a2b). Backup branch remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Corrected exact-SHA verification: production source d205e1e9381f49f48056e59099bf2fb605fbe126 passed Shadowsocks #46647533204, Process #46647533104, AI #46647533113 and XY-C1 #46647532866 (Build/TRX/artifact #15490046524). ce735fdf20550c96f083147bf9d6e98407807aaf is only the DNSMasq checker follow-up and passed #46648072599. Backup branch remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
 ---
 
 ## 2026-12-01 — Exercise Dropbear owner gate through both key callers
