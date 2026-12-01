@@ -1666,7 +1666,7 @@ jobs:
 
           checks = (
               ("vsf_sysutil_wait(void)", "wait(&retval.exit_status)"),
-              ("static int\\nlock_internal(int fd, int lock_type)", "fcntl(fd, F_SETLKW, &the_lock)"),
+              ("static int\nlock_internal(int fd, int lock_type)", "fcntl(fd, F_SETLKW, &the_lock)"),
               ("vsf_sysutil_accept_timeout(int fd", "select(fd + 1, &accept_fdset, NULL, NULL, &timeout)"),
               ("vsf_sysutil_connect_timeout(int fd", "select(fd + 1, NULL, &connect_fdset, NULL, &timeout)"),
               ("vsf_sysutil_sleep(double seconds)", "nanosleep(&ts, &ts)"),
