@@ -201,7 +201,7 @@ pl_process_start_time()
         }
     ' "$pl_identity_dir/stat" 2>/dev/null) || return $?
     [ -n "$pl_identity_start" ] || return 2
-    printf '%s\\n' "$pl_identity_start"
+    printf '%s\n' "$pl_identity_start"
 }
 
 # Capture only PIDs returned by pidof whose /proc identity matches the name.
@@ -228,7 +228,7 @@ pl_process_snapshot()
             return 2 ;;
         0)
             [ -n "$pl_snapshot_pids" ] || return 2
-            printf '%s\\n' "$pl_snapshot_pids" |
+            printf '%s\n' "$pl_snapshot_pids" |
                 awk '{
                     for (i = 1; i <= NF; i++) {
                         if ($i !~ /^[1-9][0-9]*$/ || seen[$i]++)
