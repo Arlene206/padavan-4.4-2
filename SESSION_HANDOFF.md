@@ -80,23 +80,29 @@
 - On `404445c513eea80256d83690d1868c69add51827`, Process #46597531521 and WAN DHCP callback #46597531687 passed; AI handoff #46597531351 passed. WAN route #46597531462 exposed two stale checker bindings: first the test fixture name, corrected by `b9f8b22b00392ec1f7fd2ed0459ae0170600b88c`; then policy header lookup, corrected by `ce1c638b9b6dd37cb908faebd540e2692f412d9b`. The exact WAN rerun on ce1c was IN_PROGRESS at last poll. Production and host C tests passed before the static checker.
 - XY-C1 #46597531501 and NVRAM audit #46597531574 on `404445c`: NVRAM completed PASS; XY-C1 remained IN_PROGRESS when last checked. Earlier production-source XY-C1 #46595867949 passed Build, TRX validation and artifact upload on `0c3b52b`; this does not include runtime WAN restore. Hardware L4 remains NOT VERIFIED.
 
-## Active task — Preserve ZeroTier route inventory failures during legacy firewall cleanup
+## Closed slice — Preserve ZeroTier route inventory failures during legacy firewall cleanup
 
-- Confirmed shell error-loss defect: `zerotier_kernel_route_segment()` piped `ip route` directly into AWK, so POSIX `/bin/sh` returned AWK's success even when `ip route` failed. Legacy no-checkpoint `del_rules()` and `stop_zero()` could collapse UNKNOWN into an empty segment and skip per-source NAT deletion.
-- The implementation captures `ip route` output/status before parsing; valid saved checkpoints remain authoritative and bypass unnecessary initial lookups. Legacy no-checkpoint cleanup/stop abort before firewall changes or process signalling on an unreadable route inventory. Shell fault injection covers direct cleanup and stop, including rule, daemon and identity preservation; Python source contract pins the fail-closed behavior.
-- Exact SHA `5fa1d48a6cb2bc3a55bada72bfbd28e14f31d464`: ZeroTier lifecycle #46598413312 PASS (shell regression, Python lifecycle/RC contract, WAN-up status); WAN route #46598413055 PASS; Process inventory #46598413100 PASS; 802.1x #46598413026, MiniUPnP select #46598413238, NFQUEUE #46598413132 and UDP #46598413042 PASS. AI handoff #46598413119 failed only because this `## Verification boundary` section had been removed during the active-section rewrite; this correction restores it. XY-C1 #46598413199 remains IN_PROGRESS (Build/TRX/artifact not yet all proven). Hardware L4 remains NOT VERIFIED.
+- `zerotier_kernel_route_segment()` now captures `ip route` output/status before AWK parsing, so a failed route dump remains UNKNOWN instead of looking like an empty table. Valid saved firewall checkpoints remain authoritative; legacy no-checkpoint cleanup/stop abort before firewall mutation or daemon signalling. Fault-injected `TEST_ROUTE_DUMP_STATUS=1` regression and source contract passed on exact source SHA `5fa1d48a6cb2bc3a55bada72bfbd28e14f31d464` (ZeroTier #46598413312).
+- Same-source WAN route #46598413055, Process inventory #46598413100, 802.1x #46598413026 and MiniUPnP select/NFQUEUE/UDP #46598413238/#46598413132/#46598413042 passed. AI handoff documentation was repaired in `df23b2df05e33f16d4a2d5e131c703a894231a7c`; its exact run #46598641790 passed.
 
-## Verification boundary
+## Active task — Bound USB modem metadata writes under EINTR
 
-- The ZeroTier shell regression and source/RC integration contracts passed on exact source SHA `5fa1d48a6cb2bc3a55bada72bfbd28e14f31d464` (run #46598413312). The regression exercises `TEST_ROUTE_DUMP_STATUS=1` and confirms legacy `del_rules()`/stop fail closed without firewall edits, signals, checkpoint fabrication or identity loss.
+- `modem_node_file_write()` is used by root-run USB WDM/NDIS hotplug identity publication and QMI owner-file publication. Its `write(2)` loop retried `EINTR` indefinitely, unlike the adjacent metadata reader and the repository’s `rc_io_retry_policy.h` (eight consecutive interrupti## Verification boundary
+
+- Exact ZeroTier lifecycle #46598413312, WAN route #46598413055, Process inventory #46598413100, 802.1x #46598413026 and MiniUPnP select/NFQUEUE/UDP #46598413238/#46598413132/#46598413042 passed on source SHA `5fa1d48a6cb2bc3a55bada72bfbd28e14f31d464`.
+- AI handoff documentation run #46598641790 passed on exact SHA `df23b2df05e33f16d4a2d5e131c703a894231a7c`. Earlier exact ZeroTier #46598413119 failed only because `## Verification boundary` had been accidentally removed; df23 restored the required section and checker passed.
+- XY-C1 #46598413199 remains IN_PROGRESS on source SHA `5fa1d48` (job #142473213421 still building at last poll); do not claim Build/TRX/artifact success until all three steps finish. Physical hardware L4 remains NOT VERIFIED.
+- The current USB metadata writer fix is host-policy/test code under `trunk/user/rc/src`; exact-head CI and any firmware build triggered by the new SHA remain pending. No new L3/L4 claim.
+
+s, checkpoint fabrication or identity loss.
 - Same-SHA WAN route #46598413055 and Process lifecycle #46598413100 passed; 802.1x #46598413026 and MiniUPnP select/NFQUEUE/UDP #46598413238/#46598413132/#46598413042 passed. AI handoff #46598413119 failed solely because this required section was absent; the section is restored in the follow-up.
 - XY-C1 #46598413199 remains IN_PROGRESS on `5fa1d48`; no current-SHA L3 build claim until Build, TRX verification and artifact upload all complete. Physical hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head ZeroTier shell regression and Python contract; diagnose any failure rather than weakening source checks.
-2. Verify the same SHA's Process lifecycle, WAN route and AI handoff checks, and poll XY-C1 only if it was actually triggered by production inputs.
-3. Continue the next independent P1 stability/security task while unrelated checks remain pending; do not claim physical L4.
+1. Inspect the exact-head USB modem WDM/NDIS workflow; diagnose any source/test/static-check failure without weakening the bounded-write contract.
+2. Poll XY-C1 #46598413199 and any new exact-SHA production build; claim L3 only after Build, TRX verification and artifact upload all pass.
+3. Continue the next independent P1 stability/security defect while pending checks run.
 
 ## Mandatory handoff checkpoint (end-of-session accuracy checkpoint)
 

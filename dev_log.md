@@ -1,3 +1,11 @@
+## 2026-12-01 — Bound USB modem metadata write interruptions
+
+- Review of the root-run USB modem identity writer found a liveness gap: `modem_node_file_write()` retried every `write(2)` `EINTR` forever. The adjacent identity reader already uses the shared eight-consecutive-interruption retry policy; the writer did not.
+- The writer now routes each partial write through the test-injectable `MODEM_NODE_FILE_WRITE`, caps consecutive `EINTR` retries at `RC_IO_MAX_EINTR_RETRIES`, and resets on positive progress. The regression injects eight interruptions followed by a real write, then nine interruptions; it verifies bounded failure preserves the previous identity before the success path proves publication still works.
+- Updated the existing USB modem identity stability workflow's inline contract. Exact-head USB modem/Process/AI Actions are pending; prior XY-C1 #46598413199 on `5fa1d48` remained IN_PROGRESS at the last poll. Hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-01 — Restore required handoff verification boundary
 
 - Exact ZeroTier lifecycle #46598413312, WAN route #46598413055, Process inventory #46598413100, 802.1x #46598413026 and MiniUPnP select/NFQUEUE/UDP #46598413238/#46598413132/#46598413042 all PASS on `5fa1d48a6cb2bc3a55bada72bfbd28e14f31d464`.

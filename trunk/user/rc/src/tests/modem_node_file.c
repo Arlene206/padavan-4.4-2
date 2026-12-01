@@ -132,6 +132,74 @@ modem_node_test_read(int fd, void *buffer, size_t length)
 
 #define MODEM_NODE_FILE_READ modem_node_test_read
 
+enum modem_node_test_write_action {
+	MODEM_NODE_TEST_WRITE_REAL,
+	MODEM_NODE_TEST_WRITE_ERROR
+};
+
+struct modem_node_test_write_event {
+	int action;
+	int error;
+};
+
+#define MODEM_NODE_TEST_WRITE_EVENTS 32U
+static struct modem_node_test_write_event
+	modem_node_test_write_events[MODEM_NODE_TEST_WRITE_EVENTS];
+static size_t modem_node_test_write_event_count;
+static size_t modem_node_test_write_event_index;
+static unsigned int modem_node_test_write_calls;
+
+static void
+modem_node_test_write_script_reset(void)
+{
+	modem_node_test_write_event_count = 0;
+	modem_node_test_write_event_index = 0;
+	modem_node_test_write_calls = 0;
+}
+
+static void
+modem_node_test_write_script_add(int action, int error)
+{
+	struct modem_node_test_write_event *event;
+
+	assert(modem_node_test_write_event_count < MODEM_NODE_TEST_WRITE_EVENTS);
+	event = &modem_node_test_write_events[modem_node_test_write_event_count++];
+	event->action = action;
+	event->error = error;
+}
+
+static void
+modem_node_test_write_script_eintr(unsigned int count)
+{
+	unsigned int i;
+
+	for (i = 0; i < count; ++i)
+		modem_node_test_write_script_add(MODEM_NODE_TEST_WRITE_ERROR, EINTR);
+}
+
+static void
+modem_node_test_write_script_real(void)
+{
+	modem_node_test_write_script_add(MODEM_NODE_TEST_WRITE_REAL, 0);
+}
+
+static ssize_t
+modem_node_test_write(int fd, const void *buffer, size_t length)
+{
+	struct modem_node_test_write_event event;
+
+	modem_node_test_write_calls++;
+	if (modem_node_test_write_event_index >= modem_node_test_write_event_count)
+		return write(fd, buffer, length);
+	event = modem_node_test_write_events[modem_node_test_write_event_index++];
+	if (event.action == MODEM_NODE_TEST_WRITE_ERROR) {
+		errno = event.error;
+		return -1;
+	}
+	return write(fd, buffer, length);
+}
+
+#define MODEM_NODE_FILE_WRITE modem_node_test_write
 
 #include "../modem_node_file.h"
 #include "../modem_node_identity_policy.h"
@@ -835,6 +903,42 @@ test_modem_node_file_read_eintr_is_bounded(const char *directory)
 	modem_node_test_read_script_reset();
 }
 
+static void
+test_modem_node_file_write_eintr_is_bounded(const char *directory)
+{
+	char port_id[64];
+	int devnum;
+
+	/* The ninth consecutive EINTR is returned, and the existing identity survives. */
+	modem_node_test_write_script_reset();
+	modem_node_test_write_script_eintr(RC_IO_MAX_EINTR_RETRIES + 1U);
+	errno = 0;
+	assert(modem_node_file_write(directory, "ttyUSB0",
+		"pref=1\ndevnum=8\nportid=1-1.2\n") == -1);
+	assert(errno == EINTR);
+	assert(modem_node_test_write_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+	assert(modem_node_file_read_identity(directory, "ttyUSB0", &devnum,
+					     port_id, sizeof(port_id)) == 0);
+	assert(devnum == 7 && strcmp(port_id, "1-1.2") == 0);
+
+	/* Eight interruptions are retried; the real write then completes publication. */
+	modem_node_test_write_script_reset();
+	modem_node_test_write_script_eintr(RC_IO_MAX_EINTR_RETRIES);
+	modem_node_test_write_script_real();
+	assert(modem_node_file_write(directory, "ttyUSB0",
+		"pref=1\ndevnum=8\nportid=1-1.2\n") == 0);
+	assert(modem_node_test_write_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+	assert(modem_node_file_read_identity(directory, "ttyUSB0", &devnum,
+					     port_id, sizeof(port_id)) == 0);
+	assert(devnum == 8 && strcmp(port_id, "1-1.2") == 0);
+
+	/* Restore the shared fixture for the following identity/parser cases. */
+	modem_node_test_write_script_reset();
+	assert(modem_node_file_write(directory, "ttyUSB0",
+		"pref=1\ndevnum=7\nportid=1-1.2\n") == 0);
+	modem_node_test_write_script_reset();
+}
+
 int
 main(void)
 {
@@ -1035,6 +1139,7 @@ main(void)
 	assert(read_devnum == 7 && read_preferred == 1);
 
 	test_modem_node_file_read_eintr_is_bounded(directory);
+	test_modem_node_file_write_eintr_is_bounded(directory);
 
 	/* A small caller buffer must fail without returning a partial identity. */
 	memset(short_port_id, 'x', sizeof(short_port_id));
@@ -1111,6 +1216,6 @@ main(void)
 	rmdir(outside);
 	rmdir(directory);
 	rmdir(root);
-	puts("USB modem node identity, bounded metadata reads and private staging: PASS");
+	puts("USB modem node identity, bounded metadata I/O and private staging: PASS");
 	return 0;
 }

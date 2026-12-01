@@ -102,13 +102,24 @@ modem_node_file_write(const char *directory, const char *name,
 
 	length = strlen(contents);
 	offset = 0;
-	while (offset < length) {
-		written = write(fd, contents + offset, length - offset);
-		if (written < 0 && errno == EINTR)
-			continue;
-		if (written <= 0)
-			goto fail;
-		offset += (size_t)written;
+	{
+		unsigned int write_retries = 0;
+
+		while (offset < length) {
+			written = MODEM_NODE_FILE_WRITE(
+				fd, contents + offset, length - offset);
+			if (written < 0) {
+				if (rc_io_retry_on_eintr(errno, &write_retries))
+					continue;
+				goto fail;
+			}
+			if (written == 0) {
+				errno = EIO;
+				goto fail;
+			}
+			rc_io_retry_progress(&write_retries);
+			offset += (size_t)written;
+		}
 	}
 
 	if (fchmod(fd, 0644) != 0 || config_file_sync_fd(fd) != 0)
@@ -136,6 +147,10 @@ fail:
 
 #ifndef MODEM_NODE_FILE_READ
 #define MODEM_NODE_FILE_READ read
+#endif
+
+#ifndef MODEM_NODE_FILE_WRITE
+#define MODEM_NODE_FILE_WRITE write
 #endif
 
 #ifndef O_NOFOLLOW
