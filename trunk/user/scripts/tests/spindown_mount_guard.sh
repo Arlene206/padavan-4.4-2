@@ -5,12 +5,26 @@ script=${1:-trunk/user/scripts/files/sbin/spindown.sh}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' 0 HUP INT TERM
 
-sed -n '/^spindown_mount_source_matches_device() {$/,/^# Refuse to spin down/{ /^# Refuse to spin down/d; p; }' "$script" > "$tmp/mount-function.sh"
+sed -n '/^spindown_partition_suffix_is_valid() {$/,/^# Refuse to spin down/{ /^# Refuse to spin down/d; p; }' "$script" > "$tmp/mount-function.sh"
 [ -s "$tmp/mount-function.sh" ] || {
 	echo "could not extract spindown_mount_status" >&2
 	exit 1
 }
 . "$tmp/mount-function.sh"
+
+for suffix in 1 9 10 1p2 1p2p3; do
+	spindown_partition_suffix_is_valid "$suffix" || {
+		echo "valid nested partition suffix was rejected: $suffix" >&2
+		exit 1
+	}
+done
+for suffix in '' 0 01 1p0 1p02 1pp2 1p 0p2 -1 1x2; do
+	if spindown_partition_suffix_is_valid "$suffix"; then
+		echo "invalid nested partition suffix was accepted: $suffix" >&2
+		exit 1
+	fi
+done
+
 
 cat > "$tmp/mounts" <<'EOF'
 /dev/sda /mnt/usb ext4 rw 0 0
@@ -22,6 +36,15 @@ spindown_mount_status sda "$tmp/mounts" && status=0 || status=$?
 
 spindown_mount_status sda1 "$tmp/mounts" && status=0 || status=$?
 [ "$status" -eq 0 ]
+
+# A nested partition remains part of its parent disk's active mount inventory.
+printf '/dev/sda1p2 /mnt/nested ext4 rw 0 0\\n' > "$tmp/nested-mounts"
+spindown_mount_status sda "$tmp/nested-mounts" && status=0 || status=$?
+[ "$status" -eq 0 ]
+spindown_mount_status sda1 "$tmp/nested-mounts" && status=0 || status=$?
+[ "$status" -eq 0 ]
+spindown_mount_status sdb "$tmp/nested-mounts" && status=0 || status=$?
+[ "$status" -eq 1 ]
 
 # A /dev/disk/by-uuid source must be compared with the target block node.
 mkdir -p "$tmp/dev/disk/by-uuid" "$tmp/stat-bin"
@@ -72,6 +95,10 @@ spindown_test_mount_status sdb "$tmp/alias-mounts" "$tmp/dev" && status=0 || sta
 printf '%s /mnt/nested ext4 rw 0 0\n' "$tmp/dev/disk/by-uuid/sda-nested-volume" > "$tmp/alias-mounts"
 spindown_test_mount_status sda1 "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
 [ "$status" -eq 0 ]
+spindown_test_mount_status sda "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
+[ "$status" -eq 0 ]
+spindown_test_mount_status sdb "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
+[ "$status" -eq 1 ]
 printf '%s /mnt/mmc ext4 rw 0 0\n' "$tmp/dev/disk/by-uuid/mmc-volume" > "$tmp/alias-mounts"
 spindown_test_mount_status mmcblk0 "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
 [ "$status" -eq 0 ]
@@ -80,6 +107,7 @@ printf '%s /mnt/broken ext4 rw 0 0\n' "$tmp/dev/disk/by-uuid/broken" > "$tmp/ali
 spindown_test_mount_status sda "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
 [ "$status" -eq 2 ]
 echo "spindown device symlink aliases resolve to backing disk: PASS"
+echo "spindown nested partition aliases protect parent disks: PASS"
 
 # /proc/swaps can retain a /dev/disk symlink path for an active partition.
 cat > "$tmp/alias-swaps" <<EOF_ALIAS_SWAPS

@@ -54,6 +54,32 @@ fi
 # and /dev/disk/by-id entries are symlinks, so string-prefix checks alone can
 # miss a mounted partition and incorrectly allow hdparm to stop its disk.
 # Return 0 for the disk/partition, 1 for an unrelated source, 2 if unknown.
+# Validate a partition hierarchy such as 1, 1p2 or 1p2p3.
+# Every component must be positive decimal without leading zeroes.
+spindown_partition_suffix_is_valid() {
+	spindown_partition_suffix=$1
+	[ -n "$spindown_partition_suffix" ] || return 1
+
+	while :; do
+		case "$spindown_partition_suffix" in
+			*p*)
+				spindown_partition_component=${spindown_partition_suffix%%p*}
+				spindown_partition_remainder=${spindown_partition_suffix#*p}
+				[ -n "$spindown_partition_remainder" ] || return 1
+				;;
+			*)
+				spindown_partition_component=$spindown_partition_suffix
+				spindown_partition_remainder=
+				;;
+		esac
+		case "$spindown_partition_component" in
+			''|0*|*[!0-9]*) return 1 ;;
+		esac
+		[ -n "$spindown_partition_remainder" ] || return 0
+		spindown_partition_suffix=$spindown_partition_remainder
+	done
+}
+
 spindown_mount_source_matches_device() {
 	spindown_mount_source=$1
 	spindown_mount_device=$2
@@ -73,10 +99,7 @@ spindown_mount_source_matches_device() {
 			case "$spindown_source_suffix" in
 				p[1-9]*) spindown_source_suffix=${spindown_source_suffix#p} ;;
 			esac
-			case "$spindown_source_suffix" in
-				''|0*|*[!0-9]*) ;;
-				*) return 0 ;;
-			esac
+			spindown_partition_suffix_is_valid "$spindown_source_suffix" && return 0
 			;;
 		"$spindown_mount_device_root"/*) ;;
 		*) return 1 ;;
@@ -112,10 +135,7 @@ spindown_mount_source_matches_device() {
 				case "$spindown_candidate_suffix" in
 					p[1-9]*) spindown_candidate_suffix=${spindown_candidate_suffix#p} ;;
 				esac
-				case "$spindown_candidate_suffix" in
-					''|0*|*[!0-9]*) continue ;;
-					*) ;;
-				esac
+				spindown_partition_suffix_is_valid "$spindown_candidate_suffix" || continue
 				;;
 			*) continue ;;
 		esac
