@@ -3,7 +3,7 @@
 - Public header/data/cursor APIs validate persisted physical boundaries; public and private data readers reject tombstones and clear stale payload buffers.
 - Public free-list lookup validates mutable `firstEmptyPos`; compaction validates once per bounded slice. Destructive UDB truncation now requires an exact boundary, an all-empty discarded suffix, no dangling free-list hint, and a clean journal; PID-index reads remain O(1).
 - Exact `1cd7433`: SkipDBv2 full build + CTest 59/59 PASS; AI handoff, NVRAM, Process, 802.1x and MiniUPnP checks PASS. XY-C1 host-only PASS; firmware build/TRX/artifact steps skipped, so no L3 claim. L4 NOT VERIFIED.
-- New UDB tail-truncation guard and dedicated source regression await exact-head validation.
+- UDB tail-truncation hardening and a journal-precondition guard for low-level record relocation are committed; both await exact-head source regression and build validation.
 
 ---
 

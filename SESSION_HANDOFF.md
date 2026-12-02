@@ -2,19 +2,18 @@
 
 ## Current repository state
 
-- Parent main for the active UDB tail-truncation guard: `a071c0b22b2df9d8c5803ebe29ac79033e419563`.
+- Parent main for the active UDB record-move journal guard: `948f2e60f402971bf5d001ff634f2701144a2292`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- Public UDB record header/data/cursor APIs validate persisted physical boundaries; both payload readers reject tombstones and clear stale payload buffers. Public free-list validation and bounded compaction preflight preserve O(1) PID-index reads.
-- Exact predecessor `a071c0b`: AI handoff #46831096876, Process #46831096826, 802.1x #46831096729, and MiniUPnP select/NFQUEUE/UDP #46831096557/#46831096721/#46831096791 PASS. SkipDBv2 #46831096753, NVRAM #46831096799 and XY-C1 #46831096717 were IN_PROGRESS at last poll.
-- L3 remains NOT VERIFIED until same-SHA firmware Build, TRX verification and artifact upload all PASS; hardware/router L4 remains NOT VERIFIED.
-- Public API audit found `UDBRecords_truncate_()` accepted arbitrary offsets and could discard live rows or leave the persisted free-list pointer dangling. This slice validates the target boundary, requires an all-empty discarded suffix, rejects a pointer into that suffix, and refuses truncation with uncommitted journal data.
+- UDB truncation validates an exact boundary, an all-empty discarded suffix, persisted first-empty pointer safety, and clean journal state; exact-head verification remains pending on commit `948f2e6`.
+- Exact `948f2e6`: AI handoff #46832004048, Process #46832003931, 802.1x #46832004573, and MiniUPnP select/NFQUEUE/UDP #46832004052/#46832004105/#46832003973 PASS. SkipDBv2 #46832003969, NVRAM #46832004024 and XY-C1 #46832004311 were IN_PROGRESS at last poll. L3/L4 NOT VERIFIED.
+- API audit found the low-level copy helper `UDBRecord_moveToPos_()` could append a relocation to the journal even when no UDB transaction had prepared a durable journal state. Compaction prepares the free-list update before calling this helper; the guard now requires a dirty journal and has a direct regression proving an unjournaled move leaves the source and hole untouched.
 
-## Active task — validate safe UDB tail truncation
+## Active task — validate UDB record-move journal guard
 
-1. Require exact-head SkipDBv2 source checks, Configure, full build and CTest 59/59; inspect and repair any exact-SHA failure.
-2. Verify regressions reject truncating a live tail, an interior offset, a still-referenced free-list tail, and uncommitted record metadata; verify a cleared all-empty tail truncates and survives reopen.
-3. Poll same-SHA NVRAM and XY-C1. Do not infer L3 from host-only checks; L4 remains NOT VERIFIED.
-4. Continue the public UDB mutator audit at `UDBRecord_moveToPos_()` / `UDBRecords_moveRecord_toPos_()`, without weakening the private compaction path or O(1) PID-index reads.
+1. Require exact-head SkipDBv2 source checks, complete build and CTest 59/59; inspect and repair any exact-SHA failure.
+2. Confirm a valid source-to-hole copy is rejected before any journal write when the journal is clean; verify source data, destination tombstone and database state remain unchanged.
+3. Poll exact-SHA NVRAM and XY-C1; do not infer firmware L3 without same-SHA Build/TRX/artifact PASS. Hardware L4 remains NOT VERIFIED.
+4. Continue auditing external UDB low-level mutators and compaction call ordering.
 
 ## Cross-session execution mandate
 

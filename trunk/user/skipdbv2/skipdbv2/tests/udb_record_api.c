@@ -118,6 +118,105 @@ done:
     return result;
 }
 
+static int test_record_move_requires_journal(void)
+{
+    UDB *db = UDB_new();
+    UDBRecord *source = NULL;
+    UDBRecord *clone = NULL;
+    UDBRecord *hole = NULL;
+    PID_TYPE hole_pid = 0;
+    PID_TYPE source_pid = 0;
+    PID_TYPE hole_pos = 0;
+    PID_TYPE source_pos = 0;
+    size_t log_before;
+    char path[128];
+    int path_len;
+    int result = 0;
+
+    if (NULL == db) {
+        fprintf(stderr, "UDB_new failed for journaled move test\n");
+        return 0;
+    }
+    path_len = snprintf(path, sizeof(path), "udb_move_journal_test_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path)) {
+        fprintf(stderr, "unable to construct journaled move test path\n");
+        goto done;
+    }
+
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db)) {
+        fprintf(stderr, "journaled move test database did not open\n");
+        goto done;
+    }
+
+    UDB_beginTransaction(db);
+    hole_pid = UDB_put_(db,
+        Datum_FromCString_("large-hole-payload-0123456789"));
+    if (hole_pid == 0 || !UDB_isOpen(db)) {
+        fprintf(stderr, "journaled move hole fixture failed\n");
+        goto done;
+    }
+    hole_pos = db->records->record->pos;
+    source_pid = UDB_put_(db, Datum_FromCString_("x"));
+    if (source_pid == 0 || !UDB_isOpen(db)) {
+        fprintf(stderr, "journaled move source fixture failed\n");
+        goto done;
+    }
+    source_pos = db->records->record->pos;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) || hole_pos >= source_pos) {
+        fprintf(stderr, "journaled move fixtures did not commit in physical order\n");
+        goto done;
+    }
+
+    UDB_beginTransaction(db);
+    UDB_removeAt_(db, hole_pid);
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) ||
+        UDBRecords_firstEmptyRecordPos(db->records) != hole_pos) {
+        fprintf(stderr, "journaled move destination hole was not published\n");
+        goto done;
+    }
+
+    source = UDBRecords_recordAtPos_(db->records, source_pos);
+    if (NULL == source || UDBRecord_isEmpty(source)) {
+        fprintf(stderr, "journaled move source row was not readable\n");
+        goto done;
+    }
+    clone = UDBRecord_clone(source);
+    if (NULL == clone) {
+        fprintf(stderr, "journaled move source clone failed\n");
+        goto done;
+    }
+    log_before = JFile_logSize(db->records->file);
+    if (UDBRecord_moveToPos_(clone, hole_pos) ||
+        JFile_logSize(db->records->file) != log_before ||
+        !UDB_isOpen(db)) {
+        fprintf(stderr, "record move wrote outside a durable journal transaction\n");
+        goto done;
+    }
+
+    hole = UDBRecords_recordAtPos_(db->records, hole_pos);
+    if (NULL == hole || !UDBRecord_isEmpty(hole) ||
+        !has_value(db, source_pid, "x") || !UDB_isOpen(db)) {
+        fprintf(stderr, "rejected unjournaled move changed source or destination\n");
+        goto done;
+    }
+
+    result = 1;
+    puts("udb record move journal guard passed");
+
+done:
+    if (clone)
+        UDBRecord_free(clone);
+    UDB_delete(db);
+    UDB_free(db);
+    return result;
+}
+
 int main(void)
 {
     UDB empty_db = {0};
@@ -251,6 +350,9 @@ int main(void)
     }
 
     if (!test_tail_truncate_safety())
+        goto done;
+
+    if (!test_record_move_requires_journal())
         goto done;
 
     result = EXIT_SUCCESS;

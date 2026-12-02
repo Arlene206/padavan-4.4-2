@@ -74,7 +74,8 @@ int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)
     long old_pos, old_max;
 
     if (NULL == self || NULL == self->file || self->file->file == NULL ||
-        self->file->maxPos < 0 || self->pos > (PID_TYPE)LONG_MAX ||
+        self->file->maxPos < 0 || !JFile_needsSync(self->file) ||
+        self->pos > (PID_TYPE)LONG_MAX ||
         self->pos < (PID_TYPE)sizeof(PID_TYPE) ||
         newPos > (PID_TYPE)LONG_MAX ||
         newPos < (PID_TYPE)sizeof(PID_TYPE))

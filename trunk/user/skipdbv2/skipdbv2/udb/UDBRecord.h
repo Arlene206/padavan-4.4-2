@@ -65,6 +65,10 @@ Datum UDBRecord_readDatum(UDBRecord *self);
 
 int UDBRecord_isEmpty(UDBRecord *self);
 //int UDBRecord_readNextHeader(UDBRecord *self);
+/*
+ * Internal compaction copy stage. The caller must prepare the journal and
+ * update the source tombstone/PID index before committing the transaction.
+ */
 int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos);
 
 PID_TYPE UDBRecord_totalSize(UDBRecord *self);

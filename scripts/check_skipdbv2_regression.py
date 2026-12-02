@@ -742,6 +742,9 @@ checks = {
         "record suffix truncation accepted uncommitted metadata",
         "record suffix truncation rejected a cleared empty tail",
         "empty-tail truncation did not survive reopen",
+        "static int test_record_move_requires_journal(void)",
+        "record move wrote outside a durable journal transaction",
+        "rejected unjournaled move changed source or destination",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDB.c": [
         "PID_TYPE UDB_nextPid(UDB *self)",
@@ -828,6 +831,7 @@ checks = {
         "if (corrupt_chain)",
         "JFile_close(file);",
         "int UDBRecord_headerAtBoundary_(JFile *file, PID_TYPE targetPos,",
+        "JFile_needsSync(self->file)",
         "int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)",
         "UDBRecordHeader old_header, destination_header;",
         "UDBRecord_headerAtBoundary_(self->file, self->pos, &self->header)",

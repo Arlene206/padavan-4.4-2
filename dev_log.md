@@ -1,3 +1,14 @@
+## 2026-12-02 — Require a prepared journal before UDB record relocation
+
+- Parent main SHA: `948f2e60f402971bf5d001ff634f2701144a2292`; UDB truncation safety guard committed as `948f2e60f402971bf5d001ff634f2701144a2292`.
+- `UDBRecord_moveToPos_()` is a compaction copy stage: it only writes the destination; the caller must manage source tombstoning and PID-index relocation. The helper was exposed in the record header but could append a copy to the journal without any prepared transaction state.
+- The helper now refuses relocation unless the JFile journal is dirty/prepared. Compaction already journals the new first-empty pointer before invoking it, so the production path retains its ordering.
+- A regression builds a large empty hole plus a smaller live source, commits/removes to create a clean-journal fixture, then proves an unjournaled copy is rejected with no new journal bytes, no source change and no destination change.
+- Exact `948f2e6` runs at last poll: AI handoff #46832004048, Process #46832003931, 802.1x #46832004573, MiniUPnP select/NFQUEUE/UDP #46832004052/#46832004105/#46832003973 PASS; SkipDBv2 #46832003969, NVRAM #46832004024 and XY-C1 #46832004311 IN_PROGRESS.
+- This move-guard slice requires exact-head SkipDBv2, NVRAM and XY-C1 validation. L3/L4 are not claimed.
+
+---
+
 ## 2026-12-02 — Restrict UDB truncation to unreferenced empty tails
 
 - Parent main SHA: `a071c0b22b2df9d8c5803ebe29ac79033e419563`; tombstone-read guard committed as `a071c0b22b2df9d8c5803ebe29ac79033e419563`.
