@@ -49,6 +49,17 @@ test_deferred_hotplug_retry_lifecycle(void)
 	assert(rc_notify_hotplug_retry_complete(pending, printer | modem | storage_unplug, 0) == 0);
 }
 
+static void
+test_batch_error_is_sticky_after_later_success(void)
+{
+	int result = 0;
+
+	result = rc_notify_merge_action_result(result, EIO);
+	result = rc_notify_merge_action_result(result, 0);
+	result = rc_notify_merge_action_result(result, 0);
+	assert(result == -1);
+}
+
 int
 main(void)
 {
@@ -66,6 +77,7 @@ main(void)
 	assert(rc_notify_merge_action_result(0, -1) == -1);
 	assert(rc_notify_merge_action_result(-1, 0) == -1);
 	assert(rc_notify_merge_action_result(-1, EBUSY) == -1);
+	test_batch_error_is_sticky_after_later_success();
 	test_deferred_hotplug_event_retry_mapping();
 	test_deferred_hotplug_retry_lifecycle();
 

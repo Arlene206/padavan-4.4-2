@@ -151,6 +151,11 @@ jobs:
           assert "rc_notify_merge_action_result" in policy
           assert "operation_status != 0" in policy
           assert "rc_notify_merge_action_result(0, EBUSY) == -1" in test
+          assert "test_batch_error_is_sticky_after_later_success();" in test
+          for operation in ("umount_ejected()", "restart_nfsd()", "restart_infosvr()"):
+              merged = "action_result = rc_notify_merge_action_result(action_result, " + operation + ");"
+              assert merged in handler, operation
+              assert "action_result = " + operation + ";" not in handler, operation
 
           netfilter_event = function_body(
               handler, "else if (strcmp(entry->d_name, RCN_RESTART_NETFILTER) == 0)")

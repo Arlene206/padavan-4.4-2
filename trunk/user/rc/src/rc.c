@@ -2760,7 +2760,7 @@ handle_notifications(void)
 		}
 		else if (!strcmp(entry->d_name, "on_unplug_mass_storage"))
 		{
-			action_result = umount_ejected();
+			action_result = rc_notify_merge_action_result(action_result, umount_ejected());
 		}
 		else if (strcmp(entry->d_name, RCN_RESTART_HDDTUNE) == 0)
 		{
@@ -2800,7 +2800,7 @@ handle_notifications(void)
 #if defined(APP_NFSD)
 		else if (strcmp(entry->d_name, RCN_RESTART_NFSD) == 0)
 		{
-			action_result = restart_nfsd();
+			action_result = rc_notify_merge_action_result(action_result, restart_nfsd());
 		}
 #endif
 #if defined(APP_MINIDLNA)
@@ -3003,7 +3003,7 @@ handle_notifications(void)
 		}
 		else if (strcmp(entry->d_name, RCN_RESTART_ADSC) == 0)
 		{
-			action_result = restart_infosvr();
+			action_result = rc_notify_merge_action_result(action_result, restart_infosvr());
 		}
 		else if (strcmp(entry->d_name, RCN_RESTART_CROND) == 0)
 		{
