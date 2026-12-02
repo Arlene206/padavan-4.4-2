@@ -870,7 +870,17 @@ rc_nvram_wlan_read_int_checked(int is_aband, const char *param, int *value)
 	status = rc_nvram_wlan_read_checked(is_aband, param, &text, &present);
 	if (status != 0)
 		return status;
-	*value = (present && text) ? atoi(text) : 0;
+	if (!present || !text) {
+		*value = 0;
+		return 0;
+	}
+	if (rc_atoi_checked(text, value) != 0) {
+		status = errno ? errno : EIO;
+		logmessage(LOGNAME,
+			   "Router initialization stopped: invalid integer value for %s_%s (status=%d)",
+			   is_aband ? "wl" : "rt", param, status);
+		return status;
+	}
 	return 0;
 }
 

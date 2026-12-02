@@ -2926,6 +2926,8 @@ jobs:
           assert "nvram_wlan_get_int(" not in boot
           assert "rc_nvram_wlan_read_checked(" in boot
           assert "rc_nvram_wlan_read_int_checked(" in boot
+          assert "rc_atoi_checked(text, value)" in rc
+          assert "*value = (present && text) ? atoi(text) : 0;" not in rc
           for band, keys in (
               (1, ("ssid", "ssid2", "wpa_mode", "gmode", "HT_BW", "stream_tx", "stream_rx")),
               (0, ("ssid", "ssid2", "gmode", "HT_BW", "stream_tx", "stream_rx")),
