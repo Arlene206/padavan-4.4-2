@@ -2,19 +2,18 @@
 
 ## Current repository state
 
-- Active branch: `main`; current source SHA: `0296d722acc9162fdfe8210e9c6a3d4a98490683`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
-- Recent MTD slice: `c237be6` rejects unsafe image paths; `fc7ada4` bounds retry for idempotent MTD ioctls while leaving destructive erase un-retried; `39bb3f2` aligns the source contract. Exact MTD regression #46859992265 PASS on `39bb3f2`.
-- Entware/Optware slice: `3cf281c` validates existing and freshly-installed opkg feeds (HTTPS/local file only; rejects HTTP/FTP, malformed, empty and symlinked configs); `d84e2f3` propagates updater failures and closes lifecycle fd 9; `d1a673f` fixes the descriptor regression fixture; `fba2756` invokes the validation-aware updater even when opkg already exists, preventing a boot-time bypass.
-- Exact-source Optware evidence on `fba2756`: Process job #46861056533 emitted `Optware package updater preserves failure status and closes lifecycle fd: PASS` and completed that lifecycle step before an unrelated procps source-contract assertion failed. USB storage hotplug #46861056588 PASS, including firmware BusyBox ash lifecycle tests.
-- Concurrent procps slice: `eaafb46` adds bounded EINTR/error-aware readdir handling; `6f8ebc8` fixes its function-signature checker and mirrors workflow path filters; `0296d72` declares/restores scan errno in `find_pid_by_name()`. The older fba Process failure was the stale procps source matcher, not the Optware regression.
-- Current exact-head Process regression #46861709557 is in progress; Process inventory #46861709436 PASS. Exact current XY-C1 #46861709420 is building; TRX verification and artifact upload are pending. Do not claim L3 until all three firmware stages pass on the current production tree. Hardware/runtime L4 remains NOT VERIFIED.
-- AI handoff documentation contract #46861626199 PASS on `6f8ebc8`. MTD #46859992265 PASS on `39bb3f2`; its checker-only follow-up is included in current main.
+- Source head before this handoff refresh: `0d0437f1efe3787a6be70efe4b0397df8e767f7a`; active branch `main`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Entware/Optware: existing `opkg.conf` is validated before the installed-opkg fast path and after bootstrap; insecure HTTP/FTP, malformed/hostless URLs, remote-authority `file://`, empty/no-source and symlinked configs fail closed. `opt-start.sh` propagates updater failure, closes lifecycle fd 9, and validates existing opkg installs. `opt-start.sh` and removable `opt-mount.sh` use checked NVRAM selector reads; mount marker writes preserve errors; removable /opt bind sources reject symlink and dangling-symlink paths.
+- Filesystem checker: `automount.sh` no longer uses unchecked `nvram get achk_enable`. It reads the selector with `nvram get_checked` only when a relevant fsck binary exists; missing NVRAM key retains legacy empty/default-on semantics, while a backend read failure releases the unmounted mountpoint and lifecycle fd 8 and aborts before fsck/mount. Regression covers disabled/enabled/missing/failure/invalid args.
+- Recent production code commit for the fsck NVRAM repair: `96f184b70f9b8b175aa3bec899d672d3d2bfd835` (with a later test-temp hardening change if present on this head: not yet verified). Exact source Actions for `0d0437f1efe3787a6be70efe4b0397df8e767f7a`: XY-C1 Firmware Validation #46869002145: in_progress; Process lifecycle inventory - 0d0437f1efe3787a6be70efe4b0397df8e767f7a #46869002023: completed/success; SkipDBv2 Regression #46869001974: completed/success; NVRAM transaction boundary audit #46869002052: completed/success
+- Earlier exact evidence still relevant: Process regression #46864303296 PASS, USB hotplug #46864303352 PASS, Process inventory #46864303254 PASS on `d2b1e1a`; MTD #46859992265 PASS on `39bb3f2`; AI handoff docs #46861626199 PASS on `6f8ebc8`. These are historical source SHAs, not claims for `0d0437f1efe3787a6be70efe4b0397df8e767f7a`.
+- Firmware L3 is not asserted until exact-current-SHA build, TRX verification and artifact upload pass. Hardware/runtime L4 remains NOT VERIFIED.
 
-## Active task — exact-current-SHA validation and next repair
+## Active task — verify fsck NVRAM guard, then continue hotplug review
 
-- Poll current Process #46861709557 and XY-C1 #46861709420. Confirm Process reaches PASS; for XY confirm Build, TRX verification and artifact upload all succeed. On failure, inspect the exact job logs and fix the concrete cause.
-- Process inventory #46861709436 is already PASS; MTD #46859992265 already passed on the MTD source slice. Do not repeat those audits absent new evidence.
-- Continue with the next unreviewed source defect after those checks. Keep main-only writes, complete-tree atomic commits, expected-SHA non-force ref updates and the frozen backup.
+- Inspect exact current Actions above. In particular, confirm the storage-hotplug run executes `Verify filesystem-check NVRAM reads fail closed`; on failure, read the failed step logs and fix the cause.
+- Confirm XY-C1 firmware build, TRX verification and artifact upload on the relevant current source SHA before any L3 claim.
+- Continue reviewing hotplug/automount filesystem safety and checked-NVRAM failure handling. Do not repeat already-passing inventory/MTD/Optware slices without new evidence.
 ## Cross-session execution mandate
 
 

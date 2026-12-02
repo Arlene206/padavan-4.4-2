@@ -1,3 +1,10 @@
+## 2026-12-02 — Fail closed on filesystem-checker NVRAM read errors
+
+- `automount.sh` previously treated an NVRAM backend failure as an empty `achk_enable`, which is the legacy default-on path and could launch automatic FAT/NTFS/ext repair. It now uses checked NVRAM access only when the matching fsck tool exists; a failed read aborts before fsck or mount, releases the prepared mountpoint and lock fd. Missing key behavior remains unchanged.
+- Regression checks disabled/enabled/missing/error/argument cases. `storage-hotplug-stability` now runs the policy regression; storage and XY-C1 path filters watch the policy/test files. Source commit `96f184b`; source head before this handoff refresh `0d0437f1efe3787a6be70efe4b0397df8e767f7a`. Exact Actions: XY-C1 Firmware Validation #46869002145: in_progress; Process lifecycle inventory - 0d0437f1efe3787a6be70efe4b0397df8e767f7a #46869002023: completed/success; SkipDBv2 Regression #46869001974: completed/success; NVRAM transaction boundary audit #46869002052: completed/success.
+
+---
+
 ## 2026-12-02 — Fail closed on existing Entware feeds and updater failures
 
 - `opt-opkg-upd.sh` now validates existing `opkg.conf` before its installed-opkg success return. Only HTTPS and local `file:/` feeds are accepted; HTTP/FTP, malformed/unknown directives, missing/empty feeds and symlinked configs fail closed.

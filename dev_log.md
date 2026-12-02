@@ -1,3 +1,12 @@
+## 2026-12-02 — Prevent NVRAM errors from enabling automatic filesystem repair
+
+- Found `automount.sh` used unchecked `nvram get achk_enable`. Empty output is the historical default-on state, so a backend read failure could silently run `fsck.fat -a`, `chkntfs -a` or `e2fsck -p`, despite an explicit setting being unavailable.
+- Added `storage_fsck_read_achk_enable()` using `nvram get_checked`. The caller only reads it when the filesystem type has a corresponding executable checker; a missing key remains empty for compatibility, while a nonzero backend result releases the prepared mountpoint and lock fd 8 and aborts before any repair or mount. Existing repeated policy sourcing was moved to the common preflight.
+- Added regression for explicit disabled/enabled values, missing-key empty success, backend error status preservation and invalid arguments. Added static source-order checks and storage/XY-C1 workflow paths and execution step.
+- Source commit: `96f184b70f9b8b175aa3bec899d672d3d2bfd835`; source head before this documentation refresh: `0d0437f1efe3787a6be70efe4b0397df8e767f7a`. Exact-head Actions: XY-C1 Firmware Validation #46869002145: in_progress; Process lifecycle inventory - 0d0437f1efe3787a6be70efe4b0397df8e767f7a #46869002023: completed/success; SkipDBv2 Regression #46869001974: completed/success; NVRAM transaction boundary audit #46869002052: completed/success. Do not claim pass unless the recorded run conclusion is `success`.
+
+---
+
 ## 2026-12-02 — Validate Entware feeds and propagate Optware startup failures
 
 - Parent before the feed-policy slice: `fc7ada4b461d407b14ec23ac79bf387aa3a57491`; source commit: `3cf281caa84937e2d28302166e77d513290101a8`.
