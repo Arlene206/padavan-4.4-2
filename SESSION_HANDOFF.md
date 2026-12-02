@@ -1,5 +1,16 @@
 # Current handoff — 2026-12-02
 
+## 2026-12-02 — Spindown mount-snapshot completeness
+
+- Source commit: `cfe13a78e4006bcc2e25cf948042bcdb1c3671ff` — `spindown_mount_status()` now preserves a sentinel while reading the mount table and rejects snapshots whose final newline is missing. Before this, command substitution stripped trailing newlines, so a truncated but six-column final row could be treated as a complete inventory and an unrelated/omitted mount could incorrectly lead to a disk being considered idle.
+- Regression: `trunk/user/scripts/tests/spindown_mount_guard.sh` now checks that a six-column unterminated mount row returns UNKNOWN (2); `.github/workflows/storage-hotplug-stability.yml` checks the implementation and regression marker.
+- A local POSIX-shell reproducer passed `sh -n`; complete, unterminated, and empty snapshots returned 1 (absent), 2 (unknown), and 2 (unknown), respectively. This is not a substitute for the repository CI run.
+- Main at handoff creation: `9c9aa817ed9bcb0aa7eeef5724c6d1f1bcc4badf`; source commit is reachable from main: `true` (ahead; main ahead=2, behind=0). Backup branch checked: `72f4f157a084f8184b9597ca5bf334b8080e5807` (do not modify).
+- CI for the exact source SHA has not been conclusively verified in this handoff. The next session must query Actions by `head_sha=cfe13a78e4006bcc2e25cf948042bcdb1c3671ff`, inspect the Storage Hotplug job and logs if it fails, and only then mark the fix PASS.
+- The older handoff item about a duplicate `jfile_journal.c` key in `scripts/check_skipdbv2_regression.py` was rechecked: the current checker has distinct source-contract entries and no duplicate key. Do not repeat that audit unless the checker changes.
+- Next independent review after CI: verify whether mount sources supplied through device symlink aliases are mapped to their backing disk before spindown. Do not change behavior without a reproducible case and regression test.
+
+
 ## Current repository state
 
 - Live `main`: `014f40fbf216ac80a1cb5211c993aa7b2e868aab` (Reject noncanonical removable block-device aliases). Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
