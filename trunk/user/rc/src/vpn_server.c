@@ -1317,6 +1317,7 @@ static int
 reapply_vpn_server_locked(void)
 {
 	int i_type, enabled, config_status;
+	int ap_mode = 0, should_run_router_service = 0;
 
 	config_status = vpn_server_read_enabled_status(&enabled);
 	if (config_status != 0) {

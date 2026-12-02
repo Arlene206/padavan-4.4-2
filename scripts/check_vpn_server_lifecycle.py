@@ -248,6 +248,8 @@ require('nvram_get_checked("vpns_type", &value)' in type_reader and
         "vpn_server_config_type_status" in type_reader,
         "VPN startup must distinguish a missing/default type from a backend error")
 reapply_gate=body(vpn,"reapply_vpn_server_locked(void)")
+require("int ap_mode = 0, should_run_router_service = 0;" in reapply_gate,
+        "VPN server reapply must declare and initialize checked router/AP outputs")
 ordered(reapply_gate,[
     "config_status = vpn_server_read_enabled_status(&enabled);",
     "if (config_status != 0)",
