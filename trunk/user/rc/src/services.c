@@ -27,6 +27,8 @@
 #include "rc.h"
 #include "nvram_linux.h"
 #include "process_inventory.h"
+#include "process_pidfile.h"
+#include "rstats.h"
 #include "optional_daemon_policy.h"
 #include "process_presence_start_policy.h"
 #include "detached_daemon_start_policy.h"
@@ -2515,8 +2517,9 @@ stop_rstats(void)
 int
 start_rstats(void)
 {
-	int start_status, attempt, scan_error, start_errno;
+	int start_status, attempt, start_errno;
 	enum process_presence process_state;
+	struct process_identity identity;
 
 	{
 		int enabled = 0;
@@ -2557,14 +2560,16 @@ start_rstats(void)
 			"rstats", start_status, start_errno);
 	}
 	for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; attempt++) {
-		process_state = optional_daemon_presence("rstats", &scan_error);
+		/* rstats publishes this PID identity only after alloc_rstats() succeeds. */
+		process_state = process_pidfile_read_identity(
+			RSTATS_PID_FILE, "rstats", &identity);
 		if (process_presence_start_postcondition(start_status, process_state) == 0)
 			return 0;
 		if (process_state == PROCESS_PRESENCE_UNKNOWN) {
-			start_errno = scan_error > 0 ? scan_error : EIO;
+			start_errno = errno > 0 ? errno : EIO;
 			errno = start_errno;
-			logmessage(LOGNAME, "cannot verify rstats startup (scan_error=%d)",
-				   errno);
+			logmessage(LOGNAME, "cannot verify rstats readiness (status=%d)",
+				   start_errno);
 			return optional_daemon_rollback_failed_start(
 				"rstats", -1, start_errno);
 		}

@@ -2303,6 +2303,18 @@ assert "return start_rstats();" in rstats_restart
 assert 'nvram_match("rstats_enable", "1")' not in rstats_restart
 assert "return stop_status;" in rstats_restart
 
+# Process-name presence is earlier than rstats initialization: its child
+# publishes a start-time-bound PID file only after allocation succeeds.
+rstats_start = c_function_body(services_source, "start_rstats(void)")
+assert '#include "process_pidfile.h"' in services_source
+assert '#include "rstats.h"' in services_source
+rstats_ready_probe = 'process_pidfile_read_identity(RSTATS_PID_FILE, "rstats", &identity)'
+assert rstats_ready_probe in rstats_start
+assert rstats_start.index("service_start_probe_wait(") < rstats_start.index(rstats_ready_probe)
+assert 'optional_daemon_presence("rstats", &scan_error)' not in rstats_start
+assert "process_presence_start_postcondition(start_status, process_state)" in rstats_start
+assert "cannot verify rstats readiness" in rstats_start
+
 rstats_main = c_function_body(rstats_source, "int rstats_main(int argc, char *argv[])")
 assert rstats_main.index("if (daemon(0, 0) < 0)") < rstats_main.index("if (alloc_rstats() < 0)")
 assert rstats_main.index("if (alloc_rstats() < 0)") < rstats_main.index('process_pidfile_write(RSTATS_PID_FILE, "rstats")')
