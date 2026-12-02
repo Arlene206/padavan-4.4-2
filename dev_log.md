@@ -1,3 +1,10 @@
+## 2026-12-02 — Restore the JFile transaction payload write
+
+- Review of `2a742cc...` immediately found a transcription error in the rollback rewrite: the data payload append had been dropped and the length-header write compared against `nobjs`. Restored the original two-header + payload + end-marker order.
+- Extended the static source contract to require the length header (`count == 1`) and payload append (`count == nobjs`) in order before the rollback flush. This guards the exact regression that code review caught.
+- Parent `2a742cc93a6340448db5b8e45157a181b1c0acfb`. No local compiler/test or exact-head Actions are available; the correction must pass the next SkipDBv2 run.
+
+---
 ## 2026-12-02 — Fail closed when journaled JFile write rollback fails
 
 - `JFile_fwrite()` previously closed only the journal FILE when a failed record write could not be flushed or rolled back by truncate/reposition, leaving the data FILE open despite an ambiguous journaled transaction.

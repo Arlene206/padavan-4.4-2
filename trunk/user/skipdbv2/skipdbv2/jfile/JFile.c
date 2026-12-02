@@ -399,7 +399,8 @@ size_t JFile_fwrite(JFile *self, void *buf, size_t size, size_t nobjs)
 			return 0;
 		}
 		if (fwrite(&old_pos, sizeof(old_pos), 1, log) != 1 ||
-			fwrite(&total, sizeof(total), 1, log) != nobjs ||
+			fwrite(&total, sizeof(total), 1, log) != 1 ||
+			fwrite(buf, size, nobjs, log) != nobjs ||
 			fputc(JFILE_END_TRANSACTION_ITEM, log) == EOF) {
 			int write_errno = errno;
 			int rollback_errno = 0;

@@ -8577,6 +8577,14 @@ jfile_fread_body = (
 journal_write_rollback_start = jfile_fwrite_body.find(
     "if (fwrite(&old_pos, sizeof(old_pos), 1, log) != 1 ||"
 )
+journal_write_header_write = jfile_fwrite_body.find(
+    "fwrite(&total, sizeof(total), 1, log) != 1",
+    journal_write_rollback_start
+)
+journal_write_payload_write = jfile_fwrite_body.find(
+    "fwrite(buf, size, nobjs, log) != nobjs",
+    journal_write_header_write
+)
 journal_write_rollback_flush = jfile_fwrite_body.find(
     "if (fflush(log) != 0)", journal_write_rollback_start
 )
@@ -8592,10 +8600,12 @@ journal_write_rollback_close = jfile_fwrite_body.find(
     "JFile_closeAfterPersistenceFailure_(self,", journal_write_rollback_seek
 )
 if (
-    min(journal_write_rollback_start, journal_write_rollback_flush,
+    min(journal_write_rollback_start, journal_write_header_write,
+        journal_write_payload_write, journal_write_rollback_flush,
         journal_write_rollback_truncate, journal_write_rollback_seek,
         journal_write_rollback_close) < 0 or
-    not (journal_write_rollback_start < journal_write_rollback_flush <
+    not (journal_write_rollback_start < journal_write_header_write <
+         journal_write_payload_write < journal_write_rollback_flush <
          journal_write_rollback_truncate < journal_write_rollback_seek <
          journal_write_rollback_close) or
     "int rollback_errno = 0;" not in jfile_fwrite_body or
