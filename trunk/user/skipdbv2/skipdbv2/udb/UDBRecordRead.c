@@ -155,8 +155,11 @@ Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)
         (size > 0 && JFile_fread(self->file,
             (unsigned char *)UArray_bytes(ba), (size_t)size, 1) != 1)) {
         UArray_setSize_(ba, 0);
-        if (self->file->file != NULL)
-            JFile_closeAfterPersistenceFailure_(self->file, errno);
+        /*
+         * A short payload read contradicts the cached committed extent. Close
+         * the whole pair even if JFile_fread already closed one or both FILEs.
+         */
+        JFile_closeAfterPersistenceFailure_(self->file, errno);
         goto failed;
     }
 

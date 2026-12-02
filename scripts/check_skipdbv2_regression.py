@@ -3809,6 +3809,27 @@ if (
         "failed UDB header reads must clear payload bytes and invalidate public metadata"
     )
 
+payload_read_start = record_read_source.find(
+    "Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)"
+)
+payload_read_end = record_read_source.find("\\n}", payload_read_start)
+payload_read_body = (
+    record_read_source[payload_read_start:payload_read_end]
+    if payload_read_start >= 0 and payload_read_end > payload_read_start else ""
+)
+payload_short_read = payload_read_body.find("JFile_fread(self->file,")
+payload_short_read_close = payload_read_body.find(
+    "JFile_closeAfterPersistenceFailure_(self->file, errno);"
+)
+if (
+    not payload_read_body or payload_short_read < 0 or
+    payload_short_read_close < payload_short_read or
+    "if (self->file->file != NULL)" in payload_read_body
+):
+    raise SystemExit(
+        "UDB payload short reads must close the whole persistence pair unconditionally"
+    )
+
 record_write_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordWrite.c"
 ).read_text()
