@@ -2953,7 +2953,7 @@ assert "get_ap_mode_status(&is_ap_mode)" in nat_reload
 assert "aborting NAT helper reload because AP/router mode cannot be verified" in nat_reload
 assert "get_ap_mode()" not in nat_reload
 
-internet_state = c_function_body(wan_source, "notify_on_internet_state_changed(int has_internet, long elapsed)")
+internet_state = c_function_body(wan_source, "queue_internet_lost_action_from_policy(int *skip_hook)")
 assert "get_ap_mode_status(&is_ap_mode)" in internet_state
 assert "router Internet-loss actions suppressed because AP/router mode cannot be verified" in internet_state
 assert "get_ap_mode()" not in internet_state

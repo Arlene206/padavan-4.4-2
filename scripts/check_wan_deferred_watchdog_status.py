@@ -59,7 +59,7 @@ def require(condition, message):
         raise SystemExit("deferred WAN watchdog status contract: FAIL: " + message)
 
 
-notification = body(WAN, "notify_on_internet_state_changed(int has_internet, long elapsed)")
+notification = body(WAN, "queue_internet_lost_action_from_policy(int *skip_hook)")
 priority_write = "priority_status = wan_nvram_int_status("
 priority_key = '"modem_prio",'
 priority_gate = "if (priority_status != 0)"
@@ -74,8 +74,8 @@ require(write_pos < key_pos < gate_pos < log_pos < queue_pos,
         "automatic USB-WAN reconnect must be gated on checked modem-priority publication")
 require("nvram_set_int(\"modem_prio\"" not in notification,
         "modem reconnect priority must not use the unchecked direct NVRAM setter")
-require("break;" in notification[gate_pos:queue_pos],
-        "failed modem-priority publication must skip the automatic reconnect enqueue")
+require("return action_error;" in notification[gate_pos:queue_pos],
+        "failed modem-priority publication must abort before the automatic reconnect enqueue")
 
 priority_helper = body(WAN, "wan_nvram_int_status(const char *param_name, int value)")
 require("api_result = nvram_set_int(param_name, value);" in priority_helper
