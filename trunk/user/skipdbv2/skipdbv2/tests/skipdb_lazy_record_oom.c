@@ -5,12 +5,18 @@
 #include <stdlib.h>
 #include <unistd.h>
 
+static int fail_next_cursor_allocation;
 static int fail_next_record_allocation;
 
 void *__real_calloc(size_t count, size_t size);
 
 void *__wrap_calloc(size_t count, size_t size)
 {
+    if (fail_next_cursor_allocation && count == 1 &&
+        size == sizeof(SkipDBCursor)) {
+        fail_next_cursor_allocation = 0;
+        return NULL;
+    }
     if (fail_next_record_allocation && count == 1 &&
         size == sizeof(SkipDBRecord)) {
         fail_next_record_allocation = 0;
@@ -65,6 +71,17 @@ int main(void)
     SkipDB_close(db);
     if (SkipDB_isOpen(db) || !SkipDB_open(db) || !SkipDB_isOpen(db)) {
         fprintf(stderr, "database reopen failed\n");
+        goto done;
+    }
+
+    fail_next_cursor_allocation = 1;
+    record = SkipDB_list_first(db, Datum_FromCString_("alpha"), &cursor);
+    if (fail_next_cursor_allocation) {
+        fprintf(stderr, "cursor allocation fault was not reached\n");
+        goto done;
+    }
+    if (NULL != record || NULL != cursor || !SkipDB_isOpen(db)) {
+        fprintf(stderr, "cursor allocation failure changed database/read state\n");
         goto done;
     }
 

@@ -14,6 +14,8 @@ oom_test_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/skipdb_lazy_record
 assert "skipdb_lazy_record_oom_test" in cmake_source
 assert 'LINK_FLAGS "-Wl,--wrap=calloc"' in cmake_source
 assert "fail_next_record_allocation" in oom_test_source
+assert "fail_next_cursor_allocation" in oom_test_source
+assert "size == sizeof(SkipDBCursor)" in oom_test_source
 assert "if (SkipDB_isOpen(db))" in oom_test_source
 
 record_alloc_start = search_source.index("record = SkipDBRecord_newWithDB_(self);")
