@@ -67,11 +67,12 @@ def without_comments(source: str) -> str:
 def main() -> None:
     violations = []
     for root in ROOTS:
-        for path in sorted(root.rglob("*.c")):
-            source = without_comments(path.read_text())
-            for match in LEGACY_CALL.finditer(source):
-                line = source.count("\n", 0, match.start()) + 1
-                violations.append(f"{path}:{line}: use get_ap_mode_status()")
+        for pattern in ("*.c", "*.h"):
+            for path in sorted(root.rglob(pattern)):
+                source = without_comments(path.read_text())
+                for match in LEGACY_CALL.finditer(source):
+                    line = source.count("\n", 0, match.start()) + 1
+                    violations.append(f"{path}:{line}: use get_ap_mode_status()")
 
     assert not violations, (
         "Lossy get_ap_mode() call sites remain in first-party RC sources:\n"
