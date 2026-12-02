@@ -828,8 +828,8 @@ checks = {
         "empty-source move rejection did not survive recovery",
         "pread(fd, disk_payload, sizeof(payload)",
         "committed payload fixture did not reach the data file",
-        "short-read diagnostic: value=",
-        "truncated_size=%lld physical_size=%lld stat=%d",
+        "short payload read returned an empty value without closing the database",
+        "database remained open after a truncated committed payload",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDB.c": [
         '#include "UDBInternal.h"',
