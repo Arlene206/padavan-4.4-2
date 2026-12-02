@@ -87,9 +87,11 @@ for command in required_mounts:
 
 var_run_guard = normalized.index("required_dir 777 /var/run || exit 1")
 var_mount = normalized.index("required_mount -t tmpfs tmpfs /var -o size=$size_var || exit 1")
+watchdog_lock_provision = normalized.index(
+    "required_lock_file /var/run/watchdog.lock || exit 1")
 mdev_scan = normalized.index("mdev -s || exit 1")
-assert var_mount < var_run_guard < mdev_scan, (
-    "the mandatory PID/lock directory must be provisioned before device coldplug")
+assert var_mount < var_run_guard < watchdog_lock_provision < mdev_scan, (
+    "the root-owned watchdog singleton lock must be reserved before device coldplug")
 assert "mkdir -p -m 777 /var/run" not in normalized
 
 for path in ("/tmp/rc_notification", "/tmp/rc_action_incomplete",

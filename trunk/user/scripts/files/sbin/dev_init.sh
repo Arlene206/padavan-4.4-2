@@ -40,12 +40,12 @@ required_lock_file()
 	# noclobber makes creation exclusive; a pre-existing file or symlink is rejected.
 	if ! ( set -C; : > "$lock_path" ); then
 		umask "$lock_old_umask"
-		echo "dev_init: cannot exclusively create storage lock $lock_path" >&2
+		echo "dev_init: cannot exclusively create lock file $lock_path" >&2
 		return 1
 	fi
 	umask "$lock_old_umask"
 	if [ -L "$lock_path" ] || [ ! -f "$lock_path" ]; then
-		echo "dev_init: storage lock is not a regular file: $lock_path" >&2
+		echo "dev_init: lock path is not a regular file: $lock_path" >&2
 		return 1
 	fi
 	return 0
@@ -96,6 +96,9 @@ required_dir 700 /tmp/rc_action_incomplete || exit 1
 
 required_mount -t tmpfs tmpfs /var   -o size=$size_var || exit 1
 required_dir 777 /var/run || exit 1
+# /var/run is world-writable for legacy PID/lock users. Reserve the watchdog
+# singleton lock as root before mdev can launch any hotplug workers.
+required_lock_file /var/run/watchdog.lock || exit 1
 
 required_dir 755 /dev/pts || exit 1
 required_mount -t devpts devpts /dev/pts || exit 1

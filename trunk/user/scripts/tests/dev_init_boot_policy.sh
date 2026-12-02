@@ -83,6 +83,8 @@ required_lock_file "$tmpdir/aliyundrive-webdav.lock"
 [ "$(stat -c %a "$tmpdir/aliyundrive-webdav.lock")" = 600 ]
 required_lock_file "$tmpdir/optware-lifecycle.lock"
 [ "$(stat -c %a "$tmpdir/optware-lifecycle.lock")" = 600 ]
+required_lock_file "$tmpdir/watchdog.lock"
+[ "$(stat -c %a "$tmpdir/watchdog.lock")" = 600 ]
 [ "$(stat -c %a "$tmpdir/fs-module.lock")" = 600 ]
 [ "$(umask)" = "$saved_umask" ]
 [ -f "$tmpdir/mountpoint.lock" ] && [ ! -L "$tmpdir/mountpoint.lock" ]
@@ -145,4 +147,4 @@ if required_symlink /etc_ro/mdev.conf /etc/mdev.conf; then
 fi
 [ "$ln_calls" -eq 2 ] || exit 16
 
-echo "dev_init required mount/directory, mdev coldplug link, storage-fill gate and private lock provisioning policy: PASS"
+echo "dev_init required mounts/directories, pre-coldplug private locks, mdev link and storage-fill gates: PASS"
