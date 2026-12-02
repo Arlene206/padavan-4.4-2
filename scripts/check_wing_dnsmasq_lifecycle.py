@@ -108,7 +108,7 @@ assert start.count('if ! proxy "$1" "$_PROTO" 127.0.0.1 1080; then') == 1
 assert "return 1" in start
 
 wing_test = (ROOT / "trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh").read_text()
-assert wing_test.startswith("#!/bin/bash\\n")
+assert wing_test.startswith("#!/bin/bash\n")
 
 workflow = (ROOT / ".github/workflows/dnsmasq-lifecycle.yml").read_text()
 assert "bash -n trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh" in workflow
