@@ -1,70 +1,30 @@
-# Current handoff — 2026-12-02 (JFile inverse commit-stream fault coverage)
+# Current handoff — 2026-12-02 (JFile inverse test declaration order)
 
 ## Repository state
 
-- Parent main SHA for this test-only slice: `1446e14e2a0034432d46bf9115efc8935ca8c4c3`.
+- Parent main SHA for this C89-order correction: `4ba8ba9bdf2b5947642625f8b59f571d22b3037b`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only).
-- Main-only. No local checkout/toolchain; no local build/test is claimed.
+- Main-only. No local checkout/toolchain; no local compile/test is claimed.
 
-## Completed symmetric stream-pair fixes
+## Completed stream-pair fixes and regression work
 
-- `840c1ca448be2d52d9640c4c5084cce0fd550c64` made the two public JFile commit APIs fail closed with `EIO` on a one-sided journaling stream pair.
-- Exact-head checks for `840c1ca...`: SkipDBv2 #46942055794 PASS (Configure, all targets, CTest); NVRAM #46942055865 PASS; inventory #46942055674 PASS; handoff #46942055874 PASS; bounds #46942055942 PASS; signal/FD_SET #46942055801 PASS; NFQUEUE #46942055779 PASS; UDP receive #46942055672 PASS.
-- `1446e14e2a0034432d46bf9115efc8935ca8c4c3` extended the same consistency predicate to `JFile_needsSync()`, `JFile_logSize()`, and replay-if-needed. This closes the inverse failure where a data-stream error leaves the journal open but an empty journal was incorrectly reported as clean/size zero. Its exact-head Actions were not yet visible at the time of this checkpoint.
-- XY-C1 #46942055847 for production SHA `840c1ca...` was still running at the last reliable observation. Since `JFileJournal.c` is production input, L3 is not promoted until Build + TRX verification + artifact all pass on the same SHA. Existing L3 remains bound only to `4b109ad4e0f9735a41235686ad194a3846218088` (#46934381965); physical-router L4 is NOT VERIFIED.
-
-## Current regression expansion
-
-- Existing tests cover both commit APIs when the journal stream is missing and both state-query/replay helpers when the data stream is missing.
-- This slice adds the missing cross-check: when the data FILE is absent but the journal remains, exercise both commit entry points independently; both must close the orphaned journal with `EIO`, and reopening must preserve the last committed bytes.
-- The static checker now requires both inverse commit fault paths and their runner registration. It also fixes the prior test diagnostic's double-escaped newline.
-- Exact-head Actions for this test-only commit are pending; no local compiler execution is claimed.
+- `840c1ca448be2d52d9640c4c5084cce0fd550c64` added fail-closed commit API handling for one-sided journal/data streams; exact SkipDBv2, NVRAM, inventory, handoff, bounds, signal/FD_SET, NFQUEUE and UDP checks passed.
+- `1446e14e2a0034432d46bf9115efc8935ca8c4c3` extended the consistency rule to dirty-state, journal-size and replay-if-needed queries for either missing stream.
+- `4ba8ba9bdf2b5947642625f8b59f571d22b3037b` added inverse missing-data coverage for both commit APIs and corrected the double-escaped newline in the earlier journal-loss diagnostic.
+- Static review found the newly added test helper was defined after the wrapper that calls it. The C89-compatible correction moves the helper before its first use and adds a source-contract ordering assertion. This must not be represented as a verified compiler result until exact-head Actions pass.
+- Exact-head check runs for `4ba8ba9...` were not visible at the last poll. Firmware L3 remains only the earlier proven SHA `4b109ad4e0f9735a41235686ad194a3846218088` (#46934381965 Build/TRX/artifact PASS); physical-router L4 is NOT VERIFIED. XY-C1 #46942055847 for `840c1...` was still in progress at last check; poll it.
 
 ## Next task
 
-1. Inspect exact-head SkipDBv2 contract, Configure/build/CTest and dependent workflows for `1446e14...` plus this test follow-up; repair genuine failures from job logs.
-2. Poll XY-C1 #46942055847 and record Build/TRX/artifact results for its exact production SHA. Do not assign L3 unless all three pass on that SHA.
-3. Continue the next evidence-backed UDB/JFile persistence invariant, preserving direct-reopen semantics, parent-stream reconciliation, durable commit markers and O(1) PID lookup.
+1. Inspect exact-head SkipDBv2 Configure/build/CTest and its static source contract; fix any observed compiler or test failure.
+2. Check the production-source XY-C1 #46942055847 Build, TRX and artifact outcome on its exact SHA.
+3. Continue with one new evidence-backed JFile/UDB invariant only after the stream-pair changes pass; preserve direct-reopen behavior, parent-stream reconciliation, durable markers and O(1) PID lookup.
 
 ## Commit protocol
 
-- Re-fetch main before tree creation and before expected-SHA ref update. Create every changed blob, one complete tree and one commit with the observed parent; update only main with `force:false` and exact `expected_sha`.
+- Re-fetch main before tree creation and before expected-SHA ref update; use one complete tree and commit, update main with `force:false` and exact `expected_sha`.
 - If main moves, rebuild on the new parent. Never force-push, create branches/PRs, or touch the frozen backup.
-- PENDING is not PASS.
-
-# Current handoff — 2026-12-02 (UDB journal-stream health regression)
-
-## Repository state
-
-- Parent main SHA for this small test diagnostic correction: `129cb04764d64b934fbef6e1101f4ace73789ebc`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged).
-- Main-only. No local checkout or toolchain is available; do not claim local test execution.
-
-## Closed switch WAN-readiness work
-
-- Production SHA `4b109ad4e0f9735a41235686ad194a3846218088` passed exact XY-C1 Build, TRX verification and artifact upload in #46934381965. L3 VERIFIED on this SHA only; physical-router L4 NOT VERIFIED.
-- Checker-only SHA `70c11390c3a3a4c5ba8a34cb6e3bbeae4c1b30ed`: Process lifecycle #46935476987, WAN route #46935476968, handoff #46935476990, workflow-size #46935476995, bounds #46935477019, UDP #46935477026, signal/FD_SET #46935477001 and NFQUEUE #46935477005 PASS. XY-C1 was host-only; Build/TRX/artifact steps were skipped because no production input changed.
-
-## Active UDB journal-stream regression
-
-- Existing `UDB_streamsOpen_()` checks `ferror()` on the commit marker, index data/journal and records data/journal FILEs. Prior parent-lifecycle regression fault-injected marker and records data streams, but did not individually exercise the two journal FILE error indicators.
-- Commit `129cb04764d64b934fbef6e1101f4ace73789ebc` adds a shared fault-injection helper to `udb_index_read_fail_closed.c`. It closes each journal descriptor while retaining the FILE object, triggers a stdio read error, verifies the parent closes every persistence stream, then reopens and verifies the committed record remains.
-- A tiny follow-up fixes diagnostic newline escaping in the new helper before CI compile. Exact-head SkipDBv2 regression is pending; no local compile is claimed.
-
-## Active task
-
-1. Inspect exact-head SkipDBv2 Linux regression, NVRAM transaction boundary, handoff and inventory results. If the new stream-fault test fails, use its log to diagnose the fixture or parent reconciliation.
-2. After it passes, continue one new evidence-backed UDB/JFile persistence boundary; do not repeat closed parent-stream, fullSync durability, dirty-queue OOM or binary-prefix fixes without new evidence.
-3. Preserve direct-reopen semantics and O(1) PID-index lookup. Keep hardware L4 unverified.
-
-## Implementation protocol
-
-- Create all changed blobs, one complete Git tree and one commit on the observed parent; update only `main` with `force:false` and `expected_sha`.
-- Re-fetch main before every write. If it moves, rebuild on the new head. Never force-push or modify the frozen backup.
-- Exact-head CI only: PENDING is not PASS.
-
-
----
+- PENDING is not PASS; no local test is claimed.
 
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
 

@@ -1,3 +1,11 @@
+## 2026-12-02 — Keep the inverse JFile test helper C89-visible
+
+- Static review found the new `test_missing_data_commit_fails_closed_()` helper appeared after `test_missing_journal_commit_methods_fail_closed()`, its first caller. In GNU89/C89 this risks an implicit non-static declaration followed by a conflicting static definition.
+- Moved the helper before its wrapper and added a source-contract ordering assertion so future refactors keep the definition visible before use.
+- Parent `4ba8ba9bdf2b5947642625f8b59f571d22b3037b`; no local compilation was available. Exact-head Actions for the preceding test commit were not visible at the last poll; do not claim compile success until the current SHA's SkipDBv2 workflow completes.
+
+---
+
 ## 2026-12-02 — Exercise commit APIs with a missing data stream
 
 - Extended the stream-pair regression to complement the existing missing-journal path: detach/close the data FILE while the journal remains open, invoke each public commit API independently, require both streams closed with `EIO`, then reopen and verify the prior committed payload remains intact.

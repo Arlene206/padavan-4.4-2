@@ -4548,6 +4548,13 @@ if (
     "test_missing_data_commit_fails_closed_(0)" not in journal_test
 ):
     raise SystemExit("JFile commit APIs must fail closed when the journal stream pair is incomplete")
+if (
+    journal_test.find("static int test_missing_data_commit_fails_closed_(int use_file_commit)") >
+    journal_test.find("static int test_missing_journal_commit_methods_fail_closed(void)")
+):
+    raise SystemExit("JFile inverse-stream regression must be declared before its first call")
+#
+    raise SystemExit("JFile commit APIs must fail closed when the journal stream pair is incomplete")
 write_if_needed_start = jfile_journal_source.find(
     "void JFile_writeLogToFileIfNeeded(JFile *self)"
 )
