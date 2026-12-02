@@ -788,7 +788,7 @@ logger_compact = compact(logger_restart)
 logger_read = logger_compact.index('log_remote_api_result = nvram_get_checked("log_ipaddr", &log_remote_nvram_value);')
 logger_classify = logger_compact.index("rc_logger_nvram_address_status(", logger_read)
 logger_defer = logger_compact.index("rc_logger_remote_start_deferred(", logger_classify)
-logger_restart_gate = logger_compact.index("if(log_remote)", logger_defer)
+logger_restart_gate = logger_compact.index("if (log_remote)", logger_defer)
 assert logger_read < logger_classify < logger_defer < logger_restart_gate
 assert "log_remote = nvram_invmatch(" not in logger_restart
 assert "restart_status = rc_first_service_start_status(" in logger_compact
