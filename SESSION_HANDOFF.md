@@ -2,21 +2,23 @@
 
 ## Current repository state
 
-- Parent main for the active stale-payload read guard: `2cd215de301b1e098eb07576af613d14e5ef4134`.
+- Parent main for the active UDB rejected-header cache invalidation slice: `4bccb49bd1c5660bcdddbbfa0b6d04a16e75276d`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- UDB public header/data/cursor APIs validate physical record boundaries; payload reads reject tombstones. Tail truncation requires an exact boundary, an all-empty discarded suffix, no dangling free-list pointer and a clean journal. Low-level relocation validates geometry, requires a NORMAL source and a prepared journal.
-- Exact `2cd215d`: SkipDBv2 source contracts, Configure, full build and CTest 59/59 PASS; NVRAM boundary audit PASS; AI handoff, Process, 802.1x and MiniUPnP select/NFQUEUE/UDP PASS.
-- Exact `2cd215d` XY-C1 firmware validation #46833991917 was still building at last poll (Build XY-C1 in progress; TRX verification and artifact upload pending). L3 is NOT VERIFIED until all same-SHA Build/TRX/artifact steps pass; L4 remains NOT VERIFIED.
-- New API audit found public `UDBRecord_readDatum()` returns an empty Datum on an invalid offset but retained bytes from a previous successful read in the caller-owned `UDBRecord.data` buffer. Failed reads now clear that buffer while closed streams remain non-mutating; regression added.
+- Public UDB header/data/cursor paths validate persisted physical boundaries; payload reads reject tombstones and clear stale bytes on read failures. Tail truncation requires an exact boundary, all-empty suffix, safe free-list pointer and clean journal. Relocation validates geometry, requires a NORMAL source and prepared journal. PID-index lookups retain their O(1) trusted path.
+- Exact `4bccb49`: SkipDBv2 source contracts, Configure, full build and CTest 59/59 PASS; NVRAM #46835086245, AI handoff #46835086604, Process #46835086461, 802.1x #46835086412, and MiniUPnP select/NFQUEUE/UDP #46835086243/#46835086321/#46835086580 PASS.
+- Exact `4bccb49` XY-C1 workflow #46835086241 remains IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are PENDING. Firmware L3 is NOT VERIFIED; hardware L4 remains NOT VERIFIED.
+- Follow-up audit found public and trusted header readers could retain an earlier payload after a failed boundary/extent read; public readDatum could also retain stale cached PID/size. This slice clears stale bytes and invalidates metadata without mutating state when streams are closed/unavailable.
 
-## Active task — verify failed-read buffer clearing
+## Active task — verify rejected-header cache invalidation
 
 1. Require exact-head SkipDBv2 source contracts, Configure, full build and CTest 59/59.
-2. Confirm an invalid payload-interior lookup returns no Datum and clears the prior cached payload, while a closed stream preserves its cached state.
-3. Poll exact-SHA XY-C1 Build, TRX and artifact. L3/L4 remain unverified absent full evidence.
-4. Continue bounded UDB persistence/API audit without weakening O(1) PID-index reads.
+2. Confirm failed public payload/header boundary reads and trusted truncated-header reads clear cached bytes and reset public metadata; closed streams remain non-mutating.
+3. Poll exact-SHA XY-C1 Build, TRX and artifact separately. Do not claim L3/L4 without full evidence.
+4. Continue bounded public UDB mutator/persistence review while preserving O(1) PID-index reads.
 
 ## Cross-session execution mandate
+
+
 
 - One logical slice per complete Git tree and one commit. Fetch current main SHA/tree immediately before writing; create one commit using that exact parent; move main once with force:false and matching expected_sha. Never force-push or change the frozen backup.
 - Continue independent work while Actions are pending. Record the actual exact-SHA job conclusions, including host test vs target Build/TRX/artifact, before handoff.

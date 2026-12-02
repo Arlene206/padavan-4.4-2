@@ -859,7 +859,11 @@ checks = {
         "test_index_read_eof_closes_database",
         "UDB index EOF was mistaken for a missing PID",
         "UDBRecord_readDatum returned payload from a forged interior header",
-        "failed boundary read retained stale record payload",
+        "failed boundary read retained stale record state",
+        "failed public header read retained stale record payload",
+        "failed known-position header read retained stale record payload",
+        "UDBRecord_readHeaderAtKnownPosition_(clone)",
+        '#include "UDBRecordInternal.h"',
         "test_record_lookup_closes_on_corrupt_chain",
         "corrupt record chain left record data/journal streams open",
         "test_first_empty_pointer_rejects_payload_header",
@@ -3636,6 +3640,52 @@ if udb_write_source.count("UDBRecords_recordAtKnownPosition_(self->records, old_
     raise SystemExit("PID-indexed update lookups must retain the O(1) trusted position path")
 if record_read_source.count("UDBRecord_payloadFitsFile_(") != 4:
     raise SystemExit("UDB record extents are not centralized")
+
+clear_helper_pos = record_read_source.find(
+    "static void UDBRecord_clearPayload_(UDBRecord *self)"
+)
+known_header_start = record_read_source.find(
+    "int UDBRecord_readHeaderAtKnownPosition_(UDBRecord *self)"
+)
+known_header_end = record_read_source.find(
+    "\nint UDBRecord_readHeader(UDBRecord *self)", known_header_start
+)
+known_header_body = (
+    record_read_source[known_header_start:known_header_end]
+    if known_header_start >= 0 and known_header_end > known_header_start else ""
+)
+public_header_start = record_read_source.find(
+    "int UDBRecord_readHeader(UDBRecord *self)"
+)
+public_header_end = record_read_source.find(
+    "\nDatum UDBRecord_readDatumAtKnownPosition_", public_header_start
+)
+public_header_body = (
+    record_read_source[public_header_start:public_header_end]
+    if public_header_start >= 0 and public_header_end > public_header_start else ""
+)
+public_datum_start = record_read_source.find(
+    "Datum UDBRecord_readDatum(UDBRecord *self)"
+)
+public_datum_end = record_read_source.find("\n}", public_datum_start)
+public_datum_body = (
+    record_read_source[public_datum_start:public_datum_end]
+    if public_datum_start >= 0 and public_datum_end > public_datum_start else ""
+)
+if (
+    min(clear_helper_pos, known_header_start, known_header_end,
+        public_header_start, public_header_end, public_datum_start,
+        public_datum_end) < 0 or
+    clear_helper_pos > known_header_start or
+    known_header_body.count("UDBRecord_clearPayload_(self)") != 2 or
+    public_header_body.count("UDBRecord_clearPayload_(self)") != 1 or
+    public_datum_body.count("UDBRecord_clearPayload_(self)") != 2 or
+    public_datum_body.find("UDBRecord_clearPayload_(self)") >
+        public_datum_body.find("self->header.tag = RECORD_TAG_EMPTY")
+):
+    raise SystemExit(
+        "failed UDB header reads must clear payload bytes and invalidate public metadata"
+    )
 
 records_free_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordsFreeList.c"

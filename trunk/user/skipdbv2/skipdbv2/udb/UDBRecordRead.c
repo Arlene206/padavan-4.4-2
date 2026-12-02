@@ -16,6 +16,13 @@ static int UDBRecord_payloadFitsFile_(UDBRecord *self, size_t file_size, PID_TYP
     return payload_size <= file_size - self->pos - sizeof(UDBRecordHeader);
 }
 
+/* Clear retained bytes whenever a readable record no longer has valid payload data. */
+static void UDBRecord_clearPayload_(UDBRecord *self)
+{
+    if (self != NULL && self->data != NULL)
+        UArray_setSize_(self->data, 0);
+}
+
 int UDBRecord_readHeaderAtKnownPosition_(UDBRecord *self)
 {
     int objectsRead;
@@ -27,6 +34,7 @@ int UDBRecord_readHeaderAtKnownPosition_(UDBRecord *self)
 
     file_size = (size_t)self->file->maxPos;
     if (!UDBRecord_payloadFitsFile_(self, file_size, 0)) {
+        UDBRecord_clearPayload_(self);
         self->header.tag = RECORD_TAG_EMPTY;
         self->header.pid = 0;
         self->header.size = 0;
@@ -43,6 +51,7 @@ int UDBRecord_readHeaderAtKnownPosition_(UDBRecord *self)
          self->header.tag != RECORD_TAG_EMPTY) ||
         self->header.pid == 0 ||
         !UDBRecord_payloadFitsFile_(self, file_size, self->header.size)) {
+        UDBRecord_clearPayload_(self);
         self->header.tag = RECORD_TAG_EMPTY;
         self->header.pid = 0;
         self->header.size = 0;
@@ -50,17 +59,6 @@ int UDBRecord_readHeaderAtKnownPosition_(UDBRecord *self)
     }
 
     return 1;
-}
-
-/*
- * Public record structs may contain arbitrary caller-supplied offsets. Prove
- * that the offset is a physical row boundary before exposing its header.
- * Internal cursor/index callers use the private constant-time reader above.
- */
-static void UDBRecord_clearPayload_(UDBRecord *self)
-{
-    if (self != NULL && self->data != NULL)
-        UArray_setSize_(self->data, 0);
 }
 
 int UDBRecord_readHeader(UDBRecord *self)
@@ -73,6 +71,7 @@ int UDBRecord_readHeader(UDBRecord *self)
 
     if (!UDBRecord_headerAtBoundary_(self->file, self->pos,
                                      &persisted_header)) {
+        UDBRecord_clearPayload_(self);
         self->header.tag = RECORD_TAG_EMPTY;
         self->header.pid = 0;
         self->header.size = 0;
@@ -165,6 +164,9 @@ Datum UDBRecord_readDatum(UDBRecord *self)
         return d;
     if (!UDBRecord_headerAtBoundary_(self->file, self->pos, &persisted_header)) {
         UDBRecord_clearPayload_(self);
+        self->header.tag = RECORD_TAG_EMPTY;
+        self->header.pid = 0;
+        self->header.size = 0;
         return d;
     }
 

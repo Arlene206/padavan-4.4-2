@@ -1,4 +1,5 @@
 #include "UDB.h"
+#include "UDBRecordInternal.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -1036,8 +1037,8 @@ int main(void)
     }
 
     /*
-     * A failed public lookup must not leave a previous row's payload in the
-     * caller-owned record buffer. Closed streams still preserve cached state.
+     * Failed public and trusted header reads must not leave a prior row's
+     * cached payload or metadata visible through the caller-owned record.
      */
     clone = UDBRecord_clone(record);
     if (NULL == clone) {
@@ -1048,10 +1049,48 @@ int main(void)
         saved_pos + sizeof(UDBRecordHeader) + (PID_TYPE)1);
     restored = UDBRecord_readDatum(clone);
     if (restored.data != NULL || restored.size != 0 ||
-        NULL == clone->data || clone->data->size != 0 || !UDB_isOpen(db)) {
-        fprintf(stderr, "failed boundary read retained stale record payload\n");
+        NULL == clone->data || clone->data->size != 0 ||
+        !UDBRecord_isEmpty(clone) || UDBRecord_pid(clone) != 0 ||
+        UDBRecord_size(clone) != 0 || !UDB_isOpen(db)) {
+        fprintf(stderr, "failed boundary read retained stale record state\n");
         goto done;
     }
+
+    /* A public failed header read must invalidate a repopulated payload too. */
+    UDBRecord_setPos_(clone, saved_pos);
+    restored = UDBRecord_readDatum(clone);
+    if (restored.data == NULL || restored.size != sizeof(payload) ||
+        clone->data == NULL || clone->data->size != sizeof(payload)) {
+        fprintf(stderr, "unable to repopulate payload for failed-header regression\n");
+        goto done;
+    }
+    UDBRecord_setPos_(clone,
+        saved_pos + sizeof(UDBRecordHeader) + (PID_TYPE)1);
+    if (UDBRecord_readHeader(clone) || !UDBRecord_isEmpty(clone) ||
+        UDBRecord_pid(clone) != 0 || UDBRecord_size(clone) != 0 ||
+        clone->data == NULL || clone->data->size != 0 || !UDB_isOpen(db)) {
+        fprintf(stderr, "failed public header read retained stale record payload\n");
+        goto done;
+    }
+
+    /* Exercise the trusted header reader's short-extent rejection path. */
+    UDBRecord_setPos_(clone, saved_pos);
+    restored = UDBRecord_readDatum(clone);
+    if (restored.data == NULL || restored.size != sizeof(payload) ||
+        clone->data == NULL || clone->data->size != sizeof(payload)) {
+        fprintf(stderr, "unable to repopulate payload for truncated-header regression\n");
+        goto done;
+    }
+    UDBRecord_setPos_(clone,
+        (PID_TYPE)db->records->file->maxPos - (PID_TYPE)1);
+    if (UDBRecord_readHeaderAtKnownPosition_(clone) ||
+        !UDBRecord_isEmpty(clone) || UDBRecord_pid(clone) != 0 ||
+        UDBRecord_size(clone) != 0 || clone->data == NULL ||
+        clone->data->size != 0 || !UDB_isOpen(db)) {
+        fprintf(stderr, "failed known-position header read retained stale record payload\n");
+        goto done;
+    }
+
     UDBRecord_free(clone);
     clone = NULL;
 

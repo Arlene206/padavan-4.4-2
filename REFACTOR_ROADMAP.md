@@ -1,8 +1,8 @@
 ## 2026-12-02 — Harden public UDB record and free-list trust boundaries
 
-- Public header/data/cursor APIs validate persisted boundaries; payload reads reject tombstones and clear stale buffers on failed reads. Tail truncation requires an exact boundary, all-empty suffix, safe free-list pointer and clean journal; relocation requires valid geometry, a NORMAL source and prepared journal.
-- Exact `2cd215d`: SkipDBv2 full build + CTest 59/59, NVRAM, AI, Process, 802.1x and MiniUPnP checks PASS. XY-C1 firmware Build was still running; TRX/artifact pending, so no L3 claim. L4 NOT VERIFIED.
-- Failed public-read buffer clearing and its populated-buffer regression are committed below for exact-head validation.
+- Public header/data/cursor APIs validate persisted boundaries; payload reads reject tombstones, clear stale payloads and invalidate rejected public metadata. Tail truncation requires an exact boundary, all-empty suffix, safe free-list pointer and clean journal; relocation requires valid geometry, a NORMAL source and prepared journal. PID-index lookups remain O(1).
+- Exact `4bccb49`: SkipDBv2 source contracts, Configure, full build and CTest 59/59 PASS; NVRAM, AI handoff, Process, 802.1x and MiniUPnP select/NFQUEUE/UDP PASS. XY-C1 #46835086241 was still in Build; TRX/artifact pending, no L3 claim. L4 NOT VERIFIED.
+- Follow-up source/test/checker slice for failed public/trusted header-read cache invalidation is committed for exact-head validation.
 
 ---
 

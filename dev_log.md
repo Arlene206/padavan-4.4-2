@@ -1,3 +1,13 @@
+## 2026-12-02 — Clear stale UDB metadata on rejected header reads
+
+- Parent main SHA: `4bccb49bd1c5660bcdddbbfa0b6d04a16e75276d`; failed payload-buffer clearing landed in that parent.
+- Public `UDBRecord_readHeader()` and the trusted known-position header reader reset invalid headers without clearing an earlier payload retained in the caller-owned buffer. The public `UDBRecord_readDatum()` boundary-rejection path also retained stale cached PID/size metadata.
+- Clear payload bytes on readable header-extent/boundary failures and invalidate public metadata on an externally supplied non-boundary position. Closed/unavailable streams still return before mutation.
+- Regression repopulates a real payload before each failed public data/header and trusted truncated-header read; it requires empty bytes and invalid metadata. PID-index internal lookups remain O(1).
+- Exact-head validation is pending. No L3/L4 claim.
+
+---
+
 ## 2026-12-02 — Clear stale payload buffers after failed record reads
 
 - Parent main SHA: `2cd215de301b1e098eb07576af613d14e5ef4134`; tombstoned-source relocation guard committed as `2cd215de301b1e098eb07576af613d14e5ef4134`.
