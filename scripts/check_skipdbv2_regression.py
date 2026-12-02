@@ -70,6 +70,7 @@ checks = {
         "if (!UDB_transactionPersistenceEnabled_(self))",
         "coordinated transactions require journaling and full sync on both files",
         "int UDB_streamsOpen_(UDB *self)",
+        "self->commitMarker.file != NULL",
         "static int UDB_validateIndexRecordBindings_(UDB *self)",
         "UDBIndex_posForPid_(self->index, row_pid)",
         "if (row_pid > self->index->maxPid)",
@@ -8444,6 +8445,8 @@ for needle in (
     "UDB_removeAt_(db, empty_pid)",
     "UDB_commitTransaction(db)",
     "UDB_commitTransaction left a stale parent after records I/O failure",
+    "UDBCommitMarker_close(&db->commitMarker)",
+    "UDB status accepted a missing commit-marker stream",
     "missing PID lookup left a stale parent after records I/O failure",
     "UDB parent status reconciles failed sub-object streams and recovers: PASS",
 ):

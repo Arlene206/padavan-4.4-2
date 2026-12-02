@@ -494,6 +494,30 @@ int main(void)
         goto done;
     }
 
+    /*
+     * The commit marker is part of the coordinated persistence unit too.
+     * Losing its FILE must make the parent report closed, even if both data
+     * and journal pairs are still healthy.
+     */
+    UDBCommitMarker_close(&db->commitMarker);
+    if (db->commitMarker.file != NULL || !db->isOpen ||
+        db->index->file->file == NULL || db->records->file->file == NULL) {
+        fprintf(stderr, "commit-marker fault did not isolate the marker stream\n");
+        goto done;
+    }
+    if (UDB_isOpen(db) || db->isOpen ||
+        db->index->file->file != NULL || db->index->file->log != NULL ||
+        db->records->file->file != NULL || db->records->file->log != NULL ||
+        db->commitMarker.file != NULL) {
+        fprintf(stderr, "UDB status accepted a missing commit-marker stream\n");
+        goto done;
+    }
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "database did not recover after commit-marker stream reconciliation\n");
+        goto done;
+    }
+
     result = EXIT_SUCCESS;
     puts("UDB parent status reconciles failed sub-object streams and recovers: PASS");
 

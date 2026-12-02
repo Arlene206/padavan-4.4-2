@@ -21,6 +21,7 @@ static int UDB_transactionPersistenceEnabled_(UDB *self)
 int UDB_streamsOpen_(UDB *self)
 {
 	return UDB_transactionPersistenceEnabled_(self) &&
+		self->commitMarker.file != NULL &&
 		self->index->file->file != NULL && self->index->file->log != NULL &&
 		self->records->file->file != NULL && self->records->file->log != NULL;
 }
