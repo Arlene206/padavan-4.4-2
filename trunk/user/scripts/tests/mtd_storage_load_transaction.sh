@@ -213,8 +213,8 @@ for scratch in "$sandbox/etc"/.storage.load.* "$sandbox/etc"/.storage.load-backu
 	[ ! -e "$scratch" ] || { echo "successful load left scratch data: $scratch" >&2; exit 1; }
 done
 [ -s "$BZCAT_LOG" ] || { echo "MTD load did not read the selected partition" >&2; exit 1; }
-grep -Fqx '$sandbox/mtdblock100' "$BZCAT_LOG" || { echo "MTD index >=100 was truncated: $(cat "$BZCAT_LOG")" >&2; exit 1; }
-if grep -Fqx '$sandbox/mtdblock10' "$BZCAT_LOG"; then
+grep -Fqx "$sandbox/mtdblock100" "$BZCAT_LOG" || { echo "MTD index >=100 was truncated: $(cat "$BZCAT_LOG")" >&2; exit 1; }
+if grep -Fqx "$sandbox/mtdblock10" "$BZCAT_LOG"; then
 	echo "MTD load selected truncated /dev/mtdblock10" >&2
 	exit 1
 fi
