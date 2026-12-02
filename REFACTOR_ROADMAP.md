@@ -1,10 +1,9 @@
 ## 2026-12-02 — Harden public UDB record and free-list trust boundaries
 
-- Public record header/data/cursor entry points validate persisted physical boundaries; the public free-list accessor validates its exposed in-memory cache. Raw known-position helpers remain private so PID-index lookups stay O(1).
-- Compaction validates the public cache once per bounded time slice and uses a private fast helper inside the loop. Regression covers header-shaped payload offsets, direct cache forgeries, and compaction preflight.
-- Exact SkipDBv2 #46829646909 on `6196f336`: checker/build PASS, CTest 59/59 PASS. Compaction-specific cache assertion is newly added and pending exact-head CI.
-- Current AI handoff contract failure #46829950126 was documentation-only: `REFACTOR_ROADMAP.md` measured 131,351 UTF-8 bytes, 279 bytes over the 131,072-byte limit. This consolidated checkpoint replaces four redundant top entries and restores size headroom.
-- L3/L4 are not inferred from host regression; exact-SHA XY-C1 Build/TRX/artifact evidence is required for L3, and hardware L4 remains NOT VERIFIED.
+- Public header/data/cursor APIs validate persisted physical boundaries; public and private data readers now reject tombstones and clear stale payload buffers.
+- Public free-list lookup validates mutable `firstEmptyPos`; compaction validates once per bounded slice and uses a private fast helper in the loop. Regression covers payload-shaped offsets, direct cache forgeries, compaction entry, and post-removal reads.
+- Exact `1cd7433`: SkipDBv2 full build + CTest 59/59 PASS; AI handoff, NVRAM, Process, 802.1x and MiniUPnP checks PASS. XY-C1 host-only PASS; firmware build/TRX/artifact steps skipped, so no L3 claim. L4 NOT VERIFIED.
+- Current tombstone-read source/test/checker change awaits exact-head validation.
 
 ---
 

@@ -95,6 +95,13 @@ Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)
     old_max = self->file->maxPos;
     if (!UDBRecord_readHeaderAtKnownPosition_(self))
         goto failed;
+    if (self->header.tag != RECORD_TAG_NORMAL) {
+        if (self->data)
+            UArray_setSize_(self->data, 0);
+        self->file->pos = old_pos;
+        self->file->maxPos = old_max;
+        return d;
+    }
 
     /* Payload boundaries must come from the persisted, validated header. */
     size = self->header.size;
@@ -149,6 +156,13 @@ Datum UDBRecord_readDatum(UDBRecord *self)
     if (NULL == self || NULL == self->file || NULL == self->file->file ||
         !UDBRecord_headerAtBoundary_(self->file, self->pos, &persisted_header))
         return d;
+
+    self->header = persisted_header;
+    if (persisted_header.tag != RECORD_TAG_NORMAL) {
+        if (self->data)
+            UArray_setSize_(self->data, 0);
+        return d;
+    }
 
     return UDBRecord_readDatumAtKnownPosition_(self);
 }

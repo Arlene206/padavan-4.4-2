@@ -894,6 +894,7 @@ checks = {
         "truncated record header was accepted",
         "removal accepted a truncated record position",
         "record tombstone did not preserve persisted PID/extent",
+        "UDBRecord_readDatum exposed a tombstoned payload",
         "UDBRecord_setPosToEnd(NULL);",
         "UDBRecord_pos(NULL) != 0",
         "UDBRecord_show(NULL);",
@@ -7375,6 +7376,26 @@ if (
     "self->header = persisted_header;" not in public_header_body
 ):
     raise SystemExit("public UDBRecord_readHeader must validate the physical record chain")
+known_datum_start = udb_record_read.find(
+    "Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)"
+)
+public_datum_start = udb_record_read.find(
+    "Datum UDBRecord_readDatum(UDBRecord *self)", known_datum_start
+)
+known_datum_body = (
+    udb_record_read[known_datum_start:public_datum_start]
+    if known_datum_start >= 0 and public_datum_start > known_datum_start else ""
+)
+public_datum_body = (
+    udb_record_read[public_datum_start:]
+    if public_datum_start >= 0 else ""
+)
+if (
+    "self->header.tag != RECORD_TAG_NORMAL" not in known_datum_body or
+    "persisted_header.tag != RECORD_TAG_NORMAL" not in public_datum_body or
+    "self->header = persisted_header;" not in public_datum_body
+):
+    raise SystemExit("record payload readers must not expose tombstoned data")
 if udb_record_move.count("UDBRecord_readHeaderAtKnownPosition_(&probe)") != 2:
     raise SystemExit("physical-boundary scanner must use the private raw header reader")
 if udb_record_cursor.count("UDBRecord_readHeaderAtKnownPosition_(") != 2:

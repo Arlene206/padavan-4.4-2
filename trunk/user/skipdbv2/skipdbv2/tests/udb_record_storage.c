@@ -1415,6 +1415,15 @@ int main(void)
         goto done;
     }
 
+    restored = UDBRecord_readDatum(record);
+    if (restored.data != NULL || restored.size != 0 ||
+        !UDBRecord_isEmpty(record) ||
+        (record->data && UArray_size(record->data) != 0) ||
+        !UDB_isOpen(db)) {
+        fprintf(stderr, "UDBRecord_readDatum exposed a tombstoned payload\n");
+        goto done;
+    }
+
     /*
      * UDBRecords record cursors are scoped to one JFile. A foreign record
      * must never be interpreted at the same byte offset in this database,

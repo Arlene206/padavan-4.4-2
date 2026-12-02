@@ -1,3 +1,14 @@
+## 2026-12-02 — Reject payload reads from tombstoned UDB records
+
+- Parent main SHA: `1cd7433ea07dbe8b3ef12328714ce076075b1fd8`; free-list-cache/compaction work is committed in `f32f4f4` and `1cd7433`.
+- API audit found both public `UDBRecord_readDatum()` and its private known-position reader could return old payload bytes after a row was marked `RECORD_TAG_EMPTY`.
+- Both readers now reject tombstones and clear a retained payload buffer. The public path also refreshes the cached header from persisted metadata before returning.
+- Regression retains a record object and populated buffer across removal, then requires an empty Datum, EMPTY cached header, zero cached-buffer length, and an open DB.
+- Exact predecessor `1cd7433`: SkipDBv2 #46830461260 PASS (full build, CTest 59/59); AI handoff #46830460511 PASS; NVRAM #46830461303 PASS; Process #46830460504 PASS; 802.1x #46830460520 PASS; MiniUPnP select/NFQUEUE/UDP #46830460497/#46830460488/#46830460459 PASS. XY-C1 #46830460537 was host-only PASS; firmware build, TRX verification and artifact upload were skipped, so L3 is NOT VERIFIED. Hardware L4 is NOT VERIFIED.
+- This tombstone fix requires new exact-head SkipDBv2 and documentation validation.
+
+---
+
 ## 2026-12-02 — Add compaction preflight regression and restore roadmap size headroom
 
 - Parent main SHA: `1bf634c161754f496abe458ea9bba0672a77a424`; public free-list cache implementation is in `f32f4f4f9f55995b9c449a9ca61f520d422a597f`.
