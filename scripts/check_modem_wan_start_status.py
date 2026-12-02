@@ -147,6 +147,11 @@ def compact(source: str) -> str:
 
 ras_credential_writer = compact(body(USB_SOURCE, "write_pppd_ras_credential("))
 ras_conf_writer = compact(body(USB_SOURCE, "write_pppd_ras_conf("))
+mtu_reader = compact(body(USB_SOURCE, "get_modem_mtu_status(int *mtu)"))
+assert 'nvram_get_checked("modem_mtu",&stored_value)' in mtu_reader
+assert "modem_wan_mtu_read_status(api_result,saved_errno,stored_value,mtu)" in mtu_reader
+assert 'nvram_safe_get_int("modem_mtu"' not in USB_SOURCE
+assert "test_modem_mtu_read_preserves_defaults_and_backend_errors();" in WAN_TEST
 ras_launch = compact(body(USB_SOURCE, "launch_wan_modem_ras(int unit)"))
 assert '#include "ppp_option_value_policy.h"' in USB_SOURCE
 assert "ppp_option_value_escape(value, encoded, encoded_size)" in ras_credential_writer
@@ -187,6 +192,10 @@ assert ras_conf_compact.index("if(snapshot_status!=0)") < ras_conf_compact.index
 assert ras_conf_compact.index("if(modem_type_status!=0)") < ras_conf_compact.index("ppp_options_file_open(call_path)")
 assert "if (snapshot_status != 0)" in ras_conf_writer
 assert "if (modem_type_status != 0)" in ras_conf_writer
+assert "mtu_status = get_modem_mtu_status(&modem_mtu);" in ras_conf_writer
+assert "if (mtu_status != 0)" in ras_conf_writer
+assert "modem_mtu" in ras_conf_writer
+assert ras_conf_writer.index("get_modem_mtu_status(&modem_mtu)") < ras_conf_writer.index("ppp_options_file_open(call_path)")
 assert ras_conf_compact.index("rc_wan_nvram_copy_snapshot(") < ras_conf_compact.index(
     "ppp_options_file_open(call_path)"
 )
@@ -213,6 +222,8 @@ identity_gate = "if (identity_status != 0)"
 interface_setup = 'interface_status = doSystem("ifconfig %s mtu %d up %s", ndis_ifname, ndis_mtu, "0.0.0.0");'
 dhcp_launch = "dhcp_status = start_udhcpc_wan(ndis_ifname, unit, 0);"
 assert migration in ndis and identity_publish in ndis
+assert "mtu_status = get_modem_mtu_status(&ndis_mtu);" in ndis
+assert ndis.index("get_modem_mtu_status(&ndis_mtu)") < ndis.index(migration)
 assert ndis.index(migration) < ndis.index(identity_publish) < ndis.index(identity_gate) < ndis.index(interface_setup) < ndis.index(dhcp_launch)
 assert "return modem_wan_start_status(migration_status, error_status);" in ndis
 assert "return modem_wan_start_status(identity_status, error_status);" in ndis

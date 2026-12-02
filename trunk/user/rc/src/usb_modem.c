@@ -241,13 +241,30 @@ write_pppd_ras_credential(FILE *fp, const char *option, const char *value,
 }
 
 static int
+get_modem_mtu_status(int *mtu)
+{
+	char *stored_value = NULL;
+	int api_result, saved_errno;
+
+	if (!mtu)
+		return EINVAL;
+
+	errno = 0;
+	api_result = nvram_get_checked("modem_mtu", &stored_value);
+	saved_errno = errno;
+	return modem_wan_mtu_read_status(
+		api_result, saved_errno, stored_value, mtu);
+}
+
+
+static int
 write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)
 {
 	FILE *fp;
 	struct nvram_transaction transaction;
 	struct rc_wan_nvram_snapshot_field fields[4];
 	int modem_type, vid = 0, pid = 0, saved_errno;
-	int snapshot_status, modem_type_status;
+	int snapshot_status, modem_type_status, mtu_status, modem_mtu;
 	char modem_type_value[32], user[256], pass[256], isp[256];
 	const char *failed_credential = NULL;
 	char tmp[256], *connect;
@@ -292,6 +309,16 @@ write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)
 		return 0;
 	}
 
+	mtu_status = get_modem_mtu_status(&modem_mtu);
+	if (mtu_status != 0) {
+		saved_errno = mtu_status;
+		logmessage(LOGNAME,
+			   "cannot read USB modem MTU before PPP peer publication (status=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return 0;
+	}
+
 	if (!(fp = ppp_options_file_open(call_path)))
 		return 0;
 
@@ -317,7 +344,7 @@ write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)
 		fprintf(fp, "refuse-mschap-v2\n");
 	}
 
-	fprintf(fp, "mtu %d\n", nvram_safe_get_int("modem_mtu", 1500, 1000, 1500));
+	fprintf(fp, "mtu %d\n", modem_mtu);
 	fprintf(fp, "mru %d\n", 1500);
 
 	fprintf(fp, "persist\n");
@@ -1958,13 +1985,20 @@ launch_wan_usbnet(int unit)
 	int migration_status, interface_status, firewall_status, control_status;
 	int control_required = 0, dhcp_status, startup_status;
 	int identity_status, identity_rollback_status, error_status, result_status;
-	int ifdown_status;
+	int ifdown_status, mtu_status, ndis_mtu = 1500;
 	int node_selection_status;
 	char ndis_ifname[16] = {0};
 
 	if (get_modem_ndis_ifname(ndis_ifname, &modem_devnum) &&
 	    is_interface_exist(ndis_ifname)) {
-		int ndis_mtu = nvram_safe_get_int("modem_mtu", 1500, 1000, 1500);
+		mtu_status = get_modem_mtu_status(&ndis_mtu);
+		if (mtu_status != 0) {
+			error_status = set_wan_unit_error_status(unit, 1);
+			logmessage(LOGNAME,
+				   "aborting USB modem WAN startup: cannot read modem MTU (status=%d)",
+				   mtu_status);
+			return modem_wan_start_status(mtu_status, error_status);
+		}
 
 		migration_status = check_upnp_wanif_changed(ndis_ifname);
 		if (migration_status != 0) {

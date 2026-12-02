@@ -271,6 +271,41 @@ modem_ndis_control_failed(int control_required, int control_status)
 }
 
 /*
+ * Preserve nvram_safe_get_int("modem_mtu", 1500, 1000, 1500) compatibility,
+ * including atoi-style numeric prefixes, but never hide an NVRAM read error.
+ * Missing, malformed and out-of-range settings retain the legacy 1500 MTU.
+ */
+static inline int
+modem_wan_mtu_read_status(int api_result, int saved_errno,
+                          const char *text, int *mtu)
+{
+	char *end;
+	long parsed;
+	int configured_mtu = 0;
+
+	if (!mtu)
+		return EINVAL;
+	*mtu = 1500;
+
+	if (api_result < 0)
+		return saved_errno > 0 ? saved_errno : EIO;
+	if (api_result == 0)
+		return 0;
+	if (api_result != 1 || !text)
+		return EIO;
+
+	errno = 0;
+	parsed = strtol(text, &end, 10);
+	if (end != text && errno != ERANGE &&
+	    parsed >= INT_MIN && parsed <= INT_MAX)
+		configured_mtu = (int)parsed;
+
+	if (configured_mtu >= 1000 && configured_mtu <= 1500)
+		*mtu = configured_mtu;
+	return 0;
+}
+
+/*
  * An NDIS interface is safe to forget only after rollback confirmed it down.
  * ENODEV is an already-removed interface; other failures retain its published
  * identity so later teardown can still find and recover the interface.

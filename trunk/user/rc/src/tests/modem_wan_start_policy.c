@@ -23,6 +23,40 @@ qmi_retry_mock_sleep(unsigned int seconds)
 }
 
 static void
+test_modem_mtu_read_preserves_defaults_and_backend_errors(void)
+{
+	int mtu = -1;
+
+	assert(modem_wan_mtu_read_status(0, 0, NULL, &mtu) == 0);
+	assert(mtu == 1500);
+	assert(modem_wan_mtu_read_status(1, 0, "", &mtu) == 0);
+	assert(mtu == 1500);
+	assert(modem_wan_mtu_read_status(1, 0, "not-a-number", &mtu) == 0);
+	assert(mtu == 1500);
+
+	assert(modem_wan_mtu_read_status(1, 0, "1000", &mtu) == 0);
+	assert(mtu == 1000);
+	assert(modem_wan_mtu_read_status(1, 0, "1492", &mtu) == 0);
+	assert(mtu == 1492);
+	assert(modem_wan_mtu_read_status(1, 0, "1492junk", &mtu) == 0);
+	assert(mtu == 1492);
+	assert(modem_wan_mtu_read_status(1, 0, "1500", &mtu) == 0);
+	assert(mtu == 1500);
+	assert(modem_wan_mtu_read_status(1, 0, "999", &mtu) == 0);
+	assert(mtu == 1500);
+	assert(modem_wan_mtu_read_status(1, 0, "1501", &mtu) == 0);
+	assert(mtu == 1500);
+
+	assert(modem_wan_mtu_read_status(-1, EACCES, NULL, &mtu) == EACCES);
+	assert(mtu == 1500);
+	assert(modem_wan_mtu_read_status(-1, 0, NULL, &mtu) == EIO);
+	assert(modem_wan_mtu_read_status(2, 0, "1400", &mtu) == EIO);
+	assert(modem_wan_mtu_read_status(1, 0, NULL, &mtu) == EIO);
+	assert(modem_wan_mtu_read_status(0, 0, NULL, NULL) == EINVAL);
+}
+
+
+static void
 test_modem_wait_resumes_interrupted_delay(void)
 {
 	qmi_retry_sleep_calls = 0;
@@ -1145,6 +1179,7 @@ test_modem_restart_requires_known_identity(void)
 int
 main(void)
 {
+	test_modem_mtu_read_preserves_defaults_and_backend_errors();
 	test_modem_wait_resumes_interrupted_delay();
 	test_qmi_stop_status_requires_success_before_cleanup();
 	test_qmi_start_requires_command_success_and_valid_handle();
