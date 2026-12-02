@@ -45,8 +45,8 @@ static int test_remove_rejects_header_shaped_payload(void)
     if (!UDB_isOpen(db))
         goto done;
 
-    record = UDB_recordAtPid_(db, pid);
-    if (NULL == record || !UDB_isOpen(db))
+    record = UDBRecords_firstRecord(db->records);
+    if (NULL == record || UDBRecord_pid(record) != pid || !UDB_isOpen(db))
         goto done;
     forged.file = db->records->file;
     forged.pos = UDBRecord_pos(record) + sizeof(UDBRecordHeader) + 1;

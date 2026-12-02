@@ -1,3 +1,12 @@
+## 2026-12-02 UTC — Fix UDB payload-boundary test API usage
+
+- Parent main SHA: 856aec4cf060646ccdc80c2c680eeac9d824be76; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- SkipDBv2 #46817720021 passed source checker and CMake configure, then failed compiling udb_record_storage.c because the new test called private UDB_recordAtPid_ without including UDBInternal.h. This was test-source API misuse, not a production compile failure.
+- The fixture creates a fresh database containing exactly one row, so it now obtains that row using the public UDBRecords_firstRecord() API and verifies its PID before constructing the forged interior offset.
+- No production code changed. Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Repair SkipDBv2 source checker syntax
 
 - Parent main SHA: 3d3d724bdac1e02c4cacd31db8ec3649dc4981f8; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.

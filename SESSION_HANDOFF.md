@@ -2,24 +2,24 @@
 
 ## Current repository state
 
-- Main at start of checker syntax repair: 3d3d724bdac1e02c4cacd31db8ec3649dc4981f8; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, read-only.
-- MTD production fixes: bd76518c73785d35c9a56a8d075e1ff0152b2bf3 maps -p to absolute NAND bad-block/erase/JFFS2 offsets; 084f73d1d849a37b0fbbb2bbae658e1d543233bc bounds every MTD write to remaining physical capacity. Exact MTD #46816500555 and NVRAM #46816500567 on 084f73d PASS.
-- UDB removal boundary fix 977ddee7bfce00e1027638ceedad5d4b3aedc334 exports the record extent-chain validator for UDBRecord_remove and adds a payload-embedded fake-header regression.
-- SkipDBv2 #46817202789 on 977ddee failed at stale source contracts before CMake/CTest. Checker follow-up 3d3d724bdac1e02c4cacd31db8ec3649dc4981f8 updated those expectations, but left an unterminated Python string in the UDBRecordMove.c source-contract list. Exact run #46817518649 failed at Python parsing before configure/build/CTest. This commit closes the string. The C regression has not yet run.
-- On exact SHA 977ddee, ancillary AI handoff #46817202761, UDP #46817202756, select #46817202810, 802.1x #46817202865, NFQUEUE #46817202902, Process inventory #46817202930 and NVRAM #46817202864 PASS. XY-C1 #46817202814 remained IN_PROGRESS on 977ddee.
+- Main at start of test compile correction: 856aec4cf060646ccdc80c2c680eeac9d824be76; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, read-only.
+- MTD fixes: bd76518c73785d35c9a56a8d075e1ff0152b2bf3 fixes physical -p offsets for NAND bad-block, erase and JFFS2; 084f73d1d849a37b0fbbb2bbae658e1d543233bc enforces remaining-capacity boundaries including no-erase writes. Exact MTD #46816500555 and NVRAM #46816500567 PASS.
+- UDB payload-interior removal issue is fixed in 977ddee7bfce00e1027638ceedad5d4b3aedc334 with shared physical extent-chain validation and an embedded-header regression.
+- SkipDBv2 checker syntax correction is in 856aec4cf060646ccdc80c2c680eeac9d824be76. Exact SkipDBv2 #46817720021 passed checker and Configure but failed compiling the new test: test used UDB_recordAtPid_, an internal function declared in UDBInternal.h, while including public UDB.h. Simplified the fixture to use UDBRecords_firstRecord() on its fresh single-row test database, checking the PID before proceeding. The regression has not yet completed CTest.
+- Exact SHA 977ddee ancillary actions: AI, MiniUPnP UDP/select/NFQUEUE, 802.1x, Process inventory and NVRAM passed. XY-C1 job #143242786242 on exact SHA 3d3d724 completed host tests successfully, but Build XY-C1, TRX verification and artifact upload were skipped because no firmware production inputs changed. This is host-only validation, not L3 firmware build.
 - Hardware router L4 remains NOT VERIFIED.
 
 ## Active task — Complete UDB removal-boundary validation
 
-- Run exact-head SkipDBv2 workflow. Require source contract PASS, configure/build all targets PASS, and full CTest PASS.
-- Poll XY-C1 run #46817202814 and record Build, TRX validation and artifact upload separately.
-- Continue the UDB/JFile persistence error-propagation audit after validation.
+- Re-run exact-head SkipDBv2 after correcting the test's internal function reference.
+- Require configure/build all targets and complete CTest PASS. Continue UDB/JFile write and sync failure-propagation audit after that.
+- Avoid claiming physical firmware Build/TRX for test-only commits; L3 on a production-source commit requires all three steps.
 
 ## Exact validation and next action
 
-- Parent SkipDBv2 #46817518649: FAIL due Python SyntaxError at checker line 735; configure/build/CTest skipped.
-- First next action: inspect exact-head SkipDBv2 workflow from this syntax repair. If CTest exposes a boundary regression issue, fix the underlying issue.
-- NVRAM #46817202864 on 977ddee PASS; XY-C1 #46817202814 on 977ddee was still running at last poll.
+- Parent SkipDBv2 #46817720021: checker PASS, Configure PASS, Build failed because of implicit declaration UDB_recordAtPid_ in test source; Run regression tests skipped.
+- First next action: poll exact SHA SkipDBv2 for this test compile correction; inspect CTest. No C-tests pass yet for the UDB boundary change.
+- XY-C1 exact 3d3d724 host checks PASS, firmware Build/TRX/artifact skipped. NVRAM on 3d3d724 remained pending at last poll.
 
 ## Cross-session execution mandate
 
