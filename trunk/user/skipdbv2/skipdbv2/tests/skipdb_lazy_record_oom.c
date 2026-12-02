@@ -1,5 +1,6 @@
 #include "SkipDB.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -68,6 +69,7 @@ int main(void)
     }
 
     fail_next_record_allocation = 1;
+    errno = 0;
     record = SkipDB_list_first(db, Datum_FromCString_("alpha"), &cursor);
     if (fail_next_record_allocation) {
         fprintf(stderr, "record allocation fault was not reached\n");
@@ -83,6 +85,11 @@ int main(void)
     }
     if (SkipDB_isOpen(db)) {
         fprintf(stderr, "lazy record allocation failure left the database open\n");
+        goto done;
+    }
+
+    if (errno != ENOMEM) {
+        fprintf(stderr, "lazy record allocation failure did not preserve ENOMEM\\n");
         goto done;
     }
 

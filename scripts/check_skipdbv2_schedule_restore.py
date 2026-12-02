@@ -23,6 +23,7 @@ assert "if (NULL == record)" in record_alloc_failure
 assert "UDB_close(self->udb);" in record_alloc_failure, (
     "lazy record allocation failure can be mistaken for normal prefix-scan EOF"
 )
+assert "errno = ENOMEM;" in record_alloc_failure
 
 for declaration in (
     "int server_init_delay(EV_P_ skipd_server *server);",
@@ -40,10 +41,13 @@ restore_functions = (
      "calloc(1, sizeof(time_cmd))", "if (NULL == time_obj)"),
 )
 for name, body, allocation, null_check in restore_functions:
+    errno_reset = body.index("errno = 0;")
     cursor_start = body.index("record = SkipDB_list_first(server->db, skey, &cursor);")
     cursor_failure = body.index("if (NULL == cursor)", cursor_start)
-    cursor_status = body.index("restore_errno = SkipDB_isOpen(server->db) ? ENOMEM : EIO;", cursor_failure)
-    loop_start = body.index("while (restore_status == 0 && NULL != record)", cursor_status)
+    cursor_status = body.index("restore_errno = errno != 0 ? errno :", cursor_failure)
+    closed_db = body.index("else if (NULL == record && !SkipDB_isOpen(server->db))", cursor_failure)
+    closed_errno = body.index("restore_errno = errno != 0 ? errno : EIO;", closed_db)
+    loop_start = body.index("while (restore_status == 0 && NULL != record)", closed_db)
     allocation_pos = body.index(allocation, loop_start)
     null_pos = body.index(null_check, allocation_pos)
     failure_pos = body.index("restore_status = -1;", null_pos)
@@ -52,7 +56,7 @@ for name, body, allocation, null_check in restore_functions:
     release_pos = body.index("SkipDBCursor_release(cursor)", break_pos)
     errno_pos = body.index("errno = restore_errno;", release_pos)
     return_pos = body.index("return restore_status;", errno_pos)
-    assert cursor_start < cursor_failure < cursor_status < loop_start
+    assert errno_reset < cursor_start < cursor_failure < cursor_status < closed_db < closed_errno < loop_start
     assert allocation_pos < null_pos < failure_pos < alloc_errno < break_pos < release_pos < errno_pos < return_pos
     assert "int restore_status = 0;" in body
     assert "int restore_errno = 0;" in body

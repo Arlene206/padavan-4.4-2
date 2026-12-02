@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <assert.h>
+#include <errno.h>
 #include <limits.h>
 
 int SkipDB_level(SkipDB *self)
@@ -61,6 +62,7 @@ SkipDBRecord *SkipDB_recordAtPid_(SkipDB *self, PID_TYPE pid)
 			/* A failed lazy decode must not look like normal end-of-list to
 			 * prefix iterators. Close the UDB so callers can fail closed. */
 			UDB_close(self->udb);
+			errno = ENOMEM;
 			return NULL;
 		}
 		BStream_setData_length_(self->stream, data.data, data.size);

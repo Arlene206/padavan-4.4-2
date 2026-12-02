@@ -127,11 +127,17 @@
 
     //Init hear
     skey = Datum_FromCString_("__delay__");
+    errno = 0;
     record = SkipDB_list_first(server->db, skey, &cursor);
     if (NULL == cursor) {
         skipd_log(SKIPD_DEBUG, "delay schedule cursor allocation failed\\n");
         restore_status = -1;
-        restore_errno = SkipDB_isOpen(server->db) ? ENOMEM : EIO;
+        restore_errno = errno != 0 ? errno :
+            (SkipDB_isOpen(server->db) ? ENOMEM : EIO);
+    } else if (NULL == record && !SkipDB_isOpen(server->db)) {
+        skipd_log(SKIPD_DEBUG, "database failed while reading persisted delay schedules\\n");
+        restore_status = -1;
+        restore_errno = errno != 0 ? errno : EIO;
     }
     while (restore_status == 0 && NULL != record) {
         dkey = SkipDBRecord_keyDatum(record);
@@ -192,11 +198,17 @@
     int restore_errno = 0;
 
     skey = Datum_FromCString_("__time__");
+    errno = 0;
     record = SkipDB_list_first(server->db, skey, &cursor);
     if (NULL == cursor) {
         skipd_log(SKIPD_DEBUG, "time schedule cursor allocation failed\\n");
         restore_status = -1;
-        restore_errno = SkipDB_isOpen(server->db) ? ENOMEM : EIO;
+        restore_errno = errno != 0 ? errno :
+            (SkipDB_isOpen(server->db) ? ENOMEM : EIO);
+    } else if (NULL == record && !SkipDB_isOpen(server->db)) {
+        skipd_log(SKIPD_DEBUG, "database failed while reading persisted time schedules\\n");
+        restore_status = -1;
+        restore_errno = errno != 0 ? errno : EIO;
     }
     while (restore_status == 0 && NULL != record) {
         dkey = SkipDBRecord_keyDatum(record);
