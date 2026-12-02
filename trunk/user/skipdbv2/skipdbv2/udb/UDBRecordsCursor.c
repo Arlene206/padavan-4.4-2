@@ -136,7 +136,7 @@ int UDBRecords_removeRecord_(UDBRecords *self, UDBRecord *record)
 
 	if ((!self->firstEmptyPos) ||
 		(pos && pos < self->firstEmptyPos)) {
-		if (!UDBRecords_firstEmptyRecordPos_(self, pos))
+		if (!UDBRecords_firstEmptyRecordPosAtKnownPosition_(self, pos))
 			return 0;
 	}
 	return 1;

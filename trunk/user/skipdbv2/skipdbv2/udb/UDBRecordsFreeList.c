@@ -77,7 +77,7 @@ PID_TYPE UDBRecords_firstEmptyRecordPos(UDBRecords *self)
 	return pos;
 }
 
-int UDBRecords_firstEmptyRecordPos_(UDBRecords *self, PID_TYPE pos)
+int UDBRecords_firstEmptyRecordPosAtKnownPosition_(UDBRecords *self, PID_TYPE pos)
 {
 	PID_TYPE old_empty;
 	long old_file_pos, old_max_pos;
@@ -108,6 +108,21 @@ int UDBRecords_firstEmptyRecordPos_(UDBRecords *self, PID_TYPE pos)
 	self->file->pos = old_file_pos;
 	self->file->maxPos = old_max_pos;
 	return 1;
+}
+
+/*
+ * Public callers may only publish a pointer to an existing physical record
+ * boundary. Compaction uses the internal helper for newly constructed holes.
+ */
+int UDBRecords_firstEmptyRecordPos_(UDBRecords *self, PID_TYPE pos)
+{
+	UDBRecordHeader header;
+
+	if (pos != 0 &&
+		(NULL == self || NULL == self->file ||
+		 !UDBRecord_headerAtBoundary_(self->file, pos, &header)))
+		return 0;
+	return UDBRecords_firstEmptyRecordPosAtKnownPosition_(self, pos);
 }
 
 UDBRecord *UDBRecords_firstEmptyRecord(UDBRecords *self)

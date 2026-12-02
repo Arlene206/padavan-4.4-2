@@ -510,10 +510,19 @@ checks = {
         "UDBRecords_nextPosition_(self->record, &nextPos)",
         "UDBRecords_nextPosition_(record, &nextPos)",
         "int UDBRecords_removeRecord_(UDBRecords *self, UDBRecord *record)",
+        "UDBRecords_firstEmptyRecordPosAtKnownPosition_(self, pos)",
         "NULL == self->file || record->file != self->file",
         "record->file != self->file)",
     ],
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordsInternal.h": [
+        "UDBRecords_firstEmptyRecordPosAtKnownPosition_(UDBRecords *self,",
+        "Only call after validating or constructing the target physical boundary.",
+    ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordsFreeList.c": [
+        '#include "UDBRecordsInternal.h"',
+        "int UDBRecords_firstEmptyRecordPosAtKnownPosition_(UDBRecords *self, PID_TYPE pos)",
+        "UDBRecord_headerAtBoundary_(self->file, pos, &header)",
+        "return UDBRecords_firstEmptyRecordPosAtKnownPosition_(self, pos);",
         "static int UDBRecords_isValidEmptyPosition_(PID_TYPE pos, size_t file_size)",
         "UDBRecords_isValidEmptyPosition_(pos, file_size)",
         "UDBRecords_isValidEmptyPosition_(pos, (size_t)self->file->maxPos)",
@@ -647,6 +656,8 @@ checks = {
         "JFile_logSize(file)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBCompact.c": [
+        '#include "UDBRecordsInternal.h"',
+        "UDBRecords_firstEmptyRecordPosAtKnownPosition_(self->records,",
         "static int UDB_compactionStreamsAreOpen_(UDB *self)",
         "UDB_compactionStreamsAreOpen_(self)",
         "static int UDB_compactStepOnce_(UDB *self)",
@@ -778,6 +789,8 @@ checks = {
         "binary payload round-trip failed",
         "closed record header read mutated cached state",
         "UDBRecord_saveHeader(&metadata_probe)",
+        "UDBRecords_firstEmptyRecordPos_(db->records, forged.pos)",
+        "UDB free-list pointer accepted a payload-interior offset",
         "record header writer accepted reserved metadata offset",
         "record header writer accepted a position past EOF",
         "max_before + (PID_TYPE)1",
@@ -3490,14 +3503,24 @@ free_get_body = (
     if free_get_start >= 0 and free_get_end > free_get_start else ""
 )
 free_set_start = records_free_source.find(
-    "int UDBRecords_firstEmptyRecordPos_(UDBRecords *self, PID_TYPE pos)"
+    "int UDBRecords_firstEmptyRecordPosAtKnownPosition_(UDBRecords *self, PID_TYPE pos)"
 )
 free_set_end = records_free_source.find(
-    chr(10) + "UDBRecord *UDBRecords_firstEmptyRecord", free_set_start
+    chr(10) + "/*\n * Public callers may only publish", free_set_start
 )
 free_set_body = (
     records_free_source[free_set_start:free_set_end]
     if free_set_start >= 0 and free_set_end > free_set_start else ""
+)
+free_public_set_start = records_free_source.find(
+    "int UDBRecords_firstEmptyRecordPos_(UDBRecords *self, PID_TYPE pos)"
+)
+free_public_set_end = records_free_source.find(
+    chr(10) + "UDBRecord *UDBRecords_firstEmptyRecord", free_public_set_start
+)
+free_public_set_body = (
+    records_free_source[free_public_set_start:free_public_set_end]
+    if free_public_set_start >= 0 and free_public_set_end > free_public_set_start else ""
 )
 free_set_extent_guard = free_set_body.find("self->file->maxPos < 0")
 free_set_partial_header_guard = free_set_body.find(
@@ -3524,7 +3547,10 @@ if (
     free_set_body.rfind("self->file->pos = old_file_pos;") <
         free_set_body.find("if (JFile_fwrite(self->file,") or
     free_set_body.rfind("self->file->maxPos = old_max_pos;") <
-        free_set_body.find("if (JFile_fwrite(self->file,")
+        free_set_body.find("if (JFile_fwrite(self->file,") or
+    free_public_set_body.find("UDBRecord_headerAtBoundary_(self->file, pos, &header)") < 0 or
+    free_public_set_body.find("UDBRecords_firstEmptyRecordPosAtKnownPosition_(self, pos)") <
+        free_public_set_body.find("UDBRecord_headerAtBoundary_(self->file, pos, &header)")
 ):
     raise SystemExit(
         "UDB free-list metadata read/write must restore the prior cursor on success"
@@ -7176,6 +7202,18 @@ if "UDBRecord_saveHeaderAtKnownPosition_" not in udb_record_internal:
     raise SystemExit("trusted UDB header writer is missing from the internal-only header")
 if "UDBRecord_saveHeaderAtKnownPosition_" in record_header:
     raise SystemExit("trusted UDB header writer leaked into the public API header")
+records_header = (udb_root / "UDBRecords.h").read_text()
+records_internal = (udb_root / "UDBRecordsInternal.h").read_text()
+records_cursor_semantic = (udb_root / "UDBRecordsCursor.c").read_text()
+records_compact_semantic = (udb_root / "UDBCompact.c").read_text()
+if "UDBRecords_firstEmptyRecordPosAtKnownPosition_" not in records_internal:
+    raise SystemExit("trusted UDB free-list setter is missing from the internal-only header")
+if "UDBRecords_firstEmptyRecordPosAtKnownPosition_" in records_header:
+    raise SystemExit("trusted UDB free-list setter leaked into the public API header")
+if "UDBRecords_firstEmptyRecordPosAtKnownPosition_(self, pos)" not in records_cursor_semantic:
+    raise SystemExit("record removal bypasses the trusted setter after boundary validation")
+if records_compact_semantic.count("UDBRecords_firstEmptyRecordPosAtKnownPosition_(") != 3:
+    raise SystemExit("compaction must use the trusted setter for its known boundaries")
 remove_start = udb_record_write.find("int UDBRecord_remove(UDBRecord *self)")
 remove_end = udb_record_write.find("// save", remove_start)
 remove_body = (

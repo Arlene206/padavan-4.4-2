@@ -1,6 +1,7 @@
 /* UDB record-space compaction operations. */
 #include "UDB.h"
 #include "UDBRecordInternal.h"
+#include "UDBRecordsInternal.h"
 #include <sys/types.h>
 #include <time.h>
 #include <limits.h>
@@ -93,7 +94,7 @@ static int UDB_compactStepOnce_(UDB *self)
 		/* Clear the persisted free-list pointer before truncating its target. */
 		UDB_beginTransaction(self);
 		if (!self->withinTransaction ||
-			!UDBRecords_firstEmptyRecordPos_(self->records, 0)) {
+			!UDBRecords_firstEmptyRecordPosAtKnownPosition_(self->records, 0)) {
 			UDB_close(self);
 			return 0;
 		}
@@ -111,7 +112,7 @@ static int UDB_compactStepOnce_(UDB *self)
 
 	UDB_beginTransaction(self);
 	if (!self->withinTransaction ||
-		!UDBRecords_firstEmptyRecordPos_(self->records,
+		!UDBRecords_firstEmptyRecordPosAtKnownPosition_(self->records,
 			UDBRecord_pos(firstEmptyRecord))) {
 		UDB_close(self);
 		return 0;
@@ -135,7 +136,7 @@ static int UDB_compactStepOnce_(UDB *self)
 			return 0;
 		}
 		newEmptyPos = oldEmptyPos + recordTotalSize;
-		if (!UDBRecords_firstEmptyRecordPos_(self->records, newEmptyPos) ||
+		if (!UDBRecords_firstEmptyRecordPosAtKnownPosition_(self->records, newEmptyPos) ||
 			!UDBRecord_moveToPos_(record, oldEmptyPos)) {
 			UDB_close(self);
 			return 0;
