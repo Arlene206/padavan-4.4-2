@@ -45,6 +45,41 @@ def main() -> None:
     assert handler.index("fclose(fp)") < handler.index("netdevs = {")
     assert handler.index("if (status != 0)") < handler.index("netdevs = {")
 
+    interface_state = body(
+        web, "get_if_state(const char *ifname, char addr4[INET_ADDRSTRLEN])"
+    )
+    interface_state_compact = "".join(interface_state.split())
+    assert "errno = 0;" in interface_state
+    assert "addr4_in.s_addr = get_interface_addr4(ifname);" in interface_state
+    assert (
+        "lookup_errno = (addr4_in.s_addr == INADDR_ANY && errno > 0) ? errno : 0;"
+        in interface_state_compact
+    )
+    assert (
+        "httpd_netdev_interface_addr_state("
+        "ifstate,lookup_errno,addr4_in.s_addr!=INADDR_ANY);"
+    ) in interface_state_compact
+    assert "HTTPD_IF_STATE_ADDR_UNKNOWN" in policy
+    wanlink = body(web, "wanlink_hook(int eid, webs_t wp, int argc, char **argv)")
+    unknown_state = wanlink.index(
+        "if (wan_ifstate == HTTPD_IF_STATE_ADDR_UNKNOWN)"
+    )
+    ppp_fallback = wanlink.index("} else if (ppp_mode)", unknown_state)
+    assert unknown_state < ppp_fallback
+    assert (
+        "status_code = INET_STATE_NETIF_NOT_READY;"
+        in wanlink[unknown_state:ppp_fallback]
+    )
+    test_compact = "".join(test.split())
+    for case in (
+        "HTTPD_IF_STATE_UP,0,1)==HTTPD_IF_STATE_HAS_ADDR",
+        "HTTPD_IF_STATE_UP,EADDRNOTAVAIL,0)==HTTPD_IF_STATE_UP",
+        "HTTPD_IF_STATE_UP,EACCES,0)==HTTPD_IF_STATE_ADDR_UNKNOWN",
+        "HTTPD_IF_STATE_UP,EIO,0)==HTTPD_IF_STATE_ADDR_UNKNOWN",
+        "HTTPD_IF_STATE_UP,-1,0)==HTTPD_IF_STATE_ADDR_UNKNOWN",
+    ):
+        assert case in test_compact, case
+
     assert "strtoull(cursor, &end, 10)" in policy
     assert "errno == ERANGE" in policy
     assert "while (httpd_netdev_is_space((unsigned char)*cursor))" in policy
@@ -80,7 +115,7 @@ def main() -> None:
 
     assert "Verify HTTPD network-device counter snapshots fail closed" in workflow
     assert "python3 scripts/check_httpd_netdev_status.py" in workflow
-    print("HTTPD netdev atomic snapshot, UI retention, and CI path contracts: PASS")
+    print("HTTPD netdev parsing, interface-status, UI retention, and CI path contracts: PASS")
 
 
 if __name__ == "__main__":
