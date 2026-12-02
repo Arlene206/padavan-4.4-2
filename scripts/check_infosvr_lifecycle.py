@@ -153,7 +153,7 @@ assert "int restart_infosvr(void);" in header
 event = dispatcher.split(
     "else if (strcmp(entry->d_name, RCN_RESTART_ADSC) == 0)", 1
 )[1].split("else if", 1)[0]
-assert "action_result = restart_infosvr();" in event
+assert "action_result = rc_notify_merge_action_result(action_result, restart_infosvr());" in event
 assert "if (action_result < 0)" in dispatcher
 assert "completion marker retained" in dispatcher
 

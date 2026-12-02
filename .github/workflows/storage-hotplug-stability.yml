@@ -931,7 +931,7 @@ jobs:
           unplug = 'else if (!strcmp(entry->d_name, "on_unplug_mass_storage"))'
           assert unplug in notifications
           unplug_body = notifications[notifications.index(unplug):]
-          assert "action_result = umount_ejected();" in unplug_body
+          assert "action_result = rc_notify_merge_action_result(action_result, umount_ejected());" in unplug_body
           assert "Notification %s failed; completion marker retained" in notifications
           assert "Wireless notification %s failed" not in notifications
 
