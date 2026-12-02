@@ -738,6 +738,68 @@ static int test_maintenance_persistence_failures_close_both_streams(void)
 		test_maintenance_persistence_failure_closes_pair_(1);
 }
 
+
+static int test_sync_persistence_failure_closes_pair_(int sync_log)
+{
+	JFile *file = JFile_new();
+	const char committed[] = "durable-before-sync-failure";
+	char path[128];
+	int path_len, passed = 0;
+
+	if (NULL == file)
+		return 0;
+	path_len = snprintf(path, sizeof(path), "jfile_sync_failure_%d_%ld",
+		sync_log, (long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)committed, sizeof(committed), 1) != 1)
+		goto done;
+	JFile_commitToFile(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_logSize(file) != 0 || !file_contains(file, 0, committed))
+		goto done;
+
+	/* Inject a durability-flush failure through each low-level sync API. */
+	jfile_failure_stream = sync_log ? file->log : file->file;
+	jfile_fail_fflush_once = 1;
+	errno = 0;
+	if (sync_log)
+		JFile_syncLogWritesToDisk(file);
+	else
+		JFile_syncFileWritesToDisk(file);
+	jfile_failure_stream = NULL;
+	jfile_fail_fflush_once = 0;
+	if (file->file != NULL || file->log != NULL || errno != EIO) {
+		fprintf(stderr, "sync failure left a partial stream pair open\\n");
+		goto done;
+	}
+
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_logSize(file) != 0 || !file_contains(file, 0, committed)) {
+		fprintf(stderr, "sync failure damaged committed data or journal state\\n");
+		goto done;
+	}
+	passed = 1;
+
+done:
+	jfile_failure_stream = NULL;
+	jfile_fail_fflush_once = 0;
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+
+static int test_sync_persistence_failures_close_both_streams(void)
+{
+	return test_sync_persistence_failure_closes_pair_(0) &&
+		test_sync_persistence_failure_closes_pair_(1);
+}
+
 static int test_journal_metadata_api_rejects_incomplete_pair_(
 	int missing_data, int operation)
 {
@@ -1410,6 +1472,10 @@ int main(void)
 	}
 	if (!test_journal_write_rollback_failures_close_pair()) {
 		fprintf(stderr, "journal write rollback failure left a partial stream pair open\n");
+		goto done;
+	}
+	if (!test_sync_persistence_failures_close_both_streams()) {
+		fprintf(stderr, "JFile sync failure left a partial stream pair open\n");
 		goto done;
 	}
 	if (!test_missing_journal_commit_methods_fail_closed()) {

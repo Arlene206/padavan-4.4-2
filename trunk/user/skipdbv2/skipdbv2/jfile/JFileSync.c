@@ -70,7 +70,10 @@ void JFile_syncFileWritesToDisk(JFile *self)
 	return;
 
 fail:
-	JFile_closeFailedStream_(&self->file);
+	if (self->journalingOn)
+		JFile_closeAfterPersistenceFailure_(self, errno);
+	else
+		JFile_closeFailedStream_(&self->file);
 }
 
 void JFile_syncLogWritesToDisk(JFile *self)
@@ -151,7 +154,10 @@ void JFile_syncLogWritesToDisk(JFile *self)
 	return;
 
 fail:
-	JFile_closeFailedStream_(&self->log);
+	if (self->journalingOn)
+		JFile_closeAfterPersistenceFailure_(self, errno);
+	else
+		JFile_closeFailedStream_(&self->log);
 }
 
 /* Truncate and reposition one already validated, managed journal stream. */

@@ -4605,6 +4605,29 @@ if (
 ):
     raise SystemExit("JFile maintenance failure pair-cleanup regression is missing")
 
+
+for start_marker, stream_marker in (
+    ("void JFile_syncFileWritesToDisk(JFile *self)", "JFile_closeFailedStream_(&self->file);"),
+    ("void JFile_syncLogWritesToDisk(JFile *self)", "JFile_closeFailedStream_(&self->log);"),
+):
+    start = jfile_sync_source.find(start_marker)
+    end = jfile_sync_source.find(chr(10) + "}", start)
+    body = jfile_sync_source[start:end] if start >= 0 and end > start else ""
+    if (
+        not body or
+        "if (self->journalingOn)" not in body or
+        "JFile_closeAfterPersistenceFailure_(self, errno);" not in body or
+        stream_marker not in body
+    ):
+        raise SystemExit("JFile durability failures must close both streams when journaling is enabled")
+if (
+    "test_sync_persistence_failures_close_both_streams" not in journal_test or
+    "sync failure left a partial stream pair open" not in journal_test or
+    "sync failure damaged committed data or journal state" not in journal_test
+):
+    raise SystemExit("JFile sync failure pair-cleanup regression is missing")
+
+
 write_if_needed_start = jfile_journal_source.find(
     "void JFile_writeLogToFileIfNeeded(JFile *self)"
 )
