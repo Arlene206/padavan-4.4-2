@@ -2,6 +2,7 @@
 #include "UDB.h"
 #include "../jfile/JFileInternal.h"
 #include "UDBRecordInternal.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <limits.h>

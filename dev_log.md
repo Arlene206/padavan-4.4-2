@@ -1,3 +1,10 @@
+## 2026-12-02 — Declare errno for UDB record rollback closure
+
+- The source/test commit `19332feb...` correctly routed `UDBRecord_rollbackSave()` and `UDB_rollbackJournalAppend()` failures through the shared two-stream close helper and added a public record-save rollback regression.
+- Static review found `UDBRecordWrite.c` passed `errno` without explicitly including `<errno.h>`. Added the standard header and made `check_skipdbv2_regression.py` require it.
+- Parent `7cdfa46be42c45334df4bc7476e97241f9626a37`. No local compiler/test or exact-head SkipDBv2 run is available; this correction awaits exact-SHA CI.
+
+---
 ## 2026-12-02 — Close UDB persistence pair after failed record rollback
 
 - `UDBRecord_rollbackSave()` and `UDB_rollbackJournalAppend()` previously closed only the data or journal FILE on failed rollback. They now use `JFile_closeAfterPersistenceFailure_()` to close both streams while preserving the failure errno.

@@ -8572,6 +8572,7 @@ udb_append_rollback_body = (
 )
 if (
     '#include "../jfile/JFileInternal.h"' not in udb_record_write_source or
+    "#include <errno.h>" not in udb_record_write_source or
     '#include "../jfile/JFileInternal.h"' not in udb_write_source or
     "JFile_closeAfterPersistenceFailure_(file, errno);" not in udb_record_rollback_body or
     "JFile_closeAfterPersistenceFailure_(file, errno);" not in udb_append_rollback_body or
