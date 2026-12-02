@@ -14,6 +14,8 @@ on:
       - "trunk/user/mtd_write/tests/mtd_image_read.c"
       - "trunk/user/mtd_write/src/mtd_seek_policy.h"
       - "trunk/user/mtd_write/tests/mtd_seek_policy.c"
+      - "trunk/user/mtd_write/src/mtd_erase_blocks.h"
+      - "trunk/user/mtd_write/tests/mtd_erase_blocks.c"
   pull_request:
     paths:
       - ".github/workflows/mtd-storage-save-retry.yml"
@@ -27,6 +29,8 @@ on:
       - "trunk/user/mtd_write/tests/mtd_image_read.c"
       - "trunk/user/mtd_write/src/mtd_seek_policy.h"
       - "trunk/user/mtd_write/tests/mtd_seek_policy.c"
+      - "trunk/user/mtd_write/src/mtd_erase_blocks.h"
+      - "trunk/user/mtd_write/tests/mtd_erase_blocks.c"
 
 permissions:
   contents: read
@@ -56,5 +60,11 @@ jobs:
             trunk/user/mtd_write/tests/mtd_seek_policy.c \
             -o "$RUNNER_TEMP/mtd-seek-test"
           "$RUNNER_TEMP/mtd-seek-test"
+      - name: Run MTD erase failure propagation regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/user/mtd_write/tests/mtd_erase_blocks.c \
+            -o "$RUNNER_TEMP/mtd-erase-blocks-test"
+          "$RUNNER_TEMP/mtd-erase-blocks-test"
       - name: Verify MTD storage load/save and backup safety contracts
         run: python3 scripts/check_mtd_storage_save.py

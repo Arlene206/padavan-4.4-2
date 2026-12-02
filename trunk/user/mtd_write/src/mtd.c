@@ -48,6 +48,7 @@
 #include "mtd.h"
 #include "mtd_image_read.h"
 #include "mtd_seek_policy.h"
+#include "mtd_erase_blocks.h"
 
 //#include <libubox/md5.h>
 
@@ -309,160 +310,73 @@ mtd_unlock(const char *mtd)
 	return 0;
 }
 
+struct mtd_erase_context {
+	int fd;
+	const char *device;
+};
+
+static int
+mtd_erase_is_bad_block(void *opaque, size_t offset)
+{
+	struct mtd_erase_context *context = opaque;
+
+	return mtd_block_is_bad(context->fd, (int)offset);
+}
+
+static int
+mtd_erase_one_block(void *opaque, size_t offset)
+{
+	struct mtd_erase_context *context = opaque;
+	struct erase_info_user erase_info;
+	int saved_errno;
+
+	erase_info.start = (uint32_t)offset;
+	erase_info.length = (uint32_t)erasesize;
+	/* MEMUNLOCK is best-effort on devices which do not implement it. */
+	(void)ioctl(context->fd, MEMUNLOCK, &erase_info);
+	if (ioctl(context->fd, MEMERASE, &erase_info) < 0) {
+		saved_errno = errno ? errno : EIO;
+		fprintf(stderr, "Failed to erase block on %s at 0x%zx\\n",
+			context->device, offset);
+		errno = saved_errno;
+		return -1;
+	}
+
+	return 0;
+}
+
 static int
 mtd_erase(const char *mtd)
 {
+	struct mtd_erase_context context;
+	size_t first_failed_offset = 0;
 	int fd;
-	struct erase_info_user mtdEraseInfo;
+	int result;
+	int saved_errno;
 
 	if (quiet < 2)
-		fprintf(stderr, "Erasing %s ...\n", mtd);
+		fprintf(stderr, "Erasing %s ...\\n", mtd);
 
 	fd = mtd_check_open(mtd);
-	if(fd < 0) {
-		fprintf(stderr, "Could not open mtd device: %s\n", mtd);
-		exit(1);
-	}
-
-	mtdEraseInfo.length = erasesize;
-
-	for (mtdEraseInfo.start = 0;
-		 mtdEraseInfo.start < mtdsize;
-		 mtdEraseInfo.start += erasesize) {
-		if (mtd_block_is_bad(fd, mtdEraseInfo.start)) {
-			if (!quiet)
-				fprintf(stderr, "\nSkipping bad block at 0x%x   ", mtdEraseInfo.start);
-		} else {
-			ioctl(fd, MEMUNLOCK, &mtdEraseInfo);
-			if(ioctl(fd, MEMERASE, &mtdEraseInfo))
-				fprintf(stderr, "Failed to erase block on %s at 0x%x\n", mtd, mtdEraseInfo.start);
-		}
-	}
-
-	close(fd);
-	return 0;
-
-}
-
-static int
-mtd_dump(const char *mtd, int part_offset, int size)
-{
-	int ret = 0, offset = 0;
-	int fd;
-	char *buf;
-
-	if (quiet < 2)
-		fprintf(stderr, "Dumping %s ...\n", mtd);
-
-	fd = mtd_check_open(mtd);
-	if(fd < 0) {
-		fprintf(stderr, "Could not open mtd device: %s\n", mtd);
-		return -1;
-	}
-
-	if (!size)
-		size = mtdsize;
-
-	if (part_offset)
-		lseek(fd, part_offset, SEEK_SET);
-
-	buf = malloc(erasesize);
-	if (!buf)
+	if (fd < 0)
 		return -1;
 
-	do {
-		int len = (size > erasesize) ? (erasesize) : (size);
-		int rlen = read(fd, buf, len);
+	context.fd = fd;
+	context.device = mtd;
+	result = mtd_erase_blocks((size_t)mtdsize, (size_t)erasesize,
+		mtd_erase_is_bad_block, mtd_erase_one_block, &context,
+		&first_failed_offset);
+	if (result < 0 && errno == EINVAL)
+		fprintf(stderr, "Invalid erase geometry for %s\\n", mtd);
 
-		if (rlen < 0) {
-			if (errno == EINTR)
-				continue;
-			ret = -1;
-			goto out;
-		}
-		if (!rlen || rlen != len)
-			break;
-		if (mtd_block_is_bad(fd, offset)) {
-			fprintf(stderr, "skipping bad block at 0x%08x\n", offset);
-		} else {
-			size -= rlen;
-			write(1, buf, rlen);
-		}
-		offset += rlen;
-	} while (size > 0);
-
-out:
-	close(fd);
-	return ret;
-}
-
-#if 0
-static int
-mtd_verify(const char *mtd, char *file)
-{
-	uint32_t f_md5[4], m_md5[4];
-	struct stat s;
-	md5_ctx_t ctx;
-	int ret = 0;
-	int fd;
-
-	if (quiet < 2)
-		fprintf(stderr, "Verifying %s against %s ...\n", mtd, file);
-
-	if (stat(file, &s) || md5sum(file, f_md5) < 0) {
-		fprintf(stderr, "Failed to hash %s\n", file);
-		return -1;
+	if (close(fd) < 0) {
+		saved_errno = errno ? errno : EIO;
+		fprintf(stderr, "Failed to close MTD device after erase: %s\\n", mtd);
+		errno = saved_errno;
+		result = -1;
 	}
 
-	fd = mtd_check_open(mtd);
-	if(fd < 0) {
-		fprintf(stderr, "Could not open mtd device: %s\n", mtd);
-		return -1;
-	}
-
-	md5_begin(&ctx);
-	do {
-		char buf[256];
-		int len = (s.st_size > sizeof(buf)) ? (sizeof(buf)) : (s.st_size);
-		int rlen = read(fd, buf, len);
-
-		if (rlen < 0) {
-			if (errno == EINTR)
-				continue;
-			ret = -1;
-			goto out;
-		}
-		if (!rlen)
-			break;
-		md5_hash(buf, rlen, &ctx);
-		s.st_size -= rlen;
-	} while (s.st_size > 0);
-
-	md5_end(m_md5, &ctx);
-
-	fprintf(stderr, "%08x%08x%08x%08x - %s\n", m_md5[0], m_md5[1], m_md5[2], m_md5[3], mtd);
-	fprintf(stderr, "%08x%08x%08x%08x - %s\n", f_md5[0], f_md5[1], f_md5[2], f_md5[3], file);
-
-	ret = memcmp(f_md5, m_md5, sizeof(m_md5));
-	if (!ret)
-		fprintf(stderr, "Success\n");
-	else
-		fprintf(stderr, "Failed\n");
-
-out:
-	close(fd);
-	return ret;
-}
-#endif
-
-static void
-indicate_writing(const char *mtd)
-{
-	if (quiet < 2)
-		fprintf(stderr, "\nWriting from %s to %s ... ", imagefile, mtd);
-
-	if (!quiet)
-		fprintf(stderr, " [ ]");
+	return result;
 }
 
 static int
@@ -971,11 +885,15 @@ int main (int argc, char **argv)
 	unlocked = 0;
 	while (erase[i] != NULL) {
 		mtd_unlock(erase[i]);
-		mtd_erase(erase[i]);
+		if (mtd_erase(erase[i]) < 0)
+			command_status = 1;
 		if (strcmp(erase[i], device) == 0)
 			unlocked = 1;
 		i++;
 	}
+
+	if (command_status != 0)
+		goto sync_and_exit;
 
 	switch (cmd) {
 		case CMD_UNLOCK:
@@ -991,7 +909,8 @@ int main (int argc, char **argv)
 		case CMD_ERASE:
 			if (!unlocked)
 				mtd_unlock(device);
-			mtd_erase(device);
+			if (mtd_erase(device) < 0)
+				command_status = 1;
 			break;
 		case CMD_WRITE:
 			if (!unlocked)
@@ -1024,6 +943,7 @@ int main (int argc, char **argv)
 			break;
 	}
 
+sync_and_exit:
 	sync();
 
 	if (boot && command_status == 0)

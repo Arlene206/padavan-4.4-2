@@ -13,6 +13,8 @@ mtd_read_header = (ROOT / "trunk/user/mtd_write/src/mtd_image_read.h").read_text
 mtd_read_test = (ROOT / "trunk/user/mtd_write/tests/mtd_image_read.c").read_text()
 mtd_seek_header = (ROOT / "trunk/user/mtd_write/src/mtd_seek_policy.h").read_text()
 mtd_seek_test = (ROOT / "trunk/user/mtd_write/tests/mtd_seek_policy.c").read_text()
+mtd_erase_header = (ROOT / "trunk/user/mtd_write/src/mtd_erase_blocks.h").read_text()
+mtd_erase_test = (ROOT / "trunk/user/mtd_write/tests/mtd_erase_blocks.c").read_text()
 
 match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\s*$", source)
 if match is None:
@@ -114,4 +116,29 @@ for token in (
 ):
     assert token in mtd_seek_test, "MTD seek regression misses " + token
 
-print("MTD storage save/backup, image-read and seek failure propagation contracts: PASS")
+
+mtd_erase_start = mtd_writer.index("mtd_erase(const char *mtd)")
+mtd_erase_end = mtd_writer.index("static int\\nmtd_write(", mtd_erase_start)
+mtd_erase = mtd_writer[mtd_erase_start:mtd_erase_end]
+main_erase_start = mtd_writer.index("\\twhile (erase[i] != NULL)")
+main_erase_end = mtd_writer.index("switch (cmd)", main_erase_start)
+main_erase = mtd_writer[main_erase_start:main_erase_end]
+assert '#include "mtd_erase_blocks.h"' in mtd_writer
+assert "mtd_erase_blocks((size_t)mtdsize, (size_t)erasesize" in mtd_erase
+assert "if (close(fd) < 0)" in mtd_erase
+assert "if (mtd_erase(erase[i]) < 0)" in main_erase
+assert "if (command_status != 0)" in main_erase
+assert "goto sync_and_exit;" in main_erase
+assert "if (mtd_erase(device) < 0)" in mtd_writer
+assert "sync_and_exit:" in mtd_writer
+assert "ioctl(context->fd, MEMERASE, &erase_info) < 0" in mtd_writer
+for token in (
+    "test_success_skips_bad_blocks",
+    "test_erase_failure_is_reported_after_remaining_blocks",
+    "test_bad_block_query_failure_stops_erase",
+    "test_invalid_geometry_is_rejected",
+    "MTD erase failure propagation regression: PASS",
+):
+    assert token in mtd_erase_test, "MTD erase regression misses " + token
+
+print("MTD storage save/backup, writer read/seek and erase failure propagation contracts: PASS")
