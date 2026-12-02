@@ -447,10 +447,10 @@ pppoe_test = (root / "trunk/user/rc/src/tests/pppoe_relay_policy.c").read_text()
 assert "process_inventory.o" in shared_makefile
 assert '#include "process_inventory.h"' in shared_header
 assert "process_inventory_scan(appname, &snapshot)" in pids_source
-legacy_procps_scan = c_function_body(pids_source, "procps_scan(")
+legacy_procps_scan = c_function_body(pids_source, "procps_status_t* procps_scan(")
 assert "process_readdir_next(readdir, sp->dir, &entry)" in legacy_procps_scan
 assert "scan_errno = readdir_status < 0 ? (errno ? errno : EIO) : 0" in legacy_procps_scan
-legacy_find_pid = c_function_body(pids_source, "find_pid_by_name(")
+legacy_find_pid = c_function_body(pids_source, "pid_t* find_pid_by_name(")
 assert "if (errno != 0)" in legacy_find_pid
 assert "free(pidList)" in legacy_find_pid
 assert "process_readdir_next" in process_readdir_policy
