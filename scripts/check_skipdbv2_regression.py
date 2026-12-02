@@ -1,4 +1,5 @@
 from pathlib import Path
+import ast
 import re
 
 checks = {
@@ -94,6 +95,14 @@ checks = {
         "rejects_full_sync_disable_during_commit",
         "file->fullSync = 0;",
         "after reopen",
+        "UDB_setPath_(db, path)",
+        "UDB_beginTransaction(db)",
+        "UDB_commitTransaction(db)",
+        "committed value did not survive close/reopen",
+        "size_t zero_size = 0;",
+        "sizeof(long), SEEK_SET",
+        "malformed journal was accepted for commit",
+        "failed transaction became visible after reopen",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBTransaction.c": [
         "int UDB_isInTransaction(UDB *self)",
@@ -108,16 +117,7 @@ checks = {
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecord.h": [
         "UArray *UDBRecord_data(UDBRecord *self);",
     ],
-    "trunk/user/skipdbv2/skipdbv2/tests/udb_transaction_lifecycle.c": [
-        "UDB_setPath_(db, path)",
-        "UDB_beginTransaction(db)",
-        "UDB_commitTransaction(db)",
-        "committed value did not survive close/reopen",
-        "size_t zero_size = 0;",
-        "sizeof(long), SEEK_SET",
-        "malformed journal was accepted for commit",
-        "failed transaction became visible after reopen",
-    ],
+
     "trunk/user/skipdbv2/skipdbv2/udb/UDBIndexInternal.h": [
         "int UDBIndex_isValid_(UDBIndex *self);",
         "int UDBIndex_hasStreams_(UDBIndex *self);",
@@ -652,7 +652,8 @@ checks = {
         "JFile_closeFailedStream_(&self->log)",
         "int JFile_clipLog(JFile *self)",
         "void JFile_truncate_(JFile *self, off_t size)",
-    ],    "trunk/user/skipdbv2/skipdbv2/jfile/JFileSyncPolicy.h": [
+    ],
+    "trunk/user/skipdbv2/skipdbv2/jfile/JFileSyncPolicy.h": [
         "#define JFILE_SYNC_MAX_INTERRUPTS 8U",
         "JFile_retrySyncOperation_(JFileSyncOperation_ operation, int fd)",
         "interruptions >= JFILE_SYNC_MAX_INTERRUPTS",
@@ -804,6 +805,12 @@ checks = {
     "trunk/user/skipdbv2/skipdbv2/udb/UDBWrite.c": [
         '#include "UDBRecordsInternal.h"',
         "UDBRecords_recordAtKnownPosition_(self->records, old_pos)",
+        "static int UDB_rollbackJournalAppend(JFile *file, long log_start,",
+        "static int UDB_append_withPid_(UDB *self, Datum d, PID_TYPE pid)",
+        "PID_TYPE UDB_put_(UDB *self, Datum d)",
+        "void UDB_at_put_(UDB *self, PID_TYPE pid, Datum d)",
+        "void UDB_removeAt_(UDB *self, PID_TYPE pid)",
+        "UDBIndex_isReservedPid_(self->index, pid)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecord.c": [
         "UDBRecord *UDBRecord_new(void)",
@@ -1012,14 +1019,7 @@ checks = {
         "occupied-destination",
         "UDB_delete(foreign_db);",
     ],
-    "trunk/user/skipdbv2/skipdbv2/udb/UDBWrite.c": [
-        "static int UDB_rollbackJournalAppend(JFile *file, long log_start,",
-        "static int UDB_append_withPid_(UDB *self, Datum d, PID_TYPE pid)",
-        "PID_TYPE UDB_put_(UDB *self, Datum d)",
-        "void UDB_at_put_(UDB *self, PID_TYPE pid, Datum d)",
-        "void UDB_removeAt_(UDB *self, PID_TYPE pid)",
-        "UDBIndex_isReservedPid_(self->index, pid)",
-    ],
+
     "trunk/user/skipdbv2/skipdbv2/tests/commit_marker.c": [
         "UDBCommitMarker_write(&marker,0)",
         "UDBCommitMarker_write(&marker,1)",
@@ -4338,6 +4338,26 @@ if re.search(r"(?m)^  watch:\s*$", build_workflow):
     raise SystemExit("release-capable Build Firmware workflow must not accept public watch events")
 if not re.search(r"(?m)^  workflow_dispatch:\s*$", build_workflow):
     raise SystemExit("Build Firmware must retain its authorized manual trigger")
+
+
+# Python silently keeps only the last value for a duplicate dict literal key.
+# Inspect the source AST so source-contract assertions cannot be shadowed.
+_module = ast.parse(Path(__file__).resolve().read_text(), filename=__file__)
+_check_assignments = [
+    node for node in _module.body
+    if isinstance(node, ast.Assign) and
+    any(isinstance(target, ast.Name) and target.id == "checks"
+        for target in node.targets)
+]
+if len(_check_assignments) != 1 or not isinstance(_check_assignments[0].value, ast.Dict):
+    raise SystemExit("source-contract checks must be one dictionary literal")
+_seen_check_paths = set()
+for _key_node in _check_assignments[0].value.keys:
+    if not isinstance(_key_node, ast.Constant) or not isinstance(_key_node.value, str):
+        raise SystemExit("source-contract paths must be constant strings")
+    if _key_node.value in _seen_check_paths:
+        raise SystemExit("duplicate source-contract dictionary key: " + _key_node.value)
+    _seen_check_paths.add(_key_node.value)
 
 for path, needles in checks.items():
     content = Path(path).read_text()
