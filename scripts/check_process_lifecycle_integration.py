@@ -2263,32 +2263,7 @@ assert lltd_preflight < lltd_launch_at < lltd_wait_at < lltd_probe_at < lltd_inv
 assert "if (process_presence_start_postcondition(start_status, process_state) == 0)" in lltd_start
 assert "return 0;" in lltd_start[lltd_postcondition_at:]
 
-rstats_start = services_source.split("int\nstart_rstats(void)", 1)[1].split("\n}", 1)[0]
-rstats_launcher = 'start_status = eval("/sbin/rstats");'
-assert '"rstats_enable", "1", 0, &enabled' in rstats_start
-assert "if (config_status != 0)" in rstats_start
-assert "if (!enabled)" in rstats_start
-assert 'nvram_invmatch("rstats_enable", "1")' not in rstats_start
-assert "if (start_status > 0)" in rstats_start and "if (start_status < 0)" in rstats_start
-assert rstats_launcher in rstats_start
-assert 'logmessage(LOGNAME, "rstats daemon launch failed (status=%d)", start_status);' in rstats_start
-assert "process_presence_start_postcondition" in rstats_start
-assert 'optional_daemon_presence("rstats", &scan_error)' in rstats_start
-assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in rstats_start
-assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in rstats_start
-assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in rstats_start
-assert "process_state == PROCESS_PRESENCE_UNKNOWN" in rstats_start
-assert "errno = scan_error > 0 ? scan_error : EIO;" in rstats_start
-assert "errno = ETIMEDOUT;" in rstats_start
-rstats_preflight = rstats_start.index('optional_daemon_start_status("rstats", "rstats")')
-rstats_launch_at = rstats_start.index(rstats_launcher)
-rstats_wait_at = rstats_start.index('service_start_probe_wait("rstats", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);', rstats_launch_at)
-rstats_probe_at = rstats_start.index("for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; attempt++)", rstats_launch_at)
-rstats_inventory_at = rstats_start.index('optional_daemon_presence("rstats", &scan_error)', rstats_probe_at)
-rstats_postcondition_at = rstats_start.index("process_presence_start_postcondition(start_status, process_state)", rstats_inventory_at)
-assert rstats_preflight < rstats_launch_at < rstats_wait_at < rstats_probe_at < rstats_inventory_at < rstats_postcondition_at
-assert "if (process_presence_start_postcondition(start_status, process_state) == 0)" in rstats_start
-assert "return 0;" in rstats_start[rstats_postcondition_at:]
+# rstats is checked separately below using its published PID/start-time identity.
 
 # start_lltd()/start_rstats() already implement a checked enable read and
 # return zero when disabled. Re-reading the same key with nvram_match() here
