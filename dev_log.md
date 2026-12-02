@@ -1,3 +1,13 @@
+## 2026-12-02 UTC — JFFS2 append/read/seek failure propagation checkpoint
+
+- Parent: 5a44929ce4288bc3919e962bc5d68ad7301fd5f4.
+- Prior MTD writer slices now represented in main include explicit unlock result handling, JFFS2 command status propagation, JFFS2 source input read/close handling, and a checked absolute seek before appending to the MTD output.
+- JFFS2 input read policy distinguishes positive short reads, clean EOF and hard errors; retries EINTR only. Regression covers partial data followed by EIO, EINTR then data, clean EOF, impossible over-reported length and invalid callback. Local GNU89 -Wall -Wextra -Werror build was run for the helper test.
+- The JFFS2 input helper is included in the MTD workflow and its header/source are XY-C1 production inputs. Exact-head Actions state is captured above in SESSION_HANDOFF; do not infer a firmware build from host-test completion.
+- Still open: JFFS2 pad/pad_jffs2/prep_eraseblock output write/erase error propagation. Next source task is to fail closed if those buffered output operations fail.
+
+---
+
 ## 2026-12-02 11:40 CST (UTC+8) — Fail closed on JFFS2 MTD output errors
 
 - Parent main SHA: 37ef23d25b0b5fd851b35a017ccb105100574d5a; this follows the separate caller fix that makes CMD_JFFS2WRITE propagate the generator's return status.
