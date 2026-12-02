@@ -4204,17 +4204,21 @@ inadyn_cache_chmod_cb(void *context, const char *path, mode_t mode)
  * the last-known-good file intact; restore its daemon before returning.
  */
 static int
-inadyn_restore_previous_instance(int previous_running)
+inadyn_restore_previous_instance(int previous_running, int verbose_idx)
 {
 	struct stat config_stat, cache_stat;
 	enum process_presence state;
 	enum inadyn_restore_action action;
-	int scan_error = 0, status, verbose_idx, launch_status;
+	int scan_error = 0, status, launch_status;
 	char *ddns_verbose_str[] = { "err", "notice", "debug" };
 	char *startup_delay;
 
 	if (!previous_running)
 		return 0;
+	if (verbose_idx < 0 || verbose_idx > 2) {
+		errno = EINVAL;
+		return EINVAL;
+	}
 
 	state = inadyn_process_presence(&scan_error);
 	action = inadyn_restore_action_for_state(previous_running, state);
@@ -4261,7 +4265,6 @@ inadyn_restore_previous_instance(int previous_running)
 			   "cannot restore previous Inadyn daemon: cache path is not a private owned directory");
 		return errno;
 	}
-	verbose_idx = nvram_safe_get_int("ddns_verbose", 0, 0, 2);
 	startup_delay = (!is_ntpc_updated()) ? "30" : "3";
 	launch_status = eval("/bin/inadyn",
 		"--no-pidfile",
@@ -4290,6 +4293,7 @@ inadyn_restore_previous_instance(int previous_running)
 static int
 inadyn_rollback_failed_start(int start_status, int start_errno,
 			     const char *operation, int previous_running,
+			     int verbose_idx,
 			     struct inadyn_config_file_snapshot *config_snapshot)
 {
 	int stop_status;
@@ -4322,7 +4326,7 @@ inadyn_rollback_failed_start(int start_status, int start_errno,
 				   restore_status,
 				   config_snapshot ? config_snapshot->backup_path : "");
 		else if (previous_running) {
-			restore_status = inadyn_restore_previous_instance(previous_running);
+			restore_status = inadyn_restore_previous_instance(previous_running, verbose_idx);
 			if (restore_status != 0)
 				logmessage(LOGNAME,
 					   "Inadyn remains stopped after failed %s; previous instance restore failed (status=%d)",
@@ -4449,7 +4453,7 @@ start_ddns_locked(int clear_cache)
 			   "Inadyn cache preparation failed (status=%d, errno=%d)",
 			   cache_status, saved_status);
 		if (previous_running) {
-			restore_status = inadyn_restore_previous_instance(previous_running);
+			restore_status = inadyn_restore_previous_instance(previous_running, verbose_idx);
 			if (restore_status != 0)
 				logmessage(LOGNAME,
 					   "Inadyn remains stopped after cache failure (restore status=%d)",
@@ -4469,7 +4473,7 @@ start_ddns_locked(int clear_cache)
 				   "Inadyn snapshot cleanup remains pending: %s (errno=%d)",
 				   config_snapshot.backup_path, errno ? errno : EIO);
 		if (previous_running) {
-			restore_status = inadyn_restore_previous_instance(previous_running);
+			restore_status = inadyn_restore_previous_instance(previous_running, verbose_idx);
 			if (restore_status != 0)
 				logmessage(LOGNAME,
 					   "Inadyn remains stopped after config snapshot failure (restore status=%d)",
@@ -4487,7 +4491,7 @@ start_ddns_locked(int clear_cache)
 				   "Inadyn config write failed and previous file restore failed (status=%d, snapshot=%s)",
 				   restore_status, config_snapshot.backup_path);
 		else if (previous_running) {
-			restore_status = inadyn_restore_previous_instance(previous_running);
+			restore_status = inadyn_restore_previous_instance(previous_running, verbose_idx);
 			if (restore_status != 0)
 				logmessage(LOGNAME,
 					   "Inadyn remains stopped after config failure (restore status=%d)",
@@ -4515,7 +4519,7 @@ start_ddns_locked(int clear_cache)
 		logmessage(LOGNAME, "Inadyn launcher failed (status=%d)", launch_status);
 		return inadyn_rollback_failed_start(
 			launch_status, start_errno, "launcher",
-			previous_running, &config_snapshot);
+			previous_running, verbose_idx, &config_snapshot);
 	}
 
 	start_status = inadyn_confirm_started(launch_status);
@@ -4524,7 +4528,7 @@ start_ddns_locked(int clear_cache)
 			(start_status > 0 ? start_status : EIO);
 		return inadyn_rollback_failed_start(
 			start_status, start_errno, "startup confirmation",
-			previous_running, &config_snapshot);
+			previous_running, verbose_idx, &config_snapshot);
 	}
 	snapshot_status = inadyn_config_file_snapshot_commit(
 		DDNS_CONF_FILE, &config_snapshot);

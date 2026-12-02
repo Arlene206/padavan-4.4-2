@@ -258,6 +258,8 @@ assert "test_rejected_value_discards_partial_config" in config_file_test
 assert "trunk/user/rc/src/inadyn_config_file.h" in workflow
 assert "trunk/user/rc/src/tests/inadyn_config_file.c" in workflow
 
+restore = body("inadyn_restore_previous_instance(int previous_running, int verbose_idx)")
+rollback = body("inadyn_rollback_failed_start(int start_status, int start_errno,")
 start = body("start_ddns_locked(int clear_cache)")
 start_verbose_read = start.index('verbose_api_result = nvram_get_checked("ddns_verbose", &verbose_value)')
 start_verbose_policy = start.index("inadyn_config_file_read_verbose_status(", start_verbose_read)
@@ -270,6 +272,14 @@ start_inventory = start.index("inadyn_process_presence(&scan_error)", start_enab
 assert start.index("int verbose_idx = 0;") < start_verbose_read
 assert start_verbose_read < start_verbose_policy < start_verbose_error < start_enable_read
 assert start.index("return verbose_status;", start_verbose_error) < start_inventory
+assert 'nvram_safe_get_int("ddns_verbose"' not in source
+assert "verbose_idx < 0 || verbose_idx > 2" in restore
+assert 'nvram_safe_get_int("ddns_verbose"' not in restore
+assert '"-l", ddns_verbose_str[verbose_idx]' in restore
+assert "inadyn_restore_previous_instance(previous_running, verbose_idx)" in rollback
+assert rollback.count("inadyn_restore_previous_instance(previous_running, verbose_idx)") == 1
+assert start.count("inadyn_restore_previous_instance(previous_running, verbose_idx)") == 3
+assert start.count("inadyn_rollback_failed_start(") == 2
 assert 'nvram_safe_get_int("ddns_verbose"' not in start
 start_stop = start.index("stop_status = stop_ddns_locked()", start_inventory)
 start_disabled_gate = start.index("if (!ddns_enabled)", start_stop)
@@ -287,8 +297,8 @@ assert "int start_errno;" in start
 assert start.index("errno = 0;") < start.index('launch_status = eval("/bin/inadyn"')
 assert "launch_errno = errno;" in start
 assert start.count("inadyn_rollback_failed_start(") == 2
-assert 'inadyn_rollback_failed_start(\n\t\t\tlaunch_status, start_errno, "launcher",\n\t\t\tprevious_running, &config_snapshot)' in start
-assert 'inadyn_rollback_failed_start(\n\t\t\tstart_status, start_errno, "startup confirmation",\n\t\t\tprevious_running, &config_snapshot)' in start
+assert 'inadyn_rollback_failed_start(\n\t\t\tlaunch_status, start_errno, "launcher",\n\t\t\tprevious_running, verbose_idx, &config_snapshot)' in start
+assert 'inadyn_rollback_failed_start(\n\t\t\tstart_status, start_errno, "startup confirmation",\n\t\t\tprevious_running, verbose_idx, &config_snapshot)' in start
 assert start.index("inadyn_confirm_started(launch_status)") < start.index("inadyn_rollback_failed_start(\n\t\t\tstart_status")
 rollback = body("inadyn_rollback_failed_start(int start_status, int start_errno,")
 assert "stop_status = stop_ddns_locked();" in rollback
@@ -302,7 +312,6 @@ assert "inadyn_failed_start_may_leave_daemon(enum process_presence state)" in po
 assert "return state != PROCESS_PRESENCE_ABSENT;" in policy
 assert "test_failed_start_may_leave_daemon" in test
 
-restore = body("inadyn_restore_previous_instance(int previous_running)")
 assert "inadyn_restore_action_for_state(previous_running, state)" in restore
 assert "lstat(DDNS_CONF_FILE, &config_stat)" in restore
 assert "S_ISREG(config_stat.st_mode)" in restore
