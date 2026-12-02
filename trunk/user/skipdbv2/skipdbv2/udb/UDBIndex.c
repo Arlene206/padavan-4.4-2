@@ -170,11 +170,12 @@ void UDBIndex_close(UDBIndex *self)
 
 void UDBIndex_begin(UDBIndex *self)
 {
-	if (self && self->file && self->file->file && self->file->log) {
-		UDBIndex_clearPendingMappings_(self);
-		self->transactionActive = 1;
-		JFile_begin(self->file);
-	}
+	/* A begin call must reject and close a one-sided persistence pair. */
+	if (!UDBIndex_hasStreams_(self))
+		return;
+	UDBIndex_clearPendingMappings_(self);
+	self->transactionActive = 1;
+	JFile_begin(self->file);
 }
 
 

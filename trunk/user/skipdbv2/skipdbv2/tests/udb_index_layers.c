@@ -152,6 +152,10 @@ static int test_index_io_queries_close_incomplete_pair_(
         case 5:
             query_rejected = !UDBIndex_isReservedPid_(db->index, pid);
             break;
+        case 6:
+            UDBIndex_begin(db->index);
+            query_rejected = !db->index->transactionActive;
+            break;
         default:
             goto done;
     }
@@ -185,7 +189,7 @@ static int test_index_io_queries_close_both_missing_stream_sides(void)
 {
     int operation, missing_data;
     for (missing_data = 0; missing_data <= 1; ++missing_data) {
-        for (operation = 0; operation < 6; ++operation) {
+        for (operation = 0; operation < 7; ++operation) {
             if (!test_index_io_queries_close_incomplete_pair_(
                     operation, missing_data))
                 return 0;

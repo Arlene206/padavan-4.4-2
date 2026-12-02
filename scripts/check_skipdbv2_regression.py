@@ -147,6 +147,8 @@ checks = {
         "JFile_validateStreamPair_(self->file)",
         "int UDBIndex_finishOpening(UDBIndex *self)",
         "void UDBIndex_commit(UDBIndex *self)",
+        "void UDBIndex_begin(UDBIndex *self)",
+        "if (!UDBIndex_hasStreams_(self))",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBIndexFreeList.c": [
         "NULL == self->file || NULL == self->file->file ||",
@@ -270,6 +272,8 @@ checks = {
         "UDBIndex_findHoles(db->index)",
         "UDBIndex_allocPid(db->index) == 0",
         "UDBIndex_isReservedPid_(db->index, pid)",
+        "UDBIndex_begin(db->index)",
+        "operation < 7",
         "index I/O query did not close an incomplete pair",
         "index query pair failure damaged committed data",
     ],
