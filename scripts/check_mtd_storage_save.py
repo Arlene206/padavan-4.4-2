@@ -37,6 +37,8 @@ mtd_geometry_test = (ROOT / "trunk/user/mtd_write/tests/mtd_geometry_policy.c").
 mtd_type_header = (ROOT / "trunk/user/mtd_write/src/mtd_type_policy.h").read_text()
 mtd_write_cleanup_header = (ROOT / "trunk/user/mtd_write/src/mtd_write_cleanup_policy.h").read_text()
 mtd_write_cleanup_test = (ROOT / "trunk/user/mtd_write/tests/mtd_write_cleanup_policy.c").read_text()
+mtd_close_result_header = (ROOT / "trunk/user/mtd_write/src/mtd_close_result_policy.h").read_text()
+mtd_close_result_test = (ROOT / "trunk/user/mtd_write/tests/mtd_close_result_policy.c").read_text()
 mtd_type_test = (ROOT / "trunk/user/mtd_write/tests/mtd_type_policy.c").read_text()
 mtd_workflow = (ROOT / ".github/workflows/mtd-storage-save-retry.yml").read_text()
 
@@ -398,6 +400,13 @@ assert "if (str)" in writer and "free(str)" in writer
 assert "errno = failure_errno ? failure_errno : EIO" in mtd_write_cleanup_header
 assert "close error overwrote the primary I/O error" in mtd_write_cleanup_test
 assert "already-closed descriptor cleanup" in mtd_write_cleanup_test
+assert '#include "mtd_close_result_policy.h"' in mtd_writer
+assert "mtd_close_result(result, operation_errno, close_status" in mtd_writer
+assert "operation failure over a secondary close failure" in mtd_close_result_header
+assert "close failure replaced the original erase error" in mtd_close_result_test
+assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_close_result_policy.h"') == 2
+assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_close_result_policy.c"') == 2
+assert "Run MTD close error precedence regression" in mtd_workflow
 assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_write_cleanup_policy.h"') == 2
 assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_write_cleanup_policy.c"') == 2
 assert "Run MTD write cleanup regression" in mtd_workflow

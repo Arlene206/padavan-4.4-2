@@ -59,6 +59,7 @@
 #include "mtd_geometry_policy.h"
 #include "mtd_type_policy.h"
 #include "mtd_write_cleanup_policy.h"
+#include "mtd_close_result_policy.h"
 
 //#include <libubox/md5.h>
 
@@ -431,11 +432,18 @@ mtd_erase(const char *mtd)
 	if (result < 0 && errno == EINVAL)
 		fprintf(stderr, "Invalid erase geometry for %s\n", mtd);
 
-	if (close(fd) < 0) {
-		saved_errno = errno ? errno : EIO;
-		fprintf(stderr, "Failed to close MTD device after erase: %s\n", mtd);
-		errno = saved_errno;
-		result = -1;
+	{
+		int operation_errno = result < 0 ? (errno ? errno : EIO) : 0;
+		int close_status = close(fd);
+		int close_errno = close_status < 0 ? (errno ? errno : EIO) : 0;
+
+		if (close_status < 0)
+			fprintf(stderr, "Failed to close MTD device after erase: %s\n", mtd);
+		if (mtd_close_result(result, operation_errno, close_status,
+				    close_errno, &saved_errno) < 0) {
+			result = -1;
+			errno = saved_errno;
+		}
 	}
 
 	return result;

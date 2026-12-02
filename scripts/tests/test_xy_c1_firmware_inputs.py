@@ -253,6 +253,7 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/mtd_write/src/mtd_geometry_policy.h",
             "trunk/user/mtd_write/src/mtd_type_policy.h",
             "trunk/user/mtd_write/src/mtd_write_cleanup_policy.h",
+            "trunk/user/mtd_write/src/mtd_close_result_policy.h",
             "trunk/user/mtd_write/src/jffs2.c",
             "trunk/user/mtd_write/src/mtd_jffs2_io.h",
         ):
