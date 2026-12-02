@@ -96,9 +96,10 @@ required_dir 700 /tmp/rc_action_incomplete || exit 1
 
 required_mount -t tmpfs tmpfs /var   -o size=$size_var || exit 1
 required_dir 777 /var/run || exit 1
-# /var/run is world-writable for legacy PID/lock users. Reserve the watchdog
-# singleton lock as root before mdev can launch any hotplug workers.
-required_lock_file /var/run/watchdog.lock || exit 1
+# /var/run remains world-writable for legacy PID/lock users. Keep the watchdog
+# lock in a root-only child so unprivileged users cannot unlink or replace it.
+required_dir 700 /var/run/.watchdog || exit 1
+required_lock_file /var/run/.watchdog/watchdog.lock || exit 1
 
 required_dir 755 /dev/pts || exit 1
 required_mount -t devpts devpts /dev/pts || exit 1
