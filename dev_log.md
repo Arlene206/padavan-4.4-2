@@ -1,3 +1,33 @@
+## 2026-12-02 — Gate watchdog kernel-timezone updates on checked TZ refresh
+
+- `watchdog_on_timer()` previously called `setkernel_tz()` directly. Since the kernel offset is derived from `localtime_r()`, a failed `time_zone_x` NVRAM read or TZ environment update could leave libc using stale inherited timezone state and publish the wrong kernel offset.
+- Production commit `ac6de3a26ccf4c8c25049d4e33e44f2dc845dddb` now refreshes TZ with `setenv_tz()` and gates `setkernel_tz` through `rc_timezone_kernel_update_after_env()`; failures preserve the previous kernel offset. The dedicated timezone workflow now watches `watchdog.c` and checks the new caller contract.
+- The GNU89/ASan/UBSan timezone policy binary passed on the first run; its source checker initially failed on multiline whitespace and was corrected in `cf5ebc53b677000e702e986ef2a039b1ab9921d9`. Exact timezone run #46776730980 PASS. Watchdog source/order run #46776611580 and AI handoff #46776611572 PASS. Exact XY-C1 #46776563945 for `ac6de3a` remains IN_PROGRESS; no L3 claim for this timezone change yet.
+
+---
+
+## 2026-12-02 — Persist ZeroTier route ownership across rollback retries
+
+- Commit `64b6766221bad274ccc7bb3382eafff86adfda15` retries durable pending-to-owned route-state publication during same-process rollback and retains a durable owned-route manifest when deletion fails, allowing later cleanup to retry safely. Added regression coverage for ownership publication retry, failed deletion and subsequent cleanup.
+- Exact ZeroTier #46776169753, Process inventory #46776169489 and WAN route #46776169629 PASS. XY-C1 #46776169631 remains IN_PROGRESS; L3 is pending until the exact Build/TRX/artifact sequence succeeds.
+
+---
+
+## 2026-12-02 — Fix watchdog Wi-Fi startup selector race and NTP result propagation
+
+- Commit `c2fffd93078c60a92c1c427f4b17e0c2df1cdfca` resets and checks the shared Wi-Fi band selector before publishing the watchdog PID file; the previous order allowed PID 1 to publish a selector that startup later overwrote. Failed NVRAM writes now abort readiness and preserve the backend errno. Added GNU89 policy regression for error normalization.
+- Commit `0e81729969eb7bbe19cfe8749a4718161c73d5af` aggregates the NTP counter and readiness publication statuses, returning the first failed write while still attempting readiness publication after a completed clock step.
+- Follow-up watchdog checker fixes: `b5847577c80a9a9df0598fa6a6b1a7ed096a3348` normalizes multiline whitespace; `ce1519277e79543a382c1bc2606ec5951f938891` corrects the policy/test variable names. Exact watchdog #46774962230 PASS; NVRAM audit #46774857387 PASS; exact XY-C1 #46774857319 passed Build, TRX verification and artifact #15555485429 (12,894,231 bytes). Both source slices L3 VERIFIED; physical-router L4 remains unverified.
+
+---
+
+## 2026-12-02 — Repair ZeroTier shell-function source-contract extraction
+
+- The checker used a C-style brace parser against shell function `zero_route()`, which has shell grouping/expansions and caused an unterminated-function failure. `ef2d9de59cb70d431f5df6f6317eb28e081ac331` used over-escaped delimiters; corrected commit `23d38c0a8b0c6ba8b4a6e83692078412c88ae169` splits on literal newline-delimited shell function boundaries.
+- Exact ZeroTier regression #46775264463 PASS on `23d38c0`. The earlier runtime fixture failure was also corrected in `1e75bb2db3e0e22b5ab52790f7be6f318189214e`; Process inventory #46774913749 and WAN route #46774913618 passed on that SHA.
+
+---
+
 ## 2026-12-02 07:44 CST (UTC+8) — Repair roadmap byte-limit regression
 
 - AI handoff validation #46771549111 failed on documentation-only SHA b0d743cc08affe9c720e533ef8892fc94cf26c12 because the roadmap occupied 132,070 bytes, 998 bytes above the 128 KiB limit. The failure was a hard-size limit, not an archive index/hash or Markdown content error.
