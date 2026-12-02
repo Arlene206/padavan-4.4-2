@@ -23,8 +23,12 @@ int UDBRecord_remove(UDBRecord *self)
     UDBRecordHeader caller_header, stored_header;
     long old_pos, old_max;
 
-    if (NULL == self || NULL == self->file || NULL == self->file->file ||
-        self->file->maxPos < 0 || self->pos > (PID_TYPE)LONG_MAX ||
+    if (NULL == self || NULL == self->file)
+        return 0;
+    if (!JFile_validateStreamPair_(self->file))
+        return 0;
+    if (NULL == self->file->file || self->file->maxPos < 0 ||
+        self->pos > (PID_TYPE)LONG_MAX ||
         self->pos < (PID_TYPE)sizeof(PID_TYPE) ||
         self->pos > (PID_TYPE)self->file->maxPos ||
         (PID_TYPE)self->file->maxPos - self->pos < sizeof(UDBRecordHeader))
@@ -67,8 +71,11 @@ int UDBRecord_saveHeaderAtKnownPosition_(UDBRecord *self)
     long old_pos, old_max;
 
     /* Offset zero is reserved for the persisted first-empty pointer. */
-    if (NULL == self || NULL == self->file || NULL == self->file->file ||
-        self->file->maxPos < 0 ||
+    if (NULL == self || NULL == self->file)
+        return 0;
+    if (!JFile_validateStreamPair_(self->file))
+        return 0;
+    if (NULL == self->file->file || self->file->maxPos < 0 ||
         self->pos < (PID_TYPE)sizeof(PID_TYPE) ||
         self->pos > (PID_TYPE)LONG_MAX ||
         self->pos > (PID_TYPE)self->file->maxPos ||
@@ -105,8 +112,11 @@ int UDBRecord_saveHeader(UDBRecord *self)
     UDBRecordHeader persisted_header, caller_header;
     int has_persisted_header = 0;
 
-    if (NULL == self || NULL == self->file || NULL == self->file->file ||
-        self->file->maxPos < 0 ||
+    if (NULL == self || NULL == self->file)
+        return 0;
+    if (!JFile_validateStreamPair_(self->file))
+        return 0;
+    if (NULL == self->file->file || self->file->maxPos < 0 ||
         self->pos < (PID_TYPE)sizeof(PID_TYPE) ||
         self->pos > (PID_TYPE)LONG_MAX ||
         self->pos > (PID_TYPE)self->file->maxPos ||

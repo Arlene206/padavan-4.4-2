@@ -1077,6 +1077,13 @@ checks = {
         "occupied-destination",
         "UDB_delete(foreign_db);",
         "test_record_save_rejects_incomplete_pair",
+        "test_record_header_mutator_rejects_missing_data_stream_",
+        "test_record_header_mutators_reject_missing_data_stream",
+        "UDBRecord_remove(record)",
+        "UDBRecord_saveHeader(record)",
+        "UDBRecord_saveHeaderAtKnownPosition_(record)",
+        "record header mutator did not close a missing-data pair",
+        "record header mutation failure damaged committed data",
         "UDBRecord_saveWithDatum_ accepted or left an incomplete persistence pair open",
         "file->log = NULL;",
         "fclose(lost_log)",
@@ -7924,6 +7931,21 @@ if "int UDBRecord_readHeaderAtKnownPosition_(UDBRecord *self);" not in udb_recor
     raise SystemExit("trusted UDB header reader is missing from the internal-only header")
 if "UDBRecord_readHeaderAtKnownPosition_" in record_header:
     raise SystemExit("trusted UDB header reader leaked into the public API header")
+for start_marker in (
+    "int UDBRecord_remove(UDBRecord *self)",
+    "int UDBRecord_saveHeaderAtKnownPosition_(UDBRecord *self)",
+    "int UDBRecord_saveHeader(UDBRecord *self)",
+):
+    start = udb_record_write.find(start_marker)
+    end = udb_record_write.find(chr(10) + "}", start)
+    body = udb_record_write[start:end] if start >= 0 and end > start else ""
+    validation = body.find("JFile_validateStreamPair_(self->file)")
+    data_guard = body.find("self->file->file == NULL")
+    if not body or validation < 0 or data_guard < 0 or validation > data_guard:
+        raise SystemExit(
+            "public record header mutations must validate the complete persistence pair first"
+        )
+
 record_save_start = udb_record_write.find("int UDBRecord_saveWithDatum_(UDBRecord *self, Datum d)")
 record_save_end = udb_record_write.find(chr(10) + "}", record_save_start)
 record_save_body = (

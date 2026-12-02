@@ -1624,6 +1624,102 @@ done:
 
 
 #ifdef UDB_RECORD_WRITE_TEST_WRAP
+static int test_record_header_mutator_rejects_missing_data_stream_(
+    int operation)
+{
+    UDB *db = UDB_new();
+    UDBRecord *record;
+    JFile *file;
+    FILE *lost_data;
+    PID_TYPE pid;
+    Datum restored;
+    const char baseline[] = "committed-before-record-header-mutation";
+    char path[160];
+    int path_len, mutation_result = 0, passed = 0;
+
+    if (NULL == db)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_record_header_mutator_%d_%ld",
+        operation, (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, Datum_FromCString_(baseline));
+    if (!UDB_isOpen(db) || pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDBRecords_firstRecord(db->records);
+    file = db->records->file;
+    if (record == NULL || UDBRecord_pid(record) != pid ||
+        file == NULL || file->file == NULL || file->log == NULL)
+        goto done;
+
+    /* A data-stream loss must also close the still-live journal. */
+    lost_data = file->file;
+    file->file = NULL;
+    if (fclose(lost_data) != 0)
+        goto done;
+
+    errno = 0;
+    switch (operation) {
+        case 0:
+            mutation_result = UDBRecord_remove(record);
+            break;
+        case 1:
+            mutation_result = UDBRecord_saveHeader(record);
+            break;
+        case 2:
+            mutation_result = UDBRecord_saveHeaderAtKnownPosition_(record);
+            break;
+        default:
+            goto done;
+    }
+    if (mutation_result != 0 || file->file != NULL || file->log != NULL ||
+        errno != EIO) {
+        fprintf(stderr,
+            "record header mutator did not close a missing-data pair (operation=%d)\n",
+            operation);
+        goto done;
+    }
+
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+    restored = UDB_at_(db, pid);
+    if (!UDB_isOpen(db) || restored.data == NULL ||
+        restored.size != sizeof(baseline) ||
+        memcmp(restored.data, baseline, sizeof(baseline)) != 0) {
+        fprintf(stderr, "record header mutation failure damaged committed data\n");
+        goto done;
+    }
+    passed = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
+static int test_record_header_mutators_reject_missing_data_stream(void)
+{
+    int operation;
+    for (operation = 0; operation < 3; ++operation) {
+        if (!test_record_header_mutator_rejects_missing_data_stream_(operation))
+            return 0;
+    }
+    return 1;
+}
+
 static int test_record_header_save_failure_restores_cache_and_cursor(void)
 {
     UDB *db = UDB_new();
@@ -2791,6 +2887,10 @@ int main(void)
     }
 
 #ifdef UDB_RECORD_WRITE_TEST_WRAP
+    if (!test_record_header_mutators_reject_missing_data_stream()) {
+        fprintf(stderr, "UDB record header mutators left a partial stream pair open\n");
+        goto done;
+    }
     if (!test_record_header_save_failure_restores_cache_and_cursor()) {
         fprintf(stderr, "UDB record header-save rollback regression failed\\n");
         goto done;
