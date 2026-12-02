@@ -640,15 +640,7 @@ checks = {
         "return JFile_retrySyncOperation_(JFile_platformHardSync_, fd)",
         "int JFile_hardSyncFileDescriptor_(JFile *self, int fd)",
         "int JFile_truncateLogTo_(JFile *self, long size)",
-    ],
-    "trunk/user/skipdbv2/skipdbv2/jfile/JFileSyncPolicy.h": [
-        "#define JFILE_SYNC_MAX_INTERRUPTS 8U",
-        "JFile_retrySyncOperation_(JFileSyncOperation_ operation, int fd)",
-        "interruptions >= JFILE_SYNC_MAX_INTERRUPTS",
-        "errno != EINTR",
-        "return -1;",
-    ],
-    "trunk/user/skipdbv2/skipdbv2/tests/jfile_journal.c": [
+
         "ftruncate(fd, target)",
         "JFile_hardSyncFileDescriptor_(self, fd)",
         "void JFile_syncLogWritesToDisk(JFile *self)",
@@ -660,6 +652,12 @@ checks = {
         "JFile_closeFailedStream_(&self->log)",
         "int JFile_clipLog(JFile *self)",
         "void JFile_truncate_(JFile *self, off_t size)",
+    ],    "trunk/user/skipdbv2/skipdbv2/jfile/JFileSyncPolicy.h": [
+        "#define JFILE_SYNC_MAX_INTERRUPTS 8U",
+        "JFile_retrySyncOperation_(JFileSyncOperation_ operation, int fd)",
+        "interruptions >= JFILE_SYNC_MAX_INTERRUPTS",
+        "errno != EINTR",
+        "return -1;",
     ],
     "trunk/user/skipdbv2/skipdbv2/tests/jfile_journal.c": [
         "test_hard_sync_retries_are_bounded",

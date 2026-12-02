@@ -2,18 +2,18 @@
 
 ## Current repository state
 
-- Active branch: `main`; latest main SHA `6cf878cd9397ff5111d9d52af92868dfa7bce5ea` includes the bounded JFile durability-barrier retry fix. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and is read-only.
+- Active branch: `main`; latest main SHA `f0a1f13bdaee9819e5a88121030e91f0708eb37f` is a documentation-only checkpoint after production source SHA `6cf878cd9397ff5111d9d52af92868dfa7bce5ea`, which contains the bounded JFile durability-barrier retry fix. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and is read-only.
 - Exact-source SkipDBv2 Regression #46850284803 PASS: Configure/build succeeded and CTest passed 59/59, including `udb_record_storage_test` with the repeated-fsync-EINTR regression. Schedule Restore #46850284781 PASS.
 - Exact-source Process inventory #46850284639, MiniUPnP UDP/NFQUEUE/select #46850284581/#46850284800/#46850284980 and 802.1x #46850284545 PASS. NVRAM transaction audit #46850284636 is still in progress at the latest poll.
 - Exact-source XY-C1 Firmware Validation #46850284864 is still in Build XY-C1; TRX verification and artifact upload are pending. Do not claim L3 until all three succeed on this production SHA. Hardware L4 remains NOT VERIFIED.
-- AI handoff documentation check #46850285046 failed only because `REFACTOR_ROADMAP.md` was 132,096 bytes, 1,024 bytes over its 128 KiB limit. This correction compresses a stale broad RC queue summary and records current evidence; a new exact-head docs run is required.
+- AI handoff #46850285046 initially failed because `REFACTOR_ROADMAP.md` was 132,096 bytes, 1,024 bytes over its 128 KiB limit. Documentation-only follow-up #46851220961 PASS on `f0a1f13bdaee9819e5a88121030e91f0708eb37f`; the roadmap is now 126,667 bytes. This does not establish a firmware build.
 - MTD bounded-retry source `ac0214c0dfbb5675dc430b5cd37565edbcf33857` and strict numeric parser source `cffbf9ff50a29522f96ad1cf7a4677055467f2a5` have MTD host workflow #46847980097 PASS, including the numeric parser regression. The current XY-C1 run includes those production inputs.
 - UDB startup duplicate-unindexed-PID protection is in `e54e512d5c7deb9f2cf713af18b7534f85cd9402`; it preserves unique caller-assigned unindexed physical rows and O(1) indexed runtime lookup.
 - PR #1 remains closed and unmerged; its AliDDNS HMAC/CA-bootstrap work is superseded/present in main.
 
-## Active task — Close exact-head firmware validation, then continue UDB durability/recovery review
+## Active task — Restore the JFileSync source-contract assertions
 
-- First poll XY-C1 #46850284864 for `6cf878cd9397ff5111d9d52af92868dfa7bce5ea` and NVRAM #46850284636. Verify Build XY-C1, TRX verification, artifact upload, and the transaction-audit conclusion separately.
+- Production fix and journal CTest passed on source SHA `6cf878cd9397ff5111d9d52af92868dfa7bce5ea`. The Python source-contract dictionary contains the `tests/jfile_journal.c` key twice; its first list actually contains JFileSync.c assertions and is shadowed by the second key. Move those source assertions into the `JFileSync.c` list, remove the duplicate key, and keep true journal-test assertions under the sole test key. Poll XY-C1 #46850284864 and NVRAM #46850284636 separately.
 - The SkipDBv2 source/test gate already passed 59/59 on this exact SHA. Inspect the current AI handoff rerun after this size correction; never reinterpret a docs-only green run as firmware evidence.
 - Continue source-level UDB recovery/durability review only where a concrete error path is verified. The record cursor closes the stream when a header read/chain check fails, and startup checks stream-open state; do not add speculative EOF handling.
 - Keep the backup frozen, indexed runtime PID lookup O(1), and hardware L4 marked NOT VERIFIED.
@@ -217,7 +217,7 @@
 
 - Production source `6cf878cd9397ff5111d9d52af92868dfa7bce5ea`: SkipDBv2 build + CTest 59/59, Scheduler Restore, Process inventory, MiniUPnP UDP/NFQUEUE/select and 802.1x PASS.
 - NVRAM audit #46850284636 remains IN_PROGRESS; XY-C1 #46850284864 remains IN_PROGRESS at Build with TRX/artifact pending. No L3 claim; physical L4 NOT VERIFIED.
-- AI handoff #46850285046 failed its 128 KiB roadmap byte limit (132,096 bytes); this follow-up reduces the live roadmap below the hard limit. New exact-head docs validation is pending.
+- AI handoff #46850285046 failed its 128 KiB roadmap byte limit; docs-only SHA `f0a1f13bdaee9819e5a88121030e91f0708eb37f` then passed #46851220961 with the roadmap at 126,667 bytes.
 - MTD host workflow #46847980097 PASS, including strict numeric parser; current XY-C1 is the outstanding same-source firmware gate.
 
 
@@ -240,8 +240,8 @@ Before context exhaustion, finish each safe slice in one atomic main commit per 
 ## Exact first action for the next GPT
 
 1. Fetch the live `main` and frozen backup refs; record their exact SHAs.
-2. Poll the AI handoff documentation run triggered by this commit; require PASS and inspect any failure log.
-3. Poll NVRAM audit #46850284636 and XY-C1 #46850284864 on source `6cf878cd9397ff5111d9d52af92868dfa7bce5ea`. L3 requires Build XY-C1, TRX verification and artifact upload all SUCCESS on this exact SHA.
-4. Keep host and firmware evidence separate. SkipDBv2 Regression #46850284803 already passed CTest 59/59; physical-router L4 remains NOT VERIFIED.
-5. Continue UDB durability/recovery review only where a concrete correctness defect is proven. Preserve unique unindexed rows, fail-closed duplicate PID detection, and O(1) indexed runtime lookup.
+2. Check exact-head AI handoff, SkipDBv2 Regression, Scheduler Restore, NVRAM and XY-C1 Actions; inspect any failure logs.
+3. Fix the duplicate `jfile_journal.c` key in `scripts/check_skipdbv2_regression.py` so `JFileSync.c` source contracts are not shadowed by journal-test assertions. Keep exactly one dictionary key per path.
+4. Re-query XY-C1 #46850284864 for production source `6cf878cd9397ff5111d9d52af92868dfa7bce5ea`; L3 requires Build, TRX verification and artifact upload all SUCCESS on that same SHA.
+5. Continue UDB/JFile recovery review only when a concrete defect is proven. Preserve unique unindexed rows, fail-closed duplicate PID detection, O(1) indexed lookup, and backup `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only. Physical-router L4 remains NOT VERIFIED.
 

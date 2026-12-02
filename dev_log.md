@@ -3,7 +3,7 @@
 - Production source SHA: `6cf878cd9397ff5111d9d52af92868dfa7bce5ea`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - SkipDBv2 Regression #46850284803 PASS: Configure/build succeeded and CTest reported 59/59, including the persistent-fsync-EINTR bound and eight-interruptions-then-success regression.
 - Scheduler Restore #46850284781 PASS; Process inventory #46850284639, MiniUPnP UDP/NFQUEUE/select #46850284581/#46850284800/#46850284980, and 802.1x #46850284545 PASS. NVRAM audit #46850284636 and XY-C1 #46850284864 were still in progress at the latest poll.
-- AI handoff #46850285046 failed only because the roadmap was 1,024 bytes above its 128 KiB ceiling. This follow-up compresses stale queue detail and refreshes the exact evidence; no firmware or hardware claim is made.
+- AI handoff #46850285046 initially failed because the roadmap was 1,024 bytes above its 128 KiB ceiling. Documentation-only follow-up #46851220961 PASS on `f0a1f13bdaee9819e5a88121030e91f0708eb37f`; roadmap is now 126,667 bytes. No firmware or hardware claim is inferred from the docs-only run.
 
 ---
 
