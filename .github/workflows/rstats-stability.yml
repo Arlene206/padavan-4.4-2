@@ -10,6 +10,7 @@ on:
       - "trunk/user/rc/src/rstats_time_policy.h"
       - "trunk/user/rc/src/rstats_persistence_policy.h"
       - "trunk/user/rc/src/rstats_speed_ring_policy.h"
+      - "trunk/user/rc/src/rstats_ap_mode_policy.h"
       - "trunk/user/rc/src/tests/rstats_policy_test.c"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
@@ -24,6 +25,7 @@ on:
       - "trunk/user/rc/src/rstats_time_policy.h"
       - "trunk/user/rc/src/rstats_persistence_policy.h"
       - "trunk/user/rc/src/rstats_speed_ring_policy.h"
+      - "trunk/user/rc/src/rstats_ap_mode_policy.h"
       - "trunk/user/rc/src/tests/rstats_policy_test.c"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
@@ -58,6 +60,7 @@ jobs:
           signal_policy = (src / "rstats_signal_policy.h").read_text()
           time_policy = (src / "rstats_time_policy.h").read_text()
           speed_policy = (src / "rstats_speed_ring_policy.h").read_text()
+          ap_mode_policy = (src / "rstats_ap_mode_policy.h").read_text()
           test = (src / "tests/rstats_policy_test.c").read_text()
           dispatcher = (src / "rc.c").read_text()
           header = (src / "rc.h").read_text()
@@ -270,6 +273,21 @@ jobs:
           assert "test_speed_counter_delta_tracks_interface_epochs_and_rollover" in test
           assert "test_speed_counter_delta_tracks_interface_epochs_and_rollover();" in test
           process_stats = body(rstats, "process_rstats(void)")
+          assert '#include "rstats_ap_mode_policy.h"' in rstats
+          assert "rstats_ap_mode_cache_update" in ap_mode_policy
+          assert "test_ap_mode_cache_is_invalidated_on_read_failure" in test
+          assert "test_ap_mode_cache_is_invalidated_on_read_failure();" in test
+          mode_read = process_stats.index("get_ap_mode_status(&ap_mode_value)")
+          mode_cache = process_stats.index("rstats_ap_mode_cache_update(", mode_read)
+          mode_error = process_stats.index("if (ap_mode_status != 0)", mode_cache)
+          sample_open = process_stats.index('fopen("/proc/net/dev", "r")')
+          assert mode_read < mode_cache < mode_error < sample_open
+          assert "skipping sample" in process_stats
+          assert "get_ap_mode()" not in rstats
+          assert "if (!g_ap_mode_valid || g_ap_mode)" in body(rstats, "save_history_raw(long ticks)")
+          assert "if (!g_ap_mode_valid || g_ap_mode)" in body(rstats, "load_history_raw(void)")
+          assert "load_history_raw();" in process_stats
+          assert "g_ap_mode = get_ap_mode();" not in body(rstats, "rstats_main(int argc, char *argv[])")
           assert "rstats_speed_ring_window(" in process_stats
           assert "item->sampled = 0;" in process_stats
           assert "!item->sampled" in process_stats
@@ -393,6 +411,7 @@ jobs:
               "trunk/user/rc/src/rstats_time_policy.h",
               "trunk/user/rc/src/rstats_persistence_policy.h",
               "trunk/user/rc/src/rstats_speed_ring_policy.h",
+              "trunk/user/rc/src/rstats_ap_mode_policy.h",
               "trunk/user/rc/src/tests/rstats_policy_test.c",
               "trunk/user/rc/src/rc.c",
               "trunk/user/rc/src/rc.h",

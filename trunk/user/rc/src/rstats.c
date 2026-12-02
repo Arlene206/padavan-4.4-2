@@ -42,6 +42,7 @@
 #include "rstats_time_policy.h"
 #include "rstats_persistence_policy.h"
 #include "rstats_speed_ring_policy.h"
+#include "rstats_ap_mode_policy.h"
 
 #define SMIN		60
 #define SHOUR		(60 * 60)
@@ -119,6 +120,9 @@ static struct history_desc_t {
 };
 
 static int g_ap_mode = 0;
+static int g_ap_mode_valid = 0;
+static int g_ap_mode_error = 0;
+static int g_history_loaded = 0;
 
 static long g_uptime_now = 0;
 static long g_uptime_old = 0;
@@ -225,7 +229,7 @@ static void load_history_raw(void)
 	int load_history = 0;
 	history_t hist;
 
-	if (g_ap_mode)
+	if (!g_ap_mode_valid || g_ap_mode)
 		return;
 
 	errno = 0;
@@ -277,7 +281,7 @@ static void save_history_raw(long ticks)
 	char *rstats_stored_text = NULL;
 	int rstats_stored_result, rstats_stored_errno, rstats_stored_status;
 
-	if (g_ap_mode)
+	if (!g_ap_mode_valid || g_ap_mode)
 		return;
 
 	errno = 0;
@@ -740,6 +744,33 @@ static void process_rstats(void)
 	int i, ifindex, wan_no, tail_new, ring_first, ring_slots;
 	int read_failed = 0, read_errno = 0;
 	int close_status, close_errno, snapshot_status;
+	int ap_mode_value = 0, ap_mode_status;
+
+	/*
+	 * Interface ownership and history eligibility depend on current router/AP
+	 * mode. Refresh it on every sample and skip this sample on read failure;
+	 * a one-time legacy fallback could leave the daemon misclassifying
+	 * interfaces for its entire lifetime after a transient NVRAM error.
+	 */
+	ap_mode_status = get_ap_mode_status(&ap_mode_value);
+	ap_mode_status = rstats_ap_mode_cache_update(
+		ap_mode_status, ap_mode_value, &g_ap_mode, &g_ap_mode_valid);
+	if (ap_mode_status != 0) {
+		if (g_ap_mode_error != ap_mode_status)
+			logmessage("rstats",
+				   "cannot refresh router/AP mode; skipping sample (status=%d)",
+				   ap_mode_status);
+		g_ap_mode_error = ap_mode_status;
+		return;
+	}
+	if (g_ap_mode_error != 0)
+		logmessage("rstats", "router/AP mode read recovered");
+	g_ap_mode_error = 0;
+
+	if (!g_ap_mode && !g_history_loaded) {
+		load_history_raw();
+		g_history_loaded = 1;
+	}
 
 	tick = g_uptime_now - g_uptime_old;
 	ticks = tick / RSTATS_INTERVAL;
@@ -990,9 +1021,11 @@ int rstats_main(int argc, char *argv[])
 		return saved_errno;
 	}
 
-	g_ap_mode = get_ap_mode();
-
-	load_history_raw();
+	/*
+	 * process_rstats() performs a checked mode refresh before loading history
+	 * or sampling interfaces. Do not seed a lifetime cache from the legacy
+	 * Boolean fallback here.
+	 */
 
 	z = uptime();
 	g_uptime_now = z;

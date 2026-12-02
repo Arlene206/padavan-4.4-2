@@ -13,6 +13,7 @@
 #include "rstats_time_policy.h"
 #include "rstats_persistence_policy.h"
 #include "rstats_speed_ring_policy.h"
+#include "rstats_ap_mode_policy.h"
 
 static char last_temp[PATH_MAX];
 static int write_mode, write_calls;
@@ -806,7 +807,35 @@ test_max_width_netdev_record_fits_input_buffer(void)
   assert(rx == ~(uint64_t)0 && tx == ~(uint64_t)0);
 }
 
+static void test_ap_mode_cache_is_invalidated_on_read_failure(void)
+{
+  int cached_mode = 0;
+  int cache_valid = 0;
+
+  assert(rstats_ap_mode_cache_update(0, 0, &cached_mode, &cache_valid) == 0);
+  assert(cached_mode == 0 && cache_valid == 1);
+
+  assert(rstats_ap_mode_cache_update(0, 1, &cached_mode, &cache_valid) == 0);
+  assert(cached_mode == 1 && cache_valid == 1);
+
+  assert(rstats_ap_mode_cache_update(EACCES, 0, &cached_mode, &cache_valid) == EACCES);
+  assert(cached_mode == 1 && cache_valid == 0);
+
+  assert(rstats_ap_mode_cache_update(-1, 0, &cached_mode, &cache_valid) == EIO);
+  assert(cached_mode == 1 && cache_valid == 0);
+
+  assert(rstats_ap_mode_cache_update(0, 2, &cached_mode, &cache_valid) == EINVAL);
+  assert(cached_mode == 1 && cache_valid == 0);
+
+  assert(rstats_ap_mode_cache_update(0, 0, NULL, &cache_valid) == EINVAL);
+  assert(rstats_ap_mode_cache_update(0, 0, &cached_mode, NULL) == EINVAL);
+
+  assert(rstats_ap_mode_cache_update(0, 0, &cached_mode, &cache_valid) == 0);
+  assert(cached_mode == 0 && cache_valid == 1);
+}
+
 int main(void) {
+  test_ap_mode_cache_is_invalidated_on_read_failure();
   test_speed_counter_delta_tracks_interface_epochs_and_rollover();
   test_speed_ring_catchup_is_bounded_and_gap_expiry_is_overflow_safe();
   test_storage_elapsed_accumulator_saturates_without_overflow();
