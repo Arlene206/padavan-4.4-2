@@ -2,7 +2,31 @@
 #define PPPOE_RELAY_POLICY_H
 
 #include <errno.h>
+#include <string.h>
 #include "process_inventory.h"
+
+/*
+ * Match the legacy nvram_match("fw_pt_pppoe", "1") result for an absent or
+ * different value, but keep backend read failures distinguishable.
+ */
+static inline int
+pppoe_relay_enabled_setting_status(int api_result, int saved_errno,
+                                   const char *value, int *enabled)
+{
+	if (!enabled)
+		return EINVAL;
+	*enabled = 0;
+	if (api_result < 0)
+		return saved_errno > 0 ? saved_errno : EIO;
+	if (api_result == 0)
+		return 0;
+	if (api_result != 1 || !value)
+		return EIO;
+
+	*enabled = (strcmp(value, "1") == 0);
+	return 0;
+}
+
 
 /* Starting is safe only when the complete process inventory proves ABSENT. */
 static inline int

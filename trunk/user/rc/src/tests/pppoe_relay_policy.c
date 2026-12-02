@@ -39,6 +39,33 @@ fake_rollback_stop(void *opaque)
 }
 
 static void
+test_enable_setting_preserves_match_default_and_reports_backend_errors(void)
+{
+	int enabled = 77;
+
+	/* Missing, disabled and non-exact values match legacy nvram_match(). */
+	assert(pppoe_relay_enabled_setting_status(0, 0, NULL, &enabled) == 0);
+	assert(enabled == 0);
+	assert(pppoe_relay_enabled_setting_status(1, 0, "0", &enabled) == 0);
+	assert(enabled == 0);
+	assert(pppoe_relay_enabled_setting_status(1, 0, "1", &enabled) == 0);
+	assert(enabled == 1);
+	assert(pppoe_relay_enabled_setting_status(1, 0, "01", &enabled) == 0);
+	assert(enabled == 0);
+	assert(pppoe_relay_enabled_setting_status(1, 0, "1 ", &enabled) == 0);
+	assert(enabled == 0);
+
+	/* Never turn an ioctl/close failure into the legacy disabled default. */
+	assert(pppoe_relay_enabled_setting_status(-1, EACCES, NULL, &enabled) == EACCES);
+	assert(enabled == 0);
+	assert(pppoe_relay_enabled_setting_status(-1, 0, NULL, &enabled) == EIO);
+	assert(pppoe_relay_enabled_setting_status(2, 0, "1", &enabled) == EIO);
+	assert(pppoe_relay_enabled_setting_status(1, 0, NULL, &enabled) == EIO);
+	assert(pppoe_relay_enabled_setting_status(0, 0, NULL, NULL) == EINVAL);
+}
+
+
+static void
 test_failed_launch_with_no_surviving_relay_skips_stop(void)
 {
 	struct fake_rollback_state state = {
@@ -168,6 +195,7 @@ int main(void)
 	assert(pppoe_relay_start_status(ENOENT, PROCESS_PRESENCE_RUNNING) == ENOENT);
 	assert(pppoe_relay_start_status(ETIMEDOUT, PROCESS_PRESENCE_ABSENT) == ETIMEDOUT);
 
+	test_enable_setting_preserves_match_default_and_reports_backend_errors();
 	test_failed_launch_with_no_surviving_relay_skips_stop();
 	test_failed_launch_stops_only_after_running_scan_and_verifies_absence();
 	test_unknown_pre_stop_scan_never_kills();

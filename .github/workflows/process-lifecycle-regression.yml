@@ -1117,6 +1117,19 @@ jobs:
           confirm = function_body(source, "pppoe_relay_confirm_started")
           rollback = function_body(source, "pppoe_relay_rollback_failed_start")
           stop = function_body(source, "pppoe_relay_rollback_stop")
+          passthrough = function_body(source, "set_passthrough_pppoe(int is_on)")
+          setting_read = passthrough.index('enabled_api_result = nvram_get_checked("fw_pt_pppoe", &enabled_value);')
+          setting_policy = passthrough.index("pppoe_relay_enabled_setting_status(", setting_read)
+          setting_error = passthrough.index("if (enabled_status != 0)", setting_policy)
+          relay_gate = passthrough.index("if (is_on && enabled)", setting_error)
+          relay_scan = passthrough.index("pppoe_relay_process_presence(&scan_error)", relay_gate)
+          assert setting_read < setting_policy < setting_error < relay_gate < relay_scan
+          assert 'nvram_match("fw_pt_pppoe", "1")' not in passthrough
+          assert "return enabled_status;" in passthrough[setting_error:relay_gate]
+          assert "cannot read PPPoE passthrough enable setting" in passthrough
+          assert "pppoe_relay_enabled_setting_status" in policy
+          assert "test_enable_setting_preserves_match_default_and_reports_backend_errors" in test
+          assert "test_enable_setting_preserves_match_default_and_reports_backend_errors();" in test
           assert "goto rollback" in confirm
           assert "pppoe_relay_rollback_failed_start" in confirm
           assert "pppoe_relay_failed_start_rollback_with_ops" in rollback

@@ -2370,8 +2370,26 @@ rollback:
 int
 set_passthrough_pppoe(int is_on)
 {
-	char* svcs[] = { "pppoe-relay", NULL };
-	if (is_on && nvram_match("fw_pt_pppoe", "1")) {
+	char *svcs[] = { "pppoe-relay", NULL };
+	char *enabled_value = NULL;
+	int enabled_api_result, enabled_status, enabled = 0, saved_errno;
+
+	if (is_on) {
+		errno = 0;
+		enabled_api_result = nvram_get_checked("fw_pt_pppoe", &enabled_value);
+		saved_errno = errno;
+		enabled_status = pppoe_relay_enabled_setting_status(
+			enabled_api_result, saved_errno, enabled_value, &enabled);
+		if (enabled_status != 0) {
+			errno = enabled_status;
+			logmessage(LOGNAME,
+				   "cannot read PPPoE passthrough enable setting (status=%d); preserving relay state",
+				   enabled_status);
+			return enabled_status;
+		}
+	}
+
+	if (is_on && enabled) {
 		enum process_presence presence;
 		int scan_error = 0;
 		int start_status, launch_errno, interface_status;
