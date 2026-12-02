@@ -2933,11 +2933,13 @@ assert (
     "(wan_address==INADDR_ANY&&errno>0)?errno:0,"
     "wan_address!=INADDR_ANY,&wan_ip_available);"
 ) in di_notification_compact
-wan_ip_error = di_notification.index("if (wan_ip_status != 0)")
-wan_ip_error_merge = di_notification.index(
-    "rc_notify_merge_action_result(action_result, wan_ip_status)"
+wan_ip_error = di_notification_compact.index("if(wan_ip_status!=0)")
+wan_ip_error_merge = di_notification_compact.index(
+    "rc_notify_merge_action_result(action_result,wan_ip_status)"
 )
-wan_ip_detect = di_notification.index("notify_run_detect_internet(2)", wan_ip_error)
+wan_ip_detect = di_notification_compact.index(
+    "notify_run_detect_internet(2)", wan_ip_error
+)
 assert wan_ip_error < wan_ip_error_merge < wan_ip_detect
 assert "Internet detection skipped because WAN address cannot be verified" in di_notification
 assert "rc_wan_ip4_lookup_status(" in wan_nvram_policy_header
