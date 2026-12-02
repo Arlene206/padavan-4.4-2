@@ -2,6 +2,8 @@
 set -euo pipefail
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 HELPER="$HERE/../scripts/chnroute_download.sh"
+SCRIPT="$HERE/../scripts/update_chnroute.sh"
+MAKEFILE="$HERE/../Makefile"
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 MOCK_BIN="$TMP_DIR/bin"
@@ -47,6 +49,28 @@ PATH="$MOCK_BIN:$PATH"
 export PATH
 . "$HELPER"
 
+# Keep the helper connected to the production updater and the ROMFS package.
+grep -Fqx '. /usr/bin/chnroute_download.sh' "$SCRIPT" || {
+	echo "CHNRoute downloader regression: FAIL: updater does not source the installed helper" >&2
+	exit 1
+}
+grep -Fqx 'CHNROUTE_APNIC_URL="http://ftp.apnic.net/apnic/stats/apnic/delegated-apnic-latest"' "$SCRIPT" || {
+	echo "CHNRoute downloader regression: FAIL: APNIC fallback URL changed" >&2
+	exit 1
+}
+grep -Fqx 'chnroute_download "$CHNROUTE_URL" "$CHNROUTE_APNIC_URL" /tmp/chinadns_chnroute.txt' "$SCRIPT" || {
+	echo "CHNRoute downloader regression: FAIL: updater bypasses tested URL selection" >&2
+	exit 1
+}
+if grep -Fq 'if [ -z "$CHNROUTE_URL" ]; then' "$SCRIPT"; then
+	echo "CHNRoute downloader regression: FAIL: inverted URL branch returned" >&2
+	exit 1
+fi
+grep -Fq '$(ROMFSINST) $(THISDIR)/scripts/ /usr/bin/' "$MAKEFILE" || {
+	echo "CHNRoute downloader regression: FAIL: helper is not installed by ROMFS" >&2
+	exit 1
+}
+
 fail() { echo "CHNRoute downloader regression: FAIL: $*" >&2; exit 1; }
 called_url() { grep -Fqx "$1" "$CHNROUTE_CURL_ARGS" || fail "curl did not receive URL: $1"; }
 not_called_url() { if grep -Fqx "$1" "$CHNROUTE_CURL_ARGS"; then fail "curl unexpectedly received URL: $1"; fi; }
@@ -61,6 +85,15 @@ called_url "$CUSTOM_URL"
 not_called_url "$APNIC_URL"
 grep -Fqx '198.51.100.0/24' "$CUSTOM_OUTPUT" || fail "custom URL content was not downloaded"
 grep -Fqx '203.0.113.0/24' "$CUSTOM_OUTPUT" || fail "custom URL content was truncated"
+
+# Custom URL transport errors must be returned to the caller.
+CHNROUTE_CURL_FAIL=23
+if chnroute_download "$CUSTOM_URL" "$APNIC_URL" "$TMP_DIR/custom-failed.txt"; then
+	fail "failed custom URL download was reported as success"
+else
+	status=$?
+fi
+[ "$status" -eq 23 ] || fail "custom URL curl status $status was not preserved"
 
 # An unset custom URL must select and parse APNIC's delegated-address feed.
 APNIC_OUTPUT="$TMP_DIR/apnic.txt"
