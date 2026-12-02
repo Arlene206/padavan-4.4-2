@@ -337,7 +337,7 @@ mtd_erase_one_block(void *opaque, size_t offset)
 	(void)ioctl(context->fd, MEMUNLOCK, &erase_info);
 	if (ioctl(context->fd, MEMERASE, &erase_info) < 0) {
 		saved_errno = errno ? errno : EIO;
-		fprintf(stderr, "Failed to erase block on %s at 0x%zx\\n",
+		fprintf(stderr, "Failed to erase block on %s at 0x%zx\n",
 			context->device, offset);
 		errno = saved_errno;
 		return -1;
@@ -356,7 +356,7 @@ mtd_erase(const char *mtd)
 	int saved_errno;
 
 	if (quiet < 2)
-		fprintf(stderr, "Erasing %s ...\\n", mtd);
+		fprintf(stderr, "Erasing %s ...\n", mtd);
 
 	fd = mtd_check_open(mtd);
 	if (fd < 0)
@@ -368,11 +368,11 @@ mtd_erase(const char *mtd)
 		mtd_erase_is_bad_block, mtd_erase_one_block, &context,
 		&first_failed_offset);
 	if (result < 0 && errno == EINVAL)
-		fprintf(stderr, "Invalid erase geometry for %s\\n", mtd);
+		fprintf(stderr, "Invalid erase geometry for %s\n", mtd);
 
 	if (close(fd) < 0) {
 		saved_errno = errno ? errno : EIO;
-		fprintf(stderr, "Failed to close MTD device after erase: %s\\n", mtd);
+		fprintf(stderr, "Failed to close MTD device after erase: %s\n", mtd);
 		errno = saved_errno;
 		result = -1;
 	}

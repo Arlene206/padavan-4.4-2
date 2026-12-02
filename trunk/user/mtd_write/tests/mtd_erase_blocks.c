@@ -120,19 +120,19 @@ int
 main(void)
 {
     if (!test_success_skips_bad_blocks()) {
-        fprintf(stderr, "MTD erase loop failed good/bad-block case\\n");
+        fprintf(stderr, "MTD erase loop failed good/bad-block case\n");
         return 1;
     }
     if (!test_erase_failure_is_reported_after_remaining_blocks()) {
-        fprintf(stderr, "MTD erase loop hid or stopped after erase failure\\n");
+        fprintf(stderr, "MTD erase loop hid or stopped after erase failure\n");
         return 1;
     }
     if (!test_bad_block_query_failure_stops_erase()) {
-        fprintf(stderr, "MTD erase loop continued after unknown bad-block status\\n");
+        fprintf(stderr, "MTD erase loop continued after unknown bad-block status\n");
         return 1;
     }
     if (!test_invalid_geometry_is_rejected()) {
-        fprintf(stderr, "MTD erase loop accepted partial erase geometry\\n");
+        fprintf(stderr, "MTD erase loop accepted partial erase geometry\n");
         return 1;
     }
 
