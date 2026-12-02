@@ -393,8 +393,9 @@ static void
 firewall_abort_core_restore_after_staging_failure(void)
 {
 	if (firewall_core_restore_transaction_active)
-		(void)firewall_restore_transaction_abort(&firewall_core_restore_transaction,
-			firewall_restore_core_table, firewall_remove_restore_snapshot, NULL);
+		(void)firewall_restore_transaction_abort_preserving_errno(
+			&firewall_core_restore_transaction, firewall_restore_core_table,
+			firewall_remove_restore_snapshot, NULL);
 }
 
 static int

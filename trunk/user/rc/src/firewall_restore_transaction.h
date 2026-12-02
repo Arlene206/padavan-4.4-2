@@ -333,6 +333,26 @@ firewall_restore_transaction_apply(firewall_restore_transaction_t *tx,
 	return 0;
 }
 
+/*
+ * Rollback and snapshot cleanup are secondary actions. Preserve the errno
+ * that caused the abort even when a restore or unlink callback changes it.
+ */
+static int
+firewall_restore_transaction_abort_preserving_errno(
+					   firewall_restore_transaction_t *tx,
+					   firewall_restore_command_fn command_fn,
+					   firewall_restore_remove_fn remove_fn,
+					   void *context)
+{
+	int saved_errno = errno ? errno : EIO;
+	int result;
+
+	result = firewall_restore_transaction_abort(tx, command_fn, remove_fn,
+						    context);
+	errno = saved_errno;
+	return result;
+}
+
 /* A successful transaction keeps the new rules and removes its snapshots. */
 static int
 firewall_restore_transaction_finish(firewall_restore_transaction_t *tx,

@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include "../firewall_restore_transaction.h"
@@ -14,6 +15,7 @@ typedef struct {
 	char fail_remove_path[FIREWALL_RESTORE_TX_PATH_SIZE];
 	int remove_attempt_count;
 	int partial_snapshot_failure;
+	int rollback_errno, remove_errno;
 } test_context_t;
 
 static void
@@ -59,6 +61,8 @@ test_command(const char *family, const char *table, const char *path,
 	record_call(t, rollback ? "rollback" : "apply", family, table, path);
 	if (rollback) {
 		++t->rollback_count;
+		if (t->rollback_errno)
+			errno = t->rollback_errno;
 		if (strcmp(t->fail_rollback_family, family) == 0 &&
 		    strcmp(t->fail_rollback_table, table) == 0)
 			return -1;
@@ -83,6 +87,8 @@ test_remove(const char *path, void *context)
 	}
 	record_call(t, "remove", "", "", path);
 	++t->remove_count;
+	if (t->remove_errno)
+		errno = t->remove_errno;
 	return 0;
 }
 
@@ -417,9 +423,40 @@ test_builder_failure_aborts_prior_table_restores(void)
 	assert(t.rollback_count == 1 && t.remove_count == 1 && tx.snapshot_count == 0);
 }
 
+
+static void
+test_abort_preserves_primary_errno(void)
+{
+	firewall_restore_transaction_t tx;
+	test_context_t t = {0};
+
+	firewall_restore_transaction_reset(&tx);
+	assert(firewall_restore_transaction_apply(&tx, "iptables", "filter",
+		"/tmp/filter.rules", test_snapshot, test_command, test_remove, &t) == 0);
+	t.rollback_errno = ERANGE;
+	t.remove_errno = ENOENT;
+	errno = ENOSPC;
+	assert(firewall_restore_transaction_abort_preserving_errno(
+		&tx, test_command, test_remove, &t) == 0);
+	assert(errno == ENOSPC);
+	assert(t.rollback_count == 1 && t.remove_count == 1);
+
+	firewall_restore_transaction_reset(&tx);
+	t = (test_context_t){0};
+	assert(firewall_restore_transaction_apply(&tx, "iptables", "filter",
+		"/tmp/filter.rules", test_snapshot, test_command, test_remove, &t) == 0);
+	t.rollback_errno = EBUSY;
+	t.remove_errno = EACCES;
+	errno = 0;
+	assert(firewall_restore_transaction_abort_preserving_errno(
+		&tx, test_command, test_remove, &t) == 0);
+	assert(errno == EIO);
+}
+
 int
 main(void)
 {
+	test_abort_preserves_primary_errno();
 	test_builder_status_records_failures_without_confusing_module_masks();
 	test_builder_failure_aborts_prior_table_restores();
 	test_cleanup_failure_retains_snapshot_for_retry();

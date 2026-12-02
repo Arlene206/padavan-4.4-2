@@ -394,6 +394,8 @@ jobs:
           module_policy = Path("trunk/user/rc/src/firewall_module_table_policy.h").read_text()
           module_test = Path("trunk/user/rc/src/tests/firewall_module_table_policy.c").read_text()
           firewall_source = Path("trunk/user/rc/src/firewall_ex.c").read_text()
+          staging_abort = body(firewall_source, "firewall_abort_core_restore_after_staging_failure(void)")
+          assert "firewall_restore_transaction_abort_preserving_errno" in staging_abort
           rp_filter_reader = body(firewall_source, "firewall_rp_filter_read_current(")
           assert '#include "rc_io_retry_policy.h"' in firewall_source
           assert "rc_io_retry_on_eintr(errno, &interruptions)" in rp_filter_reader
