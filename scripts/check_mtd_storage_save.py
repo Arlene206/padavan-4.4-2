@@ -17,6 +17,8 @@ mtd_erase_header = (ROOT / "trunk/user/mtd_write/src/mtd_erase_blocks.h").read_t
 mtd_erase_test = (ROOT / "trunk/user/mtd_write/tests/mtd_erase_blocks.c").read_text()
 mtd_rollover_header = (ROOT / "trunk/user/mtd_write/src/mtd_rollover_policy.h").read_text()
 mtd_rollover_test = (ROOT / "trunk/user/mtd_write/tests/mtd_rollover_policy.c").read_text()
+mtd_write_all_header = (ROOT / "trunk/user/mtd_write/src/mtd_write_all.h").read_text()
+mtd_write_all_test = (ROOT / "trunk/user/mtd_write/tests/mtd_write_all.c").read_text()
 
 match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\s*$", source)
 if match is None:
@@ -159,4 +161,20 @@ for token in (
 ):
     assert token in mtd_rollover_test, "MTD rollover regression misses " + token
 
-print("MTD storage save/backup, writer read/seek, erase and rollover failure propagation contracts: PASS")
+buffer_start = mtd_writer.index("int mtd_write_buffer(")
+buffer_end = mtd_writer.index("\nstatic int\nimage_check", buffer_start)
+buffer_writer = mtd_writer[buffer_start:buffer_end]
+assert '#include "mtd_write_all.h"' in mtd_writer
+assert "mtd_seek_absolute(lseek, fd, (size_t)offset)" in buffer_writer
+assert "mtd_write_all(write, fd, buf, (size_t)length)" in buffer_writer
+assert "if (offset < 0 || length < 0 || (!buf && length > 0))" in buffer_writer
+assert "errno == EINTR" in mtd_write_all_header and "written_total += (size_t)written" in mtd_write_all_header
+assert "written == 0" in mtd_write_all_header and "errno = EIO" in mtd_write_all_header
+for token in (
+    "results[0] = 2", "errors[0] = EINTR", "errors[0] = ENOSPC",
+    "results[0] = 0", "results[0] = 6",
+    "MTD buffer write failure propagation regression: PASS",
+):
+    assert token in mtd_write_all_test, "MTD buffer-write test misses " + token
+
+print("MTD storage save/backup and writer read/seek/erase/rollover/buffer failure contracts: PASS")

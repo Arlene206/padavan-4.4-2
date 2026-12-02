@@ -244,6 +244,7 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/mtd_write/src/mtd_image_read.h",
             "trunk/user/mtd_write/src/mtd_seek_policy.h",
             "trunk/user/mtd_write/src/mtd_rollover_policy.h",
+            "trunk/user/mtd_write/src/mtd_write_all.h",
         ):
             with self.subTest(path=path):
                 self.assertEqual(workflow.count(f'      - "{path}"'), 1)

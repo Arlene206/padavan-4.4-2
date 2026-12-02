@@ -50,6 +50,7 @@
 #include "mtd_seek_policy.h"
 #include "mtd_erase_blocks.h"
 #include "mtd_rollover_policy.h"
+#include "mtd_write_all.h"
 
 //#include <libubox/md5.h>
 
@@ -180,8 +181,14 @@ int mtd_erase_block(int fd, int offset)
 
 int mtd_write_buffer(int fd, const char *buf, int offset, int length)
 {
-	lseek(fd, offset, SEEK_SET);
-	write(fd, buf, length);
+	if (offset < 0 || length < 0 || (!buf && length > 0)) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (mtd_seek_absolute(lseek, fd, (size_t)offset) < 0)
+		return -1;
+	if (mtd_write_all(write, fd, buf, (size_t)length) < 0)
+		return -1;
 	return 0;
 }
 
