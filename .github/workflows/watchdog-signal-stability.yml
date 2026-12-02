@@ -444,8 +444,8 @@ jobs:
           wifi_notify_compact = "".join(wifi_notify.split())
           assert "watchdog_wifi_notification_write_error(state_status,saved_errno)" in wifi_notify_compact
           assert wifi_notify.index('nvram_set_int_temp("wd_notify_id", wd_notify_id)') < wifi_notify.index("process_pidfile_signal(")
-          assert "watchdog_wifi_notification_write_error" in signal_policy
-          assert "test_wifi_selector_write_errors_preserve_errno" in signal_test
+          assert "watchdog_wifi_notification_write_error" in policy
+          assert "test_wifi_selector_write_errors_preserve_errno" in test
           assert "notify_watchdog_time()" in dispatcher
           assert "RCN_RESTART_NTPC" in dispatcher and "RCN_RESTART_TIME" in dispatcher
           assert "notify_watchdog_wifi(0)" in wireless and "notify_watchdog_wifi(1)" in wireless
