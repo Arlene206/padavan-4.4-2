@@ -128,5 +128,41 @@ if ! optware_lifecycle_start_services "$tmpdir/services-empty"; then
 	exit 1
 fi
 
+# Package updaters must run without inheriting the lock and their failures
+# must remain visible to opt-start.sh instead of being converted to success.
+write_mock "$tmpdir/bin/updater-success" <<'MOCK'
+[ ! -e "/proc/$/fd/9" ] || exit 90
+exit 0
+MOCK
+write_mock "$tmpdir/bin/updater-fail" <<'MOCK'
+[ ! -e "/proc/$/fd/9" ] || exit 90
+exit 23
+MOCK
+optware_lifecycle_run_package_updater "$tmpdir/bin/updater-success" || {
+	echo "successful package updater was reported as failure" >&2
+	exit 1
+}
+if optware_lifecycle_run_package_updater "$tmpdir/bin/updater-fail"; then
+	echo "failed package updater was reported as success" >&2
+	exit 1
+else
+	updater_status=$?
+fi
+[ "$updater_status" -eq 23 ] || {
+	echo "package updater exit status was not preserved: $updater_status" >&2
+	exit 1
+}
+if optware_lifecycle_run_package_updater; then
+	echo "package updater accepted a missing command" >&2
+	exit 1
+else
+	updater_status=$?
+fi
+[ "$updater_status" -eq 2 ] || {
+	echo "invalid updater arguments returned an unexpected status: $updater_status" >&2
+	exit 1
+}
+echo "Optware package updater preserves failure status and closes lifecycle fd: PASS"
+
 optware_lifecycle_lock_release
 echo "Optware startup preserves hook pathnames, closes inherited lock fd, and rolls back partial startup: PASS"

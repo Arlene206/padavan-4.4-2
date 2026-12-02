@@ -97,6 +97,20 @@ for marker in (
 require('. /sbin/optware_lifecycle_lock.sh || exit 1' in start_caller and
         'optware_lifecycle_lock_acquire' in start_caller,
         "Optware boot startup must use the checked blocking lock")
+require('optware_lifecycle_run_package_updater()' in helper and
+        '"$1" 9>&-' in helper and 'return "$_optware_updater_status"' in helper,
+        "Optware package updater must not inherit the lifecycle fd and must preserve its result")
+require(start_caller.count('optware_lifecycle_run_package_updater /usr/bin/opt-ipkg-upd.sh') == 1 and
+        start_caller.count('optware_lifecycle_run_package_updater /usr/bin/opt-opkg-upd.sh') == 1,
+        "both Optware and Entware bootstrappers must use the checked updater adapter")
+entware_updater = start_caller.index('optware_lifecycle_run_package_updater /usr/bin/opt-opkg-upd.sh')
+entware_error = start_caller.index('Entware package bootstrap/update failed', entware_updater)
+entware_release = start_caller.index('optware_lifecycle_lock_release', entware_error)
+entware_exit = start_caller.index('exit 1', entware_release)
+require(entware_updater < entware_error < entware_release < entware_exit,
+        "Entware bootstrap failure must be logged, release the lifecycle lock and fail startup")
+require('Optware package updater preserves failure status and closes lifecycle fd: PASS' in start_test,
+        "missing updater failure/descriptor-inheritance regression")
 require('. /sbin/optware_lifecycle_lock.sh || exit 1' in mount_caller and
         'optware_lifecycle_lock_acquire' in mount_caller,
         "Optware mount must serialize with service startup")

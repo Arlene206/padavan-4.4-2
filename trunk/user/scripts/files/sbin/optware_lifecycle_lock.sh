@@ -294,6 +294,19 @@ optware_lifecycle_umount_opt()
 	return 1
 }
 
+# Run a package bootstrapper without leaking the lifecycle lock to it.
+# Preserve the updater's exit status so the startup caller can fail closed.
+optware_lifecycle_run_package_updater()
+{
+	[ "$#" -eq 1 ] && [ -n "$1" ] || return 2
+	if "$1" 9>&-; then
+		return 0
+	else
+		_optware_updater_status=$?
+		return "$_optware_updater_status"
+	fi
+}
+
 optware_lifecycle_lock_release()
 {
 	# Callers must close fd 9 in child commands to avoid inherited locks.

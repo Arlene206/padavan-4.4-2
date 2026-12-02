@@ -42,7 +42,7 @@ if [ "$optw_enable" == "1" ] ; then
 			optware_lifecycle_lock_release
 			exit 0
 		fi
-		if ! /usr/bin/opt-ipkg-upd.sh 9>&-; then
+		if ! optware_lifecycle_run_package_updater /usr/bin/opt-ipkg-upd.sh; then
 			logger -t "opt-start.sh" "legacy Optware package bootstrap/update failed"
 			optware_lifecycle_lock_release
 			exit 1
@@ -55,7 +55,11 @@ elif [ "$optw_enable" == "2" ] ; then
 			optware_lifecycle_lock_release
 			exit 0
 		fi
-		/usr/bin/opt-opkg-upd.sh 9>&-
+		if ! optware_lifecycle_run_package_updater /usr/bin/opt-opkg-upd.sh; then
+			logger -t "opt-start.sh" "Entware package bootstrap/update failed"
+			optware_lifecycle_lock_release
+			exit 1
+		fi
 	fi
 fi
 
