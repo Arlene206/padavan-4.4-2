@@ -206,6 +206,16 @@ wing_add_nat_redirects || fail "Wing NAT installer was not idempotent"
 echo "Wing NAT redirect installation is idempotent: PASS"
 
 WING_TEST_RULES=()
+WING_FAIL_ADD_RULE="$WING_OUTPUT_RULE"
+WING_FAIL_ADD_STATUS=34
+export WING_FAIL_ADD_RULE WING_FAIL_ADD_STATUS
+if wing_add_nat_redirects; then fail "Wing NAT installer ignored OUTPUT append failure"; else status=$?; fi
+[[ "$status" == 34 && "${#WING_TEST_RULES[@]}" == 0 ]] ||
+	fail "Wing NAT installer changed OUTPUT append status or left an unintended rule"
+unset WING_FAIL_ADD_RULE WING_FAIL_ADD_STATUS
+echo "Wing NAT redirect installation preserves first append failure status: PASS"
+
+WING_TEST_RULES=()
 WING_FAIL_ADD_RULE="$WING_PREROUTING_RULE"
 WING_FAIL_ADD_STATUS=31
 export WING_FAIL_ADD_RULE WING_FAIL_ADD_STATUS
@@ -227,6 +237,22 @@ if wing_add_nat_redirects; then fail "Wing NAT installer ignored second append f
 	fail "Wing NAT rollback deleted an OUTPUT hook that predated the transaction"
 unset WING_FAIL_ADD_RULE WING_FAIL_ADD_STATUS
 echo "Wing NAT rollback preserves pre-existing redirect state: PASS"
+
+# Cleanup errors must not replace the primary append failure; report both.
+WING_TEST_RULES=()
+WING_FAIL_ADD_RULE="$WING_PREROUTING_RULE"
+WING_FAIL_ADD_STATUS=35
+WING_FAIL_DELETE_RULE="$WING_OUTPUT_RULE"
+WING_FAIL_DELETE_STATUS=23
+export WING_FAIL_ADD_RULE WING_FAIL_ADD_STATUS WING_FAIL_DELETE_RULE WING_FAIL_DELETE_STATUS
+if wing_add_nat_redirects 2> "$TEST_DIR/rollback.err"; then fail "Wing NAT installer accepted a failed append with failed rollback"; else status=$?; fi
+[[ "$status" == 35 ]] || fail "Wing NAT rollback failure masked primary append status (got $status)"
+grep -Fq 'status=23' "$TEST_DIR/rollback.err" || fail "Wing NAT rollback failure was not logged"
+[[ "${#WING_TEST_RULES[@]}" == 1 && "${WING_TEST_RULES[0]}" == "$WING_OUTPUT_RULE" ]] ||
+	fail "Wing NAT rollback failure fixture did not preserve the surviving OUTPUT rule"
+unset WING_FAIL_ADD_RULE WING_FAIL_ADD_STATUS WING_FAIL_DELETE_RULE WING_FAIL_DELETE_STATUS
+WING_TEST_RULES=()
+echo "Wing NAT rollback errors are reported without masking the primary failure: PASS"
 
 WING_TEST_RULES=()
 WING_FAIL_CHECK_RULE="$WING_PREROUTING_RULE"

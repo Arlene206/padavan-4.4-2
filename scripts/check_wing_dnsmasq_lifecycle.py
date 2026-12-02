@@ -83,6 +83,10 @@ assert 'wing_iptables_delete_all nat OUTPUT' in redirect_add
 assert 'wing_iptables_delete_all nat PREROUTING' in redirect_add
 assert 'return "$status"' in redirect_add
 assert 'iptables -t nat -C PREROUTING' in redirect_add
+assert 'if ! iptables -t nat -A' not in redirect_add
+assert 'cleanup_status=$?' in redirect_add
+assert 'Wing NAT redirect installation preserves first append failure status' in test
+assert 'Wing NAT rollback errors are reported without masking the primary failure' in test
 assert 'Wing NAT redirect installation rolls back partial append' in test
 assert 'Wing NAT rollback preserves pre-existing redirect state' in test
 assert 'if inject -D 2> /dev/null; then' in stop
