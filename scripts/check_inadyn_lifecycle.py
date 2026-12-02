@@ -203,9 +203,9 @@ config_open = config_writer.index("inadyn_config_file_open(")
 assert snapshot_call < parse_first < config_open
 assert "INADYN_CFG_FIELD_COUNT" in config_writer
 assert "INADYN_CONFIG_VALUE_SIZE" in config_writer
-assert "inadyn_nvram_snapshot_begin" in config_writer
-assert "inadyn_nvram_snapshot_get" in config_writer
-assert "inadyn_nvram_snapshot_end" in config_writer
+assert "inadyn_nvram_snapshot_begin(&transaction)" in snapshot_reader
+assert "inadyn_nvram_snapshot_get" in snapshot_reader
+assert "inadyn_nvram_snapshot_end(&transaction)" in snapshot_reader
 assert "inadyn_read_nvram_integer(" not in source
 assert "nvram_safe_get(" not in config_writer
 assert "nvram_safe_get_int(" not in config_writer
