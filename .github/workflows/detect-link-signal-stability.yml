@@ -291,7 +291,7 @@ jobs:
           assert "if (led_notify_status != 0)" in dispatcher
           led_refresh = body(detect, "dl_refresh_front_led(void *context)")
           assert "return notify_leds_detect_link();" in led_refresh
-          assert "notify_leds_detect_link();" not in led_refresh
+          assert "\n\tnotify_leds_detect_link();" not in led_refresh
           show_ether_leds = body(detect, "show_hide_ether_leds(int is_show)")
           assert "detect_link_led_publish_status(" in show_ether_leds
           assert show_ether_leds.index('nvram_set_int_temp("led_ether_t"') < show_ether_leds.index("detect_link_led_publish_status(")
