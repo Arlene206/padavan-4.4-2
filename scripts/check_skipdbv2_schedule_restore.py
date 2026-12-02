@@ -15,8 +15,8 @@ oom_test_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/skipdb_lazy_record
 prefix_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBPrefix.c").read_text(encoding="utf-8")
 prefix_header = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDB.h").read_text(encoding="utf-8")
 prefix_test_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/skipdb_prefix.c").read_text(encoding="utf-8")
-const dirty_write_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBWrite.c").read_text(encoding="utf-8")
-const dirty_queue_test_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/skipdb_dirty_queue_oom.c").read_text(encoding="utf-8")
+dirty_write_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBWrite.c").read_text(encoding="utf-8")
+dirty_queue_test_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/skipdb_dirty_queue_oom.c").read_text(encoding="utf-8")
 assert "skipdb_lazy_record_oom_test" in cmake_source
 assert 'LINK_FLAGS "-Wl,--wrap=calloc"' in cmake_source
 assert "fail_next_record_allocation" in oom_test_source
