@@ -23,6 +23,7 @@ def function_body(source: str, signature: str) -> str:
 
 
 wing = (ROOT / "trunk/user/wing/wing").read_text()
+test = (ROOT / "trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh").read_text()
 proxy = function_body(wing, "proxy()")
 inject = function_body(wing, "inject()")
 stop = function_body(wing, "stop()")
