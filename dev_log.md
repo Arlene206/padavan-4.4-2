@@ -1,3 +1,12 @@
+## 2026-12-02 — Gate WAN startup on complete switch PHY readiness
+
+- `init_bridge()` previously reported only the VLAN configuration result to `init_router()`; its `rc_bridge_init_switch_phy_reconcile()` result was recorded in bridge diagnostics but not propagated to the firewall's WAN-startup gate. The exported status also started at zero, so failures during bridge preflight could return without blocking WAN startup.
+- Renamed the out-parameter to `switch_wan_status`, defaulted it to `EIO`, and publish readiness only after the VLAN result and switch PHY reconciliation are both known. The pure readiness helper keeps the first nonzero result; PHY-quiesce failures now also enter bridge error accounting. A confirmed WAN-PHY quiesce after other topology errors retains the existing safe degraded behavior.
+- Added bridge-policy tests for VLAN failure/unverified state, PHY errors, first-error precedence and success; firewall tests verify disabled firewall/NAT cannot bypass a switch WAN-readiness error. The focused workflow compiles the bridge test with GNU89, `-Werror`, ASan and UBSan, and checks publication ordering plus push/PR path coverage.
+- Atomic 8-file source/test/workflow commit: `4b109ad4e0f9735a41235686ad194a3846218088` (parent `78d0485044d9bc2e689be2e4806ff52b846ee8d9`). Exact push query and combined status returned empty at checkpoint: CI **PENDING**, not PASS. No local compiler or router result is claimed.
+
+---
+
 ## 2026-12-02 — Preserve raw mdev retry diagnostic while normalizing source ordering
 
 - Exact-head mdev run #46934120462 on `71d611d5156cc41a21bb31dd7752cc5b10c7b269` passed all eight GNU89/ASan/UBSan PID 1/mdev policy binaries and the boot status contract. The final inline source assertion failed at line 121 because the alarm block had been whitespace-compacted before checking the human-readable message `dev_init.sh already completed mdev -s`; this was a checker-only false negative.

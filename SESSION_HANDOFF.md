@@ -1,41 +1,36 @@
-# Current handoff — 2026-12-02 (mdev workflow first-error contract follow-up)
+# Current handoff — 2026-12-02 (switch WAN readiness fail-closed gate)
 
 ## Repository state
 
-- Parent main SHA for this atomic workflow/checkpoint repair: `020d59b632ec791758adce98d3cc807fe7dff9ab`.
+- Current production source SHA: `4b109ad4e0f9735a41235686ad194a3846218088`, parent `78d0485044d9bc2e689be2e4806ff52b846ee8d9`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Main-only development. No local checkout/toolchain was available; do not claim local GNU89/ASan/UBSan, firmware build or hardware test.
+- Main-only work. No local checkout/toolchain was available; do not claim local GNU89/ASan/UBSan, firmware build/TRX or hardware results.
 
-## Material source work and validation
+## Material source work
 
-1. **DDNSTO post-scan startup race** — source/test commit `fee39ff8f081722e317936b261590cf8ac056039`. Exact DDNSTO lifecycle #46932280595 and Process inventory #46932280364 PASS; XY-C1 #46932280182 completed Build, TRX verification and artifact upload on that same SHA.
-2. **PID 1 first-error chronology** — source commit `c25c40deedf068de323c571fbf23ec87bf7a891b`. First boot error is retained in clock → optional device nodes → early sysctl order. Shared `check_dev_init_boot.py` whitespace/order checker is now corrected.
-3. **DBDC radio restart-target resolution** — production SHA `9a8aae2685c3c53b8079b61e5f82465c29774187`. Wireless radio #46932423089 PASS and XY-C1 #46932423106 passed Build/TRX/artifact on that exact source SHA. L3 verified; physical-router L4 NOT VERIFIED.
+1. **Switch WAN readiness gate** — `4b109ad4e0f9735a41235686ad194a3846218088`. `init_bridge()` previously exported only `switch_config_vlan(1)` status while silently dropping the result of `rc_bridge_init_switch_phy_reconcile()`. `init_router()` also initialized the exported status to zero before bridge preflight, so a checked selector/NVRAM/preflight early return could leave WAN startup unblocked.
+2. The out-parameter is now explicitly `switch_wan_status`. It defaults to `EIO` and is published only after VLAN setup and PHY reconciliation. The readiness helper preserves the first nonzero VLAN/PHY status; WAN startup remains blocked when either VLAN isolation or WAN PHY state is unverified. PHY-quiesce failure is also added to bridge error accounting. Existing behavior is retained when unrelated topology setup fails but the WAN PHY is confirmed quiesced.
+3. Added GNU89 regression cases for failed/unverified VLAN status, failed PHY power/reconciliation status, first-error precedence and successful readiness. Firewall-policy tests also prove that disabled firewall/NAT settings cannot bypass a PHY readiness error. `.github/workflows/firewall-startup-stability.yml` now compiles the bridge policy regression with ASan/UBSan and checks publication ordering and both push/PR path filters.
 
-## Exact CI on current parent SHA
+## Exact CI / verification state
 
-- `27803f9ea9b7b7403759c109e288cbfb85b7aebd`: MiniUPnP select/NFQUEUE/UDP and 802.1x passed. Mdev #46934008951 failed again at the duplicate inline source-contract block; AI handoff #46934008837 also failed because the exact required heading was absent.
-- `71d611d5156cc41a21bb31dd7752cc5b10c7b269`: AI handoff #46934120489 PASS; workflow-size #46934120493 PASS; MiniUPnP select/NFQUEUE/UDP and 802.1x #46934120552/#46934120488/#46934120537/#46934120507 PASS. XY-C1 #46934120643 completed successfully but deliberately skipped Build XY-C1, TRX verification and artifact upload (host-only validation); do not claim L3.
-- Mdev #46934120462 passed all eight GNU89/ASan/UBSan policy binaries and its PID 1 boot status contract; its inline check failed at line 121 because the compacted alarm block removed spaces from a human-readable diagnostic string. The order check remains compacted, while the diagnostic string is now checked against the raw alarm block.
-- No hardware L4 or firmware L3 is claimed. No local checkout/build is available.
-
-
-## Current validation repair
-
-- `.github/workflows/init-mdev-security.yml` now checks the actual two first-error helper calls and asserts their chronological order before `init_router()`, after removing whitespace from the C function body. This preserves the production behavior and restores a meaningful source contract instead of reinstating obsolete code.
-- The workflow update, this handoff, roadmap evidence and dev-log checkpoint are staged as one atomic commit on parent `020d59b632ec791758adce98d3cc807fe7dff9ab`. Exact-head Actions are PENDING until they report results. This is a workflow/checker-only change; no new firmware L3 claim.
+- Exact push query for source SHA `4b109ad4e0f9735a41235686ad194a3846218088` returned no Actions runs; combined status was empty. Treat focused firewall/bridge tests as **PENDING**, not PASS. Re-query this exact SHA and inspect the first actual failing job/log.
+- No local checkout or compiler run is available in this environment. Do not claim local test execution.
+- Previous exact-source XY-C1 Build/TRX/artifact evidence for DDNSTO SHA `fee39ff8f081722e317936b261590cf8ac056039` and wireless DBDC SHA `9a8aae2685c3c53b8079b61e5f82465c29774187` remains valid only for those older source SHAs. No L3 claim for `4b109ad`.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Inspect exact-head `init-mdev-security`, `process-lifecycle-regression`, `validate-handoff-records` and the pending AliyunDrive job. Repair any new failure from its first causal log.
-2. Resume one concrete uncovered SkipDBv2/JFile persistence boundary, preserving direct-reopen semantics, O(1) PID-index lookup, recent UDB parent-stream reconciliation, fullSync marker durability, dirty-queue OOM and binary-prefix fixes.
-3. Require Build XY-C1, TRX verification and artifact upload on one exact production SHA before claiming L3. Hardware L4 remains NOT VERIFIED.
+1. Check exact-head Actions for `4b109ad4e0f9735a41235686ad194a3846218088`, especially `firewall-startup-stability`, and fetch the first causal job log if any check fails. Confirm the source-contract path checks and GNU89/ASan/UBSan test step completed.
+2. Check XY-C1 Build, TRX verification and artifact upload on one exact production SHA before claiming L3; hardware L4 needs real router testing.
+3. Continue to the next independent source defect after this gate is validated. Do not reopen the closed DDNSTO scan race, PID 1 first-error order or DBDC restart-target fixes absent new evidence.
 
 ## Implementation protocol
 
-- Multi-file changes: create all blobs, one complete Git tree and one commit with the observed parent; update only `main` using non-forced compare-and-swap with `expected_sha`.
-- Re-fetch main before each write. If it moves, rebuild the full tree on the new head. Never force-push or modify the frozen backup.
-- PASS/FAIL/PENDING applies only to Actions for the exact `head_sha`; PENDING never blocks independent work.
+- Multi-file changes: create all complete blobs, one Git tree and one commit with the observed parent; update only `main` using `force:false` and `expected_sha`.
+- Re-fetch `main` before each write. If it moves, rebuild the complete tree on the new parent. Never force-push or modify the frozen backup.
+- CI is PASS/FAIL/PENDING only for exact `head_sha` evidence. PENDING never blocks independent work.
+
 
 ---
 
