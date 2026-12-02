@@ -76,6 +76,9 @@ checks = {
         "rejects_non_full_sync_stream(db, UDBIndex_jfile(db->index)",
         "rejects_non_full_sync_stream(db, UDBRecords_jfile(db->records)",
         "full sync disabled or opened files before rejecting it",
+        "rejects_full_sync_disable_during_commit",
+        "file->fullSync = 0;",
+        "after reopen",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBTransaction.c": [
         "int UDB_isInTransaction(UDB *self)",

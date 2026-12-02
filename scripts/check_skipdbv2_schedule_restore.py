@@ -80,6 +80,9 @@ assert "rejects_non_journaled_stream(db, UDBRecords_jfile(db->records)" in udb_l
 assert "opened files before rejecting it" in udb_lifecycle_test_source
 assert "rejects_non_full_sync_stream(db, UDBIndex_jfile(db->index)" in udb_lifecycle_test_source
 assert "rejects_non_full_sync_stream(db, UDBRecords_jfile(db->records)" in udb_lifecycle_test_source
+assert "rejects_full_sync_disable_during_commit(db," in udb_lifecycle_test_source
+assert "file->fullSync = 0;" in udb_lifecycle_test_source
+assert "after reopen" in udb_lifecycle_test_source
 assert "SkipDB_isOpen(db)" in oom_test_source
 
 record_alloc_start = search_source.index("record = SkipDBRecord_newWithDB_(self);")

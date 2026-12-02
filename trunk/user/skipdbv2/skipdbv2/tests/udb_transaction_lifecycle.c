@@ -80,6 +80,63 @@ static int rejects_non_full_sync_stream(UDB *db, JFile *file,
 }
 
 
+static int rejects_full_sync_disable_during_commit(UDB *db, JFile *file,
+    const char *stream_name, PID_TYPE durable_pid)
+{
+    int old_full_sync;
+    PID_TYPE rejected_pid;
+
+    if (NULL == db || NULL == file || !UDB_isOpen(db))
+        return 0;
+    old_full_sync = file->fullSync;
+    if (!old_full_sync) {
+        fprintf(stderr, "%s full-sync mode was not enabled before commit test\n",
+            stream_name);
+        return 0;
+    }
+
+    UDB_beginTransaction(db);
+    if (!db->withinTransaction) {
+        fprintf(stderr, "%s transaction did not begin before full-sync change\n",
+            stream_name);
+        return 0;
+    }
+    rejected_pid = UDB_put_(db, Datum_FromCString_("must-not-commit-full-sync"));
+    if (rejected_pid == 0 || !db->withinTransaction) {
+        fprintf(stderr, "%s transaction write failed before full-sync change\n",
+            stream_name);
+        UDB_close(db);
+        return 0;
+    }
+
+    /*
+     * fullSync is part of the public JFile structure. A caller can change it
+     * after UDB_open(), so the commit boundary must revalidate both streams.
+     */
+    file->fullSync = 0;
+    UDB_commitTransaction(db);
+    file->fullSync = old_full_sync;
+    if (UDB_isOpen(db) || db->withinTransaction) {
+        fprintf(stderr,
+            "UDB committed or kept open after %s full sync was disabled mid-transaction\n",
+            stream_name);
+        UDB_close(db);
+        return 0;
+    }
+
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !has_value(db, durable_pid, "lifecycle-value") ||
+        UDB_at_(db, rejected_pid).data != NULL) {
+        fprintf(stderr,
+            "%s full-sync downgrade changed durable data or exposed an uncommitted value after reopen\n",
+            stream_name);
+        UDB_close(db);
+        return 0;
+    }
+    return 1;
+}
+
+
 int main(void)
 {
     UDB *db = UDB_new();
@@ -159,6 +216,13 @@ int main(void)
     if (!UDB_isOpen(db) || db->withinTransaction ||
         !has_value(db, pid, "lifecycle-value")) {
         fprintf(stderr, "two-file transaction commit failed\n");
+        goto done;
+    }
+
+    if (!rejects_full_sync_disable_during_commit(db,
+            UDBIndex_jfile(db->index), "index", pid) ||
+        !rejects_full_sync_disable_during_commit(db,
+            UDBRecords_jfile(db->records), "records", pid)) {
         goto done;
     }
 
