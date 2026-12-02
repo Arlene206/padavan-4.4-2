@@ -238,8 +238,8 @@ Before context exhaustion, finish each safe slice in one atomic main commit per 
 ## Exact first action for the next GPT
 
 1. Fetch the live `main` and frozen backup refs; record their exact SHAs.
-2. Check exact-head AI handoff, SkipDBv2 Regression, Scheduler Restore, NVRAM and XY-C1 Actions; inspect any failure logs.
-3. Fix the duplicate `jfile_journal.c` key in `scripts/check_skipdbv2_regression.py` so `JFileSync.c` source contracts are not shadowed by journal-test assertions. Keep exactly one dictionary key per path.
-4. Re-query XY-C1 #46850284864 for production source `6cf878cd9397ff5111d9d52af92868dfa7bce5ea`; L3 requires Build, TRX verification and artifact upload all SUCCESS on that same SHA.
-5. Continue UDB/JFile recovery review only when a concrete defect is proven. Preserve unique unindexed rows, fail-closed duplicate PID detection, O(1) indexed lookup, and backup `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only. Physical-router L4 remains NOT VERIFIED.
+2. Poll XY-C1 #46873198596 on production SHA `014f40fbf216ac80a1cb5211c993aa7b2e868aab` and #46871224292 on `a893a1ed15afcb18dec396dccd2f302d5a7ff62c`; inspect failure logs and keep each SHA's evidence separate.
+3. Confirm Build XY-C1, TRX verification and artifact upload all SUCCESS on the exact `014f40f` SHA before claiming L3. Physical-router L4 remains NOT VERIFIED.
+4. Check AI handoff documentation contract #46874129682 for docs checkpoint `56e30b574e61abbd57efdaa829c3dcc9b123c6e2`; this was documentation-only and does not establish firmware validation.
+5. Continue storage/UDB/JFile review only on a demonstrated defect. The duplicate checker-key follow-up is already closed: its dictionary keys are unique and SkipDBv2 #46871224267 passed. Preserve O(1) indexed PID lookup and keep backup `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only.
 
