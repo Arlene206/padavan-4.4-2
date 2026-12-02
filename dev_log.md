@@ -1,3 +1,11 @@
+## 2026-12-02 — Align inline workflow contracts with switch WAN readiness API
+
+- The production switch readiness change is `4b109ad4e0f9735a41235686ad194a3846218088`: `init_bridge()` reports a fail-closed `switch_wan_status` only after VLAN setup and WAN PHY reconciliation. Commit `cb5b1c52c001805dc638ca66816394ebc8e7429a` corrected the firewall workflow's stale source-contract token; `230c65a1bcc3e5e8f6749fa61c9b32077fb9c4b5` updated the external checkers; `b76746b7d687e23894e24c16b4c172d9c9e29cb6` aligned the process-lifecycle and WAN-route inline assertions and their ordering checks.
+- Exact Actions/status for b767: no exact-head workflow runs returned; combined status: empty. CI remains **PENDING** without exact-head evidence.
+- No local checkout, compiler, firmware or hardware result is claimed. SkipDBv2/JFile review found no confirmed new defect in this pass; continue from a concrete, reproducible invariant.
+
+---
+
 ## 2026-12-02 — Cover UDB index and records journal FILE error reconciliation
 
 - Extended `udb_index_read_fail_closed.c` with a shared regression helper that closes the underlying descriptor while retaining each journal `FILE *`, triggers a stdio read error, verifies `UDB_isOpen()` closes all five persistence streams, and then reopens the DB and validates the committed record.
