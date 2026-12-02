@@ -1,3 +1,15 @@
+## 2026-12-02 11:40 CST (UTC+8) — Fail closed on JFFS2 MTD output errors
+
+- Parent main SHA: 37ef23d25b0b5fd851b35a017ccb105100574d5a; this follows the separate caller fix that makes CMD_JFFS2WRITE propagate the generator's return status.
+- Root cause: JFFS2 pad()/pad_jffs2() ignored bad-block skip seeks, erase results, page/raw writes and did not return failure to mtd_write_jffs2(). A failed flash operation could still advance the logical partition offset and later return success; embedded-image JFFS2 append also ignored its helper's negative result.
+- Added a shared checked eraseblock flush policy, bounding bad-block scans before the next marker, preserving NAND page-write/skip layout, completing short writes, checking erase/write/seek results, retaining the first output error and checking the final seek/close. Embedded JFFS2 append now propagates the relevant output failure.
+- Regression injects erase EIO, hard write ENOSPC, partial-then-EIO, zero-progress write, NAND-page seek ESPIPE and invalid page geometry. Local GNU89/Werror/ASan/UBSan helper regression: PASS.
+- Added exact production paths to XY-C1 input detection and a sanitizer-enabled MTD workflow step/source contract. Exact new-SHA MTD/XY-C1 Actions are pending after publish.
+- Remaining: source-file stat/open/read/close failures and target-specific trx_fixup return semantics are not yet audited. No MIPS/uClibc build or physical-router L4 claim.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Propagate JFFS2 append result to CLI status
 
 - Parent: e1ec49fcf7dde6d3ce44a4a8a4e34270ed8e93f5.

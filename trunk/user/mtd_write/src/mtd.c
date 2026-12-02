@@ -541,6 +541,13 @@ resume:
 					fprintf(stderr, "\nAppending jffs2 data from %s to %s..\n.", jffs2file, mtd);
 				/* got an EOF marker - this is the place to add some jffs2 data */
 				skip = mtd_replace_jffs2(mtd, fd, e, jffs2file);
+				if (skip < 0) {
+					int saved_errno = errno ? errno : EIO;
+					perror("append JFFS2 data");
+					close(fd);
+					errno = saved_errno;
+					return -1;
+				}
 				jffs2_replaced = 1;
 
 				/* don't add it again */

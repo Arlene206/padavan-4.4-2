@@ -2,30 +2,29 @@
 
 ## Current repository state
 
-- Current main parent for this work: e1ec49fcf7dde6d3ce44a4a8a4e34270ed8e93f5. Always fetch live main before writing.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only.
-- MTD writer protections completed: image-read errors fail closed; absolute partition and relative bad-block seeks checked; bad-block erase status propagated; cross-partition tail write and close checked; exported mtd_write_buffer handles short writes/failures; explicit CMD_UNLOCK now propagates MEMUNLOCK and close failures. Automatic unlock before erase/write remains best effort because later erase/write operations have their own status checks.
-- Active change: CMD_JFFS2WRITE previously ignored mtd_write_jffs2()'s int return. It now sets command_status=1 when that operation fails. Internal JFFS2 generator I/O helpers still require separate audit; do not claim all JFFS2 failure modes are fixed.
-- MTD shell protections include bounded decompression, full-partition erase verification, private staged extraction, regular non-symlink start_script.sh and symlink/non-regular save-lock rejection.
-- rc.c::write_storage_to_mtd() gates firmware update on save result, aggregates crontab persistence failure at startup while continuing crond activation, and only persists on teardown-gated shutdown. Hash checkpoint is published only after successful mtd_write.
-- PR #1 is closed/unmerged; do not port it. CA trust-store bootstrap and OpenSSL 3 EVP_MAC HMAC changes are already on main.
+- Current live main at takeover: 37ef23d25b0b5fd851b35a017ccb105100574d5a; the preceding JFFS2 CLI return-propagation fix is committed. Fetch the live main ref again immediately before any write.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only, never update or merge.
+- MTD writer already checks image reads, absolute/relative seeks, erase status, partition rollover tail write/close, mtd_write_buffer short writes and explicit CMD_UNLOCK ioctl/close. CMD_JFFS2WRITE now propagates its existing mtd_write_jffs2() failure to process status. Do not redo these slices.
+- MTD storage shell enforces bounded decompression, full-partition erase verification, private staged extraction, regular non-symlink start script and fail-closed save-lock marker creation. Storage-save callers have already been traced and gated.
+- Current exact-head Actions for SHA 37ef23d25b0b5fd851b35a017ccb105100574d5a: MTD #46804375035 PASS; AI handoff #46804375076 PASS; Process inventory #46804375069 PASS; MiniUPnP NFQUEUE/UDP/select #46804375062/#46804375080/#46804375208 PASS; 802.1x #46804375074 PASS. NVRAM boundary #46804375047 and XY-C1 #46804375176 were IN_PROGRESS at last observation. Check XY Build/TRX/artifact on this exact SHA separately; no firmware L3 or physical-router L4 claim yet.
 
-## Exact validation
+## Active task — JFFS2 generator output I/O failure propagation
 
-- Parent 9393fb0d72d4647ffc5e6d806256b93b3114b07c: MTD #46803243840 PASS including image-read, seek, erase, rollover and buffer-write test/checker; handoff #46803243864 PASS. XY-C1 #46803243952 was in progress on CCache at last poll; recheck build/TRX/artifact and other host workflows.
-- Unlock commit c31fa4501f7602be830160b19cb1150c686c429e: unlock regression step PASS, but MTD #46803980113 failed at checker with ValueError for an escaped-newline function selector. All shell and C regression steps before checker passed.
-- Current main parent fixes that selector using the actual function declaration and a robust source boundary. Checker-only commit did not trigger path-filtered MTD workflow; this JFFS2 mtd.c commit will re-run it.
-- Local GNU89 host tests passed for image-read, seek, rollover, buffer-write and unlock helper. Exact-SHA MTD/XY-C1 for this JFFS2 caller fix pending. No MIPS/uClibc or physical-router L4 claim.
+- trunk/user/mtd_write/src/jffs2.c still ignores bad-block skip lseek(), mtd_erase_block(), raw/page MTD writes and the final reposition. pad()/pad_jffs2() have no status channel; failures can still advance mtdofs and report success. The source has separate unchecked file-input stat/open/read/close paths and a target-specific trx_fixup hook whose return semantics need source verification.
+- This slice centralizes eraseblock flush through complete writes and checked NAND-page seeks, bounds the bad-block scan before reading the next marker, retains the first MTD output error, checks the final MTD seek and close, and propagates embedded mtd_replace_jffs2() failure through mtd_write().
+- Regression injects erase EIO, hard ENOSPC, partial-then-EIO, zero-progress writes, NAND-page seek ESPIPE and invalid page geometry. MTD host workflow and XY-C1 production-input detection include the new JFFS2 source/header.
+- Remaining after this slice: audit source-file stat/open/read/close in get_filesize()/add_file(); inspect trx_fixup callers/implementations before treating its return as actionable; verify automatic vs explicit MEMUNLOCK best-effort semantics.
 
-## Next session first task
+## Exact validation and next action
 
-- Audit JFFS2 generator internals in jffs2.c: unchecked lseek, write, erase, bad-block traversal, source-file open/read/close and trx_fixup return. Distinguish hard read error from clean EOF and avoid returning err=0 after partial construction. Add targeted callback-based tests for I/O policy before changing all generator functions.
-- Inspect target-specific hooks only when implementation contract establishes returned failure is actionable.
+- Parent SHA 37ef23d25b0b5fd851b35a017ccb105100574d5a: MTD #46804375035, AI docs #46804375076, Process inventory #46804375069, MiniUPnP #46804375062/#46804375080/#46804375208 and 802.1x #46804375074 passed. NVRAM #46804375047 and XY-C1 #46804375176 were pending; re-check XY Build/TRX/artifact before claiming L3.
+- The standalone JFFS2 flush policy regression already passed local GNU89/Werror/ASan/UBSan. The integrated MTD exact-head workflow, source contract and same-SHA XY-C1 Build/TRX/artifact must be checked after this commit.
+- Next GPT first task: inspect the new exact-main Actions, then implement source-file input-error handling in get_filesize() and add_file() with targeted read/stat/open/close fault injection.
 
 ## Cross-session execution mandate
 
-- One logical slice per atomic complete Git tree/commit. Update main once using force:false and expected SHA; never force push. Re-fetch live main before writes because concurrent commits have repeatedly arrived.
-- Continue independent work while Actions are pending; fix failures using exact logs. Before context exhaustion, hand off exact SHAs, tests, CI state and next first task. Do not repeat completed audits.
+- Keep each logical source slice in one complete Git tree and one commit. Re-fetch live main immediately before writing; create one commit with that SHA as parent, then move main once with force:false and expected_sha equal to that parent. Never create branches/PRs or force-push.
+- Continue independent work while Actions are pending; inspect exact-SHA results and logs. Before context exhaustion, record the real parent, commit, tests, CI state and exact next task.
 
 ## Closed slice — Require full-sync durability for UDB's two-file transaction marker
 

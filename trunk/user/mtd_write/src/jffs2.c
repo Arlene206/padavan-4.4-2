@@ -17,6 +17,7 @@
  *   Created by David Woodhouse <dwmw2@infradead.org>
  */
 #include <sys/types.h>
+#include <errno.h>
 #include <sys/stat.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -30,6 +31,7 @@
 #include "jffs2.h"
 #include "crc32.h"
 #include "mtd.h"
+#include "mtd_jffs2_io.h"
 
 #define PAD(x) (((x)+3)&~3)
 
@@ -46,71 +48,62 @@ static int ofs = 0;
 static int outfd = -1;
 static int mtdofs = 0;
 static int target_ino = 0;
+static int io_error = 0;
+
+static void record_io_error(void)
+{
+	if (!io_error)
+		io_error = errno ? errno : EIO;
+	errno = io_error;
+}
 
 static void prep_eraseblock(void);
 
-static void pad_jffs2(int size, int datasize)
+static int write_output_eraseblock(int datasize, int nand_pages)
 {
-	if ((ofs % size == 0) && (ofs < erasesize))
-		return;
-
-	if (ofs < erasesize) {
-		memset(buf + ofs, 0xff, (size - (ofs % size)));
-		ofs += (size - (ofs % size));
-	}
-	ofs = ofs % erasesize;
-	if (ofs == 0) {
-		while (mtd_block_is_bad(outfd, mtdofs) && (mtdofs < mtdsize)) {
-			if (!quiet)
-				fprintf(stderr, "\nSkipping bad block at 0x%08x   ", mtdofs);
-
-			mtdofs += erasesize;
-
-			/* Move the file pointer along over the bad block. */
-			lseek(outfd, erasesize, SEEK_CUR);
-		}
-		mtd_erase_block(outfd, mtdofs);
-		if (writesize) {
-			int i;
-
-			for (i = 0; i < erasesize/writesize; i++) {
-				if (i * writesize < datasize)
-					write(outfd, buf + i * writesize, writesize);
-				else
-					lseek(outfd, writesize, SEEK_CUR);
-				mtdofs += writesize;
-			}
-		} else {
-			write(outfd, buf, erasesize);
-			mtdofs += erasesize;
-		}
-	}
-}
-
-static void pad(int size)
-{
-	if ((ofs % size == 0) && (ofs < erasesize))
-		return;
-
-	if (ofs < erasesize) {
-		memset(buf + ofs, 0xff, (size - (ofs % size)));
-		ofs += (size - (ofs % size));
-	}
-	ofs = ofs % erasesize;
-	if (ofs == 0) {
-		while (mtd_block_is_bad(outfd, mtdofs) && (mtdofs < mtdsize)) {
-			if (!quiet)
-				fprintf(stderr, "\nSkipping bad block at 0x%08x   ", mtdofs);
-
-			mtdofs += erasesize;
-
-			/* Move the file pointer along over the bad block. */
-			lseek(outfd, erasesize, SEEK_CUR);
-		}
-		mtd_erase_block(outfd, mtdofs);
-		write(outfd, buf, erasesize);
+	int bad_block;
+	size_t page_size = 0;
+	if (erasesize <= 0 || mtdsize < erasesize || mtdofs < 0) { errno = EINVAL; return -1; }
+	if (nand_pages && writesize < 0) { errno = EINVAL; return -1; }
+	if (nand_pages && writesize > 0) page_size = (size_t)writesize;
+	/* Bound the partition before querying another bad-block marker. */
+	while (mtdofs <= mtdsize - erasesize) {
+		bad_block = mtd_block_is_bad(outfd, mtdofs);
+		if (bad_block < 0) { if (errno == 0) errno = EIO; return -1; }
+		if (bad_block == 0) break;
+		if (!quiet) fprintf(stderr, "\nSkipping bad block at 0x%08x   ", mtdofs);
+		if (lseek(outfd, erasesize, SEEK_CUR) < 0) return -1;
 		mtdofs += erasesize;
 	}
+	if (mtdofs > mtdsize - erasesize) { errno = ENOSPC; return -1; }
+	if (mtd_jffs2_flush_eraseblock(mtd_erase_block, write, lseek, outfd,
+			mtdofs, buf, (size_t)erasesize, page_size,
+			datasize > 0 ? (size_t)datasize : 0) < 0)
+		return -1;
+	mtdofs += erasesize;
+	return 0;
+}
+static void pad_jffs2(int size, int datasize)
+{
+	if (io_error) return;
+	if ((ofs % size == 0) && (ofs < erasesize)) return;
+	if (ofs < erasesize) {
+		memset(buf + ofs, 0xff, (size - (ofs % size)));
+		ofs += (size - (ofs % size));
+	}
+	ofs = ofs % erasesize;
+	if (ofs == 0 && write_output_eraseblock(datasize, 1) < 0) record_io_error();
+}
+static void pad(int size)
+{
+	if (io_error) return;
+	if ((ofs % size == 0) && (ofs < erasesize)) return;
+	if (ofs < erasesize) {
+		memset(buf + ofs, 0xff, (size - (ofs % size)));
+		ofs += (size - (ofs % size));
+	}
+	ofs = ofs % erasesize;
+	if (ofs == 0 && write_output_eraseblock(0, 0) < 0) record_io_error();
 }
 
 static inline int rbytes(void)
@@ -131,19 +124,20 @@ static int get_filesize(const char *name)
 
 static inline void add_data(char *ptr, int len)
 {
+	if (io_error) return;
 	if (ofs + len > erasesize) {
 		pad(erasesize);
+		if (io_error) return;
 		prep_eraseblock();
 	}
+	if (io_error) return;
 	memcpy(buf + ofs, ptr, len);
 	ofs += len;
 }
 
 static void prep_eraseblock(void)
 {
-	if (ofs > 0)
-		return;
-
+	if (io_error || ofs > 0) return;
 	add_data(CLEANMARKER, sizeof(CLEANMARKER) - 1);
 }
 
@@ -288,27 +282,31 @@ static void add_file(const char *name, int parent)
 
 int mtd_replace_jffs2(const char *mtd, int fd, int ofs, const char *filename)
 {
+	int result = -1, saved_error;
+	(void)mtd;
+	io_error = 0;
+	if (erasesize <= 0) { errno = EINVAL; return -1; }
 	outfd = fd;
 	mtdofs = ofs;
-
 	buf = malloc(erasesize);
+	if (!buf) { record_io_error(); return -1; }
 	target_ino = 1;
-	if (!last_ino)
-		last_ino = 1;
+	if (!last_ino) last_ino = 1;
 	add_file(filename, target_ino);
-	if (mtdtype == MTD_NANDFLASH)
-		pad_jffs2(erasesize, get_filesize(filename));
-	else
-		pad(erasesize);
-
-	/* add eof marker, pad to eraseblock size and write the data */
+	if (mtdtype == MTD_NANDFLASH) pad_jffs2(erasesize, get_filesize(filename));
+	else pad(erasesize);
+	if (io_error) goto done;
 	add_data(JFFS2_EOF, sizeof(JFFS2_EOF) - 1);
 	pad(erasesize);
+	if (io_error) goto done;
+	result = mtdofs - ofs;
+done:
+	saved_error = io_error;
 	free(buf);
-
-	return (mtdofs - ofs);
+	buf = NULL;
+	if (saved_error) { errno = saved_error; return -1; }
+	return result;
 }
-
 void mtd_parse_jffs2data(const char *buf, const char *dir)
 {
 	struct jffs2_unknown_node *node = (struct jffs2_unknown_node *) buf;
@@ -338,86 +336,65 @@ void mtd_parse_jffs2data(const char *buf, const char *dir)
 
 int mtd_write_jffs2(const char *mtd, const char *filename, const char *dir)
 {
-	int err = -1, fdeof = 0;
-
+	int err = -1, fdeof = 0, saved_error = 0;
+	ssize_t bytes_read;
+	io_error = 0;
+	mtdofs = 0;
 	outfd = mtd_check_open(mtd);
-
-	if (outfd < 0)
-		return -1;
-
-	if (quiet < 2)
-		fprintf(stderr, "Appending %s to jffs2 partition %s\n", filename, mtd);
-	
+	if (outfd < 0) return -1;
+	if (erasesize <= 0) { errno = EINVAL; goto done; }
+	if (quiet < 2) fprintf(stderr, "Appending %s to jffs2 partition %s\n", filename, mtd);
 	buf = malloc(erasesize);
-	if (!buf) {
-		fprintf(stderr, "Out of memory!\n");
-		goto done;
-	}
-
-	if (!*dir)
-		target_ino = 1;
-
-	/* parse the structure of the jffs2 first
-	 * locate the directory that the file is going to be placed in */
-	for(;;) {
-		struct jffs2_unknown_node *node = (struct jffs2_unknown_node *) buf;
-
-		if (read(outfd, buf, erasesize) != erasesize) {
+	if (!buf) { record_io_error(); goto done; }
+	if (!*dir) target_ino = 1;
+	for (;;) {
+		struct jffs2_unknown_node *node = (struct jffs2_unknown_node *)buf;
+		bytes_read = read(outfd, buf, erasesize);
+		if (bytes_read != erasesize) {
 			fdeof = 1;
+			if (bytes_read < 0) { if (errno == 0) errno = EIO; }
+			else errno = ENOSPC;
 			break;
 		}
 		mtdofs += erasesize;
-
 		if (node->magic == 0x8519) {
 			fprintf(stderr, "Error: wrong endianness filesystem\n");
+			errno = EILSEQ;
 			goto done;
 		}
-
-		/* assume  no magic == end of filesystem
-		 * the filesystem will probably end with be32(0xdeadc0de) */
-		if (node->magic != 0x1985)
-			break;
-
+		if (node->magic != 0x1985) break;
 		mtd_parse_jffs2data(buf, dir);
 	}
-
 	if (fdeof) {
 		fprintf(stderr, "Error: No room for additional data\n");
 		goto done;
 	}
-
-	/* jump back one eraseblock */
 	mtdofs -= erasesize;
-	lseek(outfd, mtdofs, SEEK_SET);
-
+	{
+		off_t seek_result = lseek(outfd, (off_t)mtdofs, SEEK_SET);
+		if (seek_result < 0 || seek_result != (off_t)mtdofs) {
+			if (seek_result >= 0) errno = EIO;
+			goto done;
+		}
+	}
 	ofs = 0;
-
-	if (!last_ino)
-		last_ino = 1;
-
-	if (!target_ino)
-		target_ino = add_dir(dir, 1);
-
+	if (!last_ino) last_ino = 1;
+	if (!target_ino) target_ino = add_dir(dir, 1);
 	add_file(filename, target_ino);
-	if (mtdtype == MTD_NANDFLASH)
-		pad_jffs2(erasesize, get_filesize(filename));
-	else
-		pad(erasesize);
-
-	/* add eof marker, pad to eraseblock size and write the data */
+	if (mtdtype == MTD_NANDFLASH) pad_jffs2(erasesize, get_filesize(filename));
+	else pad(erasesize);
+	if (io_error) { errno = io_error; goto done; }
 	add_data(JFFS2_EOF, sizeof(JFFS2_EOF) - 1);
 	pad(erasesize);
-
+	if (io_error) { errno = io_error; goto done; }
+	if (trx_fixup) trx_fixup(outfd, mtd);
 	err = 0;
-
-	if (trx_fixup) {
-	  trx_fixup(outfd, mtd);
-	}
-
 done:
-	close(outfd);
-	if (buf)
-		free(buf);
-
+	if (io_error) saved_error = io_error;
+	else if (err < 0) saved_error = errno ? errno : EIO;
+	if (close(outfd) < 0 && err == 0) { err = -1; saved_error = errno ? errno : EIO; }
+	if (buf) { free(buf); buf = NULL; }
+	outfd = -1;
+	if (err < 0) errno = saved_error ? saved_error : EIO;
 	return err;
 }

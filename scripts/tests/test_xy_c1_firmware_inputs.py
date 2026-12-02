@@ -246,10 +246,15 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/mtd_write/src/mtd_rollover_policy.h",
             "trunk/user/mtd_write/src/mtd_write_all.h",
             "trunk/user/mtd_write/src/mtd_unlock_policy.h",
+            "trunk/user/mtd_write/src/jffs2.c",
+            "trunk/user/mtd_write/src/mtd_jffs2_io.h",
         ):
             with self.subTest(path=path):
                 self.assertEqual(workflow.count(f'      - "{path}"'), 1)
                 self.assertFalse(is_non_firmware_input(path))
+        self.assertTrue(is_non_firmware_input(
+            "trunk/user/mtd_write/tests/mtd_jffs2_io.c"
+        ))
 
     def test_spindown_script_triggers_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()

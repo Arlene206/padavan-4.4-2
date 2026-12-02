@@ -19,6 +19,9 @@ mtd_rollover_header = (ROOT / "trunk/user/mtd_write/src/mtd_rollover_policy.h").
 mtd_rollover_test = (ROOT / "trunk/user/mtd_write/tests/mtd_rollover_policy.c").read_text()
 mtd_write_all_header = (ROOT / "trunk/user/mtd_write/src/mtd_write_all.h").read_text()
 mtd_write_all_test = (ROOT / "trunk/user/mtd_write/tests/mtd_write_all.c").read_text()
+mtd_jffs2 = (ROOT / "trunk/user/mtd_write/src/jffs2.c").read_text()
+mtd_jffs2_io_header = (ROOT / "trunk/user/mtd_write/src/mtd_jffs2_io.h").read_text()
+mtd_jffs2_io_test = (ROOT / "trunk/user/mtd_write/tests/mtd_jffs2_io.c").read_text()
 mtd_unlock_header = (ROOT / "trunk/user/mtd_write/src/mtd_unlock_policy.h").read_text()
 mtd_unlock_test = (ROOT / "trunk/user/mtd_write/tests/mtd_unlock_policy.c").read_text()
 
@@ -209,5 +212,22 @@ jffs2_end = mtd_writer.index("case CMD_FIXTRX:", jffs2_start)
 jffs2_command = mtd_writer[jffs2_start:jffs2_end]
 assert "if (mtd_write_jffs2(device, imagefile, jffs2dir) < 0)" in jffs2_command
 assert "command_status = 1;" in jffs2_command
+
+assert '#include "mtd_jffs2_io.h"' in mtd_jffs2
+assert "mtd_jffs2_flush_eraseblock(mtd_erase_block, write, lseek" in mtd_jffs2
+assert "if (lseek(outfd, erasesize, SEEK_CUR) < 0)" in mtd_jffs2
+assert "if (io_error)" in mtd_jffs2
+assert "skip = mtd_replace_jffs2(mtd, fd, e, jffs2file);" in writer
+assert "if (skip < 0)" in writer and "append JFFS2 data" in writer
+assert "if (close(outfd) < 0 && err == 0)" in mtd_jffs2
+assert "seek_result != (off_t)mtdofs" in mtd_jffs2
+assert "mtd_write_all(write_file, fd, buffer, erase_size)" in mtd_jffs2_io_header
+for token in (
+    "erase_error = EIO", "write_error = ENOSPC", "write_error = EIO",
+    "seek_error = ESPIPE", "zero-progress MTD page write was accepted",
+    "invalid NAND page geometry erased a block",
+    "JFFS2 MTD output failure propagation regression: PASS",
+):
+    assert token in mtd_jffs2_io_test, "JFFS2 writer regression misses " + token
 
 print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2 failure contracts: PASS")
