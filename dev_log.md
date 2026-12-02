@@ -1,3 +1,12 @@
+## 2026-12-02 — Preserve checked peer-band schedule state during DBDC restart
+
+- In `restart_wifi_wl()` and `restart_wifi_rt()`, the peer radio was first read through checked `*_radio_x` NVRAM access but then passed through legacy boolean `is_radio_allowed_wl/rt()`. Those wrappers could collapse a schedule backend error into “radio disabled”, allowing a partial-band restart even though the peer target was unknown.
+- Both directions now use `wireless_radio_restart_target_status()` with explicit band mapping (0 = 2.4GHz / `rt_radio_x`, 1 = 5GHz / `wl_radio_x`). Any NVRAM, schedule or clock failure aborts before peer startup, attempts rollback of both radios and returns the checked error.
+- The wireless workflow's DBDC contract now verifies the checked helper, correct band mapping, abort-before-start ordering, rollback, and absence of lossy `is_radio_allowed_*` calls in those branches.
+- Atomic source/workflow commit: `9a8aae2685c3c53b8079b61e5f82465c29774187` (parent `fee39ff8f081722e317936b261590cf8ac056039`). Exact-head Actions and combined status returned no result at documentation checkpoint; CI is **PENDING**. No local compile/test or hardware validation is claimed.
+
+---
+
 ## 2026-12-02 — Revalidate DDNSTO after a process appears during procfs scan
 
 - DDNSTO lifecycle #46927548321 failed on exact SHA `1f6cd6528cc4ad8d73a9b4b0d21d702dd188a7f2`, attempt 2. The available job log failed at the initial detached start with `initial start did not confirm daemon presence`, after all preceding lock/stop safety cases passed.

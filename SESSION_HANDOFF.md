@@ -1,39 +1,37 @@
-# Current handoff — 2026-12-02 (DDNSTO process-state post-scan race)
+# Current handoff — 2026-12-02 (DDNSTO scan race, PID 1 boot status, DBDC radio schedule)
 
 ## Repository state
 
-- Source/test baseline before this slice: `0a43da46a9c1bd76b88296de39a730609eb89f81`. The code-only source slice below is committed atomically with its regression and documentation; check the final live `main` SHA after CAS.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
-- Development remains main-only. No local checkout, firmware build or hardware validation is available in this session.
+- Live source tip at checkpoint: `9a8aae2685c3c53b8079b61e5f82465c29774187`; the documentation commit that follows will be the new main tip.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- Main-only development. No local checkout/toolchain was available; do not claim local GNU89/ASan/UBSan, firmware build, or router hardware results.
 
-## Material work retained
+## Material source work in this slice
 
-- CHNRoute custom URL/APNIC fallback fix: source `15a0c9e1f8e45ea896d035658b36302f5d155e55`, integration/test follow-ups through `099572fbc44a1223fa78d40012624f546f75ee18`; exact URL/APNIC regression #46927792868 PASS on 099572f.
-- Detached updater launch exec-status helper: `49f466fbcdaedb349a00eceade64894e4c3ee903`; PID 1 notification workflow #46925346453 PASS on that exact SHA.
-- PID 1 user and packaged autostart scripts use detached exec-status handshake, no-shebang compatibility regression: `1f6cd6528cc4ad8d73a9b4b0d21d702dd188a7f2`; duplicate source-contract fixes through `6c9e55ad3fbdca063ff4a08f46536fe23dc5c027`; PID 1 mdev #46929150296 PASS on 6c9e55a.
-- USB modem selection preserves checked configuration-read errors: `6fd1e0aea828cc7e36f8d7384d0e656fa480ac65`; USB identity #46929685726 PASS on f2e28fa; WAN route #46929994212 and Process #46929995228 PASS on b057d3a.
-- PID 1 chronological boot error merge: `c25c40deedf068de323c571fbf23ec87bf7a891b`, preserves clock → optional device nodes → early sysctl first-error order. Exact-head source Actions had not appeared at last query; check again.
-- DDNSTO #46927548321 on exact SHA `1f6cd6528cc4ad8d73a9b4b0d21d702dd188a7f2` completed FAIL on attempt 2 (not queued). Shell syntax passed; lifecycle regression failed at the first detached start: `initial start did not confirm daemon presence`. Earlier generic note about concurrent stop/start was not the actual failing assertion in the available attempt-2 log.
+1. **DDNSTO post-scan startup race** — `fee39ff8f081722e317936b261590cf8ac056039`. If the shared procfs helper observes a process appear during its post-scan check, DDNSTO now takes one bounded fresh `pidof` snapshot and validates PID, UID and executable identity before reporting RUNNING. The regression injects process appearance at the relevant lookup. The earlier DDNSTO run #46927548321 failed on ancestor SHA `1f6cd6528cc4ad8d73a9b4b0d21d702dd188a7f2` at the initial detached-start assertion; that is the motivating race, not evidence of a failure on fee39. Exact-head Actions for fee39 have not been returned.
+2. **PID 1 first-error chronology** — `c25c40deedf068de323c571fbf23ec87bf7a891b`. `init_main_loop()` preserves the first boot error in operation order: clock → optional device nodes → early sysctls. Added policy tests, duplicated source-contract assertions, and workflow checks. Exact-head Actions were not returned.
+3. **DBDC radio restart target resolution** — `9a8aae2685c3c53b8079b61e5f82465c29774187`. Both restart directions now use `wireless_radio_restart_target_status()` for the peer band, preserving checked NVRAM and schedule-read errors instead of collapsing them through `is_radio_allowed_wl/rt()`. Unknown target aborts restart, rolls back both radio groups, and returns the error. The wireless workflow contract checks 2.4/5GHz mapping, failure-before-start ordering, rollback, and rejects the lossy wrappers. The helper maps `is_5g=0` to `rt_radio_x`/2.4GHz and `is_5g=1` to `wl_radio_x`/5GHz.
+4. The old USB modem workflow run on `1f6cd65` also had a **checker-only stale boundary**: its line-766 assertion expected reconnect logic inside `notify_on_internet_state_changed()`, while production reconnect selection had moved to `queue_internet_lost_action_from_policy()`. The current main workflow checks that actual helper and its configuration/identity/queue ordering. Do not treat that ancestor checker failure as a current source regression.
 
-## Current DDNSTO fix
+## Exact CI / verification state
 
-- Root cause: `ddnsto_process_state()` got `pidof` status 1 and called the shared tri-state `pl_process_state()` to prove absence. When a daemon appeared during the shared helper's procfs post-scan, that helper returned 0 (same-name process now present), but `ddnsto_confirm_absent()` converted it to UNKNOWN. `ddnsto_wait_started()` then aborted immediately instead of taking a fresh `pidof` snapshot. This is a real startup race, not a reason to weaken flock serialization.
-- The helper now signals “candidate appeared; revalidate”. The caller performs one bounded resample through the existing strict DDNSTO PID/UID/executable-inode validation. Repeated ambiguity still returns UNKNOWN; no unverified same-name PID becomes RUNNING or a signal target.
-- Added a deterministic pidof mock race at the shared helper's post-scan lookup and asserts that the fresh strict identity check returns PID 12345. Source and regression are in one atomic commit with this handoff and a dev-log entry.
-- Exact DDNSTO Actions for the new commit are PENDING until the workflow runs on that exact SHA. No local shell run or test PASS is claimed.
+- Exact push workflow queries for source SHA `9a8aae2685c3c53b8079b61e5f82465c29774187`, DDNSTO SHA `fee39ff8f081722e317936b261590cf8ac056039`, PID 1 SHA `c25c40deedf068de323c571fbf23ec87bf7a891b`, and the preceding docs SHA `0a43da46a9c1bd76b88296de39a730609eb89f81` returned no runs. Combined status for 9a was also empty at the last check. Treat the three source slices as **PENDING**, not PASS.
+- No local checkout was available. No local source tests, firmware Build/TRX/artifact, or physical-router tests are claimed.
+- XY-C1 firmware L3 is **NOT VERIFIED**; physical-router L4 is **NOT VERIFIED**.
 
-## Active next steps
+## Active task
 
-1. Fetch live `main` and exact-head Actions. Confirm DDNSTO lifecycle regression, its source checker, AI handoff and workflow-size guard; inspect the first failure log and fix source/tests rather than weakening contracts.
-2. Re-check PID 1 boot-error chronological status workflow on exact source SHA `c25c40deedf068de323c571fbf23ec87bf7a891b`.
-3. Continue the P1 startup-result queue only after the DDNSTO slice is validated; choose one independent concrete status-loss path and preserve first-error semantics.
-4. Check XY-C1 Build, TRX verification and artifact upload for one exact production SHA before claiming firmware L3. Physical hardware L4 remains NOT VERIFIED.
+1. Check exact-head Actions after this documentation checkpoint for the source SHA `9a8aae2685c3c53b8079b61e5f82465c29774187` and the three source slices it contains. Inspect any actual failure logs; do not infer from an ancestor workflow run.
+2. Obtain exact-head DDNSTO lifecycle results for `fee39ff8f081722e317936b261590cf8ac056039`; preserve lock serialization and strict PID/UID/executable identity checks.
+3. Continue one concrete independent source defect from the P1 startup/result-propagation queue. Trace caller semantics and cleanup before changing production behavior; add a focused regression and source contract.
+4. Check XY-C1 Build + TRX verification + artifact upload for one exact production SHA before making any L3 claim. Physical L4 requires actual router testing.
 
 ## Implementation protocol
 
-- For each multi-file change, create all blobs, one complete Git tree, one commit with the observed parent, then update only `main` with `force:false` and `expected_sha=<parent>`.
-- If `main` moves during staging, rebuild against the new live parent. Never force-push, modify the frozen backup, or create partial commits.
-- Treat Actions as PASS/FAIL/PENDING only for exact matching `head_sha`; PENDING never blocks independent work.
+- Multi-file source slices: all complete blobs → one complete tree → one commit with the observed parent → non-force `main` update using `expected_sha`.
+- Re-fetch `main` before each write. If it moves, rebuild on the new observed parent. Never force-push, edit the frozen backup, or create intermediate partial commits.
+- Check Actions on exact `head_sha`. PASS only after completed success; FAIL only after actual failure evidence; missing runs/status are PENDING. PENDING never blocks independent work.
+
 
 ---
 
