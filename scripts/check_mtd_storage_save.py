@@ -28,6 +28,8 @@ mtd_dump_header = (ROOT / "trunk/user/mtd_write/src/mtd_dump_policy.h").read_tex
 mtd_dump_test = (ROOT / "trunk/user/mtd_write/tests/mtd_dump_policy.c").read_text()
 mtd_verify_header = (ROOT / "trunk/user/mtd_write/src/mtd_verify_policy.h").read_text()
 mtd_verify_test = (ROOT / "trunk/user/mtd_write/tests/mtd_verify_policy.c").read_text()
+mtd_fixup_header = (ROOT / "trunk/user/mtd_write/src/mtd_fixup_policy.h").read_text()
+mtd_fixup_test = (ROOT / "trunk/user/mtd_write/tests/mtd_fixup_policy.c").read_text()
 mtd_workflow = (ROOT / ".github/workflows/mtd-storage-save-retry.yml").read_text()
 
 match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\s*$", source)
@@ -302,4 +304,19 @@ for token in (
 ):
     assert token in mtd_verify_test, "MTD verify regression misses " + token
 
-print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2/dump/verify failure contracts: PASS")
+
+assert '#include "mtd_fixup_policy.h"' in mtd_writer
+assert "mtd_fixup_status(trx_fixup(fd, mtd))" in mtd_writer or "callback_status = trx_fixup(fd, mtd)" in mtd_writer
+assert "mtd_fixup_status(mtd_fixtrx(device, offset, data_size))" in mtd_writer
+assert "mtd_fixup_status(mtd_resetbc(device))" in mtd_writer
+assert "mtd_fixup_status(mtd_fixseama(device, 0, data_size))" in mtd_writer
+assert "mtd_fixup_status(mtd_fixwrgg(device, 0, data_size))" in mtd_writer
+assert "fixup_status < 0" in mtd_writer
+assert "errno = EIO" in mtd_fixup_header
+assert "callback errno was not preserved" in mtd_fixup_test
+assert "missing callback errno did not become EIO" in mtd_fixup_test
+assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_fixup_policy.h"') == 2
+assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_fixup_policy.c"') == 2
+assert "Run MTD target fixup status regression" in mtd_workflow
+
+print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2/dump/verify/fixup failure contracts: PASS")

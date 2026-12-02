@@ -54,6 +54,7 @@
 #include "mtd_unlock_policy.h"
 #include "mtd_dump_policy.h"
 #include "mtd_verify_policy.h"
+#include "mtd_fixup_policy.h"
 
 //#include <libubox/md5.h>
 
@@ -531,6 +532,7 @@ mtd_write(int imagefd, const char *mtd, char *fis_layout, size_t part_offset)
 	char *next = NULL;
 	char *str = NULL;
 	int fd, result, read_status;
+	int fixup_status = 0, fixup_errno = 0;
 	ssize_t w, e;
 	size_t image_block_length;
 	ssize_t skip = 0;
@@ -757,21 +759,28 @@ resume:
 	}
 
 	if (jffs2_replaced) {
+		int callback_status = 0;
+
 		switch (imageformat) {
 		case MTD_IMAGE_FORMAT_TRX:
 			if (trx_fixup)
-				trx_fixup(fd, mtd);
+				callback_status = trx_fixup(fd, mtd);
 			break;
 		case MTD_IMAGE_FORMAT_SEAMA:
 			if (mtd_fixseama)
-				mtd_fixseama(mtd, 0, 0);
+				callback_status = mtd_fixseama(mtd, 0, 0);
 			break;
 		case MTD_IMAGE_FORMAT_WRGG03:
 			if (mtd_fixwrgg)
-				mtd_fixwrgg(mtd, 0, 0);
+				callback_status = mtd_fixwrgg(mtd, 0, 0);
 			break;
 		default:
 			break;
+		}
+		if (mtd_fixup_status(callback_status) < 0) {
+			fixup_status = -1;
+			fixup_errno = errno;
+			perror("repair image after JFFS2 append");
 		}
 	}
 
@@ -782,14 +791,22 @@ resume:
 		fprintf(stderr, "\n");
 
 #ifdef FIS_SUPPORT
-	if (fis_layout) {
-		if (fis_remap(old_parts, n_old, new_parts, n_new) < 0)
-			fprintf(stderr, "Failed to update the FIS partition table\n");
+	if (fis_layout && fis_remap(old_parts, n_old, new_parts, n_new) < 0) {
+		if (errno == 0)
+			errno = EIO;
+		if (fixup_status == 0)
+			fixup_errno = errno;
+		fixup_status = -1;
+		perror("update FIS partition table");
 	}
 #endif
 
-	if (close(fd) < 0) {
+	if (close(fd) < 0 && fixup_status == 0) {
 		perror("close MTD device");
+		return -1;
+	}
+	if (fixup_status < 0) {
+		errno = fixup_errno ? fixup_errno : EIO;
 		return -1;
 	}
 	return 0;
@@ -1093,22 +1110,32 @@ int main (int argc, char **argv)
 				command_status = 1;
 			break;
 		case CMD_FIXTRX:
-			if (mtd_fixtrx) {
-				mtd_fixtrx(device, offset, data_size);
+			if (mtd_fixtrx &&
+			    mtd_fixup_status(mtd_fixtrx(device, offset, data_size)) < 0) {
+				perror("fix TRX image");
+				command_status = 1;
 			}
 			break;
 		case CMD_RESETBC:
-			if (mtd_resetbc) {
-				mtd_resetbc(device);
+			if (mtd_resetbc &&
+			    mtd_fixup_status(mtd_resetbc(device)) < 0) {
+				perror("reset boot counter");
+				command_status = 1;
 			}
 			break;
 		case CMD_FIXSEAMA:
-			if (mtd_fixseama)
-				mtd_fixseama(device, 0, data_size);
+			if (mtd_fixseama &&
+			    mtd_fixup_status(mtd_fixseama(device, 0, data_size)) < 0) {
+				perror("fix SEAMA image");
+				command_status = 1;
+			}
 			break;
 		case CMD_FIXWRGG:
-			if (mtd_fixwrgg)
-				mtd_fixwrgg(device, 0, data_size);
+			if (mtd_fixwrgg &&
+			    mtd_fixup_status(mtd_fixwrgg(device, 0, data_size)) < 0) {
+				perror("fix WRGG image");
+				command_status = 1;
+			}
 			break;
 	}
 
