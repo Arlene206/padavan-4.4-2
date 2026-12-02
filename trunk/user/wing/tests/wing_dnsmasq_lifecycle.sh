@@ -17,6 +17,10 @@ sed -n -e '/^wing_restart_dnsmasq_config()$/,/^}/p' \
 	-e '/^wing_iptables_delete_all()$/,/^}/p' \
 	-e '/^wing_remove_nat_redirects()$/,/^}/p' \
 	-e '/^wing_add_nat_redirects()$/,/^}/p' \
+	-e '/^wing_ipt2socks_read_stat()$/,/^}/p' \
+	-e '/^wing_ipt2socks_read_identity()$/,/^}/p' \
+	-e '/^wing_capture_ipt2socks_identity()$/,/^}/p' \
+	-e '/^wing_ipt2socks_identity_matches()$/,/^}/p' \
 	-e '/^wing_terminate_ipt2socks()$/,/^}/p' \
 	-e '/^proxy()$/,/^}/p' \
 	-e '/^stop()$/,/^}/p' "$SOURCE" > "$TEST_DIR/restart-function.sh"

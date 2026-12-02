@@ -102,6 +102,14 @@ assert 'wing_capture_ipt2socks_identity "$IPT2SOCKS_PID"' in proxy
 assert 'wing_terminate_ipt2socks "$IPT2SOCKS_PID" "$IPT2SOCKS_START_TIME"' in proxy
 assert 'Wing ipt2socks cleanup refuses stale PID identities' in test
 assert 'kill -0 "$foreign_pid"' in test
+for helper in (
+    "wing_ipt2socks_read_stat()",
+    "wing_ipt2socks_read_identity()",
+    "wing_capture_ipt2socks_identity()",
+    "wing_ipt2socks_identity_matches()",
+    "wing_terminate_ipt2socks()",
+):
+    assert f"'/^{helper}$/,/^}}/p'" in test
 assert "if ! wing_restart_dnsmasq_config" not in proxy
 assert "Wing rollback preserves pre-existing DNSMasq state" in test
 assert 'Wing DNSMasq startup failure prevents ipt2socks launch' in test
