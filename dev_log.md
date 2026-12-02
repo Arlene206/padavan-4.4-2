@@ -1,3 +1,13 @@
+## 2026-12-02 UTC — Correct Python regex escaping in MTD offset checker
+
+- Parent main SHA: e53832541cc96adcde400a42c4d085ef42c308c2; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- The MTD workflow on `893a078` passed all shell/C regressions; its checker then failed because two newly added source-range assertions were whitespace-sensitive. Commit `e5383254` converted them to regex but emitted two literal backslashes in Python raw strings, which would miscompile the patterns.
+- Replaced the malformed patterns with correct single-escaped raw regexes. No production C code or tests changed.
+- Same ancestor AI handoff #46816029167, UDP #46816029169, 802.1x #46816029177, NFQUEUE #46816029208 and select #46816029238 PASS. XY-C1 #46815861172 and NVRAM #46815861080 still needed final status.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Make MTD offset checker tolerate wrapped helper arguments
 
 - Parent main SHA: 893a0789f398339d93548e964f6995cb4227eade; frozen backup unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.

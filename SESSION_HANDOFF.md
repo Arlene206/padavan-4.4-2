@@ -2,24 +2,23 @@
 
 ## Current repository state
 
-- Main at the start of this checker whitespace follow-up: 893a0789f398339d93548e964f6995cb4227eade. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Production offset correction `bd76518c73785d35c9a56a8d075e1ff0152b2bf3`: `-p` is now handled as a physical MTD offset for NAND bad-block queries, erase ioctls and JFFS2 append; rollover uses remaining capacity. Preflight validates every colon-separated partition before mutation and requires erase alignment only when erasing.
-- MTD #46815861316 on `bd76518` passed all shell/C tests, including the offset mapping regression, then failed at checker line 484: new source matching was whitespace-sensitive across the wrapped function arguments. This checker-only follow-up changes those two source assertions to whitespace-tolerant regular expressions.
-- The prior checker repair `893a0789f398339d93548e964f6995cb4227eade` also fixed the stale rollover slice and JFFS2 relative-offset expectation; MTD exact run #46816029228 failed only on the new whitespace matcher. No C or shell regression failed.
-- Exact AI handoff #46816029167, MiniUPnP UDP #46816029169, 802.1x #46816029177, NFQUEUE #46816029208 and select #46816029238 PASS on `893a078`. XY-C1 #46815861172 and NVRAM audit #46815861080 on production SHA `bd76518` were still IN_PROGRESS at last poll.
+- Main at the start of this checker regex correction: e53832541cc96adcde400a42c4d085ef42c308c2. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Production MTD offset correction `bd76518c73785d35c9a56a8d075e1ff0152b2bf3` fixes the `-p` coordinate bug: NAND bad-block/erase ioctls and JFFS2 append receive absolute offsets; rollover uses the remaining window; all colon-separated partitions are preflighted before mutation.
+- Parent MTD #46816029228 passed all shell/C regressions, then checker failed on a whitespace-sensitive assertion. Follow-up `e53832541cc96adcde400a42c4d085ef42c308c2` changed two assertions to Python regex, but the raw strings were double-escaped; this correction reduces them to valid single-escaped regex tokens. No production source or tests changed in either checker-only commit.
+- Exact AI handoff #46816029167, MiniUPnP UDP #46816029169, 802.1x #46816029177, NFQUEUE #46816029208 and select #46816029238 PASS on source ancestor `893a078`. XY-C1 #46815861172 and NVRAM audit #46815861080 on production SHA `bd76518` were still running at last poll.
 - Hardware L4 remains NOT VERIFIED.
 
-## Active task — Finish MTD offset validation
+## Active task — Complete MTD offset validation
 
-- No production source changes in this checker follow-up. Next exact MTD run must complete the complete shell/C tests and Python checker.
-- Then poll XY-C1 Build/TRX/artifact and NVRAM audit for the exact production SHA `bd76518c73785d35c9a56a8d075e1ff0152b2bf3`.
-- Continue with the MTD no-erase write-capacity boundary audit and independent UDB storage I/O error propagation.
+- Re-run the full MTD job on this checker correction. Require the source contract to pass after all shell/C regressions.
+- Poll the existing XY-C1 and NVRAM checks for exact production SHA `bd76518c73785d35c9a56a8d075e1ff0152b2bf3`.
+- Then examine whether MTD no-erase writes are bounded by the requested remaining partition window; continue independent UDB I/O propagation after that.
 
 ## Exact validation and next action
 
-- Parent MTD #46816029228: all shell/C tests PASS; checker FAIL only at line 484 due a line-wrap-sensitive assertion.
-- Parent handoff #46816029167, MiniUPnP UDP/NFQUEUE/select #46816029169/#46816029208/#46816029238 and 802.1x #46816029177 PASS.
-- First next action: inspect the exact MTD Actions run triggered by this checker commit. Do not count PENDING as PASS. Check production XY-C1/NVRAM separately. No physical-router L4 claim.
+- The prior MTD run #46816029228: all shell and C tests PASS; checker failure was at line 484 on a malformed raw regex after the previous matcher was made whitespace-tolerant.
+- First next action: poll the exact-head MTD workflow triggered by this correction. The production Build/TRX/artifact result belongs to `bd76518` XY-C1 #46815861172, not the docs-only checker commit.
+- No physical-router L4 claim.
 
 ## Cross-session execution mandate
 

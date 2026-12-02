@@ -481,10 +481,10 @@ assert "Run MTD geometry validation regression" in mtd_workflow
 
 assert '#include "mtd_write_offset_policy.h"' in mtd_writer
 assert "mtd_write_offset_window(" in mtd_check_source
-assert re.search(r"mtd_write_offset_window\\(\\(size_t\\)mtdsize,\\s*partition_offset,\\s*\\(size_t\\)erasesize,\\s*erase_required", mtd_check_source)
+assert re.search(r"mtd_write_offset_window\(\(size_t\)mtdsize,\s*partition_offset,\s*\(size_t\)erasesize,\s*erase_required", mtd_check_source)
 assert "erase_required" in mtd_check_source
 assert "mtd_write_offset_window(" in mtd_write_source
-assert re.search(r"mtd_write_offset_window\\(\\(size_t\\)mtdsize,\\s*part_offset,\\s*\\(size_t\\)erasesize", mtd_write_source)
+assert re.search(r"mtd_write_offset_window\(\(size_t\)mtdsize,\s*part_offset,\s*\(size_t\)erasesize", mtd_write_source)
 assert "mtd_write_physical_offset(" in mtd_write_source
 assert "mtd_block_is_bad(fd, (int)physical_offset)" in mtd_write_source
 assert "mtd_erase_block(fd, (int)physical_offset)" in mtd_write_source
