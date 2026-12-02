@@ -7,13 +7,22 @@ int UDB_isInTransaction(UDB *self)
 {
 	if (NULL == self || !self->isOpen || !self->withinTransaction)
 		return 0;
+	if (!UDB_streamsOpen_(self)) {
+		UDB_close(self);
+		return 0;
+	}
 	return 1;
 }
 
 void UDB_beginTransaction(UDB *self)
 {
-	if (NULL == self || !self->isOpen || self->withinTransaction ||
-		!UDB_streamsOpen_(self))
+	if (NULL == self || !self->isOpen)
+		return;
+	if (!UDB_streamsOpen_(self)) {
+		UDB_close(self);
+		return;
+	}
+	if (self->withinTransaction)
 		return;
 	UDBIndex_begin(self->index);
 	UDBRecords_begin(self->records);

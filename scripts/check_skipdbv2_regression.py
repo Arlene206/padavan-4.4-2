@@ -8377,4 +8377,39 @@ for needle in (
     if needle not in udb_index_failure_test:
         raise SystemExit("UDB index read failure call-site regression missing: " + needle)
 
+udb_lifecycle_source = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBLifecycle.c"
+).read_text()
+if (
+    '#include "UDBInternal.h"' not in udb_lifecycle_source or
+    "if (!UDB_streamsOpen_(self))" not in udb_lifecycle_source or
+    "UDB_close(self);" not in udb_lifecycle_source
+):
+    raise SystemExit("UDB_isOpen must reconcile a failed sub-object stream with the parent lifecycle")
+
+udb_transaction_source = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBTransaction.c"
+).read_text()
+if (
+    "if (!UDB_streamsOpen_(self))" not in udb_transaction_source or
+    "UDB_close(self);" not in udb_transaction_source
+):
+    raise SystemExit("UDB transaction guards must close a parent whose sub-object lost a stream")
+
+udb_facade_source = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDB.c"
+).read_text()
+for needle in ("UDB_isOpen(self)", "UDB_isInTransaction(self)"):
+    if needle not in udb_facade_source:
+        raise SystemExit("UDB facade bypasses the reconciled lifecycle guard: " + needle)
+
+for needle in (
+    "UDBRecords_firstRecord(db->records)",
+    "transaction status left a stale open parent after cursor I/O failure",
+    "UDB_isOpen left the parent open after a sub-object I/O failure",
+    "UDB parent status reconciles failed sub-object streams and recovers: PASS",
+):
+    if needle not in udb_index_failure_test:
+        raise SystemExit("UDB parent lifecycle regression is incomplete: " + needle)
+
 print("XY-C1 SkipDBv2 and GPIO hotplug integration contracts passed.")

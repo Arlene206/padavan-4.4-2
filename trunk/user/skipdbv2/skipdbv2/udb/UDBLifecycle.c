@@ -1,5 +1,5 @@
 /* UDB allocation, path ownership, and close lifecycle. */
-#include "UDB.h"
+#include "UDBInternal.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -173,7 +173,18 @@ char *UDB_path(UDB *self)
 
 int UDB_isOpen(UDB *self)
 {
-	return self ? self->isOpen : 0;
+	if (NULL == self || !self->isOpen)
+		return 0;
+	/*
+	 * Sub-object APIs can close a JFile after an I/O failure. Do not expose
+	 * the stale parent flag as an open database when either persistence pair
+	 * has lost a stream; close the remaining files and transaction marker.
+	 */
+	if (!UDB_streamsOpen_(self)) {
+		UDB_close(self);
+		return 0;
+	}
+	return 1;
 }
 
 void UDB_close(UDB *self)

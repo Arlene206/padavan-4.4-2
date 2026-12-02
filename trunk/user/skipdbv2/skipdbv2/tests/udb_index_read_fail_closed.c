@@ -244,8 +244,61 @@ int main(void)
         goto done;
     }
 
+    /*
+     * The public UDBRecords cursor can close only its own JFile after a
+     * position-query failure. The parent UDB must not keep reporting an open
+     * transaction or leave its other streams/commit marker live.
+     */
+    UDB_beginTransaction(db);
+    if (!UDB_isInTransaction(db)) {
+        fprintf(stderr, "test transaction failed to start before public cursor fault injection\\n");
+        goto done;
+    }
+    target_ftell_stream = db->records->file->file;
+    fail_target_ftell_once = 1;
+    errno = 0;
+    if (UDBRecords_firstRecord(db->records) != NULL ||
+        fail_target_ftell_once || db->records->file->file != NULL) {
+        fprintf(stderr, "public record cursor did not hit injected ftell failure\\n");
+        goto done;
+    }
+    target_ftell_stream = NULL;
+    if (UDB_isInTransaction(db) || db->isOpen || db->withinTransaction ||
+        db->index->file->file != NULL || db->index->file->log != NULL ||
+        db->records->file->log != NULL || db->commitMarker.file != NULL) {
+        fprintf(stderr, "transaction status left a stale open parent after cursor I/O failure\\n");
+        goto done;
+    }
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "database did not recover after public cursor failure\\n");
+        goto done;
+    }
+
+    /* The status query itself must also reconcile a broken sub-object stream. */
+    target_ftell_stream = db->records->file->file;
+    fail_target_ftell_once = 1;
+    errno = 0;
+    if (UDBRecords_firstRecord(db->records) != NULL ||
+        fail_target_ftell_once || db->records->file->file != NULL) {
+        fprintf(stderr, "public record cursor did not hit second ftell injection\\n");
+        goto done;
+    }
+    target_ftell_stream = NULL;
+    if (UDB_isOpen(db) || db->isOpen || db->index->file->file != NULL ||
+        db->index->file->log != NULL || db->records->file->log != NULL ||
+        db->commitMarker.file != NULL) {
+        fprintf(stderr, "UDB_isOpen left the parent open after a sub-object I/O failure\\n");
+        goto done;
+    }
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "database did not recover after UDB_isOpen reconciliation\\n");
+        goto done;
+    }
+
     result = EXIT_SUCCESS;
-    puts("UDB index ftell failure closes parent database and recovers: PASS");
+    puts("UDB parent status reconciles failed sub-object streams and recovers: PASS");
 
 done:
     target_ftell_stream = NULL;

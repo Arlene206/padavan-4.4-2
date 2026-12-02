@@ -11,13 +11,13 @@ UDB ioDoc(
 
 PID_TYPE UDB_nextPid(UDB *self)
 {
-	return self && self->isOpen && self->index
+	return UDB_isOpen(self) && self->index
 		? UDBIndex_nextPid(self->index) : 0;
 }
 
 PID_TYPE UDB_allocPid(UDB *self)
 {
-	return self && self->isOpen && self->withinTransaction && self->index
+	return UDB_isInTransaction(self) && self->index
 		? UDBIndex_allocPid(self->index) : 0;
 }
 
@@ -25,7 +25,7 @@ void UDB_show(UDB *self)
 {
 	UDBRecord *record;
 
-	if (NULL == self || NULL == self->records)
+	if (!UDB_isOpen(self) || NULL == self->records)
 		return;
 	record = UDBRecords_firstRecord(self->records);
 	printf("UDB Records:\n");
