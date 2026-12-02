@@ -4,6 +4,7 @@
 #include <ctype.h>
 #include <stddef.h>
 #include <string.h>
+#include "storage_hotplug_name_policy.h"
 
 /* procfs inventory records are line-oriented; a truncated record is unknown. */
 static int
@@ -242,7 +243,9 @@ storage_ejected_disk_or_partition(const char *candidate, const char *disk,
 {
 	size_t disk_len;
 
-	if (!candidate || !disk || !*disk)
+	if (!candidate || !disk || !*disk ||
+	    !storage_hotplug_device_name_is_valid(candidate, is_mmc) ||
+	    !storage_hotplug_device_name_is_valid(disk, is_mmc))
 		return 0;
 
 	disk_len = strlen(disk);
@@ -374,62 +377,35 @@ storage_ejected_parse_swap_line(const char *line, char *swap_path,
  */
 static int
 storage_ejected_swap_device_name(const char *swap_path, char *device,
-				size_t device_size)
+				 size_t device_size)
 {
-	const char *name, *p;
+	const char *name;
 	size_t length;
-	int digits;
+	int is_mmc;
 
 	if (!swap_path || !device || device_size == 0)
 		return -1;
 	device[0] = '\0';
 
-	if (strncmp(swap_path, "/dev/sd", 7) == 0 ||
-	    strncmp(swap_path, "/dev/mmcblk", 11) == 0)
+	if (strncmp(swap_path, "/dev/sd", 7) == 0) {
 		name = swap_path + 5;
-	else
+		is_mmc = 0;
+	} else if (strncmp(swap_path, "/dev/mmcblk", 11) == 0) {
+		name = swap_path + 5;
+		is_mmc = 1;
+	} else {
 		return 0;
+	}
 
 	length = strlen(name);
-	if (length == 0 || length >= device_size)
+	if (length >= device_size)
 		return -1;
-
-	if (strncmp(name, "sd", 2) == 0) {
-		p = name + 2;
-		while (*p >= 'a' && *p <= 'z')
-			p++;
-		if (p == name + 2)
-			return -1;
-		while (*p >= '0' && *p <= '9')
-			p++;
-		if (*p)
-			return -1;
-	} else if (strncmp(name, "mmcblk", 6) == 0) {
-		p = name + 6;
-		digits = 0;
-		while (*p >= '0' && *p <= '9') {
-			digits++;
-			p++;
-		}
-		if (digits == 0)
-			return -1;
-		if (*p == 'p') {
-			p++;
-			digits = 0;
-			while (*p >= '0' && *p <= '9') {
-				digits++;
-				p++;
-			}
-			if (digits == 0)
-				return -1;
-		}
-		if (*p)
-			return -1;
-	} else {
+	memcpy(device, name, length + 1);
+	if (!storage_hotplug_device_name_is_valid(device, is_mmc)) {
+		device[0] = '\0';
 		return -1;
 	}
 
-	memcpy(device, name, length + 1);
 	return 1;
 }
 

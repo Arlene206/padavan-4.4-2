@@ -109,17 +109,25 @@ main(void)
 	assert(storage_ejected_disk_or_partition("sda", "sda", 0));
 	assert(storage_ejected_disk_or_partition("sda1", "sda", 0));
 	assert(storage_ejected_disk_or_partition("sda12", "sda", 0));
+	assert(!storage_ejected_disk_or_partition("sda0", "sda", 0));
+	assert(!storage_ejected_disk_or_partition("sda01", "sda", 0));
 	assert(!storage_ejected_disk_or_partition("sdab1", "sda", 0));
 	assert(!storage_ejected_disk_or_partition("sda1-extra", "sda", 0));
 	assert(storage_ejected_disk_or_partition("sda1", "sda1", 0));
 	assert(storage_ejected_disk_or_partition("mmcblk0", "mmcblk0", 1));
 	assert(storage_ejected_disk_or_partition("mmcblk0p1", "mmcblk0", 1));
 	assert(storage_ejected_disk_or_partition("mmcblk0p12", "mmcblk0", 1));
+	assert(!storage_ejected_disk_or_partition("mmcblk0p0", "mmcblk0", 1));
+	assert(!storage_ejected_disk_or_partition("mmcblk0p01", "mmcblk0", 1));
 	assert(!storage_ejected_disk_or_partition("mmcblk0p", "mmcblk0", 1));
 	assert(!storage_ejected_disk_or_partition("mmcblk01p1", "mmcblk0", 1));
 	assert(storage_ejected_mount_matches_disk("/dev/sda12", "sda"));
+	assert(!storage_ejected_mount_matches_disk("/dev/sda0", "sda"));
+	assert(!storage_ejected_mount_matches_disk("/dev/sda01", "sda"));
 	assert(!storage_ejected_mount_matches_disk("/dev/sdab1", "sda"));
 	assert(storage_ejected_mount_matches_disk("/dev/mmcblk0p1", "mmcblk0"));
+	assert(!storage_ejected_mount_matches_disk("/dev/mmcblk0p0", "mmcblk0"));
+	assert(!storage_ejected_mount_matches_disk("/dev/mmcblk0p01", "mmcblk0"));
 	assert(!storage_ejected_mount_matches_disk("/dev/mmcblk0p1", "mmcblk1"));
 	assert(storage_ejected_may_unmount_device(1, 0));
 	assert(!storage_ejected_may_unmount_device(0, 0));
@@ -199,6 +207,20 @@ main(void)
 	assert(storage_ejected_swap_device_name("/dev/sda", swap_device,
 		sizeof(swap_device)) == 1);
 	assert(strcmp(swap_device, "sda") == 0);
+	assert(storage_ejected_swap_device_name("/dev/sdaa", swap_device,
+		sizeof(swap_device)) == 1);
+	assert(strcmp(swap_device, "sdaa") == 0);
+	assert(storage_ejected_swap_device_name("/dev/sda0", swap_device,
+		sizeof(swap_device)) == -1);
+	assert(swap_device[0] == '\0');
+	assert(storage_ejected_swap_device_name("/dev/sda01", swap_device,
+		sizeof(swap_device)) == -1);
+	assert(storage_ejected_swap_device_name("/dev/mmcblk00", swap_device,
+		sizeof(swap_device)) == -1);
+	assert(storage_ejected_swap_device_name("/dev/mmcblk0p0", swap_device,
+		sizeof(swap_device)) == -1);
+	assert(storage_ejected_swap_device_name("/dev/mmcblk0p01", swap_device,
+		sizeof(swap_device)) == -1);
 	assert(storage_ejected_swap_device_name("/dev/sdaa12", swap_device,
 		sizeof(swap_device)) == 1);
 	assert(strcmp(swap_device, "sdaa12") == 0);

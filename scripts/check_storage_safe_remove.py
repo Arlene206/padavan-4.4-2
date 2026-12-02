@@ -467,6 +467,16 @@ require("storage_stage_unmount_mounts(&mounts)" in count and
 # paths, then restore them only when other storage mounts remain.
 ejected_mount_parser = body(ejected_policy, "storage_ejected_parse_mount_line(")
 ejected_swap_parser = body(ejected_policy, "storage_ejected_parse_swap_line(")
+ejected_swap_device_parser = body(ejected_policy, "storage_ejected_swap_device_name(")
+ejected_disk_matcher = body(ejected_policy, "storage_ejected_disk_or_partition(")
+require(
+    '#include "storage_hotplug_name_policy.h"' in ejected_policy
+    and "storage_hotplug_device_name_is_valid(device, is_mmc)" in ejected_swap_device_parser
+    and "storage_hotplug_device_name_is_valid(candidate, is_mmc)" in ejected_disk_matcher
+    and '"sda01"' in ejected_policy_test
+    and '"mmcblk0p01"' in ejected_policy_test,
+    "physical-eject swap and mount matching must reject noncanonical block-device aliases",
+)
 require("three-digit octal escapes" in ejected_policy and
         "decoded > 255U" in ejected_policy and "decoded == 0" in ejected_policy and
         "output_length + 1 >= token_size" in ejected_policy,
