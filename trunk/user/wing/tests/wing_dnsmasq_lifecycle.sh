@@ -5,6 +5,12 @@ ROOT=$(CDPATH= cd "$SCRIPT_DIR/../../../../" && pwd)
 SOURCE="$ROOT/trunk/user/wing/wing"
 TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/wing-dnsmasq-lifecycle.XXXXXX")
 trap 'rm -rf "$TEST_DIR"' 0 1 2 15
+
+fail()
+{
+	echo "$*" >&2
+	exit 1
+}
 sed -n -e '/^wing_restart_dnsmasq_config()$/,/^}/p' \
 	-e '/^wing_remove_dnsmasq_gfwlist_line()$/,/^}/p' \
 	-e '/^wing_iptables_delete_all()$/,/^}/p' \
