@@ -3404,7 +3404,8 @@ handle_notifications(void)
 			}
 			action_result = rc_notify_merge_action_result(
 				action_result, notify_watchdog_time());
-			notify_rstats_time();
+			action_result = rc_notify_merge_action_result(
+				action_result, notify_rstats_time());
 			if (logger_stop_status == 0 && start_logger(0) != 0) {
 				logmessage(LOGNAME, "time update failed while starting replacement logger daemons");
 				action_result = -1;

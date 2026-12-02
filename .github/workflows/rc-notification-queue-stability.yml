@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/rc-notification-queue-stability.yml"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/rstats.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/optional_daemon_policy.h"
       - "trunk/user/rc/src/tests/optional_daemon_policy.c"
@@ -26,6 +27,7 @@ on:
     paths:
       - ".github/workflows/rc-notification-queue-stability.yml"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/rstats.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/optional_daemon_policy.h"
       - "trunk/user/rc/src/tests/optional_daemon_policy.c"
@@ -110,6 +112,7 @@ jobs:
 
           rc = Path("trunk/user/rc/src/rc.c").read_text()
           services = Path("trunk/user/rc/src/services.c").read_text()
+          rstats = Path("trunk/user/rc/src/rstats.c").read_text()
           rc_header = Path("trunk/user/rc/src/rc.h").read_text()
           sshd_policy = Path("trunk/user/rc/src/sshd_daemon_policy.h").read_text()
           sshd_test = Path("trunk/user/rc/src/tests/sshd_daemon_policy.c").read_text()
@@ -274,6 +277,14 @@ jobs:
               )
               assert "rc_notify_merge_action_result(action_result, " + name + "())" in event, name
               assert name + "();" not in event, name
+
+          rstats_notify = function_body(rstats, "int notify_rstats_time(void)")
+          assert 'return process_pidfile_signal(RSTATS_PID_FILE, "rstats", SIGHUP);' in rstats_notify
+          assert "int notify_rstats_time(void);" in rc_header
+          assert "void notify_rstats_time(void);" not in rc_header
+          handler_compact = "".join(handler.split())
+          assert "rc_notify_merge_action_result(action_result,notify_rstats_time())" in handler_compact
+          assert "notify_rstats_time();" not in handler
 
           services = open("trunk/user/rc/src/services.c").read()
           optional_policy = (ROOT / "trunk/user/rc/src/optional_daemon_policy.h").read_text()
@@ -480,6 +491,7 @@ jobs:
           paths = (
               ".github/workflows/rc-notification-queue-stability.yml",
               "trunk/user/rc/src/rc.c",
+              "trunk/user/rc/src/rstats.c",
               "trunk/user/rc/src/rc.h",
               "trunk/user/rc/src/optional_daemon_policy.h",
               "trunk/user/rc/src/tests/optional_daemon_policy.c",
@@ -499,9 +511,4 @@ jobs:
               "trunk/user/rc/src/tests/conntrack_flush_policy.c",
           )
           filters = workflow.split("jobs:", 1)[0]
-          push_filters, pr_filters = filters.split("  pull_request:", 1)
-          for path in paths:
-              assert push_filters.count(path) == 1, path
-              assert pr_filters.count(path) == 1, path
-          print("PID 1 notification queue and service restart status contract: PASS")
-          PY
+          push_filters, pr_filters = filters.split("

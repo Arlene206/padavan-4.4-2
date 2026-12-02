@@ -851,7 +851,7 @@ int set_pppoe_balancing(void);
 
 /* rstats.c */
 int  rstats_main(int argc, char *argv[]);
-void notify_rstats_time(void);
+int notify_rstats_time(void);
 
 /* detect_link.c */
 int detect_link_main(int argc, char *argv[]);

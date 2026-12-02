@@ -932,9 +932,9 @@ static void catch_sig_rstats(int sig)
 	rstats_record_signal(&rstats_pending_events, sig);
 }
 
-void notify_rstats_time(void)
+int notify_rstats_time(void)
 {
-	(void)process_pidfile_signal(RSTATS_PID_FILE, "rstats", SIGHUP);
+	return process_pidfile_signal(RSTATS_PID_FILE, "rstats", SIGHUP);
 }
 
 int rstats_main(int argc, char *argv[])
