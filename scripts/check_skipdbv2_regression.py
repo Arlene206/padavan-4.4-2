@@ -8279,7 +8279,8 @@ udb_read_source = Path(
 if (
     "if (NULL == self->index->file || NULL == self->index->file->file)" not in
     udb_read_source or
-    "PID index stream unavailable; closing database" not in udb_read_source
+    "PID index stream unavailable; closing database" not in udb_read_source or
+    "NULL == file || NULL == file->file" not in udb_read_source
 ):
     raise SystemExit("UDB must close the parent database when JFile tears down the PID index stream")
 
@@ -8293,6 +8294,8 @@ for needle in (
     "UDB_isOpen(db)",
     "UDB_open(db)",
     "index ftell failure did not close the parent database",
+    "successful_ftells_before_failure = 1",
+    "zero-length record read ftell failure did not close the parent database",
 ):
     if needle not in udb_index_failure_test:
         raise SystemExit("UDB index read fail-closed regression is incomplete: " + needle)

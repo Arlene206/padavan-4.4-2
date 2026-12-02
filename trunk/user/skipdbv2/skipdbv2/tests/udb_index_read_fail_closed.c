@@ -8,12 +8,17 @@
 
 static FILE *target_ftell_stream;
 static int fail_target_ftell_once;
+static unsigned int successful_ftells_before_failure;
 
 long __real_ftell(FILE *stream);
 
 long __wrap_ftell(FILE *stream)
 {
     if (stream == target_ftell_stream && fail_target_ftell_once) {
+        if (successful_ftells_before_failure > 0) {
+            --successful_ftells_before_failure;
+            return __real_ftell(stream);
+        }
         fail_target_ftell_once = 0;
         errno = EIO;
         return -1;
@@ -35,6 +40,7 @@ int main(void)
     static const char payload[] = "index-read-must-fail-closed";
     UDB *db = UDB_new();
     PID_TYPE pid = 0;
+    PID_TYPE empty_pid = 0;
     char path[160];
     int path_len;
     int result = EXIT_FAILURE;
@@ -65,6 +71,16 @@ int main(void)
     if (pid == 0 || !UDB_isOpen(db)) {
         fprintf(stderr, "test record append failed\n");
         goto done;
+    }
+    {
+        Datum empty_value;
+        empty_value.size = 0;
+        empty_value.data = NULL;
+        /* The empty row exercises UDB_at_'s second header read. */
+        if ((empty_pid = UDB_put_(db, empty_value)) == 0 || !UDB_isOpen(db)) {
+            fprintf(stderr, "zero-length test record append failed\n");
+            goto done;
+        }
     }
     UDB_commitTransaction(db);
     if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
@@ -102,6 +118,40 @@ int main(void)
     if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
         fprintf(stderr, "database did not recover the committed value after index read failure\n");
         goto done;
+    }
+
+    /*
+     * The first record-header read succeeds, while UDB_at_'s second read
+     * loses its post-read ftell. For an empty datum, the old code saw neither
+     * ferror (the stream was already closed) nor a positive size with NULL
+     * data, and incorrectly left the parent database open.
+     */
+    target_ftell_stream = db->records->file->file;
+    successful_ftells_before_failure = 1;
+    fail_target_ftell_once = 1;
+    errno = 0;
+    failed_read = UDB_at_(db, empty_pid);
+    target_ftell_stream = NULL;
+    successful_ftells_before_failure = 0;
+
+    if (fail_target_ftell_once || failed_read.data != NULL ||
+        UDB_isOpen(db) || db->records->file->file != NULL) {
+        fprintf(stderr,
+            "zero-length record read ftell failure did not close the parent database\n");
+        goto done;
+    }
+
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "database did not recover after zero-length record read failure\n");
+        goto done;
+    }
+    {
+        Datum empty_value = UDB_at_(db, empty_pid);
+        if (!UDB_isOpen(db) || empty_value.size != 0) {
+            fprintf(stderr, "committed zero-length value was not readable after recovery\n");
+            goto done;
+        }
     }
 
     UDB_close(db);
