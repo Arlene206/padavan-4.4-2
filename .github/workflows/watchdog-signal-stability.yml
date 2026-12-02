@@ -99,9 +99,9 @@ jobs:
       - name: Compile and run checked router/AP mode NVRAM regression
         run: |
           set -eu
-          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \\
-            -I trunk/user/shared/src \\
-            trunk/user/shared/src/tests/ap_mode_read_policy.c \\
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/ap_mode_read_policy.c \
             -o /tmp/ap-mode-read-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/ap-mode-read-policy
       - name: Compile and run HTTPD probe configuration safety regression
