@@ -32,6 +32,7 @@
 #include "crc32.h"
 #include "mtd.h"
 #include "mtd_jffs2_io.h"
+#include "mtd_fixup_policy.h"
 
 #define PAD(x) (((x)+3)&~3)
 
@@ -455,7 +456,8 @@ int mtd_write_jffs2(const char *mtd, const char *filename, const char *dir)
 	add_data(JFFS2_EOF, sizeof(JFFS2_EOF) - 1);
 	pad(erasesize);
 	if (io_error) { errno = io_error; goto done; }
-	if (trx_fixup) trx_fixup(outfd, mtd);
+	if (mtd_jffs2_trx_fixup_status(trx_fixup, outfd, mtd) < 0)
+		goto done;
 	err = 0;
 done:
 	if (io_error) saved_error = io_error;

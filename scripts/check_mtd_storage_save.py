@@ -457,6 +457,10 @@ assert "fixup_status < 0" in mtd_writer
 assert "errno = EIO" in mtd_fixup_header
 assert "callback errno was not preserved" in mtd_fixup_test
 assert "missing callback errno did not become EIO" in mtd_fixup_test
+assert '#include "mtd_fixup_policy.h"' in mtd_jffs2
+assert "mtd_jffs2_trx_fixup_status(trx_fixup, outfd, mtd)" in mtd_jffs2
+assert "if (mtd_jffs2_trx_fixup_status(trx_fixup, outfd, mtd) < 0)" in mtd_jffs2
+assert "JFFS2 TRX fixup failure was not propagated" in mtd_fixup_test
 assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_fixup_policy.h"') == 2
 assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_fixup_policy.c"') == 2
 assert "Run MTD target fixup status regression" in mtd_workflow
