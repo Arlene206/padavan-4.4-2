@@ -8397,6 +8397,16 @@ if (
 ):
     raise SystemExit("UDB transaction guards must close a parent whose sub-object lost a stream")
 
+udb_compact_source = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBCompact.c"
+).read_text()
+if (
+    "if (NULL == self || !UDB_isOpen(self) || self->withinTransaction" not in
+    udb_compact_source or
+    "return UDB_isOpen(self) && self->records != NULL" not in udb_compact_source
+):
+    raise SystemExit("UDB compaction must reconcile both parent persistence streams before scanning or returning")
+
 udb_facade_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDB.c"
 ).read_text()
@@ -8415,6 +8425,8 @@ for needle in (
     "UDBRecords_firstRecord(db->records)",
     "transaction API left a stale open parent after cursor I/O failure",
     "UDB_nextPid left the parent open after a sub-object I/O failure",
+    "JFile_fread(db->index->file, &probe, sizeof(probe), 1)",
+    "UDB_compactStep left a stale parent after PID-index I/O failure",
     "UDB parent status reconciles failed sub-object streams and recovers: PASS",
 ):
     if needle not in udb_index_failure_test:

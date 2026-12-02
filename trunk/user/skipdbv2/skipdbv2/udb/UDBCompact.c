@@ -47,7 +47,11 @@ int UDB_compactStep(UDB *self)
 /* Require both compaction data and journal streams to remain open. */
 static int UDB_compactionStreamsAreOpen_(UDB *self)
 {
-	return self != NULL && self->records != NULL &&
+	/*
+	 * Compaction mutates both the data and PID-index journals. Reconcile the
+	 * parent first so a failed index stream cannot look like an empty free list.
+	 */
+	return UDB_isOpen(self) && self->records != NULL &&
 		self->records->file != NULL &&
 		self->records->file->file != NULL &&
 		self->records->file->log != NULL;
@@ -59,7 +63,7 @@ static int UDB_compactStepOnce_(UDB *self)
 	PID_TYPE oldEmptyPos, newEmptyPos, newSize;
 	PID_TYPE emptyTotalSize = 0, recordTotalSize = 0;
 
-	if (NULL == self || !self->isOpen || self->withinTransaction ||
+	if (NULL == self || !UDB_isOpen(self) || self->withinTransaction ||
 		NULL == self->records || NULL == self->index)
 		return 0;
 
@@ -198,7 +202,7 @@ int UDB_compactStepFor_(UDB *self, double maxSeconds)
 	int has_time_budget = maxSeconds > 0.0 &&
 		clock_gettime(CLOCK_MONOTONIC, &started) == 0;
 
-	if (NULL == self || !self->isOpen || self->withinTransaction ||
+	if (NULL == self || !UDB_isOpen(self) || self->withinTransaction ||
 		NULL == self->records || NULL == self->index)
 		return 0;
 

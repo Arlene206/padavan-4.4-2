@@ -297,6 +297,38 @@ int main(void)
         goto done;
     }
 
+    /*
+     * Compaction can return normally when there are no holes. It must still
+     * reconcile an index JFile that a low-level read closed independently.
+     */
+    JFile_setPosition_(db->index->file, 0);
+    target_ftell_stream = db->index->file->file;
+    fail_target_ftell_once = 1;
+    errno = 0;
+    {
+        PID_TYPE probe = 0;
+        if (JFile_fread(db->index->file, &probe, sizeof(probe), 1) != 0 ||
+            fail_target_ftell_once || db->index->file->file != NULL ||
+            db->index->file->log != NULL || !db->isOpen ||
+            db->records->file->file == NULL) {
+            fprintf(stderr, "direct PID-index stream fault did not isolate the child JFile\n");
+            goto done;
+        }
+    }
+    target_ftell_stream = NULL;
+    (void)UDB_compactStep(db);
+    if (db->isOpen || db->withinTransaction ||
+        db->records->file->file != NULL || db->records->file->log != NULL ||
+        db->commitMarker.file != NULL) {
+        fprintf(stderr, "UDB_compactStep left a stale parent after PID-index I/O failure\n");
+        goto done;
+    }
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "database did not recover after compaction status reconciliation\n");
+        goto done;
+    }
+
     result = EXIT_SUCCESS;
     puts("UDB parent status reconciles failed sub-object streams and recovers: PASS");
 
