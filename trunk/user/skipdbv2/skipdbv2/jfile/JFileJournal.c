@@ -15,6 +15,16 @@ static void JFile_closeAfterPersistenceFailure_(JFile *self, int error_number)
 	JFile_close(self);
 	errno = error_number;
 }
+/* A journaled file and its journal are one persistence unit. */
+static int JFile_validateStreamPair_(JFile *self)
+{
+	if (self->journalingOn &&
+		((NULL == self->file) != (NULL == self->log))) {
+		JFile_closeAfterPersistenceFailure_(self, EIO);
+		return 0;
+	}
+	return 1;
+}
 
 void JFile_writeLogToFileIfNeeded(JFile *self)
 {
@@ -142,7 +152,11 @@ void JFile_begin(JFile *self)
 
 void JFile_commitToFile(JFile *self)
 {
-	if (NULL == self || NULL == self->file || NULL == self->log)
+	if (NULL == self)
+		return;
+	if (!JFile_validateStreamPair_(self))
+		return;
+	if (NULL == self->file || NULL == self->log)
 		return;
 	JFile_commitToLog(self);
 	if (NULL == self->file || NULL == self->log)
@@ -155,6 +169,8 @@ void JFile_commitToLog(JFile *self)
 	long log_pos;
 
 	if (NULL == self)
+		return;
+	if (!JFile_validateStreamPair_(self))
 		return;
 	if (self->journalingOn) {
 		if (NULL == self->log)

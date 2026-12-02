@@ -630,6 +630,8 @@ checks = {
         "JFile_close(self);",
         "JFile_closeAfterPersistenceFailure_(self, saved_errno);",
         "JFile_closeAfterPersistenceFailure_(self, errno);",
+        "static int JFile_validateStreamPair_(JFile *self)",
+        "JFile_validateStreamPair_(self)",
         "int JFile_needsSync(JFile *self)",
         "if (NULL == self->log)",
         "self->journalingOn && NULL != self->file",
@@ -711,6 +713,11 @@ checks = {
         "dirty-state query treated a missing journal as clean",
         "journal-size query treated a missing journal as empty",
         "replay helper left the data stream open without its journal",
+        "test_missing_journal_commit_methods_fail_closed",
+        "commit API kept an open stream after journal loss",
+        "committed data was lost after fail-closed commit",
+        "JFile_commitToFile(file);",
+        "JFile_commitToLog(file);",
         "JFile_truncate_(truncate_file, 0);",
         "truncate_file->maxPos != 0",
         "truncate closed streams while a journal commit was pending",
@@ -4483,6 +4490,36 @@ if (
     "dirty-state query treated a missing journal as clean" not in journal_test
 ):
     raise SystemExit("JFile dirty-state query must report a missing journal on an open journaled file")
+stream_pair_start = jfile_journal_source.find(
+    "static int JFile_validateStreamPair_(JFile *self)"
+)
+stream_pair_end = jfile_journal_source.find(chr(10) + "}", stream_pair_start)
+stream_pair_body = (
+    jfile_journal_source[stream_pair_start:stream_pair_end]
+    if stream_pair_start >= 0 and stream_pair_end > stream_pair_start else ""
+)
+commit_to_file_start = jfile_journal_source.find("void JFile_commitToFile(JFile *self)")
+commit_to_file_end = jfile_journal_source.find(chr(10) + "}", commit_to_file_start)
+commit_to_file_body = (
+    jfile_journal_source[commit_to_file_start:commit_to_file_end]
+    if commit_to_file_start >= 0 and commit_to_file_end > commit_to_file_start else ""
+)
+commit_to_log_start = jfile_journal_source.find("void JFile_commitToLog(JFile *self)")
+commit_to_log_end = jfile_journal_source.find(chr(10) + "}", commit_to_log_start)
+commit_to_log_body = (
+    jfile_journal_source[commit_to_log_start:commit_to_log_end]
+    if commit_to_log_start >= 0 and commit_to_log_end > commit_to_log_start else ""
+)
+if (
+    not stream_pair_body or
+    "self->journalingOn" not in stream_pair_body or
+    "((NULL == self->file) != (NULL == self->log))" not in stream_pair_body or
+    "JFile_closeAfterPersistenceFailure_(self, EIO);" not in stream_pair_body or
+    "JFile_validateStreamPair_(self)" not in commit_to_file_body or
+    "JFile_validateStreamPair_(self)" not in commit_to_log_body or
+    "test_missing_journal_commit_methods_fail_closed" not in journal_test
+):
+    raise SystemExit("JFile commit APIs must fail closed when the journal stream pair is incomplete")
 write_if_needed_start = jfile_journal_source.find(
     "void JFile_writeLogToFileIfNeeded(JFile *self)"
 )

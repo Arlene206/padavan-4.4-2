@@ -1,3 +1,11 @@
+## 2026-12-02 — Fail closed when JFile commit APIs see a broken journal pair
+
+- `JFile_commitToFile()` and `JFile_commitToLog()` previously returned without closing anything when journaling was enabled and exactly one managed stream remained open. The state is reproducible via the existing rollback-flush injection, where the journal FILE is closed but the data FILE survives.
+- Both APIs now share a stream-pair validator; a partial pair is closed with `EIO`. Regression invokes each API independently after inducing journal loss, then reopens and verifies the previously committed record remains intact. The static contract checks the shared validator and both call sites.
+- Parent `3456ae0466ef2522cf554b32317b6c04e16cee62`; exact SkipDBv2 #46941115482 passed all targets and CTest 60/60. New exact-head Actions pending; no local compile is claimed.
+
+---
+
 ## 2026-12-02 — Align SkipDBv2 checker with fail-closed missing-journal handling
 
 - Exact SkipDBv2 #46940570855 on `9f531918cfca90a305ed33465a26f7ea1a8af42e` failed at step 4 before Configure/build/CTest. The source-contract script still pinned the old one-line `JFile_needsSync()` return and the pre-change rollback-failure diagnostic.

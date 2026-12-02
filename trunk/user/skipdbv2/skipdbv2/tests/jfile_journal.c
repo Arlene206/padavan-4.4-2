@@ -593,6 +593,75 @@ done:
 	return passed;
 }
 
+static int test_missing_journal_commit_fails_closed_(int use_file_commit)
+{
+	JFile *file = JFile_new();
+	const char committed[] = "durable-before-missing-journal-commit";
+	const char partial[] = "uncommittable-after-journal-stream-loss";
+	char path[128];
+	int path_len, passed = 0;
+
+	if (NULL == file)
+		return 0;
+	path_len = snprintf(path, sizeof(path), "jfile_missing_journal_commit_%d_%ld",
+		use_file_commit, (long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)committed, sizeof(committed), 1) != 1)
+		goto done;
+	JFile_commitToFile(file);
+	if (NULL == file->file || NULL == file->log ||
+		!file_contains(file, 0, committed))
+		goto done;
+
+	JFile_setPosition_(file, file->maxPos);
+	jfile_failure_stream = file->log;
+	jfile_fail_fwrite_call = 3;
+	jfile_fail_fflush_once = 1;
+	if (JFile_fwrite(file, (void *)partial, sizeof(partial), 1) != 0)
+		goto done;
+	jfile_failure_stream = NULL;
+	jfile_fail_fwrite_call = 0;
+	if (NULL == file->file || NULL != file->log)
+		goto done;
+
+	errno = 0;
+	if (use_file_commit)
+		JFile_commitToFile(file);
+	else
+		JFile_commitToLog(file);
+	if (NULL != file->file || NULL != file->log || errno != EIO) {
+		fprintf(stderr, "commit API kept an open stream after journal loss\n");
+		goto done;
+	}
+
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_logSize(file) != 0 || !file_contains(file, 0, committed)) {
+		fprintf(stderr, "committed data was lost after fail-closed commit\\n");
+		goto done;
+	}
+	passed = 1;
+
+done:
+	jfile_failure_stream = NULL;
+	jfile_fail_fwrite_call = 0;
+	jfile_fail_fflush_once = 0;
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+
+static int test_missing_journal_commit_methods_fail_closed(void)
+{
+	return test_missing_journal_commit_fails_closed_(1) &&
+		test_missing_journal_commit_fails_closed_(0);
+}
+
 static int test_file_position_failure_closes_streams(void)
 {
 	JFile *file = JFile_new();
@@ -898,6 +967,10 @@ int main(void)
 	}
 	if (!test_write_log_if_needed_fails_closed_on_ftell_error()) {
 		fprintf(stderr, "JFile log replay helper ignored a failed position query\n");
+		goto done;
+	}
+	if (!test_missing_journal_commit_methods_fail_closed()) {
+		fprintf(stderr, "commit APIs did not fail closed after journal loss\n");
 		goto done;
 	}
 	if (!test_file_position_failure_closes_streams()) {
