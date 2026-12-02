@@ -88,7 +88,7 @@ rollback = body("inadyn_rollback_failed_start(int start_status, int start_errno,
 assert "inadyn_failed_start_may_leave_daemon(presence)" in rollback
 assert rollback.index("inadyn_failed_start_may_leave_daemon(presence)") < rollback.index(
     "inadyn_config_file_snapshot_restore(")
-assert "inadyn_restore_previous_instance(previous_running)" in rollback
+assert "inadyn_restore_previous_instance(previous_running, verbose_idx)" in rollback
 assert "previous config snapshot retained for manual recovery" in rollback
 
 start = body("start_ddns_locked(int clear_cache)")
@@ -98,7 +98,7 @@ assert start.index("inadyn_confirm_started(launch_status)") < start.index(
     "inadyn_config_file_snapshot_commit(")
 assert start.index("inadyn_rollback_failed_start(") < start.index(
     "inadyn_config_file_snapshot_commit(")
-assert "previous_running, &config_snapshot" in start
+assert "previous_running, verbose_idx, &config_snapshot" in start
 assert "inadyn_config_file_snapshot_discard_failed_begin(&config_snapshot)" in start
 assert "Inadyn snapshot cleanup remains pending" in start
 
