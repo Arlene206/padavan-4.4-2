@@ -31,14 +31,19 @@ int UDBRecord_remove(UDBRecord *self)
     caller_header = self->header;
     old_pos = self->file->pos;
     old_max = self->file->maxPos;
-    if (!UDBRecord_readHeader(self)) {
+    /*
+     * A header-shaped byte sequence in another record's payload is not a
+     * physical row. Validate the entire persisted extent chain before
+     * changing the record tag, even when the caller supplied a public UDBRecord.
+     */
+    if (!UDBRecord_headerAtBoundary_(self->file, self->pos, &stored_header)) {
         self->header = caller_header;
         UDBRecord_restoreFileState_(self->file, old_pos, old_max);
         return 0;
     }
 
     /* Preserve the persisted PID and payload extent; only change the tag. */
-    stored_header = self->header;
+    self->header = stored_header;
     self->header.tag = RECORD_TAG_EMPTY;
     if (!UDBRecord_saveHeader(self)) {
         self->header = stored_header;

@@ -1,3 +1,15 @@
+## 2026-12-02 UTC — Reject UDB removal offsets inside record payloads
+
+- Parent main SHA: `084f73d1d849a37b0fbbb2bbae658e1d543233bc`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Confirmed integrity bug: `UDBRecord_remove()` read and accepted any valid-looking `UDBRecordHeader` at caller-supplied `self->pos`; it did not prove that the offset was a real record boundary. The public record struct and `UDBRecords_removeRecord_()` therefore allowed a crafted payload containing header-shaped bytes to be modified as a fake tombstone.
+- Reused the existing physical extent-chain validator from `UDBRecordMove.c` as a shared function, declared it in `UDBRecord.h`, and made removal validate the actual on-disk header only after the complete record chain confirms the position is a boundary.
+- Added `udb_record_storage_test` fixture that embeds a valid-looking header one byte into a real payload, verifies direct and wrapper removal both reject it, asserts no journal records were emitted, commits the empty transaction, and checks the owning payload remains byte-for-byte unchanged.
+- Updated `check_skipdbv2_regression.py` with boundary-helper wiring and regression-presence contracts. Existing CMake target and SkipDBv2 workflow already include this test file; no workflow changes needed.
+- Exact MTD #46816500555 on `084f73d` PASS; NVRAM audit #46816500567 PASS; XY-C1 #46816500823 on `084f73d` was still in progress at last poll. No router L4.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Bound MTD writes to remaining physical capacity
 
 - Parent main SHA: 6e702be0fcf7ef9ea173fadb5c0039423573f3a6; frozen backup: 72f4f157a084f8184b9597ca5bf334b8080e5807.

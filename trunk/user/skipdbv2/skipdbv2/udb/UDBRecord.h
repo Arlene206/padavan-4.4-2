@@ -53,6 +53,9 @@ void UDBRecord_size_(UDBRecord *self, PID_TYPE size);
 PID_TYPE UDBRecord_size(UDBRecord *self);
 
 int UDBRecord_remove(UDBRecord *self);
+/* Validate a persisted record boundary and optionally return its on-disk header. */
+int UDBRecord_headerAtBoundary_(JFile *file, PID_TYPE targetPos,
+                                UDBRecordHeader *header);
 
 int UDBRecord_saveHeader(UDBRecord *self);
 int UDBRecord_saveWithDatum_(UDBRecord *self, Datum d);

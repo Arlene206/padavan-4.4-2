@@ -2,23 +2,25 @@
 
 ## Current repository state
 
-- Main at the start of this checker regex correction: e53832541cc96adcde400a42c4d085ef42c308c2. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Production MTD offset correction `bd76518c73785d35c9a56a8d075e1ff0152b2bf3` fixes the `-p` coordinate bug: NAND bad-block/erase ioctls and JFFS2 append receive absolute offsets; rollover uses the remaining window; all colon-separated partitions are preflighted before mutation.
-- Parent MTD #46816029228 passed all shell/C regressions, then checker failed on a whitespace-sensitive assertion. Follow-up `e53832541cc96adcde400a42c4d085ef42c308c2` changed two assertions to Python regex, but the raw strings were double-escaped; this correction reduces them to valid single-escaped regex tokens. No production source or tests changed in either checker-only commit.
-- Exact AI handoff #46816029167, MiniUPnP UDP #46816029169, 802.1x #46816029177, NFQUEUE #46816029208 and select #46816029238 PASS on source ancestor `893a078`. XY-C1 #46815861172 and NVRAM audit #46815861080 on production SHA `bd76518` were still running at last poll.
-- Hardware L4 remains NOT VERIFIED.
+- Main at start of this UDB record-boundary repair: `084f73d1d849a37b0fbbb2bbae658e1d543233bc`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- MTD production fixes are committed: `bd76518c73785d35c9a56a8d075e1ff0152b2bf3` corrects absolute `-p` offsets for NAND bad-block/erase/JFFS2 operations and remaining-window rollover; `084f73d1d849a37b0fbbb2bbae658e1d543233bc` bounds every MTD write, including no-erase mode, against remaining physical capacity. Exact MTD #46816500555 for `084f73d` PASS (all shell/C tests and Python source checker).
+- Exact NVRAM transaction audit #46816500567 on `084f73d` PASS. XY-C1 firmware validation #46816500823 on the same source SHA remains IN_PROGRESS in its cross-build job #143239331159. Build/TRX/artifact results must be checked individually; no hardware L4 validation.
+- New UDB audit found a confirmed integrity flaw: `UDBRecord_remove()` trusted a valid-looking header at the caller-supplied byte offset, while the record-move path already had a physical-boundary walker. Since `UDBRecord` is public and `UDBRecords_removeRecord_()` checked only file ownership, header-shaped bytes embedded in a live row payload could be overwritten as an "empty record" tag, corrupting user data.
+- Current slice shares the boundary walker with removal and adds a regression fixture whose payload embeds a valid-looking `UDBRecordHeader`. The test verifies both direct removal and the records wrapper reject the forged interior offset without journaling a mutation and that the owning row payload remains byte-identical.
 
-## Active task — Complete MTD offset validation
+## Active task — Close UDB physical-boundary removal hole
 
-- Re-run the full MTD job on this checker correction. Require the source contract to pass after all shell/C regressions.
-- Poll the existing XY-C1 and NVRAM checks for exact production SHA `bd76518c73785d35c9a56a8d075e1ff0152b2bf3`.
-- Then examine whether MTD no-erase writes are bounded by the requested remaining partition window; continue independent UDB I/O propagation after that.
+- Export the existing validated extent-chain helper from `UDBRecordMove.c` through the record header; removal must use the on-disk header only after the complete physical chain proves the target is a row boundary.
+- Keep valid tombstone removals and compaction behavior unchanged.
+- Run exact-SHA SkipDBv2 regression workflow, including `udb_record_storage_test` and the full CTest suite. If a checker or C test fails, fix the actual mismatch before moving on.
+- In parallel, finish polling XY-C1 #46816500823 on production SHA `084f73d1d849a37b0fbbb2bbae658e1d543233bc`; NVRAM #46816500567 has already passed.
 
 ## Exact validation and next action
 
-- The prior MTD run #46816029228: all shell and C tests PASS; checker failure was at line 484 on a malformed raw regex after the previous matcher was made whitespace-tolerant.
-- First next action: poll the exact-head MTD workflow triggered by this correction. The production Build/TRX/artifact result belongs to `bd76518` XY-C1 #46815861172, not the docs-only checker commit.
-- No physical-router L4 claim.
+- Parent MTD #46816500555 on `084f73d`: PASS; NVRAM transaction boundary #46816500567: PASS.
+- XY-C1 #46816500823: currently IN_PROGRESS at Build job #143239331159. Do not infer a new firmware image before Build, TRX verification and artifact upload are all successful.
+- New UDB boundary test is added to existing `udb_record_storage_test`, already registered in CMake and watched by `.github/workflows/skipdbv2-regression.yml`. Await exact-head SkipDBv2 result and inspect all test steps.
+- First next action: poll SkipDBv2 and XY-C1 exact SHA Actions, then continue the independent UDB journal/close error-propagation audit. Hardware L4 remains NOT VERIFIED.
 
 ## Cross-session execution mandate
 

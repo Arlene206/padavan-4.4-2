@@ -7,7 +7,7 @@
  * Resolve a physical record boundary by walking validated persisted extents.
  * Callers must not treat header-shaped bytes inside a payload as a record.
  */
-static int UDBRecord_headerAtBoundary_(JFile *file, PID_TYPE targetPos,
+int UDBRecord_headerAtBoundary_(JFile *file, PID_TYPE targetPos,
                                        UDBRecordHeader *header)
 {
     UDBRecord probe = {0};

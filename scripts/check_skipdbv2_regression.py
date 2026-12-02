@@ -7141,6 +7141,36 @@ record_header = (udb_root / "UDBRecord.h").read_text()
 if "UArray *UDBRecord_data(UDBRecord *self);" not in record_header:
     raise SystemExit("UDBRecord lazy-data accessor is missing from its shared header")
 
+udb_record_move = (udb_root / "UDBRecordMove.c").read_text()
+udb_record_write = (udb_root / "UDBRecordWrite.c").read_text()
+udb_record_storage_test = Path(
+    "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c"
+).read_text()
+if "static int UDBRecord_headerAtBoundary_(" in udb_record_move:
+    raise SystemExit("UDB physical-boundary validator must be shared with record removal")
+if "int UDBRecord_headerAtBoundary_(" not in udb_record_move or \
+   "int UDBRecord_headerAtBoundary_(" not in record_header:
+    raise SystemExit("UDB physical-boundary validator is not declared and implemented")
+remove_start = udb_record_write.find("int UDBRecord_remove(UDBRecord *self)")
+remove_end = udb_record_write.find("// save", remove_start)
+remove_body = (
+    udb_record_write[remove_start:remove_end]
+    if remove_start >= 0 and remove_end > remove_start else ""
+)
+if "UDBRecord_headerAtBoundary_(self->file, self->pos, &stored_header)" not in remove_body:
+    raise SystemExit("UDB record removal bypasses the persisted physical-boundary validator")
+for token in (
+    "test_remove_rejects_header_shaped_payload",
+    "memcpy(payload + 1, &embedded_header, sizeof(embedded_header))",
+    "UDBRecord_remove(&forged)",
+    "UDBRecords_removeRecord_(db->records, &forged)",
+    "UDB removal accepted a header-shaped payload offset",
+    "rejecting a payload offset changed the owning row",
+):
+    if token not in udb_record_storage_test:
+        raise SystemExit("UDB payload-header boundary regression missing: " + token)
+
+
 record_core = Path("trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBRecord.c").read_text()
 for moved_definition in (
     "SkipDBRecord_toStream_(",

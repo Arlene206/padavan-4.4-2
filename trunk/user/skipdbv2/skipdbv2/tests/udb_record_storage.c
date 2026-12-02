@@ -5,6 +5,87 @@
 #include <string.h>
 #include <unistd.h>
 
+static int test_remove_rejects_header_shaped_payload(void)
+{
+    UDB *db = UDB_new();
+    unsigned char payload[sizeof(UDBRecordHeader) + 8];
+    UDBRecordHeader embedded_header;
+    Datum input = {sizeof(payload), payload};
+    Datum restored;
+    UDBRecord *record;
+    UDBRecord forged = {0};
+    PID_TYPE pid;
+    char path[128];
+    int path_len, passed = 0;
+
+    if (NULL == db)
+        return 0;
+    memset(payload, 0xa5, sizeof(payload));
+    embedded_header.tag = RECORD_TAG_NORMAL;
+    embedded_header.pid = 77;
+    embedded_header.size = 0;
+    memcpy(payload + 1, &embedded_header, sizeof(embedded_header));
+
+    path_len = snprintf(path, sizeof(path), "udb_remove_payload_header_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, input);
+    if (!UDB_isOpen(db) || pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDB_recordAtPid_(db, pid);
+    if (NULL == record || !UDB_isOpen(db))
+        goto done;
+    forged.file = db->records->file;
+    forged.pos = UDBRecord_pos(record) + sizeof(UDBRecordHeader) + 1;
+
+    /* Prove the payload bytes deliberately resemble a valid persisted row. */
+    if (!UDBRecord_readHeader(&forged) ||
+        forged.header.tag != RECORD_TAG_NORMAL ||
+        forged.header.pid != embedded_header.pid ||
+        forged.header.size != embedded_header.size) {
+        fprintf(stderr, "payload-header fixture did not form a valid fake record\n");
+        goto done;
+    }
+
+    UDB_beginTransaction(db);
+    if (!db->withinTransaction ||
+        UDBRecord_remove(&forged) ||
+        UDBRecords_removeRecord_(db->records, &forged) ||
+        JFile_logSize(db->records->file) != 0) {
+        fprintf(stderr, "UDB removal accepted a header-shaped payload offset\n");
+        goto done;
+    }
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    restored = UDB_at_(db, pid);
+    if (!UDB_isOpen(db) || restored.size != sizeof(payload) ||
+        NULL == restored.data ||
+        memcmp(restored.data, payload, sizeof(payload)) != 0) {
+        fprintf(stderr, "rejecting a payload offset changed the owning row\n");
+        goto done;
+    }
+    passed = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
 static int test_compaction_splits_larger_hole(void)
 {
     UDB *compact_db = UDB_new();
@@ -132,6 +213,11 @@ int main(void)
     char foreign_path[128];
     int path_len, foreign_path_len;
     int result = EXIT_FAILURE;
+
+    if (!test_remove_rejects_header_shaped_payload()) {
+        fprintf(stderr, "payload-header removal boundary regression failed\n");
+        return EXIT_FAILURE;
+    }
 
     if (!test_compaction_splits_larger_hole()) {
         fprintf(stderr, "larger-hole compaction split regression failed\n");
