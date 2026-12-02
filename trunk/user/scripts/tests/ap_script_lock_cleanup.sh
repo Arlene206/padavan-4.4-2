@@ -214,12 +214,12 @@ export AP_MONITOR_LAUNCH_LOG
 	. "$AP_AUTO_START_HELPER"
 	ps()
 	{
-		printf '%s\\n' "123 /home/root/.sh_apauto.1.0/sh_apauto.sh"
+		printf '%s\n' "123 /home/root/.sh_apauto.1.0/sh_apauto.sh"
 	}
 	existing_dir="$TMP_DIR/existing-monitor"
 	mkdir "$existing_dir"
 	existing_script="$existing_dir/sh_apauto.sh"
-	printf '%s\\n' '#!/bin/sh' 'exit 0' > "$existing_script"
+	printf '%s\n' '#!/bin/sh' 'exit 0' > "$existing_script"
 	chmod 700 "$existing_script"
 	ap_start_auto_monitor "$existing_script" replacement
 	[ ! -e "$existing_script" ] || {
@@ -244,7 +244,7 @@ export AP_MONITOR_LAUNCH_LOG
 	new_script="$new_dir/sh_apauto.sh"
 	cat > "$new_script" <<'EOF'
 #!/bin/sh
-printf '%s\\n' "$1" > "$AP_MONITOR_LAUNCH_LOG"
+printf '%s\n' "$1" > "$AP_MONITOR_LAUNCH_LOG"
 EOF
 	chmod 700 "$new_script"
 	ap_start_auto_monitor "$new_script" fresh-start
@@ -256,5 +256,5 @@ EOF
 	rm -f "$new_script"
 	rmdir "$new_dir"
 )
-printf '%s\\n' "AP monitor preserves running instance and starts only when absent: PASS"
+printf '%s\n' "AP monitor preserves running instance and starts only when absent: PASS"
 
