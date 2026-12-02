@@ -1,30 +1,33 @@
-# Current handoff — 2026-12-02 (PID 1 notification result retention)
+# Current handoff — 2026-12-02 (PID 1 detached boot-script exec handshake)
 
 ## Current repository state
 
-- Current source fix: 72c2d60f4139d95f19a70217f2cdc7bb48948b34. PID 1 `handle_notifications()` processes a bounded batch of queued markers and keeps one sticky failure result for the whole batch. Three event branches previously overwrote that accumulated result with the latest status: storage unplug (`umount_ejected()`), NFS restart (`restart_nfsd()`), and ADSC/infosvr restart (`restart_infosvr()`). They now all pass through `rc_notify_merge_action_result()`, so a later success cannot erase an earlier event failure and silently consume its retry marker.
-- Regression additions: a GNU89 batch-policy test runs failure → success → success and requires the batch result to remain failed. The PID 1 notification workflow's source contract now asserts all three production call sites use the sticky merge and rejects the direct-assignment form.
-- UDB parent-stream work remains in main: direct UDB_open() recovery, commit-marker inclusion, stdio-error checks, and the follow-up marker error regression/diagnostic fixes. Preserve these changes; do not repeat their audit without a new failure.
+- Main baseline before this slice: `576c761813e3da7d14477ba612c609c615ba32e8`. The landed commit SHA must always be fetched from the live `main` ref; do not infer it from this file.
+- `init_router()` previously launched the persistent user startup script and packaged `autostart.sh` through `system("... &")`. That reports the intermediary shell's background-launch status, not whether the target executable or its interpreter can actually be executed; a missing or non-executable script could therefore be recorded as a successful boot launch.
+- Both boot scripts now use the shared close-on-exec error-pipe handshake in `detached_exec_start.h`. The helper uses `execvp()` with absolute paths so executable text scripts without a shebang retain the previous shell fallback behavior. A child `exec` failure is returned synchronously while a successfully exec'd worker remains detached.
+- Added a regression for the no-shebang compatibility path and extended the PID 1 notification workflow's source contract to bind both boot call sites and reject the old background-shell commands. Source, regression, workflow and project records are committed atomically on `main`.
+- The preceding detect_internet one-shot action retry and CHNRoute updater URL/failure-validation changes are on the current main ancestry; their exact-head Actions must be inspected independently as CI becomes available.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched and read-only.
 
 ## Active task
 
-- Validate the PID 1 notification sticky-result fix on its exact source SHA and continue the roadmap's P1 RC startup/status propagation queue. This source commit has not yet had a complete exact-head Actions run at the time this checkpoint was prepared.
+- Validate the boot-script exec-status handshake on the exact landed `main` SHA. The PID 1 notification queue workflow must compile/run the detached-exec test (including ENOEXEC shell fallback) and pass its integration assertions for both boot callers.
+- Then continue the P1 RC startup-result propagation queue from `REFACTOR_ROADMAP.md`; choose another concrete unchecked error-loss path and preserve first-error/independent-operation semantics. Do not repeat the already-fixed PID 1 notification sticky-result, detect_link LED notification, rstats time notification, or detached update-worker launch slices.
 
 ## Verification boundary
 
-- Previous UDB production source SHA `47087f16e4ea0e57f997126e5d5be0ecbfaf0cd1`: SkipDBv2 Regression #46896899962 PASS; Build and Scheduler Restore #46896899780 PASS; Process inventory #46896899994 PASS; NVRAM transaction boundary audit #46896899739 PASS. XY-C1 Firmware Validation #46896899996 was still IN_PROGRESS at latest observation; do not claim L3 until its Build, TRX verification and artifact upload complete on the same production source.
-- Subsequent UDB regression-only commits `8f79dd941789b7557429e881f6be7d338b5c3376`, `ffb190634d7f09e377c0dbbd4b06e7b034946043`, and `963a6b790027c39778596574c290f96040f6a7e1` added commit-marker stdio-error coverage and repaired test diagnostics. Their exact SkipDB regression runs passed at the observed heads; the current 963a6b Actions were queued/in progress. Their XY-C1 success did not replace the still-running exact production-source run on 47087.
-- The new PID 1 source commit changes `rc.c`, the batch regression, and `.github/workflows/rc-notification-queue-stability.yml`. The complete exact-head notification, Process, NVRAM, SkipDB and XY-C1 runs must be checked after the final push tip is live. No local checkout was available, so no local compile/build is claimed.
-- Do not claim firmware L3 unless Build XY-C1, TRX verification and artifact upload all pass for the same source tree. Hardware/router L4 remains NOT VERIFIED.
+- Exact-head Actions for this atomic source/test commit were not yet available at commit creation; treat all newly triggered jobs as PENDING until the corresponding exact SHA reports completed/success. No local checkout was available for a local GNU89/ASan/UBSan execution.
+- Main parent `576c761813e3da7d14477ba612c609c615ba32e8` is the exact engineering baseline. The preceding CHNRoute commits and the detect_internet retry commit have not yet had their terminal exact-head runs confirmed in this checkpoint; inspect them where relevant rather than inferring green status from a later source-independent workflow.
+- The current source change is host-testable but no firmware Build/TRX/artifact result is claimed. Do not claim L3 unless all three firmware steps pass on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
+- The new boot helper returns the exec/launch error only; it intentionally does not wait for or report the script's later exit status. Existing user script semantics and detached execution are preserved.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; identify the tip containing source commit `72c2d60f4139d95f19a70217f2cdc7bb48948b34` and inspect its exact-head Actions. PID 1 notification queue stability must pass the new integration assertions and the failure→success→success unit case.
-2. Check exact-head Process inventory, NVRAM transaction boundary and SkipDBv2 regression independently. Pending jobs do not block other work; repair actual failures from the first causal log.
-3. Inspect XY-C1 Build, TRX verification and artifact upload on the same production-source tree. The earlier `47087` run #46896899996 remains an independent in-progress firmware gate until it concludes.
-4. Continue the P1 RC startup/status propagation queue from `REFACTOR_ROADMAP.md`; choose one demonstrable ignored/overwritten result path, add a focused regression and preserve first-error/sticky-status semantics. Do not repeat already-fixed work.
-5. Use one complete Git tree per logical source/test change, main-only non-forced expected-SHA updates, and keep the frozen backup untouched.
+1. Fetch live `main` and inspect push-triggered Actions whose `head_sha` exactly equals it. The PID 1 notification queue job must pass the detached-exec regression and the boot caller source assertions; triage any real failure from the first causal log.
+2. Check the exact-head Process inventory, NVRAM transaction boundary and other RC regressions triggered by the `rc.c` change. PENDING jobs do not block independent source work.
+3. Inspect the exact-source XY-C1 workflow's Build XY-C1, TRX verification and artifact-upload steps individually. A host-only workflow success or skipped firmware steps is not L3.
+4. Continue the roadmap's P1 RC startup-result propagation queue from a separate uncovered status-loss path. Keep changes limited to one safe logical slice and update this checkpoint only when its resumable facts materially change.
+5. Use one complete Git tree and one commit per multi-file slice; update only `main` with `force:false` and the exact expected parent SHA. Preserve the frozen backup.
 
 ---
 

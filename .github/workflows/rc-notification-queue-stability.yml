@@ -270,12 +270,21 @@ jobs:
           # Detached update workers report execv() failures before PID 1 consumes markers.
           assert '#include "detached_exec_start.h"' in services
           assert "fcntl(exec_pipe[1], F_SETFD, descriptor_flags | FD_CLOEXEC)" in detached_exec
-          assert "execv(argv[0], argv);" in detached_exec
+          assert "execvp(argv[0], argv);" in detached_exec
           assert "rc_detached_exec_write_error(exec_pipe[1], child_error)" in detached_exec
           assert "if (received == 0)" in detached_exec
           assert "test_missing_executable_reports_enoent" in detached_exec_test
           assert "test_non_executable_file_reports_eacces" in detached_exec_test
           assert "test_missing_script_interpreter_reports_enoent" in detached_exec_test
+          assert "test_executable_script_without_shebang_uses_shell_fallback" in detached_exec_test
+          assert '#include "detached_exec_start.h"' in rc
+          boot = function_body(rc, "init_router(void)")
+          boot_script_launcher = function_body(rc, "start_detached_script(const char *script_path)")
+          assert "return rc_detached_exec_start(argv, NULL);" in boot_script_launcher
+          assert 'start_detached_script("/etc/storage/started_script.sh")' in boot
+          assert 'start_detached_script("/usr/bin/autostart.sh")' in boot
+          assert 'system("/etc/storage/started_script.sh &")' not in boot
+          assert 'system("/usr/bin/autostart.sh &")' not in boot
           update_workers = (
               ("update_chnroute", "RCN_RESTART_CHNROUTE_UPD",
                "/usr/bin/update_chnroute.sh", "force"),

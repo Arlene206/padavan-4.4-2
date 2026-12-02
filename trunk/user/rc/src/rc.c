@@ -64,6 +64,7 @@ extern int mtk_esw_node_status(void);
 #include "wireless_module_load_policy.h"
 #include "vpn_server_lifecycle_lock.h"
 #include "rc_notify_batch_policy.h"
+#include "detached_exec_start.h"
 #include "conntrack_flush_policy.h"
 #include "firmware_update_stop_policy.h"
 #include "service_wait_policy.h"
@@ -1832,6 +1833,14 @@ rc_read_firewall_boot_enabled(const char *param_name, int *enabled)
 	return status;
 }
 
+static int
+start_detached_script(const char *script_path)
+{
+	char *argv[] = { (char *)script_path, NULL };
+
+	return rc_detached_exec_start(argv, NULL);
+}
+
 int 
 init_router(void)
 {
@@ -2267,19 +2276,23 @@ init_router(void)
 			boot_services_status, copyscripts_status);
 	}
 	if (check_if_file_exist("/etc/storage/started_script.sh")) {
-		int started_script_status = system("/etc/storage/started_script.sh &");
+		int started_script_status =
+			start_detached_script("/etc/storage/started_script.sh");
 
 		if (started_script_status != 0)
-			logmessage(LOGNAME, "persistent user startup script launch failed (wait status=%d)",
+			logmessage(LOGNAME,
+				   "persistent user startup script exec failed (status=%d)",
 				   started_script_status);
 		boot_services_status = rc_first_service_start_status(
 			boot_services_status, started_script_status);
 	}
 	{
-		int autostart_status = system("/usr/bin/autostart.sh &");
+		int autostart_status =
+			start_detached_script("/usr/bin/autostart.sh");
 
 		if (autostart_status != 0)
-			logmessage(LOGNAME, "firmware optional-service autostart launch failed (wait status=%d)",
+			logmessage(LOGNAME,
+				   "firmware optional-service autostart exec failed (status=%d)",
 				   autostart_status);
 		boot_services_status = rc_first_service_start_status(
 			boot_services_status, autostart_status);

@@ -153,7 +153,12 @@ rc_detached_exec_start(char *const argv[], pid_t *child_pid)
 				close(fd);
 		}
 
-		execv(argv[0], argv);
+		/*
+		 * execvp() keeps the absolute path unchanged but falls back to
+		 * /bin/sh for executable text files without a shebang. This matches
+		 * the legacy "/bin/sh -c 'script &'" boot-launch behavior.
+		 */
+		execvp(argv[0], argv);
 		child_error = errno > 0 ? errno : EIO;
 		(void)rc_detached_exec_write_error(exec_pipe[1], child_error);
 		_exit(127);

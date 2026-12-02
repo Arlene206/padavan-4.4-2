@@ -133,6 +133,37 @@ test_missing_script_interpreter_reports_enoent(void)
 }
 
 static int
+test_executable_script_without_shebang_uses_shell_fallback(void)
+{
+	char path[] = "/tmp/rc-detached-exec-XXXXXX";
+	char marker[] = "/tmp/rc-detached-marker-XXXXXX";
+	char contents[512];
+	char *argv[2];
+	int marker_fd;
+	int length;
+	pid_t child = (pid_t)-1;
+
+	marker_fd = mkstemp(marker);
+	assert(marker_fd >= 0);
+	assert(close(marker_fd) == 0);
+	assert(unlink(marker) == 0);
+
+	length = snprintf(contents, sizeof(contents), ": > '%s'\n", marker);
+	assert(length > 0 && (size_t)length < sizeof(contents));
+	assert(make_script(path, contents, 0700) == 0);
+	argv[0] = path;
+	argv[1] = NULL;
+
+	assert(rc_detached_exec_start(argv, &child) == 0);
+	assert(child > 0);
+	assert(wait_for_child(child, 0) == 0);
+	assert(access(marker, F_OK) == 0);
+	assert(unlink(marker) == 0);
+	assert(unlink(path) == 0);
+	return 0;
+}
+
+static int
 test_invalid_arguments_fail_closed(void)
 {
 	char *empty[] = { "", NULL };
@@ -154,6 +185,7 @@ main(void)
 	assert(test_missing_executable_reports_enoent() == 0);
 	assert(test_non_executable_file_reports_eacces() == 0);
 	assert(test_missing_script_interpreter_reports_enoent() == 0);
+	assert(test_executable_script_without_shebang_uses_shell_fallback() == 0);
 	assert(test_invalid_arguments_fail_closed() == 0);
 	puts("Detached worker exec-status handshake: PASS");
 	return 0;

@@ -1,3 +1,11 @@
+## 2026-12-02 — Report detached PID 1 boot-script exec failures
+
+- `init_router()` used `system("script &")` for the optional persistent user startup script and packaged `autostart.sh`; the returned status belongs to the intermediary shell and cannot report a failed target `exec`.
+- Both launches now use the existing close-on-exec error-pipe handshake. The helper uses `execvp()` on the absolute script path to retain the legacy `/bin/sh` fallback for executable text files without a shebang. Regression coverage checks that fallback, while the PID 1 workflow contract requires both boot call sites to use the helper and forbids the old background-shell form.
+- Source/test/workflow and this record are one atomic commit (parent `576c761813e3da7d14477ba612c609c615ba32e8`). Exact-head Actions and firmware validation: PENDING at commit creation; no local checkout or local test execution was available. L3/L4 are not claimed.
+
+---
+
 ## 2026-12-02 — Keep PID 1 notification batch failures sticky
 
 - handle_notifications() processes up to ten notification markers in one batch and uses a single action_result to decide whether failed markers remain retryable. The storage unplug, NFS restart and ADSC/infosvr restart branches directly assigned their operation result, so a later successful event could overwrite an earlier failure and allow its marker to be consumed. All three now use rc_notify_merge_action_result(), preserving the batch's sticky failure state.
