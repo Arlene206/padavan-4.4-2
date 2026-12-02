@@ -15,6 +15,8 @@ mtd_seek_header = (ROOT / "trunk/user/mtd_write/src/mtd_seek_policy.h").read_tex
 mtd_seek_test = (ROOT / "trunk/user/mtd_write/tests/mtd_seek_policy.c").read_text()
 mtd_erase_header = (ROOT / "trunk/user/mtd_write/src/mtd_erase_blocks.h").read_text()
 mtd_erase_test = (ROOT / "trunk/user/mtd_write/tests/mtd_erase_blocks.c").read_text()
+mtd_rollover_header = (ROOT / "trunk/user/mtd_write/src/mtd_rollover_policy.h").read_text()
+mtd_rollover_test = (ROOT / "trunk/user/mtd_write/tests/mtd_rollover_policy.c").read_text()
 
 match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\s*$", source)
 if match is None:
@@ -141,4 +143,19 @@ for token in (
 ):
     assert token in mtd_erase_test, "MTD erase regression misses " + token
 
-print("MTD storage save/backup, writer read/seek and erase failure propagation contracts: PASS")
+assert '#include "mtd_rollover_policy.h"' in mtd_writer
+assert "mtd_rollover_finish_partition(write, close, fd," in writer
+assert writer.index("mtd_rollover_finish_partition(write, close, fd,") < writer.index("mtd = next;")
+assert "return -1;" in writer[writer.index("mtd_rollover_finish_partition(write, close, fd,"):writer.index("mtd = next;")]
+assert "written" in mtd_rollover_header and "close_file(fd) < 0" in mtd_rollover_header
+for token in (
+    "mtd_rollover_finish_partition", "mock_write_error = ENOSPC",
+    "mock_write_result = 2", "mock_close_error = EBADF",
+    "failed rollover tail write was accepted",
+    "short rollover tail write was accepted",
+    "rollover descriptor close failure was ignored",
+    "MTD partition rollover failure propagation regression: PASS",
+):
+    assert token in mtd_rollover_test, "MTD rollover regression misses " + token
+
+print("MTD storage save/backup, writer read/seek, erase and rollover failure propagation contracts: PASS")

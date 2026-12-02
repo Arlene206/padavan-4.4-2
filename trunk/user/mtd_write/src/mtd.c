@@ -49,6 +49,7 @@
 #include "mtd_image_read.h"
 #include "mtd_seek_policy.h"
 #include "mtd_erase_blocks.h"
+#include "mtd_rollover_policy.h"
 
 //#include <libubox/md5.h>
 
@@ -552,13 +553,16 @@ resume:
 
 				if (mtd_erase_block(fd, e) < 0) {
 					if (next) {
-						if (w < e) {
-							write(fd, buf + offset, e - w);
-							offset = e - w;
+						if (mtd_rollover_finish_partition(write, close, fd,
+								buf + offset,
+								(w < e) ? (size_t)(e - w) : 0) < 0) {
+							perror("finish MTD partition before rollover");
+							return -1;
 						}
+						if (w < e)
+							offset = e - w;
 						w = 0;
 						e = 0;
-						close(fd);
 						mtd = next;
 						fprintf(stderr, "\b\b\b   \n");
 						goto resume;

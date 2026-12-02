@@ -16,6 +16,8 @@ on:
       - "trunk/user/mtd_write/tests/mtd_seek_policy.c"
       - "trunk/user/mtd_write/src/mtd_erase_blocks.h"
       - "trunk/user/mtd_write/tests/mtd_erase_blocks.c"
+      - "trunk/user/mtd_write/src/mtd_rollover_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_rollover_policy.c"
   pull_request:
     paths:
       - ".github/workflows/mtd-storage-save-retry.yml"
@@ -31,6 +33,8 @@ on:
       - "trunk/user/mtd_write/tests/mtd_seek_policy.c"
       - "trunk/user/mtd_write/src/mtd_erase_blocks.h"
       - "trunk/user/mtd_write/tests/mtd_erase_blocks.c"
+      - "trunk/user/mtd_write/src/mtd_rollover_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_rollover_policy.c"
 
 permissions:
   contents: read
@@ -66,5 +70,11 @@ jobs:
             trunk/user/mtd_write/tests/mtd_erase_blocks.c \
             -o "$RUNNER_TEMP/mtd-erase-blocks-test"
           "$RUNNER_TEMP/mtd-erase-blocks-test"
+      - name: Run MTD partition rollover failure regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/user/mtd_write/tests/mtd_rollover_policy.c \
+            -o "$RUNNER_TEMP/mtd-rollover-test"
+          "$RUNNER_TEMP/mtd-rollover-test"
       - name: Verify MTD storage load/save and backup safety contracts
         run: python3 scripts/check_mtd_storage_save.py
