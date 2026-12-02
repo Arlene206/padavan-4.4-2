@@ -125,7 +125,12 @@ int UDBRecord_saveHeader(UDBRecord *self)
             return 0;
     }
 
-    return UDBRecord_saveHeaderAtKnownPosition_(self);
+    if (!UDBRecord_saveHeaderAtKnownPosition_(self)) {
+        /* A failed public save must not leave a staged tag in the caller's cache. */
+        self->header = persisted_header;
+        return 0;
+    }
+    return 1;
 }
 
 static int UDBRecord_rollbackSave(UDBRecord *self, long log_start,

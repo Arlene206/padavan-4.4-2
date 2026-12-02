@@ -1522,6 +1522,81 @@ done:
 
 
 #ifdef UDB_RECORD_WRITE_TEST_WRAP
+static int test_record_header_save_failure_restores_cache_and_cursor(void)
+{
+    UDB *db = UDB_new();
+    UDBRecord *record;
+    JFile *file;
+    PID_TYPE pid;
+    Datum restored;
+    const char payload[] = "record-header-save-rollback";
+    char path[160];
+    int path_len, save_result, passed = 0;
+    long old_file_pos, old_max_pos;
+
+    if (NULL == db)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_record_header_save_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, Datum_FromCString_(payload));
+    if (!UDB_isOpen(db) || pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDBRecords_firstRecord(db->records);
+    file = db->records->file;
+    if (record == NULL || file == NULL || file->file == NULL ||
+        file->log == NULL)
+        goto done;
+
+    /* Expose a cursor change if the failed header write is not rolled back. */
+    JFile_setPosition_(file, 0);
+    old_file_pos = file->pos;
+    old_max_pos = file->maxPos;
+    record->header.tag = RECORD_TAG_EMPTY;
+
+    udb_record_failure_stream = file->log;
+    udb_record_fail_fwrite_call = 1;
+    errno = 0;
+    save_result = UDBRecord_saveHeader(record);
+    udb_record_failure_stream = NULL;
+    udb_record_fail_fwrite_call = 0;
+
+    if (save_result != 0 || record->header.tag != RECORD_TAG_NORMAL ||
+        file->pos != old_file_pos || file->maxPos != old_max_pos ||
+        file->file == NULL || file->log == NULL || !UDB_isOpen(db)) {
+        fprintf(stderr, "UDBRecord_saveHeader failure did not restore cached header and cursor\n");
+        goto done;
+    }
+
+    restored = UDB_at_(db, pid);
+    if (!UDB_isOpen(db) || restored.data == NULL ||
+        restored.size != sizeof(payload) ||
+        memcmp(restored.data, payload, sizeof(payload)) != 0) {
+        fprintf(stderr, "failed record-header save changed the persisted row\n");
+        goto done;
+    }
+    passed = 1;
+
+done:
+    udb_record_failure_stream = NULL;
+    udb_record_fail_fwrite_call = 0;
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
 static int test_record_save_rollback_failure_closes_pair(void)
 {
     UDB *db = UDB_new();
@@ -2485,6 +2560,10 @@ int main(void)
     }
 
 #ifdef UDB_RECORD_WRITE_TEST_WRAP
+    if (!test_record_header_save_failure_restores_cache_and_cursor()) {
+        fprintf(stderr, "UDB record header-save rollback regression failed\\n");
+        goto done;
+    }
     if (!test_record_save_rollback_failure_closes_pair()) {
         fprintf(stderr, "UDB record rollback failure did not close the complete persistence pair\n");
         goto done;

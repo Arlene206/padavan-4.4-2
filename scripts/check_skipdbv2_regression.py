@@ -8632,6 +8632,10 @@ udb_record_write_test = Path(
 for needle in (
     "__wrap_fwrite",
     "__wrap_ftruncate",
+    "test_record_header_save_failure_restores_cache_and_cursor",
+    "UDBRecord_saveHeader(record)",
+    "UDBRecord_saveHeader failure did not restore cached header and cursor",
+    "failed record-header save changed the persisted row",
     "udb_record_fail_fwrite_call = 4",
     "udb_record_fail_ftruncate_call = 2",
     "UDBRecord_saveWithDatum_(",
