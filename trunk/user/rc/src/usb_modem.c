@@ -37,6 +37,7 @@
 #include "rc.h"
 #include <nvram_linux.h>
 #include "modem_wan_start_policy.h"
+#include "service_start_status.h"
 #include <process_inventory.h>
 #include "ppp_options_file.h"
 #include "ppp_option_value_policy.h"
@@ -1957,6 +1958,7 @@ launch_wan_usbnet(int unit)
 	int migration_status, interface_status, firewall_status, control_status;
 	int control_required = 0, dhcp_status, startup_status;
 	int identity_status, identity_rollback_status, error_status, result_status;
+	int ifdown_status;
 	int node_selection_status;
 	char ndis_ifname[16] = {0};
 
@@ -2010,6 +2012,30 @@ launch_wan_usbnet(int unit)
 				   "USB modem WAN firewall startup incomplete (status=%d)",
 				   firewall_status);
 		startup_status = modem_wan_start_status(migration_status, firewall_status);
+		if (!rc_wan_firewall_start_allows_protocol(firewall_status)) {
+			error_status = set_wan_unit_error_status(unit, 1);
+			result_status = modem_wan_start_status(startup_status, error_status);
+			ifdown_status = ifconfig(ndis_ifname, 0, "0.0.0.0", NULL);
+			if (modem_wan_ndis_firewall_rollback_identity_clear_allowed(ifdown_status)) {
+				identity_rollback_status = modem_wan_clear_ndis_identity(
+					usb_modem_wan_identity_set_value, &unit);
+				if (identity_rollback_status != 0)
+					logmessage(LOGNAME,
+						   "USB modem WAN identity cleanup after firewall failure incomplete (status=%d)",
+						   identity_rollback_status);
+				result_status = modem_wan_start_status(
+					result_status, identity_rollback_status);
+			} else {
+				logmessage(LOGNAME,
+					   "USB modem WAN interface %s remains published because rollback failed (status=%d)",
+					   ndis_ifname, ifdown_status);
+				result_status = modem_wan_start_status(result_status, ifdown_status);
+			}
+			logmessage(LOGNAME,
+				   "aborting USB modem WAN startup for unit %d because firewall prerequisites failed (status=%d)",
+				   unit, firewall_status);
+			return result_status;
+		}
 
 		control_status = ndis_control_network(ndis_ifname, modem_devnum, 1,
 						     &control_required);

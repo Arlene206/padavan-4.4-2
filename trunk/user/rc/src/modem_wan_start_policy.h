@@ -270,6 +270,17 @@ modem_ndis_control_failed(int control_required, int control_status)
 	return control_required && control_status != 0;
 }
 
+/*
+ * An NDIS interface is safe to forget only after rollback confirmed it down.
+ * ENODEV is an already-removed interface; other failures retain its published
+ * identity so later teardown can still find and recover the interface.
+ */
+static inline int
+modem_wan_ndis_firewall_rollback_identity_clear_allowed(int ifdown_status)
+{
+	return ifdown_status == 0 || ifdown_status == ENODEV;
+}
+
 /* Remove a credential-bearing RAS peer file when its pppd launch fails. */
 static inline int
 modem_wan_ras_peer_cleanup_required(int launch_status)

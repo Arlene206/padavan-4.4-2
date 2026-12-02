@@ -544,21 +544,36 @@ test_ndis_interface_bringup_failure_skips_network_start(void)
 }
 
 static void
-test_ndis_firewall_failure_reaches_startup_result(void)
+test_ndis_firewall_failure_blocks_control_and_dhcp(void)
 {
-	int startup_status = modem_wan_start_status(0, EIO);
+	int firewall_status = EIO;
+	int startup_status = 0;
+	int control_calls = 0;
+	int dhcp_calls = 0;
 
-	/* Later successful control and DHCP setup must not hide firewall failure. */
-	assert(startup_status == EIO);
-	startup_status = modem_wan_start_status(startup_status, 0);
-	assert(startup_status == EIO);
+	if (rc_wan_firewall_start_allows_protocol(firewall_status)) {
+		control_calls++;
+		dhcp_calls++;
+	}
+	startup_status = modem_wan_start_status(startup_status, firewall_status);
 
-	/* A later DHCP failure must not overwrite the earlier firewall error. */
-	startup_status = modem_wan_start_status(startup_status, ETIMEDOUT);
 	assert(startup_status == EIO);
+	assert(control_calls == 0);
+	assert(dhcp_calls == 0);
+	assert(!rc_wan_firewall_start_allows_protocol(ETIMEDOUT));
 
-	/* Without a firewall failure, DHCP's own failure is still returned. */
+	/* A clean firewall rebuild preserves the existing NDIS start path. */
+	assert(rc_wan_firewall_start_allows_protocol(0));
 	assert(modem_wan_start_status(0, ETIMEDOUT) == ETIMEDOUT);
+}
+
+static void
+test_ndis_firewall_rollback_only_clears_identity_after_ifdown(void)
+{
+	assert(modem_wan_ndis_firewall_rollback_identity_clear_allowed(0));
+	assert(modem_wan_ndis_firewall_rollback_identity_clear_allowed(ENODEV));
+	assert(!modem_wan_ndis_firewall_rollback_identity_clear_allowed(EIO));
+	assert(!modem_wan_ndis_firewall_rollback_identity_clear_allowed(EBUSY));
 }
 
 static void
@@ -1170,7 +1185,8 @@ main(void)
 	test_ndis_identity_failure_clears_both_fields_and_preserves_primary_error();
 	test_ndis_identity_first_write_failure_still_clears_stale_fields();
 	test_ndis_identity_rejects_invalid_arguments_before_writes();
-	test_ndis_firewall_failure_reaches_startup_result();
+	test_ndis_firewall_failure_blocks_control_and_dhcp();
+	test_ndis_firewall_rollback_only_clears_identity_after_ifdown();
 	test_ndis_optional_control_path_does_not_block_dhcp();
 	test_mbim_control_path_blocks_dhcp_until_supported();
 	test_qmi_ndis_missing_control_node_blocks_dhcp();
