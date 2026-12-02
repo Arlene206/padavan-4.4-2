@@ -1,34 +1,40 @@
-# Current handoff — 2026-12-02 (UDB rollback pair-close hardening)
+# Current handoff — 2026-12-03 (UDB staged PID mapping and stream-pair validation)
 
 ## Repository state
 
-- Parent main SHA for this source-contract correction: `7cdfa46be42c45334df4bc7476e97241f9626a37`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- Main-only. No local checkout/toolchain; no local compile/test result is claimed.
+- Active `main` checkpoint: `0d3cefdc6244ca5df8dee48407631077c80e2c42`; the UDB source/test fix is verified on this exact SHA.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; do not update).
+- Main-only development. No local checkout/toolchain in this session; no local compile/test result is claimed.
+- Legacy PR #1 (`fix(aliddns): verify CA trust-store bootstrap completion`) is closed and unmerged. Its maintainer comment states that the work was superseded by main commit `74b66ff960457379518d13c723c44a3515e6a228`; its 17 unique branch commits are already represented by earlier main work. Do not cherry-pick or port this diverged PR.
 
-## UDB/JFile rollback fixes
+## UDB / SkipDBv2 — verified source slice
 
-- Source/test commit `19332feb1739a76e9ad0ac210c7914fa35571f43` fixes two half-open rollback paths: `UDBRecord_rollbackSave()` and `UDB_rollbackJournalAppend()` now route failure through `JFile_closeAfterPersistenceFailure_()`, closing the data and journal streams together.
-- Its new `udb_record_storage_test` fault-injects the public `UDBRecord_saveWithDatum_()` path: first commit a baseline row; fail the payload journal write; allow JFile's inner rollback; fail the outer record rollback truncate; require pair closure and recovery of only the committed row. Static source checks also pin the wrapper-enabled test target.
-- Doc checkpoint `7cdfa46be42c45334df4bc7476e97241f9626a37` records that work. A source review of the current writer then identified one C compile issue: `UDBRecordWrite.c` passes `errno` to the shared helper without explicitly including `<errno.h>`. This slice adds the include and requires it in the checker.
-- Earlier JFile hardening remains in main: `840c1ca...` commit APIs; `1446e14...` state/log-size/replay; `bf1205e...` read/write; `acb9185...` metadata/maintenance; `3c05c85...` maintenance failure closure; `2a742cc...` + `736126b...` failed journal-write rollback; `4377edb...` + `32305b...` sync failure closure.
+- Failure on parent `ab86fcff5950ebd380c59c7e641d3dc262f6c46d`: SkipDBv2 run #46964598429 configured and built all targets, but CTest failed 3/60:
+  - `udb_record_storage_test`: `uncommitted PID lookup closed the active database`.
+  - `skipdb_core_layers_test`: `read/count/lookup contract failed`.
+  - `skipdb_prefix_test`: `fixture commit/count failed`.
+- Commit `6a7d1acb65707b1e580cff6d72a76f784f6bbc7b` preserves the valid zero-byte EOF for a transaction-reserved or pending PID while continuing to reject partial mapping reads and unexpected EOF on committed mappings. Root cause was a journaled mapping whose logical extent had advanced although the corresponding base-file slot was not materialized until commit.
+- Commit `0d3cefdc6244ca5df8dee48407631077c80e2c42` additionally makes direct `UDBIndex_begin()` validate the complete data/journal pair before setting transaction state; the index-layer regression exercises this incomplete-pair entry point.
+- Exact-head SkipDBv2 run #46965847305 on `0d3cefdc...`: workflow SUCCESS; Configure PASS; all targets Build PASS; CTest 60/60 PASS. In particular, the three regressions that failed on `ab86fcf` now pass. Process lifecycle inventory #46965847386 on the same SHA also SUCCESS.
+- Do not revert the EOF exception or weaken the short-read fail-closed test. Any follow-up must preserve: (a) a zero-byte EOF for a reserved/pending PID is normal until commit, (b) a partial physical index slot is corruption, (c) committed mappings remain readable, and (d) a one-sided stream pair is rejected before transaction state changes.
 
-## Validation boundary
+## Remaining exact-SHA Actions
 
-- Exact SHA `840c1ca...` is the only source with complete evidence: SkipDBv2 #46942055794 and dependent host checks passed; XY-C1 #46942055847 Build, TRX verification and artifact upload all passed on that exact SHA only.
-- On docs SHA `7cdfa46...`, the latest observed check runs were UDP receive #46950071506 SUCCESS, validate-handoff-records #46950071348 SUCCESS, Signal/FD_SET #46950071461 SUCCESS, bounds #46950071336 SUCCESS, and NFQUEUE #46950071619 IN_PROGRESS. No SkipDBv2 Configure/build/CTest or XY-C1 run was exposed for that SHA.
-- No local compiler/test binary is available. The explicit errno-header follow-up also awaits exact-SHA checks. Do not inherit the older firmware result; current L3 needs Build + TRX + artifact on the exact current production SHA. Physical-router L4 remains NOT VERIFIED.
+- XY-C1 Firmware Validation #46965847344 on `0d3cefdc...`: host checks through firmware input detection PASS; Build XY-C1, TRX verification and artifact upload were still IN_PROGRESS at last inspection. No L3 claim until all three complete successfully on this exact production SHA.
+- NVRAM transaction boundary audit #46965847376 on `0d3cefdc...`: preceding migration, checked-get, ioctl/close, CLOEXEC, cache-erasure, lock/compaction, malformed-image rollback, concurrent-snapshot, permission, and checked-integer parsing stages passed; raw userland ioctl/kernel caller audit was still IN_PROGRESS. Recheck at a useful checkpoint.
+- L3 firmware validation is not yet established. Physical-router L4 remains NOT VERIFIED.
 
-## Next task
+## Next actions
 
-1. Inspect exact-head SkipDBv2 source-contract, Configure, all-target build and CTest after the errno-header fix; investigate any failure from its exact job log.
-2. Continue auditing remaining public UDB record mutation APIs for partial rollback/cursor state only where the source exposes a concrete failure path.
-3. Run XY-C1 Build/TRX/artifact on the latest production SHA and keep L3 pinned to that exact SHA.
+1. Continue the targeted audit of remaining public UDB record read/mutation boundaries (header, append, remove, move, compaction and rollback); make a source change only for a demonstrated defect and add an injected regression where feasible.
+2. Recheck XY-C1 #46965847344 and NVRAM #46965847376 once they reach terminal state; inspect exact job logs for any failure.
+3. Keep the next production source SHA's SkipDBv2 Configure/build/CTest, firmware Build/TRX/artifact, and related audits pinned to the exact same SHA. Do not inherit a green result from a parent.
+4. Keep dev-log newest-first. Root `dev_log.md` currently has 79 complete entries before this checkpoint; no archive/INDEX rotation threshold has been reached.
 
 ## Commit protocol
 
-- Re-fetch main before tree creation and before expected-SHA ref update. Create all blobs, one complete tree and one commit with the observed parent; update only main using `force:false` and exact `expected_sha`.
-- If main moves, rebuild from the new parent. Never force-push, create branches/PRs, or alter the frozen backup. PENDING is not PASS.
+- Re-fetch live main before tree creation and immediately before ref update. Create all changed blobs first, then one complete tree and one commit with the observed parent. Update only `main` with `force:false` and exact `expected_sha`.
+- If main moves, rebuild from the new parent. Never force-push, create feature branches/PRs, or modify the frozen backup. PENDING is not PASS.
 
 ---
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)

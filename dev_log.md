@@ -1,3 +1,14 @@
+## 2026-12-03 — Resolve staged PID-index EOF and validate UDB stream-pair begin
+
+- Exact source checkpoint `0d3cefdc6244ca5df8dee48407631077c80e2c42` resolves a three-test SkipDBv2 regression on parent `ab86fcff5950ebd380c59c7e641d3dc262f6c46d`. The parent workflow #46964598429 had Configure/build PASS but CTest failed `udb_record_storage_test`, `skipdb_core_layers_test`, and `skipdb_prefix_test` (57/60).
+- The root cause was a staged PID mapping: journaling extends the logical index extent before the base data file receives the new slot. `UDBIndex_posForPid_()` now preserves the expected zero-byte EOF only when the PID is reserved/pending inside an active transaction; partial physical slots and EOF for committed mappings remain fail-closed. A follow-up hardens `UDBIndex_begin()` to validate the complete index stream pair before enabling transaction state. Regression coverage includes the existing uncommitted-PID lookup test and the direct begin/incomplete-pair case.
+- Exact-head SkipDBv2 #46965847305: SUCCESS; Configure PASS, all-target build PASS, CTest 60/60 PASS. Process lifecycle inventory #46965847386: SUCCESS on the same SHA. The earlier failure is retained as historical evidence; it is not described as a passing run.
+- Exact-head XY-C1 #46965847344 and NVRAM audit #46965847376 were still running at checkpoint time. XY-C1 host stages through input detection passed; firmware Build/TRX/artifact remained pending. NVRAM raw ioctl caller audit remained pending. No L3/L4 claim. No local toolchain/build claim.
+- PR #1 was reviewed: its maintainer comment identifies the CA trust-store/HMAC helper work as already superseded by main commit `74b66ff960457379518d13c723c44a3515e6a228`; branch comparison confirms a diverged legacy head. No unmerged code was ported.
+- This is a documentation checkpoint only; source commits are `6a7d1acb65707b1e580cff6d72a76f784f6bbc7b` and `0d3cefdc6244ca5df8dee48407631077c80e2c42`.
+
+---
+
 ## 2026-12-02 — Declare errno for UDB record rollback closure
 
 - The source/test commit `19332feb...` correctly routed `UDBRecord_rollbackSave()` and `UDB_rollbackJournalAppend()` failures through the shared two-stream close helper and added a public record-save rollback regression.
