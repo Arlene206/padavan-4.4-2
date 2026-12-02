@@ -524,7 +524,7 @@ checks = {
         "return UDBRecords_recordAfterKnownPosition_(self, &persisted_record);",
         "static int UDBRecords_nextPosition_(UDBRecord *record, PID_TYPE *next_pos)",
         "UDBRecordHeader previous_header;",
-        "if (!UDBRecord_readHeader(record))",
+        "if (!UDBRecord_readHeaderAtKnownPosition_(record))",
         "UDBRecords_nextPosition_(self->record, &nextPos)",
         "UDBRecords_nextPosition_(record, &nextPos)",
         "int UDBRecords_removeRecord_(UDBRecords *self, UDBRecord *record)",
