@@ -30,6 +30,8 @@ mtd_verify_header = (ROOT / "trunk/user/mtd_write/src/mtd_verify_policy.h").read
 mtd_verify_test = (ROOT / "trunk/user/mtd_write/tests/mtd_verify_policy.c").read_text()
 mtd_fixup_header = (ROOT / "trunk/user/mtd_write/src/mtd_fixup_policy.h").read_text()
 mtd_fixup_test = (ROOT / "trunk/user/mtd_write/tests/mtd_fixup_policy.c").read_text()
+mtd_strdup_header = (ROOT / "trunk/user/mtd_write/src/mtd_strdup_policy.h").read_text()
+mtd_strdup_test = (ROOT / "trunk/user/mtd_write/tests/mtd_strdup_policy.c").read_text()
 mtd_workflow = (ROOT / ".github/workflows/mtd-storage-save-retry.yml").read_text()
 
 match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\s*$", source)
@@ -319,4 +321,17 @@ assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_fixup_policy.h"
 assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_fixup_policy.c"') == 2
 assert "Run MTD target fixup status regression" in mtd_workflow
 
-print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2/dump/verify/fixup failure contracts: PASS")
+
+assert '#include "mtd_strdup_policy.h"' in mtd_writer
+assert "mtd_strdup_checked(strdup, mtd, &str)" in mtd_writer
+assert "if (!buf)" in mtd_writer[mtd_writer.index("static int mtd_check("):mtd_writer.index("static int",mtd_writer.index("static int mtd_check(")+12)]
+assert "if (!buf)" in mtd_writer and "errno = ENOMEM" in mtd_writer
+assert "free(str)" in mtd_writer[mtd_writer.index("static int mtd_check("):mtd_writer.index("static int",mtd_writer.index("static int mtd_check(")+12)]
+assert "mtd_strdup_checked" in mtd_strdup_header
+assert "allocator ENOMEM was not propagated" in mtd_strdup_test
+assert "missing allocator errno did not become ENOMEM" in mtd_strdup_test
+assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_strdup_policy.h"') == 2
+assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_strdup_policy.c"') == 2
+assert "Run MTD device-list allocation regression" in mtd_workflow
+
+print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2/dump/verify/fixup/allocation failure contracts: PASS")

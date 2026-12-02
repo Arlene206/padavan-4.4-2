@@ -55,6 +55,7 @@
 #include "mtd_dump_policy.h"
 #include "mtd_verify_policy.h"
 #include "mtd_fixup_policy.h"
+#include "mtd_strdup_policy.h"
 
 //#include <libubox/md5.h>
 
@@ -249,7 +250,8 @@ static int mtd_check(const char *mtd)
 	int fd;
 
 	if (strchr(mtd, ':')) {
-		str = strdup(mtd);
+		if (mtd_strdup_checked(strdup, mtd, &str) < 0)
+			return 0;
 		mtd = str;
 	}
 
@@ -261,11 +263,21 @@ static int mtd_check(const char *mtd)
 		}
 
 		fd = mtd_check_open(mtd);
-		if (fd < 0)
+		if (fd < 0) {
+			if (str)
+				free(str);
 			return 0;
+		}
 
-		if (!buf)
+		if (!buf) {
 			buf = malloc(erasesize);
+			if (!buf) {
+				if (str)
+					free(str);
+				errno = ENOMEM;
+				return 0;
+			}
+		}
 
 		close(fd);
 		mtd = next;
@@ -597,7 +609,10 @@ next:
 #endif
 
 	if (strchr(mtd, ':')) {
-		str = strdup(mtd);
+		if (mtd_strdup_checked(strdup, mtd, &str) < 0) {
+			perror("copy MTD device list");
+			return -1;
+		}
 		mtd = str;
 	}
 
