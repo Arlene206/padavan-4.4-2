@@ -1688,9 +1688,17 @@ zero_route() {
 		if [ "$1" = "rollback" ] &&
 		   [ "${zt_route_add_confirmed_tuple:-}" = "$zero_ip $zero_route" ]; then
 			if [ "$zt_route_record_state" = P ]; then
+				if zerotier_static_route_state_mark_owned "$zero_ip" "$zero_route"; then
+					zt_route_add_confirmed_tuple=""
+				else
+					logger -t "zerotier" "无法持久化本次进程已确认添加的静态路由所有权，保留进程内证明并继续精确回滚"
+				fi
+				# A successful ip route add in this shell is direct ownership proof.
+				# Keep it locally if durable publication failed, allowing retries.
 				zt_route_record_state=A
+			else
+				zt_route_add_confirmed_tuple=""
 			fi
-			zt_route_add_confirmed_tuple=""
 		fi
 		if [ "$1" = "add" ]; then
 			[ "$zt_route_record_state" = P ] || {
@@ -1773,6 +1781,7 @@ zero_route() {
 			return 1
 		fi
 		zt_route_add_manifest_saved=0
+		zt_route_add_confirmed_tuple=""
 	fi
 	return "$route_status"
 }

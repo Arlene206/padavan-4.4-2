@@ -2311,6 +2311,52 @@ fi
 [ "$(cat "$TEST_ACTION_LOG")" = "$(printf 'zero_route:add\nzero_route:del')" ] ||
 	fail "ownership-promotion rollback did not perform exactly one add and one delete"
 
+# If exact route deletion fails after ownership-promotion publication initially
+# failed, rollback must retry the P->A save before attempting deletion. The
+# durable A manifest then lets a later invocation retry cleanup safely.
+TEST_STATIC_ROUTE_COUNT=1
+TEST_STATIC_ROUTE_ENABLE=1
+TEST_STATIC_ROUTE_IP="192.0.2.0/24"
+TEST_STATIC_ROUTE_GATEWAY="192.0.2.1"
+TEST_ROUTE_PRESENT=0
+TEST_ROUTE_SHOW_OUTPUT=""
+TEST_ROUTE_ADD_STATUS=0
+TEST_ROUTE_DEL_STATUS=0
+TEST_ROUTE_DELETE_PERSISTS=0
+ZT_ROUTE_STATE_MV_CALLS=0
+: > "$TEST_ACTION_LOG"
+mv() {
+	if [ "$#" -eq 3 ] && [ "$3" = "$TEST_CONFIG/.static-routes-state" ]; then
+		ZT_ROUTE_STATE_MV_CALLS=$((ZT_ROUTE_STATE_MV_CALLS + 1))
+		[ "$ZT_ROUTE_STATE_MV_CALLS" -ne 2 ] || return 1
+	fi
+	command mv "$@"
+}
+if zero_route add; then
+	fail "retry fixture ignored initial ownership-manifest promotion failure"
+fi
+[ "$ZT_ROUTE_STATE_MV_CALLS" -eq 2 ] || fail "retry fixture did not fail initial P-to-A publication"
+[ "$(cat "$TEST_CONFIG/.static-routes-state")" = "$(printf 'ztunit\nP 192.0.2.0/24 192.0.2.1')" ] ||
+	fail "retry fixture did not retain the pending route manifest"
+TEST_ROUTE_DEL_STATUS=1
+if zero_route rollback; then
+	fail "rollback reported success after exact route deletion failed"
+fi
+unset -f mv
+[ "$ZT_ROUTE_STATE_MV_CALLS" -eq 3 ] || fail "rollback did not retry durable ownership publication"
+[ "$TEST_ROUTE_PRESENT" -eq 1 ] || fail "failed route deletion fixture unexpectedly removed the route"
+[ "$(cat "$TEST_CONFIG/.static-routes-state")" = "$(printf 'ztunit\nA 192.0.2.0/24 192.0.2.1')" ] ||
+	fail "failed rollback did not preserve a durable owned-route record"
+TEST_ROUTE_DEL_STATUS=0
+if ! zero_route del; then
+	fail "later cleanup could not retry a durably owned route"
+fi
+[ "$TEST_ROUTE_PRESENT" -eq 0 ] || fail "later cleanup leaked the route after retry"
+[ ! -e "$TEST_CONFIG/.static-routes-state" ] ||
+	fail "later cleanup retained the resolved route manifest"
+[ "$(cat "$TEST_ACTION_LOG")" = "$(printf 'zero_route:add\nzero_route:del\nzero_route:del')" ] ||
+	fail "durable rollback retry did not issue exactly one add and two delete attempts"
+
 # Exact routes which predate ZeroTier are not claimed or deleted on stop.
 TEST_STATIC_ROUTE_COUNT=1
 TEST_STATIC_ROUTE_ENABLE=1
