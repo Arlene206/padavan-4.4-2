@@ -1,3 +1,13 @@
+## 2026-12-02 — Require full-sync durability at the UDB commit boundary
+
+- `8500272920b6fed7fc27cd856a2313f22e1123a2` closes a crash-consistency gap: UDB's two-file commit marker now requires journaling and full-sync durability on both index and record streams. The guard is checked before marker or data/log opens, and rejects a stream whose public `JFile.fullSync` mode is disabled.
+- The initial exact generic regression run #46796752362 exposed a checker/source-contract mismatch (not a CTest failure). Concurrent checker correction `48f6a207a641296f9e8084838f36542476262a63` passed exact generic run #46796922844.
+- `cf9ab7ba186b8252c3c28b69a8ace3b18b8bba69` adds lifecycle regressions for disabling fullSync on each stream before open and midway through a transaction. Both index and records downgrade paths must reject the commit and preserve the last durable value across reopen.
+- Exact `cf9ab7b` checks: Schedule Restore #46797312826 PASS (**59/59 CTest**, including `udb_transaction_lifecycle_test`); Generic SkipDBv2 #46797312831 PASS; Process inventory #46797312825 PASS; NVRAM transaction boundary #46797312839 PASS. XY-C1 workflow #46797312872 passed host/integration checks, but Build XY-C1, TRX verification and artifact upload were skipped because the firmware production-input detector found no production changes. No new firmware image or router L4 result is claimed.
+- Adjacent RC review confirmed `start_lan()` hostname publication failure is retried fail-closed by DNSMasq preparation via `update_hosts_ap()`. Next source task: locate and audit the complete `write_storage_to_mtd()` implementation/caller chain for atomic publication and durability boundary gaps.
+
+---
+
 ## 2026-12-02 — Close SkipDBv2 dirty-queue OOM propagation gaps
 
 - `fa5aed26a7a776caeacfcd8043792877f4f98706` adds explicit byte-span prefix APIs so a binary prefix ending in NUL is not truncated; cursor and callback regressions cover neighboring keys.

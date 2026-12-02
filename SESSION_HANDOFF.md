@@ -2,26 +2,42 @@
 
 ## Current repository state
 
-- Current source/test head: `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700` (parent `8a626f968db74679d024047c1a925f0083b3f335`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged and read-only).
-- Recent SkipDBv2 correctness slices:
-  - `fa5aed26a7a776caeacfcd8043792877f4f98706`: preserve trailing NUL bytes in binary prefix queries through explicit `*_bytes` APIs while retaining legacy CString semantics.
-  - `2285629ed524c68bcc328f832c6803c6270626d8`: public insert/update/replace writes now report failure when dirty-record queue growth fails and the UDB transaction is aborted.
-  - `8a626f968db74679d024047c1a925f0083b3f335`: repair Python syntax in the regression source checker after the first exact-head workflow exposed the typo.
-  - `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700`: `SkipDB_open()` now fails when root-record setup closes UDB after dirty-queue allocation failure; extend the injected OOM regression to cover a fresh database root.
-- Exact-head validation on `ebe1144`: SkipDB schedule/build workflow #46794627919 PASS; CTest reported **59/59 passed**, including `skipdb_dirty_queue_oom_test`. Process inventory #46794627981 PASS; AI handoff contract #46794627816 PASS; NVRAM transaction-boundary audit #46794627791 PASS.
-- Exact XY-C1 firmware workflow #46794627827 is still IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are PENDING. Do not claim L3 until all three complete successfully on this same SHA.
-- Separate generic workflow #46794624826 (`.github/workflows/skipdbv2-regression.yml`) concluded FAILURE with zero jobs and no executable job log. The dedicated schedule/CTest run above passed; do not misattribute the zero-job workflow anomaly to its C tests.
-- Host CI proves L2 only. No physical-router L4 result is claimed.
+- Main source/test head: `cf9ab7ba186b8252c3c28b69a8ace3b18b8bba69` (parent `48f6a207a641296f9e8084838f36542476262a63`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only).
+- Closed UDB durability slice:
+  - `8500272920b6fed7fc27cd856a2313f22e1123a2`: the two-file commit-marker protocol now requires both index and record streams to have journaling **and** `fullSync` enabled before opening transaction streams. This prevents a mutable `JFile.fullSync=0` from reducing WAL/data persistence to `fflush` without `fsync`.
+  - `48f6a207a641296f9e8084838f36542476262a63`: concurrent follow-up repaired the generic regression checker after its exact-`8500272` run failed on a source-contract mismatch. Exact generic workflow #46796922844 on `48f6a20` passed.
+  - `cf9ab7ba186b8252c3c28b69a8ace3b18b8bba69`: regression test changes `fullSync` after a transaction begins for index and records in turn; commit must fail closed, then reopening must retain the last durable value and exclude the rejected write.
+- Exact-head CI for `cf9ab7b`:
+  - SkipDBv2 Schedule Restore / host build / CTest #46797312826: **PASS**, CTest **59/59**; `udb_transaction_lifecycle_test` passed (test #6, 0.14 sec).
+  - Generic SkipDBv2 regression #46797312831: **PASS**.
+  - Process inventory #46797312825: **PASS**.
+  - NVRAM transaction-boundary audit #46797312839: **PASS**.
+  - XY-C1 validation #46797312872: workflow **SUCCESS** for host/integration checks, but Build XY-C1, TRX verification and artifact upload were **SKIPPED** after the production-input detector found no firmware production changes. This SHA produced no new firmware artifact; do not claim a new L3 firmware build.
+- Earlier generic run #46796752362 on `8500272` failed in the checker contract step; the concurrent checker correction at `48f6a20` is exact-head green (#46796922844). Do not report the initial failure as a CTest failure.
+- Host CTest proves host-level validation only. No physical-router L4 result is claimed.
+
+## Verified adjacent audit notes
+
+- `net_lan.c::start_lan()`'s initial AP hostname publication error is deliberately retried: DNSMasq preparation calls `update_hosts_ap()` and refuses launch if the republish fails. It is not a silent success gap; do not add duplicate status plumbing there without a new finding.
+- `shutdown_router()` calls status-bearing `stop_wan()`; `stop_wan_locked()`'s WAN daemon inventory includes `xupnpd`, `udpxy` and `msd_lite`. The legacy void wrappers in `net.c` should not be changed blindly without tracing non-WAN call sites.
+
+## Next session first task
+
+- Continue the roadmap's P2 storage/config writer hardening. Locate the actual definition and full caller chain of `write_storage_to_mtd()` (the shutdown persistence call is in `rc.c`), then inspect its staging, link/path validation, write/close/fsync/rename and parent-directory durability behavior. Pick one concrete failure/race, add a focused regression, run its targeted workflow, and make one atomic commit. Do not assume `services_stor.c` owns this function; the symbol was not found there.
+- Keep `REFACTOR_ROADMAP.md` unchanged unless necessary; it is already close to the workflow's file-size guard.
 
 # Cross-session execution mandate
 
 - Keep each source change to one logical slice and one atomic main commit. Build the complete Git tree first, create one commit, then update main once with a non-forced compare-and-swap against the exact expected SHA.
 - Before context exhaustion, finish the active safe slice, record its parent commit SHA, tests, exact-SHA Actions state and next first task in this handoff. Do not ask the user what to do next, and do not repeat completed audits.
+## Closed slice — Require full-sync durability for UDB's two-file transaction marker
 
+- Production commit `8500272920b6fed7fc27cd856a2313f22e1123a2` replaces the journaling-only UDB gate with `UDB_transactionPersistenceEnabled_()`, requiring both index and records streams to be openable, journaled and `fullSync`-enabled. The early guard runs before commit-marker or data/log stream opens.
+- The lifecycle test covers disabling `fullSync` independently on index and records before open, then independently downgrading either stream mid-transaction. A rejected commit must close cleanly; after restoring the setting and reopening, the pre-existing durable record remains and the uncommitted record is absent.
+- The generic checker correction at `48f6a207a641296f9e8084838f36542476262a63` follows the first checker-only failure on `8500272`; exact generic run #46796922844 passed.
+- Exact `cf9ab7b` results: Schedule Restore #46797312826 PASS (build + 59/59 CTest), Generic SkipDBv2 #46797312831 PASS, Process inventory #46797312825 PASS, NVRAM boundary #46797312839 PASS. XY-C1 host/integration workflow #46797312872 succeeded; firmware Build/TRX/artifact stages were skipped because no production inputs changed. No new firmware image or hardware L4 claim.
+- The follow-up review of `start_lan()` confirmed the AP hostname publication failure is retried by `prepare_dns_dhcpd()` through `update_hosts_ap()`; no duplicate patch was made.
 
-
-- Keep each source change to one logical slice and one atomic main commit. Build the complete Git tree first, create one commit, then update main once with a non-forced compare-and-swap against the exact expected SHA.
-- Before context exhaustion, finish the active safe slice, record its parent commit SHA, tests, exact-SHA Actions state and next first task in this handoff. Do not ask the user what to do next, and do not repeat completed audits.
 ## Closed slice — NFS startup mount revalidation
 
 - Production change `7de46354c1081bbac302b4ab4ee588c23c9bffa5` revalidates reserved nfsd/rpc_pipefs mount tuples before startup state setup and before truncating etab, rmtab and xtab; conflicting or unreadable inventory aborts before the next destructive write.
