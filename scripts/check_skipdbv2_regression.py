@@ -3699,15 +3699,19 @@ record_write_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordWrite.c"
 ).read_text()
 remove_start = record_write_source.find("int UDBRecord_remove(UDBRecord *self)")
-remove_end = record_write_source.find("\n// save", remove_start)
+remove_end = record_write_source.find("\\n// save", remove_start)
 remove_body = (
     record_write_source[remove_start:remove_end]
     if remove_start >= 0 and remove_end > remove_start else ""
 )
+remove_write_pos = remove_body.find("UDBRecord_saveHeaderAtKnownPosition_(self)")
+remove_guard_pos = remove_body.find("if (self->data != NULL)")
+remove_clear_pos = remove_body.find("UArray_setSize_(self->data, 0);")
+remove_success_pos = remove_body.find("return 1;", remove_clear_pos)
 if (
-    "if (self->data != NULL) UArray_setSize_(self->data, 0);" not in remove_body or
-    remove_body.find("UDBRecord_saveHeaderAtKnownPosition_(self)") >
-        remove_body.find("UArray_setSize_(self->data, 0);")
+    min(remove_start, remove_end, remove_write_pos, remove_guard_pos,
+        remove_clear_pos, remove_success_pos) < 0 or
+    not (remove_write_pos < remove_guard_pos < remove_clear_pos < remove_success_pos)
 ):
     raise SystemExit("successful UDB record removal must clear the cached payload")
 

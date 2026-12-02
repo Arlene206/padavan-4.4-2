@@ -1,3 +1,12 @@
+## 2026-12-02 — Align tombstone-removal checker with C formatting
+
+- Parent main SHA: `2e93e0d4e12682e5c72cb7ea0bc0df3e94c314e7`; tombstone cache invalidation source and runtime regression are committed in `65298a00ef4b505fa7d10ea0fab160e40e80a43b`.
+- Exact-SHA SkipDBv2 run #46837426046 failed during the Python source-contract precheck, before Configure/build/tests. The contract expected a one-line `if (self->data != NULL) UArray_setSize_(...)`, while the C source uses separate guard and call lines.
+- Replaced the formatting-sensitive substring with ordered structural checks: removal write precedes the NULL guard, clear call and success return. Runtime regression remains responsible for payload invalidation behavior.
+- Exact-head rerun pending. Host documentation and MiniUPnP/802.1x actions passed on `2e93e0d`; no L3/L4 claim.
+
+---
+
 ## 2026-12-02 — Repair SkipDBv2 tombstone-cache regression contract
 
 - Parent main SHA: `65298a00ef4b505fa7d10ea0fab160e40e80a43b`; source cache invalidation slice committed as `65298a00ef4b505fa7d10ea0fab160e40e80a43b`.

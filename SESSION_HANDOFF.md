@@ -2,22 +2,23 @@
 
 ## Current repository state
 
-- Parent main for the active SkipDBv2 test-contract repair: `65298a00ef4b505fa7d10ea0fab160e40e80a43b`.
+- Parent main for the active tombstone-removal checker repair: `2e93e0d4e12682e5c72cb7ea0bc0df3e94c314e7`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- UDB public header/data/cursor paths validate persisted physical boundaries; payload reads reject tombstones and clear stale bytes on failures. Public and trusted header-only reads clear cached payloads when a persisted row is EMPTY; successful `UDBRecord_remove()` clears its data cache while preserving on-disk PID/extent. PID-index reads remain O(1).
-- Exact `4bccb49`: SkipDBv2 CTest 59/59, NVRAM, AI handoff, Process, 802.1x and MiniUPnP PASS; XY-C1 Build/TRX/artifact PASS (#46835086241, artifact #15582102022, 12,900,220 bytes). Firmware L3 verified for that exact SHA; physical hardware L4 NOT VERIFIED.
-- Exact `213d15b`: SkipDBv2 #46836202652, AI #46836202617, Process #46836202745, NVRAM #46836202595, 802.1x #46836202752 and MiniUPnP select/NFQUEUE/UDP #46836202845/#46836202651/#46836202620 PASS. XY-C1 #46836202614 was still in Build at last poll; no L3 claim for `213d15b`.
-- Exact `65298a`: SkipDBv2 #46837057640 FAILED before Configure due an unterminated Python string in the static checker at line 935; no C compilation or tests ran. AI #46837057652, Process #46837057654, 802.1x #46837057568, MiniUPnP select/NFQUEUE/UDP #46837058102/#46837057683/#46837057708 PASS. NVRAM #46837057533 and XY-C1 #46837058075 were still running at last poll; XY was in pre-build integration checks, so no L3 claim.
-- This commit repairs checker syntax, aligns its tombstone diagnostic and successful-EMPTY header-clear call counts. Production source/tests from `65298a` are unchanged; exact-head rerun pending.
+- UDB public header/data/cursor paths validate persisted physical boundaries; payload reads reject tombstones and clear stale bytes on failures. Public/trusted header-only readers clear cached payloads on EMPTY headers; successful `UDBRecord_remove()` clears its data cache only after the tombstone header write succeeds. PID-index runtime lookups remain O(1).
+- Exact `4bccb49`: SkipDBv2 CTest 59/59, NVRAM, AI handoff, Process, 802.1x, MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). Firmware L3 verified for that SHA; hardware L4 NOT VERIFIED.
+- Exact `213d15b`: SkipDBv2, NVRAM, AI, Process, 802.1x, MiniUPnP PASS; XY-C1 #46836202614 was pending at last poll.
+- Exact `65298a`: SkipDBv2 #46837057640 failed in the checker before Configure due malformed Python string syntax. Exact `2e93e0d`: SkipDBv2 #46837426046 failed in the checker before Configure because a source contract assumed one-line C formatting; no compiler or tests ran. AI handoff #46837425822, 802.1x #46837426065, MiniUPnP select/NFQUEUE/UDP #46837426001/#46837426401/#46837425984 PASS.
+- This slice makes the removal checker structural rather than formatting-sensitive; production source/tests are unchanged. Exact-head CI pending.
 
-## Active task — verify tombstone-cache and checker repair
+## Active task — verify tombstone cache invalidation
 
-1. Require exact-head SkipDBv2 source contracts, Configure, full build and CTest.
-2. Confirm removal/public header/trusted header regressions pass and closed streams remain non-mutating.
-3. Poll exact-SHA XY-C1 through Build, TRX and artifact; no L3 claim without all three.
-4. Continue bounded UDB persistence review while preserving O(1) PID-index reads.
+1. Require exact-head checker, Configure, full SkipDBv2 build and all CTest cases.
+2. Confirm tombstone removal, public header and trusted header payload-cache regressions pass.
+3. Poll exact-SHA XY-C1 Build, TRX and artifact independently; claim L3 only when all pass on the same source SHA.
+4. Continue bounded UDB durability/storage review. Preserve the O(1) runtime PID-index path.
 
 ## Cross-session execution mandate
+
 
 
 
