@@ -284,13 +284,11 @@ export PATH
 inject()
 {
 	printf 'inject %s\n' "$*" >> "$TEST_DIR/proxy-inject.log"
-	if [ "${WING_PROXY_INJECT_STATUS:-0}" -ne 0 ]; then
-		local attempt=0
-		while [ ! -s "$WING_IPT2SOCKS_PID_FILE" ] && [ "$attempt" -lt 30 ]; do
-			sleep 0.1
-			attempt=$((attempt + 1))
-		done
-	fi
+	local attempt=0
+	while [ ! -s "$WING_IPT2SOCKS_PID_FILE" ] && [ "$attempt" -lt 30 ]; do
+		sleep 0.1
+		attempt=$((attempt + 1))
+	done
 	return "${WING_PROXY_INJECT_STATUS:-0}"
 }
 _OS=PADAVAN
