@@ -1,3 +1,11 @@
+## 2026-12-02 — Remove stray indentation from JFile source checker
+
+- Follow-up review of the C89 declaration-order commit found a stray indented `raise SystemExit` line after a new source-order assertion in `check_skipdbv2_regression.py`. It would make the Python checker fail to parse.
+- Removed the duplicate line; the helper-definition order assertion and existing stream-pair assertions remain.
+- Parent `3a512020e3e7d5d9a11e5d4b235aa1ca1944edf1`. No local Python/test toolchain was used, and exact-head Actions were not yet visible. The next SkipDBv2 run must validate the checker before any build result is trusted.
+
+---
+
 ## 2026-12-02 — Keep the inverse JFile test helper C89-visible
 
 - Static review found the new `test_missing_data_commit_fails_closed_()` helper appeared after `test_missing_journal_commit_methods_fail_closed()`, its first caller. In GNU89/C89 this risks an implicit non-static declaration followed by a conflicting static definition.

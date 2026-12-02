@@ -1,30 +1,32 @@
-# Current handoff — 2026-12-02 (JFile inverse test declaration order)
+# Current handoff — 2026-12-02 (JFile regression checker syntax correction)
 
 ## Repository state
 
-- Parent main SHA for this C89-order correction: `4ba8ba9bdf2b5947642625f8b59f571d22b3037b`.
+- Parent main SHA for this checker correction: `3a512020e3e7d5d9a11e5d4b235aa1ca1944edf1`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only).
-- Main-only. No local checkout/toolchain; no local compile/test is claimed.
+- Main-only. No local checkout/toolchain; no local test is claimed.
 
-## Completed stream-pair fixes and regression work
+## JFile persistence stream work
 
-- `840c1ca448be2d52d9640c4c5084cce0fd550c64` added fail-closed commit API handling for one-sided journal/data streams; exact SkipDBv2, NVRAM, inventory, handoff, bounds, signal/FD_SET, NFQUEUE and UDP checks passed.
-- `1446e14e2a0034432d46bf9115efc8935ca8c4c3` extended the consistency rule to dirty-state, journal-size and replay-if-needed queries for either missing stream.
-- `4ba8ba9bdf2b5947642625f8b59f571d22b3037b` added inverse missing-data coverage for both commit APIs and corrected the double-escaped newline in the earlier journal-loss diagnostic.
-- Static review found the newly added test helper was defined after the wrapper that calls it. The C89-compatible correction moves the helper before its first use and adds a source-contract ordering assertion. This must not be represented as a verified compiler result until exact-head Actions pass.
-- Exact-head check runs for `4ba8ba9...` were not visible at the last poll. Firmware L3 remains only the earlier proven SHA `4b109ad4e0f9735a41235686ad194a3846218088` (#46934381965 Build/TRX/artifact PASS); physical-router L4 is NOT VERIFIED. XY-C1 #46942055847 for `840c1...` was still in progress at last check; poll it.
+- `840c1ca448be2d52d9640c4c5084cce0fd550c64`: fail-closed handling in both public commit APIs when exactly one journal/data stream remains open. Its exact-head SkipDBv2, NVRAM, inventory, handoff, bounds, signal, NFQUEUE and UDP checks passed.
+- `1446e14e2a0034432d46bf9115efc8935ca8c4c3`: symmetric stream-pair detection in dirty-state, journal-size and replay-if-needed APIs.
+- `4ba8ba9bdf2b5947642625f8b59f571d22b3037b`: regression added missing-data state coverage for both commit APIs.
+- `3a512020e3e7d5d9a11e5d4b235aa1ca1944edf1`: moved the inverse-stream test helper before its first caller to preserve C89 declaration rules and added a source-contract ordering assertion.
+- Post-commit inspection found an accidental stray indented line in the Python checker after the new order assertion. This follow-up removes it. No compile or Actions result is claimed for the affected test commits until the exact-head regression passes.
 
 ## Next task
 
-1. Inspect exact-head SkipDBv2 Configure/build/CTest and its static source contract; fix any observed compiler or test failure.
-2. Check the production-source XY-C1 #46942055847 Build, TRX and artifact outcome on its exact SHA.
-3. Continue with one new evidence-backed JFile/UDB invariant only after the stream-pair changes pass; preserve direct-reopen behavior, parent-stream reconciliation, durable markers and O(1) PID lookup.
+1. Inspect exact-head SkipDBv2 Python source contract, Configure, all targets and CTest after this fix; use job logs for any failure.
+2. Poll XY-C1 #46942055847 for exact production SHA `840c1ca...`: Build, TRX verification and artifact must all pass on that SHA before L3 promotion.
+3. Continue the next concrete persistence invariant after the stream-pair checks pass, preserving direct-reopen, parent-stream reconciliation, durable markers and O(1) PID lookup.
 
 ## Commit protocol
 
-- Re-fetch main before tree creation and before expected-SHA ref update; use one complete tree and commit, update main with `force:false` and exact `expected_sha`.
-- If main moves, rebuild on the new parent. Never force-push, create branches/PRs, or touch the frozen backup.
-- PENDING is not PASS; no local test is claimed.
+- Re-fetch main before tree creation and ref update; create the complete changed tree and one commit; update only main with `force:false` and exact `expected_sha`.
+- If main moves, rebuild from its new head. Never force-push, create branches/PRs, or alter the frozen backup.
+- PENDING is not PASS. Firmware L3 remains only the previously verified production SHA `4b109ad4e0f9735a41235686ad194a3846218088`; physical L4 is NOT VERIFIED.
+
+---
 
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
 
