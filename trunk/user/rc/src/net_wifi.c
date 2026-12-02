@@ -2378,12 +2378,13 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
 		int rt_radio_on = 0;
-		int rt_radio_status = wireless_nvram_get_int_status("rt_radio_x", &rt_radio_on);
+		int rt_radio_status = wireless_radio_restart_target_status(
+			0, &rt_radio_on);
 
 		if (rt_radio_status != 0) {
 			errno = rt_radio_status;
 			logmessage(LOGNAME,
-				   "DBDC restart aborted: cannot read 2.4GHz radio enable state (status=%d)",
+				   "DBDC restart aborted: cannot resolve 2.4GHz radio restart target (status=%d)",
 				   rt_radio_status);
 			if (stop_8021x_wl() != 0)
 				logmessage(LOGNAME, "DBDC rollback could not stop the 5GHz 802.1X daemon");
@@ -2393,8 +2394,6 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 				logmessage(LOGNAME, "DBDC 5GHz rollback was incomplete");
 			return -rt_radio_status;
 		}
-		if (rt_radio_on)
-			rt_radio_on = is_radio_allowed_rt();
 		if (start_wifi_ap_rt(rt_radio_on) < 0 ||
 		    start_wifi_wds_rt(rt_radio_on) < 0 ||
 		    start_wifi_apcli_rt(rt_radio_on) < 0) {
@@ -2525,12 +2524,13 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
 		int wl_radio_on = 0;
-		int wl_radio_status = wireless_nvram_get_int_status("wl_radio_x", &wl_radio_on);
+		int wl_radio_status = wireless_radio_restart_target_status(
+			1, &wl_radio_on);
 
 		if (wl_radio_status != 0) {
 			errno = wl_radio_status;
 			logmessage(LOGNAME,
-				   "DBDC restart aborted: cannot read 5GHz radio enable state (status=%d)",
+				   "DBDC restart aborted: cannot resolve 5GHz radio restart target (status=%d)",
 				   wl_radio_status);
 			if (stop_8021x_rt() != 0)
 				logmessage(LOGNAME, "DBDC rollback could not stop the 2.4GHz 802.1X daemon");
@@ -2540,8 +2540,6 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 				logmessage(LOGNAME, "DBDC 2.4GHz rollback was incomplete");
 			return -wl_radio_status;
 		}
-		if (wl_radio_on)
-			wl_radio_on = is_radio_allowed_wl();
 		if (start_wifi_ap_wl(wl_radio_on) < 0 ||
 		    start_wifi_wds_wl(wl_radio_on) < 0 ||
 		    start_wifi_apcli_wl(wl_radio_on) < 0) {
