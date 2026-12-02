@@ -1,5 +1,7 @@
 /* Fixed-width PID-to-record offset mapping operations. */
 #include "UDBIndexInternal.h"
+#include "../jfile/JFileInternal.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <limits.h>
@@ -99,13 +101,17 @@ PID_TYPE UDBIndex_posForPid_(UDBIndex *self, PID_TYPE pid)
 	previous_max_pos = self->file->maxPos;
 	entry.pos = 0;
 	JFile_setPosition_(self->file, (long)offset);
+	errno = 0;
 	read_ok = JFile_fread(self->file, (unsigned char *)&entry,
 			      sizeof(UDBIndexEntry), 1) == 1;
 	/* Mapping lookup is observational; do not leak its internal seek. */
 	self->file->pos = previous_file_pos;
 	self->file->maxPos = previous_max_pos;
-	if (!read_ok)
+	if (!read_ok) {
+		/* Cached extent and physical bytes disagree; the index pair is unusable. */
+		JFile_closeAfterPersistenceFailure_(self->file, errno ? errno : EIO);
 		return 0;
+	}
 
 	return entry.pos;
 }

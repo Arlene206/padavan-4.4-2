@@ -1,7 +1,9 @@
 #include "UDB.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
+#include <sys/types.h>
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
@@ -192,6 +194,100 @@ static int test_index_io_queries_close_both_missing_stream_sides(void)
     return 1;
 }
 
+
+static int test_index_short_mapping_read_closes_pair(void)
+{
+    UDB *db = UDB_new();
+    unsigned char saved_index[256];
+    JFile *file;
+    PID_TYPE pid, mapping;
+    off_t original_size, truncate_size;
+    int fd = -1, result = 0;
+    char path[160];
+    int path_len;
+    const char payload[] = "index-map-short-read-keeps-durable-record";
+
+    if (db == NULL)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_index_short_read_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, Datum_FromCString_(payload));
+    if (!UDB_isOpen(db) || pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) || !has_value(db, pid, payload))
+        goto done;
+
+    file = db->index->file;
+    if (file == NULL || file->file == NULL || file->log == NULL)
+        goto done;
+    original_size = (off_t)file->maxPos;
+    if (original_size <= 0 || (size_t)original_size > sizeof(saved_index))
+        goto done;
+    truncate_size = (off_t)pid * (off_t)sizeof(UDBIndexEntry) + 1;
+    if (truncate_size <= 0 || truncate_size >= original_size)
+        goto done;
+
+    fd = open(file->path, O_RDWR);
+    if (fd < 0 ||
+        pread(fd, saved_index, (size_t)original_size, 0) !=
+            (ssize_t)original_size)
+        goto done;
+    if (ftruncate(fd, truncate_size) != 0)
+        goto done;
+
+    /*
+     * Reopen FILE streams to discard stdio input state, then restore only the
+     * cached extent. The physical PID slot is deliberately one byte short.
+     */
+    JFile_close(file);
+    JFile_open(file);
+    if (file->file == NULL || file->log == NULL)
+        goto restore;
+    file->maxPos = (long)original_size;
+
+    errno = 0;
+    mapping = UDBIndex_posForPid_(db->index, pid);
+    if (mapping != 0 || file->file != NULL || file->log != NULL ||
+        errno != EIO) {
+        fprintf(stderr, "short PID mapping read did not close the index pair\\n");
+        goto restore;
+    }
+
+restore:
+    /* Restore the test fixture before asking UDB recovery to reopen it. */
+    if (pwrite(fd, saved_index, (size_t)original_size, 0) !=
+            (ssize_t)original_size ||
+        ftruncate(fd, original_size) != 0 || fsync(fd) != 0)
+        goto done;
+    close(fd);
+    fd = -1;
+
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !has_value(db, pid, payload)) {
+        fprintf(stderr, "short PID mapping read damaged committed data\\n");
+        goto done;
+    }
+    result = 1;
+
+done:
+    if (fd >= 0)
+        close(fd);
+    UDB_delete(db);
+    UDB_free(db);
+    return result;
+}
+
 int main(void)
 {
     UDB *db = UDB_new();
@@ -214,6 +310,10 @@ int main(void)
         goto done;
     if (!test_index_io_queries_close_both_missing_stream_sides()) {
         fprintf(stderr, "index I/O APIs left an incomplete persistence pair open\\n");
+        goto done;
+    }
+    if (!test_index_short_mapping_read_closes_pair()) {
+        fprintf(stderr, "short index mapping read did not close the persistence pair\\n");
         goto done;
     }
     UDB_delete(db);
