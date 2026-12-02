@@ -722,6 +722,10 @@ checks = {
         '#include "UDBRecordsInternal.h"',
         "UDBRecords_recordAtKnownPosition_(self->records, pos)",
         "PID-index offsets are trusted internal mappings; keep lookup O(1).",
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBWrite.c": [
+        '#include "UDBRecordsInternal.h"',
+        "UDBRecords_recordAtKnownPosition_(self->records, old_pos)",
+    ],
         "UDBRecord *UDB_recordAtPid_(UDB *self, PID_TYPE pid)",
         "Datum UDB_at_(UDB *self, PID_TYPE pid)",
         "UDBRecord_pid(record) != pid",
@@ -3539,6 +3543,12 @@ if "UDBRecords_recordAtKnownPosition_" in records_public_header or \
 if "UDBRecords_recordAtKnownPosition_(self->records, pos)" not in udb_read_source or \
    "UDBRecords_recordAtPos_(self->records, pos)" in udb_read_source:
     raise SystemExit("PID-index lookup must retain the O(1) trusted position path")
+udb_write_source = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBWrite.c"
+).read_text()
+if udb_write_source.count("UDBRecords_recordAtKnownPosition_(self->records, old_pos)") != 2 or \
+   "UDBRecords_recordAtPos_(self->records, old_pos)" in udb_write_source:
+    raise SystemExit("PID-indexed update lookups must retain the O(1) trusted position path")
 if record_read_source.count("UDBRecord_payloadFitsFile_(") != 4:
     raise SystemExit("UDB record extents are not centralized")
 

@@ -1,5 +1,6 @@
 /* UDB append, replacement, and removal operations. */
 #include "UDBInternal.h"
+#include "UDBRecordsInternal.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -122,7 +123,7 @@ void UDB_at_put_(UDB *self, PID_TYPE pid, Datum d)
 			UDB_close(self);
 		return;
 	}
-	old_record = UDBRecords_recordAtPos_(self->records, old_pos);
+	old_record = UDBRecords_recordAtKnownPosition_(self->records, old_pos);
 	if (NULL == old_record || UDBRecord_isEmpty(old_record) ||
 		UDBRecord_pid(old_record) != pid) {
 		UDB_close(self);
@@ -136,7 +137,7 @@ void UDB_at_put_(UDB *self, PID_TYPE pid, Datum d)
 	}
 
 	/* The index now points at the new row; retire the superseded row as a hole. */
-	old_record = UDBRecords_recordAtPos_(self->records, old_pos);
+	old_record = UDBRecords_recordAtKnownPosition_(self->records, old_pos);
 	if (NULL == old_record || UDBRecord_isEmpty(old_record) ||
 		UDBRecord_pid(old_record) != pid ||
 		!UDBRecords_removeRecord_(self->records, old_record)) {
