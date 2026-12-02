@@ -12,6 +12,9 @@ search_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBSearch.c").re
 links_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBRecordLinks.c").read_text(encoding="utf-8")
 cmake_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/CMakeLists.txt").read_text(encoding="utf-8")
 oom_test_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/skipdb_lazy_record_oom.c").read_text(encoding="utf-8")
+prefix_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBPrefix.c").read_text(encoding="utf-8")
+prefix_header = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDB.h").read_text(encoding="utf-8")
+prefix_test_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/skipdb_prefix.c").read_text(encoding="utf-8")
 assert "skipdb_lazy_record_oom_test" in cmake_source
 assert 'LINK_FLAGS "-Wl,--wrap=calloc"' in cmake_source
 assert "fail_next_record_allocation" in oom_test_source
@@ -22,6 +25,19 @@ assert "next-record allocation failure did not preserve ENOMEM" in oom_test_sour
 assert "first/next record allocation failures close the database" in oom_test_source
 assert "record_key_is(record, \"alpha\")" in oom_test_source
 assert "record = SkipDBCursor_first(cursor);" in oom_test_source
+
+# Datum has no CString/binary discriminator; raw byte-prefix APIs must retain
+# every byte, including a trailing NUL, while legacy entry points stay stable.
+assert "SkipDB_list_first_bytes" in prefix_header
+assert "SkipDB_list_next_bytes" in prefix_header
+assert "SkipDB_list_prefix_bytes" in prefix_header
+assert "strip_cstring_terminator && prefix.data[prefix_len - 1] == 0" in prefix_source
+assert "SkipDB_list_firstWithPolicy_(self, k, pcur, 0)" in prefix_source
+assert "SkipDB_list_nextWithPolicy_(self, k, cursor, 0)" in prefix_source
+assert "SkipDB_list_prefixWithPolicy_(self, k, ctx, callback, 0)" in prefix_source
+assert "binary prefix with trailing NUL cursor boundary mismatch" in prefix_test_source
+assert "binary prefix with trailing NUL callback boundary mismatch" in prefix_test_source
+assert "add_test(NAME skipdb_prefix_test COMMAND skipdb_prefix_test)" in cmake_source
 assert "SkipDB_isOpen(db)" in oom_test_source
 
 record_alloc_start = search_source.index("record = SkipDBRecord_newWithDB_(self);")

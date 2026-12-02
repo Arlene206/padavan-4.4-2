@@ -12,6 +12,14 @@ typedef struct {
     int failed;
 } PrefixCapture;
 
+typedef struct {
+    const unsigned char *const *expected;
+    size_t expected_count;
+    size_t key_size;
+    size_t seen;
+    int failed;
+} PrefixBytesCapture;
+
 static int record_has_key(SkipDBRecord *record, const char *expected)
 {
     Datum key;
@@ -23,6 +31,74 @@ static int record_has_key(SkipDBRecord *record, const char *expected)
     length = strlen(expected) + 1;
     return key.data != NULL && key.size == length &&
         memcmp(key.data, expected, length) == 0;
+}
+
+static int record_has_bytes(SkipDBRecord *record,
+    const unsigned char *expected, size_t expected_size)
+{
+    Datum key;
+
+    if (NULL == record || NULL == expected)
+        return 0;
+    key = SkipDBRecord_keyDatum(record);
+    return key.data != NULL && key.size == expected_size &&
+        memcmp(key.data, expected, expected_size) == 0;
+}
+
+static void capture_prefix_bytes_record(SkipDB *db, SkipDBRecord *record,
+    void *context)
+{
+    PrefixBytesCapture *capture = (PrefixBytesCapture *)context;
+
+    (void)db;
+    if (NULL == capture || capture->failed)
+        return;
+    if (capture->seen >= capture->expected_count ||
+        !record_has_bytes(record, capture->expected[capture->seen],
+            capture->key_size)) {
+        capture->failed = 1;
+        return;
+    }
+    capture->seen++;
+}
+
+static int cursor_matches_bytes(SkipDB *db, Datum prefix,
+    const unsigned char *const *expected, size_t expected_count,
+    size_t key_size)
+{
+    SkipDBCursor *cursor = NULL;
+    SkipDBRecord *record = SkipDB_list_first_bytes(db, prefix, &cursor);
+    size_t i;
+    int matches;
+
+    if (NULL == cursor)
+        return 0;
+    for (i = 0; i < expected_count; ++i) {
+        if (!record_has_bytes(record, expected[i], key_size)) {
+            SkipDBCursor_release(cursor);
+            return 0;
+        }
+        record = SkipDB_list_next_bytes(db, prefix, cursor);
+    }
+    matches = record == NULL;
+    SkipDBCursor_release(cursor);
+    return matches;
+}
+
+static int callback_matches_bytes(SkipDB *db, Datum prefix,
+    const unsigned char *const *expected, size_t expected_count,
+    size_t key_size)
+{
+    PrefixBytesCapture capture;
+
+    capture.expected = expected;
+    capture.expected_count = expected_count;
+    capture.key_size = key_size;
+    capture.seen = 0;
+    capture.failed = 0;
+    SkipDB_list_prefix_bytes(db, prefix, &capture,
+        capture_prefix_bytes_record);
+    return !capture.failed && capture.seen == expected_count;
 }
 
 static void capture_prefix_record(SkipDB *db, SkipDBRecord *record, void *context)
@@ -98,12 +174,20 @@ int main(void)
     static const char *const inserted_keys[] = {
         "alpha", "alpine", "beta", "al", "alphabet", "albatross", "gamma", "apple"
     };
+    static unsigned char binary_key_one[] = { 'a', 0, 'x' };
+    static unsigned char binary_key_two[] = { 'a', 0, 'y' };
+    static unsigned char binary_neighbor_key[] = { 'a', 'b', 'x' };
+    static const unsigned char *const binary_expected[] = {
+        binary_key_one, binary_key_two
+    };
+    unsigned char binary_prefix_data[] = { 'a', 0 };
     unsigned char byte_prefix_data[] = { 'a', 'l' };
     SkipDB *db = NULL;
     SkipDBCursor *cursor = NULL;
     SkipDBRecord *record;
     Datum prefix = Datum_FromCString_("al");
     Datum byte_prefix = Datum_FromData_length_(byte_prefix_data, sizeof(byte_prefix_data));
+    Datum binary_zero_prefix = Datum_FromData_length_(binary_prefix_data, sizeof(binary_prefix_data));
     Datum empty_prefix = Datum_FromCString_("");
     Datum missing_prefix = Datum_FromCString_("zz");
     char path[128];
@@ -166,6 +250,38 @@ int main(void)
     if (!callback_matches(db, empty_prefix, all_keys,
         sizeof(all_keys) / sizeof(all_keys[0]))) {
         result = fail("empty-string prefix did not scan all records");
+        goto done;
+    }
+
+    /* A length-delimited binary prefix ending in NUL must retain that byte. */
+    SkipDB_beginTransaction(db);
+    if (!SkipDB_at_put_(db,
+            Datum_FromData_length_(binary_key_one, sizeof(binary_key_one)),
+            Datum_FromCString_("binary-x")) ||
+        !SkipDB_at_put_(db,
+            Datum_FromData_length_(binary_key_two, sizeof(binary_key_two)),
+            Datum_FromCString_("binary-y")) ||
+        !SkipDB_at_put_(db,
+            Datum_FromData_length_(binary_neighbor_key, sizeof(binary_neighbor_key)),
+            Datum_FromCString_("neighbor"))) {
+        result = fail("binary key fixture insertion failed");
+        goto done;
+    }
+    SkipDB_commitTransaction(db);
+    if (!SkipDB_isOpen(db) || SkipDB_count(db) != 11) {
+        result = fail("binary key fixture commit/count failed");
+        goto done;
+    }
+    if (!cursor_matches_bytes(db, binary_zero_prefix, binary_expected,
+        sizeof(binary_expected) / sizeof(binary_expected[0]),
+        sizeof(binary_key_one))) {
+        result = fail("binary prefix with trailing NUL cursor boundary mismatch");
+        goto done;
+    }
+    if (!callback_matches_bytes(db, binary_zero_prefix, binary_expected,
+        sizeof(binary_expected) / sizeof(binary_expected[0]),
+        sizeof(binary_key_one))) {
+        result = fail("binary prefix with trailing NUL callback boundary mismatch");
         goto done;
     }
 

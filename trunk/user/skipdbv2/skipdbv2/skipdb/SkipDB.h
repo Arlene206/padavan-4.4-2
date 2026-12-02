@@ -170,6 +170,15 @@ SKIPDB_API SkipDBRecord *SkipDB_list_first(SkipDB *self, Datum key, SkipDBCursor
 SKIPDB_API SkipDBRecord *SkipDB_list_next(SkipDB *self, Datum key, SkipDBCursor *cursor);
 SKIPDB_API void SkipDB_list_prefix(SkipDB* self, Datum k, void* ctx, skipdb_list_callback callback);
 
+/*
+ * The legacy methods above treat a final NUL as a CString terminator.
+ * Use these byte-span variants when a binary prefix may itself end in NUL;
+ * they compare the full Datum.size bytes.
+ */
+SKIPDB_API SkipDBRecord *SkipDB_list_first_bytes(SkipDB *self, Datum key, SkipDBCursor **cursor);
+SKIPDB_API SkipDBRecord *SkipDB_list_next_bytes(SkipDB *self, Datum key, SkipDBCursor *cursor);
+SKIPDB_API void SkipDB_list_prefix_bytes(SkipDB *self, Datum k, void *ctx, skipdb_list_callback callback);
+
 #ifdef __cplusplus
 }
 #endif

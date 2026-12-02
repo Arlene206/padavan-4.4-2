@@ -3,15 +3,20 @@
 #include <stdio.h>
 #include <string.h>
 
-static int SkipDB_keyHasPrefix_(Datum key, Datum prefix)
+static int SkipDB_keyHasPrefix_(Datum key, Datum prefix,
+					int strip_cstring_terminator)
 {
 	size_t prefix_len;
 	if (prefix.size == 0 || NULL == prefix.data)
 		return 0;
 
-	/* CString datums include NUL; byte datums use their complete span. */
+	/*
+	 * Datum has only a pointer and a byte count; it carries no string/binary
+	 * tag. The legacy API opts into CString compatibility, while the _bytes
+	 * API always compares the complete length-delimited span.
+	 */
 	prefix_len = prefix.size;
-	if (prefix.data[prefix.size - 1] == 0)
+	if (strip_cstring_terminator && prefix.data[prefix_len - 1] == 0)
 		prefix_len--;
 
 	if (key.size < prefix_len)
@@ -20,8 +25,9 @@ static int SkipDB_keyHasPrefix_(Datum key, Datum prefix)
 		(key.data != NULL && memcmp(key.data, prefix.data, prefix_len) == 0);
 }
 
-void SkipDB_list_prefix(SkipDB *self, Datum k, void *ctx,
-                        skipdb_list_callback callback)
+static void SkipDB_list_prefixWithPolicy_(SkipDB *self, Datum k, void *ctx,
+						 skipdb_list_callback callback,
+						 int strip_cstring_terminator)
 {
 	SkipDBCursor *cursor;
 	SkipDBRecord *record;
@@ -48,7 +54,7 @@ void SkipDB_list_prefix(SkipDB *self, Datum k, void *ctx,
 			break;
 		}
 		key = SkipDBRecord_keyDatum(record);
-		if (!SkipDB_keyHasPrefix_(key, k))
+		if (!SkipDB_keyHasPrefix_(key, k, strip_cstring_terminator))
 			break;
 		callback(self, record, ctx);
 		record = SkipDBCursor_next(cursor);
@@ -56,7 +62,21 @@ void SkipDB_list_prefix(SkipDB *self, Datum k, void *ctx,
 	SkipDBCursor_release(cursor);
 }
 
-SkipDBRecord *SkipDB_list_next(SkipDB *self, Datum k, SkipDBCursor *cursor)
+void SkipDB_list_prefix(SkipDB *self, Datum k, void *ctx,
+				skipdb_list_callback callback)
+{
+	SkipDB_list_prefixWithPolicy_(self, k, ctx, callback, 1);
+}
+
+void SkipDB_list_prefix_bytes(SkipDB *self, Datum k, void *ctx,
+				      skipdb_list_callback callback)
+{
+	SkipDB_list_prefixWithPolicy_(self, k, ctx, callback, 0);
+}
+
+static SkipDBRecord *SkipDB_list_nextWithPolicy_(SkipDB *self, Datum k,
+						  SkipDBCursor *cursor,
+						  int strip_cstring_terminator)
 {
 	SkipDBRecord *record;
 	Datum key;
@@ -66,13 +86,25 @@ SkipDBRecord *SkipDB_list_next(SkipDB *self, Datum k, SkipDBCursor *cursor)
 	record = SkipDBCursor_next(cursor);
 	if (record) {
 		key = SkipDBRecord_keyDatum(record);
-		if (!SkipDB_keyHasPrefix_(key, k))
+		if (!SkipDB_keyHasPrefix_(key, k, strip_cstring_terminator))
 			return NULL;
 	}
 	return record;
 }
 
-SkipDBRecord *SkipDB_list_first(SkipDB *self, Datum k, SkipDBCursor **pcur)
+SkipDBRecord *SkipDB_list_next(SkipDB *self, Datum k, SkipDBCursor *cursor)
+{
+	return SkipDB_list_nextWithPolicy_(self, k, cursor, 1);
+}
+
+SkipDBRecord *SkipDB_list_next_bytes(SkipDB *self, Datum k, SkipDBCursor *cursor)
+{
+	return SkipDB_list_nextWithPolicy_(self, k, cursor, 0);
+}
+
+static SkipDBRecord *SkipDB_list_firstWithPolicy_(SkipDB *self, Datum k,
+						   SkipDBCursor **pcur,
+						   int strip_cstring_terminator)
 {
 	SkipDBCursor *cursor;
 	SkipDBRecord *record;
@@ -90,7 +122,19 @@ SkipDBRecord *SkipDB_list_first(SkipDB *self, Datum k, SkipDBCursor **pcur)
 	if (NULL == record)
 		return NULL;
 	key = SkipDBRecord_keyDatum(record);
-	if (SkipDB_keyHasPrefix_(key, k))
+	if (SkipDB_keyHasPrefix_(key, k, strip_cstring_terminator))
 		return record;
-	return SkipDB_list_next(self, k, cursor);
+	return SkipDB_list_nextWithPolicy_(self, k, cursor,
+						   strip_cstring_terminator);
+}
+
+SkipDBRecord *SkipDB_list_first(SkipDB *self, Datum k, SkipDBCursor **pcur)
+{
+	return SkipDB_list_firstWithPolicy_(self, k, pcur, 1);
+}
+
+SkipDBRecord *SkipDB_list_first_bytes(SkipDB *self, Datum k,
+					      SkipDBCursor **pcur)
+{
+	return SkipDB_list_firstWithPolicy_(self, k, pcur, 0);
 }

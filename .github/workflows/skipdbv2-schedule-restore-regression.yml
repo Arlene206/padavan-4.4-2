@@ -10,6 +10,9 @@ on:
       - "trunk/user/skipdbv2/skipdbv2/mgr/skipd_scheduler.c"
       - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBSearch.c"
       - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBRecordLinks.c"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDB.h"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBPrefix.c"
+      - "trunk/user/skipdbv2/skipdbv2/tests/skipdb_prefix.c"
       - "trunk/user/skipdbv2/skipdbv2/CMakeLists.txt"
       - "trunk/user/skipdbv2/skipdbv2/tests/skipdb_lazy_record_oom.c"
   pull_request:
@@ -21,6 +24,9 @@ on:
       - "trunk/user/skipdbv2/skipdbv2/mgr/skipd_scheduler.c"
       - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBSearch.c"
       - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBRecordLinks.c"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDB.h"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBPrefix.c"
+      - "trunk/user/skipdbv2/skipdbv2/tests/skipdb_prefix.c"
       - "trunk/user/skipdbv2/skipdbv2/CMakeLists.txt"
       - "trunk/user/skipdbv2/skipdbv2/tests/skipdb_lazy_record_oom.c"
   workflow_dispatch:
