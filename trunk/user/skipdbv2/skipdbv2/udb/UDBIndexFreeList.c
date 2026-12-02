@@ -218,8 +218,13 @@ PID_TYPE UDBIndex_allocPid(UDBIndex *self)
 int UDBIndex_isReservedPid_(UDBIndex *self, PID_TYPE pid)
 {
 	if (!UDBIndex_hasFile_(self) || !UDBIndex_hasReservation_(self, pid) ||
-		UDBIndex_posForPid_(self, pid) != 0 ||
-		(ferror(self->file->file) || feof(self->file->file)))
+		UDBIndex_posForPid_(self, pid) != 0 || ferror(self->file->file))
 		return 0;
+	/*
+	 * A fresh PID may be represented only in the journal until commit. Do not
+	 * treat that expected data-file EOF as a damaged existing mapping.
+	 */
+	if (feof(self->file->file))
+		clearerr(self->file->file);
 	return 1;
 }

@@ -131,7 +131,7 @@ checks = {
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBIndexFreeList.c": [
         "if (ferror(self->file->file) || feof(self->file->file))",
-        "(ferror(self->file->file) || feof(self->file->file))",
+        "A fresh PID may be represented only in the journal until commit.",
         "static int UDBIndex_pidListsHaveValidStorage_(UDBIndex *self)",
         "List_hasValidStorage_(self->holes)",
         "List_hasValidStorage_(self->reserved)",
@@ -156,7 +156,8 @@ checks = {
         "UDBIndex_removeHole_(self, pid);",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBIndexMap.c": [
-        "if (ferror(self->file->file) || feof(self->file->file))",
+        "A newly reserved slot can extend the logical journaled length",
+        "if (ferror(self->file->file))",
         "static int UDBIndex_prepareReleaseHole_(UDBIndex *self, PID_TYPE pid)",
         "!List_hasValidStorage_(holes)",
         "List_indexOf_(holes, (void *)pid)",

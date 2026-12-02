@@ -92,7 +92,12 @@ int UDBIndex_setPos_forPid_(UDBIndex *self, PID_TYPE pos, PID_TYPE pid)
 		return 0;
 
 	old_pos = UDBIndex_posForPid_(self, pid);
-	if (ferror(self->file->file) || feof(self->file->file))
+	/*
+	 * A newly reserved slot can extend the logical journaled length before
+	 * its entry reaches the data file. EOF therefore means "not mapped yet"
+	 * for this transaction-owned PID; hard read errors remain fatal.
+	 */
+	if (ferror(self->file->file))
 		return 0;
 	was_reserved = UDBIndex_hasReservation_(self, pid);
 	/* Never manufacture mappings or free PIDs from an arbitrary unmapped slot. */
