@@ -3,7 +3,7 @@
 - Public header/data/cursor APIs validate persisted physical boundaries; public and private data readers reject tombstones and clear stale payload buffers.
 - Public free-list lookup validates mutable `firstEmptyPos`; compaction validates once per bounded slice. Destructive UDB truncation now requires an exact boundary, an all-empty discarded suffix, no dangling free-list hint, and a clean journal; PID-index reads remain O(1).
 - Exact `1cd7433`: SkipDBv2 full build + CTest 59/59 PASS; AI handoff, NVRAM, Process, 802.1x and MiniUPnP checks PASS. XY-C1 host-only PASS; firmware build/TRX/artifact steps skipped, so no L3 claim. L4 NOT VERIFIED.
-- UDB tail-truncation and relocation guards are committed; checker count is 9 and exact `28c757b` SkipDBv2 build + CTest 59/59 PASS. Relocation precondition ordering now preserves geometry-check coverage and awaits revalidation.
+- UDB tail-truncation, relocation journal gate and geometry ordering are validated on exact `9715711` with SkipDBv2 build + CTest 59/59 PASS. Tombstone-source rejection added; exact revalidation pending.
 
 ---
 

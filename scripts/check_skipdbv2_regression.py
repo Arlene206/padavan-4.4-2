@@ -745,6 +745,9 @@ checks = {
         "static int test_record_move_requires_journal(void)",
         "record move wrote outside a durable journal transaction",
         "rejected unjournaled move changed source or destination",
+        "static int test_record_move_rejects_empty_source(void)",
+        "record move accepted an empty source row",
+        "empty-source move rejection did not survive recovery",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDB.c": [
         "PID_TYPE UDB_nextPid(UDB *self)",
@@ -831,6 +834,7 @@ checks = {
         "if (corrupt_chain)",
         "JFile_close(file);",
         "int UDBRecord_headerAtBoundary_(JFile *file, PID_TYPE targetPos,",
+        "self->header.tag != RECORD_TAG_NORMAL",
         "JFile_needsSync(self->file)",
         "int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)",
         "UDBRecordHeader old_header, destination_header;",
@@ -3915,12 +3919,13 @@ move_body = (
     if move_start >= 0 and move_end > move_start else ""
 )
 destination_validation = move_body.find("if (!UDBRecord_isEmpty(&destination)")
+source_is_live = move_body.find("self->header.tag != RECORD_TAG_NORMAL")
 journal_precondition = move_body.find("if (!JFile_needsSync(self->file))")
 buffer_mutation = move_body.find("ba = UDBRecord_data(self)")
 if (
-    not move_body or destination_validation < 0 or journal_precondition < 0 or
-    buffer_mutation < 0 or
-    not destination_validation < journal_precondition < buffer_mutation
+    not move_body or destination_validation < 0 or source_is_live < 0 or
+    journal_precondition < 0 or buffer_mutation < 0 or
+    not destination_validation < source_is_live < journal_precondition < buffer_mutation
 ):
     raise SystemExit(
         "UDB relocation must validate physical geometry before its journal gate and buffer mutation"

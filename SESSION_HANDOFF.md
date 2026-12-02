@@ -2,20 +2,19 @@
 
 ## Current repository state
 
-- Parent main for the active record-relocation precondition ordering: `28c757b862409ef3a341a64ed9804a77b108a09d`.
+- Parent main for the active live-source relocation guard: `971571138f88a9ebafcbe0540ab49ca37a3a3e50`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- UDB tail truncation checks physical boundaries, empty suffix rows, persisted free-list pointer safety and a clean journal. Low-level record relocation rejects clean-journal writes.
-- Exact `28c757b`: SkipDBv2 #46832793330 PASS — integration source contracts, Configure, all targets, and CTest 59/59. AI handoff #46832793169, 802.1x #46832793339 and MiniUPnP select/NFQUEUE/UDP #46832793176/#46832793298/#46832793360 PASS.
-- Exact predecessor `90157f2`: SkipDBv2 #46832613312 FAILED before Configure; the source checker still expected 8 stream-readiness occurrences after the truncate helper added the ninth. Checker count was corrected in `28c757b`, and the exact-head SkipDBv2 run then passed.
-- Review found the move helper's journal gate was initially placed in its argument check, causing invalid geometry cases to short-circuit before existing boundary/extent regressions. The gate now follows physical source/destination validation but remains before buffer mutation or journal writes; a source-order checker contract enforces this.
-- L3/L4 remain NOT VERIFIED. L3 requires same-SHA firmware Build + TRX + artifact PASS; L4 requires hardware/router verification.
+- UDB truncation validates exact record boundaries, empty discarded suffixes, persisted free-list pointer safety and clean-journal state. Record relocation validates source/destination geometry, requires a live source, and requires a prepared journal before payload copying.
+- Exact `9715711`: SkipDBv2 #46833090118 PASS — XY-C1 source integration contracts, Configure, full build, and CTest 59/59. NVRAM transaction boundary #46833090151 PASS. AI handoff #46833090050, Process #46833090267, 802.1x #46833090071 and MiniUPnP select/NFQUEUE/UDP #46833090261/#46833090159/#46833090062 PASS.
+- Exact `9715711` XY-C1 firmware job #46833090041 remained in cross-build at last poll; TRX verification and artifact upload were still pending. L3 is NOT VERIFIED until all three pass on one SHA; hardware/router L4 remains NOT VERIFIED.
+- Current audit found the low-level relocation helper could copy an already-empty source row into an earlier hole if a caller supplied a dirty journal. Compaction never does this; the helper now rejects tombstoned sources as well as clean-journal calls, with a recovery regression.
 
-## Active task — verify record-relocation guard ordering
+## Active task — validate live-source relocation guard
 
-1. Require exact-head SkipDBv2 source check, Configure, full build and CTest 59/59.
-2. Ensure existing malformed-offset, live-destination, forward-move and residual-fragment cases still exercise geometry validation, while a valid clean-journal relocation remains rejected.
-3. Check compaction's journal-before-copy order and ensure no runtime PID-index path became linear.
-4. Continue other bounded public UDB API audits; record actual same-SHA CI results and keep L3/L4 unverified absent required evidence.
+1. Require exact-head SkipDBv2 source checks, Configure, full build and CTest 59/59.
+2. Confirm valid compaction moves still pass, while empty-source, forward, undersized-residual, malformed-offset and clean-journal moves reject without data changes.
+3. Poll exact-SHA XY-C1 through Build, TRX and artifact upload; keep L3/L4 unverified until fully evidenced.
+4. Continue bounded public UDB mutator review without weakening O(1) PID-index lookups.
 
 ## Cross-session execution mandate
 

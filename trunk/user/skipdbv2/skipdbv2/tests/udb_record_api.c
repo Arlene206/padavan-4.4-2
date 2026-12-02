@@ -217,6 +217,127 @@ done:
     return result;
 }
 
+static int test_record_move_rejects_empty_source(void)
+{
+    UDB *db = UDB_new();
+    UDBRecord *source = NULL;
+    UDBRecord *clone = NULL;
+    UDBRecord *destination = NULL;
+    PID_TYPE destination_pid = 0;
+    PID_TYPE source_pid = 0;
+    PID_TYPE destination_pos = 0;
+    PID_TYPE source_pos = 0;
+    size_t log_before;
+    char path[128];
+    int path_len;
+    int result = 0;
+
+    if (NULL == db) {
+        fprintf(stderr, "UDB_new failed for empty-source move test\n");
+        return 0;
+    }
+    path_len = snprintf(path, sizeof(path), "udb_move_empty_source_test_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path)) {
+        fprintf(stderr, "unable to construct empty-source move test path\n");
+        goto done;
+    }
+
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db)) {
+        fprintf(stderr, "empty-source move database did not open\n");
+        goto done;
+    }
+
+    UDB_beginTransaction(db);
+    destination_pid = UDB_put_(db,
+        Datum_FromCString_("large-empty-destination-payload-for-move"));
+    if (destination_pid == 0 || !UDB_isOpen(db)) {
+        fprintf(stderr, "empty-source move destination fixture failed\n");
+        goto done;
+    }
+    destination_pos = UDBRecord_pos(db->records->record);
+    source_pid = UDB_put_(db, Datum_FromCString_("tiny"));
+    if (source_pid == 0 || !UDB_isOpen(db)) {
+        fprintf(stderr, "empty-source move source fixture failed\n");
+        goto done;
+    }
+    source_pos = UDBRecord_pos(db->records->record);
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) || source_pos <= destination_pos) {
+        fprintf(stderr, "empty-source move fixtures did not commit in physical order\n");
+        goto done;
+    }
+
+    UDB_beginTransaction(db);
+    UDB_removeAt_(db, destination_pid);
+    UDB_removeAt_(db, source_pid);
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) ||
+        UDBRecords_firstEmptyRecordPos(db->records) != destination_pos) {
+        fprintf(stderr, "empty-source move rows were not published as free extents\n");
+        goto done;
+    }
+
+    source = UDBRecords_recordAtPos_(db->records, source_pos);
+    if (NULL == source || !UDBRecord_isEmpty(source)) {
+        fprintf(stderr, "empty-source move source tombstone is unavailable\n");
+        goto done;
+    }
+    clone = UDBRecord_clone(source);
+    if (NULL == clone) {
+        fprintf(stderr, "empty-source move source clone failed\n");
+        goto done;
+    }
+
+    UDB_beginTransaction(db);
+    if (!db->withinTransaction ||
+        !UDBRecords_firstEmptyRecordPos_(db->records, source_pos)) {
+        fprintf(stderr, "empty-source move could not prepare journal metadata\n");
+        goto done;
+    }
+    log_before = JFile_logSize(db->records->file);
+    if (log_before == 0 || UDBRecord_moveToPos_(clone, destination_pos) ||
+        JFile_logSize(db->records->file) != log_before || !UDB_isOpen(db)) {
+        fprintf(stderr, "record move accepted an empty source row\n");
+        goto done;
+    }
+
+    destination = UDBRecords_recordAtPos_(db->records, destination_pos);
+    if (NULL == destination || !UDBRecord_isEmpty(destination) ||
+        !UDB_isOpen(db)) {
+        fprintf(stderr, "empty-source move changed its destination hole\n");
+        goto done;
+    }
+    source = UDBRecords_recordAtPos_(db->records, source_pos);
+    if (NULL == source || !UDBRecord_isEmpty(source) || !UDB_isOpen(db)) {
+        fprintf(stderr, "empty-source move changed its source tombstone\n");
+        goto done;
+    }
+
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db) ||
+        UDBRecords_firstEmptyRecordPos(db->records) != destination_pos ||
+        UDB_at_(db, destination_pid).data != NULL ||
+        UDB_at_(db, source_pid).data != NULL) {
+        fprintf(stderr, "empty-source move rejection did not survive recovery\n");
+        goto done;
+    }
+
+    result = 1;
+    puts("udb record move empty-source guard passed");
+
+done:
+    if (clone)
+        UDBRecord_free(clone);
+    UDB_delete(db);
+    UDB_free(db);
+    return result;
+}
+
 int main(void)
 {
     UDB empty_db = {0};
@@ -353,6 +474,9 @@ int main(void)
         goto done;
 
     if (!test_record_move_requires_journal())
+        goto done;
+
+    if (!test_record_move_rejects_empty_source())
         goto done;
 
     result = EXIT_SUCCESS;

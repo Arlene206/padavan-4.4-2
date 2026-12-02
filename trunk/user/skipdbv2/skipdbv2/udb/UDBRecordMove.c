@@ -121,7 +121,8 @@ int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)
     if (!UDBRecord_isEmpty(&destination) ||
         destinationTotalSize < totalSize ||
         (destinationTotalSize > totalSize &&
-         destinationTotalSize - totalSize < sizeof(UDBRecordHeader)))
+         destinationTotalSize - totalSize < sizeof(UDBRecordHeader)) ||
+        self->header.tag != RECORD_TAG_NORMAL)
         goto failed;
 
     /*

@@ -1,3 +1,14 @@
+## 2026-12-02 — Reject relocation from a tombstoned UDB record
+
+- Parent main SHA: `971571138f88a9ebafcbe0540ab49ca37a3a3e50`; geometry-before-journal ordering committed as `971571138f88a9ebafcbe0540ab49ca37a3a3e50`.
+- The low-level compaction copy stage validated source boundary and destination hole capacity, but did not require the source header tag to be NORMAL. A direct caller with a pending journal could copy an EMPTY tombstone over another hole.
+- Added a live-source requirement after destination geometry validation and before the journal gate/buffer read. Compaction already skips empty rows and remains compatible.
+- Added a regression with a larger destination hole and a later tombstoned source. It prepares metadata in the journal, confirms the helper rejects without extra journal bytes or physical changes, then closes/reopens to verify the uncommitted metadata is discarded and both PIDs remain absent.
+- Exact `9715711` SkipDBv2 #46833090118 PASS (source integration, Configure, full build, CTest 59/59); NVRAM #46833090151 PASS; AI handoff #46833090050, Process #46833090267, 802.1x #46833090071 and MiniUPnP select/NFQUEUE/UDP #46833090261/#46833090159/#46833090062 PASS. XY-C1 #46833090041 was still cross-building; TRX/artifact steps pending.
+- This source guard requires exact-head revalidation. L3/L4 are not claimed.
+
+---
+
 ## 2026-12-02 — Preserve UDB relocation geometry checks before journal gating
 
 - Parent main SHA: `28c757b862409ef3a341a64ed9804a77b108a09d`; readiness-count checker fix committed as `28c757b862409ef3a341a64ed9804a77b108a09d`.
