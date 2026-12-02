@@ -1,3 +1,14 @@
+## 2026-12-02 UTC — Bound MTD writes to remaining physical capacity
+
+- Parent main SHA: 6e702be0fcf7ef9ea173fadb5c0039423573f3a6; frozen backup: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- The no-erase path bypasses the erase/rollover loop, which previously contained the only partition-exhaustion check. A no-erase image could therefore attempt writes beyond the remaining physical MTD window.
+- Added overflow-safe capacity accounting for already-written bytes, skipped bad blocks and the next buffered chunk. The guard runs before every MTD write, protecting no-erase mode and reinforcing the erased-write invariant.
+- Extended the existing GNU89/Werror/ASan/UBSan offset test with exact-fit, overrun, skipped-block and SIZE_MAX arithmetic cases; static source checker asserts the guard is wired into mtd_write().
+- Exact MTD #46816275803 on `6e702be0` PASS, including all shell/C regressions and Python checker. Exact AI handoff #46816275633, UDP #46816275585, 802.1x #46816275602, NFQUEUE #46816275581 and select #46816275616 PASS. NVRAM #46815861080 on production SHA `bd76518` PASS; XY-C1 #46815861172 was still building.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Correct Python regex escaping in MTD offset checker
 
 - Parent main SHA: e53832541cc96adcde400a42c4d085ef42c308c2; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.

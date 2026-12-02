@@ -486,6 +486,8 @@ assert "erase_required" in mtd_check_source
 assert "mtd_write_offset_window(" in mtd_write_source
 assert re.search(r"mtd_write_offset_window\(\(size_t\)mtdsize,\s*part_offset,\s*\(size_t\)erasesize", mtd_write_source)
 assert "mtd_write_physical_offset(" in mtd_write_source
+assert "mtd_write_offset_has_capacity(" in mtd_write_source
+assert "next_bytes > partition_capacity - written_bytes - skipped_bad_bytes" in mtd_offset_header
 assert "mtd_block_is_bad(fd, (int)physical_offset)" in mtd_write_source
 assert "mtd_erase_block(fd, (int)physical_offset)" in mtd_write_source
 assert "mtd_replace_jffs2(mtd, fd, (int)physical_offset, jffs2file)" in writer
@@ -504,6 +506,10 @@ for token in (
     "offset beyond partition end was accepted",
     "zero erase size was accepted",
     "physical offset at partition end was accepted",
+    "exact-fit MTD write window was rejected",
+    "write crossing the remaining partition boundary was accepted",
+    "bad-block skips beyond remaining capacity were accepted",
+    "size_t write-capacity overflow was accepted",
 ):
     assert token in mtd_offset_test, "MTD offset regression misses " + token
 assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_write_offset_policy.h"') == 2

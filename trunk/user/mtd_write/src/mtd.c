@@ -879,6 +879,15 @@ resume:
 				e += erasesize;
 			}
 		}
+		if (mtd_write_offset_has_capacity(partition_capacity,
+					 (size_t)w, (size_t)skip_bad_blocks,
+					 (size_t)buflen) < 0) {
+			int saved_errno = errno ? errno : ENOSPC;
+			fprintf(stderr,
+				"Image exceeds remaining MTD partition capacity: %s\n",
+				mtd);
+			return mtd_write_cleanup_failure(close, free, fd, str, saved_errno);
+		}
 		if (!quiet)
 			fprintf(stderr, "\b\b\b[w]");
 

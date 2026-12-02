@@ -35,4 +35,20 @@ mtd_write_physical_offset(size_t partition_size, size_t partition_offset,
     *physical_offset = partition_offset + relative_offset;
     return 0;
 }
+
+/* Ensure current data plus the next chunk cannot exceed the write window. */
+static int
+mtd_write_offset_has_capacity(size_t partition_capacity,
+                              size_t written_bytes,
+                              size_t skipped_bad_bytes,
+                              size_t next_bytes)
+{
+    if (written_bytes > partition_capacity ||
+        skipped_bad_bytes > partition_capacity - written_bytes ||
+        next_bytes > partition_capacity - written_bytes - skipped_bad_bytes) {
+        errno = ENOSPC;
+        return -1;
+    }
+    return 0;
+}
 #endif

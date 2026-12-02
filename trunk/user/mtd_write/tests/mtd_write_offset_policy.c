@@ -59,6 +59,36 @@ int main(void)
     if (mtd_write_physical_offset(0x40000, 0, 0, NULL) != -1 || errno != EINVAL)
         return fail("missing physical-offset output was accepted");
 
+
+    if (mtd_write_offset_has_capacity(0x30000, 0x10000, 0x10000,
+                                      0x10000) != 0)
+        return fail("exact-fit MTD write window was rejected");
+    errno = 0;
+    if (mtd_write_offset_has_capacity(0x30000, 0x10000, 0x10000,
+                                      0x10001) != -1 || errno != ENOSPC)
+        return fail("write crossing the remaining partition boundary was accepted");
+    errno = 0;
+    if (mtd_write_offset_has_capacity(0x30000, 0x30001, 0, 1) != -1 ||
+        errno != ENOSPC)
+        return fail("written bytes beyond partition capacity were accepted");
+    errno = 0;
+    if (mtd_write_offset_has_capacity(0x30000, 0x10000, 0x20001, 0) != -1 ||
+        errno != ENOSPC)
+        return fail("bad-block skips beyond remaining capacity were accepted");
+    errno = 0;
+    if (mtd_write_offset_has_capacity(0x30000, 0x20000, 0x10000, 1) != -1 ||
+        errno != ENOSPC)
+        return fail("next block after skipped bad block exceeded capacity");
+    {
+        size_t maximum = (size_t)-1;
+        if (mtd_write_offset_has_capacity(maximum, maximum - 1, 0, 1) != 0)
+            return fail("non-overflowing exact-fit size_t boundary was rejected");
+        errno = 0;
+        if (mtd_write_offset_has_capacity(maximum, maximum - 1, 0, 2) != -1 ||
+            errno != ENOSPC)
+            return fail("size_t write-capacity overflow was accepted");
+    }
+
     puts("MTD partition-offset mapping regression: PASS");
     return 0;
 }
