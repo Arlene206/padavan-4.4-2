@@ -462,14 +462,14 @@ static int test_records_readiness_closes_incomplete_pair_(int missing_data)
     errno = 0;
     if (UDBRecords_truncate_(db->records, (off_t)sizeof(PID_TYPE)) ||
         file->file != NULL || file->log != NULL || errno != EIO) {
-        fprintf(stderr, "records readiness left a partial stream pair open\\n");
+        fprintf(stderr, "records readiness left a partial stream pair open\n");
         goto done;
     }
 
     UDB_close(db);
     UDB_open(db);
     if (!UDB_isOpen(db) || !has_value(db, pid, payload)) {
-        fprintf(stderr, "records readiness failure damaged committed data\\n");
+        fprintf(stderr, "records readiness failure damaged committed data\n");
         goto done;
     }
     result = 1;
