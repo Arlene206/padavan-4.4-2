@@ -36,6 +36,11 @@ jobs:
       - name: Verify persisted scheduler restore failure propagation
         run: python3 scripts/check_skipdbv2_schedule_restore.py
 
+      - name: Install libev development headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libev-dev
+
       - name: Configure SkipDBv2
         run: |
           cmake -S trunk/user/skipdbv2/skipdbv2 -B build/skipdbv2 \
