@@ -1,3 +1,10 @@
+## 2026-12-02 — Canonical removable block-device aliases in safe-eject inventory
+
+- Safe-eject mount and raw-swap matching now share canonical `sd*` / `mmcblk*` validation; zero and leading-zero partition aliases fail closed. Regression covers both families.
+- Exact USB storage, AP/router mode, HTTPD, Process inventory and NVRAM audits on `014f40f` PASS. XY-C1 Build is IN_PROGRESS; TRX/artifact are pending, so L3 is not claimed.
+
+---
+
 ## 2026-12-02 — Validate automatic filesystem-check selector values
 
 - `automount.sh` uses checked NVRAM reads when an applicable checker is present; backend read errors abort before filesystem repair or mount, while a missing key preserves legacy empty/default-on semantics. Strict validation accepts only empty, `0`, or `1`; malformed values (`2`, `-1`, `yes`, `01`) return 22 and fail closed.

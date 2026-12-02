@@ -1,3 +1,10 @@
+## 2026-12-02 — Canonical removable block-device aliases in safe-eject inventory
+
+- Production SHA `014f40fbf216ac80a1cb5211c993aa7b2e868aab` now applies the shared canonical sd/mmcblk name validator to physical-eject disk/partition and raw-swap matching. Zero and leading-zero partition aliases are rejected; regression coverage includes both naming families.
+- Exact USB storage #46873198377, AP/router mode #46873198354, HTTPD #46873198627, Process inventory #46873198412 and NVRAM audit #46873198669 PASS. Exact XY-C1 #46873198596 remains IN_PROGRESS at Build; TRX/artifact pending, so L3 is not claimed. Physical L4 remains unverified.
+
+---
+
 ## 2026-12-02 — Reject malformed automatic filesystem-check selectors and repair exact-source CI
 
 - Parent main: `905ef015d05bb808f44ea6f0fb15c6b320d5b762`; strict selector source commit: `ef020e0795cbde25533244ed0aa7249f182e03f7`.

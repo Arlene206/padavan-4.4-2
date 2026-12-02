@@ -2,22 +2,22 @@
 
 ## Current repository state
 
-- Latest production/source SHA before this documentation-only checkpoint: `a893a1ed15afcb18dec396dccd2f302d5a7ff62c`; active branch `main`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
-- Filesystem-check selector: `automount.sh` uses `nvram get_checked achk_enable` only for supported filesystem/checker pairs. Empty (missing legacy key), `0`, and `1` are accepted; malformed values (`2`, `-1`, `yes`, `01`) return status 22 and abort before repair or mount. Backend NVRAM errors retain their status and fail closed.
-- The strict selector source change is in `ef020e0795cbde25533244ed0aa7249f182e03f7`. Atomic follow-ups: `b418c5274236d19b9db9767829b2612514f4162c` fixes shell newline escapes in the invalid-value fixture; `99603d9fb6cfb2ee66bac9ec49a3151e1f51a584` gives the test a private `mktemp -d` workspace; `76220d15507514592cf9d18b333f6de4ae0118be` aligns the storage source checker with the expanded PASS marker.
-- Exact FSCK/storage evidence: USB storage hotplug run #46870809478 on `76220d1` PASS; step 47 `Verify filesystem-check NVRAM reads fail closed` PASS and step 49 `Verify checked storage eject and firmware persistence gates` PASS. HTTPD security #46870431705 PASS and Process inventory #46870431601 PASS on `99603d9`; AI handoff contract #46870221403 PASS on `b418c52`. XY-C1 #46870809316 on `76220d1` succeeded with Build/TRX/artifact steps skipped (no production source change in that commit), so it is not an L3 firmware validation.
-- Transparent CI history: HTTPD #46870036297 on `ef020e0` failed because the new test fixture emitted literal backslash-n instead of a newline; corrected in `b418c52` and the subsequent exact HTTPD run passed. USB #46870431589 on `99603d9` passed the FSCK runtime test but failed the umbrella checker on an obsolete expected PASS string; corrected in `76220d1`, whose exact USB run passed.
-- Latest production change after the storage work: `a893a1ed15afcb18dec396dccd2f302d5a7ff62c` makes `JFile_fwrite()` close both streams if the first journal `ftell()` fails and adds a regression. Exact-head SkipDBv2 #46871224267, NVRAM audit #46871224217, Process inventory #46871224299 and XY-C1 #46871224292 were all in progress at checkpoint time; XY Build, TRX verification and artifact upload were not yet complete.
-- Do not claim firmware L3 until the same production SHA completes Build, TRX verification and artifact upload. Physical-router/runtime L4 remains NOT VERIFIED.
+- Live `main`: `014f40fbf216ac80a1cb5211c993aa7b2e868aab` (Reject noncanonical removable block-device aliases). Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+- Previous production SHA `a893a1ed15afcb18dec396dccd2f302d5a7ff62c` makes `JFile_fwrite()` fail closed when the journal offset cannot be determined. Exact SkipDBv2 #46871224267, NVRAM #46871224217 and Process inventory #46871224299 PASS. Its XY-C1 #46871224292 remains IN_PROGRESS at Build; TRX and artifact are pending. No L3 claim.
+- Current production SHA `014f40fbf216ac80a1cb5211c993aa7b2e868aab` applies the shared canonical removable block-device name validator to safe-eject mount/swap matching and rejects zero or leading-zero partition aliases. Exact USB storage #46873198377 (including storage eject inventory and filesystem-check/caller-graph gates), AP/router mode #46873198354, HTTPD #46873198627, Process inventory #46873198412 and NVRAM audit #46873198669 PASS. Exact XY-C1 #46873198596 remains IN_PROGRESS at Build; TRX verification and artifact upload are PENDING. Do not claim L3 until all three firmware stages pass on this exact SHA.
+- The earlier handoff's next-action request to fix a duplicate `jfile_journal.c` key is stale: the current checker contains 179 unique dictionary path keys, with separate `JFileSync.c` and `tests/jfile_journal.c` entries; exact SkipDBv2 #46871224267 passes on `a893a1e`. Do not repeat this task unless a fresh failing case appears.
+- Filesystem-checker NVRAM hardening remains validated on its recorded exact heads: strict selector parser `ef020e0`, test-fixture fixes `b418c52` / `99603d9`, and storage umbrella alignment `76220d1`. USB storage #46870809478 PASS on `76220d1`; HTTPD #46870431705 and Process inventory #46870431601 PASS on `99603d9`. XY-C1 #46870809316 skipped firmware Build/TRX/artifact, so it is not L3 evidence.
+- Physical-router/runtime L4 remains NOT VERIFIED.
 
-## Active task — validate the latest JFile journal-position fix
+## Active task — finish exact-source XY-C1 validation
 
-- Poll exact-head runs #46871224267, #46871224217, #46871224299 and #46871224292 for `a893a1e`; inspect exact failing job logs if any and repair only the concrete cause.
-- Confirm XY-C1 Build, TRX verification and artifact upload all pass on the same production SHA. A later docs/test-only descendant does not substitute for this evidence.
-- Continue with the next concrete storage/automount safety defect after these checks; the filesystem-check NVRAM selector/runtime regression and storage caller graph are now verified. Keep main-only writes, complete-tree atomic commits, expected-SHA non-force updates, and the frozen backup untouched.
+- Poll XY-C1 #46873198596 for production SHA `014f40fbf216ac80a1cb5211c993aa7b2e868aab` and inherited XY-C1 #46871224292 for `a893a1ed15afcb18dec396dccd2f302d5a7ff62c`. Inspect job logs if either fails.
+- For `014f40f`, L3 requires Build XY-C1, TRX verification and artifact upload all SUCCESS on that same SHA. A later docs/test-only descendant does not substitute. Physical hardware L4 remains unverified.
+- Continue storage/UDB/JFile review only when a concrete defect is demonstrated; keep the frozen backup read-only and retain fail-closed recovery behavior and O(1) indexed PID lookup.
 
 ## Cross-session execution mandate
 
+Before context exhaustion, finish each safe slice in one atomic main commit per logical task, inspect exact-SHA Actions, and perform the mandatory end-of-session accuracy checkpoint. Keep the frozen backup untouched; preserve O(1) PID-index lookup behavior; never claim tests or firmware validation without exact evidence.
 
 ## Closed slice — Require full-sync durability for UDB's two-file transaction marker
 
