@@ -516,7 +516,7 @@ proxy()
 {
 	local IPT2SOCKS_CMD="" IPT2SOCKS_LAUNCH_MODE="" IPT2SOCKS_PID=""
 	local IPT2SOCKS_START_TIME="" IPT2SOCKS_COMM="" IPT2SOCKS_EXE=""
-	local GFWLIST_ADDED=0 inject_status cleanup_status rollback_status append_status
+	local GFWLIST_ADDED=0 inject_status="" cleanup_status="" rollback_status="" append_status=""
 	prepare
 if [ $_OS = PADAVAN ]; then
 	ulimit -n 65536
