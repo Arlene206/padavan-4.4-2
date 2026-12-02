@@ -1,3 +1,12 @@
+## 2026-12-03 05:12 CST — Preserve UDB header metadata when record streams are unavailable
+
+- The public `UDBRecord_readDatum()` path treated a closed or incomplete data/journal pair as a corrupt record: it cleared the payload cache, then overwrote the last known header with EMPTY/PID 0/size 0. This contradicted the adjacent `UDBRecord_readHeader()` contract and the trusted payload reader, both of which distinguish unavailable storage from corrupt on-disk metadata.
+- An unavailable stream now clears stale payload bytes but preserves the cached header; genuine physical-boundary or persisted-header failures still invalidate the header. Extended the closed-stream regression to assert an empty Datum, cleared payload cache, unchanged tag/PID/size/position and unchanged JFile cursor bounds before verifying the header-read behavior too.
+- The SkipDBv2 source checker now enforces that the unavailable-stream branch clears payload bytes without resetting cached header metadata. Parent `a73f5b562bb6ba9f510b51bbbfb54cd8115ac13b`: SkipDBv2 #46970935039 SUCCESS (integration contracts, Configure, all targets and regression tests); AI handoff #46970935337 and Process inventory #46970934965 SUCCESS; NVRAM #46970935063 and XY-C1 #46970935012 were IN_PROGRESS at the last check. Those parent results do not validate this new source slice.
+- This source/test/checker/docs change is one atomic main commit (THIS COMMIT). No local compiler/build/test was available; exact-head Actions are PENDING at commit creation. No firmware L3 or physical-router L4 claim.
+
+---
+
 ## 2026-12-02 — Reset UDB record cursors when reopening or switching database paths
 
 - Reopening a UDB through the same object can switch to another on-disk path without changing the embedded `JFile *`. The record and first-empty cursors therefore retained old position/header/data caches; after opening a different database whose first row occupied the same offset, `UDBRecords_firstRecord()` could expose the previous file's payload.

@@ -191,12 +191,14 @@ Datum UDBRecord_readDatum(UDBRecord *self)
     d.data = NULL;
     if (NULL == self || NULL == self->file)
         return d;
+    /*
+     * An unavailable stream cannot establish whether the record is corrupt.
+     * Discard stale payload bytes, but preserve the last known header just as
+     * UDBRecord_readHeader() and the trusted payload reader do.
+     */
     if (!JFile_validateStreamPair_(self->file) ||
         NULL == self->file->file || self->file->maxPos < 0) {
         UDBRecord_clearPayload_(self);
-        self->header.tag = RECORD_TAG_EMPTY;
-        self->header.pid = 0;
-        self->header.size = 0;
         return d;
     }
     if (!UDBRecord_headerAtBoundary_(self->file, self->pos, &persisted_header)) {

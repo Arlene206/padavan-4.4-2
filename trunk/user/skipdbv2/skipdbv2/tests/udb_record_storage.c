@@ -2894,7 +2894,24 @@ int main(void)
         long saved_file_pos = db->records->file->pos;
         long saved_file_max = db->records->file->maxPos;
 
+        if (record->data == NULL ||
+            UArray_size(record->data) != sizeof(payload)) {
+            fprintf(stderr, "closed-stream fixture did not cache its payload\\n");
+            goto done;
+        }
         UDB_close(db);
+        restored = UDBRecord_readDatum(record);
+        if (restored.data != NULL || restored.size != 0 ||
+            record->header.tag != saved_header.tag ||
+            record->header.pid != saved_header.pid ||
+            record->header.size != saved_header.size ||
+            record->pos != saved_record_pos ||
+            record->data == NULL || UArray_size(record->data) != 0 ||
+            db->records->file->pos != saved_file_pos ||
+            db->records->file->maxPos != saved_file_max) {
+            fprintf(stderr, "closed record payload read mutated cached metadata or retained payload\\n");
+            goto done;
+        }
         if (UDBRecord_readHeader(record) != 0 ||
             record->header.tag != saved_header.tag ||
             record->header.pid != saved_header.pid ||

@@ -1020,6 +1020,7 @@ checks = {
         "record cursor did not recover after metadata boundary rejection",
         "binary payload round-trip failed",
         "closed record header read mutated cached state",
+        "closed record payload read mutated cached metadata or retained payload",
         "UDBRecord_saveHeader(&metadata_probe)",
         "UDBRecords_firstEmptyRecordPos_(db->records, forged.pos)",
         "UDB free-list pointer accepted a payload-interior offset",
@@ -8195,6 +8196,25 @@ if (
     "self->header = persisted_header;" not in public_datum_body
 ):
     raise SystemExit("record payload readers must not expose tombstoned data")
+
+unavailable_guard = public_datum_body.find(
+    "if (!JFile_validateStreamPair_(self->file) ||"
+)
+unavailable_return = public_datum_body.find("return d;", unavailable_guard)
+unavailable_body = (
+    public_datum_body[unavailable_guard:unavailable_return]
+    if unavailable_guard >= 0 and unavailable_return > unavailable_guard else ""
+)
+if (
+    "UDBRecord_clearPayload_(self);" not in unavailable_body or
+    any(token in unavailable_body for token in (
+        "self->header.tag =", "self->header.pid =", "self->header.size =",
+        "self->header ="
+    ))
+):
+    raise SystemExit(
+        "an unavailable UDB record stream must clear stale payload bytes without discarding cached header metadata"
+    )
 if (
     '#include "../jfile/JFileInternal.h"' not in udb_record_read or
     "JFile_closeAfterPersistenceFailure_(self->file, errno);" not in known_datum_body

@@ -1,35 +1,29 @@
-# Current handoff — 2026-12-02 (UDB same-object database reopen cache reset)
+# Current handoff — 2026-12-03 05:12 CST (preserve UDB header on unavailable reads)
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; active branch `main`; parent SHA for this source/test/checker/docs slice: `9b1bc25666999044236b9ee012d394f97af906a3`.
+- Repository `Arlene206/padavan-4.4-2`; active branch `main`; parent SHA for this atomic source/test/checker/docs slice: `a73f5b562bb6ba9f510b51bbbfb54cd8115ac13b`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - Main-only development; no local checkout or local compiler/build tree in this session.
 - Legacy PR #1 remains closed/unmerged; its CA trust-store changes were superseded by main commit `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
 
-- Prior cache-integrity fixes on main:
-  - `8dfd8f604595c38733d794dd478998d93d7eaeba`: failed move does not expose scratch image as cached payload.
-  - `269315055fc010b7d53de69cdf4dfb2d746efd15`: failed append clears reused EOF cursor cache.
-  - `470caa226e96e2def72e209834b778bcadac77eb`: EOF movement invalidates cache.
-  - `b9d0f1ddc97a53fd59f4dd0ea2cfd10b2fc612f8`: any changed record position invalidates payload cache.
-  - `9b1bc25666999044236b9ee012d394f97af906a3`: a different `JFile *` rebinding invalidates payload cache.
-- New defect: a closed `UDB` can change path through `UDB_setPath_()` while retaining the same embedded `JFile` object. Its shared `UDBRecord` cursors can retain a cached payload/position from the old database. If the new file has a row at the same physical offset, `UDBRecords_firstRecord()` does not change the position, so the old cache can be observed under the new row header.
-- This slice resets both reusable record cursors (position, header and payload cache) and the first-empty hint at `UDBRecords_finishOpening()` before scanning the opened database. A path-switch regression uses one `UDB` object to cache a row from DB A, open/populate DB B, then reopen DB A at the same record offset and asserts the cache is empty before re-reading A's row.
+- The UDB record cache/lifecycle fixes now on main cover failed relocation, append rollback, EOF/row cursor movement, JFile rebinding and same-object database path reopening: `8dfd8f6`, `2693150`, `470caa2`, `b9d0f1d`, `9b1bc25` and `a73f5b5`.
+- New defect: `UDBRecord_readDatum()` reset a record's cached header to EMPTY/PID 0/size 0 when its data or journal stream was unavailable. A closed stream is not evidence that the persisted header is corrupt; the public `UDBRecord_readHeader()` and trusted payload reader already preserve that distinction.
+- This slice clears stale payload bytes on the unavailable-stream path while preserving cached tag/PID/size. Corrupt physical boundaries and invalid persisted headers continue to clear metadata. The closed-stream regression checks empty Datum, payload-cache invalidation, metadata/position/JFile cursor preservation and the existing header-read behavior. The source checker pins the no-header-reset contract.
 
 ## Verification boundary
 
-- Parent `9b1bc25666999044236b9ee012d394f97af906a3`: SkipDBv2 #46970123064 SUCCESS; AI handoff #46970122978 SUCCESS; Process inventory #46970122949 SUCCESS; NVRAM audit #46970122964 SUCCESS; MiniUPnP NFQUEUE #46970123313, select bounds #46970123017, UDP framing #46970123141 and 802.1x #46970123079 SUCCESS.
-- Parent XY-C1 Firmware Validation #46970123042 remained IN_PROGRESS; Build/TRX/artifact not terminal. Do not claim L3.
-- Previous parent `b9d0f1d...` SkipDBv2 #46969395413 passed CTest 60/60, AI handoff and Process inventory passed, and NVRAM #46969395419 later passed all 24 stages. XY-C1 #46969395357 remained in progress at build.
-- Current source slice is committed as one atomic main commit (THIS COMMIT); exact-SHA SkipDBv2 and AI handoff Actions must be checked. No local test/build result is claimed. Router L4 remains NOT VERIFIED.
+- Parent `a73f5b562bb6ba9f510b51bbbfb54cd8115ac13b`: SkipDBv2 #46970935039 SUCCESS (firmware integration contracts, Configure, all targets and regression tests); AI handoff #46970935337, Process inventory #46970934965, MiniUPnP NFQUEUE #46970935046, select bounds #46970934951, UDP framing #46970935016 and 802.1x #46970935107 SUCCESS.
+- Parent NVRAM audit #46970935063 and XY-C1 Firmware Validation #46970935012 were IN_PROGRESS at the last check. Do not transfer these parent results to the current source SHA.
+- The current source/test/checker slice is committed as one atomic main commit (THIS COMMIT); its exact-head Actions must be inspected. No local compile/test result is claimed. Firmware L3 and physical-router L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch exact-head push Actions for THIS COMMIT, especially SkipDBv2 Configure/build/CTest and AI handoff; inspect failing logs if any.
-2. Recheck XY-C1 #46970123042 on its parent SHA; complete Build/TRX/artifact validation on one exact production SHA before any L3 claim.
-3. Continue UDB lifecycle/persistence review only for demonstrated state or cache leaks across open, close, path changes or recovery, each with targeted regression coverage.
+1. Fetch live `main` and exact-head push Actions for THIS COMMIT. Confirm SkipDBv2 Configure/build/regression tests and the AI handoff contract; inspect exact failing job logs before modifying anything.
+2. Recheck parent NVRAM #46970935063 and XY-C1 #46970935012, plus the new exact-SHA runs. Firmware L3 requires Build XY-C1, TRX verification and artifact upload on one exact production SHA; hardware L4 is separate.
+3. Keep advancing independent P1 roadmap work while any Actions remain pending: PID 1/RC startup-result propagation, distinct service lifecycle/rollback callers, network/wireless state consistency and privileged storage/configuration boundaries. Do not re-open closed slices without new evidence.
 
 ## Mandatory handoff checkpoint
 
