@@ -4409,10 +4409,10 @@ exact_fit_cache_clear = compact_body.find(
 if (
     not compact_body or min(hole_extent, row_extent, short_remainder_guard,
         move_row, hole_pid_capture, position_reset, hole_pid_restore,
-        residual_save, resize_remainder, tombstone_source, update_pid_map,
+        resize_remainder, residual_save, tombstone_source, update_pid_map,
         exact_fit_header_sync, exact_fit_cache_clear) < 0 or
     not (hole_extent < short_remainder_guard < move_row < hole_pid_capture <
-         position_reset < hole_pid_restore < residual_save < resize_remainder <
+         position_reset < hole_pid_restore < resize_remainder < residual_save <
          tombstone_source < update_pid_map < exact_fit_header_sync <
          exact_fit_cache_clear)
 ):
