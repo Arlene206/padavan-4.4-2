@@ -1,3 +1,14 @@
+## 2026-12-02 — Restrict UDB truncation to unreferenced empty tails
+
+- Parent main SHA: `a071c0b22b2df9d8c5803ebe29ac79033e419563`; tombstone-read guard committed as `a071c0b22b2df9d8c5803ebe29ac79033e419563`.
+- Public `UDBRecords_truncate_()` accepted any nonnegative size, including offsets inside records or the start of a live tail row, and could discard the persisted first-empty pointer or race an uncommitted journal.
+- The truncation path now verifies the metadata header, walks the full physical chain, requires an exact record boundary, rejects live rows in the discarded suffix, rejects a persisted free-list pointer in that suffix, and refuses a dirty journal. Compaction's clear-pointer/commit-then-truncate tail path remains supported.
+- Regression covers live-tail rejection, interior-offset rejection, dangling free-list pointer rejection, uncommitted-metadata rejection, successful cleared-empty-tail truncation, and reopen integrity.
+- On parent `a071c0b`, AI handoff #46831096876 and Process #46831096826, 802.1x #46831096729, MiniUPnP select/NFQUEUE/UDP #46831096557/#46831096721/#46831096791 passed; SkipDBv2 #46831096753, NVRAM #46831096799 and XY-C1 #46831096717 were still running at last poll.
+- Exact-head SkipDBv2, NVRAM and XY-C1 validation for this slice is pending. L3/L4 are not claimed.
+
+---
+
 ## 2026-12-02 — Reject payload reads from tombstoned UDB records
 
 - Parent main SHA: `1cd7433ea07dbe8b3ef12328714ce076075b1fd8`; free-list-cache/compaction work is committed in `f32f4f4` and `1cd7433`.

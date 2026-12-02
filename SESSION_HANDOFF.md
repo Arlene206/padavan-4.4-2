@@ -2,21 +2,19 @@
 
 ## Current repository state
 
-- Parent main for the active tombstone-read fix: `1cd7433ea07dbe8b3ef12328714ce076075b1fd8`.
+- Parent main for the active UDB tail-truncation guard: `a071c0b22b2df9d8c5803ebe29ac79033e419563`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- Public record header/data/cursor paths validate persisted physical boundaries. The free-list accessor validates exposed `firstEmptyPos`; compaction checks it once per bounded slice and uses the private known-position helper inside the loop.
-- Exact predecessor `1cd7433`: SkipDBv2 #46830461260 PASS (full build, CTest 59/59); AI handoff #46830460511 PASS; NVRAM #46830461303 PASS; Process #46830460504 PASS; 802.1x #46830460520 PASS; MiniUPnP select/NFQUEUE/UDP #46830460497/#46830460488/#46830460459 PASS.
-- XY-C1 #46830460537 completed successfully but was host-only: firmware build, TRX verification and artifact upload were explicitly skipped because no firmware production inputs changed. Therefore L3 is NOT VERIFIED; hardware/router L4 is NOT VERIFIED.
-- Newly identified API defect: a retained public `UDBRecord` object could still read old payload bytes after removal because both public and private datum readers ignored the persisted EMPTY tag. This patch checks the persisted tag, clears cached payload length, and refreshes public cached header metadata.
+- Public UDB record header/data/cursor APIs validate persisted physical boundaries; both payload readers reject tombstones and clear stale payload buffers. Public free-list validation and bounded compaction preflight preserve O(1) PID-index reads.
+- Exact predecessor `a071c0b`: AI handoff #46831096876, Process #46831096826, 802.1x #46831096729, and MiniUPnP select/NFQUEUE/UDP #46831096557/#46831096721/#46831096791 PASS. SkipDBv2 #46831096753, NVRAM #46831096799 and XY-C1 #46831096717 were IN_PROGRESS at last poll.
+- L3 remains NOT VERIFIED until same-SHA firmware Build, TRX verification and artifact upload all PASS; hardware/router L4 remains NOT VERIFIED.
+- Public API audit found `UDBRecords_truncate_()` accepted arbitrary offsets and could discard live rows or leave the persisted free-list pointer dangling. This slice validates the target boundary, requires an all-empty discarded suffix, rejects a pointer into that suffix, and refuses truncation with uncommitted journal data.
 
-## Active task — validate tombstone payload-read hardening
+## Active task — validate safe UDB tail truncation
 
-1. Verify live main and frozen backup; never alter the backup.
-2. Require exact-head SkipDBv2 source contract, Configure, complete build, and CTest 59/59. Fix any exact-log failure.
-3. Confirm the retained-record regression returns `{size=0,data=NULL}` after removal, keeps the header tag EMPTY, clears the cached UArray length, and leaves the DB open.
-4. Confirm the checker enforces tag handling in both public and private payload-reader paths.
-5. Keep `REFACTOR_ROADMAP.md` below the 131,072-byte UTF-8 limit; run the AI handoff documentation contract.
-6. Continue auditing public UDB APIs while preserving O(1) PID-index runtime reads. Do not claim L3 without same-SHA Build + TRX + artifact PASS; L4 needs hardware verification.
+1. Require exact-head SkipDBv2 source checks, Configure, full build and CTest 59/59; inspect and repair any exact-SHA failure.
+2. Verify regressions reject truncating a live tail, an interior offset, a still-referenced free-list tail, and uncommitted record metadata; verify a cleared all-empty tail truncates and survives reopen.
+3. Poll same-SHA NVRAM and XY-C1. Do not infer L3 from host-only checks; L4 remains NOT VERIFIED.
+4. Continue the public UDB mutator audit at `UDBRecord_moveToPos_()` / `UDBRecords_moveRecord_toPos_()`, without weakening the private compaction path or O(1) PID-index reads.
 
 ## Cross-session execution mandate
 

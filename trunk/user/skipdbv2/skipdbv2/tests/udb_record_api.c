@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/types.h>
 #include <unistd.h>
 
 static int has_value(UDB *db, PID_TYPE pid, const char *expected)
@@ -12,6 +13,109 @@ static int has_value(UDB *db, PID_TYPE pid, const char *expected)
 
     return value.data != NULL && value.size == expected_size &&
         memcmp(value.data, expected, expected_size) == 0;
+}
+
+static int test_tail_truncate_safety(void)
+{
+    UDB *db = UDB_new();
+    PID_TYPE pid = 0;
+    PID_TYPE tail_pos;
+    long original_max;
+    char path[128];
+    int path_len;
+    int result = 0;
+
+    if (NULL == db) {
+        fprintf(stderr, "UDB_new failed for tail truncation test\n");
+        return 0;
+    }
+    path_len = snprintf(path, sizeof(path), "udb_tail_truncate_test_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path)) {
+        fprintf(stderr, "unable to construct tail truncation test path\n");
+        goto done;
+    }
+
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db)) {
+        fprintf(stderr, "tail truncation database did not open\n");
+        goto done;
+    }
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, Datum_FromCString_("live-tail"));
+    if (pid == 0 || !UDB_isOpen(db)) {
+        fprintf(stderr, "tail truncation fixture append failed\n");
+        goto done;
+    }
+    tail_pos = db->records->record->pos;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) || tail_pos < (PID_TYPE)sizeof(PID_TYPE)) {
+        fprintf(stderr, "tail truncation fixture commit failed\n");
+        goto done;
+    }
+    original_max = db->records->file->maxPos;
+
+    if (UDBRecords_truncate_(db->records, (off_t)tail_pos) ||
+        db->records->file->maxPos != original_max ||
+        !UDB_isOpen(db) || !has_value(db, pid, "live-tail")) {
+        fprintf(stderr, "record suffix truncation accepted a live row\n");
+        goto done;
+    }
+    if (UDBRecords_truncate_(db->records, (off_t)(tail_pos + 1)) ||
+        db->records->file->maxPos != original_max ||
+        !UDB_isOpen(db) || !has_value(db, pid, "live-tail")) {
+        fprintf(stderr, "record suffix truncation accepted an interior offset\n");
+        goto done;
+    }
+
+    UDB_beginTransaction(db);
+    UDB_removeAt_(db, pid);
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) ||
+        UDBRecords_firstEmptyRecordPos(db->records) != tail_pos) {
+        fprintf(stderr, "tail truncation fixture did not publish the free-list pointer\n");
+        goto done;
+    }
+    if (UDBRecords_truncate_(db->records, (off_t)tail_pos) ||
+        db->records->file->maxPos != original_max || !UDB_isOpen(db)) {
+        fprintf(stderr, "record suffix truncation ignored the persisted free-list pointer\n");
+        goto done;
+    }
+
+    UDB_beginTransaction(db);
+    if (!UDBRecords_firstEmptyRecordPos_(db->records, 0) ||
+        UDBRecords_truncate_(db->records, (off_t)tail_pos) ||
+        db->records->file->maxPos != original_max || !UDB_isOpen(db)) {
+        fprintf(stderr, "record suffix truncation accepted uncommitted metadata\n");
+        goto done;
+    }
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) ||
+        UDBRecords_firstEmptyRecordPos(db->records) != 0 ||
+        !UDBRecords_truncate_(db->records, (off_t)tail_pos) ||
+        db->records->file->maxPos != (long)tail_pos) {
+        fprintf(stderr, "record suffix truncation rejected a cleared empty tail\n");
+        goto done;
+    }
+
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db) || db->records->file->maxPos != (long)tail_pos ||
+        UDB_at_(db, pid).data != NULL) {
+        fprintf(stderr, "empty-tail truncation did not survive reopen\n");
+        goto done;
+    }
+
+    result = 1;
+    puts("udb tail truncation safety passed");
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return result;
 }
 
 int main(void)
@@ -145,6 +249,9 @@ int main(void)
         fprintf(stderr, "removed record reappeared after reopen\n");
         goto done;
     }
+
+    if (!test_tail_truncate_safety())
+        goto done;
 
     result = EXIT_SUCCESS;
 

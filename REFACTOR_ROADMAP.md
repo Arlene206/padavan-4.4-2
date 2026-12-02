@@ -1,9 +1,9 @@
 ## 2026-12-02 — Harden public UDB record and free-list trust boundaries
 
-- Public header/data/cursor APIs validate persisted physical boundaries; public and private data readers now reject tombstones and clear stale payload buffers.
-- Public free-list lookup validates mutable `firstEmptyPos`; compaction validates once per bounded slice and uses a private fast helper in the loop. Regression covers payload-shaped offsets, direct cache forgeries, compaction entry, and post-removal reads.
+- Public header/data/cursor APIs validate persisted physical boundaries; public and private data readers reject tombstones and clear stale payload buffers.
+- Public free-list lookup validates mutable `firstEmptyPos`; compaction validates once per bounded slice. Destructive UDB truncation now requires an exact boundary, an all-empty discarded suffix, no dangling free-list hint, and a clean journal; PID-index reads remain O(1).
 - Exact `1cd7433`: SkipDBv2 full build + CTest 59/59 PASS; AI handoff, NVRAM, Process, 802.1x and MiniUPnP checks PASS. XY-C1 host-only PASS; firmware build/TRX/artifact steps skipped, so no L3 claim. L4 NOT VERIFIED.
-- Current tombstone-read source/test/checker change awaits exact-head validation.
+- New UDB tail-truncation guard and dedicated source regression await exact-head validation.
 
 ---
 

@@ -1,5 +1,6 @@
 /* UDBRecords lifecycle, startup validation, and journal delegation. */
 #include "UDB.h"
+#include "UDBRecordInternal.h"
 #include <stdio.h>
 #include <limits.h>
 #include <sys/types.h>
@@ -106,10 +107,90 @@ void UDBRecords_commit(UDBRecords *self)
 		(void)JFile_applyLogToFile(self->file);
 }
 
+/*
+ * Truncation is safe only when the retained prefix ends at a physical record
+ * boundary, every discarded row is empty, and no persisted free-list hint
+ * points into the discarded suffix.
+ */
+static int UDBRecords_truncateSuffixIsEmpty_(UDBRecords *self, off_t target)
+{
+	UDBRecord probe = {0};
+	UDBRecordHeader first_empty_header;
+	PID_TYPE cursor = (PID_TYPE)sizeof(PID_TYPE);
+	PID_TYPE target_pos, persisted_first_empty = 0;
+	long old_pos, old_max;
+	int target_seen = 0;
+	int valid = 0;
+
+	if (!UDBRecords_hasReadyStreams_(self) || JFile_needsSync(self->file) ||
+		target < (off_t)sizeof(PID_TYPE) ||
+		target > (off_t)self->file->maxPos)
+		return 0;
+
+	target_pos = (PID_TYPE)target;
+	old_pos = self->file->pos;
+	old_max = self->file->maxPos;
+
+	/* Read persisted metadata; never trust the mutable in-memory cache. */
+	JFile_setPosition_(self->file, 0);
+	if (JFile_fread(self->file, (unsigned char *)&persisted_first_empty,
+			sizeof(PID_TYPE), 1) != 1) {
+		self->file->pos = old_pos;
+		self->file->maxPos = old_max;
+		JFile_close(self->file);
+		return 0;
+	}
+	self->file->pos = old_pos;
+	self->file->maxPos = old_max;
+
+	if (persisted_first_empty != 0 &&
+		(persisted_first_empty >= target_pos ||
+		 !UDBRecord_headerAtBoundary_(self->file, persisted_first_empty,
+				&first_empty_header) ||
+		 first_empty_header.tag != RECORD_TAG_EMPTY))
+		goto done;
+
+	probe.file = self->file;
+	while (cursor < (PID_TYPE)old_max) {
+		PID_TYPE extent;
+
+		if (cursor == target_pos)
+			target_seen = 1;
+		if (cursor > target_pos)
+			goto done;
+
+		probe.pos = cursor;
+		if (!UDBRecord_readHeaderAtKnownPosition_(&probe)) {
+			JFile_close(self->file);
+			return 0;
+		}
+		extent = UDBRecord_totalSize(&probe);
+		if (extent == 0 || extent > (PID_TYPE)old_max - cursor) {
+			JFile_close(self->file);
+			return 0;
+		}
+		if (cursor >= target_pos && probe.header.tag != RECORD_TAG_EMPTY)
+			goto done;
+		cursor += extent;
+	}
+
+	if (cursor == target_pos)
+		target_seen = 1;
+	valid = target_seen && cursor == (PID_TYPE)old_max;
+
+done:
+	if (self->file->file != NULL) {
+		self->file->pos = old_pos;
+		self->file->maxPos = old_max;
+	}
+	return valid;
+}
+
 int UDBRecords_truncate_(UDBRecords *self, off_t size)
 {
 	if (NULL == self || NULL == self->file || size < 0 ||
-		size > (off_t)LONG_MAX)
+		size > (off_t)LONG_MAX ||
+		!UDBRecords_truncateSuffixIsEmpty_(self, size))
 		return 0;
 	JFile_truncate_(self->file, size);
 	return UDBRecords_hasReadyStreams_(self) &&
