@@ -14,10 +14,12 @@ int UDBRecord_headerAtBoundary_(JFile *file, PID_TYPE targetPos,
     PID_TYPE cursor = (PID_TYPE)sizeof(PID_TYPE);
     long old_pos, old_max;
     int found = 0;
+    int corrupt_chain = 0;
 
     if (NULL == file || NULL == file->file || file->maxPos < 0 ||
         NULL == header || targetPos < (PID_TYPE)sizeof(PID_TYPE) ||
-        targetPos > (PID_TYPE)LONG_MAX)
+        targetPos > (PID_TYPE)LONG_MAX ||
+        targetPos >= (PID_TYPE)file->maxPos)
         return 0;
 
     old_pos = file->pos;
@@ -28,26 +30,35 @@ int UDBRecord_headerAtBoundary_(JFile *file, PID_TYPE targetPos,
         PID_TYPE extent;
 
         probe.pos = cursor;
-        if (!UDBRecord_readHeader(&probe))
+        if (!UDBRecord_readHeader(&probe)) {
+            corrupt_chain = 1;
             goto done;
+        }
         extent = UDBRecord_totalSize(&probe);
         if (extent == 0 || extent > (PID_TYPE)LONG_MAX ||
-            cursor > (PID_TYPE)LONG_MAX - extent)
+            cursor > (PID_TYPE)LONG_MAX - extent) {
+            corrupt_chain = 1;
             goto done;
+        }
         cursor += extent;
     }
     if (cursor != targetPos)
         goto done;
 
     probe.pos = targetPos;
-    if (!UDBRecord_readHeader(&probe))
+    if (!UDBRecord_readHeader(&probe)) {
+        corrupt_chain = 1;
         goto done;
+    }
     *header = probe.header;
     found = 1;
 
 done:
     file->pos = old_pos;
     file->maxPos = old_max;
+    /* Distinguish a caller's non-boundary offset from a broken record chain. */
+    if (corrupt_chain)
+        JFile_close(file);
     return found;
 }
 

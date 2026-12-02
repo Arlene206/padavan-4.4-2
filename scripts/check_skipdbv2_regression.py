@@ -784,6 +784,9 @@ checks = {
         "Datum UDBRecord_readDatum(UDBRecord *self)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordMove.c": [
+        "int corrupt_chain = 0;",
+        "if (corrupt_chain)",
+        "JFile_close(file);",
         "int UDBRecord_headerAtBoundary_(JFile *file, PID_TYPE targetPos,",
         "int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)",
         "UDBRecordHeader old_header, destination_header;",
@@ -795,6 +798,8 @@ checks = {
         "Compaction may only overwrite a real free extent with enough capacity.",
     ],
     "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c": [
+        "test_record_lookup_closes_on_corrupt_chain",
+        "corrupt record chain left record data/journal streams open",
         "test_first_empty_pointer_rejects_payload_header",
         "UDB free-list getter trusted a payload-interior header",
         "UDB free-list pointer accepted a live record offset",

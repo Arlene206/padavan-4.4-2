@@ -333,6 +333,71 @@ done:
     return passed;
 }
 
+
+static int test_record_lookup_closes_on_corrupt_chain(void)
+{
+    UDB *db = UDB_new();
+    unsigned char payload[sizeof(UDBRecordHeader) + 16];
+    Datum input = {sizeof(payload), payload};
+    UDBRecord *record;
+    UDBRecordHeader damaged;
+    PID_TYPE pid, pos;
+    FILE *data_file;
+    char path[128];
+    int path_len, passed = 0;
+
+    if (NULL == db)
+        return 0;
+    memset(payload, 0x6d, sizeof(payload));
+    path_len = snprintf(path, sizeof(path), "udb_corrupt_chain_lookup_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, input);
+    if (!UDB_isOpen(db) || pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDBRecords_firstRecord(db->records);
+    if (NULL == record || UDBRecord_pid(record) != pid)
+        goto done;
+    pos = UDBRecord_pos(record);
+    damaged = record->header;
+    damaged.tag = 0xff;
+    data_file = db->records->file->file;
+    if (NULL == data_file || fflush(data_file) != 0 ||
+        fseek(data_file, (long)pos, SEEK_SET) != 0 ||
+        fwrite(&damaged, sizeof(damaged), 1, data_file) != 1 ||
+        fflush(data_file) != 0) {
+        if (data_file)
+            clearerr(data_file);
+        goto done;
+    }
+    clearerr(data_file);
+
+    /* The offset is in-range, but proving it is a boundary crosses a corrupt row. */
+    if (UDBRecords_recordAtPos_(db->records, pos + 1) != NULL ||
+        db->records->file->file != NULL || db->records->file->log != NULL) {
+        fprintf(stderr, "corrupt record chain left record data/journal streams open\\n");
+        goto done;
+    }
+    passed = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
 int main(void)
 {
     UDB *db = NULL;
@@ -355,6 +420,11 @@ int main(void)
     char foreign_path[128];
     int path_len, foreign_path_len;
     int result = EXIT_FAILURE;
+
+    if (!test_record_lookup_closes_on_corrupt_chain()) {
+        fprintf(stderr, "corrupt-chain record lookup regression failed\\n");
+        return EXIT_FAILURE;
+    }
 
     if (!test_remove_rejects_header_shaped_payload()) {
         fprintf(stderr, "payload-header removal boundary regression failed\n");
