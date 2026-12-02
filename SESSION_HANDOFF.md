@@ -2,27 +2,29 @@
 
 ## Current repository state
 
-- Active branch: `main`; parent main SHA for the current UDB duplicate-PID slice: `cffbf9ff50a29522f96ad1cf7a4677055467f2a5`.
+- Active branch: `main`; current production source head is `e54e512d5c7deb9f2cf713af18b7534f85cd9402` (`Reject duplicate unindexed live physical UDB PIDs at startup`).
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- The prior unindexed-PID allocator fix is in `e464780daaf866a986ee084da9bc9933f89e6bd9`. Exact-head SkipDBv2 build/CTest, AI handoff, Process inventory, NVRAM, MiniUPnP, 802.1x and XY-C1 Build/TRX/artifact all PASS; physical-router L4 is NOT VERIFIED.
-- Parent `cffbf9ff` adds strict MTD numeric parsing. At the last status query, its Actions were still IN_PROGRESS; check them separately rather than inferring their outcome from this UDB slice.
-- The low-level UDB record API may append caller-assigned physical PIDs without index mappings. Such unindexed rows are valid, but two live physical rows must not share one PID.
+- Current exact-head host checks: SkipDBv2 Regression #46848756692 PASS, including Configure/build and CTest 59/59; Schedule Restore #46848756502 PASS; AI handoff #46848756569 PASS; Process lifecycle inventory #46848756678 PASS; MiniUPnP select/NFQUEUE/UDP #46848756508/#46848756506/#46848756838 PASS; 802.1x #46848756511 PASS; NVRAM transaction audit #46848756606 PASS.
+- Exact-head XY-C1 Firmware Validation #46848756486 is IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are PENDING. Do not claim L3 until all three succeed on the same production SHA. Hardware L4 is NOT VERIFIED.
+- MTD retry hardening is in `ac0214c0dfbb5675dc430b5cd37565edbcf33857`; strict numeric CLI parsing is in `cffbf9ff50a29522f96ad1cf7a4677055467f2a5`. Exact MTD writer host workflow #46847980097 PASS, including the MTD numeric argument parsing regression step; the current e54e XY-C1 build is the outstanding firmware verification for these production changes.
+- Prior UDB startup PID allocator reconciliation is in `e464780daaf866a986ee084da9bc9933f89e6bd9`. The current duplicate-unindexed-PID rejection is in `e54e512d5c7deb9f2cf713af18b7534f85cd9402`; exact SkipDBv2 build and 59/59 CTest pass, with test #5 `udb_record_storage_test` passing.
 - PR #1 is closed and unmerged; its AliDDNS HMAC/CA-bootstrap work is already superseded/present in main.
 
-## Active task — Reject duplicate unindexed live physical UDB PIDs
+## Active task — Close exact-head firmware validation, then continue focused UDB storage review
 
-- Startup reconciliation already preserves PIDs represented by unindexed physical rows, including PIDs above index EOF and PIDs occupying zero-mapping holes. A remaining gap allowed two unindexed live rows to claim the same PID because each independently had no nonzero mapping.
-- The current source slice gathers only unindexed live PIDs with overflow-checked dynamic allocation, sorts them once, and rejects adjacent duplicates. Existing indexed rows continue to be validated by exact PID-to-position matching; runtime indexed lookups remain O(1).
-- Added close/reopen regressions for duplicate PID 64 beyond index EOF and duplicate PID 1 in a released index hole. Both must make startup fail closed.
-- This commit has no local build result. Exact-head SkipDBv2 Configure/build/CTest, source-contract and AI handoff Actions must be checked. Do not claim L3 without same-SHA XY-C1 Build, TRX verification and artifact upload; physical L4 remains NOT VERIFIED.
+- First poll XY-C1 #46848756486 for `e54e512d5c7deb9f2cf713af18b7534f85cd9402`; verify Build XY-C1, Verify TRX output, and artifact upload individually. NVRAM, SkipDBv2, AI handoff, Process inventory, MiniUPnP and 802.1x host checks already pass on this SHA.
+- After the firmware gate closes, continue with a focused review of UDB startup rejection and transaction recovery: verify failed startup after duplicate unindexed physical PIDs leaves the persisted record/index files unchanged and the next clean open still fails closed. Add a regression only if a concrete mutation/recovery defect is found.
+- Preserve valid caller-assigned unindexed physical rows when unique; reject duplicate live PIDs; keep indexed runtime PID lookup O(1).
+
+## Completed source slices in the current work window
+
+- Bounded no-progress MTD I/O retry loops across image input, NAND dump, image verification, JFFS2 source open/read and write-all paths. Eight consecutive retries are allowed; the next interruption fails with its original errno. Positive I/O progress resets the budget; EAGAIN remains opt-in for image input.
+- Replaced permissive MTD `strtoul(optarg, 0, 0)` parsing for `-s/-p/-l/-o/-c` with full-string base-0 validation, negative-input rejection and destination-width checks; `-s` rejects values above INT_MAX.
+- Added persistent EINTR/EAGAIN, retry-progress, malformed numeric, overflow and truncation regression cases; MTD host CI passed on the exact source/test commits.
 
 ## Cross-session execution mandate
 
-Before context exhaustion, finish each safe slice in one atomic main commit, inspect exact-SHA Actions, and keep the handoff accurate. Continue independent tasks while CI is pending; do not modify the frozen backup, weaken compatibility, or change O(1) runtime PID-index behavior.
-
-
-
-Before context exhaustion, finish each safe slice in one atomic main commit, inspect exact-SHA Actions, and keep the handoff accurate. Continue independent tasks while CI is pending; do not modify the frozen backup, weaken compatibility, or change O(1) runtime PID-index behavior.
+Before context exhaustion, finish each safe slice in one atomic main commit, inspect exact-SHA Actions, and keep this handoff accurate. Continue independent work while CI is pending; never modify the frozen backup, weaken compatibility, change O(1) indexed runtime lookup, or claim L3/L4 without exact evidence.
 
 ## Closed slice — Require full-sync durability for UDB's two-file transaction marker
 
@@ -148,16 +150,12 @@ Before context exhaustion, finish each safe slice in one atomic main commit, ins
 - A follow-up found the same false-success path during initial root creation. `SkipDB_open()` now checks UDB state immediately after root loading; the same allocator fault is injected into an empty database and requires open to return 0 (`ebe1144`).
 - Exact `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700` schedule-restore workflow #46794627919 built all regression targets and passed **59/59 CTest cases**. Inventory, NVRAM audit and handoff contract passed. XY-C1 build is still pending, so no L3 claim.
 
-## Active task
+## Firmware validation gate
 
-### P1 — Close exact XY-C1 validation for the current SkipDBv2 source head
+- Current exact production source: `e54e512d5c7deb9f2cf713af18b7534f85cd9402`; XY-C1 run #46848756486 is still in Build XY-C1. TRX verification and artifact upload remain pending.
+- Host verification on the same SHA: SkipDBv2 #46848756692 (Configure/build + CTest 59/59), Schedule Restore #46848756502, Process inventory #46848756678, NVRAM #46848756606, AI handoff #46848756569, MiniUPnP #46848756508/#46848756506/#46848756838 and 802.1x #46848756511 are all PASS.
+- The MTD host workflow #46847980097 on ancestor `cffbf9ff` passed, including the strict numeric parser regression. The current XY-C1 build on `e54e512d5c7deb9f2cf713af18b7534f85cd9402` includes those unchanged MTD production files. Hardware L4 remains NOT VERIFIED.
 
-- Poll XY-C1 #46794627827 on exact SHA `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700` (job #143165539558). At the last poll, production-input detection passed and Build XY-C1 was IN_PROGRESS; TRX verification and artifact upload were PENDING.
-- Require Build, TRX verification and artifact upload all SUCCESS on that same SHA before claiming L3. If a step fails, inspect its exact job log and repair the cause in a new atomic commit.
-- Same-SHA host checks already PASS: schedule/CTest #46794627919 (59/59), Process inventory #46794627981, NVRAM audit #46794627791 and AI handoff #46794627816.
-- The generic `skipdbv2-regression.yml` run #46794624826 has zero jobs and a FAILURE conclusion; it did not execute the test suite. Keep it separate from the passing dedicated schedule/CTest job.
-- Once the firmware run is closed, continue the independent storage audit at `udb/UDBRecordWrite.c`, `UDBRecordsStorage.c` and `UDBRecovery.c`: trace short-write/flush/metadata-allocation failures through transaction commit and recovery, adding fault injection only for a confirmed propagation gap.
-- The frozen backup remains read-only. No hardware L4 claim.
 
 ### Recently closed — Firefly credential parser and firmware delivery
 
@@ -222,6 +220,9 @@ Before context exhaustion, finish each safe slice in one atomic main commit, ins
 
 ## Verification boundary
 
+- Current production source `e54e512d5c7deb9f2cf713af18b7534f85cd9402`: SkipDBv2 build/CTest 59/59, Schedule Restore, AI handoff, Process inventory, NVRAM, MiniUPnP select/NFQUEUE/UDP and 802.1x PASS. XY-C1 #46848756486 is IN_PROGRESS at Build; TRX/artifact pending. No L3 claim yet; physical-router L4 NOT VERIFIED.
+- MTD retry and numeric-parser host regressions PASS: exact MTD workflow #46847980097, including `Run MTD numeric argument parsing regression` step success. Current-head XY-C1 remains the firmware gate for these changes.
+
 - WAN GPIO button production SHA 80877f2e07f699e9ebfd52d95ebf81832bce968c: GPIO #46766447922, NVRAM #46766447952 and Process inventory #46766448254 PASS; exact XY-C1 #46766447773 passed Build, TRX verification and artifact upload. L3 VERIFIED; physical-router L4 NOT VERIFIED.
 - Wireless manual guest checker repair: exact Wireless #46770483141 PASS. XY-C1 #46770483090 on checker-only SHA c6462784d97b83108711ac677eaf667f7fd253b7 was host-only and skipped Build/TRX/artifact as expected.
 - Watchdog checked wireless scheduler: source SHA e6bb9353c9321c896ce2f9a98ce7dd4ced8ec723; exact checker follow-up d4f945496828e6b4c4bd1879b4a7c0de1cec1c88 watchdog run #46770713831 PASS. Latest production SHA ea68cca2d211c0edba5694b0312503c51e1b0f56: watchdog #46770973809, NVRAM #46770973896, Process inventory #46770973909, Process umbrella #46770973901, DNSMasq #46770973752, HTTPD auth #46770973808 and AI docs #46770973827 PASS. Exact XY-C1 #46770973779 is IN_PROGRESS at Build; TRX/artifact PENDING. L2 host/Actions verified; L3 pending.
@@ -250,15 +251,9 @@ Before context exhaustion, finish each safe slice in one atomic main commit per 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and the frozen backup refs; do not trust copied SHAs.
-2. Check exact-head SkipDBv2 and AI handoff runs for this PID allocator commit. Inspect any failure log and distinguish source preflight, Configure/build and CTest.
-3. Verify the 103-record `part-052.md` archive, index size/hash and 20-record root log are accepted by the AI handoff validator.
-4. Poll XY-C1 #46842338000 for production SHA `4db6a9d`; claim L3 only if Build, TRX and artifact all pass on that same SHA.
-5. Continue repository-wide stability work after this UDB allocator slice; preserve O(1) indexed runtime reads. Hardware L4 remains NOT VERIFIED.
+1. Fetch live `main` and the frozen backup refs; record their exact SHAs.
+2. Poll XY-C1 #46848756486 for production source `e54e512d5c7deb9f2cf713af18b7534f85cd9402`. Require Build XY-C1, TRX verification and artifact upload all SUCCESS on that exact SHA before claiming L3; inspect the corresponding job log for any failure.
+3. Confirm NVRAM #46848756606 and other exact-head host checks remain PASS; do not infer hardware L4 from CI.
+4. Once the firmware gate is closed, review failed-startup cleanup after duplicate unindexed PID detection in `UDBRecovery.c`; test on-disk index/record preservation only if code inspection exposes a concrete risk.
+5. Continue source-level stability work, retaining permitted unique unindexed rows and O(1) indexed PID lookups. Keep the frozen backup read-only.
 
-## Exact first action for the next GPT
-
-1. Fetch live `main` and the frozen backup refs; record their exact SHAs and do not assume a compare-and-swap succeeded.
-2. Check the exact-head SkipDBv2 Regression, AI handoff and XY-C1 Actions for this duplicate-PID commit. Inspect failing job logs; keep host CTest, firmware Build/TRX/artifact and hardware L4 as separate verification levels.
-3. If the UDB slice passes, continue with a focused review of low-level UDB append semantics and PID uniqueness under repeated append/remove/compaction; preserve permitted unindexed rows and O(1) indexed runtime lookup.
-4. Check the pending predecessor `cffbf9ff` MTD numeric-parser Actions independently. The frozen backup remains read-only; do not claim physical-router L4.

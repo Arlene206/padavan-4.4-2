@@ -1,3 +1,11 @@
+## 2026-12-02 — Reject duplicate unindexed live physical UDB PIDs during startup
+
+- Startup accepted valid caller-assigned unindexed physical rows, but did not reject two live rows sharing the same PID when both lacked nonzero index mappings.
+- Startup now gathers only unindexed PIDs with overflow-checked allocation, sorts once and rejects duplicates; indexed PID-to-position validation and O(1) runtime lookup remain unchanged. Regressions cover duplicate PID 64 beyond index EOF and duplicate PID 1 in a released hole.
+- Exact main `e54e512d5c7deb9f2cf713af18b7534f85cd9402`: SkipDBv2 build/CTest 59/59 PASS, including `udb_record_storage_test`; AI handoff, Process inventory, NVRAM, MiniUPnP and 802.1x PASS. XY-C1 #46848756486 remains in Build; TRX/artifact pending. L3/L4 not claimed.
+
+---
+
 ## 2026-12-02 — Reject malformed and negative MTD numeric options
 
 - Replaced permissive `strtoul(optarg, 0, 0)` handling for `-s/-p/-l/-o/-c` with strict base-0 parsing, complete input consumption, negative rejection and destination-width validation.
@@ -575,11 +583,11 @@ Current implementation checkpoint (2026-11-23):
 - VERIFIED L2 — ZeroTier planet import: cleanup failures return nonzero; committed file/NVRAM and old snapshots preserved. ZeroTier/AI/Process/WAN PASS on `b585247`; XY-C1 pending.
 
 ## Priority queue
-- P1 — Latest production firmware validation: exact XY-C1 #46781467301 on `998eeec096fa60ce50d3bfa13da70c11d3b9464c` was IN_PROGRESS at Build; TRX/artifact pending. Checker-only `0cdef41` run #46781547693 is host-only and skipped firmware steps.
+- P1 — Latest production firmware validation: exact current production SHA `e54e512d5c7deb9f2cf713af18b7534f85cd9402` XY-C1 #46848756486 is IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are PENDING. Same-SHA SkipDBv2 CTest 59/59, Process inventory, NVRAM, AI handoff, MiniUPnP and 802.1x checks PASS. L3 remains open until Build/TRX/artifact all pass on this SHA; hardware L4 is unverified.
 - L2 — Checked AP/router-mode consumers: watchdog, sysctl refresh and WAN GPIO actions now use the status-bearing mode API; static scanner covers RC/shared C sources. Watchdog #46780198516, router #46780097120, GPIO #46780331678, Process #46780331676, NVRAM #46780331769 and scanner #46780729257 PASS. Firmware validation waits on exact `998eeec` build.
 - L2 — LAN remote logger restart config: `full_restart_lan()` now copies checked `log_ipaddr` before cache invalidation and conservatively restarts logger on unknown config while returning the NVRAM error. Exact WAN callback #46781547688 on `0cdef41` PASS; production tree's XY-C1 #46781467301 pending.
 - L2 — VPN server reapply compile repair: `reapply_vpn_server_locked()` now declares/initializes checked AP-mode outputs; exact VPN lifecycle #46781467297 PASS. Firmware verification is included in XY-C1 #46781467301.
-- P2 — Watchdog gateway read review: `has_wan_gw4()` / `has_lan_gw4()` still use legacy NVRAM getters; assess whether backend errors should be surfaced to `inet_handler()` instead of silently treated as no gateway. No change made.
+- CLOSED — Watchdog gateway read review: `inet_handler()` does not use the legacy `has_wan_gw4()` / `has_lan_gw4()` boolean getters. It calls `watchdog_wan_gateway_available()` and `watchdog_lan_gateway_available()`, which use status-bearing WAN/LAN NVRAM reads; read errors are logged and retried on the next watchdog cycle instead of being collapsed into “no gateway”. `watchdog_ntp_gateway_status()` regressions distinguish absent values from backend failures.
 - VERIFIED L3 — WAN GPIO button state probe: ez_action_wan_toggle() distinguishes verified UP/DOWN from UNKNOWN; only ENODEV/ENXIO preserve reconnect-as-absent behavior. GPIO #46766447922, NVRAM #46766447952, Process inventory #46766448254 and exact XY-C1 #46766447773 all PASS; the same production SHA 80877f2e07f699e9ebfd52d95ebf81832bce968c passed Build/TRX/artifact. Physical-router L4 unverified.
 - VERIFIED L3 — Watchdog scheduled wireless radio/guest state: production SHA ea68cca2d211c0edba5694b0312503c51e1b0f56 uses checked schedule reads, tri-state cache/notification decisions and strict reload-marker parsing. Host checks passed; exact XY-C1 #46770973779 passed Build/TRX/artifact upload (artifact #15552522689, 12,894,447 bytes). Physical-router L4 unverified.
 - CLOSED — ttyd detached-start rollback: the tri-state `pl_stop_named ttyd 3 2` rollback and stubborn-child cleanup regression are L3 VERIFIED in the module matrix above. Do not reopen without a new failing case; physical terminal behavior remains a hardware/runtime boundary.
