@@ -102,7 +102,8 @@ int UDBRecord_saveHeaderAtKnownPosition_(UDBRecord *self)
  * its PID and extent fixed, or append a new header at EOF. */
 int UDBRecord_saveHeader(UDBRecord *self)
 {
-    UDBRecordHeader persisted_header;
+    UDBRecordHeader persisted_header, caller_header;
+    int has_persisted_header = 0;
 
     if (NULL == self || NULL == self->file || NULL == self->file->file ||
         self->file->maxPos < 0 ||
@@ -114,6 +115,7 @@ int UDBRecord_saveHeader(UDBRecord *self)
          self->header.tag != RECORD_TAG_EMPTY))
         return 0;
 
+    caller_header = self->header;
     if (self->pos < (PID_TYPE)self->file->maxPos) {
         if (!UDBRecord_headerAtBoundary_(self->file, self->pos,
                                          &persisted_header) ||
@@ -123,11 +125,12 @@ int UDBRecord_saveHeader(UDBRecord *self)
              !(persisted_header.tag == RECORD_TAG_NORMAL &&
                self->header.tag == RECORD_TAG_EMPTY)))
             return 0;
+        has_persisted_header = 1;
     }
 
     if (!UDBRecord_saveHeaderAtKnownPosition_(self)) {
-        /* A failed public save must not leave a staged tag in the caller's cache. */
-        self->header = persisted_header;
+        /* Restore persisted state for an existing row; preserve an EOF append's input. */
+        self->header = has_persisted_header ? persisted_header : caller_header;
         return 0;
     }
     return 1;
