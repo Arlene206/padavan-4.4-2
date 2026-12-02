@@ -9,6 +9,12 @@ scheduler = (MANAGER / "skipd_scheduler.c").read_text(encoding="utf-8")
 internal = (MANAGER / "skipd_internal.h").read_text(encoding="utf-8")
 main_source = (MANAGER / "skipd.c").read_text(encoding="utf-8")
 search_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBSearch.c").read_text(encoding="utf-8")
+cmake_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/CMakeLists.txt").read_text(encoding="utf-8")
+oom_test_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/skipdb_lazy_record_oom.c").read_text(encoding="utf-8")
+assert "skipdb_lazy_record_oom_test" in cmake_source
+assert 'LINK_FLAGS "-Wl,--wrap=calloc"' in cmake_source
+assert "fail_next_record_allocation" in oom_test_source
+assert "if (SkipDB_isOpen(db))" in oom_test_source
 
 record_alloc_start = search_source.index("record = SkipDBRecord_newWithDB_(self);")
 record_alloc_end = search_source.index("BStream_setData_length_(self->stream", record_alloc_start)

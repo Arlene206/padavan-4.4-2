@@ -187,6 +187,16 @@ if(SKIPDB_BUILD_TESTS)
         ${PROJECT_SOURCE_DIR}/tests/skipdb_cursor_previous.c)
     TARGET_LINK_LIBRARIES(skipdb_cursor_previous_test skipdb m)
     add_test(NAME skipdb_cursor_previous_test COMMAND skipdb_cursor_previous_test)
+
+    if(UNIX AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+        ADD_EXECUTABLE(skipdb_lazy_record_oom_test
+            ${PROJECT_SOURCE_DIR}/tests/skipdb_lazy_record_oom.c)
+        TARGET_LINK_LIBRARIES(skipdb_lazy_record_oom_test skipdb m)
+        SET_TARGET_PROPERTIES(skipdb_lazy_record_oom_test PROPERTIES
+            LINK_FLAGS "-Wl,--wrap=calloc")
+        add_test(NAME skipdb_lazy_record_oom_test
+            COMMAND skipdb_lazy_record_oom_test)
+    endif()
     ADD_EXECUTABLE(ipc_io_test
         ${PROJECT_SOURCE_DIR}/tests/ipc_io.c)
     add_test(NAME ipc_io_test COMMAND ipc_io_test)
