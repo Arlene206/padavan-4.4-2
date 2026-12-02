@@ -7,13 +7,13 @@
 #define MTD_FD 4
 static char image[64],flash[64],ibuf[4],fbuf[4];
 static size_t ilen,ipos,flen,fpos,maxread;
-static int ieintr,feintr,ierror,ferror,baderror,badblock,seekrel;
+static int ieintr,feintr,ierror,flash_error,baderror,badblock,seekrel;
 static int ireads,freads,seeks,badqueries;
 static void reset(void)
 {
  memset(image,0,sizeof(image));memset(flash,0,sizeof(flash));
  memset(ibuf,0,sizeof(ibuf));memset(fbuf,0,sizeof(fbuf));
- ilen=ipos=flen=fpos=maxread=0;ieintr=feintr=ierror=ferror=baderror=0;
+ ilen=ipos=flen=fpos=maxread=0;ieintr=feintr=ierror=flash_error=baderror=0;
  badblock=-1;seekrel=0;ireads=freads=seeks=badqueries=0;
 }
 static int bad(void *ctx,size_t off)
@@ -40,7 +40,7 @@ static ssize_t readfn(int fd,void *buf,size_t len)
  }
  if(fd==MTD_FD){
   freads++;if(feintr){feintr=0;errno=EINTR;return -1;}
-  if(ferror){errno=ferror;return -1;}if(fpos>=flen)return 0;
+  if(flash_error){errno=flash_error;return -1;}if(fpos>=flen)return 0;
   avail=flen-fpos;n=len<avail?len:avail;if(maxread&&n>maxread)n=maxread;
   memcpy(buf,flash+fpos,n);fpos+=n;return (ssize_t)n;
  }
@@ -77,7 +77,7 @@ int main(void)
  reset();memcpy(image,"ABCD",4);ilen=4;ierror=EIO;errno=0;r=verify(4,4,0);
  if(r!=-1||errno!=EIO||freads)return fail("image read error");
 
- reset();memcpy(image,"ABCD",4);ilen=4;ferror=EIO;errno=0;r=verify(4,4,0);
+ reset();memcpy(image,"ABCD",4);ilen=4;flash_error=EIO;errno=0;r=verify(4,4,0);
  if(r!=-1||errno!=EIO)return fail("MTD read error");
 
  reset();memcpy(image,"ABCD",4);memcpy(flash,"AB",2);ilen=4;flen=2;errno=0;r=verify(4,4,0);

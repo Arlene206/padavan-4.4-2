@@ -291,7 +291,7 @@ for token in (
     "badblock=0",
     "ieintr=feintr=1",
     "ierror=EIO",
-    "ferror=EIO",
+    "flash_error=EIO",
     "baderror=EIO",
     "seekrel=ESPIPE",
     "all-bad partition",
