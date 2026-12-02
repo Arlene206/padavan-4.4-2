@@ -584,7 +584,7 @@ jobs:
           ):
               assert status_case in fastpath_test, status_case
           assert "fastpath_write_status == 0 || fastpath_write_status == ENOENT" in fastpath_policy
-          assert "Samba fastpath process-presence and stop-state policy: PASS" in fastpath_test
+          assert "Samba fastpath process-presence, address-status and stop-state policy: PASS" in fastpath_test
           stop_samba = function_body(stor, "stop_samba_locked(int force_stop)")
           assert "fastpath_status = fput_int(\"/proc/net/netfilter/nf_fp_smb\", 0);" in stop_samba
           assert "samba_fastpath_stop_result(stop_status, fastpath_status)" in stop_samba
