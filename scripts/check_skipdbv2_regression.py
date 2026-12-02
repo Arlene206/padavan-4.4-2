@@ -826,6 +826,8 @@ checks = {
         "static int test_record_move_rejects_empty_source(void)",
         "record move accepted an empty source row",
         "empty-source move rejection did not survive recovery",
+        "pread(fd, disk_payload, sizeof(payload)",
+        "committed payload fixture did not reach the data file",
         "short-read diagnostic: value=",
         "truncated_size=%lld physical_size=%lld stat=%d",
     ],

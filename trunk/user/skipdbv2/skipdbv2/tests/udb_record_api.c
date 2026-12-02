@@ -352,6 +352,7 @@ static int test_truncated_payload_read_closes_database(void)
     int path_len, fd = -1, result = 0;
     off_t truncated_size;
     const char payload[] = "payload-must-not-be-mistaken-for-an-empty-record";
+    char disk_payload[sizeof(payload)];
 
     if (NULL == db)
         return 0;
@@ -371,24 +372,30 @@ static int test_truncated_payload_read_closes_database(void)
         goto done;
     record_pos = UDBRecord_pos(db->records->record);
     UDB_commitTransaction(db);
-    if (!UDB_isOpen(db) || !has_value(db, pid, payload) ||
+    if (!UDB_isOpen(db) ||
         record_pos > (PID_TYPE)LONG_MAX -
             sizeof(UDBRecordHeader) - sizeof(payload))
         goto done;
 
     /*
-     * The successful read above may leave payload bytes in stdio's input
-     * buffer. Discard that buffer before changing the file through another fd,
-     * otherwise the following read can return stale bytes after ftruncate().
+     * Verify the committed payload through pread on a separate descriptor.
+     * Do not read through JFile's stdio stream before ftruncate: a previous
+     * fread may retain bytes beyond the new physical EOF in its input buffer.
      */
-    if (fseek(db->records->file->file, 0, SEEK_END) != 0)
+    fd = open(db->records->file->path, O_RDWR);
+    if (fd < 0 ||
+        pread(fd, disk_payload, sizeof(payload),
+            (off_t)record_pos + (off_t)sizeof(UDBRecordHeader)) !=
+                (ssize_t)sizeof(payload) ||
+        memcmp(disk_payload, payload, sizeof(payload)) != 0) {
+        fprintf(stderr, "committed payload fixture did not reach the data file\\n");
         goto done;
+    }
 
     /* Truncate after open so JFile's cached committed extent is stale. */
     truncated_size = (off_t)record_pos +
         (off_t)sizeof(UDBRecordHeader) + (off_t)strlen(payload) - 1;
-    fd = open(db->records->file->path, O_WRONLY);
-    if (fd < 0 || ftruncate(fd, truncated_size) != 0)
+    if (ftruncate(fd, truncated_size) != 0)
         goto done;
     close(fd);
     fd = -1;
