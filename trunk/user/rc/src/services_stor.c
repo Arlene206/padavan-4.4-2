@@ -4776,9 +4776,32 @@ umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)
 			if (mount_count > 0) {
 				start_status = start_stor_apps();
 				if (start_status != 0) {
+					int start_errno = errno;
+					int marker_status, marker_errno, queue_status = 0, retry_status;
+
+					if (saved_errno == 0)
+						saved_errno = start_errno > 0 ? start_errno :
+							(start_status > 0 ? start_status : EIO);
 					logmessage("Storage", "storage applications failed to restart after physical eject (status=%d)",
 						   start_status);
-					nvram_set_int_temp("usb_hotplug_ms", 1);
+
+					errno = 0;
+					marker_status = nvram_set_int_temp("usb_hotplug_ms", 1);
+					marker_errno = errno;
+					if (marker_status != 0) {
+						queue_status = rc_notify_schedule_deferred_hotplug_retry(
+							"on_hotplug_mass_storage");
+						retry_status = storage_deferred_retry_queue_status(
+							marker_status, marker_errno, queue_status);
+						if (retry_status != 0)
+							logmessage("Storage",
+								   "cannot persist storage application restart marker or queue PID 1 retry (marker_status=%d marker_errno=%d queue_status=%d)",
+								   marker_status, marker_errno, queue_status);
+						else
+							logmessage("Storage",
+								   "storage restart marker write failed (status=%d); PID 1 retry queued",
+								   marker_status);
+					}
 					alarm(5);
 					result = -1;
 				}

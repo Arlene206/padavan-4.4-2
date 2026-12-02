@@ -551,7 +551,10 @@ require(
     and ejected.index("if (mount_count > 0)", remaining) < restart
     and "else if (mount_count == 0)" in ejected[remaining:]
     and "else {" in ejected[remaining:]
-    and 'nvram_set_int_temp("usb_hotplug_ms", 1);' in ejected[remaining:],
+    and 'marker_status = nvram_set_int_temp("usb_hotplug_ms", 1);' in ejected[remaining:]
+    and "if (marker_status != 0)" in ejected[remaining:]
+    and 'rc_notify_schedule_deferred_hotplug_retry( "on_hotplug_mass_storage")' in " ".join(ejected[remaining:].split())
+    and "storage_deferred_retry_queue_status(" in ejected[remaining:],
     "physical eject must keep apps stopped and retry incomplete stale unmounts, then restart only for remaining mounts",
 )
 retry_scheduler = body(storage, "storage_schedule_ejected_cleanup_retry(void)")
@@ -608,8 +611,11 @@ deferred_storage_policy = read("trunk/user/rc/src/storage_deferred_start_policy.
 deferred_storage_test = read("trunk/user/rc/src/tests/storage_deferred_start_policy.c")
 for token in ("storage_deferred_event_action_should_run",
               "storage_deferred_event_ack_status",
+              "storage_deferred_retry_queue_status",
               "test_deferred_ack_failure_does_not_repeat_completed_cleanup();",
-              "test_deferred_cleanup_failure_remains_retryable();"):
+              "test_deferred_cleanup_failure_remains_retryable();",
+              "test_retry_marker_failure_uses_successful_queue_fallback();",
+              "test_retry_marker_and_queue_failures_preserve_marker_errno();"):
     require(token in deferred_storage_policy + deferred_storage_test,
             "deferred unplug action/ack regression missing " + token)
 storage_use_start = deferred_storage.index("#if defined (USE_STORAGE)")
@@ -628,7 +634,10 @@ require(
 )
 require(
     "usb_hotplug_ms" not in ejected[incomplete_cleanup_gate:remaining]
-    and 'nvram_set_int_temp("usb_hotplug_ms", 1);' in ejected[remaining:],
+    and 'marker_status = nvram_set_int_temp("usb_hotplug_ms", 1);' in ejected[remaining:]
+    and "if (marker_status != 0)" in ejected[remaining:]
+    and 'rc_notify_schedule_deferred_hotplug_retry( "on_hotplug_mass_storage")' in " ".join(ejected[remaining:].split())
+    and "storage_deferred_retry_queue_status(" in ejected[remaining:],
     "only application startup failures may use the storage-start retry flag",
 )
 targeted_eject = body(storage, "safe_remove_stor_device(")
@@ -2002,6 +2011,17 @@ require("nvram_set_int_temp(name, 0)" in ack_writer and
         "return write_status > 0 ? write_status : EIO;" in ack_writer,
         "deferred storage marker clear must propagate backend write errors")
 ejected_retry_schedule = body(storage, "storage_schedule_ejected_cleanup_retry(void)")
+ejected_restart_retry = ejected[ejected.index("if (mount_count > 0)"): ]
+require("int start_errno = errno;" in ejected_restart_retry and
+        "saved_errno = start_errno > 0 ? start_errno" in ejected_restart_retry and
+        'marker_status = nvram_set_int_temp("usb_hotplug_ms", 1);' in ejected_restart_retry and
+        "marker_errno = errno;" in ejected_restart_retry and
+        'rc_notify_schedule_deferred_hotplug_retry(' in ejected_restart_retry and
+        '"on_hotplug_mass_storage"' in ejected_restart_retry and
+        "storage_deferred_retry_queue_status(" in ejected_restart_retry and
+        "errno = 0;" in ejected_restart_retry and
+        "if (retry_status != 0)" in ejected_restart_retry,
+        "failed storage app restart must preserve its first errno and queue a PID 1 retry if its NVRAM marker write fails")
 require('marker_status = nvram_set_int_temp("usb_unplug_ms", 1);' in ejected_retry_schedule and
         "if (marker_status != 0)" in ejected_retry_schedule and
         "rc_notify_schedule_deferred_hotplug_retry(" in ejected_retry_schedule and

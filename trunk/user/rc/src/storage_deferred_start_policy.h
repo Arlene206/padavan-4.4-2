@@ -60,4 +60,18 @@ storage_deferred_event_ack_status(int event_pending, int action_status,
 	return marker_status > 0 ? marker_status : EIO;
 }
 
+/*
+ * A failed NVRAM retry-marker write must fall back to PID 1's in-memory
+ * deferred-event queue. Treat that fallback as recovery only when it queued
+ * successfully; otherwise report the original marker error.
+ */
+static inline int
+storage_deferred_retry_queue_status(int marker_result, int marker_errno,
+				    int queue_status)
+{
+	if (marker_result == 0 || queue_status == 0)
+		return 0;
+	return marker_errno > 0 ? marker_errno : EIO;
+}
+
 #endif /* PADAVAN_STORAGE_DEFERRED_START_POLICY_H */

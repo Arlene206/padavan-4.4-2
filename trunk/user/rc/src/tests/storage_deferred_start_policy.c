@@ -104,6 +104,26 @@ test_deferred_ack_absent_event_releases_latch(void)
 }
 
 static void
+test_retry_marker_success_needs_no_queue(void)
+{
+	assert(storage_deferred_retry_queue_status(0, 0, EACCES) == 0);
+}
+
+static void
+test_retry_marker_failure_uses_successful_queue_fallback(void)
+{
+	assert(storage_deferred_retry_queue_status(-1, EACCES, 0) == 0);
+}
+
+static void
+test_retry_marker_and_queue_failures_preserve_marker_errno(void)
+{
+	assert(storage_deferred_retry_queue_status(-1, EBUSY, EACCES) == EBUSY);
+	assert(storage_deferred_retry_queue_status(1, 0, EIO) == EIO);
+	assert(storage_deferred_retry_queue_status(-1, 0, -1) == EIO);
+}
+
+static void
 test_invalid_output_is_rejected(void)
 {
 	assert(storage_deferred_start_dispatch_status(0, 0, 0, 0,
@@ -120,6 +140,9 @@ main(void)
 	test_deferred_ack_failure_does_not_repeat_completed_cleanup();
 	test_deferred_cleanup_failure_remains_retryable();
 	test_deferred_ack_absent_event_releases_latch();
+	test_retry_marker_success_needs_no_queue();
+	test_retry_marker_failure_uses_successful_queue_fallback();
+	test_retry_marker_and_queue_failures_preserve_marker_errno();
 	test_invalid_output_is_rejected();
 	puts("deferred storage start and cleanup acknowledgement policy: PASS");
 	return 0;
