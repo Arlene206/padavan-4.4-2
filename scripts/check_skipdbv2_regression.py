@@ -139,7 +139,7 @@ checks = {
         "void UDBIndex_commit(UDBIndex *self)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBIndexFreeList.c": [
-        "NULL == self->file->file || ferror(self->file->file) || feof(self->file->file)",
+        "NULL == self->file || NULL == self->file->file ||",
         "A fresh PID may be represented only in the journal until commit.",
         "static int UDBIndex_pidListsHaveValidStorage_(UDBIndex *self)",
         "List_hasValidStorage_(self->holes)",
