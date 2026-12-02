@@ -774,14 +774,14 @@ static int test_sync_persistence_failure_closes_pair_(int sync_log)
 	jfile_failure_stream = NULL;
 	jfile_fail_fflush_once = 0;
 	if (file->file != NULL || file->log != NULL || errno != EIO) {
-		fprintf(stderr, "sync failure left a partial stream pair open\\n");
+		fprintf(stderr, "sync failure left a partial stream pair open\n");
 		goto done;
 	}
 
 	JFile_open(file);
 	if (NULL == file->file || NULL == file->log ||
 		JFile_logSize(file) != 0 || !file_contains(file, 0, committed)) {
-		fprintf(stderr, "sync failure damaged committed data or journal state\\n");
+		fprintf(stderr, "sync failure damaged committed data or journal state\n");
 		goto done;
 	}
 	passed = 1;
