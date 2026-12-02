@@ -1,3 +1,11 @@
+## 2026-12-02 — Repair duplicate PID 1 boot-script source contract
+
+- The PID 1 mdev security workflow on descendant SHA `63ea4e31782b4e4bdfc67914b349c942aa0bc4bf` passed its mdev staging, retry, node-policy, child-reap, console-recovery and boot-result host tests, then failed in `scripts/check_dev_init_boot.py` at a second, stale assertion expecting `system("... &")` for the user and firmware startup scripts.
+- The earlier assertion block in the same checker already required `start_detached_script()`; this follow-up makes the later duplicate use the same source contract and explicitly rejects both removed background-shell forms. No production code changed.
+- Exact-head rerun is pending; no local test is claimed.
+
+---
+
 ## 2026-12-02 — Preserve USB modem config-read errors across WAN selection and reconnect
 
 - `select_usb_modem_to_wan()` used `get_modem_devnum()`, whose legacy zero sentinel collapses a failed checked NVRAM snapshot into “no modem”; this could proceed to clear selected WAN ownership. It now calls `get_modem_wan_start_config_status()` directly and aborts without mutating selection on failure.

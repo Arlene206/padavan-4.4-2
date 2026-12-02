@@ -1,27 +1,31 @@
-# Current handoff — 2026-12-02 (WAN modem configuration status propagation)
+# Current handoff — 2026-12-02 (PID 1 detached boot-script exec handshake)
 
 ## Current repository state
 
-- Live `main` at this checkpoint: `a4105ffb793ef5380ee2ae09fd496960ca5bcd23`. Always fetch the live ref before writing; this checkpoint is descriptive, not a substitute for reading Git state.
+- Main baseline for the detached boot-script change was `576c761813e3da7d14477ba612c609c615ba32e8`; source/test/docs landed atomically as `1f6cd6528cc4ad8d73a9b4b0d21d702dd188a7f2`.
+- `init_router()` no longer launches the persistent user script or packaged `autostart.sh` through `system("... &")`. Both use the close-on-exec handshake in `detached_exec_start.h`, which reports target exec failure while preserving detached execution. `execvp()` retains shell fallback for executable no-shebang text scripts; a GNU89 regression covers it.
+- Exact source-head Inadyn lifecycle regression #46927548592 passed on `1f6cd6528cc4ad8d73a9b4b0d21d702dd188a7f2`; other source-specific PID 1/Process/NVRAM/XY-C1 jobs for that exact SHA were not observed. The PID 1 mdev workflow on descendant `63ea4e31782b4e4bdfc67914b349c942aa0bc4bf` exposed a duplicate, stale checker assertion that still expected the removed background-shell calls; the earlier checker block had already been updated for the helper. This checkpoint updates the second assertion site; rerun it on the new exact head.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched and read-only.
-- PID 1 boot-script launch status is now reported synchronously by the close-on-exec helper: source/test commit `1f6cd6528cc4ad8d73a9b4b0d21d702dd188a7f2`; its checker alignment follow-up is `63ea4e31782b4e4bdfc67914b349c942aa0bc4bf`. The helper preserves executable no-shebang shell fallback; later script exit status remains intentionally detached.
-- Detect-link LED notification now returns the pidfile signal result and merges it into the PID 1 notification result (`6c1748e58090cb087f76367d0d973f6897408f6a`). Its workflow initially failed because an assertion searched for the shorter substring `notify_leds_detect_link();` inside the valid `return notify_leds_detect_link();` expression. The checker now tests for a bare call in `3b3a06b6510f2d62b04ce8b8ca72047947a86662`; that correction has not yet produced an exact-SHA Actions result.
-- USB modem WAN selection and automatic reconnect no longer use the lossy `get_modem_devnum()` zero sentinel at their two active status-sensitive call sites. They now consume `get_modem_wan_start_config_status()` directly, preserve a failed NVRAM snapshot as an error, and avoid clearing selected WAN ownership or reporting a skipped reconnect as success. Source integration assertions were added to the USB modem identity workflow in `6fd1e0aea828cc7e36f8d7384d0e656fa480ac65`.
-- The detached update-worker exec-result reporting, rstats notification status propagation, and detect_internet one-shot action retry remain in the main ancestry (`49f466fbcdaedb349a00eceade64894e4c3ee903`, `afc78813841f9e88dec382faab0dc6f072ba7ff1`, `d426e0878e9298e11ed6293c784c877e2ed9623a`, with checker follow-up `055f5ad30297ad7d2951b0e60ca92604ecc8491a`). Preserve these slices; do not repeat them without a new failure.
-- The subsequent boot-checker and lifecycle-contract alignment commits are present in ancestry (`63ea4e3`, `2c54eaa`). CHNRoute updater URL/fault-injection work is also present and independent.
 
 ## Active task
 
-- Inspect Actions for the live `main` SHA and for the relevant exact code/checker commits: `1f6cd6528cc4ad8d73a9b4b0d21d702dd188a7f2`, `3b3a06b6510f2d62b04ce8b8ca72047947a86662`, `6fd1e0aea828cc7e36f8d7384d0e656fa480ac65`, and `055f5ad30297ad7d2951b0e60ca92604ecc8491a`. At this checkpoint the Actions API returned no runs/status checks for the newer `3b3a` and `6fd1` SHAs; treat them as PENDING/UNVERIFIED, not PASS.
-- The known detect-link checker failure is repaired in source; verify the corrected assertion on a newer exact SHA when a run is available. Do not rerun the old failing SHA expecting it to pass.
-- Continue the P1 startup/status-propagation queue from `REFACTOR_ROADMAP.md` with another demonstrable error-loss path. Avoid re-auditing completed work unless a new CI failure points to it.
+- Check the PID 1 mdev hotplug/config security regression on the exact new head after the duplicate checker correction. The mdev config, retry, device-node and boot-result host tests already passed before its source-contract step failed.
+- Check detached-exec regression in PID 1 notification workflow (GNU89/Werror/ASan/UBSan and both source call sites) and Process inventory / NVRAM / XY-C1 on an exact SHA. Do not assume a run from a descendant SHA is evidence for a prior one.
+- Continue the P1 RC startup-result propagation queue from `REFACTOR_ROADMAP.md`, targeting an uncovered error-loss path. Preserve first-error/independent-operation semantics; don't repeat PID 1 sticky notifications, detect_link LED notification, rstats time notification, detached update-worker launch, or this boot script launch.
 
 ## Verification boundary
 
-- Exact run `#46924116967` for source SHA `6c1748e58090cb087f76367d0d973f6897408f6a` failed in `detect-link-signal-stability` job `143613809719`, step “Verify deferred dispatch, signal masks and caller wiring”, solely because the checker used the substring assertion described above. The correction is in `3b3a06b6510f2d62b04ce8b8ca72047947a86662`; no exact-head rerun was returned for that fix.
-- Prior checks are not proof for the latest tree: timezone workflow `05ede43` PASS; PID 1 notification queue `6f223ba` PASS; notification queue terminator repair `1d824b9` PASS; detect-link sibling workflows at `6c1748e` included multiple PASS results, but the detect-link workflow itself failed as noted. The later modem change `6fd1e0a` and boot checker `63ea4e3` still need exact-head Actions confirmation.
-- No local checkout, local GNU89/ASan/UBSan test, production firmware Build/TRX/artifact validation, or physical-router verification was performed in this slice. Do not claim L3 or L4; L4 remains NOT VERIFIED.
-- 
+- Current main before the checker-only correction: `ba04c091e810c05418755b1ccedb3c727efdc02c`. New commit and all follow-up workflow runs must be checked against their exact SHA.
+- No local checkout was available; no local GNU89/ASan/UBSan or firmware build is claimed. No L3 unless Build XY-C1, TRX verification and artifact upload all pass on one exact product SHA. Physical-router L4 remains NOT VERIFIED.
+- The boot helper reports exec/launch status only; it intentionally does not wait for nor report the later exit status of the detached script.
+
+## Exact first action for the next GPT
+
+1. Fetch live `main` and inspect Actions on that exact SHA. Resolve any PID 1 mdev source-contract failure from its first failing assertion; the previous failure was the duplicate stale background-shell assertion and this commit replaces it with the detached-script call-site contract.
+2. Confirm the PID 1 notification queue workflow actually ran and passed the no-shebang shell-fallback regression, both boot call-site assertions, and the existing detached-worker tests.
+3. Check exact-head Process inventory, NVRAM transaction boundary, XY-C1 Build/TRX/artifact steps; do not call L3 from skipped firmware steps or a different SHA.
+4. Continue one independent P1 status-loss bugfix at a time, using complete trees and expected-SHA non-force updates on `main` only.
+
 ---
 
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
