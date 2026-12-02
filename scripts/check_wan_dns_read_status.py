@@ -1330,7 +1330,7 @@ for test_name in ("test_checked_nvram_copy_treats_missing_key_as_empty",
             "SIT checked-read regression must be registered: " + test_name)
 
 # Internet-loss action selection must distinguish an NVRAM error from action 0.
-loss_action_body = body(source, "notify_on_internet_state_changed(int has_internet, long elapsed)")
+loss_action_body = body(source, "queue_internet_lost_action_from_policy(int *skip_hook)")
 loss_action_compact = "".join(loss_action_body.split())
 require('get_nvram_int_checked_status("di_lost_action",&fail_action_value)' in loss_action_compact,
         "Internet-loss action must use checked NVRAM read")

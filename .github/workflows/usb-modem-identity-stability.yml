@@ -1075,13 +1075,14 @@ jobs:
           ip4_proto = ip4_getter.index("get_wan_unit_proto_checked_status(unit, &wan_proto)", ip4_identity)
           assert ip4_identity < ip4_failed < ip4_return < ip4_proto
 
-          reconnect = body(wan_network, "\nnotify_on_internet_state_changed(int has_internet, long elapsed)\n{")
-          reconnect_identity = reconnect.index("get_usb_modem_wan_status(")
-          reconnect_arguments = reconnect.index("0, &is_modem_wan);", reconnect_identity)
-          reconnect_failed = reconnect.index("if (modem_identity_status != 0)", reconnect_arguments)
-          reconnect_break = reconnect.index("break;", reconnect_failed)
-          reconnect_queue = reconnect.index('queue_internet_lost_action("auto_wan_reconnect"', reconnect_break)
-          assert reconnect_identity < reconnect_arguments < reconnect_failed < reconnect_break < reconnect_queue
+          reconnect = body(wan_network, "queue_internet_lost_action_from_policy(int *skip_hook)")
+          reconnect_config = reconnect.index("get_modem_wan_start_config_status(")
+          reconnect_config_failed = reconnect.index("if (modem_config_status != 0)", reconnect_config)
+          reconnect_identity = reconnect.index("get_usb_modem_wan_status(", reconnect_config_failed)
+          reconnect_identity_failed = reconnect.index("if (modem_identity_status != 0)", reconnect_identity)
+          reconnect_queue = reconnect.index('queue_internet_lost_action("auto_wan_reconnect"', reconnect_identity_failed)
+          assert (reconnect_config < reconnect_config_failed < reconnect_identity <
+                  reconnect_identity_failed < reconnect_queue)
           assert "get_usb_modem_wan(" not in wan_network
 
           net_unplug_start = net.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE) {")
