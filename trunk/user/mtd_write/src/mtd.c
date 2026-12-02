@@ -61,6 +61,7 @@
 #include "mtd_write_cleanup_policy.h"
 #include "mtd_close_result_policy.h"
 #include "mtd_buffer_policy.h"
+#include "mtd_write_offset_policy.h"
 
 //#include <libubox/md5.h>
 
@@ -262,13 +263,15 @@ image_check(int imagefd, const char *mtd)
 	return ret;
 }
 
-static int mtd_check(const char *mtd)
+static int mtd_check(const char *mtd, size_t partition_offset,
+		     int erase_required)
 {
 	char *next = NULL;
 	char *str = NULL;
 	int fd;
 	int saved_errno;
 	int first_erasesize = 0;
+	size_t partition_capacity;
 
 	if (strchr(mtd, ':')) {
 		if (mtd_strdup_checked(strdup, mtd, &str) < 0)
@@ -304,6 +307,25 @@ static int mtd_check(const char *mtd)
 			fprintf(stderr,
 				"Incompatible MTD erase geometry for device: %s\n",
 				mtd);
+			if (str)
+				free(str);
+			errno = saved_errno;
+			return 0;
+		}
+
+		if (mtd_write_offset_window((size_t)mtdsize, partition_offset,
+				     (size_t)erasesize, erase_required,
+				     &partition_capacity) < 0) {
+			int close_status;
+			int close_errno;
+
+			saved_errno = errno ? errno : EINVAL;
+			fprintf(stderr, "Invalid write offset %zu for MTD device %s\n",
+				partition_offset, mtd);
+			close_status = close(fd);
+			close_errno = close_status < 0 ? (errno ? errno : EIO) : 0;
+			(void)mtd_close_result(-1, saved_errno, close_status,
+					       close_errno, &saved_errno);
 			if (str)
 				free(str);
 			errno = saved_errno;
@@ -610,6 +632,7 @@ mtd_write(int imagefd, const char *mtd, char *fis_layout, size_t part_offset)
 	int fixup_status = 0, fixup_errno = 0;
 	ssize_t w, e;
 	size_t image_block_length;
+	size_t partition_capacity, physical_offset;
 	ssize_t skip = 0;
 	int jffs2_replaced = 0;
 	int skip_bad_blocks = 0;
@@ -695,6 +718,15 @@ resume:
 		fprintf(stderr, "Could not open mtd device: %s\n", mtd);
 		return mtd_write_cleanup_failure(close, free, -1, str, saved_errno);
 	}
+	if (mtd_write_offset_window((size_t)mtdsize, part_offset,
+				     (size_t)erasesize,
+				     !no_erase || jffs2file != NULL,
+				     &partition_capacity) < 0) {
+		int saved_errno = errno ? errno : EINVAL;
+		fprintf(stderr, "Invalid write offset %zu for MTD device %s\n",
+			part_offset, mtd);
+		return mtd_write_cleanup_failure(close, free, fd, str, saved_errno);
+	}
 	if (part_offset > 0) {
 		fprintf(stderr, "Seeking on mtd device '%s' to: %zu\n", mtd, part_offset);
 		if (mtd_seek_absolute(lseek, fd, part_offset) < 0) {
@@ -739,7 +771,14 @@ resume:
 				if (quiet < 2)
 					fprintf(stderr, "\nAppending jffs2 data from %s to %s..\n.", jffs2file, mtd);
 				/* got an EOF marker - this is the place to add some jffs2 data */
-				skip = mtd_replace_jffs2(mtd, fd, e, jffs2file);
+				if (mtd_write_physical_offset((size_t)mtdsize, part_offset,
+						       (size_t)e, &physical_offset) < 0) {
+					int saved_errno = errno ? errno : EINVAL;
+					fprintf(stderr, "Invalid JFFS2 MTD append offset\n");
+					return mtd_write_cleanup_failure(close, free, fd,
+								  str, saved_errno);
+				}
+				skip = mtd_replace_jffs2(mtd, fd, (int)physical_offset, jffs2file);
 				if (skip < 0) {
 					int saved_errno = errno ? errno : EIO;
 					perror("append JFFS2 data");
@@ -768,9 +807,9 @@ resume:
 					fprintf(stderr, "\b\b\b[e]");
 
 				/* Check partition end before querying an out-of-range bad block. */
-				if (e >= mtdsize) {
+				if ((size_t)e >= partition_capacity) {
 					if (!mtd_rollover_is_partition_exhausted(
-							(size_t)mtdsize, (size_t)e, next != NULL)) {
+							partition_capacity, (size_t)e, next != NULL)) {
 						int saved_errno = ENOSPC;
 
 						fprintf(stderr, "No next MTD partition after %s\n", mtd);
@@ -778,7 +817,7 @@ resume:
 									  str, saved_errno);
 					}
 					if (mtd_rollover_partition_progress_valid(
-							(size_t)mtdsize, (size_t)erasesize,
+							partition_capacity, (size_t)erasesize,
 							(size_t)skip_bad_blocks, (size_t)w) < 0) {
 						int saved_errno = errno ? errno : EIO;
 						fprintf(stderr,
@@ -803,7 +842,14 @@ resume:
 					goto resume;
 				}
 
-				bad_block_status = mtd_block_is_bad(fd, (int)e);
+				if (mtd_write_physical_offset((size_t)mtdsize, part_offset,
+						       (size_t)e, &physical_offset) < 0) {
+					int saved_errno = errno ? errno : EINVAL;
+					fprintf(stderr, "Invalid physical MTD erase offset\n");
+					return mtd_write_cleanup_failure(close, free, fd,
+								  str, saved_errno);
+				}
+				bad_block_status = mtd_block_is_bad(fd, (int)physical_offset);
 				if (bad_block_status < 0) {
 					int saved_errno = errno ? errno : EIO;
 					perror("get MTD erase block status");
@@ -824,7 +870,7 @@ resume:
 					continue;
 				}
 
-				if (mtd_erase_block(fd, e) < 0) {
+				if (mtd_erase_block(fd, (int)physical_offset) < 0) {
 					int saved_errno = errno ? errno : EIO;
 					fprintf(stderr, "Failed to erase block\n");
 					return mtd_write_cleanup_failure(close, free, fd,
@@ -1138,7 +1184,7 @@ int main (int argc, char **argv)
 			}
 		}
 
-		if (!mtd_check(device)) {
+		if (!mtd_check(device, part_offset, !no_erase || jffs2file != NULL)) {
 			fprintf(stderr, "Can't open device for writing!\n");
 			exit(1);
 		}
@@ -1157,7 +1203,7 @@ int main (int argc, char **argv)
 		device = argv[2];
 
 		imagefile = argv[1];
-		if (!mtd_check(device)) {
+		if (!mtd_check(device, 0, 1)) {
 			fprintf(stderr, "Can't open device for writing!\n");
 			exit(1);
 		}

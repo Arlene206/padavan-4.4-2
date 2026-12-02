@@ -33,6 +33,8 @@ mtd_fixup_test = (ROOT / "trunk/user/mtd_write/tests/mtd_fixup_policy.c").read_t
 mtd_strdup_header = (ROOT / "trunk/user/mtd_write/src/mtd_strdup_policy.h").read_text()
 mtd_strdup_test = (ROOT / "trunk/user/mtd_write/tests/mtd_strdup_policy.c").read_text()
 mtd_geometry_header = (ROOT / "trunk/user/mtd_write/src/mtd_geometry_policy.h").read_text()
+mtd_offset_header = (ROOT / "trunk/user/mtd_write/src/mtd_write_offset_policy.h").read_text()
+mtd_offset_test = (ROOT / "trunk/user/mtd_write/tests/mtd_write_offset_policy.c").read_text()
 mtd_geometry_test = (ROOT / "trunk/user/mtd_write/tests/mtd_geometry_policy.c").read_text()
 mtd_type_header = (ROOT / "trunk/user/mtd_write/src/mtd_type_policy.h").read_text()
 mtd_write_cleanup_header = (ROOT / "trunk/user/mtd_write/src/mtd_write_cleanup_policy.h").read_text()
@@ -409,7 +411,7 @@ assert "mtd_strdup_checked(strdup, mtd, &str)" in mtd_write_source
 assert "copy MTD device list" in mtd_write_source
 assert "mtd_write_all(write, fd, buf, (size_t)buflen)" in mtd_write_source
 assert "mtd_rollover_is_partition_exhausted(" in mtd_write_source
-assert "mtdsize, (size_t)e, next != NULL" in mtd_write_source
+assert "partition_capacity, (size_t)e, next != NULL" in mtd_write_source
 assert "int saved_errno = ENOSPC;" in rollover_progress_block
 assert "str, saved_errno);" in rollover_progress_block
 assert "mid-partition erase failure incorrectly permitted rollover" in mtd_rollover_test
@@ -420,7 +422,7 @@ assert "NULL, 0) < 0" in mtd_write_source
 assert "buf + offset" not in mtd_write_source
 assert "bad-block byte count beyond partition size was accepted" in mtd_rollover_test
 assert "unwritten good blocks" in mtd_rollover_test
-assert mtd_write_source.index("if (e >= mtdsize)") < mtd_write_source.index("mtd_block_is_bad(fd, (int)e)")
+assert mtd_write_source.index("if ((size_t)e >= partition_capacity)") < mtd_write_source.index("mtd_block_is_bad(fd, (int)physical_offset)")
 assert "No next MTD partition after %s" in mtd_write_source
 assert "Error writing image." not in mtd_write_source
 assert "exit(1)" not in mtd_write_source
@@ -476,4 +478,36 @@ assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_type_policy.c
 assert "Run MTD NAND type classification regression" in mtd_workflow
 assert "Run MTD geometry validation regression" in mtd_workflow
 
-print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2/dump/verify/fixup/allocation/geometry failure contracts: PASS")
+
+assert '#include "mtd_write_offset_policy.h"' in mtd_writer
+assert "mtd_write_offset_window(" in mtd_check_source
+assert "partition_offset, (size_t)erasesize" in mtd_check_source
+assert "erase_required" in mtd_check_source
+assert "mtd_write_offset_window(" in mtd_write_source
+assert "part_offset, (size_t)erasesize" in mtd_write_source
+assert "mtd_write_physical_offset(" in mtd_write_source
+assert "mtd_block_is_bad(fd, (int)physical_offset)" in mtd_write_source
+assert "mtd_erase_block(fd, (int)physical_offset)" in mtd_write_source
+assert "mtd_replace_jffs2(mtd, fd, (int)physical_offset, jffs2file)" in writer
+assert "mtd_check(device, part_offset, !no_erase || jffs2file != NULL)" in mtd_writer
+assert "mtd_check(device, 0, 1)" in mtd_writer
+assert "relative_offset >= partition_size - partition_offset" in mtd_offset_header
+assert "partition_offset % erase_size" in mtd_offset_header
+assert "MTD partition-offset mapping regression: PASS" in mtd_offset_test
+for token in (
+    "aligned offset did not produce remaining partition capacity",
+    "relative erase offset was not translated to the physical MTD offset",
+    "first erase block ignored the requested partition offset",
+    "unaligned erase offset was accepted",
+    "no-erase mode rejected a valid byte offset",
+    "offset exactly at partition end was accepted",
+    "offset beyond partition end was accepted",
+    "zero erase size was accepted",
+    "physical offset at partition end was accepted",
+):
+    assert token in mtd_offset_test, "MTD offset regression misses " + token
+assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_write_offset_policy.h"') == 2
+assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_write_offset_policy.c"') == 2
+assert "Run MTD partition-offset mapping regression" in mtd_workflow
+
+print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2/dump/verify/fixup/allocation/geometry/offset failure contracts: PASS")

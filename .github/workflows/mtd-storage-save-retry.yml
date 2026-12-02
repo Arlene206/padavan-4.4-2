@@ -21,6 +21,8 @@ on:
       - "trunk/user/mtd_write/tests/mtd_rollover_policy.c"
       - "trunk/user/mtd_write/src/mtd_write_all.h"
       - "trunk/user/mtd_write/tests/mtd_write_all.c"
+      - "trunk/user/mtd_write/src/mtd_write_offset_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_write_offset_policy.c"
       - "trunk/user/mtd_write/src/mtd_unlock_policy.h"
       - "trunk/user/mtd_write/src/mtd_dump_policy.h"
       - "trunk/user/mtd_write/src/mtd_verify_policy.h"
@@ -63,6 +65,8 @@ on:
       - "trunk/user/mtd_write/tests/mtd_rollover_policy.c"
       - "trunk/user/mtd_write/src/mtd_write_all.h"
       - "trunk/user/mtd_write/tests/mtd_write_all.c"
+      - "trunk/user/mtd_write/src/mtd_write_offset_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_write_offset_policy.c"
       - "trunk/user/mtd_write/src/mtd_unlock_policy.h"
       - "trunk/user/mtd_write/src/mtd_dump_policy.h"
       - "trunk/user/mtd_write/src/mtd_verify_policy.h"
@@ -126,6 +130,13 @@ jobs:
             trunk/user/mtd_write/tests/mtd_rollover_policy.c \
             -o "$RUNNER_TEMP/mtd-rollover-test"
           "$RUNNER_TEMP/mtd-rollover-test"
+      - name: Run MTD partition-offset mapping regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_write_offset_policy.c \
+            -o "$RUNNER_TEMP/mtd-write-offset-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-write-offset-test"
       - name: Run MTD buffer write failure regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror \
