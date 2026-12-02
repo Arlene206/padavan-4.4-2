@@ -123,11 +123,17 @@
     SkipDBRecord* record;
     delay_cmd* delay_obj;
     int restore_status = 0;
+    int restore_errno = 0;
 
     //Init hear
     skey = Datum_FromCString_("__delay__");
     record = SkipDB_list_first(server->db, skey, &cursor);
-    while(NULL != record) {
+    if (NULL == cursor) {
+        skipd_log(SKIPD_DEBUG, "delay schedule cursor allocation failed\\n");
+        restore_status = -1;
+        restore_errno = SkipDB_isOpen(server->db) ? ENOMEM : EIO;
+    }
+    while (restore_status == 0 && NULL != record) {
         dkey = SkipDBRecord_keyDatum(record);
         dvalue = SkipDBRecord_valueDatum(record);
 
@@ -151,6 +157,7 @@
                 if(NULL == delay_obj) {
                     skipd_log(SKIPD_DEBUG, "delay out of memory\n");
                     restore_status = -1;
+                    restore_errno = ENOMEM;
                     break;
                 }
                 memcpy(delay_obj->key, dkey.data, dkey.size);
@@ -169,7 +176,7 @@
         SkipDBCursor_release(cursor);
     }
     if (restore_status != 0)
-        errno = ENOMEM;
+        errno = restore_errno;
     return restore_status;
 }
 
@@ -182,10 +189,16 @@
     SkipDBRecord* record;
     time_cmd* time_obj;
     int restore_status = 0;
+    int restore_errno = 0;
 
     skey = Datum_FromCString_("__time__");
     record = SkipDB_list_first(server->db, skey, &cursor);
-    while (NULL != record) {
+    if (NULL == cursor) {
+        skipd_log(SKIPD_DEBUG, "time schedule cursor allocation failed\\n");
+        restore_status = -1;
+        restore_errno = SkipDB_isOpen(server->db) ? ENOMEM : EIO;
+    }
+    while (restore_status == 0 && NULL != record) {
         dkey = SkipDBRecord_keyDatum(record);
         dvalue = SkipDBRecord_valueDatum(record);
 
@@ -214,6 +227,7 @@
             if (NULL == time_obj) {
                 skipd_log(SKIPD_DEBUG, "out of memory\n");
                 restore_status = -1;
+                restore_errno = ENOMEM;
                 break;
             }
             memcpy(time_obj->key, dkey.data, dkey.size);
@@ -229,7 +243,7 @@
     if (NULL != cursor)
         SkipDBCursor_release(cursor);
     if (restore_status != 0)
-        errno = ENOMEM;
+        errno = restore_errno;
     return restore_status;
 }
 

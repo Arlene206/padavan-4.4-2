@@ -25,15 +25,22 @@ restore_functions = (
      "calloc(1, sizeof(time_cmd))", "if (NULL == time_obj)"),
 )
 for name, body, allocation, null_check in restore_functions:
-    allocation_pos = body.index(allocation)
+    cursor_start = body.index("record = SkipDB_list_first(server->db, skey, &cursor);")
+    cursor_failure = body.index("if (NULL == cursor)", cursor_start)
+    cursor_status = body.index("restore_errno = SkipDB_isOpen(server->db) ? ENOMEM : EIO;", cursor_failure)
+    loop_start = body.index("while (restore_status == 0 && NULL != record)", cursor_status)
+    allocation_pos = body.index(allocation, loop_start)
     null_pos = body.index(null_check, allocation_pos)
     failure_pos = body.index("restore_status = -1;", null_pos)
-    break_pos = body.index("break;", failure_pos)
+    alloc_errno = body.index("restore_errno = ENOMEM;", failure_pos)
+    break_pos = body.index("break;", alloc_errno)
     release_pos = body.index("SkipDBCursor_release(cursor)", break_pos)
-    errno_pos = body.index("errno = ENOMEM;", release_pos)
+    errno_pos = body.index("errno = restore_errno;", release_pos)
     return_pos = body.index("return restore_status;", errno_pos)
-    assert allocation_pos < null_pos < failure_pos < break_pos < release_pos < errno_pos < return_pos
+    assert cursor_start < cursor_failure < cursor_status < loop_start
+    assert allocation_pos < null_pos < failure_pos < alloc_errno < break_pos < release_pos < errno_pos < return_pos
     assert "int restore_status = 0;" in body
+    assert "int restore_errno = 0;" in body
 
 main = main_source[main_source.index("int main("):]
 startup_order = [
