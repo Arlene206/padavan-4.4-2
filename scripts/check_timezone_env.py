@@ -3,6 +3,7 @@ from pathlib import Path
 
 init = Path("trunk/user/rc/src/init.c").read_text()
 rc = Path("trunk/user/rc/src/rc.c").read_text()
+watchdog = Path("trunk/user/rc/src/watchdog.c").read_text()
 policy = Path("trunk/user/rc/src/timezone_env_policy.h").read_text()
 regression = Path("trunk/user/rc/src/tests/timezone_env_policy.c").read_text()
 workflow = Path(".github/workflows/timezone-env-stability.yml").read_text()
@@ -91,4 +92,18 @@ assert startup_compact.index("status = setenv_tz();") < startup_compact.index(
     "rc_timezone_kernel_update_after_env(status, setkernel_tz)"
 )
 assert "rc_timezone_kernel_update_after_env" in policy
+
+# The watchdog timer previously called setkernel_tz() directly. That helper
+# uses localtime_r(), so a failed time_zone_x read could publish an offset
+# derived from stale inherited libc TZ state. Require the same checked gate
+# used by PID 1 startup.
+watchdog_timer = body(watchdog, "watchdog_on_timer(void)")
+watchdog_compact = " ".join(watchdog_timer.split())
+assert "timezone_status = setenv_tz();" in watchdog_compact
+assert "rc_timezone_kernel_update_after_env(timezone_status, setkernel_tz)" in watchdog_compact
+assert watchdog_compact.index("timezone_status = setenv_tz();") < watchdog_compact.index(
+    "rc_timezone_kernel_update_after_env(timezone_status, setkernel_tz)"
+)
+assert "cannot refresh kernel timezone; preserving previous offset" in watchdog_compact
+assert "setkernel_tz();" not in watchdog_compact
 print("RC timezone checked-read and failure-preserving integration: PASS")

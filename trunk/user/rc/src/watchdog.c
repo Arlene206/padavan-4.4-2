@@ -1031,7 +1031,7 @@ watchdog_on_sigusr1(void)
 static void
 watchdog_on_timer(void)
 {
-	int is_ap_mode;
+	int is_ap_mode, timezone_status;
 
 	if (wd_pending_events & WD_PENDING_TERMINATE)
 		return;
@@ -1060,8 +1060,18 @@ watchdog_on_timer(void)
 	if (wd_pending_events & WD_PENDING_TERMINATE)
 		return;
 
-	/* update kernel timezone daylight */
-	setkernel_tz();
+	/*
+	 * The kernel offset is derived through localtime_r(). Refresh libc's TZ
+	 * from checked NVRAM first, and never publish an offset based on stale
+	 * inherited timezone state when the read or environment update fails.
+	 */
+	timezone_status = setenv_tz();
+	timezone_status = rc_timezone_kernel_update_after_env(
+		timezone_status, setkernel_tz);
+	if (timezone_status != 0)
+		logmessage("watchdog",
+			   "cannot refresh kernel timezone; preserving previous offset (status=%d)",
+			   timezone_status);
 	if (wd_pending_events & WD_PENDING_TERMINATE)
 		return;
 
