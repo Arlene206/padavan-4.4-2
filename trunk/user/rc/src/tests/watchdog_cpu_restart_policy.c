@@ -185,6 +185,16 @@ test_unknown_module_state_is_not_treated_as_absent(void)
 }
 
 static void
+test_probe_error_normalization_is_bounded(void)
+{
+	assert(rc_watchdog_cpu_module_probe_error(1) == 0);
+	assert(rc_watchdog_cpu_module_probe_error(0) == 0);
+	assert(rc_watchdog_cpu_module_probe_error(-EACCES) == EACCES);
+	assert(rc_watchdog_cpu_module_probe_error(-EIO) == EIO);
+	assert(rc_watchdog_cpu_module_probe_error(INT_MIN) == EIO);
+}
+
+static void
 test_invalid_probe_state_fails_closed(void)
 {
 	reset_case(1, 0, 0, 0, 0);
@@ -238,6 +248,7 @@ main(void)
 	test_busy_module_prevents_false_disable_success();
 	test_absent_postcondition_wins_over_unloader_status();
 	test_unknown_module_state_is_not_treated_as_absent();
+	test_probe_error_normalization_is_bounded();
 	test_invalid_probe_state_fails_closed();
 	test_invalid_inputs_fail_before_side_effects();
 	puts("RC watchdog module restart postcondition policy: PASS");

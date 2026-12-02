@@ -21,6 +21,17 @@ rc_watchdog_cpu_restart_config_status(int read_status, int configured_value,
 	return 0;
 }
 
+static inline int
+rc_watchdog_cpu_module_probe_error(int probe_status)
+{
+	if (probe_status >= 0)
+		return 0;
+	if (probe_status == INT_MIN)
+		return EIO;
+	return -probe_status;
+}
+
+
 typedef struct {
 	int (*load)(const char *module_name, const char *module_param);
 	int (*unload)(const char *module_name, int recurse_unload);
@@ -51,11 +62,8 @@ rc_watchdog_cpu_restart_verified(const char *module_name, int should_load,
 
 	/* An unreadable sysfs state is not proof that the module is absent. */
 	probe_status = ops->is_loaded(module_name);
-	if (probe_status < 0) {
-		if (probe_status == INT_MIN)
-			return EIO;
-		return -probe_status;
-	}
+	if (probe_status < 0)
+		return rc_watchdog_cpu_module_probe_error(probe_status);
 	if (probe_status > 1)
 		return EIO;
 	if (probe_status == 1)

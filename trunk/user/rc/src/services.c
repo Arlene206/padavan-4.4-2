@@ -2749,7 +2749,7 @@ watchdog_cpu_config_enabled(int *should_load)
 int
 start_watchdog_cpu(void)
 {
-	int module_status, should_load, config_status;
+	int module_status, probe_error, should_load, config_status;
 
 	config_status = watchdog_cpu_config_enabled(&should_load);
 	if (config_status != 0) {
@@ -2767,8 +2767,8 @@ start_watchdog_cpu(void)
 	 */
 	(void)module_smart_load("rt_timer_wdg", NULL);
 	module_status = is_module_loaded_status("rt_timer_wdg");
-	if (module_status < 0) {
-		int probe_error = -module_status;
+	probe_error = rc_watchdog_cpu_module_probe_error(module_status);
+	if (probe_error != 0) {
 		errno = probe_error;
 		logmessage(LOGNAME, "CPU watchdog module state probe failed (errno=%d)",
 			   probe_error);

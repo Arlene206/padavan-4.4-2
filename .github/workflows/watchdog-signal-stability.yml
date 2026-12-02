@@ -508,7 +508,11 @@ jobs:
           cpu_restart = body(services, "restart_watchdog_cpu(void)")
           assert 'module_smart_load("rt_timer_wdg", NULL)' in cpu_start
           assert 'is_module_loaded_status("rt_timer_wdg")' in cpu_start
+          assert "rc_watchdog_cpu_module_probe_error(module_status)" in cpu_start
+          assert "-module_status" not in cpu_start
           assert 'rc_watchdog_cpu_restart_verified("rt_timer_wdg", should_load,' in cpu_restart
+          assert "rc_watchdog_cpu_module_probe_error" in cpu_policy
+          assert "test_probe_error_normalization_is_bounded" in cpu_test
           for marker in (
               "test_enabled_module_already_loaded_is_success",
               "test_enabled_new_module_is_verified",
