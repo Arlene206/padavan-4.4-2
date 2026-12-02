@@ -25,8 +25,8 @@ spindown_mount_status sda1 "$tmp/mounts" && status=0 || status=$?
 
 # A /dev/disk/by-uuid source must be compared with the target block node.
 mkdir -p "$tmp/dev/disk/by-uuid" "$tmp/stat-bin"
-: > "$tmp/dev/sda" "$tmp/dev/sda1" "$tmp/dev/sdb" "$tmp/dev/sdb1"
-: > "$tmp/dev/mmcblk0" "$tmp/dev/mmcblk0p1"
+touch "$tmp/dev/sda" "$tmp/dev/sda1" "$tmp/dev/sdb" "$tmp/dev/sdb1"
+touch "$tmp/dev/mmcblk0" "$tmp/dev/mmcblk0p1"
 ln -s "$tmp/dev/sda1" "$tmp/dev/disk/by-uuid/sda-volume"
 ln -s "$tmp/dev/sdb1" "$tmp/dev/disk/by-uuid/sdb-volume"
 ln -s "$tmp/dev/mmcblk0p1" "$tmp/dev/disk/by-uuid/mmc-volume"
