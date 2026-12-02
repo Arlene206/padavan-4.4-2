@@ -4953,7 +4953,7 @@ do_nvram_file(const char *url, FILE *stream)
 		if (save_result == 0 && f_exists(nvram_file)) {
 			do_file(nvram_file, stream);
 		} else {
-			websError(stream, 500, "Unable to create a valid NVRAM settings backup.\\n");
+			websError(stream, 500, "Unable to create a valid NVRAM settings backup.\n");
 		}
 		unlink(nvram_file);
 	}

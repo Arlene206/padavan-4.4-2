@@ -885,6 +885,7 @@ jobs:
           assert download.index("unlink(nvram_file);") < save_call
           assert save_call < save_guard < send_profile < report_failure
           assert send_profile < download.rindex("unlink(nvram_file);")
+          assert r'"Unable to create a valid NVRAM settings backup.\n"' in download
 
           header_check = restore.index("nvram_profile_parse_header")
           payload_read = restore.index("fread(buf")
