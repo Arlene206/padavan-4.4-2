@@ -119,6 +119,9 @@ SKIPDB_API int SkipDB_open(SkipDB *self)
 		return 0;
 
 	SkipDB_readRootRecord(self);
+	/* Root loading may close UDB on I/O or cache-allocation failure. */
+	if (!SkipDB_isOpen(self))
+		return 0;
 	if (NULL == self->header) {
 		UDB_close(self->udb);
 		return 0;

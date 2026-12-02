@@ -17,6 +17,7 @@ prefix_header = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDB.h").read_tex
 prefix_test_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/skipdb_prefix.c").read_text(encoding="utf-8")
 dirty_write_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBWrite.c").read_text(encoding="utf-8")
 dirty_queue_test_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/skipdb_dirty_queue_oom.c").read_text(encoding="utf-8")
+skipdb_lifecycle_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDB.c").read_text(encoding="utf-8")
 assert "skipdb_lazy_record_oom_test" in cmake_source
 assert 'LINK_FLAGS "-Wl,--wrap=calloc"' in cmake_source
 assert "fail_next_record_allocation" in oom_test_source
@@ -51,6 +52,13 @@ for failure_message in (
     "replace reported success or kept the database open after dirty queue OOM",
 ):
     assert failure_message in dirty_queue_test_source
+
+open_start = skipdb_lifecycle_source.index("SKIPDB_API int SkipDB_open(SkipDB *self)")
+root_read_pos = skipdb_lifecycle_source.index("SkipDB_readRootRecord(self);", open_start)
+open_failed_pos = skipdb_lifecycle_source.index("if (!SkipDB_isOpen(self))", root_read_pos)
+header_check_pos = skipdb_lifecycle_source.index("if (NULL == self->header)", root_read_pos)
+assert root_read_pos < open_failed_pos < header_check_pos
+assert "root open reported success or stayed open after dirty queue OOM" in dirty_queue_test_source
 assert "SkipDB_isOpen(db)" in oom_test_source
 
 record_alloc_start = search_source.index("record = SkipDBRecord_newWithDB_(self);")

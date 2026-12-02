@@ -73,6 +73,49 @@ static int recover_and_check(SkipDB *db, const char *key,
     return 1;
 }
 
+
+static int root_creation_failure_is_reported(void)
+{
+    SkipDB *db = SkipDB_new();
+    char path[160];
+    int path_length;
+    int open_status;
+    int success = 0;
+
+    if (NULL == db) {
+        fprintf(stderr, "root-failure SkipDB allocation failed\n");
+        return 0;
+    }
+    path_length = snprintf(path, sizeof(path), "skipdb_dirty_queue_root_oom_%ld",
+        (long)getpid());
+    if (path_length < 0 || (size_t)path_length >= sizeof(path)) {
+        fprintf(stderr, "root-failure path overflow\n");
+        goto done;
+    }
+
+    SkipDB_setPath_(db, path);
+    SkipDB_delete(db);
+    if (!arm_dirty_queue_failure(db)) {
+        fprintf(stderr, "unable to arm root dirty queue failure\n");
+        goto done;
+    }
+    open_status = SkipDB_open(db);
+    if (fail_target_realloc || !target_realloc_failed ||
+        open_status != 0 || SkipDB_isOpen(db)) {
+        fprintf(stderr,
+            "root open reported success or stayed open after dirty queue OOM\n");
+        goto done;
+    }
+    success = 1;
+
+done:
+    fail_target_realloc = 0;
+    target_list_items = NULL;
+    SkipDB_delete(db);
+    SkipDB_free(db);
+    return success;
+}
+
 int main(void)
 {
     SkipDB *db = NULL;
@@ -80,6 +123,9 @@ int main(void)
     int path_length;
     int result = EXIT_FAILURE;
     int write_status;
+
+    if (!root_creation_failure_is_reported())
+        return EXIT_FAILURE;
 
     db = SkipDB_new();
     if (NULL == db) {
