@@ -818,7 +818,9 @@ checks = {
         "emptyTotalSize - recordTotalSize < sizeof(UDBRecordHeader)",
         "UDBRecord_moveToPos_(record, oldEmptyPos)",
         "oldEmptyPid = UDBRecord_pid(firstEmptyRecord);",
+        "oldEmptySize = UDBRecord_size(firstEmptyRecord);",
         "UDBRecord_pid_(firstEmptyRecord, oldEmptyPid);",
+        "UDBRecord_size_(firstEmptyRecord, oldEmptySize);",
         "UDBRecord_saveHeaderAtKnownPosition_(firstEmptyRecord)",
         "UDBRecord_saveHeaderAtKnownPosition_(record)",
         "UDBRecord_size_(firstEmptyRecord,",
@@ -4388,7 +4390,11 @@ short_remainder_guard = compact_body.find(
 )
 move_row = compact_body.find("UDBRecord_moveToPos_(record, oldEmptyPos)")
 hole_pid_capture = compact_body.find("oldEmptyPid = UDBRecord_pid(firstEmptyRecord);")
+hole_size_capture = compact_body.find("oldEmptySize = UDBRecord_size(firstEmptyRecord);")
 position_reset = compact_body.find("UDBRecord_setPos_(firstEmptyRecord, newEmptyPos);")
+exact_fit_size_restore = compact_body.find(
+    "UDBRecord_size_(firstEmptyRecord, oldEmptySize);"
+)
 hole_pid_restore = compact_body.find("UDBRecord_pid_(firstEmptyRecord, oldEmptyPid);")
 residual_save = compact_body.find(
     "UDBRecord_saveHeaderAtKnownPosition_(firstEmptyRecord)", hole_pid_restore
@@ -4408,12 +4414,14 @@ exact_fit_cache_clear = compact_body.find(
 )
 if (
     not compact_body or min(hole_extent, row_extent, short_remainder_guard,
-        hole_pid_capture, move_row, position_reset, hole_pid_restore,
-        resize_remainder, residual_save, tombstone_source, update_pid_map,
-        exact_fit_header_sync, exact_fit_cache_clear) < 0 or
-    not (hole_extent < short_remainder_guard < hole_pid_capture < move_row <
-         position_reset < hole_pid_restore < resize_remainder < residual_save <
-         tombstone_source < update_pid_map < exact_fit_header_sync <
+        hole_pid_capture, hole_size_capture, move_row, position_reset,
+        hole_pid_restore, resize_remainder, residual_save, tombstone_source,
+        exact_fit_size_restore, update_pid_map, exact_fit_header_sync,
+        exact_fit_cache_clear) < 0 or
+    not (hole_extent < short_remainder_guard < hole_pid_capture <
+         hole_size_capture < move_row < position_reset < hole_pid_restore <
+         resize_remainder < residual_save < tombstone_source <
+         exact_fit_size_restore < update_pid_map < exact_fit_header_sync <
          exact_fit_cache_clear)
 ):
     raise SystemExit("UDB compaction must validate extents and synchronize exact-fit tombstone cursor state")
@@ -4427,6 +4435,7 @@ for needle in (
     "compaction retained retired source payload bytes",
     "static int test_compaction_exact_fit_invalidates_cursor_cache(void)",
     "exact-fit compaction cursor retained stale row state",
+    "UDBRecord_size(cursor) != hole_size",
     "static int test_append_invalidates_reused_record_cache(void)",
     "append did not reuse the expected record cursor",
     "static int test_startup_protects_unindexed_physical_pids(void)",

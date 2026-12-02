@@ -60,7 +60,7 @@ static int UDB_compactionStreamsAreOpen_(UDB *self)
 static int UDB_compactStepOnce_(UDB *self)
 {
 	UDBRecord *firstEmptyRecord, *record;
-	PID_TYPE oldEmptyPos, oldEmptyPid, newEmptyPos, newSize;
+	PID_TYPE oldEmptyPos, oldEmptyPid, oldEmptySize, newEmptyPos, newSize;
 	PID_TYPE emptyTotalSize = 0, recordTotalSize = 0;
 
 	if (NULL == self || !UDB_isOpen(self) || self->withinTransaction ||
@@ -137,6 +137,7 @@ static int UDB_compactStepOnce_(UDB *self)
 	} else {
 		oldEmptyPos = UDBRecord_pos(firstEmptyRecord);
 		oldEmptyPid = UDBRecord_pid(firstEmptyRecord);
+		oldEmptySize = UDBRecord_size(firstEmptyRecord);
 		if (recordTotalSize > (PID_TYPE)-1 - oldEmptyPos) {
 			UDB_close(self);
 			return 0;
@@ -166,10 +167,13 @@ static int UDB_compactStepOnce_(UDB *self)
 				UDB_close(self);
 				return 0;
 			}
-		} else if (!UDBRecord_saveHeaderAtKnownPosition_(firstEmptyRecord)) {
-			/* An exact-fit hole naturally becomes the old row's tombstone. */
-			UDB_close(self);
-			return 0;
+		} else {
+			/* Exact-fit replacement keeps the original tombstone extent. */
+			UDBRecord_size_(firstEmptyRecord, oldEmptySize);
+			if (!UDBRecord_saveHeaderAtKnownPosition_(firstEmptyRecord)) {
+				UDB_close(self);
+				return 0;
+			}
 		}
 		if (!UDBIndex_setPos_forPid_(self->index, oldEmptyPos,
 				UDBRecord_pid(record))) {
