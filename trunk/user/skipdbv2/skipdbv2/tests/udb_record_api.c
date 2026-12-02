@@ -393,11 +393,11 @@ static int test_truncated_payload_read_closes_database(void)
     if (value.data != NULL || value.size != 0 ||
         db->records->file->file != NULL ||
         db->records->file->log != NULL || errno != EIO) {
-        fprintf(stderr, "short payload read returned an empty value without closing the database\\n");
+        fprintf(stderr, "short payload read returned an empty value without closing the database\n");
         goto done;
     }
     if (UDB_isOpen(db)) {
-        fprintf(stderr, "database remained open after a truncated committed payload\\n");
+        fprintf(stderr, "database remained open after a truncated committed payload\n");
         goto done;
     }
 
