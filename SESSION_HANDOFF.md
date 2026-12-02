@@ -2,28 +2,32 @@
 
 ## Current repository state
 
-- Main at start of UDB header-write hardening: `95c364e81a7a0f87476305b553030542b88b2935`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- MTD production fixes: `bd76518c73785d35c9a56a8d075e1ff0152b2bf3` maps `-p` to absolute NAND bad-block/erase/JFFS2 offsets; `084f73d1d849a37b0fbbb2bbae658e1d543233bc` bounds every write to remaining physical capacity. Exact MTD #46816500555, NVRAM #46816500567, and XY-C1 firmware Build/TRX/artifact on `084f73d` PASS.
-- UDB removal integrity fix `977ddee7bfce00e1027638ceedad5d4b3aedc334` proves caller-supplied offsets are actual physical record boundaries before tombstoning.
-- Exact SkipDBv2 #46817933291 on `95c364e81a7a0f87476305b553030542b88b2935`: source contracts, Configure, full Build and regression tests PASS.
-- Exact `95c364e` ancillary AI handoff #46817933282, MiniUPnP select #46817933277/NFQUEUE #46817933265/UDP #46817933414, 802.1x #46817933299, Process inventory #46817933363, NVRAM audit #46817933372, and XY-C1 host validation #46817933346 PASS. XY-C1 detected no firmware production input changes; firmware Build, TRX and upload were skipped, so this is host-only.
-- XY-C1 exact production SHA `084f73d` run #46816500823 completed PASS: Build XY-C1, TRX verification and artifact upload all succeeded. Hardware router L4 remains NOT VERIFIED.
-- Audit found a sibling issue in public `UDBRecord_saveHeader()`: it wrote caller-provided header bytes at any header-sized in-file offset. Compaction legitimately creates residual-hole headers inside an old hole, so internal code uses a private-header trusted writer only after the compaction path has established the extent.
-- Current slice separates public boundary-checked saves from internal `UDBRecord_saveHeaderAtKnownPosition_()`. Public existing-record updates require a real physical boundary, preserve persisted PID/size and permit only NORMAL→EMPTY. EOF append remains supported. Append/removal/compaction call the private helper through a non-public internal header. A forged payload-header regression attempts both save and removal and asserts no journal mutation.
+- Main at this checkpoint: `145ab842c38c6173507574775a6d577164972b81`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- This session's source commits:
+  - `f6ae7755adf10183f150f1a761ca322a23a8589f` — fail closed when a partial JFile journal write cannot be flushed before rollback; injected fwrite/fflush failure regression.
+  - `8e65e9fad9f47fb5274b7c6bee72f22806a6626c` — treat a failed `ftell()` in `JFile_needsSync()` as dirty/pending, not clean; injected ftell regression.
+  - `b6b49a727e64ff683f04c2c4f2050f5ad62367af` — split public UDB free-list pointer writes from trusted internal known-boundary writes. Its first SkipDBv2 run failed at the XY-C1 integration-contract checker because the two callers did not include the new internal header; corrected in `31b60ba1d1ef10fab47d44cf8aabb12bf0d4bdb5`.
+  - `31b60ba1d1ef10fab47d44cf8aabb12bf0d4bdb5` — add the missing internal-header includes to FreeList/Cursor and checker contract. Exact SkipDBv2 #46820748773: integration contracts, Configure, all targets and regression tests PASS.
+  - `c458ed26e4633ce060c59b813c32dc51e70f49ba` — validate persisted first-empty metadata against the physical record chain and require the target header to be EMPTY; payload-shaped fake header regression. Exact SkipDBv2 #46820930173: all steps PASS.
+  - `145ab842c38c6173507574775a6d577164972b81` — make the public first-empty setter reject live-record boundaries as well as payload-interior offsets; regression checks both with no journal mutation. Exact SkipDBv2 #46821066939: integration contracts, Configure, full target build and regression tests PASS.
+- Exact `145ab842` Process lifecycle inventory #46821066979: PASS. NVRAM transaction boundary audit #46821067064 and XY-C1 Firmware Validation #46821067015 were IN_PROGRESS at checkpoint; no result is claimed for either.
+- Earlier exact `8e65e9f` evidence: SkipDBv2 #46819664161 PASS, Scheduler Restore #46819664259 PASS, Process inventory #46819664232 PASS, NVRAM audit #46819664195 PASS. XY-C1 #46819664234 remained in progress; no same-SHA firmware/TRX/artifact claim.
+- Exact `f6ae775` SkipDBv2 #46819324247 and Scheduler Restore #46819324278 PASS; Process inventory #46819324326 PASS. XY-C1 #46819324272 remained in progress; NVRAM #46819324290 was cancelled.
+- The transient `b6b49a7` regression failure was a missing include in the newly changed implementation modules, not a production test assertion failure; the exact corrected head `31b60ba` passed the full SkipDBv2 job.
+- MTD production fixes `bd76518c73785d35c9a56a8d075e1ff0152b2bf3` and `084f73d1d849a37b0fbbb2bbae658e1d543233bc` remain previously validated. Exact production XY-C1 #46816500823 on `084f73d` passed Build, TRX verification and artifact upload. Hardware/router L4 remains NOT VERIFIED.
 
-## Active task — Verify UDB header-write hardening
+## Active task — finish exact-head validation and continue UDB boundary audit
 
-- Run exact-SHA SkipDBv2: source checker, Configure, full Build and CTest must all PASS. Inspect run steps.
-- Continue UDB/JFile recovery/write-failure audit after this slice.
-- Keep trusted writer limited to internal call sites that independently establish or construct a physical extent; it must not be declared in public `UDBRecord.h`.
+- First poll the exact current SHA `145ab842c38c6173507574775a6d577164972b81`: XY-C1 run #46821067015/job #143254639788 and NVRAM audit #46821067064/job #143254742870. Require Build XY-C1, TRX verification and artifact upload all PASS on this same SHA before claiming current L3. Do not infer L3 from the host SkipDBv2 job.
+- Then continue a bounded audit of public `UDBRecords_recordAtPos_()` semantics versus its trusted cursor call sites. Keep indexed PID reads O(1); do not add a physical-chain O(n) scan to the hot lookup path without a separate design. If exposing a boundary-checked public wrapper, split the validated internal fast path first and cover both with regressions.
+- Keep hardware/router L4 marked NOT VERIFIED.
 
 ## Exact validation and next action
 
-- Parent SkipDBv2 #46817933291 on `95c364e`: source contract, Configure, all targets and regression tests PASS.
-- Parent XY-C1 #46817933346 on `95c364e`: host-only validation PASS; Build/TRX/upload skipped due to no changed firmware production inputs.
-- Parent NVRAM #46817933372 on `95c364e`: PASS.
-- Production XY-C1 #46816500823 on `084f73d`: Build, TRX verification and artifact upload PASS.
-- First next action: inspect exact-head SkipDBv2 Actions for this commit; if compaction regression fails, preserve and fix it. Hardware L4 not verified.
+- Exact current SkipDBv2 evidence: #46821066939 PASS (source contracts, configure, all targets, regression tests).
+- Exact current Process inventory evidence: #46821066979 PASS.
+- Exact current NVRAM and XY-C1 results: PENDING at checkpoint; inspect exact job steps/logs rather than assuming pass.
+- First next action is to poll #46821067015 / #46821067064 for the current SHA, then continue the UDB cursor boundary audit if either remains pending.
 
 ## Cross-session execution mandate
 
@@ -255,9 +259,9 @@ Before ending this session or handing work to another GPT:
 Before context exhaustion, finish the safe slice, update exact-SHA verification state, and leave the next GPT a precise first action. Continue the same implementation stream across GPT conversations. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Poll exact XY-C1 #46794627827 for SHA `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700`, job #143165539558. Require Build XY-C1, TRX verification and artifact upload to succeed on the same SHA; capture artifact ID/size.
-2. If the build is still pending, do not wait idle: continue the independent UDB persistence audit in `UDBRecordWrite.c`, `UDBRecordsStorage.c` and `UDBRecovery.c`; identify one concrete short-write/flush/allocation propagation defect, add a targeted regression, then atomic-commit it.
-3. If XY-C1 fails, inspect the exact failing step log before changing code. Do not infer firmware success from host CTest 59/59.
-4. Exact host evidence already PASS: schedule/CTest #46794627919, Process inventory #46794627981, NVRAM audit #46794627791, AI handoff #46794627816. Generic workflow #46794624826 failed with zero jobs; it did not run a test.
-5. Re-read branch refs before any write. Main at checkpoint: `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Use complete Git tree + one commit + expected-SHA non-forced CAS; never modify backup. Physical-router L4 remains NOT VERIFIED.
+1. Verify the exact current main head and frozen backup before any write. Main at checkpoint: `145ab842c38c6173507574775a6d577164972b81`; backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Poll XY-C1 #46821067015/job #143254639788 and NVRAM audit #46821067064/job #143254742870 for `145ab842c38c6173507574775a6d577164972b81`. L3 requires Build XY-C1, TRX verification and artifact upload PASS on this exact SHA; hardware L4 remains NOT VERIFIED.
+3. Continue the UDB public `UDBRecords_recordAtPos_()` boundary semantics audit without adding O(n) validation to indexed hot reads. Prefer a private validated fast path plus boundary-checked public wrapper if warranted.
+4. If an action fails, retrieve its exact job log, fix the cause with one complete tree/one atomic commit, and inspect the new SHA's workflows. Never describe a cancelled or pending run as PASS.
+5. Keep `backup/pre-plugin-overhaul-2026-11-14` unchanged. Use expected-SHA, non-forced CAS updates only.
 

@@ -1,3 +1,17 @@
+## 2026-12-02 UTC — Close JFile rollback/dirty-state and UDB free-list boundary gaps
+
+- Main parent at start of this slice: `95c364e81a7a0f87476305b553030542b88b2935`; frozen backup remained `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- `f6ae7755`: when a failed journal write cannot be flushed, `JFile_fwrite` now closes the stream rather than truncating/reusing a possibly buffered stream. Linux/GNU link-wrapper regression injects payload fwrite + rollback fflush failures and verifies reopen discards the incomplete tail.
+- `8e65e9f`: `JFile_needsSync` now reports a failed `ftell` as pending/dirty; wrapped-ftell regression verifies the fail-closed state.
+- `b6b49a7`: public `UDBRecords_firstEmptyRecordPos_()` split from an internal trusted setter; public path verifies actual physical record boundaries. Its first exact SkipDBv2 run failed only because the implementation callers omitted `UDBRecordsInternal.h`.
+- `31b60ba`: fixed those two includes and made the source checker require them. Exact SkipDBv2 #46820748773: integration checker, Configure, all targets and tests PASS.
+- `c458ed2`: persisted first-empty offsets are now validated against the physical extent chain and EMPTY tag before being trusted; added a payload-interior fake-header regression. Exact SkipDBv2 #46820930173: PASS.
+- `145ab84`: public free-list setter now also rejects a real but live record boundary; regression verifies both live-record and payload-interior rejection leave the journal unchanged. Exact SkipDBv2 #46821066939: integration checker, Configure, full build and CTest PASS; Process inventory #46821066979 PASS.
+- Exact current XY-C1 #46821067015 and NVRAM audit #46821067064 were IN_PROGRESS at checkpoint. Do not claim current L3 until same-SHA Build/TRX/artifact are all green. Hardware/router L4 remains NOT VERIFIED.
+- Resulting documentation checkpoint: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Guard public UDB header writes with physical boundaries
 
 - Parent main SHA: `95c364e81a7a0f87476305b553030542b88b2935`; frozen backup unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.

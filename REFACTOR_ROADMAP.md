@@ -1,3 +1,11 @@
+## 2026-12-02 — Harden JFile and UDB free-list persistence boundaries
+
+- `JFile_fwrite` now fails closed if a failed partial journal write cannot be flushed before rollback; `JFile_needsSync` treats `ftell` failure as dirty. Both have injected stdio failure regressions (`f6ae775`, `8e65e9f`).
+- UDB public first-empty pointer writes now require an actual EMPTY physical extent; persisted offsets are revalidated against the record chain, and trusted compaction/removal writes use a private internal helper (`b6b49a7`, `31b60ba`, `c458ed2`, `145ab84`).
+- Exact current SHA `145ab842`: SkipDBv2 regression/build PASS and Process inventory PASS. XY-C1 Build/TRX/artifact and NVRAM audit were still pending; L3 and L4 are not claimed.
+
+---
+
 ## 2026-12-02 — Close SkipDBv2 dirty-queue OOM propagation gaps
 
 - Added length-delimited byte-prefix APIs while preserving CString compatibility; regression covers a binary prefix ending in NUL and adjacent nonmatching keys (`fa5aed26`).
