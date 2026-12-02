@@ -150,7 +150,8 @@ PID_TYPE UDBIndex_nextPid(UDBIndex *self)
 	size_t offset;
 	long end_pos;
 
-	if (!UDBIndex_pidListsHaveValidStorage_(self) || NULL == self->file->file)
+	if (!UDBIndex_hasStreams_(self) ||
+		!UDBIndex_pidListsHaveValidStorage_(self))
 		return 0;
 	hole = (PID_TYPE)List_top(self->holes);
 	if (hole) {

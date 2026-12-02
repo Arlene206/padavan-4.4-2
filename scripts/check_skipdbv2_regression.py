@@ -157,6 +157,8 @@ checks = {
         "if (!UDBIndex_pidListsHaveValidStorage_(self))",
         "static int UDBIndex_pushAndVerify_(List *list, void *value)",
         "PID_TYPE UDBIndex_nextPid(UDBIndex *self)",
+        "if (!UDBIndex_hasStreams_(self) ||",
+        "!UDBIndex_pidListsHaveValidStorage_(self))",
         "if (max <= self->maxPid)",
         "self->maxPid == (PID_TYPE)-1",
         "hole = self->maxPid + 1;",
