@@ -340,7 +340,9 @@ mtd_write_end = mtd_writer.index("\nstatic void usage", mtd_write_start)
 mtd_write_source = mtd_writer[mtd_write_start:mtd_write_end]
 assert "mtd_strdup_checked(strdup, mtd, &str)" in mtd_check_source
 assert "if (str)" in mtd_check_source and "free(str)" in mtd_check_source
-assert "if (!buf)" in mtd_check_source and "errno = ENOMEM" in mtd_check_source
+assert "if (!buf)" in mtd_check_source and "saved_errno = errno ? errno : ENOMEM" in mtd_check_source
+assert "close(fd)" in mtd_check_source
+assert "errno = saved_errno" in mtd_check_source
 assert "mtd_strdup_checked(strdup, mtd, &str)" in mtd_write_source
 assert "copy MTD device list" in mtd_write_source
 assert "allocator ENOMEM was not propagated" in mtd_strdup_test

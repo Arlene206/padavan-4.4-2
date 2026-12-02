@@ -248,6 +248,7 @@ static int mtd_check(const char *mtd)
 	char *next = NULL;
 	char *str = NULL;
 	int fd;
+	int saved_errno;
 
 	if (strchr(mtd, ':')) {
 		if (mtd_strdup_checked(strdup, mtd, &str) < 0)
@@ -272,9 +273,11 @@ static int mtd_check(const char *mtd)
 		if (!buf) {
 			buf = malloc(erasesize);
 			if (!buf) {
+				saved_errno = errno ? errno : ENOMEM;
+				close(fd);
 				if (str)
 					free(str);
-				errno = ENOMEM;
+				errno = saved_errno;
 				return 0;
 			}
 		}
