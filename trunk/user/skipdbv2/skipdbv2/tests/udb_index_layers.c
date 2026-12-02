@@ -1,5 +1,6 @@
 #include "UDB.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +13,77 @@ static int has_value(UDB *db, PID_TYPE pid, const char *expected)
     size_t expected_size = strlen(expected) + 1;
     return value.data != NULL && value.size == expected_size &&
         memcmp(value.data, expected, expected_size) == 0;
+}
+
+
+static int test_index_readiness_closes_incomplete_pair_(int missing_data)
+{
+    UDB *db = UDB_new();
+    JFile *file;
+    FILE *lost_stream;
+    PID_TYPE pid;
+    char path[144];
+    int path_len, close_result, result = 0;
+    const char payload[] = "committed-before-index-readiness-failure";
+
+    if (NULL == db)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_index_readiness_%d_%ld",
+        missing_data, (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, Datum_FromCString_(payload));
+    if (pid == 0 || !UDB_isOpen(db))
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) || !has_value(db, pid, payload))
+        goto done;
+
+    file = db->index->file;
+    if (file == NULL || file->file == NULL || file->log == NULL)
+        goto done;
+    lost_stream = missing_data ? file->file : file->log;
+    if (missing_data)
+        file->file = NULL;
+    else
+        file->log = NULL;
+    close_result = fclose(lost_stream);
+    if (close_result != 0)
+        goto done;
+
+    /* prepareCommit tests stream readiness before inspecting reservation state. */
+    errno = 0;
+    if (UDBIndex_prepareCommit(db->index) ||
+        file->file != NULL || file->log != NULL || errno != EIO) {
+        fprintf(stderr, "index readiness left a partial stream pair open\n");
+        goto done;
+    }
+
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !has_value(db, pid, payload)) {
+        fprintf(stderr, "index readiness failure damaged committed data\n");
+        goto done;
+    }
+    result = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return result;
+}
+
+static int test_index_readiness_closes_both_missing_stream_cases(void)
+{
+    return test_index_readiness_closes_incomplete_pair_(1) &&
+        test_index_readiness_closes_incomplete_pair_(0);
 }
 
 int main(void)
@@ -32,6 +104,8 @@ int main(void)
         goto done;
     }
     UDB_setPath_(db, path);
+    if (!test_index_readiness_closes_both_missing_stream_cases())
+        goto done;
     UDB_delete(db);
     UDB_open(db);
     if (!UDB_isOpen(db) || UDBIndex_nextPid(db->index) != 1) {

@@ -1,5 +1,6 @@
 /* UDBIndex lifecycle and transaction facade. */
 #include "UDBIndexInternal.h"
+#include "../jfile/JFileInternal.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -35,7 +36,9 @@ int UDBIndex_hasFile_(UDBIndex *self)
 
 int UDBIndex_hasStreams_(UDBIndex *self)
 {
-	return UDBIndex_hasFile_(self) && self->file->log != NULL;
+	return self != NULL && self->file != NULL &&
+		JFile_validateStreamPair_(self->file) &&
+		self->file->file != NULL && self->file->log != NULL;
 }
 
 UDBIndex *UDBIndex_new(void)

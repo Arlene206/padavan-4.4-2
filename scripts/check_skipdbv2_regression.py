@@ -144,6 +144,7 @@ checks = {
         "if (!UDBIndex_isValid_(self))",
         "int UDBIndex_hasFile_(UDBIndex *self)",
         "int UDBIndex_hasStreams_(UDBIndex *self)",
+        "JFile_validateStreamPair_(self->file)",
         "int UDBIndex_finishOpening(UDBIndex *self)",
         "void UDBIndex_commit(UDBIndex *self)",
     ],
@@ -8793,6 +8794,37 @@ udb_index_map = Path(
 ).read_text()
 if "NULL == self->file->file || ferror(self->file->file)" not in udb_index_map:
     raise SystemExit("UDB PID mapping updates must not inspect FILE flags after JFile closed the index stream")
+
+udb_index_source = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBIndex.c"
+).read_text()
+index_stream_helper_start = udb_index_source.find(
+    "int UDBIndex_hasStreams_(UDBIndex *self)"
+)
+index_stream_helper_end = udb_index_source.find(
+    chr(10) + "}", index_stream_helper_start
+)
+index_stream_helper_body = (
+    udb_index_source[index_stream_helper_start:index_stream_helper_end]
+    if index_stream_helper_start >= 0 and index_stream_helper_end > index_stream_helper_start else ""
+)
+if (
+    '#include "../jfile/JFileInternal.h"' not in udb_index_source or
+    "JFile_validateStreamPair_(self->file)" not in index_stream_helper_body
+):
+    raise SystemExit("UDB index readiness must fail closed on an incomplete journal/data pair")
+
+udb_index_readiness_test = Path(
+    "trunk/user/skipdbv2/skipdbv2/tests/udb_index_layers.c"
+).read_text()
+for token in (
+    "test_index_readiness_closes_both_missing_stream_cases",
+    "UDBIndex_prepareCommit(db->index)",
+    "index readiness left a partial stream pair open",
+    "index readiness failure damaged committed data",
+):
+    if token not in udb_index_readiness_test:
+        raise SystemExit("UDB index readiness pair-close regression is missing: " + token)
 
 for needle in (
     "UDBIndex_findHoles(db->index) != 0",
