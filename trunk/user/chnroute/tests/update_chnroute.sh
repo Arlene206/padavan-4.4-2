@@ -95,6 +95,7 @@ else
 fi
 [ "$status" -eq 23 ] || fail "custom URL curl status $status was not preserved"
 
+CHNROUTE_CURL_FAIL=0
 # An unset custom URL must select and parse APNIC's delegated-address feed.
 APNIC_OUTPUT="$TMP_DIR/apnic.txt"
 CHNROUTE_CURL_MODE=apnic
