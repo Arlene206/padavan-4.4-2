@@ -460,6 +460,102 @@ done:
     return passed;
 }
 
+
+static int test_move_rejects_forward_destination(void)
+{
+    UDB *db = UDB_new();
+    unsigned char source_payload[] = {0x41, 0x52, 0x63, 0x74};
+    unsigned char hole_payload[96];
+    Datum source_value = {sizeof(source_payload), source_payload};
+    Datum hole_value = {sizeof(hole_payload), hole_payload};
+    PID_TYPE source_pid = 0, hole_pid = 0, source_pos = 0, hole_pos = 0;
+    UDBRecord *record;
+    UDBRecord *hole;
+    UDBRecord *source;
+    Datum restored;
+    char path[128];
+    int path_len, passed = 0;
+
+    if (NULL == db)
+        return 0;
+    memset(hole_payload, 0xb7, sizeof(hole_payload));
+    path_len = snprintf(path, sizeof(path), "udb_move_forward_reject_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    source_pid = UDB_put_(db, source_value);
+    hole_pid = UDB_put_(db, hole_value);
+    if (!UDB_isOpen(db) || source_pid == 0 || hole_pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDBRecords_firstRecord(db->records);
+    if (NULL == record || UDBRecord_pid(record) != source_pid)
+        goto done;
+    source_pos = UDBRecord_pos(record);
+    record = UDBRecords_nextRecord(db->records);
+    if (NULL == record || UDBRecord_pid(record) != hole_pid)
+        goto done;
+    hole_pos = UDBRecord_pos(record);
+
+    UDB_beginTransaction(db);
+    UDB_removeAt_(db, hole_pid);
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    hole = UDBRecords_firstEmptyRecord(db->records);
+    source = UDBRecords_recordAtPos_(db->records, source_pos);
+    if (NULL == hole || NULL == source || !UDBRecord_isEmpty(hole) ||
+        UDBRecord_isEmpty(source) || UDBRecord_pid(source) != source_pid ||
+        UDBRecord_pos(hole) != hole_pos || source_pos >= hole_pos ||
+        UDBRecord_totalSize(hole) <= UDBRecord_totalSize(source) ||
+        UDBRecord_totalSize(hole) - UDBRecord_totalSize(source) <
+            sizeof(UDBRecordHeader))
+        goto done;
+
+    UDB_beginTransaction(db);
+    if (!db->withinTransaction)
+        goto done;
+    if (UDBRecord_moveToPos_(source, hole_pos) ||
+        JFile_logSize(db->records->file) != 0 || !UDB_isOpen(db)) {
+        fprintf(stderr, "UDB move accepted a forward destination and duplicated a live row\\n");
+        goto done;
+    }
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDBRecords_recordAtPos_(db->records, source_pos);
+    if (NULL == record || UDBRecord_isEmpty(record) ||
+        UDBRecord_pid(record) != source_pid || !UDB_isOpen(db))
+        goto done;
+    record = UDBRecords_recordAtPos_(db->records, hole_pos);
+    if (NULL == record || !UDBRecord_isEmpty(record) || !UDB_isOpen(db))
+        goto done;
+    restored = UDB_at_(db, source_pid);
+    if (!UDB_isOpen(db) || restored.data == NULL ||
+        restored.size != sizeof(source_payload) ||
+        memcmp(restored.data, source_payload, sizeof(source_payload)) != 0)
+        goto done;
+
+    passed = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
 static int test_compaction_splits_larger_hole(void)
 {
     UDB *compact_db = UDB_new();
@@ -783,6 +879,11 @@ int main(void)
 
     if (!test_first_empty_pointer_rejects_payload_header()) {
         fprintf(stderr, "payload-header free-list pointer regression failed\n");
+        return EXIT_FAILURE;
+    }
+
+    if (!test_move_rejects_forward_destination()) {
+        fprintf(stderr, "forward-destination move regression failed\\n");
         return EXIT_FAILURE;
     }
 

@@ -99,6 +99,13 @@ int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)
         return 1;
 
     /*
+     * This helper is the copy stage of compaction. Moving a row forward would
+     * leave the original live row in place and create a duplicate PID entry.
+     */
+    if (newPos > self->pos)
+        goto failed;
+
+    /*
      * Compaction may only overwrite a real free extent with enough capacity.
      * Reject live records and offsets that merely resemble header bytes.
      */

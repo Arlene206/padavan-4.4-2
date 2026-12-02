@@ -817,6 +817,7 @@ checks = {
         "self->pos < (PID_TYPE)sizeof(PID_TYPE)",
         "newPos < (PID_TYPE)sizeof(PID_TYPE)",
         "Compaction may only overwrite a real free extent with enough capacity.",
+        "if (newPos > self->pos)",
         "destinationTotalSize - totalSize < sizeof(UDBRecordHeader)",
     ],
     "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c": [
@@ -899,6 +900,8 @@ checks = {
         "UDBRecord_moveToPos_(foreign_source_clone, foreign_target_pos)",
         "record move overwrote an occupied destination",
         "occupied destination row changed after rejected move",
+        "test_move_rejects_forward_destination",
+        "UDB move accepted a forward destination and duplicated a live row",
         "test_move_rejects_unrepresentable_residual_hole",
         "UDB move accepted a hole with an unrepresentable residual fragment",
         "static int test_compaction_splits_larger_hole(void)",
