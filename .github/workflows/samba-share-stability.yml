@@ -663,7 +663,7 @@ jobs:
           for token in ("samba_fastpath_should_enable(1, PROCESS_PRESENCE_RUNNING)",
                         "samba_fastpath_should_enable(1, PROCESS_PRESENCE_ABSENT)",
                         "samba_fastpath_should_enable(1, PROCESS_PRESENCE_UNKNOWN)",
-                        "Samba fastpath process-presence and stop-state policy: PASS"):
+                        "Samba fastpath process-presence, address-status and stop-state policy: PASS"):
               assert token in fastpath_test
           for token in ("PROCESS_PRESENCE_UNKNOWN","signal_count==0",
                         "errno==EACCES","errno==EPERM","errno==EBUSY",
