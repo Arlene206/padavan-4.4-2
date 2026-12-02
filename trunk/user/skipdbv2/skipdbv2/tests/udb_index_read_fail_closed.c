@@ -298,6 +298,38 @@ int main(void)
     }
 
     /*
+     * The transaction predicate is used by mutators that may be called while
+     * no transaction is active. It must still reconcile a failed child stream
+     * instead of leaving the parent falsely open.
+     */
+    JFile_setPosition_(db->records->file, 0);
+    target_ftell_stream = db->records->file->file;
+    fail_target_ftell_once = 1;
+    errno = 0;
+    {
+        PID_TYPE record_probe = 0;
+        if (JFile_fread(db->records->file, &record_probe,
+                sizeof(record_probe), 1) != 0 ||
+            fail_target_ftell_once || db->records->file->file != NULL ||
+            db->records->file->log != NULL || !db->isOpen) {
+            fprintf(stderr, "non-transactional records fault did not isolate the child JFile\n");
+            goto done;
+        }
+    }
+    target_ftell_stream = NULL;
+    if (UDB_allocPid(db) != 0 || db->isOpen || db->withinTransaction ||
+        db->index->file->file != NULL || db->index->file->log != NULL ||
+        db->records->file->log != NULL || db->commitMarker.file != NULL) {
+        fprintf(stderr, "UDB_allocPid left a stale parent after non-transactional I/O failure\n");
+        goto done;
+    }
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "database did not recover after non-transactional status reconciliation\n");
+        goto done;
+    }
+
+    /*
      * Commit is also a public lifecycle boundary. A low-level records read can
      * close one JFile while the UDB transaction flag is still set; commit
      * must reconcile before pre-committing the healthy sibling journal.

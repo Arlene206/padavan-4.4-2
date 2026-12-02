@@ -5,13 +5,14 @@
 
 int UDB_isInTransaction(UDB *self)
 {
-	if (NULL == self || !self->isOpen || !self->withinTransaction)
+	if (NULL == self || !self->isOpen)
 		return 0;
+	/* Validate the whole database even when no transaction is active. */
 	if (!UDB_streamsOpen_(self)) {
 		UDB_close(self);
 		return 0;
 	}
-	return 1;
+	return self->withinTransaction;
 }
 
 void UDB_beginTransaction(UDB *self)

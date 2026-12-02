@@ -106,6 +106,9 @@ checks = {
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBTransaction.c": [
         "int UDB_isInTransaction(UDB *self)",
+        "if (NULL == self || !self->isOpen)",
+        "if (!UDB_streamsOpen_(self))",
+        "return self->withinTransaction;",
         "if (!UDB_isInTransaction(self))",
         "void UDB_beginTransaction(UDB *self)",
         "void UDB_commitTransaction(UDB *self)",
@@ -8429,6 +8432,8 @@ for needle in (
     "UDBRecords_firstRecord(db->records)",
     "transaction API left a stale open parent after cursor I/O failure",
     "UDB_nextPid left the parent open after a sub-object I/O failure",
+    "UDB_allocPid(db)",
+    "UDB_allocPid left a stale parent after non-transactional I/O failure",
     "JFile_fread(db->index->file, &probe, sizeof(probe), 1)",
     "UDB_compactStep left a stale parent after PID-index I/O failure",
     "UDB_removeAt_(db, empty_pid)",
