@@ -4610,6 +4610,9 @@ if (
     raise SystemExit("JFile journal metadata one-sided stream regression coverage is missing")
 
 
+jfile_internal_header = Path(
+    "trunk/user/skipdbv2/skipdbv2/jfile/JFileInternal.h"
+).read_text()
 if (
     "void JFile_closeAfterPersistenceFailure_(JFile *self, int error_number)" not in jfile_journal_source or
     "void JFile_closeAfterPersistenceFailure_(JFile *self, int error_number);" not in jfile_internal_header
@@ -4662,9 +4665,6 @@ write_if_needed_body = (
     jfile_journal_source[write_if_needed_start:write_if_needed_end]
     if write_if_needed_start >= 0 and write_if_needed_end > write_if_needed_start else ""
 )
-jfile_internal_header = Path(
-    "trunk/user/skipdbv2/skipdbv2/jfile/JFileInternal.h"
-).read_text()
 if (
     not write_if_needed_body or
     "log_pos = ftell(self->log);" not in write_if_needed_body or
