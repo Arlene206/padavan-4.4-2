@@ -3756,7 +3756,7 @@ jobs:
           assert preflight_load < preflight_read < preflight_error < ext_start
           for checker_command in ("/sbin/fsck.fat -a -v", "/sbin/chkntfs -a -f --verbose", "/sbin/e2fsck -p -v"):
               assert preflight_error < automount.index(checker_command), f"FSCK NVRAM preflight must precede {checker_command}"
-          assert '""|0|1)' in policy and "return 22" in policy
+          assert "''|0|1)" in policy and "return 22" in policy
           assert "invalid-two" in fat_test and "invalid-text" in fat_test
           assert "e2fsck_status=$?" in ext_branch
           assert ext_branch.index("/sbin/e2fsck -p -v") < ext_branch.index("e2fsck_status=$?")

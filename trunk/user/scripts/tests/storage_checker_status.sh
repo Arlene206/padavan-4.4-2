@@ -47,10 +47,10 @@ case "$(cat "$NVRAM_TEST_MODE_FILE")" in
 	enabled) printf '1\n' ;;
 	missing) exit 0 ;;
 	failure) exit 37 ;;
-	invalid-two) printf '2\\n' ;;
-	invalid-negative) printf '%s\\n' '-1' ;;
-	invalid-text) printf 'yes\\n' ;;
-	invalid-leading-zero) printf '01\\n' ;;
+	invalid-two) printf '2\n' ;;
+	invalid-negative) printf '%s\n' '-1' ;;
+	invalid-text) printf 'yes\n' ;;
+	invalid-leading-zero) printf '01\n' ;;
 	*) exit 65 ;;
 esac
 MOCK
@@ -94,7 +94,7 @@ fi
 	exit 1
 }
 for invalid_mode in invalid-two invalid-negative invalid-text invalid-leading-zero; do
-	printf '%s\\n' "$invalid_mode" > "$NVRAM_TEST_MODE_FILE"
+	printf '%s\n' "$invalid_mode" > "$NVRAM_TEST_MODE_FILE"
 	if storage_fsck_read_achk_enable >/dev/null; then
 		echo "invalid filesystem checker selector was accepted: $invalid_mode" >&2
 		exit 1
